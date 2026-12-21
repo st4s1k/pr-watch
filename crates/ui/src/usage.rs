@@ -129,6 +129,7 @@ pub enum Mark {
     Line,
     Dashed,
     Dotted,
+    Stepped,
     Band,
     Ring,
 }
@@ -173,6 +174,14 @@ impl Swatch {
             kind: Mark::Band,
         }
     }
+
+    pub fn stepped(name: impl Into<String>, colour: Color32) -> Self {
+        Swatch {
+            name: name.into(),
+            colour,
+            kind: Mark::Stepped,
+        }
+    }
 }
 
 pub fn swatch(ui: &mut Ui, s: &Swatch) {
@@ -202,10 +211,23 @@ fn paint(ui: &Ui, swatch: &Swatch, rect: egui::Rect) {
             for i in 0..5u8 {
                 painter.circle_filled(
                     egui::pos2(rect.left() + 1.0 + f32::from(i) * 3.0, y),
-                    0.5,
+                    0.9,
                     swatch.colour,
                 );
             }
+        }
+        Mark::Stepped => {
+            let (lo_y, hi_y, mid_x) = (rect.bottom() - 2.0, rect.top() + 2.0, rect.center().x);
+            let stroke = (1.75, swatch.colour);
+            painter.line_segment(
+                [egui::pos2(rect.left(), lo_y), egui::pos2(mid_x, lo_y)],
+                stroke,
+            );
+            painter.line_segment([egui::pos2(mid_x, lo_y), egui::pos2(mid_x, hi_y)], stroke);
+            painter.line_segment(
+                [egui::pos2(mid_x, hi_y), egui::pos2(rect.right(), hi_y)],
+                stroke,
+            );
         }
         Mark::Ring => {
             painter.circle_stroke(rect.center(), 4.0, (1.5, swatch.colour));

@@ -362,6 +362,7 @@ impl Part for WeekChartPart {
             day_marks: vec![(0.0, "Mon"), (50.0, "Thu"), (100.0, "Mon")],
             lit_day: None,
             staircase: vec![[0.0, 15.0], [50.0, 55.0], [100.0, 100.0]],
+            daily_ladder: vec![],
             plan_lines: vec![],
             week_line: vec![],
             quiet_from: Some(92.0),
@@ -464,7 +465,7 @@ impl Part for SwatchMarkPart {
     }
 
     fn note(&self) -> &'static str {
-        "Legend line, dashed line, dotted line, band square, or ring mark."
+        "Legend line, dashed line, dotted line, stepped line, band square, or ring mark."
     }
 
     fn settings(&self) -> Vec<Setting> {
@@ -494,6 +495,7 @@ impl Part for SwatchMarkPart {
         let swatch = match fixture.choice("kind") {
             "Dashed" => Swatch::dashed("Series", colour),
             "Dotted" => Swatch::dotted("Series", colour),
+            "Stepped" => Swatch::stepped("Series", colour),
             "Band" => Swatch::band("Series", colour),
             "Ring" => Swatch::ring("Series", colour),
             _ => Swatch::line("Series", colour),

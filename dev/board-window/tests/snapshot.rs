@@ -85,7 +85,7 @@ const EXPECTED_LABELS: [&str; 549] = [
     "Est.",
     "FEATURES QUEUE rows",
     "Fall back on usage gate",
-    "Follow the week's line",
+    "Follow pace to reset",
     "How far ahead of the calendar's line the builds may go before they pause.",
     "How far under the pause point the builds must fall before they go on.",
     "How many times the calendar's pace the builds may go at first.",

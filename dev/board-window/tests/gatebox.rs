@@ -321,7 +321,7 @@ fn the_day_view_has_the_mode_pick_and_it_sets_the_gate() {
 }
 
 fn follow_toggles(h: &H) -> usize {
-    h.query_all(By::new().label("Follow the week's line").role(Role::Switch))
+    h.query_all(By::new().label("Follow pace to reset").role(Role::Switch))
         .count()
 }
 
@@ -336,7 +336,7 @@ fn the_follow_toggle_shows_in_calendar_only_and_hides_three_rows() {
     let rec = Recorder::new();
     let mut h = running(r, &rec, WIDE);
     assert_eq!(boxes(&h), [3.0], "only Lower to go on is left");
-    h.query_all(By::new().label("Follow the week's line").role(Role::Switch))
+    h.query_all(By::new().label("Follow pace to reset").role(Role::Switch))
         .next()
         .unwrap()
         .click();

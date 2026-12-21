@@ -39,10 +39,11 @@ impl WeekChart {
             }
         }
         all.push(Swatch::line("Calendar", t.faint));
-        all.push(Swatch::dashed("Week's line", t.builds));
-        if !Self::following(u) {
-            all.push(Swatch::dashed("Builds stop", t.red));
-            all.push(Swatch::dashed("The week allows", t.muted));
+        all.push(Swatch::stepped("Daily budget", t.amber));
+        all.push(Swatch::dashed("Pace to reset", t.builds));
+        all.push(Swatch::dashed("Builds stop", t.red));
+        if !Snapshot::points(&Self::chart(u)["zig"]).is_empty() {
+            all.push(Swatch::dotted("Estimated usage", t.faint));
         }
         for (key, name, colour) in [("pause", "Pause", t.violet), ("go_on", "Go on", t.green)] {
             if !Self::chart(u)["limits"][key].is_null() {
@@ -185,14 +186,18 @@ impl WeekChart {
         })
     }
 
-    fn following(u: &Usage) -> bool {
-        u.gate.follow_line && u.follow.is_some()
+    pub fn daily_ladder() -> Vec<[f64; 2]> {
+        let mut pts = Vec::with_capacity(14);
+        for d in 0..7u8 {
+            let x0 = f64::from(d) * DAY_X;
+            let x1 = (f64::from(d + 1) * DAY_X).min(100.0);
+            pts.push([x0, x1]);
+            pts.push([x1, x1]);
+        }
+        pts
     }
 
     pub fn staircase(u: &Usage) -> Vec<[f64; 2]> {
-        if Self::following(u) {
-            return vec![];
-        }
         Snapshot::list(&Self::chart(u)["steps"])
             .iter()
             .flat_map(|s| {
@@ -202,21 +207,6 @@ impl WeekChart {
                 ]
             })
             .collect()
-    }
-
-    pub fn allowed_piece(u: &Usage) -> Option<[[f64; 2]; 2]> {
-        if Self::following(u) {
-            return None;
-        }
-        let day = Snapshot::list(&Self::chart(u)["days"])
-            .iter()
-            .find(|d| d["today"].as_bool() == Some(true))?;
-        let (start, end) = (
-            Snapshot::point(&day["allowed"][0])?,
-            Snapshot::point(&day["allowed"][1])?,
-        );
-        let base = Snapshot::num(day, "base");
-        Some([[start[0], base], [end[0], base + end[1]]])
     }
 
     fn day_at(u: &Usage, x: f64) -> Option<&Value> {
@@ -266,6 +256,7 @@ impl WeekChart {
                 ]
             }),
             staircase: Self::staircase(u),
+            daily_ladder: Self::daily_ladder(),
             plan_lines: vec![],
             week_line: Snapshot::points(&chart["week_line"]),
             quiet_from: limits["quiet"].as_f64(),
@@ -276,7 +267,7 @@ impl WeekChart {
             ring: Snapshot::point(&limits["ring"]),
             extra,
             extra_label,
-            allowed: Self::allowed_piece(u),
+            allowed: None,
             prwatch: Self::series(u, "prwatch"),
             builds: Self::series(u, "builds"),
             used: Self::series(u, "points"),

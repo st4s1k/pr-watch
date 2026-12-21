@@ -41,7 +41,7 @@ fn the_gate_is_named_as_the_terminal_board_names_its_mode() {
         face, "up to the calendar",
         "the gate's dropdown does not name the read's mode"
     );
-    for line in ["Week's line", "Builds stop"] {
+    for line in ["Pace to reset", "Builds stop"] {
         assert!(shows(&h, line), "the week chart's legend has no {line}");
     }
     let usage = card(&h, "USAGE").frame;

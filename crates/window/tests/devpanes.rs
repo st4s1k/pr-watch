@@ -161,7 +161,7 @@ fn build_usage_reads_gate_and_app_usage_does_not() {
     harness.state_mut().focus_pane(Pane::BuildUsage);
     harness.run_steps(6);
     harness.get_by_label("Builds may use");
-    harness.get_by_role_and_label(eframe::egui::Role::Switch, "Follow the week's line");
+    harness.get_by_role_and_label(eframe::egui::Role::Switch, "Follow pace to reset");
 
     harness.state_mut().close_pane(Pane::BuildUsage);
     harness.state_mut().focus_pane(Pane::Usage);

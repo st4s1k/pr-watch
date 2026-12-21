@@ -610,8 +610,8 @@ impl UsageCard {
             },
         );
         if u.gate.mode == Mode::Calendar {
-            ui.label(RichText::new("Follow the week's line").color(t.muted));
-            Controls::flip(ui, b, "Follow the week's line", u.gate.follow_line, |on| {
+            ui.label(RichText::new("Follow pace to reset").color(t.muted));
+            Controls::flip(ui, b, "Follow pace to reset", u.gate.follow_line, |on| {
                 cmd(&["gate-set", &format!("{{\"follow_line\":{on}}}")])
             });
         }

@@ -24,7 +24,7 @@ impl Tips {
         ("Pause here", "", "The runner stops before this item; the items above it still build."),
         ("Unpause", "", "The runner no longer stops before this item."),
         ("Queue it", "", "Back into its lane's queue, as newly queued."),
-        ("Follow the week's line", "", "On: builds stop at the line the week chart draws dashed, and go on at an even pace to the reset."),
+        ("Follow pace to reset", "", "On: builds follow pace to reset, and go on at an even pace to the reset."),
         ("Mirror Plan", "", "On: builds walk the Plan order and the Build table hides. Off: Build has its own order."),
         ("Claude API credit", "", "On: the runners whose Source is Claude API credit use the API key. It goes off by itself when the credit is used up."),
         ("Antigravity Claude subscription", "", "On: sessions may run on Antigravity Claude subscription. Off: none does."),

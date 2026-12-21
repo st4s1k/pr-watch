@@ -184,7 +184,7 @@ impl DayChart {
             if plot.active_5h.is_some() {
                 marks.push(Swatch::band("Active 5h", t.violet));
             }
-            if !plot.five_h_ladder.is_empty() {
+            if !DayScale::runs(plot.five_h_ladder, g.floor, g.high).is_empty() {
                 marks.push(Swatch::line("5h limit", t.violet));
             }
             if !zig_runs.is_empty() {
@@ -428,15 +428,7 @@ impl DayChart {
                     .style(LineStyle::Dashed { length: 4.0 }),
             );
         }
-        if !plot.five_h_ladder.is_empty() {
-            p.line(
-                line(plot.five_h_ladder.to_vec())
-                    .allow_band(false)
-                    .color(t.violet)
-                    .width(1.5),
-            );
-        }
-        Self::draw_marks(p, t, plot, extra_runs);
+        Self::draw_marks(p, t, plot, g, extra_runs);
         let at = p.response().hover_pos().map(|pos| p.plot_from_screen(pos));
         if let Some(at) = at.filter(|at| (g.from..=g.to).contains(&at.x)) {
             p.vline(VLine::new("", at.x).color(t.faint).width(1.0));
@@ -448,6 +440,7 @@ impl DayChart {
         p: &mut PlotUi<'_>,
         t: &Palette,
         plot: &DayPlot<'_>,
+        g: &DayGeom,
         extra_runs: &[Vec<[f64; 2]>],
     ) {
         let line = |pts: Vec<[f64; 2]>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
@@ -468,6 +461,9 @@ impl DayChart {
         }
         for run in extra_runs {
             p.line(line(run.clone()).color(t.violet).width(2.0));
+        }
+        for run in DayScale::runs(plot.five_h_ladder, g.floor, g.high) {
+            p.line(line(run).allow_band(false).color(t.violet).width(1.5));
         }
         p.line(line(plot.used.to_vec()).color(plot.week_colour).width(2.0));
         if let Some(last) = plot.used.last().copied() {
@@ -569,40 +565,55 @@ impl DayChart {
                         .selectable(false),
                 );
         }
-        if let (Some(clip), Some(label)) = (plot.active_5h, plot.five_h_label) {
-            if let Some(&[_, y0_day]) = plot.five_h_ladder.first() {
-                let x0 = tr
-                    .position_from_point(&PlotPoint::new(clip.x0, g.floor))
-                    .x
-                    .clamp(plot_left, plot_right);
-                let x1 = tr
-                    .position_from_point(&PlotPoint::new(clip.x1, g.floor))
-                    .x
-                    .clamp(plot_left, plot_right);
-                let rung_y = tr.position_from_point(&PlotPoint::new(clip.x0, y0_day)).y;
-                let size = ui.fonts_mut(|f| {
-                    f.layout_no_wrap(label.to_string(), semibold(SMALL), t.violet)
-                        .size()
-                });
-                let max_x = (plot_right - size.x).max(plot_left);
-                let x = (x0.midpoint(x1) - size.x / 2.0).clamp(plot_left, max_x);
-                let above_y = rung_y - size.y - 3.0;
-                let y = if above_y >= tr.frame().top() + 2.0 {
-                    above_y
-                } else {
-                    rung_y + 3.0
-                };
-                let label_rect = Rect::from_min_size(Pos2::new(x, y), size);
-                ui.new_child(egui::UiBuilder::new().max_rect(label_rect))
-                    .add(
-                        egui::Label::new(
-                            RichText::new(label).font(semibold(SMALL)).color(t.violet),
-                        )
-                        .selectable(false),
-                    );
-            }
-        }
+        Self::draw_five_h_label(ui, t, plot, g, tr, plot_left, plot_right);
         (y_floor_px, y_strip_px)
+    }
+
+    fn draw_five_h_label(
+        ui: &mut Ui,
+        t: &Palette,
+        plot: &DayPlot<'_>,
+        g: &DayGeom,
+        tr: &PlotTransform,
+        plot_left: f32,
+        plot_right: f32,
+    ) {
+        let (Some(clip), Some(label)) = (plot.active_5h, plot.five_h_label) else {
+            return;
+        };
+        let Some(&[_, y0_day]) = plot.five_h_ladder.first() else {
+            return;
+        };
+        if y0_day < g.floor || y0_day > g.high {
+            return;
+        }
+        let x0 = tr
+            .position_from_point(&PlotPoint::new(clip.x0, g.floor))
+            .x
+            .clamp(plot_left, plot_right);
+        let x1 = tr
+            .position_from_point(&PlotPoint::new(clip.x1, g.floor))
+            .x
+            .clamp(plot_left, plot_right);
+        let rung_y = tr.position_from_point(&PlotPoint::new(clip.x0, y0_day)).y;
+        let size = ui.fonts_mut(|f| {
+            f.layout_no_wrap(label.to_string(), semibold(SMALL), t.violet)
+                .size()
+        });
+        let max_x = (plot_right - size.x).max(plot_left);
+        let x = (x0.midpoint(x1) - size.x / 2.0).clamp(plot_left, max_x);
+        let above_y = rung_y - size.y - 3.0;
+        let y = if above_y >= tr.frame().top() + 2.0 {
+            above_y
+        } else {
+            rung_y + 3.0
+        };
+        let label_rect = Rect::from_min_size(Pos2::new(x, y), size);
+        ui.new_child(egui::UiBuilder::new().max_rect(label_rect))
+            .add(
+                egui::Label::new(RichText::new(label).font(semibold(SMALL)).color(t.violet))
+                    .selectable(false),
+            );
     }
 
     fn room_bar(plot: &mut PlotUi<'_>, t: &Palette, room: DayRoom, now: [f64; 2], week: Color32) {

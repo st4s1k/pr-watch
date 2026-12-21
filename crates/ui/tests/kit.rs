@@ -199,6 +199,7 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "usage.rs::dotted",
     "usage.rs::ring",
     "usage.rs::band",
+    "usage.rs::stepped",
     "widgets.rs::truncated",
     "tabs.rs::of",
     "tabs.rs::is_dim",

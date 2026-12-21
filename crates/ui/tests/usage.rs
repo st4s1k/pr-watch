@@ -104,6 +104,7 @@ fn week_plot_draws_series_and_reports_hover() {
                 day_marks: vec![(14.3, "Tue"), (28.6, "Wed"), (42.9, "Thu")],
                 lit_day: Some([14.3, 28.6]),
                 staircase: vec![[0.0, 20.0], [50.0, 20.0], [50.0, 40.0], [100.0, 40.0]],
+                daily_ladder: vec![],
                 plan_lines: vec![vec![[0.0, 0.0], [50.0, 25.0]]],
                 week_line: vec![],
                 quiet_from: Some(92.0),
@@ -172,6 +173,7 @@ fn week_plot_restores_the_prior_text_color_override() {
             day_marks: vec![],
             lit_day: None,
             staircase: vec![],
+            daily_ladder: vec![],
             plan_lines: vec![],
             week_line: vec![],
             quiet_from: None,
@@ -218,6 +220,7 @@ fn the_axis_fits_the_widest_tag() {
                 day_marks: vec![],
                 lit_day: None,
                 staircase: vec![],
+                daily_ladder: vec![],
                 plan_lines: vec![],
                 week_line: vec![],
                 quiet_from: None,
@@ -267,6 +270,7 @@ fn the_week_floor_label_stays_and_clears_the_first_day() {
                 day_marks: vec![(0.0, "Sun"), (50.0, "Wed")],
                 lit_day: None,
                 staircase: vec![],
+                daily_ladder: vec![],
                 plan_lines: vec![],
                 week_line: vec![],
                 quiet_from: None,
@@ -323,6 +327,7 @@ fn picture_case_plot(id: &'static str) -> WeekPlot {
         ],
         lit_day: None,
         staircase: vec![[0.0, 13.0], [14.2, 13.0]],
+        daily_ladder: vec![],
         plan_lines: vec![],
         week_line: vec![[0.0, 0.0], [100.0, 100.0]],
         quiet_from: None,
@@ -1313,6 +1318,7 @@ fn steps_hover_brightens_week_line_when_staircase_is_empty() {
         day_marks: vec![],
         lit_day: None,
         staircase: vec![],
+        daily_ladder: vec![],
         plan_lines: vec![],
         week_line: vec![[0.0, 0.0], [100.0, 100.0]],
         quiet_from: None,
@@ -1350,6 +1356,7 @@ fn steps_hover_brightens_week_line_when_staircase_is_empty() {
         day_marks: vec![],
         lit_day: None,
         staircase: vec![[0.0, 20.0], [100.0, 20.0]],
+        daily_ladder: vec![],
         plan_lines: vec![],
         week_line: vec![[0.0, 0.0], [100.0, 100.0]],
         quiet_from: None,
@@ -1584,6 +1591,7 @@ fn week_chart_5h_limit_label_avoids_pause_and_stays_in_frame() {
                     day_marks: vec![(14.3, "Tue"), (28.6, "Wed"), (42.9, "Thu")],
                     lit_day: None,
                     staircase: vec![],
+                    daily_ladder: vec![],
                     plan_lines: vec![],
                     week_line: vec![[38.0, 38.0], [100.0, 100.0]],
                     quiet_from: None,
@@ -1629,4 +1637,402 @@ fn week_chart_5h_limit_label_avoids_pause_and_stays_in_frame() {
             "5h limit label {label:?} must stay vertically inside frame {frame:?}"
         );
     }
+}
+
+#[test]
+fn swatch_stepped_and_week_chart_daily_ladder_render_and_skip_duplicate_100_hline() {
+    use prw_ui::themes::LIGHT;
+    use prw_ui::usage::{legend, Swatch};
+
+    fn count_shapes(
+        shape: &Shape,
+        amber_rgba: [u8; 4],
+        red_rgba: [u8; 4],
+        amber_segments: &mut usize,
+        red_segments: &mut usize,
+    ) {
+        match shape {
+            Shape::LineSegment { stroke, .. } => {
+                if stroke.color.to_array() == amber_rgba {
+                    *amber_segments += 1;
+                } else if stroke.color.to_array() == red_rgba {
+                    *red_segments += 1;
+                }
+            }
+            Shape::Path(path) => {
+                if let egui::epaint::ColorMode::Solid(c) = path.stroke.color {
+                    if c.to_array() == amber_rgba {
+                        *amber_segments += path.points.len();
+                    } else if c.to_array() == red_rgba {
+                        *red_segments += 1;
+                    }
+                }
+            }
+            Shape::Vec(list) => {
+                for item in list {
+                    count_shapes(item, amber_rgba, red_rgba, amber_segments, red_segments);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    for palette in [&SPRING_NIGHT, &LIGHT] {
+        let ladder: Vec<[f64; 2]> = (0..7u8)
+            .flat_map(|d| {
+                let x0 = f64::from(d) * (100.0 / 7.0);
+                let x1 = (f64::from(d + 1) * (100.0 / 7.0)).min(100.0);
+                [[x0, x1], [x1, x1]]
+            })
+            .collect();
+        let mut h = prw_ui::kit_harness::builder(palette, set_up)
+            .with_size(vec2(640.0, 300.0))
+            .build_ui(move |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    legend(
+                        ui,
+                        &[
+                            Swatch::stepped("Daily budget", palette.amber),
+                            Swatch::dotted("Estimated usage", palette.faint),
+                        ],
+                    );
+                });
+                let plot = WeekPlot {
+                    id: "week-daily-ladder",
+                    top: 104.0,
+                    week_colour: palette.muted,
+                    day_marks: vec![(14.3, "Mon"), (28.6, "Tue")],
+                    lit_day: None,
+                    staircase: vec![[0.0, 100.0], [100.0, 100.0]],
+                    daily_ladder: ladder.clone(),
+                    plan_lines: vec![],
+                    week_line: vec![[10.0, 8.0], [100.0, 100.0]],
+                    quiet_from: None,
+                    free_at: None,
+                    pause_line: vec![],
+                    go_on_line: vec![],
+                    spend: None,
+                    ring: None,
+                    extra: vec![],
+                    extra_label: None,
+                    allowed: None,
+                    prwatch: vec![],
+                    builds: vec![],
+                    used: vec![[0.0, 0.0], [10.0, 8.0]],
+                    ahead: vec![[10.0, 8.0], [100.0, 52.0]],
+                    wait_dot: None,
+                    run_out: None,
+                    five_h_limit: None,
+                    lit_line: None,
+                    tags: vec![],
+                };
+                let _ = WeekChart::show(ui, &plot);
+            });
+        h.run_steps(2);
+        assert!(h.query_by_label("Daily budget").is_some());
+        assert!(h.query_by_label("Estimated usage").is_some());
+
+        let mut amber_segments = 0usize;
+        let mut red_segments = 0usize;
+        let red_rgba = palette.red.gamma_multiply(0.8).to_array();
+        let amber_rgba = palette.amber.to_array();
+        for clipped in &h.output().shapes {
+            count_shapes(
+                &clipped.shape,
+                amber_rgba,
+                red_rgba,
+                &mut amber_segments,
+                &mut red_segments,
+            );
+        }
+        assert!(
+            amber_segments >= 14,
+            "Daily budget ladder and swatch must draw amber segments, got {amber_segments}"
+        );
+        let mut h_no_stair = prw_ui::kit_harness::builder(palette, set_up)
+            .with_size(vec2(640.0, 260.0))
+            .build_ui(move |ui| {
+                let plot = WeekPlot {
+                    id: "week-hline-only",
+                    top: 104.0,
+                    week_colour: palette.muted,
+                    day_marks: vec![],
+                    lit_day: None,
+                    staircase: vec![],
+                    daily_ladder: vec![],
+                    plan_lines: vec![],
+                    week_line: vec![],
+                    quiet_from: None,
+                    free_at: None,
+                    pause_line: vec![],
+                    go_on_line: vec![],
+                    spend: None,
+                    ring: None,
+                    extra: vec![],
+                    extra_label: None,
+                    allowed: None,
+                    prwatch: vec![],
+                    builds: vec![],
+                    used: vec![],
+                    ahead: vec![],
+                    wait_dot: None,
+                    run_out: None,
+                    five_h_limit: None,
+                    lit_line: None,
+                    tags: vec![],
+                };
+                let _ = WeekChart::show(ui, &plot);
+            });
+        h_no_stair.run_steps(2);
+        let mut baseline_red = 0usize;
+        let mut ignored = 0usize;
+        for clipped in &h_no_stair.output().shapes {
+            count_shapes(
+                &clipped.shape,
+                amber_rgba,
+                red_rgba,
+                &mut ignored,
+                &mut baseline_red,
+            );
+        }
+        assert_eq!(
+            red_segments, baseline_red,
+            "staircase at 100.0 must not duplicate the 100.0 HLine ({red_segments} vs {baseline_red})"
+        );
+    }
+}
+
+#[test]
+fn week_chart_keeps_100_hline_when_staircase_starts_after_zero() {
+    fn min_red_x(shape: &Shape, red_rgba: [u8; 4], out: &mut f32) {
+        match shape {
+            Shape::LineSegment { points, stroke } if stroke.color.to_array() == red_rgba => {
+                *out = out.min(points[0].x).min(points[1].x);
+            }
+            Shape::Path(path) => {
+                if let egui::epaint::ColorMode::Solid(c) = path.stroke.color {
+                    if c.to_array() == red_rgba {
+                        for pt in &path.points {
+                            *out = out.min(pt.x);
+                        }
+                    }
+                }
+            }
+            Shape::Vec(list) => {
+                for item in list {
+                    min_red_x(item, red_rgba, out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let plot_rect = Rc::new(Cell::new(Rect::NOTHING));
+    let plot_rect_out = Rc::clone(&plot_rect);
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(640.0, 260.0))
+        .build_ui(move |ui| {
+            let plot = WeekPlot {
+                id: "week-partial-staircase-100",
+                top: 104.0,
+                week_colour: SPRING_NIGHT.muted,
+                day_marks: vec![],
+                lit_day: None,
+                staircase: vec![[40.0, 100.0], [100.0, 100.0]],
+                daily_ladder: vec![],
+                plan_lines: vec![],
+                week_line: vec![[40.0, 40.0], [100.0, 100.0]],
+                quiet_from: None,
+                free_at: None,
+                pause_line: vec![],
+                go_on_line: vec![],
+                spend: None,
+                ring: None,
+                extra: vec![],
+                extra_label: None,
+                allowed: None,
+                prwatch: vec![],
+                builds: vec![],
+                used: vec![[0.0, 0.0], [40.0, 40.0]],
+                ahead: vec![],
+                wait_dot: None,
+                run_out: None,
+                five_h_limit: None,
+                lit_line: None,
+                tags: vec![],
+            };
+            plot_rect_out.set(WeekChart::show(ui, &plot).response.rect);
+        });
+    h.run_steps(2);
+    let mut left_x = f32::INFINITY;
+    let red_rgba = SPRING_NIGHT.red.gamma_multiply(0.8).to_array();
+    for clipped in &h.output().shapes {
+        min_red_x(&clipped.shape, red_rgba, &mut left_x);
+    }
+    let rect = plot_rect.get();
+    assert!(
+        left_x < rect.left() + rect.width() * 0.25,
+        "100 % HLine must cover [0..40], min red x = {left_x} vs plot {rect:?}"
+    );
+}
+
+#[test]
+fn day_chart_clips_5h_ladder_and_hides_label_below_floor() {
+    use prw_ui::daychart::{DayChart, DayClip, DayHour, DayPlot};
+
+    fn max_violet_y(shape: &Shape, violet_rgba: [u8; 4], out: &mut f32) {
+        match shape {
+            Shape::LineSegment { points, stroke } if stroke.color.to_array() == violet_rgba => {
+                *out = out.max(points[0].y).max(points[1].y);
+            }
+            Shape::Path(path) => {
+                if let egui::epaint::ColorMode::Solid(c) = path.stroke.color {
+                    if c.to_array() == violet_rgba {
+                        for pt in &path.points {
+                            *out = out.max(pt.y);
+                        }
+                    }
+                }
+            }
+            Shape::Vec(list) => {
+                for item in list {
+                    max_violet_y(item, violet_rgba, out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let y_floor = Rc::new(Cell::new(0.0_f32));
+    let y_floor_out = Rc::clone(&y_floor);
+    let hours = [DayHour {
+        hour: 0,
+        total: 1.0,
+        builds: 0.0,
+        prwatch: 0.5,
+        sessions: 0.5,
+    }];
+    let mut h_partial = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(640.0, 400.0))
+        .build_ui(move |ui| {
+            let day = DayPlot {
+                id: "day-5h-partial-clip",
+                title: "Wed 4",
+                prev: None,
+                next: None,
+                start_hour: 0,
+                start_min: 0,
+                end_day: "Thu",
+                end_hour: 0,
+                end_min: 0,
+                from: 0.0,
+                to: 24.0,
+                base: 0.0,
+                floor: 0.0,
+                high: 20.0,
+                week_colour: SPRING_NIGHT.amber,
+                used: &[[0.0, 0.0], [12.0, 10.0]],
+                builds: &[],
+                prwatch: &[],
+                calendar: &[],
+                allowed: &[],
+                pause: &[],
+                go_on: &[],
+                steps: &[],
+                zig: &[],
+                extra: &[],
+                extra_label: None,
+                cross: None,
+                room: None,
+                hours: &hours,
+                totals: None,
+                active_5h: Some(DayClip {
+                    x0: 10.0,
+                    x1: 15.0,
+                    left_in: true,
+                    right_in: true,
+                    used: 50.0,
+                }),
+                five_h_ladder: &[[10.0, -10.0], [15.0, -10.0], [15.0, 10.0], [20.0, 10.0]],
+                five_h_label: Some("5h limit · 90 %"),
+                lit_line: None,
+                show_gate_legend: false,
+                note: "",
+            };
+            y_floor_out.set(DayChart::show(ui, &day).y_floor_px);
+        });
+    h_partial.run_steps(2);
+    assert!(
+        h_partial.query_by_label("5h limit · 90 %").is_none(),
+        "label must hide when first rung is below floor"
+    );
+    let mut low_y = f32::NEG_INFINITY;
+    let violet_rgba = SPRING_NIGHT.violet.to_array();
+    for clipped in &h_partial.output().shapes {
+        max_violet_y(&clipped.shape, violet_rgba, &mut low_y);
+    }
+    assert!(
+        low_y <= y_floor.get() + 1.0,
+        "violet ladder must stay at or above floor {}, got y={low_y}",
+        y_floor.get()
+    );
+
+    let mut h_all_below = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(640.0, 400.0))
+        .build_ui(move |ui| {
+            let day = DayPlot {
+                id: "day-5h-all-below",
+                title: "Wed 4",
+                prev: None,
+                next: None,
+                start_hour: 0,
+                start_min: 0,
+                end_day: "Thu",
+                end_hour: 0,
+                end_min: 0,
+                from: 0.0,
+                to: 24.0,
+                base: 100.0,
+                floor: 0.0,
+                high: 20.0,
+                week_colour: SPRING_NIGHT.violet,
+                used: &[[0.0, 2.0], [12.0, 10.0]],
+                builds: &[],
+                prwatch: &[],
+                calendar: &[],
+                allowed: &[],
+                pause: &[],
+                go_on: &[],
+                steps: &[],
+                zig: &[],
+                extra: &[],
+                extra_label: None,
+                cross: None,
+                room: None,
+                hours: &[],
+                totals: None,
+                active_5h: Some(DayClip {
+                    x0: 10.0,
+                    x1: 15.0,
+                    left_in: true,
+                    right_in: true,
+                    used: 50.0,
+                }),
+                five_h_ladder: &[[10.0, -15.0], [15.0, -15.0]],
+                five_h_label: Some("5h limit · 90 %"),
+                lit_line: None,
+                show_gate_legend: false,
+                note: "",
+            };
+            let _ = DayChart::show(ui, &day);
+        });
+    h_all_below.run_steps(2);
+    assert!(
+        h_all_below.query_by_label("5h limit").is_none(),
+        "5h limit legend must hide when entire ladder is clipped"
+    );
+    assert!(
+        h_all_below.query_by_label("5h limit · 90 %").is_none(),
+        "5h limit label must hide when entire ladder is clipped"
+    );
 }

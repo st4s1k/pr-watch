@@ -36,25 +36,26 @@ fn todays_legend_has_week_from_now_a_past_day_not() {
     assert!(!DayView::has_week_from_now(&day(false)));
 }
 
-fn with_days(days: &Value) -> Usage {
-    Usage {
-        chart: json!({ "days": days }),
-        ..Usage::default()
+#[test]
+fn daily_ladder_steps_across_seven_days_to_100() {
+    let ladder = WeekChart::daily_ladder();
+    assert_eq!(ladder.len(), 14);
+    assert!((ladder[0][0] - 0.0).abs() < 1e-9);
+    assert!((ladder[0][1] - 100.0 / 7.0).abs() < 1e-6);
+    assert_eq!(ladder[13], [100.0, 100.0]);
+    for d in 0..7usize {
+        let a = ladder[d * 2];
+        let b = ladder[d * 2 + 1];
+        assert!(
+            (a[1] - b[1]).abs() < 1e-9,
+            "day {d} shelf is flat: {a:?} {b:?}"
+        );
+        if d > 0 {
+            let prev = ladder[d * 2 - 1];
+            assert!((a[0] - prev[0]).abs() < 1e-9, "vertical riser at day {d}");
+            assert!(a[1] > prev[1], "day {d} steps upward");
+        }
     }
-}
-
-#[test]
-fn the_week_allows_piece_11_to_25_8() {
-    let day = json!({"today": true, "base": 11.0, "allowed": [[14.2857, 0.0], [28.5714, 14.8333]]});
-    let [a, b] = WeekChart::allowed_piece(&with_days(&json!([day]))).unwrap();
-    assert_eq!((a[1], (b[1] * 10.0).round() / 10.0), (11.0, 25.8));
-    assert_eq!((a[0], b[0]), (14.2857, 28.5714));
-}
-
-#[test]
-fn a_past_day_has_no_piece() {
-    let day = json!({"today": false, "base": 11.0, "allowed": [[0.0, 0.0], [14.0, 14.8]]});
-    assert_eq!(WeekChart::allowed_piece(&with_days(&json!([day]))), None);
 }
 
 #[test]

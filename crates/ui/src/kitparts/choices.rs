@@ -9,7 +9,7 @@ impl Choices {
     ];
     pub const INTERVALS: &[&str] = &["1m", "5m", "15m"];
     pub const MARK_KINDS: &[&str] = &["Ring", "Diamond", "Hollow"];
-    pub const SWATCH_KINDS: &[&str] = &["Line", "Dashed", "Dotted", "Band", "Ring"];
+    pub const SWATCH_KINDS: &[&str] = &["Line", "Dashed", "Dotted", "Stepped", "Band", "Ring"];
     pub const ICONS: &[&str] = &[
         "Repos",
         "PullRequest",

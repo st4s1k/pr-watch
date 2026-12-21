@@ -1,5 +1,6 @@
 use crate::area::Area;
 use crate::theme::{self, semibold, CONTROL_CORNER, DAY_HOVER, QUIET_BAND, SMALL};
+pub use crate::windowlimit::WindowLimit;
 use egui::{
     self, pos2, vec2, Color32, CornerRadius, Rect, Response, RichText, Stroke, StrokeKind, Ui,
 };
@@ -41,14 +42,6 @@ pub struct AxisTag {
     pub y: f64,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct WindowLimit {
-    pub x0: f64,
-    pub x1: f64,
-    pub y: f64,
-    pub label: String,
-}
-
 #[derive(Clone)]
 pub struct RunOut {
     pub x: f64,
@@ -70,6 +63,7 @@ pub struct WeekPlot {
     pub day_marks: Vec<(f64, &'static str)>,
     pub lit_day: Option<[f64; 2]>,
     pub staircase: Vec<[f64; 2]>,
+    pub daily_ladder: Vec<[f64; 2]>,
     pub plan_lines: Vec<Vec<[f64; 2]>>,
     pub week_line: Vec<[f64; 2]>,
     pub quiet_from: Option<f64>,
@@ -197,7 +191,15 @@ impl WeekChart {
         let tag_rects = Self::axis_stack(ui, &shown.transform, card_left, &plot.tags, pinned);
         Self::y_axis_labels(ui, &shown.transform, t.faint, &tag_rects);
         Self::spend_label(ui, &shown.transform, plot, t, &tag_rects);
-        Self::window_limit(ui, &shown.transform, plot, t, &tag_rects);
+        if let Some(lim) = &plot.five_h_limit {
+            lim.draw(
+                ui,
+                &shown.transform,
+                [&plot.pause_line, &plot.go_on_line, &plot.used],
+                t,
+                &tag_rects,
+            );
+        }
         let hover = shown.inner.filter(|at| (0.0..=100.0).contains(&at.x));
         WeekPlotOutcome {
             response: shown.response,
@@ -283,7 +285,9 @@ impl WeekChart {
     }
 
     fn line(pts: Vec<[f64; 2]>) -> Line<'static> {
-        Line::new("", PlotPoints::from(pts)).allow_hover(false)
+        Line::new("", PlotPoints::from(pts))
+            .allow_hover(false)
+            .allow_band(false)
     }
 
     fn guides(p: &mut PlotUi<'_>, plot: &WeekPlot, t: &theme::Palette) {
@@ -296,6 +300,13 @@ impl WeekChart {
                 .color(t.faint.gamma_multiply(0.7))
                 .width(1.0),
         );
+        if !plot.daily_ladder.is_empty() {
+            p.line(
+                Self::line(plot.daily_ladder.clone())
+                    .color(t.amber)
+                    .width(1.25),
+            );
+        }
         if !plot.staircase.is_empty() {
             p.line(
                 Self::line(plot.staircase.clone())
@@ -401,12 +412,14 @@ impl WeekChart {
                 );
             }
         }
-        p.hline(
-            HLine::new("", 100.0)
-                .color(t.red.gamma_multiply(0.8))
-                .width(1.0)
-                .style(LineStyle::Dashed { length: 4.0 }),
-        );
+        if !Self::covers_full_hundred(&plot.staircase) {
+            p.hline(
+                HLine::new("", 100.0)
+                    .color(t.red.gamma_multiply(0.8))
+                    .width(1.0)
+                    .style(LineStyle::Dashed { length: 4.0 }),
+            );
+        }
         if let Some(piece) = plot.allowed {
             p.line(
                 Self::line(piece.to_vec())
@@ -415,6 +428,16 @@ impl WeekChart {
                     .style(LineStyle::Dashed { length: 6.0 }),
             );
         }
+    }
+
+    fn covers_full_hundred(staircase: &[[f64; 2]]) -> bool {
+        let (Some(first), Some(last)) = (staircase.first(), staircase.last()) else {
+            return false;
+        };
+        let (min_x, max_x) = (first[0].min(last[0]), first[0].max(last[0]));
+        min_x <= 1e-6
+            && max_x >= 100.0 - 1e-6
+            && staircase.iter().all(|p| (p[1] - 100.0).abs() < 1e-6)
     }
 
     fn usage(p: &mut PlotUi<'_>, plot: &WeekPlot, t: &theme::Palette) {
@@ -754,116 +777,5 @@ impl WeekChart {
         ui.painter()
             .with_clip_rect(frame)
             .galley(rect.min, galley, t.amber);
-    }
-
-    fn window_limit(
-        ui: &mut Ui,
-        shown: &PlotTransform,
-        plot: &WeekPlot,
-        t: &theme::Palette,
-        blocked: &[Rect],
-    ) {
-        let Some(lim) = &plot.five_h_limit else {
-            return;
-        };
-        let frame = *shown.frame();
-        let p0 = shown.position_from_point(&PlotPoint::new(lim.x0, lim.y));
-        let p1 = shown.position_from_point(&PlotPoint::new(lim.x1, lim.y));
-        let x0_px = p0.x.clamp(frame.left(), frame.right());
-        let x1_px = p1.x.clamp(frame.left(), frame.right());
-        let y_px = p0.y;
-        if x1_px <= x0_px || !(frame.top()..=frame.bottom()).contains(&y_px) {
-            return;
-        }
-        let painter = ui.painter().with_clip_rect(frame);
-        painter.line_segment(
-            [pos2(x0_px, y_px), pos2(x1_px, y_px)],
-            Stroke::new(2.0, t.violet),
-        );
-        let tick_bottom = (y_px + 5.0).min(frame.bottom());
-        let tick_stroke = Stroke::new(1.25, t.violet);
-        painter.line_segment([pos2(x0_px, y_px), pos2(x0_px, tick_bottom)], tick_stroke);
-        painter.line_segment([pos2(x1_px, y_px), pos2(x1_px, tick_bottom)], tick_stroke);
-
-        if lim.label.is_empty() {
-            return;
-        }
-        let size = ui
-            .fonts_mut(|f| f.layout_no_wrap(lim.label.clone(), semibold(SMALL), t.violet))
-            .size();
-        if size.x + 8.0 > frame.width() || size.y + 4.0 > frame.height() {
-            return;
-        }
-        let min_x = frame.left() + 4.0;
-        let max_x = (frame.right() - size.x - 4.0).max(min_x);
-        let above_y = y_px - size.y - 4.0;
-        let below_y = y_px + 7.0;
-        let y_primary = if above_y >= frame.top() + 2.0 {
-            above_y
-        } else {
-            below_y.min(frame.bottom() - size.y - 2.0)
-        };
-        let y_alt = if above_y >= frame.top() + 2.0 {
-            below_y
-        } else {
-            above_y
-        }
-        .clamp(frame.top() + 2.0, frame.bottom() - size.y - 2.0);
-        let xs = [
-            (x1_px - size.x).clamp(min_x, max_x),
-            (x0_px.midpoint(x1_px) - size.x / 2.0).clamp(min_x, max_x),
-            x0_px.clamp(min_x, max_x),
-        ];
-        let mut best: Option<(usize, Rect)> = None;
-        for y in [y_primary, y_alt] {
-            for x in xs {
-                let cand = Rect::from_min_size(pos2(x, y), size);
-                let hits = Self::limit_label_hits(cand, shown, plot, blocked);
-                if hits == 0 {
-                    best = Some((0, cand));
-                    break;
-                }
-                if best.is_none_or(|(b, _)| hits < b) {
-                    best = Some((hits, cand));
-                }
-            }
-            if best.is_some_and(|(h, _)| h == 0) {
-                break;
-            }
-        }
-        let Some((_, rect)) = best else {
-            return;
-        };
-        ui.new_child(egui::UiBuilder::new().max_rect(rect)).add(
-            egui::Label::new(
-                RichText::new(&lim.label)
-                    .font(semibold(SMALL))
-                    .color(t.violet),
-            )
-            .selectable(false),
-        );
-    }
-
-    fn limit_label_hits(
-        cand: Rect,
-        shown: &PlotTransform,
-        plot: &WeekPlot,
-        blocked: &[Rect],
-    ) -> usize {
-        let mut hits = blocked.iter().filter(|r| r.intersects(cand)).count();
-        for series in [&plot.pause_line, &plot.go_on_line, &plot.used] {
-            for w in series.windows(2) {
-                let pa = shown.position_from_point(&PlotPoint::new(w[0][0], w[0][1]));
-                let pb = shown.position_from_point(&PlotPoint::new(w[1][0], w[1][1]));
-                for k in 0..=4u8 {
-                    let frac = f32::from(k) / 4.0;
-                    let pt = pos2(pa.x + (pb.x - pa.x) * frac, pa.y + (pb.y - pa.y) * frac);
-                    if cand.contains(pt) {
-                        hits += 1;
-                    }
-                }
-            }
-        }
-        hits
     }
 }

@@ -106,7 +106,8 @@ fn the_legend_names_the_weeks_line_in_every_mode() {
             .map(|s| s.name)
             .collect();
         assert!(
-            names.contains(&"Week's line".to_string())
+            names.contains(&"Pace to reset".to_string())
+                && !names.contains(&"Week's line".to_string())
                 && !names.contains(&"Builds' line".to_string()),
             "{mode:?}: {names:?}"
         );
@@ -268,32 +269,37 @@ fn following_the_line_draws_one_weeks_line_and_legend_entry() {
     let (mut read, mut u) = read(Mode::Calendar);
     u.gate.follow_line = true;
     u.follow = Some([20.0, 10.0]);
+    let used = u.used().expect("a week read");
     read["usage"] = json!(u);
     Chart::fill_in(&mut read, &tz());
     let u: Usage = serde_json::from_value(read["usage"].clone()).unwrap();
     let line = points(&read["usage"]["chart"]["week_line"]);
+    let now_x = u.series().unwrap().points.last().unwrap()[0];
     assert!(
-        (line[0][0] - 20.0).abs() < 0.01 && (line[0][1] - 10.0).abs() < 1e-6,
-        "{line:?}"
+        (line[0][0] - now_x).abs() < 0.2 && (line[0][1] - used).abs() < 1e-6,
+        "week_line starts at (now, used_now) even with follow_line=true: {line:?}"
     );
-    assert!(WeekChart::staircase(&u).is_empty(), "no red staircase");
-    assert_eq!(WeekChart::allowed_piece(&u), None, "no gray allowed piece");
     assert!(read["usage"]["chart"]["limits"]["pause"].is_null());
     let names: Vec<_> = WeekChart::legend(&u, &prw_ui::theme::SPRING_NIGHT)
         .into_iter()
         .map(|s| s.name)
         .collect();
-    assert_eq!(
-        names.iter().filter(|n| *n == "Week's line").count(),
-        1,
-        "{names:?}"
-    );
-    for removed in ["Builds stop", "The week allows"] {
-        assert!(
-            !names.iter().any(|n| n == removed),
-            "{removed} dropped when following: {names:?}"
+    for expected in [
+        "Daily budget",
+        "Pace to reset",
+        "Builds stop",
+        "Estimated usage",
+    ] {
+        assert_eq!(
+            names.iter().filter(|n| *n == expected).count(),
+            1,
+            "{expected} in {names:?}"
         );
     }
+    assert!(
+        !names.iter().any(|n| n == "The week allows"),
+        "The week allows must be absent: {names:?}"
+    );
 }
 
 #[test]
@@ -302,17 +308,77 @@ fn follow_off_keeps_staircase_allowed_and_legend_entries() {
     let line = points(&read["usage"]["chart"]["week_line"]);
     assert!(!line.is_empty(), "week_line present");
     assert!(!WeekChart::staircase(&u).is_empty(), "staircase present");
-    assert!(
-        WeekChart::allowed_piece(&u).is_some(),
-        "allowed piece present"
-    );
+    assert_eq!(WeekChart::daily_ladder().len(), 14, "daily_ladder present");
     let names: Vec<_> = WeekChart::legend(&u, &prw_ui::theme::SPRING_NIGHT)
         .into_iter()
         .map(|s| s.name)
         .collect();
-    for name in ["Week's line", "Builds stop", "The week allows"] {
+    for name in ["Daily budget", "Pace to reset", "Builds stop"] {
         assert_eq!(names.iter().filter(|n| *n == name).count(), 1, "{names:?}");
     }
+    assert!(
+        !names.iter().any(|n| n == "The week allows"),
+        "The week allows must be absent: {names:?}"
+    );
+}
+
+#[test]
+fn estimated_usage_legend_shows_only_when_zig_present() {
+    let (_, mut u) = read(Mode::Calendar);
+    let names_with: Vec<_> = WeekChart::legend(&u, &prw_ui::theme::SPRING_NIGHT)
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
+    assert!(
+        names_with.contains(&"Estimated usage".to_string()),
+        "{names_with:?}"
+    );
+    u.chart["zig"] = json!([]);
+    let names_without: Vec<_> = WeekChart::legend(&u, &prw_ui::theme::SPRING_NIGHT)
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
+    assert!(
+        !names_without.contains(&"Estimated usage".to_string()),
+        "{names_without:?}"
+    );
+}
+
+#[test]
+fn follow_line_keeps_pause_anchor_at_day_start_while_pace_starts_at_now() {
+    let (mut read, mut u) = read(Mode::Calendar);
+    u.gate.follow_line = true;
+    let pace = u.pace_line.clone().unwrap();
+    let from = pace
+        .from
+        .parse::<jiff::civil::DateTime>()
+        .unwrap()
+        .to_zoned(tz())
+        .unwrap()
+        .timestamp()
+        .as_second();
+    let to = pace
+        .to
+        .parse::<jiff::civil::DateTime>()
+        .unwrap()
+        .to_zoned(tz())
+        .unwrap()
+        .timestamp()
+        .as_second();
+    let now_dt: jiff::civil::DateTime = pace.now.parse().unwrap();
+    let now_z = now_dt.to_zoned(tz()).unwrap();
+    let paced = u.clone().paced(Some((from, to)), &now_z);
+    let [anchor_x, anchor_y] = paced.follow.expect("anchor set at day start");
+    let used = paced.used().expect("used");
+
+    read["usage"] = json!(paced);
+    Chart::fill_in(&mut read, &tz());
+    let drawn_line = points(&read["usage"]["chart"]["week_line"]);
+    assert!(
+        (drawn_line[0][1] - used).abs() < 1e-6 && drawn_line[0][0] > anchor_x,
+        "Pace to reset starts at (now, used_now) after anchor ({anchor_x}, {anchor_y}): {drawn_line:?}"
+    );
+    assert_eq!(drawn_line[2], [100.0, 100.0]);
 }
 
 #[test]

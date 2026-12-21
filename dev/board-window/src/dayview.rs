@@ -50,6 +50,23 @@ impl DayView {
         (sh, sm, end_day, eh, em)
     }
 
+    fn hours(d: &Value, has_who: bool) -> Vec<DayHour> {
+        if !has_who {
+            return Vec::new();
+        }
+        Snapshot::list(&d["who"]["hours"])
+            .iter()
+            .enumerate()
+            .map(|(hour, row)| DayHour {
+                hour,
+                total: Snapshot::num(row, "all"),
+                builds: Snapshot::num(row, "builds"),
+                prwatch: Snapshot::num(row, "prwatch"),
+                sessions: Snapshot::num(row, "sessions"),
+            })
+            .collect()
+    }
+
     fn draw_chart(
         ui: &mut Ui,
         u: &Usage,
@@ -95,21 +112,7 @@ impl DayView {
             fits: d["room"]["fits"].as_bool() == Some(true),
             ring: Snapshot::point(&d["ring"]),
         });
-        let hours: Vec<DayHour> = if has_who {
-            Snapshot::list(&d["who"]["hours"])
-                .iter()
-                .enumerate()
-                .map(|(hour, row)| DayHour {
-                    hour,
-                    total: Snapshot::num(row, "all"),
-                    builds: Snapshot::num(row, "builds"),
-                    prwatch: Snapshot::num(row, "prwatch"),
-                    sessions: Snapshot::num(row, "sessions"),
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
+        let hours = Self::hours(d, has_who);
         let lit = Limits::lit(ui.ctx());
         let plot = DayPlot {
             id: &id,

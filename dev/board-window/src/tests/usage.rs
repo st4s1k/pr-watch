@@ -718,6 +718,7 @@ fn narrow_card_keeps_left_axis_tag_inside_card() {
                     day_marks: WeekAxis::days(),
                     lit_day: None,
                     staircase: vec![],
+                    daily_ladder: vec![],
                     plan_lines: vec![],
                     week_line: vec![[50.0, 50.0], [100.0, 40.0]],
                     quiet_from: None,

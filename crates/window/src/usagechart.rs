@@ -131,6 +131,68 @@ impl SourceChartView<'_> {
         }
     }
 
+    fn build_week_plot(
+        &self,
+        week: &WeekSeries,
+        t: &theme::Palette,
+        lit_day: Option<[f64; 2]>,
+        allowed: Option<[[f64; 2]; 2]>,
+    ) -> WeekPlot {
+        WeekPlot {
+            id: Self::week_id(&self.source.id),
+            top: week.top.max(104.0),
+            week_colour: Self::tone_colour(&week.week_tone, t),
+            day_marks: week
+                .day_marks
+                .iter()
+                .map(|(x, label)| (*x, Self::weekday_static(label)))
+                .filter(|(_, label)| !label.is_empty())
+                .collect(),
+            lit_day,
+            staircase: week.steps.clone(),
+            daily_ladder: Vec::new(),
+            plan_lines: Vec::new(),
+            week_line: week.week_line.clone(),
+            quiet_from: Some(week.quiet_from),
+            free_at: None,
+            pause_line: week.pause.clone(),
+            go_on_line: week.go_on.clone(),
+            spend: week.spend.as_ref().map(|s| SpendBand {
+                base: s.base.clone(),
+                top: s.top.clone(),
+                label: s.label.clone(),
+                end: s.end.as_ref().map(|e| RunOut {
+                    x: e.x,
+                    label: e.label.clone(),
+                }),
+            }),
+            ring: None,
+            extra: Vec::new(),
+            extra_label: None,
+            allowed,
+            prwatch: week.prwatch.clone(),
+            builds: Vec::new(),
+            used: week.total.clone(),
+            ahead: week.zig.clone(),
+            wait_dot: None,
+            run_out: week.run_out.as_ref().map(|r| RunOut {
+                x: r.x,
+                label: r.label.clone(),
+            }),
+            five_h_limit: None,
+            lit_line: self.lit_line.map(str::to_string),
+            tags: week
+                .tags
+                .iter()
+                .map(|tag| AxisTag {
+                    words: tag.words.clone(),
+                    colour: Self::tone_colour(&tag.tone, t),
+                    y: tag.y,
+                })
+                .collect(),
+        }
+    }
+
     fn show_week(&self, ui: &mut Ui, week: &WeekSeries) -> Option<UsageGo> {
         let t = theme::tokens(ui.ctx());
         let cached_x = ui.ctx().data(|d| d.get_temp::<f64>(Self::lit_id()));
@@ -155,58 +217,7 @@ impl SourceChartView<'_> {
                     week_start: week.week_start,
                     read_at: self.source.read_at,
                     theme_bg: t.bg,
-                    plot: WeekPlot {
-                        id: Self::week_id(&self.source.id),
-                        top: week.top.max(104.0),
-                        week_colour: Self::tone_colour(&week.week_tone, t),
-                        day_marks: week
-                            .day_marks
-                            .iter()
-                            .map(|(x, label)| (*x, Self::weekday_static(label)))
-                            .filter(|(_, label)| !label.is_empty())
-                            .collect(),
-                        lit_day,
-                        staircase: week.steps.clone(),
-                        plan_lines: Vec::new(),
-                        week_line: week.week_line.clone(),
-                        quiet_from: Some(week.quiet_from),
-                        free_at: None,
-                        pause_line: week.pause.clone(),
-                        go_on_line: week.go_on.clone(),
-                        spend: week.spend.as_ref().map(|s| SpendBand {
-                            base: s.base.clone(),
-                            top: s.top.clone(),
-                            label: s.label.clone(),
-                            end: s.end.as_ref().map(|e| RunOut {
-                                x: e.x,
-                                label: e.label.clone(),
-                            }),
-                        }),
-                        ring: None,
-                        extra: Vec::new(),
-                        extra_label: None,
-                        allowed,
-                        prwatch: week.prwatch.clone(),
-                        builds: Vec::new(),
-                        used: week.total.clone(),
-                        ahead: week.zig.clone(),
-                        wait_dot: None,
-                        run_out: week.run_out.as_ref().map(|r| RunOut {
-                            x: r.x,
-                            label: r.label.clone(),
-                        }),
-                        five_h_limit: None,
-                        lit_line: self.lit_line.map(str::to_string),
-                        tags: week
-                            .tags
-                            .iter()
-                            .map(|tag| AxisTag {
-                                words: tag.words.clone(),
-                                colour: Self::tone_colour(&tag.tone, t),
-                                y: tag.y,
-                            })
-                            .collect(),
-                    },
+                    plot: self.build_week_plot(week, t, lit_day, allowed),
                 },
             };
             let cached = guard.week.insert(entry);

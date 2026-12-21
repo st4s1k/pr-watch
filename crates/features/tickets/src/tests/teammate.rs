@@ -160,7 +160,7 @@ fn open_teammate_subtask_shows_wait_on_card_and_row() {
     put_step(&mut conn, &reg, "PRJ-10", Step::Done);
 
     let plan = Plan::of(&dir, "PRJ-10");
-    let wait = TeammateWait::of(&conn, "PRJ-10");
+    let wait = TeammateWait::of(&conn, "PRJ-10").unwrap();
     let said = OwnerLine {
         state_dir: &dir,
         key: "PRJ-10",
@@ -209,7 +209,7 @@ fn open_teammate_subtask_wins_over_not_yours() {
     put_step(&mut conn, &reg, "PRJ-10", Step::NotYours);
 
     let plan = Plan::of(&dir, "PRJ-10");
-    let wait = TeammateWait::of(&conn, "PRJ-10");
+    let wait = TeammateWait::of(&conn, "PRJ-10").unwrap();
     let said = OwnerLine {
         state_dir: &dir,
         key: "PRJ-10",
@@ -290,7 +290,7 @@ fn closing_teammate_subtask_moves_ticket_on_and_clears_wait() {
             )],
         );
         Read::keep(&mut conn, Arc::new(closed_data.clone()));
-        assert_eq!(TeammateWait::of(&conn, "PRJ-10"), None);
+        assert_eq!(TeammateWait::of(&conn, "PRJ-10").unwrap(), None);
         assert!(Wait::of(&dir, &conn, None, &closed_data, "PRJ-10", 201).is_none());
     }
 
@@ -311,7 +311,7 @@ fn closing_teammate_subtask_moves_ticket_on_and_clears_wait() {
         plan: &plan,
         prs: &TicketPrs::default(),
     }
-    .of(&conn, TeammateWait::of(&conn, "PRJ-10").as_ref());
+    .of(&conn, TeammateWait::of(&conn, "PRJ-10").unwrap().as_ref());
     assert_eq!(said["say"], "the delivery is done.");
 
     let _ = fs::remove_dir_all(&dir);
@@ -328,7 +328,7 @@ fn own_and_unassigned_subtasks_do_not_create_teammate_wait() {
         &[subtask_row("PRJ-12", "PRJ-10", "", false, "Open", "new")],
     );
     Read::keep(&mut conn, Arc::new(data.clone()));
-    assert_eq!(TeammateWait::of(&conn, "PRJ-10"), None);
+    assert_eq!(TeammateWait::of(&conn, "PRJ-10").unwrap(), None);
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -344,7 +344,9 @@ fn one_open_and_one_done_names_only_open_and_two_open_counts_rest() {
     );
     Read::keep(&mut conn, Arc::new(one_open.clone()));
     assert_eq!(
-        TeammateWait::of(&conn, "PRJ-10").map(|wait| wait.text()),
+        TeammateWait::of(&conn, "PRJ-10")
+            .unwrap()
+            .map(|wait| wait.text()),
         Some("Waits on Alex Doe: PRJ-12, Open".to_string())
     );
 
@@ -364,23 +366,15 @@ fn one_open_and_one_done_names_only_open_and_two_open_counts_rest() {
     );
     Read::keep(&mut conn, Arc::new(two_open.clone()));
     assert_eq!(
-        TeammateWait::of(&conn, "PRJ-10").map(|wait| wait.text()),
+        TeammateWait::of(&conn, "PRJ-10")
+            .unwrap()
+            .map(|wait| wait.text()),
         Some("Waits on Alex Doe: PRJ-12, Open and 1 more".to_string())
     );
     let _ = fs::remove_dir_all(&dir);
 }
 
-#[test]
-fn left_stop_ignores_not_yours_while_waiting_on_teammate() {
-    let (dir, mut conn, _reg) = world("leftstop");
-    let data = read_data(
-        &[story_row("PRJ-10", false, "In Progress", "indeterminate")],
-        &[subtask_row(
-            "PRJ-12", "PRJ-10", "Alex Doe", false, "Open", "new",
-        )],
-    );
-    Read::keep(&mut conn, Arc::new(data.clone()));
-
+fn board_of_other() -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
     board.expect_me().returning(|| {
         Ok(Person {
@@ -402,6 +396,20 @@ fn left_stop_ignores_not_yours_while_waiting_on_teammate() {
             ..Ticket::stub("PRJ-10".parse().unwrap())
         })
     });
+    board
+}
+
+#[test]
+fn left_stop_ignores_not_yours_while_waiting_on_teammate() {
+    let (dir, mut conn, _reg) = world("leftstop");
+    let data = read_data(
+        &[story_row("PRJ-10", false, "In Progress", "indeterminate")],
+        &[subtask_row(
+            "PRJ-12", "PRJ-10", "Alex Doe", false, "Open", "new",
+        )],
+    );
+    Read::keep(&mut conn, Arc::new(data.clone()));
+    let board = board_of_other();
 
     assert_eq!(
         Left {
@@ -410,6 +418,54 @@ fn left_stop_ignores_not_yours_while_waiting_on_teammate() {
         }
         .stop(&conn, "PRJ-10"),
         None
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn left_stop_gives_no_not_yours_when_the_kept_tickets_cannot_be_read() {
+    let (dir, mut conn, _reg) = world("leftstop-unread");
+    let data = read_data(
+        &[story_row("PRJ-10", false, "In Progress", "indeterminate")],
+        &[subtask_row(
+            "PRJ-12", "PRJ-10", "Alex Doe", false, "Open", "new",
+        )],
+    );
+    Read::keep(&mut conn, Arc::new(data.clone()));
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "serve", "serve_gone").unwrap();
+    let board = board_of_other();
+
+    assert_eq!(
+        Left {
+            state_dir: &dir,
+            board: Some(&board),
+        }
+        .stop(&conn, "PRJ-10"),
+        None
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn left_stop_says_not_yours_when_no_teammate_waits() {
+    let (dir, mut conn, _reg) = world("leftstop-alone");
+    let data = read_data(
+        &[story_row("PRJ-10", false, "In Progress", "indeterminate")],
+        &[],
+    );
+    Read::keep(&mut conn, Arc::new(data.clone()));
+    let board = board_of_other();
+
+    assert_eq!(
+        Left {
+            state_dir: &dir,
+            board: Some(&board),
+        }
+        .stop(&conn, "PRJ-10"),
+        Some(
+            "Stop: PRJ-10: it is not yours in Jira any more. Push nothing; leave your branch, your folder and the plan as they are."
+                .to_string()
+        )
     );
     let _ = fs::remove_dir_all(&dir);
 }

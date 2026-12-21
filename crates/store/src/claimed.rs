@@ -129,13 +129,15 @@ fn parse_read(text: &str) -> Option<Value> {
     serde_json::from_str(text).ok()
 }
 
-fn stored_read(keep: &Keep<'_, impl AsRx>) -> Option<Value> {
-    let body = parse_read(&keep.serve_get(READ).ok().flatten()?)?;
-    let head = keep.serve_get(READ_HEAD).ok().flatten();
-    Some(match head.as_deref().and_then(ReadHead::parse) {
+fn stored_read(keep: &Keep<'_, impl AsRx>) -> Result<Option<Value>, Failure> {
+    let Some(body) = keep.serve_get(READ)?.as_deref().and_then(parse_read) else {
+        return Ok(None);
+    };
+    let head = keep.serve_get(READ_HEAD)?;
+    Ok(Some(match head.as_deref().and_then(ReadHead::parse) {
         Some(head) => head.over(body),
         None => body,
-    })
+    }))
 }
 
 fn survives_its_text(value: &Value) -> bool {
@@ -193,6 +195,8 @@ fn label_in(row: &Value) -> Option<String> {
         .filter(|label| !label.is_empty() && !label.contains(' '))
 }
 
+type Served = (Arc<Value>, Arc<Stories>);
+
 struct Stories(BTreeMap<String, (Option<String>, Option<String>)>);
 
 impl Stories {
@@ -244,7 +248,7 @@ impl Claims<'_> {
     }
 
     fn place_in(conn: &impl AsRx, key: &TicketKey) -> Option<(Option<TicketKey>, Option<String>)> {
-        Self::kept_read(conn)?.1.place(key.as_str())
+        Self::kept_read(conn).ok().flatten()?.1.place(key.as_str())
     }
 
     pub fn keep_read(&self, read: Arc<Value>) -> Result<(), Failure> {
@@ -299,24 +303,31 @@ impl Claims<'_> {
     }
 
     pub fn read(&self) -> Option<Arc<Value>> {
-        Some(Self::kept_read(self.0)?.0)
+        self.read_checked().ok().flatten()
     }
 
-    fn kept_read(conn: &impl AsRx) -> Option<(Arc<Value>, Arc<Stories>)> {
+    pub fn read_checked(&self) -> Result<Option<Arc<Value>>, Failure> {
+        Ok(Self::kept_read(self.0)?.map(|(value, _)| value))
+    }
+
+    fn kept_read(conn: &impl AsRx) -> Result<Option<Served>, Failure> {
         let keep = Keep::on(conn);
-        let Some(version) = keep.serve_get(READ_VERSION).ok().flatten() else {
-            let value = stored_read(&keep)?;
-            let stories = Stories::of(&value);
-            return Some((Arc::new(value), Arc::new(stories)));
+        let Some(version) = keep.serve_get(READ_VERSION)? else {
+            return Ok(stored_read(&keep)?.map(|value| {
+                let stories = Stories::of(&value);
+                (Arc::new(value), Arc::new(stories))
+            }));
         };
         let key = conn.as_rx().cache_key();
         let mut cache = KeptRead::cache();
         if let Some(kept) = cache.get(&key) {
             if kept.version == version {
-                return Some((Arc::clone(&kept.value), Arc::clone(&kept.stories)));
+                return Ok(Some((Arc::clone(&kept.value), Arc::clone(&kept.stories))));
             }
         }
-        let value = Arc::new(stored_read(&keep)?);
+        let Some(value) = stored_read(&keep)?.map(Arc::new) else {
+            return Ok(None);
+        };
         let stories = Arc::new(Stories::of(&value));
         KeptRead {
             version,
@@ -324,7 +335,7 @@ impl Claims<'_> {
             stories: Arc::clone(&stories),
         }
         .store_in(&mut cache, key);
-        Some((value, stories))
+        Ok(Some((value, stories)))
     }
 
     pub fn kept(&self, key: &TicketKey) -> Option<Claim> {
@@ -351,7 +362,7 @@ impl Claims<'_> {
     }
 
     pub fn stories(&self) -> HashMap<String, TicketKey> {
-        let Some((_, stories)) = Self::kept_read(self.0) else {
+        let Ok(Some((_, stories))) = Self::kept_read(self.0) else {
             return HashMap::new();
         };
         stories

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket session is no longer stopped as "not yours" when PR Watch cannot read its saved tickets
+
+- **Fixed** When PR Watch cannot read the tickets it keeps, it no longer tells a ticket's session "it is not yours in Jira any more". The actions log says the ticket was not judged. Before, a failed read counted as no open subtask, so a story waiting on a teammate's subtask was stopped. "Done in Jira" and the sprint reasons still apply.
+
 ### A stuck session gets no fourth look when its count of looks cannot be read
 
 - **Fixed** When PR Watch cannot read how many times it already looked at a stuck session or PR, it now starts no look, says why, and keeps the count as it was. Before, it took the failed read for no looks yet: it started one more paid look past the limit of 3 in 12 hours, then counted from zero again.

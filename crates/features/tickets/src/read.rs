@@ -9,6 +9,7 @@ use prw_core::jira::Fail;
 use prw_core::log::OrLog;
 use prw_core::ticketboard::{RoundMe, TicketBoard};
 use prw_store::store::Db;
+use prw_types::failure::Failure;
 use prw_types::{clock, TicketKey};
 
 use crate::testing::Testing;
@@ -418,6 +419,12 @@ impl Read {
         prw_store::claimed::Claims(conn)
             .read()
             .unwrap_or_else(Self::empty)
+    }
+
+    pub fn kept_checked(conn: &Db) -> Result<Arc<Value>, Failure> {
+        Ok(prw_store::claimed::Claims(conn)
+            .read_checked()?
+            .unwrap_or_else(Self::empty))
     }
 
     pub fn keep(conn: &mut Db, read: Arc<Value>) {

@@ -1,5 +1,5 @@
 use prw_core::jira::ticket::Sprint;
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_store::keep;
 use prw_store::store::Db;
@@ -50,7 +50,15 @@ impl Left<'_> {
                 .as_ref()
                 .is_some_and(|me_id| one.account_id.as_ref() == Some(me_id))
         });
-        let waiting = TeammateWait::of(conn, ticket_key.as_str()).is_some();
+        let waiting = TeammateWait::of(conn, ticket_key.as_str()).map_or_else(
+            |why| {
+                log::action(&format!(
+                    "{ticket_key}: not judged as left: the kept tickets could not be read: {why}"
+                ));
+                true
+            },
+            |wait| wait.is_some(),
+        );
         let why = if !mine && !tested && !waiting {
             "it is not yours in Jira any more".to_string()
         } else if ticket.status.category == "done" {

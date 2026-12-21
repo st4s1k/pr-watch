@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use prw_store::claimed::story_in;
 use prw_store::store::Db;
+use prw_types::failure::Failure;
 use serde_json::Value;
 
 use crate::read::{self, Read};
@@ -17,10 +18,10 @@ pub(crate) struct TeammateWait {
 }
 
 impl TeammateWait {
-    pub(crate) fn of(conn: &Db, story: &str) -> Option<Self> {
-        let kept = Read::kept(conn);
+    pub(crate) fn of(conn: &Db, story: &str) -> Result<Option<Self>, Failure> {
+        let kept = Read::kept_checked(conn)?;
         let rows = read::all(&kept);
-        Self::in_rows(&rows, story)
+        Ok(Self::in_rows(&rows, story))
     }
 
     fn from_open(mut open: Vec<&Value>) -> Option<Self> {

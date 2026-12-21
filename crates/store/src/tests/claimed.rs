@@ -618,3 +618,27 @@ fn the_story_map_is_not_built_again_for_the_same_tickets() {
 
     assert_eq!(story_maps(), 1);
 }
+
+#[test]
+fn a_checked_read_tells_nothing_kept_from_a_read_that_failed() {
+    let (dir, conn) = file_db("checked-read");
+    assert_eq!(Claims(&conn).read_checked().expect("a fresh read"), None);
+
+    let read = one_story("ORD-1", "ORD-728");
+    Claims(&conn)
+        .keep_read(Arc::new(read.clone()))
+        .expect("keep the read");
+    assert_eq!(
+        Claims(&conn)
+            .read_checked()
+            .expect("the kept read")
+            .as_deref(),
+        Some(&read)
+    );
+
+    crate::testhelp::TestDb::rename_table(&dir.join("pr-watch.db"), "serve", "serve_gone")
+        .expect("rename serve");
+    assert!(Claims(&conn).read_checked().is_err());
+    assert_eq!(Claims(&conn).read(), None);
+    let _ = std::fs::remove_dir_all(&dir);
+}

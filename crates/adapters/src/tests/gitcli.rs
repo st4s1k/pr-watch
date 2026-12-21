@@ -345,3 +345,81 @@ fn rebase_open_says_yes_in_a_stopped_rebase_and_no_after_the_abort() {
     assert!(open.unwrap());
     assert!(!closed.unwrap());
 }
+
+#[cfg(unix)]
+fn fetch_that_fails(
+    name: &str,
+    failures: usize,
+    words: &str,
+) -> (Result<(), prw_core::git::Failed>, usize) {
+    use crate::gitcli::GitCli;
+    use prw_core::git::Git;
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::Duration;
+
+    let dir = fresh_dir(name);
+    let count = dir.join("fetches");
+    let said = dir.join("said");
+    std::fs::write(&said, format!("{words}\n")).unwrap();
+    let script = dir.join("git");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\ncase \" $* \" in *\" fetch \"*) ;; *) exit 0 ;; esac\nn=$(cat \"{count}\" 2>/dev/null || echo 0)\nn=$((n + 1))\necho \"$n\" > \"{count}\"\nif [ \"$n\" -le {failures} ]; then cat \"{said}\" >&2; exit 1; fi\nexit 0\n",
+            count = count.display(),
+            said = said.display(),
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let git = GitCli::with_program(script, Duration::from_secs(10));
+    let fetched = git.fetch(
+        &dir,
+        &["+refs/heads/main:refs/remotes/origin/main".to_string()],
+    );
+    let calls = std::fs::read_to_string(&count).map_or(0, |text| text.trim().parse().unwrap());
+    let _ = std::fs::remove_dir_all(&dir);
+    (fetched, calls)
+}
+
+#[cfg(unix)]
+#[test]
+fn a_fetch_that_finds_the_ref_locked_once_tries_again_and_lands() {
+    let (fetched, calls) = fetch_that_fails(
+        "prw-gitcli-locked-once",
+        1,
+        "error: cannot lock ref 'refs/remotes/origin/main': is at 1 but expected 2",
+    );
+    assert!(fetched.is_ok(), "{fetched:?}");
+    assert_eq!(calls, 2);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_fetch_that_always_finds_the_ref_locked_gives_up_after_three_tries() {
+    use prw_core::git::Failed;
+
+    let (fetched, calls) = fetch_that_fails(
+        "prw-gitcli-locked-always",
+        99,
+        "error: cannot lock ref 'refs/remotes/origin/main': is at 1 but expected 2",
+    );
+    assert!(
+        matches!(&fetched, Err(Failed::Said(why)) if why.contains("cannot lock ref")),
+        "{fetched:?}"
+    );
+    assert_eq!(calls, 3);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_fetch_that_fails_for_another_reason_is_not_tried_again() {
+    let (fetched, calls) = fetch_that_fails(
+        "prw-gitcli-fetch-unreachable",
+        99,
+        "fatal: unable to access 'https://example.test/repo.git/': Could not resolve host: example.test",
+    );
+    assert!(fetched.is_err(), "{fetched:?}");
+    assert_eq!(calls, 1);
+}

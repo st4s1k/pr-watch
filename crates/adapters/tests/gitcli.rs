@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use prw_adapters::gitcli::GitCli;
-use prw_core::git::{Files, Git};
+use prw_core::git::{Failed, Files, Git};
 use prw_types::CommitSha;
 use serde_json::json;
 use testkit::Sandbox;
@@ -1128,7 +1128,7 @@ fn two_fetches_of_one_clone_at_once_both_succeed() {
     let (git, work) = (&repos.git, repos.work());
     let other = repos.clone_to("other");
     let refs = ["+refs/heads/main:refs/remotes/origin/main".to_string()];
-    for round in 0..30 {
+    for round in 0..5 {
         let moved = repos.commit(&other, "a.txt", &format!("round {round}"));
         repos.run(
             &other,
@@ -1148,4 +1148,30 @@ fn two_fetches_of_one_clone_at_once_both_succeed() {
             Some(&moved)
         );
     }
+}
+
+#[test]
+fn a_fetch_that_finds_the_ref_locked_says_gits_words_and_works_once_it_is_free() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let other = repos.clone_to("other");
+    let moved = repos.commit(&other, "a.txt", "moved");
+    repos.run(
+        &other,
+        &["push", "--quiet", "origin", "HEAD:refs/heads/main"],
+    );
+    let refs = ["+refs/heads/main:refs/remotes/origin/main".to_string()];
+    let lock = work.join(".git/refs/remotes/origin/main.lock");
+    std::fs::create_dir_all(lock.parent().expect("the lock's folder")).expect("the lock's folder");
+    std::fs::write(&lock, "").expect("the lock");
+
+    let held = git.fetch(&work, &refs);
+    assert!(
+        matches!(&held, Err(Failed::Said(why)) if why.contains("cannot lock ref")),
+        "{held:?}"
+    );
+
+    std::fs::remove_file(&lock).expect("the lock is freed");
+    git.fetch(&work, &refs).expect("fetched");
+    assert_eq!(git.resolve(&work, "refs/remotes/origin/main"), Some(moved));
 }

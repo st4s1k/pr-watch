@@ -20,7 +20,7 @@ use crate::ship::suite::Suite;
 use crate::standing::{self, Stage, Standing, Stop, WaitWhy};
 use crate::Error;
 use actions::{ActionsRun, ActionsSuite};
-use bugs::{BugWorld, Failed};
+use bugs::{BugWorld, Failed, Found};
 use item::Item;
 use jiff::Zoned;
 use lock::Lock;
@@ -226,7 +226,11 @@ impl TestsJob {
             ActionsSuite::Failed { failed, log } => {
                 Self::record_failed_suite(w, &tag, &failed);
                 w.say(&format!("tests {tag}: failed"));
-                Some(Suite::Red { log, failed })
+                Some(Suite::Red {
+                    log,
+                    failed,
+                    found: Found::OneRun,
+                })
             }
             ActionsSuite::Stopped => {
                 w.say(&format!("tests {tag}: stopped by you"));
@@ -268,6 +272,7 @@ impl TestsJob {
                 Suite::Red {
                     log: ran.log,
                     failed: ran.failed,
+                    found: Found::RerunRed,
                 }
             }
             End::Slept => {
@@ -334,7 +339,7 @@ impl TestsJob {
                 w.tests_job(Step::Failed, &tag, "");
             } else {
                 Self::record_failed_suite(w, &tag, &run.failed);
-                Failed::queue_bugs(w, &tag, &run.sha, &run.log, &run.failed);
+                Failed::queue_bugs(w, &tag, &run.sha, &run.log, &run.failed, Found::OneRun);
             }
         }
     }

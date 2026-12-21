@@ -11,7 +11,7 @@ use prw_dev::ship::world::Real as Ship;
 use prw_dev::testsjob::actions::{
     ActionsClient, ActionsJob, ActionsResult, ActionsRun, ActionsSuite, RELEASE_BRANCH, WORKFLOW,
 };
-use prw_dev::testsjob::bugs::BugWorld;
+use prw_dev::testsjob::bugs::{BugWorld, Found, ONE_RUN, RERAN_RED};
 use prw_dev::testsjob::item::Item;
 use prw_dev::testsjob::lock::Lock;
 use prw_dev::testsjob::sonarlook::{Scan, Seen, SonarWorld};
@@ -131,6 +131,7 @@ impl JobWorld for Made {
     }
     fn add(&mut self, item: &Item, lane: &str) -> (bool, String) {
         self.calls.push(format!("add {} {lane}", item.name));
+        self.calls.push(format!("text {}", item.text));
         (true, "tests place 1 of 1".to_string())
     }
 }
@@ -320,7 +321,13 @@ fn the_release_suite_writes_its_run_for_the_card() {
     let mut w = made();
     w.runs = VecDeque::from([done(100, FAILS), done(100, FAILS)]);
     let ended = TestsJob::release_suite(&mut w, SHA);
-    assert!(matches!(ended, Suite::Red { .. }));
+    assert!(matches!(
+        ended,
+        Suite::Red {
+            found: Found::RerunRed,
+            ..
+        }
+    ));
     assert_eq!(
         w.said[0],
         "tests main abc1234: the full suite, for the release"
@@ -523,7 +530,8 @@ fn a_rerun_that_passes_queues_flakes() {
         TestsJob::release_suite(&mut w, SHA),
         Suite::Red {
             log: LOG.to_string(),
-            failed: vec!["FAIL cargo: error[E0425]: cannot find value `x`".to_string()]
+            failed: vec!["FAIL cargo: error[E0425]: cannot find value `x`".to_string()],
+            found: Found::RerunRed,
         }
     );
     assert_eq!(
@@ -531,6 +539,27 @@ fn a_rerun_that_passes_queues_flakes() {
         "  suite abc1234: error[E0425]: cannot find value `x` (see /t/sessions/suite-abc1234.log)"
     );
     assert_eq!(w.did("run").len(), 1);
+}
+
+#[test]
+fn a_look_at_a_failed_actions_run_queues_an_item_that_says_one_run() {
+    let mut w = made();
+    w.scanned = "v1.2.3".into();
+    w.actions_run = Some(ActionsRun {
+        id: "9003".into(),
+        sha: SHA.into(),
+        passed: false,
+        incomplete: false,
+        tests: Some(50),
+        failed: vec!["FAIL prw::testsuite::status::the_x: left is not right".into()],
+        log: LOG.into(),
+    });
+    assert!(matches!(w.look(), Look::Nap));
+    assert_eq!(w.did("add"), ["add bug-prw-testsuite-status-the-x tests"]);
+    let texts = w.did("text ");
+    assert_eq!(texts.len(), 1);
+    assert!(texts[0].contains(ONE_RUN), "{}", texts[0]);
+    assert!(!texts[0].contains(RERAN_RED), "{}", texts[0]);
 }
 
 #[test]
@@ -621,6 +650,7 @@ fn actions_suite_skips_local_cargo_and_reports_pass_or_fail() {
         Suite::Red {
             log: LOG.into(),
             failed: vec!["FAIL prw::testsuite::status::the_x: boom".into()],
+            found: Found::OneRun,
         }
     );
     assert_eq!(w.did("checkout"), Vec::<&str>::new());

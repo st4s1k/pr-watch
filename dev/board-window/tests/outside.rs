@@ -1,7 +1,7 @@
 use prw_dev::errors::ErrorsLoop;
 use prw_dev::queue::text::from_text;
 use prw_dev::reader::items::Size;
-use prw_dev::testsjob::bugs::Failed;
+use prw_dev::testsjob::bugs::{Failed, Found};
 use prw_dev::watchdog::alerts::{
     CodeAlert, CodeAlertGroup, CodeGroupKey, DependabotAlert, ExistingAlertItem, GithubAlerts,
 };
@@ -102,7 +102,7 @@ fn bug_and_flaky_items_wrap_error_text_and_keep_title_size_and_dedupe_working() 
         test: "prw::suite::one_test".into(),
         error: format!("assertion failed: {INJECT}"),
     };
-    let bug = failed.bug_item("v1.2.3", "2026-12-17 10:00");
+    let bug = failed.bug_item("v1.2.3", "2026-12-17 10:00", Found::RerunRed);
     assert!(bug.text.contains(RULE), "{}", bug.text);
     assert!(
         Outside::contains_only_wrapped(&bug.text, INJECT),
@@ -119,6 +119,7 @@ fn bug_and_flaky_items_wrap_error_text_and_keep_title_size_and_dedupe_working() 
         &[failed.clone(), failed.clone()],
         "v1.2.3",
         "2026-12-17 10:00",
+        Found::RerunRed,
     );
     assert!(file.text.contains(RULE), "{}", file.text);
     assert!(

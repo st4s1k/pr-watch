@@ -8,6 +8,7 @@ use prw_dev::ship::queue::Topics;
 use prw_dev::ship::release::{ReleaseCut, RECUTS};
 use prw_dev::ship::suite::Suite;
 use prw_dev::ship::world::Real;
+use prw_dev::testsjob::bugs::Found;
 use shipkit::{kit, log, Kit};
 use std::fs;
 use std::path::Path;
@@ -291,6 +292,7 @@ fn release_does_not_hold_the_lock_while_waiting_on_mac_suite() {
     red.suites = vec![Suite::Red {
         log: "/tmp/s.log".into(),
         failed: vec!["x".into()],
+        found: Found::RerunRed,
     }];
     shipkit::release_left(&mut red);
     assert!(red.holds.is_empty(), "{:?}", red.holds);
@@ -1628,6 +1630,7 @@ fn red(test: &str) -> Suite {
     Suite::Red {
         log: "/t/sessions/suite-main0.log".into(),
         failed: vec![format!("FAIL {test}: assertion failed")],
+        found: Found::RerunRed,
     }
 }
 
@@ -1672,7 +1675,10 @@ fn a_red_suite_cuts_nothing_queues_its_failures_and_the_suite_runs_again_once_th
     w.adds = vec!["bug-x".into()];
     w.freeze.insert("tests".into(), vec![]);
     shipkit::release_cut(&mut w);
-    assert_eq!(w.steps_of("queue "), ["queue 1 failures of main0 in tests"]);
+    assert_eq!(
+        w.steps_of("queue "),
+        ["queue 1 failures of main0 in tests, RerunRed"]
+    );
     assert_eq!(w.steps_of("cut "), Vec::<&str>::new());
     assert_eq!(listed(&w, "tests"), Some(ids(&["bug-x"])));
     assert_eq!(
@@ -1752,6 +1758,7 @@ fn failed_matches_single_and_grouped_items_but_not_unrelated_text() {
         ],
         "main abc1234",
         "2026-11-27 18:00",
+        Found::RerunRed,
     );
     assert!(Failed::matches_text("prw::suite::case_one", &grouped.text));
     assert!(!Failed::matches_text(
@@ -1922,6 +1929,22 @@ fn the_real_world_reads_a_parked_item_and_never_overwrites_a_topic() {
 }
 
 #[test]
+fn a_red_suite_found_in_one_github_run_is_queued_as_one_run() {
+    let mut w = kit();
+    w.adds = vec!["bug-x".into()];
+    w.suites = vec![Suite::Red {
+        log: "/t/s.log".into(),
+        failed: vec!["FAIL prw::a::b: assertion failed".into()],
+        found: Found::OneRun,
+    }];
+    shipkit::release_cut(&mut w);
+    assert_eq!(
+        w.steps_of("queue "),
+        ["queue 1 failures of main0 in tests, OneRun"]
+    );
+}
+
+#[test]
 fn a_red_suite_makes_its_new_fixes_high() {
     let mut w = kit();
     w.bugs_now.insert("tests".into(), vec!["old".into()]);
@@ -1929,6 +1952,7 @@ fn a_red_suite_makes_its_new_fixes_high() {
     w.suites = vec![Suite::Red {
         log: "/t/s.log".into(),
         failed: vec!["prw::a::b".into()],
+        found: Found::RerunRed,
     }];
     shipkit::release_cut(&mut w);
     assert_eq!(w.steps_of("high "), ["high tests bug-new"], "{:?}", w.steps);
@@ -1942,6 +1966,7 @@ fn a_red_suite_marks_none_high_when_the_lane_could_not_be_read_before() {
     w.suites = vec![Suite::Red {
         log: "/t/s.log".into(),
         failed: vec!["prw::a::b".into()],
+        found: Found::RerunRed,
     }];
     shipkit::release_cut(&mut w);
     assert!(w.steps_of("high ").is_empty(), "{:?}", w.steps);
@@ -2003,6 +2028,7 @@ fn a_red_suite_of_tests_fixed_after_the_run_waits_without_freezing_or_marking_hi
             "FAIL prw::a::one: boom".into(),
             "FAIL prw::a::two: boom".into(),
         ],
+        found: Found::RerunRed,
     }];
     w.skipped_fixes = vec!["def5678".into(), "def5678".into()];
     w.bugs_now.insert("tests".into(), vec!["unrelated".into()]);
@@ -2032,6 +2058,7 @@ fn a_red_suite_with_mixed_skipped_and_fresh_failures_counts_only_the_queued_ones
             "FAIL prw::a::one: boom".into(),
             "FAIL prw::a::two: boom".into(),
         ],
+        found: Found::RerunRed,
     }];
     w.skipped_fixes = vec!["def5678".into()];
     w.adds = vec!["bug-two".into()];

@@ -1,7 +1,7 @@
 use super::pick::Pick;
 use crate::ship::cargo::Cargo;
 use crate::ship::short;
-use crate::testsjob::bugs::RERAN_RED;
+use crate::testsjob::bugs::{ONE_RUN, RERAN_RED};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -70,6 +70,18 @@ impl BatchItem {
 
     pub fn reran_red(text: &str) -> bool {
         text.contains(RERAN_RED)
+    }
+
+    pub fn one_run(text: &str) -> bool {
+        text.contains(ONE_RUN)
+    }
+
+    fn red_there(text: &str) -> &'static str {
+        if Self::one_run(text) {
+            "failed in one GitHub Actions run"
+        } else {
+            "failed twice on the runner"
+        }
     }
 
     pub fn retried(text: &str) -> bool {
@@ -166,10 +178,15 @@ impl BatchItem {
                 .recheck(sha, &item.tests)
                 .unwrap_or_else(|| item.tests.clone());
             if failing.is_empty() {
-                if Self::reran_red(&item.text) {
+                if Self::reran_red(&item.text) || Self::one_run(&item.text) {
                     item.passes_here = true;
+                    let there = if Self::one_run(&item.text) {
+                        "failed in a GitHub Actions run"
+                    } else {
+                        "failed twice on the runner"
+                    };
                     w.say(&format!(
-                        "  passes on main {build} but failed twice on the runner: kept ({})",
+                        "  passes on main {build} but {there}: kept ({})",
                         item.title
                     ));
                     left.push(item);
@@ -188,9 +205,12 @@ impl BatchItem {
 
     pub fn note(items: &[BatchItem], sha: &str) -> String {
         let build = short(sha);
-        let hint = format!(
-            "passes on this Mac at {build}, failed twice on the runner: look for what differs there (system settings, paths, timing, shard neighbours)"
-        );
+        let hint = |item: &BatchItem| {
+            format!(
+                "passes on this Mac at {build}, {}: look for what differs there (system settings, paths, timing, shard neighbours)",
+                Self::red_there(&item.text)
+            )
+        };
         if items.len() < 2 {
             let Some(item) = items.first() else {
                 return String::new();
@@ -202,7 +222,7 @@ impl BatchItem {
                 );
             }
             if item.passes_here {
-                return format!("\n\n{hint}.");
+                return format!("\n\n{}.", hint(item));
             }
             return String::new();
         }
@@ -210,7 +230,7 @@ impl BatchItem {
             if let Some(failing) = &item.failing {
                 format!(" (still failing on main {build}: {})", failing.join(", "))
             } else if item.passes_here {
-                format!(" ({hint})")
+                format!(" ({})", hint(item))
             } else {
                 String::new()
             }

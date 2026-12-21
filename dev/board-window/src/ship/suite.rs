@@ -4,7 +4,7 @@ use super::queue::ShipQueue;
 use super::release::ShipRelease;
 use super::short;
 use crate::loops::batch::BatchItem;
-use crate::testsjob::bugs::Failed;
+use crate::testsjob::bugs::{Failed, Found};
 use crate::testsjob::item::Item;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -14,7 +14,11 @@ const LANE: &str = "tests";
 #[derive(Clone, Debug, PartialEq)]
 pub enum Suite {
     Green,
-    Red { log: String, failed: Vec<String> },
+    Red {
+        log: String,
+        failed: Vec<String>,
+        found: Found,
+    },
     Yielded(String),
     Stopped(String),
 }
@@ -121,7 +125,7 @@ impl Suite {
                 release.say(&format!("  suite passed on {sha}: release goes"));
                 Outcome::Go
             }
-            Self::Red { log, failed } => {
+            Self::Red { log, failed, found } => {
                 let failed: Vec<String> = failed
                     .into_iter()
                     .filter(|line| !BatchItem::is_page_test(&Failed::of(line).test))
@@ -131,7 +135,7 @@ impl Suite {
                     return Outcome::Go;
                 }
                 let before = queue.queued_now(LANE);
-                let result = queue.queue_failures(head, &log, &failed);
+                let result = queue.queue_failures(head, &log, &failed, found);
                 let skipped = result.skipped.len().min(failed.len());
                 if skipped == failed.len() {
                     let fixes = Failed::unique_fixes(&result.skipped);

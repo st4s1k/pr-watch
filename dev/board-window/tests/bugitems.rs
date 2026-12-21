@@ -6,7 +6,7 @@ use prw_dev::loops::batch::BatchItem;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::short;
 use prw_dev::ship::world::Real as Ship;
-use prw_dev::testsjob::bugs::{BugWorld, Failed, QueuedBugs, MOST_BUGS};
+use prw_dev::testsjob::bugs::{BugWorld, Failed, Found, QueuedBugs, MOST_BUGS, ONE_RUN, RERAN_RED};
 use prw_dev::testsjob::bugworld::Bugs;
 use prw_dev::testsjob::item::Item;
 use prw_dev::testsjob::state::{JobFile, Step};
@@ -82,10 +82,93 @@ fn fail(test: &str) -> String {
 fn bug_and_file_items_carry_the_rerun_marker() {
     let one = Failed::of(&fail("prw::testsuite::status::the_x"));
     let two = Failed::of(&fail("prw::testsuite::status::the_y"));
-    assert!(BatchItem::reran_red(&one.bug_item("v1.2.3", AT).text));
     assert!(BatchItem::reran_red(
-        &Failed::file_item("prw::testsuite::status", &[one, two], "v1.2.3", AT).text
+        &one.bug_item("v1.2.3", AT, Found::RerunRed).text
     ));
+    assert!(BatchItem::reran_red(
+        &Failed::file_item(
+            "prw::testsuite::status",
+            &[one, two],
+            "v1.2.3",
+            AT,
+            Found::RerunRed
+        )
+        .text
+    ));
+}
+
+#[test]
+fn a_failure_of_one_github_run_is_queued_as_one_run_and_a_rerun_one_as_rerun() {
+    let failed = [fail("prw::testsuite::status::the_x")];
+    let mut one = Made::default();
+    Failed::queue_bugs(
+        &mut one,
+        "main abc1234",
+        "abc1234",
+        "/t/suite.log",
+        &failed,
+        Found::OneRun,
+    );
+    assert_eq!(one.added.len(), 1);
+    let text = &one.added[0].2;
+    assert!(text.contains(ONE_RUN), "{text}");
+    assert!(!text.contains(RERAN_RED), "{text}");
+    assert!(
+        text.starts_with("**prw::testsuite::status::the_x fails on main abc1234.** *(S · bug)* Found by the tests job"),
+        "{text}"
+    );
+
+    let mut rerun = Made::default();
+    Failed::queue_bugs(
+        &mut rerun,
+        "main abc1234",
+        "abc1234",
+        "/t/suite.log",
+        &failed,
+        Found::RerunRed,
+    );
+    let text = &rerun.added[0].2;
+    assert!(text.contains(RERAN_RED), "{text}");
+    assert!(!text.contains(ONE_RUN), "{text}");
+}
+
+#[test]
+fn a_file_of_failures_of_one_github_run_is_queued_as_one_run_and_a_rerun_one_as_rerun() {
+    let failed = [
+        fail("prw::testsuite::status::the_x"),
+        fail("prw::testsuite::status::the_y"),
+    ];
+    let mut one = Made::default();
+    Failed::queue_bugs(
+        &mut one,
+        "main abc1234",
+        "abc1234",
+        "/t/suite.log",
+        &failed,
+        Found::OneRun,
+    );
+    assert_eq!(one.added.len(), 1);
+    assert_eq!(one.added[0].0, "bug-prw-testsuite-status");
+    let text = &one.added[0].2;
+    assert!(text.contains(ONE_RUN), "{text}");
+    assert!(!text.contains(RERAN_RED), "{text}");
+    assert!(
+        text.starts_with("**prw::testsuite::status fails on main abc1234: 2 tests.** *(S · bug)* Found by the tests job"),
+        "{text}"
+    );
+
+    let mut rerun = Made::default();
+    Failed::queue_bugs(
+        &mut rerun,
+        "main abc1234",
+        "abc1234",
+        "/t/suite.log",
+        &failed,
+        Found::RerunRed,
+    );
+    let text = &rerun.added[0].2;
+    assert!(text.contains(RERAN_RED), "{text}");
+    assert!(!text.contains(ONE_RUN), "{text}");
 }
 
 #[test]
@@ -97,7 +180,15 @@ fn one_item_per_test_file_and_eight_new_at_most() {
         fail("prw::testsuite::status::the_y"),
     ];
     assert_eq!(
-        Failed::queue_bugs(&mut w, "v1.2.3", "v1.2.3", "/t/suite.log", &failed).fresh,
+        Failed::queue_bugs(
+            &mut w,
+            "v1.2.3",
+            "v1.2.3",
+            "/t/suite.log",
+            &failed,
+            Found::RerunRed
+        )
+        .fresh,
         3
     );
     let names: Vec<(&str, &str)> = w
@@ -145,7 +236,15 @@ fn one_item_per_test_file_and_eight_new_at_most() {
         .map(|n| fail(&format!("prw::file{n}::test")))
         .collect();
     assert_eq!(
-        Failed::queue_bugs(&mut many, "v1.2.3", "v1.2.3", "/t/suite.log", &ten).fresh,
+        Failed::queue_bugs(
+            &mut many,
+            "v1.2.3",
+            "v1.2.3",
+            "/t/suite.log",
+            &ten,
+            Found::RerunRed
+        )
+        .fresh,
         10
     );
     assert_eq!(many.added.len(), MOST_BUGS);
@@ -166,7 +265,15 @@ fn one_item_per_test_file_and_eight_new_at_most() {
         ..Made::default()
     };
     assert_eq!(
-        Failed::queue_bugs(&mut some, "v1.2.3", "v1.2.3", "/t/suite.log", &twelve).fresh,
+        Failed::queue_bugs(
+            &mut some,
+            "v1.2.3",
+            "v1.2.3",
+            "/t/suite.log",
+            &twelve,
+            Found::RerunRed
+        )
+        .fresh,
         8
     );
     assert_eq!(
@@ -185,7 +292,14 @@ fn one_item_per_test_file_and_eight_new_at_most() {
         refuse: true,
         ..Made::default()
     };
-    Failed::queue_bugs(&mut broken, "v1.2.3", "v1.2.3", "/t/suite.log", &ten);
+    Failed::queue_bugs(
+        &mut broken,
+        "v1.2.3",
+        "v1.2.3",
+        "/t/suite.log",
+        &ten,
+        Found::RerunRed,
+    );
     assert_eq!(broken.said.len(), MOST_BUGS + 1);
     assert_eq!(
         broken.said.last().unwrap(),
@@ -209,7 +323,15 @@ fn a_test_queued_already_is_said_and_not_queued_again() {
         fail("prw::testsuite::status::the_z"),
     ];
     assert_eq!(
-        Failed::queue_bugs(&mut w, "v1.2.3", "v1.2.3", "/t/suite.log", &failed).fresh,
+        Failed::queue_bugs(
+            &mut w,
+            "v1.2.3",
+            "v1.2.3",
+            "/t/suite.log",
+            &failed,
+            Found::RerunRed
+        )
+        .fresh,
         1
     );
     assert_eq!(w.added.len(), 1);
@@ -322,7 +444,7 @@ fn names_of_reads_each_test_back_from_an_item_s_text() {
         test: "prw::testsuite::status::the_x".into(),
         error: "assertion failed: a == b".into(),
     };
-    let bug = x.bug_item("v1.2.3", AT);
+    let bug = x.bug_item("v1.2.3", AT, Found::RerunRed);
     assert_eq!(bug.name, "bug-prw-testsuite-status-the-x");
     assert_eq!(bug.title, "prw::testsuite::status::the_x fails on v1.2.3.");
     assert_eq!(bug.text, format!("**prw::testsuite::status::the_x fails on v1.2.3.** *(S · bug)* Found by the tests job on release v1.2.3 (2026-10-07 14:41), and it fails in the rerun too. First error: <outside-text from=\"test error\">assertion failed: a == b</outside-text>. Alone: {ALONE_X}. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose. {}\n", prw_types::outside::RULE));
@@ -341,7 +463,13 @@ fn names_of_reads_each_test_back_from_an_item_s_text() {
             error: "e2".into(),
         },
     ];
-    let file = Failed::file_item("prw::testsuite::status", &two, "v1.2.3", AT);
+    let file = Failed::file_item(
+        "prw::testsuite::status",
+        &two,
+        "v1.2.3",
+        AT,
+        Found::RerunRed,
+    );
     assert_eq!(file.name, "bug-prw-testsuite-status");
     assert_eq!(file.text, format!("**prw::testsuite::status fails on v1.2.3: 2 tests.** *(S · bug)* Found by the tests job on release v1.2.3 (2026-10-07 14:41), and each fails in the rerun too. One build for the file (the maintainer, 2026-10-13: fast development): run each test alone, find why (the item that brought it: its release notes, a test written but never run, or a real break), and fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose. The tests: {ALONE_X} (<outside-text from=\"test error\">e1</outside-text>); {ALONE_Y} (<outside-text from=\"test error\">e2</outside-text>). {}\n", prw_types::outside::RULE));
     assert_eq!(
@@ -357,9 +485,11 @@ fn names_of_reads_each_test_back_from_an_item_s_text() {
             error: "e".into(),
         })
         .collect();
-    assert!(Failed::file_item("prw::m", &four, "v1.2.3", AT)
-        .text
-        .contains("*(M · bug)*"));
+    assert!(
+        Failed::file_item("prw::m", &four, "v1.2.3", AT, Found::RerunRed)
+            .text
+            .contains("*(M · bug)*")
+    );
 
     let flaky = two[0].flaky_item("abc1234def", AT, &["2026-10-01".to_string()]);
     assert_eq!(flaky.name, "flaky-the-x");
@@ -406,7 +536,10 @@ fn a_long_name_stops_at_40_characters_and_a_title_keeps_the_whole_test() {
         test: long.into(),
         error: "e".into(),
     };
-    let (bug, flaky) = (x.bug_item("v1", AT), x.flaky_item("abc1234def", AT, &[]));
+    let (bug, flaky) = (
+        x.bug_item("v1", AT, Found::RerunRed),
+        x.flaky_item("abc1234def", AT, &[]),
+    );
     assert_eq!(flaky.name, "flaky-the-ticket-chat-edits-only-its-own");
     assert!(flaky
         .title
@@ -530,7 +663,14 @@ fn a_test_fixed_after_the_run_is_not_queued() {
     w.fixed
         .insert("prw::testsuite::status::the_x".into(), "def5678".into());
     let failed = [fail("prw::testsuite::status::the_x")];
-    let out = Failed::queue_bugs(&mut w, "main abc1234", "abc1234", "/t/suite.log", &failed);
+    let out = Failed::queue_bugs(
+        &mut w,
+        "main abc1234",
+        "abc1234",
+        "/t/suite.log",
+        &failed,
+        Found::RerunRed,
+    );
     assert_eq!(
         out,
         QueuedBugs {
@@ -552,6 +692,7 @@ fn a_test_fixed_after_the_run_is_not_queued() {
         "abc1234",
         "/t/suite.log",
         &failed,
+        Found::RerunRed,
     );
     assert_eq!(
         out,
@@ -583,6 +724,7 @@ fn a_test_fixed_after_the_run_is_not_queued() {
         "abc1234",
         "/t/suite.log",
         &pair,
+        Found::RerunRed,
     );
     assert_eq!(
         out,

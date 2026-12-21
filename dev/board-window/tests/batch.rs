@@ -1,7 +1,7 @@
 use prw_dev::loops::batch::{BatchItem, RecheckWorld};
 use prw_dev::loops::pick::Pick;
 use prw_dev::ship::cargo::Cargo;
-use prw_dev::testsjob::bugs::RERAN_RED;
+use prw_dev::testsjob::bugs::{ONE_RUN, RERAN_RED};
 
 const SHA: &str = "abcdef0123";
 
@@ -281,6 +281,37 @@ fn a_runner_rerun_item_that_passes_here_is_kept_with_a_hint() {
         multi.contains("1. Item 1. (passes on this Mac at abcdef0, failed twice on the runner"),
         "{multi}"
     );
+}
+
+#[test]
+fn a_one_github_run_item_that_passes_here_is_kept_with_its_own_hint() {
+    let mut w = World::default();
+    let one = format!("and it {ONE_RUN}.");
+    let left = BatchItem::recheck(&mut w, BatchItem::pick(&[item(1, "S", &[x(1)], &one)]), SHA);
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].failing, None);
+    assert!(left[0].passes_here);
+    assert_eq!(w.dropped, []);
+    assert_eq!(
+        w.said,
+        ["  passes on main abcdef0 but failed in a GitHub Actions run: kept (Item 1.)"]
+    );
+    let single = BatchItem::note(&left, SHA);
+    assert!(
+        single.contains("passes on this Mac at abcdef0, failed in one GitHub Actions run: look for what differs there (system settings, paths, timing, shard neighbours)"),
+        "{single}"
+    );
+    assert!(!single.contains("failed twice"), "{single}");
+    let mut both = left;
+    both.push(BatchItem::pick(&[small(2)]).remove(0));
+    let multi = BatchItem::note(&both, SHA);
+    assert!(
+        multi.contains(
+            "1. Item 1. (passes on this Mac at abcdef0, failed in one GitHub Actions run"
+        ),
+        "{multi}"
+    );
+    assert!(!multi.contains("failed twice"), "{multi}");
 }
 
 #[test]

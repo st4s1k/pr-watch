@@ -58,7 +58,7 @@ use crate::session::flags::Flags;
 use crate::session::world::Real as SessionWorld;
 use crate::session::{End, Opts, Texts};
 use crate::testsjob;
-use crate::testsjob::bugs::Failed;
+use crate::testsjob::bugs::{Failed, Found};
 use crate::testsjob::bugworld::Bugs;
 use crate::watchdog::pressure;
 use crate::Error;
@@ -1072,6 +1072,7 @@ impl ShipQueue for Real {
         sha: &str,
         log: &str,
         failed: &[String],
+        found: Found,
     ) -> super::queue::QueuedFailures {
         let tag = format!("main {}", short(sha));
         let queued = Failed::queue_bugs(
@@ -1080,6 +1081,7 @@ impl ShipQueue for Real {
             sha,
             log,
             failed,
+            found,
         );
         let tests: Vec<String> = failed.iter().map(|line| Failed::of(line).test).collect();
         let ids = self

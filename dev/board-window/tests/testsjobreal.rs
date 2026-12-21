@@ -4,7 +4,7 @@ use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::MacWait;
 use prw_dev::ship::suite::Suite;
 use prw_dev::ship::world::Real as Ship;
-use prw_dev::testsjob::bugs::{BugWorld, Failed};
+use prw_dev::testsjob::bugs::{BugWorld, Failed, Found};
 use prw_dev::testsjob::sonarlook::SonarWorld;
 use prw_dev::testsjob::state::Step;
 use prw_dev::testsjob::suite::Ran;
@@ -109,7 +109,7 @@ fn a_bug_item_lands_in_the_tests_queue_folder() {
         test: "prw::testsuite::status::the_x".into(),
         error: "boom".into(),
     }
-    .bug_item("v1.2.3", "2026-10-07 14:41");
+    .bug_item("v1.2.3", "2026-10-07 14:41", Found::RerunRed);
     let (ok, said) = real.add(&item, "tests");
     assert!(ok && said.starts_with("tests place 1 of 1"), "{said}");
     assert_eq!(

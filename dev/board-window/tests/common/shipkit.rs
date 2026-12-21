@@ -20,6 +20,7 @@ use prw_dev::ship::shipping::Shipping;
 use prw_dev::ship::suite::Suite;
 use prw_dev::ship::train::TrainWorld;
 use prw_dev::ship::{Commit, Replayed, ShipJoins, ShipWorld};
+use prw_dev::testsjob::bugs::Found;
 use prw_dev::Error;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -624,9 +625,18 @@ impl ShipQueue for Roles {
                 .step(format!("high {folder} {}", ids.join(" ")));
         }
     }
-    fn queue_failures(&self, sha: &str, _log: &str, failed: &[String]) -> QueuedFailures {
+    fn queue_failures(
+        &self,
+        sha: &str,
+        _log: &str,
+        failed: &[String],
+        found: Found,
+    ) -> QueuedFailures {
         let mut w = self.borrow_mut();
-        w.step(format!("queue {} failures of {sha} in tests", failed.len()));
+        w.step(format!(
+            "queue {} failures of {sha} in tests, {found:?}",
+            failed.len()
+        ));
         let adds = w.adds.clone();
         w.bugs_now
             .entry("tests".into())

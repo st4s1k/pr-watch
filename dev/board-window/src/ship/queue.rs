@@ -1,3 +1,5 @@
+use crate::testsjob::bugs::Found;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct QueuedFailures {
     pub ids: Vec<String>,
@@ -21,7 +23,13 @@ pub trait ShipQueue: Topics {
     fn freeze(&self, folder: &str) -> Option<Vec<String>>;
     fn keep_freeze(&self, folder: &str, ids: &[String]);
     fn mark_high(&self, folder: &str, ids: &[String]);
-    fn queue_failures(&self, sha: &str, log: &str, failed: &[String]) -> QueuedFailures;
+    fn queue_failures(
+        &self,
+        sha: &str,
+        log: &str,
+        failed: &[String],
+        found: Found,
+    ) -> QueuedFailures;
     fn parked_text(&self, folder: &str, id: &str) -> Option<(String, String)>;
     fn queued_text(&self, _folder: &str, _id: &str) -> Option<(String, String)> {
         None

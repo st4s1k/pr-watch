@@ -11,6 +11,7 @@ use std::sync::LazyLock;
 
 pub const MOST_BUGS: usize = 8;
 pub const RERAN_RED: &str = "fails in the rerun too";
+pub const ONE_RUN: &str = "failed in one GitHub Actions run, with no rerun";
 const LANE: &str = "tests";
 const FIRST_TESTS: usize = 5;
 const KIND_CHARS: usize = 80;
@@ -24,6 +25,21 @@ static A_TEST: LazyLock<&'static Regex> =
 pub struct Failed {
     pub test: String,
     pub error: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Found {
+    RerunRed,
+    OneRun,
+}
+
+impl Found {
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::RerunRed => RERAN_RED,
+            Self::OneRun => ONE_RUN,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -54,12 +70,13 @@ impl Failed {
         A_TEST.is_match(test)
     }
 
-    pub fn bug_item(&self, tag: &str, at: &str) -> Item {
+    pub fn bug_item(&self, tag: &str, at: &str, found: Found) -> Item {
         let title = format!("{} fails on {tag}.", self.test);
         let text = format!(
-            "**{title}** *(S · bug)* Found by the tests job on release {tag} ({at}), and it {RERAN_RED}. First error: {}. \
+            "**{title}** *(S · bug)* Found by the tests job on release {tag} ({at}), and it {}. First error: {}. \
              Alone: {}. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the \
              code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose. {RULE}\n",
+            found.words(),
             Outside::wrap("test error", None, &self.error),
             Self::alone(&self.test)
         );
@@ -70,7 +87,7 @@ impl Failed {
         }
     }
 
-    pub fn file_item(file: &str, fs: &[Failed], tag: &str, at: &str) -> Item {
+    pub fn file_item(file: &str, fs: &[Failed], tag: &str, at: &str, found: Found) -> Item {
         let title = format!("{file} fails on {tag}: {} tests.", fs.len());
         let tests: Vec<String> = fs
             .iter()
@@ -83,11 +100,12 @@ impl Failed {
             })
             .collect();
         let text = format!(
-            "**{title}** *({} · bug)* Found by the tests job on release {tag} ({at}), and each {RERAN_RED}. One build for \
+            "**{title}** *({} · bug)* Found by the tests job on release {tag} ({at}), and each {}. One build for \
              the file (the maintainer, 2026-10-13: fast development): run each test alone, find why (the item that \
              brought it: its release notes, a test written but never run, or a real break), and fix the code or the test so it passes \
              for the right reason; its assertions stay unless the feature changed them on purpose. The tests: {}. {RULE}\n",
             if fs.len() > 3 { "M" } else { "S" },
+            found.words(),
             tests.join("; ")
         );
         Item {
@@ -179,6 +197,7 @@ impl Failed {
         run: &str,
         log: &str,
         failed_all: &[String],
+        found: Found,
     ) -> QueuedBugs {
         let (pages, fs): (Vec<Failed>, Vec<Failed>) = failed_all
             .iter()
@@ -251,11 +270,11 @@ impl Failed {
             let (item, what) = if group.len() > 1 {
                 let all: Vec<Failed> = group.iter().map(|n| fs[*n].clone()).collect();
                 (
-                    Self::file_item(file, &all, tag, &at),
+                    Self::file_item(file, &all, tag, &at, found),
                     format!("{file} ({} tests)", group.len()),
                 )
             } else {
-                (f.bug_item(tag, &at), f.test.clone())
+                (f.bug_item(tag, &at, found), f.test.clone())
             };
             let (ok, said) = w.add(&item, LANE);
             w.say(&format!("  tests {tag}: {what}: {said}"));

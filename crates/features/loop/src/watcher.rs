@@ -24,7 +24,9 @@ use tokio_util::sync::CancellationToken;
 
 use crate::chip::Facts;
 use crate::gauge::Gauge;
+use crate::logins::{LiveLogins, Logins};
 use crate::pause::Pause;
+use crate::probes::Probes;
 use crate::reviewing::Reviewing;
 use crate::round::Outcome;
 use crate::schedule::{self, Timing};
@@ -94,6 +96,7 @@ pub struct Watcher {
     daily_work: DailyWork,
     bounds: Bounds,
     gauge: Arc<Gauge>,
+    logins: Arc<dyn Logins>,
     off: AtomicBool,
     wake: Notify,
     mark: Mutex<Mark>,
@@ -124,6 +127,7 @@ impl Watcher {
             daily_work: Arc::new(Self::cleanup),
             bounds: Bounds::read(),
             gauge: Arc::new(Gauge::own()),
+            logins: Arc::new(LiveLogins),
             wake: Notify::new(),
             mark: Mutex::new(Mark::default()),
             ended: watch::channel(0).0,
@@ -267,7 +271,7 @@ impl Watcher {
         let (state_dir, checker) = (self.state_dir.clone(), Arc::clone(&self.checker));
         let (clock, notifier) = (Arc::clone(&self.clock), Arc::clone(&self.notifier));
         let account = Arc::clone(&self.account);
-        let gauge = Arc::clone(&self.gauge);
+        let (gauge, logins) = (Arc::clone(&self.gauge), Arc::clone(&self.logins));
         let work = tokio::task::spawn_blocking(move || {
             let account = account();
             Outcome::run(
@@ -275,8 +279,11 @@ impl Watcher {
                 &*checker,
                 &*clock,
                 &*notifier,
-                account.as_deref(),
-                probe_github,
+                &Probes {
+                    account: account.as_deref(),
+                    probe_github,
+                    logins: &*logins,
+                },
                 &gauge,
             )
         });

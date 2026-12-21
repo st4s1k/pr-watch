@@ -34,7 +34,10 @@ fn one_unreachable_github_host_of_two_does_not_pause_and_all_gone_pauses() {
         .expect_unreachable()
         .returning(|host| host == "git.corp.test");
     let state = watching("one-gone");
-    assert_eq!(Place::waiting_for(&state, &probing(Some(&one_gone), true)), None);
+    assert_eq!(
+        Place::waiting_for(&state, &probing(Some(&one_gone), true)),
+        None
+    );
 
     let mut both_gone = MockGitHost::default();
     both_gone.expect_unreachable().returning(|_| true);
@@ -78,7 +81,10 @@ fn waiting_for_skips_rate_limit_unless_probing() {
     let mut account = MockGitHost::default();
     account.expect_unreachable().times(0);
     let state = watching("skip-probe");
-    assert_eq!(Place::waiting_for(&state, &probing(Some(&account), false)), None);
+    assert_eq!(
+        Place::waiting_for(&state, &probing(Some(&account), false)),
+        None
+    );
 }
 
 #[test]

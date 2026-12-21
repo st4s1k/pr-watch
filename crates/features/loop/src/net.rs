@@ -1,7 +1,8 @@
-use prw_core::cli::providers::Providers;
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_types::statedir::StateDir;
+
+use crate::probes::Probes;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Place {
@@ -21,14 +22,10 @@ impl Place {
         format!("paused: can't reach {}", self.name())
     }
 
-    pub fn waiting_for(
-        state_dir: &StateDir,
-        account: Option<&dyn GitHost>,
-        probe_github: bool,
-    ) -> Option<Self> {
-        if probe_github && Self::github_gone(state_dir, account) {
+    pub fn waiting_for(state_dir: &StateDir, probes: &Probes<'_>) -> Option<Self> {
+        if probes.probe_github && Self::github_gone(state_dir, probes.account) {
             Some(Self::GitHub)
-        } else if Providers::new(state_dir).gone() {
+        } else if probes.logins.claude_gone(state_dir) {
             Some(Self::Claude)
         } else {
             None

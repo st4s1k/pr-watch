@@ -1,6 +1,4 @@
-use prw_core::cli::providers::Providers;
 use prw_core::config::Settings;
-use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
 use prw_core::started::Started;
 use prw_core::{log, process};
@@ -12,7 +10,9 @@ use prw_types::statedir::StateDir;
 use crate::events;
 use crate::gauge::Gauge;
 use crate::loginends::LoginEndsNotice;
+use crate::logins::Logins;
 use crate::net::Place;
+use crate::probes::Probes;
 use crate::steps::Steps;
 use crate::teller::Teller;
 
@@ -64,6 +64,7 @@ impl Outcome {
         notifier: &dyn Notifier,
         steps: &Steps,
         report: &Checked,
+        logins: &dyn Logins,
     ) -> Self {
         for (repo, why) in &report.failed {
             Self::reported(state_dir, Some(repo), why);
@@ -81,7 +82,7 @@ impl Outcome {
         let teller = Teller::new(Settings::of(state_dir), clock.now(), notifier);
         teller.events(&found);
         teller.main(&report.main);
-        LoginEndsNotice::tell(state_dir, clock.now(), &teller);
+        LoginEndsNotice::tell(state_dir, clock.now(), &teller, logins);
         log::action(&steps.finish(report, &found, clock.now()));
         let told = |lines: Vec<&str>| lines.join("; ");
         let (said, ok) = if !report.failed.is_empty() {
@@ -110,12 +111,11 @@ impl Outcome {
         checker: &dyn Check,
         clock: &dyn Clock,
         notifier: &dyn Notifier,
-        account: Option<&dyn GitHost>,
-        probe_github: bool,
+        probes: &Probes<'_>,
         gauge: &Gauge,
     ) -> Self {
-        Providers::look_again_at_misses();
-        if let Some(place) = Place::waiting_for(state_dir, account, probe_github) {
+        probes.logins.look_again_at_misses();
+        if let Some(place) = Place::waiting_for(state_dir, probes) {
             checker.offline();
             return Self::paused(place);
         }
@@ -158,7 +158,7 @@ impl Outcome {
                 steps.failed(&failure.line, clock.now());
                 Self::failed(failure.line)
             }
-            Err(failure) if failure.network && Place::github_gone(state_dir, account) => {
+            Err(failure) if failure.network && Place::github_gone(state_dir, probes.account) => {
                 steps.paused(&Place::GitHub.text(), clock.now());
                 checker.offline();
                 Self::paused(Place::GitHub)
@@ -174,7 +174,7 @@ impl Outcome {
                 checker.offline();
                 Self::paused(Place::GitHub)
             }
-            Ok(report) => Self::told(state_dir, clock, notifier, &steps, &report),
+            Ok(report) => Self::told(state_dir, clock, notifier, &steps, &report, probes.logins),
         };
         lap.end();
         span.record("ok", outcome.ok);

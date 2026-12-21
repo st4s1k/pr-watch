@@ -1,12 +1,11 @@
 use prw_core::cli::loginends::LoginEnds;
-use prw_core::cli::providers::Providers;
-use prw_core::cli::Cli;
 use prw_core::log::OrLog;
 use prw_core::notify::Notice;
 use prw_store::{keep, store};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
+use crate::logins::Logins;
 use crate::teller::Teller;
 
 pub(crate) struct LoginEndsNotice;
@@ -15,15 +14,11 @@ impl LoginEndsNotice {
     const KIND: &'static str = "login-ends-told";
     const KEY: &'static str = "claude";
 
-    pub(crate) fn tell(state_dir: &StateDir, now: i64, teller: &Teller<'_>) {
+    pub(crate) fn tell(state_dir: &StateDir, now: i64, teller: &Teller<'_>, logins: &dyn Logins) {
         if !teller.can_tell() {
             return;
         }
-        let net = Providers::new(state_dir);
-        if !net.wanted() || !net.used_clis().contains(&Cli::Claude) {
-            return;
-        }
-        let Some(end) = net.login_for(Cli::Claude).end() else {
+        let Some(end) = logins.claude_end(state_dir) else {
             return;
         };
         let Some(words) = LoginEnds::words(end, now) else {

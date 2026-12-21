@@ -112,16 +112,27 @@ impl Meter for Scripted {
     }
 }
 
-fn ending(end: Option<i64>) -> MockLogins {
+fn logins(gone: bool, end: Option<i64>) -> MockLogins {
     let mut logins = MockLogins::new();
-    logins.expect_look_again_at_misses().times(1).return_const(());
-    logins.expect_claude_gone().times(1).return_const(false);
+    logins
+        .expect_look_again_at_misses()
+        .times(1)
+        .return_const(());
+    logins.expect_claude_gone().times(1).return_const(gone);
     logins.expect_claude_end().times(0..=1).return_const(end);
     logins
 }
 
+fn ending(end: Option<i64>) -> MockLogins {
+    logins(false, end)
+}
+
 fn quiet() -> MockLogins {
-    ending(None)
+    logins(false, None)
+}
+
+fn untold() -> MockNotifier {
+    MockNotifier::new()
 }
 
 fn unprobed(logins: &MockLogins) -> Probes<'_> {
@@ -142,7 +153,14 @@ fn run_rounds(
     let state_dir = StateDir::new(&dir);
     let ((), lines) = Spans::caught(&state_dir, || {
         for _ in 0..count {
-            Outcome::run(&state_dir, checker, &FixedClock(1_800_000_000), &MockNotifier::new(), &unprobed(&quiet()), gauge);
+            Outcome::run(
+                &state_dir,
+                checker,
+                &FixedClock(1_800_000_000),
+                &untold(),
+                &unprobed(&quiet()),
+                gauge,
+            );
         }
     });
     let _ = std::fs::remove_dir_all(&dir);
@@ -157,7 +175,14 @@ fn a_check_round_writes_one_span() {
     let dir = fresh_dir("prw-round-span");
     let state_dir = StateDir::new(&dir);
     let (outcome, lines) = Spans::caught(&state_dir, || {
-        Outcome::run(&state_dir, &Refusing, &FixedClock(1_800_000_000), &MockNotifier::new(), &unprobed(&quiet()), &Gauge::own())
+        Outcome::run(
+            &state_dir,
+            &Refusing,
+            &FixedClock(1_800_000_000),
+            &untold(),
+            &unprobed(&quiet()),
+            &Gauge::own(),
+        )
     });
     assert!(!outcome.ok);
     let rounds: Vec<_> = lines
@@ -173,7 +198,14 @@ fn check_step_spans_cover_four_steps_in_order() {
     let dir = fresh_dir("prw-round-steps");
     let state_dir = StateDir::new(&dir);
     let (outcome, lines) = Spans::caught(&state_dir, || {
-        Outcome::run(&state_dir, &FourSteps, &FixedClock(1_800_000_000), &MockNotifier::new(), &unprobed(&quiet()), &Gauge::own())
+        Outcome::run(
+            &state_dir,
+            &FourSteps,
+            &FixedClock(1_800_000_000),
+            &untold(),
+            &unprobed(&quiet()),
+            &Gauge::own(),
+        )
     });
     let _ = std::fs::remove_dir_all(&dir);
 
@@ -254,7 +286,18 @@ fn offline_check_triggers_rate_limit_probe_and_pauses() {
     let mut account = MockGitHost::default();
     account.expect_unreachable().times(0);
 
-    let outcome = Outcome::run(&state_dir, &checker, &FixedClock(1_800_000_000), &MockNotifier::default(), &Probes { account: Some(&account), probe_github: false, logins: &quiet() }, &Gauge::own());
+    let outcome = Outcome::run(
+        &state_dir,
+        &checker,
+        &FixedClock(1_800_000_000),
+        &MockNotifier::default(),
+        &Probes {
+            account: Some(&account),
+            probe_github: false,
+            logins: &quiet(),
+        },
+        &Gauge::own(),
+    );
     assert_eq!(outcome.paused, Some(Place::GitHub));
     assert!(!outcome.ok);
     assert_eq!(checker.0.load(Ordering::SeqCst), 1);
@@ -300,7 +343,18 @@ fn offline_err_closes_steps_and_pauses() {
         .times(1)
         .returning(|host| host == "github.com");
 
-    let outcome = Outcome::run(&state_dir, &checker, &FixedClock(1_800_000_000), &MockNotifier::new(), &Probes { account: Some(&account), probe_github: false, logins: &quiet() }, &Gauge::own());
+    let outcome = Outcome::run(
+        &state_dir,
+        &checker,
+        &FixedClock(1_800_000_000),
+        &untold(),
+        &Probes {
+            account: Some(&account),
+            probe_github: false,
+            logins: &quiet(),
+        },
+        &Gauge::own(),
+    );
     assert_eq!(outcome.paused, Some(Place::GitHub));
     assert!(!outcome.ok);
     assert_eq!(checker.0.load(Ordering::SeqCst), 1);
@@ -376,7 +430,18 @@ fn lost_answer_triggers_rate_limit_probe_and_pauses() {
     let mut account = MockGitHost::default();
     account.expect_unreachable().times(0);
 
-    let outcome = Outcome::run(&state_dir, &checker, &FixedClock(1_800_000_000), &MockNotifier::default(), &Probes { account: Some(&account), probe_github: false, logins: &quiet() }, &Gauge::own());
+    let outcome = Outcome::run(
+        &state_dir,
+        &checker,
+        &FixedClock(1_800_000_000),
+        &MockNotifier::default(),
+        &Probes {
+            account: Some(&account),
+            probe_github: false,
+            logins: &quiet(),
+        },
+        &Gauge::own(),
+    );
     assert_eq!(outcome.paused, Some(Place::GitHub));
     assert!(!outcome.ok);
     assert_eq!(checker.0.load(Ordering::SeqCst), 1);
@@ -497,7 +562,12 @@ fn first_then_second() -> String {
 #[test]
 fn a_round_carries_the_version_that_was_running_at_the_start() {
     Started::keep(first_then_second);
-    let rounds = run_rounds("prw-round-version", 2, &Refusing, &Scripted::gauge(&[], None));
+    let rounds = run_rounds(
+        "prw-round-version",
+        2,
+        &Refusing,
+        &Scripted::gauge(&[], None),
+    );
     Started::keep(first_then_second);
     assert_eq!(rounds[0]["v"], "v1.442.1");
     assert_eq!(rounds[1]["v"], "v1.442.1");
@@ -714,7 +784,18 @@ fn round_pauses_only_on_network_flag_not_error_words() {
     for (name, why, network, expected_paused) in cases {
         let mut account = MockGitHost::new();
         account.expect_unreachable().returning(|_| true);
-        let outcome = Outcome::run(&state_dir, &OneRead { why, network }, &FixedClock(1_800_000_000), &MockNotifier::new(), &Probes { account: Some(&account), probe_github: false, logins: &quiet() }, &Gauge::own());
+        let outcome = Outcome::run(
+            &state_dir,
+            &OneRead { why, network },
+            &FixedClock(1_800_000_000),
+            &untold(),
+            &Probes {
+                account: Some(&account),
+                probe_github: false,
+                logins: &quiet(),
+            },
+            &Gauge::own(),
+        );
         assert_eq!(outcome.paused.is_some(), expected_paused, "{name}");
     }
     let _ = std::fs::remove_dir_all(&dir);
@@ -735,14 +816,14 @@ fn each_check_looks_again_at_a_program_that_gave_no_answer_and_only_then() {
         gone.lock().unwrap().push("gone");
         false
     });
-    logins.expect_claude_end().return_const(None);
+    logins.expect_claude_end().times(0..=2).return_const(None);
 
     for _ in 0..2 {
         Outcome::run(
             &state_dir,
             &FourSteps,
             &FixedClock(1_798_000_000),
-            &MockNotifier::new(),
+            &untold(),
             &unprobed(&logins),
             &Scripted::gauge(&[], None),
         );
@@ -756,43 +837,16 @@ fn each_check_looks_again_at_a_program_that_gave_no_answer_and_only_then() {
 }
 
 #[test]
-fn a_round_asks_the_login_part_once_for_the_pause_and_at_most_once_for_the_end() {
-    let dir = fresh_dir("prw-round-asks-once");
-    let state_dir = StateDir::new(&dir);
-    let mut logins = MockLogins::new();
-    logins.expect_look_again_at_misses().times(1).return_const(());
-    logins.expect_claude_gone().times(1).return_const(false);
-    logins.expect_claude_end().times(0..=1).return_const(None);
-
-    let outcome = Outcome::run(
-        &state_dir,
-        &FourSteps,
-        &FixedClock(1_800_000_000),
-        &MockNotifier::new(),
-        &unprobed(&logins),
-        &Scripted::gauge(&[], None),
-    );
-    logins.checkpoint();
-    let _ = std::fs::remove_dir_all(&dir);
-
-    assert!(outcome.ok);
-    assert_eq!(outcome.paused, None);
-}
-
-#[test]
 fn a_round_pauses_for_claude_when_the_login_part_says_it_is_gone() {
     let dir = fresh_dir("prw-round-claude-gone");
     let state_dir = StateDir::new(&dir);
-    let mut logins = MockLogins::new();
-    logins.expect_look_again_at_misses().return_const(());
-    logins.expect_claude_gone().return_const(true);
-    logins.expect_claude_end().times(0);
+    let logins = logins(true, None);
 
     let outcome = Outcome::run(
         &state_dir,
         &FourSteps,
         &FixedClock(1_800_000_000),
-        &MockNotifier::new(),
+        &untold(),
         &unprobed(&logins),
         &Scripted::gauge(&[], None),
     );
@@ -893,7 +947,18 @@ fn one_gone_server_of_two_runs_told_notifies_healthy_and_writes_no_errors_for_go
     account.expect_unreachable().times(0);
 
     let (outcome, actions) = prw_core::log::captured(|| {
-        Outcome::run(&state_dir, &PartialGone, &FixedClock(1_800_000_000), &notifier, &Probes { account: Some(&account), probe_github: false, logins: &quiet() }, &Gauge::own())
+        Outcome::run(
+            &state_dir,
+            &PartialGone,
+            &FixedClock(1_800_000_000),
+            &notifier,
+            &Probes {
+                account: Some(&account),
+                probe_github: false,
+                logins: &quiet(),
+            },
+            &Gauge::own(),
+        )
     });
 
     assert_eq!(outcome.paused, None);
@@ -982,7 +1047,18 @@ fn all_servers_gone_pauses_even_when_repo_text_says_took_over_8_s() {
     let mut account = MockGitHost::default();
     account.expect_unreachable().times(0);
 
-    let outcome = Outcome::run(&state_dir, &checker, &FixedClock(1_800_000_000), &MockNotifier::default(), &Probes { account: Some(&account), probe_github: false, logins: &quiet() }, &Gauge::own());
+    let outcome = Outcome::run(
+        &state_dir,
+        &checker,
+        &FixedClock(1_800_000_000),
+        &MockNotifier::default(),
+        &Probes {
+            account: Some(&account),
+            probe_github: false,
+            logins: &quiet(),
+        },
+        &Gauge::own(),
+    );
     assert_eq!(outcome.paused, Some(Place::GitHub));
     assert!(!outcome.ok);
     assert_eq!(checker.0.load(Ordering::SeqCst), 1);

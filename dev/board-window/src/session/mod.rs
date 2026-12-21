@@ -621,15 +621,7 @@ impl<'a> Session<'a> {
                 },
                 over,
             ) {
-                let why = if !opts.item.is_empty() && self.state.item_parked(&opts.item) {
-                    "not started again, its item was parked"
-                } else if over() {
-                    "not started, its item ended while it waited"
-                } else {
-                    "not started again, the runner's STOP came while it waited"
-                };
-                self.state.say(&format!("  {label} session: {why}"));
-                return Err(End::stopped(last_answer.to_string()));
+                return Err(self.not_started(&opts.item, label, last_answer, over));
             }
             chain.walk.urgent = self.config.urgent(&opts.item);
             let at = match chain.picked.take() {
@@ -678,8 +670,29 @@ impl<'a> Session<'a> {
                     ..End::default()
                 });
             }
+            if over() {
+                return Err(self.not_started(&opts.item, label, last_answer, over));
+            }
             self.wait_for_source(chain, label, stage, held, opts.no_source_wait)?;
         }
+    }
+
+    fn not_started(
+        &self,
+        item: &str,
+        label: &str,
+        last_answer: &str,
+        over: &mut dyn FnMut() -> bool,
+    ) -> End {
+        let why = if !item.is_empty() && self.state.item_parked(item) {
+            "not started again, its item was parked"
+        } else if over() {
+            "not started, its item ended while it waited"
+        } else {
+            "not started again, the runner's STOP came while it waited"
+        };
+        self.state.say(&format!("  {label} session: {why}"));
+        End::stopped(last_answer.to_string())
     }
 
     fn wait_for_source(

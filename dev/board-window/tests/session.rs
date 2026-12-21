@@ -2004,6 +2004,75 @@ fn with_no_room_in_the_claude_week_a_session_waits_for_neon_and_never_takes_the_
     );
 }
 
+fn no_room_for_neon() -> Fake {
+    Fake {
+        pick: Some(Source::Order),
+        order: Some(sessionkit::neon_order()),
+        agy: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
+        no_room: true,
+        refill: 3,
+        ..world(&[answered(READY)])
+    }
+}
+
+#[test]
+fn a_caller_that_looks_once_ends_at_once_when_no_source_has_room() {
+    let mut w = no_room_for_neon();
+    let mut over = Opts::second_look();
+    let end = run_session(
+        &mut w,
+        "Do it.",
+        "queue-add",
+        Opts {
+            over: Some(&mut over),
+            ..Opts::default()
+        },
+    );
+    assert!(end.stopped, "{}", end.result);
+    assert_eq!(w.slept, Vec::<u64>::new(), "nothing sleeps for room");
+    assert_eq!(w.room_waits, [], "no wait for room is said");
+    assert_eq!(w.calls.len(), 0);
+    assert_eq!(
+        w.said.last().map(String::as_str),
+        Some("  queue-add session: not started, its item ended while it waited")
+    );
+}
+
+#[test]
+fn an_item_that_ends_while_its_session_waits_for_room_stops_it_at_the_next_look_two_asks_a_round() {
+    let mut w = no_room_for_neon();
+    let mut asks = 0;
+    let mut over = || {
+        asks += 1;
+        asks > 2
+    };
+    let end = run_session(
+        &mut w,
+        "Do it.",
+        "queue-add",
+        Opts {
+            over: Some(&mut over),
+            ..Opts::default()
+        },
+    );
+    assert!(end.stopped, "{}", end.result);
+    assert_eq!(
+        w.slept,
+        [60],
+        "a round asks twice (before it runs, before it waits), both false: one wait"
+    );
+    assert_eq!(w.room_waits.len(), 1, "the wait is said once");
+    assert_eq!(w.calls.len(), 0);
+    assert_eq!(
+        w.said.last().map(String::as_str),
+        Some("  queue-add session: not started, its item ended while it waited")
+    );
+}
+
 #[test]
 fn an_urgent_items_session_takes_the_subscription_past_the_gate_with_no_room() {
     let mut w = Fake {

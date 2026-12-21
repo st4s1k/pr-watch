@@ -67,15 +67,13 @@ In **Detail**, a PR in **Review requested** or **In review** leads with its revi
 ## A merged PR
 
 A PR that merged stays on the page for a day (**Merged PRs stay for**, in [Settings, General](../../configuration/general/README.md#merged-prs-stay-for)),
-in **Merged today**, the list at the end of **PR reviews**: a band like the others, its merge
-icon in GitHub's merged violet. One line each, newest first: the title (it opens the PR on GitHub), then *"web #75 ·
-sam · 14:41"*: the repo in bold, its number, who merged it (**you** for you) and when. What merged before today folds
+in **Merged today**, a foldable band at the end of **PR reviews** with a violet merge icon. Click its heading to fold or open the band. Each row shows the title, which opens the PR on GitHub, newest first. It shows the repo in bold, its number, `by <author>`, `merged by <merger>` when someone else merged it, and the time. Your own PRs show **you** as the author. For example, *"web #75 · by sam · merged by lena · 14:41"*. What merged before today folds
 under *"2 more from yesterday"*. No Review now, no queue, no channel: a merged PR never starts a review and never
 notifies. The same repos as the open cards; your own go to the same list instead, as the last part of My PRs, under a
 thin line. Each list's buttons act on its own lines only.
 
-A merged PR of yours whose description holds steps to check by hand gets a second line, *"Left for you · 3 steps"*,
-with a fold of tick boxes, one line each, in the order of the description. A tick is kept across a restart. With every
+A merged PR of yours with steps to check by hand gets an indented line under it, such as *"#89 · Left for you · 3 steps"*.
+It opens a fold of tick boxes, one line each, in the order of the description. A tick is kept across a restart. With every
 step ticked the line reads *"Checked by hand"* and the fold closes. A PR still open shows the same steps in its Detail,
 under *"After the merge"*, with no tick boxes. PR Watch reads three forms in the description, a heading with *"by hand"*
 and a list under it, a line starting *"By hand:"* with the list right under it, and a list item that says *"checked by

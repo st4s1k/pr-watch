@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Docs match the v1.453.0 merged cards and Terminal changes
+
+- **Changed** Nothing changes in the app. Updated `docs/using/cards/README.md` and `docs/using/README.md` to match v1.453.0.
+- **Changed** The cards doc now describes the foldable **Merged today** band, the author and merger text, and the indented `#number · Left for you` row.
+- **Changed** The dashboard doc now explains how **+** and **New in folder** list PR checkouts, Settings repos, and **Home** in the **Terminal** pane.
+
 ### Docs match the v1.451.0 and v1.452.0 window and settings changes
 
 - **Changed** Nothing changes in the app. Updated twelve documentation and skill pages to match v1.451.0 and v1.452.0.

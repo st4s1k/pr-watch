@@ -104,7 +104,7 @@ impl Look<'_> {
                     state: &mut self.state.terminal,
                 })
                 .controls(ui);
-                self.asked.terminal_go = go.or(self.asked.terminal_go.take());
+                self.asked.terminal_go.extend(go);
             }
             Tool::Repos | Tool::Detail | Tool::Logs | Tool::Errors | Tool::Recent => {}
             #[cfg(feature = "dev")]
@@ -292,13 +292,11 @@ impl Look<'_> {
     }
 
     fn terminal(&mut self, ui: &mut Ui) {
-        if let Some(go) = (TerminalPane {
+        let gos = (TerminalPane {
             state: &mut self.state.terminal,
         })
-        .ui(ui)
-        {
-            self.asked.terminal_go = self.asked.terminal_go.take().or(Some(go));
-        }
+        .ui(ui);
+        self.asked.terminal_go.extend(gos);
     }
 
     fn logs(&mut self, ui: &mut Ui) {

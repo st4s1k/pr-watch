@@ -44,7 +44,7 @@ pub struct Asked {
     pub queue_go: Option<QueueGo>,
     pub usage_go: Option<UsageGo>,
     pub recent_go: Option<RecentGo>,
-    pub terminal_go: Option<TerminalGo>,
+    pub terminal_go: Vec<TerminalGo>,
     pub chat_go: Option<ChatGo>,
     pub close_tool: Option<Tool>,
 }
@@ -115,7 +115,7 @@ impl Asked {
         if let Some(go) = self.chat_go.take() {
             Self::chat(go, app, ctx);
         }
-        if let Some(go) = self.terminal_go.take() {
+        for go in std::mem::take(&mut self.terminal_go) {
             let fallback = app.preferred_terminal_cwd();
             if let Some(copied) = app.state.terminal.go(go, &*app.prw, fallback) {
                 ctx.copy_text(copied);

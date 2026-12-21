@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Terminal keeps what you typed or pasted in the same moment as a clear or a copy
+
+- **Fixed** Text you type or paste in the Terminal now reaches the shell when a clear (Cmd+K) or a copy comes at the same moment. It arrives in the order you gave it. Before, the clear or the copy went through and the text was lost, with nothing to say so. This happened mostly while the window was slow.
+
 ### What it did stays on the running review when you go back to it before an earlier run loads
 
 - **Fixed** In What it did, picking "now · running" while an earlier run still loads now keeps the live review shown. Before, that earlier run replaced it once it loaded, or its error showed.

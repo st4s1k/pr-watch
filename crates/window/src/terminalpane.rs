@@ -36,11 +36,11 @@ impl TerminalPane<'_> {
             .then_some(TerminalGo::Clear)
     }
 
-    pub fn ui(&mut self, ui: &mut Ui) -> Option<TerminalGo> {
+    pub fn ui(&mut self, ui: &mut Ui) -> Vec<TerminalGo> {
         let tab_go = self.tab_bar(ui);
         if self.state.current().is_none() {
             self.empty(ui);
-            return tab_go;
+            return tab_go.into_iter().collect();
         }
         let exit_go = self
             .state
@@ -49,7 +49,7 @@ impl TerminalPane<'_> {
             .and_then(|snap| snap.exited)
             .and_then(|code| self.exited_bar(ui, code));
         let body_go = self.body(ui);
-        tab_go.or(exit_go).or(body_go)
+        tab_go.or(exit_go).map_or(body_go, |go| vec![go])
     }
 
     fn tab_bar(&mut self, ui: &mut Ui) -> Option<TerminalGo> {
@@ -200,11 +200,13 @@ impl TerminalPane<'_> {
         go
     }
 
-    fn body(&mut self, ui: &mut Ui) -> Option<TerminalGo> {
+    fn body(&mut self, ui: &mut Ui) -> Vec<TerminalGo> {
         let t = theme::tokens(ui.ctx());
         let focus_next = std::mem::take(&mut self.state.focus_next);
         let picked = self.state.picked;
-        let tab = self.state.tabs.get_mut(picked)?;
+        let Some(tab) = self.state.tabs.get_mut(picked) else {
+            return Vec::new();
+        };
         Frame::new()
             .fill(t.code_bg)
             .inner_margin(theme::PANE_TIGHT_PAD)
@@ -222,9 +224,14 @@ impl TerminalPane<'_> {
                 }
                 let Some(snapshot) = tab.snapshot.as_ref().map(Arc::clone) else {
                     ui.label(RichText::new("Starting shell\u{2026}").color(t.muted));
-                    return resize_go;
+                    return resize_go.into_iter().collect();
                 };
-                Self::screen_scroll(ui, tab, &snapshot, metrics, focus_next).or(resize_go)
+                let gos = Self::screen_scroll(ui, tab, &snapshot, metrics, focus_next);
+                if gos.is_empty() {
+                    resize_go.into_iter().collect()
+                } else {
+                    gos
+                }
             })
             .inner
     }
@@ -235,7 +242,7 @@ impl TerminalPane<'_> {
         snapshot: &TerminalSnapshot,
         metrics: CellMetrics,
         focus_next: bool,
-    ) -> Option<TerminalGo> {
+    ) -> Vec<TerminalGo> {
         let t = theme::tokens(ui.ctx());
         let count = snapshot.rows.len();
         let height =
@@ -342,7 +349,7 @@ impl TerminalPane<'_> {
         origin: Pos2,
         metrics: CellMetrics,
         focus_next: bool,
-    ) -> Option<TerminalGo> {
+    ) -> Vec<TerminalGo> {
         let id = TerminalState::input_id();
         let response = ui.interact(rect, id, Sense::click_and_drag());
         response.widget_info(|| WidgetInfo::labeled(Role::Terminal, true, "Terminal"));
@@ -377,10 +384,12 @@ impl TerminalPane<'_> {
             tab.selection = None;
         }
         if !ui.memory(|memory| memory.has_focus(id)) {
-            return None;
+            return Vec::new();
         }
         if snapshot.exited.is_some() {
-            return Self::copy_only_events(ui, tab, snapshot);
+            return Self::copy_only_events(ui, tab, snapshot)
+                .into_iter()
+                .collect();
         }
         ui.memory_mut(|memory| memory.set_focus_lock_filter(id, ALL_KEYS));
         Self::consume_keys(ui, tab, snapshot)
@@ -412,16 +421,24 @@ impl TerminalPane<'_> {
         ui: &Ui,
         tab: &mut TerminalTab,
         snapshot: &TerminalSnapshot,
-    ) -> Option<TerminalGo> {
-        let mut copied = None;
-        let mut cleared = false;
+    ) -> Vec<TerminalGo> {
+        let mut gos = Vec::new();
         let mut out = String::new();
+        let flush = |out: &mut String, gos: &mut Vec<TerminalGo>| {
+            if !out.is_empty() {
+                gos.push(TerminalGo::Write {
+                    id: tab.id,
+                    bytes: std::mem::take(out).into_bytes(),
+                });
+            }
+        };
         ui.ctx().input_mut(|input| {
             let copy_as_sigint = input.modifiers.ctrl && !input.modifiers.mac_cmd;
             input.events.retain(|event| {
                 if matches!(event, Event::Copy) {
                     if let Some(text) = tab.selection.and_then(|sel| sel.extract(snapshot)) {
-                        copied = Some(text);
+                        flush(&mut out, &mut gos);
+                        gos.push(TerminalGo::Copy(text));
                         tab.selection = None;
                         return false;
                     }
@@ -432,7 +449,8 @@ impl TerminalPane<'_> {
                     return true;
                 }
                 if Self::is_clear_shortcut(event) {
-                    cleared = true;
+                    flush(&mut out, &mut gos);
+                    gos.push(TerminalGo::Clear);
                     return false;
                 }
                 if let Event::Paste(text) = event {
@@ -452,16 +470,8 @@ impl TerminalPane<'_> {
                 true
             });
         });
-        if cleared {
-            return Some(TerminalGo::Clear);
-        }
-        if let Some(text) = copied {
-            return Some(TerminalGo::Copy(text));
-        }
-        (!out.is_empty()).then(|| TerminalGo::Write {
-            id: tab.id,
-            bytes: out.into_bytes(),
-        })
+        flush(&mut out, &mut gos);
+        gos
     }
 
     fn is_clear_shortcut(event: &Event) -> bool {

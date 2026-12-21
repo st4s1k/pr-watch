@@ -24,6 +24,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 
+#[derive(Debug, PartialEq)]
+enum FakeTermStep {
+    Write(Vec<u8>),
+    Clear,
+}
+
 #[derive(Default)]
 struct FakeTermLog {
     next_id: u64,
@@ -34,6 +40,7 @@ struct FakeTermLog {
     writes: Vec<(u64, Vec<u8>)>,
     resizes: Vec<(u64, ScreenSize)>,
     clears: Vec<u64>,
+    steps: Vec<FakeTermStep>,
     closes: Vec<u64>,
     close_all_calls: usize,
     tabs: BTreeMap<u64, TerminalSnapshot>,
@@ -113,7 +120,9 @@ impl Prw for FakeTerminalPrw {
     }
 
     fn terminal_write(&self, id: u64, bytes: Vec<u8>) {
-        self.log.lock().unwrap().writes.push((id, bytes));
+        let mut log = self.log.lock().unwrap();
+        log.steps.push(FakeTermStep::Write(bytes.clone()));
+        log.writes.push((id, bytes));
     }
 
     fn terminal_resize(&self, id: u64, size: ScreenSize) {
@@ -128,6 +137,7 @@ impl Prw for FakeTerminalPrw {
     fn terminal_clear(&self, id: u64) {
         let mut log = self.log.lock().unwrap();
         log.clears.push(id);
+        log.steps.push(FakeTermStep::Clear);
         if let Some(snap) = log.tabs.get_mut(&id) {
             snap.rows.clear();
             snap.cursor = TermCursor {
@@ -419,6 +429,87 @@ fn keyboard_routing_sends_ctrl_c_esc_paste_and_handles_cmd_k_clear_and_cmd_c_cop
         },
     );
     assert_eq!(log.lock().unwrap().clears, vec![1]);
+}
+
+fn keys_harness(name: &str) -> (Harness<'static, App>, Arc<Mutex<FakeTermLog>>) {
+    let root = temp_dir(name);
+    let home = root.join("Home");
+    std::fs::create_dir_all(&home).unwrap();
+    let folders = vec![TerminalFolder {
+        label: "Home".into(),
+        path: home,
+        repo: None,
+        pr: None,
+    }];
+    let (prw, log) = FakeTerminalPrw::new(folders, None);
+    let mut harness = harness_with(prw, &format!("{name}.json"));
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+    (harness, log)
+}
+
+fn cmd_k() -> Event {
+    Event::Key {
+        key: Key::K,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::COMMAND,
+    }
+}
+
+#[test]
+fn a_paste_and_a_clear_in_one_frame_both_reach_the_shell() {
+    let (mut harness, log) = keys_harness("term-paste-clear");
+    harness.input_mut().events.push(Event::Paste("ls".into()));
+    harness.input_mut().events.push(cmd_k());
+    harness.run_steps(2);
+    let log = log.lock().unwrap();
+    assert_eq!(log.writes, vec![(1, b"ls".to_vec())]);
+    assert_eq!(log.clears, vec![1]);
+    assert_eq!(
+        log.steps,
+        vec![FakeTermStep::Write(b"ls".to_vec()), FakeTermStep::Clear]
+    );
+}
+
+#[test]
+fn a_copy_and_typed_text_in_one_frame_both_happen() {
+    let (mut harness, log) = keys_harness("term-copy-type");
+    harness.state_mut().state.terminal.tabs[0].selection = Some(TermSelection {
+        start: TermPos { row: 0, col: 9 },
+        end: TermPos { row: 0, col: 14 },
+    });
+    harness.input_mut().events.push(Event::Copy);
+    harness.input_mut().events.push(Event::Paste("x".into()));
+    harness.step();
+    let copied = harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .find_map(|cmd| match cmd {
+            eframe::egui::OutputCommand::CopyText(text) => Some(text.clone()),
+            _ => None,
+        });
+    harness.step();
+    assert_eq!(copied.as_deref(), Some("hello"));
+    assert_eq!(log.lock().unwrap().writes, vec![(1, b"x".to_vec())]);
+}
+
+#[test]
+fn a_clear_then_typed_text_keeps_the_order() {
+    let (mut harness, log) = keys_harness("term-clear-type");
+    harness.input_mut().events.push(cmd_k());
+    harness.input_mut().events.push(Event::Paste("pwd".into()));
+    harness.run_steps(2);
+    let log = log.lock().unwrap();
+    assert_eq!(log.clears, vec![1]);
+    assert_eq!(log.writes, vec![(1, b"pwd".to_vec())]);
+    assert_eq!(
+        log.steps,
+        vec![FakeTermStep::Clear, FakeTermStep::Write(b"pwd".to_vec())]
+    );
 }
 
 #[test]

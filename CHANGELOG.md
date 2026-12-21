@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Opening a stacked PR works after its base PR amended
+
+- **Fixed** `prw pr-staged` no longer fails with a conflict when the base PR was amended while a stacked ticket was built.
+  If the worktree still holds the old base commit and has none of its own, the staged files now go onto the fetched `origin/<base>` tip.
+
 ### A path that starts with ~ opens the same folder everywhere, on Windows too
 
 - **Fixed** On Windows, a setting that starts with `~` or `~\` now opens the folder under your home everywhere the app reads it: the tickets folder of a review, a repo's folder, the terminal's folders and `prw libfile`.

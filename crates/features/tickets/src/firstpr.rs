@@ -78,6 +78,14 @@ impl FirstPr<'_> {
             .map(Pr::key)
     }
 
+    fn holds_only_an_old_base_tip(git: &dyn Git, folder: &Path, target: &str) -> bool {
+        if git.is_ancestor(folder, target, "HEAD") {
+            return false;
+        }
+        let before = git.resolve(folder, &format!("{target}@{{1}}"));
+        before.is_some() && before == git.resolve(folder, "HEAD")
+    }
+
     fn commit(&self, landing: &Landing, base: &str) -> Result<(), FirstPrError> {
         let Landing {
             watched,
@@ -113,6 +121,9 @@ impl FirstPr<'_> {
         if !on_branch {
             if current.is_some() {
                 git.detach(folder, "HEAD")?;
+            }
+            if staged && Self::holds_only_an_old_base_tip(git, folder, &target) {
+                git.detach(folder, &target)?;
             }
             Try {
                 folder,

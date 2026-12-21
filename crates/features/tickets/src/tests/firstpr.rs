@@ -465,3 +465,47 @@ fn errors_wire_host_count_staged_and_carry_conflict() {
         .to_string();
     assert!(err.contains("does not fit on origin/main") && err.contains("conflict in a.txt"));
 }
+
+#[test]
+fn staged_files_land_on_the_moved_base_when_the_worktree_holds_its_old_tip() {
+    let mut moved = Env::new("moved", &["plan", "written", "build_it", "test"]);
+    let asked = std::sync::atomic::AtomicUsize::new(0);
+    let said = moved
+        .open_with(
+            "PRJ-1",
+            move |git, env| {
+                git.expect_default_branch().returning(|_| "main".into());
+                git.expect_fetch_prune().returning(|_| Ok(()));
+                git.expect_resolve()
+                    .returning(|_, _| "abc1230".parse().ok());
+                git.expect_staged().returning(|_| Ok(true));
+                git.expect_current_branch().returning(|_| None);
+                git.expect_head()
+                    .returning(|_| Ok("abc1230".parse().unwrap()));
+                git.expect_intent_to_add().returning(|_| Ok(vec![]));
+                git.expect_is_ancestor().returning(move |_, _, _| {
+                    asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= 1
+                });
+                git.expect_detach()
+                    .times(1..)
+                    .withf(|_, target| target == "origin/main" || target == "HEAD")
+                    .returning(|_, _| Ok(()));
+                git.expect_cherry_ahead().times(0);
+                git.expect_rebase_onto().times(0);
+                git.expect_count().returning(|_, _, _| Ok(0));
+                git.expect_checkout_branch().returning(|_, _, _| Ok(()));
+                git.expect_commit_file()
+                    .with(eq(env.folder.clone()), eq(env.message.clone()))
+                    .returning(|_, _| Ok(()));
+                git.expect_push_branch().returning(|_, _| Ok(()));
+            },
+            |branches| {
+                branches.expect_open_pr_on().returning(|_, _| Ok(None));
+                branches.expect_create_pr().returning(|_, _, _, _, _, _| {
+                    Wrote::Done("https://github.com/acme/orders/pull/9".into())
+                });
+            },
+        )
+        .unwrap();
+    assert!(said.contains("PR opened"));
+}

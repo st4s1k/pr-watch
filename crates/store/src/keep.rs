@@ -684,7 +684,7 @@ impl Keep<'_, Db> {
     pub fn read_failing(&self, repo: &str) -> Result<Option<ReadFailing>, Failure> {
         Ok(self
             .note_get(READ_FAILING, repo)?
-            .and_then(|text| ReadFailing::parse(&text)))
+            .and_then(|text| ReadFailing::parse(&text, prw_core::reach::says_network)))
     }
 
     pub fn put_read_failing(&self, repo: &str, failing: &ReadFailing) -> Result<(), Failure> {

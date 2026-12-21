@@ -7,7 +7,7 @@ pub struct ReadFailing {
 }
 
 impl ReadFailing {
-    pub fn parse(text: &str) -> Option<ReadFailing> {
+    pub fn parse(text: &str, network_in: impl Fn(&str) -> bool) -> Option<ReadFailing> {
         let mut parts = text.splitn(3, '|');
         let since = parts.next()?.parse().ok()?;
         let logged = parts.next()?.parse().ok()?;
@@ -17,7 +17,7 @@ impl ReadFailing {
         } else if let Some(why) = rest.strip_prefix("net:0|") {
             (false, why)
         } else {
-            (prw_core::reach::says_network(rest), rest)
+            (network_in(rest), rest)
         };
         Some(ReadFailing {
             since,

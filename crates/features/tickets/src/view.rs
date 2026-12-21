@@ -233,6 +233,22 @@ impl Tab {
         conn.read_step(|| Self::groups_of_inner(state_dir, conn, board, asked))
     }
 
+    fn signed_out_groups(site: &str, all_steps: &HashMap<String, Ticket>, asked: &[&str]) -> Value {
+        let carded: BTreeSet<String> = asked
+            .iter()
+            .filter(|key| all_steps.get(**key).is_some_and(Ticket::on_prs_card))
+            .map(std::string::ToString::to_string)
+            .collect();
+        let mut tickets = serde_json::Map::new();
+        for key in asked.iter().map(std::string::ToString::to_string) {
+            let group = json!({"key": key, "story": key, "title": "",
+                "url": format!("{site}/browse/{key}"), "now": Value::Null, "card": Value::Null,
+                "running": carded.contains(&key), "version": "0", "listed": false});
+            tickets.insert(key, group);
+        }
+        json!({"ok": true, "login": false, "tickets": tickets})
+    }
+
     fn groups_of_inner(
         state_dir: &StateDir,
         conn: &Db,
@@ -249,19 +265,7 @@ impl Tab {
                 .filter(|(_, ticket)| ticket.has_step())
                 .collect();
         if !signed {
-            let carded: BTreeSet<String> = asked
-                .iter()
-                .filter(|key| all_steps.get(**key).is_some_and(Ticket::on_prs_card))
-                .map(std::string::ToString::to_string)
-                .collect();
-            let mut tickets = serde_json::Map::new();
-            for key in asked.iter().map(std::string::ToString::to_string) {
-                let group = json!({"key": key, "story": key, "title": "",
-                    "url": format!("{site}/browse/{key}"), "now": Value::Null, "card": Value::Null,
-                    "running": carded.contains(&key), "version": "0", "listed": false});
-                tickets.insert(key, group);
-            }
-            return json!({"ok": true, "login": false, "tickets": tickets});
+            return Self::signed_out_groups(&site, &all_steps, asked);
         }
         let mut data = Read::kept(conn);
         if data["site"].as_str() != Some(site.as_str()) {

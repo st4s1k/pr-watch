@@ -195,3 +195,13 @@ fn accepting_the_recommended_answer_never_replaces_their_own_answer() {
         RoundPlan::marked(&questions, &kept, &[json!({"n": 0, "accept": true})], 500).unwrap();
     assert_eq!(marks[0], own);
 }
+
+#[test]
+fn an_answer_may_be_as_long_as_its_limit_and_no_longer() {
+    let questions = sample_questions();
+    let kept = vec![Value::Null; 2];
+    let answer =
+        |text: &str| RoundPlan::marked(&questions, &kept, &[json!({"n": 1, "text": text})], 5);
+    assert!(answer("12345").is_ok());
+    assert_eq!(answer("123456"), Err(RoundError::AnswerLength));
+}

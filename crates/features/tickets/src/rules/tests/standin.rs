@@ -394,3 +394,17 @@ fn after_teammates_ended_a_subtask_at_the_story_status_moves_on_once_the_story_m
         Some("ABC-14: asks to move to Closed")
     );
 }
+
+#[test]
+fn of_subtasks_merged_together_the_higher_ticket_number_is_the_last() {
+    let own = [
+        sub("PRJ-10", true, Some(200), Place::At),
+        sub("PRJ-9", true, Some(200), Place::At),
+    ];
+    assert_eq!(last_own(&own), Some("PRJ-10"));
+    let unplaced = [
+        sub("PRJ-10", true, Some(200), Place::Before),
+        sub("PRJ-9", true, Some(200), Place::Before),
+    ];
+    assert_eq!(last_own(&unplaced), Some("PRJ-10"));
+}

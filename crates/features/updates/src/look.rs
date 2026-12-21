@@ -26,7 +26,7 @@ use crate::system::{System, UpdateSystem};
 use crate::Error;
 
 pub const NO_UPSTREAM: &str = "this copy does not say where its releases are";
-const KEEP: [&str; 8] = [
+const KEEP: [&str; 7] = [
     ETAG,
     "autoTried",
     "autoRetry",
@@ -34,7 +34,6 @@ const KEEP: [&str; 8] = [
     "autoWait",
     "notified",
     "installing",
-    "rebuildTried",
 ];
 
 pub struct Cfg {

@@ -1,7 +1,5 @@
 use std::cell::Cell;
-use std::ffi::OsStr;
 use std::io::Read;
-use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -226,18 +224,6 @@ pub fn run_with_input(
     })
 }
 
-pub fn run_script(
-    script: &Path,
-    args: &[&OsStr],
-    limit: Duration,
-    lines: usize,
-) -> Result<Reply, Failed> {
-    let mut command = Command::new("bash");
-    command.arg(script).args(args);
-    let name = script.display().to_string();
-    finished(command, &name, limit, "", |err, _| tail(err, lines))
-}
-
 fn finished(
     command: Command,
     name: &str,
@@ -328,11 +314,6 @@ fn spawn_and_wait_until(
         stderr,
         took: began.elapsed(),
     })
-}
-
-fn tail(err: &str, lines: usize) -> String {
-    let all: Vec<&str> = err.lines().collect();
-    all[all.len().saturating_sub(lines)..].join("\n")
 }
 
 fn reason(err: &str, out: &str, name: &str) -> String {

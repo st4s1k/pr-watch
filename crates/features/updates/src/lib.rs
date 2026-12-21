@@ -11,7 +11,6 @@ mod look;
 mod migration;
 mod notes;
 mod quick;
-mod rebuild;
 mod releases;
 mod saved;
 mod skilledits;
@@ -26,7 +25,6 @@ pub use error::Error;
 pub use how::How;
 pub use line::Line;
 pub use migration::Migration;
-pub use rebuild::CHECKOUT_APP;
 pub use releases::{Edition, Release};
 pub use updates::Updates;
 

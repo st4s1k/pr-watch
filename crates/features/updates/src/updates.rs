@@ -14,7 +14,6 @@ use crate::apply::Apply;
 use crate::appswap::AppSwap;
 use crate::auto::Auto;
 use crate::look::{self, Cfg, Look};
-use crate::rebuild::Rebuild;
 use crate::releases::Edition;
 use crate::swapops::REAL_OPS;
 use crate::system::{System, UpdateSystem};
@@ -68,14 +67,6 @@ impl<'a> Updates<'a> {
         Auto {
             apply: self.apply_with(here, How::Auto),
         }
-    }
-
-    fn rebuild<'b>(&'b self, here: &'b Here) -> Option<Rebuild<'b>> {
-        Some(Rebuild {
-            state_dir: self.state_dir,
-            here,
-            git: self.git?,
-        })
     }
 
     pub fn status(&self) -> Value {
@@ -154,9 +145,7 @@ impl<'a> Updates<'a> {
     }
 
     pub fn tick(&self) -> bool {
-        Here::find().is_ok_and(|here| {
-            self.auto_with(&here).tick() || self.rebuild(&here).is_some_and(|rebuild| rebuild.run())
-        })
+        Here::find().is_ok_and(|here| self.auto_with(&here).tick())
     }
 
     pub fn whats_new_typed(

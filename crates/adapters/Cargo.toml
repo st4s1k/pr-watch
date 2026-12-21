@@ -36,5 +36,6 @@ libc.workspace = true
 windows-sys.workspace = true
 
 [dev-dependencies]
+anyhow.workspace = true
 proptest.workspace = true
 testkit = { path = "../testkit" }

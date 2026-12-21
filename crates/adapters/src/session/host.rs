@@ -91,12 +91,12 @@ impl Terminal {
         tell_each(&mut self.watchers, frame);
     }
 
-    fn end_what_is_left(&mut self) {
+    fn end_what_is_left(&mut self) -> Option<Box<dyn MasterPty + Send>> {
         ProcessTree::terminate(self.tree.as_ref());
         if let Some(pid) = self.child_pid {
             kill_pgid_force(pid);
         }
-        drop(self.master.take());
+        self.master.take()
     }
 }
 
@@ -302,8 +302,10 @@ impl<'a> Host<'a> {
     ) -> tokio::sync::oneshot::Receiver<Option<portable_pty::ExitStatus>> {
         let (status_tx, status_rx) = tokio::sync::oneshot::channel();
         std::thread::spawn(move || {
-            let _ = status_tx.send(child.wait().ok());
-            lock(&terminal).end_what_is_left();
+            let status = child.wait().ok();
+            let master = lock(&terminal).end_what_is_left();
+            drop(master);
+            let _ = status_tx.send(status);
             std::thread::sleep(OUTPUT_DRAIN);
             let _ = ended.try_send(());
         });

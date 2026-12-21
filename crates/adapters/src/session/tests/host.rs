@@ -651,6 +651,124 @@ mod plain_text {
     }
 }
 
+mod waiter {
+    use super::*;
+    use std::sync::Weak;
+
+    #[derive(Clone, Debug)]
+    struct Ended;
+
+    impl ChildKiller for Ended {
+        fn kill(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+
+        fn clone_killer(&self) -> Box<dyn ChildKiller + Send + Sync> {
+            Box::new(self.clone())
+        }
+    }
+
+    impl portable_pty::Child for Ended {
+        fn try_wait(&mut self) -> std::io::Result<Option<portable_pty::ExitStatus>> {
+            Ok(Some(portable_pty::ExitStatus::with_exit_code(0)))
+        }
+
+        fn wait(&mut self) -> std::io::Result<portable_pty::ExitStatus> {
+            Ok(portable_pty::ExitStatus::with_exit_code(0))
+        }
+
+        fn process_id(&self) -> Option<u32> {
+            None
+        }
+
+        #[cfg(windows)]
+        fn as_raw_handle(&self) -> Option<std::os::windows::io::RawHandle> {
+            None
+        }
+    }
+
+    struct SlowToClose {
+        terminal: Weak<Mutex<Terminal>>,
+        closed: std::sync::mpsc::Sender<bool>,
+    }
+
+    impl MasterPty for SlowToClose {
+        fn resize(&self, _size: PtySize) -> Result<(), anyhow::Error> {
+            Ok(())
+        }
+
+        fn get_size(&self) -> Result<PtySize, anyhow::Error> {
+            Ok(PtySize::default())
+        }
+
+        fn try_clone_reader(&self) -> Result<Box<dyn Read + Send>, anyhow::Error> {
+            Ok(Box::new(std::io::empty()))
+        }
+
+        fn take_writer(&self) -> Result<Box<dyn Write + Send>, anyhow::Error> {
+            Ok(Box::new(std::io::sink()))
+        }
+
+        #[cfg(unix)]
+        fn process_group_leader(&self) -> Option<libc::pid_t> {
+            None
+        }
+
+        #[cfg(unix)]
+        fn as_raw_fd(&self) -> Option<std::os::unix::io::RawFd> {
+            None
+        }
+
+        #[cfg(unix)]
+        fn tty_name(&self) -> Option<std::path::PathBuf> {
+            None
+        }
+    }
+
+    impl Drop for SlowToClose {
+        fn drop(&mut self) {
+            let lock_free = self
+                .terminal
+                .upgrade()
+                .is_some_and(|terminal| terminal.try_lock().is_ok());
+            std::thread::sleep(Duration::from_millis(200));
+            let _ = self.closed.send(lock_free);
+        }
+    }
+
+    #[test]
+    fn the_terminal_closes_outside_its_lock_before_the_programs_status_is_given() {
+        let (keys, _typed) = std::sync::mpsc::sync_channel::<Input>(KEYS_CAPACITY);
+        let terminal: Shared = Arc::new(Mutex::new(Terminal {
+            keys,
+            master: None,
+            killer: Box::new(Ended),
+            tree: None,
+            child_pid: None,
+            screen: TermScreen::new(START_SIZE.0, START_SIZE.1),
+            watchers: Vec::new(),
+            count: 0,
+        }));
+        let (closed_tx, closed) = std::sync::mpsc::channel();
+        lock(&terminal).master = Some(Box::new(SlowToClose {
+            terminal: Arc::downgrade(&terminal),
+            closed: closed_tx,
+        }));
+        let (ended, _ends) = channel::<()>(1);
+
+        let status = Host::spawn_waiter(Box::new(Ended), Arc::clone(&terminal), ended)
+            .blocking_recv()
+            .unwrap();
+
+        assert_eq!(status.map(|status| status.exit_code()), Some(0));
+        assert_eq!(
+            closed.try_recv(),
+            Ok(true),
+            "the terminal must be closed, with its lock free, before the status is given"
+        );
+    }
+}
+
 fn temp_dir(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("prw-host-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

@@ -80,6 +80,7 @@ mod tables {
                     sessions: &prw_core::sessions::MockSessions::new(),
                     programs: &prw_core::programs::MockPrograms::new(),
                     claude: &prw_core::cli::provider::MockProvider::new(),
+                    sorting: &crate::runparts::RunParts::sorting(),
                     notifier: &self.notifier,
                     jira: None,
                     git: None,

@@ -298,6 +298,7 @@ fn with_run<R>(
         sessions: &sessions,
         programs: &programs,
         claude: &claude,
+        sorting: &crate::runparts::RunParts::sorting(),
         notifier: &notifier,
         jira: None,
         git,

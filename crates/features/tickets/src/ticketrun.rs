@@ -70,6 +70,7 @@ pub struct TicketRun<'a> {
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn Provider,
+    pub sorting: &'a crate::sorting::Sorting,
     pub notifier: &'a dyn Notifier,
     pub jira: Option<&'a dyn TicketBoard>,
     pub git: Option<&'a dyn Git>,

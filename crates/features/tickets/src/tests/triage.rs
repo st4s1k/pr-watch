@@ -1,5 +1,7 @@
 use std::fs;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{mpsc, Arc};
+use std::time::{Duration, Instant};
 
 use mockall::predicate::eq;
 use prw_core::cli::provider::MockProvider;
@@ -7,6 +9,7 @@ use prw_core::jira::ticket::Ticket;
 use prw_core::jira::Fail;
 use prw_core::notifier::MockNotifier;
 use prw_core::ticketboard::{MockTicketBoard, TicketScope};
+use prw_core::TurnError;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::keep;
@@ -14,8 +17,9 @@ use prw_store::store::{self, Db};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
-use super::Triage;
+use super::{Triage, TriageParts};
 use crate::prs::TicketPrs;
+use crate::sorting::Sorting;
 use prw_types::fresh_dir;
 
 static RUN: AtomicU32 = AtomicU32::new(0);
@@ -66,19 +70,62 @@ fn data(family: &[Value]) -> Value {
     json!({"meId": "me-id", "rows": [story()], "family": family})
 }
 
-fn follow_with(
-    state_dir: &StateDir,
-    conn: &mut Db,
-    read: &Value,
-    setup_claude: impl FnOnce(&mut MockProvider),
-    setup_board: impl FnOnce(&mut MockTicketBoard),
-) -> Vec<String> {
-    let mut claude = MockProvider::new();
-    setup_claude(&mut claude);
-    let mut board = MockTicketBoard::new();
-    setup_board(&mut board);
-    let notifier = MockNotifier::new();
-    Triage::follow(state_dir, conn, &board, &claude, &notifier, read, NOW)
+struct Sorter {
+    claude: Arc<MockProvider>,
+    sorting: Sorting,
+    notifier: MockNotifier,
+}
+
+impl Sorter {
+    fn new(setup_claude: impl FnOnce(&mut MockProvider)) -> Sorter {
+        let mut claude = MockProvider::new();
+        setup_claude(&mut claude);
+        let claude = Arc::new(claude);
+        Sorter {
+            sorting: Sorting::new(claude.clone()),
+            claude,
+            notifier: MockNotifier::new(),
+        }
+    }
+
+    fn check(
+        &self,
+        state_dir: &StateDir,
+        conn: &mut Db,
+        read: &Value,
+        setup_board: impl FnOnce(&mut MockTicketBoard),
+    ) -> Vec<String> {
+        let mut board = MockTicketBoard::new();
+        setup_board(&mut board);
+        let parts = TriageParts {
+            state_dir,
+            claude: &*self.claude,
+            notifier: &self.notifier,
+            sorting: &self.sorting,
+        };
+        Triage::follow(&parts, conn, &board, read, NOW)
+    }
+
+    fn two_checks(
+        &self,
+        state_dir: &StateDir,
+        conn: &mut Db,
+        read: &Value,
+        setup_board: impl FnOnce(&mut MockTicketBoard),
+    ) -> Vec<String> {
+        let started = self.check(state_dir, conn, read, |_| {});
+        assert!(started.is_empty(), "{started:?}");
+        assert!(self.sorting.busy());
+        self.sorting.settle();
+        self.check(state_dir, conn, read, setup_board)
+    }
+}
+
+fn sorted_lines(lines: &[String]) -> usize {
+    lines
+        .iter()
+        .filter(|line| line.contains(": sorted its subtasks: "))
+        .count()
 }
 
 #[test]
@@ -102,56 +149,47 @@ fn follow_wires_sort_assign_pr_gate_folder_reads_and_error_retry() {
     .unwrap();
     let read = data(&[sub("PRJ-11", ""), sub("PRJ-12", ""), sub("PRJ-13", "Ana")]);
     let (named, given) = (folder.display().to_string(), tickets.clone());
-    follow_with(
-        &state_dir,
-        &mut conn,
-        &read,
-        |claude| {
-            claude
-                .expect_turn()
-                .times(1)
-                .withf(move |turn| {
-                    turn.prompt.contains("Pipeline subtasks are devops'")
-                        && turn.prompt.contains(&named)
-                        && turn.prompt.contains("Story details")
-                        && turn.prompt.contains("Subtask details")
-                        && turn.reads == [given.clone()]
-                        && turn.prompt.matches("- PRJ-13:").count() == 1
-                })
-                .returning(|_| {
-                    Ok(r#"{"PRJ-11": {"for": "you", "who": "", "after": []},
-                        "PRJ-12": {"for": "other", "who": "devops", "after": ["PRJ-11"]}}"#
-                        .into())
-                });
-        },
-        |board| {
-            board
-                .expect_read_ticket()
-                .with(
-                    eq("PRJ-11".parse::<prw_types::TicketKey>().unwrap()),
-                    eq(TicketScope::Assignee),
-                )
-                .returning(|_, _| Ok(Ticket::stub("PRJ-11".parse().unwrap())));
-            board
-                .expect_assign_ticket()
-                .times(1)
-                .returning(|_, _| Ok(()));
-        },
-    );
+    let sorter = Sorter::new(|claude| {
+        claude
+            .expect_turn()
+            .times(1)
+            .withf(move |turn| {
+                turn.prompt.contains("Pipeline subtasks are devops'")
+                    && turn.prompt.contains(&named)
+                    && turn.prompt.contains("Story details")
+                    && turn.prompt.contains("Subtask details")
+                    && turn.reads == [given.clone()]
+                    && turn.prompt.matches("- PRJ-13:").count() == 1
+                    && turn.name == "PR Watch · sorting subtasks"
+                    && turn.limit == Duration::from_secs(180)
+            })
+            .returning(|_| {
+                Ok(r#"{"PRJ-11": {"for": "you", "who": "", "after": []},
+                    "PRJ-12": {"for": "other", "who": "devops", "after": ["PRJ-11"]}}"#
+                    .into())
+            });
+    });
+    sorter.two_checks(&state_dir, &mut conn, &read, |board| {
+        board
+            .expect_read_ticket()
+            .with(
+                eq("PRJ-11".parse::<prw_types::TicketKey>().unwrap()),
+                eq(TicketScope::Assignee),
+            )
+            .returning(|_, _| Ok(Ticket::stub("PRJ-11".parse().unwrap())));
+        board
+            .expect_assign_ticket()
+            .times(1)
+            .returning(|_, _| Ok(()));
+    });
     assert_eq!(
         Triage::words(&conn, &TicketPrs::read(&conn), &read)["PRJ-12"],
         "For devops"
     );
     assert_eq!(Triage::after(&conn)["PRJ-12"], ["PRJ-11"]);
-    follow_with(
-        &state_dir,
-        &mut conn,
-        &read,
-        |c| {
-            c.expect_turn().times(0);
-        },
-        |_| {},
-    );
+    assert!(!sorter.sorting.busy());
+    sorter.check(&state_dir, &mut conn, &read, |_| {});
+    assert!(!sorter.sorting.busy());
     let _ = fs::remove_dir_all(&state_dir);
 }
 
@@ -160,35 +198,31 @@ fn follow_skips_assign_when_pr_arrives_during_turn() {
     let (state_dir, mut conn) = world("pr-arrives");
     let read = data(&[sub("PRJ-11", "")]);
     let db = state_dir.db();
-    let lines = follow_with(
-        &state_dir,
-        &mut conn,
-        &read,
-        |claude| {
-            claude.expect_turn().times(1).returning(move |_| {
-                let picture = Picture {
-                    mine: false,
-                    author: "ana".into(),
-                    ticket: "PRJ-11".parse().ok(),
-                    ..Picture::default()
-                };
-                keep::Keep::on(&store::open(&db).unwrap())
-                    .put_picture(
-                        PR,
-                        "orders#41",
-                        NOW,
-                        &serde_json::to_string(&picture).unwrap(),
-                    )
-                    .unwrap();
-                Ok(r#"{"PRJ-11": {"for": "you"}}"#.into())
-            });
-        },
-        |board| {
-            board.expect_read_ticket().times(0);
-            board.expect_assign_ticket().times(0);
-        },
-    );
+    let sorter = Sorter::new(|claude| {
+        claude.expect_turn().times(1).returning(move |_| {
+            let picture = Picture {
+                mine: false,
+                author: "ana".into(),
+                ticket: "PRJ-11".parse().ok(),
+                ..Picture::default()
+            };
+            keep::Keep::on(&store::open(&db).unwrap())
+                .put_picture(
+                    PR,
+                    "orders#41",
+                    NOW,
+                    &serde_json::to_string(&picture).unwrap(),
+                )
+                .unwrap();
+            Ok(r#"{"PRJ-11": {"for": "you"}}"#.into())
+        });
+    });
+    let lines = sorter.two_checks(&state_dir, &mut conn, &read, |board| {
+        board.expect_read_ticket().times(0);
+        board.expect_assign_ticket().times(0);
+    });
     assert_eq!(lines, ["PRJ-1: sorted its subtasks: PRJ-11 for you"]);
+    assert_eq!(Triage::kept(&conn)["PRJ-11"]["for"], "you");
     let _ = fs::remove_dir_all(&state_dir);
 }
 
@@ -196,27 +230,23 @@ fn follow_skips_assign_when_pr_arrives_during_turn() {
 fn follow_marks_unsure_and_records_assign_write_error() {
     let (state_dir, mut conn) = world("unsure-retry");
     let read = data(&[sub("PRJ-11", ""), sub("PRJ-12", "")]);
-    follow_with(
-        &state_dir,
-        &mut conn,
-        &read,
-        |claude| {
-            claude.expect_turn().times(1).returning(|_| {
-                Ok(r#"{"PRJ-11": {"for": "you"}, "PRJ-12": {"for": "maybe"}}"#.into())
-            });
-        },
-        |board| {
-            board
-                .expect_read_ticket()
-                .returning(|_, _| Ok(Ticket::stub("PRJ-11".parse().unwrap())));
-            board.expect_assign_ticket().times(1).returning(|_, _| {
-                Err(Fail::Failed {
-                    status: Some(500),
-                    line: "server error".into(),
-                })
-            });
-        },
-    );
+    let sorter = Sorter::new(|claude| {
+        claude
+            .expect_turn()
+            .times(1)
+            .returning(|_| Ok(r#"{"PRJ-11": {"for": "you"}, "PRJ-12": {"for": "maybe"}}"#.into()));
+    });
+    sorter.two_checks(&state_dir, &mut conn, &read, |board| {
+        board
+            .expect_read_ticket()
+            .returning(|_, _| Ok(Ticket::stub("PRJ-11".parse().unwrap())));
+        board.expect_assign_ticket().times(1).returning(|_, _| {
+            Err(Fail::Failed {
+                status: Some(500),
+                line: "server error".into(),
+            })
+        });
+    });
     assert_eq!(
         Triage::words(&conn, &TicketPrs::read(&conn), &read)["PRJ-12"],
         "Unsure if yours: assign it in Jira if it is"
@@ -229,32 +259,163 @@ fn follow_marks_unsure_and_records_assign_write_error() {
 fn a_check_whose_sort_takes_long_ends_at_once() {
     let (state_dir, mut conn) = world("long-sort");
     let read = data(&[sub("PRJ-11", "")]);
-    let (release, held) = std::sync::mpsc::channel::<()>();
-    let mut claude = MockProvider::new();
-    claude.expect_turn().times(1).returning(move |_| {
-        held.recv().ok();
-        Ok(r#"{"PRJ-11": {"for": "you"}}"#.into())
-    });
-    let mut board = MockTicketBoard::new();
-    board.expect_read_ticket().times(0);
-    let notifier = MockNotifier::new();
-    let (done, ended) = std::sync::mpsc::channel();
-    std::thread::scope(|scope| {
-        let conn = &mut conn;
-        let (state_dir, read, board, claude, notifier) =
-            (&state_dir, &read, &board, &claude, &notifier);
-        scope.spawn(move || {
-            let began = std::time::Instant::now();
-            let lines = Triage::follow(state_dir, conn, board, claude, notifier, read, NOW);
-            done.send((lines, began.elapsed())).ok();
+    let (release, held) = mpsc::channel::<()>();
+    let sorter = Sorter::new(|claude| {
+        claude.expect_turn().times(1).returning(move |_| {
+            held.recv().ok();
+            Ok(r#"{"PRJ-11": {"for": "you"}}"#.into())
         });
-        let got = ended.recv_timeout(std::time::Duration::from_secs(10));
-        release.send(()).ok();
-        let (lines, took) = got.expect("the follow still waits for the sorting turn");
-        eprintln!("the follow took {took:?}");
-        assert!(lines.is_empty());
     });
+    let began = Instant::now();
+    let lines = sorter.check(&state_dir, &mut conn, &read, |board| {
+        board.expect_read_ticket().times(0);
+    });
+    eprintln!("the follow took {:?}", began.elapsed());
+    assert!(lines.is_empty(), "{lines:?}");
+    assert!(sorter.sorting.busy());
+    assert_eq!(Triage::kept(&conn), json!({}));
     assert!(Triage::after(&conn).is_empty());
+    release.send(()).unwrap();
+    sorter.sorting.settle();
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn the_next_check_uses_the_answer() {
+    let (state_dir, mut conn) = world("next-check");
+    let read = data(&[sub("PRJ-11", ""), sub("PRJ-12", "")]);
+    let (release, held) = mpsc::channel::<()>();
+    let sorter = Sorter::new(|claude| {
+        claude.expect_turn().times(1).returning(move |_| {
+            held.recv().ok();
+            Ok(r#"{"PRJ-11": {"for": "you", "after": []},
+                "PRJ-12": {"for": "other", "who": "devops", "after": ["PRJ-11"]}}"#
+                .into())
+        });
+    });
+    let started = sorter.check(&state_dir, &mut conn, &read, |_| {});
+    assert!(started.is_empty(), "{started:?}");
+    release.send(()).unwrap();
+    sorter.sorting.settle();
+    let lines = sorter.check(&state_dir, &mut conn, &read, |board| {
+        board
+            .expect_read_ticket()
+            .times(1)
+            .returning(|_, _| Ok(Ticket::stub("PRJ-11".parse().unwrap())));
+        board
+            .expect_assign_ticket()
+            .with(
+                eq("PRJ-11".parse::<prw_types::TicketKey>().unwrap()),
+                mockall::predicate::always(),
+            )
+            .times(1)
+            .returning(|_, _| Ok(()));
+    });
+    assert!(
+        lines.contains(&"PRJ-11: assigned to you".to_string()),
+        "{lines:?}"
+    );
+    assert_eq!(sorted_lines(&lines), 1, "{lines:?}");
+    assert!(lines
+        .iter()
+        .any(|line| line.starts_with("PRJ-1: sorted its subtasks: ")));
+    assert_eq!(Triage::kept(&conn)["PRJ-11"]["for"], "you");
+    assert_eq!(Triage::kept(&conn)["PRJ-12"]["who"], "devops");
+    assert_eq!(Triage::after(&conn)["PRJ-12"], ["PRJ-11"]);
+    let later = sorter.check(&state_dir, &mut conn, &read, |board| {
+        board.expect_read_ticket().times(0);
+        board.expect_assign_ticket().times(0);
+    });
+    assert_eq!(sorted_lines(&later), 0, "{later:?}");
+    assert!(!sorter.sorting.busy());
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn a_failed_sort_keeps_the_old_order_and_is_asked_again() {
+    let (state_dir, mut conn) = world("failed-sort");
+    let read = data(&[sub("PRJ-11", ""), sub("PRJ-12", "")]);
+    let before = json!({"PRJ-11": {"for": "other", "who": "devops", "after": ["PRJ-12"], "at": "2026-11-01T10:00:00Z"}});
+    keep::Keep::on(&conn)
+        .serve_put("tickets-triage", &before.to_string())
+        .unwrap();
+    let calls = Arc::new(AtomicU32::new(0));
+    let counted = calls.clone();
+    let sorter = Sorter::new(|claude| {
+        claude
+            .expect_turn()
+            .times(3)
+            .withf(|turn| turn.prompt.contains("- PRJ-12:"))
+            .returning(move |_| match counted.fetch_add(1, Ordering::SeqCst) {
+                0 => Err(TurnError::Said("the model is busy".into())),
+                _ => Ok("  ".into()),
+            });
+    });
+    let warning = |conn: &Db| {
+        let records = prw_errors::Record::list(conn, false).unwrap();
+        assert_eq!(records.len(), 1, "{records:?}");
+        let one = &records[0];
+        assert_eq!(
+            one.message,
+            "My tickets' sorting of a story's subtasks failed"
+        );
+        assert_eq!(
+            one.fix_hint.as_deref(),
+            Some("My tickets sorts again at the next read of Jira.")
+        );
+        one.detail.clone().unwrap_or_default()
+    };
+    let failed = sorter.two_checks(&state_dir, &mut conn, &read, |_| {});
+    assert_eq!(sorted_lines(&failed), 0, "{failed:?}");
+    assert_eq!(Triage::kept(&conn), before);
+    assert_eq!(Triage::after(&conn)["PRJ-11"], ["PRJ-12"]);
+    assert_eq!(warning(&conn), "the model is busy");
+    assert!(sorter.sorting.busy());
+    sorter.sorting.settle();
+    let empty = sorter.check(&state_dir, &mut conn, &read, |_| {});
+    assert_eq!(sorted_lines(&empty), 0, "{empty:?}");
+    assert_eq!(Triage::kept(&conn), before);
+    assert_eq!(
+        warning(&conn),
+        "PRJ-1: the sorting turn gave no answer; it is asked again later"
+    );
+    assert!(sorter.sorting.busy());
+    sorter.sorting.settle();
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn one_sorting_turn_at_a_time() {
+    let (state_dir, mut conn) = world("one-turn");
+    let read = data(&[sub("PRJ-11", "")]);
+    let (release, held) = mpsc::channel::<()>();
+    let (entered, came) = mpsc::channel::<()>();
+    let calls = Arc::new(AtomicU32::new(0));
+    let counted = calls.clone();
+    let sorter = Sorter::new(|claude| {
+        claude.expect_turn().returning(move |_| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            entered.send(()).ok();
+            held.recv().ok();
+            Ok(r#"{"PRJ-11": {"for": "unsure"}}"#.into())
+        });
+    });
+    let first = sorter.check(&state_dir, &mut conn, &read, |_| {});
+    came.recv().unwrap();
+    let second = sorter.check(&state_dir, &mut conn, &read, |_| {});
+    assert!(
+        first.is_empty() && second.is_empty(),
+        "{first:?} {second:?}"
+    );
+    assert!(sorter.sorting.busy());
+    release.send(()).unwrap();
+    sorter.sorting.settle();
+    let third = sorter.check(&state_dir, &mut conn, &read, |_| {});
+    assert_eq!(third, ["PRJ-1: sorted its subtasks: PRJ-11 unsure"]);
+    sorter.sorting.settle();
+    assert!(!sorter.sorting.busy());
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
     let _ = fs::remove_dir_all(&state_dir);
 }
 
@@ -288,45 +449,40 @@ fn triage_applies_plan_rule_model_effort_and_falls_back_on_usage_hold() {
         r#"{"sessions":{"cli":"claude","usage_fallback":true,"provider_rules":[{"session":"plan","cli":"claude","model":"fable","effort":"high"}]}}"#,
     )
     .unwrap();
+    let sorter = Sorter::new(|claude| {
+        claude
+            .expect_turn()
+            .times(1)
+            .withf(|turn| {
+                turn.cli == prw_core::cli::Cli::Claude
+                    && turn.flags.model == "fable"
+                    && turn.flags.effort == "high"
+            })
+            .returning(|_| Ok(r#"{"PRJ-21": {"for": "unsure", "who": "", "after": []}}"#.into()));
+        claude
+            .expect_turn()
+            .times(1)
+            .withf(|turn| turn.cli == prw_core::cli::Cli::Agy)
+            .returning(|_| Ok(r#"{"PRJ-22": {"for": "unsure", "who": "", "after": []}}"#.into()));
+    });
     let read = data(&[sub("PRJ-21", "")]);
-    follow_with(
-        &state_dir,
-        &mut conn,
-        &read,
-        |claude| {
-            claude
-                .expect_turn()
-                .times(1)
-                .withf(|turn| {
-                    turn.cli == prw_core::cli::Cli::Claude
-                        && turn.flags.model == "fable"
-                        && turn.flags.effort == "high"
-                })
-                .returning(|_| {
-                    Ok(r#"{"PRJ-21": {"for": "unsure", "who": "", "after": []}}"#.into())
-                });
-        },
-        |_| {},
-    );
+    let first = sorter.two_checks(&state_dir, &mut conn, &read, |_| {});
+    assert_eq!(first, ["PRJ-1: sorted its subtasks: PRJ-21 unsure"]);
     keep::Keep::on(&conn)
         .note_put("plan-until", "claude", &(NOW + 3600).to_string())
         .unwrap();
     let read2 = data(&[sub("PRJ-22", "")]);
-    follow_with(
-        &state_dir,
-        &mut conn,
-        &read2,
-        |claude| {
-            claude
-                .expect_turn()
-                .times(1)
-                .withf(|turn| turn.cli == prw_core::cli::Cli::Agy)
-                .returning(|_| {
-                    Ok(r#"{"PRJ-22": {"for": "unsure", "who": "", "after": []}}"#.into())
-                });
-        },
-        |_| {},
-    );
+    let second = sorter.two_checks(&state_dir, &mut conn, &read2, |_| {});
+    assert_eq!(second, ["PRJ-1: sorted its subtasks: PRJ-22 unsure"]);
+    fs::write(
+        state_dir.config(),
+        r#"{"sessions":{"cli":"claude","usage_fallback":false,"provider_rules":[{"session":"plan","cli":"claude","model":"fable","effort":"high"}]}}"#,
+    )
+    .unwrap();
+    let read3 = data(&[sub("PRJ-23", "")]);
+    let held = sorter.check(&state_dir, &mut conn, &read3, |_| {});
+    assert!(held.is_empty(), "{held:?}");
+    assert!(!sorter.sorting.busy());
 
     match prev_path {
         Some(v) => std::env::set_var("PATH", v),

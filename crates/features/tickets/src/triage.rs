@@ -2,7 +2,6 @@ use crate::Error;
 use prw_core::config::Settings;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::time::Duration;
 
 use prw_core::cli::provider::Provider;
 use prw_core::jira::adf;
@@ -10,7 +9,6 @@ use prw_core::log::{self, OrLog};
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
-use prw_core::turn::Turn;
 use prw_errors::Report;
 use prw_jira::Filing;
 use prw_store::keep;
@@ -24,6 +22,7 @@ use crate::children::Children;
 use crate::prs::TicketPrs;
 use crate::read;
 use crate::rules::triage::{TriagePlan, TriageStage, TriageStory, TriageSub, TriageWordRow};
+use crate::sorting::{SortAsk, SortEnd, SortTurn, Sorting};
 use crate::ticket::Ticket;
 use crate::ticketclaims::TicketClaims;
 use crate::Instructions;
@@ -31,10 +30,16 @@ use crate::Instructions;
 const KEY: &str = "tickets-triage";
 const SOURCE: &str = "tickets:triage";
 const WHAT: &str = "My tickets' sorting of a story's subtasks failed";
-const LIMIT: Duration = Duration::from_secs(180);
 
 fn key(row: &Value) -> &str {
     row["key"].as_str().unwrap_or("")
+}
+
+pub(crate) struct TriageParts<'a> {
+    pub(crate) state_dir: &'a StateDir,
+    pub(crate) claude: &'a dyn Provider,
+    pub(crate) notifier: &'a dyn Notifier,
+    pub(crate) sorting: &'a Sorting,
 }
 
 struct TriageRead<'a> {
@@ -142,14 +147,12 @@ impl Triage {
     }
 
     fn sort(
-        state_dir: &StateDir,
-        conn: &mut Db,
-        claude: &dyn Provider,
+        parts: &TriageParts<'_>,
         story: &TriageStory<'_>,
         due: &[&TriageSub<'_>],
         pick: &prw_core::cli::pick::Pick,
-        now: i64,
-    ) -> Result<String, Error> {
+    ) -> Result<(), Error> {
+        let state_dir = parts.state_dir;
         let settings = Settings::of(state_dir);
         let cli = pick.cli;
         let rules = Instructions { state_dir }.for_triage(cli)?;
@@ -172,24 +175,35 @@ impl Triage {
         }
         let flags =
             prw_core::cli::models::Models::of(cli, state_dir).flags(&raw_model, &raw_effort);
-        let reply = claude.turn(&Turn {
+        let ask = SortAsk {
+            story: story.key.to_string(),
+            keys: due.iter().map(|one| one.key.to_string()).collect(),
+            siblings: story.subs.iter().map(|one| one.key.to_string()).collect(),
+        };
+        let turn = SortTurn {
             cli,
-            name: "PR Watch · sorting subtasks",
-            prompt: &text,
-            folder: state_dir,
-            reads: &reads,
-            flags: &flags,
-            limit: LIMIT,
-            no_tools: false,
-        })?;
+            prompt: text,
+            folder: state_dir.clone(),
+            reads,
+            flags,
+        };
+        parts.sorting.start(ask, turn).map_err(|why| Error::Io {
+            step: "the sorting turn",
+            why,
+        })
+    }
+
+    fn sorted(conn: &mut Db, end: SortEnd, now: i64) -> Result<String, Error> {
+        let SortEnd { ask, reply } = end;
+        let reply = reply?;
         if reply.trim().is_empty() {
             return Err(Error::Refused(format!(
                 "{}: the sorting turn gave no answer; it is asked again later",
-                story.key
+                ask.story
             )));
         }
-        let keys: Vec<&str> = due.iter().map(|one| one.key).collect();
-        let siblings: HashSet<&str> = story.subs.iter().map(|one| one.key).collect();
+        let keys: Vec<&str> = ask.keys.iter().map(String::as_str).collect();
+        let siblings: HashSet<&str> = ask.siblings.iter().map(String::as_str).collect();
         let answers = TriagePlan::parsed(&reply, &keys, &siblings);
         let mut all = Self::kept(conn);
         for (one, answer) in answers.as_object().into_iter().flatten() {
@@ -204,7 +218,7 @@ impl Triage {
             .map(|(one, answer)| TriagePlan::said(one, answer))
             .collect::<Vec<_>>()
             .join(", ");
-        Ok(format!("{}: sorted its subtasks: {line}", story.key))
+        Ok(format!("{}: sorted its subtasks: {line}", ask.story))
     }
 
     fn assign(
@@ -244,22 +258,18 @@ impl Triage {
     }
 
     #[cfg(test)]
-    pub fn follow(
-        state_dir: &StateDir,
+    pub(crate) fn follow(
+        parts: &TriageParts<'_>,
         conn: &mut Db,
         board: &dyn TicketBoard,
-        claude: &dyn Provider,
-        notifier: &dyn Notifier,
         data: &Value,
         now: i64,
     ) -> Vec<String> {
         let shelf = prw_pr::pictureshelf::PictureShelf::new();
         Self::follow_with(
-            state_dir,
+            parts,
             conn,
             board,
-            claude,
-            notifier,
             &TriageRead {
                 data,
                 now,
@@ -276,66 +286,82 @@ impl Triage {
         now: i64,
         shelf: &prw_pr::pictureshelf::PictureShelf,
     ) -> Vec<String> {
-        Self::follow_with(
-            run.state_dir,
-            conn,
-            board,
-            run.claude,
-            run.notifier,
-            &TriageRead { data, now, shelf },
-        )
+        let parts = TriageParts {
+            state_dir: run.state_dir,
+            claude: run.claude,
+            notifier: run.notifier,
+            sorting: run.sorting,
+        };
+        Self::follow_with(&parts, conn, board, &TriageRead { data, now, shelf })
     }
 
-    fn follow_with(
-        state_dir: &StateDir,
+    fn start_next(
+        parts: &TriageParts<'_>,
         conn: &mut Db,
-        board: &dyn TicketBoard,
-        claude: &dyn Provider,
-        notifier: &dyn Notifier,
+        prs: &TicketPrs,
         input: &TriageRead<'_>,
-    ) -> Vec<String> {
-        let TriageRead { data, now, shelf } = *input;
-        let mut lines = Vec::new();
-        let mut failure = None;
+    ) -> Result<(), Error> {
+        let TriageParts {
+            state_dir,
+            claude,
+            notifier,
+            ..
+        } = *parts;
         let pick =
             prw_core::cli::pick::Pick::for_state(state_dir, &Settings::of(state_dir), Kind::Plan);
-        let active = prw_sessions::handover::Handover::before_start(
+        let Ok(active_pick) = prw_sessions::handover::Handover::before_start(
             conn,
             state_dir,
             pick,
             Kind::Plan,
-            now,
+            input.now,
             claude,
             notifier,
-        )
-        .ok();
-        let rows = read::all(data);
+        ) else {
+            return Ok(());
+        };
+        let rows = read::all(input.data);
         let answers = Self::kept(conn);
-        let mut prs = TicketPrs::read_on(conn, shelf);
-        let next = active.and_then(|active_pick| {
-            Self::stories(conn, &prs, &rows)
-                .into_iter()
-                .find_map(|story| {
-                    let count = TriagePlan::due_subs(&story.subs, &answers).len();
-                    (count > 0).then_some((story, active_pick.clone()))
-                })
-        });
-        if let Some((mut story, active_pick)) = next {
-            let desc = |k: &str| {
-                rows.iter()
-                    .find(|row| key(row) == k)
-                    .map_or_else(String::new, |row| adf::plain(&row["descriptionDoc"]))
-            };
-            story.description = desc(story.key);
-            for sub in &mut story.subs {
-                sub.description = desc(sub.key);
-            }
-            let due = TriagePlan::due_subs(&story.subs, &answers);
-            match Self::sort(state_dir, conn, claude, &story, &due, &active_pick, now) {
+        let next = Self::stories(conn, prs, &rows)
+            .into_iter()
+            .find(|story| !TriagePlan::due_subs(&story.subs, &answers).is_empty());
+        let Some(mut story) = next else {
+            return Ok(());
+        };
+        let desc = |k: &str| {
+            rows.iter()
+                .find(|row| key(row) == k)
+                .map_or_else(String::new, |row| adf::plain(&row["descriptionDoc"]))
+        };
+        story.description = desc(story.key);
+        for sub in &mut story.subs {
+            sub.description = desc(sub.key);
+        }
+        let due = TriagePlan::due_subs(&story.subs, &answers);
+        Self::sort(parts, &story, &due, &active_pick)
+    }
+
+    fn follow_with(
+        parts: &TriageParts<'_>,
+        conn: &mut Db,
+        board: &dyn TicketBoard,
+        input: &TriageRead<'_>,
+    ) -> Vec<String> {
+        let TriageRead { data, now, shelf } = *input;
+        let state_dir = parts.state_dir;
+        let mut lines = Vec::new();
+        let mut failure = None;
+        if let Some(end) = parts.sorting.ended() {
+            match Self::sorted(conn, end, now) {
                 Ok(line) => lines.push(line),
                 Err(why) => failure = Some(why.to_string()),
             }
-            prs = TicketPrs::read_on(conn, shelf);
+        }
+        let prs = TicketPrs::read_on(conn, shelf);
+        if !parts.sorting.busy() {
+            if let Err(why) = Self::start_next(parts, conn, &prs, input) {
+                failure = failure.or(Some(why.to_string()));
+            }
         }
         let (assigned, broke) = Self::assign(conn, &prs, board, data, now);
         lines.extend(assigned);

@@ -117,16 +117,19 @@ fn looks_of_the_triage_step(stories: usize) -> (usize, usize) {
     let mut world = World::of(stories);
     let mut claude = MockProvider::new();
     claude.expect_turn().returning(|_| Ok("{}".into()));
+    let claude = std::sync::Arc::new(claude);
+    let sorting = crate::Sorting::new(claude.clone());
+    let notifier = MockNotifier::new();
+    let parts = crate::triage::TriageParts {
+        state_dir: &world.dir,
+        claude: &*claude,
+        notifier: &notifier,
+        sorting: &sorting,
+    };
     Looks::reset();
-    Triage::follow(
-        &world.dir,
-        &mut world.conn,
-        &board(),
-        &claude,
-        &MockNotifier::new(),
-        &world.data,
-        NOW,
-    );
+    Triage::follow(&parts, &mut world.conn, &board(), &world.data, NOW);
+    sorting.settle();
+    Triage::follow(&parts, &mut world.conn, &board(), &world.data, NOW);
     (Looks::row_scans(), Looks::claim_reads())
 }
 

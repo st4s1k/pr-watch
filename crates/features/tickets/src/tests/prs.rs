@@ -452,18 +452,21 @@ mod parses_per_pass {
         let mut claude = MockProvider::new();
         claude
             .expect_turn()
-            .times(1)
             .returning(|_| Ok(r#"{"PRJ-3000": {"for": "you"}}"#.into()));
+        let claude = Arc::new(claude);
+        let sorting = crate::Sorting::new(claude.clone());
+        let notifier = MockNotifier::new();
+        let parts = crate::triage::TriageParts {
+            state_dir: &world.dir,
+            claude: &*claude,
+            notifier: &notifier,
+            sorting: &sorting,
+        };
         reset_picture_parses();
-        let lines = Triage::follow(
-            &world.dir,
-            &mut world.conn,
-            &board,
-            &claude,
-            &MockNotifier::new(),
-            &data,
-            NOW,
-        );
+        let started = Triage::follow(&parts, &mut world.conn, &board, &data, NOW);
+        assert!(started.is_empty(), "{started:?}");
+        sorting.settle();
+        let lines = Triage::follow(&parts, &mut world.conn, &board, &data, NOW);
         assert_eq!(lines.len(), 2, "{lines:?}");
         [
             ("Tab::groups_of", page_passes),

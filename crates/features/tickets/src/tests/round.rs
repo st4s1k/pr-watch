@@ -84,6 +84,7 @@ fn with_run<R>(dir: &StateDir, sends: usize, run: impl FnOnce(&TicketRun<'_>) ->
         sessions: &sessions,
         programs: &programs,
         claude: &claude,
+        sorting: &crate::runparts::RunParts::sorting(),
         notifier: &notifier,
         jira: None,
         git: None,

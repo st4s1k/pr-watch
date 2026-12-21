@@ -263,6 +263,7 @@ fn closing_teammate_subtask_moves_ticket_on_and_clears_wait() {
             sessions: &sessions,
             programs: &programs,
             claude: &claude,
+            sorting: &crate::runparts::RunParts::sorting(),
             notifier: &notifier,
             jira: None,
             git: None,

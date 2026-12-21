@@ -1,0 +1,120 @@
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use prw_core::cli::modelflags::ModelFlags;
+use prw_core::cli::provider::Provider;
+use prw_core::cli::Cli;
+use prw_core::process;
+use prw_core::turn::Turn;
+use prw_core::TurnError;
+use prw_types::statedir::StateDir;
+
+const NAME: &str = "PR Watch · sorting subtasks";
+const LIMIT: Duration = Duration::from_secs(180);
+
+pub(crate) struct SortAsk {
+    pub(crate) story: String,
+    pub(crate) keys: Vec<String>,
+    pub(crate) siblings: HashSet<String>,
+}
+
+pub(crate) struct SortTurn {
+    pub(crate) cli: Cli,
+    pub(crate) prompt: String,
+    pub(crate) folder: StateDir,
+    pub(crate) reads: Vec<PathBuf>,
+    pub(crate) flags: ModelFlags,
+}
+
+impl SortTurn {
+    fn run(&self, claude: &dyn Provider) -> Result<String, TurnError> {
+        claude.turn(&Turn {
+            cli: self.cli,
+            name: NAME,
+            prompt: &self.prompt,
+            folder: &self.folder,
+            reads: &self.reads,
+            flags: &self.flags,
+            limit: LIMIT,
+            no_tools: false,
+        })
+    }
+}
+
+pub(crate) struct SortEnd {
+    pub(crate) ask: SortAsk,
+    pub(crate) reply: Result<String, TurnError>,
+}
+
+struct Under {
+    ask: SortAsk,
+    reply: Receiver<Result<String, TurnError>>,
+}
+
+pub struct Sorting {
+    claude: Arc<dyn Provider>,
+    under: Mutex<Option<Under>>,
+}
+
+impl Sorting {
+    pub fn new(claude: Arc<dyn Provider>) -> Sorting {
+        Sorting {
+            claude,
+            under: Mutex::new(None),
+        }
+    }
+
+    fn held(&self) -> MutexGuard<'_, Option<Under>> {
+        self.under.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn busy(&self) -> bool {
+        self.held().is_some()
+    }
+
+    pub(crate) fn start(&self, ask: SortAsk, turn: SortTurn) -> std::io::Result<()> {
+        let mut under = self.held();
+        if under.is_some() {
+            return Ok(());
+        }
+        let (sent, reply) = mpsc::channel();
+        let claude = Arc::clone(&self.claude);
+        let dispatch = tracing::dispatcher::get_default(Clone::clone);
+        std::thread::Builder::new()
+            .name("prw-sort-turn".into())
+            .spawn(move || {
+                tracing::dispatcher::with_default(&dispatch, || {
+                    let got = process::beside_the_check(|| turn.run(&*claude));
+                    sent.send(got).ok();
+                });
+            })?;
+        *under = Some(Under { ask, reply });
+        Ok(())
+    }
+
+    pub(crate) fn ended(&self) -> Option<SortEnd> {
+        let mut under = self.held();
+        let reply = match under.as_ref()?.reply.try_recv() {
+            Ok(got) => got,
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => Ok(String::new()),
+        };
+        under.take().map(|one| SortEnd {
+            ask: one.ask,
+            reply,
+        })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn settle(&self) {
+        if let Some(one) = self.held().as_mut() {
+            let got = one.reply.recv().unwrap_or_else(|_| Ok(String::new()));
+            let (sent, reply) = mpsc::channel();
+            sent.send(got).ok();
+            one.reply = reply;
+        }
+    }
+}

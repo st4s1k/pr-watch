@@ -131,6 +131,7 @@ fn back_follow_gates_comments_on_updated_and_retries_when_session_waits() {
         sessions,
         programs,
         claude,
+        sorting: Box::leak(Box::new(crate::runparts::RunParts::sorting())),
         notifier,
         jira: None,
         git: None,

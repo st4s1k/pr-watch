@@ -5,6 +5,7 @@ use prw_core::sessions::MockSessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_types::statedir::StateDir;
 
+use crate::sorting::Sorting;
 use crate::ticketrun::TicketRun;
 
 pub(crate) struct RunParts {
@@ -12,6 +13,7 @@ pub(crate) struct RunParts {
     programs: MockPrograms,
     claude: MockProvider,
     notifier: MockNotifier,
+    sorting: Sorting,
 }
 
 impl RunParts {
@@ -21,7 +23,12 @@ impl RunParts {
             programs: MockPrograms::new(),
             claude: MockProvider::new(),
             notifier: MockNotifier::new(),
+            sorting: Self::sorting(),
         }
+    }
+
+    pub(crate) fn sorting() -> Sorting {
+        Sorting::new(std::sync::Arc::new(MockProvider::new()))
     }
 
     pub(crate) fn run<'a>(
@@ -34,6 +41,7 @@ impl RunParts {
             sessions: &self.sessions,
             programs: &self.programs,
             claude: &self.claude,
+            sorting: &self.sorting,
             notifier: &self.notifier,
             jira,
             git: None,

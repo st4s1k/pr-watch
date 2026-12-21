@@ -112,6 +112,7 @@ fn own_done_ends_own_task_keeps_plain_and_notes_teammate_refusal_once() {
         sessions: &sessions,
         programs: &programs,
         claude: &claude,
+        sorting: &crate::runparts::RunParts::sorting(),
         notifier: &notifier,
         jira: None,
         git: None,

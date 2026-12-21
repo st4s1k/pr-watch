@@ -71,6 +71,7 @@ fn start_with(
             sessions: &sessions,
             programs: &programs,
             claude: &claude,
+            sorting: &crate::runparts::RunParts::sorting(),
             notifier: &notifier,
             jira: None,
             git: None,

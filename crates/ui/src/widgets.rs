@@ -125,7 +125,14 @@ pub fn picked_shape(t: &Palette, rect: Rect, corner: impl Into<egui::CornerRadiu
 pub fn picked_line(ui: &mut Ui, picked: bool, text: impl Into<egui::WidgetText>) -> Response {
     let t = theme::tokens(ui.ctx());
     if t.shapes.picked_row != theme::PickedRow::Bar {
-        return ui.selectable_label(picked, text);
+        return ui
+            .scope(|ui| {
+                let v = ui.visuals_mut();
+                v.selection.bg_fill = t.selected;
+                v.selection.stroke = Stroke::NONE;
+                ui.selectable_label(picked, text)
+            })
+            .inner;
     }
     ui.scope(|ui| {
         let wide = ui.available_width();

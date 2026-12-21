@@ -666,6 +666,10 @@ impl Part for DayChartPart {
         "day-chart"
     }
 
+    fn places(&self) -> &'static [&'static str] {
+        &["Usage"]
+    }
+
     fn title(&self) -> &'static str {
         "Day chart"
     }
@@ -775,6 +779,10 @@ pub struct FiveHourChartPart;
 impl Part for FiveHourChartPart {
     fn id(&self) -> &'static str {
         "five-hour-chart"
+    }
+
+    fn places(&self) -> &'static [&'static str] {
+        &["Usage"]
     }
 
     fn title(&self) -> &'static str {

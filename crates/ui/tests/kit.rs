@@ -345,12 +345,19 @@ fn every_toolkit_part_gives_five_states_or_valid_reasons() {
                 catalog.by_id(dep).is_some(),
                 "{id} made_of target `{dep}` is not registered"
             );
-            let users: Vec<&str> = catalog.used_in(dep).iter().map(|u| u.id()).collect();
+            let users: Vec<&str> = catalog.part_of(dep).iter().map(|u| u.id()).collect();
             assert!(
                 users.contains(&id),
-                "used_in({dep}) must contain {id}, got {users:?}"
+                "part_of({dep}) must contain {id}, got {users:?}"
             );
         }
+        let places = part.places();
+        let unique: BTreeSet<&str> = places.iter().copied().collect();
+        assert_eq!(unique.len(), places.len(), "{id} names a place twice");
+        assert!(
+            places.iter().all(|place| !place.is_empty()),
+            "{id} has an empty place"
+        );
     }
 
     let registered: BTreeMap<&str, &str> = REGISTERED_DRAWING_ITEMS.iter().copied().collect();

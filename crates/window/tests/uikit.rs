@@ -196,6 +196,7 @@ fn view_menu_opens_ui_kit_and_shows_all_four_blocks() {
     harness.get_by_role_and_label(eframe::egui::Role::Window, "UI kit");
     assert!(harness.query_by_label("What it is").is_some());
     assert!(harness.query_by_label("Made of").is_some());
+    assert!(harness.query_by_label("Part of").is_some());
     assert!(harness.query_by_label("Used in").is_some());
     assert!(harness
         .query_by_role_and_label(eframe::egui::Role::Label, "Settings")
@@ -318,4 +319,39 @@ fn view_menu_opens_ui_kit_with_usable_geometry_and_unclipped_fields() {
             "{part_title} field `{field_label}` clipped outside UI kit pane ({rect:?} vs {pane_rect:?})"
         );
     }
+}
+
+#[test]
+fn every_place_of_every_part_is_a_pane_title() {
+    let titles: Vec<&str> = Pane::ALL.iter().map(|pane| pane.title()).collect();
+    let state = UiKitState::new();
+    for part in state.catalog().parts() {
+        for place in part.places() {
+            assert!(
+                titles.contains(place),
+                "{} names `{place}`, which is no pane title",
+                part.id()
+            );
+        }
+    }
+}
+
+#[test]
+fn a_part_with_a_place_names_it_and_one_without_says_none_yet() {
+    let (mut harness, _) = harness_in("places");
+    open_ui_kit(&mut harness);
+    harness
+        .get_all_by_label("Plain button")
+        .next()
+        .unwrap()
+        .click();
+    harness.run();
+    assert!(harness.query_by_label("My PRs, Settings").is_some());
+    harness
+        .get_all_by_label("Walk button")
+        .next()
+        .unwrap()
+        .click();
+    harness.run();
+    assert!(harness.query_by_label("No app place yet.").is_some());
 }

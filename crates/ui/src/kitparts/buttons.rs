@@ -34,6 +34,10 @@ impl Part for PlainButtonPart {
         "plain-button"
     }
 
+    fn places(&self) -> &'static [&'static str] {
+        &["My PRs", "Settings"]
+    }
+
     fn title(&self) -> &'static str {
         "Plain button"
     }
@@ -186,6 +190,10 @@ pub struct ChatButtonPart;
 impl Part for ChatButtonPart {
     fn id(&self) -> &'static str {
         "chat-button"
+    }
+
+    fn places(&self) -> &'static [&'static str] {
+        &["Repos", "My PRs"]
     }
 
     fn title(&self) -> &'static str {

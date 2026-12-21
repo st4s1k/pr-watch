@@ -786,6 +786,10 @@ impl Part for ChatTabPart {
         "chat-tab"
     }
 
+    fn places(&self) -> &'static [&'static str] {
+        &["Chat"]
+    }
+
     fn title(&self) -> &'static str {
         "Chat tab"
     }

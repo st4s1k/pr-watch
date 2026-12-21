@@ -284,6 +284,9 @@ pub trait Part {
     fn made_of(&self) -> &'static [&'static str] {
         &[]
     }
+    fn places(&self) -> &'static [&'static str] {
+        &[]
+    }
     fn settings(&self) -> Vec<Setting> {
         Vec::new()
     }
@@ -376,7 +379,7 @@ impl Catalog {
             .collect()
     }
 
-    pub fn used_in(&self, id: &str) -> Vec<&dyn Part> {
+    pub fn part_of(&self, id: &str) -> Vec<&dyn Part> {
         self.parts
             .iter()
             .filter(|part| part.made_of().contains(&id))

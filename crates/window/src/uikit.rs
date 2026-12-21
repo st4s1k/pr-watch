@@ -95,7 +95,7 @@ impl UiKit<'_> {
                     ui.add_space(theme::KIT_ROW_GAP);
                     for part in group {
                         let active = self.state.selected == part.id();
-                        if ui.selectable_label(active, part.title()).clicked() {
+                        if prw_ui::widgets::picked_line(ui, active, part.title()).clicked() {
                             pick = Some(part.id());
                         }
                     }
@@ -196,19 +196,28 @@ impl UiKit<'_> {
         }
 
         ui.add_space(theme::KIT_GROUP_GAP);
-        Self::section_heading(ui, "Used in");
-        let used_in = catalog.used_in(part.id());
-        if used_in.is_empty() {
-            ui.label(RichText::new("No other toolkit part.").color(t.muted));
+        Self::section_heading(ui, "Part of");
+        let part_of = catalog.part_of(part.id());
+        if part_of.is_empty() {
+            ui.label(RichText::new("Nothing else in the toolkit.").color(t.muted));
         } else {
             ui.horizontal_wrapped(|ui| {
-                for user in used_in {
+                for user in part_of {
                     if widgets::link(ui, user.title(), false).clicked() {
                         clicked = Some(user.id());
                     }
                 }
             });
         }
+
+        ui.add_space(theme::KIT_GROUP_GAP);
+        Self::section_heading(ui, "Used in");
+        let words = if part.places().is_empty() {
+            "No app place yet.".to_string()
+        } else {
+            part.places().join(", ")
+        };
+        ui.label(RichText::new(words).color(t.muted));
 
         clicked
     }

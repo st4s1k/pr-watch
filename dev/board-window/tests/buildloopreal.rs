@@ -207,6 +207,61 @@ fn a_parts_old_file_is_taken_away_and_leftovers_go_on_a_branch() {
 }
 
 #[test]
+fn a_cut_off_builds_unsaved_work_goes_on_a_branch_and_not_in_the_stash() {
+    let (w, real) = made("cut-off-unsaved", "bugs");
+    real.dev_tree();
+    let dev = w.tmp.join("work/bugs");
+    let head = git(&dev, &["rev-parse", "HEAD"]);
+    let tracked = git(&dev, &["ls-files"]).lines().next().unwrap().to_string();
+    fs::write(dev.join("half.txt"), "half = 1\n").unwrap();
+    fs::write(dev.join(&tracked), "changed by the cut-off build\n").unwrap();
+
+    real.set_aside(&head);
+
+    assert_eq!(git(&dev, &["stash", "list"]), "");
+    let branch = git(
+        &dev,
+        &["branch", "--list", "stopped/*", "--format=%(refname:short)"],
+    );
+    assert!(branch.starts_with("stopped/bugs-"), "{branch}");
+    assert_eq!(branch.lines().count(), 1, "{branch}");
+    let stat = git(&dev, &["show", "--stat", "--format=", &branch]);
+    assert!(stat.contains("half.txt"), "{stat}");
+    assert!(stat.contains(&tracked), "{stat}");
+    assert_eq!(
+        log(&w.q)
+            .matches("kept what bugs had uncommitted: branch stopped/bugs-")
+            .count(),
+        1,
+        "{}",
+        log(&w.q)
+    );
+    assert_eq!(git(&dev, &["status", "--porcelain"]), "");
+    assert_eq!(git(&dev, &["rev-parse", "HEAD"]), head);
+}
+
+#[test]
+fn a_cut_off_build_with_a_clean_folder_makes_no_branch() {
+    let (w, real) = made("cut-off-clean", "bugs");
+    real.dev_tree();
+    let dev = w.tmp.join("work/bugs");
+    let head = git(&dev, &["rev-parse", "HEAD"]);
+
+    real.set_aside(&head);
+
+    assert_eq!(
+        git(
+            &dev,
+            &["branch", "--list", "stopped/*", "--format=%(refname:short)"]
+        ),
+        ""
+    );
+    assert_eq!(git(&dev, &["stash", "list"]), "");
+    assert!(!log(&w.q).contains("kept what"), "{}", log(&w.q));
+    assert_eq!(git(&dev, &["rev-parse", "HEAD"]), head);
+}
+
+#[test]
 fn the_feature_runner_counts_the_bugs_on_origin_for_the_board() {
     let (w, real) = made("bugs-count", "");
     put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({}), true);

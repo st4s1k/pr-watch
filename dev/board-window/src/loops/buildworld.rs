@@ -267,7 +267,7 @@ impl Git for Real {
 
     fn set_aside(&self, base: &str) {
         let dev = self.dev_dir();
-        self.git(&dev, &["stash", "-q", "-u"]);
+        self.keep();
         self.git(&dev, &["checkout", "-q", "--detach", base]);
     }
 

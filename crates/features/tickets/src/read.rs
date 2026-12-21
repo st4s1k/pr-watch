@@ -107,7 +107,7 @@ fn row(site: &str, ticket: Ticket, me: Option<&prw_types::AccountId>) -> Value {
     let parent = ticket
         .parent
         .map(|parent| json!({"key": parent.key, "title": parent.summary}));
-    json!({
+    let mut one = json!({
         "key": ticket.key,
         "title": ticket.summary,
         "url": url,
@@ -117,16 +117,17 @@ fn row(site: &str, ticket: Ticket, me: Option<&prw_types::AccountId>) -> Value {
         "subtask": ticket.issue_type.subtask,
         "priority": ticket.priority,
         "points": ticket.points,
-        "parent": parent,
-        "sprint": active_sprint,
-        "past": past_sprint,
         "assignee": assignee,
         "updated": ticket.updated,
         "mine": mine,
-        "blockedBy": blocked,
-        "descriptionDoc": ticket.description,
         "components": ticket.components,
-    })
+    });
+    one["parent"] = parent.unwrap_or_default();
+    one["sprint"] = active_sprint.unwrap_or_default();
+    one["past"] = past_sprint.unwrap_or_default();
+    one["blockedBy"] = Value::Array(blocked);
+    one["descriptionDoc"] = ticket.description;
+    one
 }
 
 #[cfg(test)]
@@ -294,16 +295,17 @@ impl Read {
         }
         let mut kept_descs = KeptDescriptions::from_slot(&mut kept_slot);
         Self::fill_descriptions(board, &mut kept_descs, &mut mine, &mut family)?;
-        Ok(json!({
+        let mut read = json!({
             "site": site,
             "at": clock::stamp(now),
             "me": me.display_name,
             "meId": me_id.map_or("", prw_types::AccountId::as_str),
-            "rows": mine,
-            "family": family,
             "sprints": list.has_sprints,
             "points": list.has_points
-        }))
+        });
+        read["rows"] = Value::Array(mine);
+        read["family"] = Value::Array(family);
+        Ok(read)
     }
 
     fn fill_descriptions(

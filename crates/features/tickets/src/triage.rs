@@ -351,7 +351,9 @@ impl Triage {
         let state_dir = parts.state_dir;
         let mut lines = Vec::new();
         let mut failure = None;
-        if let Some(end) = parts.sorting.ended() {
+        let ended = parts.sorting.ended();
+        let answered = ended.is_some();
+        if let Some(end) = ended {
             match Self::sorted(conn, end, now) {
                 Ok(line) => lines.push(line),
                 Err(why) => failure = Some(why.to_string()),
@@ -372,7 +374,10 @@ impl Triage {
                 error.fix_hint = Some("My tickets sorts again at the next read of Jira.".into());
                 error.send(state_dir);
             }
-            None => prw_errors::Record::recovered(state_dir, SOURCE),
+            None if answered || !parts.sorting.busy() => {
+                prw_errors::Record::recovered(state_dir, SOURCE);
+            }
+            None => {}
         }
         for line in &lines {
             log::action(&format!("tickets: {line}"));

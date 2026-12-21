@@ -386,6 +386,42 @@ fn a_failed_sort_keeps_the_old_order_and_is_asked_again() {
 }
 
 #[test]
+fn a_failed_sorts_warning_stays_open_while_its_retry_runs() {
+    let (state_dir, mut conn) = world("retry-runs");
+    let read = data(&[sub("PRJ-11", "")]);
+    let (release, held) = mpsc::sync_channel::<()>(1);
+    let calls = Arc::new(AtomicU32::new(0));
+    let counted = Arc::clone(&calls);
+    let sorter = Sorter::new(|claude| {
+        claude.expect_turn().times(2).returning(move |_| {
+            if counted.fetch_add(1, Ordering::SeqCst) == 0 {
+                return Err(TurnError::Said("the model is busy".into()));
+            }
+            held.recv().ok();
+            Ok(r#"{"PRJ-11": {"for": "unsure"}}"#.into())
+        });
+    });
+    let open = |conn: &Db| prw_errors::Record::list(conn, false).unwrap().len();
+    sorter.two_checks(&state_dir, &mut conn, &read, |_| {});
+    assert_eq!(open(&conn), 1);
+    assert!(sorter.sorting.busy());
+    let meanwhile = sorter.check(&state_dir, &mut conn, &read, |_| {});
+    assert!(meanwhile.is_empty(), "{meanwhile:?}");
+    assert_eq!(
+        open(&conn),
+        1,
+        "the warning was marked fixed before the retry answered"
+    );
+    release.send(()).unwrap();
+    sorter.sorting.settle();
+    let answered = sorter.check(&state_dir, &mut conn, &read, |_| {});
+    assert_eq!(answered, ["PRJ-1: sorted its subtasks: PRJ-11 unsure"]);
+    assert_eq!(open(&conn), 0);
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
 fn one_sorting_turn_at_a_time() {
     let (state_dir, mut conn) = world("one-turn");
     let read = data(&[sub("PRJ-11", "")]);

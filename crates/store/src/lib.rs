@@ -43,6 +43,8 @@ mod storeerror;
 pub mod story;
 #[cfg(feature = "mocks")]
 pub mod testhelp;
+#[cfg(any(test, feature = "mocks"))]
+mod template;
 mod tx;
 pub mod versioned;
 

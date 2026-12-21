@@ -27,6 +27,11 @@ use rusqlite::{Connection, OpenFlags, Transaction, TransactionBehavior};
 static PROCESS_ROLE: OnceLock<Role> = OnceLock::new();
 static NEXT_DB_ID: AtomicU64 = AtomicU64::new(1);
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static MIGRATIONS: Cell<usize> = const { Cell::new(0) };
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WriteStamp {
     pub data_version: i64,
@@ -568,6 +573,8 @@ impl Store {
         if Self::schema(conn)? as usize >= STEPS.len() {
             return Ok(());
         }
+        #[cfg(test)]
+        MIGRATIONS.with(|runs| runs.set(runs.get() + 1));
         let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
         let done = Self::schema(&tx)? as usize;
         for (number, step) in STEPS.iter().enumerate().skip(done) {

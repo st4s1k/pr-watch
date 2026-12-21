@@ -187,6 +187,61 @@ fn your_stop_is_not_tried_again() {
     });
 }
 
+fn its_record_unreadable_once_told_to_end(w: &mut World) {
+    let dir = w.dir.clone();
+    w.sessions
+        .expect_end()
+        .with(mockall::predicate::eq(
+            ID.parse::<prw_types::SessionId>().unwrap(),
+        ))
+        .times(1)
+        .returning(move |_| {
+            prw_store::store::open(&StateDir::new(&dir).db())
+                .unwrap()
+                .write(|tx| tx.exec("UPDATE sessions SET kind = 'unread' WHERE id = ?1", [ID]))
+                .unwrap();
+            Ok(())
+        });
+}
+
+#[test]
+fn a_stop_whose_session_close_fails_says_so_and_the_next_reap_ends_the_session() {
+    let mut w = World::new("close-fails");
+    w.watched();
+    w.running(ID);
+    w.live(ID, SessionKind::Review, "working", NOW - 60);
+    w.gone_on_end();
+    its_record_unreadable_once_told_to_end(&mut w);
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        let ended = Hung::of(state_dir, sessions, programs).end_running(
+            ctx,
+            KEY,
+            PassEvent::Stop,
+            Who::You,
+            StopCause::StopPressed,
+        );
+        assert!(ended.is_err());
+        assert_eq!(
+            ReviewPass::of(KEY).state(ctx).unwrap().as_deref(),
+            Some("ended")
+        );
+    });
+    w.conn
+        .write(|tx| tx.exec("UPDATE sessions SET kind = 'review' WHERE id = ?1", [ID]))
+        .unwrap();
+    let sid = ID.parse().unwrap();
+    assert_eq!(
+        Record::get(&w.conn, &sid).unwrap().unwrap().state,
+        "working"
+    );
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        End::of(state_dir, sessions, programs)
+            .reap(ctx.conn)
+            .unwrap();
+    });
+    assert_eq!(Record::get(&w.conn, &sid).unwrap().unwrap().state, "ended");
+}
+
 #[test]
 fn a_short_pass_is_not_tried_again() {
     let mut w = World::new("short-no-retry");

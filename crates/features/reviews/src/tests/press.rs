@@ -2,6 +2,9 @@ use super::*;
 use crate::sessionworld::{Mocks, World, KEY, NOW};
 use mockall::predicate::eq;
 use prw_settings::prauto::PrAuto;
+use prw_store::check::{AutoBranch, AutoWork, Round};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 const ID: &str = "orders-301-review";
 
@@ -148,6 +151,142 @@ fn stop_ends_the_running_session_once() {
             .state,
         "ended"
     );
+}
+
+struct CheckMeanwhile {
+    checks: Arc<AtomicUsize>,
+    starts: Arc<AtomicUsize>,
+}
+
+impl CheckMeanwhile {
+    fn as_the_session_closes(w: &mut World) -> Self {
+        let (checks, starts) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        let (checked, started) = (Arc::clone(&checks), Arc::clone(&starts));
+        let dir = w.dir.clone();
+        let sid: prw_types::SessionId = ID.parse().unwrap();
+        w.sessions
+            .expect_end()
+            .with(eq(sid))
+            .times(1)
+            .returning(move |_| {
+                let state_dir = StateDir::new(&dir);
+                let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+                conn.write(|tx| tx.exec("UPDATE sessions SET state = 'ended' WHERE id = ?1", [ID]))
+                    .unwrap();
+                Self::check(&state_dir, &mut conn, Arc::clone(&started));
+                checked.fetch_add(1, Ordering::SeqCst);
+                Ok(())
+            });
+        Self { checks, starts }
+    }
+
+    fn check(state_dir: &StateDir, conn: &mut prw_store::store::Db, started: Arc<AtomicUsize>) {
+        let mut reg = prw_store::registry::Registry::default();
+        prw_pr::register(&mut reg);
+        crate::register(&mut reg);
+        let mut sessions = prw_core::sessions::MockSessions::new();
+        sessions
+            .expect_info()
+            .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+        sessions.expect_start().returning(move |_, _, _, _| {
+            started.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        });
+        sessions.expect_end().returning(|_| Ok(()));
+        let mut programs = prw_core::programs::MockPrograms::new();
+        programs
+            .expect_docker_prune()
+            .returning(|_| Ok(String::new()));
+        let mocks = Mocks::default();
+        let mut found = ();
+        let mut round = Round {
+            state_dir,
+            conn,
+            registry: &reg,
+            now: NOW,
+            settings: Settings::of(state_dir),
+            auto_work: AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: AutoBranch {
+                merge: false,
+                rebase: false,
+            },
+            repos: &[],
+            failed: &[],
+            main_shas: Round::no_shas(),
+            jira_me: None,
+            jira_updated: None,
+            pictures: Round::no_pictures(),
+            found: &mut found,
+        };
+        let parts = ReviewParts {
+            include_mine: true,
+            ..mocks.reviews(state_dir, &sessions, &programs)
+        };
+        prw_store::store::Db::read_step_in(
+            &mut round,
+            |round| round.conn,
+            |round| crate::act::Act::run(round, &parts),
+        );
+    }
+
+    fn stays_stopped_by_you(&self, w: &mut World) {
+        let said = pressed(w, "stop");
+        assert_eq!(self.checks.load(Ordering::SeqCst), 1);
+        assert!(said.ok, "{}", said.message);
+        assert!(said.message.ends_with(": stopped"), "{}", said.message);
+        assert_eq!(self.starts.load(Ordering::SeqCst), 0);
+        assert_eq!(state(w).as_deref(), Some("ended"));
+        assert!(Entry::get(&w.conn, KEY).unwrap().is_none());
+        let runs = crate::runs::Runs::list(&w.conn, KEY).unwrap();
+        assert_eq!(runs.len(), 1, "{runs:?}");
+        assert_eq!(runs[0]["outcome"], "stopped", "{runs:?}");
+        assert_eq!(runs[0]["why"], "stopped by you", "{runs:?}");
+    }
+}
+
+#[test]
+fn a_check_while_your_stop_closes_the_session_keeps_it_your_stop() {
+    let mut w = World::new("stop-race");
+    w.watched();
+    w.running(ID);
+    w.live(ID, Kind::Review, "working", NOW - 60);
+    crate::lock::Lock {
+        id: "9001".into(),
+        session: ID.into(),
+        head: "abc1230".into(),
+        step: 3,
+        began: NOW - 600,
+        at: NOW - 120,
+        ..crate::lock::Lock::default()
+    }
+    .put(&mut w.conn, KEY)
+    .unwrap();
+    w.gone_on_end();
+    CheckMeanwhile::as_the_session_closes(&mut w).stays_stopped_by_you(&mut w);
+    assert_eq!(
+        crate::lock::Lock::get(&w.conn, KEY).unwrap().unwrap().stop,
+        Some(StopCause::StopPressed)
+    );
+}
+
+#[test]
+fn a_check_while_your_stop_closes_a_private_review_keeps_it_your_stop() {
+    let mut w = World::new("stop-race-mine");
+    w.watched();
+    w.picture(&Picture {
+        key: KEY.into(),
+        head: "abc1230".parse().ok(),
+        mine: true,
+        ..Picture::default()
+    });
+    w.running(ID);
+    w.live(ID, Kind::Review, "working", NOW - 60);
+    w.gone_on_end();
+    CheckMeanwhile::as_the_session_closes(&mut w).stays_stopped_by_you(&mut w);
+    assert!(crate::lock::Lock::get(&w.conn, KEY).unwrap().is_none());
 }
 
 #[test]

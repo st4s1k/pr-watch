@@ -8,6 +8,7 @@ use eframe::egui::Stroke;
 use eframe::egui::{self, Align, Frame, Layout, Margin, Panel, Pos2, Rect, Role, Sense, Ui, Vec2};
 use prw_ui::icons::Icon;
 use prw_ui::stripebutton::{StripeButton, StripeColours};
+use prw_ui::tabs::TabMark;
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets;
 use std::borrow::Cow;
@@ -208,12 +209,21 @@ impl IconRails<'_> {
         use crate::pane::Pane;
         let chats = &self.app.state.chats;
         let front = self.app.on_screen(Pane::Chat) && chats.dev_chat_at() == Some(chats.picked);
+        let mark = if front {
+            TabMark::None
+        } else {
+            chats
+                .dev_chat_at()
+                .and_then(|at| chats.tabs.get(at))
+                .map_or(TabMark::None, crate::chatstate::ChatState::mark)
+        };
         let button = StripeButton {
             icon: Icon::DevChat,
             name: DEV_CHAT,
             label: labels.then_some(DEV_CHAT),
             width,
             badge: None,
+            mark,
             colours: StripeColours::violet(theme::tokens(ui.ctx())),
         };
         if button.show(ui, front, Sense::click()).clicked() {
@@ -343,6 +353,7 @@ impl IconRails<'_> {
             label: labels.then_some(stripe_label),
             width: button_width,
             badge,
+            mark: TabMark::None,
             colours: if view.is_dev() {
                 StripeColours::violet(t)
             } else {
@@ -424,6 +435,7 @@ impl IconRails<'_> {
             label: labels.then_some(stripe_label),
             width: button_width,
             badge,
+            mark: TabMark::None,
             colours: if tool.is_dev() {
                 StripeColours::violet(t)
             } else {

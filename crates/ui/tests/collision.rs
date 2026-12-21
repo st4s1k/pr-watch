@@ -4,6 +4,7 @@ use egui::{
 use prw_ui::collision::{self, Collision};
 use prw_ui::icons::Icon;
 use prw_ui::stripebutton::{StripeButton, StripeColours};
+use prw_ui::tabs::TabMark;
 use prw_ui::theme::{self, Tone, SEMIBOLD, SPRING_NIGHT};
 
 fn set_up(ctx: &Context) {
@@ -75,7 +76,35 @@ fn stripe_button_badge_does_not_collide_with_label() {
                 label: Some("Reviews"),
                 width: 140.0,
                 badge: Some(("12".to_owned(), Tone::Amber)),
+                mark: TabMark::None,
                 colours: StripeColours::plain(t),
+            }
+            .show(ui, false, Sense::click());
+        });
+    harness.run();
+    collision::assert_no_collisions(
+        &harness.ctx,
+        &harness.output().shapes,
+        Rect::from_min_size(Pos2::ZERO, vec2(width, height)),
+    );
+}
+
+#[test]
+fn stripe_button_mark_does_not_collide_with_label() {
+    let width = 200.0;
+    let height = 80.0;
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
+        .with_size(vec2(width, height))
+        .build_ui(|ui| {
+            let t = theme::tokens(ui.ctx());
+            let _ = StripeButton {
+                icon: Icon::DevChat,
+                name: "Dev chat",
+                label: Some("Dev chat"),
+                width: 140.0,
+                badge: None,
+                mark: TabMark::Unread,
+                colours: StripeColours::violet(t),
             }
             .show(ui, false, Sense::click());
         });

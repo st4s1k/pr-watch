@@ -183,4 +183,68 @@ mod developer {
         harness.run_steps(8);
         assert_eq!(violet_dots(&harness), 1);
     }
+
+    fn button_dots(harness: &Harness<'static, App>, colour: eframe::egui::Color32) -> usize {
+        let rect = button(harness).rect();
+        let fill = theme::tokens(&harness.ctx).mark(colour);
+        harness
+            .output()
+            .shapes
+            .iter()
+            .filter(|clipped| {
+                matches!(
+                    &clipped.shape,
+                    Shape::Circle(circle) if circle.fill == fill && rect.contains(circle.center)
+                )
+            })
+            .count()
+    }
+
+    fn chat_body(patch: impl FnOnce(&mut Value)) -> Told {
+        let mut body: Value = serde_json::from_str(include_str!("worlds/chat-quiet.json")).unwrap();
+        patch(&mut body);
+        Told { ok: true, body }
+    }
+
+    #[test]
+    fn unread_dev_chat_behind_another_tab_shows_a_blue_dot_and_read_shows_none() {
+        let (prw, _) = Watching::new();
+        let unread = chat_body(|body| body["unread"] = serde_json::json!(true));
+        let prw = prw.tool_read_answers("/api/chat", vec![unread; 40]);
+        let mut harness = window("devchatbutton-unread.json", prw);
+        behind_another(&mut harness);
+        let blue = theme::tokens(&harness.ctx).blue;
+        assert_eq!(button_dots(&harness, blue), 1);
+
+        let (prw, _) = Watching::new();
+        let read = chat_body(|_| {});
+        let prw = prw.tool_read_answers("/api/chat", vec![read; 40]);
+        let mut harness = window("devchatbutton-read.json", prw);
+        behind_another(&mut harness);
+        let blue = theme::tokens(&harness.ctx).blue;
+        assert_eq!(button_dots(&harness, blue), 0);
+    }
+
+    #[test]
+    fn waiting_dev_chat_behind_another_tab_shows_an_amber_dot() {
+        let (prw, _) = Watching::new();
+        let waits = chat_body(|body| body["waits"] = serde_json::json!(true));
+        let prw = prw.tool_read_answers("/api/chat", vec![waits; 40]);
+        let mut harness = window("devchatbutton-waits.json", prw);
+        behind_another(&mut harness);
+        let amber = theme::tokens(&harness.ctx).amber;
+        assert_eq!(button_dots(&harness, amber), 1);
+    }
+
+    #[test]
+    fn unread_dev_chat_in_front_shows_no_dot() {
+        let (prw, _) = Watching::new();
+        let unread = chat_body(|body| body["unread"] = serde_json::json!(true));
+        let prw = prw.tool_read_answers("/api/chat", vec![unread; 40]);
+        let mut harness = window("devchatbutton-front.json", prw);
+        harness.state_mut().open_dev_chat();
+        harness.run_steps(8);
+        let blue = theme::tokens(&harness.ctx).blue;
+        assert_eq!(button_dots(&harness, blue), 0);
+    }
 }

@@ -3,6 +3,7 @@ use crate::controls::{self, Kind};
 use crate::icons::Icon;
 use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
 use crate::stripebutton::{StripeButton, StripeColours};
+use crate::tabs::TabMark;
 use crate::theme;
 use crate::widgets;
 use egui::{Sense, Ui};
@@ -703,6 +704,7 @@ impl Part for StripeButtonPart {
                                     label: labelled.then_some(name),
                                     width,
                                     badge: None,
+                                    mark: TabMark::None,
                                     colours,
                                 }
                                 .show(ui, picked, Sense::click());
@@ -710,6 +712,27 @@ impl Part for StripeButtonPart {
                         }
                     });
                 }
+                ui.horizontal(|ui| {
+                    for mark in [TabMark::Unread, TabMark::Waits] {
+                        for labelled in [true, false] {
+                            let width = if labelled {
+                                theme::KIT_STRIPE_WIDTH
+                            } else {
+                                theme::TOOL_BUTTON
+                            };
+                            let _ = StripeButton {
+                                icon: Icon::DevChat,
+                                name: "Dev chat",
+                                label: labelled.then_some("Dev chat"),
+                                width,
+                                badge: None,
+                                mark,
+                                colours: StripeColours::violet(t),
+                            }
+                            .show(ui, false, Sense::click());
+                        }
+                    }
+                });
             });
     }
 }

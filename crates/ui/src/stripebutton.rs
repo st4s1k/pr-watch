@@ -1,5 +1,6 @@
 use crate::collision;
 use crate::icons::Icon;
+use crate::tabs::TabMark;
 use crate::theme::{self, Palette, PickedRow, Tone};
 use crate::widgets;
 use egui::{Color32, Id, LayerId, Pos2, Rect, Response, Role, Sense, Ui, Vec2};
@@ -53,6 +54,7 @@ pub struct StripeButton<'a> {
     pub label: Option<&'a str>,
     pub width: f32,
     pub badge: Option<(String, Tone)>,
+    pub mark: TabMark,
     pub colours: StripeColours,
 }
 
@@ -99,6 +101,19 @@ impl StripeButton<'_> {
             Rect::from_center_size(icon_box.center(), Vec2::splat(theme::TOOL_ICON)),
             ink,
         );
+        let dot_colour = match self.mark {
+            TabMark::Waits => Some(theme::tokens(ui.ctx()).amber),
+            TabMark::Unread => Some(theme::tokens(ui.ctx()).blue),
+            TabMark::None | TabMark::Working | TabMark::Stopped | TabMark::Ended => None,
+        };
+        if let Some(colour) = dot_colour {
+            let center = Pos2::new(icon_box.right() - 6.0, icon_box.top() + 6.0);
+            if picked || hovered {
+                widgets::raw_dot(ui, center, colour);
+            } else {
+                widgets::dot(ui, center, colour);
+            }
+        }
         if let Some((text, tone)) = self.badge {
             let badge_rect = Self::badge_rect(ui, icon_box, &text);
             let badge_layer = LayerId::new(ui.layer_id().order, Id::unique(collision::BADGE_LAYER));

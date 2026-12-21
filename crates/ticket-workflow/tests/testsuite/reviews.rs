@@ -3306,7 +3306,7 @@ mod reviews_paused_stays {
     }
 
     #[test]
-    fn a_paused_review_whose_host_is_gone_is_dropped_at_the_next_check() {
+    fn a_paused_review_whose_host_is_gone_goes_on_at_the_next_check() {
         let w = paused();
         let host = w.session(review_id()).unwrap()["pid"].to_string();
         let killed = std::process::Command::new("kill")
@@ -3320,8 +3320,14 @@ mod reviews_paused_stays {
         );
 
         check(&w, T1);
-        assert_eq!(pass(&w), "ended");
-        assert_eq!(w.state_of(review_id()), "ended");
+        assert_eq!(pass(&w), "running");
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        let on = prw_store::keep::Keep::on(&db)
+            .note_get("pass-session", "orders#201")
+            .unwrap()
+            .unwrap_or_default();
+        assert_ne!(on, review_id(), "a new session, not the one that died");
+        assert!(wait(|| running(&w).contains(&on)), "{on} runs");
     }
 }
 

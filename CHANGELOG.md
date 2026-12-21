@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Ticking a By hand step never wipes the steps ticked before
+
+- **Fixed** On a merged PR's card, a tick on a By hand step now says it failed when the kept ticks cannot be read, and keeps them. Before, it said "checked" and dropped every earlier tick.
+
 ### A refused Undo last save shows the new list, so the next press can work
 
 - **Fixed** When Undo last save is refused because settings changed, the dialog now reads the list again and shows what Undo changes back now. The next press works. Before, it kept the old list and every press was refused, until you closed and opened it again.

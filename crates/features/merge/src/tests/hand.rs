@@ -50,6 +50,23 @@ fn the_same_tick_twice_keeps_one() {
 }
 
 #[test]
+fn a_tick_on_kept_ticks_that_cannot_be_read_changes_nothing() {
+    let mut world = merged("hand-damaged", Pr::Merged);
+    keep::Keep::on(&world.conn)
+        .note_put(HAND_TICKED, KEY, "not json")
+        .unwrap();
+    let (status, said) = tick(&mut world, KEY, "Press Reload", true);
+    assert_eq!(status, 500, "{said}");
+    assert_eq!(
+        keep::Keep::on(&world.conn)
+            .note_get(HAND_TICKED, KEY)
+            .unwrap()
+            .as_deref(),
+        Some("not json")
+    );
+}
+
+#[test]
 fn an_open_pr_takes_no_tick() {
     let mut world = merged("hand-open", Pr::InReview);
     let (status, said) = tick(&mut world, KEY, "Press Reload", true);

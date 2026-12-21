@@ -9,13 +9,13 @@ type Answer = (u16, Value);
 pub struct Hand;
 
 impl Hand {
-    fn kept(ctx: &Ctx, key: &str) -> Vec<String> {
-        keep::Keep::on(ctx.conn)
-            .note_get(HAND_TICKED, key)
-            .ok()
-            .flatten()
-            .and_then(|kept| serde_json::from_str(&kept).ok())
-            .unwrap_or_default()
+    fn kept(ctx: &Ctx, key: &str) -> Result<Vec<String>, String> {
+        match keep::Keep::on(ctx.conn).note_get(HAND_TICKED, key) {
+            Ok(None) => Ok(Vec::new()),
+            Ok(Some(kept)) => serde_json::from_str(&kept)
+                .map_err(|_| format!("the steps ticked by hand on {key} could not be read")),
+            Err(why) => Err(why.line),
+        }
     }
 
     pub fn tick(ctx: &mut Ctx, request: &Value) -> Answer {
@@ -33,7 +33,10 @@ impl Hand {
         if let Err(answer) = Branch::merged(ctx, &key) {
             return answer;
         }
-        let mut kept = Self::kept(ctx, &key);
+        let mut kept = match Self::kept(ctx, &key) {
+            Ok(kept) => kept,
+            Err(why) => return Branch::said(500, false, why),
+        };
         kept.retain(|one| one != step);
         if ticked {
             kept.push(step.to_string());

@@ -1110,8 +1110,10 @@ async fn a_review_press_refused_for_its_key_writes_one_actions_log_line() {
 
 #[test]
 fn review_now_with_auto_flies_under_the_key_of_its_pr() {
-    let request = json!({"action": "review-now", "repo": "orders", "pr": 167, "auto": true});
-    let button = prw_action::action::Button::parse(&request).unwrap();
+    let button = Button::Review(prw_action::action::ReviewButton::Now {
+        pr: prw_types::prkey::PrKey::new("orders".parse().unwrap(), prw_types::PrNumber::new(167)),
+        auto: true,
+    });
     assert_eq!(CardButtons::flight_key(&button).as_deref(), Some(KEY));
 }
 

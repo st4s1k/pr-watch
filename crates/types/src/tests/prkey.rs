@@ -1,5 +1,4 @@
 use super::*;
-use serde_json::json;
 
 #[test]
 fn a_pr_number_parses_prints_and_roundtrips_json() {
@@ -29,31 +28,6 @@ fn a_key_parses_and_builds_back_the_same() {
     assert_eq!(
         PrKey::new("acme-orders".parse().unwrap(), PrNumber::new(171)),
         pr
-    );
-}
-
-#[test]
-fn a_press_names_its_pr_and_one_left_out_or_of_a_wrong_kind_is_no_pr() {
-    assert_eq!(
-        PrKey::pressed(&json!({"repo": "acme-orders", "pr": 171})),
-        PrKey::new("acme-orders".parse().unwrap(), PrNumber::new(171))
-    );
-    for request in [
-        json!({}),
-        json!({"repo": 5, "pr": "171"}),
-        json!({"pr": -1}),
-        json!({"pr": 171.0}),
-        json!([]),
-    ] {
-        assert_eq!(
-            PrKey::pressed(&request),
-            PrKey::empty(PrNumber::new(0)),
-            "{request}"
-        );
-    }
-    assert_eq!(
-        PrKey::pressed(&json!({"repo": "acme-orders", "pr": "171"})),
-        PrKey::new("acme-orders".parse().unwrap(), PrNumber::new(0))
     );
 }
 

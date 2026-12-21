@@ -3,7 +3,6 @@ use crate::reponame::RepoName;
 use crate::reporef::RepoRef;
 use crate::reposlug::RepoSlug;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use std::fmt;
 use std::str::FromStr;
 
@@ -93,13 +92,6 @@ impl PrKey {
             .map_err(|_| refused(format!("{number} is not a PR number")))?;
         let repo = repo.parse::<RepoRef>()?;
         Ok(PrKey::of(repo, number))
-    }
-
-    pub fn pressed(request: &Value) -> PrKey {
-        PrKey {
-            repo: request["repo"].as_str().and_then(|repo| repo.parse().ok()),
-            number: PrNumber::new(request["pr"].as_u64().unwrap_or_default()),
-        }
     }
 
     pub fn repo(&self) -> &str {

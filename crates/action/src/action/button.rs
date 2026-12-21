@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use super::{Parsed, Steer};
 use crate::wire::Args;
-use prw_types::failure::{refused, usage};
+use prw_types::failure::usage;
 use prw_types::prkey::PrKey;
 
 prw_types::worded! {
@@ -154,26 +154,6 @@ pub enum ReviewButton<'a> {
     },
 }
 
-impl<'a> ReviewButton<'a> {
-    fn now(pr: PrKey, auto: bool) -> Self {
-        ReviewButton::Now { pr, auto }
-    }
-
-    fn queue_order(request: &'a Value) -> Self {
-        if let Some(key) = request["key"].as_str() {
-            return ReviewButton::Move {
-                key,
-                dir: text(request, "dir"),
-            };
-        }
-        ReviewButton::Order {
-            keys: texts(request, "order").collect(),
-            reset: yes(request, "reset"),
-            moved: request["moved"].as_str(),
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsButton<'a> {
     Interval {
@@ -227,114 +207,6 @@ pub enum Button<'a> {
 }
 
 impl<'a> Button<'a> {
-    pub fn parse(request: &'a Value) -> Option<Button<'a>> {
-        let pr = || PrKey::pressed(request);
-        let on = |field| request[field].as_bool();
-        Some(match ButtonWord::parse(text(request, "action"))? {
-            ButtonWord::Run => Button::Loop(LoopButton::Run),
-            ButtonWord::Status => Button::Loop(LoopButton::Status),
-            ButtonWord::Shutdown => Button::Loop(LoopButton::Shutdown),
-            ButtonWord::PowerOn => Button::Loop(LoopButton::PowerOn),
-            ButtonWord::Reopen => Button::Loop(LoopButton::Reopen),
-            ButtonWord::Quit => Button::Quit,
-            ButtonWord::RevealLog => Button::RevealLog(text(request, "name")),
-            ButtonWord::RevealLogs => Button::RevealLogs,
-            ButtonWord::SupportBundle => Button::SupportBundle,
-            ButtonWord::RebaseNow => Button::RebaseNow {
-                keys: texts(request, "prs").collect(),
-                ask: yes(request, "ask"),
-            },
-            ButtonWord::ConflictSolve => Button::ConflictSolve(pr()),
-            ButtonWord::CheckRerun => Button::CheckRerun {
-                pr: pr(),
-                check: text(request, "check"),
-            },
-            ButtonWord::CheckAgain => Button::CheckAgain(pr()),
-            ButtonWord::MergeAgain => Button::MergeAgain(pr()),
-            ButtonWord::TakeWatcher => Button::TakeWatcher,
-            ButtonWord::PauseNoteSeen => Button::PauseNoteSeen,
-            ButtonWord::ProviderNoteSeen => Button::ProviderNoteSeen,
-            ButtonWord::MigrationPlusDismiss => Button::MigrationPlusDismiss,
-            ButtonWord::EndRogue => Button::EndRogue(
-                request["tmux"]
-                    .as_str()
-                    .unwrap_or_else(|| text(request, "id")),
-            ),
-            ButtonWord::SessionEnd => Button::SessionEnd(text(request, "id")),
-            ButtonWord::ThreadSend => Button::Fix(FixButton::Send {
-                pr: pr(),
-                ids: request["id"]
-                    .as_str()
-                    .into_iter()
-                    .chain(texts(request, "ids"))
-                    .collect(),
-            }),
-            ButtonWord::ThreadAutofix => Button::Fix(FixButton::AutoFix {
-                pr: pr(),
-                on: yes(request, "on"),
-            }),
-            ButtonWord::ThreadAutopush => Button::Fix(FixButton::AutoPush {
-                pr: pr(),
-                on: yes(request, "on"),
-            }),
-            ButtonWord::ThreadTell => Button::Fix(FixButton::Tell {
-                pr: pr(),
-                how: Tell::parse(request),
-            }),
-            ButtonWord::PrPush => Button::Fix(FixButton::Push(pr())),
-            ButtonWord::PrReady => Button::Fix(FixButton::MarkReady(pr())),
-            ButtonWord::PrStop => Button::PrStop(pr()),
-            ButtonWord::PrResume => Button::PrResume(pr()),
-            ButtonWord::PrReviewers => Button::PrReviewers {
-                pr: pr(),
-                add: texts(request, "add").collect(),
-                remove: texts(request, "remove").collect(),
-            },
-            ButtonWord::ReviewNow | ButtonWord::ReviewMine => {
-                Button::Review(ReviewButton::now(pr(), yes(request, "auto")))
-            }
-            ButtonWord::PrAutoReview => Button::Review(ReviewButton::AutoReview {
-                pr: pr(),
-                on: yes(request, "on"),
-            }),
-            ButtonWord::QuietMove => Button::Review(ReviewButton::QuietMove(pr())),
-            ButtonWord::MarkFinding => Button::Review(ReviewButton::MarkFinding {
-                pr: pr(),
-                id: text(request, "id"),
-                mark: text(request, "mark"),
-                why: text(request, "why"),
-            }),
-            ButtonWord::ReviewStop => Button::Review(ReviewButton::Stop(pr())),
-            ButtonWord::ReviewClose => Button::Review(ReviewButton::Close(pr())),
-            ButtonWord::ReviewPause => Button::Review(ReviewButton::Pause(pr())),
-            ButtonWord::ReviewResume => Button::Review(ReviewButton::Resume {
-                pr: pr(),
-                force: yes(request, "force"),
-            }),
-            ButtonWord::ReviewBusy => Button::Review(ReviewButton::Busy {
-                pr: pr(),
-                how: text(request, "how"),
-                always: yes(request, "always"),
-            }),
-            ButtonWord::QueueOrder => Button::Review(ReviewButton::queue_order(request)),
-            ButtonWord::AtOnce => Button::Review(ReviewButton::AtOnce {
-                queue: text(request, "queue"),
-                n: request["n"].as_u64(),
-                ack: yes(request, "ack"),
-            }),
-            ButtonWord::Interval => Button::Settings(SettingsButton::Interval {
-                after: yes(request, "after"),
-                seconds: request["seconds"].as_i64(),
-            }),
-            ButtonWord::Hours => Button::Settings(SettingsButton::Hours {
-                from: text(request, "from"),
-                to: text(request, "to"),
-                on: on("on"),
-            }),
-            ButtonWord::WhatsNew => Button::Settings(SettingsButton::WhatsNew { on: on("on") }),
-        })
-    }
-
     pub fn said(rest: &'a [&'a str], args: &Args) -> Parsed<Button<'a>> {
         let word = rest.first().and_then(|first| ButtonWord::parse(first));
         let (Some(word), Some(rest)) = (word, rest.get(1..)) else {
@@ -516,33 +388,10 @@ impl<'a> Tell<'a> {
             _ => None,
         }
     }
-
-    fn parse(request: &'a Value) -> Tell<'a> {
-        let (session, name) = (text(request, "session"), text(request, "name"));
-        match text(request, "do") {
-            "keep" => Tell::Keep,
-            "throw" => Tell::Throw,
-            "start" => Tell::Session(Ok(Told::Start)),
-            "stop" => Tell::Session(Ok(Told::Stop { session, name })),
-            "again" => Tell::Session(Ok(Told::Again { session, name })),
-            other => Tell::Session(Err(refused(format!(
-                "{}: {other} is not a way to tell",
-                PrKey::pressed(request).shown()
-            )))),
-        }
-    }
 }
 
 pub(super) fn text<'a>(request: &'a Value, field: &str) -> &'a str {
     request[field].as_str().unwrap_or_default()
-}
-
-fn texts<'a>(request: &'a Value, field: &str) -> impl Iterator<Item = &'a str> {
-    request[field]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
 }
 
 pub(super) fn yes(request: &Value, field: &str) -> bool {

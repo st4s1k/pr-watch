@@ -336,11 +336,12 @@ impl ToolsLoop {
             if w.first_lifted().map(|now| now.name) != lifted.as_ref().map(|p| p.name.clone()) {
                 continue;
             }
-            if !w.picture_ready(&pick) {
-                built.again();
+            if !w.claim(&pick.title) {
                 continue;
             }
-            if !w.claim(&pick.title) {
+            if !w.picture_ready(&pick) {
+                w.claim("");
+                built.again();
                 continue;
             }
             let done = Self::build_item(w, &pick);

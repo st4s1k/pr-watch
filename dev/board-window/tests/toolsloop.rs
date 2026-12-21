@@ -81,6 +81,7 @@ struct Kit {
     on_ready: Option<fn(&mut Kit) -> bool>,
     pictures: Vec<bool>,
     pictured: Vec<String>,
+    held_asks: Vec<String>,
     shared: Option<(Claims, u32)>,
     over: Option<u32>,
     left: bool,
@@ -373,6 +374,7 @@ impl ToolsWorld for Kit {
     }
     fn picture_ready(&mut self, pick: &Pick) -> bool {
         self.pictured.push(pick.title.clone());
+        self.held_asks.push(format!("picture {}", pick.title));
         next(&mut self.pictures).unwrap_or(true)
     }
     fn unread_line(&mut self) -> String {
@@ -411,6 +413,7 @@ impl ToolsWorld for Kit {
         self.step("hold while".into());
     }
     fn claim(&mut self, item: &str) -> bool {
+        self.held_asks.push(format!("claim {item}"));
         let Some((claims, me)) = &self.shared else {
             return true;
         };
@@ -1227,6 +1230,50 @@ fn two_tools_workers_build_two_different_items() {
     assert_eq!(claims.borrow().get(&1).map(String::as_str), Some(ITEM));
     assert_eq!(claims.borrow().get(&2).map(String::as_str), Some(""));
     assert!(!ToolsWorld::claim(&mut second, ITEM));
+}
+
+#[test]
+fn a_worker_asks_for_no_picture_of_an_item_another_worker_holds() {
+    let claims = Claims::default();
+    let mut second = kit();
+    second.shared = Some((Rc::clone(&claims), 2));
+    second.items = vec![Some(small()), Some(sized(SECOND, "S"))];
+    second.sessions = vec![ended("READY abc Second item.", "opus")];
+    second.on_ready = Some(|w| {
+        if let Some((claims, _)) = &w.shared {
+            claims.borrow_mut().insert(1, ITEM.to_string());
+        }
+        true
+    });
+    assert_eq!(ToolsLoop::run(&mut second), LoopEnd::Stopped);
+    assert_eq!(second.pictured, [SECOND]);
+    assert_eq!(second.turned, [SECOND]);
+    assert_eq!(claims.borrow().get(&1).map(String::as_str), Some(ITEM));
+}
+
+#[test]
+fn a_worker_gives_back_an_item_whose_picture_is_not_there() {
+    let claims = Claims::default();
+    let mut w = kit();
+    w.shared = Some((Rc::clone(&claims), 1));
+    w.items = vec![Some(small())];
+    w.pictures = vec![false];
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.pictured, [ITEM]);
+    assert_eq!(
+        w.held_asks,
+        [
+            format!("claim {ITEM}"),
+            format!("picture {ITEM}"),
+            "claim ".into()
+        ]
+    );
+    assert!(
+        w.sessions_ran().is_empty() && w.turned.is_empty(),
+        "{:?}",
+        w.steps
+    );
+    assert_eq!(claims.borrow().get(&1).map(String::as_str), Some(""));
 }
 
 #[test]

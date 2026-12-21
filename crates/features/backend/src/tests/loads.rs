@@ -269,22 +269,29 @@ async fn counts_of_reads(name: &str, size: Size, reads: usize) -> Vec<[usize; 9]
     counted
 }
 
-async fn counts_at_two_sizes(load: Load) -> (usize, usize) {
+struct TwoSizes {
+    small: [usize; 9],
+    large: [usize; 9],
+}
+
+async fn counts_at_two_sizes() -> TwoSizes {
     let small = counts_of_reads("small", Size::SMALL, 1).await;
     let large = counts_of_reads("large", Size::SMALL.times(4), 1).await;
-    (small[0][load as usize], large[0][load as usize])
+    TwoSizes {
+        small: small[0],
+        large: large[0],
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_page_read_loads_the_sessions_as_often_at_four_times_the_size() {
-    let (small, large) = counts_at_two_sizes(Load::Sessions).await;
-    assert_eq!(small, large);
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_page_read_lists_the_open_keys_as_often_at_four_times_the_size() {
-    let (small, large) = counts_at_two_sizes(Load::OpenKeys).await;
-    assert_eq!(small, large);
+async fn a_page_read_loads_the_sessions_and_lists_the_open_keys_as_often_at_four_times_the_size() {
+    let counts = counts_at_two_sizes().await;
+    for load in [Load::Sessions, Load::OpenKeys] {
+        assert_eq!(
+            counts.small[load as usize], counts.large[load as usize],
+            "{load:?} at the small size and at four times the size"
+        );
+    }
 }
 
 async fn statements_of_a_read(name: &str, size: Size) -> usize {

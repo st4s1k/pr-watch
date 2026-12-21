@@ -1,4 +1,5 @@
 use crate::cmds::devhome::DevHome;
+use crate::error::IoAt;
 use prw_adapters::session::client::Client;
 use prw_adapters::session::launch::Launch;
 use prw_adapters::session::launchd::{Launchctl, RealLaunchctl};
@@ -31,6 +32,9 @@ pub trait Tmux {
     fn start(&self, name: &str, command: &str);
     fn kill(&self, name: &str);
     fn list(&self) -> Vec<String>;
+    fn listed(&self) -> Result<Vec<String>, crate::Error> {
+        Ok(self.list())
+    }
 }
 
 pub struct RealTmux;
@@ -82,21 +86,23 @@ impl Tmux for RealTmux {
         Self::ask(&["kill-session", "-t", &Self::exact(name)]);
     }
     fn list(&self) -> Vec<String> {
+        self.listed().unwrap_or_default()
+    }
+    fn listed(&self) -> Result<Vec<String>, crate::Error> {
         let out = Command::new("tmux")
             .args(["list-sessions", "-F", "#{session_name}"])
             .stdin(Stdio::null())
             .stderr(Stdio::null())
             .output()
-            .inspect_err(note_refusal);
-        out.ok()
-            .filter(|o| o.status.success())
-            .map(|o| {
-                String::from_utf8_lossy(&o.stdout)
-                    .lines()
-                    .map(str::to_string)
-                    .collect()
-            })
-            .unwrap_or_default()
+            .inspect_err(note_refusal)
+            .at("tmux")?;
+        if !out.status.success() {
+            return Ok(vec![]);
+        }
+        Ok(String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .map(str::to_string)
+            .collect())
     }
 }
 
@@ -317,14 +323,17 @@ impl Tmux for HostSessions {
     }
 
     fn list(&self) -> Vec<String> {
-        crate::reader::procs::ps()
-            .map(|table| {
-                crate::reader::procs::panes_from_meta(&self.sessions_dir(), &table)
-                    .into_iter()
-                    .map(|(name, _)| name)
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.listed().unwrap_or_default()
+    }
+
+    fn listed(&self) -> Result<Vec<String>, crate::Error> {
+        let table = crate::reader::procs::ps()?;
+        Ok(
+            crate::reader::procs::panes_from_meta(&self.sessions_dir(), &table)
+                .into_iter()
+                .map(|(name, _)| name)
+                .collect(),
+        )
     }
 }
 

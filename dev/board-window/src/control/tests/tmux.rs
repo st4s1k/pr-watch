@@ -214,3 +214,26 @@ fn start_refuses_socket_path_over_limit_without_creating_files() {
     assert!(!host.has("hs-too-long"), "refused session must not start");
     assert!(!long_root.exists(), "refused start must not create files");
 }
+
+#[test]
+fn a_tmux_that_could_not_start_is_no_list_and_one_with_no_server_is_an_empty_list() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = std::env::temp_dir().join(format!("prw-tmux-listed-{}", std::process::id()));
+    fs::create_dir_all(&root).unwrap();
+    let prev = std::env::var_os("PATH");
+    unsafe { std::env::set_var("PATH", &root) };
+    let missing = RealTmux.listed();
+    let tmux = root.join("tmux");
+    fs::write(&tmux, "#!/bin/sh\nexit 1\n").unwrap();
+    fs::set_permissions(&tmux, fs::Permissions::from_mode(0o755)).unwrap();
+    let no_server = RealTmux.listed();
+    match prev {
+        Some(v) => unsafe { std::env::set_var("PATH", v) },
+        None => unsafe { std::env::remove_var("PATH") },
+    }
+    let _ = fs::remove_dir_all(&root);
+    let why = missing.unwrap_err().to_string();
+    assert!(why.starts_with("tmux: "), "{why}");
+    assert_eq!(no_server.unwrap(), Vec::<String>::new());
+}

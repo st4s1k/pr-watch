@@ -102,6 +102,14 @@ impl Restarts<'_> {
                 &["stopped by you: start starts everything on the new files".to_string()],
             );
         }
+        let mut found = match (LoopSessions { w }).listed() {
+            Ok(found) => found,
+            Err(why) => {
+                return lines(&[format!(
+                    "could not list the sessions ({why}): nothing restarted, run it again"
+                )])
+            }
+        };
         let legacy = w.ends.legacy_tmux_sessions();
         if w.tmux.has(WATCHDOG) || legacy.iter().any(|s| s == WATCHDOG) {
             self.watchdog_again();
@@ -109,7 +117,6 @@ impl Restarts<'_> {
         self.tests_again();
         self.loop_again(ERRORS, &legacy);
         self.loop_again(HEALTH, &legacy);
-        let mut found = LoopSessions { w }.running();
         for name in &legacy {
             if let Some(worker) = LaneWorker::of_tmux(name) {
                 if !found.iter().any(|(existing, _)| existing == name) {

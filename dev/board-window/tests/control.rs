@@ -42,7 +42,13 @@ impl Tmux for Fake {
         self.alive.borrow_mut().remove(name);
     }
     fn list(&self) -> Vec<String> {
-        self.alive.borrow().iter().cloned().collect()
+        self.listed().unwrap_or_default()
+    }
+    fn listed(&self) -> Result<Vec<String>, prw_dev::Error> {
+        if let Some(why) = self.fail.borrow().as_ref() {
+            return Err(prw_dev::Error::Failed(why.clone()));
+        }
+        Ok(self.alive.borrow().iter().cloned().collect())
     }
 }
 
@@ -1177,6 +1183,27 @@ fn restart_marks_each_runner_that_runs_and_waits_in_its_own_session() {
 }
 
 #[test]
+fn restart_with_a_list_it_could_not_read_says_so_and_restarts_nothing() {
+    let lab = Lab::new(
+        "restart-unlisted",
+        &["pr-watch-bugs", "pr-watch-errors", "pr-watch-watchdog"],
+    );
+    *lab.tmux.fail.borrow_mut() = Some("ps: Resource temporarily unavailable".into());
+    let Told { code, out, .. } = lab.run(&["restart"]);
+    assert_eq!(
+        (code, out.as_str()),
+        (
+            0,
+            "could not list the sessions (ps: Resource temporarily unavailable): nothing restarted, run it again\n"
+        )
+    );
+    assert!(lab.calls().is_empty(), "{:?}", lab.calls());
+    *lab.tmux.fail.borrow_mut() = None;
+    let Told { out, .. } = lab.run(&["restart"]);
+    assert_eq!(out, "restarts after its item: pr-watch-bugs\n");
+}
+
+#[test]
 fn restart_leaves_a_runner_you_stopped_and_keeps_one_an_earlier_restart_marked() {
     let lab = Lab::new(
         "restart-stays",
@@ -1589,6 +1616,33 @@ fn stop_wait_after_names_each_loop_and_a_start_ends_it() {
         kills(&["pr-watch-restart"]),
         "a Start meanwhile: nothing ended"
     );
+}
+
+#[test]
+fn stop_wait_after_waits_while_the_sessions_could_not_be_listed() {
+    let lab = Lab::new("wait-unlisted", &["pr-watch-refactor-2"]);
+    lab.put("STOPPED", "2026-10-07T18:02:00 after\n");
+    lab.living.borrow_mut().insert(701);
+    lab.sessions.borrow_mut().push(701);
+    *lab.tmux.fail.borrow_mut() = Some("ps: Resource temporarily unavailable".into());
+    lab.on_sleep(|lab| {
+        assert!(lab.ended.borrow().is_empty(), "{:?}", lab.ended.borrow());
+        if lab.tmux.fail.borrow_mut().take().is_none() {
+            lab.tmux.kill("pr-watch-refactor-2");
+        }
+    });
+    lab.run(&["stop-wait"]);
+    let stopped = fs::read_to_string(lab.state("STOPPED")).unwrap();
+    assert_eq!(
+        stopped.lines().skip(1).take(3).collect::<Vec<_>>(),
+        [
+            "waits: the sessions could not be listed",
+            "waits: the Refactor runner's worker 2, on their items",
+            "ending"
+        ]
+    );
+    assert_eq!(*lab.slept.borrow(), vec![5, 5]);
+    assert_eq!(*lab.ended.borrow(), vec![701], "once worker 2 ended");
 }
 
 #[test]

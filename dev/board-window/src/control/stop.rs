@@ -23,6 +23,7 @@ use std::path::Path;
 const LOOK: u64 = 5;
 const GONE: u32 = 10;
 const STOPPED_BY_YOU: &str = "Stopped by you";
+const UNLISTED: &str = "the sessions could not be listed";
 
 const LOOPS: [(&str, &str); 8] = [
     (QUEUE, "the runner"),
@@ -61,9 +62,9 @@ impl StopAll<'_> {
             .is_some_and(|time| !time.contains(' '))
     }
 
-    fn more_workers(&self) -> Vec<(String, String)> {
+    fn more_workers(&self) -> Result<Vec<(String, String)>, crate::Error> {
         let mut found: Vec<_> = LoopSessions { w: self.w }
-            .running()
+            .listed()?
             .into_iter()
             .filter_map(|(name, _)| {
                 LaneWorker::of_tmux(&name)
@@ -72,7 +73,7 @@ impl StopAll<'_> {
             })
             .collect();
         found.sort();
-        found
+        Ok(found)
     }
 
     fn more_folders(&self) -> Vec<String> {
@@ -182,6 +183,9 @@ impl StopAll<'_> {
     }
 
     fn still_on(&self) -> String {
+        let Ok(more_workers) = self.more_workers() else {
+            return UNLISTED.to_string();
+        };
         let legacy = self.w.ends.legacy_tmux_sessions();
         let alive = |name: &str| self.w.tmux.has(name) || legacy.iter().any(|s| s == name);
         let mut on: Vec<String> = LOOPS
@@ -189,7 +193,7 @@ impl StopAll<'_> {
             .filter(|(name, _)| alive(name))
             .map(|(_, what)| what.to_string())
             .collect();
-        for (_, what) in self.more_workers() {
+        for (_, what) in more_workers {
             if !on.contains(&what) {
                 on.push(what);
             }
@@ -285,7 +289,7 @@ impl StopAll<'_> {
         for name in LOOPS.iter().map(|l| l.0).chain([HEALTH]) {
             w.tmux.kill(name);
         }
-        for (name, _) in self.more_workers() {
+        for (name, _) in self.more_workers().unwrap_or_default() {
             w.tmux.kill(&name);
         }
         for name in [SWEEP, DOCS_SWEEP, DIG, OPTIMIZER] {

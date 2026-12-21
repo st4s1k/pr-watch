@@ -65,12 +65,15 @@ pub(crate) struct LoopSessions<'a> {
 
 impl LoopSessions<'_> {
     pub(crate) fn running(&self) -> Vec<(String, &'static str)> {
-        self.w
-            .tmux
-            .list()
+        self.listed().unwrap_or_default()
+    }
+
+    pub(crate) fn listed(&self) -> Result<Vec<(String, &'static str)>, crate::Error> {
+        let names = self.w.tmux.listed()?;
+        Ok(names
             .into_iter()
             .filter_map(|name| LaneWorker::of_tmux(&name).map(|b| (name, b.row.0)))
-            .collect()
+            .collect())
     }
 
     pub(crate) fn key_of(tmux: &str) -> &'static str {

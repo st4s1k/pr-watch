@@ -35,14 +35,24 @@ impl HealthLoop<'_> {
             .status();
     }
 
+    fn lanes_run(listed: Result<Vec<String>, crate::Error>) -> Option<bool> {
+        let names = listed.ok()?;
+        Some(names.iter().any(|name| LaneWorker::of_tmux(name).is_some()))
+    }
+
     fn pass(&self) {
         self.check();
         let m = mux(self.tools);
-        Origin::real(self.tools).keep_lock(
-            m.list()
-                .iter()
-                .any(|name| LaneWorker::of_tmux(name).is_some()),
-        );
+        let listed = m.listed();
+        if let Err(why) = &listed {
+            files::say(
+                self.tools,
+                &format!("health: could not list the sessions ({why}): the origin lock stays"),
+            );
+        }
+        if let Some(run) = Self::lanes_run(listed) {
+            Origin::real(self.tools).keep_lock(run);
+        }
         let rotated = LogDay {
             tools: self.tools,
             now: &jiff::Zoned::now(),
@@ -82,3 +92,7 @@ impl HealthLoop<'_> {
 pub fn main(tools: &Path) -> i32 {
     HealthLoop { tools }.run()
 }
+
+#[cfg(test)]
+#[path = "tests/healthloop.rs"]
+mod tests;

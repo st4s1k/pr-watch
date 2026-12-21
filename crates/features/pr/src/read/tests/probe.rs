@@ -945,6 +945,7 @@ fn moved_pr_reads_only_that_pr_in_full_and_reuses_others() {
     struct SignMutation {
         label: &'static str,
         apply: fn(&mut PrSign),
+        full: bool,
     }
 
     let mutations = [
@@ -953,18 +954,21 @@ fn moved_pr_reads_only_that_pr_in_full_and_reuses_others() {
             apply: |s| {
                 s.updated_at = "2026-12-20T02:00:00Z".into();
             },
+            full: true,
         },
         SignMutation {
             label: "head_oid",
             apply: |s| {
                 s.head_ref_oid = HEAD_OID_TWO.into();
             },
+            full: true,
         },
         SignMutation {
             label: "thread_resolved",
             apply: |s| {
                 s.threads[0].is_resolved = true;
             },
+            full: true,
         },
         SignMutation {
             label: "check_names",
@@ -977,17 +981,20 @@ fn moved_pr_reads_only_that_pr_in_full_and_reuses_others() {
                     state: String::new(),
                 });
             },
+            full: true,
         },
         SignMutation {
-            label: "merge_state_status",
+            label: "merge_state_status: the probe carries it, no full read",
             apply: |s| {
                 s.merge_state_status = "BLOCKED".into();
             },
+            full: false,
         },
     ];
 
     for mutation in mutations {
         let label = mutation.label;
+        let full = mutation.full;
         let mut sb = Sandbox::new(&format!("moved-{label}"));
         let now = 1_800_000_000;
         let repos = [orders()];
@@ -1030,11 +1037,16 @@ fn moved_pr_reads_only_that_pr_in_full_and_reuses_others() {
         let read = sb.read(now, &host, &repos, &[], true);
         assert_eq!(host.probe_calls(), 1, "{label}");
         assert_eq!(host.doc_calls(), 0, "{label}");
-        assert_eq!(host.prs_calls(), 1, "{label}");
-        assert_eq!(host.last_prs(), vec![PrNumber::new(7)], "{label}");
         assert_eq!(read.found.len(), 2, "{label}");
         let p7 = read.found.iter().find(|p| p.key == "orders#7").unwrap();
-        assert_eq!(p7.title, format!("Updated {label}"));
+        if full {
+            assert_eq!(host.prs_calls(), 1, "{label}");
+            assert_eq!(host.last_prs(), vec![PrNumber::new(7)], "{label}");
+            assert_eq!(p7.title, format!("Updated {label}"));
+        } else {
+            assert_eq!(host.prs_calls(), 0, "{label}");
+            assert_eq!(p7.merge_state, "BLOCKED", "{label}");
+        }
         assert!(read.found.iter().any(|p| p.key == "orders#8"));
     }
 }
@@ -2036,4 +2048,303 @@ fn the_followup_limit_stops_at_the_repo_limit_after_a_fast_probe() {
         *given.lock().unwrap(),
         Some(Duration::from_secs(super::LIMIT_SECS))
     );
+}
+
+fn seed_blocked(sb: &mut Sandbox, now: i64, numbers: &[u64]) -> Vec<PrSign> {
+    cache_teams(&sb.conn, now, &[]);
+    let signs: Vec<PrSign> = numbers
+        .iter()
+        .map(|&number| PrSign {
+            merge_state_status: "BLOCKED".into(),
+            ..base_sign(number)
+        })
+        .collect();
+    for sign in &signs {
+        let picture = Picture {
+            merge_state: "BLOCKED".into(),
+            ..base_picture(sign.number.get(), "ann")
+        };
+        seed_open_pr(sb, now, &picture, &sign.fingerprint());
+    }
+    seed_warm_repo(
+        &sb.conn,
+        "orders",
+        &RepoStamp {
+            pushed_at: Some("2026-12-20T00:00:00Z".into()),
+            open: signs.iter().map(|sign| sign.number).collect(),
+            ticket_keys: Vec::new(),
+            branches: Vec::new(),
+            main_runs: base_main_runs().fingerprint(),
+            teams: Some(Vec::new()),
+            force_full: false,
+        },
+        "2026-12-19T23:59:00Z",
+    );
+    signs
+}
+
+fn merge_answered(signs: &[PrSign], mergeable: &str, merge_state: &str) -> Vec<PrSign> {
+    signs
+        .iter()
+        .map(|sign| PrSign {
+            mergeable: mergeable.into(),
+            merge_state_status: merge_state.into(),
+            ..sign.clone()
+        })
+        .collect()
+}
+
+fn card(read: &Repos, number: u64) -> &Picture {
+    read.found
+        .iter()
+        .find(|picture| picture.key == format!("orders#{number}"))
+        .unwrap()
+}
+
+#[test]
+fn a_push_to_main_reads_no_pr_in_full() {
+    let mut sb = Sandbox::new("push-unknown");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let signs = seed_blocked(&mut sb, now, &[7, 8]);
+    let probed = MovedRepo::probe(
+        &merge_answered(&signs, "UNKNOWN", "UNKNOWN"),
+        &base_main_runs(),
+    );
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(probed.clone()))
+        .with_prs(|_, numbers, _| Ok(MovedRepo::read_batch(numbers)));
+
+    let read = sb.read(now, &host, &repos, &[], false);
+
+    assert_eq!(host.prs_calls(), 0);
+    assert_eq!(host.doc_calls(), 0);
+    assert_eq!(read.found.len(), 2);
+    for number in [7, 8] {
+        let picture = card(&read, number);
+        assert!(picture.flags.unsure, "#{number}");
+        assert_eq!(picture.merge_state, "UNKNOWN", "#{number}");
+        assert!(!picture.main_diff.conflicts, "#{number}");
+        assert!(!picture.main_diff.behind_main, "#{number}");
+    }
+}
+
+#[test]
+fn a_known_merge_answer_patches_the_kept_card() {
+    let mut sb = Sandbox::new("merge-answer");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let signs = seed_blocked(&mut sb, now, &[7, 8]);
+    let mut answered = merge_answered(&signs[..1], "CONFLICTING", "DIRTY");
+    answered.extend(merge_answered(&signs[1..], "MERGEABLE", "BEHIND"));
+    let probed = MovedRepo::probe(&answered, &base_main_runs());
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(probed.clone()))
+        .with_prs(|_, numbers, _| Ok(MovedRepo::read_batch(numbers)));
+
+    let read = sb.read(now, &host, &repos, &[], false);
+
+    assert_eq!(host.prs_calls(), 0);
+    assert_eq!(host.doc_calls(), 0);
+    let p7 = card(&read, 7);
+    assert!(p7.main_diff.conflicts);
+    assert!(!p7.main_diff.behind_main);
+    assert!(!p7.flags.unsure);
+    assert_eq!(p7.merge_state, "DIRTY");
+    let p8 = card(&read, 8);
+    assert!(p8.main_diff.behind_main);
+    assert!(!p8.main_diff.conflicts);
+    assert!(!p8.flags.unsure);
+    assert_eq!(p8.merge_state, "BEHIND");
+}
+
+#[test]
+fn an_unsure_card_is_still_read_in_full_next_check() {
+    let mut sb = Sandbox::new("unsure-next");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let signs = seed_blocked(&mut sb, now, &[7, 8]);
+    let unknown = MovedRepo::probe(
+        &merge_answered(&signs, "UNKNOWN", "UNKNOWN"),
+        &base_main_runs(),
+    );
+    let pushed = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(unknown.clone()))
+        .with_prs(|_, numbers, _| Ok(MovedRepo::read_batch(numbers)));
+    let _ = sb.read_and_keep(now, &pushed, &repos);
+    assert_eq!(pushed.prs_calls(), 0);
+
+    let again = MovedRepo::probe(&signs, &base_main_runs());
+    let checked = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(again.clone()))
+        .with_prs(|_, numbers, _| Ok(MovedRepo::read_batch(numbers)))
+        .with_behind(|_, _, _, _| {
+            Ok(Compared {
+                behind: 0,
+                base: BASE_OID.parse().unwrap(),
+            })
+        });
+    let read = sb.read_and_keep(now + 60, &checked, &repos);
+    assert_eq!(checked.prs_calls(), 1);
+    assert_eq!(checked.last_prs(), vec![PrNumber::new(7), PrNumber::new(8)]);
+    assert_eq!(card(&read, 7).title, "Read 7");
+    assert!(!card(&read, 7).flags.unsure);
+
+    let same = MovedRepo::probe(&signs, &base_main_runs());
+    let quiet = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(same.clone()))
+        .with_behind(|_, _, _, _| {
+            Ok(Compared {
+                behind: 0,
+                base: BASE_OID.parse().unwrap(),
+            })
+        });
+    let _ = sb.read_and_keep(now + 120, &quiet, &repos);
+    assert_eq!(quiet.prs_calls(), 0);
+    assert_eq!(quiet.doc_calls(), 0);
+}
+
+#[test]
+fn followup_labels_count_from_eleven_after_the_doc_job() {
+    let mut sb = Sandbox::new("followup-labels");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let repo = MovedRepo::seed(&mut sb, now, 24);
+    let mut main_moved = repo.main_runs.clone();
+    main_moved.oid = MAIN_OID_TWO.into();
+    let probed = MovedRepo::probe(&repo.moved, &main_moved);
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(probed.clone()))
+        .with_doc(|_, numbers, _, _| {
+            Ok(RepoDocument {
+                open: numbers.to_vec(),
+                batch: MovedRepo::read_batch(numbers),
+                branches: Vec::new(),
+                main_runs: MainRuns(Ok(Vec::new())),
+            })
+        })
+        .with_prs(|_, numbers, _| Ok(MovedRepo::read_batch(numbers)));
+
+    let read = sb.read(now, &host, &repos, &[], false);
+
+    let row = read.timed.iter().find(|row| row.name == "orders").unwrap();
+    let names: Vec<&str> = row
+        .calls
+        .iter()
+        .map(|call| call.name.as_str())
+        .filter(|name| *name != "probe")
+        .collect();
+    assert_eq!(names, ["open PRs", "PRs 11–20", "PRs 21–24"]);
+}
+
+#[test]
+fn a_sign_moves_with_every_part_but_the_merge_answer() {
+    let base = PrSign {
+        reviews_total: 1,
+        comments_total: 1,
+        commit_oid: HEAD_OID.into(),
+        rollup_state: "SUCCESS".into(),
+        ..base_sign(7)
+    };
+    let same: [(&str, fn(&mut PrSign)); 2] = [
+        ("mergeable", |s| s.mergeable = "UNKNOWN".into()),
+        ("merge_state_status", |s| {
+            s.merge_state_status = "UNKNOWN".into();
+        }),
+    ];
+    for (label, apply) in same {
+        let mut moved = base.clone();
+        apply(&mut moved);
+        assert_eq!(moved.fingerprint(), base.fingerprint(), "{label}");
+    }
+    let moves: [(&str, fn(&mut PrSign)); 21] = [
+        ("number", |s| s.number = PrNumber::new(8)),
+        ("updated_at", |s| {
+            s.updated_at = "2026-12-20T02:00:00Z".into()
+        }),
+        ("head_ref_oid", |s| s.head_ref_oid = HEAD_OID_TWO.into()),
+        ("base_ref_name", |s| s.base_ref_name = "release".into()),
+        ("base_ref_oid", |s| s.base_ref_oid = MAIN_OID.into()),
+        ("is_draft", |s| s.is_draft = true),
+        ("closed", |s| s.closed = true),
+        ("merged", |s| s.merged = true),
+        ("review_decision", |s| s.review_decision = "APPROVED".into()),
+        ("review_requests_total", |s| s.review_requests_total = 2),
+        ("timeline_total", |s| s.timeline_total = 3),
+        ("threads_total", |s| s.threads_total = 2),
+        ("threads", |s| s.threads[0].is_outdated = true),
+        ("comments_total", |s| s.comments_total = 2),
+        ("comments", |s| {
+            s.comments.push(prw_core::githost::CommentSign {
+                id: "C1".into(),
+                is_minimized: false,
+            });
+        }),
+        ("reviews_total", |s| s.reviews_total = 2),
+        ("reviews", |s| {
+            s.reviews.push(prw_core::githost::ReviewSign {
+                id: "R1".into(),
+                state: "APPROVED".into(),
+            });
+        }),
+        ("commit_oid", |s| s.commit_oid = HEAD_OID_TWO.into()),
+        ("rollup_state", |s| s.rollup_state = "FAILURE".into()),
+        ("contexts_total", |s| s.contexts_total = 2),
+        ("contexts", |s| s.contexts[0].conclusion = "FAILURE".into()),
+    ];
+    for (label, apply) in moves {
+        let mut moved = base.clone();
+        apply(&mut moved);
+        assert_ne!(moved.fingerprint(), base.fingerprint(), "{label}");
+    }
+}
+
+#[test]
+fn a_push_to_main_reads_each_open_pr_in_full_once() {
+    let mut sb = Sandbox::new("push-once");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let numbers: Vec<u64> = (1..=24).collect();
+    let signs = seed_blocked(&mut sb, now, &numbers);
+    let mut main_moved = base_main_runs();
+    main_moved.oid = MAIN_OID_TWO.into();
+    let read_in_full = std::sync::Arc::new(AtomicUsize::new(0));
+    let checks = [
+        merge_answered(&signs, "UNKNOWN", "UNKNOWN"),
+        signs.clone(),
+        signs.clone(),
+    ];
+    for (at, answered) in (0_i64..).zip(checks) {
+        let probed = RepoProbe {
+            main_sha: MAIN_OID_TWO.parse().ok(),
+            ..MovedRepo::probe(&answered, &main_moved)
+        };
+        let by_doc = std::sync::Arc::clone(&read_in_full);
+        let by_prs = std::sync::Arc::clone(&read_in_full);
+        let host = ProbeHost::default()
+            .with_probe(move |_, _, _, _| Ok(probed.clone()))
+            .with_doc(move |_, numbers, _, _| {
+                by_doc.fetch_add(numbers.len(), Ordering::SeqCst);
+                Ok(RepoDocument {
+                    open: numbers.to_vec(),
+                    batch: MovedRepo::read_batch(numbers),
+                    branches: Vec::new(),
+                    main_runs: MainRuns(Ok(Vec::new())),
+                })
+            })
+            .with_prs(move |_, numbers, _| {
+                by_prs.fetch_add(numbers.len(), Ordering::SeqCst);
+                Ok(MovedRepo::read_batch(numbers))
+            })
+            .with_behind(|_, _, _, _| {
+                Ok(Compared {
+                    behind: 0,
+                    base: BASE_OID.parse().unwrap(),
+                })
+            });
+        let read = sb.read_and_keep(now + 60 * at, &host, &repos);
+        assert!(read.failed.is_empty(), "{:?}", read.failed);
+    }
+
+    assert_eq!(read_in_full.load(Ordering::SeqCst), 24);
 }

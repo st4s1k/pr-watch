@@ -174,6 +174,15 @@ fn no_rust_file_changed_starts_no_run_and_keeps_the_head() {
 }
 
 #[test]
+fn a_changed_nextest_file_of_the_app_starts_a_run() {
+    let mut w = made(["failure", "success", "success"]);
+    w.files = vec![".config/nextest.toml".to_string()];
+    let found = systems_check(&mut w, HEAD);
+    assert_eq!(w.ran, [(HEAD.to_string(), LOG.to_string())]);
+    assert_eq!(found.bad, ["windows"]);
+}
+
+#[test]
 fn each_answer_is_said_and_the_board_reads_the_red_line() {
     let none: Vec<String> = vec![];
     let line = |words: &str| vec![format!("systems a1b2c3d: {words}")];

@@ -59,8 +59,9 @@ const CLOUD_CLIPPY: [&str; 7] = [
     "clippy::expect_used",
 ];
 
-static RUST: LazyLock<&'static Regex> =
-    LazyLock::new(|| lazy_regex::regex!(r"^(rust/|crates/|Cargo\.(toml|lock)$)"));
+static RUST: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(r"^(rust/|crates/|Cargo\.(toml|lock)$|\.config/nextest\.toml$)")
+});
 const RULES_ARGS: [&str; 10] = [
     "nextest",
     "run",
@@ -160,11 +161,8 @@ impl Checks {
     }
 
     pub(super) fn build_with_board(files: &[String]) -> bool {
-        files.iter().any(|path| {
-            BUILT_WITH_BOARD
-                .iter()
-                .any(|dir| Checks::touches(dir, path))
-        })
+        let changed = |dir: &&str| files.iter().any(|path| Checks::touches(dir, path));
+        BUILT_WITH_BOARD.iter().any(changed)
     }
 
     fn touches(dir: &str, path: &str) -> bool {
@@ -173,6 +171,7 @@ impl Checks {
             .is_some_and(|rest| {
                 Path::new(rest).extension().is_some_and(|e| e == "rs")
                     || ["Cargo.toml", "Cargo.lock", "clippy.toml"].contains(&rest)
+                    || rest == ".config/nextest.toml"
             })
     }
 

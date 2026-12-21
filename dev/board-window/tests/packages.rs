@@ -42,9 +42,13 @@ fn a_renamed_guard_and_new_dev_packages_are_found() {
         .contains("package(=ticket-workflow) & test(/^code::/)"));
 }
 
-fn touched(files: &[&str]) -> Vec<String> {
+fn checks(files: &[&str]) -> Checks {
     let files: Vec<String> = files.iter().map(ToString::to_string).collect();
-    Checks::of(&files).touched.to_vec()
+    Checks::of(&files)
+}
+
+fn touched(files: &[&str]) -> Vec<String> {
+    checks(files).touched.to_vec()
 }
 
 #[test]
@@ -80,6 +84,43 @@ fn app_tests_run_only_for_the_changed_crates_and_what_uses_them() {
         let args = found.app_test(&touched(wide));
         assert!(args.last().unwrap().starts_with("not ("), "{args:?}");
     }
+}
+
+#[test]
+fn the_apps_nextest_file_runs_every_app_test() {
+    let alone = checks(&[".config/nextest.toml"]);
+    assert!(alone.app && !alone.is_empty(), "{alone:?}");
+    assert!(alone.touched.is_empty(), "{alone:?}");
+    let with_a_crate = checks(&["crates/ui/src/lib.rs", ".config/nextest.toml"]);
+    assert!(with_a_crate.touched.is_empty(), "{with_a_crate:?}");
+}
+
+#[test]
+fn a_dev_crates_nextest_file_checks_that_crate_alone() {
+    for dir in ["dev/cargo-slot", "dev/ticketboard/crates/ticketboard"] {
+        let found = checks(&[&format!("{dir}/.config/nextest.toml")]);
+        assert_eq!(found.crates, [dir]);
+        assert!(!found.app && !found.guard && !found.devboard, "{found:?}");
+    }
+    let board = checks(&["dev/board-window/.config/nextest.toml"]);
+    assert!(board.devboard && !board.app && !board.guard, "{board:?}");
+    assert_eq!(board.crates, ["dev/board-window"]);
+}
+
+#[test]
+fn a_file_that_only_looks_like_a_nextest_file_starts_no_check() {
+    for path in [
+        "docs/a.md",
+        ".config/other.toml",
+        ".config/nextest.toml.bak",
+        "docs/.config/nextest.toml",
+        "dev/cargo-slot/README.md",
+        "dev/cargo-slot/.config/nextest.toml.bak",
+    ] {
+        assert!(checks(&[path]).is_empty(), "{path}");
+    }
+    let in_a_crate = checks(&["crates/ui/.config/nextest.toml.bak"]);
+    assert_eq!(in_a_crate, checks(&["crates/ui/README.md"]));
 }
 
 fn manifests(root: &Path, manifest: &str) -> Vec<Value> {

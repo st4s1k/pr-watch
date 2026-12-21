@@ -918,6 +918,10 @@ impl ShipQueue for Real {
                 self.queuedir(&["replace", folder, name, &part.display().to_string()])
             }) {
                 self.say(&format!("  {refused}"));
+                if matches!(refused, Error::Refused(_)) {
+                    return "the queue folder refused the part's new words (see queue.log)"
+                        .to_string();
+                }
             }
             files.remove(n);
             if Parts::more(&text) {

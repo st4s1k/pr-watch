@@ -1,10 +1,12 @@
 use crate::queueworld;
 use crate::shipkit;
+use prw_dev::cmds::queuedir;
 use prw_dev::reader::parts::Parts;
 use prw_dev::ship::flight::Flight;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::world::Real;
 use prw_dev::ship::ShipQueue as _;
+use prw_dev::Error;
 use serde_json::json;
 use shipkit::{kit, Kit};
 use std::fs;
@@ -538,4 +540,101 @@ fn note_pushed_for_updates_flight_for_non_tip_car_and_keeps_failed_queue_done() 
     w.done_whys.clear();
     shipkit::flight_settle_left(&mut w, "app");
     assert!(w.flights.is_empty(), "{:?}", w.flights);
+}
+
+fn a_queued_part_item(name: &str) -> queueworld::World {
+    let w = queueworld::ready(name);
+    queueworld::put(
+        &w.q,
+        "queued",
+        "tools",
+        "big",
+        "Big item.",
+        json!({}),
+        false,
+    );
+    fs::write(
+        w.q.pairs.root.join("items/big.md"),
+        "Words.\nBuilt in 2 parts.\n",
+    )
+    .unwrap();
+    assert!(w.q.branch.save("added"));
+    w
+}
+
+#[test]
+fn a_part_whose_new_words_the_queue_refuses_keeps_its_file_and_is_not_marked() {
+    let queueworld::World {
+        tmp: _tmp,
+        origin: _origin,
+        clone: _clone,
+        q,
+    } = a_queued_part_item("mark-part-refused");
+    let part = q.tools.join("state/items/tools-big-item.item");
+    let text = "**Big item.** *(S · bug)* Words.\nBuilt in 2 parts.\nPart 1 built.\nNeeds: item nosuch done\n";
+    fs::create_dir_all(part.parent().unwrap()).unwrap();
+    fs::write(&part, text).unwrap();
+    let refused = queuedir::run_on(
+        &q,
+        &["replace", "tools", "big", part.to_str().unwrap()].map(String::from),
+    );
+    let Err(Error::Refused(why)) = refused else {
+        panic!("the queue takes the part text: {refused:?}");
+    };
+    let words = q.pairs.root.join("items/big.md");
+    let w = Real::on(q, Lane::of("tools", "", "", ""));
+
+    assert_eq!(
+        w.queue_done("tools", "Big item", queueworld::LANDED),
+        "the queue folder refused the part's new words (see queue.log)"
+    );
+    assert_eq!(
+        fs::read_to_string(&part).unwrap(),
+        text,
+        "the only copy of the part's words stays for the next try"
+    );
+    assert_eq!(
+        fs::read_to_string(&words).unwrap(),
+        "Words.\nBuilt in 2 parts.\n"
+    );
+    assert_eq!(*w.said.borrow(), [format!("  {why}")]);
+    assert_eq!(queueworld::files(&w.q, "tools"), ["big.json"]);
+}
+
+#[test]
+fn a_part_whose_words_are_in_but_not_pushed_uses_its_file_once() {
+    let queueworld::World {
+        tmp,
+        origin: _origin,
+        clone,
+        q,
+    } = a_queued_part_item("mark-part-not-pushed");
+    let part = q.tools.join("state/items/tools-big-item.item");
+    fs::create_dir_all(part.parent().unwrap()).unwrap();
+    fs::write(
+        &part,
+        "**Big item.** *(S · bug)* Words.\nBuilt in 2 parts.\nPart 1 built.\n",
+    )
+    .unwrap();
+    let nowhere = tmp.join("nowhere.git");
+    queueworld::git(
+        &clone,
+        &["remote", "set-url", "origin", nowhere.to_str().unwrap()],
+    );
+    let w = Real::on(q, Lane::of("tools", "", "", ""));
+
+    assert_eq!(w.queue_done("tools", "Big item", queueworld::LANDED), "");
+    assert_eq!(
+        *w.said.borrow(),
+        ["  queuedir: committed here, not on origin: queue.log says why"]
+    );
+    assert_eq!(
+        fs::read_to_string(w.q.pairs.root.join("items/big.md")).unwrap(),
+        "Words.\nBuilt in 2 parts.\nPart 1 built.\n"
+    );
+    assert!(
+        !part.exists(),
+        "the words are in the item: the part text is used once"
+    );
+    assert_eq!(queueworld::files(&w.q, "tools"), ["big.json"]);
 }

@@ -6,6 +6,7 @@ use prw_types::reposlug::RepoSlug;
 use serde_json::json;
 
 use super::Look;
+use crate::saved::Saved;
 use crate::system::System;
 use crate::world::{World, NEWEST};
 
@@ -237,4 +238,69 @@ fn linux_and_windows_offer_own_archive_with_whats_new_and_no_error() {
         assert_eq!(said["update"]["changes"].as_array().map(Vec::len), Some(1));
         assert!(said["update"]["error"].is_null(), "{said}");
     }
+}
+
+#[test]
+fn a_good_look_keeps_the_quick_looks_saved_mark() {
+    let mut world = World::new("keeps-etag");
+    let here = world.app("github.com/acme/pr-watch");
+    world.feed.expect_list().returning(|_, _| Ok(releases()));
+    Saved(&world.state_dir).remember(json!({"etag": "W/\"abc\""}));
+
+    let info = look(&world, &here).check(false);
+
+    assert!(info["error"].is_null(), "{info}");
+    assert_eq!(Saved(&world.state_dir).read()["etag"], "W/\"abc\"");
+}
+
+#[test]
+fn a_failed_look_keeps_the_quick_looks_saved_mark() {
+    let mut world = World::new("failed-keeps-etag");
+    let here = world.app("github.com/acme/pr-watch");
+    world
+        .feed
+        .expect_list()
+        .returning(|_, _| Err(HostError::NoProgram));
+    Saved(&world.state_dir).remember(json!({"etag": "W/\"abc\"", "releases": []}));
+
+    let info = look(&world, &here).check(false);
+
+    assert!(!info["error"].is_null(), "{info}");
+    assert_eq!(Saved(&world.state_dir).read()["etag"], "W/\"abc\"");
+}
+
+#[test]
+fn a_checkouts_good_look_keeps_the_quick_looks_saved_mark() {
+    for list in [releases(), "[]".to_string()] {
+        let mut world = World::new("checkout-keeps-etag");
+        let here = world.checkout();
+        world
+            .feed
+            .expect_list()
+            .returning(move |_, _| Ok(list.clone()));
+        world.one_release_behind(&[]);
+        Saved(&world.state_dir).remember(json!({"etag": "W/\"abc\""}));
+
+        let info = look(&world, &here).check(false);
+
+        assert!(info["error"].is_null(), "{info}");
+        assert_eq!(Saved(&world.state_dir).read()["etag"], "W/\"abc\"");
+    }
+}
+
+#[test]
+fn a_checkouts_look_whose_release_list_read_fails_drops_the_saved_mark() {
+    let mut world = World::new("checkout-drops-etag");
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    Saved(&world.state_dir).remember(json!({"etag": "W/\"abc\""}));
+
+    let info = look(&world, &here).check(false);
+
+    assert!(info["error"].is_null(), "{info}");
+    assert!(
+        Saved(&world.state_dir).read()["etag"].is_null(),
+        "{}",
+        Saved(&world.state_dir).read()
+    );
 }

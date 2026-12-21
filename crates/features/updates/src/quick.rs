@@ -14,7 +14,7 @@ use crate::look::Look;
 use crate::saved::Saved;
 use crate::time;
 
-const ETAG: &str = "etag";
+pub(crate) const ETAG: &str = "etag";
 
 static LAST: Mutex<Option<(i64, Instant)>> = Mutex::new(None);
 
@@ -95,7 +95,7 @@ impl Quick<'_> {
             return false;
         };
         let info = Look::of(self.state_dir, self.here, self.git, self.feed).check(false);
-        if info["error"].is_null() {
+        if info["error"].is_null() && Look::has_release_list(&info) {
             Saved(self.state_dir).remember(json!({ ETAG: etag }));
         }
         true

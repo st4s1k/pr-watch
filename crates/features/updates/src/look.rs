@@ -18,6 +18,7 @@ use serde_json::{json, Value};
 use crate::lock::Lock;
 use crate::migration::Migration;
 use crate::notes::Notes;
+use crate::quick::ETAG;
 use crate::releases::{Edition, Release};
 use crate::saved::Saved;
 use crate::skilledits::SkillEdits;
@@ -25,7 +26,8 @@ use crate::system::{System, UpdateSystem};
 use crate::Error;
 
 pub const NO_UPSTREAM: &str = "this copy does not say where its releases are";
-const KEEP: [&str; 7] = [
+const KEEP: [&str; 8] = [
+    ETAG,
     "autoTried",
     "autoRetry",
     "autoResult",
@@ -280,12 +282,22 @@ impl<'a> Look<'a> {
                 info[key] = previous[key].clone();
             }
         }
+        if !Self::has_release_list(&info) {
+            if let Some(map) = info.as_object_mut() {
+                map.remove(ETAG);
+            }
+        }
         if seen && info["behind"].as_u64().unwrap_or(0) > 0 {
             info["notified"] = info["newVersion"].clone();
         }
         Saved(self.state_dir).write(&info);
         self.report(&info, &previous, failure.as_deref());
         info
+    }
+
+    pub fn has_release_list(info: &Value) -> bool {
+        info.as_object()
+            .is_some_and(|map| map.contains_key("releases") || map.contains_key("fullReleases"))
     }
 
     fn report(&self, info: &Value, previous: &Value, failure: Option<&str>) {

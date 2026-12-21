@@ -156,3 +156,58 @@ fn main_red_note_follows_blocked_state() {
         Vec::new()
     );
 }
+
+#[test]
+fn a_pr_with_no_failing_check_is_not_red() {
+    let mut green = red(RUN);
+    green.checks.failing = 0;
+    assert!(!ChecksRule::red(&green));
+}
+
+#[test]
+fn a_red_pr_reruns_nothing_before_its_rerun_is_due_or_while_main_is_red() {
+    let read_of = |picture: Picture| {
+        ReadAt::of(
+            Some(sha("a000167")),
+            1,
+            RerunSnap {
+                key: "orders#167".into(),
+                picture,
+            },
+        )
+        .unwrap()
+    };
+    let due = ChecksRule::decide_rerun(&read_of(red(RUN)), &[], &[], 100);
+    assert_eq!(
+        due.changes,
+        vec![Change::NoteText {
+            kind: RERUN,
+            key: "orders#167".into(),
+            value: "a000167".into(),
+        }]
+    );
+
+    let mut not_due = red(RUN);
+    not_due.check_flags.rerun_due = false;
+    let waits = ChecksRule::decide_rerun(&read_of(not_due), &[], &[], 100);
+    assert_eq!(waits.changes, Vec::new());
+
+    let mut main_red = red(RUN);
+    main_red.check_flags.main_red = true;
+    let held = ChecksRule::decide_rerun(&read_of(main_red), &[], &[], 100);
+    assert_eq!(held.changes, Vec::new());
+}
+
+#[test]
+fn a_rerun_press_on_a_merged_or_closed_pr_says_it_is_not_open_whatever_the_check() {
+    let mut merged = red(RUN);
+    merged.merged = true;
+    let mut closed = red(RUN);
+    closed.closed = true;
+    for pic in [merged, closed] {
+        let (_, msg) = ChecksRule::rerun_plan(Some(&pic), "o#1", "o #1", "lint", true)
+            .err()
+            .unwrap();
+        assert!(msg.contains("is not one of your open PRs"), "{msg}");
+    }
+}

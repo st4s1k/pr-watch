@@ -105,3 +105,76 @@ fn decide_again_ignores_unanswered_threads_unless_dismissed_and_skips_kept() {
         AskRule::decide_again(&read, Some(&me), Some("bbbb002|ann,bob,cat"), "aaaa001");
     assert_eq!(rerun, Vec::<String>::new());
 }
+
+#[test]
+fn a_person_review_counts_and_a_bot_or_my_own_does_not() {
+    let me: GitLogin = "me".parse().unwrap();
+    let review = |by: &str, mine: bool| Review {
+        by: by.into(),
+        state: "COMMENTED".into(),
+        mine,
+        ..Review::default()
+    };
+    let bots_and_mine = Picture {
+        reviews: vec![review("ci[bot]", false), review("me", true)],
+        ..Picture::default()
+    };
+    assert!(!AskRule::has_person_review(&bots_and_mine, Some(&me)));
+
+    let with_a_person = Picture {
+        reviews: vec![review("ci[bot]", false), review("ann", false)],
+        ..Picture::default()
+    };
+    assert!(AskRule::has_person_review(&with_a_person, Some(&me)));
+}
+
+#[test]
+fn a_group_asks_each_person_once_whatever_the_case_of_their_name() {
+    let me: GitLogin = "me".parse().unwrap();
+    let logins: Vec<String> = ["Ann", "bob", "cat", "me", "ci[bot]"]
+        .map(String::from)
+        .to_vec();
+
+    let first = AskRule::group_pending(None, logins.clone(), Some(&me));
+    assert_eq!(
+        first,
+        PendingAsk {
+            asked: Vec::new(),
+            due: vec!["Ann".into(), "bob".into(), "cat".into()],
+        }
+    );
+
+    let later = AskRule::group_pending(Some("ann,bob"), logins, Some(&me));
+    assert_eq!(
+        later,
+        PendingAsk {
+            asked: vec!["ann".into(), "bob".into()],
+            due: vec!["cat".into()],
+        }
+    );
+}
+
+#[test]
+fn a_review_with_no_head_read_is_never_counted_as_lost() {
+    let me: GitLogin = "me".parse().unwrap();
+    let pic = Picture {
+        head: Some(sha("bbbb002")),
+        reviews: vec![
+            Review {
+                by: "ann".into(),
+                state: "APPROVED".into(),
+                head: None,
+                ..Review::default()
+            },
+            Review {
+                by: "bob".into(),
+                state: "APPROVED".into(),
+                head: Some(sha("0000111")),
+                ..Review::default()
+            },
+        ],
+        ..Picture::default()
+    };
+    let read = ReadAt::of(Some(sha("bbbb002")), 1, &pic).unwrap();
+    assert_eq!(AskRule::lost(&read, Some(&me), ""), vec!["bob"]);
+}

@@ -133,27 +133,6 @@ impl Ask {
         self.put(conn).is_ok()
     }
 
-    pub fn answer(
-        &self,
-        door: &Sender<'_>,
-        conn: &mut Db,
-        chat: &Chat,
-        text: &str,
-        now: i64,
-    ) -> Option<Result<String, Error>> {
-        let Some(record) = self
-            .session
-            .parse()
-            .ok()
-            .and_then(|id| Record::get(conn, &id).ok().flatten())
-            .filter(|one| one.state != "ended")
-        else {
-            self.close(conn).or_log("close chat ask");
-            return None;
-        };
-        Some(Self::tell(door, conn, chat, &record, text, now))
-    }
-
     pub fn prepare_answer(
         &self,
         conn: &mut Db,

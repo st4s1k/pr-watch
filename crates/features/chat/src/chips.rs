@@ -136,21 +136,6 @@ impl Chips {
         Self::prepare_claimed(state_dir, &mut conn, &chat, card, now, provider, notifier)
     }
 
-    pub fn prepare(
-        state_dir: &StateDir,
-        conn: &mut Db,
-        chat: &Chat,
-        card: &str,
-        now: i64,
-        provider: &dyn Provider,
-        notifier: &dyn Notifier,
-    ) -> Option<PreparedChips> {
-        if !Self::claim(conn, chat) {
-            return None;
-        }
-        Self::prepare_claimed(state_dir, conn, chat, card, now, provider, notifier)
-    }
-
     pub fn keep(conn: &mut Db, chat_id: &str, lines: &[String], now: i64) -> bool {
         if !Chat::messages(conn, chat_id, 0).is_empty() {
             return false;
@@ -160,25 +145,6 @@ impl Chips {
         };
         let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
         Widget::new(conn, &chat, now).keep(&refs).is_ok()
-    }
-
-    pub fn ask(
-        state_dir: &StateDir,
-        conn: &mut Db,
-        chat: &Chat,
-        card: &str,
-        now: i64,
-        provider: &dyn Provider,
-        notifier: &dyn Notifier,
-    ) -> bool {
-        let Some(prepared) = Self::prepare(state_dir, conn, chat, card, now, provider, notifier)
-        else {
-            return false;
-        };
-        let Some(lines) = prepared.ask(provider) else {
-            return false;
-        };
-        Self::keep(conn, &chat.id, &lines, now)
     }
 
     pub fn spawn(

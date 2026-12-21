@@ -113,8 +113,13 @@ fn roles(members: &Members) -> Vec<&str> {
 #[test]
 fn a_chat_tells_the_story_fix_and_review_sessions_and_a_plan_that_went_on_is_the_build() {
     let (dir, conn, card) = world("tells");
-    let members = Members::of(&conn, &card);
-    assert_eq!(roles(&members), ["review#5", "fix#5", "story"]);
+    let members = Members::with_yours(&conn, &card);
+    let theirs: Vec<&str> = members
+        .iter()
+        .filter(|one| one.record.kind != Kind::Mine)
+        .map(|one| one.role.as_str())
+        .collect();
+    assert_eq!(theirs, ["review#5", "fix#5", "story"]);
     drop(conn);
     std::fs::remove_dir_all(dir).unwrap();
 }

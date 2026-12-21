@@ -1,13 +1,18 @@
 #![allow(clippy::disallowed_methods)]
 use super::*;
+use crate::apityped::{ClosedTyped, TypedApi};
+use crate::session::Typing;
+use crate::undo::Undo;
 use crate::view::View;
 use crate::world::{World, MINE, NOW};
+use prw_answers::chat::{ChatPressOutcome, ChatSend};
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_store::store;
+use serde_json::{json, Value};
 
 #[test]
 fn clear_ends_the_session_and_opens_a_clean_chat_and_the_old_thread_stays_kept() {
@@ -29,20 +34,21 @@ fn clear_ends_the_session_and_opens_a_clean_chat_and_the_old_thread_stays_kept()
     )
     .unwrap();
 
-    let (status, answer) = Api::new(
+    let (mock_provider, mock_notifier) = (MockProvider::new(), MockNotifier::new());
+    let mut api = Api::new(
         &state_dir,
         &sessions,
         &programs,
-        &MockProvider::new(),
-        &MockNotifier::new(),
+        &mock_provider,
+        &mock_notifier,
         &mut conn,
         200,
-    )
-    .clear(&json!({"id": old.id}))
-    .answered(|_| {});
+    );
+    let cleared = TypedApi(&mut api).clear_typed(&old.id).answered(|_| {});
+    drop(api);
 
-    assert_eq!(status, 200, "{answer}");
-    let clean = answer["chat"]["id"].as_str().unwrap();
+    let clean = cleared.unwrap().chat_id.unwrap();
+    let clean = clean.as_str();
     assert_ne!(clean, old.id);
     assert_eq!(Chat::get(&conn, clean).unwrap().args, json!({}));
     assert_eq!(Chat::messages(&conn, clean, 0), [] as [Value; 0]);
@@ -59,9 +65,8 @@ fn clear_ends_the_session_and_opens_a_clean_chat_and_the_old_thread_stays_kept()
 fn the_model_request_stores_the_pick_and_the_view_returns_it() {
     let mut w = World::new("model-request");
 
-    let (status, answer) = ask_model(&mut w, "sonnet", "high");
+    ask_model(&mut w, "sonnet", "high").unwrap();
 
-    assert_eq!(status, 200, "{answer}");
     let (_, read) = View::of(&w.state_dir, &w.conn, &board()).read(&w.chat.id, 0, NOW);
     assert_eq!(read["model"]["id"], "sonnet");
     assert_eq!(read["model"]["effort"], "high");
@@ -72,13 +77,10 @@ fn the_model_request_stores_the_pick_and_the_view_returns_it() {
 fn a_model_outside_the_providers_list_is_refused() {
     let mut w = World::new("model-refused");
 
-    let (status, answer) = ask_model(&mut w, "gemini-4-neon", "high");
+    let refusal = ask_model(&mut w, "gemini-4-neon", "high").unwrap_err();
 
-    assert_eq!(status, 409, "{answer}");
-    assert_eq!(
-        answer["message"],
-        "gemini-4-neon does not run on Claude Code"
-    );
+    assert_eq!(refusal.kind.code(), 409, "{}", refusal.words);
+    assert_eq!(refusal.words, "gemini-4-neon does not run on Claude Code");
     assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().model, "");
 }
 
@@ -106,19 +108,20 @@ fn model_restart_while_idle_keeps_opening_card_context() {
         .returning(|_| Ok(String::new()));
 
     let id = w.chat.id.clone();
-    let (status, answer) = Api::new(
+    let (mock_provider, mock_notifier) = (MockProvider::new(), MockNotifier::new());
+    let mut api = Api::new(
         &w.state_dir,
         &sessions,
         &programs,
-        &MockProvider::new(),
-        &MockNotifier::new(),
+        &mock_provider,
+        &mock_notifier,
         &mut w.conn,
         NOW,
     )
-    .with_card("Opening card context for restart")
-    .model(&json!({"id": id, "model": "sonnet", "effort": "high"}));
-
-    assert_eq!(status, 200, "{answer}");
+    .with_card("Opening card context for restart");
+    TypedApi(&mut api)
+        .model_typed(&id, "sonnet", "high")
+        .unwrap();
     let prompt = seen_input.lock().unwrap().clone();
     assert!(
         prompt.contains("Opening card context for restart"),
@@ -132,18 +135,24 @@ fn board() -> MockTicketBoard {
     board
 }
 
-fn ask_model(w: &mut World, model: &str, effort: &str) -> (u16, Value) {
+fn ask_model(w: &mut World, model: &str, effort: &str) -> Result<ChatPressOutcome, Refusal> {
     let id = w.chat.id.clone();
-    Api::new(
+    let (sessions, programs, provider, notifier) = (
+        MockSessions::new(),
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let mut api = Api::new(
         &w.state_dir,
-        &MockSessions::new(),
-        &MockPrograms::new(),
-        &MockProvider::new(),
-        &MockNotifier::new(),
+        &sessions,
+        &programs,
+        &provider,
+        &notifier,
         &mut w.conn,
         NOW,
-    )
-    .model(&json!({"id": id, "model": model, "effort": effort}))
+    );
+    TypedApi(&mut api).model_typed(&id, model, effort)
 }
 
 #[test]
@@ -172,32 +181,38 @@ fn a_refused_undo_keeps_its_button_and_a_gone_one_loses_it() {
         .map(|one| one["n"].as_i64().unwrap())
         .collect();
 
-    let (refused, _) = Api::new(
+    let (mock_provider, mock_notifier) = (MockProvider::new(), MockNotifier::new());
+    let mut api = Api::new(
         &state_dir,
         &sessions,
         &programs,
-        &MockProvider::new(),
-        &MockNotifier::new(),
+        &mock_provider,
+        &mock_notifier,
         &mut conn,
         200,
-    )
-    .undo(&json!({"id": chat.id, "n": ns[0]}), |_, _, _| {
-        Err(Undo::Refused("not now".to_string()))
-    });
-    let (gone, _) = Api::new(
+    );
+    let refused = TypedApi(&mut api)
+        .undo_typed(&chat.id, ns[0], |_, _, _| {
+            Err(Undo::Refused("not now".to_string()))
+        })
+        .unwrap_err();
+    drop(api);
+    let (mock_provider, mock_notifier) = (MockProvider::new(), MockNotifier::new());
+    let mut api = Api::new(
         &state_dir,
         &sessions,
         &programs,
-        &MockProvider::new(),
-        &MockNotifier::new(),
+        &mock_provider,
+        &mock_notifier,
         &mut conn,
         200,
-    )
-    .undo(&json!({"id": chat.id, "n": ns[1]}), |_, _, _| {
-        Err(Undo::Gone)
-    });
+    );
+    let gone = TypedApi(&mut api)
+        .undo_typed(&chat.id, ns[1], |_, _, _| Err(Undo::Gone))
+        .unwrap_err();
+    drop(api);
 
-    assert_eq!((refused, gone), (409, 409));
+    assert_eq!((refused.kind.code(), gone.kind.code()), (409, 409));
     let messages = Chat::messages(&conn, &chat.id, 0);
     assert_eq!(messages[0]["fields"]["undone"], false);
     assert_eq!(messages[1]["fields"]["undone"], true);
@@ -210,35 +225,17 @@ fn send_slash_exit_stops_live_session_and_starts_none_when_idle() {
     let mut w = World::new("slash-exit");
     let id = w.chat.id.clone();
 
-    let ((status, answer), typing) = Api::new(
-        &w.state_dir,
-        &MockSessions::new(),
-        &MockPrograms::new(),
-        &MockProvider::new(),
-        &MockNotifier::new(),
-        &mut w.conn,
-        NOW,
-    )
-    .send(&json!({"id": id, "text": " /exit "}));
+    let (sent, typing) = send_text(&mut w, NOW, " /exit ");
 
-    assert_eq!(status, 200, "{answer}");
+    sent.unwrap();
     assert!(typing.is_none());
     assert_eq!(Chat::messages(&w.conn, &id, 0), [] as [Value; 0]);
     assert_eq!(Chat::get(&w.conn, &id).unwrap().session, "");
 
     let record = w.live("chat", "waiting");
-    let ((status, answer), typing) = Api::new(
-        &w.state_dir,
-        &MockSessions::new(),
-        &MockPrograms::new(),
-        &MockProvider::new(),
-        &MockNotifier::new(),
-        &mut w.conn,
-        NOW + 10,
-    )
-    .send(&json!({"id": id, "text": "/exit"}));
+    let (sent, typing) = send_text(&mut w, NOW + 10, "/exit");
 
-    assert_eq!(status, 200, "{answer}");
+    sent.unwrap();
     assert!(typing.is_none());
     assert_eq!(w.record(record.id.as_str()).state, "ended");
     assert_eq!(Chat::get(&w.conn, &id).unwrap().state, "stopped");
@@ -250,22 +247,41 @@ fn send_slash_exit_stops_live_session_and_starts_none_when_idle() {
         "Its session stopped. Your next message starts it again."
     );
 
-    let ((status, answer), typing) = Api::new(
-        &w.state_dir,
-        &MockSessions::new(),
-        &MockPrograms::new(),
-        &MockProvider::new(),
-        &MockNotifier::new(),
-        &mut w.conn,
-        NOW + 20,
-    )
-    .send(&json!({"id": id, "text": "/other"}));
+    let (sent, typing) = send_text(&mut w, NOW + 20, "/other");
 
-    assert_eq!(status, 200, "{answer}");
+    sent.unwrap();
     assert!(typing.is_some());
     let messages = Chat::messages(&w.conn, &id, 0);
     assert_eq!(messages.last().unwrap()["who"], "you");
     assert_eq!(messages.last().unwrap()["text"], "/other");
+}
+
+fn send_text(
+    w: &mut World,
+    now: i64,
+    text: &str,
+) -> (Result<ChatPressOutcome, Refusal>, Option<Typing>) {
+    let id = w.chat.id.clone();
+    let (sessions, programs, provider, notifier) = (
+        MockSessions::new(),
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let mut api = Api::new(
+        &w.state_dir,
+        &sessions,
+        &programs,
+        &provider,
+        &notifier,
+        &mut w.conn,
+        now,
+    );
+    let send = ChatSend {
+        text: text.to_string(),
+        ..ChatSend::default()
+    };
+    TypedApi(&mut api).send_typed(&id, &send)
 }
 
 #[test]
@@ -335,19 +351,20 @@ fn open_returns_before_chips_turn_and_clear_asks_again() {
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
 
     let mut conn = store::open(&w.state_dir.db()).unwrap();
-    let (status, opened) = Api::new(
+    let (mock_provider, mock_notifier) = (MockProvider::new(), MockNotifier::new());
+    let mut api = Api::new(
         &w.state_dir,
         &sessions,
         &programs,
-        &MockProvider::new(),
-        &MockNotifier::new(),
+        &mock_provider,
+        &mock_notifier,
         &mut conn,
         NOW,
     )
-    .with_chips(Arc::clone(&provider), Arc::clone(&notifier))
-    .open(&json!({"args": {}}), "");
-    assert_eq!(status, 200);
-    let first_id = opened["chat"]["id"].as_str().unwrap().to_string();
+    .with_chips(Arc::clone(&provider), Arc::clone(&notifier));
+    let opened = TypedApi(&mut api).open_typed(&json!({}), "").unwrap();
+    drop(api);
+    let first_id = opened.chat_id.unwrap();
     assert_eq!(Chat::messages(&conn, &first_id, 0), [] as [Value; 0]);
     drop(conn);
 
@@ -367,20 +384,23 @@ fn open_returns_before_chips_turn_and_clear_asks_again() {
     assert_eq!(msgs[0]["fields"]["surfaceId"], "chips");
 
     let mut conn = store::open(&w.state_dir.db()).unwrap();
-    let (status, cleared) = Api::new(
+    let (mock_provider, mock_notifier) = (MockProvider::new(), MockNotifier::new());
+    let mut api = Api::new(
         &w.state_dir,
         &sessions,
         &programs,
-        &MockProvider::new(),
-        &MockNotifier::new(),
+        &mock_provider,
+        &mock_notifier,
         &mut conn,
         NOW + 10,
     )
-    .with_chips(Arc::clone(&provider), Arc::clone(&notifier))
-    .clear(&json!({"id": first_id}))
-    .answered(|_| {});
-    assert_eq!(status, 200);
-    let second_id = cleared["chat"]["id"].as_str().unwrap().to_string();
+    .with_chips(Arc::clone(&provider), Arc::clone(&notifier));
+    let cleared = TypedApi(&mut api)
+        .clear_typed(&first_id)
+        .answered(|_| {})
+        .unwrap();
+    drop(api);
+    let second_id = cleared.chat_id.unwrap();
     assert_ne!(second_id, first_id);
     drop(conn);
 
@@ -472,19 +492,22 @@ fn two_quick_opens_claim_once_and_start_one_turn() {
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
 
     let mut conn = store::open(&w.state_dir.db()).unwrap();
-    let (s1, o1) = Api::new(
+    let (mock_provider, mock_notifier) = (MockProvider::new(), MockNotifier::new());
+    let mut api = Api::new(
         &w.state_dir,
         &sessions,
         &programs,
-        &MockProvider::new(),
-        &MockNotifier::new(),
+        &mock_provider,
+        &mock_notifier,
         &mut conn,
         NOW,
     )
-    .with_chips(Arc::clone(&provider), Arc::clone(&notifier))
-    .open(&json!({"args": {"key": "PRJ-7"}}), "");
-    assert_eq!(s1, 200);
-    let chat_id = o1["chat"]["id"].as_str().unwrap().to_string();
+    .with_chips(Arc::clone(&provider), Arc::clone(&notifier));
+    let o1 = TypedApi(&mut api)
+        .open_typed(&json!({"key": "PRJ-7"}), "")
+        .unwrap();
+    drop(api);
+    let chat_id = o1.chat_id.unwrap();
     assert_eq!(
         prw_store::keep::Keep::on(&conn)
             .note_get("chat-chips-asked", &chat_id)
@@ -493,19 +516,22 @@ fn two_quick_opens_claim_once_and_start_one_turn() {
         Some("1")
     );
 
-    let (s2, o2) = Api::new(
+    let (mock_provider, mock_notifier) = (MockProvider::new(), MockNotifier::new());
+    let mut api = Api::new(
         &w.state_dir,
         &sessions,
         &programs,
-        &MockProvider::new(),
-        &MockNotifier::new(),
+        &mock_provider,
+        &mock_notifier,
         &mut conn,
         NOW + 1,
     )
-    .with_chips(Arc::clone(&provider), Arc::clone(&notifier))
-    .open(&json!({"args": {"key": "PRJ-7"}}), "");
-    assert_eq!(s2, 200);
-    assert_eq!(o2["chat"]["id"], chat_id);
+    .with_chips(Arc::clone(&provider), Arc::clone(&notifier));
+    let o2 = TypedApi(&mut api)
+        .open_typed(&json!({"key": "PRJ-7"}), "")
+        .unwrap();
+    drop(api);
+    assert_eq!(o2.chat_id.as_deref(), Some(chat_id.as_str()));
     drop(conn);
 
     entered_rx.recv_timeout(Duration::from_secs(5)).unwrap();
@@ -542,14 +568,14 @@ fn host_gone() -> MockSessions {
 fn to_finish(
     w: &mut World,
     sessions: &MockSessions,
-    press: impl FnOnce(Api<'_>) -> Closed,
-) -> (Vec<String>, (u16, Value)) {
+    press: impl FnOnce(&mut Api<'_>) -> ClosedTyped,
+) -> (Vec<String>, Result<ChatPressOutcome, Refusal>) {
     let (programs, provider, notifier) = (
         MockPrograms::new(),
         MockProvider::new(),
         MockNotifier::new(),
     );
-    let api = Api::new(
+    let mut api = Api::new(
         &w.state_dir,
         sessions,
         &programs,
@@ -559,7 +585,7 @@ fn to_finish(
         NOW,
     );
     let mut handed = Vec::new();
-    let answer = press(api).answered(|record| handed.push(record.id.to_string()));
+    let answer = press(&mut api).answered(|record| handed.push(record.id.to_string()));
     (handed, answer)
 }
 
@@ -569,9 +595,9 @@ fn closing_a_chat_hands_back_its_record_while_its_host_is_up() {
     w.live("chat", "working");
     let id = w.chat.id.clone();
 
-    let (handed, answer) = to_finish(&mut w, &host_up(), |mut api| api.close(&json!({"id": id})));
+    let (handed, answer) = to_finish(&mut w, &host_up(), |api| TypedApi(api).close_typed(&id));
 
-    assert_eq!(answer.0, 200, "{}", answer.1);
+    answer.unwrap();
     assert_eq!(handed, [MINE]);
     assert_eq!(w.record(MINE).state, "ended");
 }
@@ -582,9 +608,9 @@ fn stopping_a_chat_hands_back_its_record_while_its_host_is_up() {
     w.live("chat", "working");
     let id = w.chat.id.clone();
 
-    let (handed, answer) = to_finish(&mut w, &host_up(), |mut api| api.stop(&json!({"id": id})));
+    let (handed, answer) = to_finish(&mut w, &host_up(), |api| TypedApi(api).stop_typed(&id));
 
-    assert_eq!(answer.0, 200, "{}", answer.1);
+    answer.unwrap();
     assert_eq!(handed, [MINE]);
 }
 
@@ -594,11 +620,11 @@ fn clearing_a_chat_hands_back_the_closed_chats_record_not_the_new_ones() {
     w.live("chat", "working");
     let id = w.chat.id.clone();
 
-    let (handed, answer) = to_finish(&mut w, &host_up(), |mut api| api.clear(&json!({"id": id})));
+    let (handed, answer) = to_finish(&mut w, &host_up(), |api| TypedApi(api).clear_typed(&id));
 
-    assert_eq!(answer.0, 200, "{}", answer.1);
+    let cleared = answer.unwrap();
     assert_eq!(handed, [MINE]);
-    assert_ne!(answer.1["chat"]["id"], id);
+    assert_ne!(cleared.chat_id.as_deref(), Some(id.as_str()));
 }
 
 #[test]
@@ -607,9 +633,7 @@ fn a_chat_whose_host_is_gone_hands_back_nothing() {
     w.live("chat", "working");
     let id = w.chat.id.clone();
 
-    let (handed, _) = to_finish(&mut w, &host_gone(), |mut api| {
-        api.close(&json!({"id": id}))
-    });
+    let (handed, _) = to_finish(&mut w, &host_gone(), |api| TypedApi(api).close_typed(&id));
 
     assert_eq!(handed, Vec::<String>::new());
 }

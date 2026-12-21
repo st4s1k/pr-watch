@@ -78,6 +78,21 @@ impl Drop for FakeAgy {
     }
 }
 
+fn ask_chips(
+    state_dir: &StateDir,
+    conn: &mut Db,
+    chat: &Chat,
+    card: &str,
+    now: i64,
+    provider: &dyn Provider,
+    notifier: &dyn Notifier,
+) -> bool {
+    Chips::claim(conn, chat)
+        && Chips::prepare_claimed(state_dir, conn, chat, card, now, provider, notifier)
+            .and_then(|prepared| prepared.ask(provider))
+            .is_some_and(|lines| Chips::keep(conn, &chat.id, &lines, now))
+}
+
 const CATALOG: &str = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
 
 #[derive(Clone, Debug)]
@@ -106,7 +121,7 @@ impl FakeProvider {
     }
 
     fn asked_for(&self, w: &mut World, chat: &Chat, card: &str, now: i64) -> bool {
-        Chips::ask(
+        ask_chips(
             &w.state_dir,
             &mut w.conn,
             chat,
@@ -193,7 +208,7 @@ fn empty_app_chat_keeps_chips_on_smallest_model() {
     let reply = chip_line(4, "chips", "say");
     let (provider, calls) = FakeProvider::returning(&reply);
 
-    let kept = Chips::ask(
+    let kept = ask_chips(
         &w.state_dir,
         &mut w.conn,
         &w.chat,
@@ -225,7 +240,7 @@ fn empty_app_chat_keeps_chips_on_smallest_model() {
         let mut w_agy = World::new("chips-agy-smallest");
         std::fs::write(w_agy.state_dir.config(), r#"{"sessions":{"cli":"agy"}}"#).unwrap();
         let (agy_provider, agy_calls) = FakeProvider::returning(&reply);
-        let kept_agy = Chips::ask(
+        let kept_agy = ask_chips(
             &w_agy.state_dir,
             &mut w_agy.conn,
             &w_agy.chat,
@@ -294,7 +309,7 @@ fn drops_invalid_count_json_or_schema() {
     for (idx, reply) in cases.iter().enumerate() {
         let mut w = World::new(&format!("chips-invalid-{idx}"));
         let (provider, _) = FakeProvider::returning(reply);
-        let kept = Chips::ask(
+        let kept = ask_chips(
             &w.state_dir,
             &mut w.conn,
             &w.chat,
@@ -314,7 +329,7 @@ fn asks_once_skips_talked_and_held() {
 
     let mut w = World::new("chips-once");
     let (provider, calls) = FakeProvider::returning(&reply);
-    assert!(Chips::ask(
+    assert!(ask_chips(
         &w.state_dir,
         &mut w.conn,
         &w.chat,
@@ -323,7 +338,7 @@ fn asks_once_skips_talked_and_held() {
         &provider,
         &MockNotifier::new(),
     ));
-    assert!(!Chips::ask(
+    assert!(!ask_chips(
         &w.state_dir,
         &mut w.conn,
         &w.chat,
@@ -346,7 +361,7 @@ fn asks_once_skips_talked_and_held() {
     )
     .unwrap();
     let (provider_t, calls_t) = FakeProvider::returning(&reply);
-    assert!(!Chips::ask(
+    assert!(!ask_chips(
         &w_talked.state_dir,
         &mut w_talked.conn,
         &w_talked.chat,
@@ -367,7 +382,7 @@ fn asks_once_skips_talked_and_held() {
         .note_put("plan-until", "claude", &(NOW + 600).to_string())
         .unwrap();
     let (provider_h, calls_h) = FakeProvider::returning(&reply);
-    assert!(!Chips::ask(
+    assert!(!ask_chips(
         &w_held.state_dir,
         &mut w_held.conn,
         &w_held.chat,
@@ -386,7 +401,7 @@ fn accepts_pretty_printed_and_multi_object_replies() {
 
     let mut w1 = World::new("chips-pretty");
     let (p1, _) = FakeProvider::returning(&pretty);
-    assert!(Chips::ask(
+    assert!(ask_chips(
         &w1.state_dir,
         &mut w1.conn,
         &w1.chat,
@@ -400,7 +415,7 @@ fn accepts_pretty_printed_and_multi_object_replies() {
     let fenced = format!("```json\n{pretty}\n```");
     let mut w2 = World::new("chips-fenced-pretty");
     let (p2, _) = FakeProvider::returning(&fenced);
-    assert!(Chips::ask(
+    assert!(ask_chips(
         &w2.state_dir,
         &mut w2.conn,
         &w2.chat,
@@ -430,7 +445,7 @@ fn accepts_pretty_printed_and_multi_object_replies() {
     let multi = format!("{create_only}\n{update}");
     let mut w3 = World::new("chips-multi-pretty");
     let (p3, _) = FakeProvider::returning(&multi);
-    assert!(Chips::ask(
+    assert!(ask_chips(
         &w3.state_dir,
         &mut w3.conn,
         &w3.chat,
@@ -451,7 +466,7 @@ fn respects_agy_quota_hold_and_falls_back_on_claude_hold() {
     let mut w_out = World::new("chips-agy-out");
     std::fs::write(w_out.state_dir.config(), r#"{"sessions":{"cli":"agy"}}"#).unwrap();
     let (provider_out, calls_out) = FakeProvider::returning(&reply);
-    assert!(!Chips::ask(
+    assert!(!ask_chips(
         &w_out.state_dir,
         &mut w_out.conn,
         &w_out.chat,
@@ -474,7 +489,7 @@ fn respects_agy_quota_hold_and_falls_back_on_claude_hold() {
         .note_put("plan-until", "claude", &(NOW + 600).to_string())
         .unwrap();
     let (provider_fb, calls_fb) = FakeProvider::returning(&reply);
-    let asked = Chips::ask(
+    let asked = ask_chips(
         &w_fb.state_dir,
         &mut w_fb.conn,
         &w_fb.chat,

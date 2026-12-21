@@ -1,5 +1,6 @@
 use super::*;
 use crate::world::{hears, refuses, World, MINE, NOW};
+use prw_answers::chat::{ChatSend, ChatTextAttach};
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
@@ -20,11 +21,14 @@ fn chat_keeps_pasted_tokens_as_typed() {
     let _ = std::fs::remove_dir_all(&dir);
     let state_dir = StateDir::new(&dir);
     let token = "ATATT3xFfGF0abcDEF-secret";
-    let request = json!({
-        "texts": [{"name": "log", "text": format!("token {token}")}],
-        "files": [],
-    });
-    let offered = Offered::of(&request);
+    let send = ChatSend {
+        texts: vec![ChatTextAttach {
+            name: "log".into(),
+            text: format!("token {token}"),
+        }],
+        ..ChatSend::default()
+    };
+    let offered = Offered::of_send(&send);
     let kept = offered.keep(&state_dir, "0a1b2c3d", 4);
     assert_eq!(kept.len(), 1);
     let path = kept[0]["path"].as_str().unwrap();
@@ -68,10 +72,15 @@ fn a_chat_with_a_name_arg_names_its_session_so() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
-static NOTHING: Value = Value::Null;
+static NOTHING: ChatSend = ChatSend {
+    text: String::new(),
+    texts: Vec::new(),
+    files: Vec::new(),
+    start: false,
+};
 
 fn nothing() -> Offered<'static> {
-    Offered::of(&NOTHING)
+    Offered::of_send(&NOTHING)
 }
 
 trait SendNow {

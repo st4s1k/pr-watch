@@ -8,68 +8,25 @@ use serde_json::{json, Value};
 
 pub const MAX_FILE: usize = 8 << 20;
 
-enum OfferedKind<'a> {
-    Values {
-        texts: &'a [Value],
-        files: &'a [Value],
-    },
-    Send(&'a ChatSend),
-}
-
-pub struct Offered<'a>(OfferedKind<'a>);
+pub struct Offered<'a>(&'a ChatSend);
 
 impl<'a> Offered<'a> {
-    pub fn of(request: &'a Value) -> Self {
-        let list = |name: &str| request[name].as_array().map_or(&[][..], Vec::as_slice);
-        Offered(OfferedKind::Values {
-            texts: list("texts"),
-            files: list("files"),
-        })
-    }
-
     pub fn of_send(send: &'a ChatSend) -> Self {
-        Offered(OfferedKind::Send(send))
+        Offered(send)
     }
 
     pub fn is_empty(&self) -> bool {
-        match self.0 {
-            OfferedKind::Values { texts, files } => texts.is_empty() && files.is_empty(),
-            OfferedKind::Send(send) => send.texts.is_empty() && send.files.is_empty(),
-        }
+        self.0.texts.is_empty() && self.0.files.is_empty()
     }
 
     pub fn keep(&self, state_dir: &StateDir, chat: &str, n: i64) -> Vec<Value> {
         let attach = state_dir.chat_folder(chat).join("attach");
         let mut kept = Vec::new();
-        match self.0 {
-            OfferedKind::Values { texts, files } => {
-                for one in texts {
-                    Self::keep_text(
-                        &mut kept,
-                        &attach,
-                        n,
-                        one["name"].as_str().unwrap_or(""),
-                        one["text"].as_str().unwrap_or(""),
-                    );
-                }
-                for one in files {
-                    Self::keep_file(
-                        &mut kept,
-                        &attach,
-                        n,
-                        one["name"].as_str().unwrap_or(""),
-                        one["b64"].as_str().unwrap_or(""),
-                    );
-                }
-            }
-            OfferedKind::Send(send) => {
-                for one in &send.texts {
-                    Self::keep_text(&mut kept, &attach, n, &one.name, &one.text);
-                }
-                for one in &send.files {
-                    Self::keep_file(&mut kept, &attach, n, &one.name, &one.b64);
-                }
-            }
+        for one in &self.0.texts {
+            Self::keep_text(&mut kept, &attach, n, &one.name, &one.text);
+        }
+        for one in &self.0.files {
+            Self::keep_file(&mut kept, &attach, n, &one.name, &one.b64);
         }
         kept
     }

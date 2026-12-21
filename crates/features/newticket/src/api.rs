@@ -1,4 +1,5 @@
 use prw_chat::api::Api;
+use prw_chat::apityped::TypedApi;
 use prw_chat::session::ChatSession;
 use prw_core::cli::provider::Provider;
 use prw_core::log::OrLog;
@@ -455,7 +456,7 @@ impl<'a, L: Lane> NewTicketApi<'a, L> {
             Ok(Err(refused)) => return refused,
             Err(why) => return (500, json!({"ok": false, "message": why.to_string()})),
         };
-        let opened = Api::over(
+        let mut api = Api::over(
             &self.lane,
             self.state_dir,
             self.sessions,
@@ -463,11 +464,14 @@ impl<'a, L: Lane> NewTicketApi<'a, L> {
             self.claude,
             self.notifier,
             now,
-        )
-        .open(&json!({"args": drafted.args}), &drafted.extra);
+        );
+        let status = match TypedApi(&mut api).open_typed(&drafted.args, &drafted.extra) {
+            Ok(_) => 200,
+            Err(refusal) => refusal.kind.code(),
+        };
         (
-            opened.0,
-            json!({"ok": opened.0 == 200, "chat": {"id": drafted.chat}}),
+            status,
+            json!({"ok": status == 200, "chat": {"id": drafted.chat}}),
         )
     }
 }

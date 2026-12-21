@@ -8,7 +8,7 @@ use prw_store::chat::Chat;
 use prw_store::store::Db;
 use serde_json::{json, Value};
 
-use crate::api::{Api, Closed};
+use crate::api::Api;
 use crate::attach::Offered;
 use crate::session::{ChatSession, Typing};
 use crate::spec::Spec;
@@ -28,10 +28,6 @@ impl ClosedTyped {
             finish(record);
         }
         self.outcome
-    }
-
-    pub(crate) fn into_closed(self) -> Closed {
-        Closed::from_typed(PlainApi::outcome_answer(self.outcome), self.ended)
     }
 
     fn err(refusal: Refusal) -> Self {
@@ -78,16 +74,6 @@ impl PlainApi {
         match Chat::see(conn, &chat.id, n) {
             Ok(seen) => Ok(Self::seen_outcome(seen)),
             Err(why) => Err(Refusal::failed(why.to_string())),
-        }
-    }
-
-    pub(crate) fn outcome_answer(result: Result<ChatPressOutcome, Refusal>) -> (u16, Value) {
-        match result {
-            Ok(outcome) => (200, outcome.raw),
-            Err(refusal) => (
-                refusal.kind.code(),
-                json!({"ok": false, "message": refusal.words}),
-            ),
         }
     }
 

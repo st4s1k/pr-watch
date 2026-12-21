@@ -12,7 +12,6 @@ use prw_types::prkey::PrKey;
 
 use crate::card::Card;
 
-const KINDS: [Kind; 4] = [Kind::Plan, Kind::Build, Kind::Fix, Kind::Review];
 const WITH_YOURS: [Kind; 5] = [Kind::Plan, Kind::Build, Kind::Fix, Kind::Review, Kind::Mine];
 
 #[derive(Clone)]
@@ -95,10 +94,6 @@ impl Deref for Members {
 }
 
 impl Members {
-    pub fn of(conn: &Db, card: &Card) -> Self {
-        Self::found(conn, card, &KINDS)
-    }
-
     pub fn with_yours(conn: &Db, card: &Card) -> Self {
         Self::found(conn, card, &WITH_YOURS)
     }

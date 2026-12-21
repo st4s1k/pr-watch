@@ -179,13 +179,7 @@ mod tell {
             state: "asked".into(),
         };
 
-        let answered = asked.answer(
-            &Sender::new(&w.state_dir, &MockSessions::new()),
-            &mut w.conn,
-            &w.chat,
-            "The void flag",
-            NOW,
-        );
+        let answered = asked.prepare_answer(&mut w.conn, &w.chat, "The void flag", NOW);
 
         assert!(answered.is_none());
         assert!(Ask::open(&w.conn, &w.chat.id, STORY).is_none());

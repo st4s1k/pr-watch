@@ -14,8 +14,6 @@ use crate::engine::TicketQuestions;
 use crate::instructionrow::InstructionRow;
 use crate::rules::forreview::{ArchitectSnap, ForReviewRule};
 
-const HEAD: &str = "the story's decisions: read each as you read the ticket, then give each its verdict in the findings file's \"decisions\": agree, doc lag or against (prw-pr-review's \"Decisions\")";
-
 pub struct ForReview<'a> {
     pub ticket: &'a str,
 }
@@ -70,17 +68,6 @@ impl ForReview<'_> {
         };
         let story = Story::of(conn, &ticket).lines(conn);
         ForReviewRule::start_lines(&rules, &story)
-    }
-
-    pub fn decision_lines(&self, conn: &Db) -> Vec<String> {
-        let Ok(ticket) = self.ticket.parse::<TicketKey>() else {
-            return Vec::new();
-        };
-        let mut said = Story::of(conn, &ticket).lines(conn);
-        if !said.is_empty() {
-            said.insert(0, HEAD.into());
-        }
-        said
     }
 
     pub fn heads_up(&self, conn: &Db, verdicts: &[Value]) -> Vec<String> {

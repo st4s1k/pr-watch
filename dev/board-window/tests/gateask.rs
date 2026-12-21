@@ -18,6 +18,7 @@ fn now() -> Timestamp {
 struct Fake {
     board: Result<Value, String>,
     room: bool,
+    answers: Vec<Option<String>>,
     said: Vec<String>,
     asked: Vec<Vec<String>>,
     reads: usize,
@@ -30,11 +31,19 @@ impl Fake {
         Fake {
             board,
             room,
+            answers: vec![],
             said: vec![],
             asked: vec![],
             reads: 0,
             slept: 0,
             goes: None,
+        }
+    }
+
+    fn answering(board: Result<Value, String>, answers: &[Option<&str>]) -> Fake {
+        Fake {
+            answers: answers.iter().rev().map(|a| a.map(String::from)).collect(),
+            ..Fake::new(board, false)
         }
     }
 }
@@ -58,7 +67,10 @@ impl GateWorld for Fake {
 
     fn usage(&mut self, figures: &[String]) -> Option<String> {
         self.asked.push(figures.to_vec());
-        self.room.then(String::new)
+        match self.answers.pop() {
+            Some(answer) => answer,
+            None => self.room.then(String::new),
+        }
     }
 
     fn now(&mut self) -> Timestamp {
@@ -702,4 +714,82 @@ fn gate_ask_checks_first_ready_paced_step_when_fallback_off() {
         &mut w2
     ));
     assert_eq!(w2.asked, [pool_figures(&[gemini])]);
+}
+
+fn agy_and_subscription() -> (Step, Value) {
+    use prw_dev::reader::sources::{Pool, Way};
+
+    let agy = Step::Agy(Pool::Gemini, Way::Subscription);
+    let mut set = Settings {
+        on: Masters::two(false, true),
+        ..Settings::default()
+    };
+    set.orders.build = vec![agy, Step::Subscription];
+    set.orders.mirror = false;
+    set.orders.gate_fallback = true;
+    let mut board = held_board();
+    board["settings"] = json!(set);
+    (agy, board)
+}
+
+fn checked(state: &Path, w: &mut Fake, pools: &[Step]) -> Option<Step> {
+    let mut agains = 0;
+    let picked = GateAsk::room_check(state, "queue", w, pools, |_| agains += 1);
+    assert_eq!(
+        agains,
+        w.asked.len() - 1,
+        "the hook runs before the second ask alone"
+    );
+    picked
+}
+
+#[test]
+fn a_room_check_that_picks_a_fallback_reads_the_board_once() {
+    let (agy, board) = agy_and_subscription();
+    let pools = [agy, Step::Subscription];
+    let state = state("fallback-once");
+    let mut w = Fake::answering(Ok(board), &[Some(agy.word()), None]);
+    let picked = checked(&state, &mut w, &pools);
+    assert_eq!(picked, Some(agy));
+    assert_eq!(
+        w.reads, 1,
+        "the subscription's ask answers from the board the first ask read"
+    );
+    let mut first = figures("0.2", "0");
+    first.extend(pool_figures(&pools));
+    assert_eq!(w.asked, [first, figures("0.2", "0")]);
+    assert!(!state.join(".gate-ask").exists(), "each ask frees its turn");
+}
+
+#[test]
+fn a_room_check_that_picks_the_subscription_asks_once() {
+    let (agy, board) = agy_and_subscription();
+    let state = state("subscription-once");
+    let mut w = Fake::answering(Ok(board.clone()), &[Some(Step::Subscription.word())]);
+    assert_eq!(
+        checked(&state, &mut w, &[agy, Step::Subscription]),
+        Some(Step::Subscription)
+    );
+    assert_eq!((w.reads, w.asked.len()), (1, 1));
+
+    let mut w = Fake::answering(Ok(board), &[Some("")]);
+    assert_eq!(
+        checked(&state, &mut w, &[Step::Subscription, agy]),
+        Some(Step::Subscription),
+        "the empty word picks the first pool"
+    );
+    assert_eq!((w.reads, w.asked.len()), (1, 1));
+}
+
+#[test]
+fn a_room_check_on_a_board_that_cannot_be_read_reads_it_once_and_says_so_each_ask() {
+    let (agy, _) = agy_and_subscription();
+    let pools = [agy, Step::Subscription];
+    let mut w = Fake::answering(Err("boom".to_string()), &[Some(agy.word()), None]);
+    assert_eq!(checked(&state("unread-once"), &mut w, &pools), Some(agy));
+    assert_eq!(w.reads, 1);
+    let line =
+        "the usage gate could not read the dev board (boom): it looks at the week alone this time";
+    assert_eq!(w.said, [line, line]);
+    assert_eq!(w.asked, [pool_figures(&pools), vec![]]);
 }

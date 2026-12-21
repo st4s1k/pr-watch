@@ -329,21 +329,26 @@ impl GateAsk {
             run_usage: &crate::cmds::usage::World::run,
         };
         let state = DevHome::of(tools).join("state");
-        let picked = Self::room_on(&state, lane, &mut world, pools);
-        if picked.is_some_and(|s| s != Step::Subscription) && pools.contains(&Step::Subscription) {
-            let mut sub_world = Real {
-                tools,
-                lane,
-                say,
-                log: false,
-                refused: String::new(),
-                board: &crate::progress::Progress::read,
-                run_usage: &crate::cmds::usage::World::run,
-            };
-            let _ = Self::room_on(&state, lane, &mut sub_world, &[Step::Subscription]);
-            return (picked, sub_world.refused);
-        }
+        let picked = Self::room_check(&state, lane, &mut world, pools, |world| {
+            world.refused.clear();
+        });
         (picked, world.refused)
+    }
+
+    pub fn room_check<W: GateWorld>(
+        state: &Path,
+        lane: &str,
+        w: &mut W,
+        pools: &[Step],
+        again: impl FnOnce(&mut W),
+    ) -> Option<Step> {
+        let mut once = ReadOnce { w, board: None };
+        let picked = Self::room_on(state, lane, &mut once, pools);
+        if picked.is_some_and(|s| s != Step::Subscription) && pools.contains(&Step::Subscription) {
+            again(once.w);
+            let _ = Self::room_on(state, lane, &mut once, &[Step::Subscription]);
+        }
+        picked
     }
 
     pub fn main(tools: &Path) -> i32 {
@@ -355,6 +360,38 @@ impl GateAsk {
             &mut |line| ship.say(line),
         );
         i32::from(!open)
+    }
+}
+
+struct ReadOnce<'w, W> {
+    w: &'w mut W,
+    board: Option<Result<Value, String>>,
+}
+
+impl<W: GateWorld> GateWorld for ReadOnce<'_, W> {
+    fn say(&mut self, line: &str) {
+        self.w.say(line);
+    }
+
+    fn sleep(&mut self, seconds: u64) {
+        self.w.sleep(seconds);
+    }
+
+    fn board(&mut self) -> Result<Value, Error> {
+        let read = match self.board.take() {
+            Some(read) => read,
+            None => self.w.board().map_err(|why| why.to_string()),
+        };
+        self.board = Some(read.clone());
+        read.map_err(Error::Failed)
+    }
+
+    fn usage(&mut self, figures: &[String]) -> Option<String> {
+        self.w.usage(figures)
+    }
+
+    fn now(&mut self) -> Timestamp {
+        self.w.now()
     }
 }
 

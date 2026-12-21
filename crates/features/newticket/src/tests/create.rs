@@ -568,8 +568,8 @@ fn answering(answers: Vec<Result<prw_types::TicketKey, Fail>>) -> MockTicketBoar
     board
 }
 
-fn parent() -> Option<prw_types::TicketKey> {
-    Some("PRJ-2121".parse().unwrap())
+fn parent() -> prw_types::TicketKey {
+    "PRJ-2121".parse().unwrap()
 }
 
 #[test]
@@ -578,7 +578,7 @@ fn create_pressed_again_after_a_lost_answer_takes_the_ticket_jira_made() {
     let mut board = answering(vec![Err(lost())]);
     board
         .expect_recent_created()
-        .with(eq("PRJ"), eq(parent()))
+        .with(eq("PRJ"), eq(Some(parent())))
         .times(1)
         .returning(|_, _| Ok(vec![yours_already("PRJ-2290", "A task")]));
     w.titled(&board);

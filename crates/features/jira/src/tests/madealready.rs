@@ -18,14 +18,18 @@ fn yours(key: &str, summary: &str, parent: Option<&str>) -> Ticket {
     Ticket::from_rest(json!({"key": key, "fields": fields}), None, &[], false).unwrap()
 }
 
-fn listing(parent: Option<TicketKey>, found: Vec<Ticket>) -> MockTicketBoard {
+fn answering(parent: Option<TicketKey>, answer: Result<Vec<Ticket>, Fail>) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
     board
         .expect_recent_created()
         .with(eq("PRJ"), eq(parent))
         .times(1)
-        .returning(move |_, _| Ok(found.clone()));
+        .return_once(move |_, _| answer);
     board
+}
+
+fn listing(parent: Option<TicketKey>, found: Vec<Ticket>) -> MockTicketBoard {
+    answering(parent, Ok(found))
 }
 
 #[test]
@@ -66,13 +70,13 @@ fn with_no_parent_a_ticket_of_the_project_with_the_same_summary_is_found() {
 
 #[test]
 fn a_look_jira_does_not_answer_is_a_failure() {
-    let mut board = MockTicketBoard::new();
-    board.expect_recent_created().returning(|_, _| {
+    let board = answering(
+        None,
         Err(Fail::Failed {
             status: None,
             line: "no answer".into(),
-        })
-    });
+        }),
+    );
 
     let found = MadeAlready::new(&board).find("PRJ", None, "A task");
 

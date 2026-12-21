@@ -460,7 +460,7 @@ impl<L: Lane> Press<'_, L> {
             ));
         }
         let yours = draft["fields"]["assignee"] == "me";
-        if let Some(key) = self.made_before(found, &fields)? {
+        if let Some(key) = self.made_before(found)? {
             return Ok((key, yours));
         }
         self.board
@@ -487,23 +487,15 @@ impl<L: Lane> Press<'_, L> {
         )
     }
 
-    fn made_before(
-        &self,
-        found: &Value,
-        fields: &Value,
-    ) -> Result<Option<TicketKey>, (u16, Value)> {
+    fn made_before(&self, found: &Value) -> Result<Option<TicketKey>, (u16, Value)> {
         if found["unanswered"] != true {
             return Ok(None);
         }
-        let parent: Option<TicketKey> = fields["parent"]["key"]
-            .as_str()
-            .and_then(|key| key.parse().ok());
+        let given = &found["fields"];
+        let text = |name: &str| given[name].as_str().unwrap_or("");
+        let parent: Option<TicketKey> = text("parent").parse().ok();
         prw_jira::MadeAlready::new(self.board)
-            .find(
-                fields["project"]["key"].as_str().unwrap_or(""),
-                parent.as_ref(),
-                fields["summary"].as_str().unwrap_or(""),
-            )
+            .find(text("project"), parent.as_ref(), text("summary"))
             .map_err(|fail| self.failed(&fail, "the new ticket"))
     }
 

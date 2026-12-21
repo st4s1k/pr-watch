@@ -967,3 +967,23 @@ fn set_setting_refuses_claude_only_on_antigravity_and_unlisted_agy_effort() {
     )
     .is_err());
 }
+
+#[test]
+fn by_size_names_model_and_effort_rows() {
+    use prw_dev::settings::{BY_SIZE_EFFORT_LABEL, BY_SIZE_MODEL_LABEL};
+    let mut r = saved();
+    r["waiting"] = json!(null);
+    let mut h = drawn_from(Board::new(r), WIDE);
+    fold(&mut h, "Settings");
+    let first_pick = h.get_by_label("by size plan s model").rect();
+    let models: Vec<_> = h
+        .query_all_by_label(BY_SIZE_MODEL_LABEL)
+        .filter(|n| n.rect().max.x <= first_pick.min.x)
+        .collect();
+    let efforts: Vec<_> = h
+        .query_all_by_label(BY_SIZE_EFFORT_LABEL)
+        .filter(|n| n.rect().max.x <= first_pick.min.x)
+        .collect();
+    assert_eq!(models.len(), 3, "Plan, Build and Review each show Model");
+    assert_eq!(efforts.len(), 3, "Plan, Build and Review each show Effort");
+}

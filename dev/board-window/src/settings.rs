@@ -139,6 +139,7 @@ fn one_row_width(
 
 struct Wide {
     runner: f32,
+    by_size_label: f32,
     plan_model: f32,
     plan_effort: f32,
     build_model: f32,
@@ -206,8 +207,14 @@ fn wide(ui: &Ui, s: &Settings, by_size_step: Step, any_runs_on: bool) -> Option<
     } else {
         0.0
     };
+    let by_size_label = text_width(ui, BY_SIZE_MODEL_LABEL, regular(BODY)).max(text_width(
+        ui,
+        BY_SIZE_EFFORT_LABEL,
+        regular(BODY),
+    )) + ui.spacing().button_padding.x;
     Some(Wide {
         runner,
+        by_size_label,
         plan_model: widest(runners(&|o| egui::IdSalt::new(format!("{o} plan model"))))?
             .max(sizes[0]),
         plan_effort: widest(runners(&|o| egui::IdSalt::new(format!("{o} plan effort"))))?
@@ -482,6 +489,9 @@ pub(crate) fn head_name(ui: &mut Ui, name: &str, over_faces: bool) {
 }
 
 const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
+const STACK_GAP: f32 = 4.0;
+pub const BY_SIZE_MODEL_LABEL: &str = "Model";
+pub const BY_SIZE_EFFORT_LABEL: &str = "Effort";
 
 const BY_SIZE_HEADING: &str =
     "The model and effort a plan or build session takes when its runner's model or effort is By size, for each item size. The Review row holds the review after an M, L or XL build.";
@@ -538,12 +548,13 @@ fn by_size_table(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one
     ui.add_space(BY_SIZE_GAP);
     let step = picked_source(b, s, BY_SIZE_SOURCE);
     source_pick(ui, b, s, BY_SIZE_SOURCE, "by size ", step);
-    let (first, cols, faces) = match w {
-        None => (60.0, [60.0; 3], [0.0; 4]),
+    let (first, label_w, cols, faces) = match w {
+        None => (60.0, 48.0, [60.0; 3], [0.0; 4]),
         Some(w) if one => {
             let c = one_cols(ui, w, false, false);
             (
-                c[0],
+                c[0] - w.by_size_label - ui.spacing().item_spacing.x,
+                w.by_size_label,
                 [c[1], c[2], c[3]],
                 [w.plan_model, w.plan_effort, w.build_model, w.build_effort],
             )
@@ -552,7 +563,8 @@ fn by_size_table(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one
             let c = two_cols(ui, w);
             let source_w = w.source.max(w.sizes[2]);
             (
-                c[0],
+                c[0] - w.by_size_label - ui.spacing().item_spacing.x,
+                w.by_size_label,
                 [c[1], c[2], col(ui, source_w, "Source")],
                 [stack(w, true), stack(w, false), source_w, w.build_effort],
             )
@@ -561,6 +573,7 @@ fn by_size_table(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one
     ui.scope(|ui| {
         TableParts::striped(ui, ("by size", "across"))
             .column(Column::exact(first))
+            .column(Column::exact(label_w))
             .column(Column::exact(cols[0]))
             .column(Column::exact(cols[1]))
             .column(Column::exact(cols[2]))
@@ -572,6 +585,7 @@ fn by_size_table(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one
                     ui.label(RichText::new("By size").font(semibold(BODY)).color(t.muted))
                         .on_hover_text(BY_SIZE_HEADING);
                 });
+                h.col(|_| {});
                 for size in SIZES {
                     h.col(|ui| head_name(ui, size, true));
                 }
@@ -581,6 +595,21 @@ fn by_size_table(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one
                     body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
                         row.col(|ui| {
                             ui.label(row_name(ui, name));
+                        });
+                        row.col(|ui| {
+                            let t = theme::tokens(ui.ctx());
+                            ui.vertical(|ui| {
+                                ui.spacing_mut().item_spacing.y = STACK_GAP;
+                                for label in [BY_SIZE_MODEL_LABEL, BY_SIZE_EFFORT_LABEL] {
+                                    ui.allocate_ui_with_layout(
+                                        egui::vec2(label_w, CONTROL_HIGH),
+                                        egui::Layout::left_to_right(egui::Align::Center),
+                                        |ui| {
+                                            ui.label(RichText::new(label).color(t.faint));
+                                        },
+                                    );
+                                }
+                            });
                         });
                         for (i, size) in SIZES.into_iter().enumerate() {
                             row.col(|ui| cell_picks(ui, b, s, step, stage, size, faces[i]));

@@ -816,6 +816,20 @@ fn is_claude_rejects_non_cli_commands() {
 }
 
 #[test]
+fn update_record_on_a_new_path_writes_the_closures_record_and_leaves_no_tmp() {
+    let t = tools("update-record");
+    let path = t.join("state/record.json");
+    cmds::files::update_record(&path, |r| {
+        r.insert("step".into(), json!("built"));
+        r.insert("tries".into(), json!(2));
+    })
+    .unwrap();
+    assert_eq!(json_of(&path), json!({"step": "built", "tries": 2}));
+    let names = cmds::files::names(&t.join("state"));
+    assert_eq!(names, vec!["record.json".to_string()]);
+}
+
+#[test]
 fn the_lock_waits_for_a_live_holder_and_takes_over_a_dead_one() {
     let t = tools("lock");
     let lock = t.join("state/x.lock.d");

@@ -337,3 +337,66 @@ fn builds_do_not_count_as_own_use() {
     c.write("state", "gate.json", &json!({"mode": "calendar"}));
     assert!(ok(&c, now())["reserve"].is_null(), "only workdays has one");
 }
+
+#[test]
+fn four_writers_of_one_usage_file_in_one_process_never_show_a_cut_file() {
+    let c = Case::new("figures-writers");
+    let path = c.at("usage", "usage-race.json");
+    let values: Vec<Value> = (0..4)
+        .map(|w| {
+            Value::Array(
+                (0..30_000)
+                    .map(|k| json!(format!("w{w}-{k:05}")))
+                    .collect(),
+            )
+        })
+        .collect();
+    let texts: Vec<String> = values.iter().map(Value::to_string).collect();
+    assert!(texts.iter().all(|t| t.len() > 300_000), "{}", texts[0].len());
+    let writers: Vec<_> = values
+        .into_iter()
+        .map(|value| {
+            let (dir, path) = (c.dir.clone(), path.clone());
+            std::thread::spawn(move || {
+                let world = prw_dev::cmds::usage::World {
+                    tools: dir.clone(),
+                    claude: dir.join("home/.claude"),
+                    tz: tz(),
+                    fetch: Box::new(|| Ok(Value::Null)),
+                    kind: Box::new(|| None),
+                };
+                for _ in 0..200 {
+                    world.put(&path, &value);
+                }
+            })
+        })
+        .collect();
+    let mut seen = 0;
+    while writers.iter().any(|w| !w.is_finished()) {
+        let Ok(bytes) = fs::read(&path) else {
+            continue;
+        };
+        let text = String::from_utf8(bytes).unwrap();
+        assert!(
+            serde_json::from_str::<Value>(&text).is_ok(),
+            "a read found a cut file of {} bytes",
+            text.len()
+        );
+        assert!(
+            texts.contains(&text),
+            "a read found a mix of {} bytes",
+            text.len()
+        );
+        seen += 1;
+    }
+    for w in writers {
+        w.join().unwrap();
+    }
+    assert!(seen > 0, "no read found the file");
+    let names: Vec<String> = fs::read_dir(c.dir.join("usage"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+        .collect();
+    assert!(names.contains(&"usage-race.json".to_string()), "{names:?}");
+    assert!(!names.iter().any(|n| n.ends_with(".tmp")), "{names:?}");
+}

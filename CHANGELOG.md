@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### On Windows a stopped command takes its child processes with it
+
+- **Fixed** On Windows, a check or git command stopped at its time limit, or halted with its check, now ends the programs it started too.
+  Before, the build tool or git's download helper went on running in the PR's folder.
+
 ### A guarded session can no longer put or remove an agent settings file with git mv or git rm
 
 - **Fixed** A session's `git mv` and `git rm` are now held to the guard's rule on agent settings files, as Write and `mv` already were. They can no longer put, move or remove `.mcp.json`, `.claude/settings*.json`, `.claude/hooks/`, `.gemini/` or the other files an agent CLI loads.

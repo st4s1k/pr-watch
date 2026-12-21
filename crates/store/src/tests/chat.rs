@@ -80,3 +80,41 @@ fn a_chat_names_the_card_it_started_on() {
     assert_eq!(on(json!({})), None);
     assert_eq!(on(json!({"needed": "7f3a2b1c"})), None);
 }
+
+#[test]
+fn claim_undo_says_a_failed_write() {
+    let dir = prw_types::fresh_dir("prw-store-claim-undo");
+    let path = dir.join("pr-watch.db");
+    let mut conn = crate::store::open(&path).unwrap();
+    let chat = Chat::open_record(&mut conn, &json!({}), 10).unwrap();
+    let n = Chat::add(
+        &mut conn,
+        &chat.id,
+        "app",
+        "changed",
+        "Auto-fix on",
+        &json!({"undo": "token-1"}),
+        10,
+    )
+    .unwrap();
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute(
+            "CREATE TRIGGER no_undo BEFORE UPDATE ON chat_messages BEGIN SELECT RAISE(ABORT, 'disk says no'); END;",
+            [],
+        )
+        .unwrap();
+
+    let claimed = Chat::claim_undo(&mut conn, &chat.id, n);
+
+    assert_ne!(
+        claimed, None,
+        "a failed write must not read as nothing to undo"
+    );
+    assert_ne!(
+        Chat::messages(&conn, &chat.id, 0)[0]["fields"]["undone"],
+        true
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+}

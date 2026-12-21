@@ -6,12 +6,14 @@ use crate::undo::Undo;
 use crate::view::View;
 use crate::world::{World, MINE, NOW};
 use prw_answers::chat::{ChatPressOutcome, ChatSend};
+use prw_answers::refusal::RefusalKind;
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_store::store;
+use prw_store::testhelp::TestDb;
 use prw_types::fresh_dir;
 use serde_json::{json, Value};
 
@@ -633,4 +635,64 @@ fn a_chat_whose_host_is_gone_hands_back_nothing() {
     let (handed, _) = to_finish(&mut w, &host_gone(), |api| TypedApi(api).close_typed(&id));
 
     assert_eq!(handed, Vec::<String>::new());
+}
+
+fn press_undo(w: &mut World, n: i64) -> Result<ChatPressOutcome, Refusal> {
+    let id = w.chat.id.clone();
+    let (sessions, programs, provider, notifier) = (
+        MockSessions::new(),
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let mut api = Api::new(
+        &w.state_dir,
+        &sessions,
+        &programs,
+        &provider,
+        &notifier,
+        &mut w.conn,
+        NOW,
+    );
+    TypedApi(&mut api).undo_typed(&id, n, |_, _, _| Ok("Auto-fix off".to_string()))
+}
+
+fn changed_with_undo(w: &mut World) -> i64 {
+    let id = w.chat.id.clone();
+    Chat::add(
+        &mut w.conn,
+        &id,
+        "app",
+        "changed",
+        "Auto-fix on",
+        &json!({"undo": "token-1"}),
+        NOW,
+    )
+    .unwrap()
+}
+
+#[test]
+fn undo_on_a_failed_write_says_the_failure_not_that_it_was_undone() {
+    let mut w = World::new("undo-failed-write");
+    let n = changed_with_undo(&mut w);
+    TestDb::refuse_updates(&w.state_dir.db(), "chat_messages", "disk says no").unwrap();
+
+    let refused = press_undo(&mut w, n).unwrap_err();
+
+    assert_eq!(refused.kind, RefusalKind::Failed, "{}", refused.words);
+    assert!(refused.words.contains("disk says no"), "{}", refused.words);
+}
+
+#[test]
+fn a_second_undo_and_one_on_no_message_say_it_cannot_be_undone() {
+    let mut w = World::new("undo-twice");
+    let n = changed_with_undo(&mut w);
+    let cannot = Refusal::conflict("That change cannot be undone, or was undone already.");
+
+    press_undo(&mut w, n).unwrap();
+    let again = press_undo(&mut w, n).unwrap_err();
+    let nothing = press_undo(&mut w, n + 99).unwrap_err();
+
+    assert_eq!(again, cannot);
+    assert_eq!(nothing, cannot);
 }

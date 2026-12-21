@@ -7,6 +7,7 @@ use crate::cmds::files::{update_record, Who};
 use crate::cmds::told::Told;
 use crate::program::{Program, UTILITY};
 use crate::reader::doctors::LANES;
+use crate::watchdog::watch::UP;
 use serde_json::json;
 use std::path::Path;
 
@@ -159,7 +160,7 @@ impl LoopSessions<'_> {
 
     pub(crate) fn start_watchdog(&self) {
         if !self.w.tmux.has(WATCHDOG) {
-            self.w.touch(".watchdog-up");
+            self.w.touch(UP);
         }
         self.start_loop(
             WATCHDOG,

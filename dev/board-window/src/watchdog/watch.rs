@@ -21,9 +21,11 @@ use std::cell::Cell;
 use std::fmt::Write as _;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
+use std::time::Duration;
 
 pub const LOOK: u64 = 60;
-const UP: &str = ".watchdog-up";
+pub(crate) const UP: &str = ".watchdog-up";
+pub(crate) const UP_FRESH: Duration = Duration::from_mins(10);
 const NAP: u64 = 120;
 const REFUSED: &str = ".spawn-refused";
 const BACK_OFF: i64 = 600;

@@ -296,6 +296,7 @@ fn high_then_calm(name: &str, file: &str) -> (PathBuf, String, String) {
 #[test]
 fn the_pressure_level_is_replaced_whole_and_an_emptied_level_still_reads_calm() {
     let (dir, old, now) = high_then_calm("level-whole", ".process-high");
+    beat(&dir.join("dev/state"), 0);
     let calm = !pressure::held_in(&dir.join("dev/state"));
     let _ = fs::remove_dir_all(&dir);
     assert_eq!(
@@ -304,6 +305,44 @@ fn the_pressure_level_is_replaced_whole_and_an_emptied_level_still_reads_calm() 
         "a reader that opened the file while the load was high keeps reading high"
     );
     assert!(calm, "the emptied level reads calm");
+}
+
+fn beat(state: &Path, minutes_ago: u64) {
+    let up = state.join(".watchdog-up");
+    fs::write(&up, "").unwrap();
+    let at = std::time::SystemTime::now() - std::time::Duration::from_secs(minutes_ago * 60);
+    fs::File::open(&up).unwrap().set_modified(at).unwrap();
+}
+
+fn crowded_with_heartbeat(name: &str, mark: &str, age: Option<u64>) -> bool {
+    let dir = temp(name);
+    fs::write(dir.join(".process-high"), mark).unwrap();
+    if let Some(minutes_ago) = age {
+        beat(&dir, minutes_ago);
+    }
+    let held = pressure::held_in(&dir);
+    let _ = fs::remove_dir_all(&dir);
+    held
+}
+
+#[test]
+fn a_high_mark_whose_watchdog_made_no_look_in_10_min_holds_nothing() {
+    assert!(!crowded_with_heartbeat("stale-high", "high", Some(11)));
+}
+
+#[test]
+fn a_severe_mark_with_no_watchdog_heartbeat_holds_nothing() {
+    assert!(!crowded_with_heartbeat("no-heartbeat", "severe", None));
+}
+
+#[test]
+fn a_high_mark_whose_watchdog_looked_a_minute_ago_holds() {
+    assert!(crowded_with_heartbeat("fresh-high", "high", Some(1)));
+}
+
+#[test]
+fn a_calm_mark_with_a_fresh_heartbeat_holds_nothing() {
+    assert!(!crowded_with_heartbeat("fresh-calm", "", Some(0)));
 }
 
 #[test]

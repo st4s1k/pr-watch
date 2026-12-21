@@ -13,6 +13,7 @@ use crate::reader::doctors::LANES;
 use crate::reader::lanes::{self, stamp_at, text as said};
 use crate::reader::{holds::iso, Kept};
 use crate::standing::{self, Standing, Stop, Verdict};
+use crate::watchdog::watch::{UP, UP_FRESH};
 use jiff::{Timestamp, Zoned};
 use num_traits::ToPrimitive;
 use prw_types::statedir::StateDir;
@@ -21,6 +22,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
+use std::time::Duration;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum AgyTelemetry {
@@ -219,13 +221,16 @@ pub(crate) fn watchdog_dead(
     if !up {
         return Some("its tmux session is gone");
     }
-    let fresh = look
-        .is_some_and(|at| (now.timestamp().as_millisecond() - at.as_millisecond()) <= 10 * 60000);
+    let fresh = look.is_some_and(|at| {
+        Duration::try_from(now.timestamp().duration_since(at))
+            .ok()
+            .is_none_or(|age| age <= UP_FRESH)
+    });
     (!fresh).then_some("no look in 10 min")
 }
 
 pub(crate) fn watchdog_look_of(w: &World) -> Option<Timestamp> {
-    let modified = std::fs::metadata(w.state(".watchdog-up")).and_then(|m| m.modified());
+    let modified = std::fs::metadata(w.state(UP)).and_then(|m| m.modified());
     modified.ok().and_then(|t| Timestamp::try_from(t).ok())
 }
 

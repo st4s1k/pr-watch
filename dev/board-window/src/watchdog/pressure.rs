@@ -1,5 +1,6 @@
 use super::autoscale::{LaneInfo, PRIORITY_LANES};
 use super::state::WatchState;
+use super::watch::{UP, UP_FRESH};
 use crate::cmds::setsetting::SetSetting;
 use crate::cmds::testsweep::TestSweep;
 use crate::control::holds::ALL;
@@ -10,6 +11,7 @@ use crate::snapshot::Snapshot;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::Path;
+use std::time::SystemTime;
 
 pub const PROC_WHY: &str = "process count high";
 pub const CROWDED_WHY: &str =
@@ -97,6 +99,18 @@ pub fn held(state: &dyn WatchState) -> bool {
 
 pub fn held_in(state: &Path) -> bool {
     Level::of(&std::fs::read_to_string(state.join(LEVEL)).unwrap_or_default()) != Level::Calm
+        && looked_lately(state)
+}
+
+fn looked_lately(state: &Path) -> bool {
+    std::fs::metadata(state.join(UP))
+        .and_then(|m| m.modified())
+        .is_ok_and(|at| {
+            SystemTime::now()
+                .duration_since(at)
+                .ok()
+                .is_none_or(|age| age <= UP_FRESH)
+        })
 }
 
 pub fn wait_for_room(

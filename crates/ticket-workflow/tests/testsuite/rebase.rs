@@ -879,11 +879,11 @@ mod act_rebase_guards {
     fn a_failing_check_command_stops_the_push_and_keeps_its_last_lines() {
         let s = Sandbox::new(PRW);
         let (remote, before) = behind(&s, vec![]);
-        with_your_checkout(
-            &s,
-            &remote,
-            &json!({"auto_rebase": {"check": "echo the tests broke >&2; exit 3"}}),
-        );
+        #[cfg(windows)]
+        let check = "echo the tests broke 1>&2 & cmd /c exit 3";
+        #[cfg(not(windows))]
+        let check = "echo the tests broke >&2; exit 3";
+        with_your_checkout(&s, &remote, &json!({"auto_rebase": {"check": check}}));
         assert!(!pushed(&s, &remote, &before));
         let card = result(&s);
         assert_eq!(card["state"], "skipped", "{card}");

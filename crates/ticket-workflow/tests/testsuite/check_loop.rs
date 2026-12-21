@@ -1265,7 +1265,7 @@ mod refs {
                         file.strip_prefix(dir)
                             .unwrap()
                             .to_string_lossy()
-                            .into_owned(),
+                            .replace('\\', "/"),
                     );
                 }
             }

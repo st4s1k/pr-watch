@@ -2176,12 +2176,22 @@ mod fakes_build {
     #[test]
     fn a_sandboxs_fake_is_a_symlink_to_the_built_program() {
         let s = Sandbox::new(PRW);
-        let claude = s.bin().join("claude");
-        let kind = fs::symlink_metadata(&claude)
-            .expect("a fake claude")
-            .file_type();
-        assert!(kind.is_symlink(), "the fake claude is not a symlink");
-        assert_eq!(fs::read_link(&claude).expect("a link"), s.fake("fake-tty"));
+        #[cfg(unix)]
+        {
+            let claude = s.bin().join("claude");
+            let kind = fs::symlink_metadata(&claude)
+                .expect("a fake claude")
+                .file_type();
+            assert!(kind.is_symlink(), "the fake claude is not a symlink");
+            assert_eq!(fs::read_link(&claude).expect("a link"), s.fake("fake-tty"));
+        }
+        #[cfg(not(unix))]
+        {
+            let claude = s
+                .bin()
+                .join(format!("claude{}", std::env::consts::EXE_SUFFIX));
+            assert!(claude.is_file(), "the fake claude is missing");
+        }
     }
 }
 

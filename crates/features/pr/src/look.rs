@@ -18,10 +18,11 @@ use crate::fact::{Fact, BEFORE_FACT, CALLED_FOR};
 use crate::items::{ItemRow, DETAIL};
 use crate::jobs::Job;
 use crate::picture::{Mark, Picture, StagedFlags};
-use crate::pictureshelf::PictureShelf;
+use crate::pictureshelf::{BuiltKey, BuiltPicture, PictureShelf};
 use crate::pr::Pr;
 use crate::refusal::Refusal;
 use crate::waits::Held;
+use std::rc::Rc;
 
 const FIRST_CHECK_SECS: i64 = 30 * 60;
 
@@ -88,14 +89,46 @@ impl<'a> Look<'a> {
     }
 
     pub fn picture(&self, key: &str) -> Result<Picture, Failure> {
-        self.conn.read(|_| self.build(key, false))
+        self.conn.read(|_| self.built(key, false))
     }
 
     pub fn fresh_picture(&self, key: &str) -> Result<Picture, Failure> {
-        self.conn.read(|_| self.build(key, true))
+        self.conn.read(|_| self.built(key, true))
+    }
+
+    pub(crate) fn waiting_first_check(picture: &Picture, now: i64) -> bool {
+        let end = picture.merge_facts.head_at + FIRST_CHECK_SECS;
+        picture.mine && picture.checks.total == 0 && now < end
+    }
+
+    fn built(&self, key: &str, fresh: bool) -> Result<Picture, Failure> {
+        let built_key = BuiltKey {
+            stamp: self.conn.write_stamp(key).map_err(Failure::from)?,
+            working: self.settings.working_at(self.now),
+            auto_work: self.auto_work,
+            auto_branch: self.auto_branch,
+            review_max_lines: self.settings.review_max_lines(),
+        };
+        if !fresh {
+            if let Some(found) = self.pictures.get_built(key, built_key, self.now) {
+                return Ok((*found).clone());
+            }
+        }
+        let picture = self.build(key, fresh)?;
+        let waiting_first_check = Self::waiting_first_check(&picture, self.now);
+        self.pictures.keep_built(
+            key,
+            BuiltPicture {
+                picture: Rc::new(picture.clone()),
+                key: built_key,
+                waiting_first_check,
+            },
+        );
+        Ok(picture)
     }
 
     fn build(&self, key: &str, fresh: bool) -> Result<Picture, Failure> {
+        self.pictures.record_build();
         let stored = if fresh {
             self.pictures.fresh(self.conn, key)?
         } else {
@@ -204,10 +237,10 @@ impl<'a> Look<'a> {
     }
 
     fn first_check_until(&self, picture: &Picture) -> Result<Option<i64>, Failure> {
-        let end = picture.merge_facts.head_at + FIRST_CHECK_SECS;
-        if !picture.mine || picture.checks.total > 0 || self.now >= end {
+        if !Self::waiting_first_check(picture, self.now) {
             return Ok(None);
         }
+        let end = picture.merge_facts.head_at + FIRST_CHECK_SECS;
         let has_checks = keep::Keep::on(self.conn)
             .picture_keys(PR)?
             .iter()

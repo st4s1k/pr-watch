@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Build each pull request look once per check round
+
+- **Changed** Checks use less CPU because PR Watch now builds each pull request's full look once per round instead of rebuilding it at every step.
+  The cached look refreshes as soon as any write changes that pull request or another connection updates the database.
+
 ### Windows process checks, skill links, rebase lock owner, and PR stages label
 
 - **Fixed** On Windows, PR Watch now detects when a program or session has ended. A stuck press or finished session clears at the next check instead of waiting for a timeout.

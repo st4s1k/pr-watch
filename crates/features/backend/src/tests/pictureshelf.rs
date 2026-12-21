@@ -55,6 +55,46 @@ impl Drop for RoundBox {
     }
 }
 
+struct RoundMocks {
+    host: MockGitHost,
+    sessions: MockSessions,
+    provider: MockProvider,
+    programs: MockPrograms,
+    notifier: SilentNotifier,
+}
+
+impl RoundMocks {
+    fn new() -> Self {
+        let mut host = MockGitHost::new();
+        host.expect_login().returning(|_| Ok("me".parse().unwrap()));
+        let mut sessions = MockSessions::new();
+        sessions.expect_list().returning(Vec::new);
+        sessions.expect_start().returning(|_, _, _, _| Ok(()));
+        Self {
+            host,
+            sessions,
+            provider: MockProvider::new(),
+            programs: MockPrograms::new(),
+            notifier: SilentNotifier,
+        }
+    }
+
+    fn review_parts<'a>(&'a self, state_dir: &'a StateDir) -> ReviewParts<'a> {
+        ReviewParts {
+            state_dir,
+            sessions: &self.sessions,
+            programs: &self.programs,
+            claude: &self.provider,
+            notifier: &self.notifier,
+            host: None,
+            git: None,
+            board: None,
+            resolve_login: false,
+            include_mine: true,
+        }
+    }
+}
+
 #[test]
 fn round_over_three_open_prs_parses_each_picture_once() {
     let mut sb = RoundBox::new("three-open");
@@ -86,35 +126,80 @@ fn round_over_three_open_prs_parses_each_picture_once() {
         .unwrap();
     }
 
-    let mut host = MockGitHost::new();
-    host.expect_login().returning(|_| Ok("me".parse().unwrap()));
-    let mut sessions = MockSessions::new();
-    sessions.expect_list().returning(Vec::new);
-    sessions.expect_start().returning(|_, _, _, _| Ok(()));
-    let provider = MockProvider::new();
-    let programs = MockPrograms::new();
-    let notifier = SilentNotifier;
+    let mocks = RoundMocks::new();
 
     let mut ctx = Ctx::new(&mut sb.conn, &reg, &sb.state_dir, &settings);
     let mut found = Vec::new();
     {
         let mut round = ctx.round(&[], &[], &mut found);
         prw_fix::Held::mark(&mut round, None);
-        prw_cards::DeployRead::run(&mut round, Some(&host), Some(&host));
-        let parts = ReviewParts {
-            state_dir: &sb.state_dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &provider,
-            notifier: &notifier,
-            host: None,
-            git: None,
-            board: None,
-            resolve_login: false,
-            include_mine: true,
-        };
+        prw_cards::DeployRead::run(&mut round, Some(&mocks.host), Some(&mocks.host));
+        let parts = mocks.review_parts(&sb.state_dir);
         prw_reviews::Act::run(&mut round, &parts);
     }
 
     assert_eq!(ctx.pictures.parses(), 3);
+}
+
+#[test]
+fn round_over_three_open_prs_builds_each_look_once() {
+    let mut sb = RoundBox::new("three-open-builds");
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    prw_reviews::register(&mut reg);
+    let settings = Settings::of(&sb.state_dir);
+
+    let mut found = Vec::new();
+    for number in 1..=3 {
+        let key = format!("orders#{number}");
+        let head = format!("aaaa00{number}");
+        let pic = Picture {
+            key: key.clone(),
+            mine: true,
+            head: head.parse().ok(),
+            branch: format!("feat-{number}"),
+            base: "main".into(),
+            main: "main".into(),
+            ..Picture::default()
+        };
+        Keep::on(&sb.conn)
+            .put_picture(PR, &key, 1_000_000, &serde_json::to_string(&pic).unwrap())
+            .unwrap();
+        prw_pr::engine::PrivateHead::set(&sb.conn, &key, &head).unwrap();
+        PullRequest::first_seen(
+            &mut Ctx::new(&mut sb.conn, &reg, &sb.state_dir, &settings),
+            &key,
+            PrEvent::SeenOpen,
+            Pr::WaitsForApproval,
+        )
+        .unwrap();
+        found.push(pic);
+    }
+
+    let mocks = RoundMocks::new();
+
+    let run_round = |conn: &mut store::Db, found: &mut Vec<Picture>| -> usize {
+        let mut ctx = Ctx::new(conn, &reg, &sb.state_dir, &settings);
+        let _ = prw_pr::pictures::Pictures::of(found)
+            .apply(&mut ctx)
+            .unwrap();
+        let _ = prw_cards::Card::all_in_with(ctx.conn, &reg, &sb.state_dir, &ctx.pictures).unwrap();
+        {
+            let mut round = ctx.round(&[], &[], found);
+            prw_fix::Held::mark(&mut round, None);
+            prw_cards::DeployRead::run(&mut round, Some(&mocks.host), Some(&mocks.host));
+            let parts = mocks.review_parts(&sb.state_dir);
+            prw_reviews::Act::run(&mut round, &parts);
+            let _ = prw_reviews::Act::queued(&Ctx::of(&mut round));
+        }
+        ctx.pictures.builds()
+    };
+
+    let _ = run_round(&mut sb.conn, &mut found);
+    let _ = run_round(&mut sb.conn, &mut found);
+    let builds = run_round(&mut sb.conn, &mut found);
+    assert_eq!(
+        builds, 3,
+        "expected 3 Look::build calls for 3 PRs in a steady round, got {builds}"
+    );
 }

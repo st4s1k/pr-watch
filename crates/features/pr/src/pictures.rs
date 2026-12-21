@@ -34,12 +34,13 @@ impl<'a> Pictures<'a> {
         ctx: &mut Ctx,
         ran_at_read: &HashSet<String>,
     ) -> Result<Vec<Answer>, Failure> {
-        let mut answers = Vec::new();
+        let mut skipped = Vec::with_capacity(self.0.len());
         for picture in self.0 {
             if crate::replaced::Replaced::of(&picture.key).read_before_push(ctx, picture)? {
-                answers.push(Self::as_kept(ctx, &picture.key)?);
+                skipped.push(true);
                 continue;
             }
+            skipped.push(false);
             let facts = serde_json::to_string(picture)
                 .map_err(|why| prw_types::failure::usage(why.to_string()))?;
             keep::Keep::on(ctx.conn).put_picture(PR, &picture.key, ctx.now, &facts)?;
@@ -58,7 +59,11 @@ impl<'a> Pictures<'a> {
                 Picture::end_app_draft(ctx.conn, &picture.key, !picture.merged && !picture.closed)?;
             }
             crate::commentbefore::CommentBefore::forget_closed(ctx.conn, picture)?;
-            let has_job = ran_at_read.contains(&picture.key) || ctx.reg.is_running(&picture.key);
+        }
+        let mut answers = Vec::with_capacity(self.0.len());
+        for (picture, skip) in self.0.iter().zip(skipped) {
+            let has_job =
+                skip || ran_at_read.contains(&picture.key) || ctx.reg.is_running(&picture.key);
             answers.push(if has_job {
                 Self::as_kept(ctx, &picture.key)?
             } else {

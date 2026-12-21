@@ -4,7 +4,8 @@ use crate::tx::{NestedTx, TxInner};
 use crate::StoreError;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::fs;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
@@ -23,6 +24,20 @@ use rusqlite::{Connection, OpenFlags, Transaction, TransactionBehavior};
 static PROCESS_ROLE: OnceLock<Role> = OnceLock::new();
 static NEXT_DB_ID: AtomicU64 = AtomicU64::new(1);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WriteStamp {
+    pub data_version: i64,
+    pub global_gen: u64,
+    pub key_gen: u64,
+}
+
+#[derive(Default)]
+struct WriteClock {
+    accounted_changes: u64,
+    global_gen: u64,
+    by_key: HashMap<String, u64>,
+}
+
 pub struct Db {
     id: u64,
     conn: Connection,
@@ -31,6 +46,7 @@ pub struct Db {
     step_open: Cell<bool>,
     read_depth: Cell<usize>,
     write_depth: Cell<usize>,
+    writes: RefCell<WriteClock>,
 }
 
 struct ReadGuard<'a>(&'a Db);
@@ -259,6 +275,54 @@ impl Db {
         self.conn.path()
     }
 
+    fn sync_writes(&self, clock: &mut WriteClock) {
+        let total = self.conn.total_changes();
+        if total != clock.accounted_changes {
+            clock.accounted_changes = total;
+            clock.global_gen += 1;
+        }
+    }
+
+    pub fn write_stamp(&self, key: &str) -> SqlResult<WriteStamp> {
+        let (global_gen, key_gen) = {
+            let mut clock = self.writes.borrow_mut();
+            self.sync_writes(&mut clock);
+            (
+                clock.global_gen,
+                clock.by_key.get(key).copied().unwrap_or(0),
+            )
+        };
+        let data_version = self.rx().data_version()?;
+        Ok(WriteStamp {
+            data_version,
+            global_gen,
+            key_gen,
+        })
+    }
+
+    pub(crate) fn write_tracked<T, E: From<SqlError>>(
+        &self,
+        key: Option<&str>,
+        work: impl FnOnce(&Tx<'_>) -> Result<T, E>,
+    ) -> Result<T, E> {
+        {
+            let mut clock = self.writes.borrow_mut();
+            self.sync_writes(&mut clock);
+        }
+        let out = self.write(work);
+        if out.is_ok() {
+            let mut clock = self.writes.borrow_mut();
+            let total = self.conn.total_changes();
+            if total != clock.accounted_changes {
+                clock.accounted_changes = total;
+                if let Some(key) = key {
+                    *clock.by_key.entry(key.to_string()).or_insert(0) += 1;
+                }
+            }
+        }
+        out
+    }
+
     fn took_lock(&self) {
         self.locks.set(self.locks.get() + 1);
     }
@@ -289,6 +353,7 @@ const STATEMENT_CACHE_CAPACITY: usize = 64;
 impl From<Connection> for Db {
     fn from(conn: Connection) -> Db {
         conn.set_prepared_statement_cache_capacity(STATEMENT_CACHE_CAPACITY);
+        let accounted_changes = conn.total_changes();
         Db {
             id: NEXT_DB_ID.fetch_add(1, Ordering::Relaxed),
             conn,
@@ -297,6 +362,11 @@ impl From<Connection> for Db {
             step_open: Cell::new(false),
             read_depth: Cell::new(0),
             write_depth: Cell::new(0),
+            writes: RefCell::new(WriteClock {
+                accounted_changes,
+                global_gen: 0,
+                by_key: HashMap::new(),
+            }),
         }
     }
 }

@@ -45,7 +45,7 @@ fn note_name(kind: &str, key: &str) -> String {
 fn put_serve(tx: &Tx<'_>, name: &str, value: &str) -> Result<(), Failure> {
     tx.exec(
         "INSERT INTO serve (name, value) VALUES (?1, ?2)
-         ON CONFLICT (name) DO UPDATE SET value = excluded.value",
+         ON CONFLICT (name) DO UPDATE SET value = excluded.value WHERE serve.value != excluded.value",
         params![name, value],
     )
     .map(|_| ())
@@ -427,6 +427,26 @@ impl Keep<'_, Db> {
         self.db.write(work)
     }
 
+    fn write_for_key<T>(
+        &self,
+        key: &str,
+        work: impl FnOnce(&Tx<'_>) -> Result<T, Failure>,
+    ) -> Result<T, Failure> {
+        self.db.write_tracked(Some(key), work)
+    }
+
+    fn write_note<T>(
+        &self,
+        kind: &str,
+        key: &str,
+        work: impl FnOnce(&Tx<'_>) -> Result<T, Failure>,
+    ) -> Result<T, Failure> {
+        match pr_key_of_note(kind, key) {
+            Some(pr_key) => self.write_for_key(pr_key, work),
+            None => self.write(work),
+        }
+    }
+
     pub fn put_picture(&self, tbl: &str, key: &str, now: i64, facts: &str) -> Result<(), Failure> {
         self.write(|tx| {
             tx.exec(
@@ -459,7 +479,7 @@ impl Keep<'_, Db> {
     }
 
     pub fn put_change(&self, key: &str, why: &str, now: i64) -> Result<(), Failure> {
-        self.write(|tx| {
+        self.write_for_key(key, |tx| {
             tx.exec(
                 "INSERT INTO changes (key, why, at) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO NOTHING",
                 params![key, why, now],
@@ -470,7 +490,7 @@ impl Keep<'_, Db> {
     }
 
     pub fn clear_change(&self, key: &str) -> Result<(), Failure> {
-        self.write(|tx| {
+        self.write_for_key(key, |tx| {
             tx.exec("DELETE FROM changes WHERE key = ?1", [key])
                 .map(|_| ())
                 .map_err(broken)
@@ -478,7 +498,7 @@ impl Keep<'_, Db> {
     }
 
     pub fn put_item(&self, pr: &str, item: &str, kind: &str) -> Result<(), Failure> {
-        self.write(|tx| put_item(tx, pr, item, kind))
+        self.write_for_key(pr, |tx| put_item(tx, pr, item, kind))
     }
 
     pub fn put_names(
@@ -518,11 +538,11 @@ impl Keep<'_, Db> {
     }
 
     pub fn put_staged(&self, key: &str, staged: &Staged, now: i64) -> Result<(), Failure> {
-        self.write(|tx| put_staged(tx, key, staged, now))
+        self.write_for_key(key, |tx| put_staged(tx, key, staged, now))
     }
 
     pub fn clear_staged(&self, key: &str) -> Result<(), Failure> {
-        self.write(|tx| {
+        self.write_for_key(key, |tx| {
             tx.exec("DELETE FROM staged WHERE key = ?1", [key])
                 .map(|_| ())
                 .map_err(broken)
@@ -530,10 +550,10 @@ impl Keep<'_, Db> {
     }
 
     pub fn put_switch(&self, key: &str, name: &str, on: bool) -> Result<(), Failure> {
-        self.write(|tx| {
+        self.write_for_key(key, |tx| {
             tx.exec(
                 "INSERT INTO switches (key, name, value) VALUES (?1, ?2, ?3)
-                 ON CONFLICT (key, name) DO UPDATE SET value = excluded.value",
+                 ON CONFLICT (key, name) DO UPDATE SET value = excluded.value WHERE switches.value != excluded.value",
                 params![key, name, on],
             )
             .map_err(broken)?;
@@ -552,7 +572,8 @@ impl Keep<'_, Db> {
     }
 
     pub fn note_put(&self, kind: &str, key: &str, value: &str) -> Result<(), Failure> {
-        self.serve_put(&note_name(kind, key), value)
+        let name = note_name(kind, key);
+        self.write_note(kind, key, |tx| put_serve(tx, &name, value))
     }
 
     pub fn note_append(&self, kind: &str, prefix: &str, value: &str) -> Result<(), Failure> {
@@ -577,7 +598,7 @@ impl Keep<'_, Db> {
         value: &str,
     ) -> Result<Option<Option<String>>, Failure> {
         let name = note_name(kind, key);
-        self.write(|tx| {
+        self.write_note(kind, key, |tx| {
             let before = serve_get_rx(tx, &name)?;
             if before.as_deref() == Some(value) {
                 return Ok(None);
@@ -589,7 +610,7 @@ impl Keep<'_, Db> {
 
     pub fn note_lease(&self, kind: &str, key: &str, now: i64, lasts: i64) -> Result<bool, Failure> {
         let name = note_name(kind, key);
-        self.write(|tx| {
+        self.write_note(kind, key, |tx| {
             let held = serve_get_rx(tx, &name)?
                 .and_then(|since| since.parse::<i64>().ok())
                 .is_some_and(|since| (now - since).abs() < lasts);
@@ -602,7 +623,7 @@ impl Keep<'_, Db> {
     }
 
     pub fn note_del(&self, kind: &str, key: &str) -> Result<(), Failure> {
-        self.write(|tx| {
+        self.write_note(kind, key, |tx| {
             tx.exec("DELETE FROM serve WHERE name = ?1", [note_name(kind, key)])
                 .map(|_| ())
                 .map_err(broken)
@@ -616,6 +637,14 @@ impl Keep<'_, Db> {
                 .map_err(broken)
         })
     }
+}
+
+pub(crate) fn pr_key_of_note<'a>(kind: &str, key: &'a str) -> Option<&'a str> {
+    if matches!(kind, "wait" | "met" | "mainred") {
+        return None;
+    }
+    let head = key.split('/').next()?;
+    (head.contains('#') && !head.contains(':')).then_some(head)
 }
 
 #[cfg(test)]

@@ -2,22 +2,41 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use prw_store::check::Round;
+use prw_store::check::{AutoBranch, AutoWork, Round};
 use prw_store::keep;
-use prw_store::store::AsRx;
+use prw_store::store::{AsRx, WriteStamp};
 use prw_types::failure::{usage, Failure};
 
 use crate::engine::PR;
+use crate::look::Look;
 use crate::picture::Picture;
 
 thread_local! {
     static TOTAL_PARSES: Cell<usize> = const { Cell::new(0) };
+    static TOTAL_BUILDS: Cell<usize> = const { Cell::new(0) };
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct BuiltKey {
+    pub stamp: WriteStamp,
+    pub working: bool,
+    pub auto_work: AutoWork,
+    pub auto_branch: AutoBranch,
+    pub review_max_lines: Option<u32>,
+}
+
+pub(crate) struct BuiltPicture {
+    pub picture: Rc<Picture>,
+    pub key: BuiltKey,
+    pub waiting_first_check: bool,
 }
 
 #[derive(Default)]
 struct ShelfState {
     rows: HashMap<String, Option<Rc<Picture>>>,
+    built: HashMap<String, BuiltPicture>,
     parses: usize,
+    builds: usize,
 }
 
 #[derive(Clone, Default)]
@@ -64,14 +83,35 @@ impl PictureShelf {
     }
 
     pub fn replace(&self, key: &str, picture: Picture) {
-        self.state
-            .borrow_mut()
-            .rows
-            .insert(key.to_string(), Some(Rc::new(picture)));
+        let mut state = self.state.borrow_mut();
+        state.rows.insert(key.to_string(), Some(Rc::new(picture)));
+        state.built.remove(key);
     }
 
     pub fn forget(&self, key: &str) {
-        self.state.borrow_mut().rows.remove(key);
+        let mut state = self.state.borrow_mut();
+        state.rows.remove(key);
+        state.built.remove(key);
+    }
+
+    pub(crate) fn get_built(
+        &self,
+        key: &str,
+        built_key: BuiltKey,
+        now: i64,
+    ) -> Option<Rc<Picture>> {
+        let state = self.state.borrow();
+        let found = state.built.get(key)?;
+        if found.key == built_key
+            && found.waiting_first_check == Look::waiting_first_check(&found.picture, now)
+        {
+            return Some(Rc::clone(&found.picture));
+        }
+        None
+    }
+
+    pub(crate) fn keep_built(&self, key: &str, entry: BuiltPicture) {
+        self.state.borrow_mut().built.insert(key.to_string(), entry);
     }
 
     pub fn parses(&self) -> usize {
@@ -84,6 +124,23 @@ impl PictureShelf {
 
     pub fn reset_total_parses() {
         TOTAL_PARSES.set(0);
+    }
+
+    pub fn builds(&self) -> usize {
+        self.state.borrow().builds
+    }
+
+    pub fn total_builds() -> usize {
+        TOTAL_BUILDS.get()
+    }
+
+    pub fn reset_total_builds() {
+        TOTAL_BUILDS.set(0);
+    }
+
+    pub(crate) fn record_build(&self) {
+        self.state.borrow_mut().builds += 1;
+        TOTAL_BUILDS.set(TOTAL_BUILDS.get() + 1);
     }
 
     fn read(&self, conn: &impl AsRx, key: &str) -> Result<Option<Rc<Picture>>, Failure> {

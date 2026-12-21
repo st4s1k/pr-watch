@@ -35,7 +35,7 @@ impl<'a> Memory<'a> {
     }
 
     pub fn set(&self, key: &str, value: &str, now: i64) -> Result<(), Failure> {
-        self.conn.write(|tx| {
+        self.conn.write_tracked(None, |tx| {
             tx.exec(
                 "INSERT INTO memory (key, value, at) VALUES (?1, ?2, ?3)
                  ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at",

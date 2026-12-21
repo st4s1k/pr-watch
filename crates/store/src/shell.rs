@@ -65,7 +65,11 @@ impl Shell<'_> {
         conn: &mut Db,
         changes: &[Change],
     ) -> Result<Vec<Moved>, ShellError> {
-        let sent = match conn.write(|tx| self.apply(tx, changes)) {
+        let sent = match single_pr_key(changes) {
+            Some(pr_key) => conn.write_tracked(Some(pr_key), |tx| self.apply(tx, changes)),
+            None => conn.write(|tx| self.apply(tx, changes)),
+        };
+        let sent = match sent {
             Ok(sent) => sent,
             Err(Undo::Stale(sent)) => {
                 sent.told().or_log("stale move");
@@ -147,6 +151,32 @@ impl Shell<'_> {
             Ok(_) => Ok(MoveStep::Next(done)),
         }
     }
+}
+
+fn change_pr_key(change: &Change) -> Option<&str> {
+    match change {
+        Change::Note { kind, key, .. }
+        | Change::NoteText { kind, key, .. }
+        | Change::Clear { kind, key } => keep::pr_key_of_note(kind, key),
+        Change::PutItem { pr, .. } => Some(pr.as_str()),
+        Change::PutStaged { key, .. } => Some(key.as_str()),
+        Change::Move(one) | Change::MoveSession(one, _) => {
+            if !matches!(one.tbl, "pr" | "pass" | "item") {
+                return None;
+            }
+            let head = one.key.split('/').next()?;
+            (head.contains('#') && !head.contains(':')).then_some(head)
+        }
+    }
+}
+
+fn single_pr_key(changes: &[Change]) -> Option<&str> {
+    let first = change_pr_key(changes.first()?)?;
+    changes
+        .iter()
+        .skip(1)
+        .all(|change| change_pr_key(change) == Some(first))
+        .then_some(first)
 }
 
 #[cfg(test)]

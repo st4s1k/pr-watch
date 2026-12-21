@@ -42,7 +42,7 @@ fn seed_pr(db: &Db, key: &str, reply_id: i64, session_id: &str) {
 }
 
 #[test]
-fn fold_moves_replies_say_states_sessions_and_pr_links() {
+fn fold_moves_replies_say_states_and_sessions_and_leaves_pr_links() {
     let mut db = open_db();
     seed_pr(&db, "acme/orders#1", 7, "sess-1");
 
@@ -107,14 +107,14 @@ fn fold_moves_replies_say_states_sessions_and_pr_links() {
 
     assert_eq!(
         count("SELECT COUNT(*) FROM pr_links WHERE pr = ?1", "orders#1"),
-        1
+        0
     );
     assert_eq!(
         count(
-            "SELECT COUNT(*) FROM pr_links WHERE pr = ?1",
+            "SELECT COUNT(*) FROM pr_links WHERE pr = ?1 AND ticket = 'SHOP-1' AND story = 'SHOP-0' AND sprint = 'S1'",
             "acme/orders#1"
         ),
-        0
+        1
     );
 }
 
@@ -174,6 +174,18 @@ fn fold_into_existing_pr_keeps_waiting_replies_and_sessions() {
             "acme/orders#1"
         ),
         0
+    );
+
+    assert_eq!(
+        count("SELECT COUNT(*) FROM pr_links WHERE pr = ?1", "orders#1"),
+        0
+    );
+    assert_eq!(
+        count(
+            "SELECT COUNT(*) FROM pr_links WHERE pr = ?1 AND ticket = 'SHOP-1' AND story = 'SHOP-0' AND sprint = 'S1'",
+            "acme/orders#1"
+        ),
+        1
     );
 }
 

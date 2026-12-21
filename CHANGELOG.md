@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat you have read loses its unread mark even when the first try to say so failed
+
+- **Fixed** When the app could not note that you read a chat, the window now tries again after the chat's next read. Before, the tab and the ticket's chat icon kept their unread mark until a newer message came.
+
 ### A check asks GitHub once for the branches that name your tickets
 
 - **Changed** A check now tells from the branches it has just listed whether someone is on a waiting ticket or one at Not yours.

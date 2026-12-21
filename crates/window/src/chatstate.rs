@@ -123,7 +123,7 @@ enum Doing {
     Act(ChatAct),
     Card,
     Needed(String),
-    Seen,
+    Seen { n: i64, before: i64 },
     Clear,
     Widget(i64),
     Close(i64),
@@ -235,6 +235,7 @@ pub struct ChatState {
     next: f64,
     pressing: Vec<Pressing>,
     told: i64,
+    owed: Option<i64>,
     every: f64,
     since: Option<i64>,
     seen: Option<i64>,
@@ -271,6 +272,7 @@ impl Default for ChatState {
             next: 0.0,
             pressing: Vec::new(),
             told: 0,
+            owed: None,
             every: READ_EVERY,
             since: None,
             seen: None,
@@ -646,8 +648,13 @@ impl ChatState {
         if n <= self.told || self.id.is_none() {
             return;
         }
+        let doing = Doing::Seen {
+            n,
+            before: self.told,
+        };
         self.told = n;
-        self.post(prw, Doing::Seen, |id| ChatPress::Seen { id, n });
+        self.owed = None;
+        self.post(prw, doing, |id| ChatPress::Seen { id, n });
     }
 
     pub fn scrolled(&mut self, at_end: bool) {
@@ -673,6 +680,9 @@ impl ChatState {
     }
 
     fn loaded(&mut self, thread: Thread) {
+        if let Some(before) = self.owed.take() {
+            self.told = before;
+        }
         let last = thread.last();
         if self.since.is_none() && thread.seen.is_some_and(|seen| seen < last) {
             self.since = thread.seen;
@@ -971,13 +981,16 @@ impl ChatState {
                 self.read(prw);
                 None
             }
-            Doing::Seen => {
+            Doing::Seen { n, before } => {
                 if result.is_ok() {
                     if let Some(thread) = self.thread.as_mut() {
                         Arc::make_mut(thread).marks.unread = false;
                     }
                     Some(ChatEvent::Seen)
                 } else {
+                    if self.told == n {
+                        self.owed = Some(before);
+                    }
                     None
                 }
             }

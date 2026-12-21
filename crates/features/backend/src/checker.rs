@@ -417,7 +417,6 @@ impl Checker {
                 prw_tickets::RoundContext {
                     prefetched: jira_prefetched,
                     branches: Some(&prefetched_branches),
-                    me: Some(&round_me),
                     pictures: Some(&shelf),
                 },
             )
@@ -546,28 +545,25 @@ impl Checker {
         }
         let dispatch = tracing::dispatcher::get_default(Clone::clone);
         let (step, fetched) = std::thread::scope(|scope| {
-            let jira_task = match initial_jira {
-                Ok(()) => {
-                    let board = self.parts.board();
-                    let state_dir = &self.state_dir;
-                    let me_ref = &round_me;
-                    let updated_ref = &round_updated;
-                    let dispatch = dispatch.clone();
-                    Some(scope.spawn(move || {
-                        tracing::dispatcher::with_default(&dispatch, || {
-                            prw_tickets::Check::fetch_for_round(
-                                state_dir,
-                                kept,
-                                board,
-                                Some(me_ref),
-                                Some(updated_ref),
-                                now,
-                            )
-                        })
-                    }))
-                }
-                Err(_) => None,
-            };
+            let jira_task = initial_jira.map(|()| {
+                let board = self.parts.board();
+                let state_dir = &self.state_dir;
+                let me_ref = &round_me;
+                let updated_ref = &round_updated;
+                let dispatch = dispatch.clone();
+                scope.spawn(move || {
+                    tracing::dispatcher::with_default(&dispatch, || {
+                        prw_tickets::Check::fetch_for_round(
+                            state_dir,
+                            kept,
+                            board,
+                            Some(me_ref),
+                            Some(updated_ref),
+                            now,
+                        )
+                    })
+                })
+            });
             let step = self.read_cards_act(
                 ctx,
                 logins,
@@ -576,19 +572,17 @@ impl Checker {
                 Some(&round_updated),
                 progress,
             );
-            let fetched = match (jira_task, initial_jira) {
-                (Some(task), _) => {
-                    task.join()
-                        .unwrap_or_else(|_| prw_tickets::RoundFetch::Failed {
-                            fail: prw_core::jira::Fail::Failed {
-                                status: None,
-                                line: "Jira check panicked".into(),
-                            },
-                            seconds: 0.0,
-                        })
-                }
-                (None, Err(early)) => early,
-                (None, Ok(())) => prw_tickets::RoundFetch::Skipped("not set up"),
+            let fetched = match jira_task {
+                Ok(task) => task
+                    .join()
+                    .unwrap_or_else(|_| prw_tickets::RoundFetch::Failed {
+                        fail: prw_core::jira::Fail::Failed {
+                            status: None,
+                            line: "Jira check panicked".into(),
+                        },
+                        seconds: 0.0,
+                    }),
+                Err(early) => early,
             };
             (step, fetched)
         });

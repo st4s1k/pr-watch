@@ -72,7 +72,6 @@ pub struct Fetched {
 pub struct RoundContext<'a> {
     pub prefetched: RoundFetch,
     pub branches: Option<&'a PrefetchedBranches<'a>>,
-    pub me: Option<&'a RoundMe>,
     pub pictures: Option<&'a prw_pr::pictureshelf::PictureShelf>,
 }
 

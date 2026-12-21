@@ -77,7 +77,6 @@ fn run_as_the_app_does(
         RoundContext {
             prefetched,
             branches: None,
-            me: None,
             pictures: None,
         },
     )

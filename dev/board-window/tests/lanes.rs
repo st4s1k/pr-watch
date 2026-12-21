@@ -58,7 +58,6 @@ fn board(read: Value, high: f32) -> H {
         b.folded.insert(k.to_string());
     }
     b.folded.remove("TOOLS");
-    b.rows.insert("REFACTOR QUEUE".into(), usize::MAX);
     let mut h = Harness::builder()
         .with_size(vec2(700.0, high))
         .with_pixels_per_point(2.0)

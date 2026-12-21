@@ -268,7 +268,6 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
             actions: &[],
             menu: &[],
             act: &nothing,
-            first: 3,
         },
         rows.into(),
     );

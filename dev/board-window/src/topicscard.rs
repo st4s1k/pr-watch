@@ -151,8 +151,11 @@ impl TopicsCard {
             .unwrap_or_default();
         let minutes = b.snap.job_session("dig").map(|s| s.minutes);
         let gate = b.snap.usage.held.clone();
-        let topics_head = Head::new("PANE TOPICS", "Topics").facts(Self::heading_facts(&topics));
-        section(ui, b, true, &topics_head, |_, _| {}, Self::body);
+        let facts = Self::heading_facts(&topics);
+        if !facts.is_empty() {
+            ui.horizontal_wrapped(|ui| crate::parts::facts(ui, &facts));
+        }
+        Self::body(ui, b);
         let digs_head = Head::new("PANE DIGS", "Digs")
             .facts(crate::digscard::DigsCard::heading_facts(
                 &digs,

@@ -16,17 +16,14 @@ fn at(h: &Harness<'static, Board>, key: &str) -> Rect {
 fn the_top_is_one_column_usage_first() {
     for window in [1700.0, 800.0] {
         let h = board(window);
-        let callout = common::band_rect(&h);
         let column = ["USAGE", "RUNNERS", "NOTIFICATIONS", "ERRORS", "SESSIONS"].map(|k| at(&h, k));
         assert!(
             h.query_by_label_contains("Waiting on the side").is_none(),
             "the group is gone"
         );
         assert!(
-            column[1].min.y >= column[0].max.y
-                && callout.min.y >= column[1].max.y - 0.5
-                && column[2].min.y >= callout.max.y,
-            "at {window} the order is not Usage, Runners, the callout, Notifications"
+            column[1].min.y >= column[0].max.y && column[2].min.y >= column[1].max.y,
+            "at {window} the order is not Usage, Runners, Notifications"
         );
         for pair in column.windows(2) {
             assert!(

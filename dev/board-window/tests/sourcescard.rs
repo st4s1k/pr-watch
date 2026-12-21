@@ -434,7 +434,7 @@ fn synced_use_picker_and_auto_button_wire_set_order_pin() {
         "Auto reset button hidden when unpinned"
     );
     assert!(
-        h.query_by_label_contains("Rows on Order follow this.")
+        h.query_by_label_contains("Plan and Build rows follow this.")
             .is_some(),
         "footnote shown when unpinned"
     );
@@ -462,7 +462,7 @@ fn synced_use_picker_and_auto_button_wire_set_order_pin() {
     h.get_by_label("Strict override \u{b7} priority order saved below");
     h.get_by_label("Paused while pinned to Claude subscription.");
     assert!(
-        h.query_by_label_contains("Rows on Order follow this.")
+        h.query_by_label_contains("Plan and Build rows follow this.")
             .is_none(),
         "footnote hidden while pinned"
     );
@@ -487,7 +487,7 @@ fn synced_use_picker_and_auto_button_wire_set_order_pin() {
     h.get_by_label("Pinned \u{b7} in use");
     h.get_by_label("Paused while pinned to Claude subscription.");
     assert!(h
-        .query_by_label_contains("Rows on Order follow this.")
+        .query_by_label_contains("Plan and Build rows follow this.")
         .is_none());
 
     let palettes: [(&str, Palette); 2] =

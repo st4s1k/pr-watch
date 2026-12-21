@@ -3,7 +3,6 @@ use crate::confirm::{self, Ask};
 use crate::controls::{dot, Controls, Kind};
 use crate::gatewords::GateWords;
 use crate::nosession::NoSession;
-use crate::parts::callout;
 use crate::pausewhy;
 use crate::reader::runner::State;
 use crate::reader::shares::Shares;
@@ -159,7 +158,6 @@ pub fn body(ui: &mut Ui, b: &mut Board) {
         actions(ui, b);
     });
     now(ui, b);
-    band(ui, b);
     View::under(ui, b, "runners");
 }
 
@@ -480,16 +478,6 @@ pub(crate) fn share(shares: &Shares, lane: &str) -> Share {
                 why: None,
             }
         }
-    }
-}
-
-pub fn band(ui: &mut Ui, b: &mut Board) {
-    if crate::sources::Sources::in_use(&b.snap.settings).is_api() {
-        return;
-    }
-    if let Some(p) = &b.snap.pace_usage().held {
-        let (words, tone) = GateWords::hold(p);
-        callout(ui, tone, Icon::Pause, &words, "");
     }
 }
 

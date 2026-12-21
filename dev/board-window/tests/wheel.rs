@@ -3,7 +3,7 @@ use common::saved;
 use common::{card, settle, texts_and_dots, H};
 
 use eframe::egui::{self, vec2};
-use egui_kittest::kittest::{By, Queryable};
+use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_dev::reader::queue::QueueRow;
 use prw_dev::Board;
@@ -37,27 +37,6 @@ fn board(high: f32) -> H {
     h
 }
 
-fn range(h: &H) -> String {
-    let frame = card(h, KEY).frame;
-    texts_and_dots(h)
-        .0
-        .into_iter()
-        .find(|t| t.words.contains(" of 19") && frame.contains_rect(t.rect))
-        .map(|t| t.words)
-        .expect("the table's range")
-}
-
-fn rows(h: &H) -> Vec<String> {
-    let frame = card(h, KEY).frame;
-    let mut all: Vec<_> = texts_and_dots(h)
-        .0
-        .into_iter()
-        .filter(|t| t.words.starts_with("Row ") && frame.contains_rect(t.rect))
-        .collect();
-    all.sort_by(|a, b| a.rect.top().total_cmp(&b.rect.top()));
-    all.into_iter().map(|t| t.words).collect()
-}
-
 fn wheel(h: &mut H, notches: f32) {
     let screen = h.ctx.content_rect();
     let at = texts_and_dots(h)
@@ -81,14 +60,7 @@ fn wheel(h: &mut H, notches: f32) {
 }
 
 fn select(h: &mut H) {
-    let frame = card(h, KEY).frame;
-    let at = texts_and_dots(h)
-        .0
-        .into_iter()
-        .find(|t| t.words.contains(" of 19") && frame.contains_rect(t.rect))
-        .expect("range")
-        .rect
-        .center();
+    let at = centre_of(h, "Row 01");
     h.hover_at(at);
     h.event(egui::Event::PointerButton {
         pos: at,
@@ -127,61 +99,41 @@ fn borders(h: &H) -> usize {
     n
 }
 
-fn press(h: &mut H, name: &str) {
-    h.query_all(By::new().label(name))
-        .find(|n| card(h, KEY).frame.contains(n.rect().center()))
-        .expect("a page button")
-        .click();
-    settle(h);
-}
-
 #[test]
-fn the_wheel_moves_the_rows_a_row_at_a_time() {
-    let mut h = board(1063.0);
-    select(&mut h);
-    assert_eq!(range(&h), "1–4 of 19");
-    let top = card(&h, KEY).frame.min.y;
-    wheel(&mut h, 2.0);
-    assert_eq!(range(&h), "3–6 of 19");
-    assert_eq!(rows(&h), ["Row 03", "Row 04", "Row 05", "Row 06"]);
-    assert_eq!(card(&h, KEY).frame.min.y, top, "the board did not scroll");
-    wheel(&mut h, -1.0);
-    assert_eq!(range(&h), "2–5 of 19");
-}
-
-#[test]
-fn the_arrows_still_move_a_whole_window() {
-    let mut h = board(1063.0);
-    select(&mut h);
-    press(&mut h, "Next page");
-    assert_eq!(range(&h), "5–8 of 19");
-    wheel(&mut h, 1.0);
-    assert_eq!(range(&h), "6–9 of 19");
-    press(&mut h, "Previous page");
-    assert_eq!(range(&h), "2–5 of 19");
-}
-
-#[test]
-fn at_the_last_row_a_selected_table_keeps_the_wheel() {
-    let mut h = board(1083.0);
-    let top = card(&h, KEY).frame.min.y;
-    select(&mut h);
-    wheel(&mut h, 40.0);
-    assert_eq!(range(&h), "16–19 of 19");
-    assert_eq!(
-        card(&h, KEY).frame.min.y,
-        top,
-        "a selected table keeps the wheel, the board does not move"
-    );
-    let at_end = card(&h, KEY).frame.min.y;
-    wheel(&mut h, 10.0);
-    assert_eq!(range(&h), "16–19 of 19");
-    assert_eq!(
-        card(&h, KEY).frame.min.y,
-        at_end,
-        "a selected table keeps the wheel at its last page"
-    );
-    assert!(at_end <= top);
+fn all_queue_rows_show_with_no_pager() {
+    let mut r = saved();
+    let rows = (1..=10)
+        .map(|n| QueueRow {
+            id: format!("r{n}"),
+            title: format!("Ten row {n:02}"),
+            n,
+            ..QueueRow::default()
+        })
+        .collect();
+    common::queue(&mut r, "refactor", |q| q.rows = rows);
+    let mut b = Board::new(r);
+    for k in [
+        "RUNNERS", "JOBS", "SOURCES", "USAGE", "RELEASED", "FEATURES", "BUGS", "TESTS",
+    ] {
+        b.folded.insert(k.to_string());
+    }
+    let mut h = Harness::builder()
+        .with_size(vec2(700.0, 900.0))
+        .with_pixels_per_point(2.0)
+        .with_render_cursor(false)
+        .build_ui_state(|ui, b: &mut Board| b.ui(ui), b);
+    settle(&mut h);
+    common::tall(&mut h);
+    for n in 1..=10 {
+        assert!(
+            h.query_by_label(&format!("Ten row {n:02}")).is_some(),
+            "missing Ten row {n:02}"
+        );
+    }
+    assert!(h.query_by_label_contains("1–4 of 10").is_none());
+    assert!(h.query_by_label("Next page").is_none());
+    assert!(h.query_by_label("Previous page").is_none());
+    assert!(h.query_by_label("Rows").is_none());
 }
 
 #[test]
@@ -189,7 +141,6 @@ fn an_unselected_table_leaves_the_wheel_to_the_board() {
     let mut h = board(1003.0);
     let top = card(&h, KEY).frame.min.y;
     wheel(&mut h, 4.0);
-    assert_eq!(range(&h), "1–4 of 19");
     assert!(card(&h, KEY).frame.min.y < top, "the board did not scroll");
     assert_eq!(borders(&h), 0);
 }
@@ -268,8 +219,6 @@ fn a_table_stays_inside_its_card() {
         b.folded.insert(k.to_string());
     }
     b.later_seen.insert("REFACTOR LATER".into());
-    b.rows.insert("REFACTOR QUEUE".into(), usize::MAX);
-    b.rows.insert("REFACTOR LATER".into(), usize::MAX);
     let mut h = Harness::builder()
         .with_size(vec2(700.0, 1800.0))
         .with_pixels_per_point(2.0)
@@ -308,7 +257,7 @@ fn a_table_stays_inside_its_card() {
     common::picture(&mut h, "table-in-card", Some(frame));
 }
 
-fn board_scrolls(size: usize, select_it: bool, count: usize) -> bool {
+fn board_scrolls(select_it: bool, count: usize) -> bool {
     let mut r = saved();
     let rows = (1..=count)
         .map(|n| QueueRow {
@@ -325,7 +274,6 @@ fn board_scrolls(size: usize, select_it: bool, count: usize) -> bool {
     ] {
         b.folded.insert(k.to_string());
     }
-    b.rows.insert(KEY.into(), size);
     let mut h = Harness::builder()
         .with_size(vec2(700.0, 1003.0))
         .with_pixels_per_point(2.0)
@@ -362,16 +310,9 @@ fn board_scrolls(size: usize, select_it: bool, count: usize) -> bool {
 }
 
 #[test]
-fn a_table_of_one_page_leaves_the_wheel_to_the_board() {
-    assert!(board_scrolls(usize::MAX, true, 12), "Rows all, selected");
-    assert!(
-        board_scrolls(usize::MAX, false, 12),
-        "Rows all, not selected"
-    );
-    assert!(
-        board_scrolls(20, true, 12),
-        "fewer rows than a page, selected"
-    );
+fn a_table_leaves_the_wheel_to_the_board() {
+    assert!(board_scrolls(true, 12), "selected");
+    assert!(board_scrolls(false, 12), "not selected");
 }
 
 fn click(h: &mut H, at: egui::Pos2) {
@@ -421,17 +362,4 @@ fn a_first_click_only_selects_the_table() {
     assert!(h.state().sorts.is_empty(), "the head only selected");
     click(&mut h, head);
     assert!(!h.state().sorts.is_empty(), "then it sorts");
-
-    let mut h = board(1063.0);
-    let frame = card(&h, KEY).frame;
-    let arrow = h
-        .query_all(By::new().label("Next page"))
-        .find(|n| frame.contains(n.rect().center()))
-        .expect("arrow")
-        .rect()
-        .center();
-    click(&mut h, arrow);
-    assert_eq!(range(&h), "1–4 of 19", "the arrow only selected");
-    click(&mut h, arrow);
-    assert_eq!(range(&h), "5–8 of 19");
 }

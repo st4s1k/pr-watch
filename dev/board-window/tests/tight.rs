@@ -17,11 +17,10 @@ fn notifications_is_not_drawn_with_nothing_new_and_errors_moves_up() {
     );
     assert!(h.query_by_label("fold Notifications").is_none());
     let (sources, errors) = (card(&h, "SOURCES").frame, card(&h, "ERRORS").frame);
-    let callout = common::band_rect(&h).max.y;
     assert!(
-        errors.min.y - sources.max.y.max(callout) < 20.0,
+        errors.min.y - sources.max.y < 20.0,
         "Errors is not right under the top: {} under Sources",
-        errors.min.y - sources.max.y.max(callout)
+        errors.min.y - sources.max.y
     );
     let h = board(1400.0);
     let notes = card(&h, "NOTIFICATIONS").frame;
@@ -219,22 +218,6 @@ fn a_line_separates_the_sections() {
                 && a.x.max(b.x) >= f.right()
         });
         assert!(over, "no line over {key}");
-    }
-}
-
-#[test]
-fn the_builds_callout_is_a_flat_line_with_no_box() {
-    let h = board(1400.0);
-    let t = common::band_rect(&h);
-    let (rects, _) = painted(&h);
-    for &(r, filled, outline) in &rects {
-        assert!(
-            !((filled || outline > 0.0)
-                && r.contains_rect(t)
-                && r.width() > t.width() + 20.0
-                && r.height() < 60.0),
-            "the callout sits in a box, {r:?}"
-        );
     }
 }
 

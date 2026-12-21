@@ -264,7 +264,6 @@ impl Side {
             actions: &[],
             act: &nothing,
             menu: &[],
-            first: 3,
         };
         table(ui, b, t, rows);
         Lanes::unread_lines(ui, &all.bad);

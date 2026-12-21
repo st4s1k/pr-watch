@@ -146,7 +146,6 @@ impl CostTable {
             actions: &[],
             menu: &[],
             act: &nothing,
-            first: 4,
         };
         table(ui, b, t, table_rows);
         let history = histories

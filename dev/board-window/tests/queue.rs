@@ -1638,7 +1638,6 @@ fn queue_table_sorts_est_by_number_not_text() {
         ];
     });
     let mut b = Board::new(read);
-    b.rows.insert("FEATURES QUEUE".into(), 10);
     b.selected = Some("FEATURES QUEUE".into());
     let mut h = common::drawn_from(b, WIDE);
     let frame = common::card(&h, "FEATURES QUEUE").frame;
@@ -1706,11 +1705,10 @@ fn painted_text(
 const LONG_TITLE: &str =
     "A queue title that goes on and on so that no table column can ever hold the whole of it";
 
-fn noted(rows: Vec<QueueRow>, from: usize) -> common::H {
+fn noted(rows: Vec<QueueRow>) -> common::H {
     let mut read = saved();
     common::queue(&mut read, "queue", |q| q.rows = rows);
-    let mut b = Board::new(read);
-    b.pages.insert("FEATURES QUEUE".into(), from);
+    let b = Board::new(read);
     let mut h = common::drawn_from(b, WIDE);
     tall(&mut h);
     h
@@ -1734,7 +1732,7 @@ fn a_drawn_long_note_is_cut_with_its_whole_text_on_hover() {
         no_agent: true,
         ..waiting("noted", LONG_TITLE)
     };
-    let mut h = noted(vec![row], 0);
+    let mut h = noted(vec![row]);
     let frame = common::card(&h, "FEATURES QUEUE").frame;
     let (title, _) = painted_text(&h, LONG_TITLE, frame);
     let (drawn, cut) = painted_text(&h, note, frame);
@@ -1764,12 +1762,11 @@ fn an_after_note_keeps_its_width_and_its_click_jumps() {
         after: vec![need.into()],
         ..waiting("last", "The one that waits")
     });
-    let mut h = noted(rows, 40);
+    let mut h = noted(rows);
     let frame = common::card(&h, "FEATURES QUEUE").frame;
     let note = format!("after {need}");
     let (drawn, cut) = painted_text(&h, &note, frame);
     assert!(!cut && drawn.width() > 140.0, "note {} px", drawn.width());
-    assert!(h.query_by_label("The needed item").is_none());
     h.hover_at(drawn.center());
     h.drag_at(drawn.center());
     h.drop_at(drawn.center());

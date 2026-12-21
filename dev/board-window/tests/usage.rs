@@ -50,9 +50,10 @@ fn the_gate_is_named_as_the_terminal_board_names_its_mode() {
 }
 
 #[test]
-fn builds_go_on_time_is_said_in_the_callout_and_the_usage_card() {
-    let h = board(WIDE);
-    assert!(shows(&h, "Waits for room"), "the callout has no wait");
+fn builds_go_on_time_is_said_in_the_usage_card_when_unheld() {
+    let mut r = saved();
+    common::usage(&mut r, |u| u.held = None);
+    let h = drawn_from(Board::new(r), WIDE);
     assert!(
         shows(&h, "Next build about"),
         "Usage has no next build time"

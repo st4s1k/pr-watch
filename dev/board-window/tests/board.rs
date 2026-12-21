@@ -74,7 +74,7 @@ const SECTIONS: [&str; 11] = [
     "REFACTOR",
 ];
 
-const BUTTONS: [(&str, usize); 10] = [
+const BUTTONS: [(&str, usize); 8] = [
     ("Pause", 5),
     ("Pause runner", 4),
     ("Pause job", 1),
@@ -83,8 +83,6 @@ const BUTTONS: [(&str, usize); 10] = [
     ("Log", 2),
     ("Clean up", 1),
     ("Mark all seen", 3),
-    ("Previous page", 1),
-    ("Next page", 1),
 ];
 
 const SESSIONS_RUNNING: usize = 2;
@@ -421,8 +419,21 @@ fn a_queue_sorts_by_a_column() {
         .iter()
         .find(|x| !rows[..4].contains(x))
         .expect("a row the sort brings into view");
+    let first_row = rows
+        .iter()
+        .find(|x| x["size"].as_str() < comes_up["size"].as_str())
+        .expect("a row with smaller size");
     let mut h = board(WIDE);
-    assert!(h.query_by_label_contains(&start(comes_up)).is_none());
+    let queue_frame = card(&h, "FEATURES QUEUE").frame;
+    let y_of = |h: &Harness<'static, Board>, needle: &str| {
+        h.query_all_by_label_contains(needle)
+            .find(|n| queue_frame.contains(n.rect().center()))
+            .unwrap_or_else(|| panic!("no row matching {needle}"))
+            .rect()
+            .center()
+            .y
+    };
+    assert!(y_of(&h, &start(first_row)) < y_of(&h, &start(comes_up)));
     h.state_mut().selected = Some("FEATURES QUEUE".into());
     for _ in 0..2 {
         click_in(&mut h, "FEATURES QUEUE", "Size");
@@ -433,8 +444,8 @@ fn a_queue_sorts_by_a_column() {
         "the second click does not sort by size the other way"
     );
     assert!(
-        h.query_by_label_contains(&start(comes_up)).is_some(),
-        "the sort by size does not show its rows"
+        y_of(&h, &start(comes_up)) < y_of(&h, &start(first_row)),
+        "the sort by size does not move larger rows above smaller ones"
     );
     let queue = card(&h, "FEATURES QUEUE").frame;
     picture(&mut h, "queue-sorted", Some(queue));
@@ -665,15 +676,7 @@ fn one_look_per_kind() {
                 "{name} is {} tall, not {want} ({mode})",
                 r.height()
             );
-            if [
-                "Previous page",
-                "Next page",
-                "Dismiss",
-                "Close",
-                "Close log",
-            ]
-            .contains(&name.as_str())
-            {
+            if ["Dismiss", "Close", "Close log"].contains(&name.as_str()) {
                 assert!(
                     (r.width() - 22.0).abs() <= 0.5,
                     "{name} is not 22 wide ({mode})"
@@ -757,15 +760,6 @@ fn the_small_controls_keep_and_record() {
             .unwrap_or_else(|| panic!("no {name} button"))
             .click();
     };
-    first(&h, "Next page");
-    settle(&mut h);
-    assert!(
-        h.state()
-            .presses
-            .iter()
-            .any(|p| p.starts_with("Next page ")),
-        "Next page did not record its press"
-    );
     fold(&mut h, "Notifications");
     first(&h, "Dismiss");
     settle(&mut h);
@@ -1325,7 +1319,25 @@ fn opened_row_with_long_unbroken_path_stays_inside_table_and_border() {
 }
 
 #[test]
-fn opened_row_blocks_table_wheel_paging() {
+fn released_yesterday_shows_without_at_prefix() {
+    let mut r = saved();
+    common::flight(&mut r, "queue", |f| {
+        *f = prw_dev::reader::flight::InFlight::Released {
+            version: "v1.105.8".into(),
+            at: Some("yesterday 21:58".into()),
+        };
+    });
+    let h = common::drawn_from(Board::new(r), WIDE);
+    let flight = card(&h, "FEATURES IN FLIGHT").frame;
+    assert!(h
+        .query_all_by_label("yesterday 21:58")
+        .any(|n| flight.contains(n.rect().center())));
+    assert!(h.query_by_label_contains("at yesterday").is_none());
+}
+
+#[test]
+fn opened_row_wheel_scrolls_outer_board_and_activity_tab_change_closes_row() {
+    use prw_dev::panes::{ActivityTab, DevCard};
     use prw_dev::reader::queue::QueueRow;
 
     let mut read = saved();
@@ -1375,75 +1387,9 @@ fn opened_row_blocks_table_wheel_paging() {
         settle(&mut h);
     }
 
-    assert_eq!(
-        h.state().pages.get("REFACTOR QUEUE").copied().unwrap_or(0),
-        0,
-        "wheel paging must not flip page while a row is open"
-    );
     assert!(
         card(&h, "REFACTOR QUEUE").frame.min.y < top_before,
         "outer board must scroll when wheel is used over an open row"
-    );
-}
-
-#[test]
-fn opened_row_closes_on_page_rows_and_activity_tab_change() {
-    use prw_dev::panes::{ActivityTab, DevCard};
-
-    let mut h = board(WIDE);
-    let read = saved();
-    let title0: String = next(&read, "queue", 0)["title"]
-        .as_str()
-        .unwrap()
-        .chars()
-        .take(30)
-        .collect();
-    h.state_mut().selected = Some("FEATURES QUEUE".into());
-    settle(&mut h);
-    h.get_by_label_contains(&title0).click();
-    settle(&mut h);
-    assert!(h.state().opened.is_some());
-
-    click_in(&mut h, "FEATURES QUEUE", "Next page");
-    assert!(
-        h.state().opened.is_none(),
-        "Next page must close opened row"
-    );
-    click_in(&mut h, "FEATURES QUEUE", "Previous page");
-    assert!(
-        h.state().opened.is_none(),
-        "returning to page 1 must leave row closed"
-    );
-
-    click_in(&mut h, "FEATURES QUEUE", "Next page");
-    let title4: String = next(&read, "queue", 4)["title"]
-        .as_str()
-        .unwrap()
-        .chars()
-        .take(30)
-        .collect();
-    h.get_by_label_contains(&title4).click();
-    settle(&mut h);
-    assert!(h.state().opened.is_some());
-    click_in(&mut h, "FEATURES QUEUE", "Previous page");
-    assert!(
-        h.state().opened.is_none(),
-        "Previous page must close opened row"
-    );
-
-    h.get_by_label_contains(&title0).click();
-    settle(&mut h);
-    assert!(h.state().opened.is_some());
-    h.get_by_label("FEATURES QUEUE rows").click();
-    settle(&mut h);
-    h.query_all(By::new().label("6"))
-        .find(|n| n.accesskit_node().role() != Role::Label)
-        .expect("6 in Rows dropdown")
-        .click();
-    settle(&mut h);
-    assert!(
-        h.state().opened.is_none(),
-        "Rows dropdown change must close opened row"
     );
 
     let mut b = Board::new(saved());

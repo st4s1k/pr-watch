@@ -494,7 +494,6 @@ fn errors_rows(ui: &mut Ui, b: &mut Board, found: &Result<Errors, Error>, done: 
             }
         },
         menu: &[],
-        first: 6,
     };
     if !rows.is_empty() {
         table(ui, b, t, rows);

@@ -110,11 +110,12 @@ fn a_press_on_the_parts_row_opens_the_list() {
 }
 
 #[test]
-fn a_long_parts_list_opens_on_its_last_page() {
+fn a_long_parts_list_shows_every_row_without_a_pager() {
     let mut h = building(Some(parts(38)));
     fold(&mut h, "Part 37 of 38");
-    assert!(says(&h, "31–38 of 38"), "the page is not the last eight");
-    assert!(says(&h, "the oak leg 31") && !says(&h, "the oak leg 30"));
+    assert!(says(&h, "the oak leg 1") && says(&h, "the oak drawer"));
+    assert!(h.query_all_by_label("Next page").next().is_none());
+    assert!(h.query_all_by_label("Previous page").next().is_none());
 }
 
 #[test]
@@ -156,33 +157,6 @@ fn a_part_with_no_title_draws_an_empty_cell() {
 fn an_item_with_no_parts_has_no_caret() {
     let h = building(None);
     assert!(h.query_all_by_label_contains("fold Part").next().is_none());
-}
-
-fn hand_at(hand: u32) -> PartsRow {
-    let mut p = parts(20);
-    p.part = hand;
-    for l in &mut p.list {
-        l.mark = match l.n {
-            n if n < hand => PartMark::Done,
-            n if n == hand => PartMark::Hand,
-            _ => PartMark::ToCome,
-        };
-    }
-    p
-}
-
-#[test]
-fn the_page_follows_the_part_in_hand() {
-    let mut h = building(Some(hand_at(8)));
-    fold(&mut h, "Part 8 of 20");
-    assert!(says(&h, "1–8 of 20"));
-    h.state_mut().snap =
-        std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(&read_of(Some(hand_at(20)))));
-    settle(&mut h);
-    assert!(
-        says(&h, "13–20 of 20"),
-        "the page did not follow the part in hand"
-    );
 }
 
 fn app_building(parts: Option<PartsRow>) -> H {

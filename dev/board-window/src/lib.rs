@@ -72,7 +72,6 @@ pub mod notes;
 mod notetime;
 pub mod now;
 pub mod paceview;
-mod pages;
 pub mod panes;
 pub mod parts;
 pub mod partsheet;

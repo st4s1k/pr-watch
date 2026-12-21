@@ -5,7 +5,6 @@ use serde_json::{json, Map, Value};
 const SESSION: &str = "session high";
 const LOG_HIGH: &str = "log high";
 const FOLDS: &str = "folds";
-const ROWS: &str = "rows";
 const CHART: &str = "chart";
 const DAY: &str = "day";
 
@@ -23,11 +22,6 @@ impl BoardStore {
                 b.folded.insert(key);
             } else {
                 b.folded.remove(&key);
-            }
-        }
-        for (key, n) in object(s, ROWS) {
-            if let Some(n) = n.as_u64() {
-                b.rows.insert(key, usize::try_from(n).unwrap_or(usize::MAX));
             }
         }
         for (key, h) in object(s, LOG_HIGH) {
@@ -50,7 +44,6 @@ impl BoardStore {
             None => s.remove_string(SESSION),
         }
         s.set_string(FOLDS, json!(b.touched).to_string());
-        s.set_string(ROWS, json!(b.rows).to_string());
         s.set_string(LOG_HIGH, json!(b.log_high).to_string());
         match b.picks.get("chart") {
             Some(chart) => s.set_string(CHART, chart.clone()),

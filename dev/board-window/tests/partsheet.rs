@@ -54,7 +54,7 @@ fn exported_fns(text: &str) -> Vec<String> {
 
 #[test]
 fn every_shared_part_is_in_the_sheet() {
-    const LEFT_OUT: [&str; 14] = [
+    const LEFT_OUT: [&str; 13] = [
         "start",
         "drawn",
         "record",
@@ -65,7 +65,6 @@ fn every_shared_part_is_in_the_sheet() {
         "sized",
         "grid_least",
         "head_cell",
-        "shown",
         "hovered_row",
         "jump_to",
         "inset",

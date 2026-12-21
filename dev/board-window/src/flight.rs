@@ -17,7 +17,7 @@ use crate::reader::stagelog::Want;
 use crate::reader::stages::{Stage, StageName};
 use crate::reader::stuck;
 use crate::run::cmd;
-use crate::snapshot::{Lane, Snapshot};
+use crate::snapshot::Lane;
 use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{self, Color32, Label, RichText, Ui};
@@ -75,7 +75,7 @@ impl FlightPart {
             if let Some((words, tone, busy)) = l
                 .wait
                 .as_deref()
-                .and_then(|raw| LaneHead::wait_chip(raw, Snapshot::gate_wait(l)))
+                .and_then(|raw| LaneHead::wait_chip(raw, None))
             {
                 part_head = part_head.pill(words, tone, busy);
             }
@@ -120,9 +120,6 @@ impl FlightPart {
 
     fn lane_body(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
         let tok = theme::tokens(ui.ctx());
-        if let Some(words) = Snapshot::gate_wait(l) {
-            quiet(ui, words, tok.muted);
-        }
         if l.key == "tools" {
             let by = match &l.flight {
                 Ok(InFlight::Item(f)) if matches!(f.by, Some(By::Hand)) => "by hand",
@@ -160,7 +157,7 @@ impl FlightPart {
                         Self::lead_icon(ui, Icon::Release);
                         ui.label(RichText::new(version).font(semibold(BODY)).color(tok.text));
                         if let Some(when) = at {
-                            ui.label(RichText::new(format!("at {when}")).color(tok.faint));
+                            ui.label(RichText::new(Self::at_words(when)).color(tok.faint));
                         }
                     });
                 });
@@ -183,7 +180,7 @@ impl FlightPart {
                             let title = RichText::new(item).font(semibold(BODY)).color(tok.text);
                             ui.add(Label::new(title).wrap());
                             Self::commit_link(ui, &web, commit, commit);
-                            ui.label(RichText::new(format!("at {at}")).color(tok.faint));
+                            ui.label(RichText::new(Self::at_words(at)).color(tok.faint));
                         });
                     });
                 });
@@ -583,6 +580,21 @@ impl FlightPart {
     fn shows_building_row(building: &QueueRow, flight_item: &str) -> bool {
         !crate::reader::queue::matches_in_flight(&building.title, flight_item)
             && crate::room::plain(&building.title) != crate::room::plain(flight_item)
+    }
+
+    pub(crate) fn at_words(when: &str) -> String {
+        let b = when.as_bytes();
+        if b.len() == 5
+            && b[0].is_ascii_digit()
+            && b[1].is_ascii_digit()
+            && b[2] == b':'
+            && b[3].is_ascii_digit()
+            && b[4].is_ascii_digit()
+        {
+            format!("at {when}")
+        } else {
+            when.to_string()
+        }
     }
 
     fn progress(stages: &[Stage]) -> f32 {

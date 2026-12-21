@@ -249,7 +249,6 @@ impl Lanes {
                     actions: &[],
                     menu: &[],
                     act: &nothing,
-                    first: 4,
                 };
                 table(ui, b, t, rows);
             },
@@ -383,7 +382,6 @@ impl Lanes {
                         actions: &[(Icon::Unpark, "Unpark")],
                         menu: &[],
                         act: &|_, row| LaneCmd::unpark_command(l, row),
-                        first: 4,
                     };
                     table(ui, b, t, rows);
                 }

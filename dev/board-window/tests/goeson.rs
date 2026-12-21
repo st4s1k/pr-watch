@@ -1,7 +1,7 @@
 use crate::common;
 use common::saved;
 use common::*;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use prw_dev::reader::gateheld::GatePause;
 use prw_dev::reader::runner::State;
 use prw_dev::Board;
@@ -63,21 +63,31 @@ fn the_next_item_has_the_hover_and_no_pause_line_is_drawn() {
         h.query_all_by_label_contains("Builds pause here").count(),
         0
     );
-    assert!(
-        shows(&h, "Waits for room until 17:35"),
-        "no gate words on a next item"
+    assert_eq!(
+        h.query_all_by_label_contains("Waits for room until 17:35")
+            .filter(|n| n.accesskit_node().role() != eframe::egui::accesskit::Role::Image)
+            .count(),
+        3,
+        "one on Usage, one on App features lane head, one on App bugs lane head"
+    );
+    assert_eq!(
+        h.query_all_by_label_contains("Waits for room until 17:35")
+            .filter(|n| n.accesskit_node().role() == eframe::egui::accesskit::Role::Image)
+            .count(),
+        2,
+        "pause marks on App features and App bugs queue rows"
     );
 }
 
 #[test]
-fn the_band_and_usage_say_waits_for_room_from_the_file() {
+fn the_band_is_gone_and_usage_says_waits_for_room_from_the_file() {
     let mut r = read();
     free(&mut r);
     let h = drawn(r);
     assert_eq!(
         h.query_all_by_label("Waits for room until 17:35").count(),
-        2,
-        "the band and the Usage pill"
+        1,
+        "only the Usage pill says Waits for room when no lane is held"
     );
     assert!(!shows(&h, "Builds wait for room") && !shows(&h, "builds held"));
 }
@@ -126,11 +136,22 @@ fn the_words_are_grey_in_all_three_forms() {
 }
 
 #[test]
-fn the_usage_card_says_the_next_build_only_while_a_lane_waits() {
+fn the_usage_card_says_the_next_build_only_when_unheld_and_a_lane_waits() {
     let h = drawn(read());
-    assert!(shows(&h, "Next build about 17:"), "no next build line");
+    assert!(
+        !shows(&h, "Next build about"),
+        "Next build about must stay hidden while usage.held is Some"
+    );
+    let mut r = read();
+    common::usage(&mut r, |u| u.held = None);
+    let h = drawn(r);
+    assert!(
+        shows(&h, "Next build about 17:"),
+        "no next build line when u.held is None and a lane waits"
+    );
     assert!(!shows(&h, "their share reaches"));
     let mut r = read();
+    common::usage(&mut r, |u| u.held = None);
     for lane in ["queue", "bugs", "testfix", "tools", "refactor"] {
         runner(&mut r, lane, |x| x.paused = None);
     }
@@ -139,15 +160,29 @@ fn the_usage_card_says_the_next_build_only_while_a_lane_waits() {
     assert!(!shows(&h, "their share reaches"));
 }
 
-fn bugs_first_row(h: &H) -> bool {
-    shows(h, "Waits for room until 17:35")
+fn bugs_first_row_pause_mark(h: &H) -> bool {
+    let frame = common::card(h, "BUGS QUEUE").frame;
+    h.query_all(
+        egui_kittest::kittest::By::new()
+            .label_contains("Waits for room")
+            .role(eframe::egui::accesskit::Role::Image),
+    )
+    .any(|n| frame.contains(n.rect().center()))
 }
 
 #[test]
-fn the_held_row_says_why_in_grey_after_its_title() {
+fn the_held_row_has_its_pause_mark_without_tail_gate_words() {
+    let h = drawn(read());
     assert!(
-        bugs_first_row(&drawn(read())),
-        "no gate note on the App bugs lane's first row"
+        bugs_first_row_pause_mark(&h),
+        "no pause mark on the App bugs lane's first row"
+    );
+    let frame = common::card(&h, "BUGS QUEUE").frame;
+    assert!(
+        h.query_all_by_label_contains("Waits for room")
+            .filter(|n| n.accesskit_node().role() != eframe::egui::accesskit::Role::Image)
+            .all(|n| !frame.contains(n.rect().center())),
+        "queue row must not repeat gate words as text"
     );
     let mut r = read();
     runner(&mut r, "bugs", |x| {
@@ -159,7 +194,7 @@ fn the_held_row_says_why_in_grey_after_its_title() {
     assert!(shows(&drawn(r), "Waits for room · gate looks again 07:07"));
     let mut r = read();
     unheld(&mut r);
-    assert!(!bugs_first_row(&drawn(r)));
+    assert!(!bugs_first_row_pause_mark(&drawn(r)));
 }
 
 #[test]
@@ -173,27 +208,31 @@ fn the_maintainers_own_pause_here_shows_no_gate_note() {
         .unwrap_or_default();
     let mut r = r;
     set_here(&mut r, "bugs", &first);
-    let count = |r: Value| {
-        drawn(r)
-            .query_all_by_label_contains("Waits for room until 17:35")
-            .count()
-    };
+    let h = drawn(r);
+    let frame = common::card(&h, "BUGS QUEUE").frame;
     assert!(
-        count(r) < count(read()),
-        "the App bugs row loses its gate note"
+        h.query_all(
+            egui_kittest::kittest::By::new()
+                .label_contains("Waits for room")
+                .role(eframe::egui::accesskit::Role::Image),
+        )
+        .all(|n| !frame.contains(n.rect().center())),
+        "the App bugs row loses its gate pause mark"
     );
 }
 
 #[test]
-fn a_held_row_with_an_after_note_shows_both_joined() {
+fn a_held_row_with_an_after_note_shows_after_without_gate_tail() {
     let mut r = read();
     queue(&mut r, "bugs", |q| {
         if let Some(first) = q.rows.iter_mut().find(|x| !x.building) {
             first.after = vec!["other-lane-item".into()];
         }
     });
-    assert!(shows(
-        &drawn(r),
+    let h = drawn(r);
+    assert!(shows(&h, "after other-lane-item"));
+    assert!(!shows(
+        &h,
         "after other-lane-item · Waits for room until 17:35"
     ));
 }

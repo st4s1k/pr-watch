@@ -1,4 +1,3 @@
-use crate::gatewords::GateWords;
 use crate::parts::{fact, Fact};
 use crate::reader::holds::{At, By, Holds};
 use crate::reader::runner::{Runner, State};
@@ -132,10 +131,7 @@ impl RowState {
             State::Building => ("Building".into(), Tone::Green, true),
             State::Shipping => ("Shipping".into(), Tone::Green, false),
             State::Running => ("Running".into(), Tone::Green, false),
-            State::Paused => {
-                let (words, tone) = GateWords::hold(&runner.paused.clone().unwrap_or_default());
-                (words, tone, false)
-            }
+            State::Paused => ("Paused".into(), Tone::Muted, false),
             State::Waiting if lane == "queue" => ("Waiting for an item".into(), Tone::Muted, false),
             State::Waiting => ("Waiting".into(), Tone::Muted, false),
             State::Stopped | State::Off => (

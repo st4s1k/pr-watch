@@ -15,7 +15,6 @@ const COLUMNS: [tables::Col; 5] = [
     col("Size", Cell::Size),
     col("Part", Cell::Title),
 ];
-const PAGE: usize = 8;
 
 fn when(l: &PartLine, since: &str, next: Option<u32>) -> String {
     match l.mark {
@@ -118,21 +117,9 @@ impl PartsList<'_> {
             |_, _| {},
             |ui, b| {
                 let list = format!("{key} LIST");
-                let hand = p
-                    .list
-                    .iter()
-                    .find(|l| matches!(l.mark, PartMark::Hand | PartMark::Check))
-                    .map_or(p.part, |l| l.n) as usize;
-                let rows = tables::shown(b, &list, PAGE).min(p.list.len()).max(1);
-                let seen = format!("{list} HAND");
-                if b.pages.insert(seen, hand) != Some(hand) {
-                    b.pages
-                        .insert(list.clone(), hand.saturating_sub(1) / rows * rows);
-                }
                 let t = Table {
                     key: &list,
                     columns: &COLUMNS,
-                    first: PAGE,
                     actions: &[],
                     menu: &[],
                     act: &tables::nothing,

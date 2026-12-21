@@ -267,11 +267,6 @@ fn measures() {
         1700.0,
         1.0,
     );
-    let next = h
-        .get_all_by_label("Next page")
-        .next()
-        .map_or(Rect::NOTHING, |n| n.rect());
-    println!("Next page: {}", size(next));
     let fold = drawn(&h.ctx)
         .into_iter()
         .find(|d| d.key == "FEATURES")

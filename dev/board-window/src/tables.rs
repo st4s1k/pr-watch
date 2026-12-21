@@ -1,7 +1,6 @@
 use crate::cells::{Cells, ROW_HIGH, TWO_HIGH};
 use crate::discuss::Discuss;
 use crate::dragrow::DragRow;
-use crate::pages::{footer, Page};
 use crate::reader::items::Priority;
 use crate::reader::parts::PartMark;
 use crate::reader::partsrow::PartsRow;
@@ -124,17 +123,12 @@ pub struct Table<'a> {
     pub actions: &'a [(Icon, &'a str)],
     pub menu: &'a [(Icon, &'a str)],
     pub act: &'a dyn Fn(&str, &Row) -> Cmd,
-    pub first: usize,
 }
 
 impl Table<'_> {
     pub fn striped(ui: &mut Ui, id: impl egui::AsIdSalt) -> TableBuilder<'_> {
         TableParts::striped(ui, id)
     }
-}
-
-pub fn shown(b: &Board, key: &str, first: usize) -> usize {
-    b.rows.get(key).copied().unwrap_or(first)
 }
 
 pub fn hovered_row(ctx: &egui::Context, key: &str) -> Option<usize> {
@@ -231,9 +225,6 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
         ui.label(RichText::new("Nothing queued.").color(tok.faint));
         return;
     }
-    let n = shown(b, t.key, t.first).min(rows.len());
-    let total = rows.len();
-    let mut from = b.pages.get(t.key).copied().unwrap_or(0).min(total - n);
     let armed = b.selected.as_deref() == Some(t.key);
     let sorted_now = b.sorts.contains_key(t.key);
     let mut all = b.sorts.sorted(t.key, rows);
@@ -243,12 +234,8 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
         }
     }
     let jump = take_jump(ui.ctx(), &all);
-    if let Some(at) = jump.filter(|at| !(from..from + n).contains(at)) {
-        from = at.min(total - n);
-        b.pages.insert(t.key.into(), from);
-    }
     let paused = |r: &Row| !sorted_now && r.pause != PauseMark::None;
-    let mut faded = all.iter().take(from).any(paused);
+    let mut faded = false;
     let ctx = ui.ctx().clone();
     let (ui_room, slot) = (ui.available_width(), action_slot(&ctx, t.actions, &all));
     let widths_calc = Widths::new(&ctx, &all);
@@ -265,7 +252,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let mut now = None;
     let last = t.columns.len() - 1;
     let mut names = vec![];
-    let rows = &all[from..from + n];
+    let rows = &all;
     let sense = DragRow::sense(b, &t);
     let title_col = t.columns.iter().position(|c| c.cell == Cell::Title);
     let draw_body = |ui: &mut Ui| {
@@ -319,7 +306,6 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
             armed,
             sense,
             jump,
-            from,
             tok,
         };
         for (i, r) in rows.iter().enumerate() {
@@ -340,18 +326,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     crate::pin::note_columns(&ctx, t.key, names);
 
     TableParts::set_hovered_row(&ctx, t.key, now);
-    t.finish(
-        ui,
-        b,
-        Page {
-            from,
-            count: rows.len(),
-            total,
-        },
-        armed,
-        pos2(outer_left, outer_top),
-        ui_room,
-    );
+    t.finish(ui, b, pos2(outer_left, outer_top), ui_room);
 }
 
 struct RowDraw<'a> {
@@ -366,31 +341,13 @@ struct RowDraw<'a> {
     armed: bool,
     sense: Sense,
     jump: Option<usize>,
-    from: usize,
     tok: &'a theme::Palette,
 }
 
 impl Table<'_> {
-    fn finish(
-        &self,
-        ui: &mut Ui,
-        b: &mut Board,
-        page: Page,
-        armed: bool,
-        origin: egui::Pos2,
-        ui_room: f32,
-    ) {
-        if page.total > self.first.min(page.total) || b.rows.contains_key(self.key) {
-            footer(ui, b, self.key, page, armed);
-        }
+    fn finish(&self, ui: &mut Ui, b: &mut Board, origin: egui::Pos2, ui_room: f32) {
         let area = Rect::from_min_max(origin, pos2(origin.x + ui_room, ui.min_rect().bottom()));
-        if b.opened.as_ref().is_some_and(|(k, _)| k == self.key) {
-            Wheel::select(ui, b, self.key, area);
-        } else if let Some(first) =
-            Wheel::scroll(ui, b, self.key, area, (page.from, page.count, page.total))
-        {
-            b.pages.insert(self.key.into(), first);
-        }
+        Wheel::select(ui, b, self.key, area);
     }
 
     fn draw_row(
@@ -413,9 +370,17 @@ impl Table<'_> {
         } else {
             TWO_HIGH
         };
+        let (_, row_rect) = ui.allocate_space(vec2(d.table_w, closed));
+        let clip = ui.clip_rect().expand(ROW_HIGH * 2.0);
+        if d.rows.len() > 40
+            && !open
+            && d.jump != Some(i)
+            && (row_rect.max.y < clip.min.y || row_rect.min.y > clip.max.y)
+        {
+            return false;
+        }
         RowMenu::new_row(&ctx);
         let cells = Cells::new(r, faded);
-        let (_, row_rect) = ui.allocate_space(vec2(d.table_w, closed));
         let row_res = ui.interact(
             row_rect,
             Id::unique(("board-window-row", self.key, i)),
@@ -466,7 +431,7 @@ impl Table<'_> {
                 }
             });
         });
-        if d.jump == Some(d.from + i) {
+        if d.jump == Some(i) {
             row_res.scroll_to_me(Some(Align::Center));
         }
         let glow = lit(&ctx, &r.name);

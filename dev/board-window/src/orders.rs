@@ -75,7 +75,7 @@ impl OrdersTable {
                 ui.add(
                     Label::new(
                         RichText::new(
-                            "Rows on Order follow this. A source that is used up or off is skipped.",
+                            "Plan and Build rows follow this. A source that is used up or off is skipped.",
                         )
                         .color(t.faint),
                     )

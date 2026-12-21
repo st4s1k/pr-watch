@@ -33,8 +33,6 @@ pub struct Board {
     pub folded: HashSet<String>,
     pub touched: HashMap<String, bool>,
     pub sorts: Sorts,
-    pub rows: HashMap<String, usize>,
-    pub pages: HashMap<String, usize>,
     pub activity_tab: crate::panes::ActivityTab,
     pub selected: Option<String>,
     pub opened: Option<(String, String)>,
@@ -177,8 +175,6 @@ impl Board {
                 .collect(),
             touched: HashMap::new(),
             sorts: Sorts::default(),
-            rows: HashMap::new(),
-            pages: HashMap::new(),
             activity_tab: crate::panes::ActivityTab::default(),
             selected: None,
             opened: None,
@@ -482,7 +478,6 @@ impl Board {
                 usage::UsageCard::usage(ui, self);
                 cards::line(ui);
                 runners::runners(ui, self);
-                runners::band(ui, self);
                 Jobs::card(ui, self);
                 Sources::card(ui, self);
                 notes::notifications(ui, self);

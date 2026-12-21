@@ -103,22 +103,12 @@ impl QueueCard {
             .enumerate()
             .map(|(i, x)| {
                 let builds = Some(i) == first && yours != Some(i) && wait.is_some();
-                let gate = if builds {
-                    wait.clone().unwrap_or_default()
-                } else {
-                    String::new()
-                };
                 let count = x.parts.as_ref().map_or(String::new(), |p| p.words(false).0);
-                let note = [
-                    count,
-                    x.picture_words().to_string(),
-                    x.after_note(&next),
-                    gate,
-                ]
-                .into_iter()
-                .filter(|n| !n.is_empty())
-                .collect::<Vec<_>>()
-                .join(" · ");
+                let note = [count, x.picture_words().to_string(), x.after_note(&next)]
+                    .into_iter()
+                    .filter(|n| !n.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" · ");
                 let model = x.model.as_deref().unwrap_or("unknown").to_string();
                 let effort = x.effort.as_deref().unwrap_or("unknown").to_string();
                 let est_text = x
@@ -228,7 +218,6 @@ impl QueueCard {
                         let drawn = l.queue.rows.iter().any(|x| x.id == row.name && x.drawn);
                         LaneCmd::queue_command(l.key, what, row, drawn)
                     },
-                    first: 4,
                 };
                 table(ui, b, t, rows);
                 Lanes::unread_lines(ui, &l.queue.bad);

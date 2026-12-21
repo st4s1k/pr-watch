@@ -245,7 +245,9 @@ fn d1_side_panes_keep_right_pad() {
                         n.rect()
                     );
                 }
-                let foot = h.get_by_label_contains("Rows on Order follow this.").rect();
+                let foot = h
+                    .get_by_label_contains("Plan and Build rows follow this.")
+                    .rect();
                 assert!(foot.right() <= limit, "foot exceeds {limit}: {foot:?}");
             }
             if card == DevCard::BuildUsage {

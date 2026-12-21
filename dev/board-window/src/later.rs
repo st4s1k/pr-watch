@@ -65,7 +65,6 @@ impl LaterPart {
                         None => vec![],
                     },
                     menu: &[],
-                    first: 4,
                 };
                 if !items.is_empty() {
                     table(ui, b, t, rows);

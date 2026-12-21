@@ -22,7 +22,7 @@ impl eframe::Storage for Kept {
 }
 
 #[test]
-fn a_restored_board_shows_its_kept_folds_rows_and_chart() {
+fn a_restored_board_shows_its_kept_folds_and_chart_and_ignores_old_rows() {
     let mut s = Kept::default();
     s.set_string("folds", r#"{"ERRORS": false, "RELEASED": true}"#.into());
     s.set_string(
@@ -35,8 +35,6 @@ fn a_restored_board_shows_its_kept_folds_rows_and_chart() {
     b.restore(&s);
     assert!(!b.folded.contains("ERRORS") && b.folded.contains("RELEASED"));
     assert!(b.folded.contains("SETTINGS"), "never touched: as at first");
-    assert_eq!(b.rows.get("ERRORS"), Some(&10));
-    assert_eq!(b.rows.get("RELEASED"), Some(&usize::MAX));
     assert_eq!(b.picks.get("chart").map(String::as_str), Some("Day"));
     assert_eq!(b.day, Some(1793232000000));
     let mut h = common::drawn_from(b, WIDE);
@@ -67,7 +65,7 @@ fn bad_kept_data_leaves_the_board_as_at_first() {
     s.set_string("chart", "Month".into());
     let mut b = Board::new(saved());
     b.restore(&s);
-    assert!(b.folded.contains("SETTINGS") && b.rows.is_empty() && !b.picks.contains_key("chart"));
+    assert!(b.folded.contains("SETTINGS") && !b.picks.contains_key("chart"));
 }
 
 #[test]

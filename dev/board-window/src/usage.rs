@@ -622,7 +622,7 @@ impl UsageCard {
         let tz = TimeZone::system();
         let mode = u.gate.mode;
         let next = b.snap.next_build();
-        if !next.is_empty() {
+        if u.held.is_none() && !next.is_empty() {
             ui.label(RichText::new(format!("Next build about {next}.")).color(t.muted));
         }
         for why in ["gate.json", "mode"]

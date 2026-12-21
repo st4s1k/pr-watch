@@ -380,3 +380,47 @@ fn needs_you_long_title_never_overlaps_discuss_and_shows_one_tooltip() {
         }
     }
 }
+
+#[test]
+fn topics_pane_draws_no_inner_topics_head_and_keeps_facts_and_digs() {
+    let w = World::new("pane-head");
+    w.topic("urg", "Needs attention.", "asking (urgent)");
+    let mut b = Board::new(saved());
+    b.tools = Some(w.0.clone());
+    b.topics = Some(prw_dev::topics::open(&w.0));
+    let mut set_up = false;
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(eframe::egui::vec2(500.0, 900.0))
+        .with_pixels_per_point(2.0)
+        .allow_missing_glyphs()
+        .build_ui_state(
+            move |ui, b: &mut Board| {
+                if !set_up {
+                    prw_ui::theme::install(ui.ctx(), &prw_ui::theme::SPRING_NIGHT);
+                    prw_dev::fonts::Fonts::install(ui.ctx());
+                    set_up = true;
+                }
+                b.logic(ui.ctx());
+                prw_dev::panes::DevCard::Topics.draw(ui, b);
+            },
+            b,
+        );
+    settle(&mut h);
+    assert_eq!(
+        h.query_all_by_label("Topics").count(),
+        0,
+        "Topics pane body must not repeat Topics section head"
+    );
+    assert!(
+        h.query_by_label("fold Topics").is_none(),
+        "Topics pane body must not draw fold Topics"
+    );
+    assert!(
+        h.query_by_label("Digs").is_some(),
+        "Digs section head stays in Topics pane"
+    );
+    assert!(
+        h.query_all_by_label("Needs you").next().is_some(),
+        "Topics facts stay above the rows"
+    );
+}

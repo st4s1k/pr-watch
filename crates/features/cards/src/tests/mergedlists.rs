@@ -393,3 +393,19 @@ fn merged_row_uses_you_for_author_and_merger_when_either_is_me() {
         "{list}"
     );
 }
+
+#[test]
+fn the_lists_of_the_merged_part_alone_equal_the_lists_of_the_whole_answer() {
+    let today = line("orders", 4, "2026-11-23T10:00:00Z", "me");
+    let theirs = line("billing", 5, "2026-11-23T09:00:00Z", "sam");
+    let whole = answer(&[theirs], &[today]);
+    for repo in [None, Some("orders"), Some("billing")] {
+        assert_eq!(
+            MergedLists::of_typed(&whole["merged"], repo, now()),
+            MergedLists::window_typed(&whole, repo, now())
+        );
+    }
+    let only_orders = MergedLists::of_typed(&whole["merged"], Some("orders"), now());
+    assert!(only_orders.prs.is_none());
+    assert_eq!(only_orders.mine.map(|list| list.rows.len()), Some(1));
+}

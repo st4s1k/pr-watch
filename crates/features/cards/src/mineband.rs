@@ -18,6 +18,13 @@ impl MineBand {
         })
     }
 
+    pub fn keys(answer: &Value) -> Vec<String> {
+        list(&answer["myPrs"])
+            .iter()
+            .map(|pr| Row::of(pr).key())
+            .collect()
+    }
+
     pub fn window(answer: &Value, now: i64) -> Value {
         let mut band = Self::band(answer, now);
         let rows: Vec<Row> = list(&answer["myPrs"]).iter().map(Row::of).collect();

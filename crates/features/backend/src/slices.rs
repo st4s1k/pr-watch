@@ -10,6 +10,7 @@ use prw_answers::slices::{
 };
 use prw_answers::updates::UpdateStatus;
 use prw_cards::cover::Cover;
+use prw_cards::mineband::MineBand;
 use prw_cards::panel::Panel;
 use prw_cards::reviewband::ReviewBand;
 use prw_cards::reviewqueue::ReviewQueue;
@@ -235,6 +236,8 @@ impl Sent {
             ));
             found.timeline =
                 Self::decode_slice(&runtime.state_dir, "timeline", state["timeline"].clone());
+            found.merged_source = Some(state["merged"].clone());
+            found.mine_keys = Some(MineBand::keys(&state));
             found.status = Some(Self::status_slice(&state, &update));
         }
         found
@@ -265,3 +268,7 @@ impl Sent {
 #[cfg(test)]
 #[path = "tests/loads.rs"]
 mod loads;
+
+#[cfg(test)]
+#[path = "tests/sliceasks.rs"]
+mod sliceasks;

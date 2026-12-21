@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The window's merged lists and history read what the page already read
+
+- **Changed** The merged lists and the history no longer build the whole state again from the database. They use what the page read after the last change, so one change builds the state once instead of three times.
+
 ### A fix session stopped by PR Watch's own database error is told to go on again
 
 - **Fixed** A fix session whose `ticket-workflow` or `pr-watch` command failed on PR Watch's database is seen again. Its PR moves to Your call with that reason, and after the wait the session is told to go on.

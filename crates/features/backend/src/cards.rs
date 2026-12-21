@@ -24,6 +24,7 @@ use prw_store::power::Power;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
+use prw_types::loads::{Load, Loads};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -194,9 +195,12 @@ impl CardRoutes {
         repo: Option<&str>,
     ) -> Result<MergedAnswer, Refusal> {
         let now = clock::now();
+        let repo = repo.filter(|repo| !repo.is_empty());
+        if let Some(merged) = runtime.and_then(|rt| rt.slices.load().merged_source.clone()) {
+            return Ok(MergedLists::of_typed(&merged, repo, now));
+        }
         let (_, answer) = Self::read_state(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
-        let repo = repo.filter(|repo| !repo.is_empty());
         Ok(MergedLists::window_typed(&answer, repo, now))
     }
 
@@ -341,6 +345,7 @@ impl CardRoutes {
     ) -> Result<Value, Read> {
         let started = LastStatus::start();
         let now = clock::now();
+        Loads::note(Load::State);
         let answer = conn.read_step(|| {
             let mut answer = StateCache::get_or_build(state_dir, conn, || {
                 prw_cards::Status::of(state_dir, conn, registry)

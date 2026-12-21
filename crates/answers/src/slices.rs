@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::errors::Summary;
 use crate::look::Look;
@@ -185,6 +186,8 @@ pub struct Slices {
     pub errors: Option<ErrorsSlice>,
     pub session: Option<SessionSlice>,
     pub ui: Option<Look>,
+    pub merged_source: Option<Value>,
+    pub mine_keys: Option<Vec<String>>,
 }
 
 impl Slices {
@@ -200,6 +203,11 @@ impl Slices {
             errors: next.errors.clone().or_else(|| self.errors.clone()),
             session: next.session.clone().or_else(|| self.session.clone()),
             ui: next.ui.clone().or_else(|| self.ui.clone()),
+            merged_source: next
+                .merged_source
+                .clone()
+                .or_else(|| self.merged_source.clone()),
+            mine_keys: next.mine_keys.clone().or_else(|| self.mine_keys.clone()),
         }
     }
 }

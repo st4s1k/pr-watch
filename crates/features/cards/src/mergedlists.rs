@@ -20,8 +20,12 @@ impl MergedLists {
     }
 
     pub fn window_typed(answer: &Value, repo: Option<&str>, now: i64) -> MergedAnswer {
+        Self::of_typed(&answer["merged"], repo, now)
+    }
+
+    pub fn of_typed(merged: &Value, repo: Option<&str>, now: i64) -> MergedAnswer {
         let of = |name: &str| {
-            let rows: Vec<MergedRow> = answer["merged"][name]
+            let rows: Vec<MergedRow> = merged[name]
                 .as_array()
                 .into_iter()
                 .flatten()

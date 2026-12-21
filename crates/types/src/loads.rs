@@ -9,23 +9,26 @@ pub enum Load {
     OpenKeys,
     Live,
     PassStates,
+    State,
 }
 
 impl Load {
-    pub const ALL: [Load; 6] = [
+    pub const ALL: [Load; 7] = [
         Load::Sessions,
         Load::Config,
         Load::Changelog,
         Load::OpenKeys,
         Load::Live,
         Load::PassStates,
+        Load::State,
     ];
 }
 
 #[cfg(any(test, feature = "mocks"))]
 thread_local! {
-    static COUNTS: [Cell<usize>; 6] = const {
+    static COUNTS: [Cell<usize>; 7] = const {
         [
+            Cell::new(0),
             Cell::new(0),
             Cell::new(0),
             Cell::new(0),
@@ -57,7 +60,7 @@ impl Loads {
     }
 
     #[cfg(any(test, feature = "mocks"))]
-    pub fn counts() -> [usize; 6] {
+    pub fn counts() -> [usize; 7] {
         Load::ALL.map(Self::count)
     }
 }

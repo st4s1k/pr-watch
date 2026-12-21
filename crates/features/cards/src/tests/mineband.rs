@@ -285,3 +285,23 @@ fn needs_you_uses_singular_at_one_and_plural_at_two() {
         json!([{"count": 2, "word": "need you", "strong": true}])
     );
 }
+
+#[test]
+fn the_keys_are_the_keys_of_the_window_cards() {
+    let mut window_keys: Vec<String> = MineBand::window(&answer(), 0)["cards"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|card| card["key"].as_str().unwrap().to_string())
+        .collect();
+    window_keys.sort();
+    let mut keys = MineBand::keys(&answer());
+    keys.sort();
+    assert_eq!(keys, ["api#1", "api#2"]);
+    assert_eq!(keys, window_keys);
+}
+
+#[test]
+fn no_prs_of_mine_have_no_keys() {
+    assert_eq!(MineBand::keys(&json!({})), Vec::<String>::new());
+}

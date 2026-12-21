@@ -26,18 +26,16 @@ impl HistoryRoutes {
         open: bool,
     ) -> Result<HistoryAnswer, Refusal> {
         let now = clock::now();
-        let open_keys: HashSet<String> =
-            CardRoutes::read_state(state_dir, registry, parts, runtime)
-                .ok()
-                .map(|(_, answer)| {
-                    MineBand::window(&answer, now)["cards"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .filter_map(|card| card["key"].as_str().map(String::from))
-                        .collect()
-                })
-                .unwrap_or_default();
+        let open_keys: HashSet<String> = runtime
+            .and_then(|rt| rt.slices.load().mine_keys.clone())
+            .or_else(|| {
+                CardRoutes::read_state(state_dir, registry, parts, runtime)
+                    .ok()
+                    .map(|(_, answer)| MineBand::keys(&answer))
+            })
+            .unwrap_or_default()
+            .into_iter()
+            .collect();
         let read = if open {
             if let Some(rt) = runtime {
                 Self::read_history_live(state_dir, parts, rt, &open_keys, now)

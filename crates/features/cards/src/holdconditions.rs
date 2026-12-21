@@ -1,4 +1,3 @@
-use prw_core::config::Settings;
 use prw_pr::condition::Condition;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
@@ -8,6 +7,7 @@ use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
 use serde_json::{json, Value};
 
 pub(crate) struct HoldConditions;
@@ -84,8 +84,7 @@ impl HoldConditions {
         }
     }
 
-    pub(crate) fn link(list: &mut [Value], settings: &Settings) {
-        let watched = settings.watched();
+    pub(crate) fn link(list: &mut [Value], watched: &[Repo]) {
         let url = |pr: &mut Value| {
             let found = pr["key"].as_str().and_then(|key| {
                 let key = key.parse::<PrKey>().ok()?;

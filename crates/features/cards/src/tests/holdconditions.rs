@@ -1,8 +1,9 @@
 use super::*;
+use prw_core::config::Settings;
 
 fn linked(mut list: Vec<Value>) -> Vec<Value> {
     let settings = Settings::from(json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}));
-    HoldConditions::link(&mut list, &settings);
+    HoldConditions::link(&mut list, &settings.watched());
     list
 }
 
@@ -36,5 +37,5 @@ fn a_condition_naming_a_pr_of_an_unknown_repo_gets_no_url() {
 
 #[test]
 fn an_empty_list_stays_empty() {
-    assert!(linked(Vec::new()).is_empty());
+    assert_eq!(linked(Vec::new()), Vec::<Value>::new());
 }

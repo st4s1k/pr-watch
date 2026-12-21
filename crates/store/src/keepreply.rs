@@ -189,14 +189,16 @@ impl<'a> Replies<'a> {
     }
 
     pub fn last(&self, key: &str, thread: &str) -> Result<Option<Standing>, Failure> {
+        Ok(self.lasts(key)?.remove(thread))
+    }
+
+    pub fn lasts(&self, key: &str) -> Result<HashMap<String, Standing>, Failure> {
         Ok(self
             .all(key)?
             .into_iter()
-            .rfind(|one| one.reply.thread == thread && one.state != Say::Dropped))
-    }
-
-    pub fn lasts(&self, _key: &str) -> Result<HashMap<String, Standing>, Failure> {
-        Ok(HashMap::new())
+            .filter(|one| one.state != Say::Dropped)
+            .map(|one| (one.reply.thread.clone(), one))
+            .collect())
     }
 
     pub fn written(&self, key: &str) -> Result<Vec<Reply>, Failure> {

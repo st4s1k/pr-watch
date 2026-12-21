@@ -249,11 +249,23 @@ impl Card {
         reg: &Registry,
         shelf: &prw_pr::pictureshelf::PictureShelf,
     ) -> Result<Vec<Card>, Failure> {
+        Self::of_repos(conn, reg, shelf, |_| true)
+    }
+
+    fn of_repos(
+        conn: &Db,
+        reg: &Registry,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+        wanted: impl Fn(&str) -> bool,
+    ) -> Result<Vec<Card>, Failure> {
         let table = reg.table(PR);
         let listed = door::KeyState::list(conn, reg, Some(ITEM))?;
         let mut cards = Vec::new();
         for kept in door::KeyState::list(conn, reg, Some(PR))? {
             let (repo, number) = PrKey::parts_of(&kept.key);
+            if !wanted(repo) {
+                continue;
+            }
             let repo = repo.to_string();
             let mut pic: Picture = shelf
                 .kept(conn, &kept.key)
@@ -362,14 +374,11 @@ impl Card {
     ) -> Result<Vec<Card>, Failure> {
         #[cfg(any(test, feature = "mocks"))]
         ALL_IN_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let mut cards = Self::all_on(conn, reg, shelf)?;
         let settings = Settings::of(state_dir);
-        let watched: std::collections::HashSet<String> = settings
-            .watched()
-            .into_iter()
-            .map(|repo| repo.name.to_string())
-            .collect();
-        cards.retain(|card| watched.contains(&card.repo));
+        let watched = settings.watched();
+        let mut cards = Self::of_repos(conn, reg, shelf, |repo| {
+            watched.iter().any(|one| one.name.as_str() == repo)
+        })?;
         let auto_fix = settings.auto_fix();
         let look =
             Look::new(conn, reg, state_dir, &settings, clock::now()).with_pictures(shelf.clone());
@@ -386,7 +395,7 @@ impl Card {
             card.level_why = level.why;
             card.asking.set_groups(&settings, &card.repo);
             card.review.by_itself = Self::starts_by_itself(&settings, card.auto_review, &card.pic);
-            HoldConditions::link(&mut card.merge.conditions, &settings);
+            HoldConditions::link(&mut card.merge.conditions, &watched);
             if let Some(who) =
                 FixOwner::of(conn, auto_fix).waits_on(&card.key, card.state.id(), card.since)
             {
@@ -447,16 +456,19 @@ impl Card {
 
     fn said(conn: &Db, key: &str, threads: &[Thread], pushed: &Value) -> Result<Value, Failure> {
         let mut found = Map::new();
+        let mut lasts = None;
         for thread in threads {
             let at = format!("{key}/{}", thread.id);
             let Some(said) = keep::Keep::on(conn).note_get("said", &at)? else {
                 continue;
             };
             let (word, why) = said.split_once(": ").unwrap_or((&said, ""));
-            let reply = keep::Replies::on(conn).last(key, &thread.id)?;
-            let state = reply.as_ref().map(|last| last.state);
+            if lasts.is_none() {
+                lasts = Some(keep::Replies::on(conn).lasts(key)?);
+            }
+            let reply = lasts.as_ref().and_then(|found| found.get(&thread.id));
+            let state = reply.map(|last| last.state);
             let posted = reply
-                .as_ref()
                 .filter(|last| last.state == keep::Say::Posted)
                 .map(|last| clock::stamp(last.since));
             let carried = pushed["ids"]
@@ -465,7 +477,7 @@ impl Card {
             found.insert(
                 thread.id.clone(),
                 json!({
-                    "state": word, "why": why, "reply": reply.map(|last| last.reply.body).unwrap_or_default(), "posted": posted,
+                    "state": word, "why": why, "reply": reply.map(|last| last.reply.body.as_str()).unwrap_or_default(), "posted": posted,
                     "pushed": pushed["sha"].as_str().filter(|_| carried),
                     "unsure": state == Some(keep::Say::Unsure),
                 }),

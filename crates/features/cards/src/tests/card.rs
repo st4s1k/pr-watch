@@ -187,16 +187,16 @@ impl Seeded {
         }
     }
 
-    fn seen(&mut self, pic: Picture) {
+    fn seen(&mut self, pic: &Picture) {
         let now = clock::parse(Self::NOW).unwrap();
-        let key = pic.key.clone();
+        let key = &pic.key;
         keep::Keep::on(&self.conn)
-            .put_picture(PR, &key, now, &serde_json::to_string(&pic).unwrap())
+            .put_picture(PR, key, now, &serde_json::to_string(pic).unwrap())
             .unwrap();
         let mut ctx = prw_pr::engine::Ctx::at(&mut self.conn, &self.reg, &self.state_dir, now);
         prw_pr::request::PullRequest::first_seen(
             &mut ctx,
-            &key,
+            key,
             prw_pr::event::PrEvent::SeenDraft,
             Pr::Draft,
         )
@@ -205,7 +205,7 @@ impl Seeded {
 
     fn seen_keys(&mut self, keys: &[String]) {
         for key in keys {
-            self.seen(Picture {
+            self.seen(&Picture {
                 key: key.clone(),
                 ..Picture::default()
             });
@@ -282,7 +282,7 @@ fn each_answered_thread_shows_its_own_reply_its_post_time_and_whether_it_is_unsu
         id: id.into(),
         ..Thread::default()
     };
-    seeded.seen(Picture {
+    seeded.seen(&Picture {
         key: "orders#1".into(),
         threads: vec![thread("t1"), thread("t2"), thread("t3")],
         ..Picture::default()

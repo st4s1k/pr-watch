@@ -1,3 +1,4 @@
+use crate::cmds::files;
 use prw_core::cli::Cli;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -42,10 +43,7 @@ impl ChatProvider {
         let Ok(text) = serde_json::to_string(&self) else {
             return;
         };
-        let temp = path.with_extension("json.tmp");
-        if fs::write(&temp, format!("{text}\n")).is_ok() {
-            let _ = fs::rename(&temp, &path);
-        }
+        let _ = files::put_unique(&path, &format!("{text}\n"));
     }
 
     pub fn resolve(self, claude_has_room: bool, agy_has_room: bool) -> Cli {
@@ -62,3 +60,7 @@ impl ChatProvider {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/chatprovider.rs"]
+mod tests;

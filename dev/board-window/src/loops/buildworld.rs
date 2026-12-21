@@ -638,9 +638,9 @@ impl BuildShip for Real {
     fn mark_bugs(&self, n: usize) {
         let mark = self.ship.borrow().state(".queue-bugs-wait");
         let _ = if n > 0 {
-            fs::write(mark, format!("{n}\n"))
+            files::put_unique(&mark, &format!("{n}\n")).is_ok()
         } else {
-            fs::remove_file(mark)
+            fs::remove_file(mark).is_ok()
         };
     }
 

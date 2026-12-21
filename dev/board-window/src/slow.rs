@@ -1,4 +1,5 @@
 use crate::cmds::devhome::DevHome;
+use crate::cmds::files;
 use crate::error::IoAt;
 use crate::reader::agy::{self, AgyCatalog};
 use crate::session::masters::Masters;
@@ -120,11 +121,7 @@ pub(crate) fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String
 }
 
 pub(crate) fn keep(tools: &Path, name: &str, text: &str) {
-    let state = DevHome::of(tools).join("state");
-    let temp = state.join(format!("{name}.{}.tmp", std::process::id()));
-    if std::fs::write(&temp, text).is_ok() {
-        let _ = std::fs::rename(&temp, state.join(name));
-    }
+    let _ = files::put_unique(&DevHome::of(tools).join("state").join(name), text);
 }
 
 pub fn start(tools: &Path, calls: Calls, wake: SyncSender<()>) -> Slow {
@@ -241,3 +238,7 @@ fn start_watching(tools: &Path, calls: Calls, wake: SyncSender<()>, poll: bool) 
     });
     Slow { _watcher: watcher }
 }
+
+#[cfg(test)]
+#[path = "tests/slow.rs"]
+mod tests;

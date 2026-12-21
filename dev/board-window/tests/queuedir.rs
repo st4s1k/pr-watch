@@ -2594,3 +2594,20 @@ fn part_verbs_refuse_an_item_with_no_fold_parts() {
     assert_eq!(md(&w.q, "joined.md"), text);
     assert_eq!(git(&w.origin, &["rev-parse", "queue"]), before);
 }
+
+#[test]
+fn an_item_in_the_wrong_lane_is_fixed_by_a_whole_write() {
+    let root = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("queuedir-fix-lanes-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("tools")).unwrap();
+    let wrong = r#"{"id":"y","title":"Y.","size":"S","kind":"bug","lane":"bugs"}"#;
+    let file = root.join("tools/y.json");
+    fs::write(&file, wrong).unwrap();
+    let old = root.join("second-name");
+    fs::hard_link(&file, &old).unwrap();
+    Pairs::at(&root).fix_lanes();
+    assert_eq!(fs::read_to_string(&old).unwrap(), wrong);
+    let fixed = check(&fs::read_to_string(&file).unwrap(), "tools/y.json", "tools").unwrap();
+    assert_eq!(fixed.lane, "tools");
+}

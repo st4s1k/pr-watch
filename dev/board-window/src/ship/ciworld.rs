@@ -7,6 +7,7 @@ use super::short;
 use super::trainworld::TrainReal;
 use super::world::Real;
 use crate::cmds::devhome::DevHome;
+use crate::cmds::files;
 use crate::cmds::systemsrun::{self, Step, COPY};
 use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
@@ -304,7 +305,7 @@ impl CiWorld for RealCi<'_> {
             time: jiff::Zoned::now().strftime("%Y-%m-%d %H:%M").to_string(),
         };
         if let Ok(raw) = serde_json::to_string(&row) {
-            let _ = fs::write(&path, raw);
+            let _ = files::put_unique(&path, &raw);
         }
     }
 

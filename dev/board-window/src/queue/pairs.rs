@@ -205,7 +205,7 @@ impl Pairs {
                     };
                     json["lane"] = Value::String(lane.to_string());
                     if let Ok(fixed) = check(&json.to_string(), &rel, lane) {
-                        let _ = fs::write(self.root.join(&rel), Pairs::to_json(&fixed));
+                        let _ = Pairs::write_whole(&self.root.join(&rel), &Pairs::to_json(&fixed));
                     }
                 }
             }

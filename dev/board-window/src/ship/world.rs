@@ -1248,9 +1248,9 @@ impl ShipRelease for Real {
 
     fn keep_kind(&self, kind: &str) {
         let _ = if kind.is_empty() {
-            fs::remove_file(self.state(KIND))
+            fs::remove_file(self.state(KIND)).is_ok()
         } else {
-            fs::write(self.state(KIND), format!("{kind}\n"))
+            files::put_unique(&self.state(KIND), &format!("{kind}\n")).is_ok()
         };
     }
 

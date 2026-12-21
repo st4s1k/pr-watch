@@ -1,6 +1,7 @@
 use super::handholds::HandHolds;
 use super::pick::Pick;
 use crate::cmds::devhome::DevHome;
+use crate::cmds::files;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::queuedir;
 use crate::queue::pictures::{drawn, named, Wait, Waits};
@@ -230,7 +231,7 @@ impl LaneQueue<'_> {
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok());
         let names: Vec<&str> = all.iter().map(|item| item.name.as_str()).collect();
-        let _ = fs::write(&file, serde_json::to_string(&names).unwrap_or_default());
+        let _ = files::put_unique(&file, &serde_json::to_string(&names).unwrap_or_default());
         let Some(seen) = seen else { return vec![] };
         let stem = |name: &str| {
             name.strip_suffix(".item")

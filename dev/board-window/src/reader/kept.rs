@@ -13,6 +13,7 @@ use super::log::LogKept;
 use super::partsrow::PartsKept;
 use super::series::CachedLog;
 use super::transcripts::Places;
+use crate::cmds::files;
 
 pub(crate) type Mark = Option<(SystemTime, u64)>;
 type Shared = Arc<dyn Any + Send + Sync>;
@@ -116,9 +117,9 @@ pub(crate) fn db_mark(path: &Path) -> DbMark {
 }
 
 pub(crate) fn save(file: &Path, text: &str) -> bool {
-    let name = file
-        .file_name()
-        .map_or(String::new(), |n| n.to_string_lossy().into_owned());
-    let temp = file.with_file_name(format!("{name}.{}.tmp", std::process::id()));
-    fs::write(&temp, text).is_ok() && fs::rename(&temp, file).is_ok()
+    files::put_unique(file, text).is_ok()
 }
+
+#[cfg(test)]
+#[path = "tests/kept.rs"]
+mod tests;

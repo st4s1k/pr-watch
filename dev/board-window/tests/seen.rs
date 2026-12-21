@@ -132,3 +132,15 @@ fn the_file_keeps_the_newest_1000() {
     common::settle(&mut h);
     h.get_by_label("Released v1.0.0 at today 05:47");
 }
+
+#[test]
+fn a_mark_replaces_the_seen_file_whole() {
+    let w = World::new("seen-whole");
+    let file = w.path().join("state/.board-seen.json");
+    prw_dev::seen::Seen::read(w.path()).mark(["one".to_string()]);
+    let old = w.path().join("state/second-name");
+    std::fs::hard_link(&file, &old).unwrap();
+    prw_dev::seen::Seen::read(w.path()).mark(["two".to_string()]);
+    assert_eq!(std::fs::read_to_string(&old).unwrap(), r#"["one"]"#);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), r#"["one","two"]"#);
+}

@@ -793,3 +793,33 @@ fn a_room_check_on_a_board_that_cannot_be_read_reads_it_once_and_says_so_each_as
     assert_eq!(w.said, [line, line]);
     assert_eq!(w.asked, [pool_figures(&pools), vec![]]);
 }
+
+#[test]
+fn the_claims_are_replaced_whole() {
+    let state = state("claims-whole");
+    let claim = json!({"title": "x", "cost": 1.0, "at": NOW});
+    let file = state.join(".gate-claims.json");
+    fs::write(state.join("gate.json"), r#"{"mode": "whole"}"#).unwrap();
+    fs::write(
+        &file,
+        json!({"queue": claim, "bugs": claim, "tools": claim}).to_string(),
+    )
+    .unwrap();
+    assert!(GateAsk::ask(
+        &state,
+        "bugs",
+        &mut Fake::new(Ok(board()), false)
+    ));
+    let old = state.join("second-name");
+    fs::hard_link(&file, &old).unwrap();
+    assert!(GateAsk::ask(
+        &state,
+        "queue",
+        &mut Fake::new(Ok(board()), false)
+    ));
+    let read = |path: &Path| -> Value {
+        serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
+    };
+    assert_eq!(read(&old), json!({"queue": claim, "tools": claim}));
+    assert_eq!(read(&file), json!({"tools": claim}));
+}

@@ -1,5 +1,6 @@
 use super::cmd::LoopCmd;
 use crate::cmds::devhome::DevHome;
+use crate::cmds::files;
 use crate::reader::gaterule::{Gate, Mode};
 use crate::reader::items::Size;
 use crate::reader::queue::QueueRow;
@@ -129,7 +130,7 @@ impl GateAsk {
             Some(claim) => claims.insert(lane.to_string(), json!(claim)),
             None => claims.remove(lane),
         };
-        let _ = fs::write(state.join(CLAIMS), Value::Object(claims).to_string());
+        let _ = files::put_unique(&state.join(CLAIMS), &Value::Object(claims).to_string());
         ok
     }
 

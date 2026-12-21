@@ -136,7 +136,7 @@ impl Board {
         std::thread::spawn(move || {
             for Job { what, work, then } in waiting {
                 if let Work::WriteFile { path, seq, body } = work {
-                    seen::Seen::write_file(&path, seq, body);
+                    seen::Seen::write_file(&path, seq, &body);
                     continue;
                 }
                 let answer = match work {

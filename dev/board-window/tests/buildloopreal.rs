@@ -232,6 +232,46 @@ fn the_feature_runner_counts_the_bugs_on_origin_for_the_board() {
     assert_eq!(real_of(&w, "bugs", "").bugs_queued(), 0);
 }
 
+fn second_name(file: &Path) -> std::path::PathBuf {
+    let old = file.with_file_name("second-name");
+    fs::hard_link(file, &old).unwrap();
+    old
+}
+
+#[test]
+fn the_bugs_wait_mark_is_replaced_whole() {
+    let (w, real) = made("bugs-mark-whole", "");
+    let mark = w.q.tools.join("state/.queue-bugs-wait");
+    real.mark_bugs(2);
+    let old = second_name(&mark);
+    real.mark_bugs(3);
+    assert_eq!(fs::read_to_string(&old).unwrap(), "2\n");
+    assert_eq!(fs::read_to_string(&mark).unwrap(), "3\n");
+}
+
+#[test]
+fn the_lanes_seen_list_is_replaced_whole() {
+    let (w, real) = made("queue-seen-whole", "refactor");
+    let file = w.q.tools.join("state/queue-seen-refactor.json");
+    put(&w.q, "queued", "refactor", "one", "One.", json!({}), true);
+    real.new_items();
+    let old = second_name(&file);
+    put(&w.q, "queued", "refactor", "two", "Two.", json!({}), true);
+    real.new_items();
+    let names = |path: &Path| -> Vec<String> {
+        serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
+    };
+    let (before, after) = (names(&old), names(&file));
+    assert!(
+        before.len() == 1 && before[0].contains("one"),
+        "the second name keeps the first list: {before:?}"
+    );
+    assert!(
+        after.len() == 2 && after.iter().any(|name| name.contains("two")),
+        "the file holds the new list: {after:?}"
+    );
+}
+
 #[test]
 fn a_bug_that_needs_an_app_item_does_not_hold_the_feature_runner() {
     let (w, real) = made("bugs-need-app", "");

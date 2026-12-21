@@ -1,4 +1,5 @@
 use crate::cmds::devhome::DevHome;
+use crate::cmds::files;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -68,8 +69,8 @@ impl Seen {
         Some((file, seq, body))
     }
 
-    pub fn write_file(path: &Path, seq: u64, body: String) {
-        let _ = std::fs::write(path, body);
+    pub fn write_file(path: &Path, seq: u64, body: &str) {
+        let _ = files::put_unique(path, body);
         Self::wrote(path, seq);
     }
 
@@ -84,7 +85,7 @@ impl Seen {
 
     pub fn mark(&mut self, keys: impl IntoIterator<Item = String>) {
         if let Some((file, seq, body)) = self.stage_write(keys) {
-            let _ = std::fs::write(&file, body);
+            let _ = files::put_unique(&file, &body);
             Self::wrote(&file, seq);
         }
     }

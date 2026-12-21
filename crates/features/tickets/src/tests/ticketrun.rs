@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use mockall::predicate::{eq, function};
 use prw_core::cli::provider::MockProvider;
@@ -95,7 +96,9 @@ fn setup(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Db, Registry) 
     .unwrap();
     Read::keep(
         &mut conn,
-        &json!({"rows": [{"key": KEY, "title": "Fix it", "mine": true, "category": "indeterminate", "components": []}]}),
+        Arc::new(
+            json!({"rows": [{"key": KEY, "title": "Fix it", "mine": true, "category": "indeterminate", "components": []}]}),
+        ),
     );
     (path, dir, conn, reg)
 }
@@ -397,7 +400,9 @@ fn resume_and_rework_wire_git_fetch_pr_stop_and_rollback() {
     prw_pr::register(&mut reg);
     Read::keep(
         &mut conn,
-        &json!({"rows": [{"key": "PRJ-2124", "title": "Reworking PR", "mine": true, "category": "indeterminate", "components": []}]}),
+        Arc::new(
+            json!({"rows": [{"key": "PRJ-2124", "title": "Reworking PR", "mine": true, "category": "indeterminate", "components": []}]}),
+        ),
     );
     for (event, by) in [
         ("plan", "session:b"),
@@ -553,7 +558,9 @@ fn stopped_world(
     prw_pr::register(&mut reg);
     Read::keep(
         &mut conn,
-        &json!({"rows": [{"key": KEY, "title": "Fix it", "mine": true, "category": "indeterminate", "components": []}]}),
+        Arc::new(
+            json!({"rows": [{"key": KEY, "title": "Fix it", "mine": true, "category": "indeterminate", "components": []}]}),
+        ),
     );
     for (event, by) in words {
         Call {

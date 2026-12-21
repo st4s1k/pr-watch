@@ -4,6 +4,7 @@ use prw_pr::autofix::TAKEN;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::keep;
+use std::sync::Arc;
 
 #[test]
 fn a_taken_ticket_refuses_old_session_words_with_is_taken() {
@@ -52,13 +53,13 @@ fn a_taken_ticket_refuses_old_session_words_with_is_taken() {
 fn claiming_a_subtask_after_its_story_was_taken_allows_its_pr_words() {
     let mut world = World::new("taken-story-subtask");
     prw_store::claimed::Claims(&world.conn)
-        .keep_read(&serde_json::json!({
+        .keep_read(Arc::new(serde_json::json!({
             "rows": [
                 {"key": "STORY-1", "subtask": false},
                 {"key": "SUB-2", "subtask": true, "parent": {"key": "STORY-1"}},
                 {"key": "SUB-3", "subtask": true, "parent": {"key": "STORY-1"}}
             ]
-        }))
+        })))
         .unwrap();
 
     for (pr_key, ticket) in [("orders#206", "SUB-2"), ("orders#207", "SUB-3")] {

@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::Arc;
 
 #[test]
 fn no_empty_status_fold() {
@@ -664,7 +665,7 @@ fn groups_of_reads_only_requested_pr_tickets_and_carded_stories() {
         "sprints": false,
         "points": false
     });
-    Read::keep(&mut conn, &kept);
+    Read::keep(&mut conn, Arc::new(kept.clone()));
 
     let mut reg = prw_store::registry::Registry::default();
     crate::register(&mut reg);
@@ -767,7 +768,9 @@ fn menu_world(name: &str, rows: &[Value]) -> (std::path::PathBuf, StateDir, Db) 
     let mut conn = prw_store::store::open(&dir.db()).unwrap();
     Read::keep(
         &mut conn,
-        &json!({"site": "https://jira.example", "me": "Me", "rows": rows, "sprints": true}),
+        Arc::new(
+            json!({"site": "https://jira.example", "me": "Me", "rows": rows, "sprints": true}),
+        ),
     );
     (path, dir, conn)
 }
@@ -983,8 +986,10 @@ fn words_owed_shows_on_row_now_and_enters_waiting_for_story_and_lone_tickets() {
     ];
     Read::keep(
         &mut conn,
-        &json!({"site": "https://jira.example", "at": "2026-12-10T10:00:00Z", "me": "Me",
+        Arc::new(
+            json!({"site": "https://jira.example", "at": "2026-12-10T10:00:00Z", "me": "Me",
             "rows": rows, "sprints": true}),
+        ),
     );
 
     crate::work::Work {
@@ -1105,8 +1110,10 @@ fn answering_twenty_tickets_takes_at_most_two_read_locks() {
         .collect();
     Read::keep(
         &mut conn,
-        &json!({"site": "https://jira.example", "at": "2026-12-10T10:00:00Z", "me": "Me",
+        Arc::new(
+            json!({"site": "https://jira.example", "at": "2026-12-10T10:00:00Z", "me": "Me",
             "rows": rows, "sprints": true}),
+        ),
     );
 
     let before = conn.read_locks();

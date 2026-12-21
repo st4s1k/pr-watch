@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
@@ -58,7 +59,7 @@ impl Env {
         let mut reg = Registry::default();
         crate::register(&mut reg);
         reg.add(table_of::<Step>());
-        Read::keep(&mut conn, rows);
+        Read::keep(&mut conn, Arc::new(rows.clone()));
         Self {
             path,
             dir,

@@ -214,7 +214,7 @@ fn follow_and_answer_in_wire_need_loop_carry_and_move() {
         issue_row("PRJ-3", "In Review", "indeterminate", Some("PRJ-9")),
         issue_row("PRJ-9", "In Progress", "indeterminate", None),
     ]});
-    Read::keep(&mut conn, &read);
+    Read::keep(&mut conn, Arc::new(read.clone()));
 
     let edits = Arc::new(Mutex::new(Vec::new()));
     let edits_ref = Arc::clone(&edits);
@@ -359,7 +359,7 @@ fn a_no_code_ticket_at_moving_jira_is_moved_by_the_moves_settings() {
             ));
         }
         let read = json!({"rows": rows});
-        Read::keep(&mut conn, &read);
+        Read::keep(&mut conn, Arc::new(read.clone()));
         let kind = if parent.is_some() {
             "Sub-task"
         } else {
@@ -392,7 +392,7 @@ fn a_no_code_ticket_asks_in_words_that_name_no_pr() {
     let (state_dir, mut conn, reg) = no_code_at_moving_jira("no-code-ask", "ABC-12", "pass");
     fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
     let read = json!({"rows": [issue_row("ABC-12", "In Progress", "indeterminate", None)]});
-    Read::keep(&mut conn, &read);
+    Read::keep(&mut conn, Arc::new(read.clone()));
     let board = no_code_board("In Progress", "Story");
     let moves = Moves {
         state_dir: &state_dir,
@@ -425,7 +425,7 @@ fn a_no_code_subtask_with_a_yours_part_moves_to_hand_and_leaves_its_story_alone(
         issue_row("ABC-12", "In Progress", "indeterminate", None),
         issue_row("ABC-13", "In Progress", "indeterminate", Some("ABC-12")),
     ]});
-    Read::keep(&mut conn, &read);
+    Read::keep(&mut conn, Arc::new(read.clone()));
 
     let mut board = no_code_board("In Progress", "Sub-task");
     board
@@ -470,7 +470,7 @@ fn pressing_done_on_a_no_code_ticket_at_done_moves_it_out_of_pending() {
         issue_row("ABC-12", "In Progress", "indeterminate", None),
         issue_row("ABC-13", "In Progress", "indeterminate", Some("ABC-12")),
     ]});
-    Read::keep(&mut conn, &initial);
+    Read::keep(&mut conn, Arc::new(initial.clone()));
     let mut first = no_code_board("In Progress", "Sub-task");
     first
         .expect_move_ticket()
@@ -497,7 +497,7 @@ fn pressing_done_on_a_no_code_ticket_at_done_moves_it_out_of_pending() {
         issue_row("ABC-12", "In Progress", "indeterminate", None),
         issue_row("ABC-13", "Pending", "indeterminate", Some("ABC-12")),
     ]});
-    Read::keep(&mut conn, &pending);
+    Read::keep(&mut conn, Arc::new(pending.clone()));
     let mut second = no_code_board("Pending", "Sub-task");
     second
         .expect_move_ticket()
@@ -522,7 +522,7 @@ fn pressing_done_on_a_no_code_ticket_at_done_moves_it_out_of_pending() {
 
     let (state_dir, mut conn, reg) = no_code_at_moving_jira("press-done-lone", "ABC-12", "yours");
     let initial = json!({"rows": [issue_row("ABC-12", "In Progress", "indeterminate", None)]});
-    Read::keep(&mut conn, &initial);
+    Read::keep(&mut conn, Arc::new(initial.clone()));
     let mut first = no_code_board("In Progress", "Story");
     first
         .expect_move_ticket()
@@ -546,7 +546,7 @@ fn pressing_done_on_a_no_code_ticket_at_done_moves_it_out_of_pending() {
     crate::steps::Steps::tick(&conn, "ABC-12", "Sign the form", true).unwrap();
     crate::steps::Steps::press_done(&state_dir, &conn, "ABC-12").unwrap();
     let pending = json!({"rows": [issue_row("ABC-12", "Pending", "indeterminate", None)]});
-    Read::keep(&mut conn, &pending);
+    Read::keep(&mut conn, Arc::new(pending.clone()));
     let mut second = no_code_board("Pending", "Story");
     second
         .expect_move_ticket()

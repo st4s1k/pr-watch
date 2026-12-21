@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::Arc;
 
 fn pr(repo: &str, merged: bool, closed: bool) -> Pr {
     Pr {
@@ -434,7 +435,7 @@ mod parses_per_pass {
             "family": [],
             "sprints": true,
         });
-        Read::keep(&mut world.conn, &data);
+        Read::keep(&mut world.conn, Arc::new(data.clone()));
         let board = board();
         let keys: Vec<String> = world
             .rows

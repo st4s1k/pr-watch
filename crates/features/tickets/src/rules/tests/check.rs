@@ -85,7 +85,7 @@ fn is_young_requires_under_60_seconds_and_no_failed_at() {
 
 #[test]
 fn fetch_apply_maps_ok_to_keep_and_err_to_failed() {
-    let ok = Ok(json!({"rows": []}));
+    let ok = Ok(std::sync::Arc::new(json!({"rows": []})));
     assert!(matches!(
         FetchApply::decide(&ok),
         ApplyOutcome::KeepAndClose(_)
@@ -155,7 +155,7 @@ fn is_young_returns_true_at_zero_elapsed() {
 
 #[test]
 fn step_record_formats_ok_duration_note() {
-    let ok = Ok(json!({"rows": []}));
+    let ok = Ok(std::sync::Arc::new(json!({"rows": []})));
     assert!(matches!(
         FetchApply::decide(&ok),
         ApplyOutcome::KeepAndClose(_)

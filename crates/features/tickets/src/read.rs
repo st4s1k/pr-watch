@@ -407,7 +407,7 @@ impl Read {
             .unwrap_or_else(Self::empty)
     }
 
-    pub fn keep(conn: &mut Db, read: &Value) {
+    pub fn keep(conn: &mut Db, read: Arc<Value>) {
         prw_store::claimed::Claims(conn)
             .keep_read(read)
             .or_log("ticket read");

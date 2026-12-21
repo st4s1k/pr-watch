@@ -5,6 +5,7 @@ use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::store;
 use serde_json::json;
+use std::sync::Arc;
 
 use super::*;
 
@@ -64,7 +65,10 @@ fn pick_repo_uses_reads_for_sibling_code_changes_and_branches_for_code_search() 
     let sibling =
         json!({"key": "PRJ-2", "title": "Sib", "components": [], "parent": {"key": "PRJ-1"}});
     let sub = json!({"key": "PRJ-3", "title": "Fix PaymentGateway", "components": [], "parent": {"key": "PRJ-1"}});
-    Read::keep(&mut conn, &json!({"rows": [story, sibling, sub.clone()]}));
+    Read::keep(
+        &mut conn,
+        Arc::new(json!({"rows": [story, sibling, sub.clone()]})),
+    );
     let merged = Picture {
         mine: true,
         ticket: "PRJ-2".parse().ok(),

@@ -547,7 +547,14 @@ fn follow_all_reads_live_sessions_once_for_multiple_done_tickets() {
         },
         |check| {
             prw_types::loads::Loads::reset();
-            check.follow_all(&reg, &mut conn, &board, &data, None, &shelf);
+            check.follow_all(
+                &reg,
+                &mut conn,
+                &board,
+                &Arc::new(data.clone()),
+                None,
+                &shelf,
+            );
             let reads_4 = prw_types::loads::Loads::count(prw_types::loads::Load::Live);
 
             assert_eq!(Others::questions(&conn, &["KIT-11"]).len(), 0);
@@ -567,7 +574,14 @@ fn follow_all_reads_live_sessions_once_for_multiple_done_tickets() {
                 ]
             });
             prw_types::loads::Loads::reset();
-            check.follow_all(&reg, &mut conn, &board, &more_data, None, &shelf);
+            check.follow_all(
+                &reg,
+                &mut conn,
+                &board,
+                &Arc::new(more_data.clone()),
+                None,
+                &shelf,
+            );
             let reads_7 = prw_types::loads::Loads::count(prw_types::loads::Load::Live);
 
             assert_eq!(reads_7, reads_4);
@@ -575,5 +589,78 @@ fn follow_all_reads_live_sessions_once_for_multiple_done_tickets() {
     );
 
     drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_check_round_reads_its_own_kept_tickets_read_without_parsing_it() {
+    let dir = std::env::temp_dir().join(format!("prw-check-no-parse-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    std::fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    crate::register(&mut reg);
+    let now = 1_762_074_000;
+    let issues: Vec<Ticket> = (1..=3u64)
+        .map(|story| Ticket {
+            summary: format!("Story {story}"),
+            status: TicketStatus {
+                name: "In Progress".into(),
+                category: "indeterminate".into(),
+            },
+            issue_type: IssueType {
+                name: "Story".into(),
+                subtask: false,
+            },
+            assignee: Some(Person {
+                account_id: "me".parse().ok(),
+                display_name: "Me".into(),
+                ..Person::default()
+            }),
+            ..Ticket::stub(format!("PRJ-{}", 100 + story).parse().unwrap())
+        })
+        .collect();
+    let mut board = mock_board();
+    board.expect_check_login().returning(|| Ok(()));
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board.expect_all_statuses().returning(|| Ok(Vec::new()));
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me".parse().ok(),
+            display_name: "Me".into(),
+            ..Person::default()
+        })
+    });
+    board.expect_my_tickets().returning(move |_| {
+        Ok(TicketList {
+            tickets: issues.clone(),
+            ..TicketList::default()
+        })
+    });
+    board.expect_comments().returning(|_| Ok(Vec::new()));
+    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+    board
+        .expect_descriptions()
+        .returning(|_| Ok(std::collections::HashMap::new()));
+
+    crate::read::reset_kept_parses();
+    let step = with_check_sessions(
+        &state_dir,
+        now,
+        |sessions| {
+            sessions.expect_list().returning(Vec::new);
+        },
+        |check| check.run(&reg, &mut conn, &board),
+    );
+
+    assert_eq!(step.state, "done");
+    assert_eq!(step.summary, "3 tickets");
+    assert_eq!(Read::kept(&conn)["rows"].as_array().map(Vec::len), Some(3));
+    assert_eq!(crate::read::kept_parses(), 0);
     let _ = std::fs::remove_dir_all(&dir);
 }

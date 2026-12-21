@@ -65,7 +65,7 @@ pub enum RoundFetch {
 
 pub struct Fetched {
     statuses: Option<Value>,
-    result: Result<Value, Fail>,
+    result: Result<Arc<Value>, Fail>,
     began: Instant,
 }
 
@@ -106,7 +106,7 @@ impl Check<'_> {
             stamp: &stamp,
             seconds,
         };
-        Read::keep(conn, &failed.updated_kept());
+        Read::keep(conn, Arc::new(failed.updated_kept()));
         if let Some(action) = failed.report_action() {
             action.report(state_dir);
         }
@@ -160,7 +160,7 @@ impl Check<'_> {
         conn: &mut Db,
         board: &dyn TicketBoard,
         me: Option<&RoundMe>,
-    ) -> Result<(Value, f64), JiraStep> {
+    ) -> Result<(Arc<Value>, f64), JiraStep> {
         let began = clock::begin();
         if let Err(fail) = board.check_login() {
             return Err(match LoginCheck::skip_reason(&fail) {
@@ -177,7 +177,7 @@ impl Check<'_> {
         .entered();
         let testing = Testing::read(self.run.state_dir, conn, board);
         match Read::fetch_with(board, Read::kept(conn), self.now, &testing, me) {
-            Ok(data) => Ok((data, clock::elapsed(began))),
+            Ok(data) => Ok((Arc::new(data), clock::elapsed(began))),
             Err(fail) => Err(self.failed_read(conn, &fail, began)),
         }
     }
@@ -205,7 +205,7 @@ impl Check<'_> {
                     Testing::keep(conn, &put);
                 }
                 match result {
-                    Ok(data) => (data, seconds),
+                    Ok(data) => (Arc::new(data), seconds),
                     Err(fail) => return self.failed_read_after(conn, &fail, seconds),
                 }
             }
@@ -236,7 +236,7 @@ impl Check<'_> {
         reg: &Registry,
         conn: &mut Db,
         board: &dyn TicketBoard,
-        data: &Value,
+        read: &Arc<Value>,
         branches_prefetched: Option<&PrefetchedBranches<'_>>,
         shelf: &prw_pr::pictureshelf::PictureShelf,
     ) -> Vec<String> {
@@ -259,7 +259,8 @@ impl Check<'_> {
             part = "jira_follow"
         )
         .entered();
-        Read::keep(conn, data);
+        Read::keep(conn, Arc::clone(read));
+        let data: &Value = read;
         Worked::of(state_dir).pay(conn, board);
         Columns::follow(state_dir, conn, board, data, now);
         Keys { state_dir, conn }.renew(data);
@@ -414,7 +415,7 @@ impl Check<'_> {
         }
         let (testing, statuses) =
             Testing::fetch(self.run.state_dir, &kept.statuses, board, self.now);
-        let result = Read::fetch(board, kept.tickets, self.now, &testing);
+        let result = Read::fetch(board, kept.tickets, self.now, &testing).map(Arc::new);
         Some(Fetched {
             statuses,
             result,
@@ -432,7 +433,7 @@ impl Check<'_> {
         }
         match FetchApply::decide(&fetched.result) {
             ApplyOutcome::KeepAndClose(data) => {
-                Read::keep(conn, data);
+                Read::keep(conn, Arc::clone(data));
                 Others::close_done(state_dir, conn, data);
             }
             ApplyOutcome::Failed(fail) => {

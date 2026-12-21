@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use prw_core::jira::Fail;
 use prw_pr::check::JiraStep;
 use serde_json::Value;
@@ -64,14 +66,14 @@ impl TicketAge {
 }
 
 pub enum ApplyOutcome<'a> {
-    KeepAndClose(&'a Value),
+    KeepAndClose(&'a Arc<Value>),
     Failed(&'a Fail),
 }
 
 pub struct FetchApply;
 
 impl FetchApply {
-    pub fn decide(result: &Result<Value, Fail>) -> ApplyOutcome<'_> {
+    pub fn decide(result: &Result<Arc<Value>, Fail>) -> ApplyOutcome<'_> {
         match result {
             Ok(data) => ApplyOutcome::KeepAndClose(data),
             Err(fail) => ApplyOutcome::Failed(fail),

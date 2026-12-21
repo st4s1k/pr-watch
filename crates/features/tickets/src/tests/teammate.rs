@@ -1,5 +1,6 @@
 use std::fs;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Arc;
 
 use prw_core::cli::provider::MockProvider;
 use prw_core::jira::ticket::{Person, Ticket, TicketStatus};
@@ -158,7 +159,7 @@ fn open_teammate_subtask_shows_wait_on_card_and_row() {
             "PRJ-12", "PRJ-10", "Alex Doe", false, "Open", "new",
         )],
     );
-    Read::keep(&mut conn, &data);
+    Read::keep(&mut conn, Arc::new(data.clone()));
     put_step(&mut conn, &reg, "PRJ-10", Step::Done);
 
     let plan = Plan::of(&dir, "PRJ-10");
@@ -207,7 +208,7 @@ fn open_teammate_subtask_wins_over_not_yours() {
             "PRJ-12", "PRJ-10", "Alex Doe", false, "Open", "new",
         )],
     );
-    Read::keep(&mut conn, &data);
+    Read::keep(&mut conn, Arc::new(data.clone()));
     put_step(&mut conn, &reg, "PRJ-10", Step::NotYours);
 
     let plan = Plan::of(&dir, "PRJ-10");
@@ -252,7 +253,7 @@ fn closing_teammate_subtask_moves_ticket_on_and_clears_wait() {
             "PRJ-12", "PRJ-10", "Alex Doe", false, "Open", "new",
         )],
     );
-    Read::keep(&mut conn, &open_data);
+    Read::keep(&mut conn, Arc::new(open_data.clone()));
     put_step(&mut conn, &reg, "PRJ-10", Step::Waits);
 
     let sessions = MockSessions::new();
@@ -290,7 +291,7 @@ fn closing_teammate_subtask_moves_ticket_on_and_clears_wait() {
                 "done",
             )],
         );
-        Read::keep(&mut conn, &closed_data);
+        Read::keep(&mut conn, Arc::new(closed_data.clone()));
         assert_eq!(TeammateWait::of(&conn, "PRJ-10"), None);
         assert!(Wait::of(&dir, &conn, None, &closed_data, "PRJ-10", 201).is_none());
     }
@@ -301,7 +302,7 @@ fn closing_teammate_subtask_moves_ticket_on_and_clears_wait() {
             "PRJ-12", "PRJ-10", "Alex Doe", false, "Closed", "done",
         )],
     );
-    Read::keep(&mut conn, &closed_data);
+    Read::keep(&mut conn, Arc::new(closed_data.clone()));
     flow.follow(&mut conn, &closed_data);
     assert_eq!(StoredTicket::of(&conn, "PRJ-10").step(), Some(Step::Done));
 
@@ -328,7 +329,7 @@ fn own_and_unassigned_subtasks_do_not_create_teammate_wait() {
         ],
         &[subtask_row("PRJ-12", "PRJ-10", "", false, "Open", "new")],
     );
-    Read::keep(&mut conn, &data);
+    Read::keep(&mut conn, Arc::new(data.clone()));
     assert_eq!(TeammateWait::of(&conn, "PRJ-10"), None);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -343,7 +344,7 @@ fn one_open_and_one_done_names_only_open_and_two_open_counts_rest() {
             subtask_row("PRJ-12", "PRJ-10", "Alex Doe", false, "Open", "new"),
         ],
     );
-    Read::keep(&mut conn, &one_open);
+    Read::keep(&mut conn, Arc::new(one_open.clone()));
     assert_eq!(
         TeammateWait::of(&conn, "PRJ-10").map(|wait| wait.text()),
         Some("Waits on Alex Doe: PRJ-12, Open".to_string())
@@ -363,7 +364,7 @@ fn one_open_and_one_done_names_only_open_and_two_open_counts_rest() {
             subtask_row("PRJ-12", "PRJ-10", "Alex Doe", false, "Open", "new"),
         ],
     );
-    Read::keep(&mut conn, &two_open);
+    Read::keep(&mut conn, Arc::new(two_open.clone()));
     assert_eq!(
         TeammateWait::of(&conn, "PRJ-10").map(|wait| wait.text()),
         Some("Waits on Alex Doe: PRJ-12, Open and 1 more".to_string())
@@ -380,7 +381,7 @@ fn left_stop_ignores_not_yours_while_waiting_on_teammate() {
             "PRJ-12", "PRJ-10", "Alex Doe", false, "Open", "new",
         )],
     );
-    Read::keep(&mut conn, &data);
+    Read::keep(&mut conn, Arc::new(data.clone()));
 
     let mut board = MockTicketBoard::new();
     board.expect_me().returning(|| {
@@ -416,7 +417,7 @@ fn left_stop_ignores_not_yours_while_waiting_on_teammate() {
 }
 
 #[test]
-fn page_read_parses_tickets_read_once_across_many_tickets() {
+fn page_read_parses_tickets_read_at_most_once_across_many_tickets() {
     let (dir, mut conn, reg) = world("parse-once");
     let mut rows = Vec::new();
     let mut family = Vec::new();
@@ -439,7 +440,7 @@ fn page_read_parses_tickets_read_once_across_many_tickets() {
         }
     }
     let data = read_data(&rows, &family);
-    Read::keep(&mut conn, &data);
+    Read::keep(&mut conn, Arc::new(data.clone()));
 
     let board = signed_in_board();
     crate::read::reset_kept_parses();
@@ -447,8 +448,8 @@ fn page_read_parses_tickets_read_once_across_many_tickets() {
     assert_eq!(answer["count"], 150);
     assert_eq!(
         crate::read::kept_parses(),
-        1,
-        "Tab::answer must parse tickets-read once"
+        0,
+        "Tab::answer must reuse the tickets-read this process kept"
     );
 
     crate::read::reset_kept_parses();
@@ -513,12 +514,12 @@ fn by_story_matches_in_rows_for_every_teammate_wait_case() {
 }
 
 #[test]
-fn kept_tickets_read_is_parsed_once_across_tab_and_claims_reads() {
+fn kept_tickets_read_is_parsed_at_most_once_across_tab_and_claims_reads() {
     let (dir, mut conn, _reg) = world("shared-parse");
     let board = signed_in_board();
 
     let first = read_data(&[story_row("PRJ-1", true, "Open", "new")], &[]);
-    Read::keep(&mut conn, &first);
+    Read::keep(&mut conn, Arc::new(first.clone()));
 
     crate::read::reset_kept_parses();
     let a1 = Tab::answer(&dir, &conn, &board);
@@ -529,8 +530,8 @@ fn kept_tickets_read_is_parsed_once_across_tab_and_claims_reads() {
     assert_eq!(history["rows"][0]["key"], "PRJ-1");
     assert_eq!(
         crate::read::kept_parses(),
-        1,
-        "two Tab::answer calls and one Claims::read must parse tickets-read once"
+        0,
+        "two Tab::answer calls and one Claims::read must reuse the read this process kept"
     );
 
     let second = read_data(
@@ -540,13 +541,13 @@ fn kept_tickets_read_is_parsed_once_across_tab_and_claims_reads() {
         ],
         &[],
     );
-    Read::keep(&mut conn, &second);
+    Read::keep(&mut conn, Arc::new(second.clone()));
     let a3 = Tab::answer(&dir, &conn, &board);
     assert_eq!(a3["count"], 2);
     assert_eq!(
         crate::read::kept_parses(),
-        2,
-        "a new keep_read must parse once more"
+        0,
+        "a new keep_read is served as kept, without a parse"
     );
 
     let (raw_dir, raw_conn, _raw_reg) = world("shared-parse-unversioned");
@@ -619,7 +620,7 @@ fn the_answer_allocates_little_beyond_the_rows_it_shows() {
             )
         })
         .collect();
-    Read::keep(&mut conn, &read_data(&rows, &[]));
+    Read::keep(&mut conn, Arc::new(read_data(&rows, &[]).clone()));
     let board = signed_in_board();
     let _ = Tab::answer(&dir, &conn, &board);
 

@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
@@ -178,7 +179,9 @@ fn a_reply_in_the_ticket_chat_clears_its_question() {
 fn a_reply_in_the_story_chat_clears_its_subtask_question() {
     let mut world = World::at_build("story");
     Claims(&world.conn)
-        .keep_read(&json!({"rows": [{"key": KEY, "subtask": true, "parent": {"key": "PRJ-3000"}}]}))
+        .keep_read(Arc::new(
+            json!({"rows": [{"key": KEY, "subtask": true, "parent": {"key": "PRJ-3000"}}]}),
+        ))
         .unwrap();
     world.ask();
     let chat = Chat::find_open(&world.conn, &json!({"key": "PRJ-3000"})).unwrap();
@@ -191,10 +194,10 @@ fn a_reply_in_a_story_chat_clears_only_the_latest_open_question() {
     let mut world = World::at_build("two-subtasks");
     let parent = json!({"key": "PRJ-3000"});
     Claims(&world.conn)
-        .keep_read(&json!({"rows": [
+        .keep_read(Arc::new(json!({"rows": [
             {"key": KEY, "subtask": true, "parent": parent},
             {"key": "PRJ-7199", "subtask": true, "parent": parent},
-        ]}))
+        ]})))
         .unwrap();
     world.ask();
     Words {

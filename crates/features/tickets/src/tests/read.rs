@@ -2,6 +2,7 @@ use prw_core::jira::ticket::{IssueType, Ticket};
 use prw_store::store::Store;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
+use std::sync::Arc;
 
 use super::{key_lookups, reset_key_lookups, Read};
 
@@ -14,7 +15,8 @@ fn keep_logs_when_database_is_read_only() {
     Store::of(&state_dir).open().unwrap();
     let mut conn = Store::open_read(&state_dir.db()).unwrap();
 
-    let ((), lines) = prw_core::log::captured(|| Read::keep(&mut conn, &json!({"rows": []})));
+    let ((), lines) =
+        prw_core::log::captured(|| Read::keep(&mut conn, Arc::new(json!({"rows": []}))));
     let _ = std::fs::remove_dir_all(&dir);
 
     assert!(

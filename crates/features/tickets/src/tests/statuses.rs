@@ -1,4 +1,5 @@
 use std::fs;
+use std::sync::Arc;
 
 use prw_core::jira::metadata::StatusSpec;
 use prw_core::jira::Fail;
@@ -68,7 +69,7 @@ fn shown_reads_project_statuses_caches_them_and_keeps_them_on_error() {
     )
     .unwrap();
     let mut conn = store::open(std::path::Path::new(":memory:")).unwrap();
-    Read::keep(&mut conn, &json!({"rows": [{"key": "PRJ-1"}]}));
+    Read::keep(&mut conn, Arc::new(json!({"rows": [{"key": "PRJ-1"}]})));
 
     let mut board = MockTicketBoard::new();
     board.expect_project_statuses().returning(|project| {

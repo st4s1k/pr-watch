@@ -32,14 +32,14 @@ fn every_found_pr_is_linked_from_the_search() {
     let sprint =
         json!({"id": 23, "name": "Sprint 23", "state": "active", "end": "2026-11-25T00:00:00Z"});
     Claims(&conn)
-        .keep_read(&json!({
+        .keep_read(Arc::new(json!({
             "rows": [{
                 "key": "KIT-143",
                 "subtask": true,
                 "parent": {"key": "KIT-140", "title": "Export job retries"},
                 "sprint": sprint,
             }]
-        }))
+        })))
         .unwrap();
     let found = json!({
         "at": {"github.com": "2026-11-16T12:00:00Z"},

@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::Arc;
 
 #[test]
 fn every_step_word_is_an_event_the_step_table_has() {
@@ -398,8 +399,10 @@ impl Ending {
         rows.extend(more.iter().cloned());
         crate::read::Read::keep(
             &mut self.conn,
-            &json!({"site": "https://j.test", "meId": "me-id", "family": [], "rows": rows,
+            Arc::new(
+                json!({"site": "https://j.test", "meId": "me-id", "family": [], "rows": rows,
                 "at": "2026-11-16T09:00:00Z"}),
+            ),
         );
     }
 

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check uses the tickets read it just saved without reading it back
+
+- **Changed** A check keeps the tickets read it just saved and uses it at once, instead of parsing its saved text again.
+  At 1,000 tickets this saves about 60 ms and 65 MB of memory per check.
+
 ### A private review gets only your build rules
 
 - **Fixed** A private review of a PR that PR Watch built is told your Plan and build rules only, never your rules for fix, conflict, check or review steps.

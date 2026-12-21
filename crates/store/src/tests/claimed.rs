@@ -195,7 +195,9 @@ fn big_read(first_title: &str) -> Value {
 fn a_story_read_allocates_little_however_big_the_tickets_read() {
     let conn = conn();
     let read = big_read("ORD-728: Orders");
-    Claims(&conn).keep_read(&read).expect("keep the read");
+    Claims(&conn)
+        .keep_read(Arc::new(read))
+        .expect("keep the read");
     Claims(&conn).story_of(&tk("ORD-300"));
 
     let before = ALLOCS.get();
@@ -241,8 +243,13 @@ fn a_kept_read_is_parsed_once_per_version_and_isolated_per_db() {
     let first = json!({"rows": [{"key": "ORD-1"}], "family": []});
     let second = json!({"rows": [{"key": "ORD-2"}], "family": []});
 
-    Claims(&first_db).keep_read(&first).expect("keep first");
-    Claims(&second_db).keep_read(&second).expect("keep second");
+    Claims(&first_db)
+        .keep_read(Arc::new(first.clone()))
+        .expect("keep first");
+    Claims(&second_db)
+        .keep_read(Arc::new(second))
+        .expect("keep second");
+    forget_kept_reads();
 
     reset_read_parses();
     let a = Claims(&first_db).read().expect("first read");
@@ -256,10 +263,12 @@ fn a_kept_read_is_parsed_once_per_version_and_isolated_per_db() {
     assert_eq!(read_parses(), 2);
 
     let updated = json!({"rows": [{"key": "ORD-3"}], "family": []});
-    Claims(&first_db).keep_read(&updated).expect("keep updated");
+    Claims(&first_db)
+        .keep_read(Arc::new(updated))
+        .expect("keep updated");
     let c = Claims(&first_db).read().expect("updated read");
     assert_eq!(c["rows"][0]["key"], "ORD-3");
-    assert_eq!(read_parses(), 3);
+    assert_eq!(read_parses(), 2);
 
     let unversioned = conn();
     keep::Keep::on(&unversioned)
@@ -281,10 +290,10 @@ fn one_story(story: &str, label: &str) -> Value {
 #[test]
 fn many_lookups_after_one_kept_read_build_the_story_map_once() {
     let conn = conn();
-    Claims(&conn)
-        .keep_read(&one_story("ORD-1", "ORD-728"))
-        .expect("keep the read");
     reset_story_maps();
+    Claims(&conn)
+        .keep_read(Arc::new(one_story("ORD-1", "ORD-728")))
+        .expect("keep the read");
     for _ in 0..20 {
         assert_eq!(Claims(&conn).story_of(&tk("ORD-2")), Some(tk("ORD-1")));
         assert_eq!(
@@ -300,13 +309,13 @@ fn many_lookups_after_one_kept_read_build_the_story_map_once() {
 fn a_new_kept_read_rebuilds_the_story_map_for_the_next_lookup() {
     let conn = conn();
     Claims(&conn)
-        .keep_read(&one_story("ORD-1", "ORD-728"))
+        .keep_read(Arc::new(one_story("ORD-1", "ORD-728")))
         .expect("first");
     assert_eq!(Claims(&conn).story_of(&tk("ORD-2")), Some(tk("ORD-1")));
-    Claims(&conn)
-        .keep_read(&one_story("ORD-9", "ORD-800"))
-        .expect("second");
     reset_story_maps();
+    Claims(&conn)
+        .keep_read(Arc::new(one_story("ORD-9", "ORD-800")))
+        .expect("second");
     assert_eq!(Claims(&conn).story_of(&tk("ORD-2")), Some(tk("ORD-9")));
     assert_eq!(
         Claims(&conn).story_label(&tk("ORD-2")).as_deref(),
@@ -319,13 +328,13 @@ fn a_new_kept_read_rebuilds_the_story_map_for_the_next_lookup() {
 fn two_dbs_keep_their_own_story_maps() {
     let first = conn();
     let second = conn();
+    reset_story_maps();
     Claims(&first)
-        .keep_read(&one_story("ORD-1", "ORD-728"))
+        .keep_read(Arc::new(one_story("ORD-1", "ORD-728")))
         .expect("first");
     Claims(&second)
-        .keep_read(&one_story("ORD-7", "ORD-900"))
+        .keep_read(Arc::new(one_story("ORD-7", "ORD-900")))
         .expect("second");
-    reset_story_maps();
     for _ in 0..3 {
         assert_eq!(Claims(&first).story_of(&tk("ORD-2")), Some(tk("ORD-1")));
         assert_eq!(Claims(&second).story_of(&tk("ORD-2")), Some(tk("ORD-7")));
@@ -336,10 +345,10 @@ fn two_dbs_keep_their_own_story_maps() {
 #[test]
 fn lookups_inside_a_read_share_the_story_map_too() {
     let conn = conn();
-    Claims(&conn)
-        .keep_read(&one_story("ORD-1", "ORD-728"))
-        .expect("keep the read");
     reset_story_maps();
+    Claims(&conn)
+        .keep_read(Arc::new(one_story("ORD-1", "ORD-728")))
+        .expect("keep the read");
     conn.read(|rx| {
         for _ in 0..5 {
             assert_eq!(Claims::story_of_in(rx, &tk("ORD-2")), Some(tk("ORD-1")));
@@ -349,4 +358,120 @@ fn lookups_inside_a_read_share_the_story_map_too() {
     .expect("read");
     assert_eq!(Claims(&conn).story_of(&tk("ORD-2")), Some(tk("ORD-1")));
     assert_eq!(story_maps(), 1);
+}
+
+fn stored_text(conn: &Db) -> String {
+    keep::Keep::on(conn)
+        .serve_get(READ)
+        .expect("the stored read")
+        .expect("a stored read")
+}
+
+fn file_db(name: &str) -> (std::path::PathBuf, Db) {
+    let dir = std::env::temp_dir().join(format!("prw-claimed-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the test folder");
+    let db = store::open(&dir.join("pr-watch.db")).expect("a file db");
+    (dir, db)
+}
+
+#[test]
+fn a_read_kept_by_this_process_is_not_parsed_again() {
+    let conn = conn();
+    let read = one_story("ORD-1", "ORD-728");
+    Claims(&conn)
+        .keep_read(Arc::new(read.clone()))
+        .expect("keep the read");
+    reset_read_parses();
+
+    let served = Claims(&conn).read().expect("the kept read");
+    let stories = Claims(&conn).stories();
+
+    assert_eq!(*served, read);
+    assert_eq!(stories.get("ORD-2"), Some(&tk("ORD-1")));
+    assert_eq!(read_parses(), 0);
+}
+
+#[test]
+fn the_kept_value_equals_its_text() {
+    let conn = conn();
+    let read = json!({
+        "at": "2026-12-21T10:00:00Z",
+        "rows": [{
+            "key": "ORD-2",
+            "points": 0.5,
+            "estimate": 18_446_744_073_709_551_615u64,
+            "offset": -9_223_372_036_854_775_808i64,
+            "title": "Bestellübersicht für Ünïcödé, 注文 🚚, \"quoted\"\n\ttabbed",
+            "labels": [],
+            "descriptionDoc": deep_doc(),
+            "parent": {"key": "ORD-1", "title": "ORD-728: Orders", "fields": {}},
+        }],
+        "family": [],
+    });
+    Claims(&conn)
+        .keep_read(Arc::new(read.clone()))
+        .expect("keep the read");
+
+    let served = Claims(&conn).read().expect("the kept read");
+    let parsed: Value = serde_json::from_str(&stored_text(&conn)).expect("the text parses");
+
+    assert_eq!(*served, parsed);
+    assert_eq!(*served, read);
+}
+
+#[test]
+fn a_long_float_is_served_as_its_text_parses() {
+    let conn = conn();
+    let read = json!({"rows": [{"key": "ORD-2", "points": 1.0715660391465826e-75}], "family": []});
+    Claims(&conn)
+        .keep_read(Arc::new(read))
+        .expect("keep the read");
+
+    let served = Claims(&conn).read().expect("the kept read");
+    let parsed: Value = serde_json::from_str(&stored_text(&conn)).expect("the text parses");
+
+    assert_eq!(*served, parsed);
+}
+
+#[test]
+fn a_rolled_back_keep_is_not_served() {
+    let conn = conn();
+    let before = one_story("ORD-1", "ORD-728");
+    let after = one_story("ORD-9", "ORD-800");
+    Claims(&conn)
+        .keep_read(Arc::new(before.clone()))
+        .expect("keep the first read");
+    assert_eq!(Claims(&conn).story_of(&tk("ORD-2")), Some(tk("ORD-1")));
+
+    let failed: Result<(), Failure> = conn.write(|_| {
+        Claims(&conn).keep_read(Arc::new(after))?;
+        Err(prw_types::failure::refused("the round stops"))
+    });
+
+    assert!(failed.is_err());
+    assert_eq!(*Claims(&conn).read().expect("the read before"), before);
+    assert_eq!(Claims(&conn).story_of(&tk("ORD-2")), Some(tk("ORD-1")));
+}
+
+#[test]
+fn another_connection_parses_a_new_version_once() {
+    let (dir, writer) = file_db("other-connection");
+    let reader = store::open(&dir.join("pr-watch.db")).expect("a second db on the file");
+    let read = one_story("ORD-1", "ORD-728");
+    Claims(&writer)
+        .keep_read(Arc::new(read.clone()))
+        .expect("keep the read");
+    forget_kept_reads();
+    reset_read_parses();
+
+    let first = Claims(&reader).read().expect("the first read");
+    let second = Claims(&reader).read().expect("the second read");
+    let story = Claims(&reader).story_of(&tk("ORD-2"));
+
+    assert_eq!(*first, read);
+    assert!(Arc::ptr_eq(&first, &second));
+    assert_eq!(story, Some(tk("ORD-1")));
+    assert_eq!(read_parses(), 1);
+    let _ = std::fs::remove_dir_all(&dir);
 }

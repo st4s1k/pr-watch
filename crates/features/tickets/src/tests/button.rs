@@ -1,5 +1,6 @@
 use super::*;
 use prw_store::{keep, store};
+use std::sync::Arc;
 
 fn button(step: &str, by_itself: bool) -> Value {
     let conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
@@ -99,7 +100,7 @@ fn reopened_plan_offers_start_before_a_session_and_resume_when_its_session_ended
     crate::register(&mut reg);
     let row =
         json!({"key": "PRJ-4", "mine": true, "category": "indeterminate", "status": "In Progress"});
-    crate::read::Read::keep(&mut conn, &json!({"rows": [row]}));
+    crate::read::Read::keep(&mut conn, Arc::new(json!({"rows": [row]})));
     for (event, by, t) in [
         ("plan", "session:p", 100),
         ("written", "session:p", 110),

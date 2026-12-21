@@ -368,7 +368,7 @@ fn setup(name: &str, rows: &Value) -> (PathBuf, StateDir, Db, Arc<Registry>) {
     let mut reg = Registry::default();
     crate::register(&mut reg);
     reg.add(table_of::<Step>());
-    Read::keep(&mut conn, rows);
+    Read::keep(&mut conn, Arc::new(rows.clone()));
     (path, dir, conn, Arc::new(reg))
 }
 

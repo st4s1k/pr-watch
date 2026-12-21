@@ -2,6 +2,7 @@ use prw_core::jira::ticket::{Comment, Person};
 use prw_core::jira::Fail;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_store::store;
+use std::sync::Arc;
 
 use super::*;
 
@@ -43,10 +44,10 @@ fn listed_validates_key_handles_no_login_and_sorts_story_and_subtask_comments() 
 
     Read::keep(
         &mut conn,
-        &json!({"rows": [
+        Arc::new(json!({"rows": [
             {"key": "PRJ-1"},
             {"key": "PRJ-2", "parent": {"key": "PRJ-1"}},
-        ]}),
+        ]})),
     );
     let mut board = MockTicketBoard::new();
     board

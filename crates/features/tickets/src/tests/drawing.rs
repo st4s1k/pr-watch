@@ -1,5 +1,6 @@
 use std::fs;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Arc;
 
 use prw_core::jira::adf;
 use prw_core::jira::ticket::Comment;
@@ -56,7 +57,7 @@ fn the_preview_names_each_story_skipped_or_changed_and_writes_nothing() {
                 "category": "new", "subtask": true, "mine": true, "assignee": "Me",
                 "parent": {"key": "ABC-30", "title": "A teammate's story"}})]});
     data["at"] = json!("2026-11-16T09:00:00Z");
-    Read::keep(&mut conn, &data);
+    Read::keep(&mut conn, Arc::new(data.clone()));
     let picture = Picture {
         key: "shop#7".into(),
         mine: true,

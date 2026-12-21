@@ -9,6 +9,7 @@ use prw_store::registry::Registry;
 use prw_store::store;
 use serde_json::json;
 use std::cell::RefCell;
+use std::sync::Arc;
 
 const KEY: &str = "PRJ-1";
 const BUILD: &str = "session:PRJ-1-build";
@@ -346,7 +347,7 @@ fn a_no_code_subtask_with_a_yours_part_is_not_delivered_until_steps_are_pressed(
         json!({"key": "ABC-13", "title": "Sub 1", "status": "In Progress", "category": "indeterminate", "mine": true, "subtask": true, "parent": {"key": "ABC-12"}}),
         json!({"key": "ABC-14", "title": "Sub 2", "status": "In Progress", "category": "indeterminate", "mine": true, "subtask": true, "parent": {"key": "ABC-12"}}),
     ];
-    crate::read::Read::keep(&mut conn, &json!({"rows": rows}));
+    crate::read::Read::keep(&mut conn, Arc::new(json!({"rows": rows})));
     let parts = crate::runparts::RunParts::new();
     let run = parts.run(&dir, None);
     crate::claims::Claims { run: &run }

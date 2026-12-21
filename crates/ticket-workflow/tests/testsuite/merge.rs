@@ -672,7 +672,7 @@ pub(crate) mod pr_merge {
         let db2 = prw_store::store::open(&s2.state().join("pr-watch.db")).unwrap();
         prw_store::claimed::Claims(&db2)
             .keep_read(
-                &json!({"rows": [{"key": "ORD-5", "subtask": true, "parent": {"key": "ORD-1"}}], "family": []}),
+                std::sync::Arc::new(json!({"rows": [{"key": "ORD-5", "subtask": true, "parent": {"key": "ORD-1"}}], "family": []})),
             )
             .unwrap();
         assert_eq!(

@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::Arc;
 
 const WATCHED: [&str; 3] = ["orders", "ops", "billing"];
 
@@ -187,7 +188,7 @@ fn a_repo_service_line_decides_even_when_a_subtasks_title_names_another_repo() {
     });
     crate::read::Read::keep(
         &mut conn,
-        &serde_json::json!({"rows": [subtask.clone(), story]}),
+        Arc::new(serde_json::json!({"rows": [subtask.clone(), story]})),
     );
     assert_eq!(
         crate::work::Work::pick_repo(&state_dir, &conn, None, None, &subtask),
@@ -250,7 +251,7 @@ fn sibling_prs_beat_title_words_and_two_repos_or_non_code_merges_do_not_pick() {
     });
     crate::read::Read::keep(
         &mut conn,
-        &serde_json::json!({"rows": [subtask.clone(), sibling, story]}),
+        Arc::new(serde_json::json!({"rows": [subtask.clone(), sibling, story]})),
     );
     let merged_pic = prw_pr::picture::Picture {
         mine: true,

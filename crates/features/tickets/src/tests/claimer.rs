@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::Arc;
 
 fn claim(holder: Holder) -> Claim {
     Claim {
@@ -135,13 +136,13 @@ fn card_claim_words_working_idle_and_story_claim() {
             .unwrap();
     };
     claimed::Claims(&conn)
-        .keep_read(&serde_json::json!({
+        .keep_read(Arc::new(serde_json::json!({
             "rows": [{
                 "key": "ABC-102",
                 "subtask": true,
                 "parent": {"key": "ABC-100", "title": "Epic"}
             }]
-        }))
+        })))
         .unwrap();
 
     put_claim(&conn, "ABC-100", Holder::Session("ORD-734-orders".into()));

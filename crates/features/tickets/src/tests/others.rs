@@ -9,6 +9,7 @@ use prw_core::sessions::MockSessions;
 use prw_sessions::record::Record;
 use prw_store::store;
 use prw_types::statedir::StateDir;
+use std::sync::Arc;
 
 fn conn() -> Db {
     store::open(std::path::Path::new(":memory:")).expect("an in-memory db")
@@ -376,10 +377,10 @@ fn answer_settles_non_blocking_or_done_without_waking_ended_session() {
     .unwrap();
     Read::keep(
         &mut conn,
-        &json!({"rows": [
+        Arc::new(json!({"rows": [
             {"key": "PRJ-301", "category": "indeterminate"},
             {"key": "PRJ-302", "category": "done"}
-        ]}),
+        ]})),
     );
     let done_q = Question::add(
         &mut conn,

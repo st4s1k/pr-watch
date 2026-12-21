@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use mockall::predicate::eq;
 use prw_core::cli::provider::MockProvider;
@@ -336,7 +337,7 @@ mod plan_by_itself {
         let mut conn = store::open(&dir.db()).unwrap();
         let mut reg = Registry::default();
         crate::register(&mut reg);
-        Read::keep(&mut conn, data);
+        Read::keep(&mut conn, Arc::new(data.clone()));
         (path, dir, conn, reg)
     }
 

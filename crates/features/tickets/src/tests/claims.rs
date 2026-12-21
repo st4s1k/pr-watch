@@ -13,6 +13,7 @@ use prw_store::store;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 fn is_key(key: &str) -> bool {
     key.parse::<prw_types::TicketKey>().is_ok()
@@ -239,7 +240,7 @@ fn env(name: &str, rows: &Value) -> (PathBuf, StateDir, Db, Registry) {
     crate::register(&mut reg);
     prw_pr::register(&mut reg);
     reg.add(table_of::<crate::step::Step>());
-    Read::keep(&mut conn, rows);
+    Read::keep(&mut conn, Arc::new(rows.clone()));
     (path, dir, conn, reg)
 }
 

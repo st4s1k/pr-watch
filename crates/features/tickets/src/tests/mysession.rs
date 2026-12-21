@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use prw_answers::instructions::InstructionAdd;
 use prw_core::cli::provider::MockProvider;
@@ -46,7 +47,9 @@ fn world(name: &str) -> (PathBuf, StateDir, Db, Registry) {
     reg.add(table_of::<Step>());
     Read::keep(
         &mut conn,
-        &json!({"rows": [{"key": "PRJ-1", "title": "Orders task", "mine": true, "category": "new", "components": []}]}),
+        Arc::new(
+            json!({"rows": [{"key": "PRJ-1", "title": "Orders task", "mine": true, "category": "new", "components": []}]}),
+        ),
     );
     (path, dir, conn, reg)
 }

@@ -9,6 +9,7 @@ use prw_sessions::lane::Direct;
 use prw_store::door::Call;
 use prw_store::store;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 const KEY: &str = "PRJ-7";
 const T0: i64 = 1_762_074_000;
@@ -36,7 +37,9 @@ impl World {
         crate::register(&mut reg);
         Read::keep(
             &mut conn,
-            &json!({"rows": [{"key": KEY, "title": "Check refunds", "mine": true, "category": "indeterminate", "components": []}]}),
+            Arc::new(
+                json!({"rows": [{"key": KEY, "title": "Check refunds", "mine": true, "category": "indeterminate", "components": []}]}),
+            ),
         );
         for (event, by) in [("read", "you"), ("plan", "session:p")] {
             Call {

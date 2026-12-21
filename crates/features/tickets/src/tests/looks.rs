@@ -1,4 +1,5 @@
 use std::fs;
+use std::sync::Arc;
 
 use prw_core::cli::provider::MockProvider;
 use prw_core::jira::ticket::Ticket as JiraTicket;
@@ -65,7 +66,7 @@ impl World {
             "family": [],
             "sprints": true,
         });
-        Read::keep(&mut conn, &data);
+        Read::keep(&mut conn, Arc::new(data.clone()));
         Self {
             path,
             dir,

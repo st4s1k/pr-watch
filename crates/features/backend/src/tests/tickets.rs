@@ -30,10 +30,10 @@ async fn read_row(lean: &Lean) {
     lean.runtime
         .job(|db| {
             prw_store::claimed::Claims(db)
-                .keep_read(
-                    &json!({"rows": [{"key": KEY, "mine": true, "title": "Add the flag",
+                .keep_read(Arc::new(
+                    json!({"rows": [{"key": KEY, "mine": true, "title": "Add the flag",
                     "category": "new", "status": "To Do"}]}),
-                )
+                ))
                 .unwrap();
         })
         .await

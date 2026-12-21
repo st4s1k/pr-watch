@@ -1,5 +1,6 @@
 use std::fs;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Arc;
 
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
@@ -346,7 +347,7 @@ fn a_no_code_ticket_with_a_yours_part_at_moving_jira_or_your_call_stays_by_hand(
         .clone();
     assert!(part.by_hand && !part.over, "at your_call");
 
-    crate::read::Read::keep(&mut conn, &read);
+    crate::read::Read::keep(&mut conn, Arc::new(read.clone()));
     let parts = crate::runparts::RunParts::new();
     let run = parts.run(&state_dir, None);
     crate::claims::Claims { run: &run }

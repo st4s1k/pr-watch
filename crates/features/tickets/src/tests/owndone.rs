@@ -9,6 +9,7 @@ use prw_store::{claimed, keep, store};
 use prw_types::claim::{Claim, Holder};
 use prw_types::statedir::StateDir;
 use serde_json::json;
+use std::sync::Arc;
 
 use super::*;
 use crate::flow::TABLE;
@@ -71,7 +72,7 @@ fn own_done_ends_own_task_keeps_plain_and_notes_teammate_refusal_once() {
         {"key": "PRJ-2", "title": "Plain", "mine": true, "category": "indeterminate", "components": []},
         {"key": "PRJ-3", "title": "Teammate", "mine": true, "category": "indeterminate", "components": []},
     ]});
-    Read::keep(&mut conn, &data);
+    Read::keep(&mut conn, Arc::new(data.clone()));
     add_ticket(
         &mut conn,
         &reg,

@@ -2,9 +2,9 @@
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
-use serde_json::Value;
+use serde_json::{Number, Value};
 
 use crate::dbkey::DbKey;
 use crate::keep::Keep;
@@ -23,6 +23,22 @@ struct KeptRead {
     version: String,
     value: Arc<Value>,
     stories: Arc<Stories>,
+}
+
+impl KeptRead {
+    fn cache() -> MutexGuard<'static, HashMap<DbKey, KeptRead>> {
+        KEPT_READS
+            .get_or_init(|| Mutex::new(HashMap::new()))
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn store_in(self, cache: &mut HashMap<DbKey, KeptRead>, key: DbKey) {
+        if cache.len() >= MAX_CACHED_DBS && !cache.contains_key(&key) {
+            cache.clear();
+        }
+        cache.insert(key, self);
+    }
 }
 
 static KEPT_READS: OnceLock<Mutex<HashMap<DbKey, KeptRead>>> = OnceLock::new();
@@ -53,10 +69,26 @@ pub fn read_parses() -> usize {
     READ_PARSES.get()
 }
 
+#[cfg(test)]
+fn forget_kept_reads() {
+    KeptRead::cache().clear();
+}
+
 fn parse_read(text: &str) -> Option<Value> {
     #[cfg(any(test, feature = "mocks"))]
     READ_PARSES.set(READ_PARSES.get() + 1);
     serde_json::from_str(text).ok()
+}
+
+fn survives_its_text(value: &Value) -> bool {
+    match value {
+        Value::Number(number) if number.is_f64() => {
+            number.to_string().parse::<Number>().ok().as_ref() == Some(number)
+        }
+        Value::Array(items) => items.iter().all(survives_its_text),
+        Value::Object(fields) => fields.values().all(survives_its_text),
+        _ => true,
+    }
 }
 
 fn next_version() -> String {
@@ -157,10 +189,19 @@ impl Claims<'_> {
         Self::kept_read(conn)?.1.place(key.as_str())
     }
 
-    pub fn keep_read(&self, read: &Value) -> Result<(), Failure> {
-        let text = read.to_string();
+    pub fn keep_read(&self, read: Arc<Value>) -> Result<(), Failure> {
         let version = next_version();
-        Keep::on(self.0).serve_put_all(&[(READ, &text), (READ_VERSION, &version)])
+        Keep::on(self.0).serve_put_all(&[(READ, &read.to_string()), (READ_VERSION, &version)])?;
+        if survives_its_text(&read) {
+            let stories = Arc::new(Stories::of(&read));
+            KeptRead {
+                version,
+                value: read,
+                stories,
+            }
+            .store_in(&mut KeptRead::cache(), self.0.as_rx().cache_key());
+        }
+        Ok(())
     }
 
     pub fn read(&self) -> Option<Arc<Value>> {
@@ -175,28 +216,20 @@ impl Claims<'_> {
             return Some((Arc::new(value), Arc::new(stories)));
         };
         let key = conn.as_rx().cache_key();
-        let cache = KEPT_READS.get_or_init(|| Mutex::new(HashMap::new()));
-        let mut guard = cache
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(kept) = guard.get(&key) {
+        let mut cache = KeptRead::cache();
+        if let Some(kept) = cache.get(&key) {
             if kept.version == version {
                 return Some((Arc::clone(&kept.value), Arc::clone(&kept.stories)));
             }
         }
         let value = Arc::new(parse_read(&keep.serve_get(READ).ok().flatten()?)?);
         let stories = Arc::new(Stories::of(&value));
-        if guard.len() >= MAX_CACHED_DBS && !guard.contains_key(&key) {
-            guard.clear();
+        KeptRead {
+            version,
+            value: Arc::clone(&value),
+            stories: Arc::clone(&stories),
         }
-        guard.insert(
-            key,
-            KeptRead {
-                version,
-                value: Arc::clone(&value),
-                stories: Arc::clone(&stories),
-            },
-        );
+        .store_in(&mut cache, key);
         Some((value, stories))
     }
 

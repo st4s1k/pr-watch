@@ -140,7 +140,7 @@ impl World {
         prw_pr::register(&mut reg);
         prw_tickets::register(&mut reg);
         prw_store::claimed::Claims(&conn)
-            .keep_read(&json!({
+            .keep_read(Arc::new(json!({
                 "site": SITE,
                 "at": "2026-12-10T10:00:00Z",
                 "me": "Dev",
@@ -148,7 +148,7 @@ impl World {
                 "family": [],
                 "sprints": false,
                 "points": false
-            }))
+            })))
             .unwrap();
         for number in (1..=size.tickets).filter(|number| number % 3 == 1) {
             let key = Self::ticket(number);

@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::fs;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Arc;
 
 use prw_core::jira::adf;
 use prw_core::jira::ticket::Comment;
@@ -57,7 +58,7 @@ fn lone(key: &str, mine: bool, category: &str, updated: &str) -> Value {
 fn read(conn: &mut Db, rows: &[Value]) -> Value {
     let mut data = json!({"site": "https://j.test", "meId": "me-id", "family": [], "rows": rows});
     data["at"] = json!("2026-11-16T09:00:00Z");
-    Read::keep(conn, &data);
+    Read::keep(conn, Arc::new(data.clone()));
     data
 }
 

@@ -5,6 +5,7 @@ use prw_action::action::{Button, FixButton, ReviewButton, SettingsButton, Tell, 
 use prw_answers::actions::{SwitchKind, SwitchPress};
 use prw_store::applock::AppLock;
 use prw_store::store::Store;
+use prw_types::fresh_dir;
 use prw_types::statedir::StateDir;
 use prw_window::minepress::MinePress;
 use testkit::Sandbox;
@@ -186,9 +187,7 @@ fn draw_lag_writes_the_actions_log_and_warns_errors_only_over_two_seconds() {
 
 #[test]
 fn draw_lag_writes_one_spans_line() {
-    let folder = std::env::temp_dir().join(format!("prw-window-lag-span-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = fresh_dir("prw-window-lag-span");
     let state_dir = StateDir::new(folder.clone());
     let ((), lines) = prw_core::spans::Spans::caught(&state_dir, || {
         BackendPress::record_draw_lag(&state_dir, "auth#276", "reviewing", 1);

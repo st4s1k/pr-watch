@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::fresh_dir;
 
 fn raw(words: &[&str]) -> Vec<String> {
     words.iter().map(std::string::ToString::to_string).collect()
@@ -6,9 +7,7 @@ fn raw(words: &[&str]) -> Vec<String> {
 
 #[test]
 fn window_icon_writes_icns_ico_and_png_files() {
-    let folder = std::env::temp_dir().join(format!("prw-window-icon-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = fresh_dir("prw-window-icon");
 
     let icns = folder.join("AppIcon.icns");
     let ico = folder.join("AppIcon.ico");
@@ -90,9 +89,7 @@ fn recognizes_pr_watch_plus() {
 
 #[test]
 fn a_second_start_leaves_a_database_of_another_schema_as_it_is() {
-    let folder = std::env::temp_dir().join(format!("prw-second-start-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = fresh_dir("prw-second-start");
     let state = StateDir::new(&folder);
     drop(rusqlite::Connection::open(state.db()).unwrap());
 

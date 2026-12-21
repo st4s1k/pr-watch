@@ -13,6 +13,7 @@ use prw_store::keep::Keep;
 use prw_store::store::{Db, Store};
 use prw_store::{DbChange, Role};
 use prw_types::clock;
+use prw_types::fresh_dir;
 use prw_types::statedir::StateDir;
 use prw_window::prw::Prw;
 use prw_window::wake::Wake;
@@ -425,9 +426,7 @@ fn pr_watch_app_handles_git_credential_get_store_and_erase() {
 
 #[test]
 fn the_app_sees_that_an_update_swapped_its_program() {
-    let dir = std::env::temp_dir().join(format!("prw-app-swap-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-app-swap");
     let program = dir.join("PR Watch");
     std::fs::write(&program, "old").unwrap();
     let swapped = prw_app::swap::Swap::watch(
@@ -448,9 +447,7 @@ fn the_app_sees_that_an_update_swapped_its_program() {
 
 #[test]
 fn a_program_that_is_not_there_while_the_swap_runs_is_looked_at_again() {
-    let dir = std::env::temp_dir().join(format!("prw-app-swap-mid-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-app-swap-mid");
     let program = dir.join("PR Watch");
     std::fs::write(&program, "old").unwrap();
     let swapped = prw_app::swap::Swap::watch(

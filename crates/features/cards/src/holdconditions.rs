@@ -104,3 +104,7 @@ impl HoldConditions {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/holdconditions.rs"]
+mod tests;

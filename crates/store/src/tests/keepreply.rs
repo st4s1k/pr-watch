@@ -141,3 +141,40 @@ fn a_prune_keeps_the_posted_reply_of_a_pr_that_is_still_open() {
 
     assert_eq!(world.state(id), Say::Posted);
 }
+
+#[test]
+fn the_last_standing_reply_of_each_thread_skips_dropped_ones_and_keeps_threads_apart() {
+    let world = World::new();
+    let posted = world.sending("t-1");
+    world.moved(posted, SayEvent::Done);
+    world.written("t-1");
+    world
+        .replies()
+        .drop_draft(&world.reg, KEY, "t-1", 300)
+        .unwrap();
+    world.written("t-2");
+    world
+        .replies()
+        .drop_draft(&world.reg, KEY, "t-2", 300)
+        .unwrap();
+    let open = world.written("t-3");
+
+    let lasts = world.replies().lasts(KEY).unwrap();
+
+    let ids: std::collections::BTreeMap<&str, i64> = lasts
+        .iter()
+        .map(|(thread, one)| (thread.as_str(), one.reply.id))
+        .collect();
+    assert_eq!(ids, [("t-1", posted), ("t-3", open)].into());
+    assert!(lasts
+        .iter()
+        .all(|(thread, one)| &one.reply.thread == thread));
+    for thread in ["t-1", "t-2", "t-3"] {
+        let last = world.replies().last(KEY, thread).unwrap();
+        assert_eq!(
+            last.map(|one| one.reply.id),
+            lasts.get(thread).map(|one| one.reply.id),
+            "{thread}"
+        );
+    }
+}

@@ -195,6 +195,10 @@ impl<'a> Replies<'a> {
             .rfind(|one| one.reply.thread == thread && one.state != Say::Dropped))
     }
 
+    pub fn lasts(&self, _key: &str) -> Result<HashMap<String, Standing>, Failure> {
+        Ok(HashMap::new())
+    }
+
     pub fn written(&self, key: &str) -> Result<Vec<Reply>, Failure> {
         self.where_state(key, |one| one.state == Say::Written)
     }

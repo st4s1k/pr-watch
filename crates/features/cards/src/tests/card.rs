@@ -157,3 +157,166 @@ fn building_the_cards_reads_the_settings_file_the_same_times_whatever_the_number
     let many = settings_reads_building_cards_for(30);
     assert_eq!(many, few);
 }
+
+struct Seeded {
+    dir: std::path::PathBuf,
+    state_dir: StateDir,
+    conn: Db,
+    reg: Registry,
+}
+
+impl Seeded {
+    const NOW: &str = "2026-12-06T12:00:00Z";
+
+    fn watching_orders(name: &str) -> Seeded {
+        let dir = fresh_dir(name);
+        let state_dir = StateDir::new(&dir);
+        std::fs::write(
+            state_dir.config(),
+            json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
+        )
+        .unwrap();
+        let conn = prw_store::store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        prw_pr::register(&mut reg);
+        Seeded {
+            dir,
+            state_dir,
+            conn,
+            reg,
+        }
+    }
+
+    fn seen(&mut self, pic: Picture) {
+        let now = clock::parse(Self::NOW).unwrap();
+        let key = pic.key.clone();
+        keep::Keep::on(&self.conn)
+            .put_picture(PR, &key, now, &serde_json::to_string(&pic).unwrap())
+            .unwrap();
+        let mut ctx = prw_pr::engine::Ctx::at(&mut self.conn, &self.reg, &self.state_dir, now);
+        prw_pr::request::PullRequest::first_seen(
+            &mut ctx,
+            &key,
+            prw_pr::event::PrEvent::SeenDraft,
+            Pr::Draft,
+        )
+        .unwrap();
+    }
+
+    fn seen_keys(&mut self, keys: &[String]) {
+        for key in keys {
+            self.seen(Picture {
+                key: key.clone(),
+                ..Picture::default()
+            });
+        }
+    }
+
+    fn statements_of_all_in(&self) -> (usize, Vec<String>) {
+        prw_types::loads::Loads::reset();
+        let cards = Card::all_in(&self.conn, &self.reg, &self.state_dir).unwrap();
+        let statements = prw_types::loads::Loads::count(prw_types::loads::Load::Statements);
+        (statements, cards.into_iter().map(|card| card.key).collect())
+    }
+
+    fn replied(&self, thread: &str, body: &str, answer: keep::SayEvent, at: i64) {
+        let replies = keep::Replies::on(&self.conn);
+        replies
+            .put(&self.reg, "orders#1", thread, body, at)
+            .unwrap();
+        let id = replies.draft("orders#1", thread).unwrap().unwrap().id;
+        for event in [keep::SayEvent::Due, keep::SayEvent::Claim, answer] {
+            let say = keep::SayMove {
+                event,
+                who: prw_core::table::Who::App,
+                why: "a test",
+            };
+            replies.move_to(&self.reg, id, &say, at).unwrap();
+        }
+    }
+}
+
+impl Drop for Seeded {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn orders_and_billing(name: &str, billing: usize) -> Seeded {
+    let mut seeded = Seeded::watching_orders(name);
+    let keys: Vec<String> = (1..=2)
+        .map(|number| format!("orders#{number}"))
+        .chain((1..=billing).map(|number| format!("billing#{number}")))
+        .collect();
+    seeded.seen_keys(&keys);
+    seeded
+}
+
+#[test]
+fn the_cards_of_a_page_read_run_no_statement_for_a_repo_no_longer_watched() {
+    let (watched_only, cards) = orders_and_billing("prw-card-stmts-2", 0).statements_of_all_in();
+    let (with_unwatched, cards_too) =
+        orders_and_billing("prw-card-stmts-12", 10).statements_of_all_in();
+
+    assert_eq!(cards, vec!["orders#1", "orders#2"]);
+    assert_eq!(cards_too, cards);
+    assert_eq!(
+        with_unwatched, watched_only,
+        "2 watched PRs: {watched_only}, with 10 unwatched: {with_unwatched}"
+    );
+}
+
+#[test]
+fn every_card_is_built_for_a_repo_no_longer_watched_too() {
+    let seeded = orders_and_billing("prw-card-every", 10);
+
+    let cards = Card::all(&seeded.conn, &seeded.reg).unwrap();
+
+    assert_eq!(cards.len(), 12);
+}
+
+#[test]
+fn each_answered_thread_shows_its_own_reply_its_post_time_and_whether_it_is_unsure() {
+    let mut seeded = Seeded::watching_orders("prw-card-said");
+    let thread = |id: &str| Thread {
+        id: id.into(),
+        ..Thread::default()
+    };
+    seeded.seen(Picture {
+        key: "orders#1".into(),
+        threads: vec![thread("t1"), thread("t2"), thread("t3")],
+        ..Picture::default()
+    });
+    let keep = keep::Keep::on(&seeded.conn);
+    keep.note_put("said", "orders#1/t1", "fixed: moved the retry")
+        .unwrap();
+    keep.note_put("said", "orders#1/t2", "your call: two ways")
+        .unwrap();
+    seeded.replied("t1", "Moved the retry.", keep::SayEvent::Done, 500);
+    seeded.replied("t2", "Either works.", keep::SayEvent::Unsure, 600);
+    seeded.replied("t3", "Not asked.", keep::SayEvent::Done, 700);
+
+    let cards = Card::all(&seeded.conn, &seeded.reg).unwrap();
+
+    let said = &cards[0].said;
+    let shown = |id: &str| {
+        (
+            said[id]["reply"].clone(),
+            said[id]["posted"].clone(),
+            said[id]["unsure"].clone(),
+        )
+    };
+    assert_eq!(
+        shown("t1"),
+        (
+            json!("Moved the retry."),
+            json!(clock::stamp(500)),
+            json!(false)
+        )
+    );
+    assert_eq!(
+        shown("t2"),
+        (json!("Either works."), Value::Null, json!(true))
+    );
+    assert!(said.get("t3").is_none());
+}

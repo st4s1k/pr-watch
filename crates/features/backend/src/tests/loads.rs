@@ -107,6 +107,32 @@ impl World {
         }
     }
 
+    fn answered(self, threads: usize) -> World {
+        let key = "harbor#0";
+        let conn = store::open(&self.state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        prw_pr::register(&mut reg);
+        let keep = Keep::on(&conn);
+        let mut pic: Picture =
+            serde_json::from_str(&keep.picture(PR, key).unwrap().unwrap()).unwrap();
+        for number in 1..=threads {
+            let thread = format!("t{number}");
+            pic.threads.push(prw_pr::picture::Thread {
+                id: thread.clone(),
+                ..prw_pr::picture::Thread::default()
+            });
+            keep.note_put("said", &format!("{key}/{thread}"), "fixed: done")
+                .unwrap();
+            prw_store::keep::Replies::on(&conn)
+                .put(&reg, key, &thread, "Done.", NOW)
+                .unwrap();
+        }
+        keep.put_picture(PR, key, NOW, &serde_json::to_string(&pic).unwrap())
+            .unwrap();
+        drop(conn);
+        self
+    }
+
     fn ticket(number: usize) -> String {
         format!("PRJ-{number}")
     }
@@ -292,7 +318,10 @@ async fn a_page_read_loads_the_sessions_and_lists_the_open_keys_as_often_at_four
 }
 
 async fn statements_of_a_read(name: &str, size: Size) -> usize {
-    let world = World::build(name, size);
+    statements_of_reading(World::build(name, size)).await
+}
+
+async fn statements_of_reading(world: World) -> usize {
     let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
     let lock = AppLock::acquire(&world.state_dir, false).unwrap().unwrap();
     let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::signed_in_at(SITE));
@@ -386,6 +415,16 @@ async fn the_panel_of_a_page_read_is_the_panel_built_from_its_state() {
         cfg!(feature = "plus")
     );
     assert_eq!(panel, read.built);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_read_runs_as_many_statements_for_five_answered_threads_of_a_pr_as_for_one() {
+    let one = statements_of_reading(World::build("answered-one", Size::SMALL).answered(1)).await;
+    let five = statements_of_reading(World::build("answered-five", Size::SMALL).answered(5)).await;
+    assert_eq!(
+        five, one,
+        "1 answered thread: {one}, 5 answered threads: {five}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

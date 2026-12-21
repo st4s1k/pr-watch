@@ -17,16 +17,6 @@ pub enum Edition {
 }
 
 impl Edition {
-    pub fn current() -> Self {
-        if cfg!(feature = "dev") {
-            Self::Dev
-        } else if cfg!(feature = "plus") {
-            Self::Plus
-        } else {
-            Self::App
-        }
-    }
-
     pub fn is_bridge(app: Option<&Path>) -> bool {
         cfg!(all(feature = "plus", not(feature = "dev")))
             && app

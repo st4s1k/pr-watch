@@ -9,4 +9,3 @@ mod problem;
 mod truth;
 
 pub use health::Health;
-pub use problem::Problem;

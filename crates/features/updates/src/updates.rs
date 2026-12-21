@@ -117,7 +117,7 @@ impl<'a> Updates<'a> {
     }
 
     pub fn apply(&self, how: How) -> Value {
-        self.apply_for(how, None)
+        serde_json::to_value(self.apply_for_typed(how, None)).unwrap_or(Value::Null)
     }
 
     pub fn apply_for_typed(&self, how: How, edition: Option<Edition>) -> UpdateApplyAnswer {
@@ -129,10 +129,6 @@ impl<'a> Updates<'a> {
                 ..UpdateApplyAnswer::default()
             },
         }
-    }
-
-    pub fn apply_for(&self, how: How, edition: Option<Edition>) -> Value {
-        serde_json::to_value(self.apply_for_typed(how, edition)).unwrap_or(Value::Null)
     }
 
     pub fn install_plus_typed(&self, how: How) -> UpdateApplyAnswer {

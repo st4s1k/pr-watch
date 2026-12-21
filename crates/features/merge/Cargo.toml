@@ -22,6 +22,7 @@ thiserror.workspace = true
 
 [dev-dependencies]
 prw-core = { workspace = true, features = ["mocks"] }
+prw-pr = { workspace = true, features = ["mocks"] }
 prw-store = { workspace = true, features = ["mocks"] }
 
 [lib]

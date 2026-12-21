@@ -5,8 +5,7 @@ use super::build::queue::BuildQueue;
 use super::build::sessions::Sessions;
 use super::build::ship::{BuildShip, ParkedBuilds};
 use super::lanequeue::LaneQueue;
-use super::pass::Pass;
-use super::passworld::PassWorld;
+use super::pass::{HasPass, Pass};
 use super::pick::Pick;
 use super::plan::Ask;
 use super::prompts::On;
@@ -41,7 +40,6 @@ use crate::ship::queueby::QueueBy;
 use crate::ship::release::ShipRelease as _;
 use crate::ship::world::Real as Ship;
 use crate::ship::{ShipWorld, MAIN};
-use jiff::Zoned;
 use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -55,72 +53,9 @@ pub struct Real {
 
 pub struct PassRef<'a>(pub &'a RefCell<Pass>);
 
-impl PassWorld for PassRef<'_> {
-    fn say(&mut self, line: &str) {
-        self.0.borrow_mut().say(line);
-    }
-    fn sleep(&mut self, seconds: u64) {
-        self.0.borrow_mut().sleep(seconds);
-    }
-    fn came(&mut self) -> bool {
-        self.0.borrow_mut().came()
-    }
-    fn restart_held(&mut self) -> bool {
-        self.0.borrow_mut().restart_held()
-    }
-    fn unstop(&mut self) {
-        self.0.borrow_mut().unstop();
-    }
-    fn gate(&mut self) -> bool {
-        self.0.borrow_mut().gate()
-    }
-    fn week_full(&mut self) -> bool {
-        self.0.borrow_mut().week_full()
-    }
-    fn room(&mut self) -> String {
-        self.0.borrow_mut().room()
-    }
-    fn now(&mut self) -> Zoned {
-        self.0.borrow_mut().now()
-    }
-    fn gate_file(&mut self) -> String {
-        self.0.borrow_mut().gate_file()
-    }
-    fn lock(&mut self) -> String {
-        self.0.borrow_mut().lock()
-    }
-    fn idle(&mut self) -> bool {
-        self.0.borrow_mut().idle()
-    }
-    fn set_idle(&mut self, on: bool) {
-        self.0.borrow_mut().set_idle(on);
-    }
-    fn pause_mark(&mut self) -> String {
-        self.0.borrow_mut().pause_mark()
-    }
-    fn wait_now(&mut self) -> String {
-        self.0.borrow_mut().wait_now()
-    }
-    fn waiting(&mut self, why: &str) {
-        self.0.borrow_mut().waiting(why);
-    }
-    fn code(&mut self) -> String {
-        self.0.borrow_mut().code()
-    }
-    fn restart_me(&mut self) {
-        self.0.borrow_mut().restart_me();
-    }
-    fn standing_init(&mut self) {
-        self.0.borrow_mut().standing_init();
-    }
-    fn standing_stage(&mut self, stage: crate::standing::Stage, item: &str) {
-        self.0.borrow_mut().standing_stage(stage, item);
-    }
-    fn standing_wait(&mut self, why: Option<crate::standing::WaitWhy>, until: Option<i64>) {
-        self.0.borrow_mut().standing_wait(why, until);
-    }
-    fn standing_stop(&mut self, stop: crate::standing::Stop) {
-        self.0.borrow_mut().standing_stop(stop);
+impl HasPass for PassRef<'_> {
+    fn with_pass<R>(&mut self, f: impl FnOnce(&mut Pass) -> R) -> R {
+        f(&mut self.0.borrow_mut())
     }
 }
 

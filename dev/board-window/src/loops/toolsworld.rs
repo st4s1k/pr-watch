@@ -65,8 +65,8 @@ impl Real {
 }
 
 impl HasPass for Real {
-    fn pass(&mut self) -> &mut Pass {
-        &mut self.pass
+    fn with_pass<R>(&mut self, f: impl FnOnce(&mut Pass) -> R) -> R {
+        f(&mut self.pass)
     }
 }
 

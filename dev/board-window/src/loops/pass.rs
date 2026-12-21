@@ -321,75 +321,75 @@ impl Pass {
 }
 
 pub trait HasPass {
-    fn pass(&mut self) -> &mut Pass;
+    fn with_pass<R>(&mut self, f: impl FnOnce(&mut Pass) -> R) -> R;
 }
 
 impl<T: HasPass> PassWorld for T {
     fn say(&mut self, line: &str) {
-        self.pass().say(line);
+        self.with_pass(|pass| pass.say(line));
     }
     fn sleep(&mut self, seconds: u64) {
-        self.pass().sleep(seconds);
+        self.with_pass(|pass| pass.sleep(seconds));
     }
     fn came(&mut self) -> bool {
-        self.pass().came()
+        self.with_pass(Pass::came)
     }
     fn restart_held(&mut self) -> bool {
-        self.pass().restart_held()
+        self.with_pass(Pass::restart_held)
     }
     fn unstop(&mut self) {
-        self.pass().unstop();
+        self.with_pass(Pass::unstop);
     }
     fn gate(&mut self) -> bool {
-        self.pass().gate()
+        self.with_pass(Pass::gate)
     }
     fn week_full(&mut self) -> bool {
-        self.pass().week_full()
+        self.with_pass(Pass::week_full)
     }
     fn room(&mut self) -> String {
-        self.pass().room()
+        self.with_pass(Pass::room)
     }
     fn now(&mut self) -> Zoned {
-        self.pass().now()
+        self.with_pass(Pass::now)
     }
     fn gate_file(&mut self) -> String {
-        self.pass().gate_file()
+        self.with_pass(Pass::gate_file)
     }
     fn lock(&mut self) -> String {
-        self.pass().lock()
+        self.with_pass(Pass::lock)
     }
     fn idle(&mut self) -> bool {
-        self.pass().idle()
+        self.with_pass(Pass::idle)
     }
     fn set_idle(&mut self, on: bool) {
-        self.pass().set_idle(on);
+        self.with_pass(|pass| pass.set_idle(on));
     }
     fn pause_mark(&mut self) -> String {
-        self.pass().pause_mark()
+        self.with_pass(Pass::pause_mark)
     }
     fn wait_now(&mut self) -> String {
-        self.pass().wait_now()
+        self.with_pass(Pass::wait_now)
     }
     fn waiting(&mut self, why: &str) {
-        self.pass().waiting(why);
+        self.with_pass(|pass| pass.waiting(why));
     }
     fn code(&mut self) -> String {
-        self.pass().code()
+        self.with_pass(Pass::code)
     }
     fn restart_me(&mut self) {
-        self.pass().restart_me();
+        self.with_pass(Pass::restart_me);
     }
     fn standing_init(&mut self) {
-        self.pass().standing_init();
+        self.with_pass(Pass::standing_init);
     }
     fn standing_stage(&mut self, stage: Stage, item: &str) {
-        self.pass().standing_stage(stage, item);
+        self.with_pass(|pass| pass.standing_stage(stage, item));
     }
     fn standing_wait(&mut self, why: Option<WaitWhy>, until: Option<i64>) {
-        self.pass().standing_wait(why, until);
+        self.with_pass(|pass| pass.standing_wait(why, until));
     }
     fn standing_stop(&mut self, stop: Stop) {
-        self.pass().standing_stop(stop);
+        self.with_pass(|pass| pass.standing_stop(stop));
     }
 }
 

@@ -139,3 +139,51 @@ fn changelog_release_keeps_the_lines_main_added_after_the_cut_under_the_same_tit
         "# Changelog\n\n## Unreleased\n\n### Guard\n\n- late\n\n## 2026-12\n\n- [v1.1.0](changelog/v1.1.0.md) · 2026-12-05 · Guard; Other\n\n## 2026-01\n\n- x\n"
     );
 }
+
+#[test]
+fn changelog_keeps_one_title_with_every_line_when_both_add_it_and_theirs_holds_it_twice() {
+    let base = "## Unreleased\n\n## 1.0.0\n\n- old\n";
+    let ours = "## Unreleased\n\n### Fixed\n\n- a\n\n## 1.0.0\n\n- old\n";
+    let theirs = "## Unreleased\n\n### Fixed\n\n- b\n\n### Other\n\n- o\n\n### Fixed\n\n- c\n\n## 1.0.0\n\n- old\n";
+    let merged = MergeDriver::changelog_merge(base, ours, theirs).unwrap();
+    assert_eq!(
+        merged,
+        "## Unreleased\n\n### Other\n\n- o\n\n### Fixed\n\n- a\n- b\n- c\n\n## 1.0.0\n\n- old\n"
+    );
+    assert_eq!(
+        MergeDriver::changelog_merge(base, &merged, theirs).unwrap(),
+        merged
+    );
+}
+
+#[test]
+fn changelog_takes_every_line_of_a_title_theirs_holds_twice_where_ours_left_it_as_base_had_it() {
+    let base = "## Unreleased\n\n### Fixed\n\n- a\n\n## 1.0.0\n\n- old\n";
+    let theirs =
+        "## Unreleased\n\n### Fixed\n\n- a\n- b\n\n### Fixed\n\n- c\n\n## 1.0.0\n\n- old\n";
+    assert_eq!(
+        MergeDriver::changelog_merge(base, base, theirs).unwrap(),
+        "## Unreleased\n\n### Fixed\n\n- a\n- b\n- c\n\n## 1.0.0\n\n- old\n"
+    );
+}
+
+#[test]
+fn changelog_adds_a_title_theirs_holds_twice_once_with_every_line() {
+    let base = "## Unreleased\n\n### Kept\n\n- k\n\n## 1.0.0\n\n- old\n";
+    let theirs = "## Unreleased\n\n### Fixed\n\n- b\n\n### Kept\n\n- k\n\n### Fixed\n\n- c\n- b\n\n## 1.0.0\n\n- old\n";
+    assert_eq!(
+        MergeDriver::changelog_merge(base, base, theirs).unwrap(),
+        "## Unreleased\n\n### Fixed\n\n- b\n- c\n\n### Kept\n\n- k\n\n## 1.0.0\n\n- old\n"
+    );
+}
+
+#[test]
+fn changelog_merges_a_title_theirs_holds_twice_with_a_wide_character_where_the_old_cut_fell() {
+    let base = "## Unreleased\n\n### Fixed\n\n- abc\n\n## 1.0.0\n\n- old\n";
+    let theirs =
+        "## Unreleased\n\n### Fixed\n\n- abcdé\n\n### Fixed\n\n- c\n\n## 1.0.0\n\n- old\n";
+    assert_eq!(
+        MergeDriver::changelog_merge(base, base, theirs).unwrap(),
+        "## Unreleased\n\n### Fixed\n\n- abcdé\n- c\n\n## 1.0.0\n\n- old\n"
+    );
+}

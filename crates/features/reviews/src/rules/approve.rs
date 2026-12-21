@@ -11,11 +11,16 @@ pub struct ApproveRule;
 
 impl ApproveRule {
     pub fn refusal(snap: &ApproveRefusalSnap) -> Option<String> {
-        let key = &snap.key;
-        let head = &snap.head;
         if snap.running {
+            let key = &snap.key;
             return Some(format!("{key}: a review is running on it: not approved"));
         }
+        Self::refusal_once_taken(snap)
+    }
+
+    pub fn refusal_once_taken(snap: &ApproveRefusalSnap) -> Option<String> {
+        let key = &snap.key;
+        let head = &snap.head;
         match (snap.offered.as_deref(), snap.dropped.as_deref()) {
             (Some(offered), _) if offered == head => {}
             (_, Some(dropped)) if dropped == head => {}

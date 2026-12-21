@@ -46,6 +46,7 @@ use prw_types::fresh_dir;
 const KEY: &str = "orders#167";
 const OFFER: &str = "review-offered";
 const OFFERED: &str = "a000167";
+const LOCK: &str = "review-lock";
 
 struct TestClock;
 
@@ -82,6 +83,12 @@ struct Parts {
 impl Parts {
     fn with(host: MockGitHost) -> Self {
         Self::of(host, MockGit::new(), false)
+    }
+
+    fn host(calls: impl FnOnce(&mut MockGitHost)) -> Self {
+        let mut host = MockGitHost::new();
+        calls(&mut host);
+        Self::with(host)
     }
 
     fn of(host: MockGitHost, mut git: MockGit, live: bool) -> Self {
@@ -314,6 +321,16 @@ impl Lean {
     async fn offer(&self, head: &'static str) {
         self.runtime
             .job(move |conn| keep::Keep::on(conn).note_put(OFFER, KEY, head))
+            .await
+            .unwrap()
+            .unwrap();
+    }
+
+    async fn start_review(&self) {
+        self.runtime
+            .job(|conn| {
+                keep::Keep::on(conn).note_put(LOCK, KEY, &json!({"head": OFFERED}).to_string())
+            })
             .await
             .unwrap()
             .unwrap();
@@ -570,6 +587,54 @@ async fn pr_press_stale_and_rerun() {
     let rerun = lean.press(approve).await.unwrap();
     assert_eq!(rerun.0, 200, "{rerun:?}");
     assert_eq!(lean.offered().await, None);
+    lean.end().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn pr_press_approve_kept_when_a_review_starts_during_the_call() {
+    let (gate, inside) = Gate::pair();
+    let parts = Parts::host(move |github| {
+        github.expect_approve().times(1).returning(move |_, _, _| {
+            inside.hold();
+            Wrote::Done("r1".into())
+        });
+    });
+    let lean = Lean::start("review-starts", parts).await;
+    lean.seed(Pr::InReview).await;
+
+    let pressed = lean.press(approve);
+    gate.wait_inside();
+    lean.start_review().await;
+    gate.let_go();
+    let kept = pressed.await.unwrap();
+    assert_eq!(kept.0, 200, "{kept:?}");
+    assert!(
+        kept.1["message"].as_str().unwrap().starts_with("Approved"),
+        "{kept:?}"
+    );
+    assert_eq!(lean.offered().await, None);
+    lean.end().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn pr_press_approve_refused_while_a_review_runs() {
+    let parts = Parts::host(|github| {
+        github.expect_approve().times(0);
+    });
+    let lean = Lean::start("review-runs", parts).await;
+    lean.seed(Pr::InReview).await;
+    lean.start_review().await;
+
+    let refused = lean.press(approve).await.unwrap();
+    assert_eq!(refused.0, 409, "{refused:?}");
+    assert!(
+        refused.1["message"]
+            .as_str()
+            .unwrap()
+            .ends_with("a review is running on it: not approved"),
+        "{refused:?}"
+    );
+    assert_eq!(lean.offered().await.as_deref(), Some(OFFERED));
     lean.end().await;
 }
 
@@ -1068,7 +1133,7 @@ async fn push_stale_writes_nothing() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn card_calls_do_not_block_writer_push_lock() {
-    let lean = Lean::start("push", Parts::with(MockGitHost::new())).await;
+    let lean = Lean::start("push", Parts::host(|_| {})).await;
     lean.seed(Pr::InReview).await;
     let state_dir = lean.runtime.state_dir.clone();
     let turn = prw_core::filelock::FileLock::wait(&state_dir.push_lock()).unwrap();
@@ -1083,7 +1148,7 @@ async fn card_calls_do_not_block_writer_push_lock() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_review_press_refused_for_its_key_writes_one_actions_log_line() {
-    let lean = Lean::start("refused-line", Parts::with(MockGitHost::new())).await;
+    let lean = Lean::start("refused-line", Parts::host(|_| {})).await;
     let state_dir = lean.runtime.state_dir.clone();
     let _first = lean.runtime.inflight.try_enter(KEY).unwrap();
     let rt = Arc::clone(&lean.runtime);

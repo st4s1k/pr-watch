@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An Approve that GitHub took says Approved, also when a review starts meanwhile
+
+- **Fixed** When a review of the PR starts while GitHub takes your Approve, the card now says Approved and drops its Approve button. Before, it said the PR was not approved, although GitHub held your approval.
+
 ### While the panel says "Can't reach", "Next check" shows the time of the next try
 
 - **Fixed** While PR Watch cannot reach GitHub, the panel's "Next check" shows when it tries again: 30 seconds after the last try. Before, it showed the last check plus your full interval, up to an hour too late.

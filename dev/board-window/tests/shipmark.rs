@@ -562,18 +562,25 @@ fn a_queued_part_item(name: &str) -> queueworld::World {
     w
 }
 
-#[test]
-fn a_part_whose_new_words_the_queue_refuses_keeps_its_file_and_is_not_marked() {
+const REFUSED_PART: &str =
+    "**Big item.** *(S · bug)* Words.\nBuilt in 2 parts.\nPart 1 built.\nNeeds: item nosuch done\n";
+
+struct RefusedPart {
+    w: Real,
+    why: String,
+    _tmp: std::path::PathBuf,
+}
+
+fn a_refused_part(name: &str, file: &str) -> RefusedPart {
     let queueworld::World {
-        tmp: _tmp,
+        tmp,
         origin: _origin,
         clone: _clone,
         q,
-    } = a_queued_part_item("mark-part-refused");
-    let part = q.tools.join("state/items/tools-big-item.item");
-    let text = "**Big item.** *(S · bug)* Words.\nBuilt in 2 parts.\nPart 1 built.\nNeeds: item nosuch done\n";
+    } = a_queued_part_item(name);
+    let part = q.tools.join("state/items").join(file);
     fs::create_dir_all(part.parent().unwrap()).unwrap();
-    fs::write(&part, text).unwrap();
+    fs::write(&part, REFUSED_PART).unwrap();
     let refused = queuedir::run_on(
         &q,
         &["replace", "tools", "big", part.to_str().unwrap()].map(String::from),
@@ -581,24 +588,110 @@ fn a_part_whose_new_words_the_queue_refuses_keeps_its_file_and_is_not_marked() {
     let Err(Error::Refused(why)) = refused else {
         panic!("the queue takes the part text: {refused:?}");
     };
-    let words = q.pairs.root.join("items/big.md");
-    let w = Real::on(q, Lane::of("tools", "", "", ""));
+    RefusedPart {
+        w: Real::on(q, Lane::of("tools", "", "", "")),
+        why,
+        _tmp: tmp,
+    }
+}
+
+fn parked_why(w: &Real) -> String {
+    w.q.pairs
+        .read("parked/tools/big.json")
+        .unwrap()
+        .parked
+        .unwrap()
+        .why
+}
+
+#[test]
+fn a_part_whose_new_words_the_queue_refuses_parks_its_item_and_keeps_the_words() {
+    let RefusedPart { w, why, _tmp } = a_refused_part("mark-part-refused", "tools-big-item.item");
+    let items = w.q.tools.join("state/items");
+    let kept = items.join("tools-big-item.part-1.refused");
+
+    assert_eq!(w.queue_done("tools", "Big item", queueworld::LANDED), "");
+
+    assert_eq!(queueworld::files(&w.q, "tools"), Vec::<String>::new());
+    assert_eq!(queueworld::files(&w.q, "parked/tools"), ["big.json"]);
+    let note = parked_why(&w);
+    assert!(note.contains(&why), "{note}");
+    assert!(
+        note.contains("state/items/tools-big-item.part-1.refused"),
+        "{note}"
+    );
+    assert!(note.contains(queueworld::LANDED), "{note}");
+    assert!(!note.contains('\n'), "{note}");
+    assert_eq!(fs::read_to_string(&kept).unwrap(), REFUSED_PART);
+    assert!(!items.join("tools-big-item.item").exists());
+    assert_eq!(
+        fs::read_to_string(w.q.pairs.root.join("items/big.md")).unwrap(),
+        "Words.\nBuilt in 2 parts.\n"
+    );
+    assert_eq!(
+        *w.said.borrow(),
+        [
+            format!("  {why}"),
+            format!("  parked \"Big item\": {note} (dev/queue/parked; the queue goes on)"),
+        ]
+    );
+}
+
+#[test]
+fn a_refused_part_file_of_the_build_loop_survives_the_park() {
+    let RefusedPart { w, why, _tmp } =
+        a_refused_part("mark-part-refused-loop", "tools-big-item.part-1.item");
+    let items = w.q.tools.join("state/items");
+
+    assert_eq!(w.queue_done("tools", "Big item", queueworld::LANDED), "");
+
+    assert_eq!(queueworld::files(&w.q, "parked/tools"), ["big.json"]);
+    assert!(parked_why(&w).contains(&why));
+    assert_eq!(
+        fs::read_to_string(items.join("tools-big-item.part-1.refused")).unwrap(),
+        REFUSED_PART
+    );
+    assert!(!items.join("tools-big-item.part-1.item").exists());
+}
+
+#[test]
+fn a_refused_part_that_cannot_be_set_aside_stays_queued_for_one_more_try() {
+    let RefusedPart { w, why, _tmp } =
+        a_refused_part("mark-part-refused-no-aside", "tools-big-item.item");
+    let items = w.q.tools.join("state/items");
+    fs::create_dir_all(items.join("tools-big-item.part-1.refused/in-the-way")).unwrap();
 
     assert_eq!(
         w.queue_done("tools", "Big item", queueworld::LANDED),
         "the queue folder refused the part's new words (see queue.log)"
     );
+
+    assert_eq!(queueworld::files(&w.q, "tools"), ["big.json"]);
     assert_eq!(
-        fs::read_to_string(&part).unwrap(),
-        text,
-        "the only copy of the part's words stays for the next try"
-    );
-    assert_eq!(
-        fs::read_to_string(&words).unwrap(),
-        "Words.\nBuilt in 2 parts.\n"
+        fs::read_to_string(items.join("tools-big-item.item")).unwrap(),
+        REFUSED_PART
     );
     assert_eq!(*w.said.borrow(), [format!("  {why}")]);
-    assert_eq!(queueworld::files(&w.q, "tools"), ["big.json"]);
+}
+
+#[test]
+fn a_second_ship_after_a_refused_part_changes_nothing() {
+    let RefusedPart { w, why: _, _tmp } =
+        a_refused_part("mark-part-refused-twice", "tools-big-item.item");
+    let kept = w.q.tools.join("state/items/tools-big-item.part-1.refused");
+    assert_eq!(w.queue_done("tools", "Big item", queueworld::LANDED), "");
+    let note = parked_why(&w);
+    w.said.borrow_mut().clear();
+
+    assert_eq!(w.queue_done("tools", "Big item", queueworld::LANDED), "");
+
+    assert_eq!(
+        *w.said.borrow(),
+        ["  could not mark Big item done: no queued item has that title"]
+    );
+    assert_eq!(queueworld::files(&w.q, "parked/tools"), ["big.json"]);
+    assert_eq!(parked_why(&w), note);
+    assert_eq!(fs::read_to_string(&kept).unwrap(), REFUSED_PART);
 }
 
 #[test]

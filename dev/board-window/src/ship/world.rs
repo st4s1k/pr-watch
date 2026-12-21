@@ -925,9 +925,32 @@ impl ShipQueue for Real {
                 self.queuedir(&["replace", folder, name, &part.display().to_string()])
             }) {
                 self.say(&format!("  {refused}"));
-                if matches!(refused, Error::Refused(_)) {
-                    return "the queue folder refused the part's new words (see queue.log)"
-                        .to_string();
+                if let Error::Refused(why) = &refused {
+                    let parked = files.set_aside(n).and_then(|kept| {
+                        let note = format!(
+                            "part {n}'s new words were refused: {}; the words are kept in {}; its commit {} is on main: put the words in, then unpark",
+                            why.split_whitespace().collect::<Vec<_>>().join(" "),
+                            kept.display(),
+                            short(sha)
+                        );
+                        match self.queuedir(&["park", folder, name, &note]) {
+                            Err(Error::Refused(not)) => {
+                                self.say(&format!("  {not}"));
+                                let _ = fs::rename(&kept, &part);
+                                None
+                            }
+                            _ => Some(note),
+                        }
+                    });
+                    let Some(note) = parked else {
+                        return "the queue folder refused the part's new words (see queue.log)"
+                            .to_string();
+                    };
+                    self.drop_parked_ref(title);
+                    self.say(&format!(
+                        "  parked \"{title}\": {note} (dev/queue/parked; the queue goes on)"
+                    ));
+                    return String::new();
                 }
             }
             files.remove(n);

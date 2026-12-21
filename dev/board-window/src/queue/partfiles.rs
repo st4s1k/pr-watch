@@ -47,6 +47,13 @@ impl PartFiles {
             .unwrap_or_default()
     }
 
+    pub fn set_aside(&self, n: u32) -> Option<PathBuf> {
+        let from = self.of(n)?;
+        let to = self.items.join(format!("{}.part-{n}.refused", self.stem()));
+        fs::rename(from, &to).ok()?;
+        Some(to)
+    }
+
     pub fn remove(&self, n: u32) {
         let _ = fs::remove_file(self.path(n));
         let _ = fs::remove_file(self.plain());
@@ -73,3 +80,7 @@ impl PartFiles {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/partfiles.rs"]
+mod tests;

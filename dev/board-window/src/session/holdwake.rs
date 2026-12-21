@@ -1,0 +1,52 @@
+use crate::control::start::STOPPED;
+use notify::{Event, RecursiveMode, Watcher};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError};
+use std::time::Duration;
+
+pub struct HoldWake {
+    heard: Receiver<()>,
+    _watcher: Option<Box<dyn Watcher + Send>>,
+}
+
+impl HoldWake {
+    pub fn on(state: &Path) -> HoldWake {
+        let (tell, heard) = sync_channel(1);
+        let on_event = move |event: notify::Result<Event>| {
+            if event.is_ok_and(|e| Self::wakes(&e.paths)) {
+                let _ = tell.try_send(());
+            }
+        };
+        let watcher = notify::recommended_watcher(on_event)
+            .ok()
+            .and_then(|mut w| {
+                w.watch(state, RecursiveMode::NonRecursive).ok()?;
+                Some(Box::new(w) as Box<dyn Watcher + Send>)
+            });
+        HoldWake {
+            heard,
+            _watcher: watcher,
+        }
+    }
+
+    pub fn wakes(paths: &[PathBuf]) -> bool {
+        paths.iter().any(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| {
+                    name == "holds.json" || name == STOPPED || name.starts_with(".restart-")
+                })
+        })
+    }
+
+    pub fn wait(&self, seconds: u64) {
+        let full = Duration::from_secs(seconds);
+        if let Err(RecvTimeoutError::Disconnected) = self.heard.recv_timeout(full) {
+            std::thread::sleep(full);
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/holdwake.rs"]
+mod tests;

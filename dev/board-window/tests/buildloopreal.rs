@@ -624,13 +624,16 @@ fn the_bug_runners_loop_waits_for_a_bug_and_ends_on_its_stop() {
         log(&w.q).contains("[bugs] no bugs queued: waiting for one\n")
     });
     assert!(state.join(".bugs-idle").exists() && w.tmp.join("work/bugs").is_dir());
+    let stopped = Instant::now();
     fs::write(
         state.join("holds.json"),
         json!({"stopped": {"bugs": {"at": "2026-11-12 10:00", "why": ""}}}).to_string(),
     )
     .unwrap();
     let ended = child.wait().unwrap();
+    let heard = stopped.elapsed();
     let said = log(&w.q);
+    assert!(heard < Duration::from_secs(10), "heard after {heard:?}");
     assert_eq!(ended.code(), Some(0), "{said}");
     assert_eq!(said.matches("no bugs queued").count(), 1, "{said}");
     assert!(

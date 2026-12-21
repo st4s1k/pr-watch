@@ -6,6 +6,7 @@ use super::cloudstart::CloudStart;
 use super::config::SessionConfig;
 use super::ends::Ends;
 use super::flags::Flags;
+use super::holdwake::HoldWake;
 use super::keychain::Keychain;
 use super::masters::Masters;
 use super::outside::Outside;
@@ -58,7 +59,7 @@ use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use prw_core::cli::Cli;
 use serde_json::Value;
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -77,6 +78,7 @@ pub struct Real {
     started: String,
     tmux: String,
     gemini: RefCell<Option<String>>,
+    wake: OnceCell<HoldWake>,
 }
 
 impl Real {
@@ -89,6 +91,10 @@ impl Real {
             .stopped
             .get(lane)
             .is_some_and(|stop| !stop.by_you && stop.why == RESTART_WHY)
+    }
+
+    fn wake(&self) -> &HoldWake {
+        self.wake.get_or_init(|| HoldWake::on(&self.state()))
     }
 
     fn home() -> PathBuf {
@@ -187,6 +193,7 @@ impl Real {
             started: flags.started,
             tmux,
             gemini: RefCell::new(None),
+            wake: OnceCell::new(),
         }
     }
 
@@ -416,6 +423,12 @@ impl Clock for Real {
     fn now(&self) -> Timestamp {
         Timestamp::now()
     }
+
+    fn nap(&self, seconds: u64) {
+        Self::end_with_parent();
+        self.wake().wait(seconds);
+        Self::end_with_parent();
+    }
 }
 
 impl SessionState for Real {
@@ -438,6 +451,7 @@ impl SessionState for Real {
     }
 
     fn came(&self, stop: &str) -> bool {
+        self.wake();
         let state = self.state();
         match stop {
             "" => false,

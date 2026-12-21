@@ -5,4 +5,7 @@ pub trait Clock {
     fn clock(&self) -> String;
     fn sleep(&self, seconds: u64);
     fn now(&self) -> Timestamp;
+    fn nap(&self, seconds: u64) {
+        self.sleep(seconds)
+    }
 }

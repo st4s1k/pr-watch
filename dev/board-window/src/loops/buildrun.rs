@@ -535,7 +535,7 @@ impl<'a> Run<'a> {
             Replayed::WaitsForSource => {
                 self.built.again();
                 self.pass.say(&format!(
-                    "  parked build {} for \"{}\" waits for a source: kept for the next pass",
+                    "  the rebase session of parked build {} for \"{}\" cannot start now: kept for the next pass",
                     short(&parked),
                     pick.title
                 ));

@@ -468,7 +468,7 @@ impl<'a> Shipping<'a> {
             Replayed::Clashes => return Err(Shipped::Held),
             Replayed::WaitsForSource => {
                 self.release
-                    .say("  the rebase onto main waits for a source: checked as it is");
+                    .say("  the rebase session cannot start now: checked as it is");
                 return Ok(None);
             }
             Replayed::Failed => {

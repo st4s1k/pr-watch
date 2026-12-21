@@ -196,7 +196,7 @@ impl Push {
             let moved = match git.replay(&sha) {
                 Replayed::On(moved) => moved,
                 Replayed::WaitsForSource => {
-                    release.say("  the rebase session waits for a source, the ship lock is free");
+                    release.say("  the rebase session cannot start now, the ship lock is free");
                     crate::standing::update_current(|s, now| {
                         s.set_wait(crate::standing::WaitWhy::Room, None, now);
                     });

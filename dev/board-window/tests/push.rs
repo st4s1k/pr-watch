@@ -885,7 +885,7 @@ fn a_replay_that_waits_for_a_source_lets_go_of_the_lock_and_takes_it_again_befor
     ];
     assert_eq!(w.steps, steps);
     let words = [
-        "  the rebase session waits for a source, the ship lock is free",
+        "  the rebase session cannot start now, the ship lock is free",
         "  a source has room, the ship lock is taken again",
         "  item replayed over main: item'",
         "  pushed item' to main",

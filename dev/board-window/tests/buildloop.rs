@@ -3395,6 +3395,13 @@ fn unparked_item_whose_rebase_waits_for_source_keeps_its_parked_build() {
     w.replays = vec![Replayed::WaitsForSource, Replayed::On("moved0123".into())];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(!w.has("drop parked First item."), "{:?}", w.steps);
+    assert!(
+        w.says(
+            "  the rebase session of parked build parked0 for \"First item.\" cannot start now: kept for the next pass"
+        ),
+        "{:?}",
+        w.said
+    );
     assert!(w.tasks.is_empty(), "{:?}", w.tasks);
     assert!(w.has("ship moved0123"), "{:?}", w.steps);
 }

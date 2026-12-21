@@ -1827,7 +1827,7 @@ fn a_rebase_that_waits_for_a_source_is_checked_as_it_is() {
     w.waits = vec![true];
     checked_as_it_is(
         &mut w,
-        "  the rebase onto main waits for a source: checked as it is",
+        "  the rebase session cannot start now: checked as it is",
     );
 }
 

@@ -11,6 +11,9 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Normalized slow job log paths on Windows
+- **Fixed** Slow database job log entries now use forward slashes on every system so Windows paths match macOS and Linux.
+
 ### A repo with a new name keeps its PRs' waiting replies and sessions
 
 - **Fixed** Renaming a watched repo in Settings now keeps each PR's waiting replies, live sessions, and Jira ticket link.

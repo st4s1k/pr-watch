@@ -1026,21 +1026,16 @@ fn a_store_error_drops_the_kept_connection() {
     checker.check(&mut |_| {}).expect("first check");
     assert_eq!(Checker::opens_for(&sb.state_dir), 1);
 
-    let shm = sb.state_dir.db().with_extension("db-shm");
-    let wal = sb.state_dir.db().with_extension("db-wal");
-    std::fs::write(sb.state_dir.db(), [0xff_u8; 4096]).unwrap();
-    std::fs::write(&wal, [0xff_u8; 4096]).unwrap();
-    std::fs::write(&shm, [0xff_u8; 4096]).unwrap();
+    prw_store::testhelp::TestDb::rename_table(&sb.state_dir.db(), "states", "states_hidden")
+        .unwrap();
     let failed = checker
         .check(&mut |_| {})
         .err()
         .expect("corrupt db fails check");
     assert!(failed.store, "expected store failure, got: {failed}");
 
-    let _ = std::fs::remove_file(&wal);
-    let _ = std::fs::remove_file(&shm);
-    std::fs::remove_file(sb.state_dir.db()).unwrap();
-    let _fresh = store::open(&sb.state_dir.db()).unwrap();
+    prw_store::testhelp::TestDb::rename_table(&sb.state_dir.db(), "states_hidden", "states")
+        .unwrap();
     checker.check(&mut |_| {}).expect("third check reopens");
     assert_eq!(Checker::opens_for(&sb.state_dir), 2);
 }

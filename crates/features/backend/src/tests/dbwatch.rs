@@ -229,13 +229,18 @@ impl Rig {
         let icon_reads = Arc::new(AtomicUsize::new(0));
         let asks = Arc::new(AtomicUsize::new(0));
         let frames = Arc::new(AtomicUsize::new(0));
-        let held = Arc::new(AtomicBool::new(held));
+        let read_started = Arc::new(Notify::new());
+        let framed = Arc::new(Notify::new());
+        let held_flag = Arc::new(AtomicBool::new(held));
         let eyes = Eyes::on_tokio_clock(Duration::from_secs(2));
         let press = Arc::new(Notify::new());
         let news = Arc::new(Notify::new());
-        let (read_count, read_held) = (Arc::clone(&reads), Arc::clone(&held));
+        let read_count = Arc::clone(&reads);
+        let read_held = Arc::clone(&held_flag);
+        let started = Arc::clone(&read_started);
         let reader: SliceReader = Arc::new(move || {
             read_count.fetch_add(1, Ordering::SeqCst);
+            started.notify_one();
             while read_held.load(Ordering::SeqCst) {
                 std::thread::sleep(Duration::from_millis(1));
             }
@@ -247,12 +252,15 @@ impl Rig {
                 ..Default::default()
             }
         });
-        let (ask_count, frame_count) = (Arc::clone(&asks), Arc::clone(&frames));
+        let ask_count = Arc::clone(&asks);
+        let frame_count = Arc::clone(&frames);
+        let framed_wake = Arc::clone(&framed);
         let mut watcher = DbWatch::new(
             state.db(),
             SliceStore::new_store(),
             Arc::new(move || {
                 frame_count.fetch_add(1, Ordering::SeqCst);
+                framed_wake.notify_one();
             }),
             reader,
             Arc::new(move || {
@@ -281,7 +289,7 @@ impl Rig {
             icon_reads,
             asks,
             frames,
-            held,
+            held: held_flag,
             eyes,
             press,
             news,
@@ -290,6 +298,11 @@ impl Rig {
             handle,
             dir,
         };
+        if held {
+            read_started.notified().await;
+        } else {
+            framed.notified().await;
+        }
         rig.pass(Duration::from_secs(3)).await;
         rig
     }

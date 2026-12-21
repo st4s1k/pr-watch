@@ -35,6 +35,8 @@ mod stamps;
 pub mod store;
 mod storeerror;
 pub mod story;
+#[cfg(feature = "mocks")]
+pub mod testhelp;
 mod tx;
 pub mod versioned;
 

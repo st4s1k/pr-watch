@@ -102,11 +102,11 @@ fn add_merge_refine_delete_and_render_atomic_files() {
         std::fs::read_to_string(&file).unwrap(),
         "- Parameterize SQL queries, except schema migrations\n"
     );
-    let listed = LearnedRules::listed(&sb.state_dir, &["api".into()]);
+    let listed = LearnedRules::listed_typed(&sb.state_dir, &["api".into()]);
     assert_eq!(listed.len(), 1);
-    assert_eq!(listed[0]["scope"], "api");
-    assert_eq!(listed[0]["count"], 1);
-    assert_eq!(listed[0]["watched"], true);
+    assert_eq!(listed[0].scope, "api");
+    assert_eq!(listed[0].count, 1);
+    assert!(listed[0].watched);
 }
 
 #[test]

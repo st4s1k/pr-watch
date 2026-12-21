@@ -6,7 +6,6 @@ use prw_core::log;
 use prw_store::store::Db;
 use prw_types::settings;
 use prw_types::statedir::StateDir;
-use serde_json::Value;
 
 use prw_errors::Occurrence;
 
@@ -169,10 +168,6 @@ impl Ask {
             total,
             reset,
         })
-    }
-
-    pub fn answer(&self, state_dir: &StateDir, conn: &Db, now: i64) -> Result<Value, Error> {
-        Ok(serde_json::to_value(self.answer_typed(state_dir, conn, now)?).unwrap_or(Value::Null))
     }
 
     fn offset_of(bytes: usize) -> i64 {

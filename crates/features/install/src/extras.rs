@@ -109,14 +109,6 @@ impl State {
             ),
         ]
     }
-
-    pub fn listed(state_dir: &StateDir) -> serde_json::Value {
-        State::of(state_dir).words(Skills::review_names())
-    }
-
-    pub fn words(&self, review: Vec<String>) -> serde_json::Value {
-        json!(self.words_typed(review))
-    }
 }
 
 #[cfg(test)]

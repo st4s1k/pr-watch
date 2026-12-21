@@ -4,7 +4,6 @@ use prw_answers::activity::{ActivityAnswer, ActivityRow};
 use prw_core::config::Settings;
 use prw_core::log;
 use prw_types::statedir::StateDir;
-use serde_json::Value;
 
 use crate::lines::LogFile;
 use crate::said::Said;
@@ -21,10 +20,6 @@ pub struct Sheet<'a> {
 }
 
 impl Sheet<'_> {
-    pub fn answer(&self, state_dir: &StateDir, now: i64) -> Value {
-        self.answer_with(state_dir, now, &[])
-    }
-
     pub fn answer_typed(
         &self,
         state_dir: &StateDir,
@@ -107,13 +102,5 @@ impl Sheet<'_> {
             has_claude: true,
             path: state_dir.display().to_string(),
         }
-    }
-
-    pub fn answer_with(&self, state_dir: &StateDir, now: i64, extra: &[Value]) -> Value {
-        let extra_rows: Vec<ActivityRow> = extra
-            .iter()
-            .filter_map(|val| serde_json::from_value(val.clone()).ok())
-            .collect();
-        serde_json::to_value(self.answer_typed(state_dir, now, &extra_rows)).unwrap_or(Value::Null)
     }
 }

@@ -4,8 +4,6 @@ use prw_core::cli::Cli;
 use prw_types::whole::Whole;
 use std::path::Path;
 
-use serde_json::Value;
-
 use crate::share::{kind_key, kind_label, kind_place, Pass, Passes};
 use crate::units::ConversationUse;
 use crate::words::UsageWords;
@@ -116,13 +114,6 @@ impl<'a> Group<'a> {
                     cells: UsageWords::week_cells(group.used.len(), units, share),
                 }
             })
-            .collect()
-    }
-
-    pub fn lines(passes: &'a [Pass], now: i64, allowed: &[Cli]) -> Vec<Value> {
-        Self::lines_typed(passes, now, allowed)
-            .into_iter()
-            .map(|line| serde_json::to_value(line).unwrap_or(Value::Null))
             .collect()
     }
 }

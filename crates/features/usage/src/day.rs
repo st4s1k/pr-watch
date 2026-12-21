@@ -3,8 +3,6 @@ use prw_answers::usage::{DayHourRow, DaySeries, DayTotalsRow};
 use prw_types::clock::{self, DAY};
 use prw_types::usagesums::UsageSums;
 use prw_types::whole::Whole;
-#[cfg(test)]
-use serde_json::Value;
 
 use crate::limits::{Limits, Mode};
 use crate::series::Snap;
@@ -324,29 +322,5 @@ impl DayBuilder {
                 )
             })
             .collect()
-    }
-
-    #[cfg(test)]
-    pub fn build(
-        week_start: i64,
-        now: i64,
-        snaps: &[Snap],
-        used_now: f64,
-        prw_now: f64,
-        limits: &Limits,
-        follow_anchor: Option<[f64; 2]>,
-    ) -> Vec<Value> {
-        Self::build_typed(
-            week_start,
-            now,
-            snaps,
-            used_now,
-            prw_now,
-            limits,
-            follow_anchor,
-        )
-        .into_iter()
-        .map(|day| serde_json::to_value(day).unwrap_or(Value::Null))
-        .collect()
     }
 }

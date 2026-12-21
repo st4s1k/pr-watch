@@ -496,7 +496,7 @@ fn partial_day_bounds_start_hour_and_floor_round_down_to_tens() {
             prwatch: 12.0,
         },
     ];
-    let days = DayBuilder::build(
+    let days = DayBuilder::build_typed(
         week_start,
         now,
         &snaps,
@@ -509,20 +509,14 @@ fn partial_day_bounds_start_hour_and_floor_round_down_to_tens() {
         None,
     );
     let first = &days[0];
-    assert_eq!(first["startHour"], json!(9));
-    assert_eq!(
-        first["end"].as_i64().unwrap() - first["start"].as_i64().unwrap(),
-        15 * 3600
-    );
-    assert_eq!(first["hours"].as_array().unwrap().len(), 15);
-    assert_eq!(first["floor"], json!(20.0));
+    assert_eq!(first.start_hour, 9);
+    assert_eq!(first.end - first.start, 15 * 3600);
+    assert_eq!(first.hours.len(), 15);
+    assert_eq!(first.floor, 20.0);
     let last = days.last().unwrap();
-    assert_eq!(last["startHour"], json!(0));
-    assert_eq!(
-        last["end"].as_i64().unwrap() - last["start"].as_i64().unwrap(),
-        9 * 3600
-    );
-    assert_eq!(last["hours"].as_array().unwrap().len(), 9);
+    assert_eq!(last.start_hour, 0);
+    assert_eq!(last.end - last.start, 9 * 3600);
+    assert_eq!(last.hours.len(), 9);
 }
 
 #[test]

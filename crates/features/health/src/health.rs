@@ -317,25 +317,6 @@ impl Health {
         found
     }
 
-    pub fn answer(
-        state_dir: &StateDir,
-        registry: &Registry,
-        account: Result<&dyn GitHost, &str>,
-        sessions: &dyn Sessions,
-        update_warning: impl FnOnce(&StateDir) -> Option<String>,
-        fresh: bool,
-    ) -> Value {
-        serde_json::to_value(Self::answer_typed(
-            state_dir,
-            registry,
-            account,
-            sessions,
-            update_warning,
-            fresh,
-        ))
-        .unwrap_or(Value::Null)
-    }
-
     pub fn clear_cache() {
         if let Ok(mut last) = LAST.lock() {
             *last = None;

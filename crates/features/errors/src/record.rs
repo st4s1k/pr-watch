@@ -6,7 +6,7 @@ use prw_store::power::Power;
 use prw_store::store::{self, params, AsRx, Db, Row, SqlResult, Tx};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::fmt::Write as _;
 
 use crate::report::NOTIFIER;
@@ -392,13 +392,6 @@ impl Record {
                     text,
                 }
             })
-            .collect()
-    }
-
-    pub fn notices(records: &[Self], since: i64) -> Vec<Value> {
-        Self::notices_typed(records, since)
-            .into_iter()
-            .map(|notice| json!(notice))
             .collect()
     }
 }

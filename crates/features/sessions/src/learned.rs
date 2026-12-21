@@ -10,7 +10,6 @@ use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::atomicfile::{AtomicFile, LockScope};
 
@@ -707,13 +706,6 @@ impl LearnedRules {
         repos: &[String],
     ) -> Vec<prw_answers::instructions::LearnedFile> {
         crate::instructionstyped::InstructionsTyped::learned_listed(state_dir, repos)
-    }
-
-    pub fn listed(state_dir: &StateDir, repos: &[String]) -> Vec<Value> {
-        Self::listed_typed(state_dir, repos)
-            .into_iter()
-            .map(|file| serde_json::to_value(file).unwrap_or(Value::Null))
-            .collect()
     }
 
     pub fn activity_rows_typed(state_dir: &StateDir, repos: &[Repo]) -> Vec<ActivityRow> {

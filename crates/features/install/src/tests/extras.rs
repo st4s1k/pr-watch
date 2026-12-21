@@ -8,7 +8,7 @@ fn each_switch_says_how_it_stands_and_which_skills_have_a_how_it_works() {
         waiting_prs: false,
         ticket_workflow: true,
     };
-    let listed = state.words(vec!["prw-pr-review".into()]);
+    let listed = serde_json::to_value(state.words_typed(vec!["prw-pr-review".into()])).unwrap();
     assert_eq!(
         listed[0],
         json!({"which": "review_skills", "on": true, "status": "Installed as your copy: your edits stay.", "how": ["prw-pr-review"]})

@@ -396,7 +396,6 @@ pub struct Kept {
     pub since: i64,
     pub job: String,
     pub parked: bool,
-    pub parked_at: i64,
     pub why: String,
 }
 
@@ -405,7 +404,7 @@ impl Kept {
         let rx = conn.as_rx();
         Self::shelved(&rx, tbl, |rows| rows.get(key).cloned()).unwrap_or_else(|| {
             rx.query_opt(
-                "SELECT state, version, since, owner_job, parked, why, parked_at FROM states WHERE tbl = ?1 AND key = ?2",
+                "SELECT state, version, since, owner_job, parked, why FROM states WHERE tbl = ?1 AND key = ?2",
                 params![tbl, key],
                 |row| {
                     Ok(Kept {
@@ -415,7 +414,6 @@ impl Kept {
                         job: row.get(3)?,
                         parked: row.get::<_, i64>(4)? != 0,
                         why: row.get(5)?,
-                        parked_at: row.get(6)?,
                     })
                 },
             )
@@ -438,7 +436,7 @@ impl Kept {
     pub fn table(conn: &impl AsRx, tbl: &str) -> Result<Vec<(String, Kept)>, Failure> {
         conn.as_rx()
             .query_map(
-                "SELECT key, state, version, since, owner_job, parked, why, parked_at FROM states WHERE tbl = ?1",
+                "SELECT key, state, version, since, owner_job, parked, why FROM states WHERE tbl = ?1",
                 [tbl],
                 |row| {
                     Ok((
@@ -450,7 +448,6 @@ impl Kept {
                             job: row.get(4)?,
                             parked: row.get::<_, i64>(5)? != 0,
                             why: row.get(6)?,
-                            parked_at: row.get(7)?,
                         },
                     ))
                 },

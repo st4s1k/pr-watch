@@ -107,19 +107,6 @@ impl<'a> Replies<'a> {
         say.send(self.conn, reg, &self.key_of(id)?, now)
     }
 
-    pub fn move_written(
-        &self,
-        reg: &Registry,
-        key: &str,
-        say: &SayMove,
-        now: i64,
-    ) -> Result<(), Failure> {
-        for reply in self.written(key)? {
-            self.move_to(reg, reply.id, say, now)?;
-        }
-        Ok(())
-    }
-
     pub fn claim(&self, reg: &Registry, id: i64, now: i64) -> Result<bool, Failure> {
         let claimed = SayMove {
             event: SayEvent::Claim,

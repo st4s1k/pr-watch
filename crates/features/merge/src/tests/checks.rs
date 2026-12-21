@@ -14,6 +14,19 @@ const KEY: &str = "orders#167";
 const RUN: &str = "https://github.com/acme/orders/actions/runs/555/job/9";
 const NOW: i64 = 20_000 * 86_400;
 
+fn pressed(ctx: &mut Ctx, pr: &PrKey, check: &str, host: &dyn GitHost) -> (bool, String) {
+    let checks = match Checks::hosted(pr, check, Ok(host)) {
+        Ok(checks) => checks,
+        Err(said) => return said,
+    };
+    let plan = match Checks::rerun_plan(ctx, pr, check) {
+        Ok(plan) => plan,
+        Err(said) => return said,
+    };
+    let outcome = checks.rerun_call(&plan);
+    Checks::rerun_keep(ctx, &plan, outcome)
+}
+
 fn red(url: &str) -> Picture {
     Picture {
         head: "a000167".parse().ok(),
@@ -116,7 +129,7 @@ fn rerun_button_takes_optional_checks_and_drafts_while_automatic_rerun_skips_the
         .withf(|_, run| run == "555")
         .times(2)
         .returning(|_, _| Wrote::Done(String::new()));
-    let (ok, said) = Checks::press(&mut world.ctx(NOW), &pr, "lint", Ok(&press.host));
+    let (ok, said) = pressed(&mut world.ctx(NOW), &pr, "lint", &press.host);
     assert!(ok, "{said}");
     let rows = Rerun::of(&world.conn, KEY).unwrap();
     assert_eq!(rows[0].0, "lint");
@@ -126,6 +139,6 @@ fn rerun_button_takes_optional_checks_and_drafts_while_automatic_rerun_skips_the
     draft_pic.flags.draft = true;
     world.picture(KEY, draft_pic);
     Checks::of(&auto.host).rerun(&mut world.ctx(NOW)).unwrap();
-    let (ok, said) = Checks::press(&mut world.ctx(NOW), &pr, "test", Ok(&press.host));
+    let (ok, said) = pressed(&mut world.ctx(NOW), &pr, "test", &press.host);
     assert!(ok, "{said}");
 }

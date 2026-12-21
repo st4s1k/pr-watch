@@ -159,18 +159,6 @@ impl<'a> Checks<'a> {
         Ok(())
     }
 
-    pub fn press(
-        ctx: &mut Ctx,
-        pr: &PrKey,
-        check: &str,
-        host: Result<&dyn GitHost, &str>,
-    ) -> (bool, String) {
-        match Self::hosted(pr, check, host) {
-            Ok(checks) => checks.rerun_one(ctx, pr, check),
-            Err(said) => said,
-        }
-    }
-
     pub fn hosted<'h>(
         pr: &PrKey,
         check: &str,
@@ -180,15 +168,6 @@ impl<'a> Checks<'a> {
             Ok(host) => Ok(Checks::of(host)),
             Err(why) => Err((false, format!("{}: {check} not re-run: {why}", pr.shown()))),
         }
-    }
-
-    fn rerun_one(&self, ctx: &mut Ctx, pr: &PrKey, check: &str) -> (bool, String) {
-        let plan = match Self::rerun_plan(ctx, pr, check) {
-            Ok(plan) => plan,
-            Err(said) => return said,
-        };
-        let outcome = self.rerun_call(&plan);
-        Self::rerun_keep(ctx, &plan, outcome)
     }
 
     pub fn rerun_plan(ctx: &Ctx, pr: &PrKey, check: &str) -> Result<Rerunning, (bool, String)> {

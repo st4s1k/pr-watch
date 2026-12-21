@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::cli::provider::MockProvider;
 use prw_core::git::MockGit;
-use prw_core::githost::{MockGitHost, Wrote};
+use prw_core::githost::{GitHost, MockGitHost, Wrote};
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
@@ -130,6 +130,19 @@ fn make_ctx<'a>(state_dir: &'a StateDir, conn: &'a mut store::Db, reg: &'a Regis
     ctx.auto_work.push = true;
     ctx.auto_branch.rebase = true;
     ctx
+}
+
+fn rerun_pressed(ctx: &mut Ctx, pr: &PrKey, check: &str, host: &dyn GitHost) -> (bool, String) {
+    let checks = match MergeChecks::hosted(pr, check, Ok(host)) {
+        Ok(checks) => checks,
+        Err(said) => return said,
+    };
+    let plan = match MergeChecks::rerun_plan(ctx, pr, check) {
+        Ok(plan) => plan,
+        Err(said) => return said,
+    };
+    let outcome = checks.rerun_call(&plan);
+    MergeChecks::rerun_keep(ctx, &plan, outcome)
 }
 
 fn setup_state_dir(dir: &Path) -> StateDir {
@@ -312,11 +325,11 @@ fn every_button_stands_only_where_its_press_works() {
             };
             let (press_rerun_req, rerun_req_msg) = {
                 let mut ctx = make_ctx(&state_dir, &mut conn, &reg);
-                MergeChecks::press(&mut ctx, &pr_key, "test", Ok(&mocks.host))
+                rerun_pressed(&mut ctx, &pr_key, "test", &mocks.host)
             };
             let (press_rerun_opt, rerun_opt_msg) = {
                 let mut ctx = make_ctx(&state_dir, &mut conn, &reg);
-                MergeChecks::press(&mut ctx, &pr_key, "lint", Ok(&mocks.host))
+                rerun_pressed(&mut ctx, &pr_key, "lint", &mocks.host)
             };
 
             let tag = case.tag();

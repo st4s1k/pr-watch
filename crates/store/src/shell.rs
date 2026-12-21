@@ -1,7 +1,7 @@
 use prw_core::log::OrLog;
 use prw_types::failure::{stale, Failure};
 
-use crate::decision::{Change, Decision, Move};
+use crate::decision::{Change, Move};
 use crate::door::{Moved, Sent};
 use crate::keep;
 use crate::registry::Registry;
@@ -50,10 +50,6 @@ enum MoveStep {
     Stop(Sent),
 }
 
-pub trait Act<A> {
-    fn act(&self, conn: &mut Db, action: &A) -> Vec<String>;
-}
-
 pub struct Shell<'a> {
     pub reg: &'a Registry,
     pub now: i64,
@@ -87,22 +83,6 @@ impl Shell<'_> {
     pub fn commit(&self, conn: &mut Db, changes: &[Change]) -> Result<bool, ShellError> {
         let moved = self.apply_changes(conn, changes)?;
         Ok(moved.iter().all(|one| matches!(one, Moved::Moved { .. })))
-    }
-
-    pub fn run<A>(
-        &self,
-        conn: &mut Db,
-        decision: &Decision<A>,
-        act: &dyn Act<A>,
-    ) -> Result<Vec<String>, ShellError> {
-        if !self.commit(conn, &decision.changes)? {
-            return Ok(Vec::new());
-        }
-        let mut lines = Vec::new();
-        for action in &decision.actions {
-            lines.extend(act.act(conn, action));
-        }
-        Ok(lines)
     }
 
     fn apply(&self, tx: &Tx<'_>, changes: &[Change]) -> Result<Vec<Sent>, Undo> {

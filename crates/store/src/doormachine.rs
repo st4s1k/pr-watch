@@ -33,10 +33,6 @@ impl<S: State> Machine<S> {
         self.kept.as_ref()
     }
 
-    pub fn into_row(self) -> Option<Kept> {
-        self.kept
-    }
-
     pub fn state(&self) -> Option<S> {
         self.state
     }

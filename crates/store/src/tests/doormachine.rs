@@ -124,7 +124,7 @@ fn a_machine_advances_through_the_door_as_the_typed_sender() {
         matches!(pressed, Ok(Moved::Moved { ref to, version: 2, ref job, .. }) if to == "on" && job == "lamp-hall-2"),
         "{pressed:?}"
     );
-    let on = read(&conn).into_row().unwrap();
+    let on = read(&conn).row().cloned().unwrap();
     assert_eq!(
         (on.state.as_str(), on.why.as_str(), on.since),
         ("on", "the switch", 103)
@@ -174,7 +174,7 @@ fn an_automated_move_with_an_old_version_writes_nothing() {
         late.as_ref().is_err_and(Failure::is_stale),
         "a stale move is an error its caller sees: {late:?}"
     );
-    let kept = read(&conn).into_row().unwrap();
+    let kept = read(&conn).row().cloned().unwrap();
     assert_eq!(
         (kept.state.as_str(), kept.version, kept.since),
         ("broken", 2, 101)

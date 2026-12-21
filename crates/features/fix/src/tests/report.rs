@@ -59,7 +59,9 @@ fn post_replies_says_a_reply_is_posted_already_and_not_zero_of_zero() {
         who: Who::App,
         why: "set up",
     };
-    replies.move_written(ctx.reg, KEY, &due, NOW).unwrap();
+    for reply in replies.written(KEY).unwrap() {
+        replies.move_to(ctx.reg, reply.id, &due, NOW).unwrap();
+    }
     let mut mocks = Mocks::default();
     mocks
         .host

@@ -13,17 +13,19 @@ fn acquires_writes_pid_reports_running_and_releases_on_drop() {
         .unwrap()
         .expect("first lock");
     assert!(AppLock::is_running(&state));
-    assert_eq!(lock.holder_pid(), std::process::id());
+    let path = state.app_lock();
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(lock.path()).unwrap().permissions().mode() & 0o777;
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o600);
     }
 
     assert!(AppLock::acquire(&state, false).unwrap().is_none());
 
     drop(lock);
+    let written = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(written.trim(), std::process::id().to_string());
     assert!(!AppLock::is_running(&state));
     let again = AppLock::acquire(&state, false).unwrap();
     assert!(again.is_some());

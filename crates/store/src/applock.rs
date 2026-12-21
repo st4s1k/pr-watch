@@ -1,6 +1,6 @@
 use std::fs::{File, OpenOptions};
 use std::io::{ErrorKind, Seek, SeekFrom, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::mpsc::{self, SyncSender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -15,8 +15,6 @@ pub const RESTART_WAIT: Duration = Duration::from_secs(30);
 const POLL: Duration = Duration::from_millis(50);
 
 pub struct AppLock {
-    path: PathBuf,
-    pid: u32,
     since: i64,
     stop: Option<SyncSender<()>>,
     thread: Option<JoinHandle<()>>,
@@ -37,10 +35,9 @@ impl AppLock {
         let pid = std::process::id();
         let (ready_tx, ready_rx) = mpsc::sync_channel::<Result<bool, Failure>>(1);
         let (stop_tx, stop_rx) = mpsc::sync_channel::<()>(1);
-        let lock_path = path.clone();
         let thread = std::thread::Builder::new()
             .name("prw-applock".into())
-            .spawn(move || Self::hold(&lock_path, pid, wait, &ready_tx, &stop_rx))
+            .spawn(move || Self::hold(&path, pid, wait, &ready_tx, &stop_rx))
             .map_err(|why| usage(format!("app lock thread failed: {why}")))?;
         let acquired = match ready_rx.recv() {
             Ok(Ok(acquired)) => acquired,
@@ -59,8 +56,6 @@ impl AppLock {
             return Ok(None);
         }
         Ok(Some(AppLock {
-            path,
-            pid,
             since,
             stop: Some(stop_tx),
             thread: Some(thread),
@@ -79,16 +74,8 @@ impl AppLock {
         running
     }
 
-    pub fn holder_pid(&self) -> u32 {
-        self.pid
-    }
-
     pub fn since(&self) -> i64 {
         self.since
-    }
-
-    pub fn path(&self) -> &Path {
-        &self.path
     }
 
     fn open_lock_file(path: &Path) -> Result<File, Failure> {

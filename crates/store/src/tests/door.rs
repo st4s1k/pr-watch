@@ -22,7 +22,6 @@ fn history(steps: &[(&str, &str, i64)]) -> (Db, Kept) {
         since: at,
         job: String::new(),
         parked: false,
-        parked_at: 0,
         why: String::new(),
     };
     (Db::from(conn), kept)

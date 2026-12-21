@@ -835,6 +835,32 @@ fn update_record_on_a_new_path_writes_the_closures_record_and_leaves_no_tmp() {
 }
 
 #[test]
+fn put_unique_writes_the_text_and_leaves_no_tmp() {
+    let t = tools("put-unique");
+    let path = t.join("state/gate.json");
+    cmds::files::put_unique(&path, "{}").unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), "{}");
+    assert_eq!(
+        cmds::files::names(&t.join("state")),
+        vec!["gate.json".to_string()]
+    );
+}
+
+#[test]
+fn put_unique_that_cannot_rename_answers_the_error_and_leaves_no_tmp() {
+    let t = tools("put-unique-fails");
+    let path = t.join("state/gate.json");
+    fs::create_dir_all(&path).unwrap();
+    fs::write(path.join("kept"), "x").unwrap();
+    assert!(cmds::files::put_unique(&path, "{}").is_err());
+    assert_eq!(
+        cmds::files::names(&t.join("state")),
+        vec!["gate.json".to_string()],
+        "a temp file is left beside the target"
+    );
+}
+
+#[test]
 fn the_lock_waits_for_a_live_holder_and_takes_over_a_dead_one() {
     let t = tools("lock");
     let lock = t.join("state/x.lock.d");

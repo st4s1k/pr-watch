@@ -67,3 +67,34 @@ fn shrinking_workers_keeps_claims_of_draining_workers_with_active_flight() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_claim_that_could_not_be_saved_is_refused() {
+    let dir = std::env::temp_dir().join(format!("prw-workers-unsaved-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let plain = dir.join("plain");
+    std::fs::write(&plain, "not a folder").unwrap();
+    let mut worker = Worker::new(
+        Some((plain.join("state/workers-tools.json"), "1".into())),
+        2,
+    );
+    let claimed = worker.claim("Item one.");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(!claimed);
+}
+
+#[test]
+fn a_saved_claim_is_seen_by_the_other_worker() {
+    let dir = std::env::temp_dir().join(format!("prw-workers-saved-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let claims = dir.join("workers-tools.json");
+    let mut worker_one = Worker::new(Some((claims.clone(), "1".into())), 2);
+    let worker_two = Worker::new(Some((claims, "2".into())), 2);
+    let claimed = worker_one.claim("Item one.");
+    let seen = worker_two.taken_by_other("Item one.");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(claimed);
+    assert!(seen);
+}

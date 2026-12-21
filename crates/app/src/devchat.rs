@@ -344,12 +344,23 @@ impl DevChatApi {
     }
 
     pub fn handle_press(&self, press: &ChatPress) -> Option<Result<ChatPressOutcome, Refusal>> {
-        let mut conn = store::open(&self.dev_state_dir.db()).ok()?;
+        if let ChatPress::Open { args } = press {
+            if args["name"].as_str() != Some(TITLE) {
+                return None;
+            }
+        }
+        let opened = store::open(&self.dev_state_dir.db());
+        let mut conn = match (press, opened) {
+            (_, Ok(conn)) => conn,
+            (ChatPress::Open { .. }, Err(why)) => {
+                return Some(Err(Refusal::failed(format!(
+                    "The dev chat's database could not be opened: {why}"
+                ))))
+            }
+            (_, Err(_)) => return None,
+        };
         let chat_id = match press {
             ChatPress::Open { args } => {
-                if args["name"].as_str() != Some(TITLE) {
-                    return None;
-                }
                 let norm = self.normalized_open_args(args);
                 Chat::find_open(&conn, &norm).map(|chat| chat.id)
             }

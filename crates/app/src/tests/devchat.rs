@@ -675,3 +675,59 @@ fn a_dev_chat_read_with_nothing_changed_leaves_its_settings_file_alone() {
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+fn world_with_broken_dev_db(name: &str) -> (PathBuf, DevChatApi) {
+    let (root, app_state, dev_home, checkout) = temp_world(name);
+    let dev_db_dir = dev_home.join("state/devchat");
+    fs::remove_dir_all(&dev_db_dir).unwrap();
+    fs::write(&dev_db_dir, "not a folder").unwrap();
+    let api = DevChatApi::with_paths(app_state, dev_home, checkout);
+    assert!(store::open(&api.dev_state_dir().db()).is_err());
+    (root, api)
+}
+
+#[test]
+fn dev_chat_open_with_a_broken_dev_db_says_its_database_failed() {
+    use prw_window::prw_dev::devchat::TITLE;
+    let (root, api) = world_with_broken_dev_db("broken-open");
+
+    let refusal = api
+        .handle_press(&ChatPress::Open {
+            args: json!({"name": TITLE}),
+        })
+        .expect("the dev chat's open is the dev chat's")
+        .expect_err("a dev database that cannot be opened refuses the open");
+    assert!(
+        refusal.words.contains("dev chat's database"),
+        "{}",
+        refusal.words
+    );
+    let why = store::open(&api.dev_state_dir().db()).err().unwrap();
+    assert!(
+        refusal.words.contains(&why.to_string()),
+        "{}",
+        refusal.words
+    );
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn regular_chats_pass_through_while_the_dev_db_is_broken() {
+    let (root, api) = world_with_broken_dev_db("broken-pass");
+
+    assert!(api
+        .handle_press(&ChatPress::Open {
+            args: json!({"name": "another chat"}),
+        })
+        .is_none());
+    assert!(api
+        .handle_press(&ChatPress::Send {
+            id: "regular-chat".into(),
+            send: ChatSend {
+                text: "hello".into(),
+                ..ChatSend::default()
+            },
+        })
+        .is_none());
+    let _ = fs::remove_dir_all(&root);
+}

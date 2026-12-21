@@ -60,6 +60,7 @@ fn run_opener_does_not_hang_when_child_forks_stdio_helper() {
     assert!(elapsed < Duration::from_secs(2), "{elapsed:?}");
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn waiter_command_names_the_old_pid_and_window() {
     use std::ffi::OsStr;

@@ -6,6 +6,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use portable_pty::{native_pty_system, Child, ChildKiller, CommandBuilder, MasterPty, PtySize};
+use prw_core::processtree::ProcessTree;
 use prw_core::session::{env, LocalSize, LocalSnapshot, LocalTerm};
 use thiserror::Error;
 
@@ -44,6 +45,7 @@ struct LiveTab {
     writer: Option<SyncSender<Vec<u8>>>,
     killer: Box<dyn ChildKiller + Send + Sync>,
     child_pid: Option<u32>,
+    tree: Option<ProcessTree>,
     buffer: Arc<Mutex<TabBuffer>>,
     exited_signal: ExitSignal,
 }
@@ -62,6 +64,7 @@ impl LiveTab {
     fn stop_process(
         exited_signal: &ExitSignal,
         child_pid: Option<u32>,
+        tree: Option<&ProcessTree>,
         killer: &mut dyn ChildKiller,
     ) -> bool {
         if Self::has_exited(exited_signal) {
@@ -70,6 +73,7 @@ impl LiveTab {
         if let Some(pid) = child_pid {
             kill_pgid_term(pid);
         }
+        ProcessTree::terminate(tree);
         let _ = killer.kill();
         if let Some(pid) = child_pid {
             kill_pgid_force(pid);
@@ -79,7 +83,12 @@ impl LiveTab {
 
     fn kill_and_detach(mut self) -> ExitSignal {
         self.writer.take();
-        Self::stop_process(&self.exited_signal, self.child_pid, &mut *self.killer);
+        Self::stop_process(
+            &self.exited_signal,
+            self.child_pid,
+            self.tree.as_ref(),
+            &mut *self.killer,
+        );
         drop(self.master);
         self.exited_signal
     }
@@ -147,6 +156,7 @@ impl LocalPty {
             })?;
         drop(pair.slave);
         let child_pid = child.process_id();
+        let tree = child_pid.and_then(ProcessTree::attach);
         let killer = child.clone_killer();
         let output = pair
             .master
@@ -174,6 +184,7 @@ impl LocalPty {
                 writer: Some(writer),
                 killer,
                 child_pid,
+                tree,
                 buffer,
                 exited_signal,
             },

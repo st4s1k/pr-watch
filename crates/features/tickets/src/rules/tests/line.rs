@@ -65,3 +65,11 @@ fn a_line_reads_every_pull_it_names_after_pr_and_a_number() {
         vec![PullRef::Other("#7".into()), PullRef::Other("shop#9".into())]
     );
 }
+
+#[test]
+fn the_words_left_are_the_line_without_its_keys_pulls_and_numbers() {
+    assert_eq!(
+        line("It waits on pr 7 here, shop#9, ABC-13 and step 2.").words_left(),
+        vec!["it", "waits", "on", "here", "and", "step"]
+    );
+}

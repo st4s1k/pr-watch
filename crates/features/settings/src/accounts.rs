@@ -16,6 +16,7 @@ use serde_json::{json, Map, Value};
 use crate::check::asked;
 use crate::file::ConfigFile;
 use crate::github;
+use crate::githubchecks::GithubChecks;
 
 pub struct Accounts<'a> {
     pub state_dir: &'a StateDir,
@@ -45,11 +46,12 @@ impl<'a> Accounts<'a> {
     pub fn answer(&self, sign_ins: &BTreeMap<String, Value>) -> Value {
         let (stamp, raw) = ConfigFile::of(self.state_dir).read_or_empty_stamped();
         let note = self.programs.mac_name();
+        let checks = GithubChecks::of(self.account);
         let hosts: Vec<Value> = Settings::from(raw.clone())
             .hosts()
             .into_iter()
             .map(|host| {
-                let (signed_in, answered, why) = match github::token_login_of(self.account, &host) {
+                let (signed_in, answered, why) = match checks.token_login_of(&host) {
                     Ok(Some(login)) => (login, true, String::new()),
                     Ok(None) => (String::new(), true, "Not signed in".to_string()),
                     Err(why) => {

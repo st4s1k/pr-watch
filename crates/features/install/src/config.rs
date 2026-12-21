@@ -3,7 +3,8 @@ use prw_core::githost::GitHost;
 use prw_types::statedir::StateDir;
 
 use prw_settings::file::ConfigFile;
-use prw_settings::{github, validate};
+use prw_settings::githubchecks::GithubChecks;
+use prw_settings::validate;
 use serde_json::json;
 
 use crate::Error;
@@ -24,10 +25,12 @@ impl<'a> Config<'a> {
         git: Option<&dyn Git>,
         account: Result<&dyn GitHost, &str>,
     ) -> Result<String, Error> {
-        let me = github::login_of(account, host).map_err(|why| Error::NotSignedIn {
-            host: host.into(),
-            why: why.to_string(),
-        })?;
+        let me = GithubChecks::of(account)
+            .login_of(host)
+            .map_err(|why| Error::NotSignedIn {
+                host: host.into(),
+                why: why.to_string(),
+            })?;
         let repo_rows: Vec<_> = repos
             .iter()
             .map(|repo| {

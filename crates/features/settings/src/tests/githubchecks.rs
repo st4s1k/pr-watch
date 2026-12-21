@@ -148,8 +148,7 @@ fn a_repo_on_another_host_asks_that_hosts_login_under_its_own_field() {
 
 #[test]
 fn with_no_github_host_each_login_is_signed_out_and_each_repo_names_why() {
-    let missing = unread("GitHub is not configured", Reach::Turned);
-    let asked = GithubChecks::of(Err(&missing)).checks(&orders(&[]));
+    let asked = GithubChecks::of(Err("GitHub is not configured")).checks(&orders(&[]));
     assert_eq!(
         Value::Object(asked.errors),
         json!({
@@ -174,22 +173,6 @@ fn the_login_is_said_and_a_silent_github_is_named_so() {
     silent.expect_login().returning(|_| Err(offline()));
     let refused = GithubChecks::of(Ok(&silent)).login_of("github.com");
     assert!(matches!(refused, Err(Error::Refused(why)) if why == SILENT));
-}
-
-#[test]
-fn a_repo_gh_cannot_read_is_named_with_why() {
-    let mut account = MockGitHost::new();
-    account
-        .expect_unreadable()
-        .with(
-            eq("github.com"),
-            eq("acme/missing".parse::<RepoSlug>().unwrap()),
-        )
-        .returning(|_, _| Some(unread("HTTP 404: Not Found", Reach::Answered)));
-    assert_eq!(
-        GithubChecks::of(Ok(&account)).readable("github.com", "acme/missing"),
-        Some("HTTP 404: Not Found".into())
-    );
 }
 
 #[test]

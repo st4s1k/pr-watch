@@ -115,22 +115,7 @@ impl ChatRoutes {
         (500, json!({"ok": false, "message": why.to_string()}))
     }
 
-    fn flight(runtime: &AppRuntime, what: &str, id: &str) -> Result<FlightGuard, (u16, Value)> {
-        let key = format!("{what}:{id}");
-        let held = if what == "chat" {
-            runtime.inflight.wait_enter(&key, PRESS_WAIT)
-        } else {
-            runtime.inflight.try_enter(&key)
-        };
-        held.ok_or_else(|| {
-            (
-                409,
-                json!({"ok": false, "message": "That is being worked on. Try again in a moment."}),
-            )
-        })
-    }
-
-    fn flight_typed(runtime: &AppRuntime, what: &str, id: &str) -> Result<FlightGuard, Refusal> {
+    fn flight(runtime: &AppRuntime, what: &str, id: &str) -> Result<FlightGuard, Refusal> {
         let key = format!("{what}:{id}");
         let held = if what == "chat" {
             runtime.inflight.wait_enter(&key, PRESS_WAIT)
@@ -276,7 +261,7 @@ impl ChatRoutes {
         id: &str,
         send: &ChatSend,
     ) -> Result<ChatPressOutcome, Refusal> {
-        let flight = Self::flight_typed(runtime, "chat", id)?;
+        let flight = Self::flight(runtime, "chat", id)?;
         let card = Self::card_text(runtime, id);
         let mut api = Self::api(runtime, &card);
         let (outcome, typing) = TypedApi(&mut api).send_typed(id, send);
@@ -355,7 +340,7 @@ impl ChatRoutes {
         id: &str,
         action: &WidgetAction,
     ) -> Result<ChatPressOutcome, Refusal> {
-        let _flight = Self::flight_typed(runtime, "chat", id)?;
+        let _flight = Self::flight(runtime, "chat", id)?;
         let card = Self::card_text(runtime, id);
         let mut api = Self::api(runtime, &card);
         let outcome = TypedApi(&mut api).widget_action_typed(id, action);
@@ -388,7 +373,7 @@ impl ChatRoutes {
     }
 
     fn stop_typed(runtime: &Arc<AppRuntime>, id: &str) -> Result<ChatPressOutcome, Refusal> {
-        let _flight = Self::flight_typed(runtime, "chat", id)?;
+        let _flight = Self::flight(runtime, "chat", id)?;
         let mut api = Self::api(runtime, "");
         let outcome = TypedApi(&mut api)
             .stop_typed(id)
@@ -403,7 +388,7 @@ impl ChatRoutes {
         model: &str,
         effort: &str,
     ) -> Result<ChatPressOutcome, Refusal> {
-        let _flight = Self::flight_typed(runtime, "chat", id)?;
+        let _flight = Self::flight(runtime, "chat", id)?;
         let card = Self::card_text_when(runtime, id, true);
         let mut api = Self::api(runtime, &card);
         let outcome = TypedApi(&mut api).model_typed(id, model, effort);
@@ -412,7 +397,7 @@ impl ChatRoutes {
     }
 
     fn close_typed(runtime: &Arc<AppRuntime>, id: &str) -> Result<ChatPressOutcome, Refusal> {
-        let _flight = Self::flight_typed(runtime, "chat", id)?;
+        let _flight = Self::flight(runtime, "chat", id)?;
         let mut api = Self::api(runtime, "");
         let outcome = TypedApi(&mut api)
             .close_typed(id)
@@ -422,7 +407,7 @@ impl ChatRoutes {
     }
 
     fn clear_typed(runtime: &Arc<AppRuntime>, id: &str) -> Result<ChatPressOutcome, Refusal> {
-        let flight = Self::flight_typed(runtime, "chat", id)?;
+        let flight = Self::flight(runtime, "chat", id)?;
         let mut api = Self::api(runtime, "");
         let outcome = TypedApi(&mut api)
             .clear_typed(id)
@@ -443,7 +428,7 @@ impl ChatRoutes {
         id: &str,
         n: i64,
     ) -> Result<ChatPressOutcome, Refusal> {
-        let _flight = Self::flight_typed(runtime, "chat", id)?;
+        let _flight = Self::flight(runtime, "chat", id)?;
         let mut api = Self::api(runtime, "");
         let outcome = TypedApi(&mut api)
             .undo_typed(id, n, |_, chat, token| ChatUndo::run(runtime, chat, token));
@@ -503,7 +488,10 @@ impl ChatRoutes {
             DraftPress::Create { anyway } => {
                 let _flight = match Self::flight(runtime, "draft", chat) {
                     Ok(flight) => flight,
-                    Err((code, body)) => return Ok(Self::draft_reply(code, &body)),
+                    Err(busy) => {
+                        let (code, body) = busy.status_and_json();
+                        return Ok(Self::draft_reply(code, &body));
+                    }
                 };
                 let req = json!({"chat": chat, "version": version, "anyway": anyway});
                 Self::ticket_api(runtime).make(&req, runtime.parts.board())
@@ -511,7 +499,10 @@ impl ChatRoutes {
             DraftPress::Update => {
                 let _flight = match Self::flight(runtime, "draft", chat) {
                     Ok(flight) => flight,
-                    Err((code, body)) => return Ok(Self::draft_reply(code, &body)),
+                    Err(busy) => {
+                        let (code, body) = busy.status_and_json();
+                        return Ok(Self::draft_reply(code, &body));
+                    }
                 };
                 let req = json!({"chat": chat, "version": version});
                 Self::ticket_api(runtime).change(&req, runtime.parts.board())
@@ -554,10 +545,7 @@ impl ChatRoutes {
         id: &str,
         how: NeededHow,
     ) -> Result<NeededOpened, Refusal> {
-        let _flight = match Self::flight(runtime, "needed", id) {
-            Ok(flight) => flight,
-            Err((code, body)) => return Err(Refusal::from_reply(code, &body)),
-        };
+        let _flight = Self::flight(runtime, "needed", id)?;
         let (code, value) =
             Self::ticket_api(runtime).needed_open(&json!({"id": id, "how": how.as_str()}));
         if code >= 400 {

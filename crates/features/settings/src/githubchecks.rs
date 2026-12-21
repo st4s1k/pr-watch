@@ -12,22 +12,27 @@ use crate::github::{Asked, SILENT, UNCHECKED};
 use crate::Error;
 
 pub struct GithubChecks<'a> {
-    account: Result<&'a dyn GitHost, &'a Unread>,
+    account: Result<&'a dyn GitHost, Unread>,
 }
 
 impl<'a> GithubChecks<'a> {
-    pub fn of(account: Result<&'a dyn GitHost, &'a Unread>) -> Self {
-        Self { account }
+    pub fn of(account: Result<&'a dyn GitHost, &str>) -> Self {
+        Self {
+            account: account.map_err(|why| Unread {
+                why: why.to_string(),
+                reach: Reach::Turned,
+            }),
+        }
     }
 
     fn login_asked(&self, host: &str) -> Result<String, Unread> {
         self.account
-            .map_err(Unread::clone)
+            .clone()
             .and_then(|account| account.login(host).map(|login| login.to_string()))
     }
 
     fn token_login_asked(&self, host: &str) -> Result<Option<String>, Unread> {
-        let account = self.account.map_err(Unread::clone)?;
+        let account = self.account.clone()?;
         account
             .quick_login(host)
             .map(|login| login.map(|login| login.to_string()))
@@ -38,8 +43,8 @@ impl<'a> GithubChecks<'a> {
     }
 
     fn read_asked(&self, host: &str, repo: &str) -> Option<Unread> {
-        let account = match self.account {
-            Ok(account) => account,
+        let account = match &self.account {
+            Ok(account) => *account,
             Err(unread) => return Some(unread.clone()),
         };
         match repo.parse::<RepoSlug>() {
@@ -73,10 +78,6 @@ impl<'a> GithubChecks<'a> {
                 unread.why
             })
         })
-    }
-
-    pub fn readable(&self, host: &str, repo: &str) -> Option<String> {
-        self.read_asked(host, repo).map(|unread| unread.why)
     }
 
     pub fn checks(&self, clean: &Value) -> Asked {

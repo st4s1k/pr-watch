@@ -8,6 +8,7 @@ use serde_json::{json, Map, Value};
 use crate::defaults::Defaults;
 use crate::fields::{broken, field, whole};
 use crate::file::ConfigFile;
+use crate::githubchecks::GithubChecks;
 use crate::refconfluence::RefConfluence;
 use crate::refs::Kind;
 use crate::rows::{self, Rows};
@@ -384,7 +385,7 @@ pub fn asked_with_board(
 ) -> (github::Asked, Value) {
     let (errors, clean) = shape(raw, git, board);
     let asked = if errors.is_empty() {
-        github::checks(account, &clean)
+        GithubChecks::of(account).checks(&clean)
     } else {
         github::Asked {
             errors,

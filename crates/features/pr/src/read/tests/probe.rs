@@ -1819,6 +1819,65 @@ fn followups_get_their_own_time_after_a_slow_probe() {
     assert_eq!(sb.sign_of(1), Some(repo.moved[0].fingerprint()));
 }
 
+fn followups_run_out_after_a_probe_of(name: &str, probe_took: Duration) -> String {
+    let mut sb = Sandbox::new(name);
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let repo = MovedRepo::seed(&mut sb, now, 1);
+    let clock = std::sync::Arc::new(StepClock::new());
+    let probed = repo.answered();
+    let at_probe = std::sync::Arc::clone(&clock);
+    let at_prs = std::sync::Arc::clone(&clock);
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| {
+            at_probe.advance(probe_took);
+            Ok(probed.clone())
+        })
+        .with_prs(move |_, _, left| {
+            at_prs.advance(left);
+            Err(HostError::TimedOut)
+        });
+
+    let read = sb.read_clocked(now, &host, &repos, &[], true, Some(clock.as_ref()));
+
+    assert_eq!(read.slow.len(), 1, "{:?}", read.slow);
+    read.slow[0].1.clone()
+}
+
+const SLOW_ORDERS: &str = "reading orders took over 8 s: stopped, tried again at the next check";
+
+#[test]
+fn followups_out_of_time_after_a_slow_probe_name_the_repo_limit() {
+    let why = followups_run_out_after_a_probe_of("slow-probe-limit", Duration::from_millis(6500));
+
+    assert_eq!(why, SLOW_ORDERS);
+}
+
+#[test]
+fn followups_out_of_time_after_a_quick_probe_name_the_same_limit() {
+    let why = followups_run_out_after_a_probe_of("quick-probe-limit", Duration::from_secs(5));
+
+    assert_eq!(why, SLOW_ORDERS);
+}
+
+#[test]
+fn a_repo_too_slow_whatever_its_probe_took_is_still_failing_after_the_half_hour() {
+    let after_slow = followups_run_out_after_a_probe_of("stuck-slow", Duration::from_millis(6500));
+    let after_quick = followups_run_out_after_a_probe_of("stuck-quick", Duration::from_secs(5));
+    let mut conn = store::open(Path::new(":memory:")).unwrap();
+    let log = super::faillog::Faillog::of("orders");
+    let noon = 1_800_000_000;
+
+    assert!(log.slow(&mut conn, &after_slow, noon).is_none());
+    assert!(log.slow(&mut conn, &after_quick, noon + 60).is_some());
+    let (line, still) = log
+        .slow(&mut conn, &after_slow, noon + 60 + 31 * 60)
+        .unwrap();
+
+    assert!(still, "{line}");
+    assert!(line.starts_with("orders still failing since "), "{line}");
+}
+
 #[test]
 fn a_failed_doc_job_asks_main_runs_again_next_check() {
     let mut sb = Sandbox::new("doc-fails");

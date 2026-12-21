@@ -11,7 +11,6 @@ use prw_core::ticketboard::TicketBoard;
 use prw_install::check::{Check, Item, State};
 use prw_types::statedir::StateDir;
 
-use crate::before::Before;
 use crate::providerprompt::ProviderPrompt;
 
 pub struct Missing {
@@ -95,12 +94,6 @@ impl Missing {
             .find(|item| item.key == key && item.state == State::Missing)
     }
 
-    fn tool(key: &str, say: &str, link: &str, after: &str) -> Value {
-        let (title, button, _) = Before::words(key);
-        let button = if after.is_empty() { button } else { "" };
-        Self::row(key, title, say, button, link, after)
-    }
-
     fn row(key: &str, title: &str, say: &str, button: &str, link: &str, after: &str) -> Value {
         json!({
             "key": key, "title": title, "say": say, "button": button, "link": link, "after": after,
@@ -110,15 +103,15 @@ impl Missing {
     pub fn answer(&self) -> Value {
         let mut rows = Vec::new();
         if let Some(item) = self.lacks("git") {
-            let link = item.fix.as_ref().map_or("", |fix| fix.link);
-            rows.push(Self::tool(
+            rows.push(Self::row(
                 "git",
+                "git is not installed",
                 "PR Watch uses git to read your code.",
-                link,
+                "Install git",
+                item.fix.as_ref().map_or("", |fix| fix.link),
                 "",
             ));
         }
-        let signin = "Paste a token so PR Watch can read your PRs.";
         let missing_logins: Vec<&Item> = self
             .items
             .iter()
@@ -140,7 +133,7 @@ impl Missing {
                 rows.push(json!({
                     "key": key,
                     "title": title,
-                    "say": signin,
+                    "say": "Paste a token so PR Watch can read your PRs.",
                     "button": "",
                     "link": "",
                     "after": "",

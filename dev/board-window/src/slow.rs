@@ -1,6 +1,7 @@
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
 use crate::error::IoAt;
+use crate::filechange::FileChange;
 use crate::reader::agy::{self, AgyCatalog};
 use crate::session::masters::Masters;
 use crate::Error;
@@ -138,7 +139,7 @@ fn start_watching(tools: &Path, calls: Calls, wake: SyncSender<()>, poll: bool) 
     let (err_tx, err_rx) = sync_channel::<()>(1);
     let on_event = move |event: notify::Result<notify::Event>| {
         let named = |want: &str| {
-            event.as_ref().is_ok_and(|e| {
+            FileChange::of(&event).is_some_and(|e| {
                 e.paths
                     .iter()
                     .any(|p| p.file_name().is_some_and(|n| n == want))

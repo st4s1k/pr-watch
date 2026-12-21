@@ -1,4 +1,5 @@
 use crate::control::start::STOPPED;
+use crate::filechange::FileChange;
 use notify::{Event, RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError};
@@ -13,7 +14,7 @@ impl HoldWake {
     pub fn on(state: &Path) -> HoldWake {
         let (tell, heard) = sync_channel(1);
         let on_event = move |event: notify::Result<Event>| {
-            if event.is_ok_and(|e| Self::wakes(&e.paths)) {
+            if FileChange::of(&event).is_some_and(|e| Self::wakes(&e.paths)) {
                 let _ = tell.try_send(());
             }
         };

@@ -1,5 +1,6 @@
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
+use crate::filechange::FileChange;
 use crate::reader::{Kept, Moment};
 use crate::snapshot::Snapshot;
 use eframe::egui::Context;
@@ -307,7 +308,7 @@ impl Eyes {
 
 fn watching(tools: &Path, poll: bool, eyes: Eyes) -> Option<Box<dyn Watcher + Send>> {
     let on_event = move |event: notify::Result<notify::Event>| {
-        if event.is_ok_and(|e| wakes(&e.paths)) {
+        if FileChange::of(&event).is_some_and(|e| wakes(&e.paths)) {
             eyes.news();
         }
     };

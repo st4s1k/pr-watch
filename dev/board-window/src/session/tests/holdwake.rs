@@ -88,3 +88,23 @@ fn a_folder_that_cannot_be_watched_sleeps_its_full_time() {
     let _ = fs::remove_dir_all(&base);
     assert!(took >= Duration::from_secs(1), "took {took:?}");
 }
+
+#[test]
+fn a_read_of_the_holds_keeps_the_wait() {
+    let state = folder("read");
+    fs::write(state.join("holds.json"), "{}").unwrap();
+    let wake = HoldWake::on(&state);
+    let reader = {
+        let state = state.clone();
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(200));
+            fs::read_to_string(state.join("holds.json")).unwrap();
+        })
+    };
+    let start = Instant::now();
+    wake.wait(1);
+    let took = start.elapsed();
+    reader.join().unwrap();
+    let _ = fs::remove_dir_all(&state);
+    assert!(took >= Duration::from_secs(1), "took {took:?}");
+}

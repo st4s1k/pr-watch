@@ -308,6 +308,10 @@ impl Rig {
     }
 
     async fn pass(&self, span: Duration) {
+        if !self.held.load(Ordering::SeqCst) {
+            tokio::time::sleep(span).await;
+            return;
+        }
         let mut left = span;
         while !left.is_zero() {
             let step = left.min(Duration::from_millis(100));

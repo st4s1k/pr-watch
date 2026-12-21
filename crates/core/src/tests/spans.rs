@@ -1,11 +1,10 @@
 use std::time::Instant;
 
 use super::*;
+use prw_types::fresh_dir;
 
 fn state(name: &str) -> StateDir {
-    let dir = std::env::temp_dir().join(format!("prw-spans-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-spans-{name}"));
     StateDir::new(dir)
 }
 

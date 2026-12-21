@@ -1,10 +1,9 @@
 use super::*;
+use prw_types::fresh_dir;
 
 #[test]
 fn owner_is_readable_while_the_lock_is_held_and_cleared_when_emptied() {
-    let dir = std::env::temp_dir().join(format!("prw-filelock-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-filelock");
     let lock_path = dir.join("rebase.lock");
 
     let mut held = FileLock::wait(&lock_path).unwrap();

@@ -1,6 +1,7 @@
 #![cfg(unix)]
 
 use super::trust;
+use prw_types::fresh_dir;
 use serde_json::Value;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -88,9 +89,7 @@ fn trust_keeps_mode_across_two_calls() {
 
 #[test]
 fn endpoint_times_out_without_hanging() {
-    let dir = std::env::temp_dir().join(format!("prw-env-timeout-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-env-timeout");
     let script = dir.join("docker");
     fs::write(&script, "#!/bin/sh\nsleep 3600\n").unwrap();
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();

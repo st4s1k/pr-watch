@@ -8,13 +8,12 @@ use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use super::{ConfigKept, ConfigReadError};
+use prw_types::fresh_dir;
 
 static COUNT_LOCK: Mutex<()> = Mutex::new(());
 
 fn scratch_state(name: &str) -> StateDir {
-    let dir = std::env::temp_dir().join(format!("prw-configkept-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-configkept-{name}"));
     StateDir::new(dir)
 }
 

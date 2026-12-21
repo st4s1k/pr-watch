@@ -1,6 +1,7 @@
 use super::Settings;
 use crate::githost::MergeMethod;
 use crate::ConfigError;
+use prw_types::fresh_dir;
 use prw_types::gitlogin::GitLogin;
 use prw_types::reponame::RepoName;
 use prw_types::statedir::StateDir;
@@ -118,9 +119,7 @@ fn watched_ignores_top_level_me_and_resolves_login_per_host() {
 }
 
 fn scratch_state(name: &str) -> StateDir {
-    let dir = std::env::temp_dir().join(format!("prw-config-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-config-{name}"));
     StateDir::new(dir)
 }
 

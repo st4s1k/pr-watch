@@ -2,6 +2,7 @@ use std::ffi::OsStr;
 use std::fs;
 
 use prw_core::open::Target;
+use prw_types::fresh_dir;
 use prw_types::window::Window;
 
 #[cfg(target_os = "macos")]
@@ -28,9 +29,7 @@ fn app_command_starts_no_new_instance_on_macos() {
 
 #[test]
 fn folder_app_command_starts_pr_watch_app_inside_folder() {
-    let dir = std::env::temp_dir().join(format!("prw-open-folder-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).expect("temp folder");
+    let dir = fresh_dir("prw-open-folder");
 
     let linux = Target(&dir).folder_app_command(Window::Shown, "");
     assert_eq!(linux.get_program(), dir.join("pr-watch-app").as_os_str());
@@ -57,9 +56,7 @@ fn folder_app_command_starts_pr_watch_app_inside_folder() {
 #[cfg(not(target_os = "macos"))]
 #[test]
 fn app_command_starts_program_in_folder_off_macos() {
-    let dir = std::env::temp_dir().join(format!("prw-open-off-mac-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).expect("temp folder");
+    let dir = fresh_dir("prw-open-off-mac");
 
     let command = Target(&dir).app_command(Window::Shown);
     let expected = dir.join(format!("pr-watch-app{}", std::env::consts::EXE_SUFFIX));

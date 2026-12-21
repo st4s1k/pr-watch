@@ -50,9 +50,7 @@ fn link_points_to_copy_survives_dangling_target_and_unlink_keeps_files() {
 #[test]
 #[cfg(windows)]
 fn symlink_refuses_a_network_path_plainly() {
-    let root = std::env::temp_dir().join(format!("prw-sessionskills-unc-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
+    let root = prw_types::fresh_dir("prw-sessionskills-unc");
     let err = SessionSkills::symlink(
         Path::new(r"\\server\share\state\skills\prw-pr-review"),
         &root.join("link"),

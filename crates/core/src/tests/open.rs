@@ -21,9 +21,7 @@ fn run_opener_does_not_hang_when_child_forks_stdio_helper() {
     use std::process::Command;
     use std::time::{Duration, Instant};
 
-    let dir = std::env::temp_dir().join(format!("prw-open-fork-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = prw_types::fresh_dir("prw-open-fork");
     let tmp_file = dir.join("child.pid.tmp");
     let pid_file = dir.join("child.pid");
     let script = dir.join("opener.sh");

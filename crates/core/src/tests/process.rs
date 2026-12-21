@@ -68,9 +68,7 @@ fn sleeper_times_out_and_kills_its_process_group() {
     use std::os::unix::fs::PermissionsExt;
     use std::time::Instant;
 
-    let dir = std::env::temp_dir().join(format!("prw-proc-group-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = prw_types::fresh_dir("prw-proc-group");
     let tmp_file = dir.join("child.pid.tmp");
     let pid_file = dir.join("child.pid");
     let script = dir.join("hang.sh");
@@ -135,9 +133,7 @@ fn piped_child_forking_stdio_helper_times_out_and_kills_group() {
     use std::os::unix::fs::PermissionsExt;
     use std::time::Instant;
 
-    let dir = std::env::temp_dir().join(format!("prw-proc-fork-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = prw_types::fresh_dir("prw-proc-fork");
     let tmp_file = dir.join("child.pid.tmp");
     let pid_file = dir.join("child.pid");
     let script = dir.join("fork.sh");
@@ -246,9 +242,7 @@ fn a_quiet_program_that_ends_at_once_is_seen_ended_at_once() {
 fn hanging(name: &str) -> (std::path::PathBuf, std::path::PathBuf, Command) {
     use std::os::unix::fs::PermissionsExt;
 
-    let dir = std::env::temp_dir().join(format!("prw-proc-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = prw_types::fresh_dir(&format!("prw-proc-{name}"));
     let tmp_file = dir.join("child.pid.tmp");
     let pid_file = dir.join("child.pid");
     let script = dir.join("hang.sh");
@@ -371,9 +365,7 @@ fn a_grandchild_writes_its_pid_and_sleeps() {
 fn under_cmd(name: &str, start: &str) -> (std::path::PathBuf, std::path::PathBuf, Command) {
     use std::os::windows::process::CommandExt;
 
-    let dir = std::env::temp_dir().join(format!("prw-proc-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = prw_types::fresh_dir(&format!("prw-proc-{name}"));
     let pid_file = dir.join("grandchild.pid");
     let exe = std::env::current_exe().unwrap();
     let mut command = Command::new("cmd");

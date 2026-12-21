@@ -4,6 +4,7 @@ use crate::reach::Reach;
 use prw_types::settings::Repo;
 
 use super::Wrong;
+use prw_types::fresh_dir;
 
 #[test]
 fn wrong_check_accepts_signed_in_gh_when_repo_me_is_empty() {
@@ -78,9 +79,7 @@ fn login_cache_calls_github_once_for_three_repos_on_same_host_and_shares_with_re
     use serde_json::json;
 
     super::LoginCache::clear();
-    let dir = std::env::temp_dir().join(format!("prw-login-cache-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-login-cache");
     let state_dir = StateDir::new(&dir);
     std::fs::write(
         state_dir.config(),

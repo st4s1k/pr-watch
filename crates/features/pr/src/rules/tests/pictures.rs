@@ -92,10 +92,15 @@ fn release_held_records_zero_then_moves_to_in_review_when_requested() {
 fn first_sight_ignores_ended_prs_and_picks_initial_state() {
     let mut merged = mine();
     merged.merged = true;
-    assert_eq!(PicturesRule::decide_first_sight(&merged), None);
+    assert_eq!(PicturesRule::first_sight(&merged), None);
 
     let mut pending = mine();
     pending.checks.pending = 1;
-    let decision = PicturesRule::decide_first_sight(&pending).unwrap();
-    assert_eq!(decision.actions, vec![Pr::ChecksRunning]);
+    assert_eq!(
+        PicturesRule::first_sight(&pending),
+        Some(FirstSight {
+            event: PrEvent::ChecksRunning,
+            to: Pr::ChecksRunning,
+        })
+    );
 }

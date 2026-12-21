@@ -1,6 +1,38 @@
 use super::*;
 use crate::kinds::spec;
 
+const WORDS: [(StepKind, &[&str]); 6] = [
+    (
+        StepKind::Build,
+        &[
+            "ticket-workflow step",
+            "ticket-workflow pr-staged",
+            "ticket-workflow jira comment",
+            "ticket-workflow jira transition",
+        ],
+    ),
+    (StepKind::Review, &["self-start", "self-end"]),
+    (
+        StepKind::Others,
+        &["start-pass", "end-pass", "review claim", "review release"],
+    ),
+    (
+        StepKind::Fix,
+        &["ticket-workflow fixes-staged", "ticket-workflow settled"],
+    ),
+    (
+        StepKind::Conflict,
+        &[
+            "ticket-workflow conflicts-solved",
+            "ticket-workflow conflicts-call",
+        ],
+    ),
+    (
+        StepKind::Check,
+        &["ticket-workflow check-staged", "ticket-workflow check-call"],
+    ),
+];
+
 fn words_in(text: &str, binary: &str) -> Vec<String> {
     let prefix = format!("`{binary} ");
     text.split(&prefix)
@@ -68,7 +100,7 @@ fn no_skill_holds_a_start_or_end_word() {
         "prw-ticket-workflow",
     ] {
         let text = std::fs::read_to_string(format!("{skills}/{name}/SKILL.md")).unwrap();
-        for (step, words) in Frame::WORDS {
+        for (step, words) in WORDS {
             for word in words {
                 assert!(!text.contains(word), "{name} holds {word} of {step:?}");
             }
@@ -78,7 +110,7 @@ fn no_skill_holds_a_start_or_end_word() {
 
 #[test]
 fn each_frame_names_its_own_words() {
-    for (step, words) in Frame::WORDS {
+    for (step, words) in WORDS {
         let text = Frame {
             step,
             kind: Kind::Fix,

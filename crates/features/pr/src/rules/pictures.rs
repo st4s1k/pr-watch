@@ -91,22 +91,6 @@ impl PicturesRule {
         Some(FirstSight { event, to })
     }
 
-    pub fn decide_first_sight(picture: &Picture) -> Option<Decision<Pr>> {
-        let first = Self::first_sight(picture)?;
-        Some(Decision {
-            changes: vec![Change::Move(Move {
-                tbl: PR,
-                key: picture.key.clone(),
-                event: first.event.as_str(),
-                by: Who::Check,
-                why: first.event.as_str().into(),
-                job_kind: Job::kind_in(first.to),
-                read: 0,
-            })],
-            actions: vec![first.to],
-        })
-    }
-
     pub fn decide_release_held(
         key: &str,
         picture: &Picture,

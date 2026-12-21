@@ -25,13 +25,6 @@ impl Allowed {
         }
     }
 
-    pub fn commands(&self, binary: &str) -> Vec<String> {
-        self.forms
-            .iter()
-            .map(|form| self.command(binary, form))
-            .collect()
-    }
-
     pub fn says_for(&self, binary: &str, form: &str) -> std::borrow::Cow<'static, str> {
         form_says(binary, self.name, form).unwrap_or(std::borrow::Cow::Borrowed(self.says))
     }

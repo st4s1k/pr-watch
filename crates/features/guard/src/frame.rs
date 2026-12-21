@@ -21,38 +21,6 @@ pub struct Frame {
 }
 
 impl Frame {
-    pub const WORDS: [(StepKind, &'static [&'static str]); 6] = [
-        (
-            StepKind::Build,
-            &[
-                "ticket-workflow step",
-                "ticket-workflow pr-staged",
-                "ticket-workflow jira comment",
-                "ticket-workflow jira transition",
-            ],
-        ),
-        (StepKind::Review, &["self-start", "self-end"]),
-        (
-            StepKind::Others,
-            &["start-pass", "end-pass", "review claim", "review release"],
-        ),
-        (
-            StepKind::Fix,
-            &["ticket-workflow fixes-staged", "ticket-workflow settled"],
-        ),
-        (
-            StepKind::Conflict,
-            &[
-                "ticket-workflow conflicts-solved",
-                "ticket-workflow conflicts-call",
-            ],
-        ),
-        (
-            StepKind::Check,
-            &["ticket-workflow check-staged", "ticket-workflow check-call"],
-        ),
-    ];
-
     fn parts(&self) -> &'static [&'static str] {
         match (self.kind, self.step) {
             (Kind::Local, _) => &[],

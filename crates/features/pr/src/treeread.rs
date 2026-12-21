@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use crate::engine::{Ctx, PassEnded, PrivateHead};
 use crate::item::ItemEvent;
 use crate::items::{ItemRow, PrItem};
-use crate::lane::{CtxLane, DirectCtx};
+use crate::lane::CtxLane;
 
 pub const READ_TREE: &str = "read-tree";
 
@@ -69,18 +69,6 @@ impl TreeRead {
 
     pub fn forget(ctx: &Ctx, key: &str) -> Result<(), Failure> {
         keep::Keep::on(ctx.conn).note_del(READ_TREE, key)
-    }
-
-    pub fn after_push(
-        ctx: &mut Ctx,
-        git: &dyn Git,
-        folder: &Path,
-        key: &str,
-        replaced: &str,
-        head: &str,
-        job: &str,
-    ) {
-        Self::after_push_in(&DirectCtx::on(ctx), git, folder, key, replaced, head, job);
     }
 
     pub fn after_push_in(

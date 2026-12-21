@@ -60,17 +60,6 @@ impl Branch<'_> {
         }
     }
 
-    fn delete_one(&self, ctx: &mut Ctx, key: &str) -> Answer {
-        let deleting = match Self::plan(ctx, key) {
-            Ok(deleting) => deleting,
-            Err(answer) => return answer,
-        };
-        match self.call(&deleting) {
-            Verdict::Stop(answer) => answer,
-            verdict => Self::keep_deleted(ctx, &deleting, verdict),
-        }
-    }
-
     pub fn plan(ctx: &Ctx, key: &str) -> Result<Deleting, Answer> {
         Self::merged(ctx, key)?;
         let picture = ctx.picture(key).unwrap_or_default();
@@ -240,12 +229,6 @@ impl Branch<'_> {
         Self::one(request, &mut |key| Self::remove_one(ctx, key))
     }
 
-    pub fn branch(ctx: &mut Ctx, request: &Value, branches: Result<&dyn GitHost, &str>) -> Answer {
-        Self::branch_with(request, branches, &mut |branch, key| {
-            branch.delete_one(ctx, key)
-        })
-    }
-
     pub fn branch_with(
         request: &Value,
         branches: Result<&dyn GitHost, &str>,
@@ -270,16 +253,6 @@ impl Branch<'_> {
             "from this page; nothing changed on GitHub",
             &mut |key| Self::remove_one(ctx, key),
         )
-    }
-
-    pub fn branches(
-        ctx: &mut Ctx,
-        request: &Value,
-        branches: Result<&dyn GitHost, &str>,
-    ) -> Answer {
-        Self::branches_with(request, branches, &mut |branch, key| {
-            branch.delete_one(ctx, key)
-        })
     }
 
     pub fn branches_with(

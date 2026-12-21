@@ -389,10 +389,6 @@ impl Keychain {
         self.store().forget_item(SERVICE_GITHUB, account, account)
     }
 
-    pub fn promote_private_files(&self) {
-        self.store().promote_private_files();
-    }
-
     pub fn on_start(&self) {
         let store = self.store();
         if let Some(old_file) = jira::old_credentials_file() {
@@ -410,10 +406,6 @@ impl Keychain {
         self.store().put_jira(email, token)
     }
 
-    pub fn jira_place(&self) -> TokenPlace {
-        self.get_jira().map_or(TokenPlace::None, |kept| kept.place)
-    }
-
     pub fn forget_jira(&self) -> Result<(), Failed> {
         self.store()
             .forget_jira_with_old(jira::old_credentials_file().as_deref())
@@ -425,10 +417,6 @@ impl Keychain {
 
     pub fn put(host: &str, token: &str) -> Result<TokenPlace, Failed> {
         Self::default_location().put_github(host, token)
-    }
-
-    pub fn place(host: &str) -> TokenPlace {
-        Self::default_location().github_place(host)
     }
 
     pub fn forget(host: &str) -> Result<(), Failed> {

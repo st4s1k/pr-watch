@@ -13,7 +13,6 @@ use crate::picture::Picture;
 
 thread_local! {
     static TOTAL_PARSES: Cell<usize> = const { Cell::new(0) };
-    static TOTAL_BUILDS: Cell<usize> = const { Cell::new(0) };
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,17 +129,8 @@ impl PictureShelf {
         self.state.borrow().builds
     }
 
-    pub fn total_builds() -> usize {
-        TOTAL_BUILDS.get()
-    }
-
-    pub fn reset_total_builds() {
-        TOTAL_BUILDS.set(0);
-    }
-
     pub(crate) fn record_build(&self) {
         self.state.borrow_mut().builds += 1;
-        TOTAL_BUILDS.set(TOTAL_BUILDS.get() + 1);
     }
 
     fn read(&self, conn: &impl AsRx, key: &str) -> Result<Option<Rc<Picture>>, Failure> {

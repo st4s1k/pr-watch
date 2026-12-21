@@ -28,8 +28,26 @@ fn open_on_it(numbers: &'static [&'static str]) -> MockGitHost {
     branches
 }
 
+fn press(ctx: &mut Ctx, branch: &Branch, key: &str) -> (u16, Value) {
+    let deleting = match Branch::plan(ctx, key) {
+        Ok(deleting) => deleting,
+        Err(answer) => return answer,
+    };
+    let verdict = match branch.call(&deleting) {
+        Verdict::Stop(answer) => return answer,
+        verdict => verdict,
+    };
+    Branch::keep_deleted(ctx, &deleting, verdict)
+}
+
 fn delete(world: &mut World, branches: &MockGitHost, key: &str) -> (u16, Value) {
-    Branch { branches }.delete_one(&mut world.ctx(NOW), key)
+    let (repo, pr) = PrKey::parts_of(key);
+    let ctx = &mut world.ctx(NOW);
+    Branch::branch_with(
+        &json!({"repo": repo, "pr": pr}),
+        Ok(branches),
+        &mut |branch, key| press(ctx, branch, key),
+    )
 }
 
 #[test]
@@ -103,21 +121,23 @@ fn the_delete_branch_presses_delete_the_branch() {
         .times(3)
         .returning(|_, _| Wrote::Done(String::new()));
 
-    let (status, said) = Branch::branch(
-        &mut world.ctx(NOW),
+    let ctx = &mut world.ctx(NOW);
+    let (status, said) = Branch::branch_with(
         &serde_json::json!({"repo": "orders", "pr": 167}),
         Ok(&branches),
+        &mut |branch, key| press(ctx, branch, key),
     );
     assert_eq!(status, 200, "{said}");
     assert_eq!(said["ok"], true, "{said}");
 
-    let (status, said) = Branch::branches(
-        &mut world.ctx(NOW),
+    let ctx = &mut world.ctx(NOW);
+    let (status, said) = Branch::branches_with(
         &serde_json::json!({"prs": [
             {"repo": "orders", "pr": 168},
             {"repo": "orders", "pr": 169}
         ]}),
         Ok(&branches),
+        &mut |branch, key| press(ctx, branch, key),
     );
     assert_eq!(status, 200, "{said}");
     assert_eq!(said["ok"], true, "{said}");

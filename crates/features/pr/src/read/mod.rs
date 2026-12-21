@@ -286,15 +286,6 @@ impl Repos {
             .collect()
     }
 
-    pub fn read(
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        repos: &[settings::Repo],
-        github: Option<&dyn GitHost>,
-    ) -> Result<Repos, Failure> {
-        Self::read_with_keys(ctx, state_dir, repos, github, &[])
-    }
-
     pub fn read_with_keys(
         ctx: &mut Ctx,
         state_dir: &StateDir,

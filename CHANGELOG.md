@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Got it and Keep reviews only say when they could not be saved
+
+- **Fixed** Got it on the AI provider note now says in red when the app could not save your choice. So does Keep reviews only on the Plus note. Before, the note went away and came back later without a word.
+
 ### `ticket-workflow check --once` sorts a new story's subtasks again
 
 - **Fixed** `ticket-workflow check --once` waits for the sorting of a new story's subtasks that it started, keeps the new order and assigns your subtasks. Before, it ended without the answer, and the next run asked the model again.

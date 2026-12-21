@@ -4,6 +4,9 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use prw_action::action::Button;
+use prw_answers::actions::Pressed;
+use prw_answers::refusal::Refusal;
 use prw_core::cli::provider::{MockProvider, Provider};
 use prw_core::git::{Git, MockGit};
 use prw_core::githost::{GitHost, MockGitHost};
@@ -21,6 +24,7 @@ use prw_sessions::Session;
 use prw_store::applock::AppLock;
 use prw_store::asks::{Ask, AskRow};
 use prw_store::chat::Chat;
+use prw_store::keep::Keep;
 use prw_store::store::Db;
 use prw_types::clocks::{Clock, Sleeping};
 use prw_types::leave::Leave;
@@ -30,6 +34,7 @@ use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 use super::{slow_job_place, AppRuntime};
+use crate::action::Buttons;
 use crate::error::Write;
 use crate::eyes::SEEN_FOR;
 use crate::lane::LaneJob;
@@ -328,6 +333,89 @@ async fn a_write_after_the_stop_answers_closed_at_once() {
         matches!(answer, Ok(Ok(Err(Write::Closed)))),
         "the write after the stop answered {answer:?}"
     );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+async fn a_press(runtime: &Arc<AppRuntime>, button: Button<'static>) -> Result<Pressed, Refusal> {
+    let pressing = Arc::clone(runtime);
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        tokio::task::spawn_blocking(move || Buttons::press_button(&pressing, button, true)),
+    )
+    .await
+    .unwrap()
+    .unwrap()
+}
+
+async fn a_started_runtime(name: &str) -> (std::path::PathBuf, Arc<AppRuntime>) {
+    let dir = fresh_dir(name);
+    let state_dir = StateDir::new(&dir);
+    fs::write(state_dir.config(), "{}").unwrap();
+    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+    let parts: Arc<dyn BackendParts> = Arc::new(TestParts::new());
+    let runtime = AppRuntime::start(state_dir, parts, lock, None, None)
+        .await
+        .unwrap();
+    (dir, runtime)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn got_it_on_the_provider_note_after_the_stop_answers_that_it_failed() {
+    let (dir, runtime) = a_started_runtime("prw-runtime-note-closed").await;
+    runtime.shutdown("test").await;
+
+    let answer = a_press(&runtime, Button::ProviderNoteSeen).await;
+
+    let refusal = answer.expect_err("a press whose write failed answered OK");
+    assert_eq!(refusal.kind.code(), 500, "{refusal:?}");
+    assert!(!refusal.words.trim().is_empty(), "{refusal:?}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn dismiss_on_the_plus_note_after_the_stop_answers_that_it_failed() {
+    let (dir, runtime) = a_started_runtime("prw-runtime-plus-closed").await;
+    runtime.shutdown("test").await;
+
+    let answer = a_press(&runtime, Button::MigrationPlusDismiss).await;
+
+    let refusal = answer.expect_err("a press whose write failed answered OK");
+    assert_eq!(refusal.kind.code(), 500, "{refusal:?}");
+    assert!(!refusal.words.trim().is_empty(), "{refusal:?}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn got_it_on_the_provider_note_keeps_the_note_dismissed() {
+    let (dir, runtime) = a_started_runtime("prw-runtime-note-kept").await;
+
+    let answer = a_press(&runtime, Button::ProviderNoteSeen).await;
+
+    assert!(answer.is_ok(), "{answer:?}");
+    let kept = runtime
+        .job(|db| Keep::on(db).serve_get("providers_seen").unwrap())
+        .await
+        .unwrap()
+        .expect("nothing kept under providers_seen");
+    let seen: serde_json::Value = serde_json::from_str(&kept).unwrap();
+    assert_eq!(seen["dismissed"], json!(true), "{kept}");
+    runtime.shutdown("test").await;
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn dismiss_on_the_plus_note_keeps_it_dismissed() {
+    let (dir, runtime) = a_started_runtime("prw-runtime-plus-kept").await;
+
+    let answer = a_press(&runtime, Button::MigrationPlusDismiss).await;
+
+    assert!(answer.is_ok(), "{answer:?}");
+    let dismissed = runtime
+        .job(|db| prw_updates::Migration::is_dismissed(db))
+        .await
+        .unwrap();
+    assert!(dismissed);
+    runtime.shutdown("test").await;
     let _ = fs::remove_dir_all(&dir);
 }
 

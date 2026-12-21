@@ -8,10 +8,12 @@ use prw_answers::logs::LogName;
 use prw_answers::refusal::Refusal;
 use prw_core::log::{self, OrLog};
 use prw_types::clock;
+use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::cardbuttons::CardButtons;
+use crate::error::Write;
 use crate::keepwrites::{MigrationDismissed, ServePut};
 use crate::logacts::LogActs;
 use crate::reviewpress::ReviewPress;
@@ -186,8 +188,8 @@ impl Buttons {
             | Button::PrResume(_)
             | Button::PrReviewers { .. }
             | Button::Fix(_) => Self::held(runtime, button),
-            Button::ProviderNoteSeen => Ok(Self::provider_note_seen(runtime)),
-            Button::MigrationPlusDismiss => Ok(Self::migration_plus_dismiss(runtime)),
+            Button::ProviderNoteSeen => Self::provider_note_seen(runtime),
+            Button::MigrationPlusDismiss => Self::migration_plus_dismiss(runtime),
             Button::EndRogue(id) => {
                 let (status, body) = SessionRoutes::end_rogue(runtime, id);
                 Self::session_reply(status, &body)
@@ -296,24 +298,29 @@ impl Buttons {
         }
     }
 
-    fn provider_note_seen(runtime: &AppRuntime) -> Pressed {
+    fn provider_note_seen(runtime: &AppRuntime) -> Result<Pressed, Refusal> {
         let note = ServePut {
             name: "providers_seen",
             value: json!({"seen": ["claude", "agy"], "dismissed": true}).to_string(),
         };
-        runtime
-            .write_blocking(note)
-            .map(|kept| kept.or_log("providers seen"))
-            .or_log("providers seen");
-        Pressed::default()
+        Self::kept(runtime.write_blocking(note), "providers seen")
     }
 
-    fn migration_plus_dismiss(runtime: &AppRuntime) -> Pressed {
-        runtime
-            .write_blocking(MigrationDismissed)
-            .map(|kept| kept.or_log("dismiss migration"))
-            .or_log("dismiss migration");
-        Pressed::default()
+    fn migration_plus_dismiss(runtime: &AppRuntime) -> Result<Pressed, Refusal> {
+        Self::kept(
+            runtime.write_blocking(MigrationDismissed),
+            "dismiss migration",
+        )
+    }
+
+    #[track_caller]
+    fn kept(answer: Result<Result<(), Failure>, Write>, what: &str) -> Result<Pressed, Refusal> {
+        let kept = match answer {
+            Ok(kept) => kept.map_err(|why| why.to_string()),
+            Err(why) => Err(why.to_string()),
+        };
+        kept.as_ref().or_log(what);
+        kept.map(|()| Pressed::default()).map_err(Refusal::failed)
     }
 
     pub fn steps_typed(state_dir: &StateDir) -> Value {

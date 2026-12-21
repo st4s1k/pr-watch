@@ -147,6 +147,7 @@ struct StubParts {
     claude: std::sync::Arc<MockProvider>,
     sorting: crate::Sorting,
     board: prw_core::ticketboard::MockTicketBoard,
+    host: Option<prw_core::githost::MockGitHost>,
 }
 
 impl StubParts {
@@ -159,6 +160,7 @@ impl StubParts {
             sorting: crate::Sorting::new(std::sync::Arc::clone(&claude) as _),
             claude,
             board: prw_core::ticketboard::MockTicketBoard::new(),
+            host: None,
         }
     }
 }
@@ -171,10 +173,12 @@ impl crate::parts::BackendParts for StubParts {
         Err("no git")
     }
     fn host(&self) -> Option<&dyn prw_core::githost::GitHost> {
-        None
+        self.host
+            .as_ref()
+            .map(|host| host as &dyn prw_core::githost::GitHost)
     }
     fn host_or(&self) -> Result<&dyn prw_core::githost::GitHost, &str> {
-        Err("no host")
+        self.host().ok_or("no host")
     }
     fn feed(&self) -> Option<&dyn prw_core::releasefeed::ReleaseFeed> {
         None
@@ -389,6 +393,17 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         }
     }
 
+    fn host_pr7() -> MockGitHost {
+        let mut host = MockGitHost::new();
+        host.expect_my_teams().returning(|_| Ok(Vec::new()));
+        host.expect_repo_document()
+            .returning(|_, _, _, _| Ok(doc_with_pr7()));
+        host.expect_prs().returning(|_, _, _| Ok(batch_pr7()));
+        host.expect_check_runs().returning(|_, _| Ok(Vec::new()));
+        host.expect_branches().returning(|_, _| Ok(Vec::new()));
+        host
+    }
+
     let sb = CheckerSandbox::new("overlap");
     std::fs::write(
         sb.state_dir.config(),
@@ -496,16 +511,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         json!({"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}]}).to_string(),
     )
     .unwrap();
-    let mut h_nologin = MockGitHost::new();
-    h_nologin.expect_my_teams().returning(|_| Ok(Vec::new()));
-    h_nologin
-        .expect_repo_document()
-        .returning(|_, _, _, _| Ok(doc_with_pr7()));
-    h_nologin.expect_prs().returning(|_, _, _| Ok(batch_pr7()));
-    h_nologin
-        .expect_check_runs()
-        .returning(|_, _| Ok(Vec::new()));
-    h_nologin.expect_branches().returning(|_, _| Ok(Vec::new()));
+    let h_nologin = host_pr7();
     let mut b_nologin = MockTicketBoard::new();
     b_nologin.expect_signed_in().returning(|| false);
     b_nologin
@@ -541,14 +547,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         json!({"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}]}).to_string(),
     )
     .unwrap();
-    let mut h_jfail = MockGitHost::new();
-    h_jfail.expect_my_teams().returning(|_| Ok(Vec::new()));
-    h_jfail
-        .expect_repo_document()
-        .returning(|_, _, _, _| Ok(doc_with_pr7()));
-    h_jfail.expect_prs().returning(|_, _, _| Ok(batch_pr7()));
-    h_jfail.expect_check_runs().returning(|_, _| Ok(Vec::new()));
-    h_jfail.expect_branches().returning(|_, _| Ok(Vec::new()));
+    let h_jfail = host_pr7();
     let mut b_jfail = MockTicketBoard::new();
     b_jfail.expect_signed_in().returning(|| false);
     b_jfail
@@ -1065,4 +1064,113 @@ fn a_non_store_error_keeps_the_database_connection() {
         .expect("missing host fails");
     assert!(!second.store, "expected non-store failure, got: {second}");
     assert_eq!(Checker::opens_for(&sb.state_dir), 1);
+}
+
+#[cfg(feature = "plus")]
+struct SlowReadRound {
+    began: i64,
+    rows: Vec<prw_store::door::StateRow>,
+}
+
+#[cfg(feature = "plus")]
+impl SlowReadRound {
+    fn run(name: &str) -> SlowReadRound {
+        use std::time::Duration;
+
+        use prw_core::githost::remotepr::RemotePr;
+        use prw_core::githost::{Keyed, MockGitHost, PrBatch, RepoDocument};
+        use prw_pr::check::Check;
+        use prw_store::door::StateRow;
+        use prw_types::PrNumber;
+        use serde_json::json;
+
+        let sb = CheckerSandbox::new(name);
+        std::fs::write(
+            sb.state_dir.config(),
+            json!({
+                "repos": [{"repo": "acme/orders", "name": "orders", "me": "cy"}],
+                "auto_review": {"background": false}
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let mut host = MockGitHost::new();
+        host.expect_my_teams().returning(|_| Ok(Vec::new()));
+        host.expect_repo_document().returning(|_, _, _, _| {
+            std::thread::sleep(Duration::from_millis(1_600));
+            Ok(RepoDocument {
+                open: vec![PrNumber::new(7)],
+                batch: PrBatch {
+                    main: "main".into(),
+                    main_sha: Some("aaaa111122223333444455556666777788889999".parse().unwrap()),
+                    prs: Vec::new(),
+                },
+                ..Default::default()
+            })
+        });
+        host.expect_prs().returning(|_, _, _| {
+            let mut node = testkit::Whole::pr();
+            node["number"] = json!(7);
+            Ok(PrBatch {
+                main: "main".into(),
+                main_sha: Some("aaaa111122223333444455556666777788889999".parse().unwrap()),
+                prs: vec![Keyed {
+                    key: PrNumber::new(7),
+                    result: Ok(Some(RemotePr::read(&node).unwrap())),
+                }],
+            })
+        });
+        host.expect_check_runs().returning(|_, _| Ok(Vec::new()));
+        host.expect_branches().returning(|_, _| Ok(Vec::new()));
+        let mut stub = StubParts::empty(0);
+        stub.sessions.expect_list().returning(Vec::new);
+        stub.programs.expect_ps().returning(|_| Ok(String::new()));
+        stub.board.expect_signed_in().returning(|| false);
+        stub.board
+            .expect_check_login()
+            .returning(|| Err(prw_core::jira::Fail::NoSite("not set up".into())));
+        stub.host = Some(host);
+        let parts: Arc<dyn crate::parts::BackendParts> = Arc::new(stub);
+        let checker = Checker::new(sb.state_dir.clone(), Checker::full_registry(&parts), parts);
+
+        let began = prw_types::clock::now();
+        checker.check(&mut |_| {}).expect("check");
+        SlowReadRound {
+            began,
+            rows: StateRow::list(&sb.conn).unwrap(),
+        }
+    }
+
+    fn since(&self, tbl: &str, state: &str) -> i64 {
+        self.rows
+            .iter()
+            .find(|row| row.tbl == tbl && row.key == "orders#7" && row.state == state)
+            .unwrap_or_else(|| panic!("the round wrote no {tbl} state {state} for orders#7"))
+            .since
+            - self.began
+    }
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn a_pass_queued_after_a_slow_github_read_is_stamped_when_it_began_to_wait() {
+    let round = SlowReadRound::run("slow-read-queued");
+
+    let since = round.since("pass", "queued");
+    assert!(
+        since >= 2,
+        "the pass queued after a 1.6 s GitHub read is stamped {since} s after the round began, not 2 or more"
+    );
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn the_cards_step_keeps_the_rounds_start_time_after_a_slow_github_read() {
+    let round = SlowReadRound::run("slow-read-cards");
+
+    let since = round.since("pr", "waits_for_approval");
+    assert!(
+        since <= 1,
+        "the card the cards step moved is stamped {since} s after the round began, not at its start"
+    );
 }

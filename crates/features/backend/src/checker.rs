@@ -504,6 +504,7 @@ impl Checker {
         jira_updated: Option<&prw_core::ticketboard::RoundUpdated>,
         progress: &mut dyn FnMut(Progress),
     ) -> Result<(Repos, usize, Vec<Answer>), Failure> {
+        let began = prw_types::clock::begin();
         let repos = logins.repos.as_slice();
         let ran_at_read = ctx.reg.running();
         let mut read =
@@ -517,6 +518,7 @@ impl Checker {
         progress(Progress::Cards {
             cards: read.found.len(),
         });
+        ctx.catch_up(began);
         let unread = read.unread_repos();
         let main_shas = &read.main_shas;
         let mut round = ctx.round(repos, &unread, &mut read.found);

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review that starts to wait is stamped with the moment it began to wait
+
+- **Fixed** A review that joins the queue now counts its wait from the moment it was queued. Before, its wait started when the check began, before GitHub was read. So the window filed a warning that it showed the review queued some seconds late, though it was not late.
+
 ### A daily cleanup that fails is tried again after 10 minutes, not every 5 seconds
 
 - **Changed** When the daily cleanup fails, as on a full disk or a locked file, PR Watch now waits 10 minutes before it tries again. Before, it tried again every 5 seconds, up to 17,280 times a day, each time redoing the work before the failing step. The actions log still says it once a day.

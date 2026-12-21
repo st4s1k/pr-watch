@@ -705,6 +705,124 @@ fn a_short_program_keeps_its_screen_exit_and_cleans_up() {
     assert_eq!(Endpoint::new(&state).ids(), Vec::<String>::new());
 }
 
+#[cfg(unix)]
+struct LeftBehind {
+    gone_after: Option<Duration>,
+    code: Option<ExitCode>,
+    last: Option<serde_json::Value>,
+}
+
+#[cfg(unix)]
+fn a_program_that_leaves(name: &str, leftover: &str, last_words: &str) -> LeftBehind {
+    use crate::session::client::Client;
+    use prw_core::session::last::LastScreens;
+    use std::time::Instant;
+
+    let pid_file = std::env::temp_dir().join(format!("prw-{name}-{}.pid", std::process::id()));
+    let _ = std::fs::remove_file(&pid_file);
+    let pid = pid_file.display();
+    let sleeper = format!("sh -c 'echo $$ > {pid}; exec sleep 30'");
+    let leftover = leftover.replace("SLEEPER", &sleeper);
+    let script = format!(
+        "echo ready; read go; {leftover} & while [ ! -s '{pid}' ]; do sleep 0.05; done; {last_words}; exit 0"
+    );
+    let (root, state, id, program, host) = start_host(name, script);
+    let client = Client::new(&state);
+    client.send(&id, "go").unwrap();
+    let asked = Instant::now();
+    let mut gone_after = None;
+    while asked.elapsed() < Duration::from_secs(10) {
+        if client.info(&id).is_err() {
+            gone_after = Some(asked.elapsed());
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    let left = std::fs::read_to_string(&pid_file)
+        .ok()
+        .and_then(|pid| pid.trim().parse::<i32>().ok());
+    unsafe {
+        libc::kill(-program, libc::SIGKILL);
+        if let Some(pid) = left {
+            libc::kill(pid, libc::SIGKILL);
+        }
+    }
+    let (done_tx, done_rx) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let _ = done_tx.send(host.join().ok());
+    });
+    let code = done_rx.recv_timeout(Duration::from_secs(10)).ok().flatten();
+    let last = LastScreens::new(&state).of(&id);
+    let _ = std::fs::remove_file(&pid_file);
+    let _ = std::fs::remove_dir_all(&root);
+    LeftBehind {
+        gone_after,
+        code,
+        last,
+    }
+}
+
+#[cfg(unix)]
+fn ends_with_its_program(left: &LeftBehind) {
+    let gone_after = left
+        .gone_after
+        .expect("the host still answers 10 s after its program ended");
+    assert!(
+        gone_after < Duration::from_secs(3),
+        "the host ended {gone_after:?} after its program"
+    );
+    assert_eq!(left.code, Some(ExitCode::SUCCESS));
+    let last = left.last.as_ref().expect("last screen should be kept");
+    assert_eq!(
+        last["how"],
+        portable_pty::ExitStatus::with_exit_code(0).to_string()
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_session_ends_with_its_program_when_a_process_it_started_ignores_the_hang_up() {
+    let left = a_program_that_leaves("left-hup", "(trap \"\" HUP; SLEEPER)", "true");
+    eprintln!("program end to host end: {:?}", left.gone_after);
+    ends_with_its_program(&left);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_session_ends_with_its_program_when_a_process_it_started_left_its_group() {
+    if which::which("setsid").is_err() {
+        eprintln!("skipped: setsid is not installed here");
+        return;
+    }
+    let left = a_program_that_leaves("left-group", "setsid SLEEPER", "true");
+    eprintln!("program end to host end: {:?}", left.gone_after);
+    ends_with_its_program(&left);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_session_that_ends_early_keeps_its_last_line() {
+    if which::which("setsid").is_err() {
+        eprintln!("skipped: setsid is not installed here");
+        return;
+    }
+    let left = a_program_that_leaves(
+        "left-last",
+        "setsid SLEEPER",
+        "seq 1 3000; printf 'the-last-line\\n'",
+    );
+    let last = left.last.expect("last screen should be kept");
+    let lines = last["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(serde_json::Value::as_str)
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(lines.contains("the-last-line"), "lines={lines}");
+}
+
 #[ignore = "helper subprocess"]
 #[test]
 fn host_grandchild_sleeps() {

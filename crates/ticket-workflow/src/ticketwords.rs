@@ -88,6 +88,7 @@ impl TicketWords<'_> {
                 code: 3,
                 line,
                 network: false,
+                store: false,
             })
         })
     }
@@ -203,6 +204,7 @@ impl TicketWords<'_> {
                 code: 3,
                 line,
                 network: false,
+                store: false,
             });
         }
         let board = adapters.board();
@@ -325,6 +327,7 @@ impl TicketWords<'_> {
                 code: 3,
                 line: Ticket::chat_only(word, key),
                 network: false,
+                store: false,
             })
     }
 

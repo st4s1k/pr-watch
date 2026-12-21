@@ -131,11 +131,11 @@ impl AppRuntime {
         let eyes = Eyes::on_tokio_clock(SEEN_FOR);
         let inflight = InFlight::new();
         let jobs = Self::jobs(&state_dir, &parts, &inflight, &cancel, &news_wake);
-        let checker: Arc<dyn Check> = Arc::new(Checker {
-            state_dir: state_dir.clone(),
-            registry: Checker::registry_with(&parts, Arc::new(jobs.clone())),
-            parts: Arc::clone(&parts),
-        });
+        let checker: Arc<dyn Check> = Arc::new(Checker::new(
+            state_dir.clone(),
+            Checker::registry_with(&parts, Arc::new(jobs.clone())),
+            Arc::clone(&parts),
+        ));
         let registry = Checker::registry_with(&parts, Arc::new(PressJobs(jobs.clone())));
         let lookup = Arc::clone(&parts);
         let itself: Arc<OnceLock<Weak<AppRuntime>>> = Arc::default();

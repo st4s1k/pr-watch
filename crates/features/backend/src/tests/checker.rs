@@ -5,7 +5,6 @@ use std::sync::Arc;
 use std::sync::Mutex;
 
 use prw_core::cli::provider::MockProvider;
-#[cfg(feature = "plus")]
 use prw_core::notifier::SilentNotifier;
 #[cfg(feature = "plus")]
 use prw_core::TurnError;
@@ -125,99 +124,93 @@ fn leases_per_repo_and_runs_same_repo_prs_sequentially() {
     assert_eq!(LearnedRules::read(&sb.conn, "api").unwrap().len(), 2);
 }
 
+struct StubClock(i64);
+
+impl prw_types::clocks::Clock for StubClock {
+    fn now(&self) -> i64 {
+        self.0
+    }
+    fn begin(&self) -> std::time::Instant {
+        prw_types::clock::begin()
+    }
+    fn elapsed(&self, _since: std::time::Instant) -> f64 {
+        0.0
+    }
+    fn sleep(&self, _secs: f64) -> prw_types::clocks::Sleeping {
+        Box::pin(std::future::ready(()))
+    }
+}
+
+struct StubParts {
+    now: i64,
+    sessions: prw_core::sessions::MockSessions,
+    programs: prw_core::programs::MockPrograms,
+    claude: MockProvider,
+    board: prw_core::ticketboard::MockTicketBoard,
+}
+
+impl StubParts {
+    fn empty(now: i64) -> Self {
+        Self {
+            now,
+            sessions: prw_core::sessions::MockSessions::new(),
+            programs: prw_core::programs::MockPrograms::new(),
+            claude: MockProvider::new(),
+            board: prw_core::ticketboard::MockTicketBoard::new(),
+        }
+    }
+}
+
+impl crate::parts::BackendParts for StubParts {
+    fn git(&self) -> Option<&dyn prw_core::git::Git> {
+        None
+    }
+    fn git_or(&self) -> Result<&dyn prw_core::git::Git, &str> {
+        Err("no git")
+    }
+    fn host(&self) -> Option<&dyn prw_core::githost::GitHost> {
+        None
+    }
+    fn host_or(&self) -> Result<&dyn prw_core::githost::GitHost, &str> {
+        Err("no host")
+    }
+    fn feed(&self) -> Option<&dyn prw_core::releasefeed::ReleaseFeed> {
+        None
+    }
+    fn sessions(&self) -> &dyn prw_core::sessions::Sessions {
+        &self.sessions
+    }
+    fn programs(&self) -> &dyn prw_core::programs::Programs {
+        &self.programs
+    }
+    fn claude(&self) -> &dyn prw_core::cli::provider::Provider {
+        &self.claude
+    }
+    fn notifier(&self) -> &dyn prw_core::notifier::Notifier {
+        &SilentNotifier
+    }
+    fn board(&self) -> &dyn prw_core::ticketboard::TicketBoard {
+        &self.board
+    }
+    fn tokens(&self) -> &dyn prw_core::tokens::Tokens {
+        &crate::parts::NoTokens
+    }
+    fn watcher_clock(&self) -> Arc<dyn prw_types::clocks::Clock> {
+        Arc::new(StubClock(self.now))
+    }
+    fn watcher_notifier(&self) -> Arc<dyn prw_core::notifier::Notifier> {
+        Arc::new(SilentNotifier)
+    }
+    fn watcher_host(&self) -> Option<Arc<dyn prw_core::githost::GitHost>> {
+        None
+    }
+}
+
 #[test]
 fn base_skips_plus_loops() {
-    use prw_core::cli::provider::Provider;
-    use prw_core::git::Git;
-    use prw_core::githost::GitHost;
-    use prw_core::notifier::{MockNotifier, Notifier};
-    use prw_core::programs::{MockPrograms, Programs};
-    use prw_core::releasefeed::ReleaseFeed;
-    use prw_core::sessions::{MockSessions, Sessions};
-    use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
-    use prw_core::tokens::Tokens;
     use prw_store::check::Place;
-    use prw_types::clocks::{Clock, Sleeping};
 
-    use crate::parts::BackendParts;
-
-    struct DummyClock;
-
-    impl Clock for DummyClock {
-        fn now(&self) -> i64 {
-            0
-        }
-        fn begin(&self) -> std::time::Instant {
-            prw_types::clock::begin()
-        }
-        fn elapsed(&self, _since: std::time::Instant) -> f64 {
-            0.0
-        }
-        fn sleep(&self, _secs: f64) -> Sleeping {
-            Box::pin(std::future::ready(()))
-        }
-    }
-
-    struct DummyParts {
-        sessions: MockSessions,
-        programs: MockPrograms,
-        claude: MockProvider,
-        notifier: MockNotifier,
-        board: MockTicketBoard,
-    }
-
-    impl BackendParts for DummyParts {
-        fn git(&self) -> Option<&dyn Git> {
-            None
-        }
-        fn git_or(&self) -> Result<&dyn Git, &str> {
-            Err("none")
-        }
-        fn host(&self) -> Option<&dyn GitHost> {
-            None
-        }
-        fn host_or(&self) -> Result<&dyn GitHost, &str> {
-            Err("none")
-        }
-        fn feed(&self) -> Option<&dyn ReleaseFeed> {
-            None
-        }
-        fn sessions(&self) -> &dyn Sessions {
-            &self.sessions
-        }
-        fn programs(&self) -> &dyn Programs {
-            &self.programs
-        }
-        fn claude(&self) -> &dyn Provider {
-            &self.claude
-        }
-        fn notifier(&self) -> &dyn Notifier {
-            &self.notifier
-        }
-        fn board(&self) -> &dyn TicketBoard {
-            &self.board
-        }
-        fn tokens(&self) -> &dyn Tokens {
-            &crate::parts::NoTokens
-        }
-        fn watcher_clock(&self) -> Arc<dyn Clock> {
-            Arc::new(DummyClock)
-        }
-        fn watcher_notifier(&self) -> Arc<dyn Notifier> {
-            Arc::new(MockNotifier::new())
-        }
-        fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
-            None
-        }
-    }
-
-    let parts: Arc<dyn BackendParts> = Arc::new(DummyParts {
-        sessions: MockSessions::new(),
-        programs: MockPrograms::new(),
-        claude: MockProvider::new(),
-        notifier: MockNotifier::new(),
-        board: MockTicketBoard::new(),
-    });
+    let parts: Arc<dyn crate::parts::BackendParts> = Arc::new(StubParts::empty(0));
     let registry = Checker::full_registry(&parts);
     if cfg!(feature = "plus") {
         assert_eq!(registry.steps(Place::Push).count(), 1);
@@ -439,11 +432,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         notifier: MockNotifier::new(),
         board,
     });
-    let checker = Checker {
-        state_dir: sb.state_dir.clone(),
-        registry: Checker::full_registry(&parts),
-        parts,
-    };
+    let checker = Checker::new(sb.state_dir.clone(), Checker::full_registry(&parts), parts);
     let mut events = Vec::new();
     let mut jira_before_act = false;
     let report = checker
@@ -518,11 +507,11 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         notifier: MockNotifier::new(),
         board: b_nologin,
     });
-    let checker_nl = Checker {
-        state_dir: sb_nologin.state_dir.clone(),
-        registry: Checker::full_registry(&parts_nl),
-        parts: parts_nl,
-    };
+    let checker_nl = Checker::new(
+        sb_nologin.state_dir.clone(),
+        Checker::full_registry(&parts_nl),
+        parts_nl,
+    );
     let mut saw_jira_started = false;
     let r_nl = checker_nl
         .check(&mut |p| {
@@ -572,11 +561,11 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         notifier: MockNotifier::new(),
         board: b_jfail,
     });
-    let checker_jf = Checker {
-        state_dir: sb_jfail.state_dir.clone(),
-        registry: Checker::full_registry(&parts_jf),
-        parts: parts_jf,
-    };
+    let checker_jf = Checker::new(
+        sb_jfail.state_dir.clone(),
+        Checker::full_registry(&parts_jf),
+        parts_jf,
+    );
     let r_jf = checker_jf.check(&mut |_| {}).unwrap();
     assert_eq!(r_jf.jira.state, "failed");
     assert_eq!(r_jf.found.len(), 1);
@@ -628,11 +617,11 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         notifier: MockNotifier::new(),
         board: b_gfail,
     });
-    let checker_gf = Checker {
-        state_dir: sb_gfail.state_dir.clone(),
-        registry: Checker::full_registry(&parts_gf),
-        parts: parts_gf,
-    };
+    let checker_gf = Checker::new(
+        sb_gfail.state_dir.clone(),
+        Checker::full_registry(&parts_gf),
+        parts_gf,
+    );
     let r_gf = checker_gf.check(&mut |_| {}).unwrap();
     assert!(jira_joined.load(std::sync::atomic::Ordering::SeqCst));
     assert_eq!(r_gf.failed.len(), 1);
@@ -816,11 +805,7 @@ fn slow_jira_does_not_block_read_cards_or_act() {
         notifier: MockNotifier::new(),
         board,
     });
-    let checker = Checker {
-        state_dir: sb.state_dir.clone(),
-        registry: Checker::full_registry(&parts),
-        parts,
-    };
+    let checker = Checker::new(sb.state_dir.clone(), Checker::full_registry(&parts), parts);
     let mut events = Vec::new();
     let report = checker
         .check(&mut |p| match p {
@@ -845,103 +830,14 @@ fn slow_jira_does_not_block_read_cards_or_act() {
 #[cfg(feature = "plus")]
 #[test]
 fn slow_repo_is_excluded_from_first_look_mark() {
-    use prw_core::githost::GitHost;
-    use prw_core::notifier::{MockNotifier, Notifier};
-    use prw_core::programs::{MockPrograms, Programs};
-    use prw_core::releasefeed::ReleaseFeed;
-    use prw_core::sessions::{MockSessions, Sessions};
-    use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
-    use prw_core::tokens::Tokens;
     use prw_pr::read::Repos;
-    use prw_types::clocks::{Clock, Sleeping};
     use prw_types::settings;
 
-    use crate::parts::BackendParts;
-
-    struct DummyClock;
-    impl Clock for DummyClock {
-        fn now(&self) -> i64 {
-            1_800_000_000
-        }
-        fn begin(&self) -> std::time::Instant {
-            prw_types::clock::begin()
-        }
-        fn elapsed(&self, _since: std::time::Instant) -> f64 {
-            0.0
-        }
-        fn sleep(&self, _secs: f64) -> Sleeping {
-            Box::pin(std::future::ready(()))
-        }
-    }
-
-    struct EmptyParts {
-        sessions: MockSessions,
-        programs: MockPrograms,
-        claude: MockProvider,
-        notifier: MockNotifier,
-        board: MockTicketBoard,
-    }
-
-    impl BackendParts for EmptyParts {
-        fn git(&self) -> Option<&dyn prw_core::git::Git> {
-            None
-        }
-        fn git_or(&self) -> Result<&dyn prw_core::git::Git, &str> {
-            Err("none")
-        }
-        fn host(&self) -> Option<&dyn GitHost> {
-            None
-        }
-        fn host_or(&self) -> Result<&dyn GitHost, &str> {
-            Err("none")
-        }
-        fn feed(&self) -> Option<&dyn ReleaseFeed> {
-            None
-        }
-        fn sessions(&self) -> &dyn Sessions {
-            &self.sessions
-        }
-        fn programs(&self) -> &dyn Programs {
-            &self.programs
-        }
-        fn claude(&self) -> &dyn prw_core::cli::provider::Provider {
-            &self.claude
-        }
-        fn notifier(&self) -> &dyn Notifier {
-            &self.notifier
-        }
-        fn board(&self) -> &dyn TicketBoard {
-            &self.board
-        }
-        fn tokens(&self) -> &dyn Tokens {
-            &crate::parts::NoTokens
-        }
-        fn watcher_clock(&self) -> Arc<dyn Clock> {
-            Arc::new(DummyClock)
-        }
-        fn watcher_notifier(&self) -> Arc<dyn Notifier> {
-            Arc::new(MockNotifier::new())
-        }
-        fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
-            None
-        }
-    }
-
     let mut sb = CheckerSandbox::new("firstlook-slow");
-    let mut sessions = MockSessions::new();
-    sessions.expect_list().returning(Vec::new);
-    let parts: Arc<dyn BackendParts> = Arc::new(EmptyParts {
-        sessions,
-        programs: MockPrograms::new(),
-        claude: MockProvider::new(),
-        notifier: MockNotifier::new(),
-        board: MockTicketBoard::new(),
-    });
-    let checker = Checker {
-        state_dir: sb.state_dir.clone(),
-        registry: Checker::full_registry(&parts),
-        parts,
-    };
+    let mut stub = StubParts::empty(1_800_000_000);
+    stub.sessions.expect_list().returning(Vec::new);
+    let parts: Arc<dyn crate::parts::BackendParts> = Arc::new(stub);
+    let checker = Checker::new(sb.state_dir.clone(), Checker::full_registry(&parts), parts);
     let repos = [
         settings::Repo {
             repo: "acme/orders".parse().unwrap(),
@@ -1088,4 +984,91 @@ fn a_learned_pass_whose_turn_failed_is_tried_again_after_the_back_off() {
         2,
         "a failed turn is tried again one minute later, or not an hour later"
     );
+}
+
+#[cfg(feature = "plus")]
+fn conn_parts() -> Arc<dyn crate::parts::BackendParts> {
+    let mut stub = StubParts::empty(0);
+    stub.sessions.expect_list().returning(Vec::new);
+    stub.programs.expect_ps().returning(|_| Ok(String::new()));
+    stub.board.expect_signed_in().returning(|| false);
+    stub.board
+        .expect_check_login()
+        .returning(|| Err(prw_core::jira::Fail::NoSite("not set up".into())));
+    Arc::new(stub)
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn checks_keep_their_database_connection_across_rounds() {
+    use prw_pr::check::Check;
+
+    let sb = CheckerSandbox::new("keep-conn");
+    let parts = conn_parts();
+    let checker = Checker::new(sb.state_dir.clone(), Checker::full_registry(&parts), parts);
+
+    checker.check(&mut |_| {}).expect("first check");
+    checker.check(&mut |_| {}).expect("second check");
+    checker.offline();
+
+    assert_eq!(Checker::opens_for(&sb.state_dir), 1);
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn a_store_error_drops_the_kept_connection() {
+    use prw_pr::check::Check;
+
+    let sb = CheckerSandbox::new("store-err-reopen");
+    let parts = conn_parts();
+    let checker = Checker::new(sb.state_dir.clone(), Checker::full_registry(&parts), parts);
+
+    checker.check(&mut |_| {}).expect("first check");
+    assert_eq!(Checker::opens_for(&sb.state_dir), 1);
+
+    let shm = sb.state_dir.db().with_extension("db-shm");
+    let wal = sb.state_dir.db().with_extension("db-wal");
+    std::fs::write(sb.state_dir.db(), [0xff_u8; 4096]).unwrap();
+    std::fs::write(&wal, [0xff_u8; 4096]).unwrap();
+    std::fs::write(&shm, [0xff_u8; 4096]).unwrap();
+    let failed = checker
+        .check(&mut |_| {})
+        .err()
+        .expect("corrupt db fails check");
+    assert!(failed.store, "expected store failure, got: {failed}");
+
+    let _ = std::fs::remove_file(&wal);
+    let _ = std::fs::remove_file(&shm);
+    std::fs::remove_file(sb.state_dir.db()).unwrap();
+    let _fresh = store::open(&sb.state_dir.db()).unwrap();
+    checker.check(&mut |_| {}).expect("third check reopens");
+    assert_eq!(Checker::opens_for(&sb.state_dir), 2);
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn a_non_store_error_keeps_the_database_connection() {
+    use prw_pr::check::Check;
+    use serde_json::json;
+
+    let sb = CheckerSandbox::new("non-store-err-keep");
+    std::fs::write(
+        sb.state_dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}]}).to_string(),
+    )
+    .unwrap();
+    let parts = conn_parts();
+    let checker = Checker::new(sb.state_dir.clone(), Checker::full_registry(&parts), parts);
+
+    let first = checker
+        .check(&mut |_| {})
+        .err()
+        .expect("missing host fails");
+    assert!(!first.store, "expected non-store failure, got: {first}");
+    let second = checker
+        .check(&mut |_| {})
+        .err()
+        .expect("missing host fails");
+    assert!(!second.store, "expected non-store failure, got: {second}");
+    assert_eq!(Checker::opens_for(&sb.state_dir), 1);
 }

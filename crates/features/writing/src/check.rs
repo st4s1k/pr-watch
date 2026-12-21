@@ -107,6 +107,7 @@ impl Check<'_> {
                 code: 2,
                 line: unread.join("\nprw: "),
                 network: false,
+                store: false,
             });
         }
         if long {

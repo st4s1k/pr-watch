@@ -275,6 +275,14 @@ impl Db {
         self.conn.path()
     }
 
+    pub fn is_idle(&self) -> bool {
+        self.conn.is_autocommit()
+            && self.step_depth.get() == 0
+            && !self.step_open.get()
+            && self.read_depth.get() == 0
+            && self.write_depth.get() == 0
+    }
+
     fn sync_writes(&self, clock: &mut WriteClock) {
         let total = self.conn.total_changes();
         if total != clock.accounted_changes {

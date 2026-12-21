@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Checks keep their database connection
+
+- **Changed** PR Watch uses less CPU on each check because checks reuse one database connection instead of opening a
+  new one.
+
 ### Docs match the v1.453.0 merged cards and Terminal changes
 
 - **Changed** Nothing changes in the app. Updated `docs/using/cards/README.md` and `docs/using/README.md` to match v1.453.0.

@@ -451,11 +451,7 @@ impl App {
     }
 
     fn check(&self, parts: &Arc<dyn BackendParts>, registry: Arc<Registry>) -> Vec<String> {
-        let checker = Checker {
-            state_dir: self.state_dir.clone(),
-            registry,
-            parts: Arc::clone(parts),
-        };
+        let checker = Checker::new(self.state_dir.clone(), registry, Arc::clone(parts));
         let mut told = Vec::new();
         let report = checker.check(&mut |progress| {
             if let Progress::Act { lines } = progress {

@@ -296,11 +296,7 @@ impl App {
             return Err(usage("usage: ticket-workflow check --once [--json]"));
         }
         let parts: Arc<dyn BackendParts> = Arc::clone(&self.adapters) as Arc<dyn BackendParts>;
-        let checker = Checker {
-            state_dir: self.state_dir.clone(),
-            registry: Arc::clone(&self.registry),
-            parts,
-        };
+        let checker = Checker::new(self.state_dir.clone(), Arc::clone(&self.registry), parts);
         let report = checker.check(&mut |_| {})?;
         log::action(report.summary().trim_end());
         Ok(if args.json() {

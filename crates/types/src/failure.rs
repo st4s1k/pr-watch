@@ -14,6 +14,7 @@ pub struct Failure {
     pub code: u8,
     pub line: String,
     pub network: bool,
+    pub store: bool,
 }
 
 impl std::fmt::Display for Failure {
@@ -29,6 +30,7 @@ pub fn refused(line: impl std::fmt::Display) -> Failure {
         code: 1,
         line: line.to_string(),
         network: false,
+        store: false,
     }
 }
 
@@ -37,6 +39,7 @@ pub fn usage(line: impl std::fmt::Display) -> Failure {
         code: 2,
         line: line.to_string(),
         network: false,
+        store: false,
     }
 }
 
@@ -47,6 +50,7 @@ pub fn stale(line: impl std::fmt::Display) -> Failure {
         code: STALE,
         line: line.to_string(),
         network: false,
+        store: false,
     }
 }
 
@@ -58,6 +62,12 @@ impl Failure {
     #[must_use]
     pub fn as_network(mut self) -> Failure {
         self.network = true;
+        self
+    }
+
+    #[must_use]
+    pub fn as_store(mut self) -> Failure {
+        self.store = true;
         self
     }
 }
@@ -124,6 +134,6 @@ impl From<BadGitLogin> for Failure {
 
 impl From<rusqlite::Error> for Failure {
     fn from(why: rusqlite::Error) -> Failure {
-        usage(format!("pr-watch.db: {why}"))
+        usage(format!("pr-watch.db: {why}")).as_store()
     }
 }

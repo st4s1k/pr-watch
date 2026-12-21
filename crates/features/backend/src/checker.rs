@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use std::collections::HashSet;
 #[cfg(feature = "plus")]
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 #[cfg(feature = "plus")]
 use prw_core::cli::provider::Provider;
@@ -48,6 +48,7 @@ pub struct Checker {
     pub state_dir: StateDir,
     pub registry: Arc<Registry>,
     pub parts: Arc<dyn BackendParts>,
+    kept: Mutex<Option<Db>>,
 }
 
 #[cfg(feature = "plus")]
@@ -64,6 +65,15 @@ impl Drop for LearnedBusyGuard {
 }
 
 impl Checker {
+    pub fn new(state_dir: StateDir, registry: Arc<Registry>, parts: Arc<dyn BackendParts>) -> Self {
+        Self {
+            state_dir,
+            registry,
+            parts,
+            kept: Mutex::new(None),
+        }
+    }
+
     pub fn default_registry() -> Registry {
         let mut registry = Registry::default();
         prw_pr::register(&mut registry);
@@ -319,7 +329,7 @@ impl Checker {
             Some(role) => Store::open_cli(state_dir, role),
             None => Store::open_cli(state_dir, Role::TicketWorkflow),
         }
-        .map_err(usage)
+        .map_err(|why| usage(why).as_store())
     }
 
     #[cfg(test)]
@@ -334,6 +344,88 @@ impl Checker {
 
     fn open(&self) -> Result<Db, Failure> {
         Self::open_for(&self.state_dir)
+    }
+
+    fn take_conn(&self) -> Result<Db, Failure> {
+        let kept = self
+            .kept
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        match kept {
+            Some(conn) => Ok(conn),
+            None => self.open(),
+        }
+    }
+
+    fn keep_conn(&self, conn: Db) {
+        if !conn.is_idle() {
+            return;
+        }
+        *self
+            .kept
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(conn);
+    }
+
+    fn check_on(
+        &self,
+        conn: &mut Db,
+        progress: &mut dyn FnMut(Progress),
+    ) -> Result<Report, Failure> {
+        let settings = Settings::of(&self.state_dir);
+        let now = prw_types::clock::now();
+        let repos = Repos::resolve_logins(conn, settings.watched(), self.parts.host(), now);
+        let mut ctx = Ctx::new(conn, &self.registry, &self.state_dir, &settings);
+        if !repos.is_empty() {
+            self.parts.host_or().map_err(usage)?;
+        }
+        #[cfg(feature = "plus")]
+        let JiraAct {
+            step: step_res,
+            fetched: jira_prefetched,
+            round_me,
+        } = self.check_with_jira(&mut ctx, &repos, now, progress);
+        #[cfg(not(feature = "plus"))]
+        let step_res = self.read_cards_act(&mut ctx, &repos, &[], None, None, progress);
+
+        let (mut read, names, answers) = step_res?;
+        let unread = read.unread_repos();
+        let main_shas = &read.main_shas;
+        let mut round = ctx.round(&repos, &unread, &mut read.found);
+        round.main_shas = main_shas;
+        #[cfg(feature = "plus")]
+        {
+            round.jira_me = Some(&round_me);
+        }
+        #[cfg(feature = "plus")]
+        let jira = {
+            let prefetched_branches = prw_tickets::PrefetchedBranches {
+                asked: &read.branch_keys,
+                by_repo: &read.branches,
+            };
+            let shelf = prw_pr::pictureshelf::PictureShelf::from_round(&round);
+            prw_tickets::Check {
+                run: &self.parts.ticket_run(round.state_dir, None),
+                now: round.now,
+            }
+            .run_with(
+                round.registry,
+                round.conn,
+                self.parts.board(),
+                prw_tickets::RoundContext {
+                    prefetched: Some(jira_prefetched),
+                    branches: Some(&prefetched_branches),
+                    me: Some(&round_me),
+                    pictures: Some(&shelf),
+                },
+            )
+        };
+        #[cfg(not(feature = "plus"))]
+        let jira = JiraStep::skipped("reviews-only edition");
+        round.run(Place::After);
+        let report = read.report(repos.len(), names, answers, jira);
+        Ok(report)
     }
 
     fn read(
@@ -522,64 +614,17 @@ struct JiraAct {
 
 impl Check for Checker {
     fn check(&self, progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
-        let mut conn = self.open()?;
-        let settings = Settings::of(&self.state_dir);
-        let now = prw_types::clock::now();
-        let repos = Repos::resolve_logins(&conn, settings.watched(), self.parts.host(), now);
-        let mut ctx = Ctx::new(&mut conn, &self.registry, &self.state_dir, &settings);
-        if !repos.is_empty() {
-            self.parts.host_or().map_err(usage)?;
+        let mut conn = self.take_conn()?;
+        let outcome = self.check_on(&mut conn, progress);
+        match &outcome {
+            Err(err) if err.store => {}
+            _ => self.keep_conn(conn),
         }
-        #[cfg(feature = "plus")]
-        let JiraAct {
-            step: step_res,
-            fetched: jira_prefetched,
-            round_me,
-        } = self.check_with_jira(&mut ctx, &repos, now, progress);
-        #[cfg(not(feature = "plus"))]
-        let step_res = self.read_cards_act(&mut ctx, &repos, &[], None, None, progress);
-
-        let (mut read, names, answers) = step_res?;
-        let unread = read.unread_repos();
-        let main_shas = &read.main_shas;
-        let mut round = ctx.round(&repos, &unread, &mut read.found);
-        round.main_shas = main_shas;
-        #[cfg(feature = "plus")]
-        {
-            round.jira_me = Some(&round_me);
-        }
-        #[cfg(feature = "plus")]
-        let jira = {
-            let prefetched_branches = prw_tickets::PrefetchedBranches {
-                asked: &read.branch_keys,
-                by_repo: &read.branches,
-            };
-            let shelf = prw_pr::pictureshelf::PictureShelf::from_round(&round);
-            prw_tickets::Check {
-                run: &self.parts.ticket_run(round.state_dir, None),
-                now: round.now,
-            }
-            .run_with(
-                round.registry,
-                round.conn,
-                self.parts.board(),
-                prw_tickets::RoundContext {
-                    prefetched: Some(jira_prefetched),
-                    branches: Some(&prefetched_branches),
-                    me: Some(&round_me),
-                    pictures: Some(&shelf),
-                },
-            )
-        };
-        #[cfg(not(feature = "plus"))]
-        let jira = JiraStep::skipped("reviews-only edition");
-        round.run(Place::After);
-        let report = read.report(repos.len(), names, answers, jira);
-        Ok(report)
+        outcome
     }
 
     fn offline(&self) {
-        if let Ok(mut conn) = self.open() {
+        if let Ok(mut conn) = self.take_conn() {
             let mut ctx = Ctx::new(
                 &mut conn,
                 &self.registry,
@@ -592,6 +637,7 @@ impl Check for Checker {
                 self.parts.sessions(),
                 self.parts.programs(),
             );
+            self.keep_conn(conn);
         }
     }
 }

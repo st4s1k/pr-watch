@@ -39,6 +39,7 @@ impl SharedSettings<'_> {
                 code,
                 line,
                 network: false,
+                store: false,
             })
     }
 

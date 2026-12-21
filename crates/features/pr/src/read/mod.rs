@@ -116,10 +116,6 @@ pub(super) struct ReadBatch<'a> {
     pub(super) clock: Option<&'a dyn prw_types::clocks::Clock>,
 }
 impl Repos {
-    pub fn main_shas(&self) -> &HashMap<String, CommitSha> {
-        &self.main_shas
-    }
-
     pub(super) fn cached_teams(conn: &Db, host: &str, now: i64) -> Option<Vec<String>> {
         let text = keep::Keep::on(conn).note_get(TEAMS_NOTE, host).ok()??;
         let cached: CachedTeams = serde_json::from_str(&text).ok()?;

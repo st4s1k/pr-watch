@@ -89,16 +89,6 @@ impl<'a> Ask<'a> {
         answer.map_err(|error| self.failed(error))
     }
 
-    pub fn timed_many<I: Sync, T: Send>(
-        &mut self,
-        items: &[(String, I)],
-        read: impl Fn(&dyn GitHost, &Repo, &I, Duration) -> Result<T, HostError> + Sync,
-    ) -> Vec<Result<T, Error>> {
-        self.timed_pool(items.len().max(1), false, items, read)
-            .into_iter()
-            .collect()
-    }
-
     pub fn timed_bounded_fail_fast<I: Sync, T: Send>(
         &mut self,
         max_at_once: usize,

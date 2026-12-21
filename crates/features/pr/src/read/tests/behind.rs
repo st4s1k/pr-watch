@@ -127,7 +127,7 @@ fn independent_behind_compares_run_in_parallel() {
     let repo = orders();
     let mut ask = Ask::new(&host, &repo, Duration::from_secs(30));
     let items = vec![("a".to_string(), 1u32), ("b".to_string(), 2u32)];
-    let results = ask.timed_many(&items, move |_, _, item, _| {
+    let results = ask.timed_bounded(items.len(), &items, move |_, _, item, _| {
         let now = active_in.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         peak_in.fetch_max(now, std::sync::atomic::Ordering::SeqCst);
         barrier_in.wait();

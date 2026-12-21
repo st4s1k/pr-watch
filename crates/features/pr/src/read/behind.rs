@@ -76,7 +76,7 @@ impl<'a> Behind<'a> {
             .iter()
             .map(|plan| (plan.key.clone(), (plan.base.clone(), plan.head.clone())))
             .collect();
-        let compared = ask.timed_many(&items, |host, repo, (base, head), left| {
+        let compared = ask.timed_bounded(items.len(), &items, |host, repo, (base, head), left| {
             host.behind(repo, base.as_str(), head, left)
         });
         for line in BehindRule::apply_compared(&mut self.pictures, &plans, &compared) {

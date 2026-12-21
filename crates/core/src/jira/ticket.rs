@@ -393,5 +393,4 @@ impl Ticket {
 pub struct TicketList {
     pub tickets: Vec<Ticket>,
     pub has_sprints: bool,
-    pub has_points: bool,
 }

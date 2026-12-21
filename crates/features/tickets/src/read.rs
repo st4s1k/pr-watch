@@ -300,8 +300,7 @@ impl Read {
             "at": clock::stamp(now),
             "me": me.display_name,
             "meId": me_id.map_or("", prw_types::AccountId::as_str),
-            "sprints": list.has_sprints,
-            "points": list.has_points
+            "sprints": list.has_sprints
         });
         read["rows"] = Value::Array(mine);
         read["family"] = Value::Array(family);

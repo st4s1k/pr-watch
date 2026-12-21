@@ -160,7 +160,7 @@
     "code": 200
   },
   "/api/tickets": {
-    "body": "{\"checking\":false,\"count\":0,\"flow\":{\"build\":false,\"full\":false,\"plan\":false},\"groups\":[],\"kept\":false,\"lastRead\":\"\",\"login\":false,\"note\":\"Connect Jira to see your tickets.\",\"points\":false,\"questions\":[],\"refused\":false,\"stale\":false,\"startFull\":false,\"versions\":{},\"waiting\":0}",
+    "body": "{\"checking\":false,\"count\":0,\"flow\":{\"build\":false,\"full\":false,\"plan\":false},\"groups\":[],\"kept\":false,\"lastRead\":\"\",\"login\":false,\"note\":\"Connect Jira to see your tickets.\",\"questions\":[],\"refused\":false,\"stale\":false,\"startFull\":false,\"versions\":{},\"waiting\":0}",
     "code": 200
   },
   "/api/tickets/comments?key=ORD-1": {

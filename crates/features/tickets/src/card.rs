@@ -44,12 +44,6 @@ fn merged_of(prs: &[Pr], step: Option<Step>) -> usize {
 }
 
 impl Card<'_> {
-    pub fn on_prs(conn: &Db, key: &str, story: Option<&str>) -> Option<String> {
-        Ticket::of(conn, key)
-            .on_prs_card()
-            .then(|| format!("#my-prs/ticket/{}", story.unwrap_or(key)))
-    }
-
     pub fn plan_criteria(state_dir: &StateDir, key: &str) -> Vec<Value> {
         Self::criteria_of(&Plan::of(state_dir, key))
     }

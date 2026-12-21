@@ -129,7 +129,7 @@ mod chat {
                 .starts_with("answer its question"),
             "{line}"
         );
-        assert_eq!(line["onPrs"], "#my-prs/ticket/PRJ-2121", "{line}");
+        assert!(line.get("onPrs").is_none(), "{line}");
         server.stop();
     }
 

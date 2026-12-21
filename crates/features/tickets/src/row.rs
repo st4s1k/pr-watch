@@ -294,7 +294,6 @@ impl Row {
             state_dir: kept.state_dir,
             prs: kept.all_prs,
         };
-        let story = kept.parent_key.filter(|_| kept.nested);
         let decisions = Others {
             key: kept.parent_key.unwrap_or(key),
         }
@@ -339,7 +338,6 @@ impl Row {
             subtasks: Vec::new(),
             steps: (!steps.list.is_empty())
                 .then(|| Typed::of(steps.shown(kept.state_dir, kept.conn, key, kept.prs))),
-            on_prs: Card::on_prs(kept.conn, key, story),
             turn: None,
             extra: BTreeMap::new(),
         };

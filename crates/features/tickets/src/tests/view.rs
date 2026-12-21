@@ -1122,3 +1122,45 @@ fn answering_twenty_tickets_takes_at_most_two_read_locks() {
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir_path);
 }
+
+fn row_of<'a>(at: &'a Value, key: &str) -> Option<&'a Value> {
+    match at {
+        Value::Object(map) if map.get("key") == Some(&json!(key)) && map.contains_key("menu") => {
+            Some(at)
+        }
+        Value::Object(map) => map.values().find_map(|one| row_of(one, key)),
+        Value::Array(list) => list.iter().find_map(|one| row_of(one, key)),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => None,
+    }
+}
+
+#[test]
+fn the_answer_has_no_points_flag_and_a_row_keeps_its_points() {
+    let dir_path = fresh_dir("prw-view-points");
+    let dir = StateDir::new(&dir_path);
+    std::fs::write(dir.config(), "{}").unwrap();
+    let mut conn = prw_store::store::open(&dir.db()).unwrap();
+    let sprint = json!({"id": 1, "name": "Sprint 1", "state": "active"});
+    let row = |key: &str, points: Value| {
+        json!({"key": key, "title": "Orders task", "url": format!("https://jira.example/browse/{key}"),
+            "status": "Open", "category": "new", "mine": true, "subtask": false,
+            "sprint": sprint, "points": points})
+    };
+    Read::keep(
+        &mut conn,
+        Arc::new(
+            json!({"site": "https://jira.example", "at": "2026-12-10T10:00:00Z", "me": "Me",
+            "rows": [row("ABC-1", json!(3)), row("ABC-2", Value::Null)],
+            "family": [], "sprints": true, "points": true}),
+        ),
+    );
+
+    let answer = Tab::answer(&dir, &conn, &signed_in());
+
+    assert!(answer.get("points").is_none(), "{answer}");
+    assert_eq!(answer["count"], 2);
+    assert_eq!(row_of(&answer, "ABC-1").unwrap()["points"], "3 pts");
+    assert_eq!(row_of(&answer, "ABC-2").unwrap()["points"], "");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir_path);
+}

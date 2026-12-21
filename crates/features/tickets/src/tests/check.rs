@@ -250,7 +250,6 @@ fn round_me_calls_myself_once_across_reads_and_again_next_round() {
         Ok(TicketList {
             tickets: Vec::new(),
             has_sprints: false,
-            has_points: false,
         })
     });
 

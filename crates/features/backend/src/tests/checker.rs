@@ -444,7 +444,6 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         Ok(TicketList {
             tickets: vec![Ticket::stub("PRJ-1".parse().unwrap())],
             has_sprints: false,
-            has_points: false,
         })
     });
 
@@ -609,7 +608,6 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         Ok(TicketList {
             tickets: Vec::new(),
             has_sprints: false,
-            has_points: false,
         })
     });
     let parts_gf = TestParts::of(h_gfail, b_gfail);
@@ -791,7 +789,6 @@ fn slow_jira_does_not_block_read_cards_or_act() {
         Ok(TicketList {
             tickets: vec![Ticket::stub("PRJ-1".parse().unwrap())],
             has_sprints: false,
-            has_points: false,
         })
     });
 

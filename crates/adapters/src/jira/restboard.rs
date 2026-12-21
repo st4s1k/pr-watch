@@ -577,7 +577,6 @@ impl TicketBoard for RestBoard {
         Ok(TicketList {
             tickets,
             has_sprints: ids.sprint.is_some(),
-            has_points: !ids.points.is_empty(),
         })
     }
 

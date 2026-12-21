@@ -1,4 +1,4 @@
-use prw_answers::tickets::{ReadFlags, TicketFlow, TicketPoints, TicketRow, Tickets};
+use prw_answers::tickets::{ReadFlags, TicketFlow, TicketRow, Tickets};
 use prw_core::config::Settings;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -256,9 +256,6 @@ impl Tab {
             count: open,
             waiting: Groups::waiting(&shown),
             checking: false,
-            show_points: TicketPoints {
-                points: data["points"] == true,
-            },
             start_full: flow.full,
             flow,
             groups: shown,

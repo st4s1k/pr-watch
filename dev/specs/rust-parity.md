@@ -1059,8 +1059,10 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by crates/prw/tests/sh
   test cards_rounds.rs). `notRecorded` is not built, a question below. Rest of /api/map, /api/map/review, mapticket: in Rust (shape).
 
 ### My tickets (ui/mytickets, ticketcard, questions)
-- in Rust: row.onPrs (the jump from a ticket row to its card on My PRs, tickets_on_prs.rs) and question.unsent (your words
-  back in the box when the session did not get them, the question stays open, tickets_unsent.rs).
+- in Rust: question.unsent (your words back in the box when the session did not get them, the question stays open,
+  tickets_unsent.rs).
+- gone (2026-12-21): row.onPrs (the jump from a ticket row to its card on My PRs) and the top-level `points`: the window
+  read neither.
 - missing: card.untested (the "untested" note under Steps).
 - different (part 2): top-level `questions` ("Questions for others") is `[]` in tickets/src/view.rs base; words.rs builds questions
   with parts but the fields pickWhy, case, copies, role are not confirmed in the answer.

@@ -165,7 +165,6 @@ fn fetch_builds_golden_rows_and_family_from_owned_tickets() {
         Ok(TicketList {
             tickets: vec![story_copy.clone()],
             has_sprints: true,
-            has_points: true,
         })
     });
     let sub_copy = sub.clone();

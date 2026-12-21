@@ -58,13 +58,6 @@ pub struct ReadFlags {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct TicketPoints {
-    #[serde(deserialize_with = "NullDefault::read")]
-    pub points: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Tickets {
     #[serde(deserialize_with = "NullDefault::read")]
@@ -81,8 +74,6 @@ pub struct Tickets {
     pub waiting: usize,
     #[serde(deserialize_with = "NullDefault::read")]
     pub checking: bool,
-    #[serde(flatten)]
-    pub show_points: TicketPoints,
     #[serde(deserialize_with = "NullDefault::read")]
     pub flow: TicketFlow,
     #[serde(deserialize_with = "NullDefault::read")]
@@ -295,8 +286,6 @@ pub struct TicketRow {
     pub subtasks: Vec<TicketRow>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub steps: Option<StepsView>,
-    #[serde(rename = "onPrs", skip_serializing_if = "Option::is_none")]
-    pub on_prs: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub turn: Option<Value>,
     #[serde(flatten)]

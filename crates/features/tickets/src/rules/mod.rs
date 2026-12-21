@@ -12,6 +12,7 @@ pub mod keptowed;
 pub mod known;
 mod line;
 pub mod localwork;
+pub mod mainrun;
 mod markdown;
 pub mod moves;
 pub mod movesdue;

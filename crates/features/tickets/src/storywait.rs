@@ -1,6 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::HostError;
+use prw_pr::mainred::Main;
 use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
@@ -9,6 +10,7 @@ use serde_json::Value;
 
 use crate::points::Points;
 use crate::read;
+use crate::rules::mainrun::MainRun;
 use crate::rules::storywait::{RunStatus, WaitCandidate, WaitCheck};
 use crate::step::Step;
 use crate::teammate::TeammateWait;
@@ -108,7 +110,9 @@ impl Wait {
             return Some(Wait::Unread(HostError::NoProgram.to_string()));
         };
         let run = prw_pr::mainred::run_of(reads, &repo, commit, &clock::stamp(now));
-        match WaitCheck::from_run(commit, &run) {
+        let kept = Main::of(repo.name.as_str()).ci(conn);
+        let main = MainRun::of(kept.as_ref(), commit, &last.merged_at);
+        match WaitCheck::from_run(commit, &run).settled_by(main) {
             RunStatus::GreenOrNone => None,
             RunStatus::Running {
                 sha,

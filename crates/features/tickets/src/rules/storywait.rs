@@ -1,5 +1,7 @@
 use serde_json::Value;
 
+use super::mainrun::MainRun;
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum RunStatus {
     GreenOrNone,
@@ -16,6 +18,18 @@ pub enum RunStatus {
         sha: String,
     },
     Unread(String),
+}
+
+impl RunStatus {
+    #[must_use]
+    pub fn settled_by(self, main: MainRun) -> RunStatus {
+        let waits = matches!(self, RunStatus::Running { .. } | RunStatus::Red { .. });
+        if waits && main == MainRun::LaterGreen {
+            RunStatus::GreenOrNone
+        } else {
+            self
+        }
+    }
 }
 
 pub struct WaitCandidate<'a> {

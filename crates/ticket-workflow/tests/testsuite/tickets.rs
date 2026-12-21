@@ -2349,7 +2349,7 @@ mod tickets_instructions {
 mod tickets_jira {
     use crate::common;
 
-    use common::ghworld::{commit_checks, node, open_prs, open_prs_with};
+    use common::ghworld::{commit_checks, main_runs, node, open_prs, open_prs_with};
     use common::jiraworld::{
         base, board, check, issue, page, sandbox, sandbox_full, start, SEARCH,
     };
@@ -3233,6 +3233,10 @@ mod tickets_jira {
     }
 
     fn merged_pr(s: &Sandbox, conclusion: &str) {
+        merged_pr_with(s, conclusion, vec![]);
+    }
+
+    fn merged_pr_with(s: &Sandbox, conclusion: &str, mut more: Vec<Value>) {
         let runs = if conclusion == "none" {
             json!([])
         } else {
@@ -3251,11 +3255,28 @@ mod tickets_jira {
             &json!({"merged": true, "closed": true, "mergeCommit": {"oid": "a167abc1234"},
                 "mergedAt": "2026-11-12T10:33:00Z"}),
         );
-        open_prs_with(
-            s,
-            &[(167, merged)],
-            vec![commit_checks("a167abc1234", &runs)],
-        );
+        more.push(commit_checks("a167abc1234", &runs));
+        open_prs_with(s, &[(167, merged)], more);
+    }
+
+    fn red_merge_then_main_at(s: &Sandbox, later: &str, read_at: &str) {
+        let main = main_runs(&json!([{"name": "build", "status": "completed",
+            "conclusion": later, "url": "https://ci.test/run/12", "sha": "b168def5678",
+            "started": null, "completed": read_at}]));
+        merged_pr_with(s, "failure", vec![main]);
+        at_moving(s);
+        let run = s.prw_with(&[("PRW_NOW", read_at)], "", &["check", "--once", "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+
+    fn holds_on_the_red_merge_run(jira: &FakeJira, s: &Sandbox, how: &str) {
+        let shown = tab(s);
+        let said = &row(&shown, "PRJ-2")["jira"];
+        assert!(said["ask"].is_null(), "{how}: {shown:#}");
+        assert_eq!(said["text"], "Main's run build is red on a167abc.", "{how}");
+        assert_eq!(said["href"], "https://ci.test/run/9", "{how}");
+        assert_eq!(step_of(s), "moving_jira", "{how}");
+        assert!(jira.writes().is_empty(), "{how}: nothing sent");
     }
 
     #[test]
@@ -3554,6 +3575,49 @@ mod tickets_jira {
             assert_eq!(said["text"], "Main's run build is red on a167abc.", "{how}");
             assert_eq!(said["href"], "https://ci.test/run/9", "{how}");
             assert!(jira.writes().is_empty(), "{how}: nothing sent");
+        }
+    }
+
+    #[test]
+    fn a_later_green_run_of_main_moves_a_story_past_its_red_merge_run() {
+        for how in ["ask", "auto"] {
+            let (jira, s) = held_world(how);
+            red_merge_then_main_at(&s, "success", "2026-11-12T10:35:00Z");
+            let shown = tab(&s);
+            let said = &row(&shown, "PRJ-2")["jira"];
+            let text = said["text"].as_str().unwrap_or("");
+            assert!(!text.contains("is red"), "{how}: {shown:#}");
+            if how == "ask" {
+                assert_eq!(said["ask"]["point"], "story", "{shown:#}");
+                assert!(jira.writes().is_empty(), "asked, nothing sent");
+            } else {
+                assert_eq!(
+                    sent(&jira),
+                    [(
+                        "/rest/api/3/issue/PRJ-2/transitions".to_string(),
+                        "41".to_string()
+                    )]
+                );
+                assert_eq!(step_of(&s), "done");
+            }
+        }
+    }
+
+    #[test]
+    fn a_green_run_of_main_read_within_a_minute_of_the_merge_moves_nothing() {
+        for how in ["ask", "auto"] {
+            let (jira, s) = held_world(how);
+            red_merge_then_main_at(&s, "success", "2026-11-12T10:33:30Z");
+            holds_on_the_red_merge_run(&jira, &s, how);
+        }
+    }
+
+    #[test]
+    fn a_later_red_run_of_main_still_holds_the_story_on_its_merge_run() {
+        for how in ["ask", "auto"] {
+            let (jira, s) = held_world(how);
+            red_merge_then_main_at(&s, "failure", "2026-11-12T10:35:00Z");
+            holds_on_the_red_merge_run(&jira, &s, how);
         }
     }
 

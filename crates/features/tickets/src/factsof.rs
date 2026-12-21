@@ -8,7 +8,6 @@ use prw_pr::pictureshelf::PictureShelf;
 use prw_store::door::LEFT_BY_HAND;
 use prw_store::keep;
 use prw_store::store::Db;
-use prw_types::clock;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
@@ -23,6 +22,7 @@ use crate::prs::Pr;
 use crate::read;
 use crate::rules::dev::Dev;
 use crate::rules::known::Known;
+use crate::rules::mainrun::MainRun;
 use crate::rules::part::Part;
 use crate::rules::partreading::{Ended, Hand, PartReading};
 use crate::rules::pull::Pull;
@@ -33,8 +33,6 @@ use crate::steps::Steps;
 use crate::storyrows::StoryRows;
 use crate::testing::Testing;
 use crate::ticket::Ticket;
-
-const SETTLE: i64 = 60;
 
 #[derive(Clone, Copy)]
 pub(crate) struct FactsOf<'a> {
@@ -161,12 +159,6 @@ impl FactsOf<'_> {
             .as_ref()
             .map(prw_types::CommitSha::as_str)
             .unwrap_or_default();
-        let same = !merge.is_empty() && commit == merge;
-        let read_at = ci["readAt"].as_str().and_then(clock::parse);
-        let merged_at = clock::parse(&picture.merged_at);
-        let later = read_at
-            .zip(merged_at)
-            .is_some_and(|(read, merged)| read >= merged + SETTLE);
         let state = ci["state"].as_str().unwrap_or_default();
         let seen = format!(
             "main is {state} on {}, read {}, merged {} on {}",
@@ -175,14 +167,11 @@ impl FactsOf<'_> {
             picture.merged_at,
             short(merge)
         );
-        if state == "green" && same {
-            (Dev::In, format!("by the same commit: {seen}"))
-        } else if state == "green" && later {
-            (Dev::In, format!("by a later green run: {seen}"))
-        } else if (state == "running" || state == "red") && same {
-            (Dev::Waits, format!("the run of the merge commit: {seen}"))
-        } else {
-            (Dev::Unknown, format!("no fact: {seen}"))
+        match MainRun::of(Some(&ci), merge, &picture.merged_at) {
+            MainRun::SameGreen => (Dev::In, format!("by the same commit: {seen}")),
+            MainRun::LaterGreen => (Dev::In, format!("by a later green run: {seen}")),
+            MainRun::SameWaits => (Dev::Waits, format!("the run of the merge commit: {seen}")),
+            MainRun::NoFact => (Dev::Unknown, format!("no fact: {seen}")),
         }
     }
 

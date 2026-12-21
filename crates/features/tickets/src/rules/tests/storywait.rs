@@ -136,3 +136,23 @@ fn from_run_maps_missing_state_without_error_to_unread() {
         RunStatus::Unread("unknown".into())
     );
 }
+
+#[test]
+fn only_a_later_green_run_of_main_settles_a_red_or_running_merge_run() {
+    let red = || WaitCheck::from_run("6cb88fb01234", &json!({"state": "red"}));
+    let running = || WaitCheck::from_run("6cb88fb01234", &json!({"state": "running"}));
+    let unread = || WaitCheck::from_run("6cb88fb01234", &json!({"error": "timeout"}));
+    assert_eq!(
+        red().settled_by(MainRun::LaterGreen),
+        RunStatus::GreenOrNone
+    );
+    assert_eq!(
+        running().settled_by(MainRun::LaterGreen),
+        RunStatus::GreenOrNone
+    );
+    assert_eq!(unread().settled_by(MainRun::LaterGreen), unread());
+    for main in [MainRun::SameGreen, MainRun::SameWaits, MainRun::NoFact] {
+        assert_eq!(red().settled_by(main), red(), "{main:?}");
+        assert_eq!(running().settled_by(main), running(), "{main:?}");
+    }
+}

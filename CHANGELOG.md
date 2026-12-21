@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A story held by a red run of its merge commit moves on once a later run of main is green
+
+- **Fixed** A story whose merge commit's run failed moves on once a later run of main is green, instead of waiting forever. Before, its row said "Main's run test is red on abc1234." for hours, though later runs of main had passed with the change in them. With no later green run, the story still waits and names the failed run.
+
 ### A ticket's Jira comments show the newest on top again
 
 - **Fixed** A ticket's Jira comments show the newest on top again, as Jira shows them; a thread with a new reply moves to the top.

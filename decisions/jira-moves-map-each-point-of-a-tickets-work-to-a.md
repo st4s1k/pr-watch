@@ -102,3 +102,8 @@ Then (2026-12-20): part 5 of the item "PR Watch keeps the status comment in Jira
 plan has no step for an agent goes from Planning to Local work, then to Moving in Jira, by the same rows as a merged ticket.
 A Local work session that ended with no failed part counts as the merge there, also for its story's last subtask. Before,
 such a ticket stayed at Planning or became your own task at once, and with no PR to count nothing moved it in Jira.
+
+Then (2026-12-22): a later green run of main also ends the wait for the merge commit's run (Then 2026-11-12 14:38). It
+counts when main's kept CI note is green on a later commit and was read at least 60 seconds after the merge, the rule
+the dev verdict already had. Both ask `MainRun`. Why: a red run of one commit stays red, so a story waited for hours
+though later runs had passed with its change in them. Built by the item `later-green-main-run-moves-the-story`.

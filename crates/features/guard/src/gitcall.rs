@@ -13,6 +13,8 @@ use crate::tools::ToolCall;
 use crate::Error;
 
 const CHMOD_ONLY: &str = "git update-index runs only as --chmod=+x <path> in your folder";
+const MV_PAIR: &str = "mv needs source and destination";
+const MV_PLAIN_DEST: &str = "mv destination cannot use wildcards";
 
 const ADD_OPTS: &[Opt] = &[Opt {
     names: &[
@@ -165,10 +167,35 @@ impl<'a> GitCall<'a> {
             "update-index" => Self::chmod_x(scoped, &texts),
             "checkout" | "restore" => self.put_back(scoped),
             "add" => ADD_ROW.eval(scoped, rest),
-            "rm" => RM_ROW.eval(scoped, rest),
-            "mv" => MV_ROW.eval(scoped, rest),
+            "rm" => Self::rm(scoped, rest),
+            "mv" => Self::mv(scoped, rest),
             _ => Ok(()),
         }
+    }
+
+    fn rm(scoped: &ToolCall<'_>, rest: &[ShellWord]) -> Result<(), Error> {
+        for operand in RM_ROW.eval_summary(scoped, rest)?.positionals {
+            scoped.keep_agent_file(&operand.word.text)?;
+        }
+        Ok(())
+    }
+
+    fn mv(scoped: &ToolCall<'_>, rest: &[ShellWord]) -> Result<(), Error> {
+        let operands = MV_ROW.eval_summary(scoped, rest)?.positionals;
+        let Some((dest, sources)) = operands.split_last() else {
+            return Err(Error::Refused(MV_PAIR.into()));
+        };
+        if sources.is_empty() {
+            return Err(Error::Refused(MV_PAIR.into()));
+        }
+        if dest.word.glob_prefix.is_some() {
+            return Err(Error::Refused(MV_PLAIN_DEST.into()));
+        }
+        for src in sources {
+            scoped.keep_agent_file(&src.word.text)?;
+            scoped.write_from(&dest.word.text, src.word, true)?;
+        }
+        Ok(())
     }
 
     fn chmod_x(scoped: &ToolCall<'_>, rest: &[String]) -> Result<(), Error> {

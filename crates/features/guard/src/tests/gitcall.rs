@@ -264,6 +264,96 @@ fn a_fix_session_reads_the_history_of_a_clone_it_may_read_and_writes_nowhere_in_
     assert!(write.is_err(), "touch in a read-only clone");
 }
 
+fn kinds_that_may(sub: &str) -> Vec<&'static str> {
+    let kinds: Vec<&'static str> = crate::kinds::guarded()
+        .filter(|kind| crate::kinds::spec(*kind).git_writes.contains(&sub))
+        .map(prw_core::session::Kind::word)
+        .collect();
+    assert!(!kinds.is_empty(), "no guarded kind may git {sub}");
+    kinds
+}
+
+#[test]
+fn git_mv_and_git_rm_put_or_take_no_agent_settings_file() {
+    let (s, folder) = world();
+    for (sub, commands) in [
+        (
+            "mv",
+            &[
+                "git mv README.md .mcp.json",
+                "git mv x.json .claude/settings.json",
+                "git mv -k x.json .claude/settings.local.json",
+                "git mv -- x.json .mcp.json",
+                "git mv tools .claude",
+                "git mv hook.sh .claude/hooks/hook.sh",
+                "git mv .mcp.json old.json",
+            ][..],
+        ),
+        (
+            "rm",
+            &[
+                "git rm .mcp.json",
+                "git rm --cached -q .claude/settings.json",
+                "git rm -r .gemini",
+            ][..],
+        ),
+    ] {
+        for kind in kinds_that_may(sub) {
+            let own = limits(kind, &folder, &[]);
+            for command in commands {
+                let out = bash(&s, &own, &folder, command);
+                assert!(refused(&out), "{kind} {command}: {}", out.err);
+                assert!(
+                    out.err.contains("read by the agent CLI"),
+                    "{kind} {command}: {}",
+                    out.err
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn git_mv_and_git_rm_of_ordinary_files_still_pass() {
+    let (s, folder) = world();
+    for (sub, commands) in [
+        (
+            "mv",
+            &[
+                "git mv a.rs b.rs",
+                "git mv src/a.rs src/sub/",
+                "git mv -f a.rs b.rs",
+                "git mv notes.md .claude/CLAUDE.md",
+            ][..],
+        ),
+        ("rm", &["git rm old.rs", "git rm -r --cached docs/old"][..]),
+    ] {
+        for kind in kinds_that_may(sub) {
+            let own = limits(kind, &folder, &[]);
+            for command in commands {
+                let out = bash(&s, &own, &folder, command);
+                assert_eq!(out.code, 0, "{kind} {command}: {}", out.err);
+            }
+        }
+    }
+}
+
+#[test]
+fn git_mv_needs_a_source_and_a_plain_destination_as_mv_does() {
+    let (s, folder) = world();
+    for kind in kinds_that_may("mv") {
+        let own = limits(kind, &folder, &[]);
+        for (command, words) in [
+            ("git mv a.rs", "mv needs source and destination"),
+            ("git mv a.rs src/*", "mv destination cannot use wildcards"),
+        ] {
+            let out = bash(&s, &own, &folder, command);
+            assert!(refused(&out), "{kind} {command}: {}", out.err);
+            assert!(out.err.contains(words), "{kind} {command}: {}", out.err);
+        }
+    }
+}
+
 #[test]
 fn git_refuses_file_reading_options_without_blocking_normal_reads() {
     let (s, folder) = world();

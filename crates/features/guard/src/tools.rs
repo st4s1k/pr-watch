@@ -273,14 +273,7 @@ impl<'a> ToolCall<'a> {
                 "{path} is under .git; PR Watch runs git through it"
             )));
         }
-        let own_pad = limits
-            .scratchpad_folder(cwd, self.session.as_ref())
-            .map(|pad| crate::limits::resolve(&pad, cwd));
-        if let Some(name) = Self::agent_config(&target, own_pad.as_deref()) {
-            return Err(Error::KeptOff(format!(
-                "{name} is read by the agent CLI at its start; PR Watch sets it"
-            )));
-        }
+        self.keep_agent_file(path)?;
         if let Some(state_dir) = self.state_dir {
             let root = crate::limits::resolve(&state_dir.join(""), cwd);
             if let Some(rest) = HostPath::strip_prefix(&target, &root) {
@@ -313,6 +306,20 @@ impl<'a> ToolCall<'a> {
             Err(Error::Refused(format!(
                 "{path} is outside your folders; write only inside them"
             )))
+        }
+    }
+
+    pub(crate) fn keep_agent_file(&self, path: &str) -> Result<(), Error> {
+        let (limits, cwd) = (self.limits, &self.cwd);
+        let target = crate::limits::resolve(&crate::limits::expand(path), cwd);
+        let own_pad = limits
+            .scratchpad_folder(cwd, self.session.as_ref())
+            .map(|pad| crate::limits::resolve(&pad, cwd));
+        match Self::agent_config(&target, own_pad.as_deref()) {
+            Some(name) => Err(Error::KeptOff(format!(
+                "{name} is read by the agent CLI at its start; PR Watch sets it"
+            ))),
+            None => Ok(()),
         }
     }
 

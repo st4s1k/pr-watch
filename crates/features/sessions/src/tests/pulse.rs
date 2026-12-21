@@ -1239,3 +1239,39 @@ fn a_look_deletes_the_mark_of_a_process_that_is_gone_and_keeps_a_live_one() {
     assert!(!dead.exists(), "the dead mark stayed");
     assert!(alive.exists(), "the live mark was deleted");
 }
+
+#[test]
+fn a_nudge_decided_for_a_sessions_old_run_is_not_sent_to_its_new_run() {
+    let mut w = world("nudgeoldrun");
+    let stale = Record {
+        host: Some(sid("fix-1")),
+        ..working(&mut w, "fix-1", Kind::Fix)
+    };
+    Record::set_state(&mut w.conn, &stale.id, Session::Ended).unwrap();
+    let again = Record {
+        began: T0,
+        ..stale.clone()
+    };
+    Record::claim(&mut w.conn, &again, true).unwrap();
+    let mut sessions = MockSessions::new();
+    sessions.expect_send().times(0);
+    let (programs, claude, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let mut pulse = Pulse::new(
+        &mut w.conn,
+        &w.dir,
+        &sessions,
+        &programs,
+        &claude,
+        &notifier,
+        None,
+    );
+
+    pulse.do_act(Act::Nudge(stale, Sign::Silent, "f1".into()), T0 + 60);
+
+    let note = keep::Keep::on(&w.conn).note_get(NUDGES, "fix-1").unwrap();
+    assert_eq!(note, None);
+}

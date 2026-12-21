@@ -320,3 +320,56 @@ fn a_session_started_again_hears_what_is_new_though_its_last_run_waited_on_a_per
         again.line
     );
 }
+
+fn run_of(conn: &mut Db, session: &Record, began: i64) -> Record {
+    let run = Record {
+        since: began,
+        began,
+        ..session.clone()
+    };
+    Record::claim(conn, &run, true).unwrap();
+    kept(conn)
+}
+
+#[test]
+fn a_message_read_for_a_sessions_old_run_is_not_typed_into_its_new_run() {
+    let (dir, mut conn, session) = world("old-run");
+    let old = run_of(&mut conn, &session, 100);
+    Record::set_state(&mut conn, &old.id, crate::Session::Ended).unwrap();
+    let new = run_of(&mut conn, &session, 200);
+    assert_eq!((old.began, new.began), (100, 200));
+    let sessions = hears("your pass is over", 0);
+    let sender = Sender::new(&dir, &sessions);
+
+    for sent in [
+        sender.send(&old, "your pass is over").unwrap(),
+        sender.plain(&old, "your pass is over").unwrap(),
+    ] {
+        assert_eq!(sent, Sent::NotNow(Wait::Start));
+    }
+}
+
+#[test]
+fn a_message_read_for_the_run_on_file_is_typed_once() {
+    let (dir, mut conn, session) = world("same-run");
+    let run = run_of(&mut conn, &session, 100);
+    let sessions = hears("go on", 1);
+
+    let sent = Sender::new(&dir, &sessions).plain(&run, "go on");
+
+    assert_eq!(sent.unwrap(), Sent::Typed);
+}
+
+#[test]
+fn a_message_read_while_the_session_ran_is_not_typed_after_it_ended() {
+    let (dir, mut conn, session) = world("ended-run");
+    let live = run_of(&mut conn, &session, 100);
+    Record::set_state(&mut conn, &live.id, crate::Session::Ended).unwrap();
+    let sessions = hears("go on", 0);
+    let sender = Sender::new(&dir, &sessions);
+
+    assert_eq!(
+        sender.plain(&live, "go on").unwrap(),
+        Sent::NotNow(Wait::Start)
+    );
+}

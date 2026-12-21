@@ -16,6 +16,7 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** On Windows, a check or git command stopped at its time limit, or halted with its check, now ends the programs it started too.
   Before, the build tool or git's download helper went on running in the PR's folder.
 - **Fixed** On Windows, closing a terminal tab or quitting the app now ends the programs started in that terminal too.
+- **Fixed** On Windows, a new terminal tab now starts its shell. Before, it waited for ever on an empty screen.
 
 ### A guarded session can no longer put or remove an agent settings file with git mv or git rm
 

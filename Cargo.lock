@@ -5129,7 +5129,6 @@ dependencies = [
  "egui_commonmark",
  "egui_extras",
  "egui_plot",
- "egui_system_font_provider",
  "fancy-regex 0.14.0",
  "image",
  "jiff",

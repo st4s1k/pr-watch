@@ -1,6 +1,5 @@
 use super::{Fonts, SEMIBOLD};
-use crate::Board;
-use eframe::egui::{Context, FontFamily};
+use eframe::egui::FontFamily;
 
 #[test]
 fn definitions_cache_and_bundle_symbols() {
@@ -22,13 +21,4 @@ fn definitions_cache_and_bundle_symbols() {
             );
         }
     }
-}
-
-#[test]
-fn set_up_attaches_no_system_fallback() {
-    let ctx = Context::default();
-    Board::set_up(&ctx);
-    assert!(!Fonts::has_system_fallback(&ctx));
-    Fonts::attach_system_fallback(&ctx);
-    assert!(Fonts::has_system_fallback(&ctx));
 }

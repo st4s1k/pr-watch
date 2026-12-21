@@ -13,10 +13,12 @@ use crate::reader::order::Order;
 use crate::reader::queue::{known, text_in, At};
 use crate::reader::{parts, priorityneeds, Kept};
 use crate::ship::lane::Lane;
+use crate::ship::trylock::TryLock;
 use crate::ship::world::Real as Ship;
 use jiff::Timestamp;
 use std::collections::BTreeMap;
 use std::fs;
+use std::path::Path;
 
 pub struct LaneQueue<'a>(pub &'a Ship);
 
@@ -225,14 +227,16 @@ impl LaneQueue<'_> {
         if let Err(why) = queuedir::run_on(q, &["sync".to_string()]) {
             q.say(&why.to_string());
         }
-        let all = q.items_in("queued", lane);
+        let mut all = vec![];
         let file = ship.state(&format!("queue-seen-{lane}.json"));
-        let seen: Option<Vec<String>> = fs::read_to_string(&file)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok());
-        let names: Vec<&str> = all.iter().map(|item| item.name.as_str()).collect();
-        let _ = files::put_unique(&file, &serde_json::to_string(&names).unwrap_or_default());
-        let Some(seen) = seen else { return vec![] };
+        let lock = ship.state(&format!("queue-seen-{lane}.lock"));
+        let look = Self::seen_and_listed(&lock, &file, || {
+            all = q.items_in("queued", lane);
+            all.iter().map(|item| item.name.clone()).collect()
+        });
+        let Some((Some(seen), _)) = look else {
+            return vec![];
+        };
         let stem = |name: &str| {
             name.strip_suffix(".item")
                 .or_else(|| name.strip_suffix(".json"))
@@ -244,6 +248,23 @@ impl LaneQueue<'_> {
             .filter(|item| !seen.contains(&item.name))
             .map(|item| item.title)
             .collect()
+    }
+
+    pub fn seen_and_listed(
+        lock: &Path,
+        file: &Path,
+        list: impl FnOnce() -> Vec<String>,
+    ) -> Option<(Option<Vec<String>>, Vec<String>)> {
+        if !TryLock::take(lock) {
+            return None;
+        }
+        let names = list();
+        let seen = fs::read_to_string(file)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok());
+        let _ = files::put_unique(file, &serde_json::to_string(&names).unwrap_or_default());
+        TryLock::free(lock);
+        Some((seen, names))
     }
 
     pub fn pause_mark(&self) -> String {

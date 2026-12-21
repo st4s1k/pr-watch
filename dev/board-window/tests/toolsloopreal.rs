@@ -7,6 +7,7 @@ use prw_dev::loops::pick::Pick;
 use prw_dev::loops::tools::{ToolsWorld, Tree};
 use prw_dev::loops::toolsworld::Real as ToolsReal;
 use prw_dev::ship::lane::Lane;
+use prw_dev::ship::trylock::TryLock;
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::toolsland::git::Git as _;
 use prw_dev::toolsland::world::Real;
@@ -148,6 +149,131 @@ fn new_items_are_the_files_added_since_the_last_look() {
     )
     .unwrap();
     assert_eq!(LaneQueue(&real.ship.borrow()).new_items(), ["New one."]);
+}
+
+fn seen_root(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("prw-seen-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("state")).unwrap();
+    dir
+}
+
+fn names(list: &[&str]) -> Vec<String> {
+    list.iter().map(|name| (*name).to_string()).collect()
+}
+
+#[test]
+fn a_worker_that_finds_the_seen_list_locked_skips_its_look() {
+    let (w, real) = made("seen-locked");
+    queued(&w, "old-one", "Old one.", json!({}));
+    assert_eq!(
+        LaneQueue(&real.ship.borrow()).new_items(),
+        Vec::<String>::new()
+    );
+    put(
+        &w.q,
+        "queued",
+        "tools",
+        "new-one",
+        "New one.",
+        json!({}),
+        false,
+    );
+    let file = w.q.tools.join("state/queue-seen-tools.json");
+    let lock = w.q.tools.join("state/queue-seen-tools.lock");
+    let before = fs::read(&file).unwrap();
+    assert!(TryLock::take(&lock));
+    assert_eq!(
+        LaneQueue(&real.ship.borrow()).new_items(),
+        Vec::<String>::new()
+    );
+    assert_eq!(fs::read(&file).unwrap(), before);
+    TryLock::free(&lock);
+    assert_eq!(LaneQueue(&real.ship.borrow()).new_items(), ["New one."]);
+    assert_eq!(
+        LaneQueue(&real.ship.borrow()).new_items(),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn an_older_list_never_writes_over_a_newer_one_while_the_lock_is_held() {
+    let dir = seen_root("older");
+    let file = dir.join("state/queue-seen-tools.json");
+    let lock = dir.join("state/queue-seen-tools.lock");
+    LaneQueue::seen_and_listed(&lock, &file, || names(&["old-one", "new-one"])).unwrap();
+    let before = fs::read(&file).unwrap();
+    assert!(TryLock::take(&lock));
+    let listed = std::cell::Cell::new(false);
+    let look = LaneQueue::seen_and_listed(&lock, &file, || {
+        listed.set(true);
+        names(&["old-one"])
+    });
+    TryLock::free(&lock);
+    assert_eq!(look, None);
+    assert!(!listed.get());
+    assert_eq!(fs::read(&file).unwrap(), before);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn eight_workers_looking_at_once_report_a_new_item_once() {
+    let dir = seen_root("eight");
+    let file = dir.join("state/queue-seen-tools.json");
+    let lock = dir.join("state/queue-seen-tools.lock");
+    fs::write(&file, "[\"old-one\"]").unwrap();
+    let new_one = "new-one".to_string();
+    let got_new = |look: &Option<(Option<Vec<String>>, Vec<String>)>| {
+        look.as_ref().is_some_and(|(seen, listed)| {
+            listed.contains(&new_one) && seen.as_ref().is_some_and(|seen| !seen.contains(&new_one))
+        })
+    };
+    let barrier = std::sync::Barrier::new(8);
+    let looks: Vec<_> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..8)
+            .map(|_| {
+                scope.spawn(|| {
+                    barrier.wait();
+                    LaneQueue::seen_and_listed(&lock, &file, || names(&["old-one", "new-one"]))
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let skipped = looks.iter().filter(|look| look.is_none()).count();
+    let reported = looks.iter().filter(|look| got_new(look)).count();
+    assert_eq!(reported, 1);
+    for _ in 0..skipped {
+        let look = LaneQueue::seen_and_listed(&lock, &file, || names(&["old-one", "new-one"]));
+        assert!(look.is_some());
+        assert!(!got_new(&look));
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_seen_lock_is_free_after_every_look() {
+    let (w, real) = made("seen-free");
+    queued(&w, "old-one", "Old one.", json!({}));
+    let lock = w.q.tools.join("state/queue-seen-tools.lock");
+    assert_eq!(
+        LaneQueue(&real.ship.borrow()).new_items(),
+        Vec::<String>::new()
+    );
+    assert!(TryLock::take(&lock));
+    TryLock::free(&lock);
+    put(
+        &w.q,
+        "queued",
+        "tools",
+        "new-one",
+        "New one.",
+        json!({}),
+        false,
+    );
+    assert_eq!(LaneQueue(&real.ship.borrow()).new_items(), ["New one."]);
+    assert!(TryLock::take(&lock));
+    TryLock::free(&lock);
 }
 
 #[test]

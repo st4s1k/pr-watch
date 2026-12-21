@@ -268,9 +268,14 @@ fn hanging(name: &str) -> (std::path::PathBuf, std::path::PathBuf, Command) {
     (dir, pid_file, Command::new(&script))
 }
 
-#[cfg(unix)]
 fn ran(pid_file: &std::path::Path) -> u32 {
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
     while !pid_file.exists() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "no pid in {}",
+            pid_file.display()
+        );
         std::thread::sleep(Duration::from_millis(1));
     }
     std::fs::read_to_string(pid_file)
@@ -347,4 +352,120 @@ fn run_raw_reads_five_megabytes_whole_and_returns_exit_code_one() {
     let raw = super::run_raw(command, "dd", Duration::from_secs(10)).unwrap();
     assert_eq!(raw.code, 1);
     assert_eq!(raw.stdout.len(), 5 * 1024 * 1024);
+}
+
+#[ignore = "helper subprocess"]
+#[test]
+fn a_grandchild_writes_its_pid_and_sleeps() {
+    let Some(pid_file) = std::env::var_os("PRW_TEST_PID_FILE") else {
+        return;
+    };
+    let pid_file = std::path::PathBuf::from(pid_file);
+    let tmp_file = pid_file.with_extension("tmp");
+    std::fs::write(&tmp_file, std::process::id().to_string()).unwrap();
+    std::fs::rename(&tmp_file, &pid_file).unwrap();
+    std::thread::sleep(Duration::from_secs(60));
+}
+
+#[cfg(windows)]
+fn under_cmd(name: &str, start: &str) -> (std::path::PathBuf, std::path::PathBuf, Command) {
+    use std::os::windows::process::CommandExt;
+
+    let dir = std::env::temp_dir().join(format!("prw-proc-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let pid_file = dir.join("grandchild.pid");
+    let exe = std::env::current_exe().unwrap();
+    let mut command = Command::new("cmd");
+    command
+        .raw_arg(format!(
+            "/C {start}\"{}\" --exact process::tests::a_grandchild_writes_its_pid_and_sleeps --ignored",
+            exe.display()
+        ))
+        .env("PRW_TEST_PID_FILE", &pid_file);
+    (dir, pid_file, command)
+}
+
+#[cfg(windows)]
+fn ends_on_windows(pid: u32) -> bool {
+    use std::time::Instant;
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        if !prw_types::computer::Computer::alive(pid) {
+            return true;
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[cfg(windows)]
+fn end_on_windows(pid: u32) {
+    let mut command = Command::new("taskkill");
+    command.args(["/F", "/PID", &pid.to_string()]);
+    let _ = super::run_raw(command, "taskkill", Duration::from_secs(10));
+}
+
+#[cfg(windows)]
+#[test]
+fn on_windows_a_command_past_its_limit_is_stopped_with_its_grandchild() {
+    let (dir, pid_file, command) = under_cmd("windows-limit", "");
+    let result = super::spawn_and_wait_until(
+        command,
+        "sleeper",
+        "",
+        |began| pid_file.exists() || began.elapsed() >= Duration::from_secs(30),
+        |_| Duration::from_secs(30),
+    );
+    let pid = ran(&pid_file);
+    let gone = ends_on_windows(pid);
+    if !gone {
+        end_on_windows(pid);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(matches!(result, Err(super::Failed::TimedOut)), "{result:?}");
+    assert!(gone, "grandchild {pid} still alive after the time-out");
+}
+
+#[cfg(windows)]
+#[test]
+fn on_windows_a_halt_stops_a_command_with_its_grandchild() {
+    let (dir, pid_file, command) = under_cmd("windows-halt", "");
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let _ = tx.send(run(command, "sleeper", Duration::from_secs(3600)));
+    });
+    let pid = ran(&pid_file);
+    halt(true);
+    let result = rx.recv_timeout(Duration::from_secs(5));
+    halt(false);
+    let gone = ends_on_windows(pid);
+    if !gone {
+        end_on_windows(pid);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        matches!(result, Ok(Err(super::Failed::Halted(_)))),
+        "{result:?}"
+    );
+    assert!(gone, "grandchild {pid} still alive after the halt");
+}
+
+#[cfg(windows)]
+#[test]
+fn on_windows_a_command_that_ends_by_itself_leaves_its_grandchild_running() {
+    let (dir, pid_file, command) = under_cmd("windows-left", "start \"\" /B ");
+    let result = super::run_quiet(command, "starter", Duration::from_secs(30));
+    let pid = ran(&pid_file);
+    let alive = prw_types::computer::Computer::alive(pid);
+    end_on_windows(pid);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(result.is_ok(), "{result:?}");
+    assert!(
+        alive,
+        "grandchild {pid} ended with the command that started it"
+    );
 }

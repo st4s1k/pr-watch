@@ -10,7 +10,6 @@ pub mod hoststart;
 pub mod launch;
 pub mod launchd;
 pub mod localpty;
-pub(crate) mod processtree;
 pub(crate) mod ptycommand;
 pub(crate) mod ptyread;
 pub(crate) mod ptywrite;

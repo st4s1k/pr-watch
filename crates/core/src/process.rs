@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::ffi::OsStr;
 use std::io::Read;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use wait_timeout::ChildExt;
 
+use crate::processtree::ProcessTree;
 use crate::reach::Reach;
 
 const SLICE: Duration = Duration::from_millis(100);
@@ -137,44 +138,72 @@ pub fn run_quiet(mut command: Command, name: &str, limit: Duration) -> Result<()
     }
 }
 
-pub fn wait_child(
-    mut child: std::process::Child,
-    name: &str,
-    limit: Duration,
-) -> Result<std::process::ExitStatus, Failed> {
+pub fn wait_child(child: Child, name: &str, limit: Duration) -> Result<ExitStatus, Failed> {
+    let mut spawned = Spawned::new(child);
     if is_halted() {
-        kill_group(&mut child);
+        spawned.stop();
         return Err(halted(name));
     }
     let began = Instant::now();
-    wait_for(
-        &mut child,
+    spawned.wait(
         name,
         || began.elapsed() >= limit,
         || limit.saturating_sub(began.elapsed()),
     )
 }
 
-fn wait_for(
-    child: &mut std::process::Child,
-    name: &str,
-    mut timed_out: impl FnMut() -> bool,
-    left: impl Fn() -> Duration,
-) -> Result<std::process::ExitStatus, Failed> {
-    loop {
-        match child.wait_timeout(left().min(SLICE)) {
-            Ok(Some(status)) => return Ok(status),
-            Ok(None) if is_halted() => {
-                kill_group(child);
-                return Err(halted(name));
+struct Spawned {
+    child: Child,
+    tree: Option<ProcessTree>,
+}
+
+impl Spawned {
+    fn new(child: Child) -> Self {
+        let tree = ProcessTree::follow(child.id());
+        Self { child, tree }
+    }
+
+    fn wait(
+        &mut self,
+        name: &str,
+        mut timed_out: impl FnMut() -> bool,
+        left: impl Fn() -> Duration,
+    ) -> Result<ExitStatus, Failed> {
+        loop {
+            match self.child.wait_timeout(left().min(SLICE)) {
+                Ok(Some(status)) => return Ok(status),
+                Ok(None) if is_halted() => {
+                    self.stop();
+                    return Err(halted(name));
+                }
+                Ok(None) if timed_out() => {
+                    self.stop();
+                    return Err(Failed::TimedOut);
+                }
+                Ok(None) => {}
+                Err(why) => {
+                    return Err(Failed::Said(format!("{name} cannot be waited for: {why}")))
+                }
             }
-            Ok(None) if timed_out() => {
-                kill_group(child);
-                return Err(Failed::TimedOut);
-            }
-            Ok(None) => {}
-            Err(why) => return Err(Failed::Said(format!("{name} cannot be waited for: {why}"))),
         }
+    }
+
+    fn end_group(&self) {
+        #[cfg(unix)]
+        if let Ok(pgid) = libc::pid_t::try_from(self.child.id()) {
+            if pgid > 0 {
+                unsafe {
+                    libc::kill(-pgid, libc::SIGKILL);
+                }
+            }
+        }
+        ProcessTree::terminate(self.tree.as_ref());
+    }
+
+    fn stop(&mut self) {
+        self.end_group();
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 }
 
@@ -228,25 +257,6 @@ fn finished(
     Err(Failed::Said(said(&err, &out)))
 }
 
-fn kill_pgid(pid: u32) {
-    #[cfg(unix)]
-    if let Ok(pgid) = libc::pid_t::try_from(pid) {
-        if pgid > 0 {
-            unsafe {
-                libc::kill(-pgid, libc::SIGKILL);
-            }
-        }
-    }
-    #[cfg(not(unix))]
-    let _ = pid;
-}
-
-fn kill_group(child: &mut std::process::Child) {
-    kill_pgid(child.id());
-    let _ = child.kill();
-    let _ = child.wait();
-}
-
 fn spawn_and_wait(
     command: Command,
     name: &str,
@@ -275,7 +285,7 @@ fn spawn_and_wait_until(
     let began = Instant::now();
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
-    let mut child = command
+    let child = command
         .stdin(if input.is_empty() {
             Stdio::null()
         } else {
@@ -288,18 +298,18 @@ fn spawn_and_wait_until(
             reach: Reach::Turned,
             why: format!("{name} cannot run: {why}"),
         })?;
-    let pid = child.id();
-    if let Some(mut stdin) = child.stdin.take() {
+    let mut spawned = Spawned::new(child);
+    if let Some(mut stdin) = spawned.child.stdin.take() {
         let input = input.to_string();
         thread::spawn(move || std::io::Write::write_all(&mut stdin, input.as_bytes()));
     }
-    let out = drain(child.stdout.take());
-    let err = drain(child.stderr.take());
-    let status = wait_for(&mut child, name, || timed_out(began), || remaining(began))?;
+    let out = drain(spawned.child.stdout.take());
+    let err = drain(spawned.child.stderr.take());
+    let status = spawned.wait(name, || timed_out(began), || remaining(began))?;
     let stdout = match out.recv_timeout(remaining(began)) {
         Ok(bytes) => bytes,
         Err(RecvTimeoutError::Timeout) => {
-            kill_pgid(pid);
+            spawned.end_group();
             return Err(Failed::TimedOut);
         }
         Err(RecvTimeoutError::Disconnected) => Vec::new(),
@@ -307,7 +317,7 @@ fn spawn_and_wait_until(
     let stderr = match err.recv_timeout(remaining(began)) {
         Ok(bytes) => bytes,
         Err(RecvTimeoutError::Timeout) => {
-            kill_pgid(pid);
+            spawned.end_group();
             return Err(Failed::TimedOut);
         }
         Err(RecvTimeoutError::Disconnected) => Vec::new(),

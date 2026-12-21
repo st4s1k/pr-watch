@@ -10,10 +10,10 @@ use prw_core::programs::{find, Fix, Programs, SignatureFault, SpawnedPty};
 use prw_core::session::Tool;
 use prw_core::ProgramsError;
 
-use crate::session::processtree::ProcessTree;
 use crate::session::ptycommand::PtyCommand;
 use crate::session::ptyread::PtyRead;
 use crate::session::ptywrite::PtyWrite;
+use prw_core::processtree::ProcessTree;
 
 const LOOK: Duration = Duration::from_secs(15);
 const INSTALL: Duration = Duration::from_mins(15);

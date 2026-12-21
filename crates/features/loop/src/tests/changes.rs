@@ -296,3 +296,60 @@ fn a_merge_with_no_event_still_says_closed_or_merged() {
 
     assert_eq!(said, ["closed or merged"]);
 }
+
+#[test]
+fn a_red_check_the_event_also_names_is_said_once_by_its_name() {
+    let report = one_pr(
+        Picture::default(),
+        Picture {
+            checks: red(&["unit"]),
+            ..Picture::default()
+        },
+    );
+    let event = news("red-check", "orders #1: a required check failed");
+
+    let said = told(&report, &event);
+    let lines = Changes::of(&report, &event)[0]["said"].clone();
+
+    assert_eq!(said, ["unit failed"]);
+    assert_eq!(lines[0], line("unit failed", true));
+}
+
+#[test]
+fn two_red_checks_the_event_also_names_are_said_by_their_names_only() {
+    let report = one_pr(
+        Picture::default(),
+        Picture {
+            checks: red(&["lint", "unit"]),
+            ..Picture::default()
+        },
+    );
+
+    let said = told(
+        &report,
+        &news("red-check", "orders #1: a required check failed"),
+    );
+
+    assert_eq!(said, ["lint failed", "unit failed"]);
+}
+
+#[test]
+fn a_red_check_with_no_named_row_keeps_the_event_words() {
+    let report = one_pr(
+        Picture::default(),
+        Picture {
+            checks: Checks {
+                failing: 1,
+                ..Checks::default()
+            },
+            ..Picture::default()
+        },
+    );
+
+    let said = told(
+        &report,
+        &news("red-check", "orders #1: a required check failed"),
+    );
+
+    assert_eq!(said, ["a required check failed"]);
+}

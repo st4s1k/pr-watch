@@ -22,6 +22,7 @@ impl TraceDay<'_> {
         let part = match line.name.as_str() {
             "session" => "stage",
             "wait" => "for",
+            "start" => "step",
             "hook" => "hook",
             _ => return line.name.clone(),
         };

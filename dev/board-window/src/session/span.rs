@@ -41,6 +41,10 @@ impl SessionSpan {
         tracing::info_span!("wait", "for" = "room", what = label)
     }
 
+    pub(super) fn start_step(step: &str) -> Span {
+        tracing::info_span!("start", step, picked = Empty)
+    }
+
     pub(super) fn ran(answer: &str, step: Step, (model, effort): (&str, &str), ram: u64) {
         let span = Span::current();
         span.record(

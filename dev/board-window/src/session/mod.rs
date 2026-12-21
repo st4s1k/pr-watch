@@ -1253,7 +1253,9 @@ impl<'a> Session<'a> {
                 }
             },
             |pools| {
-                let room = self.sources.room_on(pools);
+                let span = SessionSpan::start_step("room");
+                let room = span.in_scope(|| self.sources.room_on(pools));
+                span.record("picked", room.step.map_or("none", |step| step.label()));
                 room_why = room.why;
                 room.step
             },
@@ -1298,7 +1300,8 @@ impl<'a> Session<'a> {
             return false;
         }
         if !quota.checked || quota.rested[idx] {
-            quota.last = self.sources.read_quota(false);
+            quota.last =
+                SessionSpan::start_step("quota").in_scope(|| self.sources.read_quota(false));
             quota.checked = true;
             quota.rested[idx] = false;
         }

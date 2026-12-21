@@ -121,22 +121,9 @@ fn a_push_whose_outcome_is_not_kept_writes_nothing_to_readonly_db() {
     drop(prw_store::store::Store::open_app(&state_dir).unwrap());
     let mut readonly = prw_store::store::Store::open_read(&state_dir.db()).unwrap();
     let reg = prw_store::registry::Registry::default();
-    let ctx = prw_pr::engine::Ctx {
-        conn: &mut readonly,
-        state_dir: &state_dir,
-        reg: &reg,
-        now: NOW,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = prw_pr::engine::Ctx::at(&mut readonly, &reg, &state_dir, NOW);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
     Push::keep_outcome(&ctx, KEY, "pushed", "", "bbbb222".into());
     assert_eq!(PushOutcome::of(&readonly, KEY), None);
     drop(readonly);
@@ -202,22 +189,9 @@ fn a_pr_that_leaves_pushing_mid_push_still_cleans_up_after_push() {
         let mut conn = prw_store::store::open(&db_path).unwrap();
         let mut reg = prw_store::registry::Registry::default();
         prw_pr::register(&mut reg);
-        let mut ctx = prw_pr::engine::Ctx {
-            conn: &mut conn,
-            state_dir: &sd,
-            reg: &reg,
-            now: NOW,
-            settings: prw_core::config::Settings::of(&sd),
-            auto_work: prw_store::check::AutoWork {
-                fix: true,
-                push: true,
-            },
-            auto_branch: prw_store::check::AutoBranch {
-                rebase: false,
-                merge: false,
-            },
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = prw_pr::engine::Ctx::at(&mut conn, &reg, &sd, NOW);
+        ctx.auto_work.fix = true;
+        ctx.auto_work.push = true;
         PullRequest::load(&ctx, KEY)
             .unwrap()
             .enter(

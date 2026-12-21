@@ -122,3 +122,7 @@ impl FiveHourBuilder {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/fivehour.rs"]
+mod tests;

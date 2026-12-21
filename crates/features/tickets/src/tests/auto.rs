@@ -521,3 +521,14 @@ mod plan_by_itself {
 fn a_test_run_never_has_the_real_home_as_its_home() {
     testkit::RealHome::refuse_as_home();
 }
+
+#[test]
+fn a_ticket_that_builds_by_itself_says_the_clock_time_it_waits_since() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let since = clock::parse("2026-11-02T07:04:00Z").unwrap();
+    assert_eq!(
+        builds_by_itself(since),
+        "Builds by itself · waiting since 07:04"
+    );
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+}

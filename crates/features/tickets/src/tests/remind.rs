@@ -159,6 +159,20 @@ mod tables {
     }
 
     #[test]
+    fn a_reminded_stay_says_the_clock_time_it_was_reminded() {
+        std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+        let mut world = World::new("said");
+        world.keep("step", "PRJ-2", "over");
+        let at = clock::parse("2023-11-15T03:07:20Z").unwrap();
+        assert_eq!(world.run(at).len(), 1);
+        assert_eq!(
+            Remind::said(&world.conn, "step", "PRJ-2", SINCE),
+            "reminded 03:07"
+        );
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+    }
+
+    #[test]
     fn a_pr_moved_to_quiet_never_reminds() {
         let mut world = World::new("quiet");
         world.keep("pr", "orders#167", "held");

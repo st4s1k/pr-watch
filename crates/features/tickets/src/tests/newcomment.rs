@@ -1,5 +1,6 @@
 use prw_core::jira::ticket::Comment;
 use prw_core::ticketboard::{BatchItem, MockTicketBoard};
+use prw_store::chat::Chat;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::{self, Db};
@@ -124,4 +125,38 @@ fn follow_wires_batch_fetch_own_filter_press_and_left_ticket_clear() {
     }
     .follow(&reg, &mut conn);
     assert_eq!(NewComment::of(&conn, DONE).state(), Some(NewComment::Seen));
+}
+
+#[test]
+fn a_comment_put_into_the_chat_says_the_clock_time_it_was_written() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let (mut conn, reg) = db();
+    let machine = NewComment::of(&conn, KEY);
+    NewComment::send(
+        machine.advance(CommentEvent::Comment, Who::Check),
+        &reg,
+        &mut conn,
+        T0,
+    )
+    .unwrap();
+    let written = clock::parse("2025-11-02T09:05:00Z").unwrap();
+    NewComment::put(
+        &conn,
+        KEPT,
+        KEY,
+        &json!({"id": "12", "who": "Ana Lopes", "at": written, "text": "Please check",
+            "url": "https://j.test/browse/PRJ-2?focusedCommentId=12"}),
+    );
+    let chat = Chat::open_record(&mut conn, &json!({"key": KEY}), T1).unwrap();
+    CommentSeen {
+        reg: &reg,
+        key: KEY,
+        now: T1,
+    }
+    .into_chat(&mut conn, &chat.id);
+    assert_eq!(
+        Chat::newest(&conn, &chat.id, "say").unwrap()["text"],
+        "Ana Lopes commented on PRJ-2 at 09:05: Please check https://j.test/browse/PRJ-2?focusedCommentId=12"
+    );
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
 }

@@ -132,3 +132,34 @@ fn a_posted_reply_tells_the_clock_time_it_went() {
     assert!(hours.parse::<u8>().unwrap() < 24, "{at}");
     assert!(minutes.parse::<u8>().unwrap() < 60, "{at}");
 }
+
+#[test]
+fn a_posted_reply_and_push_note_say_the_clock_time_they_went() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let went = clock::parse("2026-11-02T06:03:00Z").unwrap();
+    let snap = WaitingSnap {
+        post_every_reply: false,
+        staged_fixes: false,
+        open_threads: Vec::new(),
+        said: HashMap::new(),
+        replies: vec![WaitingReply {
+            thread: "t-1".into(),
+            state: Say::Posted,
+            since: went,
+        }],
+        has_staged: false,
+        push_note: Some((Say::Posted, went + 60)),
+    };
+    assert_eq!(
+        WaitingRule::tally(&snap).posted_at.as_deref(),
+        Some("06:03")
+    );
+    assert_eq!(
+        WaitingRule::lines(&snap),
+        vec![
+            "reply in t-1: posted 06:03".to_string(),
+            "push note: posted 06:04".to_string()
+        ]
+    );
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+}

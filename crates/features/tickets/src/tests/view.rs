@@ -1164,3 +1164,14 @@ fn the_answer_has_no_points_flag_and_a_row_keeps_its_points() {
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir_path);
 }
+
+#[test]
+fn the_last_read_line_tells_the_clock_time_of_each_read() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let read = json!({"at": "2026-11-02T08:05:00Z", "failedAt": "2026-11-02T09:07:00Z"});
+    assert_eq!(
+        last_read(&read, true),
+        "Jira did not answer 09:07 · as of 08:05"
+    );
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+}

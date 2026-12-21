@@ -28,6 +28,8 @@ pub(super) const FOLDERS: [&str; 14] = [
     "test",
 ];
 
+const MAX_RULE_BYTES: u64 = 4600;
+
 pub struct Folders;
 
 impl Folders {
@@ -271,6 +273,142 @@ impl Folders {
                 s.say(format!("-> {}", mine.display()));
             }
         }
+    }
+
+    pub fn user_rules(s: &mut Setup) {
+        let home = Setup::home();
+        let queue = DevHome::mac_for(&home).join("queue");
+        println!("User rules, {}", home.join(".claude").display());
+        for line in Self::user_rules_at(&s.t, &home, &queue) {
+            s.say(line);
+        }
+    }
+
+    pub(crate) fn user_rules_at(tools: &Path, home: &Path, queue: &Path) -> Vec<String> {
+        let mut lines = Vec::new();
+        let claude = home.join(".claude");
+        let rules_target = queue.join("user-rules");
+        Self::link_entry(
+            "rules",
+            &claude.join("rules"),
+            &rules_target,
+            false,
+            &mut lines,
+        );
+        Self::link_entry(
+            "CLAUDE.md",
+            &claude.join("CLAUDE.md"),
+            &queue.join("user-claude.md"),
+            true,
+            &mut lines,
+        );
+        Self::check_user_rules(tools, &rules_target, &mut lines);
+        lines
+    }
+
+    fn link_entry(
+        label: &str,
+        link: &Path,
+        target: &Path,
+        replace_if_same: bool,
+        lines: &mut Vec<String>,
+    ) {
+        if link.is_symlink() && fs::read_link(link).is_ok_and(|to| to == target) {
+            lines.push(format!("{label}: -> {}", target.display()));
+            return;
+        }
+        if link.symlink_metadata().is_ok() && !link.is_symlink() {
+            let same = replace_if_same
+                && matches!(
+                    (fs::read(link), fs::read(target)),
+                    (Ok(local), Ok(shared)) if local == shared
+                );
+            if !same {
+                let why = if replace_if_same {
+                    format!("differs from {}", target.display())
+                } else {
+                    "is a folder of its own".to_string()
+                };
+                lines.push(format!("{label}: {} {why}: left as it is", link.display()));
+                return;
+            }
+            if fs::remove_file(link).is_err() {
+                lines.push(format!(
+                    "{label}: {} could not be replaced: left as it is",
+                    link.display()
+                ));
+                return;
+            }
+        } else {
+            let _ = fs::create_dir_all(link.parent().unwrap_or(link));
+            let _ = fs::remove_file(link);
+        }
+        match symlink(target, link) {
+            Ok(()) => lines.push(format!("{label}: -> {}", target.display())),
+            Err(why) => lines.push(format!("{label}: not linked: {why}")),
+        }
+    }
+
+    fn check_user_rules(tools: &Path, rules_dir: &Path, lines: &mut Vec<String>) {
+        let Ok(entries) = fs::read_dir(rules_dir) else {
+            return;
+        };
+        let mut files: Vec<PathBuf> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_file() && p.extension().is_some_and(|e| e == "md"))
+            .collect();
+        files.sort();
+        let memory = tools.join("memory");
+        for path in files {
+            let name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            if let Ok(meta) = fs::metadata(&path) {
+                if meta.len() > MAX_RULE_BYTES {
+                    lines.push(format!(
+                        "rule {name}: {} bytes (over {MAX_RULE_BYTES})",
+                        meta.len()
+                    ));
+                }
+            }
+            if let Ok(text) = fs::read_to_string(&path) {
+                for note in Self::rule_sources(&text) {
+                    if !memory.join(format!("{note}.md")).is_file() {
+                        lines.push(format!("rule {name}: missing note dev/memory/{note}.md"));
+                    }
+                }
+            }
+        }
+    }
+
+    fn rule_sources(text: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        for line in text.lines() {
+            let Some(rest) = line.trim().strip_prefix("Sources:") else {
+                continue;
+            };
+            let rest = rest.trim();
+            let rest = rest.strip_prefix("dev/memory:").unwrap_or(rest);
+            let mut flat = String::with_capacity(rest.len());
+            let mut depth: u32 = 0;
+            for ch in rest.chars() {
+                match ch {
+                    '(' => depth += 1,
+                    ')' => depth = depth.saturating_sub(1),
+                    _ if depth == 0 => flat.push(ch),
+                    _ => {}
+                }
+            }
+            for part in flat.split(',') {
+                let name = part.trim().trim_end_matches(".md");
+                if !name.is_empty() {
+                    out.push(name.to_string());
+                }
+            }
+        }
+        out
     }
 }
 

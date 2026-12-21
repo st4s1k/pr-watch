@@ -290,7 +290,17 @@ fn a_wrong_part_prints_the_parts_and_exits_2() {
     assert_eq!(out.status.code(), Some(2), "{}", said(&out));
     let text = said(&out);
     for part in [
-        "work", "state", "agent", "board", "hooks", "memory", "githooks", "rust", "sonar", "macos",
+        "work",
+        "state",
+        "agent",
+        "board",
+        "hooks",
+        "memory",
+        "user-rules",
+        "githooks",
+        "rust",
+        "sonar",
+        "macos",
         "check",
     ] {
         assert!(

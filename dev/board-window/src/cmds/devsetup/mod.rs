@@ -23,7 +23,7 @@ use ticketboard::TicketBoard;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const PARTS: [(&str, &str); 13] = [
+const PARTS: [(&str, &str); 14] = [
     ("work", "the work folders, together in pr-watch-work.noindex beside the clone (Spotlight skips a name ending in .noindex), pr-watch-work a link to it (PR_WATCH_WORK names another place), each a worktree of this clone at origin/main; and ~/.pr-watch-dev/queue, the worktree of the branch queue"),
     ("builds", "the builds volume prw-work at /Volumes/prw-work (an APFS volume made once by hand): its fsevents log and Spotlight off, the work root pr-watch-work.noindex on it with its compiler config and the lane folders made anew, pr-watch-work a link to it once no runner builds in the old main-disk folder, that folder emptied into it as its builds end, then a link too; the marks of the old builds image removed from state"),
     ("state", "the local files (state, sessions, topics, queue, mockups, usage, shots) moved once from dev/ to ~/.pr-watch-dev, while the runners are stopped; ~/.pr-watch-dev/state/ given the defaults in dev/defaults/ (gate.json, sessions.json) where it has none; a Mac whose runner never ran also gets STOPPED, its runner waits for Start on the dev board"),
@@ -32,6 +32,7 @@ const PARTS: [(&str, &str); 13] = [
     ("hooks", "the dev session's hooks in the clone's .claude/settings.local.json: the usage gate, the guard, the topic check, the session size reminder, the chat's room, the open topics, the settle mod, the open-choice check, and the runner's commands allowed"),
     ("ticketboard", "the ticket board (dev/ticketboard): its program built with cargo (crates/ticketboard) and linked as ~/.local/bin/ticketboard, ~/.claude/skills/ticketboard a link to its plugin folder, the ticket-tools marketplace pointed at dev/ticketboard, and PR Watch's tickets_dir moved to the board's own config (~/.config/ticketboard/config.json)"),
     ("memory", "Claude Code memory notes for this clone: linked to dev/memory"),
+    ("user-rules", "Claude Code global rules (~/.claude/rules) and ~/.claude/CLAUDE.md: linked to ~/.pr-watch-dev/queue/user-rules and user-claude.md, with size and source-note checks"),
     ("githooks", "core.hooksPath at ~/.pr-watch-dev/state/git-hooks, for every worktree: links to dev-git-hook (pre-commit, commit-msg, pre-push, post-merge)"),
     ("rust", "Rust (rustup, the minimal profile, both Mac targets), the pinned cargo-nextest and cargo-sweep"),
     ("sonar", "SonarQube for the releases' scan: the sonar CLI linked in ~/.local/bin, host.docker.internal in /etc/hosts, Docker, the server at localhost:9000 and the CLI's login; it prints what is missing and runs no sudo and no login"),
@@ -214,6 +215,7 @@ impl Setup {
                 "hooks" => SessionHooks::ensure(&mut s),
                 "ticketboard" => TicketBoard::ensure(&mut s),
                 "memory" => Folders::memory(&mut s),
+                "user-rules" => Folders::user_rules(&mut s),
                 "githooks" => BoardTools::githooks(&mut s),
                 "rust" => Machine::rust(&mut s),
                 "sonar" => Machine::sonar(&mut s),

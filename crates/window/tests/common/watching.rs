@@ -215,6 +215,16 @@ pub struct Seen {
     pub held_opens: Vec<Sender<Answer<String>>>,
 }
 
+pub fn posted(seen: &Arc<Mutex<Seen>>, path: &str) -> Vec<serde_json::Value> {
+    seen.lock()
+        .unwrap()
+        .tool_posts
+        .iter()
+        .filter(|(at, _)| at == path)
+        .map(|(_, body)| body.clone())
+        .collect()
+}
+
 struct Queue<T> {
     next: VecDeque<Answer<T>>,
     last: Answer<T>,

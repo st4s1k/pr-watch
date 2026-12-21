@@ -1,9 +1,10 @@
 use crate::common;
+use common::label_shown;
 
 use crate::common::Told;
 #[cfg(feature = "plus")]
 use common::watching::window_sized;
-use common::watching::{window, Seen, Watching, CHAT_WORLD};
+use common::watching::{posted, window, Seen, Watching, CHAT_WORLD};
 use eframe::egui;
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
@@ -20,20 +21,6 @@ fn chat_window(name: &str, prw: Watching) -> Harness<'static, App> {
     harness.state_mut().open_chat(ChatUse::clean());
     harness.run_steps(10);
     harness
-}
-
-fn posted(seen: &Arc<Mutex<Seen>>, path: &str) -> Vec<Value> {
-    seen.lock()
-        .unwrap()
-        .tool_posts
-        .iter()
-        .filter(|(at, _)| at == path)
-        .map(|(_, body)| body.clone())
-        .collect()
-}
-
-fn shown(harness: &Harness<'static, App>, label: &str) -> bool {
-    harness.query_all_by_label(label).next().is_some()
 }
 
 fn thread(change: impl FnOnce(&mut Value)) -> Told {
@@ -55,7 +42,10 @@ fn opening_the_chat_asks_prw_for_it_and_draws_its_thread() {
     harness
         .get_by_label("We agreed the void should close the payment check. Make a ticket for it.");
     harness.get_by_label("Changed: type");
-    assert!(shown(&harness, "Chat"), "the pane's head says which chat");
+    assert!(
+        label_shown(&harness, "Chat"),
+        "the pane's head says which chat"
+    );
 }
 
 fn disabled(harness: &Harness<'static, App>, label: &str) -> bool {
@@ -219,7 +209,7 @@ fn a_held_send_shows_the_message_as_sending_and_empties_the_box() {
         body: json!({"ok": true, "messages": [{"n": 90}]}),
     };
     answer_held(&mut harness, &seen, told);
-    assert!(!shown(&harness, "Sending\u{2026}"));
+    assert!(!label_shown(&harness, "Sending\u{2026}"));
     harness.get_by_label("Is it a Task?");
 }
 
@@ -234,7 +224,7 @@ fn a_held_send_that_fails_puts_the_words_back_and_says_why() {
     answer_held(&mut harness, &seen, told);
     assert_eq!(typed(&harness), "Hello");
     harness.get_by_label("Its session could not start.");
-    assert!(!shown(&harness, "Sending\u{2026}"));
+    assert!(!label_shown(&harness, "Sending\u{2026}"));
 }
 
 #[test]
@@ -294,7 +284,7 @@ fn a_chat_is_read_to_its_end_told_to_prw_once_and_a_message_you_missed_gets_the_
         "not again for the same number"
     );
     assert!(
-        !shown(&harness, "New"),
+        !label_shown(&harness, "New"),
         "everything was seen when it opened"
     );
 
@@ -343,14 +333,14 @@ fn stop_says_stopping_until_the_answer_and_is_sent_once() {
     let mut harness = chat_window("chat-stopping.json", prw);
     harness.get_by_label("Stop").click();
     harness.run_steps(2);
-    assert!(shown(&harness, "Stopping\u{2026}"));
+    assert!(label_shown(&harness, "Stopping\u{2026}"));
     assert!(disabled(&harness, "Stopping\u{2026}"));
-    assert!(!shown(&harness, "Stop"));
+    assert!(!label_shown(&harness, "Stop"));
     harness.get_by_label("Stopping\u{2026}").click();
     harness.run_steps(2);
     assert_eq!(posted(&seen, "/api/chat/stop").len(), 1);
     answer_held(&mut harness, &seen, Watching::tool_done("/api/chat/stop"));
-    assert!(shown(&harness, "Stop"));
+    assert!(label_shown(&harness, "Stop"));
     assert!(!disabled(&harness, "Stop"));
 }
 
@@ -364,7 +354,7 @@ fn a_refused_stop_brings_the_button_back_with_its_reason() {
     let mut harness = chat_window("chat-stop-refused.json", prw);
     harness.get_by_label("Stop").click();
     harness.run_steps(2);
-    assert!(shown(&harness, "Stopping\u{2026}"));
+    assert!(label_shown(&harness, "Stopping\u{2026}"));
     let refused = Told {
         ok: false,
         body: json!({"message": "Its session did not stop."}),
@@ -394,7 +384,7 @@ fn a_thread_with_no_draft_reads_none_and_shows_no_row() {
         .filter(|path| path.starts_with("/api/newticket/draft"))
         .count();
     assert_eq!(draft_reads, 0, "a chat with no draft has none to read");
-    assert!(!shown(&harness, "Create it"));
+    assert!(!label_shown(&harness, "Create it"));
 }
 
 #[test]
@@ -532,7 +522,7 @@ fn every_ticket_has_chat_on_its_row_and_it_says_when_prw_read_new_words() {
         "the chats of the listed tickets are read while My tickets shows"
     );
     assert!(
-        shown(&harness, "Chat about API-40"),
+        label_shown(&harness, "Chat about API-40"),
         "a ticket with no new words has a plain Chat"
     );
     harness
@@ -555,7 +545,7 @@ fn every_ticket_has_chat_on_its_row_and_it_says_when_prw_read_new_words() {
             .is_some_and(|using| using.title == "Chat \u{b7} API-31"),
         "the chat opened is the ticket's own"
     );
-    assert!(shown(&harness, "Chat \u{b7} API-31"));
+    assert!(label_shown(&harness, "Chat \u{b7} API-31"));
 }
 
 #[test]
@@ -639,7 +629,7 @@ fn a_card_that_asks_for_a_ticket_opens_the_new_ticket_chat_or_dismisses_it() {
     harness.run_steps(8);
     assert_eq!(posted(&seen, "/api/newticket/needed/open").len(), 1);
     assert!(
-        shown(&harness, "That ask is gone."),
+        label_shown(&harness, "That ask is gone."),
         "the refusal shows under the chat"
     );
     assert_eq!(new_tickets(&harness), 0, "a refusal opens no tab");
@@ -718,7 +708,7 @@ fn the_ticket_a_session_asked_for_opens_its_chat_in_the_chat_pane() {
         calls.lock().unwrap()
     );
     assert!(harness.state().on_screen(Pane::Chat));
-    assert!(shown(&harness, "New ticket"));
+    assert!(label_shown(&harness, "New ticket"));
 }
 
 #[test]
@@ -853,11 +843,11 @@ fn a_long_chat_opens_at_its_last_message_and_follows_a_new_one() {
         "it opens at its last message"
     );
     assert!(
-        !shown(&harness, "Line 0"),
+        !label_shown(&harness, "Line 0"),
         "and draws only the messages in view"
     );
     let mut steps = 0;
-    while !shown(&harness, "Line 60") && steps < 100 {
+    while !label_shown(&harness, "Line 60") && steps < 100 {
         harness.step();
         steps += 1;
     }
@@ -915,13 +905,13 @@ fn clear_button_asks_first_and_only_clears_on_confirm() {
     harness.get_by_label("Clear this chat").click();
     harness.run_steps(4);
     assert_eq!(posted(&seen, "/api/chat/clear"), [] as [Value; 0]);
-    assert!(shown(&harness, CLEAR_TITLE));
-    assert!(shown(&harness, CLEAR_SUB));
+    assert!(label_shown(&harness, CLEAR_TITLE));
+    assert!(label_shown(&harness, CLEAR_SUB));
 
     harness.get_by_label("Cancel").click();
     harness.run_steps(4);
     assert_eq!(posted(&seen, "/api/chat/clear"), [] as [Value; 0]);
-    assert!(!shown(&harness, CLEAR_TITLE));
+    assert!(!label_shown(&harness, CLEAR_TITLE));
     assert_eq!(
         harness.state().state.chats.current().unwrap().id.as_deref(),
         Some("ab12cd34")
@@ -929,7 +919,7 @@ fn clear_button_asks_first_and_only_clears_on_confirm() {
 
     harness.get_by_label("Clear this chat").click();
     harness.run_steps(4);
-    assert!(shown(&harness, CLEAR_TITLE));
+    assert!(label_shown(&harness, CLEAR_TITLE));
     harness.get_by_label(CLEAR_YES).click();
     harness.run_steps(8);
     assert_eq!(
@@ -968,23 +958,23 @@ fn live_turn_activity_shows_collapsed_summary_with_stop_and_expands_on_click() {
         stop_rect.left() > fold_rect.right(),
         "Stop ({stop_rect:?}) stays right-aligned beside summary ({fold_rect:?})"
     );
-    assert!(shown(&harness, "Running git grep \"notify\" crates/"));
-    assert!(!shown(&harness, "Ran 2 commands"));
+    assert!(label_shown(&harness, "Running git grep \"notify\" crates/"));
+    assert!(!label_shown(&harness, "Ran 2 commands"));
 
     harness.get_by_label(summary).click();
     harness.run_steps(4);
-    assert!(shown(
+    assert!(label_shown(
         &harness,
         "Thought 12s \u{2014} Checking runtime callers of the title setting."
     ));
-    assert!(shown(&harness, "Ran 2 commands"));
-    assert!(shown(&harness, "1 failed"));
-    assert!(shown(&harness, "rg \"title\" crates/"));
-    assert!(shown(&harness, "failed"));
-    assert!(shown(&harness, "Read 2 files:"));
-    assert!(shown(&harness, "window.rs"));
-    assert!(shown(&harness, "table.rs"));
-    assert!(shown(&harness, "Running git grep \"notify\" crates/"));
+    assert!(label_shown(&harness, "Ran 2 commands"));
+    assert!(label_shown(&harness, "1 failed"));
+    assert!(label_shown(&harness, "rg \"title\" crates/"));
+    assert!(label_shown(&harness, "failed"));
+    assert!(label_shown(&harness, "Read 2 files:"));
+    assert!(label_shown(&harness, "window.rs"));
+    assert!(label_shown(&harness, "table.rs"));
+    assert!(label_shown(&harness, "Running git grep \"notify\" crates/"));
 
     harness.get_by_label("Stop").click();
     harness.run_steps(6);
@@ -1041,19 +1031,19 @@ fn completed_reply_shows_done_fold_above_bubble_and_toggles_trace_on_click() {
         fold_rect.bottom() <= reply_rect.top() + 1.0,
         "done fold ({fold_rect:?}) sits above the reply bubble ({reply_rect:?})"
     );
-    assert!(!shown(&harness, "Stop"));
-    assert!(!shown(&harness, "Ran 1 command"));
+    assert!(!label_shown(&harness, "Stop"));
+    assert!(!label_shown(&harness, "Ran 1 command"));
 
     harness.get_by_label(summary).click();
     harness.run_steps(4);
-    assert!(shown(
+    assert!(label_shown(
         &harness,
         "Thought 16s \u{2014} Verified window.rs hardcodes the app name."
     ));
-    assert!(shown(&harness, "Ran 1 command"));
-    assert!(shown(&harness, "window.rs"));
+    assert!(label_shown(&harness, "Ran 1 command"));
+    assert!(label_shown(&harness, "window.rs"));
 
     harness.get_by_label(summary).click();
     harness.run_steps(4);
-    assert!(!shown(&harness, "Ran 1 command"));
+    assert!(!label_shown(&harness, "Ran 1 command"));
 }

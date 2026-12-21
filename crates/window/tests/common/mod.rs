@@ -179,6 +179,18 @@ pub fn wheel_until(harness: &mut Harness<'static, App>, at: egui::Pos2, label: &
     panic!("{label} never came into view under {at:?}");
 }
 
+pub fn label_shown(harness: &Harness<'static, App>, label: &str) -> bool {
+    harness.query_all_by_label(label).next().is_some()
+}
+
+pub fn pane_shown(harness: &Harness<'static, App>, pane: Pane) -> bool {
+    harness.state().on_screen(pane)
+}
+
+pub fn tabs(harness: &Harness<'static, App>) -> usize {
+    harness.state().state.chats.tabs.len()
+}
+
 pub fn scrolled_click(harness: &mut Harness<'static, App>, label: &str) {
     harness.get_by_label(label).scroll_to_me();
     harness.run_steps(3);

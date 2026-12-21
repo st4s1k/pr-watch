@@ -1,7 +1,8 @@
 use crate::common;
+use common::label_shown;
 
 use crate::common::Told;
-use common::watching::{window, Seen, Watching};
+use common::watching::{posted, window, Seen, Watching};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
@@ -38,20 +39,6 @@ fn widgets(name: &str, answers: Vec<Told>) -> (Harness<'static, App>, Arc<Mutex<
     (harness, seen)
 }
 
-fn posted(seen: &Arc<Mutex<Seen>>, path: &str) -> Vec<Value> {
-    seen.lock()
-        .unwrap()
-        .tool_posts
-        .iter()
-        .filter(|(at, _)| at == path)
-        .map(|(_, body)| body.clone())
-        .collect()
-}
-
-fn shown(harness: &Harness<'static, App>, label: &str) -> bool {
-    harness.query_all_by_label(label).next().is_some()
-}
-
 fn the_box_is_empty(harness: &Harness<'static, App>) -> bool {
     harness
         .state()
@@ -69,14 +56,14 @@ fn press(harness: &mut Harness<'static, App>, label: &str) {
 #[test]
 fn chat_about_this_closes_only_its_widget_and_puts_nothing_in_the_box() {
     let (mut harness, seen) = widgets("chat-widget-chat-about.json", vec![]);
-    assert!(shown(&harness, "Rename orders #186?"));
+    assert!(label_shown(&harness, "Rename orders #186?"));
     press(&mut harness, "Chat about this");
     assert_eq!(
         posted(&seen, "/api/chat/widget/close"),
         vec![json!({"id": "ab12cd34", "n": 2})]
     );
-    assert!(!shown(&harness, "Rename orders #186?"));
-    assert!(shown(&harness, "Auto-fix is on for orders #186."));
+    assert!(!label_shown(&harness, "Rename orders #186?"));
+    assert!(label_shown(&harness, "Auto-fix is on for orders #186."));
     assert!(the_box_is_empty(&harness));
 }
 
@@ -88,8 +75,8 @@ fn dismiss_closes_only_its_widget_and_puts_nothing_in_the_box() {
         posted(&seen, "/api/chat/widget/close"),
         vec![json!({"id": "ab12cd34", "n": 3})]
     );
-    assert!(!shown(&harness, "Auto-fix is on for orders #186."));
-    assert!(shown(&harness, "Rename orders #186?"));
+    assert!(!label_shown(&harness, "Auto-fix is on for orders #186."));
+    assert!(label_shown(&harness, "Rename orders #186?"));
     assert!(the_box_is_empty(&harness));
 }
 
@@ -185,10 +172,10 @@ fn a_data_update_changes_the_widget_shown_in_place() {
             );
     });
     let (mut harness, _) = widgets("chat-widget-update.json", vec![world(|_| {}), later]);
-    assert!(shown(&harness, "Auto-fix is on for orders #186."));
+    assert!(label_shown(&harness, "Auto-fix is on for orders #186."));
     press(&mut harness, "Post the note");
-    assert!(shown(&harness, "Auto-fix is off for orders #186."));
-    assert!(!shown(&harness, "Auto-fix is on for orders #186."));
+    assert!(label_shown(&harness, "Auto-fix is off for orders #186."));
+    assert!(!label_shown(&harness, "Auto-fix is on for orders #186."));
 }
 
 #[test]
@@ -204,7 +191,10 @@ fn a_press_reads_as_your_bubble_with_its_label() {
         .query_all_by_label("Post the note")
         .find(|node| node.accesskit_node().role() != Role::Button);
     assert!(label.is_some(), "the press reads as a bubble");
-    assert!(!shown(&harness, "action"), "no card label for a press");
+    assert!(
+        !label_shown(&harness, "action"),
+        "no card label for a press"
+    );
 }
 
 fn kind(node: &Node) -> &'static str {

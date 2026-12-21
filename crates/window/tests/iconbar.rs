@@ -1,4 +1,5 @@
 use crate::common;
+use common::pane_shown;
 
 use common::watching::{fresh, window, window_on, Watching};
 use eframe::egui::{epaint::Shape, pos2, vec2, Pos2, Rect};
@@ -49,10 +50,6 @@ fn assert_repos_is_first_on_the_right(harness: &Harness<'static, App>) {
     );
 }
 
-fn shown(harness: &Harness<'static, App>, pane: Pane) -> bool {
-    harness.state().on_screen(pane)
-}
-
 fn press(harness: &mut Harness<'static, App>, name: &str) {
     harness
         .query_all_by_label_contains(name)
@@ -81,12 +78,12 @@ fn my_prs_brings_its_view_back_when_an_overlay_is_shown() {
     let mut harness = open();
     harness.state_mut().focus_pane(Pane::Settings);
     harness.run_steps(4);
-    assert!(shown(&harness, Pane::Settings));
-    assert!(shown(&harness, Pane::List));
+    assert!(pane_shown(&harness, Pane::Settings));
+    assert!(pane_shown(&harness, Pane::List));
     harness.state_mut().close_pane(Pane::Settings);
     harness.run_steps(4);
     press(&mut harness, "My PRs");
-    assert!(shown(&harness, Pane::List));
+    assert!(pane_shown(&harness, Pane::List));
 }
 
 #[test]
@@ -96,7 +93,7 @@ fn the_sidebar_keeps_the_repos_list_whatever_the_icon_bar_opens() {
     harness.get_by_label("All repos");
     press(&mut harness, "PR reviews");
     harness.get_by_label("All repos");
-    assert!(!shown(&harness, Pane::Queue));
+    assert!(!pane_shown(&harness, Pane::Queue));
 }
 
 #[test]
@@ -116,9 +113,9 @@ fn activity_and_errors_buttons_sit_in_the_left_bottom_icon_bar() {
             .unwrap_or_else(|| panic!("the icon bar's {name} button"));
         assert!(node.rect().left() < 40.0);
     }
-    assert!(!shown(&harness, Pane::Activity));
+    assert!(!pane_shown(&harness, Pane::Activity));
     press(&mut harness, "Activity");
-    assert!(shown(&harness, Pane::Activity));
+    assert!(pane_shown(&harness, Pane::Activity));
 }
 
 #[cfg(feature = "plus")]
@@ -150,53 +147,53 @@ fn pr_reviews_is_first_then_my_prs_and_left_bottom_tools_sit_at_the_bottom() {
 #[test]
 fn left_icon_click_switches_main_view_with_no_tab_strip() {
     let mut harness = open();
-    assert!(shown(&harness, Pane::List));
-    assert!(!shown(&harness, Pane::Reviews));
+    assert!(pane_shown(&harness, Pane::List));
+    assert!(!pane_shown(&harness, Pane::Reviews));
     assert!(heading(&harness, "My PRs"), "the view's own heading");
     assert!(!heading(&harness, "PR reviews"));
 
     press(&mut harness, "PR reviews");
-    assert!(shown(&harness, Pane::Reviews));
-    assert!(!shown(&harness, Pane::List));
+    assert!(pane_shown(&harness, Pane::Reviews));
+    assert!(!pane_shown(&harness, Pane::List));
     assert!(heading(&harness, "PR reviews"), "the view's own heading");
 
     press(&mut harness, "My PRs");
-    assert!(shown(&harness, Pane::List));
-    assert!(!shown(&harness, Pane::Reviews));
+    assert!(pane_shown(&harness, Pane::List));
+    assert!(!pane_shown(&harness, Pane::Reviews));
 }
 
 #[test]
 fn right_icon_click_hides_and_shows_side_panel() {
     let mut harness = open();
-    assert!(!shown(&harness, Pane::Detail));
+    assert!(!pane_shown(&harness, Pane::Detail));
 
     press(&mut harness, "Detail");
-    assert!(shown(&harness, Pane::Detail));
+    assert!(pane_shown(&harness, Pane::Detail));
 
     press(&mut harness, "Detail");
-    assert!(!shown(&harness, Pane::Detail));
+    assert!(!pane_shown(&harness, Pane::Detail));
 
     press(&mut harness, "Detail");
-    assert!(shown(&harness, Pane::Detail));
+    assert!(pane_shown(&harness, Pane::Detail));
 
     press(&mut harness, "Review queue");
-    assert!(shown(&harness, Pane::Queue));
-    assert!(!shown(&harness, Pane::Detail));
+    assert!(pane_shown(&harness, Pane::Queue));
+    assert!(!pane_shown(&harness, Pane::Detail));
 }
 
 #[test]
 fn second_repos_click_hides_and_third_shows_sidebar() {
     let mut harness = open();
     press(&mut harness, "Repos");
-    assert!(shown(&harness, Pane::Sidebar));
+    assert!(pane_shown(&harness, Pane::Sidebar));
     harness.get_by_label("All repos");
 
     press(&mut harness, "Repos");
-    assert!(!shown(&harness, Pane::Sidebar));
+    assert!(!pane_shown(&harness, Pane::Sidebar));
     assert!(harness.query_by_label("All repos").is_none());
 
     press(&mut harness, "Repos");
-    assert!(shown(&harness, Pane::Sidebar));
+    assert!(pane_shown(&harness, Pane::Sidebar));
     harness.get_by_label("All repos");
 }
 
@@ -209,26 +206,26 @@ fn a_fresh_layout_draws_repos_first_in_the_right_icon_bar() {
 fn a_saved_layout_keeps_repos_in_the_left_icon_bar() {
     let harness = open_saved(SAVED_WITH_REPOS_ON_THE_LEFT);
     assert!(button_rect(&harness, "Repos").left() < 40.0);
-    assert!(shown(&harness, Pane::Sidebar));
+    assert!(pane_shown(&harness, Pane::Sidebar));
 }
 
 #[test]
 fn repos_swaps_the_views_panel_out_and_detail_swaps_it_back() {
     let mut harness = open();
-    assert!(!shown(&harness, Pane::Detail));
-    assert!(!shown(&harness, Pane::Sidebar));
+    assert!(!pane_shown(&harness, Pane::Detail));
+    assert!(!pane_shown(&harness, Pane::Sidebar));
     assert!(harness.query_by_label("All repos").is_none());
 
     press(&mut harness, "Detail");
-    assert!(shown(&harness, Pane::Detail));
+    assert!(pane_shown(&harness, Pane::Detail));
 
     press(&mut harness, "Repos");
-    assert!(shown(&harness, Pane::Sidebar));
-    assert!(!shown(&harness, Pane::Detail));
+    assert!(pane_shown(&harness, Pane::Sidebar));
+    assert!(!pane_shown(&harness, Pane::Detail));
 
     press(&mut harness, "Detail");
-    assert!(shown(&harness, Pane::Detail));
-    assert!(!shown(&harness, Pane::Sidebar));
+    assert!(pane_shown(&harness, Pane::Detail));
+    assert!(!pane_shown(&harness, Pane::Sidebar));
 }
 
 #[test]
@@ -240,7 +237,7 @@ fn reset_layout_moves_repos_back_to_the_right_icon_bar() {
         harness.state_mut().menu_action(MenuAction::ResetLayout);
         harness.run_steps(4);
         assert_repos_is_first_on_the_right(&harness);
-        assert!(!shown(&harness, Pane::Sidebar), "{slot:?}");
+        assert!(!pane_shown(&harness, Pane::Sidebar), "{slot:?}");
     }
 }
 
@@ -442,7 +439,7 @@ fn a_moved_tool_opens_its_panel_on_its_new_side() {
         .pane_rect(Pane::Sessions)
         .expect("Sessions is open");
     assert!(sessions.center().x > 700.0, "Sessions opens on the right");
-    assert!(!shown(&harness, Pane::Detail), "one panel to a place");
+    assert!(!pane_shown(&harness, Pane::Detail), "one panel to a place");
 }
 
 #[test]
@@ -458,7 +455,7 @@ fn a_tool_button_released_outside_the_icon_bars_stays_where_it_was() {
         harness.state().frame.slot_of(Tool::Sessions),
         Some(Slot::LeftBottom)
     );
-    assert!(!shown(&harness, Pane::Sessions));
+    assert!(!pane_shown(&harness, Pane::Sessions));
 }
 
 #[cfg(feature = "plus")]

@@ -1,4 +1,5 @@
 use crate::common;
+use common::label_shown;
 
 use crate::common::Told;
 #[cfg(feature = "plus")]
@@ -38,10 +39,6 @@ fn entries(name: &str, prs: &str, tickets: &'static str) -> (Harness<'static, Ap
 }
 
 #[cfg(feature = "plus")]
-fn shown(harness: &Harness<'static, App>, label: &str) -> bool {
-    harness.query_all_by_label(label).next().is_some()
-}
-
 #[cfg(feature = "plus")]
 fn press_last(harness: &mut Harness<'static, App>, label: &str) {
     harness
@@ -111,21 +108,21 @@ fn chat_shows_at_rest_on_every_repo_pr_ticket_and_subtask_row() {
         "Chat about API-8",
         "Chat about api#243",
     ] {
-        assert!(shown(&harness, label), "{label} at rest");
+        assert!(label_shown(&harness, label), "{label} at rest");
     }
     assert!(
-        !shown(&harness, "Chat about All repos"),
+        !label_shown(&harness, "Chat about All repos"),
         "All repos has no chat"
     );
 
     let (mut harness, _) = entries("chat-entries-tickets.json", WORLD, TICKETS_WORLD);
     tickets_only(&mut harness);
-    assert!(shown(&harness, "Chat about API-40"), "a ticket row");
+    assert!(label_shown(&harness, "Chat about API-40"), "a ticket row");
     harness
         .get_by_label("Rotate the keys of the upload client")
         .click();
     harness.run_steps(10);
-    assert!(shown(&harness, "Chat about API-33"), "a subtask row");
+    assert!(label_shown(&harness, "Chat about API-33"), "a subtask row");
 }
 
 #[cfg(feature = "plus")]
@@ -204,9 +201,9 @@ fn ask_on_a_not_ready_row_opens_the_prs_chat_with_the_row_quoted() {
 fn a_closed_row_with_an_unread_chat_marks_its_chat_icon_and_opening_the_row_clears_it() {
     let (mut harness, calls) = entries("chat-entries-unread.json", WORLD, TICKETS_WORLD);
     tickets_only(&mut harness);
-    assert!(shown(&harness, "Chat about API-31, new messages"));
+    assert!(label_shown(&harness, "Chat about API-31, new messages"));
     assert!(
-        shown(&harness, "Chat about API-40"),
+        label_shown(&harness, "Chat about API-40"),
         "a chat with no new words has no mark"
     );
     harness
@@ -218,10 +215,10 @@ fn a_closed_row_with_an_unread_chat_marks_its_chat_icon_and_opening_the_row_clea
         .click();
     harness.run_steps(10);
     assert!(
-        !shown(&harness, "Chat about API-31, new messages"),
+        !label_shown(&harness, "Chat about API-31, new messages"),
         "opening the row clears the mark"
     );
-    assert!(shown(&harness, "Chat about API-31"));
+    assert!(label_shown(&harness, "Chat about API-31"));
     assert!(
         !calls
             .lock()
@@ -237,13 +234,13 @@ fn a_closed_row_with_an_unread_chat_marks_its_chat_icon_and_opening_the_row_clea
 fn clicking_a_chat_icon_with_an_unread_bubble_clears_it_on_the_first_click() {
     let (mut harness, calls) = entries("chat-entries-unread-click.json", WORLD, TICKETS_WORLD);
     tickets_only(&mut harness);
-    assert!(shown(&harness, "Chat about API-31, new messages"));
+    assert!(label_shown(&harness, "Chat about API-31, new messages"));
     press_last(&mut harness, "Chat about API-31, new messages");
     assert!(
-        !shown(&harness, "Chat about API-31, new messages"),
+        !label_shown(&harness, "Chat about API-31, new messages"),
         "the unread bubble clears on the first click"
     );
-    assert!(shown(&harness, "Chat about API-31"));
+    assert!(label_shown(&harness, "Chat about API-31"));
     let log = calls.lock().unwrap();
     let seen_at = log
         .iter()

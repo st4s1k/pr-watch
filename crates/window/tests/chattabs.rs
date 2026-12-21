@@ -1,8 +1,9 @@
 use crate::common;
+use common::{label_shown, tabs};
 
 use crate::common::Told;
 use common::plus::plus;
-use common::watching::{window, Seen, Watching, CHAT_WORLD};
+use common::watching::{posted, window, Seen, Watching, CHAT_WORLD};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_ui::tabs::TabMark;
@@ -25,24 +26,6 @@ fn dock(prw: Watching) -> Harness<'static, App> {
 fn opened(harness: &mut Harness<'static, App>, using: ChatUse) {
     harness.state_mut().open_chat(using);
     harness.run_steps(10);
-}
-
-fn posted(seen: &Arc<Mutex<Seen>>, path: &str) -> Vec<Value> {
-    seen.lock()
-        .unwrap()
-        .tool_posts
-        .iter()
-        .filter(|(at, _)| at == path)
-        .map(|(_, body)| body.clone())
-        .collect()
-}
-
-fn tabs(harness: &Harness<'static, App>) -> usize {
-    harness.state().state.chats.tabs.len()
-}
-
-fn shown(harness: &Harness<'static, App>, label: &str) -> bool {
-    harness.query_all_by_label(label).next().is_some()
 }
 
 fn clean_thread() -> Told {
@@ -77,7 +60,7 @@ fn hiding_a_tab_posts_nothing_and_the_cards_chat_brings_it_back() {
     assert_eq!(tabs(&harness), 2);
     let back = harness.state().state.chats.current().unwrap();
     assert_eq!(back.id.as_deref(), Some("ab12cd34"));
-    assert!(shown(&harness, OLD), "its thread is back");
+    assert!(label_shown(&harness, OLD), "its thread is back");
 }
 
 #[test]
@@ -93,7 +76,7 @@ fn clear_gives_a_clean_chat_in_the_same_tab_and_shows_no_old_bubble() {
         .tool_read_answers("/api/chat", vec![first, clean_thread()]);
     let mut harness = dock(prw);
     opened(&mut harness, ChatUse::ticket("SHOP-8600"));
-    assert!(shown(&harness, OLD));
+    assert!(label_shown(&harness, OLD));
     harness.get_by_label("Clear this chat").click();
     harness.run_steps(2);
     harness
@@ -108,7 +91,7 @@ fn clear_gives_a_clean_chat_in_the_same_tab_and_shows_no_old_bubble() {
     let tab = harness.state().state.chats.current().unwrap();
     assert_eq!(tab.id.as_deref(), Some("ef56ab78"));
     assert_eq!(tab.using, Some(ChatUse::clean()));
-    assert!(!shown(&harness, OLD), "no old bubble");
+    assert!(!label_shown(&harness, OLD), "no old bubble");
 }
 
 #[test]
@@ -225,10 +208,10 @@ fn a_tab_name_has_no_chat_prefix() {
     let mut harness = dock(prw);
     opened(&mut harness, ChatUse::clean());
     opened(&mut harness, ChatUse::ticket("SHOP-8600"));
-    assert!(shown(&harness, "Hide SHOP-8600"));
-    assert!(!shown(&harness, "Hide Chat \u{b7} SHOP-8600"));
+    assert!(label_shown(&harness, "Hide SHOP-8600"));
+    assert!(!label_shown(&harness, "Hide Chat \u{b7} SHOP-8600"));
     assert!(
-        shown(&harness, "Close Chat \u{b7} SHOP-8600"),
+        label_shown(&harness, "Close Chat \u{b7} SHOP-8600"),
         "the pane title keeps it"
     );
 }

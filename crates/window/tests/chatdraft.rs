@@ -1,7 +1,8 @@
 use crate::common;
+use common::label_shown;
 
 use crate::common::Told;
-use common::watching::{window, Seen, Watching, CHAT_DRAFT_WORLD};
+use common::watching::{posted, window, Watching, CHAT_DRAFT_WORLD};
 use eframe::egui;
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
@@ -10,7 +11,6 @@ use prw_window::chatstate::ChatUse;
 use prw_window::draft::Draft;
 use prw_window::pane::Pane;
 use serde_json::{json, Value};
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 fn drafted(name: &str, prw: Watching) -> Harness<'static, App> {
@@ -19,16 +19,6 @@ fn drafted(name: &str, prw: Watching) -> Harness<'static, App> {
     harness.state_mut().open_chat(ChatUse::clean());
     harness.run_steps(10);
     harness
-}
-
-fn posted(seen: &Arc<Mutex<Seen>>, path: &str) -> Vec<Value> {
-    seen.lock()
-        .unwrap()
-        .tool_posts
-        .iter()
-        .filter(|(at, _)| at == path)
-        .map(|(_, body)| body.clone())
-        .collect()
 }
 
 fn draft(change: impl FnOnce(&mut Value)) -> Told {
@@ -63,10 +53,6 @@ fn made(prw: Watching) -> Watching {
     prw.tool_read_answers("/api/newticket/draft", reads)
 }
 
-fn shown(harness: &Harness<'static, App>, label: &str) -> bool {
-    harness.query_all_by_label(label).next().is_some()
-}
-
 #[test]
 fn the_row_above_the_box_names_the_draft_and_what_jira_still_needs() {
     let (prw, _) = Watching::new();
@@ -80,7 +66,7 @@ fn the_row_above_the_box_names_the_draft_and_what_jira_still_needs() {
     harness.get_by_label("Close the payment check when an order is voided");
     harness.get_by_label("Jira still needs: Team. Ask for it in the chat.");
     harness.get_by_label("Create it");
-    assert!(!shown(&harness, "Create in Jira\u{2026}"));
+    assert!(!label_shown(&harness, "Create in Jira\u{2026}"));
 }
 
 #[test]
@@ -91,12 +77,12 @@ fn a_draft_the_session_has_not_shown_yet_has_no_row() {
         "draft-quiet.json",
         prw.tool_read_answers("/api/newticket/draft", vec![quiet]),
     );
-    assert!(!shown(&harness, "Create it"));
-    assert!(!shown(
+    assert!(!label_shown(&harness, "Create it"));
+    assert!(!label_shown(
         &harness,
         "Draft 2 \u{b7} Task \u{b7} \"Close the payment check when an order is voided\" \u{b7} 6 criteria"
     ));
-    assert!(!shown(&harness, "Create in Jira\u{2026}"));
+    assert!(!label_shown(&harness, "Create in Jira\u{2026}"));
 }
 
 #[test]
@@ -119,7 +105,7 @@ fn create_it_posts_once_with_the_version_you_saw_and_the_made_ticket_replaces_th
     harness.get_by_label("SHOP-8933 created.");
     harness.get_by_label("Open in Jira");
     assert!(
-        !shown(&harness, "Create it"),
+        !label_shown(&harness, "Create it"),
         "a made ticket has no button to make it again"
     );
 }
@@ -184,7 +170,7 @@ fn an_edit_of_a_ticket_in_jira_is_updated_not_created() {
     );
     harness.get_by_label("Update in Jira");
     harness.get_by_label("\u{b7} Changing SHOP-8661");
-    assert!(!shown(&harness, "Create it"));
+    assert!(!label_shown(&harness, "Create it"));
     harness.get_by_label("Update SHOP-8661").click();
     harness.run_steps(8);
     assert_eq!(
@@ -215,7 +201,7 @@ fn open_shows_the_draft_beside_the_chat_and_a_link_comes_off_with_its_x() {
         vec![json!({"chat": "ab12cd34", "version": 2, "key": "SHOP-8600"})]
     );
     assert!(
-        shown(&harness, "Message"),
+        label_shown(&harness, "Message"),
         "the chat stays beside the draft and usable"
     );
 }
@@ -270,7 +256,7 @@ fn the_title_is_the_one_field_you_edit_and_an_empty_title_is_refused_at_once() {
         "an empty title is not sent"
     );
     assert!(
-        shown(&harness, "A title cannot be empty."),
+        label_shown(&harness, "A title cannot be empty."),
         "the row and the view both say it"
     );
 }
@@ -504,7 +490,7 @@ fn the_draft_row_shows_in_a_clean_chat_and_a_pr_chat() {
         harness.state_mut().open_chat(using.clone());
         harness.run_steps(10);
 
-        assert!(shown(&harness, "Create it"), "{using:?}");
+        assert!(label_shown(&harness, "Create it"), "{using:?}");
     }
 }
 
@@ -519,7 +505,7 @@ fn a_ticket_made_by_a_typed_create_reads_as_created_with_open_in_jira() {
 
     harness.get_by_label("SHOP-8933 created.");
     harness.get_by_label("Open in Jira");
-    assert!(!shown(&harness, "Create it"));
+    assert!(!label_shown(&harness, "Create it"));
     assert_eq!(posted(&seen, "/api/newticket/create"), Vec::<Value>::new());
 }
 
@@ -562,8 +548,8 @@ fn discard_posts_once_and_clears_the_draft_row() {
         posted(&seen, "/api/newticket/discard"),
         vec![json!({"chat": "ab12cd34", "version": 2})]
     );
-    assert!(!shown(&harness, "Create it"));
-    assert!(!shown(&harness, "Discard"));
+    assert!(!label_shown(&harness, "Create it"));
+    assert!(!label_shown(&harness, "Discard"));
 }
 
 #[test]
@@ -588,7 +574,7 @@ fn discard_from_the_draft_pane_closes_the_pane_and_clears_the_row() {
         vec![json!({"chat": "ab12cd34", "version": 2})]
     );
     assert!(!harness.state().frame.on_screen(Pane::Draft));
-    assert!(!shown(&harness, "Create it"));
+    assert!(!label_shown(&harness, "Create it"));
 }
 
 #[test]

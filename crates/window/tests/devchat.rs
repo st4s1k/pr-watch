@@ -1,7 +1,7 @@
 use crate::common;
 
 use crate::common::Told;
-use common::watching::{window, Seen, Watching, CHAT_WORLD};
+use common::watching::{posted, window, Watching, CHAT_WORLD};
 use eframe::egui::RawInput;
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
@@ -11,18 +11,7 @@ use prw_window::pane::Pane;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
-
-fn posted(seen: &Arc<Mutex<Seen>>, path: &str) -> Vec<Value> {
-    seen.lock()
-        .unwrap()
-        .tool_posts
-        .iter()
-        .filter(|(at, _)| at == path)
-        .map(|(_, body)| body.clone())
-        .collect()
-}
 
 fn dev_thread(id: &str, busy: bool) -> Value {
     let mut body: Value = serde_json::from_str(CHAT_WORLD).unwrap();

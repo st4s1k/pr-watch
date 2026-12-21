@@ -1,4 +1,5 @@
 use crate::common;
+use common::pane_shown;
 
 use common::scrolled_click;
 use common::watching::{activity_world, window, Seen, Watching};
@@ -10,10 +11,6 @@ use prw_window::activity::{
 use prw_window::app::App;
 use prw_window::pane::Pane;
 use std::sync::{Arc, Mutex};
-
-fn shown(harness: &Harness<'static, App>, pane: Pane) -> bool {
-    harness.state().on_screen(pane)
-}
 
 fn activity_window(name: &str, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
@@ -259,7 +256,10 @@ fn a_row_opens_its_link_or_settings_and_an_update_nothing() {
     crate::common::wheel_until(&mut harness, list, "Updated to v1.261.17", true);
     scrolled_click(&mut harness, "Updated to v1.261.17");
     harness.step();
-    assert!(!shown(&harness, Pane::Settings), "an update opens nothing");
+    assert!(
+        !pane_shown(&harness, Pane::Settings),
+        "an update opens nothing"
+    );
     assert_eq!(opened_urls(&harness), Vec::<String>::new());
 
     crate::common::wheel_until(&mut harness, list, first, false);
@@ -274,7 +274,7 @@ fn a_row_opens_its_link_or_settings_and_an_update_nothing() {
     scrolled_click(&mut harness, "Settings changed: auto review on");
     harness.run_steps(4);
     assert!(
-        shown(&harness, Pane::Settings),
+        pane_shown(&harness, Pane::Settings),
         "a settings change shows Settings"
     );
 }
@@ -360,14 +360,14 @@ fn status_bar_activity_opens_the_tab() {
     let (prw, seen) = Watching::new();
     let mut harness = window("activity-status.json", prw);
     assert!(
-        !shown(&harness, Pane::Activity),
+        !pane_shown(&harness, Pane::Activity),
         "the default layout has no Activity tab"
     );
     assert!(asked(&seen).is_empty(), "nothing on screen: no read");
     harness.get_by_label("Activity").click();
     harness.run_steps(6);
     assert!(
-        shown(&harness, Pane::Activity),
+        pane_shown(&harness, Pane::Activity),
         "the click shows the Activity tab"
     );
     assert_eq!(asked(&seen), [first_page()], "and it is read once");

@@ -1,4 +1,5 @@
 use crate::common;
+use common::pane_shown;
 
 use common::watching::{fix_clock, queue_world, window, with_row_in, Seen, Watching};
 use eframe::egui::Role;
@@ -29,10 +30,6 @@ fn reads(seen: &Arc<Mutex<Seen>>) -> usize {
 
 fn pressed(seen: &Arc<Mutex<Seen>>) -> Vec<CardAction> {
     seen.lock().unwrap().presses.clone()
-}
-
-fn shown(harness: &Harness<'static, App>, pane: Pane) -> bool {
-    harness.state().on_screen(pane)
 }
 
 fn nth_link<'a>(
@@ -173,7 +170,7 @@ fn a_queue_with_no_row_says_so_and_a_pass_with_no_card_reads_only() {
     harness.get_by_label(WAITS).click();
     harness.run_steps(3);
     assert!(
-        !shown(&harness, Pane::Reviews),
+        !pane_shown(&harness, Pane::Reviews),
         "a pass with no card opens nothing"
     );
     assert_eq!(pressed(&seen), []);
@@ -252,7 +249,7 @@ fn stop_asks_first_and_sends_nothing_until_the_red_button() {
         "nothing is sent before the answer"
     );
     assert!(
-        !shown(&harness, Pane::Reviews),
+        !pane_shown(&harness, Pane::Reviews),
         "the press is no click on the row"
     );
 
@@ -287,11 +284,11 @@ fn a_click_on_a_row_of_others_picks_it_in_detail() {
     let mut harness = queue_window("queue-open-theirs.json", prw);
     harness.get_by_label(WAITS).click();
     harness.run_steps(4);
-    assert!(shown(&harness, Pane::Reviews));
+    assert!(pane_shown(&harness, Pane::Reviews));
     assert_eq!(harness.state().state.reviews.picked(), Some("web#78"));
-    assert!(shown(&harness, Pane::Detail));
+    assert!(pane_shown(&harness, Pane::Detail));
     assert!(
-        !shown(&harness, Pane::Queue),
+        !pane_shown(&harness, Pane::Queue),
         "Detail takes the queue's place"
     );
 }
@@ -303,7 +300,7 @@ fn a_click_on_a_row_of_others_opens_its_band_and_scrolls_to_its_card() {
     let mut harness = queue_window("queue-open-theirs-folded.json", prw);
     harness.get_by_label(WAITS).click();
     harness.run_steps(8);
-    assert!(shown(&harness, Pane::Reviews));
+    assert!(pane_shown(&harness, Pane::Reviews));
     let row = harness
         .query_by_label_contains("#78, Nothing outstanding")
         .expect("the In review band opened for its card");
@@ -374,12 +371,15 @@ fn a_click_on_a_row_of_yours_selects_it_in_detail() {
     harness.state_mut().focus_pane(Pane::Reviews);
     harness.state_mut().focus_pane(Pane::Queue);
     harness.run_steps(4);
-    assert!(!shown(&harness, Pane::Detail));
+    assert!(!pane_shown(&harness, Pane::Detail));
     harness.get_by_label(YOURS).click();
     harness.run_steps(4);
     assert_eq!(harness.state().state.selected.as_deref(), Some("api#5"));
-    assert!(shown(&harness, Pane::List), "Detail draws my PR on My PRs");
-    assert!(shown(&harness, Pane::Detail));
+    assert!(
+        pane_shown(&harness, Pane::List),
+        "Detail draws my PR on My PRs"
+    );
+    assert!(pane_shown(&harness, Pane::Detail));
 }
 
 #[test]
@@ -428,13 +428,13 @@ fn open_in_my_session_answered_during_a_queue_read_reads_the_queue_again() {
 fn the_status_bar_says_both_queues_and_a_click_shows_the_tab() {
     let (prw, _) = Watching::new();
     let mut harness = window("queue-status.json", prw);
-    assert!(!shown(&harness, Pane::Queue));
+    assert!(!pane_shown(&harness, Pane::Queue));
     harness.get_by_label("My PRs: 1 queued, 1 worker");
     harness
         .get_by_label("PR reviews: 1 running, 2 workers")
         .click();
     harness.run_steps(4);
-    assert!(shown(&harness, Pane::Queue), "a click opens the tab");
+    assert!(pane_shown(&harness, Pane::Queue), "a click opens the tab");
 }
 
 #[test]
@@ -568,7 +568,7 @@ fn a_move_says_moving_in_its_row_until_the_answer() {
     harness.run_steps(2);
     assert_eq!(queue_presses(&seen).len(), 1);
     assert!(
-        shown(&harness, Pane::Queue),
+        pane_shown(&harness, Pane::Queue),
         "a click on a greyed arrow is no click on the row"
     );
 
@@ -586,7 +586,7 @@ fn a_move_is_no_click_on_the_row() {
     let mut harness = queue_window("queue-move-no-click.json", prw);
     buttons(&harness, "Move down")[0].click();
     harness.run_steps(4);
-    assert!(!shown(&harness, Pane::Reviews));
+    assert!(!pane_shown(&harness, Pane::Reviews));
 }
 
 #[test]

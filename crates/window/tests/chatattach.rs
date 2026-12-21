@@ -1,4 +1,5 @@
 use crate::common;
+use common::label_shown;
 
 use crate::common::Told;
 use common::watching::{fix_clock, fresh, Seen, Watching, CHAT_WORLD};
@@ -83,10 +84,6 @@ fn focus_box(harness: &mut Harness<'static, App>) {
     harness.run_steps(2);
 }
 
-fn shown(harness: &Harness<'static, App>, label: &str) -> bool {
-    harness.query_all_by_label(label).next().is_some()
-}
-
 fn typed(harness: &Harness<'static, App>) -> String {
     harness
         .state()
@@ -159,7 +156,7 @@ fn pasted_text_with_no_copied_file_is_typed() {
     harness.event(egui::Event::Paste("see the log".into()));
     harness.run_steps(4);
     assert_eq!(typed(&harness), "see the log");
-    assert!(!shown(&harness, "Remove see the log"));
+    assert!(!label_shown(&harness, "Remove see the log"));
 }
 
 #[test]
@@ -220,10 +217,10 @@ fn a_sent_picture_shows_its_thumbnail_and_a_click_shows_it_large_until_esc() {
     let mut harness = attach_window("attach-sent.json", prw, FakeDesk::default());
     harness.get_by_label("Open shot.png").click();
     harness.run_steps(4);
-    assert!(shown(&harness, "Close the picture"));
+    assert!(label_shown(&harness, "Close the picture"));
     harness.key_press(egui::Key::Escape);
     harness.run_steps(4);
-    assert!(!shown(&harness, "Close the picture"));
+    assert!(!label_shown(&harness, "Close the picture"));
 }
 
 #[test]
@@ -241,10 +238,10 @@ fn a_click_on_a_rows_thumbnail_shows_the_same_view() {
     harness.run_steps(4);
     harness.get_by_label("Open row.png").click();
     harness.run_steps(4);
-    assert!(shown(&harness, "Close the picture"));
+    assert!(label_shown(&harness, "Close the picture"));
     harness.get_by_label("Close the picture").click();
     harness.run_steps(4);
-    assert!(!shown(&harness, "Close the picture"));
+    assert!(!label_shown(&harness, "Close the picture"));
 }
 
 #[test]

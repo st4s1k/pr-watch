@@ -1,7 +1,8 @@
 use crate::common;
+use common::tabs;
 
 use common::plus::plus;
-use common::watching::{window, Seen, Watching};
+use common::watching::{posted, window, Watching};
 use eframe::egui::{accesskit::Role, epaint::Shape};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -11,8 +12,6 @@ use prw_ui::theme;
 use prw_window::app::App;
 use prw_window::chatstate::ChatUse;
 use prw_window::pane::Pane;
-use serde_json::Value;
-use std::sync::{Arc, Mutex};
 
 const TITLE: &str = "Chat \u{b7} SHOP-8600";
 
@@ -29,20 +28,6 @@ fn chats(name: &str, prw: Watching, tabs: usize) -> Harness<'static, App> {
         harness.run_steps(4);
     }
     harness
-}
-
-fn posted(seen: &Arc<Mutex<Seen>>, path: &str) -> Vec<Value> {
-    seen.lock()
-        .unwrap()
-        .tool_posts
-        .iter()
-        .filter(|(at, _)| at == path)
-        .map(|(_, body)| body.clone())
-        .collect()
-}
-
-fn tabs(harness: &Harness<'static, App>) -> usize {
-    harness.state().state.chats.tabs.len()
 }
 
 fn written(harness: &Harness<'static, App>, words: &str) -> bool {

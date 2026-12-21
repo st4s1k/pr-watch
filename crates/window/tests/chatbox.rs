@@ -1,7 +1,7 @@
 use crate::common;
 
 use crate::common::Told;
-use common::watching::{window, Seen, Watching, CHAT_WORLD};
+use common::watching::{posted, window, Watching, CHAT_WORLD};
 use eframe::egui::{self, accesskit::Toggled};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
@@ -11,7 +11,6 @@ use prw_window::app::App;
 use prw_window::chatstate::ChatUse;
 use prw_window::pane::Pane;
 use serde_json::{json, Value};
-use std::sync::{Arc, Mutex};
 
 fn chat_dock(name: &str, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
@@ -24,16 +23,6 @@ fn chat_dock(name: &str, prw: Watching) -> Harness<'static, App> {
 
 fn pixel_at(coord: f32) -> u32 {
     coord.floor().max(0.0).to_u32().unwrap_or(0)
-}
-
-fn posted(seen: &Arc<Mutex<Seen>>, path: &str) -> Vec<Value> {
-    seen.lock()
-        .unwrap()
-        .tool_posts
-        .iter()
-        .filter(|(at, _)| at == path)
-        .map(|(_, body)| body.clone())
-        .collect()
 }
 
 fn row_height(harness: &mut Harness<'static, App>) -> f32 {

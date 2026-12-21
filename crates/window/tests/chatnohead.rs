@@ -1,4 +1,5 @@
 use crate::common;
+use common::tabs;
 
 use crate::common::Told;
 use common::plus::plus;
@@ -46,10 +47,6 @@ fn dock(world: &Value) -> Harness<'static, App> {
 
 fn world() -> Value {
     serde_json::from_str(CHAT_WORLD).unwrap()
-}
-
-fn tabs(harness: &Harness<'static, App>) -> usize {
-    harness.state().state.chats.tabs.len()
 }
 
 #[cfg(feature = "plus")]

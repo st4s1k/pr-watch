@@ -35,7 +35,7 @@ impl Mirror<'_> {
     pub fn round(&self, conn: &mut Db, card: &Value) {
         let Some(chat) = self
             .args(conn)
-            .and_then(|args| Chat::find_open(conn, &args))
+            .and_then(|args| Chat::find_open(conn, &args).ok().flatten())
         else {
             return;
         };

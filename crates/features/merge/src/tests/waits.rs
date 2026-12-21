@@ -74,7 +74,7 @@ fn user_wait_mark_posts_visible_unread_ask_to_pr_chat() {
     };
     Waits::set(&mut world.ctx(NOW), KEY, &said, false).unwrap();
 
-    let chats = Chat::all(&world.conn);
+    let chats = Chat::all(&world.conn).unwrap();
     assert_eq!(chats.len(), 1);
     let chat = &chats[0];
     assert_eq!(chat.args["pr"], KEY);
@@ -111,7 +111,7 @@ fn non_user_wait_mark_does_not_post_to_pr_chat() {
         link: "",
     };
     Waits::set(&mut world.ctx(NOW), KEY, &said, false).unwrap();
-    assert!(Chat::all(&world.conn).is_empty());
+    assert!(Chat::all(&world.conn).unwrap().is_empty());
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn story_user_wait_mark_posts_to_each_open_story_pr_chat() {
     };
     Waits::set(&mut world.ctx(NOW), "orders#42", &said, true).unwrap();
 
-    let chats = Chat::all(&world.conn);
+    let chats = Chat::all(&world.conn).unwrap();
     assert_eq!(chats.len(), 2);
     for pr_key in ["orders#42", "orders#43"] {
         let chat = chats
@@ -182,7 +182,7 @@ fn story_user_wait_mark_skips_a_teammates_open_story_pr() {
     };
     Waits::set(&mut world.ctx(NOW), "orders#42", &said, true).unwrap();
 
-    let chats = Chat::all(&world.conn);
+    let chats = Chat::all(&world.conn).unwrap();
     let written: Vec<&str> = chats
         .iter()
         .filter(|chat| !Chat::messages(&world.conn, &chat.id, 0).is_empty())
@@ -205,4 +205,46 @@ fn clearing_a_merge_after_mark_alone_resumes_the_pr() {
         "{answer}"
     );
     assert_eq!(world.state(KEY), Pr::BehindMain);
+}
+
+#[test]
+fn a_wait_on_a_list_of_chats_that_cannot_be_read_opens_no_second_chat_and_asks_nothing() {
+    let mut world = World::new("wait-chat-broken-list");
+    world.pr(KEY, Pr::YourCall, behind_picture());
+    let first = Said {
+        who: "you",
+        what: "Run the smoke check in Chat",
+        link: "",
+    };
+    Waits::set(&mut world.ctx(NOW), KEY, &first, false).unwrap();
+    world
+        .conn
+        .write(|tx| {
+            tx.exec(
+                "INSERT INTO chats (id, spec, args, state, at, last) VALUES ('c-broken', 'Chat', '{}', 'stopped', 'soon', 0)",
+                [],
+            )
+        })
+        .unwrap();
+    let (chats, messages) = (rows(&world, "chats"), rows(&world, "chat_messages"));
+
+    let second = Said {
+        who: "you",
+        what: "Check the rollout notes",
+        link: "",
+    };
+    Waits::set(&mut world.ctx(NOW + 10), KEY, &second, false).unwrap();
+
+    assert_eq!(rows(&world, "chats"), chats);
+    assert_eq!(rows(&world, "chat_messages"), messages);
+}
+
+fn rows(world: &World, table: &str) -> i64 {
+    world
+        .conn
+        .rx()
+        .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+            row.get(0)
+        })
+        .unwrap()
 }

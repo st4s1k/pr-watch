@@ -140,7 +140,7 @@ impl<'a, L: Lane> Api<'a, L> {
         extra: &str,
         now: i64,
     ) -> Result<(bool, Chat), Error> {
-        let known = Chat::find_open(conn, args).is_some();
+        let known = Chat::find_open(conn, args)?.is_some();
         let chat = Chat::open_record(conn, args, now)?;
         if !extra.is_empty() {
             Origin::keep_first(conn, &chat.id, extra);

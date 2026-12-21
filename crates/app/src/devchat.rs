@@ -362,7 +362,14 @@ impl DevChatApi {
         let chat_id = match press {
             ChatPress::Open { args } => {
                 let norm = self.normalized_open_args(args);
-                Chat::find_open(&conn, &norm).map(|chat| chat.id)
+                match Chat::find_open(&conn, &norm) {
+                    Ok(found) => found.map(|chat| chat.id),
+                    Err(why) => {
+                        return Some(Err(Refusal::failed(format!(
+                            "The dev chat's list of chats could not be read: {why}"
+                        ))))
+                    }
+                }
             }
             ChatPress::Send { .. }
             | ChatPress::Stop { .. }

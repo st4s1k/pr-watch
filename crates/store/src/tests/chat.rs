@@ -18,7 +18,7 @@ fn open_card_chat_reuses_tab_and_clean_chat_opens_a_second() {
     let clean = Chat::open_record(&mut conn, &json!({}), 30).unwrap();
     let second = Chat::open_record(&mut conn, &json!({}), 40).unwrap();
     assert_ne!(clean.id, second.id, "a clean chat is always a new one");
-    assert_eq!(Chat::all(&conn).len(), 3);
+    assert_eq!(Chat::all(&conn).unwrap().len(), 3);
 
     Chat::set(&mut conn, &first.id, None, ENDED, "").unwrap();
     let after = Chat::open_record(&mut conn, &card, 50).unwrap();
@@ -114,4 +114,104 @@ fn claim_undo_says_a_failed_write() {
     );
     drop(conn);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+struct BrokenList {
+    dir: std::path::PathBuf,
+    path: std::path::PathBuf,
+}
+
+impl BrokenList {
+    fn new(stem: &str) -> Self {
+        let dir = prw_types::fresh_dir(stem);
+        let path = dir.join("pr-watch.db");
+        Self { dir, path }
+    }
+
+    fn open(&self) -> Db {
+        crate::store::open(&self.path).unwrap()
+    }
+
+    fn break_a_row(&self) {
+        rusqlite::Connection::open(&self.path)
+            .unwrap()
+            .execute(
+                "INSERT INTO chats (id, spec, args, state, at, last) VALUES ('c-broken', 'Chat', '{}', 'stopped', 'soon', 0)",
+                [],
+            )
+            .unwrap();
+    }
+
+    fn rows(&self) -> i64 {
+        rusqlite::Connection::open(&self.path)
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM chats", [], |row| row.get(0))
+            .unwrap()
+    }
+}
+
+impl Drop for BrokenList {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[test]
+fn a_list_that_cannot_be_read_opens_no_second_chat() {
+    let list = BrokenList::new("prw-store-chat-broken-list");
+    let mut conn = list.open();
+    let card = json!({"pr": "orders#186"});
+    Chat::open_record(&mut conn, &card, 10).unwrap();
+    list.break_a_row();
+    let before = list.rows();
+
+    let again = Chat::open_record(&mut conn, &card, 20);
+
+    assert!(again.is_err(), "{again:?}");
+    assert_eq!(list.rows(), before);
+}
+
+#[test]
+fn a_look_on_a_list_that_cannot_be_read_says_so() {
+    let list = BrokenList::new("prw-store-chat-broken-look");
+    let mut conn = list.open();
+    let card = json!({"pr": "orders#186", "key": "API-8135"});
+    let chat = Chat::open_record(&mut conn, &card, 10).unwrap();
+    assert_eq!(
+        Chat::find_open(&conn, &card).unwrap().map(|found| found.id),
+        Some(chat.id.clone())
+    );
+    assert_eq!(
+        Chat::find_open_pr(&conn, "orders#186")
+            .unwrap()
+            .map(|found| found.id),
+        Some(chat.id)
+    );
+    assert!(Chat::find_open(&conn, &json!({"key": "API-8120"}))
+        .unwrap()
+        .is_none());
+    assert!(Chat::find_open_pr(&conn, "orders#187").unwrap().is_none());
+
+    list.break_a_row();
+
+    assert!(Chat::all(&conn).is_err());
+    assert!(Chat::find_open(&conn, &card).is_err());
+    assert!(Chat::find_open_pr(&conn, "orders#186").is_err());
+}
+
+#[test]
+fn a_clean_chat_looks_for_nothing_and_opens_even_on_a_list_that_cannot_be_read() {
+    let list = BrokenList::new("prw-store-chat-broken-clean");
+    let mut conn = list.open();
+    assert!(Chat::find_open(&conn, &json!({})).unwrap().is_none());
+    let first = Chat::open_record(&mut conn, &json!({}), 10).unwrap();
+
+    list.break_a_row();
+    let before = list.rows();
+
+    assert!(Chat::find_open(&conn, &json!({})).unwrap().is_none());
+    assert!(Chat::find_open_pr(&conn, "").unwrap().is_none());
+    let second = Chat::open_record(&mut conn, &json!({}), 20).unwrap();
+    assert_ne!(first.id, second.id);
+    assert_eq!(list.rows(), before + 1);
 }

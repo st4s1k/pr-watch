@@ -178,7 +178,7 @@ impl<'a> View<'a> {
 
     pub fn ticket_chats(&self, keys: &[&str]) -> Value {
         let mut found = serde_json::Map::new();
-        for chat in Chat::all(self.conn) {
+        for chat in Chat::all(self.conn).unwrap_or_default() {
             let Some(key) = chat.ticket().filter(|key| keys.contains(key)) else {
                 continue;
             };

@@ -760,7 +760,9 @@ fn parked_planning_ticket_with_ended_session_and_answered_question_is_not_ended(
     .park(&mut env.conn)
     .unwrap();
 
-    let chat = Chat::find_open(&env.conn, &json!({"key": KEY})).unwrap();
+    let chat = Chat::find_open(&env.conn, &json!({"key": KEY}))
+        .unwrap()
+        .unwrap();
     let reg = Arc::new(env.reg.clone());
     let (dir, conn) = (&env.dir, &mut env.conn);
     with_run(dir, 0, |run, ended| {
@@ -804,7 +806,9 @@ fn answering_question_in_chat_resumes_unparked_ended_plan_session() {
     .ask(&env.reg, &mut env.conn, "Which repo?", &[], T0 + 10)
     .unwrap();
 
-    let chat = Chat::find_open(&env.conn, &json!({"key": KEY})).unwrap();
+    let chat = Chat::find_open(&env.conn, &json!({"key": KEY}))
+        .unwrap()
+        .unwrap();
     let reg = Arc::new(env.reg.clone());
     let (dir, conn) = (&env.dir, &mut env.conn);
     with_run(dir, 1, |run, ended| {

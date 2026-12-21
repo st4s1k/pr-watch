@@ -157,7 +157,7 @@ mod build_it {
         let why = first.unwrap_err().to_string();
         assert!(why.contains("exit 1"), "{why}");
         assert_eq!(ready.kept("PRJ-31").unwrap().state, "plan_ready");
-        let chat = Chat::find_open(&ready.conn, &json!({"key": "PRJ-31"}));
+        let chat = Chat::find_open(&ready.conn, &json!({"key": "PRJ-31"})).unwrap();
         let lines = chat
             .map(|c| Chat::messages(&ready.conn, &c.id, 0))
             .unwrap_or_default();

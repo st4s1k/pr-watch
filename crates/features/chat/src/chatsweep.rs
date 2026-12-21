@@ -52,13 +52,23 @@ impl Sweep<'_> {
         act: impl Fn(&str) -> Result<(), Error>,
     ) {
         let ids = lane.read(|conn| {
-            Chat::all(conn)
-                .into_iter()
-                .filter(|chat| wanted(conn, chat))
-                .map(|chat| chat.id)
-                .collect::<Vec<_>>()
+            Chat::all(conn).map(|chats| {
+                chats
+                    .into_iter()
+                    .filter(|chat| wanted(conn, chat))
+                    .map(|chat| chat.id)
+                    .collect::<Vec<_>>()
+            })
         });
-        for id in ids.unwrap_or_default() {
+        let ids = match ids {
+            Ok(Ok(ids)) => ids,
+            Ok(Err(why)) => {
+                log::action(&format!("chat sweep skipped: {why}"));
+                return;
+            }
+            Err(_) => return,
+        };
+        for id in ids {
             let Some(_flight) = try_chat(&id) else {
                 continue;
             };

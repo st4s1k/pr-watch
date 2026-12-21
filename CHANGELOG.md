@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR or ticket keeps one chat when the list of chats cannot be read
+
+- **Fixed** When PR Watch cannot read its list of chats, it no longer opens a second chat for a PR or ticket that has one. The message it was about to add is left out, and New ticket says its chat was not kept. Before, the second chat split the thread, and the chat button showed only one half.
+
 ### A running review keeps its lock when PR Watch cannot read who holds it
 
 - **Fixed** When PR Watch cannot read whether a review still holds its PR, it now leaves the "Reviewing" lock on GitHub as it is and looks again at the next check. Before, a busy database or a damaged record made it mark a running review "stopped early" and dismiss its lock.

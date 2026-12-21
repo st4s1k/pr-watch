@@ -111,8 +111,12 @@ impl Waits {
                 args["key"] = json!(ticket.as_str());
             }
             let chat = match Chat::find_open_pr(ctx.conn, &picture.key) {
-                Some(chat) => chat,
-                None => match Chat::open_record(ctx.conn, &args, ctx.now) {
+                Ok(Some(chat)) => chat,
+                Err(why) => {
+                    log::action(&format!("{}: wait chat skipped: {why}", picture.key));
+                    continue;
+                }
+                Ok(None) => match Chat::open_record(ctx.conn, &args, ctx.now) {
                     Ok(chat) => chat,
                     Err(_) => continue,
                 },

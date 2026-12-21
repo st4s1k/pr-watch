@@ -59,14 +59,12 @@ impl Chat {
             .flatten()
     }
 
-    pub fn all(conn: &impl AsRx) -> Vec<Chat> {
-        conn.as_rx()
-            .query_map(
-                &format!("SELECT {COLUMNS} FROM chats ORDER BY at, id"),
-                [],
-                read,
-            )
-            .unwrap_or_default()
+    pub fn all(conn: &impl AsRx) -> Result<Vec<Chat>, ChatError> {
+        Ok(conn.as_rx().query_map(
+            &format!("SELECT {COLUMNS} FROM chats ORDER BY at, id"),
+            [],
+            read,
+        )?)
     }
 
     pub fn ticket(&self) -> Option<&str> {
@@ -81,23 +79,23 @@ impl Chat {
             .or_else(|| self.args["key"].as_str())
     }
 
-    pub fn find_open(conn: &impl AsRx, args: &Value) -> Option<Chat> {
+    pub fn find_open(conn: &impl AsRx, args: &Value) -> Result<Option<Chat>, ChatError> {
         let begun = args.as_object().is_some_and(|args| !args.is_empty());
         if !begun {
-            return None;
+            return Ok(None);
         }
-        Self::all(conn)
+        Ok(Self::all(conn)?
             .into_iter()
-            .find(|chat| chat.args == *args && chat.state != ENDED)
+            .find(|chat| chat.args == *args && chat.state != ENDED))
     }
 
-    pub fn find_open_pr(conn: &impl AsRx, pr: &str) -> Option<Chat> {
+    pub fn find_open_pr(conn: &impl AsRx, pr: &str) -> Result<Option<Chat>, ChatError> {
         if pr.is_empty() {
-            return None;
+            return Ok(None);
         }
-        Self::all(conn)
+        Ok(Self::all(conn)?
             .into_iter()
-            .find(|chat| chat.args["pr"].as_str() == Some(pr) && chat.state != ENDED)
+            .find(|chat| chat.args["pr"].as_str() == Some(pr) && chat.state != ENDED))
     }
 
     pub fn for_session(conn: &impl AsRx, session: &str) -> Option<Chat> {
@@ -117,7 +115,7 @@ impl Chat {
     }
 
     pub fn open_record(conn: &mut Db, args: &Value, now: i64) -> Result<Chat, ChatError> {
-        if let Some(chat) = Self::find_open(conn, args) {
+        if let Some(chat) = Self::find_open(conn, args)? {
             return Ok(chat);
         }
         let id = new_id()?;

@@ -59,7 +59,9 @@ fn world(name: &str, with_session: bool) -> (PathBuf, StateDir, Db, Arc<Registry
 }
 
 fn card(conn: &Db) -> Value {
-    let chat = Chat::find_open(conn, &json!({"key": KEY})).unwrap();
+    let chat = Chat::find_open(conn, &json!({"key": KEY}))
+        .unwrap()
+        .unwrap();
     Chat::newest(conn, &chat.id, "ask").unwrap()["fields"]["round"].clone()
 }
 
@@ -243,7 +245,9 @@ fn reply_at_prompt_keeps_round_open_and_sends_once_after_idle() {
             120,
         )
         .unwrap();
-        let chat = Chat::find_open(&conn, &json!({"key": KEY})).unwrap();
+        let chat = Chat::find_open(&conn, &json!({"key": KEY}))
+            .unwrap()
+            .unwrap();
 
         Question::replied_in(&reg, &Direct::on(&mut conn), run, &chat.id, 130).unwrap();
         assert!(Question::asked(&conn, KEY).is_some());

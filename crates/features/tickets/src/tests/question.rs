@@ -170,7 +170,9 @@ fn a_stale_ask_reads_none_but_a_later_ask_reads_some() {
 fn a_reply_in_the_ticket_chat_clears_its_question() {
     let mut world = World::at_build("reply");
     world.ask();
-    let chat = Chat::find_open(&world.conn, &json!({"key": KEY})).unwrap();
+    let chat = Chat::find_open(&world.conn, &json!({"key": KEY}))
+        .unwrap()
+        .unwrap();
     world.reply(&chat.id);
     assert_eq!(Question::asked(&world.conn, KEY), None);
 }
@@ -184,7 +186,9 @@ fn a_reply_in_the_story_chat_clears_its_subtask_question() {
         ))
         .unwrap();
     world.ask();
-    let chat = Chat::find_open(&world.conn, &json!({"key": "PRJ-3000"})).unwrap();
+    let chat = Chat::find_open(&world.conn, &json!({"key": "PRJ-3000"}))
+        .unwrap()
+        .unwrap();
     world.reply(&chat.id);
     assert_eq!(Question::asked(&world.conn, KEY), None);
 }
@@ -206,7 +210,7 @@ fn a_reply_in_a_story_chat_clears_only_the_latest_open_question() {
     }
     .ask(&world.reg, &mut world.conn, "Which table?", &[], 150)
     .unwrap();
-    let chat = Chat::find_open(&world.conn, &parent).unwrap();
+    let chat = Chat::find_open(&world.conn, &parent).unwrap().unwrap();
     world.reply(&chat.id);
     assert_eq!(Question::asked(&world.conn, "PRJ-7199"), None);
     assert!(Question::asked(&world.conn, KEY).is_some());

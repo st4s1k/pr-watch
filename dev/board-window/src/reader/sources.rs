@@ -40,24 +40,6 @@ pub fn default_equal() -> Vec<EqualPair> {
         .collect()
 }
 
-fn saved_equal(all: &Value) -> Vec<EqualPair> {
-    let Some(list) = all.get("equal").and_then(Value::as_array) else {
-        return default_equal();
-    };
-    let word = |side: &Value, key: &str| side.get(key).and_then(Value::as_str).map(str::to_string);
-    list.iter()
-        .filter_map(|row| {
-            let (from, to) = (row.get("from")?, row.get("to")?);
-            Some(EqualPair {
-                from_model: word(from, "model")?,
-                from_effort: word(from, "effort")?,
-                to_model: word(to, "model")?,
-                to_effort: word(to, "effort")?,
-            })
-        })
-        .collect()
-}
-
 pub fn through_equal(rows: &[EqualPair], model: &str, effort: &str) -> (String, String) {
     let alias = |m: &str| Chain::claude_alias(m).unwrap_or(m).to_string();
     let want = alias(model);
@@ -337,75 +319,4 @@ impl Default for Orders {
     fn default() -> Self {
         Self::defaults()
     }
-}
-
-fn move_to_six(state: &Path) {
-    let Some(all) = std::fs::read_to_string(state.join(FILE))
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-    else {
-        return;
-    };
-    if all.get("order_version").and_then(Value::as_u64) == Some(ORDER_VERSION) {
-        return;
-    }
-    let _ = Orders::defaults().write(state);
-}
-
-fn equal_of_file(state: &Path) -> Vec<EqualPair> {
-    std::fs::read_to_string(state.join(FILE))
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .map_or_else(default_equal, |all| saved_equal(&all))
-}
-
-const STALE_FILES: [&str; 10] = [
-    "antigravity-key",
-    "antigravity-key-until",
-    "antigravity-key-why",
-    "antigravity-key-misses",
-    "antigravity-until",
-    "antigravity-argon-until",
-    "antigravity-flash-until",
-    "antigravity-gemini-until",
-    "antigravity-gemini-misses",
-    "antigravity-gemini-said",
-];
-
-fn remove_stale(state: &Path) {
-    for name in STALE_FILES {
-        let _ = std::fs::remove_file(state.join(name));
-    }
-}
-
-pub fn first_start(state: &Path) {
-    remove_stale(state);
-    super::settings::move_tables(state, &equal_of_file(state));
-    if state.join(FILE).exists() {
-        move_to_six(state);
-        return;
-    }
-    let sessions = state.join("sessions.json");
-    if let Some(Value::Object(mut all)) = std::fs::read_to_string(&sessions)
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-    {
-        let mut changed = false;
-        for (key, one) in &mut all {
-            let keeps = matches!(key.as_str(), "docsweep" | "docsfull" | "triage");
-            if let Some(one) = one.as_object_mut().filter(|o| {
-                !keeps && o.get("source").and_then(Value::as_str) == Some("antigravity")
-            }) {
-                one.remove("source");
-                changed = true;
-            }
-        }
-        if changed {
-            let _ = crate::cmds::files::put_beside(
-                &sessions,
-                &(crate::cmds::files::pretty(&Value::Object(all)) + "\n"),
-            );
-        }
-    }
-    let _ = Orders::defaults().write(state);
 }

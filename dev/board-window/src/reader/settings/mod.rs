@@ -1,6 +1,5 @@
 mod defaults;
 mod json;
-mod oldtables;
 mod parse;
 
 pub use defaults::{
@@ -11,7 +10,6 @@ pub use defaults::{
 pub(crate) use defaults::{cell_model, model_ok, LANES};
 pub(crate) use json::by_size;
 pub use json::{sizes_json, BySize, BySizes};
-pub use oldtables::{move_tables, OldTables};
 pub(crate) use parse::{job, lane};
 pub use parse::{
     read, Held, HeldPool, JobSet, LaneSet, Placed, ResolvedBuild, Rest, RunsWhere, Settings, Source,

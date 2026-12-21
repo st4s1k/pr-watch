@@ -1,8 +1,6 @@
 use crate::common;
 use common::Tools;
-use prw_dev::reader::sources::{
-    default_equal, first_start, through_equal, Orders, Pool, Step, Way,
-};
+use prw_dev::reader::sources::{default_equal, through_equal, Orders, Pool, Step, Way};
 use prw_dev::session::masters::Masters;
 use serde_json::{json, Value};
 
@@ -88,100 +86,6 @@ fn the_six_steps_name_their_labels_and_one_source() {
 fn the_defaults_are_the_six_steps_for_plan_and_build() {
     assert_eq!(Orders::defaults().plan, six());
     assert_eq!(Orders::defaults().build, six());
-}
-
-#[test]
-fn a_saved_old_order_moves_to_the_six_once_and_a_custom_new_one_stays() {
-    let t = Tools::new("src-migrate");
-    let state = t.path().join("state");
-    t.file(
-        "state/sources.json",
-        r#"{"plan":["api"],"build":["antigravity gemini-4-neon","subscription","api"],"excluded":{"api":["haiku"]},"equal":[{"from":{"model":"sonnet","effort":"medium"},"to":{"model":"gemini-4-neon","effort":"medium"}}]}"#,
-    );
-    first_start(&state);
-    let saved: Value =
-        serde_json::from_str(&std::fs::read_to_string(state.join("sources.json")).unwrap())
-            .unwrap();
-    assert_eq!(saved["order_version"], 2);
-    assert_eq!(saved["plan"], json!(SIX));
-    assert_eq!(saved["build"], json!(SIX));
-    assert!(saved.get("excluded").is_none());
-    let (orders, why) = Orders::read(&state);
-    assert_eq!((orders.plan, orders.build, why), (six(), six(), None));
-    let again = std::fs::read_to_string(state.join("sources.json")).unwrap();
-    first_start(&state);
-    assert_eq!(
-        std::fs::read_to_string(state.join("sources.json")).unwrap(),
-        again
-    );
-    t.file(
-        "state/sources.json",
-        r#"{"order_version":2,"plan":["subscription"],"build":["api","subscription"]}"#,
-    );
-    first_start(&state);
-    let (own, _) = Orders::read(&state);
-    assert_eq!(own.plan, [Step::Subscription]);
-    assert_eq!(own.build, [Step::Api, Step::Subscription]);
-}
-
-#[test]
-fn the_old_by_size_table_becomes_six_and_the_gemini_ones_go_through_the_saved_levels() {
-    let t = Tools::new("src-tables");
-    let state = t.path().join("state");
-    t.file(
-        "state/sources.json",
-        r#"{"plan":["api"],"build":["subscription"],"equal":[{"from":{"model":"opus","effort":"high"},"to":{"model":"gemini-4-hydrogen","effort":"high"}}]}"#,
-    );
-    t.file(
-        "state/sessions.json",
-        r#"{"bySize":{"plan":{"M":{"model":"opus","effort":"high"},"L":{"model":"opus","effort":"medium"}},"build":{"S":{"model":"sonnet","effort":"high"}},"review":{"M":{"model":"opus","effort":"xhigh"}}},"app":{"source":"api"}}"#,
-    );
-    first_start(&state);
-    let read = |name: &str| -> Value {
-        serde_json::from_str(&std::fs::read_to_string(state.join(name)).unwrap()).unwrap()
-    };
-    let saved = read("sessions.json");
-    let tables = saved["bySize"].as_object().unwrap();
-    assert_eq!(tables.len(), 6);
-    let cell = |model: &str, effort: &str| json!({"model": model, "effort": effort});
-    for word in [
-        "subscription",
-        "api",
-        "antigravity-claude-subscription",
-        "antigravity-claude-api",
-    ] {
-        assert_eq!(
-            saved["bySize"][word]["plan"]["M"],
-            cell("opus", "high"),
-            "{word}"
-        );
-        assert_eq!(saved["bySize"][word]["build"]["S"], cell("sonnet", "high"));
-        assert_eq!(saved["bySize"][word]["review"]["M"], cell("opus", "xhigh"));
-    }
-    for word in ["antigravity-gemini-subscription", "antigravity-gemini-api"] {
-        assert_eq!(
-            saved["bySize"][word]["plan"]["M"],
-            cell("gemini-4-hydrogen", "high"),
-            "{word}: an entry matched"
-        );
-        assert_eq!(
-            saved["bySize"][word]["plan"]["L"],
-            cell("gemini-4-neon", "medium"),
-            "{word}: none matched, Neon at the cell's effort"
-        );
-        assert_eq!(
-            saved["bySize"][word]["build"]["S"],
-            cell("gemini-4-neon", "high")
-        );
-    }
-    assert_eq!(saved["app"], json!({"source": "api"}));
-    assert!(read("sources.json").get("equal").is_none());
-    let again = std::fs::read_to_string(state.join("sessions.json")).unwrap();
-    first_start(&state);
-    assert_eq!(
-        std::fs::read_to_string(state.join("sessions.json")).unwrap(),
-        again
-    );
 }
 
 #[test]
@@ -320,78 +224,6 @@ fn a_saved_order_with_old_antigravity_words_reads_them_without_the_model() {
     assert_eq!(orders.plan, [Step::Api, gemini, Step::Subscription]);
     assert_eq!(orders.build, [claude, gemini, gemini, Step::Subscription]);
 }
-
-#[test]
-fn the_first_start_writes_the_defaults_and_moves_old_picks_to_order() {
-    let t = Tools::new("src-first");
-    t.file("state/sessions.json", &json!({
-        "tools": {"source": "antigravity", "plan": {"model": "opus"}},
-        "app": {"source": "api"},
-        "groom": {"source": "antigravity"}, "doctor": {"source": "antigravity"}, "finder": {"source": "antigravity"},
-        "docsweep": {"source": "antigravity"}, "triage": {"source": "antigravity"},
-    }).to_string());
-    let state = t.path().join("state");
-    first_start(&state);
-    let all: Value =
-        serde_json::from_str(&std::fs::read_to_string(state.join("sessions.json")).unwrap())
-            .unwrap();
-    for key in ["tools", "groom", "doctor", "finder"] {
-        assert!(all[key].get("source").is_none(), "{key}");
-    }
-    assert_eq!(
-        (
-            &all["app"]["source"],
-            &all["docsweep"]["source"],
-            &all["triage"]["source"]
-        ),
-        (&json!("api"), &json!("antigravity"), &json!("antigravity"))
-    );
-    assert_eq!(all["tools"]["plan"]["model"], "opus");
-    assert_eq!(Orders::read(&state), (Orders::defaults(), None));
-    assert!(state.join("sources.json").exists());
-    t.file(
-        "state/sessions.json",
-        &json!({"tools": {"source": "antigravity"}}).to_string(),
-    );
-    first_start(&state);
-    assert!(std::fs::read_to_string(state.join("sessions.json"))
-        .unwrap()
-        .contains("antigravity"));
-}
-
-#[test]
-fn the_first_start_deletes_the_state_files_nothing_reads_any_more() {
-    let t = Tools::new("src-stale");
-    let state = t.path().join("state");
-    let stale = [
-        "antigravity-key",
-        "antigravity-key-until",
-        "antigravity-key-why",
-        "antigravity-key-misses",
-        "antigravity-until",
-        "antigravity-argon-until",
-        "antigravity-flash-until",
-        "antigravity-gemini-until",
-        "antigravity-gemini-misses",
-        "antigravity-gemini-said",
-    ];
-    let kept = [
-        "antigravity.on",
-        "antigravity-gemini-api-until",
-        "antigravity-claude-subscription-why",
-    ];
-    for name in stale.iter().chain(&kept) {
-        t.file(&format!("state/{name}"), "1\n");
-    }
-    first_start(&state);
-    for name in stale {
-        assert!(!state.join(name).exists(), "{name}");
-    }
-    for name in kept {
-        assert!(state.join(name).exists(), "{name}");
-    }
-}
-
 #[test]
 fn an_old_level_is_found_by_its_alias_and_effort_else_neon_at_the_same_effort() {
     let rows = default_equal();

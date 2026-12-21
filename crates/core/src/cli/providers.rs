@@ -8,6 +8,7 @@ use crate::cli::providerrule::ProviderRule;
 use crate::cli::standing::Standing;
 use crate::cli::Cli;
 use crate::config::Settings;
+use crate::programs::Programs;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
@@ -45,11 +46,22 @@ impl Drop for Look {
 
 pub struct Providers<'a> {
     state: &'a StateDir,
+    programs: Option<&'a dyn Programs>,
 }
 
 impl<'a> Providers<'a> {
     pub fn new(state: &'a StateDir) -> Self {
-        Self { state }
+        Self {
+            state,
+            programs: None,
+        }
+    }
+
+    pub fn with(state: &'a StateDir, programs: &'a dyn Programs) -> Self {
+        Self {
+            state,
+            programs: Some(programs),
+        }
     }
 
     fn book() -> MutexGuard<'static, Vec<LoginEntry>> {
@@ -154,7 +166,10 @@ impl<'a> Providers<'a> {
             }
         };
         let look = Look { cli, id };
-        let status = cli.provider().login_status(self.state);
+        let status = match self.programs {
+            Some(programs) => programs.sign_in(cli, self.state),
+            None => cli.provider().login_status(self.state),
+        };
         let login = {
             let mut book = Self::book();
             match book

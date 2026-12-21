@@ -10,6 +10,7 @@ use crate::cli::providers::Providers;
 use crate::cli::standing::Standing;
 use crate::cli::Cli;
 use crate::config::Settings;
+use crate::programs::MockPrograms;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
@@ -510,4 +511,29 @@ fn antigravity_says_it_is_signed_out_on_a_later_line_of_its_error() {
         login.no_answer.map(|miss| miss.why).as_deref(),
         Some("Error: dial tcp: no such host")
     );
+}
+
+#[test]
+fn a_book_given_programs_asks_them_and_starts_no_program() {
+    let dir = std::env::temp_dir().join(format!("prw-providers-given-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state = StateDir::new(dir.clone());
+    std::fs::write(state.config(), "{}").unwrap();
+    Providers::clear_cache();
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_sign_in()
+        .withf(|cli, _| *cli == Cli::Claude)
+        .times(1)
+        .returning(|_, _| LoginStatus::SignedIn("lena@acme.test · Pro plan".into(), None));
+
+    let first = Providers::with(&state, &programs).login_for(Cli::Claude);
+    let second = Providers::with(&state, &programs).login_for(Cli::Claude);
+
+    assert_eq!(first.account(), Some("lena@acme.test · Pro plan"));
+    assert_eq!(second.account(), Some("lena@acme.test · Pro plan"));
+    programs.checkpoint();
+    Providers::clear_cache();
+    let _ = std::fs::remove_dir_all(&dir);
 }

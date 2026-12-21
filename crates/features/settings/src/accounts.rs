@@ -73,7 +73,7 @@ impl<'a> Accounts<'a> {
                 })
             })
             .collect();
-        let net = Providers::new(self.state_dir);
+        let net = Providers::with(self.state_dir, self.programs);
         let provider_row =
             |cli: Cli| Self::provider_row(&net.login_for(cli), sign_ins.get(cli.word()));
         let claude = provider_row(Cli::Claude);

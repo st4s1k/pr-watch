@@ -138,7 +138,8 @@ impl<'a> Check<'a> {
                 host: None,
             }
         });
-        let used = prw_core::cli::providers::Providers::new(self.state_dir).used_clis();
+        let used =
+            prw_core::cli::providers::Providers::with(self.state_dir, self.programs).used_clis();
         if used.contains(&prw_core::cli::Cli::Claude) {
             found.push(Item::tool(
                 self.programs,

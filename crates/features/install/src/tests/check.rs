@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use mockall::predicate::eq;
+use prw_core::cli::loginstatus::LoginStatus;
 use prw_core::githost::MockGitHost;
 use prw_core::programs::{Fix, MockPrograms};
 use prw_types::statedir::StateDir;
@@ -58,6 +59,9 @@ fn missing_needed_tool_reports_missing_with_fix() {
 fn missing_optional_tool_reports_optional_with_fix() {
     let mut programs = MockPrograms::new();
     programs.expect_find().returning(|_| None);
+    programs
+        .expect_sign_in()
+        .returning(|cli, state| cli.provider().login_status(state));
     programs.expect_fix().returning(|_| Fix {
         command: Some(vec!["fake-install".into(), "claude".into()]),
         link: "https://docs.claude.com/en/docs/claude-code/setup",
@@ -75,12 +79,20 @@ fn missing_optional_tool_reports_optional_with_fix() {
     );
 }
 
-fn tools_found() -> MockPrograms {
+fn tools_on_path() -> MockPrograms {
     let mut programs = MockPrograms::new();
     programs
         .expect_find()
         .returning(|name| Some(PathBuf::from(format!("/fake/bin/{name}"))));
     programs.expect_version().returning(|_| "1.0".to_string());
+    programs
+}
+
+fn tools_found() -> MockPrograms {
+    let mut programs = tools_on_path();
+    programs
+        .expect_sign_in()
+        .returning(|cli, state| cli.provider().login_status(state));
     programs
 }
 
@@ -163,21 +175,17 @@ fn check_lists_antigravity_when_sessions_use_it() {
 fn items_for_gates_claude_and_agy_symmetrically_on_used_clis() {
     let dir = std::env::temp_dir().join(format!("prw-install-sym-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let empty_bin = dir.join("empty-bin");
-    std::fs::create_dir_all(&empty_bin).unwrap();
-    let prev_path = std::env::var_os("PATH");
-    let prev_places = std::env::var_os("PRW_PLACES");
-    let prev_claude = std::env::var_os("CLAUDE_CONFIG_DIR");
-    std::env::set_var("PATH", &empty_bin);
-    std::env::set_var("PRW_PLACES", &empty_bin);
-    std::env::set_var("CLAUDE_CONFIG_DIR", dir.join("claude"));
+    std::fs::create_dir_all(&dir).unwrap();
     prw_core::cli::providers::Providers::clear_cache();
 
     let agy_dir = dir.join("agy");
     std::fs::create_dir_all(&agy_dir).unwrap();
     let agy_state = StateDir::new(&agy_dir);
     std::fs::write(agy_state.config(), r#"{"sessions": {"cli": "agy"}}"#).unwrap();
-    let programs = tools_found();
+    let mut programs = tools_on_path();
+    programs
+        .expect_sign_in()
+        .returning(|_, _| LoginStatus::SignedOut("signed out".into()));
     let agy_items = Check::new(&agy_state, &programs, None).items_for("github.com");
 
     prw_core::cli::providers::Providers::clear_cache();
@@ -187,18 +195,6 @@ fn items_for_gates_claude_and_agy_symmetrically_on_used_clis() {
     std::fs::write(claude_state.config(), r#"{"sessions": {"cli": "claude"}}"#).unwrap();
     let claude_items = Check::new(&claude_state, &programs, None).items_for("github.com");
 
-    match prev_path {
-        Some(v) => std::env::set_var("PATH", v),
-        None => std::env::remove_var("PATH"),
-    }
-    match prev_places {
-        Some(v) => std::env::set_var("PRW_PLACES", v),
-        None => std::env::remove_var("PRW_PLACES"),
-    }
-    match prev_claude {
-        Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
-        None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
-    }
     prw_core::cli::providers::Providers::clear_cache();
     let _ = std::fs::remove_dir_all(&dir);
 

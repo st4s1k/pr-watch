@@ -7,9 +7,12 @@ use std::path::{Path, PathBuf};
 use std::process::Child;
 use std::time::Duration;
 
+use crate::cli::loginstatus::LoginStatus;
+use crate::cli::Cli;
 use crate::process::Failed;
 use crate::session::Tool;
 use crate::ProgramsError;
+use prw_types::statedir::StateDir;
 
 pub use fix::*;
 pub use signaturefault::*;
@@ -48,4 +51,5 @@ pub trait Programs: Send + Sync {
         cols: u16,
         rows: u16,
     ) -> io::Result<SpawnedPty>;
+    fn sign_in(&self, cli: Cli, state: &StateDir) -> LoginStatus;
 }

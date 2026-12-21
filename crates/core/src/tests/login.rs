@@ -6,16 +6,21 @@ use prw_types::settings::Repo;
 use super::Wrong;
 use prw_types::fresh_dir;
 
-#[test]
-fn wrong_check_accepts_signed_in_gh_when_repo_me_is_empty() {
-    let repo = Repo::at("", "acme/orders".parse().unwrap());
-    super::LoginCache::clear();
+fn me_on_github_once() -> MockGitHost {
     let mut account = MockGitHost::new();
     account
         .expect_login()
         .withf(|host| host == "github.com")
         .times(1)
         .returning(|_| Ok("me".parse().unwrap()));
+    account
+}
+
+#[test]
+fn wrong_check_accepts_signed_in_gh_when_repo_me_is_empty() {
+    let repo = Repo::at("", "acme/orders".parse().unwrap());
+    super::LoginCache::clear();
+    let account = me_on_github_once();
 
     assert_eq!(Wrong::check(&account, &repo), Ok(()));
 }
@@ -94,12 +99,7 @@ fn login_cache_calls_github_once_for_three_repos_on_same_host_and_shares_with_re
     )
     .unwrap();
 
-    let mut account = MockGitHost::new();
-    account
-        .expect_login()
-        .withf(|host| host == "github.com")
-        .times(1)
-        .returning(|_| Ok("me".parse().unwrap()));
+    let account = me_on_github_once();
 
     let repos = Settings::of(&state_dir).watched_with_logins(Some(&account));
     assert_eq!(repos.len(), 3);

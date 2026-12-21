@@ -5,10 +5,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use portable_pty::{native_pty_system, PtySize};
+use prw_core::cli::loginstatus::LoginStatus;
+use prw_core::cli::Cli;
 use prw_core::process::{self, Failed};
 use prw_core::programs::{find, Fix, Programs, SignatureFault, SpawnedPty};
 use prw_core::session::Tool;
 use prw_core::ProgramsError;
+use prw_types::statedir::StateDir;
 
 use crate::session::ptycommand::PtyCommand;
 use crate::session::ptyread::PtyRead;
@@ -287,6 +290,10 @@ impl Programs for HostPrograms {
         Ok(SpawnedPty::new(
             pty_reader, pty_writer, killer, try_wait, wait, close,
         ))
+    }
+
+    fn sign_in(&self, cli: Cli, state: &StateDir) -> LoginStatus {
+        cli.provider().login_status(state)
     }
 }
 

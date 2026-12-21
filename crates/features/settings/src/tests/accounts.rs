@@ -1,8 +1,11 @@
 use std::collections::BTreeMap;
 use std::fs;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
-#[cfg(unix)]
+use prw_core::cli::loginstatus::LoginStatus;
 use prw_core::cli::providers::Providers;
+use prw_core::cli::Cli;
 use prw_core::githost::MockGitHost;
 use prw_core::programs::MockPrograms;
 use prw_core::ticketboard::MockTicketBoard;
@@ -14,10 +17,17 @@ use super::Accounts;
 use prw_types::fresh_dir;
 
 fn programs() -> MockPrograms {
+    programs_signing_in(|cli, state| cli.provider().login_status(state))
+}
+
+fn programs_signing_in(
+    sign_in: impl FnMut(Cli, &StateDir) -> LoginStatus + Send + 'static,
+) -> MockPrograms {
     let mut programs = MockPrograms::new();
     programs
         .expect_mac_name()
         .returning(|| "Ann's Mac".to_string());
+    programs.expect_sign_in().returning(sign_in);
     programs
 }
 
@@ -83,30 +93,18 @@ fn github_lists_one_row_per_repo_host() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-#[cfg(unix)]
 #[test]
 fn accounts_caches_claude_account_label_across_polls() {
-    use std::os::unix::fs::PermissionsExt;
-    let dir = std::env::temp_dir().join(format!("prw-accounts-claude-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    let bin = dir.join("bin");
-    let count_file = dir.join("count");
-    fs::create_dir_all(&bin).unwrap();
-    let fake_claude = bin.join("claude");
-    fs::write(
-        &fake_claude,
-        format!(
-            "#!/bin/sh\necho x >> '{}'\necho '{{\"loggedIn\":true,\"email\":\"lena@acme.test\",\"subscriptionType\":\"pro\"}}'\n",
-            count_file.display()
-        ),
-    )
-    .unwrap();
-    fs::set_permissions(&fake_claude, fs::Permissions::from_mode(0o755)).unwrap();
-
-    let prev_path = std::env::var_os("PATH");
-    let prev_places = std::env::var_os("PRW_PLACES");
-    std::env::set_var("PATH", &bin);
-    std::env::set_var("PRW_PLACES", &bin);
+    let dir = fresh_dir("prw-accounts-claude");
+    let looks = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&looks);
+    let programs = programs_signing_in(move |cli, _| match cli {
+        Cli::Claude => {
+            counted.fetch_add(1, Ordering::SeqCst);
+            LoginStatus::SignedIn("lena@acme.test · Pro plan".into(), None)
+        }
+        Cli::Agy => LoginStatus::SignedOut("signed out".into()),
+    });
     Providers::clear_cache();
 
     let state_dir = StateDir::new(&dir);
@@ -124,19 +122,10 @@ fn accounts_caches_claude_account_label_across_polls() {
     board.expect_signed_in().returning(|| false);
 
     let sign_ins = BTreeMap::new();
-    let first = Accounts::of(&state_dir, None, Ok(&account), &programs(), &board).answer(&sign_ins);
-    let second =
-        Accounts::of(&state_dir, None, Ok(&account), &programs(), &board).answer(&sign_ins);
-    let runs = fs::read_to_string(&count_file).unwrap().lines().count();
+    let first = Accounts::of(&state_dir, None, Ok(&account), &programs, &board).answer(&sign_ins);
+    let second = Accounts::of(&state_dir, None, Ok(&account), &programs, &board).answer(&sign_ins);
+    let runs = looks.load(Ordering::SeqCst);
 
-    match prev_path {
-        Some(v) => std::env::set_var("PATH", v),
-        None => std::env::remove_var("PATH"),
-    }
-    match prev_places {
-        Some(v) => std::env::set_var("PRW_PLACES", v),
-        None => std::env::remove_var("PRW_PLACES"),
-    }
     Providers::clear_cache();
     let _ = fs::remove_dir_all(&dir);
 

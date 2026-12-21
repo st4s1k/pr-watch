@@ -754,18 +754,31 @@ fn add_a_worker_writes_the_count_and_starts_it() {
     }
 }
 
-#[test]
-fn add_a_worker_on_a_stopping_lane_only_raises_the_number() {
+fn add_a_worker_with_your_stop_set(state: &str) {
     let rec = Recorder::new();
     let mut r = saved();
     r["settings"]["lanes"]["bugs"]["workers"] = 2.into();
     r["runners"]["bugs"]["Ok"]["running"] = true.into();
-    r["runners"]["bugs"]["Ok"]["state"] = "Stopping".into();
+    r["runners"]["bugs"]["Ok"]["state"] = state.into();
+    r["holds"]["stops"] = serde_json::json!({"bugs": ""});
+    r["holds"]["stop_by_you"] = serde_json::json!(["bugs"]);
     let mut h = running(r, &rec, WIDE);
     settle(&mut h);
     click(&mut h, "Add a worker", 1);
     wait_for(&mut h, &rec, 1);
-    assert_eq!(rec.calls(), ["set-setting bugs workers 3"]);
+    assert_eq!(rec.calls(), ["set-setting bugs workers 3"], "{state}");
+    assert_eq!(h.state().snap.settings.lanes["bugs"].workers, 3, "{state}");
+    assert!(h.state().snap.holds.stopped_by_you("bugs"), "{state}");
+}
+
+#[test]
+fn add_a_worker_on_a_stopping_lane_only_raises_the_number() {
+    add_a_worker_with_your_stop_set("Stopping");
+}
+
+#[test]
+fn add_a_worker_on_a_restarting_lane_you_stopped_only_raises_the_number() {
+    add_a_worker_with_your_stop_set("Restarting");
 }
 
 #[test]

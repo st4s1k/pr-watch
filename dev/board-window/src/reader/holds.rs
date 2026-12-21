@@ -169,8 +169,12 @@ impl Holds {
         self.stops.get(key).map_or("", String::as_str)
     }
 
+    pub fn stopped_by_you(&self, key: &str) -> bool {
+        self.stop_by_you.iter().any(|k| k == key)
+    }
+
     pub fn restarting(&self, key: &str) -> bool {
-        !self.stop_by_you.iter().any(|k| k == key)
+        !self.stopped_by_you(key)
             && self
                 .stops
                 .get(key)

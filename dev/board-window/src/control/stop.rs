@@ -189,11 +189,10 @@ impl StopAll<'_> {
             .filter(|(name, _)| alive(name))
             .map(|(_, what)| what.to_string())
             .collect();
-        for (name, what) in self.more_workers() {
+        for (_, what) in self.more_workers() {
             if !on.contains(&what) {
                 on.push(what);
             }
-            let _ = name;
         }
         for name in &legacy {
             if let Some(worker) = LaneWorker::of_tmux(name) {
@@ -282,6 +281,7 @@ impl StopAll<'_> {
 
     fn end_all(&self) {
         let w = self.w;
+        let folders = self.more_folders();
         self.append(STOPPED, "ending");
         for name in LOOPS.iter().map(|l| l.0).chain([HEALTH]) {
             w.tmux.kill(name);
@@ -299,7 +299,7 @@ impl StopAll<'_> {
             .iter()
             .map(std::string::ToString::to_string)
             .chain(["tools".to_string()])
-            .chain(self.more_folders())
+            .chain(folders)
         {
             self.keep(&w.ends.work(&name), &name, STOPPED_BY_YOU);
         }

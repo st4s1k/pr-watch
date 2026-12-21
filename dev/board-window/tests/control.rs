@@ -1606,6 +1606,35 @@ fn the_end_keeps_each_work_folder_and_clears_the_tools_flight() {
 }
 
 #[test]
+fn the_end_keeps_the_folders_of_a_worker_above_the_count() {
+    let lab = Lab::new("keeps-above", &["pr-watch-bugs-3"]);
+    lab.put("STOPPED", "2026-10-07T18:02:00 now\n");
+    lab.put("sessions.json", r#"{"bugs": {"workers": 2}}"#);
+    lab.run(&["stop-wait"]);
+    let names = [
+        "dev",
+        "bugs",
+        "testfix",
+        "refactor",
+        "fix",
+        "bugfix",
+        "testfix-fix",
+        "refactor-fix",
+        "tools",
+        "bugs-2",
+        "bugs-2-fix",
+        "bugs-3",
+        "bugs-3-fix",
+    ];
+    let want: Vec<String> = names
+        .iter()
+        .map(|n| format!("/home/code/pr-watch-work/{n} {n} · Stopped by you"))
+        .collect();
+    assert_eq!(*lab.kept.borrow(), want);
+    assert!(lab.calls().contains(&"kill pr-watch-bugs-3".to_string()));
+}
+
+#[test]
 fn only_a_runner_session_is_ended() {
     for command in ["claude -p build", "agy -p build", "/x/claude -p y"] {
         assert!(RealEnds::ours(command, 100, 100), "{command}");

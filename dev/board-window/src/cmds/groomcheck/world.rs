@@ -135,7 +135,7 @@ pub fn load(tools: &Path) -> World {
                     Fate::Live
                 };
                 fates.insert(item.id.clone(), (item.title.clone(), fate));
-                listed.extend(item.text_paths());
+                listed.insert(item.text_path());
                 let text = read_all(&queue, &item);
                 live.push(Entry {
                     folder,
@@ -149,7 +149,7 @@ pub fn load(tools: &Path) -> World {
         let got = items::fields_in(&mut kept, &queue, &format!("done/{folder}"));
         notes.extend(got.bad.iter().map(|b| format!("not read: {b}")));
         for (item, _, _) in got.rows {
-            listed.extend(item.text_paths());
+            listed.insert(item.text_path());
             let fate = if item.cut.is_some() {
                 Fate::Cut
             } else {

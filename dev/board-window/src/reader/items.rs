@@ -120,8 +120,6 @@ pub struct Item {
     pub priority_by: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vip: Option<bool>,
-    #[serde(skip)]
-    pub legacy_content: Vec<String>,
 }
 
 impl Item {
@@ -149,34 +147,12 @@ impl Item {
         self
     }
 
-    pub fn text_paths(&self) -> Vec<String> {
-        if self.legacy_content.is_empty() {
-            vec![format!("items/{}.md", self.id)]
-        } else {
-            self.legacy_content.clone()
-        }
+    pub fn text_path(&self) -> String {
+        format!("items/{}.md", self.id)
     }
 
-    pub fn has_legacy_paths(&self) -> bool {
-        let canonical = format!("items/{}.md", self.id);
-        !self.legacy_content.is_empty()
-            && (self.legacy_content.len() != 1 || self.legacy_content[0] != canonical)
-    }
-
-    pub fn read_md(&self, mut read: impl FnMut(&str) -> Option<String>) -> String {
-        let paths = self.text_paths();
-        let texts: Vec<String> = paths.iter().filter_map(|p| read(p)).collect();
-        if texts.is_empty() && !self.legacy_content.is_empty() {
-            let canonical = format!("items/{}.md", self.id);
-            if !paths.iter().any(|p| p == &canonical) {
-                return read(&canonical).unwrap_or_default();
-            }
-        }
-        match texts.len() {
-            0 => String::new(),
-            1 => texts.into_iter().next().unwrap_or_default(),
-            _ => super::parts::join_parts(&texts),
-        }
+    pub fn read_md(&self, read: impl FnOnce(&str) -> Option<String>) -> String {
+        read(&self.text_path()).unwrap_or_default()
     }
 
     pub(crate) fn queued_at(&self) -> Option<i64> {
@@ -220,13 +196,6 @@ pub(super) fn is_id(t: &str) -> bool {
         .next()
         .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
-}
-
-fn is_legacy_path(t: &str) -> bool {
-    t.starts_with("items/")
-        && Path::new(t).extension().is_some_and(|e| e == "md")
-        && t.len() > 9
-        && !t.split('/').any(|p| p == "..")
 }
 
 fn is_at(t: &str) -> bool {
@@ -350,17 +319,6 @@ pub fn check(text: &str, rel: &str, folder: &str) -> Result<Item, Error> {
         why,
     };
     let mut json: serde_json::Value = serde_json::from_str(text).map_err(|e| at(e.to_string()))?;
-    let legacy_content: Vec<String> = json
-        .get("content")
-        .and_then(serde_json::Value::as_array)
-        .map(|a| {
-            a.iter()
-                .filter_map(serde_json::Value::as_str)
-                .filter(|p| is_legacy_path(p))
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default();
     if let Some(o) = json.as_object_mut() {
         o.remove("pinned");
         o.remove("content");
@@ -378,8 +336,7 @@ pub fn check(text: &str, rel: &str, folder: &str) -> Result<Item, Error> {
     {
         return Err(at(format!("{key} is null, leave it out")));
     }
-    let mut item: Item = serde_json::from_value(json).map_err(|e| at(e.to_string()))?;
-    item.legacy_content = legacy_content;
+    let item: Item = serde_json::from_value(json).map_err(|e| at(e.to_string()))?;
     let file = rel.rsplit('/').next().unwrap_or(rel);
     let stem = file.strip_suffix(".json").unwrap_or(file);
     if let Some(why) = id_fault(&item, stem) {

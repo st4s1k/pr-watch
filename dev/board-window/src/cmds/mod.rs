@@ -35,7 +35,6 @@ pub mod partbuilt;
 pub mod queueadd;
 pub mod queuedir;
 pub mod queuepropose;
-pub mod queuerename;
 pub mod realtickets;
 pub mod refactorfind;
 pub mod replycheck;
@@ -178,7 +177,6 @@ const HELP: &[(&str, &str, &str)] = &[
     ("attach", "<name>", "attaches the terminal to a running dev tool session (Ctrl-] detaches)."),
     ("screen", "<name>", "prints the current screen of a running dev tool session."),
     ("queue-add", queueadd::ARGS, queueadd::HELP),
-    ("queue-rename-content", queuerename::ARGS, queuerename::HELP),
     ("dig-add", "<topic> \"<brief>\"", "a waiting topic's dig queued in the queue's digs/ folder; the watchdog runs it as the Dig job"),
     ("dig-wait", digwait::DigWait::ARGS, digwait::DigWait::HELP),
     ("dig", "[start]", "one queued dig, open topics first, in its own session on the Dig job's model, effort and source: the watchdog's call in session pr-watch-dig; start: the devboard's Run now, at once, none while one runs"),
@@ -382,7 +380,6 @@ pub fn main(args: &[String]) -> i32 {
         "egui-version" => return EguiVersion::main(&tools, &args[1..]),
         "queuedir" => return queuedir::main(&tools, &args[1..]),
         "queue-add" => return queueadd::main(&tools, &args[1..]),
-        "queue-rename-content" => return queuerename::main(&tools, &args[1..]),
         "dig-add" => return digadd::DigAdd::main(&tools, &args[1..]),
         "dig-wait" => return digwait::DigWait::main(&tools, &args[1..]),
         "dig" => return digs::main(&tools, &args[1..]),

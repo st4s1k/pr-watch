@@ -1304,59 +1304,25 @@ fn queue_row_shows_first_ready_source_and_falls_back_when_resting() {
 }
 
 #[test]
-fn pre_migration_drifted_and_two_file_items_read_their_legacy_content() {
-    let t = Tools::new("legacy-queue");
+fn a_stray_content_list_is_ignored_and_the_text_comes_from_the_items_own_file() {
+    let t = Tools::new("stray-content");
     t.item(
         "app",
         "drift",
         json!({
             "title": "Drifted.",
-            "queued": hours_ago(3),
-            "content": ["items/old-drift.md"],
-        }),
-    );
-    fs::remove_file(t.path().join("queue/items/drift.md")).unwrap();
-    t.file("queue/items/old-drift.md", "Drifted text.\n");
-    t.item(
-        "app",
-        "two",
-        json!({
-            "title": "Two parts.",
-            "queued": hours_ago(2),
-            "content": ["items/two-a.md", "items/two-b.md"],
-        }),
-    );
-    fs::remove_file(t.path().join("queue/items/two.md")).unwrap();
-    t.file(
-        "queue/items/two-a.md",
-        "Part one.\nBuilt in 2 parts: (1) one; (2) two.\n",
-    );
-    t.file(
-        "queue/items/two-b.md",
-        "Part two.\nPart 1 built 2026-10-29: one.\n",
-    );
-    t.item(
-        "app",
-        "after",
-        json!({
-            "title": "After part 1.",
             "queued": hours_ago(1),
-            "needs": ["two#1"],
+            "content": ["items/old-drift.md", "items/old-drift-2.md"],
         }),
     );
+    t.file("queue/items/drift.md", "Own text.\n");
+    t.file("queue/items/old-drift.md", "Old text.\n");
+    t.file("queue/items/old-drift-2.md", "Old second text.\n");
 
     let rows = lane(&t, "queue", &[], &no_prices());
     assert!(rows.bad.is_empty(), "{:?}", rows.bad);
     let drift = rows.rows.iter().find(|r| r.id == "drift").unwrap();
-    assert_eq!(drift.md, "Drifted text.");
-    let two = rows.rows.iter().find(|r| r.id == "two").unwrap();
-    assert!(
-        two.md.contains("Part one.") && two.md.contains("Part two."),
-        "{}",
-        two.md
-    );
-    let after = rows.rows.iter().find(|r| r.id == "after").unwrap();
-    assert_eq!(after.waits, "");
+    assert_eq!(drift.md, "Own text.");
 }
 
 #[test]

@@ -162,7 +162,7 @@ fn digest(e: &Entry, w: &World, now: i64) -> String {
         e.item.title,
         e.item.size.word(),
         e.item.kind.word(),
-        e.item.text_paths().join(", ")
+        e.item.text_path()
     );
     line.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -210,7 +210,7 @@ pub fn prompt(
                 e.state,
                 e.place.word(),
                 e.item.title,
-                e.item.text_paths().join(", ")
+                e.item.text_path()
             );
         } else {
             let _ = writeln!(text, "{}", digest(e, world, now));

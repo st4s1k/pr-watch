@@ -25,12 +25,11 @@ impl All {
                 Some((_, rels)) => rels.push(rel),
                 None => where_is.push((&item.id, vec![rel])),
             }
-            for path in item.text_paths() {
-                if !mds.contains(&path) {
-                    out.push(format!("{rel}: text \"{path}\" has no file"));
-                }
-                named.insert(path);
+            let path = item.text_path();
+            if !mds.contains(&path) {
+                out.push(format!("{rel}: text \"{path}\" has no file"));
             }
+            named.insert(path);
         }
         out.extend(
             where_is

@@ -145,7 +145,6 @@ mod push;
 mod queue;
 mod queueadd;
 mod queuedir;
-mod queuerename;
 mod quota;
 mod quotes;
 mod readkept;

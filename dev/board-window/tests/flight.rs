@@ -1180,30 +1180,6 @@ fn single_file_fold_reads_part_built_after_part_2_marker() {
         item_of(&w.flights(&passed), "queue").item,
         "The folded bench, 2 of 2 pass"
     );
-
-    let mut drifted = Lanes::new(
-        "fold-drifted",
-        &format!("{LOOPS}  201   200     9:00 claude -p go\n"),
-    );
-    drifted.t.item(
-        "app",
-        "folded",
-        json!({"title": title, "size": "L", "content": ["items/old-folded.md"]}),
-    );
-    std::fs::remove_file(drifted.t.path().join("queue/items/folded.md")).unwrap();
-    drifted.t.file(
-        "queue/items/old-folded.md",
-        "First body.\nBuilt in 2 parts: (1) the legs; (2) the top.\n\nPart 2\n\nSecond body.\n\nPart 1 built 2026-10-29: the legs.\n",
-    );
-    drifted.sessions.runner = vec![session("", "build", "201", 9, "")];
-    let df = item_of(
-        &drifted.flights(&[&format!("10:20 start: {title}")]),
-        "queue",
-    );
-    assert_eq!(
-        df.parts.as_ref().map(|p| (p.part, p.total)),
-        Some((2, Some(2)))
-    );
 }
 
 #[test]

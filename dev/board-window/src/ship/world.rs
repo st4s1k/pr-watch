@@ -513,16 +513,11 @@ impl Real {
             .pairs
             .read(&Pairs::rel_of("queued", &self.lane.folder, &name))
             .ok()?;
-        item.text_paths()
-            .into_iter()
-            .filter_map(|p| {
-                let at = fs::metadata(self.q.pairs.root.join(p))
-                    .ok()?
-                    .modified()
-                    .ok()?;
-                Some(at.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs())
-            })
-            .max()
+        let at = fs::metadata(self.q.pairs.root.join(item.text_path()))
+            .ok()?
+            .modified()
+            .ok()?;
+        Some(at.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs())
     }
 
     pub fn parked_build(&self, title: &str) -> Option<String> {

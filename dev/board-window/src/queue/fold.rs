@@ -70,7 +70,6 @@ impl Fold {
         state: &str,
     ) -> Result<(), Error> {
         let rel = q.pair_at(state, lane, name)?;
-        let legacy = q.pairs.named_by(&rel);
         let old = q.pairs.read(&rel)?;
         let headed = if Queue::is_titled(text) {
             text.to_string()
@@ -96,17 +95,7 @@ impl Fold {
             ..got.item
         };
         self.pairs.write_pair(state, &item, &got.md)?;
-        self.remove_legacy(&item.id, &legacy);
         Ok(())
-    }
-
-    fn remove_legacy(&self, id: &str, legacy: &[String]) {
-        let keep = Pairs::md_rel(id);
-        for path in legacy {
-            if path != &keep {
-                let _ = std::fs::remove_file(self.pairs.root.join(path));
-            }
-        }
     }
 
     pub fn replace_part(
@@ -119,13 +108,11 @@ impl Fold {
         state: &str,
     ) -> Result<(), Error> {
         let rel = q.pair_at(state, lane, name)?;
-        let legacy = q.pairs.named_by(&rel);
         let old = q.pairs.read(&rel)?;
         let mut parts = Self::fold_parts("replace-part", &old.title, &q.pairs.md(&old))?;
         let at = Self::part_index(&old.id, part, parts.len())?;
         parts[at] = text.to_string();
         q.pairs.write_pair(state, &old, &join_parts(&parts))?;
-        self.remove_legacy(&old.id, &legacy);
         Ok(())
     }
 
@@ -138,7 +125,6 @@ impl Fold {
         state: &str,
     ) -> Result<(), Error> {
         let rel = q.pair_at(state, lane, name)?;
-        let legacy = q.pairs.named_by(&rel);
         let old = q.pairs.read(&rel)?;
         let md = q.pairs.md(&old);
         let mut parts = Self::fold_parts("drop-part", &old.title, &md)?;
@@ -165,7 +151,6 @@ impl Fold {
             parts[0].push_str(&line);
         }
         q.pairs.write_pair(state, &old, &join_parts(&parts))?;
-        self.remove_legacy(&old.id, &legacy);
         Ok(())
     }
 
@@ -232,7 +217,6 @@ impl Fold {
             priority: top.as_ref().and_then(|p| p.priority),
             priority_by: top.and_then(|p| p.priority_by),
             vip: None,
-            legacy_content: vec![],
         };
         let merged = self.merged_md(&parts);
         q.pairs.write_pair("queued", &made, &merged)?;

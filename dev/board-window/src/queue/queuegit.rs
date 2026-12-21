@@ -30,7 +30,7 @@ impl QueueGit {
         let owned: Vec<String> = found
             .refused
             .iter()
-            .flat_map(|l| self.pairs.named_by(All::file_of(l)))
+            .filter_map(|l| Pairs::named_by(All::file_of(l)))
             .collect();
         let strays: Vec<&str> = found
             .orphans
@@ -66,7 +66,7 @@ impl QueueGit {
         let mds: Vec<String> = found
             .refused
             .iter()
-            .flat_map(|f| self.pairs.named_by(All::file_of(f)))
+            .filter_map(|f| Pairs::named_by(All::file_of(f)))
             .collect();
         let faults: Vec<&String> = found
             .refused

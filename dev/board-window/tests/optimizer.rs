@@ -742,7 +742,6 @@ fn sample_item(id: &str) -> Item {
         priority: None,
         priority_by: None,
         vip: None,
-        legacy_content: vec![],
     }
 }
 

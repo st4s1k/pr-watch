@@ -11,6 +11,8 @@ use egui_kittest::{
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets::Mark;
 use prw_window::app::App;
+use prw_window::autoreview::AutoReviewLine;
+use prw_window::folds::Folds;
 use prw_window::keys::Act;
 use prw_window::myprs::Cover;
 use prw_window::pane::Pane;
@@ -835,6 +837,72 @@ fn detail_holds_every_part_of_the_card_in_order() {
         "2 findings",
     ] {
         harness.get_by_label(hidden_in_folds);
+    }
+}
+
+#[test]
+fn each_secondary_fold_of_review_detail_opens_closes_and_keeps_its_state() {
+    let mut world = every_part();
+    world.band.bands[1].rows[3]
+        .card
+        .as_mut()
+        .unwrap()
+        .auto_review = Some(AutoReviewLine {
+        on: false,
+        words: "From the repo rule".into(),
+    });
+    let (prw, _) = Watching::new();
+    let mut harness = reviews_window(
+        "reviews-fold-heads.json",
+        prw.review_answers(vec![Ok(world)]),
+    );
+    harness.set_size(egui::vec2(1600.0, 1400.0));
+    harness.step();
+    open_detail(&mut harness, "api#209");
+    let heads = [
+        (
+            "Description",
+            "description",
+            egui::Role::Label,
+            "stopped before its verdict",
+        ),
+        (
+            "Reviewers",
+            "reviewers",
+            egui::Role::Label,
+            "open for questions",
+        ),
+        ("Settled", "settled", egui::Role::Label, "2 findings"),
+        (
+            "Auto review",
+            "auto_review",
+            egui::Role::CheckBox,
+            "Auto review",
+        ),
+    ];
+    for (head, part, role, inside) in heads {
+        let shown = |harness: &Harness<'static, App>| {
+            let detail = harness.state().pane_rect(Pane::Detail).unwrap();
+            harness
+                .query_all_by_role_and_label(role, inside)
+                .any(|node| detail.contains_rect(node.rect()))
+        };
+        let kept = |harness: &Harness<'static, App>| {
+            harness
+                .state()
+                .state
+                .folds
+                .open(&Folds::review_part("api#209", part), false)
+        };
+        assert!(!shown(&harness), "{head} starts closed");
+        for open in [true, false] {
+            harness
+                .get_by_role_and_label(egui::Role::Button, head)
+                .click();
+            harness.run_steps(2);
+            assert_eq!(shown(&harness), open, "{head} shows its content: {open}");
+            assert_eq!(kept(&harness), open, "{head} keeps its state: {open}");
+        }
     }
 }
 

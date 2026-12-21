@@ -138,6 +138,17 @@ fn combined_problems_and_devboard_summary_sum_and_take_worst_tone() {
 }
 
 #[test]
+fn a_devboard_tone_worse_than_the_windows_wins_and_its_count_adds() {
+    let mut warnings = State::new();
+    errors_state(&mut warnings, 2, Some("warning"));
+    assert_eq!(summary(&warnings, Some((2, Tone::Red))), (4, Tone::Red));
+    assert_eq!(
+        summary(&State::new(), Some((1, Tone::Muted))),
+        (1, Tone::Muted)
+    );
+}
+
+#[test]
 fn info_guard_refusals_do_not_inflate_status_but_stay_visible_in_errors() {
     let answer = serde_json::from_str::<ErrorsAnswer>(
         r#"{"summary": {"open": 0, "worst": null}, "errors": [

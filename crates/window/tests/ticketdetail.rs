@@ -9,6 +9,7 @@ use prw_ui::themes::SPRING;
 use prw_window::adfmark::AdfMark;
 use prw_window::app::App;
 use prw_window::expand::{Comment, Comments, ExpandView};
+use prw_window::folds::Folds;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::ticketbody::TicketBody;
@@ -997,9 +998,7 @@ fn ticket_description_wraps_wide_table_inside_box() {
     );
 }
 
-#[test]
-fn calm_ticket_detail_surfaces_needs_your_answer_first_and_folds_secondary_sections() {
-    use prw_ui::themes::Scheme;
+fn secondary_folds_world() -> prw_window::tickets::Tickets {
     let mut world =
         prw_window::tickets::Tickets::parse(common::ASKS_WORLD).expect("valid asks world");
     let row = ticket_row(&mut world, "API-303").expect("API-303 row");
@@ -1033,6 +1032,52 @@ fn calm_ticket_detail_surfaces_needs_your_answer_first_and_folds_secondary_secti
             ..Default::default()
         }];
     }
+    world
+}
+
+#[test]
+fn each_secondary_fold_of_ticket_detail_opens_closes_and_keeps_its_state() {
+    let (mut harness, _, _) =
+        window_answering("td-fold-heads.json", vec![Ok(secondary_folds_world())]);
+    harness.get_by_label("Open Detail for API-303").click();
+    harness.run_steps(4);
+    let heads = [
+        (
+            "Description",
+            "description",
+            "Keep the gateway backwards compatible.",
+        ),
+        ("Plan", "detail_plan", "Verify active signing keys"),
+        ("Linked PRs", "prs", "api #194"),
+        ("Decisions", "decisions", "Keep dual-key verification"),
+        ("Comments", "comments", "No comments yet."),
+        ("Automation", "automation", "Fully automatic"),
+    ];
+    for (head, part, inside) in heads {
+        let shown = |harness: &Harness<'static, App>| in_rect(harness, inside, detail(harness));
+        let kept = |harness: &Harness<'static, App>| {
+            harness
+                .state()
+                .state
+                .folds
+                .open(&Folds::ticket_part("API-303", part), false)
+        };
+        assert!(!shown(&harness), "{head} starts closed");
+        for open in [true, false] {
+            harness
+                .get_by_role_and_label(egui::Role::Button, head)
+                .click();
+            harness.run_steps(3);
+            assert_eq!(shown(&harness), open, "{head} shows its content: {open}");
+            assert_eq!(kept(&harness), open, "{head} keeps its state: {open}");
+        }
+    }
+}
+
+#[test]
+fn calm_ticket_detail_surfaces_needs_your_answer_first_and_folds_secondary_sections() {
+    use prw_ui::themes::Scheme;
+    let world = secondary_folds_world();
 
     for dark in [true, false] {
         let (mut harness, _, _) =

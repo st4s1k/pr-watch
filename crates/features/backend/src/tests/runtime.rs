@@ -26,10 +26,12 @@ use prw_types::clocks::{Clock, Sleeping};
 use prw_types::leave::Leave;
 use prw_types::statedir::StateDir;
 use serde_json::json;
+use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 use super::{slow_job_place, AppRuntime};
 use crate::error::Write;
+use crate::eyes::SEEN_FOR;
 use crate::lane::LaneJob;
 use crate::parts::BackendParts;
 use crate::sessions::SessionRoutes;
@@ -41,12 +43,12 @@ pub(crate) trait Jobs {
         job: impl FnOnce(&mut Db) -> T + Send + 'static,
     ) -> impl std::future::Future<Output = Result<T, Write>> + Send + '_;
 
-    fn job_quiet<T: Send + 'static>(
+    fn job_blocking<T: Send + 'static>(
         &self,
         job: impl FnOnce(&mut Db) -> T + Send + 'static,
-    ) -> impl std::future::Future<Output = Result<T, Write>> + Send + '_;
+    ) -> Result<T, Write>;
 
-    fn job_blocking<T: Send + 'static>(
+    fn job_blocking_quiet<T: Send + 'static>(
         &self,
         job: impl FnOnce(&mut Db) -> T + Send + 'static,
     ) -> Result<T, Write>;
@@ -60,18 +62,18 @@ impl Jobs for AppRuntime {
         self.write(LaneJob(job))
     }
 
-    fn job_quiet<T: Send + 'static>(
-        &self,
-        job: impl FnOnce(&mut Db) -> T + Send + 'static,
-    ) -> impl std::future::Future<Output = Result<T, Write>> + Send + '_ {
-        self.write_quiet(LaneJob(job))
-    }
-
     fn job_blocking<T: Send + 'static>(
         &self,
         job: impl FnOnce(&mut Db) -> T + Send + 'static,
     ) -> Result<T, Write> {
         self.write_blocking(LaneJob(job))
+    }
+
+    fn job_blocking_quiet<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> Result<T, Write> {
+        self.write_blocking_quiet(LaneJob(job))
     }
 }
 
@@ -362,6 +364,7 @@ struct Idle {
     pub(crate) runtime: Arc<AppRuntime>,
     reads: Arc<AtomicUsize>,
     stop: CancellationToken,
+    watching: tokio::task::JoinHandle<()>,
     dir: std::path::PathBuf,
 }
 
@@ -374,27 +377,59 @@ impl Idle {
         let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
         let parts = Arc::new(TestParts::new());
         let reads = Arc::clone(&parts.reads);
-        let runtime = AppRuntime::start(state_dir, parts, lock, None, None)
+        let runtime = AppRuntime::start_idle(state_dir, parts, lock)
             .await
             .unwrap();
-        let idle = Idle {
+        let first = Arc::new(Notify::new());
+        let applied = Arc::clone(&first);
+        runtime.set_change_hook(Arc::new(move || applied.notify_one()));
+        let stop = CancellationToken::new();
+        let watch = AppRuntime::dbwatch(
+            &runtime,
+            Arc::clone(&runtime.on_change),
+            Arc::clone(&runtime.watch_wake),
+            Arc::new(Notify::new()),
+            runtime.eyes.clone(),
+        )
+        .with_wal_watch(false);
+        let watching = tokio::spawn(watch.run(stop.clone()));
+        first.notified().await;
+        Idle {
             runtime,
             reads,
-            stop: CancellationToken::new(),
+            stop,
+            watching,
             dir,
-        };
-        idle.settle().await;
-        idle
+        }
     }
 
-    async fn settle(&self) {
-        let mut last = usize::MAX;
-        let mut still = 0;
-        while still < 16 {
-            tokio::time::sleep(Duration::from_millis(250)).await;
-            still = if last == self.reads() { still + 1 } else { 0 };
-            last = self.reads();
-        }
+    async fn pass(&self, span: Duration) {
+        tokio::time::sleep(span).await;
+    }
+
+    async fn tick(&self) {
+        let rt = Arc::clone(&self.runtime);
+        tokio::task::spawn_blocking(move || SessionRoutes::tick_once(&rt))
+            .await
+            .unwrap();
+    }
+
+    async fn write_quiet(&self) {
+        let rt = Arc::clone(&self.runtime);
+        tokio::task::spawn_blocking(move || {
+            rt.job_blocking_quiet(|db| {
+                db.write(|tx| {
+                    tx.exec(
+                        "INSERT OR REPLACE INTO memory (key, value, at) VALUES ('other', 'x', 1)",
+                        [],
+                    )
+                })
+            })
+        })
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
     }
 
     fn reads(&self) -> usize {
@@ -403,54 +438,63 @@ impl Idle {
 
     pub(crate) async fn end(self) {
         self.stop.cancel();
-        self.runtime.shutdown("test").await;
+        self.watching.await.unwrap();
+        let rt = Arc::clone(&self.runtime);
+        tokio::task::spawn_blocking(move || rt.block_on(rt.shutdown("test")))
+            .await
+            .unwrap();
         let _ = fs::remove_dir_all(&self.dir);
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(start_paused = true)]
 async fn session_ticks_that_change_nothing_read_no_slices() {
     let idle = Idle::start("tick-idle").await;
     let before = idle.reads();
-    assert!(before >= 1, "the first read comes at the start");
+    assert_eq!(before, 1, "the first read comes at the start");
 
-    let ticks = tokio::spawn(SessionRoutes::tick_every(
-        Arc::clone(&idle.runtime),
-        idle.stop.clone(),
-        Duration::from_millis(40),
-    ));
-    tokio::time::sleep(Duration::from_millis(1500)).await;
-    idle.stop.cancel();
-    ticks.await.unwrap();
-    idle.settle().await;
+    idle.runtime.drawn();
+    for _ in 0..10 {
+        idle.tick().await;
+    }
+    idle.pass(Duration::from_secs(3)).await;
+    assert_eq!(idle.reads(), before, "ticks read while looked at");
 
-    assert_eq!(idle.reads(), before);
+    idle.pass(SEEN_FOR).await;
+    for _ in 0..10 {
+        idle.tick().await;
+    }
+    idle.pass(Duration::from_secs(31)).await;
+    assert_eq!(idle.reads(), before, "ticks read while away");
     idle.end().await;
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[tokio::test(start_paused = true)]
 async fn a_quiet_write_that_changes_a_row_is_read_once() {
     let idle = Idle::start("quiet-write").await;
-    idle.runtime.drawn();
-    idle.settle().await;
     let before = idle.reads();
 
     idle.runtime.drawn();
-    idle.runtime
-        .job_quiet(|db| {
-            db.write(|tx| {
-                tx.exec(
-                    "INSERT OR REPLACE INTO memory (key, value, at) VALUES ('other', 'x', 1)",
-                    [],
-                )
-            })
-        })
-        .await
-        .unwrap()
-        .unwrap();
-    idle.settle().await;
-
+    idle.write_quiet().await;
+    idle.pass(Duration::from_millis(500)).await;
     assert_eq!(idle.reads(), before + 1);
+
+    idle.pass(Duration::from_secs(31)).await;
+    assert_eq!(idle.reads(), before + 1);
+    idle.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_quiet_write_while_the_window_is_away_is_read_after_30_s_once() {
+    let idle = Idle::start("quiet-away").await;
+    idle.pass(Duration::from_secs(3)).await;
+    idle.write_quiet().await;
+    idle.pass(Duration::from_secs(29)).await;
+    assert_eq!(idle.reads(), 1);
+    idle.pass(Duration::from_secs(2)).await;
+    assert_eq!(idle.reads(), 2);
+    idle.pass(Duration::from_secs(60)).await;
+    assert_eq!(idle.reads(), 2);
     idle.end().await;
 }
 

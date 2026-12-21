@@ -22,23 +22,29 @@ fn frees() -> usize {
 
 #[test]
 fn frees_descriptor_on_success_and_error() {
-    let name = format!(r"\\.\pipe\pr-watch-test-free-{}", std::process::id());
-    reset_frees();
-    let pipe = create_server(&name, true, counting_free).unwrap();
-    assert_eq!(frees(), 1);
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(async {
+        let name = format!(r"\\.\pipe\pr-watch-test-free-{}", std::process::id());
+        reset_frees();
+        let pipe = create_server(&name, true, counting_free).unwrap();
+        assert_eq!(frees(), 1);
 
-    reset_frees();
-    let err = create_server(&name, true, counting_free);
-    assert!(err.is_err());
-    assert_eq!(frees(), 1);
+        reset_frees();
+        let err = create_server(&name, true, counting_free);
+        assert!(err.is_err());
+        assert_eq!(frees(), 1);
 
-    drop(pipe);
-    assert_eq!(frees(), 1);
+        drop(pipe);
+        assert_eq!(frees(), 1);
+    });
 }
 
 #[test]
 fn server_creates_first_pipe_instance() {
-    let name = format!(r"\\.\pipe\pr-watch-test-server-{}", std::process::id());
-    let pipe = server(&name, true);
-    assert!(pipe.is_ok());
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(async {
+        let name = format!(r"\\.\pipe\pr-watch-test-server-{}", std::process::id());
+        let pipe = server(&name, true);
+        assert!(pipe.is_ok());
+    });
 }

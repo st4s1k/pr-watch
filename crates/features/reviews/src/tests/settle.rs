@@ -704,4 +704,119 @@ mod paused {
             });
         }
     }
+
+    fn settle(w: &mut World) {
+        let mocks = Mocks::default();
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            Act::settle(
+                ctx,
+                state_dir,
+                sessions,
+                programs,
+                &mocks.claude,
+                &mocks.notifier,
+            )
+            .unwrap();
+        });
+    }
+
+    fn session_ended(w: &mut World) {
+        w.conn
+            .write(|tx| {
+                tx.exec(
+                    &format!("UPDATE sessions SET state = 'ended' WHERE id = '{ID}'"),
+                    [],
+                )
+            })
+            .unwrap();
+    }
+
+    fn state(w: &mut World) -> String {
+        w.ctx(|_, _, _, ctx| ReviewPass::of(KEY).state(ctx).unwrap().unwrap_or_default())
+    }
+
+    fn ended_head(w: &mut World) -> Option<String> {
+        w.ctx(|_, _, _, ctx| ReviewPass::of(KEY).ended_head(ctx).unwrap())
+    }
+
+    fn quit_mid_review(runs: &[serde_json::Value]) -> bool {
+        runs.iter().all(|run| {
+            run["outcome"] == "stopped"
+                && run["why"]
+                    .as_str()
+                    .is_some_and(|why| why.contains("PR Watch quit"))
+        })
+    }
+
+    #[test]
+    fn a_paused_review_whose_session_died_goes_on_first_and_is_never_counted_as_reviewed() {
+        let mut w = World::new("paused-died");
+        paused(&mut w);
+        Entry {
+            at: NOW - 600,
+            lines: 1,
+            ..Entry::default()
+        }
+        .put(&mut w.conn, "orders#302")
+        .unwrap();
+        session_ended(&mut w);
+        settle(&mut w);
+
+        assert_eq!(state(&mut w), "queued");
+        assert_eq!(ended_head(&mut w), None);
+        let runs = crate::runs::Runs::list(&w.conn, KEY).unwrap();
+        assert_eq!(runs.len(), 1, "{runs:?}");
+        assert!(quit_mid_review(&runs), "{runs:?}");
+        let order = Entry::in_order(Entry::all(&w.conn).unwrap(), NOW, 0);
+        assert_eq!(order.first().map(String::as_str), Some(KEY), "{order:?}");
+    }
+
+    #[test]
+    fn a_paused_review_of_someone_elses_pr_whose_session_died_keeps_its_lock_while_it_waits() {
+        use crate::lock::Lock;
+        use crate::lockbody::StopCause;
+        let mut w = World::new("paused-died-lock");
+        paused(&mut w);
+        Lock {
+            id: "old-lock".into(),
+            session: ID.into(),
+            head: "abc1230".into(),
+            step: 3,
+            began: NOW - 600,
+            at: NOW - 60,
+            ..Lock::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+        session_ended(&mut w);
+        settle(&mut w);
+
+        assert_eq!(state(&mut w), "queued");
+        let lock = Lock::get(&w.conn, KEY).unwrap();
+        assert_eq!(lock.as_ref().map(|lock| lock.id.as_str()), Some("old-lock"));
+        assert_eq!(
+            lock.and_then(|lock| lock.stop),
+            Some(StopCause::Interrupted)
+        );
+    }
+
+    #[test]
+    fn a_paused_review_whose_session_dies_twice_stops_and_shows_why() {
+        let mut w = World::new("paused-died-twice");
+        paused(&mut w);
+        session_ended(&mut w);
+        settle(&mut w);
+        w.ctx(|_, _, _, ctx| {
+            let pass = ReviewPass::of(KEY);
+            pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+            pass.started(ctx, ID, false).unwrap();
+            pass.advance(ctx, PassEvent::Pause, Who::App).unwrap();
+        });
+        settle(&mut w);
+
+        assert_eq!(state(&mut w), "ended");
+        let runs = crate::runs::Runs::list(&w.conn, KEY).unwrap();
+        assert_eq!(runs.len(), 2, "{runs:?}");
+        assert!(quit_mid_review(&runs), "{runs:?}");
+    }
 }

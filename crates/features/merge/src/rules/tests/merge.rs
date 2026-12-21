@@ -14,8 +14,6 @@ fn candidate(ready: MergeReadiness, login_confirmed: bool) -> ReadAt<MergeSnap> 
         1,
         MergeSnap {
             key: "orders#167".into(),
-            repo_name: "orders".into(),
-            is_merging: true,
             ready,
             login_confirmed,
         },
@@ -24,28 +22,20 @@ fn candidate(ready: MergeReadiness, login_confirmed: bool) -> ReadAt<MergeSnap> 
 }
 
 #[test]
-fn decide_blocks_outside_hours_wrong_login_over_repo_or_hold() {
+fn decide_blocks_wrong_login_logs_hold_and_merges_ready() {
     let ready = candidate(MergeReadiness::Ready, true);
-    assert_eq!(MergeRule::decide(&ready, false, &[]).actions, Vec::new());
-    assert_eq!(
-        MergeRule::decide(&ready, true, &["orders".into()]).actions,
-        Vec::new()
-    );
 
     let wrong_login = candidate(MergeReadiness::Ready, false);
-    assert_eq!(
-        MergeRule::decide(&wrong_login, true, &[]).actions,
-        Vec::new()
-    );
+    assert_eq!(MergeRule::decide(&wrong_login).actions, Vec::new());
 
     let held = candidate(MergeReadiness::Hold, true);
     assert!(matches!(
-        MergeRule::decide(&held, true, &[]).actions[0],
+        MergeRule::decide(&held).actions[0],
         MergeAction::LogHold(_)
     ));
 
     assert_eq!(
-        MergeRule::decide(&ready, true, &[]).actions,
+        MergeRule::decide(&ready).actions,
         vec![MergeAction::MergeOnHost {
             head: sha("a000167")
         }]
@@ -53,14 +43,13 @@ fn decide_blocks_outside_hours_wrong_login_over_repo_or_hold() {
 }
 
 #[test]
-fn decide_outcome_handles_done_refused_unsure_and_is_idempotent() {
+fn decide_outcome_handles_done_refused_and_unsure() {
     let read = ReadAt::of(
         Some(sha("a000167")),
         2,
         MergeOutcomeSnap {
             key: "orders#167".into(),
             job: "merge-orders#167-1".into(),
-            is_merging: true,
         },
     )
     .unwrap();
@@ -75,20 +64,6 @@ fn decide_outcome_handles_done_refused_unsure_and_is_idempotent() {
             job: "merge-orders#167-1".into()
         }]
     );
-
-    let rerun_read = ReadAt::of(
-        Some(sha("a000167")),
-        3,
-        MergeOutcomeSnap {
-            key: "orders#167".into(),
-            job: "merge-orders#167-1".into(),
-            is_merging: false,
-        },
-    )
-    .unwrap();
-    let rerun = MergeRule::decide_outcome(&rerun_read, &Wrote::Done(String::new()), None).unwrap();
-    assert_eq!(rerun.changes, Vec::new());
-    assert_eq!(rerun.actions, Vec::new());
 
     let refused = MergeRule::decide_outcome(
         &read,

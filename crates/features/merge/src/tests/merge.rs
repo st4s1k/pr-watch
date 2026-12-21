@@ -112,7 +112,7 @@ fn a_merge_during_a_github_pause_waits_without_counting_a_refusal() {
             "GitHub asks for a pause until 2026-12-17T14:41:00Z".into(),
         ))
     });
-    let Err(err) = Merge::of(&host).one(&mut world.ctx(NOON), KEY, &[]) else {
+    let Err(err) = Merge::of(&host).one(&mut world.ctx(NOON), KEY) else {
         panic!("paused merge waits");
     };
     assert_eq!(

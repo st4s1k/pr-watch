@@ -16,8 +16,6 @@ pub enum MergeReadiness {
 
 pub struct MergeSnap {
     pub key: String,
-    pub repo_name: String,
-    pub is_merging: bool,
     pub ready: MergeReadiness,
     pub login_confirmed: bool,
 }
@@ -31,7 +29,6 @@ pub enum MergeAction {
 pub struct MergeOutcomeSnap {
     pub key: String,
     pub job: String,
-    pub is_merging: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,15 +40,8 @@ pub enum MergeOutcomeAction {
 pub struct MergeRule;
 
 impl MergeRule {
-    pub fn decide(
-        read: &ReadAt<MergeSnap>,
-        working_now: bool,
-        over_repos: &[String],
-    ) -> Decision<MergeAction> {
+    pub fn decide(read: &ReadAt<MergeSnap>) -> Decision<MergeAction> {
         let snap = &read.value;
-        if !working_now || !snap.is_merging || over_repos.contains(&snap.repo_name) {
-            return Decision::default();
-        }
         if !snap.login_confirmed {
             return Decision::default();
         }
@@ -78,9 +68,6 @@ impl MergeRule {
         prior_refusal: Option<&Refusal>,
     ) -> Result<Decision<MergeOutcomeAction>, Failure> {
         let snap = &read.value;
-        if !snap.is_merging {
-            return Ok(Decision::default());
-        }
         match wrote {
             Wrote::Done(_) | Wrote::Already => Ok(Decision {
                 changes: vec![Change::Clear {

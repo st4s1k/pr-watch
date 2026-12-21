@@ -36,17 +36,15 @@ impl<'a> Merge<'a> {
         }
         let mut over: HashSet<String> = unread.iter().cloned().collect();
         for key in PullRequest::free_keys(ctx)? {
-            let Some(pr) = PullRequest::read(ctx, &key)?.filter(PullRequest::is_merging) else {
+            let Some(_) = PullRequest::read(ctx, &key)?.filter(PullRequest::is_merging) else {
                 continue;
             };
-            let _ = pr;
             let pr_key: PrKey = key.parse()?;
             let name = pr_key.repo();
             if over.contains(name) {
                 continue;
             }
-            let over_list: Vec<String> = over.iter().cloned().collect();
-            let turn = self.one(ctx, &key, &over_list).unwrap_or_else(|why| {
+            let turn = self.one(ctx, &key).unwrap_or_else(|why| {
                 log::action(&format!("{key}: {}", why.line));
                 Turn::Waits
             });
@@ -80,7 +78,7 @@ impl<'a> Merge<'a> {
         }
     }
 
-    fn one(&self, ctx: &mut Ctx, key: &str, over_repos: &[String]) -> Result<Turn, Failure> {
+    fn one(&self, ctx: &mut Ctx, key: &str) -> Result<Turn, Failure> {
         ctx.conn.end_read();
         let Some(fresh) =
             PullRequest::read(ctx, key)?.filter(|pr| pr.is_merging() && !pr.kept().parked)
@@ -114,8 +112,6 @@ impl<'a> Merge<'a> {
             version,
             MergeSnap {
                 key: key.to_string(),
-                repo_name: name.to_string(),
-                is_merging: true,
                 ready,
                 login_confirmed,
             },
@@ -123,7 +119,7 @@ impl<'a> Merge<'a> {
             log::action(&format!("{key}: not merged: empty head SHA"));
             return Ok(Turn::Refused);
         };
-        let decision = MergeRule::decide(&read, true, over_repos);
+        let decision = MergeRule::decide(&read);
         let Some(MergeAction::MergeOnHost { head }) = decision.actions.first() else {
             if let Some(MergeAction::LogHold(line)) = decision.actions.first() {
                 log::action(line);
@@ -138,7 +134,6 @@ impl<'a> Merge<'a> {
             MergeOutcomeSnap {
                 key: key.to_string(),
                 job,
-                is_merging: true,
             },
         )
         .ok_or_else(|| refused(format!("{key}: empty head SHA")))?;

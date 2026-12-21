@@ -1,5 +1,15 @@
 use super::*;
+use prw_answers::instructions::InstructionAdd;
 use serde_json::json;
+
+fn row(kind: &str, place: &str, value: impl Into<String>) -> InstructionAdd {
+    InstructionAdd {
+        kind: kind.into(),
+        place: place.into(),
+        value: value.into(),
+        ..InstructionAdd::default()
+    }
+}
 
 struct Home {
     path: PathBuf,
@@ -47,8 +57,8 @@ impl Home {
         }
     }
 
-    fn add(&self, asked: &Value) {
-        self.instructions().add(asked).unwrap();
+    fn add(&self, asked: &InstructionAdd) {
+        self.instructions().add_typed(asked).unwrap();
     }
 
     fn compose(&self, kind: Kind, step: StepKind, repo: &'static str) -> Compose<'_> {
@@ -88,10 +98,13 @@ fn the_page_holds_the_main_then_every_repos_appends_then_the_repos_own() {
     let home = Home::new("order");
     home.shipped("prw-pr-implement", "DEFAULT-MAIN");
     home.yours("team-rules", "TEAM-SKILL");
-    home.add(&json!({"kind": "text", "where": "api", "value": "OWN-TEXT"}));
-    home.add(&json!({"kind": "text", "where": "", "value": "EVERY-TEXT"}));
-    home.add(&json!({"kind": "skill", "where": "", "value": "team-rules"}));
-    home.add(&json!({"kind": "text", "where": "", "value": "FIX-TEXT", "step": "fix"}));
+    home.add(&row("text", "api", "OWN-TEXT"));
+    home.add(&row("text", "", "EVERY-TEXT"));
+    home.add(&row("skill", "", "team-rules"));
+    home.add(&InstructionAdd {
+        step: Some("fix".into()),
+        ..row("text", "", "FIX-TEXT")
+    });
     let page = home.page("api");
     let at = order(
         &page,
@@ -112,16 +125,20 @@ fn the_page_holds_the_main_then_every_repos_appends_then_the_repos_own() {
 fn a_users_main_stands_where_the_default_stood_and_its_removal_returns_the_default() {
     let home = Home::new("main");
     home.shipped("prw-pr-implement", "DEFAULT-MAIN");
-    home.add(&json!({"kind": "text", "where": "", "value": "AN-APPEND"}));
-    home.add(&json!({"kind": "text", "where": "", "value": "YOUR-MAIN", "mode": "main"}));
+    home.add(&row("text", "", "AN-APPEND"));
+    home.add(&InstructionAdd {
+        mode: Some("main".into()),
+        ..row("text", "", "YOUR-MAIN")
+    });
     let replaced = home.page("api");
     let id = home
         .instructions()
         .pieces(StepKind::Build, "api")
         .main
         .unwrap()["id"]
-        .clone();
-    home.instructions().remove(&json!({"id": id})).unwrap();
+        .as_i64()
+        .unwrap();
+    home.instructions().remove_typed(id).unwrap();
     let back = home.page("api");
     assert!(!replaced.contains("DEFAULT-MAIN"), "{replaced}");
     let at = order(&replaced, &["# Your step's page", "YOUR-MAIN", "AN-APPEND"]);
@@ -137,11 +154,18 @@ fn a_missing_piece_refuses_with_its_name() {
     home.yours("team-rules", "TEAM-SKILL");
     let rules = home.path.join("rules.md");
     std::fs::write(&rules, "be kind").unwrap();
-    home.add(&json!({"kind": "skill", "where": "", "value": "team-rules", "step": "fix"}));
-    home.add(
-        &json!({"kind": "file", "where": "", "value": rules.display().to_string(), "step": "check"}),
-    );
-    home.add(&json!({"kind": "text", "where": "", "value": "Be brief", "step": "conflict"}));
+    home.add(&InstructionAdd {
+        step: Some("fix".into()),
+        ..row("skill", "", "team-rules")
+    });
+    home.add(&InstructionAdd {
+        step: Some("check".into()),
+        ..row("file", "", rules.display().to_string())
+    });
+    home.add(&InstructionAdd {
+        step: Some("conflict".into()),
+        ..row("text", "", "Be brief")
+    });
     std::fs::remove_dir_all(home.path.join(".claude/skills/team-rules")).unwrap();
     std::fs::remove_file(&rules).unwrap();
     std::fs::remove_file(home.state_dir.join("instructions/be-brief.md")).unwrap();
@@ -177,8 +201,8 @@ fn writing_the_page_records_what_was_seen() {
     let home = Home::new("seen");
     let rules = home.path.join("rules.md");
     std::fs::write(&rules, "be kind").unwrap();
-    home.add(&json!({"kind": "file", "where": "", "value": rules.display().to_string()}));
-    let changed = |home: &Home| home.instructions().listed()["items"][0]["changed"].clone();
+    home.add(&row("file", "", rules.display().to_string()));
+    let changed = |home: &Home| home.instructions().listed_typed().items[0].changed;
     let compose = home.compose(Kind::Build, StepKind::Build, "api");
     compose.write().unwrap();
     let after_start = changed(&home);
@@ -186,10 +210,7 @@ fn writing_the_page_records_what_was_seen() {
     let after_edit = changed(&home);
     let file = compose.write().unwrap();
     let after_next = changed(&home);
-    assert_eq!(
-        (after_start, after_edit, after_next),
-        (json!(false), json!(true), json!(false))
-    );
+    assert_eq!((after_start, after_edit, after_next), (false, true, false));
     assert!(std::fs::read_to_string(file).unwrap().contains("be kinder"));
 }
 
@@ -198,8 +219,11 @@ fn a_reviews_page_holds_no_build_main_and_a_builds_page_no_review_main() {
     let home = Home::new("apart");
     home.shipped("prw-pr-implement", "BUILD-MAIN");
     home.shipped("prw-pr-review", "REVIEW-MAIN");
-    home.add(&json!({"kind": "text", "where": "", "value": "BUILD-APPEND"}));
-    home.add(&json!({"kind": "text", "where": "", "value": "OTHERS-APPEND", "step": "others"}));
+    home.add(&row("text", "", "BUILD-APPEND"));
+    home.add(&InstructionAdd {
+        step: Some("others".into()),
+        ..row("text", "", "OTHERS-APPEND")
+    });
     let review = home
         .compose(Kind::Review, StepKind::Others, "api")
         .page(None)
@@ -216,7 +240,10 @@ fn the_start_and_end_stand_with_the_default_main_and_with_a_users_main_alike() {
     let home = Home::new("frame");
     home.shipped("prw-pr-implement", "DEFAULT-MAIN");
     let default = home.page("api");
-    home.add(&json!({"kind": "text", "where": "", "value": "YOUR-MAIN", "mode": "main"}));
+    home.add(&InstructionAdd {
+        mode: Some("main".into()),
+        ..row("text", "", "YOUR-MAIN")
+    });
     let replaced = home.page("api");
     for page in [&default, &replaced] {
         let at = order(
@@ -236,7 +263,7 @@ fn the_start_and_end_stand_with_the_default_main_and_with_a_users_main_alike() {
 fn learned_rules_load_for_build_review_and_fix_only() {
     let home = Home::new("learned");
     home.shipped("prw-pr-implement", "DEFAULT-MAIN");
-    home.add(&json!({"kind": "text", "where": "", "value": "MANUAL-BUILD-APPEND"}));
+    home.add(&row("text", "", "MANUAL-BUILD-APPEND"));
     std::fs::create_dir_all(home.state_dir.join("instructions/learned")).unwrap();
     std::fs::write(
         crate::learned::LearnedRules::all_path(&home.state_dir),

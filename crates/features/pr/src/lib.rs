@@ -14,6 +14,7 @@ pub mod event;
 pub mod fact;
 pub mod forreview;
 pub mod headsup;
+pub mod instructionrow;
 pub mod item;
 pub mod items;
 pub mod job;

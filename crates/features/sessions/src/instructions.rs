@@ -7,19 +7,18 @@ use prw_answers::instructions::{
 };
 use prw_core::config::Settings;
 use prw_guard::StepKind;
+use prw_pr::instructionrow::InstructionRow;
 use std::path::{Path, PathBuf};
 
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::log::{self, Logs, OrLog};
-use prw_types::computer::Computer;
 use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
 use prw_types::System;
 
 use serde_json::{json, Value};
 
-pub(crate) const KINDS: [&str; 3] = ["file", "skill", "text"];
 const MODES: [&str; 2] = ["main", "append"];
 pub(crate) const MAIN: &str = "main";
 const APPEND: &str = "append";
@@ -41,55 +40,29 @@ pub struct Pieces {
 
 impl Instructions<'_> {
     fn folder(&self) -> PathBuf {
-        self.state_dir.join("instructions")
+        InstructionRow::folder(self.state_dir)
     }
 
     fn text_path(&self, name: &str) -> PathBuf {
-        self.folder().join(format!("{name}.md"))
+        InstructionRow::text_file(self.state_dir, name)
     }
 
     pub(crate) fn text_of(&self, name: &str) -> Option<String> {
         std::fs::read_to_string(self.text_path(name)).ok()
     }
 
-    fn skill_file(name: &str) -> Option<PathBuf> {
-        Some(
-            Computer::user_dir()?
-                .join(".claude/skills")
-                .join(name)
-                .join("SKILL.md"),
-        )
-    }
-
     pub fn skill_text(name: &str) -> Option<(PathBuf, String)> {
-        let file = Self::skill_file(name)?;
+        let file = InstructionRow::skill_file(name)?;
         let text = std::fs::read_to_string(&file).ok()?;
         Some((file.parent()?.to_path_buf(), text))
     }
 
-    fn expanded(value: &str) -> PathBuf {
-        match (
-            HostPath::strip_home(System::current(), value),
-            Computer::user_dir(),
-        ) {
-            (Some(rest), Some(home)) => home.join(rest),
-            _ => PathBuf::from(value),
-        }
-    }
-
     fn list_file(&self) -> PathBuf {
-        self.folder().join("list.json")
+        InstructionRow::list_file(self.state_dir)
     }
 
     fn rows(&self) -> Vec<Value> {
-        std::fs::read_to_string(self.list_file())
-            .ok()
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-            .and_then(|list| list["items"].as_array().cloned())
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|one| KINDS.contains(&one["kind"].as_str().unwrap_or("")))
-            .collect()
+        InstructionRow::rows(self.state_dir)
     }
 
     fn unstepped(rows: &[Value]) -> bool {
@@ -129,23 +102,18 @@ impl Instructions<'_> {
     }
 
     fn of_step(one: &Value, step: StepKind) -> bool {
-        one["step"] == step.key()
+        InstructionRow::in_step(one, step.key())
     }
 
     fn is_main(one: &Value) -> bool {
         one["mode"] == MAIN
     }
 
-    fn reaches(one: &Value, repo: &str) -> bool {
-        let place = one["where"].as_str().unwrap_or("");
-        place.is_empty() || place == repo
-    }
-
     pub fn pieces(&self, step: StepKind, repo: &str) -> Pieces {
         let rows: Vec<Value> = self
             .items()
             .into_iter()
-            .filter(|one| Self::of_step(one, step) && Self::reaches(one, repo))
+            .filter(|one| Self::of_step(one, step) && InstructionRow::reaches(one, repo))
             .collect();
         let main = rows.iter().find(|one| Self::is_main(one)).cloned();
         let (every, own): (Vec<Value>, Vec<Value>) = rows
@@ -159,12 +127,7 @@ impl Instructions<'_> {
     }
 
     pub fn bytes_of(&self, item: &Value) -> Option<Vec<u8>> {
-        let value = item["value"].as_str().unwrap_or("");
-        match item["kind"].as_str().unwrap_or("") {
-            "file" => std::fs::read(Self::expanded(value)).ok(),
-            "skill" => std::fs::read(Self::skill_file(value)?).ok(),
-            _ => std::fs::read(self.text_path(value)).ok(),
-        }
+        std::fs::read(InstructionRow::of(self.state_dir, item)?.path()?).ok()
     }
 
     fn build_appends(&self) -> impl Iterator<Item = Value> {
@@ -174,8 +137,8 @@ impl Instructions<'_> {
     }
 
     pub(crate) fn skills() -> Vec<String> {
-        let Some(dir) =
-            Self::skill_file("x").and_then(|file| file.parent()?.parent().map(Path::to_path_buf))
+        let Some(dir) = InstructionRow::skill_file("x")
+            .and_then(|file| file.parent()?.parent().map(Path::to_path_buf))
         else {
             return Vec::new();
         };
@@ -184,39 +147,22 @@ impl Instructions<'_> {
             .flatten()
             .filter_map(Result::ok)
             .map(|entry| entry.file_name().to_string_lossy().into_owned())
-            .filter(|name| name != OWN && Self::skill_file(name).is_some_and(|file| file.is_file()))
+            .filter(|name| {
+                name != OWN && InstructionRow::skill_file(name).is_some_and(|file| file.is_file())
+            })
             .collect();
         found.sort();
         found
     }
 
     pub fn gone(&self, item: &Value) -> String {
-        let value = item["value"].as_str().unwrap_or("");
-        match item["kind"].as_str().unwrap_or("") {
-            "file" if !Self::expanded(value).is_file() => {
-                format!("your rules file is gone: {value}")
-            }
-            "skill" if !Self::skill_file(value).is_some_and(|file| file.is_file()) => {
-                format!("your skill is gone: {value}")
-            }
-            "text" if self.text_of(value).is_none() => {
-                format!("your rules text is gone: {value}.md")
-            }
-            _ => String::new(),
-        }
+        InstructionRow::of(self.state_dir, item)
+            .and_then(|row| row.gone())
+            .unwrap_or_default()
     }
 
     pub fn listed_typed(&self) -> TypedInstructions {
         InstructionsTyped(self).listed()
-    }
-
-    pub fn listed(&self) -> Value {
-        serde_json::to_value(self.listed_typed()).unwrap_or(Value::Null)
-    }
-
-    pub fn places(one: &Value, repos: &[String]) -> Value {
-        let place = one["where"].as_str().unwrap_or("");
-        serde_json::to_value(InstructionsTyped::places(place, repos)).unwrap_or(Value::Null)
     }
 
     pub fn for_triage(&self, cli: Cli) -> Result<String, InstructionsError> {
@@ -235,22 +181,9 @@ impl Instructions<'_> {
     }
 
     pub fn words_of(&self, one: &Value, cli: Cli) -> String {
-        let value = one["value"].as_str().unwrap_or("");
-        match one["kind"].as_str().unwrap_or("") {
-            "file" => std::fs::read_to_string(Self::expanded(value)).unwrap_or_default(),
-            "skill" => {
-                if cli.has_skill_tool() {
-                    format!("- Open the skill {value} with the Skill tool: its rules apply.")
-                } else {
-                    format!("- Read the skill {value}'s file: its rules apply.")
-                }
-            }
-            _ => self.text_of(value).unwrap_or_default(),
-        }
-    }
-
-    fn asked_text(asked: &Value, name: &str) -> String {
-        asked[name].as_str().unwrap_or("").trim().to_string()
+        InstructionRow::of(self.state_dir, one)
+            .map(|row| row.words(cli))
+            .unwrap_or_default()
     }
 
     pub(crate) fn repos(&self) -> Vec<String> {
@@ -287,7 +220,7 @@ impl Instructions<'_> {
                 HostPath::whole_path_hint(System::current()).into(),
             ));
         }
-        if kind == "file" && !Self::expanded(&value).is_file() {
+        if kind == "file" && !InstructionRow::expanded(&value).is_file() {
             return Err(InstructionsError::Refused(format!("No file at {value}")));
         }
         if kind == "skill" && !Self::skills().contains(&value) {
@@ -389,16 +322,6 @@ impl Instructions<'_> {
         InstructionsTyped(self).add(asked)
     }
 
-    pub fn add(&self, asked: &Value) -> Result<(), InstructionsError> {
-        self.add_typed(&InstructionAdd {
-            kind: Self::asked_text(asked, "kind"),
-            place: asked["where"].as_str().unwrap_or("").to_string(),
-            value: Self::asked_text(asked, "value"),
-            step: asked["step"].as_str().map(str::to_string),
-            mode: asked["mode"].as_str().map(str::to_string),
-        })
-    }
-
     pub(crate) fn slot_for(
         step: Option<&str>,
         mode: Option<&str>,
@@ -456,30 +379,8 @@ impl Instructions<'_> {
         InstructionsTyped(self).edit(asked)
     }
 
-    pub fn edit(&self, asked: &Value) -> Result<(), InstructionsError> {
-        let Some(id) = asked["id"].as_i64() else {
-            return Err(InstructionsError::Refused(
-                "That instruction is gone already: Settings shows the list again".into(),
-            ));
-        };
-        self.edit_typed(&InstructionEdit {
-            id,
-            place: asked["where"].as_str().unwrap_or("").to_string(),
-            value: Self::asked_text(asked, "value"),
-        })
-    }
-
     pub fn remove_typed(&self, id: i64) -> Result<(), InstructionsError> {
         InstructionsTyped(self).remove(id)
-    }
-
-    pub fn remove(&self, asked: &Value) -> Result<(), InstructionsError> {
-        let Some(id) = asked["id"].as_i64() else {
-            return Err(InstructionsError::Refused(
-                "That instruction is gone already: Settings shows the list again".into(),
-            ));
-        };
-        self.remove_typed(id)
     }
 
     pub(crate) fn mine_file(&self) -> PathBuf {

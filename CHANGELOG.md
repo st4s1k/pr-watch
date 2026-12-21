@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A private review gets only your build rules
+
+- **Fixed** A private review of a PR that PR Watch built is told your Plan and build rules only, never your rules for fix, conflict, check or review steps.
+- **Fixed** On Windows, a rules file saved as `~\rules.md` now reaches the private review as it reaches the build.
+
 ### The UI kit's gate and five-hour samples show the values they are set to
 
 - **Fixed** In the UI kit, the gate sample now keeps what you set with the up arrow, a typed value or the Corner slider. Before, it snapped back on the next frame.

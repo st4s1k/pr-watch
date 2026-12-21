@@ -1,0 +1,86 @@
+use super::*;
+use prw_store::keep::Keep;
+use prw_store::store;
+use serde_json::json;
+use std::path::{Path, PathBuf};
+
+#[allow(clippy::disallowed_methods)]
+fn state(name: &str, items: &Value, texts: &[&str]) -> (PathBuf, StateDir) {
+    let path = std::env::temp_dir().join(format!("prw-forreview-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    let folder = path.join("instructions");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("list.json"),
+        json!({ "items": items }).to_string(),
+    )
+    .unwrap();
+    for text in texts {
+        std::fs::write(folder.join(format!("{text}.md")), format!("{text}\n")).unwrap();
+    }
+    let state_dir = StateDir::new(&path);
+    (path, state_dir)
+}
+
+fn made_in_orders() -> Db {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    Keep::on(&conn)
+        .note_put(
+            "ticket-work",
+            "ORD-5",
+            &json!({"repo": "orders"}).to_string(),
+        )
+        .unwrap();
+    conn
+}
+
+fn rules_told(name: &str, items: &Value, texts: &[&str]) -> Vec<String> {
+    let (path, state_dir) = state(name, items, texts);
+    let lines = ForReview { ticket: "ORD-5" }.start_lines(
+        &state_dir,
+        &made_in_orders(),
+        "orders",
+        Cli::Claude,
+    );
+    std::fs::remove_dir_all(&path).unwrap();
+    lines
+        .iter()
+        .skip(1)
+        .map(|line| line.trim().to_string())
+        .collect()
+}
+
+#[test]
+fn a_review_is_told_the_build_rules_that_reach_its_repo_and_no_other_steps() {
+    let items = json!([
+        {"id": 1, "where": "", "kind": "text", "value": "build-append", "step": "build", "mode": "append"},
+        {"id": 2, "where": "", "kind": "text", "value": "build-main", "step": "build", "mode": "main"},
+        {"id": 3, "where": "", "kind": "text", "value": "review-append", "step": "review", "mode": "append"},
+        {"id": 4, "where": "", "kind": "text", "value": "conflict-main", "step": "conflict", "mode": "main"},
+        {"id": 5, "where": "", "kind": "text", "value": "story-reach", "step": "build", "mode": "append", "reach": "story"},
+        {"id": 6, "where": "web", "kind": "text", "value": "web-only", "step": "build", "mode": "append"},
+    ]);
+    let told = rules_told(
+        "steps",
+        &items,
+        &[
+            "build-append",
+            "build-main",
+            "review-append",
+            "conflict-main",
+            "story-reach",
+            "web-only",
+        ],
+    );
+    assert_eq!(told, ["build-append", "build-main"]);
+}
+
+#[test]
+fn a_row_with_no_step_is_a_build_rule() {
+    let items = json!([
+        {"id": 1, "where": "", "kind": "text", "value": "from-before-steps"},
+        {"id": 2, "where": "orders", "kind": "text", "value": "fix-only", "step": "fix", "mode": "append"},
+    ]);
+    let told = rules_told("unstepped", &items, &["from-before-steps", "fix-only"]);
+    assert_eq!(told, ["from-before-steps"]);
+}

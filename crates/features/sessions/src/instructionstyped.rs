@@ -4,6 +4,7 @@ use prw_answers::instructions::{
 };
 use prw_core::log::Logs;
 use prw_guard::StepKind;
+use prw_pr::instructionrow::InstructionKind;
 use prw_store::keep::Keep;
 use prw_store::store::Store;
 use prw_types::statedir::StateDir;
@@ -188,10 +189,10 @@ impl InstructionsTyped<'_> {
     pub(crate) fn add(&self, asked: &InstructionAdd) -> Result<(), InstructionsError> {
         let store = self.0;
         let kind = asked.kind.trim().to_string();
-        if !crate::instructions::KINDS.iter().any(|one| *one == kind) {
+        if InstructionKind::parse(&kind).is_none() {
             return Err(InstructionsError::Refused(format!(
                 "No kind {kind}: {}",
-                crate::instructions::KINDS.join(", ")
+                InstructionKind::KEYS.join(", ")
             )));
         }
         let (step, mode) =

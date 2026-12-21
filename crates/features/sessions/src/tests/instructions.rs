@@ -1,5 +1,15 @@
 use super::*;
+use prw_answers::instructions::{InstructionAdd, InstructionEdit, InstructionPlace};
 use serde_json::json;
+
+fn row(kind: &str, place: &str, value: impl Into<String>) -> InstructionAdd {
+    InstructionAdd {
+        kind: kind.into(),
+        place: place.into(),
+        value: value.into(),
+        ..InstructionAdd::default()
+    }
+}
 
 #[test]
 #[allow(clippy::disallowed_methods)]
@@ -11,7 +21,7 @@ fn an_instruction_added_where_its_folder_cannot_be_made_says_it_is_not_saved() {
     let error = Instructions {
         state_dir: &state_dir,
     }
-    .add(&json!({"kind": "text", "where": "", "value": "Be brief"}))
+    .add_typed(&row("text", "", "Be brief"))
     .unwrap_err();
     std::fs::remove_dir_all(&path).unwrap();
     assert!(
@@ -45,21 +55,19 @@ fn each_instruction_is_listed_with_the_words_the_window_shows() {
         state_dir: &state_dir,
     };
     instructions
-        .add(&json!({"kind": "text", "where": "", "value": "\n  Be brief\nand kind"}))
+        .add_typed(&row("text", "", "\n  Be brief\nand kind"))
         .unwrap();
     instructions
-        .add(&json!({"kind": "file", "where": "api", "value": rules.display().to_string()}))
+        .add_typed(&row("file", "api", rules.display().to_string()))
         .unwrap();
-    let listed = instructions.listed();
+    let listed = instructions.listed_typed();
     std::fs::remove_dir_all(&path).unwrap();
-    let words: Vec<(String, String, String)> = listed["items"]
-        .as_array()
-        .unwrap()
+    let words: Vec<(String, String, String)> = listed
+        .items
         .iter()
         .map(|one| {
-            let w = &one["words"];
-            let text = |key: &str| w[key].as_str().unwrap().to_string();
-            (text("place"), text("kind"), text("shown"))
+            let w = &one.words;
+            (w.place.clone(), w.kind.clone(), w.shown.clone())
         })
         .collect();
     assert_eq!(
@@ -70,28 +78,29 @@ fn each_instruction_is_listed_with_the_words_the_window_shows() {
         ]
     );
     assert_eq!(
-        listed["items"][0]["words"]["places"],
-        json!([{"v": "", "l": "Every repo"}, {"v": "api", "l": "api"}])
+        listed.items[0].words.places,
+        [place("", "Every repo"), place("api", "api")]
     );
 }
 
 #[test]
 fn a_place_no_longer_watched_is_a_choice_of_its_own_marked_so() {
-    let (path, state_dir) = folder("not-watched");
-    let instructions = Instructions {
-        state_dir: &state_dir,
-    };
-    instructions
-        .add(&json!({"kind": "text", "where": "", "value": "x"}))
-        .unwrap();
-    let mut listed = instructions.listed();
-    std::fs::remove_dir_all(&path).unwrap();
-    listed["items"][0]["where"] = json!("old");
-    let places = Instructions::places(&listed["items"][0], &["api".to_string()]);
+    let places = InstructionsTyped::places("old", &["api".to_string()]);
     assert_eq!(
         places,
-        json!([{"v": "", "l": "Every repo"}, {"v": "api", "l": "api"}, {"v": "old", "l": "old · not watched"}])
+        [
+            place("", "Every repo"),
+            place("api", "api"),
+            place("old", "old · not watched")
+        ]
     );
+}
+
+fn place(v: &str, l: &str) -> InstructionPlace {
+    InstructionPlace {
+        v: v.into(),
+        l: l.into(),
+    }
 }
 
 #[test]
@@ -195,7 +204,11 @@ fn a_second_main_replaces_the_first() {
     };
     for words in ["First main", "Second main"] {
         instructions
-            .add(&json!({"kind": "text", "where": "", "value": words, "step": "conflict", "mode": "main"}))
+            .add_typed(&InstructionAdd {
+                step: Some("conflict".into()),
+                mode: Some("main".into()),
+                ..row("text", "", words)
+            })
             .unwrap();
     }
     let (main, appends) = texts(&instructions.pieces(StepKind::Conflict, ""), &instructions);
@@ -213,10 +226,14 @@ fn removing_the_main_leaves_none() {
         state_dir: &state_dir,
     };
     instructions
-        .add(&json!({"kind": "text", "where": "", "value": "Mine", "step": "fix", "mode": "main"}))
+        .add_typed(&InstructionAdd {
+            step: Some("fix".into()),
+            mode: Some("main".into()),
+            ..row("text", "", "Mine")
+        })
         .unwrap();
-    let id = instructions.items()[0]["id"].clone();
-    instructions.remove(&json!({"id": id})).unwrap();
+    let id = instructions.items()[0]["id"].as_i64().unwrap();
+    instructions.remove_typed(id).unwrap();
     let main = instructions.pieces(StepKind::Fix, "").main;
     std::fs::remove_dir_all(&path).unwrap();
     assert!(main.is_none());
@@ -242,25 +259,29 @@ fn a_row_that_takes_the_id_of_one_gone_is_never_changed_before_its_first_start()
             .collect();
         seen.record(step, &pieces).unwrap();
     };
-    let changed = || instructions.listed()["items"][0]["changed"].clone();
+    let changed = || instructions.listed_typed().items[0].changed;
     let add = |words: &str, step: &str, mode: &str| {
         instructions
-            .add(&json!({"kind": "text", "where": "", "value": words, "step": step, "mode": mode}))
+            .add_typed(&InstructionAdd {
+                step: Some(step.into()),
+                mode: Some(mode.into()),
+                ..row("text", "", words)
+            })
             .unwrap();
     };
     add("Old rule", "fix", "append");
     started(StepKind::Fix);
-    let id = instructions.items()[0]["id"].clone();
-    instructions.remove(&json!({"id": id})).unwrap();
+    let id = instructions.items()[0]["id"].as_i64().unwrap();
+    instructions.remove_typed(id).unwrap();
     add("New rule", "fix", "append");
     let after_remove = changed();
-    instructions.remove(&json!({"id": id})).unwrap();
+    instructions.remove_typed(id).unwrap();
     add("Old main", "check", "main");
     started(StepKind::Check);
     add("New main", "check", "main");
     let after_replace = changed();
     std::fs::remove_dir_all(&path).unwrap();
-    assert_eq!((after_remove, after_replace), (json!(false), json!(false)));
+    assert_eq!((after_remove, after_replace), (false, false));
 }
 
 #[test]
@@ -273,7 +294,10 @@ fn a_row_for_push_pr_merge_or_jira_is_refused() {
         .into_iter()
         .map(|step| {
             instructions
-                .add(&json!({"kind": "text", "where": "", "value": "x", "step": step}))
+                .add_typed(&InstructionAdd {
+                    step: Some(step.into()),
+                    ..row("text", "", "x")
+                })
                 .unwrap_err()
                 .to_string()
         })
@@ -305,7 +329,10 @@ fn pieces_come_every_repo_first_then_the_repos_own_and_hold_no_other_step() {
         ("", "Every two", "build"),
     ] {
         instructions
-            .add(&json!({"kind": "text", "where": place, "value": words, "step": step}))
+            .add_typed(&InstructionAdd {
+                step: Some(step.into()),
+                ..row("text", place, words)
+            })
             .unwrap();
     }
     let (main, appends) = texts(&instructions.pieces(StepKind::Build, "api"), &instructions);
@@ -323,12 +350,15 @@ fn remove_logs_when_forgetting_seen_fails() {
         state_dir: &state_dir,
     };
     instructions
-        .add(&json!({"kind": "text", "where": "", "value": "x", "step": "build"}))
+        .add_typed(&InstructionAdd {
+            step: Some("build".into()),
+            ..row("text", "", "x")
+        })
         .unwrap();
-    let id = instructions.items()[0]["id"].clone();
+    let id = instructions.items()[0]["id"].as_i64().unwrap();
     std::fs::create_dir_all(state_dir.join("instructions").join(".seen.lock")).unwrap();
 
-    let (done, lines) = prw_core::log::captured(|| instructions.remove(&json!({"id": id})));
+    let (done, lines) = prw_core::log::captured(|| instructions.remove_typed(id));
     let _ = std::fs::remove_dir_all(&path);
 
     assert!(done.is_ok(), "{done:?}");
@@ -341,13 +371,13 @@ fn remove_logs_when_forgetting_seen_fails() {
 }
 
 #[test]
-fn typed_instruction_methods_match_json_and_bypass_value_round_trip() {
+fn typed_instruction_methods_add_edit_and_remove_a_row() {
     let (path, state_dir) = with_repo("typed-instr");
     let instructions = Instructions {
         state_dir: &state_dir,
     };
     instructions
-        .add_typed(&prw_answers::instructions::InstructionAdd {
+        .add_typed(&InstructionAdd {
             kind: "text".into(),
             place: String::new(),
             value: "Be concise".into(),
@@ -358,11 +388,8 @@ fn typed_instruction_methods_match_json_and_bypass_value_round_trip() {
     let listed = instructions.listed_typed();
     assert_eq!(listed.items.len(), 1);
     assert_eq!(listed.items[0].words.shown, "Be concise");
-    let from_json: prw_answers::instructions::Instructions =
-        serde_json::from_value(instructions.listed()).unwrap();
-    assert_eq!(listed, from_json);
     instructions
-        .edit_typed(&prw_answers::instructions::InstructionEdit {
+        .edit_typed(&InstructionEdit {
             id: listed.items[0].id,
             place: "api".into(),
             value: "Stay short".into(),
@@ -376,4 +403,12 @@ fn typed_instruction_methods_match_json_and_bypass_value_round_trip() {
     instructions.remove_typed(listed.items[0].id).unwrap();
     assert_eq!(instructions.listed_typed().items, Vec::new());
     std::fs::remove_dir_all(&path).unwrap();
+}
+
+#[test]
+fn a_row_with_no_step_is_read_by_the_review_in_the_step_a_build_moves_it_to() {
+    assert_eq!(
+        prw_pr::instructionrow::InstructionRow::BUILD,
+        StepKind::Build.key()
+    );
 }

@@ -892,9 +892,12 @@ mod parts {
         prw_sessions::Instructions {
             state_dir: &w.state_dir(),
         }
-        .add(&serde_json::json!({
-            "kind": "file", "where": "", "value": rules.display().to_string(), "step": "others"
-        }))
+        .add_typed(&prw_answers::instructions::InstructionAdd {
+            kind: "file".into(),
+            value: rules.display().to_string(),
+            step: Some("others".into()),
+            ..prw_answers::instructions::InstructionAdd::default()
+        })
         .unwrap();
         std::fs::remove_file(&rules).unwrap();
 

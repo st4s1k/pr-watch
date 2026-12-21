@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use prw_answers::instructions::InstructionAdd;
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
@@ -86,7 +87,11 @@ fn start_with(
 fn start_claims_opens_session_and_builds_page_with_picked_skill_last() {
     let (path, dir, mut conn, reg) = world("ok");
     Instructions { state_dir: &dir }
-        .add(&json!({"kind": "text", "where": "", "value": "Use AssertJ"}))
+        .add_typed(&InstructionAdd {
+            kind: "text".into(),
+            value: "Use AssertJ".into(),
+            ..InstructionAdd::default()
+        })
         .unwrap();
     let flag = Arc::new(std::sync::Mutex::new(Vec::new()));
     let seen = Arc::clone(&flag);
@@ -179,7 +184,11 @@ fn failed_open_gone_piece_and_missing_skill_unclaim_and_leave_no_taken_note() {
 fn missing_piece_refuses_without_claim() {
     let (path, dir, mut conn, reg) = world("gone");
     Instructions { state_dir: &dir }
-        .add(&json!({"kind": "text", "where": "", "value": "Use AssertJ"}))
+        .add_typed(&InstructionAdd {
+            kind: "text".into(),
+            value: "Use AssertJ".into(),
+            ..InstructionAdd::default()
+        })
         .unwrap();
     std::fs::remove_file(dir.join("instructions/use-assertj.md")).unwrap();
     let said = start_with(&dir, &mut conn, &reg, |sessions| {

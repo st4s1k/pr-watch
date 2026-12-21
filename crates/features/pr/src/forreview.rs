@@ -1,42 +1,20 @@
 use std::collections::HashSet;
-use std::path::PathBuf;
 
 use prw_core::cli::Cli;
 use prw_store::claimed::Claims;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_store::story::Story;
-use prw_types::computer::Computer;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::Value;
 
 use crate::engine::TicketQuestions;
+use crate::instructionrow::InstructionRow;
 use crate::rules::forreview::{ArchitectSnap, ForReviewRule};
 
 const HEAD: &str = "the story's decisions: read each as you read the ticket, then give each its verdict in the findings file's \"decisions\": agree, doc lag or against (prw-pr-review's \"Decisions\")";
-
-#[derive(Clone, Copy)]
-enum RuleKind {
-    File,
-    Skill,
-    Text,
-}
-
-impl RuleKind {
-    fn parse(item: &Value) -> Option<Self> {
-        if item["kind"] == "file" {
-            Some(Self::File)
-        } else if item["kind"] == "skill" {
-            Some(Self::Skill)
-        } else if item["kind"] == "text" {
-            Some(Self::Text)
-        } else {
-            None
-        }
-    }
-}
 
 pub struct ForReview<'a> {
     pub ticket: &'a str,
@@ -58,67 +36,17 @@ impl ForReview<'_> {
         })
     }
 
-    fn skill_file(name: &str) -> Option<PathBuf> {
-        Some(
-            Computer::user_dir()?
-                .join(".claude/skills")
-                .join(name)
-                .join("SKILL.md"),
-        )
-    }
-
-    fn expanded(value: &str) -> PathBuf {
-        if let (Some(rest), Some(home)) = (value.strip_prefix("~/"), Computer::user_dir()) {
-            home.join(rest)
-        } else {
-            PathBuf::from(value)
-        }
-    }
-
-    fn present(state_dir: &StateDir, item: &Value, kind: RuleKind) -> bool {
-        let value = item["value"].as_str().unwrap_or("");
-        match kind {
-            RuleKind::File => Self::expanded(value).is_file(),
-            RuleKind::Skill => Self::skill_file(value).is_some_and(|file| file.is_file()),
-            RuleKind::Text => state_dir
-                .join("instructions")
-                .join(format!("{value}.md"))
-                .is_file(),
-        }
-    }
-
-    fn words_of(state_dir: &StateDir, item: &Value, kind: RuleKind, cli: Cli) -> String {
-        let value = item["value"].as_str().unwrap_or("");
-        match kind {
-            RuleKind::File => std::fs::read_to_string(Self::expanded(value)).unwrap_or_default(),
-            RuleKind::Skill => {
-                if cli.has_skill_tool() {
-                    format!("- Open the skill {value} with the Skill tool: its rules apply.")
-                } else {
-                    format!("- Read the skill {value}'s file: its rules apply.")
-                }
-            }
-            RuleKind::Text => {
-                std::fs::read_to_string(state_dir.join("instructions").join(format!("{value}.md")))
-                    .unwrap_or_default()
-            }
-        }
-    }
-
     fn instructions_for_review(state_dir: &StateDir, repo: &str, cli: Cli) -> Vec<String> {
-        let list = state_dir.join("instructions").join("list.json");
-        std::fs::read_to_string(list)
-            .ok()
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-            .and_then(|parsed| parsed["items"].as_array().cloned())
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|one| Some((RuleKind::parse(&one)?, one)))
-            .filter(|(_, one)| {
-                one["where"].as_str().unwrap_or("").is_empty() || one["where"] == repo
+        InstructionRow::rows(state_dir)
+            .iter()
+            .filter(|one| {
+                InstructionRow::in_step(one, InstructionRow::BUILD)
+                    && InstructionRow::reaches(one, repo)
+                    && one["reach"] != "story"
             })
-            .filter(|(kind, one)| Self::present(state_dir, one, *kind) && one["reach"] != "story")
-            .map(|(kind, one)| Self::words_of(state_dir, &one, kind, cli))
+            .filter_map(|one| InstructionRow::of(state_dir, one))
+            .filter(InstructionRow::present)
+            .map(|row| row.words(cli))
             .collect()
     }
 
@@ -209,3 +137,7 @@ impl ForReview<'_> {
         Ok(outcome.added_ids)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/forreview.rs"]
+mod tests;

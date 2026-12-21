@@ -154,8 +154,9 @@ Key `tickets.remind_hours`, default `4`. Rule: a whole number from 1 to 168.
 Each session PR Watch starts on a ticket or a PR loads one page for its step. The steps are plan and build, the
 private review, fix, the review of others' PRs, conflict and check. The page holds PR Watch's start and end of the
 step, then one main piece, then your appends. The main piece is PR Watch's own; the window only adds appends. Every repo's
-appends come first, then the repo's own, and the later one wins where two differ. A review loads only its own step's
-pieces, never the build's. A piece that is gone stops that step's start. The ticket's row names it, with **Start** to try
+appends come first, then the repo's own, and the later one wins where two differ. A review's page loads only its own
+step's pieces, never the build's. A private review of a PR built on its ticket also reads your plan and build pieces
+for its repo, as the ticket's rules; never those of another step. A piece that is gone stops that step's start. The ticket's row names it, with **Start** to try
 again. The pages are kept in `<state folder>/instructions/pages/`.
 
 ### Start in my session

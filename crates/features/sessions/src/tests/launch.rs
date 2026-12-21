@@ -1,6 +1,7 @@
 use super::*;
 use crate::options::Pass;
 use crate::Instructions;
+use prw_answers::instructions::InstructionAdd;
 use prw_core::cli::provider::MockProvider;
 use prw_core::cli::Cli;
 use prw_core::notifier::MockNotifier;
@@ -1471,7 +1472,11 @@ fn a_gone_piece_starts_no_session() {
     Instructions {
         state_dir: &world.state,
     }
-    .add(&json!({"kind": "text", "where": "", "value": "Be brief"}))
+    .add_typed(&InstructionAdd {
+        kind: "text".into(),
+        value: "Be brief".into(),
+        ..InstructionAdd::default()
+    })
     .unwrap();
     std::fs::remove_file(world.state.join("instructions/be-brief.md")).unwrap();
     let mut sessions = MockSessions::new();
@@ -1504,7 +1509,12 @@ fn a_missing_review_piece_starts_no_review_session() {
     Instructions {
         state_dir: &world.state,
     }
-    .add(&json!({"kind": "text", "where": "", "value": "Be fair", "step": "others"}))
+    .add_typed(&InstructionAdd {
+        kind: "text".into(),
+        value: "Be fair".into(),
+        step: Some("others".into()),
+        ..InstructionAdd::default()
+    })
     .unwrap();
     std::fs::remove_file(world.state.join("instructions/be-fair.md")).unwrap();
     let skill = world.dir.join("release/skills/prw-pr-review");

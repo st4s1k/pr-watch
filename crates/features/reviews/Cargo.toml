@@ -28,6 +28,7 @@ tracing.workspace = true
 
 [dev-dependencies]
 mockall.workspace = true
+prw-answers.workspace = true
 prw-core = { workspace = true, features = ["mocks"] }
 prw-store = { workspace = true, features = ["mocks"] }
 prw-writing.workspace = true

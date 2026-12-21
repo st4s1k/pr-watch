@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::Duration;
 
-use prw_core::githost::GitHost;
+use prw_core::githost::{GitHost, Unread};
 use prw_core::log::OrLog;
 use prw_core::reach::Reach;
 use prw_store::keep;
@@ -49,6 +49,7 @@ pub(super) struct Batch<'a> {
     merged: &'a [Vec<prw_types::PrNumber>],
     caches: &'a HashMap<String, RepoProbeCache>,
     kept: &'a HashMap<String, KeptCompare>,
+    unread_logins: &'a HashMap<String, Unread>,
     ticket_keys: &'a [prw_types::TicketKey],
     now: i64,
     clock: Option<&'a dyn prw_types::clocks::Clock>,
@@ -76,6 +77,7 @@ impl<'a> Batch<'a> {
             merged: batch.merged,
             caches: batch.caches,
             kept: batch.kept,
+            unread_logins: batch.unread_logins,
             ticket_keys: batch.ticket_keys,
             now: batch.now,
             clock: batch.clock,
@@ -87,6 +89,7 @@ impl<'a> Batch<'a> {
     fn execute(&self, conn: &Db) -> BatchOut {
         let servers = Servers::new(conn, self.repos);
         let (healthy, known_gone) = self.partition(&servers);
+        let (unread, healthy) = self.without_login(healthy);
         let cached = self.load_cached(conn, &known_gone);
         let dispatch = tracing::dispatcher::get_default(Clone::clone);
         let (mut collected, recovered) = thread::scope(|scope| {
@@ -110,6 +113,7 @@ impl<'a> Batch<'a> {
                 .collect();
             (out, recovered)
         });
+        collected.extend(unread);
         self.save_recovered(conn, recovered, &mut collected);
         let gone_servers = servers.finish(conn, self.now);
         BatchOut {
@@ -130,6 +134,40 @@ impl<'a> Batch<'a> {
             }
         }
         (healthy, known_gone)
+    }
+
+    fn without_login(&self, healthy: Vec<usize>) -> (Vec<IndexedRead>, Vec<usize>) {
+        let mut unread = Vec::new();
+        let mut rest = Vec::new();
+        for at in healthy {
+            match self.login_unread(at) {
+                Some(read) => unread.push(read),
+                None => rest.push(at),
+            }
+        }
+        (unread, rest)
+    }
+
+    fn login_unread(&self, at: usize) -> Option<IndexedRead> {
+        let repo = &self.repos[at];
+        if repo.me.is_some() {
+            return None;
+        }
+        let server = repo.host_or_default();
+        let login = self.unread_logins.get(server)?;
+        Some(IndexedRead {
+            at,
+            timed: Timed::default(),
+            got: Err(Error::Failed {
+                repo: repo.name.to_string(),
+                why: format!(
+                    "your GitHub login on {server} could not be read: {}",
+                    login.why
+                ),
+                reach: login.reach,
+                network: login.reach.is_network(),
+            }),
+        })
     }
 
     fn load_cached(

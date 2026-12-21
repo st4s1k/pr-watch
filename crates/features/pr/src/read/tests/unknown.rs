@@ -276,7 +276,7 @@ fn cached_login_and_teams_skip_github_within_ttl_and_refetch_after() {
         .returning(|_| Ok(vec!["core".into()]));
 
     let now = 1_800_000_000;
-    let first = Repos::resolve_logins(&conn, vec![repo.clone()], Some(&host), now);
+    let first = Repos::resolve_logins(&conn, vec![repo.clone()], Some(&host), now).repos;
     assert_eq!(
         first[0].me.as_ref().map(prw_types::GitLogin::as_str),
         Some("alice")
@@ -288,12 +288,12 @@ fn cached_login_and_teams_skip_github_within_ttl_and_refetch_after() {
             .as_deref(),
         Some("alice")
     );
-    let second = Repos::resolve_logins(&conn, vec![repo.clone()], Some(&host), now + 1800);
+    let second = Repos::resolve_logins(&conn, vec![repo.clone()], Some(&host), now + 1800).repos;
     assert_eq!(
         second[0].me.as_ref().map(prw_types::GitLogin::as_str),
         Some("alice")
     );
-    let third = Repos::resolve_logins(&conn, vec![repo.clone()], Some(&host), now + 3600);
+    let third = Repos::resolve_logins(&conn, vec![repo.clone()], Some(&host), now + 3600).repos;
     assert_eq!(
         third[0].me.as_ref().map(prw_types::GitLogin::as_str),
         Some("alice")
@@ -338,7 +338,7 @@ fn a_new_account_in_the_process_replaces_the_name_kept_for_the_commands() {
     LoginNote::on(&conn).keep("github.com", &"old".parse().unwrap(), now - 100);
     LoginCache::put("github.com", "new".parse().unwrap(), now - 50);
 
-    let read = Repos::resolve_logins(&conn, vec![repo], None, now);
+    let read = Repos::resolve_logins(&conn, vec![repo], None, now).repos;
 
     assert_eq!(
         read[0].me.as_ref().map(prw_types::GitLogin::as_str),
@@ -370,7 +370,7 @@ fn a_failed_login_read_uses_the_name_kept_before() {
         })
     });
 
-    let read = Repos::resolve_logins(&conn, vec![login_repo()], Some(&host), now);
+    let read = Repos::resolve_logins(&conn, vec![login_repo()], Some(&host), now).repos;
 
     assert_eq!(
         read[0].me.as_ref().map(prw_types::GitLogin::as_str),
@@ -459,10 +459,9 @@ fn read_with_unread_login(name: &str, reach: Reach) -> Repos {
         })
     });
 
-    let repos = Repos::resolve_logins(&conn, vec![login_repo()], Some(&host), now);
+    let logins = Repos::resolve_logins(&conn, vec![login_repo()], Some(&host), now);
     let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
-    let read =
-        Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap();
+    let read = Repos::read_with_keys(&mut ctx, &state_dir, &logins, Some(&host), &[]).unwrap();
     std::fs::remove_dir_all(&dir).ok();
     read
 }

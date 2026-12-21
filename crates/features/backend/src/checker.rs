@@ -18,7 +18,7 @@ use prw_pr::engine::{Answer, Ctx};
 #[cfg(feature = "plus")]
 use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
-use prw_pr::read::Repos;
+use prw_pr::read::{Logins, Repos};
 #[cfg(feature = "plus")]
 use prw_sessions::learned::RUN_NOTE;
 #[cfg(feature = "plus")]
@@ -375,7 +375,8 @@ impl Checker {
     ) -> Result<Report, Failure> {
         let settings = Settings::of(&self.state_dir);
         let now = prw_types::clock::now();
-        let repos = Repos::resolve_logins(conn, settings.watched(), self.parts.host(), now);
+        let logins = Repos::resolve_logins(conn, settings.watched(), self.parts.host(), now);
+        let repos = logins.repos.as_slice();
         let mut ctx = Ctx::new(conn, &self.registry, &self.state_dir, &settings);
         if !repos.is_empty() {
             self.parts.host_or().map_err(usage)?;
@@ -385,14 +386,14 @@ impl Checker {
             step: step_res,
             fetched: jira_prefetched,
             round_me,
-        } = self.check_with_jira(&mut ctx, &repos, now, progress);
+        } = self.check_with_jira(&mut ctx, &logins, now, progress);
         #[cfg(not(feature = "plus"))]
-        let step_res = self.read_cards_act(&mut ctx, &repos, &[], None, None, progress);
+        let step_res = self.read_cards_act(&mut ctx, &logins, &[], None, None, progress);
 
         let (mut read, names, answers) = step_res?;
         let unread = read.unread_repos();
         let main_shas = &read.main_shas;
-        let mut round = ctx.round(&repos, &unread, &mut read.found);
+        let mut round = ctx.round(repos, &unread, &mut read.found);
         round.main_shas = main_shas;
         #[cfg(feature = "plus")]
         {
@@ -431,14 +432,16 @@ impl Checker {
     fn read(
         &self,
         ctx: &mut Ctx,
-        repos: &[Repo],
+        logins: &Logins,
         ticket_keys: &[prw_types::TicketKey],
     ) -> Result<Repos, Failure> {
-        ctx.fold_old_rows(repos)?;
+        ctx.fold_old_rows(&logins.repos)?;
         #[cfg(feature = "plus")]
         Ticket::unpark_claimed(ctx.conn)?;
-        let host = (!repos.is_empty()).then(|| self.parts.host()).flatten();
-        Repos::read_with_keys(ctx, &self.state_dir, repos, host, ticket_keys)
+        let host = (!logins.repos.is_empty())
+            .then(|| self.parts.host())
+            .flatten();
+        Repos::read_with_keys(ctx, &self.state_dir, logins, host, ticket_keys)
     }
 
     fn cards(
@@ -496,15 +499,16 @@ impl Checker {
     fn read_cards_act(
         &self,
         ctx: &mut Ctx,
-        repos: &[Repo],
+        logins: &Logins,
         kept_keys: &[prw_types::TicketKey],
         jira_me: Option<&prw_core::ticketboard::RoundMe>,
         jira_updated: Option<&prw_core::ticketboard::RoundUpdated>,
         progress: &mut dyn FnMut(Progress),
     ) -> Result<(Repos, usize, Vec<Answer>), Failure> {
+        let repos = logins.repos.as_slice();
         let ran_at_read = ctx.reg.running();
         let mut read =
-            Db::read_step_in(ctx, |ctx| ctx.conn, |ctx| self.read(ctx, repos, kept_keys))?;
+            Db::read_step_in(ctx, |ctx| ctx.conn, |ctx| self.read(ctx, logins, kept_keys))?;
         progress(Progress::Read { repos: &read.timed });
         let (names, answers) = Db::read_step_in(
             ctx,
@@ -528,7 +532,7 @@ impl Checker {
     fn check_with_jira(
         &self,
         ctx: &mut Ctx,
-        repos: &[Repo],
+        logins: &Logins,
         now: i64,
         progress: &mut dyn FnMut(Progress),
     ) -> JiraAct {
@@ -566,7 +570,7 @@ impl Checker {
             };
             let step = self.read_cards_act(
                 ctx,
-                repos,
+                logins,
                 &kept_keys,
                 Some(&round_me),
                 Some(&round_updated),

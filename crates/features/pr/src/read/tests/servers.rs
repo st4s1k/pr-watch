@@ -130,7 +130,7 @@ fn known_gone_server_gets_exactly_one_call_and_healthy_repos_are_read() {
         repo("tools", "corp/tools", "git.corp.test"),
         repo("portal", "corp/portal", "git.corp.test"),
     ];
-    let repos = Repos::resolve_logins(&conn, raw_repos, Some(&host), now);
+    let repos = Repos::resolve_logins(&conn, raw_repos, Some(&host), now).repos;
     let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
     let mut read =
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap();
@@ -227,7 +227,7 @@ fn server_that_answers_again_reads_its_repos_in_this_round_and_clears_note() {
         repo("orders", "acme/orders", "github.com"),
         repo("tools", "corp/tools", "git.corp.test"),
     ];
-    let repos = Repos::resolve_logins(&conn, raw_repos, Some(&host), now);
+    let repos = Repos::resolve_logins(&conn, raw_repos, Some(&host), now).repos;
     let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
     let read =
         Repos::read_with_clock(&mut ctx, &state_dir, &repos, Some(&host), &[], None).unwrap();

@@ -3,11 +3,13 @@ mod batch;
 mod behind;
 mod faillog;
 mod hostgate;
+mod logins;
 mod node;
 mod probe;
 mod repo;
 mod servers;
 
+pub use logins::Logins;
 pub use node::Node;
 pub use servers::Servers;
 
@@ -111,6 +113,7 @@ pub(super) struct ReadBatch<'a> {
     pub(super) merged: &'a [Vec<prw_types::PrNumber>],
     pub(super) caches: &'a HashMap<String, RepoProbeCache>,
     pub(super) kept: &'a HashMap<String, KeptCompare>,
+    pub(super) unread_logins: &'a HashMap<String, prw_core::githost::Unread>,
     pub(super) ticket_keys: &'a [prw_types::TicketKey],
     pub(super) now: i64,
     pub(super) clock: Option<&'a dyn prw_types::clocks::Clock>,
@@ -227,6 +230,7 @@ impl Repos {
             merged: &merged,
             caches: &caches,
             kept: &HashMap::new(),
+            unread_logins: &HashMap::new(),
             ticket_keys,
             now,
             clock: None,
@@ -243,13 +247,14 @@ impl Repos {
         repos: Vec<settings::Repo>,
         account: Option<&dyn GitHost>,
         now: i64,
-    ) -> Vec<settings::Repo> {
+    ) -> Logins {
         let _part =
             tracing::info_span!(target: "spans", "check.part", step = "github", part = "logins")
                 .entered();
         let mut cache: HashMap<String, Option<prw_types::GitLogin>> = HashMap::new();
+        let mut unread = HashMap::new();
         let notes = LoginNote::on(conn);
-        repos
+        let repos = repos
             .into_iter()
             .map(|mut repo| {
                 let host = repo.host_or_default().to_string();
@@ -271,31 +276,61 @@ impl Repos {
                     if Servers::known_gone(conn, &host).is_some() {
                         return None;
                     }
-                    let fetched = account
-                        .and_then(|a| prw_core::login::LoginCache::resolve(&host, a, now).ok())?;
-                    notes.keep(&host, &fetched, now);
-                    Some(fetched)
+                    match prw_core::login::LoginCache::resolve(&host, account?, now) {
+                        Ok(fetched) => {
+                            notes.keep(&host, &fetched, now);
+                            Some(fetched)
+                        }
+                        Err(why) => {
+                            let kept = notes.name(&host);
+                            match &kept {
+                                Some(kept) => log::action(&format!(
+                                    "{host}: your GitHub login could not be read ({}); the name kept before, {kept}, is used",
+                                    why.why
+                                )),
+                                None => {
+                                    unread.insert(host.clone(), why);
+                                }
+                            }
+                            kept
+                        }
+                    }
                 });
                 repo.me.clone_from(login);
                 repo
             })
-            .collect()
+            .collect();
+        Logins { repos, unread }
     }
 
     pub fn read_with_keys(
         ctx: &mut Ctx,
         state_dir: &StateDir,
-        repos: &[settings::Repo],
+        logins: &Logins,
         github: Option<&dyn GitHost>,
         ticket_keys: &[prw_types::TicketKey],
     ) -> Result<Repos, Failure> {
-        Self::read_with_clock(ctx, state_dir, repos, github, ticket_keys, None)
+        let Logins { repos, unread } = logins;
+        Self::read_logins(ctx, state_dir, repos, unread, github, ticket_keys, None)
     }
 
     pub fn read_with_clock(
         ctx: &mut Ctx,
         state_dir: &StateDir,
         repos: &[settings::Repo],
+        github: Option<&dyn GitHost>,
+        ticket_keys: &[prw_types::TicketKey],
+        clock: Option<&dyn prw_types::clocks::Clock>,
+    ) -> Result<Repos, Failure> {
+        let unread = HashMap::new();
+        Self::read_logins(ctx, state_dir, repos, &unread, github, ticket_keys, clock)
+    }
+
+    fn read_logins(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        repos: &[settings::Repo],
+        unread_logins: &HashMap<String, prw_core::githost::Unread>,
         github: Option<&dyn GitHost>,
         ticket_keys: &[prw_types::TicketKey],
         clock: Option<&dyn prw_types::clocks::Clock>,
@@ -318,6 +353,7 @@ impl Repos {
             merged: &merged,
             caches: &loaded.caches,
             kept: &loaded.kept_compares,
+            unread_logins,
             ticket_keys,
             now: ctx.now,
             clock,

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The window no longer stalls when a new My tickets list arrives
+
+- **Fixed** With many tickets, the window paused for up to a tenth of a second each time a new My tickets list came in. The old list is now freed off the window, and its keys are listed in one pass.
+
 ### The status bar's error count costs no read of its own while the Errors pane is closed
 
 - **Changed** With the Errors pane closed, the window no longer reads the whole error list every 10 s just to count it. The window uses less CPU while it is in view, and the status bar's count and colour work as before.

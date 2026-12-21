@@ -62,6 +62,7 @@ mod fields;
 mod folds;
 mod frame;
 mod frames;
+mod freelater;
 #[cfg(feature = "plus")]
 mod history;
 mod holdconditions;

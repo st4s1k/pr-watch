@@ -10,6 +10,7 @@ use prw_ui::theme;
 use prw_window::app::App;
 use prw_window::appmenu::AppMenu;
 use prw_window::folds::Folds;
+use prw_window::freelater::FreeLater;
 use prw_window::menuaction::MenuAction;
 use prw_window::myprs::Piece;
 use prw_window::pane::Pane;
@@ -323,6 +324,39 @@ fn the_list_is_read_again_every_minute() {
         [TicketsRead::Kept, TicketsRead::Opened, TicketsRead::Opened],
         "a minute after the last answer, Jira again"
     );
+}
+
+#[test]
+fn a_new_answer_hands_the_old_one_over_to_be_freed_and_takes_its_place() {
+    let mut second = world();
+    second.last_read = "as of 14:42".into();
+    let (prw, _) = Jira::new(true, vec![Ok(world()), Ok(second)]);
+    let mut state = TicketsState::new();
+    let (handed, version) = (FreeLater::handed(), state.version());
+
+    state.read(&prw, TicketsRead::Kept);
+    state.poll(&prw, 0.1);
+    assert_eq!(
+        FreeLater::handed(),
+        handed,
+        "the first answer replaces nothing"
+    );
+
+    state.read(&prw, TicketsRead::Now);
+    state.poll(&prw, 0.2);
+    assert_eq!(
+        FreeLater::handed(),
+        handed + 1,
+        "the first answer is handed over"
+    );
+    assert_eq!(
+        state
+            .answer
+            .as_ref()
+            .map(|answer| answer.last_read.as_str()),
+        Some("as of 14:42")
+    );
+    assert_eq!(state.version(), version + 2);
 }
 
 #[test]

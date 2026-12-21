@@ -3,6 +3,7 @@ use crate::claimask::ClaimTarget;
 use crate::expand::ExpandView;
 use crate::fold::Fold;
 use crate::folds::Folds;
+use crate::freelater::FreeLater;
 use crate::longlist::LongList;
 use crate::neededcard::NeededCard;
 use crate::panehead::PaneHead;
@@ -110,7 +111,9 @@ impl TicketsState {
             .as_ref()
             .map(|answer| answer.keys().join(","))
             .unwrap_or_default();
-        self.answer = answer;
+        if let Some(old) = std::mem::replace(&mut self.answer, answer) {
+            FreeLater::hand(old);
+        }
         self.version = self.version.wrapping_add(1);
     }
 

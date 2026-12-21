@@ -84,16 +84,7 @@ impl Stored {
     }
 
     fn ctx(&mut self) -> Ctx<'_> {
-        Ctx {
-            conn: &mut self.conn,
-            state_dir: &self.state_dir,
-            reg: &self.reg,
-            now: self.now,
-            settings: prw_core::config::Settings::of(&self.state_dir),
-            auto_work: prw_store::check::AutoWork::default(),
-            auto_branch: prw_store::check::AutoBranch::default(),
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        }
+        Ctx::at(&mut self.conn, &self.reg, &self.state_dir, self.now)
     }
 
     pub(crate) fn own_pr(&mut self, path: &[Pr], pic: Picture) -> &mut Self {

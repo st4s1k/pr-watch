@@ -1,7 +1,6 @@
 use std::path::{Path, PathBuf};
 
 use prw_core::cli::provider::MockProvider;
-use prw_core::config::Settings;
 use prw_core::git::MockGit;
 use prw_core::githost::{MockGitHost, Wrote};
 use prw_core::notifier::MockNotifier;
@@ -19,7 +18,6 @@ use prw_rebase::conflict::ConflictJob;
 use prw_rebase::now::Pressed;
 use prw_rebase::rebases::Rebases;
 use prw_sessions::record::Record;
-use prw_store::check::{AutoBranch, AutoWork};
 use prw_store::keep::{Keep, Staged};
 use prw_store::registry::Registry;
 use prw_store::store;
@@ -127,22 +125,11 @@ impl Case {
 }
 
 fn make_ctx<'a>(state_dir: &'a StateDir, conn: &'a mut store::Db, reg: &'a Registry) -> Ctx<'a> {
-    Ctx {
-        conn,
-        state_dir,
-        reg,
-        now: NOW,
-        settings: Settings::of(state_dir),
-        auto_work: AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: AutoBranch {
-            rebase: true,
-            merge: false,
-        },
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    }
+    let mut ctx = Ctx::at(conn, reg, state_dir, NOW);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
+    ctx.auto_branch.rebase = true;
+    ctx
 }
 
 fn setup_state_dir(dir: &Path) -> StateDir {

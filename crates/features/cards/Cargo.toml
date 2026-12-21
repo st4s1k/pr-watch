@@ -26,6 +26,7 @@ serde_json.workspace = true
 [dev-dependencies]
 prw-core = { workspace = true, features = ["mocks"] }
 prw-merge.workspace = true
+prw-pr = { workspace = true, features = ["mocks"] }
 prw-rebase.workspace = true
 prw-reviews.workspace = true
 prw-sessions.workspace = true

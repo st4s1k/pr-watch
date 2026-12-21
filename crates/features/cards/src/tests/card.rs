@@ -97,16 +97,7 @@ fn all_in_drops_cards_of_unwatched_repos() {
         keep::Keep::on(&conn)
             .put_picture(PR, key, now, &serde_json::to_string(&pic).unwrap())
             .unwrap();
-        let mut ctx = prw_pr::engine::Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork::default(),
-            auto_branch: prw_store::check::AutoBranch::default(),
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = prw_pr::engine::Ctx::at(&mut conn, &reg, &state_dir, now);
         prw_pr::request::PullRequest::first_seen(
             &mut ctx,
             key,
@@ -147,16 +138,7 @@ fn settings_reads_building_cards_for(prs: usize) -> u64 {
         keep::Keep::on(&conn)
             .put_picture(PR, &key, now, &serde_json::to_string(&pic).unwrap())
             .unwrap();
-        let mut ctx = prw_pr::engine::Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork::default(),
-            auto_branch: prw_store::check::AutoBranch::default(),
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = prw_pr::engine::Ctx::at(&mut conn, &reg, &state_dir, now);
         prw_pr::request::PullRequest::first_seen(
             &mut ctx,
             &key,

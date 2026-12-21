@@ -414,16 +414,7 @@ impl StagedRow {
         prw_store::keep::Keep::on(&conn)
             .put_switch(key, "auto_push", own)
             .unwrap();
-        let mut ctx = prw_pr::engine::Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork::default(),
-            auto_branch: prw_store::check::AutoBranch::default(),
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = prw_pr::engine::Ctx::at(&mut conn, &reg, &state_dir, now);
         prw_pr::request::PullRequest::first_seen(
             &mut ctx,
             key,

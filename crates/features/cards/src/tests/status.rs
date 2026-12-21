@@ -42,16 +42,7 @@ fn merged_by_you_uses_gh_login_without_me_in_config() {
         keep::Keep::on(&conn)
             .put_picture(PR, key, now, &serde_json::to_string(&pic).unwrap())
             .unwrap();
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork::default(),
-            auto_branch: prw_store::check::AutoBranch::default(),
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
         PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
         let pr = PullRequest::load(&ctx, key).unwrap();
         pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
@@ -132,16 +123,7 @@ fn unwatched_repo_leaves_summary_counts_and_merged_list_and_returns_when_rewatch
         keep::Keep::on(&conn)
             .put_picture(PR, key, now, &serde_json::to_string(&pic).unwrap())
             .unwrap();
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork::default(),
-            auto_branch: prw_store::check::AutoBranch::default(),
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
         if merged {
             PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
             let pr = PullRequest::load(&ctx, key).unwrap();
@@ -244,16 +226,7 @@ fn status_json_uses_login_cache_without_calling_github_again() {
     keep::Keep::on(&conn)
         .put_picture(PR, "orders#1", now, &serde_json::to_string(&pic).unwrap())
         .unwrap();
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork::default(),
-        auto_branch: prw_store::check::AutoBranch::default(),
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
     PullRequest::first_seen(&mut ctx, "orders#1", PrEvent::SeenDraft, Pr::Draft).unwrap();
     let pr = PullRequest::load(&ctx, "orders#1").unwrap();
     pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
@@ -303,16 +276,7 @@ fn status_json_does_not_refresh_expired_or_untimestamped_login_cache() {
     keep::Keep::on(&conn)
         .put_picture(PR, "orders#1", now, &serde_json::to_string(&pic).unwrap())
         .unwrap();
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork::default(),
-        auto_branch: prw_store::check::AutoBranch::default(),
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
     PullRequest::first_seen(&mut ctx, "orders#1", PrEvent::SeenDraft, Pr::Draft).unwrap();
     let pr = PullRequest::load(&ctx, "orders#1").unwrap();
     pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
@@ -393,16 +357,7 @@ fn teammate_line(findings: u32) -> serde_json::Value {
     keep::Keep::on(&conn)
         .put_picture(PR, key, now, &serde_json::to_string(&pic).unwrap())
         .unwrap();
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork::default(),
-        auto_branch: prw_store::check::AutoBranch::default(),
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
     PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
     let pr = PullRequest::load(&ctx, key).unwrap();
     pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
@@ -467,16 +422,7 @@ fn dropped_after(level: &str, reviews: Vec<Review>) -> serde_json::Value {
     keep::Keep::on(&conn)
         .note_put("review-dropped", key, "abc1234")
         .unwrap();
-    let mut ctx = Ctx {
-        conn: &mut conn,
-        state_dir: &state_dir,
-        reg: &reg,
-        now,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork::default(),
-        auto_branch: prw_store::check::AutoBranch::default(),
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, now);
     PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
     let pr = PullRequest::load(&ctx, key).unwrap();
     pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
@@ -682,16 +628,7 @@ fn slow_or_failing_repo_exposes_last_read_and_picture_opened_does_not_refresh_it
         keep::Keep::on(&conn)
             .put_picture(PR, key, t_read, &serde_json::to_string(&pic).unwrap())
             .unwrap();
-        let mut ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now: t_read,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: prw_store::check::AutoWork::default(),
-            auto_branch: prw_store::check::AutoBranch::default(),
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
-        };
+        let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, t_read);
         PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
         let pr = PullRequest::load(&ctx, key).unwrap();
         pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
@@ -919,16 +856,7 @@ fn a_repo_with_open_prs_and_no_note_reads_by_its_cards() {
     keep::Keep::on(&quiet.conn)
         .put_picture(PR, key, read, &serde_json::to_string(&pic).unwrap())
         .unwrap();
-    let mut ctx = Ctx {
-        conn: &mut quiet.conn,
-        state_dir: &quiet.state_dir,
-        reg: &quiet.reg,
-        now: read,
-        settings: prw_core::config::Settings::of(&quiet.state_dir),
-        auto_work: prw_store::check::AutoWork::default(),
-        auto_branch: prw_store::check::AutoBranch::default(),
-        pictures: prw_pr::pictureshelf::PictureShelf::new(),
-    };
+    let mut ctx = Ctx::at(&mut quiet.conn, &quiet.reg, &quiet.state_dir, read);
     PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
     let pr = PullRequest::load(&ctx, key).unwrap();
     pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();

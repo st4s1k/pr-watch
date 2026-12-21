@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use prw_dev::queue::Queue;
 use prw_dev::reader::items::Item;
 use serde_json::{json, Value};

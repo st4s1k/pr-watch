@@ -1,17 +1,14 @@
-#![allow(dead_code)]
-
-use prw_dev::ship::cargo::{Cargo, Checks};
-use prw_dev::ship::checked::Checked;
+use prw_dev::ship::cargo::Checks;
 use prw_dev::ship::cicheck::{CiOutcome, RunCancelled};
 use prw_dev::ship::clock::Clock;
 use prw_dev::ship::covered::Covered;
-use prw_dev::ship::flight::{Flight, ItemChange};
+use prw_dev::ship::flight::Flight;
 use prw_dev::ship::freeze::Freeze;
 use prw_dev::ship::git::{CutEnd, DraftRelease, Git, HandRefusal, ReleaseState};
 use prw_dev::ship::handpush::{Checkout, HandPush};
 use prw_dev::ship::held::{CutLock, LandingTurn, RunsSince};
 use prw_dev::ship::lane::Lane;
-use prw_dev::ship::macwait::{Hold, MacWait};
+use prw_dev::ship::macwait::MacWait;
 use prw_dev::ship::park::Park;
 use prw_dev::ship::parsed::Parsed;
 use prw_dev::ship::push::{Landing, Push, Who};
@@ -20,7 +17,7 @@ use prw_dev::ship::release::{ReleaseCut, ScanStop, ShipRelease, SymbolsKeep};
 use prw_dev::ship::sessionend::SessionEnd;
 use prw_dev::ship::shipped::Shipped;
 use prw_dev::ship::shipping::Shipping;
-use prw_dev::ship::suite::{Outcome, Suite};
+use prw_dev::ship::suite::Suite;
 use prw_dev::ship::train::TrainWorld;
 use prw_dev::ship::{Commit, Replayed, ShipJoins, ShipWorld};
 use prw_dev::Error;
@@ -285,14 +282,6 @@ pub fn ship_with_train(
     })
 }
 
-pub fn cargo_check(w: &mut Kit, sha: &str) -> Option<(Vec<String>, String)> {
-    with_kit(w, |c| Cargo::check(c, c, c, sha))
-}
-
-pub fn checked_of(w: &mut Kit, sha: &str) -> Checked {
-    with_kit(w, |c| Checked::of(c, c, sha))
-}
-
 pub fn covered_check(w: &mut Kit, lane: &str, sha: &str) -> Vec<String> {
     with_kit(w, |c| Covered::check(c, c, lane, sha))
 }
@@ -358,32 +347,12 @@ pub fn release_left(w: &mut Kit) {
     with_kit(w, |c| ReleaseCut::left(c, c, c, c));
 }
 
-pub fn freeze_left(w: &mut Kit, folder: &str) -> Option<Vec<String>> {
-    with_kit(w, |c| Freeze::left(c, folder))
-}
-
 pub fn freeze_hold(w: &mut Kit, look: bool) -> Option<String> {
     with_kit(w, |c| Freeze::hold(c, c, c, look))
 }
 
 pub fn freeze_reset(w: &mut Kit) {
     with_kit(w, |c| Freeze::reset(c));
-}
-
-pub fn suite_waits(w: &mut Kit, look: bool) -> Option<String> {
-    with_kit(w, |c| Suite::waits(c, c, c, c, look))
-}
-
-pub fn suite_run(w: &mut Kit, head: &str) -> Outcome {
-    with_kit(w, |c| Suite::run(c, c, head))
-}
-
-pub fn macwait_holds(w: &mut Kit, h: &mut Hold, prefix: &str) -> bool {
-    with_kit(w, |c| MacWait::holds(c, h, prefix))
-}
-
-pub fn macwait_hold_while(w: &mut Kit, h: &mut Hold) {
-    with_kit(w, |c| MacWait::hold_while(c, c, h));
 }
 
 pub fn flight_resumable(w: &mut Kit, folder: &str) -> Option<Flight> {
@@ -414,26 +383,6 @@ pub fn flight_follow(w: &mut Kit, folder: &str, sha: &str, title: &str) {
     });
 }
 
-pub fn flight_later_changed(w: &mut Kit, folder: &str, sha: &str) -> ItemChange {
-    with_kit(w, |c| Flight::later_changed(c, c, folder, sha))
-}
-
-pub fn flight_item_changed(w: &mut Kit, sha: &str, title: &str, seen: Option<&str>) -> ItemChange {
-    with_kit(w, |c| Flight::item_changed(c, c, sha, title, seen))
-}
-
-pub fn flight_note_held(w: &mut Kit, folder: &str, sha: &str) {
-    with_kit(w, |c| Flight::note_held(c, c, folder, sha));
-}
-
-pub fn flight_note_held_unchecked(w: &mut Kit, folder: &str, sha: &str) {
-    with_kit(w, |c| Flight::note_held_unchecked(c, c, folder, sha));
-}
-
-pub fn flight_note_pushed(w: &mut Kit, folder: &str, sha: &str) {
-    with_kit(w, |c| Flight::note_pushed(c, c, folder, sha));
-}
-
 pub fn flight_note_pushed_for(w: &mut Kit, folder: &str, record_sha: &str, pushed_sha: &str) {
     with_kit(w, |c| {
         Flight::note_pushed_for(c, c, folder, record_sha, pushed_sha);
@@ -450,14 +399,6 @@ pub fn flight_held_behind(w: &mut Kit, folder: &str) -> bool {
 
 pub fn flight_settle_left(w: &mut Kit, folder: &str) {
     with_kit(w, |c| Flight::settle_left(c, c, c, folder));
-}
-
-pub fn flight_forget(w: &mut Kit, folder: &str, word: &str) {
-    with_kit(w, |c| Flight::forget(c, folder, word));
-}
-
-pub fn flight_title_for(w: &mut Kit, folder: &str, sha: &str, given: &str) -> String {
-    with_kit(w, |c| Flight::title_for(c, c, folder, sha, given))
 }
 
 pub fn flight_record_of(w: &mut Kit, folder: &str, sha: &str) -> Option<Flight> {

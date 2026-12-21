@@ -660,10 +660,7 @@ mod drawn_tag {
 
     #[test]
     fn an_urgent_item_in_flight_draws_the_urgent_chip_after_its_state_chip() {
-        use prw_dev::reader::flight::Flight;
         use prw_dev::reader::items::Priority;
-        use prw_dev::reader::shipping::StageState;
-        use prw_dev::reader::stages::{Stage, StageName};
 
         let make = |priority: Option<Priority>| {
             let mut r = saved();
@@ -673,33 +670,7 @@ mod drawn_tag {
             });
             common::flight(&mut r, "bugs", |f| {
                 *f = match priority {
-                    Some(p) => InFlight::Item(Box::new(Flight {
-                        item: "Fix".into(),
-                        commit: String::new(),
-                        pushed: None,
-                        size: None,
-                        kind: None,
-                        units: None,
-                        usual: None,
-                        stages: vec![Stage::new(
-                            StageName::Build,
-                            StageState::Running,
-                            "–",
-                            "",
-                            "",
-                            1.0,
-                        )],
-                        since: "01:41".into(),
-                        by: None,
-                        release_eta: String::new(),
-                        check_logs: vec![],
-                        parts: None,
-                        step: None,
-                        priority: p,
-                        earlier: String::new(),
-                        source: None,
-                        estimate: None,
-                    })),
+                    Some(p) => InFlight::Item(Box::new(common::just_building("Fix", p))),
                     None => InFlight::Nothing,
                 };
             });

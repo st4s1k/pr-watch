@@ -209,14 +209,6 @@ pub fn trees_in(
         .collect()
 }
 
-pub fn holds_elsewhere<S: BuildHasher>(
-    table: &[Proc],
-    own: &HashSet<String, S>,
-    pid: &str,
-) -> bool {
-    !pid.is_empty() && !own.contains(pid) && table.iter().any(|p| p.pid == pid)
-}
-
 pub fn under(table: &[Proc], roots: Vec<String>) -> HashSet<String> {
     let mut children: HashMap<&str, Vec<&str>> = HashMap::new();
     for p in table {

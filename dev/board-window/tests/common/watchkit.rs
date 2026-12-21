@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use prw_dev::control::health::Problem;
@@ -273,10 +271,6 @@ pub fn look_once(w: &mut Made) -> bool {
 
 pub fn run_watch(w: &mut Made) {
     with_cell(w, |c| Watch::new(c, c, c, c, c).run());
-}
-
-pub fn first_marks(w: &mut Made) {
-    with_cell(w, |c| Watch::new(c, c, c, c, c).first_marks());
 }
 
 pub fn health_look(w: &mut Made) {

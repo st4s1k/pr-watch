@@ -237,11 +237,9 @@ fn the_urgent_count_sits_after_the_week_and_skips_a_building_item() {
 
 mod drawn_counts {
     use super::common::{self, card, drawn_from, saved, texts_and_dots, Text, H, WIDE};
-    use prw_dev::reader::flight::{Flight, InFlight};
+    use prw_dev::reader::flight::InFlight;
     use prw_dev::reader::items::Priority;
     use prw_dev::reader::queue::QueueRow;
-    use prw_dev::reader::shipping::StageState;
-    use prw_dev::reader::stages::{Stage, StageName};
     use prw_dev::Board;
     use prw_ui::theme::SPRING_NIGHT;
 
@@ -272,36 +270,6 @@ mod drawn_counts {
     fn find_pair<'a>(texts: &'a [Text], word: &str) -> Option<(&'a Text, &'a Text)> {
         let idx = texts.iter().position(|t| t.words == word)?;
         Some((texts.get(idx.checked_sub(1)?)?, &texts[idx]))
-    }
-
-    fn urgent_flight() -> Flight {
-        Flight {
-            item: "Urgent fix".into(),
-            commit: String::new(),
-            pushed: None,
-            size: None,
-            kind: None,
-            units: None,
-            usual: None,
-            stages: vec![Stage::new(
-                StageName::Build,
-                StageState::Running,
-                "–",
-                "",
-                "",
-                1.0,
-            )],
-            since: "01:41".into(),
-            by: None,
-            release_eta: String::new(),
-            check_logs: vec![],
-            parts: None,
-            step: None,
-            priority: Priority::Urgent,
-            earlier: String::new(),
-            source: None,
-            estimate: None,
-        }
     }
 
     #[test]
@@ -343,7 +311,10 @@ mod drawn_counts {
         let mut r = saved();
         clear_lanes(&mut r);
         common::flight(&mut r, "bugs", |f| {
-            *f = InFlight::Item(Box::new(urgent_flight()));
+            *f = InFlight::Item(Box::new(common::just_building(
+                "Urgent fix",
+                Priority::Urgent,
+            )));
         });
         common::queue(&mut r, "tools", |q| {
             q.rows = vec![QueueRow {

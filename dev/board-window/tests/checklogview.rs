@@ -6,99 +6,13 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_dev::checklog::Open;
 use prw_dev::reader::checklog::CheckLog;
-use prw_dev::reader::flight::{Flight, InFlight};
-use prw_dev::reader::items::{Kind, Size};
-use prw_dev::reader::runner::State;
-use prw_dev::reader::shipping::{Ship, StageState};
 use prw_dev::reader::stagelog::Want;
-use prw_dev::reader::stages::{Stage, StageName};
+use prw_dev::reader::stages::StageName;
 use prw_dev::reader::suitelog::{Failure, SuiteLog};
 use prw_dev::{Board, Recorder};
-use serde_json::{json, Value};
 
 const ITEM: &str = "The oak table is sanded before the elm chairs";
 const CARD: &str = "REFACTOR CHECK LOG";
-
-fn in_check() -> Flight {
-    Flight {
-        item: ITEM.into(),
-        commit: "3fa91c2".into(),
-        pushed: None,
-        size: Some(Size::M),
-        kind: Some(Kind::Behaviour),
-        units: Some(1.1),
-        usual: Some(1.0),
-        stages: vec![
-            Stage::new(
-                StageName::Build,
-                StageState::Done,
-                "38",
-                "min",
-                "09:52 – 10:30 · ready",
-                38.0,
-            ),
-            Stage::new(
-                StageName::Check,
-                StageState::Running,
-                "46",
-                "min",
-                "cargo runs · since 10:31",
-                1.0,
-            )
-            .fraction(0.5)
-            .step("cargo"),
-            Stage::waits(StageName::Push, "after the check", 1.0),
-            Stage::waits(StageName::Release, "next patch", 1.0),
-        ],
-        since: String::new(),
-        by: None,
-        release_eta: String::new(),
-        check_logs: vec![("cargo tests".into(), "sessions/cargo-3fa91c2.log".into())],
-        parts: None,
-        step: None,
-        priority: prw_dev::reader::items::Priority::Medium,
-        earlier: String::new(),
-        source: None,
-        estimate: None,
-    }
-}
-
-fn ship() -> Ship {
-    Ship {
-        commit: "3fa91c2".into(),
-        title: ITEM.into(),
-        check: StageState::Running,
-        push: StageState::Waits,
-        release: StageState::Waits,
-        version: String::new(),
-        pushed: None,
-        nothing: false,
-        shipped_in: None,
-        later: false,
-        parked: false,
-        checked: String::new(),
-        step: "cargo".into(),
-        secs: Some(46 * 60),
-        cut: None,
-        wait: String::new(),
-    }
-}
-
-fn read_in_check() -> Value {
-    let mut r = saved();
-    common::runner(&mut r, "refactor", |x| {
-        x.running = true;
-        x.state = State::Shipping;
-        x.paused = None;
-        x.building = None;
-        x.ship = Some(ship());
-    });
-    common::flight(&mut r, "refactor", |x| {
-        *x = InFlight::Item(Box::new(in_check()));
-    });
-    r["sessions"]["runner"] = json!([]);
-    r
-}
 
 fn long_log() -> CheckLog {
     let failed = (1..=3)
@@ -116,10 +30,13 @@ fn long_log() -> CheckLog {
 }
 
 fn showing(log: CheckLog) -> Harness<'static, Board> {
-    let mut board = Board::running(read_in_check(), std::sync::Arc::new(Recorder::new()));
+    let mut board = Board::running(
+        read_in_check(in_check(ITEM)),
+        std::sync::Arc::new(Recorder::new()),
+    );
     board.check = Some(Open::shown(
         "refactor",
-        Want::of(&in_check(), StageName::Check).expect("the check's logs"),
+        Want::of(&in_check(ITEM), StageName::Check).expect("the check's logs"),
         log,
     ));
     drawn_from(board, WIDE)

@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use jiff::Timestamp;
 use prw_dev::reader::agy::AgyCatalog;
 use prw_dev::reader::settings::Source;

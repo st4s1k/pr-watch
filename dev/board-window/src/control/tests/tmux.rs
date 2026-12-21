@@ -1,27 +1,5 @@
 use super::*;
 use std::fs;
-use std::sync::OnceLock;
-
-fn ensure_host_built() {
-    static BUILT: OnceLock<()> = OnceLock::new();
-    BUILT.get_or_init(|| {
-        let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .and_then(Path::parent)
-            .unwrap();
-        let release = repo.join("target/release/pr-watch-session");
-        let debug = repo.join("target/debug/pr-watch-session");
-        if release.is_file() || debug.is_file() {
-            return;
-        }
-        let status = Command::new(crate::program::Program::cargo())
-            .args(["build", "-p", "prw-host", "--manifest-path"])
-            .arg(repo.join("Cargo.toml"))
-            .status()
-            .unwrap();
-        assert!(status.success(), "cargo build -p prw-host failed");
-    });
-}
 
 #[test]
 fn a_named_dev_home_goes_into_the_new_session() {

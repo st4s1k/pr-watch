@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;

@@ -1,31 +1,7 @@
 use super::*;
-use crate::control::{HostSessions, Tmux};
+use crate::control::{ensure_host_built, HostSessions, Tmux};
 use std::fs;
-use std::path::Path;
-use std::process::Command;
-use std::sync::OnceLock;
 use std::time::{Duration, Instant};
-
-fn ensure_host_built() {
-    static BUILT: OnceLock<()> = OnceLock::new();
-    BUILT.get_or_init(|| {
-        let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .and_then(Path::parent)
-            .unwrap();
-        let release = repo.join("target/release/pr-watch-session");
-        let debug = repo.join("target/debug/pr-watch-session");
-        if release.is_file() || debug.is_file() {
-            return;
-        }
-        let status = Command::new(crate::program::Program::cargo())
-            .args(["build", "-p", "prw-host", "--manifest-path"])
-            .arg(repo.join("Cargo.toml"))
-            .status()
-            .unwrap();
-        assert!(status.success(), "cargo build -p prw-host failed");
-    });
-}
 
 #[test]
 fn attach_and_screen_reject_bad_usage_and_missing_session() {

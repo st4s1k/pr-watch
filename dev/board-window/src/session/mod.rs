@@ -1123,10 +1123,6 @@ impl<'a> Session<'a> {
             .join(" ")
     }
 
-    pub fn sure_of(&self, result: &str, label: &str) -> String {
-        Self::sure_of_with(self.sessions, self.state, result, label)
-    }
-
     pub fn name(lane: &str, label: &str) -> String {
         match (label, lane) {
             ("doctor" | "triage" | "finder" | "optimizer", _) => format!("pr-watch-{label}"),

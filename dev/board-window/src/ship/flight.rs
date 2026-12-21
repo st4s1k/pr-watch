@@ -286,15 +286,6 @@ impl Flight {
         );
     }
 
-    pub fn later_changed(
-        w: &dyn ShipWorld,
-        release: &dyn ShipRelease,
-        folder: &str,
-        sha: &str,
-    ) -> ItemChange {
-        Self::later_changed_with(w, release, folder, sha).0
-    }
-
     pub fn later_changed_with(
         w: &dyn ShipWorld,
         release: &dyn ShipRelease,
@@ -369,16 +360,6 @@ impl Flight {
         } else {
             w.item_text(title)
         }
-    }
-
-    pub fn item_changed(
-        w: &dyn ShipWorld,
-        release: &dyn ShipRelease,
-        sha: &str,
-        title: &str,
-        seen: Option<&str>,
-    ) -> ItemChange {
-        Self::item_changed_with(w, release, sha, title, seen, None).0
     }
 
     pub fn item_changed_with(

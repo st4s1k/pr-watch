@@ -10,7 +10,7 @@ use prw_dev::reader::flight::{Flight, InFlight};
 use prw_dev::reader::items::{Kind, Size};
 use prw_dev::reader::runner::State;
 use prw_dev::reader::sessions::{Cost, On, RunnerSession, RunsOn, Sessions};
-use prw_dev::reader::shipping::{Ship, StageState};
+use prw_dev::reader::shipping::StageState;
 use prw_dev::reader::stages::{self, Stage, StageName};
 use prw_dev::Board;
 use prw_dev::Recorder;
@@ -112,43 +112,6 @@ fn rust_in_build() -> Flight {
     }
 }
 
-fn rust_ship() -> Ship {
-    Ship {
-        commit: "3fa91c2".into(),
-        title: RUST_ITEM.into(),
-        check: StageState::Running,
-        push: StageState::Waits,
-        release: StageState::Waits,
-        version: String::new(),
-        pushed: None,
-        nothing: false,
-        shipped_in: None,
-        later: false,
-        parked: false,
-        checked: String::new(),
-        step: "cargo".into(),
-        secs: Some(46 * 60),
-        cut: None,
-        wait: String::new(),
-    }
-}
-
-fn read_rust_in_check() -> Value {
-    let mut r = saved();
-    common::runner(&mut r, "refactor", |x| {
-        x.running = true;
-        x.state = State::Shipping;
-        x.paused = None;
-        x.building = None;
-        x.ship = Some(rust_ship());
-    });
-    common::flight(&mut r, "refactor", |f| {
-        *f = InFlight::Item(Box::new(rust_in_check()));
-    });
-    r["sessions"]["runner"] = json!([]);
-    r
-}
-
 fn read_rust_in_build() -> Value {
     let mut r = saved();
     common::runner(&mut r, "refactor", |x| {
@@ -193,7 +156,7 @@ fn has_in(h: &Harness<'static, Board>, frame: Rect, name: &str) -> bool {
 #[test]
 fn in_check_the_build_stage_is_a_plain_label() {
     let rec = Recorder::new();
-    let h = running(read_rust_in_check(), &rec, WIDE);
+    let h = running(read_in_check(rust_in_check()), &rec, WIDE);
     let frame = card(&h, "REFACTOR IN FLIGHT").frame;
     assert!(
         !has_in(&h, frame, "Build"),
@@ -207,7 +170,7 @@ fn in_check_the_build_stage_is_a_plain_label() {
 }
 
 fn read_rust_in_check_with_build_session() -> Value {
-    let mut r = read_rust_in_check();
+    let mut r = read_in_check(rust_in_check());
     common::flight(&mut r, "refactor", |f| {
         if let InFlight::Item(f) = f {
             f.stages[0] = f.stages[0].clone().session("sid-build-1");

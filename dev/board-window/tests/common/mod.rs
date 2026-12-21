@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use eframe::egui::accesskit::Role;
 use eframe::egui::{self, Color32, Pos2, Rect, Shape};
 use egui_kittest::kittest::{By, NodeT, Queryable};
@@ -17,12 +15,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+mod checkcase;
 mod keychain;
 mod lanes;
 mod progress;
 mod reads;
 mod repo;
 mod traced;
+#[allow(unused_imports)]
+pub use checkcase::*;
 #[allow(unused_imports)]
 pub use keychain::*;
 #[allow(unused_imports)]

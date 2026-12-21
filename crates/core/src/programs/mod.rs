@@ -1,5 +1,6 @@
 mod fix;
 mod signaturefault;
+mod spawnedpty;
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -12,6 +13,7 @@ use crate::ProgramsError;
 
 pub use fix::*;
 pub use signaturefault::*;
+pub use spawnedpty::*;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 pub trait Programs: Send + Sync {
@@ -39,4 +41,11 @@ pub trait Programs: Send + Sync {
     fn docker_prune(&self, env: &[(String, String)]) -> Result<String, Failed>;
     fn prw(&self, tool: Tool, args: &[String]) -> io::Result<Child>;
     fn ps(&self, args: &[String]) -> Result<String, Failed>;
+    fn spawn_pty(
+        &self,
+        program: &str,
+        args: &[String],
+        cols: u16,
+        rows: u16,
+    ) -> io::Result<SpawnedPty>;
 }

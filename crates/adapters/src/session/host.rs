@@ -9,14 +9,16 @@ use serde_json::json;
 use tokio::io::{split, AsyncWriteExt};
 use tokio::sync::mpsc::{channel, Sender};
 
+use super::cursorreply::CursorReply;
 use super::endpoint::{Accept, Duplex, Endpoint, Listener};
 use super::frame::{Frame, Kind, PROTOCOL};
 use super::hoststart::HostStart;
 use super::launchd::{self, Handoff, Launchctl, RealLaunchctl};
+use super::processtree::ProcessTree;
+use super::ptycommand::PtyCommand;
 use super::HostError;
 use prw_core::log;
 use prw_core::log::Logs;
-use prw_core::session::env;
 use prw_core::session::last::LastScreens;
 use prw_core::session::TermScreen;
 use prw_types::clock;
@@ -46,8 +48,9 @@ struct Meta {
 }
 
 struct Terminal {
-    master: Box<dyn MasterPty + Send>,
+    master: Option<Box<dyn MasterPty + Send>>,
     killer: Box<dyn ChildKiller + Send + Sync>,
+    tree: Option<ProcessTree>,
     child_pid: Option<u32>,
     keys: std::sync::mpsc::SyncSender<Input>,
     screen: TermScreen,
@@ -72,7 +75,9 @@ impl Terminal {
             pixel_width: 0,
             pixel_height: 0,
         };
-        let _ = self.master.resize(size);
+        if let Some(master) = &self.master {
+            let _ = master.resize(size);
+        }
         self.screen.set_size(cols, rows);
         was
     }
@@ -158,21 +163,7 @@ impl<'a> Host<'a> {
     }
 
     fn command(meta: &Meta, carried: &[(String, String)]) -> CommandBuilder {
-        let mut command = CommandBuilder::new(&meta.command[0]);
-        command.args(&meta.command[1..]);
-        for (name, value) in carried {
-            command.env(name, value);
-        }
-        for key in env::MARKS {
-            command.env_remove(key);
-        }
-        command.env_remove(launchd::ENV_FILE);
-        command.env_remove(launchd::LABEL);
-        if let Ok(folder) = std::env::current_dir() {
-            command.cwd(folder);
-        }
-        command.env("TERM", "xterm-256color");
-        command
+        PtyCommand::build(&meta.command[0], &meta.command[1..], carried, true)
     }
 
     async fn serve(&self, meta: Meta, carried: &[(String, String)]) -> Result<u8, HostError> {
@@ -204,6 +195,7 @@ impl<'a> Host<'a> {
             }
         })?;
         let child_pid = child.process_id();
+        let tree = child_pid.and_then(ProcessTree::attach);
         drop(pair.slave);
         let mut output = pair
             .master
@@ -213,10 +205,13 @@ impl<'a> Host<'a> {
             .master
             .take_writer()
             .map_err(|why| HostError::NoWriter(why.to_string()))?;
+        let keys = spawn_writer(writer);
+        let keys_for_reader = keys.clone();
         let terminal: Shared = Arc::new(Mutex::new(Terminal {
-            keys: spawn_writer(writer),
-            master: pair.master,
+            keys,
+            master: Some(pair.master),
             killer: child.clone_killer(),
+            tree,
             child_pid,
             screen: TermScreen::new(START_SIZE.0, START_SIZE.1),
             watchers: Vec::new(),
@@ -233,9 +228,16 @@ impl<'a> Host<'a> {
         let drawn = Arc::clone(&terminal);
         std::thread::spawn(move || {
             let mut chunk = [0u8; 8192];
+            let mut cursor = CursorReply::new();
             while let Ok(n) = output.read(&mut chunk) {
                 if n == 0 {
                     break;
+                }
+                if cfg!(windows) {
+                    for _ in 0..cursor.feed(&chunk[..n]) {
+                        let _ = keys_for_reader
+                            .try_send(Input::Keys(super::cursorreply::ANSWER.to_vec()));
+                    }
                 }
                 let mut terminal = lock(&drawn);
                 terminal.screen.process(&chunk[..n]);
@@ -244,11 +246,32 @@ impl<'a> Host<'a> {
             let _ = ended.blocking_send(());
         });
 
-        accept_all(&mut listener, &mut ends, &terminal, &meta).await;
-        let status = child.wait().ok();
-        if let Some(pid) = child_pid {
-            kill_pgid_force(pid);
-        }
+        #[cfg(windows)]
+        let status = {
+            let (status_tx, status_rx) = tokio::sync::oneshot::channel();
+            let wait_term = Arc::clone(&terminal);
+            std::thread::spawn(move || {
+                let status = child.wait().ok();
+                let _ = status_tx.send(status);
+                let master = lock(&wait_term).master.take();
+                drop(master);
+            });
+            accept_all(&mut listener, &mut ends, &terminal, &meta).await;
+            let status = status_rx.await.ok().flatten();
+            if let Some(tree) = &lock(&terminal).tree {
+                tree.terminate();
+            }
+            status
+        };
+        #[cfg(not(windows))]
+        let status = {
+            accept_all(&mut listener, &mut ends, &terminal, &meta).await;
+            let status = child.wait().ok();
+            if let Some(pid) = child_pid {
+                kill_pgid_force(pid);
+            }
+            status
+        };
         let code = status
             .as_ref()
             .map_or(1, portable_pty::ExitStatus::exit_code);
@@ -325,6 +348,9 @@ async fn serve(mut conn: Box<dyn Duplex>, terminal: Shared, meta: Meta) {
             }
             Kind::End => {
                 let mut terminal = lock(&terminal);
+                if let Some(tree) = &terminal.tree {
+                    tree.terminate();
+                }
                 if let Some(pid) = terminal.child_pid {
                     kill_pgid_term(pid);
                 }

@@ -1,20 +1,17 @@
+use std::io::{self, Read, Write};
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 #[cfg(unix)]
 use std::path::PathBuf;
 #[cfg(unix)]
 use std::process::{Command, Stdio};
-#[cfg(unix)]
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
-#[cfg(unix)]
 use mockall::predicate::eq;
-#[cfg(unix)]
-use prw_core::programs::MockPrograms;
-#[cfg(unix)]
+use prw_core::programs::{MockPrograms, SpawnedPty};
 use serde_json::Value;
 
-#[cfg(unix)]
 use super::CliLogin;
 use super::Target;
 
@@ -26,7 +23,6 @@ fn temp_dir(name: &str) -> PathBuf {
     dir
 }
 
-#[cfg(unix)]
 #[allow(clippy::disallowed_methods)]
 fn wait_for(login: &CliLogin, what: &str, ready: impl Fn(&Value) -> bool) -> Value {
     let deadline = Instant::now() + Duration::from_secs(30);
@@ -150,40 +146,119 @@ fn claude_recipe_reads_link_and_sends_pasted_code() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-#[cfg(unix)]
 #[test]
 #[allow(clippy::disallowed_methods)]
 fn agy_pty_recipe_reads_url_and_sends_code() {
-    let dir = temp_dir("agy-pty");
-    let script = dir.join("agy");
-    std::fs::write(
-        &script,
-        "#!/bin/sh\n\
-         if [ \"$1\" != \"acp\" ] || [ \"$2\" != \"--login\" ]; then\n\
-           printf 'unexpected args: %s %s\\n' \"$1\" \"$2\"\n\
-           exit 2\n\
-         fi\n\
-         printf 'Open this URL to sign in:\\r\\n'\n\
-         printf 'https://accounts.google.com/o/oauth2/v2/auth?client_id=test-agy\\r\\n'\n\
-         printf 'Paste verification code: '\n\
-         IFS= read -r code\n\
-         if [ \"$code\" = \"agy-code-456\" ]; then\n\
-           printf 'Signed in\\r\\n'\n\
-           exit 0\n\
-         fi\n\
-         printf 'Bad code\\r\\n'\n\
-         exit 1\n",
-    )
-    .unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    struct FakePtyReader {
+        rx: mpsc::Receiver<Vec<u8>>,
+        pending: Vec<u8>,
+    }
+
+    impl Read for FakePtyReader {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if self.pending.is_empty() {
+                match self.rx.recv() {
+                    Ok(bytes) => self.pending = bytes,
+                    Err(_) => return Ok(0),
+                }
+            }
+            let take = buf.len().min(self.pending.len());
+            buf[..take].copy_from_slice(&self.pending[..take]);
+            self.pending.drain(..take);
+            Ok(take)
+        }
+    }
+
+    struct FakePtyWriter {
+        tx: mpsc::Sender<Vec<u8>>,
+    }
+
+    impl Write for FakePtyWriter {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            let _ = self.tx.send(buf.to_vec());
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let (out_tx, out_rx) = mpsc::channel::<Vec<u8>>();
+    let (in_tx, in_rx) = mpsc::channel::<Vec<u8>>();
+    let (close_tx, close_rx) = mpsc::sync_channel::<()>(1);
+    let exited = Arc::new(Mutex::new(None::<bool>));
+
+    let prompt = b"Open this URL to sign in:\r\nhttps://accounts.google.com/o/oauth2/v2/auth?client_id=test-agy\r\nPaste verification code: ";
+    out_tx.send(prompt.to_vec()).unwrap();
+
+    let out_driver = out_tx.clone();
+    let exited_driver = Arc::clone(&exited);
+    std::thread::spawn(move || {
+        let mut typed = Vec::new();
+        while let Ok(chunk) = in_rx.recv() {
+            typed.extend_from_slice(&chunk);
+            if typed.contains(&b'\r') {
+                let text = String::from_utf8_lossy(&typed);
+                let ok = text.trim_end_matches(['\r', '\n']) == "agy-code-456";
+                let msg = if ok {
+                    b"Signed in\r\n".to_vec()
+                } else {
+                    b"Bad code\r\n".to_vec()
+                };
+                let _ = out_driver.send(msg);
+                *exited_driver.lock().unwrap() = Some(ok);
+                break;
+            }
+        }
+        let _ = close_rx.recv();
+        drop(out_driver);
+    });
 
     let target = Target::parse("agy").expect("agy target");
-    let script_path = script.clone();
     let mut programs = MockPrograms::new();
     programs
         .expect_find()
         .with(eq("agy"))
-        .returning(move |_| Some(script_path.clone()));
+        .returning(|_| Some(std::path::PathBuf::from("agy")));
+    let exited_try = Arc::clone(&exited);
+    let exited_wait = Arc::clone(&exited);
+    programs
+        .expect_spawn_pty()
+        .withf(|program, args, cols, rows| {
+            program == "agy" && args == ["acp", "--login"] && *cols == 120 && *rows == 24
+        })
+        .times(1)
+        .return_once(move |_, _, _, _| {
+            let reader = Box::new(FakePtyReader {
+                rx: out_rx,
+                pending: Vec::new(),
+            });
+            let writer = Box::new(FakePtyWriter { tx: in_tx });
+            let killer: Arc<dyn Fn() + Send + Sync> = Arc::new(|| {});
+            let try_exited = Arc::clone(&exited_try);
+            let wait_exited = Arc::clone(&exited_wait);
+            let try_wait = Box::new(move || Ok(*try_exited.lock().unwrap()));
+            let wait = Box::new(move || {
+                let deadline = Instant::now() + Duration::from_secs(5);
+                loop {
+                    if let Some(ok) = *wait_exited.lock().unwrap() {
+                        return Ok(ok);
+                    }
+                    if Instant::now() >= deadline {
+                        return Ok(false);
+                    }
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+            });
+            let close = Box::new(move || {
+                drop(out_tx);
+                let _ = close_tx.send(());
+            });
+            Ok(SpawnedPty::new(
+                reader, writer, killer, try_wait, wait, close,
+            ))
+        });
 
     let login = CliLogin::start(&programs, target).expect("agy login starts");
     wait_for(&login, "agy prompt", |state| {
@@ -194,7 +269,6 @@ fn agy_pty_recipe_reads_url_and_sends_code() {
     login.send_code("agy-code-456").expect("code sent");
     let state = wait_for(&login, "agy exit", |state| state["done"] == true);
     assert_eq!(state["ok"], true, "{state}");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[cfg(unix)]

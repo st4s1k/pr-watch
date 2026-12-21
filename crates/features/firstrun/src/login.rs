@@ -5,7 +5,6 @@ use std::thread;
 use std::time::Duration;
 
 use crate::Error;
-use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::programs::Programs;
@@ -402,69 +401,52 @@ fn start_pty(
 ) -> Result<CliLogin, Error> {
     let command = Cli::Agy.sign_in_command();
     let program = command[0];
-    let bin = programs
+    programs
         .find(program)
         .ok_or_else(|| Error::NotInstalled(program.into()))?;
-    let pair = native_pty_system()
-        .openpty(PtySize {
-            rows: PTY_ROWS,
-            cols: PTY_COLS,
-            pixel_width: 0,
-            pixel_height: 0,
-        })
+    let args: Vec<String> = command[1..].iter().map(|s| (*s).to_string()).collect();
+    let mut pty = programs
+        .spawn_pty(program, &args, PTY_COLS, PTY_ROWS)
         .map_err(|why| Error::CannotRun {
             cli: program.into(),
             why: why.to_string(),
         })?;
-    let mut cmd = CommandBuilder::new(&bin);
-    cmd.args(&command[1..]);
-    cmd.env("TERM", "xterm-256color");
-    let mut child = pair
-        .slave
-        .spawn_command(cmd)
-        .map_err(|why| Error::CannotRun {
+    let Some(reader) = pty.reader.take() else {
+        return Err(Error::CannotRun {
             cli: program.into(),
-            why: why.to_string(),
-        })?;
-    drop(pair.slave);
-    let reader = pair
-        .master
-        .try_clone_reader()
-        .map_err(|why| Error::CannotRun {
+            why: "pty reader missing".into(),
+        });
+    };
+    let Some(writer_box) = pty.writer.take() else {
+        return Err(Error::CannotRun {
             cli: program.into(),
-            why: why.to_string(),
-        })?;
-    let writer_box = pair.master.take_writer().map_err(|why| Error::CannotRun {
-        cli: program.into(),
-        why: why.to_string(),
-    })?;
-    let mut child_killer = Some(child.clone_killer());
+            why: "pty writer missing".into(),
+        });
+    };
+    let pty_killer = Arc::clone(&pty.killer);
     let inner = Arc::new(Mutex::new(Inner::default()));
     let writer: SharedWriter = Arc::new(Mutex::new(Some(writer_box)));
     let reader_handle = read_pty(reader, Arc::clone(&inner));
     let killer: SharedKiller = Arc::new(Mutex::new(Some(Box::new(move || {
-        if let Some(mut k) = child_killer.take() {
-            let _ = k.kill();
-        }
+        pty_killer();
     }))));
     let ended = Arc::clone(&inner);
     let clear_killer = Arc::clone(&killer);
     let done_target = target.clone();
-    let master = pair.master;
     thread::spawn(move || {
         let mut waited = Duration::ZERO;
         let mut timed_out = false;
-        let status = loop {
+        let ok = loop {
             if held(&ended).outcome == Outcome::Cancelled {
-                break child.wait();
+                break pty.wait();
             }
-            match child.try_wait() {
-                Ok(Some(status)) => break Ok(status),
+            match pty.try_wait() {
+                Ok(Some(ok)) => break Ok(ok),
                 Ok(None) => {
                     if waited >= timeout {
                         timed_out = true;
-                        let _ = child.kill();
-                        break child.wait();
+                        (pty.killer)();
+                        break pty.wait();
                     }
                     thread::sleep(POLL);
                     waited += POLL;
@@ -472,7 +454,8 @@ fn start_pty(
                 Err(err) => break Err(err),
             }
         };
-        let ok = status.is_ok_and(|s| s.success());
+        let ok = ok.is_ok_and(|success| success);
+        pty.close();
         finish_wait(
             &ended,
             &clear_killer,
@@ -481,7 +464,6 @@ fn start_pty(
             ok,
             timed_out,
         );
-        drop(master);
     });
     Ok(CliLogin {
         target,

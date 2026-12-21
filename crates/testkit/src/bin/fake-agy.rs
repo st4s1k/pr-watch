@@ -1,4 +1,4 @@
-use std::io::BufRead;
+use std::io::{BufRead, Write};
 use std::process::ExitCode;
 
 const DEFAULT_MODELS: &str = "\
@@ -58,6 +58,20 @@ fn logged_out() -> bool {
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     log_agy_call(&arguments);
+    if arguments == ["acp", "--login"] {
+        print!("Open this URL to sign in:\r\n");
+        print!("https://accounts.google.com/o/oauth2/v2/auth?client_id=test-agy\r\n");
+        print!("Paste verification code: ");
+        let _ = std::io::stdout().flush();
+        let mut line = String::new();
+        let _ = std::io::stdin().lock().read_line(&mut line);
+        if line.trim_end_matches(['\r', '\n']) == "agy-code-456" {
+            print!("Signed in\r\n");
+            return ExitCode::SUCCESS;
+        }
+        print!("Bad code\r\n");
+        return ExitCode::from(1);
+    }
     if arguments.first().is_some_and(|word| word == "--version") {
         println!("1.5.24");
         return ExitCode::SUCCESS;

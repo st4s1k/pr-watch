@@ -1,12 +1,19 @@
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use portable_pty::{native_pty_system, PtySize};
 use prw_core::process::{self, Failed};
-use prw_core::programs::{find, Fix, Programs, SignatureFault};
+use prw_core::programs::{find, Fix, Programs, SignatureFault, SpawnedPty};
 use prw_core::session::Tool;
 use prw_core::ProgramsError;
+
+use crate::session::processtree::ProcessTree;
+use crate::session::ptycommand::PtyCommand;
+use crate::session::ptyread::PtyRead;
+use crate::session::ptywrite::PtyWrite;
 
 const LOOK: Duration = Duration::from_secs(15);
 const INSTALL: Duration = Duration::from_mins(15);
@@ -166,7 +173,9 @@ impl Programs for HostPrograms {
     }
 
     fn docker_prune(&self, env: &[(String, String)]) -> Result<String, Failed> {
-        let mut command = Command::new("docker");
+        let docker =
+            find("docker").ok_or_else(|| Failed::Said("docker is not installed".into()))?;
+        let mut command = Command::new(docker);
         command
             .args(["image", "prune", "-f"])
             .envs(env.iter().map(|(name, value)| (name, value)));
@@ -196,6 +205,92 @@ impl Programs for HostPrograms {
         let mut command = Command::new("ps");
         command.args(args);
         process::run(command, "ps", LOOK).map(|reply| reply.out)
+    }
+
+    fn spawn_pty(
+        &self,
+        program: &str,
+        args: &[String],
+        cols: u16,
+        rows: u16,
+    ) -> io::Result<SpawnedPty> {
+        let bin = find(program).ok_or(io::ErrorKind::NotFound)?;
+        let pair = native_pty_system()
+            .openpty(PtySize {
+                rows: rows.max(1),
+                cols: cols.max(1),
+                pixel_width: 0,
+                pixel_height: 0,
+            })
+            .map_err(|why| io::Error::other(why.to_string()))?;
+        let command = PtyCommand::build(&bin.to_string_lossy(), args, &[], false);
+        let child = pair
+            .slave
+            .spawn_command(command)
+            .map_err(|why| io::Error::other(why.to_string()))?;
+        drop(pair.slave);
+        let tree = child
+            .process_id()
+            .and_then(ProcessTree::attach)
+            .map(Arc::new);
+        let reader = pair
+            .master
+            .try_clone_reader()
+            .map_err(|why| io::Error::other(why.to_string()))?;
+        let mut writer_io = pair
+            .master
+            .take_writer()
+            .map_err(|why| io::Error::other(why.to_string()))?;
+        let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<u8>>(64);
+        std::thread::spawn(move || {
+            for bytes in rx {
+                if writer_io
+                    .write_all(&bytes)
+                    .and_then(|()| writer_io.flush())
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+        let pty_reader = Box::new(PtyRead::new(reader, tx.clone()));
+        let pty_writer = Box::new(PtyWrite::new(tx));
+        let child_killer = Arc::new(Mutex::new(child.clone_killer()));
+        let tree_kill = tree.as_ref().map(Arc::clone);
+        let killer: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
+            if let Some(tree) = &tree_kill {
+                tree.terminate();
+            }
+            if let Ok(mut k) = child_killer.lock() {
+                let _ = k.kill();
+            }
+        });
+        let child_try = Arc::new(Mutex::new(child));
+        let child_wait = Arc::clone(&child_try);
+        let try_wait = Box::new(move || {
+            let mut guard = child_try
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            guard
+                .try_wait()
+                .map(|opt| opt.map(|status| status.success()))
+        });
+        let wait = Box::new(move || {
+            let mut guard = child_wait
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            guard.wait().map(|status| status.success())
+        });
+        let master = pair.master;
+        let close = Box::new(move || {
+            drop(master);
+            if let Some(tree) = &tree {
+                tree.terminate();
+            }
+        });
+        Ok(SpawnedPty::new(
+            pty_reader, pty_writer, killer, try_wait, wait, close,
+        ))
     }
 }
 

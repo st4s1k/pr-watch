@@ -143,3 +143,61 @@ fn a_piped_caller_of_programs_prw_ends_while_the_child_runs_on() {
         "child spawned via Programs::prw should still be running"
     );
 }
+
+#[test]
+fn spawn_pty_runs_sign_in_program_and_ends() {
+    use std::io::{Read, Write};
+    use std::sync::{Arc, Mutex};
+    use std::time::Instant;
+
+    let s = testkit::Sandbox::without_db("");
+    let agy = s.fake("fake-agy");
+    let mut pty = HostPrograms
+        .spawn_pty(
+            agy.to_str().unwrap(),
+            &["acp".to_string(), "--login".to_string()],
+            120,
+            24,
+        )
+        .expect("spawn_pty starts fake-agy");
+    let mut reader = pty.reader.take().unwrap();
+    let mut writer = pty.writer.take().unwrap();
+    let screen = Arc::new(Mutex::new(prw_core::session::TermScreen::new(120, 24)));
+    let screen_bg = Arc::clone(&screen);
+    let reader_handle = std::thread::spawn(move || {
+        let mut chunk = [0u8; 4096];
+        while let Ok(n) = reader.read(&mut chunk) {
+            if n == 0 {
+                break;
+            }
+            screen_bg.lock().unwrap().process(&chunk[..n]);
+        }
+    });
+
+    let deadline = Instant::now() + Duration::from_secs(15);
+    loop {
+        let lines = screen.lock().unwrap().lines().join("\n");
+        if lines.contains("Paste verification code:") {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for prompt: {lines}"
+        );
+        std::thread::sleep(Duration::from_millis(25));
+    }
+
+    writer.write_all(b"agy-code-456\r").unwrap();
+    writer.flush().unwrap();
+    let ok = pty.wait().expect("pty wait");
+    assert!(ok);
+    pty.close();
+
+    let (eof_tx, eof_rx) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let _ = eof_tx.send(reader_handle.join().is_ok());
+    });
+    assert_eq!(eof_rx.recv_timeout(Duration::from_secs(5)), Ok(true));
+    let lines = screen.lock().unwrap().lines().join("\n");
+    assert!(lines.contains("Signed in"), "lines={lines}");
+}

@@ -186,7 +186,8 @@ fn endpoint(yours: &Value) -> Option<String> {
         .ok()
         .or_else(|| yours["currentContext"].as_str().map(str::to_string))
         .filter(|name| !name.is_empty() && name != "default")?;
-    endpoint_with("docker", &name, DOCKER_LIMIT)
+    let docker = crate::programs::find("docker")?;
+    endpoint_with(docker.to_str()?, &name, DOCKER_LIMIT)
 }
 
 pub fn trust(folder: &Path) -> Result<(), EnvError> {

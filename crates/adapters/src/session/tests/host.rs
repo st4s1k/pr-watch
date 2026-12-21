@@ -521,8 +521,9 @@ fn host_stays_reachable_after_an_accept_error() {
     let (keys, _typed) = std::sync::mpsc::sync_channel::<Input>(KEYS_CAPACITY);
     let terminal: Shared = Arc::new(Mutex::new(Terminal {
         keys,
-        master: pair.master,
+        master: Some(pair.master),
         killer: Box::new(NoKiller),
+        tree: None,
         child_pid: None,
         screen: TermScreen::new(START_SIZE.0, START_SIZE.1),
         watchers: Vec::new(),
@@ -598,8 +599,9 @@ mod plain_text {
         }
         let terminal: Shared = Arc::new(Mutex::new(Terminal {
             keys,
-            master: pair.master,
+            master: Some(pair.master),
             killer: Box::new(DummyKiller),
+            tree: None,
             child_pid: None,
             screen,
             watchers: Vec::new(),
@@ -648,4 +650,257 @@ mod plain_text {
         assert!(text.starts_with('a'));
         assert!(text.ends_with('c'));
     }
+}
+
+fn temp_dir(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("prw-host-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn a_short_program_keeps_its_screen_exit_and_cleans_up() {
+    use crate::session::hoststart::HostStart;
+    use prw_core::session::last::LastScreens;
+
+    let s = testkit::Sandbox::without_db("");
+    let agy = s.fake("fake-agy");
+    let answer_file = s.root().join("short-answer.txt");
+    std::fs::write(&answer_file, "short-program-ok\r\n").unwrap();
+    std::env::set_var("FAKE_AGY_ANSWER", &answer_file);
+    let state = StateDir::new(s.state());
+    let id: SessionId = "short-ok".parse().unwrap();
+    let state_bg = state.clone();
+    let agy_cmd = agy.to_string_lossy().into_owned();
+    let host = std::thread::spawn(move || {
+        let command = vec![agy_cmd, "-p".to_string()];
+        Host::new(&state_bg).run(&HostStart {
+            id: Some("short-ok"),
+            job: "dev",
+            ticket: "",
+            pr: "",
+            command: &command,
+        })
+    });
+    let code = host.join().unwrap();
+    assert_eq!(code, ExitCode::SUCCESS);
+    let last = LastScreens::new(&state)
+        .of(&id)
+        .expect("last screen should be kept");
+    let lines = last["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(serde_json::Value::as_str)
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(lines.contains("short-program-ok"), "lines={lines}");
+    assert_eq!(
+        last["how"],
+        portable_pty::ExitStatus::with_exit_code(0).to_string(),
+        "how={}",
+        last["how"]
+    );
+    assert!(!Host::new(&state).meta_path("short-ok").exists());
+    assert!(Endpoint::new(&state).ids().is_empty());
+}
+
+#[ignore]
+#[test]
+fn host_grandchild_sleeps() {
+    let Some(pid_file) = std::env::var_os("PRW_TEST_GRANDCHILD_PID") else {
+        return;
+    };
+    std::fs::write(pid_file, std::process::id().to_string()).unwrap();
+    std::thread::sleep(Duration::from_secs(30));
+}
+
+#[ignore]
+#[test]
+fn host_spawns_sleeping_child() {
+    use std::io::Write;
+    if std::env::var_os("PRW_TEST_GRANDCHILD_PID").is_none() {
+        return;
+    }
+    let exe = std::env::current_exe().unwrap();
+    let mut child = std::process::Command::new(exe)
+        .args([
+            "--exact",
+            "session::host::tests::host_grandchild_sleeps",
+            "--ignored",
+        ])
+        .spawn()
+        .unwrap();
+    println!("ready");
+    let _ = std::io::stdout().flush();
+    std::thread::sleep(Duration::from_secs(30));
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+fn kill_tree_test_pid(pid: u32) {
+    #[cfg(unix)]
+    if let Ok(raw) = i32::try_from(pid) {
+        unsafe {
+            libc::kill(raw, libc::SIGKILL);
+        }
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Threading::{
+            OpenProcess, TerminateProcess, PROCESS_TERMINATE,
+        };
+        let handle = unsafe { OpenProcess(PROCESS_TERMINATE, 0, pid) };
+        if !handle.is_null() {
+            unsafe {
+                TerminateProcess(handle, 1);
+                CloseHandle(handle);
+            }
+        }
+    }
+}
+
+#[test]
+fn end_stops_a_program_and_its_child_process() {
+    use crate::session::client::Client;
+    use crate::session::hoststart::HostStart;
+    use std::time::Instant;
+
+    let root = temp_dir("end-tree");
+    let state = StateDir::new(root.clone());
+    let pid_file = root.join("grandchild.pid");
+    let id: SessionId = "end-tree".parse().unwrap();
+    let exe = std::env::current_exe()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let state_bg = state.clone();
+    std::env::set_var("PRW_TEST_GRANDCHILD_PID", &pid_file);
+    let host = std::thread::spawn(move || {
+        let command = vec![
+            exe,
+            "--exact".to_string(),
+            "session::host::tests::host_spawns_sleeping_child".to_string(),
+            "--ignored".to_string(),
+            "--nocapture".to_string(),
+        ];
+        Host::new(&state_bg).run(&HostStart {
+            id: Some("end-tree"),
+            job: "fix",
+            ticket: "",
+            pr: "",
+            command: &command,
+        })
+    });
+
+    let client = Client::new(&state);
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while Instant::now() < deadline
+        && (std::fs::read_to_string(&pid_file).map_or(true, |s| s.trim().is_empty())
+            || !client
+                .screen(&id)
+                .is_ok_and(|screen| screen.to_string().contains("ready")))
+    {
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let grandchild_pid: u32 = std::fs::read_to_string(&pid_file)
+        .expect("grandchild pid should be written")
+        .trim()
+        .parse()
+        .unwrap();
+    assert!(
+        prw_types::computer::Computer::alive(grandchild_pid),
+        "grandchild must be alive before end"
+    );
+
+    client.end(&id).unwrap();
+    let (done_tx, done_rx) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let _ = done_tx.send(host.join().is_ok());
+    });
+    assert_eq!(done_rx.recv_timeout(Duration::from_secs(10)), Ok(true));
+
+    let dead_by = Instant::now() + Duration::from_secs(5);
+    while prw_types::computer::Computer::alive(grandchild_pid) && Instant::now() < dead_by {
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let still_alive = prw_types::computer::Computer::alive(grandchild_pid);
+    if still_alive {
+        kill_tree_test_pid(grandchild_pid);
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(!still_alive, "grandchild process should be stopped on end");
+}
+
+#[ignore]
+#[test]
+fn host_runs_from_custom_path() {
+    use crate::session::hoststart::HostStart;
+
+    let Some(state_dir) = std::env::var_os("PRW_TEST_STATE_DIR") else {
+        return;
+    };
+    let state = StateDir::new(std::path::PathBuf::from(state_dir));
+    let command = vec!["prw-path-probe".to_string(), "-p".to_string()];
+    let code = Host::new(&state).run(&HostStart {
+        id: Some("path-probe"),
+        job: "dev",
+        ticket: "",
+        pr: "",
+        command: &command,
+    });
+    assert_eq!(code, ExitCode::SUCCESS);
+}
+
+#[test]
+fn a_child_sees_the_hosts_path_before_the_registry() {
+    use prw_core::session::last::LastScreens;
+
+    let s = testkit::Sandbox::without_db("");
+    let agy = s.fake("fake-agy");
+    let custom_bin = s.root().join("custom-path-bin");
+    std::fs::create_dir_all(&custom_bin).unwrap();
+    let probe_bin = custom_bin.join(format!("prw-path-probe{}", std::env::consts::EXE_SUFFIX));
+    std::fs::copy(&agy, &probe_bin).unwrap();
+    let args_file = s.root().join("path-probe-args.jsonl");
+    let answer_file = s.root().join("path-probe-answer.txt");
+    std::fs::write(&answer_file, "path-probe-ok\r\n").unwrap();
+
+    let joined_path = std::env::join_paths(std::iter::once(custom_bin.clone()).chain(
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
+    ))
+    .unwrap();
+    let state = StateDir::new(s.state());
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "session::host::tests::host_runs_from_custom_path",
+            "--ignored",
+        ])
+        .env("PATH", joined_path)
+        .env("PRW_TEST_STATE_DIR", s.state())
+        .env("FAKE_TTY_ARGS", &args_file)
+        .env("FAKE_AGY_ANSWER", &answer_file)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let id: SessionId = "path-probe".parse().unwrap();
+    let last = LastScreens::new(&state).of(&id).expect("last screen kept");
+    assert!(last.to_string().contains("path-probe-ok"), "{last}");
+    let logged = std::fs::read_to_string(&args_file).expect("FAKE_TTY_ARGS written");
+    let entry: serde_json::Value = serde_json::from_str(logged.lines().next().unwrap()).unwrap();
+    let child_path = entry["env"]["PATH"].as_str().unwrap_or_default();
+    let first_entry = std::env::split_paths(child_path).next();
+    assert_eq!(
+        first_entry.as_deref(),
+        Some(custom_bin.as_path()),
+        "child PATH={child_path}"
+    );
 }

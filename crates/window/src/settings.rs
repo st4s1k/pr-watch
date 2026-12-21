@@ -50,12 +50,6 @@ impl ReposTab {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SectionTarget {
-    pub section: Section,
-    pub fold: Option<&'static str>,
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Section {
     #[default]
@@ -96,53 +90,6 @@ impl Section {
         } else {
             &Self::BASE
         }
-    }
-
-    pub fn resolve(key: &str) -> Option<SectionTarget> {
-        let target = match key {
-            "general" | "checking" | "updates" | "appearance" => SectionTarget {
-                section: Section::General,
-                fold: None,
-            },
-            "advanced" => SectionTarget {
-                section: Section::General,
-                fold: Some("advanced"),
-            },
-            "accounts" | "github" | "jira" => SectionTarget {
-                section: Section::Accounts,
-                fold: None,
-            },
-            "repos" => SectionTarget {
-                section: Section::ReposRules,
-                fold: None,
-            },
-            "reviews" | "automation" => SectionTarget {
-                section: Section::Reviews,
-                fold: None,
-            },
-            "mine" => SectionTarget {
-                section: Section::MyPrs,
-                fold: None,
-            },
-            "tickets" => SectionTarget {
-                section: Section::Tickets,
-                fold: None,
-            },
-            "claude" => SectionTarget {
-                section: Section::Claude,
-                fold: None,
-            },
-            "models" => SectionTarget {
-                section: Section::Claude,
-                fold: Some("Model per kind"),
-            },
-            "shortcuts" => SectionTarget {
-                section: Section::Shortcuts,
-                fold: None,
-            },
-            _ => return None,
-        };
-        Some(target)
     }
 
     pub fn label(self) -> &'static str {

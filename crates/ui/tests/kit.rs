@@ -246,7 +246,6 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "loadreading.rs::parse",
     "loadreading.rs::cpu_of_all",
     "loadreading.rs::fseventsd",
-    "loadreading.rs::fseventsd_colour",
     "memory.rs::of",
     "memory.rs::words",
     "memory.rs::parse",

@@ -75,19 +75,7 @@ impl UsageLine {
     }
 
     pub fn fit_with(&self, free_width: f32, measure: impl Fn(&str) -> f32) -> UsageFit {
-        if free_width <= 0.0 {
-            return UsageFit::None;
-        }
-        if self.window.is_some() && measure(&self.text(UsageFit::Full)) <= free_width {
-            return UsageFit::Full;
-        }
-        if !self.left_time.is_empty() && measure(&self.text(UsageFit::NoFable)) <= free_width {
-            return UsageFit::NoFable;
-        }
-        if measure(&self.text(UsageFit::WeekOnly)) <= free_width {
-            return UsageFit::WeekOnly;
-        }
-        UsageFit::None
+        self.fit_exact(free_width, |fit| measure(&self.text(fit)))
     }
 
     pub fn tooltip(&self) -> String {

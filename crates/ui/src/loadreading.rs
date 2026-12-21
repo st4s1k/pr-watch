@@ -2,13 +2,10 @@ use crate::loadmeter;
 use crate::memory::Memory;
 use crate::procs::Procs;
 use crate::space::Space;
-use crate::theme::Palette;
-use egui::Color32;
 use num_traits::ToPrimitive;
 
 pub const GB: u64 = 1024 * 1024 * 1024;
 const FSEVENTSD: &str = "fseventsd";
-const FSEVENTSD_AMBER: u64 = 2 * GB;
 
 pub struct Texts {
     pub ps: String,
@@ -94,13 +91,5 @@ impl Reading {
 
     pub fn fseventsd(&self) -> u64 {
         self.procs.rss_of(FSEVENTSD)
-    }
-
-    pub fn fseventsd_colour(&self, t: &Palette) -> Color32 {
-        if self.fseventsd() > FSEVENTSD_AMBER {
-            t.amber
-        } else {
-            t.muted
-        }
     }
 }

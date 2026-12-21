@@ -463,37 +463,6 @@ fn two_column_rows_right_align_controls_without_overlap() {
     );
 }
 
-#[test]
-fn legacy_section_redirects_open_the_right_section_and_fold() {
-    let (prw, _) = Watching::new();
-    let mut harness = window("fields-redirects.json", prw);
-    for (legacy, expected) in [
-        ("automation", Section::Reviews),
-        ("checking", Section::General),
-        ("updates", Section::General),
-        ("appearance", Section::General),
-        ("github", Section::Accounts),
-        ("jira", Section::Accounts),
-    ] {
-        harness.state_mut().open_setting_key(legacy);
-        assert_eq!(harness.state().state.settings.section, expected, "{legacy}");
-    }
-    harness.state_mut().open_setting_key("advanced");
-    assert_eq!(harness.state().state.settings.section, Section::General);
-    assert!(harness
-        .state()
-        .state
-        .folds
-        .open(&Folds::advanced("general"), false));
-    harness.state_mut().open_setting_key("models");
-    assert_eq!(harness.state().state.settings.section, Section::Claude);
-    assert!(harness
-        .state()
-        .state
-        .folds
-        .open(&Folds::named("claude", "Model per kind"), false));
-}
-
 #[cfg(feature = "plus")]
 #[test]
 fn tickets_shows_everyday_switches_above_folded_jira_moves() {

@@ -13,7 +13,7 @@ use prw_window::pane::Pane;
 use prw_window::sessions::SessionsAnswer;
 use prw_window::state::State;
 use prw_window::status::{
-    count_and_tone, problems, DevFit, LoadFit, Problem, StatusButton, StripFit, StripWidths,
+    problems, summary, DevFit, LoadFit, Problem, StatusButton, StripFit, StripWidths,
 };
 use prw_window::tickets::Tickets;
 
@@ -45,9 +45,8 @@ fn jira_state(state: &mut State, last_read: &str) {
 #[test]
 fn nothing_wrong_gives_no_problem_zero_plain_and_status_words() {
     let state = State::new();
-    let list = problems(&state);
-    assert_eq!(list, []);
-    assert_eq!(count_and_tone(&list, None), (0, Tone::Plain));
+    assert_eq!(problems(&state), []);
+    assert_eq!(summary(&state, None), (0, Tone::Plain));
     assert_eq!(StatusButton::button_label(0), "Status");
 }
 
@@ -66,22 +65,16 @@ fn open_errors_count_and_tone_match_worst_severity() {
             pane: Pane::Errors,
         }]
     );
-    assert_eq!(count_and_tone(&list, None), (3, Tone::Red));
+    assert_eq!(summary(&err_state, None), (3, Tone::Red));
     assert_eq!(StatusButton::button_label(3), "Status 3");
 
     let mut warn_state = State::new();
     errors_state(&mut warn_state, 2, Some("warning"));
-    assert_eq!(
-        count_and_tone(&problems(&warn_state), None),
-        (2, Tone::Amber)
-    );
+    assert_eq!(summary(&warn_state, None), (2, Tone::Amber));
 
     let mut info_state = State::new();
     errors_state(&mut info_state, 1, Some("info"));
-    assert_eq!(
-        count_and_tone(&problems(&info_state), None),
-        (1, Tone::Muted)
-    );
+    assert_eq!(summary(&info_state, None), (1, Tone::Muted));
 }
 
 #[test]
@@ -99,7 +92,7 @@ fn stuck_sessions_and_jira_not_answering_add_counts_and_tones() {
             pane: Pane::Sessions,
         }]
     );
-    assert_eq!(count_and_tone(&list, None), (2, Tone::Red));
+    assert_eq!(summary(&stuck, None), (2, Tone::Red));
 
     let mut jira_bad = State::new();
     jira_state(&mut jira_bad, "Jira did not answer 02:00");
@@ -114,12 +107,12 @@ fn stuck_sessions_and_jira_not_answering_add_counts_and_tones() {
             pane: Pane::Tickets,
         }]
     );
-    assert_eq!(count_and_tone(&list, None), (1, Tone::Amber));
+    assert_eq!(summary(&jira_bad, None), (1, Tone::Amber));
 
     let mut jira_ok = State::new();
     jira_state(&mut jira_ok, "as of 02:00");
     assert_eq!(problems(&jira_ok), []);
-    assert_eq!(count_and_tone(&problems(&jira_ok), None), (0, Tone::Plain));
+    assert_eq!(summary(&jira_ok, None), (0, Tone::Plain));
 }
 
 #[test]
@@ -128,23 +121,18 @@ fn combined_problems_and_devboard_summary_sum_and_take_worst_tone() {
     errors_state(&mut all_red, 1, Some("error"));
     sessions_state(&mut all_red, 2);
     jira_state(&mut all_red, "Jira did not answer 02:00");
-    let red_list = problems(&all_red);
-    assert_eq!(count_and_tone(&red_list, None), (4, Tone::Red));
-    assert_eq!(
-        count_and_tone(&red_list, Some((3, Tone::Amber))),
-        (7, Tone::Red)
-    );
+    assert_eq!(summary(&all_red, None), (4, Tone::Red));
+    assert_eq!(summary(&all_red, Some((3, Tone::Amber))), (7, Tone::Red));
 
     let mut warn_jira = State::new();
     errors_state(&mut warn_jira, 1, Some("warning"));
     jira_state(&mut warn_jira, "Jira did not answer 02:00");
-    let warn_list = problems(&warn_jira);
-    assert_eq!(count_and_tone(&warn_list, None), (2, Tone::Amber));
+    assert_eq!(summary(&warn_jira, None), (2, Tone::Amber));
 
     let mut info_only = State::new();
     errors_state(&mut info_only, 1, Some("info"));
     assert_eq!(
-        count_and_tone(&problems(&info_only), Some((3, Tone::Amber))),
+        summary(&info_only, Some((3, Tone::Amber))),
         (4, Tone::Amber)
     );
 }
@@ -161,7 +149,7 @@ fn info_guard_refusals_do_not_inflate_status_but_stay_visible_in_errors() {
     let mut state = State::new();
     state.errors.set_answer(Some(answer.clone()));
     assert_eq!(problems(&state), []);
-    assert_eq!(count_and_tone(&problems(&state), None), (0, Tone::Plain));
+    assert_eq!(summary(&state, None), (0, Tone::Plain));
     assert_eq!(StatusButton::button_label(0), "Status");
 
     let (open_all, resolved_all) = Filter::default().shown(&answer.errors);

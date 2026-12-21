@@ -1,7 +1,6 @@
 use prw_ui::loadreading::{Reading, Texts, GB};
 use prw_ui::memory::{Memory, Pressure};
 use prw_ui::space::Space;
-use prw_ui::theme::SPRING_NIGHT;
 use prw_ui::whole::Whole;
 
 const VM_STAT: &str = "\
@@ -94,12 +93,7 @@ fn the_reading_is_one_pass_over_the_texts() {
 }
 
 #[test]
-fn fseventsd_is_amber_over_two_gb_and_plain_below() {
+fn fseventsd_reads_the_memory_of_the_fseventsd_process() {
     let big = Reading::parse([1.0; 3], 10, 20.0, &texts(3 * 1024 * 1024), |_| false);
     assert_eq!(big.fseventsd(), 3 * GB);
-    assert_eq!(big.fseventsd_colour(&SPRING_NIGHT), SPRING_NIGHT.amber);
-    let calm = Reading::parse([1.0; 3], 10, 20.0, &texts(500 * 1024), |_| false);
-    assert_eq!(calm.fseventsd_colour(&SPRING_NIGHT), SPRING_NIGHT.muted);
-    let edge = Reading::parse([1.0; 3], 10, 20.0, &texts(2 * 1024 * 1024), |_| false);
-    assert_eq!(edge.fseventsd_colour(&SPRING_NIGHT), SPRING_NIGHT.muted);
 }

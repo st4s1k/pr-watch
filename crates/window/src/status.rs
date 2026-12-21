@@ -231,23 +231,6 @@ pub fn summary(state: &State, dev: Option<(usize, Tone)>) -> (usize, Tone) {
     (count, worst)
 }
 
-pub fn count_and_tone(problems: &[Problem], dev: Option<(usize, Tone)>) -> (usize, Tone) {
-    let mut count: usize = problems.iter().map(|p| p.count).sum();
-    let mut worst = Tone::Plain;
-    for problem in problems {
-        if tone_rank(problem.tone) > tone_rank(worst) {
-            worst = problem.tone;
-        }
-    }
-    if let Some((dev_count, dev_tone)) = dev {
-        count += dev_count;
-        if tone_rank(dev_tone) > tone_rank(worst) {
-            worst = dev_tone;
-        }
-    }
-    (count, worst)
-}
-
 pub struct StatusButton;
 
 impl StatusButton {

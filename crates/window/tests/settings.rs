@@ -1736,24 +1736,22 @@ fn narrow_clicking_section_opens_it_and_back_returns_to_list() {
 }
 
 #[test]
-fn narrow_deep_link_opens_section_directly_with_fold_and_back() {
-    let mut h = harness_wide("narrow-deep-link.json", Fake::new(world()), 520.0);
-    h.state_mut().open_setting_key("advanced");
+fn narrow_open_setting_opens_section_directly_with_its_open_fold_and_back() {
+    let mut h = harness_wide("narrow-open-setting.json", Fake::new(world()), 520.0);
+    h.state_mut()
+        .state
+        .folds
+        .keep(&prw_window::folds::Folds::advanced("general"), true);
+    h.state_mut().open_setting(Section::General);
     h.run_steps(4);
 
     assert!(h.state().on_screen(Pane::Settings));
     assert_eq!(h.state().state.settings.section, Section::General);
-    assert!(
-        h.state()
-            .state
-            .folds
-            .open(&prw_window::folds::Folds::advanced("general"), false),
-        "deep link advanced must open the Advanced fold"
-    );
+    h.get_by_label("Keep logs for");
     h.get_by_label("Undo last save");
     assert!(
         h.query_by_label(Section::Reviews.about()).is_none(),
-        "deep link must open the section directly, not the list"
+        "opening a setting must open the section directly, not the list"
     );
     h.get_by_role_and_label(egui::Role::Link, "\u{2039} Settings")
         .click();

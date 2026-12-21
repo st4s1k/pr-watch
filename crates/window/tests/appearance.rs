@@ -3,13 +3,11 @@ use egui_kittest::{kittest::Queryable, Harness};
 use image::{imageops, RgbaImage};
 use prw_ui::theme::{self, Palette};
 use prw_ui::themes::{self, Mode, Scheme};
-use prw_window::accounts::{Access, Accounts};
-use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
 use prw_window::appearance::Appearance;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
-use prw_window::prw::{CardAction, Prw};
+use prw_window::prw::Prw;
 use prw_window::settings::Section;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
@@ -46,123 +44,8 @@ impl Prw for Looking {
         answered(self.reply.clone())
     }
 
-    fn check_now(&self) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
         answered(serde_json::from_str::<MyPrs>(WORLD).map_err(|err| err.to_string()))
-    }
-
-    fn reviews(&self) -> Receiver<Result<prw_window::reviews::Reviews, String>> {
-        mpsc::channel().1
-    }
-
-    fn card_action(&self, _action: CardAction) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>> {
-        mpsc::channel().1
-    }
-
-    fn add_repo(&self, _repo: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn accounts(&self) -> Receiver<Result<Accounts, String>> {
-        mpsc::channel().1
-    }
-
-    fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn check_access(&self) -> Receiver<Result<Access, String>> {
-        mpsc::channel().1
-    }
-
-    fn test_jira(
-        &self,
-        _site: String,
-        _email: String,
-        _token: String,
-    ) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn keys(&self) -> Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
-        mpsc::channel().1
-    }
-
-    fn keep_keys(
-        &self,
-        _keys: std::collections::BTreeMap<String, String>,
-    ) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn welcome(&self) -> Receiver<Result<prw_window::welcome::Welcome, String>> {
-        mpsc::channel().1
-    }
-
-    fn tickets(
-        &self,
-        _read: prw_window::tickets::TicketsRead,
-    ) -> Receiver<Result<prw_window::tickets::Tickets, String>> {
-        mpsc::channel().1
-    }
-
-    fn errors(&self) -> Receiver<Result<prw_window::errors::ErrorsAnswer, String>> {
-        mpsc::channel().1
-    }
-
-    fn acknowledge_errors(
-        &self,
-        _which: prw_window::errors::Acknowledge,
-    ) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn health(&self, _fresh: bool) -> Receiver<Result<prw_window::health::Health, String>> {
-        mpsc::channel().1
-    }
-
-    fn activity(
-        &self,
-        _ask: prw_window::activity::ActivityAsk,
-    ) -> Receiver<Result<prw_window::activity::ActivityAnswer, String>> {
-        mpsc::channel().1
-    }
-
-    fn logs(
-        &self,
-        _ask: prw_window::logs::LogsAsk,
-    ) -> Receiver<Result<prw_window::logs::LogsAnswer, String>> {
-        mpsc::channel().1
-    }
-
-    fn sessions(
-        &self,
-        _page: usize,
-    ) -> Receiver<Result<prw_window::sessions::SessionsAnswer, String>> {
-        mpsc::channel().1
-    }
-
-    fn session_screen(
-        &self,
-        _id: String,
-        _since: String,
-    ) -> Receiver<Result<prw_window::sessions::Screen, String>> {
-        mpsc::channel().1
-    }
-
-    fn reveal(&self, _reveal: prw_window::errors::Reveal) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
     }
 }
 

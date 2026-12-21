@@ -8,8 +8,7 @@ use egui_kittest::{
 };
 use prw_action::action::ButtonWord;
 use prw_types::clock;
-use prw_window::accounts::{Access, Accounts};
-use prw_window::addrepo::SeenRepo;
+use prw_window::accounts::Accounts;
 use prw_window::app::App;
 use prw_window::errors::{
     Acknowledge, ErrorRow, ErrorsAnswer, ErrorsAsk, ErrorsState, Filter, Reveal, Severity,
@@ -18,9 +17,8 @@ use prw_window::health::{Check, Health, HealthState, Moved, Said};
 use prw_window::logs::LogName;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
-use prw_window::prw::{CardAction, Prw};
-use prw_window::welcome::Welcome;
-use std::collections::{BTreeMap, VecDeque};
+use prw_window::prw::Prw;
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
@@ -128,39 +126,6 @@ impl Recorder {
 }
 
 impl Prw for Recorder {
-    fn reviews(&self) -> std::sync::mpsc::Receiver<Result<prw_window::reviews::Reviews, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn sessions(
-        &self,
-        _page: usize,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::SessionsAnswer, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn session_screen(
-        &self,
-        _id: String,
-        _since: String,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::Screen, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn activity(
-        &self,
-        _ask: prw_window::activity::ActivityAsk,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::activity::ActivityAnswer, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn logs(
-        &self,
-        _ask: prw_window::logs::LogsAsk,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::logs::LogsAnswer, String>> {
-        std::sync::mpsc::channel().1
-    }
-
     fn errors(&self) -> Receiver<Errors> {
         self.log.lock().unwrap().error_reads += 1;
         Self::answered(self.errors.lock().unwrap().clone())
@@ -191,29 +156,6 @@ impl Prw for Recorder {
         Self::answered(Ok(MyPrs::default()))
     }
 
-    fn tickets(
-        &self,
-        _read: prw_window::tickets::TicketsRead,
-    ) -> Receiver<Result<prw_window::tickets::Tickets, String>> {
-        mpsc::channel().1
-    }
-
-    fn check_now(&self) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn card_action(&self, _action: CardAction) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>> {
-        mpsc::channel().1
-    }
-
-    fn add_repo(&self, _repo: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
     fn accounts(&self) -> Receiver<Result<Accounts, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(
@@ -222,43 +164,10 @@ impl Prw for Recorder {
         receive
     }
 
-    fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
     fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
         let mut log = self.log.lock().unwrap();
         log.sign_ins.push(target);
         log.answer("")
-    }
-
-    fn check_access(&self) -> Receiver<Result<Access, String>> {
-        mpsc::channel().1
-    }
-
-    fn test_jira(
-        &self,
-        _site: String,
-        _email: String,
-        _token: String,
-    ) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn keys(&self) -> Receiver<Result<BTreeMap<String, String>, String>> {
-        mpsc::channel().1
-    }
-
-    fn keep_keys(&self, _keys: BTreeMap<String, String>) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn welcome(&self) -> Receiver<Result<Welcome, String>> {
-        mpsc::channel().1
     }
 }
 

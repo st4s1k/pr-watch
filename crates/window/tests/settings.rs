@@ -7,12 +7,11 @@ use prw_core::tokens::TokenPlace;
 use prw_window::accounts::{
     Access, Accounts, GithubAccount, GithubHost, JiraAccount, Login, ProviderAccounts, SignIn,
 };
-use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
 use prw_window::fields::Fields;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
-use prw_window::prw::{CardAction, Prw};
+use prw_window::prw::Prw;
 use prw_window::settings::Section;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -105,50 +104,6 @@ impl Prw for Fake {
         Box::new(crate::common::FileLayoutStore(path))
     }
 
-    fn reviews(&self) -> std::sync::mpsc::Receiver<Result<prw_window::reviews::Reviews, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn sessions(
-        &self,
-        _page: usize,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::SessionsAnswer, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn session_screen(
-        &self,
-        _id: String,
-        _since: String,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::Screen, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn activity(
-        &self,
-        _ask: prw_window::activity::ActivityAsk,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::activity::ActivityAnswer, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn logs(
-        &self,
-        _ask: prw_window::logs::LogsAsk,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::logs::LogsAnswer, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn tickets(
-        &self,
-        _read: prw_window::tickets::TicketsRead,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::tickets::Tickets, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn welcome(&self) -> std::sync::mpsc::Receiver<Result<prw_window::welcome::Welcome, String>> {
-        std::sync::mpsc::channel().1
-    }
-
     fn keys(
         &self,
     ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
@@ -173,17 +128,6 @@ impl Prw for Fake {
         receive
     }
 
-    fn keep_keys(
-        &self,
-        _keys: std::collections::BTreeMap<String, String>,
-    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn check_now(&self) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
         self.my_prs_reads.fetch_add(1, Ordering::SeqCst);
         let reply = self
@@ -195,18 +139,6 @@ impl Prw for Fake {
         let (send, receive) = mpsc::channel();
         let _ = send.send(reply);
         receive
-    }
-
-    fn card_action(&self, _action: CardAction) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>> {
-        mpsc::channel().1
-    }
-
-    fn add_repo(&self, _repo: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
     }
 
     fn accounts(&self) -> Receiver<Result<Accounts, String>> {
@@ -348,33 +280,6 @@ impl Prw for Fake {
         let (send, receive) = mpsc::channel();
         let _ = send.send(reply);
         receive
-    }
-
-    fn errors(
-        &self,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::errors::ErrorsAnswer, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn acknowledge_errors(
-        &self,
-        _which: prw_window::errors::Acknowledge,
-    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn health(
-        &self,
-        _fresh: bool,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::health::Health, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn reveal(
-        &self,
-        _reveal: prw_window::errors::Reveal,
-    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
     }
 }
 

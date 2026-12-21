@@ -2,13 +2,12 @@ use crate::common::watching::{window, Seen as Recorder, Watching};
 use eframe::egui;
 use egui_kittest::kittest::NodeT;
 use egui_kittest::{kittest::Queryable, Harness};
-use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::{AddRepo, Picked, SeenRepo};
 use prw_window::app::App;
 use prw_window::longlist::LongList;
 use prw_window::myprs::{MyPrs, Watched};
 use prw_window::pane::Pane;
-use prw_window::prw::{CardAction, Prw};
+use prw_window::prw::Prw;
 use prw_window::settings::Section;
 use prw_window::sidebar::Sidebar;
 use prw_window::state::State;
@@ -132,75 +131,6 @@ impl Fake {
 }
 
 impl Prw for Fake {
-    fn reviews(&self) -> std::sync::mpsc::Receiver<Result<prw_window::reviews::Reviews, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn sessions(
-        &self,
-        _page: usize,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::SessionsAnswer, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn session_screen(
-        &self,
-        _id: String,
-        _since: String,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::Screen, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn activity(
-        &self,
-        _ask: prw_window::activity::ActivityAsk,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::activity::ActivityAnswer, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn logs(
-        &self,
-        _ask: prw_window::logs::LogsAsk,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::logs::LogsAnswer, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn tickets(
-        &self,
-        _read: prw_window::tickets::TicketsRead,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::tickets::Tickets, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn welcome(&self) -> std::sync::mpsc::Receiver<Result<prw_window::welcome::Welcome, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn keys(
-        &self,
-    ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn keep_keys(
-        &self,
-        _keys: std::collections::BTreeMap<String, String>,
-    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn check_now(&self) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
-        mpsc::channel().1
-    }
-
-    fn card_action(&self, _action: CardAction) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
     fn seen_repos(&self) -> Receiver<Seen> {
         *self.asked.lock().unwrap() += 1;
         let (send, receive) = mpsc::channel();
@@ -219,58 +149,6 @@ impl Prw for Fake {
             None => self.held.lock().unwrap().push(send),
         }
         receive
-    }
-
-    fn accounts(&self) -> Receiver<Result<Accounts, String>> {
-        mpsc::channel().1
-    }
-
-    fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn check_access(&self) -> Receiver<Result<Access, String>> {
-        mpsc::channel().1
-    }
-
-    fn test_jira(
-        &self,
-        _site: String,
-        _email: String,
-        _token: String,
-    ) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn errors(
-        &self,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::errors::ErrorsAnswer, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn acknowledge_errors(
-        &self,
-        _which: prw_window::errors::Acknowledge,
-    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn health(
-        &self,
-        _fresh: bool,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::health::Health, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn reveal(
-        &self,
-        _reveal: prw_window::errors::Reveal,
-    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
     }
 }
 
@@ -632,67 +510,6 @@ struct Whole {
 }
 
 impl Prw for Whole {
-    fn reviews(&self) -> std::sync::mpsc::Receiver<Result<prw_window::reviews::Reviews, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn sessions(
-        &self,
-        _page: usize,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::SessionsAnswer, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn session_screen(
-        &self,
-        _id: String,
-        _since: String,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::sessions::Screen, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn activity(
-        &self,
-        _ask: prw_window::activity::ActivityAsk,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::activity::ActivityAnswer, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn logs(
-        &self,
-        _ask: prw_window::logs::LogsAsk,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::logs::LogsAnswer, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn tickets(
-        &self,
-        _read: prw_window::tickets::TicketsRead,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::tickets::Tickets, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn welcome(&self) -> std::sync::mpsc::Receiver<Result<prw_window::welcome::Welcome, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn keys(
-        &self,
-    ) -> std::sync::mpsc::Receiver<Result<std::collections::BTreeMap<String, String>, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn keep_keys(
-        &self,
-        _keys: std::collections::BTreeMap<String, String>,
-    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn check_now(&self) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
         let mut read = MyPrs {
             watched: vec![watched("orders", false, "")],
@@ -706,10 +523,6 @@ impl Prw for Whole {
         receive
     }
 
-    fn card_action(&self, _action: CardAction) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
     fn seen_repos(&self) -> Receiver<Seen> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(Ok(repos()));
@@ -721,58 +534,6 @@ impl Prw for Whole {
         let (send, receive) = mpsc::channel();
         let _ = send.send(Ok("acme/ledger added".into()));
         receive
-    }
-
-    fn accounts(&self) -> Receiver<Result<Accounts, String>> {
-        mpsc::channel().1
-    }
-
-    fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn check_access(&self) -> Receiver<Result<Access, String>> {
-        mpsc::channel().1
-    }
-
-    fn test_jira(
-        &self,
-        _site: String,
-        _email: String,
-        _token: String,
-    ) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn save_jira_login(&self, _email: String, _token: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn errors(
-        &self,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::errors::ErrorsAnswer, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn acknowledge_errors(
-        &self,
-        _which: prw_window::errors::Acknowledge,
-    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn health(
-        &self,
-        _fresh: bool,
-    ) -> std::sync::mpsc::Receiver<Result<prw_window::health::Health, String>> {
-        std::sync::mpsc::channel().1
-    }
-
-    fn reveal(
-        &self,
-        _reveal: prw_window::errors::Reveal,
-    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
-        std::sync::mpsc::channel().1
     }
 }
 

@@ -207,6 +207,17 @@ impl Real {
         }
     }
 
+    fn queue_move(&self, word: &str, title: &str, why: &str) {
+        let words = [
+            word.to_string(),
+            self.folder(),
+            title.to_string(),
+            why.to_string(),
+        ];
+        let went = QueueBy::as_runner(|| queuedir::run_on(&self.ship.borrow().q, &words));
+        self.refused(went);
+    }
+
     fn part_files(&self, item: &str) -> PartFiles {
         PartFiles::new(&self.ship.borrow().q.tools, &self.folder(), item)
     }
@@ -490,25 +501,11 @@ impl BuildQueue for Real {
     }
 
     fn drop_item(&self, title: &str, why: &str) {
-        let words = [
-            "drop".to_string(),
-            self.folder(),
-            title.to_string(),
-            why.to_string(),
-        ];
-        let dropped = QueueBy::as_runner(|| queuedir::run_on(&self.ship.borrow().q, &words));
-        self.refused(dropped);
+        self.queue_move("drop", title, why);
     }
 
     fn later_item(&self, title: &str, why: &str) {
-        let words = [
-            "later".to_string(),
-            self.folder(),
-            title.to_string(),
-            why.to_string(),
-        ];
-        let moved = QueueBy::as_runner(|| queuedir::run_on(&self.ship.borrow().q, &words));
-        self.refused(moved);
+        self.queue_move("later", title, why);
     }
 }
 

@@ -331,11 +331,11 @@ fn a_repo_the_checks_read_missed_is_not_asked_again_and_keeps_its_last_branches(
         },
         "billing is not asked again: it keeps its branches and is named as not read"
     );
-    assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(
-        lines[0].starts_with("origin cannot be read for 1 repo: billing: "),
-        "{lines:?}"
+        lines.is_empty(),
+        "a repo the check could not read opens no warning: {lines:?}"
     );
+    assert_eq!(Record::list(&conn, false).unwrap().len(), 0, "no warning");
 
     by_repo.insert("billing".to_string(), vec!["fix/PRJ-2-retry".to_string()]);
     let both = super::PrefetchedBranches {

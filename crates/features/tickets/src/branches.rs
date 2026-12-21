@@ -113,6 +113,7 @@ impl Branches<'_> {
         let mut lines = Vec::new();
         let mut named: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut failed = Vec::new();
+        let mut told = Vec::new();
         let repos = Settings::of(state_dir).watched();
         let listings = at_once(&repos, |repo| {
             if let Some(pref) = prefetched {
@@ -145,7 +146,11 @@ impl Branches<'_> {
             let listed = match listed {
                 Ok(listed) => naming_any(repo.name.as_str(), &listed, &keys),
                 Err(why) => {
-                    failed.push(format!("{}: {why}", repo.name));
+                    let line = format!("{}: {why}", repo.name);
+                    if prefetched.is_none_or(|pref| pref.by_repo.contains_key(repo.name.as_str())) {
+                        told.push(line.clone());
+                    }
+                    failed.push(line);
                     had(&before, repo.name.as_str(), &keys)
                 }
             };
@@ -153,7 +158,7 @@ impl Branches<'_> {
                 named.entry(key).or_default().push(line);
             }
         }
-        lines.extend(self.tell(&failed));
+        lines.extend(self.tell(&told));
         if let Err(failure) = keep::Keep::on(conn).note_put(NOTE, "all", &json!(named).to_string())
         {
             lines.push(format!(

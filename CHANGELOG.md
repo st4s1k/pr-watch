@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### On Windows each session has a pipe name of its own, and the host copy is never used half-written
+
+- **Fixed** On Windows, two sessions whose names differ only in a sign, like `web_app` and `web-app`, no longer share one pipe. A second start no longer says the first runs already, and End or typed text reaches the right session.
+- **Fixed** On Windows, a session host copy cut short by a closed app is copied again at the next start, and a rebuilt host is copied anew. A copy that cannot be replaced fails the start with its file's name.
+
 ### A check uses the tickets read it just saved without reading it back
 
 - **Changed** A check keeps the tickets read it just saved and uses it at once, instead of parsing its saved text again.

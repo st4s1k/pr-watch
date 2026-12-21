@@ -13,7 +13,7 @@ no line, or a file whose first heading differs from its line.
 
 ### Rebase now says why it pushed nothing
 
-- **Fixed** Rebase now and Rebase all behind say why they pushed nothing. The PR may already be on its base, its base may have moved during the rebase, or the rebase kept no start head. Before, each of these said that someone pushed meanwhile, which only a lost push lease means.
+- **Fixed** Rebase now and Rebase all behind say why they pushed nothing. The PR may already be on its base. Or its base moved during the rebase, or the rebase could not find where the branch started. Before, each of these said that someone pushed meanwhile, which only a lost push lease means.
 
 ### Create pressed again finds the ticket Jira already made
 

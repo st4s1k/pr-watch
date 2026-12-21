@@ -189,7 +189,7 @@ fn a_press_says_how_its_rebase_ended() {
         ),
         (
             done("no start head"),
-            Some("orders #167: the rebase kept no start head, nothing pushed. Press Rebase now again"),
+            Some("orders #167: the rebase could not find where the branch started, nothing pushed. Press Rebase now again"),
         ),
         (
             done("rebase lease lost"),

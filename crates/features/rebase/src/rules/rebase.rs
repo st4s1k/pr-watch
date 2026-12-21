@@ -109,7 +109,7 @@ impl RebaseRule {
                 "{nice}: its base moved during the rebase, nothing pushed. Press Rebase now again"
             ),
             Ran::Done(_, "no start head") => format!(
-                "{nice}: the rebase kept no start head, nothing pushed. Press Rebase now again"
+                "{nice}: the rebase could not find where the branch started, nothing pushed. Press Rebase now again"
             ),
             Ran::Done(..) => format!("{nice}: someone pushed meanwhile, nothing pushed"),
             Ran::Waits(why) => format!("{nice} waits: {why}"),

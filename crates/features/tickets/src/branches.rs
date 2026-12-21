@@ -135,6 +135,7 @@ impl Branches<'_> {
                     combined.dedup();
                     return Ok(combined);
                 }
+                return Err(HostError::TimedOut);
             }
             self.branches
                 .ok_or(HostError::NoProgram)

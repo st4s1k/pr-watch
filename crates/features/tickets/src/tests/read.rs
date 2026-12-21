@@ -631,3 +631,80 @@ fn a_description_jira_did_not_answer_is_asked_again() {
 
     assert_eq!(second["rows"][0]["descriptionDoc"], Value::Null);
 }
+
+fn board_on(site: &str, mine: Vec<Ticket>) -> prw_core::ticketboard::MockTicketBoard {
+    use prw_core::jira::ticket::{Person, TicketList};
+    let mut board = crate::check::tests::mock_board();
+    board.expect_site().return_const(site.to_string());
+    board.expect_me().returning(|| Ok(Person::default()));
+    board.expect_my_tickets().return_once(move |_| {
+        Ok(TicketList {
+            tickets: mine,
+            ..TicketList::default()
+        })
+    });
+    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+    board
+}
+
+#[test]
+fn a_kept_read_of_another_site_does_not_refuse_an_empty_answer() {
+    use crate::testing::Testing;
+
+    let kept = Arc::new(json!({"site": "https://old.example", "rows": [own("OLD-1")]}));
+    let mut board = board_on("https://new.example", Vec::new());
+    board.expect_descriptions().never();
+
+    let got = Read::fetch(&board, kept, 1_000, &Testing::default()).unwrap();
+
+    assert_eq!(got["site"], "https://new.example");
+    assert_eq!(got["rows"], json!([]));
+}
+
+#[test]
+fn an_empty_answer_on_the_same_site_is_still_refused() {
+    use crate::testing::Testing;
+
+    let kept = Arc::new(json!({"site": "https://new.example", "rows": [own("PRJ-1")]}));
+    let mut board = board_on("https://new.example", Vec::new());
+    board.expect_descriptions().never();
+
+    let err = Read::fetch(&board, kept, 1_000, &Testing::default()).unwrap_err();
+
+    assert!(
+        err.to_string()
+            .contains("Jira answered with no tickets, after a read of 1"),
+        "{err}"
+    );
+}
+
+#[test]
+fn a_kept_description_of_another_site_is_not_reused() {
+    use crate::testing::Testing;
+    use prw_types::TicketKey;
+    use std::collections::HashMap;
+
+    let updated = "2026-12-10T10:00:00Z";
+    let kept = Arc::new(json!({
+        "site": "https://old.example",
+        "rows": [{"key": "PRJ-1", "updated": updated, "descriptionDoc": long_doc()}],
+        "family": []
+    }));
+    let new_doc = json!({"type": "doc", "content": []});
+    let answer = new_doc.clone();
+    let mut board = board_on("https://new.example", vec![story_ticket("PRJ-1", updated)]);
+    board
+        .expect_descriptions()
+        .times(1)
+        .withf(|keys: &[TicketKey]| keys.iter().map(TicketKey::as_str).eq(["PRJ-1"]))
+        .returning(move |keys| {
+            Ok(keys
+                .iter()
+                .map(|key| (key.clone(), answer.clone()))
+                .collect::<HashMap<_, _>>())
+        });
+
+    let got = Read::fetch(&board, kept, 1_000, &Testing::default()).unwrap();
+
+    assert_eq!(got["rows"][0]["descriptionDoc"], new_doc);
+}

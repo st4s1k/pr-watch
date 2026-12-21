@@ -4979,9 +4979,17 @@ mod reviews_private_ticket_reads {
     }
 
     fn jira_reading(mine: &[Value], family: &[Value]) -> FakeJira {
+        jira_reading_in_turn(&[mine], family)
+    }
+
+    fn jira_reading_in_turn(turns: &[&[Value]], family: &[Value]) -> FakeJira {
         let mut routes = base(&[]);
+        routes.extend(
+            turns
+                .iter()
+                .map(|mine| (format!("{SEARCH} ~assignee = currentUser()"), page(mine))),
+        );
         routes.extend([
-            (format!("{SEARCH} ~assignee = currentUser()"), page(mine)),
             (format!("{SEARCH} ~parent in ("), page(family)),
             (format!("{SEARCH} ~key in ("), page(&[story(), part()])),
         ]);
@@ -4996,7 +5004,10 @@ mod reviews_private_ticket_reads {
     );
 
     fn subtask_world() -> SubtaskWorld {
-        let jira = jira_reading(&[story(), part()], &[part()]);
+        subtask_world_on(jira_reading(&[story(), part()], &[part()]))
+    }
+
+    fn subtask_world_on(jira: FakeJira) -> SubtaskWorld {
         let w = world_of(&jira, &[("acme/ops", "ops"), ("acme/orders", "orders")]);
         let remote = common::gitworld::remote(&w.s);
         check(&w, T0);
@@ -5035,15 +5046,23 @@ mod reviews_private_ticket_reads {
 
     #[test]
     fn an_empty_answer_from_jira_keeps_the_tickets_and_marks_no_decision_change() {
-        let (w, server, jira, _remote) = subtask_world();
-        let empty = jira_reading(&[], &[]);
-        save_tickets(&w, &empty, json!({}), None);
+        let mine = [story(), part()];
+        let in_turn = jira_reading_in_turn(&[&mine, &mine, &mine, &[], &mine], &[part()]);
+        let (w, server, jira, _remote) = subtask_world_on(in_turn);
+        let reads = jira
+            .seen()
+            .iter()
+            .filter(|one| one.body.contains("assignee = currentUser()"))
+            .count();
+        assert_eq!(
+            reads, 3,
+            "the world reads your tickets at each of its 3 checks"
+        );
         let said = check(&w, T2);
         assert!(
             said.to_string().contains("Jira answered with no tickets"),
             "the read failed: {said}"
         );
-        save_tickets(&w, &jira, json!({}), None);
         assert_eq!(row(&w, "ORD-6")["key"], "ORD-6", "the tickets are kept");
         server.stop();
     }

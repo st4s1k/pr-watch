@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My tickets reads your tickets after you change the Jira site
+
+- **Fixed** After you change the Jira site in Settings to one where you have no ticket yet, My tickets reads the new site.
+  Before, every check failed with "Jira answered with no tickets", kept the old site's tickets and showed "Reading Jira…" for good.
+
 ### `--state-dir` with no folder is refused, instead of using your own PR Watch folder
 
 - **Fixed** A command that ends in `--state-dir`, or gives it an empty folder, now stops and says "--state-dir needs a folder".

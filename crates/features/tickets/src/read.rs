@@ -262,6 +262,9 @@ impl Read {
         testing: &Testing,
         me: Option<&RoundMe>,
     ) -> Result<Value, Fail> {
+        let site = board.site();
+        let other_site = kept["site"].as_str().is_some_and(|one| one != site);
+        let kept = if other_site { Self::empty() } else { kept };
         let mut kept_slot = Arc::try_unwrap(kept);
         let had = match &kept_slot {
             Ok(one) => one["rows"].as_array().map_or(0, Vec::len),
@@ -272,7 +275,6 @@ impl Read {
             None => board.me()?,
         };
         let me_id = me.account_id.as_ref();
-        let site = board.site();
         let list = board.my_tickets(testing)?;
         let mut mine: Vec<Value> = list
             .tickets

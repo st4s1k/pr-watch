@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A story's wait mark goes when your last PR on the story closes
+
+- **Fixed** A wait on a story now goes once no open PR of yours is on it, also while a teammate's PR on the story is still open. Before, the mark stayed and held your next PR on that story.
+- **Fixed** A wait for you on a story writes its message only in your PRs' chats, never in a teammate's.
+
 ### The window reads the sessions less often while their panel is closed
 
 - **Changed** With the Sessions panel closed, the status bar's count of stuck sessions is read every 30 seconds, not every 10.

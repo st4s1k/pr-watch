@@ -112,7 +112,9 @@ impl Mark {
             .into_iter()
             .filter_map(|key| Picture::kept(conn, &key))
             .filter(|other| {
-                !(other.merged || other.closed) && other.ticket.as_ref().is_some_and(in_story)
+                other.mine
+                    && !(other.merged || other.closed)
+                    && other.ticket.as_ref().is_some_and(in_story)
             })
             .collect())
     }

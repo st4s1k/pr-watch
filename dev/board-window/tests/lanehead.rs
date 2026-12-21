@@ -755,6 +755,20 @@ fn add_a_worker_writes_the_count_and_starts_it() {
 }
 
 #[test]
+fn add_a_worker_on_a_stopping_lane_only_raises_the_number() {
+    let rec = Recorder::new();
+    let mut r = saved();
+    r["settings"]["lanes"]["bugs"]["workers"] = 2.into();
+    r["runners"]["bugs"]["Ok"]["running"] = true.into();
+    r["runners"]["bugs"]["Ok"]["state"] = "Stopping".into();
+    let mut h = running(r, &rec, WIDE);
+    settle(&mut h);
+    click(&mut h, "Add a worker", 1);
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["set-setting bugs workers 3"]);
+}
+
+#[test]
 fn worker_buttons_update_optimistically_and_roll_back_on_error() {
     let rec = Recorder::new();
     let hold = rec.hold();

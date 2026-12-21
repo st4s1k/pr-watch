@@ -1788,12 +1788,12 @@ fn keep_work_puts_what_is_uncommitted_on_a_branch_and_leaves_the_folder_clean() 
 }
 
 #[test]
-fn start_adds_a_worker_to_a_running_lane_and_keeps_its_stop_after() {
-    let lab = Lab::new("add", &["pr-watch-bugs"]);
+fn start_on_a_lane_with_a_worker_down_starts_it_and_takes_your_stop_back() {
+    let lab = Lab::new("worker-down", &["pr-watch-bugs"]);
     lab.put("sessions.json", r#"{"bugs": {"workers": 2}}"#);
     lab.put(
         "holds.json",
-        r#"{"stopped": {"bugs": {"at": "x", "why": ""}}}"#,
+        r#"{"stopped": {"bugs": {"at": "x", "why": "", "by": "you"}}}"#,
     );
     lab.run(&["start-bugs"]);
     assert_eq!(lab.calls().len(), 1, "{:?}", lab.calls());
@@ -1802,10 +1802,53 @@ fn start_adds_a_worker_to_a_running_lane_and_keeps_its_stop_after() {
         "{:?}",
         lab.calls()
     );
+    let holds = lab.holds();
+    assert!(holds["stopped"].get("bugs").is_none(), "{holds}");
+}
+
+#[test]
+fn the_watchdogs_start_on_a_lane_with_a_worker_down_keeps_your_stop() {
+    let lab = Lab::new("worker-down-scale", &["pr-watch-bugs"]);
+    lab.put("sessions.json", r#"{"bugs": {"workers": 2}}"#);
+    lab.put(
+        "holds.json",
+        r#"{"stopped": {"bugs": {"at": "x", "why": "", "by": "you"}}}"#,
+    );
+    lab.run_at(at(18, 2), Who::Autoscale, &["start-bugs"]);
+    assert_eq!(lab.calls().len(), 1, "{:?}", lab.calls());
     assert!(
-        lab.holds()["stopped"].get("bugs").is_some(),
-        "the Stop after stays: {}",
-        lab.holds()
+        lab.calls()[0].starts_with("start pr-watch-bugs-2 "),
+        "{:?}",
+        lab.calls()
+    );
+    let holds = lab.holds();
+    assert_eq!(
+        holds["stopped"]["bugs"],
+        json!({"at": "x", "why": "", "by": "you"}),
+        "{holds}"
+    );
+}
+
+#[test]
+fn start_on_a_lane_with_a_worker_down_keeps_the_restart_hold() {
+    let lab = Lab::new("worker-down-restart", &["pr-watch-bugs"]);
+    lab.put("sessions.json", r#"{"bugs": {"workers": 2}}"#);
+    lab.put(
+        "holds.json",
+        r#"{"stopped": {"bugs": {"at": "x", "why": "a restart on new code"}}}"#,
+    );
+    lab.run(&["start-bugs"]);
+    assert_eq!(lab.calls().len(), 1, "{:?}", lab.calls());
+    assert!(
+        lab.calls()[0].starts_with("start pr-watch-bugs-2 "),
+        "{:?}",
+        lab.calls()
+    );
+    let holds = lab.holds();
+    assert_eq!(
+        holds["stopped"]["bugs"],
+        json!({"at": "x", "why": "a restart on new code"}),
+        "{holds}"
     );
 }
 

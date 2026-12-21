@@ -47,6 +47,16 @@ pub struct Real {
     pub(crate) jira: OnceLock<Result<Jira, Fail>>,
 }
 
+fn kept_file(dir: &Path, name: &str) -> PathBuf {
+    dir.join(format!("{}.json", Words::hash(name)))
+}
+
+fn kept(file: &Path) -> Option<Value> {
+    fs::read_to_string(file)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+}
+
 fn cached_in(
     dir: &Path,
     fresh: bool,
@@ -54,8 +64,7 @@ fn cached_in(
     max_s: i64,
     ask: impl FnOnce() -> Option<Value>,
 ) -> Option<Value> {
-    let hex = Words::hash(name);
-    let file = dir.join(format!("{hex}.json"));
+    let file = kept_file(dir, name);
     if !fresh {
         let young = fs::metadata(&file)
             .and_then(|meta| meta.modified())
@@ -65,19 +74,26 @@ fn cached_in(
                 let at = i64::try_from(at.as_millis()).unwrap_or(i64::MAX);
                 clock::wall_ms() - at < max_s * 1000
             });
-        let kept = fs::read_to_string(&file)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok());
-        if let (true, Some(value)) = (young, kept) {
+        if let (true, Some(value)) = (young, kept(&file)) {
             return Some(value);
         }
     }
     let value = ask()?;
-    let temp = dir.join(format!("{hex}.{}.tmp", std::process::id()));
+    let temp = file.with_extension(format!("{}.tmp", std::process::id()));
     let _ = fs::create_dir_all(dir)
         .and_then(|()| fs::write(&temp, value.to_string()))
         .and_then(|()| fs::rename(&temp, &file));
     Some(value)
+}
+
+fn cached_or_kept(
+    dir: &Path,
+    fresh: bool,
+    name: &str,
+    max_s: i64,
+    ask: impl FnOnce() -> Option<Value>,
+) -> Option<Value> {
+    cached_in(dir, fresh, name, max_s, ask).or_else(|| kept(&kept_file(dir, name)))
 }
 
 impl Real {
@@ -133,7 +149,7 @@ impl Real {
     pub(crate) fn gh(&self, host: &str, args: &[String]) -> Option<Value> {
         let github = self.github.as_ref()?;
         let name = json!([host, args]).to_string();
-        self.cached(&name, self.keep_s, || {
+        cached_or_kept(&self.cache, self.fresh, &name, self.keep_s, || {
             let out = github.read_within(host, args, GH_LIMIT).ok()?;
             serde_json::from_str(&out).ok()
         })

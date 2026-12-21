@@ -653,3 +653,12 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   themselves`, covers the rows. The recordings (`board.js`, `boards.js`) were made again. Live after `prw-dev run setup
   ticketboard`. Until then an open pane runs the new rows on the old program. Its headings say no count, and Jira's
   statuses have no colour.
+- **0.48.8 A failed gh read keeps the last good answer** (2026-12-21, the dev chat: a failed read is no news, the row
+  stays as the last good read left it). A gh read that fails or times out now answers the last gh answer kept in the
+  temp folder, however old, instead of failing. Before, once the kept answer was older than 30 s, a failed read gave
+  an empty PR list, and the row of a subtask with a PR said "to do", "coding" or "no branch yet" until the next good
+  read. A forced read that fails keeps the old answer too. A good answer, an empty list too, still replaces the kept
+  one, and a kept answer younger than the keep time is still used without asking. The first read of a branch that
+  fails, with nothing kept yet, still gives an empty list. Jira keeps its rule: a failed Jira read shows its error and
+  never an old answer. The cost: until the next good read, an old row looks fresh. It is in `cached_or_kept`
+  (`crates/ticketboard/src/real.rs`), which only `Real::gh` uses.

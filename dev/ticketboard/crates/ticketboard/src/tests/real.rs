@@ -60,6 +60,54 @@ fn a_cached_answer_is_read_when_young_asked_again_when_old_or_fresh_and_none_is_
 }
 
 #[test]
+fn a_failed_ask_answers_the_kept_answer_whatever_its_age() {
+    let temp = Temp::new();
+    assert_eq!(
+        cached_or_kept(&temp.0, false, "a", 30, || Some(json!(1))),
+        Some(json!(1))
+    );
+    assert_eq!(
+        cached_or_kept(&temp.0, false, "a", 0, || None),
+        Some(json!(1))
+    );
+    assert_eq!(
+        cached_or_kept(&temp.0, true, "a", 30, || None),
+        Some(json!(1))
+    );
+}
+
+#[test]
+fn a_failed_ask_with_nothing_kept_answers_nothing() {
+    let temp = Temp::new();
+    assert_eq!(cached_or_kept(&temp.0, false, "b", 30, || None), None);
+    assert_eq!(
+        cached_or_kept(&temp.0, false, "b", 30, || Some(json!(6))),
+        Some(json!(6))
+    );
+    assert_eq!(
+        cached_or_kept(&temp.0, false, "b", 30, || None),
+        Some(json!(6))
+    );
+}
+
+#[test]
+fn a_good_ask_replaces_the_kept_answer() {
+    let temp = Temp::new();
+    assert_eq!(
+        cached_or_kept(&temp.0, false, "a", 30, || Some(json!(1))),
+        Some(json!(1))
+    );
+    assert_eq!(
+        cached_or_kept(&temp.0, false, "a", 0, || Some(json!(2))),
+        Some(json!(2))
+    );
+    assert_eq!(
+        cached_or_kept(&temp.0, false, "a", 0, || None),
+        Some(json!(2))
+    );
+}
+
+#[test]
 fn a_search_answer_gives_the_times() {
     let found = json!({"issues": [{"key": "ABC-1", "fields": {"updated": "t1"}}, {"key": "ABC-2", "fields": {}}]});
     assert_eq!(

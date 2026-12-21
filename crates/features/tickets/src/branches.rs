@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::Error;
 use prw_core::config::Settings;
@@ -115,18 +115,23 @@ impl Branches<'_> {
         let mut failed = Vec::new();
         let mut told = Vec::new();
         let repos = Settings::of(state_dir).watched();
+        let missing: Vec<TicketKey> = prefetched
+            .map(|pref| {
+                let asked: HashSet<&TicketKey> = pref.asked.iter().collect();
+                tickets
+                    .iter()
+                    .filter(|key| {
+                        #[cfg(test)]
+                        count_asked_check(state_dir);
+                        !asked.contains(key)
+                    })
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
         let listings = at_once(&repos, |repo| {
             if let Some(pref) = prefetched {
                 if let Some(held) = pref.by_repo.get(repo.name.as_str()) {
-                    let missing: Vec<TicketKey> = tickets
-                        .iter()
-                        .filter(|key| {
-                            #[cfg(test)]
-                            count_asked_check(state_dir);
-                            !pref.asked.contains(key)
-                        })
-                        .cloned()
-                        .collect();
                     if missing.is_empty() {
                         return Ok(held.clone());
                     }

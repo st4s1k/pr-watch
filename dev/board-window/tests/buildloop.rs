@@ -1068,7 +1068,7 @@ fn an_idle_lane_with_an_empty_queue_reads_it_once_a_look() {
         w.said_like(&["no features"]),
         ["no features queued: waiting for one"]
     );
-    assert!(w.tasks.is_empty());
+    assert_eq!(w.built(), Vec::<&str>::new());
 }
 
 #[test]

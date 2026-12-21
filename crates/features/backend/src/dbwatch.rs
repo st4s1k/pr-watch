@@ -6,6 +6,9 @@ use arc_swap::ArcSwap;
 use notify::event::{CreateKind, ModifyKind};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher as _};
 use prw_answers::slices::Slices;
+use prw_core::started::Started;
+use prw_types::clock;
+use prw_types::computer::Computer;
 use tokio::sync::Notify;
 use tokio::time::{Instant, MissedTickBehavior};
 use tokio_util::sync::CancellationToken;
@@ -16,6 +19,7 @@ use crate::slices::{Sent, SliceStore};
 
 const POLL: Duration = Duration::from_millis(200);
 const NET: Duration = Duration::from_secs(30);
+const SPAN: &str = "page.read";
 
 pub type SliceReader = Arc<dyn Fn() -> Slices + Send + Sync>;
 pub type AsksHandler = Arc<dyn Fn() + Send + Sync>;
@@ -33,6 +37,55 @@ impl ReadKind {
             (ReadKind::Full, _) | (_, ReadKind::Full) => ReadKind::Full,
             (ReadKind::Icon, ReadKind::Icon) => ReadKind::Icon,
         }
+    }
+
+    fn by(self, why: &'static str) -> PageRead {
+        PageRead { kind: self, why }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            ReadKind::Full => "full",
+            ReadKind::Icon => "icon",
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct PageRead {
+    kind: ReadKind,
+    why: &'static str,
+}
+
+impl PageRead {
+    fn merge(self, next: PageRead) -> PageRead {
+        if self.kind.merge(next.kind) == next.kind {
+            next
+        } else {
+            self
+        }
+    }
+
+    fn timed(self, reader: &SliceReader) -> Slices {
+        let (began, cpu) = (clock::begin(), Computer::thread_cpu());
+        let slices = reader();
+        let cpu_ms = cpu
+            .zip(Computer::thread_cpu())
+            .map(|(began, ended)| Self::ms(ended.saturating_sub(began)));
+        tracing::info!(
+            target: "spans",
+            span = SPAN,
+            ms = Self::ms(began.elapsed()),
+            cpu_ms,
+            kind = self.kind.name(),
+            why = self.why,
+            v = Started::version(),
+        );
+        slices
+    }
+
+    fn ms(took: Duration) -> f64 {
+        (took.as_secs_f64() * 10_000.0).round() / 10.0
     }
 }
 
@@ -139,12 +192,15 @@ impl DbWatch {
         Some(watcher)
     }
 
-    fn spawn_read(&self, kind: ReadKind) -> tokio::task::JoinHandle<Slices> {
-        let reader = match kind {
+    fn spawn_read(&self, read: PageRead) -> tokio::task::JoinHandle<Slices> {
+        let reader = match read.kind {
             ReadKind::Full => Arc::clone(&self.read_slices),
             ReadKind::Icon => Arc::clone(self.read_icon.as_ref().unwrap_or(&self.read_slices)),
         };
-        tokio::task::spawn_blocking(move || reader())
+        let dispatch = tracing::dispatcher::get_default(Clone::clone);
+        tokio::task::spawn_blocking(move || {
+            tracing::dispatcher::with_default(&dispatch, || read.timed(&reader))
+        })
     }
 
     fn apply_slices(&self, sent: &mut Sent, next: &Slices) {
@@ -174,16 +230,16 @@ impl DbWatch {
 
     fn ask_read(
         &self,
-        kind: ReadKind,
+        read: PageRead,
         job: &mut Option<tokio::task::JoinHandle<Slices>>,
-        dirty: &mut Option<ReadKind>,
+        dirty: &mut Option<PageRead>,
     ) {
         if job.is_none() {
-            *job = Some(self.spawn_read(kind));
+            *job = Some(self.spawn_read(read));
         } else {
             *dirty = Some(match *dirty {
-                Some(existing) => existing.merge(kind),
-                None => kind,
+                Some(existing) => existing.merge(read),
+                None => read,
             });
         }
     }
@@ -227,8 +283,8 @@ impl DbWatch {
         if !self.run_asks(&stop).await {
             return;
         }
-        let mut slice_job = Some(self.spawn_read(ReadKind::Full));
-        let mut slice_dirty: Option<ReadKind> = None;
+        let mut slice_job = Some(self.spawn_read(ReadKind::Full.by("start")));
+        let mut slice_dirty: Option<PageRead> = None;
         let mut full_owed = false;
         let mut icon_at: Option<Instant> = None;
 
@@ -236,13 +292,13 @@ impl DbWatch {
         tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
         tick.tick().await;
         loop {
-            let mut read: Option<ReadKind> = None;
+            let mut read: Option<PageRead> = None;
             tokio::select! {
                 () = stop.cancelled() => return,
                 pairs = Self::next_slice(&mut slice_job) => {
                     self.apply_slices(&mut sent, &pairs);
-                    if let Some(next_kind) = slice_dirty.take() {
-                        slice_job = Some(self.spawn_read(next_kind));
+                    if let Some(next) = slice_dirty.take() {
+                        slice_job = Some(self.spawn_read(next));
                     }
                     continue;
                 }
@@ -253,7 +309,7 @@ impl DbWatch {
                         if !self.run_asks(&stop).await {
                             return;
                         }
-                        read = self.changed(&mut full_owed, &mut icon_at);
+                        read = self.changed(&mut full_owed, &mut icon_at).map(|kind| kind.by("change"));
                     }
                 }
                 () = self.external_wake.notified() => {
@@ -263,30 +319,30 @@ impl DbWatch {
                     }
                     full_owed = false;
                     icon_at = None;
-                    read = Some(ReadKind::Full);
+                    read = Some(ReadKind::Full.by("nudge"));
                 }
                 () = self.news.notified() => {
-                    read = self.changed(&mut full_owed, &mut icon_at);
+                    read = self.changed(&mut full_owed, &mut icon_at).map(|kind| kind.by("news"));
                 }
                 () = self.looked() => {
                     if self.eyes.as_ref().is_some_and(Eyes::is_seen) && full_owed {
                         full_owed = false;
                         icon_at = None;
-                        read = Some(ReadKind::Full);
+                        read = Some(ReadKind::Full.by("looked"));
                     }
                 }
                 () = Self::net(icon_at) => {
                     icon_at = None;
                     if self.looks_away() && self.read_icon.is_some() {
-                        read = Some(ReadKind::Icon);
+                        read = Some(ReadKind::Icon.by("net"));
                     } else {
                         full_owed = false;
-                        read = Some(ReadKind::Full);
+                        read = Some(ReadKind::Full.by("net"));
                     }
                 }
             }
-            if let Some(kind) = read {
-                self.ask_read(kind, &mut slice_job, &mut slice_dirty);
+            if let Some(next) = read {
+                self.ask_read(next, &mut slice_job, &mut slice_dirty);
             }
         }
     }

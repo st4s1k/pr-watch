@@ -8,7 +8,7 @@ use crate::spans::Spans;
 use crate::weight::Weight;
 
 const SLOWEST: usize = 5;
-const PER_VERSION: [&str; 2] = ["check.round", "window.frame"];
+const PER_VERSION: [&str; 3] = ["check.round", "window.frame", "page.read"];
 
 #[derive(Debug, Default, PartialEq, Serialize)]
 pub struct SpanRow {

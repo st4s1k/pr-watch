@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The span log records each page read
+
+- **Changed** The span log records each page read with its time, CPU and cause.
+
 ### The load panel never says the load equals the limit when it is over it
 
 - **Fixed** The load panel now shows the current load with one decimal place (`Load 16.3 on 8 cores. Runners wait above 16.`) instead of rounding it to a whole number.

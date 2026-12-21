@@ -157,6 +157,7 @@ fn each_version_of_a_day_has_its_own_numbers_and_the_newest_is_last() {
         frame(150.0, "v1.442.10"),
         frame(60.0, "v1.442.10"),
         frame(90.0, "v1.442.9"),
+        "2026-12-17T09:00:00Z {\"ms\":7.5,\"span\":\"page.read\",\"v\":\"v1.442.10\"}\n".into(),
         round(3000.0, ",\"cpu_ms\":300.0"),
         line("github.call", 5.0),
     ]
@@ -176,6 +177,7 @@ fn each_version_of_a_day_has_its_own_numbers_and_the_newest_is_last() {
     assert_eq!(frames(old), Some((1, 90.0, 90.0, 0)));
     assert_eq!(frames(new), Some((2, 60.0, 150.0, 1)));
     assert!(new.spans.iter().all(|row| row.span != "github.call"));
+    assert!(new.spans.iter().any(|row| row.span == "page.read"));
     let totals = day
         .spans
         .iter()

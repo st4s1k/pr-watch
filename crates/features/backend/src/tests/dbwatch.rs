@@ -495,6 +495,45 @@ async fn out_of_sight_a_commit_runs_only_the_icon_reader_until_the_window_is_see
     rig.end().await;
 }
 
+#[test]
+fn each_page_read_writes_one_page_read_span_with_its_time_cpu_kind_and_cause() {
+    let dir = std::env::temp_dir().join(format!("prw-dbwatch-spans-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state = StateDir::new(&dir);
+    let ((), lines) = prw_core::spans::Spans::caught(&state, || {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .start_paused(true)
+            .build()
+            .unwrap()
+            .block_on(async {
+                let rig = Rig::start("page-read", false).await;
+                rig.eyes.mark();
+                rig.news.notify_one();
+                rig.pass(Duration::from_millis(300)).await;
+                rig.end().await;
+            });
+    });
+    let reads: Vec<_> = lines
+        .iter()
+        .filter(|line| line["span"] == "page.read")
+        .collect();
+    let causes: Vec<_> = reads
+        .iter()
+        .map(|line| (line["kind"].as_str(), line["why"].as_str()))
+        .collect();
+    assert_eq!(
+        causes,
+        [(Some("full"), Some("start")), (Some("full"), Some("news"))]
+    );
+    for line in reads {
+        assert!(line["ms"].as_f64().is_some(), "{line:?}");
+        assert_eq!(line["cpu_ms"].as_f64().is_some(), cfg!(unix), "{line:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[tokio::test(start_paused = true)]
 async fn looking_after_a_full_net_read_without_an_icon_reader_does_not_read_again() {
     let rig = Rig::start("seen-after-net", false).await;

@@ -49,9 +49,7 @@ mod reads {
 
     #[test]
     fn the_check_over_the_reads_of_2026_12_04() {
-        let path = std::env::temp_dir().join(format!("prw-flow-reads-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let path = prw_types::fresh_dir("prw-flow-reads");
         let state_dir = StateDir::new(path.clone());
         std::fs::write(
             state_dir.config(),
@@ -257,9 +255,7 @@ mod reads {
 
     #[test]
     fn jira_done_ends_a_ticket_at_every_kind_of_step() {
-        let path = std::env::temp_dir().join(format!("prw-flow-done-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let path = prw_types::fresh_dir("prw-flow-done");
         let state_dir = StateDir::new(path.clone());
         let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
         let mut reg = Registry::default();
@@ -340,9 +336,7 @@ mod reads {
 
     #[test]
     fn reopened_ticket_whose_fix_pr_closed_unmerged_goes_to_over_and_merged_goes_to_finishing() {
-        let path = std::env::temp_dir().join(format!("prw-flow-reopen-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let path = prw_types::fresh_dir("prw-flow-reopen");
         let state_dir = StateDir::new(path.clone());
         let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
         let mut reg = Registry::default();
@@ -452,10 +446,7 @@ mod reads {
 
         impl Watched {
             fn new(name: &str) -> Self {
-                let path = std::env::temp_dir()
-                    .join(format!("prw-flow-origin-{name}-{}", std::process::id()));
-                let _ = std::fs::remove_dir_all(&path);
-                std::fs::create_dir_all(&path).unwrap();
+                let path = prw_types::fresh_dir(&format!("prw-flow-origin-{name}"));
                 let state_dir = StateDir::new(path.clone());
                 std::fs::write(
                     state_dir.config(),

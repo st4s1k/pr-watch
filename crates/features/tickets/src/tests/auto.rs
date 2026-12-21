@@ -31,9 +31,7 @@ fn the_ordinals_read_as_people_say_them() {
 
 #[test]
 fn follow_wires_working_hours_idle_branch_check_and_build_session() {
-    let path = std::env::temp_dir().join(format!("prw-auto-wire-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = prw_types::fresh_dir("prw-auto-wire");
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     std::env::set_var("HOME", &path);
     std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
@@ -161,9 +159,7 @@ fn follow_wires_working_hours_idle_branch_check_and_build_session() {
 fn build_by_itself_waits_ten_minutes_after_a_failed_start_then_builds() {
     use prw_core::session::StartError;
 
-    let path = std::env::temp_dir().join(format!("prw-auto-build-retry-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = prw_types::fresh_dir("prw-auto-build-retry");
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     std::env::set_var("HOME", &path);
     std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
@@ -310,10 +306,7 @@ mod plan_by_itself {
         hours: bool,
         data: &Value,
     ) -> (PathBuf, StateDir, Db, Registry) {
-        let path =
-            std::env::temp_dir().join(format!("prw-auto-plan-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let path = prw_types::fresh_dir(&format!("prw-auto-plan-{name}"));
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
         std::env::set_var("HOME", &path);
         std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));

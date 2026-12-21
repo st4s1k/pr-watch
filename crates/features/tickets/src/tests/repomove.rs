@@ -7,12 +7,11 @@ use prw_core::sessions::MockSessions;
 use prw_store::store;
 
 use super::*;
+use prw_types::fresh_dir;
 
 #[test]
 fn detached_restart_calls_prw_sessions_restart_with_exact_args() {
-    let path = std::env::temp_dir().join(format!("prw-repomove-det-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir("prw-repomove-det");
     let dir = StateDir::new(&path);
 
     let sessions = MockSessions::new();
@@ -47,9 +46,7 @@ fn detached_restart_calls_prw_sessions_restart_with_exact_args() {
 
 #[test]
 fn immediate_restart_closes_and_resumes_the_session_through_its_parts() {
-    let path = std::env::temp_dir().join(format!("prw-repomove-now-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir("prw-repomove-now");
     std::env::set_var("HOME", &path);
     std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
     let folder = path.join("checkout");

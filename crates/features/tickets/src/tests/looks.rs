@@ -13,6 +13,7 @@ use super::Looks;
 use crate::read::Read;
 use crate::triage::Triage;
 use crate::view::Tab;
+use prw_types::fresh_dir;
 
 const NOW: i64 = 1_762_074_000;
 
@@ -40,9 +41,7 @@ impl World {
     }
 
     fn of(stories: usize) -> Self {
-        let path = std::env::temp_dir().join(format!("prw-looks-{}-{stories}", std::process::id()));
-        let _ = fs::remove_dir_all(&path);
-        fs::create_dir_all(&path).unwrap();
+        let path = fresh_dir(&format!("prw-looks-{stories}"));
         let dir = StateDir::new(&path);
         fs::write(
             dir.config(),

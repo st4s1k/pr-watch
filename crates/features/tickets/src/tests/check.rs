@@ -9,6 +9,7 @@ use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use super::*;
+use prw_types::fresh_dir;
 
 fn with_check_mocks<R>(
     state_dir: &StateDir,
@@ -121,9 +122,7 @@ fn run_wires_skipped_login_failed_read_and_drops_old_owes() {
 
 #[test]
 fn fetch_now_reads_jira_without_writing_and_apply_fetched_saves_and_closes_done_questions() {
-    let dir = std::env::temp_dir().join(format!("prw-check-fetch-now-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-check-fetch-now");
     let state_dir = StateDir::new(&dir);
     let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
     let now = 1_762_074_000;
@@ -253,9 +252,7 @@ fn handover_limited_logs_failure_once_per_session_and_why_leaving_old_live() {
     use prw_sessions::record::Claim;
     use prw_sessions::Session;
 
-    let dir = std::env::temp_dir().join(format!("prw-check-handover-fail-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-check-handover-fail");
     let state_dir = StateDir::new(dir.join("state"));
     std::fs::create_dir_all(&state_dir).unwrap();
     Settings::put(
@@ -374,9 +371,7 @@ fn handover_limited_logs_failure_once_per_session_and_why_leaving_old_live() {
 
 #[test]
 fn one_jira_check_over_five_stories_and_fifteen_prs_parses_each_picture_once() {
-    let dir = std::env::temp_dir().join(format!("prw-check-shelf-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-check-shelf");
     let state_dir = StateDir::new(&dir);
     std::fs::write(
         state_dir.config(),
@@ -594,9 +589,7 @@ fn follow_all_reads_live_sessions_once_for_multiple_done_tickets() {
 
 #[test]
 fn a_check_round_reads_its_own_kept_tickets_read_without_parsing_it() {
-    let dir = std::env::temp_dir().join(format!("prw-check-no-parse-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-check-no-parse");
     let state_dir = StateDir::new(&dir);
     std::fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
     let mut conn = prw_store::store::open(&state_dir.db()).unwrap();

@@ -17,6 +17,7 @@ use serde_json::json;
 use super::*;
 use crate::flow::TABLE;
 use crate::step::Step;
+use prw_types::fresh_dir;
 
 const MERGED_AT: i64 = 1_762_074_120;
 const KEY: &str = "PRJ-1";
@@ -38,9 +39,7 @@ fn only_a_ticket_nobody_owes_a_word_is_settled() {
 }
 
 fn world(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Db, Registry) {
-    let path = std::env::temp_dir().join(format!("prw-stay-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir(&format!("prw-stay-{name}"));
     let dir = StateDir::new(&path);
     std::fs::write(
         dir.config(),

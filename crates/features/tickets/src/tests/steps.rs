@@ -8,6 +8,7 @@ use crate::stage::Stage;
 use prw_sessions::lane::Direct;
 use prw_store::door::Call;
 use prw_store::store;
+use prw_types::fresh_dir;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -23,9 +24,7 @@ struct World {
 
 impl World {
     fn new(name: &str, plan: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("prw-steps-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let path = fresh_dir(&format!("prw-steps-{name}"));
         let dir = StateDir::new(&path);
         std::fs::write(
             dir.config(),

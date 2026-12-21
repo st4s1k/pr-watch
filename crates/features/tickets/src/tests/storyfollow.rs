@@ -23,6 +23,7 @@ use crate::keptlines::KeptLines;
 use crate::read::Read;
 use crate::ticket::Ticket;
 use crate::wordswait::WordsWait;
+use prw_types::fresh_dir;
 
 const T0: i64 = 1_000_000;
 const LIMIT: i64 = 7200;
@@ -30,13 +31,10 @@ const LIMIT: i64 = 7200;
 static RUN: AtomicU32 = AtomicU32::new(0);
 
 fn world(finish: bool) -> (StateDir, Db) {
-    let dir = std::env::temp_dir().join(format!(
-        "prw-storyfollow-{}-{}",
-        std::process::id(),
+    let dir = fresh_dir(&format!(
+        "prw-storyfollow-{}",
         RUN.fetch_add(1, Ordering::SeqCst)
     ));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
     let state_dir = StateDir::new(dir);
     fs::write(
         state_dir.config(),

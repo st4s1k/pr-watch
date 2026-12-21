@@ -32,13 +32,10 @@ use crate::view::Tab;
 static RUN: AtomicU32 = AtomicU32::new(0);
 
 fn world(name: &str) -> (StateDir, Db, Registry) {
-    let dir = std::env::temp_dir().join(format!(
-        "prw-teammate-{}-{}-{name}",
-        std::process::id(),
+    let dir = prw_types::fresh_dir(&format!(
+        "prw-teammate-{}-{name}",
         RUN.fetch_add(1, Ordering::SeqCst)
     ));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
     let state_dir = StateDir::new(dir);
     let conn = store::open(&state_dir.db()).unwrap();
     let mut reg = Registry::default();

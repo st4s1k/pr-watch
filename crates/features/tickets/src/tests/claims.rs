@@ -226,9 +226,7 @@ fn with_claims<R>(
 }
 
 fn env(name: &str, rows: &Value) -> (PathBuf, StateDir, Db, Registry) {
-    let path = std::env::temp_dir().join(format!("prw-claims-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = prw_types::fresh_dir(&format!("prw-claims-{name}"));
     let dir = StateDir::new(&path);
     std::fs::write(
         dir.config(),

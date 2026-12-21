@@ -9,11 +9,10 @@ use crate::plan::Plan;
 use crate::prs::TicketPrs;
 use crate::say::OwnerLine;
 use crate::step::Step;
+use prw_types::fresh_dir;
 
 fn world(name: &str) -> (StateDir, Db) {
-    let path = std::env::temp_dir().join(format!("prw-wordswait-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir(&format!("prw-wordswait-{name}"));
     let dir = StateDir::new(path);
     let conn = store::open(&dir.db()).unwrap();
     (dir, conn)

@@ -8,17 +8,15 @@ use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use super::Left;
+use prw_types::fresh_dir;
 
 static RUN: AtomicU32 = AtomicU32::new(0);
 
 fn world(name: &str) -> (StateDir, Db) {
-    let dir = std::env::temp_dir().join(format!(
-        "prw-left-{}-{}-{name}",
-        std::process::id(),
+    let dir = fresh_dir(&format!(
+        "prw-left-{}-{name}",
         RUN.fetch_add(1, Ordering::SeqCst)
     ));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
     let state_dir = StateDir::new(dir);
     let conn = store::open(&state_dir.db()).unwrap();
     (state_dir, conn)

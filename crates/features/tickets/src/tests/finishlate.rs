@@ -13,6 +13,7 @@ use prw_store::door::Call;
 
 use super::*;
 use crate::step::Step;
+use prw_types::fresh_dir;
 
 const BEGAN: i64 = 1_000_000;
 
@@ -21,9 +22,7 @@ fn setup(
     limit_minutes: Option<u32>,
     session: bool,
 ) -> (PathBuf, StateDir, Db, Registry) {
-    let path = std::env::temp_dir().join(format!("prw-finish-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir(&format!("prw-finish-{name}"));
     let dir = StateDir::new(&path);
     let mut conn = prw_store::store::open(&dir.db()).unwrap();
     let mut table = table_of::<Step>();

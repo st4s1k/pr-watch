@@ -147,9 +147,7 @@ fn setup_work_env(
     prw_types::statedir::StateDir,
     prw_store::store::Db,
 ) {
-    let path = std::env::temp_dir().join(format!("prw-pick-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = prw_types::fresh_dir(&format!("prw-pick-{name}"));
     let state_dir = prw_types::statedir::StateDir::new(path.clone());
     let repos: Vec<_> = repos
         .iter()

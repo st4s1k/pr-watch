@@ -8,6 +8,7 @@ use prw_store::store;
 
 use super::*;
 use crate::read::Read;
+use prw_types::fresh_dir;
 
 #[test]
 fn a_status_is_testing_by_its_words_or_by_settings() {
@@ -22,9 +23,7 @@ fn a_status_is_testing_by_its_words_or_by_settings() {
 
 #[test]
 fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_for_it() {
-    let dir = std::env::temp_dir().join(format!("prw-testing-read-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-testing-read");
     let state_dir = StateDir::new(&dir);
     fs::write(
         state_dir.config(),
@@ -116,9 +115,7 @@ fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_fo
 
 #[test]
 fn without_a_testing_status_the_search_is_plain() {
-    let dir = std::env::temp_dir().join(format!("prw-testing-plain-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-testing-plain");
     let state_dir = StateDir::new(&dir);
     let mut conn = store::open(std::path::Path::new(":memory:")).unwrap();
 

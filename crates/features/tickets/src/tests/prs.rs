@@ -79,9 +79,7 @@ fn changes_code_ignores_docs_and_text_files_and_reports_not_read_on_error_or_wit
     use prw_core::githost::MockGitHost;
     use serde_json::json;
 
-    let root = std::env::temp_dir().join(format!("prw-prs-code-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = prw_types::fresh_dir("prw-prs-code");
     let dir = StateDir::new(&root);
     std::fs::write(
         dir.config(),
@@ -373,10 +371,7 @@ mod parses_per_pass {
         }
 
         fn of(prs: usize) -> Self {
-            let path =
-                std::env::temp_dir().join(format!("prw-prs-parses-{}-{prs}", std::process::id()));
-            let _ = fs::remove_dir_all(&path);
-            fs::create_dir_all(&path).unwrap();
+            let path = prw_types::fresh_dir(&format!("prw-prs-parses-{prs}"));
             let dir = StateDir::new(&path);
             fs::write(
                 dir.config(),

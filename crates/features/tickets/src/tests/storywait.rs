@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::fresh_dir;
 
 #[test]
 fn running_wait_formats_queued_running_and_missing_started() {
@@ -62,9 +63,7 @@ fn wait_of_reads_main_runs_through_prreads_and_reports_missing_gh_as_unread() {
     use prw_store::store;
     use serde_json::json;
 
-    let root = std::env::temp_dir().join(format!("prw-storywait-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = fresh_dir("prw-storywait");
     let dir = StateDir::new(&root);
     std::fs::write(
         dir.config(),

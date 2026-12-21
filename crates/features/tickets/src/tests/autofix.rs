@@ -6,11 +6,10 @@ use prw_store::store;
 use serde_json::json;
 
 use super::*;
+use prw_types::fresh_dir;
 
 fn setup(name: &str, auto_full: bool) -> (PathBuf, StateDir, Db) {
-    let path = std::env::temp_dir().join(format!("prw-autofix-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir(&format!("prw-autofix-{name}"));
     let dir = StateDir::new(&path);
     write_top(&dir, auto_full);
     let conn = store::open(&dir.db()).unwrap();

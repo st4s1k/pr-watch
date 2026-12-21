@@ -34,10 +34,7 @@ mod build_it {
 
     impl Ready {
         fn new(name: &str, keys: &[&str]) -> Self {
-            let path =
-                std::env::temp_dir().join(format!("prw-build-it-{name}-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&path);
-            std::fs::create_dir_all(&path).unwrap();
+            let path = prw_types::fresh_dir(&format!("prw-build-it-{name}"));
             let dir = StateDir::new(&path);
             let mut conn = store::open(&dir.db()).unwrap();
             let mut reg = Registry::default();
@@ -349,9 +346,7 @@ mod build_it {
 }
 
 fn setup(name: &str, rows: &Value) -> (PathBuf, StateDir, Db, Arc<Registry>) {
-    let path = std::env::temp_dir().join(format!("prw-story-start-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = prw_types::fresh_dir(&format!("prw-story-start-{name}"));
     std::env::set_var("HOME", &path);
     std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
     let dir = StateDir::new(&path);

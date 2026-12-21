@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::fresh_dir;
 
 fn moved(commits: usize, staged: bool) -> String {
     OnBase::Moved {
@@ -37,9 +38,7 @@ fn put_moves_a_clean_folder_and_keeps_intent_to_add_when_carrying() {
     use prw_core::git::MockGit;
     use prw_store::store;
 
-    let root = std::env::temp_dir().join(format!("prw-onbase-move-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = fresh_dir("prw-onbase-move");
     let dir = StateDir::new(&root);
     let mut conn = store::open(&dir.db()).unwrap();
     let folder = root.join("checkout");
@@ -111,9 +110,7 @@ fn put_aborts_conflicting_rebase_strips_recorded_preimage_and_warns_once_per_sha
     use prw_core::git::{Failed, MockGit};
     use prw_store::store;
 
-    let root = std::env::temp_dir().join(format!("prw-onbase-fail-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = fresh_dir("prw-onbase-fail");
     let dir = StateDir::new(&root);
     let mut conn = store::open(&dir.db()).unwrap();
     let folder = root.join("checkout");
@@ -163,9 +160,7 @@ fn put_reports_open_rebase_dirty_without_carry_missing_base_and_pop_clash() {
     use prw_core::git::{Failed, MockGit};
     use prw_store::store;
 
-    let root = std::env::temp_dir().join(format!("prw-onbase-guards-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = fresh_dir("prw-onbase-guards");
     let dir = StateDir::new(&root);
     let mut conn = store::open(&dir.db()).unwrap();
     let folder = root.join("checkout");
@@ -845,9 +840,7 @@ fn reset_hard_to_failure_names_reset_and_folder() {
     use prw_core::git::{Failed, MockGit};
     use prw_store::store;
 
-    let root = std::env::temp_dir().join(format!("prw-onbase-reset-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = fresh_dir("prw-onbase-reset");
     let dir = StateDir::new(&root);
     let mut conn = store::open(&dir.db()).unwrap();
     let folder = root.join("checkout");

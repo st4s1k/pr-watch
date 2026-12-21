@@ -13,15 +13,14 @@ use prw_store::store;
 
 use super::*;
 use crate::step::Step;
+use prw_types::fresh_dir;
 
 const BEGAN: i64 = 1_000_000;
 const KEY: &str = "PRJ-1";
 
 fn setup(name: &str, state: Step, session: Option<&str>) -> (PathBuf, StateDir, Db, Registry) {
     std::env::set_var("PRW_RELEASE_DIR", "/prw-no-such-release-folder");
-    let path = std::env::temp_dir().join(format!("prw-step-reread-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir(&format!("prw-step-reread-{name}"));
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
     let mut reg = Registry::default();

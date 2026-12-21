@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::fresh_dir;
 use std::sync::Arc;
 
 #[test]
@@ -16,13 +17,10 @@ fn every_step_word_is_an_event_the_step_table_has() {
 }
 
 fn asked(given: &[(&str, Option<&str>)], note: bool) -> (Result<String, Error>, Vec<Value>) {
-    let dir = std::env::temp_dir().join(format!(
-        "prw-words-note-{}-{}",
-        std::process::id(),
+    let dir = fresh_dir(&format!(
+        "prw-words-note-{}",
         given.len() + usize::from(note)
     ));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("q.json");
     std::fs::write(&file, r#"{"title": "Two columns are there already"}"#).unwrap();
     let file = file.to_string_lossy().into_owned();
@@ -127,9 +125,7 @@ fn planned_on_a_no_code_plan_goes_to_local_and_claims_nothing() {
 
 #[test]
 fn step_pr_at_pr_after_the_checks_move_is_no_error() {
-    let dir = std::env::temp_dir().join(format!("prw-words-pr-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-words-pr");
     let state_dir = prw_types::statedir::StateDir::new(dir.clone());
     let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
     let mut reg = Registry::default();
@@ -165,9 +161,7 @@ fn step_pr_at_pr_after_the_checks_move_is_no_error() {
 
 #[test]
 fn pr_staged_at_pr_after_the_checks_move_says_the_pr_is_open() {
-    let dir = std::env::temp_dir().join(format!("prw-words-staged-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-words-staged");
     let state_dir = prw_types::statedir::StateDir::new(dir.clone());
     let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
     let mut reg = Registry::default();
@@ -250,9 +244,7 @@ fn done_asked_in_over(
     reopened: bool,
     merged_after_reopen: bool,
 ) -> Result<String, Error> {
-    let dir = std::env::temp_dir().join(format!("prw-words-over-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-words-over-{name}"));
     let state_dir = prw_types::statedir::StateDir::new(dir.clone());
     let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
     let mut reg = Registry::default();
@@ -350,9 +342,7 @@ struct Ending {
 
 impl Ending {
     fn at(name: &str) -> Ending {
-        let dir = std::env::temp_dir().join(format!("prw-words-end-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = fresh_dir(&format!("prw-words-end-{name}"));
         let state_dir = prw_types::statedir::StateDir::new(dir);
         let conn = prw_store::store::open(&state_dir.db()).unwrap();
         let mut reg = Registry::default();

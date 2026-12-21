@@ -17,9 +17,7 @@ fn a_key_stands_alone_in_any_case() {
 
 #[test]
 fn look_records_one_branch_error_keeps_old_branches_and_recovers_when_readable() {
-    let root = std::env::temp_dir().join(format!("prw-branches-look-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = prw_types::fresh_dir("prw-branches-look");
     let dir = StateDir::new(&root);
     std::fs::write(
         dir.config(),
@@ -116,9 +114,7 @@ fn look_records_one_branch_error_keeps_old_branches_and_recovers_when_readable()
 
 #[test]
 fn naming_filters_branches_by_whole_key_and_fails_without_gh() {
-    let root = std::env::temp_dir().join(format!("prw-branches-name-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = prw_types::fresh_dir("prw-branches-name");
     let dir = StateDir::new(&root);
     std::fs::write(
         dir.config(),
@@ -175,9 +171,7 @@ fn look_with_prefetched_queries_only_new_keys() {
     use prw_types::TicketKey;
     use std::collections::HashMap;
 
-    let root = std::env::temp_dir().join(format!("prw-branches-pref-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = prw_types::fresh_dir("prw-branches-pref");
     let dir = StateDir::new(&root);
     std::fs::write(
         dir.config(),

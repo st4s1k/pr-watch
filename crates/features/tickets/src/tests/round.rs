@@ -15,14 +15,13 @@ use prw_types::statedir::StateDir;
 
 use super::*;
 use crate::words::Words;
+use prw_types::fresh_dir;
 
 const KEY: &str = "PRJ-3001";
 const SESSION: &str = "PRJ-3001-orders-plan";
 
 fn world(name: &str, with_session: bool) -> (PathBuf, StateDir, Db, Arc<Registry>) {
-    let path = std::env::temp_dir().join(format!("prw-round-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir(&format!("prw-round-{name}"));
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.db()).unwrap();
     let mut reg = Registry::default();

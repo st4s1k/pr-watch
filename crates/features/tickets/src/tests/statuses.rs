@@ -7,6 +7,7 @@ use prw_core::ticketboard::MockTicketBoard;
 use prw_store::store;
 
 use super::*;
+use prw_types::fresh_dir;
 
 #[test]
 fn categories_kept() {
@@ -59,9 +60,7 @@ fn the_kept_names_come_with_no_call_to_jira_and_none_before_a_read() {
 
 #[test]
 fn shown_reads_project_statuses_caches_them_and_keeps_them_on_error() {
-    let dir = std::env::temp_dir().join(format!("prw-statuses-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-statuses");
     let state_dir = StateDir::new(&dir);
     fs::write(
         state_dir.config(),
@@ -137,9 +136,7 @@ fn the_testing_read_a_day_later_leaves_the_statuses_row_whole() {
             })
             .collect())
     });
-    let dir = std::env::temp_dir().join(format!("prw-statuses-own-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-statuses-own");
     let state_dir = StateDir::new(&dir);
     let (_, put) = crate::testing::Testing::fetch(
         &state_dir,

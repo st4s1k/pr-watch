@@ -14,6 +14,7 @@ use std::sync::Arc;
 use super::*;
 use crate::flow::TABLE;
 use crate::read::Read;
+use prw_types::fresh_dir;
 
 const T0: i64 = 1_762_074_000;
 
@@ -59,9 +60,7 @@ fn add_ticket(
 
 #[test]
 fn own_done_ends_own_task_keeps_plain_and_notes_teammate_refusal_once() {
-    let path = std::env::temp_dir().join(format!("prw-owndone-wire-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir("prw-owndone-wire");
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.db()).unwrap();
     let mut reg = Registry::default();

@@ -26,6 +26,7 @@ use crate::rules::movesdue::{DeclineAction, DeclineCheck};
 use crate::standing::{Round, Slot};
 use crate::step::{self, Column, Step};
 use crate::ticket::Ticket;
+use prw_types::fresh_dir;
 
 fn with_claims<R>(
     state_dir: &StateDir,
@@ -40,13 +41,10 @@ static RUN: AtomicU32 = AtomicU32::new(0);
 const NOW: i64 = 1_762_074_000;
 
 fn world(name: &str, config: &Value) -> (StateDir, Db, Registry) {
-    let dir = std::env::temp_dir().join(format!(
-        "prw-moves-{}-{}-{name}",
-        std::process::id(),
+    let dir = fresh_dir(&format!(
+        "prw-moves-{}-{name}",
         RUN.fetch_add(1, Ordering::SeqCst)
     ));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
     let state_dir = StateDir::new(dir);
     fs::write(state_dir.config(), config.to_string()).unwrap();
     let conn = store::open(&state_dir.db()).unwrap();

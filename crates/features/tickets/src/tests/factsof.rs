@@ -18,19 +18,17 @@ use crate::rules::pull::Pull;
 use crate::rules::pullstate::PullState;
 use crate::rules::storyfacts::StoryFacts;
 use crate::storyrows::StoryRows;
+use prw_types::fresh_dir;
 
 static RUN: AtomicU32 = AtomicU32::new(0);
 const MERGED_AT: &str = "2026-11-16T14:00:00Z";
 const SHA: &str = "6cb88fb0123456";
 
 fn world() -> (StateDir, Db) {
-    let dir = std::env::temp_dir().join(format!(
-        "prw-factsof-{}-{}",
-        std::process::id(),
+    let dir = fresh_dir(&format!(
+        "prw-factsof-{}",
         RUN.fetch_add(1, Ordering::SeqCst)
     ));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
     let state_dir = StateDir::new(dir);
     fs::write(
         state_dir.config(),

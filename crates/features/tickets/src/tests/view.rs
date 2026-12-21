@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::fresh_dir;
 use std::sync::Arc;
 
 #[test]
@@ -957,9 +958,7 @@ fn a_refused_note_shows_nothing_while_plan_by_itself_is_off() {
 
 #[test]
 fn words_owed_shows_on_row_now_and_enters_waiting_for_story_and_lone_tickets() {
-    let dir_path = std::env::temp_dir().join(format!("prw-view-words-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir_path);
-    std::fs::create_dir_all(&dir_path).unwrap();
+    let dir_path = fresh_dir("prw-view-words");
     let dir = StateDir::new(&dir_path);
     std::fs::write(
         dir.config(),
@@ -1087,9 +1086,7 @@ fn words_owed_shows_on_row_now_and_enters_waiting_for_story_and_lone_tickets() {
 
 #[test]
 fn answering_twenty_tickets_takes_at_most_two_read_locks() {
-    let dir_path = std::env::temp_dir().join(format!("prw-view-locks-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir_path);
-    std::fs::create_dir_all(&dir_path).unwrap();
+    let dir_path = fresh_dir("prw-view-locks");
     let dir = StateDir::new(&dir_path);
     std::fs::write(dir.config(), "{}").unwrap();
     let mut conn = prw_store::store::open(&dir.db()).unwrap();

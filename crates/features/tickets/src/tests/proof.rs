@@ -30,6 +30,7 @@ use crate::prs::TicketPrs;
 use crate::stage::Stage;
 use crate::step::{self, Step};
 use crate::ticket::Ticket;
+use prw_types::fresh_dir;
 
 const NOW: i64 = 1_762_074_000;
 const HAND_TEXT: &str = "walk the staging flow";
@@ -183,13 +184,10 @@ struct ProofWorld {
 
 impl ProofWorld {
     fn new(name: &str, config: &Value) -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "prw-proof-{}-{}-{name}",
-            std::process::id(),
+        let path = fresh_dir(&format!(
+            "prw-proof-{}-{name}",
             RUN.fetch_add(1, Ordering::SeqCst)
         ));
-        let _ = fs::remove_dir_all(&path);
-        fs::create_dir_all(&path).unwrap();
         let state_dir = StateDir::new(&path);
         fs::write(state_dir.config(), config.to_string()).unwrap();
         let conn = store::open(std::path::Path::new(":memory:")).unwrap();

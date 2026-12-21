@@ -5,12 +5,11 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 use super::{key_lookups, reset_key_lookups, Read};
+use prw_types::fresh_dir;
 
 #[test]
 fn keep_logs_when_database_is_read_only() {
-    let dir = std::env::temp_dir().join(format!("prw-ticket-read-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-ticket-read");
     let state_dir = StateDir::new(&dir);
     Store::of(&state_dir).open().unwrap();
     let mut conn = Store::open_read(&state_dir.db()).unwrap();

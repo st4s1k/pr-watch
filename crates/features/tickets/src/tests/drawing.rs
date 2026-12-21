@@ -14,17 +14,15 @@ use serde_json::{json, Value};
 
 use super::StoryDrawing;
 use crate::read::Read;
+use prw_types::fresh_dir;
 
 static RUN: AtomicU32 = AtomicU32::new(0);
 
 fn world() -> (StateDir, Db) {
-    let dir = std::env::temp_dir().join(format!(
-        "prw-drawing-{}-{}",
-        std::process::id(),
+    let dir = fresh_dir(&format!(
+        "prw-drawing-{}",
         RUN.fetch_add(1, Ordering::SeqCst)
     ));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
     let state_dir = StateDir::new(dir);
     fs::write(
         state_dir.config(),

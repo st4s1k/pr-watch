@@ -16,6 +16,7 @@ use crate::event::StepEvent;
 use crate::say::OwnerLine;
 use crate::ticketrun::TicketRun;
 use crate::words::Words;
+use prw_types::fresh_dir;
 
 #[test]
 fn every_state_has_links_with_a_sender_and_every_event_has_a_link() {
@@ -33,9 +34,7 @@ struct World {
 
 impl World {
     fn at_build(name: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("prw-question-{}-{name}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let path = fresh_dir(&format!("prw-question-{name}"));
         let conn = store::open(&StateDir::new(&path).db()).unwrap();
         let mut reg = Registry::default();
         crate::register(&mut reg);

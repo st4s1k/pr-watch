@@ -15,11 +15,10 @@ use prw_store::store;
 use super::*;
 use crate::flow::TABLE;
 use crate::step::Step;
+use prw_types::fresh_dir;
 
 fn setup(name: &str, events: &[&str]) -> (PathBuf, StateDir, Db, Registry) {
-    let path = std::env::temp_dir().join(format!("prw-parts-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir(&format!("prw-parts-{name}"));
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.db()).unwrap();
     let mut reg = Registry::default();
@@ -393,10 +392,7 @@ fn reopened_ticket_starts_and_keeps_part_session_despite_old_merged_or_closed_pr
     use prw_pr::picture::Picture;
 
     for (case, old_merged) in [("merged", true), ("closed", false)] {
-        let path =
-            std::env::temp_dir().join(format!("prw-parts-reopen-{}-{case}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
+        let path = fresh_dir(&format!("prw-parts-reopen-{case}"));
         let dir = StateDir::new(&path);
         let mut conn = store::open(&dir.db()).unwrap();
         let mut reg = Registry::default();
@@ -579,9 +575,7 @@ fn order_ignores_old_merged_first_repo_pr_after_reopen() {
     use prw_pr::engine::PR;
     use prw_pr::picture::Picture;
 
-    let path = std::env::temp_dir().join(format!("prw-parts-order-reopen-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir("prw-parts-order-reopen");
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.db()).unwrap();
     let mut reg = Registry::default();

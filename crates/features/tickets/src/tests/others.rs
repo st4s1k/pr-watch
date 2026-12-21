@@ -8,6 +8,7 @@ use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
 use prw_sessions::record::Record;
 use prw_store::store;
+use prw_types::fresh_dir;
 use prw_types::statedir::StateDir;
 use std::sync::Arc;
 
@@ -70,9 +71,7 @@ fn a_note_leaves_waits_for_a_decision_and_stays_listed_until_you_settle_it() {
 #[test]
 fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision() {
     const LINK: &str = "https://chat.example.test/thread/42";
-    let path = std::env::temp_dir().join(format!("prw-others-ans-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir("prw-others-ans");
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.db()).unwrap();
     let sid: prw_types::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
@@ -164,9 +163,7 @@ fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision
 
 #[test]
 fn close_done_stamps_closed_tickets_and_skips_indeterminate_or_fixing() {
-    let path = std::env::temp_dir().join(format!("prw-others-close-done-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir("prw-others-close-done");
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.db()).unwrap();
 
@@ -292,9 +289,7 @@ fn dismiss_stamps_decided_and_keeps_record() {
 
 #[test]
 fn answer_settles_non_blocking_or_done_without_waking_ended_session() {
-    let path = std::env::temp_dir().join(format!("prw-others-settle-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).unwrap();
+    let path = fresh_dir("prw-others-settle");
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.db()).unwrap();
 

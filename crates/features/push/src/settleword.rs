@@ -50,6 +50,12 @@ impl Hears for SessionsHear<'_> {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Word<'w> {
+    Push { head: &'w str, ids: &'w [String] },
+    Late,
+}
+
 struct Claimed {
     thread: String,
     before: Option<String>,
@@ -60,36 +66,57 @@ pub struct SettleWord<'a> {
 }
 
 impl SettleWord<'_> {
-    #[cfg(test)]
-    pub fn after_push(&self, conn: &Db, key: &str, head: &str, ids: &[String]) {
-        let Ok(named) = key.parse::<PrKey>() else {
-            return;
-        };
-        if let Err(why) = self.say(conn, &named, head, ids) {
-            log::action(&format!("{key}: no session was told of the push: {why}"));
-        }
-    }
-
     pub fn after_push_in(&self, lane: &impl CtxLane, key: &str, head: &str, ids: &[String]) {
         let Ok(named) = key.parse::<PrKey>() else {
             return;
         };
-        if let Err(why) = self.say_in(lane, &named, head, ids) {
+        if let Err(why) = self.say_in(lane, &named, Word::Push { head, ids }) {
             log::action(&format!("{key}: no session was told of the push: {why}"));
         }
     }
 
-    fn say_in(
-        &self,
-        lane: &impl CtxLane,
-        named: &PrKey,
-        head: &str,
-        ids: &[String],
-    ) -> Result<(), Error> {
+    pub fn after_replies_in(&self, lane: &impl CtxLane, key: &str) {
+        let Ok(named) = key.parse::<PrKey>() else {
+            return;
+        };
+        if let Err(why) = self.say_in(lane, &named, Word::Late) {
+            log::action(&format!("{key}: no session was told of the replies: {why}"));
+        }
+    }
+
+    pub fn resend_in(&self, lane: &impl CtxLane, key: &str) {
+        let Some(held) = lane
+            .read(|ctx| keep::Keep::on(ctx.conn).note_get(HELD, key).ok().flatten())
+            .ok()
+            .flatten()
+        else {
+            return;
+        };
+        let Ok(named) = key.parse::<PrKey>() else {
+            return;
+        };
+        let (head, ids) = held.split_once('\n').unwrap_or((&held, ""));
+        let ids: Vec<String> = ids
+            .split(',')
+            .filter(|id| !id.is_empty())
+            .map(String::from)
+            .collect();
+        let word = if head.is_empty() {
+            Word::Late
+        } else {
+            Word::Push { head, ids: &ids }
+        };
+        if let Err(why) = self.say_in(lane, &named, word) {
+            log::action(&format!("{key}: the held word to its session broke: {why}"));
+        }
+    }
+
+    fn say_in(&self, lane: &impl CtxLane, named: &PrKey, word: Word) -> Result<(), Error> {
         enum DeliveryTarget {
             Tell(Record),
             Reopen(Record),
         }
+        let push = matches!(word, Word::Push { .. });
         let key_s = named.to_string();
         let prepared = lane
             .write(move |ctx| {
@@ -100,7 +127,7 @@ impl SettleWord<'_> {
                     None
                 };
                 let claimed = Self::claim(ctx.conn, &key_s)?;
-                if holder.is_none() && claimed.is_empty() {
+                if claimed.is_empty() && (holder.is_none() || !push) {
                     return Ok::<_, Error>(None);
                 }
                 let target = match (holder, fallback) {
@@ -111,7 +138,11 @@ impl SettleWord<'_> {
                         return Err(Error::Refused("it has no fix session".into()));
                     }
                 };
-                let pending = Self::pending(ctx.conn, &key_s);
+                let pending = if push {
+                    Self::pending(ctx.conn, &key_s)
+                } else {
+                    Vec::new()
+                };
                 Ok(Some((target, claimed, pending)))
             })
             .map_err(|why| Error::Stored(why.line))??;
@@ -119,8 +150,13 @@ impl SettleWord<'_> {
             return Ok(());
         };
         let open: Vec<&str> = claimed.iter().map(|one| one.thread.as_str()).collect();
-        let text = Self::text(named, head, ids, &open, &pending);
-        let held = format!("{head}\n{}", ids.join(","));
+        let (text, held) = match word {
+            Word::Push { head, ids } => (
+                Self::text(named, head, ids, &open, &pending),
+                format!("{head}\n{}", ids.join(",")),
+            ),
+            Word::Late => (Self::late_text(named, &open), "\n".into()),
+        };
         let said = match target {
             DeliveryTarget::Tell(session) => self.hears.tell(&session, &text),
             DeliveryTarget::Reopen(session) => {
@@ -150,93 +186,6 @@ impl SettleWord<'_> {
             return Err(why);
         }
         Ok(())
-    }
-
-    pub fn after_replies(&self, conn: &Db, key: &str) {
-        let Ok(named) = key.parse::<PrKey>() else {
-            return;
-        };
-        if let Err(why) = self.say_late(conn, &named) {
-            log::action(&format!("{key}: no session was told of the replies: {why}"));
-        }
-    }
-
-    fn say(&self, conn: &Db, named: &PrKey, head: &str, ids: &[String]) -> Result<(), Error> {
-        let key = named.to_string();
-        let holder = Tell::holder(conn, &key);
-        let claimed = Self::claim(conn, &key)?;
-        if holder.is_none() && claimed.is_empty() {
-            return Ok(());
-        }
-        let open: Vec<&str> = claimed.iter().map(|one| one.thread.as_str()).collect();
-        let pending = Self::pending(conn, &key);
-        let text = Self::text(named, head, ids, &open, &pending);
-        let held = format!("{head}\n{}", ids.join(","));
-        self.deliver_or_hold(conn, &key, holder, &claimed, &text, &held)
-    }
-
-    fn say_late(&self, conn: &Db, named: &PrKey) -> Result<(), Error> {
-        let key = named.to_string();
-        let claimed = Self::claim(conn, &key)?;
-        if claimed.is_empty() {
-            return Ok(());
-        }
-        let open: Vec<&str> = claimed.iter().map(|one| one.thread.as_str()).collect();
-        let text = Self::late_text(named, &open);
-        self.deliver_or_hold(conn, &key, Tell::holder(conn, &key), &claimed, &text, "\n")
-    }
-
-    fn deliver_or_hold(
-        &self,
-        conn: &Db,
-        key: &str,
-        holder: Option<Record>,
-        claimed: &[Claimed],
-        text: &str,
-        held: &str,
-    ) -> Result<(), Error> {
-        let said = match holder {
-            Some(session) => self.hears.tell(&session, text),
-            None => self.reopen(conn, key, text).map(|()| Sent::Typed),
-        };
-        if !matches!(said, Ok(Sent::Typed)) {
-            Self::unclaim(conn, key, claimed)?;
-        }
-        let notes = keep::Keep::on(conn);
-        match said? {
-            Sent::Typed => notes.note_del(HELD, key)?,
-            Sent::NotNow(_) => notes.note_put(HELD, key, held)?,
-        }
-        Ok(())
-    }
-
-    pub fn resend(&self, conn: &Db, key: &str) {
-        let Some(held) = keep::Keep::on(conn).note_get(HELD, key).ok().flatten() else {
-            return;
-        };
-        let Ok(named) = key.parse::<PrKey>() else {
-            return;
-        };
-        let (head, ids) = held.split_once('\n').unwrap_or((&held, ""));
-        let ids: Vec<String> = ids
-            .split(',')
-            .filter(|id| !id.is_empty())
-            .map(String::from)
-            .collect();
-        let said = if head.is_empty() {
-            self.say_late(conn, &named)
-        } else {
-            self.say(conn, &named, head, &ids)
-        };
-        if let Err(why) = said {
-            log::action(&format!("{key}: the held word to its session broke: {why}"));
-        }
-    }
-
-    fn reopen(&self, conn: &Db, key: &str, text: &str) -> Result<(), Error> {
-        let session = Record::last_of_pr(conn, key, Kind::Fix)?
-            .ok_or_else(|| Error::Refused("it has no fix session".into()))?;
-        self.hears.reopen(&session, text)
     }
 
     fn unresolved(conn: &Db, key: &str) -> BTreeMap<String, i64> {

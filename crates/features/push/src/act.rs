@@ -7,6 +7,7 @@ use std::path::Path;
 
 use prw_core::log;
 use prw_pr::engine::Ctx;
+use prw_pr::lane::DirectCtx;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
 use prw_store::check::Round;
@@ -75,7 +76,7 @@ impl Act<'_> {
         let hears = parts.hears(state_dir);
         let settle = SettleWord { hears: &hears };
         for key in PullRequest::free_keys(ctx)? {
-            settle.resend(ctx.conn, &key);
+            settle.resend_in(&DirectCtx::on(ctx), &key);
         }
         Ok(())
     }
@@ -154,7 +155,7 @@ impl Act<'_> {
         let due = keep::Replies::on(ctx.conn).keys_due()?;
         Self::on_each(ctx, state_dir, repos, due, |ctx, repo, key| {
             if post.due(ctx, repo, key) > 0 {
-                settle.after_replies(ctx.conn, key);
+                settle.after_replies_in(&DirectCtx::on(ctx), key);
             }
         });
         Ok(())

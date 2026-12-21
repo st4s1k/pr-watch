@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR's session hears its word to settle threads from one piece of code
+
+- **Changed** Nothing changes for you. The word a PR's session hears after a push, after late replies and after a prompt now comes from one piece of code, with about 40 lines less.
+
 ### Rebase now says why it pushed nothing
 
 - **Fixed** Rebase now and Rebase all behind say why they pushed nothing. The PR may already be on its base. Or its base moved during the rebase, or the rebase could not find where the branch started. Before, each of these said that someone pushed meanwhile, which is true only when someone else pushed to the branch.

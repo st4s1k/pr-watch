@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 
 use prw_core::session::Kind;
+use prw_pr::lane::DirectCtx;
 use prw_pr::picture::{Picture, Thread};
 use prw_pr::pr::Pr;
 use prw_sessions::record::Record;
@@ -89,19 +90,20 @@ fn closed(name: &str, resolved: &[&str]) -> World {
     world
 }
 
-fn word(world: &World, heard: &Heard) {
+fn word(world: &mut World, heard: &Heard) {
     word_at(world, heard, "pushed");
 }
 
-fn word_at(world: &World, heard: &Heard, head: &str) {
-    SettleWord { hears: heard }.after_push(&world.conn, KEY, head, &[]);
+fn word_at(world: &mut World, heard: &Heard, head: &str) {
+    let mut ctx = world.ctx(crate::pushworld::NOW);
+    SettleWord { hears: heard }.after_push_in(&DirectCtx::on(&mut ctx), KEY, head, &[]);
 }
 
 #[test]
 fn a_closed_fix_session_is_reopened_once_with_the_threads_to_resolve() {
-    let world = closed("settle-reopen", &[]);
+    let mut world = closed("settle-reopen", &[]);
     let heard = Heard::default();
-    word(&world, &heard);
+    word(&mut world, &heard);
 
     let reopened = heard.reopened.borrow();
     assert_eq!(reopened.len(), 1);
@@ -115,36 +117,36 @@ fn a_closed_fix_session_is_reopened_once_with_the_threads_to_resolve() {
 
 #[test]
 fn the_same_push_told_twice_reopens_nothing_the_second_time() {
-    let world = closed("settle-twice", &[]);
+    let mut world = closed("settle-twice", &[]);
     let heard = Heard::default();
-    word(&world, &heard);
-    word(&world, &heard);
+    word(&mut world, &heard);
+    word(&mut world, &heard);
 
     assert_eq!(heard.reopened.borrow().len(), 1);
 }
 
 #[test]
 fn a_resolved_thread_is_not_named_and_none_left_reopens_nothing() {
-    let one = closed("settle-one-resolved", &["thread-one"]);
+    let mut one = closed("settle-one-resolved", &["thread-one"]);
     let heard = Heard::default();
-    word(&one, &heard);
+    word(&mut one, &heard);
     let text = heard.reopened.borrow()[0].1.clone();
     assert!(
         !text.contains("thread-one") && text.contains("thread-two"),
         "{text}"
     );
 
-    let all = closed("settle-all-resolved", &["thread-one", "thread-two"]);
+    let mut all = closed("settle-all-resolved", &["thread-one", "thread-two"]);
     let heard = Heard::default();
-    word(&all, &heard);
+    word(&mut all, &heard);
     assert!(heard.reopened.borrow().is_empty());
 }
 
 #[test]
 fn a_live_holder_is_told_and_nothing_is_reopened() {
-    let world = pushed("settle-live", &[]);
+    let mut world = pushed("settle-live", &[]);
     let heard = Heard::default();
-    word(&world, &heard);
+    word(&mut world, &heard);
 
     assert_eq!(heard.told.borrow().len(), 1);
     assert!(heard.reopened.borrow().is_empty());
@@ -152,24 +154,24 @@ fn a_live_holder_is_told_and_nothing_is_reopened() {
 
 #[test]
 fn a_posted_reply_to_a_conversation_comment_reopens_nothing() {
-    let world = closed("settle-comment", &["thread-one", "thread-two"]);
+    let mut world = closed("settle-comment", &["thread-one", "thread-two"]);
     post(&world, "a-comment");
     let heard = Heard::default();
-    word(&world, &heard);
+    word(&mut world, &heard);
 
     assert!(heard.reopened.borrow().is_empty());
 }
 
 #[test]
 fn a_later_push_reopens_only_for_a_reply_not_yet_named() {
-    let world = closed("settle-later", &[]);
+    let mut world = closed("settle-later", &[]);
     let heard = Heard::default();
-    word(&world, &heard);
-    word_at(&world, &heard, "a-later-head");
+    word(&mut world, &heard);
+    word_at(&mut world, &heard, "a-later-head");
     assert_eq!(heard.reopened.borrow().len(), 1);
 
     post(&world, "thread-two");
-    word_at(&world, &heard, "a-third-head");
+    word_at(&mut world, &heard, "a-third-head");
     let reopened = heard.reopened.borrow();
     assert_eq!(reopened.len(), 2);
     let text = &reopened[1].1;
@@ -181,15 +183,15 @@ fn a_later_push_reopens_only_for_a_reply_not_yet_named() {
 
 #[test]
 fn a_word_to_a_session_at_a_prompt_is_kept_and_told_once_after_the_prompt() {
-    let world = pushed("settle-prompt", &[]);
+    let mut world = pushed("settle-prompt", &[]);
     let heard = Heard::default();
     heard.holds.set(true);
-    word(&world, &heard);
+    word(&mut world, &heard);
     let held = heard.told.borrow().len();
     heard.holds.set(false);
 
-    SettleWord { hears: &heard }.resend(&world.conn, KEY);
-    SettleWord { hears: &heard }.resend(&world.conn, KEY);
+    resend(&mut world, &heard);
+    resend(&mut world, &heard);
 
     assert_eq!(held, 0);
     assert_eq!(heard.told.borrow().len(), 1);
@@ -197,10 +199,10 @@ fn a_word_to_a_session_at_a_prompt_is_kept_and_told_once_after_the_prompt() {
 
 #[test]
 fn a_reopen_that_finds_the_session_runs_already_unclaims_its_threads() {
-    let world = closed("settle-runs-already", &[]);
+    let mut world = closed("settle-runs-already", &[]);
     let heard = Heard::default();
     heard.runs_already.set(true);
-    word(&world, &heard);
+    word(&mut world, &heard);
     assert!(heard.reopened.borrow().is_empty());
     assert!(keep::Keep::on(&world.conn)
         .note_get(TOLD, &format!("{KEY}/thread-one"))
@@ -208,7 +210,7 @@ fn a_reopen_that_finds_the_session_runs_already_unclaims_its_threads() {
         .is_none());
 
     heard.runs_already.set(false);
-    word(&world, &heard);
+    word(&mut world, &heard);
     let reopened = heard.reopened.borrow();
     assert_eq!(reopened.len(), 1);
     assert!(reopened[0].1.contains("thread-one"));
@@ -238,12 +240,7 @@ fn after_push_in_with_no_fix_session_leaves_threads_unclaimed() {
     let heard = Heard::default();
     {
         let mut ctx = world.ctx(crate::pushworld::NOW);
-        SettleWord { hears: &heard }.after_push_in(
-            &prw_pr::lane::DirectCtx::on(&mut ctx),
-            KEY,
-            "pushed",
-            &[],
-        );
+        SettleWord { hears: &heard }.after_push_in(&DirectCtx::on(&mut ctx), KEY, "pushed", &[]);
     }
     assert!(heard.reopened.borrow().is_empty());
     assert!(keep::Keep::on(&world.conn)
@@ -259,12 +256,7 @@ fn after_push_in_with_no_fix_session_leaves_threads_unclaimed() {
     world.end("fix-1");
     {
         let mut ctx = world.ctx(crate::pushworld::NOW);
-        SettleWord { hears: &heard }.after_push_in(
-            &prw_pr::lane::DirectCtx::on(&mut ctx),
-            KEY,
-            "pushed",
-            &[],
-        );
+        SettleWord { hears: &heard }.after_push_in(&DirectCtx::on(&mut ctx), KEY, "pushed", &[]);
     }
     let reopened = heard.reopened.borrow();
     assert_eq!(reopened.len(), 1);
@@ -273,11 +265,13 @@ fn after_push_in_with_no_fix_session_leaves_threads_unclaimed() {
 }
 
 fn late(world: &mut World, heard: &Heard) {
-    SettleWord { hears: heard }.after_replies(&world.conn, KEY);
+    let mut ctx = world.ctx(crate::pushworld::NOW);
+    SettleWord { hears: heard }.after_replies_in(&DirectCtx::on(&mut ctx), KEY);
 }
 
 fn resend(world: &mut World, heard: &Heard) {
-    SettleWord { hears: heard }.resend(&world.conn, KEY);
+    let mut ctx = world.ctx(crate::pushworld::NOW);
+    SettleWord { hears: heard }.resend_in(&DirectCtx::on(&mut ctx), KEY);
 }
 
 #[test]

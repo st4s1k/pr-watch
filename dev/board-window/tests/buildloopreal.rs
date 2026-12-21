@@ -3,7 +3,7 @@ use prw_dev::cmds::queuedir;
 use prw_dev::loops::build::git::Git as _;
 use prw_dev::loops::build::queue::BuildQueue as _;
 use prw_dev::loops::build::sessions::Sessions as _;
-use prw_dev::loops::build::ship::BuildShip as _;
+use prw_dev::loops::build::ship::{BuildShip as _, ParkedBuilds as _};
 use prw_dev::loops::buildworld::Real;
 use prw_dev::loops::cmd::LoopCmd;
 use prw_dev::loops::passworld::LoopEnd;
@@ -888,6 +888,45 @@ fn real_replay_replays_a_commit_without_double_borrowing_ship() {
         git(&w.clone, &["log", "-1", "--format=%s", &replayed]),
         "Second"
     );
+}
+
+#[test]
+fn a_kept_build_replays_only_its_own_commits_onto_main() {
+    let w = ready("kept-fork");
+    let mut ship = Ship::on(queue_of(&w.clone), Lane::of("", "", "", ""));
+    ship.work = w.clone.parent().unwrap().to_path_buf();
+    ship.lane.dev = w.clone.file_name().unwrap().to_string_lossy().into_owned();
+    ship.loud = false;
+    let real = Real::on(ship, stand_in(&w.tmp, "wait"));
+    let main = git(&w.clone, &["rev-parse", "origin/main"]);
+    fs::write(w.clone.join("parked.txt"), "a\n").unwrap();
+    git(&w.clone, &["add", "parked.txt"]);
+    git(&w.clone, &["commit", "-q", "-m", "A."]);
+    let parked = git(&w.clone, &["rev-parse", "HEAD"]);
+    fs::write(w.clone.join("kept.txt"), "b\n").unwrap();
+    git(&w.clone, &["add", "kept.txt"]);
+    git(&w.clone, &["commit", "-q", "-m", "B."]);
+    let built = git(&w.clone, &["rev-parse", "HEAD"]);
+    real.keep_build("B.", &built, &parked);
+    let kept = real.parked_build("B.").unwrap();
+    let moved = real.replay(&kept, &main, &real.parked_from(&kept)).sha();
+    assert_ne!(moved, "");
+    assert_eq!(
+        git(
+            &w.clone,
+            &["log", "--format=%s", &format!("{main}..{moved}")]
+        ),
+        "B."
+    );
+    let under = Command::new("git")
+        .args(["-C", &w.clone.to_string_lossy()])
+        .args(["merge-base", "--is-ancestor", &parked, &moved])
+        .status()
+        .unwrap();
+    assert!(!under.success(), "A's parked commit ships inside B");
+    real.drop_parked("B.");
+    assert_eq!(real.parked_build("B."), None);
+    assert_eq!(real.parked_from(&kept), "");
 }
 
 #[test]

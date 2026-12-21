@@ -3,7 +3,7 @@ use super::build::cloud::BuildCloud;
 use super::build::git::Git;
 use super::build::queue::BuildQueue;
 use super::build::sessions::Sessions;
-use super::build::ship::BuildShip;
+use super::build::ship::{BuildShip, ParkedBuilds};
 use super::lanequeue::LaneQueue;
 use super::pass::Pass;
 use super::passworld::PassWorld;
@@ -22,6 +22,7 @@ use crate::queue::joined::Joined;
 use crate::queue::pairs::Pairs;
 use crate::queue::partfiles::PartFiles;
 use crate::queue::ran::Ran;
+use crate::queue::text::slug_of;
 use crate::reader::cloudcompare::Compare;
 use crate::reader::doctors::LANES;
 use crate::reader::hang;
@@ -640,13 +641,40 @@ impl BuildShip for Real {
             fs::remove_file(mark).is_ok()
         };
     }
+}
 
+impl ParkedBuilds for Real {
     fn parked_build(&self, title: &str) -> Option<String> {
         self.ship.borrow().parked_build(title)
     }
 
     fn drop_parked(&self, title: &str) {
+        let kept = self.out(&[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("refs/parked/{}", slug_of(title)),
+        ]);
+        if !kept.is_empty() {
+            self.out(&["update-ref", "-d", &format!("refs/parked-from/{kept}")]);
+        }
         self.ship.borrow().drop_parked_ref(title);
+    }
+
+    fn keep_build(&self, title: &str, sha: &str, from: &str) {
+        self.ship.borrow().keep_parked_ref(title, sha);
+        if !from.is_empty() {
+            self.out(&["update-ref", &format!("refs/parked-from/{sha}"), from]);
+        }
+    }
+
+    fn parked_from(&self, sha: &str) -> String {
+        self.out(&[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("refs/parked-from/{sha}^{{commit}}"),
+        ])
     }
 }
 

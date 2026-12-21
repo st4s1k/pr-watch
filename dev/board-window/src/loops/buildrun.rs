@@ -246,6 +246,36 @@ impl<'a> Run<'a> {
         true
     }
 
+    fn rebase_waits(
+        &mut self,
+        built: &str,
+        item: &str,
+        text: &str,
+        same: bool,
+        shipped: String,
+    ) -> bool {
+        if same {
+            self.drop_next(
+                built,
+                item,
+                text,
+                "its rebase session cannot start now, built again",
+            );
+            self.base = shipped;
+            self.start.clear();
+            return true;
+        }
+        self.ship.keep_build(item, built, &self.base);
+        self.pass.say(&format!(
+            "  the rebase session of {} for \"{item}\" cannot start now: kept for the next pass",
+            short(built)
+        ));
+        self.built.again();
+        self.base.clear();
+        self.keep_item.clear();
+        true
+    }
+
     pub fn ship_ready(&mut self, built: &str, item: &str, text: &str, lifted: bool) -> bool {
         let before = self.base.clone();
         let (same, parks) = (
@@ -287,7 +317,12 @@ impl<'a> Run<'a> {
         let mut sha = built.to_string();
         let shipped = self.ship.last_shipped();
         if !self.base.is_empty() && shipped != self.base {
-            let moved = self.git.replay(&sha, &shipped, &self.base.clone()).sha();
+            let moved = match self.git.replay(&sha, &shipped, &self.base.clone()) {
+                Replayed::WaitsForSource => {
+                    return self.rebase_waits(built, item, text, same, shipped);
+                }
+                answer => answer.sha(),
+            };
             if moved.is_empty() && same {
                 self.drop_next(
                     built,
@@ -530,7 +565,8 @@ impl<'a> Run<'a> {
         }
         self.git.keep();
         self.git.dev_tree();
-        let moved = match self.git.replay(&parked, from, "") {
+        let fork = self.ship.parked_from(&parked);
+        let moved = match self.git.replay(&parked, from, &fork) {
             Replayed::On(moved) => moved,
             Replayed::WaitsForSource => {
                 self.built.again();

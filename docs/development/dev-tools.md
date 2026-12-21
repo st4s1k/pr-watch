@@ -320,7 +320,7 @@ not bring it back early.
 headless session builds and commits the first item and ends with `READY <sha>`. What an earlier build left uncommitted
 goes on a branch `stopped/dev-<time>` (found 2026-10-09: an earlier build's leftovers stop the next one). The
 runner (no tokens) then checks the item and pushes it; each failed check gets one fix session, then the item
-parks and the queue goes on. An unparked item (the tools runner too) resumes from `refs/parked/<slug>`, or builds again from its plan if it no longer rebases onto main. A release waits for the full suite.
+parks and the queue goes on. An unparked item (the tools runner too) resumes from `refs/parked/<slug>`, or builds again from its plan if it no longer rebases onto main. A built item whose rebase onto the fixed item before cannot start now (no source has room, a pause, a stop) is not parked: its build is kept there too, for the next pass, with the commit it was built on (`refs/parked-from/<sha>`), so only its own commits are replayed onto main. A release waits for the full suite.
 - Cross-lane merge-train (`board-window/src/ship/train.rs`). Ready commits from `app`, `bugs`, `refactor`, `testfix`,
   and `tools` join `state/train/`. One leader waits up to 2 minutes or 6 commits, stacks them in `work/train`, and runs
   one check on the tip. On green, it pushes once to `main` and marks all items done. On red, it bisects the stack to

@@ -1,21 +1,17 @@
 use egui::epaint::Shape;
-use egui::{vec2, Context, FontDefinitions, FontFamily, Pos2, Rect, RichText};
+use egui::{vec2, Context, Pos2, Rect, RichText};
 use egui_kittest::kittest::Queryable;
 use prw_ui::collision;
 use prw_ui::density::Density;
 use prw_ui::splitrow::SplitRow;
-use prw_ui::theme::{self, SEMIBOLD, SPRING_NIGHT};
+use prw_ui::theme::{self, SPRING_NIGHT};
 use prw_ui::widgets;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 fn set_up(ctx: &Context) {
     theme::install(ctx, &SPRING_NIGHT);
-    let mut defs = FontDefinitions::default();
-    let regular = defs.families[&FontFamily::Proportional].clone();
-    defs.families
-        .insert(FontFamily::Name(SEMIBOLD.into()), regular);
-    ctx.set_fonts(defs);
+    prw_ui::kit_harness::semibold_as_regular(ctx);
     egui_extras::install_image_loaders(ctx);
     collision::watch(ctx);
 }

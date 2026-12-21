@@ -194,23 +194,18 @@ fn render_on_panel(
     palette: &'static Palette,
     mut draw: impl FnMut(&mut egui::Ui) + 'static,
 ) -> Vec<Shape> {
-    let mut harness = prw_ui::kit_harness::builder(palette, |ctx| {
-        let mut defs = egui::FontDefinitions::default();
-        let regular = defs.families[&egui::FontFamily::Proportional].clone();
-        defs.families
-            .insert(egui::FontFamily::Name(theme::SEMIBOLD.into()), regular);
-        ctx.set_fonts(defs);
-    })
-    .with_size(vec2(260.0, 90.0))
-    .build_ui(move |ui| {
-        let t = theme::tokens(ui.ctx());
-        Frame::new()
-            .fill(t.panel)
-            .inner_margin(12.0)
-            .show(ui, |ui| {
-                draw(ui);
+    let mut harness =
+        prw_ui::kit_harness::builder(palette, prw_ui::kit_harness::semibold_as_regular)
+            .with_size(vec2(260.0, 90.0))
+            .build_ui(move |ui| {
+                let t = theme::tokens(ui.ctx());
+                Frame::new()
+                    .fill(t.panel)
+                    .inner_margin(12.0)
+                    .show(ui, |ui| {
+                        draw(ui);
+                    });
             });
-    });
     harness.run_steps(2);
     let mut shapes = Vec::new();
     for clipped in &harness.output().shapes {

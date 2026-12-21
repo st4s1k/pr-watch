@@ -752,37 +752,6 @@ mod panel {
         })
     }
 
-    fn panel_words_ink(
-        harness: &Harness<'static>,
-        words: &str,
-        within: egui::Rect,
-    ) -> Option<egui::Color32> {
-        fn walk(shape: &egui::Shape, words: &str, within: egui::Rect) -> Option<egui::Color32> {
-            match shape {
-                egui::Shape::Vec(items) => items.iter().find_map(|item| walk(item, words, within)),
-                egui::Shape::Text(text)
-                    if text.galley.text() == words
-                        && within.contains(text.pos + text.galley.size() * 0.5) =>
-                {
-                    let section = text.galley.job.sections.first()?;
-                    Some(text.override_text_color.unwrap_or_else(|| {
-                        if section.format.color == egui::Color32::PLACEHOLDER {
-                            text.fallback_color
-                        } else {
-                            section.format.color
-                        }
-                    }))
-                }
-                _ => None,
-            }
-        }
-        harness
-            .output()
-            .shapes
-            .iter()
-            .find_map(|clipped| walk(&clipped.shape, words, within))
-    }
-
     #[test]
     fn check_now_in_panel_uses_main_button_in_every_theme() {
         for scheme in prw_ui::themes::Scheme::ALL {
@@ -801,7 +770,7 @@ mod panel {
                 scheme.name
             );
             assert_eq!(
-                panel_words_ink(&panel.harness, "Check now", rect),
+                crate::common::words_ink_in(&panel.harness, "Check now", rect),
                 Some(t.main_ink),
                 "{}",
                 scheme.name
@@ -838,7 +807,7 @@ mod panel {
                 scheme.name
             );
             assert_eq!(
-                panel_words_ink(&disabled, "Check now", disabled_rect),
+                crate::common::words_ink_in(&disabled, "Check now", disabled_rect),
                 Some(t.faint),
                 "{} disabled",
                 scheme.name
@@ -860,7 +829,7 @@ mod panel {
             "Quit PR Watch must have a framed box at rest"
         );
         assert_ne!(
-            panel_words_ink(&panel.harness, "Quit PR Watch", rect),
+            crate::common::words_ink_in(&panel.harness, "Quit PR Watch", rect),
             Some(t.muted),
             "Quit PR Watch ink must not be muted"
         );

@@ -1,19 +1,15 @@
-use egui::{vec2, Context, FontDefinitions, FontFamily, Ui};
+use egui::{vec2, Context, Ui};
 use prw_ui::kit::{
     Catalog, CatalogError, Fixture, Part, PartKind, PartState, PartStates, StateEntry,
 };
-use prw_ui::theme::{self, SEMIBOLD, SPRING_NIGHT};
+use prw_ui::theme::{self, SPRING_NIGHT};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
 fn set_up(ctx: &Context) {
     theme::install(ctx, &SPRING_NIGHT);
-    let mut defs = FontDefinitions::default();
-    let regular = defs.families[&FontFamily::Proportional].clone();
-    defs.families
-        .insert(FontFamily::Name(SEMIBOLD.into()), regular);
-    ctx.set_fonts(defs);
+    prw_ui::kit_harness::semibold_as_regular(ctx);
     egui_extras::install_image_loaders(ctx);
 }
 
@@ -275,6 +271,7 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "splitrow.rs::text_w",
     "splitrow.rs::wrap",
     "kit_harness.rs::builder",
+    "kit_harness.rs::semibold_as_regular",
     "whole.rs::of",
     "whole.rs::unsigned",
     "whole.rs::count",

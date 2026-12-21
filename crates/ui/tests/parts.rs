@@ -1,4 +1,4 @@
-use egui::{vec2, Color32, FontFamily};
+use egui::{vec2, Color32};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use num_traits::ToPrimitive;
@@ -250,14 +250,6 @@ fn a_long_logs_area_has_the_given_height() {
     );
 }
 
-fn set_up_semibold(ctx: &egui::Context) {
-    let mut defs = egui::FontDefinitions::default();
-    let regular = defs.families[&FontFamily::Proportional].clone();
-    defs.families
-        .insert(FontFamily::Name(prw_ui::theme::SEMIBOLD.into()), regular);
-    ctx.set_fonts(defs);
-}
-
 #[test]
 fn pill_adds_vertical_padding() {
     let heights = Rc::new(std::cell::Cell::new((0.0_f32, 0.0_f32)));
@@ -265,7 +257,7 @@ fn pill_adds_vertical_padding() {
     let mut h = Harness::builder()
         .with_size(vec2(200.0, 60.0))
         .build_ui(move |ui| {
-            set_up_semibold(ui.ctx());
+            prw_ui::kit_harness::semibold_as_regular(ui.ctx());
             let text_h = ui
                 .painter()
                 .layout_no_wrap("Ready to approve".into(), semibold(SMALL), Color32::WHITE)
@@ -290,7 +282,7 @@ fn sidebar_badges_leave_breathing_room_and_fit_multi_digit_counts() {
     let mut h = Harness::builder()
         .with_size(vec2(200.0, 60.0))
         .build_ui(|ui| {
-            set_up_semibold(ui.ctx());
+            prw_ui::kit_harness::semibold_as_regular(ui.ctx());
             let icon_box =
                 egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::splat(TOOL_BUTTON));
             let label_left = StripeButton::label_left(icon_box);

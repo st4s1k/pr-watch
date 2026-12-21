@@ -1,19 +1,13 @@
-use egui::{
-    vec2, Area, Context, FontDefinitions, FontFamily, Id, Order, Pos2, Rect, ScrollArea, Sense,
-};
+use egui::{vec2, Area, Context, Id, Order, Pos2, Rect, ScrollArea, Sense};
 use prw_ui::collision::{self, Collision};
 use prw_ui::icons::Icon;
 use prw_ui::stripebutton::{StripeButton, StripeColours};
 use prw_ui::tabs::TabMark;
-use prw_ui::theme::{self, Tone, SEMIBOLD, SPRING_NIGHT};
+use prw_ui::theme::{self, Tone, SPRING_NIGHT};
 
 fn set_up(ctx: &Context) {
     theme::install(ctx, &SPRING_NIGHT);
-    let mut defs = FontDefinitions::default();
-    let regular = defs.families[&FontFamily::Proportional].clone();
-    defs.families
-        .insert(FontFamily::Name(SEMIBOLD.into()), regular);
-    ctx.set_fonts(defs);
+    prw_ui::kit_harness::semibold_as_regular(ctx);
     egui_extras::install_image_loaders(ctx);
     collision::watch(ctx);
 }

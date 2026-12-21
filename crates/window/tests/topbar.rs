@@ -798,37 +798,6 @@ fn interval_arrow_uses_on_chrome_ink() {
     }
 }
 
-fn words_ink_in(
-    harness: &Harness<'static, App>,
-    words: &str,
-    within: egui::Rect,
-) -> Option<egui::Color32> {
-    fn walk(shape: &egui::Shape, words: &str, within: egui::Rect) -> Option<egui::Color32> {
-        match shape {
-            egui::Shape::Vec(items) => items.iter().find_map(|item| walk(item, words, within)),
-            egui::Shape::Text(text)
-                if text.galley.text() == words
-                    && within.contains(text.pos + text.galley.size() * 0.5) =>
-            {
-                let section = text.galley.job.sections.first()?;
-                Some(text.override_text_color.unwrap_or_else(|| {
-                    if section.format.color == egui::Color32::PLACEHOLDER {
-                        text.fallback_color
-                    } else {
-                        section.format.color
-                    }
-                }))
-            }
-            _ => None,
-        }
-    }
-    harness
-        .output()
-        .shapes
-        .iter()
-        .find_map(|clipped| walk(&clipped.shape, words, within))
-}
-
 #[test]
 fn check_now_uses_main_button_in_top_bar_and_steps_popup_across_themes() {
     for scheme in Scheme::ALL {
@@ -842,7 +811,7 @@ fn check_now_uses_main_button_in_top_bar_and_steps_popup_across_themes() {
             scheme.name
         );
         assert_eq!(
-            words_ink_in(&harness, "Check now", rect),
+            crate::common::words_ink_in(&harness, "Check now", rect),
             Some(t.main_ink),
             "{}",
             scheme.name
@@ -866,7 +835,7 @@ fn check_now_uses_main_button_in_top_bar_and_steps_popup_across_themes() {
             scheme.name
         );
         assert_eq!(
-            words_ink_in(&harness, "Check now", popup_rect),
+            crate::common::words_ink_in(&harness, "Check now", popup_rect),
             Some(t.main_ink),
             "{} popup",
             scheme.name
@@ -884,7 +853,7 @@ fn check_now_uses_main_button_in_top_bar_and_steps_popup_across_themes() {
             scheme.name
         );
         assert_eq!(
-            words_ink_in(&harness, "Check now", disabled_rect),
+            crate::common::words_ink_in(&harness, "Check now", disabled_rect),
             Some(t.faint),
             "{} disabled",
             scheme.name

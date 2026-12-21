@@ -1,5 +1,5 @@
-use crate::theme::{self, Palette};
-use egui::{Context, Theme};
+use crate::theme::{self, Palette, SEMIBOLD};
+use egui::{Context, FontDefinitions, FontFamily, Theme};
 use egui_kittest::{Harness, HarnessBuilder};
 
 pub struct KitHarness;
@@ -28,4 +28,12 @@ pub fn builder<State>(
     setup: impl FnOnce(&Context) + 'static,
 ) -> HarnessBuilder<State> {
     KitHarness::builder(palette, setup)
+}
+
+pub fn semibold_as_regular(ctx: &Context) {
+    let mut defs = FontDefinitions::default();
+    let regular = defs.families[&FontFamily::Proportional].clone();
+    defs.families
+        .insert(FontFamily::Name(SEMIBOLD.into()), regular);
+    ctx.set_fonts(defs);
 }

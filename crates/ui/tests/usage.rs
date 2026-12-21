@@ -1,7 +1,7 @@
 use egui::epaint::Shape;
-use egui::{vec2, Context, FontDefinitions, FontFamily, Rect};
+use egui::{vec2, Context, Rect};
 use egui_kittest::kittest::Queryable;
-use prw_ui::theme::{install, Tone, SEMIBOLD, SPRING_NIGHT};
+use prw_ui::theme::{install, Tone, SPRING_NIGHT};
 use prw_ui::usage::{figures, Figure, FigurePill};
 use prw_ui::weekchart::{AxisTag, RunOut, SpendBand, WeekChart, WeekPlot, WindowLimit};
 use std::cell::{Cell, RefCell};
@@ -9,11 +9,7 @@ use std::rc::Rc;
 
 fn set_up(ctx: &Context) {
     install(ctx, &SPRING_NIGHT);
-    let mut defs = FontDefinitions::default();
-    let regular = defs.families[&FontFamily::Proportional].clone();
-    defs.families
-        .insert(FontFamily::Name(SEMIBOLD.into()), regular);
-    ctx.set_fonts(defs);
+    prw_ui::kit_harness::semibold_as_regular(ctx);
     egui_extras::install_image_loaders(ctx);
 }
 
@@ -153,45 +149,40 @@ fn week_plot_draws_series_and_reports_hover() {
 fn week_plot_restores_the_prior_text_color_override() {
     let after = Rc::new(Cell::new(None));
     let after_out = Rc::clone(&after);
-    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, |ctx| {
-        let mut defs = FontDefinitions::default();
-        let regular = defs.families[&FontFamily::Proportional].clone();
-        defs.families
-            .insert(FontFamily::Name(SEMIBOLD.into()), regular);
-        ctx.set_fonts(defs);
-    })
-    .with_size(vec2(640.0, 260.0))
-    .build_ui(move |ui| {
-        assert_eq!(ui.visuals().override_text_color, Some(SPRING_NIGHT.text));
-        let plot = WeekPlot {
-            id: "week-restore",
-            top: 104.0,
-            week_colour: SPRING_NIGHT.amber,
-            day_marks: vec![],
-            lit_day: None,
-            staircase: vec![],
-            daily_ladder: vec![],
-            week_line: vec![],
-            quiet_from: None,
-            pause_line: vec![],
-            go_on_line: vec![],
-            spend: None,
-            ring: None,
-            extra: vec![],
-            extra_label: None,
-            allowed: None,
-            prwatch: vec![],
-            builds: vec![],
-            used: vec![[0.0, 0.0], [20.0, 24.0]],
-            ahead: vec![],
-            run_out: None,
-            five_h_limit: None,
-            lit_line: None,
-            tags: vec![],
-        };
-        let _ = WeekChart::show(ui, &plot);
-        after_out.set(ui.visuals().override_text_color);
-    });
+    let mut h =
+        prw_ui::kit_harness::builder(&SPRING_NIGHT, prw_ui::kit_harness::semibold_as_regular)
+            .with_size(vec2(640.0, 260.0))
+            .build_ui(move |ui| {
+                assert_eq!(ui.visuals().override_text_color, Some(SPRING_NIGHT.text));
+                let plot = WeekPlot {
+                    id: "week-restore",
+                    top: 104.0,
+                    week_colour: SPRING_NIGHT.amber,
+                    day_marks: vec![],
+                    lit_day: None,
+                    staircase: vec![],
+                    daily_ladder: vec![],
+                    week_line: vec![],
+                    quiet_from: None,
+                    pause_line: vec![],
+                    go_on_line: vec![],
+                    spend: None,
+                    ring: None,
+                    extra: vec![],
+                    extra_label: None,
+                    allowed: None,
+                    prwatch: vec![],
+                    builds: vec![],
+                    used: vec![[0.0, 0.0], [20.0, 24.0]],
+                    ahead: vec![],
+                    run_out: None,
+                    five_h_limit: None,
+                    lit_line: None,
+                    tags: vec![],
+                };
+                let _ = WeekChart::show(ui, &plot);
+                after_out.set(ui.visuals().override_text_color);
+            });
     h.run_steps(2);
     assert_eq!(
         after.get(),

@@ -1,6 +1,6 @@
 use egui::epaint::Shape;
-use egui::{vec2, Context, FontDefinitions, FontFamily, Rect};
-use prw_ui::theme::{self, SEMIBOLD, SPRING_NIGHT};
+use egui::{vec2, Context, Rect};
+use prw_ui::theme::{self, SPRING_NIGHT};
 use prw_ui::widgets::{fold_header, story_header, FoldNote};
 use std::sync::{Arc, Mutex};
 
@@ -9,11 +9,7 @@ const LINK: &str = "API-7 link";
 
 fn set_up(ctx: &Context) {
     theme::install(ctx, &SPRING_NIGHT);
-    let mut defs = FontDefinitions::default();
-    let regular = defs.families[&FontFamily::Proportional].clone();
-    defs.families
-        .insert(FontFamily::Name(SEMIBOLD.into()), regular);
-    ctx.set_fonts(defs);
+    prw_ui::kit_harness::semibold_as_regular(ctx);
 }
 
 struct Painted {

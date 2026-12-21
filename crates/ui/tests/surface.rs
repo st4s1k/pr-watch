@@ -1,18 +1,14 @@
 use egui::accesskit::Role;
-use egui::{vec2, Context, FontDefinitions, FontFamily, Key};
+use egui::{vec2, Context, Key};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_ui::surface::{FieldKind, Held, Look, Node, Place};
 use prw_ui::surfaceview::{SurfaceGo, SurfaceView};
-use prw_ui::theme::{self, SEMIBOLD, SPRING_NIGHT};
+use prw_ui::theme::{self, SPRING_NIGHT};
 
 fn set_up(ctx: &Context) {
     theme::install(ctx, &SPRING_NIGHT);
-    let mut defs = FontDefinitions::default();
-    let regular = defs.families[&FontFamily::Proportional].clone();
-    defs.families
-        .insert(FontFamily::Name(SEMIBOLD.into()), regular);
-    ctx.set_fonts(defs);
+    prw_ui::kit_harness::semibold_as_regular(ctx);
     egui_extras::install_image_loaders(ctx);
 }
 

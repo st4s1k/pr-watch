@@ -598,14 +598,41 @@ fn real_from_log(matched: &[&LogBuild], unit: Option<f64>) -> Option<RealCost> {
     None
 }
 
+struct Ledger<'a> {
+    built: &'a [Built],
+    built_named: Named,
+    logged: Vec<(&'a str, LogBuild)>,
+    log_named: Named,
+}
+
+impl<'a> Ledger<'a> {
+    fn of(prices: &Prices<'a>) -> Ledger<'a> {
+        let logged: Vec<(&str, LogBuild)> = prices
+            .log
+            .iter()
+            .filter_map(|l| parse_log_line(l))
+            .collect();
+        Ledger {
+            built: prices.built,
+            built_named: Named::of(prices.built.iter().map(|b| b.ready.as_str())),
+            log_named: Named::of(logged.iter().map(|(ready, _)| *ready)),
+            logged,
+        }
+    }
+
+    fn built(&self, row: &DoneRow) -> Vec<&'a Built> {
+        let found = self.built_named.find(&row.sha, &row.title);
+        found.into_iter().map(|at| &self.built[at]).collect()
+    }
+
+    fn log(&self, row: &DoneRow) -> Vec<&LogBuild> {
+        let found = self.log_named.find(&row.sha, &row.title);
+        found.into_iter().map(|at| &self.logged[at].1).collect()
+    }
+}
+
 pub fn price(lanes: &mut [(&'static str, LaneDone)], prices: &Prices, now: Timestamp) {
-    let logged: Vec<(&str, LogBuild)> = prices
-        .log
-        .iter()
-        .filter_map(|l| parse_log_line(l))
-        .collect();
-    let log_named = Named::of(logged.iter().map(|(ready, _)| *ready));
-    let built_named = Named::of(prices.built.iter().map(|b| b.ready.as_str()));
+    let ledger = Ledger::of(prices);
     for (lane_key, done) in lanes.iter_mut() {
         let Ok(rows) = done else { continue };
         let on = PriceOn {
@@ -620,16 +647,8 @@ pub fn price(lanes: &mut [(&'static str, LaneDone)], prices: &Prices, now: Times
             log: prices.log,
         };
         for row in rows.iter_mut() {
-            let matched_built: Vec<&Built> = built_named
-                .find(&row.sha, &row.title)
-                .into_iter()
-                .map(|at| &prices.built[at])
-                .collect();
-            let matched_log: Vec<&LogBuild> = log_named
-                .find(&row.sha, &row.title)
-                .into_iter()
-                .map(|at| &logged[at].1)
-                .collect();
+            let matched_built = ledger.built(row);
+            let matched_log = ledger.log(row);
             let built_by = matched_built
                 .iter()
                 .rev()

@@ -22,6 +22,7 @@ use crate::cards::tests::{EnvGuard, FakeParts};
 use crate::cards::CardRoutes;
 use crate::historyroutes::HistoryRoutes;
 use crate::parts::BackendParts;
+use crate::reports::Reports;
 use crate::runtime::AppRuntime;
 use crate::updatepress::UpdatePress;
 
@@ -114,6 +115,14 @@ impl World {
             .serve_put("update", &kept.to_string())
             .unwrap();
         release
+    }
+
+    fn report(&self, source: &str, severity: &str) {
+        let report = prw_errors::Report {
+            quiet: true,
+            ..prw_errors::Report::new(source, severity, &format!("{source} failed"))
+        };
+        report.send(&self.state_dir).unwrap();
     }
 
     fn change(&self) {
@@ -283,4 +292,35 @@ fn an_icon_read_keeps_the_update_line_of_the_last_page_read() {
         ..Slices::default()
     };
     assert_eq!(page.merged(&next).update_line, Some(newer));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_errors_summary_from_the_slice_equals_the_errors_summary_from_the_database() {
+    let world = World::build("errors-summary");
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = world.runtime(&parts).await;
+    let (rt, here) = (Arc::clone(&runtime), world.clone());
+    tokio::task::spawn_blocking(move || {
+        clock::fix(NOW);
+        let sd = here.state_dir.clone();
+        here.report("loop", "warning");
+        here.report("reviews", "critical");
+        let from_db = Reports::errors_typed(&sd).unwrap().answer.summary;
+        assert_eq!(from_db.open, 2);
+        assert_eq!(from_db.worst.as_deref(), Some("critical"));
+        assert_eq!(Reports::summary_typed(&sd, None).unwrap(), from_db);
+        assert_eq!(
+            Reports::summary_typed(&sd, Some(&rt)).unwrap(),
+            from_db,
+            "no slice yet: the database"
+        );
+        SliceStore::update(&rt.slices, &Sent::read(&rt));
+        let missing = StateDir::new(sd.join("no-database-here"));
+        let from_slice = Reports::summary_typed(&missing, Some(&rt)).unwrap();
+        assert_eq!(from_slice, from_db);
+    })
+    .await
+    .unwrap();
+    world.end(runtime).await;
 }

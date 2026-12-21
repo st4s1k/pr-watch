@@ -12,6 +12,7 @@ use prw_window::accounts::Accounts;
 use prw_window::app::App;
 use prw_window::errors::{
     Acknowledge, ErrorRow, ErrorsAnswer, ErrorsAsk, ErrorsState, Filter, Reveal, Severity,
+    Summary,
 };
 use prw_window::health::{Check, Health, HealthState, Moved, Said};
 use prw_window::logs::LogName;
@@ -27,6 +28,7 @@ const WORLD: &str = include_str!("worlds/errors.json");
 
 type Errors = Result<ErrorsAnswer, String>;
 type Checks = Result<Health, String>;
+type Counted = Result<Summary, String>;
 
 fn world() -> ErrorsAnswer {
     serde_json::from_str::<ErrorsAnswer>(WORLD).expect("valid errors world fixture")
@@ -73,6 +75,7 @@ fn moved_check(id: &str) -> Moved {
 #[derive(Default)]
 struct Log {
     error_reads: usize,
+    summary_reads: usize,
     health_reads: Vec<bool>,
     acknowledged: Vec<Acknowledge>,
     revealed: Vec<Reveal>,
@@ -101,6 +104,7 @@ impl Log {
 
 struct Recorder {
     errors: Mutex<Errors>,
+    summary: Mutex<Counted>,
     health: Mutex<VecDeque<Checks>>,
     last_health: Mutex<Checks>,
     log: Arc<Mutex<Log>>,
@@ -109,8 +113,10 @@ struct Recorder {
 impl Recorder {
     fn new(errors: Errors, health: Vec<Checks>) -> (Self, Arc<Mutex<Log>>) {
         let log = Arc::new(Mutex::new(Log::default()));
+        let summary = errors.clone().map(|answer| answer.summary);
         let fake = Recorder {
             errors: Mutex::new(errors),
+            summary: Mutex::new(summary),
             health: Mutex::new(health.into()),
             last_health: Mutex::new(Ok(self::health(vec![check("gh", "green")]))),
             log: Arc::clone(&log),
@@ -129,6 +135,11 @@ impl Prw for Recorder {
     fn errors(&self) -> Receiver<Errors> {
         self.log.lock().unwrap().error_reads += 1;
         Self::answered(self.errors.lock().unwrap().clone())
+    }
+
+    fn errors_summary(&self) -> Receiver<Counted> {
+        self.log.lock().unwrap().summary_reads += 1;
+        Self::answered(self.summary.lock().unwrap().clone())
     }
 
     fn health(&self, fresh: bool) -> Receiver<Checks> {
@@ -200,6 +211,18 @@ fn errors_window(name: &str) -> (Harness<'static, App>, Arc<Mutex<Log>>) {
 
 fn shown(harness: &Harness<'static, App>) -> bool {
     harness.state().on_screen(Pane::Errors)
+}
+
+fn counted(open: usize, worst: &str) -> Summary {
+    Summary {
+        open,
+        worst: Some(worst.into()),
+    }
+}
+
+fn reads(log: &Arc<Mutex<Log>>) -> (usize, usize) {
+    let log = log.lock().unwrap();
+    (log.error_reads, log.summary_reads)
 }
 
 fn ids<'a>(rows: &[&'a ErrorRow]) -> Vec<&'a str> {
@@ -554,6 +577,85 @@ fn the_status_bar_shows_the_open_count() {
         harness.query_all_by_label("Errors").count() >= 1,
         "just the name"
     );
+}
+
+#[test]
+fn with_the_pane_closed_six_rounds_read_the_summary_alone() {
+    let (recorder, log) = Recorder::new(Ok(world()), vec![]);
+    let mut state = ErrorsState::default();
+    for round in 0..6 {
+        state.read_round(&recorder, false);
+        state.poll(&recorder, f64::from(round));
+    }
+    assert_eq!(reads(&log), (0, 6), "no full read, one summary read a round");
+    assert_eq!(state.open(), 2);
+    assert_eq!(state.worst(), Some(Severity::Critical));
+    assert!(state.answer().is_none(), "no rows were read");
+}
+
+#[test]
+fn the_status_bar_counts_from_the_summary_with_the_pane_closed() {
+    let (recorder, log) = Recorder::new(Ok(world()), vec![]);
+    *recorder.summary.lock().unwrap() = Ok(counted(3, "error"));
+    let harness = window("summary-count.json", recorder);
+    assert!(!shown(&harness));
+    assert_eq!(reads(&log).0, 0, "no full read while the pane is closed");
+    assert!(reads(&log).1 >= 1);
+    assert_eq!(harness.query_all_by_label("Errors: 3 open").count(), 1);
+}
+
+#[test]
+fn a_new_summary_moves_the_count_and_keeps_the_rows_and_the_filter() {
+    let (recorder, _) = Recorder::new(Ok(world()), vec![]);
+    let mut state = ErrorsState::default();
+    state.opened(&recorder, true);
+    state.poll(&recorder, 1.0);
+    state.opened(&recorder, false);
+    state.filter.source = Some("updates".into());
+    let rows = state.answer().unwrap().errors.clone();
+    *recorder.summary.lock().unwrap() = Ok(counted(3, "warning"));
+    state.read_round(&recorder, false);
+    state.poll(&recorder, 2.0);
+    assert_eq!(state.open(), 3);
+    assert_eq!(state.worst(), Some(Severity::Warning));
+    assert_eq!(state.answer().unwrap().errors, rows, "the rows stay as read");
+    assert_eq!(state.filter.source.as_deref(), Some("updates"));
+}
+
+#[test]
+fn opening_the_pane_reads_in_full_at_once() {
+    let (recorder, log) = Recorder::new(Ok(world()), vec![]);
+    let mut state = ErrorsState::default();
+    state.read_round(&recorder, false);
+    state.poll(&recorder, 1.0);
+    assert_eq!(reads(&log), (0, 1));
+    state.poll_pane(&recorder, 2.0, true);
+    assert_eq!(reads(&log), (1, 1), "the pane opens with a full read");
+    assert_eq!(state.answer().map(|answer| answer.errors.len()), Some(4));
+}
+
+#[test]
+fn the_count_that_landed_last_wins() {
+    let (recorder, _) = Recorder::new(Ok(world()), vec![]);
+    let mut state = ErrorsState::default();
+    state.read(&recorder);
+    state.poll(&recorder, 1.0);
+    assert_eq!(state.open(), 2);
+    *recorder.summary.lock().unwrap() = Ok(counted(3, "warning"));
+    state.read_round(&recorder, false);
+    state.poll(&recorder, 2.0);
+    state.poll(&recorder, 3.0);
+    assert_eq!(state.open(), 3, "the older full answer does not come back");
+    assert_eq!(state.worst(), Some(Severity::Warning));
+    *recorder.errors.lock().unwrap() = Ok(ErrorsAnswer {
+        summary: counted(1, "info"),
+        errors: world().errors,
+    });
+    state.read(&recorder);
+    state.poll(&recorder, 4.0);
+    state.poll(&recorder, 5.0);
+    assert_eq!(state.open(), 1, "the older summary does not come back");
+    assert_eq!(state.worst(), Some(Severity::Info));
 }
 
 #[test]

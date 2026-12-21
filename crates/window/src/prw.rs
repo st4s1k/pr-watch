@@ -4,7 +4,7 @@ use crate::addrepo::SeenRepo;
 use crate::appearance::Appearance;
 use crate::claimask::ClaimQuestion;
 use crate::did::{DidPanel, DidPicker};
-use crate::errors::{Acknowledge, ErrorsAnswer, Reveal};
+use crate::errors::{Acknowledge, ErrorsAnswer, Reveal, Summary};
 use crate::expand::Comments;
 use crate::fields::Fields;
 use crate::health::Health;
@@ -483,6 +483,17 @@ pub trait Prw {
 
     fn errors(&self) -> Receiver<Result<ErrorsAnswer, String>> {
         never()
+    }
+
+    fn errors_summary(&self) -> Receiver<Result<Summary, String>> {
+        let full = self.errors();
+        let (send, receive) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            if let Ok(answer) = full.recv() {
+                let _ = send.send(answer.map(|answer| answer.summary));
+            }
+        });
+        receive
     }
 
     fn acknowledge_errors(&self, _which: Acknowledge) -> Receiver<Result<String, String>> {

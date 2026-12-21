@@ -50,6 +50,13 @@ impl Reports {
         Self::panel_typed(state_dir, None)
     }
 
+    pub fn summary_typed(
+        state_dir: &StateDir,
+        _runtime: Option<&AppRuntime>,
+    ) -> Result<Summary, Refusal> {
+        Self::errors_typed(state_dir).map(|panel| panel.answer.summary)
+    }
+
     pub fn acknowledge_typed(
         runtime: &AppRuntime,
         which: &Acknowledge,

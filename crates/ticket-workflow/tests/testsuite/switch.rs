@@ -106,15 +106,16 @@ fn snapshot(old: &Old) -> BTreeMap<String, String> {
                 .unwrap()
                 .to_string_lossy()
                 .into_owned();
-            if name.starts_with("state/logs") || name.starts_with("state/pr-watch.db") {
+            let slash = prw_types::hostpath::HostPath::to_slashes(&name);
+            if slash.starts_with("state/logs") || slash.starts_with("state/pr-watch.db") {
                 continue;
             }
             let kind = entry.file_type().unwrap();
-            if kind.is_symlink() {
-                found.insert(
-                    name,
-                    format!("-> {}", fs::read_link(&path).unwrap().display()),
-                );
+            if prw_core::sessionskills::SessionSkills::is_link(&path) {
+                let to = prw_core::sessionskills::SessionSkills::link_target(&path)
+                    .unwrap()
+                    .unwrap();
+                found.insert(name, format!("-> {}", to.display()));
             } else if kind.is_dir() {
                 found.insert(name.clone(), "dir".into());
                 walk(root, &path, found);
@@ -190,9 +191,17 @@ fn the_switch_takes_over_from_the_old_app_once() {
     };
     assert_eq!(base("pr-fix"), "pr-fix in prw's words\n");
     let link = old.home(".claude/skills/pr-fix");
-    assert_eq!(
-        fs::read_link(&link).unwrap(),
-        old.state("skills").join("pr-fix")
+    let target = prw_core::sessionskills::SessionSkills::link_target(&link)
+        .unwrap()
+        .expect("pr-fix skill link");
+    assert!(
+        prw_core::sessionskills::SessionSkills::same_path(
+            &target,
+            &old.state("skills").join("pr-fix")
+        ),
+        "{} vs {}",
+        target.display(),
+        old.state("skills").join("pr-fix").display()
     );
 
     let settings = old.settings();
@@ -227,7 +236,8 @@ fn the_switch_takes_over_from_the_old_app_once() {
         .iter()
         .map(|rule| rule.as_str().unwrap())
         .collect();
-    let reviews = Path::new(&prw).with_file_name("pr-watch");
+    let reviews =
+        Path::new(&prw).with_file_name(format!("pr-watch{}", std::env::consts::EXE_SUFFIX));
     assert_eq!(
         allow,
         [
@@ -742,9 +752,24 @@ esac
         );
     }
 
+    fn bash() -> PathBuf {
+        #[cfg(windows)]
+        {
+            for candidate in [
+                Path::new(r"C:\Program Files\Git\bin\bash.exe"),
+                Path::new(r"C:\Program Files\Git\usr\bin\bash.exe"),
+            ] {
+                if candidate.is_file() {
+                    return candidate.to_path_buf();
+                }
+            }
+        }
+        PathBuf::from("bash")
+    }
+
     fn release_list() -> String {
-        let listed = Command::new("bash")
-            .arg(repo().join("bin/build-app.sh"))
+        let listed = Command::new(bash())
+            .arg("bin/build-app.sh")
             .arg("--list")
             .current_dir(repo())
             .output()
@@ -1027,10 +1052,12 @@ mod switch_old_files {
             old.state("skills/.pr-watch"),
         )
         .unwrap();
+        #[cfg(not(unix))]
+        write(&old.state("skills/.pr-watch"), "old\n");
     }
 
     fn set_time(path: &Path, secs: u64) {
-        let file = fs::File::open(path).unwrap();
+        let file = fs::OpenOptions::new().write(true).open(path).unwrap();
         file.set_modified(UNIX_EPOCH + Duration::from_secs(secs))
             .unwrap();
     }

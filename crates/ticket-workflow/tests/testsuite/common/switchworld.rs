@@ -92,8 +92,8 @@ impl Old {
         }
         let link = self.home(&format!(".claude/skills/{name}"));
         fs::create_dir_all(link.parent().unwrap()).unwrap();
-        #[cfg(unix)]
-        std::os::unix::fs::symlink(self.state("skills").join(name), link).unwrap();
+        prw_core::sessionskills::SessionSkills::symlink(&self.state("skills").join(name), &link)
+            .unwrap();
     }
 
     pub fn claude_settings(&self, settings: &Value) {

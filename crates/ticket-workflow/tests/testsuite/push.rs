@@ -2185,6 +2185,7 @@ mod pr_push {
         let record = prw_sessions::record::Record {
             kind: prw_core::session::Kind::Fix,
             pr: "orders#167".into(),
+            since: prw_types::clock::now(),
             folder: checkout_dir(&s).join("src").to_string_lossy().into_owned(),
             host: Some(sid.clone()),
             ..prw_sessions::record::Record::new(sid)
@@ -2228,6 +2229,7 @@ mod pr_push {
         let record = prw_sessions::record::Record {
             kind: prw_core::session::Kind::Fix,
             pr: "orders#168".into(),
+            since: prw_types::clock::now(),
             folder: checkout_dir(&s).join("src").to_string_lossy().into_owned(),
             host: Some(sid.clone()),
             ..prw_sessions::record::Record::new(sid)

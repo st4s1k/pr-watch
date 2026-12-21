@@ -146,10 +146,6 @@ impl<'a> Press<'a> {
         said
     }
 
-    pub fn auto(&self, ctx: &mut Ctx, pr: &PrKey, on: bool) -> Said {
-        self.auto_in(&DirectCtx::on(ctx), pr, on)
-    }
-
     pub fn auto_in(&self, lane: &impl CtxLane, pr: &PrKey, on: bool) -> Said {
         let state_dir = self.start.parts.state_dir;
         let (dir_c, pr_c) = (state_dir.clone(), pr.clone());
@@ -440,10 +436,6 @@ impl<'a> Press<'a> {
         Ok(())
     }
 
-    pub fn pause(&self, ctx: &mut Ctx, pr: &PrKey) -> Said {
-        self.pause_in(&DirectCtx::on(ctx), pr)
-    }
-
     pub fn pause_in(&self, lane: &impl CtxLane, pr: &PrKey) -> Said {
         let state_dir = self.start.parts.state_dir;
         let read = lane.read(|ctx| -> Result<Target, Said> {
@@ -474,10 +466,6 @@ impl<'a> Press<'a> {
             true,
             format!("{}: paused · goes on next, in its own session", on.toast),
         )
-    }
-
-    pub fn resume(&self, ctx: &mut Ctx, pr: &PrKey, force: bool) -> Said {
-        self.resume_in(&DirectCtx::on(ctx), pr, force)
     }
 
     pub fn resume_in(&self, lane: &impl CtxLane, pr: &PrKey, force: bool) -> Said {
@@ -788,10 +776,6 @@ impl<'a> Press<'a> {
         Ok(())
     }
 
-    pub fn close(&self, ctx: &mut Ctx, pr: &PrKey) -> Said {
-        self.close_in(&DirectCtx::on(ctx), pr)
-    }
-
     pub fn close_in(&self, lane: &impl CtxLane, pr: &PrKey) -> Said {
         let state_dir = self.start.parts.state_dir;
         let (key, toast) = match Self::named(state_dir, pr) {
@@ -833,10 +817,6 @@ impl<'a> Press<'a> {
             }
             None => Self::failed(&toast, "no session is open"),
         }
-    }
-
-    pub fn busy(&self, ctx: &mut Ctx, pr: &PrKey, how: &str, always: bool) -> Said {
-        self.busy_in(&DirectCtx::on(ctx), pr, how, always)
     }
 
     pub fn busy_in(&self, lane: &impl CtxLane, pr: &PrKey, how: &str, always: bool) -> Said {
@@ -943,10 +923,6 @@ impl<'a> Press<'a> {
         )?)
     }
 
-    pub fn at_once(&self, ctx: &mut Ctx, queue: &str, n: Option<u64>, ack: bool) -> Said {
-        self.at_once_in(&DirectCtx::on(ctx), queue, n, ack)
-    }
-
     pub fn at_once_in(&self, lane: &impl CtxLane, queue: &str, n: Option<u64>, ack: bool) -> Said {
         let Some(worker) = Rules::worker(queue) else {
             return Said::no(format!(
@@ -1030,8 +1006,7 @@ impl<'a> Press<'a> {
             .ok()
             .flatten()
             .map_or(0, |kept| kept.since);
-        let at = clock::local_minutes(since);
-        let at = format!("{:02}:{:02}", at / 60, at % 60);
+        let at = clock::local_time(since);
         let who = if ReviewPass::of(&victim).by_hand(ctx).unwrap_or(false) {
             format!("{short}, the one you asked for first, started at {at}")
         } else {

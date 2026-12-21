@@ -14,15 +14,15 @@ fn pressed(w: &mut World, word: &str) -> Said {
     w.ctx(|state_dir, sessions, programs, ctx| {
         let press = mocks.reviews(state_dir, sessions, programs).press();
         match word {
-            "pause" => press.pause(ctx, &pr),
-            "resume" => press.resume(ctx, &pr, false),
-            "resume-force" => press.resume(ctx, &pr, true),
+            "pause" => press.pause_in(&DirectCtx::on(ctx), &pr),
+            "resume" => press.resume_in(&DirectCtx::on(ctx), &pr, false),
+            "resume-force" => press.resume_in(&DirectCtx::on(ctx), &pr, true),
             "stop" => press.stop(ctx, &pr),
-            "close" => press.close(ctx, &pr),
+            "close" => press.close_in(&DirectCtx::on(ctx), &pr),
             "now" => press.now(ctx, &pr),
             "now-auto" => press.now_with(ctx, &pr, true),
-            "auto-off" => press.auto(ctx, &pr, false),
-            way => press.busy(ctx, &pr, way, true),
+            "auto-off" => press.auto_in(&DirectCtx::on(ctx), &pr, false),
+            way => press.busy_in(&DirectCtx::on(ctx), &pr, way, true),
         }
     })
 }

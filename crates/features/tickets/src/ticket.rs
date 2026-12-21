@@ -482,10 +482,6 @@ impl Ticket {
         Record::last_on_ticket(conn, self.key()).ok().flatten()
     }
 
-    pub fn reread(&self, conn: &Db) -> Found<StepEvent> {
-        self.reread_in(conn, &Record::live(conn).unwrap_or_default())
-    }
-
     pub fn reread_in(&self, conn: &Db, live: &[Record]) -> Found<StepEvent> {
         if let Some(one) = Self::sessions_in(live, self.key()).first() {
             return Found {

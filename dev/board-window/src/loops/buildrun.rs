@@ -332,11 +332,16 @@ impl<'a> Run<'a> {
         code: &str,
     ) -> Result<(Option<Pick>, Vec<Pick>, String), Next> {
         if self.pass.came() {
-            return Err(if self.finish(false) {
-                Next::End(LoopEnd::stopped(self.pass, "stopped (STOP file)"))
-            } else {
-                STOPPING
-            });
+            if !self.finish(false) {
+                return Err(STOPPING);
+            }
+            if self.pass.came() {
+                return Err(Next::End(LoopEnd::stopped(
+                    self.pass,
+                    "stopped (STOP file)",
+                )));
+            }
+            self.pass.say("the stop was taken back: the lane goes on");
         }
         if let Some(count) = self.sessions.over() {
             return Err(if self.finish(false) {

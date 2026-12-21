@@ -841,6 +841,35 @@ fn its_stop_waits_for_the_item_being_shipped() {
 }
 
 #[test]
+fn a_stop_taken_back_while_the_item_ships_does_not_end_the_lane() {
+    let mut w = kit(
+        "",
+        &["First.", "Second.", ""],
+        vec![ready("sha1", "x"), ready("sha2", "x")],
+    );
+    w.stop_after = 1;
+    w.on_shipped = Some(|k| {
+        if k.shipped_count == 1 {
+            k.stopping = false;
+        }
+    });
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.built(), ["First.", "Second."]);
+    let second = w.steps.iter().rposition(|s| s == "session build").unwrap();
+    assert!(
+        !w.steps[..second].iter().any(|s| s == "unstop"),
+        "{:?}",
+        w.steps
+    );
+    let start = w.said.iter().position(|s| s == "start: Second.").unwrap();
+    assert!(
+        !w.said[..start].iter().any(|s| s == "stopped (STOP file)"),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
 fn two_items_parked_in_a_row_stop_it_and_a_ship_between_counts_from_none() {
     let built = || vec![ready("a", "x"), ready("b", "x"), ready("c", "x")];
     let mut w = kit("", &["A.", "B.", "C."], built());

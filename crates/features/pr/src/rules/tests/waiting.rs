@@ -67,3 +67,68 @@ fn the_tally_counts_each_reply_once_by_where_it_stands() {
     next.replies.truncate(2);
     assert_eq!(WaitingRule::tally(&next).next_check, 2);
 }
+
+#[test]
+fn a_not_changed_reply_posts_at_the_next_check_only_while_no_push_is_due() {
+    let said = |pairs: &[(&str, &str)]| -> HashMap<String, String> {
+        pairs
+            .iter()
+            .map(|(id, word)| (id.to_string(), word.to_string()))
+            .collect()
+    };
+    let open = vec!["t-1".to_string(), "t-2".to_string()];
+    let quiet = said(&[
+        ("t-1", "not changed: kept"),
+        ("t-2", "not changed: outside"),
+    ]);
+    let fixed = said(&[("t-1", "not changed: kept"), ("t-2", "fixed: renamed")]);
+
+    assert!(!WaitingRule::push_due(false, &open, &quiet));
+    assert!(WaitingRule::push_due(true, &open, &quiet));
+    assert!(WaitingRule::push_due(false, &open, &fixed));
+
+    assert!(WaitingRule::not_changed_open(&open, &quiet, "t-1"));
+    assert!(!WaitingRule::not_changed_open(&open, &quiet, "t-9"));
+    assert!(!WaitingRule::not_changed_open(&open, &fixed, "t-2"));
+
+    let snap = WaitingSnap {
+        post_every_reply: true,
+        staged_fixes: false,
+        open_threads: open,
+        said: fixed,
+        replies: vec![WaitingReply {
+            thread: "t-1".into(),
+            state: Say::Written,
+            since: 1000,
+        }],
+        has_staged: false,
+        push_note: None,
+    };
+    assert!(!WaitingRule::posts_at_next_check(&snap, "t-1"));
+    assert_eq!(
+        WaitingRule::lines(&snap),
+        vec!["reply in t-1: written, posts with the next push".to_string()]
+    );
+}
+
+#[test]
+fn a_posted_reply_tells_the_clock_time_it_went() {
+    let snap = WaitingSnap {
+        post_every_reply: false,
+        staged_fixes: false,
+        open_threads: Vec::new(),
+        said: HashMap::new(),
+        replies: vec![WaitingReply {
+            thread: "t-1".into(),
+            state: Say::Posted,
+            since: 1_766_300_000,
+        }],
+        has_staged: false,
+        push_note: None,
+    };
+    let at = WaitingRule::tally(&snap).posted_at.unwrap();
+    let (hours, minutes) = at.split_once(':').unwrap();
+    assert_eq!((hours.len(), minutes.len()), (2, 2), "{at}");
+    assert!(hours.parse::<u8>().unwrap() < 24, "{at}");
+    assert!(minutes.parse::<u8>().unwrap() < 60, "{at}");
+}

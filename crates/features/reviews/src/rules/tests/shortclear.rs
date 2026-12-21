@@ -56,3 +56,11 @@ fn clear_note_and_hide_refused_idempotency() {
             .is_none()
     );
 }
+
+#[test]
+fn a_pr_merged_closed_or_gone_each_clears_alone() {
+    assert!(!ShortClearRule::should_clear(false, false, false));
+    assert!(ShortClearRule::should_clear(true, false, false));
+    assert!(ShortClearRule::should_clear(false, true, false));
+    assert!(ShortClearRule::should_clear(false, false, true));
+}

@@ -64,3 +64,69 @@ fn seen_pass_resuming_and_entry_holds() {
     let reasons: Vec<&str> = holds.iter().map(|h| h.reason.as_str()).collect();
     assert_eq!(reasons, vec!["plan", "limit"]);
 }
+
+fn quiet_rules() -> Rules {
+    Rules {
+        on: true,
+        background: true,
+        max_lines: None,
+        max_per_day: None,
+        max_wait: 0,
+        quiet: 300,
+        hours: None,
+    }
+}
+
+fn free_snap() -> RoundHoldsSnap {
+    RoundHoldsSnap {
+        now: 1000,
+        plan_reset: None,
+        agy_reset: None,
+        usage_held: None,
+        day_started: None,
+        other_ready: false,
+    }
+}
+
+#[test]
+fn a_quiet_time_that_ends_now_holds_nothing_and_one_still_running_holds() {
+    let waiting = |event_at: i64| crate::queue::Entry {
+        at: 1000,
+        event_at,
+        waiting: crate::queue::Waiting {
+            pushes: true,
+            unanswered: false,
+        },
+        ..crate::queue::Entry::default()
+    };
+    let reasons = |entry: &crate::queue::Entry| {
+        StartRule::holds_for_entry(&free_snap(), &quiet_rules(), entry)
+            .into_iter()
+            .map(|hold| hold.reason)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(reasons(&waiting(700)), Vec::<String>::new());
+    assert_eq!(reasons(&waiting(701)), vec!["quiet".to_string()]);
+}
+
+#[test]
+fn a_usage_limit_holds_with_its_name_unless_another_model_is_ready() {
+    let held = RoundHoldsSnap {
+        usage_held: Some((1600, "5-hour".into())),
+        ..free_snap()
+    };
+    let holds = StartRule::holds_for_entry(&held, &quiet_rules(), &crate::queue::Entry::default());
+    assert_eq!(holds.len(), 1);
+    assert_eq!(holds[0].reason, "usage");
+    assert_eq!(holds[0].until, Some(1600));
+    assert_eq!(holds[0].limit.as_deref(), Some("5-hour"));
+
+    let other = RoundHoldsSnap {
+        other_ready: true,
+        ..held
+    };
+    assert!(
+        StartRule::holds_for_entry(&other, &quiet_rules(), &crate::queue::Entry::default())
+            .is_empty()
+    );
+}

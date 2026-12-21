@@ -147,3 +147,17 @@ fn reach_skips_parent_siblings_of_other_stories() {
     }];
     assert_eq!(ReachPlan::reach(&rows, "PRJ-1"), vec!["PRJ-1"]);
 }
+
+#[test]
+fn a_claim_already_held_names_its_ticket_holder_and_since_when() {
+    let said = ClaimMessage::already_claimed("PRJ-7", "the ticket board", "2026-12-01 09:00");
+    for part in ["PRJ-7", "the ticket board", "2026-12-01 09:00"] {
+        assert!(said.contains(part), "{part}: {said}");
+    }
+}
+
+#[test]
+fn a_new_claim_is_confirmed_on_its_ticket() {
+    let said = ClaimMessage::claimed_ok("PRJ-7");
+    assert!(said.starts_with("PRJ-7: claimed."), "{said}");
+}

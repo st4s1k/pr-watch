@@ -89,3 +89,49 @@ fn round_on_debating_with_empty_kept_job_succeeds_without_move() {
         .iter()
         .any(|c| matches!(c, Change::Move(_) | Change::MoveSession(_, _))));
 }
+
+#[test]
+fn a_verdict_goes_only_to_a_finding_still_waiting_on_one() {
+    for waiting in ["open", "asked", "debating"] {
+        let snap = VerdictSnap {
+            row_state: waiting.into(),
+            ..snap()
+        };
+        assert!(SettleRule::check_waiting(&snap).is_ok(), "{waiting}");
+    }
+    for settled in ["your_call", "agreed", "done"] {
+        let snap = VerdictSnap {
+            row_state: settled.into(),
+            ..snap()
+        };
+        assert!(SettleRule::check_waiting(&snap).is_err(), "{settled}");
+    }
+    let missing = VerdictSnap {
+        row_found: false,
+        ..snap()
+    };
+    assert!(SettleRule::check_waiting(&missing).is_err());
+}
+
+#[test]
+fn each_closing_verdict_moves_the_finding_its_own_way() {
+    let moved = |word: &str| {
+        let outcome = SettleRule::decide_verdict(&snap(), word, &["in a few words"]).unwrap();
+        let event = outcome
+            .decision
+            .changes
+            .iter()
+            .find_map(|change| match change {
+                Change::MoveSession(mv, _) => Some(mv.event),
+                _ => None,
+            })
+            .unwrap();
+        (event, outcome.ended_wrong)
+    };
+    assert_eq!(moved("agreed"), (ItemEvent::Agree.word(), false));
+    assert_eq!(
+        moved("not a problem"),
+        (ItemEvent::NotRelevant.word(), true)
+    );
+    assert_eq!(moved("left as is"), (ItemEvent::Leave.word(), true));
+}

@@ -3,6 +3,7 @@ use prw_core::githost::MockGitHost;
 use prw_types::statedir::StateDir;
 
 use super::Place;
+use prw_types::fresh_dir;
 
 fn watching(name: &str) -> StateDir {
     let dir = std::env::temp_dir().join(format!("prw-net-{name}-{}", std::process::id()));
@@ -36,9 +37,7 @@ fn one_unreachable_github_host_of_two_does_not_pause_and_all_gone_pauses() {
 
 #[test]
 fn zero_watched_repos_is_never_github_gone() {
-    let dir = std::env::temp_dir().join(format!("prw-net-empty-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-net-empty");
     std::fs::write(dir.join("config.json"), r#"{"repos": []}"#).unwrap();
     let mut account = MockGitHost::default();
     account.expect_unreachable().times(0);
@@ -48,9 +47,7 @@ fn zero_watched_repos_is_never_github_gone() {
 
 #[test]
 fn empty_host_and_github_com_are_asked_once() {
-    let dir = std::env::temp_dir().join(format!("prw-net-default-host-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-net-default-host");
     std::fs::write(
         dir.join("config.json"),
         r#"{"repos": [{"repo": "acme/orders"}, {"repo": "acme/billing", "host": "github.com"}]}"#,

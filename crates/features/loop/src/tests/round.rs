@@ -12,6 +12,7 @@ use prw_types::failure::{refused, Failure};
 use crate::gauge::{Gauge, Meter};
 
 use super::*;
+use prw_types::fresh_dir;
 
 struct Refusing;
 
@@ -115,9 +116,7 @@ fn run_rounds(
     checker: &dyn Check,
     gauge: &Gauge,
 ) -> Vec<serde_json::Map<String, serde_json::Value>> {
-    let dir = std::env::temp_dir().join(format!("prw-round-gauge-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-round-gauge");
     let state_dir = StateDir::new(&dir);
     let ((), lines) = Spans::caught(&state_dir, || {
         for _ in 0..count {
@@ -141,9 +140,7 @@ fn run_rounds(
 
 #[test]
 fn a_check_round_writes_one_span() {
-    let dir = std::env::temp_dir().join(format!("prw-round-span-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-round-span");
     let state_dir = StateDir::new(&dir);
     let (outcome, lines) = Spans::caught(&state_dir, || {
         Outcome::run(
@@ -167,9 +164,7 @@ fn a_check_round_writes_one_span() {
 
 #[test]
 fn check_step_spans_cover_four_steps_in_order() {
-    let dir = std::env::temp_dir().join(format!("prw-round-steps-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-round-steps");
     let state_dir = StateDir::new(&dir);
     let (outcome, lines) = Spans::caught(&state_dir, || {
         Outcome::run(
@@ -250,9 +245,7 @@ fn offline_check_triggers_rate_limit_probe_and_pauses() {
         }
     }
 
-    let dir = std::env::temp_dir().join(format!("prw-round-offline-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-round-offline");
     std::fs::write(
         dir.join("config.json"),
         r#"{"github_host": "github.com", "repos": [{"repo": "acme/orders"}]}"#,
@@ -303,9 +296,7 @@ fn offline_err_closes_steps_and_pauses() {
         }
     }
 
-    let dir = std::env::temp_dir().join(format!("prw-round-offline-err-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-round-offline-err");
     std::fs::write(
         dir.join("config.json"),
         r#"{"github_host": "github.com", "repos": [{"repo": "acme/orders"}]}"#,
@@ -392,9 +383,7 @@ fn lost_answer_triggers_rate_limit_probe_and_pauses() {
         }
     }
 
-    let dir = std::env::temp_dir().join(format!("prw-round-lost-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-round-lost");
     std::fs::write(
         dir.join("config.json"),
         r#"{"github_host": "github.com", "repos": [{"repo": "acme/orders"}]}"#,
@@ -767,9 +756,7 @@ fn round_pauses_only_on_network_flag_not_error_words() {
         fn offline(&self) {}
     }
 
-    let dir = std::env::temp_dir().join(format!("prw-round-table-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-round-table");
     std::fs::write(
         dir.join("config.json"),
         r#"{"github_host": "github.com", "repos": [{"repo": "acme/orders"}]}"#,
@@ -936,9 +923,7 @@ fn one_gone_server_of_two_runs_told_notifies_healthy_and_writes_no_errors_for_go
         fn offline(&self) {}
     }
 
-    let dir = std::env::temp_dir().join(format!("prw-round-partial-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-round-partial");
     std::fs::write(
         dir.join("config.json"),
         r#"{"github_host": "github.com", "repos": [
@@ -1041,9 +1026,7 @@ fn all_servers_gone_pauses_even_when_repo_text_says_took_over_8_s() {
         }
     }
 
-    let dir = std::env::temp_dir().join(format!("prw-round-all-slow-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-round-all-slow");
     std::fs::write(
         dir.join("config.json"),
         r#"{"github_host": "github.com", "repos": [

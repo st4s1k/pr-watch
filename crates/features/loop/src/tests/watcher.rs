@@ -13,6 +13,7 @@ use prw_types::clocks::Sleeping;
 use prw_types::failure::{refused, Failure};
 
 use super::*;
+use prw_types::fresh_dir;
 
 const OUTSIDE: &str = "2026-11-02T22:00:00Z";
 
@@ -269,9 +270,7 @@ async fn watcher_reads_account_fresh_on_each_check() {
         }
     }
 
-    let dir = std::env::temp_dir().join(format!("prw-watcher-account-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-watcher-account");
     std::fs::write(
         dir.join("config.json"),
         r#"{"github_host": "github.com", "auto_review": {"on": false}, "repos": [{"repo": "acme/orders"}]}"#,
@@ -360,9 +359,7 @@ async fn a_check_with_no_first_sighting_waits_the_interval() {
 }
 
 fn manual(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("prw-watcher-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir(&format!("prw-watcher-{name}"));
     std::fs::write(
         dir.join("config.json"),
         r#"{"check_interval": 0, "auto_review": {"on": false}}"#,
@@ -745,9 +742,7 @@ async fn partial_gone_does_not_pause_and_both_gone_resumes_when_one_answers() {
         }
     }
 
-    let dir = std::env::temp_dir().join(format!("prw-watcher-partial-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-watcher-partial");
     std::fs::write(
         dir.join("config.json"),
         r#"{"github_host": "github.com", "auto_review": {"on": false}, "repos": [

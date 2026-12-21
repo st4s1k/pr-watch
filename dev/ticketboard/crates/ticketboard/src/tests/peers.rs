@@ -134,6 +134,26 @@ fn a_notice_is_the_named_sessions_else_the_last_written_to() {
 }
 
 #[test]
+fn a_notice_is_the_session_with_the_longest_name_it_holds() {
+    let both = [
+        json!({"name": "tools", "sessionId": "s-tools"}),
+        json!({"name": "acme-tools", "sessionId": "s-acme-tools"}),
+    ];
+    assert_eq!(
+        notice_key(
+            &both,
+            &[],
+            "Your message to acme-tools is held for approval."
+        ),
+        "s-acme-tools"
+    );
+    assert_eq!(
+        notice_key(&both, &[], "Your message to tools is held for approval."),
+        "s-tools"
+    );
+}
+
+#[test]
 fn a_send_is_the_named_sessions() {
     let to = |to: &str| sent(&sessions(), to);
     assert_eq!(to("tools"), said("s-tools", "tools", None, ""));

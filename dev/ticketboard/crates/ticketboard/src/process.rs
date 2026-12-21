@@ -17,7 +17,16 @@ pub fn find(name: &str, places: &[&str]) -> Option<PathBuf> {
         .find(|file| file.is_file())
 }
 
-pub fn run(mut command: Command, name: &str, limit: Duration) -> Result<String, Failed> {
+pub fn run(command: Command, name: &str, limit: Duration) -> Result<String, Failed> {
+    read(command, name, limit, &[]).map(|(_, out)| out)
+}
+
+pub fn read(
+    mut command: Command,
+    name: &str,
+    limit: Duration,
+    also: &[i32],
+) -> Result<(i32, String), Failed> {
     let began = Instant::now();
     let mut child = command
         .stdin(Stdio::null())
@@ -40,8 +49,9 @@ pub fn run(mut command: Command, name: &str, limit: Duration) -> Result<String, 
         }
     };
     let out = out.join().unwrap_or_default();
-    if status.success() {
-        return Ok(out);
+    let code = status.code().unwrap_or(-1);
+    if status.success() || also.contains(&code) {
+        return Ok((code, out));
     }
     let err = err.join().unwrap_or_default();
     Err(Failed(last_words(&err, name)))

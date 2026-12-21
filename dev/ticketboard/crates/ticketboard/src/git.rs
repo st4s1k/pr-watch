@@ -23,27 +23,19 @@ impl Git {
     }
 
     pub fn run(&self, dir: &Path, args: &[&str]) -> Result<String, Failed> {
+        process::run(self.command(dir, args), "git", LIMIT).map(|out| out.trim().to_string())
+    }
+
+    pub fn read(&self, dir: &Path, args: &[&str], also: &[i32]) -> Result<(i32, String), Failed> {
+        process::read(self.command(dir, args), "git", LIMIT, also)
+    }
+
+    fn command(&self, dir: &Path, args: &[&str]) -> Command {
         let mut command = Command::new(&self.program);
         command
             .args(args)
             .current_dir(dir)
             .env("GIT_TERMINAL_PROMPT", "0");
-        process::run(command, "git", LIMIT).map(|out| out.trim().to_string())
-    }
-
-    pub fn read(&self, dir: &Path, args: &[&str], also: &[i32]) -> Result<(i32, String), Failed> {
-        let out = Command::new(&self.program)
-            .args(args)
-            .current_dir(dir)
-            .env("GIT_TERMINAL_PROMPT", "0")
-            .output()
-            .map_err(|why| Failed(format!("git cannot run: {why}")))?;
-        let code = out.status.code().unwrap_or(-1);
-        if code == 0 || also.contains(&code) {
-            return Ok((code, String::from_utf8_lossy(&out.stdout).into_owned()));
-        }
-        let err = String::from_utf8_lossy(&out.stderr);
-        let last = err.lines().last().unwrap_or("git failed").trim();
-        Err(Failed(last.to_string()))
+        command
     }
 }

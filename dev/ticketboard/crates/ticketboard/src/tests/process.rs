@@ -19,3 +19,18 @@ fn a_call_past_its_limit_is_killed_and_a_failed_one_says_its_first_line() {
     let fine = run(shell("echo hello"), "sh", Duration::from_secs(5));
     assert_eq!(fine, Ok("hello\n".into()));
 }
+
+#[test]
+fn a_read_answers_an_allowed_code_and_ends_at_its_limit() {
+    let allowed = read(
+        shell("echo out; exit 1"),
+        "sh",
+        Duration::from_secs(5),
+        &[1],
+    );
+    assert_eq!(allowed, Ok((1, "out\n".into())));
+    let refused = read(shell("echo out; exit 1"), "sh", Duration::from_secs(5), &[]);
+    assert!(refused.is_err());
+    let slow = read(shell("sleep 5"), "sh", Duration::from_millis(100), &[1]);
+    assert_eq!(slow, Err(Failed("sh took too long".into())));
+}

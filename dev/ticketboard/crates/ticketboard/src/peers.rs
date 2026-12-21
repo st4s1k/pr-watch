@@ -91,10 +91,14 @@ fn notice_line(text: &str) -> String {
 }
 
 fn notice_key(sessions: &[Value], talks: &[Value], notice: &str) -> String {
-    let named = sessions.iter().find(|session| {
-        let name = str_of(session, "name");
-        !name.is_empty() && notice.contains(name)
-    });
+    let named = sessions
+        .iter()
+        .rev()
+        .filter(|session| {
+            let name = str_of(session, "name");
+            !name.is_empty() && notice.contains(name)
+        })
+        .max_by_key(|session| str_of(session, "name").len());
     if let Some(session) = named {
         return text(session, "sessionId");
     }

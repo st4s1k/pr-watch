@@ -684,3 +684,16 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   changes. Five leftovers went with it:
   `Work.todo` (its readers take the first of `todo_blocks`), `Bullet.loose`, `Story.used` and `Story.order`, which
   nothing read, `strings` and `text_of` in `moves.rs` (it uses `jirasync::times`), and `map_json` in `jirasync.rs`.
+- **0.48.11 The board finds a test whose file path has a space, its git search ends after 60 seconds, and a held-message
+  notice goes to the session it names** (found by reading, 2026-12-21; no run showed it). `Real::test_present`
+  (`crates/ticketboard/src/real.rs`) lists the files that hold a test's class with `git grep -l` and searches each for
+  the method. It split that list at every blank, so a file under a folder with a space in its name became two paths
+  that matched nothing, and the test read as missing at every ask; it now splits the list by line. That search was the
+  one git call with no time limit: `Git::read` (`crates/ticketboard/src/git.rs`) now goes through the new
+  `process::read`, which holds the loop `process::run` had and also answers the exit codes a caller allows, so a git
+  that hangs is killed after 60 seconds like every other git call of the board. A search that fails or times out
+  still means unknown, never missing, and the answer is still kept for 24 hours under the commit's sha. `Git::run` and
+  `Git::read` build their command in one place. `notice_key` (`crates/ticketboard/src/peers.rs`) gave a "held for
+  approval" notice to the first session whose name was somewhere in it, so with sessions `tools` and `acme-tools` a
+  notice about `acme-tools` could go to the row of `tools`; it now takes, of the names the notice holds, the longest.
+  Live after `prw-dev run setup ticketboard`.

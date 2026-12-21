@@ -442,7 +442,7 @@ impl Facts for Real {
                 )
                 .ok()?
                 .1;
-            for line in listed.split_whitespace() {
+            for line in listed.lines() {
                 let path = line.split_once(':').map_or(line, |(_, path)| path);
                 let (code, _) = self
                     .git

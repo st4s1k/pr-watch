@@ -3,6 +3,7 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::files::pretty;
 use crate::cmds::queueadd;
 use crate::github::{Github, Pages};
+use crate::queue::pairs::Pairs;
 use crate::queue::text::no_dots;
 use crate::queue::Queue;
 use crate::reader::jobclock::DAY;
@@ -323,6 +324,17 @@ impl GithubAlerts {
         format!("code-scanning:{}:{}", group.key.rule_id, group.key.top_path)
     }
 
+    pub fn code_alert_key(group: &CodeAlertGroup, alert: &CodeAlert) -> String {
+        format!("{}#{}", Self::code_group_key(group), alert.number)
+    }
+
+    fn is_code_group_key(key: &str) -> bool {
+        key.starts_with("code-scanning:")
+            && key
+                .rsplit_once('#')
+                .is_none_or(|(_, number)| number.parse::<u64>().is_err())
+    }
+
     pub fn code_group_item(group: &CodeAlertGroup) -> Item {
         let dedupe_key = Self::code_group_key(group);
         let count = group.alerts.len();
@@ -539,9 +551,23 @@ impl GithubAlerts {
             return;
         };
         let alerts = Self::parse_code_alerts(&values);
-        for group in Self::group_code_alerts(&alerts) {
+        let groups = Self::group_code_alerts(&alerts);
+        let open: BTreeSet<String> = groups.iter().map(Self::code_group_key).collect();
+        state
+            .seen
+            .retain(|key| !Self::is_code_group_key(key) || open.contains(key));
+        for group in groups {
             let key = Self::code_group_key(&group);
-            if state.seen.contains(&key) {
+            let keys: Vec<String> = group
+                .alerts
+                .iter()
+                .map(|alert| Self::code_alert_key(&group, alert))
+                .collect();
+            if state.seen.remove(&key) {
+                state.seen.extend(keys);
+                continue;
+            }
+            if keys.iter().all(|k| state.seen.contains(k)) {
                 continue;
             }
             let item = Self::code_group_item(&group);
@@ -551,7 +577,6 @@ impl GithubAlerts {
                 &item.title,
                 &[&group.key.rule_id, &group.key.top_path],
             ) {
-                state.seen.insert(key);
                 continue;
             }
             let added = w.add(&item, group.lane);
@@ -560,7 +585,7 @@ impl GithubAlerts {
                 group.lane, item.title, added.said
             ));
             if added.ok || added.said.contains("already queued") {
-                state.seen.insert(key);
+                state.seen.extend(keys);
             }
         }
     }
@@ -650,6 +675,22 @@ impl RealAlerts {
             queue: Queue::at(tools),
         }
     }
+
+    pub fn items_in(pairs: &Pairs) -> Vec<ExistingAlertItem> {
+        let mut out = Vec::new();
+        for lane in ["tools", "bugs"] {
+            for folder in ["", "parked/"] {
+                let dir = format!("{folder}{lane}");
+                for item in pairs.in_dir(&dir) {
+                    out.push(ExistingAlertItem {
+                        body: pairs.md(&item),
+                        title: item.title,
+                    });
+                }
+            }
+        }
+        out
+    }
 }
 
 impl AlertsWorld for RealAlerts {
@@ -677,20 +718,7 @@ impl AlertsWorld for RealAlerts {
     }
 
     fn existing_items(&mut self) -> Vec<ExistingAlertItem> {
-        let pairs = &self.queue.pairs;
-        let mut out = Vec::new();
-        for lane in ["tools", "bugs"] {
-            for folder in ["", "parked/", "done/"] {
-                let dir = format!("{folder}{lane}");
-                for item in pairs.in_dir(&dir) {
-                    out.push(ExistingAlertItem {
-                        body: pairs.md(&item),
-                        title: item.title,
-                    });
-                }
-            }
-        }
-        out
+        RealAlerts::items_in(&self.queue.pairs)
     }
 
     fn add(&mut self, item: &Item, lane: &str) -> Queued {

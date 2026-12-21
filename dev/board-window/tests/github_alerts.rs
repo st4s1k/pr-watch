@@ -1,7 +1,9 @@
+use crate::common::Tools;
+use prw_dev::queue::pairs::Pairs;
 use prw_dev::testsjob::item::Item;
 use prw_dev::watchdog::alerts::{
-    AlertState, AlertsWorld, ExistingAlertItem, FetchResult, GithubAlerts, Queued, BACKOFF,
-    CODE_SCANNING, DEPENDABOT, EVERY, SECRET_SCANNING,
+    AlertState, AlertsWorld, ExistingAlertItem, FetchResult, GithubAlerts, Queued, RealAlerts,
+    BACKOFF, CODE_SCANNING, DEPENDABOT, EVERY, SECRET_SCANNING,
 };
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -277,7 +279,7 @@ fn routing_sends_workflow_and_dev_to_tools_and_moderate_app_to_bugs() {
 }
 
 #[test]
-fn dedupe_skips_seen_state_and_existing_open_parked_done_items() {
+fn dedupe_skips_seen_state_and_existing_open_and_parked_items() {
     let mut w = FakeAlerts::new(10_000);
     w.existing.push(ExistingAlertItem {
         title: "GitHub Dependabot: ring has a high vulnerability (GHSA-1111-2222-3333).".into(),
@@ -402,4 +404,152 @@ fn forbidden_and_not_found_log_and_notify_once_and_back_off() {
         .notices
         .iter()
         .any(|n| n.key.starts_with("gh-alerts-blocked:code-scanning:")));
+}
+
+fn log_injection(number: u64, path: &str) -> Value {
+    code_alert(number, "rust/log-injection", "error", "high", path)
+}
+
+#[test]
+fn a_new_alert_after_a_fix_of_the_same_rule_and_folder_is_queued() {
+    let mut w = FakeAlerts::new(10_000);
+    w.set_response(
+        CODE_SCANNING,
+        FetchResult::Ok(vec![log_injection(1, "crates/a.rs")]),
+    );
+    GithubAlerts::poll(&mut w);
+    assert_eq!(w.added.len(), 1);
+
+    w.now += EVERY;
+    w.set_response(
+        CODE_SCANNING,
+        FetchResult::Ok(vec![
+            log_injection(1, "crates/a.rs"),
+            log_injection(2, "crates/b.rs"),
+        ]),
+    );
+    GithubAlerts::poll(&mut w);
+
+    assert_eq!(w.added.len(), 2);
+    assert_eq!(w.added[1].0, "bugs");
+    assert!(w.added[1].1.text.contains("#2 (crates/b.rs:12"));
+}
+
+#[test]
+fn a_fixed_alert_github_still_lists_is_not_queued_twice() {
+    let mut w = FakeAlerts::new(10_000);
+    w.set_response(
+        CODE_SCANNING,
+        FetchResult::Ok(vec![log_injection(1, "crates/a.rs")]),
+    );
+    GithubAlerts::poll(&mut w);
+    w.now += EVERY;
+    GithubAlerts::poll(&mut w);
+
+    assert_eq!(w.added.len(), 1);
+    assert!(w
+        .parsed_state()
+        .seen
+        .contains("code-scanning:rust/log-injection:crates#1"));
+}
+
+#[test]
+fn an_open_item_of_the_group_holds_a_new_alert_until_it_is_done() {
+    let mut w = FakeAlerts::new(10_000);
+    w.existing.push(ExistingAlertItem {
+        title: "GitHub CodeQL: rust/log-injection in crates.".into(),
+        body: "Alert key: code-scanning:rust/log-injection:crates".into(),
+    });
+    w.set_response(
+        CODE_SCANNING,
+        FetchResult::Ok(vec![log_injection(2, "crates/b.rs")]),
+    );
+    GithubAlerts::poll(&mut w);
+
+    assert_eq!(w.added.len(), 0);
+    assert!(!w
+        .parsed_state()
+        .seen
+        .contains("code-scanning:rust/log-injection:crates#2"));
+
+    w.existing.clear();
+    w.now += EVERY;
+    GithubAlerts::poll(&mut w);
+
+    assert_eq!(w.added.len(), 1);
+    assert!(w.added[0].1.text.contains("#2 (crates/b.rs:12"));
+}
+
+#[test]
+fn a_group_key_of_an_older_state_marks_its_open_alerts_seen() {
+    let mut w = FakeAlerts::new(10_000);
+    w.state = AlertState {
+        seen: ["code-scanning:rust/log-injection:crates".to_string()].into(),
+        ..AlertState::default()
+    }
+    .to_json();
+    w.set_response(
+        CODE_SCANNING,
+        FetchResult::Ok(vec![log_injection(1, "crates/a.rs")]),
+    );
+    GithubAlerts::poll(&mut w);
+
+    assert_eq!(w.added.len(), 0);
+    let seen = w.parsed_state().seen;
+    assert!(seen.contains("code-scanning:rust/log-injection:crates#1"));
+    assert!(!seen.contains("code-scanning:rust/log-injection:crates"));
+
+    w.now += EVERY;
+    w.set_response(
+        CODE_SCANNING,
+        FetchResult::Ok(vec![
+            log_injection(1, "crates/a.rs"),
+            log_injection(3, "crates/c.rs"),
+        ]),
+    );
+    GithubAlerts::poll(&mut w);
+
+    assert_eq!(w.added.len(), 1);
+    assert!(w.added[0].1.text.contains("#3 (crates/c.rs:12"));
+}
+
+#[test]
+fn a_group_key_of_an_older_state_with_no_open_alert_is_dropped() {
+    let mut w = FakeAlerts::new(10_000);
+    w.state = AlertState {
+        seen: [
+            "code-scanning:rust/log-injection:crates".to_string(),
+            "dependabot:GHSA-1111-2222-3333:ring:Cargo.lock".to_string(),
+        ]
+        .into(),
+        ..AlertState::default()
+    }
+    .to_json();
+    GithubAlerts::poll(&mut w);
+
+    let seen = w.parsed_state().seen;
+    assert!(!seen.contains("code-scanning:rust/log-injection:crates"));
+    assert!(seen.contains("dependabot:GHSA-1111-2222-3333:ring:Cargo.lock"));
+
+    w.now += EVERY;
+    w.set_response(
+        CODE_SCANNING,
+        FetchResult::Ok(vec![log_injection(4, "crates/d.rs")]),
+    );
+    GithubAlerts::poll(&mut w);
+
+    assert_eq!(w.added.len(), 1);
+}
+
+#[test]
+fn the_items_that_hold_an_alert_are_the_open_and_parked_ones() {
+    let t = Tools::new("alerts-open-parked");
+    t.item("tools", "oak", json!({"title": "The oak alert."}));
+    t.item("parked/tools", "elm", json!({"title": "The elm alert."}));
+    t.item("done/tools", "ash", json!({"title": "The ash alert."}));
+
+    let items = RealAlerts::items_in(&Pairs::at(t.path().join("queue")));
+
+    let titles: Vec<&str> = items.iter().map(|i| i.title.as_str()).collect();
+    assert_eq!(titles, ["The oak alert.", "The elm alert."]);
 }

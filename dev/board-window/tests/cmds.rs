@@ -1496,11 +1496,52 @@ fn set_order_adds_moves_changes_and_removes_steps() {
         before
     );
     assert_eq!(lines(), 5, "invalid calls write no log line");
-    fs::write(state.join("sources.json"), "not json").unwrap();
-    press(&t, &["set-order", "plan", "remove", "2"]).unwrap();
-    assert_eq!(orders().plan, [cs, sub, api, ca, ga]);
-    assert_eq!(orders().build, [cs, gs, sub, api, ca, ga]);
-    assert_eq!(lines(), 6);
+}
+
+#[test]
+fn set_order_over_a_sources_file_that_does_not_parse_is_refused_and_writes_nothing() {
+    let t = tools("setorder-broken");
+    let file = t.join("state/sources.json");
+    fs::write(&file, "{").unwrap();
+    for pressed in [
+        &["set-order", "pin", "api"][..],
+        &["set-order", "gate-fallback", "on"],
+        &["set-order", "plan", "remove", "6"],
+        &["set-order", "build", "mirror", "off"],
+    ] {
+        let said = press(&t, pressed).unwrap_err();
+        assert!(
+            said.contains("state/sources.json: does not parse"),
+            "{pressed:?}: {said}"
+        );
+        assert_eq!(fs::read_to_string(&file).unwrap(), "{", "{pressed:?}");
+    }
+    assert!(!log(&t).contains("setting: "), "{}", log(&t));
+}
+
+#[test]
+fn set_order_over_a_sources_file_with_a_bad_pin_is_refused_and_writes_nothing() {
+    let t = tools("setorder-bad-pin");
+    let file = t.join("state/sources.json");
+    let text = r#"{"plan": ["subscription", "api"], "build": ["api"], "pinned": "nonsense"}"#;
+    fs::write(&file, text).unwrap();
+    let said = press(&t, &["set-order", "plan", "remove", "1"]).unwrap_err();
+    assert!(said.contains("pinned"), "{said}");
+    assert_eq!(fs::read_to_string(&file).unwrap(), text);
+    assert!(!log(&t).contains("setting: "), "{}", log(&t));
+}
+
+#[test]
+fn set_order_with_no_sources_file_writes_the_defaults_with_the_change() {
+    use prw_dev::reader::sources::Orders;
+    let t = tools("setorder-no-file");
+    let state = t.join("state");
+    press(&t, &["set-order", "gate-fallback", "on"]).unwrap();
+    assert!(state.join("sources.json").exists());
+    let (orders, why) = Orders::read(&state);
+    assert_eq!(why, None);
+    assert!(orders.gate_fallback);
+    assert_eq!(orders.plan, Orders::defaults().plan);
 }
 
 #[test]

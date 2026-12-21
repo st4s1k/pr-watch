@@ -15,6 +15,13 @@ impl SetOrder {
         Step::ALL.into_iter().find(|step| step.word() == word)
     }
 
+    fn read(state: &Path) -> Result<Orders, Error> {
+        match Orders::read(state) {
+            (_, Some(why)) => Err(Error::Unread(why)),
+            (orders, None) => Ok(orders),
+        }
+    }
+
     fn index_at(len: usize, n: &str) -> Result<usize, Error> {
         n.parse::<usize>()
             .ok()
@@ -77,7 +84,7 @@ impl SetOrder {
                 Some(Self::step_of(word).ok_or_else(|| Error::Usage(USAGE.into()))?)
             };
             with_lock(&state.join("sources.json.lock"), || -> Result<(), Error> {
-                let (mut orders, _) = Orders::read(&state);
+                let mut orders = Self::read(&state)?;
                 orders.pinned = next;
                 orders.write(&state)?;
                 Ok(())
@@ -91,7 +98,7 @@ impl SetOrder {
         }
         if let ["gate-fallback", way @ ("on" | "off")] = words.as_slice() {
             with_lock(&state.join("sources.json.lock"), || -> Result<(), Error> {
-                let (mut orders, _) = Orders::read(&state);
+                let mut orders = Self::read(&state)?;
                 orders.gate_fallback = *way == "on";
                 orders.write(&state)?;
                 Ok(())
@@ -108,7 +115,7 @@ impl SetOrder {
         let said = with_lock(
             &state.join("sources.json.lock"),
             || -> Result<String, Error> {
-                let (mut orders, _) = Orders::read(&state);
+                let mut orders = Self::read(&state)?;
                 let said = match (*stage, rest) {
                     ("build", ["mirror", way @ ("on" | "off")]) => {
                         orders.mirror = *way == "on";

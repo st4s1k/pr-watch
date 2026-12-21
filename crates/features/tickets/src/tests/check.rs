@@ -10,15 +10,15 @@ use serde_json::json;
 
 use super::*;
 
-fn with_check_sessions<R>(
+fn with_check_mocks<R>(
     state_dir: &StateDir,
     now: i64,
-    setup: impl FnOnce(&mut MockSessions),
+    setup: impl FnOnce(&mut MockSessions, &mut MockPrograms),
     run: impl FnOnce(&Check<'_>) -> R,
 ) -> R {
     let mut sessions = MockSessions::new();
-    setup(&mut sessions);
-    let programs = MockPrograms::new();
+    let mut programs = MockPrograms::new();
+    setup(&mut sessions, &mut programs);
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let check = Check {
@@ -36,6 +36,15 @@ fn with_check_sessions<R>(
         now,
     };
     run(&check)
+}
+
+fn with_check_sessions<R>(
+    state_dir: &StateDir,
+    now: i64,
+    setup: impl FnOnce(&mut MockSessions),
+    run: impl FnOnce(&Check<'_>) -> R,
+) -> R {
+    with_check_mocks(state_dir, now, |sessions, _| setup(sessions), run)
 }
 
 fn with_check<R>(state_dir: &StateDir, now: i64, run: impl FnOnce(&Check<'_>) -> R) -> R {
@@ -322,7 +331,8 @@ fn handover_limited_logs_failure_once_per_session_and_why_leaving_old_live() {
         },
         |check| {
             let launcher = check.run.launcher();
-            let first = Check::handover_limited(&mut conn, &launcher, 1_762_074_000);
+            let live = prw_sessions::record::Record::live(&conn).unwrap_or_default();
+            let first = Check::handover_limited(&mut conn, &launcher, &live, 1_762_074_000);
             assert_eq!(first.len(), 1, "{first:?}");
             assert!(first[0].contains("PRJ-55:"), "{}", first[0]);
             assert!(first[0].contains("could not go on with"), "{}", first[0]);
@@ -340,7 +350,8 @@ fn handover_limited_logs_failure_once_per_session_and_why_leaving_old_live() {
                     .is_none()
             );
 
-            let second = Check::handover_limited(&mut conn, &launcher, 1_762_074_060);
+            let live = prw_sessions::record::Record::live(&conn).unwrap_or_default();
+            let second = Check::handover_limited(&mut conn, &launcher, &live, 1_762_074_060);
             assert!(second.is_empty(), "{second:?}");
         },
     );
@@ -463,5 +474,106 @@ fn one_jira_check_over_five_stories_and_fifteen_prs_parses_each_picture_once() {
     );
     assert_eq!(step.state, "done");
     assert_eq!(crate::prs::picture_parses(), 15);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn follow_all_reads_live_sessions_once_for_multiple_done_tickets() {
+    let dir = std::env::temp_dir().join(format!(
+        "prw-check-live-sessions-once-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    let state_dir = StateDir::new(&dir);
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    reg.add(prw_core::state::table_of::<crate::step::Step>());
+    let now = 1_700_000_000;
+
+    let parts = json!({"title": "A note"});
+    for key in ["KIT-11", "KIT-12", "KIT-13", "KIT-14"] {
+        crate::question::Question::add(
+            &mut conn,
+            key,
+            &crate::question::NewQuestion {
+                role: "architect",
+                blocks: "none",
+                parts: &parts,
+                pr: None,
+                decision: None,
+                note: true,
+            },
+            100,
+        )
+        .unwrap();
+    }
+
+    let live_id: prw_types::SessionId = "KIT-13-orders-build".parse().unwrap();
+    let live = prw_sessions::record::Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse("KIT-13"),
+        host: Some(live_id.clone()),
+        ..prw_sessions::record::Record::new(live_id)
+    };
+    prw_sessions::record::Record::claim(&mut conn, &live, false).unwrap();
+
+    let data = json!({
+        "rows": [
+            {"key": "KIT-11", "category": "done"},
+            {"key": "KIT-12", "category": "done"},
+            {"key": "KIT-13", "category": "done"},
+            {"key": "KIT-14", "category": "done"}
+        ]
+    });
+    let mut board = mock_board();
+    board.expect_comments().returning(|_| Ok(Vec::new()));
+    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+    board
+        .expect_descriptions()
+        .returning(|_| Ok(std::collections::HashMap::new()));
+    let shelf = prw_pr::pictureshelf::PictureShelf::new();
+
+    with_check_mocks(
+        &state_dir,
+        now,
+        |sessions, programs| {
+            sessions.expect_info().returning(|_| Ok(json!({})));
+            sessions.expect_screen().returning(|_| Ok(json!({})));
+            sessions.expect_end().returning(|_| Ok(()));
+            sessions.expect_list().returning(Vec::new);
+            programs
+                .expect_docker_prune()
+                .returning(|_| Ok(String::new()));
+        },
+        |check| {
+            prw_types::loads::Loads::reset();
+            check.follow_all(&reg, &mut conn, &board, &data, None, &shelf);
+            let reads_4 = prw_types::loads::Loads::count(prw_types::loads::Load::Live);
+
+            assert_eq!(Others::questions(&conn, &["KIT-11"]).len(), 0);
+            assert_eq!(Others::questions(&conn, &["KIT-12"]).len(), 0);
+            assert_eq!(Others::questions(&conn, &["KIT-13"]).len(), 1);
+            assert_eq!(Others::questions(&conn, &["KIT-14"]).len(), 0);
+
+            let more_data = json!({
+                "rows": [
+                    {"key": "KIT-11", "category": "done"},
+                    {"key": "KIT-12", "category": "done"},
+                    {"key": "KIT-13", "category": "done"},
+                    {"key": "KIT-14", "category": "done"},
+                    {"key": "KIT-15", "category": "done"},
+                    {"key": "KIT-16", "category": "done"},
+                    {"key": "KIT-17", "category": "done"}
+                ]
+            });
+            prw_types::loads::Loads::reset();
+            check.follow_all(&reg, &mut conn, &board, &more_data, None, &shelf);
+            let reads_7 = prw_types::loads::Loads::count(prw_types::loads::Load::Live);
+
+            assert_eq!(reads_7, reads_4);
+        },
+    );
+
+    drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
 }

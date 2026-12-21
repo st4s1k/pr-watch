@@ -1,3 +1,4 @@
+use prw_sessions::record::Record;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use serde_json::Value;
@@ -52,9 +53,11 @@ impl Flow<'_> {
 
     #[cfg(test)]
     fn pass(&self, conn: &mut Db, rows: &[&Value], siblings: bool) -> Vec<String> {
+        let live = Record::live(conn).unwrap_or_default();
         self.pass_on(
             conn,
             &prw_pr::pictureshelf::PictureShelf::new(),
+            &live,
             rows,
             siblings,
         )
@@ -64,15 +67,12 @@ impl Flow<'_> {
         &self,
         conn: &mut Db,
         shelf: &prw_pr::pictureshelf::PictureShelf,
+        live: &[Record],
         rows: &[&Value],
         siblings: bool,
     ) -> Vec<String> {
         let Self { run, reg, now } = *self;
-        let TicketRun {
-            state_dir,
-            branches,
-            ..
-        } = *run;
+        let (state_dir, branches) = (run.state_dir, run.branches);
         let Some(table) = reg.table(TABLE) else {
             return Vec::new();
         };
@@ -123,7 +123,7 @@ impl Flow<'_> {
                 },
                 plan: PlanFlags {
                     no_code: planned.yours_only(),
-                    session_live: !ticket.sessions(conn).is_empty(),
+                    session_live: !Ticket::sessions_in(live, key).is_empty(),
                 },
             };
             let Some(step) = ticket.step() else {
@@ -164,7 +164,13 @@ impl Flow<'_> {
 
     #[cfg(test)]
     pub fn follow(&self, conn: &mut Db, data: &Value) -> Vec<String> {
-        self.follow_on(conn, data, &prw_pr::pictureshelf::PictureShelf::new())
+        let live = Record::live(conn).unwrap_or_default();
+        self.follow_on(
+            conn,
+            data,
+            &prw_pr::pictureshelf::PictureShelf::new(),
+            &live,
+        )
     }
 
     pub fn follow_on(
@@ -172,6 +178,7 @@ impl Flow<'_> {
         conn: &mut Db,
         data: &Value,
         shelf: &prw_pr::pictureshelf::PictureShelf,
+        live: &[Record],
     ) -> Vec<String> {
         let Self { run, reg, now } = *self;
         let TicketRun {
@@ -191,8 +198,8 @@ impl Flow<'_> {
         }
         .run_on(conn, shelf);
         lines.extend(run.owed_finish(conn));
-        lines.extend(self.pass_on(conn, shelf, &rows, false));
-        lines.extend(self.pass_on(conn, shelf, &rows, true));
+        lines.extend(self.pass_on(conn, shelf, live, &rows, false));
+        lines.extend(self.pass_on(conn, shelf, live, &rows, true));
         lines.extend(LocalWork::start_all_on(state_dir, conn, shelf, &rows, run));
         lines.extend(
             crate::stay::Stay {

@@ -104,7 +104,7 @@ pub(crate) fn notes_rx(rx: &impl AsRx, kind: &str) -> Result<Vec<(String, String
     let (kind_len, prefix) = (note_name(kind, "").len(), note_name(kind, ""));
     let found: Vec<(String, String)> = rx
         .as_rx()
-        .query_map_cached(NOTES_UNDER, [prefix], |row| {
+        .query_map(NOTES_UNDER, [prefix], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
         })
         .map_err(broken)?;
@@ -411,7 +411,7 @@ impl<'a, C: AsRx> Keep<'a, C> {
         let found: Vec<(String, String)> = self
             .db
             .as_rx()
-            .query_map_cached(NOTES_UNDER, [prefix], |row| {
+            .query_map(NOTES_UNDER, [prefix], |row| {
                 Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
             })
             .map_err(broken)?;

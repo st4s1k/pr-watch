@@ -3,6 +3,7 @@ use crate::Error;
 use crate::Heard;
 use prw_core::log::OrLog;
 use prw_sessions::lane::{Direct, Lane};
+use prw_sessions::record::Record;
 use prw_store::store::Db;
 use prw_store::story::{Decision, Story};
 use prw_types::clock;
@@ -103,11 +104,13 @@ impl Others<'_> {
     }
 
     pub fn close_done(state_dir: &StateDir, conn: &mut Db, data: &Value) {
+        let live = Record::live(conn).unwrap_or_default();
         Self::close_done_on(
             state_dir,
             conn,
             data,
             &prw_pr::pictureshelf::PictureShelf::new(),
+            &live,
         );
     }
 
@@ -116,6 +119,7 @@ impl Others<'_> {
         conn: &mut Db,
         data: &Value,
         shelf: &prw_pr::pictureshelf::PictureShelf,
+        live: &[Record],
     ) {
         let prs = TicketPrs::read_on(conn, shelf);
         for row in read::all(data) {
@@ -126,7 +130,7 @@ impl Others<'_> {
                 continue;
             };
             let ticket = Ticket::of(conn, key);
-            if !ticket.sessions(conn).is_empty() {
+            if !Ticket::sessions_in(live, key).is_empty() {
                 continue;
             }
             if ticket.step().is_some_and(|s| s != Step::Done)
@@ -166,14 +170,15 @@ impl Others<'_> {
     }
 
     fn has_live_session(conn: &Db, key: &str) -> bool {
-        if !Ticket::of(conn, key).sessions(conn).is_empty() {
+        let live = Record::live(conn).unwrap_or_default();
+        if !Ticket::sessions_in(&live, key).is_empty() {
             return true;
         }
         let Ok(ticket) = key.parse::<prw_types::TicketKey>() else {
             return false;
         };
         let story = Story::of(conn, &ticket).key;
-        story.as_str() != key && !Ticket::of(conn, story.as_str()).sessions(conn).is_empty()
+        story.as_str() != key && !Ticket::sessions_in(&live, story.as_str()).is_empty()
     }
 
     fn has_session(conn: &Db, key: &str) -> bool {

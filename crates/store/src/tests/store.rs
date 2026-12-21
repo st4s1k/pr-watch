@@ -709,3 +709,20 @@ fn write_step_in_blocks_a_second_connection_until_commit() {
         .unwrap();
     assert_eq!(final_val, "second");
 }
+
+#[test]
+fn query_map_prepares_each_sql_once() {
+    use std::path::Path;
+    use std::sync::atomic::Ordering;
+
+    let mut db = open(Path::new(":memory:")).unwrap();
+    let prepares = count_select_prepares(&mut db);
+    let rx = db.rx();
+
+    for _ in 0..3 {
+        let _: Vec<String> = rx
+            .query_map("SELECT key FROM memory", [], |row| row.get(0))
+            .unwrap();
+    }
+    assert_eq!(prepares.load(Ordering::Relaxed), 1);
+}

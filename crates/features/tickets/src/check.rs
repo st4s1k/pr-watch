@@ -269,14 +269,15 @@ impl Check<'_> {
             branches,
         }
         .look_with(conn, data, branches_prefetched);
-        lines.extend(flow::Flow { run, reg, now }.follow_on(conn, data, shelf));
+        let live = Record::live(conn).unwrap_or_default();
+        lines.extend(flow::Flow { run, reg, now }.follow_on(conn, data, shelf, &live));
         lines.extend(self.stories(reg, conn, board, data, branches_prefetched, shelf));
-        Others::close_done_on(state_dir, conn, data, shelf);
+        Others::close_done_on(state_dir, conn, data, shelf, &live);
         lines.extend(Moves { state_dir }.follow_on(reg, conn, run, data, now, shelf));
         lines.extend(Auto { state_dir }.follow_on(reg, conn, run, data, now, shelf));
         lines.extend(Ended { state_dir }.follow_on(reg, conn, run, data, now, shelf));
         let launcher = run.launcher();
-        lines.extend(Self::handover_limited(conn, &launcher, now));
+        lines.extend(Self::handover_limited(conn, &launcher, &live, now));
         lines.extend(Parts { run }.follow_on(conn, data, shelf));
         lines.extend(OnBase::follow(conn, run));
         lines.extend(Back { board, data }.follow(conn, run));
@@ -290,7 +291,7 @@ impl Check<'_> {
             }
             .run(reg, conn),
         );
-        lines.extend(Reread { run, now }.run_on(reg, conn, shelf));
+        lines.extend(Reread { run, now }.run_on(reg, conn, shelf, &live));
         lines.extend(
             Strays {
                 sessions,
@@ -327,19 +328,23 @@ impl Check<'_> {
         lines
     }
 
-    fn handover_limited(conn: &mut Db, launcher: &Launcher, now: i64) -> Vec<String> {
+    fn handover_limited(
+        conn: &mut Db,
+        launcher: &Launcher,
+        live: &[Record],
+        now: i64,
+    ) -> Vec<String> {
         const HANDOVER_FAILED: &str = "handover-failed";
         let mut lines = Vec::new();
-        let live: Vec<Record> = Record::live(conn)
-            .unwrap_or_default()
-            .into_iter()
+        let live: Vec<&Record> = live
+            .iter()
             .filter(|one| matches!(one.kind, Kind::Plan | Kind::Build | Kind::Local))
             .collect();
         for session in live {
-            let Some(said) = Handover::log_hit_limit(&session) else {
+            let Some(said) = Handover::log_hit_limit(session) else {
                 continue;
             };
-            match Handover::continue_on_other(launcher, conn, &session, now) {
+            match Handover::continue_on_other(launcher, conn, session, now) {
                 Continued::As(next_id) => {
                     let notice = HandoverNotice {
                         key: &session.key.to_string(),

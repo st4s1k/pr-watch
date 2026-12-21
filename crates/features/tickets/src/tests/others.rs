@@ -231,7 +231,12 @@ fn close_done_stamps_closed_tickets_and_skips_indeterminate_or_fixing() {
         ]
     });
 
+    prw_types::loads::Loads::reset();
     Others::close_done(&dir, &mut conn, &data);
+    assert_eq!(
+        prw_types::loads::Loads::count(prw_types::loads::Load::Live),
+        1
+    );
     Others::close_done(&dir, &mut conn, &data);
 
     let closed = Question::all(&conn, "PRJ-401");

@@ -67,17 +67,6 @@ impl<'a> Rx<'a> {
         params: P,
         f: F,
     ) -> SqlResult<Vec<T>> {
-        let mut statement = self.locked().prepare(sql)?;
-        let rows = statement.query_map(params, f)?;
-        rows.collect()
-    }
-
-    pub fn query_map_cached<T, P: Params, F: FnMut(&Row<'_>) -> SqlResult<T>>(
-        &self,
-        sql: &str,
-        params: P,
-        f: F,
-    ) -> SqlResult<Vec<T>> {
         let mut statement = self.locked().prepare_cached(sql)?;
         let rows = statement.query_map(params, f)?;
         rows.collect()

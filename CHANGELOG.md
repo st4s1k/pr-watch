@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Less CPU during each check
+
+- **Changed** Each check now reads the live sessions once instead of once per ticket, and reuses prepared SQL statements for multi-row reads.
+
 ### Faster Jira ticket list checks
 
 - **Changed** A check uses less CPU when reading your Jira ticket list. PR Watch moves ticket data without copying it and fetches a ticket's description only when the ticket changed.

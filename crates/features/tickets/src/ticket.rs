@@ -452,7 +452,11 @@ impl Ticket {
     }
 
     pub fn reread(&self, conn: &Db) -> Found<StepEvent> {
-        if let Some(one) = self.sessions(conn).first() {
+        self.reread_in(conn, &Record::live(conn).unwrap_or_default())
+    }
+
+    pub fn reread_in(&self, conn: &Db, live: &[Record]) -> Found<StepEvent> {
+        if let Some(one) = Self::sessions_in(live, self.key()).first() {
             return Found {
                 words: format!(
                     "its {} session {} lives{JIRA_SAYS}",

@@ -3,6 +3,7 @@ use prw_core::log;
 use prw_core::table::Who;
 use prw_pr::reread::{Found, Reread as Said};
 use prw_sessions::judge::{Judge, KeyLook};
+use prw_sessions::record::Record;
 use prw_store::door::{self, Moved};
 use prw_store::registry::Registry;
 use prw_store::store::Db;
@@ -23,7 +24,8 @@ pub(crate) struct Reread<'a> {
 impl Reread<'_> {
     #[cfg(test)]
     pub(crate) fn run(&self, reg: &Registry, conn: &mut Db) -> Vec<String> {
-        self.run_on(reg, conn, &prw_pr::pictureshelf::PictureShelf::new())
+        let live = Record::live(conn).unwrap_or_default();
+        self.run_on(reg, conn, &prw_pr::pictureshelf::PictureShelf::new(), &live)
     }
 
     pub(crate) fn run_on(
@@ -31,6 +33,7 @@ impl Reread<'_> {
         reg: &Registry,
         conn: &mut Db,
         shelf: &prw_pr::pictureshelf::PictureShelf,
+        live: &[Record],
     ) -> Vec<String> {
         let Self { run, now } = *self;
         let state_dir = run.state_dir;
@@ -65,7 +68,7 @@ impl Reread<'_> {
                     to: None,
                 }
             } else {
-                ticket.reread(conn)
+                ticket.reread_in(conn, live)
             };
             let mut line = RereadPlan::line(&one.key, &found.words);
             let mut looking = false;
@@ -73,7 +76,7 @@ impl Reread<'_> {
                 RereadPlan::next_step(
                     waiting,
                     found.to.is_some(),
-                    !ticket.sessions(conn).is_empty(),
+                    !Ticket::sessions_in(live, &one.key).is_empty(),
                 ),
                 found.to,
             ) {

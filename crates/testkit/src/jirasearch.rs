@@ -51,7 +51,11 @@ impl JiraSearch {
             .as_str()
             .and_then(|token| token.parse::<usize>().ok())
             .unwrap_or(0);
-        JiraPage::of(&found, from, size).text()
+        let named: Option<Vec<&str>> = asked["fields"]
+            .as_array()
+            .map(|list| list.iter().filter_map(Value::as_str).collect());
+        let only = named.as_deref().filter(|list| !list.contains(&"*all"));
+        JiraPage::of(&found, from, size, only).text()
     }
 
     pub fn matching(&self, jql: &str) -> Vec<&Value> {

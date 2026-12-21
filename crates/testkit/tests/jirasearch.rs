@@ -67,15 +67,19 @@ fn the_search_answer_is_the_same_text() {
     let heavy = json!({"jql": BY_PARENT, "maxResults": 10, "fields": ["summary", "description"]});
     assert_eq!(
         asked(&search, &heavy),
-        format!(
-            r#"{{"isLast":false,"issues":[{TASK_ONE},{TASK_TWO},{TASK_THREE}],"nextPageToken":"3"}}"#
+        concat!(
+            r#"{"isLast":false,"issues":["#,
+            r#"{"fields":{"summary":"first task"},"key":"T-1"},"#,
+            r#"{"fields":{"summary":"second task"},"key":"T-2"},"#,
+            r#"{"fields":{"summary":"third task"},"key":"T-3"}"#,
+            r#"],"nextPageToken":"3"}"#
         )
     );
     let mut next = heavy;
     next["nextPageToken"] = json!("3");
     assert_eq!(
         asked(&search, &next),
-        format!(r#"{{"isLast":true,"issues":[{TASK_FOUR}]}}"#)
+        r#"{"isLast":true,"issues":[{"fields":{"summary":"fourth task"},"key":"T-4"}]}"#
     );
 }
 
@@ -92,4 +96,78 @@ fn a_search_copies_no_issue() {
             "{jql}"
         );
     }
+}
+
+const FULL_ONE: &str = r#"{"fields":{"comment":{"comments":[],"total":0},"description":"the first long text","status":{"name":"Open"},"summary":"first full"},"id":"101","key":"F-1"}"#;
+const FULL_TWO: &str = r#"{"fields":{"comment":{"comments":[],"total":0},"description":"the second long text","status":{"name":"Open"},"summary":"second full"},"id":"102","key":"F-2"}"#;
+const FULL_THREE: &str = r#"{"fields":{"comment":{"comments":[],"total":0},"description":"the third long text","status":{"name":"Done"},"summary":"third full"},"id":"103","key":"F-3"}"#;
+const FULL_FOUR: &str = r#"{"fields":{"comment":{"comments":[],"total":0},"description":"the fourth long text","status":{"name":"Done"},"summary":"fourth full"},"id":"104","key":"F-4"}"#;
+const ALL_FULL: &str = "key in (F-1, F-2, F-3, F-4)";
+
+fn full_search() -> JiraSearch {
+    let issues = [FULL_ONE, FULL_TWO, FULL_THREE, FULL_FOUR]
+        .iter()
+        .map(|text| serde_json::from_str(text).unwrap_or_else(|why| panic!("{text}: {why}")))
+        .collect();
+    JiraSearch::of("POST /rest/api/3/search/jql", issues, "me-id", 3)
+}
+
+fn answered(body: &Value) -> Value {
+    let text = asked(&full_search(), body);
+    serde_json::from_str(&text).unwrap_or_else(|why| panic!("{text}: {why}"))
+}
+
+#[test]
+fn a_search_for_some_fields_answers_only_those_fields() {
+    let page = answered(&json!({"jql": "key in (F-1)", "fields": ["summary", "status"]}));
+
+    assert_eq!(
+        page["issues"],
+        json!([{
+            "id": "101",
+            "key": "F-1",
+            "fields": {"summary": "first full", "status": {"name": "Open"}}
+        }])
+    );
+}
+
+#[test]
+fn a_search_for_descriptions_answers_only_them_on_the_heavy_page() {
+    let page = answered(&json!({"jql": ALL_FULL, "maxResults": 10, "fields": ["description"]}));
+
+    assert_eq!(
+        page,
+        json!({
+            "isLast": false,
+            "nextPageToken": "3",
+            "issues": [
+                {"id": "101", "key": "F-1", "fields": {"description": "the first long text"}},
+                {"id": "102", "key": "F-2", "fields": {"description": "the second long text"}},
+                {"id": "103", "key": "F-3", "fields": {"description": "the third long text"}}
+            ]
+        })
+    );
+}
+
+#[test]
+fn a_search_for_no_fields_or_all_of_them_answers_every_field() {
+    let search = full_search();
+    let whole =
+        format!(r#"{{"isLast":true,"issues":[{FULL_ONE},{FULL_TWO},{FULL_THREE},{FULL_FOUR}]}}"#);
+
+    assert_eq!(asked(&search, &json!({"jql": ALL_FULL})), whole);
+    assert_eq!(
+        asked(&search, &json!({"jql": ALL_FULL, "fields": ["*all"]})),
+        whole
+    );
+}
+
+#[test]
+fn a_field_the_issue_does_not_hold_is_left_out() {
+    let page = answered(&json!({"jql": "key in (F-2)", "fields": ["summary", "customfield_1"]}));
+
+    assert_eq!(
+        page["issues"],
+        json!([{"id": "102", "key": "F-2", "fields": {"summary": "second full"}}])
+    );
 }

@@ -1,6 +1,9 @@
-use serde_json::{json, Value};
+use std::collections::HashSet;
+
+use serde_json::Value;
 
 use crate::jira::Seen;
+use crate::jirapage::JiraPage;
 
 #[derive(Clone)]
 pub struct JiraSearch {
@@ -48,22 +51,15 @@ impl JiraSearch {
             .as_str()
             .and_then(|token| token.parse::<usize>().ok())
             .unwrap_or(0);
-        let upto = (from + size).min(found.len());
-        let page = found.get(from..upto).unwrap_or_default();
-        let mut said = json!({"issues": page, "isLast": upto >= found.len()});
-        if upto < found.len() {
-            said["nextPageToken"] = json!(upto.to_string());
-        }
-        said.to_string()
+        JiraPage::of(&found, from, size).text()
     }
 
-    fn matching(&self, jql: &str) -> Vec<Value> {
+    pub fn matching(&self, jql: &str) -> Vec<&Value> {
         if let Some(keys) = Self::listed(jql, "key in (") {
             return self
                 .issues
                 .iter()
-                .filter(|one| keys.iter().any(|key| one["key"] == key.as_str()))
-                .cloned()
+                .filter(|one| one["key"].as_str().is_some_and(|key| keys.contains(key)))
                 .collect();
         }
         if let Some(parents) = Self::listed(jql, "parent in (") {
@@ -71,27 +67,25 @@ impl JiraSearch {
                 .issues
                 .iter()
                 .filter(|one| {
-                    parents
-                        .iter()
-                        .any(|key| one["fields"]["parent"]["key"] == key.as_str())
+                    one["fields"]["parent"]["key"]
+                        .as_str()
+                        .is_some_and(|key| parents.contains(key))
                 })
-                .cloned()
                 .collect();
         }
         self.issues
             .iter()
             .filter(|one| one["fields"]["assignee"]["accountId"] == self.me.as_str())
-            .cloned()
             .collect()
     }
 
-    fn listed(jql: &str, head: &str) -> Option<Vec<String>> {
+    fn listed<'a>(jql: &'a str, head: &str) -> Option<HashSet<&'a str>> {
         let rest = jql.strip_prefix(head)?;
         let inside = rest.split(')').next()?;
         Some(
             inside
                 .split(',')
-                .map(|key| key.trim().to_string())
+                .map(str::trim)
                 .filter(|key| !key.is_empty())
                 .collect(),
         )

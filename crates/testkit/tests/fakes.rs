@@ -178,3 +178,49 @@ fn fake_github_cut_after_bytes_closes_the_body_before_content_length() {
     let err = raw_get(&gh.url, "/cut").expect_err("cut body");
     assert!(err.starts_with("incomplete body: 5 of "), "{err}");
 }
+
+fn one_answer_world(world: &std::path::Path, said: &str) {
+    std::fs::write(
+        world,
+        json!({"answers": [
+            {"call": "GET other", "body": {"said": "never"}},
+            {"call": "GET said", "body": {"said": said}}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn the_world_file_is_parsed_once_for_many_requests() {
+    let sandbox = Sandbox::new("");
+    let world = sandbox.root().join("world.json");
+    one_answer_world(&world, "A");
+    let gh = FakeGithub::start(world, sandbox.root().join("github.log"));
+    for _ in 0..20 {
+        let (status, body) = raw_get(&gh.url, "/said").expect("answered");
+        assert_eq!(
+            (status, body.as_slice()),
+            (200, br#"{"said":"A"}"#.as_slice())
+        );
+    }
+    assert_eq!(gh.world_parses(), 1);
+}
+
+#[test]
+fn a_rewritten_world_answers_the_next_request() {
+    let sandbox = Sandbox::new("");
+    let world = sandbox.root().join("world.json");
+    one_answer_world(&world, "A");
+    let gh = FakeGithub::start(world.clone(), sandbox.root().join("github.log"));
+    for round in 0..200 {
+        let said = if round % 2 == 0 { "A" } else { "B" };
+        one_answer_world(&world, said);
+        let (status, body) = raw_get(&gh.url, "/said").expect("answered");
+        assert_eq!(
+            (status, String::from_utf8_lossy(&body).into_owned()),
+            (200, format!(r#"{{"said":"{said}"}}"#)),
+            "round {round}"
+        );
+    }
+}

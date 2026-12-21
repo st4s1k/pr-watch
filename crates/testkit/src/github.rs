@@ -9,8 +9,11 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+use crate::githubworld::GithubWorld;
+
 pub struct FakeGithub {
     pub url: String,
+    world: Arc<GithubWorld>,
     stop: Arc<AtomicBool>,
     server: Option<JoinHandle<()>>,
 }
@@ -32,24 +35,30 @@ impl FakeGithub {
                 .local_addr()
                 .unwrap_or_else(|why| panic!("an address: {why}"))
         );
+        let world = Arc::new(GithubWorld::at(world));
         let stop = Arc::new(AtomicBool::new(false));
         let server = {
-            let stop = Arc::clone(&stop);
+            let (world, stop) = (Arc::clone(&world), Arc::clone(&stop));
             thread::spawn(move || {
                 for stream in listener.incoming().flatten() {
                     if stop.load(Ordering::SeqCst) {
                         break;
                     }
-                    let (world, log) = (world.clone(), log.clone());
+                    let (world, log) = (Arc::clone(&world), log.clone());
                     thread::spawn(move || answer(stream, &world, &log));
                 }
             })
         };
         FakeGithub {
             url,
+            world,
             stop,
             server: Some(server),
         }
+    }
+
+    pub fn world_parses(&self) -> usize {
+        self.world.parses()
     }
 }
 
@@ -107,17 +116,6 @@ fn read_request(stream: &mut TcpStream) -> Option<Request> {
         headers,
         body: String::from_utf8_lossy(&data[head_end..]).into_owned(),
     })
-}
-
-fn world_entries(world: &PathBuf) -> Vec<Value> {
-    fs::read_to_string(world)
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .and_then(|world| world["answers"].as_array().cloned())
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|entry| entry["call"].is_string())
-        .collect()
 }
 
 fn flatten(prefix: &str, value: &Value, out: &mut Vec<String>) {
@@ -291,7 +289,7 @@ fn builtin(request: &Request) -> Option<Value> {
     .then(|| serde_json::json!({"status": 200, "body": {"resources": {}}}))
 }
 
-fn answer(mut stream: TcpStream, world: &PathBuf, log: &PathBuf) {
+fn answer(mut stream: TcpStream, world: &GithubWorld, log: &PathBuf) {
     let Some(request) = read_request(&mut stream) else {
         return;
     };
@@ -306,7 +304,7 @@ fn answer(mut stream: TcpStream, world: &PathBuf, log: &PathBuf) {
             .as_bytes(),
         );
     }
-    let entry = found(&world_entries(world), &request).or_else(|| builtin(&request));
+    let entry = found(&world.entries(), &request).or_else(|| builtin(&request));
     let Some(entry) = entry else {
         let body = format!(
             r#"{{"message":"fake github: no answer in the world for {} {}"}}"#,
@@ -327,7 +325,7 @@ fn answer(mut stream: TcpStream, world: &PathBuf, log: &PathBuf) {
         return;
     }
     if let Some(name) = entry["until"].as_str() {
-        crate::http::HttpReply::wait_until(&world.with_file_name(name));
+        crate::http::HttpReply::wait_until(&world.path().with_file_name(name));
     }
     if let Some(ms) = entry["sleep_ms"].as_u64() {
         thread::sleep(Duration::from_millis(ms));

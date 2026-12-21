@@ -110,9 +110,7 @@ fn agy_plan_limit_detects_quota_errors_in_log_and_on_screen() {
 
 #[test]
 fn plan_until_holds_each_provider_separately() {
-    let dir = std::env::temp_dir().join(format!("prw-plan-until-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = prw_types::fresh_dir("prw-plan-until");
     let state_dir = StateDir::new(&dir);
     let conn = prw_store::store::open(&state_dir.db()).unwrap();
     keep::Keep::on(&conn)

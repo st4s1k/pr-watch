@@ -2193,6 +2193,7 @@ mod pr_push {
 
         github(&s, &remote, &json!({"merged": true}));
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
+        assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert!(
             checkout_dir(&s).exists(),
             "the worktree is kept while a live session is in it"

@@ -1,11 +1,13 @@
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::Path;
+use std::process::{Command, Output};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use serde_json::json;
+use serde_json::{json, Value};
 use testkit::{FakeGithub, FakeJira, Sandbox};
 
 fn stopped(sandbox: &Sandbox, fake: &str, name: &str) -> String {
@@ -223,4 +225,159 @@ fn a_rewritten_world_answers_the_next_request() {
             "round {round}"
         );
     }
+}
+
+fn github_of(sandbox: &Sandbox, world: &str) -> FakeGithub {
+    let file = sandbox.root().join("world.json");
+    std::fs::write(&file, world).unwrap();
+    FakeGithub::start(file, sandbox.root().join("github.log"))
+}
+
+fn assert_fault(url: &str, path: &str, named: &str) {
+    let (status, body) = raw_get(url, path).expect("answered");
+    let said = String::from_utf8_lossy(&body).into_owned();
+    assert_eq!(status, 599, "{said}");
+    let reply: Value = serde_json::from_str(&said).expect("a JSON body");
+    let words = reply["message"]
+        .as_str()
+        .or_else(|| reply["errorMessages"][0].as_str())
+        .unwrap_or_else(|| panic!("the fault has words: {said}"));
+    assert!(words.contains(named), "{named} is not in: {words}");
+}
+
+#[test]
+fn a_world_that_does_not_parse_answers_599_and_names_it() {
+    let sandbox = Sandbox::new("");
+    let world = sandbox.root().join("world.json");
+    let gh = github_of(&sandbox, r#"{"answers":["#);
+    for broken in [r#"{"answers":["#, "", "[]", r#"{"answer": []}"#] {
+        std::fs::write(&world, broken).unwrap();
+        assert_fault(&gh.url, "/said", &world.display().to_string());
+    }
+    std::fs::remove_file(&world).unwrap();
+    assert_fault(&gh.url, "/said", &world.display().to_string());
+    one_answer_world(&world, "A");
+    let (status, _) = raw_get(&gh.url, "/said").expect("answered");
+    assert_eq!(status, 200);
+}
+
+#[test]
+fn a_world_entry_without_a_call_answers_599() {
+    let sandbox = Sandbox::new("");
+    let world = sandbox.root().join("world.json");
+    let gh = github_of(&sandbox, r#"{"answers": [{"body": {}}]}"#);
+    assert_fault(&gh.url, "/said", "answers[0]");
+    std::fs::write(
+        &world,
+        r#"{"answers": [{"call": "GET said", "body": {}}, {"call": 7}]}"#,
+    )
+    .unwrap();
+    assert_fault(&gh.url, "/said", "answers[1]");
+}
+
+#[test]
+fn a_missing_file_answers_599_and_names_the_path() {
+    let sandbox = Sandbox::new("");
+    let nope = sandbox.root().join("nope").display().to_string();
+    let gh = github_of(
+        &sandbox,
+        &json!({"answers": [{"call": "GET pack", "file": nope}]}).to_string(),
+    );
+    assert_fault(&gh.url, "/pack", &nope);
+}
+
+#[test]
+fn a_status_written_as_text_answers_599() {
+    let sandbox = Sandbox::new("");
+    let gh = github_of(
+        &sandbox,
+        &json!({"answers": [
+            {"call": "GET said", "status": "500", "body": {}},
+            {"call": "GET low", "status": 99, "body": {}},
+            {"call": "GET high", "status": 600, "body": {}},
+            {"call": "GET plain", "body": {}}
+        ]})
+        .to_string(),
+    );
+    for call in ["said", "low", "high"] {
+        assert_fault(&gh.url, &format!("/{call}"), &format!("GET {call}"));
+    }
+    let (status, _) = raw_get(&gh.url, "/plain").expect("answered");
+    assert_eq!(status, 200);
+}
+
+#[test]
+fn a_mark_that_never_comes_answers_599_for_github_and_jira() {
+    let sandbox = Sandbox::new("");
+    let limit = Duration::from_millis(100);
+    let mark = sandbox.root().join("go.mark").display().to_string();
+    let world = sandbox.root().join("world.json");
+    std::fs::write(
+        &world,
+        json!({"answers": [{"call": "GET hold", "until": "go.mark", "body": {}}]}).to_string(),
+    )
+    .unwrap();
+    let gh = FakeGithub::start_waiting(world, sandbox.root().join("github.log"), limit);
+    let jira = FakeJira::start_waiting(
+        sandbox.root().to_path_buf(),
+        &[("GET /hold", r#"until go.mark 201 {"ready":true}"#)],
+        limit,
+    );
+    let began = Instant::now();
+    assert_fault(&gh.url, "/hold", &mark);
+    assert_fault(&jira.url, "/hold", &mark);
+    assert!(began.elapsed() < Duration::from_secs(5));
+}
+
+#[test]
+fn a_call_log_that_cannot_be_written_is_said() {
+    let sandbox = Sandbox::new("");
+    let world = sandbox.root().join("world.json");
+    one_answer_world(&world, "A");
+    let log = sandbox.root().join("missing").join("github.log");
+    let gh = FakeGithub::start(world, log.clone());
+    assert_fault(&gh.url, "/said", &log.display().to_string());
+}
+
+fn run_fake(program: &str, words: &[&str], env: &[(&str, &Path)]) -> Output {
+    Command::new(program)
+        .args(words)
+        .env_remove("FAKE_DOCKER_LOG")
+        .envs(env.iter().copied())
+        .output()
+        .unwrap_or_else(|why| panic!("{program} runs: {why}"))
+}
+
+fn assert_stopped(run: &Output, file: &Path) {
+    let said = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "it went on: {said}");
+    assert!(said.contains(&file.display().to_string()), "{said}");
+}
+
+#[test]
+fn a_fake_program_that_cannot_write_its_call_log_stops_and_names_it() {
+    let sandbox = Sandbox::new("");
+    let log = sandbox.root().join("missing").join("calls.log");
+    let sessions = sandbox.root().join("sessions");
+    std::fs::write(&sessions, "").unwrap();
+    for (program, name) in [
+        (env!("CARGO_BIN_EXE_fake-docker"), "FAKE_DOCKER_LOG"),
+        (env!("CARGO_BIN_EXE_fake-tmux"), "FAKE_TMUX_LOG"),
+        (env!("CARGO_BIN_EXE_fake-launchctl"), "FAKE_LAUNCHCTL_LOG"),
+    ] {
+        let env = [("FAKE_TMUX_SESSIONS", sessions.as_path()), (name, &log)];
+        assert_stopped(&run_fake(program, &["list"], &env), &log);
+    }
+}
+
+#[test]
+fn fake_docker_stops_on_an_images_file_it_cannot_read() {
+    let sandbox = Sandbox::new("");
+    let images = sandbox.root().join("images");
+    let run = run_fake(
+        env!("CARGO_BIN_EXE_fake-docker"),
+        &["image", "prune"],
+        &[("FAKE_DOCKER_IMAGES", &images)],
+    );
+    assert_stopped(&run, &images);
 }

@@ -36,7 +36,8 @@ fn prune() {
     let Some(file) = std::env::var_os("FAKE_DOCKER_IMAGES") else {
         return;
     };
-    let text = std::fs::read_to_string(&file).unwrap_or_default();
+    let text = std::fs::read_to_string(&file)
+        .unwrap_or_else(|why| panic!("the images are read: {}: {why}", Path::new(&file).display()));
     let (mut kept, mut gone) = (Vec::new(), Vec::new());
     for line in text.lines() {
         let words: Vec<&str> = line.split_whitespace().collect();

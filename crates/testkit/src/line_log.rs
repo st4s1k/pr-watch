@@ -13,7 +13,8 @@ impl LineLog {
         std::fs::OpenOptions::new()
             .create(true)
             .append(true)
-            .open(&self.0)?
-            .write_all(format!("{line}\n").as_bytes())
+            .open(&self.0)
+            .and_then(|mut file| file.write_all(format!("{line}\n").as_bytes()))
+            .map_err(|why| std::io::Error::new(why.kind(), format!("{}: {why}", self.0.display())))
     }
 }

@@ -5,14 +5,33 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use serde_json::Value;
+
 pub(crate) struct HttpReply;
 
 impl HttpReply {
-    pub(crate) fn wait_until(mark: &Path) {
-        let give_up = Instant::now() + Duration::from_secs(120);
-        while !mark.exists() && Instant::now() < give_up {
+    pub(crate) const MARK_WAIT: Duration = Duration::from_secs(120);
+
+    pub(crate) fn wait_until(mark: &Path, limit: Duration) -> bool {
+        let give_up = Instant::now() + limit;
+        while !mark.exists() {
+            if Instant::now() >= give_up {
+                return false;
+            }
             thread::sleep(Duration::from_millis(20));
         }
+        true
+    }
+
+    pub(crate) fn fault(stream: &mut TcpStream, body: &Value) {
+        Self::write(
+            stream,
+            "599 Fault",
+            "application/json",
+            &[],
+            body.to_string().as_bytes(),
+            None,
+        );
     }
 
     pub(crate) fn write(

@@ -1,7 +1,8 @@
-use std::fs::{self, OpenOptions};
-use std::io::{Read, Write};
+use std::fmt::Display;
+use std::fs;
+use std::io::{self, Read};
 use std::net::{TcpListener, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
@@ -10,6 +11,8 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::githubworld::GithubWorld;
+use crate::http::HttpReply;
+use crate::line_log::LineLog;
 
 pub struct FakeGithub {
     pub url: String,
@@ -27,6 +30,10 @@ struct Request {
 
 impl FakeGithub {
     pub fn start(world: PathBuf, log: PathBuf) -> FakeGithub {
+        Self::start_waiting(world, log, HttpReply::MARK_WAIT)
+    }
+
+    pub fn start_waiting(world: PathBuf, log: PathBuf, mark_wait: Duration) -> FakeGithub {
         let listener =
             TcpListener::bind("127.0.0.1:0").unwrap_or_else(|why| panic!("a free port: {why}"));
         let url = format!(
@@ -45,7 +52,7 @@ impl FakeGithub {
                         break;
                     }
                     let (world, log) = (Arc::clone(&world), log.clone());
-                    thread::spawn(move || answer(stream, &world, &log));
+                    thread::spawn(move || answer(stream, &world, &log, mark_wait));
                 }
             })
         };
@@ -184,10 +191,20 @@ fn body_json(entry: &Value) -> Option<Value> {
     }
 }
 
+fn status_of(entry: &Value) -> Option<u16> {
+    let Some(status) = entry.get("status") else {
+        return Some(200);
+    };
+    status
+        .as_u64()
+        .and_then(|code| u16::try_from(code).ok())
+        .filter(|code| (100..=599).contains(code))
+}
+
 fn is_error_entry(entry: &Value) -> bool {
     entry["drop"] == true
         || entry["cut_after_bytes"].is_u64()
-        || entry["status"].as_u64().unwrap_or(200) >= 400
+        || status_of(entry).is_none_or(|code| code >= 400)
 }
 
 fn copy_error(target: &mut Value, err: &Value) {
@@ -289,29 +306,59 @@ fn builtin(request: &Request) -> Option<Value> {
     .then(|| serde_json::json!({"status": 200, "body": {"resources": {}}}))
 }
 
-fn answer(mut stream: TcpStream, world: &GithubWorld, log: &PathBuf) {
+fn fault(stream: &mut TcpStream, why: impl Display) {
+    HttpReply::fault(
+        stream,
+        &serde_json::json!({"message": format!("fake github: {why}")}),
+    );
+}
+
+fn body_of(entry: &Value) -> io::Result<(&'static str, Vec<u8>)> {
+    if let Some(path) = entry["file"].as_str() {
+        return fs::read(path)
+            .map(|bytes| ("application/octet-stream", bytes))
+            .map_err(|why| io::Error::new(why.kind(), format!("{path}: {why}")));
+    }
+    let body = match &entry["body"] {
+        Value::String(text) => text.as_bytes().to_vec(),
+        Value::Null => Vec::new(),
+        other => other.to_string().into_bytes(),
+    };
+    Ok(("application/json", body))
+}
+
+fn answer(mut stream: TcpStream, world: &GithubWorld, log: &Path, mark_wait: Duration) {
     let Some(request) = read_request(&mut stream) else {
         return;
     };
-    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log) {
-        let _ = file.write_all(
-            format!(
-                "{} {} {}\n",
-                request.method,
-                request.path.trim_start_matches('/'),
-                request.body
-            )
-            .as_bytes(),
+    if let Err(why) = LineLog::at(log).append(format!(
+        "{} {} {}",
+        request.method,
+        request.path.trim_start_matches('/'),
+        request.body
+    )) {
+        return fault(
+            &mut stream,
+            format!("the call log cannot be written: {why}"),
         );
     }
-    let entry = found(&world.entries(), &request).or_else(|| builtin(&request));
+    let entries = match world.entries() {
+        Ok(entries) => entries,
+        Err(why) => {
+            return fault(
+                &mut stream,
+                format!("the world {} {why}", world.path().display()),
+            )
+        }
+    };
+    let entry = found(&entries, &request).or_else(|| builtin(&request));
     let Some(entry) = entry else {
         let body = format!(
             r#"{{"message":"fake github: no answer in the world for {} {}"}}"#,
             request.method,
             request.path.trim_start_matches('/')
         );
-        crate::http::HttpReply::write(
+        HttpReply::write(
             &mut stream,
             "404 Answer",
             "application/json",
@@ -321,28 +368,33 @@ fn answer(mut stream: TcpStream, world: &GithubWorld, log: &PathBuf) {
         );
         return;
     };
+    let Some(status) = status_of(&entry) else {
+        return fault(
+            &mut stream,
+            format!(
+                "the status {} of {} is not a number from 100 to 599",
+                entry["status"], entry["call"]
+            ),
+        );
+    };
     if entry["drop"] == true {
         return;
     }
     if let Some(name) = entry["until"].as_str() {
-        crate::http::HttpReply::wait_until(&world.path().with_file_name(name));
+        let mark = world.path().with_file_name(name);
+        if !HttpReply::wait_until(&mark, mark_wait) {
+            return fault(
+                &mut stream,
+                format!("the mark {} never came", mark.display()),
+            );
+        }
     }
     if let Some(ms) = entry["sleep_ms"].as_u64() {
         thread::sleep(Duration::from_millis(ms));
     }
-    let (content_type, body) = match entry["file"].as_str() {
-        Some(path) => (
-            "application/octet-stream",
-            fs::read(path).unwrap_or_default(),
-        ),
-        None => (
-            "application/json",
-            match &entry["body"] {
-                Value::String(text) => text.as_bytes().to_vec(),
-                Value::Null => Vec::new(),
-                other => other.to_string().into_bytes(),
-            },
-        ),
+    let (content_type, body) = match body_of(&entry) {
+        Ok(read) => read,
+        Err(why) => return fault(&mut stream, format!("the file cannot be read: {why}")),
     };
     let headers: Vec<(String, String)> = entry["headers"]
         .as_object()
@@ -350,14 +402,10 @@ fn answer(mut stream: TcpStream, world: &GithubWorld, log: &PathBuf) {
         .flatten()
         .filter_map(|(name, value)| Some((name.clone(), value.as_str()?.to_string())))
         .collect();
-    let status = entry["status"]
-        .as_u64()
-        .and_then(|code| u16::try_from(code).ok())
-        .unwrap_or(200);
     let cut = entry["cut_after_bytes"]
         .as_u64()
         .and_then(|bytes| usize::try_from(bytes).ok());
-    crate::http::HttpReply::write(
+    HttpReply::write(
         &mut stream,
         &format!("{status} Answer"),
         content_type,

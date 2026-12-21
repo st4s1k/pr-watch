@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use crate::http::HttpReply;
 use crate::jirasearch::JiraSearch;
 
 #[derive(Clone, Debug)]
@@ -34,21 +35,30 @@ pub struct FakeJira {
 
 impl FakeJira {
     pub fn start(routes: &[(&str, &str)]) -> FakeJira {
-        Self::serve(None, routes, None)
+        Self::serve(None, routes, None, HttpReply::MARK_WAIT)
     }
 
     pub fn start_in(folder: PathBuf, routes: &[(&str, &str)]) -> FakeJira {
-        Self::serve(Some(folder), routes, None)
+        Self::start_waiting(folder, routes, HttpReply::MARK_WAIT)
+    }
+
+    pub fn start_waiting(
+        folder: PathBuf,
+        routes: &[(&str, &str)],
+        mark_wait: Duration,
+    ) -> FakeJira {
+        Self::serve(Some(folder), routes, None, mark_wait)
     }
 
     pub fn start_searching(routes: &[(&str, &str)], search: JiraSearch) -> FakeJira {
-        Self::serve(None, routes, Some(search))
+        Self::serve(None, routes, Some(search), HttpReply::MARK_WAIT)
     }
 
     fn serve(
         folder: Option<PathBuf>,
         routes: &[(&str, &str)],
         search: Option<JiraSearch>,
+        mark_wait: Duration,
     ) -> FakeJira {
         let listener =
             TcpListener::bind("127.0.0.1:0").unwrap_or_else(|why| panic!("a free port: {why}"));
@@ -88,6 +98,7 @@ impl FakeJira {
                             folder.as_deref(),
                             search.as_ref().as_ref(),
                             &seen,
+                            mark_wait,
                         );
                     });
                 }
@@ -242,6 +253,7 @@ fn answer(
     folder: Option<&Path>,
     search: Option<&JiraSearch>,
     seen: &Mutex<Vec<Seen>>,
+    mark_wait: Duration,
 ) {
     let Some(request) = read_request(&mut stream) else {
         return;
@@ -251,7 +263,7 @@ fn answer(
         seen.lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(request);
-        crate::http::HttpReply::write(
+        HttpReply::write(
             &mut stream,
             "200 OK",
             "application/json",
@@ -280,7 +292,7 @@ fn answer(
     log.push(request);
     drop(log);
     let Some(spec) = spec else {
-        crate::http::HttpReply::write(
+        HttpReply::write(
             &mut stream,
             "404 Not Found",
             "application/json",
@@ -300,7 +312,10 @@ fn answer(
         } else {
             path.to_path_buf()
         };
-        crate::http::HttpReply::wait_until(&mark);
+        if !HttpReply::wait_until(&mark, mark_wait) {
+            let why = format!("fake jira: the mark {} never came", mark.display());
+            return HttpReply::fault(&mut stream, &serde_json::json!({"errorMessages": [why]}));
+        }
     }
     if let Some(ms) = plan.sleep_ms {
         thread::sleep(Duration::from_millis(ms));
@@ -313,7 +328,7 @@ fn answer(
     } else {
         with_status(plan.rest)
     };
-    crate::http::HttpReply::write(
+    HttpReply::write(
         &mut stream,
         &status,
         "application/json",

@@ -1,13 +1,36 @@
+use std::fmt;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::Value;
 
+#[derive(Clone)]
+pub(crate) enum WorldFault {
+    Unread(Arc<io::Error>),
+    NotJson(Arc<serde_json::Error>),
+    NoAnswers,
+    NoCall(usize),
+}
+
+impl fmt::Display for WorldFault {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unread(why) => write!(out, "cannot be read: {why}"),
+            Self::NotJson(why) => write!(out, "is not JSON: {why}"),
+            Self::NoAnswers => out.write_str("has no answers array"),
+            Self::NoCall(at) => write!(out, "has no text call in answers[{at}]"),
+        }
+    }
+}
+
+type Entries = Result<Arc<[Value]>, WorldFault>;
+
 pub(crate) struct GithubWorld {
     path: PathBuf,
-    kept: Mutex<(Vec<u8>, Arc<[Value]>)>,
+    kept: Mutex<Option<(Vec<u8>, Entries)>>,
     parses: AtomicUsize,
 }
 
@@ -15,7 +38,7 @@ impl GithubWorld {
     pub(crate) fn at(path: PathBuf) -> Self {
         Self {
             path,
-            kept: Mutex::new((Vec::new(), Arc::from(Vec::new()))),
+            kept: Mutex::new(None),
             parses: AtomicUsize::new(0),
         }
     }
@@ -28,32 +51,29 @@ impl GithubWorld {
         self.parses.load(Ordering::SeqCst)
     }
 
-    pub(crate) fn entries(&self) -> Arc<[Value]> {
-        let bytes = fs::read(&self.path).unwrap_or_default();
+    pub(crate) fn entries(&self) -> Entries {
+        let bytes = fs::read(&self.path).map_err(|why| WorldFault::Unread(Arc::new(why)))?;
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        let (read, entries) = &mut *kept;
-        if *read != bytes {
-            *entries = Arc::from(self.parse(&bytes));
-            *read = bytes;
+        if let Some((read, entries)) = &*kept {
+            if *read == bytes {
+                return entries.clone();
+            }
         }
-        Arc::clone(entries)
+        let entries = self.parse(&bytes);
+        *kept = Some((bytes, entries.clone()));
+        entries
     }
 
-    fn parse(&self, bytes: &[u8]) -> Vec<Value> {
+    fn parse(&self, bytes: &[u8]) -> Entries {
         self.parses.fetch_add(1, Ordering::SeqCst);
-        std::str::from_utf8(bytes)
-            .ok()
-            .and_then(|text| serde_json::from_str::<Value>(text).ok())
-            .and_then(|world| match world {
-                Value::Object(mut fields) => match fields.remove("answers") {
-                    Some(Value::Array(answers)) => Some(answers),
-                    _ => None,
-                },
-                _ => None,
-            })
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|entry| entry["call"].is_string())
-            .collect()
+        let mut world: Value =
+            serde_json::from_slice(bytes).map_err(|why| WorldFault::NotJson(Arc::new(why)))?;
+        let Some(Value::Array(answers)) = world.get_mut("answers").map(Value::take) else {
+            return Err(WorldFault::NoAnswers);
+        };
+        match answers.iter().position(|entry| !entry["call"].is_string()) {
+            Some(at) => Err(WorldFault::NoCall(at)),
+            None => Ok(Arc::from(answers)),
+        }
     }
 }

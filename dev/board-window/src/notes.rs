@@ -431,7 +431,7 @@ fn errors_check_action(ui: &mut Ui, b: &mut Board, found: &Result<Errors, Error>
         b,
         &ActionFace {
             icon: Icon::Refresh,
-            words: "Check now",
+            words: "Read again",
             kind: Kind::Plain,
         },
         "",
@@ -459,27 +459,51 @@ fn errors_clear_action(ui: &mut Ui, b: &mut Board, done: &[String]) {
     );
 }
 
+pub(crate) fn split_id(id: &str, message: &str) -> (String, String) {
+    if !id.is_empty() {
+        if let Some(rest) = message.strip_prefix(id) {
+            if rest
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_whitespace() || c == '-' || c == ':')
+            {
+                let words =
+                    rest.trim_start_matches(|c: char| c.is_whitespace() || c == '-' || c == ':');
+                if !words.is_empty() {
+                    return (words.to_string(), id.to_string());
+                }
+            }
+        }
+    }
+    (message.to_string(), String::new())
+}
+
 fn errors_rows(ui: &mut Ui, b: &mut Board, found: &Result<Errors, Error>, done: &[String]) {
     let e = match found {
         Ok(e) => e,
-        Err(why) => return Lanes::unread_lines(ui, &[why.to_string()]),
+        Err(why) => return Lanes::unread_lines(ui, &[crate::reader::errors::unread_line(why)]),
     };
     let rows: Vec<Row> = e
         .rows
         .iter()
-        .map(|x| Row {
-            cells: vec![
-                x.when.clone(),
-                x.severity.clone(),
-                x.message.clone(),
-                state(x),
-            ],
-            title: x.clear_key(),
-            under: x.outcome.as_ref().map(decided).unwrap_or_default(),
-            more: reported(&x.source),
-            md: String::new(),
-            link: Links::named("Its record", Links::page(&x.link)),
-            ..Row::default()
+        .map(|x| {
+            let (words, tail_id) = split_id(&x.id, &x.message);
+            Row {
+                cells: vec![x.when.clone(), x.severity.clone(), words, state(x)],
+                note: tail_id.clone(),
+                cell_hovers: vec![
+                    None,
+                    None,
+                    (!tail_id.is_empty()).then(|| x.message.clone()),
+                    None,
+                ],
+                title: x.clear_key(),
+                under: x.outcome.as_ref().map(decided).unwrap_or_default(),
+                more: reported(&x.source),
+                md: String::new(),
+                link: Links::named("Its record", Links::page(&x.link)),
+                ..Row::default()
+            }
         })
         .collect();
     let t = Table {
@@ -515,7 +539,7 @@ pub fn alerts_body(ui: &mut Ui, b: &mut Board) {
             ui,
             &[
                 Controls::action_w(ui, "Clear done"),
-                Controls::action_w(ui, "Check now"),
+                Controls::action_w(ui, "Read again"),
             ],
         ));
     }
@@ -585,7 +609,7 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
             ui,
             &[
                 Controls::action_w(ui, "Clear done"),
-                Controls::action_w(ui, "Check now"),
+                Controls::action_w(ui, "Read again"),
             ],
         ));
     }

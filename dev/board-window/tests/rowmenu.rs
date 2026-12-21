@@ -348,7 +348,11 @@ fn a_row_control_shows_no_title_or_row_tip() {
     r["later"] = json!({"tools": {"rows": [{"title": "A later card", "day": "10-22 23:24", "valuable": "kept", "id": "later-card"}]}});
     common::errors(&mut r, |e| e.rows[0].status = Status::Done);
     let parked = first(&r["parked"]["queue"]["rows"][0]);
-    let error = first(&json!({"title": common::errors_of(&r).unwrap().rows[0].message}));
+    let row0 = &common::errors_of(&r).unwrap().rows[0];
+    let error = row0.message.strip_prefix(&row0.id).map_or_else(
+        || row0.message.clone(),
+        |w| format!("{} {}", w.trim(), row0.id),
+    );
     let mut h = common::running(r, &Recorder::new(), WIDE);
     fold(&mut h, "Tools");
     fold(&mut h, "Errors");
@@ -362,7 +366,7 @@ fn a_row_control_shows_no_title_or_row_tip() {
             "Queue it",
             Some("Back into its lane's queue, as newly queued."),
         ),
-        (error.as_str(), "Clear", None),
+        (&error, "Clear", None),
     ] {
         hover(&mut h, row);
         hover_node(&mut h, control, Role::Button, 0);

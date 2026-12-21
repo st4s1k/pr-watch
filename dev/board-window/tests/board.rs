@@ -1041,11 +1041,11 @@ fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     common::errors(&mut read, |e| e.rows[0].status = Status::Done);
     let errors = common::errors_of(&read).unwrap().rows.len();
     let row = common::first(&next(&read, "queue", 2));
-    let id = common::errors_of(&read).unwrap().rows[0]
-        .message
-        .chars()
-        .take(30)
-        .collect::<String>();
+    let row0 = &common::errors_of(&read).unwrap().rows[0];
+    let id = row0.message.strip_prefix(&row0.id).map_or_else(
+        || row0.message.clone(),
+        |w| format!("{} {}", w.trim(), row0.id),
+    );
     let rec = Recorder::new();
     rec.takes(Duration::from_secs(2));
     let mut h = running(read.clone(), &rec, WIDE);
@@ -1134,16 +1134,16 @@ fn a_queue_table_reaches_the_lane_edge_after_the_window_widens() {
 }
 
 #[test]
-fn check_now_hides_when_errors_is_folded_and_sends_command_when_open() {
+fn read_again_hides_when_errors_is_folded_and_sends_command_when_open() {
     let rec = Recorder::new();
     let mut h = running(saved(), &rec, WIDE);
     assert!(
-        h.query_all_by_label("Check now").next().is_none(),
-        "Check now does not appear while Errors is folded"
+        h.query_all_by_label("Read again").next().is_none(),
+        "Read again does not appear while Errors is folded"
     );
     fold(&mut h, "Errors");
     tall(&mut h);
-    click_in(&mut h, "ERRORS", "Check now");
+    click_in(&mut h, "ERRORS", "Read again");
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls()[0], "errorwatch --check-now");
 }

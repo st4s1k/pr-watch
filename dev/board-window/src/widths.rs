@@ -151,6 +151,7 @@ impl<'a> Widths<'a> {
                 self.widest(i, &semibold(SMALL), PILL).max(MIN_COL)
             }
             Cell::Size => self.widest_size(i).max(MIN_COL),
+            Cell::Time => (Self::text(self.ctx, "00:00", regular(BODY)).ceil() + 6.0).max(MIN_COL),
             _ => MIN_COL,
         };
         let pad = if Table::pad_right_after(cols, i) {
@@ -198,15 +199,7 @@ impl<'a> Widths<'a> {
                 .sum()
         };
         let title_want = if has_title { TITLE } else { 0.0 };
-        let spare = (room - gaps - title_want - used(&w)).min(0.0);
-        if let Some(i) = (0..w.len())
-            .filter(|&i| cols[i].cell != Cell::Title)
-            .max_by(|&a, &b| w[a].total_cmp(&w[b]))
-        {
-            w[i] = (w[i] + spare).max(mins[i].max(40.0));
-        }
-        let min_title = if has_title { MIN_TITLE } else { 0.0 };
-        let excess = used(&w) + gaps + min_title - room;
+        let excess = used(&w) + gaps + title_want - room;
         if excess > 0.0 {
             Self::shrink_to_fit(&mut w, cols, &mins, excess);
         }

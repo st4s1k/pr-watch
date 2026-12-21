@@ -128,12 +128,12 @@ impl ErrorRow {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
 pub struct Counts {
     pub handled_today: usize,
     pub in_progress: usize,
     pub done: usize,
     pub came_back: usize,
-    #[serde(default)]
     pub flow: usize,
 }
 
@@ -577,9 +577,26 @@ impl Errors {
     }
 }
 
+pub fn unread_line(why: &Error) -> String {
+    let raw = why.to_string();
+    let cause = raw
+        .trim()
+        .strip_prefix("errors:")
+        .unwrap_or(raw.trim())
+        .trim();
+    let cause = cause
+        .strip_prefix("state/errors.json:")
+        .or_else(|| cause.strip_prefix("state/errors.json"))
+        .unwrap_or(cause)
+        .trim();
+    format!(
+        "Errors: state/errors.json is not read ({cause}). Fix or remove it; restarting the errors loop writes a fresh one."
+    )
+}
+
 pub fn unread(found: &Result<Errors, Error>) -> Vec<String> {
     match found {
         Ok(errors) => errors.bad.clone(),
-        Err(why) => vec![format!("Errors: {why}")],
+        Err(why) => vec![unread_line(why)],
     }
 }

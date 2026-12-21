@@ -257,6 +257,46 @@ impl<'a> Cells<'a> {
         }
     }
 
+    fn title_line_with_hover(
+        &self,
+        ui: &mut Ui,
+        col: usize,
+        t: &Palette,
+        words: &str,
+        font: FontId,
+        ink: Color32,
+    ) {
+        let mut job = egui::text::LayoutJob::default();
+        job.append(words, 0.0, egui::TextFormat::simple(font, ink));
+        if !self.row.note.is_empty() {
+            job.append(
+                &format!(" {}", self.row.note),
+                0.0,
+                egui::TextFormat::simple(regular(SMALL), self.note_ink(t)),
+            );
+        }
+        let full_w = ui.fonts_mut(|f| f.layout_job(job.clone()).size().x);
+        let truncated = full_w > ui.available_width() + 0.5;
+        let res = ui.add(Label::new(job).truncate().show_tooltip_when_elided(false));
+        if self
+            .row
+            .cell_hovers
+            .get(col)
+            .and_then(Option::as_deref)
+            .is_some_and(|h| !h.is_empty())
+        {
+            self.cell_hover(col, &res);
+        } else if truncated {
+            let tip = if self.row.note.is_empty() {
+                words.to_string()
+            } else {
+                format!("{words} {}", self.row.note)
+            };
+            let res = res.on_hover_text(tip);
+            RowMenu::own_tip(&res);
+        }
+    }
+
     pub fn show(&self, ui: &mut Ui, col: usize, kind: Cell, words: &str, pad_right: bool) {
         let t = theme::tokens(ui.ctx());
         let (r, faded) = (self.row, self.faded);
@@ -286,6 +326,20 @@ impl<'a> Cells<'a> {
             Cell::Title => {
                 self.marks(ui, t);
                 if r.under.is_empty() {
+                    if r.cell_hovers
+                        .get(col)
+                        .and_then(Option::as_deref)
+                        .is_some_and(|h| !h.is_empty())
+                    {
+                        return self.title_line_with_hover(
+                            ui,
+                            col,
+                            t,
+                            words,
+                            regular(BODY),
+                            Self::fade(self.title_ink(t), faded),
+                        );
+                    }
                     return self.titled(ui, t, words);
                 }
                 let (top, low) = (regular(BODY), regular(SMALL));
@@ -298,7 +352,14 @@ impl<'a> Cells<'a> {
                     Layout::top_down(Align::Min),
                     |ui| {
                         ui.spacing_mut().item_spacing.y = 2.0;
-                        Self::cut_here(ui, words, top, Self::fade(t.text, faded));
+                        self.title_line_with_hover(
+                            ui,
+                            col,
+                            t,
+                            words,
+                            top,
+                            Self::fade(t.text, faded),
+                        );
                         Self::cut_here(ui, &r.under, low, Self::fade(t.faint, faded));
                     },
                 );
@@ -348,9 +409,11 @@ impl<'a> Cells<'a> {
                 Self::cut_here(ui, words, regular(BODY), Self::fade(t.muted, faded));
             }
             Cell::Time => {
-                ui.add(
-                    Label::new(RichText::new(words).color(Self::fade(self.time_ink(t), faded)))
-                        .truncate(),
+                Self::cut_here(
+                    ui,
+                    words,
+                    regular(BODY),
+                    Self::fade(self.time_ink(t), faded),
                 );
             }
             Cell::Name => {

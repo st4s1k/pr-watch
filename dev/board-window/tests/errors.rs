@@ -354,10 +354,12 @@ fn an_errors_json_that_is_no_json_is_red_not_0_counts() {
     Moment::now(t.path()).overlay(&mut Kept::default(), &mut made);
     let unread = made["unread"].as_array().unwrap();
     assert!(
-        unread.iter().any(|l| l
-            .as_str()
-            .unwrap()
-            .starts_with("Errors: state/errors.json is not JSON")),
+        unread.iter().any(|l| {
+            let s = l.as_str().unwrap();
+            s.starts_with("Errors: state/errors.json is not read")
+                && s.contains("not JSON")
+                && s.contains("Fix or remove it")
+        }),
         "{unread:?}"
     );
     let mut r = saved();
@@ -380,7 +382,11 @@ fn an_errors_json_that_is_no_json_is_red_not_0_counts() {
     let texts = words_in(&h, "ERRORS");
     let red = texts
         .iter()
-        .find(|x| x.words.starts_with("state/errors.json is not JSON"))
+        .find(|x| {
+            x.words.starts_with("Errors: state/errors.json is not read")
+                && x.words.contains("not JSON")
+                && x.words.contains("Fix or remove it")
+        })
         .expect("the reason is drawn");
     assert_eq!(red.colour, prw_ui::theme::SPRING_NIGHT.red);
 }
@@ -626,7 +632,7 @@ fn an_open_flow_signal_is_a_watching_flow_row_with_no_clear() {
 }
 
 #[test]
-fn check_now_button_and_no_new_errors_state() {
+fn read_again_button_and_no_new_errors_state() {
     let t = Tools::new("check-now-ui");
     t.file("state/errors.json", "[]");
     t.file(
@@ -644,7 +650,8 @@ fn check_now_button_and_no_new_errors_state() {
         .into_iter()
         .map(|x| x.words)
         .collect();
-    assert!(words.iter().any(|w| w == "Check now"), "{words:?}");
+    assert!(words.iter().any(|w| w == "Read again"), "{words:?}");
+    assert!(!words.iter().any(|w| w == "Check now"), "{words:?}");
     assert!(words.iter().any(|w| w == "no new errors"), "{words:?}");
 
     t.file(
@@ -661,9 +668,9 @@ fn check_now_button_and_no_new_errors_state() {
     let mut h = drawn_from(Board::new(r.clone()), WIDE);
     fold(&mut h, "Errors");
     let btn = h
-        .query_all_by_label("Check now")
+        .query_all_by_label("Read again")
         .next()
-        .expect("Check now button");
+        .expect("Read again button");
     assert!(btn.accesskit_node().is_disabled());
 
     r["errors"] = json!({"Ok": stale});
@@ -671,9 +678,9 @@ fn check_now_button_and_no_new_errors_state() {
     let mut h = drawn_from(Board::new(r), WIDE);
     fold(&mut h, "Errors");
     let btn = h
-        .query_all_by_label("Check now")
+        .query_all_by_label("Read again")
         .next()
-        .expect("Check now button");
+        .expect("Read again button");
     assert!(btn.accesskit_node().is_disabled());
 }
 
@@ -712,4 +719,103 @@ fn invalid_and_missing_topic_states_appear_in_build_errors() {
         "{:?}",
         got.bad
     );
+}
+
+#[test]
+fn what_happened_takes_width_and_shows_words_before_id() {
+    let mut set_up = false;
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(eframe::egui::vec2(377.0, 900.0))
+        .with_pixels_per_point(2.0)
+        .allow_missing_glyphs()
+        .build_ui_state(
+            move |ui, b: &mut Board| {
+                if !set_up {
+                    prw_ui::theme::install(ui.ctx(), &prw_ui::theme::SPRING_NIGHT);
+                    prw_dev::fonts::Fonts::install(ui.ctx());
+                    set_up = true;
+                }
+                b.logic(ui.ctx());
+                prw_dev::panes::DevCard::BuildAlerts.draw(ui, b);
+            },
+            Board::new(saved()),
+        );
+    h.run_steps(4);
+    assert!(
+        h.query_all_by_label("Check now").next().is_none(),
+        "BuildAlerts pane must not show Check now"
+    );
+    assert!(
+        h.query_all_by_label("Read again").next().is_some(),
+        "BuildAlerts pane must show Read again"
+    );
+    let when_div = h.get_by_label("Resize When").rect().center().x;
+    let level_div = h.get_by_label("Resize Level").rect().center().x;
+    let what_div = h.get_by_label("Resize What happened").rect().center().x;
+    let when_x = h.get_by_label("When").rect().left();
+    let when_w = when_div - when_x;
+    let level_w = level_div - when_div;
+    let what_w = what_div - level_div;
+    assert!(
+        what_w >= 100.0 && what_w > when_w && what_w > level_w,
+        "What happened ({what_w}) should take remaining width over When ({when_w}) and Level ({level_w})"
+    );
+    let cell_377 = h
+        .query_all_by_label_contains("failed")
+        .filter_map(|n| {
+            let a = n.accesskit_node();
+            a.value().or_else(|| a.label())
+        })
+        .find(|w| w.starts_with("failed"))
+        .expect("error cell starts with words at 377 px");
+    assert!(cell_377.contains("failed"), "{cell_377:?}");
+
+    let mut full = drawn_from(Board::new(saved()), 1600.0);
+    fold(&mut full, "Errors");
+    let frame = common::card(&full, "ERRORS").frame;
+    let in_errors = |label: &str| {
+        full.query_all_by_label(label)
+            .find(|n| frame.contains(n.rect().center()))
+            .unwrap_or_else(|| panic!("no {label} in ERRORS"))
+            .rect()
+    };
+    let when_div = in_errors("Resize When").center().x;
+    let level_div = in_errors("Resize Level").center().x;
+    let what_div = in_errors("Resize What happened").center().x;
+    let when_x = in_errors("When").left();
+    let when_plus_level = (when_div - when_x) + (level_div - when_div);
+    assert!(what_div - level_div > when_plus_level);
+    let cell = full
+        .query_all_by_label_contains("failed")
+        .filter_map(|n| {
+            let a = n.accesskit_node();
+            a.value().or_else(|| a.label())
+        })
+        .find(|w| w.contains("a1b2c3d4e5f6"))
+        .expect("error cell with words and id");
+    let words_at = cell.find("failed").unwrap();
+    let id_at = cell.find("a1b2c3d4e5f6").unwrap();
+    assert!(words_at < id_at, "expected words before id in {cell:?}");
+}
+
+#[test]
+fn unread_errors_json_names_file_and_action() {
+    let line = errors::unread_line(&prw_dev::Error::Unread(
+        "errors: missing field `done`".into(),
+    ));
+    assert!(line.contains("state/errors.json"), "{line}");
+    assert!(line.contains("Fix or remove it"), "{line}");
+    assert!(
+        line.starts_with("Errors: state/errors.json is not read"),
+        "{line}"
+    );
+    assert_ne!(line.trim(), "missing field `done`");
+}
+
+#[test]
+fn counts_missing_done_deserializes_to_zero() {
+    let counts: errors::Counts =
+        serde_json::from_str(r#"{"handled_today":2,"in_progress":1,"came_back":0}"#).unwrap();
+    assert_eq!(counts.done, 0);
+    assert_eq!(counts.handled_today, 2);
 }

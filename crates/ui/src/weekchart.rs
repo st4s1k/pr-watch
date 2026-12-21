@@ -687,10 +687,6 @@ impl WeekChart {
         rects
     }
 
-    pub fn axis_tags(ui: &Ui, shown: &PlotTransform, min_left: f32, all: &[AxisTag]) -> Vec<Rect> {
-        Self::axis_stack(ui, shown, min_left, all, None)
-    }
-
     fn y_axis_labels(ui: &Ui, shown: &PlotTransform, ink: Color32, blocked: &[Rect]) {
         let frame = *shown.frame();
         let font = ui.style().text_styles[&egui::TextStyle::Body].clone();

@@ -13,25 +13,6 @@ impl HelpLinks {
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     pub const CURRENT_OS: &str = "Linux";
 
-    #[cfg(target_os = "macos")]
-    pub const CURRENT_BUG_REPORT_URL: &str = concat!(
-        "https://github.com/st4s1k/pr-watch/issues/new?template=bug_report.yml&version=",
-        env!("CARGO_PKG_VERSION"),
-        "&os=macOS"
-    );
-    #[cfg(target_os = "windows")]
-    pub const CURRENT_BUG_REPORT_URL: &str = concat!(
-        "https://github.com/st4s1k/pr-watch/issues/new?template=bug_report.yml&version=",
-        env!("CARGO_PKG_VERSION"),
-        "&os=Windows"
-    );
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    pub const CURRENT_BUG_REPORT_URL: &str = concat!(
-        "https://github.com/st4s1k/pr-watch/issues/new?template=bug_report.yml&version=",
-        env!("CARGO_PKG_VERSION"),
-        "&os=Linux"
-    );
-
     pub fn bug_report_url(version: &str, os: &str) -> String {
         format!(
             "https://github.com/st4s1k/pr-watch/issues/new?template=bug_report.yml&version={version}&os={os}"

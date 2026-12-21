@@ -1,6 +1,7 @@
 use crate::longlist::LongList;
 use crate::prw::Prw;
 use crate::reading;
+use crate::settings::Settings;
 use eframe::egui::{
     self, Align, Id, IdSalt, Label, Layout, Modal, Pos2, Rect, RichText, Sense, TextEdit, Ui,
     UiBuilder, Vec2, WidgetInfo,
@@ -9,7 +10,6 @@ pub use prw_answers::settings::SeenRepo;
 use prw_ui::controls::{self, Kind};
 use prw_ui::dialogfoot::{self, Foot, Press};
 use prw_ui::icons::Icon;
-use prw_ui::spin::Spin;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::{theme, widgets};
 use std::sync::mpsc::Receiver;
@@ -223,7 +223,7 @@ impl AddRepo {
         }
         ui.add_space(theme::SECTION_GAP);
         match &self.reading {
-            Reading::Wanted | Reading::Waiting(_) => Self::busy(ui, "Reading your repos…"),
+            Reading::Wanted | Reading::Waiting(_) => Settings::busy(ui, "Reading your repos…"),
             Reading::Failed(why) => {
                 ui.label(RichText::new(why.as_str()).color(t.red));
                 ui.add_space(theme::ROW_GAP);
@@ -250,7 +250,7 @@ impl AddRepo {
         }
         if let Some((repo, _)) = &self.adding {
             ui.add_space(theme::ROW_GAP);
-            Self::busy(ui, &format!("Adding {repo}…"));
+            Settings::busy(ui, &format!("Adding {repo}…"));
         } else if let Some(why) = &self.said {
             ui.add_space(theme::ROW_GAP);
             ui.label(RichText::new(why.as_str()).color(t.red));
@@ -273,14 +273,6 @@ impl AddRepo {
         } else {
             "No repo has these words."
         }
-    }
-
-    fn busy(ui: &mut Ui, words: &str) {
-        let t = theme::tokens(ui.ctx());
-        ui.horizontal(|ui| {
-            Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
-            ui.label(RichText::new(words).color(t.muted));
-        });
     }
 
     fn rows(&self, ui: &mut Ui, shown: &[&SeenRepo], none: &str) -> Option<SeenRepo> {

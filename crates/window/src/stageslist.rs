@@ -73,7 +73,7 @@ impl List<'_> {
         go
     }
 
-    fn tone(name: &str) -> Tone {
+    pub(crate) fn tone(name: &str) -> Tone {
         match name {
             "run" => Tone::Blue,
             "merged" => Tone::Green,

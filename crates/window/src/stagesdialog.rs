@@ -148,7 +148,7 @@ impl StagesDialog {
         for piece in pieces {
             let (font, ink) = match (piece.b, piece.tone.as_str()) {
                 (true, "") => (theme::semibold(theme::BODY), t.text),
-                (true, tone) => (theme::semibold(theme::BODY), Self::tone(tone).colour(t)),
+                (true, tone) => (theme::semibold(theme::BODY), List::tone(tone).colour(t)),
                 (false, _) => (theme::regular(theme::BODY), t.muted),
             };
             job.append(&piece.t, 0.0, TextFormat::simple(font, ink));
@@ -157,14 +157,6 @@ impl StagesDialog {
         ui.separator();
         ui.label(job);
         ui.separator();
-    }
-
-    fn tone(name: &str) -> Tone {
-        match name {
-            "run" => Tone::Blue,
-            "merged" => Tone::Green,
-            _ => Tone::Amber,
-        }
     }
 
     fn columns(

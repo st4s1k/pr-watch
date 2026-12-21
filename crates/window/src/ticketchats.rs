@@ -17,10 +17,6 @@ pub struct TicketChats {
 }
 
 impl TicketChats {
-    pub fn is_reading(&self) -> bool {
-        self.reading.is_some()
-    }
-
     pub fn of(&self, key: &str) -> Option<&TicketChat> {
         self.chats.get(key)
     }

@@ -4,6 +4,7 @@ use crate::cardouts::Outs;
 use crate::chatstate::ChatUse;
 use crate::claimask::ClaimTarget;
 use crate::did::DidPanel;
+use crate::foldbody::FoldBody;
 use crate::inplace::InPlace;
 use crate::minepress::{wait_set_control, MinePress};
 use crate::myprs::{Card, Tell, TellMove, TicketClaim, TicketStop};
@@ -209,7 +210,7 @@ impl CardBar {
         }
         if !claimed && card.send_all {
             let tip = "The open findings not told yet, to the PR's ticket's session in one message";
-            let all = Self::press(card, MinePress::Send { id: None });
+            let all = FoldBody::press(card, MinePress::Send { id: None });
             let place = InPlace::of(outs.pending, &all);
             if !place.draw(ui) && Self::words(ui, "Send all to my session", tip).clicked() {
                 action = Some(all);
@@ -262,15 +263,6 @@ impl CardBar {
 
     fn words(ui: &mut Ui, words: &str, tip: &str) -> Response {
         widgets::link(ui, words, false).on_hover_text(tip)
-    }
-
-    fn press(card: &Card, press: MinePress) -> CardAction {
-        CardAction::Mine {
-            key: card.key.clone(),
-            repo: card.repo.clone(),
-            number: card.number,
-            press,
-        }
     }
 
     fn go(ui: &mut Ui, card: &Card, outs: &mut OfferOuts) -> Option<CardAction> {
@@ -327,7 +319,7 @@ impl CardBar {
         }
         let mut action = None;
         for one in &tell.moves {
-            let go = Self::press(
+            let go = FoldBody::press(
                 card,
                 MinePress::Tell {
                     how: one.word.clone(),

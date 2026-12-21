@@ -7,19 +7,10 @@ use std::collections::HashSet;
 
 pub trait SeverityUi {
     fn tone(self) -> Tone;
-    fn pill(self) -> Tone;
 }
 
 impl SeverityUi for Severity {
     fn tone(self) -> Tone {
-        match self {
-            Severity::Critical | Severity::Error => Tone::Red,
-            Severity::Warning => Tone::Amber,
-            Severity::Info => Tone::Muted,
-        }
-    }
-
-    fn pill(self) -> Tone {
         match self {
             Severity::Critical | Severity::Error => Tone::Red,
             Severity::Warning => Tone::Amber,

@@ -107,7 +107,6 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("weekchart.rs::day_limits", "week-chart"),
     ("weekchart.rs::show", "week-chart"),
     ("weekchart.rs::on_axis", "week-chart"),
-    ("weekchart.rs::axis_tags", "week-chart"),
     ("widgets.rs::caret", "caret"),
     ("widgets.rs::caret_coloured", "caret"),
     ("widgets.rs::mark", "row-mark"),

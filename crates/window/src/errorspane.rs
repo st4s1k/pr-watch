@@ -430,7 +430,7 @@ impl ErrorsPane<'_> {
                 let tone = if row.resolved {
                     Tone::Muted
                 } else {
-                    row.severity().pill()
+                    row.severity().tone()
                 };
                 parts::pill(ui, row.severity().word(), tone, false);
                 parts::pill(ui, &row.source, Tone::Muted, false);

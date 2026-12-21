@@ -21,7 +21,7 @@ impl PaneScenes {
             Scene::of("Errors › Support bundle", Pane::Errors, Worlds::prs)
                 .sends("POST /api/action support-bundle"),
             Scene::of("Errors › Report a bug", Pane::Errors, Worlds::prs)
-                .opens(HelpLinks::CURRENT_BUG_REPORT_URL),
+                .opens(HelpLinks::current_bug_report_url().leak()),
             Scene::of("Errors › Check again", Pane::Errors, Worlds::prs)
                 .sends("GET /api/health?fresh=1"),
             Scene::of("Errors › Sign in…", Pane::Errors, Worlds::health_sign_in)

@@ -202,3 +202,24 @@ fn approved_note_and_unchecked_candidates() {
     assert_eq!(spans.before.head, "h1");
     assert_eq!(spans.now.base, "m2");
 }
+
+#[test]
+fn an_approved_pr_that_merged_or_closed_is_never_compared() {
+    let open = || {
+        let mut pic = Picture {
+            key: "orders#3".into(),
+            mine: true,
+            base: "main".into(),
+            main: "main".into(),
+            ..Picture::default()
+        };
+        pic.merge_facts.review_decision = "APPROVED".into();
+        pic
+    };
+    let mut merged = open();
+    merged.merged = true;
+    assert!(!ApprovedRule::should_compare(&merged));
+    let mut closed = open();
+    closed.closed = true;
+    assert!(!ApprovedRule::should_compare(&closed));
+}

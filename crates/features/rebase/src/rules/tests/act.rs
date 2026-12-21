@@ -200,3 +200,36 @@ fn blocked_or_disabled_behind_or_conflict_never_clears_refused() {
         assert_eq!(ActRule::decide_turn(&blocked), TurnStep::Nothing);
     }
 }
+
+#[test]
+fn free_from_fixing_stays_put_for_each_reason_alone() {
+    let table = pr_table();
+    let ready = || FreeFixingSnap {
+        key: "orders#1".into(),
+        state: Pr::Fixing,
+        version: 4,
+        mine: true,
+        behind_main: true,
+        blockers: FreeFixingBlockers {
+            conflicts: false,
+            staged_fixes: false,
+            held: false,
+        },
+    };
+    let mut not_fixing = ready();
+    not_fixing.state = Pr::BehindMain;
+    let mut not_mine = ready();
+    not_mine.mine = false;
+    let mut level = ready();
+    level.behind_main = false;
+    let mut staged = ready();
+    staged.blockers.staged_fixes = true;
+    let mut held = ready();
+    held.blockers.held = true;
+    for snap in [not_fixing, not_mine, level, staged, held] {
+        assert_eq!(
+            ActRule::decide_free_from_fixing(&snap, &table).changes,
+            Vec::new()
+        );
+    }
+}

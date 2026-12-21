@@ -3,7 +3,9 @@ use crate::area::Area;
 use crate::daychart::{DayChart, DayHour, DayPlot, DayTotals};
 use crate::fivehourchart::{FiveHourChart, FiveHourPlot};
 use crate::gatecontrols::{GateControls, GateSpec, GateUnit};
-use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
+use crate::kit::{
+    Fixture, Part, PartKind, PartState, PartStates, Setting, SettingValue, StateEntry,
+};
 use crate::parts::{self, Fact};
 use crate::tables::TableParts;
 use crate::theme::{self, Tone};
@@ -12,6 +14,8 @@ use crate::weekchart::{AxisTag, RunOut, WeekChart, WeekPlot};
 use egui::{RichText, Ui};
 use egui_extras::Column;
 use egui_plot::Plot;
+
+const RESET_HM: &str = "14:00";
 
 pub(crate) fn all() -> Vec<Box<dyn Part>> {
     vec![
@@ -850,23 +854,28 @@ impl Part for FiveHourChartPart {
             ],
         ];
         let prw_pts = [[0.0, 0.0], [2.5, used * 0.4]];
+        let drawn = if state == PartState::Error {
+            96.0
+        } else {
+            used
+        };
+        let summary = format!(
+            "{:.0} % of 5h window used · Resets {RESET_HM}",
+            drawn.round()
+        );
         let plot = FiveHourPlot {
             id,
             start_ms: 0,
             now_h: 2.5,
-            used: if state == PartState::Error {
-                96.0
-            } else {
-                used
-            },
+            used: drawn,
             pace_now: 50.0,
-            reset_hm: "14:00",
+            reset_hm: RESET_HM,
             ticks: &ticks,
             used_pts: &used_pts,
             builds_pts: &[],
             prwatch_pts: &prw_pts,
             has_split: true,
-            summary: "48 % of 5h window used · Resets 14:00",
+            summary: &summary,
         };
         let width = ui.available_width().min(theme::KIT_PLOT_WIDTH);
         ui.set_max_width(width);
@@ -894,7 +903,10 @@ impl Part for GateControlsPart {
     }
 
     fn settings(&self) -> Vec<Setting> {
-        vec![Setting::number("points", 10.0, "Ahead at most percentage.")]
+        vec![
+            Setting::number("points", 10.0, "Ahead at most percentage."),
+            Setting::number("corner", 1.0, "How the curve turns at the calendar."),
+        ]
     }
 
     fn states(&self) -> PartStates {
@@ -928,7 +940,7 @@ impl Part for GateControlsPart {
             GateSpec {
                 key: "corner",
                 line_key: Some("pause"),
-                value: 1.0,
+                value: f64::from(fixture.number("corner")),
                 lo: 0.0,
                 hi: 10.0,
                 step: 0.1,
@@ -942,6 +954,11 @@ impl Part for GateControlsPart {
                 amber: false,
             },
         ];
-        let _ = GateControls::grid(ui, "kit-gate", &specs);
+        if let Some(change) = GateControls::grid(ui, "kit-gate", &specs).changed {
+            fixture.set(
+                change.key,
+                SettingValue::Number(change.value.to_string().parse().unwrap_or_default()),
+            );
+        }
     }
 }

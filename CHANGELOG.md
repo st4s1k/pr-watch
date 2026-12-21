@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The UI kit's gate and five-hour samples show the values they are set to
+
+- **Fixed** In the UI kit, the gate sample now keeps what you set with the up arrow, a typed value or the Corner slider. Before, it snapped back on the next frame.
+- **Fixed** The kit's five-hour sample now says the share it draws, including the 96 % on its error card. Before, it always said 48 %.
+
 ### A release made by hand shows its notes in the Update dialog
 
 - **Fixed** The Update dialog now shows the notes of a release you made by hand. Before, it showed none for that release.

@@ -750,3 +750,89 @@ fn web_link_paints_in_link_blue_in_light_and_dark_themes() {
         assert_eq!(colour, palette.blue, "web_link must be link blue in {name}");
     }
 }
+
+fn part_harness(
+    part_id: &'static str,
+    state: PartState,
+    fixture: Fixture,
+) -> egui_kittest::Harness<'static, (Catalog, Fixture)> {
+    prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(460.0, 320.0))
+        .build_ui_state(
+            move |ui, (cat, fix): &mut (Catalog, Fixture)| {
+                let p = cat.by_id(part_id).unwrap();
+                egui::CentralPanel::default().show(ui, |ui| {
+                    Catalog::draw_state(p, ui, state, fix);
+                });
+            },
+            (Catalog::toolkit(), fixture),
+        )
+}
+
+fn five_hour_words(state: PartState, used: f32) -> String {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let catalog = Catalog::toolkit();
+    let part = catalog
+        .by_id("five-hour-chart")
+        .expect("five-hour-chart exists");
+    let mut fixture = Fixture::from_settings(&part.settings());
+    fixture.set("used", prw_ui::kit::SettingValue::Number(used));
+    let mut h = part_harness("five-hour-chart", state, fixture);
+    h.run_steps(2);
+    let node = h.get_by_label_contains("of 5h window used");
+    node.accesskit_node()
+        .label()
+        .filter(|words| !words.is_empty())
+        .or_else(|| node.accesskit_node().value())
+        .unwrap_or_default()
+}
+
+#[test]
+fn the_kit_gate_keeps_the_value_its_up_arrow_set() {
+    use egui_kittest::kittest::Queryable;
+    let catalog = Catalog::toolkit();
+    let part = catalog
+        .by_id("gate-controls")
+        .expect("gate-controls exists");
+    let mut h = part_harness(
+        "gate-controls",
+        PartState::Normal,
+        Fixture::from_settings(&part.settings()),
+    );
+    h.run_steps(2);
+    h.get_by_role_and_label(egui::Role::Button, "Ahead at most up")
+        .click();
+    h.run_steps(3);
+    assert_eq!(h.state().1.number("points"), 11.0);
+}
+
+#[test]
+fn the_kit_gate_corner_shows_the_value_it_is_set_to() {
+    use egui_kittest::kittest::Queryable;
+    let catalog = Catalog::toolkit();
+    let part = catalog
+        .by_id("gate-controls")
+        .expect("gate-controls exists");
+    let mut fixture = Fixture::from_settings(&part.settings());
+    fixture.set("corner", prw_ui::kit::SettingValue::Number(3.0));
+    let mut h = part_harness("gate-controls", PartState::Normal, fixture);
+    h.run_steps(3);
+    assert_eq!(h.state().1.number("corner"), 3.0);
+    assert!(h.query_by_label("3").is_some());
+}
+
+#[test]
+fn the_kit_five_hour_chart_says_the_share_it_draws() {
+    assert_eq!(
+        five_hour_words(PartState::Normal, 20.0),
+        "20 % of 5h window used · Resets 14:00"
+    );
+}
+
+#[test]
+fn the_kit_five_hour_error_card_says_96() {
+    assert_eq!(
+        five_hour_words(PartState::Error, 20.0),
+        "96 % of 5h window used · Resets 14:00"
+    );
+}

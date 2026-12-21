@@ -12,10 +12,10 @@ use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 
 use crate::claim::Claim;
-use crate::endpass::EndPass;
 use crate::lock::{Lock, Off};
 use crate::lockbody::LockBody;
 use crate::note::Note;
+use crate::rules::endpass::EndPassRule;
 
 const DUE: &str = "review-approval-due";
 
@@ -258,7 +258,7 @@ impl ApprovalBack {
         let threads = host
             .threads(repo, pr.number())
             .map_err(|why| Tried::Due(format!("the threads not read: {why}")))?;
-        if EndPass::holds_approval(self.note.as_deref(), &threads) {
+        if EndPassRule::holds_approval(self.note.as_deref(), &threads) {
             return Ok(true);
         }
         if self.posted == 0 {

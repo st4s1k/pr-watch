@@ -4,10 +4,10 @@ use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 
 use crate::claim::EndAsk;
-use crate::endpass::EndPass;
 use crate::floor::Floor;
 use crate::pass::Ending;
 use crate::readback::ReadBack;
+use crate::rules::endpass::EndPassRule;
 use crate::Error;
 
 pub(crate) struct EndReads {
@@ -30,10 +30,10 @@ impl EndReads {
         let number = pr.number();
         let facts = host.facts(repo, number)?;
         let event = (facts.open && facts.head.as_str() == head && !ending.has(PassEvent::Verdict))
-            .then(|| EndPass::event(&ask.verdict))
+            .then(|| EndPassRule::event(&ask.verdict))
             .flatten();
         if event == Some(ReviewEvent::Approve) && !facts.to_default() {
-            return Err(Error::Refused(EndPass::off_default(&pr.to_string())));
+            return Err(Error::Refused(EndPassRule::off_default(&pr.to_string())));
         }
         let note = facts.open
             && ask.note.is_some()

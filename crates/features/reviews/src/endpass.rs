@@ -4,7 +4,7 @@ use prw_types::prkey::PrKey;
 use std::process::Child;
 use std::time::Duration;
 
-use prw_core::githost::{ReviewEvent, Thread};
+use prw_core::githost::ReviewEvent;
 use prw_core::log::{self, OrLog};
 use prw_core::session::Tool;
 use prw_core::table::Who;
@@ -193,14 +193,6 @@ impl<'a> EndPass<'a> {
         })
     }
 
-    pub(crate) fn off_default(key: &str) -> String {
-        EndPassRule::off_default(key)
-    }
-
-    pub(crate) fn event(verdict: &str) -> Option<ReviewEvent> {
-        EndPassRule::event(verdict)
-    }
-
     fn start(&self, pr: &PrKey) -> Result<Child, Failure> {
         let args = [
             "review".to_string(),
@@ -375,10 +367,6 @@ impl<'a> EndPass<'a> {
         )
     }
 
-    pub(crate) fn holds_approval(note: Option<&str>, threads: &[Thread]) -> bool {
-        EndPassRule::holds_approval(note, threads)
-    }
-
     fn verdict(
         &self,
         ctx: &mut Ctx,
@@ -399,7 +387,7 @@ impl<'a> EndPass<'a> {
         let (event, body) = match ask.verdict.as_str() {
             "comment" => (
                 ReviewEvent::Comment,
-                Self::note_body(
+                EndPassRule::note_body(
                     head.as_str(),
                     &reads.threads,
                     EndReads::me(repo),
@@ -424,27 +412,13 @@ impl<'a> EndPass<'a> {
         let clean = untouched
             && carried
             && !level.comments_only()
-            && !Self::holds_approval(ask.note.as_deref(), &reads.threads);
+            && !EndPassRule::holds_approval(ask.note.as_deref(), &reads.threads);
         let offer = clean.then_some(head.as_str());
         if clean || event == ReviewEvent::Approve {
             Claim::drop_approval(ctx.conn, key, None)?;
         }
         Claim::offer(ctx.conn, key, offer)?;
         Ok(carried)
-    }
-
-    fn note_body(head: &str, threads: &[Thread], me: &str, text: &str) -> String {
-        EndPassRule::note_body(head, threads, me, text)
-    }
-
-    #[cfg(test)]
-    fn without_resolved(text: &str, threads: &[Thread]) -> String {
-        EndPassRule::without_resolved(text, threads)
-    }
-
-    #[cfg(test)]
-    fn framed(head: &str, open: bool, text: &str) -> String {
-        EndPassRule::framed(head, open, text)
     }
 
     fn triage_note(
@@ -458,7 +432,7 @@ impl<'a> EndPass<'a> {
     ) -> Result<(), Error> {
         let key = &pr.to_string();
         let old = Triage::get(ctx.conn, key)?;
-        let body = Self::note_body(head, &reads.threads, EndReads::me(repo), text);
+        let body = EndPassRule::note_body(head, &reads.threads, EndReads::me(repo), text);
         let id = reads.note(self.host, repo, pr, &body)?;
         let triage = Triage { id, review: false };
         triage.put(ctx.conn, key)?;

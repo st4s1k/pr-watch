@@ -19,33 +19,6 @@ use crate::pass::ReviewPass;
 use crate::queue::Entry;
 use crate::stops::Stops;
 
-enum OwnedWho {
-    You,
-    App,
-    Check,
-    Session(String),
-}
-
-impl OwnedWho {
-    fn of(who: Who<'_>) -> Self {
-        match who {
-            Who::You => Self::You,
-            Who::App => Self::App,
-            Who::Check => Self::Check,
-            Who::Session(id) => Self::Session(id.to_string()),
-        }
-    }
-
-    fn as_who(&self) -> Who<'_> {
-        match self {
-            Self::You => Who::You,
-            Self::App => Who::App,
-            Self::Check => Who::Check,
-            Self::Session(id) => Who::Session(id),
-        }
-    }
-}
-
 pub struct Hung<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
@@ -111,7 +84,7 @@ impl<'a> Hung<'a> {
         ctx: &mut Ctx,
         key: &str,
         event: PassEvent,
-        who: Who,
+        who: Who<'static>,
         cause: StopCause,
     ) -> Result<bool, Failure> {
         self.end_running_in(&DirectCtx::on(ctx), key, event, who, cause, None)
@@ -148,11 +121,11 @@ impl<'a> Hung<'a> {
         lane: &impl CtxLane,
         key: &str,
         event: PassEvent,
-        who: Who,
+        who: Who<'static>,
         cause: StopCause,
         version: Option<i64>,
     ) -> Result<bool, Failure> {
-        let (key_s, owned_who) = (key.to_string(), OwnedWho::of(who));
+        let key_s = key.to_string();
         let (retried, session) = lane.write(move |ctx| {
             let pass = ReviewPass::of(&key_s);
             if let Some(expected) = version {
@@ -164,7 +137,7 @@ impl<'a> Hung<'a> {
                 .and_then(|id| id.parse().ok())
                 .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten())
                 .filter(|session| session.state != "ended");
-            pass.advance(ctx, event, owned_who.as_who())?;
+            pass.advance(ctx, event, who)?;
             Ok::<_, Failure>((Stops::record(ctx, &key_s, cause)?, session))
         })??;
         if let Some(session) = session {

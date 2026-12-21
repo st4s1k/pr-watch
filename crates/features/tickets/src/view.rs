@@ -38,12 +38,7 @@ use crate::row::PrRows;
 use prw_answers::tickets::TicketGroup;
 
 fn last_read(read: &Value, signed: bool) -> String {
-    let time = |text: &Value| {
-        text.as_str().and_then(clock::parse).map(|at| {
-            let minutes = clock::local_minutes(at);
-            format!("{:02}:{:02}", minutes / 60, minutes % 60)
-        })
-    };
+    let time = |text: &Value| text.as_str().and_then(clock::parse).map(clock::local_time);
     let (list, failed) = (time(&read["at"]), time(&read["failedAt"]));
     match (signed && read["refused"] != true, failed, list) {
         (false, ..) => String::new(),

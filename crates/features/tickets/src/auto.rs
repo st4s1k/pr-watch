@@ -50,11 +50,9 @@ pub(crate) fn refused(why: &str) -> Value {
 }
 
 pub(crate) fn builds_by_itself(since: i64) -> String {
-    let minutes = clock::local_minutes(since);
     format!(
-        "Builds by itself · waiting since {:02}:{:02}",
-        minutes / 60,
-        minutes % 60
+        "Builds by itself · waiting since {}",
+        clock::local_time(since)
     )
 }
 

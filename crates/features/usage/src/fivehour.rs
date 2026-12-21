@@ -1,6 +1,6 @@
 use num_traits::ToPrimitive;
 use prw_answers::usage::FiveHourSeries;
-use prw_types::clock;
+use prw_types::clock::local_time;
 use prw_types::usagesums::UsageSums;
 
 use crate::series::Snap;
@@ -11,10 +11,6 @@ const HOUR: i64 = 3600;
 pub struct FiveHourBuilder;
 
 impl FiveHourBuilder {
-    fn hm(secs: i64) -> String {
-        clock::local_time(secs)
-    }
-
     fn climb(points: &[[f64; 2]], from: f64, to: f64) -> f64 {
         UsageSums::climb(points, from, to)
     }
@@ -33,7 +29,7 @@ impl FiveHourBuilder {
             / HOUR.to_f64().unwrap_or(1.0))
         .clamp(0.0, 5.0);
         let pace_now = (now_h / 5.0 * 100.0).clamp(0.0, 100.0);
-        let ticks: Vec<String> = (0..=5).map(|i| Self::hm(start + i * HOUR)).collect();
+        let ticks: Vec<String> = (0..=5).map(|i| local_time(start + i * HOUR)).collect();
         let start_hm = ticks[0].clone();
         let reset_hm = ticks[5].clone();
 

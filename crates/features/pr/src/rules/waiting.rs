@@ -38,7 +38,7 @@ impl WaitingRule {
                 Say::Due | Say::Sending | Say::Unsure => tally.due += 1,
                 Say::Posted => {
                     tally.posted += 1;
-                    tally.posted_at = Some(Self::clock_time(one.since));
+                    tally.posted_at = Some(clock::local_time(one.since));
                 }
                 Say::Dropped => {}
             }
@@ -108,14 +108,9 @@ impl WaitingRule {
             Say::Written => format!("written, posts {written_posts}"),
             Say::Due => "due, posts at the next check".into(),
             Say::Unsure => "unsure, read before it goes again".into(),
-            Say::Posted => format!("posted {}", Self::clock_time(since)),
+            Say::Posted => format!("posted {}", clock::local_time(since)),
             Say::Sending | Say::Dropped => state.id().into(),
         }
-    }
-
-    fn clock_time(at: i64) -> String {
-        let minutes = clock::local_minutes(at);
-        format!("{:02}:{:02}", minutes / 60, minutes % 60)
     }
 }
 

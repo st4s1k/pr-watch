@@ -39,12 +39,10 @@ impl CommentSeen<'_> {
         let Some(comment) = NewComment::note(conn, KEPT, key) else {
             return;
         };
-        let minutes = clock::local_minutes(comment["at"].as_i64().unwrap_or(now));
         let text = format!(
-            "{} commented on {key} at {:02}:{:02}: {} {}",
+            "{} commented on {key} at {}: {} {}",
             comment["who"].as_str().unwrap_or("Someone"),
-            minutes / 60,
-            minutes % 60,
+            clock::local_time(comment["at"].as_i64().unwrap_or(now)),
             comment["text"].as_str().unwrap_or(""),
             comment["url"].as_str().unwrap_or("")
         );

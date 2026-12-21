@@ -74,10 +74,7 @@ impl Remind<'_> {
 
     pub fn said(conn: &Db, tbl: &str, key: &str, since: i64) -> String {
         match Self::reminded(conn, tbl, key) {
-            Some((stay, at)) if stay == since => {
-                let minutes = clock::local_minutes(at);
-                format!("reminded {:02}:{:02}", minutes / 60, minutes % 60)
-            }
+            Some((stay, at)) if stay == since => format!("reminded {}", clock::local_time(at)),
             _ => String::new(),
         }
     }

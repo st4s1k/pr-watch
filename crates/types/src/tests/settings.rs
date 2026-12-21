@@ -1,4 +1,5 @@
-use super::Repo;
+use super::{hours_of, Repo};
+use serde_json::json;
 
 #[test]
 fn gh_takes_the_enterprise_host_before_the_name_but_not_github_com() {
@@ -50,4 +51,36 @@ fn an_unwatched_repo_is_named_with_its_owner_so_it_never_meets_a_watched_one() {
     assert_eq!(repo.name.as_str(), "acme__money-lib");
     assert_eq!(repo.repo.as_str(), "acme/money-lib");
     assert!(repo.me.is_none() && repo.folder.is_empty());
+}
+
+#[test]
+fn hours_switched_on_without_a_right_time_keep_eight_to_seven() {
+    assert_eq!(hours_of(&json!({"on": true})), Some((480, 1140)));
+    assert_eq!(
+        hours_of(&json!({"on": true, "from": "9", "to": "19:00"})),
+        Some((480, 1140))
+    );
+    assert_eq!(
+        hours_of(&json!({"on": true, "from": "25:00", "to": "19:00"})),
+        Some((480, 1140))
+    );
+    assert_eq!(hours_of(&json!({"to": "19:00"})), Some((480, 1140)));
+}
+
+#[test]
+fn hours_switched_off_or_never_set_mean_always_working_and_right_times_stay() {
+    assert_eq!(
+        hours_of(&json!({"on": false, "from": "08:00", "to": "19:00"})),
+        None
+    );
+    assert_eq!(hours_of(&json!({})), None);
+    assert_eq!(hours_of(&json!(null)), None);
+    assert_eq!(
+        hours_of(&json!({"on": true, "from": "22:00", "to": "06:00"})),
+        Some((1320, 360))
+    );
+    assert_eq!(
+        hours_of(&json!({"from": "9:05", "to": "19:00"})),
+        Some((545, 1140))
+    );
 }

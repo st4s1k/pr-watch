@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The checker keeps the working hours that Settings shows
+
+- **Fixed** PR Watch now keeps the working hours Settings shows when config.json has a time missing or wrong, like "9" or "25:00". Such a time means 08:00 or 19:00, as in Settings. Before, Settings said "waits until 08:00" while PR Watch checked, notified and reviewed all night.
+- **Fixed** Working hours saved by an older version under automatic review now pace the checker too.
+
 ### The speed log names a GitHub call by its kind, never by a branch, a file or a tag
 
 - **Fixed** The speed log now names a GitHub call that deletes a branch, compares two commits, reads a file or reads a release by its kind: heads, compare, contents or tags. Before, it wrote the branch name, the two commits, the file name or the tag. So these names could stay readable in a support bundle you send, and the times of one kind of call could not be added up.

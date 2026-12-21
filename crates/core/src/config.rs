@@ -18,7 +18,7 @@ use crate::githost::MergeMethod;
 use crate::ConfigError;
 use prw_types::reponame::RepoName;
 use prw_types::reposlug::RepoSlug;
-use prw_types::settings::{hours_of, within, Repo};
+use prw_types::settings::{hours_in, hours_of, within, Repo};
 use prw_types::statedir::StateDir;
 
 const KEEP_LOGS_DAYS: u32 = 7;
@@ -481,7 +481,7 @@ impl Settings {
     }
 
     pub fn working_hours(&self) -> Option<(u32, u32)> {
-        hours_of(&self.0["working_hours"])
+        hours_of(hours_in(&self.0))
     }
 
     pub fn working_at(&self, now: i64) -> bool {

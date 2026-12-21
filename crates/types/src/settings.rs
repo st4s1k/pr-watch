@@ -123,15 +123,60 @@ impl Repo {
     }
 }
 
-pub fn hours_of(setting: &serde_json::Value) -> Option<(u32, u32)> {
-    let on = setting["on"]
-        .as_bool()
-        .unwrap_or(setting["from"].is_string());
-    let minutes = |key: &str| {
-        let (hour, minute) = setting[key].as_str()?.split_once(':')?;
-        Some(hour.parse::<u32>().ok()? * 60 + minute.parse::<u32>().ok()?)
+pub const HOURS_FROM: &str = "08:00";
+pub const HOURS_TO: &str = "19:00";
+
+pub fn minutes_of(time: &str) -> Option<u32> {
+    let (hour, minute) = time.trim().split_once(':')?;
+    let digits = |part: &str, len: std::ops::RangeInclusive<usize>| {
+        len.contains(&part.len()) && part.chars().all(|c| c.is_ascii_digit())
     };
-    on.then(|| Some((minutes("from")?, minutes("to")?)))?
+    if !(digits(hour, 1..=2) && digits(minute, 2..=2)) {
+        return None;
+    }
+    let (hour, minute) = (hour.parse::<u32>().ok()?, minute.parse::<u32>().ok()?);
+    (hour < 24 && minute < 60).then_some(hour * 60 + minute)
+}
+
+pub fn hhmm(time: &str) -> Option<String> {
+    minutes_of(time).map(|minutes| format!("{:02}:{:02}", minutes / 60, minutes % 60))
+}
+
+pub fn hours_in(config: &serde_json::Value) -> &serde_json::Value {
+    [&config["working_hours"], &config["auto_review"]["hours"]]
+        .into_iter()
+        .find(|hours| hours.as_object().is_some_and(|map| !map.is_empty()))
+        .unwrap_or(&config["working_hours"])
+}
+
+pub fn hours_on(setting: &serde_json::Value) -> bool {
+    setting["on"].as_bool().unwrap_or_else(|| {
+        ["from", "to"].iter().any(|end| {
+            setting[end]
+                .as_str()
+                .is_some_and(|text| !text.trim().is_empty())
+        })
+    })
+}
+
+pub fn hours_from(setting: &serde_json::Value) -> String {
+    hours_end(setting, "from", HOURS_FROM)
+}
+
+pub fn hours_to(setting: &serde_json::Value) -> String {
+    hours_end(setting, "to", HOURS_TO)
+}
+
+fn hours_end(setting: &serde_json::Value, key: &str, default: &str) -> String {
+    setting[key]
+        .as_str()
+        .and_then(hhmm)
+        .unwrap_or_else(|| default.into())
+}
+
+pub fn hours_of(setting: &serde_json::Value) -> Option<(u32, u32)> {
+    let minutes = |time: String| minutes_of(&time).unwrap_or_default();
+    hours_on(setting).then(|| (minutes(hours_from(setting)), minutes(hours_to(setting))))
 }
 
 pub fn within(hours: Option<(u32, u32)>, minutes: u32) -> bool {

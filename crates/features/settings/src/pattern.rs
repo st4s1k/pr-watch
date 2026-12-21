@@ -39,17 +39,7 @@ pub const LABEL: Pattern = Pattern::new("^[A-Za-z0-9][A-Za-z0-9._-]*$", |text| {
 pub const HHMM: Pattern = Pattern::new("^([01]?[0-9]|2[0-3]):([0-5][0-9])$", |text| {
     hhmm(text).is_some()
 });
-pub fn hhmm(text: &str) -> Option<String> {
-    let (hour, minute) = text.trim().split_once(':')?;
-    let digits = |part: &str, len: std::ops::RangeInclusive<usize>| {
-        len.contains(&part.len()) && part.chars().all(|c| c.is_ascii_digit())
-    };
-    (digits(hour, 1..=2)
-        && digits(minute, 2..=2)
-        && hour.parse::<u8>().ok()? < 24
-        && minute.parse::<u8>().ok()? < 60)
-        .then(|| format!("{:02}:{minute}", hour.parse::<u8>().unwrap_or(0)))
-}
+pub use prw_types::settings::hhmm;
 
 pub const HTTPS: Pattern = Pattern::new("^https://[^/]", |text| {
     text.strip_prefix("https://")

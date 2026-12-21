@@ -15,9 +15,7 @@ fn windows_run_check_uses_delayed_errorlevel_expansion() {
 fn verify_signature_team_of_and_mac_name_time_out_on_hanging_program() {
     use std::os::unix::fs::PermissionsExt;
 
-    let dir = std::env::temp_dir().join(format!("prw-programs-timeout-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = prw_types::fresh_dir("prw-programs-timeout");
     let script = dir.join("hang");
     std::fs::write(&script, "#!/bin/sh\nsleep 3600\n").unwrap();
     let mut perms = std::fs::metadata(&script).unwrap().permissions();

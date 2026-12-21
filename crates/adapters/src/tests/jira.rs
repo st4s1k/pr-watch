@@ -1,12 +1,11 @@
 use std::fs;
 
 use super::*;
+use prw_types::fresh_dir;
 
 #[test]
 fn a_jira_with_no_site_is_its_own_fail_and_points_to_settings() {
-    let root = std::env::temp_dir().join(format!("prw-jira-site-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
+    let root = fresh_dir("prw-jira-site");
     fs::write(root.join("config.json"), "{}\n").unwrap();
     let said = Jira::credentials(&StateDir::new(root.clone())).err();
     let _ = fs::remove_dir_all(&root);
@@ -50,9 +49,7 @@ fn jira_call_span_records_status_ok_and_why() {
 
     use prw_core::spans::Spans;
 
-    let root = std::env::temp_dir().join(format!("prw-jira-span-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
+    let root = fresh_dir("prw-jira-span");
     let state = StateDir::new(root.clone());
 
     let fake = testkit::FakeJira::start(&[
@@ -158,9 +155,7 @@ fn jira_call_span_records_status_ok_and_why() {
 fn jira_call_span_names_its_call_and_search_page() {
     use prw_core::spans::Spans;
 
-    let root = std::env::temp_dir().join(format!("prw-jira-kind-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
+    let root = fresh_dir("prw-jira-kind");
     let state = StateDir::new(root.clone());
     let fake = testkit::FakeJira::start(&[
         ("GET /rest/api/3/issue/PRJ-7", "{}"),

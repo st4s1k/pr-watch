@@ -40,9 +40,7 @@ fn run_system_times_out_on_hanging_notifier() {
     use std::os::unix::fs::PermissionsExt;
     use std::time::Duration;
 
-    let dir = std::env::temp_dir().join(format!("prw-notify-timeout-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = prw_types::fresh_dir("prw-notify-timeout");
     let script = dir.join("hang");
     std::fs::write(&script, "#!/bin/sh\nsleep 3600\n").unwrap();
     let mut perms = std::fs::metadata(&script).unwrap().permissions();

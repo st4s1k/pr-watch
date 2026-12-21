@@ -44,9 +44,7 @@ fn stop_process_kills_running_child() {
 #[cfg(windows)]
 #[test]
 fn close_stops_a_program_and_its_child_process() {
-    let root = std::env::temp_dir().join(format!("prw-localpty-tree-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = prw_types::fresh_dir("prw-localpty-tree");
     let pid_file = root.join("grandchild.pid");
     let exe = std::env::current_exe()
         .unwrap()

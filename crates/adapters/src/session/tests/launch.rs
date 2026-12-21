@@ -31,9 +31,7 @@ fn eagain_is_not_collapsed_to_host_ended_at_once() {
 
 #[test]
 fn with_host_uses_explicit_file_and_rejects_missing_file() {
-    let root = std::env::temp_dir().join(format!("prw-launch-host-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = prw_types::fresh_dir("prw-launch-host");
     let state = StateDir::new(root.clone());
     let missing = root.join("missing-host");
     let present = root.join("present-host");
@@ -65,10 +63,7 @@ mod host_copy {
     const WHOLE: &[u8] = b"the whole host program";
 
     fn world(name: &str) -> (PathBuf, PathBuf) {
-        let root =
-            std::env::temp_dir().join(format!("prw-host-copy-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).unwrap();
+        let root = prw_types::fresh_dir(&format!("prw-host-copy-{name}"));
         let source = root.join(host_exe_name());
         fs::write(&source, WHOLE).unwrap();
         (root.join("hosts"), source)
@@ -369,9 +364,7 @@ fn a_start_of_the_app_sweeps_old_launchd_files_and_a_direct_launch_sweeps_nothin
 fn a_silent_host_is_killed_and_leaves_no_socket() {
     use std::os::unix::fs::PermissionsExt;
 
-    let root = std::env::temp_dir().join(format!("prw-launch-silent-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = prw_types::fresh_dir("prw-launch-silent");
     let state = StateDir::new(root.clone());
     let pid_file = root.join("host.pid");
     let script = root.join("silent-host.sh");

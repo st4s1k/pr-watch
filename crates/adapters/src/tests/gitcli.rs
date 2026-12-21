@@ -1,4 +1,5 @@
 use super::signed_with;
+use prw_types::fresh_dir;
 use std::path::Path;
 
 #[test]
@@ -39,9 +40,7 @@ fn the_https_retry_asks_prw_for_the_login() {
 fn amend_with_a_message_rewords_the_commit_and_without_keeps_it() {
     use crate::gitcli::GitCli;
     use prw_core::git::Git;
-    let dir = std::env::temp_dir().join(format!("prw-gitcli-{}-amend", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-gitcli-amend");
     let git = GitCli::find().unwrap();
     let run = |args: &[&str]| git.run(&dir, args).unwrap();
     run(&["init", "--quiet"]);
@@ -67,9 +66,7 @@ fn amend_with_a_message_rewords_the_commit_and_without_keeps_it() {
 fn tracked_files_ignores_inherited_git_env() {
     use crate::gitcli::GitCli;
     use prw_core::git::{Files, Git};
-    let dir = std::env::temp_dir().join(format!("prw-gitcli-{}-env", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-gitcli-env");
     let git = GitCli::find().unwrap();
     let run = |args: &[&str]| git.run(&dir, args).unwrap();
     run(&["init", "--quiet"]);
@@ -79,9 +76,7 @@ fn tracked_files_ignores_inherited_git_env() {
     run(&["add", "f"]);
     run(&["commit", "--quiet", "-m", "Init"]);
 
-    let bare = std::env::temp_dir().join(format!("prw-gitcli-{}-bare", std::process::id()));
-    let _ = std::fs::remove_dir_all(&bare);
-    std::fs::create_dir_all(&bare).unwrap();
+    let bare = fresh_dir("prw-gitcli-bare");
     git.run(&bare, &["init", "--bare", "--quiet"]).unwrap();
 
     std::env::set_var("GIT_DIR", &bare);
@@ -100,9 +95,7 @@ fn tracked_files_ignores_inherited_git_env() {
 fn staged_and_unsaved_fail_outside_a_git_repo() {
     use crate::gitcli::GitCli;
     use prw_core::git::Git;
-    let dir = std::env::temp_dir().join(format!("prw-gitcli-{}-nogit", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-gitcli-nogit");
     let git = GitCli::find().unwrap();
     let staged = git.staged(&dir);
     let unsaved = git.unsaved(&dir);
@@ -248,9 +241,7 @@ fn gitcli_read_save_and_merges_time_out_on_hanging_git() {
     use std::os::unix::fs::PermissionsExt;
     use std::time::Duration;
 
-    let dir = std::env::temp_dir().join(format!("prw-gitcli-timeout-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-gitcli-timeout");
     let script = dir.join("git");
     std::fs::write(&script, "#!/bin/sh\nsleep 3600\n").unwrap();
     let mut perms = std::fs::metadata(&script).unwrap().permissions();
@@ -279,9 +270,7 @@ fn gitcli_read_returns_exit_code_one_and_five_megabytes_whole() {
     use crate::gitcli::GitCli;
     use prw_core::git::Git;
 
-    let dir = std::env::temp_dir().join(format!("prw-gitcli-5mb-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-gitcli-5mb");
     let git = GitCli::find().unwrap();
     let run = |args: &[&str]| git.run(&dir, args).unwrap();
     run(&["init", "--quiet"]);
@@ -310,9 +299,7 @@ fn rebase_open_is_an_error_when_git_fails_and_rebasing_reads_no() {
     use std::os::unix::fs::PermissionsExt;
     use std::time::Duration;
 
-    let dir = std::env::temp_dir().join(format!("prw-gitcli-open-fails-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-gitcli-open-fails");
     let script = dir.join("git");
     std::fs::write(&script, "#!/bin/sh\nexit 1\n").unwrap();
     let mut perms = std::fs::metadata(&script).unwrap().permissions();
@@ -332,9 +319,7 @@ fn rebase_open_says_yes_in_a_stopped_rebase_and_no_after_the_abort() {
     use crate::gitcli::GitCli;
     use prw_core::git::Git;
 
-    let dir = std::env::temp_dir().join(format!("prw-gitcli-open-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = fresh_dir("prw-gitcli-open");
     let git = GitCli::find().unwrap();
     let run = |args: &[&str]| git.run(&dir, args).unwrap();
     run(&["init", "--quiet", "--initial-branch=main"]);

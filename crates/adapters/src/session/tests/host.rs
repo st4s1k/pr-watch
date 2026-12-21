@@ -26,9 +26,7 @@ fn host_kills_pgid_and_writes_meta_json() {
     use prw_types::statedir::StateDir;
     use std::time::{Duration, Instant};
 
-    let root = std::env::temp_dir().join(format!("prw-hm-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = prw_types::fresh_dir("prw-hm");
     let pid_file = root.join("grandchild.pid");
     let state = StateDir::new(root.clone());
     let id: SessionId = "pgid-test".parse().unwrap();
@@ -165,9 +163,7 @@ fn type_into(name: &str, writes: usize, text: &str) -> Typed {
     use crate::session::hoststart::HostStart;
     use std::time::{Duration, Instant};
 
-    let root = std::env::temp_dir().join(format!("prw-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = prw_types::fresh_dir(&format!("prw-{name}"));
     let heard = root.join("heard");
     let script = format!(
         "stty raw -echo; echo ready; sleep 1; head -c {writes} /dev/zero | tr '\\0' x; head -c {} > '{}'; sleep 60",
@@ -261,9 +257,7 @@ fn start_host(
     use crate::session::hoststart::HostStart;
     use std::time::{Duration, Instant};
 
-    let root = std::env::temp_dir().join(format!("prw-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = prw_types::fresh_dir(&format!("prw-{name}"));
     let state = StateDir::new(root.clone());
     let id: SessionId = name.parse().unwrap();
     let (host_state, host_name) = (state.clone(), name.to_string());
@@ -396,9 +390,7 @@ fn concurrent_messages_and_a_press_never_mix() {
     use std::sync::{Arc, Barrier};
     use std::time::{Duration, Instant};
 
-    let out_dir = std::env::temp_dir().join(format!("prw-order-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&out_dir);
-    std::fs::create_dir_all(&out_dir).unwrap();
+    let out_dir = prw_types::fresh_dir("prw-order");
     let heard = out_dir.join("heard");
     let first = "A".repeat(200);
     let second = "B".repeat(200);
@@ -504,9 +496,7 @@ fn host_stays_reachable_after_an_accept_error() {
         }
     }
 
-    let root = std::env::temp_dir().join(format!("prw-acc-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
+    let root = prw_types::fresh_dir("prw-acc");
     let state = StateDir::new(root.clone());
     let id: SessionId = "accept-err".parse().unwrap();
     let pair = native_pty_system()
@@ -812,10 +802,7 @@ mod waiter {
 }
 
 fn temp_dir(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("prw-host-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+    prw_types::fresh_dir(&format!("prw-host-{name}"))
 }
 
 #[test]

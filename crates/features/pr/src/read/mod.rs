@@ -95,6 +95,7 @@ pub struct Repos {
     main_runs: HashMap<String, MainRuns>,
     main_runs_unchanged: HashSet<String>,
     pub branches: HashMap<String, Vec<String>>,
+    pub branches_cut: HashMap<String, String>,
     pub branch_keys: Vec<prw_types::TicketKey>,
     main: Vec<Notice>,
     pub gone_servers: Vec<String>,
@@ -534,6 +535,9 @@ impl Repos {
         }
         self.main_runs.insert(repo.to_string(), got.main_runs);
         self.branches.insert(repo.to_string(), got.branches);
+        if let Some(why) = got.branches_cut {
+            self.branches_cut.insert(repo.to_string(), why);
+        }
         for (number, why) in got.cut {
             log::action(&format!(
                 "{repo}#{number}: {why}: it waits for the next check"

@@ -2182,6 +2182,10 @@ fn a_failed_branches_job_keeps_the_old_branch_stamp_and_asks_again() {
         read.branches.get("orders").map(Vec::as_slice),
         Some(&["feat/ACME-12".to_string()][..])
     );
+    assert_eq!(
+        read.branches_cut,
+        HashMap::from([("orders".to_string(), "HTTP 502".to_string())])
+    );
     let kept = sb.stamp();
     assert_eq!(kept.pushed_at, old.pushed_at);
     assert_eq!(kept.branches, old.branches);
@@ -2190,13 +2194,60 @@ fn a_failed_branches_job_keeps_the_old_branch_stamp_and_asks_again() {
         .with_probe(move |_, _, _, _| Ok(pushed.clone()))
         .with_branches(|_, _, _| Ok(vec!["feat/ACME-12-v2".into()]))
         .with_prs(|_, numbers, _| Ok(MovedRepo::read_batch(numbers)));
-    let _ = sb.read(now + 60, &next, &repos, std::slice::from_ref(&key), true);
+    let read = sb.read(now + 60, &next, &repos, std::slice::from_ref(&key), true);
     assert_eq!(next.branches_calls(), 1);
+    assert!(read.branches_cut.is_empty(), "{:?}", read.branches_cut);
     assert_eq!(sb.stamp().branches, vec!["feat/ACME-12-v2".to_string()]);
     assert_eq!(
         sb.stamp().pushed_at.as_deref(),
         Some("2026-12-20T00:05:00Z")
     );
+}
+
+fn read_with_a_failed_document(name: &str, prs: Result<(), &'static str>) -> Repos {
+    let mut sb = Sandbox::new(name);
+    let now = 1_800_000_000;
+    let key: TicketKey = "ACME-12".parse().unwrap();
+    let repo = MovedRepo::seed(&mut sb, now, PrBatch::SIZE as u64 + 2);
+    let mut main_moved = repo.main_runs.clone();
+    main_moved.oid = MAIN_OID_TWO.into();
+    let probed = MovedRepo::probe(&repo.moved, &main_moved);
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(probed.clone()))
+        .with_doc(|_, _, _, _| Err(HostError::Said("HTTP 502".into())))
+        .with_prs(move |_, numbers, _| {
+            prs.map(|()| MovedRepo::read_batch(numbers))
+                .map_err(|why| HostError::Said(why.into()))
+        });
+
+    let read = sb.read(now, &host, &[orders()], std::slice::from_ref(&key), true);
+
+    assert_eq!(host.doc_calls(), 1);
+    assert_eq!(host.prs_calls(), 1);
+    assert_eq!(host.branches_calls(), 0);
+    read
+}
+
+#[test]
+fn a_failed_document_that_carried_the_branches_names_the_repo_as_cut() {
+    let read = read_with_a_failed_document("doc-carries-branches", Ok(()));
+
+    assert!(read.failed.is_empty(), "{:?}", read.failed);
+    assert!(read.branches.contains_key("orders"));
+    assert_eq!(
+        read.branches_cut,
+        HashMap::from([("orders".to_string(), "HTTP 502".to_string())])
+    );
+}
+
+#[test]
+fn a_repo_that_answered_nothing_is_unread_and_not_named_as_cut() {
+    let read = read_with_a_failed_document("doc-and-prs-fail", Err("HTTP 502"));
+
+    assert_eq!(read.failed.len(), 1, "{:?}", read.failed);
+    assert_eq!(read.failed[0].0, "orders");
+    assert!(!read.branches.contains_key("orders"));
+    assert!(read.branches_cut.is_empty(), "{:?}", read.branches_cut);
 }
 
 #[test]

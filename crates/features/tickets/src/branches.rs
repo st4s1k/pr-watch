@@ -21,6 +21,7 @@ const SOURCE: &str = "tickets:branches";
 pub struct PrefetchedBranches<'a> {
     pub asked: &'a [TicketKey],
     pub by_repo: &'a HashMap<String, Vec<String>>,
+    pub cut: &'a HashMap<String, String>,
 }
 
 pub struct Branches<'a> {
@@ -131,6 +132,9 @@ impl Branches<'_> {
             .unwrap_or_default();
         let listings = at_once(&repos, |repo| {
             if let Some(pref) = prefetched {
+                if let Some(why) = pref.cut.get(repo.name.as_str()) {
+                    return Err(HostError::Said(why.clone()));
+                }
                 if let Some(held) = pref.by_repo.get(repo.name.as_str()) {
                     if missing.is_empty() {
                         return Ok(held.clone());
@@ -145,7 +149,7 @@ impl Branches<'_> {
                     combined.dedup();
                     return Ok(combined);
                 }
-                return Err(HostError::TimedOut);
+                return Err(HostError::Said("this check could not read the repo".into()));
             }
             self.branches
                 .ok_or(HostError::NoProgram)

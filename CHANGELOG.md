@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When a check could not read a repo's branches, a ticket someone else has a branch for no longer goes to Planning
+
+- **Fixed** When a check read a repo's PRs but not its branches, a ticket in **Not yours** or waiting for its sibling now stays where it is until the branches are read. Before, the check used the old branch list, so a ticket that someone had just started a branch for could move to Planning.
+
 ### A link the new-ticket draft could not drop says why, and a panel press that got no answer says so
 
 - **Fixed** In a new ticket's draft, when the x on a link cannot take the link off, the draft now says why. Before, the link stayed and nothing was said.

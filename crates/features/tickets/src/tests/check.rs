@@ -827,6 +827,94 @@ fn login_for_round_skips_without_site_or_login_and_fails_on_any_other_answer() {
     assert!(matches!(answer(Ok(())), Ok(())));
 }
 
+fn follow_a_ticket_not_yours(name: &str, cut: &[(&str, &str)]) -> (Option<Step>, Vec<String>) {
+    let dir = fresh_dir(name);
+    let state_dir = StateDir::new(&dir);
+    std::fs::write(
+        state_dir.config(),
+        json!({"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
+    )
+    .unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    crate::register(&mut reg);
+    let now = 1_762_074_000;
+    for (event, by) in [("plan", "session:PRJ-22-plan"), ("claimed", "you")] {
+        prw_store::door::Call {
+            tbl: flow::TABLE,
+            key: "PRJ-22",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, now)
+        .unwrap();
+    }
+    let step_of = |conn: &Db| crate::ticket::Ticket::of(conn, "PRJ-22").step();
+    assert_eq!(step_of(&conn), Some(Step::NotYours));
+
+    let data = Arc::new(json!({"rows": [{
+        "key": "PRJ-22", "title": "t", "mine": true, "components": [],
+        "status": "In Progress", "category": "indeterminate"
+    }]}));
+    let mut board = mock_board();
+    board.expect_comments().returning(|_| Ok(Vec::new()));
+    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+    board
+        .expect_descriptions()
+        .returning(|_| Ok(std::collections::HashMap::new()));
+    Read::keep(&mut conn, Arc::clone(&data));
+    let asked = ["PRJ-22".parse().unwrap()];
+    let by_repo = std::collections::HashMap::from([("orders".into(), vec!["main".into()])]);
+    let cut = cut
+        .iter()
+        .map(|(repo, why)| ((*repo).to_string(), (*why).to_string()))
+        .collect();
+    let read = PrefetchedBranches {
+        asked: &asked,
+        by_repo: &by_repo,
+        cut: &cut,
+    };
+    let shelf = prw_pr::pictureshelf::PictureShelf::new();
+    let lines = with_check_sessions(
+        &state_dir,
+        now,
+        |sessions| {
+            sessions.expect_list().returning(Vec::new);
+        },
+        |check| check.follow_all(&reg, &mut conn, &board, &data, Some(&read), &shelf),
+    );
+    let step = step_of(&conn);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+    (step, lines)
+}
+
+#[test]
+fn a_ticket_not_yours_stays_there_when_the_branch_list_was_cut() {
+    let (step, lines) =
+        follow_a_ticket_not_yours("prw-check-branches-cut", &[("orders", "HTTP 502")]);
+
+    assert_eq!(step, Some(Step::NotYours), "{lines:?}");
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.starts_with("PRJ-22: stays where it is")
+                && line.contains("orders: HTTP 502")),
+        "{lines:?}"
+    );
+}
+
+#[test]
+fn a_ticket_not_yours_goes_to_plan_when_the_branch_list_was_read_and_names_nobody() {
+    let (step, lines) = follow_a_ticket_not_yours("prw-check-branches-read", &[]);
+
+    assert_eq!(step, Some(Step::Plan), "{lines:?}");
+}
+
 const FIRST_ROUND: i64 = 1_762_074_000;
 
 fn rounds_after_a_read_of_one_ticket(

@@ -31,6 +31,13 @@ impl Error {
         }
     }
 
+    pub fn why(&self) -> String {
+        match self {
+            Error::Failed { why, .. } => why.clone(),
+            Error::TimedOut { .. } | Error::NoJson { .. } | Error::Panicked => self.to_string(),
+        }
+    }
+
     pub fn reach(&self) -> Reach {
         match self {
             Error::Failed { reach, .. } => *reach,

@@ -219,6 +219,7 @@ fn look_with_prefetched_queries_only_new_keys() {
     let pref = super::PrefetchedBranches {
         asked: &[k1.clone(), k2.clone()],
         by_repo: &by_repo,
+        cut: &HashMap::new(),
     };
     let (lines, _) = Branches {
         state_dir: &dir,
@@ -234,6 +235,7 @@ fn look_with_prefetched_queries_only_new_keys() {
     let partial = super::PrefetchedBranches {
         asked: &[k1],
         by_repo: &by_repo,
+        cut: &HashMap::new(),
     };
     let (lines, _) = Branches {
         state_dir: &dir,
@@ -326,6 +328,7 @@ fn a_repo_the_checks_read_missed_is_not_asked_again_and_keeps_its_last_branches(
     let only_orders = super::PrefetchedBranches {
         asked: &asked,
         by_repo: &by_repo,
+        cut: &HashMap::new(),
     };
     let (lines, listing) = branches.look_with(&mut conn, &data, Some(&only_orders));
     assert_eq!(
@@ -335,7 +338,7 @@ fn a_repo_the_checks_read_missed_is_not_asked_again_and_keeps_its_last_branches(
                 ("PRJ-1", &["orders: feat/PRJ-1"]),
                 ("PRJ-2", &["orders: feat/PRJ-2", "billing: fix/PRJ-2"]),
             ]),
-            failed: vec![format!("billing: {}", HostError::TimedOut)],
+            failed: vec!["billing: this check could not read the repo".into()],
         },
         "billing is not asked again: it keeps its branches and is named as not read"
     );
@@ -349,6 +352,7 @@ fn a_repo_the_checks_read_missed_is_not_asked_again_and_keeps_its_last_branches(
     let both = super::PrefetchedBranches {
         asked: &asked,
         by_repo: &by_repo,
+        cut: &HashMap::new(),
     };
     let (lines, listing) = branches.look_with(&mut conn, &data, Some(&both));
     assert!(lines.is_empty(), "{lines:?}");
@@ -364,6 +368,65 @@ fn a_repo_the_checks_read_missed_is_not_asked_again_and_keeps_its_last_branches(
         "billing read again by the check replaces its kept branches"
     );
     assert_eq!(Record::list(&conn, false).unwrap().len(), 0);
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_repo_whose_branch_list_was_cut_keeps_its_last_branches_and_says_why() {
+    use prw_types::TicketKey;
+    use std::collections::HashMap;
+
+    let root = prw_types::fresh_dir("prw-branches-cut");
+    let dir = StateDir::new(&root);
+    std::fs::write(
+        dir.config(),
+        json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
+    )
+    .unwrap();
+    let mut conn = store::open(&dir.db()).unwrap();
+    let named = lines_of(&[("PRJ-1", &["orders: feat/PRJ-1"])]);
+    prw_store::keep::Keep::on(&conn)
+        .note_put("ticket-branches", "all", &json!(named).to_string())
+        .unwrap();
+    let data = json!({"rows": [{"key": "PRJ-1", "category": "new"}]});
+    let asked: Vec<TicketKey> = vec!["PRJ-1".parse().unwrap()];
+    let by_repo = HashMap::from([("orders".to_string(), vec!["main".to_string()])]);
+    let cut = HashMap::from([("orders".to_string(), "HTTP 502".to_string())]);
+    let host = asked_for(asked.clone(), 0, |_| Vec::new());
+
+    let (lines, listing) = Branches {
+        state_dir: &dir,
+        branches: Some(&host),
+    }
+    .look_with(
+        &mut conn,
+        &data,
+        Some(&super::PrefetchedBranches {
+            asked: &asked,
+            by_repo: &by_repo,
+            cut: &cut,
+        }),
+    );
+
+    assert_eq!(
+        listing,
+        Listing::Read {
+            named,
+            failed: vec!["orders: HTTP 502".into()],
+        },
+        "the old list does not count as read"
+    );
+    assert_eq!(
+        Branches::kept_for(&conn, "PRJ-1"),
+        vec!["orders: feat/PRJ-1"]
+    );
+    assert_eq!(
+        lines,
+        ["origin cannot be read for 1 repo: orders: HTTP 502"]
+    );
+    assert_eq!(Record::list(&conn, false).unwrap().len(), 1, "one warning");
 
     drop(conn);
     let _ = std::fs::remove_dir_all(root);
@@ -415,6 +478,7 @@ impl ManyRepos {
         let pref = super::PrefetchedBranches {
             asked,
             by_repo: &self.by_repo,
+            cut: &std::collections::HashMap::new(),
         };
         Branches {
             state_dir: &self.dir,

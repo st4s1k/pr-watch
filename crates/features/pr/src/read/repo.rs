@@ -41,6 +41,7 @@ pub struct Got {
     pub cut: Vec<(PrNumber, String)>,
     pub main_sha: Option<CommitSha>,
     pub branches: Vec<String>,
+    pub branches_cut: Option<String>,
     pub main_runs: MainRuns,
     pub main_runs_unchanged: bool,
     pub new_signs: Vec<(PrNumber, String)>,
@@ -115,6 +116,7 @@ enum WarmOut {
 #[derive(Default)]
 struct WarmFetch {
     branches: Option<Vec<String>>,
+    branches_cut: Option<String>,
     main_runs: Option<MainRuns>,
     batches: Vec<PrBatch>,
     cut: Vec<(PrNumber, String)>,
@@ -413,10 +415,10 @@ impl<'a> Repo<'a> {
         let fetch = self.fetch_warm_followups(&plan, ask)?;
         let stamp = cache.stamp.clone().unwrap_or_default();
         let main_runs_cut = plan.need_main_runs && fetch.main_runs.is_none();
-        let branches_cut = fetch.branches.is_none();
         let mut got = Got {
             main_sha: probed.main_sha.clone(),
             branches: fetch.branches.unwrap_or_else(|| stamp.branches.clone()),
+            branches_cut: fetch.branches_cut,
             main_runs_unchanged: fetch.main_runs.is_none(),
             main_runs: fetch.main_runs.unwrap_or_default(),
             ..Got::default()
@@ -461,7 +463,7 @@ impl<'a> Repo<'a> {
         if main_runs_cut {
             next = next.main_runs_of(&stamp);
         }
-        if branches_cut {
+        if got.branches_cut.is_some() {
             next = next.branches_of(&stamp);
         }
         got.next_stamp = Some(next);
@@ -574,11 +576,14 @@ impl<'a> Repo<'a> {
                 (_, Ok(WarmOut::Branches(found))) => fetch.branches = Some(found),
                 (WarmJob::Doc(numbers, _) | WarmJob::Prs(numbers), Err(error)) => {
                     let why = error.to_string();
+                    if plan.need_branches && matches!(job, WarmJob::Doc(..)) {
+                        fetch.branches_cut = Some(error.why());
+                    }
                     fetch
                         .cut
                         .extend(numbers.iter().map(|number| (*number, why.clone())));
                 }
-                (WarmJob::Branches(_), Err(_)) => {}
+                (WarmJob::Branches(_), Err(error)) => fetch.branches_cut = Some(error.why()),
             }
         }
         Ok(fetch)

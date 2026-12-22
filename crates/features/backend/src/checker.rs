@@ -404,6 +404,7 @@ impl Checker {
             let prefetched_branches = prw_tickets::PrefetchedBranches {
                 asked: &read.branch_keys,
                 by_repo: &read.branches,
+                cut: &read.branches_cut,
             };
             let shelf = prw_pr::pictureshelf::PictureShelf::from_round(&round);
             prw_tickets::Check {

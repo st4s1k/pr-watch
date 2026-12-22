@@ -165,3 +165,90 @@ fn a_row_parked_with_a_line_loses_that_park_alone_and_takes_back_its_last_why() 
     .unpark(&mut conn)
     .unwrap());
 }
+
+const PR_KEY: &str = "orders#121";
+
+struct ReviewedPr {
+    conn: Db,
+    reg: Registry,
+}
+
+impl ReviewedPr {
+    fn with_dones(dones: &[(&str, &str, i64, bool)]) -> ReviewedPr {
+        let conn = crate::store::open(std::path::Path::new(":memory:")).expect("memory db");
+        let mut reg = Registry::default();
+        for name in ["pass", "pr"] {
+            reg.add(TableDef {
+                name,
+                states: Vec::new(),
+                rows: Vec::new(),
+                expects: Vec::new(),
+                truth: Vec::new(),
+            });
+            conn.write(|tx| {
+                tx.exec(
+                    "INSERT INTO states (tbl, key, state, version, since, \"by\", why)
+                     VALUES (?1, ?2, 'open', 1, 100, 'app', 'seen')",
+                    params![name, PR_KEY],
+                )
+            })
+            .expect("state");
+        }
+        for (job, outcome, at, taken) in dones {
+            keep::Keep::on(&conn)
+                .put_done(PR_KEY, job, outcome, *taken, *at)
+                .expect("done");
+        }
+        ReviewedPr { conn, reg }
+    }
+
+    fn waiting(&self, tbl: Option<&str>) -> Vec<(String, String)> {
+        KeyState::list(&self.conn, &self.reg, tbl)
+            .expect("rows")
+            .into_iter()
+            .map(|row| (row.tbl, row.waiting))
+            .collect()
+    }
+}
+
+fn says(tbl: &str, waiting: &str) -> (String, String) {
+    (tbl.into(), waiting.into())
+}
+
+#[test]
+fn a_finished_job_that_waits_stands_on_the_prs_row_and_not_on_its_reviews_row() {
+    let reviewed = ReviewedPr::with_dones(&[("j1", "pushed", 100, false)]);
+    let words = "done pushed of j1 waits for its turn";
+    assert_eq!(
+        reviewed.waiting(None),
+        [says("pass", ""), says("pr", words)]
+    );
+    assert_eq!(reviewed.waiting(Some("pr")), [says("pr", words)]);
+    assert_eq!(reviewed.waiting(Some("pass")), [says("pass", "")]);
+}
+
+#[test]
+fn finished_jobs_that_wait_stand_on_the_prs_row_by_time_then_by_job() {
+    let reviewed = ReviewedPr::with_dones(&[
+        ("j1", "pushed", 200, false),
+        ("j3", "staged", 100, false),
+        ("j2", "failed", 100, false),
+    ]);
+    assert_eq!(
+        reviewed.waiting(None),
+        [
+            says("pass", ""),
+            says(
+                "pr",
+                "done failed of j2 waits for its turn; done staged of j3 waits for its turn; \
+                 done pushed of j1 waits for its turn"
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_finished_job_whose_result_is_taken_is_not_shown() {
+    let reviewed = ReviewedPr::with_dones(&[("j1", "pushed", 100, true)]);
+    assert_eq!(reviewed.waiting(None), [says("pass", ""), says("pr", "")]);
+}

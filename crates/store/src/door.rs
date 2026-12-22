@@ -346,9 +346,17 @@ impl KeyState {
                 },
             )
             .map_err(broken)?;
-        let mut waiting = Self::waiting(&rx).map_err(broken)?;
+        let mut prs = states
+            .iter_mut()
+            .filter(|state| state.tbl == "pr")
+            .peekable();
+        if prs.peek().is_some() {
+            let mut waiting = Self::waiting(&rx).map_err(broken)?;
+            for pr in prs {
+                pr.waiting = waiting.remove(&pr.key).unwrap_or_default();
+            }
+        }
         for state in &mut states {
-            state.waiting = waiting.remove(&state.key).unwrap_or_default();
             let by_hand = state.tbl == "step"
                 && state.state == "done"
                 && keep::Keep::on(&rx)

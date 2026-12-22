@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The state list says on the PR's own row that a finished job waits for its turn
+
+- **Fixed** `ticket-workflow state list` says on a PR's own row that a finished job waits for its turn. Before, for a PR that also had a review, the words stood on the review's row and the PR's row said nothing.
+
 ### With checks every 30 minutes or 1 hour, PR Watch takes over a PR from a session it cannot reach
 
 - **Fixed** With checks 20 minutes or more apart, PR Watch's own session now takes a PR held by a session of yours that cannot be reached at two checks in a row. Before, the PR stayed behind that session for good.

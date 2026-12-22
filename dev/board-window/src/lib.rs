@@ -154,7 +154,6 @@ mod tips;
 pub mod topics;
 pub mod usage;
 pub mod warmseed;
-mod week;
 pub mod weekchart;
 mod whatsnew;
 mod widths;

@@ -3,6 +3,7 @@ use crate::controls;
 pub use crate::dayplot::{DayClip, DayHour, DayOutcome, DayPlot, DayRoom, DayTotals};
 use crate::dayscale::DayScale;
 use crate::icons::Icon;
+use crate::parts::text_width;
 use crate::theme::{self, regular, semibold, Palette, BODY, SMALL};
 use crate::usage::{legend, swatch, Swatch};
 use crate::weekchart::{WeekChart, Y_LABEL_FULL};
@@ -17,6 +18,7 @@ use num_traits::ToPrimitive;
 
 const CHART_HIGH: f32 = 230.0;
 const X_LABEL_FULL: f32 = 24.0;
+const Y_AXIS: f32 = 36.0;
 const HEADROOM: f64 = 0.04;
 const STRIP: f64 = 0.2;
 const STRIP_HEAD: f64 = 0.13;
@@ -236,14 +238,18 @@ impl DayChart {
         out
     }
 
-    fn hour_axis(ticks: Vec<(f64, usize)>, to: f64) -> AxisHints<'static> {
+    fn hour_axis(ui: &Ui, ticks: Vec<(f64, usize)>, g: &DayGeom) -> AxisHints<'static> {
+        let font = ui.style().text_styles[&egui::TextStyle::Body].clone();
+        let half = f64::from(text_width(ui.ctx(), "00", font) / 2.0);
+        let wide = f64::from((ui.available_width() - Y_AXIS).max(1.0));
+        let to = g.to - half / wide * (g.to - g.from);
         AxisHints::new_x()
             .label_spacing(0.0..=X_LABEL_FULL)
             .formatter(move |m, _| {
                 ticks
                     .iter()
                     .find(|(value, _)| (m.value - value).abs() < 1e-6)
-                    .filter(|(value, hh)| hh.is_multiple_of(3) && *value < to - 1e-6)
+                    .filter(|(value, hh)| hh.is_multiple_of(3) && *value < to)
                     .map(|(_, hh)| format!("{hh:02}"))
                     .unwrap_or_default()
             })
@@ -260,7 +266,7 @@ impl DayChart {
         let marks = DayScale::y_marks(plot.base, g.floor, g.high);
         let labels = marks.clone();
         let x_ticks = Self::x_ticks(plot, &g);
-        let hour_axis = Self::hour_axis(x_ticks.clone(), g.to);
+        let hour_axis = Self::hour_axis(ui, x_ticks.clone(), &g);
         let active_5h_row = plot.active_5h.map(|_| {
             let row_h = ui.text_style_height(&egui::TextStyle::Small) + 6.0;
             ui.allocate_exact_size(
@@ -311,7 +317,7 @@ impl DayChart {
             })
             .custom_x_axes(vec![hour_axis])
             .custom_y_axes(vec![AxisHints::new_y()
-                .min_thickness(36.0)
+                .min_thickness(Y_AXIS)
                 .label_spacing(0.0..=Y_LABEL_FULL)
                 .formatter(move |m, _| {
                     labels

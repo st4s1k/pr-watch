@@ -30,6 +30,10 @@ pub fn agy_brain_dir(home: &Path) -> PathBuf {
         )
 }
 
+pub fn agy_brain(home: &Path) -> Option<PathBuf> {
+    Some(agy_brain_dir(home)).filter(|dir| dir.is_dir())
+}
+
 pub fn alive(pid: i32) -> bool {
     unsafe {
         libc::kill(pid, 0) == 0

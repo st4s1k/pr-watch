@@ -386,7 +386,7 @@ pub fn agy_split(
     start: i64,
     end: i64,
 ) -> Option<AgySplit> {
-    if raw_quota.is_empty() || rows.is_empty() || end <= start {
+    if raw_quota.is_empty() || end <= start {
         return None;
     }
     let mut quota = raw_quota.to_vec();

@@ -21,17 +21,13 @@ impl Chart {
 
     pub fn fill_in(read: &mut Value, tz: &TimeZone) {
         let u = Snapshot::usage_of(read);
-        if u.series().is_some() {
-            read["usage"]["chart"] = Self::of(read, &u, tz);
-        }
+        read["usage"]["chart"] = Self::of(read, &u, tz);
         PaceView::fill(read, tz);
     }
 
     pub fn fill_snapshot(snap: &mut Snapshot, tz: &TimeZone) {
-        if snap.usage.series().is_some() {
-            let chart = Self::of_snap(snap, &snap.usage, tz);
-            Arc::make_mut(&mut snap.usage).chart = chart;
-        }
+        let chart = Self::of_snap(snap, &snap.usage, tz);
+        Arc::make_mut(&mut snap.usage).chart = chart;
         PaceView::fill_snapshot(snap, tz);
         snap.has_pace = true;
     }

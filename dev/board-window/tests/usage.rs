@@ -319,7 +319,7 @@ fn a_failed_usage_call_shows_red_not_0() {
 }
 
 #[test]
-fn a_series_that_does_not_read_is_red_where_the_chart_would_be() {
+fn a_series_that_does_not_read_is_red_above_an_empty_chart() {
     let why = "state/.progress-series: 6 day names, not 7";
     let mut r = saved();
     common::usage(&mut r, |u| u.series = Err(why.into()));
@@ -330,7 +330,7 @@ fn a_series_that_does_not_read_is_red_where_the_chart_would_be() {
         .find(|x| x.words == why)
         .expect("the reason is drawn");
     assert_eq!(red.colour, prw_ui::theme::SPRING_NIGHT.red);
-    assert!(!shows(&h, "Week used"), "no chart legend with no week");
+    assert!(shows(&h, "Week used"), "the empty chart stays under it");
     assert!(shows(&h, "builds may use"), "no mode pick with no series");
 }
 

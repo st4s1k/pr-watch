@@ -40,12 +40,18 @@ fn used_of(limit: &Limit) -> Option<f64> {
     limit.used()
 }
 
+fn unstarted(limit: &Limit) -> bool {
+    limit.refill.is_empty() && used_of(limit).is_some_and(|used| used <= 0.0)
+}
+
 pub(crate) fn week_end(pool: Pool, quota: Option<&Quota>, history: &[QuotaReading]) -> Option<i64> {
-    let fresh = quota
+    let read = quota
         .filter(|q| q.error.is_none())
-        .and_then(|q| week_of(&q.limits, pool))
-        .and_then(refill);
-    fresh.or_else(|| {
+        .and_then(|q| week_of(&q.limits, pool));
+    if read.is_some_and(unstarted) {
+        return None;
+    }
+    read.and_then(refill).or_else(|| {
         history
             .iter()
             .rev()
@@ -164,9 +170,14 @@ impl PaceView {
             pool: Some(pool),
             ..Usage::default()
         };
-        let unread = || {
-            q.and_then(|q| q.error.clone())
-                .unwrap_or_else(|| "not read yet".into())
+        let unread = || match q {
+            Some(Quota {
+                error: Some(why), ..
+            }) => why.clone(),
+            Some(q) if week_of(&q.limits, pool).is_some_and(unstarted) => {
+                "No week runs yet: it starts with the first use.".into()
+            }
+            _ => "not read yet".into(),
         };
         let Some(end) = week_end(pool, q, history) else {
             return Usage {
@@ -183,7 +194,8 @@ impl PaceView {
             return Usage {
                 line: Err(unread()),
                 ..base
-            };
+            }
+            .paced(Some((start, end)), now);
         };
         let tz = now.time_zone();
         let at = now.timestamp().as_second();

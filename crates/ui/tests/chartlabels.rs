@@ -171,6 +171,34 @@ fn week(id: &'static str) -> WeekPlot {
 }
 
 #[test]
+fn no_hour_name_is_cut_at_the_right_edge_of_a_day() {
+    for start_min in [1, 6, 30, 59] {
+        let right = Rc::new(Cell::new(0.0_f32));
+        let seen = Rc::clone(&right);
+        let h = drawn(NARROW, move |ui| {
+            let plot = DayPlot {
+                start_min,
+                ..day(&[])
+            };
+            seen.set(DayChart::show(ui, &plot).response.rect.right());
+        });
+        let names: Vec<_> = words(&h)
+            .into_iter()
+            .filter(|w| w.0.len() == 2 && w.0.parse::<u8>().is_ok())
+            .collect();
+        assert!(names.iter().any(|w| w.0 == "12"), "{names:?}");
+        for (name, rect, _) in names {
+            assert!(
+                rect.right() <= right.get(),
+                "{name} ends at {} past the chart's edge {}, from minute {start_min}",
+                rect.right(),
+                right.get()
+            );
+        }
+    }
+}
+
+#[test]
 fn a_day_with_the_week_used_up_says_100_once() {
     let h = drawn(NARROW, |ui| {
         let _ = DayChart::show(

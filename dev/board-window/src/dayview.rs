@@ -5,7 +5,6 @@ use crate::reader::usage::Usage;
 use crate::snapshot::Snapshot;
 use crate::status::plural;
 use crate::usage::{swatch, Swatch, UsageCard};
-use crate::week::WeekAxis;
 use crate::weekchart::WeekChart;
 use crate::whole::Whole;
 use crate::Board;
@@ -170,7 +169,6 @@ impl DayView {
             .or(days.len().checked_sub(1));
         let Some(i) = at else {
             ui.label(RichText::new("The day's hours are not read yet.").color(tok.faint));
-            ui.horizontal_wrapped(|ui| UsageCard::mode_pick(ui, b, u));
             return;
         };
         let d = &days[i];
@@ -200,8 +198,6 @@ impl DayView {
                 Snapshot::num(d, "base"),
             )
         });
-        ui.horizontal_wrapped(|ui| UsageCard::chart_pick(ui, b, five.is_some()));
-        ui.horizontal_wrapped(|ui| UsageCard::mode_pick(ui, b, u));
         let short = |day: &Value| {
             WeekChart::day_name(u, day)
                 .chars()
@@ -290,14 +286,11 @@ impl DayView {
                 );
                 return;
             }
-            let at = r["at"]
-                .as_f64()
-                .and_then(|ms| WeekAxis::x_at(ms, u.series().map_or("", |s| s.start.as_str())));
             ui.label(RichText::new("The next build waits").color(tok.red));
-            if let Some(x) = at {
+            if let Some(ms) = r["at"].as_f64() {
                 ui.label(RichText::new("till").color(tok.faint));
                 ui.label(
-                    RichText::new(WeekChart::when(u, x).replace(' ', "\u{a0}"))
+                    RichText::new(WeekChart::said(u, Whole::of(ms), "%a\u{a0}%H:%M"))
                         .font(semibold(BODY))
                         .color(tok.amber),
                 );

@@ -1,5 +1,8 @@
+use crate::clock::Clock;
+use crate::curve::WEEK_MS;
 use crate::dayview::DayView;
 use crate::fivehour::FiveHour;
+use crate::gate::pace_ms;
 use crate::gatebox::tenth;
 use crate::limitmarks::LimitMarks;
 use crate::limits::Limits;
@@ -8,22 +11,19 @@ use crate::paths::Paths;
 use crate::reader::usage::Usage;
 use crate::snapshot::Snapshot;
 use crate::usage::{money, swatch, Swatch, UsageCard};
-use crate::week::WeekAxis;
 use crate::whole::Whole;
 use crate::Board;
 use eframe::egui::{self, Label, RichText, Ui};
 use jiff::civil::Weekday;
 use jiff::tz::TimeZone;
-use jiff::{Timestamp, ToSpan};
+use jiff::Timestamp;
 use num_traits::ToPrimitive;
 use prw_ui::theme::{self, regular, semibold, Palette, SMALL};
 use prw_ui::weekchart::{RunOut, SpendBand, WeekChart as SharedWeekChart, WeekPlot};
 use serde_json::Value;
 
 const DAY_X: f64 = 100.0 / 7.0;
-const MAX_DAY_MARK_X: f64 = 96.0;
-const WEEK_SECS: i64 = 7 * 24 * 3600;
-const WEEK_SECS_F64: f64 = 7.0 * 24.0 * 3600.0;
+const MINUTE_MS: f64 = 60_000.0;
 
 pub struct WeekChart;
 
@@ -83,39 +83,40 @@ impl WeekChart {
         }
     }
 
-    pub(crate) fn pool_day_marks(start: i64, end: i64, tz: &TimeZone) -> Vec<(f64, &'static str)> {
-        let Ok(start_ts) = Timestamp::from_second(start) else {
-            return vec![];
-        };
-        let start_date = start_ts.to_zoned(tz.clone()).date();
-        let mut marks = Vec::new();
-        for d in 1_i64..=7 {
-            let Ok(date) = start_date.checked_add(d.days()) else {
-                continue;
-            };
-            let Ok(midnight) = date.at(0, 0, 0, 0).to_zoned(tz.clone()) else {
-                continue;
-            };
-            let ts = midnight.timestamp().as_second();
-            if ts > start && ts < end {
-                let x = (ts - start).to_f64().unwrap_or(0.0) / WEEK_SECS_F64 * 100.0;
-                if x <= MAX_DAY_MARK_X {
-                    marks.push((x, Self::weekday_short(date.weekday())));
-                }
-            }
-        }
-        marks
+    fn week_start(u: &Usage) -> Option<i64> {
+        let tz = Self::zone(u);
+        pace_ms(u, &tz)
+            .map(|pace| pace.from)
+            .or_else(|| Clock::iso(&u.series()?.start, &tz))
     }
 
-    fn pool_when(start: i64, x: f64, tz: &TimeZone) -> String {
-        let offset = (x.clamp(0.0, 100.0) / 100.0 * WEEK_SECS_F64)
-            .round()
-            .to_i64()
-            .unwrap_or(0);
-        Timestamp::from_second(start + offset).map_or_else(
+    fn start(u: &Usage) -> i64 {
+        Self::week_start(u).unwrap_or_else(|| Timestamp::now().as_millisecond())
+    }
+
+    fn at_x(u: &Usage, x: f64) -> i64 {
+        let minutes = x.clamp(0.0, 100.0) / 100.0 * WEEK_MS / MINUTE_MS;
+        Self::start(u) + Whole::of(minutes.round() * MINUTE_MS)
+    }
+
+    pub(crate) fn said(u: &Usage, ms: i64, pattern: &str) -> String {
+        Timestamp::from_millisecond(ms).map_or_else(
             |_| String::new(),
-            |ts| ts.to_zoned(tz.clone()).strftime("%a %H:%M").to_string(),
+            |at| at.to_zoned(Self::zone(u)).strftime(pattern).to_string(),
         )
+    }
+
+    pub fn caption(u: &Usage) -> String {
+        let name = UsageCard::week_source(u);
+        let day = |ms| Self::said(u, ms, "%a %-d %b %H:%M");
+        match Self::week_start(u) {
+            Some(from) => format!(
+                "{name} · {} to {}",
+                day(from),
+                day(from + Whole::of(WEEK_MS))
+            ),
+            None => format!("{name} · no week yet"),
+        }
     }
 
     pub(crate) fn zone(u: &Usage) -> TimeZone {
@@ -126,17 +127,22 @@ impl WeekChart {
     }
 
     pub(crate) fn marks(u: &Usage) -> Vec<(f64, &'static str)> {
-        match u.pool.and(u.week_from()) {
-            Some(start) => Self::pool_day_marks(start, start + WEEK_SECS, &Self::zone(u)),
-            None => WeekAxis::days(),
-        }
+        let (start, tz) = (Self::start(u), Self::zone(u));
+        let Some(first) = Clock::date_of(start, &tz) else {
+            return vec![];
+        };
+        (1..=7)
+            .filter_map(|d| {
+                let midnight = Clock::at(first, d, 0, &tz)?;
+                let x = (midnight - start).to_f64()? / WEEK_MS * 100.0;
+                let day = Clock::date_of(midnight, &tz)?.weekday();
+                (x > 0.0 && x < 100.0).then(|| (x, Self::weekday_short(day)))
+            })
+            .collect()
     }
 
     pub(crate) fn when(u: &Usage, x: f64) -> String {
-        match u.pool.and(u.week_from()) {
-            Some(start) => Self::pool_when(start, x, &Self::zone(u)),
-            None => WeekAxis::when(x),
-        }
+        Self::said(u, Self::at_x(u, x), "%a %H:%M")
     }
 
     pub(crate) fn extra_name(u: &Usage) -> &'static str {
@@ -218,22 +224,16 @@ impl WeekChart {
     }
 
     pub fn day_name(u: &Usage, day: &Value) -> String {
-        let start = DayView::start(day);
-        if start > 0 {
-            if let Ok(ts) = Timestamp::from_millisecond(start) {
-                return ts
-                    .to_zoned(Self::zone(u))
-                    .date()
-                    .strftime("%a %-d %b")
-                    .to_string();
-            }
-        }
-        let d = Whole::of(((Snapshot::num(day, "from") + 0.01) / DAY_X).floor());
-        WeekAxis::date(u.pace_line.as_ref().map_or("", |l| l.from.as_str()), d)
+        let start = match DayView::start(day) {
+            ms if ms > 0 => ms,
+            _ => Self::at_x(u, Snapshot::num(day, "from")),
+        };
+        Self::said(u, start, "%a %-d %b")
     }
 
     pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
         let t = theme::tokens(ui.ctx());
+        ui.add(Label::new(RichText::new(Self::caption(u)).color(t.faint)).truncate());
         let chart = Self::chart(u);
         let limits = &chart["limits"];
         let lit = ui
@@ -533,3 +533,7 @@ impl WeekChart {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/weekchart.rs"]
+mod tests;

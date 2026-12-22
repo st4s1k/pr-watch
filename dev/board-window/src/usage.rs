@@ -45,13 +45,21 @@ impl UsageCard {
         }
     }
 
-    pub fn source_heading(step: Step) -> String {
-        let name = match step {
+    fn source_name(step: Step) -> &'static str {
+        match step {
             Step::Subscription => "Claude subscription",
             Step::Agy(pool, Way::Subscription) => Self::pool_name(pool),
             other => other.short_name(),
-        };
-        format!("{name} · in use")
+        }
+    }
+
+    pub fn source_heading(step: Step) -> String {
+        format!("{} · in use", Self::source_name(step))
+    }
+
+    pub fn week_source(u: &Usage) -> &'static str {
+        u.pool
+            .map_or_else(|| Self::source_name(Step::Subscription), Self::pool_name)
     }
 
     pub fn head_facts(u: &Usage, step: Step, q: Option<&Quota>) -> Vec<crate::parts::Fact> {
@@ -199,23 +207,18 @@ impl UsageCard {
             .get("chart")
             .cloned()
             .unwrap_or_else(|| "Week".into());
-        let blank = pool.is_some() && u.series().is_none();
         if let Err(why) = &u.series {
             ui.label(RichText::new(why).color(tok.red));
         }
-        if u.series.is_err() || blank {
-            ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, u));
-        } else if view == "5h" {
+        ui.horizontal_wrapped(|ui| Self::chart_pick(ui, b, has_5h));
+        ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, u));
+        if view == "5h" {
             if let Some(fh) = &five {
-                ui.horizontal_wrapped(|ui| Self::chart_pick(ui, b, true));
-                ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, u));
                 fh.show(ui);
             }
         } else if view == "Day" {
             crate::dayview::DayView::day(ui, b, u);
         } else {
-            ui.horizontal_wrapped(|ui| Self::chart_pick(ui, b, has_5h));
-            ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, u));
             ui.horizontal_wrapped(|ui| legend(ui, &WeekChart::legend(u, tok)));
             WeekChart::week(ui, b, u);
         }
@@ -492,12 +495,21 @@ impl UsageCard {
             .unwrap_or_default()
     }
 
+    fn resets(what: &str, at: &str) -> String {
+        if at.is_empty() {
+            format!("No {what} runs")
+        } else {
+            format!("Resets {at}")
+        }
+    }
+
     pub fn runs_words(u: &Usage, reset: &str) -> (String, Tone) {
         if u.used().is_some_and(|used| used >= 100.0) {
             return ("Out".into(), Tone::Red);
         }
         match WeekChart::runs_out(u) {
             Some(x) => (WeekChart::when(u, x), Tone::Red),
+            None if reset.is_empty() => ("Not this week".into(), Tone::Green),
             None => (format!("Not before {reset}"), Tone::Green),
         }
     }
@@ -537,7 +549,7 @@ impl UsageCard {
             value: format!("{w:.0} %"),
             tone: Tone::Plain,
             pills: vec![],
-            note: format!("Resets {}", line.window_resets),
+            note: Self::resets("window", &line.window_resets),
         });
         let all: Vec<Figure> = window
             .into_iter()
@@ -547,7 +559,7 @@ impl UsageCard {
                     value: format!("{:.1} %", line.week_used.unwrap_or(line.week)),
                     tone: Tone::Plain,
                     pills: Self::week_pills(u),
-                    note: format!("Resets {reset}"),
+                    note: Self::resets("week", &reset),
                 },
                 Figure {
                     name: "Calendar".into(),
@@ -644,12 +656,8 @@ impl UsageCard {
                 ui.add(Label::new(RichText::new(words).color(colour)).wrap());
             }
         });
-        let line = if u.pool.is_some() {
-            Some("Paces every weekly subscription source.".to_string())
-        } else {
-            Self::who_line(u)
-        };
-        if let Some(line) = line {
+        let every = "Paces every weekly subscription source.".to_string();
+        for line in Self::who_line(u).into_iter().chain([every]) {
             ui.add(Label::new(RichText::new(line).color(t.faint)).wrap());
         }
     }

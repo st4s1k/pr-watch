@@ -462,7 +462,7 @@ impl Moment {
             let end = crate::paceview::week_end(pool, q.as_ref(), &history)?;
             let start = end - 7 * 24 * 3600;
             let raw = crate::paceview::raw_week_points(pool, q.as_ref(), &history, start, end);
-            let brain = crate::cmds::files::agy_brain_dir(&at.home);
+            let brain = crate::cmds::files::agy_brain(&at.home)?;
             let prw_db = at.home.join(".pr-watch/pr-watch.db");
             let rows = super::series::read_agy_rows(
                 kept,

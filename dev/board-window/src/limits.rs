@@ -1,6 +1,6 @@
 use crate::clock::Clock;
 use crate::curve::{pause_y, shape_in, Shape, WEEK_MS};
-use crate::gate::{points_of, resume_of, At};
+use crate::gate::{points_of, resume_of, At, FREE_MS};
 use crate::gatebox::tenth;
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
@@ -83,21 +83,21 @@ impl Limits {
     }
 
     pub fn limits(u: &Usage, room: &Value, lift: Option<&Lift>, tz: &TimeZone) -> Value {
-        let Some(s) = u.series() else {
-            return json!({});
-        };
+        let opens = u
+            .series()
+            .map_or(100.0 - FREE_MS / WEEK_MS * 100.0, |s| s.opens);
         let mode = u.gate.mode;
         let calendar = mode == Mode::Calendar && points_of(u) > 0.0 && !u.gate.follow_line;
-        let line = |drop: f64| calendar.then(|| Self::curve(u, 0.0, s.opens, drop, lift));
+        let line = |drop: f64| calendar.then(|| Self::curve(u, 0.0, opens, drop, lift));
         let go_on = line(points_of(u) - resume_of(u)).filter(|_| resume_of(u) < points_of(u));
         let spend = lift
             .filter(|_| calendar)
-            .map_or(Value::Null, |l| Self::spend_band(u, s.opens, l));
-        let start = Clock::iso(&s.start, tz);
-        let quiet = (mode == Mode::Calendar).then_some(s.opens);
-        let ring = start
-            .zip(s.points.last())
-            .and_then(|(st, now)| Self::ring(room, st, now[1]));
+            .map_or(Value::Null, |l| Self::spend_band(u, opens, l));
+        let quiet = (mode == Mode::Calendar).then_some(opens);
+        let ring = u.series().and_then(|s| {
+            let start = Clock::iso(&s.start, tz)?;
+            Self::ring(room, start, s.points.last()?[1])
+        });
         json!({ "pause": line(0.0), "go_on": go_on, "spend": spend, "quiet": quiet, "ring": ring })
     }
 

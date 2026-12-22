@@ -1,7 +1,7 @@
 use prw_dev::days::calendar_up;
 use prw_dev::dayscale::DayScale;
 use prw_dev::dayview::DayView;
-use prw_dev::reader::usage::Usage;
+use prw_dev::reader::usage::{PaceLine, Usage};
 use prw_dev::weekchart::WeekChart;
 use serde_json::{json, Value};
 
@@ -9,8 +9,16 @@ use serde_json::{json, Value};
 fn the_calendar_under_the_base_until_the_hour_it_climbs_to_it() {
     let up = calendar_up(0.0, 14.2857, 28.5714, 20.0);
     assert_eq!(up, json!(20.0));
+    let week = Usage {
+        pace_line: Some(PaceLine {
+            from: "2026-11-02T07:00:00".into(),
+            to: "2026-11-09T07:00:00".into(),
+            now: "2026-11-03T12:00:00".into(),
+        }),
+        ..Usage::default()
+    };
     assert_eq!(
-        DayView::calendar_under(&Usage::default(), &json!({"calendar_up": up})).as_deref(),
+        DayView::calendar_under(&week, &json!({"calendar_up": up})).as_deref(),
         Some("The calendar is under this day's start until 16:36.")
     );
     assert_eq!(calendar_up(0.0, 14.2857, 28.5714, 40.0), json!("never"));

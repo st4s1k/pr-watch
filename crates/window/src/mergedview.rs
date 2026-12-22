@@ -10,6 +10,8 @@ use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
 
+const BRANCH_GONE: &str = " \u{b7} branch deleted";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MergedGo {
     Remove(String),
@@ -46,7 +48,6 @@ impl MergedView<'_> {
         if rows.is_empty() && older.is_empty() {
             return None;
         }
-        ui.add_space(theme::TIGHT_GAP);
         let heading_id = format!("{}-heading", self.which.key());
         let heading_key = Folds::merged(&heading_id);
         let before = self.folds.open(&heading_key, true);
@@ -171,17 +172,12 @@ impl MergedView<'_> {
 
     fn title_words(&self, ui: &mut Ui, count: usize, open: &mut bool) {
         let t = theme::tokens(ui.ctx());
-        let mut job = LayoutJob::default();
-        job.append(
-            &self.list.heading,
-            0.0,
-            TextFormat::simple(theme::semibold(t.head_size()), t.text),
-        );
-        job.append(
-            &format!(" {count}"),
-            0.0,
-            TextFormat::simple(theme::regular(theme::BODY), t.muted),
-        );
+        let name = RichText::new(&self.list.heading)
+            .font(theme::semibold(t.head_size()))
+            .color(t.text);
+        let number = RichText::new(count.to_string())
+            .font(theme::regular(theme::BODY))
+            .color(t.muted);
         ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
         let (caret_rect, caret_response) =
             ui.allocate_exact_size(Vec2::new(theme::CARET, theme::HEAD_ROW), Sense::click());
@@ -195,7 +191,9 @@ impl MergedView<'_> {
                 .tint(t.violet)
                 .sense(Sense::click()),
         );
-        let heading = ui.add(Label::new(job).truncate().sense(Sense::click()));
+        ui.spacing_mut().item_spacing.x = theme::PAD;
+        let heading = ui.add(Label::new(name).truncate().sense(Sense::click()));
+        let number = ui.add(Label::new(number).sense(Sense::click()));
         heading.widget_info(|| {
             WidgetInfo::labeled(
                 Role::Heading,
@@ -207,7 +205,8 @@ impl MergedView<'_> {
             .on_hover_cursor(CursorIcon::PointingHand)
             .clicked()
             || icon.on_hover_cursor(CursorIcon::PointingHand).clicked()
-            || heading.on_hover_cursor(CursorIcon::PointingHand).clicked();
+            || heading.on_hover_cursor(CursorIcon::PointingHand).clicked()
+            || number.on_hover_cursor(CursorIcon::PointingHand).clicked();
         if clicked {
             *open = !*open;
         }
@@ -259,43 +258,40 @@ impl MergedView<'_> {
             });
         let left = rect.left() + self.indent;
         let top = rect.top() + theme::TIGHT_GAP;
-        let title_room = (rect.width() - self.indent - theme::PAD - acts_width).max(theme::NO_GAP);
+        let room = (rect.width() - self.indent - theme::PAD).max(theme::NO_GAP);
+        let acts_shown = hot || deleting;
+        let title_room = if acts_shown {
+            (room - acts_width).max(theme::NO_GAP)
+        } else {
+            room
+        };
         Self::title(ui, row, Pos2::new(left, top), title_room);
-        let meta = Self::meta(
-            ui,
-            row,
-            (rect.width() - self.indent - theme::PAD).max(theme::NO_GAP),
-        );
+        let meta = Self::meta(ui, row, room);
+        let meta_cut = meta.elided;
         let meta_rect = Rect::from_min_size(
             Pos2::new(left, top + theme::ROW - theme::TIGHT_GAP),
             meta.size(),
         );
         let meta_id = ui.make_persistent_id(("merged-meta", &row.key));
         let said = ui.interact(meta_rect, meta_id, Sense::hover());
-        said.widget_info(|| {
-            let gone = if row.gone {
-                " \u{b7} branch deleted"
-            } else {
-                ""
-            };
-            let chips: String = row.deploys.iter().map(DeployChip::words).collect();
-            WidgetInfo::labeled(
-                Role::Label,
-                true,
-                format!("{} {}{chips}{gone}", row.repo, row.meta),
-            )
-        });
+        let whole = Self::meta_words(row);
+        said.widget_info(|| WidgetInfo::labeled(Role::Label, true, &whole));
         ui.painter().galley(meta_rect.min, meta, t.muted);
         let unread = row
             .deploys
             .iter()
             .filter(|chip| chip.state == Deployed::Unknown)
             .map(|chip| format!("{}: {}", chip.name, chip.why));
-        let hover: Vec<String> = row.by.iter().cloned().chain(unread).collect();
+        let line = if meta_cut {
+            Some(whole)
+        } else {
+            row.by.clone()
+        };
+        let hover: Vec<String> = line.into_iter().chain(unread).collect();
         if !hover.is_empty() {
             said.on_hover_text(hover.join("\n"));
         }
-        if hot || deleting {
+        if acts_shown {
             let acts = Rect::from_min_max(
                 Pos2::new(rect.right() - theme::PAD - acts_width, rect.top()),
                 Pos2::new(rect.right() - theme::PAD, rect.top() + theme::ROW),
@@ -303,9 +299,10 @@ impl MergedView<'_> {
             go = Self::acts(ui, row, acts, label.as_deref(), deleting).or(go);
         }
         if let Some(why) = self.state.refusal(&row.key).or(row.refused.as_deref()) {
-            ui.horizontal_wrapped(|ui| {
+            ui.horizontal(|ui| {
+                ui.set_max_width(width - theme::PAD);
                 ui.add_space(self.indent);
-                ui.label(RichText::new(why).color(t.red));
+                ui.add(Label::new(RichText::new(why).color(t.red)).wrap());
             });
         }
         go
@@ -352,6 +349,12 @@ impl MergedView<'_> {
         (delete.can != Can::No).then(|| delete.label.clone())
     }
 
+    fn meta_words(row: &MergedRow) -> String {
+        let chips: String = row.deploys.iter().map(DeployChip::words).collect();
+        let gone = if row.gone { BRANCH_GONE } else { "" };
+        format!("{} {}{chips}{gone}", row.repo, row.meta)
+    }
+
     fn meta(ui: &Ui, row: &MergedRow, width: f32) -> std::sync::Arc<egui::Galley> {
         let t = theme::tokens(ui.ctx());
         let mut job = LayoutJob::default();
@@ -379,7 +382,7 @@ impl MergedView<'_> {
         }
         if row.gone {
             job.append(
-                " \u{b7} branch deleted",
+                BRANCH_GONE,
                 0.0,
                 TextFormat::simple(theme::regular(theme::BODY), t.faint),
             );

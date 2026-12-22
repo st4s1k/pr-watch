@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Merged today cuts fewer titles and wraps the long texts under them
+
+- **Fixed** In **Merged today**, a title is cut only when it does not fit. Before, each title left room for the **Delete branch** link, which shows only under the pointer.
+- **Fixed** A long step under **Left for you** wraps in a narrow pane. Before, it ran off the pane. A long reason why a branch was not deleted wraps under the title, not at the pane's edge.
+- **Fixed** When the line under a merged title is cut, hover it to read all of it.
+- **Fixed** The heading of **Merged today** has one line above it, not two, and its count stands where the other counts stand.
+
 ### Settings says what each switch really does
 
 - **Fixed** The help of Finish in Jira, When every worker is busy, Look into failing checks, Post every reply, Sessions at once, Ask again after fixes, Plan by itself, Beta updates, Auto-fix, Auto-push and Auto-merge now says what the setting does. For example, Finish in Jira keeps the story's status comment true and adds its QA note. When every worker is busy is for Review now, Go first and Move up to the top: Resume waits for the next free worker.

@@ -82,6 +82,7 @@ mod look;
 mod mainci;
 mod menubar;
 mod merged;
+mod mergedlook;
 mod minepictures;
 mod minepress;
 #[cfg(feature = "plus")]

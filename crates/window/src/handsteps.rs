@@ -53,6 +53,7 @@ impl<'a> HandView<'a> {
         for step in &hand.steps {
             ui.horizontal(|ui| {
                 ui.style_mut().wrap_mode = Some(TextWrapMode::Wrap);
+                ui.set_max_width(ui.available_width() - theme::PAD);
                 ui.add_space(self.indent + theme::PAD + theme::CARET);
                 if hand.tickable {
                     let mut on = step.ticked;

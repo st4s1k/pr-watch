@@ -612,7 +612,7 @@ pub static SETTINGS: &[Setting] = &[
         "mine",
         true,
         "post_every_reply.on",
-        "Post replies that change nothing by themselves.",
+        "Post a reply that changes no code at once.",
         "Off: such a reply waits for your Post."
     ),
     switch!(

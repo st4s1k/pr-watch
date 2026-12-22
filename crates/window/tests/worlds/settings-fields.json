@@ -960,7 +960,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "Post replies that change nothing by themselves.",
+        "help": "Post a reply that changes no code at once.",
         "name": "Post every reply",
         "parts": [
           {

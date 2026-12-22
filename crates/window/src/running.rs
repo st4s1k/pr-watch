@@ -5,7 +5,7 @@ use crate::openterminal::OpenTerminal;
 use crate::pending::{Listed, Pending};
 use crate::prw::CardAction;
 use crate::sessions::Watch;
-use eframe::egui::{text::LayoutJob, RichText, TextFormat, Ui};
+use eframe::egui::{text::LayoutJob, Label, RichText, TextFormat, Ui};
 use prw_ui::controls;
 use prw_ui::stepbar::{step_bar, Seg};
 use prw_ui::theme;
@@ -130,9 +130,9 @@ impl Running {
             RunState::Skip | RunState::Wait => (t.faint, false, ""),
         };
         let name = if filled { t.text } else { t.faint };
-        ui.horizontal(|ui| {
+        ui.horizontal_top(|ui| {
             ui.set_min_height(theme::ROW);
-            controls::dot(ui, colour, filled);
+            controls::line_dot(ui, colour, filled);
             ui.label(RichText::new(&step.name).color(name));
             let (said, font) = (step.words.as_str(), theme::regular(theme::BODY));
             let mut job = LayoutJob::default();
@@ -146,7 +146,7 @@ impl Running {
                 job.append(&joined, 0.0, TextFormat::simple(font, colour));
             }
             if !job.is_empty() {
-                ui.label(job);
+                ui.add(Label::new(job).wrap());
             }
         });
     }

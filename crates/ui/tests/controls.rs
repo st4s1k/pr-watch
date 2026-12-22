@@ -986,3 +986,50 @@ fn every_framed_button_is_as_high_as_the_ones_beside_it() {
     harness.run_steps(2);
     assert_eq!(*heights.borrow(), [theme::CONTROL_HIGH; 3]);
 }
+
+#[test]
+fn a_checkbox_stands_at_the_first_line_of_its_words_and_the_words_tick_it() {
+    let words = "Turn the flag on in the test shop, then look at two carts that hold a voucher";
+    let on = std::rc::Rc::new(std::cell::Cell::new(false));
+    let seen = std::rc::Rc::clone(&on);
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, |ctx| {
+        prw_ui::kit_harness::semibold_as_regular(ctx);
+    })
+    .with_size(vec2(200.0, 160.0))
+    .build_ui(move |ui| {
+        let mut ticked = seen.get();
+        if controls::checkbox(ui, &mut ticked, words).changed() {
+            seen.set(ticked);
+        }
+    });
+    harness.run_steps(2);
+    let shapes = harness.output().shapes.clone();
+    let side = harness.ctx.global_style().spacing.icon_width;
+    let mark = shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            Shape::Rect(rect) if (rect.rect.width() - side).abs() < 1.0 => Some(rect.rect),
+            _ => None,
+        })
+        .expect("the box");
+    let first = shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            Shape::Text(text) => {
+                assert!(text.galley.rows.len() > 1, "the words wrap");
+                Some(text.galley.rows[0].rect().translate(text.pos.to_vec2()))
+            }
+            _ => None,
+        })
+        .expect("the words");
+    let off = (mark.center().y - first.center().y).abs();
+    assert!(off <= 2.0, "the box is {off} from the first line");
+
+    let node = harness.get_by_role_and_label(egui::Role::CheckBox, words);
+    let end = node.rect().right_bottom() - vec2(30.0, 6.0);
+    harness.hover_at(end);
+    harness.drag_at(end);
+    harness.drop_at(end);
+    harness.run_steps(2);
+    assert!(on.get(), "a press on the last line ticks it");
+}

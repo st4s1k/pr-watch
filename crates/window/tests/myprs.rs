@@ -3987,3 +3987,38 @@ fn spring_picked_row_with_edge_shows_only_the_edge_and_plain_row_keeps_bar() {
         "Spring picked row without edge keeps brand bar"
     );
 }
+
+#[test]
+fn a_running_reviews_long_step_stays_inside_the_narrow_detail() {
+    let (prw, _, _, _) = FakePrw::recording(vec![], Ok(running_world()));
+    let card = {
+        let mut harness = harness("running-review-narrow.json", prw);
+        harness.run_steps(3);
+        let shown = harness.state().state.my_prs.clone().expect("my PRs");
+        shown.band.cards[0].clone()
+    };
+    let width = 380.0;
+    let harness = detail_of(card, width);
+    let step = harness
+        .get_by_label("a private review: its findings show on My PRs")
+        .rect();
+    let edge = width - f32::from(prw_ui::theme::KIT_MARGIN);
+    assert!(step.right() <= edge, "{step:?} passes {edge}");
+    let name = harness.get_by_label("Next check").rect().center().y;
+    let dot = harness.output().shapes.iter().any(|clipped| {
+        matches!(&clipped.shape, egui::Shape::Circle(dot)
+            if (dot.center.y - name).abs() <= 1.0)
+    });
+    assert!(dot, "a step's dot stands in the middle of its first line");
+}
+
+#[test]
+fn the_reviewers_fold_says_its_name_once() {
+    let mut harness = detail_of(stacked_card(), 470.0);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Reviewers")
+        .click();
+    harness.run_steps(2);
+    let said = harness.query_all_by_label("Reviewers").count();
+    assert_eq!(said, 1, "the head says it, the body does not");
+}

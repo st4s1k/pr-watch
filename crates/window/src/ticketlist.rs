@@ -319,7 +319,7 @@ impl MyTickets<'_> {
                     chats,
                     pending,
                 };
-                opening.needed(ui, "");
+                opening.needed(ui, "", 1);
                 for group in &answer.groups {
                     opening.group(ui, group);
                 }
@@ -514,7 +514,7 @@ impl Opening<'_> {
             }
         }
         Branch::from_head(head.left(), head_cy, depth, &kids).paint(ui);
-        self.needed(ui, &row.key);
+        self.needed(ui, &row.key, depth);
         if depth <= 1 {
             let hair = Stroke::new(theme::KIT_STROKE, theme::tokens(ui.ctx()).hair);
             ui.painter().hline(head.x_range(), ui.cursor().top(), hair);
@@ -522,9 +522,9 @@ impl Opening<'_> {
         head
     }
 
-    fn needed(&mut self, ui: &mut Ui, key: &str) {
+    fn needed(&mut self, ui: &mut Ui, key: &str, depth: u8) {
         for ask in self.needs.get(key).into_iter().flatten() {
-            NeededCard { ask }.show(ui, self.asks);
+            NeededCard { ask, depth }.show(ui, self.asks);
         }
     }
 

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A detail and My tickets keep their lines in place
+
+- **Fixed** In a detail, a long step of a running review wraps instead of passing the edge, a tick box stands at the first line of its words, and Reviewers says its name once.
+- **Fixed** In My tickets, "A ticket is needed" stands under the ticket it belongs to, at the same indent.
+
 ### What's new, the update question and Settings are drawn cleanly
 
 - **Fixed** In What's new and in the update question, two entries no longer run into each other, and each new heading stands apart.

@@ -310,6 +310,37 @@ pub fn switch(ui: &mut Ui, on: &mut bool, name: &str, hover: &str) -> Response {
     res.on_hover_text(hover)
 }
 
+fn worded_checkbox(ui: &mut Ui, on: &mut bool, words: &str, ink: Color32) -> Response {
+    let left = ui.spacing().icon_width + ui.spacing().icon_spacing;
+    let room = (ui.available_width() - left).max(theme::NO_GAP);
+    let galley = ui
+        .painter()
+        .layout(words.to_owned(), theme::regular(theme::BODY), ink, room);
+    if galley.rows.len() < 2 {
+        return ui.checkbox(on, galley);
+    }
+    let first = galley.rows[0].height();
+    let size = egui::vec2(left + galley.size().x, galley.size().y);
+    let (rect, words_hit) = ui.allocate_exact_size(size, Sense::click());
+    if words_hit.clicked() {
+        *on = !*on;
+    }
+    let spot = egui::Rect::from_min_size(rect.min, egui::vec2(ui.spacing().icon_width, first));
+    let mut mark = ui.new_child(egui::UiBuilder::new().max_rect(spot));
+    mark.spacing_mut().interact_size.y = first;
+    let mut res = mark.add(egui::Checkbox::without_text(on)) | words_hit.clone();
+    if words_hit.clicked() {
+        res.mark_changed();
+    }
+    ui.painter()
+        .galley(rect.min + egui::vec2(left, theme::NO_GAP), galley, ink);
+    let (enabled, on) = (ui.is_enabled(), *on);
+    res.widget_info(|| {
+        egui::WidgetInfo::selected(egui::accesskit::Role::CheckBox, enabled, on, words)
+    });
+    res
+}
+
 pub fn checkbox(ui: &mut Ui, on: &mut bool, words: &str) -> Response {
     let t = theme::tokens(ui.ctx());
     let enabled = ui.is_enabled();
@@ -345,7 +376,7 @@ pub fn checkbox(ui: &mut Ui, on: &mut bool, words: &str) -> Response {
                 ui.add(egui::Checkbox::without_text(on))
             } else {
                 let ink = if enabled { t.text } else { disabled.ink };
-                ui.checkbox(on, RichText::new(words).color(ink))
+                worded_checkbox(ui, on, words, ink)
             }
         })
         .inner
@@ -723,6 +754,15 @@ pub fn web_link(ui: &mut Ui, words: &str, url: &str) {
 
 pub fn dot(ui: &mut Ui, colour: Color32, filled: bool) {
     raw_dot(ui, theme::tokens(ui.ctx()).mark(colour), filled);
+}
+
+pub fn line_dot(ui: &mut Ui, colour: Color32, filled: bool) {
+    let line = egui::vec2(
+        theme::DOT_BOX.x,
+        ui.text_style_height(&egui::TextStyle::Body),
+    );
+    let middle = egui::Layout::left_to_right(egui::Align::Center);
+    ui.allocate_ui_with_layout(line, middle, |ui| dot(ui, colour, filled));
 }
 
 pub fn raw_dot(ui: &mut Ui, colour: Color32, filled: bool) {

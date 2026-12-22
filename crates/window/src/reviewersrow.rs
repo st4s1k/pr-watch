@@ -92,17 +92,16 @@ impl ReviewersRow<'_> {
     fn line(&self, ui: &mut Ui) -> Line {
         let t = theme::tokens(ui.ctx());
         let mut pressed = None;
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Reviewers").font(theme::semibold(theme::BODY)));
-            if self.reviewers.people.is_empty() {
+        if self.reviewers.people.is_empty() {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("Nobody asked yet").color(t.amber));
                 if let Some(offer) = &self.reviewers.default {
                     if widgets::link(ui, &format!("Ask {}", offer.group), false).clicked() {
                         pressed = Some(ask(&offer.group));
                     }
                 }
-            }
-        });
+            });
+        }
         egui::Grid::new(("reviewers", &self.card.key))
             .num_columns(2)
             .show(ui, |ui| {

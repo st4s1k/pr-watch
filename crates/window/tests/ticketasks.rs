@@ -467,3 +467,35 @@ fn first<'a>(harness: &'a Harness<'static, App>, label: &'a str) -> egui_kittest
         .next()
         .unwrap_or_else(|| panic!("no control labelled {label}"))
 }
+
+#[test]
+fn a_needed_ticket_is_indented_as_the_row_it_belongs_to() {
+    let (harness, _) = needed_window("asks-needed-indent.json", NEEDED_WORLD);
+    let left = |words: &str| {
+        let mut found = Vec::new();
+        for clipped in &harness.output().shapes {
+            text_lefts(&clipped.shape, words, &mut found);
+        }
+        found.into_iter().fold(f32::INFINITY, f32::min)
+    };
+    let (row, ask) = (left("API-301"), left("A ticket is needed"));
+    assert!(row.is_finite() && ask.is_finite(), "{row} {ask}");
+    assert!(
+        (row - ask).abs() <= 1.0,
+        "the row is at {row}, the ask at {ask}"
+    );
+}
+
+fn text_lefts(shape: &eframe::egui::Shape, words: &str, found: &mut Vec<f32>) {
+    match shape {
+        eframe::egui::Shape::Vec(items) => {
+            for item in items {
+                text_lefts(item, words, found);
+            }
+        }
+        eframe::egui::Shape::Text(text) if text.galley.text() == words => {
+            found.push(text.pos.x);
+        }
+        _ => {}
+    }
+}

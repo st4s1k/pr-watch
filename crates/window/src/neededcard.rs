@@ -1,6 +1,7 @@
 use crate::ticketasks::{AskPress, NeededAsk, NeededHow, TicketAsks};
 use crate::tickets::Tickets;
 use eframe::egui::{Frame, Margin, RichText, Ui};
+use num_traits::ToPrimitive;
 use prw_types::clock;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -10,6 +11,7 @@ const HINT: &str = "Open a ticket: the chat drafts at once. Chat about it: it ta
 
 pub struct NeededCard<'a> {
     pub ask: &'a NeededAsk,
+    pub depth: u8,
 }
 
 impl NeededCard<'_> {
@@ -32,8 +34,12 @@ impl NeededCard<'_> {
         let t = theme::tokens(ui.ctx());
         let ask = self.ask;
         let id = AskPress::Dismiss { id: ask.id.clone() }.id();
+        let left = theme::PAD + f32::from(self.depth) * theme::TREE_STEP;
         Frame::new()
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::SECTION_MARGIN))
+            .inner_margin(Margin {
+                left: left.to_i8().unwrap_or(i8::MAX),
+                ..Margin::symmetric(theme::COVER_PAD_X, theme::SECTION_MARGIN)
+            })
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 if !ask.is_open() {

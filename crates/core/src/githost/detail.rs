@@ -11,6 +11,7 @@ pub struct Detail {
     pub url: String,
     pub merge_state: String,
     pub files: Vec<FileChange>,
+    pub files_counted: u64,
     pub comments: Vec<Remark>,
     pub reviews: Vec<Verdict>,
     pub checks: Vec<Check>,

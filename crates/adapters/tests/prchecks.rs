@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use prw_adapters::github::GithubApi;
 use prw_core::githost::remotepr::RemotePr;
-use prw_core::githost::{GitHost, RepoDocument};
+use prw_core::githost::{Detail, GitHost, RepoDocument};
+use prw_core::HostError;
 use prw_types::PrNumber;
 use serde_json::{json, Value};
 
@@ -62,9 +63,13 @@ fn document(prs: &[(u64, Value)]) -> Value {
 }
 
 fn checks_page(number: u64, oid: &str, contexts: &Value) -> Value {
+    page_of(number, &head(oid, contexts))
+}
+
+fn page_of(number: u64, commit: &Value) -> Value {
     json!({"call": "POST graphql",
     "has": ["contexts(first: 100, after: $after)", format!("pullRequest(number: {number})")],
-    "body": {"data": {"repository": {"pullRequest": {"commits": {"nodes": [{"commit": head(oid, contexts)}]}}}}}})
+    "body": {"data": {"repository": {"pullRequest": {"commits": {"nodes": [{"commit": commit}]}}}}}})
 }
 
 fn read(entries: &[Value], numbers: &[u64]) -> (RepoDocument, Vec<String>) {
@@ -191,4 +196,87 @@ fn a_batch_read_pages_the_checks_too() {
         .expect("the PR is there");
     assert_eq!(pull.contexts().len(), 101);
     assert_eq!(s.github_seen().len(), 2);
+}
+
+fn first_detail(contexts: &Value) -> Value {
+    json!({"call": "POST graphql", "has": ["contexts(first: 100)"],
+    "body": {"data": {"repository": {"again": {"commits": {"nodes": [{"commit": head(HEAD, contexts)}]}}}}}})
+}
+
+fn detail(entries: &[Value]) -> (Result<Detail, HostError>, Vec<String>) {
+    let s = testkit::Sandbox::answering(&Value::Array(entries.to_vec()));
+    let github = GithubApi::new();
+    let host: &dyn GitHost = &github;
+    let detail = host.detail(&repo(), PrNumber::new(1));
+    (detail, s.github_seen())
+}
+
+#[test]
+fn a_detail_with_101_checks_reads_the_failing_one_past_the_100th() {
+    let last = contexts(101, None, &[check(100, "FAILURE")]);
+    let (detail, seen) = detail(&[
+        first_detail(&contexts(101, Some("c1"), &passing(100))),
+        checks_page(1, HEAD, &last),
+    ]);
+    let checks = detail.expect("the detail").checks;
+    assert_eq!(checks.len(), 101);
+    assert_eq!(checks[100].name, "job100");
+    assert_eq!(checks[100].conclusion, "FAILURE");
+    assert!(checks[100].required);
+    assert_eq!(seen.len(), 2, "{seen:?}");
+    assert!(seen[1].contains("c1"), "{}", seen[1]);
+    assert!(!seen[1].contains("files("), "{}", seen[1]);
+}
+
+#[test]
+fn a_detail_whose_head_moved_between_two_pages_is_an_error() {
+    let last = contexts(101, None, &[check(100, "FAILURE")]);
+    let (detail, _) = detail(&[
+        first_detail(&contexts(101, Some("c1"), &passing(100))),
+        checks_page(1, MOVED, &last),
+    ]);
+    let why = detail.expect_err("another head").to_string();
+    assert!(why.contains("the head moved"), "{why}");
+}
+
+#[test]
+fn a_detail_whose_further_page_is_not_read_is_an_error() {
+    let first = first_detail(&contexts(101, Some("c1"), &passing(100)));
+    let (refused, seen) = detail(std::slice::from_ref(&first));
+    assert!(refused.is_err(), "{refused:?}");
+    assert_eq!(seen.len(), 2, "{seen:?}");
+
+    let bare = json!({"oid": HEAD, "statusCheckRollup": null});
+    let (empty, _) = detail(&[first, page_of(1, &bare)]);
+    assert!(empty.is_err(), "{empty:?}");
+}
+
+#[test]
+fn a_detail_with_exactly_100_checks_takes_one_call() {
+    let (detail, seen) = detail(&[first_detail(&contexts(100, None, &passing(100)))]);
+    assert_eq!(detail.expect("the detail").checks.len(), 100);
+    assert_eq!(seen.len(), 1, "{seen:?}");
+}
+
+#[test]
+fn a_detail_past_twenty_pages_of_checks_is_an_error_after_twenty_calls() {
+    let endless = contexts(5000, Some("c2"), &passing(100));
+    let (detail, seen) = detail(&[first_detail(&endless), checks_page(1, HEAD, &endless)]);
+    let why = detail.expect_err("more checks than are read").to_string();
+    assert!(why.contains("PR 1 has more checks than are read"), "{why}");
+    assert_eq!(seen.len(), 20, "{seen:?}");
+}
+
+#[test]
+fn a_detail_cut_with_no_cursor_or_short_of_the_count_is_an_error() {
+    let mut no_cursor = contexts(130, None, &passing(100));
+    no_cursor["pageInfo"]["hasNextPage"] = json!(true);
+    let (cut, seen) = detail(&[first_detail(&no_cursor)]);
+    let why = cut.expect_err("100 of 130").to_string();
+    assert!(why.contains("100 of 130 checks"), "{why}");
+    assert_eq!(seen.len(), 1, "{seen:?}");
+
+    let (short, _) = detail(&[first_detail(&contexts(130, None, &passing(100)))]);
+    let why = short.expect_err("100 of 130").to_string();
+    assert!(why.contains("100 of 130 checks"), "{why}");
 }

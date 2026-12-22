@@ -467,8 +467,9 @@ mod chats {
         "files": {"nodes": [{"path": "a.java", "additions": 3, "deletions": 1}]},
         "comments": {"nodes": [{"author": {"login": "bo"}, "body": "looks fine"}]},
         "reviews": {"nodes": [{"author": {"login": "cy"}, "state": "COMMENTED", "body": "one question"}]},
-        "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
-            {"name": "build", "conclusion": "FAILURE"}, {"name": "lint", "conclusion": "SUCCESS"}
+        "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"totalCount": 2, "nodes": [
+            {"__typename": "CheckRun", "name": "build", "status": "COMPLETED", "conclusion": "FAILURE", "detailsUrl": null, "startedAt": null, "completedAt": null, "isRequired": false},
+            {"__typename": "CheckRun", "name": "lint", "status": "COMPLETED", "conclusion": "SUCCESS", "detailsUrl": null, "startedAt": null, "completedAt": null, "isRequired": false}
         ]}}}}]}})
     }
 

@@ -1,7 +1,9 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use super::checkspage::ChecksPage;
 use super::commentlist::CommentList;
+use super::deadline::Deadline;
 use super::linelist::LineList;
 use super::postedanswer::PostedAnswer;
 use super::reviewlist::ReviewList;
@@ -11,9 +13,9 @@ use super::threads::{ThreadAnswer, THREADS};
 use super::viewanswer::ViewAnswer;
 use super::{GithubApi, LIMIT, REPLY};
 use prw_core::githost::{
-    CommitAuthor, Detail, Edit, Facts, GitHost, HostComment, HostReview, Inline, LineComment,
-    MergeMethod, Note, Outdated, Posted, PrState, ReviewEvent, Standing, Summary, Thread, Why,
-    Wrote,
+    Check, CommitAuthor, Detail, Edit, Facts, GitHost, HostComment, HostReview, Inline,
+    LineComment, MergeMethod, Note, Outdated, Posted, PrState, ReviewEvent, Standing, Summary,
+    Thread, Why, Wrote,
 };
 use prw_core::HostError as Error;
 use prw_types::commitsha::CommitSha;
@@ -458,9 +460,18 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn detail(&self) -> Result<Detail, Error> {
-        Ok(ViewAnswer::detail(
-            &self.view(&ViewAnswer::detail_fields(self.number))?,
-        ))
+        let view = self.view(&ViewAnswer::detail_fields(self.number))?;
+        let checks = self.every_check(&view)?;
+        Ok(ViewAnswer::detail(&view, checks))
+    }
+
+    fn every_check(&self, view: &Value) -> Result<Vec<Check>, Error> {
+        let Some(mut head) = ChecksPage::first(self.number, view)? else {
+            return Ok(Vec::new());
+        };
+        self.github
+            .owed_checks(self.repo, self.number, &mut head, &Deadline::start(LIMIT))?;
+        Ok(head.contexts().iter().map(Check::from).collect())
     }
 
     pub(super) fn diff(&self) -> Result<String, Error> {

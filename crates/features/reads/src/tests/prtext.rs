@@ -196,6 +196,62 @@ fn the_facts_text_names_each_review_and_thread_without_its_words() {
     );
 }
 
+fn facts_of(detail: Detail) -> String {
+    let (repo, mut reads) = (orders(), MockGitHost::new());
+    reads
+        .expect_detail()
+        .returning(move |_, _| Ok(detail.clone()));
+    reads
+        .expect_line_comments()
+        .returning(|_, _| Ok(Vec::new()));
+    let text = PrText {
+        name: "orders",
+        repo: &repo,
+        reads: &reads,
+        tool: Tool::PrWatch,
+    };
+    text.facts("167").expect("the facts")
+}
+
+#[test]
+fn a_check_that_never_started_is_listed_as_failing() {
+    let out = facts_of(Detail {
+        checks: vec![check("build", "STARTUP_FAILURE"), check("lint", "SUCCESS")],
+        ..Detail::default()
+    });
+    assert!(
+        out.contains("\nchecks:\n  failing: build (STARTUP_FAILURE)\n\n"),
+        "{out}"
+    );
+}
+
+fn facts_with_files(listed: usize, counted: u64) -> String {
+    facts_of(Detail {
+        files: (1..=listed)
+            .map(|n| FileChange {
+                path: format!("f{n}.rs"),
+                added: 1,
+                removed: 0,
+            })
+            .collect(),
+        files_counted: counted,
+        ..Detail::default()
+    })
+}
+
+#[test]
+fn a_cut_list_of_changed_files_says_so_on_its_last_line() {
+    let cut = facts_with_files(100, 240);
+    assert!(
+        cut.contains(
+            "  f100.rs +1 -0\n  [the first 100 of 240 files; the diff has them all]\n\nchecks:"
+        ),
+        "{cut}"
+    );
+    let whole = facts_with_files(2, 2);
+    assert!(whole.contains("  f2.rs +1 -0\n\nchecks:"), "{whole}");
+}
+
 #[test]
 fn unpaged_diff_returns_all_lines_without_cut_banner() {
     let (repo, reads) = (orders(), long_diff());
@@ -229,20 +285,7 @@ fn detail_head_shows_oid_merge_state_draft_merged_at_and_url_when_set() {
         merge_state: "CLEAN".into(),
         ..Detail::default()
     };
-    let (repo, mut reads) = (orders(), MockGitHost::new());
-    reads
-        .expect_detail()
-        .returning(move |_, _| Ok(detail.clone()));
-    reads
-        .expect_line_comments()
-        .returning(|_, _| Ok(Vec::new()));
-    let text = PrText {
-        name: "orders",
-        repo: &repo,
-        reads: &reads,
-        tool: Tool::PrWatch,
-    };
-    let out = text.facts("5").expect("facts");
+    let out = facts_of(detail);
     assert!(
         out.contains("head: abc123 · merge: CLEAN · draft · merged: 2026-12-01T10:00:00Z"),
         "{out}"

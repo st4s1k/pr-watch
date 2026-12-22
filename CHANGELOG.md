@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session that reads a PR's checks gets all of them
+
+- **Fixed** A session that reads a PR's checks now gets all of them, so a red check past the 100th is never reported as "none failing". A check that GitHub could not start counts as failing there too, as on the card. A list of changed files that stops at 100 now says so.
+
 ### When Rebase now or Solve pushed nothing, the message says when you can press again
 
 - **Fixed** When the base moved during a rebase, **Rebase now** said to press it again, but that press was refused. The message now says to press again once the card says Behind main. **Solve** now says why it pushed nothing, and to press again once the card shows the conflict. When someone else pushed first, both messages and the check's list say so. Before, some of them said "lease lost".

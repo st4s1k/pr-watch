@@ -590,9 +590,9 @@ mod github_reads {
                     "title": "PR", "state": "OPEN", "author": {"login": "ann"},
                     "headRefName": "b", "baseRefName": "main", "body": "",
                     "comments": {"nodes": [{"databaseId": 511, "author": {"login": "carl"}, "body": "Hi"}]},
-                    "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
-                        {"name": "ci", "status": "COMPLETED", "conclusion": "FAILURE", "detailsUrl": "https://ci/1", "isRequired": true},
-                        {"name": "lint", "status": "COMPLETED", "conclusion": "SUCCESS", "isRequired": false}
+                    "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"totalCount": 2, "nodes": [
+                        {"__typename": "CheckRun", "name": "ci", "status": "COMPLETED", "conclusion": "FAILURE", "detailsUrl": "https://ci/1", "startedAt": null, "completedAt": null, "isRequired": true},
+                        {"__typename": "CheckRun", "name": "lint", "status": "COMPLETED", "conclusion": "SUCCESS", "detailsUrl": null, "startedAt": null, "completedAt": null, "isRequired": false}
                     ]}}}}]}
                 }}}}
             },

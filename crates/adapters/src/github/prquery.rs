@@ -121,7 +121,7 @@ impl<'a> PrQuery<'a> {
     fn part(number: PrNumber, threads: u64) -> String {
         let branch = Self::branch_fields();
         let conversation = Self::talk_fields();
-        let checks = Self::checks(number, "first: 100");
+        let checks = Self::first_checks(number);
         format!(
             "pr{number}: pullRequest(number: {number}) {{ number title body createdAt updatedAt headRefName baseRefName headRefOid isDraft merged mergedAt mergeCommit {{ oid }} \
              mergedBy {{ login }} isCrossRepository {branch} closed mergeable mergeStateStatus reviewDecision additions deletions \
@@ -134,7 +134,7 @@ impl<'a> PrQuery<'a> {
              reviewThreads(first: {threads}) {{ totalCount nodes {{ id isResolved isOutdated path line resolvedBy {{ login }} comments(first: 1) {{ totalCount nodes {{ \
              {AUTHOR} authorAssociation body url createdAt databaseId pullRequestReview {{ id }} }} }} \
              last: comments(last: 3) {{ totalCount nodes {{ databaseId {AUTHOR} authorAssociation body url createdAt }} }} }} }} \
-             commits(last: 1) {{ totalCount nodes {{ commit {{ {checks} }} }} }} }} "
+             {checks} }} "
         )
     }
 
@@ -146,17 +146,21 @@ impl<'a> PrQuery<'a> {
     }
 
     pub fn checks_page(number: PrNumber) -> String {
-        let checks = Self::checks(number, "first: 100, after: $after");
+        let checks = Self::head_checks(number, "first: 100, after: $after");
         format!(
-            "query($owner: String!, $name: String!, $after: String) {{ repository(owner: $owner, name: $name) {{ pullRequest(number: {number}) {{ commits(last: 1) {{ nodes {{ commit {{ {checks} }} }} }} }} }} }}"
+            "query($owner: String!, $name: String!, $after: String) {{ repository(owner: $owner, name: $name) {{ pullRequest(number: {number}) {{ {checks} }} }} }}"
         )
     }
 
-    fn checks(number: PrNumber, window: &str) -> String {
+    pub fn first_checks(number: PrNumber) -> String {
+        Self::head_checks(number, "first: 100")
+    }
+
+    fn head_checks(number: PrNumber, window: &str) -> String {
         format!(
-            "oid statusCheckRollup {{ contexts({window}) {{ totalCount {RUN_PAGE_INFO} nodes {{ __typename \
+            "commits(last: 1) {{ totalCount nodes {{ commit {{ oid statusCheckRollup {{ contexts({window}) {{ totalCount {RUN_PAGE_INFO} nodes {{ __typename \
              ... on CheckRun {{ name detailsUrl startedAt completedAt status conclusion isRequired(pullRequestNumber: {number}) }} \
-             ... on StatusContext {{ context targetUrl description createdAt state isRequired(pullRequestNumber: {number}) }} }} }} }}"
+             ... on StatusContext {{ context targetUrl description createdAt state isRequired(pullRequestNumber: {number}) }} }} }} }} }} }} }}"
         )
     }
 }

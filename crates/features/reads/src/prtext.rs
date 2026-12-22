@@ -1,4 +1,4 @@
-use prw_core::githost::{Detail, LineComment, RunFilter};
+use prw_core::githost::{Check, Detail, LineComment, RunFilter};
 use prw_core::session::Tool;
 use prw_types::failure::{usage, Failure};
 use prw_types::settings::Repo;
@@ -49,19 +49,23 @@ impl PrText<'_> {
             let _ = writeln!(out, "  {} +{} -{}", file.path, file.added, file.removed);
             out
         });
-        format!("\nchanged files:\n{lines}")
+        let listed = pr.files.len() as u64;
+        let cut = if pr.files_counted > listed {
+            format!(
+                "  [the first {listed} of {} files; the diff has them all]\n",
+                pr.files_counted
+            )
+        } else {
+            String::new()
+        };
+        format!("\nchanged files:\n{lines}{cut}")
     }
 
     fn failing_checks(pr: &Detail) -> String {
         let failing: Vec<String> = pr
             .checks
             .iter()
-            .filter(|check| {
-                matches!(
-                    check.conclusion.as_str(),
-                    "FAILURE" | "TIMED_OUT" | "CANCELLED" | "ERROR" | "ACTION_REQUIRED"
-                )
-            })
+            .filter(|check| Check::is_red(&check.conclusion))
             .map(|check| format!("  failing: {} ({})", check.name, check.conclusion))
             .collect();
         let lines = if failing.is_empty() {

@@ -6,7 +6,7 @@ use crate::picture::{
 use prw_core::githost::remotepr::{
     Author, Context, RemotePr, Reviewer, Say as Line, ThreadNode, TimelineEvent,
 };
-use prw_core::githost::HeadRef;
+use prw_core::githost::{Check, HeadRef};
 use prw_types::prkey::PrKey;
 
 const SHORT_MARKERS: [&str; 3] = [
@@ -308,17 +308,7 @@ impl<'a> Node<'a> {
             let required = context.required();
             let (status, conclusion, state) =
                 (context.status(), context.conclusion(), context.state());
-            if [
-                "FAILURE",
-                "TIMED_OUT",
-                "CANCELLED",
-                "ACTION_REQUIRED",
-                "STARTUP_FAILURE",
-                "ERROR",
-            ]
-            .contains(&conclusion)
-                || ["FAILURE", "ERROR"].contains(&state)
-            {
+            if Check::is_red(conclusion) || Check::is_red(state) {
                 let failed = FailedCheck {
                     name: context.name().into(),
                     url: context.url().into(),

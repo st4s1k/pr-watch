@@ -363,6 +363,38 @@ pub struct Checked {
     pub status_check_rollup: Option<Rollup>,
 }
 
+impl Checked {
+    pub fn check(&self) -> Result<(), serde_json::Error> {
+        self.status_check_rollup
+            .as_ref()
+            .map_or(Ok(()), |rollup| rollup.contexts.check())
+    }
+
+    pub fn contexts(&self) -> &[Context] {
+        self.status_check_rollup
+            .as_ref()
+            .map_or(&[], |rollup| rollup.contexts.nodes.as_slice())
+    }
+
+    pub fn checks_owed(&self) -> Option<&str> {
+        self.status_check_rollup.as_ref()?.contexts.next()
+    }
+
+    pub fn add_checks(&mut self, page: Checked) -> Result<(), serde_json::Error> {
+        if page.oid != self.oid {
+            return Err(serde_json::Error::custom(format!(
+                "the head moved from {} to {} between pages of checks",
+                self.oid.as_deref().unwrap_or_default(),
+                page.oid.as_deref().unwrap_or_default()
+            )));
+        }
+        match (self.status_check_rollup.as_mut(), page.status_check_rollup) {
+            (Some(rollup), Some(more)) => rollup.contexts.add(more.contexts),
+            _ => Err(serde_json::Error::custom("a page of checks with no checks")),
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 pub struct HeadCommit {
     pub commit: Checked,
@@ -431,44 +463,32 @@ impl RemotePr {
             thread.last.check(3)?;
         }
         pull.commits.check(1)?;
-        if let Some(rollup) = pull.rollup() {
-            rollup.contexts.check()?;
+        if let Some(head) = pull.head_commit() {
+            head.check()?;
         }
         Ok(pull)
     }
 
-    fn rollup(&self) -> Option<&Rollup> {
-        let head = self.commits.nodes.first()?;
-        head.commit.status_check_rollup.as_ref()
+    fn head_commit(&self) -> Option<&Checked> {
+        self.commits.nodes.first().map(|head| &head.commit)
+    }
+
+    pub fn head_commit_mut(&mut self) -> Option<&mut Checked> {
+        self.commits.nodes.first_mut().map(|head| &mut head.commit)
     }
 
     pub fn contexts(&self) -> &[Context] {
-        self.rollup()
-            .map_or(&[], |rollup| rollup.contexts.nodes.as_slice())
+        self.head_commit().map_or(&[], Checked::contexts)
     }
 
     pub fn checks_owed(&self) -> Option<&str> {
-        self.rollup()?.contexts.next()
+        self.head_commit()?.checks_owed()
     }
 
     pub fn add_checks(&mut self, page: Checked) -> Result<(), serde_json::Error> {
-        let head = self
-            .commits
-            .nodes
-            .first_mut()
-            .map(|head| &mut head.commit)
-            .ok_or_else(|| serde_json::Error::custom("no head commit"))?;
-        if page.oid != head.oid {
-            return Err(serde_json::Error::custom(format!(
-                "the head moved from {} to {} between pages of checks",
-                head.oid.as_deref().unwrap_or_default(),
-                page.oid.as_deref().unwrap_or_default()
-            )));
-        }
-        match (head.status_check_rollup.as_mut(), page.status_check_rollup) {
-            (Some(rollup), Some(more)) => rollup.contexts.add(more.contexts),
-            _ => Err(serde_json::Error::custom("a page of checks with no checks")),
-        }
+        self.head_commit_mut()
+            .ok_or_else(|| serde_json::Error::custom("no head commit"))?
+            .add_checks(page)
     }
 }
 

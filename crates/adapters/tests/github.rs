@@ -1315,7 +1315,9 @@ mod github_owner_reviews {
 
     #[test]
     fn a_summary_asks_its_fields_and_a_detail_more() {
-        let s = testkit::Sandbox::answering(&json!([again(&json!({"state": "OPEN"}))]));
+        let s = testkit::Sandbox::answering(&json!([again(
+            &json!({"state": "OPEN", "commits": {"nodes": []}})
+        )]));
         let github = GithubApi::new();
         let host: &dyn prw_core::githost::GitHost = &github;
         let number = PrNumber::new(167);
@@ -1342,7 +1344,9 @@ mod github_owner_reviews {
 
     #[test]
     fn a_detail_asks_the_newest_comments_and_reviews() {
-        let s = testkit::Sandbox::answering(&json!([again(&json!({"state": "OPEN"}))]));
+        let s = testkit::Sandbox::answering(&json!([again(
+            &json!({"state": "OPEN", "commits": {"nodes": []}})
+        )]));
         let github = GithubApi::new();
         let host: &dyn prw_core::githost::GitHost = &github;
         host.detail(&repo(), PrNumber::new(167))
@@ -1515,7 +1519,7 @@ mod github_owner_reviews {
     #[test]
     fn a_prs_fields_diff_files_and_inline_comments_are_reads() {
         let s = testkit::Sandbox::answering(&json!([
-            again(&json!({"title": "T"})),
+            again(&json!({"title": "T", "commits": {"nodes": []}})),
             {"call": "GET repos/acme/orders/pulls/167/files", "body": [{"filename": "a.rs"}, {"filename": "README.md"}]},
             {"call": "GET repos/acme/orders/pulls/167/comments", "body": [{"path": "a.rs"}]},
             {"call": "GET repos/acme/orders/pulls/167", "has": ["accept: application/vnd.github.v3.diff"], "body": "+a\n"}
@@ -2087,9 +2091,9 @@ mod github_owner_reviews {
                     "title": "PR", "state": "OPEN", "author": {"login": "ann"},
                     "headRefName": "b", "baseRefName": "main", "body": "",
                     "headRefOid": "deadbeef", "isDraft": false, "url": "https://gh/7", "mergeStateStatus": "CLEAN",
-                    "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
-                        {"name": "req", "status": "COMPLETED", "conclusion": "FAILURE", "detailsUrl": "https://ci/1", "isRequired": true},
-                        {"name": "opt", "status": "COMPLETED", "conclusion": "FAILURE", "detailsUrl": "https://ci/2", "isRequired": false}
+                    "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"totalCount": 2, "nodes": [
+                        {"__typename": "CheckRun", "name": "req", "status": "COMPLETED", "conclusion": "FAILURE", "detailsUrl": "https://ci/1", "startedAt": null, "completedAt": null, "isRequired": true},
+                        {"__typename": "CheckRun", "name": "opt", "status": "COMPLETED", "conclusion": "FAILURE", "detailsUrl": "https://ci/2", "startedAt": null, "completedAt": null, "isRequired": false}
                     ]}}}}]}
                 }}}}
             }

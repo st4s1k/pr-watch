@@ -3,6 +3,7 @@ use prw_types::PrNumber;
 use serde_json::Value;
 
 use super::fields::Fields;
+use super::prquery::PrQuery;
 
 macro_rules! state {
     () => {
@@ -33,16 +34,13 @@ impl ViewAnswer {
 
     pub(super) fn detail_fields(number: PrNumber) -> String {
         let summary = Self::SUMMARY;
-        let n = number.get();
+        let checks = PrQuery::first_checks(number);
         format!(
             "{summary} title headRefName headRefOid isDraft mergedAt url mergeStateStatus \
-             files(first: 100) {{ nodes {{ path additions deletions }} }} \
+             files(first: 100) {{ totalCount nodes {{ path additions deletions }} }} \
              comments(last: 100) {{ nodes {{ databaseId author {{ login }} body }} }} \
              reviews(last: 100) {{ nodes {{ databaseId author {{ login }} state body }} }} \
-             commits(last: 1) {{ nodes {{ commit {{ statusCheckRollup {{ contexts(first: 100) {{ nodes {{ \
-             ... on CheckRun {{ name status conclusion detailsUrl isRequired(pullRequestNumber: {n}) }} \
-             ... on StatusContext {{ name: context state targetUrl isRequired(pullRequestNumber: {n}) }} \
-             }} }} }} }} }} }}"
+             {checks}"
         )
     }
 
@@ -50,8 +48,7 @@ impl ViewAnswer {
         Self::brief(&Fields(view))
     }
 
-    pub(super) fn detail(view: &Value) -> Detail {
-        let rollup = &view["commits"]["nodes"][0]["commit"]["statusCheckRollup"];
+    pub(super) fn detail(view: &Value, checks: Vec<Check>) -> Detail {
         let view = Fields(view);
         Detail {
             summary: Self::brief(&view),
@@ -67,6 +64,7 @@ impl ViewAnswer {
                 added: file.number("additions"),
                 removed: file.number("deletions"),
             }),
+            files_counted: view.get("files").u64("totalCount"),
             comments: view.get("comments").each("nodes", |one| Remark {
                 id: one.u64("databaseId"),
                 by: one.login(),
@@ -78,17 +76,7 @@ impl ViewAnswer {
                 state: one.text("state"),
                 body: one.text("body"),
             }),
-            checks: Fields(rollup).get("contexts").each("nodes", |one| Check {
-                name: one.text("name"),
-                status: one.text("status"),
-                conclusion: one
-                    .some_text("conclusion")
-                    .unwrap_or_else(|| one.text("state")),
-                url: one
-                    .some_text("detailsUrl")
-                    .unwrap_or_else(|| one.text("targetUrl")),
-                required: one.flag("isRequired"),
-            }),
+            checks,
         }
     }
 

@@ -4,7 +4,7 @@ use std::time::Duration;
 use serde_json::{json, Map, Value};
 
 use crate::keychain::Keychain;
-use prw_core::githost::remotepr::{RemotePr, Talk};
+use prw_core::githost::remotepr::{Checked, Talk};
 use prw_core::githost::{
     CheckRun, CommitAuthor, Compared, Detail, Edit, EndedPr, Facts, GitHost, HostComment,
     HostReview, Inline, Keyed, LineComment, MainRuns, MergeMethod, MergedReview, OpenPr, Posted,
@@ -254,10 +254,14 @@ impl GithubApi {
 
     fn read_owed_checks(&self, repo: &Repo, batch: &mut PrBatch, deadline: &Deadline) {
         for one in &mut batch.prs {
-            if let Ok(Some(pull)) = &mut one.result {
-                if let Err(why) = self.owed_checks(repo, one.key, pull, deadline) {
-                    one.result = Err(why);
-                }
+            let Ok(Some(pull)) = &mut one.result else {
+                continue;
+            };
+            let Some(head) = pull.head_commit_mut() else {
+                continue;
+            };
+            if let Err(why) = self.owed_checks(repo, one.key, head, deadline) {
+                one.result = Err(why);
             }
         }
     }
@@ -266,19 +270,19 @@ impl GithubApi {
         &self,
         repo: &Repo,
         number: PrNumber,
-        pull: &mut RemotePr,
+        head: &mut Checked,
         deadline: &Deadline,
     ) -> Result<(), Error> {
         let query = PrQuery::checks_page(number);
         let mut pages = 1;
-        while let Some(cursor) = pull.checks_owed() {
+        while let Some(cursor) = head.checks_owed() {
             if pages == ChecksPage::MOST {
                 return Err(ChecksPage::too_many(&format!("PR {number}")));
             }
             let mut extra = Map::new();
             extra.insert("after".into(), cursor.into());
             let out = self.graphql_within(repo, &query, extra, deadline.next_call()?)?;
-            ChecksPage::add(number, pull, &out)?;
+            ChecksPage::add(number, head, &out)?;
             pages += 1;
         }
         Ok(())

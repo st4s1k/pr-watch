@@ -15,13 +15,14 @@ fn the_answer_reads_whole_and_a_missing_field_is_its_default() {
             {"requestedReviewer": {"login": "bob"}},
             {"requestedReviewer": {}}
         ]},
-        "files": {"nodes": [{"path": "a.rs", "additions": 3, "deletions": 1}, {"path": "b.rs"}]},
+        "files": {"totalCount": 240, "nodes": [{"path": "a.rs", "additions": 3, "deletions": 1}, {"path": "b.rs"}]},
         "comments": {"nodes": [{"databaseId": 511, "author": {"login": "carl"}, "body": "Nice."}]},
-        "reviews": {"nodes": [{"databaseId": 611, "author": {"login": "bob"}, "state": "APPROVED", "body": ""}]},
-        "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
-            {"name": "build", "status": "COMPLETED", "conclusion": "FAILURE", "detailsUrl": "https://ci/1", "isRequired": true}, {}
-        ]}}}}]}
+        "reviews": {"nodes": [{"databaseId": 611, "author": {"login": "bob"}, "state": "APPROVED", "body": ""}]}
     });
+    let checks = vec![Check {
+        name: "build".into(),
+        ..Check::default()
+    }];
     let summary = Summary {
         state: "OPEN".into(),
         author: "ann".into(),
@@ -31,7 +32,7 @@ fn the_answer_reads_whole_and_a_missing_field_is_its_default() {
     };
     assert_eq!(ViewAnswer::summary(&view), summary);
     assert_eq!(
-        ViewAnswer::detail(&view),
+        ViewAnswer::detail(&view, checks.clone()),
         Detail {
             summary,
             title: "Add totals".into(),
@@ -52,6 +53,7 @@ fn the_answer_reads_whole_and_a_missing_field_is_its_default() {
                     ..FileChange::default()
                 },
             ],
+            files_counted: 240,
             comments: vec![Remark {
                 id: 511,
                 by: "carl".into(),
@@ -63,16 +65,7 @@ fn the_answer_reads_whole_and_a_missing_field_is_its_default() {
                 state: "APPROVED".into(),
                 body: String::new(),
             }],
-            checks: vec![
-                Check {
-                    name: "build".into(),
-                    status: "COMPLETED".into(),
-                    conclusion: "FAILURE".into(),
-                    url: "https://ci/1".into(),
-                    required: true,
-                },
-                Check::default(),
-            ],
+            checks,
         }
     );
     assert_eq!(ViewAnswer::summary(&json!({})), Summary::default());
@@ -88,31 +81,8 @@ fn the_detail_query_aliases_no_field_to_conclusion_and_asks_for_required() {
     );
     assert!(fields.contains("headRefOid"), "{fields}");
     assert!(fields.contains("databaseId"), "{fields}");
-}
-
-#[test]
-fn a_status_context_reads_its_state_as_its_conclusion() {
-    let view = json!({"commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
-        {"name": "ci/legacy", "state": "SUCCESS", "targetUrl": "https://ci/legacy", "isRequired": true},
-        {"name": "build", "status": "COMPLETED", "conclusion": "FAILURE"}
-    ]}}}}]}});
-    let checks = ViewAnswer::detail(&view).checks;
-    assert_eq!(
-        checks,
-        vec![
-            Check {
-                name: "ci/legacy".into(),
-                status: String::new(),
-                conclusion: "SUCCESS".into(),
-                url: "https://ci/legacy".into(),
-                required: true,
-            },
-            Check {
-                name: "build".into(),
-                status: "COMPLETED".into(),
-                conclusion: "FAILURE".into(),
-                ..Check::default()
-            },
-        ]
+    assert!(
+        fields.contains("files(first: 100) { totalCount"),
+        "{fields}"
     );
 }

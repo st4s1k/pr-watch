@@ -1,13 +1,17 @@
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::Arc;
 
-use mockall::predicate::eq;
-use prw_core::git::{Failed, MockGit};
+use mockall::predicate::{always, eq};
+use mockall::Sequence;
+use prw_core::git::{Aside, Failed, MockGit};
 use prw_core::githost::{MockGitHost, Why, Wrote};
 use prw_core::state::table_of;
 use prw_pr::picture::PrFlags;
 use prw_store::door::Call;
 use prw_store::registry::Registry;
 use prw_store::store;
+use prw_types::CommitSha;
 use serde_json::json;
 
 use super::*;
@@ -428,7 +432,7 @@ fn errors_wire_host_count_staged_and_carry_conflict() {
     assert!(err.contains("bad object"));
 
     let mut carry = Env::new("carry", &["plan", "written", "build_it", "test"]);
-    let aside = prw_core::git::Aside::new("3333333".parse().unwrap());
+    let aside = Aside::new("3333333".parse().unwrap());
     let err = carry
         .open_with(
             "PRJ-1",
@@ -445,6 +449,7 @@ fn errors_wire_host_count_staged_and_carry_conflict() {
                 git.expect_detach().returning(|_, _| Ok(()));
                 git.expect_intent_to_add().returning(|_| Ok(vec![]));
                 git.expect_is_ancestor().returning(|_, _, _| false);
+                git.expect_fork_point().returning(|_, _| Ok(None));
                 git.expect_rebasing().returning(|_| false);
                 git.expect_files()
                     .returning(|_, _| Ok(vec!["a.txt".into()]));
@@ -466,45 +471,157 @@ fn errors_wire_host_count_staged_and_carry_conflict() {
     assert!(err.contains("does not fit on origin/main") && err.contains("conflict in a.txt"));
 }
 
+const HELD: &str = "abc1230";
+
+fn expect_staged_behind_the_base(git: &mut MockGit, env: &Env, fork: &str) -> Arc<AtomicBool> {
+    let fork: CommitSha = fork.parse().unwrap();
+    let on_base = Arc::new(AtomicBool::new(false));
+    let has_base = Arc::clone(&on_base);
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_fetch_prune().returning(|_| Ok(()));
+    git.expect_resolve().returning(|_, name| {
+        match name {
+            "HEAD" => HELD,
+            "origin/main" => "3333333",
+            "origin/main@{1}" => "2222222",
+            _ => return None,
+        }
+        .parse()
+        .ok()
+    });
+    git.expect_staged().returning(|_| Ok(true));
+    git.expect_current_branch().returning(|_| None);
+    git.expect_head().returning(|_| Ok(HELD.parse().unwrap()));
+    git.expect_fork_point()
+        .with(eq(env.folder.clone()), eq("origin/main"))
+        .returning(move |_, _| Ok(Some(fork.clone())));
+    git.expect_intent_to_add().returning(|_| Ok(vec![]));
+    git.expect_is_ancestor()
+        .with(always(), eq("origin/main"), eq("HEAD"))
+        .returning(move |_, _, _| has_base.load(SeqCst));
+    git.expect_rebasing().returning(|_| false);
+    git.expect_files()
+        .returning(|_, _| Ok(vec!["a.txt".into()]));
+    git.expect_short_sha()
+        .returning(|_, _| Ok("3333333".parse().unwrap()));
+    git.expect_count().returning(|_, _, _| Ok(0));
+    git.expect_checkout_branch().returning(|_, _, _| Ok(()));
+    git.expect_commit_file()
+        .with(eq(env.folder.clone()), eq(env.message.clone()))
+        .times(1)
+        .returning(|_, _| Ok(()));
+    git.expect_push_branch().returning(|_, _| Ok(()));
+    git.expect_detach()
+        .with(always(), eq("HEAD"))
+        .returning(|_, _| Ok(()));
+    on_base
+}
+
+fn expect_new_pr(branches: &mut MockGitHost) {
+    branches.expect_open_pr_on().returning(|_, _| Ok(None));
+    branches
+        .expect_create_pr()
+        .returning(|_, _, _, _, _, _| Wrote::Done("https://github.com/acme/orders/pull/9".into()));
+}
+
+fn expect_put_aside_first(git: &mut MockGit, order: &mut Sequence) {
+    let aside = Aside::new("4444444".parse().unwrap());
+    git.expect_set_aside()
+        .times(1)
+        .in_sequence(order)
+        .returning(move |_, _| Ok(Some(aside.clone())));
+}
+
 #[test]
-fn staged_files_land_on_the_moved_base_when_the_worktree_holds_its_old_tip() {
-    let mut moved = Env::new("moved", &["plan", "written", "build_it", "test"]);
-    let asked = std::sync::atomic::AtomicUsize::new(0);
-    let said = moved
+fn staged_files_land_on_the_base_when_the_worktree_holds_any_replaced_tip_of_it() {
+    let mut amended = Env::new("amended", &["plan", "written", "build_it", "test"]);
+    let said = amended
         .open_with(
             "PRJ-1",
-            move |git, env| {
-                git.expect_default_branch().returning(|_| "main".into());
-                git.expect_fetch_prune().returning(|_| Ok(()));
-                git.expect_resolve()
-                    .returning(|_, _| "abc1230".parse().ok());
-                git.expect_staged().returning(|_| Ok(true));
-                git.expect_current_branch().returning(|_| None);
-                git.expect_head()
-                    .returning(|_| Ok("abc1230".parse().unwrap()));
-                git.expect_intent_to_add().returning(|_| Ok(vec![]));
-                git.expect_is_ancestor().returning(move |_, _, _| {
-                    asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= 1
-                });
+            |git, env| {
+                let on_base = expect_staged_behind_the_base(git, env, HELD);
+                git.expect_is_ancestor()
+                    .with(always(), eq("HEAD"), eq("origin/main"))
+                    .returning(|_, _, _| false);
                 git.expect_detach()
-                    .times(1..)
-                    .withf(|_, target| target == "origin/main" || target == "HEAD")
-                    .returning(|_, _| Ok(()));
+                    .with(always(), eq("origin/main"))
+                    .times(1)
+                    .returning(move |_, _| {
+                        on_base.store(true, SeqCst);
+                        Ok(())
+                    });
                 git.expect_cherry_ahead().times(0);
                 git.expect_rebase_onto().times(0);
-                git.expect_count().returning(|_, _, _| Ok(0));
-                git.expect_checkout_branch().returning(|_, _, _| Ok(()));
-                git.expect_commit_file()
-                    .with(eq(env.folder.clone()), eq(env.message.clone()))
-                    .returning(|_, _| Ok(()));
-                git.expect_push_branch().returning(|_, _| Ok(()));
             },
-            |branches| {
-                branches.expect_open_pr_on().returning(|_, _| Ok(None));
-                branches.expect_create_pr().returning(|_, _, _, _, _, _| {
-                    Wrote::Done("https://github.com/acme/orders/pull/9".into())
-                });
+            expect_new_pr,
+        )
+        .unwrap();
+    assert!(said.contains("PR opened"));
+}
+
+#[test]
+fn a_worktree_with_a_commit_of_its_own_is_rebased_onto_the_amended_base() {
+    let mut own = Env::new("own-commit", &["plan", "written", "build_it", "test"]);
+    let said = own
+        .open_with(
+            "PRJ-1",
+            |git, env| {
+                let on_base = expect_staged_behind_the_base(git, env, "1111111");
+                let mut order = Sequence::new();
+                git.expect_is_ancestor()
+                    .with(always(), eq("HEAD"), eq("origin/main"))
+                    .returning(|_, _, _| false);
+                git.expect_detach()
+                    .with(always(), eq("origin/main"))
+                    .times(0);
+                git.expect_cherry_ahead().returning(|_, _| Ok(true));
+                expect_put_aside_first(git, &mut order);
+                git.expect_rebase_onto()
+                    .times(1)
+                    .in_sequence(&mut order)
+                    .returning(move |_, _, _| {
+                        on_base.store(true, SeqCst);
+                        Ok(())
+                    });
+                git.expect_bring_back()
+                    .times(1)
+                    .in_sequence(&mut order)
+                    .returning(|_, _, _| Ok(()));
             },
+            expect_new_pr,
+        )
+        .unwrap();
+    assert!(said.contains("PR opened"));
+}
+
+#[test]
+fn staged_files_are_put_aside_while_a_worktree_only_behind_its_base_moves_forward() {
+    let mut behind = Env::new("only-behind", &["plan", "written", "build_it", "test"]);
+    let said = behind
+        .open_with(
+            "PRJ-1",
+            |git, env| {
+                let on_base = expect_staged_behind_the_base(git, env, HELD);
+                let mut order = Sequence::new();
+                git.expect_is_ancestor()
+                    .with(always(), eq("HEAD"), eq("origin/main"))
+                    .returning(|_, _, _| true);
+                git.expect_cherry_ahead().returning(|_, _| Ok(false));
+                expect_put_aside_first(git, &mut order);
+                git.expect_detach()
+                    .with(always(), eq("origin/main"))
+                    .times(1)
+                    .in_sequence(&mut order)
+                    .returning(move |_, _| {
+                        on_base.store(true, SeqCst);
+                        Ok(())
+                    });
+                git.expect_bring_back()
+                    .times(1)
+                    .in_sequence(&mut order)
+                    .returning(|_, _, _| Ok(()));
+            },
+            expect_new_pr,
         )
         .unwrap();
     assert!(said.contains("PR opened"));

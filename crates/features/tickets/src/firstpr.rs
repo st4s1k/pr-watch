@@ -3,7 +3,7 @@ use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use std::path::{Path, PathBuf};
 
-use prw_core::git::{said, Git};
+use prw_core::git::{said, Failed, Git};
 use prw_core::githost::Wrote;
 use prw_core::log::OrLog;
 use prw_core::{log, GitError, HostError};
@@ -78,12 +78,17 @@ impl FirstPr<'_> {
             .map(Pr::key)
     }
 
-    fn holds_only_an_old_base_tip(git: &dyn Git, folder: &Path, target: &str) -> bool {
-        if git.is_ancestor(folder, target, "HEAD") {
-            return false;
+    fn holds_only_a_replaced_base_tip(
+        git: &dyn Git,
+        folder: &Path,
+        target: &str,
+    ) -> Result<bool, Failed> {
+        let on_one_line =
+            git.is_ancestor(folder, target, "HEAD") || git.is_ancestor(folder, "HEAD", target);
+        if on_one_line {
+            return Ok(false);
         }
-        let before = git.resolve(folder, &format!("{target}@{{1}}"));
-        before.is_some() && before == git.resolve(folder, "HEAD")
+        Ok(git.fork_point(folder, target)? == Some(git.head(folder)?))
     }
 
     fn commit(&self, landing: &Landing, base: &str) -> Result<(), FirstPrError> {
@@ -122,7 +127,7 @@ impl FirstPr<'_> {
             if current.is_some() {
                 git.detach(folder, "HEAD")?;
             }
-            if staged && Self::holds_only_an_old_base_tip(git, folder, &target) {
+            if staged && Self::holds_only_a_replaced_base_tip(git, folder, &target)? {
                 git.detach(folder, &target)?;
             }
             Try {

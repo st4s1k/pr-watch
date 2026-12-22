@@ -968,6 +968,52 @@ fn fetch_prune_drops_a_deleted_remote_branch() {
 }
 
 #[test]
+fn the_fork_point_is_the_base_tip_a_worktree_holds_however_often_the_base_was_amended() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let other = repos.clone_to("other");
+    repos.run(&other, &["checkout", "--quiet", "-b", "base"]);
+    repos.commit(&other, "a.txt", "first");
+    repos.run(&other, &["push", "--quiet", "origin", "base"]);
+    git.fetch_prune(&work).expect("fetch");
+    git.detach(&work, "origin/base").expect("detach");
+    let held = git.head(&work).expect("head");
+
+    for round in ["once", "twice", "three times"] {
+        std::fs::write(other.join("a.txt"), round).expect("a review fix");
+        repos.run(
+            &other,
+            &["commit", "--quiet", "--all", "--amend", "-m", round],
+        );
+        repos.run(&other, &["push", "--quiet", "--force", "origin", "base"]);
+        git.fetch_prune(&work).expect("fetch");
+        assert_eq!(
+            git.fork_point(&work, "origin/base").expect("a fork point"),
+            Some(held.clone()),
+            "amended {round}"
+        );
+    }
+
+    let own = repos.commit(&work, "b.txt", "own");
+    let fork = git.fork_point(&work, "origin/base").expect("a fork point");
+    assert_eq!(fork, Some(held));
+    assert_ne!(fork, Some(own));
+}
+
+#[test]
+fn a_branch_whose_tips_the_head_never_held_has_no_fork_point_and_an_unknown_one_is_an_error() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let other = repos.clone_to("other");
+    repos.run(&other, &["checkout", "--quiet", "-b", "aside"]);
+    repos.commit(&other, "a.txt", "aside");
+    repos.run(&other, &["push", "--quiet", "origin", "aside"]);
+    git.fetch_prune(&work).expect("fetch");
+    assert_eq!(git.fork_point(&work, "origin/aside").expect("a read"), None);
+    assert!(git.fork_point(&work, "origin/unknown").is_err());
+}
+
+#[test]
 fn stash_tracked_leaves_untracked_files_in_place() {
     let repos = Repos::new();
     let (git, work) = (&repos.git, repos.work());

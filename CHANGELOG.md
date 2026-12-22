@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Opening a stacked PR works after its base PR amended
+
+- **Fixed** `prw pr-staged` no longer fails with a conflict when the base PR was amended, once or more, while a stacked ticket was built.
+
 ### Create in New ticket makes no second ticket after PR Watch quit in the middle
 
 - **Fixed** PR Watch may quit or crash while Create sends a new ticket. The next press now looks in Jira first and takes the ticket that is already there. Before, it could make a second one. When the draft cannot be read, Create and Update now give the reason. Before, they said the draft was gone.

@@ -20,6 +20,7 @@ pub trait Git: Send + Sync {
     fn missing(&self, dir: &Path, shas: &[CommitSha]) -> Result<Vec<CommitSha>, Failed>;
     fn is_ancestor(&self, dir: &Path, old: &str, new: &str) -> bool;
     fn merge_base(&self, dir: &Path, one: &str, two: &str) -> Result<CommitSha, Failed>;
+    fn fork_point(&self, dir: &Path, branch: &str) -> Result<Option<CommitSha>, Failed>;
     fn staged(&self, dir: &Path) -> Result<bool, Failed>;
     fn unsaved(&self, dir: &Path) -> Result<bool, Failed>;
     fn clean(&self, dir: &Path) -> bool;

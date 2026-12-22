@@ -385,6 +385,15 @@ impl Git for GitCli {
             .and_then(|sha| parse_sha(&sha))
     }
 
+    fn fork_point(&self, dir: &Path, branch: &str) -> Result<Option<CommitSha>, Failed> {
+        let args = ["merge-base", "--fork-point", branch, "HEAD"];
+        let (code, out) = self.read(dir, &args, &[1])?;
+        if code == 1 {
+            return Ok(None);
+        }
+        parse_sha(out.trim()).map(Some)
+    }
+
     fn staged(&self, dir: &Path) -> Result<bool, Failed> {
         let (code, _) = self.read(dir, &["diff", "--cached", "--quiet"], &[1])?;
         Ok(code == 1)

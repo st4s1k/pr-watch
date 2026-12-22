@@ -48,6 +48,13 @@ impl Branch {
         ran.ok()
     }
 
+    pub(crate) fn stopped_name(name: &str) -> String {
+        format!(
+            "stopped/{name}-{}",
+            jiff::Zoned::now().strftime("%Y%m%d-%H%M%S")
+        )
+    }
+
     pub fn keep_work(&self, dir: &Path, name: &str, why: &str) -> Result<Option<String>, Error> {
         if !dir.is_dir() {
             return Ok(None);
@@ -61,10 +68,7 @@ impl Branch {
         if status.stdout.trim().is_empty() {
             return Ok(None);
         }
-        let branch = format!(
-            "stopped/{name}-{}",
-            jiff::Zoned::now().strftime("%Y%m%d-%H%M%S")
-        );
+        let branch = Self::stopped_name(name);
         let message = format!("{why}: what the session left uncommitted");
         let failed = [
             vec!["add", "-A"],

@@ -6,7 +6,7 @@ use super::pick::Pick;
 use super::plan::{Ask, Build, PlanBuild, Plans};
 use super::prompts::On;
 use crate::cmds::devhome::DevHome;
-use crate::queue::text::slug_of;
+use crate::queue::text::{free_name, slug_of};
 use crate::session::End;
 use crate::ship::short;
 use crate::standing::{Stage, Stop, WaitWhy};
@@ -32,6 +32,7 @@ pub trait ToolsWorld: PassWorld {
     fn drop_tree(&mut self, branch: &str);
     fn land(&mut self, item: &str, branch: &str);
     fn park_item(&mut self, item: &str, branch: &str, why: &str);
+    fn stopped_parked(&mut self, item: &str, branch: &str);
     fn settle_live(&mut self);
     fn off_subscription(&mut self) -> bool;
     fn off_subscription_for(&mut self, _size: &str) -> bool {
@@ -82,14 +83,7 @@ pub struct Tree<'a> {
 
 impl Tree<'_> {
     pub fn free_branch(title: &str, taken: &mut dyn FnMut(&str) -> bool) -> String {
-        let name = format!("tools/{}", slug_of(title));
-        let mut free = name.clone();
-        let mut n = 2;
-        while taken(&free) {
-            free = format!("{name}-{n}");
-            n += 1;
-        }
-        free
+        free_name(&format!("tools/{}", slug_of(title)), taken)
     }
 
     pub fn build_prompt(&self, prompt: &str, item: &str, text: &str) -> String {
@@ -427,8 +421,7 @@ impl ToolsLoop {
                 &format!("the build session says: {}", Self::said(&end.result)),
             );
         } else if end.stopped {
-            w.drop_tree(&branch);
-            w.flight(&["clear"]);
+            w.stopped_parked(item, &branch);
             w.standing_stage(Stage::Idle, "");
             return Built::Again;
         } else if end.cut_off() {

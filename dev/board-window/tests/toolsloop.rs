@@ -344,6 +344,9 @@ impl ToolsWorld for Kit {
     fn park_item(&mut self, item: &str, branch: &str, why: &str) {
         self.step(format!("park {item} {branch} · {why}"));
     }
+    fn stopped_parked(&mut self, item: &str, branch: &str) {
+        self.step(format!("stopped parked {item} {branch}"));
+    }
     fn settle_live(&mut self) {
         self.step("settle live".into());
     }
@@ -1187,6 +1190,20 @@ fn a_picture_is_checked_only_after_the_gate_and_ready() {
     assert_eq!(ToolsLoop::run(&mut held), LoopEnd::Stopped);
     assert_eq!(held.pictured, [ITEM, "Asked."]);
     assert!(held.says("start: Asked.") && !held.says(&format!("start: {ITEM}")));
+}
+
+#[test]
+fn an_item_parked_while_its_build_session_runs_is_saved_before_its_folder_goes() {
+    let mut w = kit();
+    w.sessions = vec![End::stopped("/t/sessions/b.txt".into())];
+    assert_eq!(ToolsLoop::build_item(&mut w, &small()), Built::Again);
+    assert_eq!(w.count("drop tree tools/first-item"), 0, "{:?}", w.steps);
+    assert_eq!(
+        w.count(&format!("stopped parked {ITEM} {BRANCH}")),
+        1,
+        "{:?}",
+        w.steps
+    );
 }
 
 #[test]

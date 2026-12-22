@@ -1,11 +1,13 @@
 use super::clock::Clock;
 use super::git::Git;
+use super::leftwork::LeftWork;
 use super::notes::Notes;
 use super::partsubject::PartSubject;
 use super::queue::{LandQueue, PartWords};
 use super::rebase::LandRebase;
 use super::run::LandRun;
 use super::taken::Taken;
+use super::unkept::Unkept;
 use crate::cmds::{queuedir, toolsflight};
 use crate::control;
 use crate::control::worker::standing_tools;
@@ -170,26 +172,33 @@ impl Real {
         )
     }
 
-    pub fn fresh_tree(&self, branch: &str) -> bool {
+    fn make_room(&self) -> bool {
+        if let Err(unkept) = self.keep_left() {
+            self.say(&format!("  {unkept}"));
+            if self.tree().is_dir() {
+                return false;
+            }
+        }
+        self.drop_tree("");
+        true
+    }
+
+    fn tree_at(&self, branch: &str, start: &str) -> bool {
         let (repo, tree) = (self.ship.borrow().q.branch.repo.clone(), self.tree());
         self.ship.borrow_mut().fetch();
-        self.drop_tree("");
-        let _ = tree.parent().map(fs::create_dir_all);
-        if !self.logged(
-            &repo,
-            &[
-                "worktree",
-                "add",
-                "-q",
-                "-b",
-                branch,
-                &tree.display().to_string(),
-                MAIN,
-            ],
-        ) {
+        if !self.make_room() {
             return false;
         }
-        true
+        let _ = tree.parent().map(fs::create_dir_all);
+        let place = tree.display().to_string();
+        self.logged(
+            &repo,
+            &["worktree", "add", "-q", "-b", branch, &place, start],
+        )
+    }
+
+    pub fn fresh_tree(&self, branch: &str) -> bool {
+        self.tree_at(branch, MAIN)
     }
 
     pub fn parked_build(&self, item: &str) -> Option<String> {
@@ -202,24 +211,10 @@ impl Real {
     }
 
     pub fn rebase_parked(&self, branch: &str, sha: &str) -> bool {
-        let (repo, tree) = (self.ship.borrow().q.branch.repo.clone(), self.tree());
-        self.ship.borrow_mut().fetch();
-        self.drop_tree("");
-        let _ = tree.parent().map(fs::create_dir_all);
-        if !self.logged(
-            &repo,
-            &[
-                "worktree",
-                "add",
-                "-q",
-                "-b",
-                branch,
-                &tree.display().to_string(),
-                sha,
-            ],
-        ) {
+        if !self.tree_at(branch, sha) {
             return false;
         }
+        let tree = self.tree();
         if self.rebases_on_main(&tree) {
             return true;
         }
@@ -646,54 +641,8 @@ impl LandRun for Real {
         ship.leave();
     }
 
-    fn keep_left(&self) {
-        let tree = self.tree();
-        if !tree.is_dir() {
-            return;
-        }
-        self.git(&tree, &["rebase", "--abort"]);
-        if self
-            .git(&tree, &["status", "--porcelain"])
-            .stdout
-            .is_empty()
-            || !self.ok(&tree, &["add", "-A"])
-        {
-            return;
-        }
-        let made = self.git(
-            &tree,
-            &[
-                "commit",
-                "-q",
-                "-m",
-                "Parked: what the session left uncommitted",
-            ],
-        );
-        self.errors(&made.stderr);
-        if made.ok() {
-            return;
-        }
-        let refused = made
-            .stderr
-            .trim()
-            .lines()
-            .last()
-            .unwrap_or("git commit gave no reason");
-        let kept = self
-            .ship
-            .borrow()
-            .q
-            .branch
-            .keep_work(&tree, "tools", "Parked");
-        match kept {
-            Ok(Some(branch)) => self.say(&format!(
-                "  kept what the session left uncommitted: branch {branch} (not on the item's branch: {refused})"
-            )),
-            Ok(None) => {}
-            Err(why) => self.say(&format!(
-                "  could not keep what the session left uncommitted ({why}; not on the item's branch: {refused})"
-            )),
-        }
+    fn keep_left(&self) -> Result<(), Unkept> {
+        LeftWork::of(self).keep()
     }
 
     fn train_land(&self, item: &str, branch: &str, sha: &str) -> Option<TrainResult> {

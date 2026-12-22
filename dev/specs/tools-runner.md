@@ -59,6 +59,11 @@ Session `pr-watch-tools-runner` (`prw-dev run loop` with LANE `tools`, the progr
 
 Parked: the item moves under work.md's "Waiting for the maintainer" (made after the Queue when missing), committed on
 main; what the session left uncommitted is committed on its branch, which stays for a look; the queue goes on.
+A refused commit goes to a branch `stopped/tools-<time>`, and so does a commit no branch holds (made on a detached
+HEAD). If that fails too, the folder stays: it is renamed to `tools-kept` beside the runner's own (`tools-kept-2` when
+that is taken), and the log and the item's reason name it. An item parked while its session runs is saved the same way.
+A folder that is still there when the next item starts is kept the same way first. If it can be neither saved nor
+renamed, the runner stops and leaves it.
 
 The watchdog: a tools runner gone with no word of its own (a crash) is started again, at most 3 times in 12 h; one
 that stopped with a reason ("stopping: …", "no progress on … twice", "stopping: the loop failed in prw-dev") gets a

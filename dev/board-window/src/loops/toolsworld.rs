@@ -117,6 +117,11 @@ impl ToolsWorld for Real {
             .park_item(item, branch, why);
     }
 
+    fn stopped_parked(&mut self, item: &str, branch: &str) {
+        ToolsLand::new(&self.land, &self.land, &self.land, &self.land, &self.land)
+            .stopped_parked(item, branch);
+    }
+
     fn settle_live(&mut self) {
         ToolsLand::new(&self.land, &self.land, &self.land, &self.land, &self.land).settle_live();
     }

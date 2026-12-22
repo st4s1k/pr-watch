@@ -10,6 +10,7 @@ use prw_dev::toolsland::queue::{LandQueue, PartWords};
 use prw_dev::toolsland::rebase::LandRebase;
 use prw_dev::toolsland::run::LandRun;
 use prw_dev::toolsland::taken::Taken;
+use prw_dev::toolsland::unkept::Unkept;
 use prw_dev::toolsland::{ToolsLand, CUT_WAIT};
 use std::cell::RefCell;
 use std::fs;
@@ -61,6 +62,7 @@ struct Kit {
     message: String,
     joined: Option<String>,
     train: Vec<TrainResult>,
+    unkept: Option<Unkept>,
 }
 
 fn kit() -> Kit {
@@ -101,6 +103,7 @@ fn kit() -> Kit {
         message: String::new(),
         joined: None,
         train: vec![],
+        unkept: None,
     }
 }
 
@@ -383,8 +386,10 @@ impl LandRun for Roles {
     fn let_go_ship(&self) {
         self.borrow_mut().step("let go ship".into());
     }
-    fn keep_left(&self) {
-        self.borrow_mut().step("keep left".into());
+    fn keep_left(&self) -> Result<(), Unkept> {
+        let mut w = self.borrow_mut();
+        w.step("keep left".into());
+        w.unkept.take().map_or(Ok(()), Err)
     }
     fn train_land(&self, _item: &str, _branch: &str, sha: &str) -> Option<TrainResult> {
         let mut w = self.borrow_mut();
@@ -1135,6 +1140,50 @@ fn a_park_with_no_count_keeps_the_branch() {
     );
 }
 
+const KEPT_FOLDER: &str = "/c/pr-watch-work/tools-kept";
+const KEPT_LINE: &str = "  could not keep what the session left uncommitted (the disk is full): its folder stays: /c/pr-watch-work/tools-kept";
+
+fn disk_full() -> Unkept {
+    Unkept {
+        why: "the disk is full".into(),
+        folder: KEPT_FOLDER.into(),
+    }
+}
+
+#[test]
+fn a_park_that_could_not_keep_the_work_leaves_its_folder_and_names_it() {
+    for (count, branch) in [(1, format!("; its branch: {BRANCH}")), (0, String::new())] {
+        let mut w = kit();
+        w.item_file = "/t/queue/tools/first-item.json".into();
+        w.ahead_count = Some(count);
+        w.unkept = Some(disk_full());
+        with_land(&mut w, |_, t| t.park_item(ITEM, BRANCH, "not now"));
+        assert!(!w.has("drop tree"), "{:?}", w.steps);
+        assert!(w.says(KEPT_LINE), "{:?}", w.said);
+        assert!(
+            w.has(&format!(
+                "queue parked {ITEM} · not now{branch}; its folder: {KEPT_FOLDER}"
+            )),
+            "{:?}",
+            w.steps
+        );
+    }
+}
+
+#[test]
+fn a_stop_that_could_not_keep_the_work_leaves_its_folder_and_names_it() {
+    let mut w = kit();
+    w.queue.parked = true;
+    w.checks = vec![false];
+    w.sessions = vec![End::stopped("/t/sessions/a.txt".into())];
+    w.unkept = Some(disk_full());
+    land(&mut w, ITEM, BRANCH);
+    assert!(w.has("keep left"), "{:?}", w.steps);
+    assert!(!w.has("drop tree"), "{:?}", w.steps);
+    assert!(w.says(KEPT_LINE), "{:?}", w.said);
+    assert!(w.says(&format!("  \"{ITEM}\" session stopped: not landed")));
+}
+
 #[test]
 fn a_stop_deletes_the_branch_of_a_parked_item_only_when_it_holds_no_commit() {
     for (count, deleted) in [(None, false), (Some(0), true), (Some(1), false)] {
@@ -1144,7 +1193,7 @@ fn a_stop_deletes_the_branch_of_a_parked_item_only_when_it_holds_no_commit() {
         w.checks = vec![false];
         w.sessions = vec![End::stopped("/t/sessions/a.txt".into())];
         land(&mut w, ITEM, BRANCH);
-        assert!(w.says(&format!("  \"{ITEM}\" fix session stopped: not landed")));
+        assert!(w.says(&format!("  \"{ITEM}\" session stopped: not landed")));
         assert_eq!(
             w.has(&format!("delete {BRANCH}")),
             deleted,

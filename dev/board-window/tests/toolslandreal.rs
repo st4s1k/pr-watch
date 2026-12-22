@@ -389,6 +389,153 @@ fn a_park_says_when_refused_work_could_not_be_kept() {
         }),
         "{log}"
     );
+    let kept = m.tree.with_file_name("tools-kept");
+    assert_eq!(
+        fs::read_to_string(kept.join("dev/half.ts")).unwrap(),
+        "left uncommitted\n"
+    );
+}
+
+fn left_under_a_lock(m: &Made, text: &str) {
+    write(&m.tree.join("dev/half.ts"), text);
+    let lock = git(
+        &m.tree,
+        &[
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-path",
+            "index.lock",
+        ],
+    );
+    write(Path::new(&lock), "");
+}
+
+#[test]
+fn work_a_git_lock_kept_uncommitted_stays_in_its_folder_through_the_next_items() {
+    let mut m = made("parks-locked", &[]);
+    m.built(&[("devboard/y.ts", "built\n")]);
+    left_under_a_lock(&m, "the first session's\n");
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).park_item(ITEM, BRANCH, "not now");
+    let kept = m.tree.with_file_name("tools-kept");
+    let half = |folder: &Path| fs::read_to_string(folder.join("dev/half.ts")).unwrap_or_default();
+    assert_eq!(half(&kept), "the first session's\n", "{}", log(&m.w.q));
+    assert!(!m.tree.exists(), "the runner's own folder is free");
+    assert_eq!(
+        json_of(&m.w.q, "parked/tools/first-item.json")["parked"]["why"],
+        format!(
+            "not now; its branch: {BRANCH}; its folder: {}",
+            kept.display()
+        )
+    );
+    assert!(
+        log(&m.w.q).lines().any(|line| {
+            line.contains("could not keep what the session left uncommitted (")
+                && line.contains("index.lock")
+                && line.ends_with(&format!("): its folder stays: {}", kept.display()))
+        }),
+        "{}",
+        log(&m.w.q)
+    );
+    assert_eq!(
+        git(&kept, &["symbolic-ref", "--short", "HEAD"]),
+        BRANCH,
+        "git still knows the folder"
+    );
+
+    assert!(m.real.fresh_tree("tools/next"), "{}", log(&m.w.q));
+    left_under_a_lock(&m, "the second session's\n");
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).park_item(
+        ITEM,
+        "tools/next",
+        "not now",
+    );
+    assert_eq!(half(&kept), "the first session's\n");
+    assert_eq!(
+        half(&m.tree.with_file_name("tools-kept-2")),
+        "the second session's\n"
+    );
+}
+
+fn a_park_keeps_what_is_on_no_branch(name: &str, leave: fn(&Made)) {
+    let mut m = made(name, &[]);
+    m.built(&[("devboard/y.ts", "built\n")]);
+    let built = m.clone(&["rev-parse", BRANCH]);
+    git(&m.tree, &["checkout", "-q", "--detach"]);
+    leave(&m);
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).park_item(ITEM, BRANCH, "not now");
+    let log = log(&m.w.q);
+    assert!(!m.tree.exists(), "{log}");
+    assert_eq!(m.clone(&["rev-parse", BRANCH]), built, "{log}");
+    let kept = m.clone(&["branch", "--list", "stopped/*", "--format=%(refname:short)"]);
+    assert!(kept.starts_with("stopped/tools-"), "{kept:?}: {log}");
+    assert_eq!(kept.lines().count(), 1, "{kept}");
+    assert_eq!(
+        m.clone(&["show", &format!("{kept}:dev/half.ts")]),
+        "on no branch"
+    );
+    assert!(
+        log.contains(&format!(
+            "  kept what the session left on no branch: branch {kept}"
+        )),
+        "{log}"
+    );
+}
+
+#[test]
+fn a_file_left_on_a_detached_head_goes_on_a_stopped_branch() {
+    a_park_keeps_what_is_on_no_branch("parks-detached-file", |m| {
+        write(&m.tree.join("dev/half.ts"), "on no branch\n");
+    });
+}
+
+#[test]
+fn a_commit_made_on_a_detached_head_goes_on_a_stopped_branch() {
+    a_park_keeps_what_is_on_no_branch("parks-detached-commit", |m| {
+        commit(&m.tree, &[("half.ts", "on no branch\n")], "A try");
+    });
+}
+
+#[test]
+fn a_folder_whose_status_git_cannot_read_is_not_taken_for_a_clean_one() {
+    let mut m = made("parks-unread", &[]);
+    m.built(&[("devboard/y.ts", "built\n")]);
+    left_under_a_lock(&m, "left uncommitted\n");
+    let index = git(
+        &m.tree,
+        &["rev-parse", "--path-format=absolute", "--git-path", "index"],
+    );
+    fs::write(index, "not an index").unwrap();
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).park_item(ITEM, BRANCH, "not now");
+    assert_eq!(
+        fs::read_to_string(m.tree.with_file_name("tools-kept").join("dev/half.ts")).unwrap(),
+        "left uncommitted\n",
+        "{}",
+        log(&m.w.q)
+    );
+}
+
+#[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "needs a user that is not root")]
+fn a_kept_folder_that_cannot_be_renamed_is_not_wiped_by_the_next_item() {
+    let mut m = made("parks-unmoved", &[]);
+    m.built(&[("devboard/y.ts", "built\n")]);
+    left_under_a_lock(&m, "left uncommitted\n");
+    let work = m.tree.parent().unwrap();
+    fs::set_permissions(work, fs::Permissions::from_mode(0o555)).unwrap();
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).park_item(ITEM, BRANCH, "not now");
+    let started = m.real.fresh_tree("tools/next");
+    let resumed = m.real.rebase_parked("tools/next", "origin/main");
+    fs::set_permissions(work, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(!started && !resumed, "{}", log(&m.w.q));
+    assert_eq!(
+        fs::read_to_string(m.tree.join("dev/half.ts")).unwrap(),
+        "left uncommitted\n"
+    );
+    assert!(
+        log(&m.w.q).contains(&format!("its folder stays: {}", m.tree.display())),
+        "{}",
+        log(&m.w.q)
+    );
 }
 
 #[test]

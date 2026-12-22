@@ -50,6 +50,16 @@ pub(crate) fn slug_of(title: &str) -> String {
     out.trim_end_matches('-').to_string()
 }
 
+pub(crate) fn free_name(name: &str, taken: &mut dyn FnMut(&str) -> bool) -> String {
+    let mut free = name.to_string();
+    let mut n = 2;
+    while taken(&free) {
+        free = format!("{name}-{n}");
+        n += 1;
+    }
+    free
+}
+
 pub(crate) fn slug(title: &str) -> String {
     Some(slug_of(title))
         .filter(|s| !s.is_empty())

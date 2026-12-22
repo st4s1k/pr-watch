@@ -1,3 +1,4 @@
+use super::unkept::Unkept;
 use crate::diskfull::DiskFull;
 use crate::session::End;
 use crate::ship::train::TrainResult;
@@ -18,7 +19,7 @@ pub trait LandRun {
     fn let_go(&self);
     fn hold_ship(&self);
     fn let_go_ship(&self);
-    fn keep_left(&self);
+    fn keep_left(&self) -> Result<(), Unkept>;
     fn train_land(&self, _item: &str, _branch: &str, _sha: &str) -> Option<TrainResult> {
         None
     }

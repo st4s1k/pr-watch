@@ -1,6 +1,7 @@
 pub mod checkfailed;
 pub mod clock;
 pub mod git;
+mod leftwork;
 pub mod noteedit;
 pub mod notes;
 pub mod partsubject;
@@ -8,6 +9,7 @@ pub mod queue;
 pub mod rebase;
 pub mod run;
 pub mod taken;
+pub mod unkept;
 pub mod world;
 
 use crate::cmds::devhome::DevHome;
@@ -29,6 +31,7 @@ use regex::Regex;
 use run::LandRun;
 use std::path::Path;
 use std::sync::LazyLock;
+use unkept::Unkept;
 use world::Real;
 
 pub const CUT_WAIT: u64 = 1800;
@@ -393,9 +396,16 @@ impl ToolsLand<'_> {
         self.after_live(&["done", "--if", "live"]);
     }
 
-    pub fn park_item(&self, item: &str, branch: &str, why: &str) {
-        self.run.keep_left();
+    fn clear_tree(&self) -> Result<(), Unkept> {
+        self.run
+            .keep_left()
+            .inspect_err(|unkept| self.run.say(&format!("  {unkept}")))?;
         self.git.drop_tree("");
+        Ok(())
+    }
+
+    pub fn park_item(&self, item: &str, branch: &str, why: &str) {
+        let left = self.clear_tree();
         let count = self.git.ahead(branch);
         let kept = count != Some(0);
         if kept {
@@ -418,12 +428,16 @@ impl ToolsLand<'_> {
         } else if !self.queue.queue_parked(
             item,
             &format!(
-                "{why}{}",
+                "{why}{}{}",
                 if kept {
                     format!("; its branch: {branch}")
                 } else {
                     String::new()
-                }
+                },
+                left.as_ref().map_or_else(
+                    |unkept| format!("; its folder: {}", unkept.folder),
+                    |()| String::new()
+                )
             ),
         ) {
             self.run.say(&format!(
@@ -431,19 +445,20 @@ impl ToolsLand<'_> {
             ));
         }
         self.queue.drop_part(item);
-        self.git.drop_tree("");
+        if left.is_ok() {
+            self.git.drop_tree("");
+        }
     }
 
-    fn stopped_parked(&self, item: &str, branch: &str) {
-        self.run.keep_left();
-        self.git.drop_tree("");
+    pub fn stopped_parked(&self, item: &str, branch: &str) {
+        let _ = self.clear_tree();
         if self.git.ahead(branch) == Some(0) {
             self.git.delete_branch(branch);
         }
         self.queue.drop_part(item);
         self.run.flight(&["clear"]);
         self.run
-            .say(&format!("  \"{item}\" fix session stopped: not landed"));
+            .say(&format!("  \"{item}\" session stopped: not landed"));
     }
 
     fn wait_out(&self, end: &End) {

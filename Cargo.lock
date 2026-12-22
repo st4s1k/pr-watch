@@ -5330,6 +5330,7 @@ dependencies = [
  "prw-sessions",
  "prw-store",
  "prw-types",
+ "serde",
  "serde_json",
  "thiserror 2.0.21",
 ]

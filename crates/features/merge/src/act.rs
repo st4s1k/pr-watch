@@ -19,9 +19,13 @@ impl Act<'_> {
         };
         let unread = round.unread();
         let merge = Merge::of(parts.host).with_cut(round.cut_prs);
+        let cut_prs = round.cut_prs;
         let ctx = &mut Ctx::of(round);
         let checks = Checks::of(parts.host);
-        log::part_ran("merge", "reviewers", Ask::run(ctx, parts.host));
+        let asked = Ask::run(ctx, parts.host, |pr| {
+            !cut_prs.contains(pr) && !unread.iter().any(|repo| repo == pr.repo())
+        });
+        log::part_ran("merge", "reviewers", asked);
         log::part_ran("merge", "re-runs", checks.rerun(ctx));
         log::part_ran("merge", "check sessions", Checks::sessions(ctx, &parts));
         let mut left_behind = Vec::new();

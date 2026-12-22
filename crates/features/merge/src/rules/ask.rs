@@ -4,31 +4,82 @@ use prw_pr::picture::{Picture, Review};
 use prw_pr::readat::ReadAt;
 use prw_store::decision::{Change, Decision};
 use prw_types::{clock, GitLogin};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 
-use crate::ask::{AGAIN, DAYS, GIVEN, GROUP_ASKED};
+use crate::ask::{AGAIN, DAYS, GIVEN, GROUP_ASKED, GROUP_START};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ExistingReview {
-    pub requested: bool,
-    pub by_person: bool,
+#[derive(Debug, Default)]
+pub struct OnGitHub {
+    pub requested: Vec<String>,
+    pub reviewed: Vec<String>,
+    pub taken_off: Vec<String>,
+}
+
+impl OnGitHub {
+    pub fn of(picture: &Picture, me: Option<&GitLogin>) -> OnGitHub {
+        let reviewed = picture
+            .reviews
+            .iter()
+            .filter(|review| AskRule::person(&review.by, me) && !review.mine);
+        let taken_off = picture.asks.iter().filter(|event| event.removed);
+        OnGitHub {
+            requested: picture.requested.clone(),
+            reviewed: reviewed.map(|review| review.by.clone()).collect(),
+            taken_off: taken_off.map(|event| event.login.clone()).collect(),
+        }
+    }
+
+    fn people(&self) -> impl Iterator<Item = &String> {
+        self.requested.iter().chain(&self.reviewed)
+    }
+
+    pub fn was_asked(&self, login: &str) -> bool {
+        self.people()
+            .chain(&self.taken_off)
+            .any(|one| one.eq_ignore_ascii_case(login))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReviewerGroup {
+    pub name: String,
+    pub logins: Vec<String>,
+}
+
+impl ReviewerGroup {
+    fn has(&self, login: &str) -> bool {
+        self.logins
+            .iter()
+            .any(|one| one.eq_ignore_ascii_case(login))
+    }
+}
+
+pub struct GroupStarted {
+    pub group: Option<ReviewerGroup>,
+    pub asked: Vec<String>,
 }
 
 pub struct AskFirstSnap {
-    pub key: String,
     pub already_asked: bool,
     pub has_session: bool,
-    pub group_started: bool,
-    pub existing: ExistingReview,
-    pub group: Option<(String, Vec<String>)>,
+    pub started: Option<GroupStarted>,
+    pub on_github: OnGitHub,
+    pub group: Option<ReviewerGroup>,
     pub now: i64,
 }
 
 #[derive(Debug, PartialEq)]
 pub enum FirstOutcome {
     Nothing,
-    MarkSeen(Decision<()>),
-    Group { group: String, logins: Vec<String> },
-    Rotate { since: String },
+    MarkSeen,
+    Group {
+        group: ReviewerGroup,
+        pending: PendingAsk,
+    },
+    Rotate {
+        since: String,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -78,68 +129,95 @@ impl AskRule {
         logins
     }
 
-    pub fn has_person_review(picture: &Picture, me: Option<&GitLogin>) -> bool {
-        picture
-            .reviews
-            .iter()
-            .any(|review| Self::person(&review.by, me) && !review.mine)
-    }
-
-    pub fn decide_first(read: &ReadAt<AskFirstSnap>) -> FirstOutcome {
+    pub fn decide_first(read: &ReadAt<AskFirstSnap>, me: Option<&GitLogin>) -> FirstOutcome {
         let snap = &read.value;
         if snap.already_asked || !snap.has_session {
             return FirstOutcome::Nothing;
         }
-        if !snap.group_started && (snap.existing.requested || snap.existing.by_person) {
-            return FirstOutcome::MarkSeen(Decision {
-                changes: vec![Change::NoteText {
-                    kind: ASKED,
-                    key: snap.key.clone(),
-                    value: "seen".into(),
-                }],
-                actions: Vec::new(),
-            });
+        let asked = snap
+            .started
+            .as_ref()
+            .map_or_else(Vec::new, |started| started.asked.clone());
+        let somebody = !asked.is_empty() || snap.on_github.people().next().is_some();
+        let group = if somebody {
+            Self::group_to_finish(snap)
+        } else {
+            snap.group.clone()
+        };
+        match group {
+            Some(group) => FirstOutcome::Group {
+                pending: Self::group_pending(asked, &snap.on_github, &group.logins, me),
+                group,
+            },
+            None if somebody => FirstOutcome::MarkSeen,
+            None => FirstOutcome::Rotate {
+                since: Self::since_date(snap.now),
+            },
         }
-        if let Some((group, logins)) = &snap.group {
-            return FirstOutcome::Group {
-                group: group.clone(),
-                logins: logins.clone(),
-            };
-        }
-        FirstOutcome::Rotate {
-            since: Self::since_date(snap.now),
-        }
+    }
+
+    fn group_to_finish(snap: &AskFirstSnap) -> Option<ReviewerGroup> {
+        let started = snap.started.as_ref()?;
+        let now = snap.group.as_ref()?;
+        let start = started.group.as_ref().unwrap_or(now);
+        let reached =
+            !started.asked.is_empty() || snap.on_github.people().any(|login| start.has(login));
+        (start.name == now.name && reached).then(|| ReviewerGroup {
+            name: now.name.clone(),
+            logins: now
+                .logins
+                .iter()
+                .filter(|login| start.has(login))
+                .cloned()
+                .collect(),
+        })
     }
 
     pub fn group_pending(
-        kept: Option<&str>,
-        logins: Vec<String>,
+        mut asked: Vec<String>,
+        on_github: &OnGitHub,
+        logins: &[String],
         me: Option<&GitLogin>,
     ) -> PendingAsk {
-        let asked: Vec<String> = kept
-            .unwrap_or_default()
-            .split(',')
-            .filter(|login| !login.is_empty())
-            .map(String::from)
-            .collect();
-        let due: Vec<String> = logins
-            .into_iter()
+        let (known, due): (Vec<String>, Vec<String>) = logins
+            .iter()
             .filter(|login| Self::person(login, me))
             .filter(|login| !asked.iter().any(|done| done.eq_ignore_ascii_case(login)))
-            .collect();
+            .cloned()
+            .partition(|login| on_github.was_asked(login));
+        asked.extend(known);
         PendingAsk { asked, due }
     }
 
-    pub fn decide_group_finish(key: &str, group: &str) -> Decision<()> {
+    pub fn group_start(key: &str, group: &ReviewerGroup, asked: &[String]) -> [Change; 2] {
+        [
+            Change::NoteText {
+                kind: GROUP_ASKED,
+                key: key.into(),
+                value: asked.join(","),
+            },
+            Change::Note {
+                kind: GROUP_START,
+                key: key.into(),
+                value: json!(group),
+            },
+        ]
+    }
+
+    pub fn decide_finish(key: &str, who: &str) -> Decision<()> {
         Decision {
             changes: vec![
                 Change::NoteText {
                     kind: ASKED,
                     key: key.into(),
-                    value: group.into(),
+                    value: who.into(),
                 },
                 Change::Clear {
                     kind: GROUP_ASKED,
+                    key: key.into(),
+                },
+                Change::Clear {
+                    kind: GROUP_START,
                     key: key.into(),
                 },
             ],

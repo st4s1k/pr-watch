@@ -7,6 +7,7 @@ const ON_THE_PR: &[&str] = &[
     "asked",
     "asked-again",
     "asked-group",
+    "asked-group-start",
     "before_fact",
     "branch-deleted",
     "branch-refused",

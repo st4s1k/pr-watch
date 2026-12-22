@@ -13,23 +13,19 @@ fn decide_first_is_idempotent_and_marks_seen_when_person_reviewed() {
         Some(sha("a000167")),
         1,
         AskFirstSnap {
-            key: "o#1".into(),
             already_asked: false,
             has_session: true,
-            group_started: false,
-            existing: ExistingReview {
-                requested: false,
-                by_person: true,
+            started: None,
+            on_github: OnGitHub {
+                reviewed: vec!["ann".into()],
+                ..OnGitHub::default()
             },
             group: None,
             now: 20_000 * 86_400,
         },
     )
     .unwrap();
-    assert!(matches!(
-        AskRule::decide_first(&seen),
-        FirstOutcome::MarkSeen(_)
-    ));
+    assert_eq!(AskRule::decide_first(&seen, None), FirstOutcome::MarkSeen);
 
     let again = ReadAt::of(
         Some(sha("a000167")),
@@ -40,7 +36,7 @@ fn decide_first_is_idempotent_and_marks_seen_when_person_reviewed() {
         },
     )
     .unwrap();
-    assert_eq!(AskRule::decide_first(&again), FirstOutcome::Nothing);
+    assert_eq!(AskRule::decide_first(&again, None), FirstOutcome::Nothing);
 }
 
 #[test]
@@ -119,13 +115,16 @@ fn a_person_review_counts_and_a_bot_or_my_own_does_not() {
         reviews: vec![review("ci[bot]", false), review("me", true)],
         ..Picture::default()
     };
-    assert!(!AskRule::has_person_review(&bots_and_mine, Some(&me)));
+    assert_eq!(
+        OnGitHub::of(&bots_and_mine, Some(&me)).reviewed,
+        Vec::<String>::new()
+    );
 
     let with_a_person = Picture {
         reviews: vec![review("ci[bot]", false), review("ann", false)],
         ..Picture::default()
     };
-    assert!(AskRule::has_person_review(&with_a_person, Some(&me)));
+    assert_eq!(OnGitHub::of(&with_a_person, Some(&me)).reviewed, ["ann"]);
 }
 
 #[test]
@@ -135,7 +134,9 @@ fn a_group_asks_each_person_once_whatever_the_case_of_their_name() {
         .map(String::from)
         .to_vec();
 
-    let first = AskRule::group_pending(None, logins.clone(), Some(&me));
+    let nobody = OnGitHub::default();
+
+    let first = AskRule::group_pending(Vec::new(), &nobody, &logins, Some(&me));
     assert_eq!(
         first,
         PendingAsk {
@@ -144,7 +145,8 @@ fn a_group_asks_each_person_once_whatever_the_case_of_their_name() {
         }
     );
 
-    let later = AskRule::group_pending(Some("ann,bob"), logins, Some(&me));
+    let kept = vec!["ann".into(), "bob".into()];
+    let later = AskRule::group_pending(kept, &nobody, &logins, Some(&me));
     assert_eq!(
         later,
         PendingAsk {
@@ -152,6 +154,31 @@ fn a_group_asks_each_person_once_whatever_the_case_of_their_name() {
             due: vec!["cat".into()],
         }
     );
+
+    for on_github in [
+        OnGitHub {
+            requested: vec!["ANN".into(), "BOB".into(), "dan".into()],
+            ..OnGitHub::default()
+        },
+        OnGitHub {
+            reviewed: vec!["BOB".into()],
+            ..OnGitHub::default()
+        },
+        OnGitHub {
+            taken_off: vec!["BOB".into()],
+            ..OnGitHub::default()
+        },
+    ] {
+        let known = AskRule::group_pending(vec!["ann".into()], &on_github, &logins, Some(&me));
+        assert_eq!(
+            known,
+            PendingAsk {
+                asked: vec!["ann".into(), "bob".into()],
+                due: vec!["cat".into()],
+            },
+            "{on_github:?}"
+        );
+    }
 }
 
 #[test]

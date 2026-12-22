@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When GitHub does not answer halfway, the rest of the reviewer group is asked at the next check
+
+- **Fixed** When GitHub does not answer while PR Watch asks a reviewer group, the next check asks the rest of the group. Before, they were never asked. Whoever reviewed already, or whom you took off, is not asked again, and a PR whose group you change halfway keeps who it has. A PR that could not be read at a check asks nobody until a check reads it.
+
 ### Try the merge again never merges on what GitHub said before your press
 
 - **Fixed** Press **Try the merge again** while a check runs, and the merge now waits for the next check, which starts at once. Before, the running check merged on what it had read earlier. A change request or a red check that came in between was not seen.

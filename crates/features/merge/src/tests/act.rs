@@ -1,7 +1,8 @@
-use prw_core::githost::Wrote;
+use prw_core::githost::{MergedReview, Wrote};
 use prw_pr::engine::Asked;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_store::check::FailedRepo;
 use prw_store::testhelp::TestDb;
 use prw_types::prkey::PrKey;
 
@@ -43,12 +44,21 @@ fn acted(world: &mut World, mocks: &Mocks) -> Vec<String> {
 }
 
 fn acted_with_cut(world: &mut World, mocks: &Mocks, cut_prs: &[PrKey]) -> Vec<String> {
+    acted_after(world, mocks, &[], cut_prs)
+}
+
+fn acted_after(
+    world: &mut World,
+    mocks: &Mocks,
+    failed: &[FailedRepo],
+    cut_prs: &[PrKey],
+) -> Vec<String> {
     let act = Act {
         parts: Some(mocks.merge()),
     };
     let mut found = Vec::new();
     let mut ctx = world.ctx(NOON);
-    let mut round = ctx.round(&[], &[], &mut found);
+    let mut round = ctx.round(&[], failed, &mut found);
     round.cut_prs = cut_prs;
     log::captured(|| act.run(&mut round)).1
 }
@@ -96,6 +106,45 @@ fn a_database_error_ends_its_part_and_the_next_parts_still_run() {
     assert_eq!(world.state(APPROVED), Pr::Merged);
     assert_eq!(Asked::get(&world.conn, TO_ASK_NEXT).unwrap(), None);
     assert_eq!(said[0], "merge: reviewers: pr-watch.db: the disk is full");
+}
+
+#[test]
+fn a_pr_github_did_not_answer_for_at_this_check_asks_its_reviewer_at_the_next_one() {
+    let mut world = World::new("act-ask-not-read");
+    world.ticket_session("ORD-5");
+    let to_ask = Picture {
+        head: "a000100".parse().ok(),
+        ticket: "ORD-5".parse().ok(),
+        ..Picture::default()
+    };
+    world.pr(TO_ASK, Pr::InReview, to_ask);
+    let mut mocks = signed_in();
+    mocks.host.expect_merged_reviews().returning(|_, _| {
+        Ok(vec![MergedReview {
+            author: "carl".parse().ok(),
+            reviewers: vec!["ann".parse().unwrap()],
+        }])
+    });
+    mocks
+        .host
+        .expect_request_reviewers()
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    let no_answer = FailedRepo {
+        repo: "orders".into(),
+        why: "no network".into(),
+        network: true,
+    };
+
+    acted_with_cut(&mut world, &mocks, &[TO_ASK.parse().unwrap()]);
+    assert_eq!(Asked::get(&world.conn, TO_ASK).unwrap(), None);
+    acted_after(&mut world, &mocks, &[no_answer], &[]);
+    assert_eq!(Asked::get(&world.conn, TO_ASK).unwrap(), None);
+
+    acted(&mut world, &mocks);
+    assert_eq!(
+        Asked::get(&world.conn, TO_ASK).unwrap().as_deref(),
+        Some("ann")
+    );
 }
 
 const NOT_READ_WHOLE: &str = "orders#167: not merged at this check: it was not read whole";

@@ -14,12 +14,15 @@ use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::Failure;
 use prw_types::settings::Repo;
 
-use crate::rules::ask::{AskFirstSnap, AskRule, ExistingReview, FirstOutcome, PendingAsk};
+use crate::rules::ask::{
+    AskFirstSnap, AskRule, FirstOutcome, GroupStarted, OnGitHub, PendingAsk, ReviewerGroup,
+};
 use crate::Error;
 use prw_pr::request::PullRequest;
 
 pub(crate) const AGAIN: &str = "asked-again";
 pub(crate) const GROUP_ASKED: &str = "asked-group";
+pub(crate) const GROUP_START: &str = "asked-group-start";
 const TURN: &str = "review-turn";
 pub(crate) const DAYS: i64 = 30;
 pub(crate) const GIVEN: [&str; 4] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED"];
@@ -31,7 +34,11 @@ pub(crate) struct Ask<'a> {
 }
 
 impl Ask<'_> {
-    pub(crate) fn run(ctx: &mut Ctx, host: &dyn GitHost) -> Result<(), Failure> {
+    pub(crate) fn run(
+        ctx: &mut Ctx,
+        host: &dyn GitHost,
+        read_now: impl Fn(&PrKey) -> bool,
+    ) -> Result<(), Failure> {
         let settings = Settings::of(ctx.state_dir);
         let watched = settings.watched_with_logins(Some(host));
         let (first_on, again_on) = (
@@ -47,6 +54,7 @@ impl Ask<'_> {
             let Some(repo) = key
                 .parse::<PrKey>()
                 .ok()
+                .filter(|pr| read_now(pr))
                 .and_then(|pr| pr.repo_name())
                 .and_then(|name| watched.iter().find(|r| r.name == name).cloned())
             else {
@@ -124,60 +132,46 @@ impl Ask<'_> {
                 .is_some(),
             None => false,
         };
+        let me = repo.me.as_ref();
         let snap = ReadAt::of(
             Some(self.read.head.clone()),
             0,
             AskFirstSnap {
-                key: key.to_string(),
                 already_asked: Asked::get(ctx.conn, key)?.is_some(),
                 has_session,
-                group_started: keep::Keep::on(ctx.conn)
-                    .note_get(GROUP_ASKED, key)?
-                    .is_some(),
-                existing: ExistingReview {
-                    requested: !picture.requested.is_empty(),
-                    by_person: AskRule::has_person_review(picture, repo.me.as_ref()),
-                },
-                group: settings.reviewer_group(&repo.name),
+                started: Self::started(ctx, key)?,
+                on_github: OnGitHub::of(picture, me),
+                group: settings
+                    .reviewer_group(&repo.name)
+                    .map(|(name, logins)| ReviewerGroup { name, logins }),
                 now: ctx.now,
             },
         );
-        let Some(snap) = snap else {
+        let Some(mut snap) = snap else {
             return Ok(());
         };
-        let since = match AskRule::decide_first(&snap) {
+        if AskRule::decide_first(&snap, me) == FirstOutcome::Nothing {
+            return Ok(());
+        }
+        let fresh = ctx.fresh_picture(key)?;
+        if fresh.flags.draft {
+            return Ok(());
+        }
+        snap.value.on_github = OnGitHub::of(&fresh, me);
+        let since = match AskRule::decide_first(&snap, me) {
             FirstOutcome::Nothing => return Ok(()),
-            FirstOutcome::MarkSeen(decision) => {
-                Shell {
-                    reg: ctx.reg,
-                    now: ctx.now,
-                }
-                .apply_changes(ctx.conn, &decision.changes)
-                .map_err(ShellError::into_failure)?;
-                return Ok(());
-            }
-            FirstOutcome::Group { group, logins } => {
-                let fresh = ctx.fresh_picture(key)?;
-                if fresh.flags.draft || !fresh.requested.is_empty() {
-                    return Ok(());
-                }
-                return self.group(ctx, &group, logins);
-            }
-            FirstOutcome::Rotate { since } => {
-                let fresh = ctx.fresh_picture(key)?;
-                if fresh.flags.draft || !fresh.requested.is_empty() {
-                    return Ok(());
-                }
-                since
-            }
+            FirstOutcome::MarkSeen => return self.finish(ctx, "seen"),
+            FirstOutcome::Group { group, pending } => return self.group(ctx, &group, pending),
+            FirstOutcome::Rotate { since } => since,
         };
-        let names = match self.reviewers(&since) {
+        let mut names = match self.reviewers(&since) {
             Ok(names) => names,
             Err(why) => {
                 self.not_asked(ctx.state_dir, &why.to_string());
                 return Ok(());
             }
         };
+        names.retain(|login| !snap.value.on_github.was_asked(login));
         let last = keep::Keep::on(ctx.conn)
             .note_get(TURN, repo.name.as_str())?
             .unwrap_or_default();
@@ -189,22 +183,60 @@ impl Ask<'_> {
                     return Ok(());
                 }
             };
-            prw_errors::Record::recovered(ctx.state_dir, &self.source());
             keep::Keep::on(ctx.conn).note_put(TURN, repo.name.as_str(), &login)?;
             if asked {
-                Asked::set(ctx.conn, key, &login)?;
+                self.finish(ctx, &login)?;
                 log::action(&format!("{key}: asked {login} to review"));
                 return Ok(());
             }
         }
-        Asked::set(ctx.conn, key, "nobody")
+        self.finish(ctx, "nobody")
     }
 
-    fn group(&self, ctx: &mut Ctx, group: &str, logins: Vec<String>) -> Result<(), Failure> {
+    fn started(ctx: &Ctx, key: &str) -> Result<Option<GroupStarted>, Failure> {
+        let keep = keep::Keep::on(ctx.conn);
+        let Some(asked) = keep.note_get(GROUP_ASKED, key)? else {
+            return Ok(None);
+        };
+        let group = keep
+            .note_get(GROUP_START, key)?
+            .map(|text| serde_json::from_str(&text))
+            .transpose()
+            .map_err(prw_types::failure::refused)?;
+        let logins = asked.split(',').filter(|login| !login.is_empty());
+        Ok(Some(GroupStarted {
+            group,
+            asked: logins.map(String::from).collect(),
+        }))
+    }
+
+    fn finish(&self, ctx: &mut Ctx, who: &str) -> Result<(), Failure> {
+        let decision = AskRule::decide_finish(&self.read.value.key, who);
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
+        prw_errors::Record::recovered(ctx.state_dir, &self.source());
+        Ok(())
+    }
+
+    fn group(
+        &self,
+        ctx: &mut Ctx,
+        group: &ReviewerGroup,
+        pending: PendingAsk,
+    ) -> Result<(), Failure> {
         let key = self.read.value.key.as_str();
-        let kept = keep::Keep::on(ctx.conn).note_get(GROUP_ASKED, key)?;
-        let PendingAsk { mut asked, due } =
-            AskRule::group_pending(kept.as_deref(), logins, self.repo.me.as_ref());
+        let PendingAsk { mut asked, due } = pending;
+        let start = AskRule::group_start(key, group, &asked);
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &start)
+        .map_err(ShellError::into_failure)?;
         for login in due {
             match self.request(&login) {
                 Ok(true) => {
@@ -218,17 +250,11 @@ impl Ask<'_> {
                 }
             }
         }
-        prw_errors::Record::recovered(ctx.state_dir, &self.source());
-        let decision = AskRule::decide_group_finish(key, group);
-        Shell {
-            reg: ctx.reg,
-            now: ctx.now,
-        }
-        .apply_changes(ctx.conn, &decision.changes)
-        .map_err(ShellError::into_failure)?;
+        self.finish(ctx, &group.name)?;
         let people = asked.len();
         log::action(&format!(
-            "{key}: asked the group {group}, {people} {}",
+            "{key}: asked the group {}, {people} {}",
+            group.name,
             if people == 1 { "person" } else { "people" }
         ));
         Ok(())

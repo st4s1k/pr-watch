@@ -21,3 +21,5 @@ own switch was lost when the workflow's old runs were deleted, and the next tag 
 Then (2026-12-17, topic security-tokens-updates-network): the workflow builds with a read-only token, and a separate attach job with write access attaches the files.
 
 Then (2026-12-22): release-build replaces that workflow. It starts by a call only, compiles the editions side by side, leaves the files as an artifact of its run and publishes nothing. The cut still makes and publishes the release, with the Mac's own build unless the repo variable `RELEASE_BUILDS` is `on`. Why: compiling takes most of a release's time on one Mac, and GitHub's Macs are free for a public repo; a workflow that cannot write can be tried and timed without touching a release people see.
+
+Then (2026-12-22): the release is linked with `lto = "thin"`. GitHub ends a job after 60 minutes, and the full link took up to 90. A whole release takes 25 minutes there now. The downside is a download 12 % larger, 74 MB in place of 66.

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A For QA text that is still owed, the marks of an update and the rounds of a debate stay when PR Watch cannot read them for a moment
+
+- **Fixed** When PR Watch cannot read what it noted, it waits for the next check. A For QA text that is still owed is asked for until it is written, and its session is not ended early. An update you were told about, or one that failed, is not told or tried again. A finding your session and the review cannot settle comes to you after three rounds. Before, one failed read was enough to forget each of these.
+
 ### Settings says when a reference repo was really last fetched
 
 - **Fixed** A sync that finds nothing new now counts as a fetch too. Before, a reference repo PR Watch had looked at 5 minutes ago could still read "fetched 9 days ago".

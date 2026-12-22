@@ -1,10 +1,11 @@
 use std::collections::HashMap;
 
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
 use prw_errors::{Record, Report};
 use prw_jira::Words;
 use prw_store::keep::Keep;
 use prw_store::store::Db;
+use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use prw_types::{uncounted, TicketKey};
 use serde_json::{json, Value};
@@ -35,12 +36,9 @@ impl WordsWait<'_> {
         format!("{SOURCE}:{story}")
     }
 
-    fn read(conn: &Db, story: &str) -> Option<KeptOwed> {
-        let text = Keep::on(conn)
-            .note_get(KIND, &format!("{story}{OWED}"))
-            .ok()
-            .flatten()?;
-        serde_json::from_str(&text).ok()
+    fn read(conn: &Db, story: &str) -> Result<Option<KeptOwed>, Failure> {
+        let text = Keep::on(conn).note_get(KIND, &format!("{story}{OWED}"))?;
+        Ok(text.and_then(|text| serde_json::from_str(&text).ok()))
     }
 
     fn keep(conn: &Db, story: &str, owed: &KeptOwed) {
@@ -51,24 +49,22 @@ impl WordsWait<'_> {
         }
     }
 
-    fn all(conn: &Db) -> Vec<(String, KeptOwed)> {
-        Keep::on(conn)
-            .notes(KIND)
-            .unwrap_or_default()
-            .into_iter()
+    fn all(conn: &Db) -> Result<Vec<(String, KeptOwed)>, Failure> {
+        let notes = Keep::on(conn).notes(KIND)?.into_iter();
+        Ok(notes
             .filter_map(|(key, text)| {
                 let story = key.strip_suffix(OWED)?.to_string();
                 Some((story, serde_json::from_str(&text).ok()?))
             })
-            .collect()
+            .collect())
     }
 
-    pub(crate) fn held(conn: &Db) -> Vec<String> {
-        Self::all(conn)
+    pub(crate) fn held(conn: &Db) -> Result<Vec<String>, Failure> {
+        Ok(Self::all(conn)?
             .into_iter()
             .filter(|(_, owed)| owed.resumed && !owed.late)
             .map(|(_, owed)| owed.ticket)
-            .collect()
+            .collect())
     }
 
     fn may_be_live(conn: &Db, keys: &[&str]) -> bool {
@@ -77,10 +73,20 @@ impl WordsWait<'_> {
             .all(|key| Ticket::of(conn, key).has_no_session(conn))
     }
 
-    fn settled(conn: &Db, story: &str) -> bool {
+    fn settled(conn: &Db, story: &str) -> Result<bool, Failure> {
         story
             .parse::<TicketKey>()
-            .is_ok_and(|key| Words::qa_settled(conn, &key))
+            .map_or(Ok(false), |key| Words::qa_settled(conn, &key))
+    }
+
+    fn given(conn: &Db, story: &str) -> Result<bool, Failure> {
+        story.parse::<TicketKey>().map_or(Ok(false), |key| {
+            Words::read(conn, &key).map(|words| words.for_qa())
+        })
+    }
+
+    fn shown_as_owed(conn: &Db, story: &str) -> bool {
+        matches!(Self::settled(conn, story), Ok(false))
     }
 
     fn built(facts: &StoryFacts, key: &str) -> bool {
@@ -107,16 +113,20 @@ impl WordsWait<'_> {
             .unwrap_or_else(|| story.to_string())
     }
 
-    fn decide(&self, conn: &Db, story: &str, finishes: bool, ended: bool) -> (Owes, KeptOwed) {
-        let kept = Self::read(conn, story);
-        let lines = KeptLines::read(conn, story).unwrap_or_default();
+    fn decide(
+        &self,
+        conn: &Db,
+        story: &str,
+        finishes: bool,
+        ended: bool,
+    ) -> Result<(Owes, KeptOwed), Failure> {
+        let kept = Self::read(conn, story)?;
+        let lines = KeptLines::read(conn, story)?.unwrap_or_default();
         let ticket = kept.as_ref().map_or_else(
             || Self::ticket(conn, story, &lines.facts),
             |one| one.ticket.clone(),
         );
-        let given = story
-            .parse::<TicketKey>()
-            .is_ok_and(|key| Words::kept(conn, &key).for_qa());
+        let given = Self::given(conn, story)?;
         let mut keys: Vec<&str> = lines
             .facts
             .parts
@@ -130,7 +140,7 @@ impl WordsWait<'_> {
             story: Story {
                 just_ended: ended,
                 all_over: lines.facts.all_over(),
-                qa_empty: lines.qa_empty && !given && !Self::settled(conn, story),
+                qa_empty: lines.qa_empty && !given && !Self::settled(conn, story)?,
             },
             live: Self::may_be_live(conn, &keys),
             resumable: Self::built(&lines.facts, &ticket) && Claims::held(conn, &ticket).is_none(),
@@ -147,7 +157,7 @@ impl WordsWait<'_> {
             since: self.now,
             ..KeptOwed::default()
         });
-        (owes, owed)
+        Ok((owes, owed))
     }
 
     fn report(&self, story: &str) -> String {
@@ -166,13 +176,27 @@ impl WordsWait<'_> {
         finishes: bool,
         followed: &mut Followed,
     ) {
-        let waiting = Self::all(conn).into_iter().map(|(story, _)| story);
+        let waiting = Self::all(conn).unwrap_or_else(|why| {
+            log::action(&format!(
+                "stories: the words still owed cannot be read, they are left as they are: {why}"
+            ));
+            Vec::new()
+        });
+        let waiting = waiting.into_iter().map(|(story, _)| story);
         let mut looked: Vec<String> = waiting.chain(ended.iter().cloned()).collect();
         looked.sort();
         looked.dedup();
         for story in looked {
             let open = finishes && stories.contains(&story);
-            let (owes, mut owed) = self.decide(conn, &story, open, ended.contains(&story));
+            let (owes, mut owed) = match self.decide(conn, &story, open, ended.contains(&story)) {
+                Ok(decided) => decided,
+                Err(why) => {
+                    log::action(&format!(
+                        "{story}: whether {WHAT} is owed cannot be read, it is left as it is: {why}"
+                    ));
+                    continue;
+                }
+            };
             match owes {
                 Owes::Nothing => {
                     Keep::on(conn)
@@ -201,7 +225,7 @@ impl WordsWait<'_> {
                 .source
                 .strip_prefix(SOURCE)
                 .and_then(|rest| rest.strip_prefix(':'))
-                .is_some_and(|story| Self::read(conn, story).is_none());
+                .is_some_and(|story| matches!(Self::read(conn, story), Ok(None)));
             if paid {
                 Record::recovered(self.state_dir, &record.source);
             }
@@ -214,7 +238,15 @@ impl WordsWait<'_> {
         story: &str,
         now: i64,
     ) -> Option<String> {
-        let owed = Self::read(conn, story)?;
+        let owed = match Self::read(conn, story) {
+            Ok(owed) => owed?,
+            Err(why) => {
+                log::action(&format!(
+                    "{story}: its session is not told, what it owes cannot be read: {why}"
+                ));
+                return None;
+            }
+        };
         let said = TellOwed { run }.one(conn, &owed.ticket, OwedWord::Finish);
         Self::keep(conn, story, &owed.after_try(said.as_ref(), now));
         said.map(OwedOutcome::line)
@@ -234,16 +266,17 @@ impl WordsWait<'_> {
     }
 
     pub(crate) fn on_card(conn: &Db, key: &str) -> Option<(String, bool)> {
-        let (_, owed) = Self::all(conn).into_iter().find(|(story, owed)| {
-            (story == key || owed.ticket == key) && !Self::settled(conn, story)
+        let all = Self::all(conn).unwrap_or_default();
+        let (_, owed) = all.into_iter().find(|(story, owed)| {
+            (story == key || owed.ticket == key) && Self::shown_as_owed(conn, story)
         })?;
         Some(Self::say(conn, &owed))
     }
 
     pub(crate) fn lines(conn: &Db) -> HashMap<String, Value> {
         let mut out = HashMap::new();
-        for (story, owed) in Self::all(conn) {
-            if Self::settled(conn, &story) {
+        for (story, owed) in Self::all(conn).unwrap_or_default() {
+            if !Self::shown_as_owed(conn, &story) {
                 continue;
             }
             let (text, yours) = Self::say(conn, &owed);

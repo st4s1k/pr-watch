@@ -150,7 +150,7 @@ fn a_move_with_for_qa_marks_qa_settled_and_differs_does_not() {
     }
     .line(&differs(), &done)
     .unwrap();
-    assert!(!Words::qa_settled(&conn, &story));
+    assert!(!Words::qa_settled(&conn, &story).unwrap());
 
     let (conn, dir) = (memory(), state());
     let mut board = board_with(vec![comment]);
@@ -170,5 +170,5 @@ fn a_move_with_for_qa_marks_qa_settled_and_differs_does_not() {
     }
     .line(&qa, &done)
     .unwrap();
-    assert!(Words::qa_settled(&conn, &story));
+    assert!(Words::qa_settled(&conn, &story).unwrap());
 }

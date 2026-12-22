@@ -128,7 +128,7 @@ impl Apply<'_> {
                 return Self::retry_typed(format!("could not fetch the update: {why}"), false)
             }
         };
-        let info = match look.local_state(Some(&found)) {
+        let info = match look.local_state(&found) {
             Ok(info) => info,
             Err(why) => return Self::failed_typed(why.to_string()),
         };

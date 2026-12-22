@@ -173,7 +173,7 @@ fn a_story_is_edited_quietly_once_and_then_costs_no_call_until_it_changes() {
     let board = board_with(status_of("ABC-12", 7, "Open", "me-id"), 1);
     let said = follow(&state_dir, &conn, &board, &data);
     assert_eq!(said, ["ABC-12: its status comment was brought up to date"]);
-    let kept = KeptLines::read(&conn, "ABC-12").unwrap();
+    let kept = KeptLines::read(&conn, "ABC-12").unwrap().unwrap();
     assert_eq!(kept.updated, "t1");
     assert_eq!(kept.facts.pulls.len(), 1);
     assert_eq!(
@@ -196,7 +196,10 @@ fn an_updated_story_is_read_and_written_only_when_a_fact_is_wrong() {
         follow(&state_dir, &conn, &board, &moved),
         Vec::<String>::new()
     );
-    assert_eq!(KeptLines::read(&conn, "ABC-12").unwrap().updated, "t2");
+    assert_eq!(
+        KeptLines::read(&conn, "ABC-12").unwrap().unwrap().updated,
+        "t2"
+    );
 }
 
 #[test]
@@ -221,7 +224,7 @@ fn a_failed_write_is_one_error_and_no_note_and_the_next_check_tries_again_and_re
         said,
         ["ABC-12: its status comment was not brought up to date"]
     );
-    assert!(KeptLines::read(&conn, "ABC-12").is_none());
+    assert!(KeptLines::read(&conn, "ABC-12").unwrap().is_none());
     let open = |conn: &Db| {
         Record::list(conn, false)
             .unwrap()
@@ -233,7 +236,7 @@ fn a_failed_write_is_one_error_and_no_note_and_the_next_check_tries_again_and_re
     let board = board_with(status_of("ABC-12", 7, "Open", "me-id"), 1);
     follow(&state_dir, &conn, &board, &data);
     assert_eq!(open(&conn), 0);
-    assert!(KeptLines::read(&conn, "ABC-12").is_some());
+    assert!(KeptLines::read(&conn, "ABC-12").unwrap().is_some());
 }
 
 #[test]
@@ -265,7 +268,7 @@ fn another_ones_status_comment_is_left_and_no_comment_of_yours_keeps_a_note_and_
         follow(&state_dir, &conn, &board, &data),
         Vec::<String>::new()
     );
-    assert!(KeptLines::read(&conn, "ABC-12").is_some());
+    assert!(KeptLines::read(&conn, "ABC-12").unwrap().is_some());
     assert_eq!(
         follow(&state_dir, &conn, &quiet(), &data),
         Vec::<String>::new()
@@ -284,7 +287,7 @@ fn a_story_with_an_open_pull_of_a_repo_not_read_this_round_is_not_drawn() {
             .lines;
         assert_eq!(said, Vec::<String>::new());
     }
-    assert!(KeptLines::read(&conn, "ABC-12").is_none());
+    assert!(KeptLines::read(&conn, "ABC-12").unwrap().is_none());
 }
 
 #[test]
@@ -306,7 +309,7 @@ fn a_busy_comment_lock_means_no_call_and_no_note() {
         follow(&state_dir, &conn, &quiet(), &data),
         Vec::<String>::new()
     );
-    assert!(KeptLines::read(&conn, "ABC-12").is_none());
+    assert!(KeptLines::read(&conn, "ABC-12").unwrap().is_none());
     drop(held);
 }
 
@@ -922,7 +925,9 @@ fn waiting_words(conn: &Db) {
 }
 
 fn words_wait(conn: &Db) -> bool {
-    !prw_jira::Words::kept(conn, &"ABC-12".parse().unwrap()).is_empty()
+    !prw_jira::Words::read(conn, &"ABC-12".parse().unwrap())
+        .unwrap()
+        .is_empty()
 }
 
 #[test]
@@ -1020,6 +1025,21 @@ fn words_owed_with_no_session_resume_once_then_name_you() {
     let (say, yours) = WordsWait::on_card(&conn, "ABC-12").unwrap();
     assert!(say.contains("ticket's chat") && yours, "{say}");
     assert_eq!(open_errors(&conn), Vec::<String>::new());
+}
+
+#[test]
+fn a_story_that_ends_while_its_lines_cannot_be_read_owes_its_words_at_the_next_check() {
+    let (state_dir, conn, data) = just_ended();
+    TestDb::hide_note(&conn, "story-lines", "ABC-12").unwrap();
+    let unread = followed(&state_dir, &conn, &quiet(), &data, T0 + 60);
+    assert_eq!(unread.resume, Vec::<String>::new());
+    TestDb::show_note(&conn, "story-lines", "ABC-12").unwrap();
+
+    let board = board_of(with_qa("No: not yet"));
+    assert_eq!(
+        followed(&state_dir, &conn, &board, &data, T0 + 120).resume,
+        ["ABC-12"]
+    );
 }
 
 fn session_state(conn: &Db, state: &str) {
@@ -1225,7 +1245,7 @@ fn uploading_waiting_for_qa_words_clears_qa_empty_and_the_wait_in_the_same_check
     );
     assert_eq!(said.resume, Vec::<String>::new());
     assert_eq!(WordsWait::on_card(&conn, "ABC-12"), None);
-    assert!(!KeptLines::read(&conn, "ABC-12").unwrap().qa_empty);
+    assert!(!KeptLines::read(&conn, "ABC-12").unwrap().unwrap().qa_empty);
 
     let (state_dir, mut conn, data) = just_ended();
     followed(
@@ -2245,7 +2265,7 @@ fn words_refused_as_they_were_given_are_sent_once_more_and_open_an_error() {
     let data = merged_story(&mut conn, "ABC-12", 7);
     let story = "ABC-12".parse().unwrap();
     waiting_words(&conn);
-    let words = prw_jira::Words::kept(&conn, &story);
+    let words = prw_jira::Words::read(&conn, &story).unwrap();
     keep::Keep::on(&conn)
         .note_del(super::KIND, "ABC-12 words")
         .unwrap();

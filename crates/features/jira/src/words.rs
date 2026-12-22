@@ -1,5 +1,5 @@
 use prw_core::jira::adf;
-use prw_core::log::{self, OrLog};
+use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::keep::{clear_note, put_note, Keep};
 use prw_store::store::{AsRx, Db, Tx};
@@ -101,12 +101,9 @@ impl Words {
         Self::mark_qa(conn, story, QA_NONE)
     }
 
-    pub fn qa_settled(conn: &Db, story: &TicketKey) -> bool {
-        Keep::on(conn)
-            .note_get(STORY_LINES, &Self::qa_key(story))
-            .ok()
-            .flatten()
-            .is_some_and(|one| one == QA_WRITTEN || one == QA_NONE)
+    pub fn qa_settled(conn: &Db, story: &TicketKey) -> Result<bool, Failure> {
+        let mark = Keep::on(conn).note_get(STORY_LINES, &Self::qa_key(story))?;
+        Ok(mark.is_some_and(|one| one == QA_WRITTEN || one == QA_NONE))
     }
 
     fn clear_qa_if(conn: &Db, story: &TicketKey, kind: Option<&str>) {
@@ -145,13 +142,6 @@ impl Words {
 
     pub fn read(conn: &Db, story: &TicketKey) -> Result<Words, Failure> {
         Self::kept_in(conn, &Self::key(story))
-    }
-
-    pub fn kept(conn: &Db, story: &TicketKey) -> Words {
-        Self::read(conn, story).unwrap_or_else(|why| {
-            log::action(&format!("{story}: its kept words cannot be read: {why}"));
-            Words::default()
-        })
     }
 
     pub fn is_empty(&self) -> bool {

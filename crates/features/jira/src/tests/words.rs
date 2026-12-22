@@ -85,13 +85,13 @@ fn words_given_while_others_wait_are_kept_and_only_the_sent_ones_are_dropped() {
     let one = Words::parse("#### Not changed\nThe tax stays.", None).unwrap();
     let two = Words::parse("#### Summary\nNew.", None).unwrap();
     one.keep(&conn, &story()).unwrap();
-    let sent = Words::kept(&conn, &story());
+    let sent = Words::read(&conn, &story()).unwrap();
     two.keep(&conn, &story()).unwrap();
-    assert_eq!(Words::kept(&conn, &story()).0.len(), 2);
+    assert_eq!(Words::read(&conn, &story()).unwrap().0.len(), 2);
     sent.forget(&conn, &story()).unwrap();
-    assert_eq!(Words::kept(&conn, &story()), two);
+    assert_eq!(Words::read(&conn, &story()).unwrap(), two);
     two.forget(&conn, &story()).unwrap();
-    assert!(Words::kept(&conn, &story()).is_empty());
+    assert!(Words::read(&conn, &story()).unwrap().is_empty());
     assert_eq!(
         Keep::on(&conn).notes(STORY_LINES).unwrap(),
         Vec::<(String, String)>::new()
@@ -121,15 +121,15 @@ fn forget_does_not_panic_when_the_note_was_swept_or_replaced() {
     let one = Words::parse("#### Not changed\nThe tax stays.", None).unwrap();
     let two = Words::parse("#### Summary\nNew.", None).unwrap();
     one.keep(&conn, &story()).unwrap();
-    let sent = Words::kept(&conn, &story());
+    let sent = Words::read(&conn, &story()).unwrap();
     Keep::on(&conn)
         .note_del(STORY_LINES, "ABC-12 words")
         .unwrap();
     sent.forget(&conn, &story()).unwrap();
-    assert!(Words::kept(&conn, &story()).is_empty());
+    assert!(Words::read(&conn, &story()).unwrap().is_empty());
     two.keep(&conn, &story()).unwrap();
     sent.forget(&conn, &story()).unwrap();
-    assert_eq!(Words::kept(&conn, &story()), two);
+    assert_eq!(Words::read(&conn, &story()).unwrap(), two);
 }
 
 #[test]
@@ -155,7 +155,7 @@ fn concurrent_keep_calls_across_connections_lose_no_words() {
         }
     });
     let conn = prw_store::store::open(&path).unwrap();
-    assert_eq!(Words::kept(&conn, &story()).0.len(), 50);
+    assert_eq!(Words::read(&conn, &story()).unwrap().0.len(), 50);
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -164,29 +164,29 @@ fn concurrent_keep_calls_across_connections_lose_no_words() {
 fn qa_marks_written_and_none_and_clears_by_kind() {
     let conn = memory();
     let story = story();
-    assert!(!Words::qa_settled(&conn, &story));
+    assert!(!Words::qa_settled(&conn, &story).unwrap());
 
     Words::mark_qa_written(&conn, &story).unwrap();
-    assert!(Words::qa_settled(&conn, &story));
+    assert!(Words::qa_settled(&conn, &story).unwrap());
     Words::clear_qa_none(&conn, &story);
     assert!(
-        Words::qa_settled(&conn, &story),
+        Words::qa_settled(&conn, &story).unwrap(),
         "clearing none leaves written"
     );
     Words::clear_qa_written(&conn, &story);
-    assert!(!Words::qa_settled(&conn, &story));
+    assert!(!Words::qa_settled(&conn, &story).unwrap());
 
     Words::mark_qa_none(&conn, &story).unwrap();
-    assert!(Words::qa_settled(&conn, &story));
+    assert!(Words::qa_settled(&conn, &story).unwrap());
     Words::clear_qa_written(&conn, &story);
     assert!(
-        Words::qa_settled(&conn, &story),
+        Words::qa_settled(&conn, &story).unwrap(),
         "clearing written leaves none"
     );
     Words::clear_qa_none(&conn, &story);
-    assert!(!Words::qa_settled(&conn, &story));
+    assert!(!Words::qa_settled(&conn, &story).unwrap());
 
     Words::mark_qa_none(&conn, &story).unwrap();
     Words::clear_qa(&conn, &story);
-    assert!(!Words::qa_settled(&conn, &story));
+    assert!(!Words::qa_settled(&conn, &story).unwrap());
 }

@@ -81,7 +81,10 @@ impl Auto<'_> {
         if !look.cfg.auto {
             return Self::off();
         }
-        let info = match look.local_state(None) {
+        let Some(kept) = Saved(state_dir).read_or_log() else {
+            return Self::answer("deferred", "the update's saved state cannot be read now");
+        };
+        let info = match look.local_state(&kept) {
             Ok(info) => info,
             Err(why) => return Self::failed(&why),
         };
@@ -89,7 +92,6 @@ impl Auto<'_> {
             return Self::answer("none", info["error"].as_str().unwrap_or("up to date"));
         }
         let release = info["newVersion"].as_str().unwrap_or_default().to_string();
-        let kept = Saved(state_dir).read();
         let retry_at = (kept["autoRetry"]["release"] == json!(release))
             .then(|| kept["autoRetry"]["at"].as_str().and_then(clock::parse))
             .flatten();
@@ -173,7 +175,10 @@ impl Auto<'_> {
         if power.is_off() || std::env::var("PRW_UPDATE_TICK").is_ok_and(|on| on == "off") {
             return false;
         }
-        let (look, kept, now) = (self.look(), Saved(state_dir).read(), clock::now());
+        let Some(kept) = Saved(state_dir).read_or_log() else {
+            return false;
+        };
+        let (look, now) = (self.look(), clock::now());
         let cfg = &look.cfg;
         let checked = kept["checkedAt"].as_str().and_then(clock::parse);
         if time::due(cfg.interval, checked, !kept["error"].is_null(), now) {

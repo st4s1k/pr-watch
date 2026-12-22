@@ -1,11 +1,13 @@
 use prw_core::log;
 use prw_errors::Record;
 use prw_store::store;
+use prw_store::testhelp::TestDb;
 use prw_types::clock;
 use serde_json::json;
 
 use super::Auto;
 use crate::releases::Edition;
+use crate::saved::Saved;
 use crate::swapops::{Exchange, RealSwapOps, SwapOps, REAL_OPS};
 use crate::system::System;
 use crate::world::World;
@@ -51,6 +53,40 @@ fn an_installed_update_is_told_once_and_not_tried_again() {
         .iter()
         .filter(|line| line.contains("auto-update v1.0.0 -> v1.1.0"));
     assert_eq!(installed.count(), 1, "{lines:?}");
+}
+
+#[test]
+fn a_release_already_tried_is_not_tried_or_told_again_after_a_moment_without_the_saved_state() {
+    let mut world = World::new("auto-unread");
+    world.config(r#"{"auto_update": true}"#);
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    world.git.expect_merge_ff().times(0);
+    world.notifier.expect_send().times(0);
+    Saved(&world.state_dir).write(&json!({"autoTried": "v1.1.0", "notified": "v1.1.0"}));
+    let auto = Auto {
+        apply: Apply {
+            state_dir: &world.state_dir,
+            how: How::Auto,
+            here: &here,
+            git: Some(&world.git),
+            feed: Some(&world.feed),
+            programs: &world.programs,
+            notifier: &world.notifier,
+            system: System::Mac,
+            ops: &REAL_OPS,
+        },
+    };
+
+    let conn = store::open(&world.state_dir.db()).unwrap();
+    TestDb::hide_serve(&conn, "update").unwrap();
+    let unread = auto.run();
+    auto.look().check(false);
+    TestDb::show_serve(&conn, "update").unwrap();
+    let after = auto.run();
+
+    assert_eq!(unread["action"], "deferred", "{unread}");
+    assert_eq!(after["message"], "already tried v1.1.0", "{after}");
 }
 
 fn installed_with(name: &str, config: &str, sends: usize) {

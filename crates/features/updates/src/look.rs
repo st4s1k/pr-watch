@@ -69,6 +69,11 @@ pub fn cut(why: &impl Display) -> String {
     why.to_string().chars().take(240).collect()
 }
 
+pub struct Checked {
+    pub info: Value,
+    pub kept: bool,
+}
+
 pub struct Look<'a> {
     pub state_dir: &'a StateDir,
     pub cfg: Cfg,
@@ -238,9 +243,7 @@ impl<'a> Look<'a> {
         )
     }
 
-    pub fn local_state(&self, found: Option<&Value>) -> Result<Value, Error> {
-        let kept = Saved(self.state_dir).read();
-        let marks = found.unwrap_or(&kept);
+    pub fn local_state(&self, marks: &Value) -> Result<Value, Error> {
         match (&self.here.app, self.git) {
             (Some(_), _) => Ok(self.app_state(marks)),
             (None, Some(git)) => self.checkout_state(git, marks),
@@ -248,24 +251,31 @@ impl<'a> Look<'a> {
         }
     }
 
-    pub fn check(&self, seen: bool) -> Value {
-        let previous = Saved(self.state_dir).read();
-        let outcome: Result<Value, Error> = (|| {
-            let found = self.fetch()?;
-            let mut info = self.local_state(Some(&found))?;
-            info.as_object_mut()
-                .into_iter()
-                .for_each(|map| map.extend(found.as_object().cloned().unwrap_or_default()));
-            Ok(info)
-        })();
-        let (mut info, failure) = match outcome {
+    fn found(&self) -> Result<Value, Error> {
+        let found = self.fetch()?;
+        let mut info = self.local_state(&found)?;
+        info.as_object_mut()
+            .into_iter()
+            .for_each(|map| map.extend(found.as_object().cloned().unwrap_or_default()));
+        Ok(info)
+    }
+
+    pub fn check(&self, seen: bool) -> Checked {
+        let previous = Saved(self.state_dir).read_or_log();
+        let (mut info, failure) = match self.found() {
             Ok(info) => (info, None),
-            Err(why) => (previous.clone(), Some(why.to_string())),
+            Err(why) => (
+                previous.clone().unwrap_or_else(|| json!({})),
+                Some(why.to_string()),
+            ),
         };
         if let Some(why) = &failure {
             info["error"] = json!(cut(why));
         }
         info["checkedAt"] = json!(clock::stamp(clock::now()));
+        let Some(previous) = previous else {
+            return Checked { info, kept: false };
+        };
         for key in KEEP {
             if info[key].is_null() && !previous[key].is_null() {
                 info[key] = previous[key].clone();
@@ -281,7 +291,7 @@ impl<'a> Look<'a> {
         }
         Saved(self.state_dir).write(&info);
         self.report(&info, &previous, failure.as_deref());
-        info
+        Checked { info, kept: true }
     }
 
     pub fn has_release_list(info: &Value) -> bool {
@@ -304,7 +314,11 @@ impl<'a> Look<'a> {
     }
 
     pub fn status(&self) -> Value {
-        Self::shown(self.state_dir, &self.cfg, self.local_state(None))
+        Self::shown(
+            self.state_dir,
+            &self.cfg,
+            self.local_state(&Saved(self.state_dir).read()),
+        )
     }
 
     pub fn shown(state_dir: &StateDir, cfg: &Cfg, local: Result<Value, Error>) -> Value {
@@ -344,7 +358,7 @@ impl<'a> Look<'a> {
     }
 
     pub fn look_now_typed(&self) -> UpdateCheckAnswer {
-        let info = self.check(true);
+        let info = self.check(true).info;
         let (cfg, release) = (&self.cfg, info["newVersion"].as_str().map(String::from));
         let behind = info["behind"].as_u64().unwrap_or(0) > 0;
         let ok = info["error"].is_null();

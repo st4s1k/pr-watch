@@ -1,7 +1,10 @@
 use mockall::predicate::eq;
 use prw_core::git::Files;
 use prw_core::here::Here;
+use prw_core::log;
 use prw_core::HostError;
+use prw_store::store;
+use prw_store::testhelp::TestDb;
 use prw_types::reposlug::RepoSlug;
 use serde_json::json;
 
@@ -114,7 +117,9 @@ fn a_checkout_behind_its_newest_tag_counts_and_lists_the_titles() {
     let here = world.checkout();
     world.one_release_behind(&[]);
 
-    let info = look(&world, &here).local_state(None).expect("a state");
+    let info = look(&world, &here)
+        .local_state(&json!({}))
+        .expect("a state");
 
     assert_eq!(info["version"], "v1.0.0");
     assert_eq!(info["newVersion"], "v1.1.0");
@@ -140,7 +145,9 @@ fn a_tracked_change_outside_skills_and_memory_notes_is_dirty() {
         });
     world.one_release_behind(&[]);
 
-    let info = look(&world, &here).local_state(None).expect("a state");
+    let info = look(&world, &here)
+        .local_state(&json!({}))
+        .expect("a state");
 
     assert_eq!(info["dirty"], json!(["file.txt"]));
 }
@@ -160,7 +167,9 @@ fn the_newest_release_comes_from_the_branch_the_setting_names() {
         });
         world.one_release_behind(&[]);
 
-        let info = look(&world, &here).local_state(None).expect("a state");
+        let info = look(&world, &here)
+            .local_state(&json!({}))
+            .expect("a state");
 
         assert_eq!(info["newVersion"], newest, "{setting}");
     }
@@ -247,7 +256,7 @@ fn a_good_look_keeps_the_quick_looks_saved_mark() {
     world.feed.expect_list().returning(|_, _| Ok(releases()));
     Saved(&world.state_dir).remember(json!({"etag": "W/\"abc\""}));
 
-    let info = look(&world, &here).check(false);
+    let info = look(&world, &here).check(false).info;
 
     assert!(info["error"].is_null(), "{info}");
     assert_eq!(Saved(&world.state_dir).read()["etag"], "W/\"abc\"");
@@ -263,7 +272,7 @@ fn a_failed_look_keeps_the_quick_looks_saved_mark() {
         .returning(|_, _| Err(HostError::NoProgram));
     Saved(&world.state_dir).remember(json!({"etag": "W/\"abc\"", "releases": []}));
 
-    let info = look(&world, &here).check(false);
+    let info = look(&world, &here).check(false).info;
 
     assert!(!info["error"].is_null(), "{info}");
     assert_eq!(Saved(&world.state_dir).read()["etag"], "W/\"abc\"");
@@ -281,7 +290,7 @@ fn a_checkouts_good_look_keeps_the_quick_looks_saved_mark() {
         world.one_release_behind(&[]);
         Saved(&world.state_dir).remember(json!({"etag": "W/\"abc\""}));
 
-        let info = look(&world, &here).check(false);
+        let info = look(&world, &here).check(false).info;
 
         assert!(info["error"].is_null(), "{info}");
         assert_eq!(Saved(&world.state_dir).read()["etag"], "W/\"abc\"");
@@ -295,7 +304,7 @@ fn a_checkouts_look_whose_release_list_read_fails_drops_the_saved_mark() {
     world.one_release_behind(&[]);
     Saved(&world.state_dir).remember(json!({"etag": "W/\"abc\""}));
 
-    let info = look(&world, &here).check(false);
+    let info = look(&world, &here).check(false).info;
 
     assert!(info["error"].is_null(), "{info}");
     assert!(
@@ -303,4 +312,27 @@ fn a_checkouts_look_whose_release_list_read_fails_drops_the_saved_mark() {
         "{}",
         Saved(&world.state_dir).read()
     );
+}
+
+#[test]
+fn a_look_while_the_saved_state_cannot_be_read_answers_what_it_found_and_writes_nothing() {
+    let mut world = World::new("look-unread");
+    let here = world.app("github.com/acme/pr-watch");
+    world.feed.expect_list().returning(|_, _| Ok(releases()));
+    let before = json!({"autoTried": "v1.1.0", "notified": "v1.1.0",
+        "installing": {"version": "v1.1.0"}, "error": "no answer"});
+    Saved(&world.state_dir).write(&before);
+    prw_errors::Report::new("updates", "warning", "Update check failed").send(&world.state_dir);
+
+    let conn = store::open(&world.state_dir.db()).unwrap();
+    TestDb::hide_serve(&conn, "update").unwrap();
+    let (checked, lines) = log::captured(|| look(&world, &here).check(true));
+    TestDb::show_serve(&conn, "update").unwrap();
+
+    assert_eq!(checked.info["newVersion"], "v1.1.0", "{}", checked.info);
+    assert!(!checked.kept, "the quick look asks again");
+    assert_eq!(Saved(&world.state_dir).read(), before);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    let open = prw_errors::Record::list(&conn, false).unwrap();
+    assert_eq!(open.len(), 1, "the failed look is still in Errors");
 }

@@ -1,6 +1,7 @@
 use prw_core::log::OrLog;
 use prw_store::keep;
 use prw_store::store::Db;
+use prw_types::failure::Failure;
 use serde::{Deserialize, Serialize};
 
 use crate::rules::storyfacts::StoryFacts;
@@ -39,17 +40,17 @@ fn count_read() {
 }
 
 impl KeptLines {
-    pub(crate) fn read(conn: &Db, story: &str) -> Option<KeptLines> {
+    pub(crate) fn read(conn: &Db, story: &str) -> Result<Option<KeptLines>, Failure> {
         #[cfg(test)]
         count_read();
-        let text = keep::Keep::on(conn).note_get(KIND, story).ok().flatten()?;
-        Self::parse(&text)
+        let text = keep::Keep::on(conn).note_get(KIND, story)?;
+        Ok(text.as_deref().and_then(Self::parse))
     }
 
-    pub(crate) fn notes(conn: &Db) -> Vec<(String, String)> {
+    pub(crate) fn notes(conn: &Db) -> Result<Vec<(String, String)>, Failure> {
         #[cfg(test)]
         count_read();
-        keep::Keep::on(conn).notes(KIND).unwrap_or_default()
+        keep::Keep::on(conn).notes(KIND)
     }
 
     pub(crate) fn parse(text: &str) -> Option<KeptLines> {

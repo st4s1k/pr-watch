@@ -2,6 +2,7 @@ use prw_core::session::Kind;
 use prw_core::state::table_of;
 use prw_store::registry::Registry;
 use prw_store::store;
+use prw_store::testhelp::TestDb;
 use serde_json::{json, Value};
 
 use super::*;
@@ -122,21 +123,42 @@ fn a_story_that_ends_with_a_no_code_part_resumes_the_session_that_built_a_pr() {
 
 #[test]
 fn a_story_owing_for_qa_resumes_nothing_beside_a_session_that_cannot_be_read() {
+    let (dir, conn) = world("unread");
+    let wait = WordsWait {
+        state_dir: &dir,
+        now: 10,
+        limit: 100,
+    };
+    built_story("ABC-12", "ABC-13").put(&conn, "ABC-12");
+    assert_eq!(
+        wait.decide(&conn, "ABC-12", true, true).unwrap().0,
+        Owes::Resume
+    );
+
+    crate::runparts::keep_unread_session(&conn, "ABC-13-unread", "ABC-13");
+    assert_eq!(
+        wait.decide(&conn, "ABC-12", true, true).unwrap().0,
+        Owes::Session
+    );
+}
+
+const NOW: i64 = 1_000_000;
+
+fn built_story(key: &str, part: &str) -> KeptLines {
     use crate::rules::part::Part;
     use crate::rules::pull::Pull;
 
-    let (dir, conn) = world("unread");
-    let kept = KeptLines {
+    KeptLines {
         facts: StoryFacts {
-            key: "ABC-12".into(),
+            key: key.into(),
             parts: vec![Part {
-                key: "ABC-13".into(),
+                key: part.into(),
                 mine: true,
                 over: true,
                 ..Part::default()
             }],
             pulls: vec![Pull {
-                ticket: "ABC-13".into(),
+                ticket: part.into(),
                 mine: true,
                 ..Pull::default()
             }],
@@ -144,15 +166,65 @@ fn a_story_owing_for_qa_resumes_nothing_beside_a_session_that_cannot_be_read() {
         },
         qa_empty: true,
         ..KeptLines::default()
-    };
-    let wait = WordsWait {
-        state_dir: &dir,
-        now: 10,
-        limit: 100,
-    };
-    kept.put(&conn, "ABC-12");
-    assert_eq!(wait.decide(&conn, "ABC-12", true, true).0, Owes::Resume);
+    }
+}
 
-    crate::runparts::keep_unread_session(&conn, "ABC-13-unread", "ABC-13");
-    assert_eq!(wait.decide(&conn, "ABC-12", true, true).0, Owes::Session);
+fn check(dir: &StateDir, conn: &Db, stories: &[&str], ended: &[&str]) -> Vec<String> {
+    let named = |keys: &[&str]| keys.iter().map(ToString::to_string).collect::<Vec<_>>();
+    let mut followed = Followed::default();
+    WordsWait {
+        state_dir: dir,
+        now: NOW,
+        limit: 100,
+    }
+    .follow(conn, &named(stories), &named(ended), true, &mut followed);
+    followed.resume
+}
+
+fn open_errors(conn: &Db) -> Vec<String> {
+    let records = Record::list(conn, false).unwrap();
+    records.into_iter().map(|record| record.source).collect()
+}
+
+#[test]
+fn a_text_still_owed_stays_owed_with_its_error_when_a_note_cannot_be_read_for_a_moment() {
+    for (name, hidden) in [("owed-hidden", "ABC-12 owed"), ("lines-hidden", "ABC-12")] {
+        let (dir, conn) = world(name);
+        built_story("ABC-12", "ABC-13").put(&conn, "ABC-12");
+        owing(&conn, true, false);
+        check(&dir, &conn, &["ABC-12"], &[]);
+        assert_eq!(open_errors(&conn), ["story-words:ABC-12"], "{hidden}");
+        let owed = Keep::on(&conn).note_get(KIND, "ABC-12 owed").unwrap();
+        assert!(owed.is_some(), "{hidden}");
+
+        TestDb::hide_note(&conn, KIND, hidden).unwrap();
+        check(&dir, &conn, &["ABC-12"], &["ABC-12"]);
+        TestDb::show_note(&conn, KIND, hidden).unwrap();
+
+        assert_eq!(
+            Keep::on(&conn).note_get(KIND, "ABC-12 owed").unwrap(),
+            owed,
+            "{hidden}"
+        );
+        assert_eq!(open_errors(&conn), ["story-words:ABC-12"], "{hidden}");
+    }
+}
+
+#[test]
+fn no_session_writes_a_text_again_that_is_there_but_cannot_be_read_for_a_moment() {
+    let given = json!([{"heading": "For QA", "nodes": []}]).to_string();
+    for (name, hidden, text) in [
+        ("qa-hidden", "ABC-12 qa", "written"),
+        ("words-hidden", "ABC-12 words", given.as_str()),
+    ] {
+        let (dir, conn) = world(name);
+        for (story, part) in [("ABC-12", "ABC-13"), ("ABC-20", "ABC-21")] {
+            built_story(story, part).put(&conn, story);
+        }
+        Keep::on(&conn).note_put(KIND, hidden, text).unwrap();
+
+        TestDb::hide_note(&conn, KIND, hidden).unwrap();
+        let both = ["ABC-12", "ABC-20"];
+        assert_eq!(check(&dir, &conn, &both, &both), ["ABC-20"], "{hidden}");
+    }
 }

@@ -157,7 +157,13 @@ impl StoryDrawing<'_> {
         .of(&FirstComment::nodes())
     }
 
-    fn missing(&self, conn: &Db, rows: &StoryRows, story: &str) -> Seen {
+    fn missing(
+        &self,
+        conn: &Db,
+        rows: &StoryRows,
+        story: &str,
+        before: Option<&StoryFacts>,
+    ) -> Seen {
         let shelf = prw_pr::pictureshelf::PictureShelf::new();
         let prs = Pr::by_ticket_as_on(conn, &shelf, true);
         let facts = FactsOf {
@@ -170,8 +176,6 @@ impl StoryDrawing<'_> {
             named: &[],
         }
         .story(story);
-        let kept = KeptLines::read(conn, story);
-        let before = kept.as_ref().map(|one| &one.facts);
         match facts.and_then(|facts| self.first(conn, &shelf, rows, &facts, before)) {
             Some(nodes) => Seen::Changed(Outline::of(&[]).changes(&Outline::of(&nodes))),
             None => Seen::Skipped("no status comment of yours".into()),
@@ -189,11 +193,16 @@ impl StoryDrawing<'_> {
             Ok(comments) => comments,
             Err(fail) => return Seen::Skipped(format!("its comments were not read: {fail}")),
         };
+        let kept = match KeptLines::read(conn, story) {
+            Ok(kept) => kept,
+            Err(why) => return Seen::Skipped(format!("its kept lines cannot be read: {why}")),
+        };
+        let before = kept.as_ref().map(|one| &one.facts);
         let me = rows.data["meId"].as_str().unwrap_or_default();
         let owned = OwnComments::of(conn, me);
         let Some(comment) = owned.status(&comments) else {
             return if owned.nobodys(&comments) {
-                self.missing(conn, rows, story)
+                self.missing(conn, rows, story, before)
             } else {
                 Seen::Skipped("no status comment of yours".into())
             };
@@ -202,8 +211,6 @@ impl StoryDrawing<'_> {
             .as_array()
             .cloned()
             .unwrap_or_default();
-        let kept = KeptLines::read(conn, story);
-        let before = kept.as_ref().map(|one| &one.facts);
         let shelf = prw_pr::pictureshelf::PictureShelf::new();
         let prs = Pr::by_ticket_as_on(conn, &shelf, true);
         let facts = FactsOf {

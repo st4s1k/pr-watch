@@ -10,7 +10,7 @@ use prw_types::{clock, uncounted};
 use serde_json::json;
 
 use crate::appswap::AppSwap;
-use crate::look::Look;
+use crate::look::{Checked, Look};
 use crate::saved::Saved;
 use crate::time;
 
@@ -95,8 +95,9 @@ impl Quick<'_> {
         let Asked::Changed(etag) = Asked::of(self.feed, &host, &repo, kept.as_deref()) else {
             return false;
         };
-        let info = Look::of(self.state_dir, self.here, self.git, self.feed).check(false);
-        if info["error"].is_null() && Look::has_release_list(&info) {
+        let Checked { info, kept } =
+            Look::of(self.state_dir, self.here, self.git, self.feed).check(false);
+        if kept && info["error"].is_null() && Look::has_release_list(&info) {
             Saved(self.state_dir).remember(json!({ ETAG: etag }));
         }
         true

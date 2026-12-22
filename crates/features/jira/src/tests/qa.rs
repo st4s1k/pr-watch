@@ -48,7 +48,7 @@ fn the_qa_note_replaces_only_the_for_qa_part() {
     }
     .write(adf::to_adf("Open the page.\n"))
     .unwrap();
-    assert!(!crate::words::Words::qa_settled(&conn, &story));
+    assert!(!crate::words::Words::qa_settled(&conn, &story).unwrap());
 
     let mut board = board();
     let sent = doc(&[
@@ -71,7 +71,7 @@ fn the_qa_note_replaces_only_the_for_qa_part() {
     }
     .write(adf::to_adf("Open the page.\n"))
     .unwrap();
-    assert!(crate::words::Words::qa_settled(&conn, &story));
+    assert!(crate::words::Words::qa_settled(&conn, &story).unwrap());
 
     let mut reset = board_with(vec![Comment::from_rest(
         &json!({"id": "77", "author": {"accountId": "me-id"}, "body": doc(&[
@@ -91,7 +91,7 @@ fn the_qa_note_replaces_only_the_for_qa_part() {
     }
     .write(adf::to_adf("No: not yet\n"))
     .unwrap();
-    assert!(!crate::words::Words::qa_settled(&conn, &story));
+    assert!(!crate::words::Words::qa_settled(&conn, &story).unwrap());
 }
 
 #[test]

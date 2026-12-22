@@ -1,4 +1,4 @@
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
 use prw_store::{keep, store};
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
@@ -11,6 +11,17 @@ pub(crate) struct Saved<'a>(pub &'a StateDir);
 impl Saved<'_> {
     pub(crate) fn read(&self) -> Value {
         Value::Object(self.kept().unwrap_or_default())
+    }
+
+    pub(crate) fn read_or_log(&self) -> Option<Value> {
+        self.kept()
+            .map(Value::Object)
+            .map_err(|why| {
+                log::action(&format!(
+                    "update status: it cannot be read, nothing is written or installed: {why}"
+                ));
+            })
+            .ok()
     }
 
     fn kept(&self) -> Result<Map<String, Value>, Failure> {

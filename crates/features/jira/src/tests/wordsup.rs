@@ -56,8 +56,8 @@ fn words_go_up_once_and_are_then_gone() {
         up.give(&story(), &words()).unwrap(),
         "status comment: https://j.test/browse/ABC-12?focusedCommentId=5"
     );
-    assert!(Words::kept(&conn, &story()).is_empty());
-    assert!(Words::qa_settled(&conn, &story()));
+    assert!(Words::read(&conn, &story()).unwrap().is_empty());
+    assert!(Words::qa_settled(&conn, &story()).unwrap());
     assert_eq!(up.try_put(&story(), "me-id").unwrap(), None);
 }
 
@@ -73,8 +73,8 @@ fn words_wait_while_no_comment_exists() {
     .give(&story(), &words())
     .unwrap();
     assert!(said.contains("the words wait"), "{said}");
-    assert_eq!(Words::kept(&conn, &story()), words());
-    assert!(!Words::qa_settled(&conn, &story()));
+    assert_eq!(Words::read(&conn, &story()).unwrap(), words());
+    assert!(!Words::qa_settled(&conn, &story()).unwrap());
 }
 
 #[test]
@@ -113,8 +113,8 @@ fn a_failed_put_keeps_the_words() {
         said.contains("the next check puts them in") && said.contains("Jira is down"),
         "{said}"
     );
-    assert_eq!(Words::kept(&conn, &story()), words());
-    assert!(!Words::qa_settled(&conn, &story()));
+    assert_eq!(Words::read(&conn, &story()).unwrap(), words());
+    assert!(!Words::qa_settled(&conn, &story()).unwrap());
 }
 
 #[test]
@@ -129,7 +129,7 @@ fn a_check_leaves_the_words_while_another_writer_has_the_turn() {
         state_dir: &state_dir,
     };
     assert_eq!(up.try_put(&story(), "me-id").unwrap(), None);
-    assert_eq!(Words::kept(&conn, &story()), words());
+    assert_eq!(Words::read(&conn, &story()).unwrap(), words());
 }
 
 fn answering(answers: Vec<Result<(), Fail>>) -> (MockTicketBoard, Arc<Mutex<Vec<String>>>) {
@@ -173,7 +173,7 @@ fn words_jira_refuses_are_answered_as_refused_and_stay_kept() {
         said,
         "Jira refused these words: HTTP 400: INVALID_INPUT. Give them again with other words: they are not sent again as they are"
     );
-    assert_eq!(Words::kept(&conn, &story()), words());
+    assert_eq!(Words::read(&conn, &story()).unwrap(), words());
 }
 
 #[test]
@@ -243,7 +243,7 @@ fn words_that_only_wait_are_kept_together_with_the_next_ones() {
     up.give(&story(), &words()).unwrap();
     let said = up.give(&story(), &summary()).unwrap();
     assert!(!said.contains("take the place"), "{said}");
-    let kept = format!("{:?}", Words::kept(&conn, &story()));
+    let kept = format!("{:?}", Words::read(&conn, &story()).unwrap());
     assert!(
         kept.contains("Yes: open the cart.") && kept.contains("The cart opens."),
         "{kept}"

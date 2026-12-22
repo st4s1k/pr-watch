@@ -12,6 +12,7 @@ use prw_store::door::Call;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store;
+use prw_store::testhelp::TestDb;
 use serde_json::json;
 
 use super::*;
@@ -278,6 +279,8 @@ fn a_session_resumed_for_the_qa_note_stays_until_its_time_is_up() {
     };
     owe(&conn, false);
     assert_eq!(run(&mut conn, 0), 0, "it writes the note");
+    TestDb::hide_note(&conn, "story-lines", "PRJ-9 owed").unwrap();
+    assert_eq!(run(&mut conn, 0), 0, "nobody knows who writes");
     owe(&conn, true);
     assert_eq!(run(&mut conn, 1), 1, "its time is up");
     drop(conn);

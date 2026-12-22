@@ -413,7 +413,9 @@ impl Ending {
     }
 
     fn kept(&self) -> bool {
-        !prw_jira::Words::kept(&self.conn, &"ABC-12".parse().unwrap()).is_empty()
+        !prw_jira::Words::read(&self.conn, &"ABC-12".parse().unwrap())
+            .unwrap()
+            .is_empty()
     }
 
     fn done(
@@ -532,10 +534,7 @@ fn step_done_with_words_puts_for_qa_up_and_moves() {
     );
     assert_eq!(world.state(), "moving_jira");
     assert!(!world.kept());
-    assert!(prw_jira::Words::qa_settled(
-        &world.conn,
-        &"ABC-12".parse().unwrap()
-    ));
+    assert!(prw_jira::Words::qa_settled(&world.conn, &"ABC-12".parse().unwrap()).unwrap());
 }
 
 #[test]
@@ -547,10 +546,7 @@ fn step_done_with_none_writes_nothing() {
     );
     assert_eq!(world.state(), "moving_jira");
     assert!(!world.kept());
-    assert!(prw_jira::Words::qa_settled(
-        &world.conn,
-        &"ABC-12".parse().unwrap()
-    ));
+    assert!(prw_jira::Words::qa_settled(&world.conn, &"ABC-12".parse().unwrap()).unwrap());
 
     let mut early = Ending::at("none-early");
     early.read(&[
@@ -562,10 +558,7 @@ fn step_done_with_none_writes_nothing() {
         early.done(&noted("No: not yet", 0), Some("none")).unwrap(),
         "ABC-12: step done"
     );
-    assert!(!prw_jira::Words::qa_settled(
-        &early.conn,
-        &"ABC-12".parse().unwrap()
-    ));
+    assert!(!prw_jira::Words::qa_settled(&early.conn, &"ABC-12".parse().unwrap()).unwrap());
 }
 
 #[test]

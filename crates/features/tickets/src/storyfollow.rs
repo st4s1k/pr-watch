@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
 use prw_core::ticketboard::TicketBoard;
 use prw_errors::{Record, Report};
 use prw_jira::{Cause, Drawn, RefusedAt, RefusedGiven, StatusEdit, Unwritten, Words, WordsUp};
@@ -215,7 +215,10 @@ impl StoryFollow<'_> {
             rows.indexed()
         };
         let finishes = Ticket::finishes(self.state_dir);
-        let (mut kept, mut refused) = Self::sweep(conn, &rows, &stories, finishes);
+        let swept = Self::sweep_or_log(conn, &rows, &stories, finishes);
+        let Some((mut kept, mut refused)) = swept else {
+            return Followed::default();
+        };
         let drawn = if finishes { stories } else { Vec::new() };
         let mut ended: Vec<String> = drawn
             .iter()
@@ -429,16 +432,31 @@ impl StoryFollow<'_> {
         }
     }
 
+    fn sweep_or_log(
+        conn: &Db,
+        rows: &StoryRows,
+        stories: &[String],
+        finishes: bool,
+    ) -> Option<(HashMap<String, KeptLines>, RefusedWords)> {
+        Self::sweep(conn, rows, stories, finishes)
+            .map_err(|why| {
+                log::action(&format!(
+                    "stories: left as they are at this check, their notes cannot be read: {why}"
+                ));
+            })
+            .ok()
+    }
+
     fn sweep(
         conn: &Db,
         rows: &StoryRows,
         stories: &[String],
         finishes: bool,
-    ) -> (HashMap<String, KeptLines>, RefusedWords) {
+    ) -> Result<(HashMap<String, KeptLines>, RefusedWords), Failure> {
         let notes = keep::Keep::on(conn);
         let mut kept = HashMap::new();
         let mut refused = RefusedWords::default();
-        for (key, text) in KeptLines::notes(conn) {
+        for (key, text) in KeptLines::notes(conn)? {
             let story = key.split(' ').next().unwrap_or_default();
             let open =
                 stories.iter().any(|one| one == story) && StoryDrawing::skip(rows, story).is_none();
@@ -453,7 +471,7 @@ impl StoryFollow<'_> {
                 refused.take_in(&key, &text);
             }
         }
-        (kept, refused)
+        Ok((kept, refused))
     }
 }
 

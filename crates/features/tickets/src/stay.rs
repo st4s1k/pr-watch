@@ -44,7 +44,15 @@ impl Stay<'_> {
             Settings::of(state_dir).stay_open_minutes(),
         );
         let all = Pr::by_ticket_on(conn, shelf);
-        let held = WordsWait::held(conn);
+        let held = match WordsWait::held(conn) {
+            Ok(held) => held,
+            Err(why) => {
+                log::action(&format!(
+                    "tickets: no session ended after its merge, who still writes cannot be read: {why}"
+                ));
+                return Vec::new();
+            }
+        };
         let mut lines = Vec::new();
         for (key, ticket) in Ticket::with_steps(conn, rows) {
             let ended = all

@@ -3,7 +3,7 @@ use super::clock::Clock;
 use super::git::Git;
 use super::notes::Notes;
 use super::partsubject::PartSubject;
-use super::queue::LandQueue;
+use super::queue::{LandQueue, PartWords};
 use super::rebase::LandRebase;
 use super::run::LandRun;
 use super::taken::Taken;
@@ -14,6 +14,7 @@ use crate::program::Program;
 use crate::queue::pairs::Pairs;
 use crate::queue::ran::Ran;
 use crate::queue::text::slug_of;
+use crate::reader::parts::Parts;
 use crate::session::cmd::SessionCmd;
 use crate::session::{End, Opts};
 use crate::ship::cargo::{Cargo, Checks};
@@ -31,8 +32,9 @@ use crate::ship::release::ShipRelease as _;
 use crate::ship::train::{MergeTrain, TrainCar, TrainResult};
 use crate::ship::trainworld::TrainReal;
 use crate::ship::world::CLEAN_IGNORED;
-use crate::ship::world::{Real as Ship, LOCK as SHIP_LOCK};
+use crate::ship::world::{Real as Ship, RefusedPart, LOCK as SHIP_LOCK};
 use crate::ship::{ShipJoins as _, MAIN};
+use crate::Error;
 use std::cell::RefCell;
 use std::fs;
 use std::io::Write;
@@ -250,19 +252,22 @@ impl Real {
         files
     }
 
-    fn in_queue(&self, item: &str, words: &dyn Fn(&str) -> Vec<String>) -> bool {
-        let Some(name) = self.ship.borrow().q.exact("tools", item).into_iter().next() else {
+    fn queued_name(&self, item: &str) -> Option<String> {
+        let name = self.ship.borrow().q.exact("tools", item).into_iter().next();
+        if name.is_none() {
             self.say(&format!("  no file for \"{item}\" in the queue folder"));
+        }
+        name
+    }
+
+    fn leaves_queue(&self, how: &str, item: &str, note: &str) -> bool {
+        let Some(name) = self.queued_name(item) else {
             return false;
         };
-        let went = QueueBy::as_runner(|| queuedir::run_on(&self.ship.borrow().q, &words(&name)));
-        match went {
-            Ok(_) => true,
-            Err(refused) => {
-                self.say(&format!("  {refused}"));
-                false
-            }
-        }
+        let ship = self.ship.borrow();
+        let words = [how, "tools", &name, note].map(String::from);
+        let went = QueueBy::as_runner(|| queuedir::run_on(&ship.q, &words));
+        ship.left_queue("tools", item, &went)
     }
 
     fn flaky(&self, parts: &mut Vec<String>) {
@@ -430,16 +435,38 @@ impl LandQueue for Real {
     }
 
     fn queue_done(&self, item: &str, sha: &str) -> bool {
-        self.in_queue(item, &|name| {
-            ["done", "tools", name, sha].map(String::from).to_vec()
-        })
+        self.leaves_queue("done", item, sha)
     }
 
-    fn queue_part(&self, item: &str, file: &str, sha: &str) -> bool {
-        self.in_queue(item, &|name| {
-            ["replace", "tools", name, file, sha]
-                .map(String::from)
-                .to_vec()
+    fn queue_part(&self, item: &str, file: &str, sha: &str) -> PartWords {
+        let Some(name) = self.queued_name(item) else {
+            return PartWords::NotTaken;
+        };
+        let n = Parts::hand(&self.item_text(item));
+        let ship = self.ship.borrow();
+        let words = ["replace", "tools", &name, file, sha].map(String::from);
+        QueueBy::as_runner(|| {
+            let Err(refused) = queuedir::run_on(&ship.q, &words) else {
+                return PartWords::In;
+            };
+            ship.say(&format!("  {refused}"));
+            let Error::Refused(why) = &refused else {
+                return PartWords::In;
+            };
+            let parked = ship.park_refused_part(&RefusedPart {
+                folder: "tools",
+                name: &name,
+                title: item,
+                file: Path::new(file),
+                n,
+                why,
+                sha,
+            });
+            if parked {
+                PartWords::Parked
+            } else {
+                PartWords::NotTaken
+            }
         })
     }
 
@@ -468,9 +495,7 @@ impl LandQueue for Real {
     }
 
     fn queue_parked(&self, item: &str, why: &str) -> bool {
-        self.in_queue(item, &|name| {
-            ["park", "tools", name, why].map(String::from).to_vec()
-        })
+        self.leaves_queue("park", item, why)
     }
 
     fn keep_parked(&self, item: &str, branch: &str) {

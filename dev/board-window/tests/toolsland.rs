@@ -6,7 +6,7 @@ use prw_dev::toolsland::checkfailed::CheckFailed;
 use prw_dev::toolsland::checkparts::CheckParts;
 use prw_dev::toolsland::clock::Clock;
 use prw_dev::toolsland::git::Git;
-use prw_dev::toolsland::queue::LandQueue;
+use prw_dev::toolsland::queue::{LandQueue, PartWords};
 use prw_dev::toolsland::rebase::LandRebase;
 use prw_dev::toolsland::run::LandRun;
 use prw_dev::toolsland::taken::Taken;
@@ -317,10 +317,14 @@ impl LandQueue for Roles {
         w.step(format!("queue done {item} {sha}"));
         w.queue.saves
     }
-    fn queue_part(&self, item: &str, file: &str, sha: &str) -> bool {
+    fn queue_part(&self, item: &str, file: &str, sha: &str) -> PartWords {
         let mut w = self.borrow_mut();
         w.step(format!("queue part {item} {file} {sha}"));
-        w.queue.saves
+        if w.queue.saves {
+            PartWords::In
+        } else {
+            PartWords::NotTaken
+        }
     }
     fn queue_parked(&self, item: &str, why: &str) -> bool {
         let mut w = self.borrow_mut();

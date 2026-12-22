@@ -1098,17 +1098,12 @@ fn real_train_marks_multi_car_shipped_updates_all_lane_marks_and_preserves_faile
     assert!(ship.flight("bugs").unwrap().pushed);
     assert_eq!(ship.flight("bugs").unwrap().sha, pushed);
 
-    let hook = w.origin.join("hooks/pre-receive");
-    fs::write(
-        &hook,
-        "#!/bin/sh\nwhile read old new ref; do\n  if git diff-tree --no-commit-id --name-only -r \"$new\" | grep -q \"done/bugs/\"; then\n    exit 1\n  fi\ndone\n",
-    )
-    .unwrap();
-    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+    queueworld::put(&w.q, "done", "bugs", "b1", "Bug item.", json!({}), true);
 
     train.mark_shipped(&stacked, &pushed);
     assert!(ship.flight("app").is_none());
     let bugs_flight = ship.flight("bugs").expect("failed queue_done keeps flight");
+    assert_eq!(queueworld::files(&w.q, "bugs"), ["b1.json"]);
     assert!(bugs_flight.pushed);
     assert_eq!(bugs_flight.sha, pushed);
     assert_eq!(bugs_flight.titles, ["Bug item."]);

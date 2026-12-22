@@ -2,7 +2,7 @@ use super::text::slug_of;
 use crate::cmds::devhome::DevHome;
 use crate::reader::parts::Parts;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub struct PartFiles {
     items: PathBuf,
@@ -11,7 +11,7 @@ pub struct PartFiles {
 }
 
 impl PartFiles {
-    pub fn new(tools: &std::path::Path, folder: &str, title: &str) -> PartFiles {
+    pub fn new(tools: &Path, folder: &str, title: &str) -> PartFiles {
         PartFiles {
             items: DevHome::of(tools).join("state/items"),
             folder: folder.to_string(),
@@ -47,8 +47,7 @@ impl PartFiles {
             .unwrap_or_default()
     }
 
-    pub fn set_aside(&self, n: u32) -> Option<PathBuf> {
-        let from = self.of(n)?;
+    pub fn set_aside(&self, n: u32, from: &Path) -> Option<PathBuf> {
         let to = self.items.join(format!("{}.part-{n}.refused", self.stem()));
         fs::rename(from, &to).ok()?;
         Some(to)

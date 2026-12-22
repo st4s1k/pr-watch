@@ -618,7 +618,7 @@ fn note_pushed_for_updates_flight_for_non_tip_car_and_keeps_failed_queue_done() 
     assert!(w.flights.is_empty(), "{:?}", w.flights);
 }
 
-fn a_queued_part_item(name: &str) -> queueworld::World {
+pub fn a_queued_part_item(name: &str) -> queueworld::World {
     let w = queueworld::ready(name);
     queueworld::put(
         &w.q,
@@ -638,7 +638,7 @@ fn a_queued_part_item(name: &str) -> queueworld::World {
     w
 }
 
-const REFUSED_PART: &str =
+pub const REFUSED_PART: &str =
     "**Big item.** *(S · bug)* Words.\nBuilt in 2 parts.\nPart 1 built.\nNeeds: item nosuch done\n";
 
 struct RefusedPart {
@@ -678,7 +678,7 @@ fn a_refused_part_in(name: &str, file: &str) -> (RefusedPart, std::path::PathBuf
     )
 }
 
-fn parked_why(w: &Real) -> String {
+pub fn parked_why(w: &Real) -> String {
     w.q.pairs
         .read("parked/tools/big.json")
         .unwrap()
@@ -870,4 +870,35 @@ fn a_part_whose_words_are_in_but_not_pushed_uses_its_file_once() {
         "the words are in the item: the part text is used once"
     );
     assert_eq!(queueworld::files(&w.q, "tools"), ["big.json"]);
+}
+
+#[test]
+fn a_finished_item_marked_here_but_not_pushed_is_done() {
+    let queueworld::World {
+        tmp,
+        origin: _origin,
+        clone,
+        q,
+    } = queueworld::ready("mark-done-not-pushed");
+    queueworld::put(&q, "queued", "tools", "big", "Big item.", json!({}), true);
+    queueworld::git(&clone, &["update-ref", "refs/parked/big-item", "HEAD"]);
+    let nowhere = tmp.join("nowhere.git");
+    queueworld::git(
+        &clone,
+        &["remote", "set-url", "origin", nowhere.to_str().unwrap()],
+    );
+    let w = Real::on(q, Lane::of("tools", "", "", ""));
+
+    assert_eq!(w.queue_done("tools", "Big item", queueworld::LANDED), "");
+
+    assert_eq!(queueworld::files(&w.q, "tools"), Vec::<String>::new());
+    assert_eq!(queueworld::files(&w.q, "done/tools"), ["big.json"]);
+    assert_eq!(
+        *w.said.borrow(),
+        ["  queuedir: committed here, not on origin: queue.log says why"]
+    );
+    assert_eq!(
+        queueworld::git(&clone, &["for-each-ref", "refs/parked"]),
+        ""
+    );
 }

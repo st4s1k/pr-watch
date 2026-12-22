@@ -34,7 +34,7 @@ fn set_aside_moves_the_parts_own_file() {
     let items = DevHome::of(&tools).join("state/items");
     fs::write(items.join("tools-big-item.part-1.item"), "part\n").unwrap();
 
-    let aside = files.set_aside(1);
+    let aside = files.set_aside(1, &files.of(1).unwrap());
 
     let refused = items.join("tools-big-item.part-1.refused");
     assert_eq!(aside, Some(refused.clone()));
@@ -51,7 +51,7 @@ fn set_aside_moves_the_plain_file_of_that_part() {
     let text = "Words.\nBuilt in 2 parts.\nPart 1 built.\n";
     fs::write(items.join("tools-big-item.item"), text).unwrap();
 
-    let aside = files.set_aside(1);
+    let aside = files.set_aside(1, &files.of(1).unwrap());
 
     let refused = items.join("tools-big-item.part-1.refused");
     assert_eq!(aside, Some(refused.clone()));
@@ -61,11 +61,11 @@ fn set_aside_moves_the_plain_file_of_that_part() {
 }
 
 #[test]
-fn set_aside_with_no_part_file_answers_none() {
+fn set_aside_of_a_file_that_is_gone_answers_none() {
     let tools = tools("none");
     let files = PartFiles::new(&tools, "tools", "Big item");
 
-    assert_eq!(files.set_aside(1), None);
+    assert_eq!(files.set_aside(1, &files.path(1)), None);
     assert_eq!(
         fs::read_dir(DevHome::of(&tools).join("state/items"))
             .unwrap()

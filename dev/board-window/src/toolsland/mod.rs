@@ -24,7 +24,7 @@ use crate::ship::train::TrainResult;
 use checkfailed::CheckFailed;
 use clock::Clock;
 use git::Git;
-use queue::LandQueue;
+use queue::{LandQueue, PartWords};
 use rebase::LandRebase;
 use regex::Regex;
 use run::LandRun;
@@ -345,18 +345,21 @@ impl ToolsLand<'_> {
             ));
             return self.queue.drop_part(item);
         }
-        let took = if !replaced {
-            self.queue.queue_done(item, sha)
-        } else if !self.queue.queue_part(item, &part, sha) {
-            false
-        } else if Parts::all_built(&new) {
-            let title = title_of_text(&new);
-            self.queue
-                .queue_done(if title.is_empty() { item } else { &title }, sha)
+        let took = if replaced {
+            match self.queue.queue_part(item, &part, sha) {
+                PartWords::Parked => return,
+                PartWords::NotTaken => false,
+                PartWords::In => {
+                    self.queue.drop_part(item);
+                    let title = title_of_text(&new);
+                    let title = if title.is_empty() { item } else { &title };
+                    !Parts::all_built(&new) || self.queue.queue_done(title, sha)
+                }
+            }
         } else {
-            true
+            self.queue.drop_part(item);
+            self.queue.queue_done(item, sha)
         };
-        self.queue.drop_part(item);
         if took {
             self.queue.drop_parked(item);
         } else {

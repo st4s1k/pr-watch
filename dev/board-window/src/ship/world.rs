@@ -108,6 +108,16 @@ pub struct Real {
     landing: RefCell<Option<(String, String)>>,
 }
 
+pub(crate) struct RefusedPart<'a> {
+    pub folder: &'a str,
+    pub name: &'a str,
+    pub title: &'a str,
+    pub file: &'a Path,
+    pub n: u32,
+    pub why: &'a str,
+    pub sha: &'a str,
+}
+
 impl Real {
     pub fn on(q: Queue, lane: Lane) -> Real {
         Real::on_with(q, lane, &ShipEnv::from_process())
@@ -566,6 +576,46 @@ impl Real {
         self.git(&["update-ref", "-d", &parked]);
     }
 
+    pub(crate) fn left_queue(
+        &self,
+        folder: &str,
+        title: &str,
+        went: &Result<String, Error>,
+    ) -> bool {
+        let Err(why) = went else {
+            return true;
+        };
+        self.say(&format!("  {why}"));
+        !matches!(why, Error::Refused(_)) && self.q.listed(folder, title) == Some(false)
+    }
+
+    pub(crate) fn park_refused_part(&self, part: &RefusedPart) -> bool {
+        let files = PartFiles::new(&self.q.tools, part.folder, part.title);
+        let Some(kept) = files.set_aside(part.n, part.file) else {
+            return false;
+        };
+        let note = format!(
+            "part {}'s new words were refused: {}; the words are kept in {}; its commit {} is on main: put the words in, then unpark",
+            part.n,
+            part.why.split_whitespace().collect::<Vec<_>>().join(" "),
+            kept.display(),
+            short(part.sha)
+        );
+        if let Err(why) = self.queuedir(&["park", part.folder, part.name, &note]) {
+            self.say(&format!("  {why}"));
+            if matches!(why, Error::Refused(_)) {
+                let _ = fs::rename(&kept, part.file);
+                return false;
+            }
+        }
+        self.drop_parked_ref(part.title);
+        self.say(&format!(
+            "  parked \"{}\": {note} (dev/queue/parked; the queue goes on)",
+            part.title
+        ));
+        true
+    }
+
     fn all_parts_committed(&self, title: &str, sha: &str, total: u32) -> bool {
         let head = parts::head_of(title);
         let limit = (total + 10).to_string();
@@ -943,35 +993,20 @@ impl ShipQueue for Real {
             }) {
                 self.say(&format!("  {refused}"));
                 if let Error::Refused(why) = &refused {
-                    let parked = files.set_aside(n).and_then(|kept| {
-                        let note = format!(
-                            "part {n}'s new words were refused: {}; the words are kept in {}; its commit {} is on main: put the words in, then unpark",
-                            why.split_whitespace().collect::<Vec<_>>().join(" "),
-                            kept.display(),
-                            short(sha)
-                        );
-                        match self.queuedir(&["park", folder, name, &note]) {
-                            Err(Error::Refused(not)) => {
-                                self.say(&format!("  {not}"));
-                                let _ = fs::rename(&kept, &part);
-                                None
-                            }
-                            Err(why) => {
-                                self.say(&format!("  {why}"));
-                                Some(note)
-                            }
-                            Ok(_) => Some(note),
-                        }
+                    let parked = self.park_refused_part(&RefusedPart {
+                        folder,
+                        name,
+                        title,
+                        file: &part,
+                        n,
+                        why,
+                        sha,
                     });
-                    let Some(note) = parked else {
-                        return "the queue folder refused the part's new words (see queue.log)"
-                            .to_string();
+                    return if parked {
+                        String::new()
+                    } else {
+                        "the queue folder refused the part's new words (see queue.log)".to_string()
                     };
-                    self.drop_parked_ref(title);
-                    self.say(&format!(
-                        "  parked \"{title}\": {note} (dev/queue/parked; the queue goes on)"
-                    ));
-                    return String::new();
                 }
             }
             files.remove(n);
@@ -990,15 +1025,12 @@ impl ShipQueue for Real {
             ));
             return String::new();
         }
-        match self.queuedir(&["done", folder, name, &short(sha)]) {
-            Ok(_) => {
-                self.drop_parked_ref(title);
-                String::new()
-            }
-            Err(refused) => {
-                self.say(&format!("  {refused}"));
-                "the queue folder did not take it (see queue.log)".to_string()
-            }
+        let went = self.queuedir(&["done", folder, name, &short(sha)]);
+        if self.left_queue(folder, title, &went) {
+            self.drop_parked_ref(title);
+            String::new()
+        } else {
+            "the queue folder did not take it (see queue.log)".to_string()
         }
     }
     fn queued_now(&self, folder: &str) -> Option<Vec<String>> {

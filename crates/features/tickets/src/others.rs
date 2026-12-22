@@ -188,20 +188,6 @@ impl Others<'_> {
         story.as_str() != key && !Ticket::sessions_in(&live, story.as_str()).is_empty()
     }
 
-    fn has_session(conn: &Db, key: &str) -> bool {
-        if Ticket::of(conn, key).last_session(conn).is_some() {
-            return true;
-        }
-        let Ok(ticket) = key.parse::<prw_types::TicketKey>() else {
-            return false;
-        };
-        let story = Story::of(conn, &ticket).key;
-        story.as_str() != key
-            && Ticket::of(conn, story.as_str())
-                .last_session(conn)
-                .is_some()
-    }
-
     fn text_of(text: &str) -> Result<String, Error> {
         let text = text.trim();
         if text.is_empty() || text.chars().count() > Self::LONGEST {
@@ -278,7 +264,7 @@ impl Others<'_> {
             .any(|row| row["key"] == key && read::done(row));
         Ok(Answering {
             wake: Self::has_live_session(conn, key)
-                || (blocks && !done && Self::has_session(conn, key)),
+                || (blocks && !done && Ticket::of(conn, key).hearer(conn)?.is_some()),
             settles: one["decision"].as_str().map(String::from),
             title: one["parts"]["title"].as_str().unwrap_or(id).to_string(),
             role: one["for"].as_str().unwrap_or("others").to_string(),

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Work on a ticket is not started over when PR Watch cannot read its last session
+
+- **Fixed** When PR Watch could not read the last session of a ticket, it acted as if the ticket never had one. **Resume** then planned the ticket anew, and a merged ticket could get a second build session. A ticket past its time stopped by itself. **Build it** left the ticket at Build with nothing started, and an answer you gave did not reach the session. Now nothing starts and no step is lost. A press says that the session could not be read, so you can press again, and a check looks again by itself.
+
 ### PR Watch started hidden at login opens from the Dock and quits with cmd-Q and prw quit again
 
 - **Fixed** When PR Watch starts hidden, at login or after an update, a click on its Dock icon or a second start shows its window again. Cmd-Q and `prw quit` end it again. Before, only the menu-bar icon worked. The window that says why PR Watch cannot start now ends the app when you close it, and hears `prw quit` too.

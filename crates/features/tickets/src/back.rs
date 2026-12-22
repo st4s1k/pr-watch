@@ -86,7 +86,7 @@ impl Back<'_> {
             if !STEPS.contains(&ticket.id()) {
                 continue;
             }
-            let Some(session) = ticket.last_session(conn) else {
+            let Some(session) = ticket.last_session_shown(conn) else {
                 continue;
             };
             let Ok(ticket_key) = key.parse::<TicketKey>() else {

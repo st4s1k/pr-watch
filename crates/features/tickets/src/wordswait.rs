@@ -104,7 +104,9 @@ impl WordsWait<'_> {
         };
         own()
             .filter_map(|part| {
-                let last = Ticket::of(conn, &part.key).any_last_session(conn)?;
+                let last = Ticket::of(conn, &part.key)
+                    .any_last_session(conn)
+                    .unwrap_or_default()?;
                 Some((last.began, part.key.clone()))
             })
             .max()

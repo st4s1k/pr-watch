@@ -231,13 +231,15 @@ impl Parts<'_> {
         let unit = part.unit();
         let kept = Self::kept(conn, &unit);
         let failed = FailedStart { unit: &unit };
+        let run = match Ticket::of(conn, key).last_session(conn) {
+            Ok(last) => last.map_or(0, |session| session.began),
+            Err(why) => return Some(format!("{key}: its part in {repo} did not start: {why}")),
+        };
         let gone = NoSession {
             key,
             repo,
             kept: kept.as_ref(),
-            run: Ticket::of(conn, key)
-                .last_session(conn)
-                .map_or(0, |session| session.began),
+            run,
             step,
             failed_at: failed.at(conn),
             now,

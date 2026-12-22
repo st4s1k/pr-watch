@@ -151,7 +151,8 @@ impl Card<'_> {
         let term = live
             .first()
             .map(|one| json!({"id": one.id, "name": format!("{key}: PR Watch's session on it")}));
-        let sessions = Self::session_chain(conn, key, live.first(), ticket.any_last_session(conn));
+        let last = ticket.any_last_session(conn).unwrap_or_default();
+        let sessions = Self::session_chain(conn, key, live.first(), last);
         let both_providers = Providers::new(state_dir).both_signed_in();
         let stop = family
             .keys()

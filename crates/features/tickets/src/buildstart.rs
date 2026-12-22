@@ -115,7 +115,7 @@ impl BuildStart<'_> {
     fn session_in(&self, lane: &impl Lane) -> Result<String, Error> {
         let state_dir = self.run.state_dir;
         let key = self.key;
-        let session = lane.read(|conn| Ticket::of(conn, key).last_session(conn))?;
+        let session = lane.read(|conn| Ticket::of(conn, key).last_session(conn))??;
         let choice = BuildPlan::choice(
             key,
             session.as_ref().map(|one| one.id.as_str()),

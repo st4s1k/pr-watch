@@ -6,7 +6,7 @@ use std::sync::Arc;
 use prw_core::jira::adf;
 use prw_core::jira::ticket::Comment;
 use prw_core::jira::Fail;
-use prw_core::session::{ClientError, StartError};
+use prw_core::session::StartError;
 use prw_core::table::Who;
 use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::MockTicketBoard;
@@ -24,7 +24,7 @@ use crate::event::StepEvent;
 use crate::followed::Followed;
 use crate::keptlines::KeptLines;
 use crate::read::Read;
-use crate::runparts::RunParts;
+use crate::runparts::{sessions_starting, RunParts};
 use crate::ticket::Ticket;
 use crate::wordswait::WordsWait;
 use prw_types::fresh_dir;
@@ -1070,23 +1070,19 @@ fn a_try(
     state_dir: &StateDir,
     conn: &mut Db,
     now: i64,
-    starts: Result<(), StartError>,
+    starts: fn() -> Result<(), StartError>,
 ) -> Option<String> {
-    let parts = RunParts::with_sessions(|sessions| {
-        sessions
-            .expect_info()
-            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-        sessions
-            .expect_start()
-            .times(1)
-            .return_once(move |_, _, _, _| starts);
-    });
+    let parts = RunParts {
+        sessions: sessions_starting(1, starts),
+        ..RunParts::new()
+    };
     WordsWait::resume(&parts.run(state_dir, None), conn, "ABC-12", now)
 }
 
 fn failed_try(state_dir: &StateDir, conn: &mut Db, now: i64) {
-    let failed = Err(StartError::EndedAtOnce("tmux".into()));
-    let said = a_try(state_dir, conn, now, failed);
+    let said = a_try(state_dir, conn, now, || {
+        Err(StartError::EndedAtOnce("tmux".into()))
+    });
     let line = said.expect("a line says why the session was not told");
     assert!(line.contains("was not told"), "{line}");
 }
@@ -1120,7 +1116,7 @@ fn a_try_that_works_after_a_failed_one_is_the_one_resume() {
         followed(&state_dir, &conn, &board, &data, T0 + 120).resume,
         ["ABC-12"]
     );
-    let line = a_try(&state_dir, &mut conn, T0 + 120, Ok(())).unwrap();
+    let line = a_try(&state_dir, &mut conn, T0 + 120, || Ok(())).unwrap();
     assert!(line.contains("session ABC-12-shop-build told"), "{line}");
     session_state(&conn, "ended");
     let next = followed(&state_dir, &conn, &board, &data, T0 + 180);

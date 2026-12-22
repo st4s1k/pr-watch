@@ -67,7 +67,7 @@ impl Ended<'_> {
         if block != EndedBlock::None {
             return None;
         }
-        let last = ticket.last_session(conn);
+        let last = ticket.last_session_shown(conn);
         let session = match last.as_ref().filter(|one| one.state == "ended") {
             Some(one) => SessionState::Ended {
                 done_since: one.done_since(conn).unwrap_or(true),

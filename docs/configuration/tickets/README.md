@@ -43,8 +43,9 @@ story waits on. The words come from the command that changes them: `step <KEY> d
 `jira transition` take `--words <file>` or `--words none`. With no comment to put them in yet, or while Jira is down, PR
 Watch keeps the words and puts them in at a later check. Words Jira refuses are not sent again until the session gives
 other words, the ticket changes or PR Watch is updated. When your story ended and **For QA** still says nothing, its card
-names who writes it: its session, which PR Watch resumes once, then you. After two hours with no note it is one error in the
-Errors panel; both go once the note is there. It changes only its own lines. It does not touch a closed ticket or a teammate's story. A wait you
+names who writes it: its session, which PR Watch resumes once, then you. A resume that could not start is tried up to three
+times before it is yours. After two hours with no note it is one error in the Errors panel; both go once the note is
+there. It changes only its own lines. It does not touch a closed ticket or a teammate's story. A wait you
 delete there comes back while it is still true. Off with Finish in Jira.
 
 A question only someone else can settle, such as the architect, goes to **Questions** at the top of My

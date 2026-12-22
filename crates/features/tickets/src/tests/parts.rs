@@ -917,3 +917,26 @@ fn a_given_up_part_that_lives_again_holds_its_ticket_and_settles_its_error() {
     two.dies(TwoRepos::PART);
     assert_eq!(two.step_after_the_flow(), Some(Step::Pr));
 }
+
+#[test]
+fn a_part_that_died_twice_stays_down_while_its_tickets_session_cannot_be_read() {
+    let mut two = with_a_dead_part("damaged", AT_PR);
+    two.pr("orders#167", false);
+    two.check(1, 1);
+    two.dies(TwoRepos::PART);
+    two.dies("PRJ-1");
+    crate::runparts::damage_session(&two.conn, "PRJ-1-orders-build");
+
+    let lines = two.check(0, 0);
+
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].starts_with(
+            "PRJ-1: its part in payments did not start: its sessions could not be read: "
+        ),
+        "{lines:?}"
+    );
+    crate::runparts::mend_session(&two.conn, "PRJ-1-orders-build");
+    two.check(0, 0);
+    assert_eq!(two.errors().len(), 1, "it is given up as before");
+}

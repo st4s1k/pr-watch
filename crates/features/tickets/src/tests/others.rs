@@ -526,3 +526,53 @@ fn an_unreadable_list_is_left_by_the_close_of_a_done_ticket_and_still_waits() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn an_answer_waits_while_the_session_that_needs_it_cannot_be_read() {
+    let path = fresh_dir("prw-others-damaged");
+    let dir = StateDir::new(&path);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let question = Question::add(
+        &mut conn,
+        "PRJ-404",
+        &NewQuestion {
+            role: "lead",
+            blocks: "the build",
+            parts: &json!({"title": "Nullable flag"}),
+            pr: None,
+            decision: None,
+            note: false,
+        },
+        100,
+    )
+    .unwrap();
+    let id: prw_types::SessionId = "PRJ-404-orders-build".parse().unwrap();
+    let ended = Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse("PRJ-404"),
+        host: Some(id.clone()),
+        ..Record::new(id.clone())
+    };
+    Record::claim(&mut conn, &ended, false).unwrap();
+    Record::set_state(&mut conn, &id, prw_sessions::Session::Ended).unwrap();
+    crate::runparts::damage_session(&conn, id.as_str());
+
+    let parts = RunParts::new();
+    let answered = Others { key: "PRJ-404" }.answer(
+        &mut conn,
+        &parts.run(&dir, None),
+        &question,
+        "Yes",
+        "",
+        200,
+    );
+
+    assert!(
+        matches!(answered, Err(Error::SessionsUnread(_))),
+        "{answered:?}"
+    );
+    let open = Others::questions(&conn, &["PRJ-404"]);
+    assert!(open[0]["answer"].is_null(), "{open:?}");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

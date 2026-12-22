@@ -144,6 +144,7 @@ mod build_it {
         );
         let last = Ticket::of(&ready.conn, "PRJ-31")
             .last_session(&ready.conn)
+            .unwrap()
             .unwrap();
         assert_eq!(last.kind, Kind::Plan);
         assert_eq!(last.id.as_str(), "PRJ-31-orders-plan");

@@ -68,7 +68,15 @@ impl Reread<'_> {
                     to: None,
                 }
             } else {
-                ticket.reread_in(conn, live)
+                match ticket.reread_in(conn, live) {
+                    Ok(found) => found,
+                    Err(why) => {
+                        let line = RereadPlan::line(&one.key, &why.to_string());
+                        log::action(&line);
+                        lines.push(line);
+                        continue;
+                    }
+                }
             };
             let mut line = RereadPlan::line(&one.key, &found.words);
             let mut looking = false;

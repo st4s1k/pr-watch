@@ -88,7 +88,7 @@ impl RepoMove<'_> {
         let (session, work) = lane.read(|conn| {
             let work = Words { session: "", key }.move_check(state_dir, conn, name)?;
             let session = Ticket::of(conn, key)
-                .last_session(conn)
+                .last_session(conn)?
                 .ok_or_else(|| Error::NoSessionWorks(key.to_string()))?;
             Ok::<_, Error>((session, work))
         })??;

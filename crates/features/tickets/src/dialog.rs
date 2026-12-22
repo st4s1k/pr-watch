@@ -113,7 +113,7 @@ impl Dialog {
         let ticket = Ticket::of(conn, key);
         let live = ticket.sessions(conn)?;
         Ok(ticket
-            .last_session(conn)
+            .last_session(conn)?
             .filter(|last| live.iter().any(|one| one.id == last.id))
             .and_then(|session| Self::asked_by(conn, key, &session)))
     }
@@ -182,7 +182,7 @@ impl Dialog {
             .filter(|place| *place < choices)
             .ok_or_else(|| Error::Refused("No such choice".into()))?;
         let session = Ticket::of(conn, key)
-            .last_session(conn)
+            .last_session(conn)?
             .ok_or_else(|| Error::Refused("no session".into()))?;
         Ok((opened, choice, session.id))
     }

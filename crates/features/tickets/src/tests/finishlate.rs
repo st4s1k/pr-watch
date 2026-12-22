@@ -270,3 +270,38 @@ fn finish_late_reports_nothing_while_the_note_of_its_report_cannot_be_read() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn finish_late_keeps_a_ticket_whose_ended_session_cannot_be_read_until_its_limit() {
+    let (path, dir, mut conn, reg) = setup("told-damaged", None, true);
+    let id = "PRJ-1-build";
+    Record::set_state(
+        &mut conn,
+        &id.parse().unwrap(),
+        prw_sessions::Session::Ended,
+    )
+    .unwrap();
+    crate::runparts::damage_session(&conn, id);
+    let lines_at = |conn: &mut Db, minutes| {
+        run_finish(&dir, &reg, conn, minutes, |sessions| {
+            sessions.expect_end().times(0);
+        })
+    };
+
+    let lines = lines_at(&mut conn, 1);
+
+    assert_eq!(step_of(&conn), "finishing");
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].starts_with("PRJ-1: not moved to over: its sessions could not be read: "),
+        "{lines:?}"
+    );
+
+    crate::runparts::mend_session(&conn, id);
+    assert_eq!(lines_at(&mut conn, 119), Vec::<String>::new());
+    assert_eq!(step_of(&conn), "finishing");
+    lines_at(&mut conn, 121);
+    assert_eq!(step_of(&conn), "over");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

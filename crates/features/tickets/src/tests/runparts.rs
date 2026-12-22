@@ -97,3 +97,23 @@ pub(crate) fn keep_unread_session(conn: &prw_store::store::Db, id: &str, key: &s
     })
     .unwrap();
 }
+
+fn set_cli_word(conn: &prw_store::store::Db, id: &str, word: &str) {
+    let changed = conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET cli = ?2 WHERE id = ?1",
+                prw_store::store::params![id, word],
+            )
+        })
+        .unwrap();
+    assert_eq!(changed, 1, "{id} is kept");
+}
+
+pub(crate) fn damage_session(conn: &prw_store::store::Db, id: &str) {
+    set_cli_word(conn, id, "unread");
+}
+
+pub(crate) fn mend_session(conn: &prw_store::store::Db, id: &str) {
+    set_cli_word(conn, id, prw_core::cli::Cli::Claude.word());
+}

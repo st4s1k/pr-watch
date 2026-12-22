@@ -228,3 +228,19 @@ fn no_session_writes_a_text_again_that_is_there_but_cannot_be_read_for_a_moment(
         assert_eq!(check(&dir, &conn, &both, &both), ["ABC-20"], "{hidden}");
     }
 }
+
+#[test]
+fn a_try_whose_session_cannot_be_read_counts_as_failed_and_is_not_the_one_resume() {
+    let (dir, mut conn) = world("damaged-try");
+    owing(&conn, false, false);
+    session(&mut conn);
+    crate::runparts::damage_session(&conn, "ABC-13-shop-build");
+    let parts = crate::runparts::RunParts::new();
+
+    let said = WordsWait::resume(&parts.run(&dir, None), &mut conn, "ABC-12", 60);
+
+    let line = said.expect("a line says why the session was not told");
+    assert!(line.contains("sessions could not be read"), "{line}");
+    let owed = WordsWait::read(&conn, "ABC-12").unwrap().unwrap();
+    assert_eq!((owed.tries, owed.resumed), (1, false));
+}

@@ -86,7 +86,7 @@ fn hearer_of(sessions: &[(&str, Kind)]) -> Option<Hearer> {
         Record::claim(&mut conn, &record, false).unwrap();
         Record::set_state(&mut conn, &sid, prw_sessions::Session::Ended).unwrap();
     }
-    let hearer = Ticket::of(&conn, "PRJ-1").merged_hearer(&conn);
+    let hearer = Ticket::of(&conn, "PRJ-1").merged_hearer(&conn).unwrap();
     drop(std::fs::remove_dir_all(path));
     hearer
 }
@@ -406,7 +406,10 @@ fn last_session_picks_the_reopened_round_and_keeps_build_over_local_in_first_rou
     reopen_at(&mut conn, &reg, "PRJ-4", 900);
     put_session(&mut conn, "PRJ-4", "PRJ-4-orders-plan", Kind::Plan, 1000);
 
-    let chosen = Ticket::of(&conn, "PRJ-4").last_session(&conn).unwrap();
+    let chosen = Ticket::of(&conn, "PRJ-4")
+        .last_session(&conn)
+        .unwrap()
+        .unwrap();
     assert_eq!(chosen.id.as_str(), "PRJ-4-orders-plan");
 
     put_session(
@@ -416,12 +419,18 @@ fn last_session_picks_the_reopened_round_and_keeps_build_over_local_in_first_rou
         Kind::Build,
         1100,
     );
-    let chosen = Ticket::of(&conn, "PRJ-4").last_session(&conn).unwrap();
+    let chosen = Ticket::of(&conn, "PRJ-4")
+        .last_session(&conn)
+        .unwrap()
+        .unwrap();
     assert_eq!(chosen.id.as_str(), "PRJ-4-orders-build-2");
 
     put_session(&mut conn, "PRJ-5", "PRJ-5-orders-build", Kind::Build, 200);
     put_session(&mut conn, "PRJ-5", "PRJ-5-orders-local", Kind::Local, 300);
-    let guard = Ticket::of(&conn, "PRJ-5").last_session(&conn).unwrap();
+    let guard = Ticket::of(&conn, "PRJ-5")
+        .last_session(&conn)
+        .unwrap()
+        .unwrap();
     assert_eq!(guard.id.as_str(), "PRJ-5-orders-build");
 }
 
@@ -434,13 +443,13 @@ fn merged_hearer_picks_this_rounds_plan_and_falls_back_to_old_build_without_one(
     put_session(&mut conn, "PRJ-4", "PRJ-4-orders-build", Kind::Build, 200);
     reopen_at(&mut conn, &reg, "PRJ-4", 900);
 
-    match Ticket::of(&conn, "PRJ-4").merged_hearer(&conn) {
+    match Ticket::of(&conn, "PRJ-4").merged_hearer(&conn).unwrap() {
         Some(Hearer::Build(build)) => assert_eq!(build.id.as_str(), "PRJ-4-orders-build"),
         _ => panic!("reopened with no new session falls back to old build"),
     }
 
     put_session(&mut conn, "PRJ-4", "PRJ-4-orders-plan", Kind::Plan, 1000);
-    match Ticket::of(&conn, "PRJ-4").merged_hearer(&conn) {
+    match Ticket::of(&conn, "PRJ-4").merged_hearer(&conn).unwrap() {
         Some(Hearer::Plan(plan)) => assert_eq!(plan.id.as_str(), "PRJ-4-orders-plan"),
         _ => panic!("reopened with a new plan hears the merge on the new plan"),
     }
@@ -498,4 +507,21 @@ fn a_damaged_session_of_another_ticket_hides_no_session_and_is_logged_once() {
         .filter(|line| line.contains("ORD-9-shop-build"))
         .collect();
     assert_eq!(named.len(), 1, "{said:?}");
+}
+
+#[test]
+fn a_build_session_that_cannot_be_read_never_hands_the_merge_to_the_plan() {
+    let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    let subtask = serde_json::json!({"key": "PRJ-4", "subtask": true, "parent": {"key": "PRJ-1"}});
+    crate::read::Read::keep(
+        &mut conn,
+        std::sync::Arc::new(serde_json::json!({"rows": [subtask]})),
+    );
+    put_session(&mut conn, "PRJ-1", "PRJ-1-orders-plan", Kind::Plan, 100);
+    put_session(&mut conn, "PRJ-4", "PRJ-4-orders-build", Kind::Build, 200);
+    crate::runparts::damage_session(&conn, "PRJ-4-orders-build");
+
+    let hearer = Ticket::of(&conn, "PRJ-4").merged_hearer(&conn);
+
+    assert!(matches!(hearer, Err(Error::SessionsUnread(_))));
 }

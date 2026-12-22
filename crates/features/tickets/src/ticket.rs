@@ -371,10 +371,7 @@ impl Ticket {
     }
 
     pub fn told(&self, conn: &Db, state_dir: &StateDir) -> Result<bool, Error> {
-        Ok(Self::finishes(state_dir)
-            && Record::last_on_ticket(conn, self.key())
-                .map_err(Error::SessionsUnread)?
-                .is_some())
+        Ok(Self::finishes(state_dir) && self.any_last_session(conn)?.is_some())
     }
 
     pub(crate) fn finishes(state_dir: &StateDir) -> bool {
@@ -495,28 +492,31 @@ impl Ticket {
         }
     }
 
-    pub fn last_session(&self, conn: &Db) -> Option<Record> {
+    pub fn last_session(&self, conn: &Db) -> Result<Option<Record>, Error> {
         Record::last_on_ticket_since(conn, self.key(), Reopen::since(conn, self.key()))
-            .ok()
-            .flatten()
+            .map_err(Error::SessionsUnread)
     }
 
-    pub fn any_last_session(&self, conn: &Db) -> Option<Record> {
-        Record::last_on_ticket(conn, self.key()).ok().flatten()
+    pub fn last_session_shown(&self, conn: &Db) -> Option<Record> {
+        self.last_session(conn).unwrap_or_default()
     }
 
-    pub fn reread_in(&self, conn: &Db, live: &[Record]) -> Found<StepEvent> {
+    pub fn any_last_session(&self, conn: &Db) -> Result<Option<Record>, Error> {
+        Record::last_on_ticket(conn, self.key()).map_err(Error::SessionsUnread)
+    }
+
+    pub fn reread_in(&self, conn: &Db, live: &[Record]) -> Result<Found<StepEvent>, Error> {
         if let Some(one) = Self::sessions_in(live, self.key()).first() {
-            return Found {
+            return Ok(Found {
                 words: format!(
                     "its {} session {} lives{JIRA_SAYS}",
                     one.kind.word(),
                     one.id
                 ),
                 to: None,
-            };
+            });
         }
-        match self.any_last_session(conn) {
+        Ok(match self.any_last_session(conn)? {
             Some(one) => Found {
                 words: format!(
                     "its {} session ended and none lives{JIRA_SAYS}",
@@ -528,7 +528,7 @@ impl Ticket {
                 words: format!("no plan or build session was ever on it{JIRA_SAYS}"),
                 to: Some(StepEvent::Stop),
             },
-        }
+        })
     }
 
     pub(crate) fn with_base_line(
@@ -554,51 +554,53 @@ impl Ticket {
         }
     }
 
-    fn hearer(&self, conn: &Db) -> Option<Record> {
-        let key = self.key();
-        self.last_session(conn).or_else(|| {
-            let ticket: prw_types::TicketKey = key.parse().ok()?;
-            Ticket::of(conn, Story::of(conn, &ticket).key.as_str()).last_session(conn)
-        })
+    fn of_its_story(&self, conn: &Db) -> Option<Ticket> {
+        let own: prw_types::TicketKey = self.key().parse().ok()?;
+        let story = Story::of(conn, &own).key;
+        (story != own).then(|| Ticket::of(conn, story.as_str()))
+    }
+
+    pub(crate) fn hearer(&self, conn: &Db) -> Result<Option<Record>, Error> {
+        if let Some(own) = self.last_session(conn)? {
+            return Ok(Some(own));
+        }
+        self.of_its_story(conn)
+            .map_or(Ok(None), |story| story.last_session(conn))
     }
 
     pub(crate) fn tell_cli(&self, conn: &Db) -> Cli {
-        self.hearer(conn).map_or(Cli::Claude, |session| session.cli)
+        self.hearer(conn)
+            .unwrap_or_default()
+            .map_or(Cli::Claude, |session| session.cli)
     }
 
-    pub(crate) fn merged_hearer(&self, conn: &Db) -> Option<Hearer> {
+    pub(crate) fn merged_hearer(&self, conn: &Db) -> Result<Option<Hearer>, Error> {
         let since = Reopen::since(conn, self.key());
         if since.is_some() {
-            if let Some(build) = self.build_record_since(conn, since) {
-                return Some(Hearer::Build(build));
+            if let Some(build) = self.last_build_since(conn, since)? {
+                return Ok(Some(Hearer::Build(build)));
             }
-            if let Some(session) = self.last_session(conn) {
-                return Some(Hearer::Plan(session));
+            if let Some(session) = self.last_session(conn)? {
+                return Ok(Some(Hearer::Plan(session)));
             }
         }
-        let ticket: Option<prw_types::TicketKey> = self.key().parse().ok();
-        let story_key = ticket.as_ref().map(|t| Story::of(conn, t).key);
-        let story = story_key.as_ref().map(|k| Ticket::of(conn, k.as_str()));
-        match self
-            .build_record(conn)
-            .or_else(|| story.as_ref().and_then(|s| s.build_record(conn)))
-        {
-            Some(build) => Some(Hearer::Build(build)),
-            None => self
-                .any_last_session(conn)
-                .or_else(|| story.as_ref().and_then(|s| s.any_last_session(conn)))
-                .map(Hearer::Plan),
+        let story = self.of_its_story(conn);
+        let own_then_story = || std::iter::once(self).chain(&story);
+        for ticket in own_then_story() {
+            if let Some(build) = ticket.last_build_since(conn, None)? {
+                return Ok(Some(Hearer::Build(build)));
+            }
         }
+        for ticket in own_then_story() {
+            if let Some(session) = ticket.any_last_session(conn)? {
+                return Ok(Some(Hearer::Plan(session)));
+            }
+        }
+        Ok(None)
     }
 
-    fn build_record(&self, conn: &Db) -> Option<Record> {
-        self.build_record_since(conn, None)
-    }
-
-    fn build_record_since(&self, conn: &Db, since: Option<i64>) -> Option<Record> {
-        Record::last_build_on_ticket_since(conn, self.key(), since)
-            .ok()
-            .flatten()
+    fn last_build_since(&self, conn: &Db, since: Option<i64>) -> Result<Option<Record>, Error> {
+        Record::last_build_on_ticket_since(conn, self.key(), since).map_err(Error::SessionsUnread)
     }
 }
 

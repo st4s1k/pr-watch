@@ -197,3 +197,35 @@ fn reread_leaves_a_step_whose_question_waits_for_you() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn a_ticket_whose_ended_session_cannot_be_read_neither_stops_nor_wakes_the_watch() {
+    let (path, dir, mut conn, reg) = setup("damaged", Step::Plan, Some("ended"));
+    let id = format!("{KEY}-build");
+    crate::runparts::damage_session(&conn, &id);
+
+    let lines = run_reread(&dir, &reg, &mut conn, 61, true, |s| {
+        s.expect_start().times(0);
+    });
+
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].starts_with("PRJ-1: read again at its limit: its sessions could not be read: "),
+        "{lines:?}"
+    );
+    assert_eq!(
+        door::Kept::read(&conn, TABLE, KEY).unwrap().unwrap().state,
+        "plan"
+    );
+
+    crate::runparts::mend_session(&conn, &id);
+    let lines = run_reread(&dir, &reg, &mut conn, 62, false, |_| {});
+
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].contains("its build session ended and none lives"),
+        "{lines:?}"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

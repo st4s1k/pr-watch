@@ -20,7 +20,9 @@ use serde_json::json;
 use super::*;
 use crate::flow::{Flow, TABLE};
 use crate::rules::owedword::{OwedOutcome, OwedWord};
-use crate::runparts::{keep_unread_session, programs_with_claude, RunParts};
+use crate::runparts::{
+    damage_session, keep_unread_session, mend_session, programs_with_claude, RunParts,
+};
 use crate::tellowed::TellOwed;
 
 const KEY: &str = "PRJ-2";
@@ -1298,4 +1300,112 @@ fn a_live_session_that_cannot_be_told_is_an_error() {
         Err(ClientError::NotRunning(SESSION.into()))
     });
     assert!(said.is_err(), "{said:?}");
+}
+
+fn says_unread<T: std::fmt::Debug>(said: &Result<T, Error>) -> bool {
+    said.as_ref()
+        .is_err_and(|why| why.to_string().contains("sessions could not be read"))
+}
+
+fn keep_checkout(conn: &mut Db, path: &Path) {
+    Work {
+        repo: "orders".into(),
+        folder: path.join("checkout").display().to_string(),
+        branch: String::new(),
+    }
+    .keep(conn, KEY)
+    .unwrap();
+}
+
+#[test]
+fn resume_starts_nothing_while_the_last_session_cannot_be_read_then_goes_on_in_it() {
+    let (path, dir, mut conn, reg) = stopped_world("resume-damaged", &BUILDING, Kind::Build, true);
+    keep_checkout(&mut conn, &path);
+    damage_session(&conn, SESSION);
+
+    let (said, sent) = stop_and_resume(&dir, &mut conn, &reg, Ok(()), true);
+
+    assert!(says_unread(&said), "{said:?}");
+    assert_eq!(sent, Vec::<String>::new());
+    assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::Stopped));
+
+    mend_session(&conn, SESSION);
+    let (said, sent) = stop_and_resume(&dir, &mut conn, &reg, Ok(()), false);
+
+    assert_eq!(
+        said.unwrap(),
+        "PRJ-2: resumed, session PRJ-2-orders-build goes on"
+    );
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::Build));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_plan_does_not_begin_while_the_last_session_cannot_be_read() {
+    let (path, dir, mut conn, _) = stopped_world("begin-damaged", &PLANNING, Kind::Plan, true);
+    keep_checkout(&mut conn, &path);
+    damage_session(&conn, SESSION);
+    let row = json!({"key": KEY, "title": "Fix it", "mine": true});
+
+    let begun = with_run(
+        &dir,
+        None,
+        None,
+        |sessions| {
+            sessions
+                .expect_info()
+                .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+            sessions.expect_start().times(0);
+        },
+        |run| run.begin_plan_in(&Direct::on(&mut conn), KEY, &row),
+    );
+
+    assert!(says_unread(&begun), "{begun:?}");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn build_it_moves_back_and_says_so_while_the_plan_session_cannot_be_read() {
+    let (path, dir, mut conn, reg) = stopped_world("build-damaged", &PLANNED, Kind::Plan, true);
+    damage_session(&conn, SESSION);
+
+    let built = build_it(&dir, &mut conn, &reg, |sessions| {
+        sessions.expect_start().times(0);
+    });
+
+    assert!(says_unread(&built), "{built:?}");
+    assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::PlanReady));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn resume_of_a_pr_starts_no_new_plan_while_its_tickets_session_cannot_be_read() {
+    let (path, dir, mut conn, reg) = stopped_world("rework-damaged", &BUILDING, Kind::Build, true);
+    keep_checkout(&mut conn, &path);
+    let picture = json!({"key": "orders#904", "ticket": KEY, "mine": true, "head": "abc1234"});
+    keep::Keep::on(&conn)
+        .put_picture(PR, "orders#904", T0, &picture.to_string())
+        .unwrap();
+    damage_session(&conn, SESSION);
+
+    let resumed = with_run(
+        &dir,
+        None,
+        None,
+        |sessions| {
+            sessions
+                .expect_info()
+                .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+            sessions.expect_start().times(0);
+        },
+        |run| run.resume_rework_in(&Direct::on(&mut conn), &reg, "orders#904", T0 + 20),
+    );
+
+    assert!(says_unread(&resumed), "{resumed:?}");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
 }

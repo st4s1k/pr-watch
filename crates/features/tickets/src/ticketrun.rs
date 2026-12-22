@@ -21,7 +21,7 @@ use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
 use prw_sessions::sender::{Sender, Sent};
-use prw_store::{keep, registry::Registry, store::Db, story::Story};
+use prw_store::{keep, registry::Registry, store::Db};
 use prw_types::{prkey::PrKey, statedir::StateDir};
 use serde_json::Value;
 
@@ -242,7 +242,7 @@ impl TicketRun<'_> {
                 ticket.on_it(state_dir, conn, self.branches)?
             };
             let last = if live.is_none() && on_it.is_none() {
-                ticket.last_session(conn)
+                ticket.last_session(conn)?
             } else {
                 None
             };
@@ -421,7 +421,9 @@ impl TicketRun<'_> {
         key: &str,
         ticket: Option<&prw_types::TicketKey>,
     ) -> Result<Option<Record>, Error> {
-        if let Some(session) = Record::last_of_pr(conn, key, Kind::Build)? {
+        if let Some(session) =
+            Record::last_of_pr(conn, key, Kind::Build).map_err(Error::SessionsUnread)?
+        {
             return Ok(Some(session));
         }
         let Some(ticket) = ticket else {
@@ -430,13 +432,12 @@ impl TicketRun<'_> {
         if let Some(repo) = PrKey::repo_of(key).and_then(|repo| repo.parse().ok()) {
             if let Some(session) =
                 Record::of_key(conn, &prw_sessions::SessionKey::part(ticket.clone(), repo))
-                    .ok()
-                    .flatten()
+                    .map_err(Error::SessionsUnread)?
             {
                 return Ok(Some(session));
             }
         }
-        Ok(Record::of_ticket(conn, ticket).ok().flatten())
+        Record::of_ticket(conn, ticket).map_err(Error::SessionsUnread)
     }
 
     fn rework_read(
@@ -561,7 +562,7 @@ impl TicketRun<'_> {
             if let Some(line) = ticket.on_it(self.state_dir, conn, self.branches)? {
                 return Err(Error::Refused(line));
             }
-            let session = ticket.last_session(conn);
+            let session = ticket.last_session(conn)?;
             let left = ticket.left(conn);
             let has_conversation = session
                 .as_ref()
@@ -655,13 +656,8 @@ impl TicketRun<'_> {
     }
 
     pub fn tell(&self, conn: &Db, key: &str, text: &str) -> Result<Heard, Error> {
-        let ticket = Ticket::of(conn, key);
-        let session = ticket
-            .last_session(conn)
-            .or_else(|| {
-                let parsed: prw_types::TicketKey = key.parse().ok()?;
-                Ticket::of(conn, Story::of(conn, &parsed).key.as_str()).last_session(conn)
-            })
+        let session = Ticket::of(conn, key)
+            .hearer(conn)?
             .ok_or_else(|| Error::Refused(format!("{key} has no session")))?;
         self.tell_session(conn, &session, text)
     }
@@ -669,7 +665,7 @@ impl TicketRun<'_> {
     pub fn tell_merged(&self, conn: &Db, key: &str, text: &str) -> Result<Heard, Error> {
         let ticket = Ticket::of(conn, key);
         match ticket
-            .merged_hearer(conn)
+            .merged_hearer(conn)?
             .ok_or_else(|| Error::Refused(format!("{key} has no session")))?
         {
             Hearer::Build(build) => self.tell_session(conn, &build, text),

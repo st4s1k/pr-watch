@@ -65,7 +65,7 @@ impl TellOwed<'_> {
         let prs = Pr::by_ticket(conn);
         let delivered = LocalWork::delivered(self.run.state_dir, conn, &rows);
         let story = StoryRows::around(&rows, key, &prs).with_delivered(&delivered);
-        let cli = ticket.merged_hearer(conn).map_or(Cli::Claude, Hearer::cli);
+        let cli = ticket.merged_hearer(conn)?.map_or(Cli::Claude, Hearer::cli);
         let word = merged_word(key, &Pr::merged_number(conn, key), &story, cli);
         self.run.tell_merged(conn, key, &word).map(Some)
     }

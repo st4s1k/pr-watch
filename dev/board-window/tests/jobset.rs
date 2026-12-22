@@ -199,14 +199,13 @@ fn a_stored_effort_the_model_lacks_is_red_and_kept() {
 }
 
 #[test]
-fn a_job_on_the_subscription_lists_claudes_names_as_today() {
+fn a_job_on_the_subscription_lists_claudes_four_names_since_each_can_be_picked() {
     let s = read_with("jobset-claude", "sonnet", "xhigh", Step::Subscription, true);
-    let claude: Vec<String> = s.models.iter().map(|m| m.version.clone()).collect();
     assert_eq!(
         model_face(&s, "docsweep", Step::Subscription),
         Face::Pick {
-            shown: "sonnet".into(),
-            options: claude.clone()
+            shown: "Sonnet".into(),
+            options: words(&["Opus", "Fable", "Sonnet", "Haiku"])
         }
     );
     assert_eq!(

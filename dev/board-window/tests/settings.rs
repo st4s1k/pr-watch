@@ -617,26 +617,98 @@ fn the_newest_sessions_model_decides_the_version() {
     );
 }
 
+fn versions(t: &Tools) -> Vec<(String, String)> {
+    read_in(t)
+        .models
+        .into_iter()
+        .map(|m| (m.alias, m.version))
+        .collect()
+}
+
+fn four(versions: [&str; 4]) -> Vec<(String, String)> {
+    ["opus", "fable", "sonnet", "haiku"]
+        .iter()
+        .zip(versions)
+        .map(|(alias, version)| ((*alias).to_string(), version.to_string()))
+        .collect()
+}
+
 #[test]
-fn with_no_session_the_claude_json_cache_does() {
+fn a_model_not_seen_is_listed_too_since_it_can_still_be_picked() {
     let t = Tools::new("set-cache");
     t.file(
         "home/.claude.json",
         &json!({"additionalModelOptionsCache": [{"label": "Sonnet", "description": "Sonnet 5.5"}]})
             .to_string(),
     );
-    let rows = read_in(&t).models;
-    assert_eq!(rows.len(), 1);
     assert_eq!(
-        (
-            rows[0].alias.as_str(),
-            rows[0].version.as_str(),
-            rows[0].line.as_str()
-        ),
-        ("sonnet", "Sonnet 5.5", "")
+        versions(&t),
+        four(["Opus", "Fable", "Sonnet 5.5", "Haiku"]),
+        "the CLI's list names Sonnet's version only"
     );
     let none = Tools::new("set-nocache");
-    assert_eq!(read_in(&none).models, []);
+    assert_eq!(versions(&none), four(["Opus", "Fable", "Sonnet", "Haiku"]));
+}
+
+#[test]
+fn models_older_than_the_newest_400_sessions_stay_listed() {
+    let t = Tools::new("set-gemini-sessions");
+    session(&t, "2026-10-29-a", "build · opus · high", "claude-opus-5-5");
+    for n in 0..400 {
+        session(
+            &t,
+            &format!("2026-10-30-{n:03}"),
+            "build · gemini-3.8-flash · high",
+            "gemini-3.8-flash",
+        );
+    }
+    assert_eq!(versions(&t), four(["Opus", "Fable", "Sonnet", "Haiku"]));
+}
+
+#[test]
+fn a_pinned_model_wins_over_the_last_seen_version() {
+    let pins = |opus: &str| {
+        json!({"env": {
+            "ANTHROPIC_DEFAULT_OPUS_MODEL": opus,
+            "ANTHROPIC_DEFAULT_FABLE_MODEL": "claude-fable-5-2",
+            "ANTHROPIC_DEFAULT_HAIKU_MODEL": "",
+        }})
+        .to_string()
+    };
+    let t = Tools::new("set-pinned");
+    session(&t, "2026-10-30-a", "build · opus · high", "claude-opus-5-5");
+    session(
+        &t,
+        "2026-10-30-b",
+        "build · sonnet · high",
+        "claude-sonnet-5-5",
+    );
+    t.file("home/.claude/settings.json", &pins("claude-opus-5-6[1m]"));
+    assert_eq!(
+        versions(&t),
+        four(["Opus 5.6", "Fable 5.2", "Sonnet 5.5", "Haiku"])
+    );
+    let own = Tools::new("set-pinned-own-folder");
+    own.file("home/settings.json", &pins("claude-opus-5-6"));
+    assert_eq!(
+        versions(&own),
+        four(["Opus 5.6", "Fable 5.2", "Sonnet", "Haiku"]),
+        "a config folder of its own holds settings.json itself"
+    );
+}
+
+#[test]
+fn a_claude_settings_file_that_does_not_parse_leaves_the_last_seen_version() {
+    let t = Tools::new("set-pins-broken");
+    session(&t, "2026-10-30-a", "build · opus · high", "claude-opus-5-5");
+    for text in ["{\"env\": {", "[]", "{\"env\": 3}"] {
+        t.file("home/.claude/settings.json", text);
+        assert_eq!(
+            versions(&t),
+            four(["Opus 5.5", "Fable", "Sonnet", "Haiku"]),
+            "{text}"
+        );
+    }
 }
 
 #[test]

@@ -208,24 +208,41 @@ fn from_cache(kept: &mut Kept, home: &Path) -> Vec<Option<(String, String)>> {
     found
 }
 
+fn from_pins(kept: &mut Kept, home: &Path) -> Vec<Option<String>> {
+    let json = [".claude/settings.json", "settings.json"]
+        .iter()
+        .find_map(|file| kept.json(&home.join(file)))
+        .unwrap_or_default();
+    ALIASES
+        .iter()
+        .map(|alias| {
+            let pin = format!("ANTHROPIC_DEFAULT_{}_MODEL", alias.to_uppercase());
+            let pinned = name(json["env"][&pin].as_str()?);
+            let version = without_big(&pinned);
+            (!version.is_empty()).then(|| version.to_string())
+        })
+        .collect()
+}
+
 pub fn versions(kept: &mut Kept, sessions: &Path, home: &Path) -> Vec<ModelRow> {
+    let pinned = from_pins(kept, home);
     let cached = from_cache(kept, home);
     let seen = from_sessions(kept, sessions);
     ALIASES
         .iter()
         .enumerate()
-        .filter_map(|(i, alias)| {
-            let (version, line) = match (&seen[i], &cached[i]) {
+        .map(|(i, alias)| {
+            let (version, line) = match (pinned[i].as_ref().or(seen[i].as_ref()), &cached[i]) {
                 (Some(v), Some((cv, line))) if cv == v => (v.clone(), line.clone()),
                 (Some(v), _) => (v.clone(), String::new()),
                 (None, Some((v, line))) => (v.clone(), line.clone()),
-                (None, None) => return None,
+                (None, None) => (name(alias), String::new()),
             };
-            Some(ModelRow {
+            ModelRow {
                 alias: (*alias).to_string(),
                 version,
                 line,
-            })
+            }
         })
         .collect()
 }

@@ -244,6 +244,38 @@ fn has_painted_text(h: &Harness<'static, Board>, needle: &str) -> bool {
 }
 
 #[test]
+fn a_model_that_never_ran_shows_its_name_in_words_and_the_menu_lists_all_four() {
+    use prw_dev::reader::settings::{read, Settings};
+    use prw_dev::reader::Kept;
+
+    let t = common::Tools::new("card-no-model-ran");
+    let mut r = saved();
+    let mut s: Settings = serde_json::from_value(r["settings"].clone()).unwrap();
+    s.models = read(
+        &mut Kept::default(),
+        &t.path().join("state"),
+        &t.path().join("sessions"),
+        &t.path().join("home"),
+    )
+    .models;
+    s.lanes.get_mut("testfix").unwrap().plan.model = Ok("opus".into());
+    r["settings"] = serde_json::to_value(&s).unwrap();
+    let mut h = opened(r, WIDE);
+
+    assert_eq!(combo_value(&h, "testfix plan model"), "Opus");
+    h.get_by_label("testfix plan model").click();
+    settle(&mut h);
+    for name in ["Opus", "Fable", "Sonnet", "Haiku"] {
+        assert!(
+            h.query_all(By::new().role(Role::Button).label(name))
+                .next()
+                .is_some(),
+            "no {name} in the menu"
+        );
+    }
+}
+
+#[test]
 fn source_pickers_default_to_in_use_show_notes_and_keep_a_user_pick() {
     use prw_dev::jobset::JOBS_SOURCE;
     use prw_dev::reader::sources::{Pool, Step, Way};

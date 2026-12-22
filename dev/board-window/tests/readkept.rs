@@ -114,13 +114,13 @@ fn the_model_list_reads_claude_json_in_claudes_config_folder() {
     assert_eq!(moment.home, t.path().join("home"));
     let mut read = json!({});
     moment.overlay(&mut Kept::default(), &mut read);
-    let aliases: Vec<&str> = read["settings"]["models"]
+    let versions: Vec<&str> = read["settings"]["models"]
         .as_array()
         .unwrap()
         .iter()
-        .filter_map(|row| row["alias"].as_str())
+        .filter_map(|row| row["version"].as_str())
         .collect();
-    assert_eq!(aliases, ["sonnet"]);
+    assert_eq!(versions, ["Opus", "Fable", "Sonnet 9.9", "Haiku"]);
 }
 
 #[test]

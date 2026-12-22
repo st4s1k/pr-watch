@@ -1,4 +1,4 @@
-use crate::claimer::Claimer;
+use crate::claimer::{Claimer, Sessions};
 use crate::read::Read;
 use crate::Error;
 use prw_core::log::{self, OrLog};
@@ -417,23 +417,11 @@ impl GiveBack<'_> {
                 }
             }
         }
-        let by_session = note
-            .claim
-            .as_ref()
-            .filter(|claim| self.take && matches!(claim.holder, Holder::Session(_)));
-        let told = match by_session {
-            Some(claim) => {
-                let records = Record::all(conn)?;
-                let running = Listed::with_mine(&records);
-                Claimer {
-                    key,
-                    claim,
-                    records: &records,
-                    running: &running,
-                }
+        let told = match note.claim.as_ref().filter(|_| self.take) {
+            Some(claim) => Sessions::naming(conn, claim)?
+                .claimer(key, claim)
                 .running_session()
-                .cloned()
-            }
+                .cloned(),
             None => None,
         };
         Ok(Some((note, told)))

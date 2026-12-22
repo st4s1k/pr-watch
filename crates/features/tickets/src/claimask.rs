@@ -1,5 +1,3 @@
-use prw_sessions::listed::Listed;
-use prw_sessions::record::Record;
 use prw_store::claimed;
 use prw_store::store::Db;
 use prw_types::claim::{Claim, Holder};
@@ -7,7 +5,7 @@ use prw_types::clock;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
 
-use crate::claimer::{Claimer, Live};
+use crate::claimer::{Live, Sessions};
 use crate::claims::Claims;
 use crate::prs::Pr;
 use crate::Error;
@@ -19,17 +17,8 @@ impl ClaimAsk {
         if claim.own().is_some() {
             return Err(Error::Refused(format!("{key}: it is your own task.")));
         }
-        let records = match claim.holder {
-            Holder::Session(_) => Record::all(conn)?,
-            Holder::Tool(_) | Holder::Terminal | Holder::Own { .. } => Vec::new(),
-        };
-        let running = Listed::with_mine(&records);
-        let claimer = Claimer {
-            key,
-            claim,
-            records: &records,
-            running: &running,
-        };
+        let sessions = Sessions::naming(conn, claim)?;
+        let claimer = sessions.claimer(key, claim);
         let live = claimer.live();
         let name = claimer.name();
         let owner = match (&claim.holder, live) {

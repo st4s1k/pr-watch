@@ -105,13 +105,56 @@ fn a_story_whose_claim_is_not_json_holds_its_subtask() {
     );
     assert!(line.ends_with("PR Watch's session stops here"), "{line}");
     assert_eq!(Claims::held_in(&conn, &tk("ORD-5")), Some(line));
-    assert_eq!(Claims(&conn).holder(&tk("ORD-5")), Some(tk("ORD-1")));
+    let held = Claims(&conn).holder(&tk("ORD-5")).expect("it is held");
+    assert_eq!(held.key, tk("ORD-1"));
+    assert!(held.claim.is_err(), "{held:?}");
     assert_eq!(Claims(&conn).by(&tk("ORD-5")).as_deref(), Some("someone"));
     assert_eq!(
         Claims(&conn).held(&tk("ORD-9")),
         None,
         "another ticket is free"
     );
+}
+
+#[test]
+fn a_tickets_holder_is_its_own_claim_or_its_storys_with_the_key_it_is_on() {
+    let conn = conn();
+    let read = r#"{"rows": [{"key": "ORD-5", "subtask": true, "parent": {"key": "ORD-1"}}], "family": []}"#;
+    keep::Keep::on(&conn)
+        .serve_put(READ, read)
+        .expect("the read");
+    let claim_on = |key: &str, by: &str| {
+        let holder = prw_types::claim::Holder::Session(by.into());
+        let claim = Claim {
+            holder,
+            at: "t".into(),
+        };
+        keep::Keep::on(&conn)
+            .note_put(NOTE, key, &claim.note().to_string())
+            .expect("claim");
+        Some(Held {
+            key: tk(key),
+            claim: Ok(claim),
+        })
+    };
+    let holder = || Claims(&conn).holder(&tk("ORD-5"));
+    assert_eq!(holder(), None, "nobody claimed it");
+
+    let storys = claim_on("ORD-1", "ORD-734-orders");
+    assert_eq!(holder(), storys, "the story's claim holds its subtask");
+
+    let own = claim_on("ORD-5", "ORD-735-lines");
+    assert_eq!(holder(), own, "its own claim comes before the story's");
+
+    keep::Keep::on(&conn)
+        .note_del(NOTE, "ORD-5")
+        .expect("given back");
+    assert_eq!(holder(), storys, "its own claim is gone");
+
+    keep::Keep::on(&conn)
+        .note_del(NOTE, "ORD-1")
+        .expect("given back");
+    assert_eq!(holder(), None, "both claims are gone");
 }
 
 #[test]

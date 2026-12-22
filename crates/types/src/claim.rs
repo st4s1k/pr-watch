@@ -62,6 +62,13 @@ impl Claim {
         self.holder.name()
     }
 
+    pub fn session(&self) -> Option<&str> {
+        match &self.holder {
+            Holder::Session(name) => Some(name),
+            Holder::Tool(_) | Holder::Terminal | Holder::Own { .. } => None,
+        }
+    }
+
     pub fn own(&self) -> Option<&str> {
         match &self.holder {
             Holder::Own { why, .. } => Some(why),

@@ -63,3 +63,23 @@ fn a_claim_names_its_holder() {
     assert_eq!(claim(Holder::Tool("the board".into())).name(), "the board");
     assert_eq!(claim(Holder::Session("ORD-1-x".into())).own(), None);
 }
+
+#[test]
+fn only_a_sessions_claim_names_a_session() {
+    let own = Holder::Own {
+        by: "ORD-1-x".into(),
+        why: "needs a DBA".into(),
+    };
+    for (holder, session) in [
+        (Holder::Session("ORD-1-x".into()), Some("ORD-1-x")),
+        (Holder::Tool("the board".into()), None),
+        (Holder::Terminal, None),
+        (own, None),
+    ] {
+        let claim = Claim {
+            holder,
+            at: String::new(),
+        };
+        assert_eq!(claim.session(), session, "{claim:?}");
+    }
+}

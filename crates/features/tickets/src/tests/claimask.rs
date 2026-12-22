@@ -2,6 +2,7 @@ use super::*;
 use prw_core::session::Kind;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_sessions::record::Record;
 use prw_store::keep;
 use prw_store::store;
 use prw_types::claim::{Claim, Holder};

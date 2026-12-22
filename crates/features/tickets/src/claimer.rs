@@ -12,7 +12,35 @@ use std::cell::OnceCell;
 
 use crate::mysession;
 
-type Sessions = (Vec<Record>, Vec<Listed>);
+#[derive(Default)]
+pub struct Sessions {
+    records: Vec<Record>,
+    running: Vec<Listed>,
+}
+
+impl Sessions {
+    pub fn naming(conn: &Db, claim: &Claim) -> Result<Self, prw_sessions::Error> {
+        match claim.session() {
+            Some(_) => Self::all(conn),
+            None => Ok(Self::default()),
+        }
+    }
+
+    fn all(conn: &Db) -> Result<Self, prw_sessions::Error> {
+        let records = Record::all(conn)?;
+        let running = Listed::with_mine(&records);
+        Ok(Self { records, running })
+    }
+
+    pub fn claimer<'a>(&'a self, key: &'a str, claim: &'a Claim) -> Claimer<'a> {
+        Claimer {
+            key,
+            claim,
+            records: &self.records,
+            running: &self.running,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Live {
@@ -42,14 +70,13 @@ impl<'a> Claimer<'a> {
         }
     }
 
+    fn named_session(&self) -> Option<&'a str> {
+        self.claim.session()?;
+        Some(self.name()).filter(|name| *name != Owner::UNNAMED)
+    }
+
     pub fn running_session(&self) -> Option<&'a Listed> {
-        if !matches!(self.claim.holder, Holder::Session(_)) {
-            return None;
-        }
-        let name = self.name();
-        if name == Owner::UNNAMED {
-            return None;
-        }
+        let name = self.named_session()?;
         self.running
             .iter()
             .find(|one| Owner::called(one) == name)
@@ -72,13 +99,7 @@ impl<'a> Claimer<'a> {
     }
 
     pub fn live(&self) -> Option<Live> {
-        if !matches!(self.claim.holder, Holder::Session(_)) {
-            return None;
-        }
-        let name = self.name();
-        if name == Owner::UNNAMED {
-            return None;
-        }
+        let name = self.named_session()?;
         if let Some(one) = self.running_session() {
             return Some(Live {
                 working: one.busy,
@@ -107,22 +128,12 @@ impl<'a> Claimer<'a> {
 
     pub fn row_of(conn: &Db, key: &str) -> Option<String> {
         let ticket: TicketKey = key.parse().ok()?;
-        let claims = claimed::Claims(conn);
-        let held = claims.holder(&ticket)?;
-        let Some(claim) = claims.kept(&held) else {
+        let held = claimed::Claims(conn).holder(&ticket)?;
+        let Ok(claim) = held.claim else {
             return Some(Self::unread_row());
         };
-        let records = Record::all(conn).ok()?;
-        let running = Listed::with_mine(&records);
-        Some(
-            Claimer {
-                key: held.as_str(),
-                claim: &claim,
-                records: &records,
-                running: &running,
-            }
-            .row(),
-        )
+        let sessions = Sessions::all(conn).ok()?;
+        Some(sessions.claimer(held.key.as_str(), &claim).row())
     }
 
     pub fn on_cards(conn: &Db, answer: &mut Value) {
@@ -142,28 +153,18 @@ impl<'a> Claimer<'a> {
 
     fn card_in(conn: &Db, ticket: &str, sessions: &OnceCell<Option<Sessions>>) -> Option<Value> {
         let ticket: TicketKey = ticket.parse().ok()?;
-        let claims = claimed::Claims(conn);
-        let held = claims.holder(&ticket)?;
-        let Some(claim) = claims.kept(&held) else {
+        let held = claimed::Claims(conn).holder(&ticket)?;
+        let Ok(claim) = held.claim else {
             let name = claimed::Claims::UNREAD_HOLDER;
-            return Some(Self::card(&held, name, &Self::unread_row()));
+            return Some(Self::card(&held.key, name, &Self::unread_row()));
         };
         if claim.own().is_some() {
             return None;
         }
-        let (records, running) = sessions
-            .get_or_init(|| {
-                let records = Record::all(conn).ok()?;
-                let running = Listed::with_mine(&records);
-                Some((records, running))
-            })
-            .as_ref()?;
-        let claimer = Claimer {
-            key: held.as_str(),
-            claim: &claim,
-            records,
-            running,
-        };
+        let claimer = sessions
+            .get_or_init(|| Sessions::all(conn).ok())
+            .as_ref()?
+            .claimer(held.key.as_str(), &claim);
         let name = claimer.name();
         let line = match (&claim.holder, claimer.live()) {
             (Holder::Tool(_) | Holder::Terminal, _) => format!("Claimed by {name}"),
@@ -194,7 +195,7 @@ impl<'a> Claimer<'a> {
             }
             (_, None) => format!("Claimed by {name} · not running"),
         };
-        Some(Self::card(&held, name, &line))
+        Some(Self::card(&held.key, name, &line))
     }
 
     fn card(held: &TicketKey, name: &str, line: &str) -> Value {

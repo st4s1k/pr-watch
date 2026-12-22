@@ -269,13 +269,22 @@ impl Note {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub struct Held {
+    pub key: TicketKey,
+    pub claim: Result<Claim, Failure>,
+}
+
 pub struct Claims<'a>(pub &'a Db);
 
 impl Claims<'_> {
     pub const UNREAD_HOLDER: &'static str = "someone";
 
     pub fn held_in(conn: &impl AsRx, key: &TicketKey) -> Option<String> {
-        let (claimed, claim) = Self::holding_in(conn, key)?;
+        let Held {
+            key: claimed,
+            claim,
+        } = Self::holder_in(conn, key)?;
         Some(match claim {
             Ok(claim) => format!(
                 "{claimed} is claimed by {} since {}: PR Watch's session stops here",
@@ -288,16 +297,13 @@ impl Claims<'_> {
         })
     }
 
-    fn holding_in(
-        conn: &impl AsRx,
-        key: &TicketKey,
-    ) -> Option<(TicketKey, Result<Claim, Failure>)> {
+    fn holder_in(conn: &impl AsRx, key: &TicketKey) -> Option<Held> {
         [Some(key.clone()), Self::story_of_in(conn, key)]
             .into_iter()
             .flatten()
-            .find_map(|claimed| {
-                let claim = Self::claim_in(conn, &claimed).transpose()?;
-                Some((claimed, claim))
+            .find_map(|key| {
+                let claim = Self::claim_in(conn, &key).transpose()?;
+                Some(Held { key, claim })
             })
     }
 
@@ -490,8 +496,8 @@ impl Claims<'_> {
         Self::place_in(self.0, key)?.1
     }
 
-    pub fn holder(&self, key: &TicketKey) -> Option<TicketKey> {
-        Self::holding_in(self.0, key).map(|(claimed, _)| claimed)
+    pub fn holder(&self, key: &TicketKey) -> Option<Held> {
+        Self::holder_in(self.0, key)
     }
 
     pub fn held(&self, key: &TicketKey) -> Option<String> {
@@ -499,8 +505,7 @@ impl Claims<'_> {
     }
 
     pub fn by(&self, key: &TicketKey) -> Option<String> {
-        let (_, claim) = Self::holding_in(self.0, key)?;
-        Some(claim.map_or_else(
+        Some(self.holder(key)?.claim.map_or_else(
             |_| Self::UNREAD_HOLDER.to_string(),
             |claim| claim.name().to_string(),
         ))

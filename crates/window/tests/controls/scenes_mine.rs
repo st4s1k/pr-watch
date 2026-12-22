@@ -206,24 +206,20 @@ impl MineScenes {
             Scene::of("My PRs › History", Pane::List, Worlds::history).sends("GET /api/history"),
             Scene::of("My PRs › Sprint 23", Pane::List, Worlds::history)
                 .after(&[Target::label("History")])
-                .hides("KIT-140 Export job retries"),
-            Scene::of(
-                "My PRs › KIT-140 Export job retries",
-                Pane::List,
-                Worlds::history,
-            )
-            .after(&[Target::label("History")])
-            .shows("KIT-143 ↗"),
+                .hides("Export job retries"),
+            Scene::of("My PRs › Export job retries", Pane::List, Worlds::history)
+                .after(&[Target::label("History")])
+                .shows("KIT-143 ↗"),
             Scene::of("My PRs › KIT-143 ↗", Pane::List, Worlds::history)
                 .after(&[
                     Target::label("History"),
-                    Target::label("KIT-140 Export job retries"),
+                    Target::label("Export job retries"),
                 ])
                 .opens("https://jira.example/browse/KIT-143"),
             Scene::of("My PRs › harbor #214 ↗", Pane::List, Worlds::history)
                 .after(&[
                     Target::label("History"),
-                    Target::label("KIT-140 Export job retries"),
+                    Target::label("Export job retries"),
                 ])
                 .opens("https://github.com/acme/harbor/pull/214"),
         ]

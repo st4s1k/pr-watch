@@ -7,7 +7,7 @@ use prw_window::folds::Folds;
 use prw_window::history::{HistoryAnswer, HistoryPr, HistorySprint, HistoryStory, HistoryTicket};
 use prw_window::myprs::MyPrs;
 
-fn sample_history() -> HistoryAnswer {
+pub(crate) fn sample_history() -> HistoryAnswer {
     HistoryAnswer {
         searched: true,
         count: 6,
@@ -166,15 +166,13 @@ fn the_folds_keep_what_you_pressed() {
 
         harness.get_by_label("History").click();
         harness.run_steps(3);
-        harness.get_by_label("KIT-140 Export job retries").click();
+        harness.get_by_label("Export job retries").click();
         harness.run_steps(2);
         assert!(harness.query_by_label("KIT-143 ↗").is_some());
 
         harness.get_by_label("Sprint 23").click();
         harness.run_steps(2);
-        assert!(harness
-            .query_by_label("KIT-140 Export job retries")
-            .is_none());
+        assert!(harness.query_by_label("Export job retries").is_none());
 
         harness.state_mut().keep_layout();
     }
@@ -188,9 +186,7 @@ fn the_folds_keep_what_you_pressed() {
         "History stayed open"
     );
     assert!(
-        harness
-            .query_by_label("KIT-140 Export job retries")
-            .is_none(),
+        harness.query_by_label("Export job retries").is_none(),
         "Sprint 23 stayed closed"
     );
 

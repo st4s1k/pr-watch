@@ -637,7 +637,7 @@ fn offline_or_failed_empty_list_does_not_claim_no_open_prs() {
     );
     assert!(
         harness_offline
-            .query_by_label("No open PRs of yours in the watched repos")
+            .query_by_label("No open PRs of yours in the watched repos.")
             .is_none(),
         "offline empty list must not claim there are no open PRs"
     );
@@ -649,7 +649,7 @@ fn offline_or_failed_empty_list_does_not_claim_no_open_prs() {
     let mut harness_failed = harness("failed-empty.json", prw);
     assert!(
         harness_failed
-            .query_by_label("No open PRs of yours in the watched repos")
+            .query_by_label("No open PRs of yours in the watched repos.")
             .is_some(),
         "healthy empty read shows the empty message"
     );
@@ -664,7 +664,7 @@ fn offline_or_failed_empty_list_does_not_claim_no_open_prs() {
     );
     assert!(
         harness_failed
-            .query_by_label("No open PRs of yours in the watched repos")
+            .query_by_label("No open PRs of yours in the watched repos.")
             .is_none(),
         "failed read over an empty list must not claim there are no open PRs"
     );

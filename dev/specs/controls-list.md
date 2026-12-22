@@ -86,7 +86,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - What it did, the run picker (link) · `GET /api/runs` · rust-switch · test: status_runs · window: My PRs › What it did · sends GET /api/did?repo=api&pr=221
 - History fold (header) · `GET /api/history` · rust-cards · test: history · window: My PRs › History
 - History sprint fold (header) · reads the kept layout, no request · rust-cards · test: history · window: My PRs › Sprint 23
-- History story fold (header) · reads the kept layout, no request · rust-cards · test: history · window: My PRs › KIT-140 Export job retries
+- History story fold (header) · reads the kept layout, no request · rust-cards · test: history · window: My PRs › Export job retries
 - History ticket link (link) · opens Jira, no request · rust-cards · test: history · window: My PRs › KIT-143 ↗
 - History PR link (link) · opens GitHub, no request · rust-cards · test: history · window: My PRs › harbor #214 ↗
 - Row Detail icon button, opens Detail for that PR (button) · no request · rust-cards · test: myprs · window: My PRs › Open Detail for api#221

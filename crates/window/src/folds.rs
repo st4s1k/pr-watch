@@ -43,6 +43,14 @@ impl Folds {
         Fold::of(["history ", key, "", ""])
     }
 
+    pub fn history_sprint(id: &str) -> Fold<'_> {
+        Fold::of(["history sprint:", id, "", ""])
+    }
+
+    pub fn history_story<'a>(sprint: &'a str, key: &'a str) -> Fold<'a> {
+        Fold::of(["history story:", sprint, ":", key])
+    }
+
     pub fn status(id: &str) -> Fold<'_> {
         Fold::of(["status ", id, "", ""])
     }

@@ -1,10 +1,95 @@
+use crate::fold::Fold;
 use crate::folds::Folds;
 use crate::history::{HistoryAnswer, HistoryPr, HistorySprint, HistoryStory, HistoryTicket};
+use crate::rowtext::{RowLink, RowSpot};
 use crate::ticketbranch::{Branch, Kid};
-use eframe::egui::{self, Pos2, Rect, Stroke, Ui, UiBuilder};
-use prw_ui::controls;
+use eframe::egui::{self, Galley, Pos2, Rect, Stroke, Ui, UiBuilder};
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote, HeadRects};
+use std::sync::Arc;
+
+struct HistoryFold<'a> {
+    key: Fold<'a>,
+    start: bool,
+}
+
+impl<'a> HistoryFold<'a> {
+    fn sprint(sprint: &'a HistorySprint) -> Self {
+        Self {
+            key: Folds::history_sprint(&sprint.id),
+            start: sprint.active,
+        }
+    }
+
+    fn story(sprint: &'a HistorySprint, story: &'a HistoryStory) -> Self {
+        Self {
+            key: Folds::history_story(&sprint.id, &story.key),
+            start: false,
+        }
+    }
+
+    fn open(&self, folds: &Folds) -> bool {
+        folds.open(&self.key, self.start)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct HistoryCols {
+    left: f32,
+    day: f32,
+    link: f32,
+}
+
+impl HistoryCols {
+    fn of(ui: &Ui, left: f32, answer: &HistoryAnswer, folds: &Folds) -> Self {
+        let mut cols = Self {
+            left,
+            day: theme::NO_GAP,
+            link: theme::NO_GAP,
+        };
+        let open = |sprint: &&HistorySprint| HistoryFold::sprint(sprint).open(folds);
+        let shown = answer.sprints.iter().filter(open);
+        for pr in shown.flat_map(|sprint| Self::shown_prs(sprint, folds)) {
+            if let Some(day) = Self::day(ui, pr) {
+                cols.day = cols.day.max(day.size().x);
+            }
+            cols.link = cols.link.max(Self::link(pr).width(ui));
+        }
+        cols
+    }
+
+    fn shown_prs<'a>(
+        sprint: &'a HistorySprint,
+        folds: &'a Folds,
+    ) -> impl Iterator<Item = &'a HistoryPr> {
+        let open = |story: &&HistoryStory| HistoryFold::story(sprint, story).open(folds);
+        let stories = sprint.stories.iter().filter(open);
+        stories
+            .flat_map(|story| &story.tickets)
+            .chain(&sprint.tickets)
+            .flat_map(|ticket| &ticket.prs)
+            .chain(&sprint.prs)
+    }
+
+    fn day(ui: &Ui, pr: &HistoryPr) -> Option<Arc<Galley>> {
+        let words = (!pr.day.is_empty()).then(|| format!("{} \u{b7} ", pr.day))?;
+        let font = theme::regular(theme::BODY);
+        let ink = theme::tokens(ui.ctx()).muted;
+        Some(ui.painter().layout_no_wrap(words, font, ink))
+    }
+
+    fn link(pr: &HistoryPr) -> RowLink<'_> {
+        RowLink {
+            name: &pr.place,
+            url: &pr.url,
+        }
+    }
+
+    fn at(self, level: u8) -> f32 {
+        self.left + theme::PAD + f32::from(level) * theme::TREE_STEP
+    }
+}
 
 pub struct HistoryView<'a> {
     pub answer: Option<&'a HistoryAnswer>,
@@ -41,14 +126,15 @@ impl HistoryView<'_> {
                 Self::note_row(ui, root_left, "Reading History\u{2026}");
             } else if let Some(answer) = self.answer {
                 if answer.sprints.is_empty() && answer.searched {
-                    Self::note_row(ui, root_left, "No ended PRs");
+                    Self::note_row(ui, root_left, "No merged or closed PRs yet.");
                 } else {
+                    let cols = HistoryCols::of(ui, root_left, answer, self.folds);
                     let mut sprint_kids = Vec::new();
                     for sprint in &answer.sprints {
-                        let rect = self.sprint(ui, root_left, sprint);
+                        let rect = self.sprint(ui, cols, sprint);
                         sprint_kids.push(Kid {
                             cy: rect.center().y,
-                            end: root_left + theme::PAD + theme::TREE_STEP,
+                            end: cols.at(1),
                         });
                     }
                     Branch::from_head(root_left, head.row.center().y, 0, &sprint_kids).paint(ui);
@@ -90,44 +176,43 @@ impl HistoryView<'_> {
         .inner
     }
 
-    fn sprint(&mut self, ui: &mut Ui, root_left: f32, sprint: &HistorySprint) -> Rect {
-        let sprint_key = format!("sprint:{}", sprint.id);
-        let key = Folds::history(&sprint_key);
-        let kept = self.folds.open(&key, sprint.active);
+    fn sprint(&mut self, ui: &mut Ui, cols: HistoryCols, sprint: &HistorySprint) -> Rect {
+        let fold = HistoryFold::sprint(sprint);
+        let kept = fold.open(self.folds);
         let mut open = kept;
         let count = if sprint.when.is_empty() {
             format!("\u{b7} {}", sprint.count)
         } else {
             format!("\u{b7} {} \u{b7} {}", sprint.when, sprint.count)
         };
-        let head = Self::indented_header(ui, root_left, 1, &sprint.name, &count, None, &mut open);
+        let head = Self::indented_header(ui, cols.left, 1, &sprint.name, &count, None, &mut open);
         if open != kept {
-            self.folds.keep(&key, open);
+            self.folds.keep(&fold.key, open);
         }
         if open {
             let mut kids = Vec::new();
             for story in &sprint.stories {
-                let rect = self.story(ui, root_left, &sprint.id, story);
+                let rect = self.story(ui, cols, sprint, story);
                 kids.push(Kid {
                     cy: rect.center().y,
-                    end: root_left + theme::PAD + 2.0 * theme::TREE_STEP,
+                    end: cols.at(2),
                 });
             }
             for ticket in &sprint.tickets {
-                let rect = Self::ticket_with_prs(ui, root_left, 2, ticket);
+                let cy = Self::ticket_with_prs(ui, cols, 2, ticket);
                 kids.push(Kid {
-                    cy: rect.center().y,
-                    end: root_left + theme::PAD + 2.0 * theme::TREE_STEP - theme::TIGHT_GAP,
+                    cy,
+                    end: cols.at(2) - theme::TIGHT_GAP,
                 });
             }
             for pr in &sprint.prs {
-                let rect = Self::pr_row(ui, root_left, 2, pr);
+                let cy = Self::pr_row(ui, cols, 2, pr);
                 kids.push(Kid {
-                    cy: rect.center().y,
-                    end: root_left + theme::PAD + 2.0 * theme::TREE_STEP - theme::TIGHT_GAP,
+                    cy,
+                    end: cols.at(2) - theme::TIGHT_GAP,
                 });
             }
-            Branch::from_head(root_left, head.row.center().y, 1, &kids).paint(ui);
+            Branch::from_head(cols.left, head.row.center().y, 1, &kids).paint(ui);
         }
         head.row
     }
@@ -135,148 +220,53 @@ impl HistoryView<'_> {
     fn story(
         &mut self,
         ui: &mut Ui,
-        root_left: f32,
-        sprint_id: &str,
+        cols: HistoryCols,
+        sprint: &HistorySprint,
         story: &HistoryStory,
     ) -> Rect {
-        let story_key = format!("story:{sprint_id}:{}", story.key);
-        let key = Folds::history(&story_key);
-        let kept = self.folds.open(&key, false);
+        let fold = HistoryFold::story(sprint, story);
+        let kept = fold.open(self.folds);
         let mut open = kept;
         let title = if story.title.is_empty() {
-            story.key.clone()
+            &story.key
         } else {
-            format!("{} {}", story.key, story.title)
+            &story.title
         };
         let count = format!("\u{b7} {}", story.count);
-        let link_words = format!("{} \u{2197}", story.key);
+        let link_words = RowLink {
+            name: &story.key,
+            url: &story.url,
+        }
+        .words();
         let link = (!story.url.is_empty()).then_some((link_words.as_str(), story.url.as_str()));
-        let head = Self::indented_header(ui, root_left, 2, &title, &count, link, &mut open);
+        let head = Self::indented_header(ui, cols.left, 2, title, &count, link, &mut open);
         if open != kept {
-            self.folds.keep(&key, open);
+            self.folds.keep(&fold.key, open);
         }
         if open {
             let mut kids = Vec::new();
             for ticket in &story.tickets {
-                let rect = Self::ticket_with_prs(ui, root_left, 3, ticket);
+                let cy = Self::ticket_with_prs(ui, cols, 3, ticket);
                 kids.push(Kid {
-                    cy: rect.center().y,
-                    end: root_left + theme::PAD + 3.0 * theme::TREE_STEP - theme::TIGHT_GAP,
+                    cy,
+                    end: cols.at(3) - theme::TIGHT_GAP,
                 });
             }
-            Branch::from_head(root_left, head.row.center().y, 2, &kids).paint(ui);
+            Branch::from_head(cols.left, head.row.center().y, 2, &kids).paint(ui);
         }
         head.row
     }
 
-    fn ticket_with_prs(ui: &mut Ui, root_left: f32, level: u8, ticket: &HistoryTicket) -> Rect {
-        let rect = Self::ticket_row(ui, root_left, level, ticket);
+    fn ticket_with_prs(ui: &mut Ui, cols: HistoryCols, level: u8, ticket: &HistoryTicket) -> f32 {
+        let cy = Self::ticket_row(ui, cols, level, ticket);
         for pr in &ticket.prs {
-            Self::pr_row(ui, root_left, level + 1, pr);
+            Self::pr_row(ui, cols, level + 1, pr);
         }
-        rect
+        cy
     }
 
-    fn ticket_row(ui: &mut Ui, root_left: f32, level: u8, ticket: &HistoryTicket) -> Rect {
+    fn lined_row(ui: &mut Ui, high: f32) -> Rect {
         let t = theme::tokens(ui.ctx());
-        let (rect, _) = ui.allocate_exact_size(
-            egui::vec2(ui.available_width(), theme::ROW + 2.0 * theme::ROW_PAD),
-            egui::Sense::hover(),
-        );
-        ui.painter().hline(
-            rect.x_range(),
-            rect.bottom(),
-            Stroke::new(theme::KIT_STROKE, t.hair),
-        );
-        let left = root_left + theme::PAD + f32::from(level) * theme::TREE_STEP;
-        let max_right = (rect.right() - theme::PAD).max(left);
-        let link = format!("{} \u{2197}", ticket.key);
-        let link_size = ui
-            .painter()
-            .layout_no_wrap(link.clone(), theme::regular(theme::BODY), t.blue)
-            .size();
-        let link_rect = Rect::from_min_size(
-            Pos2::new(left, rect.center().y - link_size.y / 2.0),
-            link_size,
-        );
-        if ticket.url.is_empty() {
-            ui.painter().text(
-                link_rect.min,
-                egui::Align2::LEFT_TOP,
-                &link,
-                theme::regular(theme::BODY),
-                t.blue,
-            );
-        } else {
-            let mut child = ui.new_child(UiBuilder::new().max_rect(link_rect).id_salt((
-                "history-ticket",
-                &ticket.key,
-                level,
-            )));
-            child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-            controls::web_link(&mut child, &link, &ticket.url);
-        }
-        if !ticket.title.is_empty() {
-            let title_x = left + link_size.x + theme::SMALL_GAP;
-            let room = (max_right - title_x).max(0.0);
-            let galley = widgets::truncated(
-                ui,
-                &ticket.title,
-                theme::semibold(theme::BODY),
-                t.text,
-                room,
-            );
-            let cut = galley.elided;
-            let title_rect = Rect::from_min_size(
-                Pos2::new(title_x, rect.center().y - galley.size().y / 2.0),
-                galley.size(),
-            );
-            ui.painter().galley(title_rect.min, galley, t.text);
-            if cut {
-                ui.interact(
-                    title_rect,
-                    ui.make_persistent_id(("history-ticket-title", &ticket.key, level)),
-                    egui::Sense::hover(),
-                )
-                .on_hover_text(&ticket.title);
-            }
-        }
-        rect
-    }
-
-    fn pr_row(ui: &mut Ui, root_left: f32, level: u8, pr: &HistoryPr) -> Rect {
-        let t = theme::tokens(ui.ctx());
-        let left = root_left + theme::PAD + f32::from(level) * theme::TREE_STEP;
-        let state_col = ui
-            .painter()
-            .layout_no_wrap("merged".into(), theme::regular(theme::BODY), t.violet)
-            .size()
-            .x
-            + theme::SMALL_GAP;
-        let title_x = left + state_col;
-        let day_words = if pr.day.is_empty() {
-            String::new()
-        } else {
-            format!("{} \u{b7} ", pr.day)
-        };
-        let link_words = format!("{} \u{2197}", pr.place);
-        let day_size = ui
-            .painter()
-            .layout_no_wrap(day_words.clone(), theme::regular(theme::BODY), t.muted)
-            .size();
-        let link_size = ui
-            .painter()
-            .layout_no_wrap(link_words.clone(), theme::regular(theme::BODY), t.blue)
-            .size();
-        let meta_w = day_size.x + link_size.x;
-        let avail_right = root_left + ui.available_width() - theme::PAD;
-        let single_room = avail_right - title_x - meta_w - theme::WIDE_GAP;
-        let narrow = single_room < theme::HISTORY_TITLE_MIN;
-        let high = if narrow {
-            theme::ROW * 2.0 + theme::ROW_PAD
-        } else {
-            theme::ROW + 2.0 * theme::ROW_PAD
-        };
         let (rect, _) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), high), egui::Sense::hover());
         ui.painter().hline(
@@ -284,8 +274,51 @@ impl HistoryView<'_> {
             rect.bottom(),
             Stroke::new(theme::KIT_STROKE, t.hair),
         );
-        let right = rect.right() - theme::PAD;
-        let line1_cy = if narrow {
+        rect
+    }
+
+    fn ticket_row(ui: &mut Ui, cols: HistoryCols, level: u8, ticket: &HistoryTicket) -> f32 {
+        let t = theme::tokens(ui.ctx());
+        let rect = Self::lined_row(ui, theme::ROW + 2.0 * theme::ROW_PAD);
+        let cy = rect.center().y;
+        let salt = (&ticket.key, level);
+        let spot = RowSpot {
+            left: cols.at(level),
+            cy,
+        };
+        let link = RowLink {
+            name: &ticket.key,
+            url: &ticket.url,
+        }
+        .show(ui, spot, salt);
+        if !ticket.title.is_empty() {
+            let left = link.right() + theme::SMALL_GAP;
+            let room = (rect.right() - theme::PAD - left).max(theme::NO_GAP);
+            let font = theme::semibold(theme::BODY);
+            let galley = widgets::truncated(ui, &ticket.title, font, t.text, room);
+            RowSpot { left, cy }.words(ui, galley, &ticket.title, salt);
+        }
+        cy
+    }
+
+    fn pr_row(ui: &mut Ui, cols: HistoryCols, level: u8, pr: &HistoryPr) -> f32 {
+        let t = theme::tokens(ui.ctx());
+        let font = theme::regular(theme::BODY);
+        let left = cols.at(level);
+        let title_x = left + SplitRow::label_w(ui, "merged") + theme::SMALL_GAP;
+        let right = cols.left + ui.available_width() - theme::PAD;
+        let link_x = right - cols.link;
+        let single_room = link_x - cols.day - theme::WIDE_GAP - title_x;
+        let narrow = single_room < theme::PR_TITLE_MIN;
+        let rect = Self::lined_row(
+            ui,
+            if narrow {
+                theme::ROW * 2.0 + theme::ROW_PAD
+            } else {
+                theme::ROW + 2.0 * theme::ROW_PAD
+            },
+        );
+        let cy = if narrow {
             rect.top() + theme::ROW / 2.0 + theme::TIGHT_GAP
         } else {
             rect.center().y
@@ -295,77 +328,36 @@ impl HistoryView<'_> {
         } else {
             t.muted
         };
-        let state_galley = ui.painter().layout_no_wrap(
-            pr.state.clone(),
-            theme::regular(theme::BODY),
+        ui.painter().text(
+            Pos2::new(left, cy),
+            egui::Align2::LEFT_CENTER,
+            &pr.state,
+            font.clone(),
             state_colour,
         );
-        ui.painter().galley(
-            Pos2::new(left, line1_cy - state_galley.size().y / 2.0),
-            state_galley,
-            state_colour,
-        );
-        let title_room = if narrow {
-            (right - title_x).max(0.0)
+        let room = if narrow {
+            (right - title_x).max(theme::NO_GAP)
         } else {
-            single_room.max(0.0)
+            single_room
         };
-        let title_galley = widgets::truncated(
-            ui,
-            &pr.title,
-            theme::regular(theme::BODY),
-            t.text,
-            title_room,
-        );
-        let title_cut = title_galley.elided;
-        let title_rect = Rect::from_min_size(
-            Pos2::new(title_x, line1_cy - title_galley.size().y / 2.0),
-            title_galley.size(),
-        );
-        ui.painter().galley(title_rect.min, title_galley, t.text);
-        if title_cut {
-            ui.interact(
-                title_rect,
-                ui.make_persistent_id(("history-pr-title", &pr.key)),
-                egui::Sense::hover(),
-            )
-            .on_hover_text(&pr.title);
-        }
-        let (meta_x, meta_cy) = if narrow {
-            (title_x, rect.top() + theme::ROW * 1.5 + theme::TIGHT_GAP)
+        let title = widgets::truncated(ui, &pr.title, font, t.text, room);
+        RowSpot { left: title_x, cy }.words(ui, title, &pr.title, &pr.key);
+
+        let day = HistoryCols::day(ui, pr);
+        let day_w = day.as_ref().map_or(theme::NO_GAP, |day| day.size().x);
+        let spot = if narrow {
+            RowSpot {
+                left: title_x + day_w,
+                cy: cy + theme::ROW,
+            }
         } else {
-            (right - meta_w, line1_cy)
+            RowSpot { left: link_x, cy }
         };
-        if !day_words.is_empty() {
-            ui.painter().text(
-                Pos2::new(meta_x, meta_cy - day_size.y / 2.0),
-                egui::Align2::LEFT_TOP,
-                &day_words,
-                theme::regular(theme::BODY),
-                t.muted,
-            );
+        if let Some(day) = day {
+            let at = Pos2::new(spot.left - day_w, spot.cy - day.size().y / 2.0);
+            ui.painter().galley(at, day, t.muted);
         }
-        let link_rect = Rect::from_min_size(
-            Pos2::new(meta_x + day_size.x, meta_cy - link_size.y / 2.0),
-            link_size,
-        );
-        if pr.url.is_empty() {
-            ui.painter().text(
-                link_rect.min,
-                egui::Align2::LEFT_TOP,
-                &link_words,
-                theme::regular(theme::BODY),
-                t.blue,
-            );
-        } else {
-            let mut child = ui.new_child(
-                UiBuilder::new()
-                    .max_rect(link_rect)
-                    .id_salt(("history-pr", &pr.key)),
-            );
-            child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-            controls::web_link(&mut child, &link_words, &pr.url);
-        }
-        rect
+        HistoryCols::link(pr).show(ui, spot, &pr.key);
+        cy
     }
 }

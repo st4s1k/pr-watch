@@ -1,5 +1,5 @@
 use crate::lastread::{fit_my_row, HoverTarget, LastRead, LastReadUi, MyRowFit, MyRowWidths};
-use crate::myprs::Card;
+use crate::myprs::{Card, CardUi};
 use crate::rowroom::RowRoom;
 use eframe::egui::{self, Color32, Galley, Pos2, Rect, Ui};
 use prw_ui::controls;
@@ -58,12 +58,18 @@ pub struct RowLines<'a> {
 
 impl RowLines<'_> {
     pub fn number_width(ui: &Ui, card: &Card) -> f32 {
-        Self::link_galley(ui, card).size().x
+        Self::body_width(ui, &card.link_words())
+    }
+
+    pub fn fits_wide(room: f32, num_w: f32) -> bool {
+        (room - num_w - theme::SMALL_GAP) / 2.0 >= theme::PR_TITLE_MIN
     }
 
     pub fn wide(&self, ui: &mut Ui, num_w: f32) -> RowDrawn {
         let t = theme::tokens(ui.ctx());
-        let link_hovered = self.number(ui, self.left, self.cy).0;
+        let link_hovered = self
+            .number(ui, &self.card.link_words(), self.left, self.cy)
+            .0;
         let text_left = self.left + num_w + theme::SMALL_GAP;
         let calls_full = self.calls(ui);
         let state_full = self.stand.full(ui);
@@ -183,8 +189,11 @@ impl RowLines<'_> {
             (None, !self.stand.words.is_empty())
         };
         let mut link_hovered = false;
-        if run.fits(ui, Self::number_width(ui, self.card)) && run.part(ui, 0.0) {
-            let (hovered, end) = self.number(ui, run.x, run.cy);
+        let link = [self.card.link_words(), self.card.number_words()]
+            .into_iter()
+            .find(|words| run.fits(ui, Self::body_width(ui, words)));
+        if let Some(words) = link.filter(|_| run.part(ui, 0.0)) {
+            let (hovered, end) = self.number(ui, &words, run.x, run.cy);
             link_hovered = hovered;
             run.x = end;
         }
@@ -240,21 +249,25 @@ impl RowLines<'_> {
         let calls_full = self.calls(ui);
         let state_full = self.stand.full(ui);
         let has_state = !self.stand.words.is_empty() || self.stand.spins;
-        let fit = self.fit_for(
-            ui,
-            lr,
-            &FitSlots {
-                room,
-                calls: calls_full.as_ref().map_or(0.0, |c| c.size().x),
-                state: if has_state { state_full.size().x } else { 0.0 },
-                spin: if has_state {
-                    self.stand.spin_width()
-                } else {
-                    0.0
-                },
-                link: Self::number_width(ui, self.card),
+        let mut slots = FitSlots {
+            room,
+            calls: calls_full.as_ref().map_or(0.0, |c| c.size().x),
+            state: if has_state { state_full.size().x } else { 0.0 },
+            spin: if has_state {
+                self.stand.spin_width()
+            } else {
+                0.0
             },
-        );
+            link: Self::number_width(ui, self.card),
+        };
+        let mut link = self.card.link_words();
+        let mut fit = self.fit_for(ui, lr, &slots);
+        let least = slots.link + Self::body_width(ui, BETWEEN) + Self::body_width(ui, &lr.short());
+        if fit.calls_room < slots.calls || fit.state_room < slots.state || least > room {
+            link = self.card.number_words();
+            slots.link = Self::body_width(ui, &link);
+            fit = self.fit_for(ui, lr, &slots);
+        }
 
         let mut x = self.left;
         let put_sep = |ui: &Ui, x: &mut f32| {
@@ -302,7 +315,7 @@ impl RowLines<'_> {
             (None, !self.stand.words.is_empty())
         };
         put_sep(ui, &mut x);
-        let (link_hovered, end) = self.number(ui, x, cy);
+        let (link_hovered, end) = self.number(ui, &link, x, cy);
         x = end;
         put_sep(ui, &mut x);
         let meta_room = (self.right - x).max(0.0);
@@ -337,15 +350,11 @@ impl RowLines<'_> {
             .galley(Pos2::new(x, cy - galley.size().y / 2.0), galley, colour);
     }
 
-    fn link_galley(ui: &Ui, card: &Card) -> Arc<Galley> {
+    fn number(&self, ui: &mut Ui, words: &str, left: f32, cy: f32) -> (bool, f32) {
         let t = theme::tokens(ui.ctx());
-        ui.painter()
-            .layout_no_wrap(card.link_words(), theme::regular(theme::BODY), t.blue)
-    }
-
-    fn number(&self, ui: &mut Ui, left: f32, cy: f32) -> (bool, f32) {
-        let t = theme::tokens(ui.ctx());
-        let galley = Self::link_galley(ui, self.card);
+        let galley =
+            ui.painter()
+                .layout_no_wrap(words.to_owned(), theme::regular(theme::BODY), t.blue);
         let rect = Rect::from_min_size(Pos2::new(left, cy - galley.size().y / 2.0), galley.size());
         if self.card.url.is_empty() {
             ui.painter().galley(rect.min, galley, t.blue);
@@ -357,7 +366,7 @@ impl RowLines<'_> {
                 .id_salt(("pr-link", &self.card.key)),
         );
         child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-        controls::web_link(&mut child, galley.text(), &self.card.url);
+        controls::web_link(&mut child, words, &self.card.url);
         (child.ui_contains_pointer(), rect.right())
     }
 

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My PRs and a PR's card stay whole at every width
+
+- **Fixed** On My PRs, a long repo name no longer takes the room of a PR's title, its state or its link. In a narrow window the row shows the link as `#97 ↗`.
+- **Fixed** In **History** on My PRs, the days and the links stand in columns, and a story says its key once.
+- **Added** On My PRs, in **History** and among the points of a PR's card, a title that is cut shows whole when you hover it. So does what a running session does and says.
+
 ### A ticket you work on shows under Started, not in a closed fold
 
 - **Fixed** On My tickets, a ticket of yours outside the active sprint now shows under **Started, outside this sprint** once work on it began: your PR is open, a session on it is live, you claimed it, or its step has begun, such as Planning or Building. Before, it stayed in the closed fold of its future sprint or in **Backlog** until Jira said it was in progress.

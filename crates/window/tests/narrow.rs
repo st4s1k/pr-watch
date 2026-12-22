@@ -782,7 +782,10 @@ fn slow_reviews_fixture() -> ReviewsFixture {
 
 #[test]
 fn slow_repo_age_shows_on_narrow_and_wide_rows_and_hovers_and_clears() {
-    for (width, expected_age) in [(400.0_f32, "12 min old"), (640.0_f32, "read 12 min ago")] {
+    for (width, expected_age, number) in [
+        (400.0_f32, "12 min old", "#214 \u{2197}"),
+        (640.0_f32, "read 12 min ago", "api #214 \u{2197}"),
+    ] {
         let mut state = slow_my_prs_state();
         if width < 560.0 {
             if let Some(data) = state.my_prs.as_mut() {
@@ -807,7 +810,7 @@ fn slow_repo_age_shows_on_narrow_and_wide_rows_and_hovers_and_clears() {
         harness.run();
 
         let row = harness.get_by_label("Split the ledger writer").rect();
-        let link = harness.get_by_label("api #214 \u{2197}").rect();
+        let link = harness.get_by_label(number).rect();
         let age_node = harness.get_by_label(expected_age);
         let age = age_node.rect();
         assert!(
@@ -1120,7 +1123,7 @@ fn tight_narrow_and_wide_my_prs_rows_keep_age_and_link_inside_buttons() {
         .get_by_label("Open Detail for api#214")
         .rect()
         .left();
-    let link = harness.get_by_label("api #214 \u{2197}").rect();
+    let link = harness.get_by_label("#214 \u{2197}").rect();
     let age = harness.get_by_label("12 min old").rect();
     assert!(
         link.right() <= age.left() + 1.0,

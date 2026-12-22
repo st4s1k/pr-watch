@@ -10,6 +10,7 @@ use crate::panehead::PaneHead;
 use crate::pending::{Control, Pending};
 use crate::rowactions::{detail_button, Show};
 use crate::rowlines::{RowLines, RowStand};
+use crate::rowtext::{RowLink, RowSpot};
 use crate::state::State;
 use crate::ticketbranch::{Branch, Kid};
 use eframe::egui::{
@@ -197,8 +198,9 @@ impl List<'_> {
         if behind < 2 && rebasing.is_none() && reason.is_none() {
             return;
         }
+        let inset = f32::from(theme::COVER_PAD_X);
         ui.horizontal(|ui| {
-            ui.add_space(theme::PAD);
+            ui.add_space(inset);
             if let Some(words) = rebasing {
                 let t = theme::tokens(ui.ctx());
                 widgets::pending(ui, waits, |ui| {
@@ -226,7 +228,7 @@ impl List<'_> {
         });
         if let Some(why) = reason {
             ui.horizontal(|ui| {
-                ui.add_space(theme::PAD);
+                ui.add_space(inset);
                 widgets::refused(ui, why);
             });
         }
@@ -246,7 +248,7 @@ impl List<'_> {
                 if data.cover.is_none() && read_failed.is_none() {
                     PaneHead::line(
                         ui,
-                        "No open PRs of yours in the watched repos",
+                        "No open PRs of yours in the watched repos.",
                         theme::tokens(ui.ctx()).muted,
                     );
                 }
@@ -420,10 +422,14 @@ impl List<'_> {
             rest: &group.say,
             room: theme::ICON_BUTTON.x,
         };
-        let words = format!("{} ↗", group.key);
+        let words = RowLink {
+            name: &group.key,
+            url: &group.url,
+        }
+        .words();
         let link = (!group.url.is_empty()).then_some((words.as_str(), group.url.as_str()));
         let head = widgets::story_header(ui, &group.title, &group.count, note, link, &mut open);
-        let cell = Rect::from_center_size(head.room.center(), theme::ICON_BUTTON);
+        let cell = Picks::cell(head.room.right() - theme::PAD, head.room.center().y);
         picks.chat(ui, cell, &group.key, || ChatUse::ticket(&group.key));
         if open {
             let mut kids = Self::card_rows(ui, list, &cards, num_w, picks, pending, 1);
@@ -524,39 +530,22 @@ impl List<'_> {
         picks.chat(ui, cell, &sub.key, || ChatUse::ticket(&sub.key));
         let left = caret + theme::TREE_STEP;
         let max_right = (cell.left() - theme::WIDE_GAP).max(left);
-        let link = format!("{} ↗", sub.key);
-        let link_size = ui
-            .painter()
-            .layout_no_wrap(link.clone(), theme::regular(theme::BODY), t.blue)
-            .size();
-        let link_at = Rect::from_min_size(
-            Pos2::new(left, rect.center().y - link_size.y / 2.0),
-            link_size,
-        );
-        if sub.url.is_empty() {
-            ui.painter().text(
-                link_at.min,
-                egui::Align2::LEFT_TOP,
-                &link,
-                theme::regular(theme::BODY),
-                t.blue,
-            );
-        } else {
-            let mut child = ui.new_child(
-                egui::UiBuilder::new()
-                    .max_rect(link_at)
-                    .id_salt(("sub-link", &sub.key)),
-            );
-            child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-            controls::web_link(&mut child, &link, &sub.url);
+        let cy = rect.center().y;
+        let link = RowLink {
+            name: &sub.key,
+            url: &sub.url,
         }
+        .show(ui, RowSpot { left, cy }, &sub.key);
         if !sub.title.is_empty() {
-            let title_x = left + link_size.x;
-            let room = (max_right - title_x).max(0.0);
+            let spot = RowSpot {
+                left: link.right(),
+                cy,
+            };
+            let room = (max_right - spot.left).max(theme::NO_GAP);
             let words = format!(" · {}", sub.title);
-            let galley = widgets::truncated(ui, &words, theme::regular(theme::BODY), t.muted, room);
-            let at = Pos2::new(title_x, rect.center().y - galley.size().y / 2.0);
-            ui.painter().galley(at, galley, t.muted);
+            let font = theme::regular(theme::BODY);
+            let galley = widgets::truncated(ui, words, font, t.muted, room);
+            spot.words(ui, galley, &sub.title, &sub.key);
         }
         rect
     }
@@ -623,10 +612,11 @@ impl List<'_> {
             cy,
             in_group: level > 0,
         };
-        let drawn = if rect.width() < theme::ROW_BREAK {
-            lines.narrow(ui)
-        } else {
+        let room = lines.right - rect.left() - Self::text_left();
+        let drawn = if rect.width() >= theme::ROW_BREAK && RowLines::fits_wide(room, num_w) {
             lines.wide(ui, num_w)
+        } else {
+            lines.narrow(ui)
         };
         if is_selected {
             let bg = if Self::has_edge(card) {

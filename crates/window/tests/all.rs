@@ -83,6 +83,8 @@ mod merged;
 mod minepictures;
 mod minepress;
 #[cfg(feature = "plus")]
+mod mineshape;
+#[cfg(feature = "plus")]
 mod myprs;
 #[cfg(feature = "plus")]
 mod mytickets;

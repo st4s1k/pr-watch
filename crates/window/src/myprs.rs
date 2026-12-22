@@ -40,6 +40,7 @@ impl PieceView {
 pub trait CardUi {
     fn tone(&self) -> Tone;
     fn mark(&self) -> Mark;
+    fn number_words(&self) -> String;
 }
 
 impl CardUi for Card {
@@ -61,5 +62,9 @@ impl CardUi for Card {
             CardMark::Run => Mark::Ring(Tone::Blue),
             CardMark::Other => Mark::Hollow,
         }
+    }
+
+    fn number_words(&self) -> String {
+        format!("#{} \u{2197}", self.number)
     }
 }

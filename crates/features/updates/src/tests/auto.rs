@@ -5,6 +5,7 @@ use prw_types::clock;
 use serde_json::json;
 
 use super::Auto;
+use crate::releases::Edition;
 use crate::swapops::{Exchange, RealSwapOps, SwapOps, REAL_OPS};
 use crate::system::System;
 use crate::world::World;
@@ -152,26 +153,18 @@ fn the_automatic_update_installs_while_a_session_works_and_says_so() {
     assert_eq!(auto.run()["action"], "none");
 }
 
-#[cfg(all(feature = "plus", not(feature = "dev")))]
+#[cfg(not(feature = "dev"))]
 #[test]
-fn bridge_auto_update_defers_to_update_dialog_instead_of_silent_install() {
-    let mut world = World::new("bridge-auto");
+fn an_app_named_pr_watch_with_jira_updates_its_own_folder_and_adds_no_plus_app() {
+    let mut world = World::new("auto-own-folder");
     world.config(r#"{"auto_update": true, "jira_site": "https://acme.atlassian.net"}"#);
     let here = world.app("github.com/acme/pr-watch");
-    world.feed.expect_list().returning(|_, _| {
-        Ok(serde_json::json!([{
-            "tag_name": "v1.1.0",
-            "draft": false,
-            "prerelease": false,
-            "assets": [
-                {"name": "PR-Watch-v1.1.0.zip"},
-                {"name": "PR-Watch-v1.1.0.zip.sha256"},
-                {"name": "PR-Watch-Plus-v1.1.0.zip"},
-                {"name": "PR-Watch-Plus-v1.1.0.zip.sha256"}
-            ]
-        }])
-        .to_string())
-    });
+    world.publishes_editions("v1.1.0", Edition::App);
+    world
+        .programs
+        .expect_prw()
+        .returning(|_, _| Err(std::io::Error::other("no program")));
+    world.notifier.expect_send().return_const(());
 
     let mut look = crate::look::Look::of(&world.state_dir, &here, None, Some(&world.feed));
     look.system = System::Mac;
@@ -191,12 +184,12 @@ fn bridge_auto_update_defers_to_update_dialog_instead_of_silent_install() {
     };
     let result = auto.run();
 
-    assert_eq!(result["action"], "deferred", "{result}");
+    assert_eq!(result["action"], "updated", "{result}");
+    assert_eq!(
+        std::fs::read_to_string(here.dir.join("VERSION")).unwrap(),
+        "v1.1.0"
+    );
     assert!(!world.folder.join("Apps/PR Watch Plus.app").exists());
-    assert!(crate::saved::Saved(&world.state_dir).read()["autoTried"].is_null());
-    let line = crate::line::Line(&look.status()).answer_typed();
-    assert_eq!(line.show, prw_answers::updateline::Show::Button, "{line:?}");
-    assert!(line.migrate_to_plus, "{line:?}");
 }
 
 struct ReadOnlyAutoOps;

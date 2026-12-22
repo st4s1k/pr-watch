@@ -17,33 +17,17 @@ pub enum Edition {
 }
 
 impl Edition {
-    pub fn is_bridge(app: Option<&Path>) -> bool {
-        cfg!(all(feature = "plus", not(feature = "dev")))
-            && app
-                .and_then(Path::file_name)
-                .is_some_and(|name| name == "PR Watch.app")
-    }
-
     pub fn for_app(app: Option<&Path>) -> Self {
         if cfg!(feature = "dev") {
-            Self::Dev
-        } else if cfg!(feature = "plus") {
-            if Self::is_bridge(app) {
-                Self::App
-            } else {
-                Self::Plus
-            }
+            return Self::Dev;
+        }
+        let in_base_folder = app
+            .and_then(Path::file_name)
+            .is_some_and(|name| name == "PR Watch.app");
+        if cfg!(feature = "plus") && !in_base_folder {
+            Self::Plus
         } else {
             Self::App
-        }
-    }
-
-    pub fn parse(word: &str) -> Option<Self> {
-        match word {
-            "app" => Some(Self::App),
-            "plus" => Some(Self::Plus),
-            "dev" => Some(Self::Dev),
-            _ => None,
         }
     }
 

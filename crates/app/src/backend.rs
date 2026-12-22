@@ -76,7 +76,7 @@ use prw_window::sessions::{Screen, ScreenSize, SessionsAnswer};
 use prw_window::stages::{StagesAnswer, REVIEW, TICKET};
 use prw_window::terminaldata::{TerminalError, TerminalFolder, TerminalSnapshot};
 use prw_window::tickets::{Tickets, TicketsRead};
-use prw_window::updateline::{InstallDone, UpdateLine};
+use prw_window::updateline::UpdateLine;
 use prw_window::usage::UsageAnswer;
 use prw_window::wake::Wake;
 use prw_window::welcome::Welcome;
@@ -234,17 +234,11 @@ impl Prw for BackendPrw {
         })
     }
 
-    fn update_now(&self) -> Receiver<Result<InstallDone, String>> {
-        self.on_thread(|rt| UpdatePress::apply_install_typed(rt, None).map_err(|r| r.words))
+    fn update_now(&self) -> Receiver<Result<String, String>> {
+        self.on_thread(|rt| UpdatePress::apply_install_typed(rt).map_err(|r| r.words))
     }
 
-    fn update_now_edition(&self, edition: Option<String>) -> Receiver<Result<InstallDone, String>> {
-        self.on_thread(move |rt| {
-            UpdatePress::apply_install_typed(rt, edition.as_deref()).map_err(|r| r.words)
-        })
-    }
-
-    fn install_plus(&self) -> Receiver<Result<InstallDone, String>> {
+    fn install_plus(&self) -> Receiver<Result<Option<PathBuf>, String>> {
         self.on_thread(|rt| UpdatePress::install_plus_done_typed(rt).map_err(|r| r.words))
     }
 

@@ -22,3 +22,5 @@ Each edition updates from its own asset (`Edition::App`, `Edition::Plus`, `Editi
 Why: On 2026-12-15, the maintainer wanted a clean reviews-only edition. They picked `PR Watch` for reviews and `PR Watch Plus` for the full workflow. That gives new users the calm reviews app first without a paid-sounding "Pro" label.
 
 Then (2026-12-15, migration): Migration runs in two layers so no settings or history are lost. Release N ships as a bridge with `PR-Watch-Plus` beside a still-full `PR-Watch`. Its updater checks for Plus settings (`jira_site`, Jira login, `private_review`, `auto_fix`, or ticket switches) and moves those installs to `PR Watch Plus.app` on Release N+1. Base `PR Watch` also shows a one-click `Install PR Watch Plus` banner if Plus data exists on disk, catching anyone who skipped Release N.
+
+Then (2026-12-22): The first of the two layers, the question the bridge release asked at its next update, left the code. No app since v1.448.0 can show it, and an older install asks with its own code. The notice in the reviews-only app stays.

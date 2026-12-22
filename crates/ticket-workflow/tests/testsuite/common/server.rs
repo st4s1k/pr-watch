@@ -777,8 +777,8 @@ impl Server {
         }
     }
 
-    pub fn update_apply(&self, edition: Option<&str>) -> Reply {
-        match UpdatePress::apply_typed(&self.runtime, edition) {
+    pub fn update_apply(&self) -> Reply {
+        match UpdatePress::apply_typed(&self.runtime) {
             Ok(outcome) => Self::coded_json(200, &json!(outcome)),
             Err((kind, outcome)) => Self::coded_json(kind.code(), &json!(outcome)),
         }

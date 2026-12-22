@@ -6,7 +6,7 @@ use eframe::egui::{
     self, text::LayoutJob, Context, Frame, Id, Margin, RichText, Role, ScrollArea, Sense, Ui,
     WidgetInfo,
 };
-pub use prw_answers::updateline::{InstallDone, Show, UpdateLine, UpdateText};
+pub use prw_answers::updateline::{Show, UpdateLine, UpdateText};
 pub use prw_answers::whatsnew::{Note, NotePart};
 use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
@@ -17,7 +17,7 @@ use std::sync::mpsc::Receiver;
 
 enum Install {
     Idle,
-    Running(Receiver<Result<InstallDone, String>>),
+    Running(Receiver<Result<String, String>>),
     Done(Result<String, String>),
 }
 
@@ -27,7 +27,6 @@ pub struct UpdateState {
     open: bool,
     fresh: bool,
     install: Install,
-    switch_to: Option<PathBuf>,
     files: FileOpens,
 }
 
@@ -39,7 +38,6 @@ impl Default for UpdateState {
             open: false,
             fresh: true,
             install: Install::Idle,
-            switch_to: None,
             files: FileOpens::default(),
         }
     }
@@ -52,10 +50,6 @@ impl UpdateState {
 
     pub fn is_installing(&self) -> bool {
         matches!(self.install, Install::Running(_))
-    }
-
-    pub fn take_switch_to(&mut self) -> Option<PathBuf> {
-        self.switch_to.take()
     }
 
     pub fn read_round(&mut self, prw: &dyn Prw) {
@@ -71,16 +65,8 @@ impl UpdateState {
     }
 
     pub fn install(&mut self, prw: &dyn Prw) {
-        self.install_edition(prw, None);
-    }
-
-    pub fn install_edition(&mut self, prw: &dyn Prw, edition: Option<&str>) {
         if !self.is_installing() {
-            let rx = match edition {
-                Some(edition) => prw.update_now_edition(Some(edition.to_string())),
-                None => prw.update_now(),
-            };
-            self.install = Install::Running(rx);
+            self.install = Install::Running(prw.update_now());
         }
     }
 
@@ -96,15 +82,7 @@ impl UpdateState {
         }
         if let Install::Running(receiver) = &self.install {
             if let Some(result) = Reading::recv(receiver, "The update") {
-                self.install = Install::Done(match result {
-                    Ok(done) => {
-                        if let Some(app) = done.installed_app {
-                            self.switch_to = Some(app);
-                        }
-                        Ok(done.message)
-                    }
-                    Err(why) => Err(why),
-                });
+                self.install = Install::Done(result);
                 self.reading = None;
                 self.read_round(prw);
             }
@@ -206,8 +184,6 @@ impl UpdateSpot<'_> {
 enum Answer {
     Waiting,
     UpdateNow,
-    UpdatePlus,
-    SwitchBase,
     Close,
     Open(PathBuf),
 }
@@ -219,26 +195,18 @@ impl UpdateDialog {
         if !state.open {
             return;
         }
-        let (text, migrate_to_plus) = state.answer.as_ref().map_or_else(
-            || (UpdateText::default(), false),
-            |line| (line.dialog.clone(), line.migrate_to_plus),
-        );
+        let text = state
+            .answer
+            .as_ref()
+            .map(|line| line.dialog.clone())
+            .unwrap_or_default();
         let modal = Dialog::modal(ctx, Id::unique("prw-update-available")).show(ctx, |ui| {
-            Self::body(
-                ui,
-                &text,
-                migrate_to_plus,
-                &state.install,
-                state.fresh,
-                state.files.note(),
-            )
+            Self::body(ui, &text, &state.install, state.fresh, state.files.note())
         });
         state.fresh = false;
         let running = state.is_installing();
         match modal.inner {
             Answer::UpdateNow => state.install(prw),
-            Answer::UpdatePlus => state.install_edition(prw, Some("plus")),
-            Answer::SwitchBase => state.install_edition(prw, Some("app")),
             Answer::Close => state.open = false,
             Answer::Open(path) => state.files.open(prw, path),
             Answer::Waiting if modal.should_close() && !running => state.open = false,
@@ -246,14 +214,7 @@ impl UpdateDialog {
         }
     }
 
-    fn body(
-        ui: &mut Ui,
-        text: &UpdateText,
-        migrate_to_plus: bool,
-        install: &Install,
-        first: bool,
-        note: &str,
-    ) -> Answer {
+    fn body(ui: &mut Ui, text: &UpdateText, install: &Install, first: bool, note: &str) -> Answer {
         let t = theme::tokens(ui.ctx());
         ui.set_max_width(theme::DIALOG_WIDTH);
         ui.label(RichText::new("Update available").font(semibold(theme::HEADING)));
@@ -292,7 +253,7 @@ impl UpdateDialog {
             ui.label(RichText::new(note).color(t.red));
         }
         ui.add_space(theme::SECTION_GAP);
-        let answer = Self::foot(ui, migrate_to_plus, install, first);
+        let answer = Self::foot(ui, install, first);
         file.map_or(answer, Answer::Open)
     }
 
@@ -332,14 +293,9 @@ impl UpdateDialog {
         .file
     }
 
-    fn foot(ui: &mut Ui, migrate_to_plus: bool, install: &Install, first: bool) -> Answer {
+    fn foot(ui: &mut Ui, install: &Install, first: bool) -> Answer {
         let update = [Press::main("Update now")];
-        let migrate = [
-            Press::main("Update to PR Watch Plus"),
-            Press::boxed("Switch to PR Watch (reviews only)"),
-        ];
         let (cancel, presses): (_, &[Press]) = match install {
-            Install::Idle if migrate_to_plus => ("Cancel", &migrate),
             Install::Idle => ("Cancel", &update),
             Install::Running(_) => return Answer::Waiting,
             Install::Done(_) => ("Done", &[]),
@@ -350,8 +306,6 @@ impl UpdateDialog {
             first: first && matches!(install, Install::Idle),
         };
         match foot.show_holding_cancel(ui) {
-            Pressed::Press(0) if migrate_to_plus => Answer::UpdatePlus,
-            Pressed::Press(1) if migrate_to_plus => Answer::SwitchBase,
             Pressed::Press(_) => Answer::UpdateNow,
             Pressed::Cancel => Answer::Close,
             Pressed::Waiting => Answer::Waiting,

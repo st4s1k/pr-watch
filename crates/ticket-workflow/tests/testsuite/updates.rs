@@ -499,7 +499,7 @@ fn after_the_app_swapped_update_reports_restarting() {
     let before = server.page("/api/status").json()["update"]["version"].clone();
     assert_eq!(before, "v1.0.0");
 
-    let done = server.update_apply(None);
+    let done = server.update_apply();
     assert_eq!(done.code, 200, "{}", done.body);
     assert_eq!(done.json()["ok"], true, "{}", done.body);
     assert_eq!(done.json()["updated"], true, "{}", done.body);
@@ -514,7 +514,7 @@ fn nothing_restarts_when_the_swap_is_refused() {
     let _quit = QuitAtEnd(&up);
     let server = serve_with_update(&up, true);
 
-    let refused = server.update_apply(None);
+    let refused = server.update_apply();
     assert_eq!(refused.code, 409, "{}", refused.body);
     assert_eq!(refused.json()["restarting"], false, "{}", refused.body);
     assert_eq!(up.marker(), "old");

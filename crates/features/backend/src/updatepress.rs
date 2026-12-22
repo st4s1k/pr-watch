@@ -1,8 +1,9 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use prw_answers::look::Look;
 use prw_answers::refusal::{Refusal, RefusalKind};
-use prw_answers::updateline::{InstallDone, UpdateApplyAnswer, UpdateCheckAnswer, UpdateLine};
+use prw_answers::updateline::{UpdateApplyAnswer, UpdateCheckAnswer, UpdateLine};
 use prw_answers::whatsnew::{WhatsNew, WhatsNewAsk};
 use prw_core::here::Here;
 use prw_types::statedir::StateDir;
@@ -77,23 +78,9 @@ impl UpdatePress {
         }
     }
 
-    fn apply_done(
-        outcome: Result<UpdateApplyAnswer, (RefusalKind, UpdateApplyAnswer)>,
-    ) -> Result<InstallDone, Refusal> {
-        match outcome {
-            Ok(done) => Ok(InstallDone {
-                message: done.message,
-                installed_app: done.installed_app.map(std::path::PathBuf::from),
-            }),
-            Err((_, done)) => Err(Refusal::conflict(done.message)),
-        }
-    }
-
     pub fn apply_typed(
         runtime: &AppRuntime,
-        edition: Option<&str>,
     ) -> Result<UpdateApplyAnswer, (RefusalKind, UpdateApplyAnswer)> {
-        let edition = edition.and_then(prw_updates::Edition::parse);
         let typed = prw_updates::Updates::of(
             &runtime.state_dir,
             runtime.parts.git(),
@@ -101,15 +88,14 @@ impl UpdatePress {
             runtime.parts.programs(),
             runtime.parts.notifier(),
         )
-        .apply_for_typed(prw_updates::How::Update, edition);
+        .apply_typed(prw_updates::How::Update);
         Self::finish_apply(runtime, typed, true)
     }
 
-    pub fn apply_install_typed(
-        runtime: &AppRuntime,
-        edition: Option<&str>,
-    ) -> Result<InstallDone, Refusal> {
-        Self::apply_done(Self::apply_typed(runtime, edition))
+    pub fn apply_install_typed(runtime: &AppRuntime) -> Result<String, Refusal> {
+        Self::apply_typed(runtime)
+            .map(|done| done.message)
+            .map_err(|(_, done)| Refusal::conflict(done.message))
     }
 
     pub fn install_plus_typed(
@@ -126,8 +112,10 @@ impl UpdatePress {
         Self::finish_apply(runtime, typed, false)
     }
 
-    pub fn install_plus_done_typed(runtime: &AppRuntime) -> Result<InstallDone, Refusal> {
-        Self::apply_done(Self::install_plus_typed(runtime))
+    pub fn install_plus_done_typed(runtime: &AppRuntime) -> Result<Option<PathBuf>, Refusal> {
+        Self::install_plus_typed(runtime)
+            .map(|done| done.installed_app.map(PathBuf::from))
+            .map_err(|(_, done)| Refusal::conflict(done.message))
     }
 
     pub fn whatsnew_typed(parts: &dyn BackendParts, ask: &WhatsNewAsk) -> WhatsNew {

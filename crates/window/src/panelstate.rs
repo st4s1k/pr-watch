@@ -5,7 +5,6 @@ use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::settings::Section;
 use crate::tray::TrayShown;
-use crate::updateline::InstallDone;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
@@ -121,7 +120,7 @@ pub enum Outside {
 enum PlusInstall {
     #[default]
     Idle,
-    Running(Receiver<Result<InstallDone, String>>),
+    Running(Receiver<Result<Option<PathBuf>, String>>),
     Failed(String),
 }
 
@@ -262,11 +261,9 @@ impl PanelState {
         if let PlusInstall::Running(receiver) = &self.plus_install {
             if let Some(result) = Reading::recv(receiver, "Installing PR Watch Plus") {
                 match result {
-                    Ok(done) => {
+                    Ok(app) => {
                         self.plus_install = PlusInstall::Idle;
-                        if let Some(app) = done.installed_app {
-                            self.switch_to = Some(app);
-                        }
+                        self.switch_to = app;
                     }
                     Err(why) => self.plus_install = PlusInstall::Failed(why),
                 }

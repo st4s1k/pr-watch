@@ -1,7 +1,7 @@
 use std::fs;
 
 use prw_store::keep::Keep;
-use prw_store::store::{Db, Store};
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
@@ -11,15 +11,6 @@ const DISMISSED_KEY: &str = "migration_plus_dismissed";
 pub struct Migration;
 
 impl Migration {
-    pub fn uses_plus_in_state(state_dir: &StateDir) -> bool {
-        let db = state_dir
-            .db()
-            .is_file()
-            .then(|| Store::open_read(&state_dir.db()).ok())
-            .flatten();
-        Self::uses_plus_features(state_dir, db.as_ref())
-    }
-
     pub fn uses_plus_features(state_dir: &StateDir, db: Option<&Db>) -> bool {
         if Self::config_uses_plus(state_dir) {
             return true;

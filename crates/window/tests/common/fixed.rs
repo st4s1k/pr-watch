@@ -41,7 +41,7 @@ use prw_window::sessions::{RunStyle, Screen, ScreenHue, ScreenRun, ScreenSize, S
 use prw_window::stages::StagesAnswer;
 use prw_window::terminaldata::{TermCursor, TerminalError, TerminalFolder, TerminalSnapshot};
 use prw_window::tickets::{Tickets, TicketsRead};
-use prw_window::updateline::{InstallDone, UpdateLine};
+use prw_window::updateline::UpdateLine;
 use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
 use prw_window::whatsnew::WhatsNew;
@@ -130,7 +130,8 @@ pub type Held = Arc<Mutex<Vec<mpsc::Sender<Result<String, String>>>>>;
 pub type HeldRebase = Arc<Mutex<Vec<mpsc::Sender<Result<RebaseFacts, String>>>>>;
 pub type HeldMyPrs = Arc<Mutex<Vec<mpsc::Sender<Result<MyPrs, String>>>>>;
 
-pub type HeldInstallPlus = Arc<Mutex<Vec<mpsc::Sender<Result<InstallDone, String>>>>>;
+pub type HeldInstallPlus =
+    Arc<Mutex<Vec<mpsc::Sender<Result<Option<std::path::PathBuf>, String>>>>>;
 
 #[derive(Default)]
 struct FakeTerm {
@@ -742,26 +743,18 @@ impl Prw for Fixed {
         receive
     }
 
-    fn update_now(&self) -> Receiver<Result<InstallDone, String>> {
+    fn update_now(&self) -> Receiver<Result<String, String>> {
         self.log("POST /api/update");
         mpsc::channel().1
     }
 
-    fn update_now_edition(&self, edition: Option<String>) -> Receiver<Result<InstallDone, String>> {
-        match edition {
-            Some(edition) => self.log(format!("POST /api/update {edition}")),
-            None => self.log("POST /api/update"),
-        }
-        mpsc::channel().1
-    }
-
-    fn install_plus(&self) -> Receiver<Result<InstallDone, String>> {
+    fn install_plus(&self) -> Receiver<Result<Option<std::path::PathBuf>, String>> {
         self.log("POST /api/update/plus");
         let (send, receive) = mpsc::channel();
         if let Some(held) = &self.install_plus_held {
             held.lock().unwrap().push(send);
         } else {
-            let _ = send.send(Ok(InstallDone::message("Installed PR Watch Plus")));
+            let _ = send.send(Ok(None));
         }
         receive
     }

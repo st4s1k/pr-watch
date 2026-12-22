@@ -1,8 +1,7 @@
 use crate::common;
 
 use common::fixed::Fixed;
-use common::watching::{update_world, window, Watching};
-use eframe::egui::Role;
+use common::watching::{window, Watching};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::app::App;
 use prw_window::framelayout::FrameLayout;
@@ -12,7 +11,6 @@ use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::panel::PanelAnswer;
 use prw_window::settings::Section;
-use prw_window::updateline::Show;
 use prw_window::welcome::{MissingRow, Welcome};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -166,35 +164,6 @@ fn safety_net_banner_shows_only_when_plus_and_not_dismissed() {
         .unwrap()
         .iter()
         .any(|call| call == "POST /api/action migration-plus-dismiss"));
-}
-
-#[test]
-fn bridge_update_dialog_offers_plus_and_reviews_only() {
-    let (prw, seen) = Watching::new();
-    let mut line = update_world();
-    line.show = Show::Button;
-    line.why = None;
-    line.migrate_to_plus = true;
-    let mut harness = window(
-        "editions-bridge-dialog.json",
-        prw.update_answers(vec![Ok(line)]),
-    );
-    harness.run_steps(4);
-    harness
-        .get_by_role_and_label(Role::Button, "Update")
-        .click();
-    harness.run_steps(6);
-
-    harness.get_by_role_and_label(Role::Button, "Switch to PR Watch (reviews only)");
-    harness
-        .get_by_role_and_label(Role::Button, "Update to PR Watch Plus")
-        .click();
-    harness.run_steps(6);
-
-    assert_eq!(
-        seen.lock().unwrap().update_editions,
-        vec![Some("plus".into())]
-    );
 }
 
 #[test]

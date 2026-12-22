@@ -9,8 +9,10 @@ use prw_core::programs::MockPrograms;
 use prw_core::releasefeed::MockReleaseFeed;
 use prw_core::HostError;
 use prw_types::statedir::StateDir;
+use serde_json::json;
 
 use crate::appswap::AppSwap;
+use crate::releases::Edition;
 
 pub(crate) const INSIDE: &str = "Contents/Resources/pr-watch";
 pub(crate) const NEWEST: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -147,6 +149,46 @@ impl World {
                 write_asset(folder, name, &archive, &digest);
                 Ok(())
             });
+    }
+
+    pub fn publishes_editions(&mut self, version: &str, taken: Edition) {
+        let assets: Vec<_> = [Edition::App, Edition::Plus]
+            .into_iter()
+            .flat_map(|edition| {
+                let zip = edition.zip_name(version);
+                [
+                    json!({"name": zip}),
+                    json!({"name": format!("{zip}.sha256")}),
+                ]
+            })
+            .collect();
+        let list = json!([{
+            "tag_name": version,
+            "draft": false,
+            "prerelease": false,
+            "published_at": "2026-12-16T00:00:00Z",
+            "body": "Notes",
+            "html_url": format!("https://github.com/acme/pr-watch/releases/tag/{version}"),
+            "assets": assets
+        }])
+        .to_string();
+        self.feed
+            .expect_list()
+            .returning(move |_, _| Ok(list.clone()));
+        let archive = zipped(version);
+        let digest = AppSwap::sha256_hex(&archive);
+        let zip = taken.zip_name(version);
+        self.feed
+            .expect_download()
+            .withf(move |_, _, _, name, _| name.starts_with(&zip))
+            .returning(move |_, _, _, name, folder| {
+                write_asset(folder, name, &archive, &digest);
+                Ok(())
+            });
+        self.programs
+            .expect_verify_signature()
+            .returning(|_| Ok(()));
+        self.programs.expect_team_of().returning(|_| None);
     }
 
     pub fn serves(&mut self, archive_of: fn(&str) -> Vec<u8>) {

@@ -334,10 +334,6 @@ impl App {
             }
         });
         self.timed("poll_update", |app| app.state.update.poll(&*app.prw));
-        if let Some(bundle) = self.state.update.take_switch_to() {
-            self.shell
-                .switch_app(&bundle, ctx, &mut self.state.panel, &mut self.presence);
-        }
         self.timed("poll_panel", |app| app.poll_panel(ctx, now));
         self.timed("poll_settings", |app| app.poll_settings(now));
         self.timed("poll_update_news", |app| app.poll_update_news(ctx));

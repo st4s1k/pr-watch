@@ -11,10 +11,7 @@ use prw_core::process;
 use prw_core::programs::Programs;
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::session::Tool;
-use prw_core::{
-    log::{self, OrLog},
-    HostError,
-};
+use prw_core::{log, HostError};
 use prw_errors::Report;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -87,17 +84,13 @@ impl Apply<'_> {
     }
 
     pub fn run(&self) -> Value {
-        self.run_for(None)
+        serde_json::to_value(self.run_typed()).unwrap_or(Value::Null)
     }
 
     fn look(&self) -> Look<'_> {
         let mut look = Look::of(self.state_dir, self.here, self.git, self.feed);
         look.system = self.system;
         look
-    }
-
-    pub fn run_for(&self, requested: Option<Edition>) -> Value {
-        serde_json::to_value(self.run_for_typed(requested)).unwrap_or(Value::Null)
     }
 
     fn dirty_refusal(info: &Value) -> Option<UpdateApplyAnswer> {
@@ -118,7 +111,7 @@ impl Apply<'_> {
         )))
     }
 
-    pub fn run_for_typed(&self, requested: Option<Edition>) -> UpdateApplyAnswer {
+    pub fn run_typed(&self) -> UpdateApplyAnswer {
         let state_dir = self.state_dir;
         let dry = std::env::var("DRY_RUN").is_ok_and(|on| on == "1");
         let Some(_lock) = Lock::take(state_dir) else {
@@ -128,12 +121,7 @@ impl Apply<'_> {
             Saved(state_dir).forget("installing");
             AppSwap::sweep(state_dir);
         }
-        let mut look = self.look();
-        if let Some(edition) = requested {
-            look.edition = edition;
-            look.migrate_to_plus =
-                edition == Edition::Plus && Edition::is_bridge(self.here.app.as_deref());
-        }
+        let look = self.look();
         let found = match look.fetch() {
             Ok(found) => found,
             Err(why) => {
@@ -197,26 +185,10 @@ impl Apply<'_> {
             );
         }
         let done = match &self.here.app {
-            Some(app) => {
-                let beside_plus = look.migrate_to_plus
-                    || (requested == Some(Edition::Plus)
-                        && app
-                            .file_name()
-                            .is_some_and(|name| name != "PR Watch Plus.app"));
-                if beside_plus {
-                    self.install_plus_entry(&found, release, version)
-                } else {
-                    self.install_app(&found, &info)
-                }
-            }
+            Some(_) => self.install_app(&found, &info),
             None => self.fast_forward(&info),
         };
         Saved(state_dir).forget("installing");
-        if requested == Some(Edition::App) && done.ok {
-            if let Ok(db) = prw_store::store::open(&state_dir.db()) {
-                crate::migration::Migration::dismiss(&db).or_log("dismiss migration");
-            }
-        }
         done
     }
 
@@ -237,7 +209,6 @@ impl Apply<'_> {
         AppSwap::sweep(state_dir);
         let mut look = self.look();
         look.edition = Edition::Plus;
-        look.migrate_to_plus = false;
         let found = match look.fetch() {
             Ok(found) => found,
             Err(why) => {
@@ -257,21 +228,6 @@ impl Apply<'_> {
         let done = self.install_plus_release(&entry, &from);
         Saved(state_dir).forget("installing");
         done
-    }
-
-    fn install_plus_entry(&self, found: &Value, release: &str, from: &str) -> UpdateApplyAnswer {
-        let Some(entry) = found["releases"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Release::from_json)
-            .find(|one| one.version == release)
-        else {
-            return Self::failed_typed(format!(
-                "not updated: {release} is no longer listed with its archive"
-            ));
-        };
-        self.install_plus_release(&entry, from)
     }
 
     fn install_plus_release(&self, entry: &Release, from: &str) -> UpdateApplyAnswer {

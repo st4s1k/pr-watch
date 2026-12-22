@@ -41,9 +41,6 @@ impl Line<'_> {
 
     fn show_kind(&self, reasons: &[String]) -> Show {
         let waiting = self.0["behind"].as_u64().unwrap_or(0) > 0 && self.0["installing"].is_null();
-        if waiting && self.0["migrateToPlus"] == true {
-            return Show::Button;
-        }
         match (waiting, self.auto(), reasons.is_empty()) {
             (false, _, _) | (true, true, true) => Show::None,
             (true, true, false) => Show::Line,
@@ -124,7 +121,6 @@ impl Line<'_> {
             show,
             words: format!("{} available", self.release()),
             why,
-            migrate_to_plus: self.0["migrateToPlus"] == true,
             dialog: UpdateText {
                 sub: format!(
                     "{} \u{2192} {} \u{b7} the newest release on {}",

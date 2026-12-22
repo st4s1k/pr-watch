@@ -1375,10 +1375,7 @@ fn install_plus_completion_releases_lock_via_shell_switch_to() {
     harness.run_steps(4);
 
     let sender = held.lock().unwrap().pop().expect("held sender");
-    let _ = sender.send(Ok(prw_window::updateline::InstallDone {
-        message: "Installed PR Watch Plus".into(),
-        installed_app: Some(plus_path.clone()),
-    }));
+    let _ = sender.send(Ok(Some(plus_path.clone())));
     let (commands, _) = collected(&mut harness, 4);
 
     assert_eq!(

@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -37,8 +36,6 @@ pub struct UpdateLine {
     pub words: String,
     pub why: Option<String>,
     #[serde(deserialize_with = "NullDefault::read")]
-    pub migrate_to_plus: bool,
-    #[serde(deserialize_with = "NullDefault::read")]
     pub dialog: UpdateText,
 }
 
@@ -47,21 +44,6 @@ impl UpdateLine {
         match &self.why {
             Some(why) => format!("{} \u{b7} {why}", self.words),
             None => self.words.clone(),
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct InstallDone {
-    pub message: String,
-    pub installed_app: Option<PathBuf>,
-}
-
-impl InstallDone {
-    pub fn message(text: impl Into<String>) -> Self {
-        InstallDone {
-            message: text.into(),
-            installed_app: None,
         }
     }
 }

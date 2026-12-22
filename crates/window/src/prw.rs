@@ -31,7 +31,7 @@ use crate::stages::StagesAnswer;
 use crate::terminaldata::{TerminalError, TerminalFolder, TerminalSnapshot};
 use crate::ticketpress::TicketPressUi;
 use crate::tickets::{Tickets, TicketsRead};
-use crate::updateline::{InstallDone, UpdateLine};
+use crate::updateline::UpdateLine;
 use crate::usage::UsageAnswer;
 use crate::welcome::Welcome;
 use crate::whatsnew::WhatsNew;
@@ -513,18 +513,11 @@ pub trait Prw {
         never()
     }
 
-    fn update_now(&self) -> Receiver<Result<InstallDone, String>> {
+    fn update_now(&self) -> Receiver<Result<String, String>> {
         never()
     }
 
-    fn update_now_edition(
-        &self,
-        _edition: Option<String>,
-    ) -> Receiver<Result<InstallDone, String>> {
-        self.update_now()
-    }
-
-    fn install_plus(&self) -> Receiver<Result<InstallDone, String>> {
+    fn install_plus(&self) -> Receiver<Result<Option<PathBuf>, String>> {
         never()
     }
 

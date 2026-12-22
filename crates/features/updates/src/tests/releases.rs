@@ -1,13 +1,11 @@
 use std::path::Path;
 
-use prw_core::here::Here;
 use prw_core::releasefeed::MockReleaseFeed;
 use prw_store::store;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use super::{Edition, Release};
-use crate::look::Look;
 use crate::migration::Migration;
 use crate::system::System;
 use prw_types::fresh_dir;
@@ -157,67 +155,14 @@ fn linux_and_windows_skip_releases_with_only_mac_files() {
     assert!(Release::updates(&mac_only, Edition::Plus, System::Windows).is_empty());
 }
 
+#[cfg(all(feature = "plus", not(feature = "dev")))]
 #[test]
-fn bridge_plus_user_picks_plus_zip() {
-    let root = std::env::temp_dir().join(format!("prw-bridge-plus-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    let state = root.join("state");
-    let app = root.join("PR Watch.app");
-    let dir = app.join("Contents/Resources/pr-watch");
-    std::fs::create_dir_all(&state).unwrap();
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("VERSION"), "v1.0.0").unwrap();
-    std::fs::write(dir.join("UPSTREAM"), "github.com/acme/pr-watch").unwrap();
-    std::fs::write(
-        state.join("config.json"),
-        r#"{"jira_site": "https://jira.example"}"#,
-    )
-    .unwrap();
+fn the_folder_of_a_full_app_says_which_archive_it_takes() {
+    let edition = |app: Option<&str>| Edition::for_app(app.map(Path::new));
 
-    let state_dir = StateDir::new(&state);
-    let here = Here {
-        dir,
-        app: Some(app.clone()),
-    };
-    let mut feed = MockReleaseFeed::new();
-    feed.expect_list().returning(|_, _| {
-        Ok(json!([{
-            "tag_name": "v1.1.0",
-            "draft": false,
-            "prerelease": false,
-            "assets": [
-                {"name": "PR-Watch-v1.1.0.zip"},
-                {"name": "PR-Watch-v1.1.0.zip.sha256"},
-                {"name": "PR-Watch-Plus-v1.1.0.zip"},
-                {"name": "PR-Watch-Plus-v1.1.0.zip.sha256"}
-            ]
-        }])
-        .to_string())
-    });
-
-    let mut look = Look::of(&state_dir, &here, None, Some(&feed));
-    look.system = System::Mac;
-    if cfg!(all(feature = "plus", not(feature = "dev"))) {
-        assert_eq!(look.edition, Edition::Plus);
-        assert!(look.migrate_to_plus);
-        let fetched = look.fetch().unwrap();
-        assert_eq!(
-            fetched["releases"][0]["archive"],
-            "PR-Watch-Plus-v1.1.0.zip"
-        );
-    } else if cfg!(feature = "dev") {
-        assert_eq!(look.edition, Edition::Dev);
-        assert!(!look.migrate_to_plus);
-    } else {
-        assert_eq!(look.edition, Edition::App);
-        assert!(!look.migrate_to_plus);
-        assert_eq!(
-            Edition::for_app(Some(Path::new("/Apps/PR Watch.app"))),
-            Edition::App
-        );
-    }
-
-    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(edition(Some("/Apps/PR Watch.app")), Edition::App);
+    assert_eq!(edition(Some("/Apps/PR Watch Plus.app")), Edition::Plus);
+    assert_eq!(edition(None), Edition::Plus);
 }
 
 #[test]

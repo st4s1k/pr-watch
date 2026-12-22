@@ -178,19 +178,3 @@ fn each_cause_shows_once() {
         ]
     );
 }
-
-#[test]
-fn bridge_migration_shows_update_button_even_when_auto_update_is_on() {
-    let answer = Line(&with(&json!({"autoUpdate": true, "migrateToPlus": true}))).answer_typed();
-    assert_eq!(answer.show, Show::Button);
-    assert!(answer.migrate_to_plus);
-
-    let current = Line(&with(&json!({
-        "behind": 0,
-        "autoUpdate": true,
-        "migrateToPlus": true
-    })))
-    .answer_typed();
-    assert_eq!(current.show, Show::None);
-    assert!(current.migrate_to_plus);
-}

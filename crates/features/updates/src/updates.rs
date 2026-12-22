@@ -16,7 +16,6 @@ use crate::apply::Apply;
 use crate::appswap::AppSwap;
 use crate::auto::Auto;
 use crate::look::{self, Cfg, Look};
-use crate::releases::Edition;
 use crate::swapops::REAL_OPS;
 use crate::system::{System, UpdateSystem};
 use crate::whatsnew::WhatsNew;
@@ -110,12 +109,12 @@ impl<'a> Updates<'a> {
     }
 
     pub fn apply(&self, how: How) -> Value {
-        serde_json::to_value(self.apply_for_typed(how, None)).unwrap_or(Value::Null)
+        serde_json::to_value(self.apply_typed(how)).unwrap_or(Value::Null)
     }
 
-    pub fn apply_for_typed(&self, how: How, edition: Option<Edition>) -> UpdateApplyAnswer {
+    pub fn apply_typed(&self, how: How) -> UpdateApplyAnswer {
         match Here::find() {
-            Ok(here) => self.apply_with(&here, how).run_for_typed(edition),
+            Ok(here) => self.apply_with(&here, how).run_typed(),
             Err(why) => UpdateApplyAnswer {
                 ok: false,
                 message: why.to_string(),

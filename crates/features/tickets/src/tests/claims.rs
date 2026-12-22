@@ -724,6 +724,40 @@ fn yield_refuses_a_story_from_the_kept_read_and_takes_a_lone_ticket() {
     let _ = std::fs::remove_dir_all(path);
 }
 
+#[test]
+fn a_ticket_given_back_while_its_session_waits_at_a_prompt_owes_it_the_word_to_go_on() {
+    let rows = json!({"rows": [{"key": "PRJ-1", "mine": true, "components": []}]});
+    let (path, dir, mut conn, reg) = env("back-at-a-prompt", &rows);
+    go(&mut conn, &reg, "PRJ-1", &["plan"]);
+    with_claims(&dir, 0, 0, |claims| {
+        claims
+            .claim(&reg, &mut conn, "PRJ-1", Holder::Terminal, 1_000_010)
+            .unwrap();
+    });
+    let sid: prw_types::SessionId = "PRJ-1-plan".parse().unwrap();
+    let waiting = Record {
+        kind: Kind::Plan,
+        key: prw_sessions::SessionKey::parse("PRJ-1"),
+        host: Some(sid.clone()),
+        ..Record::new(sid)
+    };
+    Record::claim(&mut conn, &waiting, false).unwrap();
+    conn.write(|tx| tx.exec("UPDATE sessions SET state = 'waits_for_approval'", []))
+        .unwrap();
+
+    with_claims(&dir, 0, 0, |claims| {
+        claims.unclaim(&reg, &mut conn, "PRJ-1", 1_000_060).unwrap()
+    });
+
+    assert_eq!(Ticket::of(&conn, "PRJ-1").kept_state(), Some("plan"));
+    assert!(keep::Keep::on(&conn)
+        .note_get("owes-plan-again", "PRJ-1")
+        .unwrap()
+        .is_some());
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
 const BROKEN: &str = "{";
 
 fn put_note(conn: &Db, key: &str, text: &str) {

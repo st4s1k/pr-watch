@@ -25,6 +25,7 @@ use prw_store::{keep, registry::Registry, store::Db};
 use prw_types::{prkey::PrKey, statedir::StateDir};
 use serde_json::Value;
 
+use crate::rules::owedword::OwedWord;
 use crate::rules::ticketrun::{
     BeginPlanGuard, BeginPlanOutcome, BuildPlan, PickUp, PrFilter, ResumeAt, ReworkPlan,
     ReworkResume, RowGate, RowOwner, StartPlan, StepGate,
@@ -48,7 +49,7 @@ use crate::{
     Error, WorkError,
 };
 
-const YOURS_AGAIN: &str = "Go on with the plan: the ticket is yours to work on again.";
+pub(crate) const YOURS_AGAIN: &str = "Go on with the plan: the ticket is yours to work on again.";
 
 #[derive(Clone)]
 struct Fresh {
@@ -257,9 +258,15 @@ impl TicketRun<'_> {
         match (outcome, session) {
             (BeginPlanOutcome::Refused(line), _) => Err(Error::Refused(line)),
             (BeginPlanOutcome::TellLive, Some(session)) => {
-                match lane.read(|conn| self.tell_session(conn, &session, YOURS_AGAIN))?? {
-                    Heard::Typed(id) | Heard::Waits(id, _) => {
-                        Ok(format!("{key}: session {id} goes on"))
+                let heard = lane.read(|conn| self.tell_session(conn, &session, YOURS_AGAIN))??;
+                match &heard {
+                    Heard::Typed(id) => Ok(format!("{key}: session {id} goes on")),
+                    Heard::Waits(..) => {
+                        let (own, word) = (key.to_string(), OwedWord::PlanAgain);
+                        lane.write(move |conn| {
+                            keep::Keep::on(conn).note_put(word.note(), &own, "1")
+                        })??;
+                        Ok(word.on_heard(key, &heard).line())
                     }
                 }
             }

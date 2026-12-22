@@ -11,7 +11,7 @@ use crate::prs::{self, Pr, TicketPrs};
 use crate::read::{self, Read};
 use crate::rules::owedword::{OwedOutcome, OwedWord};
 use crate::ticket::{merged_word, Hearer, Ticket};
-use crate::ticketrun::TicketRun;
+use crate::ticketrun::{TicketRun, YOURS_AGAIN};
 use crate::Error;
 
 pub(crate) struct TellOwed<'a> {
@@ -44,6 +44,7 @@ impl TellOwed<'_> {
         let heard = match word {
             OwedWord::Finish => self.finish(conn, key),
             OwedWord::YoursAgain => self.yours_again(conn, key),
+            OwedWord::PlanAgain => self.tell_live(conn, key, word, YOURS_AGAIN),
         };
         let outcome = match heard {
             Ok(heard) => word.on_heard(key, &heard?),
@@ -71,9 +72,8 @@ impl TellOwed<'_> {
     }
 
     fn yours_again(&self, conn: &Db, key: &str) -> Result<Option<Heard>, Error> {
-        let live = Ticket::of(conn, key).sessions(conn)?.pop();
         let prs = TicketPrs::read_checked_on(conn, &PictureShelf::new())?.of_round(conn, key);
-        let (Some(session), Some(pr)) = (live, prs::open(&prs)) else {
+        let Some(pr) = prs::open(&prs) else {
             Self::clear(conn, key, OwedWord::YoursAgain);
             return Ok(None);
         };
@@ -81,6 +81,20 @@ impl TellOwed<'_> {
             "Go on: the ticket is yours to work on again. Its PR #{} is open.",
             pr.number
         );
-        self.run.tell_session(conn, &session, &text).map(Some)
+        self.tell_live(conn, key, OwedWord::YoursAgain, &text)
+    }
+
+    fn tell_live(
+        &self,
+        conn: &Db,
+        key: &str,
+        word: OwedWord,
+        text: &str,
+    ) -> Result<Option<Heard>, Error> {
+        let Some(session) = Ticket::of(conn, key).sessions(conn)?.pop() else {
+            Self::clear(conn, key, word);
+            return Ok(None);
+        };
+        self.run.tell_session(conn, &session, text).map(Some)
     }
 }

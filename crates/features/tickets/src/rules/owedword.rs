@@ -5,15 +5,17 @@ use crate::step::Step;
 pub enum OwedWord {
     Finish,
     YoursAgain,
+    PlanAgain,
 }
 
 impl OwedWord {
-    pub const ALL: [OwedWord; 2] = [OwedWord::Finish, OwedWord::YoursAgain];
+    pub const ALL: [OwedWord; 3] = [OwedWord::Finish, OwedWord::YoursAgain, OwedWord::PlanAgain];
 
     pub fn note(self) -> &'static str {
         match self {
             OwedWord::Finish => "owes-finish",
             OwedWord::YoursAgain => "owes-yours-again",
+            OwedWord::PlanAgain => "owes-plan-again",
         }
     }
 
@@ -21,13 +23,14 @@ impl OwedWord {
         match self {
             OwedWord::Finish => Step::Finishing,
             OwedWord::YoursAgain => Step::Pr,
+            OwedWord::PlanAgain => Step::Plan,
         }
     }
 
     fn about(self) -> &'static str {
         match self {
             OwedWord::Finish => "finishing",
-            OwedWord::YoursAgain => "yours again",
+            OwedWord::YoursAgain | OwedWord::PlanAgain => "yours again",
         }
     }
 

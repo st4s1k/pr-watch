@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket that comes back to you without a PR tells its session to go on, also when the session was waiting for an approval
+
+- **Fixed** When you get a ticket back in Jira before it has a PR, its session is told to go on with the plan. If the session waits for your approval at that moment, it is told once, after your answer. Before, PR Watch said the session goes on, but the session never heard it.
+
 ### A git install says that GitHub's release list could not be read, instead of "up to date"
 
 - **Fixed** With Beta updates off, a copy installed from git cannot see a new full release while GitHub's release list cannot be read. **Check for updates** now says so and gives the reason. Before, it said "up to date".

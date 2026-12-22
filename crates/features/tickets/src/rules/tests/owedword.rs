@@ -7,6 +7,7 @@ fn a_word_that_was_typed_is_cleared_and_one_that_waits_is_kept() {
     for (word, about) in [
         (OwedWord::Finish, "finishing"),
         (OwedWord::YoursAgain, "yours again"),
+        (OwedWord::PlanAgain, "yours again"),
     ] {
         assert_eq!(
             word.on_heard("PRJ-2", &Heard::Typed("s1".into())),
@@ -29,4 +30,5 @@ fn a_word_that_was_typed_is_cleared_and_one_that_waits_is_kept() {
 fn each_word_is_owed_at_its_own_step() {
     assert_eq!(OwedWord::Finish.owed_at(), Step::Finishing);
     assert_eq!(OwedWord::YoursAgain.owed_at(), Step::Pr);
+    assert_eq!(OwedWord::PlanAgain.owed_at(), Step::Plan);
 }

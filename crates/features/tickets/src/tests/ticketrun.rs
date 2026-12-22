@@ -1294,16 +1294,14 @@ fn a_build_goes_on_in_a_checkout_its_live_plan_session_was_just_closed_in() {
     let _ = std::fs::remove_dir_all(path);
 }
 
-fn begin_plan_with_a_live_session(
-    name: &str,
-    state: &str,
+fn with_plan_again_words<R>(
+    dir: &StateDir,
     sends: usize,
     answer: fn() -> Result<(), ClientError>,
-) -> Result<String, Error> {
-    let (path, dir, mut conn, _) = setup(name, true);
-    session_state(&conn, state);
-    let said = with_run(
-        &dir,
+    run: impl FnOnce(&TicketRun<'_>) -> R,
+) -> R {
+    with_run(
+        dir,
         None,
         None,
         |sessions| {
@@ -1318,8 +1316,20 @@ fn begin_plan_with_a_live_session(
                 )
                 .returning(move |_, _| answer());
         },
-        |run| run.begin_plan(&mut conn, KEY, &json!({"key": KEY})),
-    );
+        run,
+    )
+}
+
+fn begin_plan_with_a_live_session(
+    name: &str,
+    answer: fn() -> Result<(), ClientError>,
+) -> Result<String, Error> {
+    let (path, dir, mut conn, _) = setup(name, true);
+    session_state(&conn, "running");
+    let said = with_plan_again_words(&dir, 1, answer, |run| {
+        run.begin_plan(&mut conn, KEY, &json!({"key": KEY}))
+    });
+    assert_eq!(plan_again_note(&conn), None);
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
     said
@@ -1327,19 +1337,98 @@ fn begin_plan_with_a_live_session(
 
 #[test]
 fn a_live_session_is_told_to_go_on_when_its_ticket_is_yours_again() {
-    let said = begin_plan_with_a_live_session("live-told", "running", 1, || Ok(()));
+    let said = begin_plan_with_a_live_session("live-told", || Ok(()));
     assert_eq!(said.unwrap(), "PRJ-2: session PRJ-2-orders-build goes on");
 }
 
+const TOLD_AFTER: &str = "PRJ-2: yours again: session PRJ-2-orders-build waits for your approval in its window, told after";
+
+fn plan_again_note(conn: &Db) -> Option<String> {
+    keep::Keep::on(conn)
+        .note_get("owes-plan-again", KEY)
+        .unwrap()
+}
+
+fn plan_again_at_a_prompt(name: &str) -> (PathBuf, StateDir, Db, Arc<Registry>) {
+    let (path, dir, mut conn, reg) = stopped_world(name, &PLANNING, Kind::Plan, true);
+    session_state(&conn, "waits_for_approval");
+    let said = with_plan_again_words(
+        &dir,
+        0,
+        || Ok(()),
+        |run| run.begin_plan(&mut conn, KEY, &json!({"key": KEY})),
+    );
+    assert_eq!(said.unwrap(), TOLD_AFTER);
+    assert!(plan_again_note(&conn).is_some());
+    (path, dir, conn, reg)
+}
+
 #[test]
-fn a_live_session_in_the_middle_of_something_goes_on_without_the_words() {
-    let said = begin_plan_with_a_live_session("live-waits", "waits_for_approval", 0, || Ok(()));
-    assert_eq!(said.unwrap(), "PRJ-2: session PRJ-2-orders-build goes on");
+fn a_live_session_at_a_prompt_is_told_after_it() {
+    let (path, dir, conn, _) = plan_again_at_a_prompt("live-waits");
+
+    with_plan_again_words(
+        &dir,
+        1,
+        || Ok(()),
+        |run| {
+            let owed = TellOwed { run };
+            assert_eq!(owed.all(&conn), [TOLD_AFTER]);
+            assert!(plan_again_note(&conn).is_some());
+
+            session_state(&conn, "running");
+            assert_eq!(
+                owed.all(&conn),
+                ["PRJ-2: yours again: session PRJ-2-orders-build told"]
+            );
+            assert_eq!(plan_again_note(&conn), None);
+
+            assert_eq!(owed.all(&conn), Vec::<String>::new());
+        },
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+fn plan_again_dropped(name: &str, change: impl FnOnce(&mut Db, &Registry)) {
+    let (path, dir, mut conn, reg) = plan_again_at_a_prompt(name);
+    change(&mut conn, &reg);
+
+    let said = with_plan_again_words(&dir, 0, || Ok(()), |run| TellOwed { run }.all(&conn));
+
+    assert_eq!(said, Vec::<String>::new());
+    assert_eq!(plan_again_note(&conn), None);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_ticket_that_left_its_plan_owes_its_session_no_word_to_go_on_with_it() {
+    plan_again_dropped("live-left-plan", |conn, reg| {
+        session_state(conn, "running");
+        Call {
+            tbl: TABLE,
+            key: KEY,
+            event: "written",
+            by: "session:b",
+            version: None,
+            why: Some("written"),
+            job_kind: None,
+        }
+        .send(conn, reg, T0 + 10)
+        .unwrap();
+        assert_ne!(Ticket::of(conn, KEY).step(), Some(Step::Plan));
+    });
+}
+
+#[test]
+fn a_session_that_ended_at_its_prompt_is_owed_no_word() {
+    plan_again_dropped("live-ended", |conn, _| session_state(conn, "ended"));
 }
 
 #[test]
 fn a_live_session_that_cannot_be_told_is_an_error() {
-    let said = begin_plan_with_a_live_session("live-fails", "running", 1, || {
+    let said = begin_plan_with_a_live_session("live-fails", || {
         Err(ClientError::NotRunning(SESSION.into()))
     });
     assert!(said.is_err(), "{said:?}");

@@ -394,7 +394,8 @@ impl Repos {
             return self.add_gone(ctx, repo, known, took.read_cold_next, one);
         }
         match read {
-            Ok(got) => {
+            Ok(mut got) => {
+                got.drop_cut();
                 one.prs = got.pictures.len();
                 Self::persist_probe(ctx, repo, &got);
                 self.take(repo.name.as_str(), got);

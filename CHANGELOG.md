@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR whose read was cut keeps its card and the time it was really read
+
+- **Fixed** A PR whose read was cut in a check keeps its card and the time it was really read, so a review that just ended is not shown as running again.
+
 ### When a check could not read a repo's branches, a ticket someone else has a branch for no longer goes to Planning
 
 - **Fixed** When a check read a repo's PRs but not its branches, a ticket in **Not yours** or waiting for its sibling now stays where it is until the branches are read. Before, the check used the old branch list, so a ticket that someone had just started a branch for could move to Planning.

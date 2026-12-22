@@ -611,6 +611,12 @@ impl Sandbox {
             .unwrap()
     }
 
+    fn read_time_of(&self, number: u64) -> Option<i64> {
+        Keep::on(&self.conn)
+            .picture_at(PR, &format!("orders#{number}"))
+            .unwrap()
+    }
+
     fn stamp(&self) -> RepoStamp {
         let text = Keep::on(&self.conn)
             .note_get(REPO_PROBE, "orders")
@@ -1768,7 +1774,11 @@ fn a_cut_followup_keeps_the_batches_that_finished() {
         .map(|(_, number, _)| *number)
         .collect();
     assert_eq!(waiting, cut);
-    assert_eq!(read.found.len(), 14);
+    assert_eq!(read.found.len(), 10);
+    for number in &cut {
+        let key = format!("orders#{}", number.get());
+        assert!(read.found.iter().all(|picture| picture.key != key), "{key}");
+    }
     let finished = repo
         .moved
         .iter()
@@ -1788,6 +1798,146 @@ fn a_cut_followup_keeps_the_batches_that_finished() {
     assert_eq!(next.doc_calls(), 0);
     assert_eq!(next.prs_calls(), 1);
     assert_eq!(next.last_prs(), cut);
+}
+
+#[test]
+fn a_cut_pr_keeps_its_read_time_until_a_check_reads_it() {
+    let mut sb = Sandbox::new("cut-read-time");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let repo = MovedRepo::seed(&mut sb, now, 14);
+    let seeded = sb.read_time_of(1);
+    let probed = repo.answered();
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(probed.clone()))
+        .with_prs(|_, numbers, _| {
+            if numbers.len() == PrBatch::SIZE {
+                return Ok(MovedRepo::read_batch(numbers));
+            }
+            Err(HostError::TimedOut)
+        });
+
+    let read = sb.read_and_keep(now + 60, &host, &repos);
+
+    let cut: Vec<u64> = read
+        .unread
+        .iter()
+        .map(|(_, number, _)| number.get())
+        .collect();
+    assert_eq!(cut.len(), 4);
+    assert_eq!(seeded, Some(now - 60));
+    for number in 1..=14 {
+        let expected = if cut.contains(&number) {
+            seeded
+        } else {
+            Some(now + 60)
+        };
+        assert_eq!(sb.read_time_of(number), expected, "#{number}");
+    }
+
+    let probed = repo.answered();
+    let next = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(probed.clone()))
+        .with_prs(|_, numbers, _| Ok(MovedRepo::read_batch(numbers)));
+    let read = sb.read_and_keep(now + 120, &next, &repos);
+    assert!(read.unread.is_empty(), "{:?}", read.unread);
+    let asked: Vec<u64> = next.last_prs().iter().map(|number| number.get()).collect();
+    assert_eq!(asked, cut);
+    for number in cut {
+        assert_eq!(sb.read_time_of(number), Some(now + 120), "#{number}");
+    }
+}
+
+#[test]
+fn the_prs_of_a_failed_repo_document_keep_their_read_time() {
+    let mut sb = Sandbox::new("doc-read-time");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let repo = MovedRepo::seed(&mut sb, now, 12);
+    let mut main_moved = repo.main_runs.clone();
+    main_moved.oid = MAIN_OID_TWO.into();
+    let probed = MovedRepo::probe(&repo.moved, &main_moved);
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(probed.clone()))
+        .with_doc(|_, _, _, _| Err(HostError::Said("HTTP 502".into())))
+        .with_prs(|_, numbers, _| Ok(MovedRepo::read_batch(numbers)));
+
+    let read = sb.read_and_keep(now + 60, &host, &repos);
+
+    let cut: Vec<u64> = read
+        .unread
+        .iter()
+        .map(|(_, number, _)| number.get())
+        .collect();
+    assert_eq!(cut.len(), PrBatch::SIZE);
+    for number in 1..=12 {
+        let expected = if cut.contains(&number) {
+            now - 60
+        } else {
+            now + 60
+        };
+        assert_eq!(sb.read_time_of(number), Some(expected), "#{number}");
+    }
+}
+
+#[test]
+fn a_cut_pr_still_gives_its_head_to_the_pr_above_it() {
+    let mut sb = Sandbox::new("cut-base");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let repo = MovedRepo::seed(&mut sb, now, 11);
+    let below = Picture {
+        branch: "below".into(),
+        head: HEAD_OID_TWO.parse().ok(),
+        ..base_picture(9, "me")
+    };
+    Keep::on(&sb.conn)
+        .put_picture(
+            PR,
+            &below.key,
+            now - 60,
+            &serde_json::to_string(&below).unwrap(),
+        )
+        .unwrap();
+    let probed = repo.answered();
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(probed.clone()))
+        .with_prs(|_, numbers, _| {
+            if numbers.len() < PrBatch::SIZE {
+                return Err(HostError::TimedOut);
+            }
+            let nodes: Vec<Value> = numbers
+                .iter()
+                .map(|number| {
+                    let mut node = pr_node(number.get(), "Above");
+                    if number.get() == 1 {
+                        node["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]
+                            ["nodes"][1]["state"] = json!("FAILURE");
+                        node["baseRefName"] = json!("below");
+                    }
+                    node
+                })
+                .collect();
+            Ok(batch_of(&nodes))
+        })
+        .with_behind(|_, tip, _, _| {
+            Ok(Compared {
+                behind: if tip == HEAD_OID_TWO { 3 } else { 0 },
+                base: BASE_OID.parse().unwrap(),
+            })
+        });
+
+    let read = sb.read(now, &host, &repos, &[], false);
+
+    let waiting: Vec<u64> = read
+        .unread
+        .iter()
+        .map(|(_, number, _)| number.get())
+        .collect();
+    assert_eq!(waiting, [9]);
+    let above = card(&read, 1);
+    assert_eq!(above.base_pr, PrNumber::new(9));
+    assert_eq!(above.behind_by, 3);
 }
 
 #[test]

@@ -4,6 +4,7 @@ use std::time::Duration;
 use crate::check::Call;
 use crate::compare::KeptCompare;
 use crate::picture::Picture;
+use crate::rules::behind::BehindRule;
 use prw_core::githost::remotepr::RemotePr;
 use prw_core::githost::{GitHost, Keyed, MainRuns, Note, Outdated, PrBatch, RepoProbe};
 use prw_core::log;
@@ -63,6 +64,14 @@ impl Got {
         self.cut
             .push((pr.key, format!("GitHub's read is cut ({why})")));
         None
+    }
+
+    pub fn drop_cut(&mut self) {
+        let cut = &self.cut;
+        self.pictures.retain(|picture| {
+            let number = BehindRule::number_of(&picture.key);
+            cut.iter().all(|(waits, _)| *waits != number)
+        });
     }
 }
 

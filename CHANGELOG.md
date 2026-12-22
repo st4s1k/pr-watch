@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One AI provider rule that Settings cannot read no longer hides the others
+
+- **Fixed** Settings › AI provider shows every rule it can read and says how many it could not read and does not use. Before, one bad rule in `config.json` made it say "No rules", and the next **+ Add rule** wrote over the good ones.
+
 ### A PR in Merging that GitHub never answers whole moves to Your call after 10 minutes and says why
 
 - **Fixed** With **Auto-merge** on, a PR that GitHub never answers whole no longer holds back your other PRs of its repo for good. After 10 minutes it moves to **Your call** with the reason, and the next PRs merge. Until then its card says "waits: GitHub's answer was not whole" and why. When a check reads it whole again, it goes on by itself.

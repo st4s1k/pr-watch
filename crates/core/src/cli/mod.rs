@@ -36,6 +36,7 @@ pub mod providers;
 pub mod reset;
 pub mod runcommand;
 pub mod runson;
+pub mod savedrule;
 pub mod sourcewords;
 pub mod standing;
 pub mod stream;

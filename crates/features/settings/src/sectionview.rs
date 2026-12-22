@@ -221,8 +221,7 @@ impl<'a> SectionView<'a> {
                 .unwrap_or_else(|| choices.first().map_or(String::new(), |c| c.0.to_string())),
             Kind::Model | Kind::Effort if Defaults::empty(saved) => "default".into(),
             Kind::ProviderRules => {
-                let rules: Vec<prw_core::cli::providerrule::ProviderRule> =
-                    serde_json::from_value(saved.clone()).unwrap_or_default();
+                let rules = prw_core::cli::savedrule::SavedRule::list(saved);
                 serde_json::to_string(&rules).unwrap_or_else(|_| "[]".into())
             }
             Kind::Repos | Kind::Rules | Kind::Groups | Kind::Tool(_) => String::new(),

@@ -336,6 +336,17 @@ fn the_ai_provider_section_starts_with_the_pick_and_fallback_switch() {
     assert_eq!(rows[1]["parts"][0]["value"], json!("true"));
 }
 
+fn provider_rules_text(all: &Value) -> &str {
+    all["sections"]["claude"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|row| row["parts"].as_array().into_iter().flatten())
+        .find(|part| part["key"] == json!("sessions.provider_rules"))
+        .and_then(|part| part["value"].as_str())
+        .expect("sessions.provider_rules part in claude section")
+}
+
 #[test]
 fn provider_rules_load_from_saved_config_into_section_view() {
     let all = answer(
@@ -348,20 +359,33 @@ fn provider_rules_load_from_saved_config_into_section_view() {
             }
         }),
     );
-    let part = all["sections"]["claude"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .flat_map(|row| row["parts"].as_array().into_iter().flatten())
-        .find(|part| part["key"] == json!("sessions.provider_rules"))
-        .expect("sessions.provider_rules part in claude section");
-    let raw = part["value"].as_str().unwrap();
+    let raw = provider_rules_text(&all);
     assert!(!raw.contains("\"repo\""), "{raw}");
     assert!(!raw.contains("\"author\""), "{raw}");
     let parsed: Vec<prw_core::cli::providerrule::ProviderRule> = serde_json::from_str(raw).unwrap();
     assert_eq!(parsed.len(), 1);
     assert_eq!(parsed[0].session, "review");
     assert_eq!(parsed[0].cli, "agy");
+}
+
+#[test]
+fn a_provider_rule_that_does_not_read_leaves_the_others_in_the_section_view() {
+    let unreadable = json!({"session": "review", "cli": "agy", "effort": 3});
+    let all = answer(
+        "provider-rules-one-unreadable",
+        &json!({
+            "sessions": {
+                "provider_rules": [unreadable, {"session": "build", "cli": "agy"}]
+            }
+        }),
+    );
+    let text: Value = serde_json::from_str(provider_rules_text(&all)).unwrap();
+    let sessions: Vec<String> = prw_core::cli::providerrule::ProviderRule::read(&text)
+        .into_iter()
+        .map(|rule| rule.session)
+        .collect();
+    assert_eq!(sessions, ["build"], "{text}");
+    assert!(text.as_array().unwrap().contains(&unreadable), "{text}");
 }
 
 #[cfg(feature = "plus")]

@@ -4,6 +4,7 @@ use serde_json::Value;
 use crate::config::Settings;
 use crate::session::Kind;
 
+use super::savedrule::SavedRule;
 use super::Cli;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -21,11 +22,12 @@ impl ProviderRule {
     }
 
     pub fn read(value: &Value) -> Vec<ProviderRule> {
-        value
-            .as_array()
+        SavedRule::list(value)
             .into_iter()
-            .flatten()
-            .filter_map(|rule| serde_json::from_value(rule.clone()).ok())
+            .filter_map(|rule| match rule {
+                SavedRule::Readable(rule) => Some(rule),
+                SavedRule::Unreadable(_) => None,
+            })
             .collect()
     }
 

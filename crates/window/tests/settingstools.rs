@@ -859,3 +859,104 @@ fn provider_rules_show_kind_and_model_and_add_rule_omits_used_kinds() {
         "+ Add rule must hide once all nine kinds have rules"
     );
 }
+
+const RULES_KEY: &str = "sessions.provider_rules";
+
+fn with_saved_rules(
+    name: &str,
+    accounts: prw_window::accounts::Accounts,
+    saved: &Value,
+) -> (Harness<'static, App>, Arc<Mutex<Seen>>) {
+    let (prw, seen) = Watching::new();
+    let mut harness = settings_window(name, Section::Claude, prw);
+    let settings = &mut harness.state_mut().state.settings;
+    settings.accounts = Some(accounts);
+    settings.fields.patch(RULES_KEY, &saved.to_string());
+    harness.run_steps(4);
+    (harness, seen)
+}
+
+fn tells_of_an_unreadable_rule(harness: &Harness<'static, App>) -> bool {
+    harness
+        .query_all_by_label_contains("could not be read")
+        .next()
+        .is_some()
+}
+
+#[test]
+fn an_unreadable_provider_rule_is_said_and_add_rule_keeps_the_readable_one() {
+    let (mut harness, seen) = with_saved_rules(
+        "tools-ai-rules-unreadable.json",
+        accounts_with(true, true),
+        &json!([
+            {"session": "review", "cli": "agy", "effort": 3},
+            {"session": "build", "cli": "agy"},
+        ]),
+    );
+    let session_box = harness.get_by_role_and_label(Role::ComboBox, "rule_session_0");
+    assert_eq!(
+        session_box.accesskit_node().value().as_deref(),
+        Some("Build")
+    );
+    assert!(has(&harness, "1 rule could not be read and is not used."));
+
+    harness
+        .get_by_role_and_label(Role::ComboBox, "+ Add rule")
+        .scroll_to_me();
+    harness.run_steps(4);
+    harness
+        .get_by_role_and_label(Role::ComboBox, "+ Add rule")
+        .click();
+    harness.run_steps(4);
+    harness.get_by_label("Fix").click();
+    harness.run_steps(4);
+    let saved = seen.lock().unwrap().settings.clone();
+    let (_, text) = saved
+        .iter()
+        .find(|(key, _)| key == RULES_KEY)
+        .expect("the new rule is saved");
+    let rules: Vec<prw_core::cli::providerrule::ProviderRule> = serde_json::from_str(text).unwrap();
+    let kinds: Vec<&str> = rules.iter().map(|rule| rule.session.as_str()).collect();
+    assert_eq!(kinds, ["build", "fix"]);
+}
+
+#[test]
+fn unreadable_provider_rules_are_said_with_one_provider_signed_in_and_no_other_rule() {
+    let (harness, _) = with_saved_rules(
+        "tools-ai-rules-all-unreadable.json",
+        accounts_with(true, false),
+        &json!([{"session": "review", "cli": "agy", "effort": 3}, "build"]),
+    );
+    assert!(has(&harness, "2 rules could not be read and are not used."));
+    assert!(has(
+        &harness,
+        "No rules. Every session runs on the default."
+    ));
+}
+
+#[test]
+fn readable_provider_rules_have_no_line_about_unreadable_ones() {
+    let (harness, _) = with_saved_rules(
+        "tools-ai-rules-readable.json",
+        accounts_with(true, true),
+        &json!([{"session": "review", "cli": "agy"}, {"session": "build", "cli": "agy"}]),
+    );
+    assert!(has(&harness, "Rules"));
+    assert!(!tells_of_an_unreadable_rule(&harness));
+}
+
+#[test]
+fn a_draft_of_the_provider_rules_hides_the_line_about_unreadable_ones() {
+    let (mut harness, _) = with_saved_rules(
+        "tools-ai-rules-unreadable-draft.json",
+        accounts_with(true, true),
+        &json!([{"session": "review", "cli": "agy", "effort": 3}]),
+    );
+    assert!(tells_of_an_unreadable_rule(&harness));
+    harness.state_mut().state.settings.drafts.insert(
+        RULES_KEY.into(),
+        json!([{"session": "fix", "cli": "agy", "model": "", "effort": ""}]).to_string(),
+    );
+    harness.run_steps(4);
+    assert!(!tells_of_an_unreadable_rule(&harness));
+}

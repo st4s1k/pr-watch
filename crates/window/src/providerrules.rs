@@ -2,15 +2,19 @@ use eframe::egui::{RichText, Ui};
 use egui_extras::{Column, TableRow};
 use prw_core::cli::models::Models;
 use prw_core::cli::providerrule::ProviderRule;
+use prw_core::cli::savedrule::SavedRule;
 use prw_core::cli::Cli;
 use prw_core::session::Kind;
 use prw_ui::icons::Icon;
 use prw_ui::tables::TableParts;
 use prw_ui::theme;
 use prw_ui::widgets;
+use serde_json::Value;
 
 use crate::settings::{SettingsAsk, SettingsState};
 use crate::toolparts;
+
+const KEY: &str = "sessions.provider_rules";
 
 struct RowLook<'a> {
     claude_signed_in: bool,
@@ -38,15 +42,27 @@ impl ProviderRulesSection<'_> {
         !Self::rules(settings).is_empty()
     }
 
+    fn saved(settings: &SettingsState) -> Value {
+        serde_json::from_str(settings.saved_value(KEY)).unwrap_or_default()
+    }
+
     fn rules(settings: &SettingsState) -> Vec<ProviderRule> {
-        let saved_raw = settings.saved_value("sessions.provider_rules");
         settings
             .drafts
-            .get("sessions.provider_rules")
+            .get(KEY)
             .and_then(|s| serde_json::from_str(s).ok())
-            .unwrap_or_else(|| {
-                ProviderRule::read(&serde_json::from_str(saved_raw).unwrap_or_default())
-            })
+            .unwrap_or_else(|| ProviderRule::read(&Self::saved(settings)))
+    }
+
+    fn unreadable_line(settings: &SettingsState) -> Option<String> {
+        if settings.drafts.contains_key(KEY) {
+            return None;
+        }
+        match SavedRule::unreadable(&Self::saved(settings)) {
+            0 => None,
+            1 => Some("1 rule could not be read and is not used.".into()),
+            count => Some(format!("{count} rules could not be read and are not used.")),
+        }
     }
 
     fn draw_row(
@@ -184,12 +200,41 @@ impl ProviderRulesSection<'_> {
         false
     }
 
+    fn notes(
+        &self,
+        ui: &mut Ui,
+        rules: &[ProviderRule],
+        refused: Option<&str>,
+        unreadable: Option<&str>,
+    ) {
+        let t = theme::tokens(ui.ctx());
+        let signed_out = rules
+            .iter()
+            .filter_map(ProviderRule::provider)
+            .any(|cli| match cli {
+                Cli::Claude => !self.claude_signed_in,
+                Cli::Agy => !self.agy_signed_in,
+            })
+            .then_some("These sessions run on the default until you sign in again.");
+        for (words, color) in [
+            (refused, t.red),
+            (signed_out, t.amber),
+            (unreadable, t.amber),
+        ] {
+            if let Some(words) = words {
+                ui.add_space(theme::ROW_GAP);
+                ui.label(RichText::new(words).color(color));
+            }
+        }
+    }
+
     pub fn ui(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
         let t = theme::tokens(ui.ctx());
         let mut rules = Self::rules(self.settings);
+        let unreadable_line = Self::unreadable_line(self.settings);
 
         let both_signed_in = self.claude_signed_in && self.agy_signed_in;
-        if !both_signed_in && rules.is_empty() {
+        if !both_signed_in && rules.is_empty() && unreadable_line.is_none() {
             return;
         }
 
@@ -272,23 +317,8 @@ impl ProviderRulesSection<'_> {
             changed = true;
         }
 
-        if let Err((_, msg)) = &validation {
-            ui.add_space(theme::ROW_GAP);
-            ui.label(RichText::new(msg).color(t.red));
-        }
-
-        if rules.iter().any(|r| {
-            r.provider().is_some_and(|c| match c {
-                Cli::Claude => !self.claude_signed_in,
-                Cli::Agy => !self.agy_signed_in,
-            })
-        }) {
-            ui.add_space(theme::ROW_GAP);
-            ui.label(
-                RichText::new("These sessions run on the default until you sign in again.")
-                    .color(t.amber),
-            );
-        }
+        let refused = validation.as_ref().err().map(|(_, why)| why.as_str());
+        self.notes(ui, &rules, refused, unreadable_line.as_deref());
 
         let available = ProviderRule::available_kinds(&rules);
         if both_signed_in && !available.is_empty() {
@@ -314,12 +344,10 @@ impl ProviderRulesSection<'_> {
 
         if changed {
             if let Ok(json_text) = serde_json::to_string(&rules) {
-                self.settings
-                    .drafts
-                    .insert("sessions.provider_rules".into(), json_text.clone());
+                self.settings.drafts.insert(KEY.into(), json_text.clone());
                 if ProviderRule::validate(&rules).is_ok() {
                     asks.push(SettingsAsk::Set {
-                        key: "sessions.provider_rules".into(),
+                        key: KEY.into(),
                         value: json_text,
                     });
                 }

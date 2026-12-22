@@ -25,6 +25,9 @@ model, and effort to use.
 The nine kinds PR Watch starts are `review`, `fix`, `conflict`, `check`, `plan`, `build`, `local`, `chat`, and `watch`.
 Each kind has at most one rule. Any kind without a rule runs on the default provider.
 
+A rule in `config.json` that PR Watch cannot read is not used. An amber line says how many there are, and your next
+change to the rules takes them out of the file.
+
 Key `sessions.provider_rules`.
 
 ### When usage runs out, go on with the other provider

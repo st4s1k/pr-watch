@@ -22,11 +22,11 @@ thread_local! {
     static PLAINS: Cell<usize> = const { Cell::new(0) };
 }
 
-pub(crate) fn plains() -> usize {
+pub fn plains() -> usize {
     PLAINS.with(Cell::get)
 }
 
-pub(crate) fn plain(t: &str) -> String {
+pub fn plain(t: &str) -> String {
     PLAINS.with(|p| p.set(p.get() + 1));
     let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
     t.strip_suffix('.').unwrap_or(&t).to_string()
@@ -70,7 +70,7 @@ impl Room {
         &rows[..at.unwrap_or(rows.len())]
     }
 
-    pub(crate) fn claimable(read: &Value, lane: &str) -> Option<(QueueRow, Option<u32>)> {
+    pub fn claimable(read: &Value, lane: &str) -> Option<(QueueRow, Option<u32>)> {
         if Self::held(read, lane) {
             return None;
         }
@@ -101,7 +101,7 @@ impl Room {
         }
     }
 
-    pub(crate) fn running(read: &Value, asks: Option<&str>, claims: &Value, now: Timestamp) -> f64 {
+    pub fn running(read: &Value, asks: Option<&str>, claims: &Value, now: Timestamp) -> f64 {
         let others = RUNNERS
             .iter()
             .filter(|key| Some(**key) != asks && !Self::off_subscription(read, key));
@@ -159,7 +159,7 @@ impl Room {
         first(true).or_else(|| first(false))?.0.clone()
     }
 
-    pub(crate) fn next_build(read: &Value) -> Option<QueueRow> {
+    pub fn next_build(read: &Value) -> Option<QueueRow> {
         let own = Snapshot::holds_of(read);
         let set = Snapshot::settings_of(read);
         Self::pick_next_build(&Snapshot::lanes_of(read), &own, &set)
@@ -220,7 +220,3 @@ impl Room {
         room(fits, at)
     }
 }
-
-#[cfg(test)]
-#[path = "tests/room.rs"]
-mod tests;

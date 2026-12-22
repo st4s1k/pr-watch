@@ -83,7 +83,3 @@ impl RowSlot {
         Self { faces, width }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/rowslot.rs"]
-mod tests;

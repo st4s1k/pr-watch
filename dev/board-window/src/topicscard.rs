@@ -38,17 +38,17 @@ fn state_style(bucket: TopicBucket) -> StateStyle {
     }
 }
 
-struct BucketGroup {
+pub struct BucketGroup {
     bucket: TopicBucket,
     topics: Vec<Topic>,
 }
 
 impl BucketGroup {
-    fn key(&self) -> String {
+    pub fn key(&self) -> String {
         format!("{} {}", TopicsCard::KEY, self.bucket.key_word())
     }
 
-    fn head<'a>(&'a self, key: &'a str) -> Head<'a> {
+    pub fn head<'a>(&'a self, key: &'a str) -> Head<'a> {
         Head::new(key, self.bucket.label()).facts(vec![fact(self.topics.len(), "", Tone::Plain)])
     }
 }
@@ -56,7 +56,7 @@ impl BucketGroup {
 pub struct TopicsCard;
 
 impl TopicsCard {
-    const KEY: &str = "TOPICS";
+    pub const KEY: &str = "TOPICS";
 
     fn fold_first(b: &mut Board, key: &str) {
         if b.later_seen.insert(key.into()) && !b.touched.contains_key(key) {
@@ -64,7 +64,7 @@ impl TopicsCard {
         }
     }
 
-    fn heading_facts(all: &[Topic]) -> Vec<Fact> {
+    pub fn heading_facts(all: &[Topic]) -> Vec<Fact> {
         let levels = [Priority::Urgent, Priority::High]
             .into_iter()
             .filter_map(|level| {
@@ -91,7 +91,7 @@ impl TopicsCard {
         levels.chain(buckets).collect()
     }
 
-    fn groups(all: Vec<Topic>) -> Vec<BucketGroup> {
+    pub fn groups(all: Vec<Topic>) -> Vec<BucketGroup> {
         grouped(all)
             .into_iter()
             .map(|(bucket, topics)| BucketGroup { bucket, topics })
@@ -185,7 +185,7 @@ impl TopicsCard {
         t.bucket() == Some(TopicBucket::NeedsYou)
     }
 
-    fn row(ui: &mut Ui, b: &mut Board, t: &Topic) {
+    pub fn row(ui: &mut Ui, b: &mut Board, t: &Topic) {
         let tok = theme::tokens(ui.ctx());
         let open = b
             .opened
@@ -282,7 +282,3 @@ impl TopicsCard {
         home.join("topics").join(format!("{stem}.md"))
     }
 }
-
-#[cfg(test)]
-#[path = "tests/topicscard.rs"]
-mod tests;

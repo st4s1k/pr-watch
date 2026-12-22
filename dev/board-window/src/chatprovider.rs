@@ -60,7 +60,3 @@ impl ChatProvider {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/chatprovider.rs"]
-mod tests;

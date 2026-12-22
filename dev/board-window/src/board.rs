@@ -717,7 +717,7 @@ impl Board {
         BoardStore::keep(self, s);
     }
 
-    pub(crate) fn set_up(ctx: &Context) {
+    pub fn set_up(ctx: &Context) {
         let done = Id::unique("board-window-set-up");
         if ctx.data(|d| d.get_temp::<bool>(done)).is_none() {
             prw_ui::theme::install(ctx, &prw_ui::theme::SPRING_NIGHT);

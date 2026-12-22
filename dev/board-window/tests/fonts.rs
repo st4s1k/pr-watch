@@ -1,0 +1,24 @@
+use eframe::egui::FontFamily;
+use prw_dev::fonts::{Fonts, SEMIBOLD};
+
+#[test]
+fn definitions_cache_and_bundle_symbols() {
+    let first = Fonts::definitions();
+    let second = Fonts::definitions();
+    assert!(std::ptr::eq(first, second));
+    let families = [
+        FontFamily::Proportional,
+        FontFamily::Monospace,
+        FontFamily::Name(SEMIBOLD.into()),
+    ];
+    for name in ["symbols", "symbols 2"] {
+        assert!(first.font_data.contains_key(name), "missing {name}");
+        for family in &families {
+            let list = first.families.get(family).expect("family present");
+            assert!(
+                list.iter().any(|entry| entry == name),
+                "missing {name} in {family:?}"
+            );
+        }
+    }
+}

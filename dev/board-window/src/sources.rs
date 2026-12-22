@@ -18,7 +18,7 @@ use prw_ui::theme::{self, regular, Tone, BODY, CONTROL_HIGH};
 
 const NOTE_MIN: f32 = 90.0;
 
-type Base = (
+pub type Base = (
     crate::session::Settings,
     Vec<(Step, crate::session::Settings)>,
 );
@@ -88,7 +88,7 @@ impl Sources {
         }
     }
 
-    fn step_back(s: &Settings, step: Step, at: &str) -> Option<String> {
+    pub fn step_back(s: &Settings, step: Step, at: &str) -> Option<String> {
         When::back(
             s.rest_of(step).until.ok()??,
             Timestamp::now(),
@@ -106,7 +106,7 @@ impl Sources {
         When::back(first, Timestamp::now(), &TimeZone::system(), at)
     }
 
-    fn step_rest_note(s: &Settings, step: Step) -> Option<String> {
+    pub fn step_rest_note(s: &Settings, step: Step) -> Option<String> {
         if step == Step::Api {
             let at = s.used_up.as_ref().ok().copied()??;
             let when = When::back(at + 3600, Timestamp::now(), &TimeZone::system(), "")?;
@@ -119,7 +119,7 @@ impl Sources {
         })
     }
 
-    fn step_no_key(s: &Settings, step: Step) -> Option<&'static str> {
+    pub fn step_no_key(s: &Settings, step: Step) -> Option<&'static str> {
         (s.on.is_on(step) && s.agy.keys.shown_missing(&step)).then_some("no key in the keychain")
     }
 
@@ -183,7 +183,7 @@ impl Sources {
         Self::step_rest_note(s, step).or_else(|| Self::step_no_key(s, step).map(Into::into))
     }
 
-    fn stage_settings(s: &Settings, key: &str, stage: &str) -> Base {
+    pub fn stage_settings(s: &Settings, key: &str, stage: &str) -> Base {
         if JOBS.iter().any(|(k, ..)| *k == key) {
             let Some(j) = s.jobs.get(key) else {
                 return (crate::session::Settings::default(), vec![]);
@@ -234,23 +234,6 @@ impl Sources {
             return s.jobs.get(key)?.source.clone().ok();
         }
         s.lanes.get(key)?.source.clone().ok()
-    }
-
-    #[cfg(test)]
-    fn source_of(step: Step) -> Source {
-        match step {
-            Step::Api => Source::Api,
-            Step::Agy(..) => Source::Antigravity,
-            Step::Subscription => Source::Subscription,
-        }
-    }
-
-    #[cfg(test)]
-    fn runs_on(s: &Settings, stage: &str, pick: Source, base: &Base) -> Source {
-        Self::source_of(
-            s.first_step_for(pick, stage, &base.0, &base.1, Timestamp::now())
-                .0,
-        )
     }
 
     fn off_for_all(s: &Settings, pick: Source) -> bool {
@@ -322,7 +305,7 @@ impl Sources {
         }
     }
 
-    pub(crate) fn red_note(ui: &mut Ui, why: &str) {
+    pub fn red_note(ui: &mut Ui, why: &str) {
         let t = theme::tokens(ui.ctx());
         ui.add(
             Label::new(RichText::new(why).color(t.red))
@@ -453,7 +436,7 @@ impl Sources {
         }
     }
 
-    pub(crate) fn source_label_width(ui: &Ui) -> f32 {
+    pub fn source_label_width(ui: &Ui) -> f32 {
         let pad = ui.spacing().button_padding.x * 2.0;
         Step::ALL
             .iter()
@@ -521,7 +504,3 @@ impl Sources {
         ui.add_space(TABLE_GAP);
     }
 }
-
-#[cfg(test)]
-#[path = "tests/sources.rs"]
-mod tests;

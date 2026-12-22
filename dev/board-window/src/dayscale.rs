@@ -18,7 +18,3 @@ impl DaySteps {
             .collect()
     }
 }
-
-#[cfg(test)]
-#[path = "tests/dayscale.rs"]
-mod tests;

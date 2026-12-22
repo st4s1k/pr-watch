@@ -567,12 +567,12 @@ impl FlightPart {
         }
     }
 
-    fn shows_building_row(building: &QueueRow, flight_item: &str) -> bool {
+    pub fn shows_building_row(building: &QueueRow, flight_item: &str) -> bool {
         !crate::reader::queue::matches_in_flight(&building.title, flight_item)
             && crate::room::plain(&building.title) != crate::room::plain(flight_item)
     }
 
-    pub(crate) fn at_words(when: &str) -> String {
+    pub fn at_words(when: &str) -> String {
         let b = when.as_bytes();
         if b.len() == 5
             && b[0].is_ascii_digit()
@@ -601,7 +601,3 @@ impl FlightPart {
         (done / total.max(1.0)).to_f32().unwrap_or_default()
     }
 }
-
-#[cfg(test)]
-#[path = "tests/flight.rs"]
-mod tests;

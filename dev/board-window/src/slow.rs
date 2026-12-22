@@ -54,7 +54,7 @@ fn run(call: &[String], dir: &Path, limit: Duration) -> String {
     ran(call, dir, limit).unwrap_or_default()
 }
 
-pub(crate) fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String, Error> {
+pub fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String, Error> {
     let (program, args) = call
         .split_first()
         .ok_or_else(|| Error::Failed("no command".into()))?;
@@ -121,7 +121,7 @@ pub(crate) fn ran(call: &[String], dir: &Path, limit: Duration) -> Result<String
     }
 }
 
-pub(crate) fn keep(tools: &Path, name: &str, text: &str) {
+pub fn keep(tools: &Path, name: &str, text: &str) {
     let _ = files::put_unique(&DevHome::of(tools).join("state").join(name), text);
 }
 
@@ -239,7 +239,3 @@ fn start_watching(tools: &Path, calls: Calls, wake: SyncSender<()>, poll: bool) 
     });
     Slow { _watcher: watcher }
 }
-
-#[cfg(test)]
-#[path = "tests/slow.rs"]
-mod tests;

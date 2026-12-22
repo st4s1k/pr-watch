@@ -171,7 +171,3 @@ impl Clock {
         Some((work + rest).min(most))
     }
 }
-
-#[cfg(test)]
-#[path = "tests/clock.rs"]
-mod tests;

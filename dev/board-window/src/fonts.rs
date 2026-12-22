@@ -14,7 +14,3 @@ impl Fonts {
         SystemFont::install(ctx);
     }
 }
-
-#[cfg(test)]
-#[path = "tests/fonts.rs"]
-mod tests;

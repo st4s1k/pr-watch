@@ -150,7 +150,3 @@ impl TabBadge {
         )
     }
 }
-
-#[cfg(test)]
-#[path = "tests/badges.rs"]
-mod tests;

@@ -7,10 +7,10 @@ pub const NUMBER: f32 = 28.0;
 pub const CAP: f32 = 200.0;
 pub const MIN_TITLE: f32 = 60.0;
 pub const MIN_COL: f32 = 30.0;
-const TITLE: f32 = 160.0;
+pub const TITLE: f32 = 160.0;
 const NAME_LEAST: f32 = 90.0;
 const QUIET_LEAST: f32 = 60.0;
-const SIDES: f32 = 10.0;
+pub const SIDES: f32 = 10.0;
 const PILL: f32 = 16.0;
 const SORT: f32 = 20.0;
 
@@ -45,12 +45,6 @@ impl ColWidths {
 
     pub fn save(&self, ctx: &Context, key: &str) {
         ctx.data_mut(|d| d.insert_temp(Self::id(key), self.clone()));
-    }
-
-    #[cfg(test)]
-    pub fn sync(&mut self, widths: &Widths<'_>, cols: &[Col], room: f32, slot: f32, gap: f32) {
-        let kept: Vec<usize> = (0..cols.len()).collect();
-        self.sync_drawn(widths, cols, &kept, room, slot, gap);
     }
 
     pub fn sync_drawn(
@@ -276,12 +270,6 @@ impl<'a> Widths<'a> {
             .collect()
     }
 
-    #[cfg(test)]
-    pub fn fit_all(&self, cols: &[Col], room: f32, slot: f32) -> Vec<f32> {
-        let kept: Vec<usize> = (0..cols.len()).collect();
-        self.fit_all_idx(cols, &kept, room, slot)
-    }
-
     pub fn fit_all_idx(&self, cols: &[Col], kept: &[usize], room: f32, slot: f32) -> Vec<f32> {
         let mins = self.mins(cols, kept, slot);
         let mut w: Vec<f32> = kept
@@ -466,7 +454,3 @@ impl<'a> Widths<'a> {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/widths.rs"]
-mod tests;

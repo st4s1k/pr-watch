@@ -42,7 +42,7 @@ pub fn starts(tools: &Path) -> Vec<Start> {
         .collect()
 }
 
-fn join(commits: &[(&str, &str)]) -> Vec<String> {
+pub fn join(commits: &[(&str, &str)]) -> Vec<String> {
     let mut lines: Vec<String> = vec![];
     let mut done: Vec<String> = vec![];
     let head = |t: &str| part_said(t).map_or_else(|| t.to_string(), |(head, _, _)| head);
@@ -148,7 +148,3 @@ pub fn head(n: usize) -> String {
         if n == 1 { "change" } else { "changes" }
     )
 }
-
-#[cfg(test)]
-#[path = "tests/whatsnew.rs"]
-mod tests;

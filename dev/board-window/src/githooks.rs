@@ -56,7 +56,7 @@ impl GitHooks {
         Self::commit_msg_with(file, &Strings::here(), is_queue)
     }
 
-    fn commit_msg_with(file: &Path, strings: &Strings, is_queue: bool) -> i32 {
+    pub fn commit_msg_with(file: &Path, strings: &Strings, is_queue: bool) -> i32 {
         let text = match std::fs::read_to_string(file) {
             Ok(text) => text,
             Err(e) => {
@@ -501,7 +501,7 @@ impl GitHooks {
     }
 }
 
-fn formatted(root: &Path) -> bool {
+pub fn formatted(root: &Path) -> bool {
     StagedRust::here(root).formatted()
 }
 
@@ -520,7 +520,7 @@ fn all_zeros(sha: &str) -> bool {
     !sha.is_empty() && sha.chars().all(|c| c == '0')
 }
 
-fn check_commits_output(
+pub fn check_commits_output(
     log: &str,
     expected_email: Option<&str>,
     strings: &Strings,
@@ -574,7 +574,7 @@ fn main_line(stdin: &str) -> Option<&str> {
         .find(|l| l.split_whitespace().nth(2) == Some("refs/heads/main"))
 }
 
-fn pushes_main(stdin: &str) -> bool {
+pub fn pushes_main(stdin: &str) -> bool {
     main_line(stdin).is_some()
 }
 
@@ -614,7 +614,7 @@ fn pid_of(lock: &Path) -> String {
         .to_string()
 }
 
-fn live_after_parts(message: &str) -> Vec<String> {
+pub fn live_after_parts(message: &str) -> Vec<String> {
     const MARK: &str = "Live after prw-dev run setup ";
     let mut parts: Vec<String> = Vec::new();
     let marked = message.match_indices(MARK).filter(|(at, _)| {
@@ -648,7 +648,7 @@ fn live_after_parts(message: &str) -> Vec<String> {
     parts
 }
 
-fn merge_parts(messages: &str, changed_files: &[&str]) -> Vec<String> {
+pub fn merge_parts(messages: &str, changed_files: &[&str]) -> Vec<String> {
     let mut parts = live_after_parts(messages);
     for part in crate::cmds::devsetup::Setup::parts_for_files(changed_files) {
         if !parts.iter().any(|p| p == &part) {
@@ -675,7 +675,3 @@ fn link(program: &Path, at: &Path) -> Result<bool, Error> {
     symlink(program, at).at(at.display().to_string())?;
     Ok(true)
 }
-
-#[cfg(test)]
-#[path = "tests/githooks.rs"]
-mod tests;

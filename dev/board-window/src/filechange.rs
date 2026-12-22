@@ -7,7 +7,3 @@ impl FileChange {
         event.as_ref().ok().filter(|e| !e.kind.is_access())
     }
 }
-
-#[cfg(test)]
-#[path = "tests/filechange.rs"]
-mod tests;

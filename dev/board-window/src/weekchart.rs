@@ -99,7 +99,7 @@ impl WeekChart {
         Self::start(u) + Whole::of(minutes.round() * MINUTE_MS)
     }
 
-    pub(crate) fn said(u: &Usage, ms: i64, pattern: &str) -> String {
+    pub fn said(u: &Usage, ms: i64, pattern: &str) -> String {
         Timestamp::from_millisecond(ms).map_or_else(
             |_| String::new(),
             |at| at.to_zoned(Self::zone(u)).strftime(pattern).to_string(),
@@ -119,14 +119,14 @@ impl WeekChart {
         }
     }
 
-    pub(crate) fn zone(u: &Usage) -> TimeZone {
+    pub fn zone(u: &Usage) -> TimeZone {
         Self::chart(u)["zone"]
             .as_str()
             .and_then(|name| TimeZone::get(name).ok())
             .unwrap_or_else(TimeZone::system)
     }
 
-    pub(crate) fn marks(u: &Usage) -> Vec<(f64, &'static str)> {
+    pub fn marks(u: &Usage) -> Vec<(f64, &'static str)> {
         let (start, tz) = (Self::start(u), Self::zone(u));
         let Some(first) = Clock::date_of(start, &tz) else {
             return vec![];
@@ -141,11 +141,11 @@ impl WeekChart {
             .collect()
     }
 
-    pub(crate) fn when(u: &Usage, x: f64) -> String {
+    pub fn when(u: &Usage, x: f64) -> String {
         Self::said(u, Self::at_x(u, x), "%a %H:%M")
     }
 
-    pub(crate) fn extra_name(u: &Usage) -> &'static str {
+    pub fn extra_name(u: &Usage) -> &'static str {
         if Self::cap(u).is_some() {
             "Extra usage"
         } else {
@@ -157,7 +157,7 @@ impl WeekChart {
         u.series().and_then(|s| s.extra_cap)
     }
 
-    pub(crate) fn series(u: &Usage, key: &str) -> Vec<[f64; 2]> {
+    pub fn series(u: &Usage, key: &str) -> Vec<[f64; 2]> {
         u.series().map_or(vec![], |s| match key {
             "points" => s.points.clone(),
             "builds" => s.builds.clone(),
@@ -415,7 +415,7 @@ impl WeekChart {
         ))
     }
 
-    pub(crate) fn limit_rows(
+    pub fn limit_rows(
         u: &Usage,
         x: f64,
         tok: &Palette,
@@ -533,7 +533,3 @@ impl WeekChart {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/weekchart.rs"]
-mod tests;

@@ -115,11 +115,11 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
     }
 }
 
-fn width(ctx: &Context, words: &str, font: &FontId) -> f32 {
+pub fn width(ctx: &Context, words: &str, font: &FontId) -> f32 {
     prw_ui::parts::text_width(ctx, words, font.clone())
 }
 
-fn middle(ctx: &Context, path: &str, font: &FontId, room: f32) -> String {
+pub fn middle(ctx: &Context, path: &str, font: &FontId, room: f32) -> String {
     let fits = |s: &str| width(ctx, s, font) <= room;
     let parts: Vec<&str> = path.split('/').collect();
     let first = if matches!(parts[0], "~" | "") { 2 } else { 1 };
@@ -134,7 +134,3 @@ fn middle(ctx: &Context, path: &str, font: &FontId, room: f32) -> String {
         .find(|s| !s.is_empty() && fits(s))
         .unwrap_or_default()
 }
-
-#[cfg(test)]
-#[path = "tests/sessionrow.rs"]
-mod tests;

@@ -32,7 +32,7 @@ const QUEUE: [Col; 9] = [
 pub struct QueueCard;
 
 impl QueueCard {
-    fn queued(x: &QueueRow, home: &Path) -> Vec<String> {
+    pub fn queued(x: &QueueRow, home: &Path) -> Vec<String> {
         let mut more = vec![];
         if let Some(first) = x.waits.chars().next() {
             more.push(
@@ -62,12 +62,12 @@ impl QueueCard {
         k.map_or(String::new(), |k| k.word().into())
     }
 
-    pub(crate) fn gate_row(next: &[&QueueRow]) -> Option<usize> {
+    pub fn gate_row(next: &[&QueueRow]) -> Option<usize> {
         next.iter()
             .position(|x| x.priority != Priority::Urgent && x.picture.is_empty())
     }
 
-    pub(crate) fn actions(rows: &[QueueRow]) -> &'static [(Icon, &'static str)] {
+    pub fn actions(rows: &[QueueRow]) -> &'static [(Icon, &'static str)] {
         if rows.iter().any(|x| x.drawn) {
             &[(Icon::Check, "Yes")]
         } else {
@@ -228,7 +228,3 @@ impl QueueCard {
         );
     }
 }
-
-#[cfg(test)]
-#[path = "tests/queuecard.rs"]
-mod tests;

@@ -72,7 +72,3 @@ impl Links {
             .map_or(String::new(), |origin| Self::web_of(&origin))
     }
 }
-
-#[cfg(test)]
-#[path = "tests/links.rs"]
-mod tests;

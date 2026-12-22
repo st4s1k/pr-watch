@@ -67,7 +67,7 @@ impl DayView {
             .collect()
     }
 
-    fn draw_chart(
+    pub fn draw_chart(
         ui: &mut Ui,
         u: &Usage,
         d: &Value,
@@ -294,7 +294,7 @@ impl DayView {
         });
     }
 
-    fn table(ui: &mut Ui, d: &Value) {
+    pub fn table(ui: &mut Ui, d: &Value) {
         let t = theme::tokens(ui.ctx());
         if d["who"].is_object() {
             let w = who(t);
@@ -357,7 +357,3 @@ impl DayView {
         );
     }
 }
-
-#[cfg(test)]
-#[path = "tests/dayview.rs"]
-mod tests;

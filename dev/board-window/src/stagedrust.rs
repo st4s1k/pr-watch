@@ -186,7 +186,3 @@ impl StagedRust {
         false
     }
 }
-
-#[cfg(test)]
-#[path = "tests/stagedrust.rs"]
-mod tests;

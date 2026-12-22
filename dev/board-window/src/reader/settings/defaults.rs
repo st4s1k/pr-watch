@@ -3,7 +3,7 @@ use crate::Error;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-pub(crate) const LANES: [(&str, &str); 5] = [
+pub const LANES: [(&str, &str); 5] = [
     ("", "app"),
     ("bugs", "bugs"),
     ("testfix", "tests"),

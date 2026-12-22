@@ -12,7 +12,7 @@ impl Default for Discard {
 }
 
 impl Discard {
-    pub(crate) fn with_capacity(capacity: usize) -> Self {
+    pub fn with_capacity(capacity: usize) -> Self {
         let (send, old) = sync_channel::<Old>(capacity);
         std::thread::spawn(move || old.into_iter().for_each(drop));
         Discard(send)
@@ -26,7 +26,3 @@ impl Discard {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/discard.rs"]
-mod tests;

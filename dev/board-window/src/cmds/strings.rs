@@ -49,7 +49,6 @@ impl Strings {
         }
     }
 
-    #[cfg(test)]
     #[must_use]
     pub fn with_tickets(self, app: &Path) -> Strings {
         Strings {

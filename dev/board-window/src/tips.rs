@@ -86,7 +86,3 @@ impl Tips {
         row(owner).or_else(|| row("")).map(|b| b.2)
     }
 }
-
-#[cfg(test)]
-#[path = "tests/tips.rs"]
-mod tests;

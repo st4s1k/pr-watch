@@ -256,7 +256,7 @@ struct NowRow<'a> {
     read: bool,
 }
 
-pub(crate) fn show_shares(snap: &Snapshot) -> bool {
+pub fn show_shares(snap: &Snapshot) -> bool {
     let step = crate::sources::Sources::in_use(&snap.settings);
     match step {
         crate::reader::sources::Step::Subscription => true,

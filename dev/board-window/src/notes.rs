@@ -21,17 +21,17 @@ use prw_ui::theme::{self, Tone, CONTROL_HIGH};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, PartialEq)]
-struct NoteLink {
-    label: String,
-    url: String,
+pub struct NoteLink {
+    pub label: String,
+    pub url: String,
 }
 
-struct Note {
-    key: String,
-    words: String,
-    tone: Tone,
-    lines: Vec<String>,
-    links: Vec<NoteLink>,
+pub struct Note {
+    pub key: String,
+    pub words: String,
+    pub tone: Tone,
+    pub lines: Vec<String>,
+    pub links: Vec<NoteLink>,
 }
 
 impl Note {
@@ -205,7 +205,7 @@ pub fn unread_count(b: &Board) -> usize {
     notes(b).len()
 }
 
-fn picture_notes(lane_key: &str, lane_name: &str, rows: &[QueueRow], home: &Path) -> Vec<Note> {
+pub fn picture_notes(lane_key: &str, lane_name: &str, rows: &[QueueRow], home: &Path) -> Vec<Note> {
     rows.iter()
         .filter(|r| r.drawn)
         .map(|r| {
@@ -234,7 +234,7 @@ fn picture_notes(lane_key: &str, lane_name: &str, rows: &[QueueRow], home: &Path
         .collect()
 }
 
-fn release_notes(rows: &[Release], now: i64) -> Vec<Note> {
+pub fn release_notes(rows: &[Release], now: i64) -> Vec<Note> {
     rows.iter()
         .filter(|x| matches!(x.made, Made::PrWatch | Made::Ticketboard) && now - x.at < 15 * 60)
         .map(|x| Note {
@@ -459,7 +459,7 @@ fn errors_clear_action(ui: &mut Ui, b: &mut Board, done: &[String]) {
     );
 }
 
-pub(crate) fn split_id(id: &str, message: &str) -> (String, String) {
+pub fn split_id(id: &str, message: &str) -> (String, String) {
     if !id.is_empty() {
         if let Some(rest) = message.strip_prefix(id) {
             if rest
@@ -679,7 +679,3 @@ fn state(x: &ErrorRow) -> String {
         x.status.words()
     }
 }
-
-#[cfg(test)]
-#[path = "tests/notes.rs"]
-mod tests;

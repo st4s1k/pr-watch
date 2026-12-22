@@ -63,7 +63,7 @@ fn same_week(limit: &Limit, end: i64) -> bool {
     refill(limit).is_none_or(|r| (r - end).abs() <= 60)
 }
 
-pub(crate) fn raw_week_points(
+pub fn raw_week_points(
     pool: Pool,
     quota: Option<&Quota>,
     history: &[QuotaReading],

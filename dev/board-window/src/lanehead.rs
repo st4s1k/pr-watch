@@ -407,7 +407,7 @@ impl LaneHead {
         Self::idle(l, true)
     }
 
-    fn stuck_words(l: &Lane) -> String {
+    pub fn stuck_words(l: &Lane) -> String {
         let stage = Self::item(l).and_then(|f| {
             f.stages.iter().find(|s| s.stuck).or_else(|| {
                 f.stages
@@ -449,7 +449,7 @@ impl LaneHead {
         Some((words, Tone::Muted, false))
     }
 
-    fn state(l: &Lane) -> (String, Tone, bool) {
+    pub fn state(l: &Lane) -> (String, Tone, bool) {
         if let Some(r) = l.runner.as_ref().ok().filter(|r| r.held()) {
             return (format!("Held · {}", r.mac_held), Tone::Muted, false);
         }
@@ -499,7 +499,3 @@ impl LaneHead {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/lanehead.rs"]
-mod tests;

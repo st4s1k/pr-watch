@@ -583,7 +583,7 @@ impl UsageCard {
         Some((u.used()? - last(&s.builds) - p, p))
     }
 
-    fn who_line(u: &Usage) -> Option<String> {
+    pub fn who_line(u: &Usage) -> Option<String> {
         let (s, p) = Self::who(u)?;
         let (s, p) = (GateRun::whole(s), GateRun::whole(p));
         Some(format!(
@@ -662,7 +662,3 @@ pub fn money(usd: f64) -> String {
         format!("${usd:.2}")
     }
 }
-
-#[cfg(test)]
-#[path = "tests/usage.rs"]
-mod tests;

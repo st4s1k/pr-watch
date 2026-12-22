@@ -57,7 +57,3 @@ impl Node {
             .map(|p| std::fs::canonicalize(&p).unwrap_or(p))
     }
 }
-
-#[cfg(test)]
-#[path = "tests/node.rs"]
-mod tests;

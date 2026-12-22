@@ -118,7 +118,3 @@ pub fn day_who(s: &WeekSeries, from: f64, to: f64, floor: f64) -> Value {
         "gave_back": Some(w.gave_back(from, to)).filter(|g| *g > 0.0),
     })
 }
-
-#[cfg(test)]
-#[path = "tests/daywho.rs"]
-mod tests;

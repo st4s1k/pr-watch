@@ -19,6 +19,7 @@ use eframe::egui::{
     self, containers::Sides, Frame, Margin, OpenUrl, RichText, ScrollArea, Stroke, Ui,
 };
 use prw_ui::spin::Spin;
+use prw_ui::summaryfold::SummaryFold;
 use prw_ui::widgets::{self, selectable};
 use prw_ui::{controls, parts, theme};
 
@@ -227,12 +228,13 @@ impl ReviewDetail<'_> {
                 "State and notes",
             );
             if open {
-                if !card.notes.is_empty() {
-                    ui.label(RichText::new(&card.notes).color(t.muted));
-                }
-                if !row.words.is_empty() {
-                    ui.label(RichText::new(&row.words).color(t.muted));
-                }
+                SummaryFold::body(ui, |ui| {
+                    for words in [&card.notes, &row.words] {
+                        if !words.is_empty() {
+                            ui.label(RichText::new(words).color(t.muted));
+                        }
+                    }
+                });
             }
         }
         if !card.session.is_empty() {
@@ -241,7 +243,7 @@ impl ReviewDetail<'_> {
             let open =
                 Detail::summary_fold(ui, self.folds, &fold_key, false, "Reviewers", "", &hint);
             if open {
-                Self::said_line(ui, &card.session);
+                SummaryFold::body(ui, |ui| Self::said_line(ui, &card.session));
             }
         }
         if !card.line.is_empty() {
@@ -249,7 +251,7 @@ impl ReviewDetail<'_> {
             let hint = Self::joined(&card.line);
             let open = Detail::summary_fold(ui, self.folds, &fold_key, false, "Settled", "", &hint);
             if open {
-                Self::said_line(ui, &card.line);
+                SummaryFold::body(ui, |ui| Self::said_line(ui, &card.line));
             }
         }
         if let Some(line) = &card.auto_review {
@@ -263,7 +265,7 @@ impl ReviewDetail<'_> {
             let open =
                 Detail::summary_fold(ui, self.folds, &fold_key, false, "Auto review", "", &hint);
             if open {
-                self.auto_review(ui, card, go);
+                SummaryFold::body(ui, |ui| self.auto_review(ui, card, go));
             }
         }
     }

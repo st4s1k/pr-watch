@@ -95,6 +95,7 @@ no line, or a file whose first heading differs from its line.
 ### A list's heads and a detail's folds are easier to read
 
 - **Fixed** The head of a group in a list keeps its name when the note beside it is long, and a name that is still cut shows whole when you point at it.
+- **Changed** In a detail, what an open fold holds now starts after the fold's arrow, beside a thin line, and ends well before the next fold. A fold's count is never cut.
 
 ### A card says "Ready to merge" only when the merge itself waits for nothing
 

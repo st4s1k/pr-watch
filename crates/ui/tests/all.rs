@@ -17,6 +17,7 @@ mod random_texts;
 mod spin;
 mod splitrow;
 mod stepbar;
+mod summaryfold;
 mod surface;
 mod tabadd;
 mod tabrow;

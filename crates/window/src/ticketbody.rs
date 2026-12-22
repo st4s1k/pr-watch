@@ -12,6 +12,7 @@ use eframe::egui::{
 };
 use prw_ui::controls;
 use prw_ui::parts::text_width;
+use prw_ui::summaryfold::SummaryFold;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets::{self, selectable};
 use std::path::PathBuf;
@@ -127,12 +128,13 @@ impl TicketBody<'_> {
             return;
         }
         let t = theme::tokens(ui.ctx());
-        ui.add_space(theme::ROW_GAP);
-        if let Some(parent) = &side.parent {
-            Self::parent_row(ui, t, parent);
-        }
-        let parts = self.view.parts.description(&side.doc);
-        Self::parts(ui, parts, &mut self.view.pictures, &self.row.key);
+        SummaryFold::body(ui, |ui| {
+            if let Some(parent) = &side.parent {
+                Self::parent_row(ui, t, parent);
+            }
+            let parts = self.view.parts.description(&side.doc);
+            Self::parts(ui, parts, &mut self.view.pictures, &self.row.key);
+        });
     }
 
     fn parent_row(ui: &mut Ui, t: &Palette, parent: &crate::tickets::Parent) {
@@ -162,8 +164,7 @@ impl TicketBody<'_> {
             return;
         }
         let t = theme::tokens(ui.ctx());
-        ui.add_space(theme::ROW_GAP);
-        Self::decision_rows(ui, t, &side.decisions);
+        SummaryFold::body(ui, |ui| Self::decision_rows(ui, t, &side.decisions));
     }
 
     pub fn comments_fold(&mut self, ui: &mut Ui, folds: &mut Folds) {
@@ -174,8 +175,7 @@ impl TicketBody<'_> {
             return;
         }
         let t = theme::tokens(ui.ctx());
-        ui.add_space(theme::ROW_GAP);
-        Self::comments_body(ui, t, self.view);
+        SummaryFold::body(ui, |ui| Self::comments_body(ui, t, self.view));
     }
 
     fn comments_meta(view: &ExpandView) -> (String, String) {

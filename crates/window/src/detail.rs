@@ -32,6 +32,7 @@ use prw_ui::density::Density;
 use prw_ui::inline::{InlineText, Piece as UiPiece};
 use prw_ui::spin::Spin;
 use prw_ui::splitrow::SplitRow;
+use prw_ui::summaryfold::SummaryFold;
 use prw_ui::theme;
 use prw_ui::widgets::{self, selectable, FoldNote};
 
@@ -155,9 +156,9 @@ impl Detail<'_> {
                                 &count,
                                 &hint,
                             ) {
-                                ui.add_space(theme::ROW_GAP);
                                 let row = ReviewersRow { card, reviewers };
-                                action = row.show(ui, &mut outs).or(action.take());
+                                let pressed = SummaryFold::body(ui, |ui| row.show(ui, &mut outs));
+                                action = pressed.or(action.take());
                             }
                         }
                         if !card.plan.is_empty() {
@@ -182,10 +183,10 @@ impl Detail<'_> {
                             "",
                             &auto_hint,
                         ) {
-                            ui.add_space(theme::ROW_GAP);
-                            if let Some(pressed) = CardBar::switches(ui, card, outs.pending) {
-                                action = Some(pressed);
-                            }
+                            let pressed = SummaryFold::body(ui, |ui| {
+                                CardBar::switches(ui, card, outs.pending)
+                            });
+                            action = pressed.or(action.take());
                         }
                     });
             });
@@ -558,11 +559,12 @@ impl Detail<'_> {
         if !Self::summary_fold(ui, folds, &key, false, "Plan", &count, note) {
             return;
         }
-        ui.add_space(theme::ROW_GAP);
-        for item in &card.plan {
-            criterion(ui, item);
-            ui.add_space(theme::ROW_GAP);
-        }
+        SummaryFold::body(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
+            for item in &card.plan {
+                criterion(ui, item);
+            }
+        });
     }
 
     fn review(
@@ -575,7 +577,6 @@ impl Detail<'_> {
             let on = PrOf::of(card, outs.pending);
             return Running::show(ui, on, &review.run, outs.asking, outs.watch);
         }
-        let t = theme::tokens(ui.ctx());
         let key = Folds::part(&card.key, parts::REVIEW);
         let start = !review.rows.is_empty();
         let hint = if outs.folds.open(&key, start) {
@@ -586,7 +587,16 @@ impl Detail<'_> {
         if !Self::summary_fold(ui, outs.folds, &key, start, "Review", &review.count, hint) {
             return None;
         }
-        ui.add_space(theme::ROW_GAP);
+        SummaryFold::body(ui, |ui| Self::review_body(ui, card, review, outs))
+    }
+
+    fn review_body(
+        ui: &mut Ui,
+        card: &Card,
+        review: &CardReview,
+        outs: &mut Outs,
+    ) -> Option<CardAction> {
+        let t = theme::tokens(ui.ctx());
         if !review.summary.is_empty() {
             ui.label(RichText::new(&review.summary).color(t.text));
         }
@@ -646,14 +656,16 @@ impl Detail<'_> {
         if !Self::summary_fold(ui, outs.folds, &key, false, &settled.summary, &count, "") {
             return None;
         }
-        let mut action = None;
-        for section in &settled.sections {
-            ui.label(RichText::new(&section.heading).color(t.muted));
-            for row in &section.rows {
-                action = Self::fold_row(ui, card, row, outs).or(action);
+        SummaryFold::body(ui, |ui| {
+            let mut action = None;
+            for section in &settled.sections {
+                ui.label(RichText::new(&section.heading).color(t.muted));
+                for row in &section.rows {
+                    action = Self::fold_row(ui, card, row, outs).or(action);
+                }
             }
-        }
-        action
+            action
+        })
     }
 
     pub(crate) fn summary_fold(

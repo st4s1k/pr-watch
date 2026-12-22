@@ -137,7 +137,7 @@ Folds and rows
 
 - `fold-header`: a section's fold.
 - `group-fold`: the fold of a group inside a section.
-- `summary-fold`: a section summary fold with title, count and hint.
+- `summary-fold`: a section summary fold with title, count and hint; the count is never cut, and the open fold's body starts after its chevron, beside a thin line.
 - `story-head`: a story's fold on its band.
 - `caret`: the fold's mark.
 - `tree-lines`: the faint lines that join a tree's levels.

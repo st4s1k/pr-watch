@@ -3,6 +3,7 @@ use crate::controls::{self, Barred};
 use crate::kit::{
     Fixture, Part, PartKind, PartState, PartStates, Setting, SettingValue, StateEntry,
 };
+use crate::summaryfold::SummaryFold;
 use crate::theme;
 use crate::widgets;
 use egui::{Role, Sense, Ui};
@@ -265,6 +266,9 @@ impl Part for SummaryFoldPart {
         let hint = fixture.text("hint").to_string();
         let mut open = fixture.bool("open");
         widgets::summary_fold(ui, &title, &count, &hint, &mut open);
+        if open {
+            SummaryFold::body(ui, |ui| ui.label("What the section holds"));
+        }
         fixture.set_bool("open", open);
     }
 }

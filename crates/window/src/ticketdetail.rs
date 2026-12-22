@@ -24,6 +24,7 @@ use eframe::egui::{containers::Sides, Frame, Margin, RichText, ScrollArea, Strok
 use prw_types::StateVersion;
 use prw_ui::controls;
 use prw_ui::icons::Icon;
+use prw_ui::summaryfold::SummaryFold;
 use prw_ui::theme;
 use prw_ui::widgets::{self, selectable};
 
@@ -430,13 +431,14 @@ impl TicketDetail<'_> {
             return;
         }
         let t = theme::tokens(ui.ctx());
-        ui.add_space(theme::ROW_GAP);
-        for item in &card.criteria {
-            criterion(ui, item);
-        }
-        if card.criteria.is_empty() && !card.empty.is_empty() {
-            ui.label(RichText::new(&card.empty).color(t.muted));
-        }
+        SummaryFold::body(ui, |ui| {
+            for item in &card.criteria {
+                criterion(ui, item);
+            }
+            if card.criteria.is_empty() && !card.empty.is_empty() {
+                ui.label(RichText::new(&card.empty).color(t.muted));
+            }
+        });
     }
 
     fn prs_fold(ui: &mut Ui, row: &TicketRow, folds: &mut Folds) {
@@ -461,14 +463,15 @@ impl TicketDetail<'_> {
             return;
         }
         let t = theme::tokens(ui.ctx());
-        ui.add_space(theme::ROW_GAP);
-        for pr in prs {
-            if pr.href.is_empty() {
-                ui.label(RichText::new(&pr.text).color(t.text));
-            } else {
-                controls::web_link(ui, &format!("{} \u{2197}", pr.text), &pr.href);
+        SummaryFold::body(ui, |ui| {
+            for pr in prs {
+                if pr.href.is_empty() {
+                    ui.label(RichText::new(&pr.text).color(t.text));
+                } else {
+                    controls::web_link(ui, &format!("{} \u{2197}", pr.text), &pr.href);
+                }
             }
-        }
+        });
     }
 
     fn automation_fold(
@@ -494,8 +497,10 @@ impl TicketDetail<'_> {
         if !open {
             return;
         }
-        ui.add_space(theme::ROW_GAP);
-        if let Some(on) = TicketCardView::auto_switch(ui, &row.key, card.prs.full, outs.pending) {
+        let switched = SummaryFold::body(ui, |ui| {
+            TicketCardView::auto_switch(ui, &row.key, card.prs.full, outs.pending)
+        });
+        if let Some(on) = switched {
             *outs.pressed = Some(CardAction::Ticket {
                 key: row.key.clone(),
                 version: Some(version),

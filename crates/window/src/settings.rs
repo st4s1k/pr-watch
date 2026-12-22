@@ -1029,6 +1029,7 @@ impl Settings<'_> {
             }
             ui.add_space(theme::ROW_GAP);
         }
+        self.find_field(ui, asks);
         LongList::area()
             .id_salt("settings_page_scroll")
             .auto_shrink([false, false])
@@ -1036,7 +1037,6 @@ impl Settings<'_> {
                 if self.state.ensured.insert(self.state.section) {
                     asks.push(SettingsAsk::Show(self.state.section));
                 }
-                self.find_field(ui, asks);
                 ui.label(
                     RichText::new(self.state.section.label())
                         .font(theme::semibold(theme::TITLE))

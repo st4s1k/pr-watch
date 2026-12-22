@@ -129,16 +129,16 @@ impl WelcomePane<'_> {
             .fill(t.bg)
             .inner_margin(theme::KIT_MARGIN)
             .show(ui, |ui| {
+                ui.label(
+                    RichText::new("Welcome to PR Watch")
+                        .font(theme::semibold(theme::TITLE))
+                        .color(t.text),
+                );
+                ui.add_space(theme::ROW_GAP);
                 ScrollArea::vertical()
                     .id_salt("welcome_scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        ui.label(
-                            RichText::new("Welcome to PR Watch")
-                                .font(theme::semibold(theme::TITLE))
-                                .color(t.text),
-                        );
-                        ui.add_space(theme::ROW_GAP);
                         if let Some(why) = self.state.failed() {
                             ui.label(RichText::new(why).color(t.red));
                         }

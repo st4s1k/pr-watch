@@ -44,6 +44,7 @@ mod chipage;
 #[cfg(feature = "plus")]
 mod claimedcard;
 mod claudeinstructions;
+mod closemark;
 #[cfg(feature = "plus")]
 mod controls;
 #[cfg(feature = "dev")]

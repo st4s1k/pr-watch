@@ -124,6 +124,10 @@ fn shows_welcome(harness: &Harness<'static, App>) -> bool {
     harness.state().on_screen(Pane::Welcome)
 }
 
+pub fn all_missing(name: &str) -> Harness<'static, App> {
+    harness(name, vec![Ok(welcome(ALL_MISSING))]).0
+}
+
 #[test]
 fn the_worlds_parse_into_their_rows() {
     let keys =

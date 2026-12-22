@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### In Settings, Usage and Welcome no button scrolls under the Close mark any more
+
+- **Fixed** In Settings, Usage and Welcome the first line now stays in place while the rest scrolls. Before, a button could stand half under the Close mark, and a press on that half closed the dialog. Search settings and Usage's Refresh stay on screen too.
+
 ### A repo with a short name of its own no longer lends its settings to another repo
 
 - **Fixed** Say you gave acme/orders the short name "api" and also watch corp/orders. PR Watch no longer uses the settings of acme/orders for corp/orders: **Auto review** off, **Not reviewed**, the reviewer group and the environments.

@@ -367,7 +367,7 @@ fn open(name: &str, answers: Vec<Told>) -> Window {
     rules_window(name, &Look::light(1060.0, 1250.0), prw)
 }
 
-fn rules_page(name: &str, width: f32) -> Window {
+pub fn rules_page(name: &str, width: f32) -> Window {
     let prw = Watching::new()
         .0
         .tool_read_answers(ADDRESS, answers(&world_with_error("")));

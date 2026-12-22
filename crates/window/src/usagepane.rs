@@ -43,6 +43,13 @@ impl UsagePane<'_> {
         if let Some(why) = self.state.failed() {
             PaneHead::line(ui, &format!("Usage did not answer: {why}"), t.amber);
         }
+        Frame::new()
+            .inner_margin(Margin {
+                bottom: theme::NO_MARGIN,
+                ..Margin::same(theme::KIT_MARGIN)
+            })
+            .show(ui, |ui| self.first_row(ui, &mut go));
+        ui.add_space(theme::ROW_GAP);
         ui.spacing_mut().scroll = ScrollStyle::solid();
         ScrollArea::vertical()
             .id_salt("usage_scroll")
@@ -50,7 +57,10 @@ impl UsagePane<'_> {
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 Frame::new()
-                    .inner_margin(Margin::same(theme::KIT_MARGIN))
+                    .inner_margin(Margin {
+                        top: theme::NO_MARGIN,
+                        ..Margin::same(theme::KIT_MARGIN)
+                    })
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
                         self.body(ui, &mut go);
@@ -59,26 +69,30 @@ impl UsagePane<'_> {
         go
     }
 
-    fn first_row(&self, ui: &mut Ui, go: &mut Option<UsageGo>, left: impl FnOnce(&mut Ui)) {
-        Sides::new().shrink_left().show(ui, left, |ui| {
-            ui.add_space(theme::ICON_BUTTON.x);
-            if PaneHead::controls(ui, "Refresh Usage", self.state.is_reading()) {
-                *go = Some(UsageGo::Refresh);
-            }
-        });
+    fn first_row(&self, ui: &mut Ui, go: &mut Option<UsageGo>) {
+        let t = theme::tokens(ui.ctx());
+        Sides::new().shrink_left().show(
+            ui,
+            |ui| {
+                ui.label(
+                    RichText::new("Usage")
+                        .font(theme::semibold(theme::TITLE))
+                        .color(t.text),
+                );
+            },
+            |ui| {
+                ui.add_space(theme::ICON_BUTTON.x);
+                if PaneHead::controls(ui, "Refresh Usage", self.state.is_reading()) {
+                    *go = Some(UsageGo::Refresh);
+                }
+            },
+        );
     }
 
     fn body(&mut self, ui: &mut Ui, go: &mut Option<UsageGo>) {
         let t = theme::tokens(ui.ctx());
         let state = self.state;
         let _ = &self.folds;
-        self.first_row(ui, go, |ui| {
-            ui.label(
-                RichText::new("Usage")
-                    .font(theme::semibold(theme::TITLE))
-                    .color(t.text),
-            );
-        });
         let Some(answer) = state.answer() else {
             if state.failed().is_none() {
                 ui.label(RichText::new("Reading Usage…").color(t.muted));

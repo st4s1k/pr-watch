@@ -1,3 +1,4 @@
+use crate::common::push_texts;
 use eframe::egui::{self, ViewportId};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -3024,18 +3025,6 @@ fn detail_of(card: Card, width: f32) -> Harness<'static, State> {
             );
     harness.run();
     harness
-}
-
-fn push_texts<'a>(shape: &'a egui::epaint::Shape, found: &mut Vec<&'a egui::epaint::TextShape>) {
-    match shape {
-        egui::epaint::Shape::Text(text) => found.push(text),
-        egui::epaint::Shape::Vec(shapes) => {
-            for inner in shapes {
-                push_texts(inner, found);
-            }
-        }
-        _ => {}
-    }
 }
 
 fn painted_texts<'a>(harness: &'a Harness<'_, State>) -> Vec<&'a egui::epaint::TextShape> {

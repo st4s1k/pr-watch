@@ -1,6 +1,6 @@
 use crate::common;
 
-use crate::common::Told;
+use crate::common::{press_last, Told};
 use common::fixed::{Calls, Fixed, ASKS_WORLD, REVIEWS_WORLD, WORLD};
 use common::watching::{window, Watching, CHAT_WORLD};
 use eframe::egui;
@@ -34,15 +34,6 @@ fn asks() -> (Harness<'static, App>, Calls) {
     harness.state_mut().focus_pane(Pane::Tickets);
     harness.run_steps(10);
     (harness, calls)
-}
-
-fn press_last(harness: &mut Harness<'static, App>, label: &str) {
-    harness
-        .query_all_by_label(label)
-        .last()
-        .unwrap_or_else(|| panic!("no {label:?}"))
-        .click();
-    harness.run_steps(10);
 }
 
 fn opened(calls: &Calls) -> usize {

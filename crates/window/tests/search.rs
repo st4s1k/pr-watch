@@ -1,3 +1,4 @@
+use crate::common::answered;
 use eframe::egui::{self, accesskit::Role, Event, Key, Modifiers};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::app::App;
@@ -426,12 +427,6 @@ fn a_failed_tickets_answer_is_an_error_with_its_why() {
         1,
         "ok: true reads"
     );
-}
-
-fn answered<T>(answer: T) -> Receiver<T> {
-    let (send, receive) = mpsc::channel();
-    let _ = send.send(answer);
-    receive
 }
 
 type Held = Arc<Mutex<Option<mpsc::Sender<Result<Tickets, String>>>>>;

@@ -1,3 +1,4 @@
+use crate::common::answered;
 use eframe::egui::os::OperatingSystem;
 use eframe::egui::{self, Event, Key, Modifiers, RawInput};
 use egui_kittest::{kittest::Queryable, Harness};
@@ -11,7 +12,7 @@ use prw_window::settings::Section;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 
 fn kept(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
@@ -19,12 +20,6 @@ fn kept(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
         .iter()
         .map(|(act, key)| (act.to_string(), key.to_string()))
         .collect()
-}
-
-fn answered<T>(answer: T) -> Receiver<T> {
-    let (send, receive) = mpsc::channel();
-    let _ = send.send(answer);
-    receive
 }
 
 struct Keyed {

@@ -1,7 +1,7 @@
 use crate::common;
 
-use crate::common::Told;
-use common::watching::{window, window_sized, Seen, Watching};
+use crate::common::{settings_window, Told};
+use common::watching::{window_sized, Seen, Watching};
 use eframe::egui::{Key, Role};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -12,16 +12,6 @@ use prw_window::pane::Pane;
 use prw_window::settings::Section;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
-
-fn settings_window(name: &str, section: Section, prw: Watching) -> Harness<'static, App> {
-    let mut harness = window(name, prw);
-    harness.state_mut().close_pane(Pane::List);
-    harness.state_mut().close_pane(Pane::Detail);
-    harness.state_mut().state.settings.section = section;
-    harness.state_mut().focus_pane(Pane::Settings);
-    harness.run_steps(8);
-    harness
-}
 
 fn posts(seen: &Arc<Mutex<Seen>>) -> Vec<(String, Value)> {
     seen.lock().unwrap().tool_posts.clone()

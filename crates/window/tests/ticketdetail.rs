@@ -481,18 +481,6 @@ fn typed_markdown_characters_draw_as_typed() {
     assert!(stars > 0, "the stars are drawn as typed");
 }
 
-fn push_texts<'a>(shape: &'a egui::epaint::Shape, found: &mut Vec<&'a egui::epaint::TextShape>) {
-    match shape {
-        egui::epaint::Shape::Text(text) => found.push(text),
-        egui::epaint::Shape::Vec(shapes) => {
-            for inner in shapes {
-                push_texts(inner, found);
-            }
-        }
-        _ => {}
-    }
-}
-
 fn painted_texts<'a>(harness: &'a Harness<'_, App>) -> Vec<&'a egui::epaint::TextShape> {
     let mut found = Vec::new();
     for clipped in &harness.output().shapes {
@@ -802,18 +790,6 @@ fn detail_wraps_steps_parent_and_description_inside_the_pane() {
             got.right() <= rect.right(),
             "{name} ran past the pane right edge: {got:?} vs {rect:?}"
         );
-    }
-}
-
-fn push_rects(shape: &egui::epaint::Shape, found: &mut Vec<(Rect, egui::Color32, egui::Stroke)>) {
-    match shape {
-        egui::epaint::Shape::Rect(rect) => found.push((rect.rect, rect.fill, rect.stroke)),
-        egui::epaint::Shape::Vec(shapes) => {
-            for inner in shapes {
-                push_rects(inner, found);
-            }
-        }
-        _ => {}
     }
 }
 

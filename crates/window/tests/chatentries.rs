@@ -1,6 +1,6 @@
 use crate::common;
 #[cfg(feature = "plus")]
-use common::label_shown;
+use common::{label_shown, press_last};
 
 use crate::common::Told;
 #[cfg(feature = "plus")]
@@ -37,16 +37,6 @@ fn entries(name: &str, prs: &str, tickets: &'static str) -> (Harness<'static, Ap
             .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
     harness.run_steps(3);
     (harness, calls)
-}
-
-#[cfg(feature = "plus")]
-fn press_last(harness: &mut Harness<'static, App>, label: &str) {
-    harness
-        .query_all_by_label(label)
-        .last()
-        .unwrap_or_else(|| panic!("no {label:?}"))
-        .click();
-    harness.run_steps(10);
 }
 
 #[cfg(feature = "plus")]

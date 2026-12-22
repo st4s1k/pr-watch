@@ -1,3 +1,4 @@
+use crate::common::answered;
 use eframe::egui::{self, Role, Theme};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -17,12 +18,6 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
 const WORLD: &str = include_str!("worlds/my-prs.json");
-
-fn answered<T>(answer: T) -> Receiver<T> {
-    let (send, receive) = mpsc::channel();
-    let _ = send.send(answer);
-    receive
-}
 
 type Held = Arc<Mutex<Vec<Sender<Result<String, String>>>>>;
 

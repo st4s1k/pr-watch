@@ -707,3 +707,62 @@ pub fn window_answering(
     harness.run_steps(10);
     (harness, reads, handles)
 }
+
+pub fn push_texts<'a>(
+    shape: &'a egui::epaint::Shape,
+    found: &mut Vec<&'a egui::epaint::TextShape>,
+) {
+    match shape {
+        egui::epaint::Shape::Text(text) => found.push(text),
+        egui::epaint::Shape::Vec(shapes) => {
+            for inner in shapes {
+                push_texts(inner, found);
+            }
+        }
+        _ => {}
+    }
+}
+
+pub fn push_rects(
+    shape: &egui::epaint::Shape,
+    found: &mut Vec<(egui::Rect, egui::Color32, egui::Stroke)>,
+) {
+    match shape {
+        egui::epaint::Shape::Rect(rect) => found.push((rect.rect, rect.fill, rect.stroke)),
+        egui::epaint::Shape::Vec(shapes) => {
+            for inner in shapes {
+                push_rects(inner, found);
+            }
+        }
+        _ => {}
+    }
+}
+
+pub fn press_last(harness: &mut Harness<'static, App>, label: &str) {
+    harness
+        .query_all_by_label(label)
+        .last()
+        .unwrap_or_else(|| panic!("no {label:?}"))
+        .click();
+    harness.run_steps(10);
+}
+
+pub fn settings_window(
+    name: &str,
+    section: prw_window::settings::Section,
+    prw: watching::Watching,
+) -> Harness<'static, App> {
+    let mut harness = watching::window(name, prw);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().state.settings.section = section;
+    harness.state_mut().focus_pane(Pane::Settings);
+    harness.run_steps(8);
+    harness
+}
+
+pub fn answered<T>(answer: T) -> Receiver<T> {
+    let (send, receive) = mpsc::channel();
+    let _ = send.send(answer);
+    receive
+}

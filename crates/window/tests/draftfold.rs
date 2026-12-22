@@ -1,6 +1,6 @@
 use crate::common::painted::starting;
 use crate::common::watching::{Seen, Watching};
-use crate::common::Told;
+use crate::common::{push_rects, Told};
 use eframe::egui::{self, OutputCommand, Rect};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_ui::theme::{self, Palette};
@@ -21,18 +21,6 @@ Use `retry_count` when retrying.
 
 - First item
 - Second item";
-
-fn push_rects(shape: &egui::epaint::Shape, found: &mut Vec<(Rect, egui::Color32, egui::Stroke)>) {
-    match shape {
-        egui::epaint::Shape::Rect(rect) => found.push((rect.rect, rect.fill, rect.stroke)),
-        egui::epaint::Shape::Vec(shapes) => {
-            for inner in shapes {
-                push_rects(inner, found);
-            }
-        }
-        _ => {}
-    }
-}
 
 fn recessed_boxes(shapes: &[egui::epaint::ClippedShape], palette: &Palette) -> Vec<Rect> {
     let mut rects = Vec::new();

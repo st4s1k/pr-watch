@@ -1,6 +1,7 @@
 use crate::common;
 
 use common::fixed::*;
+use common::watching::fix_clock;
 use eframe::egui::{self, Role};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_types::clock;
@@ -11,11 +12,6 @@ use prw_window::myprs::{CardStep, MyPrs};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
-
-fn fix_clock() {
-    clock::fix("2026-11-23T14:46:00Z");
-    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-}
 
 fn active_fix_step(said: &str) -> CardStep {
     CardStep {

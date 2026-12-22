@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Delete branch asks GitHub nothing when PR Watch cannot read which branch the PR has
+
+- **Fixed** When PR Watch cannot read which branch a merged PR has, Delete branch now stops and says so. It asks GitHub nothing. Before, it went on with an empty name. If GitHub answered that no such branch exists, the button went away, though the real branch was still there.
+
 ### Removing a reference keeps the one you are typing
 
 - **Fixed** In Settings › Repos, removing a reference repo no longer wipes the folder or page you are typing in the box below. A remove pressed while an add is on its way is now sent too. If it is refused, the reason shows under the box, and you can press again. Before, that press was dropped with no word.

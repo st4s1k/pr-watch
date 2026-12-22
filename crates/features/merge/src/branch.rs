@@ -62,8 +62,17 @@ impl Branch<'_> {
 
     pub fn plan(ctx: &Ctx, key: &str) -> Result<Deleting, Answer> {
         Self::merged(ctx, key)?;
-        let picture = ctx.picture(key).unwrap_or_default();
+        let picture = ctx
+            .picture(key)
+            .map_err(|why| Self::said(500, false, why.line))?;
         let branch = picture.branch;
+        if branch.is_empty() {
+            return Err(Self::said(
+                409,
+                false,
+                format!("Not deleted: PR Watch does not know the branch of {key}"),
+            ));
+        }
         let Some(repo) = PrKey::repo_of(key)
             .unwrap_or(key)
             .parse()

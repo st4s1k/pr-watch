@@ -1,7 +1,9 @@
+use std::io::{Read, Write};
+use std::net::TcpStream;
 use std::ptr;
 
 use serde_json::{json, Value};
-use testkit::JiraSearch;
+use testkit::{FakeJira, JiraSearch};
 
 const STORY_ONE: &str =
     r#"{"fields":{"assignee":{"accountId":"me-id"},"summary":"first story"},"key":"S-1"}"#;
@@ -170,4 +172,94 @@ fn a_field_the_issue_does_not_hold_is_left_out() {
         page["issues"],
         json!([{"id": "102", "key": "F-2", "fields": {"summary": "second full"}}])
     );
+}
+
+#[test]
+fn understands_only_the_three_known_jql_forms() {
+    for known in [
+        "assignee = currentUser() ORDER BY Rank ASC",
+        "assignee = currentUser() OR (assignee was currentUser() AND status in (\"In Testing\")) ORDER BY Rank ASC",
+        "key in (SHOP-1, SHOP-2)",
+        "parent in (SHOP-1) AND issuetype in subTaskIssueTypes() ORDER BY Rank ASC",
+    ] {
+        assert!(JiraSearch::understands(known), "{known}");
+    }
+    for unknown in [
+        "text ~ \"\\\"refund\\\"\"",
+        "project = SHOP AND statusCategory != Done ORDER BY updated DESC",
+        "project = SHOP AND creator = currentUser() AND created >= -10m",
+        "project = \"SHOP\" AND status in (\"Open\")",
+    ] {
+        assert!(!JiraSearch::understands(unknown), "{unknown}");
+    }
+}
+
+#[test]
+fn matching_a_search_the_fake_does_not_understand_returns_nothing() {
+    let search = search();
+    assert_eq!(search.matching(r#"text ~ "refund""#), Vec::<&Value>::new());
+}
+
+fn post_json(url: &str, path: &str, body: &Value) -> (u16, String) {
+    let payload = body.to_string();
+    let addr = url.trim_start_matches("http://");
+    let mut stream = TcpStream::connect(addr).unwrap_or_else(|why| panic!("connect: {why}"));
+    let req = format!(
+        "POST {path} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}",
+        payload.len()
+    );
+    stream
+        .write_all(req.as_bytes())
+        .unwrap_or_else(|why| panic!("write: {why}"));
+    let mut data = Vec::new();
+    stream
+        .read_to_end(&mut data)
+        .unwrap_or_else(|why| panic!("read: {why}"));
+    let at = data
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .unwrap_or_else(|| panic!("incomplete headers"));
+    let head = String::from_utf8_lossy(&data[..at]);
+    let status: u16 = head
+        .lines()
+        .next()
+        .and_then(|line| line.split_whitespace().nth(1))
+        .and_then(|code| code.parse().ok())
+        .unwrap_or(0);
+    let reply = String::from_utf8_lossy(&data[at + 4..]).into_owned();
+    (status, reply)
+}
+
+#[test]
+fn a_searching_fake_falls_back_to_scripted_routes_for_unknown_searches() {
+    let scripted = r#"{"isLast":true,"issues":[{"key":"R-1","fields":{"summary":"refund"}}]}"#;
+    let jira = FakeJira::start_searching(&[("POST /rest/api/3/search/jql", scripted)], search());
+
+    let (unknown_status, unknown_body) = post_json(
+        &jira.url,
+        "/rest/api/3/search/jql",
+        &json!({"jql": r#"text ~ "refund""#}),
+    );
+    assert_eq!(unknown_status, 200);
+    assert_eq!(unknown_body, scripted);
+
+    let (known_status, known_body) = post_json(
+        &jira.url,
+        "/rest/api/3/search/jql",
+        &json!({"jql": "assignee = currentUser() ORDER BY Rank ASC"}),
+    );
+    assert_eq!(known_status, 200);
+    let parsed: Value =
+        serde_json::from_str(&known_body).unwrap_or_else(|why| panic!("{known_body}: {why}"));
+    assert_eq!(parsed["issues"].as_array().map(Vec::len), Some(6));
+    assert_eq!(jira.seen().len(), 2);
+
+    let unscripted = FakeJira::start_searching(&[], search());
+    let (missing_status, _) = post_json(
+        &unscripted.url,
+        "/rest/api/3/search/jql",
+        &json!({"jql": r#"text ~ "refund""#}),
+    );
+    assert_eq!(missing_status, 404);
+    assert_eq!(unscripted.seen().len(), 1);
 }

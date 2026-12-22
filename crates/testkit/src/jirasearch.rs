@@ -23,9 +23,19 @@ impl JiraSearch {
         }
     }
 
+    pub fn understands(jql: &str) -> bool {
+        jql.starts_with("key in (")
+            || jql.starts_with("parent in (")
+            || jql.starts_with("assignee = currentUser()")
+    }
+
     pub(crate) fn answers(&self, request: &Seen) -> bool {
         let bare = request.path.split('?').next().unwrap_or_default();
-        format!("{} {bare}", request.method) == self.route
+        if format!("{} {bare}", request.method) != self.route {
+            return false;
+        }
+        let asked: Value = serde_json::from_str(&request.body).unwrap_or_default();
+        asked["jql"].as_str().is_some_and(Self::understands)
     }
 
     pub fn answer(&self, body: &str) -> String {
@@ -82,10 +92,14 @@ impl JiraSearch {
                 })
                 .collect();
         }
-        self.issues
-            .iter()
-            .filter(|one| one["fields"]["assignee"]["accountId"] == self.me.as_str())
-            .collect()
+        if jql.starts_with("assignee = currentUser()") {
+            return self
+                .issues
+                .iter()
+                .filter(|one| one["fields"]["assignee"]["accountId"] == self.me.as_str())
+                .collect();
+        }
+        Vec::new()
     }
 
     fn listed<'a>(jql: &'a str, head: &str) -> Option<HashSet<&'a str>> {

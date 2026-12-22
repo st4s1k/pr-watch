@@ -7,6 +7,7 @@ use egui_kittest::{
     Harness,
 };
 use prw_window::app::App;
+use prw_window::panelstate::Outside;
 use prw_window::updateline::{Show, UpdateLine};
 use std::sync::{Arc, Mutex};
 
@@ -274,6 +275,85 @@ fn update_now_installs_once_and_the_dialog_says_how_it_went() {
 }
 
 #[test]
+fn the_dialog_opened_after_a_finished_install_offers_update_now_again() {
+    let (prw, _seen) = Watching::new();
+    let prw = prw
+        .update_answers(vec![Ok(update_world()), Ok(update_world())])
+        .update_now_answers(vec![Err("the download failed".into())]);
+    let mut harness = open("updateline-again.json", prw);
+    harness
+        .get_by_role_and_label(egui::Role::Button, LINE)
+        .click();
+    harness.run_steps(8);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Update now")
+        .click();
+    harness.run_steps(8);
+    harness.get_by_label("Done").click();
+    harness.run_steps(6);
+    harness
+        .get_by_role_and_label(egui::Role::Button, LINE)
+        .click();
+    harness.run_steps(8);
+    assert!(shown(&harness, "Update now"));
+    harness.get_by_label("A paused review keeps its place in line after a restart.");
+    assert!(harness.query_by_label("the download failed").is_none());
+}
+
+fn update_pressed_in_the_menu_bar_while_one_installs(
+    name: &str,
+) -> (Harness<'static, App>, Arc<Mutex<Seen>>) {
+    let (prw, seen) = Watching::new();
+    let prw = prw
+        .update_answers(vec![Ok(update_world())])
+        .holding_updates();
+    let mut harness = open(name, prw);
+    harness
+        .get_by_role_and_label(egui::Role::Button, LINE)
+        .click();
+    harness.run_steps(8);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Update now")
+        .click();
+    harness.run_steps(8);
+    let ctx = harness.ctx.clone();
+    harness
+        .state_mut()
+        .panel_outside(Outside::Update, &ctx, 1.0);
+    harness.run_steps(8);
+    (harness, seen)
+}
+
+fn answer_the_install(seen: &Arc<Mutex<Seen>>, answer: Result<String, String>) {
+    let held = seen.lock().unwrap().held_updates.pop();
+    held.expect("an install on its way")
+        .send(answer)
+        .expect("the window still waits for the install");
+}
+
+#[test]
+fn update_in_the_menu_bar_shows_the_install_that_runs_and_how_it_went() {
+    let (mut harness, seen) =
+        update_pressed_in_the_menu_bar_while_one_installs("updateline-running.json");
+    harness.get_by_label("Installing the new version\u{2026}");
+    assert!(!shown(&harness, "Update now"));
+    assert_eq!(updates(&seen), 1);
+    answer_the_install(&seen, Ok("updated v1.261.16 -> v1.261.17".into()));
+    harness.run_steps(8);
+    harness.get_by_label("updated v1.261.16 -> v1.261.17");
+}
+
+#[test]
+fn update_in_the_menu_bar_keeps_the_reason_a_running_install_fails() {
+    let (mut harness, seen) =
+        update_pressed_in_the_menu_bar_while_one_installs("updateline-running-fails.json");
+    answer_the_install(&seen, Err("the download failed".into()));
+    harness.run_steps(8);
+    harness.get_by_label("the download failed");
+    assert_eq!(updates(&seen), 1);
+}
+
+#[test]
 fn a_refused_update_shows_why() {
     let (prw, seen) = Watching::new();
     let prw = prw
@@ -355,6 +435,38 @@ fn a_file_link_in_the_notes_opens_through_prw_and_says_when_it_could_not() {
     held.send(Err(why.clone())).unwrap();
     harness.run_steps(4);
     harness.get_by_label(&why);
+}
+
+#[test]
+fn a_file_link_that_could_not_open_leaves_no_line_in_the_dialog_opened_next() {
+    let (prw, seen) = Watching::new();
+    let mut world = update_world();
+    world.dialog.notes[0].lines = vec!["[the guide](file:///gone/guide.md)".to_string()];
+    let mut harness = open(
+        "updateline-file-again.json",
+        prw.update_answers(vec![Ok(world)]),
+    );
+    harness
+        .get_by_role_and_label(egui::Role::Button, LINE)
+        .click();
+    harness.run_steps(8);
+    harness.get_by_label("the guide").click();
+    harness.run_steps(4);
+    let held = seen.lock().unwrap().held_opens.pop();
+    held.expect("an open on its way")
+        .send(Err("the guide is gone".into()))
+        .unwrap();
+    harness.run_steps(4);
+    harness.get_by_label("the guide is gone");
+    harness.get_by_label("Cancel").click();
+    harness.run_steps(6);
+    assert!(harness.query_by_label("Update available").is_none());
+    harness
+        .get_by_role_and_label(egui::Role::Button, LINE)
+        .click();
+    harness.run_steps(8);
+    harness.get_by_label("the guide");
+    assert!(harness.query_by_label("the guide is gone").is_none());
 }
 
 #[test]

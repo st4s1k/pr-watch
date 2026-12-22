@@ -60,8 +60,11 @@ impl UpdateState {
 
     pub fn open(&mut self) {
         self.open = true;
-        self.fresh = true;
-        self.install = Install::Idle;
+        if !self.is_installing() {
+            self.fresh = true;
+            self.install = Install::Idle;
+            self.files = FileOpens::default();
+        }
     }
 
     pub fn install(&mut self, prw: &dyn Prw) {

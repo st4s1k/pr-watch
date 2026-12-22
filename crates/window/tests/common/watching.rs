@@ -223,6 +223,7 @@ pub struct Seen {
     pub held_now: Vec<Sender<Answer<Pressed>>>,
     pub update_reads: usize,
     pub updates: usize,
+    pub held_updates: Vec<Sender<Answer<String>>>,
     pub merged_reads: Vec<Option<String>>,
     pub history_reads: Vec<bool>,
     pub merged_presses: Vec<MergedPress>,
@@ -282,11 +283,12 @@ struct SizeHolds {
     holding: bool,
 }
 
-#[derive(Default)]
-struct ReadHolds {
-    main: bool,
-    now: bool,
-    merged: bool,
+#[derive(PartialEq, Eq)]
+enum Hold {
+    Presses,
+    ReviewNow,
+    MergedPresses,
+    Updates,
 }
 
 pub struct Watching {
@@ -320,7 +322,7 @@ pub struct Watching {
     accounts: Option<Accounts>,
     holding_tool: Option<String>,
     holding_read: Option<String>,
-    holds: ReadHolds,
+    holds: Vec<Hold>,
     holding_queue_press: bool,
     checking: bool,
     changes: Mutex<Option<Receiver<()>>>,
@@ -367,7 +369,7 @@ impl Watching {
             accounts: None,
             holding_tool: None,
             holding_read: None,
-            holds: ReadHolds::default(),
+            holds: Vec::new(),
             holding_queue_press: false,
             checking: false,
             changes: Mutex::new(None),
@@ -473,6 +475,11 @@ impl Watching {
         self
     }
 
+    pub fn holding_updates(mut self) -> Self {
+        self.holds.push(Hold::Updates);
+        self
+    }
+
     pub fn merged_answers(self, answers: Vec<Answer<MergedAnswer>>) -> Self {
         *self.merged.lock().unwrap() = Queue::new(answers, Ok(merged_world()));
         self
@@ -499,7 +506,7 @@ impl Watching {
     }
 
     pub fn holding_merged_presses(mut self) -> Self {
-        self.holds.merged = true;
+        self.holds.push(Hold::MergedPresses);
         self
     }
 
@@ -572,12 +579,12 @@ impl Watching {
     }
 
     pub fn holding_review_now(mut self) -> Self {
-        self.holds.now = true;
+        self.holds.push(Hold::ReviewNow);
         self
     }
 
     pub fn holding_presses(mut self) -> Self {
-        self.holds.main = true;
+        self.holds.push(Hold::Presses);
         self
     }
 
@@ -1047,7 +1054,7 @@ impl Prw for Watching {
     fn merged_press(&self, press: MergedPress) -> Receiver<Answer<MergedPressed>> {
         let mut seen = self.seen.lock().unwrap();
         seen.merged_presses.push(press);
-        if self.holds.merged {
+        if self.holds.contains(&Hold::MergedPresses) {
             let (send, receive) = mpsc::channel();
             seen.held_merged.push(send);
             return receive;
@@ -1071,7 +1078,14 @@ impl Prw for Watching {
     }
 
     fn update_now(&self) -> Receiver<Answer<String>> {
-        self.seen.lock().unwrap().updates += 1;
+        let mut seen = self.seen.lock().unwrap();
+        seen.updates += 1;
+        if self.holds.contains(&Hold::Updates) {
+            let (send, receive) = mpsc::channel();
+            seen.held_updates.push(send);
+            return receive;
+        }
+        drop(seen);
         Self::answered(self.update_now.lock().unwrap().take())
     }
 
@@ -1115,7 +1129,7 @@ impl Prw for Watching {
         let mut seen = self.seen.lock().unwrap();
         seen.review_now.push((pr.repo().to_string(), pr.number()));
         seen.review_now_auto.push(auto);
-        if self.holds.now {
+        if self.holds.contains(&Hold::ReviewNow) {
             let (send, receive) = mpsc::channel();
             seen.held_now.push(send);
             return receive;
@@ -1165,7 +1179,7 @@ impl Prw for Watching {
     fn card_action(&self, action: CardAction) -> Receiver<Answer<String>> {
         let mut seen = self.seen.lock().unwrap();
         seen.presses.push(action);
-        if self.holds.main {
+        if self.holds.contains(&Hold::Presses) {
             let (send, receive) = mpsc::channel();
             seen.held.push(send);
             return receive;

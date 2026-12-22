@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Update pressed in the menu bar while an update installs shows that install, not a second "Update now"
+
+- **Fixed** Press Update in the menu bar while an update installs, and the dialog now keeps showing that install and then says how it went. Before, it offered "Update now" again, and you never read how the first install ended, also when it failed. A red line about a link that could not be opened no longer stays for the next time you open the dialog.
+
 ### A question for you is no longer lost when PR Watch cannot read the list for a moment
 
 - **Fixed** The questions of a ticket stay when PR Watch cannot read their list for a moment, or when a session asks while you answer or close another one. Before, the earlier questions could be gone for good. A teammate's Jira comment that comes at such a moment now reaches your session at the next check.

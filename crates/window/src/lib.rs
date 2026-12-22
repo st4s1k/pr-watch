@@ -226,6 +226,7 @@ pub mod ticketdetail;
 pub mod ticketlist;
 pub mod ticketparts;
 pub mod ticketpictures;
+mod ticketpress;
 pub mod ticketrow;
 pub use prw_answers::tickets;
 pub mod ticketsteps;

@@ -1,5 +1,5 @@
 use super::paused::{
-    discover, discover_with, event, gone, open_picture, running, session_kind, ID,
+    discover, discover_with, event, gone, held, open_picture, running, session_kind, ID,
 };
 use crate::claim::Claim;
 use crate::closes::Close;
@@ -100,17 +100,7 @@ fn a_running_review_of_an_open_draft_or_held_pr_goes_on() {
     }
     let mut w = World::new("over-held");
     running(&mut w, &picture(false));
-    Call {
-        tbl: "pr",
-        key: KEY,
-        event: "hold",
-        by: "you",
-        version: None,
-        why: Some("hold"),
-        job_kind: None,
-    }
-    .send(&mut w.conn, &w.reg, NOW)
-    .unwrap();
+    held(&mut w);
     goes_on(&mut w, "held");
 }
 

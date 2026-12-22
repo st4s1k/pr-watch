@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A teammate's PR that was a draft, held or closed while its review was paused is reviewed when it comes back
+
+- **Fixed** A review of a teammate's PR can be paused by a network cut, a plan limit or your **Pause**. If its session then ended while the PR was a draft, held or closed, PR Watch counted that commit as reviewed. When the PR came back with no new commit, no review started, and the card did not say why. Now PR Watch queues a review for it when it comes back.
+
 ### A failed check of your PR gets its session also when GitHub refuses to list the runs
 
 - **Fixed** When a required check of your PR fails, PR Watch first asks GitHub for the failed runs, to run them again. Some sign-ins may not read them, and some repos have GitHub Actions switched off. PR Watch now goes on without a re-run, and the check gets its session. Before, it asked again at every check, and the PR stayed at "waits: a check failed" for good.

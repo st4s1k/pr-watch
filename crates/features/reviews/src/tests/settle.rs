@@ -413,9 +413,11 @@ mod paused {
     use crate::queue::Entry;
     use crate::sessionworld::{Mocks, World, KEY, NOW, PR_UNREAD};
     use crate::short::CONFLICT;
+    use prw_core::config::Settings;
     use prw_core::session::Kind;
     use prw_core::table::Who;
     use prw_pr::picture::Picture;
+    use prw_pr::pictures::Pictures;
     use prw_sessions::record::Record;
     use prw_store::check::{AutoBranch, AutoWork, FailedRepo, Round};
     use prw_store::door::{Call, Kept};
@@ -528,11 +530,19 @@ mod paused {
     }
 
     fn event_at(w: &mut World, event: &'static str, now: i64) {
+        event_by(w, event, "check", now);
+    }
+
+    pub(super) fn held(w: &mut World) {
+        event_by(w, "hold", "you", NOW);
+    }
+
+    fn event_by(w: &mut World, event: &'static str, by: &'static str, now: i64) {
         Call {
             tbl: "pr",
             key: KEY,
             event,
-            by: "check",
+            by,
             version: None,
             why: Some(event),
             job_kind: None,
@@ -1102,6 +1112,92 @@ mod paused {
         assert_eq!(order.first().map(String::as_str), Some(KEY), "{order:?}");
     }
 
+    #[derive(Clone, Copy, Debug)]
+    enum Away {
+        Draft,
+        Held,
+        Closed,
+    }
+
+    impl Away {
+        const ALL: [Self; 3] = [Self::Draft, Self::Held, Self::Closed];
+
+        fn leaves(self, w: &mut World) {
+            let mut picture = open_picture();
+            match self {
+                Self::Draft => picture.flags.draft = true,
+                Self::Held => held(w),
+                Self::Closed => picture.closed = true,
+            }
+            read_on_github(w, picture);
+        }
+
+        fn comes_back(self, w: &mut World) {
+            let mut picture = open_picture();
+            picture.flags.review_requested = matches!(self, Self::Held);
+            read_on_github(w, picture);
+        }
+    }
+
+    fn read_on_github(w: &mut World, picture: Picture) {
+        w.ctx(|_, _, _, ctx| Pictures::of(&[picture]).apply(ctx).unwrap());
+    }
+
+    fn reviewed_by_itself(name: &str) -> World {
+        let mut w = World::new(name);
+        w.watched();
+        Settings::put(
+            &w.state_dir(),
+            &["auto_review", "on"],
+            serde_json::json!(true),
+        )
+        .unwrap();
+        w
+    }
+
+    #[test]
+    fn a_paused_review_whose_session_died_while_its_pr_was_away_ends_and_is_not_counted_as_reviewed(
+    ) {
+        for away in Away::ALL {
+            let mut w = World::new("paused-died-away");
+            paused(&mut w);
+            away.leaves(&mut w);
+            session_ended(&mut w);
+            settle(&mut w, NOW);
+
+            assert_eq!(state(&mut w), "ended", "{away:?}");
+            assert_eq!(ended_head(&mut w), None, "{away:?}");
+            gone(&mut w);
+        }
+    }
+
+    #[test]
+    fn a_pr_whose_paused_review_died_while_it_was_away_is_queued_when_it_comes_back() {
+        for away in Away::ALL {
+            let mut w = reviewed_by_itself("paused-died-back");
+            paused(&mut w);
+            away.leaves(&mut w);
+            session_ended(&mut w);
+            settle(&mut w, NOW);
+            away.comes_back(&mut w);
+
+            assert_eq!(discover_at(&mut w, NOW + 60), "queued", "{away:?}");
+        }
+    }
+
+    #[test]
+    fn a_pr_never_reviewed_is_queued_when_it_comes_back() {
+        for away in Away::ALL {
+            let mut w = reviewed_by_itself("no-pass-back");
+            w.opened();
+            away.leaves(&mut w);
+            assert_eq!(discover_at(&mut w, NOW), "", "{away:?}");
+            away.comes_back(&mut w);
+
+            assert_eq!(discover_at(&mut w, NOW + 60), "queued", "{away:?}");
+        }
+    }
+
     fn waits_while_unread(who: Who, once_read: &str) {
         for sql in PR_UNREAD {
             let mut w = World::new("paused-died-pr-unread");
@@ -1213,7 +1309,6 @@ mod paused {
     #[test]
     fn a_round_keeps_the_lock_of_a_review_that_waits_for_a_free_worker() {
         use crate::lock::Lock;
-        use prw_core::config::Settings;
         use prw_core::githost::Wrote;
         let mut w = World::new("retry-keeps-lock");
         w.watched();

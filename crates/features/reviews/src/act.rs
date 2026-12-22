@@ -248,13 +248,7 @@ impl Act {
                             }
                         }
                     } else {
-                        pass.advance(ctx, PassEvent::Drop, Who::App)?;
-                        Hold::clear(ctx.conn, &key)?;
-                        let head = match pass.head_read(ctx)? {
-                            Some(head) => head,
-                            None => ctx.picture(&key)?.head_str().to_string(),
-                        };
-                        pass.ended_on(ctx, &head)?;
+                        Self::drop_queued(ctx, &key)?;
                     }
                 }
             }

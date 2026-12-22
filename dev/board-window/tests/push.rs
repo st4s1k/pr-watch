@@ -398,7 +398,10 @@ fn main_moved_with_rust_and_the_replay_fails_clippy_nothing_pushed_and_said() {
         w.steps,
         ["enter", "fetch", "replay item", "cargo full item'", "leave"]
     );
-    assert_eq!(w.said.last().unwrap(), "  item' fails cargo: clippy");
+    assert_eq!(
+        w.said.last().unwrap(),
+        "  item' fails cargo: clippy (log: /t/sessions/cargo.log)"
+    );
 }
 
 #[test]
@@ -1313,7 +1316,7 @@ fn a_hand_push_whose_rebased_commit_fails_cargo_pushes_nothing() {
     assert_eq!(
         w.said,
         [
-            "  item' fails cargo: test: prw::help a_test",
+            "  item' fails cargo: test: prw::help a_test (log: /t/sessions/cargo.log)",
             "  the full check did not pass: nothing pushed"
         ]
     );
@@ -1343,7 +1346,7 @@ fn a_hand_push_whose_quick_check_is_red_names_the_step_and_cancels_the_clouds_ru
     assert_eq!(
         w.said,
         [
-            "  item fails cargo: guard test: codeguard::all code::a_rule",
+            "  item fails cargo: guard test: codeguard::all code::a_rule (log: /t/sessions/cargo.log)",
             "  the quick check did not pass: nothing pushed"
         ]
     );
@@ -1481,7 +1484,10 @@ fn a_hand_push_whose_main_moved_by_code_is_checked_again_in_its_turn() {
     assert_eq!(w.steps_of("cargo quick"), ["cargo quick item"]);
     assert_eq!(w.ci_calls, ["item", "item'"]);
     assert_eq!(w.hand_pushed, ["item'"]);
-    assert_eq!(w.said, ["  pushed item' to main"]);
+    assert_eq!(
+        w.said,
+        ["  item replayed over main: item'", "  pushed item' to main"]
+    );
 }
 
 #[test]
@@ -1517,7 +1523,8 @@ fn a_hand_push_whose_check_in_its_turn_is_red_pushes_nothing() {
     assert_eq!(
         w.said,
         [
-            "  item' fails cargo: clippy",
+            "  item replayed over main: item'",
+            "  item' fails cargo: clippy (log: /t/sessions/cargo.log)",
             "  the full check did not pass: nothing pushed"
         ]
     );
@@ -1545,11 +1552,181 @@ fn a_hand_push_pushes_the_commit_it_checked_not_one_added_while_it_waited() {
     assert_eq!(w.said, ["  pushed item to main"]);
 }
 
+fn refused_line() -> String {
+    format!("  the push to main failed: {}", shipkit::REFUSED)
+}
+
+const TRIES_AGAIN: &str = "  push failed (GitHub not reachable?): trying again every 1 min";
+
+#[test]
+fn a_hand_push_refused_because_main_moved_is_rebased_checked_and_pushed_at_once() {
+    let mut w = hand_push_of_code();
+    w.pushes = vec![false];
+    w.ancestors = vec![true, false, false];
+    w.here_heads = vec!["item".into(), "item".into(), "item'".into()];
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert_eq!(
+        after_enter(&w),
+        [
+            "fetch",
+            "hold",
+            "push HEAD",
+            "let go",
+            "fetch",
+            "rebase",
+            "head",
+            "cargo full item'",
+            "hold",
+            "push HEAD",
+            "let go",
+            "leave"
+        ]
+    );
+    assert_eq!(w.hand_pushed, ["item'"]);
+    assert!(w.slept.is_empty(), "{:?}", w.slept);
+    assert_eq!(
+        w.said,
+        [
+            refused_line().as_str(),
+            "  item replayed over main: item'",
+            "  pushed item' to main"
+        ]
+    );
+}
+
+#[test]
+fn a_hand_push_refused_twice_with_main_unmoved_waits_with_its_turn_let_go_then_pushes() {
+    let mut w = kit();
+    w.pushes = vec![false; 2];
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    let refused = [
+        "enter",
+        "fetch",
+        "hold",
+        "push HEAD",
+        "let go",
+        "fetch",
+        "leave",
+        "fetch",
+    ];
+    let landed = ["enter", "fetch", "hold", "push HEAD", "let go", "leave"];
+    assert_eq!(w.steps[4..], [refused.repeat(2), landed.to_vec()].concat());
+    assert_eq!(w.slept, [60, 120]);
+    assert_eq!(w.hand_pushed, ["item"]);
+    assert_eq!(
+        w.said,
+        [
+            refused_line().as_str(),
+            TRIES_AGAIN,
+            refused_line().as_str(),
+            "  pushed item to main"
+        ]
+    );
+}
+
+#[test]
+fn a_hand_push_refused_five_times_stops_with_gits_words_and_pushes_nothing() {
+    let mut w = kit();
+    w.pushes = vec![false; 5];
+    assert_eq!(shipkit::hand_push(&mut w), 1);
+    assert_eq!(w.steps_of("push HEAD").len(), 5);
+    assert_eq!(w.slept, [60, 120, 240, 480]);
+    assert!(w.hand_pushed.is_empty(), "{:?}", w.hand_pushed);
+    assert_eq!(w.steps.last().unwrap(), "leave");
+    assert_eq!(
+        w.said[w.said.len() - 2..],
+        [
+            refused_line(),
+            "  refused 5 times: stopping, nothing pushed".to_string()
+        ]
+    );
+}
+
+#[test]
+fn a_hand_push_whose_main_moves_again_and_again_stops_after_the_third_check() {
+    let mut w = hand_push_of_code();
+    w.pushes = vec![false; 4];
+    w.ancestors = [vec![true], [false, false, true].repeat(3), vec![false; 2]].concat();
+    w.here_heads = ["item", "item", "item'", "item''", "item'''"]
+        .map(String::from)
+        .to_vec();
+    assert_eq!(shipkit::hand_push(&mut w), 1);
+    assert_eq!(
+        w.steps_of("cargo full"),
+        [
+            "cargo full item'",
+            "cargo full item''",
+            "cargo full item'''"
+        ]
+    );
+    assert!(w.hand_pushed.is_empty(), "{:?}", w.hand_pushed);
+    assert!(w.slept.is_empty(), "{:?}", w.slept);
+    assert_eq!(
+        w.said.last().unwrap(),
+        "  main moved under item''' again and again: stopping (rebase by hand)"
+    );
+}
+
+fn here_of(clone: &std::path::Path) -> Here {
+    Here {
+        dir: clone.to_path_buf(),
+        tools: clone.join("dev"),
+    }
+}
+
+fn hook_that_refuses(at: &std::path::Path, words: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::create_dir_all(at.parent().unwrap()).unwrap();
+    fs::write(at, format!("#!/bin/sh\necho '{words}' >&2\nexit 1\n")).unwrap();
+    fs::set_permissions(at, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[test]
+fn a_hand_push_a_remotes_hook_refuses_gives_the_hooks_words() {
+    let queueworld::World { origin, clone, .. } = queueworld::ready("hand-push-remote-hook");
+    hook_that_refuses(
+        &origin.join("hooks/pre-receive"),
+        "main is closed until noon",
+    );
+    queueworld::git(&clone, &["commit", "-q", "--allow-empty", "-m", "An item"]);
+    let here = here_of(&clone);
+    let why = here.push(&here.head()).unwrap_err().to_string();
+    assert!(why.contains("main is closed until noon"), "{why}");
+    assert!(why.contains("(pre-receive hook declined)"), "{why}");
+    assert_eq!(why.lines().count(), 1, "{why}");
+}
+
+#[test]
+fn a_hand_push_this_folders_hook_refuses_gives_the_hooks_words() {
+    let queueworld::World { clone, .. } = queueworld::ready("hand-push-own-hook");
+    hook_that_refuses(&clone.join(".git/hooks/pre-push"), "a name in the commit");
+    queueworld::git(&clone, &["commit", "-q", "--allow-empty", "-m", "An item"]);
+    let here = here_of(&clone);
+    assert_eq!(
+        here.push(&here.head()).unwrap_err().to_string(),
+        "a name in the commit"
+    );
+}
+
+#[test]
+fn a_hand_push_to_a_remote_that_is_gone_gives_gits_last_fatal_line() {
+    let queueworld::World {
+        tmp, origin, clone, ..
+    } = queueworld::ready("hand-push-no-remote");
+    fs::rename(&origin, tmp.join("moved.git")).unwrap();
+    let here = here_of(&clone);
+    assert_eq!(
+        here.push(&here.head()).unwrap_err().to_string(),
+        "fatal: Could not read from remote repository."
+    );
+}
+
 #[test]
 fn a_hand_push_runs_cargo_in_a_folder_of_its_own() {
     let lane = HandPush::lane("0123456789abcdef");
     assert_eq!(lane.who, "a push by hand");
     assert_eq!(lane.fix, format!("hand-0123456-{}", std::process::id()));
+    assert_eq!(lane.tag, "[hand] ");
 }
 
 #[test]
@@ -1575,7 +1752,7 @@ fn a_hand_push_whose_full_check_is_red_names_the_tests_and_pushes_nothing() {
     assert_eq!(
         w.said,
         [
-            "  item fails cargo: prw help::a_test",
+            "  item fails cargo: prw help::a_test (log: /t/ci.log)",
             "  the full check did not pass: nothing pushed"
         ]
     );
@@ -1777,6 +1954,7 @@ fn a_hand_push_runs_the_dev_checks_again_only_when_main_moved_its_own_files() {
     assert_eq!(
         w.said,
         [
+            "  item replayed over main: item'",
             "  item' fails the dev checks: strings (log: /t/sessions/dev.log)",
             "  the dev check did not pass: nothing pushed"
         ]
@@ -1868,7 +2046,7 @@ fn a_hand_push_rebases_over_an_uncommitted_edit() {
         tools: clone.join("dev"),
     };
     assert!(here.rebase().is_ok());
-    assert!(here.push(&here.head()));
+    here.push(&here.head()).unwrap();
 
     assert_eq!(
         queueworld::git(&origin, &["log", "-1", "--format=%P %s", "main"]),
@@ -1900,7 +2078,7 @@ fn a_hand_push_puts_the_given_commit_on_main_not_a_later_head() {
         dir: clone.clone(),
         tools: clone.join("dev"),
     };
-    assert!(here.push(&checked));
+    here.push(&checked).unwrap();
 
     assert_eq!(queueworld::git(&origin, &["rev-parse", "main"]), checked);
     assert_eq!(here.head(), later);
@@ -1916,7 +2094,7 @@ fn a_hand_push_with_no_commit_to_name_leaves_main_where_it_was() {
         dir: clone.clone(),
         tools: clone.join("dev"),
     };
-    assert!(!here.push(""));
+    assert!(here.push("").is_err());
 
     assert_eq!(
         queueworld::git(

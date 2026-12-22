@@ -35,6 +35,8 @@ pub struct SymbolsPaths {
     pub source: std::path::PathBuf,
 }
 
+pub const REFUSED: &str = "! [rejected] item -> main (fetch first)";
+
 pub struct Kit {
     pub steps: Vec<String>,
     pub adds: Vec<String>,
@@ -1112,14 +1114,13 @@ impl Checkout for Roles {
             Err(clash)
         }
     }
-    fn push(&self, sha: &str) -> bool {
+    fn push(&self, sha: &str) -> Result<(), prw_dev::error::Error> {
         let mut w = self.borrow_mut();
         w.step("push HEAD".into());
-        w.hand_pushed.push(sha.into());
-        if w.pushes.is_empty() {
-            true
-        } else {
-            w.pushes.remove(0)
+        if !w.pushes.is_empty() && !w.pushes.remove(0) {
+            return Err(prw_dev::error::Error::Refused(REFUSED.into()));
         }
+        w.hand_pushed.push(sha.into());
+        Ok(())
     }
 }

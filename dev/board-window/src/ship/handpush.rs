@@ -10,8 +10,10 @@ use super::release::ShipRelease;
 use super::steps::Steps;
 use super::world::Real;
 use super::wrong::Failing;
-use super::{short, MAIN};
+use super::{short, Replayed, MAIN};
 use crate::cmds::targetsweep::Worktrees;
+use crate::error::Error;
+use crate::queue::ran::Ran;
 use crate::queue::Queue;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -20,7 +22,7 @@ use std::process::{Command, Stdio};
 pub trait Checkout {
     fn head(&self) -> String;
     fn rebase(&self) -> Result<(), Vec<String>>;
-    fn push(&self, sha: &str) -> bool;
+    fn push(&self, sha: &str) -> Result<(), Error>;
 }
 
 pub struct Here {
@@ -58,10 +60,6 @@ impl Here {
         )
     }
 
-    fn done(&self, args: &[&str]) -> bool {
-        self.git().args(args).status().is_ok_and(|s| s.success())
-    }
-
     fn driven(&self, args: &[&str]) -> bool {
         self.git()
             .args(Clash::drivers(&self.tools))
@@ -85,10 +83,25 @@ impl Checkout for Here {
         Err(clashing.lines().map(str::to_string).collect())
     }
 
-    fn push(&self, sha: &str) -> bool {
-        !sha.is_empty() && self.done(&["push", "origin", &format!("{sha}:main")])
+    fn push(&self, sha: &str) -> Result<(), Error> {
+        if sha.is_empty() {
+            return Err(Error::Refused("no commit to push".to_string()));
+        }
+        let ran = self
+            .git()
+            .args(["push", "-q", "origin", &format!("{sha}:main")])
+            .output()
+            .map_or_else(|why| Ran::failed(why.to_string()), Ran::from);
+        eprint!("{}", ran.stderr);
+        if ran.ok() {
+            Ok(())
+        } else {
+            Err(Error::Refused(ran.refusal()))
+        }
     }
 }
+
+const TRIES: u32 = 5;
 
 pub struct HandPush;
 
@@ -101,7 +114,7 @@ impl HandPush {
     ) -> i32 {
         git.fetch();
         let old = here.head();
-        let Some(mut sha) = Self::rebased(git, release, here) else {
+        let Some(sha) = Self::rebased(git, release, here) else {
             return 1;
         };
         if Push::dev_checked(git, release, &sha).is_err() {
@@ -112,26 +125,58 @@ impl HandPush {
         if !checks.is_empty() && !Self::checked(clock, git, release, &sha, checks) {
             return 1;
         }
-        let _door = Door::take(release, "landing by hand", "lands on main");
-        git.fetch();
-        if !git.is_ancestor(MAIN, &sha) {
-            let Some(moved) = Self::rebased(git, release, here) else {
-                return 1;
-            };
-            if let Err(broke) = Push::replay_checked(clock, git, release, &sha, &moved) {
-                let dev = broke.is_some_and(|broke| broke.failing == Failing::Dev);
-                Self::unchecked(release, if dev { "dev" } else { "full" });
-                return 1;
+        i32::from(!Self::landed(clock, git, release, here, sha))
+    }
+
+    fn landed(
+        clock: &dyn Clock,
+        git: &dyn Git,
+        release: &dyn ShipRelease,
+        here: &dyn Checkout,
+        mut sha: String,
+    ) -> bool {
+        let rebase =
+            |_: &str| Self::rebased(git, release, here).map_or(Replayed::Clashes, Replayed::On);
+        let mut replays = 0;
+        let mut tries = 1;
+        let mut door = None;
+        loop {
+            if door.is_none() {
+                door = Some(Door::take(release, "landing by hand", "lands on main"));
+                git.fetch();
             }
-            sha = moved;
+            sha = match Push::over_main(clock, git, release, &rebase, &sha, &mut replays) {
+                Ok(over) => over,
+                Err(broke) => {
+                    if let Some(broke) = broke {
+                        let dev = broke.failing == Failing::Dev;
+                        Self::unchecked(release, if dev { "dev" } else { "full" });
+                    }
+                    return false;
+                }
+            };
+            let held = Held::take(release, "push to main", "pushes to main");
+            let pushed = here.push(&sha);
+            drop(held);
+            let Err(why) = pushed else {
+                release.say(&format!("  pushed {} to main", short(&sha)));
+                return true;
+            };
+            release.say(&format!("  the push to main failed: {why}"));
+            git.fetch();
+            if !git.is_ancestor(MAIN, &sha) {
+                continue;
+            }
+            if tries == TRIES {
+                release.say(&format!(
+                    "  refused {TRIES} times: stopping, nothing pushed"
+                ));
+                return false;
+            }
+            door = None;
+            Push::wait_push(clock, git, release, tries);
+            tries += 1;
         }
-        let _held = Held::take(release, "push to main", "pushes to main");
-        if !here.push(&sha) {
-            release.say("  the push to main failed: nothing pushed");
-            return 1;
-        }
-        release.say(&format!("  pushed {} to main", short(&sha)));
-        0
     }
 
     fn rebased(git: &dyn Git, release: &dyn ShipRelease, here: &dyn Checkout) -> Option<String> {
@@ -180,8 +225,10 @@ impl HandPush {
     }
 
     pub fn lane(head: &str) -> Lane {
+        let own = Lane::by_hand(head);
         Lane {
-            fix: Lane::by_hand(head).fix,
+            fix: own.fix,
+            tag: own.tag,
             ..Lane::of("", "", "a push by hand", "")
         }
     }

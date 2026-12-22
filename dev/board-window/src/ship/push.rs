@@ -224,7 +224,16 @@ impl Push {
         if bad.is_empty() {
             return Ok(());
         }
-        release.say(&format!("  {} fails cargo: {}", short(sha), bad.join("; ")));
+        let kept = if log.is_empty() {
+            String::new()
+        } else {
+            format!(" (log: {log})")
+        };
+        release.say(&format!(
+            "  {} fails cargo: {}{kept}",
+            short(sha),
+            bad.join("; ")
+        ));
         Err(Some(Broke {
             sha: sha.to_string(),
             bad,
@@ -265,10 +274,11 @@ impl Push {
         }
     }
 
-    fn over_main(
+    pub(super) fn over_main(
         clock: &dyn Clock,
         git: &dyn Git,
         release: &dyn ShipRelease,
+        replay: &dyn Fn(&str) -> Replayed,
         sha: &str,
         tries: &mut u32,
     ) -> Landing {
@@ -286,7 +296,7 @@ impl Push {
                 git.fetch();
             }
             first = false;
-            let moved = match git.replay(&sha) {
+            let moved = match replay(&sha) {
                 Replayed::On(moved) => moved,
                 Replayed::WaitsForSource => {
                     release.say("  the rebase session cannot start now, the ship lock is free");
@@ -327,7 +337,12 @@ impl Push {
         Ok(sha)
     }
 
-    fn wait_push(clock: &dyn Clock, git: &dyn Git, release: &dyn ShipRelease, tries: u32) {
+    pub(super) fn wait_push(
+        clock: &dyn Clock,
+        git: &dyn Git,
+        release: &dyn ShipRelease,
+        tries: u32,
+    ) {
         let wait = Self::wait(tries);
         if tries == 1 || tries.is_multiple_of(6) {
             release.say(&format!(
@@ -389,6 +404,7 @@ impl Push {
             mut unchecked,
         } = *who;
         let mut sha = sha.to_string();
+        let replay = |sha: &str| git.replay(sha);
         let mut replays = 0;
         let mut tries = 1;
         let mut door = None;
@@ -400,7 +416,7 @@ impl Push {
                     Self::own_checked(clock, git, release, &sha)?;
                 }
             }
-            sha = Self::over_main(clock, git, release, &sha, &mut replays)?;
+            sha = Self::over_main(clock, git, release, &replay, &sha, &mut replays)?;
             crate::standing::update_current(|s, now| {
                 s.set_stage(crate::standing::Stage::Push, "", now);
             });

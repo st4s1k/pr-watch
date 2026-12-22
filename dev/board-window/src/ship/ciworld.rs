@@ -67,15 +67,6 @@ impl<'a> RealCi<'a> {
             .into_owned()
     }
 
-    fn why_refused(said: &str) -> String {
-        let lines = || said.lines().map(str::trim).filter(|l| !l.is_empty());
-        lines()
-            .find(|l| l.contains("rejected]") || l.starts_with("fatal: "))
-            .or_else(|| lines().next_back())
-            .unwrap_or("git gave no reason")
-            .to_string()
-    }
-
     fn failed_status(&self, failed: &[&Job]) -> CiRunStatus {
         let (mut bad, mut joined, mut runner) = (vec![], String::new(), vec![]);
         for job in failed {
@@ -121,7 +112,7 @@ impl CiWorld for RealCi<'_> {
         if ran.ok() {
             Ok(())
         } else {
-            Err(Error::Refused(Self::why_refused(&ran.stderr)))
+            Err(Error::Refused(ran.refusal()))
         }
     }
 

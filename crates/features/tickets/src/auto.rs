@@ -23,6 +23,7 @@ use crate::order::Needs;
 use crate::rules::auto::{
     AutoCategory, AutoFresh, AutoPlan, AutoRow, NeedsIdle, Planned, Ready, ReadyTicket,
 };
+use crate::stoppedstarts::StoppedStarts;
 use crate::ticket::Ticket;
 use crate::ticketclaims::TicketClaims;
 use crate::ticketrun::TicketRun;
@@ -370,14 +371,17 @@ impl Auto<'_> {
         now: i64,
         shelf: &prw_pr::pictureshelf::PictureShelf,
     ) -> Vec<String> {
-        let none_started = |unread: Unread| vec![unread.line("none is started")];
         let working = self.working(now);
         let mut lines = Vec::new();
+        let mut stopped = StoppedStarts::default();
         if working && self.switch("auto_plan") {
-            lines.extend(
-                self.plan(reg, conn, run, data, now, shelf)
-                    .unwrap_or_else(none_started),
-            );
+            match self.plan(reg, conn, run, data, now, shelf) {
+                Ok(planned) => lines.extend(planned),
+                Err(unread) => {
+                    lines.push(StoppedStarts::line(&unread));
+                    stopped.plan = Some(unread);
+                }
+            }
         }
         let built = if working && self.switch("auto_build") {
             Self::build(reg, conn, run, data, now)
@@ -395,7 +399,13 @@ impl Auto<'_> {
                     lines.push(Unread::BuildWaits(why).line("none is counted"));
                 }
             }
-            Err(unread) => lines.extend(none_started(unread)),
+            Err(unread) => {
+                lines.push(StoppedStarts::line(&unread));
+                stopped.build = Some(unread);
+            }
+        }
+        if working {
+            stopped.tell(self.state_dir);
         }
         for line in &lines {
             log::action(&format!("tickets: {line}"));

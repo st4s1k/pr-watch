@@ -145,6 +145,27 @@ impl World {
         self.api().read(&request).1
     }
 
+    pub fn damage_draft(&mut self, chat: &str) {
+        self.conn
+            .write(|tx| {
+                tx.exec(
+                    "INSERT INTO drafts (chat, data) VALUES (?1, '{broken') \
+                     ON CONFLICT(chat) DO UPDATE SET data = excluded.data",
+                    [chat],
+                )
+            })
+            .unwrap();
+    }
+
+    pub fn chats_with_a_draft(&self) -> Vec<String> {
+        self.conn
+            .rx()
+            .query_map("SELECT chat FROM drafts ORDER BY chat", [], |row| {
+                row.get(0)
+            })
+            .unwrap()
+    }
+
     pub fn draft(&mut self) -> Option<Value> {
         Draft::new(&mut self.conn, &self.chat.id).load()
     }

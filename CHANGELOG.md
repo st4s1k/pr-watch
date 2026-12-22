@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One damaged ticket draft no longer stops Plan by itself in silence, and you can discard it
+
+- **Fixed** When PR Watch cannot read a ticket draft, Plan by itself starts no ticket. One warning in Errors now says so and gives the command that discards the draft. It goes at the next check that reads. Before, planned tickets never started and only the check's own line said why. When Plan by itself or Build by itself stops because PR Watch cannot read something else, such as your claims, the same warning says so.
+- **Fixed** Discard now removes a draft that cannot be read, also in a chat you closed. Before, it answered that the draft is not there. If its Create got no answer, Plan by itself may start that ticket later. The warning and the chat say so. When the database refuses, Discard now says why.
+
 ### A ticket that Jira made without a clear answer waits for your Start, also after its draft is discarded or changed
 
 - **Fixed** Plan by itself no longer starts a ticket whose Create got no clear answer after you discard its draft, or use the draft to change a ticket instead. The ticket waits for your Start. When PR Watch cannot save that, the draft stays and Discard says why.

@@ -1,10 +1,11 @@
 use prw_jira::LookBack;
 use prw_store::store::Rx;
-use prw_types::failure::Failure;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::draftunread::DraftUnread;
+use crate::keptdraft::KeptDraft;
+use crate::madeinchatunread::MadeInChatUnread;
 
 const NEVER_IN_THE_POST: [&str; 3] = ["links", "answers", "looks-like"];
 
@@ -31,17 +32,22 @@ impl LostPress {
         }
     }
 
-    pub(crate) fn of_all_drafts(rx: &Rx<'_>) -> Result<Vec<Self>, Failure> {
-        let drafts: Vec<String> = rx.query_map("SELECT data FROM drafts", [], |row| row.get(0))?;
+    pub(crate) fn of_all_drafts(rx: &Rx<'_>) -> Result<Vec<Self>, MadeInChatUnread> {
         let mut lost = Vec::new();
-        for data in drafts {
-            let draft: Value = serde_json::from_str(&data).map_err(DraftUnread::NotJson)?;
-            lost.extend(Self::of_draft(&draft)?);
+        for KeptDraft { chat, data } in KeptDraft::all(rx)? {
+            let of_text =
+                Self::of_text(&data).map_err(|why| MadeInChatUnread::Draft { chat, why })?;
+            lost.extend(of_text);
         }
         Ok(lost)
     }
 
-    pub(crate) fn of_draft(draft: &Value) -> Result<Vec<Self>, DraftUnread> {
+    fn of_text(data: &str) -> Result<Vec<Self>, DraftUnread> {
+        let draft = serde_json::from_str(data).map_err(DraftUnread::NotJson)?;
+        Self::of_draft(&draft)
+    }
+
+    pub fn of_draft(draft: &Value) -> Result<Vec<Self>, DraftUnread> {
         let mut lost = Self::all(draft)?;
         lost.extend(Self::cut_off(draft)?);
         Ok(lost)

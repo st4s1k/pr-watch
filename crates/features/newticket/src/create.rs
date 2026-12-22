@@ -19,7 +19,7 @@ use prw_types::ticketkey::BadTicketKey;
 use prw_types::{AccountId, TicketKey};
 use serde_json::{json, Value};
 
-use crate::draft::Draft;
+use crate::draft::{Draft, Removed};
 use crate::made::Made;
 use crate::plan::Plan;
 use crate::Error;
@@ -332,7 +332,9 @@ impl<L: Lane> Press<'_, L> {
             &json!({"link": shown.link, "said": shown.said}),
             now,
         )?;
-        Draft::new(conn, chat).remove()?;
+        if let Removed::Damaged(why) = Draft::new(conn, chat).remove()? {
+            Err::<(), _>(why).or_log("lost presses of a finished draft");
+        }
         Ok(line)
     }
 

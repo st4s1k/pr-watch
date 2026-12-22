@@ -4,10 +4,11 @@ use prw_store::keep;
 use prw_store::store::{AsRx, Rx, Tx};
 use prw_types::failure::Failure;
 use prw_types::TicketKey;
-use serde_json::{json, Value};
+use serde_json::json;
 
 use crate::draftunread::DraftUnread;
 use crate::lostpress::LostPress;
+use crate::madeinchatunread::MadeInChatUnread;
 
 const NOTE: &str = "lost-press";
 
@@ -16,19 +17,18 @@ pub(crate) struct LostTickets {
 }
 
 impl LostTickets {
-    pub(crate) fn read(rx: &Rx<'_>) -> Result<Self, Failure> {
+    pub(crate) fn read(rx: &Rx<'_>) -> Result<Self, MadeInChatUnread> {
         let mut lost = Self::noted(rx)?;
         lost.add(&LostPress::of_all_drafts(rx)?);
         Ok(lost)
     }
 
-    pub(crate) fn keep(tx: &Tx<'_>, draft: &Value) -> Result<(), Failure> {
-        let presses = LostPress::of_draft(draft)?;
+    pub(crate) fn keep(tx: &Tx<'_>, presses: &[LostPress]) -> Result<(), Failure> {
         if presses.is_empty() {
             return Ok(());
         }
         let mut lost = Self::noted(&tx.as_rx())?;
-        lost.add(&presses);
+        lost.add(presses);
         for (project, titles) in &lost.titles_by_project {
             keep::put_note(tx, NOTE, project, &json!(titles).to_string())?;
         }

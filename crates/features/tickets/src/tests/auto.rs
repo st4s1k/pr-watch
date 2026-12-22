@@ -775,14 +775,9 @@ mod plan_by_itself {
         json!({"at": 1_000_000, "fields": {"project": project, "summary": title}, "body": ""})
     }
 
-    fn drafted(conn: &Db, draft: &Value) {
-        conn.write(|tx| {
-            tx.exec(
-                "INSERT INTO drafts (chat, data) VALUES ('c-1', ?1)",
-                [draft.to_string()],
-            )
-        })
-        .unwrap();
+    fn drafted(conn: &Db, data: &str) {
+        conn.write(|tx| tx.exec("INSERT INTO drafts (chat, data) VALUES ('c-1', ?1)", [data]))
+            .unwrap();
     }
 
     fn started_beside_a_draft(
@@ -792,7 +787,7 @@ mod plan_by_itself {
     ) -> (Vec<String>, Vec<&'static str>) {
         let data = two_free_tickets();
         let (path, dir, mut conn, reg) = setup(name, 2, false, &data);
-        drafted(&conn, draft);
+        drafted(&conn, &draft.to_string());
 
         let queued = Auto { state_dir: &dir }.queue(&conn, &TicketPrs::default(), &data);
         let sessions = sessions_starting(starts, || Ok(()));
@@ -854,7 +849,7 @@ mod plan_by_itself {
         let (path, dir, mut conn, reg) = setup("unreadable-press", 2, false, &data);
         drafted(
             &conn,
-            &json!({"mode": "create", "unanswered": [{"at": "noon"}]}),
+            &json!({"mode": "create", "unanswered": [{"at": "noon"}]}).to_string(),
         );
 
         let queued = Auto { state_dir: &dir }.queue(&conn, &TicketPrs::default(), &data);
@@ -951,6 +946,16 @@ mod plan_by_itself {
         conn: &mut Db,
         data: &Value,
     ) -> Vec<String> {
+        follow_at("2026-11-02T09:02:00Z", dir, reg, conn, data)
+    }
+
+    fn follow_at(
+        at: &str,
+        dir: &StateDir,
+        reg: &Registry,
+        conn: &mut Db,
+        data: &Value,
+    ) -> Vec<String> {
         let git = git_for_worktrees();
         let branches = MockGitHost::new();
         let parts = RunParts {
@@ -962,7 +967,7 @@ mod plan_by_itself {
             branches: Some(&branches),
             ..parts.run(dir, None)
         };
-        let now = clock::parse("2026-11-02T09:02:00Z").unwrap();
+        let now = clock::parse(at).unwrap();
         Auto { state_dir: dir }.follow(reg, conn, &run, data, now)
     }
 
@@ -982,6 +987,68 @@ mod plan_by_itself {
 
         assert_eq!(lines, Vec::<String>::new());
         assert_eq!(Ticket::of(&conn, "PRJ-40").kept_state(), None);
+
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    fn open_errors(conn: &Db) -> Vec<prw_errors::Record> {
+        prw_errors::Record::list(conn, false).unwrap()
+    }
+
+    fn undraft(conn: &Db) {
+        conn.write(|tx| tx.exec("DELETE FROM drafts", [])).unwrap();
+    }
+
+    #[test]
+    fn one_error_names_the_damaged_draft_that_stops_plan_by_itself_until_a_check_reads_again() {
+        let data = two_free_tickets();
+        let (path, dir, mut conn, reg) = setup("damaged-draft", 2, false, &data);
+        drafted(&conn, "{broken");
+
+        for _ in 0..2 {
+            follow_with_no_session_to_start(&dir, &reg, &mut conn, &data);
+        }
+
+        let errors = open_errors(&conn);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(errors[0].severity, "warning");
+        assert_eq!(
+            errors[0].message,
+            "Plan by itself cannot start a ticket: the tickets made in a chat cannot be read"
+        );
+        let detail = errors[0].detail.as_deref().unwrap();
+        assert!(detail.contains("the draft is not JSON: "), "{detail}");
+        let fix = errors[0].fix_hint.as_deref().unwrap();
+        assert!(fix.contains("ticket-workflow"), "{fix}");
+        assert!(fix.ends_with(" ticket-draft c-1 discard"), "{fix}");
+
+        undraft(&conn);
+        let sessions = sessions_starting(2, || Ok(()));
+        let lines = follow_starting(sessions, &dir, &reg, &mut conn, &data);
+
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert!(open_errors(&conn).is_empty());
+
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn a_check_outside_the_working_hours_reads_no_draft_and_leaves_the_error_as_it_is() {
+        const NIGHT: &str = "2026-11-02T22:00:00Z";
+        let data = two_free_tickets();
+        let (path, dir, mut conn, reg) = setup("damaged-at-night", 2, true, &data);
+        drafted(&conn, "{broken");
+
+        follow_at(NIGHT, &dir, &reg, &mut conn, &data);
+        assert!(open_errors(&conn).is_empty());
+        follow_with_no_session_to_start(&dir, &reg, &mut conn, &data);
+        assert_eq!(open_errors(&conn).len(), 1);
+        follow_at(NIGHT, &dir, &reg, &mut conn, &data);
+        assert_eq!(open_errors(&conn).len(), 1);
 
         std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
         drop(conn);
@@ -1020,6 +1087,16 @@ mod plan_by_itself {
         let unread =
             "the claims cannot be read: none is started in this check (pr-watch.db: no such table: serve)";
         assert_eq!(lines, [unread, unread], "one for Plan, one for Build");
+        let errors = open_errors(&conn);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(
+            errors[0].message,
+            "Plan by itself and Build by itself cannot start a ticket: the claims cannot be read"
+        );
+        assert_eq!(
+            errors[0].fix_hint.as_deref(),
+            Some("PR Watch tries again at the next check.")
+        );
         assert_eq!(queued, Vec::<String>::new());
         assert_eq!(Ticket::of(&conn, "PRJ-40").kept_state(), None);
         assert_eq!(Ticket::of(&conn, "PRJ-50").kept_state(), Some("plan_ready"));

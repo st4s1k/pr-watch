@@ -2,7 +2,7 @@ use crate::Error;
 use prw_core::log::OrLog;
 use prw_store::chat::Chat;
 use prw_store::store::{params, AsRx, Db, Tx};
-use prw_tickets::{DraftUnread, MadeInChat};
+use prw_tickets::{DraftUnread, LostPress, MadeInChat};
 use prw_types::clock::LOCK_STUCK;
 use prw_types::computer::Computer;
 use prw_types::TicketKey;
@@ -17,6 +17,12 @@ const SHORT: usize = 70;
 pub struct Draft<'a> {
     conn: &'a mut Db,
     chat: &'a str,
+}
+
+pub enum Removed {
+    NotThere,
+    Whole,
+    Damaged(DraftUnread),
 }
 
 impl<'a> Draft<'a> {
@@ -85,17 +91,31 @@ impl<'a> Draft<'a> {
         Self::find(self.conn, self.chat).ok().flatten()
     }
 
-    pub fn remove(&mut self) -> Result<(), Error> {
+    pub fn remove(&mut self) -> Result<Removed, Error> {
         let chat = self.chat;
         self.conn.write(|tx| {
-            if let Some(draft) = Self::find(tx, chat)? {
-                if draft["created"].is_null() {
-                    MadeInChat::keep_lost_presses(tx, &draft)?;
+            let damage = match Self::lost_presses(tx, chat) {
+                Ok(presses) => {
+                    MadeInChat::keep_lost_presses(tx, &presses)?;
+                    None
                 }
-            }
-            tx.exec("DELETE FROM drafts WHERE chat = ?1", [chat])?;
-            Ok(())
+                Err(Error::DraftUnread(why)) => Some(why),
+                Err(why) => return Err(why),
+            };
+            let gone = tx.exec("DELETE FROM drafts WHERE chat = ?1", [chat])? > 0;
+            Ok(match damage {
+                Some(why) => Removed::Damaged(why),
+                None if gone => Removed::Whole,
+                None => Removed::NotThere,
+            })
         })
+    }
+
+    fn lost_presses(tx: &Tx<'_>, chat: &str) -> Result<Vec<LostPress>, Error> {
+        match Self::find(tx, chat)? {
+            Some(draft) if draft["created"].is_null() => Ok(LostPress::of_draft(&draft)?),
+            _ => Ok(Vec::new()),
+        }
     }
 
     pub fn being_sent(draft: &Value, now: i64) -> bool {
@@ -110,16 +130,19 @@ impl<'a> Draft<'a> {
     }
 
     pub fn discard(&mut self, now: i64) -> Result<bool, Error> {
-        if self.load().is_none() {
-            return Ok(false);
-        }
-        self.remove()?;
+        let said = match self.remove()? {
+            Removed::NotThere => return Ok(false),
+            Removed::Whole => "Changed: draft discarded".to_string(),
+            Removed::Damaged(why) => format!(
+                "Changed: damaged draft discarded ({why}). If its Create got no answer, Plan by itself may start the ticket Jira made."
+            ),
+        };
         Chat::add(
             self.conn,
             self.chat,
             "session",
             "changed",
-            "Changed: draft discarded",
+            &said,
             &json!({}),
             now,
         )

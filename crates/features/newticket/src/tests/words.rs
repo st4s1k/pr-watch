@@ -2,6 +2,7 @@ use mockall::predicate::{always, eq};
 use prw_action::action::DraftWord;
 use prw_core::jira::ticket::Person;
 use prw_core::ticketboard::MockTicketBoard;
+use prw_store::chat::{Chat, ENDED};
 
 use crate::world::{
     creating, edit, fields, found_people, made, screen_board, screen_fields, screen_ticket,
@@ -283,6 +284,24 @@ fn create_over_an_edit_draft_and_update_over_a_new_one_name_the_other_word() {
 
     assert_eq!(update.line, "this draft makes a new ticket: run `create`");
     assert_eq!(create.line, "this draft changes PRJ-2121: run `update`");
+}
+
+#[test]
+fn discard_is_the_one_word_a_closed_chat_still_takes() {
+    let mut w = World::new("words-discard-closed");
+    let board = screen_board();
+    let id = w.chat.id.clone();
+    w.damage_draft(&id);
+    Chat::set(&mut w.conn, &id, None, ENDED, "").unwrap();
+
+    let shown = w.say(&board, DraftWord::Show(Ok(()))).unwrap_err();
+    let first = w.say(&board, DraftWord::Discard).unwrap();
+    let again = w.say(&board, DraftWord::Discard).unwrap();
+
+    assert_eq!(shown.line, format!("chat {id} is not open"));
+    assert_eq!(first, "draft discarded\n");
+    assert_eq!(again, "no draft to discard: none is open in this chat\n");
+    assert_eq!(w.chats_with_a_draft(), Vec::<String>::new());
 }
 
 #[test]

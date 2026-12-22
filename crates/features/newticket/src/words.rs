@@ -352,7 +352,7 @@ impl DraftWords<'_> {
     pub fn run(&mut self, said: Parsed<TicketDraft>, me: &str) -> Result<String, Failure> {
         let TicketDraft { chat: id, asks } = said?;
         let chat = Chat::get(self.conn, id)
-            .filter(|chat| chat.state != ENDED)
+            .filter(|chat| chat.state != ENDED || matches!(asks, Ok(DraftWord::Discard)))
             .ok_or_else(|| usage(format!("chat {id} is not open")))?;
         if !me.is_empty() && me != chat.session {
             return Err(usage(format!(

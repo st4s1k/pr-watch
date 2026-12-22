@@ -3,9 +3,11 @@ use prw_core::session::Kind;
 use prw_sessions::record::{Claim, Record};
 use prw_sessions::Session;
 use prw_store::chat::Chat;
+use prw_store::testhelp::TestDb;
 use serde_json::json;
 
 use crate::api::NewTicketApi;
+use crate::draft::Draft;
 use crate::world::{creating, made, screen_board, World, BODY, NOW, SITE};
 
 fn session_of(w: &mut World) -> prw_types::SessionId {
@@ -149,4 +151,53 @@ fn discard_removes_the_draft_and_returns_missing_when_gone() {
     assert_eq!(first.1["ok"], true, "{}", first.1);
     assert_eq!(again.0, 404, "{}", again.1);
     assert!(w.draft().is_none());
+}
+
+#[test]
+fn discard_removes_a_draft_that_does_not_read_and_leaves_the_other_chats_draft() {
+    let mut w = World::new("api-discard-damaged");
+    let board = screen_board();
+    w.titled(&board);
+    let other = w.another_chat("other").id;
+    w.damage_draft(&other);
+
+    let answer = NewTicketApi::discard(&mut w.conn, &json!({"chat": other}), NOW);
+
+    assert_eq!(answer.0, 200, "{}", answer.1);
+    assert_eq!(w.chats_with_a_draft(), [w.chat.id.clone()]);
+}
+
+#[test]
+fn discard_of_a_draft_whose_lost_press_is_damaged_says_what_may_start_by_itself() {
+    let mut w = World::new("api-discard-damaged-press");
+    let board = screen_board();
+    w.titled(&board);
+    let chat = w.chat.id.clone();
+    Draft::new(&mut w.conn, &chat)
+        .update(|one| one["unanswered"] = json!([{"at": "noon"}]))
+        .unwrap();
+
+    let answer = NewTicketApi::discard(&mut w.conn, &json!({"chat": chat}), NOW);
+
+    assert_eq!(answer.0, 200, "{}", answer.1);
+    assert!(w.draft().is_none(), "the draft is gone");
+    let row = w.rows("changed").pop().unwrap();
+    let said = row["text"].as_str().unwrap();
+    assert!(
+        said.ends_with("Plan by itself may start the ticket Jira made."),
+        "{said}"
+    );
+}
+
+#[test]
+fn discard_says_why_when_the_drafts_cannot_be_reached() {
+    let mut w = World::new("api-discard-unreached");
+    let chat = w.chat.id.clone();
+    TestDb::rename_table(&w.state_dir.db(), "drafts", "drafts_gone").unwrap();
+
+    let answer = NewTicketApi::discard(&mut w.conn, &json!({"chat": chat}), NOW);
+
+    assert_eq!(answer.0, 500, "{}", answer.1);
+    let said = answer.1["message"].as_str().unwrap();
+    assert!(said.contains("no such table: drafts"), "{said}");
 }

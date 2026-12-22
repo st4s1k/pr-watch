@@ -104,7 +104,7 @@ impl<'a> NewTicketApi<'a> {
         match Draft::new(conn, &id).discard(now) {
             Ok(true) => (200, json!({"ok": true})),
             Ok(false) => Self::missing(NOT_THERE),
-            Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
+            Err(why) => Self::broke(&why),
         }
     }
 
@@ -142,6 +142,10 @@ impl<'a, L: Lane> NewTicketApi<'a, L> {
 
     fn missing(message: &str) -> (u16, Value) {
         (404, json!({"ok": false, "message": message}))
+    }
+
+    fn broke(why: &impl std::fmt::Display) -> (u16, Value) {
+        (500, json!({"ok": false, "message": why.to_string()}))
     }
 
     fn chat_in(conn: &Db, request: &Value) -> Option<String> {
@@ -256,7 +260,7 @@ impl<'a, L: Lane> NewTicketApi<'a, L> {
     pub fn read(&mut self, request: &Value) -> (u16, Value) {
         self.lane
             .read(|conn| Self::read_in(conn, request))
-            .unwrap_or_else(|why| (500, json!({"ok": false, "message": why.to_string()})))
+            .unwrap_or_else(|why| Self::broke(&why))
     }
 
     fn read_in(conn: &Db, request: &Value) -> (u16, Value) {

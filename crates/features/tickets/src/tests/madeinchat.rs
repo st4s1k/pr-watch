@@ -6,7 +6,7 @@ use super::*;
 
 const TITLE: &str = "A task";
 
-fn read_with(name: &str, draft: &str) -> Result<MadeInChat, Failure> {
+fn read_with(name: &str, draft: &str) -> Result<MadeInChat, MadeInChatUnread> {
     let folder = fresh_dir(&format!("prw-madeinchat-{name}"));
     let conn = store::open(&folder.join("pr-watch.db")).unwrap();
     conn.write(|tx| {
@@ -83,7 +83,9 @@ fn a_draft_that_is_not_json_is_an_error() {
         panic!("a damaged draft read well");
     };
 
-    assert!(why.line.starts_with("the draft is not JSON: "), "{why}");
+    let said = why.to_string();
+    assert!(said.starts_with("the draft is not JSON: "), "{said}");
+    assert!(said.ends_with(", in chat c-1"), "{said}");
 }
 
 #[test]
@@ -99,7 +101,7 @@ fn kept_titles_that_cannot_be_read_are_an_error() {
     };
 
     assert!(
-        why.line
+        why.to_string()
             .starts_with("the titles kept from lost presses cannot be read: "),
         "{why}"
     );

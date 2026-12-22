@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::Arc;
 
 use crate::read::Read;
@@ -13,6 +14,7 @@ use prw_sessions::record::Record;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::claim::Holder;
+use prw_types::SessionId;
 use serde_json::Value;
 
 use crate::claims::Claims;
@@ -24,6 +26,11 @@ use crate::work::Work;
 use crate::Instructions;
 
 pub(crate) const BY: &str = crate::rules::mysession::BY;
+
+struct Place {
+    repo: String,
+    story: Option<String>,
+}
 
 pub struct MySession<'a> {
     pub run: &'a TicketRun<'a>,
@@ -64,7 +71,11 @@ impl MySession<'_> {
         )
     }
 
-    fn named(&self, conn: &Db, key: &str) -> Result<(String, bool), Error> {
+    fn free(live: &[Record], key: &str, story: Option<&str>) -> Result<(), Error> {
+        Self::refusal(live, key, story).map_or(Ok(()), |why| Err(Error::Refused(why)))
+    }
+
+    fn place(&self, conn: &Db, key: &str) -> Result<Place, Error> {
         let state_dir = self.run.state_dir;
         let data = Read::kept(conn);
         let rows = read::all(&data);
@@ -73,26 +84,27 @@ impl MySession<'_> {
             .find(|row| row["key"] == key)
             .ok_or_else(|| Error::NotAmongYours(key.to_string()))?;
         let story = row["parent"]["key"].as_str();
-        let live = Record::live(conn).unwrap_or_default();
+        let live = Record::live(conn)?;
         if Self::yours(&live, key).is_some() {
             return Err(Error::Refused(
                 MySessionPlan::already_running_refusal().into(),
             ));
         }
-        if let Some(why) = Self::refusal(&live, key, story) {
-            return Err(Error::Refused(why));
-        }
+        Self::free(&live, key, story)?;
         let kept_repo = Work::of(conn, story.unwrap_or(key)).map(|one| one.repo);
         let settings = Settings::of(state_dir);
         let is_known = kept_repo.as_deref().is_some_and(|repo| {
             repo.parse()
                 .is_ok_and(|name| settings.repo(&name).is_some())
         });
-        let named = MySessionPlan::keep_valid_repo(kept_repo.as_deref(), is_known).map_or_else(
+        let repo = MySessionPlan::keep_valid_repo(kept_repo.as_deref(), is_known).map_or_else(
             || Work::pick_repo(state_dir, conn, self.run.branches, self.run.reads, row),
             String::from,
         );
-        Ok((named, Claims::held(conn, key).is_none()))
+        Ok(Place {
+            repo,
+            story: story.map(String::from),
+        })
     }
 
     pub fn start_in(
@@ -104,44 +116,69 @@ impl MySession<'_> {
     ) -> Result<String, Error> {
         let state_dir = self.run.state_dir;
         let skill = Instructions { state_dir }.mine_usable()?;
-        let (named, made) = lane.read(|conn| self.named(conn, key))??;
+        let place = lane.read(|conn| self.place(conn, key))??;
         let settings = Settings::of(state_dir);
-        let repo = named
+        let repo = place
+            .repo
             .parse()
             .ok()
             .and_then(|name| settings.repo(&name))
             .ok_or_else(|| Error::Refused(MySessionPlan::missing_repo_refusal(key)))?;
         let folder = repo.your_folder_or_why()?;
-        let page = Compose::write_mine(state_dir, &named, key, &skill)?;
+        let page = Compose::write_mine(state_dir, &place.repo, key, &skill)?;
         let claims = self.run.claims();
-        claims.claim_in(lane, reg, key, Holder::Session(BY.into()), now)?;
-        let prompt = MySessionPlan::prompt(key);
-        match Mine::of(
-            state_dir,
-            self.run.sessions,
-            self.run.programs,
-            &folder,
-            &prompt,
-        )
-        .with_page(&page)
-        .open_ticket(key, &named)
-        {
+        let claiming = claims.note_in(lane, reg, key, Holder::Session(BY.into()), now)?;
+        match self.open(lane, key, &place, &folder, &page) {
             Ok(id) => {
                 log::action(&format!(
                     "tickets: {key}: Start in my session: your session {id} opened in {} with the {skill} skill",
                     folder.display()
                 ));
+                if let Some(claiming) = claiming {
+                    claims
+                        .move_noted_in(lane, claiming)
+                        .map_err(|why| Self::not_moved(key, &id, &why))?;
+                }
                 Ok(format!("{key}: your session {id} is open"))
             }
             Err(why) => {
-                if MySessionPlan::should_release_claim(made) {
-                    claims
-                        .release_in(lane, reg, key, now)
-                        .or_log("release claim");
+                if let Some(claiming) = claiming {
+                    Claims::drop_note_in(lane, claiming).or_log("release claim");
                 }
-                Err(Error::Refused(format!("Your session did not open: {why}")))
+                Err(why)
             }
         }
+    }
+
+    fn open(
+        &self,
+        lane: &impl Lane,
+        key: &str,
+        place: &Place,
+        folder: &Path,
+        page: &Path,
+    ) -> Result<SessionId, Error> {
+        let live = lane.read(Record::live)??;
+        Self::free(&live, key, place.story.as_deref())?;
+        let prompt = MySessionPlan::prompt(key);
+        Mine::of(
+            self.run.state_dir,
+            self.run.sessions,
+            self.run.programs,
+            folder,
+            &prompt,
+        )
+        .with_page(page)
+        .open_ticket(key, &place.repo)
+        .map_err(|why| Error::Refused(format!("Your session did not open: {why}")))
+    }
+
+    fn not_moved(key: &str, id: &SessionId, why: &Error) -> Error {
+        Error::Refused(if matches!(why, Error::Stale) {
+            MySessionPlan::claim_went(key, id.as_str())
+        } else {
+            MySessionPlan::not_moved(key, id.as_str(), &why.to_string())
+        })
     }
 }
 

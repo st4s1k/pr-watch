@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### "Start in my session" that cannot open its terminal leaves the ticket as it was
+
+- **Fixed** When "Start in my session" cannot open your terminal, the ticket keeps its step, its plan and its PR's fix. Before, a ticket at Plan ready or Waits went back to Plan, and PR Watch planned it again with a new session. The ticket now moves to Not yours once your session is open.
+- **Fixed** "Start in my session" looks for PR Watch's own session once more, right before your terminal opens. If one started in between, your terminal stays closed and the row says so.
+
 ### A background session can no longer run a hidden command through printf
 
 - **Fixed** In zsh, a background session could run a hidden command through the number formats of `printf`, such as `%d`. PR Watch now refuses such a line. Text formats and plain numbers still pass.

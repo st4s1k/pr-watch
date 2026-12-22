@@ -58,11 +58,9 @@ fn kept_repo_requires_known_setting() {
 }
 
 #[test]
-fn prompt_refusal_and_release_follow_flags() {
+fn prompt_and_repo_refusal_name_the_ticket() {
     assert!(MySessionPlan::missing_repo_refusal("PRJ-1").contains("cannot tell which repo"));
     assert_eq!(MySessionPlan::prompt("PRJ-1"), "let's work on PRJ-1");
-    assert!(MySessionPlan::should_release_claim(true));
-    assert!(!MySessionPlan::should_release_claim(false));
 }
 
 #[test]

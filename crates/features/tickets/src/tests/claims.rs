@@ -516,6 +516,31 @@ fn claim_that_cannot_read_the_kept_tickets_keeps_nothing() {
     let _ = std::fs::remove_dir_all(path);
 }
 
+#[test]
+fn claim_whose_move_fails_keeps_no_claim() {
+    let (path, dir, mut conn, reg) = story_with_fixing_pr("refused-move", "fixing");
+    let before = Ticket::of(&conn, "PRJ-3").kept_state().map(String::from);
+    prw_pr::autofix::FixOwner::set_taken(&conn, "orders#167", 1_000_000).unwrap();
+    TestDb::refuse_deletes_of(&dir.db(), "serve", "%orders#167", "disk says no").unwrap();
+
+    let claimed = with_claims(&dir, 0, 0, |claims| {
+        claims.claim(&reg, &mut conn, "PRJ-1", Holder::Terminal, 1_000_010)
+    });
+
+    let why = claimed.unwrap_err().to_string();
+    assert!(why.contains("disk says no"), "{why}");
+    assert_claim_of_the_story(
+        &conn,
+        &ClaimOf {
+            held: false,
+            step: before.as_deref(),
+            pr: "fixing",
+        },
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
 const T0: i64 = 1_762_074_000;
 
 fn ticket_of_a_running_session(name: &str) -> (PathBuf, StateDir, Db, Registry) {

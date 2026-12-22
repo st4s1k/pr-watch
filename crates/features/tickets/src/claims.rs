@@ -179,52 +179,81 @@ impl Claims<'_> {
         holder: Holder,
         now: i64,
     ) -> Result<String, Error> {
-        let TicketRun {
-            state_dir,
-            sessions,
-            programs,
-            ..
-        } = *self.run;
-        let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
-        if let Some(before) = lane.read(|conn| claimed::Claims(conn).kept(&ticket))? {
+        let claiming = self.claiming(reg, key, holder, now)?;
+        if let Some(before) = lane.read(|conn| claimed::Claims(conn).kept(&claiming.ticket))? {
             return Ok(ClaimMessage::already_claimed(
                 key,
                 before.name(),
                 &before.at,
             ));
         }
-        let claim = Claim {
-            holder,
-            at: clock::stamp(now),
-        };
-        let (state, shared, own) = (state_dir.clone(), Arc::clone(reg), key.to_string());
-        let closing =
-            lane.write(move |conn| Self::keep_claim(conn, &shared, &state, &own, &claim, now))??;
-        let end = prw_sessions::end::End::of(state_dir, sessions, programs);
-        for session in &closing {
-            end.close_in(lane, session).or_log("close ticket session");
-        }
+        let closing = lane.write(move |conn| claiming.note_and_move(conn))??;
+        self.close_in(lane, &closing);
         Ok(ClaimMessage::claimed_ok(key))
     }
 
-    fn keep_claim(
-        conn: &mut Db,
-        reg: &Registry,
-        state_dir: &StateDir,
+    pub(crate) fn note_in(
+        &self,
+        lane: &impl Lane,
+        reg: &Arc<Registry>,
         key: &str,
-        claim: &Claim,
+        holder: Holder,
         now: i64,
-    ) -> Result<Vec<Record>, Error> {
-        let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
-        if claimed::Claims(conn).kept(&ticket).is_some() {
-            return Err(Error::Stale);
+    ) -> Result<Option<Claiming>, Error> {
+        let claiming = self.claiming(reg, key, holder, now)?;
+        let before = lane.read(|conn| claimed::Claims(conn).note(&claiming.ticket))??;
+        if before.is_some() {
+            return Ok(None);
         }
-        let live = Record::live(conn)?;
-        let kept = Read::kept_checked(conn)?;
-        let rows = read::all(&kept);
-        let reached = ReachPlan::reach(&reach_rows(&rows), key);
-        let prs = TicketPrs::read_checked_on(conn, &PictureShelf::new())?;
-        let mut ctx = Ctx {
+        let noting = claiming.clone();
+        lane.write(move |conn| noting.note(conn).map(|_| ()))??;
+        Ok(Some(claiming))
+    }
+
+    pub(crate) fn move_noted_in(&self, lane: &impl Lane, claiming: Claiming) -> Result<(), Error> {
+        let closing = lane.write(move |conn| claiming.move_noted(conn))??;
+        self.close_in(lane, &closing);
+        Ok(())
+    }
+
+    pub(crate) fn drop_note_in(lane: &impl Lane, claiming: Claiming) -> Result<(), Error> {
+        lane.write(move |conn| claiming.drop_note(conn))?
+    }
+
+    fn claiming(
+        &self,
+        reg: &Arc<Registry>,
+        key: &str,
+        holder: Holder,
+        now: i64,
+    ) -> Result<Claiming, Error> {
+        Ok(Claiming {
+            state_dir: self.run.state_dir.clone(),
+            reg: Arc::clone(reg),
+            ticket: key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?,
+            claim: Claim {
+                holder,
+                at: clock::stamp(now),
+            },
+            now,
+        })
+    }
+
+    fn close_in(&self, lane: &impl Lane, closing: &[Record]) {
+        let TicketRun {
+            state_dir,
+            sessions,
+            programs,
+            ..
+        } = *self.run;
+        let end = prw_sessions::end::End::of(state_dir, sessions, programs);
+        for session in closing {
+            end.close_in(lane, session).or_log("close ticket session");
+        }
+    }
+
+    fn ctx<'a>(conn: &'a mut Db, reg: &'a Registry, state_dir: &'a StateDir, now: i64) -> Ctx<'a> {
+        Ctx {
             conn,
             reg,
             state_dir,
@@ -233,41 +262,7 @@ impl Claims<'_> {
             auto_work: prw_store::check::AutoWork::default(),
             auto_branch: prw_store::check::AutoBranch::default(),
             pictures: PictureShelf::new(),
-        };
-        let cards = reached
-            .iter()
-            .flat_map(|one| prs.of(one))
-            .filter(|pr| pr.open())
-            .map(|pr| Ok((pr, PullRequest::read(&ctx, &pr.key())?)))
-            .collect::<Result<Vec<_>, Error>>()?;
-        keep::Keep::on(ctx.conn).note_put(claimed::NOTE, key, &claim.note().to_string())?;
-        for one in &reached {
-            autofix::FixOwner::clear_taken(ctx.conn, one)?;
         }
-        let steps = Ticket::with_steps(ctx.conn, &rows);
-        let why = ClaimMessage::claim_why(key, claim.own());
-        let mut closing = Vec::new();
-        let at_work = reached
-            .iter()
-            .filter_map(|one| steps.get(one))
-            .filter(|ticket| ticket.takes(reg, StepEvent::Claimed, BY));
-        for ticket in at_work {
-            if let Ok(Moved::Moved { .. }) =
-                ticket.advance(ctx.conn, reg, StepEvent::Claimed, &why, BY, now)
-            {
-                closing.extend(Ticket::sessions_in(&live, ticket.key()));
-            }
-        }
-        for (pr, card) in &cards {
-            autofix::FixOwner::clear_taken(ctx.conn, &pr.key())?;
-            closing.extend(pr.leave_fixing(
-                &mut ctx,
-                card.as_ref(),
-                &live,
-                &ClaimMessage::claimed_why(key),
-            ));
-        }
-        Ok(closing)
     }
 
     pub fn unclaim(
@@ -316,6 +311,140 @@ impl Claims<'_> {
             take,
         }
         .key_in(lane, key)
+    }
+}
+
+struct ReachedPr {
+    pr: Pr,
+    card: Option<PullRequest>,
+}
+
+struct Reached {
+    live: Vec<Record>,
+    kept: Arc<Value>,
+    keys: Vec<String>,
+    prs: Vec<ReachedPr>,
+}
+
+#[derive(Clone)]
+pub(crate) struct Claiming {
+    state_dir: StateDir,
+    reg: Arc<Registry>,
+    ticket: TicketKey,
+    claim: Claim,
+    now: i64,
+}
+
+impl Claiming {
+    fn in_one_write<T>(
+        conn: &mut Db,
+        work: impl FnOnce(&mut Db) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        Db::write_step_in(conn, |conn| conn, work)
+    }
+
+    fn note_and_move(&self, conn: &mut Db) -> Result<Vec<Record>, Error> {
+        Self::in_one_write(conn, |conn| {
+            let reached = self.note(conn)?;
+            self.move_reached(conn, &reached)
+        })
+    }
+
+    fn note(&self, conn: &mut Db) -> Result<Reached, Error> {
+        Self::in_one_write(conn, |conn| {
+            if claimed::Claims(conn).kept(&self.ticket).is_some() {
+                return Err(Error::Stale);
+            }
+            let reached = self.reached(conn)?;
+            keep::Keep::on(conn).note_put(
+                claimed::NOTE,
+                self.ticket.as_str(),
+                &self.claim.note().to_string(),
+            )?;
+            Ok(reached)
+        })
+    }
+
+    fn move_noted(&self, conn: &mut Db) -> Result<Vec<Record>, Error> {
+        Self::in_one_write(conn, |conn| {
+            if !self.is_noted(conn)? {
+                return Err(Error::Stale);
+            }
+            let reached = self.reached(conn)?;
+            self.move_reached(conn, &reached)
+        })
+    }
+
+    fn drop_note(&self, conn: &mut Db) -> Result<(), Error> {
+        Self::in_one_write(conn, |conn| {
+            if self.is_noted(conn)? {
+                keep::Keep::on(conn).note_del(claimed::NOTE, self.ticket.as_str())?;
+            }
+            Ok(())
+        })
+    }
+
+    fn is_noted(&self, conn: &Db) -> Result<bool, Error> {
+        let note = claimed::Claims(conn).note(&self.ticket)?;
+        Ok(note.and_then(|note| note.claim).as_ref() == Some(&self.claim))
+    }
+
+    fn reached(&self, conn: &mut Db) -> Result<Reached, Error> {
+        let live = Record::live(conn)?;
+        let kept = Read::kept_checked(conn)?;
+        let keys = ReachPlan::reach(&reach_rows(&read::all(&kept)), self.ticket.as_str());
+        let prs = TicketPrs::read_checked_on(conn, &PictureShelf::new())?;
+        let ctx = Claims::ctx(conn, &self.reg, &self.state_dir, self.now);
+        let prs = keys
+            .iter()
+            .flat_map(|one| prs.of(one))
+            .filter(|pr| pr.open())
+            .map(|pr| {
+                Ok(ReachedPr {
+                    pr: pr.clone(),
+                    card: PullRequest::read(&ctx, &pr.key())?,
+                })
+            })
+            .collect::<Result<Vec<_>, Error>>()?;
+        Ok(Reached {
+            live,
+            kept,
+            keys,
+            prs,
+        })
+    }
+
+    fn move_reached(&self, conn: &mut Db, reached: &Reached) -> Result<Vec<Record>, Error> {
+        let (reg, key) = (&*self.reg, self.ticket.as_str());
+        for one in &reached.keys {
+            autofix::FixOwner::clear_taken(conn, one)?;
+        }
+        let steps = Ticket::with_steps(conn, &read::all(&reached.kept));
+        let why = ClaimMessage::claim_why(key, self.claim.own());
+        let mut closing = Vec::new();
+        let at_work = reached
+            .keys
+            .iter()
+            .filter_map(|one| steps.get(one))
+            .filter(|ticket| ticket.takes(reg, StepEvent::Claimed, BY));
+        for ticket in at_work {
+            if let Ok(Moved::Moved { .. }) =
+                ticket.advance(conn, reg, StepEvent::Claimed, &why, BY, self.now)
+            {
+                closing.extend(Ticket::sessions_in(&reached.live, ticket.key()));
+            }
+        }
+        let mut ctx = Claims::ctx(conn, reg, &self.state_dir, self.now);
+        for ReachedPr { pr, card } in &reached.prs {
+            autofix::FixOwner::clear_taken(ctx.conn, &pr.key())?;
+            closing.extend(pr.leave_fixing(
+                &mut ctx,
+                card.as_ref(),
+                &reached.live,
+                &ClaimMessage::claimed_why(key),
+            ));
+        }
+        Ok(closing)
     }
 }
 
@@ -487,16 +616,7 @@ impl Handing {
                 autofix::FixOwner::clear_held_by(conn, &pr.key())?;
             }
         }
-        let mut ctx = Ctx {
-            conn,
-            reg,
-            state_dir,
-            now,
-            settings: prw_core::config::Settings::of(state_dir),
-            auto_work: prw_store::check::AutoWork::default(),
-            auto_branch: prw_store::check::AutoBranch::default(),
-            pictures: PictureShelf::new(),
-        };
+        let mut ctx = Claims::ctx(conn, reg, state_dir, now);
         for pr in &open_prs {
             pr.back_to_fixing(&mut ctx, &ClaimMessage::claimed_why(key));
         }

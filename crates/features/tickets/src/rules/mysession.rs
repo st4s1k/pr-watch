@@ -68,8 +68,14 @@ impl MySessionPlan {
         format!("let's work on {key}")
     }
 
-    pub fn should_release_claim(made: bool) -> bool {
-        made
+    pub fn not_moved(key: &str, id: &str, why: &str) -> String {
+        format!(
+            "{key}: your session {id} is open and your claim stays, but the ticket did not move to Not yours: {why}. Claim on its row hands it back to PR Watch"
+        )
+    }
+
+    pub fn claim_went(key: &str, id: &str) -> String {
+        format!("{key}: your session {id} is open, but its claim went while it opened")
     }
 }
 

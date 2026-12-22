@@ -281,7 +281,7 @@ impl Ctx<'_> {
     }
 }
 
-fn mark_stage(stages: &mut [Stage], stuck: Option<(StageName, f64, f64)>, watchdog: &str) {
+pub fn mark_stage(stages: &mut [Stage], stuck: Option<(StageName, f64, f64)>, watchdog: &str) {
     let Some((name, ran, usual)) = stuck else {
         return;
     };
@@ -740,7 +740,3 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Flight {
         estimate,
     }
 }
-
-#[cfg(test)]
-#[path = "tests/flight.rs"]
-mod tests;

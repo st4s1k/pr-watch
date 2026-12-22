@@ -6,8 +6,6 @@ use super::quota;
 use super::quotabackfill::QuotaBackfill;
 use super::sessionlog::{MeasureDirs, SessionLog};
 use super::ship::ShipTimes;
-#[cfg(test)]
-use super::sources::Pool;
 use super::sources::{Step, Way};
 use super::usage;
 use super::Kept;
@@ -415,7 +413,7 @@ pub fn owned(tools: &Path) -> Costs {
     Arc::unwrap_or_clone(rec)
 }
 
-pub(super) fn save(tools: &Path, rec: &Costs) {
+pub fn save(tools: &Path, rec: &Costs) {
     super::kept::save(
         &file(tools),
         &serde_json::to_string(rec).unwrap_or_default(),
@@ -447,7 +445,7 @@ pub fn started_now(
     let _ = locked(tools, || started(tools, folder, title, answer, source, by));
 }
 
-pub(super) fn locked(tools: &Path, work: impl FnOnce()) -> Result<(), crate::error::Error> {
+pub fn locked(tools: &Path, work: impl FnOnce()) -> Result<(), crate::error::Error> {
     crate::cmds::files::with_lock(&DevHome::of(tools).join("state/item-costs.lock"), work)
 }
 
@@ -577,7 +575,7 @@ pub fn backfill_quota_now(kept: &mut Kept, tools: &Path, rec: &mut Arc<Costs>) {
     QuotaBackfill::backfill_quota_now(kept, tools, rec);
 }
 
-fn shipped(tools: &Path, id: &str) {
+pub fn shipped(tools: &Path, id: &str) {
     let mut kept = Kept::default();
     let mut rec = owned(tools);
     let Some(row) = rec.get(id) else {
@@ -660,7 +658,3 @@ pub(super) fn week_unit(kept: &mut Kept, tools: &Path) -> Option<f64> {
         .week_unit
         .filter(|u| *u != 0.0)
 }
-
-#[cfg(test)]
-#[path = "tests/itemcosts.rs"]
-mod tests;

@@ -1,4 +1,4 @@
-use super::{panes_by, panes_from_meta, Proc};
+use prw_dev::reader::procs::{panes_by, panes_from_meta, Proc};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 

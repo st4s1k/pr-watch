@@ -1,5 +1,5 @@
-use super::span;
-use crate::reader::Kept;
+use prw_dev::reader::buildspan::span;
+use prw_dev::reader::Kept;
 use std::path::Path;
 
 #[test]

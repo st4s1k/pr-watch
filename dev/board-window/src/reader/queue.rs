@@ -593,7 +593,7 @@ fn shipping_title(r: &Runner) -> Option<&str> {
         .map(|s| s.title.as_str())
 }
 
-fn excluded_for_lane<'a>(
+pub fn excluded_for_lane<'a>(
     name: &str,
     runners: &'a [(&'static str, Result<Runner, Error>)],
 ) -> Vec<&'a str> {
@@ -616,7 +616,7 @@ fn excluded_for_lane<'a>(
     extra.chain(primary).collect()
 }
 
-pub(crate) fn matches_in_flight(said: &str, item: &str) -> bool {
+pub fn matches_in_flight(said: &str, item: &str) -> bool {
     let clean = said
         .split(" (from its parked build ")
         .next()
@@ -650,7 +650,3 @@ fn next_part(title: &str, md: &str) -> String {
         &words,
     )
 }
-
-#[cfg(test)]
-#[path = "tests/queue.rs"]
-mod tests;

@@ -118,10 +118,6 @@ pub(crate) fn db_mark(path: &Path) -> DbMark {
     }
 }
 
-pub(crate) fn save(file: &Path, text: &str) -> bool {
+pub fn save(file: &Path, text: &str) -> bool {
     files::put_unique(file, text).is_ok()
 }
-
-#[cfg(test)]
-#[path = "tests/kept.rs"]
-mod tests;

@@ -111,7 +111,7 @@ impl Prices {
             .map_or(1.0, |(item, other)| item / other)
     }
 
-    pub(crate) fn round(x: f64, digits: i32) -> f64 {
+    pub fn round(x: f64, digits: i32) -> f64 {
         let p = 10f64.powi(digits);
         (x * p).round_ties_even() / p
     }

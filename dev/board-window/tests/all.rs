@@ -163,6 +163,7 @@ mod queueadd;
 mod queuedir;
 mod quota;
 mod quotes;
+mod reader;
 mod readkept;
 mod rebase;
 mod refactorfind;

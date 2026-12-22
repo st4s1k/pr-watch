@@ -183,7 +183,3 @@ pub fn live_note(state: &std::path::Path) -> String {
         l.chars().skip(12).collect::<String>().trim().to_string()
     })
 }
-
-#[cfg(test)]
-#[path = "tests/building.rs"]
-mod tests;

@@ -1,4 +1,4 @@
-use super::open_start;
+use prw_dev::reader::building::open_start;
 
 #[test]
 fn open_start_ends_when_item_enters_shipping() {

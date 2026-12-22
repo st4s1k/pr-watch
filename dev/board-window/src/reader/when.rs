@@ -66,7 +66,3 @@ impl When {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/when.rs"]
-mod tests;

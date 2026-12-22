@@ -1,4 +1,5 @@
-use super::*;
+use prw_dev::reader::gaterule::{Gate, Mode, KEYS, MODES};
+use serde_json::json;
 
 #[test]
 fn every_key_gate_set_writes_has_a_field_and_comes_back() {
@@ -34,10 +35,10 @@ fn a_file_with_no_points_reads_0() {
 #[test]
 fn the_gate_offers_only_three_modes() {
     assert_eq!(MODES, [Mode::Whole, Mode::Workdays, Mode::Calendar]);
-    let u = crate::reader::usage::Usage::default();
+    let u = prw_dev::reader::usage::Usage::default();
     let tz = jiff::tz::TimeZone::UTC;
     let keys = |mode| -> Vec<&str> {
-        crate::gatebox::specs(mode, &u, &tz)
+        prw_dev::gatebox::specs(mode, &u, &tz)
             .iter()
             .map(|s| s.key)
             .collect()
@@ -99,12 +100,12 @@ fn spend_now_holds_then_slopes_over_twelve_hours() {
         spend_until: "tools".into(),
         ..Gate::default()
     };
-    assert_eq!(crate::spend::spend_now(&g, end), 4.0);
+    assert_eq!(prw_dev::spend::spend_now(&g, end), 4.0);
     g.spend_end = Some(end);
-    assert_eq!(crate::spend::spend_now(&g, end), 4.0);
-    assert!((crate::spend::spend_now(&g, end + 6 * hour) - 2.0).abs() < 1e-9);
-    assert_eq!(crate::spend::spend_now(&g, end + 12 * hour), 0.0);
-    assert_eq!(crate::spend::spend_now(&g, end + 13 * hour), 0.0);
+    assert_eq!(prw_dev::spend::spend_now(&g, end), 4.0);
+    assert!((prw_dev::spend::spend_now(&g, end + 6 * hour) - 2.0).abs() < 1e-9);
+    assert_eq!(prw_dev::spend::spend_now(&g, end + 12 * hour), 0.0);
+    assert_eq!(prw_dev::spend::spend_now(&g, end + 13 * hour), 0.0);
 
     let timed = Gate {
         spend: 4.0,
@@ -112,9 +113,9 @@ fn spend_now_holds_then_slopes_over_twelve_hours() {
         spend_at: Some(end),
         ..Gate::default()
     };
-    assert_eq!(crate::spend::spend_now(&timed, end - hour), 4.0);
-    assert_eq!(crate::spend::spend_now(&timed, end), 4.0);
-    assert!((crate::spend::spend_now(&timed, end + 6 * hour) - 2.0).abs() < 1e-9);
-    assert_eq!(crate::spend::spend_now(&timed, end + 12 * hour), 0.0);
-    assert_eq!(crate::spend::spend_now(&timed, end + 13 * hour), 0.0);
+    assert_eq!(prw_dev::spend::spend_now(&timed, end - hour), 4.0);
+    assert_eq!(prw_dev::spend::spend_now(&timed, end), 4.0);
+    assert!((prw_dev::spend::spend_now(&timed, end + 6 * hour) - 2.0).abs() < 1e-9);
+    assert_eq!(prw_dev::spend::spend_now(&timed, end + 12 * hour), 0.0);
+    assert_eq!(prw_dev::spend::spend_now(&timed, end + 13 * hour), 0.0);
 }

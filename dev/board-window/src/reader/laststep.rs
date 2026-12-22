@@ -21,7 +21,7 @@ impl LastStep {
     }
 }
 
-fn said(line: &str) -> Option<(&str, String)> {
+pub fn said(line: &str) -> Option<(&str, String)> {
     let at = line.get(..5).filter(|t| {
         t.bytes().enumerate().all(|(i, c)| {
             if i == 2 {
@@ -66,7 +66,3 @@ pub(super) fn read(kept: &mut Kept, live: &Path) -> (String, String, Option<i64>
         changed.map(|d| d.as_secs().cast_signed()),
     )
 }
-
-#[cfg(test)]
-#[path = "tests/laststep.rs"]
-mod tests;

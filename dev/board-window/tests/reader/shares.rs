@@ -1,4 +1,4 @@
-use super::*;
+use prw_dev::reader::shares::*;
 
 #[test]
 fn three_lanes_a_job_and_the_rest_add_to_100() {

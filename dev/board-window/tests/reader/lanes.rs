@@ -1,10 +1,11 @@
-use super::{
-    in_release_suite, lock_wait_for, room_note, since_resume, split, stamp_at, stopped, watched,
+use prw_dev::reader::lanes::{
+    in_release_suite, is_start, lock_wait_for, room_note, since_resume, split, stamp_at,
+    start_item, stopped, watched,
 };
 
 #[test]
 fn stopped_ignores_stop_lines_before_restart_and_reports_silent_death() {
-    let mut kept = crate::reader::Kept::default();
+    let mut kept = prw_dev::reader::Kept::default();
     let lines = [
         "2026-12-09 21:02 stopping: could not park",
         "2026-12-09 21:02 started: refactor runner",
@@ -105,7 +106,6 @@ fn watched_gives_each_lane_its_lines_the_feature_runner_without_the_watchdogs_an
 
 #[test]
 fn a_start_line_has_start_right_after_its_stamp_and_lane_tag() {
-    use super::super::lanes::{is_start, start_item};
     for line in [
         "2026-11-26 00:01 start: X",
         "2026-11-26 01:09 [bugs] start: X",

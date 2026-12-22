@@ -49,13 +49,13 @@ pub(crate) fn text(line: &str) -> &str {
     line.get(17..).unwrap_or("")
 }
 
-pub(crate) fn stamp_at(line: &str) -> Option<Timestamp> {
+pub fn stamp_at(line: &str) -> Option<Timestamp> {
     let head = line.get(..16).filter(|_| stamped(line))?.replace(' ', "T");
     let at: jiff::civil::DateTime = head.parse().ok()?;
     Some(at.to_zoned(TimeZone::system()).ok()?.timestamp())
 }
 
-pub(crate) fn is_start(line: &str) -> bool {
+pub fn is_start(line: &str) -> bool {
     if !stamped(line) {
         return false;
     }
@@ -67,11 +67,7 @@ pub(crate) fn is_start(line: &str) -> bool {
     words.starts_with("start: ")
 }
 
-pub(crate) fn since_resume(
-    lines: &[String],
-    lane_is_queue: bool,
-    log: &[String],
-) -> Option<Timestamp> {
+pub fn since_resume(lines: &[String], lane_is_queue: bool, log: &[String]) -> Option<Timestamp> {
     let at = lines.iter().rposition(|l| is_start(l))?;
     let began = stamp_at(&lines[at])?;
     let top = log.iter().filter(|l| {
@@ -343,7 +339,7 @@ pub fn in_release_suite(lines: &[String]) -> bool {
         .is_some_and(|l| RELEASE_SUITE.is_match(text(l)))
 }
 
-pub(crate) fn room_note(lines: &[String]) -> Option<GatePause> {
+pub fn room_note(lines: &[String]) -> Option<GatePause> {
     static ROOM: LazyLock<&'static Regex> =
         LazyLock::new(|| lazy_regex::regex!(r"Room about ((?:\w+ )?\d\d:\d\d)"));
     let last = lines.iter().rev().find(|l| !l.trim().is_empty())?;
@@ -356,7 +352,3 @@ pub(crate) fn room_note(lines: &[String]) -> Option<GatePause> {
         next_look: String::new(),
     })
 }
-
-#[cfg(test)]
-#[path = "tests/lanes.rs"]
-mod tests;

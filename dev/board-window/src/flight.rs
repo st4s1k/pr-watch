@@ -248,11 +248,7 @@ impl FlightPart {
         Self::this_build_line(f.units, f.usual, unit)
     }
 
-    pub(crate) fn this_build_line(
-        units: Option<f64>,
-        usual: Option<f64>,
-        unit: Option<f64>,
-    ) -> String {
+    pub fn this_build_line(units: Option<f64>, usual: Option<f64>, unit: Option<f64>) -> String {
         match (units, usual) {
             (None, None) => Self::share(None, unit),
             (units, usual) => format!(

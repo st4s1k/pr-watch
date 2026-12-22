@@ -420,7 +420,7 @@ fn handover_sessions(
         .collect()
 }
 
-fn cloud_sessions(
+pub fn cloud_sessions(
     kept: &mut Kept,
     dirs: &Dirs,
     models: &[ModelRow],
@@ -594,7 +594,3 @@ fn review_on(review: &Value, models: &[ModelRow]) -> Option<(String, String)> {
         )
     })
 }
-
-#[cfg(test)]
-#[path = "tests/sessions.rs"]
-mod tests;

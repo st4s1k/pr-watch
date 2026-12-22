@@ -37,7 +37,7 @@ pub mod items;
 pub mod jobclock;
 pub mod jobrows;
 pub mod jobs;
-mod kept;
+pub mod kept;
 pub mod landed;
 pub mod lanes;
 pub mod laststep;

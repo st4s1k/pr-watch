@@ -57,7 +57,7 @@ impl Ship {
                 || self.release != StageState::Done)
     }
 
-    pub(crate) fn begun(commit: String, title: String, check: StageState) -> Ship {
+    pub fn begun(commit: String, title: String, check: StageState) -> Ship {
         let waits = StageState::Waits;
         Ship {
             commit,
@@ -383,7 +383,3 @@ pub fn read(
     ship.parked = has(&PARKED);
     Ok(Some(ship))
 }
-
-#[cfg(test)]
-#[path = "tests/shipping.rs"]
-mod tests;

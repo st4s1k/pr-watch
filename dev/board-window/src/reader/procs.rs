@@ -384,7 +384,3 @@ pub fn parse_lsof_cwds(text: &str) -> BTreeMap<String, String> {
     }
     found
 }
-
-#[cfg(test)]
-#[path = "tests/procs.rs"]
-mod tests;

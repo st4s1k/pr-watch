@@ -1,4 +1,6 @@
-use super::{mark_stage, Stage, StageName, StageState};
+use prw_dev::reader::flight::mark_stage;
+use prw_dev::reader::shipping::StageState;
+use prw_dev::reader::stages::{Stage, StageName};
 
 #[test]
 fn mark_does_not_turn_waits_stage_running_while_earlier_stage_runs() {

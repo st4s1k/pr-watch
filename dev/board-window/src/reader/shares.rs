@@ -445,7 +445,3 @@ pub fn read_agy(
         Ok(None)
     }
 }
-
-#[cfg(test)]
-#[path = "tests/shares.rs"]
-mod tests;

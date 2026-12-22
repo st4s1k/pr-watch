@@ -212,7 +212,7 @@ impl SessionLog {
             .to_string()
     }
 
-    pub(super) fn began_of(name: &str) -> Option<Timestamp> {
+    pub fn began_of(name: &str) -> Option<Timestamp> {
         let c = STAMP.captures(name)?;
         let n = |i: usize| {
             c.get(i)

@@ -1,5 +1,5 @@
-use super::super::priorityneeds::lifted_of;
-use super::*;
+use prw_dev::reader::parts::*;
+use prw_dev::reader::priorityneeds::lifted_of;
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -225,7 +225,7 @@ fn two_built_notes_on_one_line_each_keep_their_words() {
 
 #[test]
 fn the_names_come_only_from_the_built_in_line() {
-    let md = include_str!("../../../fixtures/parts-list-2026-11-26.md");
+    let md = include_str!("../../fixtures/parts-list-2026-11-26.md");
     let words: Vec<String> = lines_of(md).into_iter().map(|l| l.words).collect();
     assert_eq!(words, ["the cleanup", "the check"]);
     let words: Vec<String> = lines_of("Built in 3 parts: (1) a; (2) b; (3) c.\nThen; (4) d.\n")

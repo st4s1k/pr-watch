@@ -22,7 +22,3 @@ impl FollowLine {
         Some([x0, y0])
     }
 }
-
-#[cfg(test)]
-#[path = "tests/followline.rs"]
-mod tests;

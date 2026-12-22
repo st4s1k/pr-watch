@@ -446,7 +446,7 @@ fn list_of(md: &str) -> Option<String> {
     Some(list.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
-fn titles_of(md: &str) -> Vec<String> {
+pub fn titles_of(md: &str) -> Vec<String> {
     let Some(after) = list_of(md) else {
         return vec![];
     };
@@ -584,7 +584,3 @@ pub fn lines_of(md: &str) -> Vec<PartLine> {
         })
         .collect()
 }
-
-#[cfg(test)]
-#[path = "tests/parts.rs"]
-mod tests;

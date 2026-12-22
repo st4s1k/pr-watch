@@ -64,7 +64,3 @@ fn own_ready(
     let subject = subject_of(kept, repo, commit, "git log of the built commit").unwrap_or_default();
     (super::shipping::title(&subject) == title).then_some(last)
 }
-
-#[cfg(test)]
-#[path = "tests/buildspan.rs"]
-mod tests;

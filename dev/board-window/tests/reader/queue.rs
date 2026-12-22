@@ -1,4 +1,8 @@
-use super::*;
+use prw_dev::reader::partsrow::PartsRow;
+use prw_dev::reader::queue::{excluded_for_lane, matches_in_flight, QueueRow};
+use prw_dev::reader::runner::{Runner, State};
+use prw_dev::reader::shipping::{Ship, StageState};
+use prw_dev::Error;
 
 fn row(id: &str, after: &[&str]) -> QueueRow {
     QueueRow {
@@ -74,8 +78,6 @@ fn a_row_whose_picture_is_missing_says_it_needs_one() {
 
 #[test]
 fn shipping_workers_are_excluded_from_queue_and_waiting_count() {
-    use super::super::runner::State;
-    use super::super::shipping::Ship;
     let shipping = |title: &str| Runner {
         running: true,
         state: State::Shipping,

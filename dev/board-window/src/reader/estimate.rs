@@ -601,7 +601,3 @@ impl Estimate {
         Some((real - est) / est * 100.0)
     }
 }
-
-#[cfg(test)]
-#[path = "tests/estimate.rs"]
-mod tests;

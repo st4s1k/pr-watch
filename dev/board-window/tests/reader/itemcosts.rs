@@ -1,7 +1,16 @@
-use super::*;
-use crate::reader::buildcosts::Built;
-use crate::reader::items::Item;
+use jiff::Timestamp;
+use prw_dev::cmds::devhome::DevHome;
+use prw_dev::reader::buildcosts::Built;
+use prw_dev::reader::estimate::{CostUnit, Estimate};
+use prw_dev::reader::itemcosts::{self, *};
+use prw_dev::reader::items::Item;
+use prw_dev::reader::prices::Prices;
+use prw_dev::reader::quota;
+use prw_dev::reader::sessionlog::SessionLog;
+use prw_dev::reader::sources::{Pool, Step, Way};
+use prw_dev::reader::Kept;
 use serde_json::json;
+use std::sync::Arc;
 
 fn at(text: &str) -> Timestamp {
     text.parse().unwrap()
@@ -587,7 +596,7 @@ fn in_flight_text_for_l_reads_usually_about_the_real_median_in_week_pct() {
         ("d".into(), shipped("L", "feature", 4, Some(4.2), 0.1)),
     ]);
     let usual = estimate(&rec, &[], Step::Subscription, "L", "bug", ("", ""));
-    let text = crate::flight::FlightPart::this_build_line(Some(0.1), usual, Some(1.0));
+    let text = prw_dev::flight::FlightPart::this_build_line(Some(0.1), usual, Some(1.0));
     assert_eq!(text, "about 0.1 %, usually about 3.9 %");
 }
 
@@ -705,8 +714,8 @@ fn start_on_and_shipped_recover_empty_source_from_session_logs() {
     ]);
     save(&tools, &seeded);
 
-    super::shipped(&tools, "agy-empty");
-    super::shipped(&tools, "no-logs");
+    itemcosts::shipped(&tools, "agy-empty");
+    itemcosts::shipped(&tools, "no-logs");
 
     let mut rec = read(&mut Kept::default(), &tools);
     assert_eq!(rec["agy-empty"].source, agy.word());
@@ -892,7 +901,7 @@ fn three_small_agy_builds_across_one_percent_boundary_get_proportional_quota_pct
     std::fs::create_dir_all(&sessions).unwrap();
 
     let agy = Step::Agy(Pool::Gemini, Way::Subscription);
-    let weight = super::super::transcripts::AGY_WEIGHT;
+    let weight = prw_dev::reader::transcripts::AGY_WEIGHT;
     let builds = [
         ("b1", "20261210-100100-build.txt", 0.2, 60),
         ("b2", "20261210-100300-build.txt", 0.3, 60),

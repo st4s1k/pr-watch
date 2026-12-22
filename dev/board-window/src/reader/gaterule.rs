@@ -258,7 +258,3 @@ pub const KEYS: [&str; 11] = [
     "spend_at",
     "spend_end",
 ];
-
-#[cfg(test)]
-#[path = "tests/gaterule.rs"]
-mod tests;

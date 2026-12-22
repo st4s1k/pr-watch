@@ -38,7 +38,7 @@ struct Queued<'a> {
     place: Option<usize>,
     order: Option<usize>,
     waits: bool,
-    waited_since: Option<i64>,
+    goes_ahead_since: Option<i64>,
     blocker: Option<Value>,
 }
 
@@ -65,7 +65,7 @@ impl View {
             place,
             order,
             waits,
-            waited_since,
+            goes_ahead_since,
             blocker,
         } = card;
         let (winner, all) = Hold::card(held);
@@ -94,9 +94,7 @@ impl View {
         if entry.retry {
             fields.insert("retried".into(), json!(true));
         }
-        if let Some(since) =
-            waited_since.filter(|_| entry.asked.is_none() && entry.placed.is_none() && !entry.retry)
-        {
+        if let Some(since) = goes_ahead_since {
             fields.insert("waitingSince".into(), json!(clock::stamp(since)));
         }
         if let Some(until) = held
@@ -209,7 +207,7 @@ impl View {
                 place,
                 order: ordered.then_some(index),
                 waits,
-                waited_since: entry.waited_since(&rules, ctx.now),
+                goes_ahead_since: entry.goes_ahead_since(&rules, ctx.now),
                 blocker: None,
             });
             drafts.push(QueuedDraft {

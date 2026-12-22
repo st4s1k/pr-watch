@@ -121,7 +121,10 @@ impl Entry {
         background || self.asked.is_some()
     }
 
-    pub(crate) fn waited_since(&self, rules: &Rules, now: i64) -> Option<i64> {
+    pub(crate) fn goes_ahead_since(&self, rules: &Rules, now: i64) -> Option<i64> {
+        if self.asked.is_some() || self.placed.is_some() || self.short || self.retry {
+            return None;
+        }
         if rules.max_wait == 0 || Day::hours_begin(rules.hours, now).is_some() {
             return None;
         }
@@ -168,12 +171,12 @@ impl Entry {
                 0
             } else if entry.placed.is_some() {
                 1
+            } else if entry.goes_ahead_since(rules, now).is_some() {
+                2
             } else if entry.short {
                 5
             } else if entry.retry {
                 4
-            } else if entry.waited_since(rules, now).is_some() {
-                2
             } else {
                 3
             }

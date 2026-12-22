@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A queued short pass no longer says "goes first" while it starts last
+
+- **Fixed** A short pass looks at a conflict, a failing check or an edited description, and starts after the full reviews. When it had waited 15 minutes, its card still said "waited 18 min, goes first". Now only a review that the wait really puts ahead says so. The order is the same as before.
+
 ### One damaged entry of another ticket's session no longer keeps a PR's session from hearing that its PR is ready
 
 - **Fixed** When a draft PR becomes ready, PR Watch tells the session on its ticket, and wakes one that ended. One entry it could not read, of any ticket and however old, stopped that for every PR with a ticket. Now only a damaged entry of the PR's own ticket does, and the error names it.

@@ -57,7 +57,8 @@ counts as its busy worker, and the queued row says which session it waits for.
 - **Review now** and **Go first** first, in the order you pressed them.
 - Then a PR that waited `auto_review.max_wait` (15 min) goes ahead of smaller ones, oldest first; its card says
   *"waited 18 min, goes first"*.
-- Then smallest first. A retry after its time limit goes last.
+- Then smallest first, then a retry after its time limit.
+- Short passes (a conflict, a failing check, an edited description) go after the full reviews, however long they waited.
 - Each queue in its own order: a private review never waits for someone else's PR, nor the other way round. A
   card says its place in its own queue: *"Queued · 2nd · 2 workers, both busy"*.
 

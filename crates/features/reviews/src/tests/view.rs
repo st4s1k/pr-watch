@@ -286,6 +286,15 @@ fn in_line(w: &mut crate::sessionworld::World, key: &str, entry: &Entry) {
     entry.put(&mut w.conn, key).unwrap();
 }
 
+fn queued_card(w: &mut crate::sessionworld::World, key: &str) -> Value {
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        View::write(ctx, state_dir, &Close::of(state_dir, sessions, programs))
+    })
+    .unwrap();
+    let card = keep::Keep::on(&w.conn).note_get(CARD, key).unwrap();
+    serde_json::from_str::<Value>(&card.unwrap()).unwrap()["queued"].clone()
+}
+
 #[test]
 fn a_pr_of_the_evening_before_says_it_waited_since_the_hours_started() {
     use crate::sessionworld::{World, KEY, NOW};
@@ -305,18 +314,62 @@ fn a_pr_of_the_evening_before_says_it_waited_since_the_hours_started() {
     };
     in_line(&mut w, KEY, &evening_before);
 
-    w.ctx(|state_dir, sessions, programs, ctx| {
-        View::write(ctx, state_dir, &Close::of(state_dir, sessions, programs))
-    })
-    .unwrap();
-
-    let card = keep::Keep::on(&w.conn).note_get(CARD, KEY).unwrap();
-    let card = serde_json::from_str::<Value>(&card.unwrap()).unwrap();
+    let queued = queued_card(&mut w, KEY);
     assert_eq!(
-        card["queued"]["waitingSince"],
+        queued["waitingSince"],
         clock::stamp(hours_start),
-        "{card}"
+        "{queued}"
     );
+}
+
+#[test]
+fn a_late_pass_says_since_when_it_waits_only_when_the_wait_puts_it_ahead() {
+    use crate::sessionworld::{World, KEY, NOW};
+    const SMALL: &str = "orders#302";
+    let since = NOW - 20 * 60;
+    let late = Entry {
+        at: since,
+        lines: 900,
+        ..Entry::default()
+    };
+    let small = Entry {
+        at: NOW,
+        lines: 1,
+        ..Entry::default()
+    };
+    let asked = Entry {
+        asked: Some(1),
+        ..late.clone()
+    };
+    let placed = Entry {
+        placed: Some(1),
+        ..late.clone()
+    };
+    let retry = Entry {
+        retry: true,
+        ..late.clone()
+    };
+    let short = Entry {
+        short: true,
+        ..late.clone()
+    };
+    let waited = json!(clock::stamp(since));
+    for (name, entry, place, waiting_since) in [
+        ("full", late, 1, waited),
+        ("asked", asked, 1, Value::Null),
+        ("placed", placed, 1, Value::Null),
+        ("retry", retry, 2, Value::Null),
+        ("short", short, 2, Value::Null),
+    ] {
+        let mut w = World::new(&format!("view-late-{name}"));
+        w.watched();
+        in_line(&mut w, KEY, &entry);
+        in_line(&mut w, SMALL, &small);
+
+        let queued = queued_card(&mut w, KEY);
+        assert_eq!(queued["place"], place, "{name}: {queued}");
+        assert_eq!(queued["waitingSince"], waiting_since, "{name}: {queued}");
+    }
 }
 
 #[test]

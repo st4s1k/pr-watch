@@ -59,7 +59,7 @@ fn the_wait_for_the_author_is_no_wait_for_a_worker() {
     };
     let quiet_ended = at("2026-11-02T10:10:00Z");
     assert_eq!(entry.quiet_until(300), Some(quiet_ended));
-    let since = |now| entry.waited_since(&rules(None), at(now));
+    let since = |now| entry.goes_ahead_since(&rules(None), at(now));
     assert_eq!(since("2026-11-02T10:20:00Z"), None);
     assert_eq!(since("2026-11-02T10:25:00Z"), Some(quiet_ended));
 }
@@ -70,13 +70,13 @@ fn with_no_hours_the_wait_counts_from_the_first_time_in_line_and_never_with_the_
         at: 1000,
         ..Entry::default()
     };
-    assert_eq!(entry.waited_since(&rules(None), 1899), None);
-    assert_eq!(entry.waited_since(&rules(None), 1900), Some(1000));
+    assert_eq!(entry.goes_ahead_since(&rules(None), 1899), None);
+    assert_eq!(entry.goes_ahead_since(&rules(None), 1900), Some(1000));
     let off = Rules {
         max_wait: 0,
         ..rules(None)
     };
-    assert_eq!(entry.waited_since(&off, 100_000), None);
+    assert_eq!(entry.goes_ahead_since(&off, 100_000), None);
 }
 
 #[test]
@@ -85,7 +85,7 @@ fn outside_the_hours_no_pr_has_waited_long() {
         at: at("2026-11-02T18:00:00Z"),
         ..Entry::default()
     };
-    let since = |now| entry.waited_since(&rules(DAYTIME), at(now));
+    let since = |now| entry.goes_ahead_since(&rules(DAYTIME), at(now));
     assert_eq!(since("2026-11-02T18:59:00Z"), Some(entry.at));
     assert_eq!(since("2026-11-02T19:00:00Z"), None);
     assert_eq!(since("2026-11-03T07:59:00Z"), None);

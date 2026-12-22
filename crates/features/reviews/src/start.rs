@@ -519,7 +519,7 @@ impl<'a> Start<'a> {
         } else {
             (None, None)
         };
-        let words = lane.read(|ctx| {
+        let read = lane.read(|ctx| {
             Self::input_words(
                 ctx,
                 key,
@@ -533,7 +533,14 @@ impl<'a> Start<'a> {
                     pass_info: pass_info.as_deref(),
                 },
             )
-        })??;
+        });
+        let words = match read.map_err(Error::from).flatten() {
+            Ok(words) => words,
+            Err(why) => {
+                self.undo_pre_lock_in(lane, &pr_key, pre_locked.as_ref(), picture.head_str());
+                return Err(why);
+            }
+        };
         self.finish_start_in(
             lane,
             &StartTarget {
@@ -607,9 +614,7 @@ impl<'a> Start<'a> {
             }
             Ok(Started::Has(id)) => {
                 if let Some((repo_cfg, session_id)) = &pre_locked {
-                    if session_id != id.as_str() {
-                        self.cancel_pre_lock_in(lane, repo_cfg, pr_key, session_id);
-                    }
+                    self.cancel_pre_lock_in(lane, repo_cfg, pr_key, session_id);
                 }
                 prw_core::log::action(&format!(
                     "{key}: the review did not start: {id} holds {key}"
@@ -617,10 +622,7 @@ impl<'a> Start<'a> {
                 Ok(None)
             }
             Err(why) => {
-                if let Some((repo_cfg, session_id)) = &pre_locked {
-                    self.cancel_pre_lock_in(lane, repo_cfg, pr_key, session_id);
-                    Self::note_unstarted_in(lane, &key, picture.head_str());
-                }
+                self.undo_pre_lock_in(lane, pr_key, pre_locked.as_ref(), picture.head_str());
                 Err(why)
             }
         }
@@ -662,15 +664,7 @@ impl<'a> Start<'a> {
         )
         .reap_in(&OfCtx(lane))
         .map_err(refused)?;
-        let holding = lane.read(|ctx| {
-            Record::holding(
-                ctx.conn,
-                &key,
-                &prw_sessions::SessionKey::Empty,
-                Kind::Review,
-            )
-            .map_err(refused)
-        })??;
+        let holding = lane.read(|ctx| Close::holding(ctx, &key))??;
         for older in holding {
             if !self.close().replace_in(lane, &key, older.id.as_str())? {
                 prw_core::log::action(&format!(
@@ -822,14 +816,47 @@ impl<'a> Start<'a> {
         Ok(())
     }
 
-    fn cancel_pre_lock_in(&self, lane: &impl CtxLane, repo: &Repo, pr: &PrKey, session: &str) {
-        let Some(host) = self.parts.host else {
+    fn undo_pre_lock_in(
+        &self,
+        lane: &impl CtxLane,
+        pr: &PrKey,
+        pre_locked: Option<&(Repo, String)>,
+        head: &str,
+    ) {
+        let Some((repo, session)) = pre_locked else {
             return;
         };
+        if self.cancel_pre_lock_in(lane, repo, pr, session) {
+            Self::note_unstarted_in(lane, &pr.to_string(), head);
+        }
+    }
+
+    fn cancel_pre_lock_in(
+        &self,
+        lane: &impl CtxLane,
+        repo: &Repo,
+        pr: &PrKey,
+        session: &str,
+    ) -> bool {
+        let Some(host) = self.parts.host else {
+            return false;
+        };
+        let key = pr.to_string();
+        match lane.read(|ctx| Close::holding(ctx, &key)).flatten() {
+            Ok(holding) if holding.iter().any(|held| held.id.as_str() == session) => return false,
+            Ok(_) => {}
+            Err(why) => {
+                log::action(&format!(
+                    "{key}: the pre-start lock stays: its sessions could not be read: {why}"
+                ));
+                return false;
+            }
+        }
         let close = self.close();
         self.parts
             .session_words(host, &close)
             .cancel_start_in(lane, repo, pr, session);
+        true
     }
 
     fn waits_for_network(&self, ctx: &Ctx, key: &str) -> bool {

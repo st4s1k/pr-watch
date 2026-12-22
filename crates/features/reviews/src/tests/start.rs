@@ -1640,12 +1640,33 @@ mod parts {
         assert!(!starts(&mut w, &posting_and_dismissing("a000301", 1)));
     }
 
-    fn begin_losing_to(w: &mut World, holder: &str) -> usize {
+    fn runs_beside(conn: &mut prw_store::store::Db, holder: &str) {
+        let sid: prw_types::SessionId = holder.parse().unwrap();
+        let running = Record {
+            kind: Kind::Review,
+            pr: KEY.into(),
+            host: Some(sid.clone()),
+            since: prw_types::clock::now(),
+            began: prw_types::clock::now(),
+            state: "starting".into(),
+            ..Record::new(sid)
+        };
+        Record::claim(conn, &running, false).unwrap();
+    }
+
+    struct Begun {
+        started: Result<Option<String>, Error>,
+        dismissed: usize,
+    }
+
+    fn begin_while_locking(
+        w: &mut World,
+        meanwhile: impl Fn(&mut prw_store::store::Db) + Send + Sync + 'static,
+    ) -> Begun {
         use std::sync::atomic::{AtomicUsize, Ordering};
 
         setup_launch(w, false);
         let db_path = w.state_dir().db();
-        let sid: prw_types::SessionId = holder.parse().unwrap();
         let mut mocks = Mocks::default();
         fake_facts(&mut mocks.host);
         mocks.host.expect_review_off().returning(|_, _, _| false);
@@ -1655,16 +1676,7 @@ mod parts {
             .times(1)
             .returning(move |_, _, _, _, _, _| {
                 let mut conn = prw_store::store::open(&db_path).unwrap();
-                let running = Record {
-                    kind: Kind::Review,
-                    pr: KEY.into(),
-                    host: Some(sid.clone()),
-                    since: prw_types::clock::now(),
-                    began: prw_types::clock::now(),
-                    state: "starting".into(),
-                    ..Record::new(sid.clone())
-                };
-                Record::claim(&mut conn, &running, false).unwrap();
+                meanwhile(&mut conn);
                 prw_core::githost::Wrote::Done("9001".into())
             });
         mocks
@@ -1695,10 +1707,113 @@ mod parts {
             }
             .start()
             .begin(ctx, KEY)
-            .unwrap()
         });
-        assert_eq!(started, None);
-        dismissed.load(Ordering::SeqCst)
+        Begun {
+            started,
+            dismissed: dismissed.load(Ordering::SeqCst),
+        }
+    }
+
+    fn begin_losing_to(w: &mut World, holder: &str) -> usize {
+        let holder = holder.to_string();
+        let begun = begin_while_locking(w, move |conn| runs_beside(conn, &holder));
+        assert_eq!(begun.started.unwrap(), None);
+        begun.dismissed
+    }
+
+    #[derive(Debug, PartialEq)]
+    struct Left {
+        dismissed: usize,
+        lock: Option<String>,
+        lock_session: Option<String>,
+        claim_session: Option<String>,
+    }
+
+    impl Left {
+        fn after(begun: &Begun, w: &World) -> Self {
+            let lock = crate::lock::Lock::get(&w.conn, KEY).unwrap();
+            let claim = crate::claim::Claim::held(&w.conn, KEY, NOW).unwrap();
+            Self {
+                dismissed: begun.dismissed,
+                lock: lock.as_ref().map(|lock| lock.id.clone()),
+                lock_session: lock.map(|lock| lock.session),
+                claim_session: claim.map(|claim| claim.session),
+            }
+        }
+
+        fn all_of(session: &str) -> Self {
+            Self {
+                dismissed: 0,
+                lock: Some("9001".into()),
+                lock_session: Some(session.into()),
+                claim_session: Some(session.into()),
+            }
+        }
+
+        fn nothing() -> Self {
+            Self {
+                dismissed: 1,
+                lock: None,
+                lock_session: None,
+                claim_session: None,
+            }
+        }
+    }
+
+    #[test]
+    fn a_second_start_that_fails_leaves_the_lock_and_claim_of_the_running_session() {
+        let mut w = World::new("pre-lock-second-fails");
+        let db_path = w.state_dir().db();
+        let newer = db_path.clone();
+
+        let begun = begin_while_locking(&mut w, move |conn| {
+            runs_beside(conn, ID);
+            TestDb::set_schema(&newer, SCHEMA + 1).unwrap();
+        });
+        TestDb::set_schema(&db_path, SCHEMA).unwrap();
+
+        assert!(begun.started.is_err());
+        assert_eq!(Left::after(&begun, &w), Left::all_of(ID));
+        assert_eq!(unstarted(&w), None, "a session runs at this head");
+    }
+
+    #[test]
+    fn a_start_whose_words_cannot_be_read_takes_its_lock_and_claim_back() {
+        let mut w = World::new("pre-lock-no-words");
+
+        let begun = begin_while_locking(&mut w, |conn| {
+            keep::Keep::on(conn)
+                .note_put(crate::rules::pass::NEWS_NOTE, KEY, "{}")
+                .unwrap();
+            TestDb::hide_note(conn, crate::rules::pass::NEWS_NOTE, KEY).unwrap();
+        });
+
+        assert!(begun.started.is_err());
+        assert_eq!(Left::after(&begun, &w), Left::nothing());
+        assert_eq!(unstarted(&w).as_deref(), Some("a000301"));
+    }
+
+    #[test]
+    fn a_failed_start_that_cannot_read_the_sessions_leaves_the_lock_and_says_why() {
+        let mut w = World::new("pre-lock-unread-sessions");
+
+        let (begun, said) = prw_core::log::captured(|| {
+            begin_while_locking(&mut w, |conn| {
+                runs_beside(conn, ID);
+                conn.write(|tx| tx.exec("UPDATE sessions SET cli = 'unread' WHERE id = ?1", [ID]))
+                    .unwrap();
+            })
+        });
+
+        assert!(begun.started.is_err());
+        assert_eq!(Left::after(&begun, &w), Left::all_of(ID));
+        assert_eq!(unstarted(&w), None, "the next start finds its lock");
+        let kept = format!("{KEY}: the pre-start lock stays: its sessions could not be read: ");
+        assert_eq!(
+            said.iter().filter(|line| line.starts_with(&kept)).count(),
+            1,
+            "{said:?}"
+        );
     }
 
     #[test]

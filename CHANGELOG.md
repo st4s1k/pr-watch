@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review that cannot start takes its own lock off the PR, and never the lock of a review that runs
+
+- **Fixed** A review of a teammate's PR puts a lock on it before its session starts. When the start then fails, that lock now comes off again. When another start of the same review already runs, its lock stays. Before, a failed start could leave a lock that held the merge for up to 3 hours, or take the lock of the running review away.
+
 ### With Auto-fix off on a PR, its ticket's session no longer hears about rebases
 
 - **Fixed** With Auto-fix off on a PR, or off for every PR in Settings, its ticket's session is no longer told when PR Watch rebases or skips that PR. Before, it was told unless you had turned the PR's own switch off. A line that still waits when you turn Auto-fix off is dropped, not sent later as news.

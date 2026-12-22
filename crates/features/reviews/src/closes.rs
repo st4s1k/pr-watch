@@ -179,30 +179,28 @@ impl<'a> Close<'a> {
         }
     }
 
-    pub fn holders(&self, ctx: &Ctx, key: &str) -> Result<Vec<Holder>, Failure> {
-        let ended = Self::ended(ctx, key)?.unwrap_or_default();
-        Ok(Record::holding(
+    pub(crate) fn holding(ctx: &Ctx, key: &str) -> Result<Vec<Record>, Failure> {
+        Record::holding(
             ctx.conn,
             key,
             &prw_sessions::SessionKey::Empty,
             Kind::Review,
         )
-        .map_err(refused)?
-        .into_iter()
-        .filter_map(|session| self.holder_from(&session, ended))
-        .collect())
+        .map_err(refused)
+    }
+
+    pub fn holders(&self, ctx: &Ctx, key: &str) -> Result<Vec<Holder>, Failure> {
+        let ended = Self::ended(ctx, key)?.unwrap_or_default();
+        Ok(Self::holding(ctx, key)?
+            .iter()
+            .filter_map(|session| self.holder_from(session, ended))
+            .collect())
     }
 
     pub fn holders_in(&self, lane: &impl CtxLane, key: &str) -> Result<Vec<Holder>, Failure> {
         let (ended, holding) = lane.read(|ctx| {
             let ended = Self::ended(ctx, key)?.unwrap_or_default();
-            let holding = Record::holding(
-                ctx.conn,
-                key,
-                &prw_sessions::SessionKey::Empty,
-                Kind::Review,
-            )
-            .map_err(refused)?;
+            let holding = Self::holding(ctx, key)?;
             Ok::<_, Failure>((ended, holding))
         })??;
         Ok(holding

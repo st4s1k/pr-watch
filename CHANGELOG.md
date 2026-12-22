@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A failed check of your PR gets its session also when GitHub refuses to list the runs
+
+- **Fixed** When a required check of your PR fails, PR Watch first asks GitHub for the failed runs, to run them again. Some sign-ins may not read them, and some repos have GitHub Actions switched off. PR Watch now goes on without a re-run, and the check gets its session. Before, it asked again at every check, and the PR stayed at "waits: a check failed" for good.
+
 ### On Windows PR Watch takes away the session program copies of older releases
 
 - **Fixed** On Windows, PR Watch now takes away the session program copies of older releases when it starts, instead of keeping one for every update. A copy that a session still runs from stays until a later start.

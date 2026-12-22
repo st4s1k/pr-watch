@@ -1,4 +1,5 @@
 use prw_core::githost::Why;
+use prw_core::reach::Reach;
 use prw_pr::picture::{Checks as Required, FailedCheck};
 use prw_types::CommitSha;
 
@@ -96,6 +97,49 @@ fn rerun_skips_non_actions_and_omits_marker_when_any_missed() {
         100,
     );
     assert_eq!(done.changes.len(), 2);
+}
+
+#[test]
+fn only_an_answer_that_says_no_is_a_refused_list() {
+    let no_json = || serde_json::from_str::<u8>("<html>").unwrap_err();
+    let kinds = [
+        (HostError::Gone("Not Found (HTTP 404)".into()), true),
+        (HostError::Said("Forbidden (HTTP 403)".into()), true),
+        (HostError::NoProgram, false),
+        (HostError::LoginUnknown, false),
+        (HostError::TimedOut, false),
+        (HostError::Halted("was stopped".into()), false),
+        (
+            HostError::Unreached {
+                reach: Reach::Turned,
+                why: "rate limit".into(),
+            },
+            false,
+        ),
+        (HostError::NoNode("no node".into()), false),
+        (
+            HostError::NotModified("Not Modified (HTTP 304)".into()),
+            false,
+        ),
+        (
+            HostError::Garbled {
+                what: "acme/orders".into(),
+                why: no_json(),
+            },
+            false,
+        ),
+        (HostError::NotJson, false),
+        (
+            HostError::Json {
+                step: "runs",
+                why: no_json(),
+            },
+            false,
+        ),
+    ];
+    for (why, refused) in kinds {
+        assert_eq!(ChecksRule::refused_list(&why), refused, "{why:?}");
+    }
 }
 
 #[test]

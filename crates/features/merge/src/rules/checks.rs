@@ -101,6 +101,22 @@ impl ChecksRule {
         }
     }
 
+    pub fn refused_list(why: &HostError) -> bool {
+        match why {
+            HostError::Gone(_) | HostError::Said(_) => true,
+            HostError::NoProgram
+            | HostError::LoginUnknown
+            | HostError::TimedOut
+            | HostError::Halted(_)
+            | HostError::Unreached { .. }
+            | HostError::NoNode(_)
+            | HostError::NotModified(_)
+            | HostError::Garbled { .. }
+            | HostError::NotJson
+            | HostError::Json { .. } => false,
+        }
+    }
+
     pub fn decide_rerun(
         read: &ReadAt<RerunSnap>,
         runs: &[String],

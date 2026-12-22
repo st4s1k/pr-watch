@@ -119,6 +119,12 @@ impl<'a> Checks<'a> {
             }
             let runs = match self.host.failed_runs(&repo, &head) {
                 Ok(runs) => runs,
+                Err(why) if ChecksRule::refused_list(&why) => {
+                    log::action(&format!(
+                        "{key}: GitHub refused the list of its failed runs, so the check is not run again: {why}"
+                    ));
+                    Vec::new()
+                }
                 Err(why) => {
                     log::action(&format!("{key}: its failed runs were not listed: {why}"));
                     continue;

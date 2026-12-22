@@ -1,6 +1,9 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use prw_core::githost::{MockGitHost, Wrote};
+use prw_core::reach::Reach;
+use prw_pr::fact::Fact;
 use prw_pr::picture::{Checks as Required, FailedCheck, Picture};
 use prw_pr::pr::Pr;
 use prw_pr::rerun::Rerun;
@@ -73,6 +76,120 @@ fn checks_shell_reruns_failed_check_once_and_hands_over_session_job() {
         Checks::sessions(&mut world.ctx(NOW), &parts).unwrap();
     });
     assert_eq!(said, [format!("{KEY}: check session started")]);
+}
+
+const FORBIDDEN: &str = "Resource not accessible (HTTP 403)";
+const NOT_FOUND: &str = "Not Found (HTTP 404)";
+
+struct Unlisted {
+    world: World,
+    mocks: Mocks,
+    asked: Arc<AtomicUsize>,
+}
+
+impl Unlisted {
+    fn new(name: &str, why: impl Fn() -> HostError + Send + 'static) -> Unlisted {
+        let mut world = World::new(name);
+        world.pr(KEY, Pr::InReview, red(RUN));
+        let asked = Arc::new(AtomicUsize::new(0));
+        let count = Arc::clone(&asked);
+        let mut mocks = Mocks::default();
+        mocks.host.expect_failed_runs().returning(move |_, _| {
+            count.fetch_add(1, Ordering::SeqCst);
+            Err(why())
+        });
+        mocks.host.expect_rerun_failed().never();
+        Unlisted {
+            world,
+            mocks,
+            asked,
+        }
+    }
+
+    fn refused(name: &str, line: &'static str) -> Unlisted {
+        Unlisted::new(name, || HostError::from_line(line.into()))
+    }
+
+    fn round(&mut self) -> Vec<String> {
+        let ((), said) = log::captured(|| {
+            Checks::of(&self.mocks.host)
+                .rerun(&mut self.world.ctx(NOW))
+                .unwrap();
+        });
+        said
+    }
+
+    fn asked(&self) -> usize {
+        self.asked.load(Ordering::SeqCst)
+    }
+
+    fn picture(&mut self) -> Picture {
+        self.world.ctx(NOW).fresh_picture(KEY).unwrap()
+    }
+}
+
+fn a_refused_list_goes_on(name: &str, line: &'static str) {
+    let mut unlisted = Unlisted::refused(name, line);
+    let said = unlisted.round();
+    unlisted.round();
+    assert_eq!(unlisted.asked(), 1);
+    let picture = unlisted.picture();
+    assert!(!picture.check_flags.rerun_due);
+    assert_eq!(Fact::first(&picture), Fact::ChecksRed);
+    assert_eq!(
+        said,
+        [format!(
+            "{KEY}: GitHub refused the list of its failed runs, so the check is not run again: {line}"
+        )]
+    );
+}
+
+#[test]
+fn a_red_check_goes_on_when_the_sign_in_may_not_list_its_failed_runs() {
+    a_refused_list_goes_on("list-forbidden", FORBIDDEN);
+}
+
+#[test]
+fn a_red_check_goes_on_when_github_finds_no_list_of_its_failed_runs() {
+    a_refused_list_goes_on("list-not-found", NOT_FOUND);
+}
+
+#[test]
+fn a_new_commit_after_a_refused_list_asks_for_its_own_list() {
+    let mut unlisted = Unlisted::refused("list-new-head", FORBIDDEN);
+    unlisted.round();
+    unlisted.world.picture(
+        KEY,
+        Picture {
+            head: "b000167".parse().ok(),
+            ..red(RUN)
+        },
+    );
+    assert!(unlisted.picture().check_flags.rerun_due);
+    unlisted.round();
+    assert_eq!(unlisted.asked(), 2);
+    assert!(!unlisted.picture().check_flags.rerun_due);
+}
+
+fn an_unanswered_list_is_asked_for_again(name: &str, why: impl Fn() -> HostError + Send + 'static) {
+    let mut unlisted = Unlisted::new(name, why);
+    unlisted.round();
+    unlisted.round();
+    assert_eq!(unlisted.asked(), 2);
+    assert!(unlisted.picture().check_flags.rerun_due);
+}
+
+#[test]
+fn a_list_that_timed_out_is_asked_for_again_at_the_next_check() {
+    an_unanswered_list_is_asked_for_again("list-timed-out", || HostError::TimedOut);
+}
+
+#[test]
+fn a_list_that_was_not_reached_is_asked_for_again_at_the_next_check() {
+    an_unanswered_list_is_asked_for_again("list-unreached", || HostError::Unreached {
+        reach: Reach::Offline,
+        why: "no such host".into(),
+    });
 }
 
 #[test]

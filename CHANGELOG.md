@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### What it did stays on the run you are reading when the running review ends
+
+- **Fixed** When a running review ends, What it did stays on the run you are reading, and a run you just picked still opens. If you were watching the running review, its finished steps stay. Before, the panel could jump to the newest run with findings without a press of yours.
+
 ### A rebase or a conflict session no longer fails because of an unrelated PR that cannot be read
 
 - **Fixed** The start of a rebase or a conflict session no longer fails because PR Watch cannot read a PR that has nothing to do with it. A PR built on another PR still waits when a PR of the same repo cannot be read, because that may be the one below it.

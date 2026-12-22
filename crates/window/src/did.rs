@@ -18,13 +18,21 @@ pub struct DidView {
     pub at: String,
     pub picked: usize,
     pub failed: Option<String>,
-    listing: Option<Receiver<Result<DidPicker, String>>>,
+    listing: Option<Listing>,
     choosing: Option<(String, Receiver<Result<DidPanel, String>>)>,
+}
+
+struct Listing {
+    answer: Receiver<Result<DidPicker, String>>,
+    shows_pick: bool,
 }
 
 impl DidView {
     pub fn open(prw: &dyn Prw, pr: &PrKey, panel: DidPanel) -> DidView {
-        let listing = Some(prw.did_runs(pr.clone()));
+        let listing = Some(Listing {
+            answer: prw.did_runs(pr.clone()),
+            shows_pick: !panel.running,
+        });
         DidView {
             at: if panel.running {
                 NOW.into()
@@ -117,19 +125,27 @@ impl DidView {
                     |_| PrKey::empty(self.number),
                     |name| PrKey::new(name, self.number),
                 );
-                self.listing = Some(prw.did_runs(pr));
+                self.listing = Some(Listing {
+                    answer: prw.did_runs(pr),
+                    shows_pick: false,
+                });
             }
         }
     }
 
+    fn nothing_to_stay_on(&self) -> bool {
+        self.live.is_none() && self.choosing.is_none() && (self.at == NOW || self.at.is_empty())
+    }
+
     pub fn poll(&mut self, prw: &dyn Prw) {
-        if let Some(receiver) = &self.listing {
-            if let Some(outcome) = PollReading::recv(receiver, "Reading the runs") {
+        if let Some(listing) = &self.listing {
+            if let Some(outcome) = PollReading::recv(&listing.answer, "Reading the runs") {
+                let moves = listing.shows_pick || self.nothing_to_stay_on();
                 self.listing = None;
                 match outcome {
                     Ok(picker) => {
                         self.runs = picker.runs;
-                        let target = picker.pick.filter(|_| self.live.is_none());
+                        let target = picker.pick.filter(|_| moves);
                         if let Some(target) = target.filter(|target| *target != self.panel.at) {
                             self.choose(prw, &target);
                         }

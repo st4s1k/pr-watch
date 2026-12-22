@@ -5,7 +5,7 @@ use eframe::egui::{Key, Role};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_types::prkey::{PrKey, PrNumber};
 use prw_window::app::App;
-use prw_window::did::{DidPanel, DidPicker, DidStep, DidView, NOW};
+use prw_window::did::{DidPanel, DidPicker, DidRun, DidStep, DidView, NOW};
 use prw_window::pane::Pane;
 use prw_window::prw::Prw;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
@@ -188,6 +188,15 @@ impl Held {
         let sender = self.panels.lock().unwrap().remove(0);
         let _ = sender.send(outcome);
     }
+
+    fn list(&self, picker: DidPicker) {
+        let sender = self.runs.lock().unwrap().pop().unwrap();
+        let _ = sender.send(Ok(picker));
+    }
+
+    fn panels_asked(&self) -> usize {
+        self.panels.lock().unwrap().len()
+    }
 }
 
 impl Prw for Held {
@@ -263,4 +272,120 @@ fn a_pick_of_an_earlier_run_still_shows_it() {
     view.poll(&prw);
     assert_eq!(view.at, EARLIER);
     assert_eq!(view.panel, earlier());
+}
+
+const ENDED: &str = "2026-01-06T08:09:00Z";
+const WITH_FINDINGS: &str = "2026-01-04T10:00:00Z";
+
+fn ended() -> DidPanel {
+    DidPanel {
+        at: ENDED.into(),
+        summary: vec!["read the lock".into()],
+        ..DidPanel::default()
+    }
+}
+
+fn with_findings() -> DidPanel {
+    DidPanel {
+        at: WITH_FINDINGS.into(),
+        summary: vec!["2 findings".into()],
+        ..DidPanel::default()
+    }
+}
+
+fn three_runs() -> DidPicker {
+    let run = |at: &str, findings| DidRun {
+        at: at.into(),
+        findings,
+        ..DidRun::default()
+    };
+    DidPicker {
+        runs: vec![run(ENDED, 0), run(EARLIER, 0), run(WITH_FINDINGS, 2)],
+        pick: Some(WITH_FINDINGS.into()),
+    }
+}
+
+#[test]
+fn the_earlier_run_you_read_stays_when_the_running_review_ends() {
+    let prw = Held::default();
+    let mut view = view_over(&prw, running());
+    view.choose(&prw, EARLIER);
+    prw.answer(Ok(earlier()));
+    view.poll(&prw);
+    view.follow(&prw, Some(&ended()));
+    prw.list(three_runs());
+    view.poll(&prw);
+    assert_eq!(view.at, EARLIER, "no press asked for another run");
+    assert_eq!(view.panel, earlier());
+    assert_eq!(
+        view.runs,
+        three_runs().runs,
+        "the picker names the ended run"
+    );
+    assert_eq!(prw.panels_asked(), 0, "no other run is read");
+}
+
+#[test]
+fn the_review_you_watch_stays_when_it_ends_with_no_findings() {
+    let prw = Held::default();
+    let mut view = view_over(&prw, running());
+    view.follow(&prw, Some(&ended()));
+    prw.list(three_runs());
+    view.poll(&prw);
+    assert_eq!(prw.panels_asked(), 0, "no older run is read");
+    assert_eq!(view.at, ENDED);
+    assert_eq!(view.panel, ended());
+}
+
+#[test]
+fn a_pick_made_just_before_the_review_ends_is_shown() {
+    let prw = Held::default();
+    let mut view = view_over(&prw, running());
+    view.choose(&prw, EARLIER);
+    view.follow(&prw, Some(&ended()));
+    prw.list(three_runs());
+    view.poll(&prw);
+    prw.answer(Ok(earlier()));
+    view.poll(&prw);
+    assert_eq!(view.at, EARLIER, "the press still counts");
+    assert_eq!(view.panel, earlier());
+}
+
+#[test]
+fn a_pick_made_just_after_the_running_review_is_gone_is_shown() {
+    let prw = Held::default();
+    let mut view = view_over(&prw, running());
+    view.follow(&prw, None);
+    view.choose(&prw, EARLIER);
+    prw.list(three_runs());
+    view.poll(&prw);
+    prw.answer(Ok(earlier()));
+    view.poll(&prw);
+    assert_eq!(view.at, EARLIER, "the press still counts");
+    assert_eq!(view.panel, earlier());
+}
+
+#[test]
+fn a_running_review_that_is_gone_gives_way_to_the_proposed_run() {
+    let prw = Held::default();
+    let mut view = view_over(&prw, running());
+    view.follow(&prw, None);
+    prw.list(three_runs());
+    view.poll(&prw);
+    prw.answer(Ok(with_findings()));
+    view.poll(&prw);
+    assert_eq!(view.at, WITH_FINDINGS, "nothing was left to stay on");
+    assert_eq!(view.panel, with_findings());
+}
+
+#[test]
+fn a_finished_review_opens_on_the_proposed_run() {
+    let prw = Held::default();
+    let mut view = view_over(&prw, ended());
+    prw.list(three_runs());
+    view.poll(&prw);
+    prw.answer(Ok(with_findings()));
+    view.poll(&prw);
+    assert_eq!(view.at, WITH_FINDINGS);
+    assert_eq!(view.panel, with_findings());
 }

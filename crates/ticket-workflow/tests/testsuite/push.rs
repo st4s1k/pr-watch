@@ -1739,6 +1739,10 @@ mod pushes {
             let remote = remote(&w.s);
             remote.main_moves(&w.s, "c.txt", "from main\n");
             open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "behind")]);
+            let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+            prw_store::keep::Keep::on(&db)
+                .put_switch("orders#167", "auto_fix", true)
+                .unwrap();
             let folder = w.folder("plan");
             let flags = [
                 "--repo",

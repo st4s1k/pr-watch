@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### With Auto-fix off on a PR, its ticket's session no longer hears about rebases
+
+- **Fixed** With Auto-fix off on a PR, or off for every PR in Settings, its ticket's session is no longer told when PR Watch rebases or skips that PR. Before, it was told unless you had turned the PR's own switch off. A line that still waits when you turn Auto-fix off is dropped, not sent later as news.
+
 ### A ticket that comes back to you without a PR tells its session to go on, also when the session was waiting for an approval
 
 - **Fixed** When you get a ticket back in Jira before it has a PR, its session is told to go on with the plan. If the session waits for your approval at that moment, it is told once, after your answer. Before, PR Watch said the session goes on, but the session never heard it.

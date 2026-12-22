@@ -1,6 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_core::sessions::Sessions;
+use prw_pr::autofix::FixOwner;
 use prw_pr::engine::Ctx;
 use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::Picture;
@@ -143,7 +144,6 @@ impl Last {
         enum TellCheck {
             Clear,
             Unread(String),
-            Off,
             Send(Box<Record>),
         }
         let key = picture.key.as_str();
@@ -154,22 +154,20 @@ impl Last {
         let Ok(check) = lane.read(|ctx| {
             let found = match Record::of_ticket(ctx.conn, ticket) {
                 Ok(found) => found,
-                Err(why) => return TellCheck::Unread(why.to_string()),
+                Err(why) => {
+                    return TellCheck::Unread(format!("the ticket's session was not read: {why}"))
+                }
             };
             let Some(session) = found.filter(|session| {
                 session.state != "ended" && !Tell::of(session.id.as_str(), key).stopped(ctx.conn)
             }) else {
                 return TellCheck::Clear;
             };
-            if !keep::Keep::on(ctx.conn)
-                .switch(key, "auto_fix")
-                .ok()
-                .flatten()
-                .unwrap_or(true)
-            {
-                return TellCheck::Off;
+            match FixOwner::of(ctx.conn, Settings::of(state_dir).auto_fix()).on(key) {
+                Ok(true) => TellCheck::Send(Box::new(session)),
+                Ok(false) => TellCheck::Clear,
+                Err(why) => TellCheck::Unread(format!("its Auto-fix switch was not read: {why}")),
             }
-            TellCheck::Send(Box::new(session))
         }) else {
             return;
         };
@@ -181,12 +179,11 @@ impl Last {
             }
             TellCheck::Unread(why) => {
                 log::action(&format!(
-                    "{key}: its rebase line stays for the next check because the ticket's session was not read: {why}"
+                    "{key}: its rebase line stays for the next check because {why}"
                 ));
                 Self::hold_in(lane, key_s, line);
                 return;
             }
-            TellCheck::Off => return,
             TellCheck::Send(session) => session,
         };
         match Sender::new(state_dir, sessions).send(&session, line) {

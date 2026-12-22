@@ -531,13 +531,7 @@ fn plan_session_in_state(world: &World, state: &str) {
 
 #[test]
 fn a_skip_word_at_a_prompt_is_kept_and_told_once_after_the_prompt() {
-    let mut world = World::new("skip-prompt");
-    let card = prw_pr::picture::Picture {
-        ticket: Some("ORD-5".parse().unwrap()),
-        ..picture("0000111")
-    };
-    world.pr(KEY, Pr::BehindMain, card);
-    plan_session_in(&mut world, "waits_for_approval");
+    let mut world = with_ticket_session("skip-prompt", "waits_for_approval");
     let state_dir = world.state_dir.clone();
     let skip = crate::guards::Skip::new("lease", "pushed meanwhile".into());
     let shown = world.ctx(NOW).picture(KEY).unwrap();
@@ -576,7 +570,19 @@ fn skipped(world: &mut World, mocks: &Mocks) {
     .unwrap();
 }
 
+fn auto_fix(world: &World, on: bool) {
+    prw_store::keep::Keep::on(&world.conn)
+        .put_switch(KEY, prw_pr::autofix::SWITCH, on)
+        .unwrap();
+}
+
 fn with_ticket_session(name: &str, state: &str) -> World {
+    let world = with_ticket_session_and_no_switch(name, state);
+    auto_fix(&world, true);
+    world
+}
+
+fn with_ticket_session_and_no_switch(name: &str, state: &str) -> World {
     let mut world = World::new(name);
     let card = Picture {
         ticket: Some("ORD-5".parse().unwrap()),
@@ -714,6 +720,58 @@ fn a_held_word_is_dropped_once_its_pr_has_no_ticket_or_no_stored_facts() {
         resent(&mut world, &no_send());
         assert_eq!(world.note("rebase-held", KEY), None, "{name}");
     }
+}
+
+#[test]
+fn a_skip_word_is_not_sent_or_held_when_the_prs_auto_fix_was_never_set() {
+    let mut world = with_ticket_session_and_no_switch("skip-no-switch", "idle");
+    skipped(&mut world, &no_send());
+    assert_eq!(world.note("rebase-held", KEY), None);
+}
+
+#[test]
+fn a_skip_word_is_not_sent_or_held_when_settings_has_auto_fix_off() {
+    let mut world = with_ticket_session("skip-settings-off", "idle");
+    let config = json!({"me": "me", "notifications": false, "auto_fix": {"on": false},
+        "repos": [{"repo": "acme/orders", "name": "orders"}]});
+    std::fs::write(world.state_dir.config(), config.to_string()).unwrap();
+    skipped(&mut world, &no_send());
+    assert_eq!(world.note("rebase-held", KEY), None);
+}
+
+#[test]
+fn a_skip_word_is_sent_once_when_auto_fix_is_on() {
+    let mut world = with_ticket_session("skip-switch-on", "idle");
+    skipped(&mut world, &one_send());
+    assert_eq!(world.note("rebase-held", KEY), None);
+}
+
+#[test]
+fn a_held_word_is_dropped_when_auto_fix_goes_off_and_stays_unsaid_when_it_is_on_again() {
+    let mut world = holding_a_skip_word("held-switch-off");
+    plan_session_in_state(&world, "idle");
+    auto_fix(&world, false);
+    resent(&mut world, &no_send());
+    assert_eq!(world.note("rebase-held", KEY), None);
+    auto_fix(&world, true);
+    resent(&mut world, &no_send());
+}
+
+#[test]
+fn a_skip_word_whose_auto_fix_switch_cannot_be_read_is_kept_and_told_after() {
+    let mut world = with_ticket_session("skip-switch-unread", "idle");
+    let damage = "UPDATE switches SET value = CAST('x' AS BLOB) WHERE name = 'auto_fix'";
+    let damaged = world.conn.write(|tx| tx.exec(damage, [])).unwrap();
+    assert_eq!(damaged, 1);
+
+    skipped(&mut world, &no_send());
+    let lines = resent(&mut world, &no_send());
+
+    assert!(world.note("rebase-held", KEY).is_some());
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("its Auto-fix switch was not read"));
+    auto_fix(&world, true);
+    told_once_when_idle(&mut world);
 }
 
 fn marker(world: &World) -> std::path::PathBuf {

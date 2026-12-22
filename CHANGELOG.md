@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The support file also hides your repo names where they are part of a session or folder name
+
+- **Fixed** The support file from Logs now hides a repo's name inside a session name such as `orders-167-review` or `SHOP-12-orders-build`, in the folder of a PR or a ticket, and in a line about a reference repo. When config.json is missing, it takes the names to hide from the backup, and leaves the logs out if that backup cannot be read.
+
 ### Sessions are stopped less often on harmless reads
 
 - **Fixed** A session may now print a line of dashes between two reads, cut lines out of a pipe with `sed`, number lines with `nl`, count repeats with `uniq`, and list commits and refs with `git rev-list` and `git show-ref`. Before, PR Watch refused the whole line, and the session ran each read again on its own.

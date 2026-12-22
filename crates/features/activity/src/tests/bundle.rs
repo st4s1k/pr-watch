@@ -663,3 +663,200 @@ fn config_that_parses_masks_with_its_own_names_not_the_backup() {
     let parsed: Value = serde_json::from_str(&entries["config.json"]).unwrap();
     assert_eq!(parsed["repos"][0]["repo"], "repo-1");
 }
+
+fn bundled(state: &StateDir, conn: &Db) -> BTreeMap<String, String> {
+    let zip_path = Bundle {
+        state_dir: state,
+        conn,
+    }
+    .make_for(1_800_000_000, Some(Path::new("/Users/jordan")))
+    .unwrap();
+    read_zip(&zip_path)
+}
+
+#[test]
+fn a_repo_name_inside_a_session_or_folder_name_gets_the_repos_stand_in() {
+    let state = scratch("session-names");
+    fs::write(
+        state.config(),
+        r#"{"repos": [{"repo": "acme/orders"}, {"repo": "acme/Orders.Api"}]}"#,
+    )
+    .unwrap();
+    fs::write(
+        state.log("actions"),
+        "the review session orders-167-review started\n\
+         SHOP-12-orders-167-fix ended\n\
+         orders-api-9-check ended\n\
+         removed /tmp/x/checkouts/Orders.Api-9\n\
+         read acme/orders#167 and Orders.Api#9\n",
+    )
+    .unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    let entries = bundled(&state, &conn);
+    let found = leaks(&entries, &["orders", "Orders"]);
+    assert!(found.is_empty(), "{found:#?}");
+    assert_eq!(
+        entries["logs/actions.log"],
+        "the review session repo-1-167-review started\n\
+         TICKET-1-repo-1-167-fix ended\n\
+         repo-2-9-check ended\n\
+         removed /tmp/x/checkouts/repo-2-9\n\
+         read repo-1#167 and repo-2#9\n"
+    );
+}
+
+#[test]
+fn a_session_name_in_an_error_record_hides_its_repo() {
+    let state = scratch("session-name-error");
+    fs::write(state.config(), r#"{"repos": [{"repo": "acme/orders"}]}"#).unwrap();
+    let conn = store::open(&state.db()).unwrap();
+    let mut report = Report::new("loop", "error", "orders-167-review did not start");
+    report.quiet = true;
+    report.send(&state).unwrap();
+
+    let entries = bundled(&state, &conn);
+    let found = leaks(&entries, &["orders"]);
+    assert!(found.is_empty(), "{found:#?}");
+    assert!(
+        entries["errors.json"].contains("repo-1-167-review did not start"),
+        "{}",
+        entries["errors.json"]
+    );
+}
+
+#[test]
+fn a_repo_name_that_is_a_plain_word_stays_where_no_pr_number_follows() {
+    let state = scratch("plain-word");
+    fs::write(state.config(), r#"{"repos": [{"repo": "acme/api"}]}"#).unwrap();
+    let line = "review api for PR #42, api-gateway, api-2x, api- and my_api-2\n";
+    fs::write(state.log("actions"), line).unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    assert_eq!(bundled(&state, &conn)["logs/actions.log"], line);
+}
+
+#[test]
+fn a_repo_keeps_its_own_stand_in_when_another_repos_session_names_read_the_same() {
+    let state = scratch("same-session-form");
+    fs::write(
+        state.config(),
+        r#"{"repos": [{"repo": "acme/Orders.Api"}, {"repo": "acme/orders-api"}]}"#,
+    )
+    .unwrap();
+    fs::write(state.log("actions"), "Orders.Api#9 and orders-api#7\n").unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    assert_eq!(
+        bundled(&state, &conn)["logs/actions.log"],
+        "repo-1#9 and repo-2#7\n"
+    );
+}
+
+#[test]
+fn a_missing_config_masks_with_the_backup_names() {
+    let state = scratch("missing-with-backup");
+    fs::write(
+        state.config().with_extension("json.bak"),
+        BROKEN_CONFIG.replace("tickets\",\n}", "tickets\"\n}"),
+    )
+    .unwrap();
+    let conn = names_in_log_and_errors(&state);
+
+    let entries = bundled(&state, &conn);
+    assert!(entries.contains_key("logs/actions.log"));
+    assert!(entries.contains_key("errors.json"));
+    assert_eq!(entries["config.json"], "");
+    let found = leaks(
+        &entries,
+        &[
+            "git.acme.example",
+            "orders",
+            "dana",
+            "/Users/jordan/work/tickets",
+        ],
+    );
+    assert!(found.is_empty(), "{found:#?}");
+}
+
+#[test]
+fn a_missing_config_with_a_broken_backup_leaves_logs_and_errors_out() {
+    let state = scratch("missing-broken-backup");
+    fs::write(state.config().with_extension("json.bak"), BROKEN_CONFIG).unwrap();
+    let conn = names_in_log_and_errors(&state);
+
+    let entries = bundled(&state, &conn);
+    assert_eq!(
+        entries.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["about.txt", "config.json"]
+    );
+}
+
+#[test]
+fn a_reference_repos_name_is_hidden_only_where_the_log_calls_it_one() {
+    let state = scratch("reference-names");
+    fs::write(
+        state.config(),
+        r#"{"groups": {"g": ["team"]}, "reference_repos": ["~/work/contracts", "~/team/designs", "~/old/designs"]}"#,
+    )
+    .unwrap();
+    fs::write(
+        state.log("actions"),
+        "reference repo contracts: diff since 1a2b failed\n\
+         reference repo team/designs: diff since 1a2b failed\n\
+         the contracts changed\n\
+         reference repo contracts-v2 is new\n",
+    )
+    .unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    assert_eq!(
+        bundled(&state, &conn)["logs/actions.log"],
+        "reference repo path-1: diff since 1a2b failed\n\
+         reference repo path-2: diff since 1a2b failed\n\
+         the contracts changed\n\
+         reference repo contracts-v2 is new\n"
+    );
+}
+
+#[test]
+fn a_repo_name_beside_a_ticket_key_gets_the_repos_stand_in() {
+    let state = scratch("ticket-names");
+    fs::write(
+        state.config(),
+        r#"{"repos": [{"repo": "acme/orders"}, {"repo": "acme/Orders.Api"}, {"repo": "acme/api"}]}"#,
+    )
+    .unwrap();
+    fs::write(
+        state.log("actions"),
+        "SHOP-12-orders-build ended\n\
+         SHOP-12-Orders-Api-build ended\n\
+         SHOP-12-orders\n\
+         removed /tmp/x/checkouts/tickets/orders-SHOP-12\n\
+         review api for PR #42, api-gateway, api-UTF-8, UTF-8-api and SHOP-12-apis\n",
+    )
+    .unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    assert_eq!(
+        bundled(&state, &conn)["logs/actions.log"],
+        "TICKET-1-repo-1-build ended\n\
+         TICKET-1-repo-2-build ended\n\
+         TICKET-1-repo-1\n\
+         removed /tmp/x/checkouts/tickets/repo-1-TICKET-1\n\
+         review api for PR #42, api-gateway, api-UTF-8, UTF-8-api and TICKET-1-apis\n"
+    );
+}
+
+#[test]
+fn a_ticket_whose_project_is_called_like_a_repo_stays_a_ticket() {
+    let state = scratch("ticket-like-repo");
+    fs::write(state.config(), r#"{"repos": [{"repo": "acme/SHOP"}]}"#).unwrap();
+    fs::write(state.log("actions"), "SHOP-12 moved, SHOP#12 merged\n").unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    assert_eq!(
+        bundled(&state, &conn)["logs/actions.log"],
+        "TICKET-1 moved, repo-1#12 merged\n"
+    );
+}

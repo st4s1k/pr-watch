@@ -13,6 +13,13 @@ fn valid_session_ids_parse_display_and_suffix() {
 }
 
 #[test]
+fn a_repo_in_a_session_name_is_lower_case_with_dashes() {
+    assert_eq!(SessionId::repo_part("Orders.Api"), "orders-api");
+    assert_eq!(SessionId::repo_part("A b:c#d"), "a-b-c-d");
+    assert_eq!(SessionId::part("SHOP-12"), "SHOP-12");
+}
+
+#[test]
 fn invalid_session_ids_are_rejected() {
     for raw in ["", "a b", "a/b", "a\\b", "../x", "a..b", "a\nb"] {
         let bad = raw.parse::<SessionId>().unwrap_err();

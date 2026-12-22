@@ -1,7 +1,11 @@
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use prw_core::redact::Redact;
+use prw_types::hostpath::HostPath;
+use prw_types::sessionid::SessionId;
+use prw_types::System;
 use serde_json::Value;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -17,9 +21,20 @@ struct Entry {
     kind: Kind,
 }
 
-struct ShortRepo {
+struct Name {
     needle: String,
     stand_in: String,
+}
+
+impl Name {
+    fn longest_first(names: BTreeMap<String, String>) -> Vec<Name> {
+        let mut names: Vec<Name> = names
+            .into_iter()
+            .map(|(needle, stand_in)| Name { needle, stand_in })
+            .collect();
+        names.sort_by_key(|name| Reverse(name.needle.len()));
+        names
+    }
 }
 
 #[derive(Default)]
@@ -29,6 +44,7 @@ struct MaskBuilder {
     logins: BTreeMap<String, String>,
     paths: BTreeMap<String, String>,
     short_map: BTreeMap<String, String>,
+    reference_map: BTreeMap<String, String>,
     entries: Vec<Entry>,
 }
 
@@ -107,8 +123,28 @@ impl MaskBuilder {
         for raw in refs.iter().filter_map(Value::as_str) {
             if raw.contains("://") {
                 self.push_ref_url(raw);
-            } else {
-                self.push_folder(raw, home);
+            } else if let Some(stand_in) = self.push_folder(raw, home) {
+                self.push_reference_names(raw, &stand_in);
+            }
+        }
+    }
+
+    fn push_reference_names(&mut self, folder: &str, stand_in: &str) {
+        let system = System::current();
+        let folder = folder.trim();
+        for size in 1..=HostPath::parts(system, folder).len() {
+            self.reference_map
+                .entry(HostPath::last(system, folder, size))
+                .or_insert_with(|| stand_in.to_string());
+        }
+    }
+
+    fn add_session_forms(&mut self) {
+        for (name, stand_in) in self.short_map.clone() {
+            for form in [SessionId::repo_part(&name), SessionId::part(&name)] {
+                self.short_map
+                    .entry(form)
+                    .or_insert_with(|| stand_in.clone());
             }
         }
     }
@@ -137,6 +173,7 @@ impl MaskBuilder {
     }
 
     fn finish(mut self) -> BundleMask {
+        self.add_session_forms();
         self.entries.sort_by(|a, b| {
             b.needle
                 .len()
@@ -145,21 +182,10 @@ impl MaskBuilder {
         });
         self.entries.dedup_by(|a, b| a.needle == b.needle);
 
-        let mut short_repos: Vec<ShortRepo> = self
-            .short_map
-            .into_iter()
-            .map(|(needle, stand_in)| ShortRepo { needle, stand_in })
-            .collect();
-        short_repos.sort_by(|a, b| {
-            b.needle
-                .len()
-                .cmp(&a.needle.len())
-                .then_with(|| a.needle.cmp(&b.needle))
-        });
-
         BundleMask {
             entries: self.entries,
-            short_repos,
+            short_repos: Name::longest_first(self.short_map),
+            reference_names: Name::longest_first(self.reference_map),
             tickets: BTreeMap::new(),
         }
     }
@@ -279,33 +305,31 @@ impl MaskBuilder {
         stand_in
     }
 
-    fn push_folder(&mut self, raw: &str, home: Option<&Path>) {
-        let Some(clean) = Self::clean_path(raw) else {
-            return;
-        };
+    fn push_folder(&mut self, raw: &str, home: Option<&Path>) -> Option<String> {
+        let clean = Self::clean_path(raw)?;
         let stand_in = self.assign_path(&clean);
-        let Some(home_str) = home.and_then(|dir| Self::clean_path(&dir.to_string_lossy())) else {
-            return;
-        };
-        if clean == "~" {
+        let other_form = home
+            .and_then(|dir| Self::clean_path(&dir.to_string_lossy()))
+            .and_then(|home| Self::other_home_form(&clean, &home));
+        if let Some(needle) = other_form {
             self.entries.push(Entry {
-                needle: home_str,
-                stand_in,
-                kind: Kind::SlugOrPath,
-            });
-        } else if let Some(rest) = clean.strip_prefix("~/") {
-            self.entries.push(Entry {
-                needle: format!("{home_str}/{rest}"),
-                stand_in,
-                kind: Kind::SlugOrPath,
-            });
-        } else if let Some(rest) = clean.strip_prefix(&format!("{home_str}/")) {
-            self.entries.push(Entry {
-                needle: format!("~/{rest}"),
-                stand_in,
+                needle,
+                stand_in: stand_in.clone(),
                 kind: Kind::SlugOrPath,
             });
         }
+        Some(stand_in)
+    }
+
+    fn other_home_form(folder: &str, home: &str) -> Option<String> {
+        if folder == "~" {
+            return Some(home.to_string());
+        }
+        if let Some(rest) = folder.strip_prefix("~/") {
+            return Some(format!("{home}/{rest}"));
+        }
+        let rest = folder.strip_prefix(home)?.strip_prefix('/')?;
+        Some(format!("~/{rest}"))
     }
 
     fn push_ref_url(&mut self, raw: &str) {
@@ -348,7 +372,8 @@ impl MaskBuilder {
 
 pub struct BundleMask {
     entries: Vec<Entry>,
-    short_repos: Vec<ShortRepo>,
+    short_repos: Vec<Name>,
+    reference_names: Vec<Name>,
     tickets: BTreeMap<String, String>,
 }
 
@@ -357,6 +382,7 @@ impl BundleMask {
         "UTF", "SHA", "ISO", "HTTP", "HTTPS", "TLS", "AES", "RSA", "RFC", "MIME", "BASE", "ANSI",
         "ASCII", "TICKET",
     ];
+    const REFERENCE_WORDS: &str = "reference repo ";
 
     pub fn from_config(cfg: &Value, home: Option<&Path>) -> Self {
         let mut builder = MaskBuilder::default();
@@ -400,8 +426,13 @@ impl BundleMask {
     }
 
     fn match_at(&mut self, input: &str, at: usize) -> Option<(usize, String)> {
-        let prev = input[..at].chars().next_back();
-        let rest = &input[at..];
+        let (before, rest) = input.split_at(at);
+        let prev = before.chars().next_back();
+        if before.ends_with(Self::REFERENCE_WORDS) {
+            if let Some(name) = self.reference_name_at(rest) {
+                return Some((name.needle.len(), name.stand_in.clone()));
+            }
+        }
         for item in &self.entries {
             if rest.starts_with(&item.needle) {
                 let next = rest[item.needle.len()..].chars().next();
@@ -410,25 +441,37 @@ impl BundleMask {
                 }
             }
         }
-        if !prev.is_some_and(Self::is_word_char) {
-            for short in &self.short_repos {
-                if rest.starts_with(&short.needle)
-                    && Self::followed_by_pr_number(&rest[short.needle.len()..])
-                {
-                    return Some((short.needle.len(), short.stand_in.clone()));
-                }
-            }
-        }
         if !prev.is_some_and(Self::is_ticket_neighbor) {
-            if let Some((key, end_rel)) = Self::ticket_at(rest) {
-                let next = rest[end_rel..].chars().next();
-                if !next.is_some_and(Self::is_ticket_neighbor) {
-                    let stand_in = Self::next_stand_in("TICKET", key, &mut self.tickets);
-                    return Some((end_rel, stand_in));
-                }
+            if let Some(key) = Self::ticket_at(rest) {
+                let stand_in = Self::next_stand_in("TICKET", key, &mut self.tickets);
+                return Some((key.len(), stand_in));
             }
         }
-        None
+        self.short_repo_at(before, rest)
+            .map(|name| (name.needle.len(), name.stand_in.clone()))
+    }
+
+    fn reference_name_at(&self, rest: &str) -> Option<&Name> {
+        self.reference_names.iter().find(|name| {
+            rest.strip_prefix(&name.needle)
+                .is_some_and(|tail| !tail.chars().next().is_some_and(Self::is_word_char))
+        })
+    }
+
+    fn short_repo_at(&self, before: &str, rest: &str) -> Option<&Name> {
+        if before.ends_with(Self::is_ticket_neighbor) {
+            return None;
+        }
+        let after_dash = before.ends_with('-');
+        let after_ticket = Self::ends_with_ticket_and_dash(before);
+        self.short_repos.iter().find(|name| {
+            rest.strip_prefix(&name.needle).is_some_and(|tail| {
+                Self::followed_by_dashed_number(tail)
+                    || Self::followed_by_dashed_ticket(tail)
+                    || (after_ticket && !tail.starts_with(Self::is_ticket_neighbor))
+                    || (!after_dash && Self::followed_by_pr_number(tail))
+            })
+        })
     }
 
     fn is_host_char(c: char) -> bool {
@@ -460,27 +503,44 @@ impl BundleMask {
             .is_some_and(|after| after.chars().next().is_some_and(|c| c.is_ascii_digit()))
     }
 
-    fn ticket_at(text: &str) -> Option<(&str, usize)> {
-        let bytes = text.as_bytes();
-        let mut p = 0;
-        while p < bytes.len() && bytes[p].is_ascii_uppercase() {
-            p += 1;
-        }
-        if !(2..=10).contains(&p) || bytes.get(p) != Some(&b'-') {
+    fn followed_by_dashed_number(tail: &str) -> bool {
+        tail.strip_prefix('-').is_some_and(|number| {
+            let after = number.trim_start_matches(|c: char| c.is_ascii_digit());
+            after.len() < number.len() && !after.starts_with(char::is_alphanumeric)
+        })
+    }
+
+    fn followed_by_dashed_ticket(tail: &str) -> bool {
+        tail.strip_prefix('-')
+            .is_some_and(|rest| Self::ticket_at(rest).is_some())
+    }
+
+    fn ends_with_ticket_and_dash(before: &str) -> bool {
+        let Some(text) = before.strip_suffix('-') else {
+            return false;
+        };
+        let project = text
+            .trim_end_matches(|c: char| c.is_ascii_digit())
+            .trim_end_matches('-');
+        let start = project
+            .trim_end_matches(|c: char| c.is_ascii_uppercase())
+            .len();
+        !text[..start].ends_with(Self::is_ticket_neighbor)
+            && Self::ticket_at(&text[start..]).is_some_and(|key| key.len() == text.len() - start)
+    }
+
+    fn ticket_at(text: &str) -> Option<&str> {
+        let project_len = text.bytes().take_while(u8::is_ascii_uppercase).count();
+        let (project, after) = text.split_at(project_len);
+        if !(2..=10).contains(&project_len) || Self::SKIP_PREFIXES.contains(&project) {
             return None;
         }
-        let mut d = p + 1;
-        while d < bytes.len() && bytes[d].is_ascii_digit() {
-            d += 1;
-        }
-        if d == p + 1 {
+        let number = after.strip_prefix('-')?;
+        let digits = number.bytes().take_while(u8::is_ascii_digit).count();
+        if digits == 0 || number[digits..].starts_with(Self::is_ticket_neighbor) {
             return None;
         }
-        let prefix = &text[..p];
-        if Self::SKIP_PREFIXES.contains(&prefix) {
-            return None;
-        }
-        Some((&text[..d], d))
+        Some(&text[..project_len + 1 + digits])
     }
 
     pub fn json_text(&mut self, raw: &str, pretty: bool) -> String {

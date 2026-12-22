@@ -44,6 +44,11 @@ impl Settings {
         Settings(Self::read(state))
     }
 
+    pub fn backup(state: &StateDir) -> Result<Option<Settings>, ConfigError> {
+        let saved = Self::load(&state.config().with_extension("json.bak"))?;
+        Ok(saved.map(Settings::from))
+    }
+
     pub fn put(
         state: &StateDir,
         path: &[&str],
@@ -119,7 +124,7 @@ impl Settings {
     }
 
     fn from_backup(state: &StateDir) -> Option<Arc<serde_json::Value>> {
-        let good = Arc::new(Self::load(&state.config().with_extension("json.bak")).ok()??);
+        let Settings(good) = Self::backup(state).ok()??;
         Self::remember(state, Some(&good));
         Some(good)
     }

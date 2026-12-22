@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 use prw_core::session::Kind;
 use prw_types::prkey::PrKey;
+use prw_types::sessionid::SessionId;
 use prw_types::statedir::StateDir;
 use rusqlite::types::{FromSql, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
 
@@ -130,16 +131,20 @@ impl Job<'_> {
     }
 
     pub fn name(&self) -> String {
-        let repo = self.repo.to_lowercase();
         let ticket = self.ticket.replace('@', "-");
-        let repo = if self.ticket.contains('@') { "" } else { &repo };
-        let parts = [&ticket, repo, self.pr, self.stage()];
-        parts
-            .iter()
-            .filter(|part| !part.is_empty())
-            .map(|part| part.replace([' ', '.', ':', '#'], "-"))
-            .collect::<Vec<_>>()
-            .join("-")
+        let repo = if self.ticket.contains('@') {
+            ""
+        } else {
+            self.repo
+        };
+        let mut parts = vec![
+            SessionId::part(&ticket),
+            SessionId::repo_part(repo),
+            SessionId::part(self.pr),
+            SessionId::part(self.stage()),
+        ];
+        parts.retain(|part| !part.is_empty());
+        parts.join("-")
     }
 }
 

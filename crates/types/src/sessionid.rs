@@ -6,6 +6,14 @@ impl SessionId {
         SessionId(format!("{}-{round}", self.0))
     }
 
+    pub fn part(text: &str) -> String {
+        text.replace([' ', '.', ':', '#'], "-")
+    }
+
+    pub fn repo_part(repo: &str) -> String {
+        Self::part(&repo.to_lowercase())
+    }
+
     pub(crate) fn valid(text: &str) -> bool {
         !text.is_empty()
             && !text.contains("..")

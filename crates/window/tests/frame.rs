@@ -1671,6 +1671,17 @@ fn rail_labels_auto_fold_under_1100_without_changing_saved_flags() {
         2,
         "both rails show folded Show labels button under 1100 px"
     );
+    let folds: Vec<_> = narrow
+        .get_all_by_role_and_label(Role::Button, "Show labels")
+        .collect();
+    assert!(
+        folds.iter().all(|fold| fold.accesskit_node().is_disabled()),
+        "a press cannot show labels a narrow window has no room for"
+    );
+    folds[0].hover();
+    drop(folds);
+    narrow.run_steps(8);
+    narrow.get_by_label("Labels need a wider window");
 
     let asked = Arc::new(AtomicUsize::new(0));
     let prw = Counting::with_bars(asked);

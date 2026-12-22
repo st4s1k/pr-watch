@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Show labels says when the window is too narrow for them
+
+- **Fixed** Under 1100 px the side bars have no room for their labels, and a press on Show labels did nothing. The button is now off there, and its hover says "Labels need a wider window".
+
 ### A banner's link stands at the right, like the other notices
 
 - **Fixed** The link of a banner, such as Open Settings, came right after its words. It now stands at the right edge like the links of the other notices, and the hover no longer repeats the words beside it.

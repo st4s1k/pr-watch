@@ -17,6 +17,25 @@ pub struct IconRails<'a> {
     pub app: &'a mut App,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Fold {
+    Open,
+    Closed,
+    NoRoom,
+}
+
+impl Fold {
+    fn of(ui: &Ui, wants_labels: bool) -> Self {
+        if ui.ctx().content_rect().width() < theme::RAIL_FOLD {
+            Self::NoRoom
+        } else if wants_labels {
+            Self::Open
+        } else {
+            Self::Closed
+        }
+    }
+}
+
 #[cfg(feature = "dev")]
 const DEV_CHAT: &str = "Dev chat";
 
@@ -64,38 +83,50 @@ impl IconRails<'_> {
         theme::TOOL_BUTTON + theme::STRIPE_LABEL_LEFT + widest + theme::STRIPE_LABEL_RIGHT
     }
 
-    fn draw_fold_button(ui: &mut Ui, is_left: bool, open: bool, width: f32) -> bool {
+    fn draw_fold_button(ui: &mut Ui, is_left: bool, fold: Fold, width: f32) -> bool {
         let t = theme::tokens(ui.ctx());
-        let icon = match (is_left, open) {
-            (true, true) | (false, false) => Icon::FoldLeft,
-            (true, false) | (false, true) => Icon::FoldRight,
+        let icon = match (is_left, fold) {
+            (true, Fold::Open) | (false, Fold::Closed | Fold::NoRoom) => Icon::FoldLeft,
+            (true, Fold::Closed | Fold::NoRoom) | (false, Fold::Open) => Icon::FoldRight,
         };
-        let name = if open { "Hide labels" } else { "Show labels" };
-        let (rect, response) =
-            ui.allocate_exact_size(Vec2::new(width, theme::TOOL_BUTTON), Sense::click());
-        response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, name));
-        if response.hovered() {
+        let name = match fold {
+            Fold::Open => "Hide labels",
+            Fold::Closed | Fold::NoRoom => "Show labels",
+        };
+        let (ready, sense) = match fold {
+            Fold::Open | Fold::Closed => (true, Sense::click()),
+            Fold::NoRoom => (false, Sense::hover()),
+        };
+        let (rect, response) = ui.allocate_exact_size(Vec2::new(width, theme::TOOL_BUTTON), sense);
+        response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, ready, name));
+        let lit = ready && response.hovered();
+        if lit {
             ui.painter().rect_filled(rect, theme::corner(), t.hover);
         }
-        let ink = if response.hovered() { t.text } else { t.faint };
+        let ink = if lit { t.text } else { t.faint };
         let icon_box = Rect::from_min_size(rect.min, Vec2::splat(theme::TOOL_BUTTON));
         icon.paint(
             ui,
             Rect::from_center_size(icon_box.center(), Vec2::splat(theme::TOOL_ICON)),
             ink,
         );
-        if open {
-            let galley =
-                ui.painter()
-                    .layout_no_wrap(name.to_owned(), theme::regular(theme::BODY), ink);
-            let pos = Pos2::new(
-                icon_box.right() + theme::STRIPE_LABEL_LEFT,
-                rect.center().y - galley.size().y / 2.0,
-            );
-            ui.painter().galley(pos, galley, ink);
-            response.clicked()
-        } else {
-            widgets::tooltip(response, "Show labels").clicked()
+        match fold {
+            Fold::Open => {
+                let galley =
+                    ui.painter()
+                        .layout_no_wrap(name.to_owned(), theme::regular(theme::BODY), ink);
+                let pos = Pos2::new(
+                    icon_box.right() + theme::STRIPE_LABEL_LEFT,
+                    rect.center().y - galley.size().y / 2.0,
+                );
+                ui.painter().galley(pos, galley, ink);
+                response.clicked()
+            }
+            Fold::Closed => widgets::tooltip(response, name).clicked(),
+            Fold::NoRoom => {
+                widgets::tooltip(response, "Labels need a wider window");
+                false
+            }
         }
     }
 
@@ -237,8 +268,8 @@ impl IconRails<'_> {
 
     pub fn left(&mut self, ui: &mut Ui) {
         crate::profile_fn!();
-        let narrow = ui.ctx().content_rect().width() < theme::RAIL_FOLD;
-        let labels = self.app.frame.left_labels && !narrow;
+        let fold = Fold::of(ui, self.app.frame.left_labels);
+        let labels = fold == Fold::Open;
         let dev_tools = self.app.frame.dev_tools_on();
         let views = MainView::shown(self.app.state.jira_signed_in, dev_tools);
         let left_top = self.visible_tools(Slot::LeftTop);
@@ -256,7 +287,7 @@ impl IconRails<'_> {
             .resizable(false)
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = theme::ICON_BAR_GAP;
-                if Self::draw_fold_button(ui, true, labels, button_width) && !narrow {
+                if Self::draw_fold_button(ui, true, fold, button_width) {
                     self.app.frame.left_labels = !self.app.frame.left_labels;
                 }
                 ui.add_space(theme::SMALL_GAP);
@@ -301,8 +332,8 @@ impl IconRails<'_> {
 
     pub fn right(&mut self, ui: &mut Ui) {
         crate::profile_fn!();
-        let narrow = ui.ctx().content_rect().width() < theme::RAIL_FOLD;
-        let labels = self.app.frame.right_labels && !narrow;
+        let fold = Fold::of(ui, self.app.frame.right_labels);
+        let labels = fold == Fold::Open;
         let right_top = self.visible_tools(Slot::RightTop);
         let right_bottom = self.visible_tools(Slot::RightBottom);
         #[cfg_attr(not(feature = "dev"), allow(unused_mut))]
@@ -323,7 +354,7 @@ impl IconRails<'_> {
             .resizable(false)
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = theme::ICON_BAR_GAP;
-                if Self::draw_fold_button(ui, false, labels, button_width) && !narrow {
+                if Self::draw_fold_button(ui, false, fold, button_width) {
                     self.app.frame.right_labels = !self.app.frame.right_labels;
                 }
                 ui.add_space(theme::SMALL_GAP);

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings › Rules greys a group while one of its rules is saved
+
+- **Fixed** In Settings › Rules, the rows of a group are greyed for the moment one of its saves is on its way, and so is a new rule. Before, a second pick made in that moment was lost, with nothing to say so. An author you typed stays in its box and is saved right after.
+
 ### My tickets says when the first read of your Jira fails
 
 - **Fixed** When the first read of your Jira fails, My tickets says that Jira did not answer or refused your login. This also holds for the first read after you change the Jira site. Before, it said "Reading Jira…" for as long as the read failed.

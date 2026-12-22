@@ -606,6 +606,168 @@ fn a_cross_pressed_while_an_add_is_on_its_way_is_sent() {
     );
 }
 
+const LEVEL_1: &str = "How PRs of rule 1 are reviewed";
+const LEVEL_2: &str = "How PRs of rule 2 are reviewed";
+const LEVEL_NEW: &str = "How the new rule's PRs are reviewed";
+const AUTHOR_2: &str = "Author of rule 2: a login or a group; empty for anyone";
+
+fn held_rules(name: &str) -> (Harness<'static, App>, Arc<Mutex<Seen>>) {
+    let (prw, seen) = Watching::new();
+    let prw = prw.holding_tool_posts(ADDRESS);
+    (repos_window_tab(name, ReposTab::Rules, prw), seen)
+}
+
+fn pick_level(harness: &mut Harness<'static, App>, name: &str, level: &str) {
+    for (role, label) in [(Role::ComboBox, name), (Role::Button, level)] {
+        harness.get_by_role_and_label(role, label).scroll_to_me();
+        harness.run_steps(3);
+        harness.get_by_role_and_label(role, label).click();
+        harness.run_steps(4);
+    }
+}
+
+fn pick_level_with_the_focus_kept(harness: &mut Harness<'static, App>, name: &str, level: &str) {
+    for (role, label) in [(Role::ComboBox, name), (Role::Button, level)] {
+        harness.get_by_role_and_label(role, label).click_accesskit();
+        harness.run_steps(4);
+    }
+}
+
+fn is_greyed(harness: &Harness<'static, App>, role: Role, name: &str) -> bool {
+    harness
+        .get_by_role_and_label(role, name)
+        .accesskit_node()
+        .is_disabled()
+}
+
+fn answer_first(harness: &mut Harness<'static, App>, seen: &Arc<Mutex<Seen>>, told: Told) {
+    let view = |harness: &Harness<'static, App>| {
+        let feed = &harness.state().state.settings.tools.repos.feed;
+        Arc::clone(feed.answer.as_ref().unwrap())
+    };
+    let before = view(harness);
+    let first = seen.lock().unwrap().held_tools.remove(0);
+    first.send(told).unwrap();
+    for _ in 0..400 {
+        harness.run_steps(1);
+        if !Arc::ptr_eq(&before, &view(harness)) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(!Arc::ptr_eq(&before, &view(harness)), "the save answered");
+    harness.run_steps(6);
+}
+
+fn rule_save(n: usize, who: &str, level: &str) -> Value {
+    json!({"do": "rule.save", "n": n, "repo": "", "who": who, "level": level,
+        "auto_approve": "", "suggest_conflicts": "", "investigate_checks": ""})
+}
+
+#[test]
+fn a_group_is_greyed_while_its_save_is_on_its_way_and_enabled_once_it_answers() {
+    let (mut harness, seen) = held_rules("rules-greyed.json");
+    pick_level(&mut harness, LEVEL_1, "Comments only");
+    assert!(is_greyed(&harness, Role::ComboBox, LEVEL_2));
+    assert!(is_greyed(&harness, Role::TextInput, AUTHOR_2));
+    assert!(is_greyed(&harness, Role::Button, "Remove rule 2"));
+    let other_group = "How PRs of rule 4 are reviewed";
+    assert!(!is_greyed(&harness, Role::ComboBox, other_group));
+    harness
+        .get_by_role_and_label(Role::ComboBox, LEVEL_2)
+        .click();
+    harness.run_steps(4);
+    assert!(
+        !has(&harness, "Not reviewed"),
+        "a greyed pick opens no list"
+    );
+    let first = rule_save(0, "dora", "comments");
+    assert_eq!(posts(&seen), std::slice::from_ref(&first));
+
+    answer_first(&mut harness, &seen, kept(&json!({})));
+    assert!(!is_greyed(&harness, Role::ComboBox, LEVEL_2));
+    assert!(!is_greyed(&harness, Role::TextInput, AUTHOR_2));
+    pick_level(&mut harness, LEVEL_2, "Full review");
+    assert_eq!(posts(&seen), [first, rule_save(1, "carl", "full")]);
+}
+
+#[test]
+fn a_new_rule_is_greyed_while_its_save_is_on_its_way() {
+    let (mut harness, seen) = held_rules("rules-new-greyed.json");
+    press(&mut harness, "+ Add rule");
+    pick_level(&mut harness, LEVEL_NEW, "Comments only");
+    assert_eq!(posts(&seen).len(), 1);
+    assert!(is_greyed(&harness, Role::ComboBox, LEVEL_NEW));
+    assert!(is_greyed(
+        &harness,
+        Role::TextInput,
+        "Author of the new rule"
+    ));
+    assert!(!is_greyed(&harness, Role::ComboBox, LEVEL_1));
+}
+
+#[test]
+fn an_author_typed_when_another_rules_save_greys_the_box_stays_and_is_sent_after_it() {
+    let mut before = world();
+    let conflicts = &mut before["rules"]["groups"][1]["rows"][1]["switches"][1]["choices"];
+    conflicts[0]["on"] = json!(false);
+    conflicts[2]["on"] = json!(true);
+    let (prw, seen) = Watching::new();
+    let shown_first = Told {
+        ok: true,
+        body: before,
+    };
+    let prw = prw
+        .tool_read_answers(ADDRESS, vec![shown_first])
+        .holding_tool_posts(ADDRESS);
+    let mut harness = repos_window_tab("rules-typed-greyed.json", ReposTab::Rules, prw);
+    type_in(&mut harness, Role::TextInput, AUTHOR_2, "a");
+    let typed = harness
+        .get_by_role_and_label(Role::TextInput, AUTHOR_2)
+        .value();
+    assert_eq!(typed.as_deref(), Some("carla"));
+    pick_level_with_the_focus_kept(&mut harness, LEVEL_1, "Comments only");
+    harness.run_steps(6);
+    let first = rule_save(0, "dora", "comments");
+    assert_eq!(posts(&seen), std::slice::from_ref(&first));
+    let author = harness.get_by_role_and_label(Role::TextInput, AUTHOR_2);
+    assert!(author.accesskit_node().is_disabled());
+    assert_eq!(author.value().as_deref(), Some("carla"));
+
+    answer_first(&mut harness, &seen, kept(&json!({})));
+    assert_eq!(posts(&seen), [first, rule_save(1, "carla", "none")]);
+}
+
+#[test]
+fn a_list_left_open_when_the_group_is_greyed_takes_no_pick() {
+    let (mut harness, seen) = held_rules("rules-open-list.json");
+    type_in(&mut harness, Role::TextInput, AUTHOR_2, "a");
+    harness
+        .get_by_role_and_label(Role::ComboBox, LEVEL_1)
+        .click();
+    harness.run_steps(4);
+    assert_eq!(posts(&seen), [rule_save(1, "carla", "none")]);
+    assert!(is_greyed(&harness, Role::Button, "Comments only"));
+    answer_first(&mut harness, &seen, kept(&json!({})));
+    assert!(!is_greyed(&harness, Role::Button, "Comments only"));
+}
+
+#[test]
+fn greyed_group_pictures() {
+    if std::env::var_os("PRW_PICTURES").is_none() {
+        return;
+    }
+    for (palette, file) in [
+        (&prw_ui::theme::SPRING_NIGHT, "rules-greyed-dark.png"),
+        (&prw_ui::themes::LIGHT, "rules-greyed-light.png"),
+    ] {
+        let (mut harness, _) = held_rules(file);
+        prw_ui::theme::install(&harness.ctx, palette);
+        pick_level(&mut harness, LEVEL_1, "Comments only");
+        picture(&mut harness, file);
+    }
+}
+
 #[test]
 fn a_confluence_page_row_shows_its_version_and_a_typed_address_sends_refs_add() {
     let (prw, seen) = Watching::new();

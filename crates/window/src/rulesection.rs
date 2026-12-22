@@ -32,6 +32,8 @@ struct RowEdits<'a> {
     dropped: Option<&'a RuleRow>,
 }
 
+const NEW_RULE_KEY: &str = "rule new";
+
 fn group_press_key(group: &str) -> String {
     format!("rule group {group}")
 }
@@ -396,31 +398,34 @@ impl RulesSection<'_> {
                 },
             );
             let rows = &table.group.rows;
-            LongList::new(("rules", &table.group.key), "Rules", "rule").show(
-                ui,
-                rows.len(),
-                |at| IdSalt::new(rows[at].n),
-                |ui, at| {
-                    let row = &rows[at];
-                    TableParts::row_strip(
-                        ui,
-                        ("rules-row", &table.group.key, row.n),
-                        TableParts::ROW_HIGH,
-                        &cols,
-                        (at % 2 == 1).then_some(t.stripe),
-                        |strip| {
-                            self.row(
-                                strip,
-                                table.lists,
-                                row,
-                                &table.labels[at],
-                                &group_key,
-                                &mut edits,
-                            );
-                        },
-                    );
-                },
-            );
+            let saving = self.state.presses.is_flying(&group_key);
+            ui.add_enabled_ui(!saving, |ui| {
+                LongList::new(("rules", &table.group.key), "Rules", "rule").show(
+                    ui,
+                    rows.len(),
+                    |at| IdSalt::new(rows[at].n),
+                    |ui, at| {
+                        let row = &rows[at];
+                        TableParts::row_strip(
+                            ui,
+                            ("rules-row", &table.group.key, row.n),
+                            TableParts::ROW_HIGH,
+                            &cols,
+                            (at % 2 == 1).then_some(t.stripe),
+                            |strip| {
+                                self.row(
+                                    strip,
+                                    table.lists,
+                                    row,
+                                    &table.labels[at],
+                                    &group_key,
+                                    &mut edits,
+                                );
+                            },
+                        );
+                    },
+                );
+            });
             draft_edit = self.draft_row(ui, table, &cols);
         });
         self.apply_rule_edits(ui, table.group, &group_key, edits, draft_edit, asks);
@@ -433,22 +438,25 @@ impl RulesSection<'_> {
             if let Some(draft) = self.state.new_rule.clone() {
                 let t = theme::tokens(ui.ctx());
                 let tint = (table.group.rows.len() % 2 == 1).then_some(t.stripe);
-                TableParts::row_strip(
-                    ui,
-                    ("rules-draft", &table.group.key),
-                    TableParts::ROW_HIGH,
-                    cols,
-                    tint,
-                    |strip| {
-                        let (updated, dropped) =
-                            Self::draft_cells(strip, table.blank, table.lists, draft);
-                        if dropped {
-                            discard = true;
-                        } else {
-                            next = Some(updated);
-                        }
-                    },
-                );
+                let saving = self.state.presses.is_flying(NEW_RULE_KEY);
+                ui.add_enabled_ui(!saving, |ui| {
+                    TableParts::row_strip(
+                        ui,
+                        ("rules-draft", &table.group.key),
+                        TableParts::ROW_HIGH,
+                        cols,
+                        tint,
+                        |strip| {
+                            let (updated, dropped) =
+                                Self::draft_cells(strip, table.blank, table.lists, draft);
+                            if dropped {
+                                discard = true;
+                            } else {
+                                next = Some(updated);
+                            }
+                        },
+                    );
+                });
                 toolparts::muted(ui, "Pick what it changes");
             }
         }
@@ -662,7 +670,7 @@ impl RulesSection<'_> {
             res.widget_info(|| {
                 let mut info = egui::WidgetInfo::labeled(
                     egui::accesskit::Role::TextInput,
-                    true,
+                    ui.is_enabled(),
                     "Author of the new rule",
                 );
                 info.current_text_value = Some(who.clone());
@@ -777,7 +785,7 @@ impl RulesSection<'_> {
                 if pressed && self.state.sent_rule.as_ref() != Some(&next) {
                     self.state.sent_rule = Some(next.clone());
                     asks.push(ToolAsk::Repos {
-                        key: "rule new".into(),
+                        key: NEW_RULE_KEY.into(),
                         act: next.act(None),
                     });
                 }
@@ -791,7 +799,7 @@ impl RulesSection<'_> {
         }
         toolparts::said(ui, self.state.presses.said(group_key).filter(|s| !s.ok));
         if draft.here {
-            toolparts::said(ui, self.state.presses.said("rule new").filter(|s| !s.ok));
+            toolparts::said(ui, self.state.presses.said(NEW_RULE_KEY).filter(|s| !s.ok));
         }
     }
 

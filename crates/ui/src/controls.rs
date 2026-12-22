@@ -579,12 +579,16 @@ fn dropdown_core<S: AsRef<str>>(ui: &mut Ui, drop: &Dropdown<'_, S>) -> (Option<
     let hovered = theme::forced_hover(ui.ctx());
     let before = ui.visuals().widgets.clone();
     flat(ui.style_mut(), hovered);
+    let enabled = ui.is_enabled();
     let res = egui::ComboBox::from_id_salt(salt)
         .selected_text(RichText::new(face_text).color(shown_ink.unwrap_or_else(|| face_ink(ui))))
         .icon(|ui, rect, _, open| chevron(ui, rect, open))
         .width(width)
         .wrap_mode(egui::TextWrapMode::Extend)
         .show_ui(ui, |ui| {
+            if !enabled {
+                ui.disable();
+            }
             ui.set_min_width(120.0);
             for (i, o) in options.iter().enumerate() {
                 let selected = o.as_ref() == shown;

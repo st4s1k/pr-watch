@@ -126,7 +126,7 @@ fn typed_edit(
     };
     let res = ui.add(edit.hint_text(hint));
     res.widget_info(|| {
-        let mut info = WidgetInfo::labeled(Role::TextInput, true, name);
+        let mut info = WidgetInfo::labeled(Role::TextInput, ui.is_enabled(), name);
         info.current_text_value = Some(text.to_string());
         info
     });
@@ -138,7 +138,9 @@ fn typed_edit(
     if res.changed() {
         drafts.insert(key.to_string(), text.into_owned());
     }
-    if res.has_focus() || res.changed() {
+    let started = edits.editing.contains_key(key);
+    let held = started && !ui.is_enabled();
+    if res.has_focus() || res.changed() || started {
         edits.editing.insert(
             key.to_string(),
             PendingToolEdit {
@@ -147,8 +149,11 @@ fn typed_edit(
             },
         );
     }
-    if res.has_focus() && !res.lost_focus() {
+    if held || (res.has_focus() && !res.lost_focus()) {
         edits.focused.insert(key.to_string());
+    }
+    if held {
+        return None;
     }
     if res.lost_focus() || !res.has_focus() {
         return edits.flush_one(key, drafts);

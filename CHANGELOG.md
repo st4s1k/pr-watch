@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review that cannot start no longer posts on the teammate's PR at every check
+
+- **Fixed** When the session of a review could not start, PR Watch posted a change request on the teammate's PR and dismissed it again at every check. Now it does so once for each head of the PR. The next checks start the session first, and the session then posts the change request itself. PR Watch still tries again at every check, and still reports an error after 10 minutes.
+
 ### On Windows, a click on a program or script shows it in its folder and never runs it
 
 - **Fixed** On Windows, a click on a link to a program, a script or an unknown file now shows it in its folder. Before, the click ran it. The presses that show a log, an export or a support bundle show the file in its folder too, where they opened it before.

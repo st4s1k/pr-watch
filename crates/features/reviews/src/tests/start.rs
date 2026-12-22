@@ -1063,10 +1063,14 @@ mod parts {
     }
 
     fn fake_facts(host: &mut prw_core::githost::MockGitHost) {
-        host.expect_facts().returning(|_, _| {
+        facts_at(host, "a000301");
+    }
+
+    fn facts_at(host: &mut prw_core::githost::MockGitHost, head: &'static str) {
+        host.expect_facts().returning(move |_, _| {
             Ok(prw_core::githost::Facts {
                 open: true,
-                head: "a000301".parse().unwrap(),
+                head: head.parse().unwrap(),
                 author: "ann".parse().unwrap(),
                 base: "main".into(),
                 default_branch: "main".into(),
@@ -1296,40 +1300,74 @@ mod parts {
         );
     }
 
-    #[test]
-    fn begin_rolls_back_lock_and_claim_when_session_launch_fails() {
-        let mut w = World::new("pre-lock-rollback");
-        setup_launch(&mut w, false);
-
+    fn posting(head: &'static str, posts: usize) -> Mocks {
         let mut mocks = Mocks::default();
-        fake_facts(&mut mocks.host);
+        facts_at(&mut mocks.host, head);
         mocks.host.expect_review_off().returning(|_, _, _| false);
         mocks
             .host
             .expect_review()
-            .times(1)
+            .times(posts)
             .returning(|_, _, _, _, _, _| prw_core::githost::Wrote::Done("9001".into()));
         mocks
             .host
             .expect_fold_old_reviews()
-            .times(1)
+            .times(posts)
             .returning(|_, _, _| Ok(()));
+        mocks
+    }
+
+    fn posting_and_dismissing(head: &'static str, times: usize) -> Mocks {
+        let mut mocks = posting(head, times);
         mocks
             .host
             .expect_edit_review()
-            .times(1)
+            .times(times)
             .returning(|_, _, _, _| prw_core::githost::Wrote::Done("9001".into()));
         mocks
             .host
             .expect_dismiss()
             .withf(|_, _, id, _| id == "9001")
-            .times(1)
+            .times(times)
             .returning(|_, _, _, _| prw_core::githost::Wrote::Done(String::new()));
+        mocks
+    }
 
+    fn launch_fails(w: &mut World, times: usize) {
         w.sessions
             .expect_start()
-            .times(1)
+            .times(times)
             .returning(|_, _, _, _| Err(prw_core::session::StartError::EndedAtOnce("boom".into())));
+    }
+
+    fn starts(w: &mut World, mocks: &Mocks) -> bool {
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            ReviewParts {
+                host: Some(&mocks.host),
+                ..mocks.reviews(state_dir, sessions, programs)
+            }
+            .start()
+            .start_one(ctx, KEY, false)
+        })
+    }
+
+    fn assert_no_lock_and_no_claim(w: &World) {
+        assert!(crate::lock::Lock::get(&w.conn, KEY).unwrap().is_none());
+        assert!(crate::claim::Claim::held(&w.conn, KEY, NOW)
+            .unwrap()
+            .is_none());
+    }
+
+    fn unstarted(w: &World) -> Option<String> {
+        keep::Keep::on(&w.conn).note_get(UNSTARTED, KEY).unwrap()
+    }
+
+    #[test]
+    fn begin_rolls_back_lock_and_claim_when_session_launch_fails() {
+        let mut w = World::new("pre-lock-rollback");
+        setup_launch(&mut w, false);
+        let mocks = posting_and_dismissing("a000301", 1);
+        launch_fails(&mut w, 1);
         w.gone_on_end();
 
         let result = w.ctx(|state_dir, sessions, programs, ctx| {
@@ -1342,15 +1380,98 @@ mod parts {
         });
 
         assert!(result.is_err());
-        assert!(crate::lock::Lock::get(&w.conn, KEY).unwrap().is_none());
-        assert!(crate::claim::Claim::held(&w.conn, KEY, NOW)
-            .unwrap()
-            .is_none());
+        assert_no_lock_and_no_claim(&w);
         assert_eq!(crate::runs::Runs::moves(&w.conn, KEY).unwrap(), Vec::new());
         assert_eq!(
             crate::runs::Runs::list(&w.conn, KEY).unwrap(),
             Vec::<serde_json::Value>::new()
         );
+    }
+
+    #[test]
+    fn a_start_that_fails_again_at_the_same_head_writes_nothing_more_on_the_pr() {
+        let mut w = World::new("unstarted-same-head");
+        setup_launch(&mut w, false);
+        let mocks = posting_and_dismissing("a000301", 1);
+        launch_fails(&mut w, 3);
+        w.gone_on_end();
+
+        for _ in 0..3 {
+            assert!(!starts(&mut w, &mocks));
+            assert_no_lock_and_no_claim(&w);
+        }
+    }
+
+    #[test]
+    fn a_start_that_works_after_a_failed_one_leaves_the_lock_to_its_session() {
+        let mut w = World::new("unstarted-then-works");
+        setup_launch(&mut w, false);
+        launch_fails(&mut w, 1);
+        w.sessions
+            .expect_start()
+            .times(1)
+            .returning(|_, _, _, _| Ok(()));
+        w.gone_on_end();
+
+        assert!(!starts(&mut w, &posting_and_dismissing("a000301", 1)));
+        assert_eq!(unstarted(&w).as_deref(), Some("a000301"));
+        assert!(starts(&mut w, &posting("a000301", 0)));
+
+        let live: Vec<Record> = Record::live_rows(&w.conn)
+            .unwrap()
+            .into_iter()
+            .map(Result::unwrap)
+            .collect();
+        assert_eq!(live.len(), 1);
+        assert!(
+            live[0]
+                .first
+                .contains("Run a new pass: `pr-watch review start-pass orders 301"),
+            "{}",
+            live[0].first
+        );
+        assert_eq!(unstarted(&w), None);
+    }
+
+    #[test]
+    fn a_new_head_after_a_failed_start_is_locked_before_its_session_starts() {
+        let mut w = World::new("unstarted-new-head");
+        setup_launch(&mut w, false);
+        launch_fails(&mut w, 2);
+        w.gone_on_end();
+
+        assert!(!starts(&mut w, &posting_and_dismissing("a000301", 1)));
+        w.picture(&Picture {
+            key: KEY.into(),
+            head: "b000301".parse().ok(),
+            author: "ann".into(),
+            ..Picture::default()
+        });
+
+        assert!(!starts(&mut w, &posting_and_dismissing("b000301", 1)));
+        assert_no_lock_and_no_claim(&w);
+    }
+
+    #[test]
+    fn a_lock_github_refuses_is_tried_again_before_the_session_starts() {
+        let mut w = World::new("unstarted-lock-refused");
+        setup_launch(&mut w, false);
+        launch_fails(&mut w, 1);
+        w.gone_on_end();
+        let mut refusing = Mocks::default();
+        fake_facts(&mut refusing.host);
+        refusing
+            .host
+            .expect_review()
+            .times(1)
+            .returning(|_, _, _, _, _, _| {
+                prw_core::githost::Wrote::Refused(prw_core::githost::Why("HTTP 422".into()))
+            });
+
+        assert!(!starts(&mut w, &refusing));
+        assert_eq!(unstarted(&w), None);
+
+        assert!(!starts(&mut w, &posting_and_dismissing("a000301", 1)));
     }
 
     fn begin_losing_to(w: &mut World, holder: &str) -> usize {

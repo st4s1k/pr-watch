@@ -52,6 +52,7 @@ const CONTINUE_HELD: &str = "continue-held";
 const GO_ON: &str = "continue";
 const FAULT_KIND: &str = "pass start fault";
 const FAULT_WAIT: i64 = 600;
+const UNSTARTED: &str = "review-unstarted";
 
 pub struct Start<'a> {
     pub(crate) parts: ReviewParts<'a>,
@@ -573,6 +574,7 @@ impl<'a> Start<'a> {
             Err(why) => {
                 if let Some((repo_cfg, session_id)) = &pre_locked {
                     self.cancel_pre_lock_in(lane, repo_cfg, pr_key, session_id);
+                    Self::note_unstarted_in(lane, &key, picture.head_str());
                 }
                 Err(why)
             }
@@ -599,6 +601,9 @@ impl<'a> Start<'a> {
             return Ok(PreLock::None);
         };
         let key = pr_key.to_string();
+        if !resuming && lane.read(|ctx| Self::unstarted_at_head(ctx, &key))?? {
+            return Ok(PreLock::None);
+        }
         let repo = pr_key.repo();
         let Some(repo_cfg) = pr_key.repo_name().and_then(|name| {
             Settings::of(self.parts.state_dir).repo_with_login(&name, self.parts.account())
@@ -659,6 +664,23 @@ impl<'a> Start<'a> {
             session_id,
             info,
         })
+    }
+
+    fn unstarted_at_head(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
+        let Some(head) = keep::Keep::on(ctx.conn).note_get(UNSTARTED, key)? else {
+            return Ok(false);
+        };
+        Ok(head == ctx.picture(key)?.head_str())
+    }
+
+    fn note_unstarted_in(lane: &impl CtxLane, key: &str, head: &str) {
+        let (key_s, head_s) = (key.to_string(), head.to_string());
+        lane.write(move |ctx| {
+            keep::Keep::on(ctx.conn)
+                .note_put(UNSTARTED, &key_s, &head_s)
+                .or_log("review unstarted note");
+        })
+        .or_log("review unstarted note");
     }
 
     fn input_words(ctx: &Ctx, key: &str, input: &InputWords<'_>) -> Result<String, Error> {
@@ -749,6 +771,9 @@ impl<'a> Start<'a> {
         keep::Keep::on(ctx.conn)
             .note_del(crate::press::REVIEW_STOPPED, key)
             .or_log("review stopped note");
+        keep::Keep::on(ctx.conn)
+            .note_del(UNSTARTED, key)
+            .or_log("review unstarted note");
         if let Some(kind) = short {
             Record::relabel(ctx.conn, id, kind.session)?;
         }

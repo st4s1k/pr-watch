@@ -6056,6 +6056,21 @@ mod reviews_start_fault {
         assert_eq!(again.len(), 1, "{again:?}");
         assert_eq!(again[0]["count"], 1, "{again:?}");
     }
+
+    #[test]
+    fn a_pass_whose_session_cannot_start_asks_for_changes_on_the_pr_only_once() {
+        let w = World::alone(CONFIG);
+        github(&w);
+        for now in [T1, T1_5, T1_9, T1_11, T1_13] {
+            check(&w, now);
+        }
+        let posts =
+            w.s.github_seen()
+                .into_iter()
+                .filter(|call| call.starts_with("POST repos/acme/orders/pulls/201/reviews"))
+                .count();
+        assert_eq!(posts, 1);
+    }
 }
 
 mod reviews_words {

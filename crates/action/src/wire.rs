@@ -79,7 +79,7 @@ pub const VALUED: [&str; 67] = [
     "--words",
     "--workflow",
 ];
-const PLAIN: [&str; 38] = [
+const PLAIN: [&str; 36] = [
     "--app",
     "--catalog",
     "--ask",
@@ -94,10 +94,8 @@ const PLAIN: [&str; 38] = [
     "--clear",
     "--comments",
     "--dry-run",
-    "--facts",
     "--remove",
     "--mark",
-    "--no-desc",
     "--full",
     "--no-mark",
     "--story",

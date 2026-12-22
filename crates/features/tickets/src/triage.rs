@@ -61,14 +61,13 @@ impl Triage {
         }
     }
 
-    fn sub_snapshot(row: &Value, stage: TriageStage, nobody: bool) -> TriageSub<'_> {
+    fn sub_snapshot(row: &Value, stage: TriageStage) -> TriageSub<'_> {
         TriageSub {
             key: key(row),
             title: row["title"].as_str().unwrap_or(""),
             description: String::new(),
             stage,
             unassigned: row["assignee"].as_str().is_none_or(str::is_empty),
-            nobody,
         }
     }
 
@@ -111,22 +110,18 @@ impl Triage {
                     ok = false;
                     break;
                 }
-                subs.push(Self::sub_snapshot(one, stage, true));
+                subs.push(Self::sub_snapshot(one, stage));
             }
             if ok {
                 all.push(TriageStory {
                     key: key(head),
                     title: head["title"].as_str().unwrap_or(""),
                     description: String::new(),
-                    stage: Self::stage_of(head),
-                    mine: true,
-                    subtask: false,
-                    nobody: true,
                     subs,
                 });
             }
         }
-        TriagePlan::untouched(all)
+        all
     }
 
     fn kept(conn: &Db) -> Value {

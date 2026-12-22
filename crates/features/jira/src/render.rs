@@ -45,13 +45,11 @@ impl Render<'_> {
             let _ = writeln!(out, "links   : {}", links.join(", "));
         }
         let description = value("description");
-        if !args.has("--no-desc") {
-            let _ = writeln!(out, "\n{}", "-".repeat(72));
-            if description.is_empty() {
-                out.push_str("(The export has an empty description, a known export problem. Read the comments below,\n and ask for a new export before you quote the ticket.)\n");
-            } else {
-                let _ = writeln!(out, "{description}");
-            }
+        let _ = writeln!(out, "\n{}", "-".repeat(72));
+        if description.is_empty() {
+            out.push_str("(The export has an empty description, a known export problem. Read the comments below,\n and ask for a new export before you quote the ticket.)\n");
+        } else {
+            let _ = writeln!(out, "{description}");
         }
         let comments = it.comments();
         if (args.has("--comments") || description.is_empty()) && !comments.is_empty() {

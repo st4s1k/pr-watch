@@ -658,3 +658,23 @@ fn a_story_whose_claim_cannot_be_read_is_not_sorted_and_neither_is_any_while_the
         .unwrap();
     assert_eq!(sorted(), 0, "the note is damaged");
 }
+
+#[test]
+fn a_story_with_a_subtask_in_progress_is_left_out_of_sorting() {
+    let (_state_dir, conn) = world("sub-in-progress");
+    let busy = story();
+    let mut busy_sub = sub("PRJ-11", "");
+    busy_sub["category"] = json!(crate::read::PROGRESS);
+    let mut clean = story();
+    clean["key"] = json!("PRJ-2");
+    let mut clean_sub = sub("PRJ-21", "");
+    clean_sub["parent"]["key"] = json!("PRJ-2");
+
+    let found = Triage::stories(
+        &conn,
+        &TicketPrs::default(),
+        &[&busy, &busy_sub, &clean, &clean_sub],
+    );
+    let keys: Vec<&str> = found.iter().map(|s| s.key).collect();
+    assert_eq!(keys, ["PRJ-2"]);
+}

@@ -546,7 +546,7 @@ impl TicketRun<'_> {
             (ReworkResume::MissingSession(line), _, _) => Err(Error::Refused(line)),
             _ => Err(Error::Refused(format!("{key}: no build session to resume"))),
         };
-        if ReworkPlan::should_rollback(was_stopped, outcome.is_err()) {
+        if was_stopped && outcome.is_err() {
             if let Ok(stopped) = moves(StepEvent::Stop) {
                 stopped.or_log("stop ticket");
             }

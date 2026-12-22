@@ -49,15 +49,6 @@ fn menu_offers_start_only_when_startable_and_unrefused() {
 }
 
 #[test]
-fn kept_repo_requires_known_setting() {
-    assert_eq!(
-        MySessionPlan::keep_valid_repo(Some("orders"), true),
-        Some("orders")
-    );
-    assert_eq!(MySessionPlan::keep_valid_repo(Some("orders"), false), None);
-}
-
-#[test]
 fn prompt_and_repo_refusal_name_the_ticket() {
     assert!(MySessionPlan::missing_repo_refusal("PRJ-1").contains("cannot tell which repo"));
     assert_eq!(MySessionPlan::prompt("PRJ-1"), "let's work on PRJ-1");

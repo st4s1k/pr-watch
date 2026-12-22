@@ -121,8 +121,6 @@ fn rework_guard_checks_holds_only_when_stopped() {
         ReworkPlan::guard(true, None, Some("open pr")),
         Some("open pr".into())
     );
-    assert!(ReworkPlan::should_rollback(true, true));
-    assert!(!ReworkPlan::should_rollback(false, true));
 }
 
 #[test]

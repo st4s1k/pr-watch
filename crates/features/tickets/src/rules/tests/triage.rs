@@ -7,7 +7,6 @@ fn sub(key: &str, unassigned: bool) -> TriageSub<'_> {
         description: String::new(),
         stage: TriageStage::Open,
         unassigned,
-        nobody: true,
     }
 }
 
@@ -16,10 +15,6 @@ fn story<'a>(key: &'a str, subs: Vec<TriageSub<'a>>) -> TriageStory<'a> {
         key,
         title: "Story",
         description: String::new(),
-        stage: TriageStage::Open,
-        mine: true,
-        subtask: false,
-        nobody: true,
         subs,
     }
 }
@@ -99,21 +94,6 @@ fn assign_todo_picks_unassigned_for_you_subtasks() {
 }
 
 #[test]
-fn untouched_excludes_stories_with_active_subtask() {
-    let mut busy_sub = sub("PRJ-11", true);
-    busy_sub.stage = TriageStage::Progress;
-    let busy = story("PRJ-1", vec![busy_sub]);
-    let clean = story("PRJ-2", vec![sub("PRJ-21", true)]);
-    assert_eq!(
-        TriagePlan::untouched(vec![busy, clean])
-            .iter()
-            .map(|s| s.key)
-            .collect::<Vec<_>>(),
-        ["PRJ-2"]
-    );
-}
-
-#[test]
 fn words_marks_other_unsure_and_sorting() {
     let clean = story("PRJ-2", vec![sub("PRJ-21", true), sub("PRJ-22", true)]);
     let answers = json!({"PRJ-21": {"for": "other", "who": "devops"}, "PRJ-23": {"for": "unsure"}});
@@ -174,16 +154,11 @@ fn sorting_prompt_holds_outside_rule_and_wraps_titles_and_descriptions() {
         description: INJECT.into(),
         stage: TriageStage::Open,
         unassigned: true,
-        nobody: true,
     };
     let st = TriageStory {
         key: "PRJ-1",
         title: &head_title,
         description: INJECT.into(),
-        stage: TriageStage::Open,
-        mine: true,
-        subtask: false,
-        nobody: true,
         subs: vec![sub_one],
     };
     let due = vec![&st.subs[0]];

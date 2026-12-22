@@ -54,10 +54,6 @@ impl MySessionPlan {
         "Your session on it runs already: Open terminal is in its row's menu"
     }
 
-    pub fn keep_valid_repo(kept: Option<&str>, is_known: bool) -> Option<&str> {
-        kept.filter(|_| is_known)
-    }
-
     pub fn missing_repo_refusal(key: &str) -> String {
         format!(
             "{key}: PR Watch cannot tell which repo it belongs to: Start asks, or name it in the ticket"

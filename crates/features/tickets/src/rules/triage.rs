@@ -30,7 +30,6 @@ pub struct TriageSub<'a> {
     pub description: String,
     pub stage: TriageStage,
     pub unassigned: bool,
-    pub nobody: bool,
 }
 
 #[derive(Clone)]
@@ -38,10 +37,6 @@ pub struct TriageStory<'a> {
     pub key: &'a str,
     pub title: &'a str,
     pub description: String,
-    pub stage: TriageStage,
-    pub mine: bool,
-    pub subtask: bool,
-    pub nobody: bool,
     pub subs: Vec<TriageSub<'a>>,
 }
 
@@ -169,20 +164,6 @@ impl TriagePlan {
 
     pub fn is_candidate_head(mine: bool, subtask: bool, stage: TriageStage) -> bool {
         mine && !subtask && stage != TriageStage::Done
-    }
-
-    pub fn untouched(stories: Vec<TriageStory<'_>>) -> Vec<TriageStory<'_>> {
-        stories
-            .into_iter()
-            .filter(|story| {
-                Self::is_candidate_head(story.mine, story.subtask, story.stage)
-                    && story.nobody
-                    && story
-                        .subs
-                        .iter()
-                        .all(|one| one.nobody && one.stage != TriageStage::Progress)
-            })
-            .collect()
     }
 
     pub fn assign_todo<'a>(untouched: &[TriageStory<'a>], all: &Value) -> Vec<&'a str> {

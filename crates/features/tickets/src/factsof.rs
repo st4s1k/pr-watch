@@ -132,7 +132,7 @@ impl FactsOf<'_> {
 
     fn dev(&self, repo: &str, picture: &Picture, before: Option<&Pull>) -> Dev {
         let latched = before.map_or(Dev::Unknown, Pull::dev);
-        let (found, _) = self.main(repo, picture);
+        let found = self.main(repo, picture);
         match (found, latched) {
             (Dev::In, _) | (Dev::Unknown, Dev::In) => Dev::In,
             (Dev::Unknown, Dev::Waits) => Dev::Waits,
@@ -140,38 +140,19 @@ impl FactsOf<'_> {
         }
     }
 
-    pub(crate) fn why_dev(&self, pull: &Pull) -> Option<String> {
-        let PullState::Merged { .. } = pull.state else {
-            return None;
-        };
-        let picture = self.picture(&pull.name())?;
-        let (dev, why) = self.main(&pull.repo, &picture);
-        Some(format!("{}: dev {dev:?}, {why}", pull.name()))
-    }
-
-    fn main(&self, repo: &str, picture: &Picture) -> (Dev, String) {
+    fn main(&self, repo: &str, picture: &Picture) -> Dev {
         let Some(ci) = Main::of(repo).ci(self.conn) else {
-            return (Dev::Unknown, "no run of main is kept".into());
+            return Dev::Unknown;
         };
-        let commit = ci["commit"].as_str().unwrap_or_default();
         let merge = picture
             .merge_commit
             .as_ref()
             .map(prw_types::CommitSha::as_str)
             .unwrap_or_default();
-        let state = ci["state"].as_str().unwrap_or_default();
-        let seen = format!(
-            "main is {state} on {}, read {}, merged {} on {}",
-            short(commit),
-            ci["readAt"].as_str().unwrap_or("never"),
-            picture.merged_at,
-            short(merge)
-        );
         match MainRun::of(Some(&ci), merge, &picture.merged_at) {
-            MainRun::SameGreen => (Dev::In, format!("by the same commit: {seen}")),
-            MainRun::LaterGreen => (Dev::In, format!("by a later green run: {seen}")),
-            MainRun::SameWaits => (Dev::Waits, format!("the run of the merge commit: {seen}")),
-            MainRun::NoFact => (Dev::Unknown, format!("no fact: {seen}")),
+            MainRun::SameGreen | MainRun::LaterGreen => Dev::In,
+            MainRun::SameWaits => Dev::Waits,
+            MainRun::NoFact => Dev::Unknown,
         }
     }
 

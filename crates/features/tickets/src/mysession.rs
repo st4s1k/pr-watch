@@ -97,10 +97,9 @@ impl MySession<'_> {
             repo.parse()
                 .is_ok_and(|name| settings.repo(&name).is_some())
         });
-        let repo = MySessionPlan::keep_valid_repo(kept_repo.as_deref(), is_known).map_or_else(
-            || Work::pick_repo(state_dir, conn, self.run.branches, self.run.reads, row),
-            String::from,
-        );
+        let repo = kept_repo.filter(|_| is_known).unwrap_or_else(|| {
+            Work::pick_repo(state_dir, conn, self.run.branches, self.run.reads, row)
+        });
         Ok(Place {
             repo,
             story: story.map(String::from),

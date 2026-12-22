@@ -155,10 +155,6 @@ impl ReworkPlan {
             ReworkResume::MissingSession(format!("{key}: no build session to resume"))
         }
     }
-
-    pub fn should_rollback(was_stopped: bool, failed: bool) -> bool {
-        was_stopped && failed
-    }
 }
 
 pub struct ResumeAt;

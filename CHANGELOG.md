@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Approve never sends a second approval to GitHub
+
+- **Fixed** Approve now uses up its offer before it asks GitHub. It puts the offer back only when GitHub says no. Before, PR Watch sometimes could not save an approval GitHub had already taken. The card then kept Approve and showed an error, and a second press sent the PR's author a second approval.
+
 ### Rebase now stops when PR Watch cannot read what it knows about the PR
 
 - **Fixed** Rebase now is refused when PR Watch cannot read what it stored about the PR, and the message says so. The PR's card stays where it is. Before, the press skipped its own checks and moved the card to Behind main, even when no rebase could follow.

@@ -99,7 +99,7 @@ fn approve_is_not_sent_when_your_change_request_cannot_be_read() {
 }
 
 #[test]
-fn approve_that_landed_says_so_when_its_note_cannot_be_kept() {
+fn an_approval_that_landed_is_never_sent_twice_when_the_state_breaks_after_it() {
     let mut w = World::new("approve-landed-unread");
     offered(&mut w, "a000301");
     let db = w.state_dir().db();
@@ -115,9 +115,171 @@ fn approve_that_landed_says_so_when_its_note_cannot_be_kept() {
 
     let (code, said) = press(&mut w, Ok(&mocks.host), "a000301");
 
-    assert_eq!(code, 500, "{said}");
+    assert_eq!(code, 200, "{said}");
+    assert_eq!(said["message"], "Approved orders#301 at a000301", "{said}");
+    prw_store::testhelp::TestDb::rename_table(&w.state_dir().db(), "serve_gone", "serve").unwrap();
+    assert_eq!(Claim::offered(&w.conn, KEY).unwrap(), None);
+    let (again, said) = press(&mut w, Ok(&mocks.host), "a000301");
+    assert_eq!(again, 409, "{said}");
+}
+
+fn asked(w: &mut World, head: &str) -> Asked {
+    w.ctx(|state_dir, _, _, ctx| {
+        Approve::of(state_dir, Err("no host"))
+            .ask(ctx, &json!({"repo": "orders", "pr": 301, "head": head}))
+            .unwrap()
+    })
+}
+
+fn offered_at(w: &World) -> Option<String> {
+    prw_store::keep::Keep::on(&w.conn)
+        .note_get("review-offered-at", KEY)
+        .unwrap()
+}
+
+#[test]
+fn the_offer_is_spent_before_github_is_asked() {
+    let mut w = World::new("approve-spent-first");
+    offered(&mut w, "a000301");
+    Claim::drop_approval(&mut w.conn, KEY, Some("a000301")).unwrap();
+    let asked = asked(&mut w, "a000301");
+
+    w.ctx(|_, _, _, ctx| Approve::take(ctx, &asked)).unwrap();
+
+    assert_eq!(Claim::offered(&w.conn, KEY).unwrap(), None);
+    assert_eq!(Claim::dropped(&w.conn, KEY).unwrap(), None);
+    assert_eq!(offered_at(&w), None);
+}
+
+#[test]
+fn an_offer_github_refused_comes_back_with_its_ready_time() {
+    let mut w = World::new("approve-put-back");
+    offered(&mut w, "a000301");
+    prw_store::keep::Keep::on(&w.conn)
+        .note_put("review-offered-at", KEY, "2026-01-01T00:00:00Z")
+        .unwrap();
+    let mut mocks = Mocks::default();
+    mocks
+        .host
+        .expect_approve()
+        .times(1)
+        .returning(|_, _, _| Wrote::Refused(Why("HTTP 422".into())));
+
+    let (code, said) = press(&mut w, Ok(&mocks.host), "a000301");
+
+    assert_eq!(code, 502, "{said}");
+    assert_eq!(
+        said["message"],
+        "GitHub did not take the approval: HTTP 422"
+    );
+    assert_eq!(
+        Claim::offered(&w.conn, KEY).unwrap().as_deref(),
+        Some("a000301")
+    );
+    assert_eq!(offered_at(&w).as_deref(), Some("2026-01-01T00:00:00Z"));
+}
+
+#[test]
+fn a_newer_offer_written_meanwhile_stays_when_github_refuses() {
+    let mut w = World::new("approve-newer-offer");
+    offered(&mut w, "a000301");
+    let asked = asked(&mut w, "a000301");
+    let taken = w.ctx(|_, _, _, ctx| Approve::take(ctx, &asked)).unwrap();
+    Claim::offer(&mut w.conn, KEY, Some("b000302")).unwrap();
+
+    let (code, _) = w.ctx(|_, _, _, ctx| Approve::put_back(ctx, &asked, &taken, "HTTP 422"));
+
+    assert_eq!(code, 502);
+    assert_eq!(
+        Claim::offered(&w.conn, KEY).unwrap().as_deref(),
+        Some("b000302")
+    );
+}
+
+#[test]
+fn a_dropped_approval_comes_back_on_a_refusal_and_goes_once_it_lands() {
+    let mut w = World::new("approve-dropped");
+    offered(&mut w, "a000301");
+    Claim::offer(&mut w.conn, KEY, None).unwrap();
+    Claim::drop_approval(&mut w.conn, KEY, Some("a000301")).unwrap();
+    let mut mocks = Mocks::default();
+    let mut seq = mockall::Sequence::new();
+    mocks
+        .host
+        .expect_approve()
+        .times(1)
+        .in_sequence(&mut seq)
+        .returning(|_, _, _| Wrote::Refused(Why("HTTP 422".into())));
+    mocks
+        .host
+        .expect_approve()
+        .times(1)
+        .in_sequence(&mut seq)
+        .returning(|_, _, _| Wrote::Done("r1".into()));
+
+    let (refused, said) = press(&mut w, Ok(&mocks.host), "a000301");
+    assert_eq!(refused, 502, "{said}");
+    assert_eq!(
+        Claim::dropped(&w.conn, KEY).unwrap().as_deref(),
+        Some("a000301")
+    );
+    assert_eq!(Claim::offered(&w.conn, KEY).unwrap(), None);
+
+    let (landed, said) = press(&mut w, Ok(&mocks.host), "a000301");
+    assert_eq!(landed, 200, "{said}");
+    assert_eq!(Claim::dropped(&w.conn, KEY).unwrap(), None);
+}
+
+#[test]
+fn a_put_back_that_fails_says_so_after_githubs_reason() {
+    let mut w = World::new("approve-put-back-fails");
+    offered(&mut w, "a000301");
+    let asked = asked(&mut w, "a000301");
+    let taken = w.ctx(|_, _, _, ctx| Approve::take(ctx, &asked)).unwrap();
+    prw_store::testhelp::TestDb::rename_table(&w.state_dir().db(), "serve", "serve_gone").unwrap();
+
+    let (code, said) = w.ctx(|_, _, _, ctx| Approve::put_back(ctx, &asked, &taken, "HTTP 422"));
+
+    assert_eq!(code, 502, "{said}");
     assert_eq!(said["ok"], false, "{said}");
     let message = said["message"].as_str().unwrap_or_default();
-    assert!(message.contains("could not read"), "{said}");
-    assert!(!message.contains("not approved"), "{said}");
+    assert!(
+        message.contains("GitHub did not take the approval: HTTP 422"),
+        "{said}"
+    );
+    assert!(message.contains("could not put Approve back"), "{said}");
+    assert!(message.contains("no such table: serve"), "{said}");
+}
+
+#[test]
+fn an_offer_that_cannot_be_spent_whole_is_left_as_it_was() {
+    let mut w = World::new("approve-spend-fails");
+    offered(&mut w, "a000301");
+    Claim::drop_approval(&mut w.conn, KEY, Some("a000301")).unwrap();
+    let ready = offered_at(&w);
+    prw_store::testhelp::TestDb::refuse_deletes_of(
+        &w.state_dir().db(),
+        "serve",
+        "%review-dropped%",
+        "disk full",
+    )
+    .unwrap();
+    let mut mocks = Mocks::default();
+    mocks.host.expect_approve().times(0);
+
+    let (code, said) = press(&mut w, Ok(&mocks.host), "a000301");
+
+    assert_eq!(code, 500, "{said}");
+    let message = said["message"].as_str().unwrap_or_default();
+    assert!(message.contains("not approved"), "{said}");
+    assert!(message.contains("disk full"), "{said}");
+    assert_eq!(
+        Claim::offered(&w.conn, KEY).unwrap().as_deref(),
+        Some("a000301")
+    );
+    assert_eq!(offered_at(&w), ready);
+    assert_eq!(
+        Claim::dropped(&w.conn, KEY).unwrap().as_deref(),
+        Some("a000301")
+    );
 }

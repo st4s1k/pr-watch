@@ -148,6 +148,22 @@ impl Claim {
         }
     }
 
+    pub fn offered_at(conn: &Db, key: &str) -> Result<Option<String>, Failure> {
+        keep::Keep::on(conn).note_get(OFFER_AT, key)
+    }
+
+    pub fn offer_again(
+        conn: &mut Db,
+        key: &str,
+        head: &str,
+        at: Option<&str>,
+    ) -> Result<(), Failure> {
+        if let Some(at) = at {
+            keep::Keep::on(conn).note_put(OFFER_AT, key, at)?;
+        }
+        keep::Keep::on(conn).note_put(OFFER, key, head)
+    }
+
     pub fn dropped(conn: &Db, key: &str) -> Result<Option<String>, Failure> {
         keep::Keep::on(conn).note_get(DROPPED, key)
     }

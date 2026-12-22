@@ -203,11 +203,18 @@ impl MergePress {
             Ok(Err(answer)) => return answer,
             Err(why) => return PressLane::crashed(why),
         };
-        if let Some(answer) = approve.land(&asked) {
-            return answer;
+        let taken = lane.write(move |ctx| Approve::take(ctx, &asked).map(|taken| (asked, taken)));
+        let (asked, taken) = match taken {
+            Ok(Ok(both)) => both,
+            Ok(Err(answer)) => return answer,
+            Err(why) => return PressLane::crashed(why),
+        };
+        match approve.land(&asked) {
+            None => Approve::approved(&asked),
+            Some(refused) => lane
+                .write(move |ctx| Approve::put_back(ctx, &asked, &taken, &refused))
+                .unwrap_or_else(PressLane::crashed),
         }
-        lane.write(move |ctx| Approve::keep(ctx, &asked))
-            .unwrap_or_else(PressLane::crashed)
     }
 
     fn delete(lane: &PressLane, branch: &Branch, key: &str) -> (u16, Value) {

@@ -556,7 +556,7 @@ async fn pr_presses_do_not_block_writer_merged_branch() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn pr_press_stale_and_rerun() {
+async fn pr_press_that_lands_while_a_newer_head_is_offered_says_approved_and_keeps_that_offer() {
     let (gate, inside) = Gate::pair();
     let mut github = MockGitHost::new();
     let mut first = true;
@@ -575,11 +575,14 @@ async fn pr_press_stale_and_rerun() {
     gate.wait_inside();
     lean.offer("b000167").await;
     gate.let_go();
-    let stale = pressed.await.unwrap();
-    assert_eq!(stale.0, 409, "{stale:?}");
+    let landed = pressed.await.unwrap();
+    assert_eq!(landed.0, 200, "{landed:?}");
     assert!(
-        stale.1["message"].as_str().unwrap().contains("it changed"),
-        "{stale:?}"
+        landed.1["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("Approved"),
+        "{landed:?}"
     );
     assert_eq!(lean.offered().await.as_deref(), Some("b000167"));
 

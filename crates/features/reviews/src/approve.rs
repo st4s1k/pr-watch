@@ -1,6 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_pr::engine::Ctx;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -15,6 +16,12 @@ pub struct Asked {
     number: prw_types::PrNumber,
     key: String,
     head: String,
+}
+
+pub struct Taken {
+    offered: Option<String>,
+    offered_at: Option<String>,
+    dropped: Option<String>,
 }
 
 pub struct Approve<'a> {
@@ -47,9 +54,13 @@ impl<'a> Approve<'a> {
             Ok(asked) => asked,
             Err(answer) => return answer,
         };
+        let taken = match Self::take(ctx, &asked) {
+            Ok(taken) => taken,
+            Err(answer) => return answer,
+        };
         match self.land(&asked) {
-            Some(answer) => answer,
-            None => Self::keep(ctx, &asked),
+            Some(refused) => Self::put_back(ctx, &asked, &taken, &refused),
+            None => Self::approved(&asked),
         }
     }
 
@@ -85,8 +96,8 @@ impl<'a> Approve<'a> {
         })
     }
 
-    pub fn land(&self, asked: &Asked) -> Option<(u16, Value)> {
-        let refused = match (self.host, asked.head.parse()) {
+    pub fn land(&self, asked: &Asked) -> Option<String> {
+        match (self.host, asked.head.parse()) {
             (Ok(host), Ok(head)) => host
                 .approve(&asked.repo, asked.number, &head)
                 .landed()
@@ -94,31 +105,80 @@ impl<'a> Approve<'a> {
                 .map(|why| why.to_string()),
             (Ok(_), Err(why)) => Some(why.to_string()),
             (Err(missing), _) => Some(missing.to_string()),
-        };
-        refused.map(|line| Self::said(502, false, ApproveRule::land_error_message(&line)))
+        }
     }
 
-    pub fn keep(ctx: &mut Ctx, asked: &Asked) -> (u16, Value) {
+    pub fn take(ctx: &mut Ctx, asked: &Asked) -> Result<Taken, (u16, Value)> {
+        let (key, head) = (asked.key.as_str(), asked.head.as_str());
+        let spent = Db::write_step_in(
+            ctx,
+            |ctx| ctx.conn,
+            |ctx| -> Result<_, Failure> {
+                let taken = match Self::read_offer(ctx, key, head) {
+                    Ok(taken) => taken,
+                    Err(answer) => return Ok(Err(answer)),
+                };
+                Claim::offer(ctx.conn, key, None)?;
+                Claim::drop_approval(ctx.conn, key, None)?;
+                Ok(Ok(taken))
+            },
+        );
+        spent.unwrap_or_else(|why| {
+            Err(Self::said(
+                500,
+                false,
+                ApproveRule::untaken_message(key, &why.line),
+            ))
+        })
+    }
+
+    fn read_offer(ctx: &Ctx, key: &str, head: &str) -> Result<Taken, (u16, Value)> {
+        let unread =
+            |why: Failure| Self::said(500, false, ApproveRule::unread_message(key, &why.line));
+        let snap = Self::snap(ctx, key, head).map_err(unread)?;
+        if let Some(refused) = ApproveRule::refusal(&snap) {
+            return Err(Self::said(409, false, refused));
+        }
+        Ok(Taken {
+            offered_at: Claim::offered_at(ctx.conn, key).map_err(unread)?,
+            offered: snap.offered,
+            dropped: snap.dropped,
+        })
+    }
+
+    pub fn put_back(ctx: &mut Ctx, asked: &Asked, taken: &Taken, refused: &str) -> (u16, Value) {
+        let key = asked.key.as_str();
+        let refused = ApproveRule::land_error_message(refused);
+        let back = Db::write_step_in(
+            ctx,
+            |ctx| ctx.conn,
+            |ctx| -> Result<(), Failure> {
+                if let (Some(head), None) =
+                    (taken.offered.as_deref(), Claim::offered(ctx.conn, key)?)
+                {
+                    Claim::offer_again(ctx.conn, key, head, taken.offered_at.as_deref())?;
+                }
+                if let (Some(head), None) =
+                    (taken.dropped.as_deref(), Claim::dropped(ctx.conn, key)?)
+                {
+                    Claim::drop_approval(ctx.conn, key, Some(head))?;
+                }
+                Ok(())
+            },
+        );
+        match back {
+            Ok(()) => Self::said(502, false, refused),
+            Err(why) => Self::said(
+                502,
+                false,
+                format!("{refused}. {}", ApproveRule::unreturned_message(&why.line)),
+            ),
+        }
+    }
+
+    pub fn approved(asked: &Asked) -> (u16, Value) {
         let (key, head) = (&asked.key, &asked.head);
-        let snap = match Self::snap(ctx, key, head) {
-            Ok(snap) => snap,
-            Err(why) => {
-                return Self::said(
-                    500,
-                    false,
-                    ApproveRule::unkept_message(key, head, &why.line),
-                )
-            }
-        };
-        if let Some(refused) = ApproveRule::refusal_once_taken(&snap) {
-            return Self::said(409, false, refused);
-        }
-        let kept = Claim::offer(ctx.conn, key, None)
-            .and_then(|()| Claim::drop_approval(ctx.conn, key, None));
-        match kept {
-            Ok(()) => Self::said(200, true, format!("Approved {key} at {head}")),
-            Err(why) => Self::said(500, false, why.line),
-        }
+        Self::said(200, true, format!("Approved {key} at {head}"))
     }
 
     fn said(code: u16, ok: bool, message: impl Into<String>) -> (u16, Value) {

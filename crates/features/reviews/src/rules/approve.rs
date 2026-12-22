@@ -11,15 +11,10 @@ pub struct ApproveRule;
 
 impl ApproveRule {
     pub fn refusal(snap: &ApproveRefusalSnap) -> Option<String> {
+        let key = &snap.key;
         if snap.running {
-            let key = &snap.key;
             return Some(format!("{key}: a review is running on it: not approved"));
         }
-        Self::refusal_once_taken(snap)
-    }
-
-    pub fn refusal_once_taken(snap: &ApproveRefusalSnap) -> Option<String> {
-        let key = &snap.key;
         let head = &snap.head;
         match (snap.offered.as_deref(), snap.dropped.as_deref()) {
             (Some(offered), _) if offered == head => {}
@@ -54,10 +49,12 @@ impl ApproveRule {
         format!("{key}: not approved: PR Watch could not read its review state: {why}")
     }
 
-    pub fn unkept_message(key: &str, head: &str, why: &str) -> String {
-        format!(
-            "{key}: approved on GitHub at {head}; its note was not kept: PR Watch could not read its review state: {why}"
-        )
+    pub fn untaken_message(key: &str, why: &str) -> String {
+        format!("{key}: not approved: PR Watch could not take its offer to approve: {why}")
+    }
+
+    pub fn unreturned_message(why: &str) -> String {
+        format!("PR Watch could not put Approve back on its card: {why}")
     }
 }
 

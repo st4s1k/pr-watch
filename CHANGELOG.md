@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session that waits for the plan's reset goes on, also when PR Watch was not running at the reset
+
+- **Fixed** A ticket or fix session that stopped at your AI plan's limit now goes on when you open PR Watch after the reset. Before, a session was closed as "idle too long" when PR Watch had been off and the reset was more than 30 minutes ago. You had to press **Resume**. Time PR Watch is not running no longer counts toward its waits, after a Quit, a crash or a shutdown of the Mac.
+
 ### Settings shows what a search finds from its top, and goes back when you clear it
 
 - **Fixed** What Search settings finds is shown from its top, also when you had scrolled down before. Clear the field and the page is back where it was.

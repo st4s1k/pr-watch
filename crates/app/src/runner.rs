@@ -14,7 +14,7 @@ use prw_cli::adapters::Adapters;
 use prw_cli::front::Front;
 use prw_cli::settings::SharedSettings;
 use prw_core::here::Here;
-use prw_core::log::{self, Logs, DASHBOARD};
+use prw_core::log::{self, Logs, OrLog, DASHBOARD};
 use prw_core::oldapp::OldApp;
 use prw_core::open::{OpenAs, Target};
 use prw_core::patience::Patience;
@@ -109,7 +109,6 @@ impl Runner {
             }
             Some(Action::Window { relaunched, .. }) => {
                 let state_dir = Self::state_dir_for_window(args.state_dir(), Window::refuse)?;
-                prw_types::uncounted::use_file(state_dir.sleep_spans());
                 #[cfg(target_os = "macos")]
                 let _awake = Awake::hold(&ProcessActivity);
                 Self::open(&state_dir, relaunched)
@@ -356,6 +355,13 @@ impl Runner {
         Refusal::no_database(&why.line)
     }
 
+    fn open_records(state_dir: &StateDir) {
+        Spans::over_budget_to(prw_errors::Report::over_budget);
+        prw_core::log::save_failed_to(prw_errors::Report::save_failed);
+        Logs::new(state_dir).init();
+        prw_types::uncounted::keep_in(state_dir.sleep_spans()).or_log("read of the sleep spans");
+    }
+
     fn open(state_dir: &StateDir, relaunched: Option<window::Window>) -> Reply {
         prw_core::session::env::clear_marks();
         Store::set_process_role(Role::App);
@@ -363,9 +369,7 @@ impl Runner {
         let Some(lock) = Self::acquire_lock(state_dir, relaunched, RESTART_WAIT)? else {
             return Ok(String::new());
         };
-        Spans::over_budget_to(prw_errors::Report::over_budget);
-        prw_core::log::save_failed_to(prw_errors::Report::save_failed);
-        Logs::new(state_dir).init();
+        Self::open_records(state_dir);
         prw_adapters::keychain::Keychain::in_dir(state_dir).on_start();
         Self::sweep_session_leftovers(state_dir);
         prw_errors::Report::release_from(Adapters::running_version);

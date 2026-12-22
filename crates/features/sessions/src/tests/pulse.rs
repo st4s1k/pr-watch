@@ -1916,3 +1916,56 @@ fn an_idle_session_that_owes_work_is_kept_over_a_sleep_with_no_plan_limit() {
     uncounted::reset();
     assert_eq!((kept.state.as_str(), kept.ended_why.as_str()), ("idle", ""));
 }
+
+fn app_starts(w: &World, now: i64) {
+    wall_clock_at(now);
+    uncounted::keep_in(w.dir.sleep_spans()).unwrap();
+}
+
+fn app_runs(w: &World, from: i64, to: i64) {
+    app_starts(w, from);
+    let running = prw_types::awakeclock::AwakeClock::now();
+    for now in (from..=to).step_by(30) {
+        let on = std::time::Duration::from_secs(u64::try_from(now - from).unwrap());
+        uncounted::tick_at(now, running + on);
+    }
+}
+
+fn is_kept_when_the_app_was_off_at_the_reset(name: &str, id: &str, kind: Kind) {
+    let mut w = world(name);
+    limited(&mut w, id, kind);
+    app_runs(&w, SIX_PM, SIX_PM + 10 * MINUTE);
+    app_starts(&w, NINE_PM + 3600);
+    let kept = reaped_through(&mut w, Door::Laned, id, NINE_PM + 3600);
+    assert_eq!((kept.state.as_str(), kept.ended_why.as_str()), ("idle", ""));
+    let acts = look_at(&mut w, NINE_PM + 3600);
+    assert_eq!(sent_signs(&acts), [Sign::IdleOpen], "{acts:?}");
+}
+
+#[test]
+fn a_build_session_whose_reset_passed_while_the_app_was_off_is_kept_and_told_to_go_on() {
+    is_kept_when_the_app_was_off_at_the_reset("offbuild", "PRJ-7-build", Kind::Build);
+}
+
+#[test]
+fn a_fix_session_whose_reset_passed_while_the_app_was_off_is_kept_and_told_to_go_on() {
+    is_kept_when_the_app_was_off_at_the_reset("offfix", "fix-1", Kind::Fix);
+}
+
+#[test]
+fn a_session_silent_after_its_reset_is_closed_once_the_app_ran_30_minutes_of_it() {
+    let mut w = world("offcloses");
+    limited(&mut w, "PRJ-7-build", Kind::Build);
+    app_runs(&w, SIX_PM, NINE_PM + 20 * MINUTE);
+    let back = NINE_PM + 3 * 3600;
+    app_starts(&w, back);
+    let closed = (back..=back + 3600).step_by(60).find_map(|now| {
+        stays_awake_to(now, back);
+        let seen = reaped_through(&mut w, Door::Laned, "PRJ-7-build", now);
+        (seen.state == "ended").then_some((now, seen.ended_why))
+    });
+    assert_eq!(
+        closed,
+        Some((back + 10 * MINUTE, "idle too long".to_string()))
+    );
+}

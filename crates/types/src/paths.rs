@@ -207,8 +207,8 @@ pub const ENTRIES: [Entry; 51] = [
     },
     Entry {
         path: "sleep-spans.json",
-        owner: "prw-types' uncounted: when the computer slept",
-        lifetime: "kept; the next sleep adds to it",
+        owner: "prw-types' uncounted: when the computer slept or PR Watch was not running",
+        lifetime: "kept; the app writes its last look there every minute",
     },
     Entry {
         path: "lent.json",

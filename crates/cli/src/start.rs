@@ -2,7 +2,7 @@ use std::process::ExitCode;
 
 use prw_action::action::Word;
 use prw_action::wire::{finish, split_command, Args};
-use prw_core::log::Logs;
+use prw_core::log::{Logs, OrLog};
 use prw_core::session::Tool;
 use prw_core::spans::Spans;
 use prw_store::store::Store;
@@ -41,10 +41,10 @@ impl Start {
         let args = Args::parse(raw)?;
         Store::set_process_role(self.role());
         let state_dir = args.state_dir()?;
-        prw_types::uncounted::use_file(state_dir.sleep_spans());
         Spans::over_budget_to(prw_errors::Report::over_budget);
         prw_core::log::save_failed_to(prw_errors::Report::save_failed);
         Logs::new(&state_dir).init();
+        prw_types::uncounted::read_from(&state_dir.sleep_spans()).or_log("read of the sleep spans");
         prw_errors::Report::release_from(Adapters::running_version);
         app(state_dir, &args, command)
     }

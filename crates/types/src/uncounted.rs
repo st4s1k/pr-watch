@@ -1,13 +1,18 @@
 use std::fs;
-use std::path::PathBuf;
-use std::sync::Mutex;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
 
 use crate::awakeclock::AwakeClock;
 use crate::clock;
 use crate::safefile::SafeFile;
 
 const SLEEP_GAP: i64 = 30;
+const SAVE_EVERY: i64 = 60;
+const OFF_GAP: i64 = SAVE_EVERY + SLEEP_GAP;
 const FORGET: i64 = clock::DAY;
 
 #[derive(Default)]
@@ -15,50 +20,127 @@ struct Spans {
     last: Option<(i64, Duration)>,
     paused_from: Option<i64>,
     done: Vec<(i64, i64)>,
-    file: Option<PathBuf>,
-    loaded: bool,
+    kept_in: Option<PathBuf>,
+    saved_at: Option<i64>,
 }
 
 static SPANS: Mutex<Spans> = Mutex::new(Spans {
     last: None,
     paused_from: None,
     done: Vec::new(),
-    file: None,
-    loaded: false,
+    kept_in: None,
+    saved_at: None,
 });
 
-fn ensure_loaded(spans: &mut Spans, now: i64) {
-    if spans.loaded {
-        return;
+#[derive(Default, Serialize, Deserialize)]
+struct Saved {
+    last_look: Option<i64>,
+    spans: Vec<(i64, i64)>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum OnDisk {
+    Saved(Saved),
+    SpansOnly(Vec<(i64, i64)>),
+}
+
+impl Saved {
+    fn read(path: &Path) -> io::Result<Self> {
+        let text = match fs::read_to_string(path) {
+            Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
+            read => read?,
+        };
+        Ok(match serde_json::from_str(&text)? {
+            OnDisk::Saved(saved) => saved,
+            OnDisk::SpansOnly(spans) => Self {
+                last_look: None,
+                spans,
+            },
+        })
     }
-    spans.loaded = true;
-    let Some(path) = spans.file.as_ref() else {
-        return;
-    };
-    let Ok(text) = fs::read_to_string(path) else {
-        return;
-    };
-    let Ok(saved) = serde_json::from_str::<Vec<(i64, i64)>>(&text) else {
-        return;
-    };
+
+    fn unread(path: &Path) -> Self {
+        let written = fs::metadata(path).and_then(|file| file.modified());
+        Self {
+            last_look: written.ok().map(clock::secs),
+            spans: Vec::new(),
+        }
+    }
+
+    fn spans_at(self, now: i64) -> Vec<(i64, i64)> {
+        let off = self
+            .last_look
+            .filter(|last| now - last > OFF_GAP)
+            .map(|last| (last, now));
+        known_at(self.spans.into_iter().chain(off), now)
+    }
+}
+
+fn known_at(spans: impl IntoIterator<Item = (i64, i64)>, now: i64) -> Vec<(i64, i64)> {
     spans
-        .done
-        .extend(saved.into_iter().filter(|(_, end)| now - end < FORGET));
+        .into_iter()
+        .map(|(from, end)| (from, end.min(now)))
+        .filter(|(from, end)| from < end && now - end < FORGET)
+        .collect()
 }
 
-fn save(spans: &Spans) {
-    let Some(path) = spans.file.as_ref() else {
-        return;
-    };
-    if let Ok(bytes) = serde_json::to_vec(&spans.done) {
-        let _ = SafeFile::write(path, &bytes);
+impl Spans {
+    fn opened(path: &Path) -> (Self, io::Result<()>) {
+        let now = clock::now();
+        let (saved, read) = match Saved::read(path) {
+            Ok(saved) => (saved, Ok(())),
+            Err(why) => (Saved::unread(path), Err(why)),
+        };
+        let opened = Self {
+            last: Some((now, AwakeClock::now())),
+            done: saved.spans_at(now),
+            ..Self::default()
+        };
+        (opened, read)
+    }
+
+    fn forget(&mut self, now: i64) {
+        self.done = known_at(std::mem::take(&mut self.done), now);
+    }
+
+    fn save(&mut self, now: i64) {
+        let Some(path) = self.kept_in.as_ref() else {
+            return;
+        };
+        let saved = Saved {
+            last_look: Some(now),
+            spans: self.done.clone(),
+        };
+        if let Ok(bytes) = serde_json::to_vec(&saved) {
+            let _ = SafeFile::write(path, &bytes);
+        }
+        self.saved_at = Some(now);
+    }
+
+    fn save_is_due(&self, now: i64) -> bool {
+        self.saved_at
+            .is_none_or(|at| !(at..at + SAVE_EVERY).contains(&now))
     }
 }
 
-pub fn use_file(path: PathBuf) {
-    let Ok(mut spans) = SPANS.lock() else { return };
-    spans.file = Some(path);
-    spans.loaded = false;
+fn start_with(spans: Spans) {
+    *SPANS.lock().unwrap_or_else(PoisonError::into_inner) = spans;
+}
+
+pub fn read_from(path: &Path) -> io::Result<()> {
+    let (opened, read) = Spans::opened(path);
+    start_with(opened);
+    read
+}
+
+pub fn keep_in(path: PathBuf) -> io::Result<()> {
+    let (opened, read) = Spans::opened(&path);
+    start_with(Spans {
+        kept_in: Some(path),
+        ..opened
+    });
+    read
 }
 
 pub fn tick() {
@@ -67,7 +149,6 @@ pub fn tick() {
 
 pub fn tick_at(wall: i64, awake: Duration) {
     let Ok(mut spans) = SPANS.lock() else { return };
-    ensure_loaded(&mut spans, wall);
     let mut changed = false;
     if let Some((was, at)) = spans.last {
         let elapsed = i64::try_from(awake.saturating_sub(at).as_secs()).unwrap_or(0);
@@ -79,15 +160,15 @@ pub fn tick_at(wall: i64, awake: Duration) {
     }
     spans.last = Some((wall, awake));
     let before = spans.done.len();
-    spans.done.retain(|(_, end)| wall - end < FORGET);
-    if changed || spans.done.len() != before {
-        save(&spans);
+    spans.forget(wall);
+    if changed || spans.done.len() != before || spans.save_is_due(wall) {
+        spans.save(wall);
     }
 }
 
 pub fn reset() {
     let Ok(mut spans) = SPANS.lock() else { return };
-    if let Some(path) = spans.file.take() {
+    if let Some(path) = spans.kept_in.take() {
         let _ = fs::remove_file(path);
     }
     *spans = Spans::default();
@@ -95,24 +176,22 @@ pub fn reset() {
 
 pub fn paused(on: bool, now: i64) {
     let Ok(mut spans) = SPANS.lock() else { return };
-    ensure_loaded(&mut spans, now);
     match (on, spans.paused_from) {
         (true, None) => spans.paused_from = Some(now),
         (false, Some(from)) => {
             spans.done.push((from, now));
             spans.paused_from = None;
-            spans.done.retain(|(_, end)| now - end < FORGET);
-            save(&spans);
+            spans.forget(now);
+            spans.save(now);
         }
         _ => {}
     }
 }
 
 pub fn since(from: i64, now: i64) -> i64 {
-    let Ok(mut spans) = SPANS.lock() else {
+    let Ok(spans) = SPANS.lock() else {
         return 0;
     };
-    ensure_loaded(&mut spans, now);
     let open = spans.paused_from.map(|began| (began, now));
     covered(spans.done.iter().copied().chain(open), from, now)
 }

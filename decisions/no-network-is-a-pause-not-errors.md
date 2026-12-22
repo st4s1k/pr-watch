@@ -43,3 +43,7 @@ card said "on it 3 h". Dev chat pick, a bug with one fix (topic fix-session-manu
 Then (2026-12-17, topic read-cards): the app pauses only when every watched server is away. When one of several servers
 is away, checks run as normal. That server's repos keep their last cards with their age, and the amber banner names it.
 Dev chat pick, a bug with one fix.
+Then (2026-12-22): time PR Watch is not running does not count either, whatever ended it: a Quit, a crash or a Mac
+that was shut down. It counts from the app's last look, which the app writes down every minute, to its next start.
+Why: a session that waited for the plan's reset was closed as idle too long when the app was opened more than 30
+minutes after the reset.

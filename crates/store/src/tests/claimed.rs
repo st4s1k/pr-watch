@@ -746,3 +746,146 @@ fn a_checked_read_tells_nothing_kept_from_a_read_that_failed() {
     assert_eq!(Claims(&conn).read(), None);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+fn kept_tree(conn: &Db) -> Arc<Value> {
+    Claims(conn).read().expect("the kept read")
+}
+
+fn new_head(at: &str) -> ReadHead {
+    ReadHead::of(&json!({"at": at}))
+}
+
+fn first_keep(conn: &Db) {
+    let head = json!({"at": "T1", "failedAt": "T0"});
+    Claims(conn)
+        .keep_read(Arc::new(headed(big_read("one"), head)))
+        .expect("the first keep");
+}
+
+#[test]
+fn the_same_tickets_keep_their_tree_and_story_map_and_take_the_new_head() {
+    let (dir, conn) = file_db("same-tickets");
+    reset_story_maps();
+    first_keep(&conn);
+    let first_text = stored_text(&conn);
+    let kept = kept_tree(&conn);
+    let address = Arc::as_ptr(&kept);
+
+    let (read, done) = Claims(&conn).keep_same(kept, new_head("T2"));
+
+    done.expect("the second keep");
+    let expected = headed(big_read("one"), json!({"at": "T2"}));
+    assert_eq!(*read, expected);
+    assert_eq!(Arc::as_ptr(&read), address);
+    assert!(Arc::ptr_eq(&read, &kept_tree(&conn)));
+    assert_eq!(Claims(&conn).story_of(&tk("ORD-4")), Some(tk("ORD-3")));
+    assert_eq!(story_maps(), 1);
+    assert_eq!(stored_text(&conn), first_text);
+
+    forget_kept_reads();
+    let reader = store::open(&dir.join("pr-watch.db")).expect("a second db on the file");
+    assert_eq!(*kept_tree(&reader), expected);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_rolled_back_keep_of_the_same_tickets_is_not_served() {
+    let conn = conn();
+    first_keep(&conn);
+    let before = (*kept_tree(&conn)).clone();
+
+    let mut db = &conn;
+    let failed: Result<(), Failure> = Db::write_step_in(
+        &mut db,
+        |db| *db,
+        |db| {
+            let (_, done) = Claims(db).keep_same(kept_tree(db), new_head("T2"));
+            done.expect("the keep before the step stops");
+            assert_eq!(kept_tree(db)["at"], "T2");
+            Err(prw_types::failure::refused("the round stops"))
+        },
+    );
+
+    assert!(failed.is_err());
+    assert_eq!(*kept_tree(&conn), before);
+}
+
+#[test]
+fn a_second_holder_of_the_same_tickets_still_sees_its_old_head() {
+    let conn = conn();
+    first_keep(&conn);
+    let first_text = stored_text(&conn);
+    let holder = kept_tree(&conn);
+    let before = (*holder).clone();
+
+    let (read, done) = Claims(&conn).keep_same(Arc::clone(&holder), new_head("T2"));
+
+    done.expect("the second keep");
+    let expected = headed(big_read("one"), json!({"at": "T2"}));
+    assert_eq!(*holder, before);
+    assert_eq!(*read, expected);
+    assert_eq!(*kept_tree(&conn), expected);
+    assert_eq!(stored_text(&conn), first_text);
+}
+
+#[test]
+fn the_same_tickets_win_over_a_read_another_process_stored_meanwhile() {
+    let conn = conn();
+    first_keep(&conn);
+    let kept = kept_tree(&conn);
+    keep::Keep::on(&conn)
+        .serve_put_all(&[
+            (READ, &one_story("ORD-9", "ORD-800").to_string()),
+            (READ_HEAD, r#"{"at":"T3"}"#),
+            (READ_VERSION, "1-other"),
+        ])
+        .expect("the other process's read");
+
+    let (read, done) = Claims(&conn).keep_same(kept, new_head("T4"));
+
+    done.expect("the keep");
+    let expected = headed(big_read("one"), json!({"at": "T4"}));
+    assert_eq!(*read, expected);
+    assert_eq!(*kept_tree(&conn), expected);
+    forget_kept_reads();
+    assert_eq!(*kept_tree(&conn), expected);
+}
+
+#[test]
+fn a_head_its_text_changes_is_served_as_its_text_parses() {
+    let conn = conn();
+    first_keep(&conn);
+    let head = json!({"at": "T2", "took": 1.0715660391465826e-75});
+
+    let (read, done) = Claims(&conn).keep_same(kept_tree(&conn), ReadHead::of(&head));
+
+    done.expect("the keep");
+    assert_eq!(*read, headed(big_read("one"), head));
+    let stored = keep::Keep::on(&conn)
+        .serve_get(READ_HEAD)
+        .expect("the stored head")
+        .expect("a stored head");
+    let stored: Value = serde_json::from_str(&stored).expect("the head parses");
+    assert_eq!(*kept_tree(&conn), headed(big_read("one"), stored));
+}
+
+#[test]
+fn a_failed_keep_of_the_same_tickets_leaves_the_kept_read_and_answers_the_new_one() {
+    let (dir, conn) = file_db("same-tickets-fail");
+    first_keep(&conn);
+    let kept = kept_tree(&conn);
+    let address = Arc::as_ptr(&kept);
+    let before = (*kept).clone();
+    let path = dir.join("pr-watch.db");
+
+    crate::testhelp::TestDb::rename_table(&path, "serve", "serve_gone").expect("break the notes");
+    let (read, done) = Claims(&conn).keep_same(kept, new_head("T2"));
+    crate::testhelp::TestDb::rename_table(&path, "serve_gone", "serve").expect("mend the notes");
+
+    assert!(done.is_err());
+    assert_eq!(*read, headed(big_read("one"), json!({"at": "T2"})));
+    let served = kept_tree(&conn);
+    assert_eq!(*served, before);
+    assert_eq!(Arc::as_ptr(&served), address);
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -8,6 +8,7 @@ use prw_core::jira::ticket::{LinkSide, Sprint, Ticket};
 use prw_core::jira::Fail;
 use prw_core::log::OrLog;
 use prw_core::ticketboard::{RoundMe, TicketBoard};
+use prw_store::claimed::ReadHead;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::{clock, TicketKey};
@@ -171,9 +172,27 @@ pub(crate) fn row_scans() -> usize {
     ROW_SCANS.get()
 }
 
+#[cfg(test)]
+thread_local! {
+    static DESCRIPTION_COPIES: Cell<usize> = const { Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn reset_description_copies() {
+    DESCRIPTION_COPIES.set(0);
+}
+
+#[cfg(test)]
+pub(crate) fn description_copies() -> usize {
+    DESCRIPTION_COPIES.get()
+}
+
 enum KeptDescriptions<'a> {
     Owned(HashMap<String, (String, Value)>),
-    Shared(HashMap<&'a str, (&'a str, &'a Value)>),
+    Shared {
+        read: &'a Value,
+        map: HashMap<&'a str, (&'a str, &'a Value)>,
+    },
 }
 
 impl<'a> KeptDescriptions<'a> {
@@ -216,13 +235,55 @@ impl<'a> KeptDescriptions<'a> {
                     }
                     map.entry(key).or_insert((updated, &row["descriptionDoc"]));
                 }
-                Self::Shared(map)
+                Self::Shared { read: shared, map }
             }
         }
     }
 
     fn unread(row: &Value) -> bool {
         row["descriptionDoc"].is_null() && row["descriptionEmpty"] != true
+    }
+
+    fn are_of_the_same_tickets(&self, mine: &[Value], family: &[Value]) -> bool {
+        let Self::Shared { read, .. } = self else {
+            return false;
+        };
+        [("rows", mine), ("family", family)]
+            .iter()
+            .all(|(section, found)| {
+                read[*section].as_array().is_some_and(|kept| {
+                    kept.len() == found.len()
+                        && kept
+                            .iter()
+                            .zip(*found)
+                            .all(|(kept, found)| self.fills_to(found, kept))
+                })
+            })
+    }
+
+    fn fills_to(&self, found: &Value, kept: &Value) -> bool {
+        if !found["descriptionDoc"].is_null() {
+            return found == kept;
+        }
+        let (Self::Shared { map, .. }, Some(found), Some(fields), Some(desc)) = (
+            self,
+            found.as_object(),
+            kept.as_object(),
+            kept.get("descriptionDoc"),
+        ) else {
+            return false;
+        };
+        let reused = kept["key"]
+            .as_str()
+            .and_then(|key| map.get(key))
+            .is_some_and(|(_, one)| std::ptr::eq(*one, desc));
+        let marks = usize::from(desc.is_null());
+        reused
+            && fields.len() == found.len() + marks
+            && (marks == 0 || kept["descriptionEmpty"] == true)
+            && found
+                .iter()
+                .all(|(name, value)| name == "descriptionDoc" || fields.get(name) == Some(value))
     }
 
     fn take_if_same(&mut self, key: &str, updated: &str) -> Option<Value> {
@@ -236,10 +297,51 @@ impl<'a> KeptDescriptions<'a> {
                     .then(|| map.remove(key).map(|(_, desc)| desc))
                     .flatten()
             }
-            Self::Shared(map) => map
-                .get(key)
-                .filter(|(kept, _)| *kept == updated)
-                .map(|(_, desc)| (*desc).clone()),
+            Self::Shared { map, .. } => {
+                map.get(key)
+                    .filter(|(kept, _)| *kept == updated)
+                    .map(|(_, desc)| {
+                        #[cfg(test)]
+                        DESCRIPTION_COPIES.set(DESCRIPTION_COPIES.get() + 1);
+                        (*desc).clone()
+                    })
+            }
+        }
+    }
+}
+
+pub enum TicketsRead {
+    New(Value),
+    Same { kept: Arc<Value>, head: ReadHead },
+}
+
+impl TicketsRead {
+    pub fn tickets(&self) -> &Value {
+        match self {
+            Self::New(read) => read,
+            Self::Same { kept, .. } => kept,
+        }
+    }
+
+    pub fn whole(self) -> Value {
+        match self {
+            Self::New(read) => read,
+            Self::Same { kept, head } => head.over((*kept).clone()),
+        }
+    }
+
+    pub fn keep(self, conn: &mut Db) -> Arc<Value> {
+        match self {
+            Self::New(read) => {
+                let read = Arc::new(read);
+                Read::keep(conn, Arc::clone(&read));
+                read
+            }
+            Self::Same { kept, head } => {
+                let (read, done) = prw_store::claimed::Claims(conn).keep_same(kept, head);
+                done.or_log("ticket read");
+                read
+            }
         }
     }
 }
@@ -293,7 +395,7 @@ impl Read {
         now: i64,
         testing: &Testing,
     ) -> Result<Value, Fail> {
-        Self::fetch_with(board, kept, now, testing, None)
+        Ok(Self::fetch_with(board, kept, now, testing, None)?.whole())
     }
 
     pub fn fetch_with(
@@ -302,7 +404,7 @@ impl Read {
         now: i64,
         testing: &Testing,
         me: Option<&RoundMe>,
-    ) -> Result<Value, Fail> {
+    ) -> Result<TicketsRead, Fail> {
         let site = board.site();
         let other_site = kept["site"].as_str().is_some_and(|one| one != site);
         let kept = if other_site { Self::empty() } else { kept };
@@ -338,8 +440,6 @@ impl Read {
         if had > 0 && mine.is_empty() && !believed {
             return Err(Self::empty_answer(had));
         }
-        let mut kept_descs = KeptDescriptions::from_slot(&mut kept_slot);
-        Self::fill_descriptions(board, &mut kept_descs, &mut mine, &mut family)?;
         let mut read = json!({
             "site": site,
             "at": clock::stamp(now),
@@ -347,9 +447,17 @@ impl Read {
             "meId": me_id.map_or("", prw_types::AccountId::as_str),
             "sprints": list.has_sprints
         });
+        let mut kept_descs = KeptDescriptions::from_slot(&mut kept_slot);
+        if kept_descs.are_of_the_same_tickets(&mine, &family) {
+            return Ok(TicketsRead::Same {
+                kept: kept_slot.map_or_else(|shared| shared, Arc::new),
+                head: ReadHead::of(&read),
+            });
+        }
+        Self::fill_descriptions(board, &mut kept_descs, &mut mine, &mut family)?;
         read["rows"] = Value::Array(mine);
         read["family"] = Value::Array(family);
-        Ok(read)
+        Ok(TicketsRead::New(read))
     }
 
     fn fill_descriptions(

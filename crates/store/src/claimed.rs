@@ -42,12 +42,27 @@ impl KeptRead {
         }
         cache.insert(key, self);
     }
+
+    fn is_only_shared_with(&self, read: &Arc<Value>) -> bool {
+        const CACHE_AND_CALLER: usize = 2;
+        Arc::ptr_eq(&self.value, read) && Arc::strong_count(read) == CACHE_AND_CALLER
+    }
+
+    fn renew(&mut self, head: &ReadHead, version: &str) -> bool {
+        let Some(read) = Arc::get_mut(&mut self.value) else {
+            return false;
+        };
+        head.clone().put_on(read);
+        self.version = version.to_string();
+        true
+    }
 }
 
-struct ReadHead(Map<String, Value>);
+#[derive(Clone)]
+pub struct ReadHead(Map<String, Value>);
 
 impl ReadHead {
-    fn of(read: &Value) -> Self {
+    pub fn of(read: &Value) -> Self {
         let fields = read.as_object().into_iter().flatten();
         Self(
             fields
@@ -76,13 +91,16 @@ impl ReadHead {
         BODY.contains(&name)
     }
 
-    fn over(self, read: Value) -> Value {
-        let Value::Object(mut fields) = read else {
-            return read;
-        };
-        fields.retain(|name, _| Self::in_body(name));
-        fields.extend(self.0);
-        Value::Object(fields)
+    pub fn over(self, mut read: Value) -> Value {
+        self.put_on(&mut read);
+        read
+    }
+
+    fn put_on(self, read: &mut Value) {
+        if let Value::Object(fields) = read {
+            fields.retain(|name, _| Self::in_body(name));
+            fields.extend(self.0);
+        }
     }
 }
 
@@ -312,29 +330,9 @@ impl Claims<'_> {
         let unchanged = cached
             .filter(|(_, value, _)| same_body(value, &read))
             .map(|(kept_version, _, stories)| (kept_version, stories));
-        let mut db = self.0;
-        let kept_stories = Db::write_step_in(
-            &mut db,
-            |db| *db,
-            |db| -> Result<Option<Arc<Stories>>, Failure> {
-                let keep = Keep::on(*db);
-                let stored = keep.serve_get(READ_VERSION)?;
-                match unchanged {
-                    Some((kept_version, stories)) if stored.as_ref() == Some(&kept_version) => {
-                        keep.serve_put_all(&[(READ_HEAD, &head.text()), (READ_VERSION, &version)])?;
-                        Ok(Some(stories))
-                    }
-                    _ => {
-                        keep.serve_put_all(&[
-                            (READ, &read.to_string()),
-                            (READ_HEAD, &head.text()),
-                            (READ_VERSION, &version),
-                        ])?;
-                        Ok(None)
-                    }
-                }
-            },
-        )?;
+        let kept_version = unchanged.as_ref().map(|(kept_version, _)| &**kept_version);
+        let same_body = self.write_read(&version, &head, kept_version, Some(&read))?;
+        let kept_stories = unchanged.map(|(_, stories)| stories).filter(|_| same_body);
         let stories = match kept_stories {
             Some(stories) if head.survives_its_text() => stories,
             None if survives_its_text(&read) => Arc::new(Stories::of(&read)),
@@ -347,6 +345,70 @@ impl Claims<'_> {
         }
         .store_in(&mut KeptRead::cache(), key);
         Ok(())
+    }
+
+    pub fn keep_same(
+        &self,
+        mut kept: Arc<Value>,
+        head: ReadHead,
+    ) -> (Arc<Value>, Result<(), Failure>) {
+        let key = self.0.as_rx().cache_key();
+        let kept_version = KeptRead::cache()
+            .get(&key)
+            .filter(|entry| entry.is_only_shared_with(&kept) && head.survives_its_text())
+            .map(|entry| entry.version.clone());
+        if kept_version.is_some() {
+            let version = next_version();
+            match self.write_read(&version, &head, kept_version.as_deref(), None) {
+                Ok(true) => {
+                    let mut cache = KeptRead::cache();
+                    let entry = cache.get_mut(&key);
+                    if let Some(entry) = entry.filter(|entry| Arc::ptr_eq(&entry.value, &kept)) {
+                        drop(kept);
+                        let renewed = entry.renew(&head, &version);
+                        kept = Arc::clone(&entry.value);
+                        if renewed {
+                            return (kept, Ok(()));
+                        }
+                    }
+                }
+                Ok(false) => {}
+                Err(why) => return (Arc::new(head.over((*kept).clone())), Err(why)),
+            }
+        }
+        let read = Arc::new(head.over((*kept).clone()));
+        let done = self.keep_read(Arc::clone(&read));
+        (read, done)
+    }
+
+    fn write_read(
+        &self,
+        version: &str,
+        head: &ReadHead,
+        kept_version: Option<&str>,
+        body: Option<&Value>,
+    ) -> Result<bool, Failure> {
+        let mut db = self.0;
+        Db::write_step_in(
+            &mut db,
+            |db| *db,
+            |db| {
+                let keep = Keep::on(*db);
+                let stored = keep.serve_get(READ_VERSION)?;
+                let same_body = kept_version.is_some() && stored.as_deref() == kept_version;
+                let text = head.text();
+                let head = (READ_HEAD, text.as_str());
+                let version = (READ_VERSION, version);
+                match body {
+                    _ if same_body => keep.serve_put_all(&[head, version])?,
+                    Some(read) => {
+                        keep.serve_put_all(&[(READ, &read.to_string()), head, version])?;
+                    }
+                    None => {}
+                }
+                Ok(same_body)
+            },
+        )
     }
 
     pub fn read(&self) -> Option<Arc<Value>> {

@@ -11,6 +11,8 @@ use serde_json::json;
 use super::*;
 use prw_types::fresh_dir;
 
+mod unmoved;
+
 fn with_check_mocks<R>(
     state_dir: &StateDir,
     now: i64,
@@ -262,7 +264,8 @@ fn round_me_calls_myself_once_across_reads_and_again_next_round() {
         &Testing::default(),
         Some(&round_one),
     )
-    .unwrap();
+    .unwrap()
+    .whole();
     assert_eq!(data["me"], "Me");
 
     let round_two = RoundMe::new();
@@ -570,15 +573,9 @@ fn follow_all_reads_live_sessions_once_for_multiple_done_tickets() {
                 .returning(|_| Ok(String::new()));
         },
         |check| {
+            Read::keep(&mut conn, Arc::new(data.clone()));
             prw_types::loads::Loads::reset();
-            check.follow_all(
-                &reg,
-                &mut conn,
-                &board,
-                &Arc::new(data.clone()),
-                None,
-                &shelf,
-            );
+            check.follow_all(&reg, &mut conn, &board, &data, None, &shelf);
             let reads_4 = prw_types::loads::Loads::count(prw_types::loads::Load::Live);
 
             assert_eq!(Others::questions(&conn, &["KIT-11"]).len(), 0);
@@ -597,15 +594,9 @@ fn follow_all_reads_live_sessions_once_for_multiple_done_tickets() {
                     {"key": "KIT-17", "category": "done"}
                 ]
             });
+            Read::keep(&mut conn, Arc::new(more_data.clone()));
             prw_types::loads::Loads::reset();
-            check.follow_all(
-                &reg,
-                &mut conn,
-                &board,
-                &Arc::new(more_data.clone()),
-                None,
-                &shelf,
-            );
+            check.follow_all(&reg, &mut conn, &board, &more_data, None, &shelf);
             let reads_7 = prw_types::loads::Loads::count(prw_types::loads::Load::Live);
 
             assert_eq!(reads_7, reads_4);

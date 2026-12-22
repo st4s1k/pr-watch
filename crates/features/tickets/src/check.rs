@@ -31,7 +31,7 @@ use crate::newcomments::NewComments;
 use crate::onbase::OnBase;
 use crate::others::Others;
 use crate::parts::Parts;
-use crate::read::Read;
+use crate::read::{Read, TicketsRead};
 use crate::remind::Remind;
 use crate::reread::Reread;
 use crate::rules::check::{
@@ -58,7 +58,7 @@ pub enum RoundFetch {
     },
     Done {
         statuses: Option<Value>,
-        result: Result<Value, Fail>,
+        result: Result<TicketsRead, Fail>,
         seconds: f64,
     },
 }
@@ -134,7 +134,7 @@ impl Check<'_> {
         let (testing, statuses) = Testing::fetch(state_dir, &kept.statuses, board, now);
         let result = Read::fetch_with(board, kept.tickets, now, &testing, me);
         if let (Ok(data), Some(slot)) = (&result, updated) {
-            let map = data["rows"]
+            let map = data.tickets()["rows"]
                 .as_array()
                 .into_iter()
                 .flatten()
@@ -162,7 +162,7 @@ impl Check<'_> {
     ) -> JiraStep {
         let Self { now, .. } = *self;
         Worked::of(self.run.state_dir).drop_lapsed(conn, now);
-        let (data, fetch_seconds) = match round.prefetched {
+        let (fetched, fetch_seconds) = match round.prefetched {
             RoundFetch::Skipped(why) => return JiraStep::skipped(why),
             RoundFetch::Failed { fail, seconds } => {
                 return self.failed_read_after(conn, &fail, seconds);
@@ -176,7 +176,7 @@ impl Check<'_> {
                     Testing::keep(conn, &put);
                 }
                 match result {
-                    Ok(data) => (Arc::new(data), seconds),
+                    Ok(fetched) => (fetched, seconds),
                     Err(fail) => return self.failed_read_after(conn, &fail, seconds),
                 }
             }
@@ -184,7 +184,16 @@ impl Check<'_> {
         let own_shelf = prw_pr::pictureshelf::PictureShelf::new();
         let shelf = round.pictures.unwrap_or(&own_shelf);
         let follow_began = clock::begin();
+        let part = tracing::info_span!(
+            target: "spans",
+            "check.part",
+            step = "jira",
+            part = "jira_follow"
+        )
+        .entered();
+        let data = fetched.keep(conn);
         let lines = self.follow_all(reg, conn, board, &data, round.branches, shelf);
+        drop(part);
         let count = data["rows"].as_array().map_or(0, Vec::len);
         log::action(&format!(
             "tickets: {count} tickets read from Jira, {} moves",
@@ -203,7 +212,7 @@ impl Check<'_> {
         reg: &Registry,
         conn: &mut Db,
         board: &dyn TicketBoard,
-        read: &Arc<Value>,
+        data: &Value,
         branches_prefetched: Option<&PrefetchedBranches<'_>>,
         shelf: &prw_pr::pictureshelf::PictureShelf,
     ) -> Vec<String> {
@@ -219,15 +228,6 @@ impl Check<'_> {
             branches,
             ..
         } = *run;
-        let _part = tracing::info_span!(
-            target: "spans",
-            "check.part",
-            step = "jira",
-            part = "jira_follow"
-        )
-        .entered();
-        Read::keep(conn, Arc::clone(read));
-        let data: &Value = read;
         Worked::of(state_dir).pay(conn, board);
         Columns::follow(state_dir, conn, board, data, now);
         Keys { state_dir, conn }.renew(data);

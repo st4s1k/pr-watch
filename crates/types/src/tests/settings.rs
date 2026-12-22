@@ -1,4 +1,4 @@
-use super::{hours_of, Repo};
+use super::{hours_began, hours_of, Repo};
 use serde_json::json;
 
 #[test]
@@ -83,4 +83,30 @@ fn hours_switched_off_or_never_set_mean_always_working_and_right_times_stay() {
         hours_of(&json!({"from": "9:05", "to": "19:00"})),
         Some((545, 1140))
     );
+}
+
+#[test]
+fn the_working_hours_that_run_now_began_at_their_start_also_the_day_before() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let at = |text: &str| crate::clock::parse(text).unwrap();
+    let day = Some((9 * 60, 17 * 60));
+    let night = Some((22 * 60, 6 * 60));
+    let ten = "2026-11-03T10:00:30Z";
+    for (hours, now, began) in [
+        (day, "2026-11-03T09:00:00Z", Some("2026-11-03T09:00:00Z")),
+        (day, ten, Some("2026-11-03T09:00:00Z")),
+        (day, "2026-11-03T08:59:59Z", None),
+        (day, "2026-11-03T17:00:00Z", None),
+        (night, "2026-11-03T23:00:00Z", Some("2026-11-03T22:00:00Z")),
+        (night, "2026-11-04T02:00:00Z", Some("2026-11-03T22:00:00Z")),
+        (night, ten, None),
+        (None, ten, None),
+        (Some((9 * 60, 9 * 60)), ten, None),
+    ] {
+        assert_eq!(
+            hours_began(hours, at(now)),
+            began.map(at),
+            "{hours:?} at {now}"
+        );
+    }
 }

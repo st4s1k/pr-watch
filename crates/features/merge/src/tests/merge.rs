@@ -9,6 +9,7 @@ use super::*;
 const KEY: &str = "orders#167";
 const DAY_BEGAN: i64 = 20_000 * 86_400;
 const NOON: i64 = DAY_BEGAN + 12 * 3600;
+const NIGHT: i64 = DAY_BEGAN + 22 * 3600;
 
 fn host() -> MockGitHost {
     let mut host = MockGitHost::new();
@@ -264,4 +265,53 @@ fn a_key_that_does_not_parse_is_skipped_with_its_line() {
     assert_eq!(world.state(KEY), Pr::Merged);
     let named = said.iter().filter(|line| line.starts_with("no-key: "));
     assert_eq!(named.count(), 1, "{said:?}");
+}
+
+fn world_with_hours(name: &str) -> World {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let world = World::new(name);
+    let config = serde_json::json!({
+        "me": "me",
+        "notifications": false,
+        "repos": [{"repo": "acme/orders", "name": "orders"}],
+        "auto_merge": {"on": true},
+        "working_hours": {"on": true, "from": "08:00", "to": "19:00"},
+    });
+    std::fs::write(world.state_dir.config(), config.to_string()).unwrap();
+    world
+}
+
+#[test]
+fn a_merge_of_the_app_waits_outside_the_working_hours() {
+    let mut world = world_with_hours("night-app");
+    world.pr(KEY, Pr::Merging, approved("a000167"));
+    let mut host = host();
+    host.expect_merge().times(0);
+
+    Merge::of(&host).run(&mut world.ctx(NIGHT), &[]).unwrap();
+
+    assert_eq!(world.state(KEY), Pr::Merging);
+}
+
+#[test]
+fn try_the_merge_again_merges_outside_the_working_hours_and_only_that_pr() {
+    let mut world = world_with_hours("night-press");
+    let waiting = "orders#101";
+    world.pr(waiting, Pr::Merging, approved("a000101"));
+    world.pr(KEY, Pr::Merging, approved("a000167"));
+    world.enter(KEY, Pr::MergeRefused);
+    let mut host = host();
+    host.expect_merge()
+        .withf(|_, number, _, _| *number == prw_types::PrNumber::new(167))
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    host.expect_fold_notes_after_merge()
+        .times(1)
+        .returning(|_, _| Ok(()));
+
+    assert!(Merge::again(&mut world.ctx(NIGHT), KEY).0);
+    Merge::of(&host).run(&mut world.ctx(NIGHT), &[]).unwrap();
+
+    assert_eq!(world.state(KEY), Pr::Merged);
+    assert_eq!(world.state(waiting), Pr::Merging);
 }

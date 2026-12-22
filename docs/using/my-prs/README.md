@@ -195,7 +195,7 @@ Sessions can also tag a PR with **Merge after** a Jira ticket to show a deploy d
 - **A new push needs a new approval.** An approval counts for the commit it was given on. It still counts after a rebase that changes nothing. After a push with new code the card says **waits for an approval of the new commit**.
 - **A PR with no checks.** If other open PRs of the repo have checks, PR Watch waits up to 30 minutes for this PR's first one. The card names that time. In a repo without checks it does not wait.
 - **Asked again.** If a code push dismisses an approval, PR Watch re-requests that reviewer once after their comments are answered.
-- **GitHub blocks and retries.** Missing required checks or unknown repo rules stop **Auto-merge** with an amber message. If GitHub refuses a merge, PR Watch retries once at the next check and then offers **Try the merge again**.
+- **GitHub blocks and retries.** Missing required checks or unknown repo rules stop **Auto-merge** with an amber message. If GitHub refuses a merge, PR Watch retries once at the next check and then offers **Try the merge again**. That press merges at the next check, also outside your working hours.
 
 </details>
 

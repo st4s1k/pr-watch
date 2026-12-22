@@ -1,5 +1,6 @@
 use std::fmt::Write as _;
 
+use crate::clock;
 use crate::computer::Computer;
 use crate::gitlogin::GitLogin;
 use crate::prkey::PrNumber;
@@ -186,6 +187,16 @@ pub fn within(hours: Option<(u32, u32)>, minutes: u32) -> bool {
         Some((from, to)) if from < to => (from..to).contains(&minutes),
         Some((from, to)) => minutes >= from || minutes < to,
     }
+}
+
+pub fn hours_began(hours: Option<(u32, u32)>, now: i64) -> Option<i64> {
+    let (from, _) = hours.filter(|(from, to)| from != to)?;
+    let minutes = clock::local_minutes(now);
+    if !within(hours, minutes) {
+        return None;
+    }
+    let ago = (i64::from(minutes) - i64::from(from)).rem_euclid(clock::DAY / 60);
+    Some(now - now.rem_euclid(60) - ago * 60)
 }
 
 #[cfg(test)]

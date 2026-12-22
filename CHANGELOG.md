@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR approved or left behind main outside your working hours is merged or rebased in the morning by itself
+
+- **Fixed** With **Working hours** on, a PR that became ready to merge or fell behind main in the evening no longer moves to **Your call** overnight. It waits, and PR Watch merges or rebases it once the hours start, if **Auto-merge** or **Auto-rebase** is on. Its time limit now counts only inside the hours.
+- **Fixed** **Try the merge again** now also merges outside your working hours, at the next check. Before, it said so, but the PR waited until the hours started. PR Watch still starts no merge of its own at night.
+
 ### A ticket's checkout stays when PR Watch cannot read which sessions run
 
 - **Fixed** PR Watch removes the checkout of a finished ticket, unless a session still works in it. When it could not read its list of sessions, for example because its database was busy, it took that as "no session runs" and could remove a checkout in use. Now every checkout stays until the next check that can read the list, and the log says why.

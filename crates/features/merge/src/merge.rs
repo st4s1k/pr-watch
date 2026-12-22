@@ -3,10 +3,13 @@ use prw_core::githost::{GitHost, Wrote};
 use std::collections::HashSet;
 
 use prw_core::log;
-use prw_pr::engine::Ctx;
+use prw_core::table::Who;
+use prw_pr::engine::{Ctx, PR};
+use prw_pr::pr::Pr;
 use prw_pr::readat::ReadAt;
 use prw_pr::refusal::Refusal;
 use prw_pr::request::PullRequest;
+use prw_store::door::MoveRow;
 use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
@@ -32,15 +35,13 @@ impl<'a> Merge<'a> {
     }
 
     pub fn run(&self, ctx: &mut Ctx, unread: &[String]) -> Result<(), Failure> {
-        if !Settings::of(ctx.state_dir).working_at(ctx.now) {
-            return Ok(());
-        }
+        let working = Settings::of(ctx.state_dir).working_at(ctx.now);
         let mut over: HashSet<String> = unread.iter().cloned().collect();
         let keys = PullRequest::free_keys(ctx)?;
         PullRequest::each(ctx, &keys, |ctx, key| {
             let pr_key: PrKey = key.parse()?;
             let name = pr_key.repo();
-            let turn = self.turn(ctx, key, over.contains(name));
+            let turn = self.turn(ctx, key, working, over.contains(name));
             if !matches!(turn, Ok(Turn::Refused | Turn::NotDue)) {
                 over.insert(name.to_string());
             }
@@ -54,12 +55,23 @@ impl<'a> Merge<'a> {
         })
     }
 
-    fn turn(&self, ctx: &mut Ctx, key: &str, repo_over: bool) -> Result<Turn, Failure> {
+    fn turn(
+        &self,
+        ctx: &mut Ctx,
+        key: &str,
+        working: bool,
+        repo_over: bool,
+    ) -> Result<Turn, Failure> {
         let merging = PullRequest::read(ctx, key)?.is_some_and(|pr| pr.is_merging());
-        if !merging || repo_over {
+        if !merging || repo_over || !(working || Self::pressed(ctx, key)?) {
             return Ok(Turn::NotDue);
         }
         self.one(ctx, key)
+    }
+
+    fn pressed(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
+        Ok(MoveRow::last(ctx.conn, PR, key)?
+            .is_some_and(|moved| moved.to == Pr::Merging.id() && moved.by == Who::You.word()))
     }
 
     pub fn again(ctx: &mut Ctx, key: &str) -> (bool, String) {

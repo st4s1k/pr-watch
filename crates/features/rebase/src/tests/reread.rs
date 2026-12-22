@@ -1,7 +1,9 @@
 use prw_pr::engine::PR;
 use prw_pr::fact::{Fact, CALLED_FOR};
+use prw_pr::picture::{MergeFacts, Picture, Review};
 use prw_pr::pr::Pr;
 use prw_store::door::{Kept, ParkedLine};
+use prw_types::clock;
 
 use crate::world::{picture, Mocks, World, KEY, NOW};
 
@@ -181,4 +183,60 @@ fn a_conflict_past_its_limit_goes_to_your_call_and_notes_what_for() {
         Fact::noted(&world.conn, CALLED_FOR, KEY, kept.since),
         Ok(Some(Fact::Conflicts))
     );
+}
+
+#[test]
+fn a_merge_that_waits_for_the_working_hours_is_not_read_again_before_its_limit_inside_them() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let mut world = World::new("merging-at-night");
+    let config = serde_json::json!({
+        "me": "me",
+        "notifications": false,
+        "repos": [{"repo": "acme/orders", "name": "orders"}],
+        "working_hours": {"on": true, "from": "08:00", "to": "19:00"},
+    });
+    std::fs::write(world.state_dir.config(), config.to_string()).unwrap();
+    let head = "a000167";
+    let approved = Picture {
+        approvals: 1,
+        reviews: vec![
+            Review {
+                mine: true,
+                head: head.parse().ok(),
+                ..Review::default()
+            },
+            Review {
+                by: "ann".into(),
+                state: "APPROVED".into(),
+                head: head.parse().ok(),
+                by_a_person: true,
+                ..Review::default()
+            },
+        ],
+        merge_facts: MergeFacts {
+            review_decision: "APPROVED".into(),
+            ..MergeFacts::default()
+        },
+        ..picture(head)
+    };
+    world.pr(KEY, Pr::Merging, approved);
+    let since = Kept::read(&world.conn, PR, KEY).unwrap().unwrap().since;
+    let midnight = NOW - NOW.rem_euclid(clock::DAY);
+    let night = midnight + 22 * 3600;
+    let morning = midnight + clock::DAY + 8 * 3600 + 5 * 60;
+    let mocks = Mocks::default();
+    let state_dir = world.state_dir.clone();
+    let reread = Reread {
+        parts: mocks.rebases(&state_dir),
+    };
+
+    let states = [night, morning].map(|now| {
+        let mut ctx = world.ctx(now);
+        ctx.auto_branch.merge = true;
+        reread.each(&mut ctx, KEY).unwrap();
+        world.state(KEY)
+    });
+
+    assert_eq!(states, [Pr::Merging, Pr::Merging]);
+    assert_eq!(Said::said(&world.conn, PR, KEY, since), None);
 }

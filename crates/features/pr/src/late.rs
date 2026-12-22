@@ -5,6 +5,7 @@ use prw_store::door::Kept;
 use prw_store::pass::Pass;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
+use prw_types::settings::hours_began;
 use prw_types::uncounted;
 
 use crate::autofix::FixOwner;
@@ -59,15 +60,22 @@ impl<'a> Late<'a> {
             return Ok(Self::passed_long_wait(since, now).then_some(def));
         }
         let state = self.fix.lived(tbl, key, since, def);
-        let in_review = tbl == PR && Pr::parse(def.id) == Some(Pr::InReview);
-        let counted_from = if in_review {
-            self.review_waits_from(key, since)?
-        } else {
-            Some(since)
+        let counted_from = match Pr::parse(def.id).filter(|_| tbl == PR) {
+            Some(Pr::InReview) => self.review_waits_from(key, since)?,
+            Some(Pr::Merging | Pr::BehindMain) => Self::hours_counted_from(since, settings, now),
+            _ => Some(since),
         };
         Ok(counted_from
             .is_some_and(|from| state.overdue(from, now, settings))
             .then_some(state))
+    }
+
+    fn hours_counted_from(since: i64, settings: &Settings, now: i64) -> Option<i64> {
+        if !settings.working_at(now) {
+            return None;
+        }
+        let began = hours_began(settings.working_hours(), now);
+        Some(began.map_or(since, |began| since.max(began)))
     }
 
     fn review_waits_from(&self, key: &str, since: i64) -> Result<Option<i64>, Failure> {

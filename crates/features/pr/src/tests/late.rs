@@ -3,7 +3,7 @@ use prw_store::door::Call;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store;
-use prw_types::uncounted;
+use prw_types::{clock, uncounted};
 
 use crate::engine::{OWNER_BEAT, PASS};
 
@@ -45,6 +45,24 @@ fn late_for(
     found
 }
 
+fn late_in_hours(name: &str, state: Pr, began: &str, looked: &str) -> bool {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let hours = Settings::from(serde_json::json!({
+        "working_hours": {"on": true, "from": "08:00", "to": "19:00"}
+    }));
+    let path = std::env::temp_dir().join(format!("prw-late-{}-{name}", std::process::id()));
+    let conn = store::open(&path.join("pr-watch.db")).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let def = *reg.table(PR).unwrap().state(state.id()).unwrap();
+    let at = |text: &str| clock::parse(text).unwrap();
+    let found = Late::of(&conn, false)
+        .state(PR, KEY, at(began), def, &hours, at(looked))
+        .unwrap();
+    drop(std::fs::remove_dir_all(path));
+    found.is_some()
+}
+
 fn beat(conn: &mut Db, minutes: i64) {
     keep::Keep::on(conn)
         .note_put(OWNER_BEAT, KEY, &(BEGAN + minutes * MINUTE).to_string())
@@ -57,6 +75,53 @@ fn a_state_past_its_limit_is_late_and_one_inside_it_is_not() {
     assert!(late_for("inside", Pr::BehindMain, false, none, 25).is_none());
     let found = late_for("past", Pr::BehindMain, false, none, 26).unwrap();
     assert_eq!(found.id, "behind_main");
+}
+
+#[test]
+fn a_merge_that_waits_for_the_working_hours_counts_its_minutes_from_their_start() {
+    let late = |looked| late_in_hours("merging-hours", Pr::Merging, "2026-11-02T18:55:00Z", looked);
+    assert!(!late("2026-11-02T22:00:00Z"));
+    assert!(!late("2026-11-03T08:05:00Z"));
+    assert!(late("2026-11-03T08:11:00Z"));
+}
+
+#[test]
+fn a_pr_behind_main_counts_its_minutes_from_the_start_of_the_working_hours() {
+    let late = |looked| {
+        late_in_hours(
+            "behind-hours",
+            Pr::BehindMain,
+            "2026-11-02T18:55:00Z",
+            looked,
+        )
+    };
+    assert!(!late("2026-11-02T22:00:00Z"));
+    assert!(!late("2026-11-03T08:20:00Z"));
+    assert!(late("2026-11-03T08:26:00Z"));
+}
+
+#[test]
+fn a_merge_begun_inside_the_working_hours_counts_from_its_own_start() {
+    let late = |looked| late_in_hours("merging-day", Pr::Merging, "2026-11-02T10:00:00Z", looked);
+    assert!(!late("2026-11-02T10:10:00Z"));
+    assert!(late("2026-11-02T10:11:00Z"));
+}
+
+#[test]
+fn a_push_is_late_at_night_as_by_day() {
+    assert!(late_in_hours(
+        "pushing-night",
+        Pr::Pushing,
+        "2026-11-02T21:04:00Z",
+        "2026-11-02T22:00:00Z"
+    ));
+}
+
+#[test]
+fn a_merge_with_no_working_hours_is_late_after_10_minutes() {
+    let none = |_: &mut Db| {};
+    assert!(late_for("merging-in", Pr::Merging, false, none, 10).is_none());
+    assert!(late_for("merging-out", Pr::Merging, false, none, 11).is_some());
 }
 
 #[test]

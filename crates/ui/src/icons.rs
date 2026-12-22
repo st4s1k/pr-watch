@@ -142,149 +142,110 @@ const NOTEBOOK: &str = svg!(
 );
 const MAGNIFIER: &str = svg!(r#"<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/>"#);
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Icon {
-    Repos,
-    PullRequest,
-    Tickets,
-    Review,
-    Activity,
-    Warning,
-    BottomPanel,
-    Moon,
-    Bell,
-    BellOff,
-    Gear,
-    Power,
-    External,
-    Plus,
-    Minus,
-    Comment,
-    DevChat,
-    Commit,
-    Check,
-    Copy,
-    Cross,
-    Close,
-    Refresh,
-    Pause,
-    Expand,
-    Download,
-    Merge,
-    Unlock,
-    ArrowUp,
-    ArrowDown,
-    Queue,
-    Detail,
-    Logs,
-    Sessions,
-    Send,
-    UiKit,
-    FoldLeft,
-    FoldRight,
-    Play,
-    Stop,
-    Left,
-    Right,
-    Up,
-    Down,
-    AllSeen,
-    CleanUp,
-    Park,
-    Unpark,
-    Fine,
-    Release,
-    Pending,
-    Failed,
-    Info,
-    AppWindow,
-    Bug,
-    Flask,
-    Wrench,
-    Gauge,
-    List,
-    Terminal,
-    Notebook,
-    Magnifier,
+struct Drawing {
+    uri: &'static str,
+    svg: &'static str,
+}
+
+impl Drawing {
+    fn image(self) -> Image<'static> {
+        Image::from_bytes(self.uri, self.svg.as_bytes())
+    }
+}
+
+macro_rules! icons {
+    ($($icon:ident: $svg:ident,)+) => {
+        #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+        pub enum Icon {
+            $($icon,)+
+        }
+
+        impl Icon {
+            fn drawing(self) -> Drawing {
+                match self {
+                    $(Icon::$icon => Drawing {
+                        uri: concat!("bytes://icon-", stringify!($icon), ".svg"),
+                        svg: $svg,
+                    },)+
+                }
+            }
+        }
+    };
+}
+
+icons! {
+    Repos: REPOS,
+    PullRequest: PULL_REQUEST,
+    Tickets: TICKETS,
+    Review: REVIEW,
+    Activity: ACTIVITY,
+    Warning: WARNING,
+    BottomPanel: BOTTOM_PANEL,
+    Moon: MOON,
+    Bell: BELL,
+    BellOff: BELL_OFF,
+    Gear: GEAR,
+    Power: POWER,
+    External: EXTERNAL,
+    Plus: PLUS,
+    Minus: MINUS,
+    Comment: COMMENT,
+    DevChat: DEV_CHAT,
+    Commit: COMMIT,
+    Check: CHECK,
+    Copy: COPY,
+    Cross: CROSS,
+    Close: CLOSE,
+    Refresh: REFRESH,
+    Pause: PAUSE,
+    Expand: EXPAND,
+    Download: DOWNLOAD,
+    Merge: MERGE,
+    Unlock: UNLOCK,
+    ArrowUp: ARROW_UP,
+    ArrowDown: ARROW_DOWN,
+    Queue: QUEUE,
+    Detail: DETAIL,
+    Logs: LOGS,
+    Sessions: SESSIONS,
+    Send: SEND,
+    UiKit: UI_KIT,
+    FoldLeft: FOLD_LEFT,
+    FoldRight: FOLD_RIGHT,
+    Play: PLAY,
+    Stop: STOP,
+    Left: LEFT,
+    Right: RIGHT,
+    Up: UP,
+    Down: DOWN,
+    AllSeen: ALL_SEEN,
+    CleanUp: CLEAN_UP,
+    Park: PARK,
+    Unpark: UNPARK,
+    Fine: FINE,
+    Release: RELEASE,
+    Pending: PENDING,
+    Failed: FAILED,
+    Info: INFO,
+    AppWindow: APP_WINDOW,
+    Bug: BUG,
+    Flask: FLASK,
+    Wrench: WRENCH,
+    Gauge: GAUGE,
+    List: LIST,
+    Terminal: TERMINAL,
+    Notebook: NOTEBOOK,
+    Magnifier: MAGNIFIER,
 }
 
 impl Icon {
-    fn svg(self) -> &'static str {
-        match self {
-            Icon::Repos => REPOS,
-            Icon::PullRequest => PULL_REQUEST,
-            Icon::Tickets => TICKETS,
-            Icon::Review => REVIEW,
-            Icon::Activity => ACTIVITY,
-            Icon::Warning => WARNING,
-            Icon::BottomPanel => BOTTOM_PANEL,
-            Icon::Moon => MOON,
-            Icon::Bell => BELL,
-            Icon::BellOff => BELL_OFF,
-            Icon::Gear => GEAR,
-            Icon::Power => POWER,
-            Icon::External => EXTERNAL,
-            Icon::Plus => PLUS,
-            Icon::Minus => MINUS,
-            Icon::Comment => COMMENT,
-            Icon::DevChat => DEV_CHAT,
-            Icon::Commit => COMMIT,
-            Icon::Check => CHECK,
-            Icon::Copy => COPY,
-            Icon::Cross => CROSS,
-            Icon::Close => CLOSE,
-            Icon::Refresh => REFRESH,
-            Icon::Expand => EXPAND,
-            Icon::Pause => PAUSE,
-            Icon::Download => DOWNLOAD,
-            Icon::Merge => MERGE,
-            Icon::Unlock => UNLOCK,
-            Icon::ArrowUp => ARROW_UP,
-            Icon::ArrowDown => ARROW_DOWN,
-            Icon::Queue => QUEUE,
-            Icon::Detail => DETAIL,
-            Icon::Logs => LOGS,
-            Icon::Sessions => SESSIONS,
-            Icon::Send => SEND,
-            Icon::UiKit => UI_KIT,
-            Icon::FoldLeft => FOLD_LEFT,
-            Icon::FoldRight => FOLD_RIGHT,
-            Icon::Play => PLAY,
-            Icon::Stop => STOP,
-            Icon::Left => LEFT,
-            Icon::Right => RIGHT,
-            Icon::Up => UP,
-            Icon::Down => DOWN,
-            Icon::AllSeen => ALL_SEEN,
-            Icon::CleanUp => CLEAN_UP,
-            Icon::Park => PARK,
-            Icon::Unpark => UNPARK,
-            Icon::Fine => FINE,
-            Icon::Release => RELEASE,
-            Icon::Pending => PENDING,
-            Icon::Failed => FAILED,
-            Icon::Info => INFO,
-            Icon::AppWindow => APP_WINDOW,
-            Icon::Bug => BUG,
-            Icon::Flask => FLASK,
-            Icon::Wrench => WRENCH,
-            Icon::Gauge => GAUGE,
-            Icon::List => LIST,
-            Icon::Terminal => TERMINAL,
-            Icon::Notebook => NOTEBOOK,
-            Icon::Magnifier => MAGNIFIER,
-        }
-    }
-
     pub fn image(self, size: f32) -> Image<'static> {
-        let uri = format!("bytes://icon-{self:?}.svg");
-        Image::from_bytes(uri, self.svg().as_bytes()).fit_to_exact_size(egui::Vec2::splat(size))
+        self.drawing()
+            .image()
+            .fit_to_exact_size(egui::Vec2::splat(size))
     }
 
     pub fn paint(self, ui: &Ui, rect: Rect, colour: Color32) {
-        let uri = format!("bytes://icon-{self:?}.svg");
-        Image::from_bytes(uri, self.svg().as_bytes())
-            .tint(colour)
-            .paint_at(ui, rect);
+        self.drawing().image().tint(colour).paint_at(ui, rect);
     }
 }

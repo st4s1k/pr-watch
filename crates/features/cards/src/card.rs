@@ -1,5 +1,6 @@
 use prw_core::config::Settings;
 use prw_core::state::State;
+use prw_core::table::Owner;
 use prw_pr::autofix::FixOwner;
 use prw_pr::call::Call;
 use prw_pr::engine::{PrivateHead, PASS_MARK, QUESTIONS, STOPPED_FROM};
@@ -143,12 +144,7 @@ impl Card {
         if let Some(login) = self.reader() {
             return login.into();
         }
-        match self.owner.as_str() {
-            "github" => "GitHub".into(),
-            "app" => "PR Watch".into(),
-            "nobody" => String::new(),
-            other => other.into(),
-        }
+        Owner::name_of(&self.owner).into()
     }
 
     pub fn say(&self) -> String {

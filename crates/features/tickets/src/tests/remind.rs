@@ -164,6 +164,10 @@ mod tables {
         Record::claim(&mut world.conn, &session, false).unwrap();
         Record::set_state(&mut world.conn, &session.id, Session::WaitsForApproval).unwrap();
         world.reminds_at_four_hours_and_not_before();
+        assert_eq!(
+            world.message(),
+            "fix-orders-167 waits for you · Waits for approval for 4 h."
+        );
         assert_eq!(world.card(), "orders/167", "the notice opens its PR's card");
     }
 
@@ -222,6 +226,55 @@ mod tables {
                 world.run(SINCE + 5 * HOUR);
                 assert_eq!(world.told(), reminders, "{tbl} in {state}, mine: {mine}");
             }
+        }
+    }
+
+    #[test]
+    fn the_notice_names_who_the_row_waits_for() {
+        let cases = [
+            (
+                "pr",
+                "orders#7",
+                "waits_for_approval",
+                "orders#7 waits for teammates · Waits for approval for 5 h.",
+            ),
+            (
+                "pr",
+                "orders#7",
+                "checks_running",
+                "orders#7 waits for GitHub · Checks running for 5 h.",
+            ),
+            (
+                "pr",
+                "orders#7",
+                "your_call",
+                "orders#7 waits for you · Your call for 5 h.",
+            ),
+            (
+                "pr",
+                "orders#7",
+                "fixing",
+                "orders#7 waits for you · Fixing for 5 h.",
+            ),
+            (
+                "step",
+                "PRJ-2",
+                "plan_ready",
+                "PRJ-2 waits for you · Plan ready for 5 h.",
+            ),
+            (
+                "step",
+                "PRJ-2",
+                "over",
+                "PRJ-2 waits for you · Over for 5 h.",
+            ),
+        ];
+        for (tbl, key, state, message) in cases {
+            let mut world = World::new(&format!("names-{tbl}-{state}"));
+            world.keep(tbl, key, state);
+            world.keep_facts("orders#7", true);
+            world.run(SINCE + 5 * HOUR);
+            assert_eq!(world.message(), message);
         }
     }
 

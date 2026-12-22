@@ -5,7 +5,7 @@ use crate::ticketrun::TicketRun;
 use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_core::notify::Notice;
-use prw_core::table::StateDef;
+use prw_core::table::Owner;
 use prw_pr::autofix::FixOwner;
 use prw_pr::pictureshelf::PictureShelf;
 use prw_sessions::record::Record;
@@ -31,6 +31,7 @@ struct Waiting {
     key: String,
     state: String,
     word: String,
+    waits_for: Owner,
     stay: i64,
     since: i64,
     pr: String,
@@ -45,20 +46,24 @@ impl Waiting {
     ) -> Option<Waiting> {
         let def = *reg.table(&row.tbl)?.state(&row.state)?;
         let step = row.tbl == TABLE;
-        let (word, since) = if row.parked {
+        let (waits_for, word, since) = if row.parked {
             let at = if row.parked_at == 0 {
                 row.since
             } else {
                 row.parked_at
             };
-            (step && !def.end).then_some(("Parked", at))?
+            (step && !def.end).then_some((Owner::You, "Parked", at))?
         } else {
             let own_done = step
                 && matches!(row.state.as_str(), "moving_jira" | "done")
                 && Claims::own_task(conn, &row.key).is_some()
                 && !Steps::pressed(conn, &row.key);
-            let reminds = fix.lived(&row.tbl, &row.key, row.since, def).reminds();
-            (reminds || own_done).then_some((def.word, row.since))?
+            let lived = fix.lived(&row.tbl, &row.key, row.since, def);
+            (lived.reminds() || own_done).then_some((
+                Self::waits_for(lived.owner),
+                def.word,
+                row.since,
+            ))?
         };
         Some(Waiting {
             pr: pr_of(&row.tbl, &row.key),
@@ -66,9 +71,28 @@ impl Waiting {
             key: row.key,
             state: row.state,
             word: word.to_string(),
+            waits_for,
             stay: row.since,
             since,
         })
+    }
+
+    fn waits_for(owner: Owner) -> Owner {
+        match owner {
+            Owner::Github | Owner::Teammates => owner,
+            Owner::You | Owner::App | Owner::Session(_) | Owner::Itself | Owner::Nobody => {
+                Owner::You
+            }
+        }
+    }
+
+    fn message(&self, waited: i64) -> String {
+        format!(
+            "{} waits for {} · {} for {waited} h.",
+            self.key,
+            self.waits_for.name(),
+            self.word
+        )
     }
 
     fn on_teammates_pr(&self, conn: &Db, shelf: &PictureShelf) -> Result<bool, Failure> {
@@ -133,11 +157,12 @@ impl Remind<'_> {
         let sessions = reg.table("session");
         for session in Record::live(conn).unwrap_or_default() {
             let def = sessions.and_then(|table| table.state(&session.state));
-            if def.is_some_and(StateDef::reminds) {
+            if let Some(def) = def.filter(|def| def.reminds()) {
                 let since = session.event_at.max(session.began);
                 waiting.push(Waiting {
                     tbl: "session".into(),
                     word: prw_sessions::Session::state_word(&session.state),
+                    waits_for: Waiting::waits_for(def.owner),
                     stay: since,
                     since,
                     key: session.id.to_string(),
@@ -193,7 +218,7 @@ impl Remind<'_> {
             self.run.notifier.send(
                 "PR Watch",
                 &Notice {
-                    message: format!("{} waits for you · {} for {waited} h.", one.key, one.word),
+                    message: one.message(waited),
                     card,
                     ..Default::default()
                 },

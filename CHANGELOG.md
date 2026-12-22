@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The reminder of a PR that waits for checks or an approval says it waits for GitHub or your teammates, not for you
+
+- **Fixed** The reminder after 4 hours now names who your PR waits for: GitHub while its checks run, your teammates while it waits for an approval. Before, it said that every such PR waits for you.
+
 ### Settings › AI provider stays in its window and its rules line up
 
 - **Fixed** In a narrow window, the provider rules or a long status under **Skills & hooks** no longer pushes the page past the edge of the window. Each column head stands over its values, and the × of every rule stands in one column.

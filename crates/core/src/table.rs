@@ -118,6 +118,19 @@ impl Owner {
             Owner::Nobody => "nobody".into(),
         }
     }
+
+    pub fn name(self) -> String {
+        Self::name_of(&self.word()).into()
+    }
+
+    pub fn name_of(word: &str) -> &str {
+        match word {
+            "github" => "GitHub",
+            "app" => "PR Watch",
+            "nobody" => "",
+            other => other,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]

@@ -300,3 +300,16 @@ fn mover_checks_catch_missing_or_mismatched_movers() {
         Err(TableError::MoverNamesNoState { .. })
     ));
 }
+
+#[test]
+fn an_owner_is_named_as_people_know_it() {
+    for (owner, name) in [
+        (Owner::You, "you"),
+        (Owner::App, "PR Watch"),
+        (Owner::Github, "GitHub"),
+        (Owner::Teammates, "teammates"),
+        (Owner::Nobody, ""),
+    ] {
+        assert_eq!(owner.name(), name);
+    }
+}

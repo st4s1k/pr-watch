@@ -509,7 +509,7 @@ fn with_no_list_file_there_are_no_instructions_and_the_first_is_added() {
 }
 
 #[test]
-fn the_settings_list_shows_no_rows_and_logs_why_when_the_list_cannot_be_read() {
+fn the_settings_list_says_and_logs_that_it_cannot_be_read() {
     let (path, state_dir) = folder("cut-listed");
     let instructions = Instructions {
         state_dir: &state_dir,
@@ -520,11 +520,37 @@ fn the_settings_list_shows_no_rows_and_logs_why_when_the_list_cannot_be_read() {
     cut(&instructions);
     let (listed, logged) = log::captured(|| instructions.listed_typed());
     std::fs::remove_dir_all(&path).unwrap();
-    assert_eq!(listed.items, Vec::new());
+    let unread = listed.items_unread.unwrap();
+    assert!(
+        unread.starts_with("your instructions list cannot be read: "),
+        "{unread}"
+    );
     assert!(
         logged
             .iter()
             .any(|line| line.contains("your instructions list cannot be read: ")),
         "{logged:?}"
+    );
+}
+
+#[test]
+fn learned_rules_that_cannot_be_read_are_said_beside_a_list_that_was_read() {
+    let (path, state_dir) = folder("learned-unread");
+    let instructions = Instructions {
+        state_dir: &state_dir,
+    };
+    let fresh = instructions.listed_typed();
+    instructions
+        .add_typed(&row("text", "", "Be brief"))
+        .unwrap();
+    std::fs::write(state_dir.db(), "not a database, only words ".repeat(200)).unwrap();
+    let (broken, _) = log::captured(|| instructions.listed_typed());
+    std::fs::remove_dir_all(&path).unwrap();
+    assert_eq!((fresh.items_unread, fresh.learned_unread), (None, None));
+    assert_eq!((broken.items.len(), broken.items_unread), (1, None));
+    let unread = broken.learned_unread.unwrap();
+    assert!(
+        unread.starts_with("your learned rules cannot be read: "),
+        "{unread}"
     );
 }

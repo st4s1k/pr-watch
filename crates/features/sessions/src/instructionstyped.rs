@@ -7,6 +7,7 @@ use prw_guard::StepKind;
 use prw_pr::instructionrow::InstructionKind;
 use prw_store::keep::Keep;
 use prw_store::store::Store;
+use prw_types::failure::{refused, Failure};
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
@@ -18,13 +19,21 @@ use crate::{Instructions as StoreInstructions, InstructionsError};
 pub(crate) struct InstructionsTyped<'a>(pub &'a StoreInstructions<'a>);
 
 impl InstructionsTyped<'_> {
-    pub(crate) fn learned_listed(state_dir: &StateDir, repos: &[String]) -> Vec<LearnedFile> {
-        let Ok(conn) = Store::open_read(&state_dir.db()) else {
-            return Vec::new();
+    pub(crate) fn learned_listed(
+        state_dir: &StateDir,
+        repos: &[String],
+    ) -> Result<Vec<LearnedFile>, Failure> {
+        let db = state_dir.db();
+        if !db.exists() {
+            return Ok(Vec::new());
+        }
+        let unread = |why: &dyn std::fmt::Display| {
+            refused(format!("your learned rules cannot be read: {why}"))
         };
-        let Ok(notes) = Keep::on(&conn).notes(RULES_NOTE) else {
-            return Vec::new();
-        };
+        let conn = Store::open_read(&db).map_err(|why| unread(&why))?;
+        let notes = Keep::on(&conn)
+            .notes(RULES_NOTE)
+            .map_err(|why| unread(&why))?;
         let mut entries: Vec<(String, Vec<LearnedRule>)> = notes
             .into_iter()
             .filter_map(|(scope, raw)| {
@@ -37,7 +46,7 @@ impl InstructionsTyped<'_> {
             (false, true) => std::cmp::Ordering::Greater,
             _ => a.cmp(b),
         });
-        entries
+        Ok(entries
             .into_iter()
             .map(|(scope, rules)| {
                 let place = if scope == ALL_SCOPE {
@@ -55,20 +64,30 @@ impl InstructionsTyped<'_> {
                     count: rules.len(),
                 }
             })
-            .collect()
+            .collect())
     }
+
+    fn rows_or_why<T>(read: Result<Vec<T>, impl std::fmt::Display>) -> (Vec<T>, Option<String>) {
+        match read {
+            Ok(rows) => (rows, None),
+            Err(why) => {
+                let why = why.to_string();
+                log::action(&why);
+                (Vec::new(), Some(why))
+            }
+        }
+    }
+
     pub(crate) fn listed(&self) -> Instructions {
         let store = self.0;
         let repos = store.repos();
         let seen = Seen {
             state_dir: store.state_dir,
         };
-        let items = store
-            .items()
-            .unwrap_or_else(|unread| {
-                log::action(&unread.to_string());
-                Vec::new()
-            })
+        let (rows, items_unread) = Self::rows_or_why(store.items());
+        let (learned, learned_unread) =
+            Self::rows_or_why(LearnedRules::listed_typed(store.state_dir, &repos));
+        let items = rows
             .into_iter()
             .map(|one| {
                 let id = one["id"].as_i64().unwrap_or(0);
@@ -105,10 +124,12 @@ impl InstructionsTyped<'_> {
             .collect();
         Instructions {
             items,
-            learned: LearnedRules::listed_typed(store.state_dir, &repos),
+            learned,
             repos,
             skills: StoreInstructions::skills(),
             mine: self.mine_shown(),
+            items_unread,
+            learned_unread,
         }
     }
 

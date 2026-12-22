@@ -120,6 +120,21 @@ pub struct Instructions {
     pub skills: Vec<String>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub mine: MineSkill,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub items_unread: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub learned_unread: Option<String>,
+}
+
+impl Instructions {
+    pub fn keep_unread_rows(&mut self, shown: &Instructions) {
+        if self.items_unread.is_some() {
+            self.items.clone_from(&shown.items);
+        }
+        if self.learned_unread.is_some() {
+            self.learned.clone_from(&shown.learned);
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

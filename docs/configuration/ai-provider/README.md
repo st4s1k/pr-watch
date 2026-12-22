@@ -71,6 +71,9 @@ tickets. Each row is an append of the plan and build step. A plain list: where i
 repo), its kind, what it is, **Edit** and **Remove**. Adding or editing an instruction saves when you press **Save** in the editor. **Remove** asks
 first. It cannot be undone, and a text instruction's file is deleted.
 
+Text that is not saved yet, because the save failed or you opened another row, waits until you quit PR Watch. Its row says
+**Not saved**, and **Edit** opens it again. A new instruction waits behind the link that adds its kind.
+
 - **Add a file**: a path on your Mac, from `/` or `~/`, such as `~/Notes/coding-rules.md`. It is read again at each
   start, so an edit counts from the next one.
 - **Add a skill**: one installed in `~/.claude/skills`, such as `ticket-workflow`. Its whole text is in the session

@@ -1,3 +1,4 @@
+use crate::editing::{Draft, Editing};
 use crate::prw::Prw;
 use crate::toolfeed::{Feed, Presses, Said};
 pub use prw_answers::claudetool::{ClaudeAnswer, How, HowPart, Switch, SwitchOutcome};
@@ -15,10 +16,86 @@ pub struct Editor {
     pub value: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EditorKey {
+    Listed(i64),
+    New { kind: String },
+}
+
+impl Editor {
+    pub fn on(item: &Instruction) -> Self {
+        Editor {
+            id: Some(item.id),
+            kind: item.kind.clone(),
+            place: item.place.clone(),
+            value: item.editable().to_string(),
+        }
+    }
+
+    pub fn adding(kind: &str, listed: &Instructions) -> Self {
+        Editor {
+            id: None,
+            kind: kind.into(),
+            place: String::new(),
+            value: listed
+                .skills
+                .first()
+                .filter(|_| kind == "skill")
+                .cloned()
+                .unwrap_or_default(),
+        }
+    }
+}
+
+impl Draft for Editor {
+    type Key = EditorKey;
+
+    fn key(&self) -> EditorKey {
+        match self.id {
+            Some(id) => EditorKey::Listed(id),
+            None => EditorKey::New {
+                kind: self.kind.clone(),
+            },
+        }
+    }
+
+    fn is_removed(&self, listed: &Instructions) -> bool {
+        listed.items_unread.is_none()
+            && self
+                .id
+                .is_some_and(|id| listed.items.iter().all(|item| item.id != id))
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LearnedEditor {
     pub scope: String,
     pub text: String,
+}
+
+impl LearnedEditor {
+    pub fn on(learned: &LearnedFile) -> Self {
+        LearnedEditor {
+            scope: learned.scope.clone(),
+            text: learned.text.clone(),
+        }
+    }
+}
+
+impl Draft for LearnedEditor {
+    type Key = String;
+
+    fn key(&self) -> String {
+        self.scope.clone()
+    }
+
+    fn is_removed(&self, listed: &Instructions) -> bool {
+        listed.learned_unread.is_none()
+            && listed
+                .learned
+                .iter()
+                .all(|learned| learned.scope != self.scope)
+    }
 }
 
 pub const FIRST_HOW: &str = "prw-pr-review";
@@ -29,15 +106,13 @@ pub struct ClaudeState {
     pub switches: Presses<SwitchOutcome>,
     pub action_presses: Presses<String>,
     pub instruction_presses: Presses<InstructionReply>,
-    pub editor: Option<Editor>,
-    pub learned_editor: Option<LearnedEditor>,
+    pub editor: Editing<Editor>,
+    pub learned_editor: Editing<LearnedEditor>,
     pub how: Option<(String, Feed<How>)>,
     pub done: Option<String>,
     pub removing: Option<i64>,
     pub removing_learned: Option<String>,
-    pub save_sent: Option<Editor>,
     pub removal_sent: Option<i64>,
-    pub learned_save_sent: Option<LearnedEditor>,
     pub learned_removal_sent: Option<String>,
 }
 
@@ -96,7 +171,7 @@ impl ClaudeState {
                 }),
             });
         if sent {
-            self.save_sent = Some(editor.clone());
+            self.editor.send(editor.clone());
         }
     }
 
@@ -119,7 +194,7 @@ impl ClaudeState {
             prw.edit_learned_instruction(scope.to_string(), text.to_string())
         });
         if sent {
-            self.learned_save_sent = Some(LearnedEditor {
+            self.learned_editor.send(LearnedEditor {
                 scope: scope.to_string(),
                 text: text.to_string(),
             });
@@ -135,8 +210,73 @@ impl ClaudeState {
         }
     }
 
+    fn show(&mut self, mut newer: ClaudeAnswer) {
+        if let Some(shown) = self.feed.answer.as_deref() {
+            newer.instructions.keep_unread_rows(&shown.instructions);
+        }
+        self.feed.answer = Some(Arc::new(newer));
+    }
+
+    fn show_instructions(&mut self, mut newer: Instructions) {
+        if let Some(answer) = self.feed.answer.as_mut() {
+            newer.keep_unread_rows(&answer.instructions);
+            Arc::make_mut(answer).instructions = newer;
+        }
+    }
+
+    fn listed(feed: &Feed<ClaudeAnswer>) -> Option<&Instructions> {
+        feed.answer.as_deref().map(|answer| &answer.instructions)
+    }
+
+    fn poll_answer(&mut self, prw: &dyn Prw) {
+        let shown = self.feed.answer.clone();
+        if !self.feed.poll(|| prw.claude_tool()) {
+            return;
+        }
+        if let Some((shown, answer)) = shown.zip(self.feed.answer.as_mut()) {
+            Arc::make_mut(answer)
+                .instructions
+                .keep_unread_rows(&shown.instructions);
+        }
+    }
+
+    fn settle(&mut self, press: &str, result: Result<InstructionReply, String>, prw: &dyn Prw) {
+        let accepted = matches!(&result, Ok(reply) if reply.ok);
+        if let Ok(reply) = result {
+            self.show_instructions(reply.instructions);
+        }
+        let listed = Self::listed(&self.feed);
+        let own_list_unread = listed.is_some_and(|listed| match press {
+            "instruction" | "instruction remove" => listed.items_unread.is_some(),
+            "learned" | "learned remove" => listed.learned_unread.is_some(),
+            _ => false,
+        });
+        match press {
+            "instruction" if accepted => self.editor.accepted(),
+            "instruction" => self.editor.refused(listed),
+            "learned" if accepted => self.learned_editor.accepted(),
+            "learned" => self.learned_editor.refused(listed),
+            "instruction remove" => {
+                if let Some(id) = self.removal_sent.take().filter(|_| accepted) {
+                    self.editor.removed(&EditorKey::Listed(id));
+                    self.removing.take_if(|asked| *asked == id);
+                }
+            }
+            "learned remove" => {
+                if let Some(scope) = self.learned_removal_sent.take().filter(|_| accepted) {
+                    self.learned_editor.removed(&scope);
+                    self.removing_learned.take_if(|asked| *asked == scope);
+                }
+            }
+            _ => {}
+        }
+        if accepted && own_list_unread {
+            self.feed.reread(|| prw.claude_tool());
+        }
+    }
+
     pub fn poll(&mut self, prw: &dyn Prw) {
-        self.feed.poll(|| prw.claude_tool());
+        self.poll_answer(prw);
         if let Some((name, feed)) = &mut self.how {
             let name = name.clone();
             feed.poll(|| prw.claude_how(name));
@@ -145,7 +285,7 @@ impl ClaudeState {
             match result {
                 Ok(outcome) => {
                     self.done = Some(outcome.message.clone()).filter(|words| !words.is_empty());
-                    self.feed.answer = Some(Arc::new(outcome.view));
+                    self.show(outcome.view);
                 }
                 Err(_) => self.feed.reread(|| prw.claude_tool()),
             }
@@ -161,29 +301,11 @@ impl ClaudeState {
                 },
             )
         }) {
-            let saved = self.save_sent.take_if(|_| key == "instruction");
-            let removed = self.removal_sent.take_if(|_| key == "instruction remove");
-            let saved_learned = self.learned_save_sent.take_if(|_| key == "learned");
-            let removed_learned = self
-                .learned_removal_sent
-                .take_if(|_| key == "learned remove");
-            if let Ok(reply) = result {
-                if let Some(answer) = self.feed.answer.as_mut() {
-                    Arc::make_mut(answer).instructions = reply.instructions;
-                }
-                if reply.ok {
-                    self.editor.take_if(|open| {
-                        saved.as_ref() == Some(&*open) || (removed.is_some() && open.id == removed)
-                    });
-                    self.learned_editor.take_if(|open| {
-                        saved_learned.as_ref() == Some(&*open)
-                            || removed_learned.as_ref() == Some(&open.scope)
-                    });
-                    self.removing.take_if(|asked| removed == Some(*asked));
-                    self.removing_learned
-                        .take_if(|asked| removed_learned.as_ref() == Some(&*asked));
-                }
-            }
+            self.settle(&key, result, prw);
+        }
+        if let Some(listed) = Self::listed(&self.feed) {
+            self.editor.drop_removed(listed);
+            self.learned_editor.drop_removed(listed);
         }
     }
 }

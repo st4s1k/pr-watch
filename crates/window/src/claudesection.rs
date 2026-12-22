@@ -1,5 +1,6 @@
 use crate::claudetool::{
-    ClaudeState, Editor, How, Instruction, Instructions, LearnedEditor, LearnedFile, FIRST_HOW,
+    ClaudeState, Editor, EditorKey, How, Instruction, Instructions, LearnedEditor, LearnedFile,
+    FIRST_HOW,
 };
 use crate::folds::Folds;
 use crate::toolparts;
@@ -11,6 +12,8 @@ use prw_ui::widgets::{self, FoldNote};
 
 const NEVER: &str =
     "Never, whatever these say: merge, push to main or another branch, work in your checkout. A guard refuses those commands.";
+
+const NOT_SAVED: &str = "Not saved";
 
 const KINDS: [(&str, &str); 3] = [
     ("file", "Add a file"),
@@ -158,7 +161,7 @@ impl ClaudeSection<'_> {
             return;
         };
         let listed = &answer.instructions;
-        let editing = self.state.editor.as_ref().and_then(|e| e.id);
+        let editing = self.state.editor.draft().and_then(|e| e.id);
         for item in &listed.items {
             if editing == Some(item.id) {
                 self.editor(ui, listed, Some(item), asks);
@@ -166,13 +169,13 @@ impl ClaudeSection<'_> {
                 self.row(ui, item, asks);
             }
         }
-        if self.state.editor.as_ref().is_some_and(|e| e.id.is_none()) {
+        if self.state.editor.draft().is_some_and(|e| e.id.is_none()) {
             self.editor(ui, listed, None, asks);
         }
         let editing_learned = self
             .state
             .learned_editor
-            .as_ref()
+            .draft()
             .map(|editor| editor.scope.clone());
         for learned in &listed.learned {
             if editing_learned.as_deref() == Some(learned.scope.as_str()) {
@@ -181,7 +184,10 @@ impl ClaudeSection<'_> {
                 self.learned_row(ui, learned, asks);
             }
         }
-        if listed.items.is_empty() && listed.learned.is_empty() && self.state.editor.is_none() {
+        if listed.items.is_empty()
+            && listed.learned.is_empty()
+            && self.state.editor.draft().is_none()
+        {
             toolparts::muted(
                 ui,
                 "No instructions yet: add a file, a skill or a text below.",
@@ -191,17 +197,15 @@ impl ClaudeSection<'_> {
         ui.horizontal_wrapped(|ui| {
             for (kind, words) in KINDS {
                 if widgets::link(ui, words, false).clicked() {
-                    self.state.editor = Some(Editor {
-                        id: None,
-                        kind: kind.into(),
-                        place: String::new(),
-                        value: listed
-                            .skills
-                            .first()
-                            .filter(|_| kind == "skill")
-                            .cloned()
-                            .unwrap_or_default(),
-                    });
+                    self.state.editor.open(Editor::adding(kind, listed));
+                }
+                if self
+                    .state
+                    .editor
+                    .unsaved(&EditorKey::New { kind: kind.into() })
+                    .is_some()
+                {
+                    toolparts::red(ui, NOT_SAVED);
                 }
             }
         });
@@ -272,11 +276,11 @@ impl ClaudeSection<'_> {
             }
             toolparts::muted(ui, &meta);
             ui.label(RichText::new(first_line).color(t.text));
+            if self.state.learned_editor.unsaved(&learned.scope).is_some() {
+                toolparts::red(ui, NOT_SAVED);
+            }
             if widgets::link(ui, "Edit", false).clicked() {
-                self.state.learned_editor = Some(LearnedEditor {
-                    scope: learned.scope.clone(),
-                    text: learned.text.clone(),
-                });
+                self.state.learned_editor.open(LearnedEditor::on(learned));
             }
             if self.state.removing_learned.as_deref() != Some(learned.scope.as_str())
                 && widgets::stop_link(ui, "Remove").clicked()
@@ -298,7 +302,7 @@ impl ClaudeSection<'_> {
     }
 
     fn learned_editor(&mut self, ui: &mut Ui, learned: &LearnedFile, asks: &mut Vec<ToolAsk>) {
-        let Some(mut editor) = self.state.learned_editor.clone() else {
+        let Some(mut editor) = self.state.learned_editor.draft().cloned() else {
             return;
         };
         let mut save = false;
@@ -327,7 +331,11 @@ impl ClaudeSection<'_> {
                 text: editor.text.clone(),
             });
         }
-        self.state.learned_editor = if cancel { None } else { Some(editor) };
+        if cancel {
+            self.state.learned_editor.close();
+        } else {
+            self.state.learned_editor.type_in(editor);
+        }
     }
 
     fn row(&mut self, ui: &mut Ui, item: &Instruction, asks: &mut Vec<ToolAsk>) {
@@ -346,13 +354,16 @@ impl ClaudeSection<'_> {
                 shown.on_hover_text(&item.gone);
                 toolparts::red(ui, "file gone");
             }
+            if self
+                .state
+                .editor
+                .unsaved(&EditorKey::Listed(item.id))
+                .is_some()
+            {
+                toolparts::red(ui, NOT_SAVED);
+            }
             if widgets::link(ui, "Edit", false).clicked() {
-                self.state.editor = Some(Editor {
-                    id: Some(item.id),
-                    kind: item.kind.clone(),
-                    place: item.place.clone(),
-                    value: item.editable().to_string(),
-                });
+                self.state.editor.open(Editor::on(item));
             }
             if self.state.removing != Some(item.id) && widgets::stop_link(ui, "Remove").clicked() {
                 self.state.removing = Some(item.id);
@@ -379,7 +390,7 @@ impl ClaudeSection<'_> {
         item: Option<&Instruction>,
         asks: &mut Vec<ToolAsk>,
     ) {
-        let Some(mut editor) = self.state.editor.clone() else {
+        let Some(mut editor) = self.state.editor.draft().cloned() else {
             return;
         };
         let skills = &listed.skills;
@@ -459,7 +470,11 @@ impl ClaudeSection<'_> {
         if save {
             asks.push(ToolAsk::ClaudeSave(editor.clone()));
         }
-        self.state.editor = if cancel { None } else { Some(editor) };
+        if cancel {
+            self.state.editor.close();
+        } else {
+            self.state.editor.type_in(editor);
+        }
     }
 
     pub fn permission_rules(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {

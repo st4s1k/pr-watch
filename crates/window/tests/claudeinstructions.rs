@@ -1,7 +1,15 @@
-use prw_window::claudetool::{ClaudeState, Editor, InstructionReply, LearnedEditor};
+use egui_kittest::kittest::Queryable;
+use egui_kittest::Harness;
+use prw_window::app::App;
+use prw_window::claudetool::{
+    ClaudeAnswer, ClaudeState, Editor, EditorKey, Instruction, InstructionReply, Instructions,
+    LearnedEditor, LearnedFile, SwitchOutcome,
+};
+use prw_window::editing::{Draft, Editing};
 use prw_window::prw::Prw;
 use std::cell::RefCell;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+use std::sync::Arc;
 
 struct OkPrw;
 
@@ -45,6 +53,7 @@ impl Prw for OkPrw {
 #[derive(Default)]
 struct SlowPrw {
     held: RefCell<Vec<SyncSender<Result<InstructionReply, String>>>>,
+    pages: RefCell<Vec<SyncSender<Result<ClaudeAnswer, String>>>>,
 }
 
 impl SlowPrw {
@@ -59,6 +68,15 @@ impl SlowPrw {
         assert!(send.send(reply).is_ok());
     }
 
+    fn answer_page(&self, instructions: Instructions) {
+        let send = self.pages.borrow_mut().remove(0);
+        let page = ClaudeAnswer {
+            instructions,
+            ..Default::default()
+        };
+        assert!(send.send(Ok(page)).is_ok());
+    }
+
     fn accept(&self) {
         self.answer(Ok(InstructionReply {
             ok: true,
@@ -68,6 +86,35 @@ impl SlowPrw {
 }
 
 impl Prw for SlowPrw {
+    fn claude_switch(&self, _which: String, _on: bool) -> Receiver<Result<SwitchOutcome, String>> {
+        let (send, receive) = sync_channel(1);
+        let _ = send.send(Ok(SwitchOutcome {
+            view: ClaudeAnswer {
+                instructions: Instructions {
+                    items_unread: Some(BUSY.into()),
+                    learned_unread: Some(BUSY.into()),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            ..Default::default()
+        }));
+        receive
+    }
+
+    fn claude_tool(&self) -> Receiver<Result<ClaudeAnswer, String>> {
+        let (send, receive) = sync_channel(1);
+        self.pages.borrow_mut().push(send);
+        receive
+    }
+
+    fn add_instruction(
+        &self,
+        _add: prw_window::claudetool::InstructionAdd,
+    ) -> Receiver<Result<InstructionReply, String>> {
+        self.hold()
+    }
+
     fn edit_instruction(
         &self,
         _edit: prw_window::claudetool::InstructionEdit,
@@ -99,6 +146,19 @@ impl Prw for SlowPrw {
     }
 }
 
+fn open_on<D: Draft + Default>(draft: D) -> Editing<D> {
+    let mut editing = Editing::default();
+    editing.open(draft);
+    editing
+}
+
+fn type_in<D: Draft>(editing: &mut Editing<D>, saved: D, typed: D) {
+    if editing.draft().map(Draft::key) != Some(saved.key()) {
+        editing.open(saved);
+    }
+    editing.type_in(typed);
+}
+
 fn editor_on(id: i64) -> Editor {
     Editor {
         id: Some(id),
@@ -116,70 +176,73 @@ fn learned_editor_on(scope: &str) -> LearnedEditor {
 #[test]
 fn removing_one_instruction_keeps_the_editor_open_on_another() {
     let mut state = ClaudeState {
-        editor: Some(editor_on(2)),
+        editor: open_on(editor_on(2)),
         ..Default::default()
     };
     state.remove_instruction(1, &OkPrw);
     state.poll(&OkPrw);
-    assert!(state.editor.is_some());
+    assert!(state.editor.draft().is_some());
 }
 
 #[test]
 fn removing_the_instruction_the_editor_is_on_closes_it() {
     let mut state = ClaudeState {
-        editor: Some(editor_on(2)),
+        editor: open_on(editor_on(2)),
         removing: Some(2),
         ..Default::default()
     };
     state.remove_instruction(2, &OkPrw);
     state.poll(&OkPrw);
-    assert!(state.editor.is_none());
+    assert!(state.editor.draft().is_none());
 }
 
 #[test]
 fn saving_the_instruction_closes_its_editor() {
     let mut state = ClaudeState::default();
     let editor = editor_on(2);
-    state.editor = Some(editor.clone());
+    state.editor.open(editor.clone());
     state.save_instruction(&editor, &OkPrw);
     state.poll(&OkPrw);
-    assert!(state.editor.is_none());
+    assert!(state.editor.draft().is_none());
 }
 
 #[test]
 fn removing_one_learned_file_keeps_the_editor_open_on_another() {
     let mut state = ClaudeState {
-        learned_editor: Some(learned_editor_on("api")),
+        learned_editor: open_on(learned_editor_on("api")),
         removing_learned: Some("web".into()),
         ..Default::default()
     };
     state.remove_learned("web", &OkPrw);
     state.poll(&OkPrw);
-    assert_eq!(state.learned_editor, Some(learned_editor_on("api")));
+    assert_eq!(
+        state.learned_editor.draft(),
+        Some(&learned_editor_on("api"))
+    );
     assert_eq!(state.removing_learned, None);
 }
 
 #[test]
 fn removing_the_learned_file_the_editor_is_on_closes_it() {
     let mut state = ClaudeState {
-        learned_editor: Some(learned_editor_on("web")),
+        learned_editor: open_on(learned_editor_on("web")),
         removing_learned: Some("web".into()),
         ..Default::default()
     };
     state.remove_learned("web", &OkPrw);
     state.poll(&OkPrw);
-    assert_eq!(state.learned_editor, None);
+    assert_eq!(state.learned_editor.draft(), None);
 }
 
 #[test]
 fn saving_a_learned_file_closes_its_editor() {
     let mut state = ClaudeState {
-        learned_editor: Some(learned_editor_on("api")),
+        learned_editor: open_on(learned_editor_on("api")),
         ..Default::default()
     };
     state.save_learned("api", "typed", &OkPrw);
     state.poll(&OkPrw);
-    assert_eq!(state.learned_editor, None);
+    assert_eq!(state.learned_editor.draft(), None);
 }
 
 #[test]
@@ -200,10 +263,13 @@ fn a_late_answer_to_a_remove_keeps_the_editor_and_the_question_opened_since_on_a
     };
     state.remove_learned("web", &prw);
     state.removing_learned = Some("api".into());
-    state.learned_editor = Some(learned_editor_on("api"));
+    state.learned_editor.open(learned_editor_on("api"));
     prw.accept();
     state.poll(&prw);
-    assert_eq!(state.learned_editor, Some(learned_editor_on("api")));
+    assert_eq!(
+        state.learned_editor.draft(),
+        Some(&learned_editor_on("api"))
+    );
     assert_eq!(state.removing_learned.as_deref(), Some("api"));
 }
 
@@ -220,11 +286,14 @@ fn a_refused_remove_moves_nothing_opened_since_on_another() {
         };
         state.remove_learned("web", &prw);
         state.removing_learned = Some("api".into());
-        state.learned_editor = Some(learned_editor_on("api"));
+        state.learned_editor.open(learned_editor_on("api"));
         prw.answer(refused);
         state.poll(&prw);
         assert_eq!(state.learned_removal_sent, None);
-        assert_eq!(state.learned_editor, Some(learned_editor_on("api")));
+        assert_eq!(
+            state.learned_editor.draft(),
+            Some(&learned_editor_on("api"))
+        );
         assert_eq!(state.removing_learned.as_deref(), Some("api"));
     }
 }
@@ -233,35 +302,38 @@ fn a_refused_remove_moves_nothing_opened_since_on_another() {
 fn an_accepted_learned_save_keeps_the_editor_opened_since_on_another() {
     let prw = SlowPrw::default();
     let mut state = ClaudeState {
-        learned_editor: Some(learned_editor_on("web")),
+        learned_editor: open_on(learned_editor_on("web")),
         ..Default::default()
     };
     state.save_learned("web", "typed", &prw);
-    state.learned_editor = Some(learned_editor_on("api"));
+    state.learned_editor.open(learned_editor_on("api"));
     prw.accept();
     state.poll(&prw);
-    assert_eq!(state.learned_editor, Some(learned_editor_on("api")));
+    assert_eq!(
+        state.learned_editor.draft(),
+        Some(&learned_editor_on("api"))
+    );
 }
 
 #[test]
 fn an_accepted_instruction_save_keeps_the_editor_opened_since_on_another() {
     let prw = SlowPrw::default();
     let mut state = ClaudeState {
-        editor: Some(editor_on(1)),
+        editor: open_on(editor_on(1)),
         ..Default::default()
     };
     state.save_instruction(&editor_on(1), &prw);
-    state.editor = Some(editor_on(2));
+    state.editor.open(editor_on(2));
     prw.accept();
     state.poll(&prw);
-    assert_eq!(state.editor, Some(editor_on(2)));
+    assert_eq!(state.editor.draft(), Some(&editor_on(2)));
 }
 
 #[test]
 fn an_accepted_save_keeps_what_was_typed_since_in_the_same_editor() {
     let prw = SlowPrw::default();
     let mut state = ClaudeState {
-        learned_editor: Some(learned_editor_on("api")),
+        learned_editor: open_on(learned_editor_on("api")),
         ..Default::default()
     };
     state.save_learned("api", "typed", &prw);
@@ -269,10 +341,10 @@ fn an_accepted_save_keeps_what_was_typed_since_in_the_same_editor() {
         scope: "api".into(),
         text: "typed and more".into(),
     };
-    state.learned_editor = Some(newer.clone());
+    state.learned_editor.type_in(newer.clone());
     prw.accept();
     state.poll(&prw);
-    assert_eq!(state.learned_editor, Some(newer));
+    assert_eq!(state.learned_editor.draft(), Some(&newer));
 }
 
 #[test]
@@ -306,10 +378,10 @@ fn an_accepted_instruction_remove_keeps_the_editor_and_the_question_opened_since
     };
     state.remove_instruction(1, &prw);
     state.removing = Some(2);
-    state.editor = Some(editor_on(2));
+    state.editor.open(editor_on(2));
     prw.accept();
     state.poll(&prw);
-    assert_eq!(state.editor, Some(editor_on(2)));
+    assert_eq!(state.editor.draft(), Some(&editor_on(2)));
     assert_eq!(state.removing, Some(2));
 }
 
@@ -318,27 +390,557 @@ fn a_learned_save_pressed_while_another_is_on_its_way_can_be_pressed_again() {
     let prw = SlowPrw::default();
     let mut state = ClaudeState::default();
     state.save_learned("web", "typed", &prw);
-    state.learned_editor = Some(learned_editor_on("api"));
+    state.learned_editor.open(learned_editor_on("api"));
     state.save_learned("api", "typed", &prw);
     prw.accept();
     state.poll(&prw);
-    assert_eq!(state.learned_editor, Some(learned_editor_on("api")));
+    assert_eq!(
+        state.learned_editor.draft(),
+        Some(&learned_editor_on("api"))
+    );
     state.save_learned("api", "typed", &prw);
     prw.accept();
     state.poll(&prw);
-    assert_eq!(state.learned_editor, None);
+    assert_eq!(state.learned_editor.draft(), None);
+}
+
+fn listed(ids: &[i64], scopes: &[&str]) -> Instructions {
+    Instructions {
+        items: ids
+            .iter()
+            .map(|id| Instruction {
+                id: *id,
+                kind: "text".into(),
+                text: "saved".into(),
+                ..Default::default()
+            })
+            .collect(),
+        learned: scopes
+            .iter()
+            .map(|scope| LearnedFile {
+                scope: (*scope).into(),
+                text: "saved".into(),
+                ..Default::default()
+            })
+            .collect(),
+        ..Default::default()
+    }
+}
+
+fn two_of_each() -> Instructions {
+    listed(&[1, 2], &["api", "web"])
+}
+
+fn reading(instructions: Instructions) -> ClaudeState {
+    let mut state = ClaudeState::default();
+    state.feed.answer = Some(Arc::new(ClaudeAnswer {
+        instructions,
+        ..Default::default()
+    }));
+    state
+}
+
+fn refusals() -> [Result<InstructionReply, String>; 2] {
+    [
+        Ok(refusal_listing(two_of_each())),
+        Err("the store is busy".into()),
+    ]
+}
+
+fn refusal_listing(instructions: Instructions) -> InstructionReply {
+    InstructionReply {
+        ok: false,
+        message: "the store is busy".into(),
+        instructions,
+    }
+}
+
+fn text_on(id: i64, value: &str) -> Editor {
+    Editor {
+        id: Some(id),
+        kind: "text".into(),
+        place: String::new(),
+        value: value.into(),
+    }
+}
+
+fn new_text(value: &str) -> Editor {
+    Editor {
+        id: None,
+        ..text_on(0, value)
+    }
+}
+
+fn learned_on(scope: &str, text: &str) -> LearnedEditor {
+    LearnedEditor {
+        scope: scope.into(),
+        text: text.into(),
+    }
 }
 
 #[test]
-fn what_these_may_never_do_is_a_fold_that_opens_closes_and_keeps_state() {
-    use egui_kittest::kittest::Queryable;
+fn a_refused_save_keeps_its_text_when_another_editor_was_opened_since() {
+    for refusal in refusals() {
+        let prw = SlowPrw::default();
+        let mut state = reading(two_of_each());
+        state.save_instruction(&text_on(1, "typed"), &prw);
+        state.editor.open(text_on(2, "saved"));
+        state.save_learned("api", "typed", &prw);
+        state.learned_editor.open(learned_on("web", "saved"));
+        prw.answer(refusal.clone());
+        prw.answer(refusal);
+        state.poll(&prw);
+        assert_eq!(state.editor.draft(), Some(&text_on(2, "saved")));
+        assert_eq!(
+            state.editor.unsaved(&EditorKey::Listed(1)),
+            Some(&text_on(1, "typed"))
+        );
+        assert_eq!(
+            state.learned_editor.draft(),
+            Some(&learned_on("web", "saved"))
+        );
+        assert_eq!(
+            state.learned_editor.unsaved(&"api".to_string()),
+            Some(&learned_on("api", "typed"))
+        );
+    }
+}
+
+#[test]
+fn a_refused_save_opens_again_when_no_editor_is_open() {
+    for refusal in refusals() {
+        let prw = SlowPrw::default();
+        let mut state = reading(two_of_each());
+        state.save_instruction(&text_on(1, "typed"), &prw);
+        state.save_learned("api", "typed", &prw);
+        prw.answer(refusal.clone());
+        prw.answer(refusal);
+        state.poll(&prw);
+        assert_eq!(state.editor.draft(), Some(&text_on(1, "typed")));
+        assert_eq!(
+            state.learned_editor.draft(),
+            Some(&learned_on("api", "typed"))
+        );
+    }
+}
+
+#[test]
+fn a_refused_save_leaves_what_was_typed_since_in_the_same_editor() {
+    for refusal in refusals() {
+        let prw = SlowPrw::default();
+        let mut state = reading(two_of_each());
+        state.save_instruction(&text_on(1, "typed"), &prw);
+        type_in(
+            &mut state.editor,
+            text_on(1, "saved"),
+            text_on(1, "typed and more"),
+        );
+        state.save_learned("api", "typed", &prw);
+        type_in(
+            &mut state.learned_editor,
+            learned_on("api", "saved"),
+            learned_on("api", "typed and more"),
+        );
+        prw.answer(refusal.clone());
+        prw.answer(refusal);
+        state.poll(&prw);
+        assert_eq!(state.editor.draft(), Some(&text_on(1, "typed and more")));
+        assert_eq!(state.editor.unsaved(&EditorKey::Listed(1)), None);
+        assert_eq!(
+            state.learned_editor.draft(),
+            Some(&learned_on("api", "typed and more"))
+        );
+        assert_eq!(state.learned_editor.unsaved(&"api".to_string()), None);
+    }
+}
+
+#[test]
+fn a_refused_save_never_replaces_newer_text_left_in_the_same_editor() {
+    let prw = SlowPrw::default();
+    let list = two_of_each();
+    let mut state = reading(list.clone());
+    state.save_instruction(&text_on(1, "typed"), &prw);
+    type_in(
+        &mut state.editor,
+        text_on(1, "saved"),
+        text_on(1, "typed and more"),
+    );
+    state.editor.open(text_on(2, "saved"));
+    prw.answer(Ok(refusal_listing(list)));
+    state.poll(&prw);
+    assert_eq!(
+        state.editor.unsaved(&EditorKey::Listed(1)),
+        Some(&text_on(1, "typed and more"))
+    );
+}
+
+#[test]
+fn text_never_sent_is_there_when_its_editor_opens_again() {
+    let list = two_of_each();
+    let mut state = reading(list.clone());
+    type_in(&mut state.editor, text_on(1, "saved"), text_on(1, "typed"));
+    state.editor.open(text_on(2, "saved"));
+    assert_eq!(state.editor.draft(), Some(&text_on(2, "saved")));
+    state.editor.open(text_on(1, "saved"));
+    assert_eq!(state.editor.draft(), Some(&text_on(1, "typed")));
+    assert_eq!(state.editor.unsaved(&EditorKey::Listed(1)), None);
+    assert_eq!(state.editor.unsaved(&EditorKey::Listed(2)), None);
+
+    type_in(
+        &mut state.learned_editor,
+        learned_on("api", "saved"),
+        learned_on("api", "typed"),
+    );
+    state.learned_editor.open(learned_on("web", "saved"));
+    assert_eq!(
+        state.learned_editor.draft(),
+        Some(&learned_on("web", "saved"))
+    );
+    state.learned_editor.open(learned_on("api", "saved"));
+    assert_eq!(
+        state.learned_editor.draft(),
+        Some(&learned_on("api", "typed"))
+    );
+    assert_eq!(state.learned_editor.unsaved(&"web".to_string()), None);
+}
+
+#[test]
+fn a_text_on_its_way_opens_as_it_was_sent_and_is_not_called_unsaved() {
+    let prw = SlowPrw::default();
+    let list = two_of_each();
+    let mut state = reading(list.clone());
+    type_in(&mut state.editor, text_on(1, "saved"), text_on(1, "typed"));
+    state.save_instruction(&text_on(1, "typed"), &prw);
+    state.editor.open(text_on(2, "saved"));
+    assert_eq!(state.editor.unsaved(&EditorKey::Listed(1)), None);
+    state.editor.open(text_on(1, "saved"));
+    assert_eq!(state.editor.draft(), Some(&text_on(1, "typed")));
+}
+
+#[test]
+fn a_refused_new_instruction_waits_behind_the_link_that_adds_its_kind() {
+    let prw = SlowPrw::default();
+    let list = two_of_each();
+    let mut state = reading(list.clone());
+    state.save_instruction(&new_text("typed"), &prw);
+    state.editor.open(text_on(2, "saved"));
+    prw.answer(Ok(refusal_listing(list.clone())));
+    state.poll(&prw);
+    state.editor.open(Editor::adding("file", &list));
+    assert_eq!(state.editor.draft(), Some(&Editor::adding("file", &list)));
+    state.editor.open(Editor::adding("text", &list));
+    assert_eq!(state.editor.draft(), Some(&new_text("typed")));
+}
+
+#[test]
+fn an_instruction_removed_meanwhile_takes_its_unsaved_text_with_it() {
+    let prw = SlowPrw::default();
+    let list = two_of_each();
+    let mut state = reading(list.clone());
+    type_in(&mut state.editor, text_on(1, "saved"), text_on(1, "typed"));
+    state.editor.open(text_on(2, "saved"));
+    type_in(
+        &mut state.learned_editor,
+        learned_on("api", "saved"),
+        learned_on("api", "typed"),
+    );
+    state.learned_editor.open(learned_on("web", "saved"));
+    assert!(state.editor.unsaved(&EditorKey::Listed(1)).is_some());
+    assert!(state.learned_editor.unsaved(&"api".to_string()).is_some());
+    state.pick_mine("my-skill", &prw);
+    prw.answer(Ok(refusal_listing(listed(&[2], &["web"]))));
+    state.poll(&prw);
+    assert_eq!(state.editor.unsaved(&EditorKey::Listed(1)), None);
+    assert_eq!(state.learned_editor.unsaved(&"api".to_string()), None);
+}
+
+#[test]
+fn a_refused_save_of_a_removed_instruction_opens_nothing() {
+    let prw = SlowPrw::default();
+    let mut state = reading(two_of_each());
+    state.save_instruction(&text_on(1, "typed"), &prw);
+    prw.answer(Ok(refusal_listing(listed(&[2], &[]))));
+    state.poll(&prw);
+    assert_eq!(state.editor.draft(), None);
+    assert_eq!(state.editor.unsaved(&EditorKey::Listed(1)), None);
+}
+
+#[test]
+fn a_refusal_that_could_not_read_the_list_keeps_the_rows_and_the_text() {
+    let prw = SlowPrw::default();
+    let mut state = reading(two_of_each());
+    state.save_instruction(&text_on(1, "typed"), &prw);
+    state.editor.open(text_on(2, "saved"));
+    prw.answer(Ok(refusal_listing(Instructions {
+        items_unread: Some(BUSY.into()),
+        ..listed(&[], &["api", "web"])
+    })));
+    state.poll(&prw);
+    assert_eq!(
+        state.editor.unsaved(&EditorKey::Listed(1)),
+        Some(&text_on(1, "typed"))
+    );
+    assert_eq!(shown(&state).items, two_of_each().items);
+}
+
+const BUSY: &str = "the database is busy";
+
+fn accepted_with(instructions: Instructions) -> InstructionReply {
+    InstructionReply {
+        ok: true,
+        instructions,
+        ..Default::default()
+    }
+}
+
+fn shown(state: &ClaudeState) -> Instructions {
+    state.feed.answer.as_ref().unwrap().instructions.clone()
+}
+
+#[test]
+fn an_added_instruction_shows_when_only_the_learned_rules_could_not_be_read() {
+    let prw = SlowPrw::default();
+    let mut state = reading(two_of_each());
+    state.save_instruction(&new_text("typed"), &prw);
+    prw.answer(Ok(accepted_with(Instructions {
+        learned_unread: Some(BUSY.into()),
+        ..listed(&[1, 2, 3], &[])
+    })));
+    state.poll(&prw);
+    let now = shown(&state);
+    assert_eq!(now.items, listed(&[1, 2, 3], &[]).items);
+    assert_eq!(now.learned, two_of_each().learned);
+    assert_eq!(now.learned_unread.as_deref(), Some(BUSY));
+}
+
+#[test]
+fn a_removed_instruction_goes_when_only_the_learned_rules_could_not_be_read() {
+    let prw = SlowPrw::default();
+    let mut state = reading(two_of_each());
+    type_in(&mut state.editor, text_on(1, "saved"), text_on(1, "typed"));
+    state.editor.open(text_on(2, "saved"));
+    state.remove_instruction(1, &prw);
+    prw.answer(Ok(accepted_with(Instructions {
+        learned_unread: Some(BUSY.into()),
+        ..listed(&[2], &[])
+    })));
+    state.poll(&prw);
+    assert_eq!(shown(&state).items, listed(&[2], &[]).items);
+    assert_eq!(state.editor.unsaved(&EditorKey::Listed(1)), None);
+}
+
+#[test]
+fn a_list_read_without_the_other_drops_only_its_own_unsaved_text() {
+    let prw = SlowPrw::default();
+    let mut state = reading(two_of_each());
+    type_in(&mut state.editor, text_on(1, "saved"), text_on(1, "typed"));
+    state.editor.open(text_on(2, "saved"));
+    type_in(
+        &mut state.learned_editor,
+        learned_on("api", "saved"),
+        learned_on("api", "typed"),
+    );
+    state.learned_editor.open(learned_on("web", "saved"));
+    state.pick_mine("my-skill", &prw);
+    prw.answer(Ok(accepted_with(Instructions {
+        learned_unread: Some(BUSY.into()),
+        ..listed(&[2], &[])
+    })));
+    state.poll(&prw);
+    assert_eq!(state.editor.unsaved(&EditorKey::Listed(1)), None);
+    assert!(state.learned_editor.unsaved(&"api".to_string()).is_some());
+}
+
+#[test]
+fn a_save_whose_own_list_could_not_be_read_reads_the_page_again_and_keeps_the_rows() {
+    let prw = SlowPrw::default();
+    let mut state = reading(two_of_each());
+    state.save_learned("api", "typed", &prw);
+    prw.answer(Ok(accepted_with(Instructions {
+        learned_unread: Some(BUSY.into()),
+        ..listed(&[1, 2], &[])
+    })));
+    state.poll(&prw);
+    assert_eq!(prw.pages.borrow().len(), 1);
+    prw.answer_page(Instructions {
+        learned_unread: Some(BUSY.into()),
+        ..listed(&[1, 2, 3], &[])
+    });
+    state.poll(&prw);
+    let now = shown(&state);
+    assert_eq!(now.items.len(), 3);
+    assert_eq!(now.learned, two_of_each().learned);
+    assert_eq!(prw.pages.borrow().len(), 0);
+}
+
+#[test]
+fn a_save_whose_own_list_was_read_does_not_read_the_page_again() {
+    let prw = SlowPrw::default();
+    let mut state = reading(two_of_each());
+    state.save_instruction(&text_on(1, "typed"), &prw);
+    prw.answer(Ok(accepted_with(Instructions {
+        learned_unread: Some(BUSY.into()),
+        ..listed(&[1, 2], &[])
+    })));
+    state.poll(&prw);
+    assert_eq!(prw.pages.borrow().len(), 0);
+}
+
+#[test]
+fn an_untouched_editor_whose_saved_text_changed_leaves_nothing_unsaved() {
+    let mut state = reading(two_of_each());
+    state.learned_editor.open(learned_on("api", "saved"));
+    state.learned_editor.open(learned_on("web", "saved"));
+    assert_eq!(state.learned_editor.unsaved(&"api".to_string()), None);
+    state.learned_editor.open(learned_on("api", "newer"));
+    assert_eq!(
+        state.learned_editor.draft(),
+        Some(&learned_on("api", "newer"))
+    );
+
+    state.editor.open(text_on(1, "saved"));
+    state.editor.open(text_on(2, "saved"));
+    assert_eq!(state.editor.unsaved(&EditorKey::Listed(1)), None);
+    state.editor.open(text_on(1, "newer"));
+    assert_eq!(state.editor.draft(), Some(&text_on(1, "newer")));
+}
+
+#[test]
+fn typed_text_opened_again_and_left_again_is_still_there() {
+    let mut state = reading(two_of_each());
+    type_in(&mut state.editor, text_on(1, "saved"), text_on(1, "typed"));
+    for _ in 0..2 {
+        state.editor.open(text_on(2, "saved"));
+        assert_eq!(
+            state.editor.unsaved(&EditorKey::Listed(1)),
+            Some(&text_on(1, "typed"))
+        );
+        state.editor.open(text_on(1, "saved"));
+    }
+    assert_eq!(state.editor.draft(), Some(&text_on(1, "typed")));
+}
+
+#[test]
+fn a_refused_text_opened_again_and_left_again_is_still_there() {
+    let prw = SlowPrw::default();
+    let mut state = reading(two_of_each());
+    state.save_instruction(&text_on(1, "typed"), &prw);
+    prw.answer(Err("the store is busy".into()));
+    state.poll(&prw);
+    state.editor.open(text_on(2, "saved"));
+    assert_eq!(
+        state.editor.unsaved(&EditorKey::Listed(1)),
+        Some(&text_on(1, "typed"))
+    );
+}
+
+#[test]
+fn typing_back_the_old_text_after_a_save_landed_is_a_change() {
+    let prw = SlowPrw::default();
+    let mut state = reading(two_of_each());
+    type_in(&mut state.editor, text_on(1, "saved"), text_on(1, "typed"));
+    state.save_instruction(&text_on(1, "typed"), &prw);
+    state.editor.type_in(text_on(1, "saved"));
+    prw.answer(Ok(accepted_with(two_of_each())));
+    state.poll(&prw);
+    state.editor.open(text_on(2, "saved"));
+    assert_eq!(
+        state.editor.unsaved(&EditorKey::Listed(1)),
+        Some(&text_on(1, "saved"))
+    );
+}
+
+#[test]
+fn a_switch_answered_while_the_lists_could_not_be_read_keeps_the_rows() {
+    let prw = SlowPrw::default();
+    let mut state = reading(two_of_each());
+    state.switch("review_skills", true, &prw);
+    state.poll(&prw);
+    let now = shown(&state);
+    assert_eq!(now.items, two_of_each().items);
+    assert_eq!(now.learned, two_of_each().learned);
+}
+
+fn claude_window(name: &str) -> Harness<'static, App> {
     let (prw, _) = crate::common::watching::Watching::new();
-    let mut h = crate::common::watching::window("claude-never-fold.json", prw);
+    let mut h = crate::common::watching::window(name, prw);
     h.state_mut().close_pane(prw_window::pane::Pane::List);
     h.state_mut().close_pane(prw_window::pane::Pane::Detail);
     h.state_mut().state.settings.section = prw_window::settings::Section::Claude;
     h.state_mut().focus_pane(prw_window::pane::Pane::Settings);
     h.run_steps(8);
+    h
+}
+
+fn claude<'a>(h: &'a mut Harness<'static, App>) -> &'a mut ClaudeState {
+    &mut h.state_mut().state.settings.tools.claude
+}
+
+#[test]
+fn a_row_says_not_saved_until_its_text_is_saved() {
+    let mut h = claude_window("claude-not-saved.json");
+    let prw = SlowPrw::default();
+    let list = claude(&mut h).feed.answer.clone().unwrap();
+    let list = &list.instructions;
+    let typed = Editor {
+        value: "Be brief, kind and exact.".into(),
+        ..Editor::on(&list.items[0])
+    };
+    claude(&mut h).save_instruction(&typed, &prw);
+    claude(&mut h).editor.open(Editor::on(&list.items[1]));
+    h.run_steps(4);
+    assert!(h.query_by_label("Not saved").is_none());
+
+    prw.answer(Ok(refusal_listing(list.clone())));
+    h.run_steps(4);
+    let words = h.get_by_label("Be brief and kind.").rect();
+    let not_saved = h.get_by_label("Not saved").rect();
+    assert!(words.y_range().contains(not_saved.center().y));
+    assert!(not_saved.left() >= words.right());
+
+    h.get_by_label("Edit").scroll_to_me();
+    h.run_steps(3);
+    h.get_by_label("Edit").click();
+    h.run_steps(4);
+    assert!(h.query_by_label("Not saved").is_none());
+    assert_eq!(claude(&mut h).editor.draft(), Some(&typed));
+
+    claude(&mut h).save_instruction(&typed, &prw);
+    prw.answer(Ok(InstructionReply {
+        ok: true,
+        instructions: list.clone(),
+        ..Default::default()
+    }));
+    h.run_steps(4);
+    assert_eq!(claude(&mut h).editor.draft(), None);
+    assert!(h.query_by_label("Not saved").is_none());
+}
+
+#[test]
+fn cancel_drops_the_text_that_was_not_saved() {
+    let mut h = claude_window("claude-not-saved-cancel.json");
+    let list = claude(&mut h).feed.answer.clone().unwrap();
+    let list = &list.instructions;
+    type_in(&mut claude(&mut h).editor, new_text(""), new_text("typed"));
+    claude(&mut h).editor.open(Editor::on(&list.items[1]));
+    h.run_steps(4);
+    let link = h.get_by_label("Add text").rect();
+    let not_saved = h.get_by_label("Not saved").rect();
+    assert!(link.y_range().contains(not_saved.center().y));
+
+    for name in ["Add text", "Cancel"] {
+        h.get_by_label(name).scroll_to_me();
+        h.run_steps(3);
+        h.get_by_label(name).click();
+        h.run_steps(4);
+    }
+    assert_eq!(claude(&mut h).editor.draft(), None);
+    assert!(h.query_by_label("Not saved").is_none());
+}
+
+#[test]
+fn what_these_may_never_do_is_a_fold_that_opens_closes_and_keeps_state() {
+    let mut h = claude_window("claude-never-fold.json");
 
     let never = "Never, whatever these say: merge, push to main or another branch, work in your checkout. A guard refuses those commands.";
     h.get_by_label("What these may never do").scroll_to_me();

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An instruction whose Save failed keeps the text you typed
+
+- **Fixed** In Settings, AI provider, text you typed stays when its Save fails, also when you opened another instruction or learned rule meanwhile. Its row says "Not saved", and **Edit** brings the text back to try again. Text you never saved stays the same way when you press **Edit** on another row. Before, it was lost.
+- **Fixed** When PR Watch cannot read your instructions or your learned rules for a moment, their rows stay on the screen. An instruction you add at such a moment shows at once.
+
 ### The support file hides your repos' names in every log line, also where the name stands alone
 
 - **Fixed** The support file now hides a repo's name also where no PR number follows it, for example in "reading orders failed". The log of how long each read took hides it too. Before, both showed the short names of your repos and reference repos. A name that is also a plain word, such as "docs", still stays readable where the sentence does not mean the repo.

@@ -713,7 +713,7 @@ impl LearnedRules {
     pub fn listed_typed(
         state_dir: &StateDir,
         repos: &[String],
-    ) -> Vec<prw_answers::instructions::LearnedFile> {
+    ) -> Result<Vec<prw_answers::instructions::LearnedFile>, Failure> {
         crate::instructionstyped::InstructionsTyped::learned_listed(state_dir, repos)
     }
 

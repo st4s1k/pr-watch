@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An author typed in Settings, Repos never ends up in another rule's row
+
+- **Fixed** An author you typed in a rule of Settings, Repos goes away when another rule takes that rule's place. This can happen when you use a team preset, when `config.json` changes outside the window, or when a save is refused. Before, the text stayed in the box over the other rule, and leaving the box saved it there. When every rule keeps its place, your text stays.
+
 ### A long wait reads "3 d", never "stuck 4320 min" or "30 h"
 
 - **Fixed** A long wait now reads in hours, days or weeks, rounded. A finding whose session stopped answering on Friday says "stuck 3 d" on Monday. Before, it said "stuck 3840 min".

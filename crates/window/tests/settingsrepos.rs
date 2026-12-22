@@ -1318,6 +1318,7 @@ type HeldAnswer =
 struct HeldPrw {
     presses: Mutex<Vec<prw_window::repostool::ReposPress>>,
     answers: Mutex<Vec<HeldAnswer>>,
+    rereads: Mutex<Vec<HeldReread>>,
 }
 
 impl HeldPrw {
@@ -1349,9 +1350,22 @@ impl HeldPrw {
         let sender = self.answers.lock().unwrap().remove(0);
         sender.send(Ok(outcome)).unwrap();
     }
+
+    fn reread_lands(&self, view: ReposAnswer) {
+        let sender = self.rereads.lock().unwrap().remove(0);
+        sender.send(Ok(view)).unwrap();
+    }
 }
 
+type HeldReread = std::sync::mpsc::SyncSender<Result<ReposAnswer, String>>;
+
 impl prw_window::prw::Prw for HeldPrw {
+    fn repos_tool(&self) -> std::sync::mpsc::Receiver<Result<ReposAnswer, String>> {
+        let (send, receive) = std::sync::mpsc::sync_channel(1);
+        self.rereads.lock().unwrap().push(send);
+        receive
+    }
+
     fn repos_tool_press(
         &self,
         press: prw_window::repostool::ReposPress,
@@ -1493,6 +1507,13 @@ fn a_rule_save_that_moves_no_other_rule_keeps_the_author_typed_in_another() {
 }
 
 #[test]
+fn a_rule_save_that_empties_the_last_rule_keeps_the_author_typed_in_another() {
+    let after = shown_rules(&["ann", "bob", "cy"]);
+    let left = drafts_after_rule_press("rule group core", save_who(3, "dana-example"), after);
+    assert_eq!(left, drafts_of(&[("rule 1 who", "erin-example")]));
+}
+
+#[test]
 fn a_new_rule_that_moves_the_others_clears_every_typed_author() {
     let act = prw_window::repostool::RuleDraft {
         who: "fay-example".into(),
@@ -1553,6 +1574,101 @@ fn a_switch_the_save_took_off_a_rule_not_reviewed_is_not_a_move() {
     };
     assert_eq!(left("none"), drafts_of(&[("rule 1 who", "erin-example")]));
     assert_eq!(left("full"), drafts_of(&[]));
+}
+
+fn typed_over_four_rules() -> prw_window::repostool::ReposState {
+    let mut state = state_typed(&TYPED_AUTHORS);
+    state.feed.answer = Some(Arc::new(shown_rules(&["ann", "bob", "cy", "dee"])));
+    state
+}
+
+fn drafts_after_reread(after: ReposAnswer) -> std::collections::BTreeMap<String, String> {
+    let prw = HeldPrw::default();
+    let mut state = typed_over_four_rules();
+    state
+        .drafts
+        .insert("repo acme/web name".into(), "web".into());
+    state.reread(&prw);
+    prw.reread_lands(after);
+    state.poll(&prw);
+    state.drafts
+}
+
+#[test]
+fn a_preset_that_puts_another_rule_in_a_place_clears_every_typed_author() {
+    let used = prw_window::repostool::ReposAct::PresetUse {
+        title: "Acme".into(),
+    };
+    let after = shown_rules(&["ann", "fay-example", "cy", "dee"]);
+    assert_eq!(
+        drafts_after_rule_press("preset use", used.clone(), after),
+        drafts_of(&[])
+    );
+    let same = shown_rules(&["ann", "bob", "cy", "dee"]);
+    assert_eq!(
+        drafts_after_rule_press("preset use", used, same),
+        drafts_of(&TYPED_AUTHORS)
+    );
+}
+
+#[test]
+fn a_reread_that_puts_another_rule_in_a_place_clears_every_typed_author_and_no_repo_text() {
+    let after = shown_rules(&["ann", "fay-example", "cy", "dee"]);
+    assert_eq!(
+        drafts_after_reread(after),
+        drafts_of(&[("repo acme/web name", "web")])
+    );
+}
+
+#[test]
+fn a_reread_that_keeps_every_rule_in_its_place_keeps_the_typed_texts() {
+    let mut typed = drafts_of(&TYPED_AUTHORS);
+    typed.insert("repo acme/web name".into(), "web".into());
+    let same = shown_rules(&["ann", "bob", "cy", "dee"]);
+    assert_eq!(drafts_after_reread(same), typed);
+    let one_more = shown_rules(&["ann", "bob", "cy", "dee", "fay-example"]);
+    assert_eq!(drafts_after_reread(one_more), typed);
+}
+
+#[test]
+fn a_refused_press_that_shows_another_rule_in_a_place_clears_every_typed_author() {
+    for replaced in [
+        ["ann", "fay-example", "cy", "dee"],
+        ["ann", "bob", "cy", "fay-example"],
+    ] {
+        let prw = HeldPrw::default();
+        let mut state = typed_over_four_rules();
+        state.send("rule group core", save_who(3, "dana-example"), &prw);
+        prw.answer_with(false, "changed outside", shown_rules(&replaced));
+        state.poll(&prw);
+        assert_eq!(state.drafts, drafts_of(&[]), "{replaced:?}");
+    }
+}
+
+#[test]
+fn a_refused_press_that_shows_the_same_rules_keeps_the_typed_authors() {
+    let prw = HeldPrw::default();
+    let mut state = typed_over_four_rules();
+    state.send("rule group core", save_who(3, "dana-example"), &prw);
+    let same = shown_rules(&["ann", "bob", "cy", "dee"]);
+    prw.answer_with(false, "no such author", same);
+    state.poll(&prw);
+    assert_eq!(state.drafts, drafts_of(&TYPED_AUTHORS));
+}
+
+#[test]
+fn a_reread_during_a_save_knows_the_saved_rule_from_another_one_in_its_place() {
+    let left = |last: &str| {
+        let prw = HeldPrw::default();
+        let mut state = typed_over_four_rules();
+        state.send("rule group core", save_who(3, "@dana-example"), &prw);
+        state.reread(&prw);
+        prw.reread_lands(shown_rules(&["ann", "bob", "cy", last]));
+        state.poll(&prw);
+        state.drafts
+    };
+    assert_eq!(left("dana-example"), drafts_of(&TYPED_AUTHORS));
+    assert_eq!(left("fay-example"), drafts_of(&[]));
 }
 
 const NO_FOLDER: &str = "no such folder";

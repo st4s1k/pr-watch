@@ -207,23 +207,56 @@ impl SentText {
     }
 }
 
-struct SentPress {
-    text: Option<SentText>,
-    rule: Option<usize>,
-    shown: Option<Arc<ReposAnswer>>,
+struct SavedRule {
+    n: usize,
+    repo: String,
+    who: String,
+    level: String,
 }
 
-impl SentPress {
-    fn moved_other_rules(&self, now: Option<&ReposAnswer>) -> bool {
-        let (Some(shown), Some(now)) = (&self.shown, now) else {
-            return false;
+impl SavedRule {
+    fn of(act: &ReposAct) -> Option<Self> {
+        let ReposAct::RuleSave {
+            n: Some(n),
+            repo,
+            who,
+            level,
+            ..
+        } = act
+        else {
+            return None;
         };
+        Some(SavedRule {
+            n: *n,
+            repo: repo.clone(),
+            who: who.trim_start_matches('@').to_string(),
+            level: level.clone(),
+        })
+    }
+
+    fn is_shown_by(&self, row: &RuleRow) -> bool {
+        self.n == row.n && self.repo == row.repo && self.who == row.who && self.level == row.level
+    }
+}
+
+struct RulePlaces<'a> {
+    was: &'a ReposAnswer,
+    now: &'a ReposAnswer,
+    own: Option<usize>,
+    flying: Vec<&'a SavedRule>,
+}
+
+impl RulePlaces<'_> {
+    fn hold_another_rule(&self) -> bool {
         let stays = |was: &RuleRow| {
-            Self::rows(now)
-                .find(|row| row.n == was.n)
-                .is_some_and(|row| Self::is_same_rule(was, row))
+            Self::rows(self.now)
+                .find(|now| now.n == was.n)
+                .is_some_and(|now| {
+                    Self::is_same_rule(was, now)
+                        || self.flying.iter().any(|save| save.is_shown_by(now))
+                })
         };
-        Self::rows(shown).any(|was| Some(was.n) != self.rule && !stays(was))
+        Self::rows(self.was).any(|was| Some(was.n) != self.own && !stays(was))
     }
 
     fn rows(answer: &ReposAnswer) -> impl Iterator<Item = &RuleRow> {
@@ -237,6 +270,12 @@ impl SentPress {
             && was.level == now.level
             && used.all(|switch| was.switch(&switch.key) == now.switch(&switch.key))
     }
+}
+
+struct SentPress {
+    text: Option<SentText>,
+    rule: Option<SavedRule>,
+    shown: Option<Arc<ReposAnswer>>,
 }
 
 struct WaitingField {
@@ -320,11 +359,7 @@ impl ReposState {
         };
         let went = self.presses.send(key, || prw.repos_tool_press(press));
         if went {
-            let rule = if let ReposAct::RuleSave { n, .. } = act {
-                n
-            } else {
-                None
-            };
+            let rule = SavedRule::of(&act);
             let shown = self.feed.answer.clone();
             self.sent
                 .insert(key.to_string(), SentPress { text, rule, shown });
@@ -345,7 +380,10 @@ impl ReposState {
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {
-        self.feed.poll(|| prw.repos_tool());
+        let was = self.feed.answer.clone();
+        if self.feed.poll(|| prw.repos_tool()) {
+            self.clear_moved_rule_drafts(was.as_deref(), None);
+        }
         for (key, result) in self
             .presses
             .poll_checked_with(|o| (o.ok, o.message.clone()))
@@ -382,7 +420,13 @@ impl ReposState {
 
     fn pressed(&mut self, key: &str, sent: &SentPress, outcome: &ReposPressOutcome) {
         if let Some(view) = &outcome.view {
-            self.feed.answer = Some(Arc::new(view.clone()));
+            let replaced = self.feed.answer.replace(Arc::new(view.clone()));
+            let (was, own) = if outcome.ok && key.starts_with("rule ") {
+                (&sent.shown, sent.rule.as_ref().map(|rule| rule.n))
+            } else {
+                (&replaced, None)
+            };
+            self.clear_moved_rule_drafts(was.as_deref(), own);
         }
         if let Some(editor) = &outcome.editor {
             self.preset = Some(editor.clone());
@@ -395,7 +439,6 @@ impl ReposState {
         }
         self.changed |= key != "preset open";
         let kept = |prefix: &str| key.starts_with(prefix);
-        let moved = sent.moved_other_rules(outcome.view.as_ref());
         if kept("repo ") {
             self.stopping = None;
             if let Some(text) = &sent.text {
@@ -408,13 +451,10 @@ impl ReposState {
         } else if key == "rule new" {
             self.new_rule = None;
             self.sent_rule = None;
-            if moved {
-                self.clear_rule_drafts();
-            }
         } else if kept("rule group ") {
             match &sent.text {
-                Some(text) if !moved => text.clear_from(&mut self.drafts),
-                _ => self.clear_rule_drafts(),
+                Some(text) => text.clear_from(&mut self.drafts),
+                None => self.clear_rule_drafts(),
             }
         } else if kept("rule ") {
             let own = format!("{key} ");
@@ -441,6 +481,22 @@ impl ReposState {
             self.deleting = None;
         } else if key == "refs" {
             self.drafts.remove("refs");
+        }
+    }
+
+    fn clear_moved_rule_drafts(&mut self, was: Option<&ReposAnswer>, own: Option<usize>) {
+        let (Some(was), Some(now)) = (was, self.feed.answer.as_deref()) else {
+            return;
+        };
+        let flying = self.sent.values().filter_map(|sent| sent.rule.as_ref());
+        let places = RulePlaces {
+            was,
+            now,
+            own,
+            flying: flying.collect(),
+        };
+        if places.hold_another_rule() {
+            self.clear_rule_drafts();
         }
     }
 

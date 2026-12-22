@@ -24,4 +24,6 @@ Why: On 2026-12-15, the maintainer asked whether Settings is too complex. They a
 
 Then (2026-12-15, inner layout): Each setting uses a two-column row. The label and one short subtitle sit on the left, and the control lines up on the right. Extra caveats move into an info hover tooltip. `Repos & rules` splits into a `Repos | Rules | Groups & presets` sub-strip and drops repeated `Auto review` text on every repo row. `Tickets` puts everyday switches first and folds `Jira moves` below; `AI provider` puts Sign-in, provider choice, and `Your instructions` on top and folds `Model per kind` and `Skills & hooks` below.
 
+Then (2026-12-22): only the name shares its line with the control. The subtitle stands under both, over the whole width. The buttons of a token stand under its field.
+
 Then (2026-12-15, moved here on 2026-12-22): there is no Title setting. Notifications always say "PR Watch", and a `title` left in `config.json` is ignored.

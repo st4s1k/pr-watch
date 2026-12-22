@@ -72,6 +72,7 @@ pub mod errorspane;
 pub mod expand;
 pub mod expanddialog;
 pub mod fields;
+pub mod fieldshape;
 pub mod fieldssection;
 pub mod fileopens;
 pub mod fold;

@@ -91,6 +91,12 @@ pub struct FieldSetting {
     pub parts: Vec<FieldPart>,
 }
 
+impl FieldSetting {
+    pub fn label_beside<'a>(&self, part: &'a FieldPart) -> Option<&'a str> {
+        (self.parts.len() > 1 && !part.label.is_empty()).then_some(part.label.as_str())
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ModelList {

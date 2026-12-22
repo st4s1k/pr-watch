@@ -19,6 +19,8 @@ use crate::file::ConfigFile;
 use crate::github;
 use crate::githubchecks::GithubChecks;
 
+const SAVED_TOKEN_REFUSED: &str = "GitHub refused the saved token.";
+
 pub struct Accounts<'a> {
     pub state_dir: &'a StateDir,
     pub git: Option<&'a dyn Git>,
@@ -52,18 +54,21 @@ impl<'a> Accounts<'a> {
             .hosts()
             .into_iter()
             .map(|host| {
+                let token_place = self
+                    .account
+                    .map_or(TokenPlace::None, |account| account.token_place(&host));
                 let (signed_in, answered, why) = match checks.token_login_of(&host) {
                     Ok(Some(login)) => (login, true, String::new()),
-                    Ok(None) => (String::new(), true, "Not signed in".to_string()),
+                    Ok(None) if token_place == TokenPlace::None => {
+                        (String::new(), true, String::new())
+                    }
+                    Ok(None) => (String::new(), true, SAVED_TOKEN_REFUSED.to_string()),
                     Err(why) => {
                         let why = why.to_string();
                         let answered = why != github::SILENT;
                         (String::new(), answered, why)
                     }
                 };
-                let token_place = self
-                    .account
-                    .map_or(TokenPlace::None, |account| account.token_place(&host));
                 json!({
                     "host": host,
                     "signedIn": signed_in,

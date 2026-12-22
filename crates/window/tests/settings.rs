@@ -602,7 +602,7 @@ fn signed_out() -> Accounts {
                 host: "github.com".into(),
                 signed_in: String::new(),
                 answered: true,
-                why: "Not signed in".into(),
+                why: String::new(),
                 token_place: TokenPlace::None,
                 token_page: "https://github.com/settings/tokens/new?scopes=repo,read:org,workflow&description=Ann%27s%20Mac".into(),
             }],
@@ -812,7 +812,7 @@ fn github_tab_shows_two_hosts_without_host_or_login_fields() {
             host: "ghe.acme.test".into(),
             signed_in: String::new(),
             answered: true,
-            why: "Not signed in".into(),
+            why: String::new(),
             token_place: TokenPlace::None,
             token_page: String::new(),
         },
@@ -891,6 +891,40 @@ fn saving_a_github_token_sends_the_host_and_the_token_and_clears_the_field() {
 }
 
 #[test]
+fn save_waits_for_a_typed_token_and_says_so() {
+    const WHY: &str = "Paste a token first.";
+    let prw = Fake::new(signed_out());
+    let saves = Arc::clone(&prw.github_saves);
+    let mut h = harness("github-token-empty.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
+    h.run_steps(4);
+    let is_off = |h: &Harness<'static, App>| {
+        let save = h
+            .get_all_by_role_and_label(egui::Role::Button, "Save")
+            .next();
+        save.unwrap().accesskit_node().is_disabled()
+    };
+
+    assert!(is_off(&h), "nothing is typed");
+    h.get_all_by_label("Save").next().unwrap().hover();
+    h.run_steps(20);
+    h.get_by_label(WHY);
+
+    h.get_by_label("Token").focus();
+    h.get_by_label("Token").type_text(" ");
+    h.run_steps(2);
+    assert!(is_off(&h), "a space is no token");
+
+    h.get_by_label("Token").type_text("g");
+    h.run_steps(2);
+    assert!(!is_off(&h), "one letter is typed");
+    assert!(saves.lock().unwrap().is_empty());
+}
+
+#[test]
 fn a_refused_github_token_shows_one_red_line_and_keeps_the_field() {
     let prw = Fake::new(signed_out());
     *prw.github_save_reply.lock().unwrap() = Err("GitHub refused this token.".into());
@@ -949,7 +983,7 @@ fn github_hosts_show_where_kept_tokens_live_and_hide_when_none() {
             host: "none.acme.test".into(),
             signed_in: String::new(),
             answered: true,
-            why: "Not signed in".into(),
+            why: String::new(),
             token_place: TokenPlace::None,
             token_page: String::new(),
         },
@@ -1070,9 +1104,7 @@ fn settings_jira_signed_out_explains_how_to_turn_tickets_on() {
     h.run_steps(3);
 
     h.get_by_label("Not signed in");
-    h.get_by_label(
-        "Tickets stay hidden while Jira is signed out. Enter your Jira site, work email and API token, then press Save to turn tickets on.",
-    );
+    h.get_by_label("Tickets stay hidden until you sign in to Jira.");
     h.get_by_label("Site");
     h.get_by_label("Work email");
     h.get_by_label("API token");

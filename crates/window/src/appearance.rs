@@ -1,6 +1,6 @@
 use crate::prw::Prw;
 use crate::reading::Reading;
-use crate::settingrow::SettingRow;
+use crate::settingrow::{Edges, SettingRow};
 use crate::settings::{SettingsAsk, SettingsState};
 use eframe::egui::{self, Context, RichText, Sense, Ui};
 use num_traits::ToPrimitive;
@@ -310,6 +310,7 @@ impl AppearanceSection<'_> {
         crate::profile_fn!();
         SettingRow {
             room: PICK_ROOM,
+            edges: Edges::DROPDOWN,
             ..SettingRow::field(name, "")
         }
         .show(ui, |_| {}, |ui, _, _| draw(ui))
@@ -363,6 +364,7 @@ impl AppearanceSection<'_> {
             more: "Not set, it follows Reduce motion in macOS.",
             presses: true,
             room: SettingRow::checkbox_room(ui),
+            edges: Edges::default(),
         }
         .show(
             ui,

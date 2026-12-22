@@ -1,3 +1,4 @@
+use prw_answers::accounts::PASTE_TOKEN_FIRST;
 use prw_core::githost::{GitHost, SignInRefused};
 
 pub struct GithubToken;
@@ -6,7 +7,7 @@ impl GithubToken {
     pub fn save(account: Result<&dyn GitHost, &str>, host: &str, token: &str) -> (bool, String) {
         let token = token.trim();
         if token.is_empty() {
-            return (false, "Paste a token first.".into());
+            return (false, PASTE_TOKEN_FIRST.into());
         }
         let account = match account {
             Ok(account) => account,

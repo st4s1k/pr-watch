@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### In Settings, Save stands under the token it saves, and each row uses the whole width
+
+- **Fixed** In Settings, Accounts, **Save** and **Test** now stand under the token field they belong to. When GitHub refuses your saved token, for example because it ran out, a red line under that host says so. Before, it read "Not signed in", the same as with no token. **Save** of a GitHub token stays off until you paste one.
+- **Fixed** The help of a setting now uses the whole width of the page. Dropdowns, switches and fields end on one line at the right.
+
 ### A review that cannot start keeps no teammate's PR locked and no paused review waiting
 
 - **Fixed** A review can fail to start at every check, for example because your list of instructions cannot be read. After 10 minutes its second try now takes its "changes requested" off the teammate's PR, and puts it back once it starts. A review you paused for it goes on by itself. It also goes on when the other PR cannot be read, or waits for a limit or your working hours. Before, the merge stayed blocked and the paused review waited, with a worker free.

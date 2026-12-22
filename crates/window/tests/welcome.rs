@@ -1,5 +1,8 @@
 use eframe::egui::{self, Role};
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use prw_window::accounts::Accounts;
 use prw_window::app::App;
 use prw_window::appmenu::AppMenu;
@@ -536,11 +539,17 @@ fn the_welcome_token_row_saves_the_pasted_token_for_its_host() {
     let saves = Arc::clone(&prw.token_saves);
     let mut h = harness_at(fresh("welcome-token.json"), prw);
     h.get_by_label("Create a token ↗");
+    let is_off = |h: &Harness<'static, App>| h.get_by_label("Save").accesskit_node().is_disabled();
+    assert!(is_off(&h), "nothing is typed");
+    h.get_by_label("Save").hover();
+    h.run_steps(20);
+    h.get_by_label("Paste a token first.");
 
     let token = h.get_by_label("Token");
     token.focus();
     token.type_text("ghp_pasted");
     h.run_steps(2);
+    assert!(!is_off(&h), "a token is typed");
     h.get_by_label("Save").click();
     h.run_steps(4);
 
@@ -615,7 +624,10 @@ fn welcome_token_step_keeps_stacked_label_and_main_fill_save() {
          "button": "", "link": "", "after": "",
          "token": "github.com", "tokenPage": "https://github.com/settings/tokens/new"}
     ]}"#;
-    let (h, _) = harness("welcome-token-main.json", vec![Ok(welcome(body))]);
+    let (mut h, _) = harness("welcome-token-main.json", vec![Ok(welcome(body))]);
+    h.get_by_label("Token").focus();
+    h.get_by_label("Token").type_text("g");
+    h.run_steps(2);
     let label = h.get_by_role_and_label(Role::Label, "Token").rect();
     let field = h.get_by_role_and_label(Role::PasswordInput, "Token").rect();
     assert!(

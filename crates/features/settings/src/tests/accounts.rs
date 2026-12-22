@@ -3,15 +3,18 @@ use std::fs;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
+use prw_answers::accounts::{GithubHost, HostLogin};
 use prw_core::cli::loginstatus::LoginStatus;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::githost::MockGitHost;
+use prw_core::process::Failed;
 use prw_core::programs::MockPrograms;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_core::tokens::TokenPlace;
 use prw_types::statedir::StateDir;
-use serde_json::json;
+use prw_types::GitLogin;
+use serde_json::{json, Value};
 
 use super::Accounts;
 use prw_types::fresh_dir;
@@ -31,33 +34,20 @@ fn programs_signing_in(
     programs
 }
 
-#[test]
-fn github_lists_one_row_per_repo_host() {
+fn hosts_answered(
+    folder: &str,
+    repos: &Value,
+    login: impl Fn(&str) -> Result<Option<GitLogin>, Failed> + Send + 'static,
+    place: impl Fn(&str) -> TokenPlace + Send + 'static,
+) -> Value {
     let _standins = crate::standins::StandIns::signed_out();
-    let dir = fresh_dir("prw-accounts-hosts");
-
+    let dir = fresh_dir(folder);
     let state_dir = StateDir::new(&dir);
-    fs::write(
-        state_dir.config(),
-        json!({
-            "repos": [
-                {"repo": "acme/api"},
-                {"repo": "acme/web", "host": "ghe.acme.test"}
-            ]
-        })
-        .to_string(),
-    )
-    .unwrap();
+    fs::write(state_dir.config(), json!({"repos": repos}).to_string()).unwrap();
 
     let mut account = MockGitHost::new();
-    account.expect_quick_login().returning(|host| match host {
-        "ghe.acme.test" => Ok(Some("work-octo".parse().unwrap())),
-        _ => Ok(None),
-    });
-    account.expect_token_place().returning(|host| match host {
-        "ghe.acme.test" => TokenPlace::Store,
-        _ => TokenPlace::None,
-    });
+    account.expect_quick_login().returning(login);
+    account.expect_token_place().returning(place);
     account
         .expect_token_page()
         .returning(|host, note| format!("https://{host}/tokens?note={note}"));
@@ -67,12 +57,29 @@ fn github_lists_one_row_per_repo_host() {
         .expect_sign_in()
         .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
 
-    let sign_ins = BTreeMap::new();
     let answered =
-        Accounts::of(&state_dir, None, Ok(&account), &programs(), &board).answer(&sign_ins);
+        Accounts::of(&state_dir, None, Ok(&account), &programs(), &board).answer(&BTreeMap::new());
+    let _ = fs::remove_dir_all(&dir);
+    answered["github"]["hosts"].clone()
+}
+
+#[test]
+fn github_lists_one_row_per_repo_host() {
+    let hosts = hosts_answered(
+        "prw-accounts-hosts",
+        &json!([{"repo": "acme/api"}, {"repo": "acme/web", "host": "ghe.acme.test"}]),
+        |host| match host {
+            "ghe.acme.test" => Ok(Some("work-octo".parse().unwrap())),
+            _ => Ok(None),
+        },
+        |host| match host {
+            "ghe.acme.test" => TokenPlace::Store,
+            _ => TokenPlace::None,
+        },
+    );
 
     assert_eq!(
-        answered["github"]["hosts"],
+        hosts,
         json!([
             {
                 "host": "ghe.acme.test",
@@ -86,13 +93,42 @@ fn github_lists_one_row_per_repo_host() {
                 "host": "github.com",
                 "signedIn": "",
                 "answered": true,
-                "why": "Not signed in",
+                "why": "",
                 "tokenPlace": "none",
                 "tokenPage": "https://github.com/tokens?note=Ann's Mac"
             }
         ])
     );
-    let _ = fs::remove_dir_all(&dir);
+}
+
+fn signed_out_host(
+    login: impl Fn(&str) -> Result<Option<GitLogin>, Failed> + Send + 'static,
+    place: TokenPlace,
+) -> GithubHost {
+    let repos = json!([{"repo": "acme/api"}]);
+    let hosts = hosts_answered("prw-accounts-refused", &repos, login, move |_| place);
+    serde_json::from_value(hosts[0].clone()).unwrap()
+}
+
+#[test]
+fn a_host_that_is_not_signed_in_says_whether_it_has_no_token_or_github_refused_it() {
+    let none = signed_out_host(|_| Ok(None), TokenPlace::None);
+    assert_eq!(none.login(), HostLogin::NoToken);
+
+    let old = signed_out_host(|_| Ok(None), TokenPlace::Store);
+    assert_eq!(
+        old.login(),
+        HostLogin::Failed("GitHub refused the saved token.")
+    );
+
+    let told = signed_out_host(
+        |_| Err(Failed::Said("the token has expired".into())),
+        TokenPlace::Store,
+    );
+    assert!(
+        matches!(told.login(), HostLogin::Failed(why) if why.contains("the token has expired")),
+        "{told:?}"
+    );
 }
 
 #[test]

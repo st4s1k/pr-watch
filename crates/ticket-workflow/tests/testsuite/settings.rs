@@ -722,7 +722,10 @@ fn a_token_github_refuses_later_turns_the_row_signed_out() {
 
     assert_eq!(answer["github"]["hosts"][0]["signedIn"], "", "{answer}");
     assert_eq!(answer["github"]["hosts"][0]["answered"], true, "{answer}");
-    assert_eq!(answer["github"]["hosts"][0]["why"], "Not signed in");
+    assert_eq!(
+        answer["github"]["hosts"][0]["why"],
+        "GitHub refused the saved token."
+    );
     assert!(answer["github"]["hosts"][0]["tokenPage"]
         .as_str()
         .is_some_and(|page| page.contains("scopes=repo,read:org,workflow")));

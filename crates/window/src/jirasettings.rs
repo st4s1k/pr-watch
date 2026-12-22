@@ -3,6 +3,7 @@ use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::settingrow::SettingRow;
 use crate::settings::{Settings, SettingsAsk, SettingsState};
+use crate::tokenrow::TokenField;
 use eframe::egui::{RichText, TextEdit, Ui};
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
@@ -117,8 +118,7 @@ impl JiraSection<'_> {
 
         let busy = self.settings.jira.is_busy();
         self.email_field(ui, &jira, busy);
-        self.token_field(ui, &jira, busy);
-        self.token_actions(ui, &jira, busy, t, asks);
+        self.token_row(ui, &jira, busy, asks);
         self.feedback(ui, t);
 
         ui.add_space(theme::KIT_SECTION_GAP);
@@ -158,10 +158,7 @@ impl JiraSection<'_> {
             });
             ui.add_space(theme::ROW_GAP);
             ui.label(
-                RichText::new(
-                    "Tickets stay hidden while Jira is signed out. Enter your Jira site, work email and API token, then press Save to turn tickets on.",
-                )
-                .color(t.muted),
+                RichText::new("Tickets stay hidden until you sign in to Jira.").color(t.muted),
             );
         }
     }
@@ -194,94 +191,61 @@ impl JiraSection<'_> {
         );
     }
 
-    fn token_field(&mut self, ui: &mut Ui, jira: &JiraAccount, busy: bool) {
+    fn token_row(
+        &mut self,
+        ui: &mut Ui,
+        jira: &JiraAccount,
+        busy: bool,
+        asks: &mut Vec<SettingsAsk>,
+    ) {
         let t = theme::tokens(ui.ctx());
         ui.add_space(theme::KIT_SECTION_GAP);
-        let token_hint = if jira.token_saved {
-            "saved (leave empty to keep)"
-        } else {
-            "API token"
+        let field = TokenField {
+            hint: if jira.token_saved {
+                "saved (leave empty to keep)"
+            } else {
+                TokenField::PASTE
+            },
+            busy,
         };
-        SettingRow::field("API token", "Atlassian API token for Jira access.").show(
+        let mut pressed = None;
+        SettingRow::field("API token", "Atlassian API token for Jira access.").show_with_foot(
             ui,
-            |_| {},
-            |ui, token_label_id, _| {
-                let token_res = ui
-                    .add_enabled(
-                        !busy,
-                        TextEdit::singleline(&mut self.settings.jira.token)
-                            .password(true)
-                            .hint_text(token_hint)
-                            .desired_width(theme::KIT_PREVIEW_MIN),
-                    )
-                    .labelled_by(token_label_id);
-                if token_res.changed() {
-                    self.settings.jira.result = None;
+            |ui, label, _| {
+                let state = &mut self.settings.jira;
+                if field.show(ui, &mut state.token, label) {
+                    state.result = None;
                 }
             },
+            |ui, ()| pressed = JiraPress::buttons(ui, busy),
         );
+        asks.extend(pressed.map(|press| self.ask(press, jira)));
         if let Some(note) = jira.token_place.note() {
             ui.add_space(theme::ROW_GAP);
             ui.label(RichText::new(note).color(t.muted));
         }
-    }
-
-    fn token_actions(
-        &self,
-        ui: &mut Ui,
-        jira: &JiraAccount,
-        busy: bool,
-        t: &Palette,
-        asks: &mut Vec<SettingsAsk>,
-    ) {
-        ui.add_space(theme::ROW_GAP);
-        let current_site = self
-            .settings
-            .drafts
-            .get("jira_site")
-            .cloned()
-            .unwrap_or_else(|| jira.site.clone());
-        let current_email = self
-            .settings
-            .jira
-            .email_draft
-            .clone()
-            .unwrap_or_else(|| jira.email.clone());
-        ui.horizontal_wrapped(|ui| {
-            if ui
-                .add_enabled(
-                    !busy,
-                    controls::button_face(Icon::Check.image(theme::ICON), "Test", Kind::Plain, t),
-                )
-                .clicked()
-            {
-                asks.push(SettingsAsk::TestJira {
-                    site: current_site,
-                    email: current_email.clone(),
-                    token: self.settings.jira.token.clone(),
-                });
-            }
-            if ui
-                .add_enabled_ui(!busy, |ui| controls::box_button(ui, "Save"))
-                .inner
-                .clicked()
-            {
-                asks.push(SettingsAsk::SaveJiraLogin {
-                    email: current_email,
-                    token: self.settings.jira.token.clone(),
-                });
-            }
-            controls::web_link(
-                ui,
-                "Create a token ↗",
-                "https://id.atlassian.com/manage-profile/security/api-tokens",
-            );
-        });
         ui.add_space(theme::ROW_GAP);
         ui.label(
             RichText::new("Made on Atlassian's token page. Test asks Jira and saves nothing.")
                 .color(t.muted),
         );
+    }
+
+    fn ask(&self, press: JiraPress, jira: &JiraAccount) -> SettingsAsk {
+        let state = &self.settings.jira;
+        let email = state.email_draft.as_ref().unwrap_or(&jira.email).clone();
+        let token = state.token.clone();
+        match press {
+            JiraPress::Test => {
+                let typed = self.settings.drafts.get("jira_site");
+                SettingsAsk::TestJira {
+                    site: typed.unwrap_or(&jira.site).clone(),
+                    email,
+                    token,
+                }
+            }
+            JiraPress::Save => SettingsAsk::SaveJiraLogin { email, token },
+        }
     }
 
     fn feedback(&self, ui: &mut Ui, t: &Palette) {
@@ -298,6 +262,34 @@ impl JiraSection<'_> {
                 JiraResult::Err(text) => (text.as_str(), t.red),
             };
             ui.label(RichText::new(text).color(colour));
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum JiraPress {
+    Test,
+    Save,
+}
+
+impl JiraPress {
+    fn buttons(ui: &mut Ui, busy: bool) -> Option<Self> {
+        let t = theme::tokens(ui.ctx());
+        let test = controls::button_face(Icon::Check.image(theme::ICON), "Test", Kind::Plain, t);
+        let test = ui.add_enabled(!busy, test).clicked();
+        let save = ui
+            .add_enabled_ui(!busy, |ui| controls::box_button(ui, "Save"))
+            .inner
+            .clicked();
+        controls::web_link(
+            ui,
+            "Create a token ↗",
+            "https://id.atlassian.com/manage-profile/security/api-tokens",
+        );
+        match (test, save) {
+            (true, _) => Some(JiraPress::Test),
+            (_, true) => Some(JiraPress::Save),
+            _ => None,
         }
     }
 }

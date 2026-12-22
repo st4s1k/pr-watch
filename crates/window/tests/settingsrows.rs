@@ -1,24 +1,33 @@
 use crate::common;
 
+use common::painted::{find, painted};
 use common::watching::{accounts_world, fields_world, window_sized, Watching};
 use common::words_ink_in;
-use eframe::egui::{self, vec2, Key, Rect, Role, Shape};
+use eframe::egui::{self, vec2, Key, Rect, Role, Shape, Vec2};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
 };
 use prw_ui::theme;
+use prw_window::accounts::{Accounts, GithubHost};
 use prw_window::app::App;
 use prw_window::fields::Fields;
 use prw_window::folds::Folds;
 use prw_window::settings::Section;
 
 const WIDE: f32 = 1100.0;
+const LEAST: f32 = 800.0;
 const NARROW: f32 = 480.0;
 const HEIGHT: f32 = 900.0;
+const LEAST_PANE: f32 = 360.0;
+const WHOLE_PAGE: f32 = 6000.0;
 
 fn opened(name: &str, section: Section, width: f32, prw: Watching) -> Harness<'static, App> {
-    let mut harness = window_sized(name, prw, vec2(width, HEIGHT));
+    opened_at(name, section, vec2(width, HEIGHT), prw)
+}
+
+fn opened_at(name: &str, section: Section, size: Vec2, prw: Watching) -> Harness<'static, App> {
+    let mut harness = window_sized(name, prw, size);
     harness.state_mut().open_setting(section);
     if let Some(key) = section.table_key() {
         harness
@@ -34,6 +43,20 @@ fn opened(name: &str, section: Section, width: f32, prw: Watching) -> Harness<'s
 fn section(name: &str, section: Section, width: f32) -> Harness<'static, App> {
     let prw = Watching::new().0.with_accounts(accounts_world());
     opened(name, section, width, prw)
+}
+
+fn whole_page(name: &str, section: Section, width: f32) -> Harness<'static, App> {
+    whole_page_of(name, section, width, accounts_world())
+}
+
+fn whole_page_of(
+    name: &str,
+    section: Section,
+    width: f32,
+    accounts: Accounts,
+) -> Harness<'static, App> {
+    let prw = Watching::new().0.with_accounts(accounts);
+    opened_at(name, section, vec2(width, WHOLE_PAGE), prw)
 }
 
 fn whole() -> Rect {
@@ -173,7 +196,7 @@ fn a_checkbox_at_the_right_edge_takes_a_click_while_the_page_scrolls() {
 
 #[test]
 fn a_checkbox_under_its_name_starts_where_the_name_starts() {
-    let mut narrow = section("rows-edges-narrow.json", Section::General, NARROW);
+    let mut narrow = section("rows-edges-narrow.json", Section::General, LEAST_PANE);
     narrow
         .get_by_role_and_label(Role::CheckBox, "Working hours")
         .scroll_to_me();
@@ -186,6 +209,19 @@ fn a_checkbox_under_its_name_starts_where_the_name_starts() {
         "the box starts at {}, its name at {}",
         tick.left(),
         name.left()
+    );
+}
+
+#[test]
+fn a_dropdown_under_its_name_starts_its_word_where_the_name_starts() {
+    let narrow = section("rows-word-narrow.json", Section::General, LEAST_PANE);
+    let (name, word) = (find(&narrow, "Dark theme"), find(&narrow, "Spring Night"));
+    assert!(word.rect.top() >= name.rect.bottom(), "it stands under");
+    assert!(
+        (word.ink_left - name.ink_left).abs() <= 1.0,
+        "the word starts at {}, the name at {}",
+        word.ink_left,
+        name.ink_left
     );
 }
 
@@ -364,4 +400,286 @@ fn the_accounts_heads_are_larger_than_the_names_of_their_rows() {
         head > row,
         "the head is written at {head}, a row's name at {row}"
     );
+}
+
+fn helps(key: &str) -> Vec<String> {
+    fields_world()
+        .section(key)
+        .iter()
+        .filter(|setting| !setting.parts.iter().any(|part| part.kind.is_tool()))
+        .filter(|setting| setting.fold.is_empty() && !setting.help.is_empty())
+        .map(|setting| setting.help.clone())
+        .collect()
+}
+
+#[test]
+fn a_rows_help_uses_the_whole_width_of_the_page() {
+    const HOURS: &str = "Pause reviews, plans and builds outside these hours.";
+    let least = whole_page("rows-help-least.json", Section::General, LEAST);
+    let (name, help) = (find(&least, "Working hours"), find(&least, HOURS));
+    assert!(
+        help.lines == 1 || help.last_line.split_whitespace().count() > 1,
+        "the help ends with {:?} alone",
+        help.last_line
+    );
+    assert!((help.ink_left - name.ink_left).abs() <= 1.0);
+
+    for (file, section, key) in [
+        ("rows-help-general.json", Section::General, "general"),
+        ("rows-help-reviews.json", Section::Reviews, "reviews"),
+        #[cfg(feature = "plus")]
+        ("rows-help-mine.json", Section::MyPrs, "mine"),
+        #[cfg(feature = "plus")]
+        ("rows-help-tickets.json", Section::Tickets, "tickets"),
+    ] {
+        let mut wide = whole_page(file, section, WIDE);
+        for words in helps(key) {
+            wide.get_by_label(&words).scroll_to_me();
+            wide.run_steps(4);
+            let help = find(&wide, &words);
+            assert_eq!(help.lines, 1, "{words:?} ends with {:?}", help.last_line);
+        }
+    }
+}
+
+fn chevron_ink_right(harness: &Harness<'static, App>, name: &str) -> f32 {
+    const CHEVRON: f32 = 12.0;
+    const INK_ENDS_AT: f32 = 18.0 / 24.0;
+    fn walk(shape: &Shape, face: Rect, found: &mut Vec<Rect>) {
+        match shape {
+            Shape::Vec(list) => list.iter().for_each(|one| walk(one, face, found)),
+            Shape::Rect(one)
+                if one.brush.is_some()
+                    && (one.rect.width() - CHEVRON).abs() < 0.5
+                    && face.expand(1.0).contains_rect(one.rect) =>
+            {
+                found.push(one.rect);
+            }
+            _ => {}
+        }
+    }
+    let face = control(harness, Role::ComboBox, name);
+    let mut found = Vec::new();
+    for clipped in &harness.output().shapes {
+        walk(&clipped.shape, face, &mut found);
+    }
+    let icon = found.first().expect("the dropdown has a chevron");
+    icon.left() + icon.width() * INK_ENDS_AT
+}
+
+#[test]
+fn a_dropdown_a_switch_and_a_field_end_on_one_line() {
+    for (file, section, dropdown, switch, field) in [
+        (
+            "rows-ends-general.json",
+            Section::General,
+            "Check PRs every",
+            "Notifications",
+            "Update from branch",
+        ),
+        (
+            "rows-ends-reviews.json",
+            Section::Reviews,
+            "What a review may do",
+            "Automatic review",
+            "Auto review up to (lines)",
+        ),
+        #[cfg(feature = "plus")]
+        (
+            "rows-ends-tickets.json",
+            Section::Tickets,
+            "Open groups up to",
+            "Plan by itself",
+            "Testing statuses",
+        ),
+    ] {
+        let page = whole_page(file, section, WIDE);
+        let ends = [
+            chevron_ink_right(&page, dropdown),
+            painted_box(&page, switch).right(),
+            control(&page, Role::TextInput, field).right(),
+        ];
+        let most = ends.into_iter().fold(f32::MIN, f32::max);
+        let least = ends.into_iter().fold(f32::MAX, f32::min);
+        assert!(
+            most - least <= 4.0,
+            "{section:?}: the chevron, the switch and the field end at {ends:?}"
+        );
+    }
+}
+
+#[test]
+fn rows_with_their_control_under_the_name_never_overlap_below_the_first_screen() {
+    let fold = "Model per kind";
+    let prw = Watching::new().0.with_accounts(accounts_world());
+    let mut page = window_sized("rows-models.json", prw, vec2(LEAST, 500.0));
+    page.state_mut().open_setting(Section::Claude);
+    let open = Folds::named("claude", fold);
+    page.state_mut().state.folds.keep(&open, true);
+    page.run_steps(6);
+    let names: Vec<String> = fields_world()
+        .section("claude")
+        .iter()
+        .filter(|setting| setting.fold == fold)
+        .map(|setting| setting.name.clone())
+        .collect();
+    let last = names.last().expect("the fold has rows");
+    page.get_by_role_and_label(Role::ComboBox, &format!("{last}, Model"))
+        .scroll_to_me();
+    page.run_steps(8);
+    let at = |role: Role, words: &str| {
+        page.query_by_role_and_label(role, words)
+            .map(|node| node.rect())
+    };
+    let rows: Vec<(&String, Rect, Rect)> = names
+        .iter()
+        .filter_map(|name| {
+            let model = at(Role::ComboBox, &format!("{name}, Model"))?;
+            Some((name, at(Role::Label, name)?, model))
+        })
+        .collect();
+    assert!(rows.len() >= 3, "{} rows are drawn", rows.len());
+    assert!(
+        rows.iter()
+            .any(|(_, name, model)| model.top() >= name.bottom()),
+        "no control stands under its name: {rows:?}"
+    );
+    for pair in rows.windows(2) {
+        let ((above, _, model), (below, name, _)) = (pair[0], pair[1]);
+        assert!(
+            name.top() >= model.bottom(),
+            "{below} starts at {}, the control of {above} ends at {}",
+            name.top(),
+            model.bottom()
+        );
+    }
+}
+
+fn host(name: &str, why: &str) -> GithubHost {
+    GithubHost {
+        host: name.into(),
+        answered: true,
+        why: why.into(),
+        token_page: format!("https://{name}/settings/tokens/new"),
+        ..GithubHost::default()
+    }
+}
+
+fn two_hosts(why: &str) -> Accounts {
+    let mut accounts = accounts_world();
+    accounts.github.hosts = vec![host("github.com", ""), host("ghe.acme.test", why)];
+    accounts
+}
+
+fn all(harness: &Harness<'static, App>, role: Role, name: &str) -> Vec<Rect> {
+    harness
+        .get_all_by_role_and_label(role, name)
+        .map(|node| node.rect())
+        .collect()
+}
+
+fn assert_under(button: Rect, field: Rect, name: &str, width: f32) {
+    assert!(
+        (button.left() - field.left()).abs() <= 1.0,
+        "{name} at {width} starts at {}, its field at {}",
+        button.left(),
+        field.left()
+    );
+    let gap = button.top() - field.bottom();
+    assert!(
+        (0.0..=theme::SECTION_GAP).contains(&gap),
+        "{name} at {width} stands {gap} px under its field"
+    );
+}
+
+#[test]
+fn the_buttons_of_a_token_stand_under_its_field() {
+    for width in [LEAST, WIDE] {
+        let page = whole_page_of("rows-foot.json", Section::Accounts, width, two_hosts(""));
+        let saves = all(&page, Role::Button, "Save");
+        let fields = all(&page, Role::PasswordInput, "Token");
+        assert_eq!(fields.len(), 2);
+        for (save, field) in saves.iter().zip(&fields) {
+            assert_under(*save, *field, "Save", width);
+        }
+        for link in all(&page, Role::Link, "Create a token ↗") {
+            assert!(
+                fields[0].x_range().expand(1.0).contains(link.left())
+                    && link.right() <= fields[0].right() + 1.0
+                    && link.height() <= theme::ROW,
+                "the link {link:?} stays whole under its field {:?}",
+                fields[0]
+            );
+        }
+        #[cfg(feature = "plus")]
+        assert_under(
+            control(&page, Role::Button, "Test"),
+            control(&page, Role::PasswordInput, "API token"),
+            "Test",
+            width,
+        );
+    }
+}
+
+fn red_words(harness: &Harness<'static, App>) -> Vec<String> {
+    let red = theme::tokens(&harness.ctx).red;
+    let about = label(harness, Section::Accounts.about());
+    let page = Rect::from_min_max(about.left_bottom(), whole().max);
+    let end = harness.get_by_label("Undo last save").rect().top();
+    painted(harness)
+        .into_iter()
+        .filter(|text| page.contains_rect(text.rect) && text.rect.bottom() <= end)
+        .map(|text| text.words)
+        .filter(|words| words_ink_in(harness, words, whole()) == Some(red))
+        .collect()
+}
+
+#[test]
+fn a_host_that_refused_its_token_says_why_in_red_and_one_with_no_token_does_not() {
+    const WHY: &str = "GitHub said no: the token has expired";
+    let refused = whole_page_of("rows-why.json", Section::Accounts, WIDE, two_hosts(WHY));
+    assert_eq!(red_words(&refused), [WHY]);
+    let status = label(&refused, "ghe.acme.test: Not signed in");
+    let why = label(&refused, WHY);
+    let field = control_after(&refused, Role::PasswordInput, "Token", status);
+    assert!(status.bottom() <= why.top() && why.bottom() <= field.top());
+
+    let no_token = whole_page_of("rows-no-token.json", Section::Accounts, WIDE, two_hosts(""));
+    assert_eq!(red_words(&no_token), Vec::<String>::new());
+}
+
+fn control_after(harness: &Harness<'static, App>, role: Role, name: &str, after: Rect) -> Rect {
+    all(harness, role, name)
+        .into_iter()
+        .find(|rect| rect.top() >= after.bottom())
+        .expect("a control under the line")
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn the_first_field_stands_as_far_under_the_status_line_in_github_as_in_jira() {
+    let mut accounts = accounts_world();
+    accounts.jira.signed_in = true;
+    accounts.jira.site = "https://acme.atlassian.net".into();
+    let page = whole_page_of("rows-status.json", Section::Accounts, WIDE, accounts);
+    let gap = |status: &str, field: &str| label(&page, field).top() - label(&page, status).bottom();
+    let github = gap("Signed in as me on github.com", "Token");
+    let jira = gap("Signed in on https://acme.atlassian.net", "Site");
+    assert!(
+        (github - jira).abs() <= 1.0,
+        "{github} px in GitHub, {jira} px in Jira"
+    );
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn signed_out_of_jira_the_page_says_it_in_one_line_and_names_the_token_once() {
+    let page = whole_page("rows-jira-out.json", Section::Accounts, WIDE);
+    let line = find(&page, "Tickets stay hidden until you sign in to Jira.");
+    assert_eq!(line.lines, 1);
+    let named = painted(&page)
+        .iter()
+        .filter(|text| text.words == "API token")
+        .count();
+    assert_eq!(named, 1);
 }

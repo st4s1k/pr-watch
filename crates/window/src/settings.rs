@@ -1,7 +1,7 @@
-use crate::accounts::{Access, Accounts};
+use crate::accounts::{Access, Accounts, HostLogin};
 use crate::appearance::{Appearance, AppearanceSection, AppearanceState, LookRow};
 use crate::ask::Ask;
-use crate::fields::FieldsState;
+use crate::fields::{FieldPart, FieldsState};
 use crate::fieldssection::FieldsSection;
 use crate::folds::Folds;
 use crate::jirasettings::{JiraSection, JiraState};
@@ -665,6 +665,10 @@ impl SettingsState {
         asks.sort_by_key(|ask| !matches!(ask, SettingsAsk::Set { .. }));
     }
 
+    pub(crate) fn shown<'a>(&'a self, part: &'a FieldPart) -> &'a str {
+        self.drafts.get(&part.key).unwrap_or(&part.value)
+    }
+
     pub(crate) fn saved_value(&self, key: &str) -> &str {
         if let Some(value) = self.fields.value(key) {
             return value;
@@ -1190,27 +1194,30 @@ impl Settings<'_> {
 
         for (index, row) in hosts.iter().enumerate() {
             if index > 0 {
-                ui.add_space(theme::ROW_GAP);
+                ui.add_space(theme::KIT_SECTION_GAP);
             }
             let host = row.effective_host();
-            ui.horizontal_wrapped(|ui| {
-                if !row.answered {
-                    controls::dot(ui, t.muted, true);
-                    ui.label(
-                        RichText::new(format!("Unknown: {host} does not answer")).color(t.muted),
-                    );
-                } else if row.signed_in.is_empty() {
-                    controls::dot(ui, t.red, true);
-                    ui.label(RichText::new(format!("{host}: Not signed in")).color(t.text));
-                } else {
-                    controls::dot(ui, t.green, true);
-                    ui.label(
-                        RichText::new(format!("Signed in as {} on {host}", row.signed_in))
-                            .color(t.text),
-                    );
+            let login = row.login();
+            let (dot, words, ink) = match login {
+                HostLogin::NoAnswer => {
+                    (t.muted, format!("Unknown: {host} does not answer"), t.muted)
                 }
+                HostLogin::NoToken | HostLogin::Failed(_) => {
+                    (t.red, format!("{host}: Not signed in"), t.text)
+                }
+                HostLogin::SignedIn(name) => {
+                    (t.green, format!("Signed in as {name} on {host}"), t.text)
+                }
+            };
+            ui.horizontal_wrapped(|ui| {
+                controls::dot(ui, dot, true);
+                ui.label(RichText::new(words).color(ink));
             });
-            ui.add_space(theme::ROW_GAP);
+            if let HostLogin::Failed(why) = login {
+                ui.add_space(theme::ROW_GAP);
+                ui.label(RichText::new(why).color(t.red));
+            }
+            ui.add_space(theme::KIT_SECTION_GAP);
             if let Some((host, token)) = (TokenRow {
                 host,
                 page: &row.token_page,

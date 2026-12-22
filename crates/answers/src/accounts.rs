@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::wire::NullDefault;
 
+pub const PASTE_TOKEN_FIRST: &str = "Paste a token first.";
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Accounts {
@@ -42,7 +44,27 @@ pub struct GithubHost {
     pub token_page: String,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HostLogin<'a> {
+    SignedIn(&'a str),
+    NoToken,
+    Failed(&'a str),
+    NoAnswer,
+}
+
 impl GithubHost {
+    pub fn login(&self) -> HostLogin<'_> {
+        if !self.answered {
+            HostLogin::NoAnswer
+        } else if !self.signed_in.is_empty() {
+            HostLogin::SignedIn(&self.signed_in)
+        } else if self.why.is_empty() {
+            HostLogin::NoToken
+        } else {
+            HostLogin::Failed(&self.why)
+        }
+    }
+
     pub fn effective_host(&self) -> &str {
         if self.host.is_empty() {
             "github.com"

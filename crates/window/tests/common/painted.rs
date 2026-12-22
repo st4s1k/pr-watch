@@ -10,6 +10,7 @@ pub struct Painted {
     pub rect: Rect,
     pub cut: bool,
     pub lines: usize,
+    pub last_line: String,
     pub ink_left: f32,
     pub baseline: f32,
     pub font: FontId,
@@ -28,6 +29,7 @@ impl Painted {
             rect: galley.rect.translate(text.pos.to_vec2()),
             cut: galley.elided,
             lines: galley.rows.len(),
+            last_line: galley.rows.last().map(|row| row.text()).unwrap_or_default(),
             ink_left: text.pos.x + first.x,
             baseline: text.pos.y + first.y,
             font: galley

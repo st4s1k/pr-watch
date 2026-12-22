@@ -31,7 +31,12 @@ impl NamedDraft {
         let links = if self.links.is_empty() {
             String::new()
         } else {
-            format!(" and its links: {}", self.links.join(", "))
+            let word = if self.links.len() == 1 {
+                "link"
+            } else {
+                "links"
+            };
+            format!(" and its {word}: {}", self.links.join(", "))
         };
         format!("\"{title}\" goes, with its text{links}. This cannot be undone.")
     }

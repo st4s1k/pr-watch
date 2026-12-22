@@ -340,6 +340,111 @@ fn a_link_of_another_kind_keeps_its_words() {
     harness.get_by_label("is blocked by SHOP-12");
     harness.get_by_label("relates to old SHOP-13");
     harness.get_by_label("Remove is blocked by SHOP-12");
+    harness.get_by_label("Links");
+    assert!(harness.query_by_label("Relates to").is_none());
+}
+
+#[test]
+fn links_that_all_relate_stand_under_relates_to_by_their_keys() {
+    let (prw, _) = Watching::new();
+    let harness = opened("draft-relates.json", prw);
+    harness.get_by_label("Relates to");
+    harness.get_by_role_and_label(egui::accesskit::Role::Label, "SHOP-8600");
+}
+
+#[test]
+fn the_drafts_foot_names_the_press_that_writes_jira() {
+    for (name, read, words) in [
+        (
+            "draft-foot-new.json",
+            draft(|_| {}),
+            "Nothing goes to Jira before Create it.",
+        ),
+        (
+            "draft-foot-edit.json",
+            edit(),
+            "Nothing goes to Jira before Update SHOP-8661.",
+        ),
+    ] {
+        let (prw, _) = Watching::new();
+        let harness = opened(
+            name,
+            prw.tool_read_answers("/api/newticket/draft", vec![read]),
+        );
+        assert!(label_shown(&harness, words), "{name}: {words}");
+    }
+}
+
+#[test]
+fn an_edit_names_the_old_title_only_when_the_title_changes() {
+    let same = || {
+        let mut told = edit();
+        told.body["before"]["summary"] = told.body["summary"].clone();
+        told
+    };
+    for (name, read, named) in [
+        ("draft-was-other.json", edit(), true),
+        ("draft-was-same.json", same(), false),
+    ] {
+        let (prw, _) = Watching::new();
+        let harness = opened(
+            name,
+            prw.tool_read_answers("/api/newticket/draft", vec![read]),
+        );
+        let was = harness
+            .query_all_by_label_contains("Was: ")
+            .next()
+            .is_some();
+        assert_eq!(was, named, "{name}");
+    }
+}
+
+#[test]
+fn a_drafts_fields_stand_twice_as_far_apart_as_a_name_and_its_value() {
+    let (prw, _) = Watching::new();
+    let harness = opened("draft-field-gaps.json", prw);
+    let kind = harness.get_by_label("Type").rect();
+    let value = harness
+        .query_all_by_label("Task")
+        .map(|node| node.rect())
+        .filter(|rect| rect.top() > kind.top())
+        .min_by(|one, other| one.top().total_cmp(&other.top()))
+        .expect("the type's value is below its name");
+    let next = harness.get_by_label("Epic").rect();
+    let (inside, between) = (value.top() - kind.bottom(), next.top() - value.bottom());
+    assert!(
+        between >= inside * 2.0,
+        "{inside} inside, {between} between"
+    );
+}
+
+#[test]
+fn the_draft_rows_presses_stand_apart_from_its_title() {
+    let (prw, _) = Watching::new();
+    let harness = drafted("draft-row-gap.json", prw);
+    let title = harness
+        .get_by_label("Close the payment check when an order is voided")
+        .rect();
+    let open = harness.get_by_label("Open \u{203a}").rect();
+    assert!(
+        open.top() - title.bottom() >= theme::SMALL_GAP - 0.5,
+        "{title:?} {open:?}"
+    );
+}
+
+#[test]
+fn discard_is_red_on_the_row_as_in_the_draft() {
+    let (prw, _) = Watching::new();
+    let harness = drafted("draft-row-danger.json", prw);
+    let discard = harness.get_by_label("Discard").rect();
+    let red = harness.output().shapes.iter().any(|clipped| {
+        matches!(&clipped.shape, egui::Shape::Text(text)
+            if text.galley.text() == "Discard"
+                && discard.contains_rect(text.visual_bounding_rect())
+                && (text.override_text_color == Some(theme::SPRING_NIGHT.red)
+                    || text.galley.job.sections[0].format.color == theme::SPRING_NIGHT.red))
+    });
+    assert!(red, "Discard on the draft's row is not red");
 }
 
 #[test]
@@ -770,7 +875,7 @@ fn a_new_draft_replaces_the_row_of_a_typed_create() {
 
 const QUESTION: &str = "Discard this draft?";
 const GOES: &str =
-    "\"Close the payment check when an order is voided\" goes, with its text and its links: \
+    "\"Close the payment check when an order is voided\" goes, with its text and its link: \
      relates to SHOP-8600. This cannot be undone.";
 
 fn discarding(prw: Watching) -> Watching {
@@ -947,7 +1052,7 @@ fn a_draft_replaced_while_the_question_stands_is_not_discarded_but_asked_about()
         (
             "title",
             |body| body["summary"] = json!("Retry a request"),
-            "\"Retry a request\" goes, with its text and its links: relates to SHOP-8600. \
+            "\"Retry a request\" goes, with its text and its link: relates to SHOP-8600. \
              This cannot be undone.",
             2,
         ),

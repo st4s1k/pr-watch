@@ -29,7 +29,6 @@ pub struct DraftPane<'a> {
 impl DraftPane<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<DraftGo> {
         crate::profile_fn!();
-        let t = theme::tokens(ui.ctx());
         let mut go = None;
         let Some(draft) = self.state.shown.clone() else {
             let words = if self.state.is_created() {
@@ -39,6 +38,7 @@ impl DraftPane<'_> {
             };
             ui.add_space(theme::WIDE_GAP);
             ui.horizontal(|ui| {
+                let t = theme::tokens(ui.ctx());
                 ui.add_space(theme::PAD);
                 ui.label(RichText::new(words).color(t.muted));
             });
@@ -47,8 +47,12 @@ impl DraftPane<'_> {
         let margin = Margin::symmetric(theme::KIT_MARGIN, theme::SMALL_MARGIN);
         Frame::new().inner_margin(margin).show(ui, |ui| {
             Self::head(ui, &draft, &mut go);
+            ui.add_space(theme::SMALL_GAP);
             Panel::bottom("draft_foot")
-                .frame(Frame::new().fill(t.bg))
+                .frame(Frame::new().inner_margin(Margin {
+                    top: theme::SMALL_MARGIN,
+                    ..Margin::ZERO
+                }))
                 .show_separator_line(false)
                 .show(ui, |ui| self.foot(ui, &draft, &mut go));
             if Density::of_ui(ui).is_wide() {
@@ -144,7 +148,8 @@ impl DraftPane<'_> {
         SplitRow::wrap(right_w, theme::KIT_INLINE_WIDTH).show(
             ui,
             |ui| {
-                ui.label(RichText::new("Nothing goes to Jira before Create it.").color(t.muted));
+                let words = format!("Nothing goes to Jira before {}.", write.word());
+                ui.label(RichText::new(words).color(t.muted));
             },
             |ui| {
                 if controls::hand_button(ui, "Close").clicked() {
@@ -166,7 +171,7 @@ impl DraftPane<'_> {
 
     fn field(ui: &mut Ui, name: impl Into<String>, value: impl FnOnce(&mut Ui)) {
         let t = theme::tokens(ui.ctx());
-        ui.add_space(theme::TIGHT_GAP);
+        ui.add_space(theme::SMALL_GAP);
         ui.label(RichText::new(name).color(t.muted).small());
         value(ui);
     }
@@ -240,7 +245,9 @@ impl DraftPane<'_> {
             *go = Some(DraftGo::Title(self.state.title.clone()));
         }
         if draft.is_edit() {
-            ui.label(RichText::new(format!("Was: {}", draft.before.summary)).color(t.muted));
+            if draft.before.summary != draft.summary {
+                ui.label(RichText::new(format!("Was: {}", draft.before.summary)).color(t.muted));
+            }
         } else {
             Self::field(ui, "Type", |ui| {
                 ui.label(if draft.kind.is_empty() {
@@ -261,7 +268,14 @@ impl DraftPane<'_> {
                     &draft.parent
                 });
             });
-            Self::field(ui, "Relates to", |ui| self.links(ui, draft, go));
+            let related = Self::related(draft);
+            let name = if related.is_some() {
+                "Relates to"
+            } else {
+                "Links"
+            };
+            let shown = related.unwrap_or_else(|| draft.links.iter().map(String::as_str).collect());
+            Self::field(ui, name, |ui| self.links(ui, draft, &shown, go));
             if !draft.like.is_empty() {
                 let copied = if draft.copied.is_empty() {
                     "nothing".to_string()
@@ -290,19 +304,26 @@ impl DraftPane<'_> {
         ui.label(RichText::new(note).color(t.faint).small());
     }
 
-    fn links(&self, ui: &mut Ui, draft: &Draft, go: &mut Option<DraftGo>) {
+    fn related(draft: &Draft) -> Option<Vec<&str>> {
+        draft
+            .links
+            .iter()
+            .map(|link| {
+                let key = Draft::link_key(link);
+                (link.strip_prefix("relates to ") == Some(key)).then_some(key)
+            })
+            .collect()
+    }
+
+    fn links(&self, ui: &mut Ui, draft: &Draft, shown: &[&str], go: &mut Option<DraftGo>) {
         crate::profile_fn!();
         if draft.links.is_empty() {
             ui.label("(none)");
         }
-        for (link, name) in draft.links.iter().zip(&draft.words.removes) {
-            let key = Draft::link_key(link);
-            let shown = match link.strip_prefix("relates to ") {
-                Some(rest) if rest == key => key,
-                _ => link,
-            };
+        let named = draft.links.iter().zip(&draft.words.removes);
+        for ((link, name), words) in named.zip(shown) {
             ui.horizontal(|ui| {
-                ui.label(shown);
+                ui.label(*words);
                 let remove = ui.add_enabled_ui(!self.state.is_busy(), |ui| {
                     widgets::icon_button(ui, Icon::Cross, name, false)
                 });
@@ -311,7 +332,7 @@ impl DraftPane<'_> {
                     .on_hover_text("Take this link off the draft")
                     .clicked()
                 {
-                    *go = Some(DraftGo::Unlink(key.to_string()));
+                    *go = Some(DraftGo::Unlink(Draft::link_key(link).to_string()));
                 }
             });
         }

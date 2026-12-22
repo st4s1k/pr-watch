@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A new ticket's draft says what its links and its button do
+
+- **Changed** Discard on a draft is red, like the other buttons that delete.
+- **Fixed** When a draft has a link that is not "relates to", the list is called "Links". Before, "Relates to" stood over "blocks SHOP-1" too.
+- **Fixed** A draft that changes a ticket says "Nothing goes to Jira before Update SHOP-1", the name of its button, and shows the old title only when the title changes.
+
 ### What you attach to a message stands in tidy rows
 
 - **Fixed** In a chat's message box, every attached file and text has its name and its × in the same columns. A long name is cut, so its × no longer moves to the next line.

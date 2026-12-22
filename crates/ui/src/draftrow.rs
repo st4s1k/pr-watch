@@ -71,12 +71,13 @@ impl DraftRow<'_> {
                         if !*presses {
                             return None;
                         }
+                        ui.add_space(theme::ROW_GAP);
                         ui.horizontal_wrapped(|ui| {
-                            let open = ui.button("Open \u{203a}").clicked();
+                            let open = controls::hand_button(ui, "Open \u{203a}").clicked();
                             if *busy {
                                 ui.disable();
                             }
-                            let discard = ui.button("Discard").clicked();
+                            let discard = controls::danger_button(ui, None, "Discard").clicked();
                             let write = widgets::main_button(ui, press).clicked();
                             match (write, discard, open) {
                                 (true, _, _) => Some(DraftRowGo::Write),

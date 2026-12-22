@@ -4,7 +4,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 36] = [
+pub const ENTRIES: [Entry; 37] = [
     Entry {
         path: "app.lock",
         owner: "prw-store's app lock",
@@ -84,6 +84,11 @@ pub const ENTRIES: [Entry; 36] = [
         path: "docker/config.json",
         owner: "prw-core's session env",
         lifetime: "a session's own Docker config, made from yours at each start",
+    },
+    Entry {
+        path: "docker-bin/docker-credential-desktop",
+        owner: "prw-core's session env (macOS only)",
+        lifetime: "kept; a link to the keychain's login helper, first on a session's PATH, checked at each start while your Docker config names Docker Desktop's helper",
     },
     Entry {
         path: "jobs/<session>/",

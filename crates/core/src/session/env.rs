@@ -14,6 +14,7 @@ use super::EnvError;
 use crate::cli::Cli;
 use crate::filelock::FileLock;
 use crate::safefile::SafeFile;
+use crate::sessionskills::SessionSkills;
 use prw_types::computer::Computer;
 use prw_types::conversationid::ConversationId;
 use prw_types::statedir::StateDir;
@@ -112,10 +113,7 @@ impl<'a> DockerEnv<'a> {
         let Some(source) = source else {
             return Vec::new();
         };
-        let yours: Value = fs::read_to_string(source.join("config.json"))
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default();
+        let yours = config_in(&source);
         let own = self.state.join("docker");
         let made = SafeFile::write(
             &own.join("config.json"),
@@ -130,6 +128,53 @@ impl<'a> DockerEnv<'a> {
         }
         env
     }
+
+    pub fn stand_in(&self) -> Option<PathBuf> {
+        if !cfg!(target_os = "macos") {
+            return None;
+        }
+        let yours = std::env::var_os("DOCKER_CONFIG")
+            .filter(|folder| !folder.is_empty())
+            .map(PathBuf::from);
+        let home = Computer::user_dir().map(|home| home.join(".docker"));
+        let configs: Vec<PathBuf> = yours.into_iter().chain(home).collect();
+        let keychain = crate::programs::find("docker-credential-osxkeychain");
+        stand_in_from(&configs, self.state, keychain.as_deref())
+    }
+}
+
+fn stand_in_from(
+    configs: &[PathBuf],
+    state: &StateDir,
+    keychain: Option<&Path>,
+) -> Option<PathBuf> {
+    let keychain = keychain?;
+    if !configs
+        .iter()
+        .any(|folder| names_desktop(&config_in(folder)))
+    {
+        return None;
+    }
+    let folder = state.join("docker-bin");
+    let link = folder.join("docker-credential-desktop");
+    if !SessionSkills::link_to(&link, keychain) {
+        SafeFile::place(&link, |temp| SessionSkills::symlink(keychain, temp)).ok()?;
+    }
+    Some(folder)
+}
+
+fn names_desktop(config: &Value) -> bool {
+    config["credsStore"] == "desktop"
+        || config["credHelpers"]
+            .as_object()
+            .is_some_and(|helpers| helpers.values().any(|helper| helper == "desktop"))
+}
+
+fn config_in(folder: &Path) -> Value {
+    fs::read_to_string(folder.join("config.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
 }
 
 fn config_for(yours: &Value, source: &Path) -> Value {

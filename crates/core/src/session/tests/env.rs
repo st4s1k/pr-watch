@@ -1,11 +1,15 @@
 #![cfg(unix)]
 
-use super::trust;
+use super::{stand_in_from, trust};
 use prw_types::fresh_dir;
+use prw_types::paths::ENTRIES;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
 
 fn scratch_home(name: &str) -> PathBuf {
     let home = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -232,4 +236,206 @@ fn trust_in_a_test_run_leaves_the_real_claude_json_and_its_lock_alone() {
         lock.display()
     );
     let _ = fs::remove_dir_all(&folder);
+}
+
+struct Logins {
+    root: PathBuf,
+    state: StateDir,
+    yours: PathBuf,
+    home: PathBuf,
+}
+
+impl Logins {
+    fn new(name: &str) -> Self {
+        let root = fresh_dir(&format!("prw-stand-in-{name}"));
+        let state = StateDir::new(root.join("state"));
+        let (yours, home) = (root.join("yours"), root.join("home/.docker"));
+        for folder in [&*state, yours.as_path(), home.as_path()] {
+            fs::create_dir_all(folder).unwrap();
+        }
+        Self {
+            root,
+            state,
+            yours,
+            home,
+        }
+    }
+
+    fn helper(&self, name: &str) -> PathBuf {
+        let at = self.root.join(name).join("docker-credential-osxkeychain");
+        fs::create_dir_all(at.parent().unwrap()).unwrap();
+        fs::write(&at, "#!/bin/sh\necho \"$1 $(cat)\"\nexit 3\n").unwrap();
+        fs::set_permissions(&at, fs::Permissions::from_mode(0o755)).unwrap();
+        at
+    }
+
+    fn stand_in(&self, helper: Option<&Path>) -> Option<PathBuf> {
+        stand_in_from(
+            &[self.yours.clone(), self.home.clone()],
+            &self.state,
+            helper,
+        )
+    }
+
+    fn folder(&self) -> PathBuf {
+        self.state.join("docker-bin")
+    }
+
+    fn link(&self) -> PathBuf {
+        self.folder().join("docker-credential-desktop")
+    }
+
+    fn made(&self) -> Vec<String> {
+        fs::read_dir(self.folder())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect()
+    }
+}
+
+impl Drop for Logins {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.root);
+    }
+}
+
+#[test]
+fn the_desktop_helper_of_a_session_answers_with_the_keychain_helper() {
+    let logins = Logins::new("runs");
+    fs::write(
+        logins.yours.join("config.json"),
+        r#"{"credsStore": "desktop"}"#,
+    )
+    .unwrap();
+    let helper = logins.helper("bin");
+
+    assert_eq!(logins.stand_in(Some(&helper)), Some(logins.folder()));
+
+    assert_eq!(logins.made(), ["docker-credential-desktop"]);
+    assert!(ENTRIES
+        .iter()
+        .any(|row| row.path == "docker-bin/docker-credential-desktop"));
+    let mut ask = Command::new("/bin/sh");
+    ask.args(["-c", r#"printf ghcr.io | "$0" get"#])
+        .arg(logins.link());
+    let answer = crate::process::run_raw(ask, "helper", Duration::from_secs(10)).unwrap();
+    assert_eq!(String::from_utf8(answer.stdout).unwrap(), "get ghcr.io\n");
+    assert_eq!(answer.code, 3);
+}
+
+#[test]
+fn only_the_desktop_helper_among_the_hosts_gets_a_stand_in() {
+    let logins = Logins::new("hosts");
+    fs::write(
+        logins.yours.join("config.json"),
+        r#"{"credHelpers": {"a.example": "desktop", "b.example": "osxkeychain", "c.example": "ecr-login"}}"#,
+    )
+    .unwrap();
+
+    let folder = logins.stand_in(Some(&logins.helper("bin")));
+
+    assert_eq!(folder, Some(logins.folder()));
+    assert_eq!(logins.made(), ["docker-credential-desktop"]);
+}
+
+#[test]
+fn no_stand_in_is_made_when_no_config_names_the_desktop_helper() {
+    let logins = Logins::new("not-named");
+    let helper = logins.helper("bin");
+
+    assert_eq!(logins.stand_in(Some(&helper)), None);
+    fs::write(
+        logins.yours.join("config.json"),
+        r#"{"credsStore": "osxkeychain"}"#,
+    )
+    .unwrap();
+    fs::write(
+        logins.home.join("config.json"),
+        r#"{"credHelpers": {"c.example": "ecr-login"}}"#,
+    )
+    .unwrap();
+    assert_eq!(logins.stand_in(Some(&helper)), None);
+
+    assert!(!logins.folder().exists());
+}
+
+#[test]
+fn no_stand_in_is_made_without_a_keychain_helper() {
+    let logins = Logins::new("no-helper");
+    fs::write(
+        logins.yours.join("config.json"),
+        r#"{"credsStore": "desktop"}"#,
+    )
+    .unwrap();
+
+    assert_eq!(logins.stand_in(None), None);
+
+    assert!(!logins.folder().exists());
+}
+
+#[test]
+fn the_config_in_the_home_folder_counts_beside_the_one_docker_config_names() {
+    let logins = Logins::new("second-file");
+    fs::write(
+        logins.yours.join("config.json"),
+        r#"{"credsStore": "osxkeychain"}"#,
+    )
+    .unwrap();
+    let desktop = r#"{"credsStore": "desktop"}"#;
+    fs::write(logins.home.join("config.json"), desktop).unwrap();
+
+    let folder = logins.stand_in(Some(&logins.helper("bin")));
+
+    assert_eq!(folder, Some(logins.folder()));
+    assert_eq!(logins.made(), ["docker-credential-desktop"]);
+    assert_eq!(
+        fs::read_to_string(logins.home.join("config.json")).unwrap(),
+        desktop
+    );
+}
+
+#[test]
+fn a_good_stand_in_stays_and_one_that_leads_elsewhere_is_replaced() {
+    use std::os::unix::fs::MetadataExt;
+
+    let logins = Logins::new("again");
+    fs::write(
+        logins.yours.join("config.json"),
+        r#"{"credsStore": "desktop"}"#,
+    )
+    .unwrap();
+    let gone = logins.helper("old");
+    logins.stand_in(Some(&gone)).unwrap();
+    let first = fs::symlink_metadata(logins.link()).unwrap().ino();
+
+    logins.stand_in(Some(&gone)).unwrap();
+    assert_eq!(
+        fs::symlink_metadata(logins.link()).unwrap().ino(),
+        first,
+        "the good link was made again"
+    );
+
+    fs::remove_file(&gone).unwrap();
+    let helper = logins.helper("new");
+    assert_eq!(logins.stand_in(Some(&helper)), Some(logins.folder()));
+    assert_eq!(fs::read_link(logins.link()).unwrap(), helper);
+
+    fs::remove_file(logins.link()).unwrap();
+    fs::write(logins.link(), "#!/bin/sh\nexit 0\n").unwrap();
+    assert_eq!(logins.stand_in(Some(&helper)), Some(logins.folder()));
+    assert_eq!(fs::read_link(logins.link()).unwrap(), helper);
+    assert_eq!(logins.made(), ["docker-credential-desktop"]);
+}
+
+#[test]
+fn a_stand_in_that_cannot_be_made_leaves_the_path_alone() {
+    let logins = Logins::new("refused");
+    fs::write(
+        logins.yours.join("config.json"),
+        r#"{"credsStore": "desktop"}"#,
+    )
+    .unwrap();
+    fs::write(logins.folder(), "a file where the folder goes").unwrap();
+
+    assert_eq!(logins.stand_in(Some(&logins.helper("bin"))), None);
 }

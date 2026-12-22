@@ -38,31 +38,35 @@ impl SafeFile {
         keep_permissions: bool,
         private_if_new: bool,
     ) -> std::io::Result<()> {
-        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-            fs::create_dir_all(parent)?;
-        }
-        let temp = Self::temp_path(path);
-        let result = (|| -> std::io::Result<()> {
-            let mut file = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&temp)?;
+        Self::place(path, |temp| {
+            let mut file = OpenOptions::new().write(true).create_new(true).open(temp)?;
             file.write_all(bytes)?;
             file.sync_all()?;
             drop(file);
             if keep_permissions {
                 if let Ok(meta) = fs::metadata(path) {
-                    fs::set_permissions(&temp, meta.permissions())?;
+                    fs::set_permissions(temp, meta.permissions())?;
                 } else if private_if_new {
                     #[cfg(unix)]
                     {
                         use std::os::unix::fs::PermissionsExt;
-                        fs::set_permissions(&temp, fs::Permissions::from_mode(0o600))?;
+                        fs::set_permissions(temp, fs::Permissions::from_mode(0o600))?;
                     }
                 }
             }
-            fs::rename(&temp, path)
-        })();
+            Ok(())
+        })
+    }
+
+    pub fn place(
+        path: &Path,
+        make: impl FnOnce(&Path) -> std::io::Result<()>,
+    ) -> std::io::Result<()> {
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            fs::create_dir_all(parent)?;
+        }
+        let temp = Self::temp_path(path);
+        let result = make(&temp).and_then(|()| fs::rename(&temp, path));
         if result.is_err() {
             let _ = fs::remove_file(&temp);
         } else {

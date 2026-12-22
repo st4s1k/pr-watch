@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Building an image with Jib in a session no longer makes macOS ask about Docker Desktop's data
+
+- **Fixed** When a session builds an image with Jib, macOS no longer asks for access to Docker Desktop's data. The session now reads your saved Docker logins from the keychain there too. Before, macOS could ask again at each build. Your own `~/.docker` folder is not changed.
+
 ### The Mac app carries its two licence files
 
 - **Fixed** The Mac app now holds the text of both its licences, MIT and Apache 2.0, in its `Contents/Resources/pr-watch` folder. Before, it came without them, though both ask that each copy of the app carries its text.

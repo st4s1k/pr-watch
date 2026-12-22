@@ -46,15 +46,8 @@ impl<'a> SessionEnv<'a> {
             .map(|(key, _)| self.state_dir.ticket_work(&key))
     }
 
-    pub(crate) fn vars(
-        &self,
-        prw: &Path,
-        job: &Job,
-        kind: Kind,
-        id: &SessionId,
-    ) -> Vec<(String, String)> {
-        let state_dir = self.state_dir;
-        let mut path: Vec<PathBuf> = Vec::new();
+    fn path(prw: &Path, stand_in: Option<PathBuf>) -> String {
+        let mut path: Vec<PathBuf> = stand_in.into_iter().collect();
         if let Ok(bin) = prw_core::session::start::bin_dir() {
             path.push(bin);
         }
@@ -66,6 +59,21 @@ impl<'a> SessionEnv<'a> {
         path.extend(std::env::split_paths(
             &std::env::var_os("PATH").unwrap_or_default(),
         ));
+        std::env::join_paths(path)
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    pub(crate) fn vars(
+        &self,
+        prw: &Path,
+        job: &Job,
+        kind: Kind,
+        id: &SessionId,
+    ) -> Vec<(String, String)> {
+        let state_dir = self.state_dir;
+        let docker = DockerEnv::new(state_dir);
         let helper = format!(
             "!'{}' git-credential",
             prw.to_string_lossy().replace('\'', "'\\''")
@@ -80,13 +88,7 @@ impl<'a> SessionEnv<'a> {
             ("GIT_CONFIG_VALUE_0".into(), String::new()),
             ("GIT_CONFIG_KEY_1".into(), "credential.helper".into()),
             ("GIT_CONFIG_VALUE_1".into(), helper),
-            (
-                "PATH".into(),
-                std::env::join_paths(path)
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into_owned(),
-            ),
+            ("PATH".into(), Self::path(prw, docker.stand_in())),
         ];
         let host = Settings::of(state_dir)
             .watched()
@@ -95,7 +97,11 @@ impl<'a> SessionEnv<'a> {
             .map(|repo| repo.host)
             .filter(|host| !host.is_empty() && host != "github.com");
         env.extend(host.map(|host| ("GH_HOST".to_string(), host)));
-        env.extend(DockerEnv::new(state_dir).vars());
+        env.extend(docker.vars());
         env
     }
 }
+
+#[cfg(test)]
+#[path = "tests/sessionenv.rs"]
+mod tests;

@@ -26,6 +26,17 @@ impl When {
         }
     }
 
+    pub fn day(said: &str) -> &str {
+        match said.rsplit_once(' ') {
+            Some((day, clock)) if Self::is_clock(clock) => day,
+            _ => said,
+        }
+    }
+
+    fn is_clock(word: &str) -> bool {
+        jiff::civil::Time::strptime("%H:%M", word).is_ok()
+    }
+
     pub fn day_and_hm(at: Timestamp, now: &Zoned) -> String {
         let at = at.to_zoned(now.time_zone().clone());
         let today = at.date() == now.date();

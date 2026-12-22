@@ -2,6 +2,7 @@ use crate::markdown::Markdown;
 use crate::parts::{cut, mark_box, pill};
 use crate::prioritypill::PriorityPill;
 use crate::reader::parts::PartMark;
+use crate::reader::when::When;
 use crate::rowmenu::{RowMenu, STOPS};
 use crate::tables::{jump_to, Cell, DrawerWords, PauseMark, Row};
 use prw_ui::codespan;
@@ -117,7 +118,7 @@ impl<'a> Cells<'a> {
         if whole <= ui.available_width() {
             Self::cut_here(ui, when, regular(BODY), colour);
         } else {
-            let day = RichText::new(Widths::day_of(when)).font(regular(BODY));
+            let day = RichText::new(When::day(when)).font(regular(BODY));
             let res = ui.add(Label::new(day.color(colour)).truncate());
             RowMenu::own_tip(&res.on_hover_text(when));
         }
@@ -355,6 +356,10 @@ impl<'a> Cells<'a> {
             }
             Cell::Quiet => {
                 Self::cut_here(ui, words, regular(BODY), Self::fade(t.muted, faded));
+            }
+            Cell::Progress => {
+                let ink = Self::fade(self.time_ink(t), faded);
+                Self::cut_here(ui, words, regular(BODY), ink);
             }
             Cell::Time => {
                 Self::time(ui, words, Self::fade(self.time_ink(t), faded));

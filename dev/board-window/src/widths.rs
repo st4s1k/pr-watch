@@ -1,3 +1,4 @@
+use crate::reader::when::When;
 use crate::tables::{Cell, Col, Row, Stays, Table};
 use eframe::egui::{Context, FontId, Id};
 use prw_ui::theme::{regular, semibold, BODY, GAP, GROUP_TEXT, MARK_BOX, SECTION_GAP, SMALL};
@@ -146,13 +147,9 @@ impl<'a> Widths<'a> {
     fn widest_day(&self, i: usize) -> f32 {
         self.rows
             .iter()
-            .filter_map(|r| r.cells.get(i).map(|when| Self::day_of(when)))
+            .filter_map(|r| r.cells.get(i).map(|when| When::day(when)))
             .map(|day| Self::text(self.ctx, day, regular(BODY)))
             .fold(0.0, f32::max)
-    }
-
-    pub fn day_of(when: &str) -> &str {
-        when.split_whitespace().next().unwrap_or_default()
     }
 
     fn fit(&self, c: &Col, i: usize) -> f32 {
@@ -185,7 +182,7 @@ impl<'a> Widths<'a> {
             Cell::Hash | Cell::Commit => self.widest(full, &name_font(), 0.0),
             Cell::Name => self.widest(full, &name_font(), 0.0).min(NAME_LEAST),
             Cell::Quiet => self.widest(full, &regular(BODY), 0.0).min(QUIET_LEAST),
-            Cell::Fixed | Cell::Cost => self.widest(full, &regular(BODY), 0.0),
+            Cell::Fixed | Cell::Cost | Cell::Progress => self.widest(full, &regular(BODY), 0.0),
             Cell::Number | Cell::Mark => MIN_COL,
         }
         .max(Self::text(self.ctx, cols[d].name, regular(SMALL)))

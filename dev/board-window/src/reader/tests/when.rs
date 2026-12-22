@@ -30,3 +30,19 @@ fn a_time_of_today_has_no_date_and_one_of_another_day_has_its_date() {
         None
     );
 }
+
+#[test]
+fn the_day_of_a_said_time_is_all_its_words_but_the_clock() {
+    let zone = TimeZone::get("Europe/Athens").unwrap();
+    let now = "2026-12-13T09:00:00+02:00"
+        .parse::<Timestamp>()
+        .unwrap()
+        .to_zoned(zone);
+    let day = |at: &str| When::day(&When::said(at.parse().unwrap(), &now)).to_string();
+    assert_eq!(day("2026-12-05T14:41:00+02:00"), "5 Dec");
+    assert_eq!(day("2026-12-12T14:41:00+02:00"), "yesterday");
+    assert_eq!(day("2026-12-10T14:41:00+02:00"), "Thu");
+    assert_eq!(day("2026-12-13T08:41:00+02:00"), "08:41");
+    assert_eq!(When::day("12-05 14:41"), "12-05");
+    assert_eq!(When::day("not read"), "not read");
+}

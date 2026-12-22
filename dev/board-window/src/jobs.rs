@@ -296,7 +296,11 @@ impl JobRow {
         [JobCol::Last, JobCol::Next, JobCol::Share]
             .into_iter()
             .filter(|col| !cols.has(*col) && !self.words(*col).is_empty())
-            .map(|col| format!("{}: {}", col.words(), self.words(col)))
+            .flat_map(|col| {
+                let why = self.share.why.clone().filter(|_| col == JobCol::Share);
+                [Some(format!("{}: {}", col.words(), self.words(col))), why]
+            })
+            .flatten()
             .collect()
     }
 

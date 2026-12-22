@@ -60,8 +60,8 @@ impl RowMenu {
         !act(words, r).is_empty()
     }
 
-    pub fn has_action(list: &[(Icon, &str)], act: &Act, r: &Row) -> bool {
-        !r.building && r.cut.is_none() && list.iter().any(|(_, w)| Self::offers(act, w, r))
+    fn has_action(list: &[(Icon, &str)], act: &Act, r: &Row) -> bool {
+        r.takes_actions() && list.iter().any(|(_, w)| Self::offers(act, w, r))
     }
 
     fn word_button(ui: &mut Ui, words: &str, colour: egui::Color32) -> bool {
@@ -134,25 +134,6 @@ impl RowMenu {
     pub fn discuss_actions(ui: &mut Ui, b: &mut Board, r: &Row, faces: Faces) {
         if let Some(discuss) = &r.discuss {
             crate::discuss::Discuss::buttons(ui, b, discuss, r.picture_url.as_deref(), faces);
-        }
-    }
-
-    pub fn actions_w(ui: &Ui, t: &Table, r: &Row, faces: Faces) -> f32 {
-        if !Self::has_action(t.actions, t.act, r) {
-            return 0.0;
-        }
-        let widths: Vec<f32> = t
-            .actions
-            .iter()
-            .filter(|(_, words)| Self::offers(t.act, words, r))
-            .map(|(_, words)| faces.button_w(ui, words))
-            .collect();
-        SplitRow::sum_w(ui, &widths)
-    }
-
-    pub fn slot_actions(ui: &mut Ui, b: &mut Board, t: &Table, r: &Row, faces: Faces) {
-        for &(icon, words) in t.actions.iter().filter(|(_, w)| Self::offers(t.act, w, r)) {
-            Controls::slot_action(ui, b, faces, icon, words, &r.title, (t.act)(words, r));
         }
     }
 

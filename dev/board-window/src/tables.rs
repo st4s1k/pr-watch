@@ -6,7 +6,7 @@ use crate::reader::parts::PartMark;
 use crate::reader::partsrow::PartsRow;
 use crate::reader::priorityneeds::Lifter;
 use crate::rowmenu::RowMenu;
-use crate::rowslot::{Faces, RowSlot};
+use crate::rowslot::{Faces, RowOffers, RowSlot};
 use crate::run::Cmd;
 use crate::wheel::Wheel;
 use crate::widths::{ColWidths, Widths};
@@ -40,6 +40,7 @@ pub enum Cell {
     Cost,
     Quiet,
     Time,
+    Progress,
     Hash,
     Commit,
     Name,
@@ -132,6 +133,12 @@ pub struct Row {
     pub picture_url: Option<String>,
     pub cell_hovers: Vec<Option<String>>,
     pub cell_quiet: Vec<bool>,
+}
+
+impl Row {
+    pub(crate) fn takes_actions(&self) -> bool {
+        !self.building && self.cut.is_none()
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -237,12 +244,13 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let ui_room = ui.available_width();
     let widths_calc = Widths::new(&ctx, &all);
     let gap_x = ui.spacing().item_spacing.x;
-    let worded = RowSlot::of(ui, &t, &all, Faces::Worded);
+    let offers = RowOffers::of_all(&t, &all);
+    let worded = RowSlot::of(ui, &all, &offers, Faces::Worded);
     let whole = widths_calc.with_whole_title(t.columns, ui_room, worded.width, gap_x);
     let row_slot = if widths_calc.least(t.columns, &whole, worded.width, gap_x) <= ui_room {
         worded
     } else {
-        RowSlot::of(ui, &t, &all, Faces::Icons)
+        RowSlot::of(ui, &all, &offers, Faces::Icons)
     };
     let kept = widths_calc.drawn(t.columns, ui_room, row_slot.width, gap_x);
     let drawn_cols: Vec<Col<'_>> = kept.iter().map(|&i| t.columns[i]).collect();
@@ -309,6 +317,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
             sizes: &sizes,
             was,
             slot: row_slot,
+            offers: &offers,
             last,
             title_col,
             table_w,
@@ -346,6 +355,7 @@ struct RowDraw<'a> {
     sizes: &'a [Size],
     was: Option<usize>,
     slot: RowSlot,
+    offers: &'a [RowOffers<'a>],
     last: usize,
     title_col: Option<usize>,
     table_w: f32,
@@ -481,8 +491,6 @@ impl Table<'_> {
             for (col_idx, &full_c) in d.kept.iter().enumerate() {
                 let cell = r.cells.get(full_c).map_or("", String::as_str);
                 let kind = d.drawn_cols[col_idx].cell;
-                let hovered_acts =
-                    d.was == Some(i) && RowMenu::has_action(self.actions, self.act, r);
                 let slot = if col_idx == d.last { d.slot.width } else { 0.0 };
                 let pad_right = Self::pad_right_after(d.drawn_cols, col_idx);
                 strip.cell(|ui| {
@@ -494,30 +502,23 @@ impl Table<'_> {
                         cells.show(ui, full_c, kind, cell, pad_right);
                     });
                     if slot > 0.0 {
-                        self.draw_buttons(ui, b, r, buttons, hovered_acts, d.slot.faces);
+                        Self::draw_buttons(ui, b, i, buttons, d);
                     }
                 });
             }
         });
     }
 
-    fn draw_buttons(
-        &self,
-        ui: &mut Ui,
-        b: &mut Board,
-        r: &Row,
-        slot: Rect,
-        hovered: bool,
-        faces: Faces,
-    ) {
-        let own = RowSlot::row_w(ui, self, r, faces);
+    fn draw_buttons(ui: &mut Ui, b: &mut Board, i: usize, slot: Rect, d: &RowDraw<'_>) {
+        let (r, offers, faces) = (&d.rows[i], &d.offers[i], d.slot.faces);
+        let own = offers.width(ui, r, faces);
         let at = slot.with_min_x((slot.right() - own).max(slot.left()));
         let line = Layout::left_to_right(Align::Center);
         ui.scope_builder(UiBuilder::new().max_rect(at).layout(line), |ui| {
             let Some(cut) = &r.cut else {
                 RowMenu::discuss_actions(ui, b, r, faces);
-                if hovered {
-                    RowMenu::slot_actions(ui, b, self, r, faces);
+                if d.was == Some(i) {
+                    offers.show(ui, b, r, faces);
                 }
                 return;
             };

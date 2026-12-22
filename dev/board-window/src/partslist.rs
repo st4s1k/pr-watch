@@ -10,7 +10,7 @@ use prw_ui::theme;
 
 const COLUMNS: [tables::Col; 5] = [
     col("#", Cell::Mark),
-    col("When", Cell::Time),
+    col("When", Cell::Progress),
     col("Commit", Cell::Commit),
     col("Size", Cell::Size),
     col("Part", Cell::Title),

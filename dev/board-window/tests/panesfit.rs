@@ -4,6 +4,7 @@ use crate::tableslot::all_shown;
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, Queryable};
 use prw_dev::panes::DevCard;
+use prw_dev::reader::when::When;
 use prw_dev::Board;
 use serde_json::Value;
 
@@ -49,4 +50,25 @@ fn topics_and_digs_nobody_read_yet_are_not_called_none() {
     h.get_by_label("Topics not read yet.");
     h.get_by_label("Digs not read yet.");
     assert!(h.query_by_label("No open topics.").is_none());
+}
+
+#[test]
+fn an_error_of_last_week_keeps_its_day_and_month_in_a_narrow_pane() {
+    let mut read = common::saved();
+    let seen: jiff::Timestamp = "2026-12-05T14:41:00Z".parse().unwrap();
+    let now: jiff::Timestamp = "2026-12-13T14:41:00Z".parse().unwrap();
+    let said = When::said(seen, &now.to_zoned(jiff::tz::TimeZone::UTC));
+    let rows = read["errors"]["Ok"]["rows"].as_array_mut().unwrap();
+    for row in rows {
+        row["when"] = said.clone().into();
+    }
+    let h = draw_card(DevCard::BuildAlerts, 360.0, Board::new(read));
+    let whens: Vec<_> = all_shown(&h)
+        .into_iter()
+        .filter(|s| s.words.starts_with('5'))
+        .collect();
+    assert!(!whens.is_empty());
+    for s in whens {
+        assert_eq!((s.words.as_str(), s.cut), ("5 Dec", false));
+    }
 }

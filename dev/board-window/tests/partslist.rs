@@ -1,6 +1,8 @@
 use crate::common;
+use crate::tableslot::{all_shown, lanes};
 use common::*;
 
+use eframe::egui;
 use egui_kittest::kittest::Queryable;
 use prw_dev::reader::parts::{PartLine, PartMark};
 use prw_dev::reader::partsrow::PartsRow;
@@ -135,6 +137,51 @@ fn the_three_kinds_of_line_read_so() {
     }
     let frame = card(&h, "TOOLS IN FLIGHT").frame;
     picture(&mut h, "parts-foldout-kinds", Some(frame));
+}
+
+fn narrow_list(width: f32) -> H {
+    let mut h = lanes(width, |read| {
+        let flight = common::flight_of(&read_of(Some(parts(4))), "tools");
+        common::flight(read, "queue", |f| *f = flight.expect("a flight"));
+    });
+    fold(&mut h, "Part 3 of 4");
+    h
+}
+
+#[test]
+fn a_narrow_list_keeps_what_it_says_of_a_part_whole() {
+    for width in [360.0, 480.0, 600.0] {
+        let h = narrow_list(width);
+        let all = all_shown(&h);
+        for whole in ["11-12 11:56", "in hand since 14:26", "to come"] {
+            let drawn = all.iter().any(|s| s.words == whole && !s.cut);
+            assert!(drawn, "{whole} is not whole at {width}");
+        }
+    }
+}
+
+#[test]
+fn a_list_too_narrow_for_its_columns_scrolls_sideways() {
+    let mut h = narrow_list(360.0);
+    let left = |h: &H| {
+        h.query_all_by_label("a841eb4")
+            .next()
+            .unwrap()
+            .rect()
+            .left()
+    };
+    let before = left(&h);
+    let row = h.query_all_by_label("to come").next().unwrap().rect();
+    h.hover_at(row.center());
+    h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(-60.0, 0.0),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+        modifiers: egui::Modifiers::NONE,
+    });
+    h.run_steps(20);
+    assert!(left(&h) < before, "the list does not scroll");
 }
 
 #[test]

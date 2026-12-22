@@ -6,12 +6,12 @@ const HOUR: i64 = 3600;
 #[test]
 fn a_stay_reminds_once_after_its_hours_and_never_when_stale() {
     assert_eq!(due(0, 4 * HOUR - 1, 4, None), None, "not yet");
-    assert_eq!(due(0, 4 * HOUR, 4, None), Some(4));
-    assert_eq!(due(0, 5 * HOUR + 60, 4, None), Some(5), "whole hours");
+    assert_eq!(due(0, 4 * HOUR, 4, None), Some(4 * HOUR));
+    assert_eq!(due(0, 5 * HOUR + 60, 4, None), Some(5 * HOUR + 60));
     assert_eq!(due(0, 5 * HOUR, 4, Some(0)), None, "this stay was told");
     assert_eq!(
         due(100, 5 * HOUR + 100, 4, Some(0)),
-        Some(5),
+        Some(5 * HOUR),
         "a later stay is a new one"
     );
     assert_eq!(
@@ -140,6 +140,21 @@ mod tables {
         world.keep("item", "orders#167/t1", "your_call");
         world.reminds_at_four_hours_and_not_before();
         assert_eq!(world.card(), "orders/167", "the notice opens its PR's card");
+    }
+
+    #[test]
+    fn a_reminder_after_a_long_wait_reads_in_days() {
+        for (hours, words) in [(5, "5 h"), (30, "1 d"), (72, "3 d")] {
+            let mut world = World::new(&format!("long-{hours}"));
+            world.keep("step", "PRJ-2", "over");
+            let lines = world.run(SINCE + hours * HOUR);
+            assert_eq!(
+                lines,
+                [format!("step PRJ-2: reminded in over after {words}")]
+            );
+            let message = world.notices.lock().unwrap()[0].message.clone();
+            assert!(message.ends_with(&format!(" for {words}.")), "{message}");
+        }
     }
 
     #[test]

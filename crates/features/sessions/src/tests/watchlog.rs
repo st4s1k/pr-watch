@@ -115,3 +115,20 @@ fn equal_lines_across_midnight_do_not_fold() {
     assert!(shown[1].starts_with("00:05 · "), "{shown:?}");
     drop(std::fs::remove_dir_all(dir));
 }
+
+#[test]
+fn a_long_silence_reads_in_hours_days_and_weeks() {
+    for (minutes, words) in [
+        (0, "0 min"),
+        (29, "29 min"),
+        (60, "1 h"),
+        (3 * 24 * 60, "3 d"),
+        (9 * 24 * 60, "1 w"),
+    ] {
+        let line = Entry::new(0, "working", minutes, "build", "").line(0);
+        assert!(
+            line.contains(&format!(" · silent {words} · ")),
+            "{minutes}: {line}"
+        );
+    }
+}

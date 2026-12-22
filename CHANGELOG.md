@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A long wait reads "3 d", never "stuck 4320 min" or "30 h"
+
+- **Fixed** A long wait now reads in hours, days or weeks, rounded. A finding whose session stopped answering on Friday says "stuck 3 d" on Monday. Before, it said "stuck 3840 min".
+- **Fixed** The same words now show in the reminder of a waiting ticket or PR, the Health lines, a session's watch lines, the reference repos and the age of the last usage read.
+
 ### A ticket you create in a chat waits for your Start
 
 - **Fixed** With Plan by itself on, a ticket you made with Create in a chat was planned at the next check. It now shows Start, and nothing plans it until you press it. This holds for tickets you create from now on.

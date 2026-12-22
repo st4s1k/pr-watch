@@ -93,12 +93,7 @@ impl UsageWords {
                 Self::at(wait.until, now)
             )
         };
-        let old = (now - reading.at).max(0) / 60;
-        let age = if old < 60 {
-            format!("{old} min")
-        } else {
-            format!("{} h {} min", old / 60, old % 60)
-        };
+        let age = clock::span(now - reading.at);
         format!("Waiting for the usage read. {told} Estimated from the last reading, {age} old.")
     }
 

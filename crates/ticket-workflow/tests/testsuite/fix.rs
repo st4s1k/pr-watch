@@ -2792,7 +2792,7 @@ mod late_fix_lines {
         your_call(&s, 301, "2026-11-08T00:00:00Z");
         let row = late(&s, "2026-11-09T02:00:00Z", "pr:orders#301");
         let text = row["text"].as_str().unwrap();
-        assert!(text.contains("26 h, owner you"), "{row}");
+        assert!(text.contains("1 d, owner you"), "{row}");
         assert_ne!(row["fix"], OLD_LINE);
     }
 

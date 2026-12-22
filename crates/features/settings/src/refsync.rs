@@ -376,12 +376,10 @@ pub fn line(record: &Value, now: i64) -> String {
 }
 
 fn ago(seconds: i64) -> String {
-    match seconds {
-        0..=9 => "just now".into(),
-        10..=59 => format!("{seconds} s ago"),
-        60..=3599 => format!("{} min ago", seconds / 60),
-        3600..=86399 => format!("{} h ago", seconds / 3600),
-        _ => format!("{} d ago", seconds / 86400),
+    if seconds < 10 {
+        "just now".into()
+    } else {
+        format!("{} ago", clock::span(seconds))
     }
 }
 

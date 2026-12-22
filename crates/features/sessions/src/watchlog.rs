@@ -81,7 +81,7 @@ impl Entry {
             (true, 0 | 1) => "ok".into(),
             (true, count) => format!("ok ×{count} since {}", Entry::when(self.from, now)),
         };
-        let silent = format!("silent {} min", self.silent);
+        let silent = format!("silent {}", clock::minute_span(self.silent * 60));
         [
             Entry::when(self.at, now),
             self.state.clone(),

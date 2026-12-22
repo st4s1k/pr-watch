@@ -1,6 +1,7 @@
+use prw_types::clock;
 use serde_json::{json, Value};
 
-use crate::mineentry::{list, minutes_since, said, span, text, truthy, Entry};
+use crate::mineentry::{list, said, seconds_since, span, text, truthy, Entry};
 
 const ACTS: [(&str, &str, &str); 2] = [
     (
@@ -45,7 +46,8 @@ impl<'a> OwnerLine<'a> {
         );
         let at = || said(&owner["at"], self.now);
         let stuck = || {
-            minutes_since(&owner["since"], self.now).map(|minutes| format!("Stuck {minutes} min: "))
+            seconds_since(&owner["since"], self.now)
+                .map(|secs| format!("Stuck {}: ", clock::minute_span(secs)))
         };
         Some(match text(&owner["kind"]) {
             "sent" => (

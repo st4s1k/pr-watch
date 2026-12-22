@@ -212,3 +212,19 @@ fn calendar_invalid_dates_and_times_are_rejected() {
     assert_eq!(parse("2026-01-01T24:00:00Z"), None);
     assert_eq!(parse("2026-01-01T12:60:00Z"), None);
 }
+
+#[test]
+fn a_minute_span_says_minutes_under_an_hour_and_the_span_from_there() {
+    for (secs, words) in [
+        (-300, "0 min"),
+        (0, "0 min"),
+        (29, "0 min"),
+        (45, "1 min"),
+        (29 * 60, "29 min"),
+        (60 * 60, "1 h"),
+        (3 * DAY, "3 d"),
+        (9 * DAY, "1 w"),
+    ] {
+        assert_eq!(minute_span(secs), words, "{secs} seconds");
+    }
+}

@@ -1061,3 +1061,27 @@ fn a_stuck_owner_with_no_known_start_says_no_minutes() {
         }
     }
 }
+
+#[test]
+fn a_long_stuck_owner_reads_in_hours_days_and_weeks() {
+    let stuck = |id: &str, since: &str| json!({"kind": "stuck", "who": "API-12-orders", "since": since, "acts": "stuck", "ids": [id]});
+    for (since, words) in [
+        ("2026-11-02T09:31:00Z", "29 min"),
+        ("2026-11-02T09:00:00Z", "1 h"),
+        ("2026-10-30T10:00:00Z", "3 d"),
+        ("2026-10-24T10:00:00Z", "1 w"),
+    ] {
+        let owners = json!({"f1": stuck("f1", "2026-11-02T09:55:00Z"), "f2": stuck("f2", since)});
+        let fold = open_fold(&card(
+            json!([finding("f1", json!({})), finding("f2", json!({}))]),
+            findings_point(),
+            json!({"thread": {"tell": {"state": "started", "session": "s1", "name": "API-12-orders"},
+                "owners": owners}}),
+        ));
+        let late = row(&fold, "f2");
+        let hover = format!("told 09:55 · no answer · stuck {words}");
+        assert_eq!(late["owner"]["title"], hover);
+        let line = &late["opens"]["owner"]["pieces"][0]["text"];
+        assert_eq!(*line, format!("Stuck {words}: "));
+    }
+}

@@ -120,8 +120,8 @@ impl Local<'_> {
             Problem::new(
                 "check:stopped",
                 format!(
-                    "the checks stopped: the last one ended over {} min ago",
-                    allowed / 60
+                    "the checks stopped: the last one ended over {} ago",
+                    clock::span(allowed)
                 ),
             )
             .since(end, "")

@@ -1,9 +1,7 @@
 use std::fmt::Write as _;
 use std::ops::Deref;
 
-use num_traits::ToPrimitive;
 use prw_types::clock;
-use prw_types::whole::Whole;
 use serde_json::Value;
 
 use crate::ready::{plural, tally};
@@ -102,10 +100,9 @@ pub(crate) fn said(stamp: &Value, now: i64) -> String {
     at.map_or_else(String::new, |at| clock::when(at, now))
 }
 
-pub(crate) fn minutes_since(since: &Value, now: i64) -> Option<i64> {
+pub(crate) fn seconds_since(since: &Value, now: i64) -> Option<i64> {
     let at = since.as_str().and_then(clock::parse)?;
-    let seconds = (now - at).max(0).to_f64().unwrap_or_default();
-    Some(Whole::of((seconds / 60.0).round()))
+    Some((now - at).max(0))
 }
 
 pub(crate) fn comment_settled(thread: &Value) -> bool {

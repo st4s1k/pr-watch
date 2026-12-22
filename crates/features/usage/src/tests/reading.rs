@@ -213,3 +213,23 @@ fn the_waiting_line_names_the_reading_s_age_and_who_set_the_wait() {
     let none = UsageWords::waiting(wait(false), &last(), 90_000);
     assert!(none.contains("5 minutes after the last"), "{none}");
 }
+
+#[test]
+fn an_old_reading_reads_in_hours_days_and_weeks() {
+    let wait = Wait {
+        until: 100_000,
+        asked: true,
+    };
+    for (secs, words) in [
+        (29 * 60, "29 min"),
+        (90 * 60, "2 h"),
+        (3 * 86_400, "3 d"),
+        (9 * 86_400, "1 w"),
+    ] {
+        let told = UsageWords::waiting(wait, &last(), last().at + secs);
+        assert!(
+            told.ends_with(&format!("from the last reading, {words} old.")),
+            "{told}"
+        );
+    }
+}

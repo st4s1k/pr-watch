@@ -1,6 +1,7 @@
+use prw_types::clock;
 use serde_json::Value;
 
-use crate::mineentry::{list, minutes_since, said, short, span, text, truthy, Entry};
+use crate::mineentry::{list, said, seconds_since, short, span, text, truthy, Entry};
 use crate::mineitems::{Item, MineItems};
 
 const URGENT: [&str; 9] = [
@@ -247,8 +248,9 @@ impl<'a> Groups<'a> {
         let since = &owner["since"];
         let mut tone = "blue";
         let stuck = || {
-            minutes_since(since, self.now)
-                .map_or_else(String::new, |minutes| format!("stuck {minutes} min"))
+            seconds_since(since, self.now).map_or_else(String::new, |secs| {
+                format!("stuck {}", clock::minute_span(secs))
+            })
         };
         let no_answer = |word: &str| match self.when(since).as_str() {
             "" => "no answer".to_string(),

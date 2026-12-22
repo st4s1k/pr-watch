@@ -51,6 +51,15 @@ fn a_round_that_ended_40_min_ago_says_the_checks_stopped() {
 }
 
 #[test]
+fn hourly_checks_that_stopped_say_the_limit_in_hours() {
+    let found = round_ended_minutes_ago("hourly", 150, r#"{"check_interval": 3600}"#).unwrap();
+    assert_eq!(
+        found.text,
+        "the checks stopped: the last one ended over 2 h ago"
+    );
+}
+
+#[test]
 fn manual_checks_never_say_stopped() {
     assert!(round_ended_minutes_ago("manual", 40, r#"{"check_interval": 0}"#).is_none());
 }
@@ -555,6 +564,9 @@ fn late_reads_states_past_24h_skips_end_states_and_unwatched_repos() {
     );
     let ids: Vec<&str> = found.iter().map(|p| p.id.as_str()).collect();
     assert_eq!(ids, ["late:pr:orders#182", "late:step:PRJ-1"]);
+    for problem in &found {
+        assert!(problem.detail.contains("1 d, limit "), "{}", problem.detail);
+    }
 }
 
 #[test]

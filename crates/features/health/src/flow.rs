@@ -95,14 +95,6 @@ fn state_fix(table: &str, state: &str) -> Option<&'static str> {
     })
 }
 
-fn spent(minutes: i64) -> String {
-    match (minutes / 60, minutes % 60) {
-        (0, _) => format!("{minutes} min"),
-        (hours, 0) => format!("{hours} h"),
-        (hours, rest) => format!("{hours} h {rest} min"),
-    }
-}
-
 pub(crate) struct Flow<'a> {
     pub(crate) state_dir: &'a StateDir,
     pub(crate) registry: &'a Registry,
@@ -201,7 +193,7 @@ impl Flow<'_> {
                     row.since,
                     &format!(
                         "{}{limit}, owner {}{}{}",
-                        spent(uncounted::awake(row.since, now) / 60),
+                        clock::span(uncounted::awake(row.since, now)),
                         state.owner.word(),
                         Self::parked_words(row.parked, row.parked_at),
                         Self::watched_words(&conn, &row.key, now)

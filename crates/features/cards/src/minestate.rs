@@ -1,6 +1,7 @@
+use prw_types::clock;
 use serde_json::{json, Value};
 
-use crate::mineentry::{findings_word, list, minutes_since, said, text, truthy, Entry};
+use crate::mineentry::{findings_word, list, said, seconds_since, text, truthy, Entry};
 use crate::minefold::MineFold;
 use crate::minequeue::Queue;
 use crate::minesteps::MineSteps;
@@ -336,16 +337,17 @@ impl MineState {
             .flat_map(|owners| owners.values())
             .filter(|owner| STUCK.contains(&text(&owner["kind"])));
         let Some(longest) = late
-            .map(|owner| minutes_since(&owner["since"], now).unwrap_or(0))
+            .map(|owner| seconds_since(&owner["since"], now).unwrap_or(0))
             .max()
         else {
             return self;
         };
+        let longest = clock::minute_span(longest);
         if self.kind == Kind::Findings {
             let what = self.word.split(" · ").next().unwrap_or_default();
-            self.word = format!("{what} · stuck {longest} min");
+            self.word = format!("{what} · stuck {longest}");
         } else if self.kind == Kind::Clean {
-            self.word = format!("Stuck {longest} min");
+            self.word = format!("Stuck {longest}");
         }
         self.colour = Colour::Red;
         self.needs = true;

@@ -5,9 +5,10 @@ use mockall::predicate::eq;
 use prw_core::git::{Failed, MockGit};
 use serde_json::{json, Value};
 
-use super::{label, RefSync};
+use super::{label, line, RefSync};
 use crate::refdocs::RefDocs;
 use crate::refworld::RefWorld;
+use prw_types::clock;
 
 fn repo_git() -> MockGit {
     let mut git = MockGit::new();
@@ -327,4 +328,20 @@ fn a_watched_repo_whose_default_branch_was_renamed_follows_the_new_one() {
         (&record["branch"], &record["sha"], &record["error"]),
         (&json!("main"), &json!("66666667777777"), &Value::Null)
     );
+}
+
+#[test]
+fn the_line_of_a_repo_says_how_long_ago_it_was_fetched() {
+    let fetched = 1_797_500_000;
+    let record = json!({"kind": "docs", "sha": "1111111222", "fetchedAt": clock::stamp(fetched)});
+    for (secs, words) in [
+        (5, "just now"),
+        (42, "42 s ago"),
+        (26 * 60, "26 min ago"),
+        (3 * clock::DAY, "3 d ago"),
+        (9 * clock::DAY, "1 w ago"),
+    ] {
+        let shown = line(&record, fetched + secs);
+        assert!(shown.starts_with(&format!("fetched {words} · ")), "{shown}");
+    }
 }

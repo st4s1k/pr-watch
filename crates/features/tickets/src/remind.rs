@@ -81,9 +81,9 @@ impl Waiting {
         }
     }
 
-    fn message(&self, waited: i64) -> String {
+    fn message(&self, waited: &str) -> String {
         format!(
-            "{} waits for {} · {} for {waited} h.",
+            "{} waits for {} · {} for {waited}.",
             self.key,
             self.waits_for.name(),
             self.word
@@ -102,7 +102,7 @@ impl Waiting {
 pub fn due(since: i64, now: i64, after: i64, reminded: Option<i64>) -> Option<i64> {
     let waited = now - since;
     let late = waited < after * 3600 || waited > after * 3600 + STALE;
-    (!late && reminded != Some(since)).then_some(waited / 3600)
+    (!late && reminded != Some(since)).then_some(waited)
 }
 
 fn pr_of(tbl: &str, key: &str) -> String {
@@ -192,7 +192,7 @@ impl Remind<'_> {
             let told = Self::reminded(conn, &one.tbl, &one.key)
                 .filter(|(stay, _)| *stay == one.stay)
                 .map(|_| one.since);
-            let Some(waited) = due(one.since, now, after, told) else {
+            let Some(waited) = due(one.since, now, after, told).map(clock::span) else {
                 continue;
             };
             if !settings.tells_at(now) {
@@ -213,7 +213,7 @@ impl Remind<'_> {
             self.run.notifier.send(
                 "PR Watch",
                 &Notice {
-                    message: one.message(waited),
+                    message: one.message(&waited),
                     card,
                     ..Default::default()
                 },
@@ -223,7 +223,7 @@ impl Remind<'_> {
                 .note_put(KIND, &slot(&one.tbl, &one.key), &record.to_string())
                 .or_log("remind note");
             let line = format!(
-                "{} {}: reminded in {} after {waited} h",
+                "{} {}: reminded in {} after {waited}",
                 one.tbl, one.key, one.state
             );
             log::action(&line);

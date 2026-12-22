@@ -914,3 +914,19 @@ fn a_wait_mark_counts_for_you_only_when_it_is_yours() {
             .starts_with("Waits for Lena"));
     }
 }
+
+#[test]
+fn a_long_stuck_item_reads_in_hours_days_and_weeks() {
+    for (since, words) in [
+        ("2026-11-02T09:31:00Z", "29 min"),
+        ("2026-11-02T09:00:00Z", "1 h"),
+        ("2026-10-30T10:00:00Z", "3 d"),
+        ("2026-10-24T10:00:00Z", "1 w"),
+    ] {
+        let owners = json!({"owners": {"f1": {"kind": "stuck", "since": since}}});
+        let found = state(&reviewed(two_open(), json!({"thread": owners})));
+        assert_eq!(found["word"], format!("2 findings · stuck {words}"));
+        let clean = state(&reviewed(json!([]), json!({"thread": owners})));
+        assert_eq!(clean["word"], format!("Stuck {words}"));
+    }
+}

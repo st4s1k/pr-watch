@@ -329,6 +329,14 @@ pub fn span(secs: i64) -> String {
     format!("{} {unit}", (secs + size / 2) / size)
 }
 
+pub fn minute_span(secs: i64) -> String {
+    let secs = secs.max(0);
+    if secs < 60 {
+        return format!("{} min", (secs + 30) / 60);
+    }
+    span(secs)
+}
+
 pub fn span_change(secs: i64) -> Duration {
     let secs = secs.max(0);
     if secs < 60 {

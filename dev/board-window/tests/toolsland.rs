@@ -2,6 +2,7 @@ use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use prw_dev::ship::devchecks::CheckParts;
+use prw_dev::ship::taken::Taken;
 use prw_dev::ship::train::TrainResult;
 use prw_dev::toolsland::checkfailed::CheckFailed;
 use prw_dev::toolsland::clock::Clock;
@@ -9,7 +10,6 @@ use prw_dev::toolsland::git::Git;
 use prw_dev::toolsland::queue::{LandQueue, PartWords};
 use prw_dev::toolsland::rebase::LandRebase;
 use prw_dev::toolsland::run::LandRun;
-use prw_dev::toolsland::taken::Taken;
 use prw_dev::toolsland::unkept::Unkept;
 use prw_dev::toolsland::{ToolsLand, CUT_WAIT};
 use std::cell::RefCell;
@@ -403,10 +403,10 @@ impl LandRebase for Roles {
     fn take_main(&self) -> Taken {
         let mut w = self.borrow_mut();
         let take = next(&mut w.takes).unwrap_or_default();
-        w.step(if take.waits.is_empty() {
-            "take main".into()
-        } else {
-            format!("take main waits: {}", take.waits)
+        w.step(match &take {
+            Taken::Live => "take main".into(),
+            Taken::Busy => "take main busy".into(),
+            Taken::Waits { why, .. } => format!("take main waits: {why}"),
         });
         take
     }
@@ -485,12 +485,11 @@ fn a_settle_with_no_landing_ends_only_a_row_that_waits_for_the_clone() {
 
 #[test]
 fn clone_waits_then_goes_live() {
-    let waits = |why: &str, behind: u64| Taken {
-        waits: why.into(),
-        behind,
-    };
     let mut w = kit();
-    w.takes = vec![waits("your edits to dev/devboard/x.ts in the clone", 1)];
+    w.takes = vec![Taken::Waits {
+        why: "your edits to dev/devboard/x.ts in the clone".into(),
+        behind: 1,
+    }];
     land(&mut w, ITEM, BRANCH);
     assert!(w.says("  the clone takes it later: your edits to dev/devboard/x.ts in the clone"));
     assert_eq!(
@@ -498,6 +497,22 @@ fn clone_waits_then_goes_live() {
         "live --note waits: your edits to dev/devboard/x.ts in the clone"
     );
     assert!(w.has("let go"), "the land lock goes: the item is on main");
+    settle_live(&mut w);
+    assert_eq!(
+        w.flights.last().unwrap(),
+        "done --if live --note live in the clone"
+    );
+}
+
+#[test]
+fn a_clone_another_lane_updates_keeps_the_landed_row_live_until_a_settle_sees_main_there() {
+    let mut w = kit();
+    w.takes = vec![Taken::Busy, Taken::Busy];
+    land(&mut w, ITEM, BRANCH);
+    let waits = "live --note waits: another lane brings main into it now";
+    assert_eq!(w.flights.last().unwrap(), waits);
+    settle_live(&mut w);
+    assert_eq!(w.flights.last().unwrap(), waits, "still not there");
     settle_live(&mut w);
     assert_eq!(
         w.flights.last().unwrap(),

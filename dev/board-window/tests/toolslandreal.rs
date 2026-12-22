@@ -1,22 +1,20 @@
+use crate::clonekit::{commit, write, CloneKit};
 use crate::queueworld;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::{End, Opts};
 use prw_dev::ship::cargo::Cargo;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::world::Real as Ship;
-use prw_dev::toolsland::notes::Notes;
 use prw_dev::toolsland::rebase::LandRebase as _;
 use prw_dev::toolsland::run::LandRun as _;
-use prw_dev::toolsland::taken::Taken;
 use prw_dev::toolsland::world::Real;
 use prw_dev::toolsland::ToolsLand;
-use queueworld::{
-    git, git_env, json_of, log, on_origin, put, queue_of, ready, second, world, World,
-};
+use queueworld::{git, git_env, json_of, log, on_origin, put, queue_of, ready, world};
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::fmt::Write as _;
 use std::fs;
+use std::ops::Deref;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -31,11 +29,17 @@ fn made_up(dir: &Path) -> Command {
 }
 
 struct Made {
-    w: World,
+    kit: CloneKit,
     real: Real,
-    other: PathBuf,
     tree: PathBuf,
     checks: PathBuf,
+}
+
+impl Deref for Made {
+    type Target = CloneKit;
+    fn deref(&self) -> &CloneKit {
+        &self.kit
+    }
 }
 
 fn ended(result: &str) -> End {
@@ -70,19 +74,6 @@ fn settling_session(_tools: &Path, clone: &Path, _task: &str, _label: &str, _opt
     ))
 }
 
-fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
-}
-
-fn commit(repo: &Path, files: &[(&str, &str)], subject: &str) {
-    for (path, text) in files {
-        write(&repo.join("dev").join(path), text);
-    }
-    git(repo, &["add", "-A"]);
-    git(repo, &["commit", "-q", "-m", subject]);
-}
-
 fn made(name: &str, files: &[(&str, &str)]) -> Made {
     let w = ready(name);
     let checks = w.tmp.join("checks");
@@ -92,9 +83,8 @@ fn made(name: &str, files: &[(&str, &str)]) -> Made {
         &CHECK.replace("RAN_FILE", checks.to_str().unwrap()),
     );
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
-    commit(&w.clone, files, "the tools");
-    git(&w.clone, &["push", "-q", "origin", "main"]);
-    let other = second(&w).branch.repo;
+    let kit = CloneKit::on(w, files);
+    let w = &kit.w;
     let mut ship = Ship::on(queue_of(&w.clone), Lane::of("tools", "", "", ""));
     ship.work = w.tmp.join("work");
     ship.loud = false;
@@ -107,8 +97,7 @@ fn made(name: &str, files: &[(&str, &str)]) -> Made {
             start: failing_session,
             train: false,
         },
-        w,
-        other,
+        kit,
         tree,
         checks,
     }
@@ -144,32 +133,9 @@ impl Made {
         ]);
     }
 
-    fn ahead(&self, files: &[(&str, &str)], subject: &str) {
-        git(&self.other, &["pull", "-q", "--ff-only", "origin", "main"]);
-        commit(&self.other, files, subject);
-        git(&self.other, &["push", "-q", "origin", "HEAD:main"]);
-        git(&self.w.clone, &["fetch", "-q", "origin"]);
-    }
-
-    fn origin(&self, args: &[&str]) -> String {
-        git(&self.w.origin, args)
-    }
-
-    fn clone(&self, args: &[&str]) -> String {
-        git(&self.w.clone, args)
-    }
-
-    fn state(&self, name: &str) -> PathBuf {
-        self.w.clone.join("dev/state").join(name)
-    }
-
     fn flight(&self) -> Value {
         fs::read_to_string(self.state("standing-tools.json"))
             .map_or(Value::Null, |text| serde_json::from_str(&text).unwrap())
-    }
-
-    fn in_clone(&self, path: &str) -> String {
-        fs::read_to_string(self.w.clone.join(path)).unwrap_or_default()
     }
 }
 
@@ -608,191 +574,6 @@ fn a_clash_the_session_settles_lands() {
 }
 
 #[test]
-fn notes_go_to_main() {
-    let m = made(
-        "notes",
-        &[
-            ("memory/a.md", "a\n"),
-            ("memory/n.md", "top\nmiddle\nbottom\n"),
-            ("README.md", "r\n"),
-        ],
-    );
-    m.ahead(
-        &[
-            ("other.md", "o\n"),
-            ("memory/n.md", "top main\nmiddle\nbottom\n"),
-        ],
-        "ahead",
-    );
-    write(&m.w.clone.join("dev/memory/a.md"), "a edited\n");
-    write(&m.w.clone.join("dev/memory/new.md"), "new\n");
-    write(
-        &m.w.clone.join("dev/memory/n.md"),
-        "top\nmiddle\nbottom mine\n",
-    );
-    write(&m.w.clone.join("dev/README.md"), "mine\n");
-    assert_eq!(m.real.take_main(), Taken::default(), "{}", log(&m.w.q));
-    let top = m.origin(&["show", "--stat", "--format=%s", "main"]);
-    assert!(top.starts_with(Notes::COMMIT), "{top}");
-    assert!(
-        top.contains("a.md")
-            && top.contains("new.md")
-            && top.contains("n.md")
-            && !top.contains("other.md")
-            && !top.contains("README"),
-        "{top}"
-    );
-    assert_eq!(
-        m.origin(&["show", "main:dev/memory/n.md"]),
-        "top main\nmiddle\nbottom mine"
-    );
-    assert_eq!(
-        m.clone(&["rev-parse", "HEAD"]),
-        m.origin(&["rev-parse", "main"]),
-        "the clone took main"
-    );
-    assert_eq!(
-        m.clone(&["status", "--porcelain", "--", "dev/memory", "dev/README.md"]),
-        "M dev/README.md"
-    );
-    assert_eq!(
-        (
-            m.in_clone("dev/memory/a.md"),
-            m.in_clone("dev/memory/new.md"),
-            m.in_clone("dev/README.md")
-        ),
-        ("a edited\n".into(), "new\n".into(), "mine\n".into())
-    );
-    assert!(!m.w.tmp.join("work/tools-notes").exists() && !m.state(".ship.lock").exists());
-}
-
-#[test]
-fn no_edited_note_takes_no_landing_lock() {
-    let m = made("noedits", &[("memory/a.md", "a\n")]);
-    m.ahead(&[("other.md", "o\n")], "ahead");
-    let pid = m.state(".landing.lock").join("pid");
-    write(&pid, "99999999");
-    let took = m.real.take_main();
-    assert_eq!(
-        fs::read_to_string(&pid).unwrap_or_default(),
-        "99999999",
-        "the landing lock is left alone"
-    );
-    assert_eq!(took.waits, "", "{}", log(&m.w.q));
-    assert_eq!(
-        m.clone(&["rev-parse", "HEAD"]),
-        m.origin(&["rev-parse", "main"]),
-        "the clone took main"
-    );
-    assert_eq!(m.in_clone("dev/other.md"), "o\n");
-}
-
-#[test]
-fn an_edited_note_goes_to_main_under_the_landing_lock() {
-    let m = made("editlock", &[("memory/a.md", "a\n")]);
-    m.ahead(&[("other.md", "o\n")], "ahead");
-    write(&m.state(".landing.lock").join("pid"), "99999999");
-    write(&m.w.clone.join("dev/memory/a.md"), "a edited\n");
-    assert_eq!(m.real.take_main().waits, "", "{}", log(&m.w.q));
-    assert_eq!(m.origin(&["show", "main:dev/memory/a.md"]), "a edited");
-    assert!(
-        !m.state(".landing.lock").exists(),
-        "the dead lock was taken over and let go"
-    );
-}
-
-#[test]
-fn same_line_keeps_the_edit() {
-    let m = made("sameline", &[("memory/n.md", "n\n")]);
-    m.ahead(&[("memory/n.md", "main changed\n")], "ahead");
-    write(&m.w.clone.join("dev/memory/n.md"), "my edit\n");
-    write(&m.w.clone.join("dev/memory/b.md"), "b\n");
-    let head = m.clone(&["rev-parse", "HEAD"]);
-    assert_eq!(
-        m.real.take_main(),
-        Taken {
-            waits: "your edits to dev/memory/n.md in the clone clash with main".into(),
-            behind: 1
-        }
-    );
-    assert_eq!(
-        (m.in_clone("dev/memory/n.md"), m.in_clone("dev/memory/b.md")),
-        ("my edit\n".into(), "b\n".into())
-    );
-    assert_eq!(
-        m.origin(&["log", "-1", "--format=%s", "main"]),
-        "ahead",
-        "nothing pushed"
-    );
-    assert_eq!(m.clone(&["rev-parse", "HEAD"]), head);
-    assert!(!m.w.tmp.join("work/tools-notes").exists() && !m.state(".ship.lock").exists());
-}
-
-#[test]
-fn checks_md_keeps_both_rows() {
-    let m = made(
-        "checksmd",
-        &[("memory/a.md", "a\n"), ("memory/n.md", "n\n")],
-    );
-    m.ahead(
-        &[("memory/checks.md", "| Rule | By |\n| main row | hook |\n")],
-        "ahead",
-    );
-    write(
-        &m.w.clone.join("dev/memory/checks.md"),
-        "| Rule | By |\n| clone row | guard |\n",
-    );
-    assert_eq!(m.real.take_main().waits, "", "{}", log(&m.w.q));
-    let merged = m.origin(&["show", "main:dev/memory/checks.md"]);
-    assert!(
-        merged.contains("main row") && merged.contains("clone row"),
-        "{merged}"
-    );
-    assert_eq!(m.in_clone("dev/memory/checks.md"), merged + "\n");
-}
-
-#[test]
-fn clone_waits_for_own_edits() {
-    let m = made(
-        "ownedits",
-        &[("devboard/x.ts", "start\n"), ("devboard/z.ts", "start\n")],
-    );
-    m.ahead(
-        &[("devboard/x.ts", "main\n"), ("devboard/z.ts", "main\n")],
-        "ahead",
-    );
-    write(
-        &m.w.clone.join("dev/devboard/x.ts"),
-        "mine, not committed\n",
-    );
-    let head = m.clone(&["rev-parse", "HEAD"]);
-    assert_eq!(
-        m.real.take_main(),
-        Taken {
-            waits: "your edits to dev/devboard/x.ts in the clone".into(),
-            behind: 1
-        }
-    );
-    assert_eq!(
-        m.clone(&["rev-parse", "HEAD"]),
-        head,
-        "the clone is left as it is"
-    );
-    assert_eq!(m.in_clone("dev/devboard/z.ts"), "start\n");
-    git(&m.w.clone, &["checkout", "-q", "--", "dev/devboard/x.ts"]);
-    assert_eq!(m.real.take_main(), Taken::default());
-    assert_eq!(
-        (
-            m.in_clone("dev/devboard/x.ts"),
-            m.in_clone("dev/devboard/z.ts")
-        ),
-        ("main\n".into(), "main\n".into())
-    );
-    git(&m.w.clone, &["checkout", "-q", "-b", "side"]);
-    assert_eq!(m.real.take_main().waits, "the clone is not on main");
-}
-
-#[test]
 fn check_reruns_a_failed_part() {
     let mut m = made("flaky", &[]);
     m.built(&[("settle-mod/x.ts", "built\n")]);
@@ -1125,22 +906,6 @@ fn fresh_tree_recovers_a_missing_locked_worktree() {
         vec![BRANCH.to_string(), "tools/old".to_string()],
         "no duplicate branches created"
     );
-}
-
-#[test]
-fn notes_strip_frontmatter_session_and_modified_but_keep_body_words() {
-    let m = made("notes-meta", &[("memory/a.md", "a\n")]);
-    m.ahead(&[("other.md", "o\n")], "ahead");
-    write(
-        &m.w.clone.join("dev/memory/a.md"),
-        "---\nname: a\noriginSessionId: sess-99\nmodified: 2026-12-20T01:02:03Z\n---\n\nKeep originSessionId: and modified: in the body.\n",
-    );
-    let took = m.real.take_main();
-    assert_eq!(took.waits, "", "{}", log(&m.w.q));
-    let committed = m.origin(&["show", "main:dev/memory/a.md"]) + "\n";
-    let expected = "---\nname: a\n---\n\nKeep originSessionId: and modified: in the body.\n";
-    assert_eq!(committed, expected);
-    assert_eq!(m.in_clone("dev/memory/a.md"), expected);
 }
 
 #[test]

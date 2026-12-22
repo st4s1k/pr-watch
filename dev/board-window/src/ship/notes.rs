@@ -1,3 +1,4 @@
+use super::clonewaits::CloneWaits;
 use super::noteedit::NoteEdit;
 use crate::queue::Queue;
 use crate::quotes::Quotes;
@@ -182,7 +183,7 @@ impl Notes<'_> {
         merged
     }
 
-    fn committed(&self, files: &[NoteEdit]) -> String {
+    fn committed(&self, files: &[NoteEdit]) -> Result<(), CloneWaits> {
         let (q, dirs, main, tree) = (self.q, self.dirs, self.main, self.tree);
         for e in files {
             let moved = if e.fresh {
@@ -205,7 +206,7 @@ impl Notes<'_> {
             let (mine, theirs) = (q.branch.repo.join(&e.path), tree.join(&e.path));
             if moved {
                 if !self.merged_in(e) {
-                    return format!("your edits to {} in the clone clash with main", e.path);
+                    return Err(CloneWaits::NoteClash(e.path.clone()));
                 }
             } else if mine.exists() {
                 let _ = theirs.parent().map(fs::create_dir_all);
@@ -232,22 +233,22 @@ impl Notes<'_> {
                 .run(tree, &["commit", "-q", "-m", Self::COMMIT], "")
                 .ok()
         {
-            return "the clone's notes could not be committed".to_string();
+            return Err(CloneWaits::NotesNotCommitted);
         }
         if !q
             .branch
             .quiet(tree, &["push", "-q", "origin", "HEAD:main"], true)
         {
-            return "the clone's notes could not be pushed to main".to_string();
+            return Err(CloneWaits::NotesNotPushed);
         }
-        String::new()
+        Ok(())
     }
 
-    pub fn to_main(&self) -> String {
+    pub(super) fn to_main(&self) -> Result<(), CloneWaits> {
         let (q, main, tree) = (self.q, self.main, self.tree);
         let files = self.edited();
         if files.is_empty() {
-            return String::new();
+            return Ok(());
         }
         let place = tree.display().to_string();
         if tree.is_dir() {
@@ -267,17 +268,15 @@ impl Notes<'_> {
             )
             .ok()
         {
-            return "no worktree for the clone's notes".to_string();
+            return Err(CloneWaits::NoNotesTree);
         }
-        let why = self.committed(&files);
+        let committed = self.committed(&files);
         q.branch.run(
             &q.branch.repo,
             &["worktree", "remove", "--force", &place],
             "",
         );
-        if !why.is_empty() {
-            return why;
-        }
+        committed?;
         for e in &files {
             if e.fresh {
                 let _ = fs::remove_file(q.branch.repo.join(&e.path));
@@ -289,6 +288,6 @@ impl Notes<'_> {
                 );
             }
         }
-        String::new()
+        Ok(())
     }
 }

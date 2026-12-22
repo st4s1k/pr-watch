@@ -1,3 +1,4 @@
+use crate::ship::taken::Taken;
 use crate::ship::Replayed;
 
 pub trait Git {
@@ -8,7 +9,7 @@ pub trait Git {
     fn fetch(&self);
     fn main_head(&self) -> String;
     fn subjects(&self, from: &str, to: &str) -> Vec<String>;
-    fn pull(&self);
+    fn take_main(&self) -> Taken;
     fn replay(&self, sha: &str, onto: &str, from: &str) -> Replayed;
     fn set_aside(&self, base: &str);
     fn keep(&self);

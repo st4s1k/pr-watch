@@ -27,6 +27,15 @@ impl Branch {
         files::say(&self.tools, &format!("queue folder: {line}"));
     }
 
+    pub(crate) fn tools_in_repo(&self) -> String {
+        self.tools
+            .strip_prefix(&self.repo)
+            .map(|sub| sub.display().to_string())
+            .ok()
+            .filter(|sub| !sub.is_empty())
+            .unwrap_or_else(|| ".".to_string())
+    }
+
     fn drain(mut from: impl Read + Send + 'static) -> mpsc::Receiver<String> {
         let (tx, rx) = mpsc::sync_channel(1);
         std::thread::spawn(move || {

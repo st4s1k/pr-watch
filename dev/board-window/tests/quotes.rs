@@ -1,5 +1,5 @@
 use prw_dev::quotes::Quotes;
-use prw_dev::toolsland::notes::Notes;
+use prw_dev::ship::notes::Notes;
 
 #[test]
 fn all_maintainer_quote_forms_are_flagged_at_their_exact_lines() {

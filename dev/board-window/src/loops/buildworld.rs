@@ -35,9 +35,11 @@ use crate::ship::cargo::Cargo;
 use crate::ship::flight::Flight;
 use crate::ship::git::Git as _;
 use crate::ship::lane::Lane;
+use crate::ship::liveclone::LiveClone;
 use crate::ship::park::Park;
 use crate::ship::queueby::QueueBy;
 use crate::ship::release::ShipRelease as _;
+use crate::ship::taken::Taken;
 use crate::ship::world::Real as Ship;
 use crate::ship::{ShipWorld, MAIN};
 use std::cell::RefCell;
@@ -219,9 +221,10 @@ impl Git for Real {
             .collect()
     }
 
-    fn pull(&self) {
-        let repo = self.ship.borrow().q.branch.repo.clone();
-        self.git(&repo, &["pull", "-q", "--ff-only"]);
+    fn take_main(&self) -> Taken {
+        let ship = self.ship.borrow();
+        ship.fetch();
+        LiveClone(&ship).take_main()
     }
 
     fn replay(&self, sha: &str, onto: &str, from: &str) -> crate::ship::Replayed {

@@ -1,12 +1,10 @@
 use super::clock::Clock;
 use super::git::Git;
 use super::leftwork::LeftWork;
-use super::notes::Notes;
 use super::partsubject::PartSubject;
 use super::queue::{LandQueue, PartWords};
 use super::rebase::LandRebase;
 use super::run::LandRun;
-use super::taken::Taken;
 use super::unkept::Unkept;
 use crate::cmds::{queuedir, toolsflight};
 use crate::control;
@@ -27,13 +25,15 @@ use crate::ship::devchecks::{CheckParts, DevChecks, DevEnd};
 use crate::ship::git::{CloudChecks as _, Git as _};
 use crate::ship::held::LandingTurn as _;
 use crate::ship::lane::tree_of;
+use crate::ship::liveclone::LiveClone;
 use crate::ship::queueby::QueueBy;
 use crate::ship::rebase::Rebase;
 use crate::ship::release::ShipRelease as _;
+use crate::ship::taken::Taken;
 use crate::ship::train::{MergeTrain, TrainCar, TrainResult};
 use crate::ship::trainworld::TrainReal;
 use crate::ship::world::CLEAN_IGNORED;
-use crate::ship::world::{Real as Ship, RefusedPart, LOCK as SHIP_LOCK};
+use crate::ship::world::{Real as Ship, RefusedPart};
 use crate::ship::{ShipJoins as _, MAIN};
 use crate::Error;
 use std::cell::RefCell;
@@ -42,7 +42,6 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const NOTES_TREE: &str = "tools-notes";
 const LAND_LOCK: &str = ".tools-land.lock";
 
 pub struct Real {
@@ -54,12 +53,6 @@ pub struct Real {
 }
 
 impl Real {
-    fn hold_notes(&self) {
-        let ship = self.ship.borrow();
-        ship.enter("push of memory notes", "pushes memory notes");
-        ship.hold("push of memory notes", "pushes memory notes");
-    }
-
     fn paths(porcelain: &str) -> Vec<String> {
         porcelain
             .lines()
@@ -94,23 +87,9 @@ impl Real {
         self.ship.borrow().work.join(self.tree_name())
     }
 
-    fn own(&self) -> String {
-        let ship = self.ship.borrow();
-        let q = &ship.q;
-        let sub = q
-            .tools
-            .strip_prefix(&q.branch.repo)
-            .map(|sub| sub.display().to_string())
-            .unwrap_or_default();
-        if sub.is_empty() {
-            ".".to_string()
-        } else {
-            sub
-        }
-    }
-
     pub(crate) fn in_tree(&self) -> PathBuf {
-        self.tree().join(self.own())
+        self.tree()
+            .join(self.ship.borrow().q.branch.tools_in_repo())
     }
 
     pub(crate) fn git(&self, dir: &Path, args: &[&str]) -> Ran {
@@ -331,7 +310,7 @@ impl Git for Real {
                 "diff",
                 "--name-only",
                 "--no-renames",
-                &format!("--relative={}", self.own()),
+                &format!("--relative={}", self.ship.borrow().q.branch.tools_in_repo()),
                 sha,
                 "HEAD",
             ],
@@ -680,71 +659,7 @@ impl LandRun for Real {
 
 impl LandRebase for Real {
     fn take_main(&self) -> Taken {
-        let (repo, work, lock_exists) = {
-            let ship = self.ship.borrow();
-            (
-                ship.q.branch.repo.clone(),
-                ship.work.clone(),
-                ship.state(SHIP_LOCK).exists(),
-            )
-        };
-        let behind = self
-            .out(&repo, &["rev-list", "--count", &format!("HEAD..{MAIN}")])
-            .parse()
-            .unwrap_or(0);
-        let waits = |why: String| Taken { waits: why, behind };
-        if self.out(&repo, &["symbolic-ref", "-q", "--short", "HEAD"]) != "main" {
-            return waits("the clone is not on main".to_string());
-        }
-        if self.ok(&repo, &["merge-base", "--is-ancestor", MAIN, "HEAD"]) {
-            return Taken::default();
-        }
-        if !self.ok(&repo, &["merge-base", "--is-ancestor", "HEAD", MAIN]) {
-            return waits("the clone has commits of its own not on GitHub".to_string());
-        }
-        if !lock_exists {
-            let own = self.own();
-            let ship = self.ship.borrow();
-            let notes = Notes {
-                q: &ship.q,
-                dirs: &[format!("{own}/memory")],
-                main: MAIN,
-                tree: &work.join(NOTES_TREE),
-            };
-            if notes.has_edits() {
-                self.hold_notes();
-                let why = notes.to_main();
-                self.let_go_ship();
-                if !why.is_empty() {
-                    return waits(why);
-                }
-            }
-        }
-        let coming = Self::lines(
-            &self
-                .git(&repo, &["diff", "--name-only", "HEAD", MAIN])
-                .stdout,
-        );
-        let mine: Vec<String> =
-            Self::paths(&self.git(&repo, &["status", "--porcelain", "-uall"]).stdout)
-                .into_iter()
-                .filter(|path| coming.contains(path))
-                .take(5)
-                .collect();
-        if !mine.is_empty() {
-            return waits(format!("your edits to {} in the clone", mine.join(" ")));
-        }
-        let merged = self.git(&repo, &["merge", "-q", "--ff-only", MAIN]);
-        if !merged.ok() {
-            let said = format!("{}{}", merged.stdout, merged.stderr);
-            return waits(
-                said.lines()
-                    .find(|line| !line.trim().is_empty())
-                    .unwrap_or("git could not fast-forward the clone")
-                    .to_string(),
-            );
-        }
-        Taken::default()
+        LiveClone(&self.ship.borrow()).take_main()
     }
 
     fn rebase_on_main(&self) -> Option<Vec<String>> {

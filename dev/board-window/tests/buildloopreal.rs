@@ -1,3 +1,4 @@
+use crate::clonekit::{write, CloneKit};
 use crate::queueworld;
 use prw_dev::cmds::files;
 use prw_dev::cmds::queuedir;
@@ -5,14 +6,16 @@ use prw_dev::loops::build::git::Git as _;
 use prw_dev::loops::build::queue::{BuildQueue as _, QueueListed as _};
 use prw_dev::loops::build::sessions::Sessions as _;
 use prw_dev::loops::build::ship::{BuildShip as _, ParkedBuilds as _};
+use prw_dev::loops::build::BuildLoop;
 use prw_dev::loops::buildworld::Real;
 use prw_dev::loops::cmd::LoopCmd;
-use prw_dev::loops::passworld::LoopEnd;
+use prw_dev::loops::passworld::{LoopEnd, PassWorld};
 use prw_dev::loops::shipbeside::How;
 use prw_dev::queue::partfiles::PartFiles;
 use prw_dev::queue::Queue;
 use prw_dev::ship::freeze::Freeze;
 use prw_dev::ship::lane::Lane;
+use prw_dev::ship::notes::Notes;
 use prw_dev::ship::queue::ShipQueue as _;
 use prw_dev::ship::world::Real as Ship;
 use queueworld::{git, identity, json_of, log, put, queue_of, ready, world, World};
@@ -1112,4 +1115,109 @@ fn a_parked_build_older_than_the_items_words_is_not_resumed() {
         .set_modified(later)
         .unwrap();
     assert_eq!(real.parked_build("Old words."), None);
+}
+
+struct Passes<'a> {
+    w: &'a World,
+    left: usize,
+    gate_open: bool,
+}
+
+impl PassWorld for Passes<'_> {
+    fn say(&mut self, line: &str) {
+        files::say(&self.w.q.tools, line);
+    }
+    fn sleep(&mut self, _seconds: u64) {}
+    fn came(&mut self) -> bool {
+        self.left == 0
+    }
+    fn restart_held(&mut self) -> bool {
+        false
+    }
+    fn unstop(&mut self) {}
+    fn gate(&mut self) -> bool {
+        self.left -= 1;
+        self.gate_open
+    }
+    fn week_full(&mut self) -> bool {
+        false
+    }
+    fn room(&mut self) -> String {
+        String::new()
+    }
+    fn now(&mut self) -> jiff::Zoned {
+        jiff::Zoned::now()
+    }
+    fn gate_file(&mut self) -> String {
+        String::new()
+    }
+    fn lock(&mut self) -> String {
+        String::new()
+    }
+    fn idle(&mut self) -> bool {
+        false
+    }
+    fn set_idle(&mut self, _on: bool) {}
+    fn pause_mark(&mut self) -> String {
+        String::new()
+    }
+    fn wait_now(&mut self) -> String {
+        String::new()
+    }
+    fn waiting(&mut self, _why: &str) {}
+    fn code(&mut self) -> String {
+        String::new()
+    }
+    fn restart_me(&mut self) {}
+}
+
+fn app_passes(m: &CloneKit, passes: usize, gate_open: bool) {
+    let real = real_of(&m.w, "", "");
+    let mut pass = Passes {
+        w: &m.w,
+        left: passes,
+        gate_open,
+    };
+    let ended = BuildLoop::new(&mut pass, &real, &real, &real, &real, &real).run("");
+    assert_eq!(ended, LoopEnd::Stopped, "{}", log(&m.w.q));
+}
+
+fn a_pass_takes_the_edited_note_to_main(name: &str, gate_open: bool) {
+    let m = CloneKit::made(name, &[("memory/a.md", "a\n")]);
+    m.pushed(&[("other.md", "o\n")], "ahead");
+    write(&m.w.clone.join("dev/memory/a.md"), "a edited\n");
+    app_passes(&m, 1, gate_open);
+    assert_eq!(m.origin(&["show", "main:dev/memory/a.md"]), "a edited");
+    assert_eq!(
+        m.origin(&["log", "-2", "--format=%s", "main"]),
+        format!("{}\nahead", Notes::COMMIT)
+    );
+    assert_eq!(
+        m.clone(&["rev-parse", "HEAD"]),
+        m.origin(&["rev-parse", "main"]),
+        "the clone took main"
+    );
+    assert_eq!(m.clone(&["status", "--porcelain"]), "");
+}
+
+#[test]
+fn a_pass_of_the_app_lane_with_an_empty_queue_takes_an_edited_note_to_main() {
+    a_pass_takes_the_edited_note_to_main("lane-note", true);
+}
+
+#[test]
+fn a_pass_with_the_usage_gate_shut_takes_an_edited_note_to_main_too() {
+    a_pass_takes_the_edited_note_to_main("lane-note-gate", false);
+}
+
+#[test]
+fn an_edit_main_also_changed_is_said_once_over_three_passes_and_stays() {
+    let m = CloneKit::made("lane-clash", &[("x.ts", "start\n")]);
+    m.pushed(&[("x.ts", "main\n")], "ahead");
+    write(&m.w.clone.join("dev/x.ts"), "mine\n");
+    app_passes(&m, 3, true);
+    let said = log(&m.w.q);
+    let line = "  the clone takes it later: your edits to dev/x.ts in the clone\n";
+    assert_eq!(said.matches(line).count(), 1, "{said}");
+    assert_eq!(m.in_clone("dev/x.ts"), "mine\n");
 }

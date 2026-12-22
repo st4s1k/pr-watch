@@ -43,7 +43,7 @@ Session `pr-watch-tools-runner` (`prw-dev run loop` with LANE `tools`, the progr
    (a clash: one short session settles it, as the other lanes,
    `board-window/src/ship/rebase.rs`, then the check again; parked only when it fails), the worktree's own `prw-dev run check --no-update`, built by cargo first. Failed: one fix session in the same
    worktree, then the check again; still failing: parked.
-5. `git merge --ff-only` into the tools' main (git writes each changed file anew, so a running loop keeps its old
+5. `git merge --ff-only` into the tools' main (`board-window/src/ship/liveclone.rs`, which every lane asks at the top of a pass; git writes each changed file anew, so a running loop keeps its old
    copy). The live folder's own edits in the files it writes, or the folder off main: Merge is held, said on the
    board, tried every 2 min. Main moved meanwhile: back to 4. When main gained only work.md, specs/, notes/,
    mockups/ or runner/charter.md since the check passed, the rebase merges with no new check, "no new check" in

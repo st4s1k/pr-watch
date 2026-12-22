@@ -17,6 +17,7 @@ use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::waits::LOOK;
 use prw_dev::session::End;
+use prw_dev::ship::taken::Taken;
 use prw_dev::ship::Replayed;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -84,6 +85,7 @@ struct Kit {
     shipped: String,
     mark_after: Option<fn(&str) -> String>,
     replays: Vec<Replayed>,
+    takes: Vec<Taken>,
     no_park: bool,
     still_queued: Vec<String>,
     gates: Vec<bool>,
@@ -364,7 +366,9 @@ impl Git for Roles {
     fn subjects(&self, _from: &str, _to: &str) -> Vec<String> {
         self.borrow().commit_subjects.clone()
     }
-    fn pull(&self) {}
+    fn take_main(&self) -> Taken {
+        next(&mut self.borrow_mut().takes).unwrap_or_default()
+    }
     fn replay(&self, sha: &str, onto: &str, from: &str) -> Replayed {
         let mut w = self.borrow_mut();
         w.step(format!("replay {sha} onto {onto} from {from}"));
@@ -1232,6 +1236,45 @@ fn a_stop_during_the_idle_nap_ends_it_at_once() {
             "stopped (STOP file)"
         ]
     );
+}
+
+#[test]
+fn why_the_clone_waits_is_said_again_only_when_it_changes_or_comes_back() {
+    let waits = |why: &str| Taken::Waits {
+        why: why.into(),
+        behind: 1,
+    };
+    let mut w = kit("", &[], vec![]);
+    w.gates = vec![false; 7];
+    w.takes = vec![
+        waits("one"),
+        waits("one"),
+        Taken::Busy,
+        waits("one"),
+        waits("two"),
+        Taken::Live,
+        waits("two"),
+    ];
+    w.stop_at_slept = Some(7 * GATE_WAIT);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(
+        w.said_like(&["  the clone"]),
+        [
+            "  the clone takes it later: one",
+            "  the clone takes it later: two",
+            "  the clone takes it later: two"
+        ]
+    );
+    assert!(w.takes.is_empty(), "each pass asked, the gate shut");
+}
+
+#[test]
+fn a_stopped_lane_leaves_the_clone_alone() {
+    let mut w = kit("", &[], vec![]);
+    w.stopping = true;
+    w.takes = vec![Taken::Live];
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.takes, [Taken::Live]);
 }
 
 #[test]

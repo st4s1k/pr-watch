@@ -2,13 +2,10 @@ pub mod checkfailed;
 pub mod clock;
 pub mod git;
 mod leftwork;
-pub mod noteedit;
-pub mod notes;
 pub mod partsubject;
 pub mod queue;
 pub mod rebase;
 pub mod run;
-pub mod taken;
 pub mod unkept;
 pub mod world;
 
@@ -21,6 +18,7 @@ use crate::session::End;
 use crate::ship::push::Push;
 use crate::ship::shipped::Shipped;
 use crate::ship::short;
+use crate::ship::taken::Taken;
 use crate::ship::train::TrainResult;
 use checkfailed::CheckFailed;
 use clock::Clock;
@@ -378,22 +376,20 @@ impl ToolsLand<'_> {
     }
 
     pub fn goes_live(&self) {
-        let live = self.rebase.take_main();
-        if live.waits.is_empty() {
-            return self.after_live(&["done"]);
-        }
+        let why = match self.rebase.take_main() {
+            Taken::Live => return self.after_live(&["done"]),
+            Taken::Busy => "another lane brings main into it now".to_string(),
+            Taken::Waits { why, .. } => why,
+        };
+        self.run.say(&Taken::later(&why));
         self.run
-            .say(&format!("  the clone takes it later: {}", live.waits));
-        self.run
-            .flight(&["live", "--note", &format!("waits: {}", live.waits)]);
+            .flight(&["live", "--note", &format!("waits: {why}")]);
     }
 
     pub fn settle_live(&self) {
-        let live = self.rebase.take_main();
-        if !live.waits.is_empty() {
-            return;
+        if self.rebase.take_main() == Taken::Live {
+            self.after_live(&["done", "--if", "live"]);
         }
-        self.after_live(&["done", "--if", "live"]);
     }
 
     fn clear_tree(&self) -> Result<(), Unkept> {

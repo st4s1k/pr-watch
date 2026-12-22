@@ -5,6 +5,8 @@ fn test_home() {
     prw_dev::testhome::TestHome::enter();
 }
 
+#[path = "common/clonekit.rs"]
+mod clonekit;
 mod common;
 #[path = "common/queueworld.rs"]
 mod queueworld;
@@ -115,6 +117,7 @@ mod lanetitle;
 mod lints;
 mod listing;
 mod live;
+mod liveclone;
 mod livestate;
 mod livestream;
 mod loadpanel;

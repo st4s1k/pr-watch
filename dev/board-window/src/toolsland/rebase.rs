@@ -1,5 +1,5 @@
-use super::taken::Taken;
 use crate::session::End;
+use crate::ship::taken::Taken;
 
 pub trait LandRebase {
     fn take_main(&self) -> Taken;

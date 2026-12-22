@@ -17,6 +17,7 @@ use crate::queue::text::title_of_text;
 use crate::reader::items::same_title;
 use crate::reader::parts::Parts;
 use crate::session::End;
+use crate::ship::taken::Taken;
 use crate::ship::{short, Replayed};
 use crate::standing::{Stage, Stop, WaitWhy};
 
@@ -45,6 +46,7 @@ pub(super) struct Run<'a> {
     pub shipping_title: String,
     batch: BatchFlags,
     newest: String,
+    clone_waits: Option<String>,
     pub keep_item: String,
     pub held: bool,
 }
@@ -78,6 +80,7 @@ impl<'a> Run<'a> {
                 seeded: false,
             },
             newest: String::new(),
+            clone_waits: None,
             keep_item: String::new(),
             held: false,
         };
@@ -378,6 +381,7 @@ impl<'a> Run<'a> {
         if let Some(end) = self.stop_came() {
             return Err(end);
         }
+        self.take_main();
         if let Some(count) = self.sessions.over() {
             return Err(if self.finish(false) {
                 self.sessions.leave();
@@ -516,6 +520,20 @@ impl<'a> Run<'a> {
         Ok((lifted, work, from))
     }
 
+    fn take_main(&mut self) {
+        let waits = match self.git.take_main() {
+            Taken::Busy => return,
+            Taken::Live => None,
+            Taken::Waits { why, .. } => Some(why),
+        };
+        if waits != self.clone_waits {
+            if let Some(why) = &waits {
+                self.pass.say(&Taken::later(why));
+            }
+        }
+        self.clone_waits = waits;
+    }
+
     fn stop_came(&mut self) -> Option<Next> {
         if !self.pass.came() {
             return None;
@@ -644,7 +662,6 @@ impl<'a> Run<'a> {
             ));
             return STOPPING;
         }
-        self.git.pull();
         if Nap::pause_here(self.pass, &pick) {
             self.built.again();
             return self.again_on(from);

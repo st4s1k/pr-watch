@@ -204,3 +204,11 @@ fn a_cut_line_shows_all_its_words_on_hover() {
         "the hover says the whole line"
     );
 }
+
+#[test]
+fn an_opened_plans_content_starts_after_its_chevron() {
+    let harness = list(WIDE, actions_world(), &["API-202"]);
+    let title = words_at(&harness, "Plan \u{b7} 1 item").left();
+    let content = words_at(&harness, "Fully automatic").left();
+    assert!((title - content).abs() <= 1.0, "{title} and {content}");
+}

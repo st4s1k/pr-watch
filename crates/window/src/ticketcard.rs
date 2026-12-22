@@ -115,13 +115,14 @@ impl TicketCardView<'_> {
                     }
                     plan_rect = Some(rect);
                     if open {
-                        if let Some(work) = &self.row.work {
-                            Self::steps(ui, work);
-                        }
-                        self.plan(ui);
-                        let auto = self.flow(ui);
-                        let foot = self.foot(ui, asking);
-                        pressed = asked.or(auto.map(Pressed::Auto)).or(foot);
+                        let opened = ui
+                            .horizontal_top(|ui| {
+                                ui.spacing_mut().item_spacing.x = theme::NO_GAP;
+                                ui.add_space(theme::TREE_STEP);
+                                ui.vertical(|ui| self.opened_plan(ui, asking)).inner
+                            })
+                            .inner;
+                        pressed = asked.or(opened);
                     } else {
                         pressed = asked;
                     }
@@ -136,6 +137,17 @@ impl TicketCardView<'_> {
         });
         ui.add_space(theme::ROW_GAP);
         CardDrawn { pressed, plan_rect }
+    }
+
+    fn opened_plan(&self, ui: &mut Ui, asking: &mut Option<Ask>) -> Option<Pressed> {
+        ui.spacing_mut().item_spacing.x = theme::GAP.x;
+        if let Some(work) = &self.row.work {
+            Self::steps(ui, work);
+        }
+        self.plan(ui);
+        let auto = self.flow(ui);
+        let foot = self.foot(ui, asking);
+        auto.map(Pressed::Auto).or(foot)
     }
 
     fn plan_line(ui: &mut Ui, row: &TicketRow, open: &mut bool) -> (Rect, Response) {

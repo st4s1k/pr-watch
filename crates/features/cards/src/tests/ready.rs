@@ -587,7 +587,7 @@ fn what_the_merge_still_waits_for_names_who_moves_it() {
             "API-12",
             9,
         ),
-        (Missing::Draft, "Waits: it is a draft", "API-12", 6),
+        (Missing::Draft, "Waits: it is a draft", "PR Watch", 6),
     ];
     for (missing, say, owner, number) in rows {
         let mut card = merge_misses(vec![missing], approved_at_head());

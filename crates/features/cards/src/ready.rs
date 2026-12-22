@@ -332,12 +332,11 @@ impl<'a> Ready<'a> {
         let mover = self.card.owner_name();
         let (number, owner) = match missing {
             Missing::Blocked(_) | Missing::FirstCheck(_) => (6, "GitHub"),
-            Missing::Compare | Missing::Main | Missing::Behind => (6, "PR Watch"),
+            Missing::Compare | Missing::Main | Missing::Behind | Missing::Draft => (6, "PR Watch"),
             Missing::Base(_) | Missing::Held(_) => (4, "you"),
             Missing::Findings(_) => (1, "the review"),
             Missing::ChangeAsked => (9, mover.as_str()),
-            Missing::Draft
-            | Missing::PrivateReview
+            Missing::PrivateReview
             | Missing::Push
             | Missing::Comments(_)
             | Missing::Reader(_)

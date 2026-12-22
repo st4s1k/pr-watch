@@ -210,6 +210,7 @@ fn a_stop_whose_session_close_fails_says_so_and_the_next_reap_ends_the_session()
     w.watched();
     w.running(ID);
     w.live(ID, SessionKind::Review, "working", NOW - 60);
+    claimed(&mut w);
     w.gone_on_end();
     its_record_unreadable_once_told_to_end(&mut w);
     w.ctx(|state_dir, sessions, programs, ctx| {
@@ -226,6 +227,10 @@ fn a_stop_whose_session_close_fails_says_so_and_the_next_reap_ends_the_session()
             Some("ended")
         );
     });
+    assert_eq!(
+        Claim::of_session(&w.conn, ID).unwrap(),
+        Vec::<String>::new()
+    );
     w.conn
         .write(|tx| tx.exec("UPDATE sessions SET kind = 'review' WHERE id = ?1", [ID]))
         .unwrap();
@@ -446,5 +451,57 @@ fn a_stop_that_cannot_read_the_session_ends_nothing() {
             .unwrap()
             .state,
         "working"
+    );
+}
+
+#[test]
+fn a_stopped_review_lets_its_pr_go_before_its_session_is_told_to_end() {
+    use std::sync::{Arc, Mutex};
+
+    let mut w = World::new("let-go-first");
+    w.watched();
+    w.running(ID);
+    w.live(ID, SessionKind::Review, "working", NOW - 60);
+    claimed(&mut w);
+    w.gone_on_end();
+    let seen = Arc::new(Mutex::new(None));
+    let (dir, seen_at_end) = (w.dir.clone(), Arc::clone(&seen));
+    w.sessions.expect_end().times(1).returning(move |_| {
+        let conn = prw_store::store::open(&StateDir::new(&dir).db()).unwrap();
+        *seen_at_end.lock().unwrap() = Some(Claim::of_session(&conn, ID).unwrap());
+        Ok(())
+    });
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        Hung::of(state_dir, sessions, programs)
+            .end_running(ctx, KEY, PassEvent::Stop, Who::You, StopCause::StopPressed)
+            .unwrap();
+    });
+    assert_eq!(*seen.lock().unwrap(), Some(Vec::<String>::new()));
+}
+
+#[test]
+fn a_stopped_review_leaves_the_claim_of_another_session_alone() {
+    const OTHER_ID: &str = "orders-301-review-2";
+    let mut w = World::new("other-claim");
+    w.watched();
+    w.running(ID);
+    w.live(ID, SessionKind::Review, "working", NOW - 60);
+    Claim::take(
+        &mut w.conn,
+        KEY,
+        &Claim::new(OTHER_ID, "h301", "ann", NOW),
+        false,
+    )
+    .unwrap();
+    w.gone_on_end();
+    w.ends(ID, 1);
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        Hung::of(state_dir, sessions, programs)
+            .end_running(ctx, KEY, PassEvent::Stop, Who::You, StopCause::StopPressed)
+            .unwrap();
+    });
+    assert_eq!(
+        Claim::of_session(&w.conn, OTHER_ID).unwrap(),
+        vec![KEY.to_string()]
     );
 }

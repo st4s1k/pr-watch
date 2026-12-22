@@ -1183,10 +1183,7 @@ mod unread {
 
     #[test]
     fn an_overdue_review_whose_session_cannot_be_read_ends_at_twice_its_time_limit() {
-        let mut w = World::new("unread-twice-limit");
-        w.watched();
-        w.running(ID);
-        w.live(ID, Kind::Review, "working", NOW - 60);
+        let mut w = running("unread-twice-limit");
         w.ends(ID, 0);
         let limit = time_limit(&w);
         let db = w.state_dir().db();
@@ -1202,7 +1199,15 @@ mod unread {
         assert_eq!(state_at(&mut w, NOW + limit + 60), "running");
         assert_eq!(state_at(&mut w, NOW + 2 * limit - 60), "running");
         assert_eq!(unread_reports(&w).len(), 0);
+        assert_eq!(
+            Claim::of_session(&w.conn, ID).unwrap(),
+            vec![KEY.to_string()]
+        );
         assert_eq!(state_at(&mut w, NOW + 2 * limit + 60), "queued");
+        assert_eq!(
+            Claim::of_session(&w.conn, ID).unwrap(),
+            Vec::<String>::new()
+        );
         assert_eq!(state_at(&mut w, NOW + 2 * limit + 120), "queued");
         TestDb::rename_table(&db, "sessions_gone", "sessions").unwrap();
 

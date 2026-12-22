@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review that was stopped or ended at its time limit lets its PR go at once
+
+- **Fixed** When a review is stopped or ends at its time limit, PR Watch now frees its PR at once, also when the review's session could not be closed or read. Before, the old session could hold the PR for up to 3 hours. In that time a new review was refused, a change request that blocks the merge could stay on the PR, and the old session could still post its verdict after your Stop.
+
 ### A PR built on another keeps its private review when you rebase it onto the base PR's new commit
 
 - **Fixed** When a base PR is amended or squash-merged and you rebase your PR on it by hand, your PR keeps its private review if none of its own patches changed. Before, PR Watch reviewed the same code again in full.

@@ -119,8 +119,12 @@ impl<'a> Hung<'a> {
     fn end_unread(&self, ctx: &mut Ctx, key: &str, why: &Failure) -> Result<(), Failure> {
         let key_s = key.to_string();
         let cause = StopCause::TimeLimitFinal;
-        let retried = DirectCtx::on(ctx)
-            .write(move |ctx| Self::stop_pass(ctx, &key_s, PassEvent::Hung, Who::App, cause))??;
+        let retried = DirectCtx::on(ctx).write(move |ctx| {
+            let id = ReviewPass::of(&key_s).session(ctx)?.unwrap_or_default();
+            let retried = Self::stop_pass(ctx, &key_s, PassEvent::Hung, Who::App, cause)?;
+            Claim::release(ctx.conn, &key_s, &id)?;
+            Ok::<_, Failure>(retried)
+        })??;
         Self::after_end(ctx, key, retried, true)?;
         self.report_unread(key, "its review ended", why);
         Ok(())
@@ -217,7 +221,9 @@ impl<'a> Hung<'a> {
             }
             let id = pass.session(ctx)?.unwrap_or_default();
             let session = Self::read_session(ctx, &id)?.filter(|session| session.state != "ended");
-            Ok::<_, Failure>((Self::stop_pass(ctx, &key_s, event, who, cause)?, session))
+            let retried = Self::stop_pass(ctx, &key_s, event, who, cause)?;
+            Claim::release(ctx.conn, &key_s, &id)?;
+            Ok::<_, Failure>((retried, session))
         })??;
         if let Some(session) = session {
             self.close_session_in(lane, &session)?;

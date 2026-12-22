@@ -6,6 +6,7 @@ use prw_store::keep;
 use prw_store::pass::PassEvent;
 use prw_store::registry::Registry;
 use prw_store::store;
+use prw_store::testhelp::TestDb;
 use prw_types::statedir::StateDir;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -103,6 +104,13 @@ impl World {
         self
     }
 
+    fn claim_broken(self) -> Self {
+        keep::Keep::on(&self.conn)
+            .note_put("review-claim", KEY, "{")
+            .unwrap();
+        self
+    }
+
     fn locked(mut self, id: &str) -> Self {
         Lock {
             id: id.into(),
@@ -164,6 +172,18 @@ impl World {
         self.host
             .expect_dismiss()
             .withf(|_, _, id, _| id == "9001")
+            .returning(|_, _, _, _| Wrote::Done(String::new()));
+    }
+
+    fn lock_comes_off_once(&mut self) {
+        self.host
+            .expect_edit_review()
+            .times(1)
+            .returning(|_, _, _, _| Wrote::Done("9001".into()));
+        self.host
+            .expect_dismiss()
+            .withf(|_, _, id, _| id == "9001")
+            .times(1)
             .returning(|_, _, _, _| Wrote::Done(String::new()));
     }
 
@@ -639,70 +659,85 @@ fn a_release_github_refuses_still_frees_the_claim_and_says_why() {
 #[test]
 fn a_sweep_takes_off_a_lock_whose_claim_is_gone_once() {
     let mut w = World::new().locked("9001");
-    w.facts("ann");
-    w.read(vec![lock_review()]);
-    std::fs::write(
-        StateDir::new(&w.dir).config(),
-        r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
-    )
-    .unwrap();
-    w.host.expect_review_off().returning(|_, _, _| false);
-    w.host
-        .expect_edit_review()
-        .times(1)
-        .returning(|_, _, _, _| Wrote::Done("9001".into()));
-    w.host
-        .expect_dismiss()
-        .withf(|_, _, id, _| id == "9001")
-        .times(1)
-        .returning(|_, _, _, _| Wrote::Done(String::new()));
-    assert!(w.run(|words, ctx| words.sweep(ctx) == 1));
+    w.swept_lock();
+    w.lock_comes_off_once();
+    assert_eq!(w.sweep(), 1);
     assert!(Lock::get(&w.conn, KEY).unwrap().is_none());
 }
 
 #[test]
-fn a_sweep_keeps_a_lock_whose_claim_cannot_be_read() {
-    let mut w = World::new().locked("9001");
+fn a_sweep_takes_off_a_lock_whose_claim_makes_no_sense_once() {
+    let mut w = World::new().locked("9001").claim_broken();
     w.swept_lock();
-    keep::Keep::on(&w.conn)
-        .note_put("review-claim", KEY, "{")
-        .unwrap();
-    w.host.expect_edit_review().times(0);
-    w.host.expect_dismiss().times(0);
+    w.lock_comes_off_once();
+    let (off, said) = log::captured(|| w.sweep());
+    assert_eq!(off, 1);
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_none());
+    assert_eq!(broken_claims(&said), 1, "{said:?}");
+    assert_eq!(w.sweep(), 0);
+}
+
+#[test]
+fn a_claim_that_makes_no_sense_is_logged_once_while_the_approval_stays_due() {
+    let mut w = World::new().locked("9001").claim_broken();
+    w.watched();
+    w.facts("ann");
+    w.read(dropped());
+    w.lock_lands_off();
+    w.approves(vec![Wrote::Unreached(Why("offline".into())); 3]);
+    let ((), said) = log::captured(|| {
+        for _ in 0..3 {
+            w.sweep();
+        }
+    });
+    assert!(w.due());
+    assert_eq!(broken_claims(&said), 1, "{said:?}");
+}
+
+#[test]
+fn a_sweep_keeps_a_lock_whose_claim_cannot_be_read_until_the_claim_is_truly_gone() {
+    let mut w = World::new().claimed().locked("9001");
+    w.swept_lock();
+    w.lock_comes_off_once();
+    TestDb::hide_note(&w.conn, "review-claim", KEY).unwrap();
     let (off, said) = log::captured(|| w.sweep());
     assert_eq!(off, 0);
     assert!(Lock::get(&w.conn, KEY).unwrap().is_some());
-    assert!(
-        said.iter().any(|line| line.starts_with(KEY)
-            && line.contains("lock kept")
-            && line.contains("review-claim")),
-        "{said:?}"
-    );
+    let kept = said
+        .iter()
+        .filter(|line| line.starts_with(KEY) && line.contains("lock kept"))
+        .count();
+    assert_eq!(kept, 1, "{said:?}");
+    TestDb::show_note(&w.conn, "review-claim", KEY).unwrap();
+    assert!(Claim::release(&mut w.conn, KEY, "s1").unwrap());
+    assert_eq!(w.sweep(), 1);
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_none());
 }
 
 #[test]
-fn a_kept_lock_comes_off_at_the_next_round_once_its_claim_is_truly_gone() {
-    let mut w = World::new().locked("9001");
-    w.swept_lock();
-    keep::Keep::on(&w.conn)
-        .note_put("review-claim", KEY, "{")
-        .unwrap();
+fn start_pass_claims_a_pr_whose_claim_makes_no_sense() {
+    let mut w = World::new().claim_broken();
+    w.facts("ann");
     w.host
-        .expect_edit_review()
+        .expect_review()
         .times(1)
-        .returning(|_, _, _, _| Wrote::Done("9001".into()));
-    w.host
-        .expect_dismiss()
-        .withf(|_, _, id, _| id == "9001")
-        .times(1)
-        .returning(|_, _, _, _| Wrote::Done(String::new()));
-    assert_eq!(w.sweep(), 0);
-    assert!(Lock::get(&w.conn, KEY).unwrap().is_some());
-    keep::Keep::on(&w.conn)
-        .note_del("review-claim", KEY)
+        .returning(|_, _, _, _, _, _| Wrote::Done("9001".into()));
+    w.host.expect_fold_old_reviews().returning(|_, _, _| Ok(()));
+    let said = w
+        .run(|words, ctx| words.start_pass(ctx, &repo(), &pr(), "s2", false))
         .unwrap();
-    assert_eq!(w.sweep(), 1);
-    assert!(Lock::get(&w.conn, KEY).unwrap().is_none());
+    assert!(said.contains("lock: 9001"), "{said}");
+    let held = Claim::held(&w.conn, KEY, NOW).unwrap();
+    assert_eq!(held.map(|claim| claim.session), Some("s2".to_string()));
+}
+
+#[test]
+fn a_release_and_a_rebind_pass_over_a_claim_that_makes_no_sense() {
+    let mut w = World::new().claim_broken();
+    w.run(|words, ctx| words.release(ctx, &repo(), &pr(), "s1"))
+        .unwrap();
+    SessionWords::rebind_start(&mut w.conn, KEY, "s1", "s2").unwrap();
+    assert!(Claim::held(&w.conn, KEY, NOW).unwrap().is_none());
 }
 
 #[test]
@@ -712,9 +747,9 @@ fn a_sweep_keeps_a_lock_whose_retry_cannot_be_read() {
     w.host.expect_edit_review().times(0);
     w.host.expect_dismiss().times(0);
     let db = StateDir::new(&w.dir).db();
-    prw_store::testhelp::TestDb::rename_table(&db, "states", "states_gone").unwrap();
+    TestDb::rename_table(&db, "states", "states_gone").unwrap();
     let (off, said) = log::captured(|| w.sweep());
-    prw_store::testhelp::TestDb::rename_table(&db, "states_gone", "states").unwrap();
+    TestDb::rename_table(&db, "states_gone", "states").unwrap();
     assert_eq!(off, 0);
     assert!(Lock::get(&w.conn, KEY).unwrap().is_some());
     assert!(
@@ -1003,6 +1038,14 @@ fn start_pass_claims_same_head_when_out_of_date() {
         .run(|words, ctx| words.start_pass(ctx, &repo(), &pr(), "s1", false))
         .unwrap();
     assert!(said.contains("lock: 9001"), "{said}");
+}
+
+fn broken_claims(said: &[String]) -> usize {
+    said.iter()
+        .filter(|line| {
+            line.starts_with("orders#301: its review claim is not readable and counts as none: ")
+        })
+        .count()
 }
 
 fn lock_review() -> HostReview {

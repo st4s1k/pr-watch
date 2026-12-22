@@ -704,6 +704,7 @@ impl<'a> SessionWords<'a> {
                 {
                     Ok(_) => {
                         Self::lock_recovered(state_dir, &key);
+                        Claim::drop_broken(ctx.conn, &key).or_log("drop broken review claim");
                         tried.push(key);
                         off += 1;
                     }

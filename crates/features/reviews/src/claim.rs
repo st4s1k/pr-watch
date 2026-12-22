@@ -1,4 +1,5 @@
 use prw_core::githost::GitHost;
+use prw_core::log;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::failure::{refused, Failure};
@@ -50,8 +51,21 @@ impl Claim {
         }
     }
 
+    fn kept(conn: &Db, key: &str) -> Result<Option<Claim>, Failure> {
+        let text = keep::Keep::on(conn).note_get(CLAIM, key)?;
+        Ok(text.and_then(|text| {
+            serde_json::from_str(&text)
+                .inspect_err(|why| {
+                    log::action(&format!(
+                        "{key}: its review claim is not readable and counts as none: {why}"
+                    ));
+                })
+                .ok()
+        }))
+    }
+
     pub fn held(conn: &Db, key: &str, now: i64) -> Result<Option<Claim>, Failure> {
-        let Some(claim) = Note::read::<Claim>(conn, CLAIM, key)? else {
+        let Some(claim) = Self::kept(conn, key)? else {
             return Ok(None);
         };
         let paused = ReviewPass::of(key).state_in(conn)?.as_deref() == Some("paused");
@@ -59,7 +73,7 @@ impl Claim {
     }
 
     pub fn refresh(conn: &mut Db, key: &str, now: i64) -> Result<(), Failure> {
-        if let Some(mut claim) = Note::read::<Claim>(conn, CLAIM, key)? {
+        if let Some(mut claim) = Self::kept(conn, key)? {
             claim.at = now;
             Note::write(conn, CLAIM, key, &claim)?;
         }
@@ -85,7 +99,7 @@ impl Claim {
     }
 
     pub fn ask_end(conn: &mut Db, key: &str, session: &str, ask: &EndAsk) -> Result<(), Failure> {
-        let mut claim = Note::read::<Claim>(conn, CLAIM, key)?
+        let mut claim = Self::kept(conn, key)?
             .filter(|claim| claim.session == session)
             .ok_or_else(|| refused(format!("session {session} holds no claim on {key}")))?;
         claim.end = Some(ask.clone());
@@ -93,16 +107,23 @@ impl Claim {
     }
 
     pub fn release(conn: &mut Db, key: &str, session: &str) -> Result<bool, Failure> {
-        let mine =
-            Note::read::<Claim>(conn, CLAIM, key)?.is_some_and(|claim| claim.session == session);
+        let mine = Self::kept(conn, key)?.is_some_and(|claim| claim.session == session);
         if mine {
             keep::Keep::on(conn).note_del(CLAIM, key)?;
         }
         Ok(mine)
     }
 
+    pub(crate) fn drop_broken(conn: &mut Db, key: &str) -> Result<(), Failure> {
+        let text = keep::Keep::on(conn).note_get(CLAIM, key)?;
+        if text.is_some_and(|text| serde_json::from_str::<Claim>(&text).is_err()) {
+            keep::Keep::on(conn).note_del(CLAIM, key)?;
+        }
+        Ok(())
+    }
+
     pub fn rebind(conn: &mut Db, key: &str, from: &str, to: &str) -> Result<(), Failure> {
-        if let Some(mut claim) = Note::read::<Claim>(conn, CLAIM, key)? {
+        if let Some(mut claim) = Self::kept(conn, key)? {
             if claim.session == from {
                 claim.session = to.into();
                 Note::write(conn, CLAIM, key, &claim)?;
@@ -195,7 +216,7 @@ impl Triage {
             writes.delete_comment(repo, &old.id)
         };
         if let Err(why) = wrote.landed() {
-            prw_core::log::action(&format!("{pr}: the earlier triage {} stays: {why}", old.id));
+            log::action(&format!("{pr}: the earlier triage {} stays: {why}", old.id));
         }
     }
 

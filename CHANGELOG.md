@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A damaged review claim no longer blocks its PR for ever
+
+- **Fixed** When PR Watch's own note of who reviews a PR is damaged, it now counts as no claim. The review's lock comes off the PR at the next check, and a new review can start. Before, the lock held the merge and no review of that PR could start again. When the note cannot be read for a moment, the lock stays as before.
+
 ### A picture added to a ticket's description in Jira shows in the open ticket
 
 - **Fixed** When someone adds a picture to a ticket's description in Jira, the ticket you have open now shows it after the next check. Before, a line in its place said that Jira has no such file, until you opened another ticket and came back.

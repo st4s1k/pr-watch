@@ -8,6 +8,7 @@ use std::time::Duration;
 use crate::notifier::{Notifier, Posted};
 use prw_action::action::{Action, Word};
 use prw_action::wire::{finish, Args};
+use prw_adapters::session::launch::Launch;
 use prw_backend::AppRuntime;
 use prw_cli::adapters::Adapters;
 use prw_cli::front::Front;
@@ -192,6 +193,15 @@ impl Runner {
         Ok(String::new())
     }
 
+    fn sweep_session_leftovers(state_dir: &StateDir) {
+        let launch = Launch::new(state_dir);
+        launch.sweep_launchd_files();
+        let copies = launch.sweep_host_copies();
+        if copies > 0 {
+            log::action(&format!("old session host copies deleted: {copies}"));
+        }
+    }
+
     fn install_panic_hook(state_dir: StateDir) {
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
@@ -258,7 +268,7 @@ impl Runner {
         prw_core::log::save_failed_to(prw_errors::Report::save_failed);
         Logs::new(state_dir).init();
         prw_adapters::keychain::Keychain::in_dir(state_dir).on_start();
-        prw_adapters::session::launch::Launch::new(state_dir).sweep_launchd_files();
+        Self::sweep_session_leftovers(state_dir);
         prw_errors::Report::release_from(Adapters::running_version);
         prw_core::started::Started::keep(Adapters::running_version);
         Self::install_panic_hook(state_dir.clone());

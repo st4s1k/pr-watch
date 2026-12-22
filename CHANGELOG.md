@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### On Windows PR Watch takes away the session program copies of older releases
+
+- **Fixed** On Windows, PR Watch now takes away the session program copies of older releases when it starts, instead of keeping one for every update. A copy that a session still runs from stays until a later start.
+
 ### Undo on a learned rule takes back that change only, and keeps the rules saved after it
 
 - **Fixed** Undo on a **Learned rules** row in Activity now takes back only the change on that row. Before, it also removed every rule that PR Watch or you had saved since. Undo changes nothing when a later change rewrote the same rule, or removed a rule that this row had reworded. It then asks you to undo that later change first.

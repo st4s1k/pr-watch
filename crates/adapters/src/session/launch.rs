@@ -1,6 +1,7 @@
 use prw_types::sessionid::SessionId;
 use prw_types::statedir::StateDir;
 use std::collections::BTreeMap;
+use std::fs::{DirEntry, Metadata};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
@@ -66,6 +67,14 @@ impl<'a> Launch<'a> {
         self.launchctl.as_ref().map_or(0, |launchctl| {
             Launchd::new(&**launchctl, self.folder()).sweep(READY * 2)
         })
+    }
+
+    pub fn sweep_host_copies(&self) -> usize {
+        if !cfg!(windows) {
+            return 0;
+        }
+        self.host_beside()
+            .map_or(0, |beside| Self::sweep_copies(&self.copies(), &beside))
     }
 
     fn folder(&self) -> PathBuf {
@@ -269,7 +278,11 @@ fn detach(command: &mut Command) {
 }
 
 impl Launch<'_> {
-    fn host_exe(&self) -> Result<PathBuf, StartError> {
+    fn copies(&self) -> PathBuf {
+        self.state.join("hosts")
+    }
+
+    fn host_beside(&self) -> Result<PathBuf, StartError> {
         let name = host_exe_name();
         let beside = match &self.host {
             Some(path) => path.clone(),
@@ -283,10 +296,52 @@ impl Launch<'_> {
         if !beside.is_file() {
             return Err(StartError::HostMissing(name));
         }
+        Ok(beside)
+    }
+
+    fn host_exe(&self) -> Result<PathBuf, StartError> {
+        let beside = self.host_beside()?;
         if !cfg!(windows) {
             return Ok(beside);
         }
-        Self::host_copy(&self.state.join("hosts"), &beside)
+        Self::host_copy(&self.copies(), &beside)
+    }
+
+    fn copy_folder_name(source: &Metadata) -> String {
+        let made = source
+            .modified()
+            .ok()
+            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+            .map_or(0, |since| since.as_nanos());
+        format!("{}-{}-{made}", env!("CARGO_PKG_VERSION"), source.len())
+    }
+
+    fn sweep_copies(folder: &Path, source: &Path) -> usize {
+        let Ok(found) = std::fs::metadata(source) else {
+            return 0;
+        };
+        let own = folder.join(Self::copy_folder_name(&found));
+        for path in Self::inside(&own).map(|entry| entry.path()) {
+            if path.extension().is_some_and(|ext| ext == "part") {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+        Self::inside(folder)
+            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+            .map(|entry| entry.path())
+            .filter(|path| *path != own && Self::delete_copy(path).is_ok())
+            .count()
+    }
+
+    fn inside(folder: &Path) -> impl Iterator<Item = DirEntry> {
+        std::fs::read_dir(folder).into_iter().flatten().flatten()
+    }
+
+    fn delete_copy(folder: &Path) -> std::io::Result<()> {
+        for entry in std::fs::read_dir(folder)? {
+            std::fs::remove_file(entry?.path())?;
+        }
+        std::fs::remove_dir(folder)
     }
 
     fn host_copy(folder: &Path, source: &Path) -> Result<PathBuf, StartError> {
@@ -294,16 +349,7 @@ impl Launch<'_> {
             step: "the host program is not read",
             why,
         })?;
-        let made = found
-            .modified()
-            .ok()
-            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-            .map_or(0, |since| since.as_nanos());
-        let own = folder.join(format!(
-            "{}-{}-{made}",
-            env!("CARGO_PKG_VERSION"),
-            found.len()
-        ));
+        let own = folder.join(Self::copy_folder_name(&found));
         std::fs::create_dir_all(&own).map_err(|why| StartError::Io {
             step: "the host copy folder is not made",
             why,

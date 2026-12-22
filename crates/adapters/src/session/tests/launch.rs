@@ -185,6 +185,149 @@ mod host_copy {
         assert!(said.contains(&copy.display().to_string()), "{said}");
         assert_eq!(beside(&copy), Vec::<String>::new());
     }
+
+    fn folders(hosts: &Path) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(hosts)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    fn old_folder(hosts: &Path, name: &str) -> PathBuf {
+        let folder = hosts.join(name);
+        fs::create_dir_all(&folder).unwrap();
+        let program = folder.join(host_exe_name());
+        fs::write(&program, b"an old host program").unwrap();
+        program
+    }
+
+    #[test]
+    fn a_sweep_leaves_only_the_copy_of_the_host_as_it_is_now() {
+        let (hosts, source) = world("sweep-old");
+        fs::write(&source, b"a build of another length").unwrap();
+        Launch::host_copy(&hosts, &source).unwrap();
+        fs::write(&source, WHOLE).unwrap();
+        touch(&source, at(2_000_000));
+        Launch::host_copy(&hosts, &source).unwrap();
+        touch(&source, at(3_000_000));
+        let now = Launch::host_copy(&hosts, &source).unwrap();
+        old_folder(&hosts, "0.1.0");
+        println!("before: {:#?}", folders(&hosts));
+        assert_eq!(folders(&hosts).len(), 4);
+
+        let gone = Launch::sweep_copies(&hosts, &source);
+
+        println!("after: {:#?}", folders(&hosts));
+        assert_eq!(gone, 3);
+        assert_eq!(folders(&hosts).len(), 1);
+        assert_eq!(fs::read(&now).unwrap(), WHOLE);
+        assert_eq!(beside(&now), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_sweep_before_the_first_copy_of_an_update_takes_every_old_folder() {
+        let (hosts, source) = world("sweep-update");
+        old_folder(&hosts, "0.1.0");
+        old_folder(&hosts, "0.1.0-19-1");
+
+        assert_eq!(Launch::sweep_copies(&hosts, &source), 2);
+
+        assert_eq!(folders(&hosts), Vec::<String>::new());
+        let copy = Launch::host_copy(&hosts, &source).unwrap();
+        assert_eq!(fs::read(&copy).unwrap(), WHOLE);
+    }
+
+    #[test]
+    fn a_sweep_takes_nothing_when_the_host_is_missing() {
+        let (hosts, source) = world("sweep-missing");
+        let copy = Launch::host_copy(&hosts, &source).unwrap();
+        let old = old_folder(&hosts, "0.1.0");
+        fs::remove_file(&source).unwrap();
+
+        assert_eq!(Launch::sweep_copies(&hosts, &source), 0);
+
+        assert!(copy.is_file());
+        assert!(old.is_file());
+    }
+
+    #[test]
+    fn a_sweep_leaves_files_that_lie_beside_the_folders() {
+        let (hosts, source) = world("sweep-file");
+        old_folder(&hosts, "0.1.0");
+        fs::write(hosts.join("a-file"), b"kept").unwrap();
+
+        assert_eq!(Launch::sweep_copies(&hosts, &source), 1);
+
+        assert_eq!(folders(&hosts), ["a-file"]);
+    }
+
+    #[test]
+    fn a_sweep_takes_only_the_cut_off_copy_out_of_the_hosts_own_folder() {
+        let (hosts, source) = world("sweep-part");
+        let copy = Launch::host_copy(&hosts, &source).unwrap();
+        let part = copy.with_file_name(format!("{}.7-8.part", host_exe_name()));
+        fs::write(&part, &WHOLE[..9]).unwrap();
+
+        assert_eq!(Launch::sweep_copies(&hosts, &source), 0);
+
+        assert!(!part.exists());
+        assert_eq!(fs::read(&copy).unwrap(), WHOLE);
+    }
+
+    fn sweep_past_a_held_copy(hosts: &Path, source: &Path, held: &Path) {
+        old_folder(hosts, "0.0.9");
+        old_folder(hosts, "0.2.0");
+
+        assert_eq!(Launch::sweep_copies(hosts, source), 2);
+
+        assert_eq!(folders(hosts), ["0.1.0"]);
+        assert_eq!(fs::read(held).unwrap(), b"an old host program");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_that_cannot_be_deleted_stays_and_the_other_old_ones_go() {
+        use std::os::unix::fs::PermissionsExt;
+        let (hosts, source) = world("sweep-held");
+        let held = old_folder(&hosts, "0.1.0");
+        let folder = held.parent().unwrap();
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o555)).unwrap();
+        let runs_as_root = fs::write(folder.join("probe"), b"").is_ok();
+        if !runs_as_root {
+            sweep_past_a_held_copy(&hosts, &source, &held);
+        }
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_copy_that_cannot_be_deleted_stays_and_the_other_old_ones_go() {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        let (hosts, source) = world("sweep-held");
+        let held = old_folder(&hosts, "0.1.0");
+        let _open = fs::File::options()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(&held)
+            .unwrap();
+        sweep_past_a_held_copy(&hosts, &source, &held);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn a_start_off_windows_deletes_nothing_in_the_hosts_folder() {
+        let (hosts, source) = world("sweep-off-windows");
+        let old = old_folder(&hosts, "0.1.0");
+        let state = StateDir::new(hosts.parent().unwrap().to_path_buf());
+
+        let gone = Launch::new(&state).with_host(source).sweep_host_copies();
+
+        assert_eq!(gone, 0);
+        assert!(old.is_file());
+    }
 }
 
 #[cfg(unix)]

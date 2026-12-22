@@ -58,7 +58,8 @@ My PRs starts this mode for your own PRs so findings stay private and never post
 - **The ticket, criterion by criterion, in `acs`:** mark each `met`, `partly`, `missed` or `out of scope` with code
   location and test. Use the ticket's own `says`, `acs_from`, `acs_key` and `acs_numbered` (empty `"acs": []`,
   `"acs_from": ""` if none). Every `partly`/`missed` AC needs a code finding with that `ac`, or `self-end` refuses. On
-  rechecks, write only touched rows and omit `acs_from`/`acs_key`/`acs_numbered`. On failed fetch, omit `acs`/`acs_from`.
+  rechecks, write only touched rows and omit `acs_from`/`acs_key`/`acs_numbered`, unless self-start says the ticket
+  changed: then every row, with `acs_from`, `acs_key` and `acs_numbered`. On failed fetch, omit `acs`/`acs_from`.
 - **Settling a finding with your session:** answer its evidence with `pr-watch review settle <repo> <pr> <id>` and one of
   `agreed "<fix>"`, `"not a problem" "<why>"`, `"left as is" "<what stays open>"`, or
   `round|repeated "<review position>" "<session position>"`. Repeated position or round 3 goes to the user as "your call".

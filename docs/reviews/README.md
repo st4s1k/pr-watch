@@ -75,7 +75,7 @@ With automatic review on, PR Watch starts one background session per PR in its o
 <summary>Private review details: rechecks, text-only edits, criteria, settle rounds, and decisions</summary>
 
 - **Local only.** Private reviews on **My PRs** never claim, lock, comment on, or approve on GitHub. Findings save to your local workspace only.
-- **Rechecks.** After the first private review, pushes trigger a diff or range-diff recheck that skips settled findings. Changes to the ticket or reference repos trigger a fresh full review.
+- **Rechecks.** After the first private review, pushes trigger a diff or range-diff recheck that skips settled findings. An edited ticket or a new Jira comment triggers a recheck of every criterion and the open findings, not of the whole PR. A changed reference file triggers a short pass on that change.
 - **Text-only edits.** Editing only a PR's title or description triggers a short text pass instead of a full code review.
 - **Criteria and settles.** Reviews score every acceptance criterion (`acs`) and settle findings with your session across up to three rounds before escalating to **Your call**.
 - **Repo rules and decisions.** Reviews check saved repo rules and story decisions (`agree`, `doc lag`, or `against`). An `against` verdict asks the architect on the ticket.

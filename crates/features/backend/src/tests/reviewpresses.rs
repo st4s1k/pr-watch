@@ -8,7 +8,7 @@ use prw_pr::lane::CtxLane;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
-use prw_reviews::{Close, ReviewPass};
+use prw_reviews::{ByHand, Close, ReviewPass};
 use prw_sessions::record::Record;
 use prw_sessions::Session;
 use prw_store::keep;
@@ -119,7 +119,7 @@ fn with_review(rt: &AppRuntime, pass: Pass) {
             if matches!(pass, Pass::Running | Pass::Paused) {
                 review.queue(ctx).unwrap();
                 review.advance(ctx, PassEvent::Start, Who::App).unwrap();
-                review.started(ctx, SESSION, true).unwrap();
+                review.started(ctx, SESSION, ByHand::First).unwrap();
             }
             if matches!(pass, Pass::Paused) {
                 review.advance(ctx, PassEvent::Pause, Who::You).unwrap();

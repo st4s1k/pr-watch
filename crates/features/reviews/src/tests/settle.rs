@@ -1,5 +1,6 @@
 use super::*;
 use crate::lock::Lock;
+use crate::rules::pass::ByHand;
 use crate::runs::Runs;
 use prw_core::session::Kind;
 use prw_sessions::record::Record;
@@ -64,7 +65,7 @@ impl World {
             .advance(&mut ctx, PassEvent::Start, Who::App)
             .unwrap();
         ReviewPass::of(PR_KEY)
-            .started(&mut ctx, SESSION_ID, false)
+            .started(&mut ctx, SESSION_ID, ByHand::No)
             .unwrap();
         let sid: prw_types::SessionId = SESSION_ID.parse().unwrap();
         let record = Record {
@@ -199,7 +200,7 @@ fn a_review_pass_that_dies_twice_stops_and_shows_why() {
     let state_dir = StateDir::new(&w.dir);
     let mut ctx = w.ctx_at(&state_dir, BEGAN + 70);
     ReviewPass::of(PR_KEY)
-        .started(&mut ctx, SESSION_ID, false)
+        .started(&mut ctx, SESSION_ID, ByHand::No)
         .unwrap();
     w.conn
         .write(|tx| {
@@ -413,6 +414,7 @@ mod paused {
     use crate::pass::ReviewPass;
     use crate::queue::Entry;
     use crate::reviewrules::Rules;
+    use crate::rules::pass::ByHand;
     use crate::sessionworld::{Mocks, World, KEY, NOW, PR_UNREAD};
     use crate::short::{Kind as ShortKind, CONFLICT};
     use prw_core::config::Settings;
@@ -1296,7 +1298,7 @@ mod paused {
         w.ctx(|_, _, _, ctx| {
             let pass = ReviewPass::of(KEY);
             pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-            pass.started(ctx, ID, false).unwrap();
+            pass.started(ctx, ID, ByHand::No).unwrap();
             pass.advance(ctx, PassEvent::Pause, Who::App).unwrap();
         });
         settle(&mut w, NOW + 60);
@@ -1417,6 +1419,7 @@ mod unread {
     use crate::parts::ReviewParts;
     use crate::pass::ReviewPass;
     use crate::queue::Entry;
+    use crate::rules::pass::ByHand;
     use crate::runs::Runs;
     use crate::sessionworld::{Mocks, World, KEY, NOW, PR_UNREAD};
     use crate::stops::Stops;
@@ -1542,7 +1545,7 @@ mod unread {
             w.ctx(|_, _, _, ctx| {
                 let pass = ReviewPass::of(KEY);
                 pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-                pass.started(ctx, ID, false).unwrap();
+                pass.started(ctx, ID, ByHand::No).unwrap();
             });
             w.pr_unread(sql);
             settle(&mut w, NOW + 60);
@@ -1645,7 +1648,7 @@ mod unread {
             let pass = ReviewPass::of(OTHER);
             pass.queue(ctx).unwrap();
             pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-            pass.started(ctx, OTHER_ID, false).unwrap();
+            pass.started(ctx, OTHER_ID, ByHand::No).unwrap();
         });
         w.ends(ID, 0);
         let limit = time_limit(&w);
@@ -1756,7 +1759,7 @@ mod unread {
             let pass = ReviewPass::of(OTHER);
             pass.queue(ctx).unwrap();
             pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-            pass.started(ctx, "orders-302-review", false).unwrap();
+            pass.started(ctx, "orders-302-review", ByHand::No).unwrap();
         });
         w.ends(ID, 0);
         let now = NOW + time_limit(&w) + 60;

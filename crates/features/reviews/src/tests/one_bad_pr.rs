@@ -2,6 +2,7 @@ use super::paused::event;
 use super::unread::round_at;
 use crate::pass::ReviewPass;
 use crate::queue::Entry;
+use crate::rules::pass::ByHand;
 use crate::sessionworld::{World, KEY, NOW};
 use crate::textpass::CHANGED;
 use crate::view::CARD;
@@ -142,7 +143,7 @@ fn a_round_that_could_not_settle_the_reviews_starts_none_and_still_sees_an_edite
         let pass = ReviewPass::of(KEY);
         pass.queue(ctx).unwrap();
         pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-        pass.started(ctx, ID, false).unwrap();
+        pass.started(ctx, ID, ByHand::No).unwrap();
     });
     w.live(ID, Kind::Review, "ended", NOW - 60);
     edited_since_its_review(&w, TEAMMATES, HEAD);

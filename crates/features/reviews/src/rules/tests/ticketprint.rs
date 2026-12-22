@@ -1,11 +1,10 @@
-use prw_store::decision::Change;
 use serde_json::json;
 use std::collections::BTreeMap;
 
 use super::*;
 
 #[test]
-fn ticketprint_changes_and_mark_idempotency() {
+fn changes_names_each_edit_and_each_comment() {
     let was = BTreeMap::from([(
         "ORD-5".into(),
         json!({"text": "h1", "comments": "c1", "count": 0}),
@@ -32,30 +31,6 @@ fn ticketprint_changes_and_mark_idempotency() {
     assert_eq!(
         TicketPrintRule::changes(&was, &edited_c),
         "ORD-5 comment changed"
-    );
-
-    let dec = TicketPrintRule::mark_decision("orders#301", "ORD-5 edited", false);
-    assert_eq!(
-        dec.changes,
-        vec![
-            Change::NoteText {
-                kind: CHANGED,
-                key: "orders#301".into(),
-                value: "ORD-5 edited".into(),
-            },
-            Change::Clear {
-                kind: "privreviewed",
-                key: "orders#301".into(),
-            },
-            Change::Clear {
-                kind: "privreviewed-on",
-                key: "orders#301".into(),
-            },
-        ]
-    );
-    assert_eq!(
-        TicketPrintRule::mark_decision("orders#301", "ORD-5 edited", true).changes,
-        Vec::new()
     );
 }
 

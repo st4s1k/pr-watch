@@ -12,35 +12,20 @@ use prw_types::TicketKey;
 use serde_json::{json, Value};
 
 use crate::rules::ticketprint::{ComparedStamp, DuePr, TicketPrintRule};
+use crate::ticketmark::{TicketMark, Why};
 use crate::Error;
 
 const READ: &str = "ticket-read";
-pub const CHANGED: &str = crate::rules::ticketprint::CHANGED;
-const DECIDED_AT: &str = "ticket-decided-at";
 const STAGED: &str = "ticket-staged";
 const UPDATED: &str = "ticket-print-updated";
 const NOTHING: &str = "null";
 
-pub struct Decided {
+struct Decided {
     story: String,
     print: String,
 }
 
 impl Decided {
-    pub fn at(conn: &prw_store::store::Db, key: &str) -> Option<String> {
-        keep::Keep::on(conn)
-            .note_get(DECIDED_AT, key)
-            .ok()
-            .flatten()
-    }
-
-    fn mark(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-        if let Some(head) = PrivateHead::get(ctx.conn, key)? {
-            keep::Keep::on(ctx.conn).note_put(DECIDED_AT, key, &head)?;
-        }
-        TicketPrint::mark(ctx, key, &format!("{}'s decisions changed", self.story))
-    }
-
     fn kept(note: &Value) -> Option<Self> {
         Some(Decided {
             story: note["story"].as_str()?.into(),
@@ -53,7 +38,25 @@ impl Decided {
     }
 }
 
-type Read = (BTreeMap<String, Value>, Option<Decided>);
+struct Watched {
+    pr: DuePr,
+    reviewed: String,
+    decided: Option<Decided>,
+}
+
+impl Watched {
+    fn mark(&self, ctx: &mut Ctx, said: &str, why: Why) -> Result<(), Failure> {
+        let key = &self.pr.key;
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &TicketMark::put(key, said, why, &self.reviewed))
+        .map_err(ShellError::into_failure)?;
+        prw_core::log::action(&format!("{key}: private review out of date ({said})"));
+        Ok(())
+    }
+}
 
 pub struct TicketPrint<'a> {
     board: Option<&'a dyn TicketBoard>,
@@ -209,30 +212,12 @@ impl<'a> TicketPrint<'a> {
         } else {
             notes.note_put(READ, key, &staged)?;
         }
-        for kind in [CHANGED, DECIDED_AT, STAGED] {
-            notes.note_del(kind, key)?;
-        }
-        Ok(())
+        notes.note_del(STAGED, key)?;
+        TicketMark::forget(ctx.conn, key)
     }
 
     fn changes(read: &BTreeMap<String, Value>, now: &BTreeMap<String, Value>) -> String {
         TicketPrintRule::changes(read, now)
-    }
-
-    pub fn marked(conn: &prw_store::store::Db, key: &str) -> Option<String> {
-        keep::Keep::on(conn).note_get(CHANGED, key).ok().flatten()
-    }
-
-    fn mark(ctx: &mut Ctx, key: &str, said: &str) -> Result<(), Failure> {
-        let decision = TicketPrintRule::mark_decision(key, said, false);
-        Shell {
-            reg: ctx.reg,
-            now: ctx.now,
-        }
-        .apply_changes(ctx.conn, &decision.changes)
-        .map_err(ShellError::into_failure)?;
-        prw_core::log::action(&format!("{key}: private review out of date ({said})"));
-        Ok(())
     }
 
     fn stamp_key(pr: &str, ticket: &str) -> String {
@@ -266,39 +251,50 @@ impl<'a> TicketPrint<'a> {
             part = "ticket_print"
         )
         .entered();
-        let mut due: Vec<(String, Read)> = Vec::new();
+        let mut due: Vec<Watched> = Vec::new();
         for (key, text) in keep::Keep::on(ctx.conn).notes(READ)? {
-            let reviewed = PrivateHead::get(ctx.conn, &key)?;
-            let picture = ctx.picture(&key);
-            let current = picture.is_ok_and(|p| {
-                !p.head_str().is_empty() && reviewed.as_deref() == Some(p.head_str())
-            });
+            let Some(reviewed) = PrivateHead::get(ctx.conn, &key)? else {
+                continue;
+            };
+            let current = ctx
+                .picture(&key)
+                .is_ok_and(|p| !p.head_str().is_empty() && reviewed == p.head_str());
             let one = serde_json::from_str::<Value>(&text).ok();
             let read = one.as_ref().and_then(|one| {
                 serde_json::from_value::<BTreeMap<String, Value>>(one["keys"].clone()).ok()
             });
-            let decisions = one.as_ref().and_then(Decided::kept);
+            let decided = one.as_ref().and_then(Decided::kept);
             match read {
-                Some(read) if current && Self::marked(ctx.conn, &key).is_none() => {
-                    due.push((key, (read, decisions)));
+                Some(read) if current && !TicketMark::stands(ctx.conn, &key)? => {
+                    due.push(Watched {
+                        pr: Self::due_pr(ctx.conn, key, read)?,
+                        reviewed,
+                        decided,
+                    });
                 }
                 _ => {}
             }
         }
-        let mut by_jira: Vec<DuePr> = Vec::new();
-        for (key, (read, decisions)) in due {
-            let Some(ticket) = ctx.picture(&key).ok().and_then(|p| p.ticket) else {
-                by_jira.push(Self::due_pr(ctx.conn, key, read)?);
-                continue;
-            };
-            let story = Story::of(ctx.conn, &ticket);
-            match decisions.filter(|was| was.changed(ctx.conn, &story)) {
-                Some(was) => was.mark(ctx, &key)?,
-                None => by_jira.push(Self::due_pr(ctx.conn, key, read)?),
+        let mut by_jira: Vec<Watched> = Vec::new();
+        for one in due {
+            let ticket = ctx.picture(&one.pr.key).ok().and_then(|p| p.ticket);
+            let story = ticket.map(|ticket| Story::of(ctx.conn, &ticket));
+            let decided = one
+                .decided
+                .as_ref()
+                .filter(|was| story.is_some_and(|now| was.changed(ctx.conn, &now)));
+            match decided {
+                Some(was) => {
+                    let said = format!("{}'s decisions changed", was.story);
+                    one.mark(ctx, &said, Why::Decided)?;
+                }
+                None => by_jira.push(one),
             }
         }
-        let to_read =
-            TicketPrintRule::tickets_to_read(&by_jira, self.updated.and_then(RoundUpdated::get));
+        let to_read = TicketPrintRule::tickets_to_read(
+            by_jira.iter().map(|one| &one.pr),
+            self.updated.and_then(RoundUpdated::get),
+        );
         if to_read.tickets.is_empty() {
             return Ok(());
         }
@@ -309,10 +305,10 @@ impl<'a> TicketPrint<'a> {
         let Ok(now) = Self::prints(board, &tickets, &OwnComments::of(ctx.conn, &me)) else {
             return Ok(());
         };
-        for pr in by_jira {
-            let said = Self::changes(&pr.read, &now);
+        for one in &by_jira {
+            let said = Self::changes(&one.pr.read, &now);
             if !said.is_empty() {
-                Self::mark(ctx, &pr.key, &said)?;
+                one.mark(ctx, &said, Why::Edited)?;
             }
         }
         for ComparedStamp { pr, ticket, stamp } in to_read.stamps {

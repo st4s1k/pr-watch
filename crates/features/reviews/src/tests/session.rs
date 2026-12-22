@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::*;
 use crate::holds::{Hold, Reason};
+use crate::rules::pass::ByHand;
 use crate::sessionworld::{repo_on_github as repo, Mocks};
 
 static RUN: AtomicU32 = AtomicU32::new(0);
@@ -86,7 +87,7 @@ impl World {
             let pass = ReviewPass::of(KEY);
             pass.queue(ctx).unwrap();
             pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-            pass.started(ctx, "s1", false).unwrap();
+            pass.started(ctx, "s1", ByHand::No).unwrap();
             pass.advance(ctx, PassEvent::Pause, Who::You).unwrap();
         });
     }
@@ -1464,7 +1465,7 @@ fn started_without_head_still_persists_mark_clears_resume_and_updates_by_hand() 
         keep::Keep::on(ctx.conn)
             .note_put(crate::rules::pass::BY_HAND, KEY, "1")
             .unwrap();
-        pass.started(ctx, "s1", false).unwrap();
+        pass.started(ctx, "s1", ByHand::No).unwrap();
     });
     let kept = keep::Keep::on(&w.conn);
     assert_eq!(
@@ -1491,7 +1492,9 @@ fn started_without_head_still_persists_mark_clears_resume_and_updates_by_hand() 
     assert_eq!(mark.head, None);
 
     w.run(|_, ctx| {
-        ReviewPass::of(KEY).started(ctx, "s1", true).unwrap();
+        ReviewPass::of(KEY)
+            .started(ctx, "s1", ByHand::First)
+            .unwrap();
     });
     assert_eq!(
         keep::Keep::on(&w.conn)

@@ -47,7 +47,7 @@ fn with_words(mine: bool, times: &[i64]) -> Picture {
 fn start_late(w: &mut World) {
     w.ctx(|_, _, _, ctx| {
         ctx.now = STARTED;
-        ReviewPass::of(KEY).started(ctx, "s1", false).unwrap();
+        ReviewPass::of(KEY).started(ctx, "s1", ByHand::No).unwrap();
     });
 }
 
@@ -83,7 +83,7 @@ fn a_picture_read_after_the_start_marks_the_start() {
     w.picture(&with_words(false, &[]));
     w.ctx(|_, _, _, ctx| {
         ctx.now = NOW - 3;
-        ReviewPass::of(KEY).started(ctx, "s1", false).unwrap();
+        ReviewPass::of(KEY).started(ctx, "s1", ByHand::No).unwrap();
     });
     assert_eq!(mark_at(&w), clock::stamp(NOW - 3));
 }

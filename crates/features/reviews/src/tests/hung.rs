@@ -1,4 +1,5 @@
 use super::*;
+use crate::rules::pass::ByHand;
 use crate::runs::Runs;
 use crate::sessionworld::{World, KEY, NOW, PR_UNREAD};
 use prw_core::session::Kind as SessionKind;
@@ -76,7 +77,7 @@ fn starts_again(w: &mut World, session: &str) {
     w.ctx(|_, _, _, ctx| {
         let pass = ReviewPass::of(KEY);
         pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-        pass.started(ctx, ID, false).unwrap();
+        pass.started(ctx, ID, ByHand::No).unwrap();
     });
     w.conn
         .write(|tx| {
@@ -188,7 +189,7 @@ fn any_stop_but_yours_is_tried_once() {
         );
         let pass = ReviewPass::of(KEY);
         pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-        pass.started(ctx, ID, false).unwrap();
+        pass.started(ctx, ID, ByHand::No).unwrap();
         Runs::begin(ctx, KEY, ID, 1).unwrap();
         Runs::moved(ctx, KEY, 6).unwrap();
     });
@@ -344,7 +345,7 @@ fn a_pr_stopped_twice_waits() {
         let pass = ReviewPass::of(KEY);
         pass.queue(ctx).unwrap();
         pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-        pass.started(ctx, ID, false).unwrap();
+        pass.started(ctx, ID, ByHand::No).unwrap();
     });
     w.live(ID, SessionKind::Review, "working", NOW - 60);
     w.gone_on_end();
@@ -355,7 +356,7 @@ fn a_pr_stopped_twice_waits() {
             .unwrap();
         let pass = ReviewPass::of(KEY);
         pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-        pass.started(ctx, ID, false).unwrap();
+        pass.started(ctx, ID, ByHand::No).unwrap();
     });
     w.conn
         .write(|tx| tx.exec("UPDATE sessions SET state = 'working' WHERE id = ?1", [ID]))
@@ -440,7 +441,7 @@ fn retry_preserves_news_and_by_hand_for_same_head_pass() {
     };
     w.ctx(|_, _, _, ctx| {
         let pass = ReviewPass::of(KEY);
-        pass.started(ctx, ID, true).unwrap();
+        pass.started(ctx, ID, ByHand::First).unwrap();
         pass.news_put(ctx, &since).unwrap();
     });
     w.gone_on_end();

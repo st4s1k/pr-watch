@@ -5,14 +5,42 @@ use prw_store::decision::{Change, Decision};
 use prw_types::{clock, CommitSha};
 
 pub const BY_HAND: &str = "pass-asked";
+const FIRST: &str = "1";
+const WHOLE: &str = "whole";
 pub const READ_NOTE: &str = "pass-head";
 pub const RESUME_NOTE: &str = "pass-resume";
 pub const NEWS_NOTE: &str = "pass-news";
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ByHand {
+    #[default]
+    No,
+    First,
+    Whole,
+}
+
+impl ByHand {
+    pub fn of_note(note: Option<&str>) -> Self {
+        match note {
+            None => Self::No,
+            Some(WHOLE) => Self::Whole,
+            Some(_) => Self::First,
+        }
+    }
+
+    pub fn note(self) -> Option<&'static str> {
+        match self {
+            Self::No => None,
+            Self::First => Some(FIRST),
+            Self::Whole => Some(WHOLE),
+        }
+    }
+}
+
 pub struct PassStartSnap {
     pub session_id: String,
     pub resolved_ids: Vec<String>,
-    pub by_hand: bool,
+    pub by_hand: ByHand,
     pub known_at: i64,
 }
 
@@ -28,17 +56,16 @@ impl PassRule {
             others: true,
             read: Vec::new(),
         };
-        let by_hand_change = if snap.by_hand {
-            Change::NoteText {
+        let by_hand_change = match snap.by_hand.note() {
+            Some(note) => Change::NoteText {
                 kind: BY_HAND,
                 key: key.into(),
-                value: "1".into(),
-            }
-        } else {
-            Change::Clear {
+                value: note.into(),
+            },
+            None => Change::Clear {
                 kind: BY_HAND,
                 key: key.into(),
-            }
+            },
         };
         Decision {
             changes: vec![

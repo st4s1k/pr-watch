@@ -17,3 +17,4 @@ before keeps the ticket as it is then, with no mark. PR Watch's own sessions' co
 account, and the ids `jira-comment.py` records in `~/.config/jira/own-comments`) are not a change. Code:
 `bin/myprs/ticketchange.py`.
 Why: on 2026-10-19, the maintainer explained that ready means no open comments, no gaps, no dependencies, and no architect questions. Everything must be green and match the latest architecture, ticket, Slack, and Jira rules.
+Then (2026-12-22): the recheck keeps the head it read, also for an edit, so at the same head it checks the criteria and the findings and not the whole PR. Why: the code gave a full review of a PR whose code had not changed.

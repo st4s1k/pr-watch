@@ -26,7 +26,8 @@ use crate::holds::Hold;
 use crate::plan::PlanLimit;
 use crate::queue::Entry;
 use crate::rules::pass::{
-    PassRule, PassStartSnap, BY_HAND, NEWS_NOTE as NEWS, READ_NOTE as READ, RESUME_NOTE as RESUME,
+    ByHand, PassRule, PassStartSnap, BY_HAND, NEWS_NOTE as NEWS, READ_NOTE as READ,
+    RESUME_NOTE as RESUME,
 };
 use crate::runs::{Ended, How, Runs};
 use crate::start::Start;
@@ -189,7 +190,7 @@ impl<'a> ReviewPass<'a> {
         keep::Keep::on(ctx.conn).note_put(PASS_SESSION, self.key, id)
     }
 
-    pub fn started(&self, ctx: &mut Ctx, id: &str, by_hand: bool) -> Result<(), Failure> {
+    pub fn started(&self, ctx: &mut Ctx, id: &str, by_hand: ByHand) -> Result<(), Failure> {
         let key = self.key;
         let picture = ctx.picture(key)?;
         let before = keep::Keep::on(ctx.conn)
@@ -253,10 +254,13 @@ impl<'a> ReviewPass<'a> {
         keep::Keep::on(ctx.conn).note_get(READ, self.key)
     }
 
+    pub fn asked(&self, ctx: &Ctx) -> Result<ByHand, Failure> {
+        let note = keep::Keep::on(ctx.conn).note_get(BY_HAND, self.key)?;
+        Ok(ByHand::of_note(note.as_deref()))
+    }
+
     pub fn by_hand(&self, ctx: &Ctx) -> Result<bool, Failure> {
-        Ok(keep::Keep::on(ctx.conn)
-            .note_get(BY_HAND, self.key)?
-            .is_some())
+        Ok(self.asked(ctx)? != ByHand::No)
     }
 
     pub fn ended_on(&self, ctx: &mut Ctx, head: &str) -> Result<(), Failure> {

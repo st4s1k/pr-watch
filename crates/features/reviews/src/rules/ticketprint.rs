@@ -1,12 +1,8 @@
-use prw_pr::engine::PrivateHead;
-use prw_store::decision::{Change, Decision};
 use prw_types::TicketKey;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
-
-pub const CHANGED: &str = "ticket-changed";
 
 pub struct DuePr {
     pub key: String,
@@ -59,8 +55,8 @@ impl TicketPrintRule {
         said.join(", ")
     }
 
-    pub fn tickets_to_read(
-        due: &[DuePr],
+    pub fn tickets_to_read<'a>(
+        due: impl IntoIterator<Item = &'a DuePr>,
         updated: Option<&HashMap<String, String>>,
     ) -> TicketsToRead {
         let mut found = TicketsToRead::default();
@@ -81,22 +77,6 @@ impl TicketPrintRule {
             }
         }
         found
-    }
-
-    pub fn mark_decision(key: &str, said: &str, already_marked: bool) -> Decision<()> {
-        if said.is_empty() || already_marked {
-            return Decision::default();
-        }
-        let mut changes = vec![Change::NoteText {
-            kind: CHANGED,
-            key: key.into(),
-            value: said.into(),
-        }];
-        changes.extend(PrivateHead::clears(key));
-        Decision {
-            changes,
-            actions: Vec::new(),
-        }
     }
 }
 

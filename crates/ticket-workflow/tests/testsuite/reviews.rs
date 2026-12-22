@@ -2710,6 +2710,15 @@ mod reviews_out_of_date {
         let said = server.review_now(Server::pr("orders", 167), false).json();
         assert_eq!(said["ok"], true, "{said}");
         server.stop();
+        run_pass(w, head, findings, refused)
+    }
+
+    fn run_pass(
+        w: &World,
+        head: &str,
+        findings: &Value,
+        refused: Option<(&Value, &str)>,
+    ) -> String {
         let start = session(w, &["review", "self-start", "orders", "167"]);
         assert_eq!(start.code, 0, "{}", start.err);
         let file = start
@@ -2780,6 +2789,10 @@ mod reviews_out_of_date {
             again.contains("ticket: changed since the last review (ORD-5 edited)"),
             "{again}"
         );
+        assert!(
+            again.contains("pass: a full review: Review now at "),
+            "{again}"
+        );
         assert_eq!(card(&w, T5)["changedSince"], Value::Null);
         check(&w, T5);
         assert_eq!(
@@ -2789,52 +2802,39 @@ mod reviews_out_of_date {
         );
     }
 
-    #[test]
-    fn a_full_review_after_a_ticket_edit_with_earlier_findings_is_not_the_first() {
-        let w = World::new(&config("http://unused.test"));
+    fn recheck_after_a_ticket_edit(findings: &Value) -> String {
+        let w = World::new(&config_mine("http://unused.test"));
         w.s.jira_login();
         let remote = remote(&w.s);
         github(&w, &remote.head);
         let before = jira("Add the thing", 0);
-        w.s.config(&config(&before.url));
-
-        check(&w, T0);
-        let finding = json!({"file": "a.txt", "line": 1, "title": "Code point", "problem": "p", "fix": "f", "severity": "minor"});
-        let first = review_with(&w, &remote.head, T1, &json!([finding]), None);
+        w.s.config(&config_mine(&before.url));
+        let first = reviewed_by_itself(&w, &remote.head, findings);
         assert!(first.contains("the first private review"), "{first}");
 
         let after = jira("Add the thing, with a flag", 0);
-        w.s.config(&config(&after.url));
-        check(&w, T3);
-        assert_eq!(card(&w, T3)["changedSince"], "ORD-5 edited");
-
-        let again = review(&w, &remote.head, T5);
+        w.s.config(&config_mine(&after.url));
+        let again = pass_by_itself(&w, T3, &remote.head, &json!([]));
         assert!(!again.contains("the first private review"), "{again}");
-        assert!(again.contains("pass: a full review again"), "{again}");
+        assert!(again.contains("pass: a recheck at "), "{again}");
+        assert!(
+            again.contains("ticket: changed since the last review (ORD-5 edited)"),
+            "{again}"
+        );
+        again
+    }
+
+    #[test]
+    fn a_ticket_edit_with_earlier_findings_gets_a_recheck_that_lists_them() {
+        let finding = json!({"file": "a.txt", "line": 1, "title": "Code point", "problem": "p", "fix": "f", "severity": "minor"});
+        let again = recheck_after_a_ticket_edit(&json!([finding]));
         assert!(again.contains("Code point"), "{again}");
     }
 
     #[test]
-    fn a_full_review_after_a_ticket_edit_with_no_earlier_findings_is_not_the_first() {
-        let w = World::new(&config("http://unused.test"));
-        w.s.jira_login();
-        let remote = remote(&w.s);
-        github(&w, &remote.head);
-        let before = jira("Add the thing", 0);
-        w.s.config(&config(&before.url));
-
-        check(&w, T0);
-        let first = review(&w, &remote.head, T1);
-        assert!(first.contains("the first private review"), "{first}");
-
-        let after = jira("Add the thing, with a flag", 0);
-        w.s.config(&config(&after.url));
-        check(&w, T3);
-        assert_eq!(card(&w, T3)["changedSince"], "ORD-5 edited");
-
-        let again = review(&w, &remote.head, T5);
-        assert!(!again.contains("the first private review"), "{again}");
-        assert!(again.contains("pass: a full review again"), "{again}");
+    fn a_ticket_edit_with_no_earlier_findings_gets_a_recheck() {
+        let again = recheck_after_a_ticket_edit(&json!([]));
+        assert!(again.contains("earlier findings: none"), "{again}");
     }
 
     fn git_in(dir: &std::path::Path, args: &[&str]) {
@@ -3128,31 +3128,24 @@ mod reviews_out_of_date {
     .to_string()
     }
 
-    fn reviewed_by_itself(w: &World, head: &str) {
-        check(w, T0);
-        check(w, T1);
+    fn pass_by_itself(w: &World, now: &str, head: &str, findings: &Value) -> String {
+        check(w, now);
         assert!(
             wait(|| w.state_of(review_id()) == "working"),
-            "the second look starts the review: {}",
+            "the check starts the review: {}",
             w.state_of(review_id())
         );
-        let start = session(w, &["review", "self-start", "orders", "167"]);
-        assert_eq!(start.code, 0, "{}", start.err);
-        let file = start
-            .out
-            .lines()
-            .find_map(|line| line.strip_prefix("findings file: "))
-            .unwrap()
-            .to_string();
-        let text = json!({"head": head, "summary": "fine", "findings": []});
-        std::fs::write(&file, text.to_string()).unwrap();
-        let end = session(w, &["review", "self-end", "orders", "167", "--file", &file]);
-        assert_eq!(end.code, 0, "{}", end.err);
-        w.s.prw(&["send", review_id(), "quit"]);
-        assert!(common::wait(|| w.sessions().is_empty()), "the host ended");
+        run_pass(w, head, findings, None)
+    }
+
+    fn reviewed_by_itself(w: &World, head: &str, findings: &Value) -> String {
+        check(w, T0);
+        let said = pass_by_itself(w, T1, head, findings);
         check(w, T2);
-        assert_eq!(state(w), "waits_for_approval");
+        let nothing_found = findings.as_array().is_some_and(Vec::is_empty);
+        assert_eq!(state(w) == "waits_for_approval", nothing_found);
         assert!(w.sessions().is_empty(), "the head is reviewed: no pass");
+        said
     }
 
     #[test]
@@ -3160,7 +3153,7 @@ mod reviews_out_of_date {
         let w = World::new(&config_mine("http://unused.test"));
         let remote = remote(&w.s);
         github_text(&w, &remote.head, (TITLE, "Adds the thing."));
-        reviewed_by_itself(&w, &remote.head);
+        reviewed_by_itself(&w, &remote.head, &json!([]));
 
         github_text(
             &w,
@@ -3191,7 +3184,7 @@ mod reviews_out_of_date {
         github(&w, &remote.head);
         let before = jira("Add the thing", 0);
         w.s.config(&config_mine(&before.url));
-        reviewed_by_itself(&w, &remote.head);
+        reviewed_by_itself(&w, &remote.head, &json!([]));
 
         let after = jira("Add the thing, with a flag", 0);
         w.s.config(&config_mine(&after.url));
@@ -4763,8 +4756,8 @@ mod reviews_private_ticket_reads {
 
     use common::jiraworld::{base, page, start, SEARCH};
     use common::ticketworld::{
-        check, github, row, row_in, save_tickets, say, serve, setup_with_remote, sub, ticket,
-        world_of, T0,
+        check, check_with, github, row, row_in, save_tickets, say, serve, setup_with_remote, sub,
+        ticket, world_of, T0,
     };
     use common::wait;
     use serde_json::{json, Value};
@@ -4813,6 +4806,25 @@ mod reviews_private_ticket_reads {
             .review_now(common::server::Server::pr("orders", 167), false)
             .json();
         assert_eq!(said["ok"], true, "{said}");
+        run_pass(w, id, more)
+    }
+
+    fn pass_by_itself(w: &common::World, id: &str, now: &str) -> String {
+        let path = w.s.state().join("config.json");
+        let mut config: Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        config["auto_review"] = json!({"on": true, "mine": {"on": true}, "quiet_minutes": 0});
+        w.s.config(&config.to_string());
+        check_with(w, now, "rev");
+        assert!(
+            wait(|| w.state_of(id) == "working"),
+            "the check starts the review: {}",
+            w.state_of(id)
+        );
+        run_pass(w, id, &json!({}))
+    }
+
+    fn run_pass(w: &common::World, id: &str, more: &Value) -> String {
         let start = say(w, (id, "rev"), &["review", "self-start", "orders", "167"]);
         assert_eq!(start.code, 0, "{}", start.err);
         let line = |name: &str| {
@@ -5107,7 +5119,7 @@ mod reviews_private_ticket_reads {
         let now = card(&server);
         assert_eq!(now["changedSince"], "ORD-5's decisions changed", "{now}");
 
-        let said = round_of(&w, &server, sub_review_id(), &json!({}));
+        let said = pass_by_itself(&w, sub_review_id(), T2);
         assert!(said.contains("pass: a recheck at "), "{said}");
         assert!(!said.contains("the first private review"), "{said}");
         assert!(said.contains("AC 1 met A cap is refused"), "{said}");

@@ -11,7 +11,7 @@ fn started_and_finish_cleanup_and_review_over_rules() {
         PassStartSnap {
             session_id: "s1".into(),
             resolved_ids: vec!["t1".into()],
-            by_hand: true,
+            by_hand: ByHand::First,
             known_at: 1000,
         },
     )
@@ -25,7 +25,7 @@ fn started_and_finish_cleanup_and_review_over_rules() {
         &PassStartSnap {
             session_id: "s1".into(),
             resolved_ids: Vec::new(),
-            by_hand: false,
+            by_hand: ByHand::No,
             known_at: 1000,
         },
         "orders#1",
@@ -78,4 +78,12 @@ fn started_and_finish_cleanup_and_review_over_rules() {
         PassRule::review_over_word(false, "review-s1", false, 1),
         None
     );
+}
+
+#[test]
+fn how_a_pass_was_asked_reads_back_from_its_note() {
+    for by_hand in [ByHand::No, ByHand::First, ByHand::Whole] {
+        assert_eq!(ByHand::of_note(by_hand.note()), by_hand);
+    }
+    assert_eq!(ByHand::of_note(Some("1")), ByHand::First);
 }

@@ -43,6 +43,7 @@ use crate::short::Kind;
 use crate::shortclear::Clear;
 use crate::stops::Stops;
 use crate::textpass::TextPass;
+use crate::ticketmark::TicketMark;
 use crate::ticketprint::TicketPrint;
 use crate::view::View;
 
@@ -446,7 +447,7 @@ impl Act {
                 }
             };
             let waiting = !picture.reviewed() && if picture.mine { free } else { pr.is_waiting() };
-            let marked = free && Self::text_or_sources_changed(ctx, &key);
+            let marked = free && Self::text_or_sources_changed(ctx, &key)?;
             if !in_review && !waiting && !marked {
                 continue;
             }
@@ -455,22 +456,22 @@ impl Act {
         Ok(())
     }
 
-    fn text_or_sources_changed(ctx: &Ctx, key: &str) -> bool {
-        TicketPrint::marked(ctx.conn, key).is_some()
+    fn text_or_sources_changed(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
+        Ok(TicketMark::stands(ctx.conn, key)?
             || RefsChange::marked(ctx.conn, key).is_some()
-            || TextPass::marked(ctx.conn, key).is_some()
+            || TextPass::marked(ctx.conn, key).is_some())
     }
 
     pub(crate) fn out_of_date(
         ctx: &Ctx,
         key: &str,
         picture: Option<&prw_pr::picture::Picture>,
-    ) -> bool {
-        ActRule::out_of_date(
-            Self::text_or_sources_changed(ctx, key),
+    ) -> Result<bool, Failure> {
+        Ok(ActRule::out_of_date(
+            Self::text_or_sources_changed(ctx, key)?,
             picture.is_some_and(|p| p.staged.unread),
             picture.is_some_and(|p| p.talk.debate_unread),
-        )
+        ))
     }
 
     pub(crate) fn queue_if_needed(ctx: &mut Ctx, rules: &Rules, key: &str) -> Result<(), Failure> {
@@ -478,7 +479,7 @@ impl Act {
         let first_look_holds = FirstLook::holds(ctx, key)?;
         let picture = ctx.shared_picture(key)?;
         let stops_waits = Stops::waits(ctx.conn, key, picture.head_str())?;
-        let out_of_date = Self::out_of_date(ctx, key, Some(&picture));
+        let out_of_date = Self::out_of_date(ctx, key, Some(&picture))?;
         let told = picture.told();
         let news = told.names();
         let ended_head = ReviewPass::of(key).ended_head(ctx)?;

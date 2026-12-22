@@ -10,6 +10,12 @@ fn mock_board() -> MockTicketBoard {
     MockTicketBoard::new()
 }
 
+fn said(world: &World, key: &str) -> Option<String> {
+    TicketMark::of(&world.conn, key)
+        .unwrap()
+        .map(|mark| mark.said)
+}
+
 #[test]
 fn ticketprint_skips_403_keys_and_keeps_the_rest_of_the_batch() {
     let mut board = mock_board();
@@ -98,16 +104,10 @@ fn ticketprint_shell_takes_finishes_and_watches_edits_once() {
         PrivateHead::set(ctx.conn, KEY, "abc1230").unwrap();
     });
     world.ctx(|_, _, _, ctx| TicketPrint::of(Some(&board)).watch(ctx).unwrap());
-    assert_eq!(
-        TicketPrint::marked(&world.conn, KEY).as_deref(),
-        Some("ORD-5 edited")
-    );
+    assert_eq!(said(&world, KEY).as_deref(), Some("ORD-5 edited"));
     assert_eq!(PrivateHead::get(&world.conn, KEY).unwrap(), None);
     world.ctx(|_, _, _, ctx| TicketPrint::of(Some(&board)).watch(ctx).unwrap());
-    assert_eq!(
-        TicketPrint::marked(&world.conn, KEY).as_deref(),
-        Some("ORD-5 edited")
-    );
+    assert_eq!(said(&world, KEY).as_deref(), Some("ORD-5 edited"));
 }
 
 #[test]
@@ -189,8 +189,8 @@ fn ticket_print_skips_unchanged_updated_and_reads_only_moved_key() {
             .watch(ctx)
             .unwrap();
     });
-    assert_eq!(TicketPrint::marked(&world.conn, KEY), None);
-    assert_eq!(TicketPrint::marked(&world.conn, other_key), None);
+    assert_eq!(said(&world, KEY), None);
+    assert_eq!(said(&world, other_key), None);
 
     let mut board2 = MockTicketBoard::default();
     board2.expect_read_tickets().times(0);
@@ -233,11 +233,8 @@ fn ticket_print_skips_unchanged_updated_and_reads_only_moved_key() {
             .watch(ctx)
             .unwrap();
     });
-    assert_eq!(
-        TicketPrint::marked(&world.conn, KEY).as_deref(),
-        Some("ACME-12 edited")
-    );
-    assert_eq!(TicketPrint::marked(&world.conn, other_key), None);
+    assert_eq!(said(&world, KEY).as_deref(), Some("ACME-12 edited"));
+    assert_eq!(said(&world, other_key), None);
 }
 
 const TWIN: &str = "acme/orders#2";
@@ -313,7 +310,7 @@ fn check(world: &mut World, stamp: &str, summary: &'static str, reads: usize) {
 }
 
 fn marks(world: &World) -> [Option<String>; 2] {
-    [KEY, TWIN].map(|key| TicketPrint::marked(&world.conn, key))
+    [KEY, TWIN].map(|key| said(world, key))
 }
 
 #[test]
@@ -340,13 +337,10 @@ fn an_edit_compared_with_the_old_print_during_a_review_is_compared_again_with_th
 
     check(&mut world, "2026-12-19T11:00:00Z", "Edited summary", 1);
     review_ends(&mut world, KEY);
-    assert_eq!(TicketPrint::marked(&world.conn, KEY), None);
+    assert_eq!(said(&world, KEY), None);
 
     check(&mut world, "2026-12-19T11:00:00Z", "Edited summary", 1);
-    assert_eq!(
-        TicketPrint::marked(&world.conn, KEY).as_deref(),
-        Some("ACME-12 edited")
-    );
+    assert_eq!(said(&world, KEY).as_deref(), Some("ACME-12 edited"));
 }
 
 #[test]

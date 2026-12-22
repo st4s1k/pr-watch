@@ -1,5 +1,6 @@
 use super::*;
 use crate::claim::Triage;
+use crate::rules::pass::ByHand;
 use crate::sessionworld::repo_on_github as repo;
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{Facts, HostComment, HostReview, Thread, Why, Wrote};
@@ -230,7 +231,7 @@ impl World {
             let pass = ReviewPass::of(KEY);
             pass.queue(ctx).unwrap();
             pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-            pass.started(ctx, "s1", false).unwrap();
+            pass.started(ctx, "s1", ByHand::No).unwrap();
         });
         Claim::take(
             &mut self.conn,

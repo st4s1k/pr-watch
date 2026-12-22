@@ -27,7 +27,7 @@ use crate::mine::PrivateReview;
 use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
 use crate::prautoset::PrAutoSet;
-use crate::queue::Entry;
+use crate::queue::{Entry, Reads};
 use crate::reviewrules::Rules;
 use crate::reviewrules::{self, QUEUES};
 use crate::rules::press::{BusyFrontChoice, PressRule, TargetSnap};
@@ -282,6 +282,7 @@ impl<'a> Press<'a> {
             Entry {
                 at: ctx.now,
                 lines,
+                reads: Reads::Whole,
                 ..Entry::default()
             }
         };

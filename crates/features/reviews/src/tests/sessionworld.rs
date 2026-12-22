@@ -26,6 +26,7 @@ use std::sync::Arc;
 
 use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
+use crate::rules::pass::ByHand;
 
 #[derive(Default)]
 pub(crate) struct Mocks {
@@ -243,7 +244,7 @@ impl World {
         self.ctx(|_, _, _, ctx| {
             let pass = ReviewPass::of(KEY);
             pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-            pass.started(ctx, &id, false).unwrap();
+            pass.started(ctx, &id, ByHand::No).unwrap();
         });
     }
 
@@ -260,7 +261,7 @@ impl World {
             let pass = ReviewPass::of(key);
             pass.queue(ctx).unwrap();
             pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-            pass.started(ctx, id, false).unwrap();
+            pass.started(ctx, id, ByHand::No).unwrap();
         });
         self.live(id, Kind::Review, "working", NOW - 60);
         self.conn

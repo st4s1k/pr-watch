@@ -78,7 +78,7 @@ impl Stops {
             .unwrap_or_default();
         Runs::stopped(ctx, key, mine, &cause.short(step));
         if let Some(retry) = Self::retry(ctx, key, cause)? {
-            let by_hand = pass.by_hand(ctx)?;
+            let asked = pass.asked(ctx)?;
             let news = pass.news(ctx)?;
             keep::Keep::on(ctx.conn).note_put(LIMIT_STOP, key, &head)?;
             keep::Keep::on(ctx.conn).note_del(STOP_WAITS, key)?;
@@ -96,18 +96,14 @@ impl Stops {
                 pass.news_put(ctx, since)?;
             }
             let lines = picture.map_or(0, |p| p.size);
-            Entry {
+            let mut entry = Entry {
                 at: ctx.now,
                 lines,
-                asked: if by_hand {
-                    Some(Entry::next_ask(ctx.conn)?)
-                } else {
-                    None
-                },
                 retry: true,
                 ..Entry::default()
-            }
-            .put(ctx.conn, key)?;
+            };
+            entry.ask_again(ctx.conn, asked)?;
+            entry.put(ctx.conn, key)?;
             return Ok(true);
         }
         Self::clean(ctx, key, cause)?;

@@ -87,7 +87,7 @@ fn a_stop_after_a_finished_pass_still_rechecks() {
         prw_pr::engine::PassEnded::keep(ctx.conn, KEY, "aaaa001", ctx.now).unwrap();
         ReviewPass::of(KEY).stopped_on(ctx).unwrap();
         let picture = ctx.picture(KEY).unwrap();
-        let seen = Start::seen(ctx, KEY, &picture, false, false).unwrap();
+        let seen = Start::seen(ctx, KEY, &picture, ByHand::No, false).unwrap();
         assert_eq!(seen.pass(), Pass::Recheck);
     });
 }
@@ -1380,6 +1380,65 @@ mod parts {
             .start()
             .start_one(ctx, KEY, resuming)
         })
+    }
+
+    fn picked_after_a_ticket_edit(name: &str, asked: ByHand, resuming: bool) -> (Pass, bool) {
+        let mut w = World::new(name);
+        setup_launch(&mut w, true);
+        switched(&w, true);
+        let notes = prw_store::keep::Keep::on(&w.conn);
+        notes
+            .note_put("ticket-changed", KEY, "ORD-5 edited")
+            .unwrap();
+        notes.note_put("ticket-edited-at", KEY, "a000301").unwrap();
+        let mut entry = Entry {
+            at: NOW - 100,
+            ..Entry::default()
+        };
+        entry.ask_again(&mut w.conn, asked).unwrap();
+        entry.put(&mut w.conn, KEY).unwrap();
+        w.sessions
+            .expect_start()
+            .times(1)
+            .returning(|_, _, _, _| Ok(()));
+        assert!(start_one(&mut w, &Mocks::default(), resuming));
+        let session = Record::last_of_pr(&w.conn, KEY, Kind::Review)
+            .unwrap()
+            .unwrap();
+        let by_hand = w.ctx(|_, _, _, ctx| ReviewPass::of(KEY).by_hand(ctx).unwrap());
+        (session.pass, by_hand)
+    }
+
+    #[test]
+    fn an_edited_ticket_at_the_same_head_starts_as_a_recheck() {
+        assert_eq!(
+            picked_after_a_ticket_edit("edited-by-itself", ByHand::No, false),
+            (Pass::MineRecheck, false)
+        );
+    }
+
+    #[test]
+    fn review_now_after_a_ticket_edit_starts_as_a_full_review() {
+        assert_eq!(
+            picked_after_a_ticket_edit("edited-pressed", ByHand::Whole, false),
+            (Pass::MineFirst, true)
+        );
+    }
+
+    #[test]
+    fn go_first_after_a_ticket_edit_starts_as_a_recheck() {
+        assert_eq!(
+            picked_after_a_ticket_edit("edited-first", ByHand::First, false),
+            (Pass::MineRecheck, true)
+        );
+    }
+
+    #[test]
+    fn a_resumed_pass_after_a_ticket_edit_stays_a_recheck() {
+        assert_eq!(
+            picked_after_a_ticket_edit("edited-resumed", ByHand::No, true),
+            (Pass::MineRecheck, true)
+        );
     }
 
     fn assert_no_lock_and_no_claim(w: &World) {

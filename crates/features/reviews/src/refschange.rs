@@ -428,7 +428,7 @@ impl RefsChange {
                 if Self::marked(ctx.conn, &key).is_some() {
                     keep::Keep::on(ctx.conn).note_del(CHANGED, &key)?;
                     keep::Keep::on(ctx.conn).note_del(REPOS, &key)?;
-                    if crate::ticketprint::TicketPrint::marked(ctx.conn, &key).is_none() {
+                    if !crate::ticketmark::TicketMark::stands(ctx.conn, &key)? {
                         PrivateHead::set(ctx.conn, &key, &head)?;
                     }
                 }

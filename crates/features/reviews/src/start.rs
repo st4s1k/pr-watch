@@ -32,12 +32,14 @@ use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
 use crate::plan::PlanLimit;
 use crate::queue::Entry;
+use crate::readscope::ReadScope;
 use crate::refschange::RefsChange;
 use crate::reviewrules::Rules;
+use crate::rules::pass::ByHand;
 use crate::rules::start::{RoundHoldsSnap, Seen, StartRule};
 use crate::session::SessionWords;
 use crate::textpass::TextPass;
-use crate::ticketprint::{Decided, TicketPrint};
+use crate::ticketmark::TicketMark;
 use crate::time::Day;
 use crate::Error;
 
@@ -103,7 +105,7 @@ struct StartTarget<'a> {
     pass: Pass,
     short: Option<&'static crate::short::Kind>,
     resuming: bool,
-    by_hand: bool,
+    by_hand: ByHand,
     now: i64,
     began: Instant,
 }
@@ -400,7 +402,7 @@ impl<'a> Start<'a> {
         ctx: &Ctx,
         key: &str,
         picture: &Picture,
-        by_hand: bool,
+        by_hand: ByHand,
         short: bool,
     ) -> Result<Seen, Failure> {
         if short {
@@ -410,23 +412,28 @@ impl<'a> Start<'a> {
             let ended = ReviewPass::of(key)
                 .ended_head(ctx)?
                 .is_some_and(|head| !head.is_empty());
-            return Ok(Seen::Others { ended, by_hand });
+            return Ok(Seen::Others {
+                ended,
+                by_hand: by_hand != ByHand::No,
+            });
         }
-        let other = TicketPrint::marked(ctx.conn, key).is_some()
-            || RefsChange::marked(ctx.conn, key).is_some();
-        let decided = Decided::at(ctx.conn, key);
-        let since = PrivateReview::since(picture, decided.as_deref());
+        let mark = TicketMark::of(ctx.conn, key)?;
+        let other = mark.is_some() || RefsChange::marked(ctx.conn, key).is_some();
         Ok(Seen::Mine {
             text_only: TextPass::text_only(ctx.conn, key, picture.head_str(), other),
-            recheck: PrivateReview::rechecks(since, picture.head_str(), decided.is_some()),
+            recheck: ReadScope::of(picture, mark.as_ref(), by_hand).is_recheck(),
         })
+    }
+
+    fn by_hand_of(ctx: &Ctx, key: &str) -> Result<ByHand, Failure> {
+        Ok(Entry::get(ctx.conn, key)?.map_or(ByHand::No, |entry| entry.by_hand()))
     }
 
     fn next_pass(
         ctx: &Ctx,
         key: &str,
         picture: &Picture,
-        by_hand: bool,
+        by_hand: ByHand,
         short: bool,
     ) -> Result<Pass, Failure> {
         Self::seen(ctx, key, picture, by_hand, short).map(StartRule::seen_pass)
@@ -449,7 +456,8 @@ impl<'a> Start<'a> {
         let pass = lane.read(|ctx| {
             let picture = ctx.picture(&key)?;
             let short = crate::short::Kind::of(ctx.conn, &key).is_some();
-            Self::next_pass(ctx, &key, &picture, true, short)
+            let by_hand = Self::by_hand_of(ctx, &key)?;
+            Self::next_pass(ctx, &key, &picture, by_hand, short)
         })??;
         self.ready(pr.repo(), pass)
     }
@@ -482,10 +490,12 @@ impl<'a> Start<'a> {
         let (now, began, picture, by_hand, short, by_itself, pass) = lane.read(|ctx| {
             let (now, began) = (ctx.now, clock::begin());
             let picture = ctx.picture(key)?;
-            let by_hand =
-                resuming || Entry::get(ctx.conn, key)?.is_some_and(|entry| entry.asked.is_some());
+            let by_hand = match Self::by_hand_of(ctx, key)? {
+                ByHand::No if resuming => ByHand::First,
+                asked @ (ByHand::No | ByHand::First | ByHand::Whole) => asked,
+            };
             let short = crate::short::Kind::of(ctx.conn, key).map(|(kind, _)| kind);
-            let by_itself = by_hand || short.is_some() || Act::by_itself(ctx, key);
+            let by_itself = by_hand != ByHand::No || short.is_some() || Act::by_itself(ctx, key);
             let pass = Self::next_pass(ctx, key, &picture, by_hand, short.is_some())?;
             Ok::<_, Error>((now, began, picture, by_hand, short, by_itself, pass))
         })??;
@@ -497,7 +507,7 @@ impl<'a> Start<'a> {
         let gh_repo = crate::checkspass::ChecksPass::gh_repo(state_dir, repo);
         self.ready(repo, pass)?;
         let (pre_locked, pass_info) = if Self::locks_its_pr(&picture, short) {
-            match self.pre_lock_in(lane, &pr_key, pass, resuming, by_hand)? {
+            match self.pre_lock_in(lane, &pr_key, pass, resuming, by_hand != ByHand::No)? {
                 PreLock::None => (None, None),
                 PreLock::Blocked => return Ok(None),
                 PreLock::Locked {
@@ -519,7 +529,7 @@ impl<'a> Start<'a> {
                     gh_repo: &gh_repo,
                     short,
                     resuming,
-                    by_hand,
+                    by_hand: by_hand != ByHand::No,
                     pass_info: pass_info.as_deref(),
                 },
             )
@@ -783,7 +793,7 @@ impl<'a> Start<'a> {
         key: &str,
         id: &prw_types::SessionId,
         mine: bool,
-        by_hand: bool,
+        by_hand: ByHand,
         short: Option<&crate::short::Kind>,
     ) -> Result<(), Error> {
         if mine {

@@ -136,7 +136,7 @@ impl PlanLimit {
     fn stop(ctx: &mut Ctx, hung: &Hung, key: &str, reset: i64) -> Result<(), Failure> {
         let began = door::Kept::read(ctx.conn, pass::PASS, key)?.map_or(ctx.now, |kept| kept.since);
         let review = ReviewPass::of(key);
-        let by_hand = review.by_hand(ctx)?;
+        let asked = review.asked(ctx)?;
         let news = review.news(ctx)?;
         let short_pass = short::Kind::of(ctx.conn, key);
         hung.end_running(ctx, key, PassEvent::Hung, Who::App, StopCause::UsageLimit)?;
@@ -149,17 +149,13 @@ impl PlanLimit {
         if let Some(since) = &news {
             review.news_put(ctx, since)?;
         }
-        let entry = Entry {
+        let mut entry = Entry {
             at: began,
             lines: ctx.picture(key).map_or(0, |picture| picture.size),
-            asked: if by_hand {
-                Some(Entry::next_ask(ctx.conn)?)
-            } else {
-                None
-            },
             short: short_pass.is_some(),
             ..Entry::default()
         };
+        entry.ask_again(ctx.conn, asked)?;
         entry.put(ctx.conn, key)?;
         Hold::clear(ctx.conn, key)
     }

@@ -30,17 +30,21 @@ use crate::criteria::Criteria;
 use crate::findings::{Found, Read};
 use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
+use crate::readscope::ReadScope;
 use crate::refschange::RefsChange;
 use crate::runs::Runs;
 use crate::standing::Standing;
 use crate::start::Start;
 use crate::textpass::TextPass;
-use crate::ticketprint::{Decided, TicketPrint};
+use crate::ticketmark::{TicketMark, Why};
+use crate::ticketprint::TicketPrint;
 use crate::view::View;
 use crate::{criteria, runs};
 
 const CHANGED_LINE: &str = "ticket: changed since the last review ({say}): read it and its parent again first; write \"acs\" again from the new text";
 const DECIDED_LINE: &str = "decisions: changed since the last review ({say}): the ticket's text is the same; read the decisions above first";
+const EDITED_RECHECK: &str = "pass: a recheck at {at}, the head reviewed before: the code is the same, the ticket changed: check every criterion of the new text against the PR and each earlier finding; a new finding only for a criterion the PR does not meet, or for a real defect";
+const DECIDED_RECHECK: &str = "pass: a recheck at {at}, the head reviewed before: the code is the same, the story's decisions changed: check each criterion and each earlier finding against them; a new finding only where the code goes against a decision, or for a real defect";
 
 const PAIRED: &str = "--creation-factor=100";
 const READ_AT_MOST: usize = 20_000;
@@ -258,8 +262,7 @@ impl<'a> PrivateReview<'a> {
         Runs::begin(ctx, key, session, runs::PRIVATE_FIRST)?;
         Close::pass_began(ctx, key)?;
         let picture = ctx.picture(key)?;
-        let changed = TicketPrint::marked(ctx.conn, key);
-        let decided_at = Decided::at(ctx.conn, key);
+        let mark = TicketMark::of(ctx.conn, key)?;
         let refs_marked = RefsChange::marked(ctx.conn, key).is_some();
         let text_edited = TextPass::marked(ctx.conn, key).is_some();
         let refs_due = RefsChange::begin(
@@ -269,9 +272,9 @@ impl<'a> PrivateReview<'a> {
             key,
             session,
             picture.head_str(),
-            changed.is_some() || text_edited,
+            mark.is_some() || text_edited,
         )?;
-        let text_only = TextPass::begin(ctx, key, changed.is_some() || refs_marked)?;
+        let text_only = TextPass::begin(ctx, key, mark.is_some() || refs_marked)?;
         let short = text_only || refs_due.as_ref().is_some_and(|(only, _)| *only);
         let ticket = picture
             .ticket
@@ -291,7 +294,7 @@ impl<'a> PrivateReview<'a> {
     );
         let pr_key: PrKey = key.parse()?;
         if !short {
-            let since = Self::since(&picture, decided_at.as_deref());
+            let scope = ReadScope::of_running(ctx, &picture, mark.as_ref())?;
             if let Some(watched) = pr_key
                 .repo_name()
                 .and_then(|name| Settings::of(state_dir).repo(&name))
@@ -300,14 +303,13 @@ impl<'a> PrivateReview<'a> {
                     &watched,
                     &pr_key,
                     &picture,
-                    since,
-                    decided_at.is_some(),
-                    !earlier.is_empty() || changed.is_some() || refs_marked || text_edited,
+                    &scope,
+                    !earlier.is_empty() || mark.is_some() || refs_marked || text_edited,
                 ) {
                     let _ = writeln!(said, "{line}");
                 }
             }
-            let again = changed.is_some() && decided_at.is_none();
+            let again = mark.as_ref().is_some_and(|mark| mark.why == Why::Edited);
             for line in Criteria::start_lines(ctx, key, ticket, again) {
                 let _ = writeln!(said, "{line}");
             }
@@ -315,13 +317,12 @@ impl<'a> PrivateReview<'a> {
         for line in ticket_lines(ctx.conn, ticket, pr_key.repo()) {
             let _ = writeln!(said, "{line}");
         }
-        if let Some(say) = changed {
-            let line = if decided_at.is_some() {
-                DECIDED_LINE
-            } else {
-                CHANGED_LINE
+        if let Some(mark) = mark {
+            let line = match mark.why {
+                Why::Edited => CHANGED_LINE,
+                Why::Decided => DECIDED_LINE,
             };
-            said.push_str(&format!("{line}\n").replace("{say}", &say));
+            said.push_str(&format!("{line}\n").replace("{say}", &mark.said));
         }
         if let Some((true, ref line)) = refs_due {
             let _ = writeln!(said, "{line}");
@@ -415,10 +416,10 @@ impl<'a> PrivateReview<'a> {
         let mut pass = Found::keep_all(ctx, key, &job, &found, read)?;
         if read == Read::Code {
             let picture = ctx.picture(key)?;
-            let decided = Decided::at(ctx.conn, key);
-            let since = Self::since(&picture, decided.as_deref());
-            pass.recheck = Self::rechecks(since, &head, decided.is_some());
-            pass.previous = since.to_string();
+            let mark = TicketMark::of(ctx.conn, key)?;
+            let scope = ReadScope::of_running(ctx, &picture, mark.as_ref())?;
+            pass.recheck = scope.is_recheck();
+            pass.previous = scope.reviewed().unwrap_or_default().to_string();
             pass.keep(ctx.conn, key)?;
         }
         Self::note_tree(ctx, key, &found, read)?;
@@ -503,15 +504,22 @@ impl<'a> PrivateReview<'a> {
         &sha[..sha.len().min(7)]
     }
 
-    pub fn since<'p>(picture: &'p Picture, decided_at: Option<&'p str>) -> &'p str {
-        match &picture.private_head {
-            Some(head) => head.as_str(),
-            None => decided_at.unwrap_or_default(),
+    fn whole_line(head: &str, reviewed: Option<&str>, found: bool) -> String {
+        match reviewed {
+            Some(reviewed) => {
+                let last = if reviewed == head {
+                    "the head reviewed before".into()
+                } else {
+                    format!("the last review read {}", Self::short_sha(reviewed))
+                };
+                format!(
+                    "pass: a full review: Review now at {}, {last}: review the whole PR as a first review",
+                    Self::short_sha(head)
+                )
+            }
+            None if found => "pass: a full review again: the last review's head is not kept; review the whole PR and check each earlier finding listed below".into(),
+            None => "pass: a full review: the first private review of this PR".into(),
         }
-    }
-
-    pub fn rechecks(since: &str, head: &str, decided: bool) -> bool {
-        !since.is_empty() && (since != head || decided)
     }
 
     pub fn recheck_lines(
@@ -519,31 +527,24 @@ impl<'a> PrivateReview<'a> {
         repo: &Repo,
         pr: &PrKey,
         picture: &Picture,
-        since: &str,
-        decided: bool,
+        scope: &ReadScope,
         found: bool,
     ) -> Vec<String> {
         let (base, head) = (picture.base.as_str(), picture.head_str());
         let number = pr.number();
-        if !Self::rechecks(since, head, decided) {
-            let line = if !since.is_empty() {
-                format!(
-                    "pass: a full review: Review now at {}, the head reviewed before: review the whole PR as a first review",
-                    Self::short_sha(since)
-                )
-            } else if found {
-                "pass: a full review again: the last review's head is not kept; review the whole PR and check each earlier finding listed below".into()
-            } else {
-                "pass: a full review: the first private review of this PR".into()
-            };
-            return vec![line];
-        }
-        if since == head {
-            return vec![format!(
-            "pass: a recheck at {}, the head reviewed before: the code is the same, the story's decisions changed: check each criterion and each earlier finding against them; a new finding only where the code goes against a decision, or for a real defect",
-            Self::short_sha(since)
-        )];
-        }
+        let since = match scope {
+            ReadScope::Whole { reviewed } => {
+                return vec![Self::whole_line(head, reviewed.as_deref(), found)];
+            }
+            ReadScope::SameHead { reviewed, why } => {
+                let line = match why {
+                    Why::Edited => EDITED_RECHECK,
+                    Why::Decided => DECIDED_RECHECK,
+                };
+                return vec![line.replace("{at}", Self::short_sha(reviewed))];
+            }
+            ReadScope::SincePush { reviewed } => reviewed,
+        };
         let pass = format!("pass: a recheck since {}", Self::short_sha(since));
         let ahead = self
             .parts

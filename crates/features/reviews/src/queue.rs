@@ -7,6 +7,7 @@ use prw_types::settings::hours_began;
 use serde::{Deserialize, Serialize};
 
 use crate::reviewrules::Rules;
+use crate::rules::pass::ByHand;
 use crate::time::Day;
 
 const KIND: &str = "queue";
@@ -19,12 +20,20 @@ pub struct Waiting {
     pub unanswered: bool,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Reads {
+    #[default]
+    WhatIsDue,
+    Whole,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Entry {
     pub at: i64,
     pub lines: u32,
     pub asked: Option<u64>,
+    pub reads: Reads,
     pub placed: Option<u32>,
     pub retry: bool,
     pub short: bool,
@@ -86,6 +95,26 @@ impl Entry {
         self.head = picture.head_str().to_string();
         self.said = said;
         self.waiting.unanswered = picture.unanswered > 0;
+    }
+
+    pub fn by_hand(&self) -> ByHand {
+        match (self.reads, self.asked) {
+            (Reads::Whole, _) => ByHand::Whole,
+            (Reads::WhatIsDue, Some(_)) => ByHand::First,
+            (Reads::WhatIsDue, None) => ByHand::No,
+        }
+    }
+
+    pub fn ask_again(&mut self, conn: &mut Db, by_hand: ByHand) -> Result<(), Failure> {
+        self.reads = match by_hand {
+            ByHand::No | ByHand::First => Reads::WhatIsDue,
+            ByHand::Whole => Reads::Whole,
+        };
+        self.asked = match by_hand {
+            ByHand::No => None,
+            ByHand::First | ByHand::Whole => Some(Self::next_ask(conn)?),
+        };
+        Ok(())
     }
 
     pub fn may_start(&self, background: bool) -> bool {

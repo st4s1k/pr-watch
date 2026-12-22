@@ -1,4 +1,5 @@
 use super::*;
+use crate::rules::pass::ByHand;
 use crate::sessionworld::{World, KEY, NOW};
 use prw_pr::engine::PASS_SHORT;
 use prw_store::door::Call;
@@ -69,5 +70,24 @@ fn a_pass_is_tried_again_once_per_head_and_never_after_your_stop() {
         setup(&mut w);
         let again = w.ctx(|_, _, _, ctx| Stops::tries_again(ctx, KEY, cause).unwrap());
         assert_eq!(again, expected, "{name}");
+    }
+}
+
+#[test]
+fn a_pass_tried_again_waits_as_it_was_asked() {
+    for by_hand in [ByHand::No, ByHand::First, ByHand::Whole] {
+        let mut w = World::new("retry-asked");
+        w.watched();
+        w.running("orders-301-review");
+        w.ctx(|_, _, _, ctx| {
+            ReviewPass::of(KEY)
+                .started(ctx, "orders-301-review", by_hand)
+                .unwrap();
+            assert!(Stops::record(ctx, KEY, StopCause::NoAnswer).unwrap());
+        });
+        let entry = Entry::get(&w.conn, KEY).unwrap().unwrap();
+        assert!(entry.retry);
+        assert_eq!(entry.by_hand(), by_hand);
+        assert_eq!(entry.asked.is_some(), by_hand != ByHand::No);
     }
 }

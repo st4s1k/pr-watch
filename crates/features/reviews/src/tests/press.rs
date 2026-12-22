@@ -1,4 +1,5 @@
 use super::*;
+use crate::rules::pass::ByHand;
 use crate::sessionworld::{Mocks, World, KEY, NOW};
 use mockall::predicate::eq;
 use prw_settings::prauto::PrAuto;
@@ -689,7 +690,7 @@ fn resume_when_no_worker_is_free_resumes_the_same_conversation_once_a_worker_fre
         let pass = ReviewPass::of("orders#302");
         pass.queue(ctx).unwrap();
         pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-        pass.started(ctx, "orders-302-review", false).unwrap();
+        pass.started(ctx, "orders-302-review", ByHand::No).unwrap();
     });
     let other_id: prw_types::SessionId = "orders-302-review".parse().unwrap();
     let other = Record {
@@ -774,7 +775,7 @@ fn resume_when_queued_and_head_moves_starts_a_fresh_pass() {
         let pass = ReviewPass::of("orders#302");
         pass.queue(ctx).unwrap();
         pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-        pass.started(ctx, "orders-302-review", false).unwrap();
+        pass.started(ctx, "orders-302-review", ByHand::No).unwrap();
     });
     let other_id: prw_types::SessionId = "orders-302-review".parse().unwrap();
     let other = Record {
@@ -1281,4 +1282,93 @@ fn an_order_skips_a_queued_review_whose_entry_is_gone() {
         Entry::get(&w.conn, SECOND).unwrap().unwrap().placed,
         Some(1)
     );
+}
+
+const EDITED: (&str, &str) = ("ticket-edited-at", "ORD-5 edited");
+const DECIDED: (&str, &str) = ("ticket-decided-at", "ORD-5's decisions changed");
+
+fn yours_marked(name: &str, (head_note, said): (&str, &str)) -> World {
+    let mut w = World::new(name);
+    w.watched();
+    w.picture(&Picture {
+        key: KEY.into(),
+        head: "abc1230".parse().ok(),
+        mine: true,
+        ..Picture::default()
+    });
+    w.opened();
+    let notes = keep::Keep::on(&w.conn);
+    notes.note_put("ticket-changed", KEY, said).unwrap();
+    notes.note_put(head_note, KEY, "abc1230").unwrap();
+    w.sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    w
+}
+
+fn waits_in_line(w: &mut World) {
+    w.ctx(|_, _, _, ctx| ReviewPass::of(KEY).queue(ctx).unwrap());
+    Entry {
+        at: NOW - 100,
+        ..Entry::default()
+    }
+    .put(&mut w.conn, KEY)
+    .unwrap();
+}
+
+fn picked(w: &World) -> prw_sessions::options::Pass {
+    Record::last_of_pr(&w.conn, KEY, Kind::Review)
+        .unwrap()
+        .unwrap()
+        .pass
+}
+
+fn dragged_to_the_top(w: &mut World) -> Said {
+    let mocks = Mocks::default();
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        mocks
+            .reviews(state_dir, sessions, programs)
+            .press()
+            .order_in(&DirectCtx::on(ctx), &[KEY], false, Some(KEY))
+    })
+}
+
+#[test]
+fn go_first_or_a_drag_to_the_top_keeps_a_waiting_recheck_a_recheck() {
+    for (name, mark) in [("first-edited", EDITED), ("first-decided", DECIDED)] {
+        for (way, move_up) in [
+            ("press", (|w| pressed(w, "now")) as fn(&mut World) -> Said),
+            ("drag", dragged_to_the_top),
+        ] {
+            let mut w = yours_marked(name, mark);
+            waits_in_line(&mut w);
+            let said = move_up(&mut w);
+            assert!(said.ok, "{}", said.message);
+            assert_eq!(
+                picked(&w),
+                prw_sessions::options::Pass::MineRecheck,
+                "{name} {way}"
+            );
+        }
+    }
+}
+
+#[test]
+fn review_now_on_a_marked_pr_with_nothing_in_line_is_a_full_review() {
+    for (name, mark) in [("now-edited", EDITED), ("now-decided", DECIDED)] {
+        let mut w = yours_marked(name, mark);
+        let said = pressed(&mut w, "now");
+        assert!(said.ok, "{}", said.message);
+        assert_eq!(picked(&w), prw_sessions::options::Pass::MineFirst, "{name}");
+    }
+}
+
+#[test]
+fn review_now_that_waits_in_line_stays_a_full_review_after_go_first() {
+    let mut w = yours_marked("now-then-first", EDITED);
+    w.ctx(|_, _, _, ctx| Press::ask_for(ctx, KEY, 1).unwrap());
+    let said = pressed(&mut w, "now");
+    assert!(said.ok, "{}", said.message);
+    assert_eq!(picked(&w), prw_sessions::options::Pass::MineFirst);
 }

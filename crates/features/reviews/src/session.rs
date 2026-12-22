@@ -194,7 +194,7 @@ impl<'a> SessionWords<'a> {
             let news = since.is_some();
             let retry = Entry::get(ctx.conn, &key)?.is_some_and(|e| e.retry);
             let picture = ctx.picture(&key).ok();
-            let out_of_date = Act::out_of_date(ctx, &key, picture.as_ref());
+            let out_of_date = Act::out_of_date(ctx, &key, picture.as_ref())?;
             let level = Level::of_pr(ctx.conn, self.parts.state_dir, &key, facts.author.as_str());
             let existing = match Claim::held(ctx.conn, &key, ctx.now)? {
                 Some(claim) if claim.session == session && claim.head == facts.head.as_str() => {

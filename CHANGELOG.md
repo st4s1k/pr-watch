@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An edited ticket gets a recheck of its criteria, not a full review of the PR
+
+- **Changed** When only the Jira ticket changed after the private review of your PR, an edit or a new comment, the next review is a recheck. It checks every criterion of the new text and each open finding, not the whole PR again, and it uses the model and effort of the recheck row in Settings. Review now runs a full review, now also when a decision of the story changed.
+
 ### A session that waits for the AI plan's reset is no longer closed as idle when the Mac wakes after it
 
 - **Fixed** A ticket or fix session that waits for your AI plan's reset stays open when the Mac sleeps past that reset. It is told to go on once the Mac wakes. The same holds for any idle session that still has work to do. Before, PR Watch could count the sleep as idle time, close the session and leave you only Resume.

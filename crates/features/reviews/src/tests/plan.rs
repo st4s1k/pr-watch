@@ -69,6 +69,7 @@ mod handover_and_short {
     use crate::endpass::{Ask, EndPass};
     #[cfg(unix)]
     use crate::lock::Lock;
+    use crate::rules::pass::ByHand;
     #[cfg(unix)]
     use crate::session::{Beat, SessionWords};
     #[cfg(unix)]
@@ -347,7 +348,7 @@ mod handover_and_short {
     fn stop_world(
         name: &str,
         short_kind: Option<(&short::Kind, &str)>,
-        by_hand: bool,
+        by_hand: ByHand,
     ) -> (World, Mocks) {
         let mut w = World::new(name);
         w.watched();
@@ -382,7 +383,7 @@ mod handover_and_short {
     #[test]
     fn checks_short_pass_at_usage_limit_stays_short_and_keeps_at_and_asked() {
         let due = "abc1230 build,lint";
-        let (mut w, mocks) = stop_world("short-checks", Some((&short::CHECKS, due)), true);
+        let (mut w, mocks) = stop_world("short-checks", Some((&short::CHECKS, due)), ByHand::First);
         run_plan_limit(&mut w, &mocks);
 
         let (kind, kept_due) = short::Kind::of(&w.conn, KEY).expect("PASS_SHORT kept");
@@ -397,7 +398,11 @@ mod handover_and_short {
     #[test]
     fn conflict_short_pass_at_usage_limit_stays_short_and_keeps_at_and_asked() {
         let due = "abc1230";
-        let (mut w, mocks) = stop_world("short-conflict", Some((&short::CONFLICT, due)), true);
+        let (mut w, mocks) = stop_world(
+            "short-conflict",
+            Some((&short::CONFLICT, due)),
+            ByHand::First,
+        );
         run_plan_limit(&mut w, &mocks);
 
         let (kind, kept_due) = short::Kind::of(&w.conn, KEY).expect("PASS_SHORT kept");
@@ -411,7 +416,7 @@ mod handover_and_short {
 
     #[test]
     fn full_review_at_usage_limit_queues_full_without_short_flag() {
-        let (mut w, mocks) = stop_world("full-review", None, false);
+        let (mut w, mocks) = stop_world("full-review", None, ByHand::No);
         run_plan_limit(&mut w, &mocks);
 
         assert!(short::Kind::of(&w.conn, KEY).is_none());
@@ -423,6 +428,18 @@ mod handover_and_short {
         assert!(!entry.short);
         assert_eq!(entry.at, NOW);
         assert!(entry.asked.is_none());
+    }
+
+    #[test]
+    fn a_pass_stopped_by_the_limit_waits_again_as_it_was_asked() {
+        for by_hand in [ByHand::No, ByHand::First, ByHand::Whole] {
+            let (mut w, mocks) = stop_world("limit-asked", None, by_hand);
+            run_plan_limit(&mut w, &mocks);
+
+            let entry = Entry::get(&w.conn, KEY).unwrap().expect("entry written");
+            assert_eq!(entry.by_hand(), by_hand);
+            assert_eq!(entry.asked.is_some(), by_hand != ByHand::No);
+        }
     }
 
     #[cfg(unix)]
@@ -442,7 +459,7 @@ mod handover_and_short {
             let pass = ReviewPass::of(KEY);
             pass.queue(ctx).unwrap();
             pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-            pass.started(ctx, S1, false).unwrap();
+            pass.started(ctx, S1, ByHand::No).unwrap();
         });
         w.live(S1, SessionKind::Review, "working", NOW - 60);
         w.sessions.expect_screen().returning(|_| {

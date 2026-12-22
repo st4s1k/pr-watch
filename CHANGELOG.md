@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A search in a package cache also counts what it could open but not read
+
+- **Fixed** A search for text in a package cache now also counts a file or jar entry that breaks off while it is read, and a jar entry packed in a way PR Watch cannot unpack. A search of a single jar says the count too. Before, they were skipped without a word, so "no file holds" could mean "not looked at".
+
 ### On a PR with more than 100 checks, a check past the 100th that turns red shows on the card at the next look
 
 - **Fixed** On a PR with more than 100 checks, a check past the 100th that turns red now shows on the card at the next look. The same holds for the checks of `main`. Before, the card could keep its old answer until something else on the PR moved.

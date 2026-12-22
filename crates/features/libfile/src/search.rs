@@ -104,6 +104,14 @@ impl Hits {
         true
     }
 
+    fn note(&mut self, name: String, holds: &std::io::Result<bool>) {
+        match holds {
+            Ok(true) => self.names.push(name),
+            Ok(false) => {}
+            Err(_) => self.unread += 1,
+        }
+    }
+
     fn unread(&self) -> Option<String> {
         match self.unread {
             0 => None,
@@ -253,10 +261,10 @@ impl Grep<'_> {
         self.include.is_none_or(|glob| glob_matches(glob, base))
     }
 
-    fn holds(&self, source: &mut dyn Read) -> bool {
+    fn holds(&self, source: &mut dyn Read) -> std::io::Result<bool> {
         let mut bytes = Vec::new();
-        source.take(MAX_BYTES).read_to_end(&mut bytes).is_ok()
-            && bytes.windows(self.text.len()).any(|at| at == self.text)
+        source.take(MAX_BYTES).read_to_end(&mut bytes)?;
+        Ok(bytes.windows(self.text.len()).any(|at| at == self.text))
     }
 
     fn in_folder(
@@ -286,13 +294,8 @@ impl Grep<'_> {
                 && self.wanted(&name)
                 && hits.spend()
             {
-                let Ok(mut file) = File::open(item.path()) else {
-                    hits.unread += 1;
-                    continue;
-                };
-                if self.holds(&mut file) {
-                    hits.names.push(name);
-                }
+                let holds = File::open(item.path()).and_then(|mut file| self.holds(&mut file));
+                hits.note(name, &holds);
             }
         }
         Ok(())
@@ -301,22 +304,29 @@ impl Grep<'_> {
     fn in_jar(&self, jar: &Path, shown: &str, hits: &mut Hits) -> std::io::Result<()> {
         let mut archive = open(jar).map_err(|why| std::io::Error::other(why.to_string()))?;
         for at in 0..archive.len() {
+            let listed = archive
+                .by_index_data(at)
+                .and_then(|entry| Ok((entry.name()?.into_owned(), entry.is_dir())));
+            let Ok((name, is_dir)) = listed else {
+                hits.unread += 1;
+                continue;
+            };
+            if is_dir || !self.wanted(&name) {
+                continue;
+            }
             let Ok(mut entry) = archive.by_index(at) else {
+                hits.unread += 1;
                 continue;
             };
-            let Ok(name) = entry.name().map(String::from) else {
+            if !hits.spend() {
                 continue;
+            }
+            let shown = if shown.is_empty() {
+                name
+            } else {
+                format!("{shown}!{name}")
             };
-            if entry.is_dir() || !self.wanted(&name) || !hits.spend() {
-                continue;
-            }
-            if self.holds(&mut entry) {
-                hits.names.push(if shown.is_empty() {
-                    name
-                } else {
-                    format!("{shown}!{name}")
-                });
-            }
+            hits.note(shown, &self.holds(&mut entry));
         }
         Ok(())
     }

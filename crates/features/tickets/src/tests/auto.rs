@@ -490,6 +490,112 @@ mod plan_by_itself {
         let _ = std::fs::remove_dir_all(path);
     }
 
+    fn pressed(project: &str, title: &str) -> Value {
+        json!({"at": 1_000_000, "fields": {"project": project, "summary": title}, "body": ""})
+    }
+
+    fn drafted(conn: &Db, draft: &Value) {
+        conn.write(|tx| {
+            tx.exec(
+                "INSERT INTO drafts (chat, data) VALUES ('c-1', ?1)",
+                [draft.to_string()],
+            )
+        })
+        .unwrap();
+    }
+
+    fn started_beside_a_draft(
+        name: &str,
+        draft: &Value,
+        starts: usize,
+    ) -> (Vec<String>, Vec<&'static str>) {
+        let data = two_free_tickets();
+        let (path, dir, mut conn, reg) = setup(name, 2, false, &data);
+        drafted(&conn, draft);
+
+        let queued = Auto { state_dir: &dir }.queue(&conn, &TicketPrs::default(), &data);
+        let sessions = sessions_starting(starts, || Ok(()));
+        follow_starting(sessions, &dir, &reg, &mut conn, &data);
+        let started = ["PRJ-40", "PRJ-41"]
+            .into_iter()
+            .filter(|key| Ticket::of(&conn, key).kept_state().is_some())
+            .collect();
+
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+        (queued, started)
+    }
+
+    #[test]
+    fn a_ticket_of_a_create_with_no_answer_is_neither_queued_nor_planned_by_itself() {
+        let lost = json!({"mode": "create", "unanswered": [pressed("PRJ", "First one in orders")]});
+
+        let (queued, started) = started_beside_a_draft("lost-press", &lost, 1);
+
+        assert_eq!(queued, ["PRJ-41"]);
+        assert_eq!(started, ["PRJ-41"]);
+    }
+
+    #[test]
+    fn a_ticket_of_a_create_cut_off_by_a_quit_is_neither_queued_nor_planned_by_itself() {
+        let cut_off = json!({"mode": "create", "pressing": pressed("PRJ", "First one in orders")});
+
+        let (queued, started) = started_beside_a_draft("cut-off-press", &cut_off, 1);
+
+        assert_eq!(queued, ["PRJ-41"]);
+        assert_eq!(started, ["PRJ-41"]);
+    }
+
+    #[test]
+    fn a_press_of_update_or_for_another_project_holds_no_ticket_back() {
+        let title = "First one in orders";
+        for (name, draft) in [
+            (
+                "update-press",
+                json!({"mode": "edit", "key": "PRJ-7", "pressing": pressed("PRJ", title)}),
+            ),
+            (
+                "other-project-press",
+                json!({"mode": "create", "unanswered": [pressed("OPS", title)]}),
+            ),
+        ] {
+            let (queued, started) = started_beside_a_draft(name, &draft, 2);
+
+            assert_eq!(queued, ["PRJ-40", "PRJ-41"], "{name}");
+            assert_eq!(started, ["PRJ-40", "PRJ-41"], "{name}");
+        }
+    }
+
+    #[test]
+    fn nothing_starts_in_a_check_that_cannot_read_a_lost_press() {
+        let data = two_free_tickets();
+        let (path, dir, mut conn, reg) = setup("unreadable-press", 2, false, &data);
+        drafted(
+            &conn,
+            &json!({"mode": "create", "unanswered": [{"at": "noon"}]}),
+        );
+
+        let queued = Auto { state_dir: &dir }.queue(&conn, &TicketPrs::default(), &data);
+        let lines = follow_with_no_session_to_start(&dir, &reg, &mut conn, &data);
+
+        assert_eq!(queued, Vec::<String>::new());
+        let [line] = lines.as_slice() else {
+            panic!("one line, not {lines:?}");
+        };
+        assert!(
+            line.starts_with("the tickets made in a chat cannot be read: none is started in this check (the draft's lost press cannot be read: "),
+            "{line}"
+        );
+        for key in ["PRJ-40", "PRJ-41"] {
+            assert_eq!(Ticket::of(&conn, key).kept_state(), None, "{key}");
+        }
+
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
     #[test]
     fn a_subtask_made_in_a_chat_is_not_put_behind_its_sibling() {
         let subtask = |key: &str, blocked_by: Value| {

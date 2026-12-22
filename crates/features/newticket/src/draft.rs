@@ -2,7 +2,7 @@ use crate::Error;
 use prw_core::log::OrLog;
 use prw_store::chat::Chat;
 use prw_store::store::{params, Db, Tx};
-use prw_tickets::MadeInChat;
+use prw_tickets::{DraftUnread, MadeInChat};
 use prw_types::TicketKey;
 use serde_json::{json, Value};
 use std::fmt::Write as _;
@@ -74,26 +74,27 @@ impl<'a> Draft<'a> {
                 .query_opt("SELECT data FROM drafts WHERE chat = ?1", [chat], |row| {
                     row.get(0)
                 })?;
-        data.map(|data| serde_json::from_str(&data).map_err(Error::NotJson))
+        data.map(|data| serde_json::from_str(&data).map_err(DraftUnread::NotJson))
             .transpose()
+            .map_err(Error::from)
     }
 
     pub fn load(&self) -> Option<Value> {
         Self::find(self.conn, self.chat).ok().flatten()
     }
 
-    pub fn remove(&mut self) {
+    pub fn remove(&mut self) -> Result<(), Error> {
         let chat = self.chat;
         self.conn
-            .write(|tx| tx.exec("DELETE FROM drafts WHERE chat = ?1", [chat]))
-            .or_log("remove draft");
+            .write(|tx| tx.exec("DELETE FROM drafts WHERE chat = ?1", [chat]))?;
+        Ok(())
     }
 
     pub fn discard(&mut self, now: i64) -> bool {
         if self.load().is_none() {
             return false;
         }
-        self.remove();
+        self.remove().or_log("remove draft");
         Chat::add(
             self.conn,
             self.chat,

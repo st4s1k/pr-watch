@@ -13,6 +13,7 @@ use prw_jira::MadeAlready;
 use prw_sessions::lane::Lane;
 use prw_store::chat::Chat;
 use prw_store::store::Db;
+use prw_tickets::{LostPress, MadeInChat};
 use prw_types::clock::LOCK_STUCK;
 use prw_types::computer::Computer;
 use prw_types::statedir::StateDir;
@@ -21,7 +22,6 @@ use prw_types::{AccountId, TicketKey};
 use serde_json::{json, Value};
 
 use crate::draft::Draft;
-use crate::lostpress::LostPress;
 use crate::made::Made;
 use crate::plan::Plan;
 use crate::Error;
@@ -37,6 +37,16 @@ struct Shown {
 struct Assigned {
     me: Option<AccountId>,
     yours: bool,
+}
+
+struct Finished {
+    ask: Option<Value>,
+    line: i64,
+}
+
+enum NotMade {
+    Refused((u16, Value)),
+    Unanswered((u16, Value)),
 }
 
 pub(crate) struct Press<'a, L: Lane> {
@@ -204,9 +214,7 @@ impl<L: Lane> Press<'_, L> {
                 let free = !Self::held(&one["pressing"], now);
                 if free {
                     if mode == "create" {
-                        if let Some(cut_off) = LostPress::cut_off(one)? {
-                            cut_off.note(one)?;
-                        }
+                        LostPress::keep_cut_off(one)?;
                     }
                     let mut pressing = json!(LostPress::of(one, Some(now)));
                     pressing["pid"] = json!(me);
@@ -242,11 +250,14 @@ impl<L: Lane> Press<'_, L> {
         what: &'static str,
         work: impl FnOnce(&mut Db) -> Result<(), Error> + Send + 'static,
     ) {
-        self.lane
-            .write(work)
-            .map_err(|why| why.to_string())
-            .and_then(|done| done.map_err(|why| why.to_string()))
-            .or_log(what);
+        self.write(work).or_log(what);
+    }
+
+    fn write<T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&mut Db) -> Result<T, Error> + Send + 'static,
+    ) -> Result<T, Error> {
+        self.lane.write(work)?
     }
 
     fn take_own_edit(&self, key: &TicketKey) {
@@ -262,8 +273,34 @@ impl<L: Lane> Press<'_, L> {
         self.keep("release draft press", |one| one["pressing"] = Value::Null);
     }
 
-    fn finish_in(conn: &mut Db, chat: &str, shown: &Shown, now: i64) -> Option<i64> {
-        let added = Chat::add(
+    fn leave_unanswered(&self) {
+        self.keep("unanswered create note", |one| {
+            LostPress::keep_cut_off(one).or_log("unanswered create note");
+        });
+    }
+
+    fn created_in(
+        conn: &mut Db,
+        chat: &str,
+        made: &Made,
+        answers: &str,
+        shown: &Shown,
+        now: i64,
+    ) -> Result<Finished, Error> {
+        Db::write_step_in(
+            conn,
+            |conn| conn,
+            |conn| {
+                let ask = Self::asked_in(conn, answers, made.key.as_str(), made.yours);
+                conn.write(|tx| MadeInChat::keep(tx, &made.key))?;
+                let line = Self::finish_in(conn, chat, shown, now)?;
+                Ok(Finished { ask, line })
+            },
+        )
+    }
+
+    fn finish_in(conn: &mut Db, chat: &str, shown: &Shown, now: i64) -> Result<i64, Error> {
+        let line = Chat::add(
             conn,
             chat,
             "app",
@@ -271,9 +308,9 @@ impl<L: Lane> Press<'_, L> {
             &shown.line,
             &json!({"link": shown.link, "said": shown.said}),
             now,
-        );
-        Draft::new(conn, chat).remove();
-        added.ok()
+        )?;
+        Draft::new(conn, chat).remove()?;
+        Ok(line)
     }
 
     fn asked_in(conn: &mut Db, answers: &str, key: &str, yours: bool) -> Option<Value> {
@@ -333,11 +370,11 @@ impl<L: Lane> Press<'_, L> {
             .map(|fail| self.failed(&fail, "the new ticket"))
     }
 
-    fn make(&self, found: &Value) -> Result<Made, (u16, Value)> {
-        if let Some(made) = Made::noted(found).map_err(|why| Self::broke(&why))? {
+    fn make(&self, found: &Value) -> Result<Made, NotMade> {
+        if let Some(made) = Made::noted(found).map_err(|why| NotMade::Refused(Self::broke(&why)))? {
             return Ok(made);
         }
-        let made = match self.made_before(found)? {
+        let made = match self.made_before(found).map_err(NotMade::Refused)? {
             Some(made) => made,
             None => self.send(found)?,
         };
@@ -359,7 +396,9 @@ impl<L: Lane> Press<'_, L> {
         let undone = Self::links(self.board, key, given.map_or(&[][..], Vec::as_slice));
         let noted = json!(undone);
         self.keep("created ticket links note", move |one| {
-            one["created"]["undone"] = noted;
+            if one["created"].is_object() {
+                one["created"]["undone"] = noted;
+            }
         });
         undone
     }
@@ -380,9 +419,13 @@ impl<L: Lane> Press<'_, L> {
         };
         let made = match self.make(&found) {
             Ok(made) => made,
-            Err(refused) => {
+            Err(NotMade::Refused(answer)) => {
                 self.release();
-                return refused;
+                return answer;
+            }
+            Err(NotMade::Unanswered(answer)) => {
+                self.leave_unanswered();
+                return answer;
             }
         };
         let link = format!("{}/browse/{}", self.board.site(), made.key);
@@ -398,21 +441,20 @@ impl<L: Lane> Press<'_, L> {
             .unwrap_or("")
             .to_string();
         let (chat, now) = (self.chat.to_string(), self.now);
-        let (key, yours) = (made.key.to_string(), made.yours);
-        let finished = self.lane.write(move |conn| {
-            let ask = Self::asked_in(conn, &answers, &key, yours);
-            (ask, Self::finish_in(conn, &chat, &shown, now))
-        });
-        let (ask, n) = match finished {
+        let kept = made.clone();
+        let finished =
+            self.write(move |conn| Self::created_in(conn, &chat, &kept, &answers, &shown, now));
+        let Finished { ask, line } = match finished {
             Ok(done) => done,
-            Err(why) => return Self::broke(&why),
+            Err(why) => {
+                self.leave_unanswered();
+                return Self::broke(&why);
+            }
         };
         if let Some(ask) = ask {
             prw_tickets::told::Told::over(self.state_dir, self.sessions, self.lane).tell(&ask);
         }
-        if let Some(n) = n {
-            self.told_chat(&made, &link, n);
-        }
+        self.told_chat(&made, &link, line);
         Self::answer(200, &said, &json!({"key": made.key, "link": link}))
     }
 
@@ -445,8 +487,8 @@ impl<L: Lane> Press<'_, L> {
         })
     }
 
-    fn send(&self, found: &Value) -> Result<Made, (u16, Value)> {
-        let said = |why: Error| Self::answer(409, &why.to_string(), &json!({}));
+    fn send(&self, found: &Value) -> Result<Made, NotMade> {
+        let said = |why: Error| NotMade::Refused(Self::answer(409, &why.to_string(), &json!({})));
         let plan = Plan::new(self.board);
         let given = &found["fields"];
         let project = given["project"].as_str().unwrap_or("");
@@ -456,7 +498,7 @@ impl<L: Lane> Press<'_, L> {
         let like = plan
             .sibling(given["like"].as_str().unwrap_or(""))
             .map_err(said)?;
-        let Assigned { me, yours } = self.assigned(given)?;
+        let Assigned { me, yours } = self.assigned(given).map_err(NotMade::Refused)?;
         let mut draft = found.clone();
         if yours {
             draft["fields"]["assignee"] = json!("me");
@@ -472,31 +514,26 @@ impl<L: Lane> Press<'_, L> {
         let lacks = Plan::missing(&meta, &fields);
         if !lacks.is_empty() {
             let names: Vec<&str> = lacks.iter().map(|one| one.name.as_str()).collect();
-            return Err(Self::answer(
+            return Err(NotMade::Refused(Self::answer(
                 409,
                 &format!(
                     "Jira needs {} for this ticket: ask in the chat.",
                     names.join(", ")
                 ),
                 &json!({"missing": names}),
-            ));
+            )));
         }
         self.board
             .create_ticket(&TicketFields::from(fields))
-            .map(|key| Made {
-                key,
-                yours,
-                outdated_title: None,
-            })
+            .map(|key| Made::by(LostPress::of(found, Some(self.now)), key, yours, found))
             .map_err(|fail| {
+                let answer = Self::refused_assignee(found, &fail)
+                    .unwrap_or_else(|| self.failed(&fail, "the new ticket"));
                 if Self::unanswered(&fail) {
-                    let lost = LostPress::of(found, Some(self.now));
-                    self.keep("unanswered create note", move |one| {
-                        lost.note(one).or_log("unanswered create note");
-                    });
+                    NotMade::Unanswered(answer)
+                } else {
+                    NotMade::Refused(answer)
                 }
-                Self::refused_assignee(found, &fail)
-                    .unwrap_or_else(|| self.failed(&fail, "the new ticket"))
             })
     }
 
@@ -506,40 +543,37 @@ impl<L: Lane> Press<'_, L> {
             Fail::Network {
                 reach: Reach::Lost,
                 ..
-            } | Fail::Failed { status: None, .. }
+            } | Fail::Failed {
+                status: None | Some(500..=599),
+                ..
+            }
         )
     }
 
     fn made_before(&self, found: &Value) -> Result<Option<Made>, (u16, Value)> {
-        let now_sent = LostPress::of(found, Some(self.now));
         for lost in LostPress::all(found).map_err(|why| Self::broke(&why))? {
             let parent: Option<TicketKey> = lost.text("parent").parse().ok();
-            let summary = lost.text("summary");
             let there = MadeAlready::new(self.board)
                 .find(
                     lost.text("project"),
                     parent.as_ref(),
-                    summary,
+                    lost.text("summary"),
                     lost.look_back(self.now),
                 )
                 .map_err(|fail| self.failed(&fail, "the new ticket"))?;
             if let Some(key) = there {
-                return Ok(Some(Made {
-                    key,
-                    yours: self.assigned(lost.fields())?.yours,
-                    outdated_title: (!lost.sent_the_same(&now_sent)).then(|| summary.to_string()),
-                }));
+                let yours = self.assigned(lost.fields())?.yours;
+                return Ok(Some(Made::by(lost, key, yours, found)));
             }
         }
         Ok(None)
     }
 
-    fn finished(&self, shown: Shown) -> Option<i64> {
+    fn finish_update(&self, shown: Shown) {
         let (chat, now) = (self.chat.to_string(), self.now);
-        self.lane
-            .write(move |conn| Self::finish_in(conn, &chat, &shown, now))
-            .ok()
-            .flatten()
+        self.write_draft("finish update", move |conn| {
+            Self::finish_in(conn, &chat, &shown, now).map(|_| ())
+        });
     }
 
     pub fn update(&self, version: Option<i64>) -> (u16, Value) {
@@ -610,7 +644,7 @@ impl<L: Lane> Press<'_, L> {
             Ok(None) => {
                 let link = format!("{}/browse/{key}", self.board.site());
                 let said = format!("{key} updated.");
-                self.finished(Shown {
+                self.finish_update(Shown {
                     line: format!("{key} updated · {link}"),
                     link: link.clone(),
                     said: said.clone(),

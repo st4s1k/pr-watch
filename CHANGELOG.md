@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket whose Create got no clear answer waits for your Start, and is never made twice
+
+- **Fixed** Plan by itself no longer starts a ticket from a chat when the answer to its Create was lost, or PR Watch quit in the middle. The ticket waits for your Start, as every ticket made in a chat does. When PR Watch cannot save that the ticket is yours to start, the draft stays and the press says why.
+- **Fixed** When Jira answers Create with a server error, such as HTTP 504, the next press first looks for the ticket Jira may have made. Before, it could make a second one.
+- **Fixed** When PR Watch quits after Jira made the ticket and you then change the draft, the next press says that your changes are not in the ticket. Before, it said only that the ticket was created.
+
 ### A chat's session is told when the tickets of its card could not be read
 
 - **Fixed** When PR Watch cannot read the tickets, the PRs or the ask of a chat's card, the chat's session is now told so, with the reason. Before, a story's chat then missed the sessions of its subtasks. A session that asks for a ticket while the asks cannot be read is told so too, and the ask is no longer written twice.

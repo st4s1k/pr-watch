@@ -81,7 +81,8 @@ impl Auto<'_> {
                 } else {
                     AutoCategory::Other
                 };
-                let freshness = if !Self::fresh(reads, key) {
+                let title = row["title"].as_str().unwrap_or("");
+                let freshness = if !Self::fresh(reads, key, title) {
                     AutoFresh::Seen
                 } else if reads
                     .needs
@@ -119,10 +120,10 @@ impl Auto<'_> {
             .collect()
     }
 
-    fn fresh(reads: &AutoReads<'_>, key: &str) -> bool {
+    fn fresh(reads: &AutoReads<'_>, key: &str, title: &str) -> bool {
         !reads.steps.contains_key(key)
             && !reads.claims.held(key)
-            && !reads.made_in_chat.has(key)
+            && !reads.made_in_chat.has(key, title)
             && !reads.prs.has_any(key)
     }
 

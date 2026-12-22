@@ -6,10 +6,12 @@ pub enum Error {
     Db(#[from] prw_store::store::SqlError),
     #[error("{0}")]
     Store(prw_types::failure::Failure),
-    #[error("the draft is not JSON: {0}")]
-    NotJson(#[source] serde_json::Error),
-    #[error("the draft's lost press cannot be read: {0}")]
-    LostPress(#[source] serde_json::Error),
+    #[error("{0}")]
+    Chat(#[from] prw_store::ChatError),
+    #[error("{0}")]
+    Lane(#[from] prw_sessions::Error),
+    #[error("{0}")]
+    DraftUnread(#[from] prw_tickets::DraftUnread),
     #[error("the draft's note of its made ticket cannot be read: {0}")]
     Created(#[source] serde_json::Error),
     #[error("{0}")]

@@ -25,7 +25,7 @@ fn subtask(w: &mut World, board: &dyn TicketBoard, more: &[&str]) {
 }
 
 fn made_in_chat(w: &World, key: &str) -> bool {
-    MadeInChat::read(&w.conn).unwrap().has(key)
+    MadeInChat::read(&w.conn).unwrap().has(key, "")
 }
 
 #[test]
@@ -161,6 +161,8 @@ fn a_refused_field_keeps_jiras_words() {
     );
     assert!(w.draft().is_some(), "the draft is kept");
     assert!(!made_in_chat(&w, "PRJ-2300"), "no ticket was made");
+    let draft = w.draft().unwrap();
+    assert!(draft["unanswered"].is_null(), "no press is lost: {draft}");
 }
 
 #[test]
@@ -592,6 +594,109 @@ fn create_pressed_again_after_a_lost_answer_takes_the_ticket_jira_made() {
         .rows("status")
         .iter()
         .any(|one| one["text"].as_str().unwrap().contains("PRJ-2290 created")));
+}
+
+#[test]
+fn create_pressed_again_after_a_server_error_takes_the_ticket_jira_made() {
+    let mut w = World::new("create-server-error");
+    let mut board = answering(vec![Err(Fail::Failed {
+        status: Some(504),
+        line: "HTTP 504".into(),
+    })]);
+    board
+        .expect_recent_created()
+        .times(1)
+        .returning(|_, _, _| Ok(vec![yours_already("PRJ-2290", "A task")]));
+    w.titled(&board);
+
+    let first = w.press(&board);
+    let again = w.press(&board);
+
+    assert_eq!(
+        first["message"],
+        "Jira did not answer well (HTTP 504). The draft is kept: try again in a minute."
+    );
+    assert_eq!(again["key"], "PRJ-2290", "never a second ticket: {again}");
+}
+
+const FULL: &str = "database or disk is full";
+
+fn board_whose_links_run(work: impl Fn() + Send + 'static) -> MockTicketBoard {
+    let mut board = answering(vec![Ok(made())]);
+    board.expect_link_tickets().returning(move |_, _, _| {
+        work();
+        Ok(())
+    });
+    board
+}
+
+#[test]
+fn a_made_ticket_is_marked_as_yours_when_only_its_first_mark_failed() {
+    let mut w = World::new("create-first-mark-fails");
+    let db = w.state_dir.db();
+    let board = board_whose_links_run({
+        let db = db.clone();
+        move || TestDb::accept_inserts(&db, "serve").unwrap()
+    });
+    w.titled(&board);
+    w.set(&board, &["link=is blocked by PRJ-2122"]).unwrap();
+    TestDb::refuse_inserts(&db, "serve", FULL).unwrap();
+
+    let pressed = w.press(&board);
+
+    assert_eq!(pressed["message"], "PRJ-2300 created.");
+    assert!(w.draft().is_none(), "the draft is done");
+    assert!(made_in_chat(&w, "PRJ-2300"), "its Start is yours");
+}
+
+#[test]
+fn a_made_ticket_that_cannot_be_marked_keeps_its_draft_and_the_next_press_finds_it() {
+    let mut w = World::new("create-no-mark");
+    let mut board = board_whose_links_run(|| ());
+    board
+        .expect_recent_created()
+        .returning(|_, _, _| Ok(vec![yours_already("PRJ-2300", "A task")]));
+    w.titled(&board);
+    w.set(&board, &["link=is blocked by PRJ-2122"]).unwrap();
+    let db = w.state_dir.db();
+    TestDb::refuse_inserts(&db, "serve", FULL).unwrap();
+
+    let failed = w.press(&board);
+    let said = w.rows("status");
+    let held = MadeInChat::read(&w.conn).unwrap().has("PRJ-2300", "A task");
+    TestDb::accept_inserts(&db, "serve").unwrap();
+    let again = w.press(&board);
+
+    assert_eq!(failed["ok"], false, "{failed}");
+    assert_eq!(failed["message"], format!("pr-watch.db: {FULL}"));
+    assert_eq!(said, Vec::<Value>::new(), "nothing says it is created yet");
+    assert!(held, "Plan by itself leaves it to you meanwhile");
+    assert_eq!(again["message"], "PRJ-2300 created.");
+    assert!(w.draft().is_none(), "the draft is done");
+    assert!(made_in_chat(&w, "PRJ-2300"), "its Start is yours");
+}
+
+#[test]
+fn a_made_ticket_whose_chat_line_cannot_be_kept_keeps_its_draft_too() {
+    let mut w = World::new("create-no-line");
+    let mut board = answering(vec![Ok(made())]);
+    board
+        .expect_recent_created()
+        .returning(|_, _, _| Ok(vec![yours_already("PRJ-2300", "A task")]));
+    w.titled(&board);
+    let db = w.state_dir.db();
+    TestDb::refuse_inserts(&db, "chat_messages", FULL).unwrap();
+
+    let failed = w.press(&board);
+    let kept = w.draft();
+    TestDb::accept_inserts(&db, "chat_messages").unwrap();
+    let again = w.press(&board);
+
+    assert_eq!(failed["message"], format!("pr-watch.db: {FULL}"));
+    assert!(kept.is_some(), "the draft waits for the next press");
+    assert_eq!(again["message"], "PRJ-2300 created.");
+    assert!(w.draft().is_none(), "the draft is done");
+    assert!(made_in_chat(&w, "PRJ-2300"), "its Start is yours");
 }
 
 fn listed_when_asked_for(board: &mut MockTicketBoard, reach: u64) {

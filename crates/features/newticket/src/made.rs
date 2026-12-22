@@ -1,3 +1,4 @@
+use prw_tickets::LostPress;
 use prw_types::TicketKey;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -10,11 +11,32 @@ pub struct Made {
     pub key: TicketKey,
     pub yours: bool,
     pub outdated_title: Option<String>,
+    press: Option<LostPress>,
 }
 
 impl Made {
+    pub fn by(press: LostPress, key: TicketKey, yours: bool, draft: &Value) -> Self {
+        Self {
+            key,
+            yours,
+            outdated_title: None,
+            press: Some(press),
+        }
+        .compared_with(draft)
+    }
+
     pub fn noted(draft: &Value) -> Result<Option<Self>, Error> {
-        Option::deserialize(&draft["created"]).map_err(Error::Created)
+        let noted: Option<Self> = Option::deserialize(&draft["created"]).map_err(Error::Created)?;
+        Ok(noted.map(|made| made.compared_with(draft)))
+    }
+
+    fn compared_with(mut self, draft: &Value) -> Self {
+        let now = LostPress::of(draft, None);
+        let outdated = self.press.as_ref().filter(|one| !one.sent_the_same(&now));
+        self.outdated_title = self
+            .outdated_title
+            .or_else(|| outdated.map(|press| press.text("summary").to_string()));
+        self
     }
 
     pub fn said(&self) -> String {

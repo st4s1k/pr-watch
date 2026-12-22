@@ -4,7 +4,6 @@ pub mod card;
 mod create;
 mod draft;
 mod error;
-mod lostpress;
 mod made;
 pub use error::Error;
 mod plan;
@@ -13,6 +12,10 @@ pub mod words;
 #[cfg(test)]
 #[path = "tests/world.rs"]
 mod world;
+
+#[cfg(test)]
+#[path = "tests/lostpress.rs"]
+mod lostpress;
 
 #[cfg(test)]
 #[path = "tests/random_texts.rs"]

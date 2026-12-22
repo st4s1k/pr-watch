@@ -56,7 +56,7 @@ fn a_title_changed_after_a_lost_answer_still_finds_the_ticket_jira_made() {
     assert_eq!(again["key"], "PRJ-2290", "never a second ticket: {again}");
     assert!(w.draft().is_none(), "the draft is done");
     let made_in_chat = MadeInChat::read(&w.conn).unwrap();
-    assert!(made_in_chat.has("PRJ-2290"), "its Start is yours");
+    assert!(made_in_chat.has("PRJ-2290", ""), "its Start is yours");
 }
 
 #[test]
@@ -380,6 +380,51 @@ fn a_found_ticket_whose_press_was_cut_off_still_says_the_changes_are_missing() {
     let again = w.press(&board);
 
     assert_eq!(again["message"], CHANGED);
+}
+
+fn pressed_again_after_a_quit_while_links_were_sent(name: &str, change: &[&str]) -> Value {
+    let mut w = World::new(name);
+    let (left, keep) = leaving(&w);
+    let mut board = answering(vec![Ok(made())]);
+    board.expect_link_tickets().returning(move |_, _, _| {
+        keep();
+        Ok(())
+    });
+    w.titled(&board);
+    w.set(&board, &["link=is blocked by PRJ-2122"]).unwrap();
+    w.press(&board);
+    quit_there(&mut w, &left);
+    if !change.is_empty() {
+        w.set(&board, change).unwrap();
+    }
+
+    w.press(&board)
+}
+
+#[test]
+fn a_title_changed_after_a_quit_with_the_ticket_made_is_said_to_be_missing() {
+    let again = pressed_again_after_a_quit_while_links_were_sent(
+        "made-then-quit-title",
+        &["summary=Another title"],
+    );
+
+    assert_eq!(
+        again["message"],
+        "PRJ-2300 was made by your earlier press, as \"A task\". Your changes since are not in it."
+    );
+}
+
+#[test]
+fn links_and_answers_changed_after_a_quit_with_the_ticket_made_are_no_change() {
+    for (name, change) in [
+        ("made-then-quit-same", &[][..]),
+        ("made-then-quit-links", &["unlink=PRJ-2122"][..]),
+        ("made-then-quit-like", &["looks-like=PRJ-7"][..]),
+    ] {
+        let again = pressed_again_after_a_quit_while_links_were_sent(name, change);
+
+        assert_eq!(again["message"], "PRJ-2300 created.", "{name}");
+    }
 }
 
 #[test]

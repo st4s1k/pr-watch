@@ -3,12 +3,17 @@ use crate::world::{World, KEY, NOW};
 use prw_core::table::Who;
 use prw_pr::debate::{Debate, ROUNDS};
 use prw_pr::item::ItemEvent;
+use prw_sessions::record::Change;
 use prw_store::store;
 use prw_types::clock;
 
 const HOLDER: &str = "fix-1";
 
 fn with_findings(name: &str, ids: &[&str]) -> World {
+    with_session(name, Kind::Fix, ids)
+}
+
+fn with_session(name: &str, kind: Kind, ids: &[&str]) -> World {
     let picture = prw_pr::picture::Picture {
         findings: ids.len().try_into().unwrap(),
         ..crate::world::picture()
@@ -18,7 +23,7 @@ fn with_findings(name: &str, ids: &[&str]) -> World {
         world.found(id);
     }
     let session = Record {
-        kind: Kind::Fix,
+        kind,
         pr: KEY.into(),
         ..Record::new(HOLDER.parse().unwrap())
     };
@@ -27,26 +32,113 @@ fn with_findings(name: &str, ids: &[&str]) -> World {
 }
 
 fn thread_in(world: &World, ids: &[&str], state: &str) -> Result<Value, Error> {
+    thread_at(world, NOW + 60, ids, state)
+}
+
+fn thread_at(world: &World, now: i64, ids: &[&str], state: &str) -> Result<Value, Error> {
     let (repo, number) = KEY.split_once('#').unwrap();
     let findings: Vec<Value> = ids
         .iter()
         .map(|id| json!({"id": id, "state": state}))
         .collect();
     let mut status = json!({"myPrs": [{"repo": repo, "number": number.parse::<u64>().unwrap(),
-        "review": {"findings": findings}}]});
-    Lines::on_cards(
-        &world.conn,
-        &world.state_dir,
-        None,
-        None,
-        NOW + 60,
-        &mut status,
-    )?;
+        "ticket": "ORD-5", "review": {"findings": findings}}]});
+    Lines::on_cards(&world.conn, &world.state_dir, None, None, now, &mut status)?;
     Ok(status["myPrs"][0]["thread"].clone())
 }
 
 fn told_in(world: &World, ids: &[&str]) -> Value {
     thread_in(world, ids, "open").unwrap()["told"].clone()
+}
+
+fn told_f1(mut world: World) -> World {
+    Tell::of(HOLDER, KEY)
+        .heard(&mut world.conn, "f1", NOW)
+        .unwrap();
+    world
+}
+
+fn read_f1(world: World) -> World {
+    keep::Keep::on(&world.conn)
+        .note_put("read", &format!("{KEY}/f1"), &NOW.to_string())
+        .unwrap();
+    world
+}
+
+fn asking(mut world: World) -> World {
+    let asks = Change {
+        event: "approval",
+        ..Change::default()
+    };
+    Record::change(&mut world.conn, &HOLDER.parse().unwrap(), &asks, NOW).unwrap();
+    world
+}
+
+#[test]
+fn a_card_says_one_of_five_states_of_its_session() {
+    let state = |world: &World| thread_in(world, &["f1"], "open").unwrap()["tell"]["state"].clone();
+
+    let mut nobody = World::holding("state-none", Pr::Fixing, crate::world::picture());
+    nobody.found("f1");
+    assert_eq!(state(&nobody), "off", "Auto-fix is off for a new PR");
+    nobody.auto_fix();
+    assert_eq!(state(&nobody), "none");
+
+    let mut fix = with_findings("state-started", &["f1"]);
+    fix.auto_fix();
+    assert_eq!(state(&fix), "started");
+    Tell::of(HOLDER, KEY).stop(&mut fix.conn).unwrap();
+    assert_eq!(state(&fix), "stopped");
+
+    let plan = with_session("state-telling", Kind::Plan, &["f1"]);
+    plan.auto_fix();
+    assert_eq!(state(&plan), "telling");
+}
+
+#[test]
+fn a_message_to_a_session_is_told_or_held() {
+    let message =
+        |world: &World| thread_in(world, &["f1"], "open").unwrap()["tell"]["told"].clone();
+    let untold = with_findings("message-none", &["f1"]);
+    assert!(message(&untold).is_null());
+    let told = told_f1(with_findings("message-told", &["f1"]));
+    assert_eq!(message(&told)["status"], "told");
+    let held = asking(told_f1(with_findings("message-held", &["f1"])));
+    assert_eq!(message(&held)["status"], "held");
+}
+
+#[test]
+fn an_open_item_has_one_of_seven_kinds_of_owner() {
+    let kind = |world: &World, now: i64| {
+        thread_at(world, now, &["f1"], "open").unwrap()["owners"]["f1"]["kind"].clone()
+    };
+    let soon = NOW + 60;
+    let late = NOW + ANSWER + 60;
+
+    let untold = with_findings("owner-waits", &["f1"]);
+    assert_eq!(kind(&untold, soon), "waits");
+
+    let told = told_f1(with_findings("owner-told", &["f1"]));
+    assert_eq!(kind(&told, soon), "sent");
+    assert_eq!(kind(&told, late), "stuck");
+
+    let read = read_f1(told_f1(with_findings("owner-read", &["f1"])));
+    assert_eq!(kind(&read, soon), "on it");
+    assert_eq!(kind(&read, late), "idle");
+
+    let asks = asking(told_f1(with_findings("owner-asks", &["f1"])));
+    assert_eq!(kind(&asks, soon), "approval");
+
+    let yours = with_findings("owner-yours", &["f1"]);
+    let listed = json!({"pid": std::process::id(), "sessionId": "yours-1",
+        "cwd": yours.folder, "name": "ORD-5 void flag"});
+    std::fs::create_dir_all(yours.folder.join("sessions")).unwrap();
+    std::fs::write(
+        yours.folder.join("sessions").join("1.json"),
+        listed.to_string(),
+    )
+    .unwrap();
+    assert_eq!(kind(&yours, soon), "holds");
 }
 
 #[test]

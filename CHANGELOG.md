@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review that stops because the PR became a draft or was put on hold says that it goes on when the PR is back
+
+- **Fixed** A teammate's PR can become a draft or be put on hold while its review is paused or waits for a second try. The review's note on GitHub now says "The review goes on when the PR is ready." Before, it told the author that a new push starts another review, although the review came back by itself. When the PR was merged or closed, the note now says that.
+
 ### The checkout of a finished ticket is removed also when the ticket has left My tickets
 
 - **Fixed** PR Watch now removes a finished ticket's checkout also when the ticket has left My tickets. That happens when its sprint closes or someone else gets it. Before, such a checkout stayed on your disk for good.

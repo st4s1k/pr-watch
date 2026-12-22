@@ -1,5 +1,5 @@
 use super::*;
-use crate::lockbody::{Stop, StopCause};
+use crate::lockbody::{Next, Stop, StopCause};
 use crate::sessionworld::repo_on_github as repo;
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{HostReview, ReviewEvent, Standing, Why, Wrote};
@@ -85,7 +85,7 @@ fn pr() -> PrKey {
 fn stopped_early() -> Off {
     Off::Early(Stop {
         cause: StopCause::Unknown,
-        again: false,
+        next: Next::AfterAPush,
     })
 }
 

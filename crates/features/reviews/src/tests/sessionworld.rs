@@ -1,6 +1,6 @@
 use prw_core::cli::provider::MockProvider;
 use prw_core::config::Settings;
-use prw_core::githost::MockGitHost;
+use prw_core::githost::{MockGitHost, Wrote};
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::ClientError;
@@ -22,8 +22,10 @@ use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
+use crate::closes::Close;
+use crate::lock::Lock;
 use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
 use crate::rules::pass::ByHand;
@@ -280,6 +282,49 @@ impl World {
             pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
             pass.started(ctx, &id, ByHand::No).unwrap();
         });
+    }
+
+    pub(crate) fn locked_by(&mut self, session: &str) {
+        Settings::put(&self.state_dir(), &["me"], serde_json::json!("me")).unwrap();
+        Lock {
+            id: "old-lock".into(),
+            session: session.into(),
+            head: "abc1230".into(),
+            step: 3,
+            began: NOW - 600,
+            at: NOW - 60,
+            ..Lock::default()
+        }
+        .put(&mut self.conn, KEY)
+        .unwrap();
+    }
+
+    pub(crate) fn swept_bodies(&mut self) -> Vec<String> {
+        let mut mocks = Mocks::default();
+        let bodies = Arc::new(Mutex::new(Vec::new()));
+        let kept = Arc::clone(&bodies);
+        mocks.host.expect_review_off().returning(|_, _, _| false);
+        mocks
+            .host
+            .expect_edit_review()
+            .returning(move |_, _, id, body| {
+                kept.lock().unwrap().push(body.to_string());
+                Wrote::Done(id.to_string())
+            });
+        mocks
+            .host
+            .expect_dismiss()
+            .returning(|_, _, id, _| Wrote::Done(id.to_string()));
+        self.ctx(|state_dir, sessions, programs, ctx| {
+            let close = Close::of(state_dir, sessions, programs);
+            let parts = ReviewParts {
+                host: Some(&mocks.host),
+                ..mocks.reviews(state_dir, sessions, programs)
+            };
+            parts.session_words(&mocks.host, &close).sweep(ctx)
+        });
+        let bodies = bodies.lock().unwrap();
+        bodies.clone()
     }
 
     pub(crate) fn other_runs(&mut self) {

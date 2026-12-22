@@ -404,6 +404,9 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
 
 mod pr_over;
 
+#[path = "set_aside.rs"]
+mod set_aside;
+
 mod paused {
     use super::unread::{time_limit, unread_reports};
     use super::Act;
@@ -435,7 +438,7 @@ mod paused {
 
     pub(super) const ID: &str = "orders-301-review";
 
-    fn paused(w: &mut World) {
+    pub(super) fn paused(w: &mut World) {
         paused_by(w, Who::App);
     }
 
@@ -1144,16 +1147,16 @@ mod paused {
     }
 
     #[derive(Clone, Copy, Debug)]
-    enum Away {
+    pub(super) enum Away {
         Draft,
         Held,
         Closed,
     }
 
     impl Away {
-        const ALL: [Self; 3] = [Self::Draft, Self::Held, Self::Closed];
+        pub(super) const ALL: [Self; 3] = [Self::Draft, Self::Held, Self::Closed];
 
-        fn leaves(self, w: &mut World) {
+        pub(super) fn leaves(self, w: &mut World) {
             let mut picture = open_picture();
             match self {
                 Self::Draft => picture.flags.draft = true,
@@ -1163,18 +1166,18 @@ mod paused {
             read_on_github(w, picture);
         }
 
-        fn comes_back(self, w: &mut World) {
+        pub(super) fn comes_back(self, w: &mut World) {
             let mut picture = open_picture();
             picture.flags.review_requested = matches!(self, Self::Held);
             read_on_github(w, picture);
         }
     }
 
-    fn read_on_github(w: &mut World, picture: Picture) {
+    pub(super) fn read_on_github(w: &mut World, picture: Picture) {
         w.ctx(|_, _, _, ctx| Pictures::of(&[picture]).apply(ctx).unwrap());
     }
 
-    fn reviewed_by_itself(name: &str) -> World {
+    pub(super) fn reviewed_by_itself(name: &str) -> World {
         let mut w = World::new(name);
         w.watched();
         Settings::put(

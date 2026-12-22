@@ -824,7 +824,7 @@ fn its_lock_comes_off_with(mut w: World, words: &'static str) {
 fn stopped_without_an_answer(w: &mut World) {
     let stop = Stop {
         cause: StopCause::NoAnswer,
-        again: true,
+        next: Next::TriesAgain,
     };
     Lock::record_stop(&mut w.conn, KEY, stop).unwrap();
 }

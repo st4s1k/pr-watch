@@ -6,7 +6,7 @@ use prw_store::store::Db;
 use prw_types::failure::Failure;
 
 use crate::act::Act;
-use crate::lockbody::{Stop, StopCause};
+use crate::lockbody::{Next, Stop, StopCause};
 use crate::pass::ReviewPass;
 use crate::press::REVIEW_STOPPED;
 use crate::queue::Entry;
@@ -27,12 +27,11 @@ impl Stops {
     pub fn judge(ctx: &Ctx, key: &str, cause: StopCause) -> Result<Stop, Failure> {
         Ok(Stop {
             cause,
-            again: Self::tries_again(ctx, key, cause)?,
+            next: match Self::retry(ctx, key, cause)? {
+                Some(_) => Next::TriesAgain,
+                None => Next::AfterAPush,
+            },
         })
-    }
-
-    fn tries_again(ctx: &Ctx, key: &str, cause: StopCause) -> Result<bool, Failure> {
-        Ok(Self::retry(ctx, key, cause)?.is_some())
     }
 
     fn retry(ctx: &Ctx, key: &str, cause: StopCause) -> Result<Option<Retry>, Failure> {

@@ -7,7 +7,7 @@ use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 
 use crate::claim::EndAsk;
-use crate::lockbody::{Ended, LockBody, Running, Stop, StopCause};
+use crate::lockbody::{Ended, LockBody, Next, Running, Stop, StopCause};
 use crate::lockqa::{Plan, Source};
 use crate::note::Note;
 use crate::passsteps::{Ending, Pass};
@@ -43,6 +43,7 @@ pub struct Lock {
     pub at: i64,
     pub stop: Option<StopCause>,
     pub again: bool,
+    pub next: Option<Next>,
 }
 
 impl Lock {
@@ -88,9 +89,14 @@ impl Lock {
         key: &str,
         stop: Stop,
     ) -> Result<(), Failure> {
-        self.stop = Some(stop.cause);
-        self.again = stop.again;
+        self.keep_stop(stop);
         self.put(conn, key)
+    }
+
+    fn keep_stop(&mut self, stop: Stop) {
+        self.stop = Some(stop.cause);
+        self.again = stop.next == Next::TriesAgain;
+        self.next = Some(stop.next);
     }
 
     pub(crate) fn stop_cause(&self, conn: &Db, key: &str) -> StopCause {
@@ -100,9 +106,21 @@ impl Lock {
     }
 
     pub(crate) fn kept_stop(&self, conn: &Db, key: &str) -> Result<Stop, Failure> {
+        let next = match self.kept_next() {
+            Next::TriesAgain if !pass::Pass::is_active(conn, key)? => Next::AfterAPush,
+            next @ (Next::TriesAgain | Next::AfterAPush | Next::WhenPrIsReady) => next,
+        };
         Ok(Stop {
             cause: self.stop_cause(conn, key),
-            again: self.again && pass::Pass::is_active(conn, key)?,
+            next,
+        })
+    }
+
+    fn kept_next(&self) -> Next {
+        self.next.unwrap_or(if self.again {
+            Next::TriesAgain
+        } else {
+            Next::AfterAPush
         })
     }
 
@@ -179,19 +197,18 @@ impl Lock {
             skipped: &skipped,
             at: now,
             goes_on: PlanLimit::stopped_until(conn, key).filter(|_| early),
-            again: stop.is_some_and(|stop| stop.again),
             no_approval,
         };
         let repos = Source::listed(conn, key, &self.session, state_dir);
         Ok(match stop {
-            Some(stop) => LockBody::stopped(
-                self.step.clamp(1, 6) as usize,
-                stop.cause,
-                &ended,
-                &plan,
-                &repos,
-            ),
+            Some(stop) => {
+                LockBody::stopped(self.step.clamp(1, 6) as usize, stop, &ended, &plan, &repos)
+            }
             None => LockBody::finished(&ended, &plan, &repos),
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/lock.rs"]
+mod tests;

@@ -49,12 +49,7 @@ impl StopCause {
         Self::Unknown,
     ];
 
-    pub fn words(self, goes_on: Option<i64>, again: bool) -> String {
-        let next = if again {
-            "It tries once more by itself."
-        } else {
-            "A new push starts another review."
-        };
+    fn words(self, goes_on: Option<i64>, next: &str) -> String {
         match self {
             Self::UsageLimit => match goes_on {
                 Some(reset) => format!(
@@ -124,10 +119,31 @@ impl StopCause {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Next {
+    TriesAgain,
+    AfterAPush,
+    WhenPrIsReady,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Stop {
     pub cause: StopCause,
-    pub again: bool,
+    pub next: Next,
+}
+
+impl Stop {
+    pub fn words(self, goes_on: Option<i64>) -> String {
+        match self.next {
+            Next::TriesAgain => self.cause.words(goes_on, "It tries once more by itself."),
+            Next::AfterAPush => self
+                .cause
+                .words(goes_on, "A new push starts another review."),
+            Next::WhenPrIsReady => {
+                "The PR is a draft or on hold. The review goes on when the PR is ready.".into()
+            }
+        }
+    }
 }
 
 const BAR: &str = "\\rule{72px}{6px}";
@@ -217,7 +233,6 @@ pub struct Ended<'a> {
     pub skipped: &'a [(usize, String)],
     pub at: i64,
     pub goes_on: Option<i64>,
-    pub again: bool,
     pub no_approval: Option<&'a str>,
 }
 
@@ -286,7 +301,7 @@ impl LockBody {
 
     pub fn stopped(
         step: usize,
-        cause: StopCause,
+        stop: Stop,
         ended: &Ended,
         plan: &Plan,
         repos: &[Source],
@@ -296,11 +311,7 @@ impl LockBody {
             words.push(ended.head[..ended.head.len().min(7)].to_string());
         }
         words.push(format!("stopped {}", clock::utc_time(ended.at)));
-        let line = format!(
-            "{}  \n{}",
-            words.join(" · "),
-            cause.words(ended.goes_on, ended.again)
-        );
+        let line = format!("{}  \n{}", words.join(" · "), stop.words(ended.goes_on));
         let states = Self::ended_states(ended, |number| match number.cmp(&step) {
             Ordering::Less => "done",
             Ordering::Equal => "stopped",

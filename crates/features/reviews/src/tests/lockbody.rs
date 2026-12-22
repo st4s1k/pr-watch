@@ -2,6 +2,10 @@ use super::*;
 use prw_settings::refs::Kind;
 
 const MOMENT: i64 = 1_791_000_000;
+const STOPPED_EARLY: Stop = Stop {
+    cause: StopCause::Unknown,
+    next: Next::AfterAPush,
+};
 
 #[test]
 fn a_stopped_lock_shows_the_steps_after_the_stop_as_to_come_and_keeps_its_own_skips() {
@@ -12,10 +16,9 @@ fn a_stopped_lock_shows_the_steps_after_the_stop_as_to_come_and_keeps_its_own_sk
         skipped: &skipped,
         at: MOMENT,
         goes_on: None,
-        again: false,
         no_approval: None,
     };
-    let body = LockBody::stopped(3, StopCause::Unknown, &ended, &Plan::default(), &[]);
+    let body = LockBody::stopped(3, STOPPED_EARLY, &ended, &Plan::default(), &[]);
     assert!(body.contains("**Ticket** · skipped (no ticket)."), "{body}");
     assert!(body.contains("**Lock** · holds"), "{body}");
     assert!(body.contains("**Code** · reads"), "{body}");
@@ -28,7 +31,7 @@ fn a_stopped_lock_shows_the_steps_after_the_stop_as_to_come_and_keeps_its_own_sk
 
 #[test]
 fn a_stop_at_step_three_marks_done_steps_and_stopped_step() {
-    let body = LockBody::stopped(3, StopCause::Unknown, &ended_at(&[]), &Plan::default(), &[]);
+    let body = LockBody::stopped(3, STOPPED_EARLY, &ended_at(&[]), &Plan::default(), &[]);
     assert!(body.starts_with("**Stopped at step 3**"), "{body}");
     assert!(body.contains("\\color{#2da44e}{\\textsf{Lock}}"), "{body}");
     assert!(
@@ -47,13 +50,7 @@ fn a_stop_at_step_three_marks_done_steps_and_stopped_step() {
     );
 
     let skipped = [(2, "re-review".to_string())];
-    let ops_body = LockBody::stopped(
-        3,
-        StopCause::Unknown,
-        &ended_at(&skipped),
-        &Plan::default(),
-        &[],
-    );
+    let ops_body = LockBody::stopped(3, STOPPED_EARLY, &ended_at(&skipped), &Plan::default(), &[]);
     assert!(
         ops_body.contains("\\color{#2da44e}{\\textsf{Lock}}"),
         "{ops_body}"
@@ -68,13 +65,12 @@ fn a_stop_at_step_three_marks_done_steps_and_stopped_step() {
     );
 }
 
-fn stop_line(cause: StopCause, goes_on: Option<i64>, again: bool) -> String {
+fn stop_line(cause: StopCause, goes_on: Option<i64>, next: Next) -> String {
     let ended = Ended {
         goes_on,
-        again,
         ..ended_at(&[])
     };
-    let body = LockBody::stopped(3, cause, &ended, &Plan::default(), &[]);
+    let body = LockBody::stopped(3, Stop { cause, next }, &ended, &Plan::default(), &[]);
     assert!(
         body.starts_with("**Stopped at step 3**"),
         "{cause:?}: {body}"
@@ -121,11 +117,11 @@ fn a_stop_that_can_be_tried_again_gives_its_reason_and_what_comes_next() {
     ];
     for (cause, reason) in reasons {
         assert_eq!(
-            stop_line(cause, None, true),
+            stop_line(cause, None, Next::TriesAgain),
             format!("{reason} It tries once more by itself.")
         );
         assert_eq!(
-            stop_line(cause, None, false),
+            stop_line(cause, None, Next::AfterAPush),
             format!("{reason} A new push starts another review.")
         );
     }
@@ -165,9 +161,20 @@ fn a_stop_that_is_never_tried_again_has_one_text() {
         ),
     ];
     for (cause, goes_on, words) in expected {
-        for again in [true, false] {
-            assert_eq!(stop_line(cause, goes_on, again), words, "{again}");
+        for next in [Next::TriesAgain, Next::AfterAPush] {
+            assert_eq!(stop_line(cause, goes_on, next), words, "{next:?}");
         }
+    }
+}
+
+#[test]
+fn a_stop_that_waits_for_its_pr_says_when_it_goes_on_whatever_stopped_it() {
+    for cause in StopCause::ALL {
+        assert_eq!(
+            stop_line(cause, Some(MOMENT + 3600), Next::WhenPrIsReady),
+            "The PR is a draft or on hold. The review goes on when the PR is ready.",
+            "{cause:?}"
+        );
     }
 }
 
@@ -211,7 +218,6 @@ fn ended_at(skipped: &[(usize, String)]) -> Ended<'_> {
         skipped,
         at: MOMENT,
         goes_on: None,
-        again: false,
         no_approval: None,
     }
 }
@@ -235,7 +241,7 @@ fn a_finished_lock_with_a_checked_list_opens_it_and_closes_how_this_review_works
     let body = LockBody::finished(&ended_at(&[]), &limited(), &[]);
     assert!(body.contains(CHECKED_OPEN), "{body}");
     assert!(body.contains(HOW_SHUT), "{body}");
-    let body = LockBody::stopped(3, StopCause::Unknown, &ended_at(&[]), &limited(), &[]);
+    let body = LockBody::stopped(3, STOPPED_EARLY, &ended_at(&[]), &limited(), &[]);
     assert!(body.contains(CHECKED_OPEN), "{body}");
     assert!(body.contains(HOW_SHUT), "{body}");
 }
@@ -291,7 +297,6 @@ fn no_lock_body_holds_a_macro_github_refuses() {
         skipped: &skips,
         at: MOMENT,
         goes_on: None,
-        again: false,
         no_approval: None,
     };
     let plan = Plan::default();
@@ -301,7 +306,7 @@ fn no_lock_body_holds_a_macro_github_refuses() {
         LockBody::running(&pass(2, "the ticket", &[]), &plan, &repos, MOMENT),
         LockBody::running(&pass(3, "", &skipped), &plan, &repos, MOMENT),
         LockBody::finished(&ended, &plan, &repos),
-        LockBody::stopped(3, StopCause::Unknown, &ended, &plan, &repos),
+        LockBody::stopped(3, STOPPED_EARLY, &ended, &plan, &repos),
     ];
     for body in bodies {
         for macro_name in REFUSED {
@@ -346,11 +351,11 @@ fn every_heading_a_lock_is_written_with_keeps_its_words_and_reads_back_as_a_lock
             format!("**Reviewed** · nothing to fix · finished {at}"),
         ),
         (
-            LockBody::stopped(3, StopCause::Unknown, &ended_at(&[]), &plan, &[]),
+            LockBody::stopped(3, STOPPED_EARLY, &ended_at(&[]), &plan, &[]),
             format!("**Stopped at step 3** · 206fde1 · stopped {at}  "),
         ),
         (
-            LockBody::stopped(3, StopCause::Unknown, &headless, &plan, &[]),
+            LockBody::stopped(3, STOPPED_EARLY, &headless, &plan, &[]),
             format!("**Stopped at step 3** · stopped {at}  "),
         ),
     ];

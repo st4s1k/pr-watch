@@ -68,8 +68,8 @@ fn a_pass_is_tried_again_once_per_head_and_never_after_your_stop() {
         w.watched();
         w.running("orders-301-review");
         setup(&mut w);
-        let again = w.ctx(|_, _, _, ctx| Stops::tries_again(ctx, KEY, cause).unwrap());
-        assert_eq!(again, expected, "{name}");
+        let stop = w.ctx(|_, _, _, ctx| Stops::judge(ctx, KEY, cause).unwrap());
+        assert_eq!(stop.next == Next::TriesAgain, expected, "{name}");
     }
 }
 

@@ -2,16 +2,12 @@ use super::paused::{
     discover, discover_with, event, gone, held, open_picture, running, session_kind, ID,
 };
 use crate::claim::Claim;
-use crate::closes::Close;
 use crate::lock::Lock;
-use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
 use crate::press::REVIEW_STOPPED;
 use crate::runs::Runs;
-use crate::sessionworld::{Mocks, World, KEY, NOW, PR_UNREAD};
+use crate::sessionworld::{World, KEY, NOW, PR_UNREAD};
 use crate::stops::Stops;
-use prw_core::config::Settings;
-use prw_core::githost::Wrote;
 use prw_core::log;
 use prw_core::table::Who;
 use prw_pr::picture::Picture;
@@ -20,7 +16,6 @@ use prw_sessions::record::Record;
 use prw_store::door::Call;
 use prw_store::keep::Keep;
 use prw_store::pass::PassEvent;
-use std::sync::{Arc, Mutex};
 
 const OTHER: &str = "orders#302";
 const OTHER_ID: &str = "orders-302-review";
@@ -194,51 +189,15 @@ fn a_review_that_already_posts_its_result_is_left_alone_when_its_pr_is_merged() 
 fn the_lock_on_github_says_that_the_pr_was_merged_or_closed() {
     let mut w = World::new("over-lock");
     w.watched();
-    Settings::put(&w.state_dir(), &["me"], serde_json::json!("me")).unwrap();
     running(&mut w, &picture(false));
-    Lock {
-        id: "old-lock".into(),
-        session: ID.into(),
-        head: "abc1230".into(),
-        step: 3,
-        began: NOW - 600,
-        at: NOW - 60,
-        ..Lock::default()
-    }
-    .put(&mut w.conn, KEY)
-    .unwrap();
+    w.locked_by(ID);
     event(&mut w, "merged");
     w.gone_on_end();
     w.ends(ID, 1);
     discover(&mut w);
 
-    let mut mocks = Mocks::default();
-    let bodies = Arc::new(Mutex::new(Vec::new()));
-    let kept = Arc::clone(&bodies);
-    mocks.host.expect_review_off().returning(|_, _, _| false);
-    mocks
-        .host
-        .expect_edit_review()
-        .returning(move |_, _, id, body| {
-            kept.lock().unwrap().push(body.to_string());
-            Wrote::Done(id.to_string())
-        });
-    mocks
-        .host
-        .expect_dismiss()
-        .returning(|_, _, id, _| Wrote::Done(id.to_string()));
-    let off = w.ctx(|state_dir, sessions, programs, ctx| {
-        let close = Close::of(state_dir, sessions, programs);
-        let parts = ReviewParts {
-            host: Some(&mocks.host),
-            ..mocks.reviews(state_dir, sessions, programs)
-        };
-        parts.session_words(&mocks.host, &close).sweep(ctx)
-    });
-
-    assert_eq!(off, 1);
+    let bodies = w.swept_bodies();
     assert!(Lock::get(&w.conn, KEY).unwrap().is_none());
-    let bodies = bodies.lock().unwrap();
     assert_eq!(bodies.len(), 1, "{bodies:?}");
     assert!(
         bodies[0].contains("  \nThe PR was merged or closed during the review.\n"),

@@ -24,7 +24,7 @@ use crate::endpass::EndPass;
 use crate::level::Level;
 use crate::lock;
 use crate::lock::{Lock, Off};
-use crate::lockbody::{Stop, StopCause};
+use crate::lockbody::{Next, Stop, StopCause};
 use crate::lockpost::LockPost;
 use crate::lockqa::Plan;
 use crate::newslines::NewsLines;
@@ -614,7 +614,7 @@ impl<'a> SessionWords<'a> {
                     now,
                     &Off::Early(Stop {
                         cause: StopCause::AppError,
-                        again: false,
+                        next: Next::AfterAPush,
                     }),
                 ) {
                     prw_core::log::action(&format!(

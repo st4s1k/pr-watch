@@ -15,6 +15,7 @@ use prw_pr::request::PullRequest;
 use prw_sessions::{end::End, launch::Launcher};
 use prw_settings::prauto::PrAuto;
 use prw_store::check::Round;
+use prw_store::decision::Decision;
 use prw_store::door;
 use prw_store::keep;
 use prw_store::pass::{def as pass_def, Pass, PassEvent};
@@ -27,6 +28,8 @@ use crate::closes::Close;
 use crate::firstlook::FirstLook;
 use crate::holds::Hold;
 use crate::hung::Hung;
+use crate::lock::Lock;
+use crate::lockbody::{Next, Stop, StopCause};
 use crate::netcut::NetCut;
 use crate::newslines::NewsLines;
 use crate::oldguard::OldGuard;
@@ -205,6 +208,7 @@ impl Act {
         let launcher = Launcher::of(state_dir, sessions, programs, claude, notifier);
         PlanLimit::run(ctx, state_dir, &Screen::of(sessions), &hung, &launcher)?;
         hung.run(ctx)?;
+        let rules = Rules::read(state_dir);
         for state in ["running", "paused"] {
             for key in ReviewPass::free_in(ctx, state)? {
                 let pass = ReviewPass::of(&key);
@@ -255,7 +259,7 @@ impl Act {
                             }
                         }
                     } else {
-                        Self::drop_queued(ctx, &key)?;
+                        Self::set_aside(ctx, &rules, &key)?;
                     }
                 }
             }
@@ -326,6 +330,46 @@ impl Act {
         Hold::clear(ctx.conn, key)
     }
 
+    fn set_aside(ctx: &mut Ctx, rules: &Rules, key: &str) -> Result<(), Failure> {
+        let stop = Self::set_aside_by_its_pr(ctx, rules, key)?;
+        Self::drop_queued(ctx, key)?;
+        if let Some(stop) = stop {
+            Lock::record_stop(ctx.conn, key, stop)?;
+        }
+        Ok(())
+    }
+
+    fn set_aside_by_its_pr(
+        ctx: &mut Ctx,
+        rules: &Rules,
+        key: &str,
+    ) -> Result<Option<Stop>, Failure> {
+        if Kind::read(ctx.conn, key)?.is_some() {
+            return Ok(None);
+        }
+        let Some(pr) = PullRequest::read(ctx, key)? else {
+            return Ok(None);
+        };
+        if !pr.is_open() {
+            return Ok(Some(Stop {
+                cause: StopCause::PrOver,
+                next: Next::AfterAPush,
+            }));
+        }
+        if Self::reviewable_read(ctx, key, true)? {
+            return Ok(None);
+        }
+        if !rules.background || ctx.shared_picture(key)?.reviewed() {
+            return Ok(None);
+        }
+        let step = Self::queue_step(ctx, rules, key, None)?;
+        let goes_on = matches!(step, Some((_, QueueStep::Queue)));
+        Ok(goes_on.then_some(Stop {
+            cause: StopCause::Unknown,
+            next: Next::WhenPrIsReady,
+        }))
+    }
+
     fn end_running_of_ended_prs(ctx: &mut Ctx, hung: &Hung) -> Result<(), Failure> {
         for key in ReviewPass::free_in(ctx, "running")? {
             let pr = match PullRequest::read(ctx, &key) {
@@ -356,16 +400,17 @@ impl Act {
     fn drop_paused(
         ctx: &mut Ctx,
         state_dir: &StateDir,
+        rules: &Rules,
         hung: &Hung,
         key: &str,
     ) -> Result<(), Failure> {
         let Err(why) = hung.end_session(ctx, key) else {
-            return Self::drop_queued(ctx, key);
+            return Self::set_aside(ctx, rules, key);
         };
         let (running, settings) = (pass_def(Pass::Running), Settings::of(state_dir));
         let since = Self::unwanted_since(ctx, key)?;
         if since.is_some_and(|since| Hung::twice_late(&running, since, ctx.now, &settings)) {
-            Self::drop_queued(ctx, key)?;
+            Self::set_aside(ctx, rules, key)?;
             hung.report_unread(key, "its paused review was taken off the list", &why);
         } else {
             log::action(&format!(
@@ -397,7 +442,7 @@ impl Act {
         for key in ReviewPass::free_in(ctx, "paused")? {
             match Self::reviewable_read(ctx, &key, include_mine) {
                 Ok(true) => {}
-                Ok(false) => Self::drop_paused(ctx, state_dir, hung, &key)?,
+                Ok(false) => Self::drop_paused(ctx, state_dir, &rules, hung, &key)?,
                 Err(why) => log::action(&format!(
                     "{key}: its paused review waits, because its PR could not be read: {}",
                     why.line
@@ -416,7 +461,7 @@ impl Act {
                         entry.put(ctx.conn, &key)?;
                     }
                 }
-                Ok(false) => Self::drop_queued(ctx, &key)?,
+                Ok(false) => Self::set_aside(ctx, &rules, &key)?,
                 Err(why) => log::action(&format!(
                     "{key}: its queued review waits, because its PR could not be read: {}",
                     why.line
@@ -480,34 +525,9 @@ impl Act {
 
     pub(crate) fn queue_if_needed(ctx: &mut Ctx, rules: &Rules, key: &str) -> Result<(), Failure> {
         let pass_state = ReviewPass::of(key).state(ctx)?;
-        let first_look_holds = FirstLook::holds(ctx, key)?;
-        let picture = ctx.shared_picture(key)?;
-        let stops_waits = Stops::waits(ctx.conn, key, picture.head_str())?;
-        let out_of_date = Self::out_of_date(ctx, key, Some(&picture))?;
-        let told = picture.told();
-        let news = told.names();
-        let ended_head = ReviewPass::of(key).ended_head(ctx)?;
-        let by_itself = Self::by_itself(ctx, key);
-        let too_big = rules.too_big(picture.size);
-        let Some(read) = ReadAt::of(
-            picture.head.clone(),
-            0,
-            QueueSnap {
-                pass_state,
-                blocks: QueueBlocks {
-                    first_look_holds,
-                    stops_waits,
-                },
-                out_of_date,
-                has_news: !news.is_empty(),
-                ended_head,
-                by_itself,
-                too_big,
-            },
-        ) else {
+        let Some((decision, step)) = Self::queue_step(ctx, rules, key, pass_state)? else {
             return Ok(());
         };
-        let (decision, step) = ActRule::decide_queue_if_needed(&read, key);
         match step {
             QueueStep::Skip => return Ok(()),
             QueueStep::ForgetAndClear => {
@@ -531,13 +551,39 @@ impl Act {
         }
         .apply_changes(ctx.conn, &decision.changes)
         .map_err(ShellError::into_failure)?;
+        let picture = ctx.shared_picture(key)?;
+        let told = picture.told();
         let pass = ReviewPass::of(key);
         pass.queue(ctx)?;
-        if !news.is_empty() {
+        if !told.names().is_empty() {
             pass.news_put(ctx, &told.since)?;
             log::action(&NewsLines(&told).queued(key));
         }
         Entry::seen(&picture, ctx.now).put(ctx.conn, key)
+    }
+
+    fn queue_step(
+        ctx: &mut Ctx,
+        rules: &Rules,
+        key: &str,
+        pass_state: Option<String>,
+    ) -> Result<Option<(Decision<()>, QueueStep)>, Failure> {
+        let first_look_holds = FirstLook::holds(ctx, key)?;
+        let picture = ctx.shared_picture(key)?;
+        let snap = QueueSnap {
+            pass_state,
+            blocks: QueueBlocks {
+                first_look_holds,
+                stops_waits: Stops::waits(ctx.conn, key, picture.head_str())?,
+            },
+            out_of_date: Self::out_of_date(ctx, key, Some(&picture))?,
+            has_news: !picture.told().names().is_empty(),
+            ended_head: ReviewPass::of(key).ended_head(ctx)?,
+            by_itself: Self::by_itself(ctx, key),
+            too_big: rules.too_big(picture.size),
+        };
+        Ok(ReadAt::of(picture.head.clone(), 0, snap)
+            .map(|read| ActRule::decide_queue_if_needed(&read, key)))
     }
 
     fn without_reviews(settings: &Settings) -> &'static str {

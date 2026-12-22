@@ -1,7 +1,7 @@
 use prw_types::footer::Footer;
 
 use crate::lock::OFF;
-use crate::lockbody::{Ended, LockBody, Running, StopCause};
+use crate::lockbody::{Ended, LockBody, Next, Running, Stop, StopCause};
 use crate::lockqa::{Plan, Question, Searched, Source};
 use prw_settings::refs::Kind;
 
@@ -98,7 +98,6 @@ fn ended(skipped: &[(usize, String)]) -> Ended<'_> {
         skipped,
         at: MOMENT,
         goes_on: Some(MOMENT + 3600),
-        again: false,
         no_approval: None,
     }
 }
@@ -133,14 +132,11 @@ fn the_lock_and_the_verdict() -> Vec<(String, String, bool)> {
         ("the dismissal".to_string(), OFF.to_string(), false),
     ];
     for cause in StopCause::ALL {
-        for again in [false, true] {
-            let ended = Ended {
-                again,
-                ..ended(&ticket_skipped)
-            };
+        for next in [Next::TriesAgain, Next::AfterAPush, Next::WhenPrIsReady] {
+            let stop = Stop { cause, next };
             texts.push((
-                format!("the stopped lock ({cause:?}, tried again: {again})"),
-                LockBody::stopped(3, cause, &ended, &plan(), &repos()),
+                format!("the stopped lock ({stop:?})"),
+                LockBody::stopped(3, stop, &ended(&ticket_skipped), &plan(), &repos()),
                 true,
             ));
         }

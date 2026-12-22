@@ -104,7 +104,7 @@
     "code": 502
   },
   "/api/reviews": {
-    "body": "{\"band\":{\"bands\":[{\"count\":0,\"empty\":\"Nothing needs you right now\",\"folded\":false,\"name\":\"review_requested\",\"needs\":0,\"rows\":[],\"said\":\"nothing needs you\",\"title\":\"Review requested\"}],\"loading\":\"No cards yet · press Check now\",\"none\":null},\"cover\":null}",
+    "body": "{\"band\":{\"bands\":[{\"count\":0,\"empty\":\"Nobody asks you for a review right now\",\"folded\":false,\"name\":\"review_requested\",\"needs\":0,\"rows\":[],\"said\":\"nothing needs you\",\"title\":\"Review requested\"}],\"loading\":\"No cards yet · press Check now\",\"none\":null},\"cover\":null}",
     "code": 200
   },
   "/api/runs?repo=orders&pr=202": {

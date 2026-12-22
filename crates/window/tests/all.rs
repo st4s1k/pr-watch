@@ -111,6 +111,7 @@ mod recent;
 mod reviewgo;
 mod reviews;
 mod reviewsdid;
+mod reviewslook;
 #[cfg(feature = "plus")]
 mod rowdetail;
 mod rulelists;

@@ -1,4 +1,4 @@
-use crate::lastread::{fit_review_row, LastReadUi, ReviewRowWidths};
+use crate::lastread::{fit_review_row, KeptAge, LastReadUi, ReviewRowWidths};
 use crate::reviews::{CardToneUi, Checks, ReviewRow, RowKindUi, Said};
 use crate::rowactions::detail_button;
 use eframe::egui::{
@@ -85,15 +85,22 @@ impl ReviewRowView<'_> {
         let right = detail_cell.left() - theme::WIDE_GAP;
         let title_right = self.tag_strip(ui, left, right, first);
         let title_cut = self.title(ui, left, title_right, first);
-        self.details(ui, left, right, second);
+        let details_cut = self.details(ui, left, right, second);
         let mut hover_lines: Vec<String> = Vec::new();
         if title_cut {
             hover_lines.push(row.title.clone());
         }
+        if details_cut {
+            let whose = row
+                .by()
+                .map_or_else(String::new, |by| format!(" \u{b7} {by}"));
+            hover_lines.push(format!("{} #{}{whose}", row.repo, row.number));
+        }
         if let Some(size) = row.size() {
             hover_lines.push(size);
         }
-        if !row.words.is_empty() {
+        let on_tag = Self::tag(row).is_some_and(|tag| tag.words == row.words);
+        if !row.words.is_empty() && !on_tag {
             hover_lines.push(row.words.clone());
         }
         let response = if hover_lines.is_empty() {
@@ -167,86 +174,68 @@ impl ReviewRowView<'_> {
         cut
     }
 
-    fn details(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) {
+    fn details(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> bool {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let body = theme::regular(theme::BODY);
-        let Some(lr) = row.last_read.as_ref().filter(|lr| lr.active()) else {
-            let mut line = Line::of(ui, left, right, cy);
-            line.put(format!("{} ", row.repo), body.clone(), t.muted);
-            line.link(format!("#{} \u{2197}", row.number), &row.url, &row.key);
-            if let Some(by) = row.by() {
-                let tip = (!row.author.is_empty()).then_some(row.author.as_str());
-                line.dot_hover(by, body.clone(), t.muted, tip);
-            }
-            if let Some(age) = row.age(self.now) {
-                let colour = if row.old { t.amber } else { t.muted };
-                line.dot_put(age, body, colour);
-            }
-            if let Some(badge) = Self::blocker(row) {
-                line.pill(badge, Tone::Red, &row.key);
-            }
-            return;
-        };
-
-        let measure = |text: &str| -> f32 {
-            ui.painter()
-                .layout_no_wrap(text.to_string(), body.clone(), Color32::TRANSPARENT)
-                .size()
-                .x
-        };
-        let repo_words = format!("{} ", row.repo);
+        let measure = |text: &str| parts::text_width(ui.ctx(), text, body.clone());
+        let own_age = row.age(self.now);
+        let last_read = row.last_read.as_ref().filter(|lr| lr.active());
         let link_words = format!("#{} \u{2197}", row.number);
-        let row_room = (right - left).max(0.0);
-        let link_w = measure(&link_words);
-        let dot_w = measure(" · ");
-        let long_w = measure(&lr.long());
-        let short_w = measure(&lr.short());
         let blocker = Self::blocker(row);
-        let blocker_w = blocker.map_or(0.0, |b| theme::SMALL_GAP + parts::pill_width(ui.ctx(), b));
-        let repo_cap = (row_room - link_w - dot_w - short_w).max(0.0);
-        let repo_w = measure(&repo_words).min(repo_cap);
+        let own_w = own_age.as_deref().map(measure);
+        let kept_age = match last_read {
+            Some(lr) => Some(KeptAge {
+                long: measure(&lr.long()),
+                short: measure(&lr.short()),
+            }),
+            None => own_w.map(|wide| KeptAge {
+                long: wide,
+                short: wide,
+            }),
+        };
         let fit = fit_review_row(&ReviewRowWidths {
-            room: row_room,
-            dot: dot_w,
-            base: repo_w + link_w,
+            room: (right - left).max(0.0),
+            dot: measure(" \u{b7} "),
+            repo: measure(&format!("{} ", row.repo)),
+            link: measure(&link_words),
             author: row.by().map(measure),
-            own_age: row.age(self.now).as_deref().map(measure),
-            long_age: long_w,
-            short_age: short_w,
-            blocker: blocker_w,
+            own_age: own_w.filter(|_| last_read.is_some()),
+            kept_age,
+            blocker: blocker.map_or(0.0, |b| theme::SMALL_GAP + parts::pill_width(ui.ctx(), b)),
         });
 
         let mut line = Line::of(ui, left, right, cy);
-        line.put_repo(&row.repo, body.clone(), t.muted, repo_cap);
+        let repo_cut = line.put_repo(&row.repo, body.clone(), t.muted, fit.repo_room);
         line.link(link_words, &row.url, &row.key);
-        if fit.show_author {
-            if let Some(by) = row.by() {
-                let tip = (!row.author.is_empty()).then_some(row.author.as_str());
-                line.dot_hover(by, body.clone(), t.muted, tip);
-            }
+        if let Some(by) = row.by().filter(|_| fit.show_author) {
+            let tip = (!row.author.is_empty()).then_some(row.author.as_str());
+            line.dot_hover(by, body.clone(), t.muted, tip);
         }
-        if fit.show_own_age {
-            if let Some(age) = row.age(self.now) {
-                let colour = if row.old { t.amber } else { t.muted };
-                line.dot_put(age, body.clone(), colour);
-            }
+        if let Some(age) = own_age.filter(|_| last_read.is_none() || fit.show_own_age) {
+            let colour = if row.old { t.amber } else { t.muted };
+            line.dot_put(age, body.clone(), colour);
         }
-        let age_words = lr.text(fit.form);
-        let rect = line.dot_put_rect(&age_words, body, t.muted);
+        let read = last_read.map(|lr| {
+            let words = lr.text(fit.form);
+            (lr, line.dot_put_rect(&words, body, t.muted), words)
+        });
         if let Some(badge) = blocker {
             line.pill(badge, Tone::Red, &row.key);
         }
-        lr.paint_hover(
-            ui,
-            &crate::lastread::HoverTarget {
-                rect,
-                words: &age_words,
-                repo: &row.repo,
-                kind: "review-last-read",
-                key: &row.key,
-            },
-        );
+        if let Some((lr, rect, words)) = read {
+            lr.paint_hover(
+                ui,
+                &crate::lastread::HoverTarget {
+                    rect,
+                    words: &words,
+                    repo: &row.repo,
+                    kind: "review-last-read",
+                    key: &row.key,
+                },
+            );
+        }
+        repo_cut || (row.by().is_some() && !fit.show_author)
     }
 }
 
@@ -273,25 +262,7 @@ impl<'a> Line<'a> {
         }
     }
 
-    fn put(&mut self, words: impl Into<String>, font: FontId, colour: Color32) {
-        let room = (self.right - self.x).max(0.0);
-        if room <= 0.0 {
-            return;
-        }
-        let words = words.into();
-        let galley = self
-            .ui
-            .painter()
-            .layout_no_wrap(words.clone(), font.clone(), colour);
-        let galley = if galley.size().x > room {
-            widgets::truncated(self.ui, words, font, colour, room)
-        } else {
-            galley
-        };
-        self.set(galley, colour);
-    }
-
-    fn put_repo(&mut self, repo: &str, font: FontId, colour: Color32, cap: f32) {
+    fn put_repo(&mut self, repo: &str, font: FontId, colour: Color32, cap: f32) -> bool {
         let cap = cap.min((self.right - self.x).max(0.0));
         let with_space = format!("{repo} ");
         let full = self
@@ -300,7 +271,7 @@ impl<'a> Line<'a> {
             .layout_no_wrap(with_space.clone(), font.clone(), colour);
         if full.size().x <= cap + theme::KIT_STROKE {
             self.set(full, colour);
-            return;
+            return false;
         }
         let raw_w = self
             .ui
@@ -311,13 +282,14 @@ impl<'a> Line<'a> {
         let space_w = (full.size().x - raw_w).max(0.0);
         let word_cap = (cap - space_w).max(0.0);
         if word_cap <= 0.0 {
-            return;
+            return true;
         }
         let galley = widgets::truncated(self.ui, repo, font, colour, word_cap);
         if galley.size().x + space_w <= cap + theme::KIT_STROKE {
             self.set(galley, colour);
             self.x += space_w;
         }
+        true
     }
 
     fn dot_put(&mut self, words: impl Into<String>, font: FontId, colour: Color32) {

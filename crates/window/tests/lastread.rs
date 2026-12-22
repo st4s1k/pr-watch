@@ -1,5 +1,6 @@
 use prw_window::lastread::{
-    fit_my_row, fit_review_row, AgeForm, MyRowFit, MyRowWidths, ReviewRowFit, ReviewRowWidths,
+    fit_my_row, fit_review_row, AgeForm, KeptAge, MyRowFit, MyRowWidths, ReviewRowFit,
+    ReviewRowWidths,
 };
 
 #[test]
@@ -114,53 +115,68 @@ fn my_row_drops_parts_right_to_left_then_shortens_age_then_cuts_state_and_calls(
 }
 
 #[test]
-fn review_row_drops_own_age_then_author_then_shortens_age() {
+fn review_row_drops_own_age_then_author_then_shortens_age_then_cuts_the_repo() {
     let mut w = ReviewRowWidths {
         room: 330.0,
         dot: 10.0,
-        base: 60.0,
+        repo: 20.0,
+        link: 40.0,
         author: Some(70.0),
         own_age: Some(30.0),
-        long_age: 90.0,
-        short_age: 55.0,
+        kept_age: Some(KeptAge {
+            long: 90.0,
+            short: 55.0,
+        }),
         blocker: 50.0,
     };
-    assert_eq!(
-        fit_review_row(&w),
-        ReviewRowFit {
-            show_author: true,
-            show_own_age: true,
-            form: AgeForm::Long
-        }
-    );
+    let whole = ReviewRowFit {
+        repo_room: 20.0,
+        show_author: true,
+        show_own_age: true,
+        form: AgeForm::Long,
+    };
+    assert_eq!(fit_review_row(&w), whole);
 
     w.room = 329.0;
-    assert_eq!(
-        fit_review_row(&w),
-        ReviewRowFit {
-            show_author: true,
-            show_own_age: false,
-            form: AgeForm::Long
-        }
-    );
+    let no_own_age = ReviewRowFit {
+        show_own_age: false,
+        ..whole
+    };
+    assert_eq!(fit_review_row(&w), no_own_age);
 
     w.room = 289.0;
-    assert_eq!(
-        fit_review_row(&w),
-        ReviewRowFit {
-            show_author: false,
-            show_own_age: false,
-            form: AgeForm::Long
-        }
-    );
+    let no_author = ReviewRowFit {
+        show_author: false,
+        ..no_own_age
+    };
+    assert_eq!(fit_review_row(&w), no_author);
 
     w.room = 209.0;
-    assert_eq!(
-        fit_review_row(&w),
-        ReviewRowFit {
-            show_author: false,
-            show_own_age: false,
-            form: AgeForm::Short
-        }
-    );
+    let short = ReviewRowFit {
+        form: AgeForm::Short,
+        ..no_author
+    };
+    assert_eq!(fit_review_row(&w), short);
+
+    w.room = 170.0;
+    let cut = ReviewRowFit {
+        repo_room: 15.0,
+        ..short
+    };
+    assert_eq!(fit_review_row(&w), cut);
+}
+
+#[test]
+fn a_review_row_with_no_age_gives_its_room_to_the_repo() {
+    let fit = fit_review_row(&ReviewRowWidths {
+        room: 100.0,
+        dot: 10.0,
+        repo: 60.0,
+        link: 40.0,
+        author: Some(70.0),
+        own_age: None,
+        kept_age: None,
+        blocker: 0.0,
+    });
+    assert_eq!((fit.repo_room, fit.show_author), (60.0, false));
 }

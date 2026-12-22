@@ -770,7 +770,10 @@ fn a_repo_without_open_prs_counts_as_read_by_its_note() {
         .iter()
         .find(|one| one["name"] == "review_requested")
         .unwrap();
-    assert_eq!(asks["empty"], json!("Nothing needs you right now"));
+    assert_eq!(
+        asks["empty"],
+        json!("Nobody asks you for a review right now")
+    );
 }
 
 #[test]

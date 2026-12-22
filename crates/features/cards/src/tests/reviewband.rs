@@ -74,7 +74,7 @@ fn bands_stand_in_order_and_empty_ones_go() {
 
     let requested = band(&window, "review_requested");
     assert_eq!(requested["count"], 0);
-    assert_eq!(requested["empty"], "Nothing needs you right now");
+    assert_eq!(requested["empty"], "Nobody asks you for a review right now");
     assert_eq!(requested["title"], "Review requested");
 
     let in_review = band(&window, "in_review");

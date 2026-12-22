@@ -37,19 +37,26 @@ pub struct MyRowFit {
     pub show_spin: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct KeptAge {
+    pub long: f32,
+    pub short: f32,
+}
+
 pub struct ReviewRowWidths {
     pub room: f32,
     pub dot: f32,
-    pub base: f32,
+    pub repo: f32,
+    pub link: f32,
     pub author: Option<f32>,
     pub own_age: Option<f32>,
-    pub long_age: f32,
-    pub short_age: f32,
+    pub kept_age: Option<KeptAge>,
     pub blocker: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ReviewRowFit {
+    pub repo_room: f32,
     pub show_author: bool,
     pub show_own_age: bool,
     pub form: AgeForm,
@@ -196,38 +203,31 @@ pub fn fit_my_row(w: &MyRowWidths<'_>) -> MyRowFit {
 }
 
 pub fn fit_review_row(w: &ReviewRowWidths) -> ReviewRowFit {
-    let fits = |show_author: bool, show_own_age: bool, age_w: f32| -> bool {
-        let mut total = w.base;
-        if show_author {
-            if let Some(author) = w.author {
-                total += w.dot + author;
-            }
-        }
-        if show_own_age {
-            if let Some(own) = w.own_age {
-                total += w.dot + own;
-            }
-        }
-        total += w.dot + age_w + w.blocker;
-        total <= w.room + 0.01
+    let dotted = |part: Option<f32>| part.map_or(0.0, |wide| w.dot + wide);
+    let kept = |form: AgeForm| {
+        let age = w.kept_age.map(|age| match form {
+            AgeForm::Long => age.long,
+            AgeForm::Short => age.short,
+        });
+        w.link + dotted(age) + w.blocker
     };
-
-    let has_author = w.author.is_some();
-    let has_own = w.own_age.is_some();
-    for (show_author, show_own_age, form, age_w) in [
-        (has_author, has_own, AgeForm::Long, w.long_age),
-        (has_author, false, AgeForm::Long, w.long_age),
-        (false, false, AgeForm::Long, w.long_age),
+    let (author, own_age) = (dotted(w.author), dotted(w.own_age));
+    for (show_author, show_own_age, extra) in [
+        (w.author.is_some(), w.own_age.is_some(), author + own_age),
+        (w.author.is_some(), false, author),
+        (false, false, 0.0),
     ] {
-        if fits(show_author, show_own_age, age_w) {
+        if w.repo + extra + kept(AgeForm::Long) <= w.room + 0.01 {
             return ReviewRowFit {
+                repo_room: w.repo,
                 show_author,
                 show_own_age,
-                form,
+                form: AgeForm::Long,
             };
         }
     }
     ReviewRowFit {
+        repo_room: (w.room - kept(AgeForm::Short)).clamp(0.0, w.repo),
         show_author: false,
         show_own_age: false,
         form: AgeForm::Short,

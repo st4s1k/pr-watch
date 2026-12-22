@@ -169,7 +169,7 @@ impl ReviewsPane<'_> {
         }
         if open {
             if band.rows.is_empty() {
-                PaneHead::line(ui, &band.empty, t.muted);
+                PaneHead::line_at(ui, ReviewRowView::text_left(), &band.empty, t.muted);
             }
             let wanted = band
                 .rows

@@ -58,7 +58,7 @@ impl Section {
 
     pub const fn empty(self) -> &'static str {
         match self {
-            Section::ReviewRequested => "Nothing needs you right now",
+            Section::ReviewRequested => "Nobody asks you for a review right now",
             Section::InReview | Section::Approved | Section::Draft | Section::NotReviewed => "",
         }
     }

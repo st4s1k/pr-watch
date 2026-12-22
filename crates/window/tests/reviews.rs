@@ -181,7 +181,7 @@ fn your_turn_says_its_words_while_it_holds_no_pr() {
         prw.review_answers(vec![Ok(answer)]),
     );
     assert!(harness
-        .query_by_label("Nothing needs you right now")
+        .query_by_label("Nobody asks you for a review right now")
         .is_some());
     assert!(harness.query_by_label("PR reviews 11").is_some());
 }

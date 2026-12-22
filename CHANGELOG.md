@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A narrow PR reviews row keeps its number, its age and its badge
+
+- **Fixed** When a row in **PR reviews** is narrow, the repo name is cut with "…", and the link to the PR, its age and the **Conflict** or **CI failed** badge stay whole. Before, a long repo name pushed the age off the row, and a badge could be cut in the middle.
+- **Fixed** When a row leaves out the author or cuts the repo, both show in full on hover.
+- **Changed** With no review asked of you, **Review requested** says "Nobody asks you for a review right now". Before, it said that nothing needs you, also when a PR in **In review** did.
+
 ### Merged today cuts fewer titles and wraps the long texts under them
 
 - **Fixed** In **Merged today**, a title is cut only when it does not fit. Before, each title left room for the **Delete branch** link, which shows only under the pointer.

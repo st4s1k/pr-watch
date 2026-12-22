@@ -255,6 +255,7 @@ fn a_session_writing_at_every_step_wakes_no_read() {
         ".board-shares.json",
         ".board-seen.json",
         "x.tmp",
+        "quick-0123abc.log.lints",
     ] {
         assert!(
             live::its_own(Path::new("/t/state").join(name).as_path()),
@@ -604,7 +605,7 @@ fn dropping_live_ends_the_reader_thread() {
         .expect("reader thread should exit when Live is dropped");
 }
 
-const QUIET_FILES: [&str; 9] = [
+const QUIET_FILES: [&str; 11] = [
     "ship.lock",
     "ship.lock.d/pid",
     ".watchdog-up",
@@ -614,6 +615,8 @@ const QUIET_FILES: [&str; 9] = [
     ".gate-ask",
     "health.json",
     "health-logins.json",
+    "standing-health.json",
+    ".watchdog-held",
 ];
 
 fn put(w: &World, name: &str, text: &str) {
@@ -635,6 +638,8 @@ fn lock_and_heartbeat_events_wake_no_read_and_news_and_mixed_events_do() {
         ("topics", "x.md"),
         ("state", "ship.lock.txt"),
         ("state", "health.jsonl"),
+        ("state", "standing-bugs.json"),
+        ("sessions", "quick-0123abc.log"),
     ] {
         let path = Path::new("/t").join(folder).join(name);
         assert!(live::wakes(&[path]), "{folder}/{name} is news");

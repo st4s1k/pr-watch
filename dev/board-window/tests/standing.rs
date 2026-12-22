@@ -77,6 +77,100 @@ fn killed_runner_with_dead_pid_is_stopped_and_restart_overwrites() {
     );
 }
 
+fn waiting_on_hold(name: &str, now: i64) -> PathBuf {
+    let path = dir(name).join("standing-queue.json");
+    let mut s = Standing::new("queue", "queue", Stage::Build, now);
+    s.item = "The item.".to_string();
+    s.set_wait(WaitWhy::Hold, None, now);
+    s.write(&path).unwrap();
+    path
+}
+
+#[test]
+fn the_same_wait_said_again_leaves_the_file_until_it_is_five_minutes_old() {
+    let began = at("2026-12-18 10:00").as_second();
+    let path = waiting_on_hold("same-wait", began);
+    let first = fs::read_to_string(&path).unwrap();
+    let say_again = |now| {
+        Standing::update(&path, None, now, |s, now| {
+            s.set_wait(WaitWhy::Hold, None, now);
+        })
+        .unwrap();
+    };
+
+    for after in [30, 299] {
+        say_again(began + after);
+        assert_eq!(fs::read_to_string(&path).unwrap(), first, "{after} s later");
+    }
+
+    say_again(began + 300);
+    let said = Standing::read(&path).unwrap();
+    assert_eq!(said.at, began + 300);
+    assert_eq!(said.waits.unwrap().since, began);
+}
+
+#[test]
+fn a_change_of_anything_but_the_time_is_on_the_file_at_once() {
+    type Change = fn(&mut Standing, i64);
+    let began = at("2026-12-18 10:00").as_second();
+    let changes: [(&str, Change); 6] = [
+        ("reason", |s, now| s.set_wait(WaitWhy::Room, None, now)),
+        ("wait's end", |s, now| {
+            s.set_wait(WaitWhy::Hold, Some(now + 60), now);
+        }),
+        ("item", |s, now| {
+            s.set_stage(Stage::Build, "Another item.", now);
+        }),
+        ("stage", |s, now| s.set_stage(Stage::Review, "", now)),
+        ("cleared wait", Standing::clear_wait),
+        ("stop", |s, now| s.set_stop(Stop::ByYou, now)),
+    ];
+    for (what, change) in changes {
+        let path = waiting_on_hold("changes", began);
+        let mut expected = Standing::read(&path).unwrap();
+        change(&mut expected, began + 1);
+
+        Standing::update(&path, None, began + 1, change).unwrap();
+
+        let said = Standing::read(&path).unwrap();
+        assert_eq!(said, expected, "{what}");
+        assert_eq!(said.at, began + 1, "{what}");
+    }
+}
+
+#[test]
+fn a_missing_file_is_written_only_when_the_caller_brings_its_first_standing() {
+    let now = at("2026-12-18 10:00").as_second();
+    let path = dir("missing").join("standing-queue.json");
+
+    Standing::update(&path, None, now, |s, now| s.set_stage(Stage::Idle, "", now)).unwrap();
+    assert!(!path.exists());
+
+    let first = Standing::new("queue", "queue", Stage::Idle, now);
+    Standing::update(&path, Some(first.clone()), now, |s, now| {
+        s.set_stage(Stage::Idle, "", now);
+    })
+    .unwrap();
+    assert_eq!(Standing::read(&path), Some(first));
+}
+
+#[test]
+fn a_standing_from_just_before_its_started_line_is_usable_once_said_again() {
+    let started = at("2026-12-18 10:01");
+    let began = started.as_second() - 9;
+    let path = waiting_on_hold("before-started", began);
+    assert_eq!(
+        Standing::usable(Standing::read(&path).as_ref(), Some(started)),
+        None
+    );
+
+    Standing::update(&path, None, began + 300, |s, now| {
+        s.set_wait(WaitWhy::Hold, None, now);
+    })
+    .unwrap();
+    assert!(Standing::usable(Standing::read(&path).as_ref(), Some(started)).is_some());
+}
+
 #[test]
 fn two_workers_write_two_independent_files() {
     let root = dir("workers");
@@ -207,7 +301,11 @@ fn tools_flight_clear_resets_to_idle_and_keeps_standing_file() {
         tools::record_for(&mut Kept::default(), &t.path().join("state"), 1).unwrap(),
         None
     );
-    standing::update_file(&file, |s, now| s.set_wait(WaitWhy::Paused, None, now));
+    let now = standing::now_seconds();
+    Standing::update(&file, None, now, |s, now| {
+        s.set_wait(WaitWhy::Paused, None, now);
+    })
+    .unwrap();
     assert_eq!(
         Standing::read(&file).unwrap().waits.map(|w| w.why),
         Some(WaitWhy::Paused)
@@ -1043,7 +1141,7 @@ fn standing_test_guard_panics_on_real_dev_home() {
     })
     .is_err());
     assert!(std::panic::catch_unwind(|| {
-        standing::update_file(&real_standing, |_, _| {});
+        let _ = Standing::update(&real_standing, None, 1_700_000_000, |_, _| {});
     })
     .is_err());
     assert!(std::panic::catch_unwind(|| {

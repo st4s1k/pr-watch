@@ -290,12 +290,9 @@ impl Pass {
             return;
         };
         let now = standing::now_seconds();
-        let mut s = Standing::read(&path).unwrap_or_else(|| {
-            let worker = Standing::worker_for(self.name(), self.waits.ship.lane.worker);
-            Standing::new(self.name(), &worker, Stage::Idle, now)
-        });
-        f(&mut s, now);
-        let _ = s.write(&path);
+        let worker = Standing::worker_for(self.name(), self.waits.ship.lane.worker);
+        let first = Standing::new(self.name(), &worker, Stage::Idle, now);
+        let _ = Standing::update(&path, Some(first), now, f);
     }
 
     pub fn standing_stage(&mut self, stage: Stage, item: &str) {

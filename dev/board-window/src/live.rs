@@ -203,7 +203,7 @@ pub fn its_own(path: &Path) -> bool {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
     let own = name.starts_with(".progress")
         || name.starts_with(".board-")
-        || path.extension().is_some_and(|e| e == "tmp");
+        || path.extension().is_some_and(|e| e == "tmp" || e == "lints");
     own || matches!(
         name,
         "prw-dev.front"
@@ -222,7 +222,13 @@ pub fn quiet(path: &Path) -> bool {
         || name.starts_with(".mac-")
         || matches!(
             name,
-            ".watchdog-up" | ".watchdog-pids" | ".gate-ask" | "health.json" | "health-logins.json"
+            ".watchdog-up"
+                | ".watchdog-pids"
+                | ".watchdog-held"
+                | ".gate-ask"
+                | "health.json"
+                | "health-logins.json"
+                | "standing-health.json"
         )
         || path.components().any(|c| {
             c.as_os_str()

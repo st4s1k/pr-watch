@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub const SCHEMA_VERSION: u32 = 1;
+const SAID_AGAIN_AFTER_SECS: i64 = 5 * 60;
 pub const ENV_FILE: &str = "PRW_STANDING_FILE";
 
 thread_local! {
@@ -332,6 +333,32 @@ impl Standing {
         files::put_unique(path, &text)
     }
 
+    pub fn update(
+        path: &Path,
+        when_missing: Option<Self>,
+        now: i64,
+        change: impl FnOnce(&mut Self, i64),
+    ) -> Result<(), Error> {
+        crate::cmds::devhome::DevHome::guard_path(path);
+        let on_file = Self::read(path);
+        let Some(mut standing) = on_file.clone().or(when_missing) else {
+            return Ok(());
+        };
+        change(&mut standing, now);
+        if on_file.is_some_and(|old| !standing.is_news_after(&old)) {
+            return Ok(());
+        }
+        standing.write(path)
+    }
+
+    fn is_news_after(&self, old: &Self) -> bool {
+        let only_said_again = Self {
+            at: self.at,
+            ..old.clone()
+        };
+        *self != only_said_again || self.at - old.at >= SAID_AGAIN_AFTER_SECS
+    }
+
     pub fn usable(standing: Option<&Self>, runner_start: Option<Timestamp>) -> Option<&Self> {
         let s = standing?;
         if s.version == 0 || s.version > SCHEMA_VERSION {
@@ -512,19 +539,9 @@ pub fn now_seconds() -> i64 {
     Timestamp::now().as_second()
 }
 
-pub fn update_file(path: &Path, f: impl FnOnce(&mut Standing, i64)) {
-    crate::cmds::devhome::DevHome::guard_path(path);
-    let Some(mut standing) = Standing::read(path) else {
-        return;
-    };
-    let now = now_seconds();
-    f(&mut standing, now);
-    let _ = standing.write(path);
-}
-
 pub fn update_current(f: impl FnOnce(&mut Standing, i64)) {
     if let Some(path) = current_path() {
-        update_file(&path, f);
+        let _ = Standing::update(&path, None, now_seconds(), f);
     }
 }
 

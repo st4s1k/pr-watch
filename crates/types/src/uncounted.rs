@@ -188,6 +188,10 @@ pub fn paused(on: bool, now: i64) {
     }
 }
 
+pub fn is_paused() -> bool {
+    SPANS.lock().is_ok_and(|spans| spans.paused_from.is_some())
+}
+
 pub fn since(from: i64, now: i64) -> i64 {
     let Ok(spans) = SPANS.lock() else {
         return 0;

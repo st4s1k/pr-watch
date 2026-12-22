@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### While PR Watch can't reach GitHub, it no longer reports "Update check failed" too
+
+- **Fixed** While PR Watch waits for GitHub, for example with the VPN off, its own update check and automatic update now wait too. They go on by themselves when GitHub answers. Before, Errors got the warning "Update check failed" on top, again every 30 minutes. **Check for updates** and **Update** still work at once when you press them.
+
 ### One place says how often PR Watch checks now
 
 - **Fixed** The `/api/summary` interval now uses the same default and 30 s minimum as the checker loop.

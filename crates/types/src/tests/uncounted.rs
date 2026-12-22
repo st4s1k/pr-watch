@@ -4,7 +4,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use crate::awakeclock::AwakeClock;
 use crate::clock::{self, DAY};
 
-use super::{awake, covered, keep_in, read_from, reset, since, tick_at};
+use super::{awake, covered, is_paused, keep_in, paused, read_from, reset, since, tick_at};
 
 const MINUTE: i64 = 60;
 const HOUR: i64 = 3600;
@@ -62,6 +62,17 @@ fn a_span_counts_only_where_the_pass_ran() {
 fn a_sleep_inside_a_pause_counts_once() {
     let spans = [(100, 400), (200, 300), (350, 500)];
     assert_eq!(covered(spans.into_iter(), 0, 1000), 400);
+}
+
+#[test]
+fn a_pause_stands_from_its_start_to_its_end() {
+    reset();
+    assert!(!is_paused());
+    paused(true, 1000);
+    assert!(is_paused());
+    paused(false, 1060);
+    assert!(!is_paused());
+    reset();
 }
 
 #[test]

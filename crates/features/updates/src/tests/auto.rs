@@ -1,3 +1,6 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+
 use prw_answers::updateline::Show;
 use prw_core::config::Settings;
 use prw_core::here::Here;
@@ -5,7 +8,7 @@ use prw_core::log;
 use prw_errors::Record;
 use prw_store::store;
 use prw_store::testhelp::TestDb;
-use prw_types::clock;
+use prw_types::{clock, uncounted};
 use serde_json::json;
 
 use super::Auto;
@@ -138,6 +141,101 @@ fn with_no_newer_release_a_broken_config_json_makes_no_update_wait() {
 
     assert_eq!(answer["action"], "none", "{answer}");
     assert!(Saved(&world.state_dir).read()["autoWait"].is_null());
+}
+
+fn asked_for_the_list(world: &mut World) -> Arc<AtomicUsize> {
+    let asked = Arc::new(AtomicUsize::new(0));
+    let full = Arc::clone(&asked);
+    world.feed.expect_list().returning(move |_, _| {
+        full.fetch_add(1, Ordering::SeqCst);
+        Ok("[]".into())
+    });
+    let quick = Arc::clone(&asked);
+    world.feed.expect_list_since().returning(move |_, _, _| {
+        quick.fetch_add(1, Ordering::SeqCst);
+        Err(prw_core::HostError::NotModified("304".into()))
+    });
+    asked
+}
+
+fn waits_for_the_network(name: &str, saved: &serde_json::Value) {
+    uncounted::reset();
+    let mut world = World::new(name);
+    world.config(r#"{"auto_update": false}"#);
+    let here = world.app("github.com/acme/pr-watch");
+    let asked = asked_for_the_list(&mut world);
+    Saved(&world.state_dir).write(saved);
+    let before = Saved(&world.state_dir).read();
+    let auto = auto(&world, &here);
+
+    uncounted::paused(true, clock::now());
+    let ticked = auto.tick();
+
+    assert_eq!((ticked, asked.load(Ordering::SeqCst)), (false, 0));
+    assert_eq!(Saved(&world.state_dir).read(), before);
+    let conn = store::open(&world.state_dir.db()).unwrap();
+    assert!(Record::list(&conn, false).unwrap().is_empty());
+
+    uncounted::paused(false, clock::now());
+    auto.tick();
+
+    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    uncounted::reset();
+}
+
+#[test]
+fn a_due_look_waits_while_the_network_is_gone_and_runs_at_the_first_tick_after() {
+    waits_for_the_network("pause-due", &json!({}));
+}
+
+#[test]
+fn a_quick_look_waits_while_the_network_is_gone_and_runs_at_the_first_tick_after() {
+    let looked = json!({"checkedAt": clock::stamp(clock::now())});
+    waits_for_the_network("pause-quick", &looked);
+}
+
+#[test]
+fn an_automatic_update_waits_while_the_network_is_gone_and_installs_after() {
+    uncounted::reset();
+    let mut world = World::new("pause-install");
+    world.config(r#"{"auto_update": true}"#);
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    world.git.expect_merge_ff().times(0);
+    world.notifier.expect_send().times(0);
+
+    uncounted::paused(true, clock::now());
+    auto(&world, &here).tick();
+
+    world.git.checkpoint();
+    world.notifier.checkpoint();
+    world.one_release_behind(&[]);
+    world
+        .git
+        .expect_merge_ff()
+        .times(1)
+        .returning(|_, _| Ok(()));
+    world.notifier.expect_send().times(1).return_const(());
+    uncounted::paused(false, clock::now());
+    auto(&world, &here).tick();
+
+    let saved = Saved(&world.state_dir).read();
+    assert_eq!(saved["autoResult"]["ok"], true, "{saved}");
+    uncounted::reset();
+}
+
+#[test]
+fn a_look_pressed_by_hand_still_asks_while_the_network_is_gone() {
+    uncounted::reset();
+    let mut world = World::new("pause-by-hand");
+    let here = world.app("github.com/acme/pr-watch");
+    let asked = asked_for_the_list(&mut world);
+
+    uncounted::paused(true, clock::now());
+    auto(&world, &here).look().check(true);
+
+    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    uncounted::reset();
 }
 
 #[test]

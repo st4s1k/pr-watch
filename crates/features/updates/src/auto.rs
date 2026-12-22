@@ -3,7 +3,7 @@ use prw_core::log;
 use prw_core::notify::Notice;
 use prw_errors::Report;
 use prw_store::power::Power;
-use prw_types::clock;
+use prw_types::{clock, uncounted};
 use serde_json::{json, Value};
 
 use crate::apply::Apply;
@@ -180,6 +180,9 @@ impl Auto<'_> {
         let state_dir = apply.state_dir;
         let power = Power::of(state_dir);
         if power.is_off() || std::env::var("PRW_UPDATE_TICK").is_ok_and(|on| on == "off") {
+            return false;
+        }
+        if uncounted::is_paused() {
             return false;
         }
         let Some(kept) = Saved(state_dir).read_or_log() else {

@@ -186,7 +186,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "Install each version as soon as it builds.",
+        "help": "Offer each version as soon as it builds.",
         "name": "Beta updates",
         "parts": [
           {
@@ -603,7 +603,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "Investigate checks that stay red on teammates' PRs.",
+        "help": "Investigate required checks that fail on teammates' PRs.",
         "name": "Look into failing checks",
         "parts": [
           {
@@ -700,7 +700,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "What Review now or Resume does when busy.",
+        "help": "What Review now, Go first or Move up does then.",
         "name": "When every worker is busy",
         "parts": [
           {
@@ -731,7 +731,7 @@
           }
         ],
         "fold": "",
-        "more": "Applies while every worker of that queue is busy."
+        "more": "Move up counts when it brings the PR to the top. Resume always waits for the next free worker."
       },
       {
         "advanced": true,
@@ -828,7 +828,7 @@
           }
         ],
         "fold": "",
-        "more": "Goes to the PR's session to fix automatically."
+        "more": "Goes to the PR's session to fix automatically. Each PR's own switch must be on too."
       },
       {
         "advanced": false,
@@ -847,7 +847,7 @@
           }
         ],
         "fold": "",
-        "more": ""
+        "more": "Each PR's own switch must be on too."
       },
       {
         "advanced": false,
@@ -960,7 +960,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "Post replies to teammates' comments immediately.",
+        "help": "Post replies that change nothing by themselves.",
         "name": "Post every reply",
         "parts": [
           {
@@ -974,7 +974,7 @@
           }
         ],
         "fold": "",
-        "more": "Off: holds replies for you to review first."
+        "more": "Off: such a reply waits for your Post."
       },
       {
         "advanced": true,
@@ -1033,7 +1033,7 @@
           }
         ],
         "fold": "",
-        "more": ""
+        "more": "To Do and In Progress tickets of active sprints that nobody is on and nothing outside their story blocks."
       },
       {
         "advanced": false,
@@ -1422,7 +1422,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "Ticket sessions planning or building side by side.",
+        "help": "Planning and building sessions side by side.",
         "name": "Sessions at once",
         "parts": [
           {
@@ -1436,7 +1436,7 @@
           }
         ],
         "fold": "",
-        "more": "1 to 4 sessions at once."
+        "more": "1 to 4. Only Plan by itself waits for it; a ticket you start does not."
       },
       {
         "advanced": true,

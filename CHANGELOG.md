@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings says what each switch really does
+
+- **Fixed** The help of Finish in Jira, When every worker is busy, Look into failing checks, Post every reply, Sessions at once, Ask again after fixes, Plan by itself, Beta updates, Auto-fix, Auto-push and Auto-merge now says what the setting does. For example, Finish in Jira keeps the story's status comment true and adds its QA note. When every worker is busy is for Review now, Go first and Move up to the top: Resume waits for the next free worker.
+
 ### Undo last save says the time on your clock
 
 - **Fixed** Undo last save gives the time of the save on your clock, for example "Thu 5 Nov 16:32", not in UTC. Each change is one sentence, and its key is easier to read.

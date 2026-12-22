@@ -16,7 +16,7 @@ Open Settings with the gear in the top bar and pick **Tickets**. A ticket's card
 | **Plan by itself** | Top of Tickets | `tickets.auto_plan` (`false`) | Plans To Do tickets in an active sprint during working hours. Off waits for **Start**. |
 | **Build by itself** | Top of Tickets | `tickets.auto_build` (`false`) | Builds ready plans during working hours without waiting for **Build it**. |
 | **Fully automatic** | Top of Tickets | `tickets.auto_full` (`false`) | Turns on **Auto-fix**, **Auto-push**, and automatic Jira moves for tickets PR Watch starts. |
-| **Finish in Jira** | **Advanced** fold | `tickets.finish_in_jira` (`true`) | Posts and updates the story's Jira status comment and QA notes after PRs open and merge. |
+| **Finish in Jira** | **Advanced** fold | `tickets.finish_in_jira` (`true`) | Posts and updates the story's Jira status comment and QA notes after PRs open and merge. With a teammate's subtask in the story, also decides whether your merged subtask takes the story's move, waits or stays. |
 
 <details>
 <summary>How ticket sessions, PR status lines, Jira status comments, and questions work</summary>

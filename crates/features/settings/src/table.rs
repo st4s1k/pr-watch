@@ -326,7 +326,7 @@ pub static SETTINGS: &[Setting] = &[
         "general",
         true,
         "update_beta",
-        "Install each version as soon as it builds.",
+        "Offer each version as soon as it builds.",
         "Before its full tests have run."
     ),
     switch!(
@@ -476,7 +476,7 @@ pub static SETTINGS: &[Setting] = &[
         "reviews",
         true,
         "investigate_checks.on",
-        "Investigate checks that stay red on teammates' PRs.",
+        "Investigate required checks that fail on teammates' PRs.",
         ""
     ),
     counted!(
@@ -512,8 +512,8 @@ pub static SETTINGS: &[Setting] = &[
         true,
         "auto_review.when_busy",
         Kind::Pick(WHEN_BUSY),
-        "What Review now or Resume does when busy.",
-        "Applies while every worker of that queue is busy."
+        "What Review now, Go first or Move up does then.",
+        "Move up counts when it brings the PR to the top. Resume always waits for the next free worker."
     ),
     switch!(
         "Review in the background",
@@ -555,7 +555,7 @@ pub static SETTINGS: &[Setting] = &[
         false,
         "auto_fix.on",
         "Send findings, comments and failing checks to fix.",
-        "Goes to the PR's session to fix automatically."
+        "Goes to the PR's session to fix automatically. Each PR's own switch must be on too."
     ),
     switch!(
         "Auto-push",
@@ -563,7 +563,7 @@ pub static SETTINGS: &[Setting] = &[
         false,
         "auto_push.on",
         "Push fixes once review has checked them.",
-        ""
+        "Each PR's own switch must be on too."
     ),
     switch!(
         "Auto-rebase",
@@ -579,7 +579,7 @@ pub static SETTINGS: &[Setting] = &[
         false,
         "auto_merge.on",
         "Merge approved PRs with green checks automatically.",
-        "Merges only when approved, checks are green and nothing is open."
+        "Merges only into main, when approved, checks are green and nothing is open."
     ),
     one!(
         "Merge my PRs with",
@@ -612,8 +612,8 @@ pub static SETTINGS: &[Setting] = &[
         "mine",
         true,
         "post_every_reply.on",
-        "Post replies to teammates' comments immediately.",
-        "Off: holds replies for you to review first."
+        "Post replies that change nothing by themselves.",
+        "Off: such a reply waits for your Post."
     ),
     switch!(
         "Ask again after fixes",
@@ -621,7 +621,7 @@ pub static SETTINGS: &[Setting] = &[
         true,
         "ask_again.on",
         "Re-request review once fixes are pushed.",
-        "Asks a teammate again once a push carries fixes for their comments."
+        "Asks a teammate again once a push ends their approval or change request and their comments are answered."
     ),
     switch!(
         "Solve conflicts by itself",
@@ -637,7 +637,7 @@ pub static SETTINGS: &[Setting] = &[
         false,
         "tickets.auto_plan",
         "Start a planning session for To Do tickets.",
-        ""
+        "To Do and In Progress tickets of active sprints that nobody is on and nothing outside their story blocks."
     )),
     jira_only(switch!(
         "Build by itself",
@@ -680,8 +680,8 @@ pub static SETTINGS: &[Setting] = &[
         "tickets",
         true,
         "tickets.finish_in_jira",
-        "Move a ticket forward when its PR merges.",
-        ""
+        "Keep the story's status comment true, with its QA note.",
+        "Starts with the first PR. With a teammate's subtask in the story, also decides whether your merged subtask takes the story's move, waits or stays."
     )),
     one!(
         "Testing statuses",
@@ -698,8 +698,8 @@ pub static SETTINGS: &[Setting] = &[
         true,
         "tickets.at_once",
         Kind::Number,
-        "Ticket sessions planning or building side by side.",
-        "1 to 4 sessions at once."
+        "Planning and building sessions side by side.",
+        "1 to 4. Only Plan by itself waits for it; a ticket you start does not."
     ),
     counted!(
         "Remind after",

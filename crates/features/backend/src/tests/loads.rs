@@ -3,9 +3,15 @@ use std::io::Write as _;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use prw_answers::myprs::MyPrs;
+use prw_answers::queue::QueueAnswer;
+use prw_answers::reviews::Reviews;
+use prw_answers::slices::{Slices, TimelineEntry};
+use prw_cards::cover::Cover;
 use prw_cards::mineband::MineBand;
-use prw_cards::panel::Panel;
+use prw_cards::panel::{Bands, Panel};
 use prw_cards::reviewband::ReviewBand;
+use prw_cards::reviewqueue::ReviewQueue;
 use prw_core::session::Kind;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
@@ -20,13 +26,16 @@ use prw_store::registry::Registry;
 use prw_store::store;
 use prw_types::claim::{Claim, Holder};
 use prw_types::clock;
+use prw_types::computer::Computer;
 use prw_types::loads::{Load, Loads};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
-use super::Sent;
+use super::{Sent, SliceStore};
 use crate::cards::tests::{EnvGuard, FakeParts};
 use crate::cards::CardRoutes;
+use crate::errorslice::ErrorSlice;
+use crate::lookpress::LookPress;
 use crate::parts::BackendParts;
 use crate::runtime::AppRuntime;
 use prw_types::fresh_dir;
@@ -664,4 +673,257 @@ async fn a_read_whose_state_cannot_be_built_fails_with_the_reason_and_keeps_the_
     assert!(failed.found.errors.is_some());
     assert!(failed.found.ui.is_some());
     assert_eq!(failed.found.my_prs, None);
+}
+
+#[derive(Clone, Copy)]
+struct TimingSample {
+    wall_ms: f64,
+    cpu_ms: Option<f64>,
+}
+
+struct DecodeInput {
+    my_prs: Value,
+    review_band: Value,
+    timeline: Value,
+}
+
+struct SizeTiming {
+    rows: Vec<(&'static str, TimingSample)>,
+    counts: [usize; Load::ALL.len()],
+}
+
+fn time_once<T>(f: impl FnOnce() -> T) -> (TimingSample, T) {
+    let began = clock::begin();
+    let cpu_began = Computer::thread_cpu();
+    let out = f();
+    let wall_ms = began.elapsed().as_secs_f64() * 1000.0;
+    let cpu_ms = Computer::thread_cpu_since(cpu_began).map(|d| d.as_secs_f64() * 1000.0);
+    (TimingSample { wall_ms, cpu_ms }, out)
+}
+
+fn median_of<T>(runs: usize, mut f: impl FnMut() -> T) -> TimingSample {
+    let samples: Vec<TimingSample> = (0..runs).map(|_| time_once(&mut f).0).collect();
+    let mut walls: Vec<f64> = samples.iter().map(|s| s.wall_ms).collect();
+    walls.sort_by(f64::total_cmp);
+    let mut cpus: Vec<f64> = samples.iter().filter_map(|s| s.cpu_ms).collect();
+    cpus.sort_by(f64::total_cmp);
+    TimingSample {
+        wall_ms: walls[walls.len() / 2],
+        cpu_ms: (!cpus.is_empty()).then(|| cpus[cpus.len() / 2]),
+    }
+}
+
+async fn measure_page_read(name: &str, size: Size) -> SizeTiming {
+    let world = World::build(name, size);
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
+    let lock = AppLock::acquire(&world.state_dir, false).unwrap().unwrap();
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::signed_in_at(SITE));
+    let runtime = AppRuntime::start_idle(world.state_dir.clone(), parts, lock)
+        .await
+        .unwrap();
+    let reading = Arc::clone(&runtime);
+    let measured = tokio::task::spawn_blocking(move || {
+        let warm = Sent::read(&reading).unwrap();
+        assert!(warm.panel.is_some());
+
+        let whole = median_of(9, || {
+            let slices = Sent::read(&reading).unwrap();
+            assert!(slices.panel.is_some());
+            slices
+        });
+
+        let reader = median_of(9, || reading.reader().unwrap());
+        let conn = reading.reader().unwrap();
+        let now = clock::now();
+
+        let errors_time = median_of(9, || ErrorSlice::of(&conn).read(now));
+        let errors = ErrorSlice::of(&conn).read(now);
+        let look = median_of(9, || LookPress::look_on_typed(&conn));
+        let state_update = median_of(9, || {
+            CardRoutes::state_on_with_update(&reading, &conn, errors.as_ref()).unwrap()
+        });
+        let (state, update) =
+            CardRoutes::state_on_with_update(&reading, &conn, errors.as_ref()).unwrap();
+        let my_prs = median_of(9, || {
+            CardRoutes::my_prs_from(
+                &reading.state_dir,
+                &conn,
+                reading.parts.board(),
+                &state,
+                now,
+            )
+        });
+        let my_prs_raw = CardRoutes::my_prs_from(
+            &reading.state_dir,
+            &conn,
+            reading.parts.board(),
+            &state,
+            now,
+        );
+        let review_panel = median_of(9, || {
+            let review_band = ReviewBand::window(&state, now);
+            let bands = Bands {
+                reviews: &review_band,
+                mine: &my_prs_raw["band"],
+            };
+            Panel::of_bands(&state, &update, now, cfg!(feature = "plus"), bands)
+        });
+        let review_band = ReviewBand::window(&state, now);
+        let mut decode_inputs: Vec<DecodeInput> = (0..9)
+            .map(|_| DecodeInput {
+                my_prs: my_prs_raw.clone(),
+                review_band: review_band.clone(),
+                timeline: state["timeline"].clone(),
+            })
+            .collect();
+        let decodes = median_of(9, || {
+            let input = decode_inputs.pop().unwrap();
+            let my_prs_s: Option<MyPrs> =
+                Sent::decode_slice(&reading.state_dir, "my_prs", input.my_prs);
+            let reviews_raw = json!({
+                "band": input.review_band,
+                "cover": Cover::of(&state, now),
+            });
+            let reviews_s: Option<Reviews> =
+                Sent::decode_slice(&reading.state_dir, "reviews", reviews_raw);
+            let queue_s: Option<QueueAnswer> = Sent::decode_slice(
+                &reading.state_dir,
+                "queue",
+                ReviewQueue::window_for(&state, now, cfg!(feature = "plus")),
+            );
+            let timeline_s: Option<Vec<TimelineEntry>> =
+                Sent::decode_slice(&reading.state_dir, "timeline", input.timeline);
+            (my_prs_s, reviews_s, queue_s, timeline_s)
+        });
+        let keys_update = median_of(9, || {
+            (
+                MineBand::keys(&state),
+                prw_updates::Line(&state["update"]).answer_typed(),
+            )
+        });
+
+        let real = Sent::read(&reading).unwrap();
+        assert!(real.panel.is_some());
+
+        let mut first_runs: Vec<(Sent, Arc<arc_swap::ArcSwap<Slices>>, Slices)> = (0..9)
+            .map(|_| (Sent::default(), SliceStore::new_store(), real.clone()))
+            .collect();
+        let diff_first = median_of(9, || {
+            let (mut sent, store, next) = first_runs.pop().unwrap();
+            if let Some(arc) = sent.diff(next) {
+                store.store(arc);
+            }
+        });
+
+        let mut sent_eq = Sent::default();
+        let store_eq = SliceStore::new_store();
+        if let Some(arc) = sent_eq.diff(real.clone()) {
+            store_eq.store(arc);
+        }
+        let mut eq_runs: Vec<Slices> = (0..9).map(|_| real.clone()).collect();
+        let diff_equal = median_of(9, || {
+            let next = eq_runs.pop().unwrap();
+            if let Some(arc) = sent_eq.diff(next) {
+                store_eq.store(arc);
+            }
+        });
+
+        let mut changed_runs: Vec<(Sent, Arc<arc_swap::ArcSwap<Slices>>, Slices)> = (0..9)
+            .map(|_| {
+                let mut sent = Sent::default();
+                let store = SliceStore::new_store();
+                if let Some(arc) = sent.diff(real.clone()) {
+                    store.store(arc);
+                }
+                let mut changed = real.clone();
+                changed.mine_keys = Some(vec!["CHANGED-1".into()]);
+                (sent, store, changed)
+            })
+            .collect();
+        let diff_changed = median_of(9, || {
+            let (mut sent, store, next) = changed_runs.pop().unwrap();
+            if let Some(arc) = sent.diff(next) {
+                store.store(arc);
+            }
+        });
+
+        Loads::reset();
+        let counted = Sent::read(&reading).unwrap();
+        assert!(counted.panel.is_some());
+        let counts = Loads::counts();
+
+        SizeTiming {
+            rows: vec![
+                ("whole Sent::read", whole),
+                ("reader (conn open)", reader),
+                ("errors read", errors_time),
+                ("look read", look),
+                ("state_on_with_update", state_update),
+                ("my_prs_from", my_prs),
+                ("review_band + panel", review_panel),
+                ("four decodes + cover + queue", decodes),
+                ("keys + update_line", keys_update),
+                ("diff + update (first)", diff_first),
+                ("diff + update (unchanged)", diff_equal),
+                ("diff + update (one changed)", diff_changed),
+            ],
+            counts,
+        }
+    })
+    .await
+    .unwrap();
+    runtime.shutdown("test").await;
+    let _ = fs::remove_dir_all(&world.dir);
+    measured
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "a timing, by hand in a release build: cargo nextest run --release -p prw-backend --run-ignored only -E 'test(a_page_read_timing_at_small_and_ten_times)' --no-capture"]
+async fn a_page_read_timing_at_small_and_ten_times() {
+    let small = measure_page_read("timing-small", Size::SMALL).await;
+    let large = measure_page_read("timing-10x", Size::SMALL.times(10)).await;
+    let fmt_opt = |v: Option<f64>| v.map_or_else(|| "n/a".into(), |ms| format!("{ms:.3}"));
+
+    eprintln!(
+        "{:<30} {:>10} {:>10} {:>10} {:>10} {:>8}",
+        "step", "60 ms", "60 cpu", "600 ms", "600 cpu", "ratio"
+    );
+    for ((name, s), (_, l)) in small.rows.iter().zip(large.rows.iter()) {
+        let ratio = if s.wall_ms > 0.0 {
+            l.wall_ms / s.wall_ms
+        } else {
+            0.0
+        };
+        eprintln!(
+            "{:<30} {:>10.3} {:>10} {:>10.3} {:>10} {:>7.2}x",
+            name,
+            s.wall_ms,
+            fmt_opt(s.cpu_ms),
+            l.wall_ms,
+            fmt_opt(l.cpu_ms),
+            ratio
+        );
+    }
+
+    let sum_small: f64 = small.rows[1..9].iter().map(|(_, s)| s.wall_ms).sum();
+    let sum_large: f64 = large.rows[1..9].iter().map(|(_, s)| s.wall_ms).sum();
+    let sum_cpu_small: f64 = small.rows[1..9].iter().filter_map(|(_, s)| s.cpu_ms).sum();
+    let sum_cpu_large: f64 = large.rows[1..9].iter().filter_map(|(_, s)| s.cpu_ms).sum();
+    eprintln!(
+        "parts sum vs whole: 60 PRs = {sum_small:.3} ms (cpu {sum_cpu_small:.3}) vs {:.3} ms (cpu {}); 600 PRs = {sum_large:.3} ms (cpu {sum_cpu_large:.3}) vs {:.3} ms (cpu {})",
+        small.rows[0].1.wall_ms,
+        fmt_opt(small.rows[0].1.cpu_ms),
+        large.rows[0].1.wall_ms,
+        fmt_opt(large.rows[0].1.cpu_ms)
+    );
+
+    eprintln!("Load::ALL counts (60 PRs / 600 PRs):");
+    for (idx, load) in Load::ALL.iter().enumerate() {
+        eprintln!(
+            "  {:<16} {:>6} / {:>6}",
+            format!("{load:?}"),
+            small.counts[idx],
+            large.counts[idx]
+        );
+    }
 }

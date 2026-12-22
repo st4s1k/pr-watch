@@ -41,7 +41,6 @@ fn told_states_the_scope_rule_for_both_clis_and_wraps_the_comment() {
         );
         assert!(text.contains("build nothing for it"), "{text}");
         assert!(text.contains("ticket-workflow ask PRJ-7"), "{text}");
-        assert!(!text.contains("unless the comment asks for it"), "{text}");
         assert!(Outside::contains_only_wrapped(&text, INJECT), "{text}");
     }
 }

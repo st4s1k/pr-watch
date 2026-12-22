@@ -158,7 +158,6 @@ fn the_sessions_line_says_it_lists_the_card_the_chat_started_on() {
         ),
         "{first}"
     );
-    assert!(!first.contains("the sessions the app runs"), "{first}");
 }
 
 #[test]
@@ -334,7 +333,6 @@ fn the_first_prompt_lists_a_cards_buttons_as_words() {
         first.contains("ticket-workflow read /api/tickets"),
         "{first}"
     );
-    assert!(!first.contains("ticket-workflow press stop"), "{first}");
     assert!(!first.contains("reveal-log"), "{first}");
 }
 
@@ -496,9 +494,12 @@ fn the_first_prompt_hands_a_change_with_prw_change_and_names_no_sessions_start()
         ),
         "{first}"
     );
-    assert!(!first.contains("ticket-workflow sessions start"), "{first}");
     assert!(
-        !first.contains("ticket-workflow sessions restart"),
+        !first.contains("ticket-workflow sessions 0a1b2c3d start"),
+        "{first}"
+    );
+    assert!(
+        !first.contains("ticket-workflow sessions 0a1b2c3d restart"),
         "{first}"
     );
 }

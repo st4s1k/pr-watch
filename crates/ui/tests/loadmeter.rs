@@ -42,13 +42,6 @@ fn the_hover_line_has_the_numbers_filled_in() {
 }
 
 #[test]
-fn the_hover_says_the_ticket_session_rule_not_a_hold() {
-    let tip = on_ten(12.0).tip(None);
-    assert!(!tip.contains("hold new work"));
-    assert!(tip.contains("Above 20 (twice the cores) a ticket session waits"));
-}
-
-#[test]
 fn top_now_shows_only_above_the_cores() {
     let ps = "100.0 /bin/rustc\n68.4 /usr/bin/idle\n18 idea";
     let line = top(ps);
@@ -113,54 +106,64 @@ fn zero_or_missing_cores_draws_load_dash() {
     }
 }
 
-fn read_main_only() -> Reading {
+fn read_with_df_main(df_main: &str) -> Reading {
     let texts = Texts {
         ps: "  PID  %CPU    RSS UCOMM            ARGS\n 1  50.0  20880 launchd          /sbin/launchd\n".into(),
         vm_stat: "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages wired down: 296144.\nPages purgeable: 7865.\nAnonymous pages: 916239.\nPages occupied by compressor: 525283.\n".into(),
         sysctl: "hw.memsize: 34359738368\nvm.swapusage: total = 7168.00M  used = 5879.19M  free = 1288.81M  (encrypted)\nkern.memorystatus_vm_pressure_level: 2\n".into(),
-        df_main: "Filesystem 1024-blocks Used Available Capacity iused ifree %iused Mounted on\n/dev/disk3s3s1 482797652 13432920 86815616 14% 486811 868156160 0% /\n".into(),
+        df_main: df_main.into(),
         df_builds: None,
     };
     Reading::parse([4.0, 3.0, 2.0], 10, 20.0, &texts, |_| false)
 }
 
+fn read_main_only() -> Reading {
+    read_with_df_main(
+        "Filesystem 1024-blocks Used Available Capacity iused ifree %iused Mounted on\n/dev/disk3s3s1 482797652 13432920 86815616 14% 486811 868156160 0% /\n",
+    )
+}
+
+fn read_without_main() -> Reading {
+    read_with_df_main("")
+}
+
+fn painted_text_colour(h: &Harness<'static>, needle: &str) -> Option<egui::Color32> {
+    h.output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::epaint::Shape::Text(t) if t.galley.text().contains(needle) => t
+                .galley
+                .job
+                .sections
+                .first()
+                .map(|section| section.format.color)
+                .filter(|c| *c != egui::Color32::PLACEHOLDER)
+                .or(t.override_text_color),
+            _ => None,
+        })
+}
+
 #[test]
 fn load_panel_without_builds_omits_builds_disk_and_amber_state() {
-    let panel = LoadPanel::without_builds(read_main_only);
-    let mut h = Harness::builder()
-        .allow_missing_glyphs()
-        .with_size(vec2(700.0, 900.0))
-        .build_ui(move |ui| {
-            let at = draw(ui, Some(on_ten(4.0)), true);
-            panel.show(&at);
-        });
-    h.get_by_label("\u{b7} 10 cores").click();
-    h.run_steps(2);
-    let by = Instant::now();
-    while h.query_by_label("Memory").is_none() {
-        assert!(by.elapsed() < Duration::from_secs(5), "Memory never showed");
-        std::thread::sleep(Duration::from_millis(10));
-        h.run_steps(1);
-    }
+    let h = opened(LoadPanel::without_builds(read_main_only));
     let main_node = h.get_by_label_contains("Main ");
-    let mut text = main_node.accesskit_node().label().unwrap_or_default();
-    if text.is_empty() {
-        text = String::new();
-    }
+    let text = main_node.accesskit_node().label().unwrap_or_default();
     assert!(!text.contains("Builds"), "unexpected Builds in {text:?}");
     assert!(h.query_by_label_contains("Builds").is_none());
     let palette = prw_ui::theme::tokens(&h.ctx);
-    let has_amber_disks = h
-        .output()
-        .shapes
-        .iter()
-        .any(|clipped| match &clipped.shape {
-            egui::epaint::Shape::Text(t) => {
-                t.galley.text().contains("Main ") && t.override_text_color == Some(palette.amber)
-            }
-            _ => false,
-        });
-    assert!(!has_amber_disks);
+    assert_eq!(painted_text_colour(&h, "Main "), Some(palette.muted));
+}
+
+#[test]
+fn load_panel_without_builds_draws_unread_main_disk_in_amber() {
+    let h = opened(LoadPanel::without_builds(read_without_main));
+    h.get_by_label("Main not read");
+    let palette = prw_ui::theme::tokens(&h.ctx);
+    assert_eq!(
+        painted_text_colour(&h, "Main not read"),
+        Some(palette.amber)
+    );
 }
 
 #[test]

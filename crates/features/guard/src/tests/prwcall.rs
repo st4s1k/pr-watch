@@ -101,6 +101,18 @@ fn a_session_writes_to_jira_only_on_its_ticket_family() {
         .code,
         0
     );
+    let listed = bash(&s, &plan, &folder, "ticket-workflow jira transition PRJ-9");
+    assert_eq!(
+        listed.code, 0,
+        "listing the moves is a read: {}",
+        listed.err
+    );
+    assert!(refused(&bash(
+        &s,
+        &plan,
+        &folder,
+        "ticket-workflow jira transition PRJ-9 31"
+    )));
     assert!(refused(&bash(
         &s,
         &plan,

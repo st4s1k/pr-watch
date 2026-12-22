@@ -585,17 +585,14 @@ fn a_fix_session_reads_the_code_style_rules_skill_and_no_other_skill() {
 }
 
 #[test]
-fn a_build_or_fix_session_runs_a_script_git_tracks_in_its_folder() {
+fn a_build_session_runs_a_script_only_once_git_tracks_it() {
     let (s, folder) = world();
     let script = "register/refresh.sh";
     fs::create_dir_all(format!("{folder}/register")).expect("the scripts folder");
-    for name in [script, "register/register.py", "register/new.sh"] {
+    for name in [script, "register/new.sh"] {
         fs::write(format!("{folder}/{name}"), "true\n").expect("a script");
     }
-    for args in [
-        &["init", "-q"][..],
-        &["add", script, "register/register.py"],
-    ] {
+    for args in [&["init", "-q"][..], &["add", script]] {
         let done = std::process::Command::new("git")
             .args(args)
             .current_dir(&folder)
@@ -603,46 +600,10 @@ fn a_build_or_fix_session_runs_a_script_git_tracks_in_its_folder() {
             .expect("git runs");
         assert!(done.success(), "{args:?}");
     }
-    for kind in ["build", "fix"] {
-        let own = limits(kind, &folder, &[]);
-        let run = |command: &str| bash(&s, &own, &folder, command);
-        let bash_folder = folder.replace('\\', "/");
-        for command in [
-            "bash register/refresh.sh check".to_string(),
-            format!("bash {bash_folder}/register/refresh.sh"),
-            "python3 -I register/register.py check".to_string(),
-        ] {
-            let said = run(&command);
-            assert_eq!(said.code, 0, "{kind}: {command}: {}", said.err);
-        }
-        for command in [
-            "bash register/new.sh",
-            "bash register/missing.sh",
-            "bash -x register/refresh.sh",
-            "bash register/../register/refresh.sh",
-            "bash /etc/profile",
-            "python3 register/register.py check",
-            "python3 -I register/new.sh",
-        ] {
-            assert!(refused(&run(command)), "{kind}: {command}");
-        }
-        for (by_path, form) in [
-            ("register/refresh.sh check", "bash register/refresh.sh"),
-            (
-                "register/register.py check",
-                "python3 -I register/register.py",
-            ),
-        ] {
-            let said = run(by_path);
-            assert!(refused(&said), "{kind}: {by_path}");
-            assert!(said.err.contains(form), "{kind}: {by_path}: {}", said.err);
-        }
-    }
-    for kind in ["review", "plan", "conflict", "check"] {
-        let own = limits(kind, &folder, &[]);
-        let said = bash(&s, &own, &folder, "bash register/refresh.sh check");
-        assert!(refused(&said), "{kind}");
-    }
+    let build = limits("build", &folder, &[]);
+    let tracked = bash(&s, &build, &folder, "bash register/refresh.sh check");
+    assert_eq!(tracked.code, 0, "{}", tracked.err);
+    assert!(refused(&bash(&s, &build, &folder, "bash register/new.sh")));
 }
 
 fn listed_skills(s: &Sandbox, kind: &str) -> Vec<String> {
@@ -1424,43 +1385,6 @@ fn the_docker_socket_spelled_in_full_is_looked_at_by_a_build_session() {
 }
 
 #[test]
-fn a_build_session_runs_the_team_skills_cloudbeaver_query_and_nothing_else_of_python() {
-    let (s, folder) = world();
-    let script = "~/.claude/skills/ticket-workflow/cloudbeaver-query.py";
-    let home = s.home().to_string_lossy().replace('\\', "/");
-    let build = limits("build", &folder, &[]);
-    let run = |command: &str| bash(&s, &build, &folder, command);
-    for command in [
-        format!("python3 -I {script} postgres-jdbc-x \"select 1\""),
-        format!("python3 -I {script} postgres-jdbc-x \"select 1\" \"select 2\""),
-        format!(
-            "python3 -I {home}/.claude/skills/ticket-workflow/cloudbeaver-query.py c \"select 1\""
-        ),
-    ] {
-        let said = run(&command);
-        assert_eq!(said.code, 0, "{command}: {}", said.err);
-    }
-    for command in [
-        format!("python3 {script} postgres-jdbc-x \"select 1\""),
-        "python3 -I ~/.claude/skills/other/cloudbeaver-query.py c \"select 1\"".to_string(),
-        format!("python3 -I {script}"),
-        format!("python3 -I {script} c"),
-        format!("python3 -I -c {script} c \"select 1\""),
-        format!("python3 -I {script} -x c \"select 1\""),
-        "python3 -c \"print(1)\"".to_string(),
-    ] {
-        assert!(refused(&run(&command)), "{command}");
-    }
-    let review = limits("review", &folder, &[]);
-    assert!(refused(&bash(
-        &s,
-        &review,
-        &folder,
-        &format!("python3 -I {script} c \"select 1\"")
-    )));
-}
-
-#[test]
 fn a_dollar_in_double_quotes_is_refused_only_where_an_expansion_can_start() {
     let (s, folder) = world();
     let build = limits("build", &folder, &[]);
@@ -1721,20 +1645,6 @@ mod agy {
             why.contains("PR Watch's sessions do not use schedule"),
             "{why}"
         );
-    }
-
-    #[test]
-    fn on_agy_a_refused_schedule_call_logs_as_info() {
-        let (s, folder) = world();
-        let review = limits("review", &folder, &[]);
-        let run = agy_hook(
-            &s,
-            &review,
-            &json!({"cwd": folder, "conversationId": "conv-1", "toolCall": {"name": "schedule", "args": {}}}),
-        );
-        assert!(denied(&run).is_some());
-        let step = super::nothing_to_add(&s, "schedule");
-        assert_eq!(step.reason, "kept off");
     }
 
     #[test]

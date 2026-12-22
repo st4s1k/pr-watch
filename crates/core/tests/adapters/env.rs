@@ -2,6 +2,8 @@
 
 use std::process::Command;
 
+use prw_core::cli::claude::Claude;
+use prw_core::cli::cliprovider::CliProvider;
 use prw_core::session::env;
 
 #[test]
@@ -28,4 +30,21 @@ fn set_to(command: &Command, name: &str) -> Option<std::ffi::OsString> {
         .get_envs()
         .find(|(one, _)| *one == name)
         .and_then(|(_, value)| value.map(Into::into))
+}
+
+#[test]
+fn the_login_check_starts_claude_with_telemetry_off() {
+    let s = testkit::Sandbox::answering(&serde_json::json!([]));
+    s.install("fake-tty", "claude");
+    let state = prw_types::statedir::StateDir::new(s.root());
+
+    Claude.login_status(&state);
+
+    let text = std::fs::read_to_string(s.home().join("claude-starts.jsonl")).unwrap();
+    let starts: Vec<serde_json::Value> = text
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("a start line"))
+        .collect();
+    assert_eq!(starts.len(), 1, "{starts:?}");
+    testkit::assert_quiet_start(&starts[0]);
 }

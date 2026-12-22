@@ -198,7 +198,7 @@ fn a_session_may_only_run_its_own_binary_and_never_prw_or_the_other_binary() {
 }
 
 #[test]
-fn a_build_or_fix_session_runs_a_tracked_script_with_zsh() {
+fn a_build_or_fix_session_runs_a_tracked_script_with_its_shell_or_isolated_python() {
     let (s, folder) = world();
     for kind in ["build", "fix"] {
         let lim = limits(kind, &folder, &[]);
@@ -207,6 +207,9 @@ fn a_build_or_fix_session_runs_a_tracked_script_with_zsh() {
             "zsh tracked.sh check arg".to_string(),
             format!("zsh {bash_folder}/tracked.sh"),
             "zsh tracked.zsh".to_string(),
+            "bash tracked.sh check".to_string(),
+            format!("bash {bash_folder}/tracked.sh"),
+            "python3 -I tracked.py check".to_string(),
         ] {
             let out = bash_tracking(&s, &lim, &folder, &command);
             assert_eq!(out.code, 0, "{kind} {command}: {}", out.err);
@@ -218,6 +221,12 @@ fn a_build_or_fix_session_runs_a_tracked_script_with_zsh() {
             "zsh ../tracked.sh",
             "zsh tracked.txt",
             "zsh /etc/zshrc",
+            "bash untracked.sh",
+            "bash -x tracked.sh",
+            "bash sub/../tracked.sh",
+            "bash /etc/profile",
+            "python3 tracked.py check",
+            "python3 -I untracked.py",
         ] {
             let out = bash_tracking(&s, &lim, &folder, command);
             assert!(refused(&out), "{kind} {command}: {}", out.err);
@@ -230,6 +239,13 @@ fn a_build_or_fix_session_runs_a_tracked_script_with_zsh() {
     let by_zsh = bash_tracking(&s, &build, &folder, "sub/tracked.zsh");
     assert!(refused(&by_zsh), "{}", by_zsh.err);
     assert!(by_zsh.err.contains("zsh sub/tracked.zsh"), "{}", by_zsh.err);
+    let by_python = bash_tracking(&s, &build, &folder, "sub/tracked.py check");
+    assert!(refused(&by_python), "{}", by_python.err);
+    assert!(
+        by_python.err.contains("python3 -I sub/tracked.py"),
+        "{}",
+        by_python.err
+    );
     for kind in ["review", "plan", "conflict", "check"] {
         let lim = limits(kind, &folder, &[]);
         let out = bash_tracking(&s, &lim, &folder, "zsh tracked.sh");

@@ -13,10 +13,12 @@ fn a_check_command_runs_in_its_folder_and_gives_its_exit_and_output() {
     std::fs::create_dir_all(&folder).expect("a folder");
     let limit = Duration::from_secs(60);
     let (passed, output) = HostPrograms
-        .run_check(&folder, "pwd; exit 3", limit)
+        .run_check(&folder, "pwd; echo the tests broke >&2; exit 3", limit)
         .expect("it ran");
     assert!(!passed);
-    assert!(output.trim().ends_with("checked-here"), "{output}");
+    let lines: Vec<&str> = output.lines().collect();
+    assert!(lines[0].ends_with("checked-here"), "{output}");
+    assert_eq!(lines[1..], ["the tests broke"], "{output}");
     let (passed, _) = HostPrograms
         .run_check(&folder, "true", limit)
         .expect("it ran");

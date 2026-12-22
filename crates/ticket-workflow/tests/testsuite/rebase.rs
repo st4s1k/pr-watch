@@ -310,32 +310,6 @@ pub(crate) mod pr_rebase {
     }
 
     #[test]
-    fn your_call_sent_by_a_limit_for_a_conflict_leaves_after_two_clean_checks() {
-        let w = World::new(SOLVE_OFF);
-        let remote = remote(&w.s);
-        on_release("conflict", &remote, &w);
-        check(&w.s);
-        check(&w.s);
-        assert_eq!(state(&w.s), "conflicts_with_main");
-        let late = [("PRW_NOW", "2030-01-01T00:00:00Z")];
-        let at = |w: &World| {
-            let run = w.s.prw_with(&late, "", &["check", "--once"]);
-            assert_eq!(run.code, 0, "{}", run.err);
-        };
-        at(&w);
-        assert_eq!(
-            state(&w.s),
-            "your_call",
-            "no session began: the limit sends it"
-        );
-        on_release("clean", &remote, &w);
-        at(&w);
-        assert_eq!(state(&w.s), "your_call", "one clean check is not two");
-        at(&w);
-        assert_ne!(state(&w.s), "your_call", "two clean checks free the card");
-    }
-
-    #[test]
     fn a_conflict_session_keeps_the_files_that_conflict_and_the_card_lists_them() {
         let w = World::new(ON);
         conflicting(&w);
@@ -923,32 +897,6 @@ mod act_rebase_guards {
         assert_eq!(middle, rebased, "followed: {followed}, git said: {done:?}");
         assert!(!followed);
         assert!(done.is_ok(), "{done:?}");
-    }
-
-    #[test]
-    fn a_failing_check_command_stops_the_push_and_keeps_its_last_lines() {
-        let s = Sandbox::new(PRW);
-        let (remote, before) = behind(&s, vec![]);
-        #[cfg(windows)]
-        let check = "echo the tests broke 1>&2 & cmd /c exit 3";
-        #[cfg(not(windows))]
-        let check = "echo the tests broke >&2; exit 3";
-        with_your_checkout(&s, &remote, &json!({"auto_rebase": {"check": check}}));
-        assert!(!pushed(&s, &remote, &before));
-        let card = result(&s);
-        assert_eq!(card["state"], "skipped", "{card}");
-        assert!(
-            card["text"]
-                .as_str()
-                .is_some_and(|text| text.contains("the check failed (echo the tests broke")),
-            "{card}"
-        );
-        assert!(
-            card["detail"]
-                .as_str()
-                .is_some_and(|lines| lines.contains("the tests broke")),
-            "{card}"
-        );
     }
 }
 
@@ -2009,15 +1957,6 @@ pub(crate) mod rebase_own_session {
         )
         })
         .unwrap();
-    }
-
-    #[test]
-    fn the_fourth_look_in_12_hours_sends_the_pr_to_your_call() {
-        let w = behind_and_waiting();
-        looks_used(&w);
-        check_at(&w, LATE);
-        assert!(watches(&w).is_empty(), "{:?}", w.sessions());
-        assert_eq!(state(&w.s), "your_call", "{}", actions(&w));
     }
 
     fn clean_in(state_id: &str) -> World {

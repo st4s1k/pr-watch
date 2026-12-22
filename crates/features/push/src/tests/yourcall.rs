@@ -81,3 +81,25 @@ fn the_apps_call_for_open_comments_notes_findings_and_one_with_unsaved_files_doe
         Ok(Some(Fact::Findings))
     );
 }
+
+#[test]
+fn the_apps_call_for_a_conflict_notes_it_with_unsaved_files_or_without() {
+    for unsaved in [true, false] {
+        let mut world = World::new("called-for-conflicts");
+        let mut conflicted = picture("h");
+        conflicted.main_diff.conflicts = true;
+        world.pr(KEY, Pr::YourCall, conflicted);
+        let since = PullRequest::load(&world.ctx(NOW), KEY)
+            .unwrap()
+            .kept()
+            .since;
+
+        YourCall::note_the_fact(&mut world.ctx(NOW), KEY, unsaved).unwrap();
+
+        assert_eq!(
+            Fact::noted(&world.conn, CALLED_FOR, KEY, since),
+            Ok(Some(Fact::Conflicts)),
+            "unsaved {unsaved}"
+        );
+    }
+}

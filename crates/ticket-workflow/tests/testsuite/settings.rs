@@ -707,27 +707,6 @@ fn saving_a_github_token_shows_the_login() {
 }
 
 #[test]
-fn a_refused_github_token_saves_nothing_and_says_so() {
-    let s = Sandbox::new(PRW);
-    s.config(CONFIG);
-    s.github_token("github.com", None);
-    s.world(
-        &json!({"answers": [
-            {"call": "GET user", "status": 401, "body": {"message": "Bad credentials"}},
-        ]})
-        .to_string(),
-    );
-    let server = Server::start(&s, &[]);
-
-    let refused = server.github_token("github.com", "ghp_bad");
-
-    assert_eq!(refused.code, 400, "{}", refused.body);
-    assert_eq!(refused.json()["message"], "GitHub refused this token.");
-    assert!(s.github_tokens().is_empty());
-    server.stop();
-}
-
-#[test]
 fn a_token_github_refuses_later_turns_the_row_signed_out() {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);

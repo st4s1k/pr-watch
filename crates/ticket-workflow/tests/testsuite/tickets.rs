@@ -3325,16 +3325,6 @@ mod tickets_jira {
 
     const NO_NOTE: &str = "For QA is empty. Write the note, or does it need none?";
 
-    fn comment_without_for_qa() -> String {
-        json!({"total": 1, "comments": [{"id": "5", "created": "2026-10-28T09:00:00.000+0000", "author": {"displayName": "Me"},
-        "body": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Status\nDone."}]}]}}]})
-        .to_string()
-    }
-
-    fn no_comment() -> String {
-        json!({"total": 0, "comments": []}).to_string()
-    }
-
     fn asks_for_the_note(jira: &FakeJira, s: &Sandbox, link: &str, why: &str) {
         let shown = tab(s);
         let said = &row(&shown, "PRJ-2")["jira"];
@@ -3348,44 +3338,6 @@ mod tickets_jira {
                 .all(|(path, _)| !path.ends_with("/transitions")),
             "{why}: nothing moved"
         );
-    }
-
-    #[test]
-    fn a_story_with_no_qa_note_asks_on_its_row_and_nothing_moves() {
-        let page = format!("{}/browse/PRJ-2", "SITE");
-        let cases = [
-            ("no status comment", no_comment(), false),
-            ("no For QA heading", comment_without_for_qa(), true),
-            ("nothing under For QA", skill_status_comment(&[]), true),
-            (
-                "only No: not yet",
-                skill_status_comment(&["No: not yet"]),
-                true,
-            ),
-            (
-                "only NO: Not Yet in capitals",
-                skill_status_comment(&["NO: NOT YET"]),
-                true,
-            ),
-        ];
-        for how in ["ask", "auto"] {
-            for (why, comment, has_comment) in &cases {
-                let (jira, s) = held_world_noted(how, false, std::slice::from_ref(comment));
-                merged_with_run(&s, "success");
-                check(&s);
-                let link = if *has_comment {
-                    format!("{}?focusedCommentId=5", page.replace("SITE", &jira.url))
-                } else {
-                    page.replace("SITE", &jira.url)
-                };
-                asks_for_the_note(&jira, &s, &link, &format!("{how}, {why}"));
-                assert_eq!(
-                    jira.writes().len(),
-                    usize::from(!*has_comment),
-                    "{how}, {why}: only a missing status comment is posted"
-                );
-            }
-        }
     }
 
     #[test]
@@ -4438,17 +4390,6 @@ mod tickets_jira {
         }
     }
 
-    #[test]
-    fn the_hand_row_moves_to_its_status_and_dash_moves_nothing() {
-        let line = Some("By hand: walk the flow");
-        let (jira, s) = hand_world(false, Some(("Ready to Test", "auto")), line, "Yes");
-        check(&s);
-        assert_eq!(sent_to(&jira), ["41"]);
-        let (jira, s) = hand_world(false, Some(("—", "auto")), line, "Yes");
-        check(&s);
-        assert_eq!(sent_to(&jira), Vec::<String>::new());
-    }
-
     const LEFT: &str = "PRJ-2: left in Pending, a part by hand is left: walk the flow";
 
     fn left_lines(s: &Sandbox) -> usize {
@@ -4495,20 +4436,6 @@ mod tickets_jira {
     }
 
     #[test]
-    fn a_hand_part_is_noted_when_the_hand_row_moves_nothing() {
-        let line = Some("By hand: walk the flow");
-        let (jira, s) = hand_world(false, Some(("—", "auto")), line, "Yes");
-        check(&s);
-        assert!(jira.writes().is_empty(), "{:?}", jira.writes());
-        assert_eq!(step_of(&s), "done");
-        let log = std::fs::read_to_string(s.state().join("logs/actions.log")).unwrap();
-        assert!(
-            log.contains("PRJ-2: left in In Progress, a part by hand is left: walk the flow"),
-            "{log}"
-        );
-    }
-
-    #[test]
     fn a_done_ticket_with_a_hand_part_gets_its_note_at_the_next_check() {
         let (jira, s) = at_done("Pending");
         let writes = jira.writes().len();
@@ -4525,15 +4452,6 @@ mod tickets_jira {
         assert!(list.contains("· you"), "{list}");
         check(&s);
         assert_eq!(left_lines(&s), 1);
-    }
-
-    #[test]
-    fn a_done_ticket_in_jira_done_gets_no_note() {
-        let (_jira, s) = at_done("Closed");
-        plan_hand(&s);
-        check(&s);
-        assert_eq!(left_lines(&s), 0);
-        assert!(!tab(&s).to_string().contains("Yours:"));
     }
 
     #[test]
@@ -4557,14 +4475,6 @@ mod tickets_jira {
         let (_jira, s) = hand_world(false, None, line, "Yes");
         check(&s);
         assert_eq!(left_lines(&s), 1);
-    }
-
-    #[test]
-    fn a_merged_ticket_with_no_part_by_hand_says_nothing_of_it() {
-        let (_jira, s) = hand_world_at("Closed", false, None, None, "Yes");
-        check(&s);
-        assert_eq!(left_lines(&s), 0);
-        assert!(!tab(&s).to_string().contains("Your own task"));
     }
 
     fn asked_on_row(s: &Sandbox) -> bool {
@@ -4598,13 +4508,6 @@ mod tickets_jira {
         check(&s);
         assert!(jira.writes().is_empty(), "{:?}", jira.writes());
         assert!(asked_on_row(&s));
-    }
-
-    #[test]
-    fn fully_automatic_leaves_a_row_with_no_move_alone() {
-        let (jira, s) = full_world(false, ("—", "ask"), "Yes", true);
-        check(&s);
-        assert!(jira.writes().is_empty(), "{:?}", jira.writes());
     }
 
     #[test]
@@ -5376,27 +5279,6 @@ mod tickets_page_answers {
         );
         assert_eq!(run.code, 0, "{}", run.err);
         assert_eq!(groups(&server, KEY)["tickets"][KEY]["running"], false);
-        server.stop();
-    }
-
-    #[test]
-    fn a_ticket_whose_pr_closed_unmerged_has_no_card() {
-        let (w, _jira) = setup(&[ticket(KEY, "Add the gift flag to orders")]);
-        let server = serve(&w, "page-closed");
-        start(&w, &server);
-        to_build(&w);
-        for event in ["test", "pr_opened"] {
-            step(&w, event);
-        }
-        let run = w.run(
-            &[],
-            "",
-            &["state", "move", "step", KEY, "pr_closed", "--by", "check"],
-        );
-        assert_eq!(run.code, 0, "{}", run.err);
-        assert_eq!(kept(&w, KEY)["state"], "over");
-        let group = groups(&server, KEY)["tickets"][KEY].clone();
-        assert_eq!(group["running"], false, "nothing to press at Over: {group}");
         server.stop();
     }
 }
@@ -7126,30 +7008,6 @@ mod tickets_reopen {
     }
 
     #[test]
-    fn a_claimed_done_ticket_that_jira_reopens_still_goes_back_to_plan() {
-        let jira = jira_going(CLOSED, REOPENED);
-        let (w, _remote) = merged(&jira);
-        check(&w, T0);
-        let claimed = w.run(&[("PR_WATCH_BY", "the board")], "", &["claim-ticket", KEY]);
-        assert_eq!(claimed.code, 0, "{}", claimed.err);
-        assert_eq!(kept(&w, KEY)["state"], "done", "a claim leaves it done");
-        check(&w, MORE);
-        assert_eq!(kept(&w, KEY)["state"], "plan");
-        assert_eq!(plan_sessions(&w), 0, "no plan starts on a claimed ticket");
-    }
-
-    #[test]
-    fn a_reopened_ticket_that_jira_closes_again_before_start_goes_back_to_done() {
-        let jira = jira_steps(&[CLOSED, REOPENED], CLOSED);
-        let (w, _remote) = merged(&jira);
-        check(&w, T0);
-        check(&w, MORE);
-        assert_eq!(kept(&w, KEY)["state"], "plan");
-        check(&w, "2026-11-02T09:03:00Z");
-        assert_eq!(kept(&w, KEY)["state"], "done");
-    }
-
-    #[test]
     fn a_done_ticket_still_closed_in_jira_stays_done() {
         let jira = jira_going(CLOSED, CLOSED);
         let (w, _remote) = merged(&jira);
@@ -7391,38 +7249,6 @@ mod tickets_reopen {
         assert_eq!(work_branch(&w), FIX_BRANCH);
         check(&w, "2026-11-02T09:05:00Z");
         assert_eq!(kept(&w, KEY)["state"], "plan");
-    }
-
-    fn bare(jira: &FakeJira) -> (World, gitworld::Remote) {
-        let w = world_of(jira, &[("acme/orders", "orders")]);
-        let remote = gitworld::remote(&w.s);
-        github(&w, &[]);
-        let run = w.run(
-            &[],
-            "",
-            &["state", "move", "step", KEY, "plan", "--by", "session:t"],
-        );
-        assert_eq!(run.code, 0, "{}", run.err);
-        (w, remote)
-    }
-
-    #[test]
-    fn a_done_ticket_with_no_pr_reopened_in_jira_waits_for_start() {
-        let jira = jira_going(CLOSED, REOPENED);
-        let (w, _remote) = bare(&jira);
-        check(&w, T0);
-        assert_eq!(kept(&w, KEY)["state"], "done");
-        check(&w, MORE);
-        assert_eq!(kept(&w, KEY)["state"], "plan");
-        assert_eq!(row(&w, KEY)["button"]["label"], "Start");
-        assert_eq!(work_branch(&w), "PRJ-2-fix");
-        let server = serve(&w, "start");
-        let started = server
-            .ticket_press(prw_action::action::TicketWord::Start, &json!({"key": KEY}))
-            .json();
-        assert_eq!(started["ok"], true, "{started}");
-        assert!(wait(|| w.session(plan_id()).is_some()), "its plan session");
-        server.stop();
     }
 
     #[test]

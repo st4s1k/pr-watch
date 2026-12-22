@@ -1,7 +1,8 @@
 #![allow(clippy::disallowed_methods)]
 
 use prw_adapters::jira::RestBoard;
-use prw_core::jira::{WorklogEntry, Wrote};
+use prw_core::jira::{Fail, WorklogEntry, Wrote};
+use prw_core::reach::Reach;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_types::fresh_dir;
 use prw_types::TicketKey;
@@ -745,4 +746,23 @@ fn rest_board_confluence_page_401_returns_refused_and_403_returns_failed() {
         ),
         "{err:?}"
     );
+}
+
+#[test]
+fn a_create_whose_answer_is_lost_says_so_after_one_post() {
+    let jira = FakeJira::start(&[("POST /rest/api/3/issue", "drop")]);
+    let lost = board(&jira)
+        .create_ticket(&json!({"summary": "A task"}).into())
+        .expect_err("no answer came");
+    assert!(
+        matches!(
+            &lost,
+            Fail::Network {
+                reach: Reach::Lost,
+                ..
+            }
+        ),
+        "{lost:?}"
+    );
+    assert_eq!(jira.writes().len(), 1);
 }

@@ -2774,22 +2774,6 @@ mod late_fix_lines {
         assert_eq!(row["fix"], FIXING);
     }
 
-    #[test]
-    fn with_auto_fix_off_a_fixing_pr_raises_no_late_row() {
-        let s = sandbox(120);
-        fixing_pr(&s, "2026-11-08T09:00:00Z");
-        let found = s
-            .prw_at("2026-11-08T10:11:00Z", &["health", "--json"])
-            .json();
-        let ids: Vec<_> = found["checks"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|one| one["id"].as_str().unwrap_or_default().to_string())
-            .collect();
-        assert!(!ids.iter().any(|id| id == "late:pr:orders#182"), "{ids:?}");
-    }
-
     fn your_call(s: &Sandbox, number: u32, at: &str) {
         let key = format!("orders#{number}");
         for (event, by) in [
@@ -2809,34 +2793,6 @@ mod late_fix_lines {
         let text = row["text"].as_str().unwrap();
         assert!(text.contains("26 h, owner you"), "{row}");
         assert_ne!(row["fix"], OLD_LINE);
-    }
-
-    #[test]
-    fn a_your_call_of_23_hours_quiet_or_draft_of_30_hours_give_none() {
-        let s = sandbox(120);
-        your_call(&s, 301, "2026-11-08T23:00:00Z");
-        let quiet = "2026-11-08T00:00:00Z";
-        mv(
-            &s,
-            quiet,
-            &["pr", "orders#302", "seen_open", "--by", "check"],
-        );
-        mv(&s, quiet, &["pr", "orders#302", "hold", "--by", "you"]);
-        mv(
-            &s,
-            quiet,
-            &["pr", "orders#303", "seen_draft", "--by", "check"],
-        );
-        let found = s
-            .prw_at("2026-11-09T06:00:00Z", &["health", "--json"])
-            .json();
-        let ids: Vec<_> = found["checks"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|one| one["id"].as_str().unwrap_or_default().to_string())
-            .collect();
-        assert!(!ids.iter().any(|id| id.starts_with("late:pr:")), "{ids:?}");
     }
 
     #[test]

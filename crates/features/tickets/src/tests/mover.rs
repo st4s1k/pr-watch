@@ -81,3 +81,29 @@ fn a_note_on_the_label_line_reads_by_its_first_word() {
         "can"
     );
 }
+
+#[test]
+fn a_status_comment_that_says_nothing_for_qa_is_empty_with_its_link() {
+    let status = Section { name: "Status" }.heading();
+    let for_qa = Section { name: "For QA" }.heading();
+    for (why, nodes) in [
+        ("no For QA heading", vec![status.clone()]),
+        ("nothing under For QA", vec![status.clone(), for_qa.clone()]),
+        (
+            "not yet in capitals",
+            vec![status, for_qa, paragraph("NO: NOT YET")],
+        ),
+    ] {
+        let read = read(nodes);
+        assert!(
+            matches!(&read, Qa::Empty(link) if link == "https://j.test/browse/ABC-12?focusedCommentId=5"),
+            "{why}"
+        );
+    }
+}
+
+#[test]
+fn a_ticket_with_no_status_comment_is_empty_with_the_link_of_its_page() {
+    let read = read(vec![paragraph("Looks good to me.")]);
+    assert!(matches!(&read, Qa::Empty(link) if link == "https://j.test/browse/ABC-12"));
+}

@@ -445,3 +445,24 @@ fn merged_hearer_picks_this_rounds_plan_and_falls_back_to_old_build_without_one(
         _ => panic!("reopened with a new plan hears the merge on the new plan"),
     }
 }
+
+#[test]
+fn a_ticket_is_on_the_prs_card_until_its_step_is_done_stopped_over_or_not_yours() {
+    let mut off: Vec<&str> = Step::ALL
+        .iter()
+        .map(|step| step.def().id)
+        .filter(|id| {
+            let kept = prw_store::door::Kept {
+                state: (*id).into(),
+                version: 1,
+                since: 0,
+                job: String::new(),
+                parked: false,
+                why: String::new(),
+            };
+            !Ticket::from_kept("ABC-1", Some(kept)).on_prs_card()
+        })
+        .collect();
+    off.sort_unstable();
+    assert_eq!(off, ["done", "not_yours", "over", "stopped"]);
+}

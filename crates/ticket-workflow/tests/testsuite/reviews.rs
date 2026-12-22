@@ -5793,20 +5793,6 @@ mod reviews_second_pass_words {
     }
 
     #[test]
-    fn a_pr_switched_on_in_a_repo_whose_rule_says_none_is_reviewed_at_the_global_level() {
-        let w = world(
-            r#"}], "review_level": "full", "rules": [{"repo": "orders", "review_level": "none"}]}"#,
-            1,
-        );
-        switch_card(&w, 201, true);
-        check(&w, T1);
-        assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
-        let run = start_pass(&w, "201", false);
-        assert_eq!(run.code, 0, "{}", run.err);
-        assert!(run.out.contains("review level: full"), "{}", run.out);
-    }
-
-    #[test]
     fn a_pr_switched_off_is_never_started_by_itself_whatever_the_rule_says() {
         let w = world(
             r#"}], "rules": [{"repo": "orders", "review_level": "comments"}]}"#,
@@ -5832,18 +5818,6 @@ mod reviews_second_pass_words {
         );
         let run = start_pass(&w, "201", true);
         assert_eq!(run.code, 0, "{}", run.err);
-    }
-
-    #[test]
-    fn a_pr_in_a_repo_whose_rule_says_none_with_no_switch_is_not_queued() {
-        let w = world(
-            r#"}], "rules": [{"repo": "orders", "review_level": "none"}]}"#,
-            1,
-        );
-        check(&w, T1);
-        assert_eq!(running(&w), Vec::<String>::new());
-        let refused = start_pass(&w, "201", false);
-        assert_eq!(refused.code, 1);
     }
 
     #[test]
@@ -7909,14 +7883,6 @@ mod review_wait_no_park {
     }
 
     #[test]
-    fn in_review_with_its_pass_paused_is_not_parked() {
-        assert_eq!(
-            after_11_minutes(&["queue", "start", "pause"], false),
-            json!({"state": "in_review", "parked": false})
-        );
-    }
-
-    #[test]
     fn yours_in_review_with_its_pass_queued_is_not_parked() {
         assert_eq!(
             after_11_minutes(&["queue"], true),
@@ -8028,34 +7994,6 @@ mod review_words {
     }
 
     #[test]
-    fn a_report_from_a_terminal_tells_no_story_session() {
-        let w = private::world().0;
-        let (_, _) = private::begin(&w, private::T1);
-        let folder = w.folder("plan");
-        let args = [
-            "--repo",
-            "orders",
-            "--ticket",
-            "ORD-5",
-            "--folder",
-            folder.to_str().unwrap(),
-        ];
-        w.start("plan-t", "plan", &args);
-        let said = w.run(
-            &[],
-            "",
-            &["report", "a refused command", "--pr", "orders", "167"],
-        );
-        assert_eq!(said.code, 0, "{}", said.err);
-        std::thread::sleep(std::time::Duration::from_millis(500));
-        let heard = std::fs::read_to_string(w.log("plan-t")).unwrap_or_default();
-        assert!(
-            !heard.contains("reported"),
-            "a report from you stays a record: {heard}"
-        );
-    }
-
-    #[test]
     fn a_criterion_partly_met_with_no_finding_about_it_refuses_the_file() {
         let (w, remote) = private::world();
         let (_, file) = private::begin(&w, private::T1);
@@ -8114,21 +8052,6 @@ mod review_words {
             .filter(|one| one["point"] == 1)
             .cloned()
             .collect()
-    }
-
-    #[test]
-    fn a_finding_already_there_holds_no_ready_to_merge() {
-        let (out, card) = pass_with(&[
-            private::finding("Old", &json!({"existing": true})),
-            private::finding("Older", &json!({"existing": true, "line": 2})),
-        ]);
-        assert!(out.contains("0 open, 2 already there"), "{out}");
-        assert_eq!(card["review"]["findings"][0]["existing"], true, "{card:#}");
-        assert!(point_one(&card).is_empty(), "{card:#}");
-        assert!(
-            !card["merge"].to_string().contains("open finding"),
-            "{card:#}"
-        );
     }
 
     #[test]
@@ -9121,22 +9044,6 @@ mod act_review_post {
         world_with(s, &no_threads());
     }
 
-    fn threads_of_me(bodies: &[&str]) -> Value {
-        let nodes: Vec<Value> = bodies
-        .iter()
-        .enumerate()
-        .map(|(n, body)| {
-            json!({"id": format!("t{n}"), "isResolved": false, "isOutdated": false, "path": "src/a.rs",
-                "line": 4, "comments": {"nodes": [{"author": {"login": "me"}, "body": body}]}})
-        })
-        .collect();
-        answer(
-            &["api", "graphql"],
-            &["reviewThreads(first: 100)"],
-            &common::ghworld::threads(nodes),
-        )
-    }
-
     fn world_with(s: &Sandbox, threads: &Value) {
         world_on(s, threads, "main\tmain");
     }
@@ -9281,15 +9188,6 @@ mod act_review_post {
             assert_eq!(prw(&s, &words).code, 0);
         }
         assert_eq!(end_as_is(&s, "comment").code, 0);
-    }
-
-    #[test]
-    fn a_pass_with_only_a_limit_ends() {
-        let s = Sandbox::new(PRW);
-        s.config(COMMENTS_ONLY);
-        world(&s);
-        started(&s);
-        assert_eq!(end(&s, "comment").code, 0);
     }
 
     fn findings(s: &Sandbox) -> Run {
@@ -9509,20 +9407,6 @@ mod act_review_post {
     }
 
     #[test]
-    fn a_head_whose_only_line_links_a_resolved_thread_leaves_with_it() {
-        let threads = threads_json(&[("t2", "lena", Some("ann"), 11)]);
-        let note = "**Still open:**\n- [lena's thread](https://github.example/acme/orders/pull/301#discussion_r11) is fixed. lena resolves it.";
-        let (run, all) = end_over("comment", note, &threads);
-        assert_eq!(run.code, 0, "{} {}", run.out, run.err);
-        let body = all
-            .iter()
-            .find(|call| call.contains(r#""event":"COMMENT""#))
-            .expect("a COMMENT review");
-        assert!(body.contains("Nothing outstanding."), "{body}");
-        assert!(!body.contains("Still open"), "{body}");
-    }
-
-    #[test]
     fn an_approval_is_not_held_by_a_head_whose_only_line_links_a_resolved_thread() {
         let threads = threads_json(&[("t2", "lena", Some("ann"), 11)]);
         let note = "**Still open:**\n- [lena's thread](https://github.example/acme/orders/pull/301#discussion_r11) is fixed. lena resolves it.";
@@ -9584,23 +9468,6 @@ mod act_review_post {
             "{all}"
         );
         assert_eq!(approvals, 0);
-    }
-
-    #[test]
-    fn an_approve_pass_into_another_branch_is_refused_and_posts_no_approval() {
-        let s = Sandbox::new(PRW);
-        s.config(FULL_AUTO);
-        world_on(&s, &no_threads(), "release\tmain");
-        started(&s);
-        let run = end(&s, "approve");
-        assert_eq!(run.code, 1, "{} {}", run.out, run.err);
-        assert!(
-            run.err
-                .contains("Base is not the default branch: no approval"),
-            "{}",
-            run.err
-        );
-        assert_eq!(count(&posts(&s), r#""event":"APPROVE""#), 0);
     }
 
     #[test]
@@ -9719,36 +9586,6 @@ mod act_review_post {
         ] {
             assert!(post.contains(want), "{want} missing in {post}");
         }
-    }
-
-    fn request_under(bodies: &[&str]) -> (Run, Vec<String>) {
-        let s = Sandbox::new(PRW);
-        s.config(FULL_MANUAL);
-        world_with(&s, &threads_of_me(bodies));
-        started(&s);
-        let done = end(&s, "request");
-        let all = posts(&s);
-        (done, all)
-    }
-
-    #[test]
-    fn request_is_refused_when_every_open_finding_is_already_there() {
-        let (done, all) = request_under(&["Already there: Rename this."]);
-        assert_eq!(done.code, 1, "{}", done.out);
-        assert!(done.err.contains("Already there"), "{}", done.err);
-        assert_eq!(count(&all, r#""event":"DISMISS""#), 0, "{all:?}");
-    }
-
-    #[test]
-    fn request_stands_for_a_finding_on_a_changed_line() {
-        let (done, _) = request_under(&["Rename this."]);
-        assert_eq!(done.code, 0, "{}", done.err);
-    }
-
-    #[test]
-    fn request_stands_with_one_finding_of_each_kind() {
-        let (done, _) = request_under(&["Already there: Old.", "Rename this."]);
-        assert_eq!(done.code, 0, "{}", done.err);
     }
 
     #[test]

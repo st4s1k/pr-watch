@@ -78,11 +78,31 @@ fn a_ticket_done_in_jira_asks_jira_for_nothing_more() {
 }
 
 #[test]
-fn with_the_start_row_at_a_dash_a_started_session_moves_nothing() {
-    let (one, at) = (owed("start"), in_progress());
-    let rows = vec![("start", (None, "auto".to_string()))];
-    let turned = owing(&one, &rows, None, &at).decide(&Known::default());
-    assert_eq!(turned.map(|one| one.turn), Ok(Turn::Passed));
+fn a_row_at_a_dash_moves_nothing() {
+    for point in ["start", "hand"] {
+        let (one, at) = (owed(point), in_progress());
+        let rows = vec![(point, (None, "auto".to_string()))];
+        for full in [false, true] {
+            let mut slot = owing(&one, &rows, None, &at);
+            slot.full = full;
+            let turned = slot.decide(&Known::default());
+            assert_eq!(
+                turned.map(|one| one.turn),
+                Ok(Turn::Passed),
+                "{point}, fully automatic {full}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_hand_row_moves_to_the_status_you_set() {
+    let (one, at) = (owed("hand"), in_progress());
+    let rows = vec![("hand", (Some("Ready to Test".into()), "auto".to_string()))];
+    assert_eq!(
+        owing(&one, &rows, None, &at).decide(&read_columns()).err(),
+        Some(Need::Move("Ready to Test".into()))
+    );
 }
 
 #[test]

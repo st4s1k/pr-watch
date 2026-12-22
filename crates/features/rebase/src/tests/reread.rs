@@ -1,4 +1,5 @@
 use prw_pr::engine::PR;
+use prw_pr::fact::{Fact, CALLED_FOR};
 use prw_pr::pr::Pr;
 use prw_store::door::{Kept, ParkedLine};
 
@@ -143,4 +144,27 @@ fn reread_leaves_pr_in_review_when_review_now_lands_mid_check() {
     });
     assert_eq!(pr_state, Pr::InReview.id());
     assert_eq!(pass_state.as_deref(), Some("queued"));
+}
+
+#[test]
+fn a_conflict_past_its_limit_goes_to_your_call_and_notes_what_for() {
+    let mut world = World::new("conflict-limit");
+    let mut conflicted = picture("old");
+    conflicted.main_diff.conflicts = true;
+    world.pr(KEY, Pr::ConflictsWithMain, conflicted);
+    let mocks = Mocks::default();
+    let state_dir = world.state_dir.clone();
+    let reread = Reread {
+        parts: mocks.rebases(&state_dir),
+    };
+    let late = NOW + 10 * 24 * 3600;
+
+    reread.each(&mut world.ctx(late), KEY).unwrap();
+
+    let kept = Kept::read(&world.conn, PR, KEY).unwrap().unwrap();
+    assert_eq!(kept.state, Pr::YourCall.id());
+    assert_eq!(
+        Fact::noted(&world.conn, CALLED_FOR, KEY, kept.since),
+        Ok(Some(Fact::Conflicts))
+    );
 }

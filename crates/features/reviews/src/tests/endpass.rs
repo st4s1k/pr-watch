@@ -524,6 +524,28 @@ fn a_request_when_every_open_finding_is_already_there_is_refused() {
 }
 
 #[test]
+fn a_request_with_a_finding_on_a_changed_line_stands_beside_one_already_there() {
+    let mut w = World::new();
+    w.full();
+    w.facts("a000301", "main");
+    w.host.expect_threads().returning(|_, _| {
+        let old = format!("{}Drop this.", Thread::EXISTING);
+        Ok(vec![
+            Thread {
+                comments: vec![("me".into(), old)],
+                ..thread("a", false)
+            },
+            Thread {
+                comments: vec![("me".into(), "Rename this.".into())],
+                ..thread("b", false)
+            },
+        ])
+    });
+    w.asked_as("request", false);
+    assert!(w.asked_end());
+}
+
+#[test]
 fn an_end_starts_the_posting_once_with_its_pr_and_state_folder() {
     let mut w = World::new();
     let folder = w.dir.to_string_lossy().into_owned();
@@ -640,29 +662,34 @@ fn a_triage_from_an_earlier_pass_is_folded_once_when_the_next_one_lands() {
 }
 
 #[test]
-fn a_deleted_old_triage_note_does_not_fail_the_end() {
-    let mut w = World::new();
-    Triage {
-        id: "7001".into(),
-        review: false,
+fn an_old_triage_note_is_deleted_once_and_one_already_gone_does_not_fail_the_end() {
+    for deleted in [
+        Wrote::Done(String::new()),
+        Wrote::Refused(Why("HTTP 404".into())),
+    ] {
+        let mut w = World::new();
+        Triage {
+            id: "7001".into(),
+            review: false,
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+        w.asked();
+        w.facts("a000301", "main");
+        w.no_threads();
+        w.lock_comes_off();
+        w.host
+            .expect_review()
+            .times(1)
+            .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
+        w.host
+            .expect_delete_comment()
+            .withf(|_, id| id == "7001")
+            .times(1)
+            .return_once(move |_, _| deleted);
+        w.finish();
+        assert_eq!(w.reviewed(), Some("a000301".into()));
     }
-    .put(&mut w.conn, KEY)
-    .unwrap();
-    w.asked();
-    w.facts("a000301", "main");
-    w.no_threads();
-    w.lock_comes_off();
-    w.host
-        .expect_review()
-        .times(1)
-        .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
-    w.host
-        .expect_delete_comment()
-        .withf(|_, id| id == "7001")
-        .times(1)
-        .returning(|_, _| Wrote::Refused(Why("HTTP 404".into())));
-    w.finish();
-    assert_eq!(w.reviewed(), Some("a000301".into()));
 }
 
 #[test]

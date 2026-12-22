@@ -433,25 +433,28 @@ fn on_agy_a_refused_search_web_call_logs_as_info() {
 }
 
 #[test]
-fn on_agy_a_refused_update_steps_call_logs_as_info() {
+fn on_agy_a_refused_schedule_or_update_steps_call_logs_as_info() {
     let (s, folder) = world();
     let review = limits("review", &folder, &[]);
-    let call = json!({
-        "cwd": folder,
-        "conversationId": "conv-1",
-        "toolCall": {"name": "update_steps", "args": {"steps": []}}
-    });
+    for name in ["schedule", "update_steps"] {
+        let call = json!({
+            "cwd": folder,
+            "conversationId": "conv-1",
+            "toolCall": {"name": name, "args": {}}
+        });
 
-    let step = agy_hook(&s, &review, &call);
-    assert!(refused(&step), "{}", step.err);
-    assert!(
-        step.err
-            .contains("PR Watch's sessions do not use update_steps"),
-        "{}",
-        step.err
-    );
-    let step = nothing_to_add(&s, "update_steps");
-    assert_eq!(step.reason, "kept off");
+        let kept_off = agy_hook(&s, &review, &call);
+        assert!(refused(&kept_off), "{}", kept_off.err);
+        assert!(
+            kept_off
+                .err
+                .contains(&format!("PR Watch's sessions do not use {name}")),
+            "{}",
+            kept_off.err
+        );
+        let step = nothing_to_add(&s, name);
+        assert_eq!(step.reason, "kept off");
+    }
 }
 
 #[test]

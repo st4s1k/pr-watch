@@ -18,7 +18,7 @@ use prw_store::store::{self, Db};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
-use super::Moves;
+use super::{Moves, NONE};
 use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::prs::Pr;
@@ -840,4 +840,29 @@ fn a_ticket_stuck_at_your_call_asks_jira_for_a_way_once_in_15_minutes() {
     assert_eq!(counts, [1, 1, 2]);
     assert_eq!(Ticket::of(&conn, "ABC-12").step(), Some(Step::YourCall));
     let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn a_dash_in_the_settings_is_a_row_with_no_status() {
+    let config = json!({"tickets": {"jira_moves": {
+        "hand": {"status": NONE, "how": "auto"},
+        "merge": {"status": "Closed", "how": "ask"}
+    }}});
+    let (state_dir, _conn, _reg) = world("dash-row", &config);
+    let rows = Moves {
+        state_dir: &state_dir,
+    }
+    .rows();
+    let row = |point: &str| {
+        rows.iter()
+            .find(|(name, _)| *name == point)
+            .unwrap()
+            .1
+            .clone()
+    };
+    assert_eq!(row("hand"), (None, "auto".to_string()));
+    assert_eq!(
+        row("merge"),
+        (Some("Closed".to_string()), "ask".to_string())
+    );
 }

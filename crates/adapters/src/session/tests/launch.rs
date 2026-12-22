@@ -263,10 +263,46 @@ mod through_launchd {
         assert!(flat.contains(&work), "{plist}");
         let handoff = fake.handoff.lock().unwrap().clone();
         assert!(handoff.contains("PRW_STATE_DIR"), "{handoff}");
-        assert!(handoff.contains("DISABLE_TELEMETRY"), "{handoff}");
+        assert!(
+            handoff.contains(r#"["DISABLE_TELEMETRY","1"]"#),
+            "{handoff}"
+        );
         assert!(
             !handoff.contains("\"HOME\""),
             "an unset name travels: {handoff}"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_host_started_directly_has_telemetry_off() {
+        let (root, state, host) = world("direct");
+        let seen = root.join("env");
+        std::fs::write(&host, format!("#!/bin/sh\nenv > '{}'\n", seen.display())).unwrap();
+        let job = Job {
+            job: "chat",
+            ticket: "",
+            pr: "",
+        };
+
+        let result = Launch::new(&state)
+            .with_host(host)
+            .with_launchctl(None)
+            .start(
+                &"chat-1".parse().unwrap(),
+                &job,
+                &Setup::default(),
+                &["/bin/echo".to_string()],
+            );
+
+        assert!(
+            matches!(result, Err(StartError::HostEndedAtOnce(_))),
+            "{result:?}"
+        );
+        let env = std::fs::read_to_string(&seen).unwrap();
+        assert!(
+            env.lines().any(|line| line == "DISABLE_TELEMETRY=1"),
+            "{env}"
         );
         let _ = std::fs::remove_dir_all(root);
     }

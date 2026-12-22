@@ -2849,32 +2849,6 @@ mod window_keys {
         assert_eq!(reply.code, 500, "{}", reply.body);
         assert_eq!(reply.json()["ok"], json!(false), "{}", reply.body);
     }
-
-    #[test]
-    fn a_key_on_two_actions_is_refused_with_its_rule() {
-        use std::collections::BTreeMap;
-
-        let s = Sandbox::new(PRW);
-        let server = Server::start(&s, &[]);
-        let kept = BTreeMap::from([("tab-1".into(), "Alt+1".into())]);
-        server.keys_keep(&kept);
-
-        let twice = BTreeMap::from([
-            ("check-now".into(), "Cmd+K".into()),
-            ("next-tab".into(), "Cmd+K".into()),
-        ]);
-        let reply = server.keys_keep(&twice);
-        assert_eq!(reply.code, 400, "{}", reply.body);
-        assert_eq!(
-            reply.json(),
-            json!({"ok": false, "message": "`Cmd+K` is on check-now and next-tab."})
-        );
-        assert_eq!(keys(&server), json!({"keys": kept}), "nothing was kept");
-
-        let bad_act = BTreeMap::from([("not an action".into(), "Cmd+K".into())]);
-        let none = server.keys_keep(&bad_act);
-        assert_eq!(none.code, 400, "{}", none.body);
-    }
 }
 
 mod json_answers {

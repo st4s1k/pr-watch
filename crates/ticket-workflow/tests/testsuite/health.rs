@@ -301,21 +301,17 @@ mod health_flow {
     }
 }
 
+#[cfg(unix)]
 mod health_red_rows {
     use crate::common::PRW;
-    #[cfg(unix)]
     use serde_json::Value;
-    #[cfg(unix)]
     use std::path::Path;
-    #[cfg(unix)]
     use std::process::Stdio;
-    #[cfg(unix)]
     use testkit::Run;
     use testkit::Sandbox;
 
     const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "check_interval": 0}"#;
 
-    #[cfg(unix)]
     fn from_deleted_folder(s: &Sandbox, env: &[(&str, &str)], args: &[&str]) -> Run {
         let mut command = s.command(Path::new("/bin/sh"));
         command
@@ -348,7 +344,6 @@ mod health_red_rows {
         s
     }
 
-    #[cfg(unix)]
     fn background(health: &Value) -> Option<Value> {
         health["checks"]
             .as_array()?
@@ -357,7 +352,6 @@ mod health_red_rows {
             .cloned()
     }
 
-    #[cfg(unix)]
     #[test]
     fn the_login_check_runs_in_the_state_folder_so_a_deleted_process_folder_is_no_problem() {
         let s = setup();
@@ -366,7 +360,6 @@ mod health_red_rows {
         assert_eq!(background(&health), None, "{health} {}", run.err);
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_check_that_gets_no_answer_is_amber_and_a_logout_still_gives_the_login() {
         let s = setup();
@@ -400,7 +393,6 @@ mod health_red_rows {
         assert_eq!(red["fix"], "Run claude auth login in a terminal.", "{red}");
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_server_started_from_a_deleted_folder_moves_to_its_own_folder_at_start() {
         let s = setup();
@@ -419,13 +411,6 @@ mod health_red_rows {
             .and_then(|p| prw_types::hostpath::HostPath::canonical(&p).ok());
         let _ = std::env::set_current_dir(&prev);
         assert_eq!(got, Some(want));
-    }
-
-    #[test]
-    fn the_login_check_starts_claude_with_telemetry_off() {
-        let s = setup();
-        s.prw(&["health", "--json"]);
-        assert!(crate::common::quiet_starts(&s) >= 1, "the login check ran");
     }
 }
 

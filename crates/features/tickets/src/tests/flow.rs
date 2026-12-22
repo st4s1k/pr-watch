@@ -254,6 +254,47 @@ mod reads {
     }
 
     #[test]
+    fn a_done_ticket_reopened_in_jira_goes_back_to_plan_and_to_done_when_closed_again() {
+        let path = prw_types::fresh_dir("prw-flow-reopened-closed");
+        let state_dir = StateDir::new(path.clone());
+        let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        reg.add(table_of::<Step>());
+        let keys = ["PRJ-1", "PRJ-2"];
+        let claimed = json!({"by": "the board", "at": "2026-11-02T09:00:00Z"});
+        prw_store::keep::Keep::on(&conn)
+            .note_put(prw_store::claimed::NOTE, "PRJ-2", &claimed.to_string())
+            .unwrap();
+        for key in keys {
+            go(&mut conn, &reg, key, &["plan"]);
+        }
+
+        for (at, status, category, step) in [
+            (1_000_010, "Closed", read::DONE, "done"),
+            (1_000_020, "Reopened", "new", "plan"),
+            (1_000_030, "Closed", read::DONE, "done"),
+        ] {
+            let rows = keys.map(|key| {
+                json!({"key": key, "title": "t", "mine": true, "components": [],
+                    "status": status, "category": category})
+            });
+            let refs: Vec<&Value> = rows.iter().collect();
+            with_flow(&state_dir, &reg, at, |flow| {
+                flow.pass(&mut conn, &refs, false);
+            });
+            for key in keys {
+                assert_eq!(
+                    Ticket::of(&conn, key).kept_state(),
+                    Some(step),
+                    "{key}: Jira says {status}"
+                );
+            }
+        }
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
     fn jira_done_ends_a_ticket_at_every_kind_of_step() {
         let path = prw_types::fresh_dir("prw-flow-done");
         let state_dir = StateDir::new(path.clone());

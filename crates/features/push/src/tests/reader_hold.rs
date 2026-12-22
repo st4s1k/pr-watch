@@ -75,10 +75,20 @@ fn a_fixed_reply_holds_nothing() {
 #[test]
 fn a_reply_posted_with_the_switch_off_holds_nothing_even_when_it_is_on_again() {
     let mut world = world("hold-off");
+    let switched_on = std::fs::read(world.state_dir.config()).unwrap();
     std::fs::write(world.state_dir.config(), SWITCH_OFF).unwrap();
     post(&mut world, "not changed: it stays", "It stays.");
+    std::fs::write(world.state_dir.config(), switched_on).unwrap();
     assert_eq!(world.note(Readers::WAITS, "orders#167/t-1"), None);
     assert_eq!(unread(&world), "");
+}
+
+#[test]
+fn a_reply_posted_with_the_switch_on_still_holds_once_it_is_off() {
+    let mut world = world("hold-on-then-off");
+    post(&mut world, "not changed: it stays", "It stays.");
+    std::fs::write(world.state_dir.config(), SWITCH_OFF).unwrap();
+    assert_eq!(unread(&world), "ann");
 }
 
 #[test]

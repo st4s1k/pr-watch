@@ -2461,22 +2461,6 @@ mod waiting_word {
     }
 
     #[test]
-    fn a_written_reply_waits_for_a_push() {
-        let s = Sandbox::new(PRW);
-        start(&s, false);
-        common::gitworld::keep_auto_push(&s, false);
-        reply(&s, "t-1");
-        push(&s, &[]);
-        assert_eq!(
-            waiting(&s).lines().collect::<Vec<_>>(),
-            [
-                "reply in t-1: written, posts with the next push",
-                "push: staged, pushes when the lease is clear"
-            ]
-        );
-    }
-
-    #[test]
     fn a_reply_the_push_made_due_but_github_did_not_take_posts_at_the_next_check() {
         let s = Sandbox::new(PRW);
         start(&s, false);
@@ -2610,9 +2594,6 @@ mod reader_waits {
     const ON: &str = r#"{"me": "me", "check_interval": 0, "auto_merge": {"on": true},
     "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_review": {"models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
-    const SWITCH_OFF: &str = r#"{"me": "me", "check_interval": 0, "auto_merge": {"on": true},
-    "post_every_reply": {"on": false}, "repos": [{"repo": "acme/orders", "name": "orders"}],
-    "auto_review": {"models": {"fix": {"model": "sonnet", "effort": "high"}}}}"#;
     const ASKED: &str = "2026-11-02T09:00:00Z";
     const REPLIED: &str = "2026-11-02T10:09:30Z";
     const WAITS: &str = "waits for ann to read your reply";
@@ -2724,7 +2705,7 @@ mod reader_waits {
         assert_eq!(idle.code, 0, "{}", idle.err);
     }
 
-    fn said_no(w: &World, remote: &Remote, by_card: bool) {
+    fn said_no(w: &World, remote: &Remote) {
         common::auto_on(&w.s, "orders#167");
         Read::asked().put(w, remote);
         check(w, T0);
@@ -2746,14 +2727,7 @@ mod reader_waits {
         );
         assert_eq!(said.code, 0, "{}", said.err);
         assert_eq!(calls(w, "addPullRequestReviewThreadReply"), 0);
-        if by_card {
-            let server = common::server::Server::start(&w.s, &[]);
-            let sent = server.team_post(&common::server::Server::pr("orders", 167), "t-1");
-            assert_eq!(sent.json()["ok"], true, "{}", sent.body);
-            server.stop();
-        } else {
-            check(w, T9);
-        }
+        check(w, T9);
         assert_eq!(
             calls(w, "addPullRequestReviewThreadReply"),
             1,
@@ -2762,10 +2736,10 @@ mod reader_waits {
         );
     }
 
-    fn posted(config: &str) -> (World, Remote) {
-        let w = World::new(config);
+    fn posted() -> (World, Remote) {
+        let w = World::new(ON);
         let remote = remote(&w.s);
-        said_no(&w, &remote, config == SWITCH_OFF);
+        said_no(&w, &remote);
         (w, remote)
     }
 
@@ -2778,7 +2752,7 @@ mod reader_waits {
 
     #[test]
     fn a_no_posted_by_itself_holds_merge_until_its_teammate_has_read_it() {
-        let (w, remote) = posted(ON);
+        let (w, remote) = posted();
         assert_eq!(
             calls(&w, "addPullRequestReviewThreadReply"),
             1,
@@ -2795,7 +2769,7 @@ mod reader_waits {
 
     #[test]
     fn it_merges_at_the_next_check_after_the_teammate_approves() {
-        let (w, remote) = posted(ON);
+        let (w, remote) = posted();
         after_the_reply(&w, &remote, &Read::answered());
         assert_eq!(calls(&w, "/merge "), 0);
         let mut read = Read::answered();
@@ -2809,7 +2783,7 @@ mod reader_waits {
 
     #[test]
     fn an_approval_from_before_the_reply_does_not_free_it() {
-        let (w, remote) = posted(ON);
+        let (w, remote) = posted();
         let mut read = Read::answered();
         read.reviews
             .push(approval("ann", &remote.head, "2026-11-02T08:30:00Z"));
@@ -2839,7 +2813,7 @@ mod reader_waits {
             ("resolves", resolved),
             ("approves", approves),
         ] {
-            let (w, remote) = posted(ON);
+            let (w, remote) = posted();
             after_the_reply(&w, &remote, &Read::answered());
             assert_eq!(line(&w), WAITS, "{word}");
             read.put(&w, &remote);
@@ -2855,7 +2829,7 @@ mod reader_waits {
 
     #[test]
     fn a_mark_on_the_card_frees_it() {
-        let (w, remote) = posted(ON);
+        let (w, remote) = posted();
         after_the_reply(&w, &remote, &Read::answered());
         assert_eq!(line(&w), WAITS);
         let server = common::server::Server::start(&w.s, &[]);
@@ -2869,7 +2843,7 @@ mod reader_waits {
 
     #[test]
     fn a_thread_the_read_no_longer_lists_frees_it_but_a_failed_read_does_not() {
-        let (w, remote) = posted(ON);
+        let (w, remote) = posted();
         after_the_reply(&w, &remote, &Read::answered());
         w.s.world(&json!({"answers": []}).to_string());
         let failed = prw(&w, T20, &["check", "--once"]);
@@ -2880,60 +2854,5 @@ mod reader_waits {
         read.put(&w, &remote);
         check(&w, T20);
         assert_ne!(line(&w), WAITS);
-    }
-
-    #[test]
-    fn a_bot_never_holds_the_merge() {
-        let w = World::new(ON);
-        let remote = remote(&w.s);
-        let mut asked = Read::asked();
-        asked.said = vec![says(1, "ci-helper[bot]", "Bot", ASKED)];
-        common::auto_on(&w.s, "orders#167");
-        asked.put(&w, &remote);
-        check(&w, T0);
-        let ack = prw(&w, T0, &["ack", "orders", "167", "t-1"]);
-        assert_eq!(ack.code, 0, "{}", ack.err);
-        let said = prw(
-            &w,
-            T0,
-            &[
-                "settled",
-                "orders",
-                "167",
-                "t-1",
-                "no-change",
-                "a bot",
-                "--reply",
-                "Not in this PR.",
-            ],
-        );
-        assert_eq!(said.code, 0, "{}", said.err);
-        check(&w, T9);
-        let mut read = Read::asked();
-        read.said = vec![
-            says(1, "ci-helper[bot]", "Bot", ASKED),
-            says(2, "me", "User", REPLIED),
-        ];
-        after_the_reply(&w, &remote, &read);
-        assert!(!line(&w).contains("to read your reply"), "{}", line(&w));
-    }
-
-    #[test]
-    fn a_reply_posted_with_the_switch_off_holds_nothing_even_once_it_is_on_again() {
-        let (w, remote) = posted(SWITCH_OFF);
-        after_the_reply(&w, &remote, &Read::answered());
-        assert_ne!(line(&w), WAITS);
-        w.s.config(ON);
-        check(&w, T20);
-        assert_ne!(line(&w), WAITS, "an old reply has no note: nothing holds");
-        assert_eq!(calls(&w, "/merge "), 1, "{:?}", w.s.github_seen());
-    }
-
-    #[test]
-    fn a_reply_posted_with_the_switch_on_still_holds_once_it_is_off() {
-        let (w, remote) = posted(ON);
-        w.s.config(SWITCH_OFF);
-        after_the_reply(&w, &remote, &Read::answered());
-        assert_eq!(line(&w), WAITS, "the hold is kept with the post");
     }
 }

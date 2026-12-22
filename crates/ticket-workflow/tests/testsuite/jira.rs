@@ -478,29 +478,6 @@ mod jira_time {
             .unwrap_or_default();
         assert!(marks.contains("\"upto\""), "the mark is kept: {marks}");
     }
-
-    #[test]
-    fn a_worklog_of_another_start_is_posted_even_when_jira_lists_others() {
-        let other = json!({"worklogs": [{"id": "5", "started": "2026-11-04T08:00:00.000+0000",
-        "comment": {"type": "doc", "version": 1, "content": [{"type": "paragraph",
-            "content": [{"type": "text", "text": format!("Worked by {} (build)", build_id())}]}]}}]});
-        let (w, jira) = world(
-            &[
-                parent("PRJ-2"),
-                (
-                    "GET /rest/api/3/issue/PRJ-2/worklog".into(),
-                    other.to_string(),
-                ),
-                (WORKLOG.into(), r#"{"id": "6"}"#.into()),
-            ],
-            false,
-        );
-        let id = start(&w, "b", "build", "PRJ-2", None);
-        log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
-        ends(&w, &id);
-        check(&w, "2026-11-04T11:00:00Z");
-        assert_eq!(logged(&jira).len(), 1);
-    }
 }
 
 mod jira_words {
@@ -1468,56 +1445,6 @@ mod act_jira_foreign {
         );
         check(&s);
         assert!(jira.writes().is_empty(), "{:?}", jira.writes());
-    }
-}
-
-mod act_jira_move {
-    use crate::common;
-
-    use common::PRW;
-    use serde_json::{json, Value};
-    use testkit::{FakeJira, Sandbox};
-
-    #[test]
-    fn a_transition_sends_that_one_move_and_listing_sends_none() {
-        let jira = FakeJira::start(&[
-            (
-                "GET /rest/api/3/issue/PRJ-1?fields=status",
-                r#"{"fields": {"status": {"name": "In Progress"}}}"#,
-            ),
-            (
-                "GET /rest/api/3/issue/PRJ-1/transitions",
-                r#"{"transitions": [{"id": "31", "name": "Done", "to": {"name": "Done"}}]}"#,
-            ),
-            ("POST /rest/api/3/issue/PRJ-1/transitions", ""),
-        ]);
-        let s = Sandbox::new(PRW);
-        s.config(&json!({"jira_site": jira.url}).to_string());
-        s.jira_login();
-        assert_eq!(s.prw(&["jira", "transition", "PRJ-1"]).code, 0);
-        assert!(jira.writes().is_empty(), "listing the moves sends none");
-        assert_eq!(s.prw(&["jira", "transition", "PRJ-1", "31"]).code, 0);
-        let writes = jira.writes();
-        assert_eq!(writes.len(), 1, "that one transition and nothing else");
-        assert_eq!(
-            serde_json::from_str::<Value>(&writes[0].body).unwrap(),
-            json!({"transition": {"id": "31"}})
-        );
-
-        let limits =
-            json!({"kind": "build", "folders": [s.home()], "jira_keys": ["PRJ-1"]}).to_string();
-        let ask = |command: &str| {
-            let call =
-                json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": s.home()});
-            s.prw_with(&[], &call.to_string(), &["guard", &limits])
-        };
-        assert_eq!(ask("ticket-workflow jira transition PRJ-1 31").code, 0);
-        assert_eq!(
-            ask("ticket-workflow jira transition PRJ-9").code,
-            0,
-            "listing is a read"
-        );
-        assert_eq!(ask("ticket-workflow jira transition PRJ-9 31").code, 2);
     }
 }
 

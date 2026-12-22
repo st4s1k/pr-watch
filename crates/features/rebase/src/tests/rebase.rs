@@ -448,6 +448,9 @@ fn a_failing_check_stops_the_push() {
     pushes_nothing(&mut mocks);
     let ran = ended(&mut world, &mocks, "rebase");
     assert!(matches!(&ran, Ran::Skipped(why) if why == "the check failed (test -f c.txt)"));
+    let last = Last::read(&world.ctx(NOW), KEY).unwrap().unwrap();
+    assert_eq!(last.state, "skipped");
+    assert_eq!(last.detail, "the tests broke");
 }
 
 #[test]

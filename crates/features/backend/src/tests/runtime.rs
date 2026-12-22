@@ -766,6 +766,28 @@ async fn keeping_the_keys_reads_the_page_once() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_key_on_two_actions_is_a_bad_input_and_the_keys_kept_before_stay() {
+    let idle = Idle::start("press-keys-twice").await;
+    let state_dir = StateDir::new(&idle.dir);
+    let kept = std::collections::BTreeMap::from([("tab-1".to_string(), "Alt+1".to_string())]);
+    let before = kept.clone();
+    idle.blocking(move |rt| KeyRoutes::keep_typed(rt, &before).unwrap())
+        .await;
+
+    let refused = idle
+        .blocking(|rt| {
+            let twice = ["check-now", "next-tab"].map(|act| (act.to_string(), "Cmd+K".to_string()));
+            KeyRoutes::keep_typed(rt, &std::collections::BTreeMap::from(twice)).unwrap_err()
+        })
+        .await;
+
+    let rule = "`Cmd+K` is on check-now and next-tab.";
+    assert_eq!(refused, Refusal::bad_input(rule.to_string()));
+    assert_eq!(KeyRoutes::read_typed(&state_dir).unwrap().keys, kept);
+    idle.end().await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_wait_set_through_the_press_lane_reads_the_page_once() {
     let read = Idle::reads_of_one_press("press-wait-set", |rt| {
         let wait = WaitSet {

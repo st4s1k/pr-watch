@@ -61,7 +61,12 @@ fn a_report_from_a_terminal_or_of_someone_elses_pr_tells_no_session() {
     let state_dir = w.state_dir();
     let reported = Reported::of(&state_dir, &w.sessions);
     assert_eq!(reported.told(&w.conn, REVIEW, "r1", "it broke"), None);
-    assert_eq!(reported.told(&w.conn, "", "r2", "it broke"), None);
+
+    let mut yours = world(true);
+    yours.sessions.expect_send().times(0);
+    let state_dir = yours.state_dir();
+    let reported = Reported::of(&state_dir, &yours.sessions);
+    assert_eq!(reported.told(&yours.conn, "", "r2", "it broke"), None);
 }
 
 #[test]

@@ -409,6 +409,25 @@ fn a_claim_on_your_own_pr_is_refused_as_private() {
 }
 
 #[test]
+fn a_claim_on_a_pr_whose_rule_says_none_is_refused_unless_you_asked_for_it() {
+    let mut w = World::new();
+    w.facts("ann");
+    std::fs::write(
+        StateDir::new(&w.dir).config(),
+        r#"{"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}],
+            "rules": [{"repo": "orders", "review_level": "none"}]}"#,
+    )
+    .unwrap();
+    let said = w.run(|words, ctx| words.claim_pr(ctx, &repo(), &pr(), "s1", None, false));
+    assert!(said
+        .unwrap_err()
+        .line
+        .contains("only Review now reviews it"));
+    let said = w.run(|words, ctx| words.claim_pr(ctx, &repo(), &pr(), "s1", None, true));
+    assert!(said.is_ok(), "{said:?}");
+}
+
+#[test]
 fn a_claim_on_a_teammates_pr_is_kept_at_the_head_github_names() {
     let mut w = World::new();
     w.facts("ann");

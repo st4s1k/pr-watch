@@ -382,70 +382,6 @@ mod sessions_end_and_flow {
         assert!(late(&health(&s, "2026-11-03T10:00:00Z")).is_some());
     }
 
-    #[test]
-    fn in_review_with_its_pass_coming_is_late_past_its_limit() {
-        let s = Sandbox::new(PRW);
-        s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
-        let picture = |at: &str, head: &str| {
-            let one = json!({"key": "orders#182", "mine": true, "head": head, "base": "main", "reviews": []});
-            let body = json!({"pictures": [one]}).to_string();
-            let run = s.prw_with(&[("PRW_NOW", at)], &body, &["state", "pictures", "--json"]);
-            assert_eq!(run.code, 0, "{}", run.err);
-        };
-        let pass = |word: &str| {
-            let args = ["state", "move", "pass", "orders#182", word, "--by", "app"];
-            assert_eq!(s.prw_with(&[("PRW_NOW", T0)], "", &args).code, 0);
-        };
-        let late = |now: &str| {
-            health(&s, now)["problems"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|one| one["rule"] == "late")
-        };
-        picture(T0, "a000001");
-        pass("queue");
-        picture("2026-11-02T09:01:00Z", "a000002");
-        assert!(!late("2026-11-02T09:05:00Z"), "inside its 10 minutes");
-        assert!(
-            late("2026-11-02T09:30:00Z"),
-            "the queued pass holds no limit"
-        );
-    }
-
-    #[test]
-    fn in_review_with_a_beating_session_is_not_late() {
-        let s = Sandbox::new(PRW);
-        s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
-        for (at, head) in [(T0, "a000001"), ("2026-11-02T09:01:00Z", "a000002")] {
-            let one = json!({"key": "orders#182", "mine": true, "head": head, "base": "main", "reviews": []});
-            let body = json!({"pictures": [one]}).to_string();
-            let sent = s.prw_with(&[("PRW_NOW", at)], &body, &["state", "pictures", "--json"]);
-            assert_eq!(sent.code, 0, "{}", sent.err);
-        }
-        let late = |now: &str| {
-            health(&s, now)["problems"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|one| one["rule"] == "late")
-        };
-        assert!(late("2026-11-02T09:30:00Z"), "no session beats");
-        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
-        let at = prw_types::clock::parse("2026-11-02T09:25:00Z").unwrap();
-        db.write(|tx| {
-            tx.exec(
-                "INSERT INTO serve (name, value) VALUES ('note:ownerbeat:orders#182', ?1)",
-                [at.to_string()],
-            )
-        })
-        .unwrap();
-        assert!(
-            !late("2026-11-02T09:30:00Z"),
-            "the owner beat 5 minutes ago"
-        );
-    }
-
     #[cfg(unix)]
     #[test]
     fn an_old_state_folder_is_named_in_errors_until_it_is_gone() {
@@ -659,32 +595,6 @@ mod session_events {
         let second = w.launches("a", 2).remove(1);
         let args = second["args"].as_array().unwrap();
         assert_eq!(flag(args, "--resume"), claude, "{args:?}");
-    }
-
-    #[test]
-    fn a_conversation_kept_under_another_project_is_resumed_by_its_id_for_the_restart() {
-        let w = World::new(CONFIG);
-        *w.now.borrow_mut() = T0.into();
-        assert_eq!(fix(&w, "a", "")["id"], the_id());
-        let claude = w.session(the_id()).unwrap()["claude"]
-            .as_str()
-            .unwrap()
-            .to_string();
-        let other = w.s.home().join(".claude/projects/-elsewhere");
-        std::fs::create_dir_all(&other).unwrap();
-        std::fs::write(other.join(format!("{claude}.jsonl")), "").unwrap();
-        program_ends(&w);
-        let (args, log) = (w.log("a-args"), w.log("a"));
-        let told = w.run(
-            &common::tag_env(&args, &log),
-            "",
-            &["sessions", "restart", the_id(), "Go on."],
-        );
-        assert_eq!(told.code, 0, "{}", told.err);
-        let second = w.launches("a", 2).remove(1);
-        let args = second["args"].as_array().unwrap();
-        assert_eq!(flag(args, "--resume"), claude);
-        assert!(!args.iter().any(|arg| arg == "--session-id"), "{args:?}");
     }
 
     #[test]
@@ -1876,25 +1786,6 @@ pub(crate) mod session_page {
                 "{command}"
             );
         }
-    }
-
-    #[test]
-    fn a_session_host_starts_claude_with_telemetry_off() {
-        let w = World::new(CONFIG);
-        let folder = w.folder("orders-121");
-        let flags = [
-            "--repo",
-            "orders",
-            "--pr",
-            "121",
-            "--ticket",
-            "PRJ-1",
-            "--folder",
-            folder.to_str().unwrap(),
-        ];
-        assert_eq!(w.start("a", "fix", &flags)["id"], the_id());
-        let seen = wait(|| common::quiet_starts(&w.s) >= 1);
-        assert!(seen, "the host started claude");
     }
 }
 

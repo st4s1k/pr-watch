@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An empty Recent says what will show there
+
+- **Changed** With nothing to show, **Recent** says that what happens on the PRs you watch shows there. Before, it said only "Nothing yet".
+
 ### The Review queue's workers read − 2 +
 
 - **Fixed** In the **Review queue**, the number of workers stands between **−** on its left and **+** on its right, then "workers". Before, the four were drawn in the opposite order.

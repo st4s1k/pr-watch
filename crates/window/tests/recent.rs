@@ -119,7 +119,7 @@ fn the_pane_lists_each_line_and_a_cut_path_keeps_its_whole_text_on_hover() {
 }
 
 #[test]
-fn a_pane_with_no_line_says_nothing_yet() {
+fn a_pane_with_no_line_says_what_will_show_there() {
     let (prw, _) = with_world();
     let prw = prw.recent_answers(vec![Ok(RecentAnswer {
         items: vec![],
@@ -128,7 +128,7 @@ fn a_pane_with_no_line_says_nothing_yet() {
         total: 0,
     })]);
     let harness = open("recent-empty.json", prw);
-    harness.get_by_label("Nothing yet");
+    harness.get_by_label("Nothing yet. What happens on the PRs you watch shows here.");
     assert!(harness.query_by_label("Older").is_none());
 }
 

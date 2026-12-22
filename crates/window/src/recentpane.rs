@@ -7,6 +7,8 @@ use prw_types::clock;
 use prw_ui::theme;
 use std::borrow::Cow;
 
+const NOTHING_YET: &str = "Nothing yet. What happens on the PRs you watch shows here.";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RecentGo {
     Page(usize),
@@ -39,7 +41,7 @@ impl RecentPane<'_> {
                     return;
                 };
                 if answer.items.is_empty() {
-                    PaneHead::line(ui, "Nothing yet", t.muted);
+                    PaneHead::line(ui, NOTHING_YET, t.muted);
                 }
                 for item in &answer.items {
                     if let Some(press) = Self::line(ui, item, now) {

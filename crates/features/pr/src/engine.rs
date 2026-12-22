@@ -26,6 +26,7 @@ use crate::rules::engine::{EngineRule, MergedCandidate};
 
 pub const PR: &str = "pr";
 pub const PRIVATE: &str = "privreviewed";
+pub const PRIVATE_ON: &str = "privreviewed-on";
 
 pub struct PrivateHead;
 
@@ -34,11 +35,30 @@ impl PrivateHead {
         keep::Keep::on(conn).note_get(PRIVATE, key)
     }
 
+    pub fn on(conn: &Db, key: &str) -> Result<Option<String>, Failure> {
+        keep::Keep::on(conn).note_get(PRIVATE_ON, key)
+    }
+
     pub fn set(conn: &Db, key: &str, head: &str) -> Result<(), Failure> {
+        if Self::get(conn, key)?.as_deref() == Some(head) {
+            return Ok(());
+        }
+        let picture = Picture::kept(conn, key);
+        let below = picture.map(|above| above.below(conn)).transpose()?;
+        if let Some(base) = below.flatten().and_then(|below| below.head) {
+            return Self::set_on(conn, key, head, base.as_str());
+        }
+        keep::Keep::on(conn).note_del(PRIVATE_ON, key)?;
+        keep::Keep::on(conn).note_put(PRIVATE, key, head)
+    }
+
+    pub fn set_on(conn: &Db, key: &str, head: &str, base: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(PRIVATE_ON, key, base)?;
         keep::Keep::on(conn).note_put(PRIVATE, key, head)
     }
 
     pub fn clear(conn: &Db, key: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_del(PRIVATE_ON, key)?;
         keep::Keep::on(conn).note_del(PRIVATE, key)
     }
 }

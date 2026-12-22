@@ -962,8 +962,9 @@ mod act_rebase_patches {
     use crate::common;
 
     use common::ghworld::{mine, open_prs_with};
-    use common::gitworld::{git, kept, remote, Remote, BRANCH};
+    use common::gitworld::{git, kept, remote, Remote, BRANCH, STACK};
     use common::PRW;
+    use prw_pr::engine::PrivateHead;
     use testkit::Sandbox;
 
     const OFF: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
@@ -1149,6 +1150,171 @@ mod act_rebase_patches {
         let said = actions(&s);
         let line = "no patch changed: its private review moved to the new head";
         assert_eq!(said.matches(line).count(), 1, "{said}");
+    }
+
+    struct Stack {
+        s: Sandbox,
+        remote: Remote,
+        head: String,
+    }
+
+    impl Stack {
+        fn reviewed(base_adds: &[&str], stack_adds: &[&str]) -> Self {
+            let s = Sandbox::new(PRW);
+            s.config(OFF);
+            let mut remote = remote(&s);
+            git(
+                &s,
+                &remote.dir,
+                &["config", "uploadpack.allowAnySHA1InWant", "true"],
+            );
+            Self::adds(&s, &remote, BRANCH, base_adds);
+            remote.head = remote.branch_head(&s);
+            remote.stacked(&s);
+            Self::adds(&s, &remote, STACK, stack_adds);
+            let head = remote.head_of(&s, STACK);
+            let stack = Self { s, remote, head };
+            stack.checked(&stack.remote.head, &stack.head);
+            let db = prw_store::store::open(&stack.s.state().join("pr-watch.db")).unwrap();
+            PrivateHead::set(&db, "orders#168", &stack.head).unwrap();
+            stack
+        }
+
+        fn adds(s: &Sandbox, remote: &Remote, branch: &str, names: &[&str]) {
+            let t = &remote.teammate;
+            git(s, t, &["checkout", "-q", branch]);
+            for name in names {
+                std::fs::write(t.join(name), format!("{name}\n")).unwrap();
+                git(s, t, &["add", name]);
+                git(s, t, &["commit", "-q", "-m", name]);
+            }
+            git(s, t, &["push", "-q", "origin", branch]);
+        }
+
+        fn checked(&self, base: &str, head: &str) {
+            self.checks(&[
+                mine(167, (base, BRANCH, "main"), "clean"),
+                mine(168, (head, STACK, BRANCH), "clean"),
+            ]);
+        }
+
+        fn checks(&self, prs: &[(u32, serde_json::Value)]) {
+            open_prs_with(&self.s, prs, vec![]);
+            for _ in 0..2 {
+                let run = self.s.prw(&["check", "--once"]);
+                assert_eq!(run.code, 0, "{}", run.err);
+            }
+        }
+
+        fn base_is_amended(&self, text: &str) -> String {
+            let t = &self.remote.teammate;
+            git(&self.s, t, &["checkout", "-q", BRANCH]);
+            std::fs::write(t.join("b.txt"), text).unwrap();
+            git(&self.s, t, &["commit", "-q", "-a", "--amend", "--no-edit"]);
+            git(&self.s, t, &["push", "-q", "--force", "origin", BRANCH]);
+            self.remote.branch_head(&self.s)
+        }
+
+        fn base_is_squash_merged(&self) {
+            let t = &self.remote.teammate;
+            git(&self.s, t, &["checkout", "-q", "main"]);
+            git(&self.s, t, &["merge", "-q", "--squash", BRANCH]);
+            git(&self.s, t, &["commit", "-q", "-m", "167 squashed"]);
+            git(&self.s, t, &["push", "-q", "origin", "main"]);
+        }
+
+        fn rebased_by_hand(&self, onto: &str, from: &str) {
+            let t = &self.remote.teammate;
+            git(&self.s, t, &["checkout", "-q", STACK]);
+            git(&self.s, t, &["rebase", "-q", "--onto", onto, from]);
+        }
+
+        fn pushed(&self) -> String {
+            let t = &self.remote.teammate;
+            for to in [STACK, "refs/pull/168/head"] {
+                let to = format!("HEAD:{to}");
+                git(&self.s, t, &["push", "-q", "--force", "origin", &to]);
+            }
+            self.remote.head_of(&self.s, STACK)
+        }
+
+        fn keeps_its_review(&self, new: &str, times: usize) {
+            assert_eq!(
+                note(&self.s, "note:privreviewed:orders#168").as_deref(),
+                Some(new)
+            );
+            assert_ne!(kept(&self.s, "orders#168")["state"], "in_review");
+            let said = actions(&self.s);
+            let line = "orders#168: no patch changed: its private review moved to the new head";
+            assert_eq!(said.matches(line).count(), times, "{said}");
+        }
+
+        fn is_read_again(&self) {
+            assert_eq!(
+                note(&self.s, "note:privreviewed:orders#168").as_deref(),
+                Some(self.head.as_str())
+            );
+            assert_eq!(kept(&self.s, "orders#168")["state"], "in_review");
+        }
+    }
+
+    #[test]
+    fn a_hand_rebase_onto_the_base_prs_amended_commit_keeps_the_private_review() {
+        let stack = Stack::reviewed(&[], &[]);
+        let base = stack.base_is_amended("the amended thing\n");
+        stack.rebased_by_hand(&base, &stack.remote.head);
+        let new = stack.pushed();
+        stack.checked(&base, &new);
+        stack.keeps_its_review(&new, 1);
+    }
+
+    #[test]
+    fn a_base_pr_amended_twice_keeps_the_private_review_of_the_pr_on_it_both_times() {
+        let stack = Stack::reviewed(&[], &[]);
+        let first = stack.base_is_amended("the amended thing\n");
+        stack.rebased_by_hand(&first, &stack.remote.head);
+        stack.checked(&first, &stack.pushed());
+        let second = stack.base_is_amended("the thing amended again\n");
+        stack.rebased_by_hand(&second, &first);
+        let new = stack.pushed();
+        stack.checked(&second, &new);
+        stack.keeps_its_review(&new, 2);
+    }
+
+    #[test]
+    fn a_hand_rebase_onto_the_amended_base_pr_that_changed_a_patch_queues_a_pass() {
+        let stack = Stack::reviewed(&[], &[]);
+        let base = stack.base_is_amended("the amended thing\n");
+        stack.rebased_by_hand(&base, &stack.remote.head);
+        let t = &stack.remote.teammate;
+        std::fs::write(t.join("d.txt"), "another line\n").unwrap();
+        git(&stack.s, t, &["commit", "-q", "-a", "--amend", "--no-edit"]);
+        stack.checked(&base, &stack.pushed());
+        stack.is_read_again();
+    }
+
+    #[test]
+    fn a_hand_rebase_onto_main_after_the_base_prs_squash_merge_keeps_the_private_review() {
+        let stack = Stack::reviewed(&["e.txt"], &[]);
+        stack.base_is_squash_merged();
+        stack.rebased_by_hand("main", &stack.remote.head);
+        let new = stack.pushed();
+        stack.checks(&[mine(168, (&new, STACK, "main"), "clean")]);
+        stack.keeps_its_review(&new, 1);
+    }
+
+    #[test]
+    fn a_hand_rebase_onto_the_amended_base_pr_that_dropped_a_commit_queues_a_pass() {
+        let stack = Stack::reviewed(&[], &["f.txt"]);
+        let base = stack.base_is_amended("the amended thing\n");
+        stack.rebased_by_hand(&base, &stack.remote.head);
+        git(
+            &stack.s,
+            &stack.remote.teammate,
+            &["reset", "-q", "--hard", "HEAD~1"],
+        );
+        stack.checked(&base, &stack.pushed());
+        stack.is_read_again();
     }
 
     #[test]

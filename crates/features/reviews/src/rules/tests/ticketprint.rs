@@ -1,4 +1,4 @@
-use prw_pr::engine::PRIVATE;
+use prw_pr::engine::{PRIVATE, PRIVATE_ON};
 use prw_store::decision::Change;
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -46,6 +46,10 @@ fn ticketprint_changes_and_mark_idempotency() {
             },
             Change::Clear {
                 kind: PRIVATE,
+                key: "orders#301".into(),
+            },
+            Change::Clear {
+                kind: PRIVATE_ON,
                 key: "orders#301".into(),
             },
         ]

@@ -427,6 +427,56 @@ fn private_head_owner_reads_writes_and_clears() {
     let _ = std::fs::remove_dir_all(path);
 }
 
+#[test]
+fn a_reviewed_head_keeps_the_head_of_the_pr_below_it_that_its_review_read() {
+    let conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    let keep_picture = |number: u32, branch: &str, base: &str, head: &str| {
+        let picture = Picture {
+            key: format!("orders#{number}"),
+            mine: true,
+            branch: branch.into(),
+            base: base.into(),
+            main: "main".into(),
+            head: head.parse().ok(),
+            ..Picture::default()
+        };
+        keep::Keep::on(&conn)
+            .put_picture(
+                PR,
+                &picture.key,
+                0,
+                &serde_json::to_string(&picture).unwrap(),
+            )
+            .unwrap();
+    };
+    let (below, above) = ("orders#167", "orders#168");
+    let on = |key: &str| PrivateHead::on(&conn, key).unwrap();
+    keep_picture(167, "ORD-5", "main", "aaaa001");
+    keep_picture(168, "ORD-6", "ORD-5", "bbbb001");
+
+    PrivateHead::set(&conn, above, "bbbb001").unwrap();
+    assert_eq!(on(above).as_deref(), Some("aaaa001"));
+
+    keep_picture(167, "ORD-5", "main", "aaaa002");
+    PrivateHead::set(&conn, above, "bbbb001").unwrap();
+    assert_eq!(on(above).as_deref(), Some("aaaa001"));
+
+    PrivateHead::set(&conn, above, "bbbb002").unwrap();
+    assert_eq!(on(above).as_deref(), Some("aaaa002"));
+
+    PrivateHead::clear(&conn, above).unwrap();
+    assert_eq!(PrivateHead::get(&conn, above).unwrap(), None);
+    assert_eq!(on(above), None);
+
+    PrivateHead::set(&conn, below, "aaaa002").unwrap();
+    assert_eq!(on(below), None);
+
+    PrivateHead::set(&conn, above, "bbbb002").unwrap();
+    keep_picture(168, "ORD-6", "main", "bbbb003");
+    PrivateHead::set(&conn, above, "bbbb003").unwrap();
+    assert_eq!(on(above), None);
+}
+
 fn fact_of_mine(tag: &str, stored: &[Picture], notes: &[(&str, &str, &str)]) -> Fact {
     let now = 1_000_000;
     let path = fresh_dir(&format!("prw-engine-hunt-{tag}"));

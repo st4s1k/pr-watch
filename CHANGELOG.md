@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR built on another keeps its private review when you rebase it onto the base PR's new commit
+
+- **Fixed** When a base PR is amended or squash-merged and you rebase your PR on it by hand, your PR keeps its private review if none of its own patches changed. Before, PR Watch reviewed the same code again in full.
+
 ### A PR whose read was cut keeps its card and the time it was really read
 
 - **Fixed** A PR whose read was cut in a check keeps its card and the time it was really read, so a review that just ended is not shown as running again.

@@ -93,6 +93,7 @@ impl Carry<'_> {
             })
             .collect();
         let (key_s, old_s, new_s) = (key.to_string(), old.to_string(), new.to_string());
+        let new_base = self.new.base.to_string();
         let carried =
             json!({"from": old, "to": new, "base": self.base, "main": self.new.base}).to_string();
         let moved = lane.write(move |ctx| {
@@ -102,7 +103,7 @@ impl Carry<'_> {
             for (item, text) in &updates {
                 PrItem::of(&key_s, item).set_detail(ctx.conn, text)?;
             }
-            PrivateHead::set(ctx.conn, &key_s, &new_s)?;
+            PrivateHead::set_on(ctx.conn, &key_s, &new_s, &new_base)?;
             keep::Keep::on(ctx.conn).note_put(CARRIED, &key_s, &carried)?;
             Ok(true)
         })??;
@@ -271,14 +272,21 @@ impl Carry<'_> {
             git.merge_base(folder, head, &main)
                 .map_err(|why| Error::Git(said(why)))
         };
-        let (old_base, new_base) = (bases(old)?, bases(new)?);
+        let read_on = lane
+            .read(|ctx| PrivateHead::on(ctx.conn, key))??
+            .filter(|kept| git.is_ancestor(folder, kept, old));
+        let old_base = match read_on {
+            Some(kept) => kept,
+            None => bases(old)?.to_string(),
+        };
+        let new_base = bases(new)?;
         let carry = Carry {
             git,
             folder,
             key,
             base,
             old: Span {
-                base: old_base.as_str(),
+                base: &old_base,
                 head: old,
             },
             new: Span {

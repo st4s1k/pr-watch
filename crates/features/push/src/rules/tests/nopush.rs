@@ -30,7 +30,7 @@ fn outside_fix_and_unchanged_reply_advance_and_clear_tracking() {
         speaks_of_change: false,
     });
     let decision = NoPushRule::decide(&s).unwrap();
-    assert_eq!(decision.changes.len(), 5);
+    assert_eq!(decision.changes.len(), 6);
     assert!(matches!(decision.changes[0], Change::MoveSession(..)));
     assert!(matches!(
         decision.changes[2],
@@ -38,6 +38,13 @@ fn outside_fix_and_unchanged_reply_advance_and_clear_tracking() {
     ));
     assert!(matches!(
         decision.changes[3],
+        Change::Clear {
+            kind: PRIVATE_ON,
+            ..
+        }
+    ));
+    assert!(matches!(
+        decision.changes[4],
         Change::Clear {
             kind: PASS_ENDED,
             ..

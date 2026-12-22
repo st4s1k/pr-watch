@@ -1,4 +1,4 @@
-use prw_pr::engine::PRIVATE;
+use prw_pr::engine::{PRIVATE, PRIVATE_ON};
 use prw_store::decision::{Change, Decision};
 use prw_types::TicketKey;
 use serde_json::Value;
@@ -71,6 +71,10 @@ impl TicketPrintRule {
                 },
                 Change::Clear {
                     kind: PRIVATE,
+                    key: key.into(),
+                },
+                Change::Clear {
+                    kind: PRIVATE_ON,
                     key: key.into(),
                 },
             ],

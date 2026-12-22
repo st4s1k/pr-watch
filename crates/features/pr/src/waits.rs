@@ -214,13 +214,7 @@ impl Held {
             if !same_repo_mark {
                 break;
             }
-            let base = keep::Keep::on(conn)
-                .picture_keys(PR)?
-                .into_iter()
-                .filter(|key| PrKey::same_repo(&at.key, key))
-                .filter_map(|key| Picture::kept(conn, &key))
-                .find(|other| other.is_below(&at));
-            match base {
+            match at.below(conn)? {
                 Some(base) => {
                     keys = vec![base.key.clone()];
                     at = base;

@@ -853,6 +853,15 @@ impl Picture {
         }
     }
 
+    pub fn below(&self, conn: &prw_store::store::Db) -> Result<Option<Picture>, Failure> {
+        Ok(keep::Keep::on(conn)
+            .picture_keys(PR)?
+            .into_iter()
+            .filter(|key| PrKey::same_repo(&self.key, key))
+            .filter_map(|key| Self::kept(conn, &key))
+            .find(|other| other.is_below(self)))
+    }
+
     pub fn is_below(&self, above: &Picture) -> bool {
         !above.into_main()
             && !self.branch.is_empty()

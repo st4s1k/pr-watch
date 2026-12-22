@@ -228,10 +228,11 @@ impl LaunchAgent {
         }
         if !plist_matches {
             let _ = fs::create_dir_all(spec.file.parent().unwrap_or(spec.file));
-            if put_unique(spec.file, spec.want).is_err() {
+            if let Err(why) = put_unique(spec.file, spec.want) {
+                let line = format!("not written to {}: {why}", spec.file.display());
                 return EnsureOutcome {
-                    said: format!("not written to {}", spec.file.display()),
-                    need: None,
+                    said: line.clone(),
+                    need: Some(line),
                 };
             }
         }

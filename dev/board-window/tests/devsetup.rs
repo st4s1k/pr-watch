@@ -186,6 +186,33 @@ fn hooks_list_a_settings_file_they_leave_alone_under_still_needed() {
 }
 
 #[test]
+fn hooks_list_a_settings_file_they_could_not_write_under_still_needed() {
+    use std::os::unix::fs::PermissionsExt;
+    let (top, repo) = clone("not-written");
+    let file = repo.join(".claude/settings.local.json");
+    let folder = file.parent().unwrap();
+    fs::create_dir_all(folder).unwrap();
+    fs::set_permissions(folder, fs::Permissions::from_mode(0o555)).unwrap();
+    if fs::write(folder.join("probe"), b"").is_ok() {
+        eprintln!("partly run: this user is not refused");
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).unwrap();
+        let _ = fs::remove_dir_all(&top);
+        return;
+    }
+    let ran = setup(&top, &repo, "hooks", &[]);
+    fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).unwrap();
+    let text = said(&ran);
+    assert_eq!(ran.status.code(), Some(1), "{text}");
+    assert!(!text.contains("Ready:"), "{text}");
+    let (_, needed) = text
+        .split_once("Still needed on this Mac")
+        .unwrap_or_else(|| panic!("no Still needed:\n{text}"));
+    let line = format!("  not written to {}: ", file.display());
+    assert!(needed.lines().any(|l| l.starts_with(&line)), "{text}");
+    let _ = fs::remove_dir_all(&top);
+}
+
+#[test]
 fn hooks_leave_an_agy_file_cut_short_as_it_is_and_still_write_the_settings() {
     let (top, repo) = clone("agy-cut-short");
     let agy = repo.join(".agents/hooks.json");

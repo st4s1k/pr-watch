@@ -334,8 +334,10 @@ impl SessionHooks {
             return;
         }
         let text = serde_json::to_string_pretty(&settings).unwrap_or_default() + "\n";
-        if put_unique(file, &text).is_err() {
-            s.say(format!("not written to {}", file.display()));
+        if let Err(why) = put_unique(file, &text) {
+            let line = format!("not written to {}: {why}", file.display());
+            s.say(&line);
+            s.need(line);
             return;
         }
         s.say(written);

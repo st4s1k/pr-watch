@@ -383,3 +383,35 @@ fn ensure_keeps_loaded_job_when_program_matches() {
     assert_eq!(calls, Vec::<Vec<String>>::new());
     assert!(outcome.said.starts_with("there, runs "), "{}", outcome.said);
 }
+
+#[test]
+fn ensure_needs_a_file_it_could_not_write_and_says_why() {
+    let root = std::env::temp_dir().join(format!("agent-ensure-refused-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    let plain = root.join("LaunchAgents");
+    fs::write(&plain, "a file, not a folder").unwrap();
+    let file = plain.join("local.pr-watch-runner.plist");
+    let mut calls = 0;
+    let outcome = LaunchAgent::ensure_with(
+        &EnsureSpec {
+            file: &file,
+            want: "a plist",
+            want_program: "/t/prw-dev",
+            boot: "/t/prw-dev tray",
+            domain: "gui/1",
+            print_out: None,
+            already_running: false,
+        },
+        |_| {
+            calls += 1;
+            true
+        },
+    );
+    let _ = fs::remove_dir_all(&root);
+    let start = format!("not written to {}: ", file.display());
+    assert!(outcome.said.starts_with(&start), "{}", outcome.said);
+    let need = outcome.need.expect("a file not written is still needed");
+    assert!(need.starts_with(&start), "{need}");
+    assert_eq!(calls, 0, "a file that is not there is not loaded");
+}

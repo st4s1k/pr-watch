@@ -1674,3 +1674,24 @@ fn toolsland_wait_out_sets_and_clears_wait() {
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn leave_build_keeps_zero_commit_branch_when_clear_tree_fails() {
+    let mut w = kit();
+    w.ahead_count = Some(0);
+    w.unkept = Some(Unkept {
+        why: "index.lock".into(),
+        folder: "/c/pr-watch-work/tools-kept".into(),
+    });
+    with_land(&mut w, |_, t| {
+        t.leave_build(
+            BRANCH,
+            prw_dev::toolsland::unfinished::Unfinished::WrongPlan,
+        );
+    });
+    assert!(
+        !w.steps.iter().any(|step| step.starts_with("delete ")),
+        "{:?}",
+        w.steps
+    );
+}

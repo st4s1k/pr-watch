@@ -454,7 +454,9 @@ impl ToolsLand<'_> {
     }
 
     pub fn leave_build(&self, branch: &str, how: Unfinished) {
-        let _ = self.clear_tree();
+        if self.clear_tree().is_err() {
+            return;
+        }
         if let Some(kept) = self.settle_branch(branch) {
             self.run
                 .say(&format!("  kept {}: branch {kept}", how.wrote()));

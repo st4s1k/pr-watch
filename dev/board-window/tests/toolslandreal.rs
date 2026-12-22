@@ -592,6 +592,15 @@ fn a_cut_off_build_that_cannot_be_saved_stands_aside_and_the_next_one_starts() {
 }
 
 #[test]
+fn a_wrong_plan_build_that_cannot_be_saved_keeps_its_branch() {
+    let m = made("leaves-wrong-plan-locked", &[]);
+    assert!(m.real.fresh_tree(BRANCH));
+    left_under_a_lock(&m, "left uncommitted\n");
+    let log = left_build(&m, Unfinished::WrongPlan);
+    assert!(m.real.branch_exists(BRANCH), "{log}");
+}
+
+#[test]
 fn a_clash_the_session_cannot_settle_parks_and_names_each_file() {
     let mut m = made("parks-clash", &[("a.ts", "start\n"), ("b.ts", "start\n")]);
     m.built(&[("a.ts", "item\n"), ("b.ts", "item\n")]);

@@ -139,3 +139,9 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   lines. Per-change numbers go in a closed `<details><summary>Measurements for each change</summary>` block in the body, not in a comment (requested on 2026-11-19). This replaces the older rule of one Measurements comment. GitHub (Enterprise too) colors text through math:
   `$\color{green}{\textsf{36s}}$` for a saving, with no minus sign under a "Saved" header; use it on time differences only. Write times as `6m 59s` over a minute and `36s` under it, never `419 s` or `7:41` (requested on 2026-11-19 for values over 60 seconds). **Why:**
   on 2026-11-19, reviewing a long PR body, the maintainer asked for a more compact, intuitive table layout with colored time diffs for quick scanning.
+- **No GitHub links or references in text for QA.** QA has no access to GitHub, so `For QA` sections and Jira replies
+  to QA must not name pull requests, commits, CI deploy runs, or repo files, and must not ask QA to clone a repo or
+  open a pull request. Put queries, payloads, and config values inline and use only tools QA can reach. The status
+  comment's `Pull requests` table keeps GitHub links for developers. **Why:** on 2026-12-21, the maintainer stated
+  that QA has no access to GitHub while `For QA` notes linked `CI / Deploy` runs, commits, pull requests, and repo
+  files.

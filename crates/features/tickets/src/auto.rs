@@ -18,6 +18,7 @@ use crate::button::Button;
 use crate::children::Children;
 use crate::decision::Action;
 use crate::failedstart::FailedStart;
+use crate::madeinchat::MadeInChat;
 use crate::order::Needs;
 use crate::rules::auto::{
     AutoCategory, AutoFresh, AutoPlan, AutoRow, NeedsIdle, Planned, Ready, ReadyTicket,
@@ -64,6 +65,7 @@ struct AutoReads<'a> {
     prs: &'a TicketPrs,
     children: &'a Children<'a>,
     claims: &'a TicketClaims,
+    made_in_chat: &'a MadeInChat,
     check_nobody: bool,
 }
 
@@ -79,7 +81,7 @@ impl Auto<'_> {
                 } else {
                     AutoCategory::Other
                 };
-                let freshness = if !Self::fresh(reads.claims, reads.prs, reads.steps, key) {
+                let freshness = if !Self::fresh(reads, key) {
                     AutoFresh::Seen
                 } else if reads
                     .needs
@@ -117,13 +119,11 @@ impl Auto<'_> {
             .collect()
     }
 
-    fn fresh(
-        claims: &TicketClaims,
-        prs: &TicketPrs,
-        steps: &HashMap<String, Ticket>,
-        key: &str,
-    ) -> bool {
-        !steps.contains_key(key) && !claims.held(key) && !prs.has_any(key)
+    fn fresh(reads: &AutoReads<'_>, key: &str) -> bool {
+        !reads.steps.contains_key(key)
+            && !reads.claims.held(key)
+            && !reads.made_in_chat.has(key)
+            && !reads.prs.has_any(key)
     }
 
     pub(crate) fn switch(&self, name: &str) -> bool {
@@ -174,7 +174,8 @@ impl Auto<'_> {
         let steps = Ticket::with_steps(conn, &rows);
         let needs = Needs::of(conn, &rows);
         let children = Children::of(&rows);
-        let Ok(claims) = TicketClaims::read(conn) else {
+        let (Ok(claims), Ok(made_in_chat)) = (TicketClaims::read(conn), MadeInChat::read(conn))
+        else {
             return Vec::new();
         };
         let reads = AutoReads {
@@ -184,6 +185,7 @@ impl Auto<'_> {
             prs,
             children: &children,
             claims: &claims,
+            made_in_chat: &made_in_chat,
             check_nobody: true,
         };
         let snapshots = Self::rows_of(&reads, &rows);
@@ -203,6 +205,7 @@ impl Auto<'_> {
         let steps = Ticket::with_steps(conn, &rows);
         let needs = Needs::of(conn, &rows);
         let claims = TicketClaims::read(conn).map_err(Unread::Claims)?;
+        let made_in_chat = MadeInChat::read(conn).map_err(Unread::MadeInChat)?;
         let prs = TicketPrs::read_checked_on(conn, shelf).map_err(Unread::PullRequests)?;
         let children = Children::of(&rows);
         let busy = steps
@@ -217,6 +220,7 @@ impl Auto<'_> {
             prs: &prs,
             children: &children,
             claims: &claims,
+            made_in_chat: &made_in_chat,
             check_nobody: false,
         };
         let snapshots = Self::rows_of(&reads, &rows);

@@ -58,6 +58,7 @@ pub use localworkerror::LocalWorkError;
 mod beforemove;
 #[cfg(test)]
 mod looks;
+mod madeinchat;
 mod menufacts;
 mod mergeafters;
 mod mirror;
@@ -147,6 +148,7 @@ pub use drafts::Drafts;
 pub use drawing::StoryDrawing;
 pub use firstpr::FirstPr;
 pub use left::Left;
+pub use madeinchat::MadeInChat;
 pub use moves::Moves;
 pub use moves::NOT_YET as QA_NOT_YET;
 pub use mysession::MySession;

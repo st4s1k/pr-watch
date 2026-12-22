@@ -4,6 +4,8 @@ use prw_core::jira::Fail;
 pub enum Error {
     #[error("pr-watch.db: {0}")]
     Db(#[from] prw_store::store::SqlError),
+    #[error("{0}")]
+    Store(prw_types::failure::Failure),
     #[error("the draft is not JSON: {0}")]
     NotJson(#[source] serde_json::Error),
     #[error("the draft's lost press cannot be read: {0}")]
@@ -40,6 +42,12 @@ pub enum Error {
     TakesKey(String),
     #[error("project takes the project's key such as SHOP")]
     ProjectTakesKey,
+}
+
+impl From<prw_types::failure::Failure> for Error {
+    fn from(why: prw_types::failure::Failure) -> Self {
+        Self::Store(why)
+    }
 }
 
 impl From<Fail> for Error {

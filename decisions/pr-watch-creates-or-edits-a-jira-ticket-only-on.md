@@ -14,7 +14,7 @@ write, from the create screen Jira gives for that project and type. A ticket tha
 anyway?" first. A Jira that refuses or fails leaves the draft and says why; Errors gets the status and the key, never
 the text or a name. An update reads the ticket again first. One changed since it was read is shown again, and
 nothing is
-overwritten unseen. A ticket made here is never started by My tickets' flow (`created.json`). Start is yours. Pasted
+overwritten unseen. A ticket made here is never started by My tickets' flow (one kept note per key, `madeinchat.rs`). Start is yours. Pasted
 secrets are cut before the session or the thread has them, and the chat says what was cut.
 Then (2026-10-26): the draft opens in the main view area, beside the chat, and the card is one row. The card in the
 chat is one compact row ("Create in Jira · Task under API-8068 · title…", Open › and Create it). Open › shows the

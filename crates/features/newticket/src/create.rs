@@ -232,10 +232,20 @@ impl<L: Lane> Press<'_, L> {
 
     fn keep(&self, what: &'static str, change: impl FnOnce(&mut Value) + Send + 'static) {
         let chat = self.chat.to_string();
+        self.write_draft(what, move |conn| {
+            Draft::new(conn, &chat).update(change).map(|_| ())
+        });
+    }
+
+    fn write_draft(
+        &self,
+        what: &'static str,
+        work: impl FnOnce(&mut Db) -> Result<(), Error> + Send + 'static,
+    ) {
         self.lane
-            .write(move |conn| Draft::new(conn, &chat).update(change))
+            .write(work)
             .map_err(|why| why.to_string())
-            .and_then(|done| done.map(|_| ()).map_err(|why| why.to_string()))
+            .and_then(|done| done.map_err(|why| why.to_string()))
             .or_log(what);
     }
 
@@ -331,8 +341,10 @@ impl<L: Lane> Press<'_, L> {
             Some(made) => made,
             None => self.send(found)?,
         };
-        let noted = json!(made);
-        self.keep("created ticket note", move |one| one["created"] = noted);
+        let (chat, key, noted) = (self.chat.to_string(), made.key.clone(), json!(made));
+        self.write_draft("created ticket note", move |conn| {
+            Draft::new(conn, &chat).ticket_made(&key, noted)
+        });
         Ok(made)
     }
 

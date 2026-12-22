@@ -1,7 +1,8 @@
 use crate::Error;
 use prw_core::log::OrLog;
 use prw_store::chat::Chat;
-use prw_store::store::{params, Db};
+use prw_store::store::{params, Db, Tx};
+use prw_tickets::MadeInChat;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
 use std::fmt::Write as _;
@@ -107,22 +108,35 @@ impl<'a> Draft<'a> {
     }
 
     pub fn update<T>(&mut self, change: impl FnOnce(&mut Value) -> T) -> Result<(Value, T), Error> {
-        let chat = self.chat;
+        self.conn.write(|tx| Self::update_in(tx, self.chat, change))
+    }
+
+    pub fn ticket_made(&mut self, key: &TicketKey, created: Value) -> Result<(), Error> {
         self.conn.write(|tx| {
-            let kept: Option<String> =
-                tx.query_opt("SELECT data FROM drafts WHERE chat = ?1", [chat], |row| {
-                    row.get(0)
-                })?;
-            let mut draft = kept
-                .and_then(|data| serde_json::from_str(&data).ok())
-                .unwrap_or_else(Self::fresh);
-            let answer = change(&mut draft);
-            tx.exec(
-                "INSERT INTO drafts (chat, data) VALUES (?1, ?2) ON CONFLICT(chat) DO UPDATE SET data = ?2",
-                params![chat, draft.to_string()],
-            )?;
-            Ok((draft, answer))
+            MadeInChat::keep(tx, key)?;
+            Self::update_in(tx, self.chat, |one| one["created"] = created)?;
+            Ok(())
         })
+    }
+
+    fn update_in<T>(
+        tx: &Tx<'_>,
+        chat: &str,
+        change: impl FnOnce(&mut Value) -> T,
+    ) -> Result<(Value, T), Error> {
+        let kept: Option<String> =
+            tx.query_opt("SELECT data FROM drafts WHERE chat = ?1", [chat], |row| {
+                row.get(0)
+            })?;
+        let mut draft = kept
+            .and_then(|data| serde_json::from_str(&data).ok())
+            .unwrap_or_else(Self::fresh);
+        let answer = change(&mut draft);
+        tx.exec(
+            "INSERT INTO drafts (chat, data) VALUES (?1, ?2) ON CONFLICT(chat) DO UPDATE SET data = ?2",
+            params![chat, draft.to_string()],
+        )?;
+        Ok((draft, answer))
     }
 
     pub fn shown(draft: &Value, name: &str) -> String {

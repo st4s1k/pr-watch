@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket you create in a chat waits for your Start
+
+- **Fixed** With Plan by itself on, a ticket you made with Create in a chat was planned at the next check. It now shows Start, and nothing plans it until you press it. This holds for tickets you create from now on.
+
 ### A ticket that waits for your answer is not late, and a parked ticket is yours in Health
 
 - **Fixed** A ticket's step no longer runs out of time while its question waits for you: its time counts again from your answer. Before, PR Watch parked such a ticket. Health now lists a parked ticket only after 24 hours, as yours, and says how to go on. Before, it listed the ticket as a late build session.

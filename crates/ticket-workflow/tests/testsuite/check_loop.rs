@@ -1869,7 +1869,7 @@ mod sessions {
     #[test]
     fn a_ticket_made_by_the_new_ticket_chat_is_never_planned_by_itself() {
         use common::chatworld::{jira_with_create, serve_at, story};
-        use common::ticketworld::{check, check_with, save_tickets, world_of, T0};
+        use common::ticketworld::{check, check_with, kept, row, save_tickets, world_of, T0};
         let jira = jira_with_create(&[
             story("PRJ-2121", "Add the gift flag to orders"),
             story("PRJ-2300", "Add the retry flag"),
@@ -1895,11 +1895,12 @@ mod sessions {
                 .is_some(),
             "the other story is planned by itself"
         );
-        assert!(
-            w.session(session_id(Kind::Plan, "PRJ-2300", "orders", ""))
-                .is_none(),
+        assert_eq!(
+            kept(&w, "PRJ-2300"),
+            Value::Null,
             "the ticket the chat made is not"
         );
+        assert_eq!(row(&w, "PRJ-2300")["button"]["label"], "Start");
     }
 }
 

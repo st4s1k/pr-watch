@@ -4,7 +4,7 @@ use prw_core::jira::Fail;
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
 use prw_store::chat::Chat;
 use prw_store::testhelp::TestDb;
-use prw_tickets::Asks;
+use prw_tickets::{Asks, MadeInChat};
 use serde_json::{json, Value};
 
 use crate::draft::Draft;
@@ -22,6 +22,10 @@ fn subtask(w: &mut World, board: &dyn TicketBoard, more: &[&str]) {
     ];
     pairs.extend_from_slice(more);
     w.set(board, &pairs).unwrap();
+}
+
+fn made_in_chat(w: &World, key: &str) -> bool {
+    MadeInChat::read(&w.conn).unwrap().has(key)
 }
 
 #[test]
@@ -71,6 +75,7 @@ fn a_create_sends_one_post_with_the_converted_body() {
         .collect();
     assert_eq!(kinds, ["paragraph", "paragraph", "heading", "orderedList"]);
     assert!(w.draft().is_none(), "the draft is gone");
+    assert!(made_in_chat(&w, "PRJ-2300"), "its Start is yours");
     assert!(w
         .rows("status")
         .iter()
@@ -124,6 +129,7 @@ fn a_chat_on_a_ticket_edits_any_ticket_with_no_guard_and_jira_changes_on_your_pr
 
     assert_eq!(updated["ok"], true, "{updated}");
     assert_eq!(updated["message"], "PRJ-2121 updated.");
+    assert!(!made_in_chat(&w, "PRJ-2121"), "it was not made here");
 }
 
 #[test]
@@ -154,6 +160,7 @@ fn a_refused_field_keeps_jiras_words() {
         "Jira did not accept it: HTTP 400: components: Component is required. Ask in the chat to change it."
     );
     assert!(w.draft().is_some(), "the draft is kept");
+    assert!(!made_in_chat(&w, "PRJ-2300"), "no ticket was made");
 }
 
 #[test]

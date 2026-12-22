@@ -4,6 +4,7 @@ use prw_core::jira::ticket::Ticket;
 use prw_core::jira::Fail;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_store::store;
+use prw_tickets::MadeInChat;
 use prw_types::clock::LOCK_STUCK;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
@@ -54,6 +55,8 @@ fn a_title_changed_after_a_lost_answer_still_finds_the_ticket_jira_made() {
 
     assert_eq!(again["key"], "PRJ-2290", "never a second ticket: {again}");
     assert!(w.draft().is_none(), "the draft is done");
+    let made_in_chat = MadeInChat::read(&w.conn).unwrap();
+    assert!(made_in_chat.has("PRJ-2290"), "its Start is yours");
 }
 
 #[test]

@@ -7,6 +7,7 @@ use crate::Error;
 #[derive(Debug)]
 pub(crate) enum Unread {
     Claims(Failure),
+    MadeInChat(Failure),
     PullRequests(Error),
     Steps(Failure),
 }
@@ -15,6 +16,7 @@ impl Unread {
     pub(crate) fn line(&self, so: &str) -> String {
         let (what, why): (_, &dyn Display) = match self {
             Self::Claims(why) => ("claims", why),
+            Self::MadeInChat(why) => ("tickets made in a chat", why),
             Self::PullRequests(why) => ("pull requests", why),
             Self::Steps(why) => ("steps", why),
         };

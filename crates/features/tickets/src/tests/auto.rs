@@ -310,13 +310,33 @@ mod plan_by_itself {
         programs
     }
 
+    fn follow_starting(
+        sessions: MockSessions,
+        dir: &StateDir,
+        reg: &Registry,
+        conn: &mut Db,
+        data: &Value,
+    ) -> Vec<String> {
+        let git = git_for_worktrees();
+        let branches = MockGitHost::new();
+        let parts = RunParts {
+            sessions,
+            programs: claude_found(),
+            ..RunParts::new()
+        };
+        let run = TicketRun {
+            git: Some(&git),
+            branches: Some(&branches),
+            ..parts.run(dir, None)
+        };
+        let now = clock::parse("2026-11-02T09:02:00Z").unwrap();
+        Auto { state_dir: dir }.follow(reg, conn, &run, data, now)
+    }
+
     #[test]
     fn a_first_ticket_that_cannot_start_does_not_stop_plan_by_itself_for_the_next() {
         let data = two_free_tickets();
         let (path, dir, mut conn, reg) = setup("first-fails", 2, false, &data);
-        let now = clock::parse("2026-11-02T09:02:00Z").unwrap();
-        let git = git_for_worktrees();
-        let branches = MockGitHost::new();
         let mut sessions = MockSessions::new();
         sessions
             .expect_start()
@@ -332,18 +352,8 @@ mod plan_by_itself {
             .times(1)
             .withf(|id, _, _, _| id.as_str() == "PRJ-41-orders-plan")
             .returning(|_, _, _, _| Ok(()));
-        let parts = RunParts {
-            sessions,
-            programs: claude_found(),
-            ..RunParts::new()
-        };
-        let run = TicketRun {
-            git: Some(&git),
-            branches: Some(&branches),
-            ..parts.run(&dir, None)
-        };
 
-        let lines = Auto { state_dir: &dir }.follow(&reg, &mut conn, &run, &data, now);
+        let lines = follow_starting(sessions, &dir, &reg, &mut conn, &data);
 
         assert_eq!(lines.len(), 2, "{lines:?}");
         assert!(
@@ -369,12 +379,9 @@ mod plan_by_itself {
     fn a_ticket_that_starts_at_a_later_check_loses_its_refused_note() {
         let data = two_free_tickets();
         let (path, dir, mut conn, reg) = setup("later-starts", 2, false, &data);
-        let now = clock::parse("2026-11-02T09:02:00Z").unwrap();
         keep::Keep::on(&conn)
             .note_put("plan-refused", "PRJ-40", "it did not start")
             .unwrap();
-        let git = git_for_worktrees();
-        let branches = MockGitHost::new();
         let mut sessions = MockSessions::new();
         sessions
             .expect_info()
@@ -383,18 +390,8 @@ mod plan_by_itself {
             .expect_start()
             .times(2)
             .returning(|_, _, _, _| Ok(()));
-        let parts = RunParts {
-            sessions,
-            programs: claude_found(),
-            ..RunParts::new()
-        };
-        let run = TicketRun {
-            git: Some(&git),
-            branches: Some(&branches),
-            ..parts.run(&dir, None)
-        };
 
-        Auto { state_dir: &dir }.follow(&reg, &mut conn, &run, &data, now);
+        follow_starting(sessions, &dir, &reg, &mut conn, &data);
 
         assert_eq!(
             keep::Keep::on(&conn)
@@ -412,24 +409,12 @@ mod plan_by_itself {
     fn a_start_error_of_the_whole_mac_stops_plan_by_itself() {
         let data = two_free_tickets();
         let (path, dir, mut conn, reg) = setup("whole-mac", 2, false, &data);
-        let now = clock::parse("2026-11-02T09:02:00Z").unwrap();
         let nowhere = path.join("nowhere");
         std::fs::create_dir_all(&nowhere).unwrap();
         std::env::set_var("PATH", &nowhere);
         std::env::set_var("PRW_PLACES", &nowhere);
-        let git = git_for_worktrees();
-        let branches = MockGitHost::new();
-        let parts = RunParts {
-            programs: claude_found(),
-            ..RunParts::new()
-        };
-        let run = TicketRun {
-            git: Some(&git),
-            branches: Some(&branches),
-            ..parts.run(&dir, None)
-        };
 
-        let lines = Auto { state_dir: &dir }.follow(&reg, &mut conn, &run, &data, now);
+        let lines = follow_starting(MockSessions::new(), &dir, &reg, &mut conn, &data);
 
         assert_eq!(lines.len(), 1, "{lines:?}");
         assert!(lines[0].contains("claude is not installed"), "{lines:?}");
@@ -441,6 +426,72 @@ mod plan_by_itself {
                 "{key}"
             );
         }
+
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    fn made_in_chat(conn: &Db, key: &str) {
+        conn.write(|tx| MadeInChat::keep(tx, &key.parse().unwrap()))
+            .unwrap();
+    }
+
+    #[test]
+    fn a_ticket_made_in_a_chat_is_neither_queued_nor_planned_by_itself() {
+        let data = two_free_tickets();
+        let (path, dir, mut conn, reg) = setup("made-in-chat", 2, false, &data);
+        made_in_chat(&conn, "PRJ-40");
+
+        let queued = Auto { state_dir: &dir }.queue(&conn, &TicketPrs::default(), &data);
+        let lines = follow_starting(
+            sessions_starting(1, || Ok(())),
+            &dir,
+            &reg,
+            &mut conn,
+            &data,
+        );
+
+        assert_eq!(queued, ["PRJ-41"]);
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert_eq!(Ticket::of(&conn, "PRJ-40").kept_state(), None);
+        assert_eq!(Ticket::of(&conn, "PRJ-41").kept_state(), Some("read"));
+
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn a_subtask_made_in_a_chat_is_not_put_behind_its_sibling() {
+        let subtask = |key: &str, blocked_by: Value| {
+            json!({"key": key, "title": "A part in orders", "mine": true, "subtask": true, "category": "new",
+                "sprint": {"state": "active"}, "components": [], "parent": {"key": "PRJ-39"}, "blockedBy": blocked_by})
+        };
+        let data = json!({"rows": [
+            subtask("PRJ-40", json!([{"key": "PRJ-41"}])),
+            subtask("PRJ-41", json!([])),
+        ]});
+        let (path, dir, mut conn, reg) = setup("made-in-chat-sibling", 1, false, &data);
+        for event in ["plan", "written"] {
+            Call {
+                tbl: TABLE,
+                key: "PRJ-41",
+                event,
+                by: "session:PRJ-41-orders-plan",
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut conn, &reg, 1_000_000)
+            .unwrap();
+        }
+        made_in_chat(&conn, "PRJ-40");
+
+        let lines = follow_with_no_session_to_start(&dir, &reg, &mut conn, &data);
+
+        assert_eq!(lines, Vec::<String>::new());
+        assert_eq!(Ticket::of(&conn, "PRJ-40").kept_state(), None);
 
         std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
         drop(conn);

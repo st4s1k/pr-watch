@@ -15,6 +15,7 @@ use serde_json::{json, Value};
 
 use super::*;
 use crate::flow::TABLE;
+use crate::madeinchat::MadeInChat;
 use crate::runparts::{programs_with_claude, sessions_starting, RunParts};
 use crate::step::Step;
 
@@ -485,6 +486,33 @@ fn stop_on_a_story_stops_the_others_and_names_the_subtask_whose_session_cannot_b
     assert!(
         said.starts_with("PRJ-11: 2 stopped. Not stopped: PRJ-13, session PRJ-13-orders-plan could not be read: "),
         "{said}"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_start_by_hand_plans_a_ticket_made_in_a_chat() {
+    let rows = json!({"rows": [
+        {"key": "PRJ-40", "title": "One in orders", "mine": true, "category": "new", "sprint": {"state": "active"}, "components": []},
+    ]});
+    let (path, dir, mut conn, reg) = setup("made-in-chat", &rows);
+    let clone = dir.checkouts().join(".repos").join("orders");
+    conn.write(|tx| MadeInChat::keep(tx, &"PRJ-40".parse().unwrap()))
+        .unwrap();
+
+    with_start(&dir, &reg, Some(&clone), 1, 0, |press| {
+        press
+            .start_in(&Direct::on(&mut conn), "PRJ-40", None, None)
+            .unwrap();
+    });
+
+    assert_eq!(
+        door::Kept::read(&conn, TABLE, "PRJ-40")
+            .unwrap()
+            .unwrap()
+            .state,
+        "read"
     );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);

@@ -8,9 +8,10 @@ use self::checks::Flag;
 use self::sweep::{due, key, Seen, Sweep};
 pub use self::tend::tend_at;
 use self::world::{load, Place, World};
-use super::files::{object, say, update_record};
+use super::files::{say, update_record};
 use super::overlap::files;
 use crate::cmds::devhome::DevHome;
+use crate::error::IoAt;
 use crate::program::Program;
 use crate::reader::items::{dots_off, Kind, Size};
 use crate::reader::jobclock;
@@ -20,12 +21,14 @@ use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::fs;
 use std::hash::BuildHasher;
+use std::io::ErrorKind;
 use std::path::Path;
 
 const USAGE: &str = "usage: groom-check [tick | tend | add <title>... | sweep [--now] | start]";
 
 pub const SWEEP: &str = "pr-watch-groom-sweep";
 const HOUR: i64 = 3600;
+const RECORD: &str = "state/groom-check.json";
 
 fn up_now() -> HashSet<String> {
     procs::panes()
@@ -36,7 +39,23 @@ fn up_now() -> HashSet<String> {
 }
 
 fn state_file(tools: &Path) -> std::path::PathBuf {
-    DevHome::of(tools).join("state/groom-check.json")
+    DevHome::of(tools).join(RECORD)
+}
+
+fn record(tools: &Path) -> Result<Map<String, Value>, Error> {
+    let text = match fs::read_to_string(state_file(tools)) {
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Map::new()),
+        read => read.at(RECORD)?,
+    };
+    serde_json::from_str(&text).map_err(|e| Error::Unread(format!("{RECORD} does not parse: {e}")))
+}
+
+fn say_once(tools: &Path, line: &str) {
+    let log = fs::read_to_string(DevHome::of(tools).join("state/queue.log")).unwrap_or_default();
+    let last = log.lines().rev().find(|l| l.contains(" groom: "));
+    if !last.is_some_and(|l| l.ends_with(line)) {
+        say(tools, line);
+    }
 }
 
 fn set_of(o: &Map<String, Value>, k: &str) -> HashSet<String> {
@@ -103,8 +122,8 @@ fn fingerprint(tools: &Path) -> String {
 }
 
 fn check(tools: &Path, w: &World, now: i64) -> Result<(Vec<Flag>, String), Error> {
+    let before = set_of(&record(tools)?, "flagged");
     let flags = checks::all(w, tools, now);
-    let before = set_of(&object(&state_file(tools)), "flagged");
     let keys: HashSet<String> = flags.iter().map(key).collect();
     let fp = fingerprint(tools);
     update_record(&state_file(tools), |s| {
@@ -173,7 +192,14 @@ fn tick_body<S: BuildHasher>(
     up: &HashSet<String, S>,
     now: i64,
 ) -> Result<String, Error> {
-    let state = object(&state_file(tools));
+    let state = match record(tools) {
+        Ok(state) => state,
+        Err(why) => {
+            say_once(tools, &format!("groom: no code check: {why}"));
+            tend_at(tools, up, now)?;
+            return Err(why);
+        }
+    };
     let failed = state
         .get("tend_failed")
         .and_then(Value::as_i64)
@@ -220,7 +246,8 @@ fn tick_body<S: BuildHasher>(
 }
 
 fn sweep_now(tools: &Path, now: i64, asked: bool) -> Result<String, Error> {
-    let (w, state) = (load(tools), object(&state_file(tools)));
+    let state = record(tools)?;
+    let w = load(tools);
     let flags = checks::all(&w, tools, now);
     let seen = seen_of(&state);
     let (gained, fresh) = news(&w, &flags, &seen);

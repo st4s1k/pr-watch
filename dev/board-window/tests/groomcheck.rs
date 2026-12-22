@@ -424,6 +424,99 @@ fn a_weekly_sweep_is_due_first_and_then_every_seven_days_and_lists_every_live_it
     assert_eq!(again["kind"], "weekly");
 }
 
+const RECORD: &str = "state/groom-check.json";
+
+fn with_broken_record(name: &str) -> Tools {
+    let t = Tools::new(name);
+    t.item("refactor", "r", json!({"title": "A rust one."}));
+    t.item("app", "a", json!({"title": "An app one."}));
+    t.item("tests", "t", json!({"title": "A tests one."}));
+    t.item(
+        "later/tools",
+        "l",
+        json!({"title": "A later tools one.", "valuable": "v"}),
+    );
+    t.file(RECORD, "{");
+    t
+}
+
+fn stops_and_keeps_the_record(t: &Tools, w: &[&str]) {
+    let said = run_at(t.path(), &args(w), T0).unwrap_err().to_string();
+    assert!(said.contains("groom-check.json"), "{w:?}: {said}");
+    assert_eq!(fs::read_to_string(t.path().join(RECORD)).unwrap(), "{");
+}
+
+#[test]
+fn a_record_that_does_not_parse_starts_no_sweep_and_is_kept() {
+    let t = with_broken_record("gc-broken-sweep");
+    stops_and_keeps_the_record(&t, &["sweep"]);
+}
+
+#[test]
+fn a_tick_over_a_record_that_does_not_parse_says_no_sweep_is_due_and_keeps_it() {
+    let t = with_broken_record("gc-broken-tick");
+    stops_and_keeps_the_record(&t, &["tick"]);
+}
+
+#[test]
+fn a_sweep_asked_for_by_hand_keeps_a_record_that_does_not_parse() {
+    let t = with_broken_record("gc-broken-now");
+    stops_and_keeps_the_record(&t, &["sweep", "--now"]);
+}
+
+#[test]
+fn the_code_check_alone_keeps_a_record_that_does_not_parse() {
+    let t = with_broken_record("gc-broken-check");
+    stops_and_keeps_the_record(&t, &[]);
+}
+
+#[test]
+fn a_record_that_is_no_object_or_cannot_be_opened_is_not_an_empty_one() {
+    let t = with_broken_record("gc-broken-kinds");
+    let said = || {
+        run_at(t.path(), &args(&["sweep"]), T0)
+            .unwrap_err()
+            .to_string()
+    };
+    t.file(RECORD, "[]");
+    let why = said();
+    assert!(
+        why.starts_with("state/groom-check.json does not parse"),
+        "{why}"
+    );
+    fs::remove_file(t.path().join(RECORD)).unwrap();
+    fs::create_dir(t.path().join(RECORD)).unwrap();
+    let why = said();
+    assert!(why.starts_with("state/groom-check.json: "), "{why}");
+}
+
+#[test]
+fn a_tick_over_a_record_that_does_not_parse_still_tends_and_logs_why_once() {
+    let t = with_broken_record("gc-broken-tend");
+    fake_queue(&t);
+    done(&t, "python-goes");
+    t.item(
+        "later/tools",
+        "devtools-rust",
+        json!({"title": "The dev tools move to Rust.", "needs": ["python-goes"], "valuable": "v"}),
+    );
+    for look in 0..2 {
+        assert!(tick_at(t.path(), &all_up(), T0 + 60 * look).is_err());
+        assert_eq!(
+            calls(&t),
+            ["the groom|queuedir queue-it tools devtools-rust"],
+            "look {look}"
+        );
+    }
+    assert_eq!(fs::read_to_string(t.path().join(RECORD)).unwrap(), "{");
+    let log = fs::read_to_string(t.path().join("state/queue.log")).unwrap();
+    let why: Vec<&str> = log
+        .lines()
+        .filter(|l| l.contains("state/groom-check.json does not parse: "))
+        .collect();
+    assert_eq!(why.len(), 1, "{log}");
+}
+
 #[test]
 fn a_daily_sweep_needs_a_day_and_a_new_decision_or_a_new_flag_and_reads_the_short_list() {
     let t = Tools::new("gc-daily");

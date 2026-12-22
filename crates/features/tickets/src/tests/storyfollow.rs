@@ -2311,3 +2311,23 @@ fn a_refusal_that_cannot_be_read_for_a_moment_is_kept_and_nothing_is_sent() {
     assert_eq!(given_note(&conn), before);
     assert_eq!(writes.load(Ordering::SeqCst), 0);
 }
+
+#[test]
+fn a_storys_comment_stays_as_it_is_while_the_pull_requests_cannot_be_read() {
+    let (state_dir, mut conn) = world(true);
+    let data = merged_story(&mut conn, "ABC-12", 7);
+    let board = board_with(status_of("ABC-12", 7, "Open", "me-id"), 1);
+    follow(&state_dir, &conn, &board, &data);
+    let kept = KeptLines::read(&conn, "ABC-12").unwrap();
+    let changed = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t2")]);
+
+    TestDb::rename_table(&state_dir.db(), "pictures", "pictures_gone").unwrap();
+    let (lines, logged) = prw_core::log::captured(|| follow(&state_dir, &conn, &quiet(), &changed));
+
+    assert_eq!(lines, Vec::<String>::new());
+    assert_eq!(KeptLines::read(&conn, "ABC-12").unwrap(), kept);
+    assert_eq!(
+        logged,
+        ["bringing the stories' status comments up to date waits: the pull requests cannot be read: pr-watch.db: no such table: pictures"]
+    );
+}

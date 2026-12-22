@@ -189,6 +189,7 @@ fn pr(number: &str, merged: bool) -> Pr {
         number: number.parse().unwrap(),
         merged,
         closed: false,
+        state_since: None,
     }
 }
 
@@ -211,6 +212,7 @@ pub(super) fn memory() -> Db {
 fn closed(number: &str) -> Pr {
     Pr {
         closed: true,
+        state_since: None,
         ..pr(number, false)
     }
 }

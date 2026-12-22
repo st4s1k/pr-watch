@@ -833,3 +833,40 @@ fn a_ticket_whose_questions_cannot_be_read_is_neither_started_again_nor_said_to_
     });
     assert_eq!(env.errors().len(), 1, "its end is still an error");
 }
+
+#[test]
+fn a_delivered_tickets_ended_session_is_not_resumed_while_the_pull_requests_cannot_be_read() {
+    let data = default_rows();
+    let mut env = Env::new("prs-unread", true, &data);
+    env.plan_step(KEY, SESSION, CLAUDE);
+    env.plant_conversation(CLAUDE);
+    let merged = prw_pr::picture::Picture {
+        mine: true,
+        ticket: KEY.parse().ok(),
+        merged: true,
+        closed: true,
+        ..prw_pr::picture::Picture::default()
+    };
+    keep::Keep::on(&env.conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            "orders#167",
+            T0,
+            &serde_json::to_string(&merged).unwrap(),
+        )
+        .unwrap();
+
+    let (dir, reg, conn) = (&env.dir, &env.reg, &mut env.conn);
+    with_run(dir, 0, |run, ended| {
+        let follow = |conn: &mut Db| ended.follow(reg, conn, run, &data, T0 + 60);
+        assert_eq!(follow(conn), Vec::<String>::new(), "delivered");
+
+        prw_store::testhelp::TestDb::rename_table(&dir.db(), "pictures", "pictures_gone").unwrap();
+        let (lines, logged) = log::captured(|| follow(conn));
+        assert_eq!(lines, Vec::<String>::new());
+        assert_eq!(
+            logged,
+            ["resuming ended sessions waits: the pull requests cannot be read: pr-watch.db: no such table: pictures"]
+        );
+    });
+}

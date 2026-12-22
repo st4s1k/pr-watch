@@ -11,6 +11,7 @@ use crate::prs::{self, Pr};
 use crate::rules::owndone::{OwnClaim, OwnDoneNote, OwnDonePlan, OwnDoneRow};
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
+use crate::unread::Unread;
 
 const REFUSED: &str = "own-task-kept";
 
@@ -22,9 +23,13 @@ pub(crate) struct OwnDone<'a> {
 }
 
 impl OwnDone<'_> {
-    fn ended(&self, conn: &Db, shelf: &prw_pr::pictureshelf::PictureShelf) -> Vec<String> {
+    fn ended(
+        &self,
+        conn: &Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Result<Vec<String>, Unread> {
         let steps = Ticket::with_steps(conn, self.rows);
-        let prs = Pr::by_ticket_on(conn, shelf);
+        let prs = Pr::by_ticket_checked_on(conn, shelf).map_err(Unread::PullRequests)?;
         let snapshots: Vec<OwnDoneRow<'_>> = self
             .rows
             .iter()
@@ -43,7 +48,7 @@ impl OwnDone<'_> {
                 })
             })
             .collect();
-        OwnDonePlan::ended(&snapshots)
+        Ok(OwnDonePlan::ended(&snapshots))
     }
 
     #[cfg(test)]
@@ -56,6 +61,10 @@ impl OwnDone<'_> {
         conn: &mut Db,
         shelf: &prw_pr::pictureshelf::PictureShelf,
     ) -> Vec<String> {
+        let Some(ended) = Unread::or_waits(self.ended(conn, shelf), "giving back your own tasks")
+        else {
+            return Vec::new();
+        };
         let reg = Arc::new(self.reg.clone());
         let back = GiveBack {
             run: self.run,
@@ -65,7 +74,7 @@ impl OwnDone<'_> {
             take: false,
         };
         let mut lines = Vec::new();
-        for key in self.ended(conn, shelf) {
+        for key in ended {
             let outcome = back.key(conn, &key);
             let (ok, err) = match &outcome {
                 Ok(_) => (true, String::new()),

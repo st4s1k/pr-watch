@@ -25,6 +25,7 @@ use crate::rules::triage::{TriagePlan, TriageStage, TriageStory, TriageSub, Tria
 use crate::sorting::{SortAsk, SortEnd, SortTurn, Sorting};
 use crate::ticket::Ticket;
 use crate::ticketclaims::TicketClaims;
+use crate::unread::Unread;
 use crate::Instructions;
 
 const KEY: &str = "tickets-triage";
@@ -380,22 +381,28 @@ impl Triage {
                 Err(why) => failure = Some(why.to_string()),
             }
         }
-        let prs = TicketPrs::read_on(conn, shelf);
-        if next_check && !parts.sorting.busy() {
-            if let Err(why) = Self::start_next(parts, conn, &prs, input) {
-                failure = failure.or(Some(why.to_string()));
+        let prs = Unread::or_waits(
+            TicketPrs::read_checked_on(conn, shelf).map_err(Unread::PullRequests),
+            "sorting subtasks",
+        );
+        if let Some(prs) = &prs {
+            if next_check && !parts.sorting.busy() {
+                if let Err(why) = Self::start_next(parts, conn, prs, input) {
+                    failure = failure.or(Some(why.to_string()));
+                }
             }
+            let (assigned, broke) = Self::assign(conn, prs, board, data, now);
+            lines.extend(assigned);
+            failure = failure.or(broke);
         }
-        let (assigned, broke) = Self::assign(conn, &prs, board, data, now);
-        lines.extend(assigned);
-        match failure.or(broke) {
+        match failure {
             Some(why) => {
                 let mut error = Report::new(SOURCE, "warning", WHAT);
                 error.detail = Some(why.chars().take(200).collect());
                 error.fix_hint = Some("My tickets sorts again at the next read of Jira.".into());
                 error.send(state_dir);
             }
-            None if answered || !parts.sorting.busy() => {
+            None if prs.is_some() && (answered || !parts.sorting.busy()) => {
                 prw_errors::Record::recovered(state_dir, SOURCE);
             }
             None => {}

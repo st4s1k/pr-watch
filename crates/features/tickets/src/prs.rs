@@ -47,6 +47,7 @@ pub struct Pr {
     pub number: PrNumber,
     pub merged: bool,
     pub closed: bool,
+    pub state_since: Option<i64>,
 }
 
 impl Pr {
@@ -88,7 +89,7 @@ impl Pr {
         Self::merged_notes_checked(conn).unwrap_or_default()
     }
 
-    fn merged_notes_checked(conn: &impl AsRx) -> Result<HashSet<String>, Failure> {
+    pub(crate) fn merged_notes_checked(conn: &impl AsRx) -> Result<HashSet<String>, Failure> {
         Ok(keep::Keep::on(conn)
             .notes(MERGED_NOTE)?
             .into_iter()
@@ -109,8 +110,15 @@ impl Pr {
         shelf: &PictureShelf,
         kept: bool,
     ) -> HashMap<String, Vec<Pr>> {
-        conn.read(|conn| Ok::<_, Error>(TicketPrs::walk_on(conn, shelf, kept)?.own))
-            .unwrap_or_default()
+        Self::by_ticket_as_checked_on(conn, shelf, kept).unwrap_or_default()
+    }
+
+    pub(crate) fn by_ticket_as_checked_on(
+        conn: &Db,
+        shelf: &PictureShelf,
+        kept: bool,
+    ) -> Result<HashMap<String, Vec<Pr>>, Error> {
+        conn.read(|conn| Ok(TicketPrs::walk_on(conn, shelf, kept)?.own))
     }
 
     pub(crate) fn repos_of<'a>(
@@ -241,6 +249,13 @@ impl Pr {
         Self::by_ticket_as_on(conn, shelf, true)
     }
 
+    pub(crate) fn by_ticket_checked_on(
+        conn: &Db,
+        shelf: &PictureShelf,
+    ) -> Result<HashMap<String, Vec<Pr>>, Error> {
+        Self::by_ticket_as_checked_on(conn, shelf, true)
+    }
+
     pub(crate) fn each_open(
         conn: &mut Db,
         reg: &Registry,
@@ -343,6 +358,7 @@ impl TicketPrs {
             let picture = match shelf.get(conn, &key) {
                 Ok(Some(picture)) => picture,
                 Ok(None) => continue,
+                Err(why) if why.store => return Err(why),
                 Err(why) => {
                     found.unread.get_or_insert_with(|| key.clone());
                     if let Ok(named) = key.parse::<PrKey>() {
@@ -365,16 +381,19 @@ impl TicketPrs {
                 number: named.number(),
                 merged: picture.merged,
                 closed: picture.closed,
+                state_since: None,
             };
             if picture.mine {
-                let state = kept
-                    .then(|| door::Kept::read(conn, PR, &key).ok().flatten())
-                    .flatten()
-                    .map(|kept| kept.state);
-                let ended = |word: &str| state.as_deref() == Some(word);
+                let state = if kept {
+                    door::Kept::read(conn, PR, &key)?
+                } else {
+                    None
+                };
+                let ended = |word: &str| state.as_ref().is_some_and(|kept| kept.state == word);
                 found.own.entry(ticket).or_default().push(Pr {
                     merged: pr.merged || ended("merged"),
                     closed: pr.closed || ended("closed"),
+                    state_since: state.as_ref().map(|kept| kept.since),
                     ..pr
                 });
             } else if pr.open()
@@ -438,13 +457,7 @@ pub fn of_round(conn: &impl AsRx, key: &str, prs: &[Pr]) -> Vec<Pr> {
         return prs.to_vec();
     };
     prs.iter()
-        .filter(|pr| {
-            pr.open()
-                || door::Kept::read(conn, PR, &pr.key())
-                    .ok()
-                    .flatten()
-                    .is_some_and(|kept| kept.since >= since)
-        })
+        .filter(|pr| pr.open() || pr.state_since.is_some_and(|at| at >= since))
         .cloned()
         .collect()
 }

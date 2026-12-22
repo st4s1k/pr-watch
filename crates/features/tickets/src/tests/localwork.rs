@@ -8,6 +8,7 @@ use prw_core::ticketboard::signedout::SignedOut;
 use prw_store::door::Call;
 use prw_store::registry::Registry;
 use prw_store::store;
+use prw_store::testhelp::TestDb;
 use serde_json::json;
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -263,6 +264,7 @@ fn left_by_hand_and_ticks_update_card_through_completion() {
         number: prw_types::PrNumber::new(7),
         merged: true,
         closed: true,
+        state_since: None,
     }];
     let left = crate::lefthand::LeftByHand {
         state_dir: &world.dir,
@@ -403,4 +405,39 @@ fn a_no_code_subtask_with_a_yours_part_is_not_delivered_until_steps_are_pressed(
 
     drop(conn);
     let _ = std::fs::remove_dir_all(&path);
+}
+
+#[test]
+fn the_local_work_starts_with_its_merged_prs_once_the_pull_requests_can_be_read() {
+    let mut world = World::at("prs-unread", Some("sign in"), &[("by_hand", "check")]);
+    let merged = prw_pr::picture::Picture {
+        mine: true,
+        ticket: KEY.parse().ok(),
+        merged: true,
+        closed: true,
+        ..prw_pr::picture::Picture::default()
+    };
+    keep::Keep::on(&world.conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            "orders#9",
+            1,
+            &serde_json::to_string(&merged).unwrap(),
+        )
+        .unwrap();
+    let mock = FakeLauncher::default();
+    let db = world.dir.db();
+
+    TestDb::rename_table(&db, "pictures", "pictures_gone").unwrap();
+    let (lines, logged) = log::captured(|| check(&mut world, &mock));
+    assert_eq!(lines, Vec::<String>::new());
+    assert!(mock.calls.borrow().is_empty());
+    assert_eq!(
+        logged,
+        ["starting the work after the merge waits: the pull requests cannot be read: pr-watch.db: no such table: pictures"]
+    );
+
+    TestDb::rename_table(&db, "pictures_gone", "pictures").unwrap();
+    assert_eq!(check(&mut world, &mock), ["started"]);
+    assert_eq!(mock.calls.borrow()[0].2, ["orders#9"]);
 }

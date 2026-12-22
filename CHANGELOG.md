@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When PR Watch cannot read its list of pull requests, the check leaves your tickets, their questions, claims and Jira statuses as they are
+
+- **Fixed** A check that could not read PR Watch's own list of pull requests took it for "no pull request". It could then close a ticket's open questions or move a ticket in Jira while its PR was still a draft. It could also start a session again for finished work. A turn of the top Fully automatic switch could be lost for the open PRs. Now those steps wait for a check that can read the list, and the log says so.
+
 ### Set aside says that your files are set aside, not thrown away
 
 - **Fixed** The answer to **Set aside** said "unsaved changes thrown away", but PR Watch keeps the files in a git stash until the PR merges. It now says "leftover files set aside". A PR whose rebase stopped on leftover files now names the buttons its menu has, **Set aside** and **Keep**. When PR Watch cannot read a PR or its findings, a press on its card says so, and what comes next. Before, it could say that the PR is not one of yours.

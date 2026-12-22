@@ -24,6 +24,7 @@ use crate::rules::storyfacts::StoryFacts;
 use crate::storydue::Due;
 use crate::storyrows::StoryRows;
 use crate::ticket::Ticket;
+use crate::unread::Unread;
 use crate::unsaid::Unsaid;
 use crate::wordswait::WordsWait;
 
@@ -195,6 +196,20 @@ impl StoryFollow<'_> {
         )
     }
 
+    fn prs_for_stories(
+        conn: &Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+        drawn: &[String],
+    ) -> Option<HashMap<String, Vec<Pr>>> {
+        if drawn.is_empty() {
+            return Some(HashMap::new());
+        }
+        Unread::or_waits(
+            Pr::by_ticket_checked_on(conn, shelf).map_err(Unread::PullRequests),
+            "bringing the stories' status comments up to date",
+        )
+    }
+
     pub(crate) fn follow_on(
         &self,
         conn: &Db,
@@ -225,10 +240,8 @@ impl StoryFollow<'_> {
             .filter(|story| Self::still_open(&kept, story))
             .cloned()
             .collect();
-        let prs = if drawn.is_empty() {
-            HashMap::new()
-        } else {
-            Pr::by_ticket_as_on(conn, shelf, true)
+        let Some(prs) = Self::prs_for_stories(conn, shelf, &drawn) else {
+            return Followed::default();
         };
         for story in &drawn {
             let Some(due) = self.due(conn, shelf, &rows, kept.get(story.as_str()), story, &prs)

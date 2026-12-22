@@ -12,6 +12,7 @@ fn pr(merged: bool) -> Pr {
         number: prw_types::PrNumber::new(214),
         merged,
         closed: false,
+        state_since: None,
     }
 }
 

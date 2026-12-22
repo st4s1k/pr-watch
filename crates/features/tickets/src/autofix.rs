@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::Error;
 use prw_core::config::Settings;
 use prw_core::log;
@@ -7,6 +9,7 @@ use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 
 use crate::prs::Pr;
+use crate::unread::Unread;
 use crate::work::Work;
 
 const NOTE: &str = "ticket-auto";
@@ -76,7 +79,7 @@ impl AutoFix<'_> {
     fn top_flipped(
         &self,
         conn: &mut Db,
-        shelf: &prw_pr::pictureshelf::PictureShelf,
+        by_ticket: &HashMap<String, Vec<Pr>>,
     ) -> Result<Vec<String>, Failure> {
         let on = self.top();
         let word = if on { "on" } else { "off" };
@@ -86,11 +89,11 @@ impl AutoFix<'_> {
         }
         let mut followers = Vec::new();
         if before.is_some() {
-            for (ticket, prs) in Pr::by_ticket_on(conn, shelf) {
-                if Work::of(conn, &ticket).is_none() {
+            for (ticket, prs) in by_ticket {
+                if Work::of(conn, ticket).is_none() {
                     continue;
                 }
-                let own = Self::own(conn, &ticket).map_err(|why| Failure {
+                let own = Self::own(conn, ticket).map_err(|why| Failure {
                     line: format!("the choice of {ticket} could not be read: {why}"),
                     ..why
                 })?;
@@ -125,17 +128,23 @@ impl AutoFix<'_> {
         conn: &mut Db,
         shelf: &prw_pr::pictureshelf::PictureShelf,
     ) -> Vec<String> {
-        let mut lines = self.top_flipped(conn, shelf).unwrap_or_else(|why| {
+        let Some(by_ticket) = Unread::or_waits(
+            Pr::by_ticket_checked_on(conn, shelf).map_err(Unread::PullRequests),
+            "setting Auto-fix and Auto-push of your tickets' PRs",
+        ) else {
+            return Vec::new();
+        };
+        let mut lines = self.top_flipped(conn, &by_ticket).unwrap_or_else(|why| {
             log::action(&format!(
                 "tickets: the top Fully automatic switch waits: {why}"
             ));
             Vec::new()
         });
-        for (ticket, prs) in Pr::by_ticket_on(conn, shelf) {
-            if Work::of(conn, &ticket).is_none() {
+        for (ticket, prs) in &by_ticket {
+            if Work::of(conn, ticket).is_none() {
                 continue;
             }
-            let on = match self.chosen(conn, &ticket) {
+            let on = match self.chosen(conn, ticket) {
                 Ok(on) => on,
                 Err(why) => {
                     lines.push(format!(

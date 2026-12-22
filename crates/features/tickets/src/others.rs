@@ -21,6 +21,7 @@ use crate::reopen::Reopen;
 use crate::step::Step;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
+use crate::unread::Unread;
 
 const BAD_LINK: &str =
     "A link to where it was decided starts with http:// or https:// and has no spaces";
@@ -133,7 +134,12 @@ impl Others<'_> {
         shelf: &PictureShelf,
         live: &[Record],
     ) {
-        let prs = TicketPrs::read_on(conn, shelf);
+        let Some(prs) = Unread::or_waits(
+            TicketPrs::read_checked_on(conn, shelf).map_err(Unread::PullRequests),
+            "closing the questions of done tickets",
+        ) else {
+            return;
+        };
         for row in read::all(data) {
             if !read::done(row) {
                 continue;

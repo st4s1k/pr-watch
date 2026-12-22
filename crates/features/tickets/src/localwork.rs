@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use prw_core::log::{self, OrLog};
 use prw_store::keep;
 use prw_store::store::Db;
+use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::Value;
@@ -11,6 +12,7 @@ use crate::prs::Pr;
 pub(crate) use crate::rules::localwork::{LocalWorkRule, NoteBlock, Part};
 use crate::step::Step;
 use crate::ticket::Ticket;
+use crate::unread::Unread;
 use crate::work::Work;
 use crate::{LocalWorkError, WorkError};
 
@@ -93,9 +95,29 @@ impl LocalWork {
     }
 
     pub(crate) fn delivered(state_dir: &StateDir, conn: &Db, rows: &[&Value]) -> HashSet<String> {
-        let ended = Ticket::with_steps(conn, rows)
+        let mut delivered = Pr::merged_notes(conn);
+        delivered.extend(Self::ended(state_dir, conn, rows));
+        delivered
+    }
+
+    pub(crate) fn delivered_checked(
+        state_dir: &StateDir,
+        conn: &Db,
+        rows: &[&Value],
+    ) -> Result<HashSet<String>, Failure> {
+        let mut delivered = Pr::merged_notes_checked(conn)?;
+        delivered.extend(Self::ended(state_dir, conn, rows));
+        Ok(delivered)
+    }
+
+    fn ended<'a>(
+        state_dir: &'a StateDir,
+        conn: &'a Db,
+        rows: &[&Value],
+    ) -> impl Iterator<Item = String> + 'a {
+        Ticket::with_steps(conn, rows)
             .into_iter()
-            .filter(|(key, ticket)| {
+            .filter(move |(key, ticket)| {
                 let past = matches!(
                     ticket.step(),
                     Some(Step::MovingJira | Step::YourCall | Step::Done)
@@ -105,8 +127,7 @@ impl LocalWork {
                         && (local.yours().is_none() || crate::steps::Steps::pressed(conn, key))
                 })
             })
-            .map(|(key, _)| key);
-        Pr::merged_notes(conn).into_iter().chain(ended).collect()
+            .map(|(key, _)| key)
     }
 
     pub(crate) fn waiting_skill(conn: &Db, key: &str) -> Option<String> {
@@ -179,8 +200,13 @@ impl LocalWork {
         rows: &[&Value],
         launcher: &dyn Launches,
     ) -> Vec<String> {
+        let Some(prs) = Unread::or_waits(
+            Pr::by_ticket_checked_on(conn, shelf).map_err(Unread::PullRequests),
+            "starting the work after the merge",
+        ) else {
+            return Vec::new();
+        };
         let steps = Ticket::with_steps(conn, rows);
-        let prs = Pr::by_ticket_on(conn, shelf);
         let folder_state = Self::skill_folder_state(state_dir);
         let mut lines = Vec::new();
         for row in rows {

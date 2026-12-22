@@ -1,5 +1,6 @@
 use std::fmt::Display;
 
+use prw_core::log;
 use prw_core::session::{start, Tool};
 use prw_types::failure::Failure;
 
@@ -68,5 +69,13 @@ impl Unread {
     pub(crate) fn why(&self) -> String {
         let (what, why) = self.what_and_why();
         format!("the {what} could not be read: {why}")
+    }
+
+    pub(crate) fn or_waits<T>(read: Result<T, Self>, step: &str) -> Option<T> {
+        read.map_err(|unread| {
+            let (what, why) = unread.what_and_why();
+            log::action(&format!("{step} waits: the {what} cannot be read: {why}"));
+        })
+        .ok()
     }
 }

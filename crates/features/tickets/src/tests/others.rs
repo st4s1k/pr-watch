@@ -576,3 +576,64 @@ fn an_answer_waits_while_the_session_that_needs_it_cannot_be_read() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn a_question_of_a_fix_with_an_open_pr_stays_open_while_the_pull_requests_cannot_be_read() {
+    let path = fresh_dir("prw-others-prs-unread");
+    let dir = StateDir::new(&path);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = prw_store::registry::Registry::default();
+    crate::register(&mut reg);
+    let question = NewQuestion {
+        role: "architect",
+        blocks: "none",
+        parts: &json!({"title": "A note"}),
+        pr: None,
+        decision: None,
+        note: true,
+    };
+    Question::add(&mut conn, "PRJ-404", &question, 100).unwrap();
+    prw_store::door::Call {
+        tbl: crate::flow::TABLE,
+        key: "PRJ-404",
+        event: "plan",
+        by: "session:PRJ-404-plan",
+        version: None,
+        why: Some("plan"),
+        job_kind: None,
+    }
+    .send(&mut conn, &reg, 100)
+    .unwrap();
+    crate::work::Work {
+        repo: "orders".into(),
+        folder: String::new(),
+        branch: "PRJ-404-fix".into(),
+    }
+    .keep(&mut conn, "PRJ-404")
+    .unwrap();
+    let picture = prw_pr::picture::Picture {
+        mine: true,
+        ticket: "PRJ-404".parse().ok(),
+        ..prw_pr::picture::Picture::default()
+    };
+    prw_store::keep::Keep::on(&conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            "orders#404",
+            100,
+            &serde_json::to_string(&picture).unwrap(),
+        )
+        .unwrap();
+    let data = json!({"rows": [{"key": "PRJ-404", "category": "done"}]});
+
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "pictures", "pictures_gone").unwrap();
+    let ((), logged) = prw_core::log::captured(|| Others::close_done(&dir, &mut conn, &data));
+
+    assert_eq!(Others::questions(&conn, &["PRJ-404"]).len(), 1);
+    assert_eq!(
+        logged,
+        ["closing the questions of done tickets waits: the pull requests cannot be read: pr-watch.db: no such table: pictures"]
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

@@ -14,6 +14,7 @@ use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::keep;
 use prw_store::store::{self, Db};
+use prw_store::testhelp::TestDb;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -677,4 +678,48 @@ fn a_story_with_a_subtask_in_progress_is_left_out_of_sorting() {
     );
     let keys: Vec<&str> = found.iter().map(|s| s.key).collect();
     assert_eq!(keys, ["PRJ-2"]);
+}
+
+#[test]
+fn subtasks_with_an_open_pr_are_not_sorted_nor_assigned_while_the_pull_requests_cannot_be_read() {
+    let (state_dir, mut conn) = world("prs-unread");
+    let read = data(&[sub("PRJ-11", ""), sub("PRJ-12", "")]);
+    for (ticket, pr) in [("PRJ-11", "orders#41"), ("PRJ-12", "orders#42")] {
+        let picture = Picture {
+            mine: true,
+            ticket: ticket.parse().ok(),
+            ..Picture::default()
+        };
+        keep::Keep::on(&conn)
+            .put_picture(PR, pr, NOW, &serde_json::to_string(&picture).unwrap())
+            .unwrap();
+    }
+    Triage::put(&mut conn, &json!({"PRJ-11": {"for": "you"}}));
+    let sorter = Sorter::new(|claude| {
+        claude.expect_turn().returning(|_| Ok("{}".into()));
+    });
+
+    TestDb::rename_table(&state_dir.db(), "pictures", "pictures_gone").unwrap();
+    let assigned = Arc::new(AtomicU32::new(0));
+    let assigns = Arc::clone(&assigned);
+    let (lines, logged) = prw_core::log::captured(|| {
+        sorter.check(&state_dir, &mut conn, &read, |board| {
+            board
+                .expect_read_ticket()
+                .returning(|key, _| Ok(Ticket::stub(key.clone())));
+            board.expect_assign_ticket().returning(move |_, _| {
+                assigns.fetch_add(1, Ordering::SeqCst);
+                Ok(())
+            });
+        })
+    });
+
+    assert!(!sorter.sorting.busy(), "sorted");
+    assert_eq!(assigned.load(Ordering::SeqCst), 0, "assigned");
+    assert_eq!(lines, Vec::<String>::new());
+    assert_eq!(
+        logged,
+        ["sorting subtasks waits: the pull requests cannot be read: pr-watch.db: no such table: pictures"]
+    );
+    let _ = fs::remove_dir_all(&state_dir);
 }

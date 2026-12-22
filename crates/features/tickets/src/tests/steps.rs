@@ -164,6 +164,7 @@ fn pr(merged: bool) -> Pr {
         number: prw_types::PrNumber::new(412),
         merged,
         closed: merged,
+        state_since: None,
     }
 }
 

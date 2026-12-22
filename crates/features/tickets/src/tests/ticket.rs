@@ -17,6 +17,7 @@ fn the_merged_word_tells_only_the_last_merge_to_write_the_note() {
         number: number.parse().unwrap(),
         merged,
         closed: false,
+        state_since: None,
     };
     let prs: HashMap<String, Vec<Pr>> = HashMap::from([
         ("PRJ-2".into(), vec![pr("167", true)]),

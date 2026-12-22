@@ -23,6 +23,7 @@ use crate::shell::Shell;
 use crate::testing::Testing;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
+use crate::unread::Unread;
 use crate::Error;
 use crate::{prs::TicketPrs, read};
 
@@ -162,10 +163,15 @@ impl Ended<'_> {
         End::of(state_dir, run.sessions, run.programs)
             .reap(conn)
             .or_log("reap ended sessions");
+        let Some(prs) = Unread::or_waits(
+            TicketPrs::read_checked_on(conn, shelf).map_err(Unread::PullRequests),
+            "resuming ended sessions",
+        ) else {
+            return Vec::new();
+        };
         let auto = Auto { state_dir };
         let again = auto.switch("auto_plan") && auto.working(now);
         let shell = Shell { reg, now };
-        let prs = TicketPrs::read_on(conn, shelf);
         let mut lines = Vec::new();
         for key in read::all(data).iter().filter_map(|row| row["key"].as_str()) {
             if let Err(why) = TicketQuestions::all(conn, key) {

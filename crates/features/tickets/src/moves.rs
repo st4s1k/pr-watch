@@ -38,6 +38,7 @@ use crate::steps::Steps;
 use crate::storyrows::StoryRows;
 use crate::storywait::Wait;
 use crate::ticket::Ticket;
+use crate::unread::Unread;
 
 pub use crate::mover::NOT_YET;
 
@@ -237,6 +238,19 @@ impl Moves<'_> {
         self.follow_with_claims(reg, conn, board, &claims, &MoveRead { read, now, shelf })
     }
 
+    fn round<'r>(
+        &self,
+        conn: &Db,
+        read: &'r Value,
+        shelf: &PictureShelf,
+    ) -> Result<Round<'r>, Unread> {
+        let rows = StoryRows::of(read);
+        let delivered = LocalWork::delivered_checked(self.state_dir, conn, &rows.all)
+            .map_err(|why| Unread::PullRequests(why.into()))?;
+        let prs = Pr::by_ticket_as_checked_on(conn, shelf, false).map_err(Unread::PullRequests)?;
+        Ok(Round::new(rows, prs, delivered))
+    }
+
     fn follow_with_claims(
         &self,
         reg: &Registry,
@@ -246,9 +260,10 @@ impl Moves<'_> {
         input: &MoveRead<'_>,
     ) -> Vec<String> {
         let MoveRead { read, now, shelf } = *input;
-        let rows = StoryRows::of(read);
-        let delivered = LocalWork::delivered(self.state_dir, conn, &rows.all);
-        let round = Round::new(rows, Pr::by_ticket_as_on(conn, shelf, false), delivered);
+        let Some(round) = Unread::or_waits(self.round(conn, read, shelf), "moving tickets in Jira")
+        else {
+            return Vec::new();
+        };
         let wanted = self.rows();
         let check = Check {
             board,

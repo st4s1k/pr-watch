@@ -3,10 +3,10 @@ use std::path::PathBuf;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::store;
+use prw_store::testhelp::TestDb;
 use serde_json::json;
 
 use super::*;
-use prw_store::testhelp::TestDb;
 use prw_types::fresh_dir;
 
 fn setup(name: &str, auto_full: bool) -> (PathBuf, StateDir, Db) {
@@ -215,6 +215,34 @@ fn a_flip_of_the_top_switch_waits_until_every_choice_can_be_read() {
     auto.switches(&mut conn);
     assert_eq!(switch_of(&conn, "orders#10", "auto_push"), Some(false));
     assert_eq!(switch_of(&conn, "orders#11", "auto_push"), Some(true));
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_top_switch_turned_on_while_the_pull_requests_cannot_be_read_is_followed_at_the_next_check() {
+    let (path, dir, mut conn) = setup("prs-unread", false);
+    let auto = AutoFix { state_dir: &dir };
+    keep_work(&mut conn, "PRJ-10");
+    put_open_pr(&conn, "orders#10", "PRJ-10");
+    auto.switches(&mut conn);
+    let both = |conn: &Db| NAMES.map(|name| switch_of(conn, "orders#10", name));
+
+    write_top(&dir, true);
+    TestDb::rename_table(&dir.db(), "pictures", "pictures_gone").unwrap();
+    let (lines, logged) = prw_core::log::captured(|| auto.switches(&mut conn));
+
+    assert_eq!(lines, Vec::<String>::new());
+    assert_eq!(both(&conn), [Some(false); 2]);
+    assert_eq!(
+        logged,
+        ["setting Auto-fix and Auto-push of your tickets' PRs waits: the pull requests cannot be read: pr-watch.db: no such table: pictures"]
+    );
+
+    TestDb::rename_table(&dir.db(), "pictures_gone", "pictures").unwrap();
+    auto.switches(&mut conn);
+    assert_eq!(both(&conn), [Some(true); 2]);
 
     drop(conn);
     let _ = std::fs::remove_dir_all(path);

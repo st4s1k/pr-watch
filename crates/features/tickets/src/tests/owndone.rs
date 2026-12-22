@@ -1,6 +1,7 @@
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::door::{Call, Kept};
+use prw_store::testhelp::TestDb;
 use prw_store::{claimed, keep, store};
 use prw_types::claim::{Claim, Holder};
 use prw_types::statedir::StateDir;
@@ -123,6 +124,50 @@ fn own_done_ends_own_task_keeps_plain_and_notes_teammate_refusal_once() {
         .unwrap()
         .contains("PR #40 by ana"));
     assert_eq!(own_done.run(&mut conn), Vec::<String>::new());
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn an_own_task_with_an_open_pr_stays_claimed_while_the_pull_requests_cannot_be_read() {
+    let path = fresh_dir("prw-owndone-unread");
+    let dir = StateDir::new(&path);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let data = json!({"rows": [
+        {"key": "PRJ-1", "title": "Own", "mine": true, "category": "indeterminate", "components": []},
+    ]});
+    Read::keep(&mut conn, Arc::new(data.clone()));
+    let own = Holder::Own {
+        by: "session:p".into(),
+        why: "walk".into(),
+    };
+    add_ticket(&mut conn, &reg, "PRJ-1", own, &[("orders#138", true, "me")]);
+    let rows = crate::read::all(&data);
+    let parts = RunParts::new();
+    let run = parts.run(&dir, None);
+    let own_done = OwnDone {
+        run: &run,
+        reg: &reg,
+        rows: &rows,
+        now: T0 + 300,
+    };
+
+    TestDb::rename_table(&dir.db(), "pictures", "pictures_gone").unwrap();
+    let (lines, logged) = log::captured(|| own_done.run(&mut conn));
+
+    assert_eq!(lines, Vec::<String>::new());
+    assert!(Claims::own_task(&conn, "PRJ-1").is_some());
+    assert_eq!(
+        logged,
+        ["giving back your own tasks waits: the pull requests cannot be read: pr-watch.db: no such table: pictures"]
+    );
+
+    TestDb::rename_table(&dir.db(), "pictures_gone", "pictures").unwrap();
+    assert_eq!(own_done.run(&mut conn).len(), 1);
+    assert!(Claims::own_task(&conn, "PRJ-1").is_none());
 
     drop(conn);
     let _ = std::fs::remove_dir_all(path);

@@ -1,4 +1,5 @@
 use super::*;
+use prw_store::testhelp::TestDb;
 use std::sync::Arc;
 
 fn pr(repo: &str, merged: bool, closed: bool) -> Pr {
@@ -7,6 +8,7 @@ fn pr(repo: &str, merged: bool, closed: bool) -> Pr {
         number: PrNumber::new(1),
         merged,
         closed,
+        state_since: None,
     }
 }
 
@@ -220,6 +222,36 @@ fn the_snapshot_answers_for_own_merged_closed_and_teammates_prs() {
         !Pr::by_ticket_as(&conn, false)["SHOP-5"][0].merged,
         "the kept state is left out on purpose"
     );
+}
+
+#[test]
+fn a_failed_read_is_an_error_and_a_picture_that_does_not_parse_is_left_out() {
+    let path = prw_types::fresh_dir("prw-prs-unread");
+    let dir = StateDir::new(&path);
+    let conn = prw_store::store::open(&dir.db()).unwrap();
+    let mine = Picture {
+        mine: true,
+        ..Picture::default()
+    };
+    put_pr(&conn, "orders#1", "SHOP-1", mine);
+    keep::Keep::on(&conn)
+        .put_picture(PR, "orders#2", 1000, "{")
+        .unwrap();
+    let read = || Pr::by_ticket_checked_on(&conn, &PictureShelf::new());
+
+    assert_eq!(read().unwrap()["SHOP-1"].len(), 1);
+    for table in ["pictures", "states"] {
+        let gone = format!("{table}_gone");
+        TestDb::rename_table(&dir.db(), table, &gone).unwrap();
+        let found = read();
+        TestDb::rename_table(&dir.db(), &gone, table).unwrap();
+        assert_eq!(
+            found.unwrap_err().to_string(),
+            format!("pr-watch.db: no such table: {table}")
+        );
+    }
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
 }
 
 mod parses_per_pass {

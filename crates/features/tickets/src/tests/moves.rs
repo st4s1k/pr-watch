@@ -15,6 +15,7 @@ use prw_sessions::lane::Direct;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::{self, Db};
+use prw_store::testhelp::TestDb;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -317,6 +318,10 @@ fn no_code_at_moving_jira(name: &str, key: &str, result: &str) -> (StateDir, Db,
     (state_dir, conn, reg)
 }
 
+fn quiet() -> MockTicketBoard {
+    MockTicketBoard::new()
+}
+
 fn no_code_board(status: &'static str, kind: &'static str) -> MockTicketBoard {
     no_code_board_reading(status, kind, || {})
 }
@@ -326,7 +331,7 @@ fn no_code_board_reading(
     kind: &'static str,
     on_read: impl Fn() + Clone + Send + 'static,
 ) -> MockTicketBoard {
-    let mut board = MockTicketBoard::new();
+    let mut board = quiet();
     board.expect_site().return_const("https://j.test");
     board.expect_check_login().returning(|| Ok(()));
     let on_ticket = on_read.clone();
@@ -861,4 +866,75 @@ fn a_dash_in_the_settings_is_a_row_with_no_status() {
         row("merge"),
         (Some("Closed".to_string()), "ask".to_string())
     );
+}
+
+#[test]
+fn an_owed_move_keeps_its_note_and_asks_jira_nothing_while_the_pull_requests_cannot_be_read() {
+    let (state_dir, mut conn, reg) = world("prs-unread", &json!({"me": "me"}));
+    add_pr_as(&conn, 7, "PRJ-2", "merged", false);
+    let read = json!({"rows": [issue_row("PRJ-2", "In Progress", "indeterminate", None)]});
+    Read::keep(&mut conn, Arc::new(read.clone()));
+    let moves = Moves {
+        state_dir: &state_dir,
+    };
+    let follow = |conn: &mut Db, board: &MockTicketBoard| {
+        with_claims(&state_dir, board, |claims| {
+            moves.follow(&reg, conn, board, claims, &read, NOW)
+        })
+    };
+    follow(&mut conn, &no_code_board("In Progress", "Story"));
+    let asked = Moves::flag(&conn, "PRJ-2").unwrap();
+    assert_eq!(asked["state"], "asked");
+
+    for table in ["pictures", "serve"] {
+        let gone = format!("{table}_gone");
+        TestDb::rename_table(&state_dir.db(), table, &gone).unwrap();
+        let (lines, logged) = prw_core::log::captured(|| follow(&mut conn, &quiet()));
+        TestDb::rename_table(&state_dir.db(), &gone, table).unwrap();
+
+        assert_eq!(lines, Vec::<String>::new());
+        assert_eq!(
+            Moves::flag(&conn, "PRJ-2").as_ref(),
+            Some(&asked),
+            "{table}"
+        );
+        assert_eq!(
+            logged,
+            [format!("moving tickets in Jira waits: the pull requests cannot be read: pr-watch.db: no such table: {table}")]
+        );
+    }
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn a_draft_prs_ticket_is_not_moved_while_the_pull_requests_cannot_be_read() {
+    let (state_dir, mut conn, reg) = world("draft-unread", &json!({"me": "me"}));
+    set_step(
+        &mut conn,
+        &reg,
+        "PRJ-2",
+        &[
+            StepEvent::Plan,
+            StepEvent::Written,
+            StepEvent::BuildIt,
+            StepEvent::Test,
+            StepEvent::PrOpened,
+        ],
+    );
+    add_pr_as(&conn, 7, "PRJ-2", "waits_for_approval", true);
+    let read = json!({"rows": [issue_row("PRJ-2", "In Progress", "indeterminate", None)]});
+    Read::keep(&mut conn, Arc::new(read.clone()));
+    TestDb::rename_table(&state_dir.db(), "pictures", "pictures_gone").unwrap();
+
+    let mut board = no_code_board("In Progress", "Story");
+    board.expect_move_ticket().times(0);
+    let lines = with_claims(&state_dir, &board, |claims| {
+        Moves {
+            state_dir: &state_dir,
+        }
+        .follow(&reg, &mut conn, &board, claims, &read, NOW)
+    });
+
+    assert_eq!(lines, Vec::<String>::new());
+    let _ = fs::remove_dir_all(&state_dir);
 }

@@ -31,12 +31,14 @@ pub struct TicketFlags {
 pub struct PlanFlags {
     pub no_code: bool,
     pub session_live: bool,
+    pub local_ran: bool,
 }
 
 pub struct Facts<'a> {
     pub mine: bool,
     pub done: bool,
     pub prs: &'a [Pr],
+    pub unread_pr: Option<&'a str>,
     pub blocker: Option<&'a str>,
     pub claimed: bool,
     pub on_it: Option<String>,
@@ -53,6 +55,27 @@ impl Facts<'_> {
         self.mine && !self.claimed && self.plan.no_code && written
     }
 
+    fn local_over(&self) -> bool {
+        let worked = !self.work.fixing || self.plan.local_ran;
+        self.prs.is_empty() && worked && !self.plan.session_live
+    }
+
+    fn over_when_done(&self, step: Step) -> bool {
+        if step == Step::Local {
+            return self.local_over() && self.unread_pr.is_none();
+        }
+        !self.work.fixing && !Step::AFTER_PR.contains(&step)
+    }
+
+    pub fn unread_line(&self, at: &At) -> Option<String> {
+        let held = self.done && at.step == Step::Local && self.local_over();
+        let pr = self.unread_pr.filter(|_| held)?;
+        Some(format!(
+            "{}: stays at Local work: what is stored about {pr} could not be read",
+            at.key
+        ))
+    }
+
     pub fn event(&self, step: Step) -> Option<(StepEvent, String)> {
         if step == Step::Done {
             return self
@@ -61,10 +84,10 @@ impl Facts<'_> {
                 .filter(|_| self.mine && self.blocker.is_none())
                 .map(|why| (StepEvent::Reopened, why.to_string()));
         }
-        let ended = !self.prs.is_empty() && self.prs.iter().all(|pr| !pr.open());
-        if self.done && !self.work.fixing && step != Step::Done && !Step::AFTER_PR.contains(&step) {
+        if self.done && self.over_when_done(step) {
             return Some((StepEvent::AllMerged, "Jira says Done".into()));
         }
+        let ended = !self.prs.is_empty() && self.prs.iter().all(|pr| !pr.open());
         if Step::AFTER_PR.contains(&step)
             && !matches!(step, Step::MovingJira | Step::YourCall)
             && ended

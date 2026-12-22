@@ -1,5 +1,6 @@
 use prw_core::config::Settings;
-use prw_core::table::{Owner, StateDef};
+use prw_core::parkedexit::ParkedExit;
+use prw_core::table::{Owner, StateDef, TableDef};
 use std::collections::HashSet;
 
 use prw_pr::late::{Late, STEP};
@@ -15,7 +16,24 @@ pub(crate) const DAY: i64 = 24 * 3600;
 
 const MANUAL_FIX: &str = "Checks are Manual: press Check now in the header.";
 
-const PARKED_FIX: &str = "It is parked and waits for you. Open the ticket: Stop clears the park, then Resume goes on from its plan.";
+macro_rules! parked {
+    ($way_out:literal) => {
+        concat!("It is parked and waits for you. ", $way_out)
+    };
+}
+
+fn parked_fix(exit: ParkedExit) -> &'static str {
+    match exit {
+        ParkedExit::Stop => {
+            parked!("Open the ticket: Stop clears the park, then Resume goes on from its plan.")
+        }
+        ParkedExit::ByHand => parked!("Do the part by hand, then close the ticket in Jira."),
+        ParkedExit::Yours => parked!("Open the ticket: its card says what to do."),
+        ParkedExit::NextMove => {
+            "It is parked. It goes on by itself at its next move: a PR that opens or ends, a subtask that is done, or Done in Jira."
+        }
+    }
+}
 
 macro_rules! read_again {
     ($rest:literal) => {
@@ -127,6 +145,7 @@ impl Flow<'_> {
     fn parked_step(
         conn: &store::Db,
         row: &door::StateRow,
+        table: &TableDef,
         state: StateDef,
         since: i64,
         now: i64,
@@ -145,7 +164,7 @@ impl Flow<'_> {
                     Self::watched_words(conn, &row.key, now)
                 ),
             )
-            .with_fix(PARKED_FIX)
+            .with_fix(parked_fix(ParkedExit::of(table, state.id)))
         })
     }
 
@@ -172,12 +191,13 @@ impl Flow<'_> {
                 {
                     return None;
                 }
-                let state = *registry.table(&row.tbl)?.state(&row.state)?;
+                let table = registry.table(&row.tbl)?;
+                let state = *table.state(&row.state)?;
                 if state.end {
                     return None;
                 }
                 if let Some(since) = row.parked_since().filter(|_| row.tbl == STEP) {
-                    return Self::parked_step(&conn, row, state, since, now);
+                    return Self::parked_step(&conn, row, table, state, since, now);
                 }
                 let state = late
                     .state(&row.tbl, &row.key, row.since, state, &settings, now)

@@ -117,6 +117,7 @@ ticket** row in Settings.
 A ticket with nothing to code, whose plan has only `- You:` steps, goes from Planning straight to **Local work**. No PR
 is needed, and PR Watch makes it no task of yours before that session looked. After that it moves in Jira by the same
 rows as a merged ticket: `merge` for a subtask, `story` for a ticket with no parent, `hand` for a part marked `yours`.
+When no session works on it any more, you can do the part by hand and close the ticket in Jira: the next check marks it Done.
 
 ### Open groups up to
 

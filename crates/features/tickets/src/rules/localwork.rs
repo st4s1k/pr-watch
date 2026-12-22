@@ -57,6 +57,8 @@ pub enum NoteBlock {
 pub struct LocalWorkRule;
 
 impl LocalWorkRule {
+    pub const STARTED: &'static str = "started";
+
     pub fn parse_parts(body: &Value) -> Result<Vec<Part>, LocalWorkError> {
         let Some(list) = body["parts"].as_array() else {
             return Err(LocalWorkError::NoList);
@@ -105,7 +107,7 @@ impl LocalWorkRule {
         let Some(raw) = raw else {
             return NoteBlock::Allow;
         };
-        if raw == "started" {
+        if raw == Self::STARTED {
             return NoteBlock::Block;
         }
         let Ok(kept) = serde_json::from_str::<Value>(raw) else {

@@ -1,5 +1,5 @@
 use prw_core::cli::providers::Providers;
-use prw_core::table::Who;
+use prw_core::parkedexit::ParkedExit;
 use prw_sessions::record::Record;
 use prw_store::store::Db;
 use prw_types::inline::inline;
@@ -9,7 +9,6 @@ use serde_json::{json, Value};
 use crate::autofix::AutoFix;
 use crate::dialog::Dialog;
 use crate::drafts::Drafts;
-use crate::event::StepEvent;
 use crate::family::Family;
 use crate::plan::Plan;
 use crate::prs::{Pr, TicketPrs};
@@ -29,9 +28,7 @@ pub struct Card<'a> {
 }
 
 fn stoppable(step: &str) -> bool {
-    step::table()
-        .row(Some(step), StepEvent::Stop.as_str(), Who::You)
-        .is_some()
+    ParkedExit::stops(&step::table(), step)
 }
 
 fn merged_of(prs: &[Pr], step: Option<Step>) -> usize {

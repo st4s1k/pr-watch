@@ -344,6 +344,14 @@ mod reads {
             )
             .unwrap();
         go(&mut conn, &reg, "PRJ-6", &["plan"]);
+        go(&mut conn, &reg, "PRJ-7", &["plan", "written", "by_hand"]);
+        prw_store::door::ParkedLine {
+            tbl: TABLE,
+            key: "PRJ-7",
+            line: "the watch looked at it",
+        }
+        .park(&mut conn)
+        .unwrap();
 
         let story = |key: &str, category: &str| json!({"key": key, "title": "A story", "mine": true, "components": [], "category": category, "status": category});
         let rows = [
@@ -353,13 +361,14 @@ mod reads {
             story("PRJ-4", read::DONE),
             story("PRJ-5", read::DONE),
             story("PRJ-6", read::PROGRESS),
+            story("PRJ-7", read::DONE),
         ];
         let refs: Vec<&Value> = rows.iter().collect();
         with_flow(&state_dir, &reg, 1_000_010, |flow| {
             flow.pass(&mut conn, &refs, false);
         });
 
-        for key in ["PRJ-1", "PRJ-2", "PRJ-3", "PRJ-4", "PRJ-5"] {
+        for key in ["PRJ-1", "PRJ-2", "PRJ-3", "PRJ-4", "PRJ-5", "PRJ-7"] {
             assert_eq!(Ticket::of(&conn, key).kept_state(), Some("done"), "{key}");
         }
         assert!(

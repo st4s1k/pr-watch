@@ -66,6 +66,14 @@ impl Flow<'_> {
         }
     }
 
+    fn plan_flags(conn: &Db, live: &[Record], key: &str, planned: &Steps) -> PlanFlags {
+        PlanFlags {
+            no_code: planned.yours_only(),
+            session_live: !Ticket::sessions_in(live, key).is_empty(),
+            local_ran: LocalWork::ran(conn, key),
+        }
+    }
+
     #[cfg(test)]
     fn pass(&self, conn: &mut Db, rows: &[&Value], siblings: bool) -> Vec<String> {
         let live = Record::live(conn).unwrap_or_default();
@@ -149,6 +157,7 @@ impl Flow<'_> {
                 mine: row["mine"] == true,
                 done: read::done(row),
                 prs: &round_prs,
+                unread_pr: prs.unread(),
                 blocker,
                 claimed: claims.held(key),
                 on_it: None,
@@ -160,10 +169,7 @@ impl Flow<'_> {
                     hand: planned.hand().is_some(),
                 },
                 flags: self.flags(conn, ticket, strayed.contains(key), &round_prs),
-                plan: PlanFlags {
-                    no_code: planned.yours_only(),
-                    session_live: !Ticket::sessions_in(live, key).is_empty(),
-                },
+                plan: Self::plan_flags(conn, live, key, &planned),
             };
             let Some(step) = ticket.step() else {
                 continue;
@@ -188,6 +194,7 @@ impl Flow<'_> {
                 step,
                 version: ticket.version(),
             };
+            lines.extend(facts.unread_line(&at).filter(|_| !siblings));
             let decision = facts.decide(&at, table, siblings);
             if decision.changes.is_empty() {
                 continue;
@@ -275,6 +282,9 @@ impl Flow<'_> {
     }
 }
 
+#[cfg(test)]
+#[path = "tests/localdone.rs"]
+mod localdone;
 #[cfg(test)]
 #[path = "tests/flow.rs"]
 mod tests;

@@ -14,6 +14,7 @@ fn facts(prs: &[Pr], done: bool) -> Facts<'_> {
         mine: true,
         done,
         prs,
+        unread_pr: None,
         blocker: None,
         claimed: false,
         on_it: None,
@@ -32,6 +33,7 @@ fn facts(prs: &[Pr], done: bool) -> Facts<'_> {
         plan: PlanFlags {
             no_code: false,
             session_live: false,
+            local_ran: false,
         },
     }
 }
@@ -212,6 +214,62 @@ fn finishing_with_finish_in_jira_off_goes_to_local_work_when_a_part_is_by_hand()
         off.event(Step::Local),
         None,
         "it waits there for its session"
+    );
+}
+
+#[test]
+fn closed_in_jira_local_work_with_no_pr_is_done_once_no_session_works_on_it() {
+    let mut closed = facts(&[], true);
+    assert_eq!(
+        closed.event(Step::Local),
+        Some((StepEvent::AllMerged, "Jira says Done".into()))
+    );
+    closed.plan.session_live = true;
+    assert_eq!(
+        closed.event(Step::Local),
+        None,
+        "its session says how it went"
+    );
+    assert_eq!(
+        facts(&[pr(false, false)], true).event(Step::Local),
+        None,
+        "an open PR is not over"
+    );
+    assert_eq!(facts(&[], false).event(Step::Local), None, "still open");
+}
+
+#[test]
+fn closed_in_jira_a_fix_at_local_work_is_done_only_after_its_session_was_started() {
+    let mut fix = facts(&[], true);
+    fix.work.fixing = true;
+    assert_eq!(fix.event(Step::Local), None, "nobody worked on it yet");
+    fix.plan.local_ran = true;
+    assert_eq!(
+        fix.event(Step::Local),
+        Some((StepEvent::AllMerged, "Jira says Done".into()))
+    );
+}
+
+#[test]
+fn closed_in_jira_local_work_waits_for_a_pr_that_could_not_be_read() {
+    let mut closed = facts(&[], true);
+    closed.unread_pr = Some("ops#7");
+    let at = |step| At {
+        key: "PRJ-1",
+        step,
+        version: 1,
+    };
+    assert_eq!(closed.event(Step::Local), None);
+    assert_eq!(
+        closed.unread_line(&at(Step::Local)).as_deref(),
+        Some("PRJ-1: stays at Local work: what is stored about ops#7 could not be read")
+    );
+    assert_eq!(closed.unread_line(&at(Step::Build)), None);
+    closed.plan.session_live = true;
+    assert_eq!(
+        closed.unread_line(&at(Step::Local)),
+        None,
+        "its session works"
     );
 }
 

@@ -1,6 +1,7 @@
 use super::*;
 use prw_core::session::Kind;
 use prw_core::state::table_of;
+use prw_core::table::Who;
 use prw_sessions::record::Record;
 use prw_store::door::Call;
 use prw_store::registry::Registry;

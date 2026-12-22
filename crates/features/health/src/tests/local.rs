@@ -506,7 +506,8 @@ struct LateRow {
 }
 
 fn late_after(name: &str, hours: i64, rows: &[LateRow]) -> Vec<Problem> {
-    use prw_core::table::{Limit, Mover, Owner, StateDef, TableDef};
+    use prw_core::session::Kind;
+    use prw_core::table::{Limit, Mover, Owner, Row, StateDef, TableDef, Who};
 
     let base = fresh_dir(&format!("prw-health-{name}"));
     let state_dir = StateDir::new(&base);
@@ -537,6 +538,7 @@ fn late_after(name: &str, hours: i64, rows: &[LateRow]) -> Vec<Problem> {
     })
     .unwrap();
 
+    let you: &[Who] = &[Who::You];
     let step_table = TableDef {
         name: "step",
         states: vec![
@@ -545,11 +547,31 @@ fn late_after(name: &str, hours: i64, rows: &[LateRow]) -> Vec<Problem> {
                 "Building",
                 Mover::check(Owner::App, "built", Limit::reread(60, "reread")),
             ),
+            StateDef::waits(
+                "plan_ready",
+                "Plan ready",
+                Mover::you("build it", Limit::Remind),
+            ),
+            StateDef::waits(
+                "local",
+                "Local work",
+                Mover::session(Kind::Local, Limit::reread(60, "late"), "done"),
+            ),
+            StateDef::waits(
+                "pr",
+                "PR open",
+                Mover::check(Owner::App, "merged", Limit::Wait("its PRs decide")),
+            ),
             StateDef::over("done", "Done"),
         ],
-        rows: Vec::new(),
-        expects: Vec::new(),
-        truth: Vec::new(),
+        rows: vec![Row {
+            from: Some("build"),
+            event: "stop",
+            to: "done",
+            by: you,
+            drawn: true,
+        }],
+        ..TableDef::default()
     };
     let mut registry = prw_store::registry::Registry::default();
     registry.add(prw_pr::pr::table());
@@ -623,6 +645,34 @@ fn a_parked_step_is_your_wait_and_listed_only_past_24_hours() {
     let old = late_after("parked-old-25h", 25, &parked(0));
     assert_eq!(old.len(), 1);
     assert_eq!(old[0].since, Some(LATE_BEGAN));
+}
+
+#[test]
+fn a_parked_step_without_stop_names_the_way_out_it_has() {
+    let fix = |state: &'static str| {
+        let row = LateRow {
+            tbl: "step",
+            key: "PRJ-1",
+            state,
+            parked_at: Some(LATE_BEGAN),
+        };
+        late_after(&format!("parked-{state}"), 27, &[row])[0]
+            .fix
+            .clone()
+            .unwrap()
+    };
+    assert_eq!(
+        fix("local"),
+        "It is parked and waits for you. Do the part by hand, then close the ticket in Jira."
+    );
+    assert_eq!(
+        fix("pr"),
+        "It is parked. It goes on by itself at its next move: a PR that opens or ends, a subtask that is done, or Done in Jira."
+    );
+    assert_eq!(
+        fix("plan_ready"),
+        "It is parked and waits for you. Open the ticket: its card says what to do."
+    );
 }
 
 #[test]

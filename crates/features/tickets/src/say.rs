@@ -1,3 +1,4 @@
+use prw_core::parkedexit::ParkedExit;
 use prw_core::state::State;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
@@ -13,7 +14,7 @@ use crate::plan::Plan;
 use crate::prs::{Pr, TicketPrs};
 use crate::question::Question;
 use crate::rules::moves::lowered;
-use crate::step::Step;
+use crate::step::{self, Step};
 use crate::steps::Steps;
 use crate::teammate::TeammateWait;
 use crate::ticket::Ticket;
@@ -96,6 +97,20 @@ impl OwnerLine<'_> {
         )
     }
 
+    fn parked(conn: &Db, key: &str) -> Option<String> {
+        let ticket = Ticket::of(conn, key);
+        if !ticket.is_parked() {
+            return None;
+        }
+        match ParkedExit::of(&step::table(), ticket.id()) {
+            ParkedExit::Stop => Some("parked. Stop clears it.".into()),
+            ParkedExit::ByHand => Some(format!(
+                "parked. Do the part by hand, then close {key} in Jira."
+            )),
+            ParkedExit::Yours | ParkedExit::NextMove => None,
+        }
+    }
+
     fn own_task_of(conn: &Db, key: &str, step: Option<&str>) -> Option<String> {
         matches!(step, Some("not_yours" | "moving_jira" | "done"))
             .then(|| Claims::own_task(conn, key))
@@ -163,8 +178,8 @@ impl OwnerLine<'_> {
             Self::moving(conn, key, Step::YourCall)
         } else if step == Some("moving_jira") {
             Self::moving(conn, key, Step::MovingJira)
-        } else if Ticket::of(conn, key).is_parked() {
-            ("parked. Stop clears it.".to_string(), true)
+        } else if let Some(line) = Self::parked(conn, key) {
+            (line, true)
         } else if ended.of(conn, prs, key).is_some() {
             (
                 "its session ended. Resume goes on from its plan.".to_string(),
@@ -221,3 +236,7 @@ impl OwnerLine<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/say.rs"]
+mod tests;

@@ -114,6 +114,11 @@ impl LocalWork {
         LocalWorkRule::waiting_skill(&raw)
     }
 
+    pub(crate) fn ran(conn: &Db, key: &str) -> bool {
+        let raw = keep::Keep::on(conn).note_get(NOTE, key).ok().flatten();
+        raw.as_deref() == Some(LocalWorkRule::STARTED)
+    }
+
     fn skill_folder_state(state_dir: &StateDir) -> String {
         let dir = state_dir.session_skills().join("skills");
         let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -209,7 +214,7 @@ impl LocalWork {
             let line = match launcher.launch(&work, state_dir, row, &hand, &merged) {
                 Ok(said) => {
                     keep::Keep::on(conn)
-                        .note_put(NOTE, key, "started")
+                        .note_put(NOTE, key, LocalWorkRule::STARTED)
                         .or_log("local work note");
                     said
                 }

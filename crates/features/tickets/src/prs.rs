@@ -303,7 +303,8 @@ pub struct TicketPrs {
     own: HashMap<String, Vec<Pr>>,
     teammates: HashMap<String, (Pr, String)>,
     merged: HashSet<String>,
-    unread: BTreeMap<String, Failure>,
+    unread_by_repo: BTreeMap<String, Failure>,
+    unread: Option<String>,
 }
 
 impl TicketPrs {
@@ -339,18 +340,24 @@ impl TicketPrs {
     fn walk_on(conn: &impl AsRx, shelf: &PictureShelf, kept: bool) -> Result<Self, Failure> {
         let mut found = Self::default();
         for key in keep::Keep::on(conn).picture_keys(PR)? {
-            let Ok(named) = key.parse::<PrKey>() else {
-                continue;
-            };
             let picture = match shelf.get(conn, &key) {
                 Ok(Some(picture)) => picture,
                 Ok(None) => continue,
                 Err(why) => {
-                    found.unread.entry(named.repo().into()).or_insert(why);
+                    found.unread.get_or_insert_with(|| key.clone());
+                    if let Ok(named) = key.parse::<PrKey>() {
+                        found
+                            .unread_by_repo
+                            .entry(named.repo().into())
+                            .or_insert(why);
+                    }
                     continue;
                 }
             };
             let Some(ticket) = picture.ticket.as_ref().map(ToString::to_string) else {
+                continue;
+            };
+            let Ok(named) = key.parse::<PrKey>() else {
                 continue;
             };
             let pr = Pr {
@@ -390,7 +397,11 @@ impl TicketPrs {
     }
 
     pub(crate) fn unread_by_repo(&self) -> &BTreeMap<String, Failure> {
-        &self.unread
+        &self.unread_by_repo
+    }
+
+    pub(crate) fn unread(&self) -> Option<&str> {
+        self.unread.as_deref()
     }
 
     pub fn of(&self, key: &str) -> &[Pr] {

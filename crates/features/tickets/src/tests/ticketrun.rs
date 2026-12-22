@@ -472,6 +472,7 @@ fn a_finishing_ticket_with_an_owed_note_is_told_even_without_a_prior_act() {
         mine: true,
         done: false,
         prs: prs.of(KEY),
+        unread_pr: None,
         blocker: None,
         claimed: false,
         on_it: None,
@@ -490,6 +491,7 @@ fn a_finishing_ticket_with_an_owed_note_is_told_even_without_a_prior_act() {
         plan: crate::rules::flow::PlanFlags {
             no_code: false,
             session_live: false,
+            local_ran: false,
         },
     };
     let version = Ticket::of(&conn, KEY).version();

@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A parked ticket at Local work says how to go on, instead of naming a Stop it does not have
+
+- **Fixed** A ticket parked at Local work now says "Do the part by hand, then close it in Jira", on its card and in Health. Before, both sent you to a Stop that this step does not have. The card of any other parked step with no Stop, such as an open PR, now says what it waits for. Health says whether that step waits for you or goes on by itself.
+
+### Closing a ticket with nothing to code in Jira ends its Local work
+
+- **Fixed** A ticket at Local work with nothing to code and no PR now goes to Done when you close it in Jira and no session works on it. Before, it stayed at Local work for good. A fix you asked for while Jira still says Done gets its Local work session first. When what PR Watch stored about a PR cannot be read, the ticket stays and the log names that PR.
+
 ### The word to finish, the moved-base line, your ticks and your Fully automatic choice on a ticket are kept when PR Watch cannot read them for a moment
 
 - **Fixed** When PR Watch cannot read what it kept about a ticket, it waits for the next check. The session is still told to finish its merged ticket, and still told that its folder moved. A tick you press is refused, so your other ticks and the owners you set stay. A ticket where you turned Fully automatic off gets no automatic fix or push. Before, one failed read was enough to lose each of these.

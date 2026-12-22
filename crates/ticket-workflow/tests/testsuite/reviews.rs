@@ -3691,7 +3691,7 @@ mod reviews_private {
 
         check(&w, T0);
         check(&w, T1);
-        assert_eq!(state(&w), "in_review");
+        assert_eq!(state(&w), "waits_for_approval");
         assert!(w.sessions().is_empty(), "Private review is off");
 
         let server = serve(&w, T2);
@@ -5480,6 +5480,47 @@ mod reviews_quiet_teammate_pr {
     }
 }
 
+mod reviews_private_review_switched_off {
+    use crate::common;
+
+    use common::gitworld::TITLE;
+    use common::privateworld::{check, github, T0, T1, T2, T3};
+    use common::World;
+    use serde_json::{json, Value};
+
+    fn config(private_review: bool) -> String {
+        json!({
+            "me": "me",
+            "check_interval": 0,
+            "after_hours_interval": 0,
+            "repos": [{"repo": "acme/orders", "name": "orders"}],
+            "working_hours": {"on": true, "from": "12:00", "to": "17:00"},
+            "auto_review": {"on": true, "mine": {"on": private_review}},
+        })
+        .to_string()
+    }
+
+    fn row(w: &World) -> Value {
+        w.s.prw(&["state", "list", "pr", "--json"]).json()["states"][0].clone()
+    }
+
+    #[test]
+    fn your_pr_in_line_for_its_private_review_leaves_the_line_then_in_review() {
+        let w = World::new(&config(true));
+        github(&w, "a000001", TITLE);
+        check(&w, T0);
+        check(&w, T1);
+        assert_eq!(row(&w)["state"], "in_review");
+
+        w.s.config(&config(false));
+        check(&w, T2);
+        let passes = w.s.prw(&["state", "list", "pass", "--json"]).json();
+        assert_eq!(passes["states"][0]["state"], "ended", "{passes}");
+        check(&w, T3);
+        assert_eq!(row(&w)["state"], "waits_for_approval");
+    }
+}
+
 mod reviews_quiet_wait {
     use crate::common;
     use crate::common::session_id;
@@ -5945,6 +5986,7 @@ mod reviews_stale_picture_after_pass {
         prw(&w, &["check", "--once"]);
         prw(&w, &["check", "--once"]);
         assert_eq!(row(&w)["state"], "behind_main");
+        w.s.config(&CONFIG.replace(r#""mine": {"on": false}"#, r#""mine": {"on": true}"#));
 
         let rebase = job(&w);
         prw(
@@ -7849,7 +7891,8 @@ mod review_wait_no_park {
     fn sandbox() -> Sandbox {
         let s = Sandbox::new(PRW);
         s.config(
-        r#"{"me": "me", "check_interval": 120, "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
+        r#"{"me": "me", "check_interval": 120, "repos": [{"repo": "acme/orders", "name": "orders"}],
+    "auto_review": {"mine": {"on": true}}}"#,
     );
         s
     }

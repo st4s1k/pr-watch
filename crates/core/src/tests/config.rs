@@ -53,6 +53,24 @@ fn private_review_is_on_until_the_config_says_off() {
 }
 
 #[test]
+fn a_private_review_starts_by_itself_until_one_of_its_four_switches_says_no() {
+    let starts = |config| {
+        Settings::from(config).private_review_starts(&"orders".parse::<RepoName>().unwrap())
+    };
+    let repo = json!({"repo": "acme/orders"});
+    assert!(starts(json!({"repos": [repo]})));
+    for off in [
+        json!({"repos": [repo], "auto_review": {"on": false}}),
+        json!({"repos": [repo], "auto_review": {"mine": {"on": false}}}),
+        json!({"repos": [{"repo": "acme/orders", "auto_review": false}]}),
+        json!({"repos": [{"repo": "acme/orders", "review_level": "none"}]}),
+        json!({"repos": [repo], "rules": [{"repo": "orders", "review_level": "none"}]}),
+    ] {
+        assert!(!starts(off.clone()), "{off}");
+    }
+}
+
+#[test]
 fn the_merge_method_is_the_one_chosen_and_squash_otherwise() {
     let chosen =
         |method: &str| Settings::from(json!({"auto_merge": {"method": method}})).merge_method();

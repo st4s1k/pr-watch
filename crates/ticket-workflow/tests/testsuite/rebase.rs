@@ -91,7 +91,7 @@ pub(crate) mod pr_rebase {
         assert_eq!(remote.commits_over(&s, "main", BRANCH), 1);
         assert_eq!(remote.file(&s, "fix.txt"), "the fix");
         assert_eq!(remote.file(&s, "c.txt"), "from main");
-        assert_eq!(state(&s), "in_review");
+        assert_eq!(state(&s), "waits_for_approval");
     }
 
     pub(crate) fn conflicting(w: &World) -> Remote {
@@ -212,7 +212,7 @@ pub(crate) mod pr_rebase {
         assert_eq!(run.out.lines().count(), 1, "{}", run.out);
         assert_eq!(remote.commits_over(&w.s, "main", BRANCH), 1);
         assert_eq!(remote.file(&w.s, "b.txt"), "both");
-        assert_eq!(state(&w.s), "in_review");
+        assert_eq!(state(&w.s), "waits_for_approval");
         assert!(!rebasing(&w.s));
         let late = w.s.prw(&["conflicts-solved", "orders", "167"]);
         refused(&late);
@@ -255,7 +255,7 @@ pub(crate) mod pr_rebase {
         check(&w.s);
         assert_eq!(remote.commits_over(&w.s, "main", BRANCH), 1);
         assert_eq!(remote.file(&w.s, "b.txt"), "both");
-        assert_eq!(state(&w.s), "in_review");
+        assert_eq!(state(&w.s), "waits_for_approval");
         assert_eq!(w.sessions().len(), 1, "no second conflict session");
     }
 
@@ -293,9 +293,9 @@ pub(crate) mod pr_rebase {
 
         let old = picture(&remote.head, &json!({"conflicts": true}));
         send(&w.s, &[old]);
-        assert_eq!(state(&w.s), "in_review");
+        assert_eq!(state(&w.s), "waits_for_approval");
         check(&w.s);
-        assert_eq!(state(&w.s), "in_review");
+        assert_eq!(state(&w.s), "waits_for_approval");
         assert!(!rebasing(&w.s), "no rebase from the old head");
         assert_eq!(rebase_start(&w.s), None);
         assert_eq!(remote.branch_head(&w.s), pushed);
@@ -534,7 +534,7 @@ pub(crate) mod pr_rebase {
         assert_eq!(remote.commits_over(&s, BRANCH, STACK), 1);
         assert_eq!(remote.file_of(&s, STACK, "d.txt"), "the other thing");
         assert_eq!(remote.file_of(&s, STACK, "b.txt"), "the fixed thing");
-        assert_eq!(kept(&s, "orders#168")["state"], "in_review");
+        assert_eq!(kept(&s, "orders#168")["state"], "waits_for_approval");
     }
 }
 
@@ -679,7 +679,7 @@ mod act_base_change {
         assert_eq!(remote.commits_over(&w.s, "main", STACK), 1);
         assert_eq!(remote.file_of(&w.s, STACK, "d.txt"), "both");
         assert_eq!(kept_picture(&w.s, "orders#168")["base"], "main");
-        assert_eq!(kept(&w.s, "orders#168")["state"], "in_review");
+        assert_eq!(kept(&w.s, "orders#168")["state"], "waits_for_approval");
         let edits: Vec<String> =
             w.s.github_seen()
                 .into_iter()
@@ -995,6 +995,8 @@ mod act_rebase_once {
 
     const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_rebase": {"on": true}}"#;
+    const PRIVATE_REVIEW: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
+    "auto_rebase": {"on": true}, "auto_review": {"mine": {"on": true}}}"#;
 
     fn post() -> serde_json::Value {
         serde_json::json!({"call": "POST repos/acme/orders/issues/167/comments", "body": {"id": 7001}})
@@ -1018,10 +1020,9 @@ mod act_rebase_once {
             &[mine(167, (&remote.head, BRANCH, "main"), "behind")],
             vec![post()],
         );
-        for _ in 0..2 {
-            let run = s.prw(&["check", "--once"]);
-            assert_eq!(run.code, 0, "{}", run.err);
-        }
+        super::pr_rebase::check(&s);
+        s.config(PRIVATE_REVIEW);
+        super::pr_rebase::check(&s);
         let row = kept(&s, "orders#167");
         assert_eq!(row["state"], "in_review");
         let job = row["job"].as_str().expect("the review's job").to_string();
@@ -1051,8 +1052,10 @@ mod act_rebase_patches {
     use testkit::Sandbox;
 
     const OFF: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
+    const PRIVATE_REVIEW: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
+    "auto_review": {"mine": {"on": true}}}"#;
     const ON: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
-    "auto_rebase": {"on": true}}"#;
+    "auto_rebase": {"on": true}, "auto_review": {"mine": {"on": true}}}"#;
     const FINDING: &str = "orders-167-f1";
 
     fn lines(edit: Option<(usize, &str)>) -> String {
@@ -1213,7 +1216,7 @@ mod act_rebase_patches {
     #[test]
     fn a_hand_rebase_that_changed_no_patch_keeps_the_private_review() {
         let (s, remote) = behind_with_a_review(None, Some("top"));
-        s.config(OFF);
+        s.config(PRIVATE_REVIEW);
         let new = remote.teammate_rebases(&s, 167, None);
         assert_ne!(new, remote.head);
         pushed_by_hand(&s, &new);
@@ -1260,6 +1263,7 @@ mod act_rebase_patches {
             stack.checked(&stack.remote.head, &stack.head);
             let db = prw_store::store::open(&stack.s.state().join("pr-watch.db")).unwrap();
             PrivateHead::set(&db, "orders#168", &stack.head).unwrap();
+            stack.s.config(PRIVATE_REVIEW);
             stack
         }
 
@@ -1403,7 +1407,7 @@ mod act_rebase_patches {
     #[test]
     fn a_hand_rebase_that_changed_a_patch_queues_a_pass() {
         let (s, remote) = behind_with_a_review(None, Some("top"));
-        s.config(OFF);
+        s.config(PRIVATE_REVIEW);
         let new = remote.teammate_rebases(&s, 167, Some("the other thing\n"));
         pushed_by_hand(&s, &new);
         assert_eq!(kept(&s, "orders#167")["state"], "in_review");
@@ -1416,7 +1420,7 @@ mod act_rebase_patches {
     #[test]
     fn a_hand_rebase_that_dropped_an_edit_made_in_a_merge_queues_a_pass() {
         let (s, remote) = behind_with_a_review(None, Some("top"));
-        s.config(OFF);
+        s.config(PRIVATE_REVIEW);
         let t = &remote.teammate;
         git(&s, t, &["checkout", "-q", BRANCH]);
         git(&s, t, &["merge", "-q", "--no-commit", "main"]);
@@ -1447,7 +1451,7 @@ mod act_rebase_patches {
     #[test]
     fn a_push_that_adds_a_commit_queues_a_pass() {
         let (s, remote) = behind_with_a_review(None, Some("top"));
-        s.config(OFF);
+        s.config(PRIVATE_REVIEW);
         let new = remote.teammate_pushes(&s);
         pushed_by_hand(&s, &new);
         assert_eq!(
@@ -1460,7 +1464,7 @@ mod act_rebase_patches {
     #[test]
     fn a_staged_rebase_pushed_by_the_app_that_changed_no_patch_keeps_the_private_review() {
         let s = Sandbox::new(PRW);
-        s.config(OFF);
+        s.config(PRIVATE_REVIEW);
         let mut remote = remote(&s);
         pr_touches_line_8(&s, &mut remote);
         common::gitworld::send(
@@ -1629,7 +1633,7 @@ mod act_rebase_patches {
     #[test]
     fn an_offline_check_skips_the_carry_and_the_next_online_check_carries_the_review() {
         let (s, remote) = behind_with_a_review(None, Some("top"));
-        s.config(OFF);
+        s.config(PRIVATE_REVIEW);
         let new = remote.teammate_rebases(&s, 167, None);
         assert_ne!(new, remote.head);
         open_prs_with(
@@ -1761,7 +1765,7 @@ pub(crate) mod rebase_own_session {
             actions(&w)
         );
         assert_eq!(remote.file(&w.s, "b.txt"), "both");
-        assert_eq!(state(&w.s), "in_review");
+        assert_eq!(state(&w.s), "waits_for_approval");
         assert!(!rebasing(&w.s));
     }
 
@@ -2044,19 +2048,31 @@ pub(crate) mod rebase_own_session {
         .unwrap();
     }
 
-    fn clean_in(state_id: &str) -> World {
+    const PRIVATE_REVIEW: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
+    "auto_review": {"mine": {"on": true}}}"#;
+
+    fn in_review_with_its_review_stopped() -> World {
         let w = World::new(OFF);
         let remote = common::gitworld::remote(&w.s);
         open_prs(&w.s, &[mine(167, (&remote.head, BRANCH, "main"), "clean")]);
         check(&w.s);
-        set_state(&w, state_id);
+        set_state(&w, "in_review");
         looks_used(&w);
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO serve (name, value) VALUES ('note:pass-stop-waits:orders#167', ?1)",
+                [&remote.head],
+            )
+        })
+        .unwrap();
+        w.s.config(PRIVATE_REVIEW);
         w
     }
 
     #[test]
     fn a_pr_in_review_past_its_limit_that_nobody_moves_goes_to_your_call() {
-        let w = clean_in("in_review");
+        let w = in_review_with_its_review_stopped();
         check_at(&w, LATE);
         assert_eq!(state(&w.s), "your_call", "{}", actions(&w));
     }
@@ -2064,7 +2080,7 @@ pub(crate) mod rebase_own_session {
     #[test]
     fn a_pr_in_review_whose_review_session_began_and_ended_goes_to_your_call_by_the_app_at_its_limit(
     ) {
-        let w = clean_in("in_review");
+        let w = in_review_with_its_review_stopped();
         let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         db.write(|tx| tx.exec(
             "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)

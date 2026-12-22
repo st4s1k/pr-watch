@@ -818,7 +818,7 @@ mod pr_state {
     fn the_door() {
         let s = Sandbox::new(PRW);
         s.config(
-            r#"{"auto_merge": {"on": true}, "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
+            r#"{"auto_merge": {"on": true}, "auto_review": {"mine": {"on": true}}, "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
         );
         for number in 170..=176 {
             common::auto_on(&s, &format!("orders#{number}"));

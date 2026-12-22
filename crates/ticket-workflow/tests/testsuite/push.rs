@@ -1694,7 +1694,7 @@ mod pushes {
             assert_ne!(remote.branch_head(&s), remote.head);
             assert_ne!(remote.head_of(&s, OTHER), other);
             assert_eq!(remote.commits_over(&s, "main", OTHER), 1);
-            assert_eq!(kept(&s, "orders#169")["state"], "in_review");
+            assert_eq!(kept(&s, "orders#169")["state"], "waits_for_approval");
             let at = |n: &str| s.state().join("checkouts").join(format!("orders-{n}"));
             assert_eq!(
                 git(&s, &at("167"), &["rev-parse", "HEAD"]),
@@ -1865,7 +1865,7 @@ mod pushes {
                 "the branch was pushed with the replayed resolution; its state is {}",
                 kept(s, "orders#169")["state"]
             );
-            assert_eq!(kept(s, "orders#169")["state"], "in_review");
+            assert_eq!(kept(s, "orders#169")["state"], "waits_for_approval");
         }
 
         #[test]
@@ -2103,7 +2103,7 @@ mod pr_push {
         assert_eq!(check.code, 0, "{}", check.err);
         assert_eq!(remote.over_main(&s), (1, TITLE.to_string()));
         assert_eq!(remote.file(&s, "fix.txt"), "the fix");
-        assert_eq!(kept(&s, "orders#167")["state"], "in_review");
+        assert_eq!(kept(&s, "orders#167")["state"], "waits_for_approval");
         assert_eq!(posted(&s), 1);
 
         let pushed = remote.branch_head(&s);

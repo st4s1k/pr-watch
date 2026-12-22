@@ -240,6 +240,60 @@ fn picture_sets_pass_coming_from_the_prs_own_auto_review() {
 }
 
 #[test]
+fn a_pr_of_mine_waits_for_a_private_review_only_while_private_review_is_on() {
+    let config = |review: serde_json::Value| {
+        json!({
+            "me": "me",
+            "repos": [{"repo": "acme/infra", "name": "infra", "auto_review": true}],
+            "auto_review": review,
+        })
+    };
+    let private_off = json!({"on": true, "mine": {"on": false}});
+
+    let off = picture_of_mine("private-off", &config(private_off.clone()), None);
+    assert!(!off.pass.coming);
+    assert_eq!(
+        Pr::BehindMain.next(Outcome::Rebased, &off),
+        Some(Pr::WaitsForApproval)
+    );
+
+    let own_on = picture_of_mine("private-off-own-on", &config(private_off), Some(true));
+    assert!(own_on.pass.coming);
+    assert_eq!(
+        Pr::BehindMain.next(Outcome::Rebased, &own_on),
+        Some(Pr::InReview)
+    );
+
+    let not_named = picture_of_mine("private-not-named", &config(json!({"on": true})), None);
+    assert!(not_named.pass.coming);
+    assert_eq!(
+        Pr::BehindMain.next(Outcome::Rebased, &not_named),
+        Some(Pr::InReview)
+    );
+}
+
+#[test]
+fn a_pr_of_mine_in_review_leaves_it_at_the_next_check_once_private_review_is_off() {
+    let in_review = |tag: &str, private_review: bool| Picture {
+        main_diff: crate::picture::MainDiff::default(),
+        ..picture_of_mine(
+            tag,
+            &json!({
+                "me": "me",
+                "repos": [{"repo": "acme/infra", "name": "infra"}],
+                "auto_review": {"mine": {"on": private_review}},
+            }),
+            None,
+        )
+    };
+    assert_eq!(Pr::InReview.moved_by(&in_review("stands-on", true)), None);
+    assert_eq!(
+        Pr::InReview.moved_by(&in_review("stands-off", false)),
+        Some(Pr::WaitsForApproval)
+    );
+}
+
+#[test]
 fn your_call_over_fix_work_with_no_note_leaves_once_nothing_is_open() {
     let now = 1_000_000;
     let key = "acme-orders#197";

@@ -203,6 +203,10 @@ impl Settings {
         self.auto_review() && self.repo_auto_review(repo) && !self.repo_review_none(repo)
     }
 
+    pub fn private_review_starts(&self, repo: &RepoName) -> bool {
+        self.repo_review_on(repo) && self.private_review()
+    }
+
     fn repo_review_none(&self, repo: &RepoName) -> bool {
         let wanted = repo.as_str();
         let matches_repo = |name: &str| name == wanted || name.rsplit('/').next() == Some(wanted);

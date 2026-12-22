@@ -117,7 +117,7 @@ pub(crate) mod pr_merge {
         assert_eq!(run.out.lines().count(), 1, "{}", run.out);
         assert_eq!(remote.commits_over(&w.s, "main", BRANCH), 1);
         assert_eq!(remote.file(&w.s, "fix.txt"), "the fix");
-        assert_eq!(state(&w.s, "orders#167"), "in_review");
+        assert_eq!(state(&w.s, "orders#167"), "waits_for_approval");
         let late = w.s.prw(&["check-staged", "orders", "167"]);
         assert_eq!(
             late.code, 1,

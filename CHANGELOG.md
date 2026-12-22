@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### With Private review off, your own PR no longer waits for a private review that never comes
+
+- **Fixed** With **Private review** off, a new commit no longer puts your own PR in In review. It goes on to wait for its approval, or to merge. Before, it waited for a private review that nothing had asked for, and after 10 minutes it stood in **Your call** and was never merged by itself. A PR whose own Auto review switch is on still waits for its review.
+
 ### A fix session that works longer than 70 minutes can still hand in its fix
 
 - **Fixed** A fix session that works longer than 70 minutes can still hand in its fix. The PR still goes to Your call at the limit, and you may act there. When the session is done, the PR goes back to Fixing and the fix is staged or pushed as usual. Before, the session was refused with "no fix job runs", and its fix stayed in the folder until you pressed something.

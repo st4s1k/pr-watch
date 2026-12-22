@@ -764,7 +764,7 @@ pub(crate) mod pr_fix {
         );
         assert_eq!(state_of(&w, "f1"), "pushed");
         assert_eq!(state_of(&w, "h3"), "done", "the push leaves it done");
-        assert_eq!(kept(&w.s, "orders#167")["state"], "in_review");
+        assert_eq!(kept(&w.s, "orders#167")["state"], "waits_for_approval");
 
         let plan = w.start(
             "plan5",

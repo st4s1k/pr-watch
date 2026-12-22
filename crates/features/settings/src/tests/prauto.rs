@@ -200,6 +200,31 @@ fn my_pr_follows_private_review() {
 }
 
 #[test]
+fn my_pr_with_no_setting_is_on_exactly_when_a_private_review_starts_by_itself() {
+    let world = World::new("mine-agrees", &json!({}));
+    let with = |entry: Value, review: Value| {
+        let mut config = repo(&entry);
+        config["auto_review"] = review;
+        config
+    };
+    for config in [
+        with(json!({}), json!({})),
+        with(json!({}), json!({"on": false})),
+        with(json!({}), json!({"mine": {"on": false}})),
+        with(json!({"auto_review": false}), json!({})),
+        with(json!({"review_level": "none"}), json!({})),
+    ] {
+        world.config(&config);
+        let settings = Settings::of(&world.state_dir);
+        assert_eq!(
+            world.shown(true).0,
+            settings.private_review_starts(&"orders".parse().unwrap()),
+            "{config}"
+        );
+    }
+}
+
+#[test]
 fn a_pr_follows_its_own_repo_never_another_owners_repo_of_the_same_short_name() {
     let mut config = repo(&json!({}));
     config["repos"] = json!([

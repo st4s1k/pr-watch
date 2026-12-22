@@ -2,7 +2,7 @@ use prw_sessions::listed::Listed;
 use prw_sessions::record::Record;
 use prw_store::claimed;
 use prw_store::store::Db;
-use prw_types::claim::Holder;
+use prw_types::claim::{Claim, Holder};
 use prw_types::clock;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
@@ -15,11 +15,7 @@ use crate::Error;
 pub struct ClaimAsk;
 
 impl ClaimAsk {
-    pub fn of(conn: &Db, key: &str) -> Result<Value, Error> {
-        let ticket_key: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
-        let Some(claim) = claimed::Claims(conn).kept(&ticket_key) else {
-            return Err(Error::Refused(format!("{key}: nobody claimed it.")));
-        };
+    fn owner(conn: &Db, key: &str, claim: &Claim) -> Result<(String, bool), Error> {
         if claim.own().is_some() {
             return Err(Error::Refused(format!("{key}: it is your own task.")));
         }
@@ -27,7 +23,7 @@ impl ClaimAsk {
         let running = Listed::with_mine(&records);
         let claimer = Claimer {
             key,
-            claim: &claim,
+            claim,
             records: &records,
             running: &running,
         };
@@ -65,15 +61,29 @@ impl ClaimAsk {
                 return Err(Error::Refused(format!("{key}: it is your own task.")));
             }
         };
+        Ok((owner, live.is_some()))
+    }
+
+    pub fn of(conn: &Db, key: &str) -> Result<Value, Error> {
+        let ticket_key: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
+        let claims = claimed::Claims(conn);
+        let Some(note) = claims.note(&ticket_key)? else {
+            return Err(Error::Refused(format!("{key}: nobody claimed it.")));
+        };
+        let (owner, live) = match &note.claim {
+            Some(claim) => Self::owner(conn, key, claim)?,
+            None => (
+                "Its claim cannot be read, so nobody knows who has it.".into(),
+                false,
+            ),
+        };
         let all_prs = Pr::by_ticket(conn);
         let mut open: Vec<String> = Vec::new();
         for ticket in Claims::reach(conn, key) {
-            if ticket != key
-                && ticket
-                    .parse::<TicketKey>()
-                    .is_ok_and(|other| claimed::Claims(conn).kept(&other).is_some())
-            {
-                continue;
+            if let Ok(other) = ticket.parse::<TicketKey>() {
+                if other != ticket_key && claims.note(&other)?.is_some() {
+                    continue;
+                }
             }
             if let Some(prs) = all_prs.get(&ticket) {
                 for pr in prs.iter().filter(|pr| pr.open()) {
@@ -82,7 +92,7 @@ impl ClaimAsk {
             }
         }
         let mut effect = Self::effect(&open);
-        if live.is_some() {
+        if live {
             effect.push_str(" The session keeps running and is told.");
         }
         Ok(json!({

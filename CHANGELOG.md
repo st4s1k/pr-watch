@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket whose claim cannot be read can be claimed back
+
+- **Fixed** A ticket whose claim PR Watch cannot read now has the **Claim** button. The button and `ticket-workflow unclaim-ticket` free it, so PR Watch works on it again. Before, there was no button, and the command said "nobody claimed it" and left the claim there.
+
 ### A status comment Jira refuses is not sent again at every check
 
 - **Fixed** When Jira refuses the words of a story's status comment, PR Watch no longer sends the same words at every check. It sends them again when the ticket or its pull requests change, or PR Watch is updated. The error stays in Errors until a write goes through, and says so. Before, each check sent the refused words once more.

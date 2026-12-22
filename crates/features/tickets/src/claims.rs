@@ -357,15 +357,15 @@ impl GiveBack<'_> {
 
     pub(crate) fn key_in(&self, lane: &impl Lane, key: &str) -> Result<String, Error> {
         let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
-        let Some((claim, told)) = lane.read(|conn| self.read(conn, key, &ticket))?? else {
+        let Some((note, told)) = lane.read(|conn| self.read(conn, key, &ticket))?? else {
             return Ok(format!("{key}: nobody claimed it."));
         };
         let handing = Handing {
             state_dir: self.run.state_dir.clone(),
             reg: Arc::clone(self.reg),
             key: key.to_string(),
-            take: self.take && claim.own().is_none(),
-            claim,
+            take: self.take && !note.own(),
+            note,
             by: self.by,
             now: self.now,
         };
@@ -394,9 +394,9 @@ impl GiveBack<'_> {
         conn: &Db,
         key: &str,
         ticket: &TicketKey,
-    ) -> Result<Option<(Claim, Option<Listed>)>, Error> {
+    ) -> Result<Option<(claimed::Note, Option<Listed>)>, Error> {
         let state_dir = self.run.state_dir;
-        let Some(claim) = claimed::Claims(conn).kept(ticket) else {
+        let Some(note) = claimed::Claims(conn).note(ticket)? else {
             return Ok(None);
         };
         let data = Read::kept(conn);
@@ -424,22 +424,20 @@ impl GiveBack<'_> {
                 }
             }
         }
-        let told = if self.take && claim.own().is_none() {
-            Record::all(conn).ok().and_then(|records| {
-                let running = Listed::with_mine(&records);
-                Claimer {
-                    key,
-                    claim: &claim,
-                    records: &records,
-                    running: &running,
-                }
-                .running_session()
-                .cloned()
-            })
-        } else {
-            None
-        };
-        Ok(Some((claim, told)))
+        let owner = note.claim.as_ref().filter(|_| self.take && !note.own());
+        let told = owner.and_then(|claim| {
+            let records = Record::all(conn).ok()?;
+            let running = Listed::with_mine(&records);
+            Claimer {
+                key,
+                claim,
+                records: &records,
+                running: &running,
+            }
+            .running_session()
+            .cloned()
+        });
+        Ok(Some((note, told)))
     }
 }
 
@@ -447,7 +445,7 @@ struct Handing {
     state_dir: StateDir,
     reg: Arc<Registry>,
     key: String,
-    claim: Claim,
+    note: claimed::Note,
     by: Who<'static>,
     now: i64,
     take: bool,
@@ -465,14 +463,14 @@ impl Handing {
             ref state_dir,
             ref reg,
             ref key,
-            ref claim,
+            ref note,
             by,
             now,
             take,
         } = *self;
         let (key, reg) = (key.as_str(), &**reg);
         let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
-        if claimed::Claims(conn).kept(&ticket).as_ref() != Some(claim) {
+        if claimed::Claims(conn).note(&ticket)?.as_ref() != Some(note) {
             return Err(Error::Stale);
         }
         let data = Read::kept(conn);

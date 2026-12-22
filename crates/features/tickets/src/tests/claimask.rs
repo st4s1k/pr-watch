@@ -115,3 +115,38 @@ fn claim_question_names_session_state_and_prs() {
     std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_claim_that_cannot_be_read_is_asked_about_with_the_prs_it_frees() {
+    let conn = store::open(std::path::Path::new(":memory:")).unwrap();
+    let read = json!({"rows": [
+        {"key": "ABC-1", "mine": true},
+        {"key": "ABC-2", "mine": true, "subtask": true, "parent": {"key": "ABC-1"}},
+        {"key": "ABC-3", "mine": true, "subtask": true, "parent": {"key": "ABC-1"}},
+    ], "family": []});
+    claimed::Claims(&conn)
+        .keep_read(std::sync::Arc::new(read))
+        .unwrap();
+    let broken = |key| {
+        keep::Keep::on(&conn)
+            .note_put(claimed::NOTE, key, "{")
+            .unwrap();
+    };
+    broken("ABC-1");
+    put_pr(&conn, "orders#206", "ABC-2", false);
+    put_pr(&conn, "orders#207", "ABC-3", false);
+
+    let asked = ClaimAsk::of(&conn, "ABC-1").unwrap();
+    assert_eq!(asked["title"], "Claim ABC-1 for PR Watch?");
+    assert_eq!(
+        asked["sub"],
+        "Its claim cannot be read, so nobody knows who has it.\nPR Watch looks after #206 and #207 again, and may rebase and push them."
+    );
+
+    broken("ABC-3");
+    let asked = ClaimAsk::of(&conn, "ABC-1").unwrap();
+    assert_eq!(
+        asked["sub"],
+        "Its claim cannot be read, so nobody knows who has it.\nPR Watch looks after #206 again, and may rebase and push it."
+    );
+}

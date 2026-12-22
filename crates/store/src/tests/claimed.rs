@@ -148,6 +148,47 @@ fn a_ticket_with_no_claim_note_is_free() {
 }
 
 #[test]
+fn a_note_tells_no_claim_a_claim_and_one_that_cannot_be_read_apart() {
+    let (dir, conn) = file_db("note-kinds");
+    let path = dir.join("pr-watch.db");
+    let key = tk("ORD-1");
+    let put = |text| {
+        keep::Keep::on(&conn)
+            .note_put(NOTE, "ORD-1", text)
+            .expect("a note");
+    };
+    assert_eq!(Claims(&conn).note(&key), Ok(None));
+
+    let good = r#"{"by": "ORD-734-orders", "who": "session", "at": "t"}"#;
+    put(good);
+    let claim = Claim {
+        holder: prw_types::claim::Holder::Session("ORD-734-orders".into()),
+        at: "t".into(),
+    };
+    assert_eq!(
+        Claims(&conn).note(&key),
+        Ok(Some(Note {
+            text: good.into(),
+            claim: Some(claim),
+        }))
+    );
+
+    put("{");
+    assert_eq!(
+        Claims(&conn).note(&key),
+        Ok(Some(Note {
+            text: "{".into(),
+            claim: None,
+        }))
+    );
+
+    crate::testhelp::TestDb::rename_table(&path, "serve", "serve_gone").expect("break the notes");
+    let unread = Claims(&conn).note(&key).expect_err("no table to read");
+    assert!(unread.line.contains("no such table"), "{unread}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_task_under_an_epic_is_its_own_story() {
     let conn = conn();
     let read = r#"{"rows": [{"key": "ORD-5", "subtask": true, "parent": {"key": "ORD-1"}},

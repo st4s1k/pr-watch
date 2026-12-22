@@ -90,6 +90,28 @@ fn a_claimed_ticket_offers_red_claim_and_an_own_task_has_no_button() {
 }
 
 #[test]
+fn a_ticket_whose_claim_cannot_be_read_offers_claim() {
+    let conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
+    let row = json!({"key": "ABC-1", "mine": true, "category": "indeterminate"});
+    keep::Keep::on(&conn)
+        .note_put(claimed::NOTE, "ABC-1", "{")
+        .unwrap();
+    let offered = Button {
+        conn: &conn,
+        key: "ABC-1",
+    }
+    .of(
+        &StateDir::new("/nowhere"),
+        &row,
+        Some("not_yours"),
+        &TicketPrs::default(),
+        ButtonFlags::default(),
+    );
+    assert_eq!(offered["label"], "Claim");
+    assert_eq!(offered["act"], "unclaim");
+}
+
+#[test]
 fn reopened_plan_offers_start_before_a_session_and_resume_when_its_session_ended() {
     use prw_core::session::Kind;
     use prw_store::door::Call;

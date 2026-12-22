@@ -541,3 +541,153 @@ fn yield_refuses_a_story_from_the_kept_read_and_takes_a_lone_ticket() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+const BROKEN: &str = "{";
+
+fn put_note(conn: &Db, key: &str, text: &str) {
+    keep::Keep::on(conn)
+        .note_put(claimed::NOTE, key, text)
+        .unwrap();
+}
+
+fn note_of(conn: &Db, key: &str) -> Option<String> {
+    keep::Keep::on(conn).note_get(claimed::NOTE, key).unwrap()
+}
+
+fn claimed_story(name: &str) -> (PathBuf, StateDir, Db, Registry) {
+    let (path, dir, mut conn, reg) = story_with_fixing_pr(name, "fixing");
+    with_claims(&dir, 1, 0, |claims| {
+        claims
+            .claim(&reg, &mut conn, "PRJ-1", Holder::Terminal, 1_000_010)
+            .unwrap();
+    });
+    assert_eq!(Ticket::of(&conn, "PRJ-3").kept_state(), Some("not_yours"));
+    (path, dir, conn, reg)
+}
+
+fn taken(conn: &Db, key: &str) -> bool {
+    keep::Keep::on(conn)
+        .note_get(prw_pr::autofix::TAKEN, key)
+        .unwrap()
+        .is_some()
+}
+
+fn pr_state(conn: &Db) -> String {
+    prw_store::door::Kept::read(conn, PR, "orders#167")
+        .unwrap()
+        .unwrap()
+        .state
+}
+
+#[test]
+fn unclaim_frees_a_ticket_whose_claim_cannot_be_read_as_it_frees_a_terminals() {
+    let freed = |name: &str, broken: bool| {
+        let (path, dir, mut conn, reg) = claimed_story(name);
+        if broken {
+            put_note(&conn, "PRJ-1", BROKEN);
+        }
+        let said = with_claims(&dir, 0, 0, |claims| {
+            claims.unclaim(&reg, &mut conn, "PRJ-1", 1_000_060).unwrap()
+        });
+        assert_eq!(said, "PRJ-1: given back. PR Watch looks after #167.");
+        assert_eq!(note_of(&conn, "PRJ-1"), None);
+        assert_eq!(Claims::held(&conn, "PRJ-1"), None);
+        assert_eq!(Claims::held(&conn, "PRJ-3"), None);
+        assert_eq!(Ticket::of(&conn, "PRJ-3").kept_state(), Some("pr"));
+        assert_eq!(Ticket::of(&conn, "PRJ-2").kept_state(), Some("done"));
+        assert!(taken(&conn, "PRJ-1") && taken(&conn, "orders#167"));
+        let pr = pr_state(&conn);
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+        pr
+    };
+    assert_eq!(freed("free-broken", true), freed("free-terminal", false));
+}
+
+#[test]
+fn a_release_of_a_claim_that_cannot_be_read_takes_no_pr() {
+    let (path, dir, mut conn, reg) = claimed_story("release-broken");
+    put_note(&conn, "PRJ-1", BROKEN);
+
+    with_claims(&dir, 0, 0, |claims| {
+        claims.release_in(
+            &Direct::on(&mut conn),
+            &Arc::new(reg.clone()),
+            "PRJ-1",
+            1_000_060,
+        )
+    })
+    .unwrap();
+
+    assert_eq!(note_of(&conn, "PRJ-1"), None);
+    assert_eq!(Ticket::of(&conn, "PRJ-3").kept_state(), Some("pr"));
+    assert!(!taken(&conn, "PRJ-1"));
+    assert!(!taken(&conn, "orders#167"));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+struct ClaimedMeanwhile<'a> {
+    lane: Direct<'a>,
+    note: String,
+}
+
+impl Lane for ClaimedMeanwhile<'_> {
+    fn read<T>(&self, job: impl FnOnce(&Db) -> T) -> Result<T, prw_sessions::Error> {
+        self.lane.read(job)
+    }
+
+    fn write<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> Result<T, prw_sessions::Error> {
+        let note = self.note.clone();
+        self.lane.write(move |conn| {
+            put_note(conn, "PRJ-1", &note);
+            job(conn)
+        })
+    }
+}
+
+#[test]
+fn a_claim_made_while_a_broken_one_is_freed_is_kept() {
+    let (path, dir, mut conn, reg) = claimed_story("claimed-meanwhile");
+    put_note(&conn, "PRJ-1", BROKEN);
+    let newer = Claim {
+        holder: Holder::Session("ORD-734-orders".into()),
+        at: "2026-12-22T09:00:00Z".into(),
+    }
+    .note()
+    .to_string();
+
+    let said = with_claims(&dir, 0, 0, |claims| {
+        let lane = ClaimedMeanwhile {
+            lane: Direct::on(&mut conn),
+            note: newer.clone(),
+        };
+        claims.unclaim_in(&lane, &Arc::new(reg.clone()), "PRJ-1", 1_000_060)
+    });
+
+    assert!(matches!(said, Err(Error::Stale)), "{said:?}");
+    assert_eq!(note_of(&conn, "PRJ-1"), Some(newer));
+    assert_eq!(Ticket::of(&conn, "PRJ-3").kept_state(), Some("not_yours"));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn unclaim_that_cannot_read_the_database_answers_an_error() {
+    let (path, dir, mut conn, reg) = claimed_story("unclaim-unread");
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "serve", "serve_gone").unwrap();
+
+    let said = with_claims(&dir, 0, 0, |claims| {
+        claims.unclaim(&reg, &mut conn, "PRJ-1", 1_000_060)
+    });
+
+    let why = said.unwrap_err().to_string();
+    assert!(why.contains("no such table"), "{why}");
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "serve_gone", "serve").unwrap();
+    assert!(note_of(&conn, "PRJ-1").is_some());
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

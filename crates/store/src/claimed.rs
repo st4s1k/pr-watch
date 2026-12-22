@@ -221,6 +221,32 @@ impl Stories {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Note {
+    pub text: String,
+    pub claim: Option<Claim>,
+}
+
+impl Note {
+    fn of(text: String) -> Self {
+        let claim = Self::parse(&text).ok();
+        Self { text, claim }
+    }
+
+    fn parse(text: &str) -> Result<Claim, Failure> {
+        let note = serde_json::from_str(text).map_err(refused)?;
+        Ok(Claim::read(&note))
+    }
+
+    fn readable(self) -> Result<Claim, Failure> {
+        self.claim.map_or_else(|| Self::parse(&self.text), Ok)
+    }
+
+    pub fn own(&self) -> bool {
+        self.claim.as_ref().is_some_and(|one| one.own().is_some())
+    }
+}
+
 pub struct Claims<'a>(pub &'a Db);
 
 impl Claims<'_> {
@@ -246,21 +272,22 @@ impl Claims<'_> {
             .into_iter()
             .flatten()
             .find_map(|claimed| {
-                let claim = Self::note_in(conn, &claimed).transpose()?;
+                let claim = Self::claim_in(conn, &claimed).transpose()?;
                 Some((claimed, claim))
             })
     }
 
-    fn note_in(conn: &impl AsRx, key: &TicketKey) -> Result<Option<Claim>, Failure> {
-        let Some(text) = Keep::on(conn).note_get(NOTE, key.as_str())? else {
-            return Ok(None);
-        };
-        let note = serde_json::from_str(&text).map_err(refused)?;
-        Ok(Some(Claim::read(&note)))
+    fn claim_in(conn: &impl AsRx, key: &TicketKey) -> Result<Option<Claim>, Failure> {
+        Self::note_in(conn, key)?.map(Note::readable).transpose()
+    }
+
+    fn note_in(conn: &impl AsRx, key: &TicketKey) -> Result<Option<Note>, Failure> {
+        let text = Keep::on(conn).note_get(NOTE, key.as_str())?;
+        Ok(text.map(Note::of))
     }
 
     fn kept_in(conn: &impl AsRx, key: &TicketKey) -> Option<Claim> {
-        Self::note_in(conn, key).ok().flatten()
+        Self::claim_in(conn, key).ok().flatten()
     }
 
     fn story_of_in(conn: &impl AsRx, key: &TicketKey) -> Option<TicketKey> {
@@ -356,6 +383,10 @@ impl Claims<'_> {
         }
         .store_in(&mut cache, key);
         Ok(Some((value, stories)))
+    }
+
+    pub fn note(&self, key: &TicketKey) -> Result<Option<Note>, Failure> {
+        Self::note_in(self.0, key)
     }
 
     pub fn kept(&self, key: &TicketKey) -> Option<Claim> {

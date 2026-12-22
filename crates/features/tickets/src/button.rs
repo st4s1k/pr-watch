@@ -4,7 +4,7 @@ use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
-use crate::claims::{Claims, Yours};
+use crate::claims::Yours;
 use crate::ended::Ended;
 use crate::prs::TicketPrs;
 use crate::read;
@@ -66,14 +66,15 @@ impl Button<'_> {
         if row["mine"] != true || read::done(row) {
             return Value::Null;
         }
-        if key
-            .parse::<prw_types::TicketKey>()
-            .is_ok_and(|ticket| claimed::Claims(conn).kept(&ticket).is_some())
-        {
-            return if Claims::own_task(conn, key).is_none() {
-                Self::claim(&Yours::of(prs, key))
-            } else {
+        let note = key
+            .parse()
+            .ok()
+            .and_then(|ticket| claimed::Claims(conn).note(&ticket).ok().flatten());
+        if let Some(note) = note {
+            return if note.own() {
                 Value::Null
+            } else {
+                Self::claim(&Yours::of(prs, key))
             };
         }
         if flags.head {

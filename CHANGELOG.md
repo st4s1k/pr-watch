@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket edit marks every reviewed PR of that ticket out of date
+
+- **Fixed** When two of your PRs share a ticket or a story, an edit of that ticket now marks the private review of each one out of date. Before, a PR whose review ran while the ticket was edited could miss the edit. It then stayed ready on the old ticket text.
+
 ### The window's data loads only the notes it shows
 
 - **Changed** Each time PR Watch reads the data for its window, it now loads only the kinds of notes the window uses. Before, it loaded every note it had ever kept, old review runs included, so each read took more memory and work the longer PR Watch was installed.

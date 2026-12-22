@@ -4,6 +4,7 @@ use prw_core::jira::ticket::{Person, Ticket};
 use prw_core::jira::Fail;
 use prw_core::ticketboard::{BatchItem, MockTicketBoard};
 use prw_pr::picture::Picture;
+use std::collections::HashMap;
 
 fn mock_board() -> MockTicketBoard {
     MockTicketBoard::new()
@@ -237,4 +238,132 @@ fn ticket_print_skips_unchanged_updated_and_reads_only_moved_key() {
         Some("ACME-12 edited")
     );
     assert_eq!(TicketPrint::marked(&world.conn, other_key), None);
+}
+
+const TWIN: &str = "acme/orders#2";
+const SHARED: &str = "ACME-12";
+const HEAD: &str = "abc1230";
+
+fn board_saying(summary: &'static str, reads: usize) -> MockTicketBoard {
+    let mut board = mock_board();
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me-id".parse().ok(),
+            ..Person::default()
+        })
+    });
+    board
+        .expect_read_tickets()
+        .times(reads)
+        .withf(|keys, _| keys.len() == 1 && keys[0].as_str() == SHARED)
+        .returning(move |_, _| {
+            vec![BatchItem {
+                key: SHARED.parse().unwrap(),
+                result: Ok(Some(Ticket {
+                    summary: summary.into(),
+                    comment_total: Some(0),
+                    ..Ticket::stub(SHARED.parse().unwrap())
+                })),
+            }]
+        });
+    board
+}
+
+fn review_starts(world: &mut World, key: &str) {
+    let board = board_saying("Initial summary", 1);
+    world.ctx(|_, _, _, ctx| {
+        TicketPrint::of(Some(&board))
+            .take(ctx, key, SHARED, false)
+            .unwrap();
+    });
+}
+
+fn review_ends(world: &mut World, key: &str) {
+    world.ctx(|_, _, _, ctx| {
+        PrivateHead::set(ctx.conn, key, HEAD).unwrap();
+        TicketPrint::finish(ctx, key).unwrap();
+    });
+}
+
+fn two_reviewed_prs_of_one_ticket(name: &str) -> World {
+    let mut world = World::new(name);
+    for key in [KEY, TWIN] {
+        world.picture(&Picture {
+            key: key.into(),
+            head: HEAD.parse().ok(),
+            ticket: Some(SHARED.parse().unwrap()),
+            ..Picture::default()
+        });
+        review_starts(&mut world, key);
+        review_ends(&mut world, key);
+    }
+    world
+}
+
+fn check(world: &mut World, stamp: &str, summary: &'static str, reads: usize) {
+    let board = board_saying(summary, reads);
+    let updated = RoundUpdated::new();
+    updated.set(HashMap::from([(SHARED.into(), stamp.into())]));
+    world.ctx(|_, _, _, ctx| {
+        TicketPrint::of(Some(&board))
+            .with_updated(Some(&updated))
+            .watch(ctx)
+            .unwrap();
+    });
+}
+
+fn marks(world: &World) -> [Option<String>; 2] {
+    [KEY, TWIN].map(|key| TicketPrint::marked(&world.conn, key))
+}
+
+#[test]
+fn an_edit_during_one_prs_review_marks_that_pr_too_once_its_review_ends() {
+    let mut world = two_reviewed_prs_of_one_ticket("print-twin-reviewing");
+    review_starts(&mut world, KEY);
+    PrivateHead::clear(&world.conn, KEY).unwrap();
+
+    check(&mut world, "2026-12-19T11:00:00Z", "Edited summary", 1);
+    assert_eq!(marks(&world), [None, Some("ACME-12 edited".into())]);
+
+    review_ends(&mut world, KEY);
+    check(&mut world, "2026-12-19T11:00:00Z", "Edited summary", 1);
+    assert_eq!(
+        marks(&world),
+        [Some("ACME-12 edited".into()), Some("ACME-12 edited".into())]
+    );
+}
+
+#[test]
+fn an_edit_compared_with_the_old_print_during_a_review_is_compared_again_with_the_new_one() {
+    let mut world = two_reviewed_prs_of_one_ticket("print-reviewed-again");
+    review_starts(&mut world, KEY);
+
+    check(&mut world, "2026-12-19T11:00:00Z", "Edited summary", 1);
+    review_ends(&mut world, KEY);
+    assert_eq!(TicketPrint::marked(&world.conn, KEY), None);
+
+    check(&mut world, "2026-12-19T11:00:00Z", "Edited summary", 1);
+    assert_eq!(
+        TicketPrint::marked(&world.conn, KEY).as_deref(),
+        Some("ACME-12 edited")
+    );
+}
+
+#[test]
+fn a_ticket_both_prs_were_compared_with_is_not_read_again() {
+    let mut world = two_reviewed_prs_of_one_ticket("print-twin-quiet");
+    check(&mut world, "2026-12-19T10:00:00Z", "Initial summary", 1);
+    check(&mut world, "2026-12-19T10:00:00Z", "Initial summary", 0);
+    assert_eq!(marks(&world), [None, None]);
+}
+
+#[test]
+fn an_edit_two_due_prs_share_is_read_once_and_marks_both() {
+    let mut world = two_reviewed_prs_of_one_ticket("print-twin-due");
+    check(&mut world, "2026-12-19T10:00:00Z", "Initial summary", 1);
+    check(&mut world, "2026-12-19T11:00:00Z", "Edited summary", 1);
+    assert_eq!(
+        marks(&world),
+        [Some("ACME-12 edited".into()), Some("ACME-12 edited".into())]
+    );
 }

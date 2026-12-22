@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use prw_core::jira::ticket::Ticket;
 use prw_core::ticketboard::{RoundMe, RoundUpdated, TicketBoard, TicketScope};
@@ -11,7 +11,7 @@ use prw_types::failure::Failure;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
 
-use crate::rules::ticketprint::TicketPrintRule;
+use crate::rules::ticketprint::{ComparedStamp, DuePr, TicketPrintRule};
 use crate::Error;
 
 const READ: &str = "ticket-read";
@@ -200,10 +200,14 @@ impl<'a> TicketPrint<'a> {
 
     pub fn finish(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
         let notes = keep::Keep::on(ctx.conn);
-        match notes.note_get(STAGED, key)?.as_deref() {
-            None => return Ok(()),
-            Some(NOTHING) => notes.note_del(READ, key)?,
-            Some(staged) => notes.note_put(READ, key, staged)?,
+        let Some(staged) = notes.note_get(STAGED, key)? else {
+            return Ok(());
+        };
+        notes.note_del_under(UPDATED, &Self::stamp_key(key, ""))?;
+        if staged == NOTHING {
+            notes.note_del(READ, key)?;
+        } else {
+            notes.note_put(READ, key, &staged)?;
         }
         for kind in [CHANGED, DECIDED_AT, STAGED] {
             notes.note_del(kind, key)?;
@@ -229,6 +233,29 @@ impl<'a> TicketPrint<'a> {
         .map_err(ShellError::into_failure)?;
         prw_core::log::action(&format!("{key}: private review out of date ({said})"));
         Ok(())
+    }
+
+    fn stamp_key(pr: &str, ticket: &str) -> String {
+        format!("{pr}/{ticket}")
+    }
+
+    fn due_pr(
+        conn: &prw_store::store::Db,
+        key: String,
+        read: BTreeMap<String, Value>,
+    ) -> Result<DuePr, Failure> {
+        let mut pr = DuePr {
+            key,
+            read,
+            compared: BTreeMap::new(),
+        };
+        for ticket in pr.tickets().collect::<Vec<_>>() {
+            let stamp_key = Self::stamp_key(&pr.key, ticket.as_str());
+            if let Some(stamp) = keep::Keep::on(conn).note_get(UPDATED, &stamp_key)? {
+                pr.compared.insert(ticket, stamp);
+            }
+        }
+        Ok(pr)
     }
 
     pub fn watch(&self, ctx: &mut Ctx) -> Result<(), Failure> {
@@ -258,60 +285,39 @@ impl<'a> TicketPrint<'a> {
                 _ => {}
             }
         }
-        let mut by_jira: Vec<(String, BTreeMap<String, Value>)> = Vec::new();
+        let mut by_jira: Vec<DuePr> = Vec::new();
         for (key, (read, decisions)) in due {
             let Some(ticket) = ctx.picture(&key).ok().and_then(|p| p.ticket) else {
-                by_jira.push((key, read));
+                by_jira.push(Self::due_pr(ctx.conn, key, read)?);
                 continue;
             };
             let story = Story::of(ctx.conn, &ticket);
             match decisions.filter(|was| was.changed(ctx.conn, &story)) {
                 Some(was) => was.mark(ctx, &key)?,
-                None => by_jira.push((key, read)),
+                None => by_jira.push(Self::due_pr(ctx.conn, key, read)?),
             }
         }
-        if by_jira.is_empty() {
-            return Ok(());
-        }
-        let mut keys: Vec<TicketKey> = by_jira
-            .iter()
-            .flat_map(|(_, read)| read.keys())
-            .filter_map(|key| key.parse().ok())
-            .collect();
-        keys.sort();
-        keys.dedup();
-        let updated_map = self.updated.and_then(RoundUpdated::get);
-        let kept: HashMap<String, String> = if updated_map.is_some() {
-            keys.iter()
-                .filter_map(|key| {
-                    let stamp = keep::Keep::on(ctx.conn)
-                        .note_get(UPDATED, key.as_str())
-                        .ok()
-                        .flatten()?;
-                    Some((key.to_string(), stamp))
-                })
-                .collect()
-        } else {
-            HashMap::new()
-        };
-        let (keys, to_record) = TicketPrintRule::keys_to_read(&keys, updated_map, &kept);
-        if keys.is_empty() {
+        let to_read =
+            TicketPrintRule::tickets_to_read(&by_jira, self.updated.and_then(RoundUpdated::get));
+        if to_read.tickets.is_empty() {
             return Ok(());
         }
         let Some((board, me)) = self.board_for() else {
             return Ok(());
         };
-        let Ok(now) = Self::prints(board, &keys, &OwnComments::of(ctx.conn, &me)) else {
+        let tickets: Vec<TicketKey> = to_read.tickets.into_iter().collect();
+        let Ok(now) = Self::prints(board, &tickets, &OwnComments::of(ctx.conn, &me)) else {
             return Ok(());
         };
-        for (key, stamp) in to_record {
-            keep::Keep::on(ctx.conn).note_put(UPDATED, key.as_str(), &stamp)?;
-        }
-        for (key, read) in by_jira {
-            let said = Self::changes(&read, &now);
+        for pr in by_jira {
+            let said = Self::changes(&pr.read, &now);
             if !said.is_empty() {
-                Self::mark(ctx, &key, &said)?;
+                Self::mark(ctx, &pr.key, &said)?;
             }
+        }
+        for ComparedStamp { pr, ticket, stamp } in to_read.stamps {
+            let stamp_key = Self::stamp_key(&pr, ticket.as_str());
+            keep::Keep::on(ctx.conn).note_put(UPDATED, &stamp_key, &stamp)?;
         }
         Ok(())
     }

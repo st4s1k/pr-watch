@@ -3,10 +3,35 @@ use prw_store::decision::{Change, Decision};
 use prw_types::TicketKey;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 
 pub const CHANGED: &str = "ticket-changed";
+
+pub struct DuePr {
+    pub key: String,
+    pub read: BTreeMap<String, Value>,
+    pub compared: BTreeMap<TicketKey, String>,
+}
+
+impl DuePr {
+    pub fn tickets(&self) -> impl Iterator<Item = TicketKey> + '_ {
+        self.read.keys().filter_map(|key| key.parse().ok())
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct ComparedStamp {
+    pub pr: String,
+    pub ticket: TicketKey,
+    pub stamp: String,
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct TicketsToRead {
+    pub tickets: BTreeSet<TicketKey>,
+    pub stamps: Vec<ComparedStamp>,
+}
 
 pub struct TicketPrintRule;
 
@@ -34,28 +59,28 @@ impl TicketPrintRule {
         said.join(", ")
     }
 
-    pub fn keys_to_read(
-        keys: &[TicketKey],
+    pub fn tickets_to_read(
+        due: &[DuePr],
         updated: Option<&HashMap<String, String>>,
-        kept: &HashMap<String, String>,
-    ) -> (Vec<TicketKey>, Vec<(TicketKey, String)>) {
-        let Some(updated_map) = updated else {
-            return (keys.to_vec(), Vec::new());
-        };
-        let mut to_read = Vec::new();
-        let mut to_record = Vec::new();
-        for key in keys {
-            match updated_map.get(key.as_str()) {
-                Some(current) => {
-                    if kept.get(key.as_str()).map(String::as_str) != Some(current.as_str()) {
-                        to_read.push(key.clone());
-                        to_record.push((key.clone(), current.clone()));
-                    }
+    ) -> TicketsToRead {
+        let mut found = TicketsToRead::default();
+        for pr in due {
+            for ticket in pr.tickets() {
+                let today = updated.and_then(|stamps| stamps.get(ticket.as_str()));
+                if today.is_some() && today == pr.compared.get(&ticket) {
+                    continue;
                 }
-                None => to_read.push(key.clone()),
+                if let Some(stamp) = today {
+                    found.stamps.push(ComparedStamp {
+                        pr: pr.key.clone(),
+                        ticket: ticket.clone(),
+                        stamp: stamp.clone(),
+                    });
+                }
+                found.tickets.insert(ticket);
             }
         }
-        (to_read, to_record)
+        found
     }
 
     pub fn mark_decision(key: &str, said: &str, already_marked: bool) -> Decision<()> {

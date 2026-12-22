@@ -59,35 +59,87 @@ fn ticketprint_changes_and_mark_idempotency() {
     );
 }
 
-#[test]
-fn keys_to_read_skips_only_keys_with_matching_updated_stamp() {
-    let k1: TicketKey = "ACME-1".parse().unwrap();
-    let k2: TicketKey = "ACME-2".parse().unwrap();
-    let k3: TicketKey = "ACME-3".parse().unwrap();
-    let keys = vec![k1.clone(), k2.clone(), k3.clone()];
+fn due(key: &str, tickets: &[(&str, Option<&str>)]) -> DuePr {
+    DuePr {
+        key: key.into(),
+        read: tickets
+            .iter()
+            .map(|(ticket, _)| ((*ticket).into(), json!({})))
+            .collect(),
+        compared: tickets
+            .iter()
+            .filter_map(|(ticket, stamp)| Some((ticket.parse().unwrap(), (*stamp)?.into())))
+            .collect(),
+    }
+}
 
-    let (read, record) = TicketPrintRule::keys_to_read(&keys, None, &HashMap::new());
-    assert_eq!(read, keys);
-    assert_eq!(record, Vec::new());
+fn tickets(keys: &[&str]) -> BTreeSet<TicketKey> {
+    keys.iter().map(|key| key.parse().unwrap()).collect()
+}
+
+const TEN: &str = "2026-12-19T10:00:00Z";
+const ELEVEN: &str = "2026-12-19T11:00:00Z";
+
+#[test]
+fn tickets_to_read_skips_only_tickets_compared_at_todays_stamp() {
+    let one_moved = [due(
+        "orders#1",
+        &[
+            ("ACME-1", Some(TEN)),
+            ("ACME-2", Some(TEN)),
+            ("ACME-3", None),
+        ],
+    )];
+    assert_eq!(
+        TicketPrintRule::tickets_to_read(&one_moved, None),
+        TicketsToRead {
+            tickets: tickets(&["ACME-1", "ACME-2", "ACME-3"]),
+            stamps: Vec::new(),
+        }
+    );
 
     let updated = HashMap::from([
-        ("ACME-1".into(), "2026-12-19T10:00:00Z".into()),
-        ("ACME-2".into(), "2026-12-19T11:00:00Z".into()),
+        ("ACME-1".into(), TEN.into()),
+        ("ACME-2".into(), ELEVEN.into()),
     ]);
-    let kept = HashMap::from([
-        ("ACME-1".into(), "2026-12-19T10:00:00Z".into()),
-        ("ACME-2".into(), "2026-12-19T10:00:00Z".into()),
-    ]);
-    let (read, record) = TicketPrintRule::keys_to_read(&keys, Some(&updated), &kept);
-    assert_eq!(read, vec![k2.clone(), k3]);
-    assert_eq!(record, vec![(k2, "2026-12-19T11:00:00Z".into())]);
+    assert_eq!(
+        TicketPrintRule::tickets_to_read(&one_moved, Some(&updated)),
+        TicketsToRead {
+            tickets: tickets(&["ACME-2", "ACME-3"]),
+            stamps: vec![ComparedStamp {
+                pr: "orders#1".into(),
+                ticket: "ACME-2".parse().unwrap(),
+                stamp: ELEVEN.into(),
+            }],
+        }
+    );
 
-    let kept_all = HashMap::from([
-        ("ACME-1".into(), "2026-12-19T10:00:00Z".into()),
-        ("ACME-2".into(), "2026-12-19T11:00:00Z".into()),
-    ]);
-    let (read, record) =
-        TicketPrintRule::keys_to_read(&[k1, "ACME-2".parse().unwrap()], Some(&updated), &kept_all);
-    assert_eq!(read, Vec::new());
-    assert_eq!(record, Vec::new());
+    let none_moved = [due(
+        "orders#1",
+        &[("ACME-1", Some(TEN)), ("ACME-2", Some(ELEVEN))],
+    )];
+    assert_eq!(
+        TicketPrintRule::tickets_to_read(&none_moved, Some(&updated)),
+        TicketsToRead::default()
+    );
+}
+
+#[test]
+fn tickets_to_read_holds_a_ticket_one_pr_was_compared_with_and_another_was_not() {
+    let prs = [
+        due("orders#1", &[("ACME-1", Some(ELEVEN))]),
+        due("orders#2", &[("ACME-1", Some(TEN))]),
+    ];
+    let updated = HashMap::from([("ACME-1".into(), ELEVEN.into())]);
+    assert_eq!(
+        TicketPrintRule::tickets_to_read(&prs, Some(&updated)),
+        TicketsToRead {
+            tickets: tickets(&["ACME-1"]),
+            stamps: vec![ComparedStamp {
+                pr: "orders#2".into(),
+                ticket: "ACME-1".parse().unwrap(),
+                stamp: ELEVEN.into(),
+            }],
+        }
+    );
 }

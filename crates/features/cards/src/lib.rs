@@ -16,6 +16,7 @@ mod items;
 mod map;
 mod merge_notes;
 mod merged;
+mod mergedjson;
 pub mod mergedlists;
 mod mergedrow;
 mod mergeline;
@@ -45,6 +46,7 @@ mod minewait;
 #[cfg(test)]
 #[path = "tests/onecard.rs"]
 mod onecard;
+mod pagestate;
 pub mod panel;
 mod panelbar;
 mod picture;
@@ -93,6 +95,7 @@ pub use card::Card;
 pub use deployread::DeployRead;
 pub use did::Did;
 pub use map::Which;
+pub use pagestate::PageState;
 pub use picture::Part;
 pub use review_map::ReviewMap;
 pub use stages::Stages;

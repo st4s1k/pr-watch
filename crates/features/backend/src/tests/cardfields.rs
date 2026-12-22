@@ -63,7 +63,7 @@ fn state() -> Value {
     let parts = FakeParts::new();
     let (_, answer) = CardRoutes::read_state(&state_dir, &reg, &parts, None).unwrap();
     let _ = fs::remove_dir_all(&dir);
-    answer
+    answer.rest
 }
 
 const VIEWS: &str = include_str!("cardfields.txt");
@@ -71,7 +71,6 @@ const VIEWS: &str = include_str!("cardfields.txt");
 struct Objects {
     own: Vec<String>,
     teammate: Vec<String>,
-    merged: Vec<String>,
     answer: Vec<String>,
 }
 
@@ -86,15 +85,13 @@ impl Objects {
         };
         let own = keys(&answer["myPrs"][0]);
         let teammate = keys(&answer["repos"][0]["prs"][0]);
-        let merged = keys(&answer["merged"]["mine"][0]);
         assert!(
-            !own.is_empty() && !teammate.is_empty() && !merged.is_empty(),
-            "the world holds one PR of each kind: {answer}"
+            !own.is_empty() && !teammate.is_empty(),
+            "the world holds one own and one teammate PR: {answer}"
         );
         Self {
             own,
             teammate,
-            merged,
             answer: keys(&answer),
         }
     }
@@ -105,7 +102,6 @@ impl Objects {
             let list = match *kind {
                 "own" => &self.own,
                 "teammate" => &self.teammate,
-                "merged" => &self.merged,
                 _ => continue,
             };
             found.extend(list.iter().map(String::as_str));
@@ -208,7 +204,6 @@ fn small() -> Objects {
     Objects {
         own: words(&["head"]),
         teammate: words(&["level"]),
-        merged: words(&["mergedAt"]),
         answer: words(&["watcher"]),
     }
 }

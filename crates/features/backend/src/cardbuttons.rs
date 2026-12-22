@@ -456,7 +456,7 @@ impl CardButtons {
     ) -> Option<Moved> {
         let state =
             CardRoutes::read_state_without_window(state_dir, &*ctx.conn, ctx.reg, parts).ok()?;
-        ReviewQueue::moved(&state, ctx.now, cfg!(feature = "plus"), key, dir)
+        ReviewQueue::moved(&state.rest, ctx.now, cfg!(feature = "plus"), key, dir)
     }
 
     fn review_in(

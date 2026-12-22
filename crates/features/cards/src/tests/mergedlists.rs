@@ -1,4 +1,8 @@
-use prw_types::clock;
+use prw_answers::merged::{
+    Author, BranchState, DeployChip, Deployed, LaterCommits, MergedCommit, MergedFacts,
+    MergedSource, Merger,
+};
+use prw_types::{clock, PrNumber};
 use serde_json::{json, Value};
 
 use super::MergedLists;
@@ -8,33 +12,49 @@ fn now() -> i64 {
     clock::parse("2026-11-23T14:46:00Z").unwrap()
 }
 
-fn line(repo: &str, number: u64, at: &str, by: &str) -> Value {
-    json!({
-        "repo": repo, "number": number, "title": format!("Title {number}"), "branch": format!("feature/{number}"),
-        "branchTip": format!("a{number:06}"),
-        "url": format!("https://github.com/acme/{repo}/pull/{number}"), "author": by, "authorYou": by == "me",
-        "mergedAt": at, "mergedBy": by,
-        "byYou": by == "me", "fork": false, "branchThere": true, "newCommits": [], "moreCommits": false,
-        "branchState": "there", "usedBy": [], "refused": null,
-    })
-}
-
-fn with(mut line: Value, more: &Value) -> Value {
-    for (key, value) in more.as_object().unwrap() {
-        line[key] = value.clone();
+fn line(repo: &str, number: u64, at: &str, by: &str) -> MergedFacts {
+    MergedFacts {
+        repo: repo.into(),
+        number: PrNumber::new(number),
+        title: format!("Title {number}"),
+        branch: format!("feature/{number}"),
+        branch_tip: format!("a{number:06}").parse().ok(),
+        url: format!("https://github.com/acme/{repo}/pull/{number}"),
+        author: Author {
+            login: by.into(),
+            name: String::new(),
+            you: by == "me",
+        },
+        merged_by: Some(Merger {
+            login: by.into(),
+            you: by == "me",
+        }),
+        merged_at: clock::parse(at).unwrap(),
+        ..MergedFacts::default()
     }
-    line
 }
 
-fn answer(prs: &[Value], mine: &[Value]) -> Value {
-    json!({"merged": {"prs": prs, "mine": mine}})
+fn used_by(numbers: &[u64]) -> BranchState {
+    BranchState::Used(
+        numbers
+            .iter()
+            .map(|number| PrNumber::new(*number))
+            .collect(),
+    )
 }
 
-fn window(answer: &Value, repo: Option<&str>) -> Value {
-    serde_json::to_value(MergedLists::window_typed(answer, repo, now())).unwrap()
+fn answer(prs: &[MergedFacts], mine: &[MergedFacts]) -> MergedSource {
+    MergedSource {
+        prs: prs.to_vec(),
+        mine: mine.to_vec(),
+    }
 }
 
-fn lists(answer: &Value) -> Value {
+fn window(answer: &MergedSource, repo: Option<&str>) -> Value {
+    serde_json::to_value(MergedLists::of_typed(answer, repo, now())).unwrap()
+}
+
+fn lists(answer: &MergedSource) -> Value {
     window(answer, None)
 }
 
@@ -128,10 +148,10 @@ fn a_line_says_its_repo_number_who_merged_it_and_when() {
 
 #[test]
 fn a_line_whose_branch_is_gone_says_so_and_offers_no_delete() {
-    let gone = with(
-        line("web", 80, "2026-11-23T14:00:00Z", "sam"),
-        &json!({"branchState": "deleted"}),
-    );
+    let gone = MergedFacts {
+        state: BranchState::Deleted,
+        ..line("web", 80, "2026-11-23T14:00:00Z", "sam")
+    };
     let list = lists(&answer(&[gone], &[]));
     let row = &list["prs"]["rows"][0];
     assert_eq!(row["gone"], true, "{row}");
@@ -140,10 +160,10 @@ fn a_line_whose_branch_is_gone_says_so_and_offers_no_delete() {
 
 #[test]
 fn a_forks_branch_is_never_offered() {
-    let fork = with(
-        line("web", 82, "2026-11-23T14:00:00Z", "sam"),
-        &json!({"fork": true, "branchState": "fork"}),
-    );
+    let fork = MergedFacts {
+        state: BranchState::Fork,
+        ..line("web", 82, "2026-11-23T14:00:00Z", "sam")
+    };
     let list = lists(&answer(&[fork], &[]));
     let row = &list["prs"]["rows"][0];
     assert!(row["delete"].is_null(), "{row}");
@@ -152,10 +172,10 @@ fn a_forks_branch_is_never_offered() {
 
 #[test]
 fn a_branch_an_open_pr_is_on_has_a_delete_that_cannot_work_and_names_those_prs() {
-    let used = with(
-        line("web", 149, "2026-11-23T11:20:00Z", "sam"),
-        &json!({"branchState": "used", "usedBy": [231, 233]}),
-    );
+    let used = MergedFacts {
+        state: used_by(&[231, 233]),
+        ..line("web", 149, "2026-11-23T11:20:00Z", "sam")
+    };
     let list = lists(&answer(&[used], &[]));
     let delete = &list["prs"]["rows"][0]["delete"];
     assert_eq!(delete["state"], "used", "{delete}");
@@ -164,10 +184,10 @@ fn a_branch_an_open_pr_is_on_has_a_delete_that_cannot_work_and_names_those_prs()
         "#231, #233 are open on feature/149: deleting it would close those PRs on GitHub.",
         "{delete}"
     );
-    let one = with(
-        line("web", 149, "2026-11-23T11:20:00Z", "sam"),
-        &json!({"branchState": "used", "usedBy": [231]}),
-    );
+    let one = MergedFacts {
+        state: used_by(&[231]),
+        ..line("web", 149, "2026-11-23T11:20:00Z", "sam")
+    };
     let list = lists(&answer(&[one], &[]));
     assert_eq!(
         list["prs"]["rows"][0]["delete"]["tip"],
@@ -178,10 +198,20 @@ fn a_branch_an_open_pr_is_on_has_a_delete_that_cannot_work_and_names_those_prs()
 #[test]
 fn delete_branch_asks_first_and_names_the_branch_the_repo_and_the_commits_pushed_after_the_merge() {
     let plain = line("web", 75, "2026-11-23T14:41:00Z", "sam");
-    let pushed = with(
-        line("web", 76, "2026-11-23T14:30:00Z", "sam"),
-        &json!({"newCommits": [{"sha": "a1b2c3d", "title": "Fix the typo"}, {"sha": "e4f5a6b", "title": "Add a test"}]}),
-    );
+    let commit = |sha: &str, title: &str| MergedCommit {
+        sha: sha.parse().unwrap(),
+        title: title.into(),
+    };
+    let pushed = MergedFacts {
+        later: LaterCommits {
+            commits: vec![
+                commit("a1b2c3d", "Fix the typo"),
+                commit("e4f5a6b", "Add a test"),
+            ],
+            more: false,
+        },
+        ..line("web", 76, "2026-11-23T14:30:00Z", "sam")
+    };
     let list = lists(&answer(&[plain, pushed], &[]));
     let one = &list["prs"]["rows"][0]["delete"];
     assert_eq!(one["state"], "offer", "{one}");
@@ -207,10 +237,10 @@ fn delete_branch_asks_first_and_names_the_branch_the_repo_and_the_commits_pushed
 
 #[test]
 fn a_branch_that_could_not_be_deleted_shows_why_under_its_line() {
-    let refused = with(
-        line("web", 81, "2026-11-23T14:00:00Z", "sam"),
-        &json!({"refused": "Protected branch (HTTP 422)"}),
-    );
+    let refused = MergedFacts {
+        refused: Some("Protected branch (HTTP 422)".into()),
+        ..line("web", 81, "2026-11-23T14:00:00Z", "sam")
+    };
     let list = lists(&answer(&[refused], &[]));
     assert_eq!(
         list["prs"]["rows"][0]["refused"],
@@ -223,18 +253,18 @@ fn delete_merged_branches_lists_each_branch_it_deletes_and_each_it_keeps_with_wh
     let list = lists(&answer(
         &[
             line("web", 75, "2026-11-23T14:41:00Z", "sam"),
-            with(
-                line("web", 149, "2026-11-23T11:20:00Z", "sam"),
-                &json!({"branchState": "used", "usedBy": [231]}),
-            ),
-            with(
-                line("web", 82, "2026-11-23T10:00:00Z", "sam"),
-                &json!({"fork": true, "branchState": "fork"}),
-            ),
-            with(
-                line("web", 80, "2026-11-23T09:00:00Z", "sam"),
-                &json!({"branchState": "deleted"}),
-            ),
+            MergedFacts {
+                state: used_by(&[231]),
+                ..line("web", 149, "2026-11-23T11:20:00Z", "sam")
+            },
+            MergedFacts {
+                state: BranchState::Fork,
+                ..line("web", 82, "2026-11-23T10:00:00Z", "sam")
+            },
+            MergedFacts {
+                state: BranchState::Deleted,
+                ..line("web", 80, "2026-11-23T09:00:00Z", "sam")
+            },
             line("api", 12, "2026-11-23T08:00:00Z", "sam"),
         ],
         &[],
@@ -262,8 +292,10 @@ fn delete_merged_branches_lists_each_branch_it_deletes_and_each_it_keeps_with_wh
 
 #[test]
 fn two_lines_of_one_branch_delete_it_once() {
-    let mut second = line("web", 76, "2026-11-23T14:00:00Z", "sam");
-    second["branch"] = json!("feature/75");
+    let second = MergedFacts {
+        branch: "feature/75".into(),
+        ..line("web", 76, "2026-11-23T14:00:00Z", "sam")
+    };
     let list = lists(&answer(
         &[line("web", 75, "2026-11-23T14:41:00Z", "sam"), second],
         &[],
@@ -281,10 +313,10 @@ fn two_lines_of_one_branch_delete_it_once() {
 
 #[test]
 fn with_no_branch_to_delete_there_is_no_bulk_button() {
-    let gone = with(
-        line("web", 80, "2026-11-23T14:00:00Z", "sam"),
-        &json!({"branchState": "deleted"}),
-    );
+    let gone = MergedFacts {
+        state: BranchState::Deleted,
+        ..line("web", 80, "2026-11-23T14:00:00Z", "sam")
+    };
     let list = lists(&answer(&[gone], &[]));
     assert!(list["prs"]["bulk"].is_null(), "{list}");
 }
@@ -327,24 +359,36 @@ fn an_older_line_says_the_day_with_its_time() {
 #[test]
 fn mine_rows_carry_their_deploy_chips() {
     let chips = json!([{"name": "dev", "state": "yes", "why": ""}]);
-    let row = with(
-        line("web", 75, "2026-11-23T14:41:00Z", "me"),
-        &json!({"deploys": chips}),
-    );
+    let row = MergedFacts {
+        deploys: vec![DeployChip {
+            name: "dev".into(),
+            state: Deployed::Yes,
+            why: String::new(),
+        }],
+        ..line("web", 75, "2026-11-23T14:41:00Z", "me")
+    };
     let lists = lists(&answer(&[], &[row]));
     assert_eq!(lists["mine"]["rows"][0]["deploys"], chips, "{lists}");
 }
 
 #[test]
 fn merged_row_names_author_with_name_or_login_when_author_merged_it() {
-    let named = with(
-        line("web", 75, "2026-11-23T14:41:00Z", "sam"),
-        &json!({"author": "sam", "authorName": "Sam Lee", "authorYou": false}),
-    );
-    let login_only = with(
-        line("web", 76, "2026-11-23T14:41:00Z", "sam"),
-        &json!({"author": "Sam", "authorName": "", "authorYou": false}),
-    );
+    let named = MergedFacts {
+        author: Author {
+            login: "sam".into(),
+            name: "Sam Lee".into(),
+            you: false,
+        },
+        ..line("web", 75, "2026-11-23T14:41:00Z", "sam")
+    };
+    let login_only = MergedFacts {
+        author: Author {
+            login: "Sam".into(),
+            name: String::new(),
+            you: false,
+        },
+        ..line("web", 76, "2026-11-23T14:41:00Z", "sam")
+    };
     let list = lists(&answer(&[named, login_only], &[]));
     assert_eq!(
         list["prs"]["rows"][0]["meta"], "#75 \u{b7} by Sam Lee \u{b7} 14:41",
@@ -358,10 +402,14 @@ fn merged_row_names_author_with_name_or_login_when_author_merged_it() {
 
 #[test]
 fn merged_row_names_both_author_and_merger_when_they_differ() {
-    let row = with(
-        line("web", 75, "2026-11-23T14:41:00Z", "lena"),
-        &json!({"author": "sam", "authorName": "Sam Lee", "authorYou": false}),
-    );
+    let row = MergedFacts {
+        author: Author {
+            login: "sam".into(),
+            name: "Sam Lee".into(),
+            you: false,
+        },
+        ..line("web", 75, "2026-11-23T14:41:00Z", "lena")
+    };
     let list = lists(&answer(&[row], &[]));
     assert_eq!(
         list["prs"]["rows"][0]["meta"], "#75 \u{b7} by Sam Lee \u{b7} merged by lena \u{b7} 14:41",
@@ -372,18 +420,42 @@ fn merged_row_names_both_author_and_merger_when_they_differ() {
 
 #[test]
 fn merged_row_uses_you_for_author_and_merger_when_either_is_me() {
-    let mine_by_sam = with(
-        line("api", 358, "2026-11-23T13:02:00Z", "sam"),
-        &json!({"author": "me", "authorName": "Me", "authorYou": true, "byYou": false}),
-    );
-    let mine_by_me = with(
-        line("api", 359, "2026-11-23T13:02:00Z", "me"),
-        &json!({"author": "me", "authorName": "Me", "authorYou": true, "byYou": true}),
-    );
-    let theirs_by_me = with(
-        line("web", 75, "2026-11-23T14:41:00Z", "me"),
-        &json!({"author": "sam", "authorName": "Sam Lee", "authorYou": false, "byYou": true}),
-    );
+    let mine_by_sam = MergedFacts {
+        author: Author {
+            login: "me".into(),
+            name: "Me".into(),
+            you: true,
+        },
+        merged_by: Some(Merger {
+            login: "sam".into(),
+            you: false,
+        }),
+        ..line("api", 358, "2026-11-23T13:02:00Z", "sam")
+    };
+    let mine_by_me = MergedFacts {
+        author: Author {
+            login: "me".into(),
+            name: "Me".into(),
+            you: true,
+        },
+        merged_by: Some(Merger {
+            login: "me".into(),
+            you: true,
+        }),
+        ..line("api", 359, "2026-11-23T13:02:00Z", "me")
+    };
+    let theirs_by_me = MergedFacts {
+        author: Author {
+            login: "sam".into(),
+            name: "Sam Lee".into(),
+            you: false,
+        },
+        merged_by: Some(Merger {
+            login: "me".into(),
+            you: true,
+        }),
+        ..line("web", 75, "2026-11-23T14:41:00Z", "me")
+    };
     let list = lists(&answer(&[theirs_by_me], &[mine_by_sam, mine_by_me]));
     assert_eq!(
         list["mine"]["rows"][0]["meta"], "#358 \u{b7} by you \u{b7} merged by sam \u{b7} 13:02",

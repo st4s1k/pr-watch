@@ -70,16 +70,16 @@ impl Sent {
             &runtime.state_dir,
             &conn,
             runtime.parts.board(),
-            &state,
+            &state.rest,
             now,
         );
-        let review_band = ReviewBand::window(&state, now);
+        let review_band = ReviewBand::window(&state.rest, now);
         let bands = Bands {
             reviews: &review_band,
             mine: &my_prs_raw["band"],
         };
         found.panel = Some(Panel::of_bands(
-            &state,
+            &state.rest,
             &update,
             now,
             cfg!(feature = "plus"),
@@ -88,19 +88,22 @@ impl Sent {
         found.my_prs = Self::decode_slice(&runtime.state_dir, "my_prs", my_prs_raw);
         let reviews_raw = json!({
             "band": review_band,
-            "cover": Cover::of(&state, now),
+            "cover": Cover::of(&state.rest, now),
         });
         found.reviews = Self::decode_slice(&runtime.state_dir, "reviews", reviews_raw);
         found.queue = Self::decode_slice(
             &runtime.state_dir,
             "queue",
-            ReviewQueue::window_for(&state, now, cfg!(feature = "plus")),
+            ReviewQueue::window_for(&state.rest, now, cfg!(feature = "plus")),
         );
-        found.merged_source = Some(state["merged"].take());
-        found.mine_keys = Some(MineBand::keys(&state));
-        found.update_line = Some(prw_updates::Line(&state["update"]).answer_typed());
-        found.timeline =
-            Self::decode_slice(&runtime.state_dir, "timeline", state["timeline"].take());
+        found.merged_source = Some(Arc::new(std::mem::take(&mut state.merged)));
+        found.mine_keys = Some(MineBand::keys(&state.rest));
+        found.update_line = Some(prw_updates::Line(&state.rest["update"]).answer_typed());
+        found.timeline = Self::decode_slice(
+            &runtime.state_dir,
+            "timeline",
+            state.rest["timeline"].take(),
+        );
         Ok(found)
     }
 

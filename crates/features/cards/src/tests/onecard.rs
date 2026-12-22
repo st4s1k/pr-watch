@@ -2,7 +2,7 @@ use prw_pr::missing::Missing;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_store::store;
-use serde_json::{json, Value};
+use serde_json::json;
 
 use crate::ask_notes::AskNotes;
 use crate::card::Card;
@@ -44,7 +44,7 @@ pub(crate) fn card(state: Pr, why: &str, pic: Picture) -> Card {
         fix_fault: None,
         ended_fixes: Vec::new(),
         stopped_left: None,
-        hand: Value::Null,
+        hand: None,
         missing: Missing::of(&pic),
         pic,
     }

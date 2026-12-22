@@ -1,5 +1,5 @@
+use prw_answers::handsteps::HandSteps as Shown;
 use prw_pr::picture::Picture;
-use serde_json::Value;
 
 use super::HandSteps;
 
@@ -11,21 +11,16 @@ fn said(list: &[&str]) -> Vec<String> {
     list.iter().map(ToString::to_string).collect()
 }
 
-fn texts_of(shown: &Value) -> Vec<&str> {
-    shown["steps"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|row| row["text"].as_str().unwrap())
-        .collect()
+fn texts_of(shown: &Shown) -> Vec<&str> {
+    shown.steps.iter().map(|row| row.text.as_str()).collect()
 }
 
 const FORM_A: &str = "## Summary\n\nChanges the orders feed.\n\n## After the merge, in dev (by hand)\n\n1. Open the orders page\n2. Press Reload\n3. Check the totals match\n\n## Notes\n\n- not a step\n";
 
 #[test]
 fn three_by_hand_steps_read_in_order() {
-    let shown = HandSteps::read(FORM_A).json(&[], true);
-    assert_eq!(shown["word"], "Left for you \u{b7} 3 steps", "{shown}");
+    let shown = HandSteps::read(FORM_A).shown(&[], true).unwrap();
+    assert_eq!(shown.word, "Left for you \u{b7} 3 steps", "{shown:?}");
     assert_eq!(
         texts_of(&shown),
         [
@@ -34,14 +29,14 @@ fn three_by_hand_steps_read_in_order() {
             "Check the totals match"
         ]
     );
-    assert_eq!(shown["tickable"], true);
+    assert!(shown.tickable);
 }
 
 #[test]
 fn a_body_with_no_by_hand_steps_gives_no_line() {
     let body = "## Summary\n\n- one thing\n- another\n\n## Tests\n\nAll pass.";
-    assert!(HandSteps::read(body).json(&[], true).is_null());
-    assert!(HandSteps::read("").json(&[], false).is_null());
+    assert!(HandSteps::read(body).shown(&[], true).is_none());
+    assert!(HandSteps::read("").shown(&[], false).is_none());
 }
 
 #[test]
@@ -88,14 +83,12 @@ fn an_indented_line_joins_its_step_and_none_is_no_step() {
 
 #[test]
 fn an_open_pr_says_after_the_merge() {
-    let shown = HandSteps::read(FORM_A).json(&said(&["Press Reload"]), false);
-    assert_eq!(shown["word"], "After the merge \u{b7} 3 steps", "{shown}");
-    assert_eq!(shown["tickable"], false);
-    assert!(shown["steps"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|row| row["ticked"] == false));
+    let shown = HandSteps::read(FORM_A)
+        .shown(&said(&["Press Reload"]), false)
+        .unwrap();
+    assert_eq!(shown.word, "After the merge \u{b7} 3 steps", "{shown:?}");
+    assert!(!shown.tickable);
+    assert!(shown.steps.iter().all(|row| !row.ticked));
 }
 
 #[test]
@@ -105,11 +98,11 @@ fn all_ticked_says_checked_by_hand() {
         "Press Reload",
         "Check the totals match",
     ]);
-    let shown = HandSteps::read(FORM_A).json(&all, true);
-    assert_eq!(shown["word"], "Checked by hand", "{shown}");
-    assert_eq!(shown["done"], true);
-    let some = HandSteps::read(FORM_A).json(&all[..2], true);
-    assert_eq!(some["word"], "Left for you \u{b7} 1 step", "{some}");
+    let shown = HandSteps::read(FORM_A).shown(&all, true).unwrap();
+    assert_eq!(shown.word, "Checked by hand", "{shown:?}");
+    assert!(shown.done);
+    let some = HandSteps::read(FORM_A).shown(&all[..2], true).unwrap();
+    assert_eq!(some.word, "Left for you \u{b7} 1 step", "{some:?}");
 }
 
 #[test]
@@ -130,7 +123,7 @@ fn the_hand_line_comes_from_the_kept_body() {
         description: FORM_A.into(),
         ..Picture::default()
     };
-    let shown = HandSteps::of(&picture(true, true), &[], &[]);
-    assert_eq!(shown["word"], "Left for you \u{b7} 3 steps", "{shown}");
-    assert!(HandSteps::of(&picture(false, true), &[], &[]).is_null());
+    let shown = HandSteps::of(&picture(true, true), &[], &[]).unwrap();
+    assert_eq!(shown.word, "Left for you \u{b7} 3 steps", "{shown:?}");
+    assert!(HandSteps::of(&picture(false, true), &[], &[]).is_none());
 }

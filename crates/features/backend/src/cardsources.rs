@@ -48,6 +48,7 @@ impl<'a> CardSources<'a> {
             &owned
         };
         CardRoutes::read_state_without_window(self.state_dir, conn, reg, self.parts)
+            .map(|state| state.rest)
             .map_err(|why| usage(why.to_string()))
     }
 }

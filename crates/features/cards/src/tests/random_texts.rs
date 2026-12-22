@@ -40,7 +40,7 @@ proptest! {
     #[test]
     fn a_description_is_read_for_its_steps_by_hand(body in words()) {
         let steps = HandSteps::read(&body);
-        let _ = steps.json(&[], true);
+        let _ = steps.shown(&[], true);
     }
 
     #[test]

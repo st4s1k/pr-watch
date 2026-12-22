@@ -23,6 +23,7 @@ use crate::deploys::Deploys;
 use crate::github::{self, Failing};
 use crate::merged;
 use crate::mergeline::MergeLine;
+use crate::pagestate::PageState;
 use crate::place::Place;
 use crate::ready::Ready;
 use crate::recent::Recent;
@@ -404,7 +405,7 @@ impl<'a> Status<'a> {
         now: i64,
         account: Option<&dyn GitHost>,
         passed: &dyn Fn(&str) -> Vec<String>,
-    ) -> Result<Value, Failure> {
+    ) -> Result<PageState, Failure> {
         let mut cards = Card::all_in(self.conn, self.reg, self.state_dir)?;
         for card in &mut cards {
             card.hand_with(&passed(
@@ -453,20 +454,24 @@ impl<'a> Status<'a> {
                 deploys: if card.pic.mine {
                     deploys.chips(&card.key)
                 } else {
-                    Value::Null
+                    Vec::new()
                 },
             })
         });
         let github = github::block(&repos, &since_by_repo, tried, now);
         let loading = !repos.is_empty() && repos.iter().all(|repo| repo["waiting"] == true);
-        Ok(json!({
+        let rest = json!({
             "configured": self.state_dir.config().is_file(), "loading": loading, "configProblem": ConfigFile::of(self.state_dir).problem(),
             "title": setup["title"].as_str().unwrap_or("PR Watch"), "now": clock::stamp(now),
-            "github": github, "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(), "merged": merged_prs,
+            "github": github, "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(),
             "timeline": Timeline::of(self.conn, self.reg, &cards, &watched)?, "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},
             "autoFix": switch(&setup, "auto_fix", true), "autoPush": switch(&setup, "auto_push", true),
             "mineReview": json!({"on": setup["auto_review"]["mine"]["on"].as_bool().unwrap_or(true)}), "autoMerge": switch(&setup, "auto_merge", false),
-        }))
+        });
+        Ok(PageState {
+            rest,
+            merged: merged_prs,
+        })
     }
 
     pub fn summary(&self) -> Result<Value, Failure> {

@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use arc_swap::ArcSwap;
 use prw_action::action::LoopButton;
+use prw_cards::PageState;
 use prw_core::laststatus::LastStatus;
 use prw_core::log::{self, OrLog};
 use prw_core::process;
@@ -58,7 +59,7 @@ pub struct AppRuntime {
     pub registry: Arc<Registry>,
     pub parts: Arc<dyn BackendParts>,
     pub watcher: Arc<Watcher>,
-    pub last: LastStatus,
+    pub last: LastStatus<PageState>,
     pub slices: Arc<ArcSwap<Slices>>,
     owed: Arc<OwedRead>,
     pub inflight: InFlight,

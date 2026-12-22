@@ -397,6 +397,7 @@ async fn a_page_read_builds_each_band_once_and_its_panel_is_the_one_built_from_i
         let conn = reading.reader().unwrap();
         let (state, update) =
             CardRoutes::state_on_with_update(&reading, &conn, slices.errors.as_ref()).unwrap();
+        let state = state.rest;
         let some = |rows: &Value| rows.as_array().is_some_and(|rows| !rows.is_empty());
         assert!(some(&state["myPrs"]));
         assert!(state["repos"]
@@ -744,6 +745,7 @@ async fn measure_page_read(name: &str, size: Size) -> SizeTiming {
         });
         let (state, update) =
             CardRoutes::state_on_with_update(&reading, &conn, errors.as_ref()).unwrap();
+        let state = state.rest;
         let my_prs = median_of(9, || {
             CardRoutes::my_prs_from(
                 &reading.state_dir,

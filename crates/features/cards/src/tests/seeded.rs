@@ -96,7 +96,10 @@ impl Seeded {
     }
 
     pub(crate) fn status_json(&self, now: i64, account: Option<&dyn GitHost>) -> Value {
-        self.status().json(now, account, &|_| Vec::new()).unwrap()
+        self.status()
+            .json(now, account, &|_| Vec::new())
+            .unwrap()
+            .json()
     }
 }
 

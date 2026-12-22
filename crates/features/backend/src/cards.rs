@@ -14,6 +14,7 @@ use prw_cards::minegroups::MineGroups;
 use prw_cards::recent::Recent;
 use prw_cards::reviewband::ReviewBand;
 use prw_cards::reviewqueue::ReviewQueue;
+use prw_cards::PageState;
 use prw_core::config::Settings;
 use prw_core::laststatus::LastStatus;
 use prw_core::log::OrLog;
@@ -41,7 +42,7 @@ use crate::statecache::StateCache;
 
 struct Window<'a> {
     watcher: &'a prw_loop::Watcher,
-    last: &'a LastStatus,
+    last: &'a LastStatus<PageState>,
     save_seen: &'a dyn Fn(&str),
 }
 
@@ -77,8 +78,9 @@ impl CardRoutes {
     ) -> Result<Value, Read> {
         let conn = prw_store::store::Store::open_read(&state_dir.db())?;
         let errors = ErrorSlice::of(&conn).read(clock::now());
-        let (mut answer, _) =
+        let (state, _) =
             Self::state_given_errors(state_dir, &conn, registry, parts, runtime, errors.as_ref())?;
+        let mut answer = state.json();
         Self::add_status_extras(&conn, parts, errors.as_ref(), &mut answer);
         Ok(answer)
     }
@@ -150,7 +152,7 @@ impl CardRoutes {
         let now = clock::now();
         let (conn, answer) = Self::read_state(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
-        let raw = Self::my_prs_from(state_dir, &conn, parts.board(), &answer, now);
+        let raw = Self::my_prs_from(state_dir, &conn, parts.board(), &answer.rest, now);
         Ok(SliceStore::stamp_my_prs(
             state_dir,
             Refusal::from_json(raw)?,
@@ -184,8 +186,8 @@ impl CardRoutes {
         let (_, answer) = Self::read_state(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
         Refusal::from_json(json!({
-            "band": ReviewBand::window(&answer, now),
-            "cover": prw_cards::cover::Cover::of(&answer, now),
+            "band": ReviewBand::window(&answer.rest, now),
+            "cover": prw_cards::cover::Cover::of(&answer.rest, now),
         }))
     }
 
@@ -199,7 +201,7 @@ impl CardRoutes {
         let (_, answer) = Self::read_state(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
         Refusal::from_json(ReviewQueue::window_for(
-            &answer,
+            &answer.rest,
             now,
             cfg!(feature = "plus"),
         ))
@@ -215,7 +217,7 @@ impl CardRoutes {
         let (_, answer, update) = Self::read_state_with_update(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
         Ok(prw_cards::panel::Panel::of_typed(
-            &answer,
+            &answer.rest,
             &update,
             now,
             cfg!(feature = "plus"),
@@ -243,9 +245,9 @@ impl CardRoutes {
         if let Some(merged) = runtime.and_then(|rt| rt.slices.load().merged_source.clone()) {
             return Ok(MergedLists::of_typed(&merged, repo, now));
         }
-        let (_, answer) = Self::read_state(state_dir, registry, parts, runtime)
+        let (_, state) = Self::read_state(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
-        Ok(MergedLists::window_typed(&answer, repo, now))
+        Ok(MergedLists::of_typed(&state.merged, repo, now))
     }
 
     pub fn recent_typed(
@@ -264,14 +266,14 @@ impl CardRoutes {
             if let Some(answer) = rt
                 .last
                 .recent()
-                .filter(|answer| answer["timeline"].is_array())
+                .filter(|answer| answer.rest["timeline"].is_array())
             {
-                return Ok(Recent::page_typed(&answer["timeline"], repo, ask.page));
+                return Ok(Recent::page_typed(&answer.rest["timeline"], repo, ask.page));
             }
         }
         let (_, answer) = Self::read_state(state_dir, registry, parts, runtime)
             .map_err(|why| Refusal::failed(why.to_string()))?;
-        Ok(Recent::page_typed(&answer["timeline"], repo, ask.page))
+        Ok(Recent::page_typed(&answer.rest["timeline"], repo, ask.page))
     }
 
     pub fn summary_typed(
@@ -300,7 +302,7 @@ impl CardRoutes {
         registry: &Registry,
         parts: &dyn BackendParts,
         runtime: Option<&AppRuntime>,
-    ) -> Result<(Db, Value), Read> {
+    ) -> Result<(Db, PageState), Read> {
         let (conn, answer, _) = Self::read_state_with_update(state_dir, registry, parts, runtime)?;
         Ok((conn, answer))
     }
@@ -310,7 +312,7 @@ impl CardRoutes {
         registry: &Registry,
         parts: &dyn BackendParts,
         runtime: Option<&AppRuntime>,
-    ) -> Result<(Db, Value, UpdateStatus), Read> {
+    ) -> Result<(Db, PageState, UpdateStatus), Read> {
         let conn = prw_store::store::Store::open_read(&state_dir.db())?;
         let errors = ErrorSlice::of(&conn).read(clock::now());
         let (answer, update) =
@@ -325,7 +327,7 @@ impl CardRoutes {
         parts: &dyn BackendParts,
         runtime: Option<&AppRuntime>,
         errors: Option<&ErrorsSlice>,
-    ) -> Result<(Value, UpdateStatus), Read> {
+    ) -> Result<(PageState, UpdateStatus), Read> {
         if let Some(rt) = runtime {
             return Self::state_on_with_update(rt, conn, errors);
         }
@@ -339,7 +341,7 @@ impl CardRoutes {
         conn: &Db,
         registry: &Registry,
         parts: &dyn BackendParts,
-    ) -> Result<Value, Read> {
+    ) -> Result<PageState, Read> {
         conn.read_step(|| {
             let errors = ErrorSlice::of(conn).read(clock::now());
             Self::read_state_parts(state_dir, conn, registry, parts, errors.as_ref(), None)
@@ -350,7 +352,7 @@ impl CardRoutes {
         runtime: &AppRuntime,
         conn: &Db,
         errors: Option<&ErrorsSlice>,
-    ) -> Result<(Value, UpdateStatus), Read> {
+    ) -> Result<(PageState, UpdateStatus), Read> {
         let save_seen = |value: &str| {
             let seen = ServePut {
                 name: "providers_seen",
@@ -380,7 +382,7 @@ impl CardRoutes {
     fn attach_update(
         state_dir: &StateDir,
         parts: &dyn BackendParts,
-        answer: &mut Value,
+        answer: &mut PageState,
     ) -> UpdateStatus {
         let raw = prw_updates::Updates::of(
             state_dir,
@@ -391,7 +393,7 @@ impl CardRoutes {
         )
         .status();
         let update = UpdateStatus::from_json(&raw);
-        answer["update"] = raw;
+        answer.rest["update"] = raw;
         update
     }
 
@@ -402,8 +404,8 @@ impl CardRoutes {
         parts: &dyn BackendParts,
         errors: Option<&ErrorsSlice>,
         window: Option<&Window>,
-    ) -> Result<Value, Read> {
-        let started = LastStatus::start();
+    ) -> Result<PageState, Read> {
+        let started = clock::begin();
         let now = clock::now();
         Loads::note(Load::State);
         let answer = conn.read_step(|| {
@@ -414,11 +416,11 @@ impl CardRoutes {
                     })
                     .map_err(Read::from)
             })?;
-            answer["now"] = json!(clock::stamp(now));
-            Self::add_header(state_dir, conn, errors, window, &mut answer);
+            answer.rest["now"] = json!(clock::stamp(now));
+            Self::add_header(state_dir, conn, errors, window, &mut answer.rest);
             let marks = WaitMarks::live(state_dir);
-            prw_sessions::page::Page::on_cards(conn, &marks, &mut answer)?;
-            prw_reviews::Runs::on_cards(conn, &mut answer)?;
+            prw_sessions::page::Page::on_cards(conn, &marks, &mut answer.rest)?;
+            prw_reviews::Runs::on_cards(conn, &mut answer.rest)?;
             prw_fix::thread::Lines::on_cards(
                 conn,
                 state_dir,
@@ -426,10 +428,10 @@ impl CardRoutes {
                 parts.host(),
                 now,
                 &marks,
-                &mut answer,
+                &mut answer.rest,
             )?;
-            prw_tickets::Claimer::on_cards(conn, &mut answer);
-            prw_cards::minestate::on_cards(&mut answer, now);
+            prw_tickets::Claimer::on_cards(conn, &mut answer.rest);
+            prw_cards::minestate::on_cards(&mut answer.rest, now);
             Ok::<_, Read>(answer)
         })?;
         if let Some(window) = window {

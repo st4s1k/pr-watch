@@ -7,15 +7,15 @@ use super::*;
 #[test]
 fn a_fresh_read_replaces_the_kept_one() {
     let last = LastStatus::default();
-    last.keep(LastStatus::start(), &json!("a"));
-    last.keep(LastStatus::start(), &json!("b"));
+    last.keep(Instant::now(), &json!("a"));
+    last.keep(Instant::now(), &json!("b"));
     assert_eq!(last.recent(), Some(json!("b")));
 }
 
 #[test]
 fn a_slow_read_that_started_first_never_replaces_a_newer_one() {
     let last = LastStatus::default();
-    let slow = LastStatus::start();
+    let slow = Instant::now();
     let quick = slow + Duration::from_millis(5);
     last.keep(quick, &json!("newer"));
     last.keep(slow, &json!("older"));
@@ -31,7 +31,7 @@ fn an_answer_ten_seconds_old_is_read_again() {
         answer: json!(1),
     });
     assert_eq!(last.recent(), None);
-    assert_eq!(LastStatus::default().recent(), None);
+    assert_eq!(LastStatus::<serde_json::Value>::default().recent(), None);
 }
 
 #[test]

@@ -2,25 +2,20 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use prw_types::clock;
-use serde_json::Value;
 
 const FRESH: f64 = 10.0;
 
 #[derive(Default)]
-pub struct LastStatus(Mutex<Option<Kept>>);
+pub struct LastStatus<T>(Mutex<Option<Kept<T>>>);
 
-struct Kept {
+struct Kept<T> {
     started: Instant,
     landed: Instant,
-    answer: Value,
+    answer: T,
 }
 
-impl LastStatus {
-    pub fn start() -> Instant {
-        Instant::now()
-    }
-
-    pub fn keep(&self, started: Instant, answer: &Value) {
+impl<T: Clone> LastStatus<T> {
+    pub fn keep(&self, started: Instant, answer: &T) {
         let mut kept = self
             .0
             .lock()
@@ -34,7 +29,7 @@ impl LastStatus {
         }
     }
 
-    pub fn recent(&self) -> Option<Value> {
+    pub fn recent(&self) -> Option<T> {
         let kept = self
             .0
             .lock()

@@ -89,6 +89,64 @@ impl DeployChip {
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum BranchState {
+    #[default]
+    There,
+    Deleted,
+    Fork,
+    Used(Vec<PrNumber>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MergedCommit {
+    pub sha: CommitSha,
+    pub title: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LaterCommits {
+    pub commits: Vec<MergedCommit>,
+    pub more: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Author {
+    pub login: String,
+    pub name: String,
+    pub you: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Merger {
+    pub login: String,
+    pub you: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MergedFacts {
+    pub repo: String,
+    pub number: PrNumber,
+    pub title: String,
+    pub url: String,
+    pub branch: String,
+    pub branch_tip: Option<CommitSha>,
+    pub author: Author,
+    pub merged_by: Option<Merger>,
+    pub merged_at: i64,
+    pub state: BranchState,
+    pub later: LaterCommits,
+    pub deploys: Vec<DeployChip>,
+    pub hand: Option<HandSteps>,
+    pub refused: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MergedSource {
+    pub prs: Vec<MergedFacts>,
+    pub mine: Vec<MergedFacts>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MergedRow {

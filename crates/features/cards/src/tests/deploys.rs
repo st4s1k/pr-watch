@@ -70,13 +70,15 @@ fn compares(reads: &mut MockGitHost, behind: &'static [(&'static str, u32)]) {
 fn states(deploys: &Deploys, key: &str) -> Vec<(String, String)> {
     deploys
         .chips(key)
-        .as_array()
-        .unwrap()
         .iter()
         .map(|chip| {
             (
-                chip["name"].as_str().unwrap().to_string(),
-                chip["state"].as_str().unwrap().to_string(),
+                chip.name.clone(),
+                serde_json::to_value(chip.state)
+                    .unwrap()
+                    .as_str()
+                    .unwrap()
+                    .to_string(),
             )
         })
         .collect()
@@ -116,7 +118,7 @@ fn an_unread_file_or_unknown_revision_shows_unknown_with_why() {
         pairs(&[("dev", "unknown"), ("stage", "unknown"), ("prod", "yes")])
     );
     let chips = deploys.chips("shop#7");
-    let why = |at: usize| chips[at]["why"].as_str().unwrap().to_string();
+    let why = |at: usize| chips[at].why.clone();
     assert!(why(0).contains("shop/dev.yaml not read"), "{}", why(0));
     assert!(
         why(1).contains("v-gone not found in acme/shop"),
@@ -131,7 +133,7 @@ fn a_repo_without_environments_reads_nothing() {
     let reads = MockGitHost::new();
     let mut deploys = Deploys(Value::Null);
     deploys.refresh(&[shown(7, "m7")], &none, &reads, &branches);
-    assert_eq!(deploys.chips("shop#7"), serde_json::json!([]));
+    assert_eq!(deploys.chips("shop#7"), Vec::new());
 }
 
 #[test]
@@ -166,7 +168,7 @@ fn a_pr_gone_from_the_page_reads_nothing_and_drops_its_chips() {
     let silent_branches = MockGitHost::new();
     let silent_reads = MockGitHost::new();
     deploys.refresh(&[], &one, &silent_reads, &silent_branches);
-    assert_eq!(deploys.chips("shop#7"), serde_json::json!([]));
+    assert_eq!(deploys.chips("shop#7"), Vec::new());
 }
 
 #[test]

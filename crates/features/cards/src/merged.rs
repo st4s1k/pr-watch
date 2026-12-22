@@ -1,13 +1,15 @@
 use std::collections::HashMap;
 
-use serde_json::{json, Value};
+use prw_answers::merged::{
+    Author, BranchState, DeployChip, LaterCommits, MergedCommit, MergedFacts, MergedSource, Merger,
+};
 
 use crate::card::Card;
 
 pub struct Place {
     pub url: String,
     pub me: String,
-    pub deploys: Value,
+    pub deploys: Vec<DeployChip>,
 }
 
 fn open_on(cards: &[Card]) -> HashMap<(&str, &str), Vec<prw_types::PrNumber>> {
@@ -32,30 +34,57 @@ fn open_on(cards: &[Card]) -> HashMap<(&str, &str), Vec<prw_types::PrNumber>> {
 }
 
 impl Place {
-    fn row(&self, card: &Card, used: &[prw_types::PrNumber]) -> Value {
+    fn is_me(&self, login: &str) -> bool {
+        !login.is_empty() && login.eq_ignore_ascii_case(&self.me)
+    }
+
+    fn row(&self, card: &Card, used: &[prw_types::PrNumber]) -> MergedFacts {
         let pic = &card.pic;
         let state = if pic.branch_state.fork {
-            "fork"
+            BranchState::Fork
         } else if card.merge.branch.deleted || !pic.branch_state.branch_there {
-            "deleted"
+            BranchState::Deleted
         } else if used.is_empty() {
-            "there"
+            BranchState::There
         } else {
-            "used"
+            BranchState::Used(used.to_vec())
         };
-        json!({
-            "repo": card.repo, "number": card.number, "title": pic.title, "url": self.url, "branch": pic.branch,
-            "branchTip": pic.branch_state.branch_tip,
-            "author": pic.author, "authorName": card.author_name, "mergedAt": prw_types::clock::stamp(card.since),
-            "authorYou": !pic.author.is_empty() && pic.author.eq_ignore_ascii_case(&self.me),
-            "mergedBy": (!pic.merged_by.is_empty()).then_some(&pic.merged_by),
-            "byYou": !pic.merged_by.is_empty() && pic.merged_by.eq_ignore_ascii_case(&self.me),
-            "fork": pic.branch_state.fork, "branchThere": pic.branch_state.branch_there,
-            "newCommits": pic.branch_state.later.new_commits, "moreCommits": pic.branch_state.later.more_commits,
-            "branchState": state, "usedBy": used,
-            "hand": card.hand, "deploys": self.deploys,
-            "refused": (state != "deleted" && !card.merge.branch_refused.is_empty()).then_some(&card.merge.branch_refused),
-        })
+        let refused = (state != BranchState::Deleted && !card.merge.branch_refused.is_empty())
+            .then(|| card.merge.branch_refused.clone());
+        let later = &pic.branch_state.later;
+        MergedFacts {
+            repo: card.repo.clone(),
+            number: card.number,
+            title: pic.title.clone(),
+            url: self.url.clone(),
+            branch: pic.branch.clone(),
+            branch_tip: pic.branch_state.branch_tip.clone(),
+            author: Author {
+                login: pic.author.clone(),
+                name: card.author_name.clone(),
+                you: self.is_me(&pic.author),
+            },
+            merged_by: (!pic.merged_by.is_empty()).then(|| Merger {
+                login: pic.merged_by.clone(),
+                you: self.is_me(&pic.merged_by),
+            }),
+            merged_at: card.since,
+            state,
+            later: LaterCommits {
+                commits: later
+                    .new_commits
+                    .iter()
+                    .map(|commit| MergedCommit {
+                        sha: commit.sha.clone(),
+                        title: commit.title.clone(),
+                    })
+                    .collect(),
+                more: later.more_commits,
+            },
+            deploys: self.deploys.clone(),
+            hand: card.hand.clone(),
+            refused,
+        }
     }
 }
 
@@ -74,11 +103,16 @@ pub(crate) fn shown(cards: &[Card], now: i64, keep: i64) -> Vec<&Card> {
     merged
 }
 
-pub fn list(cards: &[Card], now: i64, keep: i64, place: impl Fn(&Card) -> Option<Place>) -> Value {
+pub fn list(
+    cards: &[Card],
+    now: i64,
+    keep: i64,
+    place: impl Fn(&Card) -> Option<Place>,
+) -> MergedSource {
     let used = open_on(cards);
     let merged = shown(cards, now, keep);
     let (mine, others): (Vec<&Card>, Vec<&Card>) = merged.into_iter().partition(|c| c.pic.mine);
-    let shown = |list: Vec<&Card>| -> Vec<Value> {
+    let shown = |list: Vec<&Card>| -> Vec<MergedFacts> {
         list.iter()
             .filter_map(|card| {
                 let on = used.get(&(card.repo.as_str(), card.pic.branch.as_str()));
@@ -86,7 +120,10 @@ pub fn list(cards: &[Card], now: i64, keep: i64, place: impl Fn(&Card) -> Option
             })
             .collect()
     };
-    json!({"prs": shown(others), "mine": shown(mine)})
+    MergedSource {
+        prs: shown(others),
+        mine: shown(mine),
+    }
 }
 
 #[cfg(test)]

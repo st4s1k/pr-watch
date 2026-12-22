@@ -1,20 +1,20 @@
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
-use serde_json::Value;
+use prw_cards::PageState;
 
 #[derive(Default)]
 pub(crate) struct Flight {
-    landed: Mutex<Option<Result<Arc<Value>, ()>>>,
+    landed: Mutex<Option<Result<Arc<PageState>, ()>>>,
     ready: Condvar,
 }
 
 impl Flight {
-    pub(crate) fn land(&self, value: Option<Arc<Value>>) {
+    pub(crate) fn land(&self, value: Option<Arc<PageState>>) {
         *self.landed.lock().unwrap_or_else(PoisonError::into_inner) = Some(value.ok_or(()));
         self.ready.notify_all();
     }
 
-    pub(crate) fn wait(&self) -> Option<Arc<Value>> {
+    pub(crate) fn wait(&self) -> Option<Arc<PageState>> {
         let landed = self.landed.lock().unwrap_or_else(PoisonError::into_inner);
         let landed = self
             .ready

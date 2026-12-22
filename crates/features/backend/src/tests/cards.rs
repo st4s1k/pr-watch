@@ -467,7 +467,8 @@ fn reading_state_parts_for_ten_prs_takes_at_most_one_read_lock() {
     let before = conn.read_locks();
     let answer =
         CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
-            .unwrap();
+            .unwrap()
+            .rest;
     let locks = conn.read_locks() - before;
 
     assert_eq!(
@@ -515,10 +516,12 @@ fn two_state_reads_without_a_write_call_card_all_in_once() {
     let before = prw_cards::Card::all_in_calls();
     let first =
         CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
-            .unwrap();
+            .unwrap()
+            .rest;
     let second =
         CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
-            .unwrap();
+            .unwrap()
+            .rest;
     let calls = prw_cards::Card::all_in_calls() - before;
 
     assert_eq!(calls, 1, "expected 1 Card::all_in call, got {calls}");
@@ -566,14 +569,16 @@ fn store_write_between_reads_rebuilds_state_for_same_and_other_connection() {
     let before = prw_cards::Card::all_in_calls();
     let first =
         CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
-            .unwrap();
+            .unwrap()
+            .rest;
     assert_eq!(first["myPrs"].as_array().map(Vec::len), Some(1));
     assert_eq!(prw_cards::Card::all_in_calls() - before, 1);
 
     seed(&mut conn, 2);
     let second =
         CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
-            .unwrap();
+            .unwrap()
+            .rest;
     assert_eq!(second["myPrs"].as_array().map(Vec::len), Some(2));
     assert_eq!(prw_cards::Card::all_in_calls() - before, 2);
 
@@ -581,7 +586,8 @@ fn store_write_between_reads_rebuilds_state_for_same_and_other_connection() {
     seed(&mut other, 3);
     let third =
         CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
-            .unwrap();
+            .unwrap()
+            .rest;
     assert_eq!(third["myPrs"].as_array().map(Vec::len), Some(3));
     assert_eq!(prw_cards::Card::all_in_calls() - before, 3);
 
@@ -605,6 +611,7 @@ fn only_the_status_answer_adds_the_sessions_badge_the_notices_and_the_look() {
     let parts = FakeParts::new();
 
     let (_, page) = CardRoutes::read_state(&state_dir, &registry, &parts, None).unwrap();
+    let page = page.rest;
     Loads::reset();
     let status = CardRoutes::status_typed(&state_dir, &registry, &parts, None).unwrap();
     let errors_read = Loads::count(Load::Errors);

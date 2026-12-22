@@ -74,7 +74,7 @@ pub struct Card {
     pub fix_fault: Option<String>,
     pub ended_fixes: Vec<EndedFix>,
     pub stopped_left: Option<Pr>,
-    pub hand: Value,
+    pub hand: Option<prw_answers::handsteps::HandSteps>,
     pub missing: Vec<Missing>,
 }
 
@@ -321,7 +321,7 @@ impl Card {
                 None
             };
             cards.push(Card {
-                hand: Value::Null,
+                hand: None,
                 missing: Vec::new(),
                 stopped_left,
                 questions: Self::blocking_questions(conn, pic.ticket.as_ref()),

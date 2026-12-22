@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use prw_answers::merged::DeployChip;
 use prw_core::environment::Environment;
 use prw_core::githost::GitHost;
 use prw_core::HostError;
@@ -71,15 +72,13 @@ impl Deploys {
         Memory::on(conn).set(KEY, &text, now)
     }
 
-    pub fn chips(&self, key: &str) -> Value {
-        let chips = self.0["prs"][key].as_array().into_iter().flatten();
-        Value::Array(
-            chips
-                .map(|chip| {
-                    json!({"name": chip["name"], "state": chip["state"], "why": chip["why"]})
-                })
-                .collect(),
-        )
+    pub fn chips(&self, key: &str) -> Vec<DeployChip> {
+        self.0["prs"][key]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|chip| serde_json::from_value(chip.clone()).ok())
+            .collect()
     }
 
     pub fn refresh(

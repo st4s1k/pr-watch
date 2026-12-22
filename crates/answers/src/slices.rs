@@ -1,8 +1,10 @@
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::errors::Summary;
 use crate::look::Look;
+use crate::merged::MergedSource;
 use crate::myprs::MyPrs;
 use crate::panel::PanelAnswer;
 use crate::queue::QueueAnswer;
@@ -58,7 +60,7 @@ pub struct Slices {
     pub panel: Option<PanelAnswer>,
     pub errors: Option<ErrorsSlice>,
     pub ui: Option<Look>,
-    pub merged_source: Option<Value>,
+    pub merged_source: Option<Arc<MergedSource>>,
     pub mine_keys: Option<Vec<String>>,
     pub update_line: Option<UpdateLine>,
 }

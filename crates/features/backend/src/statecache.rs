@@ -3,10 +3,10 @@ use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
+use prw_cards::PageState;
 use prw_settings::file::ConfigFile;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
-use serde_json::Value;
 
 use crate::dataversion::DataVersion;
 use crate::flight::Flight;
@@ -20,12 +20,12 @@ struct StateMark {
 struct CachedEntry {
     watcher: DataVersion,
     mark: Option<StateMark>,
-    value: Option<Arc<Value>>,
+    value: Option<Arc<PageState>>,
     building: Option<(StateMark, Arc<Flight>)>,
 }
 
 enum Asked {
-    Kept(Arc<Value>),
+    Kept(Arc<PageState>),
     Wait(Arc<Flight>),
     Build(StateMark, Arc<Flight>),
 }
@@ -79,7 +79,7 @@ impl StateCache {
         Some(Asked::Build(mark, flight))
     }
 
-    fn land(path: &PathBuf, mark: StateMark, flight: &Arc<Flight>, value: Option<Arc<Value>>) {
+    fn land(path: &PathBuf, mark: StateMark, flight: &Arc<Flight>, value: Option<Arc<PageState>>) {
         {
             let mut table = Self::table()
                 .lock()
@@ -107,8 +107,8 @@ impl StateCache {
     pub fn get_or_build<E>(
         state_dir: &StateDir,
         conn: &Db,
-        build: impl FnOnce() -> Result<Value, E>,
-    ) -> Result<Value, E> {
+        build: impl FnOnce() -> Result<PageState, E>,
+    ) -> Result<PageState, E> {
         let Some(path) = Self::db_path(conn) else {
             return build();
         };

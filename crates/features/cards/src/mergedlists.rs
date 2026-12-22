@@ -1,38 +1,25 @@
-use prw_answers::merged::{Bulk, MergedAnswer, MergedList, Sure};
+use prw_answers::merged::{
+    BranchState, Bulk, MergedAnswer, MergedFacts, MergedList, MergedSource, Sure,
+};
 use prw_types::clock;
-use serde_json::Value;
 
 use crate::mergedrow::MergedRow;
-
-fn kept_because(state: &str) -> Option<&'static str> {
-    match state {
-        "used" => Some("an open PR is on it"),
-        "fork" => Some("it lives in a fork"),
-        _ => None,
-    }
-}
 
 pub struct MergedLists;
 
 impl MergedLists {
-    pub fn window_typed(answer: &Value, repo: Option<&str>, now: i64) -> MergedAnswer {
-        Self::of_typed(&answer["merged"], repo, now)
-    }
-
-    pub fn of_typed(merged: &Value, repo: Option<&str>, now: i64) -> MergedAnswer {
-        let of = |name: &str| {
-            let rows: Vec<MergedRow> = merged[name]
-                .as_array()
-                .into_iter()
-                .flatten()
+    pub fn of_typed(merged: &MergedSource, repo: Option<&str>, now: i64) -> MergedAnswer {
+        let of = |facts: &[MergedFacts]| {
+            let rows: Vec<MergedRow> = facts
+                .iter()
                 .map(MergedRow)
                 .filter(|row| repo.is_none_or(|repo| row.repo() == repo))
                 .collect();
             Self::list_typed(&rows, now)
         };
         MergedAnswer {
-            prs: of("prs"),
-            mine: of("mine"),
+            prs: of(&merged.prs),
+            mine: of(&merged.mine),
         }
     }
 
@@ -87,8 +74,9 @@ impl MergedLists {
         let (mut deletes, mut kept) = (Vec::<&MergedRow>::new(), Vec::<(&MergedRow, &str)>::new());
         for row in rows {
             let key = row.branch_key();
-            let why = kept_because(row.state());
-            if seen.contains(&key) || (row.state() != "there" && why.is_none()) {
+            let why = row.kept_because();
+            let deletable = *row.state() == BranchState::There;
+            if seen.contains(&key) || (!deletable && why.is_none()) {
                 continue;
             }
             seen.push(key);

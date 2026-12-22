@@ -1,5 +1,5 @@
+use prw_answers::handsteps::{HandStep, HandSteps as Shown};
 use prw_pr::picture::Picture;
-use serde_json::{json, Value};
 
 const NONE: [&str; 5] = ["none", "n/a", "nothing", "no", "-"];
 
@@ -126,32 +126,40 @@ impl HandSteps {
             .retain(|step| !done.iter().any(|part| same(step, part)));
     }
 
-    pub fn json(&self, ticked: &[String], merged: bool) -> Value {
+    pub fn shown(&self, ticked: &[String], merged: bool) -> Option<Shown> {
         if self.steps.is_empty() {
-            return Value::Null;
+            return None;
         }
-        let rows: Vec<Value> = self
+        let steps: Vec<HandStep> = self
             .steps
             .iter()
-            .map(|text| json!({"text": text, "ticked": merged && ticked.contains(text)}))
+            .map(|text| HandStep {
+                text: text.clone(),
+                ticked: merged && ticked.contains(text),
+            })
             .collect();
-        let left = rows.iter().filter(|row| row["ticked"] == false).count();
-        let steps = |count: usize| format!("{count} step{}", if count == 1 { "" } else { "s" });
+        let left = steps.iter().filter(|step| !step.ticked).count();
+        let count = |count: usize| format!("{count} step{}", if count == 1 { "" } else { "s" });
         let word = match (merged, left) {
-            (false, _) => format!("After the merge \u{b7} {}", steps(rows.len())),
+            (false, _) => format!("After the merge \u{b7} {}", count(steps.len())),
             (true, 0) => "Checked by hand".to_string(),
-            (true, left) => format!("Left for you \u{b7} {}", steps(left)),
+            (true, left) => format!("Left for you \u{b7} {}", count(left)),
         };
-        json!({"word": word, "done": merged && left == 0, "tickable": merged, "steps": rows})
+        Some(Shown {
+            word,
+            done: merged && left == 0,
+            tickable: merged,
+            steps,
+        })
     }
 
-    pub fn of(pic: &Picture, done: &[String], ticked: &[String]) -> Value {
+    pub fn of(pic: &Picture, done: &[String], ticked: &[String]) -> Option<Shown> {
         if !pic.mine {
-            return Value::Null;
+            return None;
         }
         let mut steps = Self::read(&pic.description);
         steps.without(done);
-        steps.json(ticked, pic.merged)
+        steps.shown(ticked, pic.merged)
     }
 }
 

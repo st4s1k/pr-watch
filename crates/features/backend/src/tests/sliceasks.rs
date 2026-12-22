@@ -2,6 +2,7 @@ use std::fs;
 use std::sync::Arc;
 
 use prw_answers::look::Look;
+use prw_answers::merged::{MergedFacts, MergedSource};
 use prw_answers::myprs::MyPrs;
 use prw_answers::panel::PanelAnswer;
 use prw_answers::queue::QueueAnswer;
@@ -171,6 +172,26 @@ async fn the_merged_lists_from_the_slice_equal_the_merged_lists_from_the_databas
         let all = CardRoutes::merged_typed(&sd, &rt.registry, &*asked, None, None).unwrap();
         assert_eq!(all.mine.map(|list| list.rows.len()), Some(1));
         assert_eq!(all.prs.map(|list| list.rows.len()), Some(1));
+    })
+    .await
+    .unwrap();
+    world.end(runtime).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_asks_for_the_merged_lists_share_the_one_list_of_the_slice() {
+    let world = World::build("merged-shared");
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = world.runtime(&parts).await;
+    let (rt, here) = (Arc::clone(&runtime), world.clone());
+    tokio::task::spawn_blocking(move || {
+        clock::fix(NOW);
+        here.seed();
+        rt.slices.store(Arc::new(Sent::read(&rt).unwrap()));
+        let first = rt.slices.load().merged_source.clone().unwrap();
+        let second = rt.slices.load().merged_source.clone().unwrap();
+        assert!(Arc::ptr_eq(&first, &second));
     })
     .await
     .unwrap();
@@ -353,7 +374,13 @@ fn a_page() -> Slices {
         panel: Some(PanelAnswer::default()),
         errors: Some(ErrorsSlice::default()),
         ui: Some(Look::default()),
-        merged_source: Some(json!([{"title": "Paint the harbor wall"}])),
+        merged_source: Some(Arc::new(MergedSource {
+            prs: vec![MergedFacts {
+                title: "Paint the harbor wall".into(),
+                ..MergedFacts::default()
+            }],
+            ..MergedSource::default()
+        })),
         mine_keys: Some(vec!["harbor#1".into()]),
         update_line: Some(UpdateLine {
             words: "v1.1.0 available".into(),
@@ -378,10 +405,7 @@ fn review_bands(slices: &Slices) -> *const ReviewBand {
 }
 
 fn merged_title(slices: &Slices) -> *const u8 {
-    slices.merged_source.as_ref().unwrap()[0]["title"]
-        .as_str()
-        .unwrap()
-        .as_ptr()
+    slices.merged_source.as_ref().unwrap().prs[0].title.as_ptr()
 }
 
 #[test]

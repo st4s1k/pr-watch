@@ -8686,9 +8686,13 @@ mod debate_unread {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
+    use common::fixworld::my_card;
     use common::ghworld::{answer, node, world_for};
     use common::gitworld::{kept, remote, BRANCH, TITLE};
     use common::{tag_env, wait, World};
+    use prw_cards::minefold::MineFold;
+    use prw_cards::mineopens::opened;
+    use prw_types::clock;
     use serde_json::{json, Value};
     use testkit::Run;
 
@@ -8788,6 +8792,38 @@ mod debate_unread {
             .to_string()
     }
 
+    fn pass_without_a_verdict(w: &World, head: &str) {
+        ok(prw(w, T2, &["check", "--once"]));
+        assert!(
+            wait(|| w.state_of(review_id()) == "working"),
+            "the review was started for it: {}",
+            w.state_of(review_id())
+        );
+        let start = ok(session(w, &["review", "self-start", "orders", "167"]));
+        let file = file_of(&start);
+        let found: Value = json!([{"file": "b.txt", "line": 1, "title": "The cap is 1200 months", "problem": "Same.",
+        "fix": "", "severity": "critical", "earlier": F1}]);
+        let text = json!({"head": head, "summary": "no word", "findings": found, "fixed": []});
+        std::fs::write(&file, text.to_string()).unwrap();
+        ok(session(
+            w,
+            &["review", "self-end", "orders", "167", "--file", &file],
+        ));
+        session_ends(w);
+    }
+
+    fn opened_thread(w: &World, now: &str) -> Value {
+        let card = my_card(w, now);
+        let now = clock::parse(now).unwrap();
+        let fold = opened(MineFold::json(&card, now), &card, &json!({}), now);
+        let rows = fold["rows"].as_array().unwrap();
+        let row = rows
+            .iter()
+            .find(|row| row["id"] == F1)
+            .unwrap_or_else(|| panic!("no row of the finding: {fold}"));
+        row["opens"]["thread"].clone()
+    }
+
     #[test]
     fn the_answer_of_your_session_wakes_the_review_and_the_fix_session_is_not_told_the_finding_again(
     ) {
@@ -8864,29 +8900,38 @@ mod debate_unread {
             T1,
             &["settled", "orders", "167", F1, "no-change", ANSWER],
         ));
-        ok(prw(&w, T2, &["check", "--once"]));
-        assert!(
-            wait(|| w.state_of(review_id()) == "working"),
-            "the review was started for it: {}",
-            w.state_of(review_id())
-        );
-        let start = ok(session(&w, &["review", "self-start", "orders", "167"]));
-        let file = file_of(&start);
-        let found: Value = json!([{"file": "b.txt", "line": 1, "title": "The cap is 1200 months", "problem": "Same.",
-        "fix": "", "severity": "critical", "earlier": F1}]);
-        let text = json!({"head": head, "summary": "no word", "findings": found, "fixed": []});
-        std::fs::write(&file, text.to_string()).unwrap();
-        ok(session(
-            &w,
-            &["review", "self-end", "orders", "167", "--file", &file],
-        ));
-        session_ends(&w);
+        pass_without_a_verdict(&w, &head);
         for now in [T3, T4, T5] {
             ok(prw(&w, now, &["check", "--once"]));
         }
         assert_eq!(item(&w, F1), "debating", "nobody settled it");
         assert!(w.sessions().is_empty(), "no pass again: {:?}", w.sessions());
         assert_ne!(state(&w), "merging");
+    }
+
+    #[test]
+    fn an_opened_finding_shows_your_sessions_answer_and_since_when_it_waits_until_the_pass_ends() {
+        let (w, head) = found_one();
+        ok(prw(
+            &w,
+            T1,
+            &["settled", "orders", "167", F1, "no-change", ANSWER],
+        ));
+        let time = clock::when(clock::parse(T1).unwrap(), clock::parse(T2).unwrap());
+        let thread = opened_thread(&w, T2);
+        let newest = &thread["newest"][0];
+        assert_eq!(newest["parts"][0]["pieces"][0]["text"], ANSWER, "{thread}");
+        assert_eq!(newest["who"], "your session", "{thread}");
+        assert_eq!(newest["at"], time, "{thread}");
+        assert_eq!(thread["wait"], json!({"since": time, "why": ""}));
+
+        pass_without_a_verdict(&w, &head);
+        assert_eq!(item(&w, F1), "debating");
+        let thread = opened_thread(&w, T3);
+        let newest = &thread["newest"][0];
+        assert_eq!(newest["parts"][0]["pieces"][0]["text"], ANSWER, "{thread}");
+        assert_eq!(newest["at"], "", "{thread}");
+        assert_eq!(thread["wait"], Value::Null, "{thread}");
     }
 }
 

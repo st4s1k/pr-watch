@@ -144,6 +144,7 @@
  "myPrs[].thread.tell",
  "myPrs[].thread.threads",
  "myPrs[].thread.told",
+ "myPrs[].thread.waiting",
  "myPrs[].thread.tell?.state",
  "myPrs[].thread.tell?.name",
  "myPrs[].thread.tell?.session",

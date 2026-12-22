@@ -160,9 +160,9 @@ impl<'a> Look<'a> {
         picture.findings = picture
             .findings
             .max(u32::try_from(ItemRow::open_findings(self, key)?.len()).unwrap_or(u32::MAX));
-        let debating = Debate::of(key).debating(self)?;
+        let debating = Debate::of(key).debating(self.conn)?;
         picture.debating = u32::try_from(debating.len()).unwrap_or(u32::MAX);
-        picture.talk.debate_unread = debating.iter().any(|(_, unread)| *unread);
+        picture.talk.debate_unread = debating.iter().any(|one| one.unread_since.is_some());
         picture.private_head = PrivateHead::get(self.conn, key)?.and_then(|sha| sha.parse().ok());
         picture.read_app_draft(self.conn);
         let settings = &self.settings;

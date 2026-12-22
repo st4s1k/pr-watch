@@ -5,14 +5,18 @@ use prw_types::clock;
 use prw_types::failure::Failure;
 
 use crate::engine::Ctx;
-use crate::item::ItemEvent;
-use crate::items::{ItemRow, PrItem};
-use crate::look::Reads;
+use crate::item::{Item, ItemEvent};
+use crate::items::PrItem;
 
 pub const ROUNDS: u32 = 3;
 const ROUNDS_KEPT: &str = "rounds";
 
 pub const UNREAD: &str = "answer-unread";
+
+pub struct Debated {
+    pub id: String,
+    pub unread_since: Option<String>,
+}
 
 pub struct Debate<'a> {
     pr: &'a str,
@@ -98,15 +102,15 @@ impl<'a> Debate<'a> {
         keep::Keep::on(conn).note_del_under(UNREAD, &prefix)
     }
 
-    pub fn debating(&self, at: &impl Reads) -> Result<Vec<(String, bool)>, Failure> {
+    pub fn debating(&self, conn: &Db) -> Result<Vec<Debated>, Failure> {
         let pr = self.pr;
         let mut found = Vec::new();
-        for row in ItemRow::list(at, pr)? {
-            if row.kind == "finding" && row.state == "debating" {
-                let unread = keep::Keep::on(at.db())
-                    .note_get(UNREAD, &format!("{pr}/{}", row.item))?
-                    .is_some();
-                found.push((row.item, unread));
+        for (id, kind) in keep::Keep::on(conn).items_of(pr)? {
+            if kind == "finding"
+                && PrItem::of(pr, &id).machine(conn)?.state() == Some(Item::Debating)
+            {
+                let unread_since = keep::Keep::on(conn).note_get(UNREAD, &format!("{pr}/{id}"))?;
+                found.push(Debated { id, unread_since });
             }
         }
         Ok(found)

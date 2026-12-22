@@ -1,6 +1,7 @@
 use super::*;
 use crate::world::{World, KEY, NOW};
 use prw_core::table::Who;
+use prw_pr::debate::{Debate, ROUNDS};
 use prw_pr::item::ItemEvent;
 use prw_store::store;
 use prw_types::clock;
@@ -25,11 +26,11 @@ fn with_findings(name: &str, ids: &[&str]) -> World {
     world
 }
 
-fn told_in(world: &World, ids: &[&str]) -> Value {
+fn thread_in(world: &World, ids: &[&str], state: &str) -> Result<Value, Error> {
     let (repo, number) = KEY.split_once('#').unwrap();
     let findings: Vec<Value> = ids
         .iter()
-        .map(|id| json!({"id": id, "state": "open"}))
+        .map(|id| json!({"id": id, "state": state}))
         .collect();
     let mut status = json!({"myPrs": [{"repo": repo, "number": number.parse::<u64>().unwrap(),
         "review": {"findings": findings}}]});
@@ -40,9 +41,12 @@ fn told_in(world: &World, ids: &[&str]) -> Value {
         None,
         NOW + 60,
         &mut status,
-    )
-    .unwrap();
-    status["myPrs"][0]["thread"]["told"].clone()
+    )?;
+    Ok(status["myPrs"][0]["thread"].clone())
+}
+
+fn told_in(world: &World, ids: &[&str]) -> Value {
+    thread_in(world, ids, "open").unwrap()["told"].clone()
 }
 
 #[test]
@@ -246,4 +250,62 @@ fn rebase_leftovers_at_the_own_head_are_offered_unless_staged_or_live_session() 
     assert!(live_thread["tell"].is_null());
 
     let _ = std::fs::remove_dir_all(&root);
+}
+
+const TEN: &str = "2026-12-09T10:00:00Z";
+
+fn answer(world: &mut World, why: &str) {
+    let (state, job) = (world.item_state("f1"), world.job());
+    let mut ctx = world.ctx(clock::parse(TEN).unwrap());
+    let to_you = Debate::of(KEY)
+        .answered(&mut ctx, "f1", &state, Who::Session(&job), &job)
+        .unwrap();
+    if to_you.is_none() {
+        PrItem::of(KEY, "f1").set_said(ctx.conn, why).unwrap();
+    }
+}
+
+#[test]
+fn an_answered_finding_shows_the_answer_and_waits_until_the_review_read_it() {
+    let mut world = with_findings("thread-answered", &["f1"]);
+    answer(&mut world, "the head has it");
+
+    let thread = thread_in(&world, &["f1"], "debating").unwrap();
+    let words = json!([{"kind": "text", "text": "the head has it"}]);
+    assert_eq!(
+        thread["threads"]["f1"],
+        json!([{"who": HOLDER, "at": TEN, "parts": words}])
+    );
+    assert_eq!(thread["waiting"], json!({"f1": {"since": TEN}}));
+
+    Debate::of(KEY).read(&mut world.conn, "f1").unwrap();
+    let thread = thread_in(&world, &["f1"], "debating").unwrap();
+    assert_eq!(
+        thread["threads"]["f1"],
+        json!([{"who": HOLDER, "at": null, "parts": words}])
+    );
+    assert_eq!(thread["waiting"], json!({}));
+}
+
+#[test]
+fn a_finding_gone_to_you_waits_for_nobodys_answer() {
+    let mut world = with_findings("thread-gone-to-you", &["f1"]);
+    for _ in 0..=ROUNDS {
+        answer(&mut world, "still no");
+    }
+    assert_eq!(world.item_state("f1"), "your_call");
+    let thread = thread_in(&world, &["f1"], "debating").unwrap();
+    assert_eq!(thread["waiting"], json!({}));
+    assert_eq!(thread["threads"], json!({}));
+}
+
+#[test]
+fn a_failed_read_of_the_answers_is_an_error_and_not_nothing_waits() {
+    let mut world = with_findings("thread-unread-answers", &["f1"]);
+    answer(&mut world, "the head has it");
+    world
+        .conn
+        .write(|tx| tx.exec("UPDATE items SET item = x'ff'", []))
+        .unwrap();
+    assert!(thread_in(&world, &["f1"], "debating").is_err());
 }

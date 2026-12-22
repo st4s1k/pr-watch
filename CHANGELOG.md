@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A finding your session answered shows that answer, and since when it waits for the review
+
+- **Fixed** When your session answers a finding with "no change", the opened finding on My PRs now shows the answer. Until the review has read it, the finding also says "waiting for the review's answer since" and the time. Before, it looked like an open finding that nobody had answered.
+
 ### A solved conflict whose push did not get through goes out at the next check
 
 - **Fixed** When a conflict with main was solved but GitHub could not be reached for the push, PR Watch now pushes it at the next check. Before, it waited until the conflict session closed, about half an hour, and some conflicts then had to be solved again.

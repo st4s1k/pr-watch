@@ -1,5 +1,6 @@
 use prw_core::log::OrLog;
 use prw_core::session::Kind;
+use prw_pr::debate::{Debate, Debated};
 use prw_pr::engine::Ctx;
 use prw_pr::items::{mark_of, ItemRow, DETAIL};
 use prw_pr::lane::{CtxLane, DirectCtx};
@@ -80,7 +81,7 @@ impl Found {
     }
 
     pub fn debating_lines(ctx: &Ctx, key: &str) -> Result<String, Failure> {
-        let rows = prw_pr::debate::Debate::of(key).debating(ctx)?;
+        let rows = Debate::of(key).debating(ctx.conn)?;
         if rows.is_empty() {
             return Ok(String::new());
         }
@@ -89,7 +90,7 @@ impl Found {
         let mut text = String::from(
         "debating: your session answered these findings. Check each answer as you checked the code, then give your verdict on each:\n",
     );
-        for (id, _) in rows {
+        for Debated { id, .. } in rows {
             let found = Self::detail(ctx, key, &id)?;
             let said = keep::Keep::on(ctx.conn)
                 .note_get("said", &format!("{key}/{id}"))?

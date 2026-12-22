@@ -4,6 +4,7 @@ use std::path::Path;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::session::Kind;
+use prw_pr::debate::{Debate, Debated};
 use prw_pr::engine::Beats;
 use prw_pr::items::PrItem;
 use prw_pr::pr::Pr;
@@ -219,24 +220,40 @@ impl Lines {
         checkouts.leftovers(&pr_key, head.parse().ok().as_ref(), scope)
     }
 
-    fn check_words(conn: &Db, key: &str, who: &str) -> Value {
-        let words: BTreeMap<String, Value> = keep::Keep::on(conn)
-            .items_of(key)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|(_, kind)| kind == "check")
-            .filter_map(|(id, _)| {
-                let note = format!("{key}/{id}");
-                let text = keep::Keep::on(conn)
-                    .note_get("said", &note)
-                    .ok()
-                    .flatten()?;
-                let at = keep::Keep::on(conn).note_get(SAID_AT, &note).ok().flatten();
+    fn answers(
+        conn: &Db,
+        key: &str,
+        who: &str,
+        debating: &[Debated],
+    ) -> Result<BTreeMap<String, Value>, Error> {
+        let notes = keep::Keep::on(conn);
+        let mut answers = BTreeMap::new();
+        for (id, kind) in notes.items_of(key)? {
+            let at = if kind == "check" {
+                notes.note_get(SAID_AT, &format!("{key}/{id}"))?
+            } else if let Some(debated) = debating.iter().find(|one| one.id == id) {
+                debated.unread_since.clone()
+            } else {
+                continue;
+            };
+            if let Some(text) = PrItem::of(key, &id).said(conn)? {
                 let said = json!({"who": who, "at": at, "parts": [{"kind": "text", "text": text}]});
-                Some((id, json!([said])))
+                answers.insert(id, json!([said]));
+            }
+        }
+        Ok(answers)
+    }
+
+    fn waiting(debating: &[Debated]) -> BTreeMap<&str, Value> {
+        debating
+            .iter()
+            .filter_map(|one| {
+                Some((
+                    one.id.as_str(),
+                    json!({"since": one.unread_since.as_ref()?}),
+                ))
             })
-            .collect();
-        json!(words)
+            .collect()
     }
 
     fn thread(
@@ -320,20 +337,23 @@ impl Lines {
         let who = session
             .as_ref()
             .map_or("your session", |one| one.id.as_str());
-        let threads = Self::check_words(conn, &key, who);
-        if told.is_none() && work.is_empty() && leftovers.is_empty() {
-            return Ok(
-                json!({"owners": owners, "tell": null, "threads": threads, "told": told_at}),
-            );
-        }
-        let tell = json!({
-            "state": state, "name": session.as_ref().map(|one| &one.id), "session": session.as_ref().map(|one| &one.id),
-            "ours": session.as_ref().is_some_and(|one| one.kind == Kind::Fix), "ticket": card["ticket"], "number": card["number"],
-            "branch": card["branch"], "ids": heard,
-            "told": said.filter(|said| !said["at"].is_null()), "also": [], "waits": false,
-            "holds": beside, "leftovers": leftovers,
-        });
-        Ok(json!({"owners": owners, "tell": tell, "threads": threads, "told": told_at}))
+        let debating = Debate::of(&key).debating(conn)?;
+        let threads = Self::answers(conn, &key, who, &debating)?;
+        let waiting = Self::waiting(&debating);
+        let tell = if told.is_none() && work.is_empty() && leftovers.is_empty() {
+            Value::Null
+        } else {
+            json!({
+                "state": state, "name": session.as_ref().map(|one| &one.id), "session": session.as_ref().map(|one| &one.id),
+                "ours": session.as_ref().is_some_and(|one| one.kind == Kind::Fix), "ticket": card["ticket"], "number": card["number"],
+                "branch": card["branch"], "ids": heard,
+                "told": said.filter(|said| !said["at"].is_null()), "also": [], "waits": false,
+                "holds": beside, "leftovers": leftovers,
+            })
+        };
+        Ok(json!({
+            "owners": owners, "tell": tell, "threads": threads, "told": told_at, "waiting": waiting,
+        }))
     }
 
     pub fn on_cards(

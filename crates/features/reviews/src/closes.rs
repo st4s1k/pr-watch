@@ -269,7 +269,7 @@ impl<'a> Close<'a> {
             Ok::<_, Failure>(
                 !ctx.picture(key)?.mine
                     || !ItemRow::open_findings(ctx, key)?.is_empty()
-                    || !Debate::of(key).debating(ctx)?.is_empty(),
+                    || !Debate::of(key).debating(ctx.conn)?.is_empty(),
             )
         })??;
         if open_work {

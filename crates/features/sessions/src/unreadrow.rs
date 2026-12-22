@@ -7,6 +7,7 @@ use prw_core::session::Kind;
 use prw_store::store::{Row, SqlError, SqlResult};
 use prw_usage::Pass;
 
+use crate::record::Record;
 use crate::sessionkey::SessionKey;
 use crate::Error;
 
@@ -48,6 +49,18 @@ impl UnreadRow {
         if first {
             log::action(&line);
         }
+    }
+
+    pub(crate) fn apart(rows: Vec<Result<Record, UnreadRow>>) -> (Vec<Record>, Vec<UnreadRow>) {
+        let mut read = Vec::new();
+        let mut unread = Vec::new();
+        for row in rows {
+            match row {
+                Ok(session) => read.push(session),
+                Err(row) => unread.push(row),
+            }
+        }
+        (read, unread)
     }
 
     fn pass(row: &Row) -> SqlResult<Pass> {

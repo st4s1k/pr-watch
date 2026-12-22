@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::collections::BTreeSet;
 
 use prw_core::cli::provider::Provider;
 use prw_core::log::{self, OrLog};
@@ -8,7 +8,7 @@ use prw_core::sessions::Sessions;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, uncounted};
 
-use super::{Act, Pulse, Step, Told, EVERY, LAST_RUN, SKILL_TRY};
+use super::{Act, LastLook, Look, Pulse, Step, Told, SKILL_TRY};
 use crate::end::End;
 use crate::judge::Judge;
 use crate::lane::Lane;
@@ -20,6 +20,8 @@ use crate::skillcheck;
 use crate::Error;
 use prw_core::session::Kind;
 
+static LAST_LOOK: LastLook = LastLook::never();
+
 pub struct Reach<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
@@ -30,27 +32,27 @@ pub struct Reach<'a> {
 
 impl Reach<'_> {
     pub fn run(&self, lane: &impl Lane) -> bool {
-        self.run_at(lane, &LAST_RUN, clock::now())
+        self.run_at(lane, &LAST_LOOK, clock::now())
     }
 
-    pub fn run_at(&self, lane: &impl Lane, last_run: &AtomicI64, now: i64) -> bool {
-        let last = last_run.load(Ordering::Relaxed);
-        if last != i64::MIN && now.saturating_sub(last) < EVERY {
+    pub fn run_at(&self, lane: &impl Lane, last_look: &LastLook, now: i64) -> bool {
+        if !last_look.begin(now) {
             return false;
         }
-        last_run.store(now, Ordering::Relaxed);
         uncounted::tick();
         let looked = {
             let _span = tracing::info_span!(target: "spans", "tick.look").entered();
             lane.read(|db| Pulse::look_on(db, self.state_dir, now))
         };
-        let acts = match looked {
-            Ok(acts) => acts,
+        let Look { acts, unread } = match looked.flatten() {
+            Ok(look) => look,
             Err(why) => {
-                log::action(&format!("the sessions could not be looked at: {why}"));
+                let line = format!("the sessions could not be looked at: {why}");
+                last_look.say_unread(BTreeSet::from([line]));
                 return true;
             }
         };
+        last_look.say_unread(unread.iter().map(ToString::to_string).collect());
         let _span = tracing::info_span!(target: "spans", "tick.acts").entered();
         let (notes, calls): (Vec<Act>, Vec<Act>) = acts.into_iter().partition(Pulse::is_db_only);
         if !notes.is_empty() {

@@ -113,7 +113,7 @@ fn a_fix_session_hears_the_ids_it_owes_and_owes_nothing_when_none_is_left() {
 }
 
 fn look_at(w: &mut World, now: i64) -> Vec<Act> {
-    Pulse::look_on(&w.conn, &w.dir, now)
+    Pulse::look_on(&w.conn, &w.dir, now).unwrap().acts
 }
 
 fn call(w: &mut World, sessions: &MockSessions, programs: &MockPrograms, act: Act, now: i64) {
@@ -849,25 +849,27 @@ fn ownstop_marked_idle_session_has_no_sign() {
     );
 }
 
+fn tick(w: &mut World, last: &LastLook, now: i64) -> bool {
+    let mut sessions = MockSessions::new();
+    sessions.expect_send().returning(|_, _| Ok(()));
+    Reach {
+        state_dir: &w.dir,
+        sessions: &sessions,
+        programs: &MockPrograms::new(),
+        claude: &MockProvider::new(),
+        notifier: &MockNotifier::new(),
+    }
+    .run_at(&Direct::on(&mut w.conn), last, now)
+}
+
 #[test]
 fn pulse_run_keeps_stamp_in_memory_without_touching_db_and_respects_60s_window() {
     let mut w = world("stamp-memory");
     let reader = store::read(&w.dir.join("pr-watch.db")).unwrap();
     let version_before = reader.rx().data_version().unwrap();
-    let stamp = AtomicI64::new(i64::MIN);
-    let sessions = MockSessions::new();
-    let programs = MockPrograms::new();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
+    let stamp = LastLook::never();
 
-    let ran_first = Reach {
-        state_dir: &w.dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-    }
-    .run_at(&Direct::on(&mut w.conn), &stamp, T0);
+    let ran_first = tick(&mut w, &stamp, T0);
     assert!(ran_first, "first call runs at once");
     assert_eq!(reader.rx().data_version().unwrap(), version_before);
     assert_eq!(
@@ -875,37 +877,16 @@ fn pulse_run_keeps_stamp_in_memory_without_touching_db_and_respects_60s_window()
         None
     );
 
-    let ran_second = Reach {
-        state_dir: &w.dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-    }
-    .run_at(&Direct::on(&mut w.conn), &stamp, T0 + 30);
+    let ran_second = tick(&mut w, &stamp, T0 + 30);
     assert!(!ran_second, "second call within 60 s does nothing");
     assert_eq!(reader.rx().data_version().unwrap(), version_before);
 
-    let ran_after_60s = Reach {
-        state_dir: &w.dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-    }
-    .run_at(&Direct::on(&mut w.conn), &stamp, T0 + 60);
+    let ran_after_60s = tick(&mut w, &stamp, T0 + 60);
     assert!(ran_after_60s, "call after 60 s runs again");
     assert_eq!(reader.rx().data_version().unwrap(), version_before);
 
-    let fresh_process_stamp = AtomicI64::new(i64::MIN);
-    let ran_fresh = Reach {
-        state_dir: &w.dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-    }
-    .run_at(&Direct::on(&mut w.conn), &fresh_process_stamp, T0 + 61);
+    let fresh_process_stamp = LastLook::never();
+    let ran_fresh = tick(&mut w, &fresh_process_stamp, T0 + 61);
     assert!(ran_fresh, "fresh process runs at once");
     assert_eq!(reader.rx().data_version().unwrap(), version_before);
 }
@@ -1327,4 +1308,113 @@ fn unread_notes_of_a_session_with_no_sign_write_no_line() {
         .filter(|line| line.contains("no nudge"))
         .collect();
     assert!(told.is_empty(), "{told:?}");
+}
+
+fn damage(w: &mut World, id: &str) {
+    put_kind(w, id, "unread");
+}
+
+fn put_kind(w: &mut World, id: &str, kind: &str) {
+    let put = |tx: &prw_store::store::Tx<'_>| {
+        tx.exec(
+            "UPDATE sessions SET kind = ?2 WHERE id = ?1",
+            prw_store::store::params![id, kind],
+        )
+    };
+    w.conn.write(put).unwrap();
+}
+
+fn rename(w: &World, from: &str, to: &str) {
+    prw_store::testhelp::TestDb::rename_table(&w.dir.join("pr-watch.db"), from, to).unwrap();
+}
+
+fn ticked(w: &mut World, last: &LastLook, now: i64) -> Vec<String> {
+    let (ran, said) = prw_core::log::captured(|| tick(w, last, now));
+    assert!(ran, "the look at {now} ran");
+    said
+}
+
+#[test]
+fn a_session_that_cannot_be_read_leaves_the_rest_watched() {
+    let mut w = world("unread-row");
+    working(&mut w, "fix-1", Kind::Fix);
+    on(&mut w, ("fix-2", Kind::Conflict), ("acme-orders#172", ""));
+    damage(&mut w, "fix-2");
+    let acts = look_at(&mut w, T0 + 16 * MINUTE);
+    assert_eq!(nudges(&acts), 1, "{acts:?}");
+    assert!(
+        matches!(&acts[..], [.., Act::Nudge(told, Sign::Silent, _)] if told.id == sid("fix-1")),
+        "{acts:?}"
+    );
+}
+
+#[test]
+fn a_read_that_fails_is_said_once_over_three_looks_and_the_next_look_works() {
+    let mut w = world("unread-table");
+    working(&mut w, "fix-1", Kind::Fix);
+    let last = LastLook::never();
+    rename(&w, "sessions", "sessions_gone");
+    assert!(Pulse::look_on(&w.conn, &w.dir, T0).is_err());
+    let said: Vec<String> = (0..3)
+        .flat_map(|look| ticked(&mut w, &last, T0 + look * MINUTE))
+        .collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].starts_with("the sessions could not be looked at: "),
+        "{said:?}"
+    );
+    rename(&w, "sessions_gone", "sessions");
+    assert_eq!(nudges(&look_at(&mut w, T0 + 16 * MINUTE)), 1);
+}
+
+#[test]
+fn a_session_that_cannot_be_read_is_named_once_over_ten_looks_and_again_after_it_was_readable() {
+    let mut w = world("unread-named");
+    working(&mut w, "fix-1", Kind::Fix);
+    on(&mut w, ("fix-2", Kind::Conflict), ("acme-orders#172", ""));
+    let last = LastLook::never();
+    let named = |w: &mut World, looks: std::ops::Range<i64>| -> Vec<String> {
+        looks
+            .flat_map(|look| ticked(w, &last, T0 + look * MINUTE))
+            .filter(|line| line.contains("could not be read"))
+            .collect()
+    };
+    damage(&mut w, "fix-1");
+    let said = named(&mut w, 0..10);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].starts_with("acme-orders#171: its session fix-1 could not be read: "),
+        "{said:?}"
+    );
+    damage(&mut w, "fix-2");
+    let said = named(&mut w, 10..12);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].contains("its session fix-2 "), "{said:?}");
+    put_kind(&mut w, "fix-1", "fix");
+    assert_eq!(named(&mut w, 12..13), [""; 0]);
+    damage(&mut w, "fix-1");
+    let said = named(&mut w, 13..15);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].contains("its session fix-1 "), "{said:?}");
+}
+
+#[test]
+fn a_look_that_could_not_read_a_session_keeps_the_place_of_its_log() {
+    let mut w = world("unread-place");
+    working(&mut w, "fix-1", Kind::Fix);
+    let last = LastLook::never();
+    let listed = prw_core::cli::log::SessionLog::folders_listed;
+    ticked(&mut w, &last, T0);
+    let before = listed();
+    assert_eq!(before, 1, "the first look searches for the log");
+    rename(&w, "sessions", "sessions_gone");
+    ticked(&mut w, &last, T0 + MINUTE);
+    rename(&w, "sessions_gone", "sessions");
+    ticked(&mut w, &last, T0 + 2 * MINUTE);
+    assert_eq!(listed(), before, "after a read that failed as a whole");
+    damage(&mut w, "fix-1");
+    ticked(&mut w, &last, T0 + 3 * MINUTE);
+    put_kind(&mut w, "fix-1", "fix");
+    ticked(&mut w, &last, T0 + 4 * MINUTE);
+    assert_eq!(listed(), before, "after a row that could not be read");
 }

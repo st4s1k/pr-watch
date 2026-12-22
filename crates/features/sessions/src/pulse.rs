@@ -1,5 +1,4 @@
 use std::path::PathBuf;
-use std::sync::atomic::AtomicI64;
 
 use prw_core::log::{self, OrLog};
 use prw_core::macwait::{self, Macwait};
@@ -22,9 +21,10 @@ use crate::signs::{self, Seen, Sign};
 use crate::skillcheck;
 use crate::tail::Call;
 use crate::tell::Tell;
+use crate::unreadrow::UnreadRow;
 use crate::watchlog::{Entry, WatchLog};
+use crate::Error;
 
-const EVERY: i64 = 60;
 const LOG_EVERY: i64 = 10 * 60;
 const LOOK_AFTER: i64 = 10 * 60;
 const HOLD_LIMIT: i64 = 30 * 60;
@@ -32,7 +32,6 @@ const CALLS: usize = 20;
 const SIGN: &str = "watchsign";
 const SKILL_TRY: &str = "skilltry";
 const NUDGES: &str = "watchnudge";
-static LAST_RUN: AtomicI64 = AtomicI64::new(i64::MIN);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
@@ -75,6 +74,12 @@ pub enum Act {
     Clear(Record),
     UnknownSkill(Record, usize),
     CloseJudge(Record),
+}
+
+#[derive(Debug)]
+pub struct Look {
+    pub acts: Vec<Act>,
+    pub unread: Vec<UnreadRow>,
 }
 
 pub struct Pulse;
@@ -168,9 +173,9 @@ impl Pulse {
             && uncounted::awake(changed, now) < signs::SILENT
     }
 
-    pub fn look_on(conn: &Db, state_dir: &StateDir, now: i64) -> Vec<Act> {
+    pub fn look_on(conn: &Db, state_dir: &StateDir, now: i64) -> Result<Look, Error> {
         SessionFolder::sweep(state_dir, conn);
-        let live = Record::live(conn).unwrap_or_default();
+        let (live, unread) = UnreadRow::apart(Record::live_rows(conn)?);
         let mut acts = Vec::new();
         let watched: Vec<&Record> = live
             .iter()
@@ -182,7 +187,9 @@ impl Pulse {
             })
             .collect();
         let places = LogPlace::of(&watched, now);
-        LogPlace::keep_only(&watched);
+        if unread.is_empty() {
+            LogPlace::keep_only(&watched);
+        }
         let marks = if watched.is_empty() {
             Vec::new()
         } else {
@@ -262,7 +269,7 @@ impl Pulse {
                 Err(why) => Self::say_unread(session, sign, &why),
             }
         }
-        acts
+        Ok(Look { acts, unread })
     }
 
     fn decide(
@@ -450,7 +457,9 @@ impl Pulse {
     }
 }
 
+mod lastlook;
 mod tick;
+pub use lastlook::LastLook;
 pub use tick::Reach;
 
 #[cfg(test)]

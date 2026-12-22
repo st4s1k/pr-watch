@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One session PR Watch cannot read no longer ends the watch for stuck sessions
+
+- **Fixed** PR Watch looks at its running sessions every minute and sends a silent one a message. When the saved record of one session was damaged, no session was watched any more, and nothing said so. Now the others stay watched, and the log names the session it cannot read, once.
+- **Fixed** When the whole list of sessions cannot be read, the log now says so, once. Before, it said nothing.
+
 ### When PR Watch's database is busy, Plan by itself waits for the next check
 
 - **Fixed** When PR Watch cannot write to its database, Plan by itself now stops and tries again at the next check. The tickets keep "Queued". Before, each ticket in turn waited for the same database, and its row said "Plan by itself could not start it" with the database's error.

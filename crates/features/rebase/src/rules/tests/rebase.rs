@@ -185,11 +185,11 @@ fn a_press_says_how_its_rebase_ended() {
         ),
         (
             done("base moved"),
-            Some("orders #167: its base moved during the rebase, nothing pushed. Press Rebase now again"),
+            Some("orders #167: nothing pushed, its base moved during the rebase. Press Rebase now again once its card says Behind main"),
         ),
         (
             done("no start head"),
-            Some("orders #167: the rebase could not find where the branch started, nothing pushed. Press Rebase now again"),
+            Some("orders #167: nothing pushed, the rebase could not find where the branch started. Press Rebase now again once its card says Behind main"),
         ),
         (
             done("rebase lease lost"),

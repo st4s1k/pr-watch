@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When Rebase now or Solve pushed nothing, the message says when you can press again
+
+- **Fixed** When the base moved during a rebase, **Rebase now** said to press it again, but that press was refused. The message now says to press again once the card says Behind main. **Solve** now says why it pushed nothing, and to press again once the card shows the conflict. When someone else pushed first, both messages and the check's list say so. Before, some of them said "lease lost".
+
 ### One session PR Watch cannot read no longer ends the watch for stuck sessions
 
 - **Fixed** PR Watch looks at its running sessions every minute and sends a silent one a message. When the saved record of one session was damaged, no session was watched any more, and nothing said so. Now the others stay watched, and the log names the session it cannot read, once.

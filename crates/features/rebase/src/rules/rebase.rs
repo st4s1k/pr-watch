@@ -105,16 +105,24 @@ impl RebaseRule {
             Ran::Done(_, "already on its base") => {
                 format!("{nice} is already on its base, nothing to push")
             }
-            Ran::Done(_, "base moved") => format!(
-                "{nice}: its base moved during the rebase, nothing pushed. Press Rebase now again"
-            ),
-            Ran::Done(_, "no start head") => format!(
-                "{nice}: the rebase could not find where the branch started, nothing pushed. Press Rebase now again"
-            ),
-            Ran::Done(..) => format!("{nice}: someone pushed meanwhile, nothing pushed"),
+            Ran::Done(_, said) => {
+                let again = "Press Rebase now again once its card says Behind main";
+                let why = Self::nothing_pushed(said, "during the rebase", again);
+                format!("{nice}: {why}")
+            }
             Ran::Waits(why) => format!("{nice} waits: {why}"),
             Ran::Skipped(why) => format!("{nice}: not rebased: {why}"),
         })
+    }
+
+    pub(crate) fn nothing_pushed(said: &str, moved_when: &str, again: &str) -> String {
+        match said {
+            "base moved" => format!("nothing pushed, its base moved {moved_when}. {again}"),
+            "no start head" => format!(
+                "nothing pushed, the rebase could not find where the branch started. {again}"
+            ),
+            _ => "someone pushed meanwhile, nothing pushed".into(),
+        }
     }
 
     pub fn clear_start(key: &str) -> Decision<()> {

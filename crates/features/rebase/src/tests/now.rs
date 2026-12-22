@@ -665,6 +665,28 @@ fn a_press_whose_base_moved_says_so_not_that_someone_pushed() {
 }
 
 #[test]
+fn a_press_whose_base_moved_does_not_ask_for_a_press_that_is_refused() {
+    let mut world = behind("base-moved-again", Pr::BehindMain, true);
+    let mocks = ends(&Ending::BaseMoved);
+
+    let (_, first) = press(&mut world, &mocks, &[KEY], false);
+    assert_eq!(world.state(KEY), Pr::InReview);
+    let (ok, second) = press(&mut world, &mocks, &[KEY], false);
+
+    assert!(!ok, "{second}");
+    assert_eq!(
+        message(&second),
+        "orders #167: its card is In review, so no rebase can start now: \
+         wait until it leaves that state"
+    );
+    assert!(
+        !message(&first).ends_with("Press Rebase now again"),
+        "{first}"
+    );
+    assert!(message(&first).ends_with("once its card says Behind main"));
+}
+
+#[test]
 fn a_press_whose_push_lost_its_lease_says_someone_pushed_meanwhile() {
     let said = pressed_to_its_end("lease-lost", &Ending::LeaseLost);
     assert!(

@@ -151,10 +151,7 @@ impl<'a> ConflictJob<'a> {
             picture,
         }
         .ended_in(lane, "conflict", &looked.job, None, Some(looked.version))?;
-        Ok(Some(Self::told(
-            "the solved conflict was still to push",
-            ran,
-        )))
+        Ok(Some(Self::told(ran, ConflictRule::still_to_push_message)))
     }
 
     fn not_pushed(key: &str, why: &Error) -> Error {
@@ -163,9 +160,9 @@ impl<'a> ConflictJob<'a> {
         Error::NotPushed(reason.into())
     }
 
-    fn told(what: &str, ran: Ran) -> String {
+    fn told(ran: Ran, message: fn(&str) -> String) -> String {
         match ran {
-            Ran::Done(_, said) => format!("{what}: {said}"),
+            Ran::Done(_, said) => message(said),
             Ran::Waits(why) | Ran::Skipped(why) => why,
         }
     }
@@ -209,7 +206,7 @@ impl<'a> ConflictJob<'a> {
         )?;
         if Attempt::start(git, &folder, &upstream, target.since.as_deref())? == Attempt::Clean {
             let ran = rebase.ended_in(lane, "conflict", &looked.job, None, Some(looked.version));
-            return Ok(Err(Self::told("git replayed the resolution", ran?)));
+            return Ok(Err(Self::told(ran?, ConflictRule::replayed_message)));
         }
         Ok(Ok((folder, target.base)))
     }

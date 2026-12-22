@@ -212,7 +212,7 @@ fn a_conflict_git_replays_clean_ends_with_no_session() {
         rebases: mocks.rebases(&state_dir),
     };
     let said = job.start(&mut world.ctx(NOW), KEY).unwrap();
-    assert_eq!(said, "git replayed the resolution: solved");
+    assert_eq!(said, "solved as before and pushed");
     assert_eq!(world.sessions(), 0);
     assert_eq!(world.state(KEY), Pr::InReview);
 }

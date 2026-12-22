@@ -8,7 +8,7 @@ use prw_types::prkey::PrKey;
 use serde_json::json;
 
 use crate::rebase::{Ran, Rebase, BASE_MOVED};
-use crate::rules::rebase::START_KEPT;
+use crate::rules::rebase::{RebaseRule, START_KEPT};
 
 pub struct ConflictRule;
 
@@ -63,6 +63,25 @@ impl ConflictRule {
             Ran::Done(..) => "someone pushed to the branch meanwhile",
         };
         format!("not pushed: {why}; {LOOKS_AGAIN}\n")
+    }
+
+    pub fn replayed_message(said: &str) -> String {
+        match said {
+            "solved" => "solved as before and pushed".into(),
+            _ => Self::nothing_pushed(said),
+        }
+    }
+
+    pub fn still_to_push_message(said: &str) -> String {
+        match said {
+            "solved" => "the solved conflict was still to push: solved".into(),
+            _ => Self::nothing_pushed(said),
+        }
+    }
+
+    fn nothing_pushed(said: &str) -> String {
+        let again = "Press Solve again once its card shows the conflict";
+        RebaseRule::nothing_pushed(said, "meanwhile", again)
     }
 
     pub fn decide_call(key: &str) -> Decision<()> {

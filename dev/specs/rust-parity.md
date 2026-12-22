@@ -525,7 +525,7 @@ checksession | Main's own red checks blame no PR | in Rust: merge/src/checks.rs 
 checksession | Check pass switch (investigate_checks) turns this on and off | in Rust: settings/src/level.rs `investigate_checks` (rules, repo, everyone), reviews/src/short.rs | short_passes::a_switch_off_or_a_not_reviewed_author_gets_no_short_pass; for your own PR the check session is not behind this switch (question: should it be?)
 checksession | Session closed a minute after it ends; record of state starting/waits/started/staged/call | in Rust (part 2) | sessions/end.rs reaps; no one-minute rule seen
 conflictsession | Solve on a conflict row / "Solve conflicts by itself" starts the conflict flow | in Rust: rebase/src/conflict.rs `press`, `start` | SOLVE_SWITCH
-conflictsession | Rebase in own worktree with rerere; clean replay is pushed with no session | in Rust: conflict.rs `start` | "git replayed the resolution"
+conflictsession | Rebase in own worktree with rerere; clean replay is pushed with no session | in Rust: conflict.rs `start` | "solved as before and pushed"
 conflictsession | Session on the stopped rebase, `conflicts-solved` continues rebase and pushes with lease | in Rust: conflict.rs `solved` |
 conflictsession | `conflicts-call <why>` aborts the rebase, PR is your call | in Rust: conflict.rs `call` | rebase --abort
 conflictsession | Push refused (branch moved) is a call, never an overwrite | in Rust: conflict.rs:141 | "not pushed: someone pushed ... meanwhile"

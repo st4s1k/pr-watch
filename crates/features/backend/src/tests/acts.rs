@@ -75,7 +75,7 @@ fn each_switch_tells_what_it_pushed_started_merged_or_waits_for() {
     };
     assert_eq!(at("Auto-rebase: orders #1 pushed"), Some(false));
     assert_eq!(
-        at("Auto-rebase: orders #2 skipped: rebase lease lost"),
+        at("Auto-rebase: orders #2 skipped: someone pushed meanwhile"),
         Some(true)
     );
     assert_eq!(at("Reviews: api #3 started · 2 in line"), Some(false));

@@ -77,8 +77,9 @@ impl Switch {
             .any(|work| Self::started(said, work))
         {
             Some((format!("{named} started"), false))
-        } else if said.contains("lease lost")
-            || said.starts_with("push failed")
+        } else if said.contains("lease lost") {
+            Some((format!("{named} skipped: someone pushed meanwhile"), true))
+        } else if said.starts_with("push failed")
             || said.starts_with("the rebase stopped")
             || said.starts_with("conflict: your call")
         {

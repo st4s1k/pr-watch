@@ -56,6 +56,45 @@ fn unmerged_pins_head_and_call_clears_start() {
     );
 }
 
+const NOTHING_PUSHED: [(&str, &str); 3] = [
+    (
+        "base moved",
+        "nothing pushed, its base moved meanwhile. \
+         Press Solve again once its card shows the conflict",
+    ),
+    (
+        "no start head",
+        "nothing pushed, the rebase could not find where the branch started. \
+         Press Solve again once its card shows the conflict",
+    ),
+    (
+        "conflict lease lost",
+        "someone pushed meanwhile, nothing pushed",
+    ),
+];
+
+#[test]
+fn a_conflict_solved_as_before_says_how_its_push_ended() {
+    assert_eq!(
+        ConflictRule::replayed_message("solved"),
+        "solved as before and pushed"
+    );
+    for (said, message) in NOTHING_PUSHED {
+        assert_eq!(ConflictRule::replayed_message(said), message);
+    }
+}
+
+#[test]
+fn a_solved_conflict_that_was_still_to_push_says_how_its_push_ended() {
+    assert_eq!(
+        ConflictRule::still_to_push_message("solved"),
+        "the solved conflict was still to push: solved"
+    );
+    for (said, message) in NOTHING_PUSHED {
+        assert_eq!(ConflictRule::still_to_push_message(said), message);
+    }
+}
+
 #[test]
 fn solved_messages_and_make_way_rules() {
     assert!(ConflictRule::solved_message(

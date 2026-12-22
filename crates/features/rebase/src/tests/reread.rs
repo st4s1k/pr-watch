@@ -221,3 +221,49 @@ fn a_merge_that_waits_for_the_working_hours_is_not_read_again_before_its_limit_i
     assert_eq!(states, [Pr::Merging, Pr::Merging]);
     assert_eq!(Said::said(&world.conn, PR, KEY, since), None);
 }
+
+const LIMIT: i64 = 10 * 60;
+
+fn cut_at(state: Pr, now: i64) -> (Pr, String) {
+    let mut world = World::new("cut");
+    world.pr(KEY, state, picture("old"));
+    let pr: PrKey = KEY.parse().unwrap();
+    CutRead {
+        pr: pr.clone(),
+        why: "100 of 2100 nodes".into(),
+    }
+    .keep(&world.conn)
+    .unwrap();
+    let mocks = Mocks::default();
+    let state_dir = world.state_dir.clone();
+    let reread = Reread {
+        parts: mocks.rebases(&state_dir),
+    };
+    let mut ctx = world.ctx(now);
+    let mut found = Vec::new();
+    let cut_prs = [pr];
+    let mut round = ctx.round(&[], &[], &mut found);
+    round.cut_prs = &cut_prs;
+    reread.run(&mut round);
+    let why = Kept::read(&world.conn, PR, KEY).unwrap().unwrap().why;
+    (world.state(KEY), why)
+}
+
+#[test]
+fn a_merging_pr_never_read_whole_goes_to_your_call_past_its_limit_with_the_reason() {
+    assert_eq!(cut_at(Pr::Merging, NOW + LIMIT).0, Pr::Merging);
+    let (state, why) = cut_at(Pr::Merging, NOW + LIMIT + 60);
+    assert_eq!(state, Pr::YourCall);
+    assert_eq!(
+        why,
+        "GitHub's answer on this PR is never whole: 100 of 2100 nodes"
+    );
+}
+
+#[test]
+fn a_pr_not_read_whole_in_any_other_state_than_merging_is_not_moved() {
+    let late = NOW + 10 * clock::DAY;
+    for state in [Pr::InReview, Pr::BehindMain, Pr::CheckFailing, Pr::Pushing] {
+        assert_eq!(cut_at(state, late), (state, "set up".to_string()));
+    }
+}

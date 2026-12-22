@@ -20,6 +20,7 @@ use std::time::Duration;
 
 use crate::check::{Call, JiraStep, RepoRead, Report};
 use crate::compare::KeptCompare;
+use crate::cutread::CutRead;
 use crate::engine::{Answer, Ctx};
 use crate::mainred::{MainRead, Reads};
 use crate::opening::Opening;
@@ -84,7 +85,7 @@ pub struct Repos {
     pub failed: Vec<(String, String)>,
     pub skipped: Vec<(String, String)>,
     unread_failed: Vec<FailedRepo>,
-    cut: Vec<PrKey>,
+    cut: Vec<CutRead>,
     pub slow: Vec<(String, String)>,
     stuck: Vec<(String, String)>,
     worked: Vec<String>,
@@ -535,10 +536,13 @@ impl Repos {
         }
         for (number, why) in got.cut {
             log::action(&format!(
-                "{repo}#{number}: {why}: it waits for the next check"
+                "{repo}#{number}: GitHub's answer was not whole ({why}): it waits for the next check"
             ));
-            self.unread.push((repo.to_string(), number, why));
-            self.cut.push(PrKey::new(repo.clone(), number));
+            self.unread.push((repo.to_string(), number, why.clone()));
+            self.cut.push(CutRead {
+                pr: PrKey::new(repo.clone(), number),
+                why,
+            });
         }
     }
 
@@ -551,6 +555,10 @@ impl Repos {
                 Some((picture.key.clone(), (*kept).clone()))
             })
             .collect();
+        CutRead::forget_read_whole(ctx.conn, &self.found).or_log("cut-read del");
+        for cut in &self.cut {
+            cut.keep(ctx.conn).or_log("cut-read put");
+        }
         self.keep_unread(ctx.now);
         ctx.mute_settled(&mut self.found);
         self.found.iter_mut().for_each(|picture| {
@@ -594,7 +602,7 @@ impl Repos {
     }
 
     pub fn cut_prs(&self) -> Vec<PrKey> {
-        self.cut.clone()
+        self.cut.iter().map(|cut| cut.pr.clone()).collect()
     }
 
     fn keep_unread(&mut self, now: i64) {

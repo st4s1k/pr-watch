@@ -126,7 +126,8 @@ On 2026-10-20, the maintainer asked to open a chat with a ticket's session when 
   Merging: the change you asked for is not in it (2026-12-17, the dev chat added it).
 - A PR merges only when one list is empty: what it still misses (`Missing::of`, 2026-12-17). The state machine takes it
   to Merging on that list, the merge asks the list again on a fresh picture right before the write, and the card shows
-  the list's first row. The rows, in order: main not known, another base, a wait for someone or for a PR below, draft,
+  the list's first row. The rows, in order: main not known, another base, a wait for someone or for a PR below,
+  GitHub's answer not whole (only in Merging, 2026-12-22), draft,
   private review, fixes not pushed, open findings, open comments, a teammate yet to read your "not changed" reply (by
   name), a change you asked for, changes requested, no approval
   by a person, no approval of this commit, a conflict, behind main, a red check, a running check, no check yet, not
@@ -156,6 +157,9 @@ On 2026-10-20, the maintainer asked to open a chat with a ticket's session when 
   work waiting. Or a fix job ended in your call, or the open work waits for you. The app moves it out after two checks
   with nothing open. It goes to Merging, where the app moves next, or to Waits for GitHub when Merge does not take it.
   A merge refused at the head, or unsaved files, keep it. Any other call with no note stays until your press.
+- Merging to Your call comes also for a PR whose read GitHub cuts at every check (2026-12-22). The reason is kept with
+  the PR until a check reads it whole (`CutRead`). The app moves the PR out at that check, where its picture puts it.
+- The 10 minutes of Merging count from the PR's turn: no PR ahead of it in its repo is in Merging (2026-12-22).
 - Rebase now (2026-12-09) takes a PR at Waits for GitHub whose picture is behind main: Waits for GitHub to Behind main
   (`rebase_again`, you), then it rebases. The 2-check rule stays for Auto-rebase.
 - Set aside (it was called Throw away) on a PR in Your call for those unsaved changes sends it on. The dev chat added

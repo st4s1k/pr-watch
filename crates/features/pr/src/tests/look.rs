@@ -1,4 +1,5 @@
 use super::*;
+use crate::cutread::CutRead;
 use crate::engine::Ctx;
 use crate::event::PrEvent;
 use crate::picture::Thread;
@@ -383,6 +384,47 @@ fn a_write_from_another_connection_invalidates_the_built_look() {
     assert!(!look.picture(key).unwrap().staged.hold_push);
     assert_eq!(shelf.builds(), 2);
 
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_cut_read_holds_a_merging_pr_and_its_your_call_and_no_other_state() {
+    let path = fresh_dir("prw-look-cut");
+    let state_dir = StateDir::new(path.clone());
+    std::fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let key = "orders#5";
+    let cut = CutRead {
+        pr: key.parse().unwrap(),
+        why: "HTTP 502".into(),
+    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_000_000);
+    PullRequest::first_seen(&mut ctx, key, PrEvent::SeenOpen, Pr::WaitsForApproval).unwrap();
+    cut.keep(ctx.conn).unwrap();
+    let never = format!("{}HTTP 502", call::NEVER_WHOLE);
+    let mut seen = vec![ctx.picture(key).unwrap()];
+    for to in [Pr::Merging, Pr::YourCall] {
+        let pr = PullRequest::load(&ctx, key).unwrap();
+        pr.enter(&mut ctx, to, prw_core::table::Who::App, &never)
+            .unwrap();
+        seen.push(ctx.picture(key).unwrap());
+    }
+    let whole = Picture {
+        key: key.into(),
+        ..Picture::default()
+    };
+    CutRead::forget_read_whole(ctx.conn, &[whole]).unwrap();
+    seen.push(ctx.picture(key).unwrap());
+
+    let holds: Vec<CutHold> = seen.into_iter().map(|one| one.cut_hold).collect();
+    let waits = CutHold::Merge("HTTP 502".into());
+    assert_eq!(
+        holds,
+        [CutHold::Nothing, waits, CutHold::Nothing, CutHold::CallOver]
+    );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

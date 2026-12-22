@@ -6,6 +6,7 @@ use prw_types::prkey::PrKey;
 use prw_types::{CommitSha, TicketKey};
 use serde::{Deserialize, Serialize};
 
+use crate::cutread::CutHold;
 use crate::engine::{Ctx, APP_DRAFT, PR, REBASED_SAME};
 use crate::fact::Fact;
 use crate::latercommits::LaterCommits;
@@ -492,6 +493,8 @@ pub struct Picture {
     pub merge_flags: MergeFlags,
     #[serde(skip)]
     pub held: Option<String>,
+    #[serde(skip)]
+    pub cut_hold: CutHold,
     #[serde(skip)]
     pub same_heads: String,
     #[serde(skip)]

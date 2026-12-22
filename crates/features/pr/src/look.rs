@@ -10,6 +10,7 @@ use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 
 use crate::call;
+use crate::cutread::CutHold;
 use crate::debate::Debate;
 use crate::engine::{
     main_key, PrivateHead, MAIN_RED, PASS_ENDED, PASS_MARK, PR, RERUN, STAGED_UNREAD,
@@ -220,6 +221,7 @@ impl<'a> Look<'a> {
                 && Job::of_call(&kept.why) == Some(Job::Check)
         });
         if let Some(kept) = kept {
+            picture.cut_hold = CutHold::of(self.conn, key, &kept)?;
             picture.last_fact = Fact::noted(self.conn, BEFORE_FACT, key, kept.since)?;
             let unnoted = call::for_open_work(&kept.why).then_some(Fact::Findings);
             picture.called_for = Fact::noted(self.conn, CALLED_FOR, key, kept.since)?.or(unnoted);

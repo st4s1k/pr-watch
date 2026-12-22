@@ -20,6 +20,9 @@ impl<'a> MergeLine<'a> {
             Missing::Main => "waits for the next check".into(),
             Missing::Base(base) => format!("not merged: its base is {base}"),
             Missing::Held(text) => text.clone(),
+            Missing::NotReadWhole(why) => {
+                format!("waits: GitHub's answer was not whole: {why}")
+            }
             Missing::Draft => "waits: it is a draft".into(),
             Missing::PrivateReview => "waits for its private review".into(),
             Missing::Push => "waits for your push of the fixes".into(),

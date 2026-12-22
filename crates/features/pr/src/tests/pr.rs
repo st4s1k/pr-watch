@@ -1282,3 +1282,14 @@ fn the_second_sighting_moves_the_pr() {
     assert!(!Pr::InReview.awaits_second_check(&second));
     assert_eq!(Pr::InReview.moved_by(&second), Some(Pr::BehindMain));
 }
+
+#[test]
+fn your_call_for_a_pr_never_read_whole_ends_at_the_first_whole_read() {
+    let cut = approved(mine());
+    assert_eq!(Pr::YourCall.moved_by(&cut), None);
+    let whole = Picture {
+        cut_hold: CutHold::CallOver,
+        ..cut
+    };
+    assert_eq!(Pr::YourCall.moved_by(&whole), Some(Pr::Merging));
+}

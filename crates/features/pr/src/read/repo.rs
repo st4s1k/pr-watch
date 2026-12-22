@@ -61,8 +61,7 @@ impl Got {
         } else {
             error.to_string()
         };
-        self.cut
-            .push((pr.key, format!("GitHub's read is cut ({why})")));
+        self.cut.push((pr.key, why));
         None
     }
 

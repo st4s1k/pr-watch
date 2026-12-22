@@ -12,6 +12,7 @@ const CALL: &str = "call";
 
 pub const READ_FOUND: &str = "; the read found: ";
 pub const REREAD_WHY: &str = "read again at its limit: ";
+pub const NEVER_WHOLE: &str = "GitHub's answer on this PR is never whole: ";
 pub const ENDED_FIXES: &str = "fix sessions ended with work waiting";
 pub const WAITS_FOR_CALL: &str = "the open work waits for your call";
 
@@ -21,6 +22,10 @@ pub fn reason(why: &str) -> &str {
 
 pub fn found_at_limit(why: &str) -> Option<&str> {
     why.strip_prefix(REREAD_WHY)
+}
+
+pub fn for_a_cut_read(why: &str) -> bool {
+    why.starts_with(NEVER_WHOLE)
 }
 
 pub fn for_open_work(why: &str) -> bool {

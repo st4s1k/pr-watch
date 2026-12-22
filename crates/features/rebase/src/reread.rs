@@ -1,8 +1,9 @@
 use std::fmt::Write as _;
 
 use prw_core::log;
-use prw_core::table::Who;
-use prw_pr::call::REREAD_WHY;
+use prw_core::table::{StateDef, Who};
+use prw_pr::call::{NEVER_WHOLE, REREAD_WHY};
+use prw_pr::cutread::CutRead;
 use prw_pr::engine::{Ctx, PASS, PR};
 use prw_pr::pictures::Pictures;
 use prw_pr::pr::Pr;
@@ -48,19 +49,71 @@ impl Reread<'_> {
             .iter()
             .map(|picture| picture.key.clone())
             .collect();
+        let cut_prs = round.cut_prs;
         let ctx = &mut Ctx::of(round);
         for key in keys {
-            if ctx.reg.is_running(&key) {
-                continue;
-            }
-            if let Err(why) = self.each(ctx, &key) {
-                log::action(&format!(
-                    "{}: read again at its limit: {}",
-                    PrKey::shown_of(&key),
-                    why.line
-                ));
-            }
+            Self::look(ctx, &key, |ctx, key| self.each(ctx, key));
         }
+        for pr in cut_prs {
+            Self::look(ctx, &pr.to_string(), Self::never_whole);
+        }
+    }
+
+    fn look(ctx: &mut Ctx, key: &str, at: impl FnOnce(&mut Ctx, &str) -> Result<(), Failure>) {
+        if ctx.reg.is_running(key) {
+            return;
+        }
+        if let Err(why) = at(ctx, key) {
+            log::action(&format!(
+                "{}: read again at its limit: {}",
+                PrKey::shown_of(key),
+                why.line
+            ));
+        }
+    }
+
+    fn due(ctx: &Ctx, key: &str) -> Result<Option<(door::Kept, StateDef)>, Failure> {
+        if Judge::watching(ctx.conn, key) {
+            return Ok(None);
+        }
+        Said::due(
+            ctx.conn,
+            ctx.reg,
+            PR,
+            key,
+            ctx.auto_work.fix,
+            &ctx.settings,
+            ctx.now,
+        )
+    }
+
+    fn enter(ctx: &mut Ctx, pr: &PullRequest, to: Pr, why: &str) -> Result<(), Failure> {
+        let mut moved = pr.enter(ctx, to, Who::App, why)?;
+        PullRequest::take_waiting(ctx, pr.key(), &mut moved)
+    }
+
+    fn never_whole(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        let Some(pr) = PullRequest::read(ctx, key)?.filter(PullRequest::is_merging) else {
+            return Ok(());
+        };
+        if Self::due(ctx, key)?.is_none() {
+            return Ok(());
+        }
+        let Some(cut) = CutRead::why_of(ctx.conn, key)? else {
+            return Ok(());
+        };
+        let why = format!("{NEVER_WHOLE}{cut}");
+        Db::write_step_in(
+            ctx,
+            |ctx| ctx.conn,
+            |ctx| Self::enter(ctx, &pr, Pr::YourCall, &why),
+        )?;
+        log::action(&format!(
+            "{}: {why}, moved to {}",
+            PrKey::shown_of(key),
+            ctx.word(Pr::YourCall.id())
+        ));
+        Ok(())
     }
 
     fn each(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
@@ -74,19 +127,7 @@ impl Reread<'_> {
                 .unpark(ctx.conn)?;
             }
         }
-        if Judge::watching(ctx.conn, key) {
-            return Ok(());
-        }
-        let due = Said::due(
-            ctx.conn,
-            ctx.reg,
-            PR,
-            key,
-            ctx.auto_work.fix,
-            &ctx.settings,
-            ctx.now,
-        )?;
-        let Some((kept, def)) = due else {
+        let Some((kept, def)) = Self::due(ctx, key)? else {
             return Ok(());
         };
         let pass_before = PassStamp::read(ctx.conn, key)?;
@@ -117,8 +158,7 @@ impl Reread<'_> {
                 );
                 if let Some(to) = found.to {
                     let why = format!("{REREAD_WHY}{}", found.words);
-                    let mut moved = pr.enter(ctx, to, Who::App, &why)?;
-                    PullRequest::take_waiting(ctx, key, &mut moved)?;
+                    Self::enter(ctx, &pr, to, &why)?;
                     if to == Pr::YourCall {
                         YourCall::note_the_fact(ctx, key, world.unsaved > 0)?;
                     }

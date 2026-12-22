@@ -149,7 +149,7 @@ fn a_cut_node_is_reported_as_not_read() {
     let unread = [(
         "acme-orders".to_string(),
         prw_types::PrNumber::new(7),
-        "GitHub's read is cut (missing field `merged`)".to_string(),
+        "missing field `merged`".to_string(),
     )];
     assert_eq!(report.unread, unread);
 }

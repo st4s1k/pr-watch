@@ -1,3 +1,4 @@
+use crate::cutread::CutHold;
 use crate::engine::PR;
 use crate::event::PrEvent;
 use crate::fact::{Answer, Fact};
@@ -628,6 +629,9 @@ impl Pr {
         match self {
             Pr::InReview => p.pass.active || (p.mine && p.pass.coming && !p.reviewed()),
             Pr::YourCall => {
+                if p.cut_hold == CutHold::CallOver {
+                    return false;
+                }
                 if p.merge_flags.rebase_lifts && Fact::first(p) == Fact::Behind {
                     return false;
                 }

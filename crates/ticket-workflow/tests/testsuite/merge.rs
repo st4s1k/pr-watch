@@ -1435,7 +1435,7 @@ mod act_merge_guards {
     use crate::common;
 
     use common::ghworld::{approved_on_main, main_checks, mine, open_prs_with};
-    use common::gitworld::BRANCH;
+    use common::gitworld::{kept, BRANCH};
     use serde_json::{json, Value};
     use testkit::Sandbox;
 
@@ -1525,6 +1525,109 @@ mod act_merge_guards {
         assert_eq!(merges(&s).len(), 1, "{:?}", s.github_seen());
         check(&s);
         assert_eq!(merges(&s).len(), 2, "{:?}", s.github_seen());
+    }
+
+    fn cut((number, mut node): (u32, Value), at: &str) -> (u32, Value) {
+        node["updatedAt"] = json!(at);
+        node["additions"] = json!("many");
+        (number, node)
+    }
+
+    fn check_on(s: &Sandbox, prs: &[(u32, Value)], now: &str) {
+        world(s, prs, vec![]);
+        let run = s.prw_with(&[("PRW_NOW", now)], "", &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+
+    fn row(s: &Sandbox, number: u32) -> Value {
+        kept(s, &format!("orders#{number}"))
+    }
+
+    fn states(s: &Sandbox, numbers: &[u32]) -> Vec<String> {
+        numbers
+            .iter()
+            .map(|number| row(s, *number)["state"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    fn merge_line(s: &Sandbox, number: u32) -> Value {
+        let cards = s.prw(&["cards", "--json"]).json();
+        cards["cards"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|card| card["number"] == number)
+            .unwrap()["merge"]
+            .clone()
+    }
+
+    const MERGING_AT: &str = "2030-01-01T10:00:00Z";
+    const INSIDE_LIMIT: &str = "2030-01-01T10:05:00Z";
+    const PAST_LIMIT: &str = "2030-01-01T10:12:00Z";
+
+    fn merging(numbers: &[u32]) -> Sandbox {
+        let s = start(ON);
+        let prs: Vec<(u32, Value)> = numbers.iter().map(|n| approved(*n, "main")).collect();
+        let lost = json!({"call": "PUT repos/acme/orders/pulls/", "has": ["/merge"], "drop": true});
+        world(&s, &prs, vec![lost]);
+        let run = s.prw_with(&[("PRW_NOW", MERGING_AT)], "", &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(states(&s, numbers), vec!["merging"; numbers.len()]);
+        s
+    }
+
+    #[test]
+    fn a_merging_pr_never_read_whole_goes_to_your_call_and_the_next_prs_of_its_repo_merge() {
+        let numbers = [167, 168, 169];
+        let s = merging(&numbers);
+        let tried = merges(&s).len();
+        let [first, second, third] = numbers.map(|number| approved(number, "main"));
+        let prs = |at: &str| [cut(first.clone(), at), second.clone(), third.clone()];
+
+        check_on(&s, &prs(INSIDE_LIMIT), INSIDE_LIMIT);
+        assert_eq!(states(&s, &numbers), ["merging"; 3]);
+        assert_eq!(merges(&s).len(), tried, "{:?}", s.github_seen());
+        let line = merge_line(&s, 167);
+        assert_eq!(line["kind"], "waits", "{line}");
+        let said = line["text"].as_str().unwrap();
+        let why = said
+            .strip_prefix("waits: GitHub's answer was not whole: ")
+            .unwrap_or_else(|| panic!("{said}"));
+        assert!(why.contains("\"many\""), "{why}");
+
+        check_on(&s, &prs(PAST_LIMIT), PAST_LIMIT);
+        assert_eq!(states(&s, &numbers), ["your_call", "merging", "merging"]);
+        assert_eq!(
+            row(&s, 167)["why"],
+            format!("GitHub's answer on this PR is never whole: {why}")
+        );
+        assert_eq!(merges(&s).len(), tried, "{:?}", s.github_seen());
+
+        check_on(&s, &prs("2030-01-01T10:17:00Z"), "2030-01-01T10:17:00Z");
+        assert_eq!(states(&s, &numbers), ["your_call", "merged", "merging"]);
+        check_on(
+            &s,
+            &[cut(first.clone(), "2030-01-01T10:22:00Z"), third.clone()],
+            "2030-01-01T10:22:00Z",
+        );
+        assert_eq!(states(&s, &numbers), ["your_call", "merged", "merged"]);
+
+        check_on(&s, &[first], "2030-01-01T10:27:00Z");
+        assert_eq!(states(&s, &numbers), ["merged"; 3]);
+    }
+
+    #[test]
+    fn a_merging_pr_cut_at_one_check_merges_at_the_next() {
+        let s = merging(&[167]);
+        let tried = merges(&s).len();
+        let pr = approved(167, "main");
+
+        check_on(&s, &[cut(pr.clone(), INSIDE_LIMIT)], INSIDE_LIMIT);
+        assert_eq!(states(&s, &[167]), ["merging"]);
+        assert_eq!(merges(&s).len(), tried, "{:?}", s.github_seen());
+
+        check_on(&s, &[pr], "2030-01-01T10:09:00Z");
+        assert_eq!(states(&s, &[167]), ["merged"]);
     }
 
     fn check_at(now: &str) -> (Sandbox, usize) {

@@ -331,7 +331,9 @@ impl<'a> Ready<'a> {
             .find(|missing| **missing != Missing::Mergeable)?;
         let mover = self.card.owner_name();
         let (number, owner) = match missing {
-            Missing::Blocked(_) | Missing::FirstCheck(_) => (6, "GitHub"),
+            Missing::Blocked(_) | Missing::FirstCheck(_) | Missing::NotReadWhole(_) => {
+                (6, "GitHub")
+            }
             Missing::Compare | Missing::Main | Missing::Behind | Missing::Draft => (6, "PR Watch"),
             Missing::Base(_) | Missing::Held(_) => (4, "you"),
             Missing::Findings(_) => (1, "the review"),

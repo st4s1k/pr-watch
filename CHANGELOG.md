@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR in Merging that GitHub never answers whole moves to Your call after 10 minutes and says why
+
+- **Fixed** With **Auto-merge** on, a PR that GitHub never answers whole no longer holds back your other PRs of its repo for good. After 10 minutes it moves to **Your call** with the reason, and the next PRs merge. Until then its card says "waits: GitHub's answer was not whole" and why. When a check reads it whole again, it goes on by itself.
+
 ### An approved PR that waits for its turn to merge stays in Merging
 
 - **Fixed** With **Auto-merge** on, PR Watch merges one PR of a repo at each check. An approved PR that waits for another PR of its repo no longer moves to **Your call** after 10 minutes. Its 10 minutes now count from its turn. Before, it stayed in **Your call** though nothing was wrong with it.

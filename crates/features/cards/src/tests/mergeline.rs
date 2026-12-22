@@ -1,3 +1,4 @@
+use prw_pr::cutread::CutHold;
 use prw_pr::picture::Picture;
 
 use super::*;
@@ -23,7 +24,7 @@ fn a_pr_that_misses_nothing_merges_and_its_card_says_so() {
 fn a_pr_that_misses_a_row_does_not_merge_and_its_card_says_the_words_of_the_row() {
     type Change = fn(&mut Picture);
     let until = format!("waits for checks until {}", clock::local_time(0));
-    let cases: [(Change, &str); 21] = [
+    let cases: [(Change, &str); 22] = [
         (|p| p.main.clear(), "waits for the next check"),
         (
             |p| p.base = "release/1.0".into(),
@@ -32,6 +33,10 @@ fn a_pr_that_misses_a_row_does_not_merge_and_its_card_says_the_words_of_the_row(
         (
             |p| p.held = Some("held: waits for Lena".into()),
             "held: waits for Lena",
+        ),
+        (
+            |p| p.cut_hold = CutHold::Merge("100 of 2100 nodes".into()),
+            "waits: GitHub's answer was not whole: 100 of 2100 nodes",
         ),
         (|p| p.flags.draft = true, "waits: it is a draft"),
         (|p| p.pass.active = true, "waits for its private review"),

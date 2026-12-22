@@ -6,6 +6,7 @@ pub enum Missing {
     Main,
     Base(String),
     Held(String),
+    NotReadWhole(String),
     Draft,
     PrivateReview,
     Push,
@@ -37,6 +38,9 @@ impl Missing {
             pic.main.is_empty().then_some(Missing::Main),
             (!pic.main.is_empty() && !pic.into_main()).then(|| Missing::Base(pic.base.clone())),
             pic.held.clone().map(Missing::Held),
+            pic.cut_hold
+                .of_merge()
+                .map(|why| Missing::NotReadWhole(why.into())),
             pic.flags.draft.then_some(Missing::Draft),
             (pic.pass.active || (pic.pass.coming && !pic.reviewed()))
                 .then_some(Missing::PrivateReview),
@@ -99,6 +103,7 @@ impl Missing {
             Missing::Main
             | Missing::Base(_)
             | Missing::Held(_)
+            | Missing::NotReadWhole(_)
             | Missing::Draft
             | Missing::PrivateReview
             | Missing::Push

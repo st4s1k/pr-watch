@@ -1,4 +1,5 @@
 use super::*;
+use crate::cutread::CutHold;
 use crate::picture::tests::{approval, approved, mine};
 use crate::picture::{StaleMain, Thread};
 
@@ -29,7 +30,7 @@ fn an_approved_green_pr_misses_nothing() {
 #[test]
 fn each_condition_alone_holds_the_merge_and_names_its_row() {
     type Change = fn(&mut Picture);
-    let cases: [(Change, Missing); 20] = [
+    let cases: [(Change, Missing); 21] = [
         (|p| p.main.clear(), Missing::Main),
         (
             |p| p.base = "release/1.0".into(),
@@ -38,6 +39,10 @@ fn each_condition_alone_holds_the_merge_and_names_its_row() {
         (
             |p| p.held = Some("held: your go".into()),
             Missing::Held("held: your go".into()),
+        ),
+        (
+            |p| p.cut_hold = CutHold::Merge("HTTP 502".into()),
+            Missing::NotReadWhole("HTTP 502".into()),
         ),
         (|p| p.flags.draft = true, Missing::Draft),
         (|p| p.pass.active = true, Missing::PrivateReview),

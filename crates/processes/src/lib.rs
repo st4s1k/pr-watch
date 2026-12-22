@@ -1,4 +1,5 @@
 mod ancestors;
+mod appcommand;
 mod hostcommand;
 mod processes;
 #[cfg(windows)]

@@ -1,3 +1,6 @@
+use std::path::Path;
+
+use crate::appcommand::AppCommand;
 #[cfg(windows)]
 use crate::processsnapshot::ProcessSnapshot;
 
@@ -61,6 +64,12 @@ impl Processes {
 
     pub fn has(&self, pid: u32) -> bool {
         self.0.iter().any(|one| one.pid == pid)
+    }
+
+    pub fn has_app_beside(&self, program: &Path, own: u32) -> bool {
+        self.0
+            .iter()
+            .any(|one| one.pid != own && AppCommand::starts(&one.command, program))
     }
 
     pub fn ancestors(&self, pid: u32) -> Vec<u32> {

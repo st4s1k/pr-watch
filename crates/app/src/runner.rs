@@ -18,6 +18,8 @@ use prw_core::log::{self, Logs, DASHBOARD};
 use prw_core::oldapp::OldApp;
 use prw_core::open::{OpenAs, Target};
 use prw_core::patience::Patience;
+use prw_core::process::Failed;
+use prw_core::processlist::ProcessList;
 use prw_core::spans::Spans;
 use prw_core::OpenError;
 use prw_sessions::rogue::Rogue;
@@ -133,9 +135,8 @@ impl Runner {
             .flag("--after-pid")
             .and_then(|text| text.parse::<u32>().ok())
             .ok_or_else(|| usage("--after-pid needs the old app's process id"))?;
-        let bundle = std::env::current_exe()
-            .ok()
-            .and_then(|exe| prw_core::open::bundle_of(&exe))
+        let program = std::env::current_exe().map_err(|why| usage(why.to_string()))?;
+        let bundle = prw_core::open::bundle_of(&program)
             .ok_or_else(|| usage("the app's folder is not found"))?;
         let state_dir = Self::state_dir_for_window(args.state_dir(), Window::refuse)?;
         prw_errors::Report::release_from(Adapters::running_version);
@@ -143,6 +144,7 @@ impl Runner {
         Self::relaunch(
             &state_dir,
             OldApp::wait(pid),
+            || ProcessList::read().map(|all| all.has_app_beside(&program, std::process::id())),
             |open_as| Target(&bundle).relaunch(window, open_as, &state_dir),
             || AppLock::is_running(&state_dir),
             std::thread::sleep,
@@ -152,21 +154,30 @@ impl Runner {
     fn relaunch(
         state_dir: &StateDir,
         old: OldApp,
+        has_other_copy: impl FnOnce() -> Result<bool, Failed>,
         open: impl FnMut(OpenAs) -> Result<(), OpenError>,
         is_running: impl FnMut() -> Result<bool, Failure>,
         pause: impl FnMut(Duration),
     ) -> Reply {
-        Self::bring_back(&Logs::new(state_dir), old, open, is_running, pause)
-            .map(|()| String::new())
-            .map_err(|why| {
-                AppAround::relaunch_failed(state_dir, &why);
-                refused(why)
-            })
+        Self::bring_back(
+            &Logs::new(state_dir),
+            old,
+            has_other_copy,
+            open,
+            is_running,
+            pause,
+        )
+        .map(|()| String::new())
+        .map_err(|why| {
+            AppAround::relaunch_failed(state_dir, &why);
+            refused(why)
+        })
     }
 
     fn bring_back(
         logs: &Logs,
         old: OldApp,
+        has_other_copy: impl FnOnce() -> Result<bool, Failed>,
         mut open: impl FnMut(OpenAs) -> Result<(), OpenError>,
         mut is_running: impl FnMut() -> Result<bool, Failure>,
         mut pause: impl FnMut(Duration),
@@ -178,19 +189,37 @@ impl Runner {
             );
             return open(OpenAs::NewInstance);
         }
-        open(OpenAs::SameApp)?;
-        if Self::came_back(&mut is_running, &mut pause)? {
-            return Ok(());
-        }
+        let reason = if let Some(beside) = Self::may_wake_another(has_other_copy()) {
+            if matches!(is_running(), Ok(true)) {
+                return Ok(());
+            }
+            beside
+        } else {
+            open(OpenAs::SameApp)?;
+            if Self::came_back(&mut is_running, &mut pause)? {
+                return Ok(());
+            }
+            "PR Watch did not come back".to_string()
+        };
         logs.line(
             DASHBOARD,
-            "relaunch: PR Watch did not come back, it opens as a new instance",
+            &format!("relaunch: {reason}, it opens as a new instance"),
         );
         open(OpenAs::NewInstance)?;
         if Self::came_back(&mut is_running, &mut pause)? {
             Ok(())
         } else {
             Err(OpenError::NotBack)
+        }
+    }
+
+    fn may_wake_another(other_copy: Result<bool, Failed>) -> Option<String> {
+        match other_copy {
+            Ok(false) => None,
+            Ok(true) => Some("another copy of PR Watch runs".to_string()),
+            Err(why) => Some(format!(
+                "cannot tell whether another copy of PR Watch runs ({why})"
+            )),
         }
     }
 

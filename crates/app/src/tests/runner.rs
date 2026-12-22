@@ -224,6 +224,16 @@ impl Relaunched {
     fn with(
         state: &StateDir,
         old: OldApp,
+        open: impl FnMut() -> Result<(), OpenError>,
+        is_back: impl Fn(&[OpenAs], usize) -> Result<bool, Failure>,
+    ) -> Relaunched {
+        Self::among(state, old, Ok(false), open, is_back)
+    }
+
+    fn among(
+        state: &StateDir,
+        old: OldApp,
+        other_copy: Result<bool, Failed>,
         mut open: impl FnMut() -> Result<(), OpenError>,
         is_back: impl Fn(&[OpenAs], usize) -> Result<bool, Failure>,
     ) -> Relaunched {
@@ -233,6 +243,7 @@ impl Relaunched {
         let reply = Runner::relaunch(
             state,
             old,
+            || other_copy,
             |open_as| {
                 opened.borrow_mut().push(open_as);
                 open()
@@ -364,6 +375,77 @@ fn an_app_that_never_comes_back_is_an_error_in_the_log_and_in_errors() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
+#[test]
+fn a_copy_beside_another_opens_at_once_and_only_as_a_new_instance() {
+    let folder = fresh_dir("prw-relaunch-two-copies");
+    let state = StateDir::new(folder.join("state"));
+
+    let second = Relaunched::among(
+        &state,
+        OldApp::Gone,
+        Ok(true),
+        || Ok(()),
+        |opened, _| Ok(opened.contains(&OpenAs::NewInstance)),
+    );
+
+    assert_eq!(second.reply, Ok(String::new()));
+    assert_eq!(second.opened, [OpenAs::NewInstance]);
+    assert_eq!(second.paused, Duration::ZERO);
+    let lines = dashboard_lines(&state);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("another copy"), "{lines:?}");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_copy_that_is_back_already_is_not_opened_again() {
+    let folder = fresh_dir("prw-relaunch-already-back");
+    let state = StateDir::new(folder.join("state"));
+
+    let back = Relaunched::among(&state, OldApp::Gone, Ok(true), || Ok(()), |_, _| Ok(true));
+
+    assert_eq!(back.reply, Ok(String::new()));
+    assert_eq!(back.opened, []);
+    assert_eq!(dashboard_lines(&state), Vec::<String>::new());
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_copy_beside_another_that_never_comes_back_is_an_error_after_one_wait() {
+    let folder = fresh_dir("prw-relaunch-two-copies-never");
+    std::env::set_var("PRW_NOTIFY_LOG", folder.join("notified.log"));
+    let state = StateDir::new(folder.join("state"));
+
+    let never = Relaunched::among(&state, OldApp::Gone, Ok(true), || Ok(()), |_, _| Ok(false));
+
+    let said = "PR Watch did not come back, not even as a new instance";
+    assert_eq!(never.reply, Err(refused(said)));
+    assert_eq!(never.opened, [OpenAs::NewInstance]);
+    assert_eq!(never.paused, Duration::from_secs(30));
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn an_unread_process_list_wakes_no_other_copy_and_the_log_says_why() {
+    let folder = fresh_dir("prw-relaunch-unread-processes");
+    let state = StateDir::new(folder.join("state"));
+
+    let unsure = Relaunched::among(
+        &state,
+        OldApp::Gone,
+        Err(Failed::Said("ps broke".into())),
+        || Ok(()),
+        |opened, _| Ok(opened.contains(&OpenAs::NewInstance)),
+    );
+
+    assert_eq!(unsure.reply, Ok(String::new()));
+    assert_eq!(unsure.opened, [OpenAs::NewInstance]);
+    let lines = dashboard_lines(&state);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("ps broke"), "{lines:?}");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
 fn unread() -> Result<bool, Failure> {
     Err(usage("app lock open failed: it is gone"))
 }
@@ -408,6 +490,20 @@ fn an_app_that_was_seen_not_running_opens_again_also_when_later_looks_cannot_rea
 
     assert_eq!(again.reply, Ok(String::new()));
     assert_eq!(again.opened, [OpenAs::SameApp, OpenAs::NewInstance]);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_lock_that_is_never_read_beside_another_copy_wakes_no_other_copy_and_is_an_error() {
+    let folder = fresh_dir("prw-relaunch-two-copies-unread");
+    std::env::set_var("PRW_NOTIFY_LOG", folder.join("notified.log"));
+    let state = StateDir::new(folder.join("state"));
+
+    let unsure = Relaunched::among(&state, OldApp::Gone, Ok(true), || Ok(()), |_, _| unread());
+
+    let said = "cannot tell whether PR Watch came back: app lock open failed: it is gone";
+    assert_eq!(unsure.reply, Err(refused(said)));
+    assert_eq!(unsure.opened, [OpenAs::NewInstance]);
     let _ = std::fs::remove_dir_all(&folder);
 }
 
@@ -510,7 +606,14 @@ fn a_relaunch_with_no_settings_folder_shows_the_reason_once_and_opens_no_app() {
             opened += 1;
             Ok(())
         };
-        Runner::relaunch(&state_dir, OldApp::Gone, open, || Ok(true), |_| ())
+        Runner::relaunch(
+            &state_dir,
+            OldApp::Gone,
+            || Ok(false),
+            open,
+            || Ok(true),
+            |_| (),
+        )
     });
 
     assert_eq!(answer, Err(another_file_answer()));

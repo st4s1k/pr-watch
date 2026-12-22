@@ -48,3 +48,13 @@ fn a_windows_command_starts_with_the_programs_name_whatever_folder_it_lives_in()
         assert_eq!(Process::command_on_windows(file, line), wanted, "{line}");
     }
 }
+
+#[test]
+fn an_app_beside_is_another_process_of_the_same_program() {
+    let program = std::path::Path::new("/A/PR Watch.app/Contents/MacOS/PR Watch");
+    let own = "40 1 S /A/PR Watch.app/Contents/MacOS/PR Watch window --after-pid 12\n";
+    let other = "41 1 S /A/PR Watch.app/Contents/MacOS/PR Watch --relaunched hidden\n";
+
+    assert!(!Processes::from_ps(own).has_app_beside(program, 40));
+    assert!(Processes::from_ps(&format!("{own}{other}")).has_app_beside(program, 40));
+}

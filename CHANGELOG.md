@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An update with two hidden copies of PR Watch brings no window to the front
+
+- **Fixed** When you run two copies of PR Watch from one app, both with the window hidden, an update no longer puts the window of one over what you type. The second copy also comes back at once. Before, it could take half a minute.
+
 ### A session keeps its right to edit its PR's text, and the commands lent to it, when PR Watch cannot read its sessions or the file for a moment
 
 - **Fixed** One failed read no longer takes away what a running session may do. It can still edit the text of a PR of its story or subtask, and run the Git commands lent to it. When the commands of a change you hand over cannot be lent, the answer says so, and the session is still told of the change.

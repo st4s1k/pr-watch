@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A stopped review that waits hours for its second try no longer blocks the PR's merge
+
+- **Fixed** A review of a teammate's PR that stops by itself is tried once more. When that second try must wait for your plan's usage reset, your working hours or the next day, the PR no longer says "Reviewing" and can be merged meanwhile. The same goes when **Review in the background** is off. The second try blocks the merge again when it starts. Before, the PR stayed blocked all that time with no review running.
+
 ### The error of a story's status comment stays until the comment is right
 
 - **Fixed** When Jira fails a write to a story's status comment, its line in Errors now stays until the comment is right. Before, it went away at a check that did not get to that story, and came back later as a new error.

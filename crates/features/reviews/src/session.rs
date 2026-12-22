@@ -34,6 +34,7 @@ use crate::plan::PlanLimit;
 use crate::posting::Posting;
 use crate::queue::Entry;
 use crate::rebaseline::RebaseLine;
+use crate::reviewrules::Rules;
 use crate::runs::Runs;
 use crate::standing::Standing;
 use crate::stops::Stops;
@@ -666,13 +667,13 @@ impl<'a> SessionWords<'a> {
         let state_dir = self.parts.state_dir;
         let mut off = 0;
         let settings = Settings::of(state_dir);
+        let background = Rules::read(state_dir).background;
         let running = ctx.reg.running();
         let mut tried = Vec::new();
         for (key, lock) in Lock::all(ctx.conn).unwrap_or_default() {
-            if running.contains(&key)
-                || Lock::read_or_keep(&key, "retry", ReviewPass::of(&key).waits_to_try_again(ctx))
-                    .unwrap_or(true)
-            {
+            let pass = ReviewPass::of(&key);
+            let waits = pass.waits_to_try_again(ctx, background);
+            if running.contains(&key) || Lock::read_or_keep(&key, "retry", waits).unwrap_or(true) {
                 continue;
             }
             let Some((repo, pr)) = self.watched(&settings, &key) else {
@@ -684,7 +685,7 @@ impl<'a> SessionWords<'a> {
                 continue;
             };
             let live = held.is_some_and(|claim| claim.session == lock.session);
-            if live && !ReviewPass::of(&key).end_pending(ctx) {
+            if live && !pass.end_pending(ctx) {
                 let mut lock = lock;
                 if ctx.now - lock.at >= lock::REFRESH {
                     self.locks()

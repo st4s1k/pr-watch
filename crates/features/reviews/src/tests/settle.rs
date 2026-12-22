@@ -1219,7 +1219,7 @@ mod paused {
     }
 
     #[test]
-    fn a_round_keeps_the_lock_of_a_review_that_waits_for_its_retry() {
+    fn a_round_keeps_the_lock_of_a_review_that_waits_for_a_free_worker() {
         use crate::lock::Lock;
         use prw_core::config::Settings;
         use prw_core::githost::Wrote;
@@ -1227,12 +1227,13 @@ mod paused {
         w.watched();
         let state_dir = w.state_dir();
         Settings::put(&state_dir, &["me"], serde_json::json!("me")).unwrap();
-        Settings::put(
-            &state_dir,
-            &["auto_review", "background"],
-            serde_json::json!(false),
-        )
-        .unwrap();
+        w.other_runs();
+        w.sessions
+            .expect_info()
+            .returning(|_| Ok(serde_json::json!({"attached": false})));
+        w.sessions
+            .expect_screen()
+            .returning(|_| Ok(serde_json::json!({"lines": []})));
         paused(&mut w);
         Lock {
             id: "old-lock".into(),

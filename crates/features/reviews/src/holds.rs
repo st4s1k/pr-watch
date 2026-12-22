@@ -80,6 +80,13 @@ impl Hold {
             .max_by_key(|hold| hold.until.unwrap_or(i64::MAX))
     }
 
+    pub fn is_long(&self) -> bool {
+        match self.reason {
+            Reason::Plan | Reason::Usage | Reason::Hours | Reason::Limit => true,
+            Reason::Quiet | Reason::Pause | Reason::Network => false,
+        }
+    }
+
     fn json(&self) -> Value {
         json!({
             "reason": self.reason, "since": clock::stamp(self.since), "until": self.until.map(clock::stamp),

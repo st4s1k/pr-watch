@@ -14,3 +14,4 @@ second stop the card shows Stopped and names why each try stopped. Why: four pas
 2026-12-06, and its card said only "pushed new commits". On 2026-12-06, on [review-bands-3], the maintainer noted that showing Your turn without a retry failure reason is not enough.
 Was: A pass stopped at its time limit is tried once more by itself. A second stop there, or a Stop you press, is not
 tried again. Review now on its card, or its next event, starts another.
+Then (2026-12-22): its lock stays while the second try waits for a free worker. It comes off when the try waits for the usage reset, the working hours or the next day. Why: a teammate's PR stayed blocked with no review running. The dev chat added this.

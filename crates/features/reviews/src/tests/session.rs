@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::*;
+use crate::holds::{Hold, Reason};
 use crate::sessionworld::{repo_on_github as repo, Mocks};
 
 static RUN: AtomicU32 = AtomicU32::new(0);
@@ -57,7 +58,7 @@ impl World {
         self.now = now;
     }
 
-    fn paused(&mut self) {
+    fn seen(&mut self) {
         for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
             Call {
                 tbl: "pr",
@@ -71,6 +72,16 @@ impl World {
             .send(&mut self.conn, &self.reg, NOW)
             .unwrap();
         }
+    }
+
+    fn queued(&mut self, entry: &Entry) {
+        self.seen();
+        self.run(|_, ctx| ReviewPass::of(KEY).queue(ctx).unwrap());
+        entry.put(&mut self.conn, KEY).unwrap();
+    }
+
+    fn paused(&mut self) {
+        self.seen();
         self.run(|_, ctx| {
             let pass = ReviewPass::of(KEY);
             pass.queue(ctx).unwrap();
@@ -617,6 +628,108 @@ fn a_sweep_keeps_a_lock_whose_retry_cannot_be_read() {
             .any(|line| line.starts_with(KEY) && line.contains("lock kept")),
         "{said:?}"
     );
+}
+
+fn waits_for_its_second_try(entry: Entry, held_by: Option<Reason>) -> World {
+    let mut w = World::new().locked("9001");
+    w.swept_lock();
+    w.queued(&Entry {
+        retry: true,
+        ..entry
+    });
+    if let Some(reason) = held_by {
+        let hold = Hold {
+            reason,
+            since: NOW - 60,
+            until: Some(NOW + HOURS),
+            limit: None,
+        };
+        Hold::put(&mut w.conn, KEY, vec![hold]).unwrap();
+    }
+    w
+}
+
+fn its_lock_stays(mut w: World, why: &str) {
+    w.host.expect_edit_review().never();
+    w.host.expect_dismiss().never();
+    assert_eq!(w.sweep(), 0, "{why}");
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_some(), "{why}");
+}
+
+fn its_lock_comes_off_once(w: &mut World, why: &str) {
+    w.lock_lands_off();
+    assert_eq!(w.sweep(), 1, "{why}");
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_none(), "{why}");
+    assert_eq!(w.sweep(), 0, "{why}");
+    let state = w.run(|_, ctx| ReviewPass::of(KEY).state(ctx).unwrap());
+    assert_eq!(state.as_deref(), Some("queued"), "{why}");
+    let entry = Entry::get(&w.conn, KEY).unwrap();
+    assert!(entry.is_some_and(|entry| entry.retry), "{why}");
+}
+
+fn no_background(w: &World) {
+    Settings::put(
+        &StateDir::new(&w.dir),
+        &["auto_review", "background"],
+        serde_json::json!(false),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_second_try_that_waits_for_minutes_keeps_its_lock() {
+    for held_by in [None, Some(Reason::Quiet), Some(Reason::Pause)] {
+        its_lock_stays(
+            waits_for_its_second_try(Entry::default(), held_by),
+            &format!("{held_by:?}"),
+        );
+    }
+}
+
+#[test]
+fn a_second_try_that_waits_for_hours_gives_its_lock_back_once_and_stays_queued() {
+    for reason in [Reason::Plan, Reason::Usage, Reason::Hours, Reason::Limit] {
+        its_lock_comes_off_once(
+            &mut waits_for_its_second_try(Entry::default(), Some(reason)),
+            reason.word(),
+        );
+    }
+}
+
+#[test]
+fn a_second_try_that_background_off_never_starts_gives_its_lock_back_once() {
+    let mut w = waits_for_its_second_try(Entry::default(), None);
+    no_background(&w);
+    its_lock_comes_off_once(&mut w, "background off");
+}
+
+#[test]
+fn a_second_try_you_asked_for_keeps_its_lock_with_background_off() {
+    let asked = Entry {
+        asked: Some(1),
+        ..Entry::default()
+    };
+    let w = waits_for_its_second_try(asked, None);
+    no_background(&w);
+    its_lock_stays(w, "asked for");
+}
+
+#[test]
+fn a_second_try_whose_lock_came_off_posts_a_lock_again_at_the_same_head() {
+    let mut w = waits_for_its_second_try(Entry::default(), Some(Reason::Plan));
+    keep::Keep::on(&w.conn)
+        .note_put("review-done", KEY, "a000301")
+        .unwrap();
+    its_lock_comes_off_once(&mut w, "plan");
+    w.host
+        .expect_review()
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("9002".into()));
+    w.host.expect_fold_old_reviews().returning(|_, _, _| Ok(()));
+    let said = w
+        .run(|words, ctx| words.start_pass(ctx, &repo(), &pr(), "s2", false))
+        .unwrap();
+    assert!(said.contains("lock: 9002"), "{said}");
 }
 
 #[test]

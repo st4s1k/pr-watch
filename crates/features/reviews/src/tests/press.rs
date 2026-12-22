@@ -1015,35 +1015,7 @@ fn front_ignores_hours_hold_and_asks_when_worker_is_busy() {
     let mut w = World::new("front-ignores-hours");
     w.watched();
     w.queued();
-    let other_key = "orders#302";
-    let other_id = "orders-302-review";
-    w.picture(&Picture {
-        key: other_key.into(),
-        head: "def4560".parse().ok(),
-        ..Picture::default()
-    });
-    w.ctx(|_, _, _, ctx| {
-        prw_pr::request::PullRequest::first_seen(
-            ctx,
-            other_key,
-            prw_pr::event::PrEvent::SeenOpen,
-            prw_pr::pr::Pr::WaitsForApproval,
-        )
-        .unwrap();
-        let pass = ReviewPass::of(other_key);
-        pass.queue(ctx).unwrap();
-        pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-        pass.started(ctx, other_id, false).unwrap();
-    });
-    w.live(other_id, Kind::Review, "working", NOW - 60);
-    w.conn
-        .write(|tx| {
-            tx.exec(
-                "UPDATE sessions SET pr = ?1 WHERE id = ?2",
-                [other_key, other_id],
-            )
-        })
-        .unwrap();
+    w.other_runs();
     Hold::put(
         &mut w.conn,
         KEY,
@@ -1073,35 +1045,7 @@ fn front_still_answers_limit_hold_when_hours_hold_is_also_present() {
     let mut w = World::new("front-keeps-limit");
     w.watched();
     w.queued();
-    let other_key = "orders#302";
-    let other_id = "orders-302-review";
-    w.picture(&Picture {
-        key: other_key.into(),
-        head: "def4560".parse().ok(),
-        ..Picture::default()
-    });
-    w.ctx(|_, _, _, ctx| {
-        prw_pr::request::PullRequest::first_seen(
-            ctx,
-            other_key,
-            prw_pr::event::PrEvent::SeenOpen,
-            prw_pr::pr::Pr::WaitsForApproval,
-        )
-        .unwrap();
-        let pass = ReviewPass::of(other_key);
-        pass.queue(ctx).unwrap();
-        pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-        pass.started(ctx, other_id, false).unwrap();
-    });
-    w.live(other_id, Kind::Review, "working", NOW - 60);
-    w.conn
-        .write(|tx| {
-            tx.exec(
-                "UPDATE sessions SET pr = ?1 WHERE id = ?2",
-                [other_key, other_id],
-            )
-        })
-        .unwrap();
+    w.other_runs();
     Hold::put(
         &mut w.conn,
         KEY,

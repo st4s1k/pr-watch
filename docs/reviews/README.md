@@ -116,7 +116,7 @@ Every event records `review: auto` or `notify only` with the reason, such as `of
 - **Manual sessions.** Turning off **Review in the background** lets you run reviews manually. Cards show red if a lock stalls for 10 minutes.
 - **No approval on stale or conflicting PRs.** PR Watch never approves or marks ready if a PR conflicts with `main` or fails **Stale main**. After the author updates cleanly, a short pass checks the rebase and approves.
 - **Review lock and notes.** Others' PR descriptions are not reviewed unless code creates a merge risk. `pr-watch merge-after` marks merge order in amber without blocking, and title asks never post a change request.
-- **GitHub lock comment.** Passes post a six-step progress comment while running, dismiss it when done, and hide older finished locks as outdated.
+- **GitHub lock comment.** Passes post a six-step progress comment while running, dismiss it when done, and hide older finished locks as outdated. A stopped review keeps its lock while its second try waits for a free worker. The lock comes off while the try waits for the usage reset, your working hours or the next day.
 
 </details>
 

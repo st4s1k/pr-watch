@@ -8,7 +8,10 @@ use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
+use prw_pr::event::PrEvent;
 use prw_pr::picture::Picture;
+use prw_pr::pr::Pr;
+use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
 use prw_store::door::Call;
 use prw_store::keep;
@@ -233,6 +236,27 @@ impl World {
             pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
             pass.started(ctx, &id, false).unwrap();
         });
+    }
+
+    pub(crate) fn other_runs(&mut self) {
+        let key = "orders#302";
+        let id = "orders-302-review";
+        self.picture(&Picture {
+            key: key.into(),
+            head: "def4560".parse().ok(),
+            ..Picture::default()
+        });
+        self.ctx(|_, _, _, ctx| {
+            PullRequest::first_seen(ctx, key, PrEvent::SeenOpen, Pr::WaitsForApproval).unwrap();
+            let pass = ReviewPass::of(key);
+            pass.queue(ctx).unwrap();
+            pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+            pass.started(ctx, id, false).unwrap();
+        });
+        self.live(id, Kind::Review, "working", NOW - 60);
+        self.conn
+            .write(|tx| tx.exec("UPDATE sessions SET pr = ?1 WHERE id = ?2", [key, id]))
+            .unwrap();
     }
 
     pub(crate) fn ctx<T>(

@@ -21,6 +21,7 @@ use prw_types::loads::{Load, Loads};
 
 use crate::claim::Claim;
 use crate::closes::Close;
+use crate::holds::Hold;
 use crate::plan::PlanLimit;
 use crate::queue::Entry;
 use crate::rules::pass::{
@@ -333,9 +334,11 @@ impl<'a> ReviewPass<'a> {
         )
     }
 
-    pub fn waits_to_try_again(&self, ctx: &Ctx) -> Result<bool, Failure> {
+    pub fn waits_to_try_again(&self, ctx: &Ctx, background: bool) -> Result<bool, Failure> {
         Ok(self.state(ctx)?.as_deref() == Some("queued")
-            && Entry::get(ctx.conn, self.key)?.is_some_and(|entry| entry.retry))
+            && Entry::get(ctx.conn, self.key)?
+                .is_some_and(|entry| entry.retry && entry.may_start(background))
+            && !Hold::kept(ctx.conn, self.key)?.iter().any(Hold::is_long))
     }
 }
 

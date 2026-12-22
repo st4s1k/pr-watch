@@ -183,6 +183,21 @@ fn a_pr_whose_session_put_it_on_the_new_head_itself_waits_no_more() {
 }
 
 #[test]
+fn a_pr_goes_on_waiting_when_git_cannot_say_what_it_stood_on() {
+    let mut world = World::new("waits-silent");
+    let (mocks, stack) = pressed_and_ended(&mut world);
+    stack.silent.lock().unwrap().push(("0000111", "dddd444"));
+    checked(&mut world, &mocks);
+    assert!(waits(&world));
+    assert_eq!(pushes_above(&stack), 0);
+
+    stack.silent.lock().unwrap().clear();
+    checked(&mut world, &mocks);
+
+    follows(&mut world, &stack);
+}
+
+#[test]
 fn a_pr_waits_no_more_once_it_or_the_pr_below_is_closed_or_merged() {
     for (name, key, end) in [
         ("waits-closed", ABOVE, Pr::Closed),

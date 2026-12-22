@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The top one of three PRs built on each other is rebased without the lowest one's old commits
+
+- **Fixed** You have three PRs built on each other. PR Watch pushes a change to the lowest one, and you or your session rebase the middle one. PR Watch now rebases the top one without the lowest one's old commits. Before, those could stop the rebase with a conflict that was none, and a conflict session started on it. A session of yours that holds the top PR is now told the right rebase command too.
+
 ### With Auto-rebase off, a PR built on one you rebase follows once its own session has ended
 
 - **Fixed** You press **Rebase now** on a PR, and another PR of yours is built on it. If a session, a private review or a job of PR Watch works on that upper PR, it now moves at the first check after that work ends. The same holds for an upper PR whose fixes wait for your push. Before, with Auto-rebase off, it stayed on the old commits until GitHub reported a conflict, and nothing said so.

@@ -10,7 +10,7 @@ use crate::sessionid::BadSessionId;
 use crate::statedir::StateDirError;
 use crate::ticketkey::BadTicketKey;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failure {
     pub code: u8,
     pub line: String,

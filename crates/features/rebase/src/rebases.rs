@@ -203,27 +203,22 @@ impl<'a> Rebases<'a> {
         let target = match rebase.target_in(
             lane,
             under,
-            built_on.as_ref().map(|(k, _)| k.as_str()),
+            built_on.as_ref().map(|(_, below)| below),
             version,
         )? {
             Ok(target) => target,
             Err(skip) => return self.skipped_in(lane, &picture, &skip),
         };
-        let base = target.base.as_str();
-        self.checkouts()
-            .clone_fetch(&repo, &[base])
-            .map_err(usage)?;
-        let upstream = format!("refs/remotes/origin/{base}");
         Start::keep_in(
             lane,
             self.git,
             &folder,
             key,
             picture.head_str(),
-            &upstream,
+            &target.upstream,
             version,
         )?;
-        let tried = Attempt::start(self.git, &folder, &upstream, target.since.as_deref())
+        let tried = Attempt::start(self.git, &folder, &target.upstream, target.since.as_deref())
             .map_err(|why| usage(why.to_string()))?;
         Self::finish_attempt_in(
             lane,
@@ -246,7 +241,6 @@ impl<'a> Rebases<'a> {
         version: Option<i64>,
     ) -> Result<Ran, Failure> {
         let key = rebase.picture.key.as_str();
-        let upstream = format!("refs/remotes/origin/{}", target.base);
         match tried {
             Attempt::Clean => {
                 let why = match (&target.under, built_on) {
@@ -261,7 +255,7 @@ impl<'a> Rebases<'a> {
                 };
                 let told = Pushed {
                     why,
-                    base: (target.base.as_str(), &upstream),
+                    base: (target.base.as_str(), target.upstream.as_str()),
                     since: target.since.as_deref(),
                 };
                 rebase.ended_in(lane, "rebase", job, Some(&told), version)

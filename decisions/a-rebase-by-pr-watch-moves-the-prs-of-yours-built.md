@@ -13,8 +13,13 @@ holds O gets its own commits moved onto N (`git rebase --onto N O`). They are pu
 that one follow, base first. The same skips, comment ("Rebased on #149 `d4caaa5`, which is now on main `b8c1d0d`. This
 PR's diff is unchanged.") and carried-over review apply.
 Only pr-watch's own pushes count (the last 20 heads PR Watch pushed over are kept with the base PR). A PR whose base
-someone else rebased is left alone. One passed over (its private review ran) moves at a later check while Auto-rebase is on, or by Rebase
-now on its own card. Rebase now's question names the PRs that follow.
+someone else rebased does not follow that push. Its own turn rebases it once it is behind its base. When no old head of
+the base is under it, that turn starts at an old head of a PR below the base. It takes the nearest PR and its newest
+head that the base itself no longer holds (2026-12-22). When git cannot answer, nothing is rebased or pushed. Its session, when one holds it, is told the same start. Why: PR Watch amended the
+lowest of three PRs and a session moved the middle one. The top one's rebase then replayed the lowest one's old commits
+and stopped on a conflict that was none.
+One passed over (its private review ran) moves at a later check while Auto-rebase is on. Rebase now on its base
+leaves a note that moves it too (below). Rebase now's question names the PRs that follow.
 Why: a PR turned red with "Conflicts with feature/…" after Auto-rebase rebased its base PR on main. The maintainer asked why and queued a bug fix. A `git rebase --onto` applied clean.
 A push PR Watch's own fix session made on Auto-push's word counts as pr-watch's own (2026-10-16). The PRs built on it
 move at the next check, the same way ("Rebased on #107's new head `b41aec2`."). A stacked move that conflicts says

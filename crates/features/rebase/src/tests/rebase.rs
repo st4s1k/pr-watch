@@ -474,13 +474,18 @@ fn a_failing_check_stops_the_push() {
 #[test]
 fn a_pr_on_a_rebased_base_replays_only_its_own_commits() {
     let mut world = World::behind("replays-own");
-    world.keep_note(RebasedFrom::NOTE, "orders#166", "below-old");
+    world.keep_note(RebasedFrom::NOTE, "orders#166", "cccc166");
+    let below = Picture {
+        key: "orders#166".into(),
+        ..picture("aaaa166")
+    };
     let mut mocks = Mocks::default();
+    mocks.git.expect_fetch().returning(|_, _| Ok(()));
     mocks
         .git
-        .expect_is_ancestor()
-        .withf(|_, old, new| old == "below-old" && new == "HEAD")
-        .returning(|_, _, _| true);
+        .expect_merge_base()
+        .withf(|_, old, new| old == "cccc166" && new == "HEAD")
+        .returning(|_, old, _| Ok(old.parse().unwrap()));
     let state_dir = world.state_dir.clone();
     let repo = world.repo();
     let pr: PrKey = KEY.parse().unwrap();
@@ -497,12 +502,12 @@ fn a_pr_on_a_rebased_base_replays_only_its_own_commits() {
         .target_in(
             &DirectCtx::on(&mut world.ctx(NOW)),
             None,
-            Some("orders#166"),
+            Some(&below),
             None,
         )
         .unwrap()
         .unwrap();
-    assert_eq!(target.since.as_deref(), Some("below-old"));
+    assert_eq!(target.since.as_deref(), Some("cccc166"));
     assert_eq!(target.base, "main");
 }
 

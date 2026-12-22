@@ -48,6 +48,7 @@ struct Stack {
     layers: Vec<Layer>,
     holds: Vec<(&'static str, &'static str)>,
     lost: Mutex<Vec<&'static str>>,
+    silent: Mutex<Vec<(&'static str, &'static str)>>,
     stopped: Mutex<Vec<&'static str>>,
     clashes: Mutex<Vec<&'static str>>,
     changed: Vec<&'static str>,
@@ -136,6 +137,7 @@ fn stack_of(
         layers: all,
         holds: Vec::new(),
         lost: Mutex::default(),
+        silent: Mutex::default(),
         stopped: Mutex::default(),
         clashes: Mutex::default(),
         changed: Vec::new(),
@@ -178,8 +180,24 @@ fn moving(stack: Stack) -> (Mocks, Arc<Stack>) {
         .git
         .expect_is_ancestor()
         .returning(move |at, old, new| {
-            let new = if new == "HEAD" { seen.head_at(at) } else { new };
-            seen.holds.contains(&(old, new))
+            let new = seen.resolve(at, new).unwrap();
+            seen.holds.contains(&(old, new.as_str()))
+        });
+    let seen = Arc::clone(&stack);
+    mocks
+        .git
+        .expect_merge_base()
+        .returning(move |at, old, head| {
+            let head = seen.resolve(at, head).unwrap_or_default();
+            if seen.silent.lock().unwrap().contains(&(old, head.as_str())) {
+                return Err(Failed::TimedOut);
+            }
+            let shared = if seen.holds.contains(&(old, head.as_str())) {
+                old
+            } else {
+                "aaaa000"
+            };
+            Ok(shared.parse().unwrap())
         });
     let seen = Arc::clone(&stack);
     mocks
@@ -247,10 +265,6 @@ fn moving(stack: Stack) -> (Mocks, Arc<Stack>) {
         })
     });
     mocks.git.expect_count().returning(|_, _, _| Ok(1));
-    mocks
-        .git
-        .expect_merge_base()
-        .returning(|_, _, _| Ok("aaaa000".parse().unwrap()));
     mocks
         .git
         .expect_range_diff()
@@ -1281,6 +1295,171 @@ fn a_pr_is_not_rebased_while_the_old_heads_of_its_base_cannot_be_read() {
 
     assert!(ran.is_err());
     assert_eq!(stack.seen.lock().unwrap().rebased, Vec::<String>::new());
+}
+
+const MIDDLE: (&str, &str, &str, &str) = (ABOVE, ABOVE_BRANCH, "eeee555", "eeee556");
+const ON_MIDDLE: (&str, &str, &str, &str) = (TOP, "ORD-7-top", "ffff666", "ffff777");
+
+fn top_behind_a_middle_you_moved(world: &mut World) -> Stack {
+    stacked(world, &[MIDDLE, ON_MIDDLE]);
+    world.enter(KEY, Pr::InReview);
+    world.enter(TOP, Pr::BehindMain);
+    world.keep_note(FROM, KEY, "0000111");
+    let mut stack = stack_of(world, &[MIDDLE, ON_MIDDLE]);
+    stack.seen.get_mut().unwrap().moved.push(KEY);
+    stack.holds.push(("0000111", "ffff666"));
+    stack
+}
+
+fn top_rebased(world: &mut World, stack: Stack) -> Vec<String> {
+    let (mocks, stack) = moving(stack);
+    let state_dir = world.state_dir.clone();
+    mocks
+        .rebases(&state_dir)
+        .run(&mut world.ctx(NOW), TOP, By::Check)
+        .unwrap();
+    let rebased = stack.seen.lock().unwrap().rebased.clone();
+    rebased
+}
+
+fn top_from(since: Option<&str>) -> [String; 1] {
+    [format!(
+        "{TOP} refs/remotes/origin/{ABOVE_BRANCH} {since:?}"
+    )]
+}
+
+#[test]
+fn the_top_of_three_prs_moves_without_the_lowest_ones_old_commits() {
+    let mut world = World::new("three-top");
+    let stack = top_behind_a_middle_you_moved(&mut world);
+
+    assert_eq!(top_rebased(&mut world, stack), top_from(Some("0000111")));
+}
+
+#[test]
+fn the_top_of_three_prs_gets_a_plain_rebase_while_the_middle_one_holds_the_lowest_ones_old_head() {
+    let mut world = World::new("three-middle-stays");
+    let mut stack = top_behind_a_middle_you_moved(&mut world);
+    stack.holds.push(("0000111", "eeee555"));
+
+    assert_eq!(top_rebased(&mut world, stack), top_from(None));
+}
+
+#[test]
+fn the_top_of_three_prs_that_holds_no_old_head_gets_a_plain_rebase() {
+    let mut world = World::new("three-no-old-head");
+    let mut stack = top_behind_a_middle_you_moved(&mut world);
+    stack.holds.clear();
+
+    assert_eq!(top_rebased(&mut world, stack), top_from(None));
+}
+
+#[test]
+fn the_top_of_three_prs_starts_from_the_middle_ones_old_head_when_one_is_kept() {
+    for (name, lowest_reads) in [("three-nearest", true), ("three-nearest-unread", false)] {
+        let mut world = World::new(name);
+        let mut stack = top_behind_a_middle_you_moved(&mut world);
+        world.keep_note(FROM, ABOVE, "dddd444");
+        stack.holds.push(("dddd444", "ffff666"));
+        if !lowest_reads {
+            world.break_note(FROM, KEY);
+        }
+
+        let rebased = top_rebased(&mut world, stack);
+
+        assert_eq!(rebased, top_from(Some("dddd444")), "{name}");
+    }
+}
+
+#[test]
+fn the_top_of_three_prs_is_not_rebased_while_the_lowest_ones_old_heads_cannot_be_read() {
+    let mut world = World::new("three-unread");
+    let stack = top_behind_a_middle_you_moved(&mut world);
+    world.break_note(FROM, KEY);
+    let (mocks, stack) = moving(stack);
+    let state_dir = world.state_dir.clone();
+
+    let ran = mocks
+        .rebases(&state_dir)
+        .run(&mut world.ctx(NOW), TOP, By::Check);
+
+    assert!(ran.is_err());
+    assert_eq!(stack.seen.lock().unwrap().rebased, Vec::<String>::new());
+}
+
+#[test]
+fn the_top_of_three_prs_is_not_rebased_while_git_cannot_say_what_it_stood_on() {
+    for (name, silent_about) in [
+        ("three-silent-top", "ffff666"),
+        ("three-silent-middle", "eeee555"),
+    ] {
+        let mut world = World::new(name);
+        let stack = top_behind_a_middle_you_moved(&mut world);
+        stack.silent.lock().unwrap().push(("0000111", silent_about));
+        let (mocks, stack) = moving(stack);
+        let state_dir = world.state_dir.clone();
+
+        let ran = mocks
+            .rebases(&state_dir)
+            .run(&mut world.ctx(NOW), TOP, By::Check);
+
+        assert!(ran.is_err(), "{name}");
+        let rebased = stack.seen.lock().unwrap().rebased.clone();
+        assert_eq!(rebased, Vec::<String>::new(), "{name}");
+    }
+}
+
+#[test]
+fn a_pr_on_two_prs_built_on_each_other_gets_a_plain_rebase() {
+    let mut world = World::new("three-in-a-ring");
+    let mut stack = top_behind_a_middle_you_moved(&mut world);
+    stack.holds.clear();
+    let lowest = Picture {
+        base: ABOVE_BRANCH.into(),
+        ..world.pictured(KEY)
+    };
+    world.picture(KEY, lowest);
+
+    assert_eq!(top_rebased(&mut world, stack), top_from(None));
+}
+
+fn heard_on_top(name: &str, middle_holds_the_old_head: bool) -> Vec<String> {
+    let mut world = World::new(name);
+    let mut stack = top_behind_a_middle_you_moved(&mut world);
+    if middle_holds_the_old_head {
+        stack.holds.push(("0000111", "eeee555"));
+    }
+    let card = Picture {
+        ticket: "ORD-6".parse().ok(),
+        ..world.pictured(TOP)
+    };
+    world.picture(TOP, card);
+    auto_rebasing(&world);
+    world.your_session(YOURS);
+    let (mut mocks, _) = moving(stack);
+    let heard = mocks.hears();
+
+    checked(&mut world, &mocks);
+
+    letters(&heard)
+}
+
+#[test]
+fn the_session_of_the_top_of_three_prs_is_told_to_leave_the_lowest_ones_old_commits() {
+    assert_eq!(
+        heard_on_top("three-told", false),
+        [
+            "orders#169 is behind ORD-6-on-top: origin/ORD-6-on-top moved on. Your session holds it, so PR Watch \
+             does not rebase it. Rebase `ORD-7-top` with `git rebase --onto origin/ORD-6-on-top 0000111` and push it."
+        ]
+    );
+}
+
+#[test]
+fn the_session_of_the_top_of_three_prs_is_told_of_a_plain_rebase_while_the_middle_one_stays() {
+    let heard = heard_on_top("three-told-plain", true);
+    let plain = "Rebase `ORD-7-top` onto origin/ORD-6-on-top and push it.";
+    assert!(heard.iter().any(|one| one.ends_with(plain)), "{heard:?}");
 }
 
 #[test]

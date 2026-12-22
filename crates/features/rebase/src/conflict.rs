@@ -205,7 +205,7 @@ impl<'a> ConflictJob<'a> {
         let target = match rebase.target_in(
             lane,
             None,
-            built_on.as_ref().map(|(k, _)| k.as_str()),
+            built_on.as_ref().map(|(_, below)| below),
             Some(looked.version),
         )? {
             Ok(target) => target,
@@ -214,20 +214,18 @@ impl<'a> ConflictJob<'a> {
                 return Ok(Err(skip.text));
             }
         };
-        self.rebases
-            .checkouts()
-            .clone_fetch(repo, &[target.base.as_str()])?;
-        let upstream = format!("refs/remotes/origin/{}", target.base);
         Start::keep_in(
             lane,
             git,
             &folder,
             key,
             picture.head_str(),
-            &upstream,
+            &target.upstream,
             Some(looked.version),
         )?;
-        if Attempt::start(git, &folder, &upstream, target.since.as_deref())? == Attempt::Clean {
+        if Attempt::start(git, &folder, &target.upstream, target.since.as_deref())?
+            == Attempt::Clean
+        {
             let ran = rebase.ended_in(lane, "conflict", &looked.job, None, Some(looked.version));
             return Ok(Err(Self::told(ran?, ConflictRule::replayed_message)));
         }

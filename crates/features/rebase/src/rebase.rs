@@ -19,6 +19,7 @@ use prw_types::failure::{refused, usage, Failure};
 use prw_types::settings::Repo;
 use prw_types::CommitSha;
 
+use crate::baseheads::BaseHeads;
 use crate::guards::Skip;
 use crate::pushed::Pushed;
 use crate::rebases::Rebases;
@@ -39,6 +40,7 @@ pub enum Ran {
 pub(crate) struct Target {
     pub(crate) under: Option<Under>,
     pub(crate) base: String,
+    pub(crate) upstream: String,
     pub(crate) since: Option<String>,
 }
 
@@ -81,7 +83,7 @@ impl Rebase<'_> {
         &self,
         lane: &impl CtxLane,
         under: Option<Under>,
-        built_on: Option<&str>,
+        built_on: Option<&Picture>,
         version: Option<i64>,
     ) -> Result<Result<Target, Skip>, Failure> {
         let git = self.rebases.git;
@@ -105,16 +107,27 @@ impl Rebase<'_> {
             .as_ref()
             .map_or(&self.picture.base, |one| &one.default)
             .clone();
+        self.rebases
+            .checkouts()
+            .clone_fetch(self.repo, &[&base])
+            .map_err(usage)?;
+        let upstream = format!("refs/remotes/origin/{base}");
         let since = match (&under, built_on) {
             (Some(one), _) => one.start(git, self.folder, self.picture.head_str()),
-            (None, Some(base)) => {
-                let old_heads = lane.read(|ctx| RebasedFrom::heads(ctx.conn, base))??;
-                RebasedFrom::stood_on(&old_heads, |old| git.is_ancestor(self.folder, old, "HEAD"))
-                    .map(String::from)
-            }
+            (None, Some(below)) => lane.read(|ctx| BaseHeads::of(ctx, below))??.stood_on(
+                git,
+                self.folder,
+                "HEAD",
+                &upstream,
+            )?,
             (None, None) => None,
         };
-        Ok(Ok(Target { under, base, since }))
+        Ok(Ok(Target {
+            under,
+            base,
+            upstream,
+            since,
+        }))
     }
 
     fn stays_here_in(

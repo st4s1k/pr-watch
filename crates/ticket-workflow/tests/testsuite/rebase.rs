@@ -536,6 +536,34 @@ pub(crate) mod pr_rebase {
         assert_eq!(remote.file_of(&s, STACK, "b.txt"), "the fixed thing");
         assert_eq!(kept(&s, "orders#168")["state"], "waits_for_approval");
     }
+
+    #[test]
+    fn the_top_of_three_prs_moves_with_no_conflict_after_you_moved_the_middle_one() {
+        let w = World::new(ON);
+        let s = &w.s;
+        let remote = remote(s);
+        let OnParent { parent, .. } = remote.built_on_parent(s);
+        let top = remote.stacked(s);
+        let middle = remote.parent_is_amended(s, &parent);
+        let lowest = remote.head_of(s, PARENT);
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        RebasedFrom::add(&db, "orders#166", &parent).unwrap();
+        open_prs(
+            s,
+            &[
+                mine(166, (&lowest, PARENT, "main"), "clean"),
+                mine(167, (&middle, BRANCH, PARENT), "clean"),
+                mine(168, (&top, STACK, BRANCH), "behind"),
+            ],
+        );
+        check(s);
+        check(s);
+        assert_eq!(w.sessions(), Vec::<Value>::new());
+        assert_eq!(remote.branch_head(s), middle);
+        assert_eq!(remote.commits_over(s, BRANCH, STACK), 1);
+        assert_eq!(remote.file_of(s, STACK, "b.txt"), "the thing");
+        assert_eq!(remote.file_of(s, STACK, "d.txt"), "the other thing");
+    }
 }
 
 mod act_base_change {

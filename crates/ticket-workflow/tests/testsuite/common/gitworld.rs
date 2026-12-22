@@ -149,6 +149,18 @@ impl Remote {
         self.head_of(s, PARENT)
     }
 
+    pub fn parent_is_amended(&self, s: &Sandbox, parent: &str) -> String {
+        let t = &self.teammate;
+        git(s, t, &["checkout", "-q", PARENT]);
+        git(s, t, &["reset", "-q", "--soft", "main"]);
+        git(s, t, &["commit", "-q", "-m", "the base"]);
+        git(s, t, &["push", "-q", "--force", "origin", PARENT]);
+        git(s, t, &["checkout", "-q", BRANCH]);
+        git(s, t, &["rebase", "-q", "--onto", PARENT, parent]);
+        git(s, t, &["push", "-q", "--force", "origin", BRANCH]);
+        self.branch_head(s)
+    }
+
     pub fn parent_is_squash_merged(&self, s: &Sandbox) {
         let t = &self.teammate;
         git(s, t, &["checkout", "-q", "main"]);

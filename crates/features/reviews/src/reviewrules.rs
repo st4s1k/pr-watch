@@ -48,13 +48,6 @@ impl Rules {
             .map(|max| format!("{lines} lines is over the limit of {max} lines"))
     }
 
-    pub(crate) fn auto_on(&self, state_dir: &StateDir, repo: &str) -> bool {
-        self.on
-            && repo
-                .parse()
-                .is_ok_and(|name| Settings::of(state_dir).repo_review_on(&name))
-    }
-
     pub(crate) fn mine_on(state_dir: &StateDir) -> bool {
         Settings::of(state_dir).private_review()
     }

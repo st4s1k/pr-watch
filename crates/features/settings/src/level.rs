@@ -99,10 +99,10 @@ impl Level {
     }
 
     pub fn auto_source(settings: &Settings, repo: &str, author: &str) -> (bool, RuleKind) {
-        if !settings.auto_review() {
+        let level = Self::resolve(settings.raw(), repo, author, Reading::SwitchAsks);
+        if !settings.auto_review() && !level.by_rule {
             return (false, RuleKind::Everyone);
         }
-        let level = Self::resolve(settings.raw(), repo, author, Reading::SwitchAsks);
         (matches!(level.level, "full" | "comments"), level.kind)
     }
 

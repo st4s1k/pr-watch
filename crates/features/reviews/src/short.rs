@@ -1,11 +1,12 @@
+use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::session;
 use prw_pr::engine::{Ctx, PASS_SHORT};
 use prw_pr::picture::Picture;
+use prw_settings::prauto::PrAuto;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::failure::{refused, Failure};
-use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 
@@ -131,12 +132,14 @@ impl Kind {
         rules: &Rules,
         picture: &Picture,
     ) -> Option<String> {
-        let repo = PrKey::repo_of(&picture.key)?;
         if picture.mine || picture.flags.draft || picture.merged || picture.closed {
             return None;
         }
-        let level = Level::of_pr(conn, state_dir, &picture.key, &picture.author);
-        if level.level == "none" || !(self.on)(&level) || !rules.auto_on(state_dir, repo) {
+        let (key, author) = (&picture.key, &picture.author);
+        let settings = Settings::of(state_dir);
+        let level = Level::of_pr_in(conn, &settings, key, author);
+        let by_itself = PrAuto::of(conn, &settings, key, author, picture.mine).on;
+        if level.level == "none" || !(self.on)(&level) || !by_itself {
             return None;
         }
         if rules.too_big(picture.size).is_some() {

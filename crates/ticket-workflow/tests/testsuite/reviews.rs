@@ -536,6 +536,32 @@ mod passes {
     }
 
     #[test]
+    fn a_rule_that_says_full_review_starts_its_authors_pass_with_automatic_review_off() {
+        let w = World::new(
+            &CONFIG
+                .replace(
+                    "\"on\": true, \"max_lines\"",
+                    "\"on\": false, \"max_lines\"",
+                )
+                .replace(
+                    "\"working_hours\"",
+                    "\"rules\": [{\"author\": \"ann\", \"review_level\": \"full\"}], \"working_hours\"",
+                ),
+        );
+        github(&w);
+        check(&w, T1);
+        assert_eq!(
+            running(&w),
+            [session_id(Kind::Review, "", "orders", "201")],
+            "the rule on ann wins over the switch"
+        );
+        let server = serve(&w, T1);
+        let bob = card(&status(&server), 202);
+        server.stop();
+        assert!(bob["queued"].is_null(), "no rule answers for bob: {bob}");
+    }
+
+    #[test]
     fn a_pr_held_by_the_size_limit_is_taken_again_when_the_limit_is_raised() {
         let w = World::new(CONFIG);
         github(&w);
@@ -8176,7 +8202,7 @@ mod short_passes {
 
     fn config(top: &str, review: &str) -> String {
         format!(
-            r#"{{"me": "me", "check_interval": 0, "review_level": "ask", {top}
+            r#"{{"me": "me", "check_interval": 0, {top}
         "repos": [{{"repo": "acme/orders", "name": "orders"}}],
         "auto_review": {{"on": true, "at_once": {{"prs": 1, "mine": 1}}{review}}}}}"#
         )
@@ -8272,6 +8298,14 @@ mod short_passes {
         remote.main_moves(&w.s, "a.txt", "main's line\n");
     }
 
+    fn first_look(w: &World, remote: &Remote) {
+        w.s.first_look();
+        github(w, &remote.head, &json!({}), &[]);
+        check(w, BEFORE);
+        assert_eq!(pass(w), None, "a first look starts no full review");
+    }
+
+    const BEFORE: &str = "2026-11-03T09:59:00Z";
     const T0: &str = "2026-11-03T10:00:00Z";
     const T1: &str = "2026-11-03T10:01:00Z";
     const T2: &str = "2026-11-03T10:02:00Z";
@@ -8280,8 +8314,7 @@ mod short_passes {
     fn a_pr_moved_to_quiet_gets_no_short_pass() {
         let w = World::new(&config("", ""));
         let mut remote = remote(&w.s);
-        github(&w, &remote.head, &json!({}), &[]);
-        check(&w, T0);
+        first_look(&w, &remote);
         let hold =
             w.s.prw(&["state", "move", "pr", "orders#167", "hold", "--by", "you"]);
         assert_eq!(hold.code, 0, "{}", hold.err);
@@ -8291,11 +8324,65 @@ mod short_passes {
         assert_eq!(pass(&w), None);
     }
 
+    fn conflict_after_first_look(config: &str, own_switch: Option<bool>) -> World {
+        let w = World::new(config);
+        let mut remote = remote(&w.s);
+        conflict(&w, &mut remote);
+        first_look(&w, &remote);
+        if let Some(on) = own_switch {
+            let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+            prw_store::keep::Keep::on(&db)
+                .put_switch("orders#167", "auto_review", on)
+                .unwrap();
+        }
+        github(&w, &remote.head, &json!({"mergeable": "CONFLICTING"}), &[]);
+        check(&w, T0);
+        w
+    }
+
+    #[test]
+    fn a_pr_reviewed_only_when_you_ask_gets_no_short_pass() {
+        let everyone_off = config("", "").replace(r#""on": true"#, r#""on": false"#);
+        let asks = config(
+            r#""rules": [{"author": "bob", "review_level": "ask"}],"#,
+            "",
+        );
+        for (config, own_switch) in [
+            (config("", ""), Some(false)),
+            (asks, None),
+            (everyone_off, None),
+        ] {
+            let w = conflict_after_first_look(&config, own_switch);
+            assert_eq!(pass(&w), None, "{own_switch:?} {config}");
+        }
+    }
+
+    #[test]
+    fn a_rule_that_says_full_review_gets_the_short_pass_with_the_switches_below_it_off() {
+        let ruled = config(
+            r#""rules": [{"author": "bob", "review_level": "full"}],"#,
+            "",
+        );
+        let repo_off = ruled.replace(
+            r#""name": "orders""#,
+            r#""name": "orders", "auto_review": false"#,
+        );
+        let everyone_off = ruled.replace(r#""on": true"#, r#""on": false"#);
+        for config in [repo_off, everyone_off] {
+            let w = conflict_after_first_look(&config, None);
+            assert_eq!(pass(&w).as_deref(), Some("running"), "{config}");
+            let start = session(&w, &["review", "conflict-start", "orders", "167"]);
+            assert_eq!(start.code, 0, "{}", start.err);
+            assert!(start.out.contains("In conflict: a.txt"), "{}", start.out);
+        }
+    }
+
     #[test]
     fn a_conflict_with_main_gets_one_short_pass_that_posts_one_comment_and_reads_no_head() {
         let w = World::new(&config("", ""));
         let mut remote = remote(&w.s);
         conflict(&w, &mut remote);
+        first_look(&w, &remote);
         github(
             &w,
             &remote.head,
@@ -8362,6 +8449,7 @@ mod short_passes {
     fn a_failing_required_check_gets_one_short_pass_that_posts_one_comment_and_reads_no_head() {
         let w = World::new(&config("", ""));
         let remote = remote(&w.s);
+        first_look(&w, &remote);
         github(&w, &remote.head, &red(), &["7001", "7002"]);
 
         check(&w, T0);
@@ -8410,6 +8498,7 @@ mod short_passes {
         let stale = json!({"commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
         {"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE", "isRequired": true,
          "description": "main moved, update this branch", "createdAt": "2026-11-03T09:00:00Z"}]}}}}]}});
+        first_look(&w, &remote);
         github(&w, &remote.head, &stale, &[]);
         check(&w, T0);
         check(&w, T1);
@@ -8442,6 +8531,7 @@ mod short_passes {
             let w = World::new(&config(top, ""));
             let mut remote = remote(&w.s);
             conflict(&w, &mut remote);
+            first_look(&w, &remote);
             github(&w, &remote.head, &extra, &[]);
             check(&w, T0);
             assert_eq!(pass(&w), None, "{top} {extra}");
@@ -8453,6 +8543,7 @@ mod short_passes {
         let w = World::new(&config("", r#", "max_per_day": 1"#));
         let mut remote = remote(&w.s);
         conflict(&w, &mut remote);
+        first_look(&w, &remote);
         github(
             &w,
             &remote.head,
@@ -8545,6 +8636,7 @@ mod short_passes {
     fn a_failing_check_pass_shows_as_itself_and_ends_at_its_end_word() {
         let w = World::new(&config("", ""));
         let remote = remote(&w.s);
+        first_look(&w, &remote);
         github(&w, &remote.head, &red(), &["7001", "7002"]);
         let words = (
             "checks",
@@ -8559,6 +8651,7 @@ mod short_passes {
     fn a_failing_check_pass_ends_at_none_too() {
         let w = World::new(&config("", ""));
         let remote = remote(&w.s);
+        first_look(&w, &remote);
         github(&w, &remote.head, &red(), &["7001", "7002"]);
         let words = (
             "checks",
@@ -8576,6 +8669,7 @@ mod short_passes {
         let w = World::new(&config("", ""));
         let mut remote = remote(&w.s);
         conflict(&w, &mut remote);
+        first_look(&w, &remote);
         github(
             &w,
             &remote.head,
@@ -8596,6 +8690,7 @@ mod short_passes {
         let w = World::new(&config("", ""));
         let mut remote = remote(&w.s);
         conflict(&w, &mut remote);
+        first_look(&w, &remote);
         github(
             &w,
             &remote.head,

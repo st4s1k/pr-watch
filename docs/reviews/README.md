@@ -101,8 +101,8 @@ Control how much PR Watch reviews automatically from Settings and the Repos head
 
 | Setting | Effect |
 |---|---|
-| **Auto review** on Repos heading | Off disables all automatic reviews and notifies you only, with zero token cost. |
-| **Auto review** per repo | Off disables automatic reviews for that single repo. |
+| **Auto review** on Repos heading | Off, PR Watch only notifies you, with zero token cost. A [rule you wrote](../configuration/repos-and-rules/README.md#rules) or a PR's own **Auto review** switch still starts reviews. |
+| **Auto review** per repo | The same for that single repo. |
 | Working hours (Settings › General) | Outside these hours, new passes wait until the window opens. |
 | Auto review up to *N* lines (`auto_review.max_lines`) | Larger PRs skip automatic review and reject **Review now**. |
 | Auto reviews per day (`auto_review.max_per_day`) | Extra passes wait until midnight and reject **Review now**. |

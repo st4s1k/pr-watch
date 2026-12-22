@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### With Automatic review off, a rule you wrote still starts reviews, as Settings shows
+
+- **Fixed** With **Automatic review** off, a rule of yours that says **Full review** or **Comments only** now starts reviews for its PRs. Before, **Effective settings** showed the rule's answer, but no review ever started. PRs that no rule answers still wait for **Review now**.
+- **Fixed** The short passes on teammates' PRs, for a conflict with main and for a failing check, now follow the same answer as reviews. A PR whose **Auto review** you switched off, or whose rule says **Only when you ask**, no longer gets one by itself. A PR whose rule says **Full review** or **Comments only** gets one, also when its repo's **Auto review** is off.
+
 ### A solved merge conflict goes out also when the branch under its PR is gone
 
 - **Fixed** After a session solved a conflict, PR Watch pushes the result at the next check. When the branch under the PR was deleted in between, or the PR got another base, that push could never work and the PR stayed in conflict. Now PR Watch rebases the PR onto the base it has now.

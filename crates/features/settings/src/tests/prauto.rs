@@ -87,6 +87,98 @@ fn a_pr_with_no_setting_follows_the_everyone_rule_while_automatic_review_is_off(
     assert_eq!(world.shown(false), (false, "From the Everyone rule"));
 }
 
+struct Ruled {
+    rule: Value,
+    column: &'static str,
+    shown: (bool, &'static str),
+}
+
+impl Ruled {
+    fn all() -> [Ruled; 6] {
+        let row = |rule, column, on, words| Ruled {
+            rule,
+            column,
+            shown: (on, words),
+        };
+        [
+            row(
+                json!({"author": "lena", "review_level": "full"}),
+                "lena",
+                true,
+                "From the author rule",
+            ),
+            row(
+                json!({"group": "core", "review_level": "comments"}),
+                "core",
+                true,
+                "From the team rule",
+            ),
+            row(
+                json!({"repo": "orders", "review_level": "full"}),
+                "anyone else",
+                true,
+                "From the repo rule",
+            ),
+            row(
+                json!({"author": "lena", "review_level": "none"}),
+                "lena",
+                false,
+                "From the author rule",
+            ),
+            row(
+                json!({"author": "omar", "review_level": "full"}),
+                "anyone else",
+                false,
+                "From the Everyone rule",
+            ),
+            row(
+                json!({"author": "lena", "auto_approve": true}),
+                "lena",
+                false,
+                "From the Everyone rule",
+            ),
+        ]
+    }
+
+    fn config(&self) -> Value {
+        let mut config = repo(&json!({}));
+        config["auto_review"] = json!({"on": false});
+        config["groups"] = json!({"core": ["lena"]});
+        config["rules"] = json!([self.rule]);
+        config
+    }
+
+    fn effective(&self) -> Value {
+        let grid = crate::effective::table(&self.config())["grid"].clone();
+        let at = grid["columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|column| column["name"] == self.column)
+            .unwrap_or_else(|| panic!("no column {} in {grid}", self.column));
+        grid["cells"][0][at].clone()
+    }
+}
+
+#[test]
+fn a_written_rule_beats_automatic_review_off_and_every_other_pr_waits_for_you() {
+    let world = World::new("switch-off", &json!({}));
+    for row in Ruled::all() {
+        world.config(&row.config());
+        assert_eq!(world.shown(false), row.shown, "{}", row.rule);
+    }
+}
+
+#[test]
+fn effective_settings_show_the_same_answer_as_the_pr_with_automatic_review_off() {
+    let world = World::new("effective", &json!({}));
+    for row in Ruled::all() {
+        world.config(&row.config());
+        let (on, _) = world.shown(false);
+        assert_eq!(row.effective()["auto"], on, "{}", row.rule);
+    }
+}
+
 #[test]
 fn a_pr_set_by_you_beats_the_opposite_rule_and_a_later_repo_change() {
     let world = World::new("you", &repo(&json!({"auto_review": false})));

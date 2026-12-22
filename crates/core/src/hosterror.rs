@@ -92,6 +92,10 @@ impl HostError {
         tail.parse().ok()
     }
 
+    pub fn is_server_error(line: &str) -> bool {
+        HostError::status_of(line).is_some_and(|status| matches!(status, 500..=599))
+    }
+
     pub fn from_line(line: String) -> HostError {
         if line == HostError::TimedOut.to_string() {
             HostError::TimedOut

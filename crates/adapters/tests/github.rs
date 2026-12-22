@@ -646,7 +646,7 @@ mod github_owner_merge {
     }
 
     #[test]
-    fn a_request_github_refuses_is_a_refusal_and_one_never_sent_is_not() {
+    fn a_request_github_refuses_is_a_refusal_and_one_it_answers_with_a_server_error_is_unsure() {
         let _s = testkit::Sandbox::answering(&json!([
             {"call": "POST repos/acme/orders/pulls/167/requested_reviewers", "status": 422, "body": {"message": "not a collaborator"}}
         ]));
@@ -668,7 +668,7 @@ mod github_owner_merge {
                 prw_types::PrNumber::new(167),
                 &["ann".parse().unwrap()]
             ),
-            Wrote::Unreached(_)
+            Wrote::Unsure(_)
         ));
     }
 

@@ -1113,7 +1113,7 @@ impl World {
         self.host
             .expect_edit_review()
             .times(1)
-            .returning(|_, _, _, _| Wrote::Unreached(Why("HTTP 502".into())));
+            .returning(|_, _, _, _| Wrote::Unreached(Why("offline".into())));
     }
 
     fn lock_errors(&self) -> usize {
@@ -1181,7 +1181,7 @@ fn a_sweep_that_still_cannot_take_the_lock_off_reports_it_and_keeps_the_row() {
     w.host
         .expect_edit_review()
         .times(2)
-        .returning(|_, _, _, _| Wrote::Unreached(Why("HTTP 502".into())));
+        .returning(|_, _, _, _| Wrote::Unreached(Why("offline".into())));
     w.host.expect_review().times(0);
     w.run(|words, ctx| words.start_pass(ctx, &repo(), &pr(), "s1", true))
         .unwrap_err();

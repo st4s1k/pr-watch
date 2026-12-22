@@ -17,6 +17,7 @@ impl WriteAnswer {
         let why = Why(Self::said(failed));
         match failed.reach() {
             Reach::Lost => Wrote::Unsure(why),
+            Reach::Turned if HostError::is_server_error(&why.0) => Wrote::Unsure(why),
             Reach::Offline | Reach::Turned => Wrote::Unreached(why),
             Reach::Answered => Wrote::Refused(why),
         }

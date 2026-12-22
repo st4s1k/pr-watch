@@ -152,8 +152,8 @@ impl ApprovalBack {
                 ));
                 Tried::Back
             }
-            Wrote::Unreached(why) => Tried::Due(why.0),
-            Wrote::Unsure(why) | Wrote::Refused(why) => Tried::Refused(why.0),
+            Wrote::Unreached(why) | Wrote::Unsure(why) => Tried::Due(why.0),
+            Wrote::Refused(why) => Tried::Refused(why.0),
         }
     }
 

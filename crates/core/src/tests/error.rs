@@ -382,6 +382,23 @@ fn digits_in_the_words_never_make_a_kind() {
 }
 
 #[test]
+fn only_a_status_from_500_to_599_is_a_server_error() {
+    for line in ["Oops (HTTP 500)", "Bad Gateway (HTTP 502)", "x (HTTP 599)"] {
+        assert!(HostError::is_server_error(line), "{line}");
+    }
+    for line in [
+        "Bad credentials (HTTP 401)",
+        "Too Many Requests (HTTP 429)",
+        "x (HTTP 499)",
+        "x (HTTP 600)",
+        "acme/orders#502 is locked (HTTP 403)",
+        "gh cannot run: no such file",
+    ] {
+        assert!(!HostError::is_server_error(line), "{line}");
+    }
+}
+
+#[test]
 fn a_status_number_makes_the_kind() {
     assert!(matches!(
         HostError::from_status(404, "Not Found".into()),

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review or approval that GitHub answers with a server error is looked up before it is sent again
+
+- **Fixed** When GitHub answers a review with a server error (500 to 599), PR Watch now looks on the PR for it before it sends it again. The same holds for an approval that a review gives or puts back. Before, it took the review as never sent. A review lock that had landed anyway was forgotten and stayed on the PR, and the next review put up a second one.
+- **Changed** When GitHub gives no clear answer to an approval that PR Watch puts back, Errors shows no warning for it. The next check looks for the approval, and sends it again only when it is not there.
+
 ### A stopped review that waits hours for its second try no longer blocks the PR's merge
 
 - **Fixed** A review of a teammate's PR that stops by itself is tried once more. When that second try must wait for your plan's usage reset, your working hours or the next day, the PR no longer says "Reviewing" and can be merged meanwhile. The same goes when **Review in the background** is off. The second try blocks the merge again when it starts. Before, the PR stayed blocked all that time with no review running.

@@ -453,6 +453,31 @@ fn an_approval_github_did_not_reach_stays_due_and_the_lock_is_off() {
 }
 
 #[test]
+fn an_unsure_approval_stays_due_and_one_found_standing_is_not_posted_again() {
+    let mut w = World::new();
+    w.facts(true, HEAD);
+    let reads = AtomicU32::new(0);
+    w.host.expect_reviews().returning(move |_, _| {
+        let mut list = vec![approval(1, HEAD), lock(LOCK, "DISMISSED")];
+        if reads.fetch_add(1, Ordering::SeqCst) > 0 {
+            list.push(approval(LOCK + 1, HEAD));
+        }
+        Ok(list)
+    });
+    let why = "Bad Gateway (HTTP 502)";
+    w.host
+        .expect_approve()
+        .times(1)
+        .returning(move |_, _, _| Wrote::Unsure(Why(why.into())));
+    assert_eq!(w.off(&ended("comment", None)), Tried::Due(why.into()));
+    assert!(w.due());
+    let state_dir = StateDir::new(&w.dir);
+    let again = ApprovalBack::settle(&mut w.conn, &state_dir, &w.host, &repo(), &pr());
+    assert_eq!(again, Tried::Back);
+    assert!(!w.due());
+}
+
+#[test]
 fn a_verdict_approve_leaves_the_approval_to_the_verdict() {
     let mut w = World::new();
     w.approves(0);

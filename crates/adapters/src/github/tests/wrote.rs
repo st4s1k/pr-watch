@@ -44,6 +44,44 @@ fn a_call_that_never_left_this_mac_is_unreached() {
     ));
 }
 
+fn turned(why: &str) -> Wrote {
+    WriteAnswer::classify(&Failed::Reach {
+        reach: Reach::Turned,
+        why: why.into(),
+    })
+}
+
+#[test]
+fn a_write_github_answers_with_a_server_error_may_have_landed() {
+    for why in [
+        "Internal Server Error (HTTP 500)",
+        "Bad Gateway (HTTP 502)",
+        "Service Unavailable (HTTP 503)",
+        "Unknown (HTTP 599)",
+    ] {
+        assert!(
+            matches!(turned(why), Wrote::Unsure(said) if said.0 == why),
+            "{why}"
+        );
+    }
+}
+
+#[test]
+fn a_write_github_turns_away_before_doing_it_is_unreached() {
+    for why in [
+        "Bad credentials (HTTP 401)",
+        "Too Many Requests (HTTP 429)",
+        "API rate limit exceeded (HTTP 403)",
+        "GitHub asks for a pause until 12:05",
+        "gh cannot run: no such file",
+    ] {
+        assert!(
+            matches!(turned(why), Wrote::Unreached(said) if said.0 == why),
+            "{why}"
+        );
+    }
+}
+
 #[test]
 fn githubs_no_is_a_refusal() {
     assert!(matches!(

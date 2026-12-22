@@ -1,3 +1,4 @@
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -12,6 +13,18 @@ use prw_types::commitsha::{BadCommitSha, CommitSha};
 fn parse_sha(text: &str) -> Result<CommitSha, Failed> {
     text.parse()
         .map_err(|why: BadCommitSha| Failed::Said(why.to_string()))
+}
+
+fn unread(path: &Path, why: &std::io::Error) -> Failed {
+    Failed::Said(format!("{} could not be read ({why})", path.display()))
+}
+
+fn gone_or_empty(dir: &Path) -> Result<bool, Failed> {
+    match std::fs::read_dir(dir) {
+        Ok(mut entries) => Ok(entries.next().is_none()),
+        Err(why) if why.kind() == ErrorKind::NotFound => Ok(true),
+        Err(why) => Err(unread(dir, &why)),
+    }
 }
 
 const PLACES: [&str; 4] = [
@@ -236,6 +249,17 @@ impl GitCli {
 
     fn ask(&self, dir: &Path, args: &[&str]) -> Option<String> {
         self.run_env(dir, args, &[NO_LAZY_FETCH]).ok()
+    }
+
+    fn rebase_note(&self, dir: &Path, state: &str, note: &str) -> Result<Option<String>, Failed> {
+        let name = format!("{state}/{note}");
+        let args = ["rev-parse", "--git-path", &name];
+        let path = dir.join(self.run_env(dir, &args, &[NO_LAZY_FETCH])?);
+        match std::fs::read_to_string(&path) {
+            Ok(text) => Ok(Some(text.trim().to_string())),
+            Err(why) if why.kind() == ErrorKind::NotFound => Ok(None),
+            Err(why) => Err(unread(&path, &why)),
+        }
     }
 
     fn lines(&self, dir: &Path, args: &[&str]) -> Result<Vec<String>, Failed> {
@@ -615,7 +639,7 @@ impl Git for GitCli {
                 (line.strip_prefix("branch "), current.as_mut())
             {
                 *branch = Some(reference.to_string());
-            } else if line == "prunable" || line.starts_with("prunable ") {
+            } else if line == "bare" || line == "prunable" || line.starts_with("prunable ") {
                 current = None;
             }
         }
@@ -645,21 +669,21 @@ impl Git for GitCli {
     }
 
     fn rebasing_from(&self, dir: &Path) -> Option<String> {
-        REBASE_STATES.iter().find_map(|state| {
-            let name = format!("{state}/orig-head");
-            let path = self.run(dir, &["rev-parse", "--git-path", &name]).ok()?;
-            let head = std::fs::read_to_string(dir.join(path)).ok()?;
-            Some(head.trim().to_string())
-        })
+        REBASE_STATES
+            .iter()
+            .find_map(|state| self.rebase_note(dir, state, "orig-head").ok().flatten())
     }
 
-    fn rebasing_branch(&self, dir: &Path) -> Option<String> {
-        REBASE_STATES.iter().find_map(|state| {
-            let name = format!("{state}/head-name");
-            let path = self.ask(dir, &["rev-parse", "--git-path", &name])?;
-            let branch = std::fs::read_to_string(dir.join(path)).ok()?;
-            Some(branch.trim().to_string())
-        })
+    fn rebasing_branch(&self, dir: &Path) -> Result<Option<String>, Failed> {
+        if gone_or_empty(dir)? {
+            return Ok(None);
+        }
+        for state in REBASE_STATES {
+            if let Some(branch) = self.rebase_note(dir, state, "head-name")? {
+                return Ok(Some(branch));
+            }
+        }
+        Ok(None)
     }
 
     fn merges(&self, dir: &Path, base: &str, head: &str) -> Result<bool, GitError> {

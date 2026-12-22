@@ -316,7 +316,7 @@ fn rebase_open_is_an_error_when_git_fails_and_rebasing_reads_no() {
 
 #[cfg(unix)]
 #[test]
-fn worktrees_is_an_error_when_git_fails() {
+fn worktrees_and_rebasing_branch_are_errors_when_git_fails() {
     use crate::gitcli::GitCli;
     use prw_core::git::Git;
     use std::os::unix::fs::PermissionsExt;
@@ -331,12 +331,14 @@ fn worktrees_is_an_error_when_git_fails() {
 
     let git = GitCli::with_program(script, Duration::from_secs(10));
     let listed = git.worktrees(&dir);
+    let rebasing = git.rebasing_branch(&dir);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(listed.is_err(), "{listed:?}");
+    assert!(rebasing.is_err(), "{rebasing:?}");
 }
 
 #[test]
-fn rebase_open_says_yes_in_a_stopped_rebase_and_no_after_the_abort() {
+fn a_stopped_rebase_is_open_and_names_its_branch_until_the_abort() {
     use crate::gitcli::GitCli;
     use prw_core::git::Git;
 
@@ -359,12 +361,85 @@ fn rebase_open_says_yes_in_a_stopped_rebase_and_no_after_the_abort() {
     let stopped = git.rebase_onto(&dir, "main", None);
 
     let open = git.rebase_open(&dir);
+    let branch = git.rebasing_branch(&dir);
     run(&["rebase", "--abort"]);
     let closed = git.rebase_open(&dir);
+    let no_branch = git.rebasing_branch(&dir);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(stopped.is_err());
     assert!(open.unwrap());
     assert!(!closed.unwrap());
+    assert_eq!(branch.unwrap().as_deref(), Some("refs/heads/feature"));
+    assert_eq!(no_branch.unwrap(), None);
+}
+
+#[test]
+fn a_checkout_whose_folder_is_gone_or_empty_has_no_branch_in_a_rebase() {
+    use crate::gitcli::GitCli;
+    use prw_core::git::Git;
+
+    let dir = fresh_dir("prw-gitcli-folder-gone");
+    let not_mounted = dir.join("not-mounted");
+    std::fs::create_dir(&not_mounted).unwrap();
+    let git = GitCli::find().unwrap();
+    let gone = git.rebasing_branch(&dir.join("gone"));
+    let empty = git.rebasing_branch(&not_mounted);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(gone.unwrap(), None);
+    assert_eq!(empty.unwrap(), None);
+}
+
+#[test]
+fn a_bare_clone_is_not_listed_among_its_checkouts() {
+    use crate::gitcli::GitCli;
+    use prw_core::git::Git;
+
+    let dir = fresh_dir("prw-gitcli-bare-clone");
+    let git = GitCli::find().unwrap();
+    let run = |args: &[&str]| git.run(&dir, args).unwrap();
+    run(&["init", "--quiet", "--initial-branch=main", "source"]);
+    let empty_commit = [
+        "-C",
+        "source",
+        "-c",
+        "user.email=a@b.c",
+        "-c",
+        "user.name=a",
+        "commit",
+        "--quiet",
+        "--allow-empty",
+        "-m",
+        "One",
+    ];
+    run(&empty_commit);
+    run(&["clone", "--quiet", "--bare", "source", "bare.git"]);
+    run(&[
+        "-C", "bare.git", "worktree", "add", "--quiet", "../work", "main",
+    ]);
+    let listed: Vec<_> = git
+        .worktrees(&dir.join("work"))
+        .unwrap()
+        .into_iter()
+        .map(|(at, branch)| (at.canonicalize().unwrap(), branch))
+        .collect();
+    let work = dir.join("work").canonicalize().unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(listed, [(work, Some("refs/heads/main".to_string()))]);
+}
+
+#[test]
+fn a_rebase_whose_branch_cannot_be_read_is_an_error_with_the_path() {
+    use crate::gitcli::GitCli;
+    use prw_core::git::Git;
+
+    let dir = fresh_dir("prw-gitcli-head-name-unread");
+    let git = GitCli::find().unwrap();
+    git.run(&dir, &["init", "--quiet"]).unwrap();
+    std::fs::create_dir_all(dir.join(".git/rebase-merge/head-name")).unwrap();
+    let branch = git.rebasing_branch(&dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    let why = branch.unwrap_err().to_string();
+    assert!(why.contains("head-name"), "{why}");
 }
 
 #[cfg(unix)]

@@ -35,11 +35,12 @@ impl<'a> Local<'a> {
 
     fn rebasing(&self, branch: &str) -> Result<bool, Failed> {
         let reference = format!("refs/heads/{branch}");
-        Ok(self
-            .git
-            .worktrees(&self.folder)?
-            .iter()
-            .any(|(place, _)| self.git.rebasing_branch(place).as_ref() == Some(&reference)))
+        for (place, _) in self.git.worktrees(&self.folder)? {
+            if self.git.rebasing_branch(&place)?.as_ref() == Some(&reference) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     fn dirty(&self, places: &[PathBuf]) -> bool {

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch leaves your local branch alone when git could not say whether you are rebasing it
+
+- **Fixed** When git cannot say whether you are rebasing a branch, PR Watch holds its push and gives the reason. After its push, it leaves your local branch where it is. Before, it read the failure as "no rebase" and could move the branch under your rebase, which then could not finish.
+
 ### Every check of a merge commit or a base branch counts, also past the 100th
 
 - **Fixed** A story no longer moves on while a check past the 100th of its merge commit is red or still runs, and a PR no longer gets a check session for a red check that its base branch has too, when that check is past the 100th or GitHub's answer cannot be read.

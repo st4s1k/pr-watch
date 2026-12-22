@@ -397,7 +397,7 @@ fn a_clean_checkout_of_yours_follows_the_pushed_head() {
         .expect_worktrees()
         .returning(move |_| Ok(vec![(held.clone(), Some(format!("refs/heads/{BRANCH}")))]));
     mocks.git.expect_clean().returning(|_| true);
-    mocks.git.expect_rebasing_branch().returning(|_| None);
+    mocks.git.expect_rebasing_branch().returning(|_| Ok(None));
     mocks.git.expect_rebase_open().returning(|_| Ok(false));
     mocks.git.expect_fetch_branch().returning(|_, _| Ok(()));
     mocks

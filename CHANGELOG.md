@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A page read asks for the last 80 changes, not for the whole history since the install
+
+- **Fixed** The page now reads only the 80 newest changes for its Recent list, and the map of a PR or a ticket reads only that card's own. Before, each read every change since the install, thousands after a few weeks, so reads got slower as the history grew. What they show is the same.
+
 ### Reading the log of a run with no failed job says so and names the jobs
 
 - **Fixed** When a session asks for the failed jobs' log of a run that has no failed or timed-out job, `read run-log` now says so. It names each job with its result, such as "build: SUCCESS, test: in_progress". A run with no jobs says that too. No file is written. Before, the session got an empty file and the answer "0 lines", with no reason.

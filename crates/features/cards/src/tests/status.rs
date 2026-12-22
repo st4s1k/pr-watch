@@ -9,6 +9,7 @@ use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store;
 use prw_types::clock;
+use prw_types::loads::{Load, Loads};
 use serde_json::json;
 
 use super::{Shown, Status};
@@ -750,6 +751,46 @@ impl Drop for Quiet {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.dir);
     }
+}
+
+#[test]
+fn the_timeline_is_the_last_80_moves_that_were_not_refused_newest_first() {
+    let quiet = Quiet::with("timeline", &["orders"]);
+    let start = clock::parse("2026-12-06T12:00:00Z").unwrap();
+    quiet
+        .conn
+        .write(|tx| {
+            for number in 1..=100_i64 {
+                tx.exec(
+                    "INSERT INTO moves (tbl, key, event, frm, \"to\", \"by\", at, why, version, refused)
+                     VALUES ('pr', ?1, 'seen_open', '', 'in_review', 'check', ?2, '', 1, ?3)",
+                    store::params![format!("orders#{number}"), start + number, number == 100],
+                )?;
+            }
+            Ok::<(), store::SqlError>(())
+        })
+        .unwrap();
+    Loads::reset();
+    let out = quiet.json(start + 200);
+    assert_eq!(Loads::count(Load::MoveRows), 80);
+    let lines = out["timeline"].as_array().unwrap();
+    assert_eq!(lines.len(), 80);
+    assert_eq!(
+        lines[0],
+        json!({
+            "at": "2026-12-06T12:01:39Z", "kind": "new", "repo": "orders",
+            "text": "orders#99: New → In review (check)",
+            "url": "https://github.com/acme/orders/pull/99",
+        })
+    );
+    assert_eq!(
+        lines[79],
+        json!({
+            "at": "2026-12-06T12:00:20Z", "kind": "new", "repo": "orders",
+            "text": "orders#20: New → In review (check)",
+            "url": "https://github.com/acme/orders/pull/20",
+        })
+    );
 }
 
 #[test]

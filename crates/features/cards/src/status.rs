@@ -49,18 +49,16 @@ fn behind_main(pic: &Picture) -> Value {
 struct Timeline;
 
 impl Timeline {
+    const LINES: usize = 80;
+
     fn of(
         conn: &Db,
         reg: &Registry,
         cards: &[Card],
         watched: &[prw_types::settings::Repo],
     ) -> Result<Vec<Value>, Failure> {
-        let moves = door::MoveRow::since(conn, 0)?;
-        Ok(moves
+        Ok(door::MoveRow::newest_first(conn, Self::LINES)?
             .iter()
-            .rev()
-            .filter(|row| !row.refused)
-            .take(80)
             .map(|row| {
                 let repo = PrKey::repo_of(&row.key).unwrap_or(&row.key);
                 let mut line = json!({"at": row.at, "kind": "event", "text": Recent::said(row, reg.table(&row.tbl)), "repo": repo});

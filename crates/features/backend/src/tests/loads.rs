@@ -150,6 +150,26 @@ impl World {
         self
     }
 
+    fn moved(self, times: usize) -> World {
+        let conn = store::open(&self.state_dir.db()).unwrap();
+        conn.write(|tx| {
+            for number in 0..times {
+                tx.exec(
+                    "INSERT INTO moves (tbl, key, event, frm, \"to\", \"by\", at, why, version)
+                     VALUES (?1, 'harbor#1', 'seen_draft', '', 'draft', 'app', ?2, '', ?3)",
+                    prw_store::store::params![
+                        PR,
+                        NOW + i64::try_from(number).unwrap(),
+                        3 + i64::try_from(number).unwrap()
+                    ],
+                )?;
+            }
+            Ok::<(), store::SqlError>(())
+        })
+        .unwrap();
+        self
+    }
+
     fn ticket(number: usize) -> String {
         format!("PRJ-{number}")
     }
@@ -410,6 +430,15 @@ async fn a_page_read_loads_no_note_of_the_kept_review_runs() {
     let many = count_of_reading(many, Load::ShelvedNote).await;
     assert!(few > 0);
     assert_eq!(many, few, "no kept run: {few}, 1,000 kept runs: {many}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_read_builds_as_many_move_rows_after_two_thousand_more_moves() {
+    let few = World::build("moves-few", Size::SMALL);
+    let few = count_of_reading(few, Load::MoveRows).await;
+    let many = World::build("moves-many", Size::SMALL).moved(2_000);
+    let many = count_of_reading(many, Load::MoveRows).await;
+    assert_eq!(many, few, "no more moves: {few}, 2,000 more: {many}");
 }
 
 fn statements_of_a_deploy_read(name: &str, size: Size) -> usize {

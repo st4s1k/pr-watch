@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use prw_types::clock;
 use prw_types::failure::Failure;
+use prw_types::loads::{Load, Loads};
 use serde::Serialize;
 
 use crate::store::{broken, params, AsRx, Row, Rx, SqlResult};
@@ -24,6 +25,7 @@ pub struct MoveRow {
 const MOVE_COLUMNS: &str = "id, tbl, key, event, frm, \"to\", \"by\", at, why, version, refused";
 
 fn move_row(row: &Row) -> SqlResult<MoveRow> {
+    Loads::note(Load::MoveRows);
     Ok(MoveRow {
         id: row.get(0)?,
         tbl: row.get(1)?,
@@ -45,6 +47,30 @@ impl MoveRow {
             .query_map(
                 &format!("SELECT {MOVE_COLUMNS} FROM moves WHERE at >= ?1 ORDER BY id"),
                 [since],
+                move_row,
+            )
+            .map_err(broken)
+    }
+
+    pub fn newest_first(conn: &impl AsRx, count: usize) -> Result<Vec<MoveRow>, Failure> {
+        conn.as_rx()
+            .query_map(
+                &format!(
+                    "SELECT {MOVE_COLUMNS} FROM moves WHERE refused = 0 ORDER BY id DESC LIMIT ?1"
+                ),
+                [i64::try_from(count).unwrap_or(i64::MAX)],
+                move_row,
+            )
+            .map_err(broken)
+    }
+
+    pub fn of_key(conn: &impl AsRx, tbl: &str, key: &str) -> Result<Vec<MoveRow>, Failure> {
+        conn.as_rx()
+            .query_map(
+                &format!(
+                    "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0 ORDER BY id"
+                ),
+                [tbl, key],
                 move_row,
             )
             .map_err(broken)
@@ -180,3 +206,7 @@ impl MoveRow {
             .map_err(broken)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/moverow.rs"]
+mod tests;

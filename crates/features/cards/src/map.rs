@@ -79,10 +79,7 @@ impl Which {
         let (Some(table), Some(kept)) = (reg.table(tbl), door::Kept::read(conn, tbl, key)?) else {
             return Ok(None);
         };
-        let moves: Vec<_> = door::MoveRow::since(conn, 0)?
-            .into_iter()
-            .filter(|row| row.tbl == tbl && row.key == key && !row.refused)
-            .collect();
+        let moves = door::MoveRow::of_key(conn, tbl, key)?;
         let mut done = Vec::<Value>::new();
         let mut ids = Vec::<&str>::new();
         for row in &moves {

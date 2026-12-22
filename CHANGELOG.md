@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A question for you is no longer lost when PR Watch cannot read the list for a moment
+
+- **Fixed** The questions of a ticket stay when PR Watch cannot read their list for a moment, or when a session asks while you answer or close another one. Before, the earlier questions could be gone for good. A teammate's Jira comment that comes at such a moment now reaches your session at the next check.
+
 ### A window frame that was slow only because the computer was busy is no longer an error
 
 - **Fixed** A slow window frame is no longer listed as an error when only the computer was busy.

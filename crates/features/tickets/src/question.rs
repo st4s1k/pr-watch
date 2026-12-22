@@ -5,6 +5,7 @@ use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 use crate::Error;
 use prw_core::events;
+use prw_core::log;
 use prw_core::state::{link, table_of, Event, Link, State};
 use prw_core::states;
 use prw_core::table::{Limit, Mover, StateDef, TableDef, Who};
@@ -225,7 +226,7 @@ impl Question {
             lane.read(|conn| ended.of(conn, &TicketPrs::read(conn), &key).is_some())?;
         if should_resume {
             if let Err(why) = ended.resume_in(lane, run, &key) {
-                prw_core::log::action(&format!("tickets: {key}: resume after reply failed: {why}"));
+                log::action(&format!("tickets: {key}: resume after reply failed: {why}"));
             }
         }
         Ok(())
@@ -248,22 +249,41 @@ impl Question {
     }
 
     pub fn all(conn: &Db, key: &str) -> Vec<Value> {
-        TicketQuestions::get(conn, key)
-            .ok()
-            .flatten()
-            .and_then(|text| serde_json::from_str::<Vec<Value>>(&text).ok())
-            .unwrap_or_default()
+        TicketQuestions::all(conn, key).unwrap_or_else(|why| {
+            log::action(&format!("tickets: {why}"));
+            Vec::new()
+        })
     }
 
     pub fn open_for_others(conn: &Db, key: &str) -> bool {
-        Self::all(conn, key)
-            .iter()
-            .any(|one| one["note"] != true && one["answer"].is_null() && one["decided"].is_null())
+        TicketQuestions::all(conn, key).map_or(true, |all| {
+            all.iter().any(|one| {
+                one["note"] != true && one["answer"].is_null() && one["decided"].is_null()
+            })
+        })
     }
 
-    pub fn keep_all(conn: &mut Db, key: &str, all: &[Value]) -> Result<(), Error> {
-        TicketQuestions::set(conn, key, &Value::Array(all.to_vec()).to_string())
-            .map_err(Error::from)
+    pub(crate) fn change_one(
+        conn: &Db,
+        key: &str,
+        id: &str,
+        work: impl FnOnce(&mut Value),
+    ) -> Result<(), Error> {
+        TicketQuestions::change(conn, key, |all| {
+            let one = all
+                .iter_mut()
+                .find(|one| one["id"] == id)
+                .ok_or_else(|| Self::missing(key, id))?;
+            work(one);
+            Ok(())
+        })
+    }
+
+    pub(crate) fn missing(key: &str, id: &str) -> Error {
+        Error::NoQuestion {
+            key: key.to_string(),
+            id: id.to_string(),
+        }
     }
 
     pub(crate) fn blocks_text(blocks: &str) -> &str {
@@ -293,9 +313,7 @@ impl Question {
             decision,
             note,
         } = *new;
-        let mut all = Self::all(conn, key);
-        let id = format!("q{}", all.len() + 1);
-        let mut one = json!({"id": id, "for": role, "blocks": Self::blocks_text(blocks), "parts": parts, "pr": pr,
+        let mut one = json!({"for": role, "blocks": Self::blocks_text(blocks), "parts": parts, "pr": pr,
             "asked": clock::stamp(now), "decided": null});
         if let Some(decision) = decision {
             one["decision"] = json!(decision);
@@ -304,9 +322,7 @@ impl Question {
             one["note"] = json!(true);
             one["blocks"] = json!("");
         }
-        all.push(one);
-        Self::keep_all(conn, key, &all)?;
-        Ok(id)
+        TicketQuestions::change(conn, key, |all| Ok(TicketQuestions::add(all, one)))
     }
 }
 

@@ -1,6 +1,8 @@
 use super::*;
+use crate::engine::QUESTIONS;
 use prw_store::keep::Keep;
 use prw_store::store;
+use prw_store::testhelp::TestDb;
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
@@ -83,4 +85,61 @@ fn a_row_with_no_step_is_a_build_rule() {
     ]);
     let told = rules_told("unstepped", &items, &["from-before-steps", "fix-only"]);
     assert_eq!(told, ["from-before-steps"]);
+}
+
+const AGAINST: &str = "The story moved to two ports";
+
+fn asked_with(conn: &mut Db) -> Result<Vec<String>, Failure> {
+    let ticket: TicketKey = "ORD-5".parse().unwrap();
+    let said = prw_store::story::Decision {
+        text: "One port per host",
+        link: "https://docs.example.test/d1",
+        question: None,
+        settles: None,
+    };
+    let story = Story::of(conn, &ticket);
+    if story.standing(conn).is_empty() {
+        story.decide(conn, &said, 100).unwrap();
+    }
+    let decision = Story::of(conn, &ticket).standing(conn)[0]["id"].clone();
+    ForReview { ticket: "ORD-5" }.ask_architect(
+        conn,
+        "orders#7",
+        &[json!({"id": decision, "verdict": "against", "says": AGAINST})],
+        200,
+    )
+}
+
+fn questions_kept(conn: &Db) -> Option<String> {
+    Keep::on(conn).note_get(QUESTIONS, "ORD-5").unwrap()
+}
+
+#[test]
+fn an_architect_question_joins_the_list_and_is_asked_once() {
+    let mut conn = made_in_orders();
+    Keep::on(&conn)
+        .note_put(QUESTIONS, "ORD-5", r#"[{"id": "q3", "decided": null}]"#)
+        .unwrap();
+    assert_eq!(asked_with(&mut conn).unwrap(), ["q4"]);
+    assert_eq!(asked_with(&mut conn).unwrap(), Vec::<String>::new());
+    let all: Vec<Value> = serde_json::from_str(&questions_kept(&conn).unwrap()).unwrap();
+    assert_eq!(all.len(), 2);
+}
+
+#[test]
+fn an_architect_question_beside_an_unreadable_list_is_refused_and_the_list_stays() {
+    let path = prw_types::fresh_dir("prw-forreview-unread");
+    let db = path.join("pr-watch.db");
+    let mut conn = store::open(&db).unwrap();
+    let two = r#"[{"id":"q1"},{"id":"q2"}]"#;
+    Keep::on(&conn).note_put(QUESTIONS, "ORD-5", two).unwrap();
+
+    TestDb::hide_note(&conn, QUESTIONS, "ORD-5").unwrap();
+    let refused = asked_with(&mut conn);
+    TestDb::show_note(&conn, QUESTIONS, "ORD-5").unwrap();
+
+    assert!(refused.is_err(), "{refused:?}");
+    assert_eq!(questions_kept(&conn).as_deref(), Some(two));
+    drop(conn);
+    std::fs::remove_dir_all(path).unwrap();
 }

@@ -1,4 +1,6 @@
 use super::*;
+use prw_pr::engine::QUESTIONS;
+use prw_store::testhelp::TestDb;
 use prw_types::fresh_dir;
 use std::sync::Arc;
 
@@ -633,4 +635,102 @@ fn step_done_at_unmerged_over_still_refuses_as_unmerged_not_missing_words() {
         refused.to_string().contains("no PR of it merged"),
         "{refused}"
     );
+}
+
+struct Asking {
+    dir: std::path::PathBuf,
+    conn: Db,
+}
+
+impl Asking {
+    const KEY: &'static str = "PRJ-2";
+
+    fn new(name: &str) -> Self {
+        let dir = fresh_dir(name);
+        std::fs::write(dir.join("q.json"), r#"{"title": "Which flag?"}"#).unwrap();
+        let conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
+        Self { dir, conn }
+    }
+
+    fn words() -> Words<'static> {
+        Words {
+            session: "PRJ-2-orders-build",
+            key: Self::KEY,
+        }
+    }
+
+    fn question(&mut self) -> Result<String, Error> {
+        let file = self.dir.join("q.json").to_string_lossy().into_owned();
+        let flags = [
+            ("--for", Some("architect")),
+            ("--file", Some(file.as_str())),
+            ("--blocks", Some("the build")),
+        ];
+        Self::words().question(&mut self.conn, &flags, false, 0)
+    }
+
+    fn keep(&self, text: &str) {
+        prw_store::keep::Keep::on(&self.conn)
+            .note_put(QUESTIONS, Self::KEY, text)
+            .unwrap();
+    }
+
+    fn kept(&self) -> Option<String> {
+        prw_store::keep::Keep::on(&self.conn)
+            .note_get(QUESTIONS, Self::KEY)
+            .unwrap()
+    }
+}
+
+impl Drop for Asking {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[test]
+fn a_question_after_a_dismissed_one_gets_an_id_of_its_own() {
+    let mut asking = Asking::new("prw-words-ids");
+    let id_of = |said: &str| said.split_whitespace().nth(2).unwrap().to_string();
+    let first = id_of(&asking.question().unwrap());
+    crate::Others::dismiss(&mut asking.conn, Asking::KEY, &first).unwrap();
+    let second = id_of(&asking.question().unwrap());
+    assert_ne!(first, second);
+
+    asking.keep(r#"[{"id":"q1","decided":null},{"id":"q7","decided":null}]"#);
+    assert_eq!(id_of(&asking.question().unwrap()), "q8");
+}
+
+#[test]
+fn a_question_a_read_word_and_a_dismiss_say_that_the_list_is_unreadable_and_leave_it() {
+    let mut asking = Asking::new("prw-words-unread");
+    let damaged = r#"[{"id":"q1","#;
+    asking.keep(damaged);
+
+    let said = [
+        asking.question(),
+        Asking::words().decided(&mut asking.conn, "q1", "Read it"),
+        crate::Others::dismiss(&mut asking.conn, Asking::KEY, "q1"),
+    ];
+
+    for said in said {
+        let why = said.expect_err("an unreadable list").to_string();
+        assert!(why.contains("PRJ-2's questions"), "{why}");
+    }
+    assert_eq!(asking.kept().as_deref(), Some(damaged));
+}
+
+#[test]
+fn a_question_asked_while_the_list_cannot_be_read_leaves_the_earlier_ones() {
+    let mut asking = Asking::new("prw-words-hidden");
+    asking.question().unwrap();
+    asking.question().unwrap();
+    let before = asking.kept();
+
+    TestDb::hide_note(&asking.conn, QUESTIONS, Asking::KEY).unwrap();
+    let said = asking.question();
+    TestDb::show_note(&asking.conn, QUESTIONS, Asking::KEY).unwrap();
+
+    assert!(said.is_err(), "{said:?}");
+    assert_eq!(asking.kept(), before);
 }

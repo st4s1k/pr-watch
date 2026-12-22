@@ -1,4 +1,5 @@
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
+use prw_pr::engine::TicketQuestions;
 use prw_sessions::end::End;
 use prw_sessions::lane::Lane;
 use prw_sessions::record::Record;
@@ -161,6 +162,10 @@ impl Ended<'_> {
         let prs = TicketPrs::read_on(conn, shelf);
         let mut lines = Vec::new();
         for key in read::all(data).iter().filter_map(|row| row["key"].as_str()) {
+            if let Err(why) = TicketQuestions::all(conn, key) {
+                log::action(&format!("tickets: {why}; its ended session waits"));
+                continue;
+            }
             let session = self.of(conn, &prs, key);
             let failed_at = FailedStart { unit: key }.at(conn);
             let ending = Ending {

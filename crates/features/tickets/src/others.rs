@@ -2,6 +2,7 @@ use crate::read::Read;
 use crate::Error;
 use crate::Heard;
 use prw_core::log::{self, OrLog};
+use prw_pr::engine::TicketQuestions;
 use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::record::Record;
 use prw_store::store::Db;
@@ -82,9 +83,11 @@ impl Others<'_> {
 
     pub fn waits(conn: &Db, key: &str, id: Option<&str>) -> bool {
         match id {
-            Some(id) => Question::all(conn, key)
-                .iter()
-                .any(|one| one["id"] == id && one["answer"].is_null() && one["decided"].is_null()),
+            Some(id) => TicketQuestions::all(conn, key).map_or(true, |all| {
+                all.iter().any(|one| {
+                    one["id"] == id && one["answer"].is_null() && one["decided"].is_null()
+                })
+            }),
             None => Question::asked(conn, key).is_some(),
         }
     }
@@ -147,33 +150,29 @@ impl Others<'_> {
             {
                 continue;
             }
-            let mut all = Question::all(conn, key);
-            let mut changed = false;
-            for one in &mut all {
-                if one["decided"].is_null() {
-                    one["decided"] = json!("Ticket closed in Jira");
-                    changed = true;
-                }
-            }
-            if changed {
-                Question::keep_all(conn, key, &all).or_log("close done questions");
-            }
+            Self::close_all(conn, key).or_log("close done questions");
         }
     }
 
-    pub fn dismiss(conn: &mut Db, key: &str, id: &str) -> Result<String, Error> {
-        let mut all = Question::all(conn, key);
-        let one = all
-            .iter_mut()
-            .find(|one| one["id"] == id)
-            .ok_or_else(|| Error::NoQuestion {
-                key: key.to_string(),
-                id: id.to_string(),
-            })?;
-        if one["decided"].is_null() {
-            one["decided"] = json!("Dismissed");
-            Question::keep_all(conn, key, &all)?;
+    fn close_all(conn: &Db, key: &str) -> Result<(), Error> {
+        let kept = TicketQuestions::all(conn, key)?;
+        if kept.iter().all(|one| !one["decided"].is_null()) {
+            return Ok(());
         }
+        TicketQuestions::change(conn, key, |all| {
+            for one in all.iter_mut().filter(|one| one["decided"].is_null()) {
+                one["decided"] = json!("Ticket closed in Jira");
+            }
+            Ok(())
+        })
+    }
+
+    pub fn dismiss(conn: &mut Db, key: &str, id: &str) -> Result<String, Error> {
+        Question::change_one(conn, key, id, |one| {
+            if one["decided"].is_null() {
+                one["decided"] = json!("Dismissed");
+            }
+        })?;
         Ok(format!("{key}/{id}: dismissed"))
     }
 
@@ -268,14 +267,11 @@ impl Others<'_> {
     }
 
     fn answering(conn: &Db, key: &str, id: &str) -> Result<Answering, Error> {
-        let all = Question::all(conn, key);
+        let all = TicketQuestions::all(conn, key)?;
         let one = all
             .iter()
             .find(|one| one["id"] == id)
-            .ok_or_else(|| Error::NoQuestion {
-                key: key.to_string(),
-                id: id.to_string(),
-            })?;
+            .ok_or_else(|| Question::missing(key, id))?;
         let blocks = one["note"] != true && !Question::blocks_of(one).is_empty();
         let done = read::all(&Read::kept(conn))
             .iter()
@@ -349,19 +345,12 @@ impl Others<'_> {
             settles,
             wake,
         } = given;
-        let mut all = Question::all(conn, key);
-        let one = all
-            .iter_mut()
-            .find(|one| one["id"] == id.as_str())
-            .ok_or_else(|| Error::NoQuestion {
-                key: key.clone(),
-                id: id.clone(),
-            })?;
-        one["answer"] = json!({"text": text, "link": link, "at": clock::stamp(now)});
-        if !wake {
-            one["decided"] = json!(text);
-        }
-        Question::keep_all(conn, key, &all)?;
+        Question::change_one(conn, key, id, |one| {
+            one["answer"] = json!({"text": text, "link": link, "at": clock::stamp(now)});
+            if !wake {
+                one["decided"] = json!(text);
+            }
+        })?;
         let from = format!("{key}/{id}");
         let ticket: prw_types::TicketKey =
             key.parse().map_err(|_| Error::NoJiraKey(key.clone()))?;

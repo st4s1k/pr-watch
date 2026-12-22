@@ -380,16 +380,7 @@ impl Words<'_> {
 
     pub fn decided(&self, conn: &mut Db, id: &str, read: &str) -> Result<String, Error> {
         let key = self.key;
-        let mut all = Question::all(conn, key);
-        let one = all
-            .iter_mut()
-            .find(|one| one["id"] == id)
-            .ok_or_else(|| Error::NoQuestion {
-                key: key.to_string(),
-                id: id.to_string(),
-            })?;
-        one["decided"] = json!(read);
-        Question::keep_all(conn, key, &all)?;
+        Question::change_one(conn, key, id, |one| one["decided"] = json!(read))?;
         Ok(format!("{key}: kept what you read of {id}"))
     }
 

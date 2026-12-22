@@ -688,3 +688,39 @@ fn stopping_ended_or_parked_ticket_moves_to_stopped_unparks_and_clears_ended() {
         assert!(ended.of(conn_p, &prs, KEY).is_none());
     });
 }
+
+#[test]
+fn a_ticket_whose_questions_cannot_be_read_is_neither_started_again_nor_said_to_go_on() {
+    let data = default_rows();
+    let mut env = Env::new("questions-unread", true, &data);
+    env.plan_step(KEY, SESSION, CLAUDE);
+    env.plant_conversation(CLAUDE);
+    let questions = |conn: &Db, text: &str| {
+        keep::Keep::on(conn)
+            .note_put(prw_pr::engine::QUESTIONS, KEY, text)
+            .unwrap();
+    };
+
+    let (dir, reg, conn) = (&env.dir, &env.reg, &mut env.conn);
+    with_run(dir, 1, |run, ended| {
+        questions(conn, "[");
+        let lines = ended.follow(reg, conn, run, &data, T0 + 60);
+        assert_eq!(lines, Vec::<String>::new(), "not started again");
+
+        questions(conn, "[]");
+        let lines = ended.follow(reg, conn, run, &data, T0 + 120);
+        assert!(lines[0].contains("started again"), "{lines:?}");
+        Record::set_state(
+            conn,
+            &SESSION.parse().unwrap(),
+            prw_sessions::Session::Ended,
+        )
+        .unwrap();
+        let lines = ended.follow(reg, conn, run, &data, T0 + 360);
+        assert!(lines[0].contains("ended a second time"), "{lines:?}");
+
+        questions(conn, "[");
+        ended.follow(reg, conn, run, &data, T0 + 420);
+    });
+    assert_eq!(env.errors().len(), 1, "its end is still an error");
+}

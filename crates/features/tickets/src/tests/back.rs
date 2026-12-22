@@ -223,3 +223,137 @@ fn back_follow_gates_comments_on_updated_and_retries_when_session_waits() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+struct Commented {
+    path: std::path::PathBuf,
+    dir: prw_types::statedir::StateDir,
+    conn: Db,
+}
+
+impl Commented {
+    const KEY: &'static str = "ACME-12";
+    const AT: &'static str = "2026-12-19T10:00:00Z";
+
+    fn new(name: &str) -> Self {
+        use prw_sessions::record::Record;
+        let path = fresh_dir(name);
+        let dir = prw_types::statedir::StateDir::new(&path);
+        let mut conn = prw_store::store::open(&dir.db()).unwrap();
+        let mut reg = prw_store::registry::Registry::default();
+        crate::register(&mut reg);
+        for (event, by) in [
+            ("plan", "session:b"),
+            ("written", "session:b"),
+            ("build_it", "you"),
+        ] {
+            prw_store::door::Call {
+                tbl: crate::flow::TABLE,
+                key: Self::KEY,
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut conn, &reg, 100)
+            .unwrap();
+        }
+        let id: prw_types::SessionId = "ACME-12-orders-build".parse().unwrap();
+        let record = Record {
+            kind: prw_core::session::Kind::Build,
+            key: prw_sessions::SessionKey::parse(Self::KEY),
+            host: Some(id.clone()),
+            ..Record::new(id)
+        };
+        Record::claim(&mut conn, &record, false).unwrap();
+        Self { path, dir, conn }
+    }
+
+    fn check(&mut self, sends: usize) -> (Vec<String>, Vec<String>) {
+        let sent = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let heard = std::sync::Arc::clone(&sent);
+        let mut sessions = prw_core::sessions::MockSessions::default();
+        sessions
+            .expect_send()
+            .times(sends)
+            .returning(move |_, text| {
+                heard.lock().unwrap().push(text.to_string());
+                Ok(())
+            });
+        let mut programs = prw_core::programs::MockPrograms::default();
+        programs
+            .expect_find()
+            .returning(|name| (name == "claude").then(|| "/fake/claude".into()));
+        let parts = RunParts {
+            sessions,
+            programs,
+            ..RunParts::new()
+        };
+        let mut board = prw_core::ticketboard::MockTicketBoard::default();
+        board.expect_comments().returning(|_| {
+            Ok([("6", "the sixth"), ("7", "the seventh")]
+                .map(|(id, body)| Comment {
+                    id: id.into(),
+                    ..comment("Ana", body)
+                })
+                .to_vec())
+        });
+        let data = serde_json::json!({"me": "Me", "rows": [
+            {"key": Self::KEY, "mine": true, "category": "indeterminate", "updated": Self::AT, "components": []},
+        ]});
+        let lines = Back {
+            board: &board,
+            data: &data,
+        }
+        .follow(&mut self.conn, &parts.run(&self.dir, None));
+        let sent = sent.lock().unwrap().clone();
+        (lines, sent)
+    }
+
+    fn note(&self, kind: &str) -> Option<String> {
+        keep::Keep::on(&self.conn)
+            .note_get(kind, Self::KEY)
+            .unwrap()
+    }
+}
+
+impl Drop for Commented {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+#[test]
+fn comments_that_came_while_a_note_could_not_be_read_are_told_at_the_next_check() {
+    use prw_store::testhelp::TestDb;
+    for (hidden, name) in [(NOTE, "prw-back-seen"), (UPDATED, "prw-back-changed")] {
+        let mut world = Commented::new(name);
+        let earlier = "2026-12-18T10:00:00Z";
+        for (kind, text) in [(NOTE, "5"), (UPDATED, earlier)] {
+            keep::Keep::on(&world.conn)
+                .note_put(kind, Commented::KEY, text)
+                .unwrap();
+        }
+
+        TestDb::hide_note(&world.conn, hidden, Commented::KEY).unwrap();
+        let (_, sent) = world.check(0);
+        assert_eq!(sent, Vec::<String>::new());
+        TestDb::show_note(&world.conn, hidden, Commented::KEY).unwrap();
+        assert_eq!(world.note(NOTE).as_deref(), Some("5"), "{hidden}");
+        assert_eq!(world.note(UPDATED).as_deref(), Some(earlier), "{hidden}");
+
+        let (_, sent) = world.check(1);
+        assert!(sent[0].contains("the sixth"), "{sent:?}");
+        assert!(sent[0].contains("the seventh"), "{sent:?}");
+        assert_eq!(world.note(NOTE).as_deref(), Some("7"));
+    }
+}
+
+#[test]
+fn the_first_look_at_a_ticket_tells_no_comment_and_marks_them_seen() {
+    let mut world = Commented::new("prw-back-first");
+    let (lines, _) = world.check(0);
+    assert_eq!(lines, Vec::<String>::new());
+    assert_eq!(world.note(NOTE).as_deref(), Some("7"));
+    assert_eq!(world.note(UPDATED).as_deref(), Some(Commented::AT));
+}

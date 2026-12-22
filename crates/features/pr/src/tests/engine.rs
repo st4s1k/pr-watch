@@ -1,6 +1,7 @@
 use super::*;
 use crate::fact::Fact;
 use crate::outcome::Outcome;
+use prw_store::testhelp::TestDb;
 use prw_types::fresh_dir;
 
 fn repo(long: &str, name: &str) -> Repo {
@@ -629,4 +630,85 @@ fn a_head_with_no_check_yet_waits_thirty_minutes_where_the_repo_has_checks() {
         fact("first-no-ci", &[unchecked(just_read), of_another_repo()]),
         Fact::ReadyToMerge
     );
+}
+
+const TICKET: &str = "ORD-5";
+
+fn asked_in(conn: &Db, title: &str) -> Result<String, Failure> {
+    TicketQuestions::change(conn, TICKET, |all| {
+        Ok(TicketQuestions::add(all, json!({"title": title})))
+    })
+}
+
+fn titles(all: &[Value]) -> Vec<&str> {
+    all.iter().filter_map(|one| one["title"].as_str()).collect()
+}
+
+#[test]
+fn a_question_added_while_the_list_cannot_be_read_is_an_error_and_loses_none() {
+    let dir = fresh_dir("prw-questions-hidden");
+    let db = dir.join("pr-watch.db");
+    let conn = prw_store::store::open(&db).unwrap();
+    assert_eq!(
+        TicketQuestions::all(&conn, TICKET).unwrap(),
+        Vec::<Value>::new()
+    );
+    asked_in(&conn, "one").unwrap();
+    asked_in(&conn, "two").unwrap();
+
+    TestDb::hide_note(&conn, QUESTIONS, TICKET).unwrap();
+    let why = asked_in(&conn, "three").unwrap_err();
+    TestDb::show_note(&conn, QUESTIONS, TICKET).unwrap();
+
+    assert!(why.line.contains("ORD-5's questions"), "{why}");
+    assert!(why.store, "{why}");
+    let kept = TicketQuestions::all(&conn, TICKET).unwrap();
+    assert_eq!(titles(&kept), ["one", "two"]);
+    drop(conn);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_note_that_is_no_list_of_questions_is_an_error_and_its_text_stays() {
+    let conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    for text in ["not JSON", r#"{"id": "q1"}"#] {
+        keep::Keep::on(&conn)
+            .note_put(QUESTIONS, TICKET, text)
+            .unwrap();
+        let why = asked_in(&conn, "one").unwrap_err();
+        assert!(why.line.contains("ORD-5's questions"), "{why}");
+        let kept = keep::Keep::on(&conn).note_get(QUESTIONS, TICKET).unwrap();
+        assert_eq!(kept.as_deref(), Some(text));
+    }
+}
+
+#[test]
+fn a_question_asked_during_another_change_waits_for_it_and_both_are_kept() {
+    use std::sync::mpsc::sync_channel;
+    let dir = fresh_dir("prw-questions-two");
+    let db = dir.join("pr-watch.db");
+    let answers = prw_store::store::open(&db).unwrap();
+    let asks = prw_store::store::open(&db).unwrap();
+    let (has_read, wait_for_read) = sync_channel(1);
+    let (asking, wait_for_ask) = sync_channel(1);
+
+    let asked = std::thread::spawn(move || {
+        wait_for_read.recv().unwrap();
+        let seen = TicketQuestions::all(&asks, TICKET).unwrap().len();
+        asking.send(()).unwrap();
+        (seen, asked_in(&asks, "asked").unwrap())
+    });
+    TicketQuestions::change(&answers, TICKET, |all| {
+        has_read.send(()).unwrap();
+        wait_for_ask.recv().unwrap();
+        TicketQuestions::add(all, json!({"title": "first"}));
+        Ok::<_, Failure>(())
+    })
+    .unwrap();
+
+    assert_eq!(asked.join().unwrap(), (0, "q2".to_string()));
+    let kept = TicketQuestions::all(&answers, TICKET).unwrap();
+    assert_eq!(titles(&kept), ["first", "asked"]);
+    drop(answers);
+    std::fs::remove_dir_all(dir).unwrap();
 }

@@ -78,14 +78,6 @@ impl ForReview<'_> {
         ForReviewRule::heads_up(&kept, verdicts)
     }
 
-    fn questions(conn: &Db, key: &str) -> Vec<Value> {
-        TicketQuestions::get(conn, key)
-            .ok()
-            .flatten()
-            .and_then(|text| serde_json::from_str::<Vec<Value>>(&text).ok())
-            .unwrap_or_default()
-    }
-
     pub fn ask_architect(
         &self,
         conn: &mut Db,
@@ -98,30 +90,29 @@ impl ForReview<'_> {
         let kept = story.standing(conn);
         let mut keys = vec![story.key.to_string()];
         keys.extend(Claims(conn).children(story.key.as_str()));
-        let asked: HashSet<String> = keys
-            .iter()
-            .flat_map(|key| Self::questions(conn, key))
-            .filter_map(|one| one["decision"].as_str().map(String::from))
-            .collect();
-        let existing = Self::questions(conn, ticket.as_str());
-        let outcome = ForReviewRule::ask_architect(
-            ArchitectSnap {
-                pr,
-                standing: &kept,
-                asked,
-                existing,
-                now,
-            },
-            verdicts,
-        )?;
-        if !outcome.added_ids.is_empty() {
-            TicketQuestions::set(
-                conn,
-                ticket.as_str(),
-                &Value::Array(outcome.all_questions).to_string(),
+        TicketQuestions::change(conn, ticket.as_str(), |all| {
+            let mut asked = HashSet::new();
+            for key in &keys {
+                let questions = TicketQuestions::all(conn, key)?;
+                asked.extend(
+                    questions
+                        .iter()
+                        .filter_map(|one| one["decision"].as_str().map(String::from)),
+                );
+            }
+            let outcome = ForReviewRule::ask_architect(
+                ArchitectSnap {
+                    pr,
+                    standing: &kept,
+                    asked,
+                    existing: std::mem::take(all),
+                    now,
+                },
+                verdicts,
             )?;
-        }
-        Ok(outcome.added_ids)
+            *all = outcome.all_questions;
+            Ok(outcome.added_ids)
+        })
     }
 }
 

@@ -10,9 +10,9 @@ use prw_store::fold::Fold;
 use prw_store::keep;
 use prw_store::pass::Pass;
 use prw_store::registry::Registry;
-use prw_store::store::Db;
+use prw_store::store::{AsRx, Db, SqlError};
 use prw_types::clock;
-use prw_types::failure::{usage, Failure};
+use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
@@ -213,12 +213,51 @@ impl StagedUnread {
 pub struct TicketQuestions;
 
 impl TicketQuestions {
-    pub fn get(conn: &Db, key: &str) -> Result<Option<String>, Failure> {
-        keep::Keep::on(conn).note_get(QUESTIONS, key)
+    pub fn all(conn: &impl AsRx, key: &str) -> Result<Vec<Value>, Failure> {
+        keep::Keep::on(conn)
+            .note_get(QUESTIONS, key)
+            .and_then(|text| {
+                text.map_or_else(
+                    || Ok(Vec::new()),
+                    |text| serde_json::from_str(&text).map_err(refused),
+                )
+            })
+            .map_err(|why| Failure {
+                line: format!("{key}'s questions cannot be read: {why}"),
+                ..why
+            })
     }
 
-    pub fn set(conn: &Db, key: &str, text: &str) -> Result<(), Failure> {
-        keep::Keep::on(conn).note_put(QUESTIONS, key, text)
+    pub fn change<T, E: From<SqlError> + From<Failure>>(
+        conn: &Db,
+        key: &str,
+        work: impl FnOnce(&mut Vec<Value>) -> Result<T, E>,
+    ) -> Result<T, E> {
+        conn.write(|tx| {
+            let kept = Self::all(tx, key)?;
+            let mut all = kept.clone();
+            let done = work(&mut all)?;
+            if all != kept {
+                keep::put_note(tx, QUESTIONS, key, &Value::Array(all).to_string())?;
+            }
+            Ok(done)
+        })
+    }
+
+    fn next_id(all: &[Value]) -> String {
+        let highest = all
+            .iter()
+            .filter_map(|one| one["id"].as_str()?.strip_prefix('q')?.parse::<u64>().ok())
+            .max()
+            .unwrap_or(0);
+        format!("q{}", highest + 1)
+    }
+
+    pub fn add(all: &mut Vec<Value>, mut one: Value) -> String {
+        let id = Self::next_id(all);
+        one["id"] = json!(id);
+        all.push(one);
+        id
     }
 }
 

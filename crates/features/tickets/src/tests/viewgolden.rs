@@ -308,12 +308,10 @@ fn the_typed_answer_reads_back_from_what_it_sends_unchanged() {
 #[test]
 fn a_part_that_does_not_read_as_its_type_refuses_the_typed_read_as_before() {
     let world = fixture();
-    TicketQuestions::set(
-        &world.conn,
-        "SHOP-1",
-        &json!([{"id": "q1", "for": "plan", "asked": 5, "parts": {"title": "Which flag?"}}])
-            .to_string(),
-    )
+    TicketQuestions::change(&world.conn, "SHOP-1", |all| {
+        all.push(json!({"id": "q1", "for": "plan", "asked": 5, "parts": {"title": "Which flag?"}}));
+        Ok::<_, prw_types::failure::Failure>(())
+    })
     .unwrap();
     let refused = Tab::tickets(&world.dir, &world.conn, &signed_in())
         .unwrap_err()

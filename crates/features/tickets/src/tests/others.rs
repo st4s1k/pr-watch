@@ -4,6 +4,7 @@ use crate::runparts::RunParts;
 use mockall::predicate::{eq, function};
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
+use prw_pr::engine::QUESTIONS;
 use prw_sessions::record::Record;
 use prw_store::store;
 use prw_types::fresh_dir;
@@ -59,9 +60,10 @@ fn a_note_leaves_waits_for_a_decision_and_stays_listed_until_you_settle_it() {
         "a note blocks nothing"
     );
     assert!(Others::waits(&conn, "PRJ-2121", Some(&id)));
-    let mut all = Question::all(&conn, "PRJ-2121");
-    all[0]["decided"] = json!("2026-12-01T10:00:00Z");
-    Question::keep_all(&mut conn, "PRJ-2121", &all).unwrap();
+    Question::change_one(&conn, "PRJ-2121", &id, |one| {
+        one["decided"] = json!("2026-12-01T10:00:00Z");
+    })
+    .unwrap();
     assert_eq!(Others::questions(&conn, &["PRJ-2121"]), Vec::<Value>::new());
     assert!(!Others::waits(&conn, "PRJ-2121", Some(&id)));
 }
@@ -488,6 +490,39 @@ fn a_failed_sessions_read_closes_no_question() {
     assert_eq!(Others::questions(&conn, &["PRJ-403"]).len(), 1);
     assert_eq!(logged.len(), 1, "{logged:?}");
     assert!(logged[0].contains("no such table"), "{logged:?}");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn an_unreadable_list_is_left_by_the_close_of_a_done_ticket_and_still_waits() {
+    let path = fresh_dir("prw-others-list-unread");
+    let dir = StateDir::new(&path);
+    let mut conn = store::open(&dir.db()).unwrap();
+    let damaged = r#"[{"id":"q1","#;
+    let notes = |conn: &Db, key: &str| {
+        prw_store::keep::Keep::on(conn)
+            .note_get(QUESTIONS, key)
+            .unwrap()
+    };
+    for (key, text) in [("PRJ-405", damaged), ("PRJ-406", r#"[{"id":"q1"}]"#)] {
+        prw_store::keep::Keep::on(&conn)
+            .note_put(QUESTIONS, key, text)
+            .unwrap();
+    }
+
+    let data = json!({"rows": [
+        {"key": "PRJ-405", "category": "done"},
+        {"key": "PRJ-406", "category": "done"},
+    ]});
+    let ((), logged) = prw_core::log::captured(|| Others::close_done(&dir, &mut conn, &data));
+
+    assert_eq!(notes(&conn, "PRJ-405").as_deref(), Some(damaged));
+    assert_eq!(logged.len(), 1, "{logged:?}");
+    assert!(logged[0].contains("PRJ-405's questions"), "{logged:?}");
+    assert!(Others::waits(&conn, "PRJ-405", Some("q1")));
+    assert!(Question::open_for_others(&conn, "PRJ-405"));
+    assert!(!Others::waits(&conn, "PRJ-406", Some("q1")), "closed");
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

@@ -6,6 +6,8 @@ use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
 
+use crate::engine::TicketQuestions;
+
 const RULES: &str = "ticket's rules: your user's rules for this ticket, read only; read them, and the skills they name, before any finding. A finding never asks for what they rule out (a title, a PR state, a layout they set)";
 const ARCHITECT: &str = "architect";
 const BLOCKS: &str = "The merge: the review says not ready.";
@@ -100,10 +102,8 @@ impl ForReviewRule {
             if !snap.asked.insert(id.to_string()) {
                 continue;
             }
-            let q_id = format!("q{}", snap.existing.len() + 1);
             let said = Self::parts(verdict, decision, &named);
-            snap.existing.push(json!({
-                "id": q_id,
+            let question = json!({
                 "for": ARCHITECT,
                 "blocks": BLOCKS,
                 "parts": said,
@@ -111,8 +111,8 @@ impl ForReviewRule {
                 "asked": clock::stamp(snap.now),
                 "decided": null,
                 "decision": id,
-            }));
-            found.push(q_id);
+            });
+            found.push(TicketQuestions::add(&mut snap.existing, question));
         }
         Ok(ArchitectOutcome {
             added_ids: found,

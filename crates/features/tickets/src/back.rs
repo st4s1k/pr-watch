@@ -2,10 +2,11 @@ use std::collections::HashMap;
 
 use prw_core::cli::Cli;
 use prw_core::jira::ticket::Comment;
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
 use prw_core::ticketboard::TicketBoard;
 use prw_store::keep;
 use prw_store::store::Db;
+use prw_types::failure::{refused, Failure};
 use prw_types::outside::Outside;
 use prw_types::TicketKey;
 use serde_json::Value;
@@ -45,6 +46,22 @@ pub(crate) fn told(key: &str, comments: &[&Comment], cli: Cli) -> String {
     )
 }
 
+struct Followed {
+    seen: Option<u64>,
+    updated: Option<String>,
+}
+
+impl Followed {
+    fn read(conn: &Db, key: &str) -> Result<Self, Failure> {
+        let notes = keep::Keep::on(conn);
+        let seen = notes.note_get(NOTE, key)?;
+        Ok(Self {
+            seen: seen.map(|id| id.parse().map_err(refused)).transpose()?,
+            updated: notes.note_get(UPDATED, key)?,
+        })
+    }
+}
+
 pub struct Back<'a> {
     pub board: &'a dyn TicketBoard,
     pub data: &'a Value,
@@ -78,11 +95,17 @@ impl Back<'_> {
             let Some(current_updated) = row_updated.get(key.as_str()).copied() else {
                 continue;
             };
-            if let Some(cur) = current_updated {
-                let kept = keep::Keep::on(conn).note_get(UPDATED, &key).ok().flatten();
-                if kept.as_deref() == Some(cur) {
+            let kept = match Followed::read(conn, &key) {
+                Ok(kept) => kept,
+                Err(why) => {
+                    log::action(&format!(
+                        "tickets: {key}: what its session was told cannot be read, its comments wait: {why}"
+                    ));
                     continue;
                 }
+            };
+            if current_updated.is_some() && kept.updated.as_deref() == current_updated {
+                continue;
             }
             let Ok(mut found) = board.comments(&ticket_key) else {
                 continue;
@@ -90,14 +113,9 @@ impl Back<'_> {
             found.retain(|one| me.is_empty() || one.author.display_name != me);
             found.sort_by_key(id_of);
             let newest = found.last().map_or(0, id_of);
-            let seen: Option<u64> = keep::Keep::on(conn)
-                .note_get(NOTE, &key)
-                .ok()
-                .flatten()
-                .and_then(|text| text.parse().ok());
             let new: Vec<&Comment> = found
                 .iter()
-                .filter(|one| seen.is_some_and(|seen| id_of(one) > seen))
+                .filter(|one| kept.seen.is_some_and(|seen| id_of(one) > seen))
                 .collect();
             if !new.is_empty() {
                 match run.tell(conn, &key, &told(&key, &new, session.cli)) {
@@ -116,7 +134,7 @@ impl Back<'_> {
                     }
                 }
             }
-            if seen != Some(newest) {
+            if kept.seen != Some(newest) {
                 keep::Keep::on(conn)
                     .note_put(NOTE, &key, &newest.to_string())
                     .or_log("back note");

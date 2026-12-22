@@ -1,8 +1,10 @@
 use prw_core::session::Kind;
 use prw_core::table::Who;
+use prw_pr::call::found_at_limit;
 use prw_pr::engine::Ctx;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
 use prw_types::failure::{refused, usage, Failure};
 
@@ -14,9 +16,17 @@ impl FixSession<'_> {
         Ok(worker.is_some_and(|worker| worker.kind == Kind::Fix))
     }
 
+    fn is_claimed(&self, ctx: &Ctx) -> Result<bool, Failure> {
+        let picture = ctx.picture(self.0)?;
+        let owner = Owner::of(self.0, picture.ticket.as_ref(), &picture.branch, None);
+        Ok(owner.claimed(ctx.conn)?.is_some())
+    }
+
     pub fn takes(&self, ctx: &mut Ctx, from: &[Pr]) -> Result<(), Failure> {
         let pr = PullRequest::load(ctx, self.0)?;
-        if from.contains(&pr.state()) && self.lives(ctx)? {
+        let called_by_limit = pr.is_your_call() && found_at_limit(&pr.kept().why).is_some();
+        let may_leave = called_by_limit || from.contains(&pr.state());
+        if may_leave && self.lives(ctx)? && !self.is_claimed(ctx)? {
             pr.fix_again(ctx, Who::App, "a fix session works on it")?;
         }
         Ok(())
@@ -30,3 +40,7 @@ impl FixSession<'_> {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/fixsession.rs"]
+mod tests;

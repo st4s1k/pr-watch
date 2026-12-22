@@ -1,19 +1,19 @@
 use prw_core::git::MockGit;
+use prw_core::session::Kind;
+use prw_pr::autofix::CLAIMED;
+use prw_pr::call::REREAD_WHY;
 use prw_pr::pr::Pr;
 use prw_sessions::testhelp::TestSessions;
+use prw_store::claimed;
 use prw_store::pushoutcome::PushOutcome;
 
 use crate::pushworld::{picture, Mocks, World, BRANCH, KEY, NOW};
 
 use super::*;
 
-#[test]
-fn stage_shell_stages_fixes_and_holds_when_checkout_is_dirty() {
-    let mut world = World::new("stage-shell");
-    world.pr(KEY, Pr::Fixing, picture("aaaa111"));
-    prw_store::keep::Keep::on(&world.conn)
-        .put_switch(KEY, "auto_push", true)
-        .unwrap();
+const FIX_SESSION: &str = "fix-orders-167";
+
+fn a_fix_in_the_folder() -> Mocks {
     let mut git = MockGit::new();
     git.expect_head()
         .returning(|_| Ok("aaaa111".parse().unwrap()));
@@ -23,27 +23,139 @@ fn stage_shell_stages_fixes_and_holds_when_checkout_is_dirty() {
         .returning(|dir| Ok(vec![(dir.into(), Some(format!("refs/heads/{BRANCH}")))]));
     git.expect_rebasing_branches().returning(|_| Ok(Vec::new()));
     git.expect_clean().returning(|_| false);
-    let mocks = Mocks {
+    Mocks {
         git,
         ..Mocks::default()
-    };
+    }
+}
+
+fn stage(world: &mut World) -> Result<Staged, Failure> {
     let state_dir = world.state_dir.clone();
     let folder = world.worktree().to_string_lossy().into_owned();
     let pr: PrKey = KEY.parse().unwrap();
-    let staged = mocks
-        .parts()
-        .stage()
-        .run(
-            &mut world.ctx(NOW),
-            &state_dir,
-            &pr,
-            Some(&folder),
-            None,
-            false,
-        )
+    a_fix_in_the_folder().parts().stage().run(
+        &mut world.ctx(NOW),
+        &state_dir,
+        &pr,
+        Some(&folder),
+        None,
+        false,
+    )
+}
+
+fn auto_push(world: &World, on: bool) {
+    prw_store::keep::Keep::on(&world.conn)
+        .put_switch(KEY, "auto_push", on)
         .unwrap();
+}
+
+fn with_a_session(name: &str, state: Pr) -> World {
+    let mut world = World::new(name);
+    std::env::set_var("CLAUDE_CONFIG_DIR", &world.folder);
+    let of_ticket = Picture {
+        ticket: "ORD-5".parse().ok(),
+        ..picture("aaaa111")
+    };
+    world.pr(KEY, state, of_ticket);
+    world.session(FIX_SESSION, Kind::Fix);
+    world
+}
+
+fn past_its_limit(name: &str) -> World {
+    let mut world = with_a_session(name, Pr::Fixing);
+    let why = format!("{REREAD_WHY}GitHub says Checks running");
+    world.enter_because(KEY, Pr::YourCall, &why);
+    world
+}
+
+fn assert_refused(world: &mut World, state: Pr, line: &str) {
+    let why = stage(world).err().unwrap().line;
+    assert_eq!(why, line);
+    assert_eq!(world.state(KEY), state);
+    assert_eq!(world.staged_heads(KEY), None);
+}
+
+fn assert_no_fix_job(world: &mut World, state: Pr, word: &str) {
+    let line = format!("no fix job runs on {KEY}: it is {word}");
+    assert_refused(world, state, &line);
+}
+
+#[test]
+fn stage_shell_stages_fixes_and_holds_when_checkout_is_dirty() {
+    let mut world = World::new("stage-shell");
+    world.pr(KEY, Pr::Fixing, picture("aaaa111"));
+    auto_push(&world, true);
+    let staged = stage(&mut world).unwrap();
     assert_eq!(staged.outcome, "held");
     assert_eq!(PushOutcome::of(world.ctx(NOW).conn, KEY), None);
+}
+
+#[test]
+fn a_fix_session_past_the_limit_still_hands_in_its_fix() {
+    for (name, push, state) in [
+        ("limit-staged", false, Pr::Staged),
+        ("limit-pushing", true, Pr::Pushing),
+    ] {
+        let mut world = past_its_limit(name);
+        auto_push(&world, push);
+        stage(&mut world).unwrap();
+        assert_eq!(world.state(KEY), state);
+    }
+}
+
+#[test]
+fn a_fix_is_refused_once_its_session_gave_the_pr_to_you() {
+    let mut world = with_a_session("session-your-call", Pr::Fixing);
+    let job = world.job(KEY);
+    PullRequest::done(&mut world.ctx(NOW), KEY, "your_call", &job).unwrap();
+    assert_no_fix_job(&mut world, Pr::YourCall, "Your call");
+}
+
+#[test]
+fn a_fix_past_the_limit_is_refused_once_its_session_ended() {
+    let mut world = past_its_limit("limit-ended");
+    world.end(FIX_SESSION);
+    assert_no_fix_job(&mut world, Pr::YourCall, "Your call");
+}
+
+#[test]
+fn a_fix_past_the_limit_is_refused_once_you_sent_the_pr_to_a_rebase() {
+    let mut world = past_its_limit("limit-rebase");
+    world.enter(KEY, Pr::BehindMain);
+    assert_no_fix_job(&mut world, Pr::BehindMain, "Behind main");
+}
+
+#[test]
+fn a_fix_past_the_limit_is_refused_once_you_claimed_the_pr() {
+    let mut world = past_its_limit("limit-claimed-pr");
+    auto_push(&world, true);
+    world.keep_note(CLAIMED, KEY, "a terminal");
+    let line = "held by a terminal, nothing to stage";
+    assert_refused(&mut world, Pr::YourCall, line);
+}
+
+#[test]
+fn a_fix_past_the_limit_is_refused_once_its_ticket_is_claimed_also_by_a_claim_that_cannot_be_read()
+{
+    for (name, note, holder) in [
+        ("limit-claimed", r#"{"by": "ann", "at": "t"}"#, "ann"),
+        ("limit-unread", "{", "someone"),
+    ] {
+        let mut world = past_its_limit(name);
+        auto_push(&world, true);
+        world.keep_note(claimed::NOTE, "ORD-5", note);
+        let line = format!("held by {holder}, nothing to stage");
+        assert_refused(&mut world, Pr::YourCall, &line);
+    }
+}
+
+#[test]
+fn a_fix_with_checks_running_is_refused_once_you_claimed_the_pr() {
+    let mut world = with_a_session("checks-claimed", Pr::ChecksRunning);
+    auto_push(&world, true);
+    world.keep_note(CLAIMED, KEY, "a terminal");
+    let line = "held by a terminal, nothing to stage";
+    assert_refused(&mut world, Pr::ChecksRunning, line);
 }
 
 #[test]

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A fix session that works longer than 70 minutes can still hand in its fix
+
+- **Fixed** A fix session that works longer than 70 minutes can still hand in its fix. The PR still goes to Your call at the limit, and you may act there. When the session is done, the PR goes back to Fixing and the fix is staged or pushed as usual. Before, the session was refused with "no fix job runs", and its fix stayed in the folder until you pressed something.
+- **Fixed** A PR you claimed, itself or its ticket, is no longer taken back by its fix session. Before, a session that still ran could stage and push its fix while the PR's checks ran, it waited for approval or it was ready to merge.
+
 ### PR Watch started in the middle of the day merges all your approved PRs, one per check
 
 - **Fixed** When PR Watch starts late in the day, your approved PRs no longer move to **Your call** after the first merge. It merges one PR of a repo per check, and the others now wait for the next checks. The time limits of **Merging** and **Behind main** count from the first check after the start. Before, they also counted the time PR Watch was closed or shut down.

@@ -135,9 +135,13 @@ impl World {
     }
 
     pub fn enter(&mut self, key: &str, to: Pr) {
+        self.enter_because(key, to, "set up");
+    }
+
+    pub fn enter_because(&mut self, key: &str, to: Pr, why: &str) {
         let mut ctx = self.ctx(NOW);
         let pr = PullRequest::load(&ctx, key).unwrap();
-        pr.enter(&mut ctx, to, Who::App, "set up").unwrap();
+        pr.enter(&mut ctx, to, Who::App, why).unwrap();
     }
 
     pub fn session(&mut self, id: &str, kind: Kind) {

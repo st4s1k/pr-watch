@@ -1,4 +1,5 @@
 use prw_core::log;
+use prw_pr::call::REREAD_WHY;
 use prw_pr::engine::STAGED_MESSAGE;
 use prw_pr::picture::{Picture, Thread};
 use prw_pr::pr::Pr;
@@ -176,6 +177,50 @@ fn settled_no_code_on_a_change_is_done_by_edited_and_never_fixed() {
     assert!(at("agree") < at("edited"), "{events:?}");
     assert!(at("agree").is_some(), "{events:?}");
     assert!(!events.iter().any(|e| e == "fixed"), "{events:?}");
+}
+
+fn edited_past_the_limit(name: &str) -> World {
+    let mut world = told(name);
+    let keep = |kind: &str, key: &str, text: &str| {
+        prw_store::keep::Keep::on(&world.conn)
+            .note_put(kind, key, text)
+            .unwrap();
+    };
+    keep(
+        prw_pr::items::DETAIL,
+        &format!("{KEY}/f1"),
+        r#"{"title": "the description names no test"}"#,
+    );
+    keep("description_edited", KEY, "edited");
+    session_in(&mut world, "running");
+    let why = format!("{REREAD_WHY}the world agrees");
+    world.enter(Pr::YourCall, &why);
+    world
+}
+
+#[test]
+fn settled_no_code_past_the_limit_closes_the_last_finding_of_a_living_session() {
+    let mut world = edited_past_the_limit("no-code-limit");
+
+    plainly(&mut world, "f1", Outcome::NoCode, "").unwrap();
+
+    assert_eq!(world.item_state("f1"), "done");
+    assert_eq!(world.state(), Pr::Fixing);
+}
+
+#[test]
+fn settled_past_the_limit_is_refused_once_you_claimed_the_pr() {
+    let mut world = edited_past_the_limit("claimed-limit");
+    let before = world.item_state("f1");
+    prw_store::keep::Keep::on(&world.conn)
+        .note_put(prw_pr::autofix::CLAIMED, KEY, "a terminal")
+        .unwrap();
+
+    let why = plainly(&mut world, "f1", Outcome::NoCode, "").unwrap_err();
+
+    assert_eq!(why.line, "held by a terminal, nothing to settle");
+    assert_eq!(world.item_state("f1"), before);
+    assert_eq!(world.state(), Pr::YourCall);
 }
 
 #[test]

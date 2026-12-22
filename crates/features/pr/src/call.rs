@@ -19,12 +19,14 @@ pub fn reason(why: &str) -> &str {
     why.split(READ_FOUND).next().unwrap_or(why).trim()
 }
 
+pub fn found_at_limit(why: &str) -> Option<&str> {
+    why.strip_prefix(REREAD_WHY)
+}
+
 pub fn for_open_work(why: &str) -> bool {
     let unsaved = why.contains("unsaved file") || why.contains(checkouts::UNSAVED);
     let no_fix = format!("no {} session lives", Kind::Fix.word());
-    let reread = why
-        .strip_prefix(REREAD_WHY)
-        .is_some_and(|found| found.starts_with(&no_fix));
+    let reread = found_at_limit(why).is_some_and(|found| found.starts_with(&no_fix));
     let own_end = why.split_once(' ').is_some_and(|(job, said)| {
         Job::of_id(job) == Some(Job::Fix)
             && said.strip_prefix("done: ") == Some(Outcome::FixYourCall.word())

@@ -172,23 +172,29 @@ impl<'a> Owner<'a> {
         self.held_in(&Looked::default(), conn, state_dir)
     }
 
-    pub fn held_in(
-        &self,
-        looked: &Looked,
-        conn: &Db,
-        state_dir: &StateDir,
-    ) -> Result<Option<String>, Failure> {
+    pub fn claimed(&self, conn: &Db) -> Result<Option<String>, Failure> {
         if let Some(claim) = self
             .ticket
             .and_then(|ticket| claimed::Claims(conn).held(ticket))
         {
             return Ok(Some(claim));
         }
-        if let Some(who) = self.claim(conn)? {
-            return Ok(Some(format!(
+        Ok(self.claim(conn)?.map(|who| {
+            format!(
                 "{} is claimed by {who}: PR Watch's session stops here",
                 self.key
-            )));
+            )
+        }))
+    }
+
+    pub fn held_in(
+        &self,
+        looked: &Looked,
+        conn: &Db,
+        state_dir: &StateDir,
+    ) -> Result<Option<String>, Failure> {
+        if let Some(claimed) = self.claimed(conn)? {
+            return Ok(Some(claimed));
         }
         Ok(self.found(looked, conn, state_dir)?.map(|one| {
             format!(

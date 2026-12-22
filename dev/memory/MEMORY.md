@@ -38,3 +38,4 @@
 - Private, not in git: `~/.pr-watch-dev/private/auto-mode-refusals.md` — what auto mode refuses/allows here, each w/ its way out
 - Private, not in git: `~/.pr-watch-dev/private/plans.md` — plans, period ends, what to ask when, credits, resets, source order history; read before a word on limits or cost
 - [Models 5.6](models-5-6.md) — since 12-22 all work on Opus 5.6 (claude-opus-5-6); aliases pinned by ANTHROPIC_DEFAULT_* env; cloud launcher medium effort
+- [Goals at the end of the Claude plan](goals-end-of-claude-plan.md) — since 12-22: land + release, every error fixed, every screen polished, code + doubled tests deleted, faster builds, Antigravity goes on w/o a gap

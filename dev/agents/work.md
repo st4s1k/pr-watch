@@ -1,6 +1,6 @@
 ---
 name: work
-description: Does one bounded job the dev chat hands it, such as a measurement, a read or a run; not the build of a queue item.
+description: Does one bounded job the dev chat or a planner hands it, such as a measurement, a run or a reader's part of a plan; not the build of a queue item.
 model: sonnet
 effort: high
 maxTurns: 60

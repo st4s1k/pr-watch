@@ -126,8 +126,10 @@ Each provider has best-fitting defaults per session kind (`ProviderInfo::default
 | Dev chat's agents: work that would run at max | a plan or a decision on Fable at high, research on Opus at xhigh, and Opus at xhigh on Fable's limit | guard agent-max, since 2026-11-10 and 2026-11-16 |
 
 The dev chat's agents ran on Opus by inheritance until 2026-10-24: 94 of them took 8.4 % of a week, mostly queue
-edits. A fork always runs on the chat's own model, so Sonnet work goes to a general-purpose agent with its model
-set (chosen on 2026-10-24: Sonnet for normal tasks, Opus for hard ones).
+edits. A fork always runs on the chat's own model, so work for another model goes to a `work` agent with its model
+set (chosen on 2026-10-24: Sonnet for normal tasks, Opus for hard ones). Never a general-purpose agent: it has no
+turn limit, and the guard `agent-turns` refuses it (91 refusals on 2026-12-21, while the skill `model-picker` still
+named it).
 
 Haiku measured 2026-10-24 on past cases with known answers, one small call each: sorting PR Watch's error records
 into bug or noise agreed 68 % (9 of 32 bugs called noise); telling a flaky test from a real failure by its log

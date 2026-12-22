@@ -81,13 +81,15 @@ impl ActivityState {
 
     pub fn undo_learned(&mut self, rev_id: &str, prw: &dyn Prw) {
         let rev_id = rev_id.to_string();
-        self.presses.send("learned", || prw.undo_learned(rev_id));
+        self.presses
+            .send(&format!("undo {rev_id}"), || prw.undo_learned(rev_id));
     }
 
     pub fn promote_learned(&mut self, rev_id: &str, accept: bool, prw: &dyn Prw) {
         let rev_id = rev_id.to_string();
-        self.presses
-            .send("learned", || prw.promote_learned(rev_id, accept));
+        self.presses.send(&format!("promote {rev_id}"), || {
+            prw.promote_learned(rev_id, accept)
+        });
     }
 
     pub fn read(&mut self, prw: &dyn Prw) {

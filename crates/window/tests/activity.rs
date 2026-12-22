@@ -6,10 +6,12 @@ use common::watching::{activity_world, window, Seen, Watching};
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::activity::{
-    ActivityAnswer, ActivityAsk, ActivityKind, ActivityRow, ActivityState, RowGo,
+    ActivityAnswer, ActivityAsk, ActivityGo, ActivityKind, ActivityRow, ActivityState, RowGo,
 };
 use prw_window::app::App;
 use prw_window::pane::Pane;
+use prw_window::prw::Prw;
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::{Arc, Mutex};
 
 fn activity_window(name: &str, prw: Watching) -> Harness<'static, App> {
@@ -542,4 +544,141 @@ fn open_rows_mark_arrow_and_settings_rows_do_not() {
 #[test]
 fn activity_draws_fewer_rows_than_it_holds() {
     crate::screen::Screen::named("Activity").draws_fewer_rows_than_it_holds();
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum LearnedCall {
+    Undo(String),
+    Promote { rev_id: String, accept: bool },
+}
+
+impl LearnedCall {
+    fn undo(rev_id: &str) -> Self {
+        LearnedCall::Undo(rev_id.to_string())
+    }
+
+    fn promote(rev_id: &str, accept: bool) -> Self {
+        LearnedCall::Promote {
+            rev_id: rev_id.to_string(),
+            accept,
+        }
+    }
+
+    fn go(&self) -> ActivityGo {
+        match self.clone() {
+            LearnedCall::Undo(rev_id) => ActivityGo::UndoLearned(rev_id),
+            LearnedCall::Promote { rev_id, accept } => {
+                ActivityGo::PromoteLearned { rev_id, accept }
+            }
+        }
+    }
+}
+
+#[derive(Default)]
+struct HeldPrw {
+    calls: Mutex<Vec<LearnedCall>>,
+    held: Mutex<Vec<SyncSender<Result<String, String>>>>,
+    reads: Mutex<usize>,
+}
+
+impl HeldPrw {
+    fn hold(&self, call: LearnedCall) -> Receiver<Result<String, String>> {
+        let (send, receive) = sync_channel(1);
+        self.calls.lock().unwrap().push(call);
+        self.held.lock().unwrap().push(send);
+        receive
+    }
+
+    fn pressed(&self, presses: &[LearnedCall]) -> ActivityState {
+        let mut state = ActivityState::default();
+        for press in presses {
+            assert!(state.go(press.go(), self).is_none());
+        }
+        state
+    }
+
+    fn calls(&self) -> Vec<LearnedCall> {
+        self.calls.lock().unwrap().clone()
+    }
+
+    fn answer(&self, press: usize, result: Result<String, String>) {
+        self.held.lock().unwrap()[press].send(result).unwrap();
+    }
+
+    fn reads(&self) -> usize {
+        *self.reads.lock().unwrap()
+    }
+}
+
+impl Prw for HeldPrw {
+    fn activity(&self, _ask: ActivityAsk) -> Receiver<Result<ActivityAnswer, String>> {
+        *self.reads.lock().unwrap() += 1;
+        let (send, receive) = sync_channel(1);
+        send.send(Ok(activity_world())).unwrap();
+        receive
+    }
+
+    fn undo_learned(&self, rev_id: String) -> Receiver<Result<String, String>> {
+        self.hold(LearnedCall::Undo(rev_id))
+    }
+
+    fn promote_learned(&self, rev_id: String, accept: bool) -> Receiver<Result<String, String>> {
+        self.hold(LearnedCall::Promote { rev_id, accept })
+    }
+}
+
+#[test]
+fn a_move_to_every_repo_goes_out_while_another_rows_undo_is_on_its_way() {
+    let prw = HeldPrw::default();
+    let presses = [
+        LearnedCall::undo("rev-a"),
+        LearnedCall::promote("rev-b", true),
+    ];
+    prw.pressed(&presses);
+    assert_eq!(prw.calls(), presses);
+}
+
+#[test]
+fn an_undo_goes_out_while_another_rows_dismiss_is_on_its_way() {
+    let prw = HeldPrw::default();
+    let presses = [
+        LearnedCall::promote("rev-b", false),
+        LearnedCall::undo("rev-a"),
+    ];
+    prw.pressed(&presses);
+    assert_eq!(prw.calls(), presses);
+}
+
+#[test]
+fn the_same_undo_pressed_twice_before_its_answer_goes_out_once() {
+    let prw = HeldPrw::default();
+    prw.pressed(&[LearnedCall::undo("rev-a"), LearnedCall::undo("rev-a")]);
+    assert_eq!(prw.calls(), [LearnedCall::undo("rev-a")]);
+}
+
+#[test]
+fn two_learned_presses_that_went_well_read_the_list_again() {
+    let prw = HeldPrw::default();
+    let mut state = prw.pressed(&[
+        LearnedCall::undo("rev-a"),
+        LearnedCall::promote("rev-b", true),
+    ]);
+    assert_eq!(prw.reads(), 0);
+    prw.answer(0, Ok("undone".into()));
+    prw.answer(1, Ok("moved".into()));
+    state.poll(&prw);
+    assert!(prw.reads() >= 1, "the list is read again");
+    state.poll(&prw);
+    assert!(state.answer().is_some());
+    assert_eq!(state.failed(), None);
+}
+
+#[test]
+fn a_learned_press_that_failed_says_why() {
+    let prw = HeldPrw::default();
+    let mut state = prw.pressed(&[LearnedCall::undo("rev-a")]);
+    prw.answer(0, Err("the rule file is gone".into()));
+    state.poll(&prw);
+    assert_eq!(state.failed(), Some("the rule file is gone"));
+    assert_eq!(prw.reads(), 0);
 }

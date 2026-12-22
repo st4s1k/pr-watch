@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### In a chat, Attach, Text… pressed again keeps the text you already pasted
+
+- **Fixed** With a text in the chat's **Add a text** box, pressing **Attach**, **Text…** again emptied the box. Now the text stays, and the cursor goes to its box, so you can go on writing.
+
 ### When your list of instructions cannot be read, no PR goes to Your call and no ticket is marked refused for it
 
 - **Fixed** When your list of instructions cannot be read, no session starts. That is now one entry in **Errors**, with the file and the reason. PRs that need a fix stay in Fixing, and tickets wait for the next check. Once the file is mended, both go on by themselves. Before, each PR moved to Your call after three checks and each ticket was marked refused. A database that is busy, or a missing Claude Code or Antigravity, no longer sends a PR to Your call either.

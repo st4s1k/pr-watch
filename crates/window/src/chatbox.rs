@@ -1,4 +1,4 @@
-use crate::chatinput::{AddText, ChatInput, Row, LONG};
+use crate::chatinput::{ChatInput, Row, LONG};
 use crate::chatmodel::{ChatModel, ChatModelPicker};
 use crate::desk::Desk;
 use crate::sendkey::SendKey;
@@ -155,6 +155,10 @@ impl ChatBox<'_> {
             .map(|(model, effort)| BoxGo::Model(model, effort))
     }
 
+    fn added_text_id(&self) -> Id {
+        self.id.with("added_text")
+    }
+
     fn attach(&mut self, ui: &mut Ui) -> bool {
         let on = self.off.is_empty();
         let menu = self.id.with("attach");
@@ -182,7 +186,9 @@ impl ChatBox<'_> {
                 .on_hover_text("Attach a text you paste: a thread, notes or a log")
                 .clicked()
             {
-                self.input.adding = Some(AddText::default());
+                self.input.adding.get_or_insert_default();
+                let text_id = self.added_text_id();
+                ui.memory_mut(|memory| memory.request_focus(text_id));
             }
         });
         pick
@@ -320,6 +326,7 @@ impl ChatBox<'_> {
     fn adding(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let (mut attach, mut cancel) = (false, false);
+        let text_id = self.added_text_id();
         let Some(add) = self.input.adding.as_mut() else {
             return;
         };
@@ -353,6 +360,7 @@ impl ChatBox<'_> {
                 });
                 let said = ui.add(
                     TextEdit::multiline(&mut add.text)
+                        .id(text_id)
                         .hint_text("Paste or write the text")
                         .desired_rows(4)
                         .desired_width(f32::INFINITY),

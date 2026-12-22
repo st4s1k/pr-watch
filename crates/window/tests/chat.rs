@@ -435,22 +435,40 @@ fn a_chat_whose_session_moves_has_its_box_off_with_the_reason() {
         .is_some_and(|chat| chat.off() == "Its session starts in the new repo"));
 }
 
+fn choose_attach_text(harness: &mut Harness<'static, App>) {
+    harness.query_all_by_label("Attach").last().unwrap().click();
+    harness.run_steps(3);
+    harness.get_by_label("Text\u{2026}").click();
+    harness.run_steps(3);
+}
+
+fn write_text(harness: &mut Harness<'static, App>, words: &str) {
+    harness.get_by_label("The text").click();
+    harness.run_steps(2);
+    harness.get_by_label("The text").type_text(words);
+    harness.run_steps(3);
+}
+
+fn attach_text(harness: &mut Harness<'static, App>) {
+    harness.query_all_by_label("Attach").next().unwrap().click();
+    harness.run_steps(3);
+}
+
+fn written_text(harness: &Harness<'static, App>) -> String {
+    harness
+        .get_by_label("The text")
+        .accesskit_node()
+        .value()
+        .unwrap_or_default()
+}
+
 #[test]
 fn a_text_added_by_hand_goes_with_the_message_as_its_own_text() {
     let (prw, seen) = Watching::new();
     let mut harness = chat_window("chat-text.json", prw);
-    harness.get_by_label("Attach").click();
-    harness.run_steps(3);
-    harness.get_by_label("Text\u{2026}").click();
-    harness.run_steps(3);
-    harness.get_by_label("The text").click();
-    harness.run_steps(2);
-    harness
-        .get_by_label("The text")
-        .type_text("line one\nline two");
-    harness.run_steps(3);
-    harness.query_all_by_label("Attach").next().unwrap().click();
-    harness.run_steps(3);
+    choose_attach_text(&mut harness);
+    write_text(&mut harness, "line one\nline two");
+    attach_text(&mut harness);
     harness.get_by_label("Text: untitled");
     assert!(!disabled(&harness, "Send"), "a text alone can be sent");
     harness.get_by_label("Send").click();
@@ -461,6 +479,34 @@ fn a_text_added_by_hand_goes_with_the_message_as_its_own_text() {
             json!({"id": "ab12cd34", "text": "", "texts": [{"name": "", "text": "line one\nline two"}], "files": []})
         ]
     );
+}
+
+#[test]
+fn attach_text_pressed_again_keeps_the_text_and_puts_the_focus_in_its_box() {
+    let (prw, _) = Watching::new();
+    let mut harness = chat_window("chat-text-again.json", prw);
+    choose_attach_text(&mut harness);
+    write_text(&mut harness, "a long log");
+    choose_attach_text(&mut harness);
+    assert_eq!(written_text(&harness), "a long log");
+    assert!(harness.get_by_label("The text").is_focused());
+}
+
+#[test]
+fn attach_text_opens_an_empty_box_after_attach_and_after_cancel() {
+    let (prw, _) = Watching::new();
+    let mut harness = chat_window("chat-text-empty.json", prw);
+    choose_attach_text(&mut harness);
+    write_text(&mut harness, "attached words");
+    attach_text(&mut harness);
+    choose_attach_text(&mut harness);
+    assert_eq!(written_text(&harness), "");
+    write_text(&mut harness, "cancelled words");
+    harness.query_all_by_label("Cancel").last().unwrap().click();
+    harness.run_steps(3);
+    assert!(harness.query_by_label("The text").is_none());
+    choose_attach_text(&mut harness);
+    assert_eq!(written_text(&harness), "");
 }
 
 #[test]

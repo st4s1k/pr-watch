@@ -263,7 +263,7 @@ impl<'a, L: Lane> NewTicketApi<'a, L> {
         let Some(id) = Self::chat_in(conn, request) else {
             return Self::missing(NOT_THERE);
         };
-        match Draft::find(conn, &id) {
+        match Draft::find(conn, &id).ok().flatten() {
             Some(found) => {
                 let mut shown = Self::preview(&found);
                 let answers = found["fields"]["answers"].as_str().unwrap_or("");

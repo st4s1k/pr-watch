@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Create in New ticket makes no second ticket after PR Watch quit in the middle
+
+- **Fixed** PR Watch may quit or crash while Create sends a new ticket. The next press now looks in Jira first and takes the ticket that is already there. Before, it could make a second one. When the draft cannot be read, Create and Update now give the reason. Before, they said the draft was gone.
+
 ### A Settings save never writes over a config.json you are half way through editing
 
 - **Fixed** When config.json breaks while Settings checks your form with GitHub or Jira, the save now writes nothing and says what is wrong in the file. Before, it replaced your edit with the form.

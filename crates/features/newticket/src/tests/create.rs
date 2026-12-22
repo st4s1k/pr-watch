@@ -3,6 +3,7 @@ use prw_action::action::DraftWord;
 use prw_core::jira::Fail;
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
 use prw_store::chat::Chat;
+use prw_store::testhelp::TestDb;
 use prw_tickets::Asks;
 use serde_json::{json, Value};
 
@@ -222,7 +223,11 @@ fn the_criteria_reach_jira_in_order_with_their_numbers() {
 #[test]
 fn a_pressing_left_by_a_dead_word_does_not_block_the_next_press() {
     let mut w = World::new("create-dead-press");
-    let (board, sent) = creating(Ok(made()));
+    let (mut board, sent) = creating(Ok(made()));
+    board
+        .expect_recent_created()
+        .times(1)
+        .returning(|_, _, _| Ok(Vec::new()));
     w.titled(&board);
 
     pressing(&mut w, std::process::id(), NOW);
@@ -238,7 +243,11 @@ fn a_pressing_left_by_a_dead_word_does_not_block_the_next_press() {
 #[test]
 fn a_pressing_older_than_the_stuck_limit_does_not_block_the_next_press() {
     let mut w = World::new("create-stuck-press");
-    let (board, sent) = creating(Ok(made()));
+    let (mut board, sent) = creating(Ok(made()));
+    board
+        .expect_recent_created()
+        .times(1)
+        .returning(|_, _, _| Ok(Vec::new()));
     w.titled(&board);
     let stuck = prw_types::clock::LOCK_STUCK;
 
@@ -768,4 +777,191 @@ fn a_look_that_fails_after_a_lost_answer_keeps_the_draft_and_looks_again() {
         "{failed}"
     );
     assert_eq!(again["key"], "PRJ-2290", "{again}");
+}
+
+fn pressed_after_a_cut_off(name: &str, pid: u32, since: i64, listed_minutes: u64) -> Value {
+    let mut w = World::new(name);
+    let mut board = answering(Vec::new());
+    board
+        .expect_recent_created()
+        .with(eq("PRJ"), eq(Some(parent())), eq(listed_minutes))
+        .times(1)
+        .returning(move |_, _, _| Ok(vec![yours_made_at("PRJ-2290", "A task", NOW - since)]));
+    w.titled(&board);
+    pressing(&mut w, pid, NOW - since);
+
+    w.press(&board)
+}
+
+#[test]
+fn create_pressed_again_after_a_quit_takes_the_ticket_jira_made() {
+    let pressed = pressed_after_a_cut_off("create-quit-found", GONE_PID, 2 * MINUTE, 12);
+
+    assert_eq!(pressed["ok"], true, "{pressed}");
+    assert_eq!(pressed["key"], "PRJ-2290");
+}
+
+#[test]
+fn create_pressed_again_after_a_stuck_press_takes_the_ticket_jira_made() {
+    let stuck = prw_types::clock::LOCK_STUCK;
+    let pressed = pressed_after_a_cut_off("create-stuck-found", std::process::id(), stuck, 20);
+
+    assert_eq!(pressed["ok"], true, "{pressed}");
+    assert_eq!(pressed["key"], "PRJ-2290");
+}
+
+#[test]
+fn a_ticket_of_the_same_title_made_before_the_cut_off_press_is_not_taken() {
+    let mut w = World::new("create-quit-twin");
+    let mut board = answering(vec![Ok(made())]);
+    board
+        .expect_recent_created()
+        .times(1)
+        .returning(|_, _, _| Ok(vec![yours_made_at("PRJ-2280", "A task", NOW - 7 * MINUTE)]));
+    w.titled(&board);
+    pressing(&mut w, GONE_PID, NOW - 2 * MINUTE);
+
+    let pressed = w.press(&board);
+
+    assert_eq!(pressed["key"], "PRJ-2300", "{pressed}");
+}
+
+#[test]
+fn a_press_cut_off_after_a_lost_answer_still_looks_back_to_the_lost_one() {
+    let mut w = World::new("create-lost-then-quit");
+    let mut board = answering(vec![Err(lost())]);
+    board
+        .expect_recent_created()
+        .with(eq("PRJ"), eq(Some(parent())), eq(50))
+        .times(1)
+        .returning(|_, _, _| Ok(vec![yours_already("PRJ-2290", "A task")]));
+    w.titled(&board);
+    w.press(&board);
+    pressing(&mut w, GONE_PID, NOW + 20 * MINUTE);
+
+    w.now += 40 * MINUTE;
+    let pressed = w.press(&board);
+
+    assert_eq!(pressed["key"], "PRJ-2290", "{pressed}");
+}
+
+#[test]
+fn a_look_that_fails_after_a_quit_keeps_the_draft_and_looks_again() {
+    let mut w = World::new("create-quit-look-fails");
+    let mut board = answering(Vec::new());
+    let looks = std::sync::Mutex::new(
+        vec![Err(lost()), Ok(vec![yours_already("PRJ-2290", "A task")])].into_iter(),
+    );
+    board
+        .expect_recent_created()
+        .times(2)
+        .returning(move |_, _, _| looks.lock().unwrap().next().unwrap());
+    w.titled(&board);
+    pressing(&mut w, GONE_PID, NOW);
+
+    let failed = w.press(&board);
+    let kept = w.draft();
+    let again = w.press(&board);
+
+    assert_eq!(failed["ok"], false, "{failed}");
+    assert!(kept.is_some(), "the draft is kept");
+    assert_eq!(again["key"], "PRJ-2290", "{again}");
+}
+
+#[test]
+fn an_update_pressed_again_after_a_quit_never_looks_for_a_made_ticket() {
+    let mut w = World::new("update-quit");
+    let mut board = screen_board();
+    board.expect_recent_created().times(0);
+    board
+        .expect_edit_ticket()
+        .times(1)
+        .returning(|_, _| Err(lost()));
+    w.say(
+        &board,
+        DraftWord::Edit {
+            key: "PRJ-2121",
+            shape: Ok(()),
+        },
+    )
+    .unwrap();
+    pressing(&mut w, GONE_PID, NOW);
+
+    let request = json!({"chat": w.chat.id});
+    let pressed = w.api().change(&request, &board).1;
+
+    assert_eq!(pressed["ok"], false, "{pressed}");
+    let draft = w.draft().unwrap();
+    assert!(draft["unanswered"].is_null(), "{draft}");
+}
+
+#[test]
+fn a_create_while_the_drafts_cannot_be_read_says_why_and_works_once_they_can() {
+    let mut w = World::new("create-unreadable");
+    let (board, _) = creating(Ok(made()));
+    w.titled(&board);
+    let db = w.state_dir.db();
+    let request = json!({"chat": w.chat.id});
+
+    TestDb::rename_table(&db, "drafts", "drafts_gone").unwrap();
+    let (code, broken) = w.api().make(&request, &board);
+    TestDb::rename_table(&db, "drafts_gone", "drafts").unwrap();
+    let again = w.press(&board);
+
+    assert_eq!(code, 500, "{broken}");
+    assert!(
+        broken["message"]
+            .as_str()
+            .unwrap()
+            .contains("no such table: drafts"),
+        "{broken}"
+    );
+    assert_eq!(again["ok"], true, "{again}");
+}
+
+#[test]
+fn an_update_while_the_drafts_cannot_be_read_says_why() {
+    let mut w = World::new("update-unreadable");
+    let board = screen_board();
+    let db = w.state_dir.db();
+    let request = json!({"chat": w.chat.id});
+
+    TestDb::rename_table(&db, "drafts", "drafts_gone").unwrap();
+    let (code, broken) = w.api().change(&request, &board);
+
+    assert_eq!(code, 500, "{broken}");
+}
+
+#[test]
+fn a_create_of_a_draft_that_is_not_json_says_so() {
+    let mut w = World::new("create-not-json");
+    let board = screen_board();
+    w.titled(&board);
+    w.conn
+        .write(|tx| tx.exec("UPDATE drafts SET data = '{cut'", []))
+        .unwrap();
+    let request = json!({"chat": w.chat.id});
+
+    let (code, broken) = w.api().make(&request, &board);
+
+    assert_eq!(code, 500, "{broken}");
+    assert!(
+        broken["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("the draft is not JSON: "),
+        "{broken}"
+    );
+}
+
+#[test]
+fn a_create_with_no_draft_says_it_is_not_there() {
+    let mut w = World::new("create-no-draft");
+    let board = screen_board();
+    let request = json!({"chat": w.chat.id});
+
+    let (code, gone) = w.api().make(&request, &board);
+
+    assert_eq!(code, 404, "{gone}");
+    assert_eq!(gone["message"], "That draft is not there any more.");
 }

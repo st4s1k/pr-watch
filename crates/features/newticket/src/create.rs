@@ -160,15 +160,33 @@ impl<L: Lane> Press<'_, L> {
         fresh && owner.is_some_and(Computer::alive)
     }
 
-    fn load(&self) -> Option<Value> {
-        self.lane
-            .read(|conn| Draft::find(conn, self.chat))
-            .ok()
-            .flatten()
-    }
-
     fn broke(why: &dyn std::fmt::Display) -> (u16, Value) {
         Self::answer(500, &why.to_string(), &json!({}))
+    }
+
+    fn current(
+        conn: &Db,
+        chat: &str,
+        mode: &str,
+        version: Option<i64>,
+    ) -> Result<Value, (u16, Value)> {
+        let found = Draft::find(conn, chat)
+            .map_err(|why| Self::broke(&why))?
+            .filter(|one| one["mode"] == mode)
+            .ok_or_else(|| Self::answer(404, NOT_THERE, &json!({})))?;
+        Self::stale(&found, version).map_or(Ok(found), Err)
+    }
+
+    fn load(&self, mode: &str, version: Option<i64>) -> Result<Value, (u16, Value)> {
+        self.lane
+            .read(|conn| Self::current(conn, self.chat, mode, version))
+            .map_err(|why| Self::broke(&why))?
+    }
+
+    fn note_unanswered(draft: &mut Value, pressed: i64) {
+        if !draft["unanswered"].is_i64() {
+            draft["unanswered"] = json!(pressed);
+        }
     }
 
     fn claim(
@@ -178,17 +196,16 @@ impl<L: Lane> Press<'_, L> {
         version: Option<i64>,
         now: i64,
     ) -> Result<Value, (u16, Value)> {
-        let found = Draft::find(conn, chat)
-            .filter(|one| one["mode"] == mode)
-            .ok_or_else(|| Self::answer(404, NOT_THERE, &json!({})))?;
-        if let Some(refused) = Self::stale(&found, version) {
-            return Err(refused);
-        }
+        Self::current(conn, chat, mode, version)?;
         let me = std::process::id();
         let (found, taken) = Draft::new(conn, chat)
             .update(|one| {
                 let free = !Self::held(&one["pressing"], now);
                 if free {
+                    let cut_off = one["pressing"]["at"].as_i64();
+                    if let Some(pressed) = cut_off.filter(|_| mode == "create") {
+                        Self::note_unanswered(one, pressed);
+                    }
                     one["pressing"] = json!({"pid": me, "at": now});
                 }
                 free
@@ -339,12 +356,10 @@ impl<L: Lane> Press<'_, L> {
     }
 
     pub fn create(&self, anyway: bool, version: Option<i64>) -> (u16, Value) {
-        let Some(found) = self.load().filter(|one| one["mode"] == "create") else {
-            return Self::answer(404, NOT_THERE, &json!({}));
+        let found = match self.load("create", version) {
+            Ok(found) => found,
+            Err(refused) => return refused,
         };
-        if let Some(refused) = Self::stale(&found, version) {
-            return refused;
-        }
         if found["created"].is_null() {
             if let Some(refused) = self.unready(&found, anyway) {
                 return refused;
@@ -467,9 +482,7 @@ impl<L: Lane> Press<'_, L> {
                 if Self::unanswered(&fail) {
                     let pressed = self.now;
                     self.keep("unanswered create note", move |one| {
-                        if !one["unanswered"].is_i64() {
-                            one["unanswered"] = json!(pressed);
-                        }
+                        Self::note_unanswered(one, pressed);
                     });
                 }
                 Self::refused_assignee(found, &fail)
@@ -518,12 +531,10 @@ impl<L: Lane> Press<'_, L> {
     }
 
     pub fn update(&self, version: Option<i64>) -> (u16, Value) {
-        let Some(found) = self.load().filter(|one| one["mode"] == "edit") else {
-            return Self::answer(404, NOT_THERE, &json!({}));
+        let found = match self.load("edit", version) {
+            Ok(found) => found,
+            Err(refused) => return refused,
         };
-        if let Some(refused) = Self::stale(&found, version) {
-            return refused;
-        }
         let key = found["key"].as_str().unwrap_or("").to_string();
         let what = format!("the change to {key}");
         if let Err(fail) = self.board.check_login() {

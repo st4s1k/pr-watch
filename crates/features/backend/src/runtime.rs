@@ -74,6 +74,7 @@ pub struct AppRuntime {
     show_window: Mutex<Option<SyncSender<()>>>,
     quit_window: Mutex<Option<SyncSender<Leave>>>,
     watch_wake: Arc<Notify>,
+    news_wake: Arc<Notify>,
     eyes: Eyes,
     on_change: Arc<Mutex<Option<ChangeCallback>>>,
     stopped: AtomicBool,
@@ -179,6 +180,7 @@ impl AppRuntime {
             show_window: Mutex::new(show_window),
             quit_window: Mutex::new(quit_window),
             watch_wake: Arc::clone(&watch_wake),
+            news_wake: Arc::clone(&news_wake),
             eyes: eyes.clone(),
             on_change: Arc::clone(&on_change),
             stopped: AtomicBool::new(false),
@@ -302,9 +304,23 @@ impl AppRuntime {
         self.watch_wake.notify_one();
     }
 
+    pub(crate) fn tell_news(&self) {
+        self.news_wake.notify_one();
+    }
+
     #[cfg(test)]
     pub(crate) fn woken(&self) -> bool {
-        let wait = std::pin::pin!(self.watch_wake.notified());
+        Self::is_notified(&self.watch_wake)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn has_news(&self) -> bool {
+        Self::is_notified(&self.news_wake)
+    }
+
+    #[cfg(test)]
+    fn is_notified(wake: &Notify) -> bool {
+        let wait = std::pin::pin!(wake.notified());
         let mut seen = std::task::Context::from_waker(std::task::Waker::noop());
         wait.poll(&mut seen).is_ready()
     }

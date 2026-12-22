@@ -532,3 +532,55 @@ fn a_live_fix_row_whose_state_cannot_be_read_offers_stop_and_never_end() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+struct Waiting {
+    state_dir: StateDir,
+    conn: Db,
+    _held: prw_core::macwait::Held,
+}
+
+fn waiting_fix(name: &str) -> Waiting {
+    use prw_core::macwait::{Macwait, Wait};
+
+    let state_dir = StateDir::new(prw_types::fresh_dir(name));
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut fix = record("fix-1", Kind::Fix, "", "orders#12", "/work/orders-12");
+    fix.tool = "Running the orders tests".into();
+    Record::claim(&mut conn, &fix, false).unwrap();
+    let wait = Wait::Build {
+        of: Some("API-7-orders".into()),
+        waiter: Some("fix-1".into()),
+    };
+    let held = Macwait::new(&state_dir).begin("/work/orders-12", wait);
+    Record::set_state(&mut conn, &fix.id, Session::Idle).unwrap();
+    Waiting {
+        state_dir,
+        conn,
+        _held: held,
+    }
+}
+
+const WAITS: &str = "Waits for the build of API-7-orders, 0 min";
+
+#[test]
+fn the_row_of_a_session_that_waits_for_a_build_runs_and_says_so() {
+    let w = waiting_fix("row-waits");
+    let sessions = crate::view::tests::hosts(&["fix-1"]);
+    let sheet = Page::sheet(&w.state_dir, &sessions, &w.conn, 1).unwrap();
+    let row = &sheet["rows"][0];
+    assert_eq!(row["id"], "fix-1");
+    assert_eq!(row["state"], "running");
+    assert_eq!(row["detail"], WAITS);
+}
+
+#[test]
+fn the_card_line_of_a_session_that_waits_for_a_build_is_busy_and_says_only_that() {
+    let w = waiting_fix("card-waits");
+    let mut state = json!({"myPrs": [{"repo": "orders", "number": 12}]});
+    let marks = WaitMarks::live(&w.state_dir);
+    Page::on_cards(&w.conn, &marks, &mut state).unwrap();
+    let line = &state["myPrs"][0]["live"][0];
+    assert_eq!(line["busy"], true);
+    assert_eq!(line["doing"], WAITS);
+    assert_eq!(line["now"], "");
+}

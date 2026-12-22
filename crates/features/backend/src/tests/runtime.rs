@@ -13,6 +13,7 @@ use prw_core::git::{Git, MockGit};
 use prw_core::githost::{GitHost, MockGitHost};
 use prw_core::jira::Fail;
 use prw_core::log::{self, Logs};
+use prw_core::macwait::{Macwait, Wait};
 use prw_core::notifier::{MockNotifier, Notifier};
 use prw_core::programs::{MockPrograms, Programs};
 use prw_core::releasefeed::ReleaseFeed;
@@ -1454,6 +1455,39 @@ async fn a_tick_ends_a_session_whose_host_is_gone_once() {
     lean.end().await;
     assert_eq!(after.state, "ended");
     assert_eq!(after.ended_why, "its window closed");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_tick_asks_for_a_quiet_page_read_only_while_a_session_waits_for_a_build() {
+    let (parts, gate) = asking_host(false);
+    let dir = fresh_dir("prw-runtime-tick-news");
+    let state_dir = StateDir::new(&dir);
+    fs::write(state_dir.config(), "{}").unwrap();
+    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+    let runtime = AppRuntime::start_idle(state_dir.clone(), Arc::new(parts), lock)
+        .await
+        .unwrap();
+    gate.let_go();
+    let rt = Arc::clone(&runtime);
+    let (without, with, woken) = tokio::task::spawn_blocking(move || {
+        SessionRoutes::tick_once(&rt);
+        let without = rt.has_news();
+        let wait = Wait::Build {
+            of: None,
+            waiter: None,
+        };
+        let _held = Macwait::new(&state_dir).begin("/work", wait);
+        let _ = rt.woken();
+        SessionRoutes::tick_once(&rt);
+        (without, rt.has_news(), rt.woken())
+    })
+    .await
+    .unwrap();
+    runtime.shutdown("test").await;
+    let _ = fs::remove_dir_all(&dir);
+    assert!(!without, "nobody waits");
+    assert!(with, "the minutes on the card stand still");
+    assert!(!woken, "a tick is no press");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

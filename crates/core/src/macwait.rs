@@ -9,8 +9,34 @@ use prw_types::computer::Computer;
 use prw_types::statedir::StateDir;
 use prw_types::uncounted;
 
+use crate::log::OrLog;
+use crate::safefile::SafeFile;
+
 const POLL_MS: u64 = 10_000;
 const LIMIT_S: u64 = 540;
+const SLACK_S: i64 = 60;
+pub const BUILD_LIMIT: Duration = Duration::from_mins(30);
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Wait {
+    #[default]
+    Mac,
+    Build {
+        of: Option<String>,
+        waiter: Option<String>,
+    },
+}
+
+impl Wait {
+    fn limit(&self) -> i64 {
+        let seconds = match self {
+            Wait::Mac => LIMIT_S,
+            Wait::Build { .. } => BUILD_LIMIT.as_secs(),
+        };
+        seconds.cast_signed() + SLACK_S
+    }
+}
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Mark {
@@ -18,6 +44,35 @@ pub struct Mark {
     pub since: i64,
     pub folder: String,
     pub key: Option<String>,
+    #[serde(default)]
+    pub wait: Wait,
+}
+
+pub struct Held {
+    file: PathBuf,
+    mark: Mark,
+}
+
+impl Held {
+    pub fn turn_to(&mut self, wait: Wait) {
+        if self.mark.wait != wait {
+            self.mark.wait = wait;
+            self.write();
+        }
+    }
+
+    fn write(&self) {
+        serde_json::to_vec(&self.mark)
+            .map_err(std::io::Error::from)
+            .and_then(|text| SafeFile::write(&self.file, &text))
+            .or_log("wait mark");
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.file);
+    }
 }
 
 pub struct Macwait<'a> {
@@ -66,17 +121,7 @@ impl<'a> Macwait<'a> {
         if !Computer::loaded() {
             return;
         }
-        let mark = Mark {
-            pid: std::process::id(),
-            since: clock::now(),
-            folder: work.to_string(),
-            key: key_of(work),
-        };
-        let file = self.folder().join(format!("{}.json", mark.pid));
-        let kept = crate::safefile::SafeFile::write(
-            &file,
-            serde_json::to_string(&mark).unwrap_or_default().as_bytes(),
-        );
+        let _held = self.begin(work, Wait::Mac);
         let (poll, limit) = (
             Duration::from_millis(setting("PRW_MACWAIT_POLL_MS", POLL_MS)),
             Duration::from_secs(setting("PRW_MACWAIT_LIMIT_S", LIMIT_S)),
@@ -85,9 +130,22 @@ impl<'a> Macwait<'a> {
         while Computer::loaded() && start.elapsed() < limit {
             std::thread::sleep(poll);
         }
-        if kept.is_ok() {
-            let _ = fs::remove_file(file);
-        }
+    }
+
+    pub fn begin(&self, work: &str, wait: Wait) -> Held {
+        let mark = Mark {
+            pid: std::process::id(),
+            since: clock::now(),
+            folder: work.to_string(),
+            key: key_of(work),
+            wait,
+        };
+        let held = Held {
+            file: self.folder().join(format!("{}.json", mark.pid)),
+            mark,
+        };
+        held.write();
+        held
     }
 
     pub fn live(&self) -> Vec<Mark> {
@@ -105,7 +163,7 @@ impl<'a> Macwait<'a> {
                 }
                 Some(mark)
             })
-            .filter(|mark| uncounted::awake(mark.since, now) <= LIMIT_S.cast_signed() + 60)
+            .filter(|mark| uncounted::awake(mark.since, now) <= mark.wait.limit())
             .collect();
         marks.sort_by_key(|mark| mark.since);
         marks

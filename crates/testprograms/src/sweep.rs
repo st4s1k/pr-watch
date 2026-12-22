@@ -1,6 +1,6 @@
 use crate::processgroup::ProcessGroup;
 use crate::runhome::RunHome;
-use prw_processes::Processes;
+use prw_processes::{HostCommand, Processes};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -26,15 +26,13 @@ impl Leftover {
     }
 
     fn is_host(&self, command: &str) -> bool {
-        let words: Vec<&str> = command.split_whitespace().take(4).collect();
-        let [program, _, flag, state] = words[..] else {
-            return false;
-        };
-        let is_host = Path::new(program)
-            .file_name()
-            .is_some_and(|file| file == "pr-watch-session" || file == "pr-watch-session.exe");
-        let normalized = state.replace('\\', "/");
-        is_host && flag == "--state-dir" && normalized.ends_with(&format!("/{}/state", self.name))
+        HostCommand::read(command)
+            .and_then(|host| host.state_dir)
+            .is_some_and(|state| {
+                state
+                    .replace('\\', "/")
+                    .ends_with(&format!("/{}/state", self.name))
+            })
     }
 
     fn end_hosts(&self, running: &Processes) {

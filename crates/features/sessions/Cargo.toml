@@ -35,4 +35,5 @@ mockall.workspace = true
 prw-core = { workspace = true, features = ["mocks"] }
 prw-store = { workspace = true, features = ["mocks"] }
 proptest.workspace = true
+prw-types = { workspace = true, features = ["mocks"] }
 testkit = { path = "../../testkit" }

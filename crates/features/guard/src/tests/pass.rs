@@ -1,5 +1,7 @@
+use prw_action::wire::Args;
 use prw_core::cli::Cli;
 use prw_core::lent::Lent;
+use prw_core::macwait::{Macwait, Wait};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -202,4 +204,22 @@ fn claude_guard_emits_allow_for_shell_read_and_write_and_silent_for_other_tools(
             "{agy_bad}"
         );
     }
+}
+
+#[test]
+fn mac_waits_leaves_out_a_session_that_waits_for_a_build() {
+    let state_dir = StateDir::new(prw_types::fresh_dir("prw-mac-waits"));
+    let waits = || {
+        let args = Args::parse(&["mac-waits".to_string(), "--json".to_string()]).unwrap();
+        let said: Value =
+            serde_json::from_str(&crate::mac_waits(&state_dir, &args).unwrap()).unwrap();
+        said["waits"].as_array().unwrap().len()
+    };
+    let mut held = Macwait::new(&state_dir).begin("/work/ORD-5", Wait::Mac);
+    assert_eq!(waits(), 1);
+    held.turn_to(Wait::Build {
+        of: Some("fix-2".into()),
+        waiter: None,
+    });
+    assert_eq!(waits(), 0);
 }

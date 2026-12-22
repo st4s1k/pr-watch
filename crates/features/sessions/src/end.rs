@@ -364,7 +364,7 @@ impl<'a> End<'a> {
             } else {
                 lane.read(|db| session.lasted(db, attached, &settings, now))?
             };
-            if overdue && !lane.read(|db| Pulse::holds(db, &session, now))? {
+            if overdue && !lane.read(|db| Pulse::holds(db, self.state_dir, &session, now))? {
                 let why = format!(
                     "{} too long",
                     Session::state_word(&session.state).to_lowercase()

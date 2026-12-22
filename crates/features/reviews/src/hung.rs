@@ -68,7 +68,8 @@ impl<'a> Hung<'a> {
         let id = ReviewPass::of(key).session(ctx)?.unwrap_or_default();
         let idle = match Self::read_session(ctx, &id) {
             Ok(session) => session.is_some_and(|session| {
-                session.state == "idle" && !Pulse::holds(ctx.conn, &session, ctx.now)
+                session.state == "idle"
+                    && !Pulse::holds(ctx.conn, self.state_dir, &session, ctx.now)
             }),
             Err(why) if Self::twice_late(running, kept.since, ctx.now, settings) => {
                 return self.end_unread(ctx, key, &why);

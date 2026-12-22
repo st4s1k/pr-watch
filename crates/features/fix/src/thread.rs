@@ -10,6 +10,7 @@ use prw_pr::items::PrItem;
 use prw_pr::pr::Pr;
 use prw_sessions::owner::{Looked, Owner};
 use prw_sessions::record::Record;
+use prw_sessions::waitmarks::WaitMarks;
 use prw_store::checkouts::{Checkouts, Leftovers, REBASE_STOPPED, UNSAVED};
 use prw_store::keep;
 use prw_store::store::Db;
@@ -32,9 +33,10 @@ const IDLE: i64 = 10 * 60;
 
 pub struct Lines;
 
-struct Pass {
+struct Pass<'a> {
     live: Vec<Record>,
     looked: Looked,
+    marks: &'a WaitMarks,
 }
 
 struct Open {
@@ -49,10 +51,11 @@ struct Told<'a> {
     heard: Vec<String>,
     at: Option<i64>,
     stopped: bool,
+    is_waiting: bool,
 }
 
-impl<'a> Told<'a> {
-    pub fn of(conn: &Db, key: &str, session: &'a Record) -> Told<'a> {
+impl Pass<'_> {
+    fn told<'r>(&self, conn: &Db, key: &str, session: &'r Record) -> Told<'r> {
         let note = format!("{}/{key}", session.id);
         let get = |kind: &str| keep::Keep::on(conn).note_get(kind, &note).ok().flatten();
         Told {
@@ -67,9 +70,12 @@ impl<'a> Told<'a> {
                 .unwrap_or_default(),
             at: get(TOLD_AT).and_then(|at| at.parse().ok()),
             stopped: Tell::of(session.id.as_str(), key).stopped(conn),
+            is_waiting: self.marks.holds(session),
         }
     }
+}
 
+impl Told<'_> {
     fn heard_at(&self, one: &Open) -> Option<i64> {
         self.at.filter(|_| self.heard.contains(&one.mark))
     }
@@ -154,8 +160,9 @@ impl Lines {
             (Some(since), _) => {
                 let start = since.max(told.session.began);
                 let last = Beats::new(conn).of_session(who.as_str()).max(start);
-                let idle =
-                    told.session.line.waits.is_empty() && uncounted::awake(last, now) >= IDLE;
+                let idle = !told.is_waiting
+                    && told.session.line.waits.is_empty()
+                    && uncounted::awake(last, now) >= IDLE;
                 let kind = if idle { "idle" } else { "on it" };
                 let at = if idle { last } else { start };
                 json!({"kind": kind, "who": who, "since": stamp(at)})
@@ -262,7 +269,7 @@ impl Lines {
         git: Option<&dyn Git>,
         checkouts: Option<&Checkouts>,
         now: i64,
-        pass: &Pass,
+        pass: &Pass<'_>,
         card: &Value,
     ) -> Result<Value, Error> {
         let repo = card["repo"].as_str().unwrap_or_default();
@@ -272,7 +279,7 @@ impl Lines {
             .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number))
             .to_string();
         let session = Tell::holder(conn, &key);
-        let told = session.as_ref().map(|one| Told::of(conn, &key, one));
+        let told = session.as_ref().map(|one| pass.told(conn, &key, one));
         let auto = Wait::on(conn, state_dir, &key)?;
         let state = match (&told, auto) {
             (None, true) => "none",
@@ -362,11 +369,13 @@ impl Lines {
         git: Option<&dyn Git>,
         branches: Option<&dyn GitHost>,
         now: i64,
+        marks: &WaitMarks,
         status: &mut Value,
     ) -> Result<(), Error> {
         let pass = Pass {
             live: Record::live(conn)?,
             looked: Looked::default(),
+            marks,
         };
         let checkouts = git
             .zip(branches)

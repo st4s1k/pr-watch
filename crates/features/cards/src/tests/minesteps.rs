@@ -60,6 +60,22 @@ fn fix_says_idle_with_its_clock() {
 }
 
 #[test]
+fn a_fix_session_that_waits_for_a_build_is_at_work_and_says_whose_build() {
+    let owner = json!({"kind": "on it", "who": "API-12", "since": "2026-11-02T09:41:00Z"});
+    let words = "Waits for the build of API-7-orders, 19 min";
+    let live = json!([{"fix": true, "who": "API-12", "name": "Fixing", "busy": true,
+        "doing": words, "now": "", "nowSince": null, "said": ""}]);
+    let pr = reviewed(
+        two_open(),
+        json!({"thread": {"owners": {"f1": owner}}, "live": live}),
+    );
+    let steps = steps(&pr);
+    assert_eq!(said(&steps, "Fix"), pair("run", "0 of 2 · on it 19 min"));
+    assert_eq!(step(&steps, "Fix")["doing"], words);
+    assert_eq!(step(&steps, "Fix")["doingClock"], "");
+}
+
+#[test]
 fn fix_counts_settled_teammate_comments() {
     let fix = |findings: Value, resolved: [bool; 2]| {
         let threads = json!([

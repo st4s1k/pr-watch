@@ -1,5 +1,6 @@
 use super::*;
 use crate::world::{World, KEY, NOW};
+use prw_core::macwait::{Macwait, Wait};
 use prw_core::table::Who;
 use prw_pr::debate::{Debate, ROUNDS};
 use prw_pr::item::ItemEvent;
@@ -44,7 +45,16 @@ fn thread_at(world: &World, now: i64, ids: &[&str], state: &str) -> Result<Value
         .collect();
     let mut status = json!({"myPrs": [{"repo": repo, "number": number.parse::<u64>().unwrap(),
         "ticket": "ORD-5", "review": {"findings": findings}}]});
-    Lines::on_cards(&world.conn, &world.state_dir, None, None, now, &mut status)?;
+    let marks = WaitMarks::live(&world.state_dir);
+    Lines::on_cards(
+        &world.conn,
+        &world.state_dir,
+        None,
+        None,
+        now,
+        &marks,
+        &mut status,
+    )?;
     Ok(status["myPrs"][0]["thread"].clone())
 }
 
@@ -126,6 +136,14 @@ fn an_open_item_has_one_of_seven_kinds_of_owner() {
     let read = read_f1(told_f1(with_findings("owner-read", &["f1"])));
     assert_eq!(kind(&read, soon), "on it");
     assert_eq!(kind(&read, late), "idle");
+    let wait = Wait::Build {
+        of: Some("fix-2".into()),
+        waiter: Some(HOLDER.into()),
+    };
+    let held = Macwait::new(&read.state_dir).begin("/work", wait);
+    assert_eq!(kind(&read, late), "on it");
+    drop(held);
+    assert_eq!(kind(&read, late), "idle");
 
     let asks = asking(told_f1(with_findings("owner-asks", &["f1"])));
     assert_eq!(kind(&asks, soon), "approval");
@@ -193,6 +211,7 @@ fn on_it_clock_uses_later_of_read_and_session_start() {
         ..Record::new("fix-shop-1".parse().unwrap())
     };
     let told = Told {
+        is_waiting: false,
         session: &session,
         heard: vec!["f1".into()],
         at: Some(began),
@@ -237,6 +256,7 @@ fn owner_line_does_not_reuse_first_opening_read_for_reopened_finding() {
         ..Record::new("fix-shop-1".parse().unwrap())
     };
     let told = Told {
+        is_waiting: false,
         session: &session,
         heard: vec!["f1".into()],
         at: Some(began),
@@ -287,6 +307,7 @@ fn rebase_leftovers_at_the_own_head_are_offered_unless_staged_or_live_session() 
         "staged": false,
     });
     let pass = Pass {
+        marks: &WaitMarks::default(),
         live: Vec::new(),
         looked: Looked::default(),
     };
@@ -317,6 +338,7 @@ fn rebase_leftovers_at_the_own_head_are_offered_unless_staged_or_live_session() 
     assert!(staged_thread["tell"].is_null());
 
     let live_pass = Pass {
+        marks: &WaitMarks::default(),
         live: vec![Record {
             folder: place.to_string_lossy().into_owned(),
             ..Record::new("fix-orders-167".parse().unwrap())
@@ -404,6 +426,7 @@ fn a_card_drawn_while_the_sessions_cannot_be_read_is_the_card_with_no_session_of
         let card = json!({"repo": "orders", "number": 167, "ticket": "ORD-5",
             "review": {"findings": [{"id": "f1", "state": "open"}]}});
         let pass = Pass {
+            marks: &WaitMarks::default(),
             live: Vec::new(),
             looked: Looked::default(),
         };

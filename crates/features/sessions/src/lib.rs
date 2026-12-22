@@ -71,6 +71,7 @@ pub mod unreadrow;
 pub mod usage;
 pub mod view;
 pub mod wait;
+pub mod waitmarks;
 pub mod watch;
 pub mod watchlog;
 pub mod worked;

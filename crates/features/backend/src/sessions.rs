@@ -12,6 +12,7 @@ use prw_sessions::page::Page;
 use prw_sessions::pulse::Reach;
 use prw_sessions::record::Record;
 use prw_sessions::view::View;
+use prw_sessions::waitmarks::WaitMarks;
 use prw_sessions::watch::Watched;
 use prw_sessions::Standing;
 use prw_store::store::Store;
@@ -205,6 +206,9 @@ impl SessionRoutes {
             notifier: parts.notifier(),
         }
         .run(&lane);
+        if WaitMarks::live(&runtime.state_dir).has_build_wait() {
+            runtime.tell_news();
+        }
         let _span = tracing::info_span!(target: "spans", "tick.chats").entered();
         Sweep {
             state_dir: &runtime.state_dir,

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session waits only for builds of its own PR Watch, and its card says what it waits for
+
+- **Fixed** A session no longer waits for builds that are not PR Watch's own, such as those of the development tools. Before, a fix that was ready could sit up to 30 minutes behind one.
+- **Fixed** While a session waits for another session's build, its card and its row in Sessions say so: "Waits for the build of API-7-orders, 12 min". Before, they kept the last thing it did and called it idle.
+- **Fixed** PR Watch no longer asks a session why it is quiet, or ends it as idle, while it waits for a build.
+
 ### When PR_WATCH_CONFIG does not name a config.json, a window says so
 
 - **Fixed** `PR_WATCH_CONFIG` must be the full path of a file called `config.json`. For any other value, PR Watch now opens a window that names the value and says how to go on. Before, it did not open, or did not come back after an update, and said nothing. A `PR_WATCH_CONFIG` left from earlier that does name a `config.json` now opens that file's folder, so PR Watch can look newly installed. Remove the variable to get the settings in `~/.pr-watch` back.

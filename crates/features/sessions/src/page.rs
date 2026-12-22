@@ -24,6 +24,7 @@ use crate::listed::Listed;
 use crate::live::Live;
 use crate::record::Record;
 use crate::view::View;
+use crate::waitmarks::WaitMarks;
 use crate::watchlog::WatchLog;
 use crate::Session;
 
@@ -135,6 +136,13 @@ impl Page {
             }
             Kind::Local | Kind::Chat | Kind::Watch | Kind::Mine => false,
         })
+    }
+
+    fn of_waiting(mut row: Value, words: &str) -> Value {
+        row["state"] = json!("running");
+        row["until"] = Value::Null;
+        row["detail"] = json!(words);
+        row
     }
 
     fn of_record(record: &Record, live: bool, job_open: bool, settings: &Settings) -> Value {
@@ -428,6 +436,7 @@ impl Page {
         let settings = Settings::of(state_dir);
         let records = Record::all(conn)?;
         let split = HostSplit::of(&hosts, &records);
+        let (marks, now) = (WaitMarks::live(state_dir), clock::now());
         let mut unread = None;
         let mut rows: Vec<Value> = records
             .iter()
@@ -441,7 +450,10 @@ impl Page {
                 let mut row = Self::of_record(record, live, job_open, &settings);
                 if live {
                     let log = WatchLog::read(conn, record.id.as_str());
-                    row["watchlog"] = json!(log.lines(clock::now()));
+                    row["watchlog"] = json!(log.lines(now));
+                    if let Some(words) = marks.build_words(record, now) {
+                        row = Self::of_waiting(row, &words);
+                    }
                 }
                 row
             })
@@ -464,7 +476,6 @@ impl Page {
             .filter(|row| row["state"] != "ended" && row["own"] == "")
             .count();
         let rogue = rows.iter().filter(|row| row["rogue"] != "").count();
-        let now = clock::now();
         let shown: Vec<Value> = rows
             .into_iter()
             .skip((page - 1) * PER_PAGE)
@@ -514,6 +525,17 @@ impl Page {
             "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why, "continuedFrom": record.continued_from.as_ref().map_or("", prw_types::SessionId::as_str),
             "busy": busy, "now": now, "nowSince": View::stamp(now_at), "said": live.said, "text": text, "title": Self::doing(record),
         })
+    }
+
+    fn waiting_line(record: &Record, words: &str) -> Value {
+        let mut line = Self::line(record);
+        line["busy"] = json!(true);
+        line["doing"] = json!(words);
+        line["now"] = json!("");
+        line["nowSince"] = Value::Null;
+        line["text"] = json!(format!("{} · {words}", Self::words(record.kind).1));
+        line["title"] = json!(words);
+        line
     }
 
     fn closed(record: &Record) -> Value {
@@ -598,7 +620,7 @@ impl Page {
         name(&mut card["ready"]["line"]["items"]);
     }
 
-    pub fn on_cards(conn: &Db, state: &mut Value) -> Result<(), Error> {
+    pub fn on_cards(conn: &Db, marks: &WaitMarks, state: &mut Value) -> Result<(), Error> {
         let records = Record::all(conn)?;
         let solving = Self::solved_by(records.iter().filter(|record| record.is_solving()).cloned());
         let mut lines: HashMap<String, Vec<(i64, Value)>> = HashMap::new();
@@ -608,8 +630,12 @@ impl Page {
                 continue;
             }
             if record.state != "ended" {
-                let mut one = Self::line(record);
-                one["watch"] = json!(WatchLog::read(conn, record.id.as_str()).newest(clock::now()));
+                let now = clock::now();
+                let mut one = marks.build_words(record, now).map_or_else(
+                    || Self::line(record),
+                    |words| Self::waiting_line(record, &words),
+                );
+                one["watch"] = json!(WatchLog::read(conn, record.id.as_str()).newest(now));
                 let chain = Self::chain_of(&records, record);
                 if chain.len() > 1 {
                     one["sessions"] = json!(chain);

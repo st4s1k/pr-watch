@@ -19,6 +19,7 @@ use prw_core::laststatus::LastStatus;
 use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_loop::Timing;
+use prw_sessions::waitmarks::WaitMarks;
 use prw_settings::file::ConfigFile;
 use prw_store::power::Power;
 use prw_store::registry::Registry;
@@ -415,7 +416,8 @@ impl CardRoutes {
             })?;
             answer["now"] = json!(clock::stamp(now));
             Self::add_header(state_dir, conn, errors, window, &mut answer);
-            prw_sessions::page::Page::on_cards(conn, &mut answer)?;
+            let marks = WaitMarks::live(state_dir);
+            prw_sessions::page::Page::on_cards(conn, &marks, &mut answer)?;
             prw_reviews::Runs::on_cards(conn, &mut answer)?;
             prw_fix::thread::Lines::on_cards(
                 conn,
@@ -423,6 +425,7 @@ impl CardRoutes {
                 parts.git(),
                 parts.host(),
                 now,
+                &marks,
                 &mut answer,
             )?;
             prw_tickets::Claimer::on_cards(conn, &mut answer);

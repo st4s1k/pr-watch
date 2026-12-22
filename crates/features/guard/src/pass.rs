@@ -9,7 +9,7 @@ use prw_core::cli::guardreply::GuardReply;
 use prw_core::cli::guardverdict::GuardVerdict;
 use prw_core::cli::Cli;
 use prw_core::errorreport::ErrorReporter;
-use prw_core::macwait::Macwait;
+use prw_core::macwait::{Macwait, Wait};
 use prw_core::session::Kind;
 use prw_types::clock;
 use prw_types::failure::Reply;
@@ -167,7 +167,8 @@ pub fn hook_for(
 }
 
 pub fn mac_waits(state_dir: &StateDir, args: &Args) -> Reply {
-    let marks = Macwait::new(state_dir).live();
+    let mut marks = Macwait::new(state_dir).live();
+    marks.retain(|mark| mark.wait == Wait::Mac);
     if args.json() {
         return Ok(json(json!({ "waits": marks })));
     }

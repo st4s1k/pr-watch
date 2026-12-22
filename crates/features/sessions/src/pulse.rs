@@ -2,7 +2,6 @@ use std::path::PathBuf;
 
 use prw_core::cli::log::SessionLog;
 use prw_core::log::{self, OrLog};
-use prw_core::macwait::{self, Macwait};
 use prw_core::session::Kind;
 use prw_pr::engine::{OWNER_BEAT, SESSION_BEAT};
 use prw_store::keep;
@@ -25,6 +24,7 @@ use crate::skillcheck;
 use crate::tail::Call;
 use crate::tell::Tell;
 use crate::unreadrow::UnreadRow;
+use crate::waitmarks::WaitMarks;
 use crate::watchlog::{Entry, WatchLog};
 use crate::Error;
 
@@ -161,9 +161,10 @@ impl Pulse {
             .filter(|stop| !stop.is_fable_only())
     }
 
-    pub fn holds(conn: &Db, session: &Record, now: i64) -> bool {
+    pub fn holds(conn: &Db, state_dir: &StateDir, session: &Record, now: i64) -> bool {
         let transcript = LogPlace::of(&[session], now).path(session);
         Self::moves(session, transcript.as_ref(), now)
+            || WaitMarks::live(state_dir).holds(session)
             || OwnStop::of(conn, session.id.as_str()).is_held()
             || (session.state == "idle"
                 && Owed::of(session).items(conn).is_some()
@@ -217,9 +218,9 @@ impl Pulse {
             LogPlace::keep_only(&watched);
         }
         let marks = if watched.is_empty() {
-            Vec::new()
+            WaitMarks::default()
         } else {
-            Macwait::new(state_dir).live()
+            WaitMarks::live(state_dir)
         };
         let seen_at = |session: &Record| {
             let transcript = places.path(session);
@@ -284,11 +285,7 @@ impl Pulse {
                 }
                 continue;
             }
-            let skip: &[Sign] = if all_silent || Pulse::waits_for_the_mac(&marks, session) {
-                &[Sign::Silent]
-            } else {
-                &[]
-            };
+            let skip = Self::expected(&marks, session, all_silent);
             let waits = matches!(session.state.as_str(), "starting" | "waits_for_approval")
                 || stop.is_some_and(|stop| stop.runs(now));
             let sign = if waits { None } else { seen.sign(skip) };
@@ -466,12 +463,14 @@ impl Pulse {
         session.beat().max(transcript)
     }
 
-    fn waits_for_the_mac(marks: &[macwait::Mark], session: &Record) -> bool {
-        let key = session.key.to_string();
-        marks.iter().any(|mark| {
-            (!session.folder.is_empty() && mark.folder.starts_with(&session.folder))
-                || (!key.is_empty() && mark.key.as_deref() == Some(key.as_str()))
-        })
+    fn expected(marks: &WaitMarks, session: &Record, all_silent: bool) -> &'static [Sign] {
+        if marks.holds(session) {
+            &[Sign::Silent, Sign::IdleOpen]
+        } else if all_silent {
+            &[Sign::Silent]
+        } else {
+            &[]
+        }
     }
 
     fn message(sign: Sign, items: &str) -> String {

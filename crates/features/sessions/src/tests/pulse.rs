@@ -3,6 +3,7 @@ use crate::lane::Direct;
 use crate::record::{Change, Line};
 use crate::Session;
 use prw_core::cli::provider::MockProvider;
+use prw_core::macwait::{self, Macwait};
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
@@ -250,29 +251,47 @@ fn every_session_silent_at_once_is_a_wait_of_the_mac_and_one_alone_is_not() {
     assert_eq!(nudges(&acts), 1, "{acts:?}");
 }
 
+fn build_wait_of(w: &World, waiter: &str) -> macwait::Held {
+    Macwait::new(&w.dir).begin(
+        "/work/else",
+        macwait::Wait::Build {
+            of: Some("fix-9".into()),
+            waiter: Some(waiter.into()),
+        },
+    )
+}
+
 #[test]
-fn a_run_under_a_mac_wait_mark_is_not_silence() {
-    let mut w = world("mark");
-    let session = working(&mut w, "fix-1", Kind::Fix);
-    let marks = w.dir.join("macwait");
-    std::fs::create_dir_all(&marks).unwrap();
-    let mark = macwait::Mark {
-        pid: std::process::id(),
-        since: clock::now(),
-        folder: format!("{}/work", w.dir.display()),
-        key: None,
-    };
-    std::fs::write(marks.join("1.json"), serde_json::to_string(&mark).unwrap()).unwrap();
-    let mut under = session.clone();
-    under.folder = w.dir.display().to_string();
-    assert!(Pulse::waits_for_the_mac(
-        &Macwait::new(&w.dir).live(),
-        &under
-    ));
-    assert!(!Pulse::waits_for_the_mac(
-        &Macwait::new(&w.dir).live(),
-        &session
-    ));
+fn a_session_that_waits_for_a_build_hears_nothing_until_the_wait_is_over() {
+    let mut w = world("build-wait");
+    working(&mut w, "fix-1", Kind::Fix);
+    let late = T0 + 20 * MINUTE;
+    let held = build_wait_of(&w, "fix-1");
+    let acts = look_at(&mut w, late);
+    assert_eq!(nudges(&acts), 0, "{acts:?}");
+    drop(held);
+    let acts = look_at(&mut w, late);
+    assert_eq!(nudges(&acts), 1, "{acts:?}");
+    let _of_another = build_wait_of(&w, "fix-2");
+    let acts = look_at(&mut w, late);
+    assert_eq!(nudges(&acts), 1, "{acts:?}");
+}
+
+#[test]
+fn a_session_whose_turn_ended_while_it_waits_for_a_build_is_not_idle() {
+    let mut w = world("build-wait-idle");
+    working(&mut w, "fix-1", Kind::Fix);
+    Record::set_state(&mut w.conn, &sid("fix-1"), Session::Idle).unwrap();
+    let session = Record::live(&w.conn).unwrap().remove(0);
+    let late = T0 + 60 * MINUTE;
+    let held = build_wait_of(&w, "fix-1");
+    let acts = look_at(&mut w, late);
+    assert_eq!(nudges(&acts), 0, "{acts:?}");
+    assert!(Pulse::holds(&w.conn, &w.dir, &session, late));
+    drop(held);
+    let acts = look_at(&mut w, late);
+    assert_eq!(nudges(&acts), 1, "{acts:?}");
+    assert!(!Pulse::holds(&w.conn, &w.dir, &session, late));
 }
 
 #[test]
@@ -416,12 +435,12 @@ fn the_watch_looks_10_awake_minutes_after_the_message_and_holds_the_session_till
         step: Step::Told,
     };
     assert!(
-        Pulse::holds(&w.conn, &session, T0 + MINUTE),
+        Pulse::holds(&w.conn, &w.dir, &session, T0 + MINUTE),
         "no message yet"
     );
     Pulse::put_told_on(&w.conn, &session, told);
     assert!(
-        Pulse::holds(&w.conn, &session, T0 + 29 * MINUTE),
+        Pulse::holds(&w.conn, &w.dir, &session, T0 + 29 * MINUTE),
         "29 minutes idle, not looked at"
     );
     let mut at = |minutes| look_at(&mut w, T0 + minutes * MINUTE);
@@ -433,7 +452,7 @@ fn the_watch_looks_10_awake_minutes_after_the_message_and_holds_the_session_till
     };
     Pulse::put_told_on(&w.conn, &session, looked);
     assert!(
-        !Pulse::holds(&w.conn, &session, T0 + 13 * MINUTE),
+        !Pulse::holds(&w.conn, &w.dir, &session, T0 + 13 * MINUTE),
         "the watch looked"
     );
 }
@@ -449,9 +468,14 @@ fn a_look_that_keeps_breaking_lets_the_idle_session_go_at_30_minutes() {
         step: Step::Told,
     };
     Pulse::put_told_on(&w.conn, &session, told);
-    assert!(Pulse::holds(&w.conn, &session, T0 + 30 * MINUTE - 1));
+    assert!(Pulse::holds(
+        &w.conn,
+        &w.dir,
+        &session,
+        T0 + 30 * MINUTE - 1
+    ));
     assert!(
-        !Pulse::holds(&w.conn, &session, T0 + 30 * MINUTE),
+        !Pulse::holds(&w.conn, &w.dir, &session, T0 + 30 * MINUTE),
         "the sign still at told after 30 idle minutes: the close and the pass's end go on"
     );
 }
@@ -467,7 +491,7 @@ fn a_session_that_reported_its_result_gets_no_message_and_no_look() {
     let acts = look_at(&mut w, T0 + 30 * MINUTE);
     assert_eq!((nudges(&acts), looks(&acts)), (0, 0), "{acts:?}");
     assert!(
-        !Pulse::holds(&w.conn, &session, T0 + 3 * MINUTE),
+        !Pulse::holds(&w.conn, &w.dir, &session, T0 + 3 * MINUTE),
         "its 30 minute close stays"
     );
 }
@@ -712,7 +736,7 @@ fn a_session_that_never_began_is_not_held_so_its_start_limit_still_closes_it() {
     Record::change(&mut w.conn, &sid("fix-1"), &back, T0).unwrap();
     let session = Record::get(&w.conn, &sid("fix-1")).unwrap().unwrap();
     assert_eq!(session.state, "starting");
-    assert!(!Pulse::holds(&w.conn, &session, T0));
+    assert!(!Pulse::holds(&w.conn, &w.dir, &session, T0));
 }
 
 #[test]
@@ -844,7 +868,7 @@ fn ownstop_marked_idle_session_has_no_sign() {
     assert_eq!(nudges(&acts), 0, "{acts:?}");
     assert_eq!(looks(&acts), 0, "{acts:?}");
     assert!(
-        Pulse::holds(&w.conn, &session, T0 + 60 * MINUTE),
+        Pulse::holds(&w.conn, &w.dir, &session, T0 + 60 * MINUTE),
         "marked session stays held for reap"
     );
 }
@@ -973,6 +997,7 @@ fn mark_of(w: &World, name: &str, pid: u32) -> std::path::PathBuf {
         since: clock::now(),
         folder: format!("{}/work", w.dir.display()),
         key: None,
+        wait: macwait::Wait::Mac,
     };
     let file = marks.join(name);
     std::fs::write(&file, serde_json::to_string(&mark).unwrap()).unwrap();
@@ -1247,7 +1272,7 @@ fn an_idle_session_whose_sign_cannot_be_read_is_still_held() {
     working(&mut w, "fix-1", Kind::Fix);
     let session = stopped(&mut w, "fix-1", T0);
     serve_renamed(&w, "serve", "serve_gone");
-    assert!(Pulse::holds(&w.conn, &session, T0 + MINUTE));
+    assert!(Pulse::holds(&w.conn, &w.dir, &session, T0 + MINUTE));
 }
 
 #[test]
@@ -1564,7 +1589,7 @@ fn waits_for_the_reset_then_goes_on(name: &str, id: &str, kind: Kind, sent_befor
     let waiting = each_minute(&mut w, SIX_PM, NINE_PM);
     assert_eq!(waiting, Heard::default(), "18:00 to 21:00");
     for at in [SIX_PM + 3600, NINE_PM + 5 * MINUTE] {
-        assert!(Pulse::holds(&w.conn, &session, at), "alive at {at}");
+        assert!(Pulse::holds(&w.conn, &w.dir, &session, at), "alive at {at}");
     }
     let acts = look_at(&mut w, NINE_PM + 5 * MINUTE);
     assert_eq!(sent_signs(&acts), [Sign::IdleOpen], "{acts:?}");
@@ -1623,8 +1648,18 @@ fn a_session_silent_for_30_minutes_after_the_reset_is_let_go() {
     let mut w = world("limitover");
     let session = limited(&mut w, "PRJ-7-build", Kind::Build);
     each_minute(&mut w, SIX_PM, NINE_PM + 30 * MINUTE);
-    assert!(Pulse::holds(&w.conn, &session, NINE_PM + 30 * MINUTE - 1));
-    assert!(!Pulse::holds(&w.conn, &session, NINE_PM + 31 * MINUTE));
+    assert!(Pulse::holds(
+        &w.conn,
+        &w.dir,
+        &session,
+        NINE_PM + 30 * MINUTE - 1
+    ));
+    assert!(!Pulse::holds(
+        &w.conn,
+        &w.dir,
+        &session,
+        NINE_PM + 31 * MINUTE
+    ));
 }
 
 #[test]
@@ -1643,7 +1678,7 @@ fn a_review_at_the_plans_limit_is_not_held_for_its_reset() {
         event_at: SIX_PM,
         ..session
     };
-    assert!(!Pulse::holds(&w.conn, &session, SIX_PM + 3600));
+    assert!(!Pulse::holds(&w.conn, &w.dir, &session, SIX_PM + 3600));
 }
 
 #[test]
@@ -1654,7 +1689,7 @@ fn a_background_run_from_before_the_limit_does_not_keep_back_the_message_after_t
     let run = std::fs::read_to_string(background_turn(&w, SIX_PM - MINUTE)).unwrap();
     let limit = std::fs::read_to_string(&log).unwrap();
     std::fs::write(&log, format!("{run}{limit}")).unwrap();
-    assert!(Pulse::holds(&w.conn, &session, SIX_PM + 3600));
+    assert!(Pulse::holds(&w.conn, &w.dir, &session, SIX_PM + 3600));
     let acts = look_at(&mut w, NINE_PM + 5 * MINUTE);
     assert_eq!(sent_signs(&acts), [Sign::IdleOpen], "{acts:?}");
 }
@@ -1672,7 +1707,7 @@ fn hits_the_same_limit_after_each_message(
             session = hits_again(w, &session, &answer(*now), *now);
         }
         heard.add(&minute);
-        !Pulse::holds(&w.conn, &session, *now)
+        !Pulse::holds(&w.conn, &w.dir, &session, *now)
     });
     assert_eq!(
         heard,
@@ -1707,6 +1742,11 @@ fn a_build_session_at_the_fable_limit_is_let_go_after_30_minutes() {
     let session = limited(&mut w, "PRJ-7-build", Kind::Build);
     let said = "You've reached your Fable limit for this week";
     let session = hits_again(&mut w, &session, &claude_answer(said, SIX_PM), SIX_PM);
-    assert!(Pulse::holds(&w.conn, &session, SIX_PM + MINUTE));
-    assert!(!Pulse::holds(&w.conn, &session, SIX_PM + 30 * MINUTE));
+    assert!(Pulse::holds(&w.conn, &w.dir, &session, SIX_PM + MINUTE));
+    assert!(!Pulse::holds(
+        &w.conn,
+        &w.dir,
+        &session,
+        SIX_PM + 30 * MINUTE
+    ));
 }

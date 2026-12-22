@@ -20,7 +20,7 @@ use crate::failedread::FailedRead;
 use crate::quietread::QuietRead;
 use crate::readfaults::ReadFaults;
 use crate::readhealth::ReadHealth;
-use crate::slices::{Sent, SliceStore};
+use crate::slices::Sent;
 
 const POLL: Duration = Duration::from_millis(200);
 const NET: Duration = Duration::from_secs(30);
@@ -223,9 +223,9 @@ impl DbWatch {
         })
     }
 
-    fn apply_slices(&self, sent: &mut Sent, next: &Slices) {
-        if sent.diff(next) {
-            SliceStore::update(&self.slices, next);
+    fn apply_slices(&self, sent: &mut Sent, next: Slices) {
+        if let Some(next) = sent.diff(next) {
+            self.slices.store(next);
             (self.repaint)();
         }
     }
@@ -252,11 +252,11 @@ impl DbWatch {
     ) -> bool {
         let health = match answer {
             Ok(slices) => {
-                self.apply_slices(sent, &slices);
+                self.apply_slices(sent, slices);
                 faults.worked()
             }
             Err(failed) => {
-                self.apply_slices(sent, &failed.found);
+                self.apply_slices(sent, *failed.found);
                 faults.failed(Instant::now(), failed.why)
             }
         };

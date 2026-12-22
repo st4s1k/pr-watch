@@ -1,20 +1,20 @@
-use std::sync::{Condvar, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
 use serde_json::Value;
 
 #[derive(Default)]
 pub(crate) struct Flight {
-    landed: Mutex<Option<Result<Value, ()>>>,
+    landed: Mutex<Option<Result<Arc<Value>, ()>>>,
     ready: Condvar,
 }
 
 impl Flight {
-    pub(crate) fn land(&self, value: Option<Value>) {
+    pub(crate) fn land(&self, value: Option<Arc<Value>>) {
         *self.landed.lock().unwrap_or_else(PoisonError::into_inner) = Some(value.ok_or(()));
         self.ready.notify_all();
     }
 
-    pub(crate) fn wait(&self) -> Option<Value> {
+    pub(crate) fn wait(&self) -> Option<Arc<Value>> {
         let landed = self.landed.lock().unwrap_or_else(PoisonError::into_inner);
         let landed = self
             .ready

@@ -12,6 +12,7 @@ use tokio::task::JoinHandle;
 
 use super::*;
 use crate::eyes::Eyes;
+use crate::slices::SliceStore;
 use prw_types::fresh_dir;
 
 #[tokio::test(start_paused = true)]
@@ -82,6 +83,7 @@ async fn dbwatch_polls_at_200ms_reads_slices_into_arcswap_and_repaints_only_on_d
     assert_eq!(slices.load().mine_keys, Some(vec!["asks:1".into()]));
     assert_eq!(repaints.load(Ordering::SeqCst), 2);
     assert!(asks_seen.load(Ordering::SeqCst) >= 2);
+    let shown = slices.load_full();
 
     app_db
         .write(|tx| {
@@ -95,6 +97,7 @@ async fn dbwatch_polls_at_200ms_reads_slices_into_arcswap_and_repaints_only_on_d
     scanned.notified().await;
     tokio::task::yield_now().await;
     assert_eq!(repaints.load(Ordering::SeqCst), 2);
+    assert!(Arc::ptr_eq(&slices.load_full(), &shown));
 
     stop.cancel();
     handle.await.unwrap();

@@ -8,7 +8,7 @@ use prw_store::store;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
-use super::StateCache;
+use super::{Asked, StateCache};
 use prw_types::fresh_dir;
 
 fn state_dir(name: &str) -> StateDir {
@@ -71,4 +71,38 @@ fn a_state_built_while_a_commit_landed_is_built_again_for_the_next_caller() {
     assert_eq!(first, json!({"built": "first"}));
     assert_eq!(later, json!({"built": "later"}));
     assert_eq!(builds.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn the_cache_and_a_caller_that_waits_hold_the_one_state_that_was_built() {
+    let state_dir = state_dir("one-value");
+    let path = state_dir.db();
+    let Some(Asked::Build(mark, building)) = StateCache::ask(&path, &state_dir) else {
+        panic!("the first caller builds");
+    };
+    let Some(Asked::Wait(waiting)) = StateCache::ask(&path, &state_dir) else {
+        panic!("the second caller waits for that build");
+    };
+    let built = Arc::new(json!({"built": "first"}));
+    StateCache::land(&path, mark, &building, Some(Arc::clone(&built)));
+    let waited = waiting.wait().unwrap();
+    let Some(Asked::Kept(kept)) = StateCache::ask(&path, &state_dir) else {
+        panic!("a later caller gets what the cache kept");
+    };
+    let _ = fs::remove_dir_all(&state_dir);
+    assert!(Arc::ptr_eq(&waited, &built));
+    assert!(Arc::ptr_eq(&kept, &built));
+}
+
+#[test]
+fn a_caller_that_changes_its_answer_changes_no_other_callers_answer() {
+    let state_dir = state_dir("own-answer");
+    let builds = AtomicUsize::new(0);
+    for _ in 0..3 {
+        let mut answer = ask(&state_dir, &builds, json!({"built": "first"}));
+        assert_eq!(answer, json!({"built": "first"}));
+        answer["built"] = json!("changed");
+    }
+    let _ = fs::remove_dir_all(&state_dir);
+    assert_eq!(builds.load(Ordering::SeqCst), 1);
 }

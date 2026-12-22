@@ -356,13 +356,10 @@ async fn recent_reads_cached_timeline_without_reading_state() {
             author: None,
         })
         .collect();
-    crate::slices::SliceStore::update(
-        &runtime.slices,
-        &crate::slices::Slices {
-            timeline: Some(timeline),
-            ..Default::default()
-        },
-    );
+    runtime.slices.store(Arc::new(crate::slices::Slices {
+        timeline: Some(timeline),
+        ..Default::default()
+    }));
 
     let missing = StateDir::new(dir.join("missing-db"));
     let ask = prw_answers::recent::RecentAsk {

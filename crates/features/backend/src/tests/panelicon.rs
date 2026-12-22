@@ -266,12 +266,11 @@ async fn narrow_panel_read_matches_full_read_without_card_build_or_picture_shelf
     assert_icon_matches(full_panel, narrow_panel, "needs-you counts");
 
     let mut sent = Sent::default();
-    assert!(sent.diff(&full));
+    assert!(sent.diff(full.clone()).is_some());
     let mut modified = narrow.clone();
     modified.panel.as_mut().unwrap().count += 1;
-    assert!(sent.diff(&modified));
-    let merged = full.merged(&modified);
-    assert_eq!(merged.my_prs, full.my_prs);
+    let shown = sent.diff(modified).unwrap();
+    assert_eq!(shown.my_prs, full.my_prs);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

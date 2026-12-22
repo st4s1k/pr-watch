@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The page takes in a change with less work when you keep many PRs
+
+- **Changed** After a change, PR Watch reads its page anew. That read made five extra copies of what it had just read, and the work grew with the number of PRs you keep. Now it makes one.
+
 ### A page read asks for the last 80 changes, not for the whole history since the install
 
 - **Fixed** The page now reads only the 80 newest changes for its Recent list, and the map of a PR or a ticket reads only that card's own. Before, each read every change since the install, thousands after a few weeks, so reads got slower as the history grew. What they show is the same.

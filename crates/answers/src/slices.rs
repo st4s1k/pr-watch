@@ -65,24 +65,18 @@ pub struct Slices {
 
 impl Slices {
     #[must_use]
-    pub fn merged(&self, next: &Slices) -> Slices {
+    pub fn over(self, before: &Slices) -> Slices {
         Slices {
-            timeline: next.timeline.clone().or_else(|| self.timeline.clone()),
-            my_prs: next.my_prs.clone().or_else(|| self.my_prs.clone()),
-            reviews: next.reviews.clone().or_else(|| self.reviews.clone()),
-            queue: next.queue.clone().or_else(|| self.queue.clone()),
-            panel: next.panel.clone().or_else(|| self.panel.clone()),
-            errors: next.errors.clone().or_else(|| self.errors.clone()),
-            ui: next.ui.clone().or_else(|| self.ui.clone()),
-            merged_source: next
-                .merged_source
-                .clone()
-                .or_else(|| self.merged_source.clone()),
-            mine_keys: next.mine_keys.clone().or_else(|| self.mine_keys.clone()),
-            update_line: next
-                .update_line
-                .clone()
-                .or_else(|| self.update_line.clone()),
+            timeline: self.timeline.or_else(|| before.timeline.clone()),
+            my_prs: self.my_prs.or_else(|| before.my_prs.clone()),
+            reviews: self.reviews.or_else(|| before.reviews.clone()),
+            queue: self.queue.or_else(|| before.queue.clone()),
+            panel: self.panel.or_else(|| before.panel.clone()),
+            errors: self.errors.or_else(|| before.errors.clone()),
+            ui: self.ui.or_else(|| before.ui.clone()),
+            merged_source: self.merged_source.or_else(|| before.merged_source.clone()),
+            mine_keys: self.mine_keys.or_else(|| before.mine_keys.clone()),
+            update_line: self.update_line.or_else(|| before.update_line.clone()),
         }
     }
 }

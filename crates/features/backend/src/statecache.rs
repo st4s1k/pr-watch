@@ -20,12 +20,12 @@ struct StateMark {
 struct CachedEntry {
     watcher: DataVersion,
     mark: Option<StateMark>,
-    value: Option<Value>,
+    value: Option<Arc<Value>>,
     building: Option<(StateMark, Arc<Flight>)>,
 }
 
 enum Asked {
-    Kept(Value),
+    Kept(Arc<Value>),
     Wait(Arc<Flight>),
     Build(StateMark, Arc<Flight>),
 }
@@ -69,7 +69,7 @@ impl StateCache {
             .as_ref()
             .filter(|_| entry.mark.as_ref() == Some(&mark))
         {
-            return Some(Asked::Kept(value.clone()));
+            return Some(Asked::Kept(Arc::clone(value)));
         }
         if let Some((_, flight)) = entry.building.as_ref().filter(|(built, _)| *built == mark) {
             return Some(Asked::Wait(Arc::clone(flight)));
@@ -79,7 +79,7 @@ impl StateCache {
         Some(Asked::Build(mark, flight))
     }
 
-    fn land(path: &PathBuf, mark: StateMark, flight: &Arc<Flight>, value: Option<&Value>) {
+    fn land(path: &PathBuf, mark: StateMark, flight: &Arc<Flight>, value: Option<Arc<Value>>) {
         {
             let mut table = Self::table()
                 .lock()
@@ -92,13 +92,16 @@ impl StateCache {
                 {
                     entry.building = None;
                 }
-                if let Some(value) = value.filter(|_| entry.watcher.now() == mark.data_version) {
+                if let Some(value) = value
+                    .as_ref()
+                    .filter(|_| entry.watcher.now() == mark.data_version)
+                {
                     entry.mark = Some(mark);
-                    entry.value = Some(value.clone());
+                    entry.value = Some(Arc::clone(value));
                 }
             }
         }
-        flight.land(value.cloned());
+        flight.land(value);
     }
 
     pub fn get_or_build<E>(
@@ -111,15 +114,15 @@ impl StateCache {
         };
         match Self::ask(&path, state_dir) {
             None => build(),
-            Some(Asked::Kept(value)) => Ok(value),
+            Some(Asked::Kept(value)) => Ok(Arc::unwrap_or_clone(value)),
             Some(Asked::Wait(flight)) => match flight.wait() {
-                Some(value) => Ok(value),
+                Some(value) => Ok(Arc::unwrap_or_clone(value)),
                 None => build(),
             },
             Some(Asked::Build(mark, flight)) => {
                 let built = catch_unwind(AssertUnwindSafe(build));
                 let value = match &built {
-                    Ok(Ok(value)) => Some(value),
+                    Ok(Ok(value)) => Some(Arc::new(value.clone())),
                     _ => None,
                 };
                 Self::land(&path, mark, &flight, value);

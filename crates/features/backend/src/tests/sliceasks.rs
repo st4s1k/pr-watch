@@ -1,6 +1,12 @@
 use std::fs;
 use std::sync::Arc;
 
+use prw_answers::look::Look;
+use prw_answers::myprs::MyPrs;
+use prw_answers::panel::PanelAnswer;
+use prw_answers::queue::QueueAnswer;
+use prw_answers::reviews::{Bands, ReviewBand, Reviews};
+use prw_answers::slices::{ErrorsSlice, TimelineEntry};
 use prw_answers::updateline::{Show, UpdateLine};
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
@@ -17,7 +23,7 @@ use prw_types::loads::{Load, Loads};
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
-use super::{Sent, SliceStore, Slices};
+use super::{Sent, Slices};
 use crate::cards::tests::{EnvGuard, FakeParts};
 use crate::cards::CardRoutes;
 use crate::historyroutes::HistoryRoutes;
@@ -156,7 +162,7 @@ async fn the_merged_lists_from_the_slice_equal_the_merged_lists_from_the_databas
         here.seed();
         for repo in [None, Some("orders"), Some("elsewhere")] {
             let from_db = CardRoutes::merged_typed(&sd, &rt.registry, &*asked, None, repo).unwrap();
-            SliceStore::update(&rt.slices, &Sent::read(&rt).unwrap());
+            rt.slices.store(Arc::new(Sent::read(&rt).unwrap()));
             let missing = StateDir::new(sd.join("no-database-here"));
             let from_slice =
                 CardRoutes::merged_typed(&missing, &rt.registry, &*asked, Some(&rt), repo).unwrap();
@@ -186,7 +192,7 @@ async fn the_history_from_the_slice_keys_equals_the_history_from_the_database() 
             HistoryRoutes::history_typed(&sd, &rt.registry, &*asked, None, false).unwrap();
         let slices = Sent::read(&rt).unwrap();
         assert_eq!(slices.mine_keys, Some(vec!["orders#1".to_string()]));
-        SliceStore::update(&rt.slices, &slices);
+        rt.slices.store(Arc::new(slices));
         let from_slice =
             HistoryRoutes::history_typed(&sd, &rt.registry, &*asked, Some(&rt), false).unwrap();
         assert_eq!(from_slice, from_db);
@@ -264,10 +270,10 @@ async fn one_database_change_builds_the_state_once_for_the_page_and_the_window_a
         clock::fix(NOW);
         let sd = here.state_dir.clone();
         here.seed();
-        SliceStore::update(&rt.slices, &Sent::read(&rt).unwrap());
+        rt.slices.store(Arc::new(Sent::read(&rt).unwrap()));
         here.change();
         Loads::reset();
-        SliceStore::update(&rt.slices, &Sent::read(&rt).unwrap());
+        rt.slices.store(Arc::new(Sent::read(&rt).unwrap()));
         CardRoutes::merged_typed(&sd, &rt.registry, &*asked, Some(&rt), None).unwrap();
         HistoryRoutes::history_typed(&sd, &rt.registry, &*asked, Some(&rt), false).unwrap();
         Loads::count(Load::State)
@@ -293,7 +299,7 @@ async fn the_update_line_from_the_slice_equals_the_update_line_from_the_database
         let from_db = UpdatePress::line_typed(&sd, &*asked, None).unwrap();
         assert_eq!(from_db.show, Show::Button);
         assert_eq!(from_db.words, "v1.1.0 available");
-        SliceStore::update(&rt.slices, &Sent::read(&rt).unwrap());
+        rt.slices.store(Arc::new(Sent::read(&rt).unwrap()));
         let missing = StateDir::new(sd.join("no-database-here"));
         let from_slice = UpdatePress::line_typed(&missing, &*asked, Some(&rt)).unwrap();
         assert_eq!(from_slice, from_db);
@@ -326,28 +332,86 @@ async fn before_any_page_read_the_update_line_is_read_from_the_database() {
     world.end(runtime).await;
 }
 
+fn a_page() -> Slices {
+    Slices {
+        timeline: Some(vec![TimelineEntry {
+            text: "harbor#1: merged".into(),
+            ..TimelineEntry::default()
+        }]),
+        my_prs: Some(MyPrs {
+            config_stamp: "a-stamp".into(),
+            ..MyPrs::default()
+        }),
+        reviews: Some(Reviews {
+            band: Bands {
+                bands: vec![ReviewBand::default()],
+                ..Bands::default()
+            },
+            ..Reviews::default()
+        }),
+        queue: Some(QueueAnswer::default()),
+        panel: Some(PanelAnswer::default()),
+        errors: Some(ErrorsSlice::default()),
+        ui: Some(Look::default()),
+        merged_source: Some(json!([{"title": "Paint the harbor wall"}])),
+        mine_keys: Some(vec!["harbor#1".into()]),
+        update_line: Some(UpdateLine {
+            words: "v1.1.0 available".into(),
+            ..UpdateLine::default()
+        }),
+    }
+}
+
+fn an_icon(count: usize) -> Slices {
+    Slices {
+        panel: Some(PanelAnswer {
+            count,
+            ..PanelAnswer::default()
+        }),
+        errors: Some(ErrorsSlice::default()),
+        ..Slices::default()
+    }
+}
+
+fn review_bands(slices: &Slices) -> *const ReviewBand {
+    slices.reviews.as_ref().unwrap().band.bands.as_ptr()
+}
+
+fn merged_title(slices: &Slices) -> *const u8 {
+    slices.merged_source.as_ref().unwrap()[0]["title"]
+        .as_str()
+        .unwrap()
+        .as_ptr()
+}
+
 #[test]
-fn an_icon_read_keeps_the_update_line_of_the_last_page_read() {
-    let line = UpdateLine {
-        show: Show::Button,
-        words: "v1.1.0 available".into(),
-        ..UpdateLine::default()
+fn a_page_read_is_moved_to_the_window_not_copied() {
+    let page = a_page();
+    let (bands, title) = (review_bands(&page), merged_title(&page));
+    let shown = Sent::default().diff(page).unwrap();
+    assert_eq!(review_bands(&shown), bands);
+    assert_eq!(merged_title(&shown), title);
+}
+
+#[test]
+fn an_icon_read_changes_the_panel_and_keeps_every_other_part_of_the_last_page_read() {
+    let mut sent = Sent::default();
+    sent.diff(a_page()).unwrap();
+    let shown = sent.diff(an_icon(3)).unwrap();
+    let expected = Slices {
+        panel: an_icon(3).panel,
+        ..a_page()
     };
-    let page = Slices {
-        update_line: Some(line.clone()),
-        ..Slices::default()
-    };
-    let icon = Slices::default();
-    assert_eq!(page.merged(&icon).update_line, Some(line.clone()));
-    let newer = UpdateLine {
-        words: "v1.2.0 available".into(),
-        ..line
-    };
-    let next = Slices {
-        update_line: Some(newer.clone()),
-        ..Slices::default()
-    };
-    assert_eq!(page.merged(&next).update_line, Some(newer));
+    assert_eq!(*shown, expected);
+}
+
+#[test]
+fn a_read_that_found_nothing_new_leaves_what_was_sent_as_it_was() {
+    let mut sent = Sent::default();
+    let shown = sent.diff(a_page()).unwrap();
+    assert_eq!(sent.diff(a_page()), None);
+    assert_eq!(sent.diff(an_icon(0)), None);
+    assert!(Arc::ptr_eq(&sent.0, &shown));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -371,7 +435,7 @@ async fn the_errors_summary_from_the_slice_equals_the_errors_summary_from_the_da
             from_db,
             "no slice yet: the database"
         );
-        SliceStore::update(&rt.slices, &Sent::read(&rt).unwrap());
+        rt.slices.store(Arc::new(Sent::read(&rt).unwrap()));
         let missing = StateDir::new(sd.join("no-database-here"));
         let from_slice = Reports::summary_typed(&missing, Some(&rt)).unwrap();
         assert_eq!(from_slice, from_db);
@@ -413,8 +477,8 @@ async fn a_change_no_loaded_slice_carries_is_no_diff() {
         assert_eq!(first.errors, second.errors);
         assert_eq!(first.update_line, second.update_line);
         assert!(first.my_prs.is_some(), "the read built the page");
-        let mut sent = Sent(first);
-        assert!(!sent.diff(&second));
+        let mut sent = Sent(Arc::new(first));
+        assert_eq!(sent.diff(second), None);
     })
     .await
     .unwrap();

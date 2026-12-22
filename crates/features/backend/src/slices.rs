@@ -32,14 +32,10 @@ impl SliceStore {
         my_prs.config_stamp = ConfigFile::of(state_dir).stamp();
         my_prs
     }
-
-    pub fn update(store: &ArcSwap<Slices>, next: &Slices) {
-        store.rcu(|current| current.merged(next));
-    }
 }
 
 #[derive(Default)]
-pub struct Sent(Slices);
+pub struct Sent(Arc<Slices>);
 
 impl Sent {
     pub(crate) fn decode_slice<T: DeserializeOwned>(
@@ -100,7 +96,7 @@ impl Sent {
             "queue",
             ReviewQueue::window_for(&state, now, cfg!(feature = "plus")),
         );
-        found.merged_source = Some(state["merged"].clone());
+        found.merged_source = Some(state["merged"].take());
         found.mine_keys = Some(MineBand::keys(&state));
         found.update_line = Some(prw_updates::Line(&state["update"]).answer_typed());
         found.timeline =
@@ -120,13 +116,13 @@ impl Sent {
         Ok(found)
     }
 
-    pub fn diff(&mut self, next: &Slices) -> bool {
-        let merged = self.0.merged(next);
-        if merged == self.0 {
-            return false;
+    pub fn diff(&mut self, next: Slices) -> Option<Arc<Slices>> {
+        let next = next.over(&self.0);
+        if next == *self.0 {
+            return None;
         }
-        self.0 = merged;
-        true
+        self.0 = Arc::new(next);
+        Some(Arc::clone(&self.0))
     }
 }
 

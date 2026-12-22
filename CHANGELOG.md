@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session is not nudged again past its limit when the count of its nudges cannot be read
+
+- **Fixed** When PR Watch cannot read how often it told a stuck session to keep going, it sends nothing. It logs why and looks again at the next check. Before, a failed read counted as "never told", so the session could get one more message, past the limit and without the wait.
+
 ### Your look and your default AI tool stay when PR Watch cannot read them for a moment
 
 - **Fixed** When PR Watch cannot read your saved look for a moment, a theme change is refused with the reason. Before, it reset your other look choices. In the same case, your default AI tool in Settings now stays as it is.

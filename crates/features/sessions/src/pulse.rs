@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::atomic::AtomicI64;
 
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
 use prw_core::macwait::{self, Macwait};
 use prw_core::session::Kind;
 use prw_pr::engine::{OWNER_BEAT, SESSION_BEAT};
@@ -80,11 +80,12 @@ pub enum Act {
 pub struct Pulse;
 
 impl Pulse {
-    fn told(conn: &Db, session: &Record) -> Option<Told> {
-        let kept = keep::Keep::on(conn)
-            .note_get(SIGN, session.id.as_str())
-            .ok()
-            .flatten()?;
+    fn told(conn: &Db, session: &Record) -> Result<Option<Told>, Failure> {
+        let kept = keep::Keep::on(conn).note_get(SIGN, session.id.as_str())?;
+        Ok(kept.and_then(|kept| Pulse::parse_told(&kept, session)))
+    }
+
+    fn parse_told(kept: &str, session: &Record) -> Option<Told> {
         let mut parts = kept.split(':');
         let began: i64 = parts.next()?.parse().ok()?;
         let sign = Sign::parse(parts.next()?)?;
@@ -106,20 +107,25 @@ impl Pulse {
             .or_log("pulse sign note");
     }
 
-    fn sent(conn: &Db, session: &Record) -> (u32, i64) {
+    fn nudges(session: &Record) -> Nudges<'_> {
         Nudges {
             note: NUDGES,
             key: session.id.as_str(),
         }
-        .sent(conn, session.began)
+    }
+
+    fn sent(conn: &Db, session: &Record) -> (u32, i64) {
+        Self::nudges(session).sent(conn, session.began)
+    }
+
+    fn asks(conn: &Db, id: &str) -> Result<bool, Failure> {
+        Ok(keep::Keep::on(conn)
+            .note_get(crate::event::ASKING, id)?
+            .is_some())
     }
 
     fn is_asking(conn: &Db, id: &str) -> bool {
-        keep::Keep::on(conn)
-            .note_get(crate::event::ASKING, id)
-            .ok()
-            .flatten()
-            .is_some()
+        Self::asks(conn, id).unwrap_or(false)
     }
 
     fn held(session: &Record, calls: &[Call], transcript: Option<&PathBuf>) -> bool {
@@ -148,7 +154,10 @@ impl Pulse {
                 && !Tell::of(session.id.as_str(), &session.pr).stopped(conn)
                 && !Pulse::is_asking(conn, session.id.as_str())
                 && !Pulse::held(session, &calls, transcript.as_ref())
-                && Pulse::told(conn, session).is_none_or(|told| told.step == Step::Told))
+                && match Pulse::told(conn, session) {
+                    Ok(told) => told.is_none_or(|told| told.step == Step::Told),
+                    Err(_) => true,
+                })
     }
 
     fn moves(session: &Record, transcript: Option<&PathBuf>, now: i64) -> bool {
@@ -203,31 +212,24 @@ impl Pulse {
                 Call::calls_for(session.cli, path, CALLS, session.began)
             });
             let items = Owed::of(session).items_on(conn, &shelf);
+            let asks = Pulse::asks(conn, session.id.as_str());
             let seen = Seen {
                 session,
                 silent,
                 idle: uncounted::awake(session.event_at, now),
-                held: Pulse::is_asking(conn, session.id.as_str())
+                held: asks.as_ref().is_ok_and(|asks| *asks)
                     || OwnStop::of(conn, session.id.as_str()).is_held()
                     || Pulse::held(session, &calls, transcript.as_ref()),
                 open: items.is_some(),
                 over_for: Owed::over_for(conn, session, now),
                 calls: &calls,
             };
-            let own = keep::Keep::on(conn)
-                .note_get(SESSION_BEAT, session.id.as_str())
-                .ok()
-                .flatten()
-                .and_then(|text| text.parse::<i64>().ok());
+            let own = Pulse::kept_beat(conn, SESSION_BEAT, session.id.as_str());
             if own.is_none_or(|own| latest > own) {
                 acts.push(Act::SessionBeat(session.id.to_string(), latest));
             }
             if !session.pr.is_empty() && !matches!(session.kind, Kind::Review | Kind::Chat) {
-                let kept = keep::Keep::on(conn)
-                    .note_get(OWNER_BEAT, &session.pr)
-                    .ok()
-                    .flatten()
-                    .and_then(|text| text.parse::<i64>().ok());
+                let kept = Pulse::kept_beat(conn, OWNER_BEAT, &session.pr);
                 if kept.is_none_or(|kept| latest > kept) {
                     acts.push(Act::Beat(session.pr.clone(), latest));
                 }
@@ -255,7 +257,10 @@ impl Pulse {
             };
             let waits_on_you = matches!(session.state.as_str(), "starting" | "waits_for_approval");
             let sign = if waits_on_you { None } else { seen.sign(skip) };
-            acts.extend(Self::decide(conn, session, sign, items, now));
+            match asks {
+                Ok(_) => acts.extend(Self::decide(conn, session, sign, items, now)),
+                Err(why) => Self::say_unread(session, sign, &why),
+            }
         }
         acts
     }
@@ -267,30 +272,60 @@ impl Pulse {
         items: Option<String>,
         now: i64,
     ) -> Option<Act> {
-        let told = Pulse::told(conn, session);
+        Self::decided(conn, session, sign, items, now).unwrap_or_else(|why| {
+            Self::say_unread(session, sign, &why);
+            None
+        })
+    }
+
+    fn kept_beat(conn: &Db, note: &str, key: &str) -> Option<i64> {
+        keep::Keep::on(conn)
+            .note_get(note, key)
+            .ok()
+            .flatten()
+            .and_then(|text| text.parse().ok())
+    }
+
+    fn say_unread(session: &Record, sign: Option<Sign>, why: &Failure) {
+        if sign.is_some() {
+            log::action(&format!(
+                "{}: no nudge: its notes could not be read: {why}",
+                session.id
+            ));
+        }
+    }
+
+    fn decided(
+        conn: &Db,
+        session: &Record,
+        sign: Option<Sign>,
+        items: Option<String>,
+        now: i64,
+    ) -> Result<Option<Act>, Failure> {
+        let told = Pulse::told(conn, session)?;
         let Some(sign) = sign else {
-            return told.map(|_| Act::Clear(session.clone()));
+            return Ok(told.map(|_| Act::Clear(session.clone())));
         };
         match told {
             Some(told) if told.sign == sign => {
                 let due = told.step == Step::Told && uncounted::awake(told.at, now) >= LOOK_AFTER;
-                due.then(|| Act::Look(session.clone(), sign))
+                Ok(due.then(|| Act::Look(session.clone(), sign)))
             }
             _ => {
-                let (count, sent) = Self::sent(conn, session);
+                let (count, sent) = Self::nudges(session).sent_checked(conn, session.began)?;
                 if sent > 0 && now - sent < LOOK_AFTER {
-                    return Some(Act::Count(session.clone(), sign, sent));
+                    return Ok(Some(Act::Count(session.clone(), sign, sent)));
                 }
                 if count >= crate::keepgoing::LIMIT {
-                    return Some(Act::Count(session.clone(), sign, now));
+                    return Ok(Some(Act::Count(session.clone(), sign, now)));
                 }
                 if session.kind != Kind::Watch
                     && Tell::of(session.id.as_str(), &session.pr).stopped(conn)
                 {
-                    return None;
+                    return Ok(None);
                 }
                 let items = items.unwrap_or_else(|| "the work you were asked for".into());
-                Some(Act::Nudge(session.clone(), sign, items))
+                Ok(Some(Act::Nudge(session.clone(), sign, items)))
             }
         }
     }

@@ -1175,3 +1175,156 @@ fn a_nudge_decided_for_a_sessions_old_run_is_not_sent_to_its_new_run() {
     let note = keep::Keep::on(&w.conn).note_get(NUDGES, "fix-1").unwrap();
     assert_eq!(note, None);
 }
+
+fn serve_renamed(w: &World, from: &str, to: &str) {
+    prw_store::testhelp::TestDb::rename_table(&w.dir.join("pr-watch.db"), from, to).unwrap();
+}
+
+fn nudged_to_the_limit(w: &World, session: &Record) {
+    let sent = format!("{}:{}:{T0}", session.began, crate::keepgoing::LIMIT);
+    keep::Keep::on(&w.conn)
+        .note_put(NUDGES, session.id.as_str(), &sent)
+        .unwrap();
+}
+
+#[test]
+fn a_nudge_count_that_cannot_be_read_sends_no_nudge() {
+    let mut w = world("unreadcount");
+    let session = working(&mut w, "fix-1", Kind::Fix);
+    nudged_to_the_limit(&w, &session);
+    let at = T0 + 30 * MINUTE;
+    serve_renamed(&w, "serve", "serve_gone");
+
+    let (acts, lines) = prw_core::log::captured(|| look_at(&mut w, at));
+
+    assert_eq!(nudges(&acts), 0, "{acts:?}");
+    let told: Vec<_> = lines
+        .iter()
+        .filter(|line| line.starts_with("fix-1: no nudge: its notes could not be read: "))
+        .collect();
+    assert_eq!(told.len(), 1, "{lines:?}");
+    assert!(told[0].contains("serve"), "the reason is told: {told:?}");
+
+    assert!(
+        acts.iter().all(Pulse::is_db_only),
+        "only a call types a message: {acts:?}"
+    );
+    serve_renamed(&w, "serve_gone", "serve");
+    assert_eq!(
+        Pulse::sent(&w.conn, &session),
+        (crate::keepgoing::LIMIT, T0)
+    );
+    let acts = look_at(&mut w, at);
+    assert!(
+        acts.iter()
+            .any(|act| matches!(act, Act::Count(_, Sign::Silent, when) if *when == at)),
+        "{acts:?}"
+    );
+}
+
+fn note_unread(w: &mut World, kind: &str, id: &str) {
+    let name = format!("note:{kind}:{id}");
+    w.conn
+        .write(|tx| {
+            tx.exec(
+                "INSERT OR REPLACE INTO serve (name, value) VALUES (?1, x'ff')",
+                [&name],
+            )
+        })
+        .unwrap();
+    assert!(keep::Keep::on(&w.conn).note_get(kind, id).is_err());
+}
+
+#[test]
+fn one_unread_note_of_a_session_is_enough_to_send_no_nudge() {
+    for note in [SIGN, NUDGES] {
+        let mut w = world(&format!("unread-{note}"));
+        let session = working(&mut w, "fix-1", Kind::Fix);
+        note_unread(&mut w, note, "fix-1");
+        let (act, lines) = prw_core::log::captured(|| {
+            let sign = Some(Sign::Silent);
+            Pulse::decide(&w.conn, &session, sign, None, T0 + 30 * MINUTE)
+        });
+        assert_eq!(act, None, "{note}");
+        assert_eq!(lines.len(), 1, "{note}: {lines:?}");
+    }
+}
+
+#[test]
+fn a_question_that_cannot_be_read_gets_no_nudge_into_it() {
+    let mut w = world("unreadasking");
+    working(&mut w, "fix-1", Kind::Fix);
+    stopped(&mut w, "fix-1", T0);
+    note_unread(&mut w, crate::event::ASKING, "fix-1");
+    let acts = look_at(&mut w, T0 + 3 * MINUTE);
+    assert_eq!(nudges(&acts), 0, "{acts:?}");
+}
+
+#[test]
+fn an_idle_session_whose_sign_cannot_be_read_is_still_held() {
+    let mut w = world("unreadhold");
+    working(&mut w, "fix-1", Kind::Fix);
+    let session = stopped(&mut w, "fix-1", T0);
+    serve_renamed(&w, "serve", "serve_gone");
+    assert!(Pulse::holds(&w.conn, &session, T0 + MINUTE));
+}
+
+#[test]
+fn a_question_that_cannot_be_read_keeps_the_sign_so_a_looked_at_session_is_not_nudged_again() {
+    let mut w = world("unreadaskingkeeps");
+    working(&mut w, "fix-1", Kind::Fix);
+    let session = stopped(&mut w, "fix-1", T0);
+    let looked = Told {
+        sign: Sign::IdleOpen,
+        at: T0 + 2 * MINUTE,
+        step: Step::Looked,
+    };
+    Pulse::put_told_on(&w.conn, &session, looked);
+    let sent = format!("{}:1:{}", session.began, T0 + 2 * MINUTE);
+    keep::Keep::on(&w.conn)
+        .note_put(NUDGES, "fix-1", &sent)
+        .unwrap();
+    note_unread(&mut w, crate::event::ASKING, "fix-1");
+
+    let (acts, lines) = prw_core::log::captured(|| look_at(&mut w, T0 + 20 * MINUTE));
+
+    assert!(
+        !acts.iter().any(|act| matches!(act, Act::Clear(_))),
+        "{acts:?}"
+    );
+    assert!(
+        matches!(
+            &acts[..],
+            [Act::SessionBeat(..), Act::Beat(..), Act::Log(..)]
+        ),
+        "the beats and the log entry stay: {acts:?}"
+    );
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].starts_with("fix-1: no nudge: its notes could not be read: "),
+        "{lines:?}"
+    );
+    for act in acts {
+        Pulse::apply_db(&mut w.conn, act);
+    }
+    keep::Keep::on(&w.conn)
+        .note_del(crate::event::ASKING, "fix-1")
+        .unwrap();
+    let acts = look_at(&mut w, T0 + 21 * MINUTE);
+    assert_eq!(nudges(&acts), 0, "{acts:?}");
+    assert_eq!(Pulse::told(&w.conn, &session).unwrap(), Some(looked));
+}
+
+#[test]
+fn unread_notes_of_a_session_with_no_sign_write_no_line() {
+    let mut w = world("unreadnosign");
+    working(&mut w, "fix-1", Kind::Fix);
+    serve_renamed(&w, "serve", "serve_gone");
+    let (acts, lines) = prw_core::log::captured(|| look_at(&mut w, T0 + MINUTE));
+    assert!(acts.iter().all(Pulse::is_db_only), "{acts:?}");
+    let told: Vec<_> = lines
+        .iter()
+        .filter(|line| line.contains("no nudge"))
+        .collect();
+    assert!(told.is_empty(), "{told:?}");
+}

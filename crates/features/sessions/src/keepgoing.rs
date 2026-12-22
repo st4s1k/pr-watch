@@ -2,6 +2,7 @@ use prw_core::claude;
 use prw_core::session::Kind;
 use prw_store::keep;
 use prw_store::store::Db;
+use prw_types::failure::Failure;
 
 use crate::options::Job;
 
@@ -29,18 +30,19 @@ pub struct Nudges<'a> {
 
 impl Nudges<'_> {
     pub fn sent(&self, conn: &Db, began: i64) -> (u32, i64) {
-        let kept = keep::Keep::on(conn)
-            .note_get(self.note, self.key)
-            .ok()
-            .flatten();
+        self.sent_checked(conn, began).unwrap_or((0, 0))
+    }
+
+    pub fn sent_checked(&self, conn: &Db, began: i64) -> Result<(u32, i64), Failure> {
+        let kept = keep::Keep::on(conn).note_get(self.note, self.key)?;
         let mut parts = kept.as_deref().unwrap_or("").split(':');
         let mut number = || parts.next().and_then(|text| text.parse::<i64>().ok());
-        match (number(), number(), number()) {
+        Ok(match (number(), number(), number()) {
             (Some(was), Some(count), Some(at)) if was == began => {
                 (u32::try_from(count).unwrap_or(LIMIT), at)
             }
             _ => (0, 0),
-        }
+        })
     }
 
     pub fn ticket_items(kind: Kind, step: &str) -> Option<&'static str> {

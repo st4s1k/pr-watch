@@ -1,7 +1,7 @@
-use num_traits::ToPrimitive;
-use prw_types::whole::Whole;
+use prw_types::clock;
 use serde_json::{json, Value};
 
+use crate::intervals::Intervals;
 use crate::labels::Labels;
 use crate::table::{self, Kind, Part, Setting};
 
@@ -21,26 +21,7 @@ impl UndoView {
             .find(|(_, part)| part.key == key)
     }
 
-    fn time_text(seconds: i64) -> String {
-        if seconds > 0 && seconds % 86400 == 0 {
-            let days = seconds / 86400;
-            return format!("{days} day{}", if days == 1 { "" } else { "s" });
-        }
-        if seconds > 0 && seconds < 60 {
-            return format!("{seconds} s");
-        }
-        if seconds >= 3600 && seconds % 3600 == 0 {
-            return format!("{} h", seconds / 3600);
-        }
-        let tenths = Whole::of((seconds.to_f64().unwrap_or_default() / 6.0).round());
-        if tenths % 10 == 0 {
-            format!("{} min", tenths / 10)
-        } else {
-            format!("{}.{} min", tenths / 10, tenths % 10)
-        }
-    }
-
-    fn shown(value: &Value, part: Option<&Part>, key: &str) -> String {
+    fn shown(value: &Value, part: Option<&Part>) -> String {
         if value.is_null() || value == &json!("") {
             return "default".into();
         }
@@ -65,29 +46,18 @@ impl UndoView {
                 return label.into();
             }
         }
+        if let (
+            Some(Part {
+                kind: Kind::Time(kind),
+                ..
+            }),
+            Some(secs),
+        ) = (part, value.as_i64())
+        {
+            return Intervals::say(kind, secs);
+        }
         match value {
             Value::Bool(on) => if *on { "on" } else { "off" }.into(),
-            Value::Number(number)
-                if matches!(
-                    part,
-                    Some(Part {
-                        kind: Kind::Time(_),
-                        ..
-                    })
-                ) =>
-            {
-                let seconds = number.as_i64().unwrap_or(0);
-                if seconds == 0 {
-                    if matches!(key, "check_interval" | "after_hours_interval") {
-                        "Manual"
-                    } else {
-                        "off"
-                    }
-                    .into()
-                } else {
-                    Self::time_text(seconds)
-                }
-            }
             Value::Array(list) => format!(
                 "{} entr{}",
                 list.len(),
@@ -101,7 +71,7 @@ impl UndoView {
         }
     }
 
-    fn what(now: &Value, back: &Value, part: Option<&Part>, key: &str) -> String {
+    fn what(now: &Value, back: &Value, part: Option<&Part>) -> String {
         let names = |list: &Value| -> Option<Vec<String>> {
             list.as_array()?
                 .iter()
@@ -126,11 +96,7 @@ impl UndoView {
                     lines.join(", ")
                 }
             }
-            _ => format!(
-                "{} → {}",
-                Self::shown(now, part, key),
-                Self::shown(back, part, key)
-            ),
+            _ => format!("{} → {}", Self::shown(now, part), Self::shown(back, part)),
         }
     }
 
@@ -185,19 +151,17 @@ impl UndoView {
                     prw_answers::undo::UndoRow {
                         section: section.into(),
                         label,
-                        what: Self::what(&change["now"], &change["back"], part, key),
+                        what: Self::what(&change["now"], &change["back"], part),
                         key: key.into(),
                     },
                 )
             })
             .collect();
         rows.sort_by_key(|(at, _)| *at);
-        let when = preview["at"]
-            .as_str()
-            .map(|at| at.replace('T', " ").trim_end_matches('Z').to_string());
+        let when = preview["at"].as_str().unwrap_or_default();
         prw_answers::undo::UndoList {
             rows: rows.into_iter().map(|(_, row)| row).collect(),
-            at: when.unwrap_or_default(),
+            at: clock::parse(when).map_or_else(|| when.to_owned(), clock::long),
             by: preview["by"].as_str().unwrap_or("").into(),
             mark: preview["mark"].as_str().unwrap_or("").into(),
             broken: preview["broken"].as_str().unwrap_or("").into(),

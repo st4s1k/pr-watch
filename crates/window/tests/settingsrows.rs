@@ -56,6 +56,7 @@ struct Drawn {
     rect: Rect,
     cut: bool,
     letters: f32,
+    inks: Vec<egui::Color32>,
 }
 
 fn drawn(harness: &Harness<'static, App>, words: &str) -> Vec<Drawn> {
@@ -66,6 +67,13 @@ fn drawn(harness: &Harness<'static, App>, words: &str) -> Vec<Drawn> {
                 rect: Rect::from_min_size(text.pos, text.galley.size()),
                 cut: text.galley.elided,
                 letters: text.galley.job.sections[0].format.font_id.size,
+                inks: text
+                    .galley
+                    .job
+                    .sections
+                    .iter()
+                    .map(|one| one.format.color)
+                    .collect(),
             }),
             _ => {}
         }
@@ -330,6 +338,21 @@ fn a_section_with_no_match_says_so_and_its_name_stays_readable() {
         "Reviews · 0 at {}",
         theme::contrast(ink, t.side)
     );
+}
+
+#[test]
+fn the_undo_dialog_writes_each_change_as_one_sentence_and_a_key_you_can_read() {
+    const CHANGE: &str = "Checking · Check PRs every: 5 min → 1 min  check_interval";
+    let mut general = section("rows-undo.json", Section::General, WIDE);
+    general.get_by_label("Undo last save").scroll_to_me();
+    general.run_steps(3);
+    general.get_by_label("Undo last save").click();
+    general.run_steps(5);
+    assert!(has(&general, CHANGE));
+    let t = theme::tokens(&general.ctx);
+    for ink in drawn(&general, CHANGE).iter().flat_map(|one| &one.inks) {
+        assert!(theme::contrast(*ink, t.panel) >= 4.5, "{ink:?}");
+    }
 }
 
 #[test]

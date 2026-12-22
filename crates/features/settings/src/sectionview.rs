@@ -271,18 +271,10 @@ impl<'a> SectionView<'a> {
                 .iter()
                 .any(|one| one.secs == seconds)
             {
-                all.push(json!([value, Self::say(seconds)]));
+                all.push(json!([value, Intervals::say(kind, seconds)]));
             }
         }
         all
-    }
-
-    fn say(seconds: i64) -> String {
-        match (seconds % 3600 == 0, seconds % 60 == 0) {
-            (true, _) => format!("{} h", seconds / 3600),
-            (_, true) => format!("{} min", seconds / 60),
-            _ => format!("{seconds} s"),
-        }
     }
 }
 

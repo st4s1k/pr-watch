@@ -1,8 +1,8 @@
-use crate::undo::UndoState;
-use eframe::egui::{Context, Id, RichText, Ui};
+use crate::undo::{UndoRow, UndoState};
+use eframe::egui::{text::LayoutJob, Context, Id, RichText, Style, TextFormat, TextStyle, Ui};
 use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{self, Foot, Press, Pressed};
-use prw_ui::theme::{self, semibold};
+use prw_ui::theme::{self, regular, semibold, Palette};
 use std::fmt::Write as _;
 
 #[derive(PartialEq, Eq)]
@@ -67,11 +67,7 @@ impl UndoDialog {
         ui.add_space(theme::ROW_GAP);
         let mut said = String::new();
         if !list.at.is_empty() {
-            let _ = write!(
-                said,
-                "It undoes the save of {}",
-                list.at.replace('T', " ").trim_end_matches('Z')
-            );
+            let _ = write!(said, "It undoes the save of {}", list.at);
             if !list.by.is_empty() {
                 let _ = write!(said, ", from {}", list.by);
             }
@@ -84,15 +80,7 @@ impl UndoDialog {
             ui.label("config.json: does not read now → the version before the last save");
         }
         for row in &list.rows {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(
-                    RichText::new(format!("{} · {}", row.section, row.label))
-                        .font(semibold(theme::BODY))
-                        .color(t.text),
-                );
-                ui.label(RichText::new(format!(": {}", row.what)).color(t.text));
-                ui.label(RichText::new(&row.key).monospace().color(t.dim));
-            });
+            ui.label(Self::sentence(row, t, ui.style()));
         }
         ui.add_space(theme::SECTION_GAP);
         Self::foot(
@@ -102,6 +90,26 @@ impl UndoDialog {
             state.is_reading(),
             state.refused().map(|s| s.words.as_str()),
         )
+    }
+
+    fn sentence(row: &UndoRow, t: &Palette, style: &Style) -> LayoutJob {
+        let mut job = LayoutJob::default();
+        for (words, font, ink) in [
+            (
+                format!("{} · {}", row.section, row.label),
+                semibold(theme::BODY),
+                t.text,
+            ),
+            (format!(": {}  ", row.what), regular(theme::BODY), t.text),
+            (
+                row.key.clone(),
+                TextStyle::Monospace.resolve(style),
+                t.muted,
+            ),
+        ] {
+            job.append(&words, 0.0, TextFormat::simple(font, ink));
+        }
+        job
     }
 
     fn foot(

@@ -475,11 +475,9 @@ fn undo_last_save_lists_what_it_changes_back_and_undo_these_changes_sends_the_ma
     press(&mut harness, "Undo last save");
     assert_eq!(reads(&seen, "/api/settings/undo"), 1);
     harness.get_by_label("Undo the last save?");
-    harness.get_by_label(
-        "It undoes the save of 2026-11-23 12:00:00, from Settings. Only these change:",
-    );
-    harness.get_by_label("Checking · Check PRs every");
-    harness.get_by_label(": 5 min → 1 min");
+    harness
+        .get_by_label("It undoes the save of Mon 23 Nov 12:00, from Settings. Only these change:");
+    harness.get_by_label("Checking · Check PRs every: 5 min → 1 min  check_interval");
     let before = seen.lock().unwrap().fields;
     press(&mut harness, "Undo these changes");
     assert_eq!(
@@ -582,9 +580,9 @@ fn a_refused_undo_reads_the_list_again_and_the_next_press_sends_the_new_mark() {
     );
     harness.get_by_label("Undo the last save?");
     harness.get_by_label(UNDO_REFUSED);
-    harness.get_by_label("Notifications · Sound");
+    harness.get_by_label_contains("Notifications · Sound: ");
     assert!(harness
-        .query_by_label("Checking · Check PRs every")
+        .query_by_label_contains("Checking · Check PRs every")
         .is_none());
     press(&mut harness, "Undo these changes");
     assert_eq!(

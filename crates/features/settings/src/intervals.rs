@@ -178,4 +178,22 @@ impl Intervals {
             _ => MERGED,
         }
     }
+
+    pub fn say(kind: &str, secs: i64) -> String {
+        Self::presets(kind)
+            .iter()
+            .find(|one| one.secs == secs)
+            .map_or_else(|| Self::spell(secs), |one| one.label.into())
+    }
+
+    fn spell(secs: i64) -> String {
+        match (secs % 86400, secs % 3600, secs % 60) {
+            _ if secs == 86400 => "1 day".into(),
+            _ if secs <= 0 => format!("{secs} s"),
+            (0, _, _) => format!("{} days", secs / 86400),
+            (_, 0, _) => format!("{} h", secs / 3600),
+            (_, _, 0) => format!("{} min", secs / 60),
+            _ => format!("{secs} s"),
+        }
+    }
 }

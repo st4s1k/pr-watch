@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Undo last save says the time on your clock
+
+- **Fixed** Undo last save gives the time of the save on your clock, for example "Thu 5 Nov 16:32", not in UTC. Each change is one sentence, and its key is easier to read.
+- **Fixed** An interval has the same words in Settings and in Undo last save, for example "2 days" and not "48 h".
+
 ### Settings › Shortcuts shows each name whole
 
 - **Fixed** "Search PRs and tickets" is no longer cut in Settings › Shortcuts. The column of names is as wide as its longest name where the window has the room.

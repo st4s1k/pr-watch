@@ -19,11 +19,28 @@ fn each_line_names_the_setting_and_words_its_values_in_settings_units() {
         line("tickets.jira_moves.start.status").label,
         "Jira moves · Start · status"
     );
-    assert_eq!(list.at, "2026-11-05 14:32:00");
     assert_eq!(
         list.rows[0].section, "General",
         "Settings' order of sections"
     );
+}
+
+#[test]
+fn the_time_of_the_save_is_the_time_on_your_clock() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "120");
+    let list = UndoView::view_typed(&json!({"changes": [], "at": "2026-11-05T14:32:00Z"}));
+    assert_eq!(list.at, "Thu 5 Nov 16:32");
+}
+
+#[test]
+fn an_interval_reads_as_its_dropdown_names_it() {
+    let said = |key: &str, now: i64, back: i64| {
+        let preview = json!({"changes": [{"key": key, "now": now, "back": back}]});
+        UndoView::view_typed(&preview).rows[0].what.clone()
+    };
+    assert_eq!(said("check_interval", 0, 3600), "Manual → 1 h");
+    assert_eq!(said("merged_keep", 0, 604800), "Off → 1 week");
+    assert_eq!(said("merged_keep", 172_800, 5400), "2 days → 90 min");
 }
 
 #[test]

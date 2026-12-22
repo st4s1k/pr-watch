@@ -29,7 +29,7 @@ use crate::refusal::Refusal;
 use crate::said::Said;
 use crate::search::{Found, Scope};
 use crate::settings::Section;
-use crate::shell::{PanelEffect, Shell, ShellHost};
+use crate::shell::{PanelEffect, Shell, ShellHost, TrayEvents};
 use crate::state::State;
 use crate::tool::Tool;
 use crate::tooldrag::ToolDrag;
@@ -194,7 +194,7 @@ impl App {
         }
         if !self.seen(ui.ctx()) {
             let now = ui.ctx().input(|i| i.time);
-            self.timed("poll_panel", |app| app.poll_panel(ui.ctx(), now));
+            self.poll_panel(ui.ctx(), now);
             ShellHost::schedule_panel(
                 ui.ctx(),
                 &self.state.panel,
@@ -342,7 +342,7 @@ impl App {
             }
         });
         self.timed("poll_update", |app| app.state.update.poll(&*app.prw));
-        self.timed("poll_panel", |app| app.poll_panel(ctx, now));
+        self.poll_panel(ctx, now);
         self.timed("poll_settings", |app| app.poll_settings(now));
         self.timed("poll_update_news", |app| app.poll_update_news(ctx));
     }
@@ -571,6 +571,32 @@ impl App {
 
     fn poll_panel(&mut self, ctx: &Context, now: f64) {
         crate::profile_fn!();
+        self.timed("panel_answer", |app| app.poll_panel_answer(ctx, now));
+        self.timed("tray_icon", |app| {
+            app.shell.show_tray_icon(ctx, &app.state.panel);
+        });
+        let TrayEvents { chosen, clicked } = self.timed("tray_menu", |app| app.sync_tray_menu(now));
+        let outside = self.timed("panel_window", |app| {
+            app.shell.poll_panel_window(
+                ctx,
+                now,
+                &mut app.state.panel,
+                app.my_prs.is_checking(),
+                &*app.prw,
+                clicked,
+            )
+        });
+        self.timed("panel_go", |app| {
+            for choice in chosen {
+                app.menu_chose(choice, ctx, now);
+            }
+            if let Some(outside) = outside {
+                app.panel_outside(outside, ctx, now);
+            }
+        });
+    }
+
+    fn poll_panel_answer(&mut self, ctx: &Context, now: f64) {
         if self.seen(ctx) || self.state.panel.open {
             self.prw.drawn();
         }
@@ -579,25 +605,18 @@ impl App {
             self.shell
                 .switch_app(&bundle, ctx, &mut self.state.panel, &mut self.presence);
         }
+    }
+
+    fn sync_tray_menu(&mut self, now: f64) -> TrayEvents {
         #[cfg(feature = "dev")]
         let dev_tray = self.state.dev_panes.tray();
-        let panel_frame = self.shell.poll_panel_window(
-            ctx,
+        self.shell.sync_tray_menu(
             now,
-            &mut self.state.panel,
+            &self.state.panel,
             self.my_prs.is_checking(),
-            &*self.prw,
             #[cfg(feature = "dev")]
             dev_tray.as_ref(),
-        );
-        for choice in panel_frame.chosen {
-            self.menu_chose(choice, ctx, now);
-        }
-        self.sync_app_menu(ctx);
-        self.run_menu_actions(ctx);
-        if let Some(outside) = panel_frame.outside {
-            self.panel_outside(outside, ctx, now);
-        }
+        )
     }
 
     fn sync_app_menu(&mut self, ctx: &Context) {

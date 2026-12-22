@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A slow window frame names the menu bar part that was slow
+
+- **Changed** When the window is slow because of the menu bar, the error in the error list now names the part that was slow: the icon, its menu, the panel's window, the panel's answer or what you chose there. Before, all five had one name, so the error did not say where the time went.
+
 ### A review rule can be moved and removed in every window width
 
 - **Fixed** In Settings, Repos & rules, the arrows and the × of a rule stay in view in a narrow window. A rule takes two lines there. Before, they stood out of sight to the right, and nothing said so.

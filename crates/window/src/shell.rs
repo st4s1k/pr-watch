@@ -182,11 +182,6 @@ pub struct TrayEvents {
     pub clicked: Option<Click>,
 }
 
-pub struct PanelFrame {
-    pub chosen: Vec<Choice>,
-    pub outside: Option<Outside>,
-}
-
 pub enum PanelEffect {
     CheckNow,
     Focus(Pane),
@@ -316,9 +311,20 @@ impl ShellHost {
         }
     }
 
-    pub fn sync_tray(
+    pub fn show_tray_icon(&mut self, ctx: &Context, panel: &PanelState) {
+        let Some(tray) = &mut self.tray else {
+            return;
+        };
+        let ink = if ctx.system_theme() == Some(egui::Theme::Dark) {
+            Ink::Light
+        } else {
+            Ink::Dark
+        };
+        tray.show(ctx, panel.shown(ink));
+    }
+
+    pub fn sync_tray_menu(
         &mut self,
-        ctx: &Context,
         now: f64,
         panel: &PanelState,
         checking: bool,
@@ -327,12 +333,6 @@ impl ShellHost {
         let Some(tray) = &mut self.tray else {
             return TrayEvents::default();
         };
-        let ink = if ctx.system_theme() == Some(egui::Theme::Dark) {
-            Ink::Light
-        } else {
-            Ink::Dark
-        };
-        tray.show(ctx, panel.shown(ink));
         let menu = TrayMenu {
             answer: panel.answer.as_ref(),
             lost: panel.lost.as_deref(),
@@ -382,22 +382,14 @@ impl ShellHost {
         panel: &mut PanelState,
         checking: bool,
         prw: &dyn Prw,
-        #[cfg(feature = "dev")] dev_tray: Option<&prw_dev::tray::menu::Shown>,
-    ) -> PanelFrame {
-        let events = self.sync_tray(
-            ctx,
-            now,
-            panel,
-            checking,
-            #[cfg(feature = "dev")]
-            dev_tray,
-        );
+        clicked: Option<Click>,
+    ) -> Option<Outside> {
         let said = self.panel_window.said();
         if said.close && panel.open {
             self.close_panel(panel, now);
         }
         let outside = said.go.and_then(|go| panel.go(go, prw));
-        if let Some(click) = events.clicked {
+        if let Some(click) = clicked {
             if panel.open {
                 self.close_panel(panel, now);
             } else if !self.panel_window.just_closed(now) {
@@ -406,10 +398,7 @@ impl ShellHost {
             }
         }
         self.panel_window.show(ctx, panel, checking);
-        PanelFrame {
-            chosen: events.chosen,
-            outside,
-        }
+        outside
     }
 
     pub fn panel_outside(

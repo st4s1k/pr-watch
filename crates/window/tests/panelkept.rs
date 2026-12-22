@@ -1,3 +1,4 @@
+use crate::common::bars::Bars;
 use crate::panelled;
 
 use eframe::egui::{
@@ -7,14 +8,10 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use panelled::Panelled;
 use prw_window::app::App;
-use prw_window::appmenu::AppMenu;
 use prw_window::panel::PanelPress;
 use prw_window::panelstate::{PanelGo, PanelState};
-use prw_window::tray::{Bar, Click, Item, Listen, Tray};
-use prw_window::traymenu::Entry;
+use prw_window::tray::Click;
 use std::path::PathBuf;
-use std::sync::mpsc::SyncSender;
-use std::sync::{Arc, Mutex};
 
 const WORLD: &str = include_str!("worlds/panel.json");
 
@@ -22,30 +19,9 @@ fn panel_id() -> ViewportId {
     ViewportId::from_hash_of("prw menu-bar panel")
 }
 
-#[derive(Clone, Default)]
-struct Clicks(Arc<Mutex<Option<SyncSender<Click>>>>);
-
-struct FakeBar(Clicks);
-struct FakeItem;
-
-impl Bar for FakeBar {
-    fn item(&self, _autosave_name: &str, listen: Listen) -> Option<Box<dyn Item>> {
-        *self.0 .0.lock().unwrap() = Some(listen.clicks);
-        Some(Box::new(FakeItem))
-    }
-}
-
-impl Item for FakeItem {
-    fn set_icon(&self, _rgba: Vec<u8>, _side: u32, _template: bool) {}
-    fn set_title(&self, _title: &str) {}
-    fn set_tooltip(&self, _tip: &str) {}
-    fn set_menu(&self, _entries: &[Entry]) {}
-    fn set_app_menu(&self, _menu: &AppMenu) {}
-}
-
 struct Running {
     harness: Harness<'static, App>,
-    clicks: Clicks,
+    bars: Bars,
 }
 
 impl Running {
@@ -56,8 +32,8 @@ impl Running {
             .join(name);
         std::fs::create_dir_all(layout.parent().unwrap()).unwrap();
         let _ = std::fs::remove_file(&layout);
-        let clicks = Clicks::default();
-        let tray = Tray::new(Box::new(FakeBar(clicks.clone())));
+        let bars = Bars::default();
+        let tray = bars.tray();
         let mut harness =
             prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
                 .with_size(egui::vec2(1400.0, 900.0))
@@ -70,11 +46,11 @@ impl Running {
             harness.step();
         }
         harness.step();
-        Running { harness, clicks }
+        Running { harness, bars }
     }
 
     fn click(&mut self) {
-        let sender = self.clicks.0.lock().unwrap().clone();
+        let sender = self.bars.clicks.lock().unwrap().clone();
         sender
             .expect("the icon was made")
             .send(Click {

@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod bars;
 pub mod fixed;
 pub mod painted;
 pub mod plus;

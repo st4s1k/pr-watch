@@ -291,13 +291,13 @@ fn a_slow_frame_says_how_much_of_the_time_was_its_own_work() {
         limit: "0.1 s",
         ms: 140.7,
         own_ms: Some(9.2),
-        step: Some(("poll_panel".into(), 140.7)),
+        step: Some(("tray_menu".into(), 140.7)),
         pane: None,
     };
     let report = Report::slow(&over);
     assert_eq!(
         report.detail.as_deref(),
-        Some("It took 141 ms, 9 ms of it the window's own work. Slowest step: poll_panel, 141 ms.")
+        Some("It took 141 ms, 9 ms of it the window's own work. Slowest step: tray_menu, 141 ms.")
     );
     assert_eq!(report.message, "A window frame took longer than 0.1 s");
 }

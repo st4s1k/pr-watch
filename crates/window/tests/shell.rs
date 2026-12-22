@@ -2,6 +2,7 @@ use crate::common;
 use crate::panelled;
 
 use crate::common::Told as Said;
+use common::bars::Bars;
 use common::fixed::{REVIEWS_GO_WORLD, TICKETS_WORLD, WORLD as MY_PRS_WORLD};
 use common::watching::{go_world, Watching};
 use common::windowed::served;
@@ -12,7 +13,6 @@ use panelled::Panelled;
 use prw_ui::theme::{Palette, ASK_WIDTH, BODY, SPRING_NIGHT};
 use prw_ui::themes::SPRING;
 use prw_window::app::App;
-use prw_window::appmenu::AppMenu;
 use prw_window::around::Around;
 use prw_window::banner::Banner;
 use prw_window::heard::Heard;
@@ -29,7 +29,6 @@ use prw_window::refusal::Refusal;
 use prw_window::reviews::Reviews;
 use prw_window::shell::{Shell, Told};
 use prw_window::systemerror::SystemError;
-use prw_window::tray::{Bar, Item, Listen, Tray};
 use prw_window::traymenu::{Choice, Entry, TrayMenu};
 use prw_window::wake::Wake;
 use prw_window::window::Window;
@@ -813,41 +812,6 @@ fn a_window_that_opens_hidden_tells_its_window_to_hide_after_eframes_first_show(
     assert!(!hides(&mut again, 9.0));
 }
 
-#[derive(Clone, Default)]
-struct Bars {
-    choices: Arc<Mutex<Option<std::sync::mpsc::SyncSender<Choice>>>>,
-    actions: Arc<Mutex<Option<std::sync::mpsc::SyncSender<MenuAction>>>>,
-    menus: Arc<Mutex<Vec<Vec<Entry>>>>,
-    removed: Arc<Mutex<usize>>,
-}
-
-struct FakeBar(Bars);
-struct FakeItem(Bars);
-
-impl Bar for FakeBar {
-    fn item(&self, _autosave_name: &str, listen: Listen) -> Option<Box<dyn Item>> {
-        *self.0.choices.lock().unwrap() = Some(listen.choices);
-        *self.0.actions.lock().unwrap() = Some(listen.menu_actions);
-        Some(Box::new(FakeItem(self.0.clone())))
-    }
-}
-
-impl Item for FakeItem {
-    fn set_icon(&self, _rgba: Vec<u8>, _side: u32, _template: bool) {}
-    fn set_title(&self, _title: &str) {}
-    fn set_tooltip(&self, _tip: &str) {}
-    fn set_menu(&self, entries: &[Entry]) {
-        self.0.menus.lock().unwrap().push(entries.to_vec());
-    }
-    fn set_app_menu(&self, _menu: &AppMenu) {}
-}
-
-impl Drop for FakeItem {
-    fn drop(&mut self) {
-        *self.0.removed.lock().unwrap() += 1;
-    }
-}
-
 struct Running {
     harness: Harness<'static, App>,
     told: Arc<Asked>,
@@ -882,7 +846,7 @@ fn running_on(name: &str, prw: Box<dyn Prw>, login: FakeLogin) -> Running {
         swapped,
     );
     let heard = shell.heard_to();
-    let tray = Tray::new(Box::new(FakeBar(bars.clone())));
+    let tray = bars.tray();
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
             .with_size(egui::vec2(1400.0, 900.0))
@@ -933,8 +897,7 @@ impl Running {
     }
 
     fn choose_in_menu_bar(&mut self, action: MenuAction) {
-        let sender = self.bars.actions.lock().unwrap().clone();
-        sender.expect("the icon was made").send(action).unwrap();
+        self.bars.choose_in_menu_bar(action);
         self.step();
     }
 
@@ -1463,7 +1426,7 @@ fn power_on_in_the_menu_presses_the_same_word_as_the_panel() {
         ),
         swapped,
     );
-    let tray = Tray::new(Box::new(FakeBar(bars.clone())));
+    let tray = bars.tray();
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
             .with_size(egui::vec2(1400.0, 900.0))
@@ -1645,7 +1608,7 @@ fn install_plus_completion_releases_lock_via_shell_switch_to() {
         ),
         swapped,
     );
-    let tray = Tray::new(Box::new(FakeBar(bars)));
+    let tray = bars.tray();
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
             .with_size(egui::vec2(1400.0, 900.0))

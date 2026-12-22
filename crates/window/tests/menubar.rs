@@ -1,9 +1,18 @@
+use crate::common::bars::{Bars, SlowCall};
 use crate::panelled;
 
-use eframe::egui::{self, Context, RawInput, ViewportCommand, ViewportEvent, ViewportId};
+use eframe::egui::{
+    self, Context, Key, Modifiers, OutputCommand, RawInput, ViewportCommand, ViewportEvent,
+    ViewportId,
+};
 use egui_kittest::Harness;
 use panelled::Panelled;
+use prw_core::spans::Spans;
+use prw_types::fresh_dir;
+use prw_types::statedir::StateDir;
 use prw_window::app::App;
+use prw_window::helplinks::HelpLinks;
+use prw_window::menuaction::MenuAction;
 use prw_window::pane::Pane;
 use prw_window::panelstate::Outside;
 use prw_window::presence::{Knock, Presence};
@@ -11,19 +20,30 @@ use std::path::PathBuf;
 
 const WORLD: &str = include_str!("worlds/panel.json");
 
-fn open(name: &str) -> Harness<'static, App> {
+fn built(name: &str, ready: impl FnOnce(App) -> App + 'static) -> Harness<'static, App> {
     let (prw, _) = Panelled::new(&[WORLD]);
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join("menubar")
         .join(name);
     std::fs::create_dir_all(layout.parent().unwrap()).unwrap();
     let _ = std::fs::remove_file(&layout);
-    let mut harness =
-        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
-            .with_size(egui::vec2(1400.0, 900.0))
-            .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+    prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+        .with_size(egui::vec2(1400.0, 900.0))
+        .build_eframe(move |_cc| ready(App::new(layout, Box::new(prw))))
+}
+
+fn open(name: &str) -> Harness<'static, App> {
+    let mut harness = built(name, |app| app);
     harness.run_steps(3);
     harness
+}
+
+fn open_with_icon(name: &str) -> (Harness<'static, App>, Bars) {
+    let bars = Bars::default();
+    let tray = bars.tray();
+    let mut harness = built(name, |app| app.with_tray(tray));
+    harness.run_steps(3);
+    (harness, bars)
 }
 
 fn told(harness: &Harness<'static, App>) -> Vec<ViewportCommand> {
@@ -309,4 +329,116 @@ fn a_dock_click_on_a_shown_window_in_the_logic_step_changes_nothing() {
     dock.send(Knock::Reopen).unwrap();
     let commands = logic_alone(&mut harness);
     assert!(!shows(&commands), "{commands:?}");
+}
+
+fn step_of_a_frame_slowed_by(
+    harness: &mut Harness<'static, App>,
+    bars: &Bars,
+    slow: SlowCall,
+) -> serde_json::Value {
+    let dir = fresh_dir("prw-menubar-slow");
+    let panel = &mut harness.state_mut().state.panel;
+    panel.answer = None;
+    panel.lost = Some("The state is not read".into());
+    *bars.slow.lock().unwrap() = Some(slow);
+    let ((), lines) = Spans::caught(&StateDir::new(&dir), || harness.step());
+    let slowed = SlowCall::TAKES.as_secs_f64() * 1000.0;
+    let line = lines
+        .iter()
+        .find(|line| line["ms"].as_f64() >= Some(slowed))
+        .expect("the slow frame is written");
+    line["step"].clone()
+}
+
+#[test]
+fn a_seen_frame_slow_in_the_icon_or_in_its_menu_names_that_part() {
+    for (slow, step) in [(SlowCall::Icon, "tray_icon"), (SlowCall::Menu, "tray_menu")] {
+        let (mut harness, bars) = open_with_icon(&format!("slow-seen-{step}.json"));
+        assert_eq!(step_of_a_frame_slowed_by(&mut harness, &bars, slow), step);
+    }
+}
+
+#[test]
+fn a_hidden_frame_slow_in_the_icon_or_in_its_menu_names_that_part() {
+    for (slow, step) in [(SlowCall::Icon, "tray_icon"), (SlowCall::Menu, "tray_menu")] {
+        let (mut harness, bars) = open_with_icon(&format!("slow-hidden-{step}.json"));
+        close_asked(&mut harness);
+        assert_eq!(step_of_a_frame_slowed_by(&mut harness, &bars, slow), step);
+    }
+}
+
+fn offered(bars: &Bars, pane: Pane) -> bool {
+    let menus = bars.app_menus.lock().unwrap();
+    let menu = menus.last().expect("the app menu was set");
+    #[cfg(feature = "dev")]
+    let items = menu.view_panes.iter().chain(&menu.dev_panes);
+    #[cfg(not(feature = "dev"))]
+    let items = menu.view_panes.iter();
+    items
+        .into_iter()
+        .find(|item| item.action == MenuAction::Show(pane))
+        .expect("the pane is in the View menu")
+        .enabled
+}
+
+#[test]
+fn a_pane_opened_from_the_keyboard_is_in_the_app_menu_one_frame_later_set_once() {
+    let (mut harness, bars) = open_with_icon("key-app-menu.json");
+    #[cfg(not(feature = "dev"))]
+    let pane = Pane::Logs;
+    #[cfg(feature = "dev")]
+    let pane = Pane::Chat;
+    assert!(offered(&bars, pane));
+    let before = bars.app_menus.lock().unwrap().len();
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Num8);
+    harness.step();
+    assert!(harness.state().on_screen(pane));
+    harness.step();
+    assert!(!offered(&bars, pane), "a pane on screen is not offered");
+    harness.run_steps(3);
+    assert_eq!(bars.app_menus.lock().unwrap().len(), before + 1);
+}
+
+fn docs_opened(harness: &mut Harness<'static, App>, frames: usize) -> usize {
+    (0..frames)
+        .map(|_| {
+            harness.step();
+            let commands = &harness.output().platform_output.commands;
+            commands
+                .iter()
+                .filter(|command| {
+                    matches!(command, OutputCommand::OpenUrl(open) if open.url == HelpLinks::DOCS_URL)
+                })
+                .count()
+        })
+        .sum()
+}
+
+#[test]
+fn an_app_menu_choice_is_done_once_in_a_seen_and_in_a_hidden_window() {
+    let (mut harness, bars) = open_with_icon("choice-once.json");
+    bars.choose_in_menu_bar(MenuAction::Documentation);
+    assert_eq!(docs_opened(&mut harness, 4), 1);
+    close_asked(&mut harness);
+    bars.choose_in_menu_bar(MenuAction::Documentation);
+    assert_eq!(docs_opened(&mut harness, 4), 1);
+    assert!(harness.state().is_hidden());
+}
+
+#[test]
+fn a_hidden_start_gets_its_app_menu_from_the_frames_it_asks_for_itself() {
+    let bars = Bars::default();
+    let tray = bars.tray();
+    let mut harness = built("hidden-start.json", |app| {
+        app.with_tray(tray).start_hidden()
+    });
+    for _ in 0..5 {
+        let asked = harness.output().viewport_output[&ViewportId::ROOT].repaint_delay;
+        if !asked.is_zero() {
+            break;
+        }
+        harness.step();
+    }
+    assert!(harness.state().is_hidden());
+    assert_eq!(bars.app_menus.lock().unwrap().len(), 1);
 }

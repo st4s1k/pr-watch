@@ -3,6 +3,7 @@ pub mod artifact;
 pub mod brokenlist;
 pub mod brokentests;
 pub mod buildcost;
+pub mod chatsize;
 pub mod check;
 pub mod devedition;
 pub mod devhome;
@@ -124,7 +125,8 @@ const HELP: &[(&str, &str, &str)] = &[
     ("setup", "[part]...", "this Mac ready to develop from this clone: the parts work, state, agent, board, hooks, memory, githooks, rust, sonar, ci, macos, check, or only those named; changes only what is missing, says what it did; exit 0 ready, 1 something still needed, 2 a wrong call."),
     ("set-order", "<plan|build> add <source word> | remove|up|down <n> | build mirror on|off | gate-fallback on|off | pin <source word|auto>", "the Sources card's Plan order or Build order changed in state/sources.json (the devboard's presses run it); n counts from 1. build mirror on makes Build follow the Plan order and refuses any other build change; off gives Build its own saved list back. gate-fallback on|off sets whether a source paused by the usage gate falls back to the next subscription (off by default). pin <source word|auto> pins every Auto lane and job to one source with no fallback, or returns to priority order while keeping saved Plan and Build lists untouched. The source words are api, subscription, antigravity-claude-subscription, antigravity-gemini-subscription, antigravity-claude-api and antigravity-gemini-api."),
     ("source", "<runner|bugs|testfix|tools|refactor> <order|subscription|api|antigravity>", "what a runner's sessions run on, as the board's Settings radio sets it (the maintainer, 2026-10-25); \"runner\" is the feature runner."),
-    ("session-size-reminder", "", "the dev session's UserPromptSubmit hook: past 5 MB of transcript it asks the session to save progress and run /handover, again after 5 MB more. Never blocks."),
+    ("session-size-reminder", "", "the dev session's UserPromptSubmit hook: from 250,000 tokens of chat it asks the session to save progress and run /handover, again at every 25,000 more; from 300,000 it asks for /handover in that reply. Never blocks."),
+    ("compact-hold", "", "the dev session's PreCompact hook for an automatic compaction: exit 2 holds it while the dev chat is under 800,000 tokens, so the chat hands over first, and the next prompt is reminded again. Exit 0 above that, in every other session, and when the chat's size cannot be read."),
     ("trace", "<item|session|sums|slow|tokens> [words] [--day YYYY-MM-DD]", "the dev tools' trace, today's or a kept day's. item <title or id>: that item's spans in start order, with its streams and hooks. session <name|sid>: one session's. sums: count, minutes and fails by lane and step. slow [n]: the n longest spans, 10 by default. tokens: count, M tokens and $ by kind."),
     ("agent-span", "", "the dev chat's SubagentStop hook: one agent span in state/trace.log, with the agent's turns, tokens, cost and time, read from its transcript."),
     ("reply-check", "", "the dev chat's Stop hook: a pick (\"my pick is\") in the last reply needs \"because\" and \"downside\" in its paragraph or the next, else it exits 2 and says what is missing. Never loops: it nudges once."),
@@ -350,6 +352,7 @@ pub fn main(args: &[String]) -> i32 {
         "setup" => return Setup::main(&tools, &args[1..]),
         "live-after" => return crate::githooks::GitHooks::live_after(&tools, &args[1..]),
         "session-size-reminder" => return SizeReminder::main(&tools),
+        "compact-hold" => return SizeReminder::compact_hold(&tools),
         "reply-check" => return ReplyCheck::main(),
         "agent-span" => return agentspan::AgentSpan::main(),
         "usage" if args[1..] == ["--gate".to_string()] => {

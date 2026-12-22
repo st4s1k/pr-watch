@@ -45,3 +45,6 @@ goes to the front. A topic settled before its dig ran drops that dig. Why: on 20
 Then (2026-11-19, topics-1): the maintainer renamed the topic states. They are now open, digging, waiting, settled
 and closed. Settled is the old "decided". The fix is picked and the item queued or built. Closed is the old
 "settled". /settle ran on it. The devboard's Topics card, /topics and the hand-over say Closed. /settle keeps its name.
+Then (2026-12-22): the size is counted in tokens, from 250,000 and every 25,000 more, and an automatic compaction of
+the dev chat is held. Was: 5 MB of transcript, which came after the compaction. Why: the maintainer asked that the
+chat is never compacted before its hand-over.

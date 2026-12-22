@@ -17,16 +17,14 @@ impl World {
         World(dir)
     }
 
-    fn transcript(&self, names: &[&str], mb: usize) -> String {
+    fn transcript(&self, names: &[&str], tokens: u64) -> String {
         let mut text = String::new();
         for name in names {
             text += &json!({"type": "custom-title", "customTitle": name, "sessionId": "s1"})
                 .to_string();
             text += "\n";
         }
-        text += &json!({"type": "user", "message": {"role": "user", "content": "x".repeat(mb * 1_000_000)}}).to_string();
-        text += "\n";
-        text += &json!({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Shall I push it?"}]}}).to_string();
+        text += &json!({"type": "assistant", "isSidechain": false, "message": {"role": "assistant", "usage": {"cache_read_input_tokens": tokens}, "content": [{"type": "text", "text": "Shall I push it?"}]}}).to_string();
         let file = self.0.join(format!("{}.jsonl", names.join("-")));
         fs::write(&file, text + "\n").unwrap();
         file.to_string_lossy().into_owned()
@@ -104,9 +102,10 @@ fn the_name_is_the_hook_s_own_word_else_the_transcript_s_last_title() {
 fn the_size_reminder_speaks_only_in_the_dev_chat() {
     let w = World::new("size");
     let worker =
-        json!({"session_id": "s1", "transcript_path": w.transcript(&["temp-worker-1"], 6)});
+        json!({"session_id": "s1", "transcript_path": w.transcript(&["temp-worker-1"], 260_000)});
     assert_eq!(w.prw(&["run", "session-size-reminder"], &worker), "");
-    let dev = json!({"session_id": "s2", "transcript_path": w.transcript(&["pr-watch-dev"], 6)});
+    let dev =
+        json!({"session_id": "s2", "transcript_path": w.transcript(&["pr-watch-dev"], 260_000)});
     assert!(w
         .prw(&["run", "session-size-reminder"], &dev)
         .contains("/handover"));
@@ -118,7 +117,7 @@ fn the_size_reminder_speaks_only_in_the_dev_chat() {
     let kept = fs::read_to_string(w.0.join("dev/state/.session-size-reminded.json"))
         .expect("the World's own state file");
     let kept: Value = serde_json::from_str(&kept).unwrap();
-    assert!(kept["s2"].as_f64().is_some_and(|mb| mb >= 6.0), "{kept}");
+    assert_eq!(kept["s2"], 260_000);
 }
 
 #[test]

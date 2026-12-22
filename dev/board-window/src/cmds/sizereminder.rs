@@ -1,89 +1,46 @@
+use crate::cmds::chatsize::ChatSize;
 use crate::cmds::devhome::DevHome;
+use crate::devchat::DevChat;
 use crate::hookspan::HookSpan;
-use num_traits::ToPrimitive;
+use prw_core::cli::Cli;
+use prw_types::ConversationId;
 use serde_json::{json, Map, Value};
 use std::fs;
-use std::io::{BufRead, BufReader, Read};
-use std::path::Path;
+use std::io::Read;
+use std::path::{Path, PathBuf};
 
-const FIRST_MB: f64 = 5.0;
-const STEP_MB: f64 = 5.0;
+const FIRST: u64 = 250_000;
+const STEP: u64 = 25_000;
+const HAND_OVER_NOW: u64 = 300_000;
+const COMPACTS_NEAR: u64 = 367_000;
+const HOLD_UNDER: u64 = 800_000;
 
 pub struct SizeReminder;
 
 impl SizeReminder {
-    pub fn reminder(size_mb: f64, last: Option<f64>, topics: &str) -> Option<String> {
-        if size_mb < FIRST_MB || last.is_some_and(|l| size_mb < l + STEP_MB) {
+    fn mark(tokens: u64) -> Option<u64> {
+        Some(tokens.checked_sub(FIRST)? / STEP)
+    }
+
+    fn reminder(tokens: u64, last: Option<u64>, topics: &Path) -> Option<String> {
+        let mark = Self::mark(tokens)?;
+        if last.and_then(Self::mark).is_some_and(|told| mark <= told) {
             return None;
         }
-        Some(format!(
-            "This session's transcript is {size_mb:.0} MB without pictures (the limit is {FIRST_MB:.0} MB, then every {STEP_MB:.0} MB more): \
-    every reply rereads it. Before answering, save progress so nothing is lost: what is in flight and what \
-    waits for the maintainer into the open topic's file {topics}/<name>.md, \
-    and memory for anything settled. Then, at the first point where the open topic waits only on agents or \
-    on the maintainer, run /handover yourself (never ask the maintainer to type it) and say in one line where \
-    the notes are."
-        ))
-    }
-
-    fn image_data_bytes(value: &Value) -> u64 {
-        match value {
-            Value::Object(map) => {
-                if map.get("type").and_then(Value::as_str) == Some("image") {
-                    let source = map.get("source").and_then(Value::as_object);
-                    let is_base64 = source.and_then(|s| s.get("type")).and_then(Value::as_str)
-                        == Some("base64");
-                    if is_base64 {
-                        return source
-                            .and_then(|s| s.get("data"))
-                            .and_then(Value::as_str)
-                            .map_or(0, |d| d.len() as u64);
-                    }
-                }
-                map.values().map(Self::image_data_bytes).sum()
-            }
-            Value::Array(items) => items.iter().map(Self::image_data_bytes).sum(),
-            _ => 0,
-        }
-    }
-
-    fn text_mb(path: &Path) -> f64 {
-        let file_bytes = fs::metadata(path).map_or(0, |m| m.len());
-        let file_mb = file_bytes.to_f64().unwrap_or_default() / 1e6;
-        if file_mb < FIRST_MB {
-            return file_mb;
-        }
-        let Ok(file) = fs::File::open(path) else {
-            return file_mb;
+        let hand_over = if tokens < HAND_OVER_NOW {
+            "at the first point where the open topic waits only on agents or on the maintainer, run /handover yourself"
+        } else {
+            "run /handover yourself in this reply"
         };
-        let mut reader = BufReader::new(file);
-        let mut line = Vec::new();
-        let mut image_bytes = 0u64;
-        loop {
-            line.clear();
-            match reader.read_until(b'\n', &mut line) {
-                Ok(0) | Err(_) => break,
-                Ok(_) => {
-                    if let Ok(text) = std::str::from_utf8(&line) {
-                        if text.contains("\"image\"") {
-                            if let Ok(val) = serde_json::from_str::<Value>(text) {
-                                image_bytes =
-                                    image_bytes.saturating_add(Self::image_data_bytes(&val));
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        file_bytes
-            .saturating_sub(image_bytes)
-            .to_f64()
-            .unwrap_or_default()
-            / 1e6
-    }
-
-    fn output(note: &str, agy: bool) -> String {
-        crate::devchat::DevChat::context_output(agy, "UserPromptSubmit", note).to_string()
+        Some(format!(
+            "This chat holds {} thousand tokens, and every reply rereads them. Claude Code compacts a chat by itself near \
+    {} thousand: a summary then replaces it. Before answering, save progress so nothing is lost: what is in flight and \
+    what waits for the maintainer into the open topic's file {}/<name>.md, and memory for anything settled. Then \
+    {hand_over} (never ask the maintainer to type it), and say in one line where the notes are.",
+            tokens / 1000,
+            COMPACTS_NEAR / 1000,
+            topics.display()
+        ))
     }
 
     fn payload() -> Option<Value> {
@@ -92,36 +49,69 @@ impl SizeReminder {
         serde_json::from_str(&text).ok()
     }
 
-    fn remind(tools: &Path, hook: &Value) -> Option<String> {
-        if !crate::devchat::DevChat::is(hook) {
+    fn tokens(hook: &Value) -> Option<u64> {
+        if !DevChat::is(hook) {
             return None;
         }
-        let path = crate::devchat::DevChat::transcript_path(hook).unwrap_or_default();
-        let session_id = crate::devchat::DevChat::session_id(hook);
-        let session = session_id
+        let path = DevChat::transcript_path(hook)?;
+        ChatSize::tokens(Cli::of_payload(hook), Path::new(&path))
+    }
+
+    fn session(hook: &Value) -> String {
+        DevChat::session_id(hook)
             .as_ref()
-            .map_or("", prw_types::ConversationId::as_str);
-        let size_mb = if path.is_empty() {
-            0.0
-        } else {
-            Self::text_mb(Path::new(&path))
-        };
-        if size_mb < FIRST_MB {
+            .map_or("", ConversationId::as_str)
+            .to_string()
+    }
+
+    fn kept_file(tools: &Path) -> PathBuf {
+        DevHome::of(tools).join("state/.session-size-reminded.json")
+    }
+
+    fn kept(tools: &Path) -> Map<String, Value> {
+        fs::read_to_string(Self::kept_file(tools))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    fn keep(tools: &Path, kept: Map<String, Value>) -> Option<()> {
+        fs::write(Self::kept_file(tools), Value::Object(kept).to_string()).ok()
+    }
+
+    fn forget(tools: &Path, session: &str) {
+        let mut kept = Self::kept(tools);
+        if kept.remove(session).is_some() {
+            let _ = Self::keep(tools, kept);
+        }
+    }
+
+    fn remind(tools: &Path, hook: &Value) -> Option<String> {
+        let tokens = Self::tokens(hook)?;
+        let session = Self::session(hook);
+        let mut last = Self::kept(tools).get(&session).and_then(Value::as_u64);
+        if last.is_some_and(|told| tokens < told) {
+            Self::forget(tools, &session);
+            last = None;
+        }
+        let note = Self::reminder(tokens, last, &DevHome::of(tools).join("topics"))?;
+        let mut kept = Self::kept(tools);
+        kept.insert(session, json!(tokens));
+        Self::keep(tools, kept)?;
+        let agy = DevChat::is_agy(hook);
+        Some(DevChat::context_output(agy, "UserPromptSubmit", &note).to_string())
+    }
+
+    fn hold(tools: &Path, hook: &Value) -> Option<String> {
+        if hook["trigger"] != "auto" {
             return None;
         }
-        let file = DevHome::of(tools).join("state/.session-size-reminded.json");
-        let mut state: Map<String, Value> = fs::read_to_string(&file)
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default();
-        let note = Self::reminder(
-            size_mb,
-            state.get(session).and_then(Value::as_f64),
-            &DevHome::of(tools).join("topics").to_string_lossy(),
-        )?;
-        state.insert(session.to_string(), json!(size_mb));
-        fs::write(&file, Value::Object(state).to_string()).ok()?;
-        Some(Self::output(&note, crate::devchat::DevChat::is_agy(hook)))
+        let tokens = Self::tokens(hook).filter(|tokens| *tokens < HOLD_UNDER)?;
+        Self::forget(tools, &Self::session(hook));
+        Some(format!(
+            "Compaction held: this chat holds {} thousand tokens and must hand over first. Save the open topic and run /handover.",
+            tokens / 1000
+        ))
     }
 
     pub fn main(tools: &Path) -> i32 {
@@ -133,5 +123,17 @@ impl SizeReminder {
             println!("{said}");
         }
         0
+    }
+
+    pub fn compact_hold(tools: &Path) -> i32 {
+        let hook = Self::payload();
+        let span = HookSpan::open("compact-hold", hook.as_ref());
+        let held = hook.and_then(|hook| Self::hold(tools, &hook));
+        span.verdict(if held.is_some() { "hold" } else { "pass" });
+        let Some(held) = held else {
+            return 0;
+        };
+        eprintln!("{held}");
+        2
     }
 }

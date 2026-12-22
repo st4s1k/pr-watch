@@ -108,6 +108,29 @@ impl SessionHooks {
         hooks.insert(event.into(), Value::Array(entries));
     }
 
+    fn put_chat_size(hooks: &mut Hooks, beside: &str) {
+        Self::put(
+            hooks,
+            "UserPromptSubmit",
+            None,
+            &[
+                "hooks/session-size-reminder.py",
+                "run-queue.sh session-size-reminder",
+                "prw-dev run session-size-reminder",
+            ],
+            &format!("{beside}/prw-dev run session-size-reminder"),
+            10,
+        );
+        Self::put(
+            hooks,
+            "PreCompact",
+            Some("auto"),
+            &["prw-dev run compact-hold"],
+            &format!("{beside}/prw-dev run compact-hold"),
+            10,
+        );
+    }
+
     pub fn merge(settings: &mut Value, tools: &str) {
         if !settings.is_object() {
             *settings = json!({});
@@ -138,18 +161,7 @@ impl SessionHooks {
             &format!("{beside}/dev-guard"),
             10,
         );
-        Self::put(
-            hooks,
-            "UserPromptSubmit",
-            None,
-            &[
-                "hooks/session-size-reminder.py",
-                "run-queue.sh session-size-reminder",
-                "prw-dev run session-size-reminder",
-            ],
-            &format!("{beside}/prw-dev run session-size-reminder"),
-            10,
-        );
+        Self::put_chat_size(hooks, &beside);
         Self::put(
             hooks,
             "UserPromptSubmit",
@@ -351,7 +363,7 @@ impl SessionHooks {
             &file,
             Self::merge,
             "there",
-            "written: the usage gate, the dev guard, the session size reminder, the chat's room, the open topics at a new chat and after /clear, the settle mod, the runner's commands allowed",
+            "written: the usage gate, the dev guard, the session size reminder, the compaction hold, the chat's room, the open topics at a new chat and after /clear, the settle mod, the runner's commands allowed",
         );
         let agy_file = s.repo.join(".agents/hooks.json");
         super::exclude::Exclude::add(&s.repo, "/.agents/hooks.json");

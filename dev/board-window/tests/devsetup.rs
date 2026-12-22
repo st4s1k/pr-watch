@@ -67,6 +67,7 @@ fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
                 {"hooks": [{"type": "command", "command": format!("{old}/board-window/target/release/dev-open-question"), "timeout": 10}]},
                 {"hooks": [{"type": "command", "command": format!("{old}/board-window/target/release/dev-settle-due"), "timeout": 10}]},
             ],
+            "PreCompact": [{"matcher": "manual", "hooks": [{"type": "command", "command": "echo mine"}]}],
             "SessionStart": [{"matcher": "clear", "hooks": [{"type": "command", "command": format!("{old}/run-queue.sh resume-after-clear"), "timeout": 10}]}],
         },
         "permissions": {"allow": ["Bash(git status:*)"]},
@@ -123,6 +124,13 @@ fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
         json!([
             {"hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/prw-dev run target-sweep drop --hook"), "timeout": 60}]},
             stop("prw-dev run agent-span")
+        ])
+    );
+    assert_eq!(
+        settings["hooks"]["PreCompact"],
+        json!([
+            {"matcher": "manual", "hooks": [{"type": "command", "command": "echo mine"}]},
+            {"matcher": "auto", "hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/prw-dev run compact-hold"), "timeout": 10}]}
         ])
     );
     assert_eq!(

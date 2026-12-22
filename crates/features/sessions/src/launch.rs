@@ -116,7 +116,7 @@ impl<'a> Launcher<'a> {
         .resume_with(id, input)
     }
 
-    pub(crate) fn state_dir(&self) -> &'a StateDir {
+    pub fn state_dir(&self) -> &'a StateDir {
         self.state_dir
     }
 

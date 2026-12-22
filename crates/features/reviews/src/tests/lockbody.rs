@@ -116,7 +116,7 @@ fn a_stop_that_is_never_tried_again_has_one_text() {
             Some(reset),
             format!(
                 "AI usage limit. It goes on after {}.",
-                LockBody::utc_time(reset)
+                clock::utc_time(reset)
             ),
         ),
         (
@@ -302,7 +302,7 @@ fn every_heading_a_lock_is_written_with_keeps_its_words_and_reads_back_as_a_lock
         head: "",
         ..ended_at(&[])
     };
-    let at = LockBody::utc_time(MOMENT);
+    let at = clock::utc_time(MOMENT);
     let plan = Plan::default();
     let written = [
         (
@@ -337,21 +337,6 @@ fn every_heading_a_lock_is_written_with_keeps_its_words_and_reads_back_as_a_lock
             "not read as a lock:\n{body}"
         );
     }
-}
-
-#[test]
-fn its_times_say_utc_first_and_the_zone_after() {
-    assert_eq!(LockBody::zoned(MOMENT, 3 * 3600), "04:00 UTC (07:00 GMT+3)");
-    assert_eq!(
-        LockBody::zoned(MOMENT, -(5 * 3600 + 1800)),
-        "04:00 UTC (22:30 GMT-5:30)",
-        "a half hour zone, across midnight"
-    );
-    assert_eq!(
-        LockBody::zoned(MOMENT, 0),
-        "04:00 UTC",
-        "UTC alone when the zone is UTC"
-    );
 }
 
 fn all(state: &'static str) -> Vec<(&'static str, Option<&'static str>)> {

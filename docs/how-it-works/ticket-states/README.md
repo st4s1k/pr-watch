@@ -25,7 +25,7 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 | Ticket's session | Starting | app | 10 min |
 | Ticket's session | Working | the session | waits: it works as long as its task takes |
 | Ticket's session | Waits for approval | you · reminds after 4 h | none |
-| Ticket's session | Idle | app | 30 min |
+| Ticket's session | Idle | app | 30 min; at the AI plan's limit, 30 min after its reset |
 | Ticket's session | Ended | nobody | none |
 | Ticket's step | Reading | plan session | 1 h |
 | Ticket's step | Planning | plan session | 1 h |

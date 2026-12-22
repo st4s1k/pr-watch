@@ -1,7 +1,6 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
-use prw_core::cli::limithit::LimitSource;
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::logwho::LogWho;
 use prw_core::cli::pick::Pick;
@@ -27,7 +26,6 @@ use crate::Error;
 
 const TURNS: usize = 6;
 const TURN_CHARS: usize = 600;
-const TAIL: u64 = 64 * 1024;
 
 #[derive(Debug, PartialEq, Eq)]
 #[must_use]
@@ -492,17 +490,6 @@ impl Handover {
                 why: why.to_string(),
             },
         }
-    }
-
-    pub fn log_hit_limit(record: &Record) -> Option<String> {
-        let conv = record.conversation.as_ref()?;
-        let log = SessionLog::of(record.cli, Path::new(&record.folder), conv)?;
-        let entries = log.tail_entries(TAIL)?;
-        record
-            .cli
-            .provider()
-            .limit_hit(&LimitSource::Log(&entries))
-            .map(|hit| hit.text)
     }
 }
 

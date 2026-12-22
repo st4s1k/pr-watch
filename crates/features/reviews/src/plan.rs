@@ -1,27 +1,25 @@
 use std::path::Path;
 
-use prw_core::cli::limithit::LimitSource;
+use prw_core::cli::limithit::{LimitHit, LimitSource};
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::Cli;
 use prw_core::log;
 use prw_core::table::Who;
-use prw_errors::Report;
 use prw_pr::engine::Ctx;
 use prw_sessions::handover::{Continued, Handover};
 use prw_sessions::launch::Launcher;
 use prw_sessions::planhold::PlanHold;
+use prw_sessions::planstop::PlanStop;
 use prw_sessions::record::Record;
-use prw_store::fable::{self, Fable};
 use prw_store::pass::PassEvent;
 use prw_store::store::Db;
 use prw_store::{door, keep};
-use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 
 use crate::holds::Hold;
 use crate::hung::Hung;
-use crate::lockbody::{LockBody, StopCause};
+use crate::lockbody::StopCause;
 use crate::pass;
 use crate::pass::ReviewPass;
 use crate::queue::Entry;
@@ -30,22 +28,10 @@ use crate::session::SessionWords;
 use crate::short;
 
 const STOPPED: &str = "plan-stopped";
-const SOURCE: &str = "plan-limit";
-
-const TAIL: u64 = 64 * 1024;
-const NO_TIME: i64 = 3600;
-const LONGEST: i64 = 8 * clock::DAY;
-const MONTHS: [&str; 12] = [
-    "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
-];
 
 pub struct PlanLimit;
 
 impl PlanLimit {
-    fn source(cli: Cli) -> String {
-        cli.provider().info().log_source(SOURCE)
-    }
-
     pub fn until(conn: &Db, cli: Cli, now: i64) -> Result<Option<i64>, Failure> {
         PlanHold::until(conn, cli, now)
     }
@@ -64,111 +50,24 @@ impl PlanLimit {
 
     #[cfg(test)]
     pub(crate) fn says(text: &str) -> bool {
-        prw_core::cli::limithit::LimitHit::says(text)
+        LimitHit::says(text)
     }
 
     #[cfg(test)]
     pub(crate) fn starts(line: &str) -> bool {
-        prw_core::cli::limithit::LimitHit::starts(line)
+        LimitHit::starts(line)
     }
 
     #[cfg(test)]
     pub fn on_screen(lines: &[String]) -> Option<String> {
-        prw_core::cli::limithit::LimitHit::on_screen(lines)
+        LimitHit::on_screen(lines)
     }
 
-    pub fn on_screen_for(cli: Cli, lines: &[String]) -> Option<String> {
-        cli.provider()
-            .limit_hit(&LimitSource::Screen(lines))
-            .map(|hit| hit.text)
+    pub fn on_screen_for(cli: Cli, lines: &[String]) -> Option<LimitHit> {
+        cli.provider().limit_hit(&LimitSource::Screen(lines))
     }
 
-    pub fn in_log_for(cli: Cli, path: &Path) -> Option<(String, Option<i64>)> {
-        let entries = SessionLog::at(cli, path).tail_entries(TAIL)?;
-        cli.provider()
-            .limit_hit(&LimitSource::Log(&entries))
-            .map(|hit| (hit.text, hit.at))
-    }
-
-    pub fn reset_at(said: &str, since: i64) -> i64 {
-        Self::named(said, since)
-            .filter(|at| *at > since && *at <= since + LONGEST)
-            .unwrap_or(since + NO_TIME)
-    }
-
-    fn named(said: &str, since: i64) -> Option<i64> {
-        if let Some((_, rest)) = said.split_once('|') {
-            let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
-            if digits.len() == 10 {
-                return digits.parse().ok();
-            }
-        }
-        let lower = said.to_lowercase();
-        let (_, after) = lower.split_once("reset")?;
-        let tokens: Vec<&str> = after
-            .trim_start_matches('s')
-            .split(|c: char| c.is_whitespace() || c == ',')
-            .filter(|token| !token.is_empty())
-            .collect();
-        let mut at = usize::from(tokens.first() == Some(&"at"));
-        let date = tokens.get(at).and_then(|token| {
-            let month = MONTHS
-                .iter()
-                .position(|name| token.trim_end_matches('.').starts_with(name))?;
-            let day: i64 = tokens.get(at + 1)?.trim_end_matches('.').parse().ok()?;
-            Some((i64::try_from(month).unwrap_or(i64::MAX) + 1, day))
-        });
-        if date.is_some() {
-            at += 2;
-            at += usize::from(tokens.get(at) == Some(&"at"));
-        }
-        let clock_time = tokens.get(at)?;
-        let (digits, half) = clock_time
-            .strip_suffix("am")
-            .map(|digits| (digits, 0))
-            .or_else(|| clock_time.strip_suffix("pm").map(|digits| (digits, 12)))?;
-        let (hour, minute) = match digits.split_once(':') {
-            Some((hour, minute)) => (hour.parse::<i64>().ok()?, minute.parse::<i64>().ok()?),
-            None => (digits.parse::<i64>().ok()?, 0),
-        };
-        if !(1..=12).contains(&hour) || minute > 59 {
-            return None;
-        }
-        let (hour, offset) = (hour % 12 + half, clock::local_offset(since));
-        let here = since + offset;
-        let today = here.div_euclid(clock::DAY);
-        let from_midnight = hour * 3600 + minute * 60;
-        let wall = match date {
-            None => {
-                let wall = today * clock::DAY + from_midnight;
-                if wall <= here {
-                    wall + clock::DAY
-                } else {
-                    wall
-                }
-            }
-            Some((month, day)) => {
-                let (year, _, _) = clock::ymd(today);
-                let on = |year: i32| -> Option<i64> {
-                    let midnight = clock::parse(&format!("{year:04}-{month:02}-{day:02}"))?;
-                    Some(midnight + from_midnight)
-                };
-                let wall = on(year)?;
-                if wall < here - clock::DAY {
-                    on(year + 1)?
-                } else {
-                    wall
-                }
-            }
-        };
-        Some(wall - offset)
-    }
-
-    fn met(
-        ctx: &Ctx,
-        screen: &Screen,
-        key: &str,
-    ) -> Result<Option<(Record, String, Option<i64>)>, Failure> {
+    fn met(ctx: &Ctx, screen: &Screen, key: &str) -> Result<Option<(Record, LimitHit)>, Failure> {
         let Some(session) = ReviewPass::of(key)
             .session(ctx)?
             .and_then(|id| id.parse().ok())
@@ -182,11 +81,10 @@ impl PlanLimit {
             .as_ref()
             .and_then(|id| SessionLog::of(session.cli, Path::new(&session.folder), id))
         {
-            return Ok(Self::in_log_for(session.cli, log.path())
-                .map(|(said, written)| (session, said, written)));
+            return Ok(LimitHit::last_in(&log).map(|hit| (session, hit)));
         }
         let lines = screen.lines(session.id.as_str());
-        Ok(Self::on_screen_for(session.cli, &lines).map(|said| (session, said, None)))
+        Ok(Self::on_screen_for(session.cli, &lines).map(|hit| (session, hit)))
     }
 
     pub fn run(
@@ -197,20 +95,14 @@ impl PlanLimit {
         launcher: &Launcher,
     ) -> Result<(), Failure> {
         for cli in Cli::ALL {
-            if PlanHold::clear_expired(ctx.conn, cli, ctx.now)? {
-                prw_errors::Record::recovered(state_dir, &Self::source(cli));
-            }
+            PlanHold::lift_expired(ctx.conn, state_dir, cli, ctx.now)?;
         }
         for key in ReviewPass::free_in(ctx, "running")? {
-            let Some((session, said, written)) = Self::met(ctx, screen, &key)? else {
+            let Some((session, hit)) = Self::met(ctx, screen, &key)? else {
                 continue;
             };
-            let reset = Self::reset_at(&said, written.unwrap_or(ctx.now));
-            if session.cli.claude_model_rules() && fable::is_fable(&said) {
-                Fable::mark(ctx.conn, reset)?;
-            } else {
-                Self::hold(ctx, state_dir, session.cli, &said, reset)?;
-            }
+            let stop = PlanStop::by(session.cli, hit, ctx.now);
+            PlanHold::hold(ctx.conn, state_dir, &stop, ctx.now)?;
             match Handover::continue_on_other(launcher, ctx.conn, &session, ctx.now) {
                 Continued::As(next_id) => {
                     ReviewPass::of(&key).set_session(ctx, next_id.as_str())?;
@@ -228,40 +120,15 @@ impl PlanLimit {
                 }
                 Continued::CouldNot { other, why } => {
                     log::action(&format!(
-                        "{key}: {} hit its limit ({said}), could not go on with {}: {why}",
+                        "{key}: {} hit its limit ({}), could not go on with {}: {why}",
                         session.cli.name(),
+                        stop.said,
                         other.name()
                     ));
                 }
                 Continued::NotPossible => {}
             }
-            Self::stop(ctx, hung, &key, reset)?;
-        }
-        Ok(())
-    }
-
-    fn hold(
-        ctx: &mut Ctx,
-        state_dir: &StateDir,
-        cli: Cli,
-        said: &str,
-        reset: i64,
-    ) -> Result<(), Failure> {
-        let kept = PlanHold::get(ctx.conn, cli)?;
-        if reset > ctx.now && kept.as_deref() != Some(reset.to_string().as_str()) {
-            PlanHold::set(ctx.conn, cli, reset)?;
-            let source = Self::source(cli);
-            let mut error = Report::new(
-                &source,
-                "warning",
-                &format!("{}'s plan limit is reached", cli.name()),
-            );
-            error.detail = Some(said.into());
-            error.fix_hint = Some(format!(
-                "Reviews go on by themselves after {}.",
-                LockBody::utc_time(reset)
-            ));
-            error.send(state_dir);
+            Self::stop(ctx, hung, &key, stop.reset.at())?;
         }
         Ok(())
     }

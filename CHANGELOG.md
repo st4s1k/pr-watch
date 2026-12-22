@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket or fix session that meets the AI plan's limit waits for the reset and goes on by itself
+
+- **Fixed** A session that plans, builds or fixes your work can meet your AI plan's limit. PR Watch now leaves it alone until the reset the limit names, then tells it to go on. Before, it got messages it could not answer and was closed as idle after 30 minutes. A limit that names no reset, such as a spend limit, is tried again twice, an hour apart. When a ticket's session meets the limit, new sessions wait too, and **Errors** shows it.
+
 ### Usage's controls stand in order at any width
 
 - **Changed** The list of the week chart's lines has its own row under the chart's buttons. It now names the week's line that PR Watch follows, and no longer names your sessions, which that chart does not draw.

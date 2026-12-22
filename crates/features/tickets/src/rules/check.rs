@@ -1,7 +1,10 @@
 use std::sync::Arc;
 
+use prw_core::cli::reset::Reset;
 use prw_core::jira::Fail;
 use prw_pr::check::JiraStep;
+use prw_sessions::handover::Continued;
+use prw_sessions::planstop::PlanStop;
 use prw_types::clock;
 use serde_json::Value;
 
@@ -86,25 +89,31 @@ impl FetchApply {
     }
 }
 
-pub struct HandoverNotice<'a> {
+pub struct LimitNotice<'a> {
     pub key: &'a str,
-    pub cli_name: &'a str,
-    pub said: &'a str,
-    pub next_id: Option<&'a str>,
-    pub now: i64,
+    pub stop: &'a PlanStop,
+    pub continued: &'a Continued,
 }
 
-impl HandoverNotice<'_> {
-    pub fn decide(&self) -> Option<(i64, String)> {
-        self.next_id.map(|next_id| {
-            (
-                self.now + 3600,
-                format!(
-                    "{}: {} hit its limit ({}), continued as {next_id}",
-                    self.key, self.cli_name, self.said
-                ),
-            )
-        })
+impl LimitNotice<'_> {
+    pub fn line(&self) -> Option<String> {
+        let hit = format!("{}: {} hit its limit", self.key, self.stop.cli.name());
+        let said = &self.stop.said;
+        match (self.continued, self.stop.reset) {
+            (Continued::As(next_id), _) => Some(format!("{hit} ({said}), continued as {next_id}")),
+            (Continued::CouldNot { other, why }, _) => Some(format!(
+                "{hit} ({said}), could not go on with {}: {why}",
+                other.name()
+            )),
+            (Continued::NotPossible, _) if self.stop.is_fable_only() => None,
+            (Continued::NotPossible, Reset::Named(at)) => {
+                Some(format!("{hit}, goes on after {}", clock::utc_time(at)))
+            }
+            (Continued::NotPossible, Reset::Guessed(at)) => Some(format!(
+                "{hit} ({said}), PR Watch tries again after {}",
+                clock::utc_time(at)
+            )),
+        }
     }
 }
 

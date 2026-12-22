@@ -1224,7 +1224,7 @@ fn one_unread_note_of_a_session_is_enough_to_send_no_nudge() {
         note_unread(&mut w, note, "fix-1");
         let (act, lines) = prw_core::log::captured(|| {
             let sign = Some(Sign::Silent);
-            Pulse::decide(&w.conn, &session, sign, None, T0 + 30 * MINUTE)
+            Pulse::decide(&w.conn, &session, sign, None, None, T0 + 30 * MINUTE)
         });
         assert_eq!(act, None, "{note}");
         assert_eq!(lines.len(), 1, "{note}: {lines:?}");
@@ -1417,4 +1417,296 @@ fn a_look_that_could_not_read_a_session_keeps_the_place_of_its_log() {
     put_kind(&mut w, "fix-1", "fix");
     ticked(&mut w, &last, T0 + 4 * MINUTE);
     assert_eq!(listed(), before, "after a row that could not be read");
+}
+
+const SIX_PM: i64 = 1_762_020_000 - 1_762_020_000 % clock::DAY + 18 * 3600;
+const NINE_PM: i64 = SIX_PM + 3 * 3600;
+const LIMIT_SAID: &str = "You've hit your session limit · resets 9pm (UTC)";
+
+fn build_step(w: &mut World, ticket: &str) {
+    w.conn
+        .write(|tx| {
+            tx.exec(
+                "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES ('step', ?1, 'build', 1, ?2, 'you', 'x')",
+                prw_store::store::params![ticket, SIX_PM],
+            )
+        })
+        .unwrap();
+}
+
+fn answered(w: &World, folder: &str, id: &str, said: &str, at: i64) {
+    let answer = claude_answer(said, at);
+    let log = log_at(&home_of_claude(w), &slug(std::path::Path::new(folder)), id);
+    std::fs::write(log, format!("{answer}\n")).unwrap();
+}
+
+fn limited(w: &mut World, id: &str, kind: Kind) -> Record {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let work = w.dir.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    let folder = work.to_string_lossy().into_owned();
+    if kind == Kind::Fix {
+        on_in(w, (id, kind), ("acme-orders#171", ""), &folder);
+    } else {
+        build_step(w, "PRJ-7");
+        on_in(w, (id, kind), ("", "PRJ-7"), &folder);
+    }
+    answered(w, &folder, id, LIMIT_SAID, SIX_PM);
+    stopped(w, id, SIX_PM)
+}
+
+fn limited_agy(w: &mut World, id: &str) -> Record {
+    limited(w, id, Kind::Build);
+    w.conn
+        .write(|tx| tx.exec("UPDATE sessions SET cli = 'agy'", []))
+        .unwrap();
+    let logs = w
+        .dir
+        .join("home/.gemini/antigravity-cli/brain")
+        .join(format!("claude-{id}"))
+        .join(".system_generated/logs");
+    std::fs::create_dir_all(&logs).unwrap();
+    std::fs::write(logs.join("transcript_full.jsonl"), "").unwrap();
+    Record::get(&w.conn, &sid(id)).unwrap().unwrap()
+}
+
+fn claude_answer(said: &str, at: i64) -> serde_json::Value {
+    serde_json::json!({
+        "type": "assistant",
+        "timestamp": clock::stamp(at),
+        "isApiErrorMessage": true,
+        "message": {"role": "assistant", "content": [{"type": "text", "text": said}]},
+    })
+}
+
+fn agy_answer(said: &str, at: i64) -> serde_json::Value {
+    serde_json::json!({
+        "step_index": 1,
+        "source": "MODEL",
+        "type": "PLANNER_RESPONSE",
+        "status": "ERROR",
+        "error": said,
+        "created_at": clock::stamp(at),
+        "content": "",
+    })
+}
+
+fn hits_again(w: &mut World, session: &Record, answer: &serde_json::Value, at: i64) -> Record {
+    use std::io::Write as _;
+
+    let path = LogPlace::of(&[session], at).path(session).unwrap();
+    let mut log = std::fs::OpenOptions::new().append(true).open(path).unwrap();
+    writeln!(log, "{answer}").unwrap();
+    stopped(w, session.id.as_str(), at)
+}
+
+fn sent_twice_before(w: &World, session: &Record) {
+    let sent = format!(
+        "{}:{}:{}",
+        session.began,
+        crate::keepgoing::LIMIT,
+        SIX_PM - 5 * MINUTE
+    );
+    keep::Keep::on(&w.conn)
+        .note_put(NUDGES, session.id.as_str(), &sent)
+        .unwrap();
+    let looked = Told {
+        sign: Sign::IdleOpen,
+        at: SIX_PM - 5 * MINUTE,
+        step: Step::Looked,
+    };
+    Pulse::put_told_on(&w.conn, session, looked);
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Heard {
+    messages: usize,
+    looks: usize,
+}
+
+impl Heard {
+    fn add(&mut self, other: &Heard) {
+        self.messages += other.messages;
+        self.looks += other.looks;
+    }
+}
+
+fn each_minute(w: &mut World, from: i64, until: i64) -> Heard {
+    let mut heard = Heard::default();
+    for now in (from..until).step_by(60) {
+        for act in look_at(w, now) {
+            if let Act::Nudge(session, sign, _) = &act {
+                heard.messages += 1;
+                Pulse::keep_nudge(&mut w.conn, session, *sign, now);
+            } else if let Act::Look(session, sign) = &act {
+                heard.looks += 1;
+                let looked = Told {
+                    sign: *sign,
+                    at: now,
+                    step: Step::Looked,
+                };
+                Pulse::put_told_on(&w.conn, session, looked);
+            } else {
+                assert!(Pulse::is_db_only(&act), "{act:?}");
+                Pulse::apply_db(&mut w.conn, act);
+            }
+        }
+    }
+    heard
+}
+
+fn waits_for_the_reset_then_goes_on(name: &str, id: &str, kind: Kind, sent_before: bool) {
+    let mut w = world(name);
+    let session = limited(&mut w, id, kind);
+    if sent_before {
+        sent_twice_before(&w, &session);
+    }
+    let waiting = each_minute(&mut w, SIX_PM, NINE_PM);
+    assert_eq!(waiting, Heard::default(), "18:00 to 21:00");
+    for at in [SIX_PM + 3600, NINE_PM + 5 * MINUTE] {
+        assert!(Pulse::holds(&w.conn, &session, at), "alive at {at}");
+    }
+    let acts = look_at(&mut w, NINE_PM + 5 * MINUTE);
+    assert_eq!(sent_signs(&acts), [Sign::IdleOpen], "{acts:?}");
+    let woken = each_minute(&mut w, NINE_PM + 5 * MINUTE, NINE_PM + 9 * MINUTE);
+    assert_eq!(
+        woken,
+        Heard {
+            messages: 1,
+            looks: 0
+        },
+        "one message wakes it"
+    );
+}
+
+#[test]
+fn a_build_session_at_the_plans_limit_is_left_alone_until_the_reset_and_told_once_after() {
+    waits_for_the_reset_then_goes_on("limitbuild", "PRJ-7-build", Kind::Build, false);
+}
+
+#[test]
+fn two_messages_before_the_limit_do_not_keep_back_the_one_after_its_reset() {
+    waits_for_the_reset_then_goes_on("limitsent", "PRJ-7-build", Kind::Build, true);
+}
+
+#[test]
+fn a_fix_session_at_the_plans_limit_waits_for_the_reset_too() {
+    waits_for_the_reset_then_goes_on("limitfix", "fix-1", Kind::Fix, true);
+}
+
+#[test]
+fn an_app_that_was_off_during_the_limit_still_sends_the_message_after_the_reset() {
+    let mut w = world("limitoff");
+    let session = limited(&mut w, "PRJ-7-build", Kind::Build);
+    sent_twice_before(&w, &session);
+    let acts = look_at(&mut w, NINE_PM + 5 * MINUTE);
+    assert_eq!(sent_signs(&acts), [Sign::IdleOpen], "{acts:?}");
+}
+
+#[test]
+fn a_refused_call_or_a_question_before_the_limit_sends_nothing_until_the_reset() {
+    let mut w = world("limitquestion");
+    let session = limited(&mut w, "PRJ-7-build", Kind::Build);
+    let asks = Change {
+        state: Some(Session::Idle),
+        event: "stop",
+        now: Some("Shall I go on?"),
+        ..Change::default()
+    };
+    Record::change(&mut w.conn, &session.id, &asks, SIX_PM).unwrap();
+    let waiting = each_minute(&mut w, SIX_PM, NINE_PM);
+    assert_eq!(waiting, Heard::default());
+}
+
+#[test]
+fn a_session_silent_for_30_minutes_after_the_reset_is_let_go() {
+    let mut w = world("limitover");
+    let session = limited(&mut w, "PRJ-7-build", Kind::Build);
+    each_minute(&mut w, SIX_PM, NINE_PM + 30 * MINUTE);
+    assert!(Pulse::holds(&w.conn, &session, NINE_PM + 30 * MINUTE - 1));
+    assert!(!Pulse::holds(&w.conn, &session, NINE_PM + 31 * MINUTE));
+}
+
+#[test]
+fn a_review_at_the_plans_limit_is_not_held_for_its_reset() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let mut w = world("limitreview");
+    pass(&mut w, "review-1", Some(2), false);
+    let session = working(&mut w, "review-1", Kind::Review);
+    let work = w.dir.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    let folder = work.to_string_lossy().into_owned();
+    answered(&w, &folder, "review-1", LIMIT_SAID, SIX_PM);
+    let session = Record {
+        folder,
+        state: "idle".into(),
+        event_at: SIX_PM,
+        ..session
+    };
+    assert!(!Pulse::holds(&w.conn, &session, SIX_PM + 3600));
+}
+
+#[test]
+fn a_background_run_from_before_the_limit_does_not_keep_back_the_message_after_the_reset() {
+    let mut w = world("limitbackground");
+    let session = limited(&mut w, "PRJ-7-build", Kind::Build);
+    let log = LogPlace::of(&[&session], SIX_PM).path(&session).unwrap();
+    let run = std::fs::read_to_string(background_turn(&w, SIX_PM - MINUTE)).unwrap();
+    let limit = std::fs::read_to_string(&log).unwrap();
+    std::fs::write(&log, format!("{run}{limit}")).unwrap();
+    assert!(Pulse::holds(&w.conn, &session, SIX_PM + 3600));
+    let acts = look_at(&mut w, NINE_PM + 5 * MINUTE);
+    assert_eq!(sent_signs(&acts), [Sign::IdleOpen], "{acts:?}");
+}
+
+fn hits_the_same_limit_after_each_message(
+    w: &mut World,
+    mut session: Record,
+    answer: impl Fn(i64) -> serde_json::Value,
+) {
+    session = hits_again(w, &session, &answer(SIX_PM), SIX_PM);
+    let mut heard = Heard::default();
+    let gone = (SIX_PM..SIX_PM + 12 * 3600).step_by(60).find(|now| {
+        let minute = each_minute(w, *now, now + 60);
+        if minute.messages > 0 {
+            session = hits_again(w, &session, &answer(*now), *now);
+        }
+        heard.add(&minute);
+        !Pulse::holds(&w.conn, &session, *now)
+    });
+    assert_eq!(
+        heard,
+        Heard {
+            messages: 2,
+            looks: 1
+        }
+    );
+    let last_guess = SIX_PM + 3 * 3600;
+    assert_eq!(gone, Some(last_guess + 30 * MINUTE), "let go in the end");
+}
+
+#[test]
+fn a_spend_limit_that_names_no_reset_gets_two_messages_and_one_look_and_is_let_go() {
+    let mut w = world("limitspend");
+    let session = limited(&mut w, "PRJ-7-build", Kind::Build);
+    let said = "You've hit your monthly spend limit · /usage-credits to raise it";
+    hits_the_same_limit_after_each_message(&mut w, session, |at| claude_answer(said, at));
+}
+
+#[test]
+fn an_agy_quota_error_that_names_no_reset_is_let_go_the_same_way() {
+    let mut w = world("limitagy");
+    let session = limited_agy(&mut w, "PRJ-7-build");
+    let said = "RESOURCE_EXHAUSTED: quota exceeded";
+    hits_the_same_limit_after_each_message(&mut w, session, |at| agy_answer(said, at));
+}
+
+#[test]
+fn a_build_session_at_the_fable_limit_is_let_go_after_30_minutes() {
+    let mut w = world("limitfable");
+    let session = limited(&mut w, "PRJ-7-build", Kind::Build);
+    let said = "You've reached your Fable limit for this week";
+    let session = hits_again(&mut w, &session, &claude_answer(said, SIX_PM), SIX_PM);
+    assert!(Pulse::holds(&w.conn, &session, SIX_PM + MINUTE));
+    assert!(!Pulse::holds(&w.conn, &session, SIX_PM + 30 * MINUTE));
 }

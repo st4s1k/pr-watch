@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use prw_core::cli::log::SessionLog;
 use prw_core::log::{self, OrLog};
 use prw_core::macwait::{self, Macwait};
 use prw_core::session::Kind;
@@ -15,6 +16,7 @@ use crate::logplace::LogPlace;
 use crate::now::Transcript;
 use crate::owed::Owed;
 use crate::ownstop::OwnStop;
+use crate::planstop::PlanStop;
 use crate::record::Record;
 use crate::sessionfolder::SessionFolder;
 use crate::signs::{self, Seen, Sign};
@@ -146,23 +148,46 @@ impl Pulse {
             })
     }
 
+    fn plan_stop(session: &Record, transcript: Option<&PathBuf>) -> Option<PlanStop> {
+        let waits_it_out = session.state == "idle"
+            && matches!(
+                session.kind,
+                Kind::Plan | Kind::Build | Kind::Local | Kind::Fix
+            );
+        transcript
+            .filter(|_| waits_it_out)
+            .and_then(|path| PlanStop::in_log(&SessionLog::at(session.cli, path), session))
+            .filter(|stop| !stop.is_fable_only())
+    }
+
     pub fn holds(conn: &Db, session: &Record, now: i64) -> bool {
         let transcript = LogPlace::of(&[session], now).path(session);
-        let calls = transcript.as_deref().map_or_else(Vec::new, |path| {
-            Call::calls_for(session.cli, path, CALLS, session.began)
-        });
         Self::moves(session, transcript.as_ref(), now)
             || OwnStop::of(conn, session.id.as_str()).is_held()
             || (session.state == "idle"
-                && uncounted::awake(session.event_at, now) < HOLD_LIMIT
                 && Owed::of(session).items(conn).is_some()
                 && !Tell::of(session.id.as_str(), &session.pr).stopped(conn)
                 && !Pulse::is_asking(conn, session.id.as_str())
-                && !Pulse::held(session, &calls, transcript.as_ref())
-                && match Pulse::told(conn, session) {
-                    Ok(told) => told.is_none_or(|told| told.step == Step::Told),
-                    Err(_) => true,
-                })
+                && Self::may_go_on(conn, session, transcript.as_ref(), now))
+    }
+
+    fn may_go_on(conn: &Db, session: &Record, transcript: Option<&PathBuf>, now: i64) -> bool {
+        if let Some(stop) = Self::plan_stop(session, transcript) {
+            return uncounted::awake(session.event_at.max(stop.reset.at()), now) < HOLD_LIMIT;
+        }
+        let calls = Self::calls(session, transcript);
+        uncounted::awake(session.event_at, now) < HOLD_LIMIT
+            && !Pulse::held(session, &calls, transcript)
+            && match Pulse::told(conn, session) {
+                Ok(told) => told.is_none_or(|told| told.step == Step::Told),
+                Err(_) => true,
+            }
+    }
+
+    fn calls(session: &Record, transcript: Option<&PathBuf>) -> Vec<Call> {
+        transcript.map_or_else(Vec::new, |path| {
+            Call::calls_for(session.cli, path, CALLS, session.began)
+        })
     }
 
     fn moves(session: &Record, transcript: Option<&PathBuf>, now: i64) -> bool {
@@ -215,10 +240,11 @@ impl Pulse {
             let transcript = places.path(session);
             let latest = Pulse::beat(session, Pulse::changed(transcript.as_ref()));
             let silent = uncounted::awake(latest, now);
-            let calls = transcript.as_deref().map_or_else(Vec::new, |path| {
-                Call::calls_for(session.cli, path, CALLS, session.began)
-            });
+            let calls = Self::calls(session, transcript.as_ref());
             let items = Owed::of(session).items_on(conn, &shelf);
+            let open_work_log = transcript.as_ref().filter(|_| items.is_some());
+            let plan_stop = Self::plan_stop(session, open_work_log);
+            let stop = plan_stop.as_ref();
             let asks = Pulse::asks(conn, session.id.as_str());
             let seen = Seen {
                 session,
@@ -226,7 +252,7 @@ impl Pulse {
                 idle: uncounted::awake(session.event_at, now),
                 held: asks.as_ref().is_ok_and(|asks| *asks)
                     || OwnStop::of(conn, session.id.as_str()).is_held()
-                    || Pulse::held(session, &calls, transcript.as_ref()),
+                    || (stop.is_none() && Pulse::held(session, &calls, transcript.as_ref())),
                 open: items.is_some(),
                 over_for: Owed::over_for(conn, session, now),
                 calls: &calls,
@@ -262,10 +288,11 @@ impl Pulse {
             } else {
                 &[]
             };
-            let waits_on_you = matches!(session.state.as_str(), "starting" | "waits_for_approval");
-            let sign = if waits_on_you { None } else { seen.sign(skip) };
+            let waits = matches!(session.state.as_str(), "starting" | "waits_for_approval")
+                || stop.is_some_and(|stop| stop.runs(now));
+            let sign = if waits { None } else { seen.sign(skip) };
             match asks {
-                Ok(_) => acts.extend(Self::decide(conn, session, sign, items, now)),
+                Ok(_) => acts.extend(Self::decide(conn, session, sign, items, stop, now)),
                 Err(why) => Self::say_unread(session, sign, &why),
             }
         }
@@ -277,9 +304,10 @@ impl Pulse {
         session: &Record,
         sign: Option<Sign>,
         items: Option<String>,
+        plan_stop: Option<&PlanStop>,
         now: i64,
     ) -> Option<Act> {
-        Self::decided(conn, session, sign, items, now).unwrap_or_else(|why| {
+        Self::decided(conn, session, sign, items, plan_stop, now).unwrap_or_else(|why| {
             Self::say_unread(session, sign, &why);
             None
         })
@@ -307,19 +335,23 @@ impl Pulse {
         session: &Record,
         sign: Option<Sign>,
         items: Option<String>,
+        plan_stop: Option<&PlanStop>,
         now: i64,
     ) -> Result<Option<Act>, Failure> {
         let told = Pulse::told(conn, session)?;
         let Some(sign) = sign else {
             return Ok(told.map(|_| Act::Clear(session.clone())));
         };
-        match told {
+        let counts = |at: i64| plan_stop.is_none_or(|stop| !stop.forgives(at));
+        match told.filter(|told| counts(told.at)) {
             Some(told) if told.sign == sign => {
                 let due = told.step == Step::Told && uncounted::awake(told.at, now) >= LOOK_AFTER;
                 Ok(due.then(|| Act::Look(session.clone(), sign)))
             }
             _ => {
-                let (count, sent) = Self::nudges(session).sent_checked(conn, session.began)?;
+                let (count, sent) = Some(Self::nudges(session).sent_checked(conn, session.began)?)
+                    .filter(|(_, sent)| counts(*sent))
+                    .unwrap_or_default();
                 if sent > 0 && now - sent < LOOK_AFTER {
                     return Ok(Some(Act::Count(session.clone(), sign, sent)));
                 }

@@ -1,3 +1,4 @@
+use prw_core::cli::Cli;
 use prw_core::process::STOPPED;
 use prw_core::reach::Reach;
 use serde_json::json;
@@ -101,33 +102,51 @@ fn fetch_apply_maps_ok_to_keep_and_err_to_failed() {
     assert!(matches!(FetchApply::decide(&err), ApplyOutcome::Failed(_)));
 }
 
+fn limit_line(said: &str, reset: Reset, continued: &Continued) -> Option<String> {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    LimitNotice {
+        key: "PRJ-7",
+        stop: &PlanStop {
+            cli: Cli::Claude,
+            said: said.into(),
+            reset,
+        },
+        continued,
+    }
+    .line()
+}
+
 #[test]
-fn handover_notice_sets_reset_only_when_continued() {
+fn a_limit_notice_says_how_the_session_goes_on() {
+    let nine_pm = clock::parse("2025-11-02T21:00:00Z").unwrap();
+    let line =
+        |continued: Continued| limit_line("hit limit", Reset::Named(nine_pm), &continued).unwrap();
     assert_eq!(
-        HandoverNotice {
-            key: "PRJ-7",
-            cli_name: "Claude",
-            said: "hit limit",
-            next_id: None,
-            now: 1000,
-        }
-        .decide(),
-        None
+        line(Continued::As("PRJ-7-build-2".parse().unwrap())),
+        "PRJ-7: Claude Code hit its limit (hit limit), continued as PRJ-7-build-2"
     );
     assert_eq!(
-        HandoverNotice {
-            key: "PRJ-7",
-            cli_name: "Claude",
-            said: "hit limit",
-            next_id: Some("PRJ-7-build-2"),
-            now: 1000,
-        }
-        .decide(),
-        Some((
-            4600,
-            "PRJ-7: Claude hit its limit (hit limit), continued as PRJ-7-build-2".into()
-        ))
+        line(Continued::CouldNot {
+            other: Cli::Agy,
+            why: "agy down".into()
+        }),
+        "PRJ-7: Claude Code hit its limit (hit limit), could not go on with Antigravity: agy down"
     );
+    assert_eq!(
+        line(Continued::NotPossible),
+        "PRJ-7: Claude Code hit its limit, goes on after 21:00 UTC"
+    );
+}
+
+#[test]
+fn a_limit_notice_promises_no_going_on_for_a_guessed_reset_or_a_fable_limit() {
+    let nine_pm = clock::parse("2025-11-02T21:00:00Z").unwrap();
+    let line = |said: &str| limit_line(said, Reset::Guessed(nine_pm), &Continued::NotPossible);
+    assert_eq!(
+        line("You've hit your monthly spend limit").as_deref(),
+        Some("PRJ-7: Claude Code hit its limit (You've hit your monthly spend limit), PR Watch tries again after 21:00 UTC")
+    );
+    assert_eq!(line("You've reached your Fable limit"), None);
 }
 
 #[test]

@@ -122,6 +122,31 @@ pub fn stamp(secs: i64) -> String {
         .to_string()
 }
 
+pub fn utc_time(secs: i64) -> String {
+    zoned(secs, local_offset(secs))
+}
+
+fn zoned(secs: i64, offset: i64) -> String {
+    let utc = format!("{} UTC", &stamp(secs)[11..16]);
+    let minutes = offset / 60;
+    if minutes == 0 {
+        return utc;
+    }
+    let local = (secs + minutes * 60).rem_euclid(DAY) / 60;
+    let (hours, rest) = (minutes.abs() / 60, minutes.abs() % 60);
+    let zone = if rest == 0 {
+        format!("{hours}")
+    } else {
+        format!("{hours}:{rest:02}")
+    };
+    format!(
+        "{utc} ({:02}:{:02} GMT{}{zone})",
+        local / 60,
+        local % 60,
+        if minutes > 0 { '+' } else { '-' }
+    )
+}
+
 pub fn wall_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)

@@ -228,3 +228,19 @@ fn a_minute_span_says_minutes_under_an_hour_and_the_span_from_there() {
         assert_eq!(minute_span(secs), words, "{secs} seconds");
     }
 }
+
+#[test]
+fn a_shown_time_says_utc_first_and_the_zone_after() {
+    const FOUR: i64 = 1_791_000_000;
+    assert_eq!(zoned(FOUR, 3 * 3600), "04:00 UTC (07:00 GMT+3)");
+    assert_eq!(
+        zoned(FOUR, -(5 * 3600 + 1800)),
+        "04:00 UTC (22:30 GMT-5:30)",
+        "a half hour zone, across midnight"
+    );
+    assert_eq!(
+        zoned(FOUR, 0),
+        "04:00 UTC",
+        "UTC alone when the zone is UTC"
+    );
+}

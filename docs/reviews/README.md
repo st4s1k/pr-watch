@@ -65,7 +65,7 @@ With automatic review on, PR Watch starts one background session per PR in its o
 - **Sign-in and startup.** If `claude auth login` is missing, queued PRs wait and show one notice. A 20-second timeout reports that the CLI did not answer without asking to sign in again.
 - **Folder trust and failures.** If a new folder asks for trust, the card warns after 3 minutes so you can attach or stop. Repo or PR start errors record once in **Errors** and recover automatically once a pass works.
 - **Network pauses.** If GitHub or the AI provider drops, running passes pause (`paused: no network`) with their lock kept. PR Watch resumes them with `continue` once reachable.
-- **Plan limits.** When your plan hits its limit, running passes stop, remove their lock, wait until reset (or 1 hour), and log one **Errors** entry per reset.
+- **Plan limits.** When your plan hits its limit, running passes stop, remove their lock, wait until reset (or 1 hour), and log one **Errors** entry per reset. A session that plans, builds or fixes stays open instead and goes on by itself after the reset. When the limit names no reset, such as a spend limit, PR Watch tries twice, an hour apart.
 - **Sandbox and permissions.** Background sessions run non-interactively with web search disabled and write only inside `tickets_dir`, their own job folder, or their scratchpad. They read code at `origin/main` in PR Watch's clone, require a reason per command, and log any refused step as info in **Errors**.
 - **Export.** Press **Export** in **Sessions** to save a session's log to `<state_dir>/exports/` as Markdown without using tokens.
 

@@ -6,11 +6,14 @@ use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_core::ticketboard::{RoundMe, RoundUpdated, TicketBoard};
 use prw_pr::check::JiraStep;
-use prw_sessions::handover::{Continued, Handover};
+use prw_sessions::handover::Handover;
 use prw_sessions::keys::Keys;
 use prw_sessions::launch::Launcher;
+use prw_sessions::planhold::PlanHold;
+use prw_sessions::planstop::PlanStop;
 use prw_sessions::record::Record;
 use prw_sessions::worked::Worked;
+use prw_store::keep::Keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
@@ -35,7 +38,7 @@ use crate::read::{Read, TicketsRead};
 use crate::remind::Remind;
 use crate::reread::Reread;
 use crate::rules::check::{
-    ApplyOutcome, FailedRead, FetchApply, HandoverNotice, LoginCheck, TicketAge, SOURCE,
+    ApplyOutcome, FailedRead, FetchApply, LimitNotice, LoginCheck, TicketAge, SOURCE,
 };
 use crate::storyfollow::StoryFollow;
 use crate::strays::Strays;
@@ -43,6 +46,8 @@ use crate::testing::Testing;
 use crate::ticketrun::TicketRun;
 use crate::triage::Triage;
 use crate::wordswait::WordsWait;
+
+const LIMIT_LINE: &str = "limit-line";
 
 #[derive(Default)]
 pub struct Kept {
@@ -315,53 +320,33 @@ impl Check<'_> {
         live: &[Record],
         now: i64,
     ) -> Vec<String> {
-        const HANDOVER_FAILED: &str = "handover-failed";
         let mut lines = Vec::new();
-        let live: Vec<&Record> = live
+        let on_tickets = live
             .iter()
-            .filter(|one| matches!(one.kind, Kind::Plan | Kind::Build | Kind::Local))
-            .collect();
-        for session in live {
-            let Some(said) = Handover::log_hit_limit(session) else {
+            .filter(|one| matches!(one.kind, Kind::Plan | Kind::Build | Kind::Local));
+        for session in on_tickets {
+            let Some(stop) = PlanStop::of(session).filter(|stop| stop.runs(now)) else {
                 continue;
             };
-            match Handover::continue_on_other(launcher, conn, session, now) {
-                Continued::As(next_id) => {
-                    let notice = HandoverNotice {
-                        key: &session.key.to_string(),
-                        cli_name: session.cli.name(),
-                        said: &said,
-                        next_id: Some(next_id.as_str()),
-                        now,
-                    };
-                    if let Some((reset, line)) = notice.decide() {
-                        prw_sessions::planhold::PlanHold::set(conn, session.cli, reset)
-                            .or_log("plan-until note");
-                        log::action(&line);
-                        lines.push(line);
-                    }
-                }
-                Continued::CouldNot { other, why } => {
-                    let prev = prw_store::keep::Keep::on(conn)
-                        .note_get(HANDOVER_FAILED, session.id.as_str())
-                        .ok()
-                        .flatten();
-                    if prev.as_deref() != Some(why.as_str()) {
-                        prw_store::keep::Keep::on(conn)
-                            .note_put(HANDOVER_FAILED, session.id.as_str(), &why)
-                            .or_log("handover failed note");
-                        let line = format!(
-                            "{}: {} hit its limit ({said}), could not go on with {}: {why}",
-                            session.key,
-                            session.cli.name(),
-                            other.name()
-                        );
-                        log::action(&line);
-                        lines.push(line);
-                    }
-                }
-                Continued::NotPossible => {}
+            PlanHold::hold(conn, launcher.state_dir(), &stop, now).or_log("plan-until note");
+            let notice = LimitNotice {
+                key: &session.key.to_string(),
+                stop: &stop,
+                continued: &Handover::continue_on_other(launcher, conn, session, now),
+            };
+            let Some(line) = notice.line() else {
+                continue;
+            };
+            let notes = Keep::on(conn);
+            let last = notes.note_get(LIMIT_LINE, session.id.as_str());
+            if matches!(last, Ok(Some(last)) if last == line) {
+                continue;
             }
+            notes
+                .note_put(LIMIT_LINE, session.id.as_str(), &line)
+                .or_log("limit line note");
+            log::action(&line);
+            lines.push(line);
         }
         lines
     }

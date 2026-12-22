@@ -55,7 +55,7 @@ impl StopCause {
             Self::UsageLimit => match goes_on {
                 Some(reset) => format!(
                     "AI usage limit. It goes on after {}.",
-                    LockBody::utc_time(reset)
+                    clock::utc_time(reset)
                 ),
                 None => "AI usage limit. It goes on after the reset.".into(),
             },
@@ -224,31 +224,6 @@ impl LockBody {
         prw_pr::lockline::of(body).is_some()
     }
 
-    pub fn utc_time(secs: i64) -> String {
-        Self::zoned(secs, clock::local_offset(secs))
-    }
-
-    fn zoned(secs: i64, offset: i64) -> String {
-        let utc = format!("{} UTC", &clock::stamp(secs)[11..16]);
-        let minutes = offset / 60;
-        if minutes == 0 {
-            return utc;
-        }
-        let local = (secs + minutes * 60).rem_euclid(clock::DAY) / 60;
-        let (hours, rest) = (minutes.abs() / 60, minutes.abs() % 60);
-        let zone = if rest == 0 {
-            format!("{hours}")
-        } else {
-            format!("{hours}:{rest:02}")
-        };
-        format!(
-            "{utc} ({:02}:{:02} GMT{}{zone})",
-            local / 60,
-            local % 60,
-            if minutes > 0 { '+' } else { '-' }
-        )
-    }
-
     fn stepper(states: &[(&str, Option<&str>)]) -> String {
         let colour = |state: &str| {
             COLOURS
@@ -278,7 +253,7 @@ impl LockBody {
 
     pub fn running(pass: &Running, plan: &Plan, repos: &[Source], now: i64) -> String {
         let body = Self::parts(&pass.headline(), &pass.running_states(), plan, true, repos);
-        format!("{body}\n\nUpdated {}.", Self::utc_time(now))
+        format!("{body}\n\nUpdated {}.", clock::utc_time(now))
     }
 
     pub fn finished(ended: &Ended, plan: &Plan, repos: &[Source]) -> String {
@@ -295,7 +270,7 @@ impl LockBody {
             ));
         }
         words.extend(ended.no_approval.map(String::from));
-        words.push(format!("finished {}", Self::utc_time(ended.at)));
+        words.push(format!("finished {}", clock::utc_time(ended.at)));
         Self::parts(
             &words.join(" · "),
             &Self::ended_states(ended, |_| "done"),
@@ -316,7 +291,7 @@ impl LockBody {
         if !ended.head.is_empty() {
             words.push(ended.head[..ended.head.len().min(7)].to_string());
         }
-        words.push(format!("stopped {}", Self::utc_time(ended.at)));
+        words.push(format!("stopped {}", clock::utc_time(ended.at)));
         let line = format!(
             "{}  \n{}",
             words.join(" · "),

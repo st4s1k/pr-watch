@@ -8,7 +8,7 @@ use common::{click, running, saved, settle, WIDE};
 fn a_read_that_began_before_a_press_does_not_paint_the_old_state_back() {
     let read = saved();
     let rec = Recorder::new();
-    rec.takes(Duration::from_secs(1));
+    let _hold = rec.hold();
     let mut h = running(read.clone(), &rec, WIDE);
     click(&mut h, "Pause all", 0);
     click(&mut h, "usage", 0);

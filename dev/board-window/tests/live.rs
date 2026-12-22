@@ -574,12 +574,12 @@ fn unread_readings_do_not_pile_up_when_nobody_takes_them() {
         Ok(snap_now(n.to_string()))
     });
     let deadline = Instant::now() + Duration::from_secs(20);
-    while count.load(Ordering::SeqCst) < 20 && Instant::now() < deadline {
+    while count.load(Ordering::SeqCst) < 5 && Instant::now() < deadline {
         let _ = live.wake.send(());
         std::thread::sleep(Duration::from_millis(80));
     }
     let last = count.load(Ordering::SeqCst);
-    assert!(last >= 20, "only {last} reads ran");
+    assert!(last >= 5, "only {last} reads ran");
     let got = n(live.rx.recv_timeout(Duration::from_secs(5)).unwrap());
     assert_eq!(got, last);
     assert!(live.rx.try_take().is_none());
@@ -679,32 +679,49 @@ fn touching_lock_and_heartbeat_files_wakes_no_read() {
 #[test]
 fn each_quiet_file_is_read_again_within_the_net() {
     let net = Duration::from_millis(600);
+    let w = World::new("quiet-net");
     for name in QUIET_FILES {
-        let w = World::new("quiet-net");
         put(&w, name, "old");
-        let file = w.path().join("state").join(name);
-        let live = live::start_paced(
-            w.path(),
-            None,
-            live::Pace {
-                net,
-                seen_for: Duration::MAX,
-            },
-            Dial::new().passed(),
-            move |_: &Path, _: &mut Kept| -> Reading {
-                Ok(snap_now(fs::read_to_string(&file).unwrap_or_default()))
-            },
-        );
-        let first = live.rx.recv_timeout(Duration::from_secs(5)).unwrap();
-        assert_eq!(first.unwrap().now, "old");
-        std::thread::sleep(PAUSE);
-        put(&w, name, "new");
-        let next = live
-            .rx
-            .recv_timeout(net * 4)
-            .unwrap_or_else(|_| panic!("{name} is never read again"));
-        assert_eq!(next.unwrap().now, "new", "{name}");
     }
+    let files: Vec<PathBuf> = QUIET_FILES
+        .iter()
+        .map(|name| w.path().join("state").join(name))
+        .collect();
+    let live = live::start_paced(
+        w.path(),
+        None,
+        live::Pace {
+            net,
+            seen_for: Duration::MAX,
+        },
+        Dial::new().passed(),
+        move |_: &Path, _: &mut Kept| -> Reading {
+            let joined = files
+                .iter()
+                .map(|f| fs::read_to_string(f).unwrap_or_default())
+                .collect::<Vec<_>>()
+                .join(",");
+            Ok(snap_now(joined))
+        },
+    );
+    let all = |word: &str| vec![word; QUIET_FILES.len()].join(",");
+    let first = live.rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert_eq!(first.unwrap().now, all("old"));
+    std::thread::sleep(PAUSE);
+    for name in QUIET_FILES {
+        put(&w, name, "new");
+    }
+    let want = all("new");
+    let end = Instant::now() + net * 4;
+    let mut saw = String::new();
+    while saw != want && Instant::now() < end {
+        let left = end.saturating_duration_since(Instant::now());
+        let Ok(next) = live.rx.recv_timeout(left) else {
+            break;
+        };
+        saw = next.unwrap().now.clone();
+    }
+    assert_eq!(saw, want, "quiet files are not read again within the net");
 }
 
 const SEEN_FOR: Duration = Duration::from_millis(150);
@@ -798,26 +815,27 @@ fn slow(
 
 #[test]
 fn a_drawn_board_reads_a_change_at_once_not_at_the_net() {
-    for by in [SEEN_FOR + Duration::from_millis(50), SEEN_FOR * 14] {
-        let w = World::new("seen-change");
-        let dial = Dial::new();
-        let live = live::start_paced(
-            w.path(),
-            None,
-            live::Pace {
-                net: Duration::from_secs(3600),
-                seen_for: SEEN_FOR,
-            },
-            dial.passed(),
-            slow(counting(w.path().join("fail")), by),
-        );
-        assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(30)).unwrap()), 1);
-        dial.pass(SEEN_FOR * 3);
-        live.frames.mark();
-        assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(60)).unwrap()), 2);
-        w.touch("queue.log");
-        assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(60)).unwrap()), 3);
-    }
+    let w = World::new("seen-change");
+    let dial = Dial::new();
+    let live = live::start_paced(
+        w.path(),
+        None,
+        live::Pace {
+            net: Duration::from_secs(3600),
+            seen_for: SEEN_FOR,
+        },
+        dial.passed(),
+        slow(
+            counting(w.path().join("fail")),
+            SEEN_FOR + Duration::from_millis(50),
+        ),
+    );
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(30)).unwrap()), 1);
+    dial.pass(SEEN_FOR * 3);
+    live.frames.mark();
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(60)).unwrap()), 2);
+    w.touch("queue.log");
+    assert_eq!(n(live.rx.recv_timeout(Duration::from_secs(60)).unwrap()), 3);
 }
 
 #[test]

@@ -113,10 +113,16 @@ fn drawn_in(builder: HarnessBuilder<Board>, board: Board, width: f32) -> Harness
 }
 
 pub fn wait_for(h: &mut Harness<'static, Board>, rec: &Recorder, n: usize) {
+    settle(h);
     let end = Instant::now() + Duration::from_secs(3);
     while rec.calls().len() < n && Instant::now() < end {
         std::thread::sleep(Duration::from_millis(20));
     }
+    let calls = rec.calls();
+    assert!(
+        calls.len() >= n,
+        "expected at least {n} calls, saw {calls:?}"
+    );
     std::thread::sleep(Duration::from_millis(50));
     settle(h);
 }

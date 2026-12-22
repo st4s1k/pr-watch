@@ -2,7 +2,6 @@ use crate::Error;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::Duration;
 
 pub type Cmd = Vec<Vec<String>>;
 
@@ -87,7 +86,6 @@ pub fn failure_line(why: &str) -> String {
 pub struct Recorder {
     calls: Arc<Mutex<Vec<Vec<String>>>>,
     answer: Arc<Mutex<Result<String, String>>>,
-    slow: Arc<Mutex<Duration>>,
     held: Arc<(Mutex<bool>, Condvar)>,
 }
 
@@ -108,7 +106,6 @@ impl Recorder {
         Recorder {
             calls: Arc::default(),
             answer: Arc::new(Mutex::new(Ok(String::new()))),
-            slow: Arc::default(),
             held: Arc::new((Mutex::new(false), Condvar::new())),
         }
     }
@@ -128,13 +125,6 @@ impl Recorder {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) =
             answer.map(String::from).map_err(String::from);
-    }
-
-    pub fn takes(&self, time: Duration) {
-        *self
-            .slow
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = time;
     }
 
     pub fn calls(&self) -> Vec<String> {
@@ -171,12 +161,6 @@ impl Runner for Recorder {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
         }
         drop(held);
-        std::thread::sleep(
-            *self
-                .slow
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
-        );
         self.answer
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)

@@ -1041,13 +1041,9 @@ fn pause_here_and_clear_show_at_once_and_a_failed_one_comes_back() {
     common::errors(&mut read, |e| e.rows[0].status = Status::Done);
     let errors = common::errors_of(&read).unwrap().rows.len();
     let row = common::first(&next(&read, "queue", 2));
-    let row0 = &common::errors_of(&read).unwrap().rows[0];
-    let id = row0.message.strip_prefix(&row0.id).map_or_else(
-        || row0.message.clone(),
-        |w| format!("{} {}", w.trim(), row0.id),
-    );
+    let id = common::error_label(&common::errors_of(&read).unwrap().rows[0]);
     let rec = Recorder::new();
-    rec.takes(Duration::from_secs(2));
+    let _hold = rec.hold();
     let mut h = running(read.clone(), &rec, WIDE);
     common::right_click(&mut h, &row);
     click(&mut h, "Pause here", 0);

@@ -765,7 +765,7 @@ fn no_control_only_records_a_press() {
 #[test]
 fn a_press_shows_at_once_and_a_failed_one_brings_the_rows_back() {
     let rec = Recorder::new();
-    rec.takes(Duration::from_secs(2));
+    let _hold = rec.hold();
     let mut h = running(read(), &rec, WIDE);
     let rows = read()["done"]["queue"]["Ok"].as_array().unwrap().len();
     assert!(rows > 0);
@@ -813,7 +813,7 @@ fn press_update(h: &mut common::H) {
 #[test]
 fn restart_to_update_runs_once_says_building_and_closes_on_ok() {
     let rec = Recorder::new();
-    rec.takes(Duration::from_millis(1500));
+    let hold = rec.hold();
     let mut h = offered(&rec);
     press_update(&mut h);
     assert!(
@@ -825,6 +825,7 @@ fn restart_to_update_runs_once_says_building_and_closes_on_ok() {
     settle(&mut h);
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["dev-edition --restart"]);
+    drop(hold);
     let end = std::time::Instant::now() + Duration::from_secs(3);
     while !h.state().restart.closed && std::time::Instant::now() < end {
         std::thread::sleep(Duration::from_millis(50));
@@ -1086,7 +1087,7 @@ fn a_typed_number_is_kept_with_enter_and_dropped_with_escape() {
 #[test]
 fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
     let rec = Recorder::new();
-    rec.takes(Duration::from_secs(4));
+    let hold = rec.hold();
     rec.answers(Err("it broke"));
     let mut h = running(gate_read("workdays", |_| {}), &rec, WIDE);
     step(&mut h, "Kept for each work day left up", 0);
@@ -1095,6 +1096,7 @@ fn a_box_press_shows_at_once_and_a_failed_one_puts_the_number_back() {
         9.0,
         "the press is not shown at once"
     );
+    drop(hold);
     wait_for(&mut h, &rec, 1);
     let end = std::time::Instant::now() + Duration::from_secs(30);
     loop {
@@ -1152,10 +1154,10 @@ fn drawing_the_boxes_writes_nothing_even_for_a_number_outside_its_range() {
 #[test]
 fn a_read_after_a_slow_command_still_keeps_the_pressed_number() {
     let rec = Recorder::new();
-    rec.takes(Duration::from_millis(1800));
+    let _hold = rec.hold();
     let mut h = running(gate_read("workdays", |_| {}), &rec, WIDE);
     step(&mut h, "Kept for each work day left up", 0);
-    std::thread::sleep(Duration::from_millis(1700));
+    std::thread::sleep(prw_dev::HOLD + Duration::from_millis(200));
     h.state_mut()
         .reading(Ok(std::sync::Arc::new(prw_dev::snapshot::Snapshot::of(
             &read(),

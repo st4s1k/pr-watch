@@ -731,9 +731,19 @@ fn a_clear_in_a_session_of_another_name_or_none_gets_no_resume() {
     let repo = Repo::new("resume-worker");
     cleared(&repo, "s1", Some("temp-worker-1"));
     cleared(&repo, "s2", None);
-    assert_eq!(resume_with(&repo.tools(), "s1", &["pr-watch-dev"]), "");
-    assert_eq!(resume(&repo.tools(), "s2"), "");
-    assert_eq!(resume(&repo.tools(), "s3"), "");
+    let tools = repo.tools();
+    let asks: [(&str, &[&str]); 3] = [("s1", &["pr-watch-dev"]), ("s2", &[]), ("s3", &[])];
+    let answers: Vec<String> = asks
+        .into_iter()
+        .map(|(sid, more)| {
+            let tools = tools.clone();
+            std::thread::spawn(move || resume_with(&tools, sid, more))
+        })
+        .collect::<Vec<_>>()
+        .into_iter()
+        .map(|t| t.join().unwrap())
+        .collect();
+    assert_eq!(answers, ["", "", ""]);
 }
 
 #[test]

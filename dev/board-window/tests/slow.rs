@@ -103,7 +103,7 @@ fn ten_second_stand_ins_hold_nothing() {
 fn usage_figures_are_kept_whole_and_wake_the_read() {
     let w = World::new("slow-keep");
     let calls = Calls {
-        fetch: sh("sleep 8; touch fetched"),
+        fetch: sh(&format!("{WAIT}; touch fetched")),
         usage: sh("printf '{\"Ok\":1}\\n'"),
         series: sh("echo '{\"s\":1}'"),
         list_dir: w.path().to_path_buf(),
@@ -126,6 +126,11 @@ fn usage_figures_are_kept_whole_and_wake_the_read() {
         most >= 2,
         "the read was not woken by the usage call, n = {most}"
     );
+    assert!(
+        !w.path().join("fetched").exists(),
+        "fetch finished before usage woke the read"
+    );
+    fs::write(w.path().join("release"), "").unwrap();
     assert!(
         until(10, || w.path().join("fetched").exists()),
         "no sleep is left behind"

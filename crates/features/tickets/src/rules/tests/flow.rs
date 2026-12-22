@@ -270,6 +270,29 @@ fn an_open_pr_of_yours_moves_a_working_ticket_to_pr() {
     }
 }
 
+#[test]
+fn an_open_pr_of_yours_moves_a_ticket_at_over_to_pr() {
+    let mut open = pr(false, false);
+    open.number = prw_types::PrNumber::new(288);
+    let prs = [pr(false, true), open];
+    assert_eq!(
+        facts(&prs, false).event(Step::Over),
+        Some((StepEvent::PrOpened, "a PR of yours is open: #288".into()))
+    );
+    for ended in [pr(false, true), pr(true, true)] {
+        assert_eq!(facts(&[ended], false).event(Step::Over), None);
+    }
+    let mut claimed = facts(&prs, false);
+    claimed.claimed = true;
+    assert_eq!(claimed.event(Step::Over), None, "claimed");
+    let mut theirs = facts(&prs, false);
+    theirs.mine = false;
+    assert_eq!(theirs.event(Step::Over), None, "not yours");
+    let mut parts = facts(&prs, false);
+    parts.flags.parts = true;
+    assert_eq!(parts.event(Step::Over), None, "parts");
+}
+
 fn stood(step: Step) -> At<'static> {
     At {
         key: "PRJ-1",

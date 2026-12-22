@@ -763,6 +763,50 @@ fn done_ticket_with_by_hand_part_and_no_local_work_never_reads_done_nobody() {
     assert_step_rules(&world, KEY, Step::Done, true, false, "done-nobody");
 }
 
+#[test]
+fn a_ticket_back_from_over_to_pr_moves_once_at_most_and_never_back_in_jira() {
+    let config = json!({"me": "me", "tickets": {"auto_full": true}});
+    let paths = shortest_paths();
+    for start in JiraStatus::ALL {
+        let mut world = ProofWorld::new("over-to-pr", &config);
+        world.reach(KEY, Step::Over, &paths);
+        let mut status = start;
+        let mut made = Vec::new();
+        for (pr_state, event, step) in [
+            (PrState::Open, StepEvent::PrOpened, Step::Pr),
+            (PrState::ClosedUnmerged, StepEvent::PrClosed, Step::Over),
+            (PrState::Open, StepEvent::PrOpened, Step::Pr),
+        ] {
+            world.set_pr(KEY, pr_state);
+            Ticket::of(&world.conn, KEY)
+                .advance(&mut world.conn, &world.reg, event, "proof", Who::Check, NOW)
+                .unwrap();
+            assert_eq!(Ticket::of(&world.conn, KEY).step(), Some(step));
+            for _ in 0..2 {
+                let moved = Arc::new(Mutex::new(Vec::new()));
+                let board = mock_board(KEY, status, JiraAnswer::MoveMade, Arc::clone(&moved));
+                let read = json!({"rows": [issue_row(KEY, status, true)]});
+                world.follow(&board, &read);
+                let moved = moved.lock().unwrap();
+                let context = format!("from {start:?} at {step:?}");
+                assert_jira_move_rules(step, status, false, &moved, &context);
+                for id in moved.iter() {
+                    status = JiraStatus::by_id(id).unwrap();
+                    made.push(status);
+                }
+            }
+        }
+        let expected: &[JiraStatus] = match start {
+            JiraStatus::ToDo | JiraStatus::InProgress => &[JiraStatus::Pending],
+            JiraStatus::Pending
+            | JiraStatus::InReview
+            | JiraStatus::ReadyToTest
+            | JiraStatus::Closed => &[],
+        };
+        assert_eq!(made, expected, "from {start:?}");
+    }
+}
+
 struct TicketReference;
 
 impl ReferenceStateMachine for TicketReference {

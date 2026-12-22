@@ -474,6 +474,129 @@ mod reads {
         let _ = std::fs::remove_dir_all(path);
     }
 
+    mod over {
+        use super::*;
+        use prw_pr::pr::Pr as PrState;
+        use prw_types::PrKey;
+
+        const OLD: &str = "orders#167";
+        const NEW: &str = "orders#168";
+
+        struct ClosedPr {
+            path: std::path::PathBuf,
+            state_dir: StateDir,
+            conn: Db,
+            reg: Registry,
+        }
+
+        impl ClosedPr {
+            fn at_over(name: &str) -> Self {
+                let path = prw_types::fresh_dir(&format!("prw-flow-over-{name}"));
+                let state_dir = StateDir::new(path.clone());
+                let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+                let mut reg = Registry::default();
+                reg.add(table_of::<Step>());
+                go(
+                    &mut conn,
+                    &reg,
+                    "PRJ-1",
+                    &["plan", "written", "build_it", "test", "pr_opened"],
+                );
+                let mut world = Self {
+                    path,
+                    state_dir,
+                    conn,
+                    reg,
+                };
+                world.pr(OLD, PrState::Closed);
+                assert_eq!(world.pass(), ["PRJ-1: pr → over: its last PR closed"]);
+                world
+            }
+
+            fn pr(&mut self, key: &str, state: PrState) {
+                let picture = prw_pr::picture::Picture {
+                    mine: true,
+                    ticket: "PRJ-1".parse().ok(),
+                    merged: state == PrState::Merged,
+                    closed: matches!(state, PrState::Merged | PrState::Closed),
+                    ..prw_pr::picture::Picture::default()
+                };
+                prw_store::keep::Keep::on(&self.conn)
+                    .put_picture(
+                        prw_pr::engine::PR,
+                        key,
+                        1_000_000,
+                        &serde_json::to_string(&picture).unwrap(),
+                    )
+                    .unwrap();
+                self.conn
+                    .write(|tx| {
+                        tx.exec(
+                            "INSERT OR REPLACE INTO states (tbl, key, state, version, since, by, why) VALUES (?1, ?2, ?3, 1, 1000000, 'check', 'test')",
+                            prw_store::store::params![prw_pr::engine::PR, key, state.id()],
+                        )
+                    })
+                    .unwrap();
+            }
+
+            fn pass(&mut self) -> Vec<String> {
+                let Self {
+                    state_dir,
+                    conn,
+                    reg,
+                    ..
+                } = self;
+                let rows = [row("PRJ-1", true)];
+                let refs: Vec<&Value> = rows.iter().collect();
+                with_flow(state_dir, reg, 1_000_000, |flow| {
+                    flow.pass(conn, &refs, false)
+                })
+            }
+
+            fn step(&self) -> Option<Step> {
+                Ticket::of(&self.conn, "PRJ-1").step()
+            }
+        }
+
+        impl Drop for ClosedPr {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.path);
+            }
+        }
+
+        #[test]
+        fn a_new_pr_or_the_old_one_reopened_takes_the_ticket_to_pr_and_its_merge_to_finishing() {
+            for (name, key) in [("new", NEW), ("reopened", OLD)] {
+                let number = key.parse::<PrKey>().unwrap().number();
+                let mut world = ClosedPr::at_over(name);
+                world.pr(key, PrState::WaitsForApproval);
+                assert_eq!(
+                    world.pass(),
+                    [format!(
+                        "PRJ-1: over → pr: a PR of yours is open: #{number}"
+                    )]
+                );
+                assert_eq!(world.step(), Some(Step::Pr), "{name}");
+                assert_eq!(world.pass(), Vec::<String>::new(), "{name}: stays at PR");
+                world.pr(key, PrState::Merged);
+                world.pass();
+                assert_eq!(world.step(), Some(Step::Finishing), "{name}");
+            }
+        }
+
+        #[test]
+        fn the_new_pr_closed_too_takes_the_ticket_back_to_over_and_it_stays_there() {
+            let mut world = ClosedPr::at_over("closed-too");
+            world.pr(NEW, PrState::WaitsForApproval);
+            world.pass();
+            assert_eq!(world.step(), Some(Step::Pr));
+            world.pr(NEW, PrState::Closed);
+            assert_eq!(world.pass(), ["PRJ-1: pr → over: its last PR closed"]);
+            assert_eq!(world.pass(), Vec::<String>::new());
+            assert_eq!(world.step(), Some(Step::Over));
+        }
+    }
+
     mod second_repo {
         use super::*;
         use crate::work::Work;

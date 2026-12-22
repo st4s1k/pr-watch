@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket whose PR was closed goes back to PR open when you open a new PR for it, or reopen the old one
+
+- **Fixed** When your PR for a ticket is closed without a merge, the ticket says "Over". Now it goes back to "PR open" at the next check after you open a new PR for it, or reopen the old one. When that PR merges, the ticket gets its finish, its QA note and its Jira move as usual. Before, it stayed at "Over" and the merge did nothing.
+
 ### A conflict session whose push did not go out says what really happens next
 
 - **Fixed** When a solved conflict could not be pushed, its session said that the next check rebases again, or that PR Watch asks you. With Auto-rebase off, neither was true. It now says that PR Watch looks again at its next check. Set aside on a PR whose rebase was blocked says the same.

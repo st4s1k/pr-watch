@@ -146,11 +146,12 @@ impl Step {
         Step::Pr,
     ];
 
-    pub const HAND_PR: [Step; 5] = [
+    pub const HAND_PR: [Step; 6] = [
         Step::Plan,
         Step::PlanReady,
         Step::Build,
         Step::Test,
+        Step::Over,
         Step::NotYours,
     ];
 
@@ -208,6 +209,7 @@ const PLAN_LINKS: &[Link<Step>] = &[
 const OVER_LINKS: &[Link<Step>] = &[
     link(StepEvent::FinishedLate, Step::MovingJira, SESSION),
     link(StepEvent::Worked, Step::MovingJira, SESSION),
+    link(StepEvent::PrOpened, Step::Pr, CHECK).quiet(),
 ];
 
 const BUILD_LINKS: &[Link<Step>] = &[

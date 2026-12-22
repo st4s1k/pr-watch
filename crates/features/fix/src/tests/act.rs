@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use prw_core::git::Failed;
+use prw_core::git::{Failed, Files};
+use prw_core::session::ClientError;
 use prw_pr::pr::Pr;
 use prw_sessions::testhelp::TestSessions;
 use prw_store::checkouts::{FIX_STOPPED, UNSAVED};
@@ -168,15 +169,8 @@ fn the_third_failed_fix_start_puts_the_pr_in_your_call_with_the_reason() {
     );
 }
 
-#[test]
-fn the_third_failed_fix_start_s_your_call_says_what_the_read_found() {
-    use prw_core::git::Files;
-    use prw_types::prkey::PrKey;
-
-    let mut world = World::holding("third-read", Pr::Fixing, commented());
-    world.found("f1");
-    world.auto_fix();
-    let pr: PrKey = crate::world::KEY.parse().unwrap();
+fn with_a_copy(world: &World, changed: impl Fn() -> Vec<String> + Send + 'static) -> Mocks {
+    let pr: PrKey = KEY.parse().unwrap();
     let place = world.state_dir.pr_worktree(&pr);
     let clone = world.state_dir.checkouts().join(".repos").join("orders");
     std::fs::create_dir_all(place.join(".git")).unwrap();
@@ -193,12 +187,79 @@ fn the_third_failed_fix_start_s_your_call_says_what_the_read_found() {
     mocks
         .git
         .expect_head()
-        .returning(|_| Ok("00001234".parse().unwrap()));
+        .returning(|_| Ok("0000123".parse().unwrap()));
     mocks
         .git
         .expect_files()
         .withf(|_, which| *which == Files::Changed)
-        .returning(|_, _| Ok(vec!["b.txt".into()]));
+        .returning(move |_, _| Ok(changed()));
+    mocks
+}
+
+fn starts_one_session(mocks: &mut Mocks) {
+    mocks
+        .sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    mocks.sessions.expect_list().returning(Vec::new);
+}
+
+fn open_errors(world: &World) -> usize {
+    let errors = prw_errors::Record::list(&world.conn, true).unwrap();
+    errors.iter().filter(|one| !one.resolved()).count()
+}
+
+#[test]
+fn an_instructions_list_that_cannot_be_read_keeps_the_pr_in_fixing_until_it_is_mended() {
+    let mut world = World::holding("cut-list", Pr::Fixing, commented());
+    world.found("f1");
+    world.auto_fix();
+    let job = world.job();
+    let list = world.state_dir.join("instructions/list.json");
+    std::fs::create_dir_all(list.parent().unwrap()).unwrap();
+    std::fs::write(&list, "{").unwrap();
+    let mut mocks = with_a_copy(&world, Vec::new);
+    mocks.git.expect_detach().returning(|_, _| Ok(()));
+    mocks
+        .sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    starts_one_session(&mut mocks);
+
+    for check in 1..=3 {
+        let log = log_of_a_check(&mut world, &mocks);
+        let line = format!(
+            "{KEY}: the fix session did not start: Could not start: your instructions list cannot be read: "
+        );
+        assert!(
+            log.iter().any(|one| one.contains(&line)),
+            "check {check}: {log:?}"
+        );
+        assert_eq!(world.state(), Pr::Fixing, "check {check}");
+        assert_eq!(world.note("fixfails", &job), None, "check {check}");
+    }
+    assert_eq!(open_errors(&world), 1);
+
+    std::fs::write(&list, r#"{"items": []}"#).unwrap();
+    let log = log_of_a_check(&mut world, &mocks);
+
+    let started = format!("{KEY}: the fix session ");
+    assert!(
+        log.iter()
+            .any(|one| one.contains(&started) && one.ends_with(" started")),
+        "{log:?}"
+    );
+    assert_eq!(world.state(), Pr::Fixing);
+    assert_eq!(open_errors(&world), 0);
+}
+
+#[test]
+fn the_third_failed_fix_start_s_your_call_says_what_the_read_found() {
+    let mut world = World::holding("third-read", Pr::Fixing, commented());
+    world.found("f1");
+    world.auto_fix();
+    let mocks = with_a_copy(&world, || vec!["b.txt".into()]);
 
     for _ in 0..3 {
         checked(&mut world, &mocks);
@@ -217,52 +278,23 @@ fn the_third_failed_fix_start_s_your_call_says_what_the_read_found() {
 
 #[test]
 fn a_start_that_works_in_between_clears_the_count() {
-    use prw_types::prkey::PrKey;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::Arc;
 
     let mut world = World::holding("clears-count", Pr::Fixing, commented());
     world.found("f1");
     world.auto_fix();
     let job = world.job();
-    let pr: PrKey = crate::world::KEY.parse().unwrap();
-    let place = world.state_dir.pr_worktree(&pr);
-    let clone = world.state_dir.checkouts().join(".repos").join("orders");
-    std::fs::create_dir_all(place.join(".git")).unwrap();
-    std::fs::create_dir_all(clone.join(".git")).unwrap();
     let cleaned = Arc::new(AtomicBool::new(false));
     let seen = Arc::clone(&cleaned);
-    let mut mocks = Mocks::default();
-    mocks.git.expect_rebasing().returning(|_| false);
-    mocks.git.expect_rebasing_from().returning(|_| None);
-    mocks.git.expect_fetch().returning(|_, _| Ok(()));
-    mocks.git.expect_has_commit().returning(|_, _| true);
-    mocks
-        .git
-        .expect_resolve()
-        .returning(|_, _| "aaaa111".parse().ok());
-    mocks
-        .git
-        .expect_head()
-        .returning(|_| Ok("0000123".parse().unwrap()));
-    mocks
-        .git
-        .expect_files()
-        .withf(|_, which| *which == prw_core::git::Files::Changed)
-        .returning(move |_, _| {
-            Ok(if seen.load(Ordering::SeqCst) {
-                Vec::new()
-            } else {
-                vec!["b.txt".into()]
-            })
-        });
+    let mut mocks = with_a_copy(&world, move || {
+        if seen.load(Ordering::SeqCst) {
+            Vec::new()
+        } else {
+            vec!["b.txt".into()]
+        }
+    });
     mocks.git.expect_detach().times(1).returning(|_, _| Ok(()));
-    mocks
-        .sessions
-        .expect_start()
-        .times(1)
-        .returning(|_, _, _, _| Ok(()));
-    mocks.sessions.expect_list().returning(Vec::new);
+    starts_one_session(&mut mocks);
 
     checked(&mut world, &mocks);
     checked(&mut world, &mocks);

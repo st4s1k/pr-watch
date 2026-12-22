@@ -1,5 +1,9 @@
 use std::path::PathBuf;
 
+use prw_core::session::EnvError;
+
+use crate::InstructionsError;
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("pr-watch.db: {0}")]
@@ -26,7 +30,7 @@ pub enum Error {
     #[error(transparent)]
     Client(#[from] prw_core::session::ClientError),
     #[error(transparent)]
-    Env(#[from] prw_core::session::EnvError),
+    Env(#[from] EnvError),
     #[error(transparent)]
     Store(#[from] prw_store::StoreError),
     #[error(transparent)]
@@ -58,7 +62,20 @@ pub enum Error {
     #[error("{0}")]
     Held(String),
     #[error(transparent)]
-    Instructions(#[from] crate::InstructionsError),
+    Instructions(#[from] InstructionsError),
+}
+
+impl Error {
+    pub fn whole_mac(&self) -> bool {
+        matches!(
+            self,
+            Self::Db(_)
+                | Self::DbFailure(_)
+                | Self::Store(_)
+                | Self::Env(EnvError::NoClaude | EnvError::NoAgy)
+                | Self::Instructions(InstructionsError::UnreadAtStart(_))
+        )
+    }
 }
 
 impl From<prw_types::failure::Failure> for Error {

@@ -29,6 +29,7 @@ mod learnedchange;
 pub mod learnedguard;
 pub mod learnedpass;
 pub mod listed;
+mod listfault;
 pub mod live;
 mod logplace;
 pub mod messenger;

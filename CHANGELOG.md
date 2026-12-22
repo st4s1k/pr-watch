@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When your list of instructions cannot be read, no PR goes to Your call and no ticket is marked refused for it
+
+- **Fixed** When your list of instructions cannot be read, no session starts. That is now one entry in **Errors**, with the file and the reason. PRs that need a fix stay in Fixing, and tickets wait for the next check. Once the file is mended, both go on by themselves. Before, each PR moved to Your call after three checks and each ticket was marked refused. A database that is busy, or a missing Claude Code or Antigravity, no longer sends a PR to Your call either.
+
 ### A teammate's answer in a review thread is told like any new comment
 
 - **Fixed** When a teammate answers in a review thread, you now get the same notification as for a new comment. It works on your own PRs and in the threads you opened on a teammate's PR. Before, only a new thread was told. A thread that someone opens again no longer counts as a new comment.

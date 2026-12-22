@@ -1,5 +1,5 @@
 use super::*;
-use crate::MessengerError;
+use crate::{InstructionsError, MessengerError};
 
 #[test]
 fn the_sessions_errors_keep_their_words() {
@@ -81,4 +81,32 @@ fn the_sessions_errors_keep_their_words() {
         String::from(Error::MineRuns),
         "your session on it runs already"
     );
+}
+
+#[test]
+fn a_fault_of_the_whole_mac_is_told_from_a_fault_of_one_start() {
+    use prw_core::session::EnvError;
+    use prw_pr::unreadinstructions::UnreadInstructions;
+
+    let unread = UnreadInstructions {
+        path: "/s/instructions/list.json".into(),
+        why: "EOF".into(),
+    };
+    for error in [
+        Error::from(prw_store::store::SqlError::InvalidQuery),
+        Error::DbFailure("pr-watch.db: busy".into()),
+        Error::Env(EnvError::NoClaude),
+        Error::Env(EnvError::NoAgy),
+        Error::Instructions(InstructionsError::UnreadAtStart(unread)),
+    ] {
+        assert!(error.whole_mac(), "{error}");
+    }
+    for error in [
+        Error::Env(EnvError::NoUserHome),
+        Error::Instructions(InstructionsError::Gone("text be-brief".into())),
+        Error::Stored("no".into()),
+        Error::SayFirst,
+    ] {
+        assert!(!error.whole_mac(), "{error}");
+    }
 }

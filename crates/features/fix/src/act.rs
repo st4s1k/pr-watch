@@ -396,7 +396,7 @@ impl Act<'_> {
                 .map_err(ShellError::into_failure)?;
                 log::action(&format!("{key}: {said}"));
             }
-            Err(why) => Self::failed_start(ctx, fixes, key, &kept.job, &why.to_string())?,
+            Err(why) => Self::failed_start(ctx, fixes, key, &kept.job, &why)?,
         }
         Ok(())
     }
@@ -406,14 +406,17 @@ impl Act<'_> {
         fixes: Fixes,
         key: &str,
         job: &str,
-        why: &str,
+        why: &Error,
     ) -> Result<(), Failure> {
+        log::action(&format!("{key}: the fix session did not start: {why}"));
+        if why.whole_mac() {
+            return Ok(());
+        }
         let failed: u32 = keep::Keep::on(ctx.conn)
             .note_get(FAILED_LOG, job)?
             .and_then(|count| count.parse().ok())
             .unwrap_or(0);
-        log::action(&format!("{key}: the fix session did not start: {why}"));
-        let decision = ActRule::decide_failed_start(job, failed, why);
+        let decision = ActRule::decide_failed_start(job, failed, &why.to_string());
         Shell {
             reg: ctx.reg,
             now: ctx.now,

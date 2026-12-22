@@ -432,6 +432,34 @@ mod plan_by_itself {
         let _ = std::fs::remove_dir_all(path);
     }
 
+    #[test]
+    fn an_instructions_list_that_cannot_be_read_marks_no_ticket_as_refused() {
+        let data = two_free_tickets();
+        let (path, dir, mut conn, reg) = setup("cut-list", 2, false, &data);
+        let list = dir.join("instructions/list.json");
+        std::fs::create_dir_all(list.parent().unwrap()).unwrap();
+        std::fs::write(&list, "{").unwrap();
+
+        let lines = follow_with_no_session_to_start(&dir, &reg, &mut conn, &data);
+
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(
+            lines[0].contains("Could not start: your instructions list cannot be read: "),
+            "{lines:?}"
+        );
+        for key in ["PRJ-40", "PRJ-41"] {
+            assert_eq!(
+                keep::Keep::on(&conn).note_get("plan-refused", key).unwrap(),
+                None,
+                "{key}"
+            );
+        }
+
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
     fn made_in_chat(conn: &Db, key: &str) {
         conn.write(|tx| MadeInChat::keep(tx, &key.parse().unwrap()))
             .unwrap();

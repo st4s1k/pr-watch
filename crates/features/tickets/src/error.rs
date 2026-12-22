@@ -1,5 +1,3 @@
-use prw_core::session::EnvError;
-
 use crate::{FirstPrError, InstructionsError, WorkError};
 
 #[derive(Debug, thiserror::Error)]
@@ -67,7 +65,9 @@ impl Error {
         matches!(
             self,
             Self::Db(_) | Self::DbFailure(_) | Self::Store(_) | Self::Work(WorkError::DbFailure(_))
-        ) || self.of_session().is_some_and(Self::mac_wide)
+        ) || self
+            .of_session()
+            .is_some_and(prw_sessions::Error::whole_mac)
     }
 
     pub fn usage_hold(&self) -> bool {
@@ -83,16 +83,6 @@ impl Error {
         } else {
             None
         }
-    }
-
-    fn mac_wide(why: &prw_sessions::Error) -> bool {
-        matches!(
-            why,
-            prw_sessions::Error::Db(_)
-                | prw_sessions::Error::DbFailure(_)
-                | prw_sessions::Error::Store(_)
-                | prw_sessions::Error::Env(EnvError::NoClaude | EnvError::NoAgy)
-        )
     }
 }
 

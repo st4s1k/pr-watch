@@ -102,7 +102,7 @@ fix session wrote), Behind main (rebase when clean), Merging. The state that own
 runs only in Behind main, after the owner before it is done; it is never put ahead of staged fixes. A PR in Merge
 refused whose base moved leaves to Behind main (`main_moved`) or Conflicts with main (`conflicts`), at any refusal count.
 Three moves go to Your call without a session (approved on 2026-11-05): Fixing to
-Your call when the fix session did not start 3 times in a row (the reason: the last start's words), Pushing to
+Your call when the fix session did not start 3 times in a row for the PR's own reason (its words: the last start's), Pushing to
 Your call when GitHub refuses the push (the reason: git's `!` and `remote:` lines, the staged row stays), and Behind
 main (also Conflicts with main) to Your call at once when the PR's checkout holds unsaved changes left from an earlier
 session (the reason: that line, with Keep or Set aside on the card; the rebase does not try again until the owner
@@ -145,7 +145,7 @@ On 2026-10-20, the maintainer asked to open a chat with a ticket's session when 
   (back to In review).
 - Three moves to Your call are the app's own (approved on 2026-11-05). Behind main to Your
   call comes at once when the checkout holds unsaved changes left from an earlier session. Fixing to Your call
-  comes when a fix session did not start 3 times in a row. A start that works clears the count. Fixing to Your call also
+  comes when a fix session did not start 3 times in a row for the PR's own reason. A start that works clears the count. Fixing to Your call also
   comes, by the app, when two fix sessions PR Watch started have ended with work still open (`fixstarts`, `STARTS = 2`);
   the card says it once, "2 fix sessions ended, 1 comment still open", with Start a fix session on that row (queued as option B on 2026-11-08). The card says why, for
   example "Unsaved changes left from an earlier session. Keep or Set aside". Pushing to Your call comes when git or

@@ -14,6 +14,7 @@ use rusqlite::types::{FromSql, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
 
 use crate::compose::Compose;
 use crate::keepgoing::{self, Nudges};
+use crate::listfault::ListFault;
 use crate::InstructionsError;
 use prw_guard::StepKind;
 use std::fmt::Write;
@@ -120,13 +121,14 @@ impl Job<'_> {
     }
 
     pub fn ready(&self, state_dir: &StateDir) -> Result<(), InstructionsError> {
-        self.compose(state_dir)
-            .map_or(Ok(()), |compose| compose.page(None).map(drop))
+        self.compose(state_dir).map_or(Ok(()), |compose| {
+            ListFault { state_dir }.follow(compose.page(None)).map(drop)
+        })
     }
 
     pub fn page(&self, state_dir: &StateDir) -> Result<Option<PathBuf>, InstructionsError> {
         self.compose(state_dir)
-            .map(|compose| compose.write())
+            .map(|compose| ListFault { state_dir }.follow(compose.write()))
             .transpose()
     }
 

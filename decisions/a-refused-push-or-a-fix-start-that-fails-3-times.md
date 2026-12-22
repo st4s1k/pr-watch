@@ -28,6 +28,10 @@ the app itself. The next check gives the rebase up and sends the PR back to Fixi
 Real leftover files still wait for Keep or Set aside. Why: on orders #196 a second rebase stopped in the folder
 after the solved one was pushed. Three fix starts read it as "Unsaved changes" and the PR sat in Your call. The
 dev chat picked it with the maintainer away, 2026-11-11 20:52; it can be undone.
+Then (2026-12-22): only a start that fails for the PR's own reason counts. A fault of the whole Mac holds every PR
+and ticket alike. Such faults are the database, no claude or agy, and an instructions list that cannot be read. Such a start
+leaves the PR in Fixing, and the next check tries again. The unread list is one entry in Errors. Why: one bad
+character in that list sent every PR to Your call, and each had to be brought back by hand.
 Why: the maintainer's quiz pick of 2026-11-05 22:20, for both starts and pushes. Two PRs retried a fix start every
 2 minutes for hours on unsaved changes left by an earlier session. A third sat in Pushing because the log kept
 only git's first line, and its second line named the missing `workflow` scope. The maintainer saw no need to

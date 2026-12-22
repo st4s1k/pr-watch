@@ -14,7 +14,7 @@ Each section folds at its heading. Click the heading, with its caret, to close i
 The sections stand in this order on screen. PR Watch matches a teammate's PR in the order **Draft**, **Approved**, **Not reviewed**, **In review**, then **Review requested**:
 
 - **Review requested**: GitHub asks you or your team for a review. An **Auto review** tag marks PRs queued for automatic review. Single-click selects a row; double-click or the row's **Detail** button opens its **Detail** pane.
-- **In review**: a PR Watch review pass or a review by you exists. **Asks you**, **Stopped**, and **Ready to approve** cards need you. Other tags are **Reviewing**, **Queued**, **Asked again**, **New commits**, **Changes asked**, **All handled** (every finding is handled), and **Nothing found**.
+- **In review**: a PR Watch review pass or a review by you exists. **Asks you**, **Stopped**, and **Ready to approve** cards need you. Other tags are **Reviewing**, **Queued**, **Asked again**, **New commits**, **Changes asked**, **All handled** (every finding is handled), and **Nothing found**. **Asked again** with nothing new since your review starts no review by itself. It waits for your **Review now**.
 - **Approved**, folded at first: your last own review on GitHub (`DISMISSED` ignored) is an approval.
 - **Draft**, folded at first: the PR is a draft on GitHub.
 - **Not reviewed**, folded at first: you moved the PR there with **Move to Not reviewed**, or no rule and no review ask takes it.

@@ -51,14 +51,30 @@ impl<'a> Place<'a> {
         }
     }
 
-    fn asked_detail(&self) -> String {
-        let who = self.who();
+    fn asked_whom(&self) -> Option<&'static str> {
         if self.card.pic.flags.review_requested {
-            format!("{who} asked you")
+            Some("you")
         } else if self.card.pic.team_ask.team_requested {
-            format!("{who} asked your team")
+            Some("your team")
         } else {
-            "Review requested".into()
+            None
+        }
+    }
+
+    fn asked_detail(&self) -> String {
+        self.asked_whom().map_or_else(
+            || "Review requested".into(),
+            |whom| format!("{} asked {whom}", self.who()),
+        )
+    }
+
+    fn asked_again_detail(&self) -> String {
+        match self.asked_whom() {
+            Some(whom) if self.card.pic.reviewed() => format!(
+                "{} asked {whom} again · nothing new since your review",
+                self.who()
+            ),
+            _ => self.asked_detail(),
         }
     }
 
@@ -110,7 +126,7 @@ impl<'a> Place<'a> {
                 let sha = card.pic.head_str().get(..7).unwrap_or(card.pic.head_str());
                 format!("Nothing outstanding at {sha}")
             }
-            Some(Tag::AskedAgain) => self.asked_detail(),
+            Some(Tag::AskedAgain) => self.asked_again_detail(),
             Some(Tag::NewCommits) => format!("{who} pushed new commits"),
             Some(Tag::ChangesAsked) => self.changes_detail(who),
             Some(Tag::AllHandled | Tag::NothingFound) => {
@@ -189,3 +205,7 @@ impl<'a> Place<'a> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/place.rs"]
+mod tests;

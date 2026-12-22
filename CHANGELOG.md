@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR you are asked to review again says so when nothing on it changed since your last review
+
+- **Changed** A PR you or your team are asked to review again now says when nothing is new since your review. Its row's hover text and its **Detail** read "Ann Lee asked you again · nothing new since your review". No review starts by itself for that, as before. Press **Review now** to run one.
+
 ### A review ends when its PR is merged or closed
 
 - **Fixed** When a PR is merged or closed while its review runs, the next check ends the review, and its worker takes the next PR. Before, the review ran to its end and used tokens for a result nobody waits for. The same goes for the private review of your own PR.

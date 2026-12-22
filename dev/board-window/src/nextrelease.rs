@@ -6,6 +6,7 @@ use eframe::egui::{
     accesskit::Role, collapsing_header::CollapsingState, pos2, vec2, Align, Color32, CornerRadius,
     Frame, Id, Label, Layout, Margin, Rect, RichText, Sense, Stroke, Ui, UiBuilder, WidgetInfo,
 };
+use jiff::Zoned;
 use prw_ui::density::Density;
 use prw_ui::icons::Icon;
 use prw_ui::parts::pill_width;
@@ -293,6 +294,10 @@ impl NextReleaseStrip {
             };
             ui.label(RichText::new(head).font(semibold(BODY)).color(amber));
             ui.add_space(TIGHT_GAP);
+            if let Some(line) = nr.wait_end_line(&Zoned::now()) {
+                ui.label(RichText::new(line).font(regular(BODY)).color(t.muted));
+                ui.add_space(TIGHT_GAP);
+            }
             for bug in &nr.bugs {
                 Self::blocker_row(ui, bug, t);
             }

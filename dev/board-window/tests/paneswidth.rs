@@ -142,6 +142,7 @@ fn rich_snapshot(tools_dir: Option<&PathBuf>) -> Value {
             title: "Blocking bug in narrow pane".into(),
             state: BlockerState::Building,
         }],
+        goes_out_by: Some(4_133_694_600),
         ..NextRelease::default()
     });
     if let Some(dir) = tools_dir {

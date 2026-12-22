@@ -1226,8 +1226,7 @@ fn next_release_strip_up_to_date_single_line() {
     );
 }
 
-#[test]
-fn next_release_strip_click_expands_two_column_drawer() {
+fn opened_next_release(goes_out_by: Option<i64>) -> Harness<'static, Board> {
     let mut r = saved();
     r["next_release"] = json!({
         "latest_tag": "v1.429.0",
@@ -1248,6 +1247,9 @@ fn next_release_strip_click_expands_two_column_drawer() {
         "cutting_minutes": null,
         "failed_log": null,
     });
+    if let Some(end) = goes_out_by {
+        r["next_release"]["goes_out_by"] = json!(end);
+    }
     let mut h = common::drawn_from(Board::new(r), common::WIDE);
     h.get(
         By::new()
@@ -1256,6 +1258,12 @@ fn next_release_strip_click_expands_two_column_drawer() {
     )
     .click();
     settle(&mut h);
+    h
+}
+
+#[test]
+fn next_release_strip_click_expands_two_column_drawer() {
+    let h = opened_next_release(None);
     let strip = card(&h, "NEXT RELEASE").frame;
     let changes_head = words(&h, "Changes (3)")
         .into_iter()
@@ -1286,6 +1294,38 @@ fn next_release_strip_click_expands_two_column_drawer() {
                 .any(|t| strip.contains(t.rect.center())),
             "missing {text} in expanded drawer"
         );
+    }
+}
+
+#[test]
+fn next_release_strip_says_when_the_wait_for_listed_bugs_ends() {
+    let end = jiff::civil::date(2100, 12, 23)
+        .at(16, 30, 0, 0)
+        .to_zoned(jiff::tz::TimeZone::system())
+        .unwrap()
+        .timestamp()
+        .as_second();
+    for (goes_out_by, said) in [
+        (
+            Some(end),
+            Some("The release goes out at 12-23 16:30 at the latest"),
+        ),
+        (Some(0), Some("The release goes out at the next look")),
+        (None, None),
+    ] {
+        let h = opened_next_release(goes_out_by);
+        let count = h
+            .query_all_by_label_contains("The release goes out")
+            .count();
+        assert_eq!(count, usize::from(said.is_some()));
+        let Some(said) = said else {
+            continue;
+        };
+        let rect_of = |text: &str| h.get_by_label(text).rect();
+        let line = rect_of(said);
+        assert!(card(&h, "NEXT RELEASE").frame.contains_rect(line));
+        assert!(rect_of("Blocking bugs (3 frozen from v1.429.0)").max.y <= line.min.y);
+        assert!(line.max.y <= rect_of("Retry backoff skips stale lock").min.y);
     }
 }
 

@@ -1,3 +1,4 @@
+use super::when::When;
 use super::{hm_of, record, Kept};
 use crate::watchdog::pressure::PROC_WHY;
 use crate::Error;
@@ -305,19 +306,6 @@ pub(crate) fn now_hm() -> String {
     jiff::Zoned::now().strftime("%H:%M").to_string()
 }
 
-fn day_and_hm(stamp: &str, now: &jiff::Zoned) -> String {
-    let date = stamp.chars().take(10).collect::<String>().replace(' ', "T");
-    if date == now.strftime("%Y-%m-%d").to_string() {
-        hm_of(stamp)
-    } else {
-        format!(
-            "{} {}",
-            date.chars().skip(5).collect::<String>(),
-            hm_of(stamp)
-        )
-    }
-}
-
 fn since(paused: &PausedBy, now: &jiff::Zoned) -> Result<String, Error> {
     let PausedBy {
         since: value, file, ..
@@ -326,7 +314,7 @@ fn since(paused: &PausedBy, now: &jiff::Zoned) -> Result<String, Error> {
         return Ok(now.strftime("%H:%M").to_string());
     }
     match iso(value) {
-        Some(_) => Ok(day_and_hm(value, now)),
+        Some(at) => Ok(When::day_and_hm(at, now)),
         None => Err(Error::Unread(format!(
             "{file}: paused \"{value}\" is not a time"
         ))),

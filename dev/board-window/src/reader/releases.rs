@@ -13,6 +13,7 @@ use super::when::When;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::lanemark::LaneMark;
+use crate::ship::freeze::Freeze;
 use crate::ship::release::ReleaseCut;
 use crate::ship::world::KIND;
 use crate::Error;
@@ -341,6 +342,7 @@ pub struct NextRelease {
     pub cutting_minutes: Option<u64>,
     pub failed_log: Option<String>,
     pub scan_stopped: Option<String>,
+    pub goes_out_by: Option<i64>,
 }
 
 impl NextRelease {
@@ -385,6 +387,16 @@ impl NextRelease {
             Seg::Wait
         };
         [changes, bugs, suite, publish]
+    }
+
+    pub fn wait_end_line(&self, now: &Zoned) -> Option<String> {
+        let end = Timestamp::from_second(self.goes_out_by?).ok()?;
+        Some(if end <= now.timestamp() {
+            "The release goes out at the next look".into()
+        } else {
+            let end = When::day_and_hm(end, now);
+            format!("The release goes out at {end} at the latest")
+        })
     }
 
     pub fn unreleased_titles(changelog: &str) -> Vec<String> {
@@ -446,6 +458,7 @@ pub struct NextInputs<'a> {
     pub procs: &'a [Proc],
     pub queues: &'a [(&'static str, Listed<QueueRow>)],
     pub parked: &'a [(&'static str, Listed<ParkedRow>)],
+    pub gate_holds: bool,
     pub now: Timestamp,
 }
 
@@ -537,6 +550,15 @@ fn newest_tag(kept: &mut Kept, repo: &Path) -> String {
         .to_string()
 }
 
+fn tag_at(kept: &mut Kept, repo: &Path, tag: &str) -> Option<i64> {
+    if tag.is_empty() {
+        return None;
+    }
+    let args = ["log", "-1", "--format=%ct", tag];
+    let said = kept_git(kept, repo, MAIN, &args, "git log").ok()?;
+    said.trim().parse().ok()
+}
+
 fn elapsed_minutes(began: Option<Timestamp>, now: Timestamp) -> u64 {
     began.map_or(0, |at| {
         ((now.as_second() - at.as_second()).max(0) / 60).cast_unsigned()
@@ -594,6 +616,11 @@ pub fn read_next(kept: &mut Kept, inputs: &NextInputs<'_>) -> NextRelease {
     };
     let bug_ids = freeze_ids(kept, &state, "bugs", None);
     let bugs = resolve_blockers(&bug_ids, "bugs", inputs.queues, inputs.parked);
+    let goes_out_by = if bugs.is_empty() {
+        None
+    } else {
+        tag_at(kept, repo, &latest_tag).map(|at| Freeze::wait_end(at, inputs.gate_holds))
+    };
     let suite_ids = freeze_ids(kept, &state, "tests", Some("lane-suite.json"));
     let suite_blockers = resolve_blockers(&suite_ids, "testfix", inputs.queues, inputs.parked);
     let (suite_running, suite_passed) = suite_status(kept, &state, inputs.log, inputs.now);
@@ -629,5 +656,6 @@ pub fn read_next(kept: &mut Kept, inputs: &NextInputs<'_>) -> NextRelease {
         cutting_minutes,
         failed_log,
         scan_stopped,
+        goes_out_by,
     }
 }

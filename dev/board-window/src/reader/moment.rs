@@ -218,18 +218,7 @@ impl Moment {
         let lines = PastLog::card(&log, at.log.is_file(), zoned);
         let apart = lanes::split(&log);
         let used = usage::read_at(kept, tools, zoned, &at.gate);
-        let agy: Vec<String> = set
-            .lanes
-            .keys()
-            .filter(|k| Sources::off_subscription(&set, k))
-            .map(|k| {
-                if k.is_empty() {
-                    "queue".to_string()
-                } else {
-                    k.clone()
-                }
-            })
-            .collect();
+        let agy = Sources::lanes_off_subscription(&set);
         let mac = mac_waits(tools, &apart);
         let seen = runner::Inputs {
             table,
@@ -454,6 +443,7 @@ impl Moment {
                 procs: still,
                 queues: &queues,
                 parked: &parked,
+                gate_holds: used.held.is_some(),
                 now,
             },
         );

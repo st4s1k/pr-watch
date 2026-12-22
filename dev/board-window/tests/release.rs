@@ -1494,15 +1494,30 @@ fn a_frozen_tests_item_whose_test_still_fails_holds_the_release() {
     );
 }
 
+fn local(day: i8, hour: i8, minute: i8) -> i64 {
+    jiff::civil::date(2026, 12, day)
+        .at(hour, minute, 0, 0)
+        .to_zoned(jiff::tz::TimeZone::system())
+        .unwrap()
+        .timestamp()
+        .as_second()
+}
+
+fn released_at_0430() -> shipkit::Kit {
+    let mut w = kit();
+    (w.tag_at, w.seconds) = (Some(local(22, 4, 30)), local(22, 6, 0));
+    w
+}
+
 #[test]
 fn a_cut_waits_for_the_bugs_listed_at_the_last_release() {
-    let mut w = kit();
+    let mut w = released_at_0430();
     w.lists("bugs", Some(&["a", "b"]), Some(&["a", "c"]));
     shipkit::release_cut(&mut w);
     assert_eq!(w.steps, ["fetch"]);
     assert_eq!(
         told(&w),
-        ["  release waits for 1 bug queued at the last release"]
+        ["  release waits for 1 bug queued at the last release, until 16:30 at the latest"]
     );
     w.kind = "patch".into();
     shipkit::release_cut(&mut w);
@@ -1548,26 +1563,26 @@ fn bugs_held_by_a_pause_of_the_lane_do_not_hold_the_cut() {
 
 #[test]
 fn only_the_bugs_above_the_pause_mark_hold_the_cut() {
-    let mut w = kit();
+    let mut w = released_at_0430();
     w.lists("bugs", Some(&["a", "b", "c"]), Some(&["a", "b", "c"]));
     w.by_hand
         .insert("bugs".into(), vec!["b".into(), "c".into()]);
     shipkit::release_cut(&mut w);
     assert_eq!(
         told(&w),
-        ["  release waits for 1 bug queued at the last release"]
+        ["  release waits for 1 bug queued at the last release, until 16:30 at the latest"]
     );
 }
 
 #[test]
 fn a_gate_wait_is_no_pause_by_hand() {
-    let mut w = kit();
+    let mut w = released_at_0430();
     w.lists("bugs", Some(&["a"]), Some(&["a"]));
     w.gate = Some(600);
     shipkit::release_cut(&mut w);
     assert_eq!(
         told(&w),
-        ["  release waits for 1 bug queued at the last release"]
+        ["  release waits for 1 bug queued at the last release, until 07:30 at the latest"]
     );
 }
 
@@ -1606,27 +1621,111 @@ fn a_gate_wait_over_3_hours_releases_at_once() {
     );
 
     let mut short = waiting();
-    (short.gate, short.seconds, short.tag_at) = (Some(600), 10 * H3, 10 * H3 - 2 * 3600);
+    (short.gate, short.seconds, short.tag_at) =
+        (Some(600), local(22, 6, 30), Some(local(22, 4, 30)));
     shipkit::release_cut(&mut short);
     assert_eq!(
         told(&short),
-        ["  release waits for 1 bug queued at the last release"]
+        ["  release waits for 1 bug queued at the last release, until 07:30 at the latest"]
     );
 
     let mut old = waiting();
-    (old.gate, old.seconds, old.tag_at) = (Some(600), 10 * H3, 10 * H3 - H3);
+    (old.gate, old.seconds, old.tag_at) = (Some(600), 10 * H3, Some(10 * H3 - H3));
     shipkit::release_cut(&mut old);
     assert_eq!(told(&old), ["  release goes out: the usage gate holds the builds and the last release is 3 hours old", "  released v1.3.0"]);
 }
 
+fn one_listed_bug(seconds: i64, tag_at: Option<i64>) -> shipkit::Kit {
+    let mut w = kit();
+    (w.seconds, w.tag_at) = (seconds, tag_at);
+    w.lists("bugs", Some(&["a"]), Some(&["a", "new"]));
+    w
+}
+
+#[test]
+fn listed_bugs_hold_a_release_until_the_last_one_is_12_hours_old() {
+    let tag = Some(local(22, 4, 30));
+    let mut young = one_listed_bug(local(22, 16, 29), tag);
+    shipkit::release_cut(&mut young);
+    assert_eq!(
+        told(&young),
+        ["  release waits for 1 bug queued at the last release, until 16:30 at the latest"]
+    );
+    assert_eq!(listed(&young, "bugs"), Some(ids(&["a"])));
+
+    let mut old = one_listed_bug(local(22, 16, 30), tag);
+    shipkit::release_cut(&mut old);
+    assert_eq!(
+        told(&old),
+        [
+            "  release goes out: the last release is 12 hours old, 1 bug of its list is left",
+            "  released v1.3.0"
+        ]
+    );
+    assert_eq!(listed(&old, "bugs"), Some(ids(&["a", "new"])));
+
+    let mut three = one_listed_bug(local(22, 16, 30), tag);
+    three.lists("bugs", Some(&["a", "b", "c"]), Some(&["a", "b", "c"]));
+    assert_eq!(shipkit::freeze_hold(&mut three, false), None);
+    assert_eq!(
+        told(&three),
+        ["  release goes out: the last release is 12 hours old, 3 bugs of its list are left"]
+    );
+}
+
+#[test]
+fn a_look_at_a_wait_that_is_over_says_and_writes_nothing() {
+    let mut w = one_listed_bug(local(22, 16, 30), Some(local(22, 4, 30)));
+    assert_eq!(shipkit::freeze_hold(&mut w, true), None);
+    assert_eq!(told(&w), Vec::<String>::new());
+    assert_eq!(listed(&w, "bugs"), Some(ids(&["a"])));
+}
+
+#[test]
+fn the_wait_for_listed_bugs_names_the_day_of_an_end_that_is_not_today() {
+    let mut w = one_listed_bug(local(22, 17, 0), Some(local(22, 16, 30)));
+    w.lists("bugs", Some(&["a", "b"]), Some(&["a", "b"]));
+    assert_eq!(
+        shipkit::freeze_hold(&mut w, true).as_deref(),
+        Some("  release waits for 2 bugs queued at the last release, until 12-23 04:30 at the latest")
+    );
+}
+
+#[test]
+fn listed_bugs_hold_a_release_with_no_end_when_the_last_ones_time_is_not_known() {
+    let mut w = one_listed_bug(local(22, 17, 0), None);
+    assert_eq!(
+        shipkit::freeze_hold(&mut w, false).as_deref(),
+        Some("  release waits for 1 bug queued at the last release")
+    );
+}
+
+#[test]
+fn a_red_suite_holds_a_release_however_old_the_last_one_is() {
+    let mut w = one_listed_bug(local(22, 17, 30), Some(local(22, 4, 30)));
+    w.lists("tests", Some(&["t"]), Some(&["t"]));
+    shipkit::release_cut(&mut w);
+    assert_eq!(w.steps, ["fetch"]);
+    assert_eq!(
+        told(&w),
+        [
+            "  release goes out: the last release is 12 hours old, 1 bug of its list is left",
+            "  release waits for 1 tests-lane item of the red suite"
+        ]
+    );
+}
+
 #[test]
 fn a_release_ignores_a_blocked_item_and_waits_only_for_buildable_ones() {
-    let mut w = kit();
+    let mut w = released_at_0430();
     w.lists("bugs", Some(&["a", "r"]), Some(&["a", "r"]));
     w.blocked.insert("bugs".into(), vec!["r".into()]);
     assert_eq!(
         shipkit::freeze_hold(&mut w, false),
-        Some("  release waits for 1 bug queued at the last release".into())
+        Some(
+            "  release waits for 1 bug queued at the last release, until 16:30 at the latest"
+                .into()
+        )
     );
 }
 

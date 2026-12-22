@@ -299,7 +299,7 @@ impl Sessions for Real {
 
 impl Releases for Real {
     fn tag_at(&self) -> i64 {
-        self.ship.borrow_mut().tag_at()
+        self.ship.borrow_mut().tag_at().unwrap_or(0)
     }
 
     fn tagged(&self, version: &str) -> bool {

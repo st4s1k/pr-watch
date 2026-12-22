@@ -225,6 +225,23 @@ fn a_cut_that_would_wait_starts_nothing_and_says_why_once() {
 }
 
 #[test]
+fn two_looks_a_minute_apart_at_one_wait_for_listed_bugs_say_one_line() {
+    let mut ship = kit();
+    ship.lists("bugs", Some(&["a"]), Some(&["a"]));
+    ship.tag_at = Some(NOW - 7200);
+    let mut w = to_cut();
+    for now in [NOW, NOW + 60] {
+        ship.seconds = now;
+        w.now = now;
+        w.cut_waits = shipkit::freeze_hold(&mut ship, true);
+        watchkit::cut_left(&mut w);
+    }
+    assert_eq!(w.said.len(), 1, "{:?}", w.said);
+    assert!(w.said[0].ends_with(" at the latest"), "{:?}", w.said);
+    assert_eq!(w.started, Vec::<String>::new());
+}
+
+#[test]
 fn a_fix_under_24_h_logs_why_it_waits_once_and_a_tag_under_1_h_says_nothing() {
     let mut young_tag = Made {
         tag_at: NOW - 59 * 60,

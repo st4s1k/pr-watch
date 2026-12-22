@@ -8,7 +8,9 @@ use prw_dev::reader::items::Listed;
 use prw_dev::reader::parked::ParkedRow;
 use prw_dev::reader::procs::ps_lines;
 use prw_dev::reader::queue::QueueRow;
-use prw_dev::reader::releases::{self, Blocker, BlockerState, Made, NextInputs, Released};
+use prw_dev::reader::releases::{
+    self, Blocker, BlockerState, Made, NextInputs, NextRelease, Released,
+};
 use prw_dev::reader::systems;
 use prw_dev::reader::{Kept, Moment};
 use prw_dev::Board;
@@ -521,6 +523,7 @@ fn next_release_up_to_date_when_unreleased_has_no_titles() {
             procs: &[],
             queues: &[],
             parked: &[],
+            gate_holds: false,
             now: at("2026-12-14 15:00"),
         },
     );
@@ -591,6 +594,7 @@ fn next_release_waiting_on_frozen_bugs_and_red_suite_tests() {
             procs: &[],
             queues: &queues,
             parked: &parked,
+            gate_holds: false,
             now: at("2026-12-14 15:00"),
         },
     );
@@ -631,6 +635,85 @@ fn next_release_waiting_on_frozen_bugs_and_red_suite_tests() {
     assert_eq!(got.steps(), [Seg::Done, Seg::Held, Seg::Held, Seg::Wait]);
 }
 
+fn listed_bug_read(tag: &str, listed: &str, gate_holds: bool) -> NextRelease {
+    let t = Tools::new(tag);
+    commit_at(
+        &t,
+        "2026-12-22T04:30:00+00:00",
+        "Release v1.429.0",
+        &[("a.txt", "a")],
+    );
+    tag_head(&t, "v1.429.0");
+    commit_files(&t, "Later work", &[("b.txt", "b")]);
+    push(&t);
+    let state = t.path().join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::write(state.join("lane-bugs.json"), listed).unwrap();
+    let queues = vec![(
+        "bugs",
+        Listed {
+            rows: vec![next_row("bug-a", "Retry backoff skips stale lock", false)],
+            bad: vec![],
+        },
+    )];
+    releases::read_next(
+        &mut Kept::default(),
+        &NextInputs {
+            tools: t.path(),
+            log: &[],
+            procs: &[],
+            queues: &queues,
+            parked: &[],
+            gate_holds,
+            now: at("2026-12-22 15:00"),
+        },
+    )
+}
+
+#[test]
+fn next_release_ends_its_wait_for_listed_bugs_12_hours_after_the_tag_or_3_under_the_gate() {
+    let end = |at: &str| Some(at.parse::<jiff::Timestamp>().unwrap().as_second());
+    let listed = r#"{"freeze":["bug-a"]}"#;
+    assert_eq!(
+        listed_bug_read("next-end", listed, false).goes_out_by,
+        end("2026-12-22T16:30:00Z")
+    );
+    assert_eq!(
+        listed_bug_read("next-end-gate", listed, true).goes_out_by,
+        end("2026-12-22T07:30:00Z")
+    );
+    assert_eq!(
+        listed_bug_read("next-end-none", r#"{"freeze":[]}"#, false).goes_out_by,
+        None,
+        "no listed bug, no wait"
+    );
+}
+
+#[test]
+fn next_release_says_the_end_of_its_wait_as_a_clock_time() {
+    let now = at("2026-12-22 15:00").to_zoned(TimeZone::system());
+    let said = |end: &str| {
+        NextRelease {
+            goes_out_by: Some(at(end).as_second()),
+            ..NextRelease::default()
+        }
+        .wait_end_line(&now)
+    };
+    assert_eq!(
+        said("2026-12-22 16:30").as_deref(),
+        Some("The release goes out at 16:30 at the latest")
+    );
+    assert_eq!(
+        said("2026-12-23 04:30").as_deref(),
+        Some("The release goes out at 12-23 04:30 at the latest")
+    );
+    assert_eq!(
+        said("2026-12-22 15:00").as_deref(),
+        Some("The release goes out at the next look")
+    );
+    assert_eq!(NextRelease::default().wait_end_line(&now), None);
+}
+
 #[test]
 fn next_release_suite_running_sets_suite_step_now() {
     let t = Tools::new("next-suite-running");
@@ -661,6 +744,7 @@ fn next_release_suite_running_sets_suite_step_now() {
             procs: &[],
             queues: &[],
             parked: &[],
+            gate_holds: false,
             now: at("2026-12-14 15:00"),
         },
     );
@@ -691,6 +775,7 @@ fn next_release_cutting_dmg_sets_publish_step_now() {
             procs: &procs,
             queues: &[],
             parked: &[],
+            gate_holds: false,
             now: at("2026-12-14 15:00"),
         },
     );
@@ -724,6 +809,7 @@ fn next_release_failed_cut_sets_publish_step_held_with_log() {
             procs: &[],
             queues: &[],
             parked: &[],
+            gate_holds: false,
             now: at("2026-12-14 15:00"),
         },
     );
@@ -761,6 +847,7 @@ fn next_release_scan_stopped_sets_publish_step_held_with_reason_and_log() {
             procs: &[],
             queues: &[],
             parked: &[],
+            gate_holds: false,
             now: at("2026-12-17 15:45"),
         },
     );
@@ -800,6 +887,7 @@ fn unpushed_local_tag_does_not_bump_newest_release_newest_tag_or_read_next() {
             procs: &[],
             queues: &[],
             parked: &[],
+            gate_holds: false,
             now: at("2026-12-20 12:00"),
         },
     );
@@ -830,6 +918,7 @@ fn next_release_cutting_keeps_cutting_version_over_bumped_changelog() {
             procs: &procs,
             queues: &[],
             parked: &[],
+            gate_holds: false,
             now: at("2026-12-20 12:00"),
         },
     );

@@ -103,7 +103,7 @@ pub struct Kit {
     pub freeze: BTreeMap<String, Vec<String>>,
     pub gate: Option<i64>,
     pub seconds: i64,
-    pub tag_at: i64,
+    pub tag_at: Option<i64>,
     pub suites: Vec<Suite>,
     pub parked: BTreeMap<String, (String, String)>,
     pub queued_items: BTreeMap<String, (String, String)>,
@@ -212,7 +212,7 @@ pub fn kit() -> Kit {
         freeze: LISTED.iter().map(|f| (f.to_string(), vec![])).collect(),
         gate: None,
         seconds: 0,
-        tag_at: 0,
+        tag_at: None,
         suites: vec![],
         parked: BTreeMap::new(),
         queued_items: BTreeMap::new(),
@@ -427,7 +427,7 @@ impl Clock for Roles {
     fn seconds(&self) -> i64 {
         self.borrow().seconds
     }
-    fn tag_at(&self) -> i64 {
+    fn tag_at(&self) -> Option<i64> {
         self.borrow().tag_at
     }
     fn gate_wait(&self) -> Option<i64> {

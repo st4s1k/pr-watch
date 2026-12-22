@@ -221,6 +221,14 @@ impl Sources {
             && s.first_step_open(settings_key, "build", "M", now).0 != Step::Subscription
     }
 
+    pub fn lanes_off_subscription(s: &Settings) -> Vec<String> {
+        s.lanes
+            .keys()
+            .filter(|k| Self::off_subscription(s, k))
+            .map(|k| if k.is_empty() { "queue" } else { k }.to_string())
+            .collect()
+    }
+
     fn picked(s: &Settings, key: &str) -> Option<Source> {
         if JOBS.iter().any(|(k, ..)| *k == key) {
             return s.jobs.get(key)?.source.clone().ok();

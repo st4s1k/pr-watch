@@ -26,6 +26,13 @@ impl When {
         }
     }
 
+    pub fn day_and_hm(at: Timestamp, now: &Zoned) -> String {
+        let at = at.to_zoned(now.time_zone().clone());
+        let today = at.date() == now.date();
+        at.strftime(if today { "%H:%M" } else { "%m-%d %H:%M" })
+            .to_string()
+    }
+
     pub fn back(until: i64, now: Timestamp, zone: &TimeZone, at: &str) -> Option<String> {
         if until <= now.as_second() {
             return None;

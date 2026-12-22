@@ -636,17 +636,16 @@ impl Clock for Real {
         Timestamp::now().as_second()
     }
 
-    fn tag_at(&self) -> i64 {
+    fn tag_at(&self) -> Option<i64> {
         let tag = self.newest_tag();
         if tag.is_empty() {
-            0
-        } else {
-            self.git(&["log", "-1", "--format=%ct", &tag])
-                .stdout
-                .trim()
-                .parse()
-                .unwrap_or(0)
+            return None;
         }
+        self.git(&["log", "-1", "--format=%ct", &tag])
+            .stdout
+            .trim()
+            .parse()
+            .ok()
     }
 
     fn gate_wait(&self) -> Option<i64> {

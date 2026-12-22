@@ -1,9 +1,6 @@
 use prw_types::statedir::StateDir;
 use std::path::PathBuf;
 
-use prw_core::cli::provider::MockProvider;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
@@ -12,6 +9,7 @@ use prw_store::door::Call;
 use prw_store::store;
 
 use super::*;
+use crate::runparts::RunParts;
 use crate::step::Step;
 use prw_types::fresh_dir;
 
@@ -67,27 +65,13 @@ fn run_reread(
     find_claude: bool,
     setup_sessions: impl FnOnce(&mut MockSessions),
 ) -> Vec<String> {
-    let mut sessions = MockSessions::new();
-    setup_sessions(&mut sessions);
-    let mut programs = MockPrograms::new();
-    programs.expect_find().returning(move |name| {
+    let mut parts = RunParts::new();
+    setup_sessions(&mut parts.sessions);
+    parts.programs.expect_find().returning(move |name| {
         (find_claude && name == "claude").then(|| PathBuf::from("/fake/claude"))
     });
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
     Reread {
-        run: &crate::ticketrun::TicketRun {
-            state_dir: dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            sorting: &crate::runparts::RunParts::sorting(),
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
-        },
+        run: &parts.run(dir, None),
         now: BEGAN + minutes * 60,
     }
     .run(reg, conn)

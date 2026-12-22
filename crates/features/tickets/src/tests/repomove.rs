@@ -7,6 +7,7 @@ use prw_core::sessions::MockSessions;
 use prw_store::store;
 
 use super::*;
+use crate::runparts::programs_with_claude;
 use prw_types::fresh_dir;
 
 #[test]
@@ -93,13 +94,7 @@ fn immediate_restart_closes_and_resumes_the_session_through_its_parts() {
                 && command.iter().any(|arg| arg == "Moved to billing.")
         })
         .returning(|_, _, _, _| Ok(()));
-    let mut programs = MockPrograms::new();
-    programs
-        .expect_find()
-        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-    programs
-        .expect_docker_prune()
-        .returning(|_| Ok(String::new()));
+    let programs = programs_with_claude();
     let skill = dir.session_skills().join("skills/prw-pr-implement");
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
@@ -214,17 +209,6 @@ impl Moved {
         sessions
     }
 
-    fn programs() -> MockPrograms {
-        let mut programs = MockPrograms::new();
-        programs
-            .expect_find()
-            .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-        programs
-            .expect_docker_prune()
-            .returning(|_| Ok(String::new()));
-        programs
-    }
-
     fn run(
         &self,
         conn: &mut Db,
@@ -288,7 +272,7 @@ fn repomove_run_checks_out_the_new_repo_renames_the_session_and_restarts() {
             &mut conn,
             &git,
             &sessions,
-            &Moved::programs(),
+            &programs_with_claude(),
             &Restart::Now,
         )
         .unwrap();
@@ -322,7 +306,7 @@ fn a_move_whose_session_cannot_start_puts_the_ticket_back_and_can_be_asked_again
                 Ok(())
             }
         });
-    let programs = Moved::programs();
+    let programs = programs_with_claude();
 
     let first = moved.run(&mut conn, &git, &sessions, &programs, &Restart::Now);
 
@@ -344,7 +328,7 @@ fn a_move_whose_restart_cannot_be_spawned_puts_the_ticket_back() {
     let mut conn = store::open(&moved.dir.db()).unwrap();
     let git = moved.git(1);
     let sessions = Moved::sessions();
-    let mut programs = Moved::programs();
+    let mut programs = programs_with_claude();
     programs
         .expect_prw()
         .times(1)

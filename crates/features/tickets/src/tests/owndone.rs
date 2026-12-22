@@ -1,7 +1,3 @@
-use prw_core::cli::provider::MockProvider;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
-use prw_core::sessions::MockSessions;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::door::{Call, Kept};
@@ -14,6 +10,7 @@ use std::sync::Arc;
 use super::*;
 use crate::flow::TABLE;
 use crate::read::Read;
+use crate::runparts::RunParts;
 use prw_types::fresh_dir;
 
 const T0: i64 = 1_762_074_000;
@@ -101,24 +98,8 @@ fn own_done_ends_own_task_keeps_plain_and_notes_teammate_refusal_once() {
     );
 
     let rows = crate::read::all(&data);
-    let (sessions, programs, claude, notifier) = (
-        MockSessions::new(),
-        MockPrograms::new(),
-        MockProvider::new(),
-        MockNotifier::new(),
-    );
-    let run = TicketRun {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
+    let parts = RunParts::new();
+    let run = parts.run(&dir, None);
     let own_done = OwnDone {
         run: &run,
         reg: &reg,

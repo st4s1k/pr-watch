@@ -2,8 +2,6 @@ use prw_types::statedir::StateDir;
 use std::path::PathBuf;
 
 use mockall::predicate::{eq, function};
-use prw_core::cli::provider::MockProvider;
-use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
@@ -14,6 +12,7 @@ use prw_store::store;
 
 use super::*;
 use crate::flow::TABLE;
+use crate::runparts::{programs_with_claude, RunParts};
 use crate::step::Step;
 use prw_types::fresh_dir;
 
@@ -59,23 +58,13 @@ fn with_parts<R>(
     setup_programs: impl FnOnce(&mut MockPrograms),
     f: impl FnOnce(&Parts<'_>) -> R,
 ) -> R {
-    let mut sessions = MockSessions::new();
-    setup_sessions(&mut sessions);
-    let mut programs = MockPrograms::new();
-    setup_programs(&mut programs);
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
+    let mut parts = RunParts::new();
+    setup_sessions(&mut parts.sessions);
+    setup_programs(&mut parts.programs);
     let run = crate::ticketrun::TicketRun {
-        state_dir: dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
         git,
         branches,
-        reads: None,
+        ..parts.run(dir, None)
     };
     f(&Parts { run: &run })
 }
@@ -261,14 +250,7 @@ fn second_repo(
                 .returning(|_, _, _, _| Ok(()));
             sessions.expect_send().returning(|_, _| Ok(()));
         },
-        |programs| {
-            programs
-                .expect_find()
-                .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-            programs
-                .expect_docker_prune()
-                .returning(|_| Ok(String::new()));
-        },
+        |programs| *programs = programs_with_claude(),
         |parts| {
             let begun = parts.begin_parts(&mut conn, &data);
             let told = parts.tell_parts(&mut conn);
@@ -518,14 +500,7 @@ fn reopened_ticket_starts_and_keeps_part_session_despite_old_merged_or_closed_pr
                     .returning(|_, _, _, _| Ok(()));
                 sessions.expect_end().times(1).returning(|_| Ok(()));
             },
-            |programs| {
-                programs
-                    .expect_find()
-                    .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-                programs
-                    .expect_docker_prune()
-                    .returning(|_| Ok(String::new()));
-            },
+            |programs| *programs = programs_with_claude(),
             |parts| {
                 let started = parts.begin_parts(&mut conn, &data);
                 assert_eq!(started.len(), 1, "{case}: {started:?}");

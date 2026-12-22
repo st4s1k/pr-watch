@@ -1,6 +1,9 @@
+use std::path::PathBuf;
+
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
+use prw_core::session::{ClientError, StartError};
 use prw_core::sessions::MockSessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_types::statedir::StateDir;
@@ -9,11 +12,11 @@ use crate::sorting::Sorting;
 use crate::ticketrun::TicketRun;
 
 pub(crate) struct RunParts {
-    sessions: MockSessions,
-    programs: MockPrograms,
-    claude: MockProvider,
-    notifier: MockNotifier,
-    sorting: Sorting,
+    pub(crate) sessions: MockSessions,
+    pub(crate) programs: MockPrograms,
+    pub(crate) claude: MockProvider,
+    pub(crate) notifier: MockNotifier,
+    pub(crate) sorting: Sorting,
 }
 
 impl RunParts {
@@ -49,4 +52,31 @@ impl RunParts {
             reads: None,
         }
     }
+}
+
+pub(crate) fn programs_with_claude() -> MockPrograms {
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_find()
+        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
+    programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+    programs
+}
+
+pub(crate) fn sessions_starting(
+    times: usize,
+    answer: fn() -> Result<(), StartError>,
+) -> MockSessions {
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .times(times)
+        .returning(move |_, _, _, _| answer());
+    sessions
 }

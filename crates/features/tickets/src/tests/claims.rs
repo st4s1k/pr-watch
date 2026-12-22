@@ -1,7 +1,7 @@
 use super::*;
 use crate::mysession;
+use crate::runparts::RunParts;
 use prw_core::cli::provider::MockProvider;
-use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
@@ -208,20 +208,14 @@ fn with_claims<R>(
         .times(messages)
         .withf(|_, prompt, _| prompt.contains("ABC-101") && prompt.contains("claim-ticket"))
         .returning(|_, _, _| Ok("SENT".into()));
-    let notifier = MockNotifier::new();
+    let parts = RunParts {
+        sessions,
+        programs,
+        claude,
+        ..RunParts::new()
+    };
     let claims = Claims {
-        run: &crate::ticketrun::TicketRun {
-            state_dir: dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            sorting: &crate::runparts::RunParts::sorting(),
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
-        },
+        run: &parts.run(dir, None),
     };
     run(&claims)
 }
@@ -363,23 +357,6 @@ fn claim_that_cannot_read_the_sessions_keeps_no_claim_and_moves_nothing() {
     let _ = std::fs::remove_dir_all(path);
 }
 
-#[test]
-fn claim_that_cannot_read_a_prs_card_answers_an_error() {
-    let (path, dir, mut conn, reg) = story_with_fixing_pr("unread-card", "no_such_state");
-
-    let claimed = with_claims(&dir, 0, 0, |claims| {
-        claims.claim(&reg, &mut conn, "PRJ-1", Holder::Terminal, 1_000_010)
-    });
-
-    let said = claimed.unwrap_err().to_string();
-    assert!(
-        said.contains("orders#167") && said.contains("no_such_state"),
-        "{said}"
-    );
-    drop(conn);
-    let _ = std::fs::remove_dir_all(path);
-}
-
 fn build_session_live(conn: &Db) -> bool {
     Record::live(conn)
         .unwrap()
@@ -396,7 +373,11 @@ fn claim_that_cannot_read_a_prs_card_writes_nothing_and_a_later_claim_closes_the
         claims.claim(&reg, &mut conn, "PRJ-1", Holder::Terminal, 1_000_010)
     });
 
-    assert!(first.is_err(), "{first:?}");
+    let said = first.unwrap_err().to_string();
+    assert!(
+        said.contains("orders#167") && said.contains("no_such_state"),
+        "{said}"
+    );
     assert_eq!(Claims::held(&conn, "PRJ-1"), None);
     assert_eq!(
         Ticket::of(&conn, "PRJ-3").kept_state().map(String::from),

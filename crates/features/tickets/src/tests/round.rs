@@ -2,9 +2,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use mockall::predicate::{eq, function};
-use prw_core::cli::provider::MockProvider;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
 use prw_sessions::lane::Direct;
@@ -14,6 +11,7 @@ use prw_store::store;
 use prw_types::statedir::StateDir;
 
 use super::*;
+use crate::runparts::RunParts;
 use crate::words::Words;
 use prw_types::fresh_dir;
 
@@ -78,21 +76,11 @@ fn with_run<R>(dir: &StateDir, sends: usize, run: impl FnOnce(&TicketRun<'_>) ->
             }),
         )
         .returning(|_, _| Ok(()));
-    let programs = MockPrograms::new();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
-    let ticket_run = TicketRun {
-        state_dir: dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+    let parts = RunParts {
+        sessions,
+        ..RunParts::new()
     };
+    let ticket_run = parts.run(dir, None);
     run(&ticket_run)
 }
 

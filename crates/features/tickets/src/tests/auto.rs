@@ -1,11 +1,7 @@
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use mockall::predicate::eq;
-use prw_core::cli::provider::MockProvider;
 use prw_core::githost::MockGitHost;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
@@ -15,6 +11,7 @@ use prw_store::store;
 
 use super::*;
 use crate::flow::TABLE;
+use crate::runparts::{programs_with_claude, sessions_starting, RunParts};
 use crate::step::Step;
 
 #[test]
@@ -109,13 +106,6 @@ fn follow_wires_working_hours_idle_branch_check_and_build_session() {
             id.as_str() == "PRJ-10-build" && command.iter().any(|arg| arg.contains("Build it"))
         })
         .returning(|_, _, _, _| Ok(()));
-    let mut programs = MockPrograms::new();
-    programs
-        .expect_find()
-        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-    programs
-        .expect_docker_prune()
-        .returning(|_| Ok(String::new()));
     let skill = dir.session_skills().join("skills/prw-pr-implement");
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
@@ -124,19 +114,14 @@ fn follow_wires_working_hours_idle_branch_check_and_build_session() {
         .expect_branches_named()
         .times(1)
         .returning(|_, _| Ok(vec!["feat/PRJ-20".into()]));
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
+    let parts = RunParts {
+        sessions,
+        programs: programs_with_claude(),
+        ..RunParts::new()
+    };
     let run = TicketRun {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
         branches: Some(&branches),
-        reads: None,
+        ..parts.run(&dir, None)
     };
     let auto = Auto { state_dir: &dir };
 
@@ -216,38 +201,16 @@ fn build_by_itself_waits_ten_minutes_after_a_failed_start_then_builds() {
     let data = json!({"rows": [{"key": "PRJ-15", "mine": true, "category": "indeterminate"}]});
     let morning = clock::parse("2026-11-02T09:00:00Z").unwrap();
 
-    let mut programs = MockPrograms::new();
-    programs
-        .expect_find()
-        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-    programs
-        .expect_docker_prune()
-        .returning(|_| Ok(String::new()));
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
     let auto = Auto { state_dir: &dir };
 
-    let mut sessions_fail = MockSessions::new();
-    sessions_fail.expect_list().returning(Vec::new);
+    let mut sessions_fail = sessions_starting(1, || Err(StartError::EndedAtOnce("exit 1".into())));
     sessions_fail.expect_end().returning(|_| Ok(()));
-    sessions_fail
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    sessions_fail
-        .expect_start()
-        .times(1)
-        .returning(|_, _, _, _| Err(StartError::EndedAtOnce("exit 1".into())));
-    let run_fail = TicketRun {
-        state_dir: &dir,
-        sessions: &sessions_fail,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+    let parts_fail = RunParts {
+        sessions: sessions_fail,
+        programs: programs_with_claude(),
+        ..RunParts::new()
     };
+    let run_fail = parts_fail.run(&dir, None);
 
     let first = auto.follow(&reg, &mut conn, &run_fail, &data, morning);
     assert_eq!(first.len(), 1, "{first:?}");
@@ -256,28 +219,14 @@ fn build_by_itself_waits_ten_minutes_after_a_failed_start_then_builds() {
     let soon = auto.follow(&reg, &mut conn, &run_fail, &data, morning + 120);
     assert!(soon.is_empty(), "{soon:?}");
 
-    let mut sessions_ok = MockSessions::new();
-    sessions_ok.expect_list().returning(Vec::new);
+    let mut sessions_ok = sessions_starting(1, || Ok(()));
     sessions_ok.expect_end().returning(|_| Ok(()));
-    sessions_ok
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    sessions_ok
-        .expect_start()
-        .times(1)
-        .returning(|_, _, _, _| Ok(()));
-    let run_ok = TicketRun {
-        state_dir: &dir,
-        sessions: &sessions_ok,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+    let parts_ok = RunParts {
+        sessions: sessions_ok,
+        programs: programs_with_claude(),
+        ..RunParts::new()
     };
+    let run_ok = parts_ok.run(&dir, None);
     let later = auto.follow(&reg, &mut conn, &run_ok, &data, morning + 600);
     assert_eq!(later.len(), 1, "{later:?}");
     assert_eq!(Ticket::of(&conn, "PRJ-15").kept_state(), Some("build"));
@@ -290,10 +239,8 @@ fn build_by_itself_waits_ten_minutes_after_a_failed_start_then_builds() {
 mod plan_by_itself {
     use std::path::PathBuf;
 
-    use prw_core::cli::provider::MockProvider;
     use prw_core::git::MockGit;
     use prw_core::githost::MockGitHost;
-    use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::sessions::MockSessions;
     use prw_store::keep;
@@ -385,20 +332,15 @@ mod plan_by_itself {
             .times(1)
             .withf(|id, _, _, _| id.as_str() == "PRJ-41-orders-plan")
             .returning(|_, _, _, _| Ok(()));
-        let programs = claude_found();
-        let claude = MockProvider::new();
-        let notifier = MockNotifier::new();
+        let parts = RunParts {
+            sessions,
+            programs: claude_found(),
+            ..RunParts::new()
+        };
         let run = TicketRun {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            sorting: &crate::runparts::RunParts::sorting(),
-            notifier: &notifier,
-            jira: None,
             git: Some(&git),
             branches: Some(&branches),
-            reads: None,
+            ..parts.run(&dir, None)
         };
 
         let lines = Auto { state_dir: &dir }.follow(&reg, &mut conn, &run, &data, now);
@@ -441,20 +383,15 @@ mod plan_by_itself {
             .expect_start()
             .times(2)
             .returning(|_, _, _, _| Ok(()));
-        let programs = claude_found();
-        let claude = MockProvider::new();
-        let notifier = MockNotifier::new();
+        let parts = RunParts {
+            sessions,
+            programs: claude_found(),
+            ..RunParts::new()
+        };
         let run = TicketRun {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            sorting: &crate::runparts::RunParts::sorting(),
-            notifier: &notifier,
-            jira: None,
             git: Some(&git),
             branches: Some(&branches),
-            reads: None,
+            ..parts.run(&dir, None)
         };
 
         Auto { state_dir: &dir }.follow(&reg, &mut conn, &run, &data, now);
@@ -482,21 +419,14 @@ mod plan_by_itself {
         std::env::set_var("PRW_PLACES", &nowhere);
         let git = git_for_worktrees();
         let branches = MockGitHost::new();
-        let sessions = MockSessions::new();
-        let programs = claude_found();
-        let claude = MockProvider::new();
-        let notifier = MockNotifier::new();
+        let parts = RunParts {
+            programs: claude_found(),
+            ..RunParts::new()
+        };
         let run = TicketRun {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            sorting: &crate::runparts::RunParts::sorting(),
-            notifier: &notifier,
-            jira: None,
             git: Some(&git),
             branches: Some(&branches),
-            reads: None,
+            ..parts.run(&dir, None)
         };
 
         let lines = Auto { state_dir: &dir }.follow(&reg, &mut conn, &run, &data, now);

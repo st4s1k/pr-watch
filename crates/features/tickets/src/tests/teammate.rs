@@ -2,11 +2,7 @@ use std::fs;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
-use prw_core::cli::provider::MockProvider;
 use prw_core::jira::ticket::{Person, Ticket, TicketStatus};
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
-use prw_core::sessions::MockSessions;
 use prw_core::table::Who;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_store::door::Machine;
@@ -22,6 +18,7 @@ use crate::left::Left;
 use crate::plan::Plan;
 use crate::prs::TicketPrs;
 use crate::read::Read;
+use crate::runparts::RunParts;
 use crate::say::OwnerLine;
 use crate::stage::Stage;
 use crate::step::{self, Step};
@@ -253,23 +250,9 @@ fn closing_teammate_subtask_moves_ticket_on_and_clears_wait() {
     Read::keep(&mut conn, Arc::new(open_data.clone()));
     put_step(&mut conn, &reg, "PRJ-10", Step::Waits);
 
-    let sessions = MockSessions::new();
-    let programs = MockPrograms::new();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
+    let parts = RunParts::new();
     let flow = Flow {
-        run: &crate::ticketrun::TicketRun {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            sorting: &crate::runparts::RunParts::sorting(),
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
-        },
+        run: &parts.run(&dir, None),
         reg: &reg,
         now: 200,
     };
@@ -674,7 +657,7 @@ fn the_answer_allocates_little_beyond_the_rows_it_shows() {
             )
         })
         .collect();
-    Read::keep(&mut conn, Arc::new(read_data(&rows, &[]).clone()));
+    Read::keep(&mut conn, Arc::new(read_data(&rows, &[])));
     let board = signed_in_board();
     let _ = Tab::answer(&dir, &conn, &board);
 

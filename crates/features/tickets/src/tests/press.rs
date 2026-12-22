@@ -1,8 +1,5 @@
 use super::*;
-use prw_core::cli::provider::MockProvider;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
-use prw_core::sessions::MockSessions;
+use crate::runparts::RunParts;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_sessions::lane::Direct;
 use prw_store::keep::Keep;
@@ -66,23 +63,11 @@ fn changed(name: &str, button: TicketButton, change: Change) -> (Result<String, 
     let mut conn = store::open(&dir.db()).unwrap();
     claimed(&conn, "the board");
     let reg = Arc::new(Registry::default());
-    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let parts = RunParts::new();
     let mut board = MockTicketBoard::new();
     board.expect_signed_in().returning(|| false);
     let said = Press {
-        run: &crate::ticketrun::TicketRun {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            sorting: &crate::runparts::RunParts::sorting(),
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
-        },
+        run: &parts.run(&dir, None),
         reg: &reg,
         now: 1,
     }
@@ -151,23 +136,9 @@ fn each_press_calls_its_own_owner() {
     let dir = StateDir::new(std::env::temp_dir().join(format!("prw-press-{}", std::process::id())));
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
     let reg = Arc::new(Registry::default());
-    let sessions = MockSessions::new();
-    let programs = MockPrograms::new();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
+    let parts = RunParts::new();
     let press = Press {
-        run: &crate::ticketrun::TicketRun {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            sorting: &crate::runparts::RunParts::sorting(),
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
-        },
+        run: &parts.run(&dir, None),
         reg: &reg,
         now: 1,
     };

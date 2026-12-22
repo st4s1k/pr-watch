@@ -1,4 +1,5 @@
 use super::*;
+use crate::runparts::RunParts;
 use prw_types::fresh_dir;
 
 fn moved(commits: usize, staged: bool) -> String {
@@ -288,22 +289,11 @@ fn with_run<R>(
     setup_sessions: impl FnOnce(&mut prw_core::sessions::MockSessions),
     run: impl FnOnce(&TicketRun<'_>) -> R,
 ) -> R {
-    let mut sessions = prw_core::sessions::MockSessions::new();
-    setup_sessions(&mut sessions);
-    let programs = prw_core::programs::MockPrograms::new();
-    let claude = prw_core::cli::provider::MockProvider::new();
-    let notifier = prw_core::notifier::MockNotifier::new();
+    let mut parts = RunParts::new();
+    setup_sessions(&mut parts.sessions);
     let ticket_run = TicketRun {
-        state_dir: dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
         git,
-        branches: None,
-        reads: None,
+        ..parts.run(dir, None)
     };
     run(&ticket_run)
 }

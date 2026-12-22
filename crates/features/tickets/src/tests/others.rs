@@ -1,9 +1,7 @@
 use super::*;
 use crate::question::NewQuestion;
+use crate::runparts::RunParts;
 use mockall::predicate::{eq, function};
-use prw_core::cli::provider::MockProvider;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
 use prw_sessions::record::Record;
@@ -113,21 +111,11 @@ fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision
             }),
         )
         .returning(|_, _| Ok(()));
-    let programs = MockPrograms::new();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
-    let run = TicketRun {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+    let parts = RunParts {
+        sessions,
+        ..RunParts::new()
     };
+    let run = parts.run(&dir, None);
     let others = Others { key: "PRJ-2121" };
 
     for (qid, text, link) in [
@@ -415,21 +403,11 @@ fn answer_settles_non_blocking_or_done_without_waking_ended_session() {
         .expect_info()
         .with(eq(wake_id))
         .returning(|_| Ok(json!({})));
-    let programs = MockPrograms::new();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
-    let run = TicketRun {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+    let parts = RunParts {
+        sessions,
+        ..RunParts::new()
     };
+    let run = parts.run(&dir, None);
 
     let open = Others { key: "PRJ-301" };
     assert_eq!(

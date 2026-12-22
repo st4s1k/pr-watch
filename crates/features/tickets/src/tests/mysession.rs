@@ -2,9 +2,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use prw_answers::instructions::InstructionAdd;
-use prw_core::cli::provider::MockProvider;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
 use prw_core::session::StartError;
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
@@ -14,6 +11,7 @@ use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use super::*;
+use crate::runparts::RunParts;
 use crate::step::Step;
 
 fn world(name: &str) -> (PathBuf, StateDir, Db, Registry) {
@@ -60,24 +58,10 @@ fn start_with(
     reg: &Registry,
     setup: impl FnOnce(&mut MockSessions),
 ) -> Result<String, Error> {
-    let mut sessions = MockSessions::new();
-    setup(&mut sessions);
-    let programs = MockPrograms::new();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
+    let mut parts = RunParts::new();
+    setup(&mut parts.sessions);
     MySession {
-        run: &crate::ticketrun::TicketRun {
-            state_dir: dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            sorting: &crate::runparts::RunParts::sorting(),
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
-        },
+        run: &parts.run(dir, None),
     }
     .start_in(
         &Direct::on(conn),

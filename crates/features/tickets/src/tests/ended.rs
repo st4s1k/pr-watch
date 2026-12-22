@@ -1,11 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use prw_core::cli::provider::MockProvider;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
-use prw_core::session::{ClientError, Kind};
-use prw_core::sessions::MockSessions;
+use prw_core::session::{Kind, StartError};
 use prw_core::state::table_of;
 use prw_sessions::lane::Direct;
 use prw_sessions::record::Record;
@@ -17,6 +13,7 @@ use serde_json::{json, Value};
 use super::*;
 use crate::flow::TABLE;
 use crate::read::Read;
+use crate::runparts::{programs_with_claude, sessions_starting, RunParts};
 use crate::step::Step;
 use crate::work::Work;
 
@@ -137,15 +134,12 @@ fn default_rows() -> Value {
     json!({"rows": [{"key": KEY, "title": "Add the gift flag to orders", "mine": true, "category": "indeterminate", "status": "In Progress", "components": []}]})
 }
 
-fn programs_with_claude() -> MockPrograms {
-    let mut programs = MockPrograms::new();
-    programs
-        .expect_find()
-        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-    programs
-        .expect_docker_prune()
-        .returning(|_| Ok(String::new()));
-    programs
+fn parts_starting(times: usize, answer: fn() -> Result<(), StartError>) -> RunParts {
+    RunParts {
+        sessions: sessions_starting(times, answer),
+        programs: programs_with_claude(),
+        ..RunParts::new()
+    }
 }
 
 fn with_run<R>(
@@ -153,30 +147,8 @@ fn with_run<R>(
     starts: usize,
     run: impl FnOnce(&TicketRun<'_>, &Ended<'_>) -> R,
 ) -> R {
-    let mut sessions = MockSessions::new();
-    sessions.expect_list().returning(Vec::new);
-    sessions
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    sessions
-        .expect_start()
-        .times(starts)
-        .returning(|_, _, _, _| Ok(()));
-    let programs = programs_with_claude();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
-    let ticket_run = TicketRun {
-        state_dir: dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
+    let parts = parts_starting(starts, || Ok(()));
+    let ticket_run = parts.run(dir, None);
     let ended = Ended { state_dir: dir };
     run(&ticket_run, &ended)
 }
@@ -250,40 +222,17 @@ fn build_step_without_build_session_starts_build_never_plan() {
 
 #[test]
 fn failed_automatic_restart_with_conversation_keeps_its_retry_and_waits_ten_minutes() {
-    use prw_core::session::StartError;
-
     let data = default_rows();
     let mut env = Env::new("retry-conv", true, &data);
     env.plan_step(KEY, SESSION, CLAUDE);
     env.plant_conversation(CLAUDE);
 
-    let programs = programs_with_claude();
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
     let ended = Ended {
         state_dir: &env.dir,
     };
 
-    let mut sessions_fail = MockSessions::new();
-    sessions_fail.expect_list().returning(Vec::new);
-    sessions_fail
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    sessions_fail
-        .expect_start()
-        .times(1)
-        .returning(|_, _, _, _| Err(StartError::EndedAtOnce("exit 1".into())));
-    let run_fail = TicketRun {
-        state_dir: &env.dir,
-        sessions: &sessions_fail,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
+    let parts_fail = parts_starting(1, || Err(StartError::EndedAtOnce("exit 1".into())));
+    let run_fail = parts_fail.run(&env.dir, None);
 
     let first = ended.follow(&env.reg, &mut env.conn, &run_fail, &data, T0 + 60);
     assert_eq!(first.len(), 1, "{first:?}");
@@ -299,27 +248,8 @@ fn failed_automatic_restart_with_conversation_keeps_its_retry_and_waits_ten_minu
     assert!(soon.is_empty(), "{soon:?}");
     assert!(env.errors().is_empty(), "{:?}", env.errors());
 
-    let mut sessions_ok = MockSessions::new();
-    sessions_ok.expect_list().returning(Vec::new);
-    sessions_ok
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    sessions_ok
-        .expect_start()
-        .times(1)
-        .returning(|_, _, _, _| Ok(()));
-    let run_ok = TicketRun {
-        state_dir: &env.dir,
-        sessions: &sessions_ok,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
+    let parts_ok = parts_starting(1, || Ok(()));
+    let run_ok = parts_ok.run(&env.dir, None);
 
     let later = ended.follow(&env.reg, &mut env.conn, &run_ok, &data, T0 + 660);
     assert_eq!(later.len(), 1, "{later:?}");
@@ -348,39 +278,16 @@ fn failed_automatic_restart_with_conversation_keeps_its_retry_and_waits_ten_minu
 
 #[test]
 fn failed_automatic_restart_without_conversation_and_for_plan_at_build_keeps_retry() {
-    use prw_core::session::StartError;
-
     let data = default_rows();
     let mut env = Env::new("retry-fresh", true, &data);
     env.plan_step(KEY, SESSION, CLAUDE);
 
-    let programs = programs_with_claude();
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
     let ended = Ended {
         state_dir: &env.dir,
     };
 
-    let mut sessions_fail = MockSessions::new();
-    sessions_fail.expect_list().returning(Vec::new);
-    sessions_fail
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    sessions_fail
-        .expect_start()
-        .times(1)
-        .returning(|_, _, _, _| Err(StartError::EndedAtOnce("exit 1".into())));
-    let run_fail = TicketRun {
-        state_dir: &env.dir,
-        sessions: &sessions_fail,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
+    let parts_fail = parts_starting(1, || Err(StartError::EndedAtOnce("exit 1".into())));
+    let run_fail = parts_fail.run(&env.dir, None);
 
     let first = ended.follow(&env.reg, &mut env.conn, &run_fail, &data, T0 + 60);
     assert_eq!(first.len(), 1, "{first:?}");
@@ -395,27 +302,8 @@ fn failed_automatic_restart_without_conversation_and_for_plan_at_build_keeps_ret
     let soon = ended.follow(&env.reg, &mut env.conn, &run_fail, &data, T0 + 180);
     assert!(soon.is_empty(), "{soon:?}");
 
-    let mut sessions_ok = MockSessions::new();
-    sessions_ok.expect_list().returning(Vec::new);
-    sessions_ok
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    sessions_ok
-        .expect_start()
-        .times(1)
-        .returning(|_, _, _, _| Ok(()));
-    let run_ok = TicketRun {
-        state_dir: &env.dir,
-        sessions: &sessions_ok,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
+    let parts_ok = parts_starting(1, || Ok(()));
+    let run_ok = parts_ok.run(&env.dir, None);
 
     let later = ended.follow(&env.reg, &mut env.conn, &run_ok, &data, T0 + 660);
     assert_eq!(later.len(), 1, "{later:?}");
@@ -445,27 +333,8 @@ fn failed_automatic_restart_without_conversation_and_for_plan_at_build_keeps_ret
     let ended_build = Ended {
         state_dir: &env_build.dir,
     };
-    let mut sessions_bf = MockSessions::new();
-    sessions_bf.expect_list().returning(Vec::new);
-    sessions_bf
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    sessions_bf
-        .expect_start()
-        .times(1)
-        .returning(|_, _, _, _| Err(StartError::EndedAtOnce("exit 1".into())));
-    let run_bf = TicketRun {
-        state_dir: &env_build.dir,
-        sessions: &sessions_bf,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
+    let parts_bf = parts_starting(1, || Err(StartError::EndedAtOnce("exit 1".into())));
+    let run_bf = parts_bf.run(&env_build.dir, None);
     let fail_b = ended_build.follow(&env_build.reg, &mut env_build.conn, &run_bf, &data, T0 + 60);
     assert_eq!(fail_b.len(), 1, "{fail_b:?}");
     assert!(
@@ -484,27 +353,8 @@ fn failed_automatic_restart_without_conversation_and_for_plan_at_build_keeps_ret
     );
     assert!(soon_b.is_empty(), "{soon_b:?}");
 
-    let mut sessions_bok = MockSessions::new();
-    sessions_bok.expect_list().returning(Vec::new);
-    sessions_bok
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    sessions_bok
-        .expect_start()
-        .times(1)
-        .returning(|_, _, _, _| Ok(()));
-    let run_bok = TicketRun {
-        state_dir: &env_build.dir,
-        sessions: &sessions_bok,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
+    let parts_bok = parts_starting(1, || Ok(()));
+    let run_bok = parts_bok.run(&env_build.dir, None);
     let ok_b = ended_build.follow(
         &env_build.reg,
         &mut env_build.conn,
@@ -520,63 +370,21 @@ fn failed_automatic_restart_without_conversation_and_for_plan_at_build_keeps_ret
 
 #[test]
 fn resume_press_starts_at_once_even_right_after_failed_automatic_restart() {
-    use prw_core::session::StartError;
-
     let data = default_rows();
     let mut env = Env::new("resume-ignores-wait", true, &data);
     env.plan_step(KEY, SESSION, CLAUDE);
     env.plant_conversation(CLAUDE);
 
-    let programs = programs_with_claude();
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
     let ended = Ended {
         state_dir: &env.dir,
     };
 
-    let mut sessions_fail = MockSessions::new();
-    sessions_fail.expect_list().returning(Vec::new);
-    sessions_fail
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    sessions_fail
-        .expect_start()
-        .times(1)
-        .returning(|_, _, _, _| Err(StartError::EndedAtOnce("exit 1".into())));
-    let run_fail = TicketRun {
-        state_dir: &env.dir,
-        sessions: &sessions_fail,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
+    let parts_fail = parts_starting(1, || Err(StartError::EndedAtOnce("exit 1".into())));
+    let run_fail = parts_fail.run(&env.dir, None);
     ended.follow(&env.reg, &mut env.conn, &run_fail, &data, T0 + 60);
 
-    let mut sessions_ok = MockSessions::new();
-    sessions_ok.expect_list().returning(Vec::new);
-    sessions_ok
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    sessions_ok
-        .expect_start()
-        .times(1)
-        .returning(|_, _, _, _| Ok(()));
-    let run_ok = TicketRun {
-        state_dir: &env.dir,
-        sessions: &sessions_ok,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
+    let parts_ok = parts_starting(1, || Ok(()));
+    let run_ok = parts_ok.run(&env.dir, None);
     let resumed = ended.resume_in(&Direct::on(&mut env.conn), &run_ok, KEY);
     assert!(resumed.is_ok(), "{resumed:?}");
 }
@@ -674,29 +482,8 @@ fn reopened_ticket_with_old_merged_pr_or_merged_note_still_restarts_and_resumes_
     );
     assert!(ended.line(&env.conn, &prs, KEY).is_some());
 
-    let programs = programs_with_claude();
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let mut sessions = MockSessions::new();
-    sessions.expect_list().returning(Vec::new);
-    sessions
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    sessions
-        .expect_start()
-        .times(2)
-        .returning(|_, _, _, _| Ok(()));
-    let run = TicketRun {
-        state_dir: &env.dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
+    let parts = parts_starting(2, || Ok(()));
+    let run = parts.run(&env.dir, None);
     let resumed = ended.resume_in(&Direct::on(&mut env.conn), &run, KEY);
     assert!(resumed.is_ok(), "{resumed:?}");
     Record::set_state(&mut env.conn, &sid, prw_sessions::Session::Ended).unwrap();

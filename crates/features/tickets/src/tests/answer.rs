@@ -3,9 +3,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use mockall::predicate::{eq, function};
-use prw_core::cli::provider::MockProvider;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
 use prw_sessions::lane::Direct;
@@ -13,6 +10,7 @@ use prw_sessions::record::Record;
 use prw_store::store;
 
 use super::*;
+use crate::runparts::RunParts;
 use crate::words::Words;
 use prw_types::fresh_dir;
 
@@ -61,21 +59,11 @@ fn an_answer_the_session_did_not_get_leaves_the_question_open_and_keeps_no_hidde
         .times(1)
         .with(eq(sid), eq("Your user answers: the nullable one"))
         .returning(|_, _| Err(ClientError::NotRunning(SESSION.into())));
-    let programs = MockPrograms::new();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
-    let run = TicketRun {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+    let parts = RunParts {
+        sessions,
+        ..RunParts::new()
     };
+    let run = parts.run(&dir, None);
 
     let refused = Answer {
         key: KEY,
@@ -114,21 +102,11 @@ fn an_answer_reaches_the_session_once_and_closes_the_question() {
             function(|text: &str| text == "Your user answers: the nullable one"),
         )
         .returning(|_, _| Ok(()));
-    let programs = MockPrograms::new();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
-    let run = TicketRun {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+    let parts = RunParts {
+        sessions,
+        ..RunParts::new()
     };
+    let run = parts.run(&dir, None);
 
     let said = Answer {
         key: KEY,
@@ -157,23 +135,11 @@ fn an_answer_at_a_prompt_leaves_the_question_open_and_is_sent_after_the_prompt()
             eq("Your user answers: the nullable one"),
         )
         .returning(|_, _| Ok(()));
-    let (programs, claude, notifier) = (
-        MockPrograms::new(),
-        MockProvider::new(),
-        MockNotifier::new(),
-    );
-    let run = TicketRun {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+    let parts = RunParts {
+        sessions,
+        ..RunParts::new()
     };
+    let run = parts.run(&dir, None);
     let answer = Answer {
         key: KEY,
         text: "the nullable one",

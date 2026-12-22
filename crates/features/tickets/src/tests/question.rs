@@ -1,10 +1,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use prw_core::cli::provider::MockProvider;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
-use prw_core::sessions::MockSessions;
 use prw_sessions::lane::Direct;
 use prw_store::claimed::Claims;
 use prw_store::store;
@@ -13,8 +9,8 @@ use serde_json::json;
 
 use super::*;
 use crate::event::StepEvent;
+use crate::runparts::RunParts;
 use crate::say::OwnerLine;
-use crate::ticketrun::TicketRun;
 use crate::words::Words;
 use prw_types::fresh_dir;
 
@@ -52,22 +48,8 @@ impl World {
 
     fn reply(&mut self, chat: &str) {
         let dir = StateDir::new(&self.path);
-        let sessions = MockSessions::new();
-        let programs = MockPrograms::new();
-        let claude = MockProvider::new();
-        let notifier = MockNotifier::new();
-        let run = TicketRun {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            sorting: &crate::runparts::RunParts::sorting(),
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
-        };
+        let parts = RunParts::new();
+        let run = parts.run(&dir, None);
         Question::replied_in(&self.reg, &Direct::on(&mut self.conn), &run, chat, 200).unwrap();
     }
 

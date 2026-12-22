@@ -2,11 +2,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use mockall::predicate::eq;
-use prw_core::cli::provider::MockProvider;
 use prw_core::git::MockGit;
 use prw_core::githost::MockGitHost;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
@@ -18,6 +15,7 @@ use serde_json::{json, Value};
 
 use super::*;
 use crate::flow::TABLE;
+use crate::runparts::{programs_with_claude, sessions_starting, RunParts};
 use crate::step::Step;
 
 mod build_it {
@@ -118,37 +116,15 @@ mod build_it {
         plant_skill(&ready);
         plant_live_plan(&mut ready, "PRJ-31", "PRJ-31-orders-plan", "claude-plan-31");
 
-        let mut sessions = MockSessions::new();
-        sessions.expect_list().returning(Vec::new);
+        let mut sessions = sessions_starting(1, || Err(StartError::EndedAtOnce("exit 1".into())));
         sessions.expect_end().returning(|_| Ok(()));
-        sessions
-            .expect_info()
-            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-        sessions
-            .expect_start()
-            .times(1)
-            .returning(|_, _, _, _| Err(StartError::EndedAtOnce("exit 1".into())));
-        let mut programs = MockPrograms::new();
-        programs
-            .expect_find()
-            .returning(|name| (name == "claude").then(|| std::path::PathBuf::from("/fake/claude")));
-        programs
-            .expect_docker_prune()
-            .returning(|_| Ok(String::new()));
-        let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+        let parts = RunParts {
+            sessions,
+            programs: programs_with_claude(),
+            ..RunParts::new()
+        };
         let first = StoryStart {
-            run: &crate::ticketrun::TicketRun {
-                state_dir: &ready.dir,
-                sessions: &sessions,
-                programs: &programs,
-                claude: &claude,
-                sorting: &crate::runparts::RunParts::sorting(),
-                notifier: &notifier,
-                jira: None,
-                git: None,
-                branches: None,
-                reads: None,
-            },
+            run: &parts.run(&ready.dir, None),
             reg: &ready.reg,
             now: 100,
         }
@@ -186,19 +162,13 @@ mod build_it {
                     && cmd.iter().any(|arg| arg == "claude-plan-31")
             })
             .returning(|_, _, _, _| Ok(()));
+        let parts_ok = RunParts {
+            sessions: sessions_ok,
+            programs: programs_with_claude(),
+            ..RunParts::new()
+        };
         let second = StoryStart {
-            run: &crate::ticketrun::TicketRun {
-                state_dir: &ready.dir,
-                sessions: &sessions_ok,
-                programs: &programs,
-                claude: &claude,
-                sorting: &crate::runparts::RunParts::sorting(),
-                notifier: &notifier,
-                jira: None,
-                git: None,
-                branches: None,
-                reads: None,
-            },
+            run: &parts_ok.run(&ready.dir, None),
             reg: &ready.reg,
             now: 200,
         }
@@ -234,27 +204,13 @@ mod build_it {
         sessions
             .expect_info()
             .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-        let mut programs = MockPrograms::new();
-        programs
-            .expect_find()
-            .returning(|name| (name == "claude").then(|| std::path::PathBuf::from("/fake/claude")));
-        programs
-            .expect_docker_prune()
-            .returning(|_| Ok(String::new()));
-        let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+        let parts = RunParts {
+            sessions,
+            programs: programs_with_claude(),
+            ..RunParts::new()
+        };
         let err = StoryStart {
-            run: &crate::ticketrun::TicketRun {
-                state_dir: &ready.dir,
-                sessions: &sessions,
-                programs: &programs,
-                claude: &claude,
-                sorting: &crate::runparts::RunParts::sorting(),
-                notifier: &notifier,
-                jira: None,
-                git: None,
-                branches: None,
-                reads: None,
-            },
+            run: &parts.run(&ready.dir, None),
             reg: &ready.reg,
             now: 100,
         }
@@ -275,18 +231,7 @@ mod build_it {
             .note_put("plan-until", "claude", &(clock::now() + 3600).to_string())
             .unwrap();
         let held = StoryStart {
-            run: &crate::ticketrun::TicketRun {
-                state_dir: &ready.dir,
-                sessions: &sessions,
-                programs: &programs,
-                claude: &claude,
-                sorting: &crate::runparts::RunParts::sorting(),
-                notifier: &notifier,
-                jira: None,
-                git: None,
-                branches: None,
-                reads: None,
-            },
+            run: &parts.run(&ready.dir, None),
             reg: &ready.reg,
             now: 100,
         }
@@ -328,19 +273,13 @@ mod build_it {
                     "concurrent start".into(),
                 ))
             });
+        let parts_race = RunParts {
+            sessions: sessions_race,
+            programs: programs_with_claude(),
+            ..RunParts::new()
+        };
         let kept_build = StoryStart {
-            run: &crate::ticketrun::TicketRun {
-                state_dir: &ready.dir,
-                sessions: &sessions_race,
-                programs: &programs,
-                claude: &claude,
-                sorting: &crate::runparts::RunParts::sorting(),
-                notifier: &notifier,
-                jira: None,
-                git: None,
-                branches: None,
-                reads: None,
-            },
+            run: &parts_race.run(&ready.dir, None),
             reg: &ready.reg,
             now: 100,
         }
@@ -403,27 +342,16 @@ fn with_start<R>(
     sessions
         .expect_info()
         .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    let mut programs = MockPrograms::new();
-    programs
-        .expect_find()
-        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-    programs
-        .expect_docker_prune()
-        .returning(|_| Ok(String::new()));
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
+    let parts = RunParts {
+        sessions,
+        programs: programs_with_claude(),
+        ..RunParts::new()
+    };
     let press = StoryStart {
         run: &TicketRun {
-            state_dir: dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            sorting: &crate::runparts::RunParts::sorting(),
-            notifier: &notifier,
-            jira: None,
             git: clone.map(|_| &git as &dyn prw_core::git::Git),
             branches: Some(&branches),
-            reads: None,
+            ..parts.run(dir, None)
         },
         reg,
         now: 100,

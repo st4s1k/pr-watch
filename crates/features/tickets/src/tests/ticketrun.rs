@@ -2,12 +2,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use mockall::predicate::{eq, function};
-use prw_core::cli::provider::MockProvider;
 use prw_core::git::MockGit;
 use prw_core::githost::MockGitHost;
 use prw_core::jira::ticket::Comment;
-use prw_core::notifier::MockNotifier;
-use prw_core::programs::MockPrograms;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
@@ -22,6 +19,7 @@ use serde_json::json;
 
 use super::*;
 use crate::flow::{Flow, TABLE};
+use crate::runparts::{programs_with_claude, RunParts};
 
 const KEY: &str = "PRJ-2";
 const SESSION: &str = "PRJ-2-orders-build";
@@ -120,28 +118,15 @@ fn with_run<R>(
     setup_sessions: impl FnOnce(&mut MockSessions),
     run: impl FnOnce(&TicketRun<'_>) -> R,
 ) -> R {
-    let mut sessions = MockSessions::new();
-    setup_sessions(&mut sessions);
-    let mut programs = MockPrograms::new();
-    programs
-        .expect_find()
-        .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-    programs
-        .expect_docker_prune()
-        .returning(|_| Ok(String::new()));
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
+    let mut parts = RunParts {
+        programs: programs_with_claude(),
+        ..RunParts::new()
+    };
+    setup_sessions(&mut parts.sessions);
     let ticket_run = TicketRun {
-        state_dir: dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        sorting: &crate::runparts::RunParts::sorting(),
-        notifier: &notifier,
-        jira: None,
         git,
         branches,
-        reads: None,
+        ..parts.run(dir, None)
     };
     run(&ticket_run)
 }

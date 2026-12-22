@@ -30,7 +30,7 @@ Claude Code reloads a mod from its folder on every save in dev/settle-mod, tests
 
 ## Size reminder + clearing
 
-Suggest /clear when a session grows big, after saving the open topic to `~/.pr-watch-dev/topics/<name>.md`. Hook `dev/board-window/target/release/prw-dev run session-size-reminder` fires at 15 MB, then every 5 MB; act in that reply ([[settle-reminder]]). After /clear SessionStart hook lists open topics, settle mod sends "resume". Session crons survive /clear.
+Suggest /clear when a session grows big, after saving the open topic to `~/.pr-watch-dev/topics/<name>.md`. Hook `dev/board-window/target/release/prw-dev run session-size-reminder` fires at 5 MB of text, then every 5 MB (tokens from 250k once size-reminder-counts-tokens lands; the MB count came after the compaction, 2026-12-22); act in that reply ([[settle-reminder]]). After /clear SessionStart hook lists open topics, settle mod sends "resume". Session crons survive /clear.
 
 ## Shell traps (zsh)
 

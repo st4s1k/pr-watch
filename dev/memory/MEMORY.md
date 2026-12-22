@@ -17,7 +17,7 @@
 - [Rust for everything](rust-everything.md) — UI too since egui; no Python, no new TS/JS, no shell; new script = Rust command
 - [Live after setup](live-after-setup.md) — "Live after prw-dev run setup <part>" runs by post-merge hook; a commit runs here only once main has it; /reload-plugins
 - [No approvals, no connecting](delegation-no-approvals.md) — delegated work needs nothing from the maintainer: no approvals, sign-ins, token passing
-- [Settle reminder](settle-reminder.md) — clear by topic not size; run /settle myself at once; topics in ~/.pr-watch-dev/topics/, states asking/open; ask to address open topics, few open
+- [Settle reminder](settle-reminder.md) — never let the chat be compacted: check its tokens each round, hand over at 250k; clear by topic not size; run /settle myself at once; topics in ~/.pr-watch-dev/topics/, states asking/open; ask to address open topics, few open
 - [Notes in my words](notes-in-my-words.md) — repo files: essence + date, never a quote of the maintainer, nothing about the person; exact words only in 3 private places; private facts in ~/.pr-watch-dev/private/; no hash; times from date; plain text passes prw writing check
 - [Job first](job-first.md) — asks from job sessions go first; questions out when ready, workday too; Sat + Sun none on job tickets/PRs; job ticket states not mine
 - [Plan by owner](plan-by-owner.md) — fix by action's owner: correct, consistent, organic; no guard widening/relays
@@ -37,3 +37,4 @@
 - [Dev speed goal](dev-speed-goal.md) — since 2026-12-08 goal = dev 100x faster; cloud check = step 1; week = cap → step 2 cuts tokens per item, never a weaker model
 - Private, not in git: `~/.pr-watch-dev/private/auto-mode-refusals.md` — what auto mode refuses/allows here, each w/ its way out
 - Private, not in git: `~/.pr-watch-dev/private/plans.md` — plans, period ends, what to ask when, credits, resets, source order history; read before a word on limits or cost
+- [Models 5.6](models-5-6.md) — since 12-22 all work on Opus 5.6 (claude-opus-5-6); aliases pinned by ANTHROPIC_DEFAULT_* env; cloud launcher medium effort

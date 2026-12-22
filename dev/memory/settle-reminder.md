@@ -6,9 +6,11 @@ metadata:
   type: feedback
 ---
 
-Clear by topic, not size. Topic settled = decision in DECISIONS.md + item queued + maintainer's last reply raises nothing more → I run the settle skill myself at once, after every settled topic (2026-11-01, 11-08). 15 MB size hook = backstop only.
+Clear by topic, not size. Topic settled = decision in DECISIONS.md + item queued + maintainer's last reply raises nothing more → I run the settle skill myself at once, after every settled topic (2026-11-01, 11-08). Size hook = backstop only (5 MB of file until tools item size-reminder-counts-tokens lands, then tokens from 250k).
 Why: 2026-11-08 ~15 topics settled in 1 chat w/o /settle; dev chat's replies cost 22.6 % of the week in context reread. 2026-11-03 waited for agents on a settled topic, hit 15 MB.
 How:
+- Never let Claude Code compact this chat; hand over + clear before that (2026-12-22: it compacted at 371k tokens while the file held 4.2 MB, so the MB hook stayed silent). Check the size regularly: `python3 -I ~/.pr-watch-dev/cloud/chat-size.py` each round; hand over at 250k, 300k at the latest. Max effort + long tool output = 120k tokens in 12 min: keep outputs short.
+- Hand-over = temp file: only what is open, what waits + for whom, next step. No landed work, no old plans, no copy of a fact that has a place (git; cloud/branches.tsv, verdicts/, holds/, README.md; chat logs 30 days). State line ≤ 200 characters, State block ≤ 6,000 (2026-12-22: 25 KB file + 21 KB of State lines, mostly history).
 - Never ask the maintainer to type /settle; settle mod clears + sends resume itself (2026-11-05 asked x2). Never ask whether to settle or how to pick (topics-tree-1): run /settle at once, decide what findings settle ([[initiative]]).
 - Discern a new topic myself, also w/o the word "topic"; a hook asks the topic question on every message (2026-11-02).
 - New topic while one is open → its own `~/.pr-watch-dev/topics/<name>.md` (`State: open`, their message word for word, pictures in ~/.pr-watch-dev/topics/images); background dig starts at once (2026-11-03). Steps: dev/skills/settle/SKILL.md + DECISIONS "Chats settle by topic, not by size". Dir is git-ignored (work names, screenshots).

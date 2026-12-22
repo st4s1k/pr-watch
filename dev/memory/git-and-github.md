@@ -4,6 +4,8 @@ description: "Commits + repos: origin = github.com/st4s1k/pr-watch, PUBLIC since
 metadata:
   node_type: memory
   type: feedback
+  originSessionId: 0f6f059f-b4e2-48d8-9570-a51e876c5f58
+  modified: 2026-12-21T19:35:13.985Z
 ---
 
 ## origin is public
@@ -19,7 +21,7 @@ metadata:
 ## Commits, deletes, gh
 
 - Replaced thing stays until the maintainer says delete (2026-10-05); then delete outright, no backup copies, git = backup (2026-10-08). Runner's cut items + one-offs = exceptions.
-- Job repos on the job GitHub host: gh w/ `GH_HOST` set (2026-11-03 "Could not resolve to a Repository").
+- Job PR actions go through prw first: the app approves itself (the Approve press of a review card, `MergePress::approve_typed`), the maintainer's word 2026-12-21. `prw press` lists no approve word yet; only then the REST API at `https://<job host>/api/v3` with the token from `git credential fill` (host = the job host, `GIT_TERMINAL_PROMPT=0`): `POST pulls/<n>/reviews` with `{"event":"APPROVE"}`. No gh on this Mac.
 - Stacked PR's base set to main by hand drops PR Watch's link to the merged PR; old commits need the conflict path; prefer Auto-rebase (2026-11-05 a job PR).
 - Job repos' settings (auto-merge, update branch, delete branch on merge) are off, nobody reachable can change them: never propose a repo setting or asking admins; PR Watch keeps its own rebase/merge/clean-up; a GitHub Action via PR = only lever (2026-10-29).
 - Push to main by hand = `prw-dev run hand-push`: waits its turn at the ship lock, then fetch, rebase, push (2026-12-08 a hand push failed after 1 h 52 min at the lock).

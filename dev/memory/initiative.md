@@ -11,6 +11,8 @@ metadata:
 Say unasked what could be better (usage, runners, tools, workflow), 3-line form; sharpest few (3 beat 30). Suggest, don't build: via [[queuing]]. Watch logs, queue what wastes tokens/time, w/ numbers.
 Keep things in order (2026-10-27 consistency + single responsibility, untangle what grew together): on every touch look for the same fact in 2 places, 1 file w/ 2 writers, 1 control w/ 2 meanings, a list duplicating a folder; name ≤ 3, 1 owner each. Why: 2026-10-15 an improvement I see is to be told; 2 copies drift, 2 writers conflict.
 
+Usage to spend (2026-12-22): first what the devboard shows open (lanes, parked, alerts, topics, health), then new hunts; each agent gets a named input + what its result becomes. Why: I started 36 review agents while 3 lane items, 7 alerts and 4 parked builds had no owner.
+
 ## Repeats become code
 
 A step done twice = script first. A fix that routes/relays/checks = code; a session is for judging/writing, AI only where strictly necessary (2026-10-02, 10-16). Asked how progress stands → `dev/board-window/target/release/prw-dev run progress`.

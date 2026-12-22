@@ -8,6 +8,7 @@ use prw_store::decision::Change;
 use prw_store::keep;
 use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{usage, Failure};
+use prw_types::CommitSha;
 
 use crate::rules::rebase::START_KEPT;
 use crate::rules::start::StartRule;
@@ -17,6 +18,7 @@ pub struct Start {
     pub head: String,
     pub onto: String,
     pub upstream: String,
+    pub solved: Option<CommitSha>,
 }
 
 impl Start {
@@ -38,21 +40,29 @@ impl Start {
             if let Some(expected) = version {
                 PullRequest::assert_version(ctx, &key_s, expected)?;
             }
-            Shell {
-                reg: ctx.reg,
-                now: ctx.now,
-            }
-            .apply_changes(
-                ctx.conn,
-                &[Change::NoteText {
-                    kind: START_KEPT,
-                    key: key_s,
-                    value,
-                }],
-            )
-            .map(|_| ())
-            .map_err(ShellError::into_failure)
+            Self::put(ctx, key_s, value)
         })?
+    }
+
+    pub fn keep_solved(&self, ctx: &mut Ctx, key: &str, solved: &CommitSha) -> Result<(), Failure> {
+        Self::put(ctx, key.into(), StartRule::format_solved(self, solved))
+    }
+
+    fn put(ctx: &mut Ctx, key: String, value: String) -> Result<(), Failure> {
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(
+            ctx.conn,
+            &[Change::NoteText {
+                kind: START_KEPT,
+                key,
+                value,
+            }],
+        )
+        .map(|_| ())
+        .map_err(ShellError::into_failure)
     }
 
     pub fn read(ctx: &Ctx, key: &str) -> Result<Option<Start>, Failure> {
@@ -63,6 +73,7 @@ impl Start {
                 head: parsed.head,
                 onto: parsed.onto,
                 upstream: parsed.upstream,
+                solved: parsed.solved,
             }))
     }
 

@@ -2,7 +2,6 @@ use std::path::Path;
 
 use prw_core::git::MockGit;
 use prw_pr::lane::DirectCtx;
-use prw_types::CommitSha;
 
 use crate::world::{World, KEY, NOW, UPSTREAM};
 
@@ -67,6 +66,7 @@ fn the_base_moved_when_its_upstream_names_another_commit() {
         head: "0000111".into(),
         onto: "aaaa111".into(),
         upstream: "refs/remotes/origin/ORD-5-the-thing".into(),
+        solved: None,
     };
     let at = |sha: &str| sha.parse::<CommitSha>().ok();
     assert!(!StartRule::base_moved(at("aaaa111").as_ref(), &kept.onto));

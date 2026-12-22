@@ -150,18 +150,37 @@ impl Act {
     }
 
     fn start_conflict(ctx: &mut Ctx, rebases: Rebases, key: &str) {
-        let free = matches!(ConflictJob::live(ctx, key), Ok(None));
-        if free && PullRequest::handed_over(ctx, key, PrWork::Conflict).is_some() {
+        let job = ConflictJob { rebases };
+        let handed = ctx.reg.hands_over()
+            && Self::work_of_its_job(ctx, &job, key)
+                .is_some_and(|work| PullRequest::handed_over(ctx, key, work).is_some());
+        if handed {
             return;
         }
-        let line = ConflictJob { rebases }
+        let line = job
             .start(ctx, key)
             .map(|said| Some(format!("{key}: {said}")))
-            .map_err(|why| Error::NoSession {
-                key: key.to_string(),
-                why: Box::new(why),
+            .map_err(|why| match why {
+                Error::NotPushed(_) => Error::OfPr {
+                    key: key.to_string(),
+                    why: Box::new(why),
+                },
+                why => Error::NoSession {
+                    key: key.to_string(),
+                    why: Box::new(why),
+                },
             });
         (Did { key, line }).said(ctx);
+    }
+
+    fn work_of_its_job(ctx: &mut Ctx, job: &ConflictJob, key: &str) -> Option<PrWork> {
+        let unpushed = ctx
+            .picture(key)
+            .is_ok_and(|picture| job.unpushed(&DirectCtx::on(ctx), &picture).is_some());
+        if unpushed {
+            return Some(PrWork::ConflictPush);
+        }
+        matches!(ConflictJob::live(ctx, key), Ok(None)).then_some(PrWork::Conflict)
     }
 
     pub(crate) fn each(ctx: &mut Ctx, rebases: Rebases) -> Result<(), Failure> {

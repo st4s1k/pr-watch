@@ -1,6 +1,7 @@
 use prw_types::CommitSha;
 
 use crate::rules::start::{ParsedStart, StartRule};
+use crate::start::Start;
 
 #[test]
 fn parses_and_formats_start_note() {
@@ -13,9 +14,26 @@ fn parses_and_formats_start_note() {
             head: "bbbb222".into(),
             onto: "aaaa111".into(),
             upstream: "refs/remotes/origin/main".into(),
+            solved: None,
         })
     );
     assert_eq!(StartRule::parse("only two"), None);
+}
+
+#[test]
+fn a_start_note_keeps_the_solved_head_as_its_fourth_word() {
+    let solved: CommitSha = "cccc333".parse().unwrap();
+    let start = Start {
+        head: "bbbb222".into(),
+        onto: "aaaa111".into(),
+        upstream: "refs/remotes/origin/main".into(),
+        solved: None,
+    };
+    let note = StartRule::format_solved(&start, &solved);
+    assert_eq!(note, "bbbb222 aaaa111 refs/remotes/origin/main cccc333");
+    let read = StartRule::parse(&note).unwrap();
+    assert_eq!(read.solved, Some(solved));
+    assert_eq!(read.upstream, "refs/remotes/origin/main");
 }
 
 #[test]

@@ -174,6 +174,47 @@ pub(crate) mod pr_rebase {
         refused(&late);
     }
 
+    #[cfg(unix)]
+    fn refuse_pushes(remote: &Remote) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let hooks = remote.dir.join("hooks");
+        std::fs::create_dir_all(&hooks).unwrap();
+        let hook = hooks.join("pre-receive");
+        std::fs::write(&hook, "#!/bin/sh\necho \"hook-denied-77\" >&2\nexit 1\n").unwrap();
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+        hook
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_solved_conflict_whose_push_failed_goes_out_at_the_next_check() {
+        let w = World::new(ON);
+        let remote = conflicting(&w);
+        check(&w.s);
+        check(&w.s);
+        assert!(rebasing(&w.s));
+        let folder = checkout_dir(&w.s);
+        std::fs::write(folder.join("b.txt"), "both\n").unwrap();
+        git(&w.s, &folder, &["add", "b.txt"]);
+        let hook = refuse_pushes(&remote);
+        let run = w.s.prw(&["conflicts-solved", "orders", "167"]);
+        assert_ne!(run.code, 0, "{}", run.out);
+        assert!(
+            run.err.contains("the next check tries again"),
+            "{}",
+            run.err
+        );
+        assert_eq!(remote.branch_head(&w.s), remote.head);
+        assert_eq!(state(&w.s), "conflicts_with_main");
+
+        std::fs::remove_file(hook).unwrap();
+        check(&w.s);
+        assert_eq!(remote.commits_over(&w.s, "main", BRANCH), 1);
+        assert_eq!(remote.file(&w.s, "b.txt"), "both");
+        assert_eq!(state(&w.s), "in_review");
+        assert_eq!(w.sessions().len(), 1, "no second conflict session");
+    }
+
     fn rebase_start(s: &Sandbox) -> Option<String> {
         let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         db.rx()

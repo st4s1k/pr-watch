@@ -72,7 +72,10 @@ impl Switch {
     fn rebase(named: &str, said: &str) -> Option<Said> {
         if said == "rebased" || said == "solved" {
             Some((format!("{named} pushed"), false))
-        } else if Self::started(said, PrWork::Rebase) || Self::started(said, PrWork::Conflict) {
+        } else if [PrWork::Rebase, PrWork::Conflict, PrWork::ConflictPush]
+            .into_iter()
+            .any(|work| Self::started(said, work))
+        {
             Some((format!("{named} started"), false))
         } else if said.contains("lease lost")
             || said.starts_with("push failed")

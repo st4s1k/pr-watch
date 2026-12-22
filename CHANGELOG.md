@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A solved conflict whose push did not get through goes out at the next check
+
+- **Fixed** When a conflict with main was solved but GitHub could not be reached for the push, PR Watch now pushes it at the next check. Before, it waited until the conflict session closed, about half an hour, and some conflicts then had to be solved again.
+
 ### A PR leaves Your call again after PR Watch told its fix session to go on
 
 - **Fixed** When a fix session stops on PR Watch's own error, PR Watch later tells it to go on and moves its PR back to Fixing. If that move fails, PR Watch now tries it again at the next check. Before, the PR could stay in Your call with "waits for PR Watch's fix", although its session worked on.

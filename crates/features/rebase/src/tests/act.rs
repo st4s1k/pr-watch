@@ -6,7 +6,7 @@ use prw_store::prjob::MockJobSpawning;
 use serde_json::json;
 
 use crate::turn::Turn;
-use crate::world::{picture, Mocks, World, KEY, NOW};
+use crate::world::{picture, Mocks, Solved, World, KEY, NOW};
 
 use super::*;
 
@@ -139,6 +139,48 @@ fn a_check_hands_a_conflict_to_its_job() {
     assert_eq!(world.sessions(), 0);
 }
 
+fn solved_but_not_pushed(name: &str) -> (World, Mocks) {
+    let mut world = World::new(name);
+    let mut card = picture("0000111");
+    card.main_diff.conflicts = true;
+    world.pr(KEY, Pr::ConflictsWithMain, card);
+    world.conflict_session();
+    world.solved_at("bbbb222");
+    let mut mocks = Mocks::default();
+    mocks.solved_in(&Solved::default());
+    mocks.checked_out("0000111");
+    (world, mocks)
+}
+
+#[test]
+fn a_check_hands_a_solved_conflict_that_was_not_pushed_to_its_job() {
+    let (mut world, mut mocks) = solved_but_not_pushed("unpushed-handed");
+    mocks.git.expect_push_leased().never();
+    let jobs = MockJobSpawning::starts_once(KEY, PrWork::ConflictPush);
+    world.reg.run_jobs_on(Arc::new(jobs));
+    let ((), lines) = prw_core::log::captured(|| acted(&mut world, &mocks, NOW));
+    assert_eq!(
+        lines,
+        [format!("{KEY}: push of the solved conflict started")]
+    );
+    assert_eq!(world.state(KEY), Pr::ConflictsWithMain);
+}
+
+#[test]
+fn a_solved_conflict_whose_push_fails_again_says_so_and_goes_out_at_the_check_after() {
+    let (mut world, mut mocks) = solved_but_not_pushed("unpushed-again");
+    mocks.push_fails_once();
+    mocks.pushes_the_solved_conflict_once();
+
+    let ((), lines) = prw_core::log::captured(|| acted(&mut world, &mocks, NOW));
+    let said = format!("{KEY}: its solved conflict is not pushed yet: the push failed, the next check tries again: no network");
+    assert_eq!(lines.last(), Some(&said), "{lines:?}");
+    assert_eq!(world.state(KEY), Pr::ConflictsWithMain);
+
+    acted(&mut world, &mocks, NOW + 120);
+    assert_eq!(world.state(KEY), Pr::InReview);
+}
+
 #[test]
 fn a_rebase_job_waits_for_the_rebase_of_another_pr_and_then_lands() {
     let mut world = behind("turn-wait", Pr::BehindMain);
@@ -176,16 +218,7 @@ fn a_check_leaves_the_folder_of_a_live_conflict_session_alone() {
     let mut card = picture("0000111");
     card.main_diff.conflicts = true;
     world.pr(KEY, Pr::ConflictsWithMain, card);
-    let place = world.worktree();
-    let sid: prw_types::SessionId = "conflict167".parse().unwrap();
-    let session = prw_sessions::record::Record {
-        kind: prw_core::session::Kind::Conflict,
-        pr: KEY.into(),
-        host: Some(sid.clone()),
-        folder: place.to_string_lossy().into_owned(),
-        ..prw_sessions::record::Record::new(sid)
-    };
-    prw_sessions::record::Record::claim(&mut world.conn, &session, false).unwrap();
+    world.conflict_session();
     let mut mocks = pushes_nothing();
     mocks.signed_in("me");
     mocks.checked_out("0000111");

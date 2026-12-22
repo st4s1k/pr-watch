@@ -31,6 +31,14 @@ fn the_rebase_errors_keep_their_words() {
         none.to_string(),
         "api#1 conflicts with main, and its conflict session did not start: the rebase did not end"
     );
+    let unpushed = Error::OfPr {
+        key: "api#1".into(),
+        why: Box::new(Error::NotPushed("no network".into())),
+    };
+    assert_eq!(
+        unpushed.to_string(),
+        "api#1: its solved conflict is not pushed yet: no network"
+    );
     let none = Error::NoSession {
         key: "api#1".into(),
         why: Box::new(Error::NotEnded),

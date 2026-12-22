@@ -4,6 +4,8 @@ use prw_types::statedir::StateDir;
 
 use crate::rebase::By;
 
+pub(crate) const TAKEN: &str = "another rebase runs";
+
 pub struct Turn {
     held: FileLock,
 }

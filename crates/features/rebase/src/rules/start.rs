@@ -1,10 +1,13 @@
 use prw_types::CommitSha;
 
+use crate::start::Start;
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct ParsedStart {
     pub head: String,
     pub onto: String,
     pub upstream: String,
+    pub solved: Option<CommitSha>,
 }
 
 pub struct StartRule;
@@ -19,11 +22,22 @@ impl StartRule {
             head,
             onto,
             upstream,
+            solved: words.next().and_then(|word| word.parse().ok()),
         })
     }
 
     pub fn format_note(head: &str, onto: &CommitSha, upstream: &str) -> String {
         format!("{head} {onto} {upstream}")
+    }
+
+    pub fn format_solved(start: &Start, solved: &CommitSha) -> String {
+        let Start {
+            head,
+            onto,
+            upstream,
+            ..
+        } = start;
+        format!("{head} {onto} {upstream} {solved}")
     }
 
     pub fn base(upstream: &str) -> Option<&str> {

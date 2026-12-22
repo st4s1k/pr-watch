@@ -24,7 +24,7 @@ impl JobWork for LiveWork {
         let ctx = &mut Ctx::new(&mut conn, &registry, dir, &Settings::of(dir));
         match work {
             PrWork::Push => parts.pushes().one(ctx, key),
-            PrWork::Rebase | PrWork::Conflict => {
+            PrWork::Rebase | PrWork::Conflict | PrWork::ConflictPush => {
                 let rebases = parts.rebases(dir).map_err(usage)?;
                 prw_rebase::Act::one(ctx, rebases, key)
             }

@@ -26,6 +26,10 @@ pub enum Error {
     NoConflictSession { nice: String, why: Box<Error> },
     #[error("{key}: no conflict session: {why}")]
     NoSession { key: String, why: Box<Error> },
+    #[error("its solved conflict is not pushed yet: {0}")]
+    NotPushed(String),
+    #[error("{key}: {why}")]
+    OfPr { key: String, why: Box<Error> },
 }
 
 impl From<prw_types::failure::Failure> for Error {

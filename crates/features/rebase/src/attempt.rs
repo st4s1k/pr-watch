@@ -45,7 +45,7 @@ impl Attempt {
         Err(Error::NotEnded)
     }
 
-    fn open(git: &dyn Git, folder: &Path) -> Result<bool, Error> {
+    pub(crate) fn open(git: &dyn Git, folder: &Path) -> Result<bool, Error> {
         git.rebase_open(folder).map_err(|why| Error::Git(said(why)))
     }
 }

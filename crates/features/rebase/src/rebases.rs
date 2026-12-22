@@ -25,7 +25,7 @@ use crate::rebase::{By, Ran, Rebase};
 use crate::result::Last;
 use crate::retarget::Under;
 use crate::start::Start;
-use crate::turn::Turn;
+use crate::turn::{Turn, TAKEN};
 use crate::unsaved::Worktree;
 
 #[derive(Clone, Copy)]
@@ -157,7 +157,7 @@ impl<'a> Rebases<'a> {
         pin_version: bool,
     ) -> Result<Ran, Failure> {
         let Some(_turn) = Turn::take(self.state_dir, key, by)? else {
-            return Ok(Ran::Waits("another rebase runs".into()));
+            return Ok(Ran::Waits(TAKEN.into()));
         };
         let (kept, picture, built_on, waits) = lane.read(|ctx| {
             let pr = PullRequest::load(ctx, key)?;

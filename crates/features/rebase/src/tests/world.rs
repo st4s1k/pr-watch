@@ -121,6 +121,39 @@ impl Mocks {
         self.host.expect_set_base().never();
     }
 
+    pub fn solved_in(&mut self, folder: &Solved) {
+        let Solved { head, rebase_open } = *folder;
+        self.host.expect_state().return_const(PrState::Open);
+        self.signed_in("me");
+        self.git
+            .expect_rebase_open()
+            .returning(move |_| rebase_open.ok_or(Failed::TimedOut));
+        self.git
+            .expect_head()
+            .returning(move |_| Ok(head.parse().unwrap()));
+        self.git.expect_detach().never();
+        self.git.expect_rebase_onto().never();
+    }
+
+    pub fn pushes_the_solved_conflict_once(&mut self) {
+        self.git
+            .expect_push_leased()
+            .withf(|_, branch, read| branch == BRANCH && read.as_str() == "0000111")
+            .times(1)
+            .returning(|_, _, _| Ok(()));
+    }
+
+    pub fn push_fails_once(&mut self) {
+        let offline = || Failed::Said("no network".into());
+        self.git
+            .expect_push_leased()
+            .times(1)
+            .returning(move |_, _, _| Err(offline()));
+        self.git
+            .expect_remote_head()
+            .returning(move |_, _| Err(offline()));
+    }
+
     pub fn squash_merged(&mut self) {
         self.host.expect_merged_into().returning(|_, _| {
             Ok(vec![(
@@ -145,6 +178,20 @@ impl Mocks {
                 "HEAD" => "bbbb222".parse().ok(),
                 _ => head.parse().ok(),
             });
+    }
+}
+
+pub(crate) struct Solved {
+    pub head: &'static str,
+    pub rebase_open: Option<bool>,
+}
+
+impl Default for Solved {
+    fn default() -> Solved {
+        Solved {
+            head: "bbbb222",
+            rebase_open: Some(false),
+        }
     }
 }
 
@@ -296,8 +343,25 @@ impl World {
         Record::claim(&mut self.conn, &record, false).unwrap();
     }
 
+    pub fn conflict_session(&mut self) {
+        let sid: prw_types::SessionId = "conflict167".parse().unwrap();
+        let record = Record {
+            kind: Kind::Conflict,
+            pr: KEY.into(),
+            host: Some(sid.clone()),
+            folder: self.worktree().to_string_lossy().into_owned(),
+            ..Record::new(sid)
+        };
+        Record::claim(&mut self.conn, &record, false).unwrap();
+    }
+
     pub fn started(&mut self) {
         self.keep_note("rebase-start", KEY, &format!("0000111 aaaa111 {UPSTREAM}"));
+    }
+
+    pub fn solved_at(&mut self, head: &str) {
+        let note = format!("0000111 aaaa111 {UPSTREAM} {head}");
+        self.keep_note("rebase-start", KEY, &note);
     }
 
     pub fn keep_note(&mut self, name: &str, key: &str, value: &str) {

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use prw_core::git::Git;
+use prw_core::git::{said, Git};
 use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
@@ -19,13 +19,15 @@ use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
+use prw_types::SessionId;
 
 use crate::attempt::Attempt;
 use crate::rebase::{By, Ran, Rebase};
 use crate::rebases::Rebases;
+use crate::result::Last;
 use crate::rules::conflict::ConflictRule;
 use crate::start::Start;
-use crate::turn::Turn;
+use crate::turn::{Turn, TAKEN};
 use crate::Error;
 
 pub struct ConflictJob<'a> {
@@ -36,6 +38,7 @@ struct Looked {
     job: String,
     version: i64,
     picture: Picture,
+    live: Option<SessionId>,
 }
 
 impl<'a> ConflictJob<'a> {
@@ -73,7 +76,7 @@ impl<'a> ConflictJob<'a> {
         self.start_in(&DirectCtx::on(ctx), key)
     }
 
-    fn looked(&self, ctx: &Ctx, key: &str) -> Result<Result<Looked, String>, Error> {
+    fn looked(&self, ctx: &Ctx, key: &str) -> Result<Looked, Error> {
         let (job, version) = Self::job_of(ctx, key)?;
         let picture = ctx.picture(key)?;
         let git = self.rebases.git;
@@ -82,14 +85,89 @@ impl<'a> ConflictJob<'a> {
         {
             return Err(Error::Held(claim));
         }
-        if let Some(session) = Self::live(ctx, key)? {
-            return Ok(Err(format!("{} holds it already", session.id)));
-        }
-        Ok(Ok(Looked {
+        let live = Self::live(ctx, key)?.map(|session| session.id);
+        Ok(Looked {
             job,
             version,
             picture,
-        }))
+            live,
+        })
+    }
+
+    pub(crate) fn unpushed(&self, lane: &impl CtxLane, picture: &Picture) -> Option<Start> {
+        self.solved_in_folder(lane, picture).unwrap_or_else(|why| {
+            log::action(&format!(
+                "{}: whether its solved conflict was pushed could not be read: {why}",
+                picture.key
+            ));
+            None
+        })
+    }
+
+    fn solved_in_folder(
+        &self,
+        lane: &impl CtxLane,
+        picture: &Picture,
+    ) -> Result<Option<Start>, Error> {
+        let git = self.rebases.git;
+        let Some(start) = lane.read(|ctx| Start::read(ctx, &picture.key))?? else {
+            return Ok(None);
+        };
+        let Some(solved) = &start.solved else {
+            return Ok(None);
+        };
+        let folder = Self::place(self.rebases.state_dir, &picture.key, None)?;
+        let unpushed = start.head == picture.head_str()
+            && !Attempt::open(git, &folder)?
+            && git.head(&folder).map_err(|why| Error::Git(said(why)))? == *solved
+            && lane.read(|ctx| Last::due(ctx, picture))?;
+        Ok(unpushed.then_some(start))
+    }
+
+    fn push_solved_in(
+        &self,
+        lane: &impl CtxLane,
+        looked: &Looked,
+    ) -> Result<Option<String>, Error> {
+        let (state_dir, picture) = (self.rebases.state_dir, &looked.picture);
+        if self.unpushed(lane, picture).is_none() {
+            return Ok(None);
+        }
+        let Some(_turn) = Turn::take(state_dir, &picture.key, By::Check)? else {
+            return Ok(Some(TAKEN.into()));
+        };
+        let Some(start) = self.unpushed(lane, picture) else {
+            return Ok(None);
+        };
+        let (repo, pr) = Rebase::repo_of(state_dir, &picture.key, Some(self.rebases.host))?;
+        if let Some(base) = start.base() {
+            self.rebases.checkouts().clone_fetch(&repo, &[base])?;
+        }
+        let ran = Rebase {
+            rebases: self.rebases,
+            repo: &repo,
+            pr: &pr,
+            folder: &state_dir.pr_worktree(&pr),
+            picture,
+        }
+        .ended_in(lane, "conflict", &looked.job, None, Some(looked.version))?;
+        Ok(Some(Self::told(
+            "the solved conflict was still to push",
+            ran,
+        )))
+    }
+
+    fn not_pushed(key: &str, why: &Error) -> Error {
+        let why = why.to_string();
+        let reason = why.strip_prefix(&format!("{key}: ")).unwrap_or(&why);
+        Error::NotPushed(reason.into())
+    }
+
+    fn told(what: &str, ran: Ran) -> String {
+        match ran {
+            Ran::Done(_, said) => format!("{what}: {said}"),
+            Ran::Waits(why) | Ran::Skipped(why) => why,
+        }
     }
 
     fn fresh_in(
@@ -131,20 +209,23 @@ impl<'a> ConflictJob<'a> {
         )?;
         if Attempt::start(git, &folder, &upstream, target.since.as_deref())? == Attempt::Clean {
             let ran = rebase.ended_in(lane, "conflict", &looked.job, None, Some(looked.version));
-            return Ok(Err(match ran? {
-                Ran::Done(_, said) => format!("git replayed the resolution: {said}"),
-                Ran::Waits(why) | Ran::Skipped(why) => why,
-            }));
+            return Ok(Err(Self::told("git replayed the resolution", ran?)));
         }
         Ok(Ok((folder, target.base)))
     }
 
     pub fn start_in(&self, lane: &impl CtxLane, key: &str) -> Result<String, Error> {
         let (state_dir, git) = (self.rebases.state_dir, self.rebases.git);
-        let looked = match lane.read(|ctx| self.looked(ctx, key))?? {
-            Ok(looked) => looked,
-            Err(said) => return Ok(said),
-        };
+        let looked = lane.read(|ctx| self.looked(ctx, key))??;
+        if let Some(said) = self
+            .push_solved_in(lane, &looked)
+            .map_err(|why| Self::not_pushed(key, &why))?
+        {
+            return Ok(said);
+        }
+        if let Some(id) = &looked.live {
+            return Ok(format!("{id} holds it already"));
+        }
         let version = looked.version;
         let picture = &looked.picture;
         let (repo, pr) = Rebase::repo_of(state_dir, key, Some(self.rebases.host))?;
@@ -195,7 +276,7 @@ impl<'a> ConflictJob<'a> {
         let tree = self.rebases.worktree(&pr);
         let launcher = self.rebases.launcher();
         let mut started = launcher.start(&job)?;
-        let of_conflict = |id: &prw_types::SessionId| {
+        let of_conflict = |id: &SessionId| {
             let found = lane.read(|ctx| Record::get(ctx.conn, id).ok().flatten());
             found
                 .ok()
@@ -291,6 +372,12 @@ impl<'a> ConflictJob<'a> {
             ));
             None
         });
+        if let Some(start) = &start {
+            git.head(&folder)
+                .map_err(|why| usage(said(why)))
+                .and_then(|head| start.keep_solved(ctx, &key, &head))
+                .or_log("solved conflict note");
+        }
         if let Some(base) = start.and_then(|from| from.base().map(String::from)) {
             self.rebases
                 .checkouts()

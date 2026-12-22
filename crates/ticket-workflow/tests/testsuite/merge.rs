@@ -1613,15 +1613,79 @@ mod act_merge_guards {
         server.runtime.watcher.status()["checks"].as_u64().unwrap()
     }
 
-    fn assert_ends_after(server: &Server, count: u64) {
+    fn soon(what: &str, done: impl Fn() -> bool) {
         for _ in 0..200 {
-            if checks(server) >= count {
-                break;
+            if done() {
+                return;
             }
             std::thread::sleep(Duration::from_millis(100));
         }
+        panic!("never came: {what}");
+    }
+
+    fn assert_ends_after(server: &Server, count: u64) {
+        soon("the last check", || checks(server) >= count);
         std::thread::sleep(Duration::from_secs(1));
         assert_eq!(checks(server), count);
+    }
+
+    fn check_that_waits_in_its_read(s: &Sandbox) -> Server {
+        let mut main = main_checks("success");
+        main["until"] = json!("go.mark");
+        let prs = PAIR.map(|number| approved(number, "main"));
+        let mut answers = merge_answers();
+        answers.insert(0, main);
+        open_prs_with(s, &prs, answers);
+        let seen = s.github_seen().len();
+        let server = Server::start(s, &[]);
+        server.runtime.watcher.ask_check();
+        soon("the read", || s.github_seen().len() > seen);
+        std::thread::sleep(Duration::from_secs(2));
+        assert_eq!(checks(&server), 0);
+        server
+    }
+
+    fn let_go(s: &Sandbox) {
+        std::fs::write(s.root().join("go.mark"), "").unwrap();
+    }
+
+    #[test]
+    fn two_prs_pressed_inside_the_read_of_a_check_merge_at_the_two_checks_after_it() {
+        let s = pair_refused_twice_in_manual();
+        let server = check_that_waits_in_its_read(&s);
+
+        for number in PAIR {
+            assert_eq!(
+                press_merge_again(&server, number)["message"],
+                format!("orders #{number}: tries the merge again now")
+            );
+        }
+        let_go(&s);
+        assert_ends_after(&server, 3);
+
+        server.stop();
+        assert_eq!(states(&s, &PAIR), ["merged"; 2]);
+        assert_eq!(merges(&s).len(), 6, "one merge for each press");
+    }
+
+    #[test]
+    fn a_change_request_that_came_before_the_press_stops_a_merge_on_an_older_read() {
+        let s = pair_refused_twice_in_manual();
+        let server = check_that_waits_in_its_read(&s);
+        let (number, mut node) = approved(167, "main");
+        node["reviews"]["nodes"].as_array_mut().unwrap().push(json!(
+            {"author": {"login": "bob"}, "state": "CHANGES_REQUESTED", "commit": {"oid": "a000167"}}
+        ));
+        node["reviewDecision"] = json!("CHANGES_REQUESTED");
+        world(&s, &[(number, node), approved(168, "main")], vec![]);
+
+        press_merge_again(&server, 167);
+        let_go(&s);
+        soon("the check of the press", || checks(&server) >= 2);
+
+        server.stop();
+        assert_eq!(merges(&s).len(), 4, "{:?}", s.github_seen());
+        assert_ne!(states(&s, &[167]), ["merged"]);
     }
 
     #[test]

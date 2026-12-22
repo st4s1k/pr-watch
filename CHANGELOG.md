@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Try the merge again never merges on what GitHub said before your press
+
+- **Fixed** Press **Try the merge again** while a check runs, and the merge now waits for the next check, which starts at once. Before, the running check merged on what it had read earlier. A change request or a red check that came in between was not seen.
+
 ### Try the merge again merges at once, also at night and in Manual
 
 - **Fixed** **Try the merge again** now starts a check at once, also outside your working hours and in Manual. Before, the PR stood on Merging for up to an hour, or until you pressed Check now. When no check can start, the answer says what starts the merge: Power on, or in Manual your next Check now after it.

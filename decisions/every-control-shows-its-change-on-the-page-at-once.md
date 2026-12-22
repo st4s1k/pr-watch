@@ -18,5 +18,5 @@ switched on waited for the next check, which in Manual never came by itself.
 Then (2026-12-22): **Try the merge again** starts a check at once too, also outside the working hours and in Manual. While
 PR Watch is shut down it starts none, and its answer names what starts the merge. That is Power on, or in Manual the
 next Check now after it. A pressed PR left behind a merge of its repo gets one more check. A PR that waits starts none, so
-the checks end. Why: the press only moved the PR to Merging, and the merge waited up to an hour, or in Manual until
+the checks end. A press merges only on a read of the PR that is not older than the press. Why: the press only moved the PR to Merging, and the merge waited up to an hour, or in Manual until
 Check now.

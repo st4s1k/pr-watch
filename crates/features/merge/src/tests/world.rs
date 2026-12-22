@@ -100,6 +100,10 @@ impl World {
     }
 
     pub fn picture(&mut self, key: &str, picture: Picture) {
+        self.picture_read_at(SEEN, key, picture);
+    }
+
+    pub fn picture_read_at(&mut self, at: i64, key: &str, picture: Picture) {
         let picture = Picture {
             key: key.into(),
             mine: true,
@@ -107,7 +111,7 @@ impl World {
         };
         let facts = serde_json::to_string(&picture).unwrap();
         keep::Keep::on(&self.conn)
-            .put_picture(PR, key, SEEN, &facts)
+            .put_picture(PR, key, at, &facts)
             .unwrap();
     }
 

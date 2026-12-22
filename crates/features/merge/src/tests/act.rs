@@ -123,6 +123,23 @@ fn an_approved_pr_not_read_whole_is_merged_at_the_next_check_that_reads_it() {
 }
 
 #[test]
+fn a_pressed_pr_not_read_whole_holds_its_repo_as_one_nobody_pressed_does() {
+    let mut world = World::new("act-cut-pressed");
+    world.pr(APPROVED, Pr::Merging, Picture::approved_at("a000167"));
+    world.enter(APPROVED, Pr::MergeRefused);
+    assert!(Merge::again(&mut world.ctx(NOON), APPROVED).0);
+    world.pr("orders#168", Pr::Merging, Picture::approved_at("a000168"));
+    let mut mocks = signed_in();
+    mocks.host.expect_merge().times(0);
+
+    let said = acted_with_cut(&mut world, &mocks, &[APPROVED.parse().unwrap()]);
+
+    assert_eq!(world.state(APPROVED), Pr::Merging);
+    assert_eq!(world.state("orders#168"), Pr::Merging);
+    assert_eq!(says_it_was_not_read_whole(&said), 1, "{said:?}");
+}
+
+#[test]
 fn a_pr_not_read_whole_holds_only_the_merges_of_its_repo() {
     let mut world = World::new("act-cut-repo");
     world.watch(&["orders", "widgets"]);

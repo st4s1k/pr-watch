@@ -10,6 +10,7 @@ use prw_pr::readat::ReadAt;
 use prw_pr::refusal::Refusal;
 use prw_pr::request::PullRequest;
 use prw_store::door::MoveRow;
+use prw_store::keep::Keep;
 use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
@@ -102,6 +103,11 @@ impl<'a> Merge<'a> {
             .is_some_and(|moved| moved.to == Pr::Merging.id() && moved.by == Who::You.word()))
     }
 
+    fn pressed_after_its_read(ctx: &Ctx, key: &str, since: i64) -> Result<bool, Failure> {
+        let read_at = Keep::on(ctx.conn).picture_at(PR, key)?;
+        Ok(read_at.is_none_or(|at| since > at) && Self::pressed(ctx, key)?)
+    }
+
     pub fn again(ctx: &mut Ctx, key: &str) -> (bool, String) {
         let toast = key
             .parse::<PrKey>()
@@ -132,9 +138,16 @@ impl<'a> Merge<'a> {
         else {
             return Ok(Turn::Waits);
         };
+        let pr_key: PrKey = key.parse()?;
+        let cut = self.cut_prs.contains(&pr_key);
+        if !cut && Self::pressed_after_its_read(ctx, key, fresh.kept().since)? {
+            log::action(&format!(
+                "{key}: not merged at this check: it was read before your press"
+            ));
+            return Ok(Turn::NotDue);
+        }
         let version = fresh.version();
         let job = fresh.into_kept().job;
-        let pr_key: PrKey = key.parse()?;
         let (name, number) = (pr_key.repo(), pr_key.number());
         let settings = Settings::of(ctx.state_dir);
         let repo = pr_key
@@ -149,7 +162,7 @@ impl<'a> Merge<'a> {
         .confirmed();
         let method = settings.merge_method();
         let picture = ctx.fresh_picture(key)?;
-        let ready = if self.cut_prs.contains(&pr_key) {
+        let ready = if cut {
             MergeReadiness::NotReadWhole
         } else if picture.merge_flags.hold || !picture.ready_to_merge() {
             MergeReadiness::Hold

@@ -310,6 +310,7 @@ fn try_the_merge_again_merges_outside_the_working_hours_and_only_that_pr() {
         .returning(|_, _| Ok(()));
 
     assert!(Merge::again(&mut world.ctx(NIGHT), KEY).0);
+    world.picture_read_at(NIGHT, KEY, Picture::approved_at("a000167"));
     Merge::of(&host).run(&mut world.ctx(NIGHT), &[]).unwrap();
 
     assert_eq!(world.state(KEY), Pr::Merged);
@@ -331,6 +332,30 @@ fn merges(host: &mut MockGitHost, times: usize) {
     host.expect_fold_notes_after_merge()
         .times(times)
         .returning(|_, _| Ok(()));
+}
+
+#[test]
+fn a_press_in_the_working_hours_merges_only_on_a_read_that_is_not_older_than_it() {
+    let mut world = World::new("read-before-press");
+    world.pr(KEY, Pr::Merging, Picture::approved_at("a000167"));
+    world.enter(KEY, Pr::MergeRefused);
+    assert!(Merge::again(&mut world.ctx(NOON), KEY).0);
+    let mut early = host();
+    merges(&mut early, 0);
+    let mut on_time = host();
+    merges(&mut on_time, 1);
+
+    world.picture_read_at(NOON - 1, KEY, Picture::approved_at("a000167"));
+    Merge::of(&early)
+        .run(&mut world.ctx(NOON + 60), &[])
+        .unwrap();
+    assert_eq!(world.state(KEY), Pr::Merging);
+
+    world.picture_read_at(NOON, KEY, Picture::approved_at("a000167"));
+    Merge::of(&on_time)
+        .run(&mut world.ctx(NOON + 60), &[])
+        .unwrap();
+    assert_eq!(world.state(KEY), Pr::Merged);
 }
 
 #[test]

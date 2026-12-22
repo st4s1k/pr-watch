@@ -1,11 +1,12 @@
 use egui::epaint::{ClippedShape, Shape};
-use egui::{vec2, Color32, Context, Pos2, Rect, Ui};
+use egui::{pos2, vec2, Color32, Context, Pos2, Rect, Ui};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_ui::collision::{assert_no_collisions, watch};
 use prw_ui::daychart::{DayChart, DayHour, DayPlot};
 use prw_ui::fivehourchart::{FiveHourChart, FiveHourPlot};
-use prw_ui::theme::{install, SPRING_NIGHT};
+use prw_ui::theme::{install, Tone, SPRING_NIGHT};
+use prw_ui::usage::{figures, Figure, FigurePill};
 use prw_ui::weekchart::{RunOut, SpendBand, WeekChart, WeekPlot, WindowLimit};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -389,4 +390,44 @@ fn the_spend_label_and_the_5h_limit_stand_apart() {
     let (spend, _) = shown(&h, "+10 %");
     let (limit, _) = shown(&h, "5h limit · 52 %");
     assert!(!spend.intersects(limit), "{spend:?} over {limit:?}");
+}
+
+fn held_week() -> Vec<Figure> {
+    ["This week", "Calendar"]
+        .map(|name| Figure {
+            name: name.into(),
+            value: "62.0 %".into(),
+            tone: Tone::Plain,
+            pills: vec![FigurePill {
+                words: "Waits: week line · goes on about Thu 09:10".into(),
+                tone: Tone::Amber,
+                hover: String::new(),
+            }],
+            note: "Resets Mon 07:00".into(),
+        })
+        .to_vec()
+}
+
+#[test]
+fn a_long_pill_stays_inside_its_pane() {
+    for width in [220.0, NARROW] {
+        let h = drawn(width, |ui| figures(ui, &held_week()));
+        let frame = Rect::from_min_size(pos2(0.0, 0.0), vec2(width, HIGH));
+        assert_no_collisions(&h.ctx, &h.output().shapes, frame);
+        for clipped in &h.output().shapes {
+            if let Shape::Rect(one) = &clipped.shape {
+                assert!(one.rect.right() <= width, "{:?} at {width}", one.rect);
+            }
+        }
+    }
+}
+
+#[test]
+fn stacked_figures_stand_apart() {
+    let h = drawn(NARROW, |ui| figures(ui, &held_week()));
+    let all = words(&h);
+    let note = all.iter().find(|w| w.0 == "Resets Mon 07:00");
+    let name = all.iter().find(|w| w.0 == "Calendar");
+    let gap = name.expect("a second name").1.top() - note.expect("a first note").1.bottom();
+    assert!(gap >= prw_ui::theme::SMALL_GAP, "{gap}");
 }

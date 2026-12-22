@@ -1,8 +1,8 @@
-use crate::parts::{grid, pill, pill_width, text_width};
-use crate::theme::{self, regular, semibold, Tone, BODY, SMALL};
+use crate::parts::{grid, pill_width, pill_within, text_width};
+use crate::theme::{self, regular, semibold, Tone, BODY, NO_GAP, SMALL, SMALL_GAP};
 use egui::{
-    self, accesskit::Role, vec2, Align2, Color32, CursorIcon, Label, RichText, Sense, Stroke,
-    StrokeKind, Ui, WidgetInfo,
+    self, accesskit::Role, vec2, Align2, Color32, Context, CursorIcon, Label, RichText, Sense,
+    Stroke, StrokeKind, Ui, WidgetInfo,
 };
 use num_traits::ToPrimitive;
 
@@ -33,8 +33,9 @@ pub fn figures(ui: &mut Ui, all: &[Figure]) {
     if ui.available_width() < row(ui, all) {
         let above = ui.available_width() < beside(ui, all);
         grid(ui, "figures", if above { 1 } else { 2 }, |ui| {
-            for f in all {
-                stacked(ui, f, above);
+            for (i, f) in all.iter().enumerate() {
+                let gap = if i == 0 { NO_GAP } else { SMALL_GAP };
+                stacked(ui, f, above, gap);
             }
         });
     } else {
@@ -44,16 +45,21 @@ pub fn figures(ui: &mut Ui, all: &[Figure]) {
             for (i, f) in all.iter().enumerate() {
                 ui.vertical(|ui| {
                     ui.set_width(cell);
-                    grid(ui, &format!("figure {i}"), 1, |ui| stacked(ui, f, true));
+                    grid(ui, &format!("figure {i}"), 1, |ui| {
+                        stacked(ui, f, true, NO_GAP);
+                    });
                 });
             }
         });
     }
 }
 
-fn stacked(ui: &mut Ui, f: &Figure, above: bool) {
+fn stacked(ui: &mut Ui, f: &Figure, above: bool, gap: f32) {
     let t = theme::tokens(ui.ctx());
-    let name = |ui: &mut Ui| ui.add(Label::new(RichText::new(&f.name).color(t.muted)).extend());
+    let name = |ui: &mut Ui| {
+        ui.add_space(gap);
+        ui.add(Label::new(RichText::new(&f.name).color(t.muted)).extend());
+    };
     let body = |ui: &mut Ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let colour = if f.tone == Tone::Plain {
@@ -65,9 +71,12 @@ fn stacked(ui: &mut Ui, f: &Figure, above: bool) {
         if !f.pills.is_empty() {
             ui.horizontal_wrapped(|ui| {
                 for p in &f.pills {
-                    let res = pill(ui, &p.words, p.tone, false);
+                    let room = ui.max_rect().width();
+                    let res = pill_within(ui, &p.words, p.tone, false, room, Sense::hover());
                     if !p.hover.is_empty() {
                         res.on_hover_text(&p.hover);
+                    } else if pill_width(ui.ctx(), &p.words) > room {
+                        res.on_hover_text(&p.words);
                     }
                 }
             });
@@ -81,16 +90,28 @@ fn stacked(ui: &mut Ui, f: &Figure, above: bool) {
         });
     } else {
         ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| name(ui));
-        ui.vertical(body);
+        ui.vertical(|ui| {
+            ui.add_space(gap);
+            body(ui);
+        });
     }
     ui.end_row();
+}
+
+fn widest_pill(ctx: &Context, f: &Figure) -> f32 {
+    f.pills
+        .iter()
+        .map(|p| pill_width(ctx, &p.words))
+        .fold(0.0, f32::max)
 }
 
 fn beside(ui: &Ui, rows: &[Figure]) -> f32 {
     let (ctx, gap) = (ui.ctx(), ui.spacing().item_spacing.x);
     let widest = |one: &dyn Fn(&Figure) -> f32| rows.iter().map(one).fold(0.0, f32::max);
     let value = widest(&|f| {
-        text_width(ctx, &f.value, semibold(BODY)).max(text_width(ctx, &f.note, regular(BODY)))
+        text_width(ctx, &f.value, semibold(BODY))
+            .max(text_width(ctx, &f.note, regular(BODY)))
+            .max(widest_pill(ctx, f))
     });
     widest(&|f| text_width(ctx, &f.name, regular(BODY))) + value + gap + 4.0
 }
@@ -99,15 +120,10 @@ fn cell(ui: &Ui, all: &[Figure]) -> f32 {
     let ctx = ui.ctx();
     all.iter()
         .map(|f| {
-            let pill = f
-                .pills
-                .iter()
-                .map(|p| pill_width(ctx, &p.words))
-                .fold(0.0, f32::max);
             text_width(ctx, &f.name, regular(BODY))
                 .max(text_width(ctx, &f.value, semibold(BODY)))
                 .max(text_width(ctx, &f.note, regular(BODY)))
-                .max(pill)
+                .max(widest_pill(ctx, f))
         })
         .fold(0.0, f32::max)
         + 4.0

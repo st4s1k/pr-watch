@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Usage stays inside its window when PR Watch waits
+
+- **Fixed** At a small width, the words that say what PR Watch waits for no longer push Usage out of its window. Where they do not fit, they end in "…", and the whole line shows when you point at it.
+- **Changed** Figures that stand under each other now have a gap between them.
+
 ### The charts of Usage read whole in a narrow window
 
 - **Fixed** The hours under the Day and 5h charts now show as clearly in a narrow window as in a wide one. Before, they turned pale or went missing.

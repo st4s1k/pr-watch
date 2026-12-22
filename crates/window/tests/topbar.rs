@@ -14,7 +14,7 @@ use prw_window::panel::PanelPress;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-const WORLD: &str = include_str!("worlds/panel.json");
+pub(crate) const WORLD: &str = include_str!("worlds/panel.json");
 const OFF: &str = include_str!("worlds/panel-off.json");
 
 fn running() -> String {
@@ -43,7 +43,7 @@ fn open_over(name: &str, worlds: &[&str]) -> (Harness<'static, App>, Arc<Mutex<A
     (harness, asked)
 }
 
-fn presses(asked: &Arc<Mutex<Asked>>) -> Vec<PanelPress> {
+pub(crate) fn presses(asked: &Arc<Mutex<Asked>>) -> Vec<PanelPress> {
     asked.lock().unwrap().presses.clone()
 }
 
@@ -148,7 +148,7 @@ fn a_choice_of_the_interval_is_pressed() {
     );
 }
 
-fn changed(change: impl FnOnce(&mut serde_json::Value)) -> String {
+pub(crate) fn changed(change: impl FnOnce(&mut serde_json::Value)) -> String {
     let mut world: serde_json::Value = serde_json::from_str(WORLD).unwrap();
     change(&mut world);
     world.to_string()
@@ -504,7 +504,7 @@ fn top_bar_tooltips_stay_outside_middle_pane_headers_when_detail_is_closed() {
     }
 }
 
-fn rect_shapes(harness: &Harness<'static, App>) -> Vec<egui::epaint::RectShape> {
+pub(crate) fn rect_shapes(harness: &Harness<'static, App>) -> Vec<egui::epaint::RectShape> {
     fn walk(shape: &egui::Shape, out: &mut Vec<egui::epaint::RectShape>) {
         match shape {
             egui::Shape::Vec(items) => items.iter().for_each(|item| walk(item, out)),
@@ -531,7 +531,10 @@ fn top_fill(harness: &Harness<'static, App>, button: egui::Rect) -> Option<egui:
         .next_back()
 }
 
-fn icon_ink(harness: &Harness<'static, App>, button: egui::Rect) -> Option<egui::Color32> {
+pub(crate) fn icon_ink(
+    harness: &Harness<'static, App>,
+    button: egui::Rect,
+) -> Option<egui::Color32> {
     rect_shapes(harness)
         .iter()
         .filter(|one| one.brush.is_some() && button.contains(one.rect.center()))
@@ -572,7 +575,7 @@ fn hovering_the_chip_lights_it_and_shows_the_hand() {
     );
 }
 
-fn open_in(scheme: &Scheme, world: &str) -> Harness<'static, App> {
+pub(crate) fn open_in(scheme: &Scheme, world: &str) -> Harness<'static, App> {
     prw_types::clock::fix("2026-11-23T12:00:00Z");
     let (mut prw, _) = Panelled::new(&[world]);
     prw.hold_check = true;

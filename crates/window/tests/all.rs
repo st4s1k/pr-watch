@@ -153,6 +153,7 @@ mod ticketlook;
 mod ticketpictures;
 mod tooltips;
 mod topbar;
+mod topmenus;
 mod tray;
 mod traypictures;
 #[cfg(feature = "dev")]

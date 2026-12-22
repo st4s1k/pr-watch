@@ -9,8 +9,9 @@ use crate::panelstate::PanelGo;
 use crate::thememenu::ThemeMenu;
 use crate::updateline::UpdateSpot;
 use eframe::egui::text::{LayoutJob, TextWrapping};
-use eframe::egui::{self, Color32, Frame, Margin, Panel, Popup, Response, RichText, Ui};
+use eframe::egui::{self, Color32, Frame, Margin, Panel, PopupKind, Response, RichText, Ui};
 use prw_types::clock;
+use prw_ui::buttonpopup::ButtonPopup;
 use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::loadpanel::LoadFor;
@@ -42,7 +43,7 @@ impl TopBar<'_> {
             .frame(frame)
             .show_separator_line(false)
             .show(ui, |ui| {
-                Self::scope_and_chrome(ui, t);
+                Bars::scope_chrome(ui);
                 #[cfg(feature = "dev")]
                 let dev_summary = self.dev_status_summary();
                 #[cfg(not(feature = "dev"))]
@@ -89,14 +90,14 @@ impl TopBar<'_> {
                             open_pane = bar.top_icons(ui, count, tone, fit.strip);
                         },
                     );
+                Self::edges(ui, t);
                 if let Some(pane) = open_pane {
                     self.app.focus_pane(pane);
                 }
             });
     }
 
-    fn scope_and_chrome(ui: &mut Ui, t: &Palette) {
-        Bars::scope_chrome(ui);
+    fn edges(ui: &Ui, t: &Palette) {
         let strip = t.shapes.top_strip == theme::TopBarStrip::Accent;
         if t.bar_line == t.chrome && !strip {
             return;
@@ -172,7 +173,7 @@ impl TopBar<'_> {
             controls::hand_button(ui, words)
         };
         let press = self.check_press();
-        let menu = Popup::menu(&chip).show(|ui| {
+        let menu = ButtonPopup::under(&chip).kind(PopupKind::Menu).show(|ui| {
             let answer = self.app.state.panel.answer.as_ref()?;
             Some(
                 CheckSteps {
@@ -575,7 +576,8 @@ impl TopBar<'_> {
             look: &appearance.look,
             busy: appearance.saving(),
         };
-        let asked = Popup::menu(&response)
+        let asked = ButtonPopup::under(&response)
+            .kind(PopupKind::Menu)
             .show(|ui| menu.ui(ui))
             .and_then(|shown| shown.inner);
         if let Some(next) = asked {

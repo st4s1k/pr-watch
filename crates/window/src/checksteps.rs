@@ -1,6 +1,8 @@
 use crate::panel::{PanelAnswer, PanelCheck, PanelSpan, PanelStep};
-use eframe::egui::{self, Align, Label, Layout, Rect, Response, RichText, Sense, Ui};
+use eframe::egui::{self, Align, Color32, Label, Layout, Rect, Response, RichText, Sense, Ui};
 use prw_ui::controls;
+use prw_ui::dialog::Dialog;
+use prw_ui::factdot::FactDot;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets;
@@ -51,7 +53,7 @@ impl CheckSteps<'_> {
 
     pub fn ui(&self, ui: &mut Ui) -> bool {
         let t = theme::tokens(ui.ctx());
-        ui.set_min_width(theme::DIALOG_WIDTH.min(ui.available_width()));
+        ui.set_width(theme::DIALOG_WIDTH.min(Dialog::room(ui.ctx()).x));
         ui.label(RichText::new("Check steps").color(t.muted));
         let head = |at: usize| self.check.head.get(at).map_or("", String::as_str);
         ui.horizontal_wrapped(|ui| {
@@ -76,6 +78,9 @@ impl CheckSteps<'_> {
                 now = self.press.show(ui, widgets::main_button).clicked();
             },
         );
+        if now {
+            ui.close();
+        }
         now
     }
 
@@ -95,6 +100,7 @@ impl CheckSteps<'_> {
             |ui| {
                 ui.horizontal_wrapped(|ui| {
                     controls::dot(ui, tone.colour(t), step.state != "waiting");
+                    ui.spacing_mut().item_spacing.x = theme::ROW_GAP;
                     ui.label(RichText::new(&step.name).font(theme::semibold(theme::BODY)));
                     if !step.summary.is_empty() {
                         let colour = if step.state == "failed" {
@@ -102,12 +108,10 @@ impl CheckSteps<'_> {
                         } else {
                             t.muted
                         };
-                        ui.label(RichText::new(format!("· {}", step.summary)).color(colour));
+                        Self::fact(ui, &step.summary, colour);
                     }
                     if let Some(at_once) = step.at_once {
-                        ui.label(
-                            RichText::new(format!("· {at_once}\u{a0}at\u{a0}once")).color(t.muted),
-                        );
+                        Self::fact(ui, &format!("{at_once}\u{a0}at\u{a0}once"), t.muted);
                     }
                 });
             },
@@ -133,6 +137,11 @@ impl CheckSteps<'_> {
                 }
             });
         }
+    }
+
+    fn fact(ui: &mut Ui, words: &str, ink: Color32) {
+        FactDot::show(ui);
+        ui.label(RichText::new(words).color(ink));
     }
 
     fn timeline(ui: &mut Ui, span: PanelSpan, amber: bool) {

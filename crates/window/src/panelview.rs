@@ -1,11 +1,13 @@
 use crate::checksteps::CheckPress;
+use crate::intervalmenu::IntervalMenu;
 use crate::pane::Pane;
 use crate::panel::{PanelAnswer, PanelRow, PanelTile, PanelToneUi};
 use crate::panelstate::{PanelAsk, PanelGo, PanelState};
 use eframe::egui::{
-    self, Align, Align2, Atoms, Color32, CursorIcon, Frame, Id, Label, Layout, Margin, Popup,
-    PopupCloseBehavior, Rect, Response, RichText, Role, Sense, Stroke, Ui, Vec2, WidgetInfo,
+    self, Align, Align2, Atoms, Color32, CursorIcon, Frame, Id, Label, Layout, Margin, Popup, Rect,
+    Response, RichText, Role, Sense, Stroke, Ui, Vec2, WidgetInfo,
 };
+use prw_ui::buttonpopup::ButtonPopup;
 use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::splitrow::SplitRow;
@@ -186,28 +188,9 @@ impl PanelView {
         if !open && !response.clicked() {
             return None;
         }
-        let ctx = ui.ctx().clone();
-        let picked = Popup::from_toggle_button_response(&response)
+        let picked = ButtonPopup::under(&response)
             .id(popup_id)
-            .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
-            .gap(f32::from(theme::RADIUS))
-            .frame(
-                Frame::popup(&ctx.global_style())
-                    .fill(t.panel)
-                    .stroke(Stroke::new(theme::KIT_STROKE, t.hair))
-                    .inner_margin(theme::PAD_MARGIN),
-            )
-            .show(|ui| {
-                let mut picked = None;
-                for preset in &answer.presets {
-                    if controls::menu_item_checked(ui, &preset.text, preset.seconds == active)
-                        .clicked()
-                    {
-                        picked = Some(preset.seconds);
-                    }
-                }
-                picked
-            })
+            .show(|ui| IntervalMenu::presets(ui, answer, active))
             .and_then(|shown| shown.inner)?;
         Some(PanelGo::Every {
             after,

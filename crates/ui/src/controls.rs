@@ -1,4 +1,5 @@
 use crate::icons::Icon;
+use crate::menurow::MenuRow;
 use crate::theme::{self, regular, Palette, BODY, CONTROL_HIGH, ICON_BOX, SMALL};
 use crate::widgets::{disabled_look, solid_when_disabled};
 use egui::{
@@ -143,12 +144,19 @@ pub fn toggle_face<'a>(
     open: bool,
     t: &Palette,
 ) -> egui::Button<'a> {
-    let face = button(atoms).frame_when_inactive(open);
-    if !open {
-        return face;
+    let edge = if open { t.edge } else { Color32::TRANSPARENT };
+    let face = button(atoms)
+        .frame_when_inactive(open)
+        .stroke(Stroke::new(theme::KIT_STROKE, edge));
+    if open {
+        face.fill(t.chrome_active)
+    } else {
+        face
     }
-    face.fill(t.chrome_active)
-        .stroke(Stroke::new(theme::KIT_STROKE, t.edge))
+}
+
+pub fn toggle_face_around(ui: &Ui) -> f32 {
+    2.0 * (ui.spacing().button_padding.x + theme::KIT_STROKE)
 }
 
 pub fn pill_face<'a>(atoms: impl egui::IntoAtoms<'a>, open: bool, t: &Palette) -> egui::Button<'a> {
@@ -243,10 +251,7 @@ pub fn menu_item(ui: &mut Ui, words: &str) -> Response {
 }
 
 pub fn menu_item_checked(ui: &mut Ui, words: &str, checked: bool) -> Response {
-    let res =
-        ui.add(egui::Button::selectable(checked, words).wrap_mode(egui::TextWrapMode::Extend));
-    res.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), checked, words));
-    res
+    MenuRow { picked: checked }.show(ui, words)
 }
 
 pub fn word_button(ui: &mut Ui, words: &str, colour: Color32) -> Response {
@@ -641,6 +646,7 @@ fn dropdown_core<S: AsRef<str>>(ui: &mut Ui, drop: &Dropdown<'_, S>) -> (Option<
                 ui.disable();
             }
             ui.set_min_width(theme::MENU_MIN);
+            ui.spacing_mut().button_padding = MenuRow::PADDING;
             for (i, o) in options.iter().enumerate() {
                 let selected = o.as_ref() == shown;
                 let ink = inks.get(i).copied();
@@ -680,6 +686,7 @@ fn row(
     ink: Option<Color32>,
 ) -> bool {
     let t = theme::tokens(ui.ctx());
+    let menu_row = MenuRow { picked: selected };
     if barred.options.iter().any(|o| o == name) {
         let words = (
             RichText::new(name).color(t.faint),
@@ -687,23 +694,18 @@ fn row(
                 .font(regular(SMALL))
                 .color(t.faint),
         );
-        ui.add_enabled(
-            false,
-            egui::Button::selectable(selected, words).wrap_mode(egui::TextWrapMode::Extend),
-        );
+        ui.add_enabled_ui(false, |ui| menu_row.show(ui, words));
         return false;
     }
     let Some(note) = note.filter(|n| !n.is_empty()) else {
         let words = ink.map_or_else(|| RichText::new(name), |ink| RichText::new(name).color(ink));
-        let hit = ui.selectable_label(selected, words);
-        return crate::widgets::chosen(ui, selected, hit).clicked();
+        return menu_row.show(ui, words).clicked();
     };
     let words = (
         RichText::new(name).color(t.text),
         RichText::new(note).font(regular(SMALL)).color(t.faint),
     );
-    let res =
-        ui.add(egui::Button::selectable(selected, words).wrap_mode(egui::TextWrapMode::Extend));
+    let res = menu_row.show(ui, words);
     res.widget_info(|| WidgetInfo::selected(Role::Button, true, selected, name));
     ui.ctx()
         .accesskit_node_builder(res.id, |node| node.set_description(note.as_str()));

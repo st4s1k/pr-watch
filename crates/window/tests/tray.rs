@@ -590,6 +590,31 @@ mod panel {
     }
 
     #[test]
+    fn the_interval_rows_are_equally_wide_and_pressed_at_their_right_end() {
+        let mut panel = shown(|_| {});
+        panel.harness.run();
+        panel.harness.get_by_label("Check every").click();
+        panel.harness.run();
+        let manual = panel.harness.get_by_label("Manual").rect();
+        let minutes = panel.harness.get_by_label("5 min").rect();
+        assert_eq!(manual.x_range(), minutes.x_range());
+        let end = egui::pos2(minutes.right() - 2.0, minutes.center().y);
+        panel.harness.hover_at(end);
+        panel.harness.run();
+        panel.harness.drag_at(end);
+        panel.harness.run();
+        panel.harness.drop_at(end);
+        panel.harness.run();
+        assert_eq!(
+            panel.asked.lock().unwrap().presses,
+            [PanelPress::Interval {
+                after: false,
+                seconds: 300,
+            }]
+        );
+    }
+
+    #[test]
     fn a_new_release_opens_the_update_dialog_of_the_window() {
         let mut panel = shown(|_| {});
         panel.harness.run();

@@ -1,4 +1,5 @@
 pub mod area;
+pub mod buttonpopup;
 pub mod chatbutton;
 pub mod codeblock;
 pub mod codespan;
@@ -25,6 +26,7 @@ pub mod loadmeter;
 pub mod loadpanel;
 pub mod loadreading;
 pub mod memory;
+mod menurow;
 pub mod parts;
 pub mod procs;
 pub mod question;

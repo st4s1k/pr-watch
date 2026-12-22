@@ -1,9 +1,10 @@
+use crate::buttonpopup::ButtonPopup;
 use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
 use crate::loadmeter::{self, Meter, MeterColours, MeterShow};
 use crate::loadpanel::{LoadFor, LoadPanel};
 use crate::loadreading::{Reading, Texts};
 use crate::theme;
-use egui::{Frame, Margin, Stroke, Ui};
+use egui::{Frame, Margin, Ui};
 
 pub(crate) fn all() -> Vec<Box<dyn Part>> {
     vec![Box::new(LoadMeterPart), Box::new(LoadPanelPart)]
@@ -121,16 +122,12 @@ impl Part for LoadPanelPart {
     }
 
     fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
-        let t = theme::tokens(ui.ctx());
         let about = if fixture.bool("show_builds") {
             LoadFor::Builds
         } else {
             LoadFor::Reviews
         };
-        Frame::popup(ui.style())
-            .fill(t.panel)
-            .stroke(Stroke::new(theme::KIT_STROKE, t.hair))
-            .inner_margin(theme::PAD_MARGIN)
+        ButtonPopup::frame(ui.ctx())
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = theme::NO_GAP;
                 if state == PartState::Busy {

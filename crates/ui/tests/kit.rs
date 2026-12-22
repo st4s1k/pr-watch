@@ -16,6 +16,8 @@ fn set_up(ctx: &Context) {
 const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("area.rs::under", "area-under"),
     ("area.rs::between", "area-under"),
+    ("buttonpopup.rs::under", "load-panel"),
+    ("buttonpopup.rs::frame", "load-panel"),
     ("chatbutton.rs::show", "chat-button"),
     ("codeblock.rs::show", "code-block"),
     ("draftrow.rs::show", "widget-draft-row"),
@@ -161,6 +163,7 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "controls.rs::face_width",
     "controls.rs::widest_face",
     "controls.rs::sized",
+    "controls.rs::toggle_face_around",
     "density.rs::is_compact",
     "density.rs::is_wide",
     "density.rs::of",

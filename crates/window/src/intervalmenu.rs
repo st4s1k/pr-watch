@@ -1,9 +1,7 @@
 use crate::panel::PanelAnswer;
 use crate::panelstate::PanelGo;
-use eframe::egui::{
-    Align, Atoms, Frame, Id, Layout, Popup, PopupCloseBehavior, RichText, Role, Stroke, TextEdit,
-    Ui, WidgetInfo,
-};
+use eframe::egui::{Align, Atoms, Id, Layout, Popup, RichText, Role, TextEdit, Ui, WidgetInfo};
+use prw_ui::buttonpopup::ButtonPopup;
 use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::theme;
@@ -65,7 +63,7 @@ impl IntervalMenu<'_> {
         } else {
             0.0
         };
-        moon + caret + 2.0 * spacing.button_padding.x
+        moon + caret + controls::toggle_face_around(ui)
     }
 
     pub fn ui(&self, ui: &mut Ui) -> Option<PanelGo> {
@@ -94,17 +92,8 @@ impl IntervalMenu<'_> {
                 .data_mut(|d| d.remove::<HoursDraft>(Self::draft_id()));
             return None;
         }
-        let ctx = ui.ctx().clone();
-        Popup::from_toggle_button_response(&response)
+        ButtonPopup::under(&response)
             .id(popup_id)
-            .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
-            .gap(f32::from(theme::RADIUS))
-            .frame(
-                Frame::popup(&ctx.global_style())
-                    .fill(t.panel)
-                    .stroke(Stroke::new(theme::KIT_STROKE, t.hair))
-                    .inner_margin(theme::PAD_MARGIN),
-            )
             .show(|ui| self.body(ui))
             .and_then(|shown| shown.inner)
     }
@@ -133,43 +122,47 @@ impl IntervalMenu<'_> {
             }
         }
         ui.separator();
-        if self.answer.hours.on {
-            ui.horizontal_top(|ui| {
-                ui.vertical(|ui| {
-                    ui.label(
-                        RichText::new("Inside hours")
-                            .font(theme::semibold(theme::GROUP_TEXT))
-                            .color(t.muted),
-                    );
-                    if let Some(seconds) = self.preset_list(ui, self.answer.interval) {
-                        action = Some(PanelGo::Every {
-                            after: false,
-                            seconds,
-                        });
-                    }
-                });
-                ui.separator();
-                ui.vertical(|ui| {
-                    ui.label(
-                        RichText::new("After hours")
-                            .font(theme::semibold(theme::GROUP_TEXT))
-                            .color(t.muted),
-                    );
-                    if let Some(seconds) = self.preset_list(ui, self.answer.after_every()) {
-                        action = Some(PanelGo::Every {
-                            after: true,
-                            seconds,
-                        });
-                    }
-                });
-            });
-        } else if let Some(seconds) = self.preset_list(ui, self.answer.interval) {
-            action = Some(PanelGo::Every {
+        let picked = if self.answer.hours.on {
+            self.both_lists(ui)
+        } else {
+            Self::presets(ui, self.answer, self.answer.interval).map(|seconds| PanelGo::Every {
                 after: false,
                 seconds,
-            });
-        }
-        action
+            })
+        };
+        picked.or(action)
+    }
+
+    fn both_lists(&self, ui: &mut Ui) -> Option<PanelGo> {
+        let lists = ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
+            ui.columns(2, |columns| {
+                let inside = self.list(&mut columns[0], "Inside hours", false);
+                let after = self.list(&mut columns[1], "After hours", true);
+                after.or(inside)
+            })
+        });
+        let area = lists.response.rect;
+        ui.painter().vline(
+            area.center().x,
+            area.y_range(),
+            ui.visuals().widgets.noninteractive.bg_stroke,
+        );
+        lists.inner
+    }
+
+    fn list(&self, ui: &mut Ui, head: &str, after: bool) -> Option<PanelGo> {
+        let active = if after {
+            self.answer.after_every()
+        } else {
+            self.answer.interval
+        };
+        ui.label(
+            RichText::new(head)
+                .font(theme::semibold(theme::GROUP_TEXT))
+                .color(theme::tokens(ui.ctx()).muted),
+        );
+        Self::presets(ui, self.answer, active).map(|seconds| PanelGo::Every { after, seconds })
     }
 
     fn time_inputs(&self, ui: &mut Ui) -> Option<PanelGo> {
@@ -234,9 +227,9 @@ impl IntervalMenu<'_> {
         action
     }
 
-    fn preset_list(&self, ui: &mut Ui, active: i64) -> Option<i64> {
+    pub(crate) fn presets(ui: &mut Ui, answer: &PanelAnswer, active: i64) -> Option<i64> {
         let mut picked = None;
-        for preset in &self.answer.presets {
+        for preset in &answer.presets {
             if controls::menu_item_checked(ui, &preset.text, preset.seconds == active).clicked() {
                 picked = Some(preset.seconds);
             }

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The top bar's menus share one look, and nothing in the bar moves when one opens
+
+- **Fixed** The check's steps, the interval, Load, Status and Theme now open in one frame, with one kind of row. You can press a row over its whole width, and a chosen one is marked at its left edge, in dropdowns too. Before, a green line above the chosen theme looked as if it belonged to the row above. A step's seconds now stand near its name, and Check now no longer jumps when the menu beside it opens.
+
 ### prw quit and prw uninstall stop PR Watch also while a review runs or a chat message is typed
 
 - **Fixed** `prw quit` and `prw uninstall` now stop PR Watch with no question in its window, also while a review runs. They return only once it has stopped, also while a chat message is on its way to its session. Before, a running review made both fail after 30 s, until you pressed **Quit** in the window. A chat message on its way let the uninstall remove files while PR Watch still ran. **Quit** in the window and the menus still asks while a review runs.

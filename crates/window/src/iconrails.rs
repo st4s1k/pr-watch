@@ -103,7 +103,13 @@ impl IconRails<'_> {
         if lit {
             ui.painter().rect_filled(rect, theme::corner(), t.hover);
         }
-        let ink = if lit { t.text } else { t.faint };
+        let ink = if lit {
+            t.text
+        } else if ready {
+            t.muted
+        } else {
+            t.faint
+        };
         let icon_box = Rect::from_min_size(rect.min, Vec2::splat(theme::TOOL_BUTTON));
         icon.paint(
             ui,

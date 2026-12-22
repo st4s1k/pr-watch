@@ -1,5 +1,6 @@
 use crate::appearance::Appearance;
 use eframe::egui::{RichText, Ui};
+use prw_ui::controls;
 use prw_ui::theme;
 use prw_ui::themes::{Mode, Scheme};
 
@@ -19,8 +20,7 @@ impl ThemeMenu<'_> {
         ui.label(RichText::new("Mode").color(t.muted));
         for mode in Mode::ALL {
             let on = self.look.mode == mode;
-            let hit = ui.selectable_label(on, mode.label());
-            if prw_ui::widgets::chosen(ui, on, hit).clicked() {
+            if controls::menu_item_checked(ui, mode.label(), on).clicked() {
                 asked = Some(Appearance {
                     mode,
                     ..self.look.clone()
@@ -32,11 +32,13 @@ impl ThemeMenu<'_> {
             ui.label(RichText::new(title).color(t.muted));
             let on = self.look.of_side(dark).id;
             for scheme in Scheme::of_side(dark) {
-                let hit = ui.selectable_label(scheme.id == on, scheme.name);
-                if prw_ui::widgets::chosen(ui, scheme.id == on, hit).clicked() {
+                if controls::menu_item_checked(ui, scheme.name, scheme.id == on).clicked() {
                     asked = Some(self.look.with_theme(dark, scheme.id));
                 }
             }
+        }
+        if asked.is_some() {
+            ui.close();
         }
         asked
     }

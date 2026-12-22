@@ -1,15 +1,16 @@
+use crate::buttonpopup::ButtonPopup;
 use crate::loadreading::{Reading, GB};
 use crate::memory::Pressure;
 use crate::procs::{Group, Procs};
 use crate::spin::Spin;
 use crate::tables::TableParts;
 use crate::theme::{
-    regular, semibold, tokens, Palette, BODY, HEADING, NO_GAP, PAD_MARGIN, RADIUS, ROW_GAP,
-    RULE_BAR_INDENT, SECTION_GAP, SPINNER_SMALL, STEP_BAR_HIGH,
+    regular, semibold, tokens, Palette, BODY, HEADING, NO_GAP, RADIUS, ROW_GAP, RULE_BAR_INDENT,
+    SECTION_GAP, SPINNER_SMALL, STEP_BAR_HIGH,
 };
 use egui::{
-    pos2, vec2, Align, Color32, Context, CornerRadius, FontId, Frame, Layout, Popup,
-    PopupCloseBehavior, Rect, Response, RichText, Role, Sense, Stroke, Ui, WidgetInfo,
+    pos2, vec2, Align, Color32, Context, CornerRadius, FontId, Layout, Popup, Rect, Response,
+    RichText, Role, Sense, Ui, WidgetInfo,
 };
 use egui_extras::Column;
 use num_traits::ToPrimitive;
@@ -124,36 +125,26 @@ impl LoadPanel {
         if !anchor.clicked() && !Popup::is_id_open(&anchor.ctx, id) {
             return;
         }
-        let t = tokens(&anchor.ctx);
-        Popup::from_toggle_button_response(anchor)
-            .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
-            .gap(f32::from(RADIUS))
-            .frame(
-                Frame::popup(&anchor.ctx.global_style())
-                    .fill(t.panel)
-                    .stroke(Stroke::new(1.0, t.hair))
-                    .inner_margin(PAD_MARGIN),
-            )
-            .show(|ui| {
-                ui.set_width(WIDTH);
-                ui.spacing_mut().item_spacing.y = NO_GAP;
-                let region = ui.interact(
-                    Rect::from_min_size(ui.min_rect().min, egui::Vec2::ZERO),
-                    ui.scope_id().with("mac-load"),
-                    Sense::hover(),
-                );
-                region.widget_info(|| WidgetInfo::labeled(Role::Dialog, true, "Mac load"));
-                self.refresh(ui.ctx());
-                let reading = self
-                    .shared
-                    .lock()
-                    .map(|s| s.reading.clone())
-                    .unwrap_or_default();
-                match reading {
-                    Some(r) => Self::draw(ui, &r, self.about),
-                    None => Self::reading(ui),
-                }
-            });
+        ButtonPopup::under(anchor).show(|ui| {
+            ui.set_width(WIDTH);
+            ui.spacing_mut().item_spacing.y = NO_GAP;
+            let region = ui.interact(
+                Rect::from_min_size(ui.min_rect().min, egui::Vec2::ZERO),
+                ui.scope_id().with("mac-load"),
+                Sense::hover(),
+            );
+            region.widget_info(|| WidgetInfo::labeled(Role::Dialog, true, "Mac load"));
+            self.refresh(ui.ctx());
+            let reading = self
+                .shared
+                .lock()
+                .map(|s| s.reading.clone())
+                .unwrap_or_default();
+            match reading {
+                Some(r) => Self::draw(ui, &r, self.about),
+                None => Self::reading(ui),
+            }
+        });
     }
 
     fn refresh(&self, ctx: &Context) {

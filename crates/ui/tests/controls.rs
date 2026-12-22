@@ -1033,3 +1033,179 @@ fn a_checkbox_stands_at_the_first_line_of_its_words_and_the_words_tick_it() {
     harness.run_steps(2);
     assert!(on.get(), "a press on the last line ticks it");
 }
+
+fn striped_theme() -> &'static Palette {
+    Scheme::ALL
+        .iter()
+        .map(|scheme| scheme.palette)
+        .find(|p| p.shapes.picked_row == theme::PickedRow::Bar)
+        .expect("a theme that marks a picked row with a bar")
+}
+
+fn brand_rects(harness: &Harness<'static, ()>, brand: Color32) -> Vec<egui::Rect> {
+    let mut shapes = Vec::new();
+    for clipped in &harness.output().shapes {
+        collect_shapes(&clipped.shape, &mut shapes);
+    }
+    shapes
+        .iter()
+        .filter_map(|shape| match shape {
+            Shape::Rect(one) if one.fill == brand => Some(one.rect),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_menu_row_is_as_wide_as_its_menu() {
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(320.0, 220.0))
+        .build_ui(|ui| {
+            ui.set_width(200.0);
+            controls::menu_item(ui, "Copy");
+            controls::menu_item_checked(ui, "1 h", true);
+        });
+    harness.run_steps(2);
+    for name in ["Copy", "1 h"] {
+        let row = harness.get_by_role_and_label(Role::Button, name).rect();
+        assert_eq!(row.width(), 200.0, "{name}");
+    }
+}
+
+#[test]
+fn a_dropdown_marks_its_chosen_row_at_the_left_edge_and_not_along_its_top() {
+    let palette = striped_theme();
+    let options = ["Full review", "Comments only"];
+    let notes = ["reads all of it".to_string(), String::new()];
+    for (shown, noted) in [("Full review", true), ("Comments only", false)] {
+        let notes = notes.clone();
+        let mut harness = prw_ui::kit_harness::builder(palette, |ctx| {
+            egui_extras::install_image_loaders(ctx);
+        })
+        .with_size(vec2(320.0, 220.0))
+        .build_ui(move |ui| {
+            let _ = controls::dropdown_face(ui, "Review", shown, shown, &options, &notes);
+        });
+        harness.run_steps(3);
+        harness
+            .get_by_role_and_label(Role::ComboBox, "Review")
+            .click();
+        harness.run_steps(4);
+        let row = harness.get_by_role_and_label(Role::Button, shown).rect();
+        let other = harness
+            .get_by_role_and_label(Role::Button, options[usize::from(noted)])
+            .rect();
+        assert_eq!(row.width(), other.width(), "the rows are equally wide");
+        let bar = egui::Rect::from_min_size(row.min, vec2(theme::PICKED_BAR, row.height()));
+        assert_eq!(brand_rects(&harness, palette.brand), [bar], "{shown}");
+    }
+}
+
+#[test]
+fn a_toggle_face_on_the_bar_is_as_wide_open_as_closed() {
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(320.0, 220.0))
+        .build_ui_state(
+            |ui, wanted: &mut f32| {
+                ui.visuals_mut().widgets.inactive.bg_stroke = Stroke::NONE;
+                let t = theme::tokens(ui.ctx());
+                let words =
+                    prw_ui::parts::text_width(ui.ctx(), "Every", theme::regular(theme::BODY));
+                *wanted = words + controls::toggle_face_around(ui);
+                for open in [false, true] {
+                    ui.add(controls::toggle_face("Every", open, t));
+                }
+            },
+            0.0,
+        );
+    harness.run_steps(2);
+    let widths: Vec<f32> = harness
+        .query_all_by_label("Every")
+        .map(|node| node.rect().width())
+        .collect();
+    assert_eq!(widths.len(), 2);
+    for width in widths {
+        assert!((width - harness.state()).abs() < 0.1, "{width}");
+    }
+}
+
+fn two_rows(palette: &'static Palette) -> Harness<'static, ()> {
+    let mut harness = prw_ui::kit_harness::builder(palette, |ctx| {
+        egui_extras::install_image_loaders(ctx);
+    })
+    .with_size(vec2(320.0, 220.0))
+    .build_ui(|ui| {
+        ui.set_width(200.0);
+        controls::menu_item_checked(ui, "1 h", true);
+        controls::menu_item_checked(ui, "5 min", false);
+    });
+    harness.run_steps(2);
+    harness
+}
+
+fn edged_rows(harness: &Harness<'static, ()>, palette: &Palette) -> Vec<egui::Rect> {
+    let mut shapes = Vec::new();
+    for clipped in &harness.output().shapes {
+        collect_shapes(&clipped.shape, &mut shapes);
+    }
+    shapes
+        .iter()
+        .filter_map(|shape| match shape {
+            Shape::Rect(one) if one.stroke == Stroke::new(theme::KIT_STROKE, palette.muted) => {
+                Some(one.rect)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn menu_row(harness: &Harness<'static, ()>, name: &str) -> egui::Rect {
+    harness.get_by_role_and_label(Role::Button, name).rect()
+}
+
+#[test]
+fn the_chosen_menu_row_has_an_edge_only_while_the_keyboard_is_on_it() {
+    for palette in [&SPRING_NIGHT, striped_theme()] {
+        let mut harness = two_rows(palette);
+        assert_eq!(edged_rows(&harness, palette), [], "at rest");
+        harness.key_press(egui::Key::Tab);
+        harness.run_steps(2);
+        let chosen = harness.get_by_role_and_label(Role::Button, "1 h");
+        assert!(chosen.is_focused());
+        let row = menu_row(&harness, "1 h");
+        assert_eq!(edged_rows(&harness, palette), [row], "Tab is on it");
+        harness.key_press(egui::Key::Tab);
+        harness.run_steps(2);
+        assert_eq!(edged_rows(&harness, palette), [], "Tab went on");
+    }
+}
+
+#[test]
+fn the_chosen_menu_row_has_an_edge_only_while_the_pointer_is_on_it() {
+    for palette in [&SPRING_NIGHT, striped_theme()] {
+        let mut harness = two_rows(palette);
+        let (chosen, other) = (menu_row(&harness, "1 h"), menu_row(&harness, "5 min"));
+        harness.hover_at(chosen.center());
+        harness.run_steps(2);
+        assert_eq!(edged_rows(&harness, palette), [chosen]);
+        harness.hover_at(other.center());
+        harness.run_steps(2);
+        assert_eq!(edged_rows(&harness, palette), []);
+    }
+}
+
+#[test]
+fn the_words_of_a_menu_row_start_one_pad_from_its_left_edge() {
+    let harness = two_rows(&SPRING_NIGHT);
+    let mut shapes = Vec::new();
+    for clipped in &harness.output().shapes {
+        collect_shapes(&clipped.shape, &mut shapes);
+    }
+    for name in ["1 h", "5 min"] {
+        let words = shapes.iter().find_map(|shape| match shape {
+            Shape::Text(text) if text.galley.text() == name => Some(text.pos.x),
+            _ => None,
+        });
+        assert_eq!(words, Some(menu_row(&harness, name).left() + theme::PAD));
+    }
+}

@@ -40,6 +40,27 @@ pub enum Error {
     Refused(String),
 }
 
+impl Error {
+    pub(crate) fn refusal(&self) -> String {
+        match self {
+            Self::Unreadable(_) | Self::NotObject | Self::NoParse(_) => {
+                format!("{self}: Undo last save, or fix it by hand first")
+            }
+            Self::NoConfig
+            | Self::NoConfigAt(_)
+            | Self::NoBackup(_)
+            | Self::NotSaved { .. }
+            | Self::Json { .. }
+            | Self::UnknownRepo(_)
+            | Self::NoRefRepo { .. }
+            | Self::Git(_)
+            | Self::CoreGit(_)
+            | Self::Store(_)
+            | Self::Refused(_) => self.to_string(),
+        }
+    }
+}
+
 impl From<prw_core::git::Failed> for Error {
     fn from(failed: prw_core::git::Failed) -> Self {
         Self::Git(prw_core::git::said(failed))

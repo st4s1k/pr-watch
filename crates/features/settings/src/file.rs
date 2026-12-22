@@ -237,7 +237,7 @@ impl<'a> ConfigFile<'a> {
         by: &str,
     ) -> Result<(), Error> {
         let lock = self.lock()?;
-        let merged = match self.read_direct().ok().flatten() {
+        let merged = match self.read_direct()? {
             Some(fresh) => Merge::of(before.unwrap_or(&json!({})), form).onto(&fresh),
             None => form.clone(),
         };

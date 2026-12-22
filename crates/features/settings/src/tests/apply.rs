@@ -1,4 +1,4 @@
-use super::{Apply, READ_STARTS_WITH};
+use super::{Apply, READ_STARTS_WITH, UNDO_BY};
 use crate::refcommits::RefCommits;
 use prw_core::git::{Failed, MockGit};
 use prw_core::githost::MockGitHost;
@@ -20,6 +20,16 @@ fn saved(state_dir: &StateDir) -> Value {
 
 fn set(state_dir: &StateDir, key: &str, value: &str) -> Value {
     Apply::of(state_dir).set(key, &json!(value), "test: usage")
+}
+
+fn github_answering(meanwhile: impl Fn() + Send + 'static) -> MockGitHost {
+    let mut account = MockGitHost::new();
+    account.expect_login().returning(move |_| {
+        meanwhile();
+        Ok("me".parse().unwrap())
+    });
+    account.expect_unreadable().returning(|_, _| None);
+    account
 }
 
 #[test]
@@ -281,11 +291,7 @@ fn save_refuses_a_folder_inside_a_repo_and_takes_a_plain_folder() {
             Err(Failed::Said("not a git repository".into()))
         }
     });
-    let mut account = MockGitHost::new();
-    account
-        .expect_login()
-        .returning(|_| Ok("me".parse().unwrap()));
-    account.expect_unreadable().returning(|_, _| None);
+    let account = github_answering(|| ());
 
     let form = |folder: &std::path::Path| {
         json!({
@@ -565,4 +571,61 @@ fn an_empty_tickets_folder_clears_it() {
     let done = set_part(&state_dir, "tickets_dir", &json!(" "));
     assert_eq!(done["ok"], json!(true), "{done}");
     assert!(saved(&state_dir).get("tickets_dir").is_none());
+}
+
+const HALF_EDIT: &str = "{\"repos\": [";
+
+fn github_during_which_the_file_breaks(state_dir: &StateDir) -> MockGitHost {
+    let file = state_dir.config();
+    github_answering(move || fs::write(&file, HALF_EDIT).unwrap())
+}
+
+#[test]
+fn a_file_that_breaks_while_github_checks_the_form_keeps_the_half_edit() {
+    let form = json!({"repos": [{"repo": "acme/api"}], "jira_team": "platform"});
+    let state_dir = world("breaks-late", &json!({"repos": [{"repo": "acme/api"}]}));
+    let account = github_during_which_the_file_breaks(&state_dir);
+    let save = || Apply::of(&state_dir).apply_typed(&form, false, None, None, Ok(&account));
+
+    let late = save();
+    assert_eq!(
+        fs::read_to_string(state_dir.config()).unwrap(),
+        HALF_EDIT,
+        "{:?}",
+        late.errors
+    );
+    assert!(!late.ok);
+    let line = &late.errors["_"];
+    assert!(
+        line.starts_with("config.json does not parse: line 1")
+            && line.ends_with(": Undo last save, or fix it by hand first"),
+        "{line}"
+    );
+    assert_eq!(save().errors, late.errors);
+}
+
+#[test]
+fn undo_last_save_goes_on_over_a_file_that_breaks_while_github_checks() {
+    let form = json!({"repos": [{"repo": "acme/api"}], "jira_team": "platform"});
+    let state_dir = world("undo-late", &json!({"repos": [{"repo": "acme/api"}]}));
+    let account = github_during_which_the_file_breaks(&state_dir);
+    let done = Apply::of(&state_dir).apply_typed(&form, false, Some(UNDO_BY), None, Ok(&account));
+    assert!(done.ok, "{:?}", done.errors);
+    assert_eq!(saved(&state_dir)["jira_team"], json!("platform"));
+}
+
+#[test]
+fn a_setting_whose_file_breaks_before_its_write_is_refused_with_the_way_out() {
+    let state_dir = world("set-late", &json!({"me": "me"}));
+    let file = state_dir.config();
+    crate::file::tests::on_next_lock(move || fs::write(file, HALF_EDIT).unwrap());
+    let done = set(&state_dir, "jira_team", "platform");
+    assert_eq!(done["ok"], json!(false), "{done}");
+    let line = done["errors"]["_"].as_str().unwrap();
+    assert!(
+        line.starts_with("config.json does not parse: line 1")
+            && line.ends_with(": Undo last save, or fix it by hand first"),
+        "{line}"
+    );
+    assert_eq!(fs::read_to_string(state_dir.config()).unwrap(), HALF_EDIT);
 }

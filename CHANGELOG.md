@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A Settings save never writes over a config.json you are half way through editing
+
+- **Fixed** When config.json breaks while Settings checks your form with GitHub or Jira, the save now writes nothing and says what is wrong in the file. Before, it replaced your edit with the form.
+
 ### A review whose only open point is the PR's title can no longer end with a change request
 
 - **Fixed** A review that has nothing open but the PR's title no longer holds a teammate's PR with a change request. PR Watch refuses that end, and the session ends with a comment or an approval instead. A PR into another branch than the default one is as before.

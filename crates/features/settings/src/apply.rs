@@ -16,6 +16,7 @@ use crate::check::{asked_with_board, validate_with_board};
 use crate::file::ConfigFile;
 use crate::table::{Kind, Part};
 use crate::usagekeys::UsageKey;
+use crate::Error;
 
 const TOP: [&str; 4] = [
     "groups",
@@ -92,6 +93,19 @@ impl<'a> Apply<'a> {
             .collect()
     }
 
+    fn form_refused(why: &Error, config: Value) -> ConfigSaveOutcome {
+        ConfigSaveOutcome {
+            ok: false,
+            errors: std::collections::BTreeMap::from([("_".into(), why.refusal())]),
+            extra: std::collections::BTreeMap::from([("config".into(), config)]),
+            ..ConfigSaveOutcome::default()
+        }
+    }
+
+    fn key_refused(why: &Error) -> Value {
+        json!({"ok": false, "errors": {"_": why.refusal()}})
+    }
+
     pub fn apply_typed(
         &self,
         raw: &Value,
@@ -115,21 +129,12 @@ impl<'a> Apply<'a> {
         git: Option<&dyn Git>,
         account: Option<Result<&dyn GitHost, &str>>,
     ) -> ConfigSaveOutcome {
-        if let Some(why) = self.file().broken().filter(|_| by != Some(UNDO_BY)) {
-            return ConfigSaveOutcome {
-                ok: false,
-                errors: std::collections::BTreeMap::from([(
-                    "_".into(),
-                    format!("{why}: Undo last save, or fix it by hand first"),
-                )]),
-                extra: std::collections::BTreeMap::from([("config".into(), raw.clone())]),
-                ..ConfigSaveOutcome::default()
-            };
-        }
-        let saved = match self.base {
-            Some(base) => Some(base.clone()),
-            None => self.file().read_raw().ok().flatten(),
+        let kept = match self.file().read_raw() {
+            Ok(kept) => kept,
+            Err(_) if by == Some(UNDO_BY) => None,
+            Err(why) => return Self::form_refused(&why, raw.clone()),
         };
+        let saved = self.base.cloned().or(kept);
         let raw = &match saved.as_ref().filter(|_| by != Some(UNDO_BY)) {
             Some(saved) => Self::omitted(saved, raw),
             None => raw.clone(),
@@ -170,12 +175,7 @@ impl<'a> Apply<'a> {
             self.file().save_merged(saved.as_ref(), &clean, true, who)
         };
         if let Err(why) = saved_by {
-            return ConfigSaveOutcome {
-                ok: false,
-                errors: std::collections::BTreeMap::from([("_".into(), why.to_string())]),
-                extra: std::collections::BTreeMap::from([("config".into(), clean)]),
-                ..ConfigSaveOutcome::default()
-            };
+            return Self::form_refused(&why, clean);
         }
         ConfigSaveOutcome {
             ok: true,
@@ -207,8 +207,8 @@ impl<'a> Apply<'a> {
             }
             return self.set_part(key, part, value, by);
         }
-        if let Some(why) = self.file().broken() {
-            return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}});
+        if let Err(why) = self.file().read_raw() {
+            return Self::key_refused(&why);
         }
         let normalized;
         let value = if key == "jira_site" {
@@ -254,15 +254,10 @@ impl<'a> Apply<'a> {
     }
 
     fn set_part(&self, key: &str, part: &Part, value: &Value, by: &str) -> Value {
-        if let Some(why) = self.file().broken() {
-            return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}});
-        }
-        let raw = self
-            .file()
-            .read_raw()
-            .ok()
-            .flatten()
-            .unwrap_or_else(|| json!({}));
+        let raw = match self.file().open() {
+            Ok(raw) => raw,
+            Err(why) => return Self::key_refused(&why),
+        };
         if matches!(part.kind, Kind::Model | Kind::Effort) {
             if let Some((row, field)) = key
                 .strip_prefix("auto_review.models.")
@@ -405,8 +400,8 @@ impl<'a> Apply<'a> {
     }
 
     fn set_usage(&self, key: &str, usage: &UsageKey, value: &Value, by: &str) -> Value {
-        if let Some(why) = self.file().broken() {
-            return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}});
+        if let Err(why) = self.file().read_raw() {
+            return Self::key_refused(&why);
         }
         let kept = match usage.value(value) {
             Ok(kept) => kept,
@@ -429,7 +424,7 @@ impl<'a> Apply<'a> {
             Ok((true, ()))
         });
         if let Err(why) = saved {
-            return json!({"ok": false, "errors": {"_": why.to_string()}});
+            return Self::key_refused(&why);
         }
         json!({"ok": true, "errors": {}, "config": self.file().read_raw().ok().flatten()})
     }

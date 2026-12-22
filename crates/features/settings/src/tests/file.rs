@@ -233,3 +233,31 @@ fn a_form_saved_where_no_file_exists_is_written_whole() {
     assert_eq!(saved, form);
     let _ = fs::remove_dir_all(&state_dir);
 }
+
+fn a_form_saved_over_what_is_no_config_is_refused(name: &str, half_edit: &str) {
+    let before = json!({"me": "ann", "repos": [{"repo": "acme/orders"}]});
+    let form = json!({"me": "ann", "jira_team": "platform"});
+    let state_dir = world(name, &before);
+    fs::write(state_dir.config(), half_edit).unwrap();
+    let done = ConfigFile::of(&state_dir).save_merged(Some(&before), &form, true, "test");
+    assert_eq!(
+        fs::read_to_string(state_dir.config()).unwrap(),
+        half_edit,
+        "{done:?}"
+    );
+    assert!(done.is_err());
+    for copy in ["json.broken", "json.bak"] {
+        assert!(!state_dir.config().with_extension(copy).exists(), "{copy}");
+    }
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn a_form_saved_over_a_half_edit_is_refused_and_the_edit_stays() {
+    a_form_saved_over_what_is_no_config_is_refused("half-edit", "{\"repos\": [");
+}
+
+#[test]
+fn a_form_saved_over_a_list_is_refused_and_the_list_stays() {
+    a_form_saved_over_what_is_no_config_is_refused("list", "[]");
+}

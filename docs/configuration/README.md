@@ -44,7 +44,7 @@ Usage is not a section: it is a window of its own, **View › Show Usage** ([Usa
 
 **A `config.json` that does not read** (a typo by hand) does not take the window down. Its red line says what is
 wrong ("config.json does not parse: line 12: …") and that the last good settings are used until it reads again, with **Open
-Settings** and **Undo last save**; Errors has one critical record until then. A save over it keeps the broken file as
+Settings** and **Undo last save**; Errors has one critical record until then. Undo last save keeps the broken file as
 `config.json.broken`; updates wait until it reads.
 
 The sidebar ends with **Uninstall PR Watch**, a red link. One press opens a dialog that says what it stops and

@@ -66,7 +66,6 @@ fn rows_follow_the_points_and_a_criterion_a_finding_names_is_that_findings_row()
         "critical first"
     );
     let running = &drawn["rows"][2];
-    assert_eq!(running["glyph"], "spin");
     assert_eq!(running["mark"], "run");
     assert_eq!(running["owner"]["name"], "GitHub");
 
@@ -87,7 +86,6 @@ fn rows_follow_the_points_and_a_criterion_a_finding_names_is_that_findings_row()
         ["f2", "questions-A question waits · a teammate"],
         "the finding that names the criterion is its row, and no other finding is listed"
     );
-    assert_eq!(drawn["rows"][0]["point"], 3, "the criterion's point");
 }
 
 #[test]
@@ -101,12 +99,10 @@ fn a_finding_told_to_a_session_names_it_and_a_finding_nobody_has_is_yours() {
     ));
     let owner = &told["rows"][0]["owner"];
     assert_eq!(
-        (&owner["kind"], &owner["name"], &owner["id"]),
-        (&json!("told"), &json!("API-12"), &json!("s1"))
+        (&owner["kind"], &owner["name"]),
+        (&json!("told"), &json!("API-12"))
     );
-    assert_eq!(told["told"], true);
-    assert_eq!(owner["ask"]["id"], "orders#12 f1");
-    assert_eq!(owner["ask"]["head"], "A short title · limits.rs:25");
+    assert_eq!(told["rows"][0]["title"], "A short title");
 
     let alone = fold(&card(findings.clone(), items.clone(), json!({})));
     let owner = &alone["rows"][0]["owner"];
@@ -114,7 +110,6 @@ fn a_finding_told_to_a_session_names_it_and_a_finding_nobody_has_is_yours() {
         (&owner["kind"], &owner["name"]),
         (&json!("you"), &json!("You"))
     );
-    assert_eq!(alone["told"], false);
 
     let owners =
         json!({"f1": {"kind": "on it", "who": "API-7-orders", "since": "2026-11-02T09:57:00Z"}});
@@ -125,8 +120,8 @@ fn a_finding_told_to_a_session_names_it_and_a_finding_nobody_has_is_yours() {
     ));
     let owner = &elsewhere["rows"][0]["owner"];
     assert_eq!(
-        (&owner["kind"], &owner["name"], &owner["id"]),
-        (&json!("session"), &json!("API-7"), &json!("API-7-orders"))
+        (&owner["kind"], &owner["name"]),
+        (&json!("session"), &json!("API-7"))
     );
 }
 
@@ -134,13 +129,12 @@ fn a_finding_told_to_a_session_names_it_and_a_finding_nobody_has_is_yours() {
 fn a_call_with_comments_open_has_its_own_row_beside_the_comments_row() {
     let threads = json!([{"id": "PRRT_1", "label": "c1", "by": "lena", "path": "src/a.rs", "line": 8,
         "said": {"state": "your call"}, "comments": [{"by": "lena", "text": "Why not reuse it?"}]}]);
-    let mut call = point(
+    let call = point(
         7,
         "calls",
         "Remote: protected branch update refused · you",
         "you",
     );
-    call["link"] = json!({"text": "lena's comment", "url": "https://github.example/c1"});
     let items = json!([point(2, "comments", "1 comment · you", "you"), call]);
     let more = json!({"state": "your_call", "fromReviewers": {"threads": threads},
         "thread": {"tell": {"state": "none"}}});
@@ -153,8 +147,6 @@ fn a_call_with_comments_open_has_its_own_row_beside_the_comments_row() {
         (&json!("ended"), &json!(true))
     );
     assert!(row.get("open").is_none());
-    assert_eq!(row["link"]["text"], "lena's comment");
-    assert_eq!(row["ref"], "your call");
     assert_eq!(row["owner"]["kind"], "call");
     assert_eq!(
         row["owner"]["start"], true,
@@ -193,7 +185,7 @@ fn the_group_over_open_items_with_nobody_never_says_starts_at() {
 }
 
 #[test]
-fn a_rows_clock_shows_only_when_it_differs_from_its_groups() {
+fn a_rows_clock_is_in_its_owners_hover_only_when_it_differs_from_its_groups() {
     let findings = json!([
         finding("f1", "major", json!({})),
         finding("f2", "major", json!({})),
@@ -207,21 +199,10 @@ fn a_rows_clock_shows_only_when_it_differs_from_its_groups() {
     let items = json!([point(1, "findings", "3 findings · API-12", "API-12")]);
     let more = json!({"thread": {"tell": told_session(), "owners": owners}});
     let drawn = fold(&card(findings, items, more));
-    let clock = |at: usize| drawn["rows"][at]["clock"].clone();
-    assert_eq!(clock(0), json!(null), "the group's own");
-    assert_eq!(
-        clock(1),
-        json!({"text": "on it 9 min", "tone": "blue", "since": "2026-11-02T09:51:00Z"})
-    );
-    assert_eq!(
-        clock(2),
-        json!({"text": "told 09:55", "tone": "blue", "since": null})
-    );
-    let title = drawn["rows"][0]["owner"]["title"].as_str().unwrap();
-    assert!(
-        title.starts_with("on it 3 min"),
-        "the group's words lead the hover: {title}"
-    );
+    let hover = |at: usize| drawn["rows"][at]["owner"]["title"].clone();
+    assert_eq!(hover(0), "on it 3 min · told 09:55", "the group's own");
+    assert_eq!(hover(1), "on it 3 min · told 09:55 · on it 9 min");
+    assert_eq!(hover(2), "on it 3 min · told 09:55 · told 09:55");
 }
 
 #[test]
@@ -273,7 +254,6 @@ fn a_ready_pr_has_no_rows() {
     assert_eq!(drawn["line"]["state"], "ready");
     assert_eq!(drawn["rows"], json!([]));
     assert_eq!(drawn["green"], "");
-    assert_eq!(drawn["told"], false);
     let unchecked = json!({"repo": "orders", "number": 12});
     assert_eq!(fold(&unchecked), json!(null), "no ready check, no fold");
 }

@@ -632,8 +632,7 @@ mod cards_mine_state {
         assert_eq!(
             status["myPrs"][0]["mineState"],
             json!({"kind": "unreviewed", "word": "Not reviewed yet", "icon": null, "colour": "grey", "rank": 4,
-            "needs": false, "when": "#401", "mark": null, "line": null, "title": "", "panel": "", "say": "",
-            "shut": false}),
+            "needs": false, "when": "#401", "mark": null, "line": null, "title": ""}),
             "{status:#}"
         );
         server.stop();

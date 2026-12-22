@@ -4,8 +4,6 @@ use serde_json::{json, Value};
 use crate::did::Did;
 use crate::mineentry::{list, said, text, truthy, Entry};
 
-const MODEL_TIP: &str = "The model it runs with: Settings → Reviews, Model per kind of session";
-const NOTHING: &str = "Open terminal starts a closed review session again only while the CLI still has it and its folder can be made again";
 const NO_REVIEW: &str = "The next private review reads what is on GitHub.";
 const LOCAL_ONLY: &str = "A push of what the review read locally needs no new review.";
 
@@ -31,22 +29,14 @@ impl Piece {
 }
 
 struct Fact {
-    class: &'static str,
-    title: String,
     pieces: Vec<Piece>,
 }
 
 impl Fact {
-    fn new(class: &'static str, title: &str, pieces: Vec<Piece>) -> Fact {
+    fn plain(words: impl Into<String>) -> Fact {
         Fact {
-            class,
-            title: title.to_string(),
-            pieces,
+            pieces: vec![Piece::plain(words)],
         }
-    }
-
-    fn meta(words: impl Into<String>, title: &str) -> Fact {
-        Fact::new("meta", title, vec![Piece::plain(words)])
     }
 
     fn at_for_done(mut self) -> Fact {
@@ -64,7 +54,7 @@ impl Fact {
             .iter()
             .map(|piece| json!({"text": piece.text, "b": piece.bold}))
             .collect();
-        json!({"class": self.class, "title": self.title, "pieces": pieces})
+        json!({"pieces": pieces})
     }
 }
 
@@ -96,11 +86,6 @@ impl<'a> Facts<'a> {
         (!self.running() && truthy(pass)).then_some(pass)
     }
 
-    pub(crate) fn ran(&self) -> bool {
-        self.finished()
-            .is_some_and(|pass| !list(&pass["steps"]).is_empty())
-    }
-
     pub(crate) fn did(&self, key: &str) -> Value {
         let Some(pass) = self
             .finished()
@@ -113,12 +98,12 @@ impl<'a> Facts<'a> {
     }
 
     pub(crate) fn json(&self) -> Value {
-        json!({"mac": self.line(true), "phone": self.line(false)})
+        json!({"mac": self.line()})
     }
 
-    fn line(&self, local: bool) -> Value {
+    fn line(&self) -> Value {
         let head = self.head();
-        let (facts, mut notes) = self.session(local, &head);
+        let (facts, mut notes) = self.session(&head);
         if let Some(hint) = self.hint() {
             notes.push(hint);
         }
@@ -199,7 +184,7 @@ impl<'a> Facts<'a> {
             }
             pieces.extend(phrase);
         }
-        (!pieces.is_empty()).then(|| Fact::new("mfacts", "", pieces))
+        (!pieces.is_empty()).then_some(Fact { pieces })
     }
 
     fn reviewed(&self, review: &Value) -> Vec<Vec<Piece>> {
@@ -311,7 +296,7 @@ impl<'a> Facts<'a> {
                 "a push"
             })
         };
-        Some(Fact::new("pushhint", "", pieces))
+        Some(Fact { pieces })
     }
 
     fn next(&self, what: &str) -> Vec<Piece> {
@@ -335,12 +320,12 @@ impl<'a> Facts<'a> {
         }
     }
 
-    fn session(&self, local: bool, head: &str) -> (Vec<Fact>, Vec<Fact>) {
+    fn session(&self, head: &str) -> (Vec<Fact>, Vec<Fact>) {
         let (background, past) = (&self.pr["background"], &self.pr["past"]);
         if truthy(background) {
-            return (self.open_session(background, local), Vec::new());
+            return (self.open_session(background), Vec::new());
         }
-        if !truthy(past) || !local {
+        if !truthy(past) {
             return (Vec::new(), Vec::new());
         }
         let past_head = match (
@@ -350,59 +335,41 @@ impl<'a> Facts<'a> {
             (true, false) => format!("review of {} · ", text(&past["head"])),
             _ => String::new(),
         };
-        let mut facts = vec![Fact::meta(
-            format!("{past_head}{}", said(&past["at"], self.now)),
-            "",
-        )];
+        let mut facts = vec![Fact::plain(format!(
+            "{past_head}{}",
+            said(&past["at"], self.now)
+        ))];
         facts.extend(provider_facts(truthy(&self.answer["bothProviders"]), past));
         if truthy(&past["ended"]) && !truthy(&past["open"]) {
-            facts.push(Fact::meta(text(&past["ended"]), ""));
+            facts.push(Fact::plain(text(&past["ended"])));
         }
         let notes = if truthy(&past["why"]) {
-            vec![Fact::meta(
-                format!("Nothing to reopen: {}", text(&past["why"])),
-                NOTHING,
-            )]
+            vec![Fact::plain(format!(
+                "Nothing to reopen: {}",
+                text(&past["why"])
+            ))]
         } else {
             Vec::new()
         };
         (facts, notes)
     }
 
-    fn open_session(&self, background: &Value, local: bool) -> Vec<Fact> {
-        let tip = match (self.running(), truthy(&background["endsAt"])) {
-            (true, true) => format!(
-                "{} in a terminal opens it; stopped at {} if still running",
-                text(&background["attach"]),
-                said(&background["endsAt"], self.now)
-            ),
-            _ => format!("{} in a terminal opens it", text(&background["attach"])),
-        };
+    fn open_session(&self, background: &Value) -> Vec<Fact> {
         let mut facts = Vec::new();
         if truthy(&background["model"]) {
-            facts.push(Fact::meta(text(&background["model"]), MODEL_TIP));
+            facts.push(Fact::plain(text(&background["model"])));
         }
         facts.extend(provider_facts(
             truthy(&self.answer["bothProviders"]),
             background,
         ));
         if truthy(&background["asking"]) {
-            let words = if local {
-                "open the terminal to answer".to_string()
-            } else {
-                format!("open it to answer: {}", text(&background["attach"]))
-            };
-            facts.push(Fact::meta(words, &tip));
+            facts.push(Fact::plain("open the terminal to answer"));
         }
         let claim = &self.pr["claim"];
         if truthy(claim) {
-            let session = text(&claim["session"]);
-            let title = format!(
-                "Session {session} claimed this pass at {}",
-                said(&claim["at"], self.now)
-            );
-            let id: String = session.chars().take(8).collect();
-            facts.push(Fact::meta(format!("by session {id}"), &title));
+            let id: String = text(&claim["session"]).chars().take(8).collect();
+            facts.push(Fact::plain(format!("by session {id}")));
         }
         facts
     }
@@ -420,25 +387,17 @@ fn provider_facts(both: bool, holder: &Value) -> Vec<Fact> {
         return Vec::new();
     }
     let chain = list(&holder["sessions"]);
-    if chain.len() > 1 {
-        return chain
-            .iter()
-            .filter_map(|one| {
-                let name = text(&one["cliName"]);
-                if name.is_empty() {
-                    return None;
-                }
-                let why = text(&one["cliWhy"]);
-                Some(Fact::meta(name, if why.is_empty() { name } else { why }))
-            })
-            .collect();
-    }
-    let name = text(&holder["cliName"]);
-    if name.is_empty() {
-        return Vec::new();
-    }
-    let why = text(&holder["cliWhy"]);
-    vec![Fact::meta(name, if why.is_empty() { name } else { why })]
+    let holders = if chain.len() > 1 {
+        chain
+    } else {
+        std::slice::from_ref(holder)
+    };
+    holders
+        .iter()
+        .map(|one| text(&one["cliName"]))
+        .filter(|name| !name.is_empty())
+        .map(Fact::plain)
+        .collect()
 }
 
 fn short_sha(sha: &Value) -> String {

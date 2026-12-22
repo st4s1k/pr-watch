@@ -38,14 +38,8 @@ impl<'a> Entry<'a> {
     }
 
     pub(crate) fn open_comments(&self) -> Vec<&'a Value> {
-        let settled = |thread: &&Value| {
-            truthy(&thread["mark"])
-                || truthy(&thread["resolved"])
-                || truthy(&thread["noted"])
-                || truthy(&thread["answered"])
-        };
-        let threads = list(&self.0["fromReviewers"]["threads"]);
-        threads.iter().filter(|thread| !settled(thread)).collect()
+        let threads = list(&self.0["fromReviewers"]["threads"]).iter();
+        threads.filter(|thread| !comment_settled(thread)).collect()
     }
 
     pub(crate) fn yours(&self, kinds: &[&str]) -> bool {
@@ -112,6 +106,12 @@ pub(crate) fn minutes_since(since: &Value, now: i64) -> Option<i64> {
     let at = since.as_str().and_then(clock::parse)?;
     let seconds = (now - at).max(0).to_f64().unwrap_or_default();
     Some(Whole::of((seconds / 60.0).round()))
+}
+
+pub(crate) fn comment_settled(thread: &Value) -> bool {
+    ["mark", "resolved", "noted", "answered"]
+        .iter()
+        .any(|how| truthy(&thread[*how]))
 }
 
 pub(crate) fn unmarked(finding: &Value) -> bool {

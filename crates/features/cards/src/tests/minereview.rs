@@ -95,10 +95,6 @@ fn the_count_says_met_and_out_of_scope_else_summary() {
             json!({}),
         );
         assert_eq!(row(&listed)["count"], "2 of 2 met", "{from}");
-        assert_eq!(
-            row(&listed)["criteria"]["source"],
-            json!({"ticket": "ABC-7559", "from": from})
-        );
     }
     let before = card(json!({"acs": done}), json!({}));
     assert_eq!(row(&before)["count"], "2 of 2 met");
@@ -109,19 +105,15 @@ fn the_count_says_met_and_out_of_scope_else_summary() {
 }
 
 #[test]
-fn criteria_list_in_scope_first_with_place_test_and_ask() {
+fn criteria_list_in_scope_first_with_their_number_or_a_bullet() {
     let rows = json!([
-        criterion(
-            "1",
-            "met",
-            json!({"file": "src/a.py", "line": 4, "test": "shouldRetry", "link": "https://github.example/a#L4"})
-        ),
+        criterion("1", "met", json!({})),
         criterion("2", "out of scope", json!({})),
         criterion("3", "missed", json!({})),
-        criterion("4", "partly", json!({"file": "src/b.py"}))
+        criterion("4", "partly", json!({}))
     ]);
     let pr = card(
-        json!({"acs": rows, "acs_from": "Acceptance criteria", "acs_key": "ABC-1", "acs_numbered": true}),
+        json!({"acs": rows, "acs_from": "Acceptance criteria", "acs_numbered": true}),
         json!({}),
     );
     let criteria = &row(&pr)["criteria"];
@@ -132,53 +124,13 @@ fn criteria_list_in_scope_first_with_place_test_and_ask() {
         .map(|r| r["n"].as_str().unwrap())
         .collect();
     assert_eq!(order, ["1", "3", "4", "2"], "out of scope last");
-    let first = &criteria["rows"][0];
-    assert_eq!(first["class"], "ac-met");
-    assert_eq!(
-        first["under"][0],
-        json!({"kind": "file", "name": "a.py", "line": "4", "title": "src/a.py: where the code meets it, on GitHub", "url": "https://github.example/a#L4"})
-    );
-    assert_eq!(
-        first["under"][1],
-        json!({"kind": "test", "text": "shouldRetry"})
-    );
-    assert_eq!(
-        first["ask"],
-        json!({"id": "orders#12 ac-1", "head": "AC 1 · a.py:4", "words": "Says 1."})
-    );
-    assert_eq!(
-        criteria["rows"][1]["under"],
-        json!([{"kind": "none", "text": "Not in the change"}])
-    );
-    assert_eq!(
-        criteria["rows"][2]["under"][0]["url"],
-        Value::Null,
-        "no link: a plain name"
-    );
-    assert_eq!(
-        criteria["rows"][2]["under"][1],
-        json!({"kind": "none", "text": "no test"})
-    );
-    assert_eq!(
-        criteria["rows"][3]["under"],
-        json!([]),
-        "out of scope with no file and no test says nothing"
-    );
-    assert_eq!(
-        criteria["source"],
-        json!({"ticket": "ABC-1", "from": "Acceptance criteria"})
-    );
 
     let named = card(
         json!({"acs": [criterion("Metric", "partly", json!({}))], "acs_from": "Acceptance criteria",
         "acs_numbered": false}),
         json!({}),
     );
-    let one = &row(&named)["criteria"]["rows"][0];
-    assert_eq!(
-        (one["n"].as_str(), one["ask"]["head"].as_str()),
-        (Some("•"), Some("Metric"))
-    );
+    assert_eq!(row(&named)["criteria"]["rows"][0]["n"], "•");
 
     let before = card(
         json!({"acs": [criterion("5", "met", json!({}))]}),
@@ -190,12 +142,12 @@ fn criteria_list_in_scope_first_with_place_test_and_ask() {
         "a review from before names no source: numbered"
     );
 
-    let none = card(json!({"noCriteria": true, "acs_key": "ABC-2"}), json!({}));
-    assert_eq!(row(&none)["criteria"]["none"], json!({"ticket": "ABC-2"}));
+    let none = card(json!({"noCriteria": true}), json!({}));
+    assert_eq!(row(&none)["criteria"], json!({"rows": []}));
 }
 
 #[test]
-fn fixed_since_groups_by_file_and_a_new_head_starts_folded() {
+fn fixed_since_groups_by_file() {
     let fixed = json!([
         finding("f1", json!({"problem": "One."})),
         finding("f2", json!({"problem": "Two.", "line": 30, "link": null})),
@@ -211,30 +163,20 @@ fn fixed_since_groups_by_file_and_a_new_head_starts_folded() {
     let drawn = row(&pr);
     let list = &drawn["fixed"];
     assert_eq!(list["summary"], "Fixed since 1111111: 3");
-    assert_eq!(list["part"], "fixed abc1234");
     assert!(list.get("open").is_none());
     let files = list["files"].as_array().unwrap();
     assert_eq!(files.len(), 2, "src/limits.rs and the description");
     assert_eq!(
         files[0]["head"],
-        json!({"kind": "file", "dir": "src/", "name": "limits.rs",
-        "url": "https://github.example/12/files", "title": "src/limits.rs"})
+        json!({"dir": "src/", "name": "limits.rs"})
     );
     assert_eq!(files[0]["items"].as_array().unwrap().len(), 2);
     assert_eq!(
         files[0]["items"][1],
-        json!({"line": "30", "url": "", "problem": "Two."})
+        json!({"line": "30", "problem": "Two."})
     );
-    assert_eq!(
-        files[1]["head"],
-        json!({"kind": "pr", "text": "The PR description", "url": "https://github.example/12"})
-    );
+    assert_eq!(files[1]["head"], json!({"text": "The PR description"}));
 
-    let next = card(
-        json!({"previousHead": "1111111aaaa", "head": "abc9999", "fixed": [finding("f1", json!({}))]}),
-        json!({}),
-    );
-    assert_eq!(row(&next)["fixed"]["part"], "fixed abc9999");
     let first = card(json!({"fixed": [finding("f1", json!({}))]}), json!({}));
     assert_eq!(
         row(&first)["fixed"],
@@ -373,15 +315,9 @@ fn the_done_line_counts_time_steps_and_actions_and_names_skipped_steps() {
 }
 
 #[test]
-fn what_it_did_only_for_a_finished_pass_with_steps_and_a_running_review_has_no_count() {
-    let ran = json!({"reviewed": pass(steps(2, 0, 1), json!({}))});
-    assert_eq!(row(&card(json!({}), json!({"past": ran})))["did"], true);
+fn a_pass_with_no_step_has_a_plain_line_and_a_running_review_has_no_count() {
     let none = json!({"reviewed": pass(json!([]), json!({}))});
     let bare = row(&card(json!({}), json!({"past": none})));
-    assert_eq!(
-        bare["did"], false,
-        "a pass with no step has nothing to open"
-    );
     assert_eq!(bare["facts"]["mac"]["mode"], "line");
     assert_eq!(
         said(&bare["facts"]["mac"])[0],
@@ -392,12 +328,6 @@ fn what_it_did_only_for_a_finished_pass_with_steps_and_a_running_review_has_no_c
         json!([]),
         "a pass is done: no \"review done\" note"
     );
-    let past = json!({"at": "2026-11-02T08:00:00Z", "reviewed": pass(steps(2, 0, 1), json!({}))});
-    assert_eq!(
-        row(&card(json!({}), json!({"past": past})))["did"],
-        true,
-        "a closed session's pass too"
-    );
 
     let running = json!({"phase": "reviewing", "asking": true, "name": "orders-12", "attach": "ticket-workflow attach orders-12",
         "model": "Opus"});
@@ -407,7 +337,6 @@ fn what_it_did_only_for_a_finished_pass_with_steps_and_a_running_review_has_no_c
     ));
     assert_eq!(drawn["running"], true);
     assert_eq!(drawn.get("count"), None, "no count and no body");
-    assert_eq!(drawn.get("did"), None);
     assert_eq!(drawn["facts"]["mac"]["mode"], "line");
     let words = said(&drawn["facts"]["mac"]);
     assert_eq!(
@@ -416,14 +345,10 @@ fn what_it_did_only_for_a_finished_pass_with_steps_and_a_running_review_has_no_c
     );
     assert_eq!(words[1], "Opus");
     assert_eq!(words[2], "open the terminal to answer");
-    assert_eq!(
-        said(&drawn["facts"]["phone"])[2],
-        "open it to answer: ticket-workflow attach orders-12"
-    );
 }
 
 #[test]
-fn the_closed_sessions_facts_are_the_macs() {
+fn the_facts_of_a_closed_session_say_when_it_ended_and_why_it_cannot_reopen() {
     let past = json!({"at": "2026-11-02T08:00:00Z", "head": "9999999aaaa", "ended": "ended at 08:20", "why": "its folder is gone"});
     let pr = card(json!({}), json!({"past": past}));
     let drawn = row(&pr);
@@ -436,28 +361,11 @@ fn the_closed_sessions_facts_are_the_macs() {
             "Nothing to reopen: its folder is gone"
         ]
     );
-    assert_eq!(
-        said(&drawn["facts"]["phone"]),
-        ["reviewed at abc1234: nothing found"]
-    );
-    let bare = card(
-        json!({"head": "9999999aaaa"}),
-        json!({"past": {"at": "2026-11-02T08:00:00Z", "head": "9999999aaaa"}, "review": null}),
-    );
-    let none = row(&bare);
-    assert_eq!(
-        none["shown"],
-        json!({"mac": true, "phone": false}),
-        "the phone has nothing to show"
-    );
 }
 
 fn hint(pr: &Value, answer: &Value) -> Option<Vec<String>> {
-    let line = row_with(pr, answer)["facts"]["mac"].clone();
-    let facts = said(&line);
-    let all = line["facts"].as_array().unwrap();
-    let at = all.iter().position(|fact| fact["class"] == "pushhint");
-    at.map(|at| vec![facts[at].clone()])
+    let after_the_review = mac(pr, answer).split_off(1);
+    (!after_the_review.is_empty()).then_some(after_the_review)
 }
 
 #[test]
@@ -569,7 +477,7 @@ fn settled_card() -> Value {
 }
 
 #[test]
-fn settled_lists_each_kind_under_its_heading_with_its_word() {
+fn settled_lists_each_kind_under_its_heading() {
     let drawn = row(&settled_card());
     let settled = &drawn["settled"];
     assert_eq!(settled["summary"], "Settled");
@@ -584,25 +492,15 @@ fn settled_lists_each_kind_under_its_heading_with_its_word() {
         heads,
         ["Findings", "Comments", "Changes handed to the session"]
     );
-    let words = |section: &Value| -> Vec<String> {
+    let ids = |section: &Value| -> Vec<String> {
         let rows = section["rows"].as_array().unwrap();
         rows.iter()
-            .map(|r| {
-                format!(
-                    "{}={}",
-                    r["id"].as_str().unwrap(),
-                    r["word"].as_str().unwrap()
-                )
-            })
+            .map(|r| r["id"].as_str().unwrap().to_string())
             .collect()
     };
-    assert_eq!(
-        words(&sections[0]),
-        ["f2=not relevant", "f1=fixed"],
-        "critical first"
-    );
-    assert_eq!(words(&sections[1]), ["c1=resolved", "PRRT_2=answered"]);
-    assert_eq!(words(&sections[2]), ["h1=pushed", "h2=closed by you"]);
+    assert_eq!(ids(&sections[0]), ["f2", "f1"], "critical first");
+    assert_eq!(ids(&sections[1]), ["c1", "PRRT_2"]);
+    assert_eq!(ids(&sections[2]), ["h1", "h2"]);
     let first = &sections[0]["rows"][1];
     assert_eq!(
         (first["part"].as_str(), first["mark"].as_str()),

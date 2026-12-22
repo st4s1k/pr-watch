@@ -1,4 +1,4 @@
-use serde_json::{json, Value};
+use serde_json::Value;
 
 use crate::mineentry::{list, minutes_since, said, short, span, text, truthy, Entry};
 use crate::mineitems::{Item, MineItems};
@@ -24,7 +24,6 @@ pub(crate) struct Group {
     pub key: String,
     pub who: String,
     pub tone: String,
-    pub id: String,
     pub told: bool,
     pub live: String,
     pub facts: Vec<String>,
@@ -40,13 +39,10 @@ struct Flags {
 struct Context {
     repo: String,
     name: String,
-    id: String,
     nobody: String,
     flags: Flags,
     live: String,
-    live_id: String,
     solver: String,
-    solver_id: String,
     checks: bool,
 }
 
@@ -54,7 +50,6 @@ struct Kind {
     tone: &'static str,
     head: String,
     clock: String,
-    since: Value,
 }
 
 pub(crate) struct Groups<'a> {
@@ -122,7 +117,6 @@ impl<'a> Groups<'a> {
             } else {
                 short(name, repo)
             },
-            id: text(&tell["session"]).to_string(),
             nobody,
             flags: Flags {
                 takes,
@@ -134,13 +128,11 @@ impl<'a> Groups<'a> {
             } else {
                 short(fix, repo)
             },
-            live_id: fix.to_string(),
             solver: if solver.is_empty() {
                 String::new()
             } else {
                 short(solver, repo)
             },
-            solver_id: solver.to_string(),
             checks: self.pr["state"] == "check_failing",
         }
     }
@@ -198,11 +190,10 @@ impl<'a> Groups<'a> {
         let has = truthy(owner);
         let works = WORK.iter().any(|work| *work == item.kind);
         let solves = item.kind == "conflict" && !c.solver.is_empty();
-        let session = |who: &str, id: &str| Group {
+        let session = |who: &str| Group {
             key: format!("s:{who}"),
             who: who.to_string(),
             tone: String::new(),
-            id: id.to_string(),
             told: who == c.name,
             live: String::new(),
             facts: Vec::new(),
@@ -213,13 +204,13 @@ impl<'a> Groups<'a> {
             who: who.to_string(),
             tone: tone.to_string(),
             told: false,
-            ..session("", "")
+            ..session("")
         };
         let nobody = |tone: &str| plain("nobody", &c.nobody, tone);
         if item.call || (item.kind == "change" && self.pr["state"] == "your_call") {
             plain("you", "You", "amber")
         } else if has && SESSION.contains(&kind) && truthy(&owner["who"]) {
-            session(&short(text(&owner["who"]), &c.repo), text(&owner["who"]))
+            session(&short(text(&owner["who"]), &c.repo))
         } else if has && kind == "review stuck" {
             plain("review", "The review", "")
         } else if has && kind == "waits" {
@@ -228,13 +219,13 @@ impl<'a> Groups<'a> {
             && !c.live.is_empty()
             && (works || solves || (item.kind == "check" && c.checks))
         {
-            session(&c.live, &c.live_id)
+            session(&c.live)
         } else if !has && c.flags.none && (works || solves) {
             nobody("amber")
         } else if !has && c.flags.takes && works {
-            session(&c.name, &c.id)
+            session(&c.name)
         } else if !has && solves {
-            session(&c.solver, &c.solver_id)
+            session(&c.solver)
         } else if !has && item.kind == "change" {
             nobody("amber")
         } else if !has && item.kind == "conflict" && c.flags.watch {
@@ -254,7 +245,7 @@ impl<'a> Groups<'a> {
 
     fn kind(&self, owner: &Value) -> Option<Kind> {
         let since = &owner["since"];
-        let (mut since_out, mut tone) = (Value::Null, "blue");
+        let mut tone = "blue";
         let stuck = || {
             minutes_since(since, self.now)
                 .map_or_else(String::new, |minutes| format!("stuck {minutes} min"))
@@ -295,13 +286,9 @@ impl<'a> Groups<'a> {
             }
             "idle" => {
                 tone = "amber";
-                since_out = since.clone();
                 (idle(), idle())
             }
-            "on it" => {
-                since_out = since.clone();
-                (on_it(), on_it())
-            }
+            "on it" => (on_it(), on_it()),
             "sent" => (told(), told()),
             "holds" => {
                 let from = if truthy(since) {
@@ -323,21 +310,14 @@ impl<'a> Groups<'a> {
             }
             _ => return None,
         };
-        Some(Kind {
-            tone,
-            head,
-            clock,
-            since: since_out,
-        })
+        Some(Kind { tone, head, clock })
     }
 
-    fn clocked(&self, owner: &Value, head: &str) -> Value {
-        match self.kind(owner) {
-            Some(kind) if !kind.clock.is_empty() && kind.clock != head => {
-                json!({"text": kind.clock, "tone": kind.tone, "since": kind.since})
-            }
-            _ => Value::Null,
-        }
+    fn clocked(&self, owner: &Value, head: &str) -> String {
+        self.kind(owner)
+            .map(|kind| kind.clock)
+            .filter(|clock| clock != head)
+            .unwrap_or_default()
     }
 
     fn head(&self, group: &mut Group, lead: Option<&Kind>) {

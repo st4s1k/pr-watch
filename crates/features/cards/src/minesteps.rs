@@ -49,9 +49,8 @@ pub(crate) struct Step {
     fact: String,
     clock: String,
     since: String,
-    link: Option<(String, String)>,
+    with: String,
     url: String,
-    hint: String,
     push: usize,
     person: bool,
     life: &'static str,
@@ -71,9 +70,8 @@ impl Step {
             fact: fact.into(),
             clock: String::new(),
             since: String::new(),
-            link: None,
+            with: String::new(),
             url: String::new(),
-            hint: String::new(),
             push: 0,
             person: false,
             life: "",
@@ -87,12 +85,12 @@ impl Step {
     }
 
     fn lead(&self) -> &str {
-        let tail = match &self.link {
-            Some((_, name)) => self.fact.rfind(name.as_str()),
-            None if !self.clock.is_empty() => self.fact.len().checked_sub(self.clock.len()),
-            None => None,
+        let tail = if self.with.is_empty() {
+            &self.clock
+        } else {
+            &self.with
         };
-        tail.map_or(self.fact.as_str(), |at| &self.fact[..at])
+        self.fact.strip_suffix(tail.as_str()).unwrap_or(&self.fact)
     }
 
     fn label(&self) -> String {
@@ -112,15 +110,10 @@ impl Step {
     }
 
     fn json(&self) -> Value {
-        let link = self
-            .link
-            .as_ref()
-            .map(|(id, name)| json!({"id": id, "name": name}));
         json!({
             "name": self.name, "state": self.state.name(), "word": self.state.word(), "fact": self.fact,
-            "lead": self.lead(), "clock": self.clock, "since": self.since, "link": link, "hint": self.hint,
-            "url": self.url,
-            "push": self.push, "person": self.person, "life": self.life, "doing": self.doing,
+            "lead": self.lead(), "clock": self.clock, "since": self.since, "url": self.url,
+            "life": self.life, "doing": self.doing,
             "doingClock": self.doing_clock, "doingSince": self.doing_since, "said": self.said,
             "session": self.session, "sessionName": self.session_name, "label": self.label(),
         })
@@ -312,11 +305,7 @@ impl<'a> MineSteps<'a> {
             return fix(State::Run, format!("told {}", self.when(&owner["at"])));
         }
         if let Some(owner) = kind(owners, "holds") {
-            let hint = format!("{name} waits; it starts when your session lets go");
-            return Step {
-                hint: if name.is_empty() { String::new() } else { hint },
-                ..fix(State::Run, format!("with {}", text(&owner["who"])))
-            };
+            return fix(State::Run, format!("with {}", text(&owner["who"])));
         }
         if self.session_runs() {
             return if name.is_empty() {
@@ -324,7 +313,7 @@ impl<'a> MineSteps<'a> {
             } else {
                 let short = short(name, text(&pr["repo"]));
                 Step {
-                    link: Some((text(&tell["session"]).to_string(), short.clone())),
+                    with: short.clone(),
                     ..fix(State::Run, format!("with {short}"))
                 }
             };

@@ -117,9 +117,6 @@ pub struct MineState {
     pub(crate) when: String,
     pub(crate) line: Option<Value>,
     pub(crate) title: String,
-    pub(crate) panel: String,
-    pub(crate) say: String,
-    pub(crate) shut: bool,
 }
 
 impl MineState {
@@ -148,7 +145,6 @@ impl MineState {
             "kind": self.kind.name(), "word": self.word, "icon": self.icon.map(Icon::name),
             "colour": self.colour.name(), "rank": self.rank, "needs": self.needs, "when": self.when,
             "mark": (self.kind == Kind::Checks).then_some("chk"), "line": self.line, "title": self.title,
-            "panel": self.panel, "say": self.say, "shut": self.shut,
         })
     }
 
@@ -163,9 +159,6 @@ impl MineState {
             when: String::new(),
             line: None,
             title: String::new(),
-            panel: String::new(),
-            say: String::new(),
-            shut: false,
         }
     }
 
@@ -326,12 +319,9 @@ impl MineState {
     }
 
     fn failing(mut self, pr: &Entry) -> Self {
-        let required = |check: &&Value| truthy(&check["required"]);
-        let Some(red) = list(&pr["ci"]["failing"]).iter().find(required) else {
+        let required = |check: &Value| truthy(&check["required"]);
+        if !list(&pr["ci"]["failing"]).iter().any(required) {
             return self;
-        };
-        if !self.needs && self.kind != Kind::Reviewing {
-            self.panel = format!("{} failed", text(&red["name"]));
         }
         self.colour = Colour::Red;
         self.needs = true;
@@ -404,13 +394,8 @@ impl MineState {
         );
         if yours {
             self.word = "Your go".to_string();
-            self.panel = "your go".to_string();
-            self.say = format!("Yours: {what}");
-            self.shut = true;
         } else {
             self.word = format!("Waits for {who}");
-            self.panel = format!("waits for {who}");
-            self.say = format!("Waits for {who}: {what}");
         }
         let (met, of) = (
             mark["met"].as_u64().unwrap_or(0),
@@ -421,7 +406,6 @@ impl MineState {
             self.word = format!("{} · {met} of {of} met", self.word);
             self.line =
                 Some(json!({"text": first, "link": mark["link"], "linkName": mark["linkName"]}));
-            self.shut = false;
         }
         self
     }
@@ -454,9 +438,6 @@ impl MineState {
         self.when = when;
         self.line = None;
         self.title = String::new();
-        self.panel = String::new();
-        self.say = String::new();
-        self.shut = false;
         self
     }
 }

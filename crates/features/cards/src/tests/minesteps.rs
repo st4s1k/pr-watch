@@ -157,10 +157,6 @@ fn fix_says_who_has_the_open_items() {
     );
     let s = steps(&told);
     assert_eq!(said(&s, "Fix"), pair("run", "0 of 2 · with API-12"));
-    assert_eq!(
-        step(&s, "Fix")["link"],
-        json!({"id": "API-12-orders", "name": "API-12"})
-    );
     assert_eq!(step(&s, "Fix")["lead"], "0 of 2 · with ");
 
     let nobody = reviewed(two_open(), json!({}));
@@ -201,14 +197,17 @@ fn push_says_staged_fixes_and_auto_push() {
     );
     let s = steps(&pushed);
     assert_eq!(said(&s, "Push"), pair("done", "pushed abcdef0"));
-    assert_eq!(step(&s, "Push")["push"], 2);
+    assert_eq!(
+        step(&s, "Push")["label"],
+        "Push: done, pushed abcdef0 · fixed 2"
+    );
     let other = reviewed(
         json!([{"id": "f1", "mark": "done"}]),
         json!({"fixPush": {"line": {"sha": "9999999", "ids": ["f1"]}}}),
     );
     assert_eq!(
-        step(&steps(&other), "Push")["push"],
-        0,
+        step(&steps(&other), "Push")["label"],
+        "Push: done, pushed abcdef0",
         "another head's push"
     );
 }
@@ -252,7 +251,6 @@ fn merge_says_the_first_open_point_else_what_it_waits_for() {
 
     let approval = steps(&reviewed(json!([]), json!({})));
     assert_eq!(said(&approval, "Merge"), pair("waits", "an approval"));
-    assert_eq!(step(&approval, "Merge")["person"], true);
     assert_eq!(step(&approval, "Merge")["life"], "waiting");
 
     let approved = |more: Value| {

@@ -100,7 +100,6 @@ fn a_finding_opens_to_its_debate_owner_and_newest_three_replies() {
     let fold = open_fold(&pr);
     let opens = &row(&fold, "f1")["opens"];
     assert_eq!(opens["kind"], "finding");
-    assert_eq!(opens["dom"], "finding-orders-12-f1");
     assert_eq!(opens["problem"], "Problem f1. More words.");
     assert_eq!(opens["settle"]["kind"], "agreed");
     assert_eq!(opens["settle"]["text"], "agreed: fix it");
@@ -352,7 +351,6 @@ fn a_comment_opens_in_full_with_its_place_and_the_newest_replies_after_its_first
         .collect();
     let fold = comment_fold(thread(json!({"comments": comments})));
     let opens = &row(&fold, "c1")["opens"];
-    assert_eq!(opens["dom"], "team-orders-12-PRRT_1");
     assert_eq!(opens["first"]["who"], "lena");
     assert_eq!(opens["first"]["key"], "orders#12 PRRT_1 0");
     assert_eq!(
@@ -361,7 +359,6 @@ fn a_comment_opens_in_full_with_its_place_and_the_newest_replies_after_its_first
         "its first is not a reply"
     );
     assert_eq!(opens["place"]["text"], "src/a.rs:8");
-    assert_eq!(opens["marked"], false, "an open comment is not marked");
     assert_eq!(opens["mark"]["value"], "");
     assert_eq!(opens["mark"]["label"], "Mark");
 }

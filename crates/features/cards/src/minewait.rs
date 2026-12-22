@@ -33,7 +33,6 @@ impl WaitBody {
             "yours": truthy(&mark["yours"]), "ticket": text(&mark["ticket"]), "who": text(&mark["who"]), "what": text(&mark["what"]), "link": link,
             "by": format!("{}{}", Self::holds(mark), Self::set_by(mark, now)),
             "conditions": list(&mark["conditions"]).iter().map(|one| Self::condition(one, now)).collect::<Vec<_>>(),
-            "met": mark["met"], "of": mark["of"],
         })
     }
 

@@ -22,12 +22,10 @@ impl SettledFold {
             return Value::Null;
         }
         let row = |item: &Item| {
-            let part = format!("settled {}", item.id);
             json!({
-                "id": item.id, "kind": item.kind, "ref": item.reference, "mark": "ok", "glyph": "", "title": item.title,
-                "who": item.who, "words": item.words, "link": Value::Null, "fresh": item.age.fresh,
-                "existing": item.age.existing, "call": item.call, "tip": "", "body": true,
-                "part": part, "owner": Value::Null, "word": item.word,
+                "id": item.id, "kind": item.kind, "mark": "ok", "title": item.title,
+                "who": item.who, "words": item.words, "call": item.call, "body": true,
+                "part": format!("settled {}", item.id),
                 "opens": settled_body(pr, now, &item.kind, &item.id),
             })
         };

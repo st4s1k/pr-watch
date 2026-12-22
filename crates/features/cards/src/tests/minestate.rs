@@ -564,33 +564,25 @@ fn a_failing_required_check_turns_it_red() {
             &json!(true)
         )
     );
-    assert_eq!(s["panel"], "test failed");
     let ready = json!({"missing": [{"point": 1, "kind": "findings", "owner": "you"}]});
     let s = state(&reviewed(
         two_open(),
         json!({"ci": failing, "ready": ready}),
     ));
     assert_eq!(
-        (&s["colour"], &s["rank"], &s["panel"]),
-        (&json!("red"), &json!(0), &json!("")),
-        "a card that needs you keeps its own panel word"
+        (&s["colour"], &s["rank"]),
+        (&json!("red"), &json!(0)),
+        "a card that needs you keeps its place"
     );
     let optional = json!({"failing": [{"name": "lint", "required": false}]});
     let s = state(&reviewed(json!([]), json!({"ci": optional})));
     assert_eq!(
-        (
-            &s["word"],
-            &s["colour"],
-            &s["rank"],
-            &s["needs"],
-            &s["panel"]
-        ),
+        (&s["word"], &s["colour"], &s["rank"], &s["needs"]),
         (
             &json!("Nothing found"),
             &json!("green"),
             &json!(5),
-            &json!(false),
-            &json!("")
+            &json!(false)
         ),
         "an optional check changes nothing"
     );
@@ -598,9 +590,9 @@ fn a_failing_required_check_turns_it_red() {
         json!({"background": {"phase": "reviewing"}, "ci": failing}),
     ));
     assert_eq!(
-        (&running["colour"], &running["needs"], &running["panel"]),
-        (&json!("red"), &json!(true), &json!("")),
-        "a running review keeps the panel's word"
+        (&running["colour"], &running["needs"], &running["word"]),
+        (&json!("red"), &json!(true), &json!("Reviewing")),
+        "a running review keeps its word"
     );
 }
 
@@ -698,18 +690,12 @@ fn a_wait_mark_goes_over_every_other_state() {
         json!({"wait": {"mark": mark}, "ready": ready}),
     ));
     assert_eq!(
-        (&s["kind"], &s["word"], &s["colour"], &s["panel"]),
-        (
-            &json!("waiting"),
-            &json!("Waits for Lena"),
-            &json!("amber"),
-            &json!("waits for Lena")
-        )
+        (&s["kind"], &s["word"], &s["colour"]),
+        (&json!("waiting"), &json!("Waits for Lena"), &json!("amber"))
     );
-    assert_eq!(s["say"], format!("Waits for Lena: {what}"));
     assert_eq!(
-        (&s["shut"], &s["needs"], &s["rank"]),
-        (&json!(false), &json!(false), &json!(0)),
+        (&s["needs"], &s["rank"]),
+        (&json!(false), &json!(0)),
         "a teammate's wait is not yours to answer"
     );
     assert_eq!(
@@ -726,15 +712,9 @@ fn a_wait_mark_goes_over_every_other_state() {
     let yours = json!({"who": "you", "yours": true, "what": long, "ticket": "API-12"});
     let s = state(&reviewed(json!([]), json!({"wait": {"mark": yours}})));
     assert_eq!(
-        (&s["kind"], &s["word"], &s["panel"], &s["shut"]),
-        (
-            &json!("waiting"),
-            &json!("Your go"),
-            &json!("your go"),
-            &json!(true)
-        )
+        (&s["kind"], &s["word"]),
+        (&json!("waiting"), &json!("Your go"))
     );
-    assert_eq!(s["say"], format!("Yours: {long}"));
     assert_eq!(
         s["line"],
         json!({"text": long, "link": null, "linkName": null})

@@ -5,7 +5,7 @@ use crate::minecheck::CheckBody;
 use crate::mineentry::{list, said, text, truthy, unmarked, Entry};
 use crate::minefold::SESSION_CALL;
 use crate::minehanded::HandedBody;
-use crate::mineitems::{js_string, MineItems};
+use crate::mineitems::js_string;
 use crate::mineownerline::OwnerLine;
 use crate::minereplies::Replies;
 use crate::minewait::WaitBody;
@@ -101,18 +101,6 @@ impl<'a> Opens<'a> {
         }
     }
 
-    fn repo(&self) -> &str {
-        text(&self.pr["repo"])
-    }
-
-    fn dom(&self, kind: &str, id: &str) -> String {
-        format!(
-            "{kind}-{}-{}-{id}",
-            self.repo(),
-            js_string(&self.pr["number"])
-        )
-    }
-
     fn finding(&self, id: &str) -> Value {
         let found = list(&self.pr["review"]["findings"]).iter();
         let Some(f) = found.into_iter().find(|f| js_string(&f["id"]) == id) else {
@@ -134,13 +122,11 @@ impl<'a> Opens<'a> {
         });
         let why = if truthy(settle) { "" } else { text(&f["why"]) };
         json!({
-            "kind": "finding", "id": id, "dom": self.dom("finding", id), "side": self.dom("fside", id),
-            "problem": text(&f["problem"]), "settle": settled, "why": why,
+            "kind": "finding", "id": id, "problem": text(&f["problem"]), "settle": settled, "why": why,
             "owner": OwnerLine::of(self.pr.0, self.now).json(id),
             "thread": Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0),
             "place": self.finding_place(f), "send": !truthy(&self.pr["ticketClaim"]) && !call && unmarked(f) && !told,
             "mark": Self::finding_mark(call, name, ""), "fix": self.fix(f, id),
-            "asked": self.asked(id),
         })
     }
 
@@ -167,8 +153,7 @@ impl<'a> Opens<'a> {
                 "thread": Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0)})
         });
         json!({
-            "kind": "settledfinding", "id": id, "dom": self.dom("finding", id), "side": self.dom("fside", id),
-            "problem": text(&f["problem"]), "how": how, "fixed": FIXED.contains(&mark),
+            "kind": "settledfinding", "id": id, "problem": text(&f["problem"]), "how": how, "fixed": FIXED.contains(&mark),
             "place": self.finding_place(f), "replies": replies,
             "mark": Self::finding_mark(settle["kind"] == "call", name, mark),
         })
@@ -244,14 +229,6 @@ impl<'a> Opens<'a> {
         })
     }
 
-    fn asked(&self, id: &str) -> Vec<Value> {
-        let riders = MineItems::of(self.pr.0).riders(id);
-        riders
-            .into_iter()
-            .map(|change| json!({"by": text(&change["by"]), "what": text(&change["what"])}))
-            .collect()
-    }
-
     fn thread_of(&self, id: &str) -> Option<&Value> {
         let named = |thread: &&Value| match text(&thread["label"]) {
             "" => js_string(&thread["id"]) == id,
@@ -315,9 +292,7 @@ impl<'a> Opens<'a> {
             .find(|(mark, _)| *mark == value)
             .unwrap_or(&COMMENT_MARKS[0]);
         json!({
-            "kind": "comment", "id": id, "dom": self.dom("team", &id),
-            "marked": truthy(&thread["mark"]),
-            "first": replies.first(), "state": Self::state(thread),
+            "kind": "comment", "id": id, "first": replies.first(), "state": Self::state(thread),
             "owner": OwnerLine::of(self.pr.0, self.now).json(text(&thread["label"])),
             "thread": replies.thread(1), "place": place_of(thread),
             "mark": {"choices": choices(&marks), "label": shown.1, "value": shown.0},

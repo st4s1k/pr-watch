@@ -15,7 +15,6 @@ const NAMES: [&str; 7] = [
     "checks",
     "your call",
 ];
-const REFS: [(&str, &str); 2] = [("merge", "Merge"), ("change", "Change")];
 const WAITING: [&str; 7] = [
     "wait",
     "after",
@@ -41,11 +40,6 @@ const BODIES: [&str; 12] = [
     SESSION_CALL,
 ];
 pub(crate) const SESSION_CALL: &str = "sessioncall";
-const SEVERITY: [(&str, &str); 3] = [
-    ("critical", "Critical: the review found a real fault"),
-    ("major", "Major: a fault to fix before merge"),
-    ("minor", "Minor: a small point, worth fixing"),
-];
 
 type Own<'a> = &'a dyn Fn(Option<&str>, &dyn Fn(&Item) -> bool) -> Vec<Line>;
 
@@ -54,8 +48,6 @@ struct Line {
     item: Item,
     group: Option<usize>,
     owner: String,
-    spin: bool,
-    link: Value,
     begin: bool,
     again: Value,
     act: String,
@@ -86,7 +78,7 @@ impl<'a> MineFold<'a> {
     fn review_row(&self, mut item: Item, tool: &Groups) -> Value {
         item.title = format!("{} · {}", item.title, item.place);
         let part = format!("review {}", item.id);
-        let owner = if item.age.existing {
+        let owner = if item.existing {
             json!({"kind": "plain", "said": "Already there"})
         } else {
             json!({"kind": "plain"})
@@ -96,10 +88,6 @@ impl<'a> MineFold<'a> {
         row["part"] = json!(part);
         row["owner"] = owner;
         row
-    }
-
-    fn key(&self) -> String {
-        format!("{}#{}", text(&self.pr["repo"]), self.pr["number"])
     }
 
     fn draw(&self) -> Value {
@@ -126,8 +114,7 @@ impl<'a> MineFold<'a> {
         };
         json!({
             "line": {"state": state, "left": line["left"], "checks": truthy(&line["checks"]), "say": line["say"], "asked": line["asked"]},
-            "rows": rows, "green": green, "heads": heads, "told": told.iter().any(|group| group.told),
-            "soft": self.soft(&soft, &groups),
+            "rows": rows, "green": green, "heads": heads, "soft": self.soft(&soft, &groups),
         })
     }
 
@@ -176,7 +163,7 @@ impl<'a> MineFold<'a> {
         let named = !by.is_empty();
         let found: Vec<Line> = match kind {
             _ if named => by.into_iter().filter(|line| !line.item.call).collect(),
-            "findings" => own(Some("finding"), &|item| !item.call && !item.age.existing),
+            "findings" => own(Some("finding"), &|item| !item.call && !item.existing),
             "comments" => own(Some("comment"), &|item| !item.call),
             "failing" => own(Some("check"), &|item| !item.soft),
             "conflict" => own(Some("conflict"), &|_| true),
@@ -207,7 +194,6 @@ impl<'a> MineFold<'a> {
             (false, "") => bare,
             (false, short) => short,
         };
-        let spin = kind == "running";
         let waiting = WAITING.contains(&kind);
         let act = text(&point["act"]);
         let pressed = truthy(&point["again"]);
@@ -220,20 +206,12 @@ impl<'a> MineFold<'a> {
             _ => words.to_string(),
         };
         let number = point["point"].as_i64().unwrap_or(0);
-        let named = usize::try_from(number - 1)
-            .ok()
-            .and_then(|at| NAMES.get(at));
-        let label = REFS
-            .iter()
-            .find(|(own, _)| *own == kind)
-            .map(|(_, said)| *said);
-        let reference = label.or(named.copied()).unwrap_or(kind);
         let id = if truthy(&point["ac"]) {
             format!("{kind}-{}", js_string(&point["ac"]))
         } else {
             format!("{kind}-{say}")
         };
-        let mark = if spin {
+        let mark = if kind == "running" {
             "run"
         } else if waiting {
             "wait"
@@ -241,7 +219,6 @@ impl<'a> MineFold<'a> {
             "act"
         };
         let item = Item {
-            reference: reference.to_string(),
             call: kind == SESSION_CALL || (kind == "go" && owner == "you"),
             ..Item::new(kind, id, mark, title)
         };
@@ -250,8 +227,6 @@ impl<'a> MineFold<'a> {
             item,
             group: None,
             owner: owner.to_string(),
-            spin,
-            link: Value::Null,
             begin: false,
             again: point["again"].clone(),
             act: if pressed {
@@ -268,22 +243,15 @@ impl<'a> MineFold<'a> {
         let bare = say.strip_suffix(ends.as_str()).unwrap_or(say);
         let title = bare.to_string();
         let number = point["point"].as_i64().unwrap_or(0);
-        let named = usize::try_from(number - 1)
-            .ok()
-            .and_then(|at| NAMES.get(at));
         let item = Item {
-            reference: named.map_or("ended", |name| *name).to_string(),
             call: true,
             ..Item::new("ended", "ended".to_string(), "act", title)
         };
-        let link = point["link"].clone();
         Line {
             point: number,
             item,
             group: None,
             owner: "you".to_string(),
-            spin: false,
-            link,
             begin: true,
             again: Value::Null,
             act: String::new(),
@@ -336,20 +304,11 @@ impl<'a> MineFold<'a> {
 
     fn row(&self, line: &Line, groups: &[Group], tool: &Groups) -> Value {
         let item = &line.item;
-        let known = |what: &str| item.kind == what;
-        let clock = &item.clock;
-        let tip = SEVERITY.iter().find(|(name, _)| *name == item.severity);
-        let tip = match (known("finding"), tip) {
-            (true, Some((_, said))) => said,
-            (true, None) => SEVERITY[2].1,
-            (false, _) => "",
-        };
         json!({
-            "id": item.id, "point": line.point, "kind": item.kind, "ref": item.reference, "mark": item.mark, "severity": item.severity,
-            "glyph": if line.spin { "spin" } else { "" }, "title": item.title, "who": item.who, "words": item.words,
-            "link": line.link, "fresh": item.age.fresh, "existing": item.age.existing, "call": item.call, "clock": clock,
-            "tip": tip, "body": BODIES.iter().any(|body| *body == item.kind), "word": "",
-            "part": self.part(item), "owner": self.owner(line, groups, tool),
+            "id": item.id, "kind": item.kind, "mark": item.mark, "severity": item.severity,
+            "title": item.title, "who": item.who, "words": item.words, "call": item.call,
+            "body": BODIES.iter().any(|body| *body == item.kind), "part": self.part(item),
+            "owner": self.owner(line, groups, tool),
         })
     }
 
@@ -362,18 +321,6 @@ impl<'a> MineFold<'a> {
             }
         }
         part
-    }
-
-    fn ask(&self, item: &Item) -> Value {
-        let (head, words) = match item.kind.as_str() {
-            "finding" => (
-                format!("{} · {}", item.title, item.place),
-                item.problem.clone(),
-            ),
-            "comment" => (item.who.clone(), item.words.clone()),
-            _ => (item.title.clone(), String::new()),
-        };
-        json!({"id": format!("{} {}", self.key(), item.id), "head": head, "words": words})
     }
 
     fn owner(&self, line: &Line, groups: &[Group], tool: &Groups) -> Value {
@@ -405,35 +352,32 @@ impl<'a> MineFold<'a> {
             Some(group) => group.told,
             None => named && line.owner == short(text(&tell["name"]), repo),
         };
-        let ask = self.ask(item);
         if told && truthy(tell) {
             let facts = groups
                 .iter()
                 .find(|group| group.told)
                 .map(|group| group.facts.clone());
-            let clock = text(&item.clock["text"]);
             let lives = list(&self.pr["live"]).iter().map(|one| text(&one["text"]));
             let parts = std::iter::once(hover(tell))
                 .chain(facts.unwrap_or_default())
-                .chain(std::iter::once(clock.to_string()))
+                .chain(std::iter::once(item.clock.clone()))
                 .chain(lives.map(str::to_string));
             let title: Vec<String> = parts.filter(|part| !part.is_empty()).collect();
-            let id = text(&tell["session"]);
-            return json!({"kind": "told", "name": name, "id": id, "live": live, "said": said, "title": title.join(" · "), "ask": ask});
+            return json!({"kind": "told", "name": name, "said": said, "title": title.join(" · ")});
         }
         if line.begin {
             let holds = text(&tell["holds"]);
-            return json!({"kind": "call", "name": name, "said": said, "ask": ask, "start": tool.no_session(), "holds": holds, "again": null, "act": ""});
+            return json!({"kind": "call", "name": name, "said": said, "start": tool.no_session(), "holds": holds, "again": null, "act": ""});
         }
         if truthy(&line.again) {
-            return json!({"kind": "call", "name": name, "said": said, "ask": ask, "start": false, "holds": "", "again": line.again, "act": line.act});
+            return json!({"kind": "call", "name": name, "said": said, "start": false, "holds": "", "again": line.again, "act": line.act});
         }
         if you {
-            return json!({"kind": "you", "name": "You", "said": said, "ask": ask});
+            return json!({"kind": "you", "name": "You", "said": said});
         }
         match group {
             Some(group) if group.key.starts_with("s:") => {
-                json!({"kind": "session", "name": name, "id": group.id, "live": live, "said": said})
+                json!({"kind": "session", "name": name, "said": said})
             }
             _ => json!({"kind": "plain", "name": name, "said": said}),
         }
@@ -447,8 +391,6 @@ impl Line {
             item,
             group,
             owner: String::new(),
-            spin: false,
-            link: Value::Null,
             begin: false,
             again: Value::Null,
             act: String::new(),

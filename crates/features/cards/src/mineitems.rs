@@ -1,58 +1,44 @@
 use serde_json::Value;
 
-use crate::mineentry::{already_there, list, text, truthy, Entry};
-
-const NO_LINE: [(&str, &str); 2] = [("conversation", "conversation"), ("review", "a review")];
-
-#[derive(Clone, Default)]
-pub(crate) struct ItemAge {
-    pub fresh: bool,
-    pub existing: bool,
-}
+use crate::mineentry::{already_there, comment_settled, list, text, truthy, unmarked, Entry};
 
 #[derive(Clone)]
 pub(crate) struct Item {
     pub kind: String,
     pub id: String,
-    pub reference: String,
     pub mark: &'static str,
     pub severity: String,
     pub title: String,
-    pub age: ItemAge,
+    pub existing: bool,
     pub place: String,
     pub call: bool,
     pub soft: bool,
     pub who: String,
     pub words: String,
-    pub problem: String,
     pub criterion: Value,
     pub described: Value,
     pub owner: Value,
-    pub clock: Value,
-    pub word: String,
+    pub clock: String,
 }
 
 impl Item {
     pub(crate) fn new(kind: &str, id: String, mark: &'static str, title: String) -> Item {
         Item {
             kind: kind.to_string(),
-            reference: id.clone(),
             id,
             mark,
             severity: String::new(),
             title,
-            age: ItemAge::default(),
+            existing: false,
             place: String::new(),
             call: false,
             soft: false,
             who: String::new(),
             words: String::new(),
-            problem: String::new(),
             criterion: Value::Null,
             described: Value::Null,
             owner: Value::Null,
-            clock: Value::Null,
-            word: String::new(),
+            clock: String::new(),
         }
     }
 }
@@ -71,7 +57,7 @@ impl<'a> MineItems<'a> {
     }
 
     pub(crate) fn open(&self) -> Vec<Item> {
-        let mut items = self.findings();
+        let mut items = self.findings(unmarked);
         items.extend(self.comments());
         items.extend(self.changes());
         items.extend(self.checks());
@@ -80,23 +66,15 @@ impl<'a> MineItems<'a> {
     }
 
     pub(crate) fn settled(&self) -> Vec<Item> {
-        let mut items: Vec<Item> = self.every_finding().into_iter().filter(has_word).collect();
-        let threads = list(&self.pr["fromReviewers"]["threads"]);
-        items.extend(threads.iter().filter_map(|thread| {
-            let word = thread_word(thread);
-            (!word.is_empty()).then(|| Item {
-                word: word.to_string(),
-                ..comment(thread)
-            })
-        }));
-        let ended = list(&self.pr["handed"]).iter().filter_map(|handed| {
-            let word = change_word(handed);
-            (!word.is_empty()).then(|| Item {
-                word,
-                ..change(handed)
-            })
-        });
-        items.extend(ended);
+        let mut items = self.findings(|finding| !unmarked(finding));
+        let threads = list(&self.pr["fromReviewers"]["threads"]).iter();
+        items.extend(
+            threads
+                .filter(|thread| comment_settled(thread))
+                .map(comment),
+        );
+        let handed = list(&self.pr["handed"]).iter();
+        items.extend(handed.filter(|change| change_settled(change)).map(change));
         items
     }
 
@@ -104,11 +82,12 @@ impl<'a> MineItems<'a> {
         self.pr["settle"]["findings"][id]["kind"] == "call"
     }
 
-    fn every_finding(&self) -> Vec<Item> {
+    fn findings(&self, wanted: impl Fn(&Value) -> bool) -> Vec<Item> {
         if !self.listed() {
             return Vec::new();
         }
-        self.critical_first(list(&self.pr["review"]["findings"]).iter())
+        let found = list(&self.pr["review"]["findings"]).iter();
+        self.critical_first(found.filter(|finding| wanted(finding)))
     }
 
     pub(crate) fn found(&self) -> Vec<Item> {
@@ -118,17 +97,8 @@ impl<'a> MineItems<'a> {
     fn critical_first<'v>(&self, found: impl Iterator<Item = &'v Value>) -> Vec<Item> {
         let critical = |finding: &&Value| finding["severity"] == "critical";
         let (first, rest): (Vec<&Value>, Vec<&Value>) = found.partition(critical);
-        let item = |finding: &Value| Item {
-            word: text(&finding["mark"]).to_string(),
-            ..self.finding(finding)
-        };
-        first.into_iter().chain(rest).map(item).collect()
-    }
-
-    fn findings(&self) -> Vec<Item> {
-        let mut items = self.every_finding();
-        items.retain(|item| !has_word(item));
-        items
+        let all = first.into_iter().chain(rest);
+        all.map(|finding| self.finding(finding)).collect()
     }
 
     fn finding(&self, found: &Value) -> Item {
@@ -146,19 +116,15 @@ impl<'a> MineItems<'a> {
             _ => "minor",
         };
         let place = match text(&found["where"]) {
+            "" if text(&found["file"]).is_empty() => "the PR".to_string(),
             "" => at(text(&found["file"]), &found["line"]),
             described => described.to_string(),
         };
         Item {
-            reference: id.clone(),
             severity: severity.to_string(),
-            age: ItemAge {
-                fresh: truthy(&self.pr["review"]["previousHead"]) && found["since"] == "new",
-                existing: already_there(found),
-            },
-            place: or_the_pr(place),
+            existing: already_there(found),
+            place,
             call: self.is_call(&id),
-            problem: problem.to_string(),
             criterion: found["ac"].clone(),
             described: found["where"].clone(),
             ..Item::new("finding", id, mark, title.to_string())
@@ -181,16 +147,7 @@ impl<'a> MineItems<'a> {
     fn rides(&self, change: &Value) -> bool {
         let finding = js_string(&change["finding"]);
         let open = |found: &Item| found.id == finding;
-        truthy(&change["finding"]) && self.findings().iter().any(open)
-    }
-
-    pub(crate) fn riders(&self, id: &str) -> Vec<&'a Value> {
-        let named = |change: &&Value| js_string(&change["finding"]) == id && self.rides(change);
-        list(&self.pr.0["handed"])
-            .iter()
-            .filter(|change| open_change(change))
-            .filter(named)
-            .collect()
+        truthy(&change["finding"]) && self.findings(unmarked).iter().any(open)
     }
 
     fn checks(&self) -> Vec<Item> {
@@ -202,22 +159,17 @@ impl<'a> MineItems<'a> {
         if !truthy(&behind["conflicts"]) {
             return None;
         }
-        let files = self.conflict_files();
         let branch = match text(&behind["branch"]) {
             "" => "main",
             named => named,
         };
         let title = format!("Conflicts with {branch}");
-        let place = match files {
-            [] => String::new(),
-            [only] => base(text(only)).to_string(),
-            many => format!("{} files", many.len()),
-        };
-        Some(Item {
-            reference: branch.to_string(),
-            place,
-            ..Item::new("conflict", "conflict".to_string(), "conflict", title)
-        })
+        Some(Item::new(
+            "conflict",
+            "conflict".to_string(),
+            "conflict",
+            title,
+        ))
     }
 
     pub(crate) fn conflict_files(&self) -> &'a [Value] {
@@ -229,29 +181,8 @@ fn open_change(change: &Value) -> bool {
     truthy(&change["open"])
 }
 
-fn has_word(item: &Item) -> bool {
-    !item.word.is_empty()
-}
-
-fn thread_word(thread: &Value) -> &str {
-    match text(&thread["mark"]) {
-        "" if truthy(&thread["resolved"]) => "resolved",
-        "" if truthy(&thread["noted"]) => "not changed",
-        "" if truthy(&thread["answered"]) => "answered",
-        mark => mark,
-    }
-}
-
-fn change_word(handed: &Value) -> String {
-    if truthy(&handed["closed"]) {
-        return js_string(&handed["closed"]);
-    }
-    match (truthy(&handed["done"]), truthy(&handed["done"]["pushed"])) {
-        (true, true) => "pushed",
-        (true, false) => "done",
-        _ => "",
-    }
-    .to_string()
+fn change_settled(change: &Value) -> bool {
+    truthy(&change["closed"]) || truthy(&change["done"])
 }
 
 fn comment(thread: &Value) -> Item {
@@ -270,47 +201,29 @@ fn comment(thread: &Value) -> Item {
     } else {
         said
     };
-    let place = match NO_LINE
-        .iter()
-        .find(|(kind, _)| *kind == text(&thread["kind"]))
-    {
-        Some((_, said)) => said.to_string(),
-        None => or_the_pr(at(text(&thread["path"]), &thread["line"])),
-    };
     let asked = (&thread["said"]["state"] == "your call") && !truthy(&thread["answered"]);
     Item {
-        reference: if label.is_empty() {
-            "comment".to_string()
-        } else {
-            label.to_string()
-        },
         who: by.to_string(),
         words: words.to_string(),
-        place,
         call: asked,
         ..Item::new("comment", id, "comment", format!("{by}: “{words}”"))
     }
 }
 
 fn change(handed: &Value) -> Item {
-    Item {
-        place: "handed".to_string(),
-        ..Item::new(
-            "change",
-            js_string(&handed["id"]),
-            "comment",
-            first_line(text(&handed["what"])).to_string(),
-        )
-    }
+    Item::new(
+        "change",
+        js_string(&handed["id"]),
+        "comment",
+        first_line(text(&handed["what"])).to_string(),
+    )
 }
 
 fn check(failed: &Value) -> Item {
     let required = truthy(&failed["required"]);
     let name = text(&failed["name"]);
     Item {
-        reference: "check".to_string(),
         soft: !required,
-        place: if required { "required" } else { "not required" }.to_string(),
         ..Item::new(
             "check",
             format!("check:{name}"),
@@ -328,23 +241,12 @@ pub(crate) fn js_string(value: &Value) -> String {
     }
 }
 
-fn base(path: &str) -> &str {
-    path.rsplit('/').next().unwrap_or(path)
-}
-
-fn at(file: &str, line: &Value) -> String {
-    match (file.is_empty(), truthy(line)) {
-        (true, _) => String::new(),
-        (false, true) => format!("{}:{}", base(file), js_string(line)),
-        (false, false) => base(file).to_string(),
-    }
-}
-
-fn or_the_pr(place: String) -> String {
-    if place.is_empty() {
-        "the PR".to_string()
+fn at(path: &str, line: &Value) -> String {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    if truthy(line) {
+        format!("{name}:{}", js_string(line))
     } else {
-        place
+        name.to_string()
     }
 }
 

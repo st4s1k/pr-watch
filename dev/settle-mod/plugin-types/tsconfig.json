@@ -17,9 +17,7 @@
       "."
     ],
     "types": [
-      "claude-code",
-      "claude-code-tools",
-      "claude-code-mcp"
+      "claude-code"
     ]
   },
   "include": [

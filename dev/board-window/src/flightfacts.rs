@@ -55,6 +55,9 @@ impl FlightFacts {
     }
 
     pub fn takes(ui: &mut Ui, x: &QueueRow) {
+        if !x.has_estimate() {
+            return;
+        }
         let t = theme::tokens(ui.ctx());
         let label = ui.label(eframe::egui::RichText::new(x.takes()).color(t.faint));
         if let Some(hover) = x

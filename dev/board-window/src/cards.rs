@@ -251,12 +251,13 @@ pub(crate) fn chevron(ui: &mut Ui, openness: f32, size: f32, title: &str) -> boo
 
 struct TitleLeft<'a> {
     head: &'a Head<'a>,
+    priority: Option<Priority>,
     start: f32,
     cap: f32,
 }
 
-impl TitleLeft<'_> {
-    fn options(&self) -> Vec<Option<&str>> {
+impl<'a> TitleLeft<'a> {
+    fn options(&self) -> Vec<Option<&'a str>> {
         match (&self.head.pill, self.head.boxed) {
             (Some((full, ..)), false) => std::iter::once(Some(full.as_str()))
                 .chain(self.head.pill_short.as_deref().map(Some))
@@ -276,7 +277,7 @@ impl TitleLeft<'_> {
             .as_ref()
             .zip(words)
             .map(|((_, tone, busy), w)| pill_within(ui, w, *tone, *busy, self.cap, Sense::hover()));
-        if let Some(priority) = self.head.priority_pill {
+        if let Some(priority) = self.priority {
             PriorityPill(priority).show(ui);
         }
         shown
@@ -372,8 +373,9 @@ pub(crate) fn header(
                 let start = inner.cursor().min.x;
                 let end = line1_rect.right();
                 if end > start {
-                    let left = TitleLeft {
+                    let mut left = TitleLeft {
                         head,
+                        priority: head.priority_pill,
                         start,
                         cap: (avail * PILL_CAP_SHARE).min((end - start).max(0.0)),
                     };
@@ -384,18 +386,17 @@ pub(crate) fn header(
                         .map(|f| fact_width(inner.ctx(), f, spacing))
                         .collect();
                     let zero: Vec<bool> = head.facts.iter().map(|f| f.value == "0").collect();
+                    let room = (end - left.start - theme::SMALL_GAP).max(0.0);
                     let words = left.options();
+                    let shortest = words.last().copied().flatten();
+                    if left.used(&mut inner, line1_rect, end, shortest) > room {
+                        left.priority = None;
+                    }
                     let used: Vec<f32> = words
                         .iter()
                         .map(|w| left.used(&mut inner, line1_rect, end, *w))
                         .collect();
-                    let (chosen, fits) = fit_title(
-                        &used,
-                        &widths,
-                        &zero,
-                        GAP + spacing,
-                        (end - left.start - theme::SMALL_GAP).max(0.0),
-                    );
+                    let (chosen, fits) = fit_title(&used, &widths, &zero, GAP + spacing, room);
                     let mut drawn = inner.new_child(
                         UiBuilder::new()
                             .max_rect(Rect::from_min_max(

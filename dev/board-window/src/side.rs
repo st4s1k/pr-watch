@@ -9,7 +9,7 @@ use crate::reader::sessions::{runner_words, Own};
 use crate::run::cmd;
 use crate::sessionrow::{session_row, End, SessionRow};
 use crate::sessionview::{Target, View};
-use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
+use crate::tables::{col, no_rows, nothing, table, Cell, Col, Row, Table};
 use crate::Board;
 use eframe::egui::{self, RichText, Ui};
 use jiff::{tz::TimeZone, Timestamp};
@@ -265,6 +265,9 @@ impl Side {
             act: &nothing,
             menu: &[],
         };
+        if all.rows.is_empty() && all.bad.is_empty() {
+            no_rows(ui, "No releases yet.");
+        }
         table(ui, b, t, rows);
         Lanes::unread_lines(ui, &all.bad);
     }

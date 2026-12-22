@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
 
-fn rich_snapshot(tools_dir: Option<&PathBuf>) -> Value {
+pub fn rich_snapshot(tools_dir: Option<&PathBuf>) -> Value {
     let mut r = saved();
     r["settings"]["auto_scale_workers"] = json!(true);
     r["settings"]["used_up"] = json!({"Ok": 1700000000});
@@ -177,6 +177,7 @@ pub fn draw_card_high(
                 if !set_up {
                     prw_ui::theme::install(ui.ctx(), &prw_ui::theme::SPRING_NIGHT);
                     prw_dev::fonts::Fonts::install(ui.ctx());
+                    egui_extras::install_image_loaders(ui.ctx());
                     prw_ui::collision::watch(ui.ctx());
                     set_up = true;
                 }

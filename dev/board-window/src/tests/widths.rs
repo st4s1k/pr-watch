@@ -72,7 +72,7 @@ fn many_columns_shrink_to_fit_a_narrow_room() {
         col("Est.", Cell::Cost),
         col("Kind", Cell::Fixed),
     ];
-    let room = 560.0;
+    let room = 600.0;
     let w = Widths::new(&ctx, &rows).fit_all(&cols, room, 60.0);
     let gaps = u16::try_from(cols.len() - 1).map_or(0.0, f32::from) * GAP.x;
     let total: f32 = cols

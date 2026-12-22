@@ -6,6 +6,7 @@ use crate::reader::parts::PartMark;
 use crate::reader::partsrow::PartsRow;
 use crate::reader::priorityneeds::Lifter;
 use crate::rowmenu::RowMenu;
+use crate::rowslot::{Faces, RowSlot};
 use crate::run::Cmd;
 use crate::wheel::Wheel;
 use crate::widths::{ColWidths, Widths};
@@ -18,7 +19,7 @@ use egui_extras::{Size, TableBuilder};
 use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
 use prw_ui::tables::TableParts;
-use prw_ui::theme::{self, regular, BODY, SMALL};
+use prw_ui::theme::{self, regular, SMALL};
 
 pub const HEAD_HIGH: f32 = TableParts::HEAD_HIGH;
 
@@ -57,24 +58,36 @@ impl Cell {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stays {
+    Always,
+    WithWholeTitle,
+    WhileRowFits,
+}
+
 #[derive(Clone, Copy)]
 pub struct Col<'a> {
     pub name: &'a str,
     pub cell: Cell,
-    pub minor: bool,
+    pub stays: Stays,
 }
 
 pub const fn col(name: &str, cell: Cell) -> Col<'_> {
     Col {
         name,
         cell,
-        minor: false,
+        stays: Stays::Always,
     }
 }
 
 impl Col<'_> {
     pub const fn minor(mut self) -> Self {
-        self.minor = true;
+        self.stays = Stays::WithWholeTitle;
+        self
+    }
+
+    pub(crate) const fn spare(mut self) -> Self {
+        self.stays = Stays::WhileRowFits;
         self
     }
 }
@@ -188,41 +201,13 @@ fn lit(ctx: &egui::Context, name: &str) -> f32 {
     left.to_f32().unwrap_or_default()
 }
 
-fn action_slot(ctx: &egui::Context, actions: &[(Icon, &str)], rows: &[Row]) -> f32 {
-    let base: f32 = actions
-        .iter()
-        .map(|(_, w)| Widths::text(ctx, w, regular(BODY)) + 40.0)
-        .sum();
-    let discuss = if rows.iter().any(|r| r.discuss.is_some()) {
-        Widths::text(ctx, crate::discuss::LABEL, regular(BODY)) + 40.0
-    } else {
-        0.0
-    };
-    let picture = if rows.iter().any(|r| r.picture_url.is_some()) {
-        Widths::text(ctx, crate::discuss::OPEN_PICTURE, regular(BODY)) + 40.0
-    } else {
-        0.0
-    };
-    let extra = discuss + picture;
-    let base = base + extra;
-    if rows.iter().any(|r| r.cut.is_some()) {
-        let pick = Widths::text(ctx, "Delete", regular(BODY))
-            + Widths::text(ctx, "Keep", regular(BODY))
-            + Widths::text(ctx, "Later", regular(BODY))
-            + 60.0
-            + extra;
-        let ask = Widths::text(ctx, "Delete this cut?", regular(BODY))
-            + Widths::text(ctx, "Delete for good", regular(BODY))
-            + Widths::text(ctx, "Cancel", regular(BODY))
-            + 60.0;
-        base.max(pick.max(ask))
-    } else {
-        base
-    }
-}
-
 pub fn inset<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     TableParts::inset(ui, add)
+}
+
+pub(crate) fn no_rows(ui: &mut Ui, words: &str) {
+    let faint = theme::tokens(ui.ctx()).faint;
+    inset(ui, |ui| crate::parts::quiet(ui, words, faint));
 }
 
 pub fn table(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
@@ -235,7 +220,6 @@ pub fn table(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
 fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let tok = theme::tokens(ui.ctx());
     if rows.is_empty() {
-        ui.label(RichText::new("Nothing queued.").color(tok.faint));
         return;
     }
     let armed = b.selected.as_deref() == Some(t.key);
@@ -250,11 +234,19 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let paused = |r: &Row| !sorted_now && r.pause != PauseMark::None;
     let mut faded = false;
     let ctx = ui.ctx().clone();
-    let (ui_room, slot) = (ui.available_width(), action_slot(&ctx, t.actions, &all));
+    let ui_room = ui.available_width();
     let widths_calc = Widths::new(&ctx, &all);
     let gap_x = ui.spacing().item_spacing.x;
-    let kept = widths_calc.drawn(t.columns, ui_room, slot, gap_x);
+    let worded = RowSlot::of(ui, &t, &all, Faces::Worded);
+    let whole = widths_calc.with_whole_title(t.columns, ui_room, worded.width, gap_x);
+    let row_slot = if widths_calc.least(t.columns, &whole, worded.width, gap_x) <= ui_room {
+        worded
+    } else {
+        RowSlot::of(ui, &t, &all, Faces::Icons)
+    };
+    let kept = widths_calc.drawn(t.columns, ui_room, row_slot.width, gap_x);
     let drawn_cols: Vec<Col<'_>> = kept.iter().map(|&i| t.columns[i]).collect();
+    let slot = row_slot.width;
     let mut col_state = ColWidths::load(&ctx, t.key);
     col_state.sync_drawn(&widths_calc, &drawn_cols, &kept, ui_room, slot, gap_x);
     let total_w = col_state.total(gap_x);
@@ -286,6 +278,8 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                 for (d, &full_i) in kept.iter().enumerate() {
                     strip.cell(|ui| {
                         head_rects.push(ui.max_rect());
+                        let kept_free = if d == last { slot } else { 0.0 };
+                        ui.set_max_width((ui.available_width() - kept_free).max(0.0));
                         t.draw_head_cell(ui, b, &drawn_cols, d, full_i, &mut names);
                     });
                 }
@@ -314,7 +308,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
             kept: &kept,
             sizes: &sizes,
             was,
-            slot,
+            slot: row_slot,
             last,
             title_col,
             table_w,
@@ -351,7 +345,7 @@ struct RowDraw<'a> {
     kept: &'a [usize],
     sizes: &'a [Size],
     was: Option<usize>,
-    slot: f32,
+    slot: RowSlot,
     last: usize,
     title_col: Option<usize>,
     table_w: f32,
@@ -438,9 +432,24 @@ impl Table<'_> {
                 .title_col
                 .and_then(|c| r.cells.get(c))
                 .map_or(r.title.as_str(), String::as_str);
-            draw_drawer(ui, b, &cells, title_text, d.ui_room, d.tok);
+            let words = DrawerWords {
+                title: title_text,
+                left_out: self.left_out(r, d.kept),
+            };
+            draw_drawer(ui, b, &cells, &words, d.ui_room, d.tok);
         }
         hovered
+    }
+
+    fn left_out(&self, r: &Row, kept: &[usize]) -> String {
+        self.columns
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !kept.contains(i))
+            .filter_map(|(i, c)| Some((c.name, r.cells.get(i).filter(|w| !w.is_empty())?)))
+            .map(|(name, words)| format!("{name}: {words}"))
+            .collect::<Vec<_>>()
+            .join(" \u{b7} ")
     }
 
     fn draw_row_strip(
@@ -474,35 +483,47 @@ impl Table<'_> {
                 let kind = d.drawn_cols[col_idx].cell;
                 let hovered_acts =
                     d.was == Some(i) && RowMenu::has_action(self.actions, self.act, r);
-                let acts =
-                    col_idx == d.last && (r.cut.is_some() || r.discuss.is_some() || hovered_acts);
-                let room = if acts { d.slot } else { 0.0 };
+                let slot = if col_idx == d.last { d.slot.width } else { 0.0 };
                 let pad_right = Self::pad_right_after(d.drawn_cols, col_idx);
                 strip.cell(|ui| {
                     RowMenu::tint(ui, r, col_idx == 0);
-                    if room == 0.0 {
+                    let whole = ui.available_rect_before_wrap();
+                    let (words, buttons) =
+                        whole.split_left_right_at_x((whole.right() - slot).max(whole.left()));
+                    ui.scope_builder(UiBuilder::new().max_rect(words), |ui| {
                         cells.show(ui, full_c, kind, cell, pad_right);
-                    } else {
-                        let line = Layout::left_to_right(Align::Center);
-                        let words = vec2((ui.available_width() - room).max(0.0), closed);
-                        ui.allocate_ui_with_layout(words, line, |ui| {
-                            cells.show(ui, full_c, kind, cell, pad_right);
-                        });
-                        ui.with_layout(line, |ui| {
-                            if let Some(cut) = &r.cut {
-                                RowMenu::cut_actions(ui, b, r, cut);
-                                if b.confirm_cut.as_deref() != Some(cut.id.as_str()) {
-                                    RowMenu::discuss_actions(ui, b, r);
-                                }
-                            } else {
-                                RowMenu::discuss_actions(ui, b, r);
-                                if hovered_acts {
-                                    RowMenu::actions(ui, b, self.actions, self.act, r);
-                                }
-                            }
-                        });
+                    });
+                    if slot > 0.0 {
+                        self.draw_buttons(ui, b, r, buttons, hovered_acts, d.slot.faces);
                     }
                 });
+            }
+        });
+    }
+
+    fn draw_buttons(
+        &self,
+        ui: &mut Ui,
+        b: &mut Board,
+        r: &Row,
+        slot: Rect,
+        hovered: bool,
+        faces: Faces,
+    ) {
+        let own = RowSlot::row_w(ui, self, r, faces);
+        let at = slot.with_min_x((slot.right() - own).max(slot.left()));
+        let line = Layout::left_to_right(Align::Center);
+        ui.scope_builder(UiBuilder::new().max_rect(at).layout(line), |ui| {
+            let Some(cut) = &r.cut else {
+                RowMenu::discuss_actions(ui, b, r, faces);
+                if hovered {
+                    RowMenu::slot_actions(ui, b, self, r, faces);
+                }
+                return;
+            };
+            RowMenu::cut_actions(ui, b, r, cut);
+            if b.confirm_cut.as_deref() != Some(cut.id.as_str()) {
+                RowMenu::discuss_actions(ui, b, r, faces);
             }
         });
     }
@@ -644,11 +665,16 @@ impl Table<'_> {
     }
 }
 
+pub(crate) struct DrawerWords<'a> {
+    pub title: &'a str,
+    pub left_out: String,
+}
+
 fn draw_drawer(
     ui: &mut Ui,
     b: &mut Board,
     cells: &Cells<'_>,
-    title: &str,
+    words: &DrawerWords<'_>,
     room: f32,
     tok: &theme::Palette,
 ) {
@@ -673,7 +699,7 @@ fn draw_drawer(
             ui.set_width(inner_w);
             ui.set_max_width(inner_w);
             ui.spacing_mut().item_spacing.y = 4.0;
-            cells.open_drawer(ui, title, b);
+            cells.open_drawer(ui, words, b);
         });
     let high = child.min_rect().height();
     ui.advance_cursor_after_rect(Rect::from_min_size(top, vec2(room, high)));

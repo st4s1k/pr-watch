@@ -105,6 +105,14 @@ impl QueueRow {
         }
     }
 
+    pub fn has_estimate(&self) -> bool {
+        let cost = match &self.estimate {
+            Some(e) => e.value.is_some(),
+            None => self.window_pct.is_some(),
+        };
+        self.minutes.is_some() || cost
+    }
+
     pub fn takes(&self) -> String {
         let min = self
             .minutes
@@ -122,7 +130,7 @@ impl QueueRow {
             (Some(m), Some(e)) => format!("Its build takes {m} ({e})."),
             (Some(m), None) => format!("Its build takes {m}."),
             (None, Some(e)) if has_value => format!("Its build takes {e}."),
-            (None, Some(e)) => format!("{e}."),
+            (None, Some(e)) => crate::progress::lines::Lines::sentence(&e),
             (None, None) => "No build to go by yet.".into(),
         }
     }

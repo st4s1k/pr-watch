@@ -2,12 +2,14 @@ use crate::controls::Controls;
 use crate::pausewhy;
 use crate::queue::priority::Setter;
 use crate::reader::items::Priority;
+use crate::rowslot::Faces;
 use crate::run::Cmd;
 use crate::tables::{PauseMark, Row, RowCut, Table};
 use crate::tips::Tips;
 use crate::Board;
 use eframe::egui::{self, vec2, Rect, Response, Ui};
 use prw_ui::icons::Icon;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, ICON_BOX};
 
 pub const TIP: &str = "Right-click: Park, Priority, Pause here";
@@ -68,6 +70,20 @@ impl RowMenu {
         res.clicked()
     }
 
+    pub fn cut_w(ui: &Ui, discuss: f32) -> f32 {
+        let word = |words| SplitRow::button_w(ui, words, false);
+        let pick = SplitRow::sum_w(ui, &[word("Delete"), word("Keep"), word("Later"), discuss]);
+        let ask = SplitRow::sum_w(
+            ui,
+            &[
+                SplitRow::label_w(ui, "Delete this cut?"),
+                word("Delete for good"),
+                word("Cancel"),
+            ],
+        );
+        pick.max(ask)
+    }
+
     pub fn cut_actions(ui: &mut Ui, b: &mut Board, r: &Row, cut: &RowCut) {
         let t = theme::tokens(ui.ctx());
         if b.confirm_cut.as_deref() == Some(cut.id.as_str()) {
@@ -115,13 +131,32 @@ impl RowMenu {
         }
     }
 
-    pub fn discuss_actions(ui: &mut Ui, b: &mut Board, r: &Row) {
+    pub fn discuss_actions(ui: &mut Ui, b: &mut Board, r: &Row, faces: Faces) {
         if let Some(discuss) = &r.discuss {
-            crate::discuss::Discuss::buttons(ui, b, discuss, r.picture_url.as_deref());
+            crate::discuss::Discuss::buttons(ui, b, discuss, r.picture_url.as_deref(), faces);
         }
     }
 
-    pub fn actions(ui: &mut Ui, b: &mut Board, list: &[(Icon, &str)], act: &Act, r: &Row) {
+    pub fn actions_w(ui: &Ui, t: &Table, r: &Row, faces: Faces) -> f32 {
+        if !Self::has_action(t.actions, t.act, r) {
+            return 0.0;
+        }
+        let widths: Vec<f32> = t
+            .actions
+            .iter()
+            .filter(|(_, words)| Self::offers(t.act, words, r))
+            .map(|(_, words)| faces.button_w(ui, words))
+            .collect();
+        SplitRow::sum_w(ui, &widths)
+    }
+
+    pub fn slot_actions(ui: &mut Ui, b: &mut Board, t: &Table, r: &Row, faces: Faces) {
+        for &(icon, words) in t.actions.iter().filter(|(_, w)| Self::offers(t.act, w, r)) {
+            Controls::slot_action(ui, b, faces, icon, words, &r.title, (t.act)(words, r));
+        }
+    }
+
+    fn menu_actions(ui: &mut Ui, b: &mut Board, list: &[(Icon, &str)], act: &Act, r: &Row) {
         for &(icon, orig) in list.iter().filter(|(_, w)| Self::offers(act, w, r)) {
             if orig == PRIORITY {
                 Self::priority_menu(ui, b, icon, act, r);
@@ -203,7 +238,7 @@ impl RowMenu {
                 .data(|d| d.get_temp::<String>(id))
                 .is_some_and(|title| title == r.title)
             {
-                Self::actions(ui, b, &list, t.act, r);
+                Self::menu_actions(ui, b, &list, t.act, r);
             } else {
                 ui.close();
             }

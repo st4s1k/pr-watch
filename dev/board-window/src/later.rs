@@ -10,7 +10,7 @@ use prw_ui::theme::Tone;
 
 const LATER: [Col; 3] = [
     col("Queued", Cell::Time),
-    col("Name", Cell::Name),
+    col("Name", Cell::Name).spare(),
     col("Title", Cell::Title),
 ];
 

@@ -1,11 +1,11 @@
 use crate::wheel::Wheel;
 use crate::Board;
-use eframe::egui::{self, Id, Label, Rect, RichText, Ui};
+use eframe::egui::{self, vec2, Color32, Id, Label, Rect, RichText, Sense, Ui};
 use prw_ui::icons::Icon;
 pub use prw_ui::parts::{
     code_job, cut, fill, grid, grid_least, grip, pill, pill_within, quiet, row, LOG_DEFAULT,
 };
-use prw_ui::theme::{self, regular, semibold, Tone, BODY, ICON_BOX, ROW_GAP};
+use prw_ui::theme::{self, regular, semibold, Tone, BODY, ICON_BOX, MARK_BOX, ROW_GAP};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fact {
@@ -23,6 +23,20 @@ pub fn fact(value: impl std::fmt::Display, what: impl Into<String>, tone: Tone) 
         tone,
         lit: false,
         tip: None,
+    }
+}
+
+const SPINNER: f32 = 13.0;
+
+pub(crate) fn mark_box(ui: &mut Ui, mark: Option<Icon>, colour: Color32) {
+    let (place, _) = ui.allocate_exact_size(vec2(MARK_BOX, MARK_BOX), Sense::hover());
+    match mark {
+        Some(icon) => icon.image(MARK_BOX).tint(colour).paint_at(ui, place),
+        None => crate::spin::Spin::paint(
+            ui,
+            Rect::from_center_size(place.center(), vec2(SPINNER, SPINNER)),
+            colour,
+        ),
     }
 }
 

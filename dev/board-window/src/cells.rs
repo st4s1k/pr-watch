@@ -1,24 +1,25 @@
 use crate::markdown::Markdown;
-use crate::parts::{cut, pill};
+use crate::parts::{cut, mark_box, pill};
 use crate::prioritypill::PriorityPill;
 use crate::reader::parts::PartMark;
 use crate::rowmenu::{RowMenu, STOPS};
-use crate::tables::{jump_to, Cell, PauseMark, Row};
+use crate::tables::{jump_to, Cell, DrawerWords, PauseMark, Row};
 use prw_ui::codespan;
 use prw_ui::icons::Icon;
 use prw_ui::parts::pill_width;
-use prw_ui::theme::{self, regular, Palette, Tone, BODY, GAP, MARK_BOX, SMALL};
+use prw_ui::theme::{self, regular, Palette, Tone, BODY, GAP, SMALL};
 
-use crate::widths::Widths;
+use crate::widths::{name_font, Widths, MIN_TITLE};
 use crate::Board;
 use eframe::egui::{
-    self, accesskit::Role, vec2, Align, Color32, CursorIcon, FontId, Label, Layout, Rect, RichText,
+    self, accesskit::Role, vec2, Align, Color32, CursorIcon, FontId, Label, Layout, RichText,
     Sense, TextWrapMode, Ui, WidgetInfo,
 };
 
 pub const ROW_HIGH: f32 = prw_ui::tables::TableParts::ROW_HIGH;
 pub const TWO_HIGH: f32 = prw_ui::tables::TableParts::TWO_HIGH;
 pub const NOTE_MOST: f32 = 140.0;
+const NOTE_LEAST: f32 = 40.0;
 pub const TITLE_LEAST: f32 = 180.0;
 
 pub struct Cells<'a> {
@@ -112,8 +113,11 @@ impl<'a> Cells<'a> {
     }
 
     pub fn title_and_note(room: f32, gap: f32, note: f32) -> (f32, f32) {
-        let note = note.min(NOTE_MOST);
-        let title = (room - gap - note).max(TITLE_LEAST.min(room));
+        Self::side_by_side(room, gap, note.min(NOTE_MOST), TITLE_LEAST)
+    }
+
+    fn side_by_side(room: f32, gap: f32, note: f32, least: f32) -> (f32, f32) {
+        let title = (room - gap - note).max(least.min(room));
         let note = (room - gap - title).max(0.0);
         (title, note)
     }
@@ -133,9 +137,9 @@ impl<'a> Cells<'a> {
             .font(regular(SMALL))
             .color(self.note_ink(t));
         if r.after.is_empty() {
-            ui.label(words);
+            ui.add(Label::new(words).truncate());
         } else if ui
-            .add(Label::new(words).sense(Sense::click()))
+            .add(Label::new(words).truncate().sense(Sense::click()))
             .on_hover_cursor(CursorIcon::PointingHand)
             .clicked()
         {
@@ -150,8 +154,6 @@ impl<'a> Cells<'a> {
         }
     }
 
-    const SPINNER: f32 = 13.0;
-
     fn time_ink(&self, t: &Palette) -> Color32 {
         match self.row.mark {
             Some(PartMark::Hand | PartMark::Check) => t.blue,
@@ -161,28 +163,12 @@ impl<'a> Cells<'a> {
 
     fn part_mark(&self, ui: &mut Ui, t: &Palette, number: &str, pad_right: bool) {
         let faded = self.faded;
-        let (box_, _) = ui.allocate_exact_size(vec2(MARK_BOX, MARK_BOX), Sense::hover());
-        match self.row.mark {
-            Some(PartMark::Done) => {
-                drop(ui.put(
-                    box_,
-                    Icon::Check.image(MARK_BOX).tint(Self::fade(t.green, faded)),
-                ));
-            }
-            Some(PartMark::Hand | PartMark::Check) => crate::spin::Spin::paint(
-                ui,
-                Rect::from_center_size(box_.center(), vec2(Self::SPINNER, Self::SPINNER)),
-                Tone::Blue.colour(t),
-            ),
-            _ => drop(
-                ui.put(
-                    box_,
-                    Icon::Pending
-                        .image(MARK_BOX)
-                        .tint(Self::fade(t.faint, faded)),
-                ),
-            ),
-        }
+        let (icon, colour) = match self.row.mark {
+            Some(PartMark::Done) => (Some(Icon::Check), Self::fade(t.green, faded)),
+            Some(PartMark::Hand | PartMark::Check) => (None, Tone::Blue.colour(t)),
+            _ => (Some(Icon::Pending), Self::fade(t.faint, faded)),
+        };
+        mark_box(ui, icon, colour);
         ui.add_space(GAP.x - ui.spacing().item_spacing.x);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if pad_right {
@@ -192,7 +178,7 @@ impl<'a> Cells<'a> {
         });
     }
 
-    fn titled(&self, ui: &mut Ui, t: &Palette, words: &str) {
+    fn titled(&self, ui: &mut Ui, col: usize, t: &Palette, words: &str) {
         let r = self.row;
         let ink = Self::fade(self.title_ink(t), self.faded);
         if r.note.is_empty() {
@@ -201,31 +187,22 @@ impl<'a> Cells<'a> {
         let gap = 6.0;
         let line = Layout::left_to_right(Align::Center);
         let full = Widths::text(ui.ctx(), &r.note, regular(SMALL));
-        if r.after.is_empty() {
-            let (title, note) = Self::title_and_note(ui.available_width(), gap, full);
-            ui.allocate_ui_with_layout(vec2(title, ui.available_height()), line, |ui| {
-                Self::cut_here(ui, words, regular(BODY), ink);
-            });
-            if note > 0.0 {
-                ui.add_space(gap - ui.spacing().item_spacing.x);
-                ui.allocate_ui_with_layout(vec2(note, ui.available_height()), line, |ui| {
-                    let words = RichText::new(&r.note)
-                        .font(regular(SMALL))
-                        .color(self.note_ink(t));
-                    let res = ui.add(Label::new(words).truncate());
-                    if full > note {
-                        RowMenu::own_tip(&res);
-                    }
-                });
-            }
-            return;
+        let room = ui.available_width();
+        let (title, note) = if r.after.is_empty() {
+            Self::title_and_note(room, gap, full)
+        } else {
+            Self::side_by_side(room, gap, full, MIN_TITLE)
+        };
+        if note < full.min(NOTE_LEAST) {
+            return self.title_line_with_hover(ui, col, t, words, regular(BODY), ink);
         }
-        let room = ui.available_width() - gap - full;
-        ui.allocate_ui_with_layout(vec2(room.max(20.0), ui.available_height()), line, |ui| {
+        ui.allocate_ui_with_layout(vec2(title, ui.available_height()), line, |ui| {
             Self::cut_here(ui, words, regular(BODY), ink);
         });
         ui.add_space(gap - ui.spacing().item_spacing.x);
-        self.note(ui, t);
+        ui.allocate_ui_with_layout(vec2(note, ui.available_height()), line, |ui| {
+            self.note(ui, t);
+        });
     }
 
     fn drawer_title(&self, ui: &mut Ui, words: &str) {
@@ -377,12 +354,7 @@ impl<'a> Cells<'a> {
                 );
             }
             Cell::Name => {
-                Self::cut_here(
-                    ui,
-                    words,
-                    FontId::monospace(12.0),
-                    Self::fade(t.faint, faded),
-                );
+                Self::cut_here(ui, words, name_font(), Self::fade(t.faint, faded));
             }
         }
     }
@@ -406,7 +378,7 @@ impl<'a> Cells<'a> {
                     Self::fade(self.title_ink(t), faded),
                 );
             }
-            return self.titled(ui, t, words);
+            return self.titled(ui, col, t, words);
         }
         let (top, low) = (regular(BODY), regular(SMALL));
         let high = ui
@@ -424,11 +396,11 @@ impl<'a> Cells<'a> {
         );
     }
 
-    pub fn open_drawer(&self, ui: &mut Ui, title: &str, b: &mut Board) {
+    pub(crate) fn open_drawer(&self, ui: &mut Ui, words: &DrawerWords<'_>, b: &mut Board) {
         let t = theme::tokens(ui.ctx());
         let (r, faded) = (self.row, self.faded);
-        if !title.is_empty() {
-            self.drawer_title(ui, title);
+        if !words.title.is_empty() {
+            self.drawer_title(ui, words.title);
         }
         if !r.under.is_empty() {
             ui.add(
@@ -440,7 +412,8 @@ impl<'a> Cells<'a> {
                 .wrap(),
             );
         }
-        for line in &r.more {
+        let left_out = (!words.left_out.is_empty()).then_some(&words.left_out);
+        for line in left_out.into_iter().chain(&r.more) {
             ui.add(Label::new(RichText::new(line).color(Self::fade(t.muted, faded))).wrap());
         }
         if let Some((words, url)) = &r.link {

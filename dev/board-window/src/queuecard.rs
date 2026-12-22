@@ -10,7 +10,7 @@ use crate::reader::items::{Kind, Priority, Size};
 use crate::reader::queue::QueueRow;
 use crate::rowmenu::PRIORITY;
 use crate::snapshot::{Lane, Snapshot};
-use crate::tables::{col, table, Cell, Col, PauseMark, Row, Table};
+use crate::tables::{col, no_rows, table, Cell, Col, PauseMark, Row, Table};
 use crate::Board;
 use eframe::egui::Ui;
 use prw_ui::icons::Icon;
@@ -19,14 +19,14 @@ use std::path::Path;
 
 const QUEUE: [Col; 9] = [
     col("#", Cell::Number),
-    col("Name", Cell::Name),
+    col("Name", Cell::Name).spare(),
     col("Title", Cell::Title),
-    col("Priority", Cell::Priority),
+    col("Priority", Cell::Priority).spare(),
     col("Size", Cell::Letter).minor(),
     col("Model", Cell::Fixed).minor(),
     col("Effort", Cell::Fixed).minor(),
     col("Est.", Cell::Cost).minor(),
-    col("Kind", Cell::Fixed),
+    col("Kind", Cell::Fixed).spare(),
 ];
 
 pub struct QueueCard;
@@ -219,6 +219,9 @@ impl QueueCard {
                         LaneCmd::queue_command(l.key, what, row, drawn)
                     },
                 };
+                if next.is_empty() && l.queue.bad.is_empty() {
+                    no_rows(ui, "Nothing queued.");
+                }
                 table(ui, b, t, rows);
                 Lanes::unread_lines(ui, &l.queue.bad);
             },

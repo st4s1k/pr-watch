@@ -749,15 +749,13 @@ fn what_happened_takes_width_and_shows_words_before_id() {
         "BuildAlerts pane must show Read again"
     );
     let when_div = h.get_by_label("Resize When").rect().center().x;
-    let level_div = h.get_by_label("Resize Level").rect().center().x;
     let what_div = h.get_by_label("Resize What happened").rect().center().x;
     let when_x = h.get_by_label("When").rect().left();
     let when_w = when_div - when_x;
-    let level_w = level_div - when_div;
-    let what_w = what_div - level_div;
+    let what_w = what_div - when_div;
     assert!(
-        what_w >= 100.0 && what_w > when_w && what_w > level_w,
-        "What happened ({what_w}) should take remaining width over When ({when_w}) and Level ({level_w})"
+        what_w >= 100.0 && what_w > when_w,
+        "What happened ({what_w}) should take remaining width over When ({when_w})"
     );
     let cell_377 = h
         .query_all_by_label_contains("failed")

@@ -3,7 +3,7 @@ use crate::controls::{web_link, Controls};
 use crate::flightfacts::{Facts, FlightFacts};
 use crate::lanehead::LaneHead;
 use crate::links::Links;
-use crate::parts::{cut, grid, grid_least, pill, quiet, row};
+use crate::parts::{cut, grid, grid_least, mark_box, pill, quiet, row};
 use crate::pausewhy;
 use crate::prioritypill::PriorityPill;
 use crate::reader::flight::{By, Flight, InFlight};
@@ -23,7 +23,7 @@ use crate::Board;
 use eframe::egui::{self, Color32, Label, RichText, Ui};
 use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
-use prw_ui::theme::{self, regular, semibold, Palette, Tone, BODY, SMALL};
+use prw_ui::theme::{self, regular, semibold, Palette, Tone, BODY, MARK_BOX, SMALL};
 
 const PUSH_HOVER: &str = "Pushes the commit to main when the check passes. Nothing to open.";
 const LIVE_HOVER: &str = "Done when the runners restart on the new build. Nothing to open.";
@@ -69,7 +69,7 @@ impl FlightPart {
             } else {
                 "Pause runner"
             };
-            part_head = part_head.actions_width(Controls::action_w(ui, action));
+            part_head = part_head.actions_width(Controls::header_action_w(ui, action));
         }
         if !Self::is_building(l) {
             if let Some((words, tone, busy)) = l
@@ -290,7 +290,7 @@ impl FlightPart {
 
     fn lead_icon(ui: &mut Ui, icon: Icon) {
         let tok = theme::tokens(ui.ctx());
-        ui.add(icon.image(16.0).tint(tok.faint));
+        ui.add(icon.image(MARK_BOX).tint(tok.faint));
     }
 
     fn commit_link(ui: &mut Ui, web: &str, commit: &str, sha: &str) {
@@ -334,7 +334,11 @@ impl FlightPart {
         let tok = theme::tokens(ui.ctx());
         row(ui, "Commit", |ui| {
             Self::lead_icon(ui, Icon::Commit);
-            Self::commit_link(ui, web, &f.commit, f.pushed.as_deref().unwrap_or(""));
+            if f.commit.is_empty() {
+                ui.label(RichText::new("none yet").color(tok.faint));
+            } else {
+                Self::commit_link(ui, web, &f.commit, f.pushed.as_deref().unwrap_or(""));
+            }
         });
         if let Some(s) = session {
             row(ui, "Runs on", |ui| match &s.runs_on {
@@ -496,14 +500,7 @@ impl FlightPart {
         let mut pressed = None;
         let cell = ui.scope(|ui| {
             ui.horizontal(|ui| {
-                match mark {
-                    Some(icon) => {
-                        ui.add(icon.image(16.0).tint(colour));
-                    }
-                    None => {
-                        crate::spin::Spin::spinner(ui, 13.0, colour);
-                    }
-                }
+                mark_box(ui, mark, colour);
                 let name = RichText::new(s.name.word()).font(semibold(BODY)).color(
                     if colour == tok.faint {
                         tok.muted
@@ -531,6 +528,7 @@ impl FlightPart {
                         pressed = Some(s.name);
                     }
                 } else {
+                    ui.add_space(ui.spacing().button_padding.x);
                     ui.label(name);
                 }
             });

@@ -1726,7 +1726,7 @@ fn a_drawn_long_note_is_cut_with_its_whole_text_on_hover() {
 
 #[test]
 fn an_after_note_keeps_its_width_and_its_click_jumps() {
-    let need = "the-item-the-other-one-waits-for";
+    let need = "the-item-the-other-waits-for";
     let mut rows = vec![waiting(need, "The needed item")];
     rows.extend((0..40).map(|n| waiting(&format!("filler-{n}"), &format!("Filler {n}"))));
     rows.push(QueueRow {

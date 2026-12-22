@@ -142,6 +142,7 @@ pub mod workertab;
 pub use prw_ui::spin;
 pub mod nowindow;
 mod rowmenu;
+pub mod rowslot;
 pub mod slow;
 pub mod stamp;
 pub mod status;

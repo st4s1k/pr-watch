@@ -38,7 +38,7 @@ impl LaneCmd {
             (_, true) => "Resume job",
             _ => "Pause job",
         };
-        let job_w = Controls::action_w(ui, label);
+        let job_w = Controls::header_action_w(ui, label);
         let log_w = if failed {
             Controls::action_w(ui, "Log")
         } else {

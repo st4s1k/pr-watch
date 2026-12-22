@@ -17,7 +17,7 @@ use crate::reader::parked::ParkedRow;
 use crate::run::Then;
 use crate::sessionview::View;
 use crate::snapshot::Lane;
-use crate::tables::{col, nothing, table, Cell, Col, Row, RowCut, Table};
+use crate::tables::{col, inset, nothing, table, Cell, Col, Row, RowCut, Table};
 use crate::testruns::TestRuns;
 use crate::topicscard::TopicsCard;
 use crate::Board;
@@ -45,12 +45,12 @@ const DONE: [Col; 7] = [
 
 const PARKED: [Col; 7] = [
     col("When", Cell::Time),
-    col("Name", Cell::Name),
+    col("Name", Cell::Name).spare(),
     col("Title", Cell::Title),
     col("Model", Cell::Fixed).minor(),
     col("Effort", Cell::Fixed).minor(),
     col("Est.", Cell::Cost).minor(),
-    col("Waits for", Cell::Quiet),
+    col("Waits for", Cell::Quiet).spare(),
 ];
 
 pub struct Lanes;
@@ -269,9 +269,11 @@ impl Lanes {
 
     pub fn unread_lines(ui: &mut Ui, bad: &[String]) {
         let t = theme::tokens(ui.ctx());
-        for why in bad {
-            ui.add(Label::new(RichText::new(why).color(t.red)).wrap());
-        }
+        inset(ui, |ui| {
+            for why in bad {
+                ui.add(Label::new(RichText::new(why).color(t.red)).wrap());
+            }
+        });
     }
 
     pub fn count_facts(rows: usize, bad: usize, tone: Tone) -> Vec<Fact> {

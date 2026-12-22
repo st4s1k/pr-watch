@@ -1,3 +1,4 @@
+use crate::rowslot::Faces;
 use crate::run::Cmd;
 use crate::tips::Tips;
 use crate::Board;
@@ -43,6 +44,11 @@ impl Controls {
 
     pub(crate) fn action_w(ui: &Ui, words: &str) -> f32 {
         (SplitRow::button_w(ui, words, true) + (ICON_BOX - theme::ICON)).ceil()
+    }
+
+    pub(crate) fn header_action_w(ui: &Ui, words: &str) -> f32 {
+        let pad = ui.spacing().button_padding.x - theme::SMALL_GAP;
+        Self::action_w(ui, words) - 2.0 * pad
     }
 
     pub(crate) fn row_button_w(ui: &Ui, words: &str) -> f32 {
@@ -239,6 +245,30 @@ impl Controls {
         pressed
     }
 
+    pub(crate) fn slot_action(
+        ui: &mut Ui,
+        b: &mut Board,
+        faces: Faces,
+        icon: Icon,
+        words: &str,
+        owner: &str,
+        cmd: Cmd,
+    ) -> bool {
+        match faces {
+            Faces::Worded => Self::row_action(ui, b, icon, words, owner, cmd),
+            Faces::Icons => {
+                let tip = Tips::tip(words, "");
+                let face = QuietTip {
+                    icon,
+                    name: words,
+                    owner,
+                    tip: if tip.is_empty() { words } else { tip },
+                };
+                Self::quiet_tip(ui, b, &face, None, cmd)
+            }
+        }
+    }
+
     pub fn walk(ui: &mut Ui, icon: Icon, words: &str, before: bool) -> bool {
         let t = theme::tokens(ui.ctx());
         prw_ui::controls::walk(ui, icon.image(ICON).tint(t.muted), words, before)
@@ -290,6 +320,7 @@ impl Controls {
         let enabled = why.is_none() && !b.busy(ui.ctx(), format!("{name} {owner}").trim());
         let res = prw_ui::controls::quiet_button(ui, icon.image(ICON), name, "", enabled, why);
         let res = Self::button_tip(res, tip);
+        crate::rowmenu::RowMenu::own_tip(&res);
         let pressed = res.clicked();
         if pressed {
             b.press(format!("{name} {owner}").trim(), cmd);

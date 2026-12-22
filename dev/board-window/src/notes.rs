@@ -635,7 +635,7 @@ pub fn errors(ui: &mut Ui, b: &mut Board) {
 
 const ERRORS: [Col; 4] = [
     col("When", Cell::Time),
-    col("Level", Cell::Pill),
+    col("Level", Cell::Pill).spare(),
     col("What happened", Cell::Title),
     col("State", Cell::Pill),
 ];

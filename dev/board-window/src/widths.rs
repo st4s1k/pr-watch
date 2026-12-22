@@ -1,15 +1,21 @@
-use crate::tables::{Cell, Col, Row, Table};
+use crate::tables::{Cell, Col, Row, Stays, Table};
 use eframe::egui::{Context, FontId, Id};
-use prw_ui::theme::{regular, semibold, BODY, GAP, MARK_BOX, SECTION_GAP, SMALL};
+use prw_ui::theme::{regular, semibold, BODY, GAP, GROUP_TEXT, MARK_BOX, SECTION_GAP, SMALL};
 
 pub const NUMBER: f32 = 28.0;
 pub const CAP: f32 = 200.0;
 pub const MIN_TITLE: f32 = 60.0;
 pub const MIN_COL: f32 = 30.0;
 const TITLE: f32 = 160.0;
+const NAME_LEAST: f32 = 90.0;
+const QUIET_LEAST: f32 = 60.0;
 const SIDES: f32 = 10.0;
 const PILL: f32 = 16.0;
 const SORT: f32 = 20.0;
+
+pub fn name_font() -> FontId {
+    FontId::monospace(GROUP_TEXT)
+}
 
 pub fn min_for(cell: Cell) -> f32 {
     if cell == Cell::Title {
@@ -140,7 +146,7 @@ impl<'a> Widths<'a> {
     fn fit(&self, c: &Col, i: usize) -> f32 {
         let (font, extra) = match c.cell {
             Cell::Pill | Cell::Priority | Cell::Letter => (semibold(SMALL), PILL),
-            Cell::Hash | Cell::Commit | Cell::Name => (FontId::monospace(12.0), 0.0),
+            Cell::Hash | Cell::Commit | Cell::Name => (name_font(), 0.0),
             _ => (regular(BODY), 0.0),
         };
         let cells = match c.cell {
@@ -161,13 +167,18 @@ impl<'a> Widths<'a> {
     fn min_width_idx(&self, cols: &[Col], d: usize, full: usize) -> f32 {
         let base = match cols[d].cell {
             Cell::Title => MIN_TITLE,
-            Cell::Pill | Cell::Letter | Cell::Priority => {
-                self.widest(full, &semibold(SMALL), PILL).max(MIN_COL)
-            }
-            Cell::Size => self.widest_size(full).max(MIN_COL),
-            Cell::Time => (Self::text(self.ctx, "00:00", regular(BODY)).ceil() + 6.0).max(MIN_COL),
-            _ => MIN_COL,
-        };
+            Cell::Pill | Cell::Letter | Cell::Priority => self.widest(full, &semibold(SMALL), PILL),
+            Cell::Size => self.widest_size(full),
+            Cell::Time => Self::text(self.ctx, "00:00", regular(BODY)) + 6.0,
+            Cell::Hash | Cell::Commit => self.widest(full, &name_font(), 0.0),
+            Cell::Name => self.widest(full, &name_font(), 0.0).min(NAME_LEAST),
+            Cell::Quiet => self.widest(full, &regular(BODY), 0.0).min(QUIET_LEAST),
+            Cell::Fixed | Cell::Cost => self.widest(full, &regular(BODY), 0.0),
+            Cell::Number | Cell::Mark => MIN_COL,
+        }
+        .max(Self::text(self.ctx, cols[d].name, regular(SMALL)))
+        .max(MIN_COL)
+        .ceil();
         let pad = if Table::pad_right_after(cols, d) {
             SECTION_GAP
         } else {
@@ -194,33 +205,66 @@ impl<'a> Widths<'a> {
     }
 
     pub fn drawn(&self, cols: &[Col], room: f32, slot: f32, gap: f32) -> Vec<usize> {
+        let mut kept = self.with_whole_title(cols, room, slot, gap);
+        while self.squeezed(cols, &kept, slot, gap) > room
+            && Self::drop_last(cols, &mut kept, Stays::WhileRowFits)
+        {}
+        kept
+    }
+
+    pub fn with_whole_title(&self, cols: &[Col], room: f32, slot: f32, gap: f32) -> Vec<usize> {
         let mut kept: Vec<usize> = (0..cols.len()).collect();
         if !cols.iter().any(|c| c.cell == Cell::Title) {
             return kept;
         }
-        loop {
-            let sub: Vec<Col<'_>> = kept.iter().map(|&i| cols[i]).collect();
-            let natural: f32 = kept
-                .iter()
+        let natural = |kept: &[usize]| -> f32 {
+            let sub = Self::of(cols, kept);
+            kept.iter()
                 .enumerate()
-                .filter(|&(d, _)| sub[d].cell != Cell::Title)
                 .map(|(d, &full)| self.natural_col(&sub, d, full))
-                .sum();
-            let last_slot = if sub.last().is_some_and(|c| c.cell != Cell::Title) {
-                slot
-            } else {
-                0.0
-            };
-            let gaps = u16::try_from(sub.len().saturating_sub(1)).map_or(0.0, f32::from) * gap;
-            if natural + last_slot + gaps <= room - TITLE {
-                break;
-            }
-            let Some(drop_at) = kept.iter().rposition(|&i| cols[i].minor) else {
-                break;
-            };
-            kept.remove(drop_at);
-        }
+                .sum()
+        };
+        while natural(&kept) + slot + Self::gaps(&kept, gap) > room - TITLE
+            && Self::drop_last(cols, &mut kept, Stays::WithWholeTitle)
+        {}
         kept
+    }
+
+    fn drop_last(cols: &[Col], kept: &mut Vec<usize>, stays: Stays) -> bool {
+        let at = kept.iter().rposition(|&i| cols[i].stays == stays);
+        at.map(|at| kept.remove(at)).is_some()
+    }
+
+    fn of<'c>(cols: &[Col<'c>], kept: &[usize]) -> Vec<Col<'c>> {
+        kept.iter().map(|&i| cols[i]).collect()
+    }
+
+    fn gaps(kept: &[usize], gap: f32) -> f32 {
+        u16::try_from(kept.len().saturating_sub(1)).map_or(0.0, f32::from) * gap
+    }
+
+    pub fn least(&self, cols: &[Col], kept: &[usize], slot: f32, gap: f32) -> f32 {
+        let title = if kept.iter().any(|&i| cols[i].cell == Cell::Title) {
+            TITLE - MIN_TITLE
+        } else {
+            0.0
+        };
+        self.squeezed(cols, kept, slot, gap) + title
+    }
+
+    fn squeezed(&self, cols: &[Col], kept: &[usize], slot: f32, gap: f32) -> f32 {
+        let mins = self.mins(&Self::of(cols, kept), kept, slot);
+        mins.iter().sum::<f32>() + Self::gaps(kept, gap)
+    }
+
+    fn mins(&self, cols: &[Col], kept: &[usize], slot: f32) -> Vec<f32> {
+        let last = kept.len().saturating_sub(1);
+        kept.iter()
+            .enumerate()
+            .map(|(d, &full)| {
+                self.min_width_idx(cols, d, full) + if d == last { slot } else { 0.0 }
+            })
+            .collect()
     }
 
     #[cfg(test)]
@@ -230,11 +274,7 @@ impl<'a> Widths<'a> {
     }
 
     pub fn fit_all_idx(&self, cols: &[Col], kept: &[usize], room: f32, slot: f32) -> Vec<f32> {
-        let mins: Vec<f32> = kept
-            .iter()
-            .enumerate()
-            .map(|(d, &full)| self.min_width_idx(cols, d, full))
-            .collect();
+        let mins = self.mins(cols, kept, slot);
         let mut w: Vec<f32> = kept
             .iter()
             .enumerate()
@@ -274,11 +314,7 @@ impl<'a> Widths<'a> {
         if cols.is_empty() {
             return vec![];
         }
-        let mins: Vec<f32> = kept
-            .iter()
-            .enumerate()
-            .map(|(d, &full)| self.min_width_idx(cols, d, full))
-            .collect();
+        let mins = self.mins(cols, kept, slot);
         let mut w = self.fit_all_idx(cols, kept, room, slot);
         let gaps = u16::try_from(cols.len().saturating_sub(1)).map_or(0.0, f32::from) * gap;
         let usable = (room - gaps).max(0.0);
@@ -312,12 +348,18 @@ impl<'a> Widths<'a> {
             let count = u16::try_from(titles.len()).map_or(1.0, f32::from);
             let each = ((usable - fixed) / count).max(MIN_TITLE);
             for &i in &titles {
-                w[i] = each;
+                w[i] = each.max(mins[i]);
             }
         }
         let sum: f32 = w.iter().sum();
         if sum > usable + 0.01 {
             Self::shrink_to_fit(&mut w, cols, &mins, sum - usable);
+        }
+        for (i, c) in cols.iter().enumerate() {
+            let full = self.widest(kept[i], &regular(BODY), 0.0);
+            if c.cell == Cell::Time && w[i] < full {
+                w[i] = mins[i];
+            }
         }
         let fits = w.iter().sum::<f32>() <= usable + 0.01;
         for (i, x) in w.iter_mut().enumerate() {

@@ -6,6 +6,7 @@ use crate::links::Links;
 use crate::parts::{fact, Fact};
 use crate::prioritypill::PriorityPill;
 use crate::reader::items::Priority;
+use crate::rowslot::Faces;
 use crate::topics::{grouped, Topic, TopicBucket};
 use crate::Board;
 use eframe::egui::{
@@ -220,7 +221,7 @@ impl TopicsCard {
                 .as_deref()
                 .and_then(|p| Discuss::picture_url(p, Path::new(&home)));
             let discuss = Discuss::new(&t.stem, &t.name, t.picture.clone());
-            let right_w = Discuss::buttons_w(&inner, picture_url.is_some());
+            let right_w = Discuss::buttons_w(&inner, picture_url.is_some(), Faces::Worded);
             (Some(discuss), picture_url, right_w)
         } else {
             (None, None, 0.0)
@@ -251,7 +252,7 @@ impl TopicsCard {
                 },
                 |ui| {
                     if let Some(discuss) = discuss.as_ref() {
-                        Discuss::buttons(ui, b, discuss, picture_url.as_deref());
+                        Discuss::buttons(ui, b, discuss, picture_url.as_deref(), Faces::Worded);
                     }
                 },
             );

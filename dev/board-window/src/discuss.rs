@@ -1,6 +1,7 @@
 use crate::controls::Controls;
 use crate::links::Links;
 use crate::queue::pictures;
+use crate::rowslot::Faces;
 use crate::Board;
 use eframe::egui::{self, Ui};
 use prw_ui::icons::Icon;
@@ -57,36 +58,37 @@ impl Discuss {
         Links::file(&full.to_string_lossy())
     }
 
-    fn open_picture(ui: &mut Ui, b: &mut Board, title: &str, url: &str) {
-        if Controls::row_action(ui, b, Icon::External, OPEN_PICTURE, title, vec![]) {
+    fn open_picture(ui: &mut Ui, b: &mut Board, title: &str, url: &str, faces: Faces) {
+        if Controls::slot_action(ui, b, faces, Icon::External, OPEN_PICTURE, title, vec![]) {
             ui.ctx().open_url(egui::OpenUrl::new_tab(url));
         }
     }
 
-    fn discuss_button(ui: &mut Ui, b: &mut Board, discuss: &Discuss) {
-        if Controls::row_action(ui, b, Icon::DevChat, LABEL, &discuss.title, vec![]) {
+    fn discuss_button(ui: &mut Ui, b: &mut Board, discuss: &Discuss, faces: Faces) {
+        if Controls::slot_action(ui, b, faces, Icon::DevChat, LABEL, &discuss.title, vec![]) {
             b.ask_discuss(discuss.clone());
         }
     }
 
-    pub fn buttons_w(ui: &Ui, has_pic: bool) -> f32 {
-        if has_pic {
-            SplitRow::sum_w(
-                ui,
-                &[
-                    Controls::row_button_w(ui, OPEN_PICTURE),
-                    Controls::row_button_w(ui, LABEL),
-                ],
-            )
+    pub fn buttons_w(ui: &Ui, has_pic: bool, faces: Faces) -> f32 {
+        let picture = if has_pic {
+            faces.button_w(ui, OPEN_PICTURE)
         } else {
-            Controls::row_button_w(ui, LABEL)
-        }
+            0.0
+        };
+        SplitRow::sum_w(ui, &[picture, faces.button_w(ui, LABEL)])
     }
 
-    pub fn buttons(ui: &mut Ui, b: &mut Board, discuss: &Discuss, picture_url: Option<&str>) {
+    pub fn buttons(
+        ui: &mut Ui,
+        b: &mut Board,
+        discuss: &Discuss,
+        picture_url: Option<&str>,
+        faces: Faces,
+    ) {
         if let Some(url) = picture_url {
-            Self::open_picture(ui, b, &discuss.title, url);
+            Self::open_picture(ui, b, &discuss.title, url, faces);
         }
-        Self::discuss_button(ui, b, discuss);
+        Self::discuss_button(ui, b, discuss, faces);
     }
 }

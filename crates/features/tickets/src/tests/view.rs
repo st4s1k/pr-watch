@@ -1,7 +1,9 @@
 use super::*;
 use prw_core::ticketboard::signedout::SignedOut;
 use prw_types::fresh_dir;
+use prw_types::loads::{Load, Loads};
 use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 
 #[test]
 fn no_empty_status_fold() {
@@ -839,29 +841,41 @@ fn menus(answer: &Value) -> HashMap<String, Value> {
     found
 }
 
-fn reads_of_an_answer(rows: usize) -> [usize; 2] {
+#[derive(Debug, PartialEq, Eq)]
+struct AnswerReads {
+    live: usize,
+    config: usize,
+}
+
+fn reads_of_an_answer(rows: usize) -> AnswerReads {
     let list: Vec<Value> = (1..=rows)
         .map(|n| open_row(&format!("PRJ-{n}"), None))
         .collect();
     let (path, dir, conn) = menu_world(&format!("count-{rows}"), &list);
+    std::fs::File::options()
+        .write(true)
+        .open(dir.config())
+        .unwrap()
+        .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000))
+        .unwrap();
     prw_core::cli::providers::Providers::clear_cache();
-    prw_types::loads::Loads::reset();
+    Loads::reset();
     let answer = Tab::answer(&dir, &conn, &signed_in());
-    let counts = [
-        prw_types::loads::Loads::count(prw_types::loads::Load::Live),
-        prw_types::loads::Loads::count(prw_types::loads::Load::Config),
-    ];
+    let reads = AnswerReads {
+        live: Loads::count(Load::Live),
+        config: Loads::count(Load::Config),
+    };
     assert_eq!(menus(&answer).len(), rows);
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
-    counts
+    reads
 }
 
 #[test]
 fn an_answer_reads_sessions_and_settings_once_however_many_rows() {
-    let few = reads_of_an_answer(3);
-    let many = reads_of_an_answer(30);
-    assert_eq!(many, few, "reads of [live, config] at 30 rows against 3");
+    let once = AnswerReads { live: 1, config: 1 };
+    assert_eq!(reads_of_an_answer(3), once, "3 rows");
+    assert_eq!(reads_of_an_answer(30), once, "30 rows");
 }
 
 #[test]

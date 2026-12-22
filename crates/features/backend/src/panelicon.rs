@@ -6,7 +6,7 @@ use prw_cards::panel::{IconInputs, Panel};
 use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::state::State;
-use prw_pr::engine::{PASS, PASS_ENDED_AT, PRIVATE};
+use prw_pr::engine::{PrivateHead, PASS, PASS_ENDED_AT};
 use prw_pr::items::{mark_of, DETAIL};
 use prw_pr::lockline::Heading;
 use prw_pr::picture::MainDiff;
@@ -334,8 +334,7 @@ impl MineNotes {
             .into_iter()
             .filter_map(|(k, v)| Some((k, serde_json::from_str(&v).ok()?)))
             .collect();
-        let private_head = keep
-            .notes_under(PRIVATE, "")
+        let private_head = PrivateHead::all(conn)
             .unwrap_or_default()
             .into_iter()
             .collect();

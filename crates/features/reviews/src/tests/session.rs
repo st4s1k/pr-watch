@@ -691,7 +691,7 @@ fn a_second_try_that_waits_for_hours_gives_its_lock_back_once_and_stays_queued()
     for reason in [Reason::Plan, Reason::Usage, Reason::Hours, Reason::Limit] {
         its_lock_comes_off_once(
             &mut waits_for_its_second_try(Entry::default(), Some(reason)),
-            reason.word(),
+            reason.as_str(),
         );
     }
 }

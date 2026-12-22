@@ -4,6 +4,7 @@ use prw_core::config::Settings;
 use prw_core::state::State;
 use prw_core::table::TableDef;
 use prw_store::check::{AutoBranch, AutoWork, Round};
+use prw_store::decision::Change;
 use prw_store::door;
 use prw_store::fold::Fold;
 use prw_store::keep;
@@ -27,14 +28,20 @@ use crate::rules::engine::{EngineRule, MergedCandidate};
 pub use prw_store::keep::PUSH_NOTE;
 
 pub const PR: &str = "pr";
-pub const PRIVATE: &str = "privreviewed";
-pub const PRIVATE_ON: &str = "privreviewed-on";
+const PRIVATE: &str = "privreviewed";
+const PRIVATE_ON: &str = "privreviewed-on";
 
 pub struct PrivateHead;
 
 impl PrivateHead {
+    const NOTES: [&'static str; 2] = [PRIVATE, PRIVATE_ON];
+
     pub fn get(conn: &Db, key: &str) -> Result<Option<String>, Failure> {
         keep::Keep::on(conn).note_get(PRIVATE, key)
+    }
+
+    pub fn all(conn: &Db) -> Result<Vec<(String, String)>, Failure> {
+        keep::Keep::on(conn).notes_under(PRIVATE, "")
     }
 
     pub fn on(conn: &Db, key: &str) -> Result<Option<String>, Failure> {
@@ -60,8 +67,17 @@ impl PrivateHead {
     }
 
     pub fn clear(conn: &Db, key: &str) -> Result<(), Failure> {
-        keep::Keep::on(conn).note_del(PRIVATE_ON, key)?;
-        keep::Keep::on(conn).note_del(PRIVATE, key)
+        for kind in Self::NOTES {
+            keep::Keep::on(conn).note_del(kind, key)?;
+        }
+        Ok(())
+    }
+
+    pub fn clears(key: &str) -> [Change; 2] {
+        Self::NOTES.map(|kind| Change::Clear {
+            kind,
+            key: key.into(),
+        })
     }
 }
 pub const APP_DRAFT: &str = "app-draft";

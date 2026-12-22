@@ -1,5 +1,5 @@
-use prw_pr::readat::ReadAt;
 use prw_sessions::options::Pass;
+use prw_types::CommitSha;
 
 use crate::holds::{Hold, Reason};
 use crate::queue::Entry;
@@ -27,12 +27,6 @@ pub struct RoundHoldsSnap {
     pub usage_held: Option<(i64, String)>,
     pub day_started: Option<u32>,
     pub other_ready: bool,
-}
-
-pub struct StartHeadSnap {
-    pub resume_head: String,
-    pub background: bool,
-    pub asked: bool,
 }
 
 pub struct StartRule;
@@ -91,11 +85,8 @@ impl StartRule {
         holds
     }
 
-    pub fn is_resuming(read: &ReadAt<StartHeadSnap>) -> bool {
-        let snap = &read.value;
-        (snap.background || snap.asked)
-            && !snap.resume_head.is_empty()
-            && snap.resume_head == read.head_str()
+    pub fn is_resuming(resume_head: &str, head: &CommitSha) -> bool {
+        resume_head == head.as_str()
     }
 }
 

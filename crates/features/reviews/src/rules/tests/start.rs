@@ -1,5 +1,3 @@
-use prw_pr::readat::ReadAt;
-
 use super::*;
 
 #[test]
@@ -27,20 +25,10 @@ fn seen_pass_resuming_and_entry_holds() {
         Pass::Recheck
     );
 
-    let same_head = ReadAt::of(
-        "aaaa111".parse().ok(),
-        1,
-        StartHeadSnap {
-            resume_head: "aaaa111".into(),
-            background: true,
-            asked: false,
-        },
-    )
-    .unwrap();
-    assert!(StartRule::is_resuming(&same_head));
-
-    let moved_head = ReadAt::of("bbbb222".parse().ok(), 1, same_head.value).unwrap();
-    assert!(!StartRule::is_resuming(&moved_head));
+    let head: CommitSha = "aaaa111".parse().unwrap();
+    assert!(StartRule::is_resuming("aaaa111", &head));
+    assert!(!StartRule::is_resuming("bbbb222", &head));
+    assert!(!StartRule::is_resuming("", &head));
 
     let rules = Rules {
         on: true,

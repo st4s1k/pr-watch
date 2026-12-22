@@ -22,7 +22,7 @@ use prw_store::pass::PassEvent;
 use prw_store::prjob::{Enqueued, PrWork};
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure};
-use prw_types::SessionId;
+use prw_types::{CommitSha, SessionId};
 
 use crate::act::Act;
 use crate::closes::{Close, Workers};
@@ -34,7 +34,7 @@ use crate::plan::PlanLimit;
 use crate::queue::Entry;
 use crate::refschange::RefsChange;
 use crate::reviewrules::Rules;
-use crate::rules::start::{RoundHoldsSnap, Seen, StartHeadSnap, StartRule};
+use crate::rules::start::{RoundHoldsSnap, Seen, StartRule};
 use crate::session::SessionWords;
 use crate::textpass::TextPass;
 use crate::ticketprint::{Decided, TicketPrint};
@@ -1088,12 +1088,11 @@ impl<'a> Start<'a> {
                 })
                 .collect();
             let ordered = Entry::in_order(entries.clone(), ctx.now, rules.max_wait);
-            let heads: std::collections::HashMap<String, String> = ordered
+            let heads: std::collections::HashMap<String, CommitSha> = ordered
                 .iter()
                 .filter_map(|key| {
-                    ctx.shared_picture(key)
-                        .ok()
-                        .map(|p| (key.clone(), p.head_str().to_string()))
+                    let head = ctx.shared_picture(key).ok()?.head.clone()?;
+                    Some((key.clone(), head))
                 })
                 .collect();
             Ok::<_, Failure>((ordered, entries, heads))
@@ -1119,18 +1118,7 @@ impl<'a> Start<'a> {
             }
             let resuming = heads
                 .get(&key)
-                .and_then(|head| {
-                    prw_pr::readat::ReadAt::of(
-                        head.parse().ok(),
-                        0,
-                        StartHeadSnap {
-                            resume_head: entry.resume_head.clone(),
-                            background: rules.background,
-                            asked: entry.asked.is_some(),
-                        },
-                    )
-                })
-                .is_some_and(|read| StartRule::is_resuming(&read));
+                .is_some_and(|head| StartRule::is_resuming(&entry.resume_head, head));
             due.push(Due {
                 has: workers.read.contains(&key),
                 counted: workers.prs.contains(&key),

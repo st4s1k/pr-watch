@@ -38,8 +38,31 @@ fn a_second_word_of_the_same_person_leaves_the_first_look_signature_alone() {
 }
 
 #[test]
-fn a_reason_is_kept_as_the_word_it_is_shown_with() {
-    let kept = [
+fn a_hold_of_each_reason_reads_and_writes_the_text_already_stored() {
+    let stored = [
+        (Reason::Plan, r#"{"reason":"plan","since":0,"until":900}"#),
+        (Reason::Usage, r#"{"reason":"usage","since":0,"until":900}"#),
+        (Reason::Hours, r#"{"reason":"hours","since":0,"until":900}"#),
+        (Reason::Limit, r#"{"reason":"limit","since":0,"until":900}"#),
+        (Reason::Quiet, r#"{"reason":"quiet","since":0,"until":900}"#),
+        (Reason::Pause, r#"{"reason":"pause","since":0,"until":900}"#),
+        (
+            Reason::Network,
+            r#"{"reason":"network","since":0,"until":900}"#,
+        ),
+    ];
+    for (reason, text) in stored {
+        let hold = hold(reason, Some(900));
+        assert_eq!(serde_json::to_string(&hold).unwrap(), text);
+        assert_eq!(serde_json::from_str::<Hold>(text).unwrap(), hold);
+    }
+    let unknown = r#"{"reason":"weather","since":0,"until":900}"#;
+    assert!(serde_json::from_str::<Hold>(unknown).is_err());
+}
+
+#[test]
+fn a_card_names_each_reason_with_its_stored_word() {
+    let words = [
         (Reason::Plan, "plan"),
         (Reason::Usage, "usage"),
         (Reason::Hours, "hours"),
@@ -48,12 +71,7 @@ fn a_reason_is_kept_as_the_word_it_is_shown_with() {
         (Reason::Pause, "pause"),
         (Reason::Network, "network"),
     ];
-    for (reason, word) in kept {
-        assert_eq!(reason.word(), word);
-        assert_eq!(json!(reason), json!(word));
-        assert_eq!(
-            serde_json::from_value::<Reason>(json!(word)).ok(),
-            Some(reason)
-        );
+    for (reason, word) in words {
+        assert_eq!(hold(reason, None).json()["reason"], word);
     }
 }

@@ -52,7 +52,7 @@ impl PressRule {
         if let Some(reason) = latest_hold {
             return Some(Said::new(
                 true,
-                format!("{toast}: queued, held by {}", reason.word()),
+                format!("{toast}: queued, held by {}", reason.as_str()),
             ));
         }
         if let Some(id) = holder_session {

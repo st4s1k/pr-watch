@@ -34,12 +34,15 @@ fn outside_fix_and_unchanged_reply_advance_and_clear_tracking() {
     assert!(matches!(decision.changes[0], Change::MoveSession(..)));
     assert!(matches!(
         decision.changes[2],
-        Change::Clear { kind: PRIVATE, .. }
+        Change::Clear {
+            kind: "privreviewed",
+            ..
+        }
     ));
     assert!(matches!(
         decision.changes[3],
         Change::Clear {
-            kind: PRIVATE_ON,
+            kind: "privreviewed-on",
             ..
         }
     ));

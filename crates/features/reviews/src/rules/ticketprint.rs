@@ -1,4 +1,4 @@
-use prw_pr::engine::{PRIVATE, PRIVATE_ON};
+use prw_pr::engine::PrivateHead;
 use prw_store::decision::{Change, Decision};
 use prw_types::TicketKey;
 use serde_json::Value;
@@ -62,22 +62,14 @@ impl TicketPrintRule {
         if said.is_empty() || already_marked {
             return Decision::default();
         }
+        let mut changes = vec![Change::NoteText {
+            kind: CHANGED,
+            key: key.into(),
+            value: said.into(),
+        }];
+        changes.extend(PrivateHead::clears(key));
         Decision {
-            changes: vec![
-                Change::NoteText {
-                    kind: CHANGED,
-                    key: key.into(),
-                    value: said.into(),
-                },
-                Change::Clear {
-                    kind: PRIVATE,
-                    key: key.into(),
-                },
-                Change::Clear {
-                    kind: PRIVATE_ON,
-                    key: key.into(),
-                },
-            ],
+            changes,
             actions: Vec::new(),
         }
     }

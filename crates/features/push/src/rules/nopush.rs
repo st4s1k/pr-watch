@@ -1,6 +1,6 @@
 use prw_core::state::{Event, State};
 use prw_core::table::Who;
-use prw_pr::engine::{PASS_ENDED, PRIVATE, PRIVATE_ON};
+use prw_pr::engine::{PrivateHead, PASS_ENDED};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::ITEM;
 use prw_pr::picture::Thread;
@@ -129,12 +129,11 @@ impl NoPushRule {
             }
         }
         if cleared_head {
-            decision
-                .changes
-                .extend([PRIVATE, PRIVATE_ON, PASS_ENDED].map(|kind| Change::Clear {
-                    kind,
-                    key: snap.key.clone(),
-                }));
+            decision.changes.extend(PrivateHead::clears(&snap.key));
+            decision.changes.push(Change::Clear {
+                kind: PASS_ENDED,
+                key: snap.key.clone(),
+            });
         }
         for reply in &snap.written {
             decision.changes.push(Change::Move(Move {

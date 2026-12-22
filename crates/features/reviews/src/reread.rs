@@ -120,7 +120,7 @@ impl Reread {
         let held = match Hold::latest(&holds).map(|hold| hold.reason) {
             Some(Reason::Pause) => "paused by you".to_string(),
             Some(Reason::Network) => "waits for the network".to_string(),
-            Some(other) => format!("held by {}", other.word()),
+            Some(other) => format!("held by {}", other.as_str()),
             None => "paused".to_string(),
         };
         let next = if pass.goes_on_next(ctx)? {

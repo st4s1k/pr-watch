@@ -2,39 +2,27 @@ use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::Failure;
+use prw_types::worded::AsWord;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 const KIND: &str = "hold";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Reason {
-    Plan,
-    Usage,
-    Hours,
-    Limit,
-    Quiet,
-    Pause,
-    Network,
-}
-
-impl Reason {
-    pub fn word(self) -> &'static str {
-        match self {
-            Self::Plan => "plan",
-            Self::Usage => "usage",
-            Self::Hours => "hours",
-            Self::Limit => "limit",
-            Self::Quiet => "quiet",
-            Self::Pause => "pause",
-            Self::Network => "network",
-        }
+prw_types::worded! {
+    Reason {
+        Plan = "plan",
+        Usage = "usage",
+        Hours = "hours",
+        Limit = "limit",
+        Quiet = "quiet",
+        Pause = "pause",
+        Network = "network",
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hold {
+    #[serde(with = "AsWord")]
     pub reason: Reason,
     pub since: i64,
     pub until: Option<i64>,
@@ -89,7 +77,7 @@ impl Hold {
 
     fn json(&self) -> Value {
         json!({
-            "reason": self.reason, "since": clock::stamp(self.since), "until": self.until.map(clock::stamp),
+            "reason": self.reason.as_str(), "since": clock::stamp(self.since), "until": self.until.map(clock::stamp),
             "limit": self.limit,
         })
     }

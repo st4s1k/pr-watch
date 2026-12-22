@@ -43,6 +43,15 @@ pub(crate) fn picture(head: &str) -> Picture {
     }
 }
 
+pub(crate) fn letters(heard: &Mutex<Vec<String>>) -> Vec<String> {
+    let heard = heard.lock().unwrap();
+    let between = |sent: &String| {
+        let letter = sent.split("\n-----").nth(1).unwrap();
+        letter.trim_start().to_string()
+    };
+    heard.iter().map(between).collect()
+}
+
 #[derive(Default)]
 pub(crate) struct Mocks {
     pub git: MockGit,

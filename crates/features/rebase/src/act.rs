@@ -15,6 +15,7 @@ use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 
+use crate::baseheads::BaseHeads;
 use crate::conflict::ConflictJob;
 use crate::followers::Followers;
 use crate::rebase::{By, Ran, Rebase};
@@ -309,7 +310,7 @@ impl Act {
         let Some(held) = holder.of(ctx, key)? else {
             return Ok(false);
         };
-        let told = Self::news(ctx, pr, &held.picture)
+        let told = Self::news(ctx, rebases, pr, &held.picture)
             .and_then(|news| held.leave_alone(&DirectCtx::on(ctx), &news));
         match told {
             Ok(Telling::Now | Telling::Before) => {}
@@ -322,15 +323,24 @@ impl Act {
         Ok(true)
     }
 
-    fn news(ctx: &Ctx, pr: &PullRequest, picture: &Picture) -> Result<News, Failure> {
-        if pr.is_solving_conflict() {
-            return Ok(News::Conflict);
-        }
-        let since = match Rebase::base_of(ctx, picture)? {
-            Some((_, below)) => below.head_str().to_string(),
-            None => pr.kept().since.to_string(),
+    fn news(
+        ctx: &Ctx,
+        rebases: Rebases,
+        pr: &PullRequest,
+        picture: &Picture,
+    ) -> Result<News, Failure> {
+        let heads = Rebase::base_of(ctx, picture)?
+            .map(|(_, below)| BaseHeads::of(ctx, &below))
+            .transpose()?;
+        let stood_on = match &heads {
+            Some(heads) => heads.left_under(rebases, picture)?,
+            None => None,
         };
-        Ok(News::Behind { since })
+        if pr.is_solving_conflict() {
+            return Ok(News::Conflict { stood_on });
+        }
+        let since = heads.map_or_else(|| pr.kept().since.to_string(), |heads| heads.new);
+        Ok(News::Behind { since, stood_on })
     }
 }
 

@@ -10,16 +10,11 @@ use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 
 use crate::act::{Act, REBASE_SWITCH};
+use crate::baseheads::BaseHeads;
 use crate::conflict::ConflictJob;
 use crate::rebase::{By, Rebase};
 use crate::rebases::Rebases;
 use crate::told::{Held, Holder, News, Telling};
-
-#[derive(Clone, Copy)]
-struct BaseHeads<'h> {
-    old: &'h [String],
-    new: &'h str,
-}
 
 enum Hold<'a> {
     Yours(Box<Held<'a>>),
@@ -94,26 +89,17 @@ impl<'a> Followers<'a> {
     }
 
     fn try_move_in(&self, lane: &impl CtxLane, key: &str, by: By) -> Result<(), Failure> {
-        let (below, old_heads, above) = lane.read(|ctx| {
+        let (heads, above) = lane.read(|ctx| {
             let below = ctx.picture(key)?;
-            let old_heads = RebasedFrom::heads(ctx.conn, key)?;
-            let above = Self::of(ctx, &below);
-            Ok::<_, Failure>((below, old_heads, above))
+            Ok::<_, Failure>((BaseHeads::of(ctx, &below)?, Self::of(ctx, &below)))
         })??;
-        if old_heads.is_empty() {
-            return Ok(());
-        }
-        let heads = BaseHeads {
-            old: &old_heads,
-            new: below.head_str(),
-        };
         let number = key.parse::<PrKey>()?.number();
         let why = format!(
             "#{number} rebased: its own commits move onto {}",
-            Rebase::short(heads.new)
+            Rebase::short(&heads.new)
         );
         for other in above.iter().filter(|other| other.head_str() != heads.new) {
-            if let Err(failed) = self.one_in(lane, other, heads, &why, by) {
+            if let Err(failed) = self.one_in(lane, other, &heads, &why, by) {
                 log::action(&format!("{}: {}", other.key, failed.line));
             }
         }
@@ -124,15 +110,21 @@ impl<'a> Followers<'a> {
         &self,
         lane: &impl CtxLane,
         other: &Picture,
-        heads: BaseHeads<'_>,
+        heads: &BaseHeads,
         why: &str,
         by: By,
     ) -> Result<(), Failure> {
-        if !self.behind(other, heads)? {
+        let Some(stood_on) = heads.left_under(self.rebases, other)? else {
             return Ok(());
-        }
+        };
         match self.hold_on(lane, other)? {
-            Hold::Yours(held) => return Self::leave_alone(lane, &held, heads.new),
+            Hold::Yours(held) => {
+                let news = News::Behind {
+                    since: heads.new.clone(),
+                    stood_on: Some(stood_on),
+                };
+                return Self::leave_alone(lane, &held, &news);
+            }
             Hold::AtWork => return Ok(()),
             Hold::Free => {}
         }
@@ -146,8 +138,8 @@ impl<'a> Followers<'a> {
             .map(drop)
     }
 
-    fn leave_alone(lane: &impl CtxLane, held: &Held<'_>, new: &str) -> Result<(), Failure> {
-        let told = held.leave_alone(lane, &News::Behind { since: new.into() });
+    fn leave_alone(lane: &impl CtxLane, held: &Held<'_>, news: &News) -> Result<(), Failure> {
+        let told = held.leave_alone(lane, news);
         if !matches!(told, Ok(Telling::Before)) {
             held.log();
         }
@@ -159,17 +151,5 @@ impl<'a> Followers<'a> {
             By::Press => Ok(true),
             By::Check | By::Job => Act::on_its_card(ctx, key, REBASE_SWITCH),
         }
-    }
-
-    fn behind(&self, other: &Picture, heads: BaseHeads<'_>) -> Result<bool, Failure> {
-        let (repo, _) =
-            Rebase::repo_of(self.rebases.state_dir, &other.key, Some(self.rebases.host))?;
-        let clone = self
-            .rebases
-            .checkouts()
-            .clone_fetch(&repo, &[&other.branch])
-            .map_err(prw_types::failure::usage)?;
-        let holds = |sha: &str| self.rebases.git.is_ancestor(&clone, sha, other.head_str());
-        Ok(!holds(heads.new) && RebasedFrom::stood_on(heads.old, holds).is_some())
     }
 }

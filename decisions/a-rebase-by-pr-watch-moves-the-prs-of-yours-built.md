@@ -25,3 +25,5 @@ so. The ticket's session had to ask and rebase four PRs by hand.
 A PR built on it that a session of yours holds, or that is claimed, is not moved, by a check or by Rebase now. Its
 session is told, once for each new head of the base (2026-12-22). When that session ends, the next check moves it, also when
 the base moved more than once meanwhile.
+It also waits while PR Watch's own work runs on it (2026-12-22). That is a conflict its session solves, a solved
+conflict not pushed yet, or another job. The next check after that work moves it.

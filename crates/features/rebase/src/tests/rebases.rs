@@ -11,7 +11,7 @@ use prw_store::prjob::{MockJobSpawning, PrWork};
 use crate::conflict::ConflictJob;
 use crate::result::Last;
 use crate::rules::rebase::START_KEPT;
-use crate::world::{picture, Mocks, World, BRANCH, KEY, NOW, UPSTREAM};
+use crate::world::{letters, picture, Mocks, World, BRANCH, KEY, NOW, UPSTREAM};
 
 use super::*;
 
@@ -993,6 +993,79 @@ fn the_session_of_a_held_follower_hears_of_each_new_head_of_its_base_once() {
     checked(&mut world, &mocks);
     assert_eq!(heard.lock().unwrap().len(), 2);
     assert_eq!(pushes_above(&stack), 0);
+}
+
+const BEHIND_ABOVE: &str = "orders#168 is behind ORD-5-the-thing: origin/ORD-5-the-thing moved on. Your session holds \
+     it, so PR Watch does not rebase it. Rebase `ORD-6-on-top` with `git rebase --onto origin/ORD-5-the-thing \
+     0000111` and push it.";
+
+fn heard_above(name: &str, state: Pr, set_up: impl FnOnce(&mut World)) -> Vec<String> {
+    let mut world = World::new(name);
+    let mut stack = conflicted_above(&mut world);
+    world.enter(ABOVE, state);
+    on_its_ticket(&mut world);
+    let card = Picture {
+        tip: "bbbb222".parse().ok(),
+        ..world.pictured(ABOVE)
+    };
+    world.picture(ABOVE, card);
+    world.your_session(YOURS);
+    set_up(&mut world);
+    stack.holds.push(("aaaa000", "dddd444"));
+    let (mut mocks, _) = moving(stack);
+    let heard = mocks.hears();
+
+    checked(&mut world, &mocks);
+
+    letters(&heard)
+}
+
+#[test]
+fn the_session_of_a_follower_is_told_to_move_only_its_own_commits() {
+    for (name, state) in [
+        ("told-by-its-base", Pr::InReview),
+        ("told-by-its-turn", Pr::BehindMain),
+    ] {
+        assert_eq!(heard_above(name, state, |_| {}), [BEHIND_ABOVE], "{name}");
+    }
+}
+
+#[test]
+fn the_session_of_a_follower_is_told_the_old_head_its_pr_stands_on() {
+    for state in [Pr::InReview, Pr::BehindMain] {
+        let heard = heard_above("told-twice-moved", state, |world| {
+            world.keep_note(FROM, KEY, "cccc333 0000111 aaaa000");
+        });
+        assert_eq!(heard, [BEHIND_ABOVE]);
+    }
+}
+
+#[test]
+fn the_session_of_a_follower_in_conflict_is_told_to_move_only_its_own_commits() {
+    let heard = heard_above("told-conflict", Pr::ConflictsWithMain, |_| {});
+    assert_eq!(
+        heard.first().map(String::as_str),
+        Some(
+            "orders#168 conflicts with ORD-5-the-thing at bbbb222. Your session holds it, so PR Watch starts no \
+             rebase. Rebase `ORD-6-on-top` with `git rebase --onto origin/ORD-5-the-thing 0000111`, solve each file, \
+             run the tests, `git add` your fixes, then run `ticket-workflow fixes-staged orders 168 --folder <your \
+             folder>`. PR Watch pushes it with a lease on origin's head."
+        )
+    );
+}
+
+#[test]
+fn the_session_of_a_pr_whose_base_someone_else_pushed_is_told_of_a_plain_rebase() {
+    let heard = heard_above("told-no-old-head", Pr::BehindMain, |world| {
+        keep::Keep::on(&world.conn).note_del(FROM, KEY).unwrap();
+    });
+    assert_eq!(
+        heard,
+        [
+            "orders#168 is behind ORD-5-the-thing: origin/ORD-5-the-thing moved on. Your session holds it, so PR \
+             Watch does not rebase it. Rebase `ORD-6-on-top` onto origin/ORD-5-the-thing and push it."
+        ]
+    );
 }
 
 fn base_moves_again(world: &mut World) {

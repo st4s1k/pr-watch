@@ -14,6 +14,7 @@ no line, or a file whose first heading differs from its line.
 ### A conflict on a PR built on another of yours is solved once
 
 - **Fixed** PR Watch no longer moves a PR built on another of yours while its own session solves a conflict there, while the solved conflict still has to be pushed, or while another job runs on that PR. Before, the PR went to Behind main in the middle of that work and its session could not hand in. PR Watch then started a new session on the same conflict, again and again, and each one used your AI plan.
+- **Fixed** When your own session holds a PR built on another of yours, PR Watch now tells it the exact command that moves only that PR's own commits: `git rebase --onto` with the old head of the base. Before, it named a plain rebase, which could stop on a conflict in a commit that belongs to the base PR. A PR into main hears the same words as before.
 
 ### A state folder given by a relative path is the same folder for the app and for its sessions
 

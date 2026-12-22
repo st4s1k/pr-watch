@@ -9,7 +9,7 @@ use prw_store::prjob::MockJobSpawning;
 use serde_json::json;
 
 use crate::turn::Turn;
-use crate::world::{picture, Mocks, Solved, World, KEY, NOW};
+use crate::world::{letters, picture, Mocks, Solved, World, KEY, NOW};
 
 use super::*;
 
@@ -434,4 +434,38 @@ fn a_pr_your_session_holds_is_left_alone_beside_a_damaged_session_that_ended() {
             .any(|line| line.contains("ORD-5 is held by your session ORD-5 by hand")),
         "{said:?}"
     );
+}
+
+#[test]
+fn your_session_is_told_of_a_plain_rebase_when_its_pr_goes_into_main() {
+    for (state, text) in [
+        (
+            Pr::BehindMain,
+            "orders#167 is Behind main: origin/main moved on. Your session holds it, so PR Watch does not rebase it. \
+             Rebase `ORD-5-the-thing` onto origin/main and push it.",
+        ),
+        (
+            Pr::ConflictsWithMain,
+            "orders#167 conflicts with main at aaaa111. Your session holds it, so PR Watch starts no rebase. Rebase \
+             `ORD-5-the-thing` onto origin/main, solve each file, run the tests, `git add` your fixes, then run \
+             `ticket-workflow fixes-staged orders 167 --folder <your folder>`. PR Watch pushes it with a lease on \
+             origin's head.",
+        ),
+    ] {
+        let mut world = World::new("told-into-main");
+        let card = Picture {
+            ticket: "ORD-5".parse().ok(),
+            tip: "aaaa111".parse().ok(),
+            ..picture("0000111")
+        };
+        world.pr(KEY, state, card);
+        auto_rebasing(&world);
+        world.your_session("ORD-5 by hand");
+        let mut mocks = pushes_nothing();
+        let heard = mocks.hears();
+
+        acted(&mut world, &mocks, NOW);
+
+        assert_eq!(letters(&heard), [text]);
+    }
 }

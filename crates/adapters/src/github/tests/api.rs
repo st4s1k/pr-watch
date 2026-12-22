@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use prw_core::process::Failed;
+use prw_core::reach::Reach;
 use prw_core::HostError;
 use reqwest::header::{HeaderMap, HeaderValue};
 use serde_json::json;
@@ -42,6 +43,71 @@ fn graphql_errors_fail_the_call() {
 
     let error = HostError::from_failed(result.expect_err("failed"));
     assert!(matches!(error, HostError::NoNode(_)), "{error:?}");
+}
+
+fn unfinished(request: &str) -> serde_json::Value {
+    let message = format!(
+        "Something went wrong while executing your query. This may be the result of a timeout, \
+         or it could be a GitHub bug. Please include `{request}` when reporting this issue."
+    );
+    json!({"errors": [{"message": message}]})
+}
+
+fn mutated(status: u16, body: &serde_json::Value) -> Failed {
+    let _s = testkit::Sandbox::answering(&json!([{
+        "call": "POST graphql", "status": status, "body": body
+    }]));
+    Api::new()
+        .expect("the client")
+        .mutate("github.com", "mutation { m { id } }", &json!({}), LIMIT)
+        .expect_err("not finished")
+}
+
+#[test]
+fn a_query_github_could_not_finish_reads_the_same_whatever_its_request_id() {
+    for request in ["AB12:34CD:1", "EF56:78AB:2"] {
+        let (_s, result) = asked(&json!([{
+            "call": "POST graphql", "body": unfinished(request)
+        }]));
+
+        let error = result.expect_err("not finished");
+        assert_eq!(error.to_string(), "GitHub could not finish the query");
+        assert_eq!(error.reach(), Reach::Turned);
+        assert!(!error.is_network());
+    }
+}
+
+#[test]
+fn a_query_github_could_not_finish_names_a_bad_status() {
+    for status in [400, 502] {
+        let (_s, result) = asked(&json!([{
+            "call": "POST graphql", "status": status, "body": unfinished("AB12:34CD:1")
+        }]));
+
+        let error = result.expect_err("not finished");
+        assert_eq!(
+            error.to_string(),
+            format!("GitHub could not finish the query (HTTP {status})")
+        );
+        assert_eq!(error.reach(), Reach::Turned);
+    }
+}
+
+#[test]
+fn a_change_github_could_not_finish_is_sorted_as_before_and_names_no_request_id() {
+    let error = mutated(200, &unfinished("AB12:34CD:1"));
+    assert_eq!(error.reach(), Reach::Answered);
+    assert_eq!(
+        error.to_string(),
+        "GraphQL: GitHub could not finish the query"
+    );
+
+    let error = mutated(502, &unfinished("AB12:34CD:1"));
+    assert_eq!(error.reach(), Reach::Turned);
+    assert_eq!(
+        error.to_string(),
+        "GitHub could not finish the query (HTTP 502)"
+    );
 }
 
 #[test]

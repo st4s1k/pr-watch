@@ -14,7 +14,15 @@ const KINDS: [(&str, &[&str]); 6] = [
     ("repo", &["404", "not found", "no access"]),
     (
         "down",
-        &["500", "502", "503", "504", "bad gateway", "unavailable"],
+        &[
+            "500",
+            "502",
+            "503",
+            "504",
+            "bad gateway",
+            "unavailable",
+            "could not finish the query",
+        ],
     ),
 ];
 

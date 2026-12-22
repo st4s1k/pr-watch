@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### While GitHub has trouble, the banner keeps the time it began
+
+- **Fixed** While GitHub has trouble, its error text often changes from check to check. The banner's "since" now stays at the first failure, and an outage of half an hour is reported in **Errors**. Before, each new text started the time again, so a long outage could go unreported and the "Can't reach" banner could stay hidden. When GitHub cannot finish a query, the banner is now the amber "GitHub down", not a red "Last check failed".
+
 ### The check's status shows three steps
 
 - **Changed** The status, and the panel it opens, now show three steps: Read GitHub, Act on each PR and Read Jira. The old Write the cards step is gone. Saving what the check read is part of Read GitHub, so its time counts there, and a save that fails shows there.

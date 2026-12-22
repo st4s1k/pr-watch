@@ -23,6 +23,12 @@ fn failing_kind_uses_stored_network_flag_across_failure_table() {
         ("http429", "Too Many Requests (HTTP 429)", false, "error"),
         ("http502", "Bad Gateway (HTTP 502)", false, "down"),
         (
+            "unfinished",
+            "GitHub could not finish the query",
+            false,
+            "down",
+        ),
+        (
             "rate_limit",
             "API rate limit exceeded (HTTP 403)",
             false,
@@ -124,4 +130,34 @@ fn failing_and_block_recognize_pause_kind_and_latest_until_stamp() {
         "errorKind": "rate",
     })];
     assert!(block(&no_stamp, &[None], None, 1_800_000_000)["until"].is_null());
+}
+
+#[test]
+fn an_outage_of_minutes_that_ends_on_a_network_text_shows_offline_since_its_start() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let now = 1_800_000_000;
+    let started = now - 5 * 60;
+    keep::Keep::on(&conn)
+        .put_read_failing(
+            "orders",
+            &ReadFailing {
+                since: started,
+                logged: started,
+                network: true,
+                why: "could not reach github.com".into(),
+            },
+        )
+        .unwrap();
+    let failing = Failing::of(&conn, "orders").unwrap();
+    let repos = [json!({
+        "name": "orders",
+        "host": "github.com",
+        "error": failing.why,
+        "errorKind": failing.kind,
+    })];
+
+    let got = block(&repos, &[Some(failing.since)], None, now);
+
+    assert_eq!(got["kind"], "offline");
+    assert_eq!(got["since"], prw_types::clock::stamp(started));
 }

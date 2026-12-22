@@ -13,12 +13,14 @@ use super::pause::{Pause, Resource};
 use crate::keychain::Keychain;
 use prw_core::process::{self, Failed};
 use prw_core::reach::Reach;
+use prw_core::HostError;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
 const PAGES: usize = 100;
 const UPLOADS: &str = "https://uploads.github.com";
 pub const CONNECT_LIMIT: Duration = Duration::from_secs(4);
+const UNFINISHED: &str = "GitHub could not finish the query";
 const RETRY_WAITS: [Duration; 3] = [
     Duration::from_secs(2),
     Duration::from_secs(4),
@@ -281,12 +283,20 @@ impl Api {
 
     fn post_graphql(&self, host: &str, token: Option<&str>, call: &Call) -> Result<String, Failed> {
         let (span, answer) = self.sent(host, token, call, true);
-        let answer = answer?;
+        let mut answer = answer?;
         let status = answer.status;
+        let good = Self::is_good_status(status);
         if let Some(messages) = Self::graphql_errors(&answer.body) {
-            if Self::is_good_status(status) {
+            let is_unfinished = messages.contains(UNFINISHED);
+            let is_limited = messages.to_lowercase().contains("rate limit");
+            if is_unfinished && call.retryable && !is_limited {
+                let why = if good { "graphql" } else { "http" };
+                Self::record_span(&span, Some(status), false, Some(why));
+                return Err(Self::unfinished(status));
+            }
+            if good {
                 Self::record_span(&span, Some(status), false, Some("graphql"));
-                if messages.to_lowercase().contains("rate limit") {
+                if is_limited {
                     let why = self
                         .pause
                         .record(
@@ -305,8 +315,10 @@ impl Api {
                 }
                 return Err(Failed::Said(format!("GraphQL: {messages}")));
             }
+            if is_unfinished {
+                answer.body = messages;
+            }
         }
-        let good = Self::is_good_status(status);
         Self::record_span(&span, Some(status), good, (!good).then_some("http"));
         Ok(answer.ok()?.body)
     }
@@ -317,9 +329,29 @@ impl Api {
             let messages: Vec<&str> = errors
                 .iter()
                 .filter_map(|one| one["message"].as_str())
+                .map(Self::without_request_id)
                 .collect();
             Some(messages.join(", "))
         })
+    }
+
+    fn unfinished(status: u16) -> Failed {
+        Failed::Reach {
+            reach: Reach::Turned,
+            why: if Self::is_good_status(status) {
+                UNFINISHED.into()
+            } else {
+                HostError::status_line(UNFINISHED, status)
+            },
+        }
+    }
+
+    fn without_request_id(message: &str) -> &str {
+        if message.contains("went wrong while executing your query") {
+            UNFINISHED
+        } else {
+            message
+        }
     }
 
     pub fn fetch(&self, host: &str, token: Option<&str>, call: &Call) -> Result<Answer, Failed> {

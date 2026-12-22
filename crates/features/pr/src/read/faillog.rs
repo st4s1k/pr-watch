@@ -34,33 +34,26 @@ impl<'a> Faillog<'a> {
         keep::Keep::on(conn)
             .note_put(keep::READ_TRIED, repo, &now.to_string())
             .or_log("read tried note");
-        let (since, said) = match self.kept(conn) {
-            Some(old) if old.why == why => {
-                if now - old.logged < REMIND {
-                    return None;
-                }
-                (old.since, true)
-            }
-            _ => (now, false),
+        let (since, logged, is_new_text) = match self.kept(conn) {
+            Some(old) => (old.since, old.logged, old.why != why),
+            None => (now, now, true),
         };
+        let still = now - logged >= REMIND;
         let failing = keep::ReadFailing {
             since,
-            logged: now,
+            logged: if still { now } else { logged },
             network,
             why: why.to_string(),
         };
         keep::Keep::on(conn)
             .put_read_failing(repo, &failing)
             .or_log("read fail note");
-        let line = if said {
-            format!(
-                "{repo} still failing since {} UTC: {why}",
-                Self::hour_minute(since)
-            )
-        } else {
-            why.to_string()
-        };
-        Some((line, said))
+        if still {
+            let start = Self::hour_minute(since);
+            let line = format!("{repo} still failing since {start} UTC: {why}");
+            return Some((line, true));
+        }
+        is_new_text.then(|| (why.to_string(), false))
     }
 
     pub fn slow(&self, conn: &mut Db, why: &str, now: i64) -> Option<(String, bool)> {

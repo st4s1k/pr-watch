@@ -30,3 +30,5 @@ conflict not pushed yet, or another job. The next check after that work moves it
 A PR in Fixing whose fix session lives counts as such work (2026-12-22). In any other state a fix session holds nothing
 back. A PR in Your call moves only by Rebase now, never by a check, until you answer it. Why: the check moved a PR out of
 Fixing under its session. git refused the rebase over the changed files, and the finished fix was refused at hand-in.
+A private review holds a PR back only while it is running or ending, not while it is queued or paused (2026-12-22). A
+press of Rebase now on the PR below passes such a PR over too.

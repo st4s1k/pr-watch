@@ -1689,7 +1689,7 @@ pub(crate) mod rebase_own_session {
     };
 
     use common::ghworld::{mine, open_prs};
-    use common::gitworld::{git, BRANCH};
+    use common::gitworld::{git, remote, BRANCH, STACK};
     use common::World;
     use serde_json::{json, Value};
     use std::path::{Path, PathBuf};
@@ -1698,13 +1698,20 @@ pub(crate) mod rebase_own_session {
         std::fs::read_to_string(w.s.state().join("logs").join("actions.log")).unwrap_or_default()
     }
 
-    fn fix_session_in(w: &World, folder: &Path) -> String {
+    fn fix_session_in(w: &World, pr: u32, folder: &Path) -> String {
         let at = folder.to_str().unwrap();
         let fix = w.start(
-            "fix167",
+            &format!("fix{pr}"),
             "fix",
             &[
-                "--repo", "orders", "--pr", "167", "--ticket", "ORD-5", "--folder", at,
+                "--repo",
+                "orders",
+                "--pr",
+                &pr.to_string(),
+                "--ticket",
+                "ORD-5",
+                "--folder",
+                at,
             ],
         );
         fix["id"].as_str().unwrap().to_string()
@@ -1733,7 +1740,7 @@ pub(crate) mod rebase_own_session {
         let (w, remote) = clashing_and_behind(OFF);
         let folder = stop_a_rebase(&w);
         git(&w.s, &folder, &["rm", "-q", "-f", "staged.txt"]);
-        let fix = fix_session_in(&w, &folder);
+        let fix = fix_session_in(&w, 167, &folder);
         assert_eq!(w.event("fix167", &fix, "idle", "").code, 0);
         w.s.config(ON);
 
@@ -1815,7 +1822,7 @@ pub(crate) mod rebase_own_session {
     fn a_file_the_fix_session_staged_outside_the_clash_keeps_the_stopped_rebase() {
         let (w, remote) = clashing_and_behind(OFF);
         let folder = stop_a_rebase(&w);
-        let fix = fix_session_in(&w, &folder);
+        let fix = fix_session_in(&w, 167, &folder);
         assert_eq!(w.event("fix167", &fix, "idle", "").code, 0);
         w.s.config(ON);
 
@@ -1839,6 +1846,79 @@ pub(crate) mod rebase_own_session {
             "{}",
             actions(&w)
         );
+    }
+
+    enum FixWork {
+        Clean,
+        Staged,
+        Unsaved,
+    }
+
+    fn follows_under_a_fix_session(work: &FixWork) -> bool {
+        let w = World::new(OFF);
+        let remote = remote(&w.s);
+        let above = remote.stacked(&w.s);
+        remote.main_moves(&w.s, "c.txt", "from main\n");
+        open_prs(
+            &w.s,
+            &[
+                mine(167, (&remote.head, BRANCH, "main"), "behind"),
+                mine(168, (&above, STACK, BRANCH), "clean"),
+            ],
+        );
+        check(&w.s);
+        check(&w.s);
+        assert_eq!(state(&w.s), "behind_main");
+        let run = w.s.prw(&["checkout", "orders", "168"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let folder = PathBuf::from(run.out.trim());
+        let fix = fix_session_in(&w, 168, &folder);
+        assert_eq!(w.event("fix168", &fix, "idle", "").code, 0);
+        let own = "the fix session's own\n";
+        match work {
+            FixWork::Clean => {}
+            FixWork::Staged => {
+                std::fs::write(folder.join("own.txt"), own).unwrap();
+                git(&w.s, &folder, &["add", "own.txt"]);
+            }
+            FixWork::Unsaved => std::fs::write(folder.join("d.txt"), own).unwrap(),
+        }
+        w.s.config(ON);
+
+        check(&w.s);
+
+        assert_ne!(remote.branch_head(&w.s), remote.head, "{}", actions(&w));
+        assert_ne!(w.state_of(&fix), "ended", "the fix session goes on");
+        match work {
+            FixWork::Clean => {}
+            FixWork::Staged => {
+                assert_eq!(
+                    std::fs::read_to_string(folder.join("own.txt")).unwrap(),
+                    own
+                );
+                let staged = git(&w.s, &folder, &["diff", "--cached", "--name-only"]);
+                assert_eq!(staged, "own.txt");
+            }
+            FixWork::Unsaved => {
+                assert_eq!(std::fs::read_to_string(folder.join("d.txt")).unwrap(), own);
+            }
+        }
+        remote.head_of(&w.s, STACK) != above
+    }
+
+    #[test]
+    fn a_pr_on_top_moves_under_a_live_fix_session_with_a_clean_folder() {
+        assert!(follows_under_a_fix_session(&FixWork::Clean));
+    }
+
+    #[test]
+    fn a_pr_on_top_stays_while_its_fix_session_has_a_staged_file() {
+        assert!(!follows_under_a_fix_session(&FixWork::Staged));
+    }
+
+    #[test]
+    fn a_pr_on_top_stays_while_its_fix_session_has_an_unsaved_file() {
+        assert!(!follows_under_a_fix_session(&FixWork::Unsaved));
     }
 
     #[test]
@@ -1881,7 +1961,7 @@ pub(crate) mod rebase_own_session {
         let (w, _) = clashing_and_behind(OFF);
         let folder = stop_a_rebase(&w);
         git(&w.s, &folder, &["rm", "-q", "-f", "staged.txt"]);
-        let fix = fix_session_in(&w, &folder);
+        let fix = fix_session_in(&w, 167, &folder);
         assert_eq!(w.event("fix167", &fix, "idle", "").code, 0);
 
         let freed = watch(&w, "unblock");
@@ -1946,7 +2026,7 @@ pub(crate) mod rebase_own_session {
         let (w, _) = clashing_and_behind(OFF);
         let folder = stop_a_rebase(&w);
         git(&w.s, &folder, &["rm", "-q", "-f", "staged.txt"]);
-        let fix = fix_session_in(&w, &folder);
+        let fix = fix_session_in(&w, 167, &folder);
         set_state(&w, "fixing");
 
         let freed = watch(&w, "unblock");
@@ -1972,7 +2052,7 @@ pub(crate) mod rebase_own_session {
         let folder = stop_a_rebase(&w);
         git(&w.s, &folder, &["rebase", "--abort"]);
         assert!(!rebasing(&w.s));
-        let fix = fix_session_in(&w, &folder);
+        let fix = fix_session_in(&w, 167, &folder);
         assert_eq!(w.event("fix167", &fix, "idle", "").code, 0);
         (w, folder, fix)
     }

@@ -171,7 +171,7 @@ When your session fixes items in your local worktree, the review inspects that l
 <details>
 <summary>Stacked PRs, squash-merged parents, and rebase skips</summary>
 
-- **Stacked PRs follow.** PR Watch rebases your PRs stacked on a PR in order after a rebase, fix, or conflict push, or at a later check. It leaves a stacked PR that your own Claude session holds to that session, and tells it that the base moved. It also leaves a stacked PR alone until its own work there ends, such as a session that fixes findings or solves a conflict. A stacked PR in **Your call** waits there for your answer. When a parent PR merges, PR Watch updates the stacked PR's base to main and moves only its own commits onto main.
+- **Stacked PRs follow.** PR Watch rebases your PRs stacked on a PR in order after a rebase, fix, or conflict push, or at a later check. It leaves a stacked PR that your own Claude session holds to that session, and tells it that the base moved. It also leaves a stacked PR alone until its own work there ends, such as a session that fixes findings or solves a conflict, or its private review. A stacked PR in **Your call** waits there for your answer. When a parent PR merges, PR Watch updates the stacked PR's base to main and moves only its own commits onto main.
 - **Leftover files or skips.** Rebase skips if your local checkout has unpushed commits or unsaved edits, or if someone else pushed commits. It also skips if **Auto-rebase check** fails or conflicts stop it, and **Keep** or **Set aside** clears leftover files.
 - **Clean handoff.** PR Watch drops any broken rebase in its own clone automatically and notifies your active session after a rebase push so it knows to pull.
 

@@ -4,7 +4,9 @@ use prw_core::session::Kind;
 use prw_core::HostError;
 use serde_json::json;
 
-use crate::world::{picture, Mocks, World, BRANCH, KEY, NOW, PARENT_BRANCH, UPSTREAM};
+use crate::world::{
+    picture, send_pass, Mocks, World, BRANCH, ENDING, KEY, NOW, PARENT_BRANCH, RUNNING, UPSTREAM,
+};
 
 use super::*;
 
@@ -176,6 +178,20 @@ fn the_question_before_a_rebase_leaves_out_a_pr_on_top_its_conflict_session_work
         follow,
         json!([{"key": "orders#169", "branch": "ORD-7-beside"}])
     );
+}
+
+#[test]
+fn the_question_before_a_rebase_leaves_out_a_pr_on_top_whose_private_review_runs() {
+    for (name, review) in [("ask-review-runs", RUNNING), ("ask-review-ending", ENDING)] {
+        let follow = asked_with_two_on_top(name, |world| {
+            send_pass(&mut world.conn, "orders#168", review, NOW);
+        });
+        assert_eq!(
+            follow,
+            json!([{"key": "orders#169", "branch": "ORD-7-beside"}]),
+            "{name}"
+        );
+    }
 }
 
 #[test]

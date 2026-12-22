@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR built on another of yours is not moved while its private review runs
+
+- **Fixed** When PR Watch rebases a PR of yours, a PR built on it now stays where it is while its own private review runs. The next check after the review moves it, also when the base moved more than once meanwhile. Before, the review read a commit that was replaced under it. The question before "Rebase now" no longer lists such a PR.
+
 ### A solved conflict is not thrown away and solved again when git fails to answer once
 
 - **Fixed** A solved conflict that waits for its push now stays when git, or PR Watch's own notes, give no answer for a moment. PR Watch says that it is not pushed yet, with the reason, and asks again at the next check. Before, one failed question made it start the rebase over, and a paid session solved the same conflict a second time.

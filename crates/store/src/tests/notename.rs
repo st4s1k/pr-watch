@@ -33,6 +33,7 @@ const ON_THE_PR: &[&str] = &[
     "holdtaken",
     "holdunreached",
     "last_fact",
+    "left-for-review",
     "merged-gone",
     "notstarted",
     "ownerbeat",

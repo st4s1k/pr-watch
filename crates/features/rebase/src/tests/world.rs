@@ -10,14 +10,17 @@ use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
+use prw_core::state::table_of;
 use prw_core::table::Who;
-use prw_pr::engine::{Ctx, PR};
+use prw_pr::engine::{Ctx, PASS, PR};
 use prw_pr::event::PrEvent;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
+use prw_store::door::Call;
 use prw_store::keep;
+use prw_store::pass::Pass;
 use prw_store::registry::Registry;
 use prw_store::store::{self, Db};
 use prw_types::prkey::PrKey;
@@ -50,6 +53,33 @@ pub(crate) fn letters(heard: &Mutex<Vec<String>>) -> Vec<String> {
         letter.trim_start().to_string()
     };
     heard.iter().map(between).collect()
+}
+
+pub(crate) const QUEUED: &[(&str, &str)] = &[("queue", "app")];
+pub(crate) const RUNNING: &[(&str, &str)] = &[("queue", "app"), ("start", "app")];
+pub(crate) const PAUSED: &[(&str, &str)] = &[("queue", "app"), ("start", "app"), ("pause", "app")];
+pub(crate) const ENDING: &[(&str, &str)] = &[
+    ("queue", "app"),
+    ("start", "app"),
+    ("end", "session:review"),
+];
+
+pub(crate) fn send_pass(conn: &mut Db, key: &str, events: &[(&str, &str)], at: i64) {
+    let mut reg = Registry::default();
+    reg.add(table_of::<Pass>());
+    for &(event, by) in events {
+        Call {
+            tbl: PASS,
+            key,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(conn, &reg, at)
+        .unwrap();
+    }
 }
 
 #[derive(Default)]
@@ -367,16 +397,24 @@ impl World {
     }
 
     pub fn damage_state(&self, key: &str) {
+        self.damage(PR, key);
+    }
+
+    pub fn damage_pass(&self, key: &str) {
+        self.damage(PASS, key);
+    }
+
+    fn damage(&self, tbl: &str, key: &str) {
         let damaged = self
             .conn
             .write(|tx| {
                 tx.exec(
                     "UPDATE states SET state = 'no_such_state' WHERE tbl = ?1 AND key = ?2",
-                    [PR, key],
+                    [tbl, key],
                 )
             })
             .unwrap();
-        assert_eq!(damaged, 1, "no state of {key} is kept");
+        assert_eq!(damaged, 1, "no {tbl} state of {key} is kept");
     }
 
     pub fn pictured(&mut self, key: &str) -> Picture {

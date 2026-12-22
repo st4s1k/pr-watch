@@ -5,7 +5,7 @@ use prw_core::session::Kind;
 use prw_core::state::{link, Link, State};
 use prw_core::states;
 use prw_core::table::{Limit, Minutes, Mover, Owner, StateDef, Then, Who};
-use prw_types::failure::Failure;
+use prw_types::failure::{refused, Failure};
 
 states!(Pass {
     Queued,
@@ -45,13 +45,28 @@ pub const PRIVATE: [(usize, &str); 3] = [
 
 impl Pass {
     pub fn kept(conn: &impl AsRx, key: &str) -> Result<Option<Pass>, Failure> {
-        Ok(door::Kept::read(conn, Pass::TABLE, key)?.and_then(|kept| Pass::parse(&kept.state)))
+        let Some(kept) = door::Kept::read(conn, Pass::TABLE, key)? else {
+            return Ok(None);
+        };
+        Pass::parse(&kept.state).map(Some).ok_or_else(|| {
+            refused(format!(
+                "its review is in {}, no state of a review",
+                kept.state
+            ))
+        })
     }
 
     pub fn is_coming(self) -> bool {
         match self {
             Pass::Queued | Pass::Running | Pass::Paused | Pass::Ending => true,
             Pass::Ended => false,
+        }
+    }
+
+    pub fn works_on_the_head(self) -> bool {
+        match self {
+            Pass::Running | Pass::Ending => true,
+            Pass::Queued | Pass::Paused | Pass::Ended => false,
         }
     }
 

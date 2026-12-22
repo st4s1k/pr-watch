@@ -13,7 +13,10 @@ use prw_store::prjob::{MockJobSpawning, PrWork};
 use crate::conflict::ConflictJob;
 use crate::result::Last;
 use crate::rules::rebase::START_KEPT;
-use crate::world::{letters, picture, Mocks, World, BRANCH, KEY, NOW, UPSTREAM};
+use crate::world::{
+    letters, picture, send_pass, Mocks, World, BRANCH, ENDING, KEY, NOW, PAUSED, QUEUED, RUNNING,
+    UPSTREAM,
+};
 
 use super::*;
 
@@ -1359,6 +1362,140 @@ fn a_follower_whose_holder_cannot_be_read_stays_and_the_next_one_moves() {
     assert_eq!(world.state(ABOVE), Pr::InReview);
     let line = format!("{ABOVE}: left alone: ORD-6's claim could not be read");
     assert!(lines.iter().any(|one| one.starts_with(&line)), "{lines:?}");
+}
+
+fn waits_for_its_review(lines: &[String]) -> usize {
+    let line = format!("{ABOVE}: left where it is while its private review runs");
+    lines.iter().filter(|one| **one == line).count()
+}
+
+fn reviewed(world: &mut World, events: &[(&str, &str)]) {
+    send_pass(&mut world.conn, ABOVE, events, NOW);
+}
+
+#[test]
+fn a_follower_stays_while_its_private_review_runs_and_moves_when_it_ends() {
+    for (name, review, ends) in [
+        ("follows-review-runs", RUNNING, ("done", "session:review")),
+        ("follows-review-ending", ENDING, ("done", "app")),
+    ] {
+        let mut world = World::new(name);
+        let mut stack = pushed_below(&mut world);
+        stack.holds.push(("0000111", "dddd444"));
+        let (mocks, stack) = moving(stack);
+        reviewed(&mut world, review);
+
+        let ((), lines) = prw_core::log::captured(|| {
+            checked(&mut world, &mocks);
+            checked(&mut world, &mocks);
+        });
+
+        assert_eq!(pushes_above(&stack), 0, "{name}");
+        assert_eq!(world.state(ABOVE), Pr::InReview, "{name}");
+        assert_eq!(waits_for_its_review(&lines), 1, "{name}: {lines:?}");
+
+        reviewed(&mut world, &[ends]);
+        checked(&mut world, &mocks);
+
+        moves_from_the_first_head(&stack);
+    }
+}
+
+#[test]
+fn a_follower_moves_when_its_private_review_ends_after_its_base_moved_twice() {
+    let mut world = World::new("follows-review-twice");
+    let mut stack = pushed_below(&mut world);
+    stack.holds.push(("0000111", "dddd444"));
+    let (mocks, stack) = moving(stack);
+    reviewed(&mut world, RUNNING);
+
+    let ((), lines) = prw_core::log::captured(|| {
+        checked(&mut world, &mocks);
+        base_moves_again(&mut world);
+        checked(&mut world, &mocks);
+        checked(&mut world, &mocks);
+    });
+    assert_eq!(pushes_above(&stack), 0);
+    assert_eq!(waits_for_its_review(&lines), 2, "{lines:?}");
+
+    reviewed(&mut world, &[("done", "session:review")]);
+    checked(&mut world, &mocks);
+
+    moves_from_the_first_head(&stack);
+}
+
+#[test]
+fn a_follower_under_review_stays_whoever_rebases_its_base() {
+    for (name, by) in [
+        ("follows-review-check", By::Check),
+        ("follows-review-job", By::Job),
+        ("follows-review-press", By::Press),
+    ] {
+        let mut world = World::new(name);
+        stacked(&mut world, &[ON_TOP]);
+        reviewed(&mut world, RUNNING);
+        let mut stack = stack_of(&world, &[ON_TOP]);
+        stack.holds.push(("0000111", "dddd444"));
+        let (mocks, stack) = moving(stack);
+        let state_dir = world.state_dir.clone();
+
+        let (ran, lines) = prw_core::log::captured(|| {
+            mocks
+                .rebases(&state_dir)
+                .run(&mut world.ctx(NOW), KEY, by)
+                .unwrap()
+        });
+
+        assert!(matches!(ran, Ran::Done(_, "rebased")), "{name}");
+        let pushed = stack.seen.lock().unwrap().pushed.clone();
+        assert_eq!(pushed, [format!("{BRANCH} 0000111")], "{name}");
+        assert_eq!(world.state(ABOVE), Pr::InReview, "{name}");
+        assert_eq!(waits_for_its_review(&lines), 1, "{name}: {lines:?}");
+    }
+}
+
+#[test]
+fn a_follower_whose_private_review_waits_moves() {
+    for (name, review) in [
+        ("follows-review-queued", QUEUED),
+        ("follows-review-paused", PAUSED),
+    ] {
+        let mut world = World::new(name);
+        let mut stack = pushed_below(&mut world);
+        stack.holds.push(("0000111", "dddd444"));
+        let (mocks, stack) = moving(stack);
+        reviewed(&mut world, review);
+
+        let ((), lines) = prw_core::log::captured(|| checked(&mut world, &mocks));
+
+        moves_from_the_first_head(&stack);
+        assert_eq!(waits_for_its_review(&lines), 0, "{name}: {lines:?}");
+    }
+}
+
+#[test]
+fn a_follower_whose_private_review_cannot_be_read_stays_and_the_next_one_moves() {
+    let mut world = World::new("follows-review-unread");
+    stacked(&mut world, &[ON_TOP]);
+    reviewed(&mut world, RUNNING);
+    world.damage_pass(ABOVE);
+    let mut stack = stack_of(&world, &[ON_TOP]);
+    stack.holds.push(("0000111", "dddd444"));
+    beside(&mut world, &mut stack);
+    let (mocks, stack) = moving(stack);
+
+    let (ran, lines) = prw_core::log::captured(|| rebased_by_check(&mut world, &mocks));
+
+    assert!(matches!(ran, Ran::Done(_, "rebased")));
+    let pushed = stack.seen.lock().unwrap().pushed.clone();
+    let moved = [
+        format!("{BRANCH} 0000111"),
+        format!("{BESIDE_BRANCH} ffff888"),
+    ];
+    assert_eq!(pushed, moved);
+    let unread = format!("{ABOVE}: its review is in no_such_state, no state of a review");
+    let said = lines.iter().filter(|one| **one == unread).count();
+    assert_eq!(said, 1, "{lines:?}");
 }
 
 #[test]

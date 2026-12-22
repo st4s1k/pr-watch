@@ -7,6 +7,8 @@ use prw_pr::request::PullRequest;
 use prw_push::fixsession::FixSession;
 use prw_push::rebasedfrom::RebasedFrom;
 use prw_sessions::owner::Looked;
+use prw_store::keep::Keep;
+use prw_store::pass::Pass;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 
@@ -17,9 +19,12 @@ use crate::rebase::{By, Rebase};
 use crate::rebases::Rebases;
 use crate::told::{Held, Holder, News, Telling};
 
+const LEFT_FOR_REVIEW: &str = "left-for-review";
+
 enum Hold<'a> {
     Yours(Box<Held<'a>>),
     AtWork,
+    UnderReview,
     Free,
 }
 
@@ -64,7 +69,15 @@ impl<'a> Followers<'a> {
         let at_work = lane.read(|ctx| ctx.reg.is_running(&other.key))?
             || lane.read(|ctx| Self::is_being_fixed(ctx, &other.key))??
             || conflict.goes_on(lane, other)?;
-        Ok(if at_work { Hold::AtWork } else { Hold::Free })
+        if at_work {
+            return Ok(Hold::AtWork);
+        }
+        let review = lane.read(|ctx| Pass::kept(ctx.conn, &other.key))??;
+        Ok(if review.is_some_and(Pass::works_on_the_head) {
+            Hold::UnderReview
+        } else {
+            Hold::Free
+        })
     }
 
     fn is_being_fixed(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
@@ -75,7 +88,7 @@ impl<'a> Followers<'a> {
         PullRequest::open_keys(ctx)
             .unwrap_or_default()
             .into_iter()
-            .filter_map(|key| ctx.picture(&key).ok())
+            .filter_map(|key| Picture::kept_on(ctx.conn, &ctx.pictures, &key))
             .filter(|other| other.mine && below.is_below(other))
             .collect()
     }
@@ -132,6 +145,7 @@ impl<'a> Followers<'a> {
                 return Self::leave_alone(lane, &held, &news);
             }
             Hold::AtWork => return Ok(()),
+            Hold::UnderReview => return Self::leave_for_review(lane, &other.key, &heads.new),
             Hold::Free => {}
         }
         if !lane.read(|ctx| Self::may_move(ctx, &other.key, by))?? {
@@ -150,6 +164,19 @@ impl<'a> Followers<'a> {
             held.log();
         }
         told.map(drop)
+    }
+
+    fn leave_for_review(lane: &impl CtxLane, key: &str, new: &str) -> Result<(), Failure> {
+        let (pr, head) = (key.to_string(), new.to_string());
+        let first = lane
+            .write(move |ctx| Keep::on(ctx.conn).note_claim(LEFT_FOR_REVIEW, &pr, &head))??
+            .is_some();
+        if first {
+            log::action(&format!(
+                "{key}: left where it is while its private review runs"
+            ));
+        }
+        Ok(())
     }
 
     fn may_move(ctx: &Ctx, key: &str, by: By) -> Result<bool, Failure> {

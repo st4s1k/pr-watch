@@ -5,7 +5,7 @@ use prw_pr::pr::Pr;
 use prw_store::door::{Kept, ParkedLine};
 use prw_types::clock;
 
-use crate::world::{picture, Mocks, World, BRANCH, KEY, NOW};
+use crate::world::{picture, send_pass, Mocks, World, BRANCH, KEY, NOW};
 
 use super::*;
 
@@ -54,31 +54,13 @@ fn reread_over_twenty_prs_takes_no_settings_stats() {
     assert_eq!(prw_core::configkept::ConfigKept::stats() - before, 0);
 }
 
-fn send_pass(conn: &mut prw_store::store::Db, events: &[(&str, &str)], at: i64) {
-    let mut reg = prw_store::registry::Registry::default();
-    reg.add(prw_core::state::table_of::<prw_store::pass::Pass>());
-    for &(event, by) in events {
-        prw_store::door::Call {
-            tbl: prw_pr::engine::PASS,
-            key: KEY,
-            event,
-            by,
-            version: None,
-            why: Some(event),
-            job_kind: None,
-        }
-        .send(conn, &reg, at)
-        .unwrap();
-    }
-}
-
 fn in_review_with_a_folder(name: &str, pass_events: &[(&str, &str)]) -> World {
     let mut world = World::new(name);
     world
         .reg
         .add(prw_core::state::table_of::<prw_store::pass::Pass>());
     world.pr(KEY, Pr::InReview, picture("old"));
-    send_pass(&mut world.conn, pass_events, NOW);
+    send_pass(&mut world.conn, KEY, pass_events, NOW);
     let pr_key: PrKey = KEY.parse().unwrap();
     std::fs::create_dir_all(world.state_dir.pr_worktree(&pr_key)).unwrap();
     world
@@ -132,7 +114,7 @@ fn reread_leaves_pr_in_review_when_resume_lands_mid_check() {
     let (pr_state, pass_state) = reread_while_press_lands(
         "reread-resume-race",
         &[("queue", "app"), ("start", "app"), ("stop", "you")],
-        |other| send_pass(other, &[("again", "app")], NOW + 15 * 60),
+        |other| send_pass(other, KEY, &[("again", "app")], NOW + 15 * 60),
     );
     assert_eq!(pr_state, Pr::InReview.id());
     assert_eq!(pass_state.as_deref(), Some("running"));
@@ -147,7 +129,7 @@ fn reread_leaves_pr_in_review_when_stop_lands_mid_check() {
             ("start", "app"),
             ("end", "session:review"),
         ],
-        |other| send_pass(other, &[("stop", "you")], NOW + 15 * 60),
+        |other| send_pass(other, KEY, &[("stop", "you")], NOW + 15 * 60),
     );
     assert_eq!(pr_state, Pr::InReview.id());
     assert_eq!(pass_state.as_deref(), Some("ended"));
@@ -156,7 +138,7 @@ fn reread_leaves_pr_in_review_when_stop_lands_mid_check() {
 #[test]
 fn reread_leaves_pr_in_review_when_review_now_lands_mid_check() {
     let (pr_state, pass_state) = reread_while_press_lands("reread-now-race", &[], |other| {
-        send_pass(other, &[("queue", "app")], NOW + 15 * 60);
+        send_pass(other, KEY, &[("queue", "app")], NOW + 15 * 60);
     });
     assert_eq!(pr_state, Pr::InReview.id());
     assert_eq!(pass_state.as_deref(), Some("queued"));

@@ -54,31 +54,21 @@ impl<'a> ConfigFile<'a> {
         let bytes = self.bytes();
         let stamp = Self::stamp_of(bytes.as_ref().ok().and_then(|found| found.as_deref()));
         let raw = match bytes {
-            Ok(Some(bytes)) => Self::parsed(bytes).map(Some),
-            Ok(None) => Ok(None),
-            Err(why) => Err(Error::Unreadable(why)),
+            Ok(bytes) => Self::parsed(bytes),
+            Err(why) => Err(ConfigReadError::Io(why).into()),
         };
         (stamp, raw)
     }
 
-    fn parsed(bytes: Vec<u8>) -> Result<Value, Error> {
-        let text = String::from_utf8(bytes).map_err(|why| {
-            Error::Unreadable(std::io::Error::new(std::io::ErrorKind::InvalidData, why))
-        })?;
-        match serde_json::from_str::<Value>(&text) {
-            Ok(raw) if raw.is_object() => Ok(raw),
-            Ok(_) => Err(Error::NotObject),
-            Err(why) => Err(Error::NoParse(why)),
-        }
+    fn parsed(bytes: Option<Vec<u8>>) -> Result<Option<Value>, Error> {
+        Ok(bytes.map(|bytes| ConfigKept::parsed(&bytes)).transpose()?)
     }
 
     pub fn read_raw(&self) -> Result<Option<Value>, Error> {
         match ConfigKept::read(self.state_dir) {
-            Ok(raw) if raw.is_object() => Ok(Some((*raw).clone())),
-            Ok(_) => Err(Error::NotObject),
+            Ok(raw) => Ok(Some((*raw).clone())),
             Err(ConfigReadError::Io(why)) if why.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(ConfigReadError::Io(why)) => Err(Error::Unreadable(why)),
-            Err(ConfigReadError::Parse(why)) => Err(Error::NoParse(why)),
+            Err(why) => Err(why.into()),
         }
     }
 
@@ -188,11 +178,7 @@ impl<'a> ConfigFile<'a> {
     }
 
     fn read_direct(&self) -> Result<Option<Value>, Error> {
-        match self.bytes() {
-            Ok(Some(bytes)) => Self::parsed(bytes).map(Some),
-            Ok(None) => Ok(None),
-            Err(why) => Err(Error::Unreadable(why)),
-        }
+        Self::parsed(self.bytes().map_err(ConfigReadError::Io)?)
     }
 
     fn lock(&self) -> Result<ConfigLock, Error> {

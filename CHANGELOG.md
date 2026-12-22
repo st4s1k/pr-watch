@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### You are told at any hour when GitHub refuses your sign-in or config.json does not read
+
+- **Fixed** Three problems that stop PR Watch's work now notify you at any hour, also with **Notifications** off and in Manual. GitHub refuses your sign-in, GitHub is signed in as someone else, or `config.json` does not read. The menu-bar icon shows its red dot for them. Before, you got no notification with the switch off or outside your hours, and none at all about `config.json`. When one sign-in stops several repos, you get one notification.
+
 ### A PR whose review takes more than 10 minutes stays In review
 
 - **Fixed** A PR now stays In review for as long as its review is queued, running or paused. Before, a review that took longer than 10 minutes moved its PR to Your call while it still ran. The PR stayed there after the review ended, though nobody had anything to decide.

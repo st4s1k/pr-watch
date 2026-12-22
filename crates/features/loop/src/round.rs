@@ -1,7 +1,8 @@
 use prw_core::config::Settings;
+use prw_core::errorreport::ErrorSeverity;
 use prw_core::notifier::Notifier;
 use prw_core::started::Started;
-use prw_core::{log, process};
+use prw_core::{log, process, reach};
 use prw_errors::Report;
 use prw_pr::check::{Check, Progress, Report as Checked};
 use prw_types::clocks::Clock;
@@ -40,6 +41,16 @@ impl Outcome {
         error.send(state_dir);
     }
 
+    fn still_failing(state_dir: &StateDir, repo: &str, line: &str) {
+        if !reach::refuses_sign_in(line) {
+            return Self::reported(state_dir, Some(repo), line);
+        }
+        let mut error = Report::new("watcher", ErrorSeverity::Critical.word(), line);
+        error.repo = Some(repo.into());
+        error.fix_hint = Some("Sign in to GitHub again in Settings › GitHub.".into());
+        error.send(state_dir);
+    }
+
     pub fn stuck(state_dir: &StateDir, step: Option<String>, why: &str) {
         let mut error = Report::new("watcher", "error", why);
         error.detail = step;
@@ -70,7 +81,7 @@ impl Outcome {
             Self::reported(state_dir, Some(repo), why);
         }
         for (repo, line) in &report.stuck {
-            Self::reported(state_dir, Some(repo), line);
+            Self::still_failing(state_dir, repo, line);
         }
         for repo in &report.worked {
             prw_errors::Record::recovered_repo(state_dir, "watcher", repo);

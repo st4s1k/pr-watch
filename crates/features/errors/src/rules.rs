@@ -45,6 +45,17 @@ pub fn cause(message: &str) -> String {
     Message(said).key("", None)
 }
 
+pub fn cause_in(repo: Option<&str>, message: &str) -> String {
+    cause(
+        repo.and_then(|repo| message.strip_prefix(repo))
+            .unwrap_or(message),
+    )
+}
+
+pub fn becomes_critical(before: &str, now: &str) -> bool {
+    now == "critical" && before != "critical"
+}
+
 pub fn notice_text(
     notice: &str,
     severity: &str,

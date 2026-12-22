@@ -1087,3 +1087,52 @@ fn all_servers_gone_pauses_even_when_repo_text_says_took_over_8_s() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+struct TwoStuck;
+
+impl Check for TwoStuck {
+    fn check(&self, progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+        let mut report = ThreeSteps.check(progress)?;
+        report.stuck = [
+            ("orders", "Bad credentials (HTTP 401)"),
+            ("web", "GitHub took over 8 s"),
+        ]
+        .map(|(repo, why)| {
+            (
+                repo.to_string(),
+                format!("{repo} still failing since 14:02 UTC: {why}"),
+            )
+        })
+        .to_vec();
+        Ok(report)
+    }
+
+    fn offline(&self) {}
+}
+
+#[test]
+fn a_repo_whose_sign_in_is_refused_is_critical_and_a_slow_one_an_error() {
+    let state_dir = StateDir::new(fresh_dir("prw-round-refused"));
+    Outcome::run(
+        &state_dir,
+        &TwoStuck,
+        &FixedClock(1_800_000_000),
+        &untold(),
+        &unprobed(&quiet()),
+        &Scripted::gauge(&[], None),
+    );
+    let conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let records = prw_errors::Record::list(&conn, false).unwrap();
+    let of = |repo: &str| {
+        records
+            .iter()
+            .find(|record| record.repo.as_deref() == Some(repo))
+            .unwrap()
+    };
+    assert_eq!(records.len(), 2);
+    assert_eq!(of("orders").severity, "critical");
+    let fix = of("orders").fix_hint.as_deref().unwrap();
+    assert!(fix.contains("Settings › GitHub"), "{fix}");
+    assert_eq!(of("web").severity, "error");
+    let _ = std::fs::remove_dir_all(&state_dir);
+}

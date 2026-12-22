@@ -56,6 +56,28 @@ fn one_failure_met_by_two_repos_is_one_cause() {
 }
 
 #[test]
+fn lines_that_differ_only_in_their_repo_are_one_cause() {
+    let of = |repo: &str, rest: &str| cause_in(Some(repo), &format!("{repo}{rest}"));
+    let other = ": GitHub is signed in as x, not as y: nothing is written there";
+    assert_eq!(of("orders", other), of("web", other));
+    let since = |at: &str, why: &str| format!(" still failing since {at} UTC: {why}");
+    let refused = "Bad credentials (HTTP 401)";
+    assert_eq!(
+        of("orders", &since("14:02", refused)),
+        of("web", &since("14:03", refused))
+    );
+    assert_ne!(
+        of("orders", &since("14:02", refused)),
+        of("web", &since("14:02", "Bad gateway (HTTP 502)"))
+    );
+    assert_ne!(
+        cause_in(None, "GitHub: HTTP 401"),
+        cause_in(None, "Jira: HTTP 401"),
+        "only the record's own repo is cut"
+    );
+}
+
+#[test]
 fn a_fix_that_has_not_stayed_is_the_same_stretch() {
     let mut one = facts(Some("failing"), Some(0), false);
     one.recovered_at = Some(100);

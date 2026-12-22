@@ -3,11 +3,12 @@ use prw_core::config::Settings;
 use prw_core::log::OrLog;
 use prw_core::notify::Notice;
 use prw_store::power::Power;
-use prw_store::store::{self, params, AsRx, Db, Row, SqlResult, Tx};
+use prw_store::store::{self, params, AsRx, Db, Params, Row, SqlResult, Tx};
 use prw_types::clock;
 use prw_types::loads::{Load, Loads};
 use prw_types::statedir::StateDir;
 use serde_json::Value;
+use std::collections::HashSet;
 use std::fmt::Write as _;
 
 use crate::report::NOTIFIER;
@@ -95,6 +96,14 @@ impl Record {
         )
     }
 
+    pub(crate) fn judged(&mut self, severity: &str) {
+        if rules::becomes_critical(&self.severity, severity) && !self.acknowledged() {
+            self.notice = None;
+            self.notice_at = None;
+        }
+        self.severity = severity.into();
+    }
+
     pub(crate) fn facts(&self) -> Facts<'_> {
         Facts {
             severity: &self.severity,
@@ -118,24 +127,20 @@ impl Record {
     }
 
     fn recovered_where(state_dir: &StateDir, source: &str, mode: i64, repo: &str) {
-        Self::close(state_dir, |tx| {
-            tx.exec(
-                "UPDATE errors SET recovered_at = ?1 WHERE source = ?2 AND recovered_at IS NULL \
-                AND (?3 = 0 OR (?3 = 1 AND repo = ?4) OR (?3 = 2 AND repo IS NULL))",
-                params![clock::now(), source, mode, repo],
-            )
-        });
+        Self::close(
+            state_dir,
+            "source = ?2 AND (?3 = 0 OR (?3 = 1 AND repo = ?4) OR (?3 = 2 AND repo IS NULL))",
+            params![clock::now(), source, mode, repo],
+        );
     }
 
     pub fn superseded(state_dir: &StateDir, source: &str, message: Option<&str>) {
         let kept = message.map(|message| Message(message).key(source, None));
-        Self::close(state_dir, |tx| {
-            tx.exec(
-                "UPDATE errors SET recovered_at = ?1 WHERE (source = ?2 OR instr(source, ?2 || ':') = 1) \
-                 AND key IS NOT ?3 AND recovered_at IS NULL",
-                params![clock::now(), source, kept],
-            )
-        });
+        Self::close(
+            state_dir,
+            "(source = ?2 OR instr(source, ?2 || ':') = 1) AND key IS NOT ?3",
+            params![clock::now(), source, kept],
+        );
     }
 
     pub fn infos_superseded(
@@ -144,24 +149,38 @@ impl Record {
         kept_key: &str,
         message_globs: &[&str],
     ) {
-        Self::close(state_dir, |tx| {
-            let mut closed = 0;
-            for glob in message_globs {
-                closed += tx.exec(
-                    "UPDATE errors SET recovered_at = ?1 WHERE source = ?2 AND severity = 'info' AND key != ?3 \
-                     AND message GLOB ?4 AND recovered_at IS NULL AND acknowledged_at IS NULL",
-                    params![clock::now(), source, kept_key, glob],
-                )?;
-            }
-            Ok(closed)
-        });
+        for glob in message_globs {
+            Self::close(
+                state_dir,
+                "source = ?2 AND severity = 'info' AND key != ?3 AND message GLOB ?4 \
+                 AND acknowledged_at IS NULL",
+                params![clock::now(), source, kept_key, glob],
+            );
+        }
     }
 
-    fn close(state_dir: &StateDir, rows: impl FnOnce(&Tx<'_>) -> SqlResult<usize>) {
+    fn close(state_dir: &StateDir, which: &str, now_first: impl Params + Copy) {
         let Ok(conn) = store::open(&state_dir.db()) else {
             return;
         };
-        conn.write(rows).or_log("recover errors");
+        let open = format!("recovered_at IS NULL AND {which}");
+        let none_open = conn
+            .rx()
+            .query_opt(
+                &format!("SELECT ?1 FROM errors WHERE {open} LIMIT 1"),
+                now_first,
+                |_| Ok(()),
+            )
+            .is_ok_and(|found| found.is_none());
+        if !none_open {
+            conn.write(|tx| {
+                tx.exec(
+                    &format!("UPDATE errors SET recovered_at = ?1 WHERE {open}"),
+                    now_first,
+                )
+            })
+            .or_log("recover errors");
+        }
     }
 
     pub fn announce_recovered(state_dir: &StateDir) {
@@ -189,8 +208,11 @@ impl Record {
             return;
         };
         if !Power::of(state_dir).is_off() {
+            let mut causes = HashSet::new();
             for record in &told {
-                record.announce(state_dir);
+                if causes.insert((record.severity.as_str(), record.cause())) {
+                    record.announce(state_dir);
+                }
             }
         }
     }
@@ -276,15 +298,19 @@ impl Record {
             },
         );
     }
+    fn cause(&self) -> String {
+        rules::cause_in(self.repo.as_deref(), &self.message)
+    }
+
     pub(crate) fn shared_notice(&self, conn: &impl AsRx) -> bool {
         let record = self;
         let Some(at) = record.notice_at else {
             return false;
         };
-        let cause = rules::cause(&record.message);
+        let cause = record.cause();
         conn.as_rx()
             .query_map(
-                "SELECT message FROM errors WHERE id != ?1 AND severity = ?2 AND notice = ?3 \
+                "SELECT repo, message FROM errors WHERE id != ?1 AND severity = ?2 AND notice = ?3 \
                  AND notice_at BETWEEN ?4 AND ?5",
                 params![
                     record.id,
@@ -293,12 +319,14 @@ impl Record {
                     at - rules::SAME_CAUSE,
                     at + rules::SAME_CAUSE
                 ],
-                |row| row.get::<_, String>(0),
+                |row| {
+                    Ok(rules::cause_in(
+                        row.get::<_, Option<String>>(0)?.as_deref(),
+                        &row.get::<_, String>(1)?,
+                    ))
+                },
             )
-            .is_ok_and(|rows| {
-                rows.into_iter()
-                    .any(|message| rules::cause(&message) == cause)
-            })
+            .is_ok_and(|causes| causes.contains(&cause))
     }
     pub fn text(&self) -> String {
         let record = self;

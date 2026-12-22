@@ -1,5 +1,6 @@
 mod changes;
 mod chip;
+mod configwatch;
 mod events;
 mod gauge;
 mod loginends;

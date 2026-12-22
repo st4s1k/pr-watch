@@ -23,6 +23,7 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use crate::chip::Facts;
+use crate::configwatch::ConfigWatch;
 use crate::gauge::Gauge;
 use crate::logins::{LiveLogins, Logins};
 use crate::pause::Pause;
@@ -162,6 +163,7 @@ impl Watcher {
     }
 
     pub async fn run(self: Arc<Self>, stop: CancellationToken) {
+        let mut config = ConfigWatch::default();
         loop {
             if stop.is_cancelled() {
                 return;
@@ -176,6 +178,7 @@ impl Watcher {
                 continue;
             }
             self.power_again();
+            config.look(&self.state_dir);
             self.switched_on();
             if self.due() {
                 self.check().await;

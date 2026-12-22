@@ -9,10 +9,14 @@ use serde_json::Value;
 
 const SETTLE: Duration = Duration::from_secs(2);
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum ConfigReadError {
-    Io(io::Error),
-    Parse(serde_json::Error),
+    #[error("config.json cannot be read: {0}")]
+    Io(#[source] io::Error),
+    #[error("config.json is not a JSON object")]
+    NotObject,
+    #[error("config.json does not parse: line {}: {}", .0.line(), .0)]
+    Parse(#[source] serde_json::Error),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,12 +88,20 @@ impl ConfigKept {
             return Ok(value);
         }
         Loads::note(Load::Config);
-        let text = fs::read_to_string(&file).map_err(ConfigReadError::Io)?;
-        let value = Arc::new(serde_json::from_str::<Value>(&text).map_err(ConfigReadError::Parse)?);
+        let bytes = fs::read(&file).map_err(ConfigReadError::Io)?;
+        let value = Arc::new(Self::parsed(&bytes)?);
         if Self::settled(marks.modified, now) {
             Self::store(state, marks, Arc::clone(&value));
         }
         Ok(value)
+    }
+
+    pub fn parsed(bytes: &[u8]) -> Result<Value, ConfigReadError> {
+        match serde_json::from_slice::<Value>(bytes) {
+            Ok(value) if value.is_object() => Ok(value),
+            Ok(_) => Err(ConfigReadError::NotObject),
+            Err(why) => Err(ConfigReadError::Parse(why)),
+        }
     }
 
     pub(crate) fn settled(modified: SystemTime, now: SystemTime) -> bool {

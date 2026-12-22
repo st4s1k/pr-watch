@@ -1,14 +1,17 @@
 use std::io;
 use std::path::PathBuf;
 
-use super::Error;
+use super::{ConfigReadError, Error};
 
 #[test]
 fn the_settings_errors_keep_their_words() {
     let parse = serde_json::from_str::<serde_json::Value>("{\n oops").unwrap_err();
     let line = parse.line();
     let words = format!("config.json does not parse: line {line}: {parse}");
-    assert_eq!(Error::NoParse(parse).to_string(), words);
+    assert_eq!(
+        Error::from(ConfigReadError::Parse(parse)).to_string(),
+        words
+    );
     assert_eq!(
         Error::NoConfig.to_string(),
         "no config.json yet: run the setup first"

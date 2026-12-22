@@ -46,6 +46,8 @@ const OFFLINE: [&str; 11] = [
     "tls handshake",
 ];
 
+const SIGN_IN_REFUSED: &str = "http 401";
+
 const TURNED: [&str; 11] = [
     "rate limit",
     "asks for a pause",
@@ -56,7 +58,7 @@ const TURNED: [&str; 11] = [
     "service unavailable",
     "could not read username",
     "authentication failed",
-    "http 401",
+    SIGN_IN_REFUSED,
     "cannot run",
 ];
 
@@ -74,6 +76,10 @@ pub fn reach(why: &str) -> Reach {
     } else {
         Reach::Answered
     }
+}
+
+pub fn refuses_sign_in(why: &str) -> bool {
+    why.to_lowercase().contains(SIGN_IN_REFUSED)
 }
 
 pub fn says_network(why: &str) -> bool {

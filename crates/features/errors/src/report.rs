@@ -144,7 +144,7 @@ impl Report {
         (!kept.is_empty()).then_some(kept)
     }
 
-    fn still_failing_minutes(state_dir: &StateDir) -> i64 {
+    pub fn still_failing_minutes(state_dir: &StateDir) -> i64 {
         Settings::of(state_dir).setting("errors")["still_failing_minutes"]
             .as_i64()
             .map_or(STILL_FAILING_MINUTES, |minutes| minutes.max(0))
@@ -238,7 +238,7 @@ impl Report {
                     record.came_back_at = Some(now);
                 }
             }
-            record.severity = severity.into();
+            record.judged(severity);
             record.message = message;
             record.detail = detail;
             record.fix_hint = given
@@ -296,4 +296,4 @@ impl ErrorReporter for ErrorLog {
 
 #[cfg(test)]
 #[path = "tests/report.rs"]
-mod tests;
+pub(crate) mod tests;

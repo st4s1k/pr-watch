@@ -48,6 +48,7 @@ An Error or a Critical one is also a macOS notification:
 - Once it has worked again for 10 minutes: **web watch works again**, or **Fixed: …**.
 - A warning or an info shows only here.
 - A critical error always notifies, also with **Notifications** off and in Manual. **Shut down** stops them all.
+- Critical: GitHub refuses your sign-in, GitHub is signed in as someone else, `config.json` does not read, or a review's lock stays on.
 - Errors with one cause at once (a refused token fails every repo) are one notification.
 
 ## Health

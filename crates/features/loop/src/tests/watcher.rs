@@ -1595,3 +1595,77 @@ async fn a_switch_turned_off_starts_no_check() {
         assert!(!due, "{name}");
     }
 }
+
+type Turn5s = Box<dyn FnOnce() + Send>;
+
+struct Turning {
+    at: i64,
+    turns: Mutex<std::collections::VecDeque<Turn5s>>,
+}
+
+impl Clock for Turning {
+    fn now(&self) -> i64 {
+        self.at
+    }
+
+    fn begin(&self) -> Instant {
+        clock::begin()
+    }
+
+    fn elapsed(&self, _since: Instant) -> f64 {
+        0.0
+    }
+
+    fn sleep(&self, _secs: f64) -> Sleeping {
+        if let Some(turn) = self.turns.lock().unwrap().pop_front() {
+            turn();
+        }
+        Box::pin(tokio::task::yield_now())
+    }
+}
+
+#[tokio::test]
+async fn in_manual_a_config_with_a_typo_is_one_critical_record_until_it_reads_again() {
+    let dir = manual_at_night("config-typo", 0, 0);
+    let state_dir = StateDir::new(&dir);
+    let good = std::fs::read_to_string(state_dir.config()).unwrap();
+    assert_eq!(Settings::of(&state_dir).check_interval(), 0);
+    std::fs::write(state_dir.config(), "{\n oops").unwrap();
+
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let (stop, look) = (CancellationToken::new(), Arc::clone(&seen));
+    let (ended, looked_at) = (stop.clone(), dir.clone());
+    let clock = Turning {
+        at: clock::parse(OUTSIDE).unwrap(),
+        turns: Mutex::new(
+            [
+                Box::new(|| {}) as Turn5s,
+                Box::new(move || {
+                    look.lock().unwrap().extend(records(&looked_at));
+                    std::fs::write(StateDir::new(&looked_at).config(), good).unwrap();
+                }),
+                Box::new(move || ended.cancel()),
+            ]
+            .into(),
+        ),
+    };
+    let watcher = watcher(&dir, Arc::new(NoCheck), Arc::new(clock));
+    watcher.mark().daily = clock::day(clock::parse(OUTSIDE).unwrap());
+    within(Arc::clone(&watcher).run(stop)).await;
+
+    let seen = seen.lock().unwrap();
+    assert_eq!(watcher.mark().begun, 0, "Manual: no check ran");
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].source, "config");
+    assert_eq!(seen[0].severity, "critical");
+    assert_eq!(seen[0].count, 1, "two looks at one typo are one report");
+    assert!(
+        seen[0]
+            .message
+            .starts_with("config.json does not parse: line 2: "),
+        "{}",
+        seen[0].message
+    );
+    assert!(records(&dir).is_empty(), "it reads again");
+    let _ = std::fs::remove_dir_all(&dir);
+}

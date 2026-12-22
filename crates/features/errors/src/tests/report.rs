@@ -1,9 +1,9 @@
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use super::*;
 use prw_core::errorreport::ErrorSeverity;
-use prw_core::notify::Notice;
+use prw_core::notifier::KeptNotices;
 use prw_types::fresh_dir;
 
 const NOON: i64 = 1_800_000_000;
@@ -39,16 +39,9 @@ fn an_error_with_no_recovery_began_when_it_was_first_seen() {
     assert_eq!(seen(&mut conn, NOON + DAY).began(), NOON);
 }
 
-fn kept_notices() -> Arc<Mutex<Vec<(String, Notice)>>> {
-    let notices = Arc::new(Mutex::new(Vec::new()));
-    let kept = Arc::clone(&notices);
-    let mut notifier = prw_core::notifier::MockNotifier::new();
-    notifier.expect_send().returning(move |title, notice| {
-        kept.lock()
-            .unwrap()
-            .push((title.to_string(), notice.clone()));
-    });
-    Report::notices_through(Arc::new(notifier));
+pub(crate) fn kept_notices() -> KeptNotices {
+    let notices = KeptNotices::default();
+    Report::notices_through(Arc::new(notices.clone()));
     notices
 }
 
@@ -60,7 +53,7 @@ fn a_report_sends_its_notice_through_the_set_notifier() {
     let (record, _) = Report::new("usage", "critical", "A read failed")
         .send(&state_dir)
         .unwrap();
-    let told = notices.lock().unwrap();
+    let told = notices.all();
     assert_eq!(told.len(), 1);
     assert_eq!(told[0].0, "PR Watch");
     assert_eq!(told[0].1.message, record.notice_words().0);
@@ -79,13 +72,76 @@ fn an_error_is_announced_once_and_again_when_it_comes_back() {
     };
     sent_at("2026-11-02T10:00:00Z");
     let record = sent_at("2026-11-02T10:01:00Z");
-    assert_eq!(notices.lock().unwrap().len(), 1, "announced once");
+    assert_eq!(notices.all().len(), 1, "announced once");
 
     let mut conn = store::open(&state_dir.db()).unwrap();
     Record::acknowledge(&mut conn, Some(&[record.id]), clock::now()).unwrap();
     assert!(sent_at("2026-11-02T11:30:00Z").back);
-    assert_eq!(notices.lock().unwrap().len(), 2, "announced as it is back");
+    assert_eq!(notices.all().len(), 2, "announced as it is back");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn with_notifications_off(name: &str) -> StateDir {
+    let state_dir = StateDir::new(fresh_dir(name));
+    std::fs::write(state_dir.config(), r#"{"notifications": {"on": false}}"#).unwrap();
+    state_dir
+}
+
+#[test]
+fn an_open_error_that_becomes_critical_is_announced_at_once() {
+    let state_dir = with_notifications_off("prw-report-rises");
+    let notices = kept_notices();
+    let send = |severity: &str| {
+        Report::new("login", severity, "Signed in as someone else")
+            .send(&state_dir)
+            .unwrap()
+            .0
+    };
+    send("error");
+    assert_eq!(notices.all().len(), 0, "the switch is off");
+    send("critical");
+    assert_eq!(notices.all().len(), 1);
+    send("critical");
+    assert_eq!(notices.all().len(), 1, "told once");
+    let _ = std::fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn an_acknowledged_error_that_becomes_critical_stays_silent() {
+    let state_dir = with_notifications_off("prw-report-rises-acknowledged");
+    let notices = kept_notices();
+    let send = |severity: &str| {
+        Report::new("login", severity, "Signed in as someone else")
+            .send(&state_dir)
+            .unwrap()
+            .0
+    };
+    let record = send("error");
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    Record::acknowledge(&mut conn, Some(&[record.id]), clock::now()).unwrap();
+    assert!(send("critical").acknowledged());
+    assert_eq!(notices.all().len(), 0);
+    let _ = std::fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn one_refused_token_of_two_repos_is_one_notice_and_one_when_it_works_again() {
+    let state_dir = with_notifications_off("prw-report-one-token");
+    let notices = kept_notices();
+    clock::fix("2026-11-02T22:00:00Z");
+    for repo in ["orders", "web"] {
+        let line = format!("{repo} still failing since 21:30 UTC: Bad credentials (HTTP 401)");
+        let mut report = Report::new("watcher", "critical", &line);
+        report.repo = Some(repo.into());
+        report.send(&state_dir).unwrap();
+    }
+    assert_eq!(notices.all().len(), 1);
+
+    Record::recovered(&state_dir, "watcher");
+    clock::fix("2026-11-02T22:10:00Z");
+    Record::announce_recovered(&state_dir);
+    assert_eq!(notices.all().len(), 2);
+    let _ = std::fs::remove_dir_all(&state_dir);
 }
 
 #[test]

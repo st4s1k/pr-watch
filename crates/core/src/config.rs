@@ -101,7 +101,7 @@ impl Settings {
 
     fn read(state: &StateDir) -> Arc<serde_json::Value> {
         match ConfigKept::read(state) {
-            Ok(good) if good.is_object() => {
+            Ok(good) => {
                 Self::remember(state, Some(&good));
                 good
             }
@@ -109,7 +109,7 @@ impl Settings {
                 Self::remember(state, None);
                 Arc::default()
             }
-            Ok(_) | Err(_) => Self::last_good(state)
+            Err(_) => Self::last_good(state)
                 .or_else(|| Self::from_backup(state))
                 .unwrap_or_default(),
         }

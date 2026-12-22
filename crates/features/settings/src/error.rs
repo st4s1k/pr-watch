@@ -1,14 +1,12 @@
 use std::io;
 use std::path::PathBuf;
 
+use prw_core::configkept::ConfigReadError;
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("config.json cannot be read: {0}")]
-    Unreadable(#[source] io::Error),
-    #[error("config.json is not a JSON object")]
-    NotObject,
-    #[error("config.json does not parse: line {}: {}", .0.line(), .0)]
-    NoParse(#[source] serde_json::Error),
+    #[error(transparent)]
+    Config(#[from] ConfigReadError),
     #[error("no config.json yet: run the setup first")]
     NoConfig,
     #[error("no config at {}", .0.display())]
@@ -43,7 +41,7 @@ pub enum Error {
 impl Error {
     pub(crate) fn refusal(&self) -> String {
         match self {
-            Self::Unreadable(_) | Self::NotObject | Self::NoParse(_) => {
+            Self::Config(_) => {
                 format!("{self}: Undo last save, or fix it by hand first")
             }
             Self::NoConfig

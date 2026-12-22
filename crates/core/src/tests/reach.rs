@@ -1,4 +1,4 @@
-use super::{reach, says_network, Reach};
+use super::{reach, refuses_sign_in, says_network, Reach};
 use crate::process::{Failed, STOPPED};
 
 #[test]
@@ -78,4 +78,24 @@ fn a_jira_request_with_no_answer_may_have_landed() {
     let why = "no answer from https://x.atlassian.net: error sending request for url (https://x.atlassian.net/rest/api/3/myself)";
     assert_eq!(reach(why), Reach::Lost);
     assert!(says_network(why));
+}
+
+#[test]
+fn only_a_401_refuses_the_sign_in() {
+    for words in [
+        "Bad credentials (HTTP 401)",
+        "orders still failing since 14:02 UTC: Bad credentials (HTTP 401)",
+        "HTTP 401: Bad credentials",
+    ] {
+        assert!(refuses_sign_in(words), "{words}");
+    }
+    for words in [
+        "Bad gateway (HTTP 502)",
+        "Not Found (HTTP 404)",
+        "API rate limit exceeded (HTTP 403)",
+        "GitHub took over 8 s",
+        "could not resolve host: github.com",
+    ] {
+        assert!(!refuses_sign_in(words), "{words}");
+    }
 }

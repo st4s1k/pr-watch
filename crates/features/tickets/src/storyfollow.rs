@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 
-use prw_core::jira::Fail;
 use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_errors::{Record, Report};
-use prw_jira::{Drawn, StatusEdit, Words, WordsUp};
+use prw_jira::{Cause, Drawn, RefusedAt, RefusedGiven, StatusEdit, Unwritten, Words, WordsUp};
 use prw_store::keep;
 use prw_store::store::Db;
+use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::Value;
@@ -15,6 +15,7 @@ use crate::drawing::StoryDrawing;
 use crate::drawplan::Plan;
 use crate::factsof::FactsOf;
 use crate::followed::Followed;
+use crate::givenwords::GivenWords;
 use crate::keptlines::{KeptLines, KIND};
 use crate::prs::Pr;
 use crate::refusedwords::RefusedWords;
@@ -31,6 +32,7 @@ const STORIES: usize = 10;
 const SOURCE: &str = "story-comment";
 const NEXT_CHECK: &str = "It is tried again at the next check.";
 const NEW_WORDS: &str = "Jira refused these words. It is tried again when the ticket or its pull requests change, or PR Watch is updated.";
+const OTHER_WORDS: &str = "Jira refused these words. They are sent again when the ticket changes, when its session gives other words, or when PR Watch is updated.";
 
 pub(crate) struct StoryFollow<'a> {
     pub state_dir: &'a StateDir,
@@ -107,7 +109,7 @@ impl StoryFollow<'_> {
         rows: &StoryRows,
         due: &Due,
         prs: &HashMap<String, Vec<Pr>>,
-    ) -> Result<(Drawn, Option<Plan>), Fail> {
+    ) -> Result<(Drawn, Option<Plan>), Unwritten> {
         let drawing = StoryDrawing {
             state_dir: self.state_dir,
         };
@@ -212,11 +214,8 @@ impl StoryFollow<'_> {
         } else {
             rows.indexed()
         };
-        let (mut kept, mut refused) = Self::sweep(conn, &rows, &stories);
         let finishes = Ticket::finishes(self.state_dir);
-        if !finishes {
-            refused.forget_all(conn);
-        }
+        let (mut kept, mut refused) = Self::sweep(conn, &rows, &stories, finishes);
         let drawn = if finishes { stories } else { Vec::new() };
         let mut ended: Vec<String> = drawn
             .iter()
@@ -260,21 +259,21 @@ impl StoryFollow<'_> {
                     });
                 }
                 Err(fail) => {
-                    let hint = if fail.refuses_the_words() {
+                    let why = &fail.failure.line;
+                    if fail.cause == Cause::WordsRefused {
+                        lines.push(self.failed(story, &source, why, NEW_WORDS));
                         refused.put(conn, &due);
-                        NEW_WORDS
                     } else {
+                        lines.push(self.failed(story, &source, why, NEXT_CHECK));
                         refused.forget(conn, story);
-                        NEXT_CHECK
-                    };
-                    lines.push(self.failed(story, &source, &fail.to_string(), hint));
-                    login_refused = matches!(fail, Fail::Refused(_));
+                    }
+                    login_refused = fail.cause == Cause::LoginRefused;
                 }
             }
         }
         let (unsaid, said) = self.words_up(conn, board, &rows, &mut kept, &drawn, reads);
         lines.extend(said);
-        tried.extend(unsaid.failed);
+        tried.extend(unsaid.still_open);
         let held = refused.stories();
         tried.extend(held.iter().map(|story| format!("{SOURCE}:{story}")));
         self.forget_failures(conn, &tried);
@@ -290,6 +289,30 @@ impl StoryFollow<'_> {
         }
         .follow(conn, &drawn, &ended, finishes, &mut followed);
         followed
+    }
+
+    fn given(
+        conn: &Db,
+        rows: &StoryRows,
+        kept: Option<&KeptLines>,
+        story: &str,
+    ) -> Result<Option<GivenWords>, Failure> {
+        let Ok(key) = story.parse::<TicketKey>() else {
+            return Ok(None);
+        };
+        let words = Words::read(conn, &key)?;
+        let updated = Self::updated(rows, story);
+        let nowhere = kept.is_some_and(|one| one.no_comment && one.updated == updated);
+        if words.is_empty() || nowhere || StoryDrawing::skip(rows, story).is_some() {
+            return Ok(None);
+        }
+        Ok(Some(GivenWords {
+            refusal: RefusedGiven::read(conn, &key)?,
+            key,
+            source: format!("{SOURCE}:{story}"),
+            updated,
+            words,
+        }))
     }
 
     fn words_up(
@@ -310,39 +333,72 @@ impl StoryFollow<'_> {
         let me = rows.data["meId"].as_str().unwrap_or_default();
         let mut unsaid = Unsaid {
             tried: reads,
-            failed: Vec::new(),
+            still_open: Vec::new(),
         };
         for story in stories {
-            let Ok(key) = story.parse::<TicketKey>() else {
-                continue;
-            };
-            let words = Words::kept(conn, &key);
-            let waits = !words.is_empty()
-                && unsaid.tried < STORIES
-                && StoryDrawing::skip(rows, story).is_none();
-            let nowhere = kept
-                .get(story.as_str())
-                .is_some_and(|one| one.no_comment && one.updated == Self::updated(rows, story));
-            if !waits || nowhere {
-                continue;
-            }
-            unsaid.tried += 1;
-            match up.try_put(&key, me) {
-                Ok(Some(_)) => {
-                    if words.for_qa() {
-                        KeptLines::mark_qa_written(conn, story, kept.get_mut(story.as_str()));
-                    }
-                    lines.push(format!("{story}: its words went into the status comment"));
-                }
-                Ok(None) => {}
+            let given = match Self::given(conn, rows, kept.get(story.as_str()), story) {
+                Ok(Some(given)) => given,
+                Ok(None) => continue,
                 Err(why) => {
-                    let source = format!("{SOURCE}:{story}");
-                    lines.push(self.failed(story, &source, &why.line, NEXT_CHECK));
-                    unsaid.failed.push(source);
+                    lines.push(format!(
+                        "{story}: its kept words cannot be read, so none are sent in this check ({why})"
+                    ));
+                    unsaid.still_open.push(format!("{SOURCE}:{story}"));
+                    continue;
                 }
+            };
+            let mut still_open = given.refusal.is_some();
+            match &given.refusal {
+                Some(refusal) if refusal.holds(&given.updated, &given.words) => {
+                    if Self::lacks_error(conn, &given.source) {
+                        lines.push(self.failed(story, &given.source, &refusal.why, OTHER_WORDS));
+                    }
+                }
+                _ if unsaid.tried >= STORIES => {}
+                _ => {
+                    unsaid.tried += 1;
+                    match up.try_put(&given.key, me) {
+                        Ok(Some(_)) => {
+                            still_open = false;
+                            RefusedGiven::forget(conn, &given.key);
+                            if given.words.for_qa() {
+                                KeptLines::mark_qa_written(
+                                    conn,
+                                    story,
+                                    kept.get_mut(story.as_str()),
+                                );
+                            }
+                            lines.push(format!("{story}: its words went into the status comment"));
+                        }
+                        Ok(None) => {}
+                        Err(fail) => {
+                            still_open = true;
+                            lines.push(self.words_failed(conn, story, &given, fail));
+                        }
+                    }
+                }
+            }
+            if still_open {
+                unsaid.still_open.push(given.source);
             }
         }
         (unsaid, lines)
+    }
+
+    fn words_failed(&self, conn: &Db, story: &str, given: &GivenWords, fail: Unwritten) -> String {
+        let why = fail.failure.line;
+        if fail.cause != Cause::WordsRefused {
+            RefusedGiven::forget(conn, &given.key);
+            return self.failed(story, &given.source, &why, NEXT_CHECK);
+        }
+        let line = self.failed(story, &given.source, &why, OTHER_WORDS);
+        RefusedGiven {
+            at: RefusedAt::now(&given.updated),
+            words: given.words.clone(),
+            why,
+        }
+        .put(conn, &given.key);
+        line
     }
 
     fn failed(&self, story: &str, source: &str, why: &str, hint: &str) -> String {
@@ -352,6 +408,13 @@ impl StoryFollow<'_> {
         error.fix_hint = Some(hint.into());
         error.send(self.state_dir);
         what
+    }
+
+    fn lacks_error(conn: &Db, source: &str) -> bool {
+        Record::list(conn, true).is_ok_and(|all| {
+            !all.iter()
+                .any(|one| one.source == source && one.recovered_at.is_none())
+        })
     }
 
     fn forget_failures(&self, conn: &Db, tried: &[String]) {
@@ -370,6 +433,7 @@ impl StoryFollow<'_> {
         conn: &Db,
         rows: &StoryRows,
         stories: &[String],
+        finishes: bool,
     ) -> (HashMap<String, KeptLines>, RefusedWords) {
         let notes = keep::Keep::on(conn);
         let mut kept = HashMap::new();
@@ -378,7 +442,8 @@ impl StoryFollow<'_> {
             let story = key.split(' ').next().unwrap_or_default();
             let open =
                 stories.iter().any(|one| one == story) && StoryDrawing::skip(rows, story).is_none();
-            if !open {
+            let refusal = RefusedWords::is_key(&key) || RefusedGiven::is_key(&key);
+            if !open || (refusal && !finishes) {
                 notes.note_del(KIND, &key).or_log("story lines note");
             } else if key == story {
                 if let Some(one) = KeptLines::parse(&text) {

@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use super::*;
 use crate::docs::{doc, heading, kept, memory, paragraph, state};
+use crate::unwritten::Cause;
 
 fn story() -> TicketKey {
     "PRJ-1".parse().unwrap()
@@ -136,7 +137,13 @@ fn a_failed_write_comes_back_and_keeps_no_note() {
         state_dir: &dir,
     }
     .draw(&story(), "me-id", change(), || None);
-    assert!(matches!(drawn, Err(Fail::Refused(_))));
+    assert!(matches!(
+        drawn,
+        Err(Unwritten {
+            cause: Cause::LoginRefused,
+            ..
+        })
+    ));
     assert_eq!(kept(&conn), Vec::<String>::new());
 }
 

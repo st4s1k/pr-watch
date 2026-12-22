@@ -14,6 +14,7 @@ use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::keep;
 use prw_store::store::{self, Db};
+use prw_store::testhelp::TestDb;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -1774,14 +1775,22 @@ fn answers(status: u16) -> Fail {
     }
 }
 
+fn reading(comments: Result<Vec<Comment>, Fail>) -> (MockTicketBoard, Arc<AtomicU32>) {
+    let reads = Arc::new(AtomicU32::new(0));
+    let seen = Arc::clone(&reads);
+    let mut board = MockTicketBoard::new();
+    board.expect_comments().returning(move |_| {
+        seen.fetch_add(1, Ordering::SeqCst);
+        comments.clone()
+    });
+    (board, reads)
+}
+
 fn failing(comments: Vec<Comment>, fail: Fail) -> (MockTicketBoard, Arc<AtomicU32>) {
     let writes = Arc::new(AtomicU32::new(0));
     let (edits, posts) = (Arc::clone(&writes), Arc::clone(&writes));
     let refusal = fail.clone();
-    let mut board = MockTicketBoard::new();
-    board
-        .expect_comments()
-        .returning(move |_| Ok(comments.clone()));
+    let (mut board, _) = reading(Ok(comments));
     board
         .expect_edit_comment_quietly()
         .returning(move |_, _, _| {
@@ -2036,4 +2045,250 @@ fn a_failed_write_stays_in_errors_while_ten_other_stories_come_first() {
     assert_eq!((counted.reads(), counted.reads_of("ABC-12")), (10, 0));
     assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
     every_draw_closes_its_error(&state_dir, &conn, &data);
+}
+
+const GIVEN_NOTE: &str = "ABC-12 words-refused";
+const OTHER_WORDS_HINT: &str = "Jira refused these words. They are sent again when the ticket changes, when its session gives other words, or when PR Watch is updated.";
+
+fn given_note(conn: &Db) -> Option<String> {
+    keep::Keep::on(conn)
+        .note_get(super::KIND, GIVEN_NOTE)
+        .unwrap()
+}
+
+fn up_to_date() -> Vec<Comment> {
+    vec![status_with(
+        "ABC-12",
+        7,
+        "Merged (`6cb88fb`)",
+        "me-id",
+        "Nothing.",
+    )]
+}
+
+fn answering_words(
+    comments: Vec<Comment>,
+    answer: Result<(), Fail>,
+) -> (MockTicketBoard, Arc<AtomicU32>) {
+    let writes = Arc::new(AtomicU32::new(0));
+    let edits = Arc::clone(&writes);
+    let (mut board, _) = reading(Ok(comments));
+    board.expect_me().returning(|| {
+        Ok(prw_core::jira::ticket::Person {
+            account_id: "me-id".parse().ok(),
+            ..Default::default()
+        })
+    });
+    board.expect_site().return_const("https://j.test");
+    board
+        .expect_edit_comment_quietly()
+        .returning(|_, _, _| Ok(Comment::default()));
+    board.expect_edit_comment().returning(move |_, _, _| {
+        edits.fetch_add(1, Ordering::SeqCst);
+        answer.clone().map(|()| Comment::default())
+    });
+    (board, writes)
+}
+
+fn words_refused_once() -> (StateDir, Db, Value) {
+    let (state_dir, mut conn) = world(true);
+    let data = merged_story(&mut conn, "ABC-12", 7);
+    waiting_words(&conn);
+    let (board, writes) = answering_words(up_to_date(), Err(answers(400)));
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(writes.load(Ordering::SeqCst), 1);
+    assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+    (state_dir, conn, data)
+}
+
+#[test]
+fn a_sessions_words_jira_refuses_are_sent_once_and_their_error_stays_open() {
+    let (state_dir, mut conn) = world(true);
+    let data = merged_story(&mut conn, "ABC-12", 7);
+    waiting_words(&conn);
+    let (board, writes) = answering_words(up_to_date(), Err(answers(400)));
+    for _ in 0..3 {
+        follow(&state_dir, &conn, &board, &data);
+        assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+        assert_eq!(hint(&conn).as_deref(), Some(OTHER_WORDS_HINT));
+        assert!(words_wait(&conn));
+    }
+    assert_eq!(writes.load(Ordering::SeqCst), 1, "writes in three checks");
+}
+
+#[test]
+fn a_sessions_refused_words_go_up_once_the_ticket_changed() {
+    let (state_dir, mut conn, _) = words_refused_once();
+    let moved = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t2")]);
+    let (board, writes) = answering_words(up_to_date(), Ok(()));
+    follow(&state_dir, &conn, &board, &moved);
+    assert_eq!(writes.load(Ordering::SeqCst), 1);
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
+    assert!(!words_wait(&conn));
+    assert_eq!(given_note(&conn), None);
+}
+
+#[test]
+fn a_failure_that_does_not_refuse_a_sessions_words_is_tried_at_every_check() {
+    let network = Fail::Network {
+        reach: prw_core::reach::Reach::Lost,
+        line: "no answer".into(),
+    };
+    for fail in [answers(500), answers(429), network] {
+        let (state_dir, mut conn, _) = words_refused_once();
+        let moved = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t2")]);
+        let (board, writes) = answering_words(up_to_date(), Err(fail.clone()));
+        for check in 1..=3 {
+            follow(&state_dir, &conn, &board, &moved);
+            assert_eq!(writes.load(Ordering::SeqCst), check, "{fail:?}");
+            assert_eq!(hint(&conn).as_deref(), Some(NEXT_CHECK_HINT));
+            assert_eq!(given_note(&conn), None);
+        }
+    }
+}
+
+#[test]
+fn drawn_facts_leave_the_error_of_refused_words_open() {
+    let (state_dir, mut conn) = world(true);
+    let data = ready_story(&mut conn);
+    waiting_words(&conn);
+    let open = vec![status_of("ABC-12", 7, "Open", "me-id")];
+    let (board, writes) = answering_words(open, Err(answers(400)));
+    follow(&state_dir, &conn, &board, &data);
+    pull(&conn, 7, "ABC-12", true);
+    let said = follow(&state_dir, &conn, &board, &data);
+    assert!(
+        said.contains(&"ABC-12: its status comment was brought up to date".to_string()),
+        "{said:?}"
+    );
+    assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+    assert_eq!(hint(&conn).as_deref(), Some(OTHER_WORDS_HINT));
+    let shown = Record::list(&conn, false).unwrap().remove(0);
+    assert_eq!(shown.detail.as_deref(), Some("HTTP 400"));
+    assert_eq!(writes.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_read_of_the_comments_jira_refuses_is_tried_at_every_check() {
+    for words in [false, true] {
+        let (state_dir, mut conn) = world(true);
+        let data = merged_story(&mut conn, "ABC-12", 7);
+        if words {
+            let (board, _) = answering_words(up_to_date(), Ok(()));
+            follow(&state_dir, &conn, &board, &data);
+            waiting_words(&conn);
+        }
+        let (board, reads) = reading(Err(answers(400)));
+        for check in 1..=3 {
+            follow(&state_dir, &conn, &board, &data);
+            assert_eq!(reads.load(Ordering::SeqCst), check, "words: {words}");
+            assert_eq!(refused_note(&conn), None);
+            assert_eq!(given_note(&conn), None);
+            assert_eq!(hint(&conn).as_deref(), Some(NEXT_CHECK_HINT));
+        }
+    }
+}
+
+#[test]
+fn a_sessions_words_refused_under_another_version_are_sent_once_more() {
+    let (state_dir, conn, data) = words_refused_once();
+    let mut note: Value = serde_json::from_str(&given_note(&conn).unwrap()).unwrap();
+    note["version"] = json!("0.0.1");
+    keep::Keep::on(&conn)
+        .note_put(super::KIND, GIVEN_NOTE, &note.to_string())
+        .unwrap();
+    let (board, writes) = answering_words(up_to_date(), Err(answers(400)));
+    follow(&state_dir, &conn, &board, &data);
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(writes.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn finish_in_jira_off_drops_the_refusal_of_a_sessions_words_and_on_again_sends_once() {
+    let (state_dir, conn, data) = words_refused_once();
+    finish_in_jira(&state_dir, false);
+    follow(&state_dir, &conn, &quiet(), &data);
+    assert_eq!(given_note(&conn), None);
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
+    assert!(words_wait(&conn));
+    finish_in_jira(&state_dir, true);
+    let (board, writes) = answering_words(up_to_date(), Err(answers(400)));
+    follow(&state_dir, &conn, &board, &data);
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(writes.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn words_refused_as_they_were_given_are_sent_once_more_and_open_an_error() {
+    let (state_dir, mut conn) = world(true);
+    let data = merged_story(&mut conn, "ABC-12", 7);
+    let story = "ABC-12".parse().unwrap();
+    waiting_words(&conn);
+    let words = prw_jira::Words::kept(&conn, &story);
+    keep::Keep::on(&conn)
+        .note_del(super::KIND, "ABC-12 words")
+        .unwrap();
+    let (board, writes) = answering_words(up_to_date(), Err(answers(400)));
+    follow(&state_dir, &conn, &board, &data);
+    prw_jira::WordsUp {
+        board: &board,
+        conn: &conn,
+        state_dir: &state_dir,
+    }
+    .give(&story, &words)
+    .unwrap();
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
+    for _ in 0..2 {
+        follow(&state_dir, &conn, &board, &data);
+        assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+    }
+    assert_eq!(writes.load(Ordering::SeqCst), 2, "the session's and one");
+}
+
+#[test]
+fn an_acknowledged_error_of_refused_words_does_not_come_back_at_every_check() {
+    let (state_dir, mut conn, data) = words_refused_once();
+    Record::acknowledge(&mut conn, None, T0).unwrap();
+    follow(&state_dir, &conn, &quiet(), &data);
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
+}
+
+#[test]
+fn the_error_of_refused_words_stays_open_when_their_story_is_not_reached() {
+    let (state_dir, mut conn, _) = words_refused_once();
+    let ours = lone("ABC-12", true, "indeterminate", "t2");
+    let mut rows: Vec<Value> = (20..30)
+        .map(|number| {
+            let key = format!("ABC-{number}");
+            pull(&conn, number, &key, true);
+            lone(&key, true, "indeterminate", "t1")
+        })
+        .collect();
+    rows.push(ours);
+    let data = read(&mut conn, &rows);
+    let (board, counted) = counting(|key| vec![status_of(key, 7, "Draft", "me-id")]);
+    follow(&state_dir, &conn, &board, &data);
+    assert_eq!(counted.reads_of("ABC-12"), 0);
+    assert_eq!(open_errors(&conn), ["story-comment:ABC-12"]);
+}
+
+#[test]
+fn a_story_closed_in_jira_drops_the_refusal_of_its_sessions_words() {
+    let (state_dir, mut conn, _) = words_refused_once();
+    let closed = read(&mut conn, &[lone("ABC-12", true, "done", "t2")]);
+    follow(&state_dir, &conn, &quiet(), &closed);
+    assert_eq!(given_note(&conn), None);
+    assert_eq!(open_errors(&conn), Vec::<String>::new());
+}
+
+#[test]
+fn a_refusal_that_cannot_be_read_for_a_moment_is_kept_and_nothing_is_sent() {
+    let (state_dir, conn, data) = words_refused_once();
+    let before = given_note(&conn);
+    TestDb::hide_note(&conn, super::KIND, GIVEN_NOTE).unwrap();
+    let (board, writes) = answering_words(up_to_date(), Err(answers(400)));
+    follow(&state_dir, &conn, &board, &data);
+    TestDb::show_note(&conn, super::KIND, GIVEN_NOTE).unwrap();
+    assert_eq!(given_note(&conn), before);
+    assert_eq!(writes.load(Ordering::SeqCst), 0);
 }

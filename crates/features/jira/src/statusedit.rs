@@ -1,10 +1,10 @@
 use prw_core::filelock::FileLock;
-use prw_core::jira::Fail;
 use prw_core::log::OrLog;
 use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::keep;
 use prw_store::store::Db;
+use prw_types::failure::usage;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 use crate::comment::OWN;
 use crate::drawn::Drawn;
 use crate::own::OwnComments;
+use crate::unwritten::Unwritten;
 
 pub struct StatusEdit<'a> {
     pub board: &'a dyn TicketBoard,
@@ -26,12 +27,8 @@ impl StatusEdit<'_> {
         me: &str,
         change: impl FnOnce(&[Value]) -> Option<Vec<Value>>,
         first: impl FnOnce() -> Option<Vec<Value>>,
-    ) -> Result<Drawn, Fail> {
-        let turn =
-            FileLock::try_take(&self.state_dir.comment_lock()).map_err(|why| Fail::Failed {
-                status: None,
-                line: why.to_string(),
-            })?;
+    ) -> Result<Drawn, Unwritten> {
+        let turn = FileLock::try_take(&self.state_dir.comment_lock()).map_err(usage)?;
         let Some(_turn) = turn else {
             return Ok(Drawn::Busy);
         };
@@ -42,7 +39,10 @@ impl StatusEdit<'_> {
             let Some(nodes) = missing else {
                 return Ok(Drawn::NoComment);
             };
-            let posted = self.board.add_comment(story, &Self::body(&nodes), None)?;
+            let posted = self
+                .board
+                .add_comment(story, &Self::body(&nodes), None)
+                .map_err(Unwritten::by_the_write)?;
             self.keep(story, &posted.id);
             return Ok(Drawn::Posted);
         };
@@ -54,7 +54,8 @@ impl StatusEdit<'_> {
             return Ok(Drawn::Same);
         };
         self.board
-            .edit_comment_quietly(story, &comment.id, &Self::body(&drawn))?;
+            .edit_comment_quietly(story, &comment.id, &Self::body(&drawn))
+            .map_err(Unwritten::by_the_write)?;
         self.keep(story, &comment.id);
         Ok(Drawn::Edited)
     }

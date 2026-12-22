@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 
 use crate::mention::Mentions;
 use crate::qa::{Qa, HEADING};
+use crate::refusedgiven::RefusedGiven;
 use crate::section::Section;
 
 pub const STORY_LINES: &str = "story-lines";
@@ -25,8 +26,13 @@ struct Said {
     nodes: Vec<Value>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Words(Vec<Said>);
+
+pub(crate) struct Taken {
+    pub now: Words,
+    pub replaced: Words,
+}
 
 impl Words {
     pub(crate) fn parse(text: &str, heading: Option<&str>) -> Result<Words, Failure> {
@@ -134,11 +140,10 @@ impl Words {
         let text = Keep::on(rx).note_get(STORY_LINES, key)?;
         Ok(text
             .and_then(|text| serde_json::from_str(&text).ok())
-            .map(Words)
             .unwrap_or_default())
     }
 
-    pub(crate) fn read(conn: &Db, story: &TicketKey) -> Result<Words, Failure> {
+    pub fn read(conn: &Db, story: &TicketKey) -> Result<Words, Failure> {
         Self::kept_in(conn, &Self::key(story))
     }
 
@@ -157,43 +162,40 @@ impl Words {
         self.0.iter().any(|said| said.heading == HEADING)
     }
 
-    fn update(
-        &self,
-        conn: &Db,
-        story: &TicketKey,
-        change: impl FnOnce(&mut Vec<Said>) -> bool,
-    ) -> Result<(), Failure> {
-        if self.0.is_empty() {
-            return Ok(());
-        }
-        let key = Self::key(story);
-        conn.write(|tx| {
-            let mut all = Self::kept_in(tx, &key)?.0;
-            if !change(&mut all) {
-                return Ok(());
-            }
-            if all.is_empty() {
-                clear_note(tx, STORY_LINES, &key)
-            } else {
-                Self::put_in(tx, &key, &all)
-            }
-        })
+    pub(crate) fn headings(&self) -> String {
+        SECTIONS
+            .into_iter()
+            .filter(|heading| self.0.iter().any(|said| said.heading == *heading))
+            .collect::<Vec<_>>()
+            .join(", ")
     }
 
-    pub(crate) fn keep(&self, conn: &Db, story: &TicketKey) -> Result<(), Failure> {
-        self.update(conn, story, |all| {
-            all.extend(self.0.iter().cloned());
-            true
+    pub(crate) fn keep(&self, conn: &Db, story: &TicketKey) -> Result<Taken, Failure> {
+        let key = Self::key(story);
+        conn.write(|tx| {
+            let before = Self::kept_in(tx, &key)?;
+            let refused = RefusedGiven::read(tx, story)?.is_some_and(|one| one.words == before);
+            let (mut now, replaced) = if refused {
+                (Words::default(), before)
+            } else {
+                (before, Words::default())
+            };
+            now.0.extend(self.0.iter().cloned());
+            Self::put_in(tx, &key, &now.0)?;
+            RefusedGiven::forget_in(tx, story)?;
+            Ok(Taken { now, replaced })
         })
     }
 
     pub(crate) fn forget(&self, conn: &Db, story: &TicketKey) -> Result<(), Failure> {
-        self.update(conn, story, |all| {
-            if !all.starts_with(&self.0) {
-                return false;
+        let key = Self::key(story);
+        conn.write(|tx| {
+            let kept = Self::kept_in(tx, &key)?.0;
+            match kept.strip_prefix(self.0.as_slice()) {
+                None => Ok(()),
+                Some([]) => clear_note(tx, STORY_LINES, &key),
+                Some(rest) => Self::put_in(tx, &key, rest),
             }
-            *all = all.split_off(self.0.len());
-            true
         })
     }
 

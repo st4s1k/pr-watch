@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Words of a session that Jira refuses are not sent again at every check
+
+- **Fixed** When Jira refuses the words a session wrote for a story's status comment, PR Watch now tells the session so and does not send the same words at every check. The error stays in **Errors** until words go through. The session's next words take the place of the refused ones. Before, they were added behind them and refused too.
+
 ### One PR that cannot be read no longer holds up your other PRs
 
 - **Fixed** When the GitHub data PR Watch saved for one PR cannot be read, Auto-fix still starts on your other PRs. Messages to your sessions and the ready word still go out too. Before, one such PR, even a teammate's, stopped them all at every check. The log now names the PR.

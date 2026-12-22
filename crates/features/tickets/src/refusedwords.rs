@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use prw_core::log::OrLog;
-use prw_core::started::Started;
+use prw_jira::RefusedAt;
 use prw_store::keep::Keep;
 use prw_store::store::Db;
 use serde::{Deserialize, Serialize};
@@ -15,16 +15,15 @@ const REFUSED: &str = " refused";
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 struct Refusal {
-    version: Option<String>,
-    updated: String,
+    #[serde(flatten)]
+    at: RefusedAt,
     facts: StoryFacts,
 }
 
 impl Refusal {
     fn of(due: &Due) -> Self {
         Self {
-            version: Started::version().map(str::to_string),
-            updated: due.updated.clone(),
+            at: RefusedAt::now(&due.updated),
             facts: due.facts.clone(),
         }
     }
@@ -34,6 +33,10 @@ impl Refusal {
 pub(crate) struct RefusedWords(HashMap<String, Refusal>);
 
 impl RefusedWords {
+    pub(crate) fn is_key(key: &str) -> bool {
+        key.ends_with(REFUSED)
+    }
+
     pub(crate) fn take_in(&mut self, key: &str, text: &str) {
         if let Some(story) = key.strip_suffix(REFUSED) {
             if let Ok(refusal) = serde_json::from_str(text) {
@@ -63,12 +66,6 @@ impl RefusedWords {
             Keep::on(conn)
                 .note_del(KIND, &format!("{story}{REFUSED}"))
                 .or_log("refused words note");
-        }
-    }
-
-    pub(crate) fn forget_all(&mut self, conn: &Db) {
-        for story in self.stories() {
-            self.forget(conn, &story);
         }
     }
 

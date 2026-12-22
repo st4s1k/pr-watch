@@ -1,5 +1,5 @@
 #[derive(Default)]
 pub(crate) struct Unsaid {
     pub tried: usize,
-    pub failed: Vec<String>,
+    pub still_open: Vec<String>,
 }

@@ -1,4 +1,5 @@
 use prw_core::jira::ticket::{Comment, Person};
+use prw_core::jira::Fail;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_store::store::{self, Db};
 use serde_json::{json, Value};
@@ -29,12 +30,14 @@ pub(crate) fn as_me(board: &mut MockTicketBoard) {
 }
 
 pub(crate) fn board_with(comments: Vec<Comment>) -> MockTicketBoard {
+    board_reading(Ok(comments))
+}
+
+pub(crate) fn board_reading(comments: Result<Vec<Comment>, Fail>) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
     as_me(&mut board);
     board.expect_site().return_const("https://j.test");
-    board
-        .expect_comments()
-        .returning(move |_| Ok(comments.clone()));
+    board.expect_comments().returning(move |_| comments.clone());
     board
 }
 

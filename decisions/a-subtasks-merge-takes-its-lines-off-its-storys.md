@@ -39,4 +39,7 @@ Then (2026-12-22, decided by the dev chat): words that Jira refuses (HTTP 400, 4
 check. They wait until the ticket, its pull requests or PR Watch's version change. The error stays open until a write
 goes through. Why: the same words get the same answer.
 
+Then (2026-12-22, decided by the dev chat): a session's own words that Jira refuses are not sent at every check. They
+wait for other words, a change of the ticket or a new version. New words take the place of the refused ones.
+
 Was: A subtask's merge takes its lines off its story's Waiting on and Not changed, by PR Watch's own code (2026-11-21).

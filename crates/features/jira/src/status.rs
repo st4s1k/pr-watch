@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 
 use crate::comment::OWN;
 use crate::own::OwnComments;
+use crate::unwritten::Unwritten;
 use crate::{failure, Word};
 
 pub(crate) struct Writer<'a> {
@@ -19,9 +20,9 @@ pub(crate) struct Writer<'a> {
 }
 
 impl Writer<'_> {
-    pub(crate) fn put(&self, story: &TicketKey, id: &str, body: &Value) -> Result<(), Failure> {
+    pub(crate) fn put(&self, story: &TicketKey, id: &str, body: &Value) -> Result<(), Unwritten> {
         let own = Self::send(self.board, story, id, body)?;
-        Self::keep(self.conn, &own)
+        Ok(Self::keep(self.conn, &own)?)
     }
 
     fn send(
@@ -29,10 +30,10 @@ impl Writer<'_> {
         story: &TicketKey,
         id: &str,
         body: &Value,
-    ) -> Result<String, Failure> {
+    ) -> Result<String, Unwritten> {
         board
             .edit_comment(story, id, &RichText::from(body.clone()))
-            .map_err(failure)?;
+            .map_err(Unwritten::by_the_write)?;
         Ok(Self::own(story, id))
     }
 
@@ -105,7 +106,7 @@ impl Status<'_> {
         if same {
             return Ok(Some(Writer::own(&story, &id)));
         }
-        Writer::send(self.board, &story, &id, &body).map(Some)
+        Ok(Some(Writer::send(self.board, &story, &id, &body)?))
     }
 
     fn story(&self, key: &str) -> Result<TicketKey, Failure> {

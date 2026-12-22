@@ -416,6 +416,43 @@ fn read_commands_follow_symlinks_and_refuse_file_reading_options() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn a_link_named_nul_is_read_where_it_leads() {
+    use std::os::unix::fs::symlink;
+    let (s, folder) = world();
+    let second = Path::new(&folder).join("second");
+    std::fs::create_dir(&second).unwrap();
+    symlink("/etc/hosts", Path::new(&folder).join("nul")).unwrap();
+    symlink("/usr/bin", second.join("nul")).unwrap();
+    let second = second.to_string_lossy().into_owned();
+    let review = limits("review", &folder, &[]);
+
+    for (cwd, cmd) in [
+        (&folder, "cat nul"),
+        (&folder, "cat < nul"),
+        (&second, "grep -r x nul"),
+        (&second, "git -C nul log"),
+    ] {
+        let out = bash(&s, &review, cwd, cmd);
+        assert!(refused(&out), "{cmd}: {}", out.err);
+        assert!(
+            out.err.contains("nul is outside your folders"),
+            "{cmd}: {}",
+            out.err
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_file_named_nul_in_the_sessions_folder_is_readable() {
+    let (s, folder) = world();
+    std::fs::write(Path::new(&folder).join("nul"), "x\n").unwrap();
+    let out = bash(&s, &limits("review", &folder, &[]), &folder, "cat nul");
+    assert_eq!(out.code, 0, "{}", out.err);
+}
+
 #[test]
 fn row_parser_handles_equals_joined_short_flags_dashes_and_unlisted_options() {
     let (s, _) = world();

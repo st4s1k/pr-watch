@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session cannot read outside its folders through a file named nul
+
+- **Fixed** On a Mac and on Linux, a session can no longer read outside its folders through a link named `nul`. The guard now checks where the link leads, as for any other name. Before, a pull request could hold such a link, and the session that reviewed it could read what the link pointed to.
+
 ### A session is not nudged again past its limit when the count of its nudges cannot be read
 
 - **Fixed** When PR Watch cannot read how often it told a stuck session to keep going, it sends nothing. It logs why and looks again at the next check. Before, a failed read counted as "never told", so the session could get one more message, past the limit and without the wait.

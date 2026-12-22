@@ -267,11 +267,15 @@ impl Limits {
         StateDir::find(None).is_ok_and(|dir| inside(&resolved, &[resolve(&dir.tokens(), &anchor)]))
     }
 
+    pub fn is_null_device(system: System, path: &str) -> bool {
+        path == "/dev/null" || (system == System::Windows && path.eq_ignore_ascii_case("nul"))
+    }
+
     pub fn may_read(&self, path: &str, cwd: &Path) -> bool {
         if Self::is_tokens_path(path, cwd, None) {
             return false;
         }
-        if path == "/dev/null" || path.eq_ignore_ascii_case("nul") {
+        if Self::is_null_device(System::current(), path) {
             return true;
         }
         let path = resolve(&expand(path), cwd);

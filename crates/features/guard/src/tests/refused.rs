@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use prw_core::cli::Cli;
-use prw_types::ConversationId;
+use prw_types::{ConversationId, System};
 use serde_json::json;
 
 use crate::error::{Fault, Reason};
@@ -1312,7 +1312,7 @@ fn week_record_tracks_counts_separates_mondays_and_survives_concurrency() {
 }
 
 #[test]
-fn may_read_allows_dev_null_and_nul_and_refuses_neighbors() {
+fn may_read_allows_dev_null_everywhere_and_nul_on_windows_only() {
     let (_s, folder) = world();
     let review = crate::limits::Limits::parse(
         Cli::Claude,
@@ -1327,10 +1327,25 @@ fn may_read_allows_dev_null_and_nul_and_refuses_neighbors() {
     } else {
         Path::new("/prw-outside-never-exists")
     };
-    for allowed in ["/dev/null", "NUL", "nul", "Nul"] {
-        assert!(review.may_read(allowed, cwd), "{allowed}");
+    assert!(review.may_read("/dev/null", cwd));
+    for name in ["NUL", "nul", "Nul"] {
+        assert_eq!(review.may_read(name, cwd), cfg!(windows), "{name}");
     }
     for denied in ["/dev/nullx", "/dev/null/x", "C:/dev/null", "/dev/disk0"] {
         assert!(!review.may_read(denied, cwd), "{denied}");
+    }
+}
+
+#[test]
+fn nul_is_the_null_device_on_windows_only() {
+    for system in [System::Mac, System::Linux, System::Windows] {
+        let is = |path| crate::limits::Limits::is_null_device(system, path);
+        assert!(is("/dev/null"), "{system:?}");
+        for name in ["nul", "NUL"] {
+            assert_eq!(is(name), system == System::Windows, "{system:?}: {name}");
+        }
+        for name in ["nul.txt", "a/nul"] {
+            assert!(!is(name), "{system:?}: {name}");
+        }
     }
 }

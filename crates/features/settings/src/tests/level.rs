@@ -4,7 +4,8 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
 
-use super::Level;
+use super::{Level, Reading, LEVELS};
+use crate::effective;
 use prw_types::fresh_dir;
 
 const KEY: &str = "orders#7";
@@ -99,4 +100,174 @@ fn a_review_that_may_not_approve_names_the_switch_as_settings_does() {
     assert!(level
         .refuses("approve")
         .is_some_and(|why| why.starts_with("Approve when clear is off for this PR")));
+}
+
+fn kinds_strongest_first() -> [Value; 5] {
+    [
+        json!({"repo": "orders", "author": "lena"}),
+        json!({"repo": "orders", "group": "core"}),
+        json!({"author": "lena"}),
+        json!({"group": "core"}),
+        json!({"repo": "orders"}),
+    ]
+}
+
+fn with(rule: &Value, key: &str, value: impl Into<Value>) -> Value {
+    let mut rule = rule.clone();
+    rule[key] = value.into();
+    rule
+}
+
+fn ruled(rules: &[Value]) -> Value {
+    json!({
+        "auto_review": {"on": true},
+        "repos": [{"repo": "acme/orders", "name": "orders"}, {"repo": "acme/billing", "name": "billing"}],
+        "groups": {"core": ["lena"]},
+        "rules": rules,
+    })
+}
+
+fn resolved(config: &Value, repo: &str, login: &str) -> Level {
+    Level::resolve(config, repo, login, Reading::Rules)
+}
+
+#[test]
+fn the_more_specific_rule_wins_then_the_later_one_and_a_repos_own_switch_is_below_its_rules() {
+    let kinds = kinds_strongest_first();
+    let mut cases: Vec<(String, Value)> = kinds
+        .windows(2)
+        .map(|pair| {
+            let rules = [
+                with(&pair[0], "review_level", "full"),
+                with(&pair[1], "review_level", "none"),
+            ];
+            (format!("{} over {}", pair[0], pair[1]), ruled(&rules))
+        })
+        .collect();
+    let repo_rule = ruled(&[with(&kinds[4], "review_level", "full")]);
+    cases.push((
+        "a repo's rule over everyone".into(),
+        with(&repo_rule, "review_level", "none"),
+    ));
+    cases.extend(kinds.iter().map(|kind| {
+        let rules = [
+            with(kind, "review_level", "none"),
+            with(kind, "review_level", "full"),
+        ];
+        (format!("the later of two on {kind}"), ruled(&rules))
+    }));
+    let mut switched_off = repo_rule;
+    switched_off["repos"][0]["auto_review"] = json!(false);
+    cases.push(("a repo's rule over its switch".into(), switched_off));
+
+    for (at, (case, config)) in cases.iter().enumerate() {
+        let world = World::new(&format!("order-{at}"), config);
+        assert_eq!(world.level(), "full", "{case}");
+    }
+}
+
+fn up_to_three_rules() -> Vec<Vec<Value>> {
+    let kinds = kinds_strongest_first();
+    let mut lists = Vec::new();
+    for (a, first) in kinds.iter().enumerate() {
+        lists.push(vec![first.clone()]);
+        lists.push(vec![first.clone(), first.clone()]);
+        for (b, second) in kinds.iter().enumerate().skip(a + 1) {
+            lists.push(vec![first.clone(), second.clone()]);
+            for third in &kinds[b + 1..] {
+                lists.push(vec![first.clone(), second.clone(), third.clone()]);
+            }
+        }
+    }
+    lists
+}
+
+fn each_rule_with_each(rules: &[Value], key: &str, values: &[Value]) -> Vec<Vec<Value>> {
+    rules.iter().fold(vec![vec![]], |lists, rule| {
+        lists
+            .iter()
+            .flat_map(|list| {
+                values.iter().map(|value| {
+                    let mut longer = list.clone();
+                    longer.push(with(rule, key, value.clone()));
+                    longer
+                })
+            })
+            .collect()
+    })
+}
+
+fn login_of(column: &Value) -> &str {
+    let name = column["name"].as_str().unwrap();
+    match column["members"][0].as_str() {
+        Some(member) => member,
+        None if name == "anyone else" => "someone",
+        None => panic!("no login stands for the column {column}"),
+    }
+}
+
+#[test]
+fn settings_shows_for_each_person_and_repo_what_a_review_there_may_do() {
+    let levels = LEVELS.map(Value::from);
+    let approvals = [json!(true), json!(false), Value::Null];
+    let configs = up_to_three_rules().into_iter().flat_map(|rules| {
+        let mut lists = each_rule_with_each(&rules, "review_level", &levels);
+        lists.extend(each_rule_with_each(&rules, "auto_approve", &approvals));
+        lists
+    });
+    let mut compared = 0;
+    for rules in configs {
+        let config = ruled(&rules);
+        let grid = &effective::table(&config)["grid"];
+        let (repos, columns) = (&grid["repos"], grid["columns"].as_array().unwrap());
+        for (row, repo) in repos.as_array().unwrap().iter().enumerate() {
+            for (at, column) in columns.iter().enumerate() {
+                let shown = &grid["cells"][row][at];
+                let done = resolved(&config, repo.as_str().unwrap(), login_of(column));
+                assert_eq!(
+                    (&shown["level"], &shown["approve"]),
+                    (&json!(done.level), &json!(done.auto_approve)),
+                    "Settings shows the left, a review does the right: {repo}, {column}, {config}"
+                );
+                compared += 1;
+            }
+        }
+    }
+    assert_ne!(compared, 0, "no cell was compared");
+    println!("{compared} cells compared");
+}
+
+#[test]
+fn review_now_runs_in_full_where_a_rule_says_ask_and_at_comments_where_the_default_does() {
+    let rule = |level: &str| ruled(&[json!({"repo": "orders", "review_level": level})]);
+    let pass = |config: &Value| resolved(config, "orders", "lena").pass();
+    assert_eq!(pass(&rule("ask")), "full");
+    assert_eq!(pass(&with(&ruled(&[]), "review_level", "ask")), "comments");
+    for level in ["full", "comments", "none"] {
+        assert_eq!(pass(&rule(level)), level);
+    }
+}
+
+#[test]
+fn a_verdict_the_rule_does_not_allow_is_refused() {
+    let ruling = |level: &str, approve: bool| {
+        let rule = json!({"repo": "orders", "review_level": level, "auto_approve": approve});
+        resolved(&ruled(&[rule]), "orders", "lena")
+    };
+    for (level, approve, refused) in [
+        ("none", true, &["approve", "request"][..]),
+        ("comments", true, &["approve", "request"]),
+        ("full", false, &["approve"]),
+        ("full", true, &[]),
+    ] {
+        let given = ruling(level, approve);
+        assert_eq!(given.level, level);
+        for verdict in ["approve", "request", "comment"] {
+            assert_eq!(
+                given.refuses(verdict).is_some(),
+                refused.contains(&verdict),
+                "{verdict} at {level}, auto_approve {approve}"
+            );
+        }
+    }
 }

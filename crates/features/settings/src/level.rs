@@ -6,6 +6,7 @@ use prw_types::statedir::StateDir;
 use crate::effective;
 use crate::file::ConfigFile;
 use crate::repos;
+use crate::rows::Rows;
 use serde_json::Value;
 
 pub const LEVELS: [&str; 4] = ["full", "comments", "ask", "none"];
@@ -44,22 +45,6 @@ fn text(value: &Value) -> String {
     value.as_str().unwrap_or_default().trim().to_lowercase()
 }
 
-fn rank(rule: &Value) -> u32 {
-    let who = if !text(&rule["group"]).is_empty() {
-        2
-    } else if !text(&rule["author"]).is_empty() {
-        3
-    } else {
-        0
-    };
-    let on_repo = !text(&rule["repo"]).is_empty();
-    who + if on_repo && who > 0 {
-        2
-    } else {
-        u32::from(on_repo)
-    }
-}
-
 pub(crate) fn same_group_name(left: &str, right: &str) -> bool {
     left.trim().to_lowercase() == right.trim().to_lowercase()
 }
@@ -93,7 +78,7 @@ fn applies(config: &Value, own: Option<&Value>, rule: &Value, repo: &str, login:
     } else {
         in_group(config, &group, login)
     };
-    rank(rule) > 0 && repo_ok && who_ok
+    Rows::rank(rule) > 0 && repo_ok && who_ok
 }
 
 impl Level {
@@ -141,13 +126,13 @@ impl Level {
     fn resolve(config: &Value, repo: &str, author: &str, reading: Reading) -> Level {
         let (repo_key, login) = (repo.to_lowercase(), author.to_lowercase());
         let repo_entry = repos::find(config, &repo_key);
-        let mut rules: Vec<(u32, usize, &Value)> = config["rules"]
+        let mut rules: Vec<(i64, usize, &Value)> = config["rules"]
             .as_array()
             .into_iter()
             .flatten()
             .enumerate()
             .filter(|(_, rule)| applies(config, repo_entry, rule, &repo_key, &login))
-            .map(|(at, rule)| (rank(rule), at, rule))
+            .map(|(at, rule)| (Rows::rank(rule), at, rule))
             .collect();
         rules.sort_by_key(|(rank, at, _)| (std::cmp::Reverse(*rank), std::cmp::Reverse(*at)));
         let switch_off = serde_json::json!({"review_level": "ask"});

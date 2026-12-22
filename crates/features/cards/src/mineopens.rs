@@ -9,6 +9,7 @@ use crate::mineitems::js_string;
 use crate::mineownerline::OwnerLine;
 use crate::minereplies::Replies;
 use crate::minewait::WaitBody;
+use crate::ready::capital;
 
 const FINDING_MARKS: [(&str, &str); 3] = [
     ("done", "Done"),
@@ -373,12 +374,6 @@ impl<'a> Opens<'a> {
         };
         json!({"head": head, "text": text(&word["reply"]), "post": post})
     }
-}
-
-fn capital(words: &str) -> String {
-    let mut chars = words.chars();
-    let first = chars.next().map(|c| c.to_uppercase().collect::<String>());
-    format!("{}{}", first.unwrap_or_default(), chars.as_str())
 }
 
 fn waits_for(thread: &Value) -> &str {

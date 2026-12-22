@@ -237,6 +237,13 @@ pub fn base_tip(sha: &str) -> Value {
     )
 }
 
+pub fn compared(tip: &str, head: &str, behind: u32) -> Value {
+    json!({
+        "call": format!("GET repos/acme/orders/compare/{tip}...{head}?per_page=1"),
+        "body": {"behind_by": behind, "merge_base_commit": {"sha": "abcdef1234"}}
+    })
+}
+
 pub fn main_checks(conclusion: &str) -> Value {
     main_runs(
         &json!([{"name": "build", "status": "completed", "conclusion": conclusion, "url": null,

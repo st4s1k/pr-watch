@@ -1,11 +1,14 @@
 use prw_pr::call::{ENDED_FIXES, READ_FOUND, REREAD_WHY, WAITS_FOR_CALL};
-use prw_pr::picture::{AskEvent, Checks, Picture, Review, Thread};
+use prw_pr::missing::Missing;
+use prw_pr::picture::{AskEvent, Checks, MergeFacts, Picture, Review, Thread};
 use prw_pr::pr::Pr;
 use prw_store::checkouts::{FIX_STOPPED, LEFTOVERS_ACT, REBASE_STOPPED, UNSAVED};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use super::Ready;
 use crate::card::Card;
+use crate::mineentry::Entry;
+use crate::minefold::MineFold;
 use crate::onecard::card;
 use prw_types::fresh_dir;
 
@@ -490,4 +493,166 @@ fn staged_fixes_with_only_the_global_switch_on_are_pushed_by_you() {
 #[test]
 fn staged_fixes_with_both_switches_on_are_pushed_by_pr_watch() {
     StagedRow::check(true, true);
+}
+
+fn approved_at_head() -> Picture {
+    let head = "abc1234";
+    Picture {
+        mine: true,
+        author: "me".into(),
+        head: head.parse().ok(),
+        private_head: head.parse().ok(),
+        reviews: vec![Review {
+            state: "APPROVED".into(),
+            by_a_person: true,
+            ..review("lena", head)
+        }],
+        merge_facts: MergeFacts {
+            review_decision: "APPROVED".into(),
+            ..MergeFacts::default()
+        },
+        ..Picture::default()
+    }
+}
+
+fn merge_misses(missing: Vec<Missing>, pic: Picture) -> Card {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let mut card = card(Pr::WaitsForApproval, "", pic);
+    card.missing = missing;
+    card
+}
+
+fn blocked() -> Vec<Missing> {
+    vec![Missing::Blocked(vec!["build".into()])]
+}
+
+const BLOCKED_SAYS: &str = "GitHub blocks the merge: build never ran on this PR";
+
+#[test]
+fn an_approved_pr_whose_merge_misses_nothing_is_ready() {
+    let ready = Ready::new(&merge_misses(Vec::new(), approved_at_head())).json();
+    assert_eq!(ready["line"]["state"], "ready", "{ready:#}");
+    assert_eq!(ready["ready"], true);
+}
+
+#[test]
+fn an_approved_pr_github_blocks_is_not_ready_and_says_why() {
+    let ready = Ready::new(&merge_misses(blocked(), approved_at_head())).json();
+    let row = json!([{"point": 6, "kind": "merge", "say": BLOCKED_SAYS, "owner": "GitHub"}]);
+    assert_eq!(ready["line"]["state"], "not");
+    assert_eq!(ready["line"]["left"], 1);
+    assert_eq!(ready["line"]["items"], row);
+    assert_eq!(ready["missing"], row);
+    assert_eq!(ready["ready"], false);
+}
+
+#[test]
+fn what_the_merge_still_waits_for_names_who_moves_it() {
+    let rows = [
+        (
+            Missing::Compare,
+            "Waits for a compare with main",
+            "PR Watch",
+            6,
+        ),
+        (Missing::Main, "Waits for the next check", "PR Watch", 6),
+        (Missing::Behind, "Waits: behind main", "PR Watch", 6),
+        (
+            Missing::FirstCheck(0),
+            "Waits for checks until 00:00",
+            "GitHub",
+            6,
+        ),
+        (
+            Missing::Base("release".into()),
+            "Not merged: its base is release",
+            "you",
+            4,
+        ),
+        (
+            Missing::Held("held: your go".into()),
+            "Held: your go",
+            "you",
+            4,
+        ),
+        (
+            Missing::Findings(1),
+            "Waits for 1 open finding",
+            "the review",
+            1,
+        ),
+        (
+            Missing::ChangeAsked,
+            "Waits for a change you asked for",
+            "API-12",
+            9,
+        ),
+        (Missing::Draft, "Waits: it is a draft", "API-12", 6),
+    ];
+    for (missing, say, owner, number) in rows {
+        let mut card = merge_misses(vec![missing], approved_at_head());
+        card.owner = "API-12".into();
+        let line = Ready::new(&card).json()["line"].clone();
+        assert_eq!(line["state"], "not", "{line:#}");
+        assert_eq!(
+            line["items"],
+            json!([{"point": number, "kind": "merge", "say": say, "owner": owner}])
+        );
+    }
+}
+
+#[test]
+fn a_merge_github_has_not_worked_out_yet_leaves_the_line_ready() {
+    let unsure = merge_misses(vec![Missing::Mergeable], approved_at_head());
+    assert_eq!(Ready::new(&unsure).json()["line"]["state"], "ready");
+
+    let mut missing = vec![Missing::Mergeable];
+    missing.extend(blocked());
+    let line = Ready::new(&merge_misses(missing, approved_at_head())).json()["line"].clone();
+    assert_eq!(line["items"][0]["say"], BLOCKED_SAYS);
+}
+
+#[test]
+fn a_blocked_pr_without_an_approval_waits_only_for_the_approval() {
+    let pic = Picture {
+        reviews: Vec::new(),
+        ..approved_at_head()
+    };
+    let line = Ready::new(&merge_misses(blocked(), pic)).json()["line"].clone();
+    assert_eq!(line["state"], "review");
+    assert_eq!(line["left"], 1);
+    assert_eq!(line["items"][0]["kind"], "approval");
+}
+
+#[test]
+fn a_blocked_pr_with_an_open_finding_shows_only_the_finding() {
+    let pic = Picture {
+        findings: 1,
+        ..approved_at_head()
+    };
+    let line = Ready::new(&merge_misses(blocked(), pic)).json()["line"].clone();
+    assert_eq!(line["left"], 1);
+    assert_eq!(line["items"].as_array().unwrap().len(), 1);
+    assert_eq!(line["items"][0]["kind"], "findings");
+}
+
+#[test]
+fn a_blocked_merge_is_one_merge_row_that_is_not_yours() {
+    let card = merge_misses(blocked(), approved_at_head());
+    let pr = json!({"repo": "orders", "number": 167, "ready": Ready::new(&card).json()});
+    let fold = MineFold::json(&pr, 0);
+    let rows = fold["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{fold:#}");
+    assert_eq!(rows[0]["kind"], "merge");
+    assert_eq!(rows[0]["title"], BLOCKED_SAYS);
+    assert_eq!(rows[0]["owner"]["name"], "GitHub");
+    assert_eq!(
+        fold["green"],
+        "Review, comments, criteria, waits, questions, your call: clear"
+    );
+    for missing in [blocked(), vec![Missing::Compare]] {
+        let card = merge_misses(missing, approved_at_head());
+        let pr = json!({"ready": Ready::new(&card).json()});
+        assert!(!Entry(&pr).yours(&[]), "{pr:#}");
+    }
 }

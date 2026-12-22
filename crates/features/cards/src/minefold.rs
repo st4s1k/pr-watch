@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 use crate::mineentry::{list, short, text, truthy, Entry};
 use crate::mineitems::{js_string, Item, MineItems};
 use crate::mineowners::{hover, Group, Groups};
+use crate::ready::capital;
 
 const NAMES: [&str; 7] = [
     "Review",
@@ -276,13 +277,7 @@ impl<'a> MineFold<'a> {
         if names.is_empty() {
             return String::new();
         }
-        let said = names.join(", ");
-        let mut chars = said.chars();
-        let first = chars
-            .next()
-            .map(|c| c.to_uppercase().collect::<String>())
-            .unwrap_or_default();
-        format!("{first}{}: clear", chars.as_str())
+        format!("{}: clear", capital(&names.join(", ")))
     }
 
     fn soft(&self, soft: &[Item], groups: &Groups) -> Value {

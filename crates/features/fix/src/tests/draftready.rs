@@ -1,6 +1,6 @@
 use prw_core::githost::{Why, Wrote};
 use prw_pr::engine::{PrivateHead, APP_DRAFT};
-use prw_pr::picture::{Picture, PrFlags};
+use prw_pr::picture::{MergeFacts, Picture, PrFlags, Review};
 use prw_pr::pr::Pr;
 use prw_store::keep::Keep;
 
@@ -53,6 +53,30 @@ fn nothing_left_marks_the_draft_ready_once() {
 
     assert!(!world.picture().flags.draft);
     assert!(!world.picture().by_app());
+}
+
+#[test]
+fn an_approved_draft_is_marked_ready_though_its_merge_still_waits_for_that() {
+    let approved = Picture {
+        reviews: vec![Review {
+            by: "ann".into(),
+            state: "APPROVED".into(),
+            head: "aaaa111".parse().ok(),
+            by_a_person: true,
+            ..Review::default()
+        }],
+        merge_facts: MergeFacts {
+            review_decision: "APPROVED".into(),
+            ..MergeFacts::default()
+        },
+        mine: true,
+        ..picture()
+    };
+    let mut world = world("ready-approved", Pr::WaitsForApproval, true, approved);
+
+    run(&mut world, &mocks_with_ready(1));
+
+    assert!(!world.picture().flags.draft);
 }
 
 #[test]

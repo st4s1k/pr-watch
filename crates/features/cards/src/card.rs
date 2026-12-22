@@ -201,7 +201,7 @@ impl Card {
     }
 
     pub fn nothing_left(&self) -> bool {
-        crate::ready::Ready::new(self).json()["ready"] == true
+        crate::ready::Ready::new(self).nothing_left()
     }
 
     pub(crate) fn last_activity(&self) -> i64 {

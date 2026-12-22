@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A card says "Ready to merge" only when the merge itself waits for nothing
+
+- **Fixed** An approved PR of yours no longer says "Ready to merge · all clear" while something still holds its merge. It now says "Not ready · 1 left before merge", and its one row says what the merge waits for and who moves it. An example is "GitHub blocks the merge: build never ran on this PR". Other examples are a first check that has not started, a compare with main, another base branch or a change you asked for.
+
 ### A ticket that is taken from you in Jira goes to Not yours also when it leaves My tickets, and its session goes on when you get it back
 
 - **Fixed** A ticket without a parent, or a story, that goes to a teammate in Jira now moves to Not yours at the second check that sees it, as a subtask does. Before, it kept its step, for example Building, and PR Watch could start a session to look at it. When the ticket is yours again and its session still runs, PR Watch now tells that session to go on. Before, the row said "working" and nobody worked.

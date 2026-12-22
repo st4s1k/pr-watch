@@ -42,7 +42,7 @@ Each PR row shows its mark, title, repo link, size, age, and current state word.
 
 ![A card showing the live progress line under the step strip while a session works](my-prs-live-line.png)
 
-When **Not ready** reaches zero, the card turns green and reads **Ready to merge · all clear**. When only a teammate approval remains, it reads **Ready for review** in blue with who was asked under **Reviewers**. PRs merged in the last day move to **Merged today** at the bottom. PRs with manual checks show **Left for you** tick boxes there ([a merged PR](../cards/README.md#a-merged-pr)).
+When **Not ready** reaches zero, the card turns green and reads **Ready to merge · all clear**. If something still holds the merge of an approved PR, such as a rule on GitHub, the card stays at **Not ready** and says what. When only a teammate approval remains, it reads **Ready for review** in blue with who was asked under **Reviewers**. PRs merged in the last day move to **Merged today** at the bottom. PRs with manual checks show **Left for you** tick boxes there ([a merged PR](../cards/README.md#a-merged-pr)).
 
 <details>
 <summary>Card controls, ready checks, failing checks, and stopped sessions</summary>

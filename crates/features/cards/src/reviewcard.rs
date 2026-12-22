@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 use crate::did::Did;
 use crate::mineentry::{list, said, text, truthy};
 use crate::minequeue::hours_start;
+use crate::ready::capital;
 use crate::reviewgo::ReviewGo;
 use crate::reviewrun::ReviewRun;
 
@@ -626,13 +627,6 @@ fn first<const N: usize>(keys: [&Value; N]) -> &Value {
     keys.into_iter()
         .find(|key| truthy(key))
         .unwrap_or(&Value::Null)
-}
-
-fn capital(words: &str) -> String {
-    let mut chars = words.chars();
-    chars.next().map_or_else(String::new, |first| {
-        first.to_uppercase().chain(chars).collect()
-    })
 }
 
 #[cfg(test)]

@@ -478,7 +478,7 @@ mod cards_ci_dot {
 mod cards_comment_words {
     use crate::common;
 
-    use common::ghworld::{node, open_prs};
+    use common::ghworld::{base_tip, compared, node, open_prs_with};
     use common::gitworld::TITLE;
     use common::server::Server;
     use common::World;
@@ -509,7 +509,14 @@ mod cards_comment_words {
         for (name, value) in extra.as_object().expect("extra") {
             fields[name] = value.clone();
         }
-        open_prs(&w.s, &[(167, node(167, "me", TITLE, &fields))]);
+        open_prs_with(
+            &w.s,
+            &[(167, node(167, "me", TITLE, &fields))],
+            vec![
+                base_tip("aaaa1111234"),
+                compared("aaaa1111234", "a000167", 0),
+            ],
+        );
         let run = w.run(&[], "", &["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
         let server = Server::start(&w.s, &[]);
@@ -653,7 +660,7 @@ mod cards_mine_state {
 mod cards_pills {
     use crate::common;
 
-    use common::ghworld::{base_tip, node, open_prs, open_prs_with};
+    use common::ghworld::{base_tip, compared, node, open_prs, open_prs_with};
     use common::server::Server;
     use common::ticketworld::T0;
     use common::PRW;
@@ -757,12 +764,6 @@ mod cards_pills {
     #[test]
     fn a_card_has_its_ticket_from_the_description_what_it_lacks_of_main_and_the_checks_it_never_ran(
     ) {
-        let compare = |head: &str, behind: u32| {
-            json!({
-                "call": format!("GET repos/acme/orders/compare/aaaa1111234...{head}?per_page=1"),
-                "body": {"behind_by": behind, "merge_base_commit": {"sha": "abcdef1234"}}
-            })
-        };
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         open_prs_with(
@@ -798,8 +799,8 @@ mod cards_pills {
             ],
             vec![
                 base_tip("aaaa1111234"),
-                compare("a000301", 3),
-                compare("a000302", 0),
+                compared("aaaa1111234", "a000301", 3),
+                compared("aaaa1111234", "a000302", 0),
             ],
         );
         let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);

@@ -5,11 +5,13 @@ use prw_types::clock;
 
 use prw_pr::call;
 use prw_pr::jobs::Job;
+use prw_pr::missing::Missing;
 use prw_pr::pr::Pr;
 use prw_pr::presses;
 
 use crate::asks::Asks;
 use crate::card::Card;
+use crate::mergeline::MergeLine;
 use crate::minefold::SESSION_CALL;
 
 pub(crate) fn tally(len: usize) -> u32 {
@@ -18,6 +20,13 @@ pub(crate) fn tally(len: usize) -> u32 {
 
 pub(crate) fn plural(count: u32, one: &str) -> String {
     format!("{count} {one}{}", if count == 1 { "" } else { "s" })
+}
+
+pub(crate) fn capital(words: &str) -> String {
+    let mut letters = words.chars();
+    letters.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(letters).collect()
+    })
 }
 
 fn point(number: u32, kind: &str, say: &str, owner: &str, act: Option<&str>) -> Value {
@@ -314,6 +323,36 @@ impl<'a> Ready<'a> {
         Some(item)
     }
 
+    fn merge_point(&self) -> Option<Value> {
+        let missing = self
+            .card
+            .missing
+            .iter()
+            .find(|missing| **missing != Missing::Mergeable)?;
+        let mover = self.card.owner_name();
+        let (number, owner) = match missing {
+            Missing::Blocked(_) | Missing::FirstCheck(_) => (6, "GitHub"),
+            Missing::Compare | Missing::Main | Missing::Behind => (6, "PR Watch"),
+            Missing::Base(_) | Missing::Held(_) => (4, "you"),
+            Missing::Findings(_) => (1, "the review"),
+            Missing::ChangeAsked => (9, mover.as_str()),
+            Missing::Draft
+            | Missing::PrivateReview
+            | Missing::Push
+            | Missing::Comments(_)
+            | Missing::Reader(_)
+            | Missing::ChangesRequested
+            | Missing::Approval
+            | Missing::NewApproval
+            | Missing::Conflicts
+            | Missing::CheckFailed
+            | Missing::Checks
+            | Missing::Mergeable => (6, mover.as_str()),
+        };
+        let say = capital(&MergeLine::words(missing));
+        Some(plain(number, "merge", &say, owner))
+    }
+
     fn call_point(&self) -> Value {
         if let Some(item) = self.session_call_point() {
             return item;
@@ -357,11 +396,7 @@ impl<'a> Ready<'a> {
                 .chars()
                 .take(CALL_CHARS)
                 .collect();
-            let mut letters = line.chars();
-            letters
-                .next()
-                .map(|first| first.to_uppercase().chain(letters).collect())
-                .unwrap_or_default()
+            capital(&line)
         })
     }
 
@@ -435,9 +470,16 @@ impl<'a> Ready<'a> {
         Some(json!({"text": text, "url": first.url}))
     }
 
+    pub(crate) fn nothing_left(&self) -> bool {
+        self.missing_points().is_empty()
+    }
+
     pub(crate) fn json(&self) -> Value {
-        let missing = self.missing_points();
+        let mut missing = self.missing_points();
         let approved = self.card.pic.approved();
+        if missing.is_empty() && approved {
+            missing.extend(self.merge_point());
+        }
         let mut items = missing.clone();
         let mut said = Value::Null;
         if !approved {

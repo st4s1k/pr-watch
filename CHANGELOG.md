@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Taking PR Watch's hook out of Claude Code leaves no empty entry
+
+- **Fixed** When only one of PR Watch's two hooks was in your Claude Code settings, taking it out no longer leaves an empty entry for the other. Before, that entry stayed in the file, and PR Watch then refused to put its hooks back.
+
 ### A story's status comment takes a teammate's new status again
 
 - **Fixed** When a teammate's subtask changes status, the status comment on your story in Jira now shows the new status at the next check. Before, Jira refused each of these updates, so the comment kept its old words for hours.

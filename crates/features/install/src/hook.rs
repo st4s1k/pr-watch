@@ -90,11 +90,14 @@ impl<'a> Hook<'a> {
 
     fn drop_ours(settings: &mut Value) {
         for event in EVENTS {
-            let Some(groups) = settings["hooks"][event].as_array_mut() else {
+            let Some(hooks) = settings.get_mut("hooks").and_then(Value::as_object_mut) else {
+                return;
+            };
+            let Some(groups) = hooks.get_mut(event).and_then(Value::as_array_mut) else {
                 continue;
             };
             for group in groups.iter_mut() {
-                if let Some(inner) = group["hooks"].as_array_mut() {
+                if let Some(inner) = group.get_mut("hooks").and_then(Value::as_array_mut) {
                     inner.retain(|hook| !Hook::ours(hook));
                 }
             }
@@ -104,9 +107,7 @@ impl<'a> Hook<'a> {
                     .is_none_or(|inner| !inner.is_empty())
             });
             if groups.is_empty() {
-                if let Some(hooks) = settings["hooks"].as_object_mut() {
-                    hooks.remove(event);
-                }
+                hooks.remove(event);
             }
         }
         if settings["hooks"]

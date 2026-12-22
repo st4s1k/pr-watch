@@ -167,7 +167,7 @@ impl ApprovalBack {
         if self.verdict == "approve" {
             return Err(Tried::Nothing);
         }
-        let Some(me) = repo.me.as_ref().map(prw_types::GitLogin::as_str) else {
+        let Some(me) = repo.me.as_ref() else {
             return Err(Tried::Due("your login is not known".into()));
         };
         let not_read =
@@ -182,7 +182,7 @@ impl ApprovalBack {
             .reviews(repo, pr.number())
             .map_err(|why| not_read("the reviews", &why))?;
         self.walk(&reviews, me)?;
-        if self.findings_stand_in(lane, host, repo, pr, me)? {
+        if self.findings_stand_in(lane, host, repo, pr, me.as_str())? {
             return Err(Tried::Kept);
         }
         let key_s = pr.to_string();
@@ -196,11 +196,11 @@ impl ApprovalBack {
         Ok(facts.head)
     }
 
-    fn walk(&self, reviews: &[HostReview], me: &str) -> Result<(), Tried> {
+    fn walk(&self, reviews: &[HostReview], me: &prw_types::GitLogin) -> Result<(), Tried> {
         let mut mine: Vec<&HostReview> = reviews
             .iter()
             .filter(|one| {
-                one.by.as_deref() == Some(me)
+                one.by.as_deref().is_some_and(|by| me.is(by))
                     && matches!(
                         one.state.as_str(),
                         "APPROVED" | "CHANGES_REQUESTED" | "DISMISSED"

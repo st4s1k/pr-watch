@@ -242,6 +242,47 @@ fn a_lock_post_that_timed_out_but_landed_is_found_and_taken_off() {
 }
 
 #[test]
+fn a_lock_post_that_timed_out_but_landed_is_found_when_github_writes_your_login_in_another_case() {
+    let mut w = World::new().with_lock("");
+    w.closed();
+    w.host.expect_reviews().returning(|_, _| {
+        let lock = |id: u64, login: &str| HostReview {
+            id,
+            by: Some(login.into()),
+            state: "CHANGES_REQUESTED".into(),
+            commit: "a000301".into(),
+            body: "Reviewing: step 1 of 6".into(),
+            ..HostReview::default()
+        };
+        Ok(vec![lock(9001, "Me"), lock(9003, "Me"), lock(9004, "vic")])
+    });
+    w.host.expect_review_off().returning(|_, _, _| false);
+    w.host
+        .expect_edit_review()
+        .withf(|_, _, id, _| id == "9003")
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done("9003".into()));
+    w.host
+        .expect_dismiss()
+        .withf(|_, _, id, message| id == "9003" && message == OFF)
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    let lock = w.lock().unwrap();
+    w.run(|post, conn| {
+        post.take_off(
+            &lock,
+            conn,
+            &repo(),
+            &pr(),
+            NOW,
+            &Off::Early(StopCause::Unknown),
+        )
+    })
+    .unwrap();
+    assert!(w.lock().is_none());
+}
+
+#[test]
 fn a_refresh_edits_the_lock_once_and_keeps_its_time() {
     let mut w = World::new().with_lock("9001");
     w.host

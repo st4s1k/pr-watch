@@ -184,6 +184,18 @@ pub(crate) mod github_owner {
     }
 
     #[test]
+    fn a_merged_pr_of_yours_is_found_when_github_writes_your_login_in_another_case() {
+        let nodes = json!([{"number": 160, "state": "MERGED", "baseRefName": "main", "headRefOid": "abcdef0",
+        "author": {"login": "Me"}, "isCrossRepository": false}]);
+        let _s = testkit::Sandbox::answering(&json!([listed(&nodes, &[])]));
+        let github = GithubApi::new();
+        assert_eq!(
+            github.merged_under(&repo(), "feature/x", "main").unwrap(),
+            Some((prw_types::PrNumber::new(160), "abcdef0".parse().unwrap()))
+        );
+    }
+
+    #[test]
     fn my_merged_prs_are_one_search() {
         let found = json!({"data": {"search": {"nodes": [
             {"number": 12, "headRefOid": "abcdef0", "isCrossRepository": false},

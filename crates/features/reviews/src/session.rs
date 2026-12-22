@@ -444,7 +444,7 @@ impl<'a> SessionWords<'a> {
             .thread_starter(repo, thread)
             .map_err(|e| refused(e.to_string()))?;
         match began {
-            Some(author) if repo.me.as_ref().is_some_and(|me| author == *me) => {
+            Some(author) if repo.me.as_ref().is_some_and(|me| me.is(author.as_str())) => {
                 self.resolve(repo, thread)
             }
             Some(author) => Err(refused(format!(
@@ -536,7 +536,7 @@ impl<'a> SessionWords<'a> {
             .comment_author(repo, comment)
             .map_err(|e| refused(e.to_string()))?;
         match author {
-            Some(author) if repo.me.as_ref().is_some_and(|me| author == *me) => Self::host(
+            Some(author) if repo.me.as_ref().is_some_and(|me| me.is(author.as_str())) => Self::host(
                 self.host
                     .edit_inline(repo, comment, &body)
                     .landed()

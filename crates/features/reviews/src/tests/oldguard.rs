@@ -99,29 +99,41 @@ fn sweep(world: &mut World, guard: &OldGuard, found: &mut Vec<Picture>) {
 
 #[test]
 fn the_first_check_releases_a_standing_hold_folds_it_away_and_does_it_once() {
-    let mut world = World::new("old-guard-once");
-    let mut host = MockGitHost::new();
-    listed(&mut host, 80, vec![rest(8002, "me", 1, STALE)]);
-    nodes(&mut host, vec![node(8002, "DISMISSED", STALE)]);
-    dismissed(&mut host, 80, "8002");
-    host.expect_minimize()
-        .withf(|_, id| id == "PRR_8002")
-        .times(1)
-        .returning(|_, _| Wrote::Done(String::new()));
-    let guard = OldGuard::of(&host);
-    let mut found = vec![picture(80, true)];
-    let ((), said) = log::captured(|| sweep(&mut world, &guard, &mut found));
-    assert!(
-        said.iter().any(|line| line
-            == "orders PR 80: released from the update (the Stale-main guard left pr-watch): 8002"),
-        "{said:?}"
-    );
-    assert!(
-        said.iter()
-            .any(|line| line == "orders PR 80: folded away 1 released hold"),
-        "{said:?}"
-    );
-    sweep(&mut world, &guard, &mut found);
+    let node = |id: u64, login: &str| Post {
+        by: Some(login.into()),
+        ..node(id, "DISMISSED", STALE)
+    };
+    for login in ["me", "Me"] {
+        let mut world = World::new("old-guard-once");
+        let mut host = MockGitHost::new();
+        listed(
+            &mut host,
+            80,
+            vec![rest(8002, login, 1, STALE), rest(8003, "vic", 2, STALE)],
+        );
+        nodes(&mut host, vec![node(8002, login), node(8003, "vic")]);
+        dismissed(&mut host, 80, "8002");
+        host.expect_minimize()
+            .withf(|_, id| id == "PRR_8002")
+            .times(1)
+            .returning(|_, _| Wrote::Done(String::new()));
+        let guard = OldGuard::of(&host);
+        let mut found = vec![picture(80, true)];
+        let ((), said) = log::captured(|| sweep(&mut world, &guard, &mut found));
+        assert!(
+            said.iter().any(|line| {
+                line
+            == "orders PR 80: released from the update (the Stale-main guard left pr-watch): 8002"
+            }),
+            "{said:?}"
+        );
+        assert!(
+            said.iter()
+                .any(|line| line == "orders PR 80: folded away 1 released hold"),
+            "{said:?}"
+        );
+        sweep(&mut world, &guard, &mut found);
+    }
 }
 
 #[test]

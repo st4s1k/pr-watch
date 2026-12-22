@@ -211,6 +211,20 @@ fn an_approval_the_lock_dropped_comes_back_once_at_its_head() {
 }
 
 #[test]
+fn an_approval_comes_back_when_github_writes_your_login_in_another_case() {
+    let mut w = World::new();
+    w.facts(true, HEAD);
+    let mut list = vec![approval(1, HEAD), lock(LOCK, "DISMISSED")];
+    for one in &mut list {
+        one.by = Some("Me".into());
+    }
+    w.reviews(list);
+    w.approves(1);
+    assert_eq!(w.off(&ended("comment", None)), Tried::Back);
+    assert!(!w.due());
+}
+
+#[test]
 fn no_approval_comes_back_when_the_head_moved_since_it() {
     let mut w = World::new();
     w.facts(true, "a000302");

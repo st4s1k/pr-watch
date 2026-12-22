@@ -268,7 +268,10 @@ fn resolve_refuses_a_thread_another_reviewer_began() {
         .expect_thread_starter()
         .returning(|_, _| Ok(Some("vic".parse().unwrap())));
     let said = w.run(|words, _| words.resolve_own(&repo(), "t-3"));
-    assert!(said.unwrap_err().line.contains("begun by vic"));
+    assert_eq!(
+        said.unwrap_err().line,
+        "t-3 was begun by vic, not by me: only its author closes it"
+    );
 }
 
 #[test]
@@ -277,6 +280,21 @@ fn resolve_closes_a_thread_you_began_once() {
     w.host
         .expect_thread_starter()
         .returning(|_, _| Ok(Some("me".parse().unwrap())));
+    w.host
+        .expect_resolve()
+        .withf(|_, thread| thread == "t-3")
+        .times(1)
+        .returning(|_, _| Wrote::Done(String::new()));
+    let said = w.run(|words, _| words.resolve_own(&repo(), "t-3"));
+    assert_eq!(said.unwrap(), "t-3: resolved\n");
+}
+
+#[test]
+fn resolve_closes_a_thread_you_began_when_github_writes_your_login_in_another_case() {
+    let mut w = World::new();
+    w.host
+        .expect_thread_starter()
+        .returning(|_, _| Ok(Some("Me".parse().unwrap())));
     w.host
         .expect_resolve()
         .withf(|_, thread| thread == "t-3")
@@ -341,6 +359,22 @@ fn edit_changes_the_sessions_own_inline_comment_once_with_its_text() {
 }
 
 #[test]
+fn edit_changes_your_comment_when_github_writes_your_login_in_another_case() {
+    let mut w = World::new().claimed();
+    let file = w.file("note.md", "Rename this, and its test.");
+    w.host
+        .expect_comment_author()
+        .returning(|_, _| Ok(Some("Me".parse().unwrap())));
+    w.host
+        .expect_edit_inline()
+        .withf(|_, id, body| id == "17375" && body == "Rename this, and its test.")
+        .times(1)
+        .returning(|_, _, _| Wrote::Done(String::new()));
+    let said = w.run(|words, ctx| words.edit(ctx, &repo(), &pr(), "s1", "17375", &file));
+    assert_eq!(said.unwrap(), "comment 17375: edited\n");
+}
+
+#[test]
 fn edit_refuses_a_comment_another_account_wrote() {
     let mut w = World::new().claimed();
     let file = w.file("note.md", "Rename this.");
@@ -348,7 +382,10 @@ fn edit_refuses_a_comment_another_account_wrote() {
         .expect_comment_author()
         .returning(|_, _| Ok(Some("vic".parse().unwrap())));
     let said = w.run(|words, ctx| words.edit(ctx, &repo(), &pr(), "s1", "17376", &file));
-    assert!(said.unwrap_err().line.contains("written by vic"));
+    assert_eq!(
+        said.unwrap_err().line,
+        "comment 17376 was written by vic, not by me: only your own comment is edited"
+    );
 }
 
 #[test]

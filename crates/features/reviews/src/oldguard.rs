@@ -11,6 +11,7 @@ use prw_store::check::Round;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
+use prw_types::GitLogin;
 
 use crate::Error;
 
@@ -73,15 +74,19 @@ impl<'a> OldGuard<'a> {
         lockline::of(body.trim_start()).is_some()
     }
 
+    fn mine(by: Option<&str>, me: Option<&GitLogin>) -> bool {
+        by.zip(me).is_some_and(|(by, me)| me.is(by))
+    }
+
     fn decisive<'v>(
         reviews: &'v [HostReview],
-        me: &str,
+        me: Option<&GitLogin>,
         keep: impl Fn(&HostReview) -> bool,
     ) -> Vec<&'v HostReview> {
         let mut found: Vec<&HostReview> = reviews
             .iter()
             .filter(|one| {
-                one.by.as_deref() == Some(me)
+                Self::mine(one.by.as_deref(), me)
                     && matches!(
                         one.state.as_str(),
                         "APPROVED" | "CHANGES_REQUESTED" | "DISMISSED"
@@ -93,10 +98,10 @@ impl<'a> OldGuard<'a> {
         found
     }
 
-    fn holds(reviews: &[HostReview], me: &str) -> (Vec<u64>, bool) {
+    fn holds(reviews: &[HostReview], me: Option<&GitLogin>) -> (Vec<u64>, bool) {
         let mine: Vec<&HostReview> = reviews
             .iter()
-            .filter(|one| one.by.as_deref() == Some(me) && one.state == "CHANGES_REQUESTED")
+            .filter(|one| Self::mine(one.by.as_deref(), me) && one.state == "CHANGES_REQUESTED")
             .collect();
         let asks: Vec<&HostReview> = mine
             .iter()
@@ -131,8 +136,8 @@ impl<'a> OldGuard<'a> {
         })
     }
 
-    fn stale<'v>(found: &'v Posted, me: &str) -> Vec<(&'v str, &'static str)> {
-        let ours = |one: &Post| one.by.as_deref() == Some(me);
+    fn stale<'v>(found: &'v Posted, me: Option<&GitLogin>) -> Vec<(&'v str, &'static str)> {
+        let ours = |one: &Post| Self::mine(one.by.as_deref(), me);
         let latest = found
             .reviews
             .iter()
@@ -178,10 +183,7 @@ impl<'a> OldGuard<'a> {
 
     fn tidy(&self, repo: &Repo, number: prw_types::PrNumber) -> Result<bool, Error> {
         let at = format!("{} PR {number}", repo.name);
-        let (released, waits) = Self::holds(
-            &self.host.reviews(repo, number)?,
-            repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
-        );
+        let (released, waits) = Self::holds(&self.host.reviews(repo, number)?, repo.me.as_ref());
         if !released.is_empty() {
             for id in &released {
                 self.host
@@ -195,10 +197,7 @@ impl<'a> OldGuard<'a> {
             ));
         }
         let found = self.host.posted(repo, number)?;
-        let folds = Self::stale(
-            &found,
-            repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
-        );
+        let folds = Self::stale(&found, repo.me.as_ref());
         for (id, _) in &folds {
             self.host.minimize(repo, id).landed()?;
         }

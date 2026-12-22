@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Your GitHub login works in any letter case in Settings
+
+- **Fixed** Your GitHub login may now be typed in any letter case in Settings. Before, with "OctoCat" typed for "octocat", a review's lock could stay on a teammate's PR as "changes requested". An approval that a lock took away did not come back. A session could not edit your comment or close your thread.
+
 ### Building an image with Jib in a session no longer makes macOS ask about Docker Desktop's data
 
 - **Fixed** When a session builds an image with Jib, macOS no longer asks for access to Docker Desktop's data. The session now reads your saved Docker logins from the keychain there too. Before, macOS could ask again at each build. Your own `~/.docker` folder is not changed.

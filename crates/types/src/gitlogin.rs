@@ -1,8 +1,12 @@
 crate::textid::text_id!(GitLogin, BadGitLogin, "is not a git login");
 
 impl GitLogin {
+    pub fn is(&self, login: &str) -> bool {
+        self.0.eq_ignore_ascii_case(login)
+    }
+
     pub fn eq_ignore_ascii_case(&self, other: &GitLogin) -> bool {
-        self.0.eq_ignore_ascii_case(&other.0)
+        self.is(&other.0)
     }
 
     pub fn someone() -> GitLogin {

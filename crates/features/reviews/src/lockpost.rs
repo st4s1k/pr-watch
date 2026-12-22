@@ -89,7 +89,7 @@ impl<'a> LockPost<'a> {
             .filter(|one| {
                 repo.me
                     .as_ref()
-                    .is_some_and(|me| one.by.as_deref() == Some(me.as_str()))
+                    .is_some_and(|me| one.by.as_deref().is_some_and(|by| me.is(by)))
                     && one.state == "CHANGES_REQUESTED"
                     && one.commit == lock.head.as_str()
                     && prw_pr::lockline::of(&one.body).is_some()

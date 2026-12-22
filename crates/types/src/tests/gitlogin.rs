@@ -15,6 +15,16 @@ fn valid_git_logins_parse_display_and_match_case() {
 }
 
 #[test]
+fn a_login_is_the_same_person_in_any_letter_case_and_no_one_else() {
+    let login: GitLogin = "OctoCat".parse().unwrap();
+    assert!(login.is("OctoCat"));
+    assert!(login.is("octocat"));
+    assert!(!login.is("octocats"));
+    assert!(!login.is("someone"));
+    assert!(!login.is(""));
+}
+
+#[test]
 fn invalid_git_logins_are_rejected() {
     for raw in [
         "", "a b", "a:b", "a@b", "a/b", "a\\b", "../x", "a\nb", ".", "..", "a..b", ".a", "a.",

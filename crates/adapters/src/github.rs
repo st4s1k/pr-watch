@@ -1105,10 +1105,11 @@ impl GitHost for GithubApi {
         };
         let by_you = newest["state"] == "MERGED"
             && newest["baseRefName"] == default
-            && repo
-                .me
-                .as_ref()
-                .is_some_and(|me| newest["author"]["login"] == me.as_str());
+            && repo.me.as_ref().is_some_and(|me| {
+                newest["author"]["login"]
+                    .as_str()
+                    .is_some_and(|by| me.is(by))
+            });
         Ok(by_you
             .then(|| {
                 Some((

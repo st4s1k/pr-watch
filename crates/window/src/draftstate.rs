@@ -267,7 +267,11 @@ impl DraftState {
                     self.said = Some(said);
                 }
             }
-            Doing::Unlink => {}
+            Doing::Unlink => {
+                if !ok {
+                    self.said = Some(said);
+                }
+            }
             Doing::Title(kept) => match (&mut self.shown, ok) {
                 (Some(draft), true) => Arc::make_mut(draft).summary.clone_from(kept),
                 (shown, _) => {

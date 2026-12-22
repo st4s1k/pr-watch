@@ -205,6 +205,27 @@ fn open_shows_the_draft_beside_the_chat_and_a_link_comes_off_with_its_x() {
         label_shown(&harness, "Message"),
         "the chat stays beside the draft and usable"
     );
+    assert!(!label_shown(&harness, "That link is not there."));
+}
+
+#[test]
+fn a_link_the_draft_could_not_drop_stays_and_says_why() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.tool_post_answers(
+        "/api/newticket/unlink",
+        vec![answer(
+            false,
+            json!({"ok": false, "message": "That link is not there."}),
+        )],
+    );
+    let mut harness = drafted("draft-unlink-refused.json", prw);
+    harness.get_by_label("Open \u{203a}").click();
+    harness.run_steps(8);
+    harness.get_by_label("Remove relates to SHOP-8600").click();
+    harness.run_steps(8);
+    assert_eq!(posted(&seen, "/api/newticket/unlink").len(), 1);
+    assert!(label_shown(&harness, "That link is not there."));
+    harness.get_by_label("relates to SHOP-8600");
 }
 
 #[test]

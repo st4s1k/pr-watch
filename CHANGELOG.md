@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A link the new-ticket draft could not drop says why, and a panel press that got no answer says so
+
+- **Fixed** In a new ticket's draft, when the x on a link cannot take the link off, the draft now says why. Before, the link stayed and nothing was said.
+- **Fixed** In the menu-bar panel, a press that ends without an answer now says so in the panel, for example Shut down or a new check interval. Before, it looked as if it had worked.
+
 ### A check with a story waiting for main's run ends sooner
 
 - **Changed** A check with a story that waits for main's run ends sooner. It uses the read of main it made moments before, and asks GitHub again only when that read says nothing about the story's merge.

@@ -8,6 +8,8 @@ use egui_kittest::Harness;
 use panelled::Panelled;
 use prw_window::app::App;
 use prw_window::appmenu::AppMenu;
+use prw_window::panel::PanelPress;
+use prw_window::panelstate::{PanelGo, PanelState};
 use prw_window::tray::{Bar, Click, Item, Listen, Tray};
 use prw_window::traymenu::Entry;
 use std::path::PathBuf;
@@ -269,4 +271,34 @@ fn the_panel_asks_for_its_height_once_per_change() {
         asked += inner_sizes(&panel);
     }
     assert_eq!(asked, 1);
+}
+
+fn note_seen(drop_press: bool) -> PanelState {
+    let (mut prw, asked) = Panelled::new(&[WORLD]);
+    prw.drop_press = drop_press;
+    let mut state = PanelState::default();
+    state.poll(&prw, 0.0);
+    state.go(PanelGo::NoteSeen, &prw);
+    state.poll(&prw, 0.1);
+    let asked = asked.lock().unwrap();
+    assert_eq!(asked.presses, [PanelPress::PauseNoteSeen]);
+    assert_eq!(
+        asked.panel_reads, 2,
+        "the panel is read again after a press"
+    );
+    drop(asked);
+    state
+}
+
+#[test]
+fn a_panel_press_that_ends_without_an_answer_says_so() {
+    assert_eq!(
+        note_seen(true).failed.as_deref(),
+        Some("The press ended without an answer")
+    );
+}
+
+#[test]
+fn a_panel_press_that_is_answered_says_nothing() {
+    assert_eq!(note_seen(false).failed, None);
 }

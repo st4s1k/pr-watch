@@ -244,7 +244,11 @@ impl PanelState {
         let pressed = self.pressing.len();
         self.pressing.retain_mut(|receiver| {
             match Reading::<Result<String, String>>::recv_raw(receiver) {
-                Some(Some(Ok(_)) | None) => false,
+                Some(Some(Ok(_))) => false,
+                Some(None) => {
+                    self.failed = Some("The press ended without an answer".into());
+                    false
+                }
                 Some(Some(Err(why))) => {
                     self.failed = Some(why);
                     false

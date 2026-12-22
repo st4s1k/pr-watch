@@ -22,6 +22,7 @@ pub struct Panelled {
     pub asked: Arc<Mutex<Asked>>,
     pub look: Option<Appearance>,
     pub hold_check: bool,
+    pub drop_press: bool,
     held_checks: Mutex<Vec<Sender<Result<String, String>>>>,
 }
 
@@ -38,6 +39,7 @@ impl Panelled {
             asked: Arc::clone(&asked),
             look: None,
             hold_check: false,
+            drop_press: false,
             held_checks: Mutex::new(Vec::new()),
         };
         (fake, asked)
@@ -84,6 +86,9 @@ impl Prw for Panelled {
 
     fn panel_press(&self, press: PanelPress) -> Reply<String> {
         self.asked.lock().unwrap().presses.push(press);
+        if self.drop_press {
+            return silent();
+        }
         let (send, receive) = channel();
         let _ = send.send(Ok("done".to_string()));
         receive

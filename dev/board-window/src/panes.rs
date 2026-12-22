@@ -1,5 +1,6 @@
-use crate::cards::{section, Head, TOP};
+use crate::cards::TOP;
 use crate::jobs::Jobs;
+use crate::jobset;
 use crate::lane::Lanes;
 use crate::notes;
 use crate::pin;
@@ -36,6 +37,33 @@ impl ActivityTab {
             ActivityTab::Jobs => "Jobs",
             ActivityTab::Sessions => "Sessions",
             ActivityTab::Released => "Released",
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Hash)]
+pub enum SettingsTab {
+    #[default]
+    Sources,
+    Runners,
+    BySize,
+    Jobs,
+}
+
+impl SettingsTab {
+    pub const ALL: [SettingsTab; 4] = [
+        SettingsTab::Sources,
+        SettingsTab::Runners,
+        SettingsTab::BySize,
+        SettingsTab::Jobs,
+    ];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            SettingsTab::Sources => "Sources",
+            SettingsTab::Runners => "Runners",
+            SettingsTab::BySize => "By size",
+            SettingsTab::Jobs => "Jobs",
         }
     }
 }
@@ -97,14 +125,20 @@ impl DevCard {
     }
 }
 
-fn activity_body(ui: &mut Ui, board: &mut Board) {
+fn tab_strip<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    all: &[T],
+    title: fn(T) -> &'static str,
+    picked: &mut T,
+) -> bool {
     let t = theme::tokens(ui.ctx());
+    let was = *picked;
     let full_x = ui.available_rect_before_wrap().x_range();
     let bar = ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = theme::NO_GAP;
         let mut active_rect = None;
-        for tab in ActivityTab::ALL {
-            let active = board.activity_tab == tab;
+        for &tab in all {
+            let active = *picked == tab;
             let font = if active {
                 theme::semibold(theme::BODY)
             } else {
@@ -112,14 +146,14 @@ fn activity_body(ui: &mut Ui, board: &mut Board) {
             };
             let galley =
                 ui.painter()
-                    .layout_no_wrap(tab.title().to_string(), font, theme::INHERITED);
+                    .layout_no_wrap(title(tab).to_string(), font, theme::INHERITED);
             let size = egui::vec2(
                 galley.size().x + theme::PAD + theme::PAD,
                 theme::CONTROL_HIGH + theme::TIGHT_GAP,
             );
             let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
             response.widget_info(|| {
-                egui::WidgetInfo::selected(egui::accesskit::Role::Tab, true, active, tab.title())
+                egui::WidgetInfo::selected(egui::accesskit::Role::Tab, true, active, title(tab))
             });
             let colour = if active || response.hovered() {
                 t.text
@@ -131,11 +165,10 @@ fn activity_body(ui: &mut Ui, board: &mut Board) {
                 rect.center().y - galley.size().y / 2.0,
             );
             ui.painter().galley(text_pos, galley, colour);
-            if response.clicked() && board.activity_tab != tab {
-                board.activity_tab = tab;
-                board.opened = None;
+            if response.clicked() {
+                *picked = tab;
             }
-            if board.activity_tab == tab {
+            if *picked == tab {
                 active_rect = Some(rect);
             }
         }
@@ -152,6 +185,18 @@ fn activity_body(ui: &mut Ui, board: &mut Board) {
         );
     }
     ui.add_space(theme::SMALL_GAP);
+    *picked != was
+}
+
+fn activity_body(ui: &mut Ui, board: &mut Board) {
+    if tab_strip(
+        ui,
+        &ActivityTab::ALL,
+        ActivityTab::title,
+        &mut board.activity_tab,
+    ) {
+        board.opened = None;
+    }
     match board.activity_tab {
         ActivityTab::Runners => runners::body(ui, board),
         ActivityTab::Jobs => Jobs::body(ui, board),
@@ -161,36 +206,16 @@ fn activity_body(ui: &mut Ui, board: &mut Board) {
 }
 
 fn build_settings_body(ui: &mut Ui, board: &mut Board) {
-    section(
+    tab_strip(
         ui,
-        board,
-        true,
-        &Head::new("BUILD SETTINGS SOURCES", "Sources"),
-        |_, _| {},
-        Sources::body,
+        &SettingsTab::ALL,
+        SettingsTab::title,
+        &mut board.settings_tab,
     );
-    section(
-        ui,
-        board,
-        false,
-        &Head::new("BUILD SETTINGS RUNNERS", "Runners"),
-        |_, _| {},
-        settings::runners_body,
-    );
-    section(
-        ui,
-        board,
-        false,
-        &Head::new("BUILD SETTINGS BY SIZE", "By size"),
-        |_, _| {},
-        settings::by_size_body,
-    );
-    section(
-        ui,
-        board,
-        false,
-        &Head::new("BUILD SETTINGS JOBS", "Jobs settings"),
-        |_, _| {},
-        crate::jobset::settings,
-    );
+    match board.settings_tab {
+        SettingsTab::Sources => Sources::body(ui, board),
+        SettingsTab::Runners => settings::runners_body(ui, board),
+        SettingsTab::BySize => settings::by_size_body(ui, board),
+        SettingsTab::Jobs => jobset::settings(ui, board),
+    }
 }

@@ -1,7 +1,7 @@
 use crate::common;
 
 use common::watching::{usage_world, window_on, Watching};
-use eframe::egui::{vec2, ViewportEvent, ViewportId};
+use eframe::egui::{accesskit::Role, vec2, ViewportEvent, ViewportId};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
@@ -2362,9 +2362,9 @@ fn build_activity_tabs_switch_between_runners_jobs_sessions_and_released() {
     );
     assert!(
         harness
-            .query_all_by_label("Jobs settings")
+            .query_all_by_label("groom model")
             .all(|n| !rect.contains(n.rect().center())),
-        "Jobs tab must not draw Jobs settings"
+        "Jobs tab must not draw the job settings"
     );
 
     harness
@@ -2487,38 +2487,58 @@ fn topics_pane_draws_topics_and_digs_without_tools_dir() {
 }
 
 #[test]
-fn build_settings_shows_four_open_sections() {
+fn build_settings_shows_four_tabs_with_one_body_at_a_time() {
     let mut harness = open_populated_board("dev-settings-pane.json");
     harness.state_mut().focus_pane(Pane::BuildSettings);
     harness.run_steps(6);
 
     let rect = harness.state().pane_rect(Pane::BuildSettings).unwrap();
-    for label in ["Sources", "Runners", "By size", "Jobs settings"] {
-        assert!(
+    let inside = |harness: &Harness<'static, App>, role: Role, label: &str| {
+        harness
+            .query_all_by_role_and_label(role, label)
+            .filter(|n| rect.contains(n.rect().center()))
+            .count()
+    };
+    let tabs = [
+        ("Sources", "Sources use"),
+        ("Runners", "source runner"),
+        ("By size", "by size source"),
+        ("Jobs", "jobs source"),
+    ];
+    for (at, (picked, _)) in tabs.into_iter().enumerate() {
+        for (name, _) in tabs {
+            assert_eq!(
+                inside(&harness, Role::Tab, name),
+                1,
+                "Build settings has no tab {name:?} while {picked:?} is open"
+            );
+        }
+        if at > 0 {
             harness
-                .query_all_by_label(label)
-                .any(|n| n.rect().center().x >= rect.left() && n.rect().center().x <= rect.right()),
-            "Build settings missing {label:?}"
-        );
-    }
-    harness
-        .query_all_by_label("Sources")
-        .find(|n| rect.contains(n.rect().center()))
-        .expect("Sources section header")
-        .click();
-    harness
-        .query_all_by_label("Runners")
-        .find(|n| rect.contains(n.rect().center()))
-        .expect("Runners section header")
-        .click();
-    harness.run_steps(6);
-    for label in ["By size", "Jobs settings"] {
-        assert!(
-            harness
-                .query_all_by_label(label)
-                .any(|n| rect.contains(n.rect().center())),
-            "Build settings missing visible {label:?} after folding upper sections"
-        );
+                .query_all_by_role_and_label(Role::Tab, picked)
+                .find(|n| rect.contains(n.rect().center()))
+                .unwrap()
+                .click();
+            harness.run_steps(6);
+        }
+        for (name, control) in tabs {
+            assert_eq!(
+                inside(&harness, Role::ComboBox, control),
+                usize::from(name == picked),
+                "{control:?} while {picked:?} is open"
+            );
+        }
+        for title in tabs
+            .map(|(name, _)| name)
+            .into_iter()
+            .chain(["Jobs settings"])
+        {
+            assert_eq!(
+                inside(&harness, Role::DisclosureTriangle, &format!("fold {title}")),
+                0,
+                "{title:?} still has its own title line"
+            );
+        }
     }
 }
 

@@ -20,7 +20,7 @@ const INSET: f32 = 6.0;
 
 struct LayoutPick {
     set: Settings,
-    by_size_step: Step,
+    by_size_step: Option<Step>,
     any_runs_on: bool,
     any_workflows: bool,
     need: Option<f32>,
@@ -29,9 +29,9 @@ struct LayoutPick {
 }
 
 impl LayoutPick {
-    fn of(ui: &Ui, b: &Board) -> Self {
+    fn of(ui: &Ui, b: &Board, over_by_size: bool) -> Self {
         let set = b.snap.settings.as_ref().clone();
-        let by_size_step = picked_source(b, &set, BY_SIZE_SOURCE);
+        let by_size_step = over_by_size.then(|| picked_source(b, &set, BY_SIZE_SOURCE));
         let any_runs_on = RUNNERS.iter().any(|(k, _)| show_runs_on(&set, k));
         let any_workflows = RUNNERS.iter().any(|(k, _)| show_workflows(&set, k));
         let need = one_row_width(ui, &set, by_size_step, any_runs_on, any_workflows);
@@ -50,7 +50,7 @@ impl LayoutPick {
 }
 
 pub fn settings(ui: &mut Ui, b: &mut Board) {
-    let pick = LayoutPick::of(ui, b);
+    let pick = LayoutPick::of(ui, b, true);
     let why = two_rows_why(pick.need, pick.room);
     egui::ScrollArea::horizontal()
         .id_salt(("settings scroll", pick.one))
@@ -59,7 +59,9 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
             inset(ui, |ui| {
                 let w = wide(ui, &pick.set, pick.by_size_step, pick.any_runs_on);
                 draw_runners(ui, b, &pick, w.as_ref());
-                by_size(ui, b, &pick.set, w.as_ref(), pick.one);
+                ui.add_space(BY_SIZE_GAP);
+                let cols = w.map(|w| SizeCols::under_runners(ui, &w, pick.one));
+                by_size_table(ui, b, &pick.set, &cols.unwrap_or_default());
             });
         });
     if let Some(why) = why {
@@ -71,7 +73,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
 }
 
 pub fn runners_body(ui: &mut Ui, b: &mut Board) {
-    let pick = LayoutPick::of(ui, b);
+    let pick = LayoutPick::of(ui, b, false);
     let why = two_rows_why(pick.need, pick.room);
     egui::ScrollArea::horizontal()
         .id_salt(("settings runners scroll", pick.one))
@@ -91,14 +93,16 @@ pub fn runners_body(ui: &mut Ui, b: &mut Board) {
 }
 
 pub fn by_size_body(ui: &mut Ui, b: &mut Board) {
-    let pick = LayoutPick::of(ui, b);
+    let set = b.snap.settings.as_ref().clone();
+    let room = ui.available_width();
     egui::ScrollArea::horizontal()
-        .id_salt(("settings by size scroll", pick.one))
+        .id_salt("settings by size scroll")
         .show(ui, |ui| {
-            ui.set_max_width(pick.room);
+            ui.set_max_width(room);
             inset(ui, |ui| {
-                let w = wide(ui, &pick.set, pick.by_size_step, pick.any_runs_on);
-                by_size_table(ui, b, &pick.set, w.as_ref(), pick.one);
+                let step = picked_source(b, &set, BY_SIZE_SOURCE);
+                let cols = size_widths(ui, &set, step).map(|sizes| SizeCols::alone(ui, sizes));
+                by_size_table(ui, b, &set, &cols.unwrap_or_default());
             });
         });
 }
@@ -127,7 +131,7 @@ pub fn two_rows_why(need: Option<f32>, room: f32) -> Option<String> {
 fn one_row_width(
     ui: &Ui,
     s: &Settings,
-    by_size_step: Step,
+    by_size_step: Option<Step>,
     any_runs_on: bool,
     any_workflows: bool,
 ) -> Option<f32> {
@@ -139,7 +143,6 @@ fn one_row_width(
 
 struct Wide {
     runner: f32,
-    by_size_label: f32,
     plan_model: f32,
     plan_effort: f32,
     build_model: f32,
@@ -173,12 +176,7 @@ fn size_cell_floor(ui: &Ui, s: &Settings, step: Step, size: &str) -> f32 {
         .fold(0.0, f32::max)
 }
 
-fn wide(ui: &Ui, s: &Settings, by_size_step: Step, any_runs_on: bool) -> Option<Wide> {
-    let ctx = ui.ctx();
-    let widest = |salts: Vec<egui::IdSalt>| widest_face(ctx, salts);
-    let runners = |f: &dyn Fn(&str) -> egui::IdSalt| {
-        RUNNERS.iter().map(|(k, _)| f(owner(k))).collect::<Vec<_>>()
-    };
+fn size_widths(ui: &Ui, s: &Settings, step: Step) -> Option<[f32; 4]> {
     let size = |i: usize| {
         let salts = ["plan", "build", "review"]
             .iter()
@@ -187,11 +185,19 @@ fn wide(ui: &Ui, s: &Settings, by_size_step: Step, any_runs_on: bool) -> Option<
                 ["model", "effort"].map(|what| {
                     egui::IdSalt::new(format!("by size {st} {} {what}", SIZES[i].to_lowercase()))
                 })
-            })
-            .collect();
-        Some(widest(salts)?.max(size_cell_floor(ui, s, by_size_step, SIZES[i])))
+            });
+        Some(widest_face(ui.ctx(), salts)?.max(size_cell_floor(ui, s, step, SIZES[i])))
     };
-    let sizes = [size(0)?, size(1)?, size(2)?, size(3)?];
+    Some([size(0)?, size(1)?, size(2)?, size(3)?])
+}
+
+fn wide(ui: &Ui, s: &Settings, by_size_step: Option<Step>, any_runs_on: bool) -> Option<Wide> {
+    let ctx = ui.ctx();
+    let widest = |salts: Vec<egui::IdSalt>| widest_face(ctx, salts);
+    let runners = |f: &dyn Fn(&str) -> egui::IdSalt| {
+        RUNNERS.iter().map(|(k, _)| f(owner(k))).collect::<Vec<_>>()
+    };
+    let sizes = by_size_step.map_or(Some([0.0; 4]), |step| size_widths(ui, s, step))?;
     let runner = RUNNERS
         .iter()
         .fold(text_width(ui, "Runner", regular(BODY)), |m, (_, n)| {
@@ -207,14 +213,8 @@ fn wide(ui: &Ui, s: &Settings, by_size_step: Step, any_runs_on: bool) -> Option<
     } else {
         0.0
     };
-    let by_size_label = text_width(ui, BY_SIZE_MODEL_LABEL, regular(BODY)).max(text_width(
-        ui,
-        BY_SIZE_EFFORT_LABEL,
-        regular(BODY),
-    )) + ui.spacing().button_padding.x;
     Some(Wide {
         runner,
-        by_size_label,
         plan_model: widest(runners(&|o| egui::IdSalt::new(format!("{o} plan model"))))?
             .max(sizes[0]),
         plan_effort: widest(runners(&|o| egui::IdSalt::new(format!("{o} plan effort"))))?
@@ -496,7 +496,9 @@ pub const BY_SIZE_EFFORT_LABEL: &str = "Effort";
 const BY_SIZE_HEADING: &str =
     "The model and effort a plan or build session takes when its runner's model or effort is By size, for each item size. The Review row holds the review after an M, L or XL build.";
 
-const BY_SIZE_GAP: f32 = 10.0;
+const BY_SIZE_GAP: f32 = 20.0;
+const BY_SIZE_STAGES: [(&str, &str); 3] =
+    [("plan", "Plan"), ("build", "Build"), ("review", "Review")];
 
 pub const BY_SIZE_SOURCE: &str = "by size source";
 
@@ -539,37 +541,77 @@ pub(crate) fn source_pick(
     .inner
 }
 
-fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool) {
-    ui.add_space(BY_SIZE_GAP);
-    by_size_table(ui, b, s, w, one);
+struct SizeCols {
+    first: f32,
+    label: f32,
+    cols: [f32; 3],
+    faces: [f32; 4],
 }
 
-fn by_size_table(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool) {
-    ui.add_space(BY_SIZE_GAP);
+impl Default for SizeCols {
+    fn default() -> Self {
+        Self {
+            first: 60.0,
+            label: 48.0,
+            cols: [60.0; 3],
+            faces: [0.0; 4],
+        }
+    }
+}
+
+impl SizeCols {
+    fn label_width(ui: &Ui) -> f32 {
+        text_width(ui, BY_SIZE_MODEL_LABEL, regular(BODY)).max(text_width(
+            ui,
+            BY_SIZE_EFFORT_LABEL,
+            regular(BODY),
+        )) + ui.spacing().button_padding.x
+    }
+
+    fn under_runners(ui: &Ui, w: &Wide, one: bool) -> Self {
+        let label = Self::label_width(ui);
+        let first = w.runner - label - ui.spacing().item_spacing.x;
+        if one {
+            let c = one_cols(ui, w, false, false);
+            return Self {
+                first,
+                label,
+                cols: [c[1], c[2], c[3]],
+                faces: [w.plan_model, w.plan_effort, w.build_model, w.build_effort],
+            };
+        }
+        let c = two_cols(ui, w);
+        let source_w = w.source.max(w.sizes[2]);
+        Self {
+            first,
+            label,
+            cols: [c[1], c[2], col(ui, source_w, "Source")],
+            faces: [stack(w, true), stack(w, false), source_w, w.build_effort],
+        }
+    }
+
+    fn alone(ui: &Ui, sizes: [f32; 4]) -> Self {
+        Self {
+            first: BY_SIZE_STAGES
+                .iter()
+                .map(|(_, name)| text_width(ui, name, semibold(BODY)))
+                .fold(text_width(ui, "By size", semibold(BODY)), f32::max),
+            label: Self::label_width(ui),
+            cols: [sizes[0], sizes[1], sizes[2]],
+            faces: sizes,
+        }
+    }
+}
+
+fn by_size_table(ui: &mut Ui, b: &mut Board, s: &Settings, wide: &SizeCols) {
     let step = picked_source(b, s, BY_SIZE_SOURCE);
     source_pick(ui, b, s, BY_SIZE_SOURCE, "by size ", step);
-    let (first, label_w, cols, faces) = match w {
-        None => (60.0, 48.0, [60.0; 3], [0.0; 4]),
-        Some(w) if one => {
-            let c = one_cols(ui, w, false, false);
-            (
-                c[0] - w.by_size_label - ui.spacing().item_spacing.x,
-                w.by_size_label,
-                [c[1], c[2], c[3]],
-                [w.plan_model, w.plan_effort, w.build_model, w.build_effort],
-            )
-        }
-        Some(w) => {
-            let c = two_cols(ui, w);
-            let source_w = w.source.max(w.sizes[2]);
-            (
-                c[0] - w.by_size_label - ui.spacing().item_spacing.x,
-                w.by_size_label,
-                [c[1], c[2], col(ui, source_w, "Source")],
-                [stack(w, true), stack(w, false), source_w, w.build_effort],
-            )
-        }
-    };
+    let SizeCols {
+        first,
+        label: label_w,
+        cols,
+        faces,
+    } = *wide;
     ui.scope(|ui| {
         TableParts::striped(ui, ("by size", "across"))
             .column(Column::exact(first))
@@ -591,7 +633,7 @@ fn by_size_table(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one
                 }
             })
             .body(|mut body| {
-                for (stage, name) in [("plan", "Plan"), ("build", "Build"), ("review", "Review")] {
+                for (stage, name) in BY_SIZE_STAGES {
                     body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
                         row.col(|ui| {
                             ui.label(row_name(ui, name));
@@ -758,7 +800,7 @@ fn by_size_hover(s: &Settings, step: Step, stage: &str) -> String {
         format!("{size} {} {eff}", model_label_for(s, step, &alias))
     });
     format!(
-        "By size, {}: {}. Set it under the table.",
+        "By size, {}: {}. Set it in By size.",
         step.label(),
         said.join(", ")
     )

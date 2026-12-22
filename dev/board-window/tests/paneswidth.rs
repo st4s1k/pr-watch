@@ -4,7 +4,7 @@ use eframe::egui::accesskit::Role;
 use eframe::egui::{self, Pos2, Rect, Shape};
 use egui_kittest::kittest::{By, Queryable};
 use egui_kittest::Harness;
-use prw_dev::panes::{ActivityTab, DevCard};
+use prw_dev::panes::{ActivityTab, DevCard, SettingsTab};
 use prw_dev::reader::done::DoneRow;
 use prw_dev::reader::estimate::{CostUnit, Estimate};
 use prw_dev::reader::flight::InFlight;
@@ -160,7 +160,12 @@ fn draw_card(card: DevCard, width: f32, board: Board) -> Harness<'static, Board>
     draw_card_high(card, width, 1600.0, board)
 }
 
-fn draw_card_high(card: DevCard, width: f32, height: f32, board: Board) -> Harness<'static, Board> {
+pub fn draw_card_high(
+    card: DevCard,
+    width: f32,
+    height: f32,
+    board: Board,
+) -> Harness<'static, Board> {
     let mut set_up = false;
     let mut h = Harness::builder()
         .with_size(egui::vec2(width, height))
@@ -182,13 +187,19 @@ fn draw_card_high(card: DevCard, width: f32, height: f32, board: Board) -> Harne
     h
 }
 
-fn make_board(tools_dir: Option<&PathBuf>, tab: ActivityTab) -> Board {
+pub fn make_board(tools_dir: Option<&PathBuf>, tab: ActivityTab) -> Board {
     let mut b = Board::new(rich_snapshot(tools_dir));
     b.folded.clear();
     b.activity_tab = tab;
     if let Some(dir) = tools_dir {
         b.tools = Some(dir.clone());
     }
+    b
+}
+
+fn settings_board(tab: SettingsTab) -> Board {
+    let mut b = make_board(None, ActivityTab::Runners);
+    b.settings_tab = tab;
     b
 }
 
@@ -199,13 +210,15 @@ fn dev_cards_width_matrix() {
     let _ = fs::remove_dir_all(&dir);
     for width in [320.0, 480.0, 800.0, 1200.0] {
         for card in DevCard::ALL {
-            let tabs: &[ActivityTab] = if card == DevCard::BuildActivity {
-                &ActivityTab::ALL
-            } else {
-                &[ActivityTab::Runners]
+            let boards: Vec<Board> = match card {
+                DevCard::BuildActivity => ActivityTab::ALL
+                    .map(|tab| make_board(Some(&dir), tab))
+                    .into(),
+                DevCard::BuildSettings => SettingsTab::ALL.map(settings_board).into(),
+                _ => vec![make_board(Some(&dir), ActivityTab::Runners)],
             };
-            for &tab in tabs {
-                let h = draw_card(card, width, make_board(Some(&dir), tab));
+            for board in boards {
+                let h = draw_card(card, width, board);
                 let frame = Rect::from_min_size(Pos2::ZERO, egui::vec2(width, 1600.0));
                 prw_ui::collision::assert_no_collisions(&h.ctx, &h.output().shapes, frame);
             }
@@ -334,6 +347,92 @@ fn d16_settings_billing_link_inside_note_cell() {
         "Billing text clipped: {:?}",
         billing_text.rect
     );
+}
+
+fn settings_tab(width: f32, tab: &str) -> Harness<'static, Board> {
+    let mut h = draw_card(
+        DevCard::BuildSettings,
+        width,
+        make_board(None, ActivityTab::Runners),
+    );
+    h.get_by_role_and_label(Role::Tab, tab).click();
+    h.run_steps(6);
+    h
+}
+
+fn pick_face(h: &Harness<'static, Board>, name: &str) -> Rect {
+    h.get_by_role_and_label(Role::ComboBox, name).rect()
+}
+
+#[test]
+fn both_tabbed_panes_show_all_four_tabs_when_narrow() {
+    for width in [240.0, 320.0] {
+        for (card, tabs) in [
+            (
+                DevCard::BuildActivity,
+                ["Runners", "Jobs", "Sessions", "Released"],
+            ),
+            (
+                DevCard::BuildSettings,
+                ["Sources", "Runners", "By size", "Jobs"],
+            ),
+        ] {
+            let h = draw_card(card, width, make_board(None, ActivityTab::Runners));
+            let texts = collect_clipped_texts(&h.output().shapes);
+            for name in tabs {
+                let tab = h.get_by_role_and_label(Role::Tab, name).rect();
+                assert!(
+                    tab.left() >= 8.0 && tab.right() <= width - 8.0,
+                    "{card:?} at {width}: tab {name} is cut: {tab:?}"
+                );
+                assert!(
+                    texts
+                        .iter()
+                        .any(|(words, seen)| words == name && tab.contains_rect(*seen)),
+                    "{card:?} at {width}: tab {name} has no words"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn runners_tab_sizes_its_columns_before_by_size_was_open() {
+    let h = settings_tab(1200.0, "Runners");
+    let name = h.get_by_label("App features").rect();
+    let faces = [
+        "runner plan model",
+        "runner plan effort",
+        "runner build model",
+        "runner build effort",
+        "source runner",
+        "runs on runner",
+    ]
+    .map(|n| pick_face(&h, n));
+    assert!(name.right() <= faces[0].left(), "{name:?} under {faces:?}");
+    for pair in faces.windows(2) {
+        assert!(
+            pair[0].right() <= pair[1].left()
+                && (pair[0].center().y - pair[1].center().y).abs() < 0.5,
+            "one line of a runner holds its menus side by side: {pair:?}"
+        );
+    }
+}
+
+#[test]
+fn by_size_tab_sizes_its_columns_before_runners_was_open() {
+    let h = settings_tab(640.0, "By size");
+    let texts = collect_clipped_texts(&h.output().shapes);
+    let review = texts.iter().find(|(words, _)| words == "Review");
+    assert!(review.is_some(), "Review is cut: {texts:?}");
+    let faces = ["s", "m", "l", "xl"].map(|n| pick_face(&h, &format!("by size plan {n} model")));
+    for pair in faces.windows(2) {
+        assert!(
+            pair[0].right() <= pair[1].left(),
+            "the sizes stand side by side: {pair:?}"
+        );
+    }
+    assert!(faces[3].right() <= 640.0 - 8.0, "XL is cut: {faces:?}");
 }
 
 fn lanes_done_board() -> Board {

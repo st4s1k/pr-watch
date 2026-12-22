@@ -14,6 +14,8 @@ When dev tools are on, the right icon rail shows six violet buttons below the se
 - **Build activity** holds four tabs (`Runners`, `Jobs`, `Sessions`, `Released`).
 - **Build alerts** stacks `Errors` above `Notifications`. Its rail badge shows open errors in red, or else unread notifications in amber.
 - **Topics** stacks `Topics` above a collapsible `Digs` section.
-- **Build settings** holds four collapsible sections: `Sources`, `Runners`, `By size`, and `Jobs settings`.
+- **Build settings** holds four tabs (`Sources`, `Runners`, `By size`, `Jobs`).
 
 Why: on 2026-12-12, the maintainer picked Pattern B to cut the twelve right-rail dev buttons to six and approved all ten mockups.
+
+Then (2026-12-22): Build settings shows its four parts as tabs, like Build activity. The tabs are Sources, Runners, By size and Jobs. Why: the maintainer asked for the same tabs in both panes.

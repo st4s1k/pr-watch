@@ -1474,7 +1474,7 @@ fn the_by_size_hover_says_the_saved_values() {
     fold(&mut h, "Settings");
     assert_eq!(
         hover_of(&h, "tools build effort").as_deref(),
-        Some("By size, Claude subscription: S Sonnet 5.5 low, M Sonnet 5.5 medium, L Sonnet 5.5 high, XL Opus 5.5 high. Set it under the table.")
+        Some("By size, Claude subscription: S Sonnet 5.5 low, M Sonnet 5.5 medium, L Sonnet 5.5 high, XL Opus 5.5 high. Set it in By size.")
     );
     set(&mut r, |s| {
         s.by_size

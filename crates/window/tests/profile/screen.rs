@@ -4,7 +4,7 @@ use crate::common::fixed::{
     Fixed, ACTIVITY_WORLD, ERRORS_WORLD, EVENTS_WORLD, QUEUE_WORLD, REVIEWS_WORLD, SESSIONS_WORLD,
     STAGES_STORY, STAGES_TICKETS_WORLD, TICKETS_WORLD, USAGE_WORLD, WORLD,
 };
-use crate::common::watching::{CHAT_DRAFT_WORLD, CHAT_WORLD, REPOS_WORLD};
+use crate::common::watching::{fix_clock, CHAT_DRAFT_WORLD, CHAT_WORLD, REPOS_WORLD};
 use crate::long::Long;
 use eframe::egui;
 use egui_kittest::Harness;
@@ -209,18 +209,16 @@ impl Screen {
 
     fn limit_of(name: &str) -> u64 {
         match name {
-            "My PRs" | "Search popup" => 2600,
-            "PR reviews" => 2100,
-            "My tickets" => 1600,
-            "Stages" => 2000,
-            "New ticket" => 2900,
-            "Sessions" | "Activity" | "Menu-bar panel" => 1400,
-            "Logs" | "Health" => 2800,
-            "Review queue" => 3000,
-            "Usage" => 3500,
-            "Errors" => 1500,
-            "Settings" => 3900,
+            "My PRs" | "PR reviews" => 2000,
+            "My tickets" => 1500,
+            "Stages" => 1900,
+            "New ticket" | "Health" | "Logs" => 2800,
+            "Sessions" | "Errors" | "Activity" => 1400,
+            "Review queue" => 2900,
+            "Usage" => 2300,
+            "Settings" | "Search popup" => 2600,
             "Chat" | "Welcome" => 2200,
+            "Menu-bar panel" => 1200,
             _ => 0,
         }
     }
@@ -259,6 +257,7 @@ impl Screen {
     }
 
     fn show(&self) -> Shown {
+        fix_clock();
         let prw = (self.prw)();
         match self.kind {
             Kind::Pane(set_up) => {
@@ -274,7 +273,7 @@ impl Screen {
         let mut state = PanelState::default();
         state.poll(prw, 0.0);
         state.poll(prw, 0.0);
-        let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, Window::setup)
+        let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up_alike)
             .with_size(egui::vec2(300.0, 760.0))
             .build_ui(move |ui| {
                 PanelView::show(ui, &state, false);
@@ -300,6 +299,11 @@ pub fn layout(name: &str) -> PathBuf {
     dir.join(format!("{slug}.json"))
 }
 
+fn set_up_alike(ctx: &egui::Context) {
+    Window::setup(ctx);
+    prw_ui::kit_harness::semibold_as_regular(ctx);
+}
+
 fn fresh(name: &str) -> PathBuf {
     let file = layout(name);
     let _ = std::fs::remove_file(&file);
@@ -309,7 +313,7 @@ fn fresh(name: &str) -> PathBuf {
 
 pub fn window(name: &str, prw: Fixed, set_up: fn(&mut App)) -> Harness<'static, App> {
     let file = fresh(name);
-    prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, Window::setup)
+    prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up_alike)
         .with_size(egui::vec2(1400.0, 900.0))
         .build_eframe(move |_cc| {
             let mut app = App::new(file, Box::new(prw));

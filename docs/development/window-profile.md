@@ -133,14 +133,14 @@ count and its limit. When a screen is over, the test names the screen and its co
 
 - A screen draws one warm-up frame, then 30 frames. The count is the median over the 30 of the allocations of the frame's
   thread (`Counting` in `crates/window/tests/profile/allocs.rs`).
-- The limits stand in `Screen::limit_of` (`crates/window/tests/profile/screen.rs`). A limit is the count of 2026-11-30
-  times 1.1, rounded up to 100. The ten screens of "Only the rows in view" and the Search popup have the counts of
-  2026-12-09.
+- The limits stand in `Screen::limit_of` (`crates/window/tests/profile/screen.rs`). A limit is the count of 2026-12-22 on
+  Linux times 1.1, rounded up to 100, and never above the limit it had before.
+- Every system counts the same. The screens are drawn with the fonts the app brings, not the system's own
+  (`set_up_alike`), and at a fixed time.
 - The test holds no time. A count does not move with the load of the Mac. A frame's CPU time does: on 2026-11-30, at a
   load average of about 120, unchanged screens read 1.5 to 2 times over the old time limits.
 - So a frame that gets slower with no more allocations is not caught here. The profile above shows its time.
-- It runs on macOS, in the plain build. Linux and Windows build it and skip it, and so does `--features dev`, because puffin
-  would add to each frame. The test `a_screen_over_its_limit_is_named_with_its_count` runs everywhere.
+- It runs on every system, in the plain build. Only `--features dev` skips it, because puffin would add to each frame.
 
 Until 2026-11-30 the budget was the median CPU time of a frame: 8 ms, or the screen's own `allowed` limit. The tables
 below were measured then, and their limits are those time limits.

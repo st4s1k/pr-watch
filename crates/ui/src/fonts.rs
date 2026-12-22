@@ -27,11 +27,16 @@ impl SystemFont {
     }
 
     fn build_definitions() -> FontDefinitions {
+        let mut defs = Self::bundled();
+        Self::add(&mut defs);
+        defs
+    }
+
+    pub(crate) fn bundled() -> FontDefinitions {
         let mut defs = FontDefinitions::default();
-        let mut semibold = defs.families[&FontFamily::Proportional].clone();
-        Self::add(&mut defs, &mut semibold);
+        let regular = defs.families[&FontFamily::Proportional].clone();
         defs.families
-            .insert(FontFamily::Name(SEMIBOLD.into()), semibold);
+            .insert(FontFamily::Name(SEMIBOLD.into()), regular);
         Self::add_symbols(&mut defs);
         defs
     }
@@ -68,17 +73,20 @@ impl SystemFont {
         }
     }
 
-    fn add(defs: &mut FontDefinitions, semibold: &mut Vec<String>) {
+    fn add(defs: &mut FontDefinitions) {
         if let Some((blob, index)) = Self::found() {
-            defs.font_data
-                .insert("system".into(), Self::face(&blob, index, 400.0));
-            defs.font_data
-                .insert("system semibold".into(), Self::face(&blob, index, 600.0));
-            defs.families
-                .entry(FontFamily::Proportional)
-                .or_default()
-                .insert(0, "system".into());
-            semibold.insert(0, "system semibold".into());
+            let faces = [
+                ("system", 400.0, FontFamily::Proportional),
+                ("system semibold", 600.0, FontFamily::Name(SEMIBOLD.into())),
+            ];
+            for (name, weight, family) in faces {
+                defs.font_data
+                    .insert(name.into(), Self::face(&blob, index, weight));
+                defs.families
+                    .entry(family)
+                    .or_default()
+                    .insert(0, name.into());
+            }
         }
     }
 

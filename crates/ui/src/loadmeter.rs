@@ -217,12 +217,10 @@ pub fn width(ctx: &Context) -> f32 {
 }
 
 pub fn cores_width(ctx: &Context) -> f32 {
-    let Ok(n) = std::thread::available_parallelism() else {
-        return 0.0;
-    };
     let id = Id::unique("load-meter-cores-w");
     let words_w = ctx.data(|d| d.get_temp::<f32>(id)).unwrap_or_else(|| {
-        let w = crate::parts::text_width(ctx, &cores_words(n.get()), regular(BODY));
+        let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+        let w = crate::parts::text_width(ctx, &cores_words(cores), regular(BODY));
         ctx.data_mut(|d| d.insert_temp(id, w));
         w
     });

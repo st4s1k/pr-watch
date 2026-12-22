@@ -8,10 +8,7 @@ static COUNTING: Counting = Counting;
 
 #[cfg(feature = "plus")]
 #[test]
-#[cfg_attr(
-    any(feature = "dev", not(target_os = "macos")),
-    ignore = "the limits are counted on a Mac, without puffin"
-)]
+#[cfg_attr(feature = "dev", ignore = "puffin would add to each frame")]
 fn every_screen_draws_a_frame_within_its_limit() {
     let screens = Screen::all();
     assert_eq!(screens.len(), 17, "every screen of the window is held");

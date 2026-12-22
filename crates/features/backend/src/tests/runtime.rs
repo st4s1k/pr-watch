@@ -11,6 +11,7 @@ use prw_answers::refusal::Refusal;
 use prw_core::cli::provider::{MockProvider, Provider};
 use prw_core::git::{Git, MockGit};
 use prw_core::githost::{GitHost, MockGitHost};
+use prw_core::jira::Fail;
 use prw_core::log::{self, Logs};
 use prw_core::notifier::{MockNotifier, Notifier};
 use prw_core::programs::{MockPrograms, Programs};
@@ -23,8 +24,9 @@ use prw_core::tokens::Tokens;
 use prw_sessions::record::Record;
 use prw_sessions::Session;
 use prw_store::applock::AppLock;
-use prw_store::asks::{Ask, AskRow};
+use prw_store::asks::{Ask, AskRow, Asks};
 use prw_store::chat::Chat;
+use prw_store::claimed::Claims;
 use prw_store::keep::Keep;
 use prw_store::store::{Db, Store};
 use prw_types::clocks::{Clock, Sleeping};
@@ -38,12 +40,14 @@ use super::{slow_job_place, AppRuntime};
 use crate::action::Buttons;
 use crate::error::Write;
 use crate::eyes::SEEN_FOR;
+use crate::historyroutes::HistoryRoutes;
 use crate::keyspress::KeyRoutes;
 use crate::lane::LaneJob;
 use crate::mergepress::MergePress;
 use crate::parts::BackendParts;
 use crate::reports::Reports;
 use crate::sessions::SessionRoutes;
+use crate::tickets::TicketRoutes;
 use prw_types::fresh_dir;
 
 pub(crate) trait Jobs {
@@ -458,6 +462,28 @@ async fn finish_ask_failure_logs_and_quits() {
     assert!(!actions.contains("app: not started"), "{actions}");
 }
 
+struct Opening {
+    note_kept: bool,
+    away: bool,
+}
+
+impl Opening {
+    fn kept() -> Opening {
+        Opening {
+            note_kept: true,
+            away: false,
+        }
+    }
+
+    #[cfg(unix)]
+    fn away_without_the_note() -> Opening {
+        Opening {
+            note_kept: false,
+            away: true,
+        }
+    }
+}
+
 struct Idle {
     pub(crate) runtime: Arc<AppRuntime>,
     reads: Arc<AtomicUsize>,
@@ -468,17 +494,30 @@ struct Idle {
 
 impl Idle {
     async fn start(name: &str) -> Idle {
+        Self::start_with(name, TestParts::new()).await
+    }
+
+    async fn start_with(name: &str, parts: TestParts) -> Idle {
+        Self::open(name, parts, Opening::kept()).await
+    }
+
+    async fn open(name: &str, parts: TestParts, opening: Opening) -> Idle {
         let dir = fresh_dir(&format!("prw-runtime-{name}"));
         let state_dir = StateDir::new(&dir);
         fs::write(state_dir.config(), "{}").unwrap();
         Logs::new(&state_dir).init();
         let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
-        let parts = Arc::new(TestParts::new());
+        let parts = Arc::new(parts);
         let reads = Arc::clone(&parts.reads);
         let runtime = AppRuntime::start_idle(state_dir, parts, lock)
             .await
             .unwrap();
-        Self::with_the_provider_note_kept(&runtime).await;
+        if opening.note_kept {
+            Self::with_the_provider_note_kept(&runtime).await;
+        }
+        if opening.away {
+            tokio::time::sleep(SEEN_FOR + Duration::from_secs(1)).await;
+        }
         let first = Arc::new(Notify::new());
         let applied = Arc::clone(&first);
         runtime.set_change_hook(Arc::new(move || applied.notify_one()));
@@ -542,6 +581,22 @@ impl Idle {
         .unwrap()
         .unwrap()
         .unwrap();
+    }
+
+    async fn blocking<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&Arc<AppRuntime>) -> T + Send + 'static,
+    ) -> T {
+        let rt = Arc::clone(&self.runtime);
+        tokio::task::spawn_blocking(move || job(&rt)).await.unwrap()
+    }
+
+    async fn history(&self) {
+        self.blocking(|rt| {
+            HistoryRoutes::history_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt), true)
+                .unwrap();
+        })
+        .await;
     }
 
     fn reads(&self) -> usize {
@@ -669,6 +724,199 @@ async fn a_wait_set_through_the_press_lane_reads_the_page_once() {
     })
     .await;
     assert_eq!(read, 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_open_history_fold_that_saves_a_link_is_read_once() {
+    let idle = Idle::start("history-link").await;
+    idle.blocking(|rt| {
+        rt.job_blocking_quiet(|db| {
+            Keep::on(db).serve_put(
+                prw_cards::historyfind::FOUND_KEY,
+                &json!({"at": {}, "prs": [{"key": "orders#7", "ticket": ""}]}).to_string(),
+            )
+        })
+        .unwrap()
+        .unwrap();
+    })
+    .await;
+    idle.pass(Duration::from_secs(3)).await;
+    let before = idle.reads();
+
+    idle.runtime.drawn();
+    idle.history().await;
+    idle.pass(Duration::from_millis(500)).await;
+    assert_eq!(idle.reads(), before + 1);
+
+    idle.pass(Duration::from_secs(31)).await;
+    assert_eq!(idle.reads(), before + 1);
+    idle.end().await;
+}
+
+fn a_board_signed_out() -> TestParts {
+    let mut parts = TestParts::new();
+    parts
+        .board
+        .expect_check_login()
+        .returning(|| Err(Fail::NoLogin("no login".into())));
+    parts
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_tickets_timer_with_a_young_read_reads_no_page() {
+    let idle = Idle::start_with("tickets-timer", a_board_signed_out()).await;
+    idle.blocking(|rt| {
+        let read = Arc::new(json!({"at": prw_types::clock::stamp(prw_types::clock::now())}));
+        rt.job_blocking_quiet(move |db| Claims(db).keep_read(read))
+            .unwrap()
+            .unwrap();
+    })
+    .await;
+    idle.pass(Duration::from_secs(31)).await;
+    let before = idle.reads();
+
+    idle.runtime.drawn();
+    idle.blocking(|rt| TicketRoutes::tab_read_typed(rt, false).unwrap())
+        .await;
+    idle.pass(Duration::from_secs(3)).await;
+
+    assert_eq!(idle.reads(), before);
+    idle.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_tickets_refresh_press_reads_the_page_at_once_while_away() {
+    let idle = Idle::start_with("tickets-press", a_board_signed_out()).await;
+    idle.pass(Duration::from_secs(3)).await;
+    let before = idle.reads();
+
+    idle.blocking(|rt| TicketRoutes::tab_read_typed(rt, true).unwrap())
+        .await;
+    idle.pass(Duration::from_millis(100)).await;
+
+    assert_eq!(idle.reads(), before + 1);
+    idle.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_terminal_commands_answer_while_away_is_read_after_30_s_once() {
+    let idle = Idle::start("ask-away").await;
+    idle.pass(Duration::from_secs(3)).await;
+
+    idle.blocking(|rt| {
+        let at = "2026-12-17T00:00:00Z".to_string();
+        let asked = at.clone();
+        let id = rt
+            .job_blocking_quiet(move |db| Asks::on(db).enqueue(Ask::ShowWindow, &json!({}), &asked))
+            .unwrap()
+            .unwrap();
+        rt.run_ask(&AskRow {
+            id,
+            kind: Ask::ShowWindow,
+            body: json!({}),
+            at,
+        });
+    })
+    .await;
+    idle.pass(Duration::from_secs(29)).await;
+    assert_eq!(idle.reads(), 1);
+    idle.pass(Duration::from_secs(2)).await;
+    assert_eq!(idle.reads(), 2);
+    idle.pass(Duration::from_secs(60)).await;
+    assert_eq!(idle.reads(), 2);
+    idle.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_press_while_away_reads_the_page_at_once() {
+    let idle = Idle::start("press-away").await;
+    idle.pass(Duration::from_secs(3)).await;
+    let before = idle.reads();
+
+    idle.blocking(|rt| {
+        rt.job_blocking(|db| {
+            db.write(|tx| {
+                tx.exec(
+                    "INSERT OR REPLACE INTO memory (key, value, at) VALUES ('other', 'x', 1)",
+                    [],
+                )
+            })
+        })
+        .unwrap()
+        .unwrap();
+    })
+    .await;
+    idle.pass(Duration::from_millis(100)).await;
+
+    assert_eq!(idle.reads(), before + 1);
+    idle.end().await;
+}
+
+#[cfg(unix)]
+#[tokio::test(start_paused = true)]
+async fn the_page_reads_own_provider_note_wakes_no_second_read() {
+    use std::os::unix::fs::PermissionsExt;
+    let bin = fresh_dir("prw-runtime-note-bin");
+    for (program, body) in [
+        ("claude", r#"echo '{"loggedIn": false}'"#),
+        ("agy", "echo 'model-a  Model A'"),
+    ] {
+        let path = bin.join(program);
+        fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    std::env::set_var("PATH", &bin);
+    std::env::set_var("PRW_PLACES", &bin);
+    prw_core::cli::providers::Providers::clear_cache();
+
+    let idle = Idle::open(
+        "note-unkept",
+        TestParts::new(),
+        Opening::away_without_the_note(),
+    )
+    .await;
+    idle.pass(Duration::from_secs(5)).await;
+    let reads = idle.reads();
+    let kept = idle
+        .blocking(|rt| rt.job_blocking_quiet(|db| Keep::on(db).serve_get("providers_seen")))
+        .await
+        .unwrap()
+        .unwrap();
+    idle.end().await;
+    prw_core::cli::providers::Providers::clear_cache();
+    let _ = fs::remove_dir_all(&bin);
+
+    assert!(kept.is_some(), "the page read kept no provider note");
+    assert_eq!(reads, 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_statuses_read_that_writes_nothing_reads_no_page() {
+    let idle = Idle::start("moves-read").await;
+    idle.pass(Duration::from_secs(3)).await;
+    let before = idle.reads();
+
+    idle.runtime.drawn();
+    idle.blocking(|rt| TicketRoutes::moves_typed(rt, false).unwrap())
+        .await;
+    idle.pass(Duration::from_secs(3)).await;
+
+    assert_eq!(idle.reads(), before);
+    idle.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_statuses_again_press_reads_the_page_at_once() {
+    let idle = Idle::start("moves-press").await;
+    idle.pass(Duration::from_secs(3)).await;
+    let before = idle.reads();
+
+    idle.blocking(|rt| TicketRoutes::moves_typed(rt, true).unwrap())
+        .await;
+    idle.pass(Duration::from_millis(100)).await;
+
+    assert_eq!(idle.reads(), before + 1);
+    idle.end().await;
 }
 
 pub(crate) struct Lean {

@@ -226,7 +226,7 @@ async fn an_open_history_with_nothing_to_write_leaves_the_page_reader_asleep() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_open_history_that_links_a_new_pr_wakes_the_page_reader_once() {
+async fn an_open_history_that_links_a_new_pr_writes_quietly_and_wakes_no_page_read() {
     let world = World::build("history-wakes");
     let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
     let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
@@ -248,7 +248,7 @@ async fn an_open_history_that_links_a_new_pr_wakes_the_page_reader_once() {
     })
     .await
     .unwrap();
-    assert_eq!(wakes, 1);
+    assert_eq!(wakes, 0);
     assert_eq!(linked, vec!["acme/orders#1", "acme/orders#9"]);
     world.end(runtime).await;
 }

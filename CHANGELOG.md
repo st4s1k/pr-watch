@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An open History fold and the Tickets tab no longer make PR Watch read its whole page again and again
+
+- **Changed** PR Watch now reads its whole page at once only after you press something. Its own background work no longer does that each time. Before, an open History fold made a full read every 10 seconds and the Tickets tab one every minute, even when nothing had changed. Now such work is read only when it changed something, after a short pause. This saves CPU.
+- **Changed** While the window is hidden, the menu bar icon may show the result of a `prw` command you ran in a terminal up to 30 seconds later.
+
 ### The review queue says when your new order was not saved
 
 - **Fixed** When PR Watch cannot save the order you gave the review queue, the press now says so and gives the reason. The queue keeps the order it had. Before, it said "Queue reordered by you" or "Queue back to the automatic order", though nothing or only a part was saved.

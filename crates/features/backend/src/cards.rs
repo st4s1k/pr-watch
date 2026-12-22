@@ -299,7 +299,7 @@ impl CardRoutes {
                 value: value.to_string(),
             };
             runtime
-                .write_blocking(seen)
+                .write_blocking_quiet(seen)
                 .map(|kept| kept.or_log("providers seen"))
                 .or_log("providers seen");
         };

@@ -77,19 +77,15 @@ impl HistoryRoutes {
             view: view.clone(),
             changed,
         };
-        let wrote = rt
-            .write_blocking_quiet(saved)
+        rt.write_blocking_quiet(saved)
             .unwrap_or_else(|why| Err(prw_types::failure::usage(why)))?;
-        if wrote {
-            rt.nudge();
-        }
         if parts.board().signed_in() {
             let missing = prw_cards::historylink::HistoryLink::missing_tickets(&conn)?;
             if !missing.is_empty() {
                 let fills =
                     prw_cards::historylink::HistoryLink::fetch_tickets(parts.board(), &missing);
                 if !fills.is_empty() {
-                    rt.write_blocking(HistoryFilled { fills })
+                    rt.write_blocking_quiet(HistoryFilled { fills })
                         .unwrap_or_else(|why| Err(prw_types::failure::usage(why)))?;
                 }
             }

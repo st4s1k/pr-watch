@@ -446,12 +446,13 @@ impl AppRuntime {
         match row.kind {
             Ask::ShowWindow => {
                 self.wake_show();
-                self.write_blocking(AskDone { id }).or_log("finish ask");
+                self.write_blocking_quiet(AskDone { id })
+                    .or_log("finish ask");
             }
             Ask::Quit => {
                 let at = clock::stamp(clock::now());
                 let answer = json!({"ok": true, "draining": self.typer.left() > 0});
-                self.write_blocking(AskAnswered {
+                self.write_blocking_quiet(AskAnswered {
                     id,
                     ok: true,
                     answer,
@@ -483,7 +484,7 @@ impl AppRuntime {
             }
             let ok = answer["ok"] == true;
             let at = clock::stamp(clock::now());
-            rt.write(AskAnswered { id, ok, answer, at })
+            rt.write_quiet(AskAnswered { id, ok, answer, at })
                 .await
                 .or_log("finish ask");
             drop(flight);

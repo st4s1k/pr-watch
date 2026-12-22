@@ -164,7 +164,7 @@ impl ChatRoutes {
             if rt.cancel.is_cancelled() {
                 return;
             }
-            rt.write_blocking(ChipsKept { id, lines })
+            rt.write_blocking_quiet(ChipsKept { id, lines })
                 .or_log("chat chips");
         });
     }
@@ -332,7 +332,6 @@ impl ChatRoutes {
         if let Err(why) = session.finish_type_after(&lane, prepared, outcome, clock::now()) {
             log::action(&format!("chat {id}: {why}"));
         }
-        rt.nudge();
     }
 
     fn widget_typed(

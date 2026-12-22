@@ -68,7 +68,7 @@ impl TicketRoutes {
                     fetched,
                 };
                 if !runtime.is_stopped() {
-                    if let Err(err) = runtime.write_blocking(got) {
+                    if let Err(err) = runtime.write_blocking_quiet(got) {
                         if !runtime.is_stopped() {
                             Err::<(), _>(err).or_log("apply fetched tickets");
                         }
@@ -76,7 +76,9 @@ impl TicketRoutes {
                 }
             }
         }
-        runtime.nudge();
+        if now {
+            runtime.nudge();
+        }
         Self::tab_typed(&runtime.state_dir, &*runtime.parts)
     }
 
@@ -100,7 +102,9 @@ impl TicketRoutes {
         let value = statuses
             .shown_in(&RuntimeLane(runtime), fresh)
             .map_err(|why| Refusal::failed(why.to_string()))?;
-        runtime.nudge();
+        if fresh {
+            runtime.nudge();
+        }
         serde_json::from_value(value).map_err(|why| Refusal::failed(why.to_string()))
     }
 

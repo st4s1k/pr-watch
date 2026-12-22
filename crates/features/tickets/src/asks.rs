@@ -1,6 +1,6 @@
 use crate::AsksError;
 use prw_store::chat::{Chat, ENDED};
-use prw_store::store::{params, AsRx, Db};
+use prw_store::store::{params, AsRx, Db, SqlError};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
@@ -29,6 +29,10 @@ impl Asks {
     }
 
     pub fn all(conn: &impl AsRx) -> Vec<Value> {
+        Self::all_checked(conn).unwrap_or_default()
+    }
+
+    fn all_checked(conn: &impl AsRx) -> Result<Vec<Value>, SqlError> {
         let rx = conn.as_rx();
         let all = || {
             rx.query_map("SELECT data FROM ticket_asks ORDER BY rowid", [], |row| {
@@ -42,11 +46,15 @@ impl Asks {
         };
         rx.shelved("ticket_asks", all, Vec::clone)
             .unwrap_or_else(all)
-            .unwrap_or_default()
     }
 
     pub fn get(conn: &impl AsRx, id: &str) -> Option<Value> {
-        Self::all(conn).into_iter().find(|one| one["id"] == id)
+        Self::get_checked(conn, id).ok().flatten()
+    }
+
+    pub fn get_checked(conn: &impl AsRx, id: &str) -> Result<Option<Value>, SqlError> {
+        let all = Self::all_checked(conn)?;
+        Ok(all.into_iter().find(|one| one["id"] == id))
     }
 
     fn put(conn: &mut Db, ask: &Value) -> Result<(), AsksError> {
@@ -100,7 +108,7 @@ impl Asks {
         now: i64,
     ) -> Result<(Value, bool), AsksError> {
         let (what, why) = (Self::line("--what", what)?, Self::line("--why", why)?);
-        if let Some(mut found) = Self::all(conn).into_iter().find(|one| {
+        if let Some(mut found) = Self::all_checked(conn)?.into_iter().find(|one| {
             one["key"] == key
                 && Self::live(one)
                 && Self::same(one["what"].as_str().unwrap_or("")) == Self::same(&what)
@@ -195,3 +203,7 @@ impl Asks {
         Self::waiting_for(conn, key).and_then(|one| one["what"].as_str().map(String::from))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/asks.rs"]
+mod tests;

@@ -3,6 +3,7 @@ use crate::Error;
 use crate::Heard;
 use prw_core::log::{self, OrLog};
 use prw_pr::engine::TicketQuestions;
+use prw_pr::pictureshelf::PictureShelf;
 use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::record::Record;
 use prw_store::store::Db;
@@ -28,25 +29,31 @@ pub struct Others<'a> {
     pub key: &'a str,
 }
 
+pub struct StoryKeys {
+    pub tickets: Vec<String>,
+    pub prs: Vec<String>,
+}
+
 impl Others<'_> {
     pub(crate) const LONGEST: usize = 20000;
 
-    pub fn card(&self, conn: &Db) -> (Vec<String>, Vec<String>) {
+    pub fn card(&self, conn: &Db) -> Result<StoryKeys, Error> {
         let story = self.key;
-        let data = Read::kept(conn);
-        let mut keys = vec![story.to_string()];
-        keys.extend(
+        let data = Read::kept_checked(conn)?;
+        let mut tickets = vec![story.to_string()];
+        tickets.extend(
             read::all(&data)
                 .iter()
                 .filter(|row| row["parent"]["key"] == story)
                 .filter_map(|row| row["key"].as_str().map(String::from)),
         );
-        let by_ticket = Pr::by_ticket(conn);
-        let prs = keys
+        let read = TicketPrs::read_checked_on(conn, &PictureShelf::new())?;
+        let prs = tickets
             .iter()
-            .flat_map(|key| by_ticket.get(key).into_iter().flatten().map(Pr::key))
+            .flat_map(|key| read.of(key))
+            .map(Pr::key)
             .collect();
-        (keys, prs)
+        Ok(StoryKeys { tickets, prs })
     }
 
     pub fn shown(&self, conn: &Db) -> Vec<Value> {
@@ -116,20 +123,14 @@ impl Others<'_> {
                 return;
             }
         };
-        Self::close_done_on(
-            state_dir,
-            conn,
-            data,
-            &prw_pr::pictureshelf::PictureShelf::new(),
-            &live,
-        );
+        Self::close_done_on(state_dir, conn, data, &PictureShelf::new(), &live);
     }
 
     pub fn close_done_on(
         state_dir: &StateDir,
         conn: &mut Db,
         data: &Value,
-        shelf: &prw_pr::pictureshelf::PictureShelf,
+        shelf: &PictureShelf,
         live: &[Record],
     ) {
         let prs = TicketPrs::read_on(conn, shelf);

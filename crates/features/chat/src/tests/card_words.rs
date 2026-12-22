@@ -9,7 +9,7 @@ fn answer(w: &mut World, card: Card, word: TalkWord) -> Result<String, String> {
         asks: Ok(word),
     };
     CardWords::new(&w.state_dir, &MockSessions::new(), MINE, NOW)
-        .run(&mut w.conn, talk, |_, _| card)
+        .run(&mut w.conn, talk, |_, _| Ok(card))
         .map_err(|why| why.line)
 }
 

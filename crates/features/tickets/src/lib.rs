@@ -156,7 +156,7 @@ pub use moves::NOT_YET as QA_NOT_YET;
 pub use mysession::MySession;
 pub use newcomment::{CommentEvent, NewComment};
 pub use newcomments::NewComments;
-pub use others::Others;
+pub use others::{Others, StoryKeys};
 pub use pictures::Pictures;
 pub use pictureserror::PicturesError;
 pub use points::{qa_waits, words_early};

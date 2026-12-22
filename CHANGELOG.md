@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat's session is told when the tickets of its card could not be read
+
+- **Fixed** When PR Watch cannot read the tickets, the PRs or the ask of a chat's card, the chat's session is now told so, with the reason. Before, a story's chat then missed the sessions of its subtasks. A session that asks for a ticket while the asks cannot be read is told so too, and the ask is no longer written twice.
+
 ### A review that cannot start takes its own lock off the PR, and never the lock of a review that runs
 
 - **Fixed** A review of a teammate's PR puts a lock on it before its session starts. When the start then fails, that lock now comes off again. When another start of the same review already runs, its lock stays. Before, a failed start could leave a lock that held the merge for up to 3 hours, or take the lock of the running review away.

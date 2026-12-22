@@ -4,9 +4,9 @@ use prw_core::git::MockGit;
 use prw_core::githost::{MockGitHost, ThreadTalk, Why, Wrote};
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
+use prw_pr::engine::Ctx;
 use prw_pr::picture::{Picture, Thread};
 use prw_pr::pr::Pr;
-use prw_store::check::{AutoBranch, AutoWork, Round};
 use prw_store::keep::{self, Say};
 
 use crate::act::Act;
@@ -30,35 +30,11 @@ fn github(answers: bool) -> MockGitHost {
 }
 
 fn check(world: &mut World, git: &MockGit, host: &MockGitHost, sessions: &MockSessions) {
-    let mut registry = prw_store::registry::Registry::default();
-    prw_pr::register(&mut registry);
-    let state_dir = world.state_dir.clone();
     let repos = [world.repo()];
-    let mut found = ();
-    let mut round = Round {
-        state_dir: &state_dir,
-        conn: &mut world.conn,
-        registry: &registry,
-        now: NOW,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        repos: &repos,
-        failed: &[],
-        cut_prs: &[],
-        left_behind: Vec::new(),
-        main_shas: Round::no_shas(),
-        jira_me: None,
-        jira_updated: None,
-        pictures: &(),
-        found: &mut found,
-    };
+    let mut ctx = Ctx::at(&mut world.conn, &world.reg, &world.state_dir, NOW);
+    ctx.auto_work.fix = true;
+    ctx.auto_work.push = true;
+    let mut found = Vec::new();
     let mocks = Mocks::default();
     Act {
         parts: Some(PushParts {
@@ -69,7 +45,7 @@ fn check(world: &mut World, git: &MockGit, host: &MockGitHost, sessions: &MockSe
             resolve_login: false,
         }),
     }
-    .run(&mut round);
+    .run(&mut ctx.round(&repos, &[], &mut found));
 }
 
 #[test]

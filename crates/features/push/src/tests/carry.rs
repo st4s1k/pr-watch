@@ -1,6 +1,6 @@
 use prw_pr::engine::{Ctx, PrivateHead};
 use prw_pr::picture::Picture;
-use prw_store::check::{AutoBranch, AutoWork, FailedRepo, Round};
+use prw_store::check::FailedRepo;
 use prw_store::registry::Registry;
 use prw_store::store;
 use prw_types::statedir::StateDir;
@@ -28,8 +28,7 @@ fn carry_skips_unread_repos_and_carries_moved_head_in_read_repo() {
     let mut conn = store::open(&state_dir.db()).unwrap();
     let mut reg = Registry::default();
     prw_pr::register(&mut reg);
-    let settings = prw_core::config::Settings::of(&state_dir);
-    let repos = settings.watched();
+    let repos = prw_core::config::Settings::of(&state_dir).watched();
 
     let clone_orders = state_dir.checkouts().join(".repos").join("orders");
     std::fs::create_dir_all(clone_orders.join(".git")).unwrap();
@@ -89,28 +88,13 @@ fn carry_skips_unread_repos_and_carries_moved_head_in_read_repo() {
         .expect_range_diff()
         .returning(|_, _, _, _, _| Ok("1:  1111111 = 1:  2222222 fix\n".into()));
 
-    let mut round = Round {
-        state_dir: &state_dir,
-        conn: &mut conn,
-        registry: &reg,
-        now: 1_800_000_000,
-        settings,
-        auto_work: AutoWork::default(),
-        auto_branch: AutoBranch::default(),
-        repos: &repos,
-        failed: &failed,
-        cut_prs: &[],
-        left_behind: Vec::new(),
-        main_shas: Round::no_shas(),
-        jira_me: None,
-        jira_updated: None,
-        pictures: &(),
-        found: &mut found,
-    };
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 1_800_000_000);
+    Carry::run(
+        &mut ctx.round(&repos, &failed, &mut found),
+        Some(&mocks.git),
+        Some(&mocks.host),
+    );
 
-    Carry::run(&mut round, Some(&mocks.git), Some(&mocks.host));
-
-    let ctx = Ctx::of(&mut round);
     assert_eq!(
         PrivateHead::get(ctx.conn, "orders#1").unwrap().as_deref(),
         Some(new_head)

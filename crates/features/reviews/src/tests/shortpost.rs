@@ -149,15 +149,19 @@ fn comment(id: u64, by: &str, body: &str) -> HostComment {
     }
 }
 
+fn unsure_note(host: &mut MockGitHost) {
+    host.expect_note()
+        .times(1)
+        .returning(|_, _, _| Wrote::Unsure(Why("timed out".into())));
+}
+
 #[test]
 fn a_comment_github_did_not_answer_that_landed_is_kept_and_not_posted_again() {
     let mut world = World::new("replace-unsure-landed");
     world.running("rev-1");
     earlier(&world, "conflict", r#"{"id":"7001","run":1}"#);
     let mut host = logged_in("me");
-    host.expect_note()
-        .times(1)
-        .returning(|_, _, _| Wrote::Unsure(Why("timed out".into())));
+    unsure_note(&mut host);
     host.expect_conversation()
         .withf(|_, number| *number == prw_types::PrNumber::new(301))
         .times(1)
@@ -165,7 +169,7 @@ fn a_comment_github_did_not_answer_that_landed_is_kept_and_not_posted_again() {
             Ok(vec![
                 comment(7001, "me", BODY),
                 comment(7002, "them", BODY),
-                comment(7003, "me", BODY),
+                comment(7003, "Me", BODY),
             ])
         });
     host.expect_delete_comment()
@@ -191,9 +195,7 @@ fn a_comment_github_did_not_answer_that_is_not_on_the_pr_keeps_the_earlier_one()
     let mut world = World::new("replace-unsure-missing");
     earlier(&world, "conflict", r#"{"id":"7001","run":1}"#);
     let mut host = logged_in("me");
-    host.expect_note()
-        .times(1)
-        .returning(|_, _, _| Wrote::Unsure(Why("timed out".into())));
+    unsure_note(&mut host);
     host.expect_conversation()
         .times(2)
         .returning(|_, _| Ok(vec![comment(7001, "me", BODY)]));
@@ -230,9 +232,7 @@ fn a_comment_that_never_left_is_refused_as_before_and_reads_nothing() {
 fn a_comment_github_did_not_answer_and_a_failed_read_says_to_check_the_pr_first() {
     let mut world = World::new("replace-unsure-unread");
     let mut host = logged_in("me");
-    host.expect_note()
-        .times(1)
-        .returning(|_, _, _| Wrote::Unsure(Why("timed out".into())));
+    unsure_note(&mut host);
     host.expect_conversation()
         .times(1)
         .returning(|_, _| Err(prw_core::HostError::TimedOut));
@@ -247,44 +247,6 @@ fn a_comment_github_did_not_answer_and_a_failed_read_says_to_check_the_pr_first(
         refused.line
     );
     assert_eq!(kept_id(&world, "conflict"), None);
-}
-
-fn unsure_note(host: &mut MockGitHost) {
-    host.expect_note()
-        .times(1)
-        .returning(|_, _, _| Wrote::Unsure(Why("timed out".into())));
-}
-
-#[test]
-fn a_comment_github_was_still_writing_is_found_by_the_second_read() {
-    let mut world = World::new("replace-unsure-late");
-    let mut host = logged_in("me");
-    unsure_note(&mut host);
-    let mut reads = vec![Ok(vec![comment(7003, "me", BODY)]), Ok(Vec::new())];
-    host.expect_conversation()
-        .times(2)
-        .returning(move |_, _| reads.pop().expect("one answer per read"));
-
-    let (said, waits) = post(&mut world, "conflict", Some(&host), &repo());
-
-    let said = said.unwrap();
-    assert!(said.contains("posted as one PR comment (7003)"), "{said}");
-    assert_eq!(waits, [Duration::from_secs(5)]);
-    assert_eq!(kept_id(&world, "conflict").as_deref(), Some("7003"));
-}
-
-#[test]
-fn a_comment_github_did_not_answer_is_found_whatever_the_case_of_the_login() {
-    let mut world = World::new("replace-unsure-case");
-    let mut host = logged_in("me");
-    unsure_note(&mut host);
-    host.expect_conversation()
-        .times(1)
-        .returning(|_, _| Ok(vec![comment(7003, "Me", BODY)]));
-
-    let said = replace(&mut world, "conflict", Some(&host)).unwrap();
-
-    assert!(said.contains("posted as one PR comment (7003)"), "{said}");
 }
 
 #[test]

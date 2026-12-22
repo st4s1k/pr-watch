@@ -324,7 +324,6 @@ fn a_pr_stopped_twice_waits() {
     use crate::act::Act;
     use crate::sessionworld::Mocks;
     use prw_core::config::Settings;
-    use prw_store::check::{AutoBranch, AutoWork, Round};
 
     let mut w = World::new("stopped-twice-waits");
     w.watched();
@@ -375,37 +374,16 @@ fn a_pr_stopped_twice_waits() {
         .expect_start()
         .times(1)
         .returning(|_, _, _, _| Ok(()));
-    let mut found: () = ();
-    let mut run_act = |w: &mut World, now: i64| {
-        let mut round = Round {
-            state_dir: &state_dir,
-            conn: &mut w.conn,
-            registry: &w.reg,
-            now,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: AutoWork {
-                fix: false,
-                push: false,
-            },
-            auto_branch: AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            repos: &[],
-            failed: &[],
-            cut_prs: &[],
-            left_behind: Vec::new(),
-            main_shas: Round::no_shas(),
-            jira_me: None,
-            jira_updated: None,
-            pictures: &(),
-            found: &mut found,
-        };
-        let parts = crate::parts::ReviewParts {
-            include_mine: true,
-            ..mocks.reviews(&state_dir, &w.sessions, &w.programs)
-        };
-        Act::run(&mut round, &parts);
+    let run_act = |w: &mut World, now: i64| {
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            ctx.now = now;
+            let mut found = Vec::new();
+            let parts = crate::parts::ReviewParts {
+                include_mine: true,
+                ..mocks.reviews(state_dir, sessions, programs)
+            };
+            Act::run(&mut ctx.round(&[], &[], &mut found), &parts);
+        });
     };
 
     run_act(&mut w, NOW + 120);

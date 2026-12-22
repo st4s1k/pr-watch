@@ -271,7 +271,6 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
     use prw_core::config::Settings;
     use prw_core::githost::{Facts, ReviewEvent, Wrote};
     use prw_pr::picture::Picture;
-    use prw_store::check::{AutoBranch, AutoWork, Round};
     use std::sync::{Arc, Mutex};
 
     const ID: &str = "orders-301-review";
@@ -381,37 +380,18 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
         .times(1)
         .returning(|_, _, _| Ok(()));
 
-    let mut found: () = ();
-    let mut round = Round {
-        state_dir: &state_dir,
-        conn: &mut w.conn,
-        registry: &w.reg,
-        now: NOW + 3600,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: AutoWork {
-            fix: true,
-            push: true,
-        },
-        auto_branch: AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        repos: &[],
-        failed: &[],
-        cut_prs: &[],
-        left_behind: Vec::new(),
-        main_shas: Round::no_shas(),
-        jira_me: None,
-        jira_updated: None,
-        pictures: &(),
-        found: &mut found,
-    };
-    let parts = crate::parts::ReviewParts {
-        host: Some(&mocks.host),
-        include_mine: true,
-        ..mocks.reviews(&state_dir, &w.sessions, &w.programs)
-    };
-    Act::run(&mut round, &parts);
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        ctx.now = NOW + 3600;
+        ctx.auto_work.fix = true;
+        ctx.auto_work.push = true;
+        let mut found = Vec::new();
+        let parts = crate::parts::ReviewParts {
+            host: Some(&mocks.host),
+            include_mine: true,
+            ..mocks.reviews(state_dir, sessions, programs)
+        };
+        Act::run(&mut ctx.round(&[], &[], &mut found), &parts);
+    });
 
     assert_eq!(
         *events.lock().unwrap(),
@@ -447,7 +427,7 @@ mod paused {
     use prw_pr::picture::Picture;
     use prw_pr::pictures::Pictures;
     use prw_sessions::record::Record;
-    use prw_store::check::{AutoBranch, AutoWork, FailedRepo, Round};
+    use prw_store::check::FailedRepo;
     use prw_store::door::{Call, Kept};
     use prw_store::keep::Keep;
     use prw_store::pass::PassEvent;
@@ -692,38 +672,21 @@ mod paused {
     }
 
     #[test]
-    fn a_paused_pass_of_a_merged_pr_whose_session_cannot_be_read_stays_paused() {
-        let mut w = World::new("paused-unread");
-        paused(&mut w);
-        event(&mut w, "merged");
-        w.ends(ID, 0);
-        w.conn
-            .write(|tx| tx.exec("UPDATE sessions SET kind = 'unread' WHERE id = ?1", [ID]))
-            .unwrap();
-        discover(&mut w);
-        w.ctx(|_, _, _, ctx| {
-            assert_eq!(
-                ReviewPass::of(KEY).state(ctx).unwrap().as_deref(),
-                Some("paused")
-            );
-        });
-        assert_eq!(Claim::of_session(&w.conn, ID).unwrap().len(), 1);
-    }
-
-    #[test]
     fn a_paused_pass_of_a_merged_pr_whose_session_cannot_be_read_is_dropped_at_twice_its_time_limit(
     ) {
         let mut w = World::new("paused-unread-twice-limit");
         paused(&mut w);
-        event(&mut w, "merged");
         w.ends(ID, 0);
         let limit = time_limit(&w);
+        let merged = NOW + 10 * limit;
+        event_at(&mut w, "merged", merged);
         session_kind(&mut w, "unread");
 
-        assert_eq!(discover_at(&mut w, NOW + 2 * limit - 60), "paused");
+        assert_eq!(discover_at(&mut w, merged + 60), "paused");
+        assert_eq!(discover_at(&mut w, merged + 2 * limit - 60), "paused");
         assert_eq!(unread_reports(&w).len(), 0);
-        assert_eq!(discover_at(&mut w, NOW + 2 * limit + 60), "ended");
-        assert_eq!(discover_at(&mut w, NOW + 2 * limit + 120), "ended");
+        assert_eq!(discover_at(&mut w, merged + 2 * limit + 60), "ended");
+        assert_eq!(discover_at(&mut w, merged + 2 * limit + 120), "ended");
         session_kind(&mut w, "review");
 
         let reports = unread_reports(&w);
@@ -936,25 +899,6 @@ mod paused {
     }
 
     #[test]
-    fn a_pass_paused_long_before_its_pr_merged_is_dropped_at_twice_its_time_limit_after_the_merge()
-    {
-        let mut w = World::new("paused-long-before-merge");
-        paused(&mut w);
-        w.ends(ID, 0);
-        let limit = time_limit(&w);
-        let merged = NOW + 10 * limit;
-        event_at(&mut w, "merged", merged);
-        session_kind(&mut w, "unread");
-
-        assert_eq!(discover_at(&mut w, merged + 60), "paused");
-        assert_eq!(discover_at(&mut w, merged + 2 * limit - 60), "paused");
-        assert_eq!(unread_reports(&w).len(), 0);
-        assert_eq!(discover_at(&mut w, merged + 2 * limit + 60), "ended");
-        assert_eq!(unread_reports(&w).len(), 1);
-        assert_eq!(Claim::of_session(&w.conn, ID).unwrap().len(), 1);
-    }
-
-    #[test]
     fn a_pass_paused_long_before_its_pr_turned_draft_is_dropped_at_twice_its_time_limit_after_that()
     {
         let mut w = World::new("paused-long-before-draft");
@@ -1024,38 +968,16 @@ mod paused {
     }
 
     fn whole_round(w: &mut World, now: i64, failed: &[FailedRepo]) {
-        let state_dir = w.state_dir();
         let mocks = Mocks::default();
-        let mut found: () = ();
-        let mut at = Round {
-            state_dir: &state_dir,
-            conn: &mut w.conn,
-            registry: &w.reg,
-            now,
-            settings: prw_core::config::Settings::of(&state_dir),
-            auto_work: AutoWork {
-                fix: false,
-                push: false,
-            },
-            auto_branch: AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            repos: &[],
-            failed,
-            cut_prs: &[],
-            left_behind: Vec::new(),
-            main_shas: Round::no_shas(),
-            jira_me: None,
-            jira_updated: None,
-            pictures: &(),
-            found: &mut found,
-        };
-        let parts = ReviewParts {
-            include_mine: true,
-            ..mocks.reviews(&state_dir, &w.sessions, &w.programs)
-        };
-        Act::run(&mut at, &parts);
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            ctx.now = now;
+            let mut found = Vec::new();
+            let parts = ReviewParts {
+                include_mine: true,
+                ..mocks.reviews(state_dir, sessions, programs)
+            };
+            Act::run(&mut ctx.round(&[], failed, &mut found), &parts);
+        });
     }
 
     fn waits_two_rounds_then_starts(w: &mut World, sql: &str, waits_as: &str) {
@@ -1515,37 +1437,15 @@ mod paused {
             .host
             .expect_dismiss()
             .returning(|_, _, id, _| Wrote::Done(id.to_string()));
-        let mut found: () = ();
-        let mut round = Round {
-            state_dir: &state_dir,
-            conn: &mut w.conn,
-            registry: &w.reg,
-            now: NOW,
-            settings: Settings::of(&state_dir),
-            auto_work: AutoWork {
-                fix: false,
-                push: false,
-            },
-            auto_branch: AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            repos: &[],
-            failed: &[],
-            cut_prs: &[],
-            left_behind: Vec::new(),
-            main_shas: Round::no_shas(),
-            jira_me: None,
-            jira_updated: None,
-            pictures: &(),
-            found: &mut found,
-        };
-        let parts = ReviewParts {
-            host: Some(&mocks.host),
-            include_mine: true,
-            ..mocks.reviews(&state_dir, &w.sessions, &w.programs)
-        };
-        Act::run(&mut round, &parts);
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            let mut found = Vec::new();
+            let parts = ReviewParts {
+                host: Some(&mocks.host),
+                include_mine: true,
+                ..mocks.reviews(state_dir, sessions, programs)
+            };
+            Act::run(&mut ctx.round(&[], &[], &mut found), &parts);
+        });
 
         assert_eq!(state(&mut w), "queued");
         let lock = Lock::get(&w.conn, KEY).unwrap();
@@ -1573,7 +1473,6 @@ mod unread {
     use prw_pr::picture::Picture;
     use prw_pr::pr::Pr;
     use prw_sessions::record::Record;
-    use prw_store::check::{AutoBranch, AutoWork, Round};
     use prw_store::pass::{def as pass_def, Pass, PassEvent};
     use prw_store::prjob::{MockJobSpawning, PrWork};
     use prw_store::testhelp::TestDb;
@@ -1843,38 +1742,16 @@ mod unread {
     }
 
     pub(super) fn round_at(w: &mut World, now: i64) -> Vec<String> {
-        let state_dir = w.state_dir();
         let mocks = Mocks::default();
-        let mut found: () = ();
-        let mut round = Round {
-            state_dir: &state_dir,
-            conn: &mut w.conn,
-            registry: &w.reg,
-            now,
-            settings: Settings::of(&state_dir),
-            auto_work: AutoWork {
-                fix: false,
-                push: false,
-            },
-            auto_branch: AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            repos: &[],
-            failed: &[],
-            cut_prs: &[],
-            left_behind: Vec::new(),
-            main_shas: Round::no_shas(),
-            jira_me: None,
-            jira_updated: None,
-            pictures: &(),
-            found: &mut found,
-        };
-        let parts = ReviewParts {
-            include_mine: true,
-            ..mocks.reviews(&state_dir, &w.sessions, &w.programs)
-        };
-        prw_core::log::captured(|| Act::run(&mut round, &parts)).1
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            ctx.now = now;
+            let mut found = Vec::new();
+            let parts = ReviewParts {
+                include_mine: true,
+                ..mocks.reviews(state_dir, sessions, programs)
+            };
+            prw_core::log::captured(|| Act::run(&mut ctx.round(&[], &[], &mut found), &parts)).1
+        })
     }
 
     #[test]

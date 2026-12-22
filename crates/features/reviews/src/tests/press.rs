@@ -3,7 +3,6 @@ use crate::rules::pass::ByHand;
 use crate::sessionworld::{Mocks, World, KEY, NOW};
 use mockall::predicate::eq;
 use prw_settings::prauto::PrAuto;
-use prw_store::check::{AutoBranch, AutoWork, Round};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
@@ -200,31 +199,9 @@ impl CheckMeanwhile {
         });
         sessions.expect_end().returning(|_| Ok(()));
         let mocks = Mocks::default();
-        let mut found = ();
-        let mut round = Round {
-            state_dir,
-            conn,
-            registry: &reg,
-            now: NOW,
-            settings: Settings::of(state_dir),
-            auto_work: AutoWork {
-                fix: false,
-                push: false,
-            },
-            auto_branch: AutoBranch {
-                merge: false,
-                rebase: false,
-            },
-            repos: &[],
-            failed: &[],
-            cut_prs: &[],
-            left_behind: Vec::new(),
-            main_shas: Round::no_shas(),
-            jira_me: None,
-            jira_updated: None,
-            pictures: &(),
-            found: &mut found,
-        };
+        let mut ctx = Ctx::at(conn, &reg, state_dir, NOW);
+        let mut found = Vec::new();
+        let mut round = ctx.round(&[], &[], &mut found);
         let parts = ReviewParts {
             include_mine: true,
             ..mocks.reviews(state_dir, &sessions, &programs)

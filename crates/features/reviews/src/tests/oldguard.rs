@@ -1,9 +1,8 @@
 use super::*;
-use crate::sessionworld::{repo, World, NOW};
+use crate::sessionworld::{repo, World};
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{HostReview, Post, Posted, Wrote};
 use prw_pr::picture::{Picture, Review};
-use prw_store::check::Round;
 
 const STALE: &str = "Checks ran against main@c0c0c0c; main is now b0b0b0b. Rebase on main and push so they run again.";
 const FINDING: &str = "The total is wrong. Please add a test.";
@@ -70,33 +69,8 @@ fn dismissed(host: &mut MockGitHost, number: u64, id: &'static str) {
 }
 
 fn sweep(world: &mut World, guard: &OldGuard, found: &mut Vec<Picture>) {
-    let state_dir = world.state_dir();
     let repos = [repo()];
-    let mut round = Round {
-        state_dir: &state_dir,
-        conn: &mut world.conn,
-        registry: &world.reg,
-        now: NOW,
-        settings: prw_core::config::Settings::of(&state_dir),
-        auto_work: prw_store::check::AutoWork {
-            fix: false,
-            push: false,
-        },
-        auto_branch: prw_store::check::AutoBranch {
-            merge: false,
-            rebase: false,
-        },
-        repos: &repos,
-        failed: &[],
-        cut_prs: &[],
-        left_behind: Vec::new(),
-        main_shas: Round::no_shas(),
-        jira_me: None,
-        jira_updated: None,
-        pictures: &(),
-        found,
-    };
-    guard.sweep(&mut round);
+    world.ctx(|_, _, _, ctx| guard.sweep(&mut ctx.round(&repos, &[], found)));
 }
 
 #[test]

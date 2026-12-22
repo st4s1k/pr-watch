@@ -81,7 +81,7 @@ impl SettingsWords<'_> {
     }
 
     pub fn rules(&self) -> String {
-        let rules = Permissions::rules();
+        let rules = Permissions::rules_as_json();
         if self.args.json() {
             prw_action::wire::json(serde_json::json!({"rules": rules}))
         } else {

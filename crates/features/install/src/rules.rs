@@ -14,26 +14,12 @@ impl<'a> Rules<'a> {
     }
 
     pub fn remove(&self, dry: bool) -> Result<usize, HookError> {
-        let path = claude::settings_path().ok_or(HookError::NoHome)?;
-        let mut settings = claude::read_settings(&path)?;
-        let ours: Vec<String> = Permissions::rules()
-            .iter()
-            .map(|rule| rule.trim_matches('"').to_string())
-            .collect();
-        let Some(allow) = settings["permissions"]["allow"].as_array_mut() else {
-            return Ok(0);
-        };
-        let before = allow.len();
-        allow.retain(|rule| {
-            !rule
-                .as_str()
-                .is_some_and(|text| ours.iter().any(|own| own == text))
-        });
-        let taken = before - allow.len();
-        if taken > 0 && !dry {
-            ClaudeSettings::new(self.state_dir).write(&path, &settings)?;
-        }
-        Ok(taken)
+        let ours = Permissions::rules();
+        self.replace(dry, |rule| ours.iter().any(|own| own == rule), &[])
+    }
+
+    pub fn switch(&self, dry: bool) -> Result<usize, HookError> {
+        self.replace(dry, Rules::old, &Permissions::rules())
     }
 
     fn old(rule: &str) -> bool {
@@ -44,20 +30,25 @@ impl<'a> Rules<'a> {
                 && (rule.contains("pr-watch") || rule.contains("pr watch")))
     }
 
-    pub fn switch(&self, dry: bool) -> Result<usize, HookError> {
+    fn replace(
+        &self,
+        dry: bool,
+        goes: impl Fn(&str) -> bool,
+        added: &[String],
+    ) -> Result<usize, HookError> {
         let path = claude::settings_path().ok_or(HookError::NoHome)?;
         let mut settings = claude::read_settings(&path)?;
         let Some(allow) = settings["permissions"]["allow"].as_array_mut() else {
             return Ok(0);
         };
         let before = allow.len();
-        allow.retain(|rule| !rule.as_str().is_some_and(Rules::old));
+        allow.retain(|rule| !rule.as_str().is_some_and(&goes));
         let taken = before - allow.len();
         if taken == 0 || dry {
             return Ok(taken);
         }
-        for rule in Permissions::rules() {
-            let rule = serde_json::Value::from(rule.trim_matches('"'));
+        for rule in added {
+            let rule = serde_json::Value::from(rule.as_str());
             if !allow.contains(&rule) {
                 allow.push(rule);
             }

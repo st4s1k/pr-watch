@@ -17,11 +17,22 @@ struct AddResult {
 pub struct Permissions;
 
 impl Permissions {
+    pub fn rules_as_json() -> Vec<String> {
+        Self::rules()
+            .into_iter()
+            .map(|rule| Self::as_json(&rule))
+            .collect()
+    }
+
+    fn as_json(rule: &str) -> String {
+        Value::from(rule).to_string()
+    }
+
     pub fn rules() -> Vec<String> {
         [Tool::PrWatch, Tool::TicketWorkflow]
             .into_iter()
             .filter_map(|tool| start::tool(tool).ok())
-            .map(|program| format!("\"Bash({}:*)\"", program.to_string_lossy()))
+            .map(|program| format!("Bash({}:*)", program.to_string_lossy()))
             .collect()
     }
 
@@ -48,10 +59,7 @@ impl Permissions {
     }
 
     fn apply(state_dir: &StateDir) -> AddResult {
-        let wanted: Vec<String> = Self::rules()
-            .iter()
-            .map(|rule| rule.trim_matches('"').to_string())
-            .collect();
+        let wanted = Self::rules();
         let Some(path) = claude::settings_path() else {
             return AddResult {
                 ok: false,

@@ -47,7 +47,7 @@ impl ToolRoutes {
     fn claude_view(state_dir: &StateDir) -> ClaudeAnswer {
         ClaudeAnswer {
             switches: Extras::listed_typed(state_dir),
-            rules: Permissions::rules(),
+            rules: Permissions::rules_as_json(),
             instructions: Instructions { state_dir }.listed_typed(),
         }
     }

@@ -392,7 +392,7 @@ impl<'a> ConfigFile<'a> {
             "home": Computer::user_dir().map(|dir| dir.to_string_lossy().into_owned()).unwrap_or_default(),
             "stateDir": self.state_dir,
             "defaults": Defaults::page(), "rules": fields::page(),
-            "permissionRules": crate::permissions::Permissions::rules(), "errors": errors,
+            "permissionRules": crate::permissions::Permissions::rules_as_json(), "errors": errors,
             "stamp": stamp,
         })
     }

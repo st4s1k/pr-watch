@@ -34,9 +34,17 @@ fn the_rules_allow_both_tools_whichever_program_asks() {
     .into_iter()
     .map(|tool| {
         let program = prw_core::session::start::tool(tool).unwrap();
-        format!("\"Bash({}:*)\"", program.to_string_lossy())
+        format!("Bash({}:*)", program.to_string_lossy())
     })
     .collect();
 
     assert_eq!(Permissions::rules(), wanted);
+}
+
+#[test]
+fn a_rule_shown_for_a_windows_path_reads_back_from_json_as_the_rule() {
+    let rule = r"Bash(C:\Users\ann\bin\pr-watch.exe:*)";
+    let shown = Permissions::as_json(rule);
+    assert_eq!(shown, r#""Bash(C:\\Users\\ann\\bin\\pr-watch.exe:*)""#);
+    assert_eq!(serde_json::from_str::<String>(&shown).unwrap(), rule);
 }

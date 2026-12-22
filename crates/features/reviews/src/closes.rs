@@ -6,7 +6,7 @@ use prw_pr::debate::Debate;
 use prw_pr::engine::Ctx;
 use prw_pr::items::ItemRow;
 use prw_pr::lane::{CtxLane, DirectCtx};
-use prw_sessions::{end::End, lane::OfCtx, record::Record};
+use prw_sessions::{end::End, lane::OfCtx, record::Record, unreadrow::UnreadRow};
 use prw_store::keep;
 use prw_types::failure::{refused, Failure};
 use prw_types::statedir::StateDir;
@@ -16,6 +16,22 @@ use crate::reviewrules::Rules;
 use crate::start::Start;
 
 const ENDED: &str = "private-ended";
+
+pub struct Workers {
+    pub prs: Vec<String>,
+    pub read: Vec<String>,
+}
+
+impl Workers {
+    pub fn add(&mut self, key: String) {
+        if !self.prs.contains(&key) {
+            self.prs.push(key.clone());
+        }
+        if !self.read.contains(&key) {
+            self.read.push(key);
+        }
+    }
+}
 
 pub struct Close<'a> {
     state_dir: &'a StateDir,
@@ -266,46 +282,55 @@ impl<'a> Close<'a> {
         Ok(())
     }
 
-    pub fn workers(&self, ctx: &Ctx) -> Result<Vec<String>, Failure> {
-        let mut prs = ReviewPass::keys_in(ctx, "running")?;
-        let paused = ReviewPass::keys_in(ctx, "paused")?;
-        for session in Record::live(ctx.conn).map_err(refused)? {
-            let pr = session.pr;
-            if !pr.is_empty()
-                && !prs.contains(&pr)
-                && self
-                    .holders(ctx, &pr)?
-                    .iter()
-                    .any(|holder| holder.takes_worker(&paused, &pr))
-            {
-                prs.push(pr);
+    fn working(
+        live: Vec<Result<Record, UnreadRow>>,
+        mut read: Vec<String>,
+        paused: &[String],
+        holders: impl Fn(&str) -> Result<Vec<Holder>, Failure>,
+    ) -> Result<Workers, Failure> {
+        let mut unread = Vec::new();
+        let mut sessions = Vec::new();
+        for row in live {
+            match row {
+                Ok(session) if !session.pr.is_empty() => sessions.push(session.pr),
+                Err(row) if !row.pr.is_empty() => unread.push(row.pr),
+                Ok(_) | Err(_) => {}
             }
         }
+        for pr in sessions {
+            if read.contains(&pr) {
+                continue;
+            }
+            let held = match holders(&pr) {
+                Err(_) if unread.contains(&pr) => continue,
+                held => held?,
+            };
+            if held.iter().any(|holder| holder.takes_worker(paused, &pr)) {
+                read.push(pr);
+            }
+        }
+        let mut prs = read.clone();
+        prs.extend(unread);
         prs.sort();
-        Ok(prs)
+        prs.dedup();
+        Ok(Workers { prs, read })
     }
 
-    pub fn workers_in_lane(&self, lane: &impl CtxLane) -> Result<Vec<String>, Failure> {
-        let (mut prs, paused, live) = lane.read(|ctx| {
+    pub fn workers(&self, ctx: &Ctx) -> Result<Vec<String>, Failure> {
+        let prs = ReviewPass::keys_in(ctx, "running")?;
+        let paused = ReviewPass::keys_in(ctx, "paused")?;
+        let live = Record::live_rows(ctx.conn).map_err(refused)?;
+        Ok(Self::working(live, prs, &paused, |pr| self.holders(ctx, pr))?.prs)
+    }
+
+    pub fn workers_in_lane(&self, lane: &impl CtxLane) -> Result<Workers, Failure> {
+        let (prs, paused, live) = lane.read(|ctx| {
             let prs = ReviewPass::keys_in(ctx, "running")?;
             let paused = ReviewPass::keys_in(ctx, "paused")?;
-            let live = Record::live(ctx.conn).map_err(refused)?;
+            let live = Record::live_rows(ctx.conn).map_err(refused)?;
             Ok::<_, Failure>((prs, paused, live))
         })??;
-        for session in live {
-            let pr = session.pr;
-            if !pr.is_empty()
-                && !prs.contains(&pr)
-                && self
-                    .holders_in(lane, &pr)?
-                    .iter()
-                    .any(|holder| holder.takes_worker(&paused, &pr))
-            {
-                prs.push(pr);
-            }
-        }
-        prs.sort();
-        Ok(prs)
+        Self::working(live, prs, &paused, |pr| self.holders_in(lane, pr))
     }
 
     pub fn workers_in(&self, ctx: &Ctx, queue: &str) -> Result<Vec<String>, Failure> {
@@ -321,7 +346,7 @@ impl<'a> Close<'a> {
         lane: &impl CtxLane,
         queue: &str,
     ) -> Result<Vec<String>, Failure> {
-        let working = self.workers_in_lane(lane)?;
+        let working = self.workers_in_lane(lane)?.prs;
         lane.read(|ctx| {
             working
                 .into_iter()
@@ -344,10 +369,22 @@ impl<'a> Close<'a> {
 
     pub fn run(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         let running = ctx.reg.running();
-        for session in Record::live(ctx.conn).map_err(refused)? {
+        for row in Record::live_rows(ctx.conn).map_err(refused)? {
+            let session = match row {
+                Ok(session) => session,
+                Err(unread) => {
+                    log::action(&unread.to_string());
+                    continue;
+                }
+            };
             let free = !session.pr.is_empty() && !running.contains(&session.pr);
             if session.kind == Kind::Review && free {
-                self.check(ctx, &session.pr)?;
+                if let Err(why) = self.check(ctx, &session.pr) {
+                    log::action(&format!(
+                        "{}: its review window could not be checked: {}",
+                        session.pr, why.line
+                    ));
+                }
             }
         }
         Ok(())

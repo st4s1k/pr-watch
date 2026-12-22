@@ -40,23 +40,26 @@ impl SessionUsage {
     }
 
     pub fn passes(conn: &Db) -> Result<Vec<Pass>, Failure> {
-        let all = Record::all(conn).map_err(prw_types::failure::usage)?;
+        let all = Record::all_rows(conn).map_err(prw_types::failure::usage)?;
         Ok(all
             .into_iter()
-            .filter(|session| session.kind != Kind::Mine)
-            .map(|session| Pass {
-                kind: session.kind.word().into(),
-                claude: session
-                    .conversation
-                    .as_ref()
-                    .map_or_else(String::new, ToString::to_string),
-                cli: session.cli,
-                folder: session.folder,
-                began: session.since,
-                live: session.state != "ended",
-                ended: (session.state == "ended" && session.event == "end")
-                    .then_some(session.event_at),
+            .filter_map(|row| match row {
+                Ok(session) => Some(Pass {
+                    kind: session.kind.word().into(),
+                    claude: session
+                        .conversation
+                        .as_ref()
+                        .map_or_else(String::new, ToString::to_string),
+                    cli: session.cli,
+                    folder: session.folder,
+                    began: session.since,
+                    live: session.state != "ended",
+                    ended: (session.state == "ended" && session.event == "end")
+                        .then_some(session.event_at),
+                }),
+                Err(unread) => unread.pass,
             })
+            .filter(|pass| pass.kind != Kind::Mine.word())
             .collect())
     }
 

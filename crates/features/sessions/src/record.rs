@@ -21,6 +21,7 @@ use crate::debt::Debt;
 use crate::launch::Launcher;
 use crate::options;
 use crate::sessionkey::SessionKey;
+use crate::unreadrow::UnreadRow;
 use crate::wait::Wait;
 use crate::worked::Worked;
 use crate::Session;
@@ -483,17 +484,29 @@ impl Record {
         let rx = conn.as_rx();
         let all = || {
             Loads::note(Load::Live);
-            rx.query_map(
-                &format!(
-                    "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' ORDER BY since, id"
-                ),
-                [],
-                Self::read,
-            )
-            .map_err(Error::Db)
+            rx.query_map(&format!("SELECT {COLUMNS} FROM {LIVE}"), [], Self::read)
+                .map_err(Error::Db)
         };
         rx.shelved("sessions:live", all, Vec::clone)
             .unwrap_or_else(all)
+    }
+
+    pub fn live_rows(conn: &impl AsRx) -> Result<Vec<Result<Record, UnreadRow>>, Error> {
+        Loads::note(Load::Live);
+        Self::rows_of(conn, LIVE)
+    }
+
+    pub fn all_rows(conn: &impl AsRx) -> Result<Vec<Result<Record, UnreadRow>>, Error> {
+        Loads::note(Load::Sessions);
+        Self::rows_of(conn, ALL)
+    }
+
+    fn rows_of(conn: &impl AsRx, rows: &str) -> Result<Vec<Result<Record, UnreadRow>>, Error> {
+        conn.as_rx()
+            .query_map(&format!("SELECT {COLUMNS} FROM {rows}"), [], |row| {
+                Ok(Self::read(row).map_err(|why| UnreadRow::of(row, why)))
+            })
+            .map_err(Error::Db)
     }
 
     pub fn of_pr(conn: &impl AsRx, pr: &str) -> Result<Option<Record>, Error> {
@@ -578,11 +591,7 @@ impl Record {
     pub fn all(conn: &impl AsRx) -> Result<Vec<Record>, Error> {
         Loads::note(Load::Sessions);
         conn.as_rx()
-            .query_map(
-                &format!("SELECT {COLUMNS} FROM sessions ORDER BY began DESC, id"),
-                [],
-                Self::read,
-            )
+            .query_map(&format!("SELECT {COLUMNS} FROM {ALL}"), [], Self::read)
             .map_err(Error::Db)
     }
 
@@ -922,6 +931,10 @@ pub enum Restarted {
 }
 
 const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted, doing, waits, waits_on, line_at, first_prompt, pass, cli, cli_why, cli_model, cli_effort, continued_from, ended_why";
+
+const ALL: &str = "sessions ORDER BY began DESC, id";
+
+const LIVE: &str = "sessions WHERE state != 'ended' ORDER BY since, id";
 
 const FRESH_RUN: &str = "event = '', event_at = 0, now = '', tool = '', tool_at = 0, doing = '', waits = '', waits_on = '', line_at = 0, ended_why = ''";
 

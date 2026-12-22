@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One session PR Watch cannot read no longer stops the reviews of other PRs
+
+- **Fixed** When PR Watch cannot read a session in its database, the reviews of other PRs go on, and it holds only the review place of its own PR.
+
 ### Discard on a new ticket asks before it throws the draft away
 
 - **Fixed** Discard on a new ticket asks before it throws the draft away. The question names the draft and its links, and says it cannot be undone.

@@ -540,6 +540,167 @@ mod parts {
         assert_eq!(free[PRS], all - 1);
     }
 
+    fn free_of_two_beside(name: &str, kind: &str, pr: &str) -> usize {
+        const WAITS: &str = "orders#303";
+        let mut w = World::new(name);
+        w.watched();
+        prw_core::config::Settings::put(
+            &w.state_dir(),
+            &["auto_review", "at_once", "prs"],
+            serde_json::json!(2),
+        )
+        .unwrap();
+        for key in ["orders#302", WAITS] {
+            w.picture(&Picture {
+                key: key.into(),
+                ..Picture::default()
+            });
+        }
+        w.running("orders-301-review");
+        w.live(
+            "orders-301-review",
+            prw_core::session::Kind::Review,
+            "working",
+            NOW - 60,
+        );
+        w.conn
+            .write(|tx| {
+                tx.exec(
+                    "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+                     VALUES ('orders-302-fix', ?1, '', ?2, '', '', '', 1, 'working')",
+                    [kind, pr],
+                )
+            })
+            .unwrap();
+        w.ctx(|_, _, _, ctx| {
+            prw_pr::request::PullRequest::first_seen(
+                ctx,
+                WAITS,
+                prw_pr::event::PrEvent::SeenOpen,
+                prw_pr::pr::Pr::WaitsForApproval,
+            )
+            .unwrap();
+            ReviewPass::of(WAITS).queue(ctx).unwrap();
+        });
+        Entry::default().put(&mut w.conn, WAITS).unwrap();
+        w.sessions
+            .expect_info()
+            .returning(|_| Ok(serde_json::json!({ "attached": false })));
+        let mocks = Mocks::default();
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            let start = mocks.reviews(state_dir, sessions, programs).start();
+            start.plan(ctx).unwrap().0[PRS]
+        })
+    }
+
+    fn handed_over_beside_an_unreadable_chat(
+        name: &str,
+        limit: usize,
+        one_runs: bool,
+        kind: &str,
+    ) -> Vec<String> {
+        let mut w = World::new(name);
+        w.watched();
+        prw_core::config::Settings::put(
+            &w.state_dir(),
+            &["auto_review", "at_once", "prs"],
+            serde_json::json!(limit),
+        )
+        .unwrap();
+        if one_runs {
+            w.running(ID);
+        }
+        for (key, at) in [("orders#302", 1), ("orders#303", 2)] {
+            w.picture(&Picture {
+                key: key.into(),
+                ..Picture::default()
+            });
+            w.ctx(|_, _, _, ctx| {
+                prw_pr::request::PullRequest::first_seen(
+                    ctx,
+                    key,
+                    prw_pr::event::PrEvent::SeenOpen,
+                    prw_pr::pr::Pr::WaitsForApproval,
+                )
+                .unwrap();
+                ReviewPass::of(key).queue(ctx).unwrap();
+            });
+            Entry {
+                at,
+                asked: Some(1),
+                ..Entry::default()
+            }
+            .put(&mut w.conn, key)
+            .unwrap();
+        }
+        w.conn
+            .write(|tx| {
+                tx.exec(
+                    "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, cli)
+                     VALUES ('orders-302-chat', ?1, '', 'orders#302', '', '', '', 1, 'working', 'unread')",
+                    [kind],
+                )
+            })
+            .unwrap();
+        w.reg.run_jobs_on(Arc::new(MockJobSpawning::starts_any()));
+        let mocks = Mocks::default();
+        let ((), said) = prw_core::log::captured(|| {
+            w.ctx(|state_dir, sessions, programs, ctx| {
+                mocks
+                    .reviews(state_dir, sessions, programs)
+                    .start()
+                    .next(ctx)
+                    .unwrap();
+            });
+        });
+        said.iter()
+            .filter_map(|line| line.strip_suffix(": review started"))
+            .map(String::from)
+            .collect()
+    }
+
+    #[test]
+    fn a_chat_that_cannot_be_read_starts_no_review_past_the_limit() {
+        assert_eq!(
+            handed_over_beside_an_unreadable_chat("unread-chat", 1, true, "chat"),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn a_pr_whose_session_cannot_be_read_takes_one_place_and_not_the_next_prs_too() {
+        for kind in ["chat", "review"] {
+            assert_eq!(
+                handed_over_beside_an_unreadable_chat("unread-one-place", 2, false, kind),
+                ["orders#302", "orders#303"],
+                "{kind}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_fix_session_on_another_pr_takes_the_last_place() {
+        assert_eq!(free_of_two_beside("fix-place", "fix", "orders#302"), 0);
+    }
+
+    #[test]
+    fn a_session_that_cannot_be_read_keeps_the_place_of_its_pr() {
+        assert_eq!(
+            free_of_two_beside("unread-place", "unread", "orders#302"),
+            0
+        );
+    }
+
+    #[test]
+    fn a_fix_session_with_no_pr_takes_no_place() {
+        assert_eq!(free_of_two_beside("fix-no-pr", "fix", ""), 1);
+    }
+
+    #[test]
+    fn a_session_with_no_pr_that_cannot_be_read_takes_no_place() {
+        assert_eq!(free_of_two_beside("unread-no-pr", "unread", ""), 1);
+    }
+
     #[cfg(unix)]
     #[test]
     fn holds_for_checks_plan_limit_for_only_signed_in_provider() {
@@ -818,6 +979,10 @@ mod parts {
     }
 
     fn slow_launch(w: &mut World) -> Mocks {
+        launch_taking(w, std::time::Duration::from_millis(1_600))
+    }
+
+    fn launch_taking(w: &mut World, time: std::time::Duration) -> Mocks {
         setup_launch(w, false);
         let mut mocks = Mocks::default();
         fake_facts(&mut mocks.host);
@@ -831,12 +996,49 @@ mod parts {
             .expect_fold_old_reviews()
             .times(1)
             .returning(|_, _, _| Ok(()));
-        w.sessions.expect_start().times(1).returning(|_, _, _, _| {
-            std::thread::sleep(std::time::Duration::from_millis(1_600));
-            Ok(())
-        });
+        w.sessions
+            .expect_start()
+            .times(1)
+            .returning(move |_, _, _, _| {
+                std::thread::sleep(time);
+                Ok(())
+            });
         w.gone_on_end();
         mocks
+    }
+
+    #[test]
+    fn a_teammates_review_starts_beside_a_session_of_another_pr_that_cannot_be_read() {
+        let mut w = World::new("unread-pre-lock");
+        let mocks = launch_taking(&mut w, std::time::Duration::ZERO);
+        w.conn
+            .write(|tx| {
+                tx.exec(
+                    "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+                     VALUES ('orders-302-review', 'unread', '', 'orders#302', '', '', '', 1, 'working')",
+                    [],
+                )
+            })
+            .unwrap();
+
+        let started = w
+            .ctx(|state_dir, sessions, programs, ctx| {
+                ReviewParts {
+                    host: Some(&mocks.host),
+                    ..mocks.reviews(state_dir, sessions, programs)
+                }
+                .start()
+                .begin(ctx, KEY)
+            })
+            .unwrap();
+
+        assert_eq!(started.as_deref(), Some(ID));
+        let live = Record::live_rows(&w.conn).unwrap();
+        assert!(
+            live.iter()
+                .any(|row| row.as_ref().is_err_and(|row| row.pr == "orders#302")),
+            "{live:?}"
+        );
     }
 
     fn running_after(w: &World) -> i64 {

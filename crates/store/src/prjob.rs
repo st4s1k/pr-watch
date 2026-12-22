@@ -41,10 +41,22 @@ pub trait JobSpawning: Send + Sync {
 
 #[cfg(any(test, feature = "mocks"))]
 impl MockJobSpawning {
-    pub fn starts_once(key: &'static str, work: PrWork) -> Self {
+    fn idle() -> Self {
         let mut jobs = Self::new();
         jobs.expect_running().returning(HashSet::new);
         jobs.expect_is_running().return_const(false);
+        jobs
+    }
+
+    pub fn starts_any() -> Self {
+        let mut jobs = Self::idle();
+        jobs.expect_spawn()
+            .returning(|_, _| Some(Enqueued::Started));
+        jobs
+    }
+
+    pub fn starts_once(key: &'static str, work: PrWork) -> Self {
+        let mut jobs = Self::idle();
         jobs.expect_spawn()
             .withf(move |at, asked| at == key && *asked == work)
             .times(1)

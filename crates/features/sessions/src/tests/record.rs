@@ -703,3 +703,95 @@ fn claim_ignores_live_holder_named_in_continued_from() {
         Claim::Placed(continuation.id.clone())
     );
 }
+
+#[test]
+fn a_live_row_that_cannot_be_read_is_named_beside_the_good_ones() {
+    let mut conn = memory();
+    put(
+        &mut conn,
+        "good",
+        Kind::Review,
+        "",
+        "orders#1",
+        "working",
+        100,
+    );
+    put(
+        &mut conn,
+        "bad",
+        Kind::Review,
+        "",
+        "orders#2",
+        "working",
+        200,
+    );
+    put(
+        &mut conn,
+        "over",
+        Kind::Review,
+        "",
+        "orders#3",
+        "ended",
+        300,
+    );
+    conn.write(|tx| tx.exec("UPDATE sessions SET kind = 'unread' WHERE id != 'good'", []))
+        .unwrap();
+
+    assert!(Record::live(&conn).is_err());
+
+    let rows = Record::live_rows(&conn).unwrap();
+    let good: Vec<&str> = rows
+        .iter()
+        .flatten()
+        .map(|session| session.id.as_str())
+        .collect();
+    let unread: Vec<&UnreadRow> = rows.iter().filter_map(|row| row.as_ref().err()).collect();
+    assert_eq!(good, ["good"]);
+    assert_eq!(unread.len(), 1);
+    assert_eq!(unread[0].id, "bad");
+    assert_eq!(unread[0].pr, "orders#2");
+    assert!(
+        unread[0].why.to_string().contains("unread"),
+        "{}",
+        unread[0].why
+    );
+}
+
+#[test]
+fn an_unreadable_row_is_said_with_its_pr_or_by_its_session_alone() {
+    let mut conn = memory();
+    put(
+        &mut conn,
+        "of-pr",
+        Kind::Review,
+        "",
+        "orders#2",
+        "working",
+        1,
+    );
+    put(
+        &mut conn,
+        "of-ticket",
+        Kind::Plan,
+        "PRJ-4",
+        "",
+        "working",
+        2,
+    );
+    conn.write(|tx| tx.exec("UPDATE sessions SET kind = 'unread'", []))
+        .unwrap();
+    let said: Vec<String> = Record::live_rows(&conn)
+        .unwrap()
+        .iter()
+        .filter_map(|row| row.as_ref().err().map(UnreadRow::to_string))
+        .collect();
+    assert_eq!(said.len(), 2);
+    assert!(
+        said[0].starts_with("orders#2: its session of-pr could not be read: "),
+        "{said:?}"
+    );
+    assert!(
+        said[1].starts_with("session of-ticket could not be read: "),
+        "{said:?}"
+    );
+}

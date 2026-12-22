@@ -10,11 +10,18 @@ use prw_core::sessions::MockSessions;
 use prw_types::fresh_dir;
 
 fn with_launcher<R>(state: &StateDir, run: impl FnOnce(&Launcher<'_>) -> R) -> R {
-    let sessions = MockSessions::new();
+    with_launcher_on(state, &MockSessions::new(), run)
+}
+
+fn with_launcher_on<R>(
+    state: &StateDir,
+    sessions: &MockSessions,
+    run: impl FnOnce(&Launcher<'_>) -> R,
+) -> R {
     let programs = MockPrograms::new();
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
-    let launcher = Launcher::of(state, &sessions, &programs, &claude, &notifier);
+    let launcher = Launcher::of(state, sessions, &programs, &claude, &notifier);
     run(&launcher)
 }
 
@@ -493,11 +500,6 @@ fn a_session_links_a_missing_session_only_skill_from_release_and_starts() {
 #[test]
 fn a_session_whose_release_lacks_its_session_only_skill_still_returns_skill_missing() {
     let world = SessionWorld::new("still-missing");
-    let sessions = MockSessions::new();
-    let programs = MockPrograms::new();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
-    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
     let work_dir = world.dir.join("work");
     let job = Job {
         kind: Kind::Local,
@@ -511,7 +513,7 @@ fn a_session_whose_release_lacks_its_session_only_skill_still_returns_skill_miss
         model: None,
     };
 
-    let err = launcher.start(&job).unwrap_err();
+    let err = with_launcher(&world.state, |launcher| launcher.start(&job)).unwrap_err();
     assert!(matches!(err, Error::SkillMissing(name) if name == "prw:prw-local-work"));
 }
 
@@ -1998,4 +2000,45 @@ fn resume_with_keeps_own_cli_with_room_or_both_out_and_keeps_old_record_on_hando
         None => std::env::remove_var("PRW_PLACES"),
     }
     prw_core::cli::providers::Providers::clear_cache();
+}
+
+#[test]
+fn a_review_starts_beside_a_live_session_of_another_pr_that_cannot_be_read() {
+    let world = SessionWorld::new("unread-beside");
+    let conn = store::open(&world.state.db()).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+             VALUES ('orders-302-review', 'unread', '', 'orders#302', '', 'orders-302-review', '', 1, 'working')",
+            [],
+        )
+    })
+    .unwrap();
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_start()
+        .once()
+        .returning(|_, _, _, _| Ok(()));
+    let job = Job {
+        kind: Kind::Review,
+        repo: "orders",
+        pr: "301",
+        ticket: "",
+        folder: Some(world.dir.join("work")),
+        input: "review",
+        short: false,
+        pass: Pass::Full,
+        model: None,
+    };
+
+    let started =
+        with_launcher_on(&world.state, &sessions, |launcher| launcher.start(&job)).unwrap();
+
+    assert!(matches!(started, Started::Started(_)));
+    let live = Record::live_rows(&conn).unwrap();
+    assert!(
+        live.iter()
+            .any(|row| row.as_ref().is_err_and(|row| row.id == "orders-302-review")),
+        "{live:?}"
+    );
 }

@@ -378,7 +378,20 @@ impl Act {
             let pr = PullRequest::load(ctx, &key)?;
             let in_review = pr.is_in_review() && pr.kept().job.starts_with("review-");
             let picture = ctx.picture(&key)?;
-            let free = picture.mine && !close.at_work(ctx, &key, &paused)?;
+            let at_work = picture
+                .mine
+                .then(|| close.at_work(ctx, &key, &paused))
+                .transpose();
+            let free = match at_work {
+                Ok(at_work) => at_work == Some(false),
+                Err(why) => {
+                    log::action(&format!(
+                        "{key}: not looked at for a review: its sessions could not be read: {}",
+                        why.line
+                    ));
+                    continue;
+                }
+            };
             let waiting = !picture.reviewed() && if picture.mine { free } else { pr.is_waiting() };
             let marked = free && Self::text_or_sources_changed(ctx, &key);
             if !in_review && !waiting && !marked {

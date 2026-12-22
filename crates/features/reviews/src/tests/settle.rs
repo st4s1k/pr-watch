@@ -1083,7 +1083,9 @@ mod unread {
     use super::Act;
     use crate::claim::Claim;
     use crate::hung::Hung;
+    use crate::parts::ReviewParts;
     use crate::pass::ReviewPass;
+    use crate::queue::Entry;
     use crate::runs::Runs;
     use crate::sessionworld::{Mocks, World, KEY, NOW};
     use prw_core::config::Settings;
@@ -1091,8 +1093,11 @@ mod unread {
     use prw_core::table::Who;
     use prw_pr::picture::Picture;
     use prw_sessions::record::Record;
+    use prw_store::check::{AutoBranch, AutoWork, Round};
     use prw_store::pass::{def as pass_def, Pass, PassEvent};
+    use prw_store::prjob::{MockJobSpawning, PrWork};
     use prw_store::testhelp::TestDb;
+    use std::sync::Arc;
 
     const ID: &str = "orders-301-review";
 
@@ -1295,5 +1300,155 @@ mod unread {
         let reports = unread_reports(&w);
         assert_eq!(reports.len(), 1, "{}", reports.len());
         assert_eq!(reports[0].count, 1);
+    }
+
+    fn round_at(w: &mut World, now: i64) -> Vec<String> {
+        let state_dir = w.state_dir();
+        let mocks = Mocks::default();
+        let mut found: () = ();
+        let mut round = Round {
+            state_dir: &state_dir,
+            conn: &mut w.conn,
+            registry: &w.reg,
+            now,
+            settings: Settings::of(&state_dir),
+            auto_work: AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: AutoBranch {
+                merge: false,
+                rebase: false,
+            },
+            repos: &[],
+            failed: &[],
+            main_shas: Round::no_shas(),
+            jira_me: None,
+            jira_updated: None,
+            pictures: &(),
+            found: &mut found,
+        };
+        let parts = ReviewParts {
+            include_mine: true,
+            ..mocks.reviews(&state_dir, &w.sessions, &w.programs)
+        };
+        prw_core::log::captured(|| Act::run(&mut round, &parts)).1
+    }
+
+    #[test]
+    fn a_round_goes_on_past_a_session_row_it_cannot_read() {
+        let mut w = World::new("unread-round");
+        w.watched();
+        w.running(ID);
+        w.live(ID, Kind::Review, "working", NOW - 60);
+        w.conn
+            .write(|tx| tx.exec("UPDATE sessions SET kind = 'unread' WHERE id = ?1", [ID]))
+            .unwrap();
+        w.picture(&Picture {
+            key: OTHER.into(),
+            head: "def4560".parse().ok(),
+            ..Picture::default()
+        });
+        w.ctx(|_, _, _, ctx| {
+            prw_pr::request::PullRequest::first_seen(
+                ctx,
+                OTHER,
+                prw_pr::event::PrEvent::SeenOpen,
+                prw_pr::pr::Pr::WaitsForApproval,
+            )
+            .unwrap();
+            let pass = ReviewPass::of(OTHER);
+            pass.queue(ctx).unwrap();
+            pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+            pass.started(ctx, "orders-302-review", false).unwrap();
+        });
+        w.ends(ID, 0);
+        let now = NOW + time_limit(&w) + 60;
+        let said = round_at(&mut w, now);
+
+        let state = |w: &mut World, key: &str| {
+            w.ctx(|_, _, _, ctx| ReviewPass::of(key).state(ctx).unwrap().unwrap_or_default())
+        };
+        assert_eq!(state(&mut w, KEY), "running", "{said:?}");
+        assert_eq!(state(&mut w, OTHER), "queued", "{said:?}");
+        let runs = Runs::list(&w.conn, OTHER).unwrap();
+        assert_eq!(runs.len(), 1, "{runs:?}");
+        assert_eq!(runs[0]["outcome"], "stopped", "{runs:?}");
+        let row = format!("{KEY}: its session {ID} could not be read: ");
+        assert_eq!(
+            said.iter().filter(|line| line.starts_with(&row)).count(),
+            1,
+            "{said:?}"
+        );
+        assert!(
+            !said.iter().any(|line| line.starts_with("review: ")),
+            "{said:?}"
+        );
+    }
+
+    const OTHER: &str = "orders#302";
+
+    fn round_that_starts_only(key: &'static str, seen: &[(&str, bool)], unreadable: bool) {
+        let mut w = World::new("own-pr");
+        w.watched();
+        for (key, mine) in seen {
+            w.picture(&Picture {
+                key: (*key).into(),
+                head: "def4560".parse().ok(),
+                mine: *mine,
+                ..Picture::default()
+            });
+            w.ctx(|_, _, _, ctx| {
+                prw_pr::request::PullRequest::first_seen(
+                    ctx,
+                    key,
+                    prw_pr::event::PrEvent::SeenOpen,
+                    prw_pr::pr::Pr::WaitsForApproval,
+                )
+                .unwrap();
+                if !mine {
+                    ReviewPass::of(key).queue(ctx).unwrap();
+                    Entry {
+                        asked: Some(1),
+                        ..Entry::default()
+                    }
+                    .put(ctx.conn, key)
+                    .unwrap();
+                }
+            });
+        }
+        if unreadable {
+            w.live(ID, Kind::Review, "working", NOW - 60);
+            w.conn
+                .write(|tx| tx.exec("UPDATE sessions SET kind = 'unread' WHERE id = ?1", [ID]))
+                .unwrap();
+        }
+        w.reg.run_jobs_on(Arc::new(MockJobSpawning::starts_once(
+            key,
+            PrWork::Review { resuming: false },
+        )));
+        let said = round_at(&mut w, NOW);
+        let own = w.ctx(|_, _, _, ctx| ReviewPass::of(KEY).state(ctx).unwrap());
+        assert_eq!(own.as_deref() == Some("queued"), !unreadable, "{said:?}");
+        assert_eq!(
+            said.iter()
+                .any(|line| line.starts_with(&format!("{KEY}: not looked at for a review: "))),
+            unreadable,
+            "{said:?}"
+        );
+        assert!(
+            !said.iter().any(|line| line.starts_with("review: ")),
+            "{said:?}"
+        );
+    }
+
+    #[test]
+    fn your_own_pr_goes_in_line_and_starts_when_no_session_holds_it() {
+        round_that_starts_only(KEY, &[(KEY, true)], false);
+    }
+
+    #[test]
+    fn a_session_of_your_own_pr_that_cannot_be_read_holds_back_only_that_pr() {
+        round_that_starts_only(OTHER, &[(KEY, true), (OTHER, false)], true);
     }
 }

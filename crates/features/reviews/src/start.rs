@@ -25,7 +25,7 @@ use prw_types::failure::{refused, Failure};
 use prw_types::SessionId;
 
 use crate::act::Act;
-use crate::closes::Close;
+use crate::closes::{Close, Workers};
 use crate::holds::Hold;
 use crate::mine::PrivateReview;
 use crate::netcut::REASON;
@@ -63,6 +63,7 @@ struct Due {
     key: String,
     resuming: bool,
     has: bool,
+    counted: bool,
 }
 
 enum PreLock {
@@ -966,17 +967,18 @@ impl<'a> Start<'a> {
         mut round_holds: Option<RoundHolds>,
     ) -> Result<(std::collections::HashMap<&'static str, usize>, Vec<Due>), Failure> {
         let close = self.close();
-        let mut all_working = close.workers_in_lane(lane)?;
+        let mut workers = close.workers_in_lane(lane)?;
         let (mut free, paused_due) = lane.read(|ctx| {
             let running = ctx.reg.running();
             for key in ReviewPass::keys_in(ctx, "queued")? {
-                if running.contains(&key) && !all_working.contains(&key) {
-                    all_working.push(key);
+                if running.contains(&key) {
+                    workers.add(key);
                 }
             }
             let mut free = std::collections::HashMap::new();
             for queue in [PRS, MINE] {
-                let busy = all_working
+                let busy = workers
+                    .prs
                     .iter()
                     .filter(|key| Self::queue_of(ctx, key) == queue)
                     .count();
@@ -1006,7 +1008,7 @@ impl<'a> Start<'a> {
                 *workers -= 1;
             }
         }
-        self.due_entries_in(lane, rules, &all_working, &mut round_holds)
+        self.due_entries_in(lane, rules, &workers, &mut round_holds)
             .map(|due| (free, due))
     }
 
@@ -1014,7 +1016,7 @@ impl<'a> Start<'a> {
         &self,
         lane: &impl CtxLane,
         rules: &Rules,
-        working: &[String],
+        workers: &Workers,
         round_holds: &mut Option<RoundHolds>,
     ) -> Result<Vec<Due>, Failure> {
         let (ordered, entries, heads) = lane.read(|ctx| {
@@ -1067,8 +1069,12 @@ impl<'a> Start<'a> {
                     )
                 })
                 .is_some_and(|read| StartRule::is_resuming(&read));
-            let has = working.contains(&key);
-            due.push(Due { key, resuming, has });
+            due.push(Due {
+                has: workers.read.contains(&key),
+                counted: workers.prs.contains(&key),
+                key,
+                resuming,
+            });
         }
         if !held_updates.is_empty() {
             lane.write(move |ctx| {
@@ -1087,7 +1093,12 @@ impl<'a> Start<'a> {
         free: &mut std::collections::HashMap<&'static str, usize>,
         step: Due,
     ) {
-        let Due { key, resuming, has } = step;
+        let Due {
+            key,
+            resuming,
+            has,
+            counted,
+        } = step;
         let Ok(queue) = lane.read(|ctx| Self::queue_of(ctx, &key)) else {
             return;
         };
@@ -1104,7 +1115,7 @@ impl<'a> Start<'a> {
             Some(handed) => handed == Enqueued::Started,
             None => self.start_one_in(lane, &key, resuming),
         };
-        if started && !has {
+        if started && !counted {
             *free.entry(queue).or_default() -= 1;
         }
     }

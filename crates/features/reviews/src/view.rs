@@ -292,7 +292,7 @@ impl View {
         state_dir: &StateDir,
         close: &Close,
     ) -> Result<(), Failure> {
-        let working = close.workers_in_lane(lane)?;
+        let working = close.workers_in_lane(lane)?.prs;
         let (running_before, Drafts { queued: drafts, .. }) = lane.read(|ctx| {
             let running = ReviewPass::keys_in(ctx, "running")?;
             let drafts = Self::read_drafts(ctx, state_dir, &working)?;
@@ -305,8 +305,15 @@ impl View {
         let mut blockers = std::collections::HashMap::new();
         for draft in drafts {
             if draft.needs_blocker {
-                if let Some(holder) = close.holder_in(lane, &draft.key)? {
-                    blockers.insert(draft.key, holder.card());
+                match close.holder_in(lane, &draft.key) {
+                    Ok(Some(holder)) => {
+                        blockers.insert(draft.key, holder.card());
+                    }
+                    Ok(None) => {}
+                    Err(why) => prw_core::log::action(&format!(
+                        "{}: its review card names no session: {}",
+                        draft.key, why.line
+                    )),
                 }
             }
         }

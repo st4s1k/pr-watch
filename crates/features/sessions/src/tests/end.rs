@@ -339,6 +339,47 @@ fn a_reaped_idle_session_keeps_idle_too_long_as_its_reason() {
 }
 
 #[test]
+fn a_session_that_cannot_be_read_is_left_alone_and_the_others_are_reaped() {
+    let dir = Dir::new("reap-unread");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let began = 1_000_000;
+    let rec = Record {
+        kind: prw_core::session::Kind::Plan,
+        key: crate::sessionkey::SessionKey::parse("T-20-plan"),
+        job: "plan".into(),
+        host: Some(sid("T-20-plan")),
+        since: began,
+        began,
+        state: "idle".into(),
+        ..Record::new(sid("T-20-plan"))
+    };
+    Record::claim(&mut conn, &rec, false).unwrap();
+    conn.write(|tx| {
+        tx.exec("UPDATE sessions SET state = 'idle'", [])?;
+        tx.exec(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+             VALUES ('orders-302-review', 'unread', '', 'orders#302', '', 'orders-302-review', '', 1, 'idle')",
+            [],
+        )
+    })
+    .unwrap();
+
+    std::env::set_var("PRW_NOW", prw_types::clock::stamp(began + 100_000));
+    let host = FakeHost::new(&[]);
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker())
+        .reap_with(&mut conn, &host)
+        .unwrap();
+
+    let ended = Record::get(&conn, &sid("T-20-plan")).unwrap().unwrap();
+    assert_eq!(ended.state, "ended");
+    assert_eq!(*host.ended.borrow(), 1);
+    let live = Record::live_rows(&conn).unwrap();
+    assert_eq!(live.len(), 1);
+    assert_eq!(live[0].as_ref().unwrap_err().id, "orders-302-review");
+}
+
+#[test]
 fn a_starting_agy_session_whose_transcript_moves_is_not_reaped() {
     let dir = Dir::new("agy-moves");
     let state_dir = StateDir::new(&dir.0);

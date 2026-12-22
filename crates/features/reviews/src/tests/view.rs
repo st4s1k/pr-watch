@@ -267,3 +267,62 @@ fn a_pause_before_view_writes_keeps_paused_on_the_card() {
     assert!(parsed["background"]["paused"].is_string(), "{parsed}");
     drop(std::fs::remove_dir_all(&dir));
 }
+
+#[test]
+fn a_waiting_pr_whose_session_cannot_be_read_keeps_no_other_card_from_being_written() {
+    const OTHER: &str = "orders#302";
+    let mut w = crate::sessionworld::World::new("view-unread");
+    w.watched();
+    for key in [crate::sessionworld::KEY, OTHER] {
+        w.picture(&prw_pr::picture::Picture {
+            key: key.into(),
+            ..prw_pr::picture::Picture::default()
+        });
+        w.ctx(|_, _, _, ctx| {
+            prw_pr::request::PullRequest::first_seen(
+                ctx,
+                key,
+                prw_pr::event::PrEvent::SeenOpen,
+                prw_pr::pr::Pr::WaitsForApproval,
+            )
+            .unwrap();
+            ReviewPass::of(key).queue(ctx).unwrap();
+        });
+        Entry {
+            asked: Some(1),
+            ..Entry::default()
+        }
+        .put(&mut w.conn, key)
+        .unwrap();
+    }
+    w.conn
+        .write(|tx| {
+            tx.exec(
+                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+                 VALUES ('orders-301-review', 'unread', '', 'orders#301', '', '', '', 1, 'working')",
+                [],
+            )
+        })
+        .unwrap();
+
+    let (done, said) = prw_core::log::captured(|| {
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            View::write(ctx, state_dir, &Close::of(state_dir, sessions, programs))
+        })
+    });
+
+    done.unwrap();
+    let card = |key: &str| {
+        let card = keep::Keep::on(&w.conn).note_get(CARD, key).unwrap();
+        serde_json::from_str::<Value>(&card.unwrap()).unwrap()
+    };
+    assert!(card(OTHER)["queued"].is_object(), "{}", card(OTHER));
+    let own = card(crate::sessionworld::KEY);
+    assert!(own["queued"].is_object(), "{own}");
+    assert!(own["queued"]["blockedBy"].is_null(), "{own}");
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].starts_with("orders#301: ") && said[0].contains("unread is no kind of session"),
+        "{said:?}"
+    );
+}

@@ -325,7 +325,11 @@ impl<'a> End<'a> {
     fn reap_through(&self, lane: &impl Lane, host: &dyn Host) -> Result<(), Error> {
         let now = clock::now();
         let settings = Settings::of(self.state_dir);
-        let live = lane.read(Record::live)??;
+        let live: Vec<Record> = lane
+            .read(Record::live_rows)??
+            .into_iter()
+            .flatten()
+            .collect();
         let mut slot_taken = live
             .iter()
             .any(|one| one.restarted && one.began + RESTART_GAP > now);

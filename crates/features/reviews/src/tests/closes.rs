@@ -223,4 +223,152 @@ mod parts {
             None
         );
     }
+
+    const BAD_ID: &str = "orders-302-review";
+
+    fn with_an_unreadable_row(name: &str, state: &str) -> World {
+        let mut w = World::new(name);
+        w.live(ID, Kind::Review, state, NOW - 900);
+        w.conn
+            .write(|tx| {
+                tx.exec(
+                    "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+                     VALUES (?1, 'unread', '', 'orders#302', '', ?1, '', 1, 'working')",
+                    [BAD_ID],
+                )
+            })
+            .unwrap();
+        w
+    }
+
+    #[test]
+    fn a_session_row_that_cannot_be_read_does_not_stop_the_closing_of_the_others() {
+        let mut w = with_an_unreadable_row("unread-close", "idle");
+        w.picture(&Picture {
+            key: KEY.into(),
+            mine: true,
+            ..Picture::default()
+        });
+        w.ctx(|_, _, _, ctx| Close::pass_ended(ctx, KEY).unwrap());
+        w.detached_until_ended(ID);
+        let (done, said) = prw_core::log::captured(|| {
+            w.ctx(|state_dir, sessions, programs, ctx| {
+                Close::of(state_dir, sessions, programs).run(ctx)
+            })
+        });
+        done.unwrap();
+        assert_eq!(
+            Record::get(&w.conn, &ID.parse().unwrap())
+                .unwrap()
+                .unwrap()
+                .state,
+            "ended"
+        );
+        let named: Vec<&String> = said.iter().filter(|line| line.contains(BAD_ID)).collect();
+        assert_eq!(named.len(), 1, "{said:?}");
+        assert!(named[0].starts_with("orders#302: "), "{said:?}");
+        assert!(
+            named[0].contains("unread is no kind of session"),
+            "{said:?}"
+        );
+    }
+
+    #[test]
+    fn a_pr_whose_window_check_fails_does_not_stop_the_check_of_the_next_pr() {
+        let mut w = World::new("check-fails");
+        w.live(ID, Kind::Review, "idle", NOW - 900);
+        w.picture(&Picture {
+            key: KEY.into(),
+            mine: true,
+            ..Picture::default()
+        });
+        w.conn
+            .write(|tx| {
+                tx.exec(
+                    "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+                     VALUES (?1, 'unread', '', 'orders#302', '', ?1, '', 1, 'idle')",
+                    [BAD_ID],
+                )?;
+                tx.exec(
+                    "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+                     VALUES ('orders-302-other', 'review', '', 'orders#302', '', '', '', 2, 'idle')",
+                    [],
+                )
+            })
+            .unwrap();
+        w.ctx(|_, _, _, ctx| {
+            Close::pass_ended(ctx, KEY).unwrap();
+            Close::pass_ended(ctx, "orders#302").unwrap();
+        });
+        w.detached_until_ended(ID);
+        let (done, said) = prw_core::log::captured(|| {
+            w.ctx(|state_dir, sessions, programs, ctx| {
+                Close::of(state_dir, sessions, programs).run(ctx)
+            })
+        });
+        done.unwrap();
+        assert_eq!(
+            Record::get(&w.conn, &ID.parse().unwrap())
+                .unwrap()
+                .unwrap()
+                .state,
+            "ended"
+        );
+        assert!(
+            said.iter().any(
+                |line| line.starts_with("orders#302: its review window could not be checked: ")
+            ),
+            "{said:?}"
+        );
+    }
+
+    #[test]
+    fn a_session_row_that_cannot_be_read_takes_a_worker_for_its_pr_and_none_without_one() {
+        for (pr, since, workers) in [
+            ("orders#302", 1, vec![KEY, "orders#302"]),
+            (KEY, 1, vec![KEY]),
+            (KEY, NOW, vec![KEY]),
+            ("", 1, vec![KEY]),
+        ] {
+            let mut w = with_an_unreadable_row("unread-workers", "working");
+            w.conn
+                .write(|tx| {
+                    tx.exec(
+                        "UPDATE sessions SET pr = ?1, since = ?2 WHERE id = ?3",
+                        prw_store::store::params![pr, since, BAD_ID],
+                    )
+                })
+                .unwrap();
+            attached(&mut w, false);
+            let ((direct, in_lane), said) = prw_core::log::captured(|| {
+                w.ctx(|state_dir, sessions, programs, ctx| {
+                    let close = Close::of(state_dir, sessions, programs);
+                    let direct = close.workers(ctx);
+                    (
+                        direct,
+                        close
+                            .workers_in_lane(&DirectCtx::on(ctx))
+                            .map(|all| all.prs),
+                    )
+                })
+            });
+            assert_eq!(direct.unwrap(), workers, "{pr}");
+            assert_eq!(in_lane.unwrap(), workers, "{pr}");
+            assert_eq!(said, Vec::<String>::new(), "{pr}");
+        }
+    }
+
+    #[test]
+    fn a_sessions_table_that_cannot_be_read_still_fails_the_closing() {
+        let mut w = World::new("table-gone");
+        w.live(ID, Kind::Review, "idle", NOW - 900);
+        let db = w.state_dir().db();
+        prw_store::testhelp::TestDb::rename_table(&db, "sessions", "sessions_gone").unwrap();
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            let close = Close::of(state_dir, sessions, programs);
+            assert!(close.run(ctx).is_err());
+            assert!(close.workers(ctx).is_err());
+        });
+        prw_store::testhelp::TestDb::rename_table(&db, "sessions_gone", "sessions").unwrap();
+    }
 }

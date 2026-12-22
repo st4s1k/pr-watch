@@ -229,7 +229,7 @@ fn a_ticket_that_is_needed_stands_under_its_story_and_each_press_names_its_ask()
     click(&mut harness, "Open a ticket");
     click(&mut harness, "Chat about it");
     click(&mut harness, "Not needed");
-    click(&mut harness, "hide");
+    click(&mut harness, "Hide");
     let sent: Vec<(String, Value)> = posts(&handles);
     assert_eq!(
         sent,
@@ -266,7 +266,7 @@ fn an_ask_in_its_chat_opens_that_chat_and_posts_nothing() {
         &harness,
         "New ticket chat started \u{b7} drafting from API-301's ask"
     ));
-    click(&mut harness, "open the chat");
+    click(&mut harness, "Open the chat");
     harness.run_steps(6);
     let sent = posts(&handles);
     assert!(

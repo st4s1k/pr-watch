@@ -27,6 +27,35 @@ struct OfferOuts<'a> {
     review_ask: &'a mut Option<ReviewAsk>,
 }
 
+struct SwitchRow<'a> {
+    name: &'a str,
+    enabled: bool,
+    waits: bool,
+    claim: Option<&'a TicketClaim>,
+}
+
+impl SwitchRow<'_> {
+    fn show(&self, ui: &mut Ui, mut on: bool) -> Option<bool> {
+        let t = theme::tokens(ui.ctx());
+        let ink = if self.enabled { t.text } else { t.faint };
+        let label = ui.label(RichText::new(self.name).color(ink));
+        let switch = ui
+            .add_enabled_ui(self.enabled, |ui| {
+                widgets::pending(ui, self.waits, |ui| {
+                    widgets::switch(ui, &mut on, self.name).labelled_by(label.id)
+                })
+            })
+            .inner;
+        let changed = switch.changed();
+        if let Some(claim) = self.claim {
+            label.on_hover_text(&claim.hover);
+            switch.on_disabled_hover_text(&claim.hover);
+        }
+        ui.end_row();
+        changed.then_some(on)
+    }
+}
+
 pub struct CardBar;
 
 impl CardBar {
@@ -46,66 +75,35 @@ impl CardBar {
                 .num_columns(2)
                 .spacing(egui::vec2(theme::BAR_GAP, theme::ROW_GAP))
                 .show(ui, |ui| {
-                    let fix_colour = if fix_enabled { t.text } else { t.dim };
-                    let mut auto_fix = fix_on;
-                    let fix_waits = pending.waits(&Control::AutoFix, &card.key);
-                    let fix_label = ui
-                        .add_enabled_ui(fix_enabled, |ui| {
-                            ui.label(RichText::new("Auto-fix").color(fix_colour))
-                        })
-                        .inner;
-                    let fix_switch = ui
-                        .add_enabled_ui(fix_enabled, |ui| {
-                            widgets::pending(ui, fix_waits, |ui| {
-                                widgets::switch(ui, &mut auto_fix, "Auto-fix")
-                                    .labelled_by(fix_label.id)
-                            })
-                        })
-                        .inner;
-                    if let Some(claim) = claimed {
-                        fix_label.on_disabled_hover_text(&claim.hover);
-                        fix_switch.clone().on_disabled_hover_text(&claim.hover);
-                    }
-                    if fix_switch.changed() {
+                    let fix = SwitchRow {
+                        name: "Auto-fix",
+                        enabled: fix_enabled,
+                        waits: pending.waits(&Control::AutoFix, &card.key),
+                        claim: claimed,
+                    };
+                    if let Some(on) = fix.show(ui, fix_on) {
                         action = Some(CardAction::AutoFix {
                             key: card.key.clone(),
                             repo: card.repo.clone(),
                             number: card.number,
-                            on: auto_fix,
+                            on,
                         });
                     }
-                    ui.end_row();
-
-                    let push_colour = if push_enabled { t.text } else { t.dim };
-                    let mut auto_push = shown(&Control::AutoPush, card.auto.auto_push);
-                    let push_waits = pending.waits(&Control::AutoPush, &card.key);
-                    let push_label = ui
-                        .add_enabled_ui(push_enabled, |ui| {
-                            ui.label(RichText::new("Auto-push").color(push_colour))
-                        })
-                        .inner;
-                    let push_switch = ui
-                        .add_enabled_ui(push_enabled, |ui| {
-                            widgets::pending(ui, push_waits, |ui| {
-                                widgets::switch(ui, &mut auto_push, "Auto-push")
-                                    .labelled_by(push_label.id)
-                            })
-                        })
-                        .inner;
-                    if let Some(claim) = claimed {
-                        push_label.on_disabled_hover_text(&claim.hover);
-                        push_switch.clone().on_disabled_hover_text(&claim.hover);
-                    }
-                    if push_switch.changed() {
+                    let push = SwitchRow {
+                        name: "Auto-push",
+                        enabled: push_enabled,
+                        waits: pending.waits(&Control::AutoPush, &card.key),
+                        claim: claimed,
+                    };
+                    let push_on = shown(&Control::AutoPush, card.auto.auto_push);
+                    if let Some(on) = push.show(ui, push_on) {
                         action = Some(CardAction::AutoPush {
                             key: card.key.clone(),
                             repo: card.repo.clone(),
                             number: card.number,
-                            on: auto_push,
+                            on,
                         });
                     }
-                    ui.end_row();
-
                     if let Some(line) = card.auto_review.as_ref() {
                         let pressed = AutoReviewRow {
                             key: &card.key,
@@ -315,7 +313,10 @@ impl CardBar {
     fn tell(ui: &mut Ui, card: &Card, tell: &Tell, outs: &mut OfferOuts) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         if !tell.name.is_empty() {
-            ui.label(RichText::new(format!("Session {}", tell.name)).color(t.muted));
+            let words = format!("Session {}", tell.name);
+            let room = ui.max_rect().width();
+            let font = theme::regular(theme::BODY);
+            ui.label(widgets::truncated(ui, words, font, t.muted, room));
         }
         let mut action = None;
         for one in &tell.moves {

@@ -19,21 +19,25 @@ use crate::prw::CardAction;
 use crate::reviewersrow::ReviewersRow;
 use crate::reviewfold::ReviewSettled;
 use crate::rowactions::Show;
+use crate::rowtext::RowSpot;
 use crate::running::{PrOf, Running};
 use crate::state::State;
 use crate::ticketdetail::TicketDetail;
 use eframe::egui::{
-    self, containers::Sides, Frame, Margin, Pos2, Rect, RichText, Role, ScrollArea, Sense, Stroke,
-    Ui, UiBuilder, WidgetInfo,
+    self, containers::Sides, text::LayoutJob, Align, Frame, Label, Layout, Margin, Pos2, Rect,
+    RichText, Role, ScrollArea, Sense, Stroke, TextStyle, Ui, UiBuilder, WidgetInfo,
 };
 use prw_ui::controls;
 use prw_ui::density::Density;
 use prw_ui::inline::{InlineText, Piece as UiPiece};
 use prw_ui::spin::Spin;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
 use prw_ui::widgets::{self, selectable, FoldNote};
 
 const ASK: &str = "Ask \u{203a}";
+const TITLE_ROWS: usize = 2;
+const NO_BREAK: &str = "\u{a0}";
 
 pub struct Detail<'a> {
     pub state: &'a mut State,
@@ -54,7 +58,10 @@ pub(crate) fn criterion(ui: &mut Ui, item: &PlanCriterion) {
             "test written" => (t.blue, true),
             _ => (t.muted, false),
         };
-        controls::dot(ui, dot_colour, filled);
+        let line = egui::vec2(theme::DOT_BOX.x, ui.text_style_height(&TextStyle::Body));
+        ui.allocate_ui_with_layout(line, Layout::left_to_right(Align::Center), |ui| {
+            controls::dot(ui, dot_colour, filled);
+        });
         let pieces: Vec<UiPiece> = if item.pieces.is_empty() {
             vec![UiPiece::Text(item.text.clone())]
         } else {
@@ -185,17 +192,24 @@ impl Detail<'_> {
         action
     }
 
+    fn whole_facts(byline: &str) -> String {
+        let facts = byline.split(" · ").map(|fact| fact.replace(' ', NO_BREAK));
+        facts.collect::<Vec<_>>().join(&format!("{NO_BREAK}· "))
+    }
+
     fn head(ui: &mut Ui, card: &Card, pending: &Pending) {
         let t = theme::tokens(ui.ctx());
-        Sides::new().shrink_left().truncate().show(
+        Sides::new().shrink_left().show(
             ui,
             |ui| {
-                ui.add(selectable(
-                    RichText::new(&card.title).font(theme::semibold(theme::TITLE)),
-                ));
+                let font = theme::semibold(theme::TITLE);
+                let room = ui.available_width();
+                let mut title = LayoutJob::simple(card.title.clone(), font, t.text, room);
+                title.wrap.max_rows = TITLE_ROWS;
+                ui.add(Label::new(title).selectable(true).wrap());
             },
             |ui| {
-                let label = format!("#{} ↗", card.number);
+                let label = card.number_words();
                 if card.url.is_empty() {
                     ui.add(selectable(RichText::new(label).color(t.blue)));
                 } else {
@@ -210,12 +224,12 @@ impl Detail<'_> {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = theme::NO_GAP;
                 if !byline.is_empty() {
-                    ui.add(selectable(RichText::new(&byline).color(t.muted)));
+                    let end = if last_read.is_some() { " · " } else { "" };
+                    let words = Self::whole_facts(&format!("{byline}{end}"));
+                    let words = RichText::new(words).color(t.muted);
+                    ui.add(widgets::selectable_wrap(words));
                 }
                 if let Some(lr) = last_read {
-                    if !byline.is_empty() {
-                        ui.add(selectable(RichText::new(" · ").color(t.muted)));
-                    }
                     let words = lr.long();
                     let resp = ui.add(
                         egui::Label::new(RichText::new(&words).color(t.muted)).selectable(true),
@@ -225,35 +239,25 @@ impl Detail<'_> {
             });
         }
         ui.add_space(theme::TIGHT_GAP);
-        Sides::new().shrink_left().truncate().show(
-            ui,
-            |ui| {
-                if InPlace::at(pending, Control::Rebase, card.key.clone()).draw(ui) {
-                    return;
-                }
+        ui.horizontal_wrapped(|ui| {
+            let strong = |words: &str, colour| {
+                let font = theme::semibold(theme::BODY);
+                widgets::selectable_wrap(RichText::new(words).font(font).color(colour))
+            };
+            if !InPlace::at(pending, Control::Rebase, card.key.clone()).draw(ui) {
                 let colour = card.tone().colour(t);
                 if card.icon.as_deref() == Some("spinner") {
                     Spin::spinner(ui, theme::SPINNER_SMALL, colour);
                 }
                 let word = card.stand_word();
                 if !word.is_empty() {
-                    ui.add(selectable(
-                        RichText::new(word)
-                            .font(theme::semibold(theme::BODY))
-                            .color(colour),
-                    ));
+                    ui.add(strong(word, colour));
                 }
-            },
-            |ui| {
-                if let Some(calls) = card.calls_words() {
-                    ui.add(selectable(
-                        RichText::new(calls)
-                            .font(theme::semibold(theme::BODY))
-                            .color(t.amber),
-                    ));
-                }
-            },
-        );
+            }
+            if let Some(calls) = card.calls_words() {
+                ui.add(strong(&calls, t.amber));
+            }
+        });
         if let Some(line) = &card.merge_after {
             ui.add_space(theme::TIGHT_GAP);
             line.show(ui, t.amber);
@@ -439,7 +443,7 @@ impl Detail<'_> {
         if row.body {
             widgets::caret(ui, Pos2::new(x + theme::CARET / 2.0, cy), is_open);
         }
-        x += theme::CARET + theme::ROW_GAP;
+        x += theme::CARET + theme::PAD;
         widgets::mark(ui, Pos2::new(x, cy), row.mark.mark());
         x += theme::CARET;
 
@@ -482,11 +486,8 @@ impl Detail<'_> {
                 owner_max,
             );
             let ox = (right - galley.size().x).max(x);
-            ui.painter().galley(
-                Pos2::new(ox, cy - galley.size().y / 2.0),
-                galley,
-                owner_colour,
-            );
+            let salt = (&card.key, &row.part, "owner");
+            RowSpot { left: ox, cy }.words(ui, galley, owner_text, salt);
             right = (ox - theme::WIDE_GAP).max(x);
         }
 
@@ -519,8 +520,8 @@ impl Detail<'_> {
 
         let room = (right - x).max(theme::NO_GAP);
         let title = widgets::truncated(ui, &row.title, theme::regular(theme::BODY), t.text, room);
-        ui.painter()
-            .galley(Pos2::new(x, cy - title.size().y / 2.0), title, t.text);
+        let salt = (&card.key, &row.part, "title");
+        RowSpot { left: x, cy }.words(ui, title, &row.title, salt);
         if let Some(offer) = &offer {
             offer.reason(ui, outs.pending);
         }
@@ -576,15 +577,13 @@ impl Detail<'_> {
         }
         let t = theme::tokens(ui.ctx());
         let key = Folds::part(&card.key, parts::REVIEW);
-        if !Self::summary_fold(
-            ui,
-            outs.folds,
-            &key,
-            !review.rows.is_empty(),
-            "Review",
-            &review.count,
-            &review.summary,
-        ) {
+        let start = !review.rows.is_empty();
+        let hint = if outs.folds.open(&key, start) {
+            ""
+        } else {
+            &review.summary
+        };
+        if !Self::summary_fold(ui, outs.folds, &key, start, "Review", &review.count, hint) {
             return None;
         }
         ui.add_space(theme::ROW_GAP);
@@ -610,14 +609,18 @@ impl Detail<'_> {
 
     fn criteria(ui: &mut Ui, criteria: &ReviewCriteria) {
         let t = theme::tokens(ui.ctx());
+        let font = theme::semibold(theme::BODY);
+        let number_w = criteria
+            .rows
+            .iter()
+            .map(|row| SplitRow::text_w(ui, &row.n, font.clone()))
+            .fold(theme::NO_GAP, f32::max);
         for row in &criteria.rows {
             ui.add_space(theme::TIGHT_GAP);
             ui.horizontal_wrapped(|ui| {
-                ui.label(
-                    RichText::new(&row.n)
-                        .font(theme::semibold(theme::BODY))
-                        .color(t.muted),
-                );
+                let number = RichText::new(&row.n).font(font.clone()).color(t.muted);
+                let drawn = ui.label(number).rect.width();
+                ui.add_space(number_w - drawn);
                 ui.label(RichText::new(&row.says).color(t.text));
                 if !row.verdict.is_empty() {
                     let colour = match row.verdict.as_str() {

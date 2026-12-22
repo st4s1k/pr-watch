@@ -14,6 +14,7 @@ no line, or a file whose first heading differs from its line.
 ### My PRs and a PR's card stay whole at every width
 
 - **Fixed** On My PRs, a long repo name no longer takes the room of a PR's title, its state or its link. In a narrow window the row shows the link as `#97 ↗`.
+- **Fixed** In a PR's card, a long session name and long steps under **Left for you** no longer push the card past the edge of Detail. A long title takes up to two lines, and what needs your call stands under it on the left.
 - **Fixed** In **History** on My PRs, the days and the links stand in columns, and a story says its key once.
 - **Added** On My PRs, in **History** and among the points of a PR's card, a title that is cut shows whole when you hover it. So does what a running session does and says.
 

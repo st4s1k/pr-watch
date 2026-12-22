@@ -23,6 +23,8 @@ mod blockedline;
 mod budget;
 #[cfg(feature = "plus")]
 mod cardpresses;
+#[cfg(feature = "plus")]
+mod cardshape;
 mod chat;
 mod chataddress;
 mod chatattach;

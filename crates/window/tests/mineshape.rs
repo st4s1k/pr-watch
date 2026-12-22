@@ -3,7 +3,7 @@ use crate::common::windowed::served;
 use crate::history::sample_history;
 use crate::look::pane_window_with;
 use crate::minepictures;
-use eframe::egui::{epaint::ClippedShape, epaint::TextShape, vec2, Rect, Shape};
+use eframe::egui::{epaint::ClippedShape, epaint::TextShape, vec2, Color32, Rect, Shape};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_ui::theme;
@@ -22,13 +22,29 @@ const HIGH: f32 = 1500.0;
 pub(crate) struct Drawn {
     pub(crate) words: String,
     pub(crate) rect: Rect,
+    pub(crate) ink_left: f32,
+    pub(crate) ink: Color32,
+    pub(crate) faded: bool,
+    pub(crate) lines: Vec<String>,
 }
 
 impl Drawn {
     fn of(text: &TextShape) -> Self {
+        let ink = text
+            .galley
+            .job
+            .sections
+            .first()
+            .map(|section| section.format.color);
+        let line = |row: &eframe::egui::epaint::text::PlacedRow| row.text().clone();
+        let first = &text.galley.rows[0];
         Self {
+            ink_left: text.pos.x + first.pos.x + first.visuals.mesh_bounds.left(),
             words: text.galley.text().replace('\u{a0}', " "),
             rect: text.galley.rect.translate(text.pos.to_vec2()),
+            ink: ink.unwrap_or(text.fallback_color),
+            faded: text.opacity_factor < 1.0,
+            lines: text.galley.rows.iter().map(line).collect(),
         }
     }
 }

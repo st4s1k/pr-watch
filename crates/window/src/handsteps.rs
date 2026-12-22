@@ -1,5 +1,5 @@
 use crate::folds::Folds;
-use eframe::egui::{RichText, Ui};
+use eframe::egui::{RichText, TextWrapMode, Ui};
 pub use prw_answers::handsteps::{HandStep, HandSteps};
 use prw_types::PrNumber;
 use prw_ui::controls;
@@ -52,6 +52,7 @@ impl<'a> HandView<'a> {
         let mut ticked = None;
         for step in &hand.steps {
             ui.horizontal(|ui| {
+                ui.style_mut().wrap_mode = Some(TextWrapMode::Wrap);
                 ui.add_space(self.indent + theme::PAD + theme::CARET);
                 if hand.tickable {
                     let mut on = step.ticked;

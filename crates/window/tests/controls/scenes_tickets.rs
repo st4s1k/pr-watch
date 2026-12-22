@@ -142,7 +142,7 @@ impl TicketScenes {
                 .sends("POST /api/newticket/needed/open"),
             Scene::of("My tickets › Not needed", Pane::Tickets, Worlds::asks)
                 .sends("POST /api/newticket/needed/dismiss"),
-            Scene::of("My tickets › open the chat", Pane::Tickets, || {
+            Scene::of("My tickets › Open the chat", Pane::Tickets, || {
                 let mut fixed = Worlds::asks();
                 fixed.needed = Some(NEEDED_IN_CHAT);
                 fixed

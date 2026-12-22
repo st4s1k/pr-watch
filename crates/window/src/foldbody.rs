@@ -554,21 +554,19 @@ impl FoldBody {
                 (!mark.who.is_empty() || !mark.what.is_empty())
                     .then(|| format!("{}: {text}", mark.who))
             };
-            if let (Some(list), head) = (conditions, &head) {
-                if let Some(head) = head {
-                    ui.label(RichText::new(head).color(t.text));
-                }
+            if let Some(head) = head {
+                ui.label(RichText::new(head).color(t.text));
+            }
+            if let Some(list) = conditions {
                 pressed = HoldConditions::show(ui, card, list, outs).or(pressed);
+                ui.add_space(theme::WIDE_GAP);
+            }
+            if !mark.by.is_empty() {
+                ui.label(RichText::new(&mark.by).color(t.muted));
             }
             ui.horizontal_wrapped(|ui| {
-                if let (None, Some(head)) = (conditions, &head) {
-                    ui.label(RichText::new(head).color(t.text));
-                }
                 if !link_url.is_empty() {
                     controls::web_link(ui, &format!("{link_name} \u{2197}"), link_url);
-                }
-                if !mark.by.is_empty() {
-                    ui.label(RichText::new(&mark.by).color(t.muted));
                 }
                 if !claimed {
                     if mark.yours && !mark.what.trim().is_empty() {

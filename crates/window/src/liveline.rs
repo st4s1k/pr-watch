@@ -45,6 +45,14 @@ impl LiveLine {
         let said_galley =
             said.map(|words| widgets::truncated(ui, words, font.clone(), t.faint, avail));
 
+        let mut tip: Vec<&str> = Vec::new();
+        if action_galley.elided {
+            tip.push(&step.doing);
+        }
+        if said_galley.as_ref().is_some_and(|galley| galley.elided) {
+            tip.extend(said);
+        }
+
         let row1_h = action_galley.size().y.max(theme::ROW);
         let total_h = match &said_galley {
             Some(galley) => row1_h + theme::TIGHT_GAP + galley.size().y,
@@ -103,11 +111,12 @@ impl LiveLine {
             ui.painter().galley(said_pos, galley, t.faint);
         }
 
-        if let Some(target) = watch {
-            let response = response.on_hover_text(WATCH_TIP);
-            if response.clicked() {
-                *outs.watch = Some(target);
-            }
+        if watch.is_some() {
+            tip.push(WATCH_TIP);
+        }
+        let response = widgets::tooltip(response, &tip.join("\n"));
+        if response.clicked() {
+            *outs.watch = watch;
         }
     }
 
@@ -129,6 +138,11 @@ impl LiveLine {
                 t.blue,
                 ui.available_width().max(theme::NO_GAP),
             );
+            let tip = if galley.elided {
+                format!("{fact}\n{WATCH_TIP}")
+            } else {
+                WATCH_TIP.to_string()
+            };
             let size = egui::vec2(galley.size().x, galley.size().y.max(theme::ROW));
             let (rect, response) = ui.allocate_exact_size(size, Sense::click());
             response.widget_info(|| WidgetInfo::labeled(Role::Link, true, fact.as_str()));
@@ -144,7 +158,7 @@ impl LiveLine {
                     Stroke::new(theme::KIT_STROKE, t.blue),
                 );
             }
-            let response = response.on_hover_text(WATCH_TIP);
+            let response = widgets::tooltip(response, &tip);
             if response.clicked() {
                 *outs.watch = Some(watch);
             }

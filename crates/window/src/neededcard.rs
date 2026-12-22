@@ -40,11 +40,11 @@ impl NeededCard<'_> {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(RichText::new("\u{25cf}").color(t.green));
                         ui.label(RichText::new(&ask.line).color(t.text));
-                        if ask.state == "created" && widgets::link(ui, "hide", false).clicked() {
+                        if ask.state == "created" && widgets::link(ui, "Hide", false).clicked() {
                             asks.press(AskPress::Dismiss { id: ask.id.clone() });
                         }
                         if ask.state == "chat" {
-                            if widgets::link(ui, "open the chat", false).clicked() {
+                            if widgets::link(ui, "Open the chat", false).clicked() {
                                 asks.open_chat(ask.id.clone());
                             }
                             if widgets::link(ui, "Not needed", false).clicked() {

@@ -637,19 +637,40 @@ fn the_usage_limit_stopping_the_doctor_is_no_try_and_the_same_stop_comes_again_o
         ..doc("")
     };
     let mut w = Made {
+        log: vec![ago(1, "stopping: x")],
         results: [resets, doc("FAILED doctor · cannot")].into(),
-        stop_at: 4,
         ..world()
     };
-    watching(&mut w, |w| {
-        w.log = vec![ago(1, "stopping: x")];
-        put_standing(
-            w,
-            "standing-queue.json",
-            &stop_standing("queue", StandingStop::Error, 1),
-        );
-    });
-    assert_eq!(w.napped, [1500]);
+    put_standing(
+        &mut w,
+        "standing-queue.json",
+        &stop_standing("queue", StandingStop::Error, 1),
+    );
+    assert!(watchkit::look_once(&mut w));
+    assert_eq!(w.napped, Vec::<u64>::new());
+    assert_eq!(w.tasks, ["doctor"]);
+    assert_eq!(
+        without(&w.said, "is on it"),
+        [
+            "watchdog: the runner stopped (stopping: x): the usage limit stopped the doctor: again at 20:51 (the limit resets 20:50)"
+        ]
+    );
+    assert_eq!(w.mark("runner", "tries").trim(), "");
+
+    w.now = NOW + 60;
+    w.wrote.clear();
+    assert!(!watchkit::look_once(&mut w));
+    assert_eq!(w.tasks, ["doctor"]);
+    assert_eq!(without(&w.said, "is on it").len(), 1);
+    assert_eq!(w.mark("runner", "tries").trim(), "");
+    assert!(
+        w.wrote.iter().any(|name| name == ".watchdog-up"),
+        "heartbeat written during wait: {:?}",
+        w.wrote
+    );
+
+    w.now = NOW + 1500;
+    assert!(watchkit::look_once(&mut w));
     assert_eq!(w.tasks, ["doctor", "doctor"]);
     assert_eq!(
         without(&w.said, "is on it"),
@@ -658,7 +679,55 @@ fn the_usage_limit_stopping_the_doctor_is_no_try_and_the_same_stop_comes_again_o
             "watchdog: the runner stopped (stopping: x): left for the maintainer (FAILED doctor · cannot)"
         ]
     );
-    assert_eq!(w.mark("runner", "tries"), format!("{NOW}\n"));
+    assert_eq!(w.mark("runner", "tries"), format!("{}\n", NOW + 1500));
+}
+
+#[test]
+fn a_doctor_waiting_on_the_usage_limit_holds_no_other_lane() {
+    let resets = Doc {
+        limited: true,
+        wait: LimitWait {
+            seconds: 1500,
+            again: "again at 20:51 (the limit resets 20:50)".into(),
+        },
+        ..doc("")
+    };
+    let mut w = Made {
+        log: vec![
+            ago(3, "[tools] start: First item."),
+            ago(2, "[tools]   build session: READY x"),
+            ago(1, "stopping: x"),
+        ],
+        results: [resets, doc("READY - doctor · settled it")].into(),
+        ..world()
+    };
+    put_standing(
+        &mut w,
+        "standing-queue.json",
+        &stop_standing("queue", StandingStop::Error, 1),
+    );
+    w.alive(&["pr-watch-tools-runner", "pr-watch-tests"]);
+    w.set(
+        ".watchdog-up",
+        "pr-watch-queue\npr-watch-tools-runner\npr-watch-tests\n",
+    );
+    assert!(watchkit::look_once(&mut w));
+    assert_eq!(w.napped, Vec::<u64>::new());
+    assert_eq!(w.tasks, ["doctor"]);
+
+    w.now = NOW + 60;
+    w.alive(&["pr-watch-tests"]);
+    assert!(
+        watchkit::look_once(&mut w),
+        "the look goes on past the runner that waits for its doctor"
+    );
+    assert_eq!(w.tasks, ["doctor"]);
+    assert_eq!(names(&w.started), ["pr-watch-tools-runner"]);
+
+    w.now = NOW + 1500;
+    w.alive(&["pr-watch-tools-runner", "pr-watch-tests"]);
+    assert!(watchkit::look_once(&mut w));
+    assert_eq!(w.tasks, ["doctor", "doctor"]);
 }
 
 #[test]
@@ -812,20 +881,55 @@ fn a_limit_that_resets_more_than_30_min_away_brings_the_doctor_again_in_30_min()
         ..doc("")
     };
     let mut w = Made {
+        log: vec![ago(1, "stopping: x")],
         results: [far, doc("FAILED doctor · cannot")].into(),
-        stop_at: 4,
         ..world()
     };
-    watching(&mut w, |w| {
-        w.log = vec![ago(1, "stopping: x")];
-        put_standing(
-            w,
-            "standing-queue.json",
-            &stop_standing("queue", StandingStop::Error, 1),
-        );
-    });
-    assert_eq!(w.napped, [1800]);
+    put_standing(
+        &mut w,
+        "standing-queue.json",
+        &stop_standing("queue", StandingStop::Error, 1),
+    );
+    assert!(watchkit::look_once(&mut w));
+    assert_eq!(w.napped, Vec::<u64>::new());
+    assert_eq!(w.tasks, ["doctor"]);
     assert!(w.said.contains(&"watchdog: the runner stopped (stopping: x): the usage limit stopped the doctor: again in 30 min".to_string()));
+
+    w.now = NOW + 1799;
+    assert!(!watchkit::look_once(&mut w));
+    assert_eq!(w.tasks, ["doctor"]);
+
+    w.now = NOW + 1800;
+    assert!(watchkit::look_once(&mut w));
+    assert_eq!(w.tasks, ["doctor", "doctor"]);
+}
+
+#[test]
+fn a_limit_with_zero_wait_lets_the_next_look_start_the_doctor_at_once() {
+    let now_wait = Doc {
+        limited: true,
+        wait: LimitWait {
+            seconds: 0,
+            again: "again now".into(),
+        },
+        ..doc("")
+    };
+    let mut w = Made {
+        log: vec![ago(1, "stopping: x")],
+        results: [now_wait, doc("FAILED doctor · cannot")].into(),
+        ..world()
+    };
+    put_standing(
+        &mut w,
+        "standing-queue.json",
+        &stop_standing("queue", StandingStop::Error, 1),
+    );
+    assert!(watchkit::look_once(&mut w));
+    assert_eq!(w.napped, Vec::<u64>::new());
+    assert_eq!(w.tasks, ["doctor"]);
+
+    assert!(watchkit::look_once(&mut w));
+    assert_eq!(w.tasks, ["doctor", "doctor"]);
 }
 
 #[test]

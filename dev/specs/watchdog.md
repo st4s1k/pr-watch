@@ -55,8 +55,8 @@ while the watchdog would see it gone (its session ended, not turned off by you, 
 running for a runner) or stuck (the same rule, `lanehang.ts`); the line goes when a try ages out (queued on 2026-10-08). queue.log says "left for the maintainer" once for each outage of a lane. It says that
 again only after the lane ran or restarted and then ran out of doctors again. If the Mac refuses a new process (os error
 35), the watchdog gives the try back and does no restart for 10 min (`state/.spawn-refused`).
-A doctor has no usage gate: the account's limit only, then again once it resets, not counted; at most 30 min
-later, since the watchdog looks at no lane while it waits. A login failure of the API credit (`state/login-failed`) is the same, with no
+A doctor has no usage gate. It stops only on the account's limit, counts no try, and tries again once the limit resets, at most 30 min later.
+The wait stays in `state/.doctor-limit-until`, so the watchdog keeps looking after the other lanes meanwhile. A login failure of the API credit (`state/login-failed`) is the same, with no
 wait: the doctor is again, not counted, and its next session starts once the login works. A lane that stopped while it is there gets
 no doctor: it starts again and waits for the login. A refusal of the Claude subscription writes no such file: that source
 rests (`state/subscription-until`), and the doctor runs on the next source or waits for the rest's end.

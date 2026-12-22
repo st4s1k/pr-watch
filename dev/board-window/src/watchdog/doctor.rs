@@ -10,6 +10,7 @@ use crate::reader::doctors::{recent_tries, tries_in, MOST};
 use crate::session::limitwait::{LimitWait, LIMIT_WAIT};
 
 const LEFT: &str = "left";
+const LIMIT_UNTIL: &str = ".doctor-limit-until";
 
 pub struct Doctor;
 
@@ -93,6 +94,14 @@ impl Doctor {
         )
     }
 
+    fn limit_held(clock: &dyn Clock, state: &dyn WatchState) -> bool {
+        state
+            .read(LIMIT_UNTIL)
+            .trim()
+            .parse::<i64>()
+            .is_ok_and(|until| clock.seconds() < until)
+    }
+
     fn words_of(result: &str) -> &str {
         result.split_once(" · ").map_or(result, |(_, words)| words)
     }
@@ -105,7 +114,7 @@ impl Doctor {
         what: &str,
         said: &str,
     ) -> Cure {
-        if Daily::paused(state, "doctor") {
+        if Daily::paused(state, "doctor") || Doctor::limit_held(clock, state) {
             return Cure::Held;
         }
         if !Doctor::one_more(clock, state, lane, what) {
@@ -153,7 +162,8 @@ impl Doctor {
                 wait.again
             ));
             Doctor::give_back(state, lane);
-            clock.nap(wait.seconds);
+            let until = clock.seconds() + wait.seconds.cast_signed();
+            state.write(LIMIT_UNTIL, &until.to_string());
             return Cure::Again;
         }
         if end.cutoff.login {

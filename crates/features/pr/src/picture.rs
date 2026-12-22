@@ -738,6 +738,14 @@ impl Picture {
         })
     }
 
+    pub fn comments_down(ctx: &mut Ctx, key: &str, ids: &[String]) -> Result<(), Failure> {
+        Self::rewrite(ctx, key, |_, picture| {
+            let before = picture.kept_comments.len();
+            picture.kept_comments.retain(|(id, _)| !ids.contains(id));
+            Ok(picture.kept_comments.len() < before)
+        })
+    }
+
     pub fn thread_resolved(ctx: &mut Ctx, thread: &str) -> Result<(), Failure> {
         for key in keep::Keep::on(ctx.conn).picture_keys(PR)? {
             Self::rewrite(ctx, &key, |_, picture| Ok(picture.resolve(thread)))?;

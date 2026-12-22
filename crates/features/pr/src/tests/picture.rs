@@ -534,6 +534,34 @@ fn opened_stores_a_typed_ticket_key_on_the_new_picture() {
 }
 
 #[test]
+fn comments_down_changes_nothing_for_other_ids_or_a_pr_with_no_picture() {
+    let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    let key = "orders#42";
+    let stored = serde_json::to_string(&Picture {
+        key: key.into(),
+        kept_comments: vec![("7001".into(), "<!-- marker -->".into())],
+        ..Picture::default()
+    })
+    .unwrap();
+    let as_read = format!(" {stored}");
+    keep::Keep::on(&conn)
+        .put_picture(PR, key, 100, &as_read)
+        .unwrap();
+    let reg = prw_store::registry::Registry::default();
+    let state_dir = prw_types::statedir::StateDir::new("/nonexistent");
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 200);
+
+    for asked in [key, "orders#43"] {
+        Picture::comments_down(&mut ctx, asked, &["7002".into()]).unwrap();
+    }
+
+    let kept = keep::Keep::on(&conn);
+    assert_eq!(kept.picture(PR, key).unwrap(), Some(as_read));
+    assert_eq!(kept.picture_at(PR, key).unwrap(), Some(100));
+    assert_eq!(kept.picture(PR, "orders#43").unwrap(), None);
+}
+
+#[test]
 fn pre_change_picture_sqlite_rows_roundtrip_commit_shas() {
     use prw_store::{keep, store};
     use prw_types::CommitSha;

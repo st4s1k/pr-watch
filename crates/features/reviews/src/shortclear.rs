@@ -19,7 +19,7 @@ const OUT_OF_DATE: &str = "<!-- pr-watch:out-of-date -->";
 
 struct Stale<'a> {
     kind: &'a Kind,
-    id: String,
+    id: &'a str,
 }
 
 impl Stale<'_> {
@@ -30,7 +30,7 @@ impl Stale<'_> {
         picture: &Picture,
         state_dir: &StateDir,
     ) -> bool {
-        let (kind, id) = (self.kind, self.id.as_str());
+        let (kind, id) = (self.kind, self.id);
         let Err(refused) = writes.delete_comment(repo, id).landed() else {
             return true;
         };
@@ -182,11 +182,18 @@ impl<'a> Clear<'a> {
         let Some(writes) = self.writes else {
             return Ok(());
         };
-        let mut down = true;
-        for id in ids {
-            down &= Stale { kind, id }.take_down(writes, repo, picture, state_dir);
+        let (down, still_up): (Vec<String>, Vec<String>) = ids
+            .into_iter()
+            .partition(|id| Stale { kind, id }.take_down(writes, repo, picture, state_dir));
+        if !down.is_empty() {
+            Picture::comments_down(ctx, &picture.key, &down)?;
         }
-        let decision = ShortClearRule::decide_clear_note(LOOK_COMMENT, &at, kept.is_some(), down);
+        let decision = ShortClearRule::decide_clear_note(
+            LOOK_COMMENT,
+            &at,
+            kept.is_some(),
+            still_up.is_empty(),
+        );
         if decision.changes.is_empty() {
             return Ok(());
         }

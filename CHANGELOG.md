@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch deletes its own old comment on a merged or closed PR once, not again at every check
+
+- **Fixed** PR Watch takes down its own comment about a conflict or failing checks when a teammate's PR is merged or closed. It now asks GitHub for that once. Before, it sent the same delete again at every check, for up to a week per PR. GitHub limits such calls. A comment that GitHub refuses to take down is still tried again.
+
 ### Removed unused driver methods from GitHub, Jira and CLI traits
 
 - **Changed** Nothing changes for you. Removed unused trait methods and helper functions from the

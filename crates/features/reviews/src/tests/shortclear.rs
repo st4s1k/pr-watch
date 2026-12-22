@@ -1,15 +1,25 @@
 use super::*;
-use crate::sessionworld::{Mocks, World, KEY, RENAMED};
+use crate::sessionworld::{Mocks, World, KEY, NOW, RENAMED};
+use crate::short::{CHECKS, CONFLICT};
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{Why, Wrote};
 use prw_pr::picture::{Checks, MainDiff, Picture};
 use prw_store::testhelp::TestDb;
 
+fn writes_host() -> MockGitHost {
+    MockGitHost::new()
+}
+
 const KEPT: &str = r#"{"id":"7001","run":1}"#;
 
-fn world(name: &str, kind: &str) -> World {
+fn unnoted(name: &str) -> World {
     let mut world = World::new(name);
     world.watched();
+    world
+}
+
+fn world(name: &str, kind: &str) -> World {
+    let world = unnoted(name);
     keep::Keep::on(&world.conn)
         .note_put(LOOK_COMMENT, &format!("{KEY}/{kind}"), KEPT)
         .unwrap();
@@ -47,7 +57,7 @@ fn shortclear_shell_takes_down_falls_back_to_edit_and_deduplicates_reports() {
             ..Picture::default()
         },
     );
-    let mut writes = MockGitHost::new();
+    let mut writes = writes_host();
     writes
         .expect_delete_comment()
         .withf(|repo, id| repo.name.as_str() == "orders" && id == "7001")
@@ -193,4 +203,164 @@ fn a_database_that_refuses_ends_the_look_at_old_comments_at_the_first_pr() {
 
     assert!(done.is_err_and(|why| why.store));
     assert_eq!(said, Vec::<String>::new());
+}
+
+const READ_AT: i64 = NOW - 600;
+
+fn on_the_pr(id: &str, kind: &Kind) -> (String, String) {
+    (id.into(), kind.marker.into())
+}
+
+fn read_with(world: &World, kept_comments: Vec<(String, String)>, picture: Picture) {
+    let read = Picture {
+        key: KEY.into(),
+        head: "abc1230".parse().ok(),
+        kept_comments,
+        ..picture
+    };
+    keep::Keep::on(&world.conn)
+        .put_picture(PR, KEY, READ_AT, &serde_json::to_string(&read).unwrap())
+        .unwrap();
+}
+
+fn closed() -> Picture {
+    Picture {
+        closed: true,
+        ..Picture::default()
+    }
+}
+
+fn deletes_once(writes: &mut MockGitHost, comment: &'static str, answer: fn() -> Wrote) {
+    writes
+        .expect_delete_comment()
+        .withf(move |_, id| id == comment)
+        .times(1)
+        .returning(move |_, _| answer());
+}
+
+fn done() -> Wrote {
+    Wrote::Done(String::new())
+}
+
+fn checked_twice(world: &mut World, writes: &MockGitHost) {
+    for _ in 0..2 {
+        world.ctx(|state_dir, _, _, ctx| Clear::of(Some(writes)).run(ctx, state_dir).unwrap());
+    }
+}
+
+fn still_on_the_pr(world: &World) -> Vec<(String, String)> {
+    Picture::kept(&world.conn, KEY).unwrap().kept_comments
+}
+
+#[test]
+fn a_comment_taken_down_is_asked_once_and_the_read_time_stays() {
+    let merged = Picture {
+        merged: true,
+        ..Picture::default()
+    };
+    let open_and_green = Picture {
+        checks: Checks {
+            total: 1,
+            ..Checks::default()
+        },
+        ..Picture::default()
+    };
+    for (name, picture) in [
+        ("clear-closed", closed()),
+        ("clear-merged", merged),
+        ("clear-green", open_and_green),
+    ] {
+        let mut world = unnoted(name);
+        read_with(&world, vec![on_the_pr("7001", &CHECKS)], picture);
+        let mut writes = writes_host();
+        deletes_once(&mut writes, "7001", done);
+
+        checked_twice(&mut world, &writes);
+
+        assert_eq!(still_on_the_pr(&world), [], "{name}");
+        assert_eq!(
+            keep::Keep::on(&world.conn).picture_at(PR, KEY).unwrap(),
+            Some(READ_AT),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_comment_named_by_the_note_and_the_picture_is_deleted_once() {
+    let mut world = world("clear-both", "checks");
+    read_with(&world, vec![on_the_pr("7001", &CHECKS)], closed());
+    let mut writes = writes_host();
+    deletes_once(&mut writes, "7001", done);
+
+    checked_twice(&mut world, &writes);
+
+    assert_eq!(still_on_the_pr(&world), []);
+    assert_eq!(
+        keep::Keep::on(&world.conn)
+            .note_get(LOOK_COMMENT, &format!("{KEY}/checks"))
+            .unwrap(),
+        None
+    );
+}
+
+#[test]
+fn only_the_comment_that_could_not_be_taken_down_is_tried_again() {
+    let mut world = unnoted("clear-again");
+    let stuck = on_the_pr("7001", &CHECKS);
+    read_with(
+        &world,
+        vec![stuck.clone(), on_the_pr("7002", &CHECKS)],
+        closed(),
+    );
+    let mut writes = writes_host();
+    writes
+        .expect_delete_comment()
+        .withf(|_, id| id == "7001")
+        .times(2)
+        .returning(|_, _| refused());
+    writes
+        .expect_edit_comment()
+        .withf(|_, id, _| id == "7001")
+        .times(2)
+        .returning(|_, _, _| refused());
+    deletes_once(&mut writes, "7002", done);
+
+    checked_twice(&mut world, &writes);
+
+    assert_eq!(still_on_the_pr(&world), [stuck]);
+}
+
+#[test]
+fn a_comment_edited_to_out_of_date_is_not_edited_again() {
+    let mut world = unnoted("clear-edited");
+    read_with(&world, vec![on_the_pr("7001", &CHECKS)], closed());
+    let mut writes = writes_host();
+    deletes_once(&mut writes, "7001", refused);
+    writes
+        .expect_edit_comment()
+        .withf(|_, id, _| id == "7001")
+        .times(1)
+        .returning(|_, _, _| done());
+
+    checked_twice(&mut world, &writes);
+
+    assert_eq!(still_on_the_pr(&world), []);
+}
+
+#[test]
+fn both_kinds_of_comment_on_a_closed_pr_are_taken_down_once_each() {
+    let mut world = unnoted("clear-kinds");
+    read_with(
+        &world,
+        vec![on_the_pr("7001", &CHECKS), on_the_pr("7002", &CONFLICT)],
+        closed(),
+    );
+    let mut writes = writes_host();
+    deletes_once(&mut writes, "7001", done);
+    deletes_once(&mut writes, "7002", done);
+
+    checked_twice(&mut world, &writes);
+
+    assert_eq!(still_on_the_pr(&world), []);
 }

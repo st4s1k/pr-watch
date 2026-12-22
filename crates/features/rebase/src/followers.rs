@@ -10,6 +10,7 @@ use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 
 use crate::act::{Act, REBASE_SWITCH};
+use crate::conflict::ConflictJob;
 use crate::rebase::{By, Rebase};
 use crate::rebases::Rebases;
 use crate::told::{Held, Holder, News, Telling};
@@ -18,6 +19,12 @@ use crate::told::{Held, Holder, News, Telling};
 struct BaseHeads<'h> {
     old: &'h [String],
     new: &'h str,
+}
+
+enum Hold<'a> {
+    Yours(Box<Held<'a>>),
+    AtWork,
+    Free,
 }
 
 pub(crate) struct Followers<'a> {
@@ -33,23 +40,34 @@ impl<'a> Followers<'a> {
         }
     }
 
-    pub(crate) fn free(&self, ctx: &Ctx, below: &Picture) -> Vec<Picture> {
-        let mut above = Self::of(ctx, below);
-        above.retain(|other| match self.holder().of(ctx, &other.key) {
-            Ok(held) => held.is_none(),
+    pub(crate) fn free(
+        &self,
+        lane: &impl CtxLane,
+        below: &Picture,
+    ) -> Result<Vec<Picture>, Failure> {
+        let mut above = lane.read(|ctx| Self::of(ctx, below))?;
+        above.retain(|other| match self.hold_on(lane, other) {
+            Ok(hold) => matches!(hold, Hold::Free),
             Err(why) => {
                 log::action(&format!("{}: {}", other.key, why.line));
                 false
             }
         });
-        above
+        Ok(above)
     }
 
-    fn holder(&self) -> Holder<'_> {
-        Holder {
+    fn hold_on(&self, lane: &impl CtxLane, other: &Picture) -> Result<Hold<'_>, Failure> {
+        let holder = Holder {
             rebases: self.rebases,
             looked: &self.looked,
+        };
+        if let Some(held) = lane.read(|ctx| holder.of(ctx, &other.key))?? {
+            return Ok(Hold::Yours(Box::new(held)));
         }
+        let conflict = ConflictJob::of(self.rebases);
+        let at_work =
+            lane.read(|ctx| ctx.reg.is_running(&other.key))? || conflict.goes_on(lane, other)?;
+        Ok(if at_work { Hold::AtWork } else { Hold::Free })
     }
 
     fn of(ctx: &Ctx, below: &Picture) -> Vec<Picture> {
@@ -113,8 +131,10 @@ impl<'a> Followers<'a> {
         if !self.behind(other, heads)? {
             return Ok(());
         }
-        if let Some(held) = lane.read(|ctx| self.holder().of(ctx, &other.key))?? {
-            return Self::leave_alone(lane, &held, heads.new);
+        match self.hold_on(lane, other)? {
+            Hold::Yours(held) => return Self::leave_alone(lane, &held, heads.new),
+            Hold::AtWork => return Ok(()),
+            Hold::Free => {}
         }
         if !lane.read(|ctx| Self::may_move(ctx, &other.key, by))?? {
             return Ok(());

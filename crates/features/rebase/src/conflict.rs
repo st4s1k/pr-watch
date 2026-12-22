@@ -95,13 +95,31 @@ impl<'a> ConflictJob<'a> {
         })
     }
 
+    pub(crate) fn goes_on(&self, lane: &impl CtxLane, picture: &Picture) -> Result<bool, Failure> {
+        let (live, solving) = lane.read(|ctx| {
+            let live = Self::live(ctx, &picture.key)?.is_some();
+            let solving = PullRequest::load(ctx, &picture.key)?.is_solving_conflict();
+            Ok::<_, Failure>((live, solving))
+        })??;
+        Ok(live || (solving && self.still_to_push(lane, picture)?.is_some()))
+    }
+
     pub(crate) fn unpushed(&self, lane: &impl CtxLane, picture: &Picture) -> Option<Start> {
-        self.solved_in_folder(lane, picture).unwrap_or_else(|why| {
-            log::action(&format!(
-                "{}: whether its solved conflict was pushed could not be read: {why}",
-                picture.key
-            ));
+        self.still_to_push(lane, picture).unwrap_or_else(|why| {
+            log::action(&format!("{}: {}", picture.key, why.line));
             None
+        })
+    }
+
+    fn still_to_push(
+        &self,
+        lane: &impl CtxLane,
+        picture: &Picture,
+    ) -> Result<Option<Start>, Failure> {
+        self.solved_in_folder(lane, picture).map_err(|why| {
+            usage(format!(
+                "whether its solved conflict was pushed could not be read: {why}"
+            ))
         })
     }
 
@@ -121,7 +139,7 @@ impl<'a> ConflictJob<'a> {
         let unpushed = start.head == picture.head_str()
             && !Attempt::open(git, &folder)?
             && git.head(&folder).map_err(|why| Error::Git(said(why)))? == *solved
-            && lane.read(|ctx| Last::due(ctx, picture))?
+            && lane.read(|ctx| Last::read_due(ctx, picture))??
             && self.base_stands(&start, picture, &folder);
         Ok(unpushed.then_some(start))
     }

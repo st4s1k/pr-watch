@@ -122,9 +122,8 @@ fn the_word_with_ask_says_what_a_rebase_would_do() {
     assert_eq!(world.state(KEY), Pr::BehindMain);
 }
 
-#[test]
-fn the_question_before_a_rebase_leaves_out_a_pr_on_top_that_someone_holds() {
-    let mut world = behind("ask-held", Pr::BehindMain, true);
+fn asked_with_two_on_top(name: &str, taken: impl FnOnce(&mut World)) -> Value {
+    let mut world = behind(name, Pr::BehindMain, true);
     for (key, branch) in [
         ("orders#168", "ORD-6-on-top"),
         ("orders#169", "ORD-7-beside"),
@@ -136,15 +135,35 @@ fn the_question_before_a_rebase_leaves_out_a_pr_on_top_that_someone_holds() {
         };
         world.pr(key, Pr::InReview, above);
     }
-    world.keep_note(prw_pr::autofix::CLAIMED, "orders#168", "a terminal");
+    taken(&mut world);
     let mut mocks = looks("0000111");
     mocks.signed_in("me");
 
     let (ok, body) = press(&mut world, &mocks, &[KEY], true);
 
     assert!(ok, "{body}");
+    body["prs"][0]["follow"].clone()
+}
+
+#[test]
+fn the_question_before_a_rebase_leaves_out_a_pr_on_top_that_someone_holds() {
+    let follow = asked_with_two_on_top("ask-held", |world| {
+        world.keep_note(prw_pr::autofix::CLAIMED, "orders#168", "a terminal");
+    });
     assert_eq!(
-        body["prs"][0]["follow"],
+        follow,
+        json!([{"key": "orders#169", "branch": "ORD-7-beside"}])
+    );
+}
+
+#[test]
+fn the_question_before_a_rebase_leaves_out_a_pr_on_top_its_conflict_session_works_on() {
+    let follow = asked_with_two_on_top("ask-solving", |world| {
+        world.enter("orders#168", Pr::ConflictsWithMain);
+        world.conflict_session_on("orders#168");
+    });
+    assert_eq!(
+        follow,
         json!([{"key": "orders#169", "branch": "ORD-7-beside"}])
     );
 }

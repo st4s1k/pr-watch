@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A conflict on a PR built on another of yours is solved once
+
+- **Fixed** PR Watch no longer moves a PR built on another of yours while its own session solves a conflict there, while the solved conflict still has to be pushed, or while another job runs on that PR. Before, the PR went to Behind main in the middle of that work and its session could not hand in. PR Watch then started a new session on the same conflict, again and again, and each one used your AI plan.
+
 ### A state folder given by a relative path is the same folder for the app and for its sessions
 
 - **Fixed** `PRW_STATE_DIR=state` or `--state-dir state` now names one folder, inside the folder where PR Watch was started. Before, each session looked for `state` in its own checkout and wrote its answers there. PR Watch never saw them, so the review or fix ended while PR Watch went on waiting for it.

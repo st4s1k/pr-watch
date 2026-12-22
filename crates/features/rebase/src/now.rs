@@ -308,11 +308,8 @@ impl Pressed<'_> {
     fn facts_in(&self, lane: &impl CtxLane) -> Result<Value, Error> {
         let (state_dir, git) = (self.rebases.state_dir, self.rebases.git);
         let key = self.key;
-        let (picture, follow) = lane.read(|ctx| {
-            let picture = ctx.picture(key)?;
-            let follow = self.follow(ctx, &picture);
-            Ok::<_, Failure>((picture, follow))
-        })??;
+        let picture = lane.read(|ctx| ctx.picture(key))??;
+        let follow = self.follow(lane, &picture)?;
         let (repo, _) = Rebase::repo_of(state_dir, key, Some(self.rebases.host))?;
         let clone = self
             .rebases
@@ -346,12 +343,12 @@ impl Pressed<'_> {
         by
     }
 
-    fn follow(&self, ctx: &Ctx, picture: &Picture) -> Vec<Value> {
-        Followers::new(self.rebases)
-            .free(ctx, picture)
+    fn follow(&self, lane: &impl CtxLane, picture: &Picture) -> Result<Vec<Value>, Failure> {
+        Ok(Followers::new(self.rebases)
+            .free(lane, picture)?
             .into_iter()
             .map(|other| json!({"key": other.key, "branch": other.branch}))
-            .collect()
+            .collect())
     }
 }
 

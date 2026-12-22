@@ -1,12 +1,16 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use prw_core::git::Failed;
+use prw_core::git::{Failed, Files};
 use prw_core::githost::{PrState, Wrote};
 use prw_pr::pr::Pr;
+use prw_sessions::testhelp::TestSessions;
 use prw_store::keep;
+use prw_store::prjob::{MockJobSpawning, PrWork};
 
+use crate::conflict::ConflictJob;
 use crate::result::Last;
+use crate::rules::rebase::START_KEPT;
 use crate::world::{picture, Mocks, World, BRANCH, KEY, NOW, UPSTREAM};
 
 use super::*;
@@ -37,6 +41,7 @@ struct Stack {
     holds: Vec<(&'static str, &'static str)>,
     lost: Mutex<Vec<&'static str>>,
     stopped: Mutex<Vec<&'static str>>,
+    changed: Vec<&'static str>,
     seen: Mutex<Seen>,
 }
 
@@ -118,6 +123,7 @@ fn stack_of(
         holds: Vec::new(),
         lost: Mutex::default(),
         stopped: Mutex::default(),
+        changed: Vec::new(),
         seen: Mutex::default(),
     }
 }
@@ -209,7 +215,17 @@ fn moving(stack: Stack) -> (Mocks, Arc<Stack>) {
     });
     mocks.git.expect_fetch().returning(|_, _| Ok(()));
     mocks.git.expect_has_commit().returning(|_, _| true);
-    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
+    let seen = Arc::clone(&stack);
+    mocks.git.expect_files().returning(move |at, which| {
+        let changed = seen
+            .layer_at(at)
+            .is_some_and(|one| seen.changed.contains(&one.key));
+        Ok(if changed && which == Files::Changed {
+            vec!["src/totals.rs".into()]
+        } else {
+            Vec::new()
+        })
+    });
     mocks.git.expect_count().returning(|_, _, _| Ok(1));
     mocks
         .git
@@ -523,7 +539,7 @@ fn a_check_moves_the_prs_built_on_one_a_conflict_session_pushed() {
     stack.stopped.get_mut().unwrap().push(KEY);
     let (mocks, stack) = moving(stack);
     let state_dir = world.state_dir.clone();
-    crate::conflict::ConflictJob::of(mocks.rebases(&state_dir))
+    ConflictJob::of(mocks.rebases(&state_dir))
         .solved(&mut world.ctx(NOW), &KEY.parse().unwrap(), None)
         .unwrap();
     assert_eq!(pushes_above(&stack), 0);
@@ -654,6 +670,187 @@ fn a_check_with_auto_rebase_off_moves_no_follower() {
     checked(&mut world, &mocks);
 
     assert_eq!(stack.seen.lock().unwrap().pushed, Vec::<String>::new());
+}
+
+fn conflicted_above(world: &mut World) -> Stack {
+    let mut stack = pushed_below(world);
+    stack.holds.push(("0000111", "dddd444"));
+    let mut card = world.pictured(ABOVE);
+    card.main_diff.conflicts = true;
+    world.picture(ABOVE, card);
+    world.enter(ABOVE, Pr::ConflictsWithMain);
+    stack
+}
+
+fn solving_above(world: &mut World) -> Stack {
+    let mut stack = conflicted_above(world);
+    world.conflict_session_on(ABOVE);
+    world.keep_note(START_KEPT, ABOVE, &started_above());
+    stack.stopped.get_mut().unwrap().push(ABOVE);
+    stack.changed.push(ABOVE);
+    stack
+}
+
+fn started_above() -> String {
+    format!("dddd444 bbbb222 refs/remotes/origin/{BRANCH}")
+}
+
+fn solved_above(world: &mut World) -> Stack {
+    let mut stack = conflicted_above(world);
+    let solved = format!("{} eeee555", started_above());
+    world.keep_note(START_KEPT, ABOVE, &solved);
+    stack.seen.get_mut().unwrap().moved.push(ABOVE);
+    stack
+}
+
+fn rebases_run(stack: &Stack) -> usize {
+    stack.seen.lock().unwrap().rebased.len()
+}
+
+#[test]
+fn a_follower_its_conflict_session_works_on_stays_and_its_solved_conflict_goes_out_once() {
+    let mut world = World::new("follows-solving");
+    let stack = solving_above(&mut world);
+    let (mocks, stack) = moving(stack);
+    let before = world.moves(ABOVE);
+
+    for check in ["first", "second"] {
+        checked(&mut world, &mocks);
+
+        assert_eq!(world.moves(ABOVE), before, "{check} check");
+        assert_eq!(world.state(ABOVE), Pr::ConflictsWithMain, "{check} check");
+        assert_eq!(rebases_run(&stack), 0, "{check} check");
+        assert_eq!(world.sessions(), 1, "{check} check");
+    }
+
+    let state_dir = world.state_dir.clone();
+    ConflictJob::of(mocks.rebases(&state_dir))
+        .solved(&mut world.ctx(NOW), &ABOVE.parse().unwrap(), None)
+        .unwrap();
+
+    assert_eq!(pushes_above(&stack), 1);
+    assert_eq!(world.state(ABOVE), Pr::InReview);
+}
+
+#[test]
+fn a_follower_with_a_solved_conflict_still_to_push_stays_until_its_job_pushed_it() {
+    let mut world = World::new("follows-solved");
+    let stack = solved_above(&mut world);
+    let (mocks, stack) = moving(stack);
+    let jobs = MockJobSpawning::starts_once(ABOVE, PrWork::ConflictPush);
+    world.reg.run_jobs_on(Arc::new(jobs));
+    let before = world.moves(ABOVE);
+
+    checked(&mut world, &mocks);
+
+    assert_eq!(world.moves(ABOVE), before);
+    assert_eq!(world.state(ABOVE), Pr::ConflictsWithMain);
+    assert_eq!(pushes_above(&stack), 0);
+
+    let state_dir = world.state_dir.clone();
+    ConflictJob::of(mocks.rebases(&state_dir))
+        .start(&mut world.ctx(NOW), ABOVE)
+        .unwrap();
+    assert_eq!(pushes_above(&stack), 1);
+    assert_eq!(rebases_run(&stack), 0);
+    assert_eq!(world.state(ABOVE), Pr::InReview);
+}
+
+#[test]
+fn a_check_pushes_the_solved_conflict_of_a_follower_and_never_calls_it_behind() {
+    let mut world = World::new("follows-solved-check");
+    let stack = solved_above(&mut world);
+    let (mocks, stack) = moving(stack);
+    let before = world.moves(ABOVE);
+
+    checked(&mut world, &mocks);
+
+    assert_eq!(
+        world.moves(ABOVE),
+        before + 1,
+        "from the conflict to review"
+    );
+    assert_eq!(world.state(ABOVE), Pr::InReview);
+    assert_eq!(pushes_above(&stack), 1);
+    assert_eq!(rebases_run(&stack), 0);
+}
+
+#[test]
+fn a_follower_whose_own_job_runs_stays_until_the_job_ended() {
+    let mut world = World::new("follows-own-job");
+    let mut stack = pushed_below(&mut world);
+    stack.holds.push(("0000111", "dddd444"));
+    let (mocks, stack) = moving(stack);
+    world
+        .reg
+        .run_jobs_on(Arc::new(MockJobSpawning::runs(ABOVE)));
+    let before = world.moves(ABOVE);
+
+    checked(&mut world, &mocks);
+    assert_eq!(world.moves(ABOVE), before);
+    assert_eq!(pushes_above(&stack), 0);
+
+    world
+        .reg
+        .run_jobs_on(Arc::new(MockJobSpawning::starts_none()));
+    checked(&mut world, &mocks);
+    moves_from_the_first_head(&stack);
+}
+
+#[test]
+fn a_follower_stays_with_one_line_while_what_works_on_it_cannot_be_read() {
+    type Breaks = fn(&mut World);
+    let cases: [(&str, Breaks); 3] = [
+        ("follows-sessions-unread", |world| {
+            let damaged = "fix-shop-9".parse().unwrap();
+            TestSessions::damaged_running(&mut world.conn, &damaged).unwrap();
+        }),
+        ("follows-start-unread", |world| {
+            world.break_note(START_KEPT, ABOVE);
+        }),
+        ("follows-last-unread", |world| {
+            world.keep_note("rebase-result", ABOVE, "{}");
+            world.break_note("rebase-result", ABOVE);
+        }),
+    ];
+    for (name, breaks) in cases {
+        for by in [By::Check, By::Job, By::Press] {
+            let mut world = World::new(name);
+            let stack = solved_above(&mut world);
+            breaks(&mut world);
+            let (mocks, stack) = moving(stack);
+            let state_dir = world.state_dir.clone();
+            let before = world.moves(ABOVE);
+
+            let ((), lines) = prw_core::log::captured(|| {
+                let mut ctx = world.ctx(NOW);
+                Followers::new(mocks.rebases(&state_dir)).move_in(
+                    &DirectCtx::on(&mut ctx),
+                    KEY,
+                    by,
+                );
+            });
+
+            assert_eq!(world.moves(ABOVE), before, "{name}");
+            assert_eq!(rebases_run(&stack), 0, "{name}");
+            assert_eq!(lines.len(), 1, "{name}: {lines:?}");
+            assert!(lines[0].starts_with(&format!("{ABOVE}: ")), "{lines:?}");
+        }
+    }
+}
+
+#[test]
+fn a_follower_in_conflict_that_nobody_works_on_is_rebased_again() {
+    let mut world = World::new("follows-conflict-free");
+    let stack = conflicted_above(&mut world);
+    let (mocks, stack) = moving(stack);
+    let jobs = MockJobSpawning::starts_once(ABOVE, PrWork::Conflict);
+    world.reg.run_jobs_on(Arc::new(jobs));
+
+    checked(&mut world, &mocks);
+
+    moves_from_the_first_head(&stack);
+    assert_eq!(world.state(ABOVE), Pr::InReview);
 }
 
 const BESIDE: &str = "orders#170";

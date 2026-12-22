@@ -99,24 +99,25 @@ impl Last {
     }
 
     pub fn due(ctx: &Ctx, picture: &Picture) -> bool {
-        let last = match Self::read(ctx, &picture.key) {
-            Ok(Some(last)) => last,
-            Ok(None) => return true,
-            Err(why) => {
-                log::action(&format!(
-                    "{}: not rebased at this check because its last rebase could not be read: {why}",
-                    picture.key
-                ));
-                return false;
-            }
-        };
-        crate::rules::rebase::RebaseRule::last_due(
-            &last.state,
-            &last.head,
-            &last.main,
-            picture.head_str(),
-            picture.tip.as_ref(),
-        )
+        Self::read_due(ctx, picture).unwrap_or_else(|why| {
+            log::action(&format!(
+                "{}: not rebased at this check because its last rebase could not be read: {why}",
+                picture.key
+            ));
+            false
+        })
+    }
+
+    pub(crate) fn read_due(ctx: &Ctx, picture: &Picture) -> Result<bool, Failure> {
+        Ok(Self::read(ctx, &picture.key)?.is_none_or(|last| {
+            crate::rules::rebase::RebaseRule::last_due(
+                &last.state,
+                &last.head,
+                &last.main,
+                picture.head_str(),
+                picture.tip.as_ref(),
+            )
+        }))
     }
 
     pub fn resend(ctx: &mut Ctx, state_dir: &StateDir, sessions: &dyn Sessions) {

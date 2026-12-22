@@ -270,6 +270,15 @@ impl World {
             .unwrap()
     }
 
+    pub fn moves(&self, key: &str) -> i64 {
+        self.conn
+            .rx()
+            .query_row("SELECT count(*) FROM moves WHERE key = ?1", [key], |row| {
+                row.get(0)
+            })
+            .unwrap()
+    }
+
     pub fn sessions(&self) -> usize {
         Record::all(&self.conn).unwrap().len()
     }
@@ -385,12 +394,22 @@ impl World {
     }
 
     pub fn conflict_session(&mut self) {
-        let sid: prw_types::SessionId = "conflict167".parse().unwrap();
+        self.worktree();
+        self.conflict_session_on(KEY);
+    }
+
+    pub fn conflict_session_on(&mut self, key: &str) {
+        let pr: PrKey = key.parse().unwrap();
+        let sid: prw_types::SessionId = format!("conflict{}", pr.number()).parse().unwrap();
         let record = Record {
             kind: Kind::Conflict,
-            pr: KEY.into(),
+            pr: key.into(),
             host: Some(sid.clone()),
-            folder: self.worktree().to_string_lossy().into_owned(),
+            folder: self
+                .state_dir
+                .pr_worktree(&pr)
+                .to_string_lossy()
+                .into_owned(),
             ..Record::new(sid)
         };
         Record::claim(&mut self.conn, &record, false).unwrap();

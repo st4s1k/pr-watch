@@ -236,6 +236,12 @@ impl ClaudeSection<'_> {
                 .instruction_said("learned")
                 .filter(|said| !said.ok),
         );
+        toolparts::said(
+            ui,
+            self.state
+                .instruction_said("learned remove")
+                .filter(|said| !said.ok),
+        );
     }
 
     fn learned_row(&mut self, ui: &mut Ui, learned: &LearnedFile, asks: &mut Vec<ToolAsk>) {

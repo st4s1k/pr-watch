@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removing one place's learned rules leaves your open edit of another's alone
+
+- **Fixed** In Settings › Claude Code, removing the learned rules of one place no longer closes the editor you have open on another's. Before, the editor closed when the removal was done, and what you had typed was gone with no word. A Save you press while a removal is still on its way is now sent too. Before, that press did nothing.
+
 ### A reference repo added at the same moment as another is removed: both changes stay
 
 - **Fixed** In Settings › Repos, adding a reference repo at the same moment as you remove another now keeps both changes. Before, the later save could undo the first one, though PR Watch had said it was done.

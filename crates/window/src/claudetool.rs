@@ -35,6 +35,7 @@ pub struct ClaudeState {
     pub done: Option<String>,
     pub removing: Option<i64>,
     pub removing_learned: Option<String>,
+    pub learned_removal_sent: Option<String>,
 }
 
 impl ClaudeState {
@@ -109,9 +110,12 @@ impl ClaudeState {
     }
 
     pub fn remove_learned(&mut self, scope: &str, prw: &dyn Prw) {
-        self.instruction_presses.send("learned", || {
+        let sent = self.instruction_presses.send("learned remove", || {
             prw.remove_learned_instruction(scope.to_string())
         });
+        if sent {
+            self.learned_removal_sent = Some(scope.to_string());
+        }
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {
@@ -140,6 +144,11 @@ impl ClaudeState {
                 },
             )
         }) {
+            let removed_scope = if key == "learned remove" {
+                self.learned_removal_sent.take()
+            } else {
+                None
+            };
             if let Ok(reply) = result {
                 if let Some(answer) = self.feed.answer.as_mut() {
                     Arc::make_mut(answer).instructions = reply.instructions;
@@ -151,11 +160,15 @@ impl ClaudeState {
                     if key == "instruction" || removed_own {
                         self.editor = None;
                     }
-                    if key == "learned" {
+                    let removed_own_learned = removed_scope.is_some()
+                        && self.learned_editor.as_ref().map(|e| &e.scope) == removed_scope.as_ref();
+                    if key == "learned" || removed_own_learned {
                         self.learned_editor = None;
                     }
                     self.removing = None;
-                    self.removing_learned = None;
+                    if removed_scope.is_none() || self.removing_learned == removed_scope {
+                        self.removing_learned = None;
+                    }
                 }
             }
         }

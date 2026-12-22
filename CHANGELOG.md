@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The support file hides your repos' names in every log line, also where the name stands alone
+
+- **Fixed** The support file now hides a repo's name also where no PR number follows it, for example in "reading orders failed". The log of how long each read took hides it too. Before, both showed the short names of your repos and reference repos. A name that is also a plain word, such as "docs", still stays readable where the sentence does not mean the repo.
+
 ### Work on a ticket is not started over when PR Watch cannot read its last session
 
 - **Fixed** When PR Watch could not read the last session of a ticket, it acted as if the ticket never had one. **Resume** then planned the ticket anew, and a merged ticket could get a second build session. A ticket past its time stopped by itself. **Build it** left the ticket at Build with nothing started, and an answer you gave did not reach the session. Now nothing starts and no step is lost. A press says that the session could not be read, so you can press again, and a check looks again by itself.

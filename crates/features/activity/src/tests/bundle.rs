@@ -1076,3 +1076,287 @@ fn two_hundred_names_each_get_their_own_stand_in() {
 
     assert_eq!(bundled(&state, &conn)["logs/actions.log"], expected);
 }
+
+const ORDERS_AND_BILLING: &str = r#"{
+    "repos": [{"repo": "acme/orders"}, {"repo": "acme/billing-api"}],
+    "rules": [{"repo": "orders", "review_level": "normal"}],
+    "reference_repos": ["~/work/contracts", "~/work/ref-designs"]
+}"#;
+
+fn spans_line(repo: &str, part: &str) -> String {
+    let fields =
+        json!({"ms": 12.5, "part": part, "repo": repo, "span": "check.part", "step": "act"});
+    format!("2026-11-02T10:00:00Z {fields}\n")
+}
+
+fn repo_lines(repo: &str) -> BTreeMap<&'static str, String> {
+    let read = json!({"ms": 40, "ok": true, "read": "prs", "repo": repo, "span": "github.read"});
+    let actions = [
+        format!("reading {repo} took over 60 s: stopped, tried again at the next check"),
+        format!("reading {repo} failed: HTTP 502"),
+        format!("reading {repo} gave no JSON: expected value at line 1"),
+        format!("{repo} still failing since 9:15 UTC: reading {repo} failed: HTTP 502"),
+        format!("{repo} recovered (failing since 9:15 UTC)"),
+        format!("{repo}: GitHub is signed in as , not as : nothing is written there"),
+        format!("{repo}: GitHub did not say who it posts as: HTTP 502"),
+        format!("{repo} PR 12: folded away 1 comment"),
+        format!("tickets: SHOP-12 started in {repo}"),
+        format!(
+            "tickets: GitHub code search failed in {repo}, so no repo is picked by code: HTTP 502"
+        ),
+        format!("SHOP-12: its checkout in {repo} is removed"),
+        format!("learned-rules: {repo} {repo}: added a rule"),
+        format!("{repo}#12: its review started"),
+    ];
+    let settings = [
+        format!(
+            r#"config changed: rules: [{{"repo":"{repo}","review_level":"non… → [{{"repo":"{repo}",… (page)"#
+        ),
+        format!(
+            "config changed: repos.{repo}.auto_review: false → true, repos.{repo} added (page)"
+        ),
+        format!("config changed: your instructions: skill my-style ({repo}) added"),
+        format!("config changed: your instructions: skill my-style ({repo}) edited"),
+        format!("config changed: your instructions: skill my-style ({repo}) removed"),
+    ];
+    BTreeMap::from([
+        (
+            "spans",
+            [
+                spans_line(repo, "repo"),
+                spans_line(repo, "trial_fetch"),
+                format!("2026-11-02T10:00:00Z {read}\n"),
+            ]
+            .concat(),
+        ),
+        ("actions", actions.join("\n") + "\n"),
+        ("settings", settings.join("\n") + "\n"),
+        ("events", format!("{repo}#12: approved by a reviewer\n")),
+        ("state-machine", format!("pr {repo}#12: open -> merged\n")),
+        ("dashboard", format!("Quit: app stopped after {repo}#12\n")),
+    ])
+}
+
+fn reference_lines(name: &str) -> BTreeMap<&'static str, String> {
+    BTreeMap::from([
+        ("spans", spans_line(name, "ref_sync")),
+        (
+            "actions",
+            format!(
+                "orders#12: {name} changed since its private review: a short pass goes in line at the next check\n\
+                 reference repo {name}: diff since 1a2b failed, every read file counts as changed: HTTP 502\n"
+            ),
+        ),
+    ])
+}
+
+fn write_logs(state: &StateDir, written: &[BTreeMap<&'static str, String>]) {
+    let mut logs: BTreeMap<&str, String> = BTreeMap::new();
+    for (log, lines) in written.iter().flatten() {
+        logs.entry(log).or_default().push_str(lines);
+    }
+    for (log, lines) in logs {
+        fs::write(state.log(log), lines).unwrap();
+    }
+}
+
+fn masked_actions(name: &str, config: &str, actions: &str) -> String {
+    let state = scratch(name);
+    fs::write(state.config(), config).unwrap();
+    fs::write(state.log("actions"), actions).unwrap();
+    let conn = store::open(&state.db()).unwrap();
+    bundled(&state, &conn).remove("logs/actions.log").unwrap()
+}
+
+#[test]
+fn no_line_of_the_bundle_holds_a_repos_bare_name() {
+    let state = scratch("bare-names");
+    fs::write(state.config(), ORDERS_AND_BILLING).unwrap();
+    write_logs(
+        &state,
+        &[
+            repo_lines("orders"),
+            repo_lines("billing-api"),
+            reference_lines("contracts"),
+            reference_lines("ref-designs"),
+            BTreeMap::from([
+                (
+                    "spans",
+                    spans_line("Payment rules", "ref_sync") + &spans_line("old-shop", "repo"),
+                ),
+                (
+                    "actions",
+                    "orders#12: contracts changed, ref-designs changed since its private review: a short pass goes in line at the next check\n"
+                        .to_string(),
+                ),
+            ]),
+        ],
+    );
+    let mut report = Report::new(
+        "watcher",
+        "error",
+        "reading orders took over 60 s: stopped, tried again at the next check",
+    );
+    report.repo = Some("orders".into());
+    report.quiet = true;
+    report.send(&state).unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    let names = [
+        "orders",
+        "billing-api",
+        "contracts",
+        "ref-designs",
+        "Payment rules",
+        "old-shop",
+    ];
+    let entries = bundled(&state, &conn);
+    let readable: Vec<String> = entries
+        .iter()
+        .flat_map(|(file, body)| body.lines().map(move |line| (file, line)))
+        .filter(|(_, line)| names.iter().any(|name| line.contains(name)))
+        .map(|(file, line)| format!("{file}: {line}"))
+        .collect();
+    assert!(readable.is_empty(), "{readable:#?}");
+}
+
+#[test]
+fn a_name_has_one_stand_in_in_the_settings_the_spans_and_the_sentences() {
+    let state = scratch("one-stand-in");
+    fs::write(state.config(), ORDERS_AND_BILLING).unwrap();
+    let names = [
+        "orders",
+        "acme/orders",
+        "billing-api",
+        "contracts",
+        "old-shop",
+        "old-shop",
+    ];
+    write_logs(
+        &state,
+        &[BTreeMap::from([
+            ("spans", names.map(|name| spans_line(name, "repo")).concat()),
+            (
+                "actions",
+                "reading orders failed: x\nbilling-api is slow\nreference repo contracts: x\n"
+                    .to_string(),
+            ),
+        ])],
+    );
+    let conn = store::open(&state.db()).unwrap();
+
+    let entries = bundled(&state, &conn);
+    let config: Value = serde_json::from_str(&entries["config.json"]).unwrap();
+    assert_eq!(config["repos"][0]["repo"], "repo-1");
+    assert_eq!(config["rules"][0]["repo"], "repo-1");
+    assert_eq!(config["repos"][1]["repo"], "repo-2");
+    assert_eq!(config["reference_repos"][0], "path-1");
+    assert_eq!(
+        entries["logs/spans.log"],
+        ["repo-1", "repo-1", "repo-2", "path-1", "repo-3", "repo-3"]
+            .map(|name| spans_line(name, "repo"))
+            .concat()
+    );
+    assert_eq!(
+        entries["logs/actions.log"],
+        "reading repo-1 failed: x\nrepo-2 is slow\nreference repo path-1: x\n"
+    );
+}
+
+#[test]
+fn a_repo_field_is_hidden_whole_also_when_it_is_cut_short_or_holds_a_quote() {
+    let title = json!({"repo": "The \"new… \\ rules\"", "span": "check.part"});
+    let empty = r#"{"repo":"","span":"check.part"}"#;
+    let masked = masked_actions(
+        "cut-field",
+        ORDERS_AND_BILLING,
+        &format!(
+            "rules: [{{\"repo\":\"ord… → [{{\"repo\":\"orders\",\"re… (page)\n\
+             rules: [{{\"repo\":\"ord\n\
+             rules: [{{\"repo\":\"orders\"… (page)\n\
+             {title}\n\
+             {empty}\n"
+        ),
+    );
+    assert_eq!(
+        masked,
+        format!(
+            "rules: [{{\"repo\":\"repo-3… → [{{\"repo\":\"repo-1\",\"re… (page)\n\
+             rules: [{{\"repo\":\"repo-3\n\
+             rules: [{{\"repo\":\"repo-1\"… (page)\n\
+             {{\"repo\":\"repo-4\",\"span\":\"check.part\"}}\n\
+             {empty}\n"
+        )
+    );
+}
+
+#[test]
+fn an_errors_repo_that_left_the_settings_is_hidden() {
+    let state = scratch("old-repo-error");
+    fs::write(state.config(), ORDERS_AND_BILLING).unwrap();
+    fs::write(state.log("spans"), spans_line("old-shop", "repo")).unwrap();
+    let mut report = Report::new("watcher", "error", "HTTP 502");
+    report.repo = Some("old-shop".into());
+    report.quiet = true;
+    report.send(&state).unwrap();
+    let conn = store::open(&state.db()).unwrap();
+
+    let entries = bundled(&state, &conn);
+    assert_eq!(entries["logs/spans.log"], spans_line("repo-3", "repo"));
+    assert_eq!(only_error(&entries)["repo"], "repo-3");
+}
+
+#[test]
+fn a_word_that_only_looks_like_a_repos_name_stays() {
+    let lines = "billing-api-v2 and my-billing-api are others\n\
+                 my_orders is another\n\
+                 the orders changed, and nothing was read since its private review\n\
+                 reading ordersheet failed: x\n\
+                 misreading orders failed: x\n\
+                 my-orders recovered (failing since 9:15 UTC)\n\
+                 the contracts recovered\n";
+    assert_eq!(
+        masked_actions("lookalikes", ORDERS_AND_BILLING, lines),
+        lines
+    );
+}
+
+#[test]
+fn a_repo_whose_name_is_a_number_leaves_the_numbers_of_a_log_alone() {
+    let line = "2026-11-02T10:00:00Z took 42 s, 1.5 of 42\n";
+    assert_eq!(
+        masked_actions(
+            "number-names",
+            r#"{"repos": [{"repo": "acme/42"}, {"repo": "acme/1.5"}]}"#,
+            line
+        ),
+        line
+    );
+}
+
+#[test]
+fn the_longest_name_that_fits_is_the_one_hidden() {
+    assert_eq!(
+        masked_actions(
+            "longest-name",
+            r#"{
+                "me": "orders",
+                "repos": [{"repo": "acme/orders"}, {"repo": "acme/orders.api"}],
+                "reference_repos": ["~/acme", "~/work/team-a/designs", "~/work/contracts"],
+                "rules": [{"repo": "contracts"}]
+            }"#,
+            "orders.api is slow\n\
+             read team-a/designs\n\
+             reading acme/orders failed: x\n\
+             reading orders failed: x\n\
+             reading contracts failed: x\n\
+             reference repo contracts: x\n",
+        ),
+        "repo-2 is slow\n\
+         read path-2\n\
+         reading repo-1 failed: x\n\
+         reading repo-1 failed: x\n\
+         reading repo-3 failed: x\n\
+         reference repo path-3: x\n"
+    );
+}

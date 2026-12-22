@@ -10,6 +10,8 @@ use prw_types::System;
 use serde_json::Value;
 
 use crate::firstbyte::{ByFirstByte, Needle};
+use crate::nameplace::{NameOf, NamePlace};
+use crate::repofield::RepoField;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -43,6 +45,13 @@ impl Needle for Name {
 }
 
 impl Name {
+    fn is_word_or_number(&self) -> bool {
+        !self.needle.contains(char::is_alphabetic)
+            || !self
+                .needle
+                .contains(|c: char| matches!(c, '-' | '_' | '.') || c.is_ascii_digit())
+    }
+
     fn longest_first(names: BTreeMap<String, String>) -> ByFirstByte<Name> {
         let mut names: Vec<Name> = names
             .into_iter()
@@ -51,6 +60,27 @@ impl Name {
         names.sort_by_key(|name| Reverse(name.needle.len()));
         ByFirstByte::of(names)
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Rank {
+    FreeReference,
+    FreeRepo,
+    Ticket,
+    Entry,
+    PlacedOther,
+    Placed,
+}
+
+struct Found<'a> {
+    length: usize,
+    rank: Rank,
+    stand_in: StandIn<'a>,
+}
+
+enum StandIn<'a> {
+    Known(&'a str),
+    Ticket,
 }
 
 #[derive(Default)]
@@ -203,6 +233,7 @@ impl MaskBuilder {
             entries: ByFirstByte::of(self.entries),
             short_repos: Name::longest_first(self.short_map),
             reference_names: Name::longest_first(self.reference_map),
+            repos: self.repos,
             paths: self.paths,
             tickets: BTreeMap::new(),
         }
@@ -396,6 +427,7 @@ pub struct BundleMask {
     entries: ByFirstByte<Entry>,
     short_repos: ByFirstByte<Name>,
     reference_names: ByFirstByte<Name>,
+    repos: BTreeMap<String, String>,
     paths: BTreeMap<String, String>,
     tickets: BTreeMap<String, String>,
 }
@@ -405,7 +437,6 @@ impl BundleMask {
         "UTF", "SHA", "ISO", "HTTP", "HTTPS", "TLS", "AES", "RSA", "RFC", "MIME", "BASE", "ANSI",
         "ASCII", "TICKET",
     ];
-    const REFERENCE_WORDS: &str = "reference repo ";
 
     pub fn from_config(cfg: &Value, home: Option<&Path>) -> Self {
         let mut builder = MaskBuilder::default();
@@ -450,58 +481,120 @@ impl BundleMask {
 
     fn match_at(&mut self, input: &str, at: usize) -> Option<(usize, String)> {
         let (before, rest) = input.split_at(at);
-        let prev = before.chars().next_back();
-        if before.ends_with(Self::REFERENCE_WORDS) {
-            if let Some(name) = self.reference_name_at(rest) {
-                return Some((name.needle.len(), name.stand_in.clone()));
-            }
+        if let Some(field) = RepoField::at(before, rest) {
+            return Some((field.raw.len(), self.repo_stand_in(&field.value())));
         }
+        let Found {
+            length, stand_in, ..
+        } = self.longest_at(before, rest)?;
+        let stand_in = match stand_in {
+            StandIn::Known(stand_in) => stand_in.to_string(),
+            StandIn::Ticket => Self::next_stand_in("TICKET", &rest[..length], &mut self.tickets),
+        };
+        Some((length, stand_in))
+    }
+
+    fn longest_at(&self, before: &str, rest: &str) -> Option<Found<'_>> {
+        let prev = before.chars().next_back();
         let entry = self
             .entries
             .starting(rest)
-            .find(|(item, tail)| Self::boundary_ok(item.kind, prev, tail.chars().next()));
-        if let Some((item, _)) = entry {
-            return Some((item.needle.len(), item.stand_in.clone()));
+            .find(|(item, tail)| Self::boundary_ok(item.kind, prev, tail.chars().next()))
+            .map(|(item, _)| Found {
+                length: item.needle.len(),
+                rank: Rank::Entry,
+                stand_in: StandIn::Known(&item.stand_in),
+            });
+        if prev.is_some_and(Self::is_ticket_neighbor) {
+            return entry;
         }
-        if !prev.is_some_and(Self::is_ticket_neighbor) {
-            if let Some(key) = Self::ticket_at(rest) {
-                let stand_in = Self::next_stand_in("TICKET", key, &mut self.tickets);
-                return Some((key.len(), stand_in));
+        let ticket = Self::ticket_at(rest).map(|key| Found {
+            length: key.len(),
+            rank: Rank::Ticket,
+            stand_in: StandIn::Ticket,
+        });
+        let repos = self.short_repos.starting(rest);
+        let references = self.reference_names.starting(rest);
+        repos
+            .map(|(name, after)| (NameOf::Repo, name, after))
+            .chain(references.map(|(name, after)| (NameOf::Reference, name, after)))
+            .filter_map(|(kind, name, after)| {
+                Some(Found {
+                    length: name.needle.len(),
+                    rank: Self::name_rank(kind, name, before, after)?,
+                    stand_in: StandIn::Known(&name.stand_in),
+                })
+            })
+            .chain(ticket)
+            .chain(entry)
+            .max_by_key(|found| (found.length, found.rank))
+    }
+
+    fn name_rank(kind: NameOf, name: &Name, before: &str, after: &str) -> Option<Rank> {
+        let whole = !before.ends_with(Self::is_word_char) && !after.starts_with(Self::is_word_char);
+        let place = NamePlace {
+            before,
+            name: &name.needle,
+            after,
+        };
+        if let Some(holds) = whole.then(|| place.holds()).flatten() {
+            return Some(if holds == kind {
+                Rank::Placed
+            } else {
+                Rank::PlacedOther
+            });
+        }
+        let stands_alone = whole && !name.is_word_or_number();
+        match kind {
+            NameOf::Reference => stands_alone.then_some(Rank::FreeReference),
+            NameOf::Repo => {
+                (stands_alone || Self::beside_a_number(before, after)).then_some(Rank::FreeRepo)
             }
         }
-        self.short_repo_at(before, rest)
-            .map(|name| (name.needle.len(), name.stand_in.clone()))
     }
 
-    fn reference_name_at(&self, rest: &str) -> Option<&Name> {
-        self.reference_names
-            .starting(rest)
-            .find(|(_, tail)| !tail.starts_with(Self::is_word_char))
-            .map(|(name, _)| name)
+    fn beside_a_number(before: &str, after: &str) -> bool {
+        Self::followed_by_dashed_number(after)
+            || Self::followed_by_dashed_ticket(after)
+            || (!before.ends_with('-') && Self::followed_by_pr_number(after))
+            || (!after.starts_with(Self::is_ticket_neighbor)
+                && Self::ends_with_ticket_and_dash(before))
     }
 
-    fn short_repo_at(&self, before: &str, rest: &str) -> Option<&Name> {
-        if before.ends_with(Self::is_ticket_neighbor) {
-            return None;
+    fn repo_stand_in(&mut self, value: &str) -> String {
+        let value = value.trim();
+        if value.is_empty() || self.is_stand_in(value) {
+            return value.to_string();
         }
-        let after_dash = before.ends_with('-');
-        let after_ticket = Self::ends_with_ticket_and_dash(before);
-        self.short_repos
-            .starting(rest)
-            .find(|(_, tail)| {
-                Self::followed_by_dashed_number(tail)
-                    || Self::followed_by_dashed_ticket(tail)
-                    || (after_ticket && !tail.starts_with(Self::is_ticket_neighbor))
-                    || (!after_dash && Self::followed_by_pr_number(tail))
-            })
-            .map(|(name, _)| name)
+        let slug = self
+            .entries
+            .whole(value)
+            .filter(|entry| entry.kind == Kind::SlugOrPath)
+            .map(|entry| &entry.stand_in);
+        let name = || {
+            self.short_repos
+                .whole(value)
+                .or_else(|| self.reference_names.whole(value))
+                .map(|name| &name.stand_in)
+        };
+        if let Some(stand_in) = slug.or_else(name) {
+            return stand_in.clone();
+        }
+        Self::next_stand_in("repo", value, &mut self.repos)
+    }
+
+    fn is_stand_in(&self, value: &str) -> bool {
+        self.repos
+            .values()
+            .chain(self.paths.values())
+            .any(|stand_in| stand_in == value)
     }
 
     fn is_host_char(c: char) -> bool {
         c.is_ascii_alphanumeric() || c == '-'
     }
 
-    fn is_word_char(c: char) -> bool {
+    pub(crate) fn is_word_char(c: char) -> bool {
         c.is_ascii_alphanumeric() || matches!(c, '_' | '-')
     }
 
@@ -524,9 +617,10 @@ impl BundleMask {
     }
 
     fn followed_by_pr_number(tail: &str) -> bool {
-        let rest = tail.strip_prefix(' ').unwrap_or(tail);
-        rest.strip_prefix('#')
-            .is_some_and(|after| after.chars().next().is_some_and(|c| c.is_ascii_digit()))
+        [" PR ", " #", "#"]
+            .iter()
+            .filter_map(|words| tail.strip_prefix(words))
+            .any(|number| number.starts_with(|c: char| c.is_ascii_digit()))
     }
 
     fn followed_by_dashed_number(tail: &str) -> bool {
@@ -669,16 +763,9 @@ impl BundleMask {
                     }
                     return;
                 }
-                let short_field = matches!(
-                    (section, field),
-                    (Some("rules" | "environments" | "errors"), Some("repo"))
-                        | (Some("repos"), Some("name"))
-                );
-                if short_field {
-                    if let Some(found) = self.short_repos.whole(text) {
-                        *text = found.stand_in.clone();
-                        return;
-                    }
+                if field == Some("repo") || (section, field) == (Some("repos"), Some("name")) {
+                    *text = self.repo_stand_in(text);
+                    return;
                 }
                 let redacted = Redact(text).text();
                 *text = self.text(&redacted);

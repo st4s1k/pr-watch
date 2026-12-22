@@ -5,6 +5,8 @@ mod error;
 mod firstbyte;
 pub mod lines;
 pub mod logs;
+mod nameplace;
+mod repofield;
 mod said;
 pub mod sessionlog;
 pub mod sheet;

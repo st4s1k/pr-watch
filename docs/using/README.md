@@ -104,8 +104,6 @@ When a session finds work outside its ticket criteria or in an unwatched repo, i
 
 ## The window and navigation
 
-![The window: views on the left, Detail on the right](window.png)
-
 | Area | How it works |
 |---|---|
 | **Panels and layout** | Click panel buttons to toggle them, drag buttons between the four bar groups, drag edges to resize, or pick **View › Reset layout**. |

@@ -15,6 +15,7 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_ui::themes::{Mode, Scheme};
 use prw_window::app::App;
+use prw_window::appearance::Appearance;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::panelstate::PanelGo;
@@ -50,18 +51,10 @@ impl Source {
     }
 }
 
-const ROWS: [Row; 45] = [
+const ROWS: [Row; 41] = [
     Row {
         path: "docs/configuration/advanced/settings-advanced.png",
-        source: Source::Scene(|t| settings_at(t, Section::General)),
-    },
-    Row {
-        path: "docs/configuration/automation/settings-automation.png",
-        source: Source::Scene(|t| settings_at(t, Section::Reviews)),
-    },
-    Row {
-        path: "docs/configuration/checking/settings-checking.png",
-        source: Source::Scene(|t| settings_at(t, Section::General)),
+        source: Source::Scene(settings_advanced),
     },
     Row {
         path: "docs/configuration/general/settings-general.png",
@@ -94,10 +87,6 @@ const ROWS: [Row; 45] = [
     Row {
         path: "docs/configuration/tickets/settings-tickets.png",
         source: Source::Scene(|t| settings_at(t, Section::Tickets)),
-    },
-    Row {
-        path: "docs/configuration/updates/settings-updates.png",
-        source: Source::Scene(|t| settings_at(t, Section::General)),
     },
     Row {
         path: "docs/configuration/usage/settings-usage.png",
@@ -227,10 +216,6 @@ const ROWS: [Row; 45] = [
         path: "docs/using/updates/updates-whats-new.png",
         source: Source::Scene(whats_new),
     },
-    Row {
-        path: "docs/using/window.png",
-        source: Source::Scene(dashboard_all),
-    },
 ];
 
 fn world() -> MyPrs {
@@ -256,6 +241,16 @@ fn feed(tickets: &'static str, reviews: &'static str) -> Fixed {
 
 fn plain() -> Fixed {
     feed(TICKETS_WORLD, REVIEWS_WORLD)
+}
+
+fn settings_feed() -> Fixed {
+    let mut feed = plain();
+    feed.look = Some(Appearance {
+        mode: Mode::Dark,
+        dark: "springnight".into(),
+        ..Appearance::default()
+    });
+    feed
 }
 
 fn opened(
@@ -372,7 +367,7 @@ fn my_prs_map(target: Option<&Path>) {
 }
 
 fn new_rule(target: Option<&Path>) {
-    let mut harness = opened(Pane::Settings, WINDOW, plain(), |app| {
+    let mut harness = opened(Pane::Settings, WINDOW, settings_feed(), |app| {
         app.state.settings.section = Section::ReposRules;
     });
     common::scrolled_click(&mut harness, "Rules");
@@ -475,14 +470,52 @@ fn menu_bar_panel_states(target: Option<&Path>) {
     }
 }
 
+fn settings_github_scene() -> Harness<'static, App> {
+    let mut harness = opened(Pane::Settings, WINDOW, settings_feed(), |app| {
+        app.state.settings.section = Section::Accounts;
+        look::access_checked(app);
+    });
+    harness.run_steps(6);
+    harness
+}
+
 fn settings_github(target: Option<&Path>) {
-    pane(target, Pane::Settings, WINDOW, look::access_checked);
+    keep(&mut settings_github_scene(), target);
+}
+
+fn settings_advanced_scene() -> Harness<'static, App> {
+    let mut harness = settings_at_scene(Section::General);
+    harness
+        .get_all_by_label("Advanced")
+        .last()
+        .expect("the Advanced fold")
+        .scroll_to_me();
+    harness.run_steps(3);
+    harness
+        .get_all_by_label("Advanced")
+        .last()
+        .expect("the Advanced fold")
+        .click();
+    harness.run_steps(4);
+    harness.get_by_label("Update from branch").scroll_to_me();
+    harness.run_steps(3);
+    harness
+}
+
+fn settings_advanced(target: Option<&Path>) {
+    keep(&mut settings_advanced_scene(), target);
+}
+
+fn settings_at_scene(section: Section) -> Harness<'static, App> {
+    let mut harness = opened(Pane::Settings, WINDOW, settings_feed(), move |app| {
+        app.state.settings.section = section;
+    });
+    harness.run_steps(6);
+    harness
 }
 
 fn settings_at(target: Option<&Path>, section: Section) {
-    pane(target, Pane::Settings, WINDOW, move |app| {
-        app.state.settings.section = section;
-    });
+    keep(&mut settings_at_scene(section), target);
 }
 
 fn update_dialog(target: Option<&Path>) {
@@ -613,6 +646,7 @@ fn themes(target: Option<&Path>) {
 fn docs_pictures() {
     fix_clock();
     let folder = std::env::var_os("PRW_PICTURES").map(PathBuf::from);
+    let mut seen: BTreeMap<Vec<u8>, &str> = BTreeMap::new();
     for row in &ROWS {
         let Source::Scene(draw) = row.source else {
             continue;
@@ -621,6 +655,11 @@ fn docs_pictures() {
         draw(target.as_deref());
         if let Some(target) = target {
             assert!(target.is_file(), "{} was not drawn", row.path);
+            let bytes = std::fs::read(&target)
+                .unwrap_or_else(|why| panic!("could not read {}: {why}", target.display()));
+            if let Some(first) = seen.insert(bytes, row.path) {
+                panic!("duplicate drawn picture: {first} and {}", row.path);
+            }
         }
     }
 }
@@ -697,6 +736,34 @@ fn every_docs_picture_has_a_row() {
             row.path
         );
     }
+}
+
+#[test]
+fn settings_github_shows_accounts() {
+    let harness = settings_github_scene();
+    harness.get_by_label("GitHub access is fine. 2 repos read.");
+}
+
+#[test]
+fn settings_advanced_shows_open_fold() {
+    let harness = settings_advanced_scene();
+    harness.get_by_label("Update from branch");
+}
+
+fn assert_no_appearance_error(name: &str, harness: &Harness<'static, App>) {
+    assert!(
+        harness
+            .query_by_label_contains("Could not read your appearance settings")
+            .is_none(),
+        "{name} scene showed appearance read error"
+    );
+}
+
+#[test]
+fn settings_scenes_have_no_appearance_error() {
+    assert_no_appearance_error("github", &settings_github_scene());
+    assert_no_appearance_error("advanced", &settings_advanced_scene());
+    assert_no_appearance_error("general", &settings_at_scene(Section::General));
 }
 
 #[test]

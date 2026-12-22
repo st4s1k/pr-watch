@@ -6,7 +6,7 @@ How often pr-watch looks at GitHub, when it works for you, and when it tells you
 Open Settings with the gear in the top bar and pick **General**. **Check PRs every**, **Notifications**, and **Working hours** live in **General** (with **After hours** and extra options under **General › Advanced**). The **Every** popover in the top bar also sets
 **Working hours**, **From** and **To**, and the **After hours** interval.
 
-![Settings, Checking](settings-checking.png)
+![Settings, Checking](../general/settings-general.png)
 
 ### Check PRs every
 

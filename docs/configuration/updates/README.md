@@ -5,7 +5,7 @@ Updating by hand: [Install → Updating](../../install/README.md).
 
 Open Settings with the gear in the top bar and pick **General**. **Install updates automatically** and **Check for updates** live in **General**. **Beta updates**, **Show What's new**, and **Look for updates every** sit in the **General › Advanced** fold.
 
-![Settings, Updates](settings-updates.png)
+![Settings, Updates](../general/settings-general.png)
 
 ### Install updates automatically
 

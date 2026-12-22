@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Docs pictures for GitHub and Advanced settings
+
+- **Fixed** The docs pages for GitHub and Advanced settings show their own part of Settings, from the next full release on.
+
 ### The top one of three PRs built on each other is rebased without the lowest one's old commits
 
 - **Fixed** You have three PRs built on each other. PR Watch pushes a change to the lowest one, and you or your session rebase the middle one. PR Watch now rebases the top one without the lowest one's old commits. Before, those could stop the rebase with a conflict that was none, and a conflict session started on it. A session of yours that holds the top PR is now told the right rebase command too.

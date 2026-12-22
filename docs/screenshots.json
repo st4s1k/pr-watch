@@ -4,16 +4,6 @@
     "scene": "app",
     "sha256": "2d8688f2615f650ab12506be84047dcd7c964888f77c80df546edc38ba7e91a1"
   },
-  "docs/configuration/automation/settings-automation.png": {
-    "version": "v1.457.0",
-    "scene": "app",
-    "sha256": "4c3623cd462dca30c177c77c63bc49fb034ca32613c66abf16c6081c7b4a9ecf"
-  },
-  "docs/configuration/checking/settings-checking.png": {
-    "version": "v1.457.0",
-    "scene": "app",
-    "sha256": "2d8688f2615f650ab12506be84047dcd7c964888f77c80df546edc38ba7e91a1"
-  },
   "docs/configuration/general/settings-general.png": {
     "version": "v1.457.0",
     "scene": "app",
@@ -53,11 +43,6 @@
     "version": "v1.457.0",
     "scene": "app",
     "sha256": "833a245750abc3459d9ead0c2e91a88115415f0dc7dd832dd70d6d64c2680eaa"
-  },
-  "docs/configuration/updates/settings-updates.png": {
-    "version": "v1.457.0",
-    "scene": "app",
-    "sha256": "2d8688f2615f650ab12506be84047dcd7c964888f77c80df546edc38ba7e91a1"
   },
   "docs/configuration/usage/settings-usage.png": {
     "version": "v1.457.0",
@@ -218,10 +203,5 @@
     "version": "v1.457.0",
     "scene": "app",
     "sha256": "d7f8db72ea752a30283be09d45135ae57dc60102f1f4c2ea52c7d16f61fea264"
-  },
-  "docs/using/window.png": {
-    "version": "v1.457.0",
-    "scene": "app",
-    "sha256": "dd5a81e75b75aec3c2de5c953ed88acb3cae60d3ac07aa426181e822286fa0fa"
   }
 }

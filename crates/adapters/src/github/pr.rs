@@ -152,19 +152,22 @@ impl GithubPr<'_> {
             Err(garbled @ Error::Garbled { .. }) => return refused(&garbled.to_string()),
             Ok(_) | Err(_) => {}
         }
-        if self.approved_at(head) {
-            return Wrote::Already;
+        match self.approved_at(head) {
+            Ok(true) => Wrote::Already,
+            Ok(false) => self.review(ReviewEvent::Approve, head, "", &[]),
+            Err(garbled @ Error::Garbled { .. }) => refused(&garbled.to_string()),
+            Err(why) => Wrote::Unreached(Why(format!(
+                "your reviews on the PR could not be read: {why}"
+            ))),
         }
-        self.review(ReviewEvent::Approve, head, "", &[])
     }
 
-    fn approved_at(&self, head: &CommitSha) -> bool {
+    fn approved_at(&self, head: &CommitSha) -> Result<bool, Error> {
         let Some(me) = self.repo.me.as_ref() else {
-            return false;
+            return Ok(false);
         };
-        self.reviews_out()
-            .and_then(|out| ReviewAnswer::read(&out))
-            .is_ok_and(|reviews| ReviewAnswer::approved_at(&reviews, me, head))
+        let reviews = ReviewAnswer::read(&self.reviews_out()?)?;
+        Ok(ReviewAnswer::approved_at(&reviews, me, head))
     }
 
     pub(super) fn fold_notes_after_merge(&self) -> Result<(), Error> {

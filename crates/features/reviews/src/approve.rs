@@ -1,5 +1,5 @@
 use prw_core::config::Settings;
-use prw_core::githost::GitHost;
+use prw_core::githost::{GitHost, Wrote};
 use prw_pr::engine::Ctx;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
@@ -97,15 +97,16 @@ impl<'a> Approve<'a> {
     }
 
     pub fn land(&self, asked: &Asked) -> Option<String> {
-        match (self.host, asked.head.parse()) {
-            (Ok(host), Ok(head)) => host
-                .approve(&asked.repo, asked.number, &head)
-                .landed()
-                .err()
-                .map(|why| why.to_string()),
-            (Ok(_), Err(why)) => Some(why.to_string()),
-            (Err(missing), _) => Some(missing.to_string()),
-        }
+        let refused = match (self.host, asked.head.parse()) {
+            (Ok(host), Ok(head)) => match host.approve(&asked.repo, asked.number, &head) {
+                Wrote::Done(_) | Wrote::Already => return None,
+                Wrote::Unsure(why) => return Some(ApproveRule::unsure_message(&why.0)),
+                Wrote::Unreached(why) | Wrote::Refused(why) => why.0,
+            },
+            (Ok(_), Err(why)) => why.to_string(),
+            (Err(missing), _) => missing.to_string(),
+        };
+        Some(ApproveRule::land_error_message(&refused))
     }
 
     pub fn take(ctx: &mut Ctx, asked: &Asked) -> Result<Taken, (u16, Value)> {
@@ -148,7 +149,6 @@ impl<'a> Approve<'a> {
 
     pub fn put_back(ctx: &mut Ctx, asked: &Asked, taken: &Taken, refused: &str) -> (u16, Value) {
         let key = asked.key.as_str();
-        let refused = ApproveRule::land_error_message(refused);
         let back = Db::write_step_in(
             ctx,
             |ctx| ctx.conn,

@@ -530,21 +530,55 @@ mod github_owner_first {
         assert_eq!(posted, 1);
     }
 
+    fn approved_when_answered(answers: &serde_json::Value) -> (Wrote, usize) {
+        let s = testkit::Sandbox::answering(answers);
+        let github = GithubApi::new();
+        let head = "abcdef0".parse().unwrap();
+        let wrote = github.approve(&repo(), prw_types::PrNumber::new(167), &head);
+        (wrote, posts(&s))
+    }
+
     #[test]
-    fn an_approval_goes_up_when_github_does_not_answer_the_reads() {
-        let s = testkit::Sandbox::answering(&json!([
+    fn an_approval_is_not_sent_when_github_answers_neither_read() {
+        let (wrote, posted) = approved_when_answered(&json!([
             {"call": "POST repos/acme/orders/pulls/167/reviews", "body": {"id": 82}}
         ]));
-        let github = GithubApi::new();
-        assert_eq!(
-            github.approve(
-                &repo(),
-                prw_types::PrNumber::new(167),
-                &"abcdef0".parse().unwrap()
-            ),
-            Wrote::Done("82".into())
+        assert_eq!(posted, 0);
+        assert!(matches!(wrote, Wrote::Unreached(_)), "{wrote:?}");
+    }
+
+    #[test]
+    fn an_approval_is_not_sent_when_your_reviews_are_not_answered() {
+        let (wrote, posted) = approved_when_answered(&json!([
+            {"call": "GET repos/acme/orders/pulls/167", "body": facts("open", "abcdef0")},
+            {"call": "POST repos/acme/orders/pulls/167/reviews", "body": {"id": 82}}
+        ]));
+        assert_eq!(posted, 0);
+        let Wrote::Unreached(why) = wrote else {
+            panic!("{wrote:?}");
+        };
+        assert!(
+            why.0
+                .starts_with("your reviews on the PR could not be read: "),
+            "{why}"
         );
-        assert_eq!(posts(&s), 1);
+    }
+
+    #[test]
+    fn an_approval_is_not_sent_when_your_reviews_answer_is_garbled() {
+        let (wrote, posted) = approved(&facts("open", "abcdef0"), &json!([{"state": 7}]));
+        assert_eq!(posted, 0);
+        assert!(matches!(wrote, Wrote::Refused(_)), "{wrote:?}");
+    }
+
+    #[test]
+    fn an_approval_is_sent_when_only_the_facts_are_not_answered() {
+        let (wrote, posted) = approved_when_answered(&json!([
+            {"call": "GET repos/acme/orders/pulls/167/reviews?per_page=100", "body": []},
+            {"call": "POST repos/acme/orders/pulls/167/reviews", "body": {"id": 82}}
+        ]));
+        assert_eq!(wrote, Wrote::Done("82".into()));
+        assert_eq!(posted, 1);
     }
 }
 

@@ -179,6 +179,45 @@ fn an_offer_github_refused_comes_back_with_its_ready_time() {
     assert_eq!(offered_at(&w).as_deref(), Some("2026-01-01T00:00:00Z"));
 }
 
+fn answered(world: &str, wrote: Wrote) -> (u16, String, Option<String>) {
+    let mut w = World::new(world);
+    offered(&mut w, "a000301");
+    let mut mocks = Mocks::default();
+    mocks
+        .host
+        .expect_approve()
+        .times(1)
+        .return_once(move |_, _, _| wrote);
+    let (code, said) = press(&mut w, Ok(&mocks.host), "a000301");
+    let message = said["message"].as_str().unwrap_or_default().to_string();
+    (code, message, Claim::offered(&w.conn, KEY).unwrap())
+}
+
+#[test]
+fn an_approval_with_no_answer_brings_the_offer_back_and_says_it_may_be_there() {
+    let (code, message, offer) = answered("approve-unsure", Wrote::Unsure(Why("no answer".into())));
+
+    assert_eq!(code, 502, "{message}");
+    assert_eq!(offer.as_deref(), Some("a000301"));
+    assert_eq!(
+        message,
+        "GitHub did not answer, so the approval may be there: no answer. \
+         Press Approve again: it looks first and sends no second one"
+    );
+}
+
+#[test]
+fn an_approval_that_never_reached_github_says_it_was_not_taken() {
+    let (code, message, offer) = answered(
+        "approve-unreached",
+        Wrote::Unreached(Why("no route".into())),
+    );
+
+    assert_eq!(code, 502, "{message}");
+    assert_eq!(offer.as_deref(), Some("a000301"));
+    assert_eq!(message, "GitHub did not take the approval: no route");
+}
+
 #[test]
 fn a_newer_offer_written_meanwhile_stays_when_github_refuses() {
     let mut w = World::new("approve-newer-offer");
@@ -238,7 +277,8 @@ fn a_put_back_that_fails_says_so_after_githubs_reason() {
     let taken = w.ctx(|_, _, _, ctx| Approve::take(ctx, &asked)).unwrap();
     prw_store::testhelp::TestDb::rename_table(&w.state_dir().db(), "serve", "serve_gone").unwrap();
 
-    let (code, said) = w.ctx(|_, _, _, ctx| Approve::put_back(ctx, &asked, &taken, "HTTP 422"));
+    let refused = ApproveRule::land_error_message("HTTP 422");
+    let (code, said) = w.ctx(|_, _, _, ctx| Approve::put_back(ctx, &asked, &taken, &refused));
 
     assert_eq!(code, 502, "{said}");
     assert_eq!(said["ok"], false, "{said}");

@@ -45,6 +45,13 @@ impl ApproveRule {
         format!("GitHub did not take the approval: {why}")
     }
 
+    pub fn unsure_message(why: &str) -> String {
+        format!(
+            "GitHub did not answer, so the approval may be there: {why}. \
+             Press Approve again: it looks first and sends no second one"
+        )
+    }
+
     pub fn unread_message(key: &str, why: &str) -> String {
         format!("{key}: not approved: PR Watch could not read its review state: {why}")
     }

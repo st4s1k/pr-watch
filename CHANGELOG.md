@@ -286,6 +286,7 @@ no line, or a file whose first heading differs from its line.
 ### Approve never sends a second approval to GitHub
 
 - **Fixed** Approve now uses up its offer before it asks GitHub. It puts the offer back when GitHub says no or does not answer. Before, PR Watch sometimes could not save an approval GitHub had already taken. The card then kept Approve and showed an error, and a second press sent the PR's author a second approval.
+- **Fixed** Approve sends nothing while GitHub does not say whether your approval is already there. When GitHub's answer to an approval is lost, Approve comes back and the message says the approval may be there. Before, it said GitHub did not take the approval, and a second press could send a second one.
 
 ### Rebase now stops when PR Watch cannot read what it knows about the PR
 

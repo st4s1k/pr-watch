@@ -1,15 +1,16 @@
 use crate::blockedline::{BlockedLine, BlockedLineUi};
 use crate::pending::Pending;
-use crate::rowactions::{detail_button, RowAction, Weight};
+use crate::rowactions::{detail_button, RowAction};
 use crate::ticketbranch::Kid;
 use crate::ticketcolumns::Columns;
 use crate::tickets::{JiraLine, Note, OwnerLine, TicketRow};
 use eframe::egui::{
     self, text::LayoutJob, Align, Align2, Color32, FontId, Galley, Layout, Pos2, Rect, Response,
-    Role, Sense, Stroke, TextFormat, TextWrapMode, Ui, UiBuilder, WidgetInfo,
+    Role, Sense, TextFormat, TextWrapMode, Ui, UiBuilder, WidgetInfo,
 };
 use num_traits::ToPrimitive;
 use prw_ui::density::Density;
+use prw_ui::parts::text_width;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, Palette};
 use prw_ui::{controls, widgets};
@@ -75,6 +76,23 @@ pub struct Painted {
     pub sub_kids: Vec<Kid>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HeadShape {
+    OneLine,
+    ButtonsBelow,
+    FactsBelow,
+    BesideUnder,
+}
+
+impl HeadShape {
+    fn high(self) -> f32 {
+        match self {
+            HeadShape::OneLine | HeadShape::BesideUnder => theme::TICKET_ROW,
+            HeadShape::ButtonsBelow | HeadShape::FactsBelow => theme::TICKET_ROW + theme::ROW,
+        }
+    }
+}
+
 struct Head {
     pressed: Option<usize>,
     detail: bool,
@@ -98,19 +116,13 @@ impl RowView<'_> {
             .under(t)
             .into_iter()
             .map(|line| {
-                let rows = line.rows(ui, room);
-                (line, rows)
+                let high = line.high(ui, room);
+                (line, high)
             })
             .collect();
-        let narrow = !Density::of(ui.available_width()).is_wide();
-        let beside = narrow && self.icons_fit_beside(ui, under.first().map(|(line, _)| line), room);
-        let head_high = if narrow && !beside {
-            theme::TICKET_ROW + theme::ROW
-        } else {
-            theme::TICKET_ROW
-        };
-        let under_high = theme::SUB_ROW * under.iter().map(|(_, rows)| rows).sum::<f32>();
-        let high = head_high + under_high;
+        let shape = self.head_shape(ui, under.first().map(|(line, _)| line), room);
+        let head_high = shape.high();
+        let high = head_high + under.iter().map(|(_, high)| high).sum::<f32>();
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(ui.available_width(), high), Sense::click());
         response.widget_info(|| {
@@ -123,13 +135,6 @@ impl RowView<'_> {
         } else if hovered {
             ui.painter().rect_filled(rect, theme::NO_GAP, t.hover);
         }
-        if !self.look.flags.open && self.look.depth <= 1 {
-            ui.painter().hline(
-                rect.x_range(),
-                rect.bottom(),
-                Stroke::new(theme::KIT_STROKE, t.hair),
-            );
-        }
         let caret = rect.left() + theme::PAD + indent;
         let left = caret + theme::CARET + theme::TIGHT_GAP;
         let first = rect.top() + theme::TICKET_ROW / 2.0;
@@ -140,21 +145,29 @@ impl RowView<'_> {
                 self.look.flags.open,
             );
         }
-        let head = if narrow {
-            self.narrow_head(ui, rect, left, first)
-        } else {
-            self.first_line(ui, rect, left, first)
+        let head = match shape {
+            HeadShape::OneLine => self.wide_head(ui, rect, left, first, first),
+            HeadShape::ButtonsBelow => {
+                self.wide_head(ui, rect, left, first, Self::second_line(rect))
+            }
+            HeadShape::FactsBelow | HeadShape::BesideUnder => {
+                self.narrow_head(ui, rect, left, first)
+            }
         };
         let mut top = rect.top() + head_high;
         let mut sub_kids = Vec::with_capacity(under.len());
         let edge = rect.right() - theme::PAD;
-        let mut right = if beside { head.buttons_left } else { edge };
-        for (line, rows) in under {
+        let mut right = if shape == HeadShape::BesideUnder {
+            head.buttons_left
+        } else {
+            edge
+        };
+        for (line, high) in under {
             let cy = top + theme::SUB_ROW / 2.0;
             sub_kids.push(Kid::sub_line(rect, self.look.depth + 1, cy));
             line.paint(ui, left, right, cy, &row.key);
             right = edge;
-            top += theme::SUB_ROW * rows;
+            top += high;
         }
         let response = if head.cut {
             response.on_hover_text(row.title.as_str())
@@ -166,6 +179,32 @@ impl RowView<'_> {
             pressed: head.pressed,
             detail: head.detail,
             sub_kids,
+        }
+    }
+
+    fn second_line(rect: Rect) -> f32 {
+        rect.top() + theme::TICKET_ROW + theme::ROW / 2.0
+    }
+
+    fn head_shape(&self, ui: &Ui, under: Option<&Under<'_>>, room: f32) -> HeadShape {
+        if !Density::of(ui.available_width()).is_wide() {
+            return if self.icons_fit_beside(ui, under, room) {
+                HeadShape::BesideUnder
+            } else {
+                HeadShape::FactsBelow
+            };
+        }
+        let title = self.title_width(ui).min(theme::TICKET_TITLE_MIN);
+        let needed = self.key_width(ui)
+            + theme::SMALL_GAP
+            + title
+            + theme::WIDE_GAP
+            + self.buttons_width(ui)
+            + self.look.columns.wide();
+        if needed <= room + theme::WIDE_GAP {
+            HeadShape::OneLine
+        } else {
+            HeadShape::ButtonsBelow
         }
     }
 
@@ -185,32 +224,36 @@ impl RowView<'_> {
         if self.shows_status() || self.shows_points() || self.shows_priority() {
             return false;
         }
-        let Some((line, icons)) = line.zip(self.icons_width()) else {
+        let Some(line) = line.filter(|_| self.head_actions().all(|(_, action)| action.is_chat()))
+        else {
             return false;
         };
-        line.rows(ui, room - icons - theme::WIDE_GAP) <= 1.0
+        line.high(ui, room - self.buttons_width(ui) - theme::WIDE_GAP) <= theme::SUB_ROW
     }
 
-    fn icons_width(&self) -> Option<f32> {
-        let mut wide = theme::ICON_BUTTON.x;
-        for action in self.drawn_actions() {
-            if !matches!(action.weight, Weight::Chat { words: false, .. }) {
-                return None;
-            }
-            wide += theme::ICON_BAR_GAP + theme::ICON_BUTTON.x;
-        }
-        Some(wide)
+    fn buttons_width(&self, ui: &Ui) -> f32 {
+        self.head_actions()
+            .map(|(_, action)| Self::gap_after(action) + action.width(ui))
+            .sum::<f32>()
+            + theme::ICON_BUTTON.x
     }
 
-    fn drawn_actions(&self) -> &[RowAction<'_>] {
-        if self.look.flags.foot_shown {
-            &[]
+    fn gap_after(action: &RowAction<'_>) -> f32 {
+        if action.is_chat() {
+            theme::ICON_BAR_GAP
         } else {
-            self.actions
+            theme::WIDE_GAP
         }
     }
 
-    fn first_line(&self, ui: &mut Ui, rect: Rect, left: f32, cy: f32) -> Head {
+    fn head_actions(&self) -> impl DoubleEndedIterator<Item = (usize, &RowAction<'_>)> {
+        self.actions
+            .iter()
+            .enumerate()
+            .filter(|(_, action)| !self.look.flags.foot_shown || action.is_chat())
+    }
+
+    fn wide_head(&self, ui: &mut Ui, rect: Rect, left: f32, cy: f32, buttons_cy: f32) -> Head {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let calm = self.look.stale;
@@ -244,8 +287,9 @@ impl RowView<'_> {
             let colour = tint(ink(&STATUS, &row.tone, t).unwrap_or(t.muted));
             widgets::status_in(ui, spot, &row.status, colour, calm || row.tone == "done");
         }
-        let (pressed, detail, buttons_left) = self.buttons(ui, left, right, cy);
-        let cut = self.key_and_title(ui, left, buttons_left, cy);
+        let (pressed, detail, buttons_left) = self.buttons(ui, left, right, buttons_cy);
+        let title_right = if buttons_cy > cy { right } else { buttons_left };
+        let cut = self.key_and_title(ui, left, title_right, cy);
         Head {
             pressed,
             detail,
@@ -260,7 +304,7 @@ impl RowView<'_> {
         let calm = self.look.stale;
         let right = (rect.right() - theme::PAD).max(left);
         let cut = self.key_and_title(ui, left, right, cy);
-        let cy2 = rect.top() + theme::TICKET_ROW + theme::ROW / 2.0;
+        let cy2 = Self::second_line(rect);
         let (pressed, detail, buttons_left) = self.buttons(ui, left, right, cy2);
         let meta_right = (buttons_left + theme::WIDE_GAP - theme::SMALL_GAP).max(left);
         let tint = |colour: Color32| if calm { t.muted } else { colour };
@@ -269,13 +313,17 @@ impl RowView<'_> {
             let avail = (meta_right - x).max(0.0);
             let min_status = theme::STATUS_DOT_BOX + theme::STATUS_DOT_GAP + theme::SMALL_GAP;
             if avail > min_status {
-                let w = widgets::status_width(ui, &row.status).min(avail);
+                let full = widgets::status_width(ui, &row.status);
+                let w = full.min(avail);
                 let spot = Rect::from_min_size(
                     Pos2::new(x, cy2 - theme::ROW / 2.0),
                     egui::vec2(w, theme::ROW),
                 );
                 let colour = tint(ink(&STATUS, &row.tone, t).unwrap_or(t.muted));
                 widgets::status_in(ui, spot, &row.status, colour, calm || row.tone == "done");
+                if full > avail {
+                    self.tip(ui, spot, "status", &row.status);
+                }
                 x += w + theme::SMALL_GAP;
             }
         }
@@ -322,10 +370,23 @@ impl RowView<'_> {
         self.tip(ui, spot, "points", &self.row.points_tip());
     }
 
+    fn key_words(&self) -> String {
+        format!("{} ↗", self.row.key)
+    }
+
+    fn key_width(&self, ui: &Ui) -> f32 {
+        text_width(ui.ctx(), &self.key_words(), theme::regular(theme::BODY))
+    }
+
+    fn title_width(&self, ui: &Ui) -> f32 {
+        let (font, _) = self.title_look(theme::tokens(ui.ctx()));
+        text_width(ui.ctx(), &self.row.title, font)
+    }
+
     fn key_and_title(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> bool {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
-        let key = format!("{} ↗", row.key);
+        let key = self.key_words();
         let size = ui
             .painter()
             .layout_no_wrap(key.clone(), theme::regular(theme::BODY), t.blue)
@@ -392,17 +453,14 @@ impl RowView<'_> {
         let mut pressed = None;
         let mut detail = false;
         let mut drew_detail = false;
-        for (n, action) in self.drawn_actions().iter().enumerate().rev() {
-            let is_chat = matches!(action.weight, Weight::Chat { .. });
-            child.spacing_mut().item_spacing.x = if is_chat {
-                theme::ICON_BAR_GAP
-            } else {
-                theme::WIDE_GAP
-            };
-            if action.show(&mut child, self.pending) {
+        for (n, action) in self.head_actions().rev() {
+            child.spacing_mut().item_spacing.x = Self::gap_after(action);
+            if self.look.flags.foot_shown {
+                child.allocate_space(theme::ICON_BUTTON);
+            } else if action.show(&mut child, self.pending) {
                 pressed = Some(n);
             }
-            if is_chat && !drew_detail {
+            if action.is_chat() && !drew_detail {
                 child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
                 detail = detail_button(&mut child, &self.row.key).clicked();
                 drew_detail = true;
@@ -642,11 +700,13 @@ impl<'a> Under<'a> {
             return;
         }
         let galley = self.galley(ui, room);
-        let rows = galley.rows.len().max(1).to_f32().unwrap_or(1.0);
+        if galley.elided {
+            let id = ui.make_persistent_id(("ticket-line-tip", key, &self.words.text));
+            widgets::tooltip(ui.interact(spot, id, Sense::hover()), &self.words.text);
+        }
         let unset = theme::tokens(ui.ctx()).text;
-        let size = galley.size();
-        ui.painter()
-            .galley(Pos2::new(x, cy - size.y / rows / 2.0), galley, unset);
+        let top = cy - Self::line_high(&galley) / 2.0;
+        ui.painter().galley(Pos2::new(x, top), galley, unset);
     }
 
     fn line_ui(ui: &mut Ui, spot: Rect, kind: &str, key: &str) -> Ui {
@@ -664,16 +724,16 @@ impl<'a> Under<'a> {
         ui.painter().layout_job(words)
     }
 
-    fn rows(&self, ui: &Ui, room: f32) -> f32 {
+    fn high(&self, ui: &Ui, room: f32) -> f32 {
         if !self.wraps {
-            return 1.0;
+            return theme::SUB_ROW;
         }
-        self.galley(ui, room)
-            .rows
-            .len()
-            .max(1)
-            .to_f32()
-            .unwrap_or(1.0)
+        let galley = self.galley(ui, room);
+        theme::SUB_ROW + galley.size().y - Self::line_high(&galley)
+    }
+
+    fn line_high(galley: &Galley) -> f32 {
+        galley.size().y / galley.rows.len().max(1).to_f32().unwrap_or(1.0)
     }
 
     fn one_line(ui: &Ui, mut words: LayoutJob, room: f32) -> Arc<Galley> {

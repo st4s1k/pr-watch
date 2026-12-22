@@ -14,6 +14,7 @@ use eframe::egui::{self, Rect, Response, Role, Sense, Ui, Vec2, WidgetInfo};
 use prw_types::StateVersion;
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::icons::Icon;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
 use prw_ui::widgets;
 
@@ -117,6 +118,19 @@ impl RowAction<'_> {
             place.reason(ui);
         }
         response.clicked()
+    }
+
+    pub fn is_chat(&self) -> bool {
+        matches!(self.weight, Weight::Chat { .. })
+    }
+
+    pub fn width(&self, ui: &Ui) -> f32 {
+        match self.weight {
+            Weight::Main => SplitRow::main_button_w(ui, self.label),
+            Weight::Word | Weight::Danger => SplitRow::link_w(ui, self.label, false),
+            Weight::Chat { words: false, .. } => SplitRow::icon_button_w(),
+            Weight::Chat { words: true, .. } => SplitRow::button_w(ui, "Chat", true),
+        }
     }
 
     fn place<'p>(&self, pending: &'p Pending) -> Option<InPlace<'p>> {

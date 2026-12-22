@@ -136,6 +136,7 @@ mod ticketactions;
 mod ticketasks;
 #[cfg(feature = "plus")]
 mod ticketdetail;
+mod ticketlook;
 #[cfg(feature = "plus")]
 mod ticketpictures;
 mod tooltips;

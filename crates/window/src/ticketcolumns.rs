@@ -1,6 +1,7 @@
 use crate::tickets::{TicketGroup, TicketRow};
 use eframe::egui::Ui;
 use prw_ui::splitrow::SplitRow;
+use prw_ui::theme;
 use prw_ui::widgets;
 use std::collections::BTreeSet;
 
@@ -12,6 +13,14 @@ pub struct Columns {
 }
 
 impl Columns {
+    pub fn wide(&self) -> f32 {
+        [self.priority, self.points, self.status]
+            .into_iter()
+            .filter(|wide| *wide > 0.0)
+            .map(|wide| wide + theme::WIDE_GAP)
+            .sum()
+    }
+
     pub fn of(ui: &Ui, groups: &[TicketGroup]) -> Columns {
         let rows = || {
             groups

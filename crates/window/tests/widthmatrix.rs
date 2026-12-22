@@ -167,9 +167,9 @@ fn reviews_pane_has_no_collisions_across_width_matrix() {
     }
 }
 
-struct TicketsHarness {
+pub(crate) struct TicketsHarness {
     tickets: TicketsState,
-    folds: Folds,
+    pub(crate) folds: Folds,
     asking: Option<prw_window::ask::Ask>,
     starting: Option<prw_window::startask::StartAsk>,
     claim_wanted: Option<prw_window::claimask::ClaimTarget>,
@@ -180,7 +180,7 @@ struct TicketsHarness {
 }
 
 impl TicketsHarness {
-    fn of(world: prw_window::tickets::Tickets) -> Self {
+    pub(crate) fn of(world: prw_window::tickets::Tickets) -> Self {
         let mut tickets = TicketsState::new();
         tickets.answer = Some(world);
         Self {
@@ -196,7 +196,7 @@ impl TicketsHarness {
         }
     }
 
-    fn show(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn show(&mut self, ui: &mut egui::Ui) {
         MyTickets {
             state: &mut self.tickets,
             folds: &mut self.folds,

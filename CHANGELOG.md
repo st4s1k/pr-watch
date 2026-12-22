@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My tickets' rows no longer overlap in a narrow window
+
+- **Fixed** In a window of middle width, a row's buttons no longer lie over the ticket's key and title. They stand under the title when they do not fit beside it.
+- **Fixed** On My tickets, the Detail button of an opened row stays in its column. A line that wraps leaves no gap under it, and a line that is cut shows all its words on hover.
+
 ### My PRs and a PR's card stay whole at every width
 
 - **Fixed** On My PRs, a long repo name no longer takes the room of a PR's title, its state or its link. In a narrow window the row shows the link as `#97 ↗`.

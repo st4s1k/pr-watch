@@ -21,7 +21,7 @@ use crate::ticketchats::TicketChats;
 use crate::ticketcolumns::Columns;
 use crate::ticketrow::{PrRow, RowFlags, RowLook, RowView};
 use crate::tickets::{TicketGroup, TicketRow, Tickets, TicketsRead};
-use eframe::egui::{self, text::LayoutJob, IdSalt, Rect, TextFormat, Ui};
+use eframe::egui::{self, text::LayoutJob, IdSalt, Rect, Stroke, TextFormat, Ui};
 use prw_types::StateVersion;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets::{self, FoldNote};
@@ -514,6 +514,10 @@ impl Opening<'_> {
             }
         }
         Branch::from_head(head.left(), head_cy, depth, &kids).paint(ui);
+        if depth <= 1 {
+            let hair = Stroke::new(theme::KIT_STROKE, theme::tokens(ui.ctx()).hair);
+            ui.painter().hline(head.x_range(), ui.cursor().top(), hair);
+        }
         self.needed(ui, &row.key);
         head
     }

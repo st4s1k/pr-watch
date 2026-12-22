@@ -827,6 +827,7 @@ pub const STORY_HEAD: f32 = 28.0;
 pub const GROUP_ROW: f32 = 22.0;
 pub const GROUP_TEXT: f32 = 12.0;
 pub const TICKET_ROW: f32 = 26.0;
+pub const TICKET_TITLE_MIN: f32 = 120.0;
 pub const SUB_ROW: f32 = 22.0;
 pub const SUB_TEXT: f32 = 12.0;
 pub const SUB_DOT_RADIUS: f32 = 3.5;

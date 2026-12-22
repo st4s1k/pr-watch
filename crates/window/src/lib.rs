@@ -97,6 +97,7 @@ pub mod keysettings;
 pub mod lastread;
 pub mod layout;
 pub mod list;
+pub mod listrow;
 pub mod liveline;
 pub mod loadedpicture;
 pub mod logdays;

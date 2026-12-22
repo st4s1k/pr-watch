@@ -1,17 +1,21 @@
 use crate::common::{self, Told};
 use common::watching::{Watching, CLAUDE_WORLD, REPOS_WORLD};
-use eframe::egui::{self, epaint::Shape, Color32, Rect, Role};
+use eframe::egui::{
+    self,
+    epaint::{text::LayoutSection, Shape},
+    Color32, Rect, Role,
+};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
 };
 use prw_ui::theme;
-use prw_ui::themes::Scheme;
+use prw_ui::themes::{self, Scheme};
 use prw_window::accounts::{Accounts, Login};
 use prw_window::addrepo::{AddRepo, SeenRepo};
 use prw_window::app::App;
 use prw_window::pane::Pane;
-use prw_window::repostool::PresetEditor;
+use prw_window::repostool::{GroupEditor, PresetEditor};
 use prw_window::settings::{NarrowView, ReposTab, Section};
 use serde_json::{json, Value};
 
@@ -27,6 +31,7 @@ struct Painted {
     rect: Rect,
     clip: Rect,
     colour: Color32,
+    end_colour: Color32,
 }
 
 impl Painted {
@@ -39,16 +44,21 @@ fn painted(h: &Window) -> Vec<Painted> {
     fn walk(shape: &Shape, clip: Rect, all: &mut Vec<Painted>) {
         match shape {
             Shape::Text(text) => {
-                let own = text.galley.job.sections.first().map(|s| s.format.color);
+                let sections = &text.galley.job.sections;
+                let shown = |section: Option<&LayoutSection>| {
+                    section
+                        .map(|section| section.format.color)
+                        .filter(|colour| *colour != Color32::PLACEHOLDER)
+                        .or(text.override_text_color)
+                        .unwrap_or(text.fallback_color)
+                };
                 all.push(Painted {
                     words: text.galley.text().to_string()
                         + if text.galley.elided { "…" } else { "" },
                     rect: text.galley.rect.translate(text.pos.to_vec2()),
                     clip,
-                    colour: own
-                        .filter(|colour| *colour != Color32::PLACEHOLDER)
-                        .or(text.override_text_color)
-                        .unwrap_or(text.fallback_color),
+                    colour: shown(sections.first()),
+                    end_colour: shown(sections.last()),
                 });
             }
             Shape::Vec(shapes) => shapes.iter().for_each(|shape| walk(shape, clip, all)),
@@ -275,14 +285,312 @@ fn a_long_repo_is_cut_before_its_switch() {
         let row = Rect::everything_left_of(switch.left())
             .intersect(Rect::everything_above(switch.bottom()))
             .intersect(Rect::everything_below(switch.top()));
-        for start in ["customer-", "acme/customer-"] {
-            let words = long_name_in(&h, row, start);
+        let words = long_name_in(&h, row, "acme/customer-");
+        assert!(
+            words.rect.right() <= switch.left() && words.is_whole(),
+            "{:?} at {width} ends at {} under the switch at {}",
+            words.words,
+            words.rect.right(),
+            switch.left()
+        );
+    }
+}
+
+#[test]
+fn a_cut_repo_ends_in_an_ellipsis_and_says_its_whole_name_on_hover() {
+    let mut h = repos_page("cut-repo", ReposTab::Repos, 480.0, &repos_world());
+    let whole = format!("acme/{LONG}");
+    let cut = long_name_in(&h, Rect::EVERYTHING, "acme/customer-");
+    assert!(cut.words.ends_with('…'), "{:?} is not cut", cut.words);
+    assert_eq!(h.get_all_by_label(&whole).count(), 1);
+    h.get_by_label(&whole).hover();
+    h.run_steps(6);
+    assert_eq!(h.get_all_by_label(&whole).count(), 2, "the row and its tip");
+}
+
+fn repos_named(name: &str, width: f32) -> Window {
+    let mut world = repos_world();
+    world["repos"][0]["name"] = json!(name);
+    repos_page(name, ReposTab::Repos, width, &world)
+}
+
+fn painted_beside(h: &Window, control: Rect) -> Vec<Painted> {
+    let line = Rect::everything_left_of(control.left())
+        .intersect(Rect::everything_above(control.bottom()))
+        .intersect(Rect::everything_below(control.top()));
+    let mut all = painted(h);
+    all.retain(|one| line.contains(one.rect.center()));
+    all
+}
+
+#[test]
+fn a_repo_says_a_short_name_beside_its_slug_only_when_the_two_differ() {
+    for width in LIST_WIDTHS {
+        let words_of = |h: &Window| {
+            let switch = h.get_by_role_and_label(Role::CheckBox, "Auto review acme/api");
+            let mut words = painted_beside(h, switch.rect());
+            words.retain(|one| ["api", "pay", "acme/api"].contains(&one.words.as_str()));
+            words
+        };
+        let same = repos_named("api", width);
+        let t = theme::tokens(&same.ctx);
+        let shown = words_of(&same);
+        assert_eq!(shown.len(), 1, "one name at {width}");
+        assert_eq!(shown[0].words, "acme/api");
+        assert_eq!((shown[0].colour, shown[0].end_colour), (t.muted, t.text));
+
+        let differ = words_of(&repos_named("pay", width));
+        let differ: Vec<&str> = differ.iter().map(|one| one.words.as_str()).collect();
+        assert_eq!(differ, ["pay", "acme/api"], "both names at {width}");
+    }
+}
+
+#[test]
+fn a_long_short_name_and_its_slug_stand_on_one_line_and_the_slug_is_cut() {
+    let short = "notification-preferences-desk";
+    let slug = format!("acme/{LONG}");
+    let mut world = repos_world();
+    world["repos"][1]["name"] = json!(short);
+    for width in [480.0, 800.0] {
+        let mut h = repos_page("long-short-name", ReposTab::Repos, width, &world);
+        let switch = h
+            .get_by_role_and_label(Role::CheckBox, &format!("Auto review {slug}"))
+            .rect();
+        for label in [short, &slug] {
+            let middle = h.get_by_label(label).rect().center().y;
             assert!(
-                words.rect.right() <= switch.left() && words.is_whole(),
-                "{:?} at {width} ends at {} under the switch at {}",
-                words.words,
-                words.rect.right(),
-                switch.left()
+                (middle - switch.center().y).abs() <= 1.0,
+                "{label} at {width} is at {middle}, the switch at {}",
+                switch.center().y
+            );
+        }
+        let cut = long_name_in(&h, Rect::EVERYTHING, "acme/customer-");
+        assert!(cut.words.ends_with('…'), "{:?} at {width}", cut.words);
+        assert!(
+            cut.rect.right() <= switch.left(),
+            "under the switch at {width}"
+        );
+        h.get_by_label(&slug).hover();
+        h.run_steps(6);
+        assert_eq!(h.get_all_by_label(&slug).count(), 2, "the row and its tip");
+    }
+}
+
+const LIST_WIDTHS: [f32; 2] = [800.0, 1100.0];
+const NAMES: [&str; 3] = ["Core", "Platform", "Web"];
+const GROUP_LINKS: [&str; 2] = ["Edit", "Remove"];
+const PRESET_LINKS: [&str; 4] = ["Use", "Edit", "Duplicate", "Remove"];
+
+fn groups_world() -> Value {
+    let mut world = empty_world();
+    let many: Vec<String> = (1..=24).map(|n| format!("teammate-{n}")).collect();
+    world["groups"] = json!([
+        {"name": NAMES[0], "logins": ["ann", "bob"], "repos": ["acme/api"], "default": false},
+        {"name": NAMES[1], "logins": many, "repos": ["acme/api", "acme/web"], "default": true},
+        {"name": NAMES[2], "logins": ["eve"], "repos": [], "default": false},
+    ]);
+    world
+}
+
+fn presets_world() -> Value {
+    let mut world = empty_world();
+    let many: Vec<String> = (1..=24).map(|n| format!("service-{n}")).collect();
+    world["presets"]["items"] = json!([
+        {"title": NAMES[0], "facts": "2 repos: api, web"},
+        {"title": NAMES[1], "facts": format!("24 repos: {}", many.join(", "))},
+        {"title": NAMES[2], "facts": "no repos"},
+    ]);
+    world
+}
+
+fn list_page(name: &str, width: f32, world: &Value) -> Window {
+    repos_page(name, ReposTab::GroupsPresets, width, world)
+}
+
+fn page_right(width: f32) -> f32 {
+    let repos = repos_page("list-right", ReposTab::Repos, width, &repos_world());
+    let details = repos.get_all_by_label("Details").next().unwrap().rect();
+    details.right()
+}
+
+fn assert_links_in_columns(h: &Window, links: &[&str], add: &str, width: f32) {
+    let rows = NAMES.map(|name| h.get_by_label(name).rect());
+    for link in links {
+        let rects: Vec<Rect> = h.get_all_by_label(link).map(|node| node.rect()).collect();
+        assert_eq!(rects.len(), rows.len(), "one {link} a row at {width}");
+        for ((row, rect), name) in rows.iter().zip(&rects).zip(NAMES) {
+            assert!(
+                (rect.left() - rects[0].left()).abs() <= 1.0,
+                "{link} of {name} at {width} stands at {}, the first at {}",
+                rect.left(),
+                rects[0].left()
+            );
+            assert!(
+                (rect.center().y - row.center().y).abs() <= 1.0,
+                "{link} of {name} at {width} is at {}, the name's line at {}",
+                rect.center().y,
+                row.center().y
+            );
+        }
+    }
+    let last = h.get_all_by_label("Remove").next().unwrap().rect();
+    let edge = page_right(width);
+    assert!(
+        (last.right() - edge).abs() <= 1.0,
+        "Remove at {width} ends at {}, the page at {edge}",
+        last.right()
+    );
+    let first = h.get_all_by_label(links[0]).next().unwrap().rect();
+    let rows_end = h.get_by_label(add).rect().top();
+    for one in painted(h) {
+        let in_rows = one.rect.top() >= rows[0].top() - 1.0 && one.rect.bottom() <= rows_end;
+        let a_link = links.contains(&one.words.as_str());
+        assert!(
+            !in_rows || a_link || one.rect.right() <= first.left(),
+            "{:?} at {width} runs to {} under the links at {}",
+            one.words,
+            one.rect.right(),
+            first.left()
+        );
+    }
+    assert!(rows_end >= rows[2].bottom(), "{add} stands under the list");
+}
+
+#[test]
+fn a_groups_links_stand_in_columns_at_the_right_on_its_first_line() {
+    for width in LIST_WIDTHS {
+        let h = list_page("group-columns", width, &groups_world());
+        let wrapped = long_name_in(&h, Rect::EVERYTHING, "teammate-1,");
+        assert!(wrapped.rect.height() > 2.0 * theme::ROW, "it wraps");
+        assert_links_in_columns(&h, &GROUP_LINKS, "+ Add group", width);
+    }
+}
+
+#[test]
+fn a_presets_links_stand_in_columns_as_a_groups_do_with_the_adds_under_the_list() {
+    for width in LIST_WIDTHS {
+        let h = list_page("preset-columns", width, &presets_world());
+        assert_links_in_columns(&h, &PRESET_LINKS, "+ Add preset", width);
+        let added = |words: &str| h.get_by_label(words).rect().top();
+        assert!((added("+ Add preset") - added("+ Add from your config")).abs() <= 1.0);
+    }
+}
+
+#[test]
+fn the_tab_key_goes_through_a_rows_links_in_reading_order() {
+    for (name, world, links) in [
+        ("group-tab", groups_world(), &GROUP_LINKS[..]),
+        ("preset-tab", presets_world(), &PRESET_LINKS[..]),
+    ] {
+        let mut h = list_page(name, 800.0, &world);
+        h.get_all_by_label(links[0]).next().unwrap().focus();
+        h.run_steps(2);
+        for link in links {
+            let first = h.get_all_by_label(link).next().unwrap();
+            assert!(first.is_focused(), "{link} of {name}");
+            h.key_press(egui::Key::Tab);
+            h.run_steps(2);
+        }
+        let next_row = h.get_all_by_label(links[0]).nth(1).unwrap();
+        assert!(next_row.is_focused(), "the next row of {name}");
+    }
+}
+
+#[test]
+fn an_open_question_keeps_the_place_of_the_remove_it_hides() {
+    for (name, world, question) in [
+        (
+            "group-asks",
+            groups_world(),
+            "Remove this group? A rule that names it must go first.",
+        ),
+        (
+            "preset-asks",
+            presets_world(),
+            "Remove Core? This cannot be undone.",
+        ),
+    ] {
+        let mut h = list_page(name, 800.0, &world);
+        let first_edit = |h: &Window| h.get_all_by_label("Edit").next().unwrap().rect();
+        let before = first_edit(&h);
+        h.get_all_by_label("Remove").next().unwrap().click();
+        h.run_steps(6);
+        h.get_by_label(question);
+        h.get_by_label("Remove for good");
+        assert_eq!(h.get_all_by_label("Remove").count(), 2, "{name}");
+        assert_eq!(first_edit(&h).left(), before.left(), "{name}");
+    }
+}
+
+#[test]
+fn an_editor_whose_group_or_preset_is_gone_stays_on_the_page() {
+    let mut h = list_page("gone-editors", 800.0, &empty_world());
+    let repos = &mut h.state_mut().state.settings.tools.repos;
+    repos.group = Some(GroupEditor {
+        was: "gone".into(),
+        ..GroupEditor::default()
+    });
+    repos.preset = Some(PresetEditor {
+        was: "gone".into(),
+        ..PresetEditor::default()
+    });
+    h.run_steps(4);
+    h.get_by_label("Save group");
+    h.get_by_label("Save preset");
+}
+
+#[test]
+fn the_default_groups_pill_is_quiet_as_it_takes_no_press() {
+    let mut h = list_page("group-pill", 1100.0, &groups_world());
+    for palette in [&theme::SPRING_NIGHT, &themes::LIGHT] {
+        theme::install(&h.ctx, palette);
+        h.run_steps(3);
+        let pill = words_at(&h, "Default");
+        assert_eq!(pill.colour, palette.muted);
+        let edit = h.get_all_by_label("Edit").nth(1).unwrap().rect();
+        assert!(pill.rect.right() <= edit.left(), "it stands before Edit");
+    }
+}
+
+#[test]
+fn a_file_that_is_gone_is_red_in_its_reason_and_not_in_its_path() {
+    let mut h: Window = page("gone-file", Section::Claude, 1100.0, &repos_world());
+    see(&mut h, "Your instructions");
+    for palette in [&theme::SPRING_NIGHT, &themes::LIGHT] {
+        theme::install(&h.ctx, palette);
+        h.run_steps(3);
+        assert_eq!(words_at(&h, "file gone").colour, palette.red);
+        let path = words_at(&h, "~/Notes/coding-rules.md");
+        assert_eq!(path.colour, palette.text);
+    }
+}
+
+#[test]
+fn an_add_line_is_the_field_then_add_then_the_pick_from_github() {
+    for width in LIST_WIDTHS {
+        let mut h = repos_page("add-line", ReposTab::Repos, width, &repos_world());
+        for (tab, field) in [
+            ("Repos", "Add a repo: owner/name"),
+            (
+                "Reference repos",
+                "Add a reference: folder or Confluence page",
+            ),
+        ] {
+            if tab == "Reference repos" {
+                press(&mut h, tab);
+            }
+            let field = h.get_by_role_and_label(Role::TextInput, field).rect();
+            let after = |words: &str| {
+                h.get_all_by_label(words)
+                    .map(|node| node.rect())
+                    .find(|rect| (rect.center().y - field.center().y).abs() <= 1.0)
+                    .unwrap_or_else(|| panic!("no {words} beside the field of {tab} at {width}"))
+            };
+            let (add, pick) = (after("Add"), after("Pick from GitHub…"));
+            assert!(field.right() <= add.left(), "{tab} at {width}");
+            assert!(
+                add.right() + theme::KIT_SECTION_GAP <= pick.left(),
+                "{tab} at {width}"
             );
         }
     }
@@ -356,7 +664,7 @@ fn an_empty_list_says_how_to_make_its_first_one() {
 
     let groups = repos_page("no-groups", ReposTab::GroupsPresets, 700.0, &empty);
     groups.get_by_label("No groups yet: + Add group makes the first one.");
-    groups.get_by_label("No team presets yet: New preset, above, makes the first one.");
+    groups.get_by_label("No team presets yet: + Add preset, below, makes the first one.");
 }
 
 #[test]

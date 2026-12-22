@@ -1,4 +1,6 @@
+use crate::listrow::ListRow;
 use crate::repostool::{PresetEditor, RefRow, ReposState};
+use crate::settingrow::SettingRow;
 use crate::toolparts::{self, AddLine, Added};
 use crate::tools::ToolAsk;
 use eframe::egui::{self, Align, Label, Layout, RichText, TextEdit, Ui, Vec2};
@@ -62,31 +64,44 @@ impl PresetsSection<'_> {
         if let Some(why) = &view.presets.broken {
             toolparts::red(ui, why);
         }
-        if self.state.preset.is_some() {
+        let items = &view.presets.items;
+        let edited = self.state.preset.as_ref().and_then(|editor| {
+            ListRow::edited(&editor.was, items.iter().map(|item| item.title.as_str()))
+        });
+        for (at, item) in items.iter().enumerate() {
+            if at > 0 {
+                ui.add_space(theme::SECTION_GAP);
+            }
+            if edited == Some(at) {
+                self.editor(ui, asks);
+            } else {
+                self.item(ui, &item.title, &item.facts, asks);
+            }
+        }
+        if self.state.preset.is_some() && edited.is_none() {
+            if !items.is_empty() {
+                ui.add_space(theme::SECTION_GAP);
+            }
             self.editor(ui, asks);
         }
+        if items.is_empty() && self.state.preset.is_none() {
+            toolparts::muted(
+                ui,
+                "No team presets yet: + Add preset, below, makes the first one.",
+            );
+        }
+        ui.add_space(theme::ROW_GAP);
         ui.horizontal_wrapped(|ui| {
-            if widgets::link(ui, "New preset", false).clicked() {
+            if widgets::link(ui, "+ Add preset", false).clicked() {
                 Self::open(asks, "blank", "");
             }
-            if widgets::link(ui, "New from your config", false)
+            if widgets::link(ui, "+ Add from your config", false)
                 .on_hover_text("The repos you watch with their switches, your working hours, check interval and Jira team, as saved")
                 .clicked()
             {
                 Self::open(asks, "config", "");
             }
         });
-        for item in &view.presets.items {
-            ui.add_space(theme::SECTION_GAP);
-            self.item(ui, &item.title, &item.facts, asks);
-        }
-        if view.presets.items.is_empty() {
-            ui.add_space(theme::ROW_GAP);
-            toolparts::muted(
-                ui,
-                "No team presets yet: New preset, above, makes the first one.",
-            );
-        }
         toolparts::said(ui, self.state.presses.said("preset use"));
         toolparts::said(
             ui,
@@ -109,43 +124,41 @@ impl PresetsSection<'_> {
 
     fn item(&mut self, ui: &mut Ui, title: &str, facts: &str, asks: &mut Vec<ToolAsk>) {
         crate::profile_fn!();
-        let t = theme::tokens(ui.ctx());
-        ui.horizontal_wrapped(|ui| {
-            ui.label(
-                RichText::new(title)
-                    .font(theme::semibold(theme::BODY))
-                    .color(t.text),
-            );
-            toolparts::muted(ui, facts);
-        });
-        ui.horizontal_wrapped(|ui| {
-            if widgets::link(ui, "Use", false)
-                .on_hover_text(format!("Add the repos of {title} and set their switches"))
-                .clicked()
-            {
-                asks.push(ToolAsk::Repos {
-                    key: "preset use".into(),
-                    act: ReposAct::PresetUse {
-                        title: title.into(),
-                    },
-                });
-            }
-            if widgets::link(ui, "Edit", false).clicked() {
-                Self::open(asks, "edit", title);
-            }
-            if widgets::link(ui, "Duplicate", false).clicked() {
-                Self::open(asks, "copy", title);
-            }
-            if self.state.deleting.as_deref() != Some(title)
-                && widgets::stop_link(ui, "Delete").clicked()
-            {
-                self.state.deleting = Some(title.to_string());
-            }
-        });
+        let asking = self.state.deleting.as_deref() == Some(title);
+        ListRow::show(
+            ui,
+            |ui| {
+                let links = ListRow::links(ui, ["Use", "Edit", "Duplicate"], asking);
+                if links.remove {
+                    self.state.deleting = Some(title.to_string());
+                }
+                let [apply, edit, duplicate] = links.own;
+                if duplicate.clicked() {
+                    Self::open(asks, "copy", title);
+                }
+                if edit.clicked() {
+                    Self::open(asks, "edit", title);
+                }
+                if apply
+                    .on_hover_text(format!("Add the repos of {title} and set their switches"))
+                    .clicked()
+                {
+                    asks.push(ToolAsk::Repos {
+                        key: "preset use".into(),
+                        act: ReposAct::PresetUse {
+                            title: title.into(),
+                        },
+                    });
+                }
+            },
+            |ui| {
+                SettingRow::name_label(ui, title);
+                toolparts::muted(ui, facts);
+            },
+        );
         if self.state.deleting.as_deref() == Some(title) {
-            let question =
-                format!("Delete {title}? Your preset is removed. This cannot be undone.");
-            match toolparts::confirm(ui, &question, "Delete for good") {
+            let question = format!("Remove {title}? This cannot be undone.");
+            match toolparts::confirm_remove(ui, &question) {
                 toolparts::Answer::Yes => asks.push(ToolAsk::Repos {
                     key: "preset delete".into(),
                     act: ReposAct::PresetDelete {
@@ -224,7 +237,6 @@ impl PresetsSection<'_> {
                 .said("preset save")
                 .filter(|said| !said.ok),
         );
-        ui.add_space(theme::SECTION_GAP);
         if cancel {
             self.state.preset = None;
             self.state.preset_errors.clear();
@@ -334,7 +346,6 @@ impl PresetsSection<'_> {
     fn add_reference(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
         let line = AddLine {
             key: "refs",
-            button: "Add reference…",
             hint: "~/work/decisions or https://…",
             name: "Add a reference: folder or Confluence page",
             width: theme::KIT_PREVIEW_MIN,

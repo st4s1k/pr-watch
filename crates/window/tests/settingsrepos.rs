@@ -197,7 +197,7 @@ fn stop_watching_asks_first_and_cancel_sends_nothing() {
 fn add_repo_opens_the_dialog_and_a_typed_owner_name_is_added_and_the_list_read_again() {
     let (prw, seen) = Watching::new();
     let mut harness = repos_window("repos-add.json", prw);
-    press(&mut harness, "Add repo…");
+    press(&mut harness, "Pick from GitHub…");
     assert!(
         harness.state().state.add_repo.is_some(),
         "the Add repo dialog is open"
@@ -450,7 +450,7 @@ fn a_new_group_is_named_given_logins_and_saved() {
 }
 
 #[test]
-fn a_team_preset_is_used_edited_duplicated_and_deleted_with_a_question_first() {
+fn a_team_preset_is_used_edited_duplicated_and_removed_with_a_question_first() {
     let (prw, seen) = Watching::new();
     let mut harness = repos_window_tab("presets.json", ReposTab::GroupsPresets, prw);
     assert!(has(&harness, "Core"));
@@ -458,10 +458,10 @@ fn a_team_preset_is_used_edited_duplicated_and_deleted_with_a_question_first() {
     press(&mut harness, "Use");
     press_nth(&mut harness, "Edit", 1);
     press(&mut harness, "Duplicate");
-    press(&mut harness, "Delete");
+    press_nth(&mut harness, "Remove", 1);
     press(&mut harness, "Cancel");
-    press(&mut harness, "Delete");
-    press(&mut harness, "Delete for good");
+    press_nth(&mut harness, "Remove", 1);
+    press(&mut harness, "Remove for good");
     assert_eq!(
         posts(&seen),
         [
@@ -487,12 +487,8 @@ fn a_preset_editor_opens_with_the_fields_prw_gave_and_save_sends_them_back_with_
         ],
     );
     let mut harness = repos_window_tab("preset-editor.json", ReposTab::GroupsPresets, prw);
-    press(&mut harness, "New preset");
-    assert_eq!(
-        harness.get_all_by_label("New preset").count(),
-        2,
-        "the button and the editor's heading"
-    );
+    press(&mut harness, "+ Add preset");
+    assert!(has(&harness, "New preset"), "the editor's heading");
     type_in(&mut harness, Role::TextInput, "Jira team", "Core");
     press(&mut harness, "Save preset");
     let sent = posts(&seen);
@@ -506,6 +502,47 @@ fn a_preset_editor_opens_with_the_fields_prw_gave_and_save_sends_them_back_with_
     assert!(has(&harness, "give it a title"));
     press(&mut harness, "Cancel");
     assert!(harness.query_by_label("give it a title").is_none());
+}
+
+fn opening_a_preset(name: &str, heading: &str, was: &str) -> Harness<'static, App> {
+    let mut shown = world();
+    shown["presets"]["items"] = json!([
+        {"title": "First", "facts": "1 repo: api"},
+        {"title": "Second", "facts": "1 repo: web"},
+        {"title": "Third", "facts": "2 repos: api, web"},
+    ]);
+    let editor = json!({"heading": heading, "was": was, "title": was});
+    let opened = kept(&json!({"editor": editor, "view": shown}));
+    let (prw, _) = Watching::new();
+    let prw = prw
+        .tool_read_answers(
+            ADDRESS,
+            vec![Told {
+                ok: true,
+                body: shown,
+            }],
+        )
+        .tool_post_answers(ADDRESS, vec![opened]);
+    repos_window_tab(name, ReposTab::GroupsPresets, prw)
+}
+
+#[test]
+fn an_edited_presets_editor_opens_in_its_place() {
+    let mut harness = opening_a_preset("preset-place.json", "Edit Second", "Second");
+    press_nth(&mut harness, "Edit", 2);
+    let at = |name: &str| harness.get_by_label(name).rect();
+    assert!(!has(&harness, "Second"), "the editor stands for its row");
+    assert!(at("First").bottom() <= at("Edit Second").top());
+    assert!(at("Save preset").bottom() <= at("Third").top());
+}
+
+#[test]
+fn a_new_presets_editor_opens_under_the_list_and_over_its_links() {
+    let mut harness = opening_a_preset("preset-new-place.json", "New preset", "");
+    press(&mut harness, "+ Add preset");
+    let at = |name: &str| harness.get_by_label(name).rect();
+    assert!(at("Third").bottom() <= at("New preset").top());
+    assert!(at("Save preset").bottom() <= at("+ Add preset").top());
 }
 
 fn three_references() -> Told {
@@ -823,9 +860,9 @@ fn reference_pictures() {
             seen("acme/web", "/Users/me/Workspace/web"),
         ]);
     let mut harness = repos_window("refs-picture.json", prw);
-    harness.get_by_label("Add reference…").scroll_to_me();
+    press(&mut harness, "Reference repos");
     picture(&mut harness, "built-rows.png");
-    press(&mut harness, "Add reference…");
+    press_nth(&mut harness, "Pick from GitHub…", 1);
     picture(&mut harness, "built-dialog.png");
 }
 
@@ -1041,7 +1078,7 @@ fn repos_sub_strip_splits_tabs_and_drops_repeated_auto_review_labels() {
 
     press(&mut harness, "Groups & presets");
     assert!(has(&harness, "+ Add group"));
-    assert!(has(&harness, "New preset"));
+    assert!(has(&harness, "+ Add preset"));
     assert!(!has(&harness, "+ Add rule"));
 }
 

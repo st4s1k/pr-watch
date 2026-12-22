@@ -11,3 +11,5 @@ To change one, Edit it; Duplicate makes a new one from it; Delete removes it. Wh
 outside the checkout. It survives updates and an uninstall without `--purge`, and already holds the rest of what is
 yours (logs, errors, review state). No preset ships with the app (see "This repo ships no team preset; only presets a
 person adds exist.").
+
+Then (2026-12-22). Delete is called Remove.

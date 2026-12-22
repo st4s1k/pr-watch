@@ -182,7 +182,10 @@ impl ClaudeSection<'_> {
             }
         }
         if listed.items.is_empty() && listed.learned.is_empty() && self.state.editor.is_none() {
-            toolparts::muted(ui, "None yet.");
+            toolparts::muted(
+                ui,
+                "No instructions yet: add a file, a skill or a text below.",
+            );
         }
         ui.add_space(theme::ROW_GAP);
         ui.horizontal_wrapped(|ui| {
@@ -282,14 +285,11 @@ impl ClaudeSection<'_> {
             }
         });
         if self.state.removing_learned.as_deref() == Some(learned.scope.as_str()) {
-            match toolparts::confirm(
-                ui,
-                &format!(
-                    "Remove learned rules for {}? They go from every start.",
-                    learned.place
-                ),
-                "Remove for good",
-            ) {
+            let question = format!(
+                "Remove learned rules for {}? They go from every start.",
+                learned.place
+            );
+            match toolparts::confirm_remove(ui, &question) {
                 toolparts::Answer::Yes => asks.push(ToolAsk::LearnedRemove(learned.scope.clone())),
                 toolparts::Answer::No => self.state.removing_learned = None,
                 toolparts::Answer::Waiting => {}
@@ -341,12 +341,10 @@ impl ClaudeSection<'_> {
                 label.on_hover_text("No longer watched: it applies to no start.");
             }
             toolparts::muted(ui, &item.words.kind);
-            if item.gone.is_empty() {
-                ui.label(RichText::new(&item.words.shown).color(t.text));
-            } else {
-                ui.label(RichText::new(&item.words.shown).color(t.red))
-                    .on_hover_text(&item.gone);
-                toolparts::muted(ui, "file gone");
+            let shown = ui.label(RichText::new(&item.words.shown).color(t.text));
+            if !item.gone.is_empty() {
+                shown.on_hover_text(&item.gone);
+                toolparts::red(ui, "file gone");
             }
             if widgets::link(ui, "Edit", false).clicked() {
                 self.state.editor = Some(Editor {
@@ -366,11 +364,7 @@ impl ClaudeSection<'_> {
             } else {
                 "It goes from every start; the file or skill itself stays."
             };
-            match toolparts::confirm(
-                ui,
-                &format!("Remove this instruction? {sub}"),
-                "Remove for good",
-            ) {
+            match toolparts::confirm_remove(ui, &format!("Remove this instruction? {sub}")) {
                 toolparts::Answer::Yes => asks.push(ToolAsk::ClaudeRemove(item.id)),
                 toolparts::Answer::No => self.state.removing = None,
                 toolparts::Answer::Waiting => {}

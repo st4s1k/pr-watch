@@ -1,9 +1,15 @@
 use crate::folds::Folds;
+use crate::listrow::ListRow;
 use crate::longlist::LongList;
-use crate::repostool::{GroupEditor, RepoNames, ReposAnswer, ReposState};
+use crate::repostool::{Group, GroupEditor, RepoNames, RepoRow, ReposAnswer, ReposState};
+use crate::settingrow::SettingRow;
 use crate::toolparts::{self, AddLine, Added};
 use crate::tools::ToolAsk;
-use eframe::egui::{self, IdSalt, RichText, Ui};
+use eframe::egui::{
+    self,
+    text::{LayoutJob, TextFormat},
+    IdSalt, RichText, Ui,
+};
 use prw_answers::repostool::ReposAct;
 use prw_ui::controls;
 use prw_ui::icons::Icon;
@@ -96,7 +102,7 @@ impl ReposSection<'_> {
         &mut self,
         ui: &mut Ui,
         view: &ReposAnswer,
-        repo: &crate::repostool::RepoRow,
+        repo: &RepoRow,
         names: &RepoNames,
         asks: &mut Vec<ToolAsk>,
     ) {
@@ -104,8 +110,9 @@ impl ReposSection<'_> {
         let key = &names.key;
         let fold = Folds::repo(&repo.repo);
         let open = self.folds.open(&fold, false);
-        ui.horizontal(|ui| {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ListRow::show(
+            ui,
+            |ui| {
                 let words = if open { "Hide details" } else { "Details" };
                 let details_w = Self::details_width(ui);
                 ui.allocate_ui_with_layout(
@@ -154,11 +161,11 @@ impl ReposSection<'_> {
                         }
                     },
                 );
-                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    Self::repo_words(ui, repo);
-                });
-            });
-        });
+            },
+            |ui| {
+                ui.horizontal(|ui| Self::repo_words(ui, repo));
+            },
+        );
         if open {
             self.details(ui, view, repo, key, asks);
             ui.add_space(theme::SECTION_GAP);
@@ -166,9 +173,21 @@ impl ReposSection<'_> {
         toolparts::said(ui, self.state.presses.said(key).filter(|said| !said.ok));
     }
 
-    fn repo_words(ui: &mut Ui, repo: &crate::repostool::RepoRow) {
+    fn owner_before_name(repo: &RepoRow) -> Option<&str> {
+        let owner = repo.repo.strip_suffix(repo.name.as_str())?;
+        owner.ends_with('/').then_some(owner)
+    }
+
+    fn repo_words(ui: &mut Ui, repo: &RepoRow) {
         let t = theme::tokens(ui.ctx());
         let (name_font, slug_font) = (theme::semibold(theme::BODY), theme::regular(theme::BODY));
+        if let Some(owner) = Self::owner_before_name(repo) {
+            let mut words = LayoutJob::default();
+            words.append(owner, 0.0, TextFormat::simple(slug_font, t.muted));
+            words.append(&repo.name, 0.0, TextFormat::simple(name_font, t.text));
+            ui.add(egui::Label::new(words).truncate());
+            return;
+        }
         let room = (ui.available_width() - ui.spacing().item_spacing.x).max(0.0);
         let slug_width = parts::text_width(ui.ctx(), &repo.repo, slug_font.clone());
         let name_room = (room - slug_width).max(room / 2.0);
@@ -185,7 +204,7 @@ impl ReposSection<'_> {
         &mut self,
         ui: &mut Ui,
         view: &ReposAnswer,
-        repo: &crate::repostool::RepoRow,
+        repo: &RepoRow,
         key: &str,
         asks: &mut Vec<ToolAsk>,
     ) {
@@ -278,7 +297,6 @@ impl ReposSection<'_> {
     fn add(&mut self, ui: &mut Ui, adding: &str, asks: &mut Vec<ToolAsk>) {
         let line = AddLine {
             key: "add repo",
-            button: "Add repo…",
             hint: "owner/name",
             name: "Add a repo: owner/name",
             width: theme::KIT_FIELD_WIDTH,
@@ -299,52 +317,21 @@ impl ReposSection<'_> {
             self.unread(ui);
             return;
         };
-        let t = theme::tokens(ui.ctx());
+        let edited = self.state.group.as_ref().and_then(|editor| {
+            ListRow::edited(&editor.was, view.groups.iter().map(|g| g.name.as_str()))
+        });
         for (at, group) in view.groups.iter().enumerate() {
             if at > 0 {
                 ui.add_space(theme::SECTION_GAP);
             }
-            let editing = self
-                .state
-                .group
-                .as_ref()
-                .is_some_and(|g| g.was == group.name);
-            if editing {
+            if edited == Some(at) {
                 self.editor(ui, &view, asks);
                 continue;
             }
-            ui.horizontal_wrapped(|ui| {
-                ui.label(
-                    RichText::new(&group.name)
-                        .font(theme::semibold(theme::BODY))
-                        .color(t.text),
-                );
-                toolparts::muted(ui, group.logins.join(", "));
-                if !group.repos.is_empty() {
-                    toolparts::muted(ui, format!("asked for {}", group.repos.join(", ")));
-                }
-                if group.default {
-                    parts::pill(ui, "Default", Tone::Blue, false);
-                }
-                if widgets::link(ui, "Edit", false).clicked() {
-                    self.state.group = Some(GroupEditor {
-                        was: group.name.clone(),
-                        name: group.name.clone(),
-                        logins: group.logins.clone(),
-                        typing: String::new(),
-                        repos: group.repos.clone(),
-                        default: group.default,
-                    });
-                }
-                if self.state.dropping.as_deref() != Some(group.name.as_str())
-                    && widgets::stop_link(ui, "Remove").clicked()
-                {
-                    self.state.dropping = Some(group.name.clone());
-                }
-            });
+            self.group(ui, group);
             if self.state.dropping.as_deref() == Some(group.name.as_str()) {
                 let question = "Remove this group? A rule that names it must go first.";
-                match toolparts::confirm(ui, question, "Remove for good") {
+                match toolparts::confirm_remove(ui, question) {
                     toolparts::Answer::Yes => asks.push(ToolAsk::Repos {
                         key: format!("group {}", group.name),
                         act: ReposAct::GroupDrop {
@@ -363,7 +350,10 @@ impl ReposSection<'_> {
                     .filter(|s| !s.ok),
             );
         }
-        if self.state.group.as_ref().is_some_and(|g| g.was.is_empty()) {
+        if self.state.group.is_some() && edited.is_none() {
+            if !view.groups.is_empty() {
+                ui.add_space(theme::SECTION_GAP);
+            }
             self.editor(ui, &view, asks);
         }
         if view.groups.is_empty() && self.state.group.is_none() {
@@ -373,6 +363,40 @@ impl ReposSection<'_> {
         if widgets::link(ui, "+ Add group", false).clicked() {
             self.state.group = Some(GroupEditor::default());
         }
+    }
+
+    fn group(&mut self, ui: &mut Ui, group: &Group) {
+        let asking = self.state.dropping.as_deref() == Some(group.name.as_str());
+        ListRow::show(
+            ui,
+            |ui| {
+                let links = ListRow::links(ui, ["Edit"], asking);
+                if links.remove {
+                    self.state.dropping = Some(group.name.clone());
+                }
+                let [edit] = links.own;
+                if edit.clicked() {
+                    self.state.group = Some(GroupEditor {
+                        was: group.name.clone(),
+                        name: group.name.clone(),
+                        logins: group.logins.clone(),
+                        typing: String::new(),
+                        repos: group.repos.clone(),
+                        default: group.default,
+                    });
+                }
+                if group.default {
+                    parts::pill(ui, "Default", Tone::Muted, false);
+                }
+            },
+            |ui| {
+                SettingRow::name_label(ui, &group.name);
+                toolparts::muted(ui, group.logins.join(", "));
+                if !group.repos.is_empty() {
+                    toolparts::muted(ui, format!("asked for {}", group.repos.join(", ")));
+                }
+            },
+        );
     }
 
     fn editor_repos(ui: &mut Ui, view: &ReposAnswer, editor: &mut GroupEditor) {

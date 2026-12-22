@@ -156,7 +156,7 @@ fn foot_cancel_sits_left_of_the_press() {
         Section::ReposRules,
         vec2(1400.0, 900.0),
     );
-    click(&mut harness, "Add repo\u{2026}");
+    click(&mut harness, "Pick from GitHub\u{2026}");
     at_the_right(&harness, "Add repo", theme::DIALOG_WIDTH, "Cancel");
 }
 
@@ -279,7 +279,7 @@ fn buttons_keep_one_row_at_min_width() {
     one_row(&harness, &["Acknowledge all"]);
 
     let harness = settings("narrow-repos.json", Section::ReposRules, small);
-    one_row(&harness, &["Add repo\u{2026}", "Undo last save"]);
+    one_row(&harness, &["Pick from GitHub\u{2026}", "Undo last save"]);
 
     let mut harness = settings("narrow-groups.json", Section::ReposRules, small);
     click(&mut harness, "Groups & presets");

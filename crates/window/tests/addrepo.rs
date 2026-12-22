@@ -51,9 +51,11 @@ fn picking_a_reference(name: &str) -> (Harness<'static, App>, Arc<Mutex<Recorder
     harness.run_steps(3);
     harness.get_by_label("Reference repos").click();
     harness.run_steps(4);
-    harness.get_by_label("Add reference…").scroll_to_me();
+    let picks = harness.get_all_by_label("Pick from GitHub…");
+    picks.last().unwrap().scroll_to_me();
     harness.run_steps(3);
-    harness.get_by_label("Add reference…").click();
+    let picks = harness.get_all_by_label("Pick from GitHub…");
+    picks.last().unwrap().click();
     harness.run_steps(6);
     harness.get_by_label("Add reference");
     (harness, seen)

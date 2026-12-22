@@ -226,9 +226,10 @@ fn typed_edit(
     None
 }
 
+const PICK: &str = "Pick from GitHub…";
+
 pub struct AddLine<'a> {
     pub key: &'a str,
-    pub button: &'a str,
     pub hint: &'a str,
     pub name: &'a str,
     pub width: f32,
@@ -249,9 +250,6 @@ pub fn add_line(
     let mut typed = drafts.get(line.key).cloned().unwrap_or_default();
     let mut added = Added::Nothing;
     ui.horizontal_wrapped(|ui| {
-        if widgets::link(ui, line.button, false).clicked() {
-            added = Added::Open;
-        }
         let res = ui.add(
             TextEdit::singleline(&mut typed)
                 .hint_text(line.hint)
@@ -262,6 +260,10 @@ pub fn add_line(
         let go = widgets::link(ui, "Add", false).clicked() || enter;
         if go && !typed.trim().is_empty() {
             added = Added::Typed(typed.trim().to_string());
+        }
+        ui.add_space(theme::KIT_SECTION_GAP);
+        if widgets::link(ui, PICK, false).clicked() {
+            added = Added::Open;
         }
     });
     if typed.is_empty() {
@@ -277,6 +279,10 @@ pub enum Answer {
     Waiting,
     Yes,
     No,
+}
+
+pub fn confirm_remove(ui: &mut Ui, question: &str) -> Answer {
+    confirm(ui, question, "Remove for good")
 }
 
 pub fn confirm(ui: &mut Ui, question: &str, yes: &str) -> Answer {

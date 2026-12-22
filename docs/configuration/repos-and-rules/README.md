@@ -44,7 +44,7 @@ Right after Repos: the repos, folders and Confluence pages the review skills rea
 repo or a shared library. Each reference is one row with its name, its last fetch ("fetched 5 min ago · main at
 abc1234") and **×**. **×** removes it and saves at once; **Undo last save** puts it back.
 
-**Add reference…** lists your GitHub repos, with a Filter. A pick saves that repo's clone folder on this Mac. A repo
+**Pick from GitHub…** lists your GitHub repos, with a Filter. A pick saves that repo's clone folder on this Mac. A repo
 that is already a reference shows "listed". A repo with no clone shows "no clone at ~/Workspace/<name>". You cannot
 pick either. The field under the list takes any folder path (such as a docs folder or a repo cloned elsewhere) or a
 Confluence page URL (`/wiki/...`), read with your Jira login; press **Add**.
@@ -63,8 +63,8 @@ Key `reference_repos`, default `[]`.
 
 Under the **Groups & presets** sub-tab of **Repos & rules** (alongside **Groups**). A team's repos with their switches, and optionally its hours, check interval, Jira team, groups and rules: a quick
 start for someone new on a team. **Team presets** lists the presets you added, each with
-**Use**, **Edit**, **Duplicate** and **Delete**, plus **New preset** and **New from your config**. PR Watch ships no
-preset. **Use** saves at once. **Undo last save** puts it back.
+**Use**, **Edit**, **Duplicate** and **Remove** at its right, and **+ Add preset** and **+ Add from your config** under
+the list. PR Watch ships no preset. **Use** saves at once. **Undo last save** puts it back.
 
 See [How team presets work](#how-team-presets-work) below.
 
@@ -190,11 +190,11 @@ interval.
 
 **Your own:** ⚙ Settings → **Team presets** lists the ones you added.
 
-- **New preset** starts an empty one. **New from your config** fills it with the repos you watch and their switches,
+- **+ Add preset** starts an empty one. **+ Add from your config** fills it with the repos you watch and their switches,
   your hours, interval and Jira team.
 - **Edit** changes one of yours: its title, host, Jira team, hours, interval, and its repos with their switches and
   evidence. It is checked like Settings; no other preset may have its title.
-- **Duplicate** makes a new one from one of yours. **Delete** removes it for good, after asking.
+- **Duplicate** makes a new one from one of yours. **Remove** takes it away for good, after asking.
 - Each change is saved at once. A preset another tab changed or deleted since you opened it is not saved over without
   asking.
 

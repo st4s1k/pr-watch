@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Repos, groups and team presets are one kind of list in Settings
+
+- **Changed** In Settings › Repos & rules, repos, groups and team presets now read the same way. The name stands at the left, its links in one column at the right, and what adds a new one under the list. A preset's Delete is now Remove, and its editor opens in its own place in the list. A repo says its name once, and "Pick from GitHub…" opens the list of your repos.
+
 ### A session can no longer make kustomize read files outside its folder
 
 - **Fixed** A session can no longer make kustomize read files outside the folder it builds. The flag that turns off kustomize's own limit, `--load-restrictor LoadRestrictionsNone`, is now refused.

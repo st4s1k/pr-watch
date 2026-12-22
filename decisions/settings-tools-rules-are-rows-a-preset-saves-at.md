@@ -22,3 +22,5 @@ rust-install, part 5; the old page's tools, with the least code that keeps every
 Then (2026-11-06, added by the dev chat). Uninstall is one press and a dialog, not two presses. The fold is gone. The
 dialog asks as every dangerous action does (see "Every dangerous action asks first"). Was "Uninstall sits in the frame
 behind a fold. Opening it is the first press, the red button the second."
+Then (2026-12-22). Team presets are a list as Groups are, with the same words. The name stands at the left. Use, Edit,
+Duplicate and Remove stand in one column at the right, and + Add preset under the list. Remove was Delete.

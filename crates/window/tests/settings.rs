@@ -1285,7 +1285,7 @@ fn add_repo_opens_over_settings_and_esc_closes_only_it() {
     h.get_by_role_and_label(egui::Role::Button, "Repos & rules")
         .click();
     h.run_steps(3);
-    h.get_by_label("Add repo…").click();
+    h.get_by_label("Pick from GitHub…").click();
     h.run_steps(4);
     assert!(h.state().state.add_repo.is_some());
     assert!(h.state().on_screen(Pane::Settings));
@@ -1295,7 +1295,7 @@ fn add_repo_opens_over_settings_and_esc_closes_only_it() {
     assert!(h.state().state.add_repo.is_none());
     assert!(h.state().on_screen(Pane::Settings));
 
-    h.get_by_label("Add repo…").click();
+    h.get_by_label("Pick from GitHub…").click();
     h.run_steps(4);
     assert!(h.state().state.add_repo.is_some());
     assert!(h.state().on_screen(Pane::Settings));

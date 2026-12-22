@@ -35,16 +35,17 @@ impl ToolScenes {
             Scene::of("Settings › Use", Pane::Settings, Worlds::prs)
                 .after(&[REPOS, Target::label("Groups & presets")])
                 .sends("POST /api/settings/repos preset.use"),
-            Scene::of("Settings › New preset", Pane::Settings, Worlds::prs)
+            Scene::of("Settings › + Add preset", Pane::Settings, Worlds::prs)
                 .after(&[REPOS, Target::label("Groups & presets")])
                 .sends("POST /api/settings/repos preset.open"),
             Scene::of("Settings › Duplicate", Pane::Settings, Worlds::prs)
                 .after(&[REPOS, Target::label("Groups & presets")])
                 .sends("POST /api/settings/repos preset.open"),
-            Scene::of("Settings › Delete", Pane::Settings, Worlds::prs)
+            Scene::of("Settings › Remove preset", Pane::Settings, Worlds::prs)
                 .after(&[REPOS, Target::label("Groups & presets")])
+                .pressing(Target::last("Remove"))
                 .sends("POST /api/settings/repos preset.delete")
-                .asks(Target::last("Delete for good")),
+                .asks(Target::last("Remove for good")),
             Scene::of("Settings › + Add rule", Pane::Settings, Worlds::prs)
                 .after(&[REPOS, Target::label("Rules")])
                 .shows("Author of the new rule"),
@@ -54,8 +55,9 @@ impl ToolScenes {
             Scene::of("Settings › Remove decisions", Pane::Settings, Worlds::prs)
                 .after(&[REPOS, Target::label("Reference repos")])
                 .sends("POST /api/settings/repos refs.drop"),
-            Scene::of("Settings › Add reference…", Pane::Settings, Worlds::prs)
+            Scene::of("Settings › Pick from GitHub…", Pane::Settings, Worlds::prs)
                 .after(&[REPOS, Target::label("Reference repos")])
+                .pressing(Target::last("Pick from GitHub…"))
                 .shows("Add reference"),
             Scene::of(
                 "Settings › Add a reference: folder or Confluence page",

@@ -29,6 +29,8 @@ use prw_store::chat::Chat;
 use prw_store::claimed::Claims;
 use prw_store::keep::Keep;
 use prw_store::store::{Db, Store};
+use prw_store::Role;
+use prw_types::clock;
 use prw_types::clocks::{Clock, Sleeping};
 use prw_types::leave::Leave;
 use prw_types::statedir::StateDir;
@@ -484,6 +486,47 @@ impl Opening {
     }
 }
 
+async fn a_run_typed_in_a_terminal(state_dir: &StateDir) {
+    let state_dir = state_dir.clone();
+    tokio::task::spawn_blocking(move || {
+        let db = Store::open_cli(&state_dir, Role::TicketWorkflow).unwrap();
+        Asks::on(&db)
+            .enqueue(Ask::Run, &json!({}), &clock::stamp(clock::now()))
+            .unwrap();
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn listing_an_ask_that_still_waits_leaves_the_page_reader_asleep() {
+    let dir = fresh_dir("prw-runtime-ask-asleep");
+    let state_dir = StateDir::new(&dir);
+    fs::write(state_dir.config(), "{}").unwrap();
+    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+    let parts: Arc<dyn BackendParts> = Arc::new(TestParts::new());
+    let runtime = AppRuntime::start_idle(state_dir.clone(), parts, lock)
+        .await
+        .unwrap();
+    a_run_typed_in_a_terminal(&state_dir).await;
+    let _ = runtime.woken();
+
+    for turn in ["first", "second"] {
+        let rt = Arc::clone(&runtime);
+        let waiting = tokio::task::spawn_blocking(move || {
+            rt.process_asks();
+            Asks::on(&rt.reader().unwrap()).list().unwrap().len()
+        })
+        .await
+        .unwrap();
+        assert_eq!(waiting, 1, "the ask was answered on the {turn} turn");
+        assert!(!runtime.woken(), "the {turn} listing woke the page reader");
+    }
+
+    runtime.shutdown("test").await;
+    let _ = fs::remove_dir_all(&dir);
+}
+
 struct Idle {
     pub(crate) runtime: Arc<AppRuntime>,
     reads: Arc<AtomicUsize>,
@@ -673,6 +716,19 @@ async fn a_quiet_write_that_changes_a_row_is_read_once() {
     assert_eq!(idle.reads(), before + 1);
 
     idle.pass(Duration::from_secs(31)).await;
+    assert_eq!(idle.reads(), before + 1);
+    idle.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_ask_that_waits_for_its_answer_is_read_once() {
+    let idle = Idle::start("ask-waits").await;
+    let before = idle.reads();
+
+    idle.runtime.drawn();
+    a_run_typed_in_a_terminal(&StateDir::new(&idle.dir)).await;
+    idle.pass(Duration::from_secs(3)).await;
+
     assert_eq!(idle.reads(), before + 1);
     idle.end().await;
 }

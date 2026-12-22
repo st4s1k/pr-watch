@@ -430,7 +430,7 @@ impl AppRuntime {
         if !has_any {
             return;
         }
-        let Ok(Ok(asks)) = self.write_blocking(AsksListed) else {
+        let Ok(Ok(asks)) = self.write_blocking_quiet(AsksListed) else {
             return;
         };
         if asks.is_empty() {

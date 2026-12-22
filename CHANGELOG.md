@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A command typed in a terminal no longer keeps PR Watch busy until it is answered
+
+- **Fixed** When you type a command in a terminal, such as check now, PR Watch reads its page once for it. Before, it read the whole page again and again until the command was answered. For check now that could take 25 seconds, also with the window out of sight.
+
 ### An open History fold and the Tickets tab no longer make PR Watch read its whole page again and again
 
 - **Changed** PR Watch now reads its whole page at once only after you press something. Its own background work no longer does that each time. Before, an open History fold made a full read every 10 seconds and the Tickets tab one every minute, even when nothing had changed. Now such work is read only when it changed something, after a short pause. This saves CPU.

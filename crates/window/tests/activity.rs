@@ -211,6 +211,7 @@ fn one_page_has_no_pager() {
     let (prw, _) = Watching::new();
     let prw = prw.activity_answers(vec![Ok(one)]);
     let harness = activity_window("activity-one-page.json", prw);
+    harness.get_by_label("api #215: review pass, changes requested");
     assert!(harness.query_by_label_contains("Page 1 of").is_none());
     assert!(harness.query_by_label("Older").is_none());
 }

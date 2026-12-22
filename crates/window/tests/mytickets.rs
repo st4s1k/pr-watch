@@ -150,6 +150,8 @@ fn the_tab_shows_how_many_rows_wait() {
 #[test]
 fn no_row_waiting_gives_no_badge() {
     let (harness, _) = tickets_window("no-badge.json", vec![]);
+    harness.get_by_label("My tickets");
+    harness.get_by_role_and_label(egui::Role::Button, "Rotate the keys of the upload client");
     assert!(harness.query_by_label_contains("waiting").is_none());
     assert!(
         harness.query_by_label("Waiting for you").is_none(),

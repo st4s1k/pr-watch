@@ -888,11 +888,9 @@ mod panel {
             panel_button_has_frame(&panel.harness, rect),
             "Quit PR Watch must have a framed box at rest"
         );
-        assert_ne!(
-            crate::common::words_ink_in(&panel.harness, "Quit PR Watch", rect),
-            Some(t.muted),
-            "Quit PR Watch ink must not be muted"
-        );
+        let ink = crate::common::words_ink_in(&panel.harness, "Quit PR Watch", rect)
+            .expect("Quit PR Watch is painted");
+        assert_ne!(ink, t.muted, "Quit PR Watch ink must not be muted");
         quit.click();
         panel.harness.run();
         assert_eq!(*panel.outside.borrow(), [Outside::Quit]);

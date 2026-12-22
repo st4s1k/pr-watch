@@ -153,9 +153,13 @@ fn a_default_pick_shows_its_short_face_when_closed_and_keeps_its_default_row_sel
         Some(Toggled::True),
         "default option stays selected in list"
     );
+    let plain_rows: Vec<_> = harness
+        .query_all_by_role_and_label(Role::Button, "Only when you ask")
+        .collect();
+    assert_eq!(plain_rows.len(), 1, "the plain option row is drawn");
     assert!(
-        harness
-            .query_all_by_role_and_label(Role::Button, "Only when you ask")
+        plain_rows
+            .iter()
             .all(|node| node.accesskit_node().toggled() != Some(Toggled::True)),
         "exact non-default row must not be selected"
     );

@@ -494,9 +494,15 @@ fn the_status_bar_says_both_queues_and_a_click_shows_the_tab() {
 
 #[test]
 fn before_the_first_answer_the_status_bar_says_nothing_of_the_queues() {
-    let (prw, _) = Watching::new();
+    let (prw, seen) = Watching::new();
     let prw = prw.queue_answers(vec![Err("prw serve is not running".into())]);
     let harness = window("queue-status-failed.json", prw);
+    assert!(reads(&seen) >= 1, "the queue was asked");
+    assert_eq!(
+        harness.state().state.queue.failed(),
+        Some("prw serve is not running")
+    );
+    harness.get_by_label("Check now");
     assert!(harness.query_by_label_contains("PR reviews: ").is_none());
     assert!(harness.query_by_label_contains("My PRs: ").is_none());
 }

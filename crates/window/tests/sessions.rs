@@ -323,6 +323,7 @@ fn a_list_of_one_page_has_no_pager() {
     let (prw, _) = Watching::new();
     let prw = prw.session_answers(vec![Ok(one_page)]);
     let harness = sessions_window("sessions-one-page.json", prw);
+    harness.get_by_label_contains("api #212 \u{b7} review");
     assert!(harness.query_by_label("Older").is_none());
     assert!(harness.query_by_label("Page 1 of 1").is_none());
 }

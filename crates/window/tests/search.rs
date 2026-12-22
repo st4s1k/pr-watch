@@ -225,9 +225,10 @@ fn search_prs_and_tickets_finds_no_action_or_setting() {
         .map(|(kind, _)| kind)
         .collect();
     assert_eq!(kinds, [FoundKind::Prs, FoundKind::Tickets]);
+    let hits = found(&findable, "keys", Scope::Work);
+    assert!(!hits.is_empty(), "a ticket about keys is found");
     assert!(
-        found(&findable, "keys", Scope::Work)
-            .iter()
+        hits.iter()
             .all(|(kind, _)| matches!(kind, FoundKind::Tickets)),
         "the Keys setting is not in this search, a ticket about keys is"
     );

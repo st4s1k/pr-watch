@@ -103,9 +103,22 @@ fn your_merged_prs_close_my_prs_and_those_of_others_close_pr_reviews() {
 
 #[test]
 fn a_list_with_nothing_merged_is_left_out() {
-    let (prw, _) = Watching::new();
+    let (prw, seen) = Watching::new();
     let prw = prw.merged_answers(vec![Ok(MergedAnswer::default())]);
     let harness = mine_window("merged-none.json", prw);
+    if cfg!(feature = "plus") {
+        harness.get_by_label("No open PRs of yours in the watched repos.");
+    } else {
+        harness.get_by_label("Cancel an order once its refund clears");
+    }
+    assert!(
+        !seen.lock().unwrap().merged_reads.is_empty(),
+        "the merged list was asked"
+    );
+    assert!(
+        harness.state().state.merged.answer().is_some(),
+        "the merged answer landed"
+    );
     assert!(harness.query_by_role(egui::Role::Heading).is_none());
 }
 

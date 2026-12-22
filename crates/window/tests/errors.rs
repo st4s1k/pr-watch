@@ -930,8 +930,6 @@ fn bug_report_url_formats_version_and_os_without_private_fields() {
                 "https://github.com/st4s1k/pr-watch/issues/new?template=bug_report.yml&version=1.2.3&os={os}"
             )
         );
-        assert!(!url.contains("user="));
-        assert!(!url.contains("repo="));
     }
 }
 

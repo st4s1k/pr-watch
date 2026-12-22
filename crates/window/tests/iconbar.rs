@@ -97,7 +97,9 @@ fn the_sidebar_keeps_the_repos_list_whatever_the_icon_bar_opens() {
 
 #[test]
 fn the_top_bar_does_not_say_sample_data_or_pr_watch() {
-    let harness = open();
+    let mut harness = open();
+    harness.run_steps(4);
+    harness.get_by_label("Check now");
     assert!(harness.query_by_label("Sample data").is_none());
     assert!(harness.query_by_label("PR Watch").is_none());
 }

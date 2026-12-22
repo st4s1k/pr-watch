@@ -80,12 +80,21 @@ fn the_row_above_the_box_names_the_draft_and_what_jira_still_needs() {
 
 #[test]
 fn a_draft_the_session_has_not_shown_yet_has_no_row() {
-    let (prw, _) = Watching::new();
+    let (prw, seen) = Watching::new();
     let quiet = draft(|body| body["ready"] = json!(false));
     let harness = drafted(
         "draft-quiet.json",
         prw.tool_read_answers("/api/newticket/draft", vec![quiet]),
     );
+    assert!(
+        seen.lock()
+            .unwrap()
+            .tool_reads
+            .iter()
+            .any(|path| path.starts_with("/api/newticket/draft")),
+        "the draft was read"
+    );
+    assert!(label_shown(&harness, "Message"), "the chat box is drawn");
     assert!(!label_shown(&harness, "Create it"));
     assert!(!label_shown(
         &harness,

@@ -100,11 +100,18 @@ fn auto_update_off_keeps_the_button_and_the_release_is_in_its_hover() {
 
 #[test]
 fn nothing_shows_while_the_release_comes_by_itself() {
-    let (prw, _) = Watching::new();
+    let (prw, seen) = Watching::new();
     let harness = open(
         "updateline-none.json",
         prw.update_answers(vec![Ok(nothing())]),
     );
+    assert!(seen.lock().unwrap().update_reads >= 1, "update was asked");
+    assert_eq!(
+        harness.state().state.update.answer.as_ref().map(|a| a.show),
+        Some(Show::None),
+        "the Show::None answer landed"
+    );
+    harness.get_by_label("Check now");
     assert!(!shown(&harness, "Update"));
     assert!(harness.query_by_label_contains("available").is_none());
 }

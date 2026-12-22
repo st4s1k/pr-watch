@@ -119,7 +119,7 @@ no line, or a file whose first heading differs from its line.
 
 ### Approve never sends a second approval to GitHub
 
-- **Fixed** Approve now uses up its offer before it asks GitHub. It puts the offer back only when GitHub says no. Before, PR Watch sometimes could not save an approval GitHub had already taken. The card then kept Approve and showed an error, and a second press sent the PR's author a second approval.
+- **Fixed** Approve now uses up its offer before it asks GitHub. It puts the offer back when GitHub says no or does not answer. Before, PR Watch sometimes could not save an approval GitHub had already taken. The card then kept Approve and showed an error, and a second press sent the PR's author a second approval.
 
 ### Rebase now stops when PR Watch cannot read what it knows about the PR
 
@@ -200,7 +200,7 @@ no line, or a file whose first heading differs from its line.
 
 ### An app that cannot open its database at start says why in the actions log
 
-- **Fixed** When PR Watch cannot open its database at start, for example one written by a newer PR Watch, the actions log now says so, with the reason. Before, the app ended and the reason went nowhere you could read.
+- **Fixed** When PR Watch cannot open its database at start, the actions log now says why. One case is a database that a newer PR Watch wrote. The app still ends then. Before, the reason went nowhere you could read.
 
 ### A ticket session is no longer stopped as "not yours" when PR Watch cannot read its saved tickets
 
@@ -243,9 +243,9 @@ no line, or a file whose first heading differs from its line.
 - **Fixed** PR Watch now keeps the working hours Settings shows when config.json has a time missing or wrong, like "9" or "25:00". Such a time means 08:00 or 19:00, as in Settings. Before, Settings said "waits until 08:00" while PR Watch checked, notified and reviewed all night.
 - **Fixed** Working hours saved by an older version under automatic review now pace the checker too.
 
-### The speed log names a GitHub call by its kind, never by a branch, a file or a tag
+### The span log names a GitHub call by its kind, never by a branch, a file or a tag
 
-- **Fixed** The speed log now names a GitHub call that deletes a branch, compares two commits, reads a file or reads a release by its kind: heads, compare, contents or tags. Before, it wrote the branch name, the two commits, the file name or the tag. So these names could stay readable in a support bundle you send, and the times of one kind of call could not be added up.
+- **Fixed** Some GitHub calls delete a branch, compare two commits, read a file or read a release. The span log now names them by their kind, which is heads, compare, contents or tags. Before, it wrote the branch name, the two commits, the file name or the tag. So these names could stay readable in a support bundle you send, and the times of one kind of call could not be added up.
 
 ### The Sessions count is right as soon as Check now answers
 
@@ -287,11 +287,11 @@ no line, or a file whose first heading differs from its line.
 
 ### A failed code search no longer starts a ticket in the wrong repo
 
-- **Fixed** When GitHub's code search fails for one repo, a new ticket is no longer started in the other repo just because that one answered. The session asks you for the repo instead, and the Activity log says which repo's search failed.
+- **Fixed** When GitHub's code search fails for one repo, a new ticket is no longer started in the other repo just because that one answered. The session asks you for the repo instead, and the actions log says which repo's search failed.
 
-### The window fills by itself when its database could not be opened at the start
+### The window fills by itself when it could not open the database at the start
 
-- **Fixed** When the database cannot be opened as the app starts, the window tries again every second and fills as soon as it opens. Before, it stayed empty until you started the app again. The log says once why it could not open, and when it opened.
+- **Fixed** When the app has opened its database but the window cannot, for example with too many files open, the window tries again every second. It fills as soon as the database opens. Before, it stayed empty until you started the app again. The log says once why it could not open, and when it opened.
 
 ### When Jira's list of statuses cannot be read, the log says so, and another site's statuses stay out of the search
 
@@ -380,14 +380,9 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** A PR read in a check that ran out of GitHub time keeps its count of commits behind main. Before, it showed as not behind for that one check: its card lost the behind block and the panel's behind flag went off, then both came back at the next check. A PR with a new push still starts at 0 until it is compared.
 
-### Two subtasks that finish together: the story's move and its QA note follow the same one
+### Two subtasks that merge at the same moment: the story's move and its QA note follow the same one
 
-- **Fixed** When two subtasks of a story finish together, the story's move and its QA note follow the same subtask.
-  The one with the higher number counts as the story's last.
-
-### A PR's session hears its word to settle threads from one piece of code
-
-- **Changed** Nothing changes for you. The word a PR's session hears after a push, after late replies and after a prompt now comes from one piece of code, with about 40 lines less.
+- **Fixed** When two subtasks of a story merge at the same moment, the story's move and its QA note follow the same one. That is the one with the higher number.
 
 ### Rebase now says why it pushed nothing
 
@@ -451,7 +446,7 @@ no line, or a file whose first heading differs from its line.
 
 ### A push to main no longer reads every open PR twice
 
-- **Changed** A push to main no longer makes the next two checks read every open PR of that repo in full. The cards take GitHub's merge answer from the light probe instead.
+- **Changed** A push to main now makes one check read the open PRs of that repo in full, not two. The first check after the push takes GitHub's merge answer from the light probe. The next one reads in full each PR whose merge answer GitHub did not know yet.
   The first check after this update reads each open PR in full once.
 
 ### A page read asks the database once for what each card needs
@@ -562,9 +557,9 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** On Windows, a setting that starts with `~` or `~\` now opens the folder under your home everywhere the app reads it: the tickets folder of a review, a repo's folder, the terminal's folders and `prw libfile`.
 
-### A story with words to add reads its Jira comments once a check
+### A story with no status comment of yours is read once a check, not twice
 
-- **Changed** When words wait for a story's status comment, a check now reads the story's Jira comments once instead of twice.
+- **Changed** When words wait for a story that has no status comment of yours, a check reads the story's Jira comments once instead of twice. It reads them again only when something about the story changes.
 - **Changed** Words that wait for a status comment PR Watch has just posted now go into it in the same check, not the next one.
 
 ### With the window in view, a burst of changes is read twice, not at every change
@@ -608,7 +603,7 @@ no line, or a file whose first heading differs from its line.
 
 ### A release made by hand shows its notes in the Update dialog
 
-- **Fixed** The Update dialog now shows the notes of a release you made by hand. Before, it showed none for that release.
+- **Fixed** The Update dialog now shows the notes of a release that was made by hand. Before, it showed none for that release.
   The release body is the whole changelog file, which starts with its own version head. The dialog added a second head and read the empty first section.
 
 ### After an update the new app starts once the old one has quit
@@ -624,7 +619,8 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** The load panel now shows the current load with one decimal place (`Load 16.3 on 8 cores. Runners wait above 16.`) instead of rounding it to a whole number.
 
-### Normalized slow job log paths on Windows
+### The slow database job log writes paths the same way on every system
+
 - **Fixed** Slow database job log entries now use forward slashes on every system so Windows paths match macOS and Linux.
 
 ### A repo with a new name keeps its PRs' waiting replies and sessions

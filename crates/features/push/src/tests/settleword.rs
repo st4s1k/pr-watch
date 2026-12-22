@@ -97,8 +97,13 @@ fn word(world: &mut World, heard: &Heard) {
 }
 
 fn word_at(world: &mut World, heard: &Heard, head: &str) {
+    word_fixing(world, heard, head, &[]);
+}
+
+fn word_fixing(world: &mut World, heard: &Heard, head: &str, ids: &[&str]) {
+    let ids: Vec<String> = ids.iter().map(|id| (*id).into()).collect();
     let mut ctx = world.ctx(crate::pushworld::NOW);
-    SettleWord { hears: heard }.after_push_in(&DirectCtx::on(&mut ctx), KEY, head, &[]);
+    SettleWord { hears: heard }.after_push_in(&DirectCtx::on(&mut ctx), KEY, head, &ids);
 }
 
 #[test]
@@ -319,6 +324,82 @@ fn a_late_word_at_a_prompt_is_held_and_told_once() {
     resend(&mut world, &heard);
     assert_eq!(heard.told.borrow().len(), 1);
     assert!(heard.reopened.borrow().is_empty());
+}
+
+fn at_a_prompt_after_a_push(name: &str, ids: &[&str]) -> (World, Heard) {
+    let mut world = pushed(name, &[]);
+    let heard = Heard::default();
+    heard.holds.set(true);
+    word_fixing(&mut world, &heard, "aaaa1111", ids);
+    (world, heard)
+}
+
+fn told_once(world: &mut World, heard: &Heard, start: &str) {
+    resend(world, heard);
+    let told = heard.told.borrow();
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(told[0].starts_with(start), "{told:?}");
+    assert_eq!(world.note(HELD, KEY), None);
+}
+
+#[test]
+fn a_push_word_held_at_a_prompt_outlives_a_late_reply_at_the_same_prompt() {
+    let (mut world, heard) = at_a_prompt_after_a_push("settle-push-late", &["F1", "F2"]);
+    late(&mut world, &heard);
+    assert_eq!(world.note(HELD, KEY).as_deref(), Some("aaaa1111\nF1,F2"));
+
+    heard.holds.set(false);
+    resend(&mut world, &heard);
+    told_once(
+        &mut world,
+        &heard,
+        "PR Watch pushed aaaa111, which fixes F1, F2, and posted your replies.",
+    );
+}
+
+#[test]
+fn a_late_reply_after_the_prompt_says_the_held_push_word_once() {
+    let (mut world, heard) = at_a_prompt_after_a_push("settle-push-late-free", &["F1", "F2"]);
+    heard.holds.set(false);
+    late(&mut world, &heard);
+    told_once(
+        &mut world,
+        &heard,
+        "PR Watch pushed aaaa111, which fixes F1, F2, and posted your replies.",
+    );
+}
+
+#[test]
+fn a_second_push_names_the_findings_of_the_held_first_one() {
+    for (name, second_is_held) in [
+        ("settle-two-pushes", false),
+        ("settle-two-pushes-held", true),
+    ] {
+        let (mut world, heard) = at_a_prompt_after_a_push(name, &["F1"]);
+        heard.holds.set(second_is_held);
+        word_fixing(&mut world, &heard, "bbbb2222", &["F2"]);
+        assert_eq!(heard.told.borrow().is_empty(), second_is_held);
+
+        heard.holds.set(false);
+        resend(&mut world, &heard);
+        told_once(
+            &mut world,
+            &heard,
+            "PR Watch pushed bbbb222, which fixes F1, F2, and posted your replies.",
+        );
+    }
+}
+
+#[test]
+fn a_finding_in_both_pushes_is_named_once() {
+    let (mut world, heard) = at_a_prompt_after_a_push("settle-same-finding", &["F1", "F2"]);
+    heard.holds.set(false);
+    word_fixing(&mut world, &heard, "bbbb2222", &["F2", "F3"]);
+    told_once(
+        &mut world,
+        &heard,
+        "PR Watch pushed bbbb222, which fixes F1, F2, F3, and posted your replies.",
+    );
 }
 
 #[test]

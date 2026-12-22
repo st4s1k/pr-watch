@@ -50,10 +50,48 @@ impl Hears for SessionsHear<'_> {
     }
 }
 
-#[derive(Clone, Copy)]
-enum Word<'w> {
-    Push { head: &'w str, ids: &'w [String] },
+enum Word {
+    Push { head: String, ids: Vec<String> },
     Late,
+}
+
+impl Word {
+    fn of_note(note: &str) -> Self {
+        let (head, ids) = note.split_once('\n').unwrap_or((note, ""));
+        if head.is_empty() {
+            return Self::Late;
+        }
+        Self::Push {
+            head: head.into(),
+            ids: ids
+                .split(',')
+                .filter(|id| !id.is_empty())
+                .map(String::from)
+                .collect(),
+        }
+    }
+
+    fn note(&self) -> String {
+        match self {
+            Self::Push { head, ids } => format!("{head}\n{}", ids.join(",")),
+            Self::Late => "\n".into(),
+        }
+    }
+
+    fn after(self, held: Self) -> Self {
+        match (held, self) {
+            (Self::Late, new) => new,
+            (held, Self::Late) => held,
+            (Self::Push { ids: mut all, .. }, Self::Push { head, ids }) => {
+                for id in ids {
+                    if !all.contains(&id) {
+                        all.push(id);
+                    }
+                }
+                Self::Push { head, ids: all }
+            }
+        }
+    }
 }
 
 enum DeliveryTarget {
@@ -81,7 +119,11 @@ impl SettleWord<'_> {
         let Ok(named) = key.parse::<PrKey>() else {
             return;
         };
-        if let Err(why) = self.say_in(lane, &named, Word::Push { head, ids }) {
+        let push = Word::Push {
+            head: head.into(),
+            ids: ids.to_vec(),
+        };
+        if let Err(why) = self.say_after_held(lane, &named, push) {
             log::action(&format!("{key}: no session was told of the push: {why}"));
         }
     }
@@ -90,34 +132,19 @@ impl SettleWord<'_> {
         let Ok(named) = key.parse::<PrKey>() else {
             return;
         };
-        if let Err(why) = self.say_in(lane, &named, Word::Late) {
+        if let Err(why) = self.say_after_held(lane, &named, Word::Late) {
             log::action(&format!("{key}: no session was told of the replies: {why}"));
         }
     }
 
     pub fn resend_in(&self, lane: &impl CtxLane, key: &str) {
-        let Some(held) = lane
-            .read(|ctx| keep::Keep::on(ctx.conn).note_get(HELD, key).ok().flatten())
-            .ok()
-            .flatten()
-        else {
+        let Some(word) = Self::held_in(lane, key) else {
             return;
         };
         let Ok(named) = key.parse::<PrKey>() else {
             return;
         };
-        let (head, ids) = held.split_once('\n').unwrap_or((&held, ""));
-        let ids: Vec<String> = ids
-            .split(',')
-            .filter(|id| !id.is_empty())
-            .map(String::from)
-            .collect();
-        let word = if head.is_empty() {
-            Word::Late
-        } else {
-            Word::Push { head, ids: &ids }
-        };
-        let nobody = match self.say_in(lane, &named, word) {
+        let nobody = match self.say_in(lane, &named, &word) {
             Ok(went) => went == Went::Nobody,
             Err(why) => {
                 log::action(&format!("{key}: the held word to its session broke: {why}"));
@@ -132,11 +159,23 @@ impl SettleWord<'_> {
         }
     }
 
-    fn say_in(&self, lane: &impl CtxLane, named: &PrKey, word: Word) -> Result<Went, Error> {
-        let (push, held) = match word {
-            Word::Push { head, ids } => (true, format!("{head}\n{}", ids.join(","))),
-            Word::Late => (false, "\n".into()),
+    fn held_in(lane: &impl CtxLane, key: &str) -> Option<Word> {
+        lane.read(|ctx| keep::Keep::on(ctx.conn).note_get(HELD, key).ok().flatten())
+            .ok()
+            .flatten()
+            .map(|note| Word::of_note(&note))
+    }
+
+    fn say_after_held(&self, lane: &impl CtxLane, named: &PrKey, new: Word) -> Result<Went, Error> {
+        let word = match Self::held_in(lane, &named.to_string()) {
+            Some(held) => new.after(held),
+            None => new,
         };
+        self.say_in(lane, named, &word)
+    }
+
+    fn say_in(&self, lane: &impl CtxLane, named: &PrKey, word: &Word) -> Result<Went, Error> {
+        let (push, held) = (matches!(word, Word::Push { .. }), word.note());
         let (key_s, held_s) = (named.to_string(), held.clone());
         let prepared = lane
             .write(move |ctx| {

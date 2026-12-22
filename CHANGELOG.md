@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session that was at a question still hears which findings a push fixed
+
+- **Fixed** When PR Watch pushes while your session waits at a question or an approval, it tells the session after that. A late reply or a second push in between used to replace that message. The session then never heard of the first push, or which findings it fixed. Now it gets one message, with the newest push and the findings of every push it had not heard of.
+
 ### While GitHub has trouble, the banner keeps the time it began
 
 - **Fixed** While GitHub has trouble, its error text often changes from check to check. The banner's "since" now stays at the first failure, and an outage of half an hour is reported in **Errors**. Before, each new text started the time again, so a long outage could go unreported and the "Can't reach" banner could stay hidden. When GitHub cannot finish a query, the banner is now the amber "GitHub down", not a red "Last check failed".

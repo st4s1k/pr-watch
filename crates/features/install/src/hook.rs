@@ -88,11 +88,20 @@ impl<'a> Hook<'a> {
             .collect()
     }
 
+    fn has_empty_entry(settings: &Value) -> bool {
+        EVENTS
+            .iter()
+            .any(|event| settings["hooks"].get(event).is_some_and(Value::is_null))
+    }
+
     fn drop_ours(settings: &mut Value) {
         for event in EVENTS {
             let Some(hooks) = settings.get_mut("hooks").and_then(Value::as_object_mut) else {
                 return;
             };
+            if hooks.get(event).is_some_and(Value::is_null) {
+                hooks.remove(event);
+            }
             let Some(groups) = hooks.get_mut(event).and_then(Value::as_array_mut) else {
                 continue;
             };
@@ -134,9 +143,11 @@ impl<'a> Hook<'a> {
         let mut settings = claude::read_settings(&path)?;
         let shaped = settings["hooks"].is_null()
             || settings["hooks"].as_object().is_some_and(|hooks| {
-                EVENTS
-                    .iter()
-                    .all(|event| hooks.get(*event).is_none_or(Value::is_array))
+                EVENTS.iter().all(|event| {
+                    hooks
+                        .get(*event)
+                        .is_none_or(|entry| entry.is_null() || entry.is_array())
+                })
             });
         if !shaped {
             return Err(HookError::Misshaped(path));
@@ -152,7 +163,7 @@ impl<'a> Hook<'a> {
             .map(|event| Hook::found(&settings, event))
             .collect();
         if remove {
-            if mine.iter().all(Vec::is_empty) {
+            if mine.iter().all(Vec::is_empty) && !Hook::has_empty_entry(&settings) {
                 return Ok(done("absent", None));
             }
             if dry {

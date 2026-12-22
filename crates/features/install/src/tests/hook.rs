@@ -1,5 +1,15 @@
 use super::*;
 
+fn home(name: &str) -> (StateDir, PathBuf) {
+    let folder = prw_types::fresh_dir(name);
+    std::env::set_var("HOME", &folder);
+    std::fs::create_dir(folder.join(".claude")).unwrap();
+    (
+        StateDir::new(folder.join(StateDir::FOLDER)),
+        folder.join(".claude/settings.json"),
+    )
+}
+
 #[test]
 fn the_hook_runs_ticket_workflow_whichever_program_writes_it() {
     let state_dir = StateDir::new(std::env::temp_dir().join("prw-hook-program"));
@@ -15,11 +25,7 @@ fn the_hook_runs_ticket_workflow_whichever_program_writes_it() {
 
 #[test]
 fn a_hook_of_ours_in_one_event_only_goes_and_leaves_no_empty_field() {
-    let folder = prw_types::fresh_dir("prw-hook-one-event");
-    std::env::set_var("HOME", &folder);
-    std::fs::create_dir(folder.join(".claude")).unwrap();
-    let state_dir = StateDir::new(folder.join(StateDir::FOLDER));
-    let file = folder.join(".claude/settings.json");
+    let (state_dir, file) = home("prw-hook-one-event");
     let ours = json!({"hooks": [{"type": "command", "command": "\"/x/prw\" session-start --watched-only"}]});
     let yours = json!({"hooks": [{"type": "command", "command": "mine"}]});
     let bare = json!({"matcher": "startup"});
@@ -47,6 +53,86 @@ fn a_hook_of_ours_in_one_event_only_goes_and_leaves_no_empty_field() {
 
             assert_eq!(done.status, "removed", "{before}");
             assert_eq!(claude::read_settings(&file).unwrap(), after, "{before}");
+        }
+    }
+}
+
+#[test]
+fn an_empty_entry_of_an_older_release_does_not_keep_the_hook_out() {
+    let (state_dir, file) = home("prw-hook-null-add");
+    for event in EVENTS {
+        let before = json!({"model": "x", "hooks": {event: null}});
+        std::fs::write(&file, before.to_string()).unwrap();
+
+        let done = Hook::new(&state_dir).change(false, false).unwrap();
+
+        assert_eq!(done.status, "added", "{before}");
+        let after = claude::read_settings(&file).unwrap();
+        assert_eq!(after["model"], "x", "{before}");
+        for each in EVENTS {
+            assert_eq!(Hook::found(&after, each).len(), 1, "{each} in {after}");
+        }
+    }
+}
+
+#[test]
+fn an_empty_entry_of_an_older_release_is_taken_out_once() {
+    let (state_dir, file) = home("prw-hook-null-remove");
+    let hook = Hook::new(&state_dir);
+    for event in EVENTS {
+        let before = json!({"model": "x", "hooks": {event: null}}).to_string();
+        std::fs::write(&file, &before).unwrap();
+
+        assert_eq!(hook.change(true, true).unwrap().status, "would remove");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+
+        let done = hook.change(true, false).unwrap();
+        assert_eq!(done.status, "removed", "{before}");
+        assert!(done.backup.is_some(), "{before}");
+        let cleaned = std::fs::read_to_string(&file).unwrap();
+        assert_eq!(
+            claude::read_settings(&file).unwrap(),
+            json!({"model": "x"}),
+            "{before}"
+        );
+
+        assert_eq!(hook.change(true, false).unwrap().status, "absent");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), cleaned);
+    }
+}
+
+#[test]
+fn an_empty_entry_of_an_older_release_goes_and_other_events_stay() {
+    let (state_dir, file) = home("prw-hook-null-others");
+    let yours = json!({"hooks": [{"type": "command", "command": "mine"}]});
+    for event in EVENTS {
+        let before = json!({"hooks": {event: null, "Stop": [yours], "PreToolUse": null}});
+        std::fs::write(&file, before.to_string()).unwrap();
+
+        Hook::new(&state_dir).change(true, false).unwrap();
+
+        assert_eq!(
+            claude::read_settings(&file).unwrap(),
+            json!({"hooks": {"Stop": [yours], "PreToolUse": null}}),
+            "{before}"
+        );
+    }
+}
+
+#[test]
+fn an_entry_that_is_neither_a_list_nor_empty_is_refused_and_stays() {
+    let (state_dir, file) = home("prw-hook-misshaped");
+    for event in EVENTS {
+        for entry in [json!("text"), json!(1), json!({})] {
+            let before = json!({"hooks": {event: entry}}).to_string();
+            std::fs::write(&file, &before).unwrap();
+
+            for remove in [false, true] {
+                let refused = Hook::new(&state_dir).change(remove, false);
+
+                assert!(matches!(refused, Err(HookError::Misshaped(_))), "{before}");
+                assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+            }
         }
     }
 }

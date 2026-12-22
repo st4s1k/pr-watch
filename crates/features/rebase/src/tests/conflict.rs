@@ -769,7 +769,7 @@ fn a_conflict_on_a_base_that_is_gone_says_what_to_do_and_is_rebased_once_the_pr_
     mocks.checked_out("0000111");
     mocks.pushes_the_solved_conflict_once();
     let sentence =
-        "its base ORD-4-the-parent is gone from GitHub, and no merged PR of yours had it: \
+        "its base ORD-4-the-parent is gone from GitHub, and no merged PR of yours into main had it: \
         set another base on the PR's page";
 
     let said = started(&mut world, &mocks).unwrap();

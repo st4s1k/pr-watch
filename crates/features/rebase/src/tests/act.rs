@@ -307,7 +307,7 @@ fn a_pr_whose_base_is_gone_says_so_on_its_card_and_is_asked_about_again_at_each_
         let last = Last::read(&world.ctx(NOW), KEY).unwrap().unwrap();
         assert_eq!(
             last.text,
-            "not rebased: its base ORD-4-the-parent is gone from GitHub, and no merged PR of yours had it: \
+            "not rebased: its base ORD-4-the-parent is gone from GitHub, and no merged PR of yours into main had it: \
              set another base on the PR's page",
             "{name}"
         );

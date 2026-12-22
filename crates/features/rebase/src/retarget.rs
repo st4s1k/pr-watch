@@ -83,7 +83,13 @@ impl Under {
             lane.read(|ctx| PullRequest::assert_version(ctx, &picture.key, expected))??;
         }
         let Some((number, last_head)) = found else {
-            return Ok(BaseNow::Gone(Skip::base_gone(&picture.base)));
+            if repo.me.is_none() {
+                return Err(refused(format!(
+                    "{}: no answer about {}: GitHub did not say who you are",
+                    picture.key, picture.base
+                )));
+            }
+            return Ok(BaseNow::Gone(Skip::base_gone(&picture.base, &default)));
         };
         let pr_key: PrKey = picture.key.parse()?;
         let own = pr_key.number();

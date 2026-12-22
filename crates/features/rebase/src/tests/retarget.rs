@@ -124,10 +124,36 @@ fn a_gone_base_with_no_merged_pr_of_yours_is_never_changed_and_asks_for_another(
     };
     assert_eq!(
         skip.text,
-        "its base ORD-4-the-parent is gone from GitHub, and no merged PR of yours had it: \
+        "its base ORD-4-the-parent is gone from GitHub, and no merged PR of yours into main had it: \
          set another base on the PR's page"
     );
     assert_eq!(world.pictured(KEY).base, PARENT);
+}
+
+#[test]
+fn a_gone_base_is_not_called_nobodys_while_github_did_not_say_who_you_are() {
+    let mut world = stacked("no-login", Pr::BehindMain);
+    let mut mocks = under_a_merged_pr(None);
+    mocks.git.expect_remote_head().returning(|_, _| Ok(None));
+    let found = looked(&mut world, &mocks, |ctx, rebase| {
+        let mut nobody = rebase.repo.clone();
+        nobody.me = None;
+        let rebase = Rebase {
+            rebases: rebase.rebases,
+            repo: &nobody,
+            pr: rebase.pr,
+            folder: rebase.folder,
+            picture: rebase.picture,
+        };
+        Under::stranded(ctx, &rebase)
+    });
+    let Err(why) = found else {
+        panic!("an answer without knowing who you are");
+    };
+    assert_eq!(
+        why.line,
+        "orders#167: no answer about ORD-4-the-parent: GitHub did not say who you are"
+    );
 }
 
 #[test]

@@ -30,11 +30,11 @@ impl Skip {
         }
     }
 
-    pub(crate) fn base_gone(base: &str) -> Skip {
+    pub(crate) fn base_gone(base: &str, default: &str) -> Skip {
         Skip::new(
             BASE_GONE,
             format!(
-                "its base {base} is gone from GitHub, and no merged PR of yours had it: set another base on the PR's page"
+                "its base {base} is gone from GitHub, and no merged PR of yours into {default} had it: set another base on the PR's page"
             ),
         )
     }

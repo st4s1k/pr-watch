@@ -44,6 +44,14 @@ impl Pause {
     pub fn value(&self) -> Value {
         json!({"at": self.at, "why": self.why})
     }
+
+    pub fn since_and_why(&self) -> String {
+        let since = self.at.get(..16).unwrap_or(&self.at).replace('T', " ");
+        match self.why.trim() {
+            "" => format!("paused since {since}"),
+            why => format!("paused since {since}, {why}"),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

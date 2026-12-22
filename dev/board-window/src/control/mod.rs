@@ -132,17 +132,13 @@ impl World<'_> {
 
     fn words_of(name: &str) -> (&'static str, usize, usize) {
         match name {
-            "pause" => (
-                "[all|queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|docsfull|doctor|errors|optimizer] [reason]",
-                0,
-                2,
-            ),
-            "resume" => (
-                "[queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|docsfull|doctor|errors|optimizer]",
-                0,
+            "pause" => (pause::PAUSE_ARGS, 0, 2),
+            "resume" => (pause::RESUME_ARGS, 0, 1),
+            "pause-at" => (
+                "<queue|bugs|testfix|tools|refactor> [<title> [reason]]",
                 1,
+                3,
             ),
-            "pause-at" => ("<queue|bugs|testfix|tools|refactor> [<title> [reason]]", 1, 3),
             "start" => ("[sha]", 0, 1),
             "stop" | "stop-bugs" | "stop-testfix" | "stop-tools" | "stop-refactor" => {
                 ("[reason]", 0, 1)

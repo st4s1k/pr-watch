@@ -191,15 +191,54 @@ fn to_cut() -> Made {
     w
 }
 
+fn release_paused(why: &str, w: Made) -> Made {
+    let mut w = paused("release", w);
+    w.holds.paused.get_mut("release").unwrap().why = why.into();
+    w
+}
+
 #[test]
-fn a_paused_release_cut_waits_for_resume() {
-    let mut w = paused("release", to_cut());
+fn a_paused_release_cut_says_since_when_and_why_once_and_starts_at_resume() {
+    let mut w = release_paused("a fault in the cut is being mended", to_cut());
     watchkit::cut_left(&mut w);
-    assert!(w.started.is_empty() && w.said.is_empty());
+    watchkit::cut_left(&mut w);
+    assert_eq!(w.started, Vec::<String>::new());
+    assert_eq!(
+        w.said,
+        ["watchdog: release waits: paused since 2026-11-12 10:00, a fault in the cut is being mended"]
+    );
     w.holds.paused.clear();
     watchkit::cut_left(&mut w);
     assert_eq!(w.started.len(), 1, "after Resume the cut starts");
     assert!(w.started[0].starts_with(CUT), "{:?}", w.started);
+    assert_eq!(w.file(".watchdog-cut-wait"), "", "the line is forgotten");
+}
+
+#[test]
+fn a_release_pause_with_no_reason_says_only_since_when() {
+    let mut w = release_paused("", to_cut());
+    watchkit::cut_left(&mut w);
+    assert_eq!(
+        w.said,
+        ["watchdog: release waits: paused since 2026-11-12 10:00"]
+    );
+}
+
+#[test]
+fn a_release_paused_within_the_hour_of_the_last_cut_says_so_at_once() {
+    let mut w = release_paused("", to_cut());
+    w.tag_at = NOW - 60;
+    w.set(".watchdog-cut", &format!("{}\n", NOW - 300));
+    watchkit::cut_left(&mut w);
+    assert_eq!(w.said.len(), 1, "{:?}", w.said);
+}
+
+#[test]
+fn a_release_pause_with_nothing_to_release_says_nothing() {
+    let mut w = release_paused("a fault in the cut is being mended", to_cut());
+    w.unreleased = false;
+    watchkit::cut_left(&mut w);
+    assert!(w.started.is_empty() && w.said.is_empty(), "{:?}", w.said);
 }
 
 #[test]

@@ -6,6 +6,7 @@ use super::trouble::CUT;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::docsweep::sweep::DOCS_SWEEP;
 pub use crate::cmds::groomcheck::SWEEP;
+use crate::control::holds::Pause;
 use crate::loops::digs::DIG;
 use crate::program::Program;
 use crate::reader::holds::pause_id;
@@ -79,17 +80,21 @@ impl Daily {
         releases: &dyn Releases,
     ) {
         let now = clock.seconds();
-        if sessions.has(CUT)
-            || Daily::paused(state, "release")
-            || Daily::tried(state, CUT_TRIED) + GAP > now
-        {
+        if sessions.has(CUT) {
             return;
         }
         if !releases.unreleased() {
             Self::clear_wait(state);
             return;
         }
-        if releases.tag_at() + GAP > now {
+        if let Some(pause) = Daily::pause_of(state, "release") {
+            Self::say_wait_once(
+                state,
+                &format!("watchdog: release waits: {}", pause.since_and_why()),
+            );
+            return;
+        }
+        if Daily::tried(state, CUT_TRIED) + GAP > now || releases.tag_at() + GAP > now {
             return;
         }
         let feature = state.read(KIND).trim() == "minor";
@@ -222,7 +227,11 @@ impl Daily {
     }
 
     pub(super) fn paused(state: &dyn WatchState, job_key: &str) -> bool {
-        state.holds().paused.contains_key(pause_id(job_key))
+        Self::pause_of(state, job_key).is_some()
+    }
+
+    fn pause_of(state: &dyn WatchState, job_key: &str) -> Option<Pause> {
+        state.holds().paused.remove(pause_id(job_key))
     }
 
     pub fn dig_look(state: &dyn WatchState, sessions: &dyn Sessions, releases: &dyn Releases) {

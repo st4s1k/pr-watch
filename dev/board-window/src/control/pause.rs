@@ -14,6 +14,8 @@ use std::path::PathBuf;
 
 pub(crate) const RUNNER_PAUSES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"];
 const PAUSE_LANES: [&str; 6] = ["queue", "bugs", "testfix", "tools", "refactor", "tests"];
+pub(crate) const PAUSE_ARGS: &str = "[all|queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|docsfull|doctor|errors|finder|optimizer|release] [reason]";
+pub(crate) const RESUME_ARGS: &str = "[queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|docsfull|doctor|errors|finder|optimizer|release]";
 pub(crate) const REACHED: &str = "reached your Pause here";
 
 pub(crate) struct Pauses<'a> {

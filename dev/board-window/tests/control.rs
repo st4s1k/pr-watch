@@ -897,7 +897,7 @@ fn resume_does_not_write_tools_standing_externally() {
 fn a_wrong_word_count_says_the_usage_and_exits_2() {
     let lab = Lab::new("usage", &[]);
     let Told { code, err, .. } = lab.run(&["pause", "bugs", "usage", "extra"]);
-    assert_eq!((code, err.as_str()), (2, "usage: prw-dev run pause [all|queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|docsfull|doctor|errors|optimizer] [reason]\n"));
+    assert_eq!((code, err.as_str()), (2, "usage: prw-dev run pause [all|queue|bugs|testfix|tools|refactor|tests|groom|dig|docsweep|docsfull|doctor|errors|finder|optimizer|release] [reason]\n"));
     assert_eq!(lab.run(&["pause-at"]).code, 2);
     assert_eq!(lab.run(&["status", "x"]).code, 2);
     assert_eq!(lab.run(&["pause", "nope"]).code, 2);

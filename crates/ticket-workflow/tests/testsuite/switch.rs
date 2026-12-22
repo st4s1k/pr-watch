@@ -368,6 +368,7 @@ fn prw_serve_makes_the_switch_at_its_first_start_and_not_again() {
 }
 
 mod switch_app {
+    use std::collections::BTreeSet;
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::process::Command;
@@ -447,35 +448,41 @@ mod switch_app {
         );
     }
 
+    fn files_checked_after_the_build(script: &str) -> BTreeSet<String> {
+        let (_, list) = script
+            .split_once("for f in ")
+            .expect("the loop over the files");
+        let (list, _) = list.split_once("; do").expect("the end of its list");
+        list.split('"')
+            .skip(1)
+            .step_by(2)
+            .map(String::from)
+            .collect()
+    }
+
     #[test]
     fn the_release_uploads_each_tool_the_build_makes() {
-        let build = read("bin/build-app.sh");
-        let workflow = read(".github/workflows/release-dmg.yml");
         assert!(
-            build.contains("for tool in pr-watch ticket-workflow; do"),
+            read("bin/build-app.sh").contains("for tool in pr-watch ticket-workflow; do"),
             "the build no longer makes one file per tool"
         );
+        let release = read("bin/release.sh");
+        let (_, build) = release.split_once("\nbuild() {").expect("build()");
+        let mut wanted = files_checked_after_the_build(build);
+        assert_eq!(wanted.len(), 16, "{wanted:?}");
         for tool in ["pr-watch", "ticket-workflow"] {
-            for file in [
-                format!("\"dist/{tool}-$TAG\""),
-                format!("\"dist/{tool}-$TAG.sha256\""),
-            ] {
-                assert!(
-                    workflow.contains(&file),
-                    "the release does not upload {file}"
-                );
-            }
+            assert!(wanted.contains(&format!("{tool}-$VERSION")), "{wanted:?}");
+            wanted.insert(format!("{tool}-$VERSION.dSYM.zip"));
         }
-        assert!(
-            !workflow.contains("prw-$TAG"),
-            "the release uploads a prw file the build no longer makes"
-        );
+        let workflow = read(".github/workflows/release-build.yml");
+        let (_, pack) = workflow.split_once("\n  pack:\n").expect("the pack job");
+        assert_eq!(files_checked_after_the_build(pack), wanted);
     }
 
     #[test]
     fn the_cargo_call_remaps_the_folders_of_the_computer() {
         let build = read("bin/build-app.sh");
-        let start = build.find("build_prw() {").expect("the build function");
+        let start = build.find("compile_prw() {").expect("the build function");
         let body = &build[start..start + build[start..].find("\n}\n").expect("its end")];
         for (folder, shown) in [
             ("$REPO_DIR", "/pr-watch"),

@@ -782,12 +782,12 @@ mod release_cut {
         out
     }
 
-    fn program(path: &Path, body: &str) {
+    pub(super) fn program(path: &Path, body: &str) {
         fs::write(path, format!("#!/bin/bash\n{body}")).unwrap();
         fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
     }
 
-    fn printed(out: &Output) -> String {
+    pub(super) fn printed(out: &Output) -> String {
         String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr)
     }
 
@@ -1441,6 +1441,62 @@ mod release_cut {
             reviews_logged.contains("--no-default-features"),
             "reviews-only build did not pass --no-default-features:\n{reviews_logged}\nstderr:\n{reviews_err}"
         );
+    }
+}
+
+mod build_app_compile {
+    #![cfg(unix)]
+    use super::release_cut::{printed, program};
+    use crate::common::PRW;
+
+    use std::fs;
+    use std::path::Path;
+    use std::process::Command;
+
+    use testkit::Sandbox;
+
+    #[test]
+    fn it_calls_cargo_as_a_full_build_does_and_makes_no_app() {
+        let s = Sandbox::new(PRW);
+        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bin/build-app.sh");
+        let cargo_log = s.root().join("cargo.log");
+        let fake_cargo = s.root().join("fake-cargo");
+        program(
+            &fake_cargo,
+            &format!(
+                "echo \"$* RUSTFLAGS=$RUSTFLAGS CFLAGS=$CFLAGS into=$CARGO_TARGET_DIR\" >> '{}'\n",
+                cargo_log.display()
+            ),
+        );
+        let out_dir = s.root().join("out");
+        let build = |words: &[&str]| {
+            fs::write(&cargo_log, "").unwrap();
+            let out = Command::new("/bin/bash")
+                .arg(&script)
+                .args(words)
+                .args(["--version", "v1.1.0", "--out"])
+                .arg(&out_dir)
+                .env("CARGO", &fake_cargo)
+                .env("CARGO_TARGET_DIR", s.root().join("target"))
+                .output()
+                .unwrap();
+            (out, fs::read_to_string(&cargo_log).unwrap())
+        };
+        for edition in [&[][..], &["--plus"], &["--dev"]] {
+            let (_, full) = build(edition);
+            let (out, compiled) = build(&[edition, &["--compile"]].concat());
+            assert!(out.status.success(), "{edition:?}: {}", printed(&out));
+            assert_eq!(compiled, full, "{edition:?}");
+            let calls: Vec<&str> = compiled.lines().collect();
+            assert_eq!(calls.len(), 2, "{edition:?}: {compiled}");
+            assert!(calls[0].contains("--target aarch64-apple-darwin"));
+            assert!(calls[1].contains("--target x86_64-apple-darwin"));
+            assert!(!out_dir.exists(), "{edition:?} made an out folder");
+        }
+        let (out, one) = build(&["--compile", "--arch", "x86_64"]);
+        assert!(out.status.success(), "{}", printed(&out));
+        assert_eq!(one.lines().count(), 1, "{one}");
+        assert!(one.contains("--target x86_64-apple-darwin"), "{one}");
     }
 }
 

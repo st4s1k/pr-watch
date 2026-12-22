@@ -21,6 +21,9 @@
 #       the release they were built from; the app's updater runs this again when the checkout has another one.
 #   bin/build-app.sh --list
 #       the files a release app carries from this copy, one a line, and nothing is built.
+#   bin/build-app.sh --compile [--plus | --reviews-only | --dev] [--version vX.Y.Z] [--arch "arm64 x86_64"]
+#       only the cargo builds of that app, into <target>/<triple>/release; no app is made, and no Mac tool is needed. To make
+#       the app out of them: the same words without --compile, CARGO=/usr/bin/true and CARGO_TARGET_DIR=<target>.
 # Signing: PR_WATCH_SIGN_IDENTITY (a "Developer ID Application: ..." identity in the keychain) signs the app with the
 # hardened runtime, and the DMG; without it the app is signed ad hoc (macOS then asks once: Open Anyway).
 # Notarizing, only when signed: PR_WATCH_NOTARY_PROFILE (a `notarytool store-credentials` profile), or
@@ -35,7 +38,7 @@ PREFIX="PR-Watch"
 DEV=0
 PLUS=0
 REVIEWS_ONLY=0
-VERSION=""; OUT="$REPO_DIR/dist"; ARCHS="arm64 x86_64"; DMG=1; LINK=""; LIST=0
+VERSION=""; OUT="$REPO_DIR/dist"; ARCHS="arm64 x86_64"; DMG=1; LINK=""; LIST=0; COMPILE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --dev) DEV=1 ;;
@@ -47,6 +50,7 @@ while [ $# -gt 0 ]; do
     --no-dmg) DMG=0 ;;
     --link) LINK=${2:?--link needs the path of the app}; shift ;;
     --list) LIST=1 ;;
+    --compile) COMPILE=1 ;;
     -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
     *) echo "unknown option $1 (see bin/build-app.sh --help)"; exit 2 ;;
   esac
@@ -81,9 +85,9 @@ release_files() {
 }
 if [ $LIST = 1 ]; then release_files | tr '\0' '\n'; exit 0; fi
 
-# pr-watch-app, pr-watch, ticket-workflow and the session host for each CPU in $1 (a list), as one file each in $2: cargo, then lipo for both
-build_prw() {
-  local archs=$1 into=$2 cargo triple name
+# pr-watch-app, pr-watch, ticket-workflow and the session host for each CPU in $1 (a list), in $TARGET_DIR/<triple>/release
+compile_prw() {
+  local archs=$1 cargo triple
   cargo=${CARGO:-$(command -v cargo || echo "$HOME/.cargo/bin/cargo")}
   [ -x "$cargo" ] || fail "no cargo: install Rust from https://rustup.rs"
   # The programs and their symbols show this machine's folders as /pr-watch, /cargo and /rustup (the same flags for every edition).
@@ -104,6 +108,11 @@ build_prw() {
       --manifest-path "$REPO_DIR/Cargo.toml" \
       || fail "cargo failed (the lines above); both Mac targets: rustup target add aarch64-apple-darwin x86_64-apple-darwin"
   done
+}
+
+# What compile_prw left for each CPU in $1 (a list), as one file each in $2: lipo for both
+join_prw() {
+  local archs=$1 into=$2 triple name
   for name in pr-watch-app pr-watch ticket-workflow pr-watch-session; do
     local built=()
     for arch in $archs; do
@@ -143,7 +152,9 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # 1. pr-watch, ticket-workflow and the session host: one cargo build per CPU, then one file for both. A release carries
 # them in the app (an app has no Rust to build them with); a checkout's app runs the ones in the checkout's bin/ (this Mac's CPU).
-build_prw "$ARCHS" "$WORK"
+compile_prw "$ARCHS"
+[ $COMPILE = 0 ] || exit 0
+join_prw "$ARCHS" "$WORK"
 
 # 1b. The app's own program is pr-watch-app: the one-process app with the egui window and background loops.
 # Started by the system with no word it runs `window --app` (crates/app/src/runner.rs, by its name).

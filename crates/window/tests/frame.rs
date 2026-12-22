@@ -823,7 +823,7 @@ fn no_release_build_has_puffin() {
     for script in [
         "bin/build-app.sh",
         "bin/release.sh",
-        ".github/workflows/release-dmg.yml",
+        ".github/workflows/release-build.yml",
     ] {
         let text = std::fs::read_to_string(root.join(script)).expect("a build script");
         if script == "bin/build-app.sh" {

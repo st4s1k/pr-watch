@@ -1,0 +1,249 @@
+# Builds the files of a release and leaves them as artifacts of its run, for one day. It publishes nothing: it can only
+# read the repo, no tag starts it, and a release takes its files from here only when bin/release.sh asks for them.
+# Who calls it: a person, until the release cut does. To try it (the version need not exist, nothing sees it):
+#   gh workflow run release-build.yml --ref main -f version=v0.0.1 [-f others=true]
+#   gh run download <run id> --name release-files --dir <folder>
+# compile: four Macs side by side, one per CPU for the pair plain + Plus (they share their third-party crates) and one
+# per CPU for Dev. Four, because GitHub runs at most five macOS jobs of an account at once.
+# pack: one Mac makes the apps, archives and DMGs out of what those four compiled, and compiles nothing.
+# windows, linux: only with `others`.
+# An edition is called by its word of bin/build-app.sh: reviews-only is the plain app.
+name: release-build
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version the files carry: vX.Y.Z"
+        required: true
+        type: string
+      others:
+        description: "Build the Windows and Linux files too"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version }}
+  RUST_VERSION: "1.99.1"
+  # The Mac app is linked with this Xcode's SDK: macOS can draw an app's menus and windows by the SDK it was linked with.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  compile:
+    name: compile ${{ matrix.editions }} ${{ matrix.cpu }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          - { editions: reviews-only plus, cpu: arm64, triple: aarch64-apple-darwin }
+          - { editions: reviews-only plus, cpu: x86_64, triple: x86_64-apple-darwin }
+          - { editions: dev, cpu: arm64, triple: aarch64-apple-darwin }
+          - { editions: dev, cpu: x86_64, triple: x86_64-apple-darwin }
+    env:
+      EDITIONS: ${{ matrix.editions }}
+      CPU: ${{ matrix.cpu }}
+      TRIPLE: ${{ matrix.triple }}
+    steps:
+      - &version
+        name: The version is vX.Y.Z
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "the version must be vX.Y.Z"; exit 1; }
+
+      - &checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - &rust
+        name: Rust
+        run: |
+          [ -x "$HOME/.cargo/bin/rustup" ] \
+            || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | RUSTUP_INIT_SKIP_PATH_CHECK=yes sh -s -- -y --profile minimal --no-modify-path
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" toolchain install "$RUST_VERSION" --profile minimal
+          "$HOME/.cargo/bin/rustup" default "$RUST_VERSION"
+
+      - name: Rust for the CPU
+        run: rustup target add "$TRIPLE"
+
+      # A tar, because an artifact forgets which files may be started; -h, because cargo leaves each dSYM as a link into deps/.
+      # Packed after each edition: the next one writes over its programs.
+      - name: Compile
+        run: |
+          mkdir compiled
+          for edition in $EDITIONS; do
+            bin/build-app.sh "--$edition" --compile --arch "$CPU" --version "$VERSION"
+            tar -C target -chf "compiled/$edition-$CPU.tar" \
+              "$TRIPLE"/release/{pr-watch-app,pr-watch,ticket-workflow,pr-watch-session,pr-watch.dSYM,ticket-workflow.dSYM}
+          done
+
+      - name: Upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: compiled-${{ strategy.job-index }}
+          path: compiled/
+          if-no-files-found: error
+          retention-days: 1
+
+  pack:
+    needs: compile
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - *checkout
+
+      - &upstream
+        name: Where the releases are
+        run: |
+          host=${GITHUB_SERVER_URL#*://}
+          echo "PR_WATCH_UPSTREAM=$host/$GITHUB_REPOSITORY" >> "$GITHUB_ENV"
+
+      - name: Download
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: compiled-*
+          path: compiled
+          merge-multiple: true
+
+      # In the order of bin/release.sh: plain and Plus both write pr-watch-<version> and ticket-workflow-<version>, and a
+      # release carries those of Plus. With `true` as its cargo the script packs what the folder holds.
+      - name: Pack
+        run: |
+          for edition in reviews-only plus dev; do
+            mkdir "compiled/$edition"
+            for cpu in arm64 x86_64; do
+              tar -C "compiled/$edition" -xf "compiled/$edition-$cpu.tar"
+            done
+            CARGO=/usr/bin/true CARGO_TARGET_DIR="$PWD/compiled/$edition" \
+              bin/build-app.sh "--$edition" --version "$VERSION" --out dist
+          done
+
+      # The files the updater looks for, as bin/release.sh checks them, and the symbols
+      - name: Every file is there
+        run: |
+          for f in "PR-Watch-$VERSION.dmg" "PR-Watch-$VERSION.dmg.sha256" "PR-Watch-$VERSION.zip" "PR-Watch-$VERSION.zip.sha256" \
+                   "PR-Watch-Plus-$VERSION.dmg" "PR-Watch-Plus-$VERSION.dmg.sha256" "PR-Watch-Plus-$VERSION.zip" "PR-Watch-Plus-$VERSION.zip.sha256" \
+                   "PR-Watch-Dev-$VERSION.dmg" "PR-Watch-Dev-$VERSION.dmg.sha256" "PR-Watch-Dev-$VERSION.zip" "PR-Watch-Dev-$VERSION.zip.sha256" \
+                   "pr-watch-$VERSION" "pr-watch-$VERSION.sha256" "pr-watch-$VERSION.dSYM.zip" \
+                   "ticket-workflow-$VERSION" "ticket-workflow-$VERSION.sha256" "ticket-workflow-$VERSION.dSYM.zip"; do
+            [ -s "dist/$f" ] || { echo "the build made no $f"; exit 1; }
+          done
+
+      # A program for a macOS before 10.14 says `version` in place of `minos`
+      - name: CPUs, SDK and oldest macOS of each program
+        run: |
+          find dist/*.app/Contents/MacOS dist/*.app/Contents/Resources/pr-watch/bin -type f | while IFS= read -r program; do
+            echo "$program: $(lipo -archs "$program")"
+            vtool -show-build "$program" | awk '/architecture|cmd |minos|version|sdk/'
+          done
+
+      - name: Upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-files
+          path: dist/*-${{ inputs.version }}*
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  windows:
+    if: inputs.others
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - *version
+      - *checkout
+      - *upstream
+      - *rust
+
+      - &build
+        name: Build
+        run: cargo build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host
+
+      - name: Bundle
+        run: |
+          STAGE="stage/PR-Watch-$VERSION-windows-x86_64"
+          mkdir -p dist "$STAGE/bin"
+          cp "target/release/pr-watch-app.exe" "$STAGE/pr-watch-app.exe"
+          cp "target/release/pr-watch.exe" "$STAGE/bin/pr-watch.exe"
+          cp "target/release/ticket-workflow.exe" "$STAGE/bin/ticket-workflow.exe"
+          cp "target/release/pr-watch-session.exe" "$STAGE/bin/pr-watch-session.exe"
+          bin/build-app.sh --list > stage/files.txt
+          tar -T stage/files.txt -cf stage/files.tar
+          tar -C "$STAGE" -xf stage/files.tar
+          printf '%s\n' "$VERSION" > "$STAGE/VERSION"
+          printf '%s\n' "$PR_WATCH_UPSTREAM" > "$STAGE/UPSTREAM"
+          powershell -NoProfile -Command "Compress-Archive -Path '$STAGE' -DestinationPath 'dist/PR-Watch-$VERSION-windows-x86_64.zip' -Force"
+          cp "target/release/pr-watch.exe" "dist/pr-watch-$VERSION-windows-x86_64.exe"
+          cp "target/release/ticket-workflow.exe" "dist/ticket-workflow-$VERSION-windows-x86_64.exe"
+          cd dist
+          sha256sum "PR-Watch-$VERSION-windows-x86_64.zip" > "PR-Watch-$VERSION-windows-x86_64.zip.sha256"
+          sha256sum "pr-watch-$VERSION-windows-x86_64.exe" > "pr-watch-$VERSION-windows-x86_64.exe.sha256"
+          sha256sum "ticket-workflow-$VERSION-windows-x86_64.exe" > "ticket-workflow-$VERSION-windows-x86_64.exe.sha256"
+
+      - name: Upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-files-windows
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  linux:
+    if: inputs.others
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - *version
+      - *checkout
+      - *upstream
+
+      - name: Linux deps
+        run: |
+          for f in /etc/apt/sources.list.d/*; do
+            [ -f "$f" ] && grep -q 'packages\.microsoft\.com' "$f" && sudo rm -f "$f" || true
+          done
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libfontconfig1-dev lld
+          echo "RUSTFLAGS=-C link-arg=-fuse-ld=lld" >> "$GITHUB_ENV"
+
+      - *rust
+      - *build
+
+      - name: Bundle
+        run: |
+          STAGE="stage/PR-Watch-$VERSION-linux-x86_64"
+          mkdir -p dist "$STAGE/bin"
+          install -m 755 "target/release/pr-watch-app" "$STAGE/pr-watch-app"
+          install -m 755 "target/release/pr-watch" "$STAGE/bin/pr-watch"
+          install -m 755 "target/release/ticket-workflow" "$STAGE/bin/ticket-workflow"
+          install -m 755 "target/release/pr-watch-session" "$STAGE/bin/pr-watch-session"
+          bin/build-app.sh --list > stage/files.txt
+          tar -T stage/files.txt -cf stage/files.tar
+          tar -C "$STAGE" -xf stage/files.tar
+          printf '%s\n' "$VERSION" > "$STAGE/VERSION"
+          printf '%s\n' "$PR_WATCH_UPSTREAM" > "$STAGE/UPSTREAM"
+          tar -C stage -czf "dist/PR-Watch-$VERSION-linux-x86_64.tar.gz" "PR-Watch-$VERSION-linux-x86_64"
+          install -m 755 "target/release/pr-watch" "dist/pr-watch-$VERSION-linux-x86_64"
+          install -m 755 "target/release/ticket-workflow" "dist/ticket-workflow-$VERSION-linux-x86_64"
+          cd dist
+          sha256sum "PR-Watch-$VERSION-linux-x86_64.tar.gz" > "PR-Watch-$VERSION-linux-x86_64.tar.gz.sha256"
+          sha256sum "pr-watch-$VERSION-linux-x86_64" > "pr-watch-$VERSION-linux-x86_64.sha256"
+          sha256sum "ticket-workflow-$VERSION-linux-x86_64" > "ticket-workflow-$VERSION-linux-x86_64.sha256"
+
+      - name: Upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-files-linux
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1

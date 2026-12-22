@@ -51,8 +51,12 @@ stops it (`prw-dev run setup rust` installs it). No Swift, no Xcode. The app car
 Each release gets its desktop and CLI files:
 
 - `bin/release.sh` builds the macOS DMG and tools on your Mac and attaches them.
-- `.github/workflows/release-dmg.yml` is off. With the repo variable `RELEASE_BUILDS` set to `on` it builds the macOS app on `macos-latest` (or `MACOS_RUNNER`), signed and notarized when Developer ID secrets exist, and replaces the macOS files.
-- The workflow also builds `PR-Watch-<tag>-windows-x86_64.zip`, `PR-Watch-<tag>-linux-x86_64.tar.gz`, standalone CLI binaries, and `.sha256` checksums on `windows-latest` and `ubuntu-latest`.
+- `.github/workflows/release-build.yml` builds the same files on GitHub's Macs and publishes nothing. It starts only when
+  someone calls it with a version, compiles the editions side by side, and leaves the files as the artifact
+  `release-files` of its run for one day. Its head comment says how to try it.
+- Called with `others`, it also builds `PR-Watch-<version>-windows-x86_64.zip`, `PR-Watch-<version>-linux-x86_64.tar.gz`,
+  standalone CLI binaries and `.sha256` checksums on `windows-latest` and `ubuntu-latest`, as the artifacts
+  `release-files-windows` and `release-files-linux`.
 
 ## The changelog
 

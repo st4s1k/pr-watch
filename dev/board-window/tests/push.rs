@@ -3,9 +3,11 @@ use crate::shipkit;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use prw_dev::ship::cicheck::CiOutcome;
+use prw_dev::ship::devchecks::DevEnd;
 use prw_dev::ship::handpush::{Checkout, HandPush, Here};
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::push::Push;
+use prw_dev::ship::shipenv::ShipEnv;
 use prw_dev::ship::world::Real;
 use serde_json::{json, Value};
 use shipkit::{kit, Kit};
@@ -701,6 +703,7 @@ fn a_real_push_over_a_moved_main() {
         clone,
         q,
     } = queueworld::ready("push-real");
+    queueworld::passes_dev_checks(&clone);
     queueworld::put(
         &q,
         "queued",
@@ -1180,7 +1183,6 @@ fn the_quick_steps_and_the_rest_make_each_call_of_a_full_run_once() {
 #[test]
 fn the_quick_check_keeps_a_log_of_its_own_beside_the_rests() {
     use prw_dev::ship::cargo::Checks;
-    use prw_dev::ship::shipenv::ShipEnv;
     use prw_dev::ship::steps::Steps;
     use prw_dev::ship::ShipRelease;
     use std::os::unix::fs::PermissionsExt;
@@ -1758,6 +1760,84 @@ fn a_replay_over_code_with_no_cloud_runs_the_full_cargo_here_once() {
     );
     assert_eq!(w.ci_calls, ["item'"]);
     assert_eq!(w.steps_of("cargo"), ["cargo full item'"]);
+}
+
+#[test]
+fn a_hand_push_runs_the_dev_checks_again_only_when_main_moved_its_own_files() {
+    let mut w = hand_push_whose_main_moves_while_it_waits();
+    w.changed_ranges = vec![("item..item'".into(), vec!["docs/a.md".into()])];
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert_eq!(w.dev_runs, ["strings item"]);
+
+    let mut w = hand_push_whose_main_moves_while_it_waits();
+    w.dev_ends = vec![DevEnd::Passed, shipkit::dev_red("strings")];
+    assert_eq!(shipkit::hand_push(&mut w), 1);
+    assert_eq!(w.dev_runs, ["strings item", "strings item'"]);
+    assert!(w.hand_pushed.is_empty(), "{:?}", w.hand_pushed);
+    assert_eq!(
+        w.said,
+        [
+            "  item' fails the dev checks: strings (log: /t/sessions/dev.log)",
+            "  the dev check did not pass: nothing pushed"
+        ]
+    );
+}
+
+#[test]
+fn a_hand_push_that_fails_the_dev_checks_starts_no_other_check() {
+    let mut w = hand_push_of_code();
+    w.dev_ends = vec![shipkit::dev_red("strings")];
+    assert_eq!(shipkit::hand_push(&mut w), 1);
+    assert!(w.steps_of("cargo").is_empty() && w.ci_calls.is_empty());
+}
+
+#[test]
+fn the_doctors_push_of_a_private_word_puts_nothing_on_main() {
+    let mut w = kit();
+    w.dev_ends = vec![shipkit::dev_red("strings")];
+    assert!(!shipkit::push_and_mark(&mut w, "", "app", "item"));
+    assert_eq!(w.steps_of("push"), Vec::<&str>::new());
+}
+
+#[test]
+fn a_hand_push_searches_the_commit_and_not_the_edits_beside_it() {
+    let world = queueworld::ready("hand-push-private-word");
+    queueworld::searches_for(&world, "zorblax");
+    let note = world.clone.join("docs/note.md");
+    fs::create_dir_all(note.parent().unwrap()).unwrap();
+    fs::write(&note, "Zorblax pays\n").unwrap();
+    queueworld::git(&world.clone, &["add", "docs"]);
+    queueworld::git(&world.clone, &["commit", "-q", "-m", "A note"]);
+    fs::write(&note, "Somebody pays\n").unwrap();
+    let main = queueworld::git(&world.origin, &["rev-parse", "main"]);
+    let here = Here {
+        dir: world.clone.clone(),
+        tools: world.q.tools.clone(),
+    };
+    let env = ShipEnv {
+        work: Some(world.tmp.join("work")),
+        home: world.tmp.join("home"),
+        ..ShipEnv::default()
+    };
+    let real = Real::on_with(
+        queueworld::queue_of(&world.clone),
+        HandPush::lane(&here.head()),
+        &env,
+    );
+
+    assert_eq!(HandPush::run(&real, &real, &real, &here), 1);
+
+    assert_eq!(queueworld::git(&world.origin, &["rev-parse", "main"]), main);
+    let said = real.said.borrow().join("\n");
+    assert!(
+        said.contains("fails the dev checks: strings (log: "),
+        "{said}"
+    );
+    assert!(
+        said.ends_with("  the dev check did not pass: nothing pushed"),
+        "{said}"
+    );
+    assert!(!said.to_lowercase().contains("zorblax"), "{said}");
 }
 
 #[test]

@@ -2,12 +2,12 @@ use super::cargo::Checks;
 use super::cicheck::{CiOutcome, RunCancelled};
 use super::clash::Clash;
 use super::clock::Clock;
+use super::devchecks::{CheckParts, DevChecks, DevEnd};
 use super::flight::Flight;
 use super::git::{CloudChecks, Git};
 use super::held::{Door, Held};
 use super::lane::Lane;
 use super::ownchecks::{Own, OwnChecks, OwnReal};
-use super::process::Process;
 use super::push::Push;
 use super::release::ShipRelease;
 use super::savedchecks::SavedChecks;
@@ -17,23 +17,21 @@ use super::train::{
 };
 use super::trylock::TryLock;
 use super::world::{Real, CLEAN_IGNORED};
-use super::MAIN;
+use super::wrong::Failing;
+use super::{ShipWorld as _, MAIN};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
 use crate::cmds::lanemark::LaneMark;
 use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
 use crate::program::Program;
-use crate::toolsland::checkparts::CheckParts;
 use crate::toolsland::world::Real as ToolsReal;
 use crate::toolsland::ToolsLand;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 
-const FIRST_RUN: [&str; 5] = ["tests", "types", "plugin", "readers", "strings"];
 const TRAIN_LOCK: &str = ".train.lock";
 const TRAIN_REPLAYS: u32 = 3;
 
@@ -46,7 +44,7 @@ enum SavedResult {
         sha: String,
         bad: Vec<String>,
         log: String,
-        checks: SavedChecks,
+        checks: Option<SavedChecks>,
     },
     Conflict {
         why: String,
@@ -65,12 +63,12 @@ impl SavedResult {
                 sha,
                 bad,
                 log,
-                checks,
+                failing,
             } => Self::Failed {
                 sha: sha.clone(),
                 bad: bad.clone(),
                 log: log.clone(),
-                checks: SavedChecks::from_checks(checks),
+                checks: SavedChecks::of(failing),
             },
             TrainResult::Conflict { why, tip } => Self::Conflict {
                 why: why.clone(),
@@ -93,7 +91,7 @@ impl SavedResult {
                 sha,
                 bad,
                 log,
-                checks: checks.into_checks(),
+                failing: SavedChecks::failing(checks),
             },
             Self::Conflict { why, tip } => TrainResult::Conflict { why, tip },
             Self::NoCi => TrainResult::NoCi,
@@ -131,16 +129,28 @@ impl<'a> TrainReal<'a> {
         if !checks.is_empty() && !already_checked {
             match self.real.ci_check(tip, stop)? {
                 CiOutcome::Green { .. } => {}
-                CiOutcome::Red { bad, log } => return Ok(TrainCheck::Red { bad, log, checks }),
+                CiOutcome::Red { bad, log } => {
+                    return Ok(TrainCheck::Red {
+                        bad,
+                        log,
+                        failing: Failing::Cargo(checks),
+                    })
+                }
                 CiOutcome::Unavailable(_) => return Ok(TrainCheck::NoCi),
             }
         }
-        if stacked.iter().any(|s| s.car.lane == "tools") {
-            if let Err((bad, log)) = self.run_tools_checks(tip) {
-                return Ok(TrainCheck::Red { bad, log, checks });
+        Ok(match self.dev_checked(tip, files.as_deref()) {
+            DevEnd::Passed => TrainCheck::Green,
+            DevEnd::Red { bad, log } => TrainCheck::Red {
+                bad,
+                log,
+                failing: Failing::Dev,
+            },
+            DevEnd::NoFolder => {
+                self.real.say(&DevEnd::no_folder("train", tip));
+                TrainCheck::Stopping
             }
-        }
-        Ok(TrainCheck::Green)
+        })
     }
 
     pub fn of(real: &'a Real) -> Self {
@@ -309,50 +319,18 @@ impl<'a> TrainReal<'a> {
             && branch.run(&dir, &CLEAN_IGNORED, "").ok()
     }
 
-    fn run_tools_checks(&self, sha: &str) -> Result<(), (Vec<String>, String)> {
-        let tree = self.train_tree();
+    fn dev_checked(&self, sha: &str, files: Option<&[String]>) -> DevEnd {
         if !self.prepare_train_tree(sha) {
-            return Err((vec!["train checkout".to_string()], String::new()));
+            return DevEnd::NoFolder;
         }
-        let dev = tree.join("dev");
-        let log = DevHome::of(&self.real.q.tools)
-            .join("sessions")
-            .join(format!("train-tools-{}.log", short(sha)));
-        let mut run = |parts: &[String], to: &Path, append: bool| {
-            let _ = to.parent().map(fs::create_dir_all);
-            let out = if append {
-                fs::OpenOptions::new().create(true).append(true).open(to)
-            } else {
-                fs::File::create(to)
-            };
-            let Ok((out, err)) = out.and_then(|out| Ok((out.try_clone()?, out))) else {
-                return -1;
-            };
-            let mut cmd = Program::part(&self.real.q.tools);
-            cmd.args(["check", "--no-update"])
-                .args(parts)
-                .current_dir(&dev)
-                .stdin(Stdio::null())
-                .stdout(out)
-                .stderr(err);
-            Process::own_env(&mut cmd);
-            cmd.env("PR_WATCH_TOOLS", &dev);
-            cmd.status().ok().and_then(|s| s.code()).unwrap_or(-1)
-        };
-        let mut flakes = vec![];
-        let passed = CheckParts::run(&mut run, &FIRST_RUN, &log, false, &mut |parts| {
-            flakes.extend_from_slice(parts);
-        });
-        if passed {
-            Ok(())
-        } else {
-            let text = fs::read_to_string(&log).unwrap_or_default();
-            let mut failed = CheckParts::failed(&text);
-            if failed.is_empty() {
-                failed.push("tools check".to_string());
-            }
-            Err((failed, log.display().to_string()))
+        DevChecks {
+            ship: self.real,
+            dev: &self.train_tree().join("dev"),
+            sha,
+            log: Path::new(&self.real.log_of("train-dev", sha)),
+            program: &|| Program::part(&self.real.q.tools),
         }
+        .run(&CheckParts::asked_by(files), false)
     }
 
     pub(super) fn led_by_other(real: &Real) -> bool {

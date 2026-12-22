@@ -1,7 +1,9 @@
+use prw_dev::program::Program;
 use prw_dev::queue::Queue;
 use prw_dev::reader::items::Item;
 use serde_json::{json, Value};
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -96,6 +98,30 @@ pub fn ready(name: &str) -> World {
     let w = world(name);
     assert!(w.q.branch.ensure());
     w
+}
+
+fn live_program(clone: &Path) -> PathBuf {
+    let program = Program::of(&clone.join("dev"));
+    fs::create_dir_all(program.parent().unwrap()).unwrap();
+    let not_committed = "/dev/board-window/target/\n/dev/sessions/\n";
+    fs::write(clone.join(".git/info/exclude"), not_committed).unwrap();
+    program
+}
+
+pub fn searches_for(w: &World, word: &str) {
+    let program = live_program(&w.clone);
+    let _ = fs::remove_file(&program);
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_prw-dev"), &program).unwrap();
+    let words = w.tmp.join("strings.txt");
+    fs::write(&words, format!("{word}\n")).unwrap();
+    std::env::set_var("PRW_STRINGS_FILE", &words);
+    std::env::set_var("HOME", w.tmp.join("home"));
+}
+
+pub fn passes_dev_checks(clone: &Path) {
+    let program = live_program(clone);
+    fs::write(&program, "#!/bin/sh\n").unwrap();
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 pub fn second(w: &World) -> Queue {

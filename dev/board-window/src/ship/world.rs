@@ -4,6 +4,7 @@ use super::ciworld::RealCi;
 use super::clash::Clash;
 use super::clock::Clock;
 use super::cloudcheck::CloudCheck;
+use super::devchecks::{DevChecks, DevEnd, DevParts};
 use super::flight::Flight;
 use super::freeze::Freeze;
 use super::git::{CloudChecks, CutEnd, DraftRelease, Git, HandRefusal, ReleaseState};
@@ -1413,6 +1414,22 @@ impl ShipRelease for Real {
 
     fn test_passes(&self, sha: &str, tests: &[String]) -> bool {
         testsjob::world::Real::at(&self.q.tools).test_passes(sha, tests)
+    }
+}
+
+impl DevParts for Real {
+    fn dev_parts(&self, sha: &str, parts: &[&str]) -> DevEnd {
+        if !self.fix_tree(sha) {
+            return DevEnd::NoFolder;
+        }
+        DevChecks {
+            ship: self,
+            dev: &self.fix().join("dev"),
+            sha,
+            log: Path::new(&self.log_of("dev", sha)),
+            program: &|| Program::part(&self.q.tools),
+        }
+        .run(parts, false)
     }
 }
 

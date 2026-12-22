@@ -44,6 +44,13 @@ impl Program {
         part
     }
 
+    pub fn check_line(dev: &str, parts: &str) -> String {
+        format!(
+            "$HOME/.cargo/bin/cargo run -q --release --manifest-path {dev}board-window/Cargo.toml \
+             --bin prw-dev -- run check --no-update {parts}"
+        )
+    }
+
     pub fn tools_of(exe: &Path) -> Option<PathBuf> {
         let real = fs::canonicalize(exe).ok()?;
         let tools = real.ancestors().nth(4)?;

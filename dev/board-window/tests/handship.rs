@@ -27,7 +27,9 @@ struct Hand {
 }
 
 fn commit(repo: &Path, file: &str, text: &str, subject: &str) -> String {
-    fs::write(repo.join(file), text).unwrap();
+    let path = repo.join(file);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
     git(repo, &["add", "-A"]);
     git(repo, &["commit", "-q", "-m", subject]);
     git(repo, &["rev-parse", "HEAD"])
@@ -241,6 +243,32 @@ fn a_clean_ship_by_hand_lands_and_leaves_the_lanes_marks_alone() {
         "the builder marks it done"
     );
     assert_eq!(h.left(), Vec::<String>::new());
+}
+
+#[test]
+fn a_ship_by_hand_of_words_only_is_held_while_it_has_a_private_word() {
+    let h = Hand::new("hand-private-word");
+    queueworld::searches_for(&h.w, "zorblax");
+    let sha = h.built("docs/x.md", "Zorblax pays\n", "A note");
+
+    assert_eq!(h.ship(&sha, "A note."), 1);
+
+    let answer = h.answered();
+    for words in [
+        "held: ",
+        "(strings; log: ",
+        "Private words must leave the commit",
+        "run check --no-update strings",
+    ] {
+        assert!(answer.contains(words), "{words}: {answer}");
+    }
+    let told = format!("{answer}{}", queueworld::log(&h.w.q));
+    assert!(!told.to_lowercase().contains("zorblax"), "{told}");
+    assert_ne!(git(&h.w.origin, &["rev-parse", "main"]), sha);
+
+    let clean = h.built("docs/x.md", "Somebody pays\n", "A note");
+    assert_eq!(h.ship(&clean, "A note."), 0, "{}", h.answered());
+    assert_eq!(git(&h.w.origin, &["rev-parse", "main"]), clean);
 }
 
 #[test]

@@ -8,6 +8,7 @@ pub mod clash;
 pub mod clock;
 pub mod cloudcheck;
 pub mod covered;
+pub mod devchecks;
 pub mod each;
 pub mod flight;
 pub mod freeze;

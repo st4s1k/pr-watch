@@ -8,6 +8,7 @@ use super::train::{RedFail, StackedCar, TrainCar};
 use super::trainworld::TrainReal;
 use super::trylock::TryLock;
 use super::world::Real;
+use super::wrong::Failing;
 use super::MAIN;
 use crate::cmds::files;
 use serde::{Deserialize, Serialize};
@@ -47,7 +48,7 @@ enum SavedOwn {
     Red {
         bad: Vec<String>,
         log: String,
-        checks: SavedChecks,
+        checks: Option<SavedChecks>,
     },
 }
 
@@ -59,7 +60,7 @@ impl SavedOwn {
             Own::Red(fail) => Self::Red {
                 bad: fail.bad.clone(),
                 log: fail.log.clone(),
-                checks: SavedChecks::from_checks(&fail.checks),
+                checks: SavedChecks::of(&fail.failing),
             },
         }
     }
@@ -71,7 +72,7 @@ impl SavedOwn {
             Self::Red { bad, log, checks } => Own::Red(RedFail {
                 bad,
                 log,
-                checks: checks.into_checks(),
+                failing: SavedChecks::failing(checks),
             }),
         }
     }
@@ -212,7 +213,7 @@ impl<'a> OwnReal<'a> {
                 &Own::Red(RedFail {
                     bad,
                     log,
-                    checks: going.checks,
+                    failing: Failing::Cargo(going.checks),
                 }),
             ),
             CiOutcome::Unavailable(_) => self.forget(car),

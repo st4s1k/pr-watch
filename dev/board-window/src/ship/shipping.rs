@@ -291,9 +291,9 @@ impl<'a> Shipping<'a> {
                 sha,
                 bad,
                 log,
-                checks,
+                failing,
             } => {
-                let wrong = Wrong::cargo_failing(&sha, &bad, &log, &checks);
+                let wrong = Wrong::failing(&sha, &bad, &log, &failing);
                 self.finish_ship_checked(lane, &sha, title, seen, false, Some(wrong))
             }
             TrainResult::Conflict { tip, .. } => {
@@ -424,7 +424,11 @@ impl<'a> Shipping<'a> {
                 }
             }
         }
-        Ok(self.covered_wrong(lane, sha))
+        match Push::dev_checked(self.git, self.release, sha) {
+            Ok(()) => Ok(self.covered_wrong(lane, sha)),
+            Err(Some(broke)) => Ok(Some(Wrong::of(&broke))),
+            Err(None) => Err(Shipped::Stopping),
+        }
     }
 
     fn parse_and_undoes(&self, sha: &str) -> Result<Option<Wrong>, Shipped> {
@@ -586,8 +590,8 @@ impl<'a> Shipping<'a> {
                         match landed {
                             Ok(how) => return how,
                             Err(broke) => {
-                                sha = broke.sha;
-                                Wrong::cargo_failing(&sha, &broke.bad, &broke.log, &broke.checks)
+                                sha.clone_from(&broke.sha);
+                                Wrong::of(&broke)
                             }
                         }
                     }
@@ -651,6 +655,7 @@ impl<'a> Shipping<'a> {
                     seen = self.settle_joined(&lane.folder, &sha, title, part);
                     fixed.remove(wrong.check);
                     fixed.remove("cargo");
+                    fixed.remove("dev");
                 }
                 continue;
             }

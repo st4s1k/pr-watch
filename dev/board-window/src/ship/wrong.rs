@@ -1,8 +1,16 @@
 use super::cargo::Checks;
 use super::lints::Lints;
+use super::push::Broke;
 use super::undoes::UndoesMain;
+use crate::program::Program;
 
 const NAMED: usize = 3;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Failing {
+    Cargo(Checks),
+    Dev,
+}
 
 pub struct Wrong {
     pub check: &'static str,
@@ -30,6 +38,36 @@ impl Wrong {
             said: format!("{line} (commit {sha}; log: {log})."),
             todo: "put your own edits on main with `git rebase origin/main` instead of resetting onto main; keep no reverted files from other commits".to_string(),
             still: format!("it still puts main's files back after a fix session ({line}; log {log})"),
+            log: log.to_string(),
+        }
+    }
+
+    pub fn of(broke: &Broke) -> Wrong {
+        Self::failing(&broke.sha, &broke.bad, &broke.log, &broke.failing)
+    }
+
+    pub fn failing(sha: &str, bad: &[String], log: &str, failing: &Failing) -> Wrong {
+        match failing {
+            Failing::Cargo(checks) => Self::cargo_failing(sha, bad, log, checks),
+            Failing::Dev => Self::dev_failing(sha, bad, log),
+        }
+    }
+
+    fn dev_failing(sha: &str, bad: &[String], log: &str) -> Wrong {
+        let parts = bad.join(" ");
+        let private = if bad.iter().any(|part| part == "strings") {
+            " Private words must leave the commit; no test changes for them."
+        } else {
+            ""
+        };
+        Wrong {
+            check: "dev",
+            said: format!(
+                "The dev checks fail on commit {sha} ({parts}; log: {log}).{private} This runs them again: `{}`.",
+                Program::check_line("dev/", &parts)
+            ),
+            todo: "fix what the log names and amend the commit there; copy no private word from the log into a file, a commit message or your answer; run only that command again".to_string(),
+            still: format!("its dev checks still fail after a fix session ({parts}; log {log})"),
             log: log.to_string(),
         }
     }

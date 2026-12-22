@@ -1,5 +1,4 @@
 pub mod checkfailed;
-pub mod checkparts;
 pub mod clock;
 pub mod git;
 pub mod noteedit;
@@ -13,6 +12,7 @@ pub mod world;
 
 use crate::cmds::devhome::DevHome;
 use crate::diskfull::DiskFull;
+use crate::program::Program;
 use crate::queue::text::title_of_text;
 use crate::reader::parts::Parts;
 use crate::session::End;
@@ -123,10 +123,11 @@ impl ToolsLand<'_> {
         work: &str,
         runs: &str,
     ) -> String {
+        let again = Program::check_line("", "<those parts>");
         format!(
             "You are the tools runner's fix session; nobody is watching. The item \"{item}\" of the \
              pr-watch dev tools' queue was built and committed in {wt} (branch {branch}), and {happened}. In {wt} only: {work} the way the build would have (the house rules \
-             of {t}/runner/prompt-tools.md apply), {runs} (`$HOME/.cargo/bin/cargo run -q --release --manifest-path board-window/Cargo.toml --bin prw-dev -- run check --no-update <those parts>`, foreground); for window, only the failing tests: `$HOME/.cargo/bin/cargo nextest run --manifest-path board-window/Cargo.toml <test name>`, never the whole window suite: the runner's check runs it again after you; and \
+             of {t}/runner/prompt-tools.md apply), {runs} (`{again}`, foreground); for window, only the failing tests: `$HOME/.cargo/bin/cargo nextest run --manifest-path board-window/Cargo.toml <test name>`, never the whole window suite: the runner's check runs it again after you; and \
              commit everything (amend, or one more commit; keep the first commit's message). \
              Leave the worktree clean. Never touch {t} itself (the live folder: the running runners and the \
              dev board read it), its state/ or sessions/; never start, stop or signal a runner or a tmux session; never push, \

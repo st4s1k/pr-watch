@@ -1,6 +1,7 @@
 use super::cargo::{Cargo, Checks, BOARD_CRATE, CARGO_MISSING};
 use super::cicheck::{CiCheck, CiOutcome};
 use super::clock::Clock;
+use super::devchecks::{CheckParts, DevEnd};
 use super::flight::Flight;
 use super::git::Git;
 use super::held::{Door, Held};
@@ -9,6 +10,7 @@ use super::queueby::QueueBy;
 use super::release::ShipRelease;
 use super::steps::Steps;
 use super::world::Real;
+use super::wrong::Failing;
 use super::{short, wait_for_room, Replayed, MAIN};
 use crate::reader::items::lanes;
 use std::path::Path;
@@ -20,7 +22,7 @@ pub struct Broke {
     pub sha: String,
     pub bad: Vec<String>,
     pub log: String,
-    pub checks: Checks,
+    pub failing: Failing,
 }
 
 pub type Landing = Result<String, Option<Broke>>;
@@ -103,6 +105,9 @@ impl Push {
         old: &str,
         new: &str,
     ) -> Result<bool, Option<Broke>> {
+        if Self::own_files_moved(git, old, new) {
+            Self::dev_checked(git, release, new)?;
+        }
         let checks = Self::moved(git, old, new);
         let needed = !checks.is_empty();
         Self::fully_checked(clock, git, release, new, checks)?;
@@ -123,8 +128,47 @@ impl Push {
         release: &dyn ShipRelease,
         sha: &str,
     ) -> Result<(), Option<Broke>> {
+        Self::dev_checked(git, release, sha)?;
         let checks = Self::needed(git, sha, sha);
         Self::fully_checked(clock, git, release, sha, checks)
+    }
+
+    fn own_files_moved(git: &dyn Git, old: &str, new: &str) -> bool {
+        let (Some(gained), Some(own)) = (
+            git.changed_in(&format!("{old}..{new}")),
+            git.changed_in(&format!("{MAIN}...{new}")),
+        ) else {
+            return true;
+        };
+        gained.iter().any(|path| own.contains(path))
+    }
+
+    pub(super) fn dev_checked(
+        git: &dyn Git,
+        release: &dyn ShipRelease,
+        sha: &str,
+    ) -> Result<(), Option<Broke>> {
+        let files = git.changed_in(&format!("{MAIN}...{sha}"));
+        match release.dev_parts(sha, &CheckParts::asked_by(files.as_deref())) {
+            DevEnd::Passed => Ok(()),
+            DevEnd::NoFolder => {
+                release.say(&DevEnd::no_folder("fix", sha));
+                Err(None)
+            }
+            DevEnd::Red { bad, log } => {
+                release.say(&format!(
+                    "  {} fails the dev checks: {} (log: {log})",
+                    short(sha),
+                    bad.join(" ")
+                ));
+                Err(Some(Broke {
+                    sha: sha.to_string(),
+                    bad,
+                    log,
+                    failing: Failing::Dev,
+                }))
+            }
+        }
     }
 
     pub(super) fn quick_checked(
@@ -185,7 +229,7 @@ impl Push {
             sha: sha.to_string(),
             bad,
             log,
-            checks,
+            failing: Failing::Cargo(checks),
         }))
     }
 

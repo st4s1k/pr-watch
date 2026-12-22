@@ -224,7 +224,7 @@ fn lands_for_real() {
     }
     assert_eq!(
         fs::read_to_string(&m.checks).unwrap(),
-        "check --no-update tests types plugin readers strings\ncheck --no-update window\n"
+        "check --no-update strings\ncheck --no-update window\n"
     );
     for lock in [
         m.state(".tools-land.lock"),
@@ -648,14 +648,14 @@ fn clone_waits_for_own_edits() {
 #[test]
 fn check_reruns_a_failed_part() {
     let mut m = made("flaky", &[]);
-    m.built(&[("devboard/x.ts", "built\n")]);
+    m.built(&[("settle-mod/x.ts", "built\n")]);
     write(&m.tree.join("dev/FLAKY"), "x\n");
     let out = m.w.clone.join("dev/sessions/check.log");
     assert!(
         m.real.check(out.to_str().unwrap()),
         "a part that failed, then passed alone: the check passes"
     );
-    assert_eq!(fs::read_to_string(&m.checks).unwrap(), "check --no-update tests types plugin readers strings\ncheck --no-update tests\ncheck --no-update window\n");
+    assert_eq!(fs::read_to_string(&m.checks).unwrap(), "check --no-update tests types plugin strings\ncheck --no-update tests\ncheck --no-update window\n");
     let (flaky, sha) = (
         fs::read_to_string(m.state("flaky.log")).unwrap(),
         git(&m.tree, &["rev-parse", "--short=7", "HEAD"]),
@@ -945,7 +945,7 @@ fn ci_checked_tools_change_runs_fast_checks_with_live_binary_and_no_cargo_slot()
     assert!(m.real.check(&log_file.display().to_string()));
     let ran = fs::read_to_string(&live_log).unwrap_or_default();
     assert!(
-        ran.contains("run check --no-update tests types plugin readers strings"),
+        ran.contains("run check --no-update strings\n"),
         "expected live prw-dev to run fast checks: {ran}"
     );
     assert!(!ran.contains("window"), "window must be skipped: {ran}");

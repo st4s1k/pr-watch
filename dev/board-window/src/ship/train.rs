@@ -1,7 +1,7 @@
-use super::cargo::Checks;
 use super::cicheck::RunCancelled;
 use super::ownchecks::{Own, OwnChecks};
 use super::short;
+use super::wrong::Failing;
 use serde::{Deserialize, Serialize};
 
 pub const MAX_CARS: usize = 6;
@@ -37,7 +37,7 @@ pub enum TrainCheck {
     Red {
         bad: Vec<String>,
         log: String,
-        checks: Checks,
+        failing: Failing,
     },
     NoCi,
     Stopping,
@@ -52,7 +52,7 @@ pub enum TrainResult {
         sha: String,
         bad: Vec<String>,
         log: String,
-        checks: Checks,
+        failing: Failing,
     },
     Conflict {
         why: String,
@@ -119,7 +119,7 @@ impl Drop for OwnGuard<'_> {
 pub struct RedFail {
     pub bad: Vec<String>,
     pub log: String,
-    pub checks: Checks,
+    pub failing: Failing,
 }
 
 struct BisectHit {
@@ -166,7 +166,7 @@ impl MergeTrain {
             sha: car.sha.clone(),
             bad: fail.bad,
             log: fail.log,
-            checks: fail.checks,
+            failing: fail.failing,
         }
     }
 
@@ -306,14 +306,14 @@ impl MergeTrain {
                     Self::write_all(w, &stacked, &TrainResult::Stopping);
                     return;
                 }
-                TrainCheck::Red { bad, log, checks } => {
+                TrainCheck::Red { bad, log, failing } => {
                     if Self::take_out_red(w, &mut stacked) {
                         continue;
                     }
                     if Self::land_proven(w, &mut stacked) {
                         continue;
                     }
-                    let red = RedFail { bad, log, checks };
+                    let red = RedFail { bad, log, failing };
                     let hit = match Self::bisect(w, &stacked, red) {
                         Ok(hit) => hit,
                         Err(BisectEnd::Ended(ended)) => {
@@ -446,9 +446,9 @@ impl MergeTrain {
             };
             match checked {
                 TrainCheck::Green => lo = mid + 1,
-                TrainCheck::Red { bad, log, checks } => {
+                TrainCheck::Red { bad, log, failing } => {
                     hi = mid;
-                    last_red = RedFail { bad, log, checks };
+                    last_red = RedFail { bad, log, failing };
                 }
                 TrainCheck::NoCi => return Err(BisectEnd::Ended(TrainResult::NoCi)),
                 TrainCheck::Stopping => return Err(BisectEnd::Ended(TrainResult::Stopping)),

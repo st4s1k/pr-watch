@@ -1,4 +1,3 @@
-use super::checkparts::CheckParts;
 use super::clock::Clock;
 use super::git::Git;
 use super::notes::Notes;
@@ -22,10 +21,10 @@ use crate::ship::cicheck::{CiCheck, CiOutcome};
 use crate::ship::clash::Clash;
 use crate::ship::clock::Clock as _;
 use crate::ship::covered::Covered;
+use crate::ship::devchecks::{CheckParts, DevChecks, DevEnd};
 use crate::ship::git::{CloudChecks as _, Git as _};
 use crate::ship::held::LandingTurn as _;
 use crate::ship::lane::tree_of;
-use crate::ship::process::Process;
 use crate::ship::queueby::QueueBy;
 use crate::ship::rebase::Rebase;
 use crate::ship::release::ShipRelease as _;
@@ -39,11 +38,10 @@ use std::cell::RefCell;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 const NOTES_TREE: &str = "tools-notes";
 const LAND_LOCK: &str = ".tools-land.lock";
-const FIRST_RUN: [&str; 5] = ["tests", "types", "plugin", "readers", "strings"];
 
 pub struct Real {
     pub ship: RefCell<Ship>,
@@ -264,27 +262,6 @@ impl Real {
         let words = [how, "tools", &name, note].map(String::from);
         let went = QueueBy::as_runner(|| queuedir::run_on(&ship.q, &words));
         ship.left_queue("tools", item, &went)
-    }
-
-    fn flaky(&self, parts: &mut Vec<String>) {
-        if parts.is_empty() {
-            return;
-        }
-        let (at, sha) = (
-            crate::queue::Queue::now(),
-            self.out(&self.tree(), &["rev-parse", "--short=7", "HEAD"]),
-        );
-        let path = self.ship.borrow().state("flaky.log");
-        if let Ok(mut log) = fs::OpenOptions::new().create(true).append(true).open(path) {
-            for part in parts.iter() {
-                drop(writeln!(log, "{at} {sha} check-part:{part}"));
-            }
-        }
-        self.say(&format!(
-            "  check part(s) {} failed, then passed alone: named in flaky.log",
-            parts.join(" ")
-        ));
-        parts.clear();
     }
 }
 
@@ -572,15 +549,8 @@ impl LandRun for Real {
     fn check(&self, log: &str) -> bool {
         let (log, dir, make) = (Path::new(log), self.in_tree(), self.check);
         let head = self.head(&self.wt());
-        let files = Self::lines(
-            &self
-                .git(
-                    &self.tree(),
-                    &["diff", "--name-only", &format!("{MAIN}...HEAD")],
-                )
-                .stdout,
-        );
-        let checks = Checks::of(&files);
+        let files = self.ship.borrow().changed_in(&format!("{MAIN}...{head}"));
+        let checks = Checks::of_changed(files.as_deref());
         let ci = if checks.is_empty() {
             None
         } else {
@@ -626,50 +596,27 @@ impl LandRun for Real {
             ))
         };
         self.flight(&["check", "--if", "check", "--note", "the runner's own check"]);
-        let live_tools = self.ship.borrow().q.tools.clone();
-        let mut run = |parts: &[String], to: &Path, append: bool| {
-            let _ = to.parent().map(fs::create_dir_all);
-            let out = if append {
-                fs::OpenOptions::new().create(true).append(true).open(to)
-            } else {
-                fs::File::create(to)
-            };
-            let Ok((out, err)) = out.and_then(|out| Ok((out.try_clone()?, out))) else {
-                return -1;
-            };
-            let mut check = if skip_window {
-                Program::part(&live_tools)
+        let ship = self.ship.borrow();
+        let program = || {
+            if skip_window {
+                Program::part(&ship.q.tools)
             } else {
                 make(&dir)
-            };
-            check
-                .args(["check", "--no-update"])
-                .args(parts)
-                .current_dir(&dir)
-                .stdin(Stdio::null())
-                .stdout(out)
-                .stderr(err);
-            Process::own_env(&mut check);
-            check.env("PR_WATCH_TOOLS", &dir);
-            check
-                .status()
-                .ok()
-                .and_then(|status| status.code())
-                .unwrap_or(-1)
+            }
         };
-        let mut flakes: Vec<String> = vec![];
-        let first = CheckParts::run(&mut run, &FIRST_RUN, log, false, &mut |parts| {
-            flakes.extend_from_slice(parts);
-        });
-        self.flaky(&mut flakes);
+        let dev = DevChecks {
+            ship: &ship,
+            dev: &dir,
+            sha: &head,
+            log,
+            program: &program,
+        };
+        let first = dev.run(&CheckParts::asked_by(files.as_deref()), false);
         if skip_window {
-            return first;
+            return first == DevEnd::Passed;
         }
-        let window = CheckParts::run(&mut run, &["window"], log, true, &mut |parts| {
-            flakes.extend_from_slice(parts);
-        });
-        self.flaky(&mut flakes);
-        window && first
+        let window = dev.run(&["window"], true);
+        first == DevEnd::Passed && window == DevEnd::Passed
     }
 
     fn hold(&self) {

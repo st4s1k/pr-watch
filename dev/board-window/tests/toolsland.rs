@@ -1,9 +1,9 @@
 use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
+use prw_dev::ship::devchecks::CheckParts;
 use prw_dev::ship::train::TrainResult;
 use prw_dev::toolsland::checkfailed::CheckFailed;
-use prw_dev::toolsland::checkparts::CheckParts;
 use prw_dev::toolsland::clock::Clock;
 use prw_dev::toolsland::git::Git;
 use prw_dev::toolsland::queue::{LandQueue, PartWords};
@@ -1215,6 +1215,29 @@ fn an_empty_branch_counted_only_after_the_fetch_is_not_marked_done() {
         !w.steps.iter().any(|s| s.starts_with("queue done")),
         "{:?}",
         w.steps
+    );
+}
+
+#[test]
+fn the_changed_files_say_which_dev_checks_run() {
+    let mod_parts = ["tests", "types", "plugin", "strings"];
+    for (file, parts) in [
+        ("docs/a.md", &["strings"][..]),
+        ("crates/x/src/a.rs", &["strings"]),
+        ("dev/board-window/src/a.rs", &["strings"]),
+        ("dev/settle-mod/hooks/register.ts", &mod_parts),
+        ("dev/runner/x.py", &["readers", "strings"]),
+        ("docs/x.py", &["strings"]),
+    ] {
+        assert_eq!(
+            CheckParts::asked_by(Some(&[file.to_string()])),
+            parts,
+            "{file}"
+        );
+    }
+    assert_eq!(
+        CheckParts::asked_by(None),
+        ["tests", "types", "plugin", "readers", "strings"]
     );
 }
 

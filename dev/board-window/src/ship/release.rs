@@ -1,5 +1,6 @@
 use super::cargo::Checks;
 use super::clock::Clock;
+use super::devchecks::DevParts;
 use super::flight::Flight;
 use super::freeze::Freeze;
 use super::git::{CutEnd, Git, ReleaseState};
@@ -29,7 +30,7 @@ pub trait SymbolsKeep {
     fn keep_symbols(&self, version: &str);
 }
 
-pub trait ShipRelease: LandingTurn + CutLock + ScanStop + SymbolsKeep {
+pub trait ShipRelease: LandingTurn + CutLock + ScanStop + SymbolsKeep + DevParts {
     fn hold(&self, what: &str, next: &str);
     fn let_go(&self);
     fn say(&self, line: &str);

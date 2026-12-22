@@ -2,6 +2,7 @@ use prw_dev::ship::cargo::{Cargo, Checks};
 use prw_dev::ship::cicheck::{CiOutcome, RunCancelled};
 use prw_dev::ship::clock::Clock;
 use prw_dev::ship::covered::Covered;
+use prw_dev::ship::devchecks::{DevEnd, DevParts};
 use prw_dev::ship::flight::Flight;
 use prw_dev::ship::freeze::Freeze;
 use prw_dev::ship::git::{CloudChecks, CutEnd, DraftRelease, Git, HandRefusal, ReleaseState};
@@ -119,12 +120,21 @@ pub struct Kit {
     pub cloud_checked: Vec<String>,
     pub ci_checks: Vec<CiOutcome>,
     pub ci_calls: Vec<String>,
+    pub dev_ends: Vec<DevEnd>,
+    pub dev_runs: Vec<String>,
     pub standing_log: Vec<(
         &'static str,
         prw_dev::standing::Stage,
         Option<prw_dev::standing::CheckKind>,
     )>,
     pub symbols_paths: Option<SymbolsPaths>,
+}
+
+pub fn dev_red(part: &str) -> DevEnd {
+    DevEnd::Red {
+        bad: vec![part.into()],
+        log: "/t/sessions/dev.log".into(),
+    }
 }
 
 pub fn ended(result: &str, model: &str) -> SessionEnd {
@@ -229,6 +239,8 @@ pub fn kit() -> Kit {
         cloud_checked: vec![],
         ci_checks: vec![],
         ci_calls: vec![],
+        dev_ends: vec![],
+        dev_runs: vec![],
         standing_log: vec![],
         symbols_paths: None,
     }
@@ -933,6 +945,18 @@ impl ShipRelease for Roles {
     fn test_passes(&self, _sha: &str, tests: &[String]) -> bool {
         let w = self.borrow();
         !tests.is_empty() && tests.iter().all(|t| w.passing_tests.contains(t))
+    }
+}
+
+impl DevParts for Roles {
+    fn dev_parts(&self, sha: &str, parts: &[&str]) -> DevEnd {
+        let mut w = self.borrow_mut();
+        w.dev_runs.push(format!("{} {sha}", parts.join(" ")));
+        if w.dev_ends.is_empty() {
+            DevEnd::Passed
+        } else {
+            w.dev_ends.remove(0)
+        }
     }
 }
 

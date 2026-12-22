@@ -2,6 +2,7 @@ use crate::common::traced;
 use crate::queueworld;
 use crate::shipkit;
 use prw_dev::ship::cargo::{Cargo, Checks};
+use prw_dev::ship::devchecks::DevEnd;
 use prw_dev::ship::flight::Flight;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::{MacWait, POLL};
@@ -10,8 +11,9 @@ use prw_dev::ship::sessionend::SessionEnd;
 use prw_dev::ship::shipenv::ShipEnv;
 use prw_dev::ship::shipped::Shipped;
 use prw_dev::ship::shipping::Shipping;
+use prw_dev::ship::train::TrainResult;
 use prw_dev::ship::world::Real;
-use prw_dev::ship::wrong::Wrong;
+use prw_dev::ship::wrong::{Failing, Wrong};
 use prw_dev::ship::{Commit, ShipRelease, ShipWorld};
 use serde_json::json;
 use shipkit::{ended, kit, Kit};
@@ -1512,6 +1514,7 @@ fn a_clean_ship_lands_on_a_real_origin() {
         clone,
         q,
     } = queueworld::ready("ship-real");
+    queueworld::passes_dev_checks(&clone);
     queueworld::put(
         &q,
         "queued",
@@ -2640,7 +2643,7 @@ fn ship_with_train_closes_joins_before_train_and_opens_after() {
                 sha: SHA.into(),
                 bad: vec!["cargo".into()],
                 log: String::new(),
-                checks: Checks::default(),
+                failing: Failing::Cargo(Checks::default()),
             },
         };
         Shipping::new(c, c, c, c, c, c).ship_with_train(&train, &lane(""), SHA, TITLE)
@@ -2683,6 +2686,75 @@ fn a_commit_with_nothing_to_check_pushes_without_the_train() {
     );
     assert!(train.joined.borrow().is_empty());
     assert_eq!(w.steps_of("push"), ["push abc1234def"]);
+}
+
+#[test]
+fn a_private_word_in_a_lanes_commit_gets_a_fix_session_that_is_never_told_the_word() {
+    let mut w = changed(&[("docs/x.md", "Zorblax pays\n")]);
+    w.dev_ends = vec![shipkit::dev_red("strings")];
+    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    assert_eq!(
+        shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(w.dev_runs, ["strings abc1234def", "strings fixed00"]);
+    let [prompt] = w.prompts.as_slice() else {
+        panic!("one fix session: {:?}", w.prompts)
+    };
+    assert!(
+        prompt.starts_with(
+            "The dev checks fail on commit abc1234def (strings; log: /t/sessions/dev.log). Private words must leave the commit"
+        ),
+        "{prompt}"
+    );
+    let told = format!("{prompt}{}", w.said.join("\n"));
+    assert!(!told.to_lowercase().contains("zorblax"), "{told}");
+}
+
+#[test]
+fn a_commit_the_cloud_checked_still_gets_the_dev_checks() {
+    let mut w = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    w.cloud_checked = vec![SHA.into()];
+    assert_eq!(
+        shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(w.dev_runs, ["strings abc1234def"]);
+    assert_eq!(w.steps_of("cargo"), Vec::<&str>::new());
+}
+
+#[test]
+fn a_ship_whose_folder_cannot_be_put_at_the_commit_stops_and_blames_no_builder() {
+    let mut w = changed(&[("docs/x.md", "Words\n")]);
+    w.dev_ends = vec![DevEnd::NoFolder];
+    assert_eq!(
+        shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        Shipped::Stopping
+    );
+    assert!(w.prompts.is_empty() && w.steps_of("push").is_empty());
+}
+
+#[test]
+fn a_commit_the_dev_checks_failed_in_the_train_is_not_told_that_cargo_fails() {
+    let mut w = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    let train = FakeShipTrain {
+        result: TrainResult::Failed {
+            sha: SHA.into(),
+            bad: vec!["types".into()],
+            log: "/t/sessions/train-dev.log".into(),
+            failing: Failing::Dev,
+        },
+        ..FakeShipTrain::shipping("")
+    };
+    shipkit::ship_with_train(&mut w, &train, &lane("bugs"), SHA, TITLE);
+    let prompt = &w.prompts[0];
+    assert!(
+        prompt.starts_with(
+            "The dev checks fail on commit abc1234def (types; log: /t/sessions/train-dev.log). This runs them again: `"
+        ) && prompt.contains("run check --no-update types`"),
+        "{prompt}"
+    );
 }
 
 #[test]

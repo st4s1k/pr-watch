@@ -12,6 +12,7 @@ use prw_dev::ship::train::{
 use prw_dev::ship::trainworld::TrainReal;
 use prw_dev::ship::trylock::TryLock;
 use prw_dev::ship::world::Real as Ship;
+use prw_dev::ship::wrong::Failing;
 use prw_dev::ship::{Git, ShipRelease};
 use serde_json::{json, Value};
 use std::cell::{Cell, RefCell};
@@ -107,10 +108,10 @@ impl FakeTrain {
             TrainCheck::Red {
                 bad: vec!["clippy".to_string()],
                 log: "/t/train.log".to_string(),
-                checks: Checks {
+                failing: Failing::Cargo(Checks {
                     app: true,
                     ..Checks::default()
-                },
+                }),
             }
         } else {
             TrainCheck::Green
@@ -321,10 +322,10 @@ fn red_alone(id: &str) -> Own {
     Own::Red(RedFail {
         bad: vec![format!("{id} alone")],
         log: format!("/t/{id}.log"),
-        checks: Checks {
+        failing: Failing::Cargo(Checks {
             devboard: true,
             ..Checks::default()
-        },
+        }),
     })
 }
 
@@ -333,10 +334,10 @@ fn failed_alone(id: &str, sha: &str) -> TrainResult {
         sha: sha.to_string(),
         bad: vec![format!("{id} alone")],
         log: format!("/t/{id}.log"),
-        checks: Checks {
+        failing: Failing::Cargo(Checks {
             devboard: true,
             ..Checks::default()
-        },
+        }),
     }
 }
 
@@ -556,10 +557,10 @@ fn red_clippy() -> TrainCheck {
     TrainCheck::Red {
         bad: vec!["clippy".to_string()],
         log: "/t/train.log".to_string(),
-        checks: Checks {
+        failing: Failing::Cargo(Checks {
             app: true,
             ..Checks::default()
-        },
+        }),
     }
 }
 
@@ -1138,7 +1139,8 @@ fn real_train_tools_checks_uses_live_prw_dev_without_cargo_build() {
             "origin/main",
         ],
     );
-    let sha = commit_file(&wt, "dev/work.md", "# Updated\n", "Update work.md");
+    let sha = commit_file(&wt, "dev/board-window/src/a.rs", "\n", "Update the board");
+    ci_checked(&w.clone, &sha);
 
     let mut ship = Ship::on(
         queueworld::queue_of(&w.clone),
@@ -1148,17 +1150,90 @@ fn real_train_tools_checks_uses_live_prw_dev_without_cargo_build() {
     ship.loud = false;
     let train = TrainReal::of(&ship);
     let base = train.fetch_main();
-    let mut car = real_car("tools", "tools", &sha, "Update work", "tools", &base);
+    let mut car = real_car("tools", "tools", &sha, "Update the board", "tools", &base);
     car.branch = "tools/doc-edit".to_string();
     let tip = train.stack_car(&base, &car).unwrap();
     let check = train.check_tip(&[StackedCar { car, tip }]);
     assert_eq!(check, Ok(TrainCheck::Green));
     let ran = fs::read_to_string(&ran_log).unwrap_or_default();
-    assert!(
-        ran.contains("run check --no-update tests types plugin readers strings"),
-        "{ran}"
-    );
+    assert_eq!(ran, "run check --no-update strings\n");
     assert!(!ship.work.join("train/dev/board-window/target").exists());
+}
+
+#[test]
+fn real_train_names_a_part_that_failed_then_passed_alone_in_flaky_log() {
+    let w = queueworld::ready("train-flaky-part");
+    let ran = w.tmp.join("ran");
+    let program = Program::of(&w.q.tools);
+    fs::create_dir_all(program.parent().unwrap()).unwrap();
+    let script = format!(
+        "#!/bin/sh\necho \"$*\" >> \"{0}\"\n[ $(wc -l < \"{0}\") = 1 ] && {{ echo \"FAILED: types\"; exit 1; }}\nexit 0\n",
+        ran.display()
+    );
+    fs::write(&program, script).unwrap();
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    let base = queueworld::git(&w.clone, &["rev-parse", "origin/main"]);
+    let sha = commit_file(&w.clone, "dev/settle-mod/a.ts", "\n", "The mod");
+    let mut ship = Ship::on(queueworld::queue_of(&w.clone), Lane::of("", "", "", ""));
+    ship.work = w.tmp.join("work");
+    ship.loud = false;
+    let train = TrainReal::of(&ship);
+    let car = real_car("", "app", &sha, "The mod", "", &base);
+
+    let check = train.check_tip(&[StackedCar {
+        car,
+        tip: sha.clone(),
+    }]);
+
+    assert_eq!(check, Ok(TrainCheck::Green));
+    assert_eq!(
+        fs::read_to_string(&ran).unwrap(),
+        "run check --no-update tests types plugin strings\nrun check --no-update types\n"
+    );
+    let flaky = fs::read_to_string(w.q.tools.join("state/flaky.log")).unwrap();
+    assert!(
+        flaky.ends_with(&format!(" {} check-part:types\n", &sha[..7])),
+        "{flaky}"
+    );
+}
+
+#[test]
+fn a_ship_reads_from_the_train_that_the_dev_checks_failed_it() {
+    let w = queueworld::ready("train-dev-result");
+    let ship = Ship::on(queueworld::queue_of(&w.clone), Lane::of("", "", "", ""));
+    let train = TrainReal::of(&ship);
+    let failed = TrainResult::Failed {
+        sha: "abc1234def".into(),
+        bad: vec!["strings".into()],
+        log: "/t/dev.log".into(),
+        failing: Failing::Dev,
+    };
+    train.write_result("app-1-abc1234", &failed);
+    assert_eq!(train.read_result("app-1-abc1234"), Some(failed));
+}
+
+#[test]
+fn real_train_with_a_private_word_in_an_app_car_is_red_and_never_says_the_word() {
+    let w = queueworld::ready("train-private-word");
+    queueworld::searches_for(&w, "zorblax");
+    let base = queueworld::git(&w.clone, &["rev-parse", "origin/main"]);
+    let sha = commit_file(&w.clone, "docs/note.md", "Zorblax pays\n", "A note");
+    let mut ship = Ship::on(queueworld::queue_of(&w.clone), Lane::of("", "", "", ""));
+    ship.work = w.tmp.join("work");
+    ship.loud = false;
+    let train = TrainReal::of(&ship);
+    let car = real_car("", "app", &sha, "A note", "", &base);
+
+    let check = train.check_tip(&[StackedCar { car, tip: sha }]);
+
+    let Ok(TrainCheck::Red { bad, log, .. }) = check else {
+        panic!("a private word must stop the train: {check:?}");
+    };
+    assert_eq!(bad, ["strings"]);
+    let found = fs::read_to_string(&log).unwrap();
+    assert!(found.contains("docs/note.md:1:"), "{found}");
+    let said = queueworld::log(&w.q);
+    assert!(!said.to_lowercase().contains("zorblax"), "{said}");
 }
 
 #[test]
@@ -1540,7 +1615,7 @@ fn real_train_boards_only_the_cars_it_takes_out_itself_and_none_that_is_red_alon
         (fail.bad, fail.log),
         (vec!["x y".into()], "/t/x.log".into())
     );
-    assert!(fail.checks.app);
+    assert!(matches!(fail.failing, Failing::Cargo(checks) if checks.app));
 
     assert!(train.take_out(&left));
     assert!(!train.take_out(&left));
@@ -1573,6 +1648,7 @@ fn a_lock_of_a_dead_process_is_free_and_one_of_a_live_process_is_not() {
 #[test]
 fn real_train_check_tip_keeps_ci_checked_after_clean_replay() {
     let w = queueworld::ready("train-ci-replay");
+    queueworld::passes_dev_checks(&w.clone);
     let base = queueworld::git(&w.clone, &["rev-parse", "origin/main"]);
 
     let wt = w.tmp.join("wt-ci");
@@ -1994,7 +2070,11 @@ fn real_train_lands_proven_car_on_main_tip_before_bisect_and_skips_after_main_mo
     let w = queueworld::ready("train-proven-tip");
     let live_bin = Program::of(&w.q.tools);
     fs::create_dir_all(live_bin.parent().unwrap()).unwrap();
-    fs::write(&live_bin, "#!/bin/sh\necho \"tests failed\"\nexit 1\n").unwrap();
+    fs::write(
+        &live_bin,
+        "#!/bin/sh\ngrep -q Bad work.md && exit 1\nexit 0\n",
+    )
+    .unwrap();
     fs::set_permissions(&live_bin, fs::Permissions::from_mode(0o755)).unwrap();
 
     let m0 = queueworld::git(&w.clone, &["rev-parse", "origin/main"]);

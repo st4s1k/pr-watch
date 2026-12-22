@@ -9,6 +9,7 @@ use super::push::Push;
 use super::release::ShipRelease;
 use super::steps::Steps;
 use super::world::Real;
+use super::wrong::Failing;
 use super::{short, MAIN};
 use crate::cmds::targetsweep::Worktrees;
 use crate::queue::Queue;
@@ -103,6 +104,10 @@ impl HandPush {
         let Some(mut sha) = Self::rebased(git, release, here) else {
             return 1;
         };
+        if Push::dev_checked(git, release, &sha).is_err() {
+            Self::unchecked(release, "dev");
+            return 1;
+        }
         let checks = Push::needed(git, &old, &sha);
         if !checks.is_empty() && !Self::checked(clock, git, release, &sha, checks) {
             return 1;
@@ -113,8 +118,9 @@ impl HandPush {
             let Some(moved) = Self::rebased(git, release, here) else {
                 return 1;
             };
-            if Push::replay_checked(clock, git, release, &sha, &moved).is_err() {
-                Self::unchecked(release, "full");
+            if let Err(broke) = Push::replay_checked(clock, git, release, &sha, &moved) {
+                let dev = broke.is_some_and(|broke| broke.failing == Failing::Dev);
+                Self::unchecked(release, if dev { "dev" } else { "full" });
                 return 1;
             }
             sha = moved;

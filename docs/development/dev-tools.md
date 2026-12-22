@@ -145,6 +145,8 @@ login):
   Two ships that push at the same moment can refuse each other, so a push is tried 3 times, 5 seconds apart. After the
   third refusal the line in the log says what git said.
   A merge train does not run that fallback itself. It frees the train, and each of its commits ships on its own.
+  After the cloud's check, the train, a ship and `hand-push` (which runs them first) search every commit for private words, and
+  run the settle mod's three parts and the Python part when its files ask for them (`ship/devchecks.rs`).
 
   On this Mac, the app tests run only for the crates a change touches and the crates that use them. A change outside
   `crates/` folders, such as `Cargo.lock` or `.config/nextest.toml`, runs them all. The dev board tests run for the crates the dev board depends

@@ -58,3 +58,7 @@ Why: in a month, 54 of 381 fixes were about a harmless step that a guard refused
 
 Then (2026-12-22): a `sed` without `-n` and without a file passes, because its script is what is judged. A word given to `echo` or `true`, or to `printf` after its format, is text, also when it starts with a dash. `printf -v` stays refused, because it sets a shell variable such as `PATH`.
 Why: in the first two days of that week the guard refused 98 steps, and about 80 of them did what the session may do anyway.
+
+Then (2026-12-22): Errors shows the refused steps as examples in the week's row, not as a row each. For each reason, and for each missing program or option, the row has the count. It also has up to 3 steps with the answer the session heard. The next week's first refused step closes the row. The history keeps every step.
+Was: each refused step had its own row beside the weekly count.
+Why: Errors held 101 open rows, and 100 of them were single refused steps that nobody read. A real error stood between them.

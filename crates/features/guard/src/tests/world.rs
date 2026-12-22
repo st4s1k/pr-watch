@@ -7,6 +7,7 @@ use prw_errors::Record;
 use prw_store::store;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
+use testkit::{RefusedStep, RefusedSteps};
 
 use crate::limits::{Limits, Locate, Place};
 use crate::pass::{Hook, Pass};
@@ -215,7 +216,6 @@ pub(crate) fn records(s: &World) -> Vec<Value> {
                 "source": record.source,
                 "message": record.message,
                 "detail": record.detail,
-                "fixHint": record.fix_hint,
                 "count": record.count,
                 "notice": record.notice,
             })
@@ -223,51 +223,20 @@ pub(crate) fn records(s: &World) -> Vec<Value> {
         .collect()
 }
 
-pub(crate) fn refusal_records(s: &World) -> usize {
-    records(s)
-        .into_iter()
-        .filter(|record| {
-            !record["message"]
-                .as_str()
-                .is_some_and(|message| message.starts_with("Steps the guard refused"))
-        })
-        .count()
+pub(crate) fn refusal_records(s: &World) -> i64 {
+    RefusedSteps(&records(s)).count()
 }
 
 pub(crate) fn week_records(s: &World) -> Vec<Value> {
-    records(s)
-        .into_iter()
-        .filter(|record| {
-            record["message"]
-                .as_str()
-                .is_some_and(|message| message.starts_with("Steps the guard refused"))
-        })
-        .collect()
+    RefusedSteps(&records(s)).weeks().cloned().collect()
 }
 
-pub(crate) fn refusal_record(s: &World, step: &str) -> Value {
-    records(s)
-        .into_iter()
-        .filter(|record| {
-            !record["message"]
-                .as_str()
-                .is_some_and(|message| message.starts_with("Steps the guard refused"))
-        })
-        .find(|record| {
-            record["message"]
-                .as_str()
-                .is_some_and(|message| message.contains(step))
-        })
-        .unwrap_or_else(|| panic!("no record of {step}"))
+pub(crate) fn refusal_record(s: &World, step: &str) -> RefusedStep {
+    RefusedSteps(&records(s)).find(step)
 }
 
-pub(crate) fn nothing_to_add(s: &World, step: &str) -> String {
-    let record = refusal_record(s, step);
-    assert_eq!(record["severity"], "info", "{record}");
-    let hint = record["fixHint"].as_str().unwrap_or_default().to_string();
-    assert!(hint.contains("nothing is to add"), "{hint}");
-    assert!(!hint.contains("lacks it"), "{hint}");
-    hint
+pub(crate) fn nothing_to_add(s: &World, step: &str) -> RefusedStep {
+    RefusedSteps(&records(s)).nothing_to_add(step)
 }
 
 impl World {

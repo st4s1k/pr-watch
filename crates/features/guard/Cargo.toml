@@ -22,6 +22,7 @@ thiserror.workspace = true
 [dev-dependencies]
 proptest.workspace = true
 prw-errors.workspace = true
+prw-types = { workspace = true, features = ["mocks"] }
 testkit = { path = "../../testkit" }
 
 [lib]

@@ -6,7 +6,6 @@ use serde_json::json;
 
 use crate::error::{Fault, Reason};
 use crate::refused::Refused;
-use crate::week::WeekCount;
 use crate::world::{
     agy_hook, bash, bash_placed, hook, limits, nothing_to_add, raw_hook, raw_hook_panicking,
     records, refusal_record, refusal_records, refused, week_records, world,
@@ -22,16 +21,14 @@ fn a_refused_git_grep_o_is_info_with_week_count() {
     assert!(refused(&grep_o), "{}", grep_o.err);
     assert!(grep_o.err.contains("-O"), "{}", grep_o.err);
     let rec = refusal_record(&s, "git grep");
-    assert_eq!(rec["severity"], "info", "{rec}");
-    let hint = rec["fixHint"].as_str().unwrap_or_default();
-    assert!(hint.contains("week's count"), "{hint}");
+    assert_eq!(rec.severity, "info");
+    assert_eq!(rec.reason, "missing git grep -O");
 
     let stash = bash(&s, &conflict, &folder, "git stash");
     assert!(refused(&stash), "{}", stash.err);
     let gap = refusal_record(&s, "git stash");
-    assert_eq!(gap["severity"], "info", "{gap}");
-    let hint = gap["fixHint"].as_str().unwrap_or_default();
-    assert!(hint.contains("week's count"), "{hint}");
+    assert_eq!(gap.severity, "info");
+    assert_eq!(gap.reason, "unproved");
 }
 
 #[test]
@@ -42,8 +39,12 @@ fn a_prw_read_form_it_does_not_take_is_info_with_nothing_to_add() {
     let wrong = bash(&s, &review, &folder, "pr-watch read foo x");
     assert!(refused(&wrong), "{}", wrong.err);
     assert!(wrong.err.contains("pr-watch read takes"), "{}", wrong.err);
-    let hint = nothing_to_add(&s, "pr-watch read foo");
-    assert!(hint.contains("pr-watch read takes"), "{hint}");
+    let step = nothing_to_add(&s, "pr-watch read foo");
+    assert!(
+        step.answer.contains("pr-watch read takes"),
+        "{}",
+        step.answer
+    );
     assert_eq!(refusal_records(&s), 1);
 }
 
@@ -65,8 +66,8 @@ fn a_refused_read_of_claudes_shared_temp_folder_is_info() {
             read.err
         );
     }
-    let hint = nothing_to_add(&s, &find);
-    assert!(hint.contains("kept off on purpose"), "{hint}");
+    let step = nothing_to_add(&s, &find);
+    assert_eq!(step.reason, "kept off");
 }
 
 #[test]
@@ -82,9 +83,9 @@ fn a_refused_gh_is_info_and_names_pr_watch_read_words() {
             view.err
         );
     }
-    let hint = nothing_to_add(&s, "gh pr view 12");
-    assert!(hint.contains("kept off on purpose"), "{hint}");
-    assert!(hint.contains("read words"), "{hint}");
+    let step = nothing_to_add(&s, "gh pr view 12");
+    assert_eq!(step.reason, "kept off");
+    assert!(step.answer.contains("read words"), "{}", step.answer);
     assert_eq!(refusal_records(&s), 2);
 }
 
@@ -100,9 +101,9 @@ fn a_step_refused_for_a_dollar_in_double_quotes_is_info_with_nothing_to_add() {
     let double = bash(&s, &fix, &folder, r#"grep -nE "Skipped: $N" build.log"#);
     assert!(refused(&double), "{}", double.err);
     assert!(double.err.contains("use single quotes"), "{}", double.err);
-    let hint = nothing_to_add(&s, "grep -nE");
-    assert!(hint.contains("only its quotes were refused"), "{hint}");
-    assert!(hint.contains("use single quotes"), "{hint}");
+    let step = nothing_to_add(&s, "grep -nE");
+    assert_eq!(step.reason, "quotes");
+    assert!(step.answer.contains("use single quotes"), "{}", step.answer);
     assert_eq!(refusal_records(&s), 1);
 
     let subshell = bash(&s, &fix, &folder, "(cat build.log)");
@@ -118,14 +119,14 @@ fn a_step_refused_for_its_shell_form_is_info_and_a_step_no_list_has_a_warning() 
     let subshell = bash(&s, &review, &folder, "(ls)");
     assert!(refused(&subshell), "{}", subshell.err);
     assert!(subshell.err.contains("subshell"), "{}", subshell.err);
-    let hint = nothing_to_add(&s, "(ls)");
-    assert!(hint.contains("shell form"), "{hint}");
+    let step = nothing_to_add(&s, "(ls)");
+    assert_eq!(step.reason, "shell");
 
     let open = bash(&s, &review, &folder, "pr-watch read code orders 'a");
     assert!(refused(&open), "{}", open.err);
     assert!(open.err.contains("a quote is not closed"), "{}", open.err);
-    let hint = nothing_to_add(&s, "pr-watch read code orders 'a");
-    assert!(hint.contains("shell form"), "{hint}");
+    let step = nothing_to_add(&s, "pr-watch read code orders 'a");
+    assert_eq!(step.reason, "shell");
 
     let quoted = bash(&s, &review, &folder, "pr-watch read code orders 'a|b'");
     assert_eq!(quoted.code, 0, "{}", quoted.err);
@@ -133,11 +134,8 @@ fn a_step_refused_for_its_shell_form_is_info_and_a_step_no_list_has_a_warning() 
     let jq = bash(&s, &review, &folder, "jq x");
     assert!(refused(&jq), "{}", jq.err);
     let gap = refusal_record(&s, "jq x");
-    assert_eq!(gap["severity"], "info", "{gap}");
-    assert!(gap["fixHint"]
-        .as_str()
-        .unwrap_or_default()
-        .contains("week's count"));
+    assert_eq!(gap.severity, "info");
+    assert_eq!(gap.reason, "missing jq");
 }
 
 #[test]
@@ -153,8 +151,8 @@ fn a_refused_curl_is_info_and_names_pr_watch_read_words() {
         assert!(refused(&curl), "{kind}: {}", curl.err);
         assert!(curl.err.contains("read words"), "{kind}: {}", curl.err);
     }
-    let hint = nothing_to_add(&s, "curl -s");
-    assert!(hint.contains("read words"), "{hint}");
+    let step = nothing_to_add(&s, "curl -s");
+    assert!(step.answer.contains("read words"), "{}", step.answer);
     assert_eq!(refusal_records(&s), 2);
 }
 
@@ -176,7 +174,7 @@ fn a_refused_mkdir_outside_own_folders_is_info() {
     );
     assert!(refused(&review), "review: {}", review.err);
     let rec = refusal_record(&s, "mkdir -p");
-    assert_eq!(rec["severity"], "info", "{rec}");
+    assert_eq!(rec.severity, "info");
 }
 
 #[test]
@@ -205,11 +203,8 @@ fn a_refused_git_fetch_is_info_and_names_the_read_of_origin_main() {
             "{kind}: {}",
             fetch.err
         );
-        let hint = nothing_to_add(
-            &s,
-            &format!("A {kind} session: a step was refused: git fetch"),
-        );
-        assert!(hint.contains("kept off on purpose"), "{hint}");
+        let step = nothing_to_add(&s, &format!("{kind} session: git fetch"));
+        assert_eq!(step.reason, "kept off");
     }
     assert_eq!(refusal_records(&s), 3, "one record per kind");
 }
@@ -225,8 +220,8 @@ fn a_refused_cp_in_part_4_is_info() {
         &format!("cp a.sh {outside}/x/a.sh"),
     );
     assert!(refused(&cp), "{}", cp.err);
-    let rec = refusal_record(&s, "A fix session: a step was refused: cp");
-    assert_eq!(rec["severity"], "info", "{rec}");
+    let rec = refusal_record(&s, "fix session: cp");
+    assert_eq!(rec.severity, "info");
 }
 
 #[test]
@@ -241,8 +236,8 @@ fn a_refused_git_option_that_writes_a_file_is_info() {
     );
     assert!(refused(&show), "{}", show.err);
     assert!(show.err.contains("outside"), "{}", show.err);
-    let rec = refusal_record(&s, "A fix session: a step was refused: git show");
-    assert_eq!(rec["severity"], "info", "{rec}");
+    let rec = refusal_record(&s, "fix session: git show");
+    assert_eq!(rec.severity, "info");
 
     let unlisted = bash(
         &s,
@@ -272,8 +267,8 @@ fn a_refused_ticket_start_names_the_tickets_chat_and_is_info() {
         "{}",
         start.err
     );
-    let hint = nothing_to_add(&s, "ticket-workflow ticket-start");
-    assert!(hint.contains("kept off on purpose"), "{hint}");
+    let step = nothing_to_add(&s, "ticket-workflow ticket-start");
+    assert_eq!(step.reason, "kept off");
 
     let nope = bash(&s, &build, &folder, "ticket-workflow nope");
     assert!(refused(&nope), "{}", nope.err);
@@ -284,7 +279,7 @@ fn a_refused_ticket_start_names_the_tickets_chat_and_is_info() {
         nope.err
     );
     let gap = refusal_record(&s, "ticket-workflow nope");
-    assert_eq!(gap["severity"], "info", "{gap}");
+    assert_eq!(gap.severity, "info");
 }
 
 #[test]
@@ -305,7 +300,7 @@ fn a_bare_form_of_a_review_word_names_the_full_word_and_is_info() {
         bare.err
     );
     let record = refusal_record(&s, "pr-watch heartbeat");
-    assert_eq!(record["severity"], "info", "{record}");
+    assert_eq!(record.severity, "info");
 }
 
 #[test]
@@ -320,8 +315,8 @@ fn a_refused_agy_helper_tool_is_info_with_nothing_to_add() {
 
     let denied = agy_hook(&s, &review, &call);
     assert!(refused(&denied), "{}", denied.err);
-    let hint = nothing_to_add(&s, "enter_plan_mode");
-    assert!(hint.contains("kept off on purpose"), "{hint}");
+    let step = nothing_to_add(&s, "enter_plan_mode");
+    assert_eq!(step.reason, "kept off");
     assert_eq!(refusal_records(&s), 1);
 }
 
@@ -428,13 +423,13 @@ fn on_agy_a_refused_search_web_call_logs_as_info() {
 
     let search = agy_hook(&s, &review, &call("search_web"));
     assert!(refused(&search), "{}", search.err);
-    let hint = nothing_to_add(&s, "search_web");
-    assert!(hint.contains("kept off on purpose"), "{hint}");
+    let step = nothing_to_add(&s, "search_web");
+    assert_eq!(step.reason, "kept off");
 
     let unknown = agy_hook(&s, &review, &call("nope_tool"));
     assert!(refused(&unknown), "{}", unknown.err);
     let gap = refusal_record(&s, "nope_tool");
-    assert_eq!(gap["severity"], "info", "{gap}");
+    assert_eq!(gap.severity, "info");
 }
 
 #[test]
@@ -455,8 +450,8 @@ fn on_agy_a_refused_update_steps_call_logs_as_info() {
         "{}",
         step.err
     );
-    let hint = nothing_to_add(&s, "update_steps");
-    assert!(hint.contains("kept off on purpose"), "{hint}");
+    let step = nothing_to_add(&s, "update_steps");
+    assert_eq!(step.reason, "kept off");
 }
 
 #[test]
@@ -481,8 +476,8 @@ fn a_refused_python3_in_a_review_session_logs_as_info() {
     ] {
         let run = bash(&s, &review, &folder, command);
         assert!(refused(&run), "{command}: {}", run.err);
-        let hint = nothing_to_add(&s, needle);
-        assert!(hint.contains("kept off on purpose"), "{command}: {hint}");
+        let step = nothing_to_add(&s, needle);
+        assert_eq!(step.reason, "kept off", "{command}");
     }
 }
 
@@ -493,8 +488,8 @@ fn a_refused_dotnet_in_a_review_session_logs_as_info() {
 
     let run = bash(&s, &review, &folder, "dotnet --version");
     assert!(refused(&run), "{}", run.err);
-    let hint = nothing_to_add(&s, "dotnet --version");
-    assert!(hint.contains("kept off on purpose"), "{hint}");
+    let step = nothing_to_add(&s, "dotnet --version");
+    assert_eq!(step.reason, "kept off");
 }
 
 #[test]
@@ -580,9 +575,8 @@ fn a_read_of_a_watched_repos_clone_names_read_code_and_is_info() {
         "{}",
         ls.err
     );
-    let hint = nothing_to_add(&s, "team-repo-auth");
-    assert!(hint.contains("kept off on purpose"), "{hint}");
-    assert!(!hint.contains("has a prw command"), "{hint}");
+    let step = nothing_to_add(&s, "team-repo-auth");
+    assert_eq!(step.reason, "kept off");
 }
 
 #[test]
@@ -594,8 +588,8 @@ fn a_refused_cd_is_info_and_names_the_full_path_and_git_c() {
         assert!(run.err.contains("full path"), "{kind}: {}", run.err);
         assert!(run.err.contains("git -C <folder>"), "{kind}: {}", run.err);
     }
-    let hint = nothing_to_add(&s, "cd sub");
-    assert!(hint.contains("kept off on purpose"), "{hint}");
+    let step = nothing_to_add(&s, "cd sub");
+    assert_eq!(step.reason, "kept off");
 }
 
 #[test]
@@ -626,8 +620,8 @@ fn a_refused_git_option_before_the_command_is_info_with_nothing_to_add() {
         let run = bash(&s, &fix, &folder, command);
         assert!(refused(&run), "{command}: {}", run.err);
         assert!(run.err.contains("git's own options"), "{}", run.err);
-        let hint = nothing_to_add(&s, command);
-        assert!(hint.contains("kept off on purpose"), "{hint}");
+        let step = nothing_to_add(&s, command);
+        assert_eq!(step.reason, "kept off");
     }
 }
 
@@ -639,8 +633,8 @@ fn sqlite3_is_refused_by_the_guard() {
     let run = bash(&s, &build, &folder, "sqlite3 pr-watch.db 'SELECT 1'");
     assert!(refused(&run), "{}", run.err);
     assert!(run.err.contains("sqlite3 stays off"), "{}", run.err);
-    let hint = nothing_to_add(&s, "sqlite3 pr-watch.db");
-    assert!(hint.contains("kept off on purpose"), "{hint}");
+    let step = nothing_to_add(&s, "sqlite3 pr-watch.db");
+    assert_eq!(step.reason, "kept off");
 }
 
 #[test]
@@ -745,8 +739,8 @@ fn a_refused_write_to_a_read_only_folder_is_info() {
     );
     assert!(refused(&out), "{}", out.err);
     assert!(out.err.contains("read-only"), "{}", out.err);
-    let hint = nothing_to_add(&s, "A fix session: a step was refused: Write");
-    assert!(hint.contains("kept off on purpose"), "{hint}");
+    let step = nothing_to_add(&s, "fix session: Write");
+    assert_eq!(step.reason, "kept off");
 }
 
 #[test]
@@ -765,8 +759,8 @@ fn a_refused_read_of_a_disallowed_skill_is_info() {
     );
     assert!(refused(&out), "{}", out.err);
     assert!(out.err.contains("outside your folders"), "{}", out.err);
-    let hint = nothing_to_add(&s, "A review session: a step was refused: Read");
-    assert!(hint.contains("kept off on purpose"), "{hint}");
+    let step = nothing_to_add(&s, "review session: Read");
+    assert_eq!(step.reason, "kept off");
 }
 
 #[test]
@@ -784,8 +778,8 @@ fn a_refused_wrong_binary_call_is_info_with_nothing_to_add() {
         "{}",
         prw_in_build.err
     );
-    let hint = nothing_to_add(&s, "prw jira text");
-    assert!(hint.contains("has a prw command to use instead"), "{hint}");
+    let step = nothing_to_add(&s, "prw jira text");
+    assert_eq!(step.reason, "use instead");
 
     let tw_in_review = bash(&s, &review, &folder, "ticket-workflow --help");
     assert!(refused(&tw_in_review), "{}", tw_in_review.err);
@@ -796,8 +790,8 @@ fn a_refused_wrong_binary_call_is_info_with_nothing_to_add() {
         "{}",
         tw_in_review.err
     );
-    let hint = nothing_to_add(&s, "ticket-workflow --help");
-    assert!(hint.contains("has a prw command to use instead"), "{hint}");
+    let step = nothing_to_add(&s, "ticket-workflow --help");
+    assert_eq!(step.reason, "use instead");
     assert_eq!(refusal_records(&s), 2);
 }
 
@@ -826,8 +820,8 @@ fn writes_under_git_are_refused_as_info() {
     );
     assert!(refused(&first), "{}", first.err);
     assert!(first.err.contains(".git"), "{}", first.err);
-    let hint = nothing_to_add(&s, "A review session: a step was refused: Write");
-    assert!(hint.contains(".git"), "{hint}");
+    let step = nothing_to_add(&s, "review session: Write");
+    assert!(step.answer.contains(".git"), "{}", step.answer);
 
     for kind in crate::kinds::guarded() {
         let own = limits(kind.word(), &folder, &[]);
@@ -1082,14 +1076,8 @@ fn which_helm_in_review_passes_on_claude_and_agy_while_unknown_helm_is_info() {
     );
     assert!(refused(&unknown), "{}", unknown.err);
     let record = refusal_record(&s, "yq .");
-    assert_eq!(record["severity"], "info", "{record}");
-    assert!(
-        !record["fixHint"]
-            .as_str()
-            .unwrap_or_default()
-            .contains("lacks it"),
-        "{record}"
-    );
+    assert_eq!(record.severity, "info");
+    assert_eq!(record.reason, "missing yq");
 }
 
 #[test]
@@ -1115,7 +1103,7 @@ fn every_tool_check_error_variant_logs_as_info_on_claude_and_agy() {
         );
         assert!(refused(&out), "claude {command}: {}", out.err);
         let rec = refusal_record(&s, step);
-        assert_eq!(rec["severity"], "info", "claude {command}: {rec}");
+        assert_eq!(rec.severity, "info");
     }
     let chat_only = hook(
         &s,
@@ -1124,7 +1112,7 @@ fn every_tool_check_error_variant_logs_as_info_on_claude_and_agy() {
     );
     assert!(refused(&chat_only));
     assert_eq!(
-        refusal_record(&s, "ticket-workflow ticket-start")["severity"],
+        refusal_record(&s, "ticket-workflow ticket-start").severity,
         "info"
     );
 
@@ -1142,7 +1130,7 @@ fn every_tool_check_error_variant_logs_as_info_on_claude_and_agy() {
         &json!({"cwd": folder, "conversationId": "c1", "toolCall": {"name": "odd_tool", "args": {}}}),
     );
     assert!(refused(&agy_other));
-    assert_eq!(refusal_record(&s, "odd_tool")["severity"], "info");
+    assert_eq!(refusal_record(&s, "odd_tool").severity, "info");
 }
 
 #[test]
@@ -1226,89 +1214,7 @@ fn error_fault_exhaustive_and_from_str_is_info() {
     }
     .told(&prw_errors::ErrorLog);
     let rec = refusal_record(&s, "custom cmd");
-    assert_eq!(rec["severity"], "info", "{rec}");
-}
-
-#[test]
-fn week_record_tracks_counts_separates_mondays_and_survives_concurrency() {
-    let (s, _) = world();
-    let wed = prw_types::clock::parse("2026-12-16T12:00:00Z").unwrap();
-    let next_mon = prw_types::clock::parse("2026-12-21T12:00:00Z").unwrap();
-    let w = WeekCount::on(&s.state_dir);
-    w.record(
-        &prw_errors::ErrorLog,
-        wed,
-        Reason::UnknownProgram,
-        Some("yq"),
-    );
-    w.record(
-        &prw_errors::ErrorLog,
-        wed,
-        Reason::UnknownProgram,
-        Some("yq"),
-    );
-    w.record(&prw_errors::ErrorLog, wed, Reason::KeptOff, None);
-
-    let weeks = week_records(&s);
-    assert_eq!(weeks.len(), 1, "{weeks:?}");
-    assert_eq!(weeks[0]["severity"], "info");
-    assert_eq!(
-        weeks[0]["message"],
-        "Steps the guard refused, week of 2026-12-14"
-    );
-    assert!(weeks[0]["notice"].is_null(), "week record must be quiet");
-    let detail = weeks[0]["detail"].as_str().unwrap_or_default();
-    assert!(detail.contains("Total: 3."), "{detail}");
-    assert!(detail.contains("yq 2"), "{detail}");
-
-    w.record(
-        &prw_errors::ErrorLog,
-        next_mon,
-        Reason::UnknownProgram,
-        Some("jq"),
-    );
-    let weeks = week_records(&s);
-    assert_eq!(weeks.len(), 2, "{weeks:?}");
-    let w1 = weeks
-        .iter()
-        .find(|r| r["message"] == "Steps the guard refused, week of 2026-12-14")
-        .unwrap();
-    let w2 = weeks
-        .iter()
-        .find(|r| r["message"] == "Steps the guard refused, week of 2026-12-21")
-        .unwrap();
-    assert!(w1["detail"].as_str().unwrap().contains("Total: 3."));
-    assert!(w2["detail"].as_str().unwrap().contains("Total: 1."));
-    assert!(w2["detail"].as_str().unwrap().contains("jq 1"));
-
-    let (s2, _) = world();
-    let concurrent_day = prw_types::clock::parse("2026-12-16T12:00:00Z").unwrap();
-    std::thread::scope(|scope| {
-        for _ in 0..2 {
-            scope.spawn(|| {
-                let wc = WeekCount::on(&s2.state_dir);
-                for _ in 0..10 {
-                    wc.record(
-                        &prw_errors::ErrorLog,
-                        concurrent_day,
-                        Reason::UnknownProgram,
-                        Some("yq"),
-                    );
-                }
-            });
-        }
-    });
-    let concurrent_weeks = week_records(&s2);
-    assert_eq!(concurrent_weeks.len(), 1);
-    assert_eq!(concurrent_weeks[0]["count"], 20);
-    assert!(concurrent_weeks[0]["detail"]
-        .as_str()
-        .unwrap()
-        .contains("Total: 20."));
-    assert!(concurrent_weeks[0]["detail"]
-        .as_str()
-        .unwrap()
-        .contains("yq 20"));
+    assert_eq!(rec.severity, "info");
 }
 
 #[test]

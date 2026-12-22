@@ -117,6 +117,24 @@ fn an_over_budget_span_keeps_one_quiet_slow_row() {
 }
 
 #[test]
+fn the_history_keeps_what_happened_and_the_record_its_own_detail() {
+    let mut conn = store::open(Path::new(":memory:")).unwrap();
+    let mut report = Report::new("background sessions", "info", "Refused this week");
+    report.detail = Some("Total: 2.".into());
+    report.occurrence = Some("cd sub --token=abc".into());
+    let (record, _, _) = report.keep(&mut conn, NOON, 0, true, None).unwrap();
+    assert_eq!(record.detail.as_deref(), Some("Total: 2."));
+    report.occurrence = None;
+    report.keep(&mut conn, NOON, 0, true, None).unwrap();
+    let kept: Vec<_> = crate::Occurrence::history(&conn, 0, 10)
+        .unwrap()
+        .into_iter()
+        .map(|line| line.detail.unwrap())
+        .collect();
+    assert_eq!(kept, ["cd sub --token=<secret>", "Total: 2."]);
+}
+
+#[test]
 fn a_slow_frame_names_its_slowest_step_in_the_detail() {
     let over = Over {
         words: "A window frame",

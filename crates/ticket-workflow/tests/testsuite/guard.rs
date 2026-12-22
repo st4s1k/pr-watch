@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use prw_core::session::Kind;
 use serde_json::{json, Value};
-use testkit::{Run, Sandbox};
+use testkit::{RefusedStep, RefusedSteps, Run, Sandbox};
 
 use crate::common::guardworld::{bash, hook, limits, prw_apart, refused, world, KINDS};
 use crate::common::{session_id, PRW};
@@ -774,44 +774,21 @@ fn a_fix_sessions_old_word_passes_the_guard_so_prw_names_the_new_one() {
     assert_eq!(refusal_records(&s), 2);
 }
 
-fn refusal_records(s: &Sandbox) -> usize {
+fn error_rows(s: &Sandbox) -> Vec<Value> {
     let listed = s.prw(&["errors", "--json"]).json();
-    listed["errors"].as_array().map_or(0, |rows| {
-        rows.iter()
-            .filter(|record| {
-                !record["message"]
-                    .as_str()
-                    .is_some_and(|message| message.starts_with("Steps the guard refused"))
-            })
-            .count()
-    })
+    listed["errors"].as_array().expect("the records").clone()
 }
 
-fn refusal_record(s: &Sandbox, step: &str) -> Value {
-    let listed = s.prw(&["errors", "--json"]).json();
-    let records = listed["errors"].as_array().expect("the records").clone();
-    let found = records
-        .into_iter()
-        .filter(|record| {
-            !record["message"]
-                .as_str()
-                .is_some_and(|message| message.starts_with("Steps the guard refused"))
-        })
-        .find(|record| {
-            record["message"]
-                .as_str()
-                .is_some_and(|message| message.contains(step))
-        });
-    found.unwrap_or_else(|| panic!("no record of {step}"))
+fn refusal_records(s: &Sandbox) -> i64 {
+    RefusedSteps(&error_rows(s)).count()
 }
 
-fn nothing_to_add(s: &Sandbox, step: &str) -> String {
-    let record = refusal_record(s, step);
-    assert_eq!(record["severity"], "info", "{record}");
-    let hint = record["fixHint"].as_str().unwrap_or_default().to_string();
-    assert!(hint.contains("nothing is to add"), "{hint}");
-    assert!(!hint.contains("lacks it"), "{hint}");
-    hint
+fn refusal_record(s: &Sandbox, step: &str) -> RefusedStep {
+    RefusedSteps(&error_rows(s)).find(step)
+}
+
+fn nothing_to_add(s: &Sandbox, step: &str) -> RefusedStep {
+    RefusedSteps(&error_rows(s)).nothing_to_add(step)
 }
 
 fn review_says(s: &Sandbox, folder: &str, command: &str) -> Run {
@@ -849,6 +826,7 @@ fn a_refs_form_typed_without_refs_names_prw_read_refs() {
         assert!(refused(&said), "{form}: {}", said.err);
         let line = format!("pr-watch read {form} is under refs: pr-watch read refs {form} ");
         assert!(said.err.contains(&line), "{form}: {}", said.err);
+        nothing_to_add(&s, call);
     }
     let bare = review_says(&s, &folder, "pr-watch read grep maxGiftWrapFees");
     assert!(refused(&bare), "{}", bare.err);
@@ -857,7 +835,6 @@ fn a_refs_form_typed_without_refs_names_prw_read_refs() {
         "{}",
         bare.err
     );
-    nothing_to_add(&s, "pr-watch read ls");
 }
 
 #[test]
@@ -1083,13 +1060,17 @@ fn a_read_refused_in_a_package_cache_is_info_in_errors() {
         "{}",
         cache.err
     );
-    let hint = nothing_to_add(&s, "find ~/.m2/repository");
-    assert!(hint.contains("ticket-workflow libfile"), "{hint}");
+    let step = nothing_to_add(&s, "find ~/.m2/repository");
+    assert!(
+        step.answer.contains("ticket-workflow libfile"),
+        "{}",
+        step.answer
+    );
 
     let plain = run("fix", "cat ~/other/c.pom");
     assert!(refused(&plain), "{}", plain.err);
     let gap = refusal_record(&s, "cat ~/other/c.pom");
-    assert_eq!(gap["severity"], "info", "{gap}");
+    assert_eq!(gap.severity, "info");
 }
 
 #[test]
@@ -1114,8 +1095,12 @@ fn a_read_refused_in_a_reference_repo_names_prw_read_refs_and_is_info() {
     let found = run("review", &format!(r#"find {ref_bash} -name "Typed*""#));
     assert!(refused(&found), "{}", found.err);
     assert!(found.err.contains("pr-watch read refs"), "{}", found.err);
-    let hint = nothing_to_add(&s, &format!("find {ref_bash}"));
-    assert!(hint.contains("pr-watch read refs"), "{hint}");
+    let step = nothing_to_add(&s, &format!("find {ref_bash}"));
+    assert!(
+        step.answer.contains("pr-watch read refs"),
+        "{}",
+        step.answer
+    );
 
     let tag = run(
         "review",
@@ -1123,14 +1108,18 @@ fn a_read_refused_in_a_reference_repo_names_prw_read_refs_and_is_info() {
     );
     assert!(refused(&tag), "{}", tag.err);
     assert!(tag.err.contains("pr-watch read refs"), "{}", tag.err);
-    let hint = nothing_to_add(&s, &format!("git -C {ref_bash} tag"));
-    assert!(hint.contains("pr-watch read refs"), "{hint}");
+    let step = nothing_to_add(&s, &format!("git -C {ref_bash} tag"));
+    assert!(
+        step.answer.contains("pr-watch read refs"),
+        "{}",
+        step.answer
+    );
 
     let other = run("review", &format!("find {beside_bash} -name x"));
     assert!(refused(&other), "{}", other.err);
     assert!(!other.err.contains("pr-watch read refs"), "{}", other.err);
     let gap = refusal_record(&s, &format!("find {beside_bash}"));
-    assert_eq!(gap["severity"], "info", "{gap}");
+    assert_eq!(gap.severity, "info");
 }
 
 mod guard_own_output {
@@ -1509,7 +1498,7 @@ fn sed_in_place_allows_own_folder_and_refuses_outside_as_info() {
     let outside = bash(&s, &build, &folder, "sed -i '' 's/a/b/' /etc/passwd");
     assert!(refused(&outside), "{}", outside.err);
     let outside_rec = refusal_record(&s, "sed -i");
-    assert_eq!(outside_rec["severity"], "info", "{outside_rec}");
+    assert_eq!(outside_rec.severity, "info");
 
     let print = bash(&s, &build, &folder, "sed -n '1,5p' a.txt");
     assert_eq!(print.code, 0, "{}", print.err);
@@ -1525,7 +1514,7 @@ fn sed_in_place_allows_own_folder_and_refuses_outside_as_info() {
         writes.err
     );
     let gap = refusal_record(&s, "sed 's/a/b/w out'");
-    assert_eq!(gap["severity"], "info", "{gap}");
+    assert_eq!(gap.severity, "info");
 }
 
 #[test]
@@ -1547,8 +1536,8 @@ fn build_rm_in_ticket_folder_names_scratchpad_and_is_info() {
     );
     assert!(refused(&rm_ticket), "{}", rm_ticket.err);
     assert!(rm_ticket.err.contains("scratchpad"), "{}", rm_ticket.err);
-    let hint = nothing_to_add(&s, "rm ");
-    assert!(hint.contains("scratchpad"), "{hint}");
+    let step = nothing_to_add(&s, "rm ");
+    assert!(step.answer.contains("scratchpad"), "{}", step.answer);
 
     let rm_target = bash(&s, &build, &folder, "rm -rf target/debug");
     assert_eq!(rm_target.code, 0, "{}", rm_target.err);
@@ -1744,8 +1733,8 @@ mod agy {
             &json!({"cwd": folder, "conversationId": "conv-1", "toolCall": {"name": "schedule", "args": {}}}),
         );
         assert!(denied(&run).is_some());
-        let hint = super::nothing_to_add(&s, "schedule");
-        assert!(hint.contains("kept off on purpose"), "{hint}");
+        let step = super::nothing_to_add(&s, "schedule");
+        assert_eq!(step.reason, "kept off");
     }
 
     #[test]

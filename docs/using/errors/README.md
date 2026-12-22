@@ -29,9 +29,8 @@ chip is not green. Back to [Using the dashboard](../README.md) · the [README](.
 
 What goes there: a check that failed, GitHub down, your token signed in as someone else; an update, an update check or a
 reference-repo fetch that failed; a Settings save or a watcher that would not load; a background review that did not
-start, was stopped at its time limit, or whose session died; a step a background session was refused, named by its
-pass (a review, a conflict pass or a failing-check pass); Claude Code not installed; a problem a session or you
-reported. All kept in `pr-watch.db`, once per distinct error; the same error again only counts up. GitHub, Jira, Anthropic and Google tokens, logins in URLs and passwords are blanked out in Errors and logs.
+start, was stopped at its time limit, or whose session died; the steps that sessions were refused, one record a week
+with up to three examples for each reason; Claude Code not installed; a problem a session or you reported. All kept in `pr-watch.db`, once per distinct error; the same error again only counts up. GitHub, Jira, Anthropic and Google tokens, logins in URLs and passwords are blanked out in Errors and logs.
 
 No network is a pause, not errors. The first failure that can't reach GitHub (or Claude) pauses PR Watch and is one
 info record, **Can't reach github.com from this Mac**, never a notification. While paused, no other failure that

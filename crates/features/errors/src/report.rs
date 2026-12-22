@@ -2,7 +2,7 @@ use std::sync::{Arc, OnceLock};
 
 use prw_core::budget::Over;
 use prw_core::config::Settings;
-use prw_core::errorreport::{ErrorNote, ErrorReporter};
+use prw_core::errorreport::{ErrorNote, ErrorReporter, DETAIL_MAX};
 use prw_core::notifier::Notifier;
 use prw_core::redact::Redact;
 use prw_store::power::Power;
@@ -14,7 +14,6 @@ use crate::record::{Record, COLUMNS};
 use crate::rules::{self, SEVERITIES};
 use crate::text::Message;
 
-const DETAIL_MAX: usize = 4000;
 const STILL_FAILING_MINUTES: i64 = 30;
 
 static RELEASE: OnceLock<fn() -> String> = OnceLock::new();
@@ -33,6 +32,7 @@ pub struct Report {
     pub recovers: bool,
     pub quiet: bool,
     pub key: Option<String>,
+    pub occurrence: Option<String>,
 }
 
 impl Report {
@@ -50,6 +50,7 @@ impl Report {
             recovers: false,
             quiet: false,
             key: None,
+            occurrence: None,
         }
     }
 
@@ -134,6 +135,11 @@ impl Report {
         }
     }
 
+    fn kept_text(given: &str) -> Option<String> {
+        let kept = Self::shortened(Redact(given).text().trim());
+        (!kept.is_empty()).then_some(kept)
+    }
+
     fn still_failing_minutes(state_dir: &StateDir) -> i64 {
         Settings::of(state_dir).setting("errors")["still_failing_minutes"]
             .as_i64()
@@ -168,9 +174,8 @@ impl Report {
             "error"
         };
         let message = Message(&Redact(&given.message).text()).one_line();
-        let detail = Some(Redact(&given.detail.clone().unwrap_or_default()).text())
-            .map(|detail| Self::shortened(detail.trim()))
-            .filter(|detail| !detail.is_empty());
+        let detail = given.detail.as_deref().and_then(Self::kept_text);
+        let occurrence = given.occurrence.as_deref().and_then(Self::kept_text);
         let key = given
             .key
             .clone()
@@ -183,7 +188,7 @@ impl Report {
         conn.write(|tx| -> SqlResult<(Record, bool, bool)> {
             tx.exec(
                 "INSERT INTO error_history (at, error_id, source, severity, repo, message, detail) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                params![now, id, given.source, severity, given.repo, message, detail],
+                params![now, id, given.source, severity, given.repo, message, occurrence.as_ref().or(detail.as_ref())],
             )?;
             let found = tx
                 .query_opt(
@@ -261,9 +266,9 @@ impl ErrorReporter for ErrorLog {
     fn report(&self, state_dir: &StateDir, note: ErrorNote) {
         let mut error = Report::new(&note.source, note.severity.word(), &note.message);
         error.detail = note.detail;
-        error.fix_hint = note.fix_hint;
         error.quiet = note.quiet;
         error.key = note.key;
+        error.occurrence = note.occurrence;
         if note.use_caller {
             error.reporter = Report::caller();
         }
@@ -272,6 +277,16 @@ impl ErrorReporter for ErrorLog {
 
     fn recovered(&self, state_dir: &StateDir, source: &str) {
         Record::recovered(state_dir, source);
+    }
+
+    fn infos_superseded(
+        &self,
+        state_dir: &StateDir,
+        source: &str,
+        kept_key: &str,
+        message_globs: &[&str],
+    ) {
+        Record::infos_superseded(state_dir, source, kept_key, message_globs);
     }
 }
 

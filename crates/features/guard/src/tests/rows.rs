@@ -559,13 +559,13 @@ fn unknown_program_and_unlisted_option_log_info_and_count_in_week_record() {
     let unknown = bash(&s, &review, &folder, "yq x");
     assert!(refused(&unknown), "{}", unknown.err);
     let rec = refusal_record(&s, "yq x");
-    assert_eq!(rec["severity"], "info", "{rec}");
+    assert_eq!(rec.severity, "info");
 
     let unlisted = bash(&s, &review, &folder, "cat --bogus-flag a.txt");
     assert!(refused(&unlisted), "{}", unlisted.err);
     assert!(unlisted.err.contains("cat") && unlisted.err.contains("--bogus-flag"));
     let rec2 = refusal_record(&s, "cat --bogus-flag");
-    assert_eq!(rec2["severity"], "info", "{rec2}");
+    assert_eq!(rec2.severity, "info");
 
     let weeks = week_records(&s);
     assert_eq!(weeks.len(), 1, "{weeks:?}");
@@ -615,7 +615,7 @@ fn mcp_on_agy_is_refused_as_info_while_claude_stays_unchanged() {
     let agy = agy_hook(&s, &lim, &mcp_call(Cli::Agy, "slack", "send", &cwd, "s1"));
     assert!(refused(&agy), "{}", agy.err);
     let rec = refusal_record(&s, "call_mcp_tool");
-    assert_eq!(rec["severity"], "info", "{rec}");
+    assert_eq!(rec.severity, "info");
 
     let claude = check_for(
         Cli::Claude,

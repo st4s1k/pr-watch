@@ -1,5 +1,7 @@
 use prw_types::statedir::StateDir;
 
+pub const DETAIL_MAX: usize = 4000;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ErrorSeverity {
     Info,
@@ -24,13 +26,20 @@ pub struct ErrorNote {
     pub severity: ErrorSeverity,
     pub message: String,
     pub detail: Option<String>,
-    pub fix_hint: Option<String>,
     pub use_caller: bool,
     pub quiet: bool,
     pub key: Option<String>,
+    pub occurrence: Option<String>,
 }
 
 pub trait ErrorReporter {
     fn report(&self, state_dir: &StateDir, note: ErrorNote);
     fn recovered(&self, state_dir: &StateDir, source: &str);
+    fn infos_superseded(
+        &self,
+        state_dir: &StateDir,
+        source: &str,
+        kept_key: &str,
+        message_globs: &[&str],
+    );
 }

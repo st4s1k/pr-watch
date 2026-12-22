@@ -22,6 +22,7 @@ mod step;
 mod tools;
 mod valuerule;
 mod week;
+mod weekstats;
 mod words;
 mod writerows;
 

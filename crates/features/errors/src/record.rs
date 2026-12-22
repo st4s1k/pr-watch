@@ -117,33 +117,52 @@ impl Record {
     }
 
     fn recovered_where(state_dir: &StateDir, source: &str, mode: i64, repo: &str) {
-        let Ok(conn) = store::open(&state_dir.db()) else {
-            return;
-        };
-        conn.write(|tx| {
+        Self::close(state_dir, |tx| {
             tx.exec(
                 "UPDATE errors SET recovered_at = ?1 WHERE source = ?2 AND recovered_at IS NULL \
                 AND (?3 = 0 OR (?3 = 1 AND repo = ?4) OR (?3 = 2 AND repo IS NULL))",
                 params![clock::now(), source, mode, repo],
             )
-        })
-        .or_log("recover errors");
+        });
     }
 
     pub fn superseded(state_dir: &StateDir, source: &str, message: Option<&str>) {
-        let Ok(conn) = store::open(&state_dir.db()) else {
-            return;
-        };
         let kept = message.map(|message| Message(message).key(source, None));
-        conn.write(|tx| {
+        Self::close(state_dir, |tx| {
             tx.exec(
                 "UPDATE errors SET recovered_at = ?1 WHERE (source = ?2 OR instr(source, ?2 || ':') = 1) \
                  AND key IS NOT ?3 AND recovered_at IS NULL",
                 params![clock::now(), source, kept],
             )
-        })
-        .or_log("recover errors");
+        });
     }
+
+    pub fn infos_superseded(
+        state_dir: &StateDir,
+        source: &str,
+        kept_key: &str,
+        message_globs: &[&str],
+    ) {
+        Self::close(state_dir, |tx| {
+            let mut closed = 0;
+            for glob in message_globs {
+                closed += tx.exec(
+                    "UPDATE errors SET recovered_at = ?1 WHERE source = ?2 AND severity = 'info' AND key != ?3 \
+                     AND message GLOB ?4 AND recovered_at IS NULL AND acknowledged_at IS NULL",
+                    params![clock::now(), source, kept_key, glob],
+                )?;
+            }
+            Ok(closed)
+        });
+    }
+
+    fn close(state_dir: &StateDir, rows: impl FnOnce(&Tx<'_>) -> SqlResult<usize>) {
+        let Ok(conn) = store::open(&state_dir.db()) else {
+            return;
+        };
+        conn.write(rows).or_log("recover errors");
+    }
+
     pub fn announce_recovered(state_dir: &StateDir) {
         let Ok(conn) = store::open(&state_dir.db()) else {
             return;

@@ -252,10 +252,10 @@ impl Current {
                     severity: ErrorSeverity::Warning,
                     message: format!("{MESSAGE}: {why}"),
                     detail: None,
-                    fix_hint: None,
                     use_caller: false,
                     quiet: false,
                     key: None,
+                    occurrence: None,
                 },
             );
         } else if now - since >= WAITING_FOR {
@@ -270,10 +270,10 @@ impl Current {
                     severity: ErrorSeverity::Warning,
                     message: told,
                     detail: None,
-                    fix_hint: None,
                     use_caller: false,
                     quiet: false,
                     key: None,
+                    occurrence: None,
                 },
             );
         }

@@ -5,6 +5,7 @@
 #   gh run download <run id> --name release-files --dir <folder>
 # compile: four Macs side by side, one per CPU for the pair plain + Plus (they share their third-party crates) and one
 # per CPU for Dev. Four, because GitHub runs at most five macOS jobs of an account at once.
+# The Dev job for arm64 also leaves `app-symbols`, the window app's symbol table for reading profiles; no release carries it.
 # pack: one Mac makes the apps, archives and DMGs out of what those four compiled, and compiles nothing.
 # windows, linux: only with `others`.
 # An edition is called by its word of bin/build-app.sh: reviews-only is the plain app.
@@ -91,6 +92,21 @@ jobs:
         with:
           name: compiled-${{ strategy.job-index }}
           path: compiled/
+          if-no-files-found: error
+          retention-days: 1
+
+      # The Dev edition's, as on the maintainer's Mac, where Dev is built last
+      - name: App symbols
+        if: matrix.editions == 'dev' && matrix.cpu == 'arm64'
+        run: |
+          tar -C "target/$TRIPLE/release" -chf app-symbols.tar pr-watch-app.dSYM
+
+      - name: Upload app symbols
+        if: matrix.editions == 'dev' && matrix.cpu == 'arm64'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: app-symbols
+          path: app-symbols.tar
           if-no-files-found: error
           retention-days: 1
 

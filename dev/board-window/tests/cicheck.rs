@@ -1331,6 +1331,38 @@ fn the_release_build_uploads_what_pack_made_as_release_files() {
 }
 
 #[test]
+fn the_release_build_leaves_the_apps_symbols_from_the_dev_arm64_job_alone() {
+    let text = workflow(RELEASE_BUILD);
+    assert_eq!(text.matches("name: app-symbols\n").count(), 1);
+    let compile = job(&text, "compile");
+    let only_there = "if: matrix.editions == 'dev' && matrix.cpu == 'arm64'\n";
+    let table = step(compile, "App symbols");
+    assert!(table.contains(only_there), "{table}");
+    assert!(
+        table
+            .contains("tar -C \"target/$TRIPLE/release\" -chf app-symbols.tar pr-watch-app.dSYM\n"),
+        "{table}"
+    );
+    let upload = step(compile, "Upload app symbols");
+    for expected in [
+        only_there,
+        "name: app-symbols\n",
+        "path: app-symbols.tar\n",
+        "if-no-files-found: error\n",
+        "retention-days: 1\n",
+    ] {
+        assert!(upload.contains(expected), "{expected} not in {upload}");
+    }
+    let pack = job(&text, "pack");
+    for symbols in ["app-symbols", "pr-watch-app.dSYM"] {
+        assert!(
+            !pack.contains(symbols),
+            "release-files would hold {symbols}"
+        );
+    }
+}
+
+#[test]
 fn the_release_build_makes_the_windows_and_linux_files_when_asked() {
     let text = workflow(RELEASE_BUILD);
     for (name, archive) in [

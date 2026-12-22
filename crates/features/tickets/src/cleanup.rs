@@ -44,9 +44,16 @@ impl Cleanup<'_> {
         shelf: &prw_pr::pictureshelf::PictureShelf,
         rows: &[&Value],
     ) -> Vec<String> {
+        let live = match Record::live(conn) {
+            Ok(live) => live,
+            Err(why) => {
+                let line = format!("checkouts stay: the sessions could not be read: {why}");
+                log::action(&line);
+                return vec![line];
+            }
+        };
         let steps = Ticket::with_steps(conn, rows);
         let prs = Pr::by_ticket_on(conn, shelf);
-        let live = Record::live(conn).unwrap_or_default();
         let mut lines = Vec::new();
         for (key, ticket) in &steps {
             let Some(work) = Work::of(conn, key).filter(|work| !work.folder.is_empty()) else {

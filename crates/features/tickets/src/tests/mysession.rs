@@ -174,6 +174,21 @@ impl Lane for PrWatchStartsMeanwhile<'_> {
     }
 }
 
+struct NothingWritten<'a>(Direct<'a>);
+
+impl Lane for NothingWritten<'_> {
+    fn read<T>(&self, job: impl FnOnce(&Db) -> T) -> Result<T, prw_sessions::Error> {
+        self.0.read(job)
+    }
+
+    fn write<T: Send + 'static>(
+        &self,
+        _: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> Result<T, prw_sessions::Error> {
+        panic!("the start went on to its claim")
+    }
+}
+
 #[test]
 fn a_session_that_does_not_open_leaves_the_ticket_at_its_step_with_no_claim_and_no_plan() {
     for (name, events, step) in [
@@ -289,6 +304,29 @@ fn a_session_of_pr_watch_that_starts_before_the_claim_keeps_the_terminal_shut() 
         said.unwrap_err().to_string(),
         "PR Watch's session is on PRJ-1: Stop it on its card first"
     );
+    assert_eq!(holder(&conn), None);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_start_that_cannot_read_the_sessions_keeps_the_terminal_shut() {
+    let (path, dir, mut conn, reg) = world("no-sessions");
+
+    TestDb::rename_table(&dir.db(), "sessions", "sessions_gone").unwrap();
+    let said = start_on(
+        &dir,
+        &NothingWritten(Direct::on(&mut conn)),
+        &reg,
+        |sessions| {
+            sessions.expect_start().times(0);
+        },
+    );
+    TestDb::rename_table(&dir.db(), "sessions_gone", "sessions").unwrap();
+
+    let why = said.unwrap_err();
+    assert!(matches!(why, Error::Sessions(_)), "{why:?}");
+    assert!(why.to_string().contains("no such table: sessions"), "{why}");
     assert_eq!(holder(&conn), None);
     drop(conn);
     let _ = std::fs::remove_dir_all(path);

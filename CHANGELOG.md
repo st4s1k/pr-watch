@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket's checkout stays when PR Watch cannot read which sessions run
+
+- **Fixed** PR Watch removes the checkout of a finished ticket, unless a session still works in it. When it could not read its list of sessions, for example because its database was busy, it took that as "no session runs" and could remove a checkout in use. Now every checkout stays until the next check that can read the list, and the log says why.
+
 ### After a repo gets a new short name, the merge order of its PRs goes on
 
 - **Fixed** When you give a repo another short name, a PR that merges after one of its PRs now follows it under the new name. Its card shows whether that PR is open, and the line goes once it merged. Before, the card kept the old name with no state, also after the merge.

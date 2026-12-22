@@ -2,7 +2,7 @@ use super::cargo::Checks;
 use super::cicheck::{CiCheck, CiOutcome, OWN_BRANCHES};
 use super::cirun::CiRun;
 use super::ciworld::RealCi;
-use super::git::Git;
+use super::git::{CloudChecks, Git};
 use super::savedchecks::SavedChecks;
 use super::train::{RedFail, StackedCar, TrainCar};
 use super::trainworld::TrainReal;

@@ -1,12 +1,12 @@
 use super::cargo::{Cargo, Checks, Run};
-use super::cicheck::{CiCheck, CiOutcome, RunCancelled};
+use super::cicheck::CiCheck;
 use super::ciworld::RealCi;
 use super::clash::Clash;
 use super::clock::Clock;
 use super::cloudcheck::CloudCheck;
 use super::flight::Flight;
 use super::freeze::Freeze;
-use super::git::{CutEnd, DraftRelease, Git, HandRefusal, ReleaseState};
+use super::git::{CloudChecks, CutEnd, DraftRelease, Git, HandRefusal, ReleaseState};
 use super::held::{CutLock, LandingTurn, RunsSince};
 use super::hold::{LockWorld, OnStop, Slot, Step};
 use super::lane::Lane;
@@ -25,6 +25,7 @@ use super::steps::Steps;
 use super::suite::Suite;
 use super::symbols::Symbols;
 use super::trylock::TryLock;
+use super::underway::{CiStart, NotStarted};
 use super::undoes::UndoesMain;
 use super::{short, Commit, Replayed, ShipJoins, ShipWorld, MAIN};
 use crate::cmds::devhome::DevHome;
@@ -656,7 +657,7 @@ impl Clock for Real {
     }
 }
 
-impl Git for Real {
+impl CloudChecks for Real {
     fn cloud_checked(&self, sha: &str) -> bool {
         let full = self.out(&["rev-parse", sha]);
         let tree = self.out(&["rev-parse", &format!("{sha}^{{tree}}")]);
@@ -676,13 +677,15 @@ impl Git for Real {
         CloudCheck::trusts(&tips, &full, &tree)
     }
 
-    fn ci_check(&self, sha: &str, stop: &dyn Fn() -> bool) -> Result<CiOutcome, RunCancelled> {
+    fn ci_start(&self, sha: &str, stop: &dyn Fn() -> bool) -> CiStart<'_> {
         if !RealCi::has_github_origin(self) {
-            return Ok(CiOutcome::Unavailable("no github origin".to_string()));
+            return Err(NotStarted::Unavailable("no github origin".to_string()));
         }
-        CiCheck::run_until(&RealCi::from(self, sha), sha, stop)
+        CiCheck::start(Box::new(RealCi::from(self, sha)), sha, stop)
     }
+}
 
+impl Git for Real {
     fn undoes_main(&self, sha: &str) -> UndoesMain {
         UndoesMain::check_repo(&|args| self.out(args), MAIN, sha)
     }
@@ -1526,7 +1529,7 @@ impl ShipWorld for Real {
             self.say(&format!("  {build} waits for the cargo lock"));
             let what = format!("cargo of {build}");
             let _slot = self.take_slot(&lock, &what, &format!("runs {what}"), Some(Path::new(log)));
-            self.say(&format!("  {build} runs cargo tests"));
+            self.say(&format!("  {build} runs {}", steps.name()));
             let bad = run();
             let ended = Leftovers::end(&fix, "cargo check", &tools);
             if !ended.is_empty() {

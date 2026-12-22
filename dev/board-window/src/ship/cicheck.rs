@@ -1,6 +1,8 @@
 use super::cirun::CiRun;
 use super::short;
+use super::underway::{CiStart, NotStarted, UnderWay};
 use crate::error::Error;
+use std::ops::Deref;
 
 pub const WORKFLOW: &str = "linux-check.yml";
 pub const TRAIN_BRANCH: &str = "ci/check/train";
@@ -72,23 +74,28 @@ impl CiCheck {
         format!("refs/ci-checked/{}", short(sha))
     }
 
-    pub fn run(w: &dyn CiWorld, sha: &str) -> CiOutcome {
-        Self::settled(Self::run_until(w, sha, &|| false))
-    }
-
-    pub fn run_until(
-        w: &dyn CiWorld,
-        sha: &str,
-        stop: &dyn Fn() -> bool,
-    ) -> Result<CiOutcome, RunCancelled> {
-        let branch = if w.train_in_flight() {
+    pub fn start<'a, W>(world: W, sha: &str, stop: &dyn Fn() -> bool) -> CiStart<'a>
+    where
+        W: Deref<Target: CiWorld + Sized> + 'a,
+    {
+        let branch = if world.train_in_flight() {
             SHIP_BRANCH
         } else {
             TRAIN_BRANCH
         };
-        let outcome = Self::run_on(w, sha, branch, stop)?;
-        Self::record(w, sha, &outcome);
-        Ok(outcome)
+        let line = format!("  {} pushes to Linux CI ({branch})", short(sha));
+        Ok(Box::new(UnderWay::start(world, sha, branch, &line, stop)?))
+    }
+
+    pub fn finished(
+        start: CiStart<'_>,
+        stop: &dyn Fn() -> bool,
+    ) -> Result<CiOutcome, RunCancelled> {
+        match start {
+            Ok(run) => run.finish(stop),
+            Err(NotStarted::Unavailable(why)) => Ok(CiOutcome::Unavailable(why)),
+            Err(NotStarted::Cancelled) => Err(RunCancelled),
+        }
     }
 
     pub fn own_start(w: &dyn CiWorld, sha: &str, branch: &str) -> Option<CiRun> {
@@ -111,67 +118,7 @@ impl CiCheck {
         })
     }
 
-    fn run_on(
-        w: &dyn CiWorld,
-        sha: &str,
-        branch: &str,
-        stop: &dyn Fn() -> bool,
-    ) -> Result<CiOutcome, RunCancelled> {
-        let span = tracing::info_span!("ci", sha = short(sha), result = tracing::field::Empty,);
-        let pushed = span.in_scope(|| Self::pushed(w, sha, branch, stop));
-        let Ok(outcome) = pushed else {
-            span.record("result", "cancelled");
-            return pushed;
-        };
-        let result = match &outcome {
-            CiOutcome::Green { .. } => "green",
-            CiOutcome::Red { .. } => "red",
-            CiOutcome::Unavailable(_) => "unavailable",
-        };
-        span.record("result", result);
-        match &outcome {
-            CiOutcome::Unavailable(why) => {
-                w.say(&format!(
-                    "  Linux CI unavailable: {why} ({} is checked on this Mac)",
-                    short(sha)
-                ));
-                let streak = w.unavailable_streak().saturating_add(1);
-                w.record_unavailable(streak, why);
-            }
-            CiOutcome::Green { .. } | CiOutcome::Red { .. } => w.clear_unavailable(),
-        }
-        Ok(outcome)
-    }
-
-    fn pushed(
-        w: &dyn CiWorld,
-        sha: &str,
-        branch: &str,
-        stop: &dyn Fn() -> bool,
-    ) -> Result<CiOutcome, RunCancelled> {
-        let line = format!("  {} pushes to Linux CI ({branch})", short(sha));
-        crate::standing::update_current(|s, now| {
-            s.set_check(crate::standing::CheckKind::LinuxCi, now);
-        });
-        let mut run = match CiRun::start(w, sha, branch, &line) {
-            Ok(run) => run,
-            Err(why) => {
-                return Ok(CiOutcome::Unavailable(why.to_string()));
-            }
-        };
-        loop {
-            if let Some(outcome) = run.look(w) {
-                return Ok(outcome);
-            }
-            if stop() {
-                run.cancel(w);
-                return Err(RunCancelled);
-            }
-            w.sleep(run.pause());
-        }
-    }
-
-    fn record(w: &dyn CiWorld, sha: &str, outcome: &CiOutcome) {
+    pub(super) fn record(w: &dyn CiWorld, sha: &str, outcome: &CiOutcome) {
         if let CiOutcome::Green { tree } = outcome {
             let _ = w.record_checked(sha, tree);
         }

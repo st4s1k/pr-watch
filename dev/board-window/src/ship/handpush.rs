@@ -1,3 +1,5 @@
+use super::cargo::Checks;
+use super::cicheck::CiCheck;
 use super::clash::Clash;
 use super::clock::Clock;
 use super::git::Git;
@@ -102,11 +104,8 @@ impl HandPush {
             return 1;
         };
         let checks = Push::needed(git, &old, &sha);
-        if Push::quick_checked(clock, release, &sha, &checks).is_err() {
-            return Self::unchecked(release, "quick");
-        }
-        if Push::fully_checked(clock, git, release, &sha, checks, Steps::Rest).is_err() {
-            return Self::unchecked(release, "full");
+        if !checks.is_empty() && !Self::checked(clock, git, release, &sha, checks) {
+            return 1;
         }
         let _door = Door::take(release, "landing by hand", "lands on main");
         git.fetch();
@@ -115,7 +114,8 @@ impl HandPush {
                 return 1;
             };
             if Push::replay_checked(clock, git, release, &sha, &moved).is_err() {
-                return Self::unchecked(release, "full");
+                Self::unchecked(release, "full");
+                return 1;
             }
             sha = moved;
         }
@@ -145,9 +145,32 @@ impl HandPush {
         Some(new)
     }
 
-    fn unchecked(release: &dyn ShipRelease, which: &str) -> i32 {
+    fn checked(
+        clock: &dyn Clock,
+        git: &dyn Git,
+        release: &dyn ShipRelease,
+        sha: &str,
+        checks: Checks,
+    ) -> bool {
+        let never = || false;
+        let cloud = git.ci_start(sha, &never);
+        if Push::quick_checked(clock, release, sha, &checks).is_err() {
+            if let Ok(run) = cloud {
+                run.cancel();
+            }
+            Self::unchecked(release, "quick");
+            return false;
+        }
+        let cloud = CiCheck::settled(CiCheck::finished(cloud, &never));
+        let passed = Push::judged(clock, release, sha, checks, cloud, Steps::Rest).is_ok();
+        if !passed {
+            Self::unchecked(release, "full");
+        }
+        passed
+    }
+
+    fn unchecked(release: &dyn ShipRelease, which: &str) {
         release.say(&format!("  the {which} check did not pass: nothing pushed"));
-        1
     }
 
     pub fn lane(head: &str) -> Lane {

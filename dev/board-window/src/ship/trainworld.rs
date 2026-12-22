@@ -3,7 +3,7 @@ use super::cicheck::{CiOutcome, RunCancelled};
 use super::clash::Clash;
 use super::clock::Clock;
 use super::flight::Flight;
-use super::git::Git;
+use super::git::{CloudChecks, Git};
 use super::held::{Door, Held};
 use super::lane::Lane;
 use super::ownchecks::{Own, OwnChecks, OwnReal};

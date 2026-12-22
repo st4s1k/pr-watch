@@ -105,7 +105,7 @@ impl Push {
     ) -> Result<bool, Option<Broke>> {
         let checks = Self::moved(git, old, new);
         let needed = !checks.is_empty();
-        Self::fully_checked(clock, git, release, new, checks, Steps::All)?;
+        Self::fully_checked(clock, git, release, new, checks)?;
         Ok(needed)
     }
 
@@ -124,7 +124,7 @@ impl Push {
         sha: &str,
     ) -> Result<(), Option<Broke>> {
         let checks = Self::needed(git, sha, sha);
-        Self::fully_checked(clock, git, release, sha, checks, Steps::All)
+        Self::fully_checked(clock, git, release, sha, checks)
     }
 
     pub(super) fn quick_checked(
@@ -136,10 +136,6 @@ impl Push {
         if !Steps::Quick.any(checks) {
             return Ok(());
         }
-        release.say(&format!(
-            "  {} runs quick checks (fmt, clippy, guard tests)",
-            short(sha)
-        ));
         let (bad, log) = Self::cargo_here(clock, release, sha, checks, Steps::Quick)?;
         Self::verdict(release, sha, checks.clone(), bad, log)
     }
@@ -150,12 +146,23 @@ impl Push {
         release: &dyn ShipRelease,
         sha: &str,
         checks: Checks,
-        here: Steps,
     ) -> Result<(), Option<Broke>> {
         if checks.is_empty() || git.cloud_checked(sha) {
             return Ok(());
         }
-        let (bad, log) = match CiCheck::settled(git.ci_check(sha, &|| false)) {
+        let cloud = CiCheck::settled(git.ci_check(sha, &|| false));
+        Self::judged(clock, release, sha, checks, cloud, Steps::All)
+    }
+
+    pub(super) fn judged(
+        clock: &dyn Clock,
+        release: &dyn ShipRelease,
+        sha: &str,
+        checks: Checks,
+        cloud: CiOutcome,
+        here: Steps,
+    ) -> Result<(), Option<Broke>> {
+        let (bad, log) = match cloud {
             CiOutcome::Green { .. } => return Ok(()),
             CiOutcome::Red { bad, log } => (bad, log),
             CiOutcome::Unavailable(_) => Self::cargo_here(clock, release, sha, &checks, here)?,

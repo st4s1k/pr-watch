@@ -181,7 +181,7 @@ fn step_of(rest: &[String], sha: &str) -> String {
         "train".into()
     } else if line.contains(" pushes to Linux CI") {
         "linux ci".into()
-    } else if line.contains(" runs cargo") {
+    } else if line.contains(" runs cargo") || line.contains(" runs quick checks") {
         "cargo".into()
     } else if line.contains("runs its changed files' tests") {
         "tests".into()

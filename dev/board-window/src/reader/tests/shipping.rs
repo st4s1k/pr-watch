@@ -193,4 +193,22 @@ fn step_of_and_step_words_name_train_wait_and_linux_ci() {
     assert_eq!(ship.step, "linux ci");
     let stage = stages::check(&ship, "13:10", "", false).expect("check stage ci");
     assert_eq!(stage.detail, "Linux CI runs · since 13:10");
+
+    let quick_lines = [
+        ci_lines.as_slice(),
+        &[format!("2026-12-04 13:11  {first} runs quick checks")],
+    ]
+    .concat();
+    let ship = read(
+        &mut kept,
+        dir.path(),
+        &quick_lines,
+        None,
+        Some(&run),
+        true,
+        now,
+    )
+    .expect("read quick")
+    .expect("ship quick");
+    assert_eq!(ship.step, "cargo");
 }

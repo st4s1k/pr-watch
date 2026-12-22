@@ -45,13 +45,14 @@ pub mod symbols;
 pub mod train;
 pub mod trainworld;
 pub mod trylock;
+pub mod underway;
 pub mod undoes;
 pub mod warning;
 pub mod world;
 pub mod wrong;
 
 pub use clock::Clock;
-pub use git::{DraftRelease, Git, HandRefusal, ReleaseState};
+pub use git::{CloudChecks, DraftRelease, Git, HandRefusal, ReleaseState};
 pub use joins::ShipJoins;
 pub use queue::ShipQueue;
 pub use release::ShipRelease;

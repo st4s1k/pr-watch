@@ -8,6 +8,7 @@ use prw_dev::ship::cicheck::{
     SHIP_BRANCH, TRAIN_BRANCH,
 };
 use prw_dev::ship::ciworld::RealCi;
+use prw_dev::ship::underway::NotStarted;
 use prw_dev::ship::world::Real;
 use std::cell::{Cell, RefCell};
 use std::io::{Read, Write};
@@ -31,6 +32,7 @@ struct FakeCi {
     unavailable: RefCell<Option<CiUnavailable>>,
     cancelled: RefCell<Vec<String>>,
     reruns: RefCell<Vec<String>>,
+    reruns_refused: bool,
 }
 
 impl FakeCi {
@@ -50,6 +52,7 @@ impl FakeCi {
             unavailable: RefCell::new(None),
             cancelled: RefCell::new(vec![]),
             reruns: RefCell::new(vec![]),
+            reruns_refused: false,
         }
     }
 }
@@ -76,7 +79,7 @@ impl CiWorld for FakeCi {
     }
     fn rerun(&self, run_id: &str) -> bool {
         self.reruns.borrow_mut().push(run_id.to_string());
-        true
+        !self.reruns_refused
     }
     fn list_runs(&self, _sha: &str, _branch: &str) -> Option<Vec<String>> {
         let mut runs = self.runs.borrow_mut();
@@ -131,6 +134,18 @@ impl CiWorld for FakeCi {
     }
 }
 
+fn checked_until<W: CiWorld>(
+    w: &W,
+    sha: &str,
+    stop: &dyn Fn() -> bool,
+) -> Result<CiOutcome, RunCancelled> {
+    CiCheck::finished(CiCheck::start(w, sha, stop), stop)
+}
+
+fn checked<W: CiWorld>(w: &W, sha: &str) -> CiOutcome {
+    CiCheck::settled(checked_until(w, sha, &|| false))
+}
+
 #[test]
 fn an_unavailable_ci_logs_why_and_a_train_in_flight_keeps_its_branch() {
     let w = FakeCi {
@@ -140,7 +155,7 @@ fn an_unavailable_ci_logs_why_and_a_train_in_flight_keeps_its_branch() {
     };
     *w.runs.borrow_mut() = vec![Some(vec![])];
     assert!(matches!(
-        CiCheck::run(&w, "aaabbbccc"),
+        checked(&w, "aaabbbccc"),
         CiOutcome::Unavailable(_)
     ));
     assert_eq!(w.pushed.borrow()[0].1, SHIP_BRANCH);
@@ -169,7 +184,7 @@ fn a_refused_push_is_tried_three_times_before_this_mac_checks() {
         };
         *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["10".into()])];
         *w.statuses.borrow_mut() = vec![CiRunStatus::Green];
-        let out = CiCheck::run(&w, "aaabbbccc");
+        let out = checked(&w, "aaabbbccc");
         assert!(matches!(out, CiOutcome::Green { .. }), "{refusals} {out:?}");
         assert_eq!(w.pushed.borrow().len(), tries);
         assert_eq!(*w.slept.borrow(), vec![PUSH_WAIT_SECS; tries - 1]);
@@ -180,7 +195,7 @@ fn a_refused_push_is_tried_three_times_before_this_mac_checks() {
         ..FakeCi::new(Some("tree1"))
     };
     assert_eq!(
-        CiCheck::run(&w, "aaabbbccc"),
+        checked(&w, "aaabbbccc"),
         CiOutcome::Unavailable(
             "could not push ci/check/train: ! [remote rejected] aaabbbccc (cannot lock ref)".into()
         )
@@ -201,17 +216,11 @@ fn ci_unavailable_reports_error_on_second_consecutive_and_resets_on_green_or_red
         RunnerErrors::of(&data, &jiff::Zoned::now())
     };
 
-    assert!(matches!(
-        CiCheck::run(&w, "aaa1111"),
-        CiOutcome::Unavailable(_)
-    ));
+    assert!(matches!(checked(&w, "aaa1111"), CiOutcome::Unavailable(_)));
     assert_eq!(w.unavailable_streak(), 1);
     assert_eq!(errors_now(&w), Vec::<serde_json::Value>::new());
 
-    assert!(matches!(
-        CiCheck::run(&w, "bbb2222"),
-        CiOutcome::Unavailable(_)
-    ));
+    assert!(matches!(checked(&w, "bbb2222"), CiOutcome::Unavailable(_)));
     assert_eq!(w.unavailable_streak(), 2);
     let rows = errors_now(&w);
     assert_eq!(rows.len(), 1, "{rows:?}");
@@ -226,23 +235,14 @@ fn ci_unavailable_reports_error_on_second_consecutive_and_resets_on_green_or_red
     w.refusals.set(0);
     *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["10".into()])];
     *w.statuses.borrow_mut() = vec![CiRunStatus::Green];
-    assert!(matches!(
-        CiCheck::run(&w, "ccc3333"),
-        CiOutcome::Green { .. }
-    ));
+    assert!(matches!(checked(&w, "ccc3333"), CiOutcome::Green { .. }));
     assert_eq!(w.unavailable_streak(), 0);
     assert_eq!(errors_now(&w), Vec::<serde_json::Value>::new());
 
     w.refusals.set(u32::MAX);
     *w.runs.borrow_mut() = vec![Some(vec![])];
-    assert!(matches!(
-        CiCheck::run(&w, "ddd4444"),
-        CiOutcome::Unavailable(_)
-    ));
-    assert!(matches!(
-        CiCheck::run(&w, "eee5555"),
-        CiOutcome::Unavailable(_)
-    ));
+    assert!(matches!(checked(&w, "ddd4444"), CiOutcome::Unavailable(_)));
+    assert!(matches!(checked(&w, "eee5555"), CiOutcome::Unavailable(_)));
     let again = errors_now(&w);
     assert_eq!(again.len(), 1);
     assert_eq!(again[0]["id"], rows[0]["id"]);
@@ -253,7 +253,7 @@ fn ci_unavailable_reports_error_on_second_consecutive_and_resets_on_green_or_red
         bad: vec!["x".into()],
         log: "/t/ci.log".into(),
     }];
-    assert!(matches!(CiCheck::run(&w, "fff6666"), CiOutcome::Red { .. }));
+    assert!(matches!(checked(&w, "fff6666"), CiOutcome::Red { .. }));
     assert_eq!(w.unavailable_streak(), 0);
     assert_eq!(errors_now(&w), Vec::<serde_json::Value>::new());
 }
@@ -261,13 +261,9 @@ fn ci_unavailable_reports_error_on_second_consecutive_and_resets_on_green_or_red
 #[test]
 fn ci_check_pushes_to_train_branch_polls_records_checked_and_keeps_ref() {
     let w = FakeCi::new(Some("tree123"));
-    *w.runs.borrow_mut() = vec![
-        Some(vec!["10".into()]),
-        Some(vec!["10".into()]),
-        Some(vec!["10".into(), "20".into()]),
-    ];
+    *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec![]), Some(vec!["20".into()])];
     *w.statuses.borrow_mut() = vec![CiRunStatus::Running, CiRunStatus::Green];
-    let out = CiCheck::run(&w, "abcdef1234567");
+    let out = checked(&w, "abcdef1234567");
     assert_eq!(
         out,
         CiOutcome::Green {
@@ -295,7 +291,7 @@ fn ci_check_surfaces_red_failures_and_falls_back_on_unavailable() {
         log: "/t/ci.log".into(),
     }];
     assert_eq!(
-        CiCheck::run(&red, "1122334455"),
+        checked(&red, "1122334455"),
         CiOutcome::Red {
             bad: vec!["prw::x y::z".into()],
             log: "/t/ci.log".into(),
@@ -313,14 +309,14 @@ fn ci_check_surfaces_red_failures_and_falls_back_on_unavailable() {
     };
     *push_fail.runs.borrow_mut() = vec![Some(vec![])];
     assert!(matches!(
-        CiCheck::run(&push_fail, "aaabbbccc"),
+        checked(&push_fail, "aaabbbccc"),
         CiOutcome::Unavailable(_)
     ));
 
     let timeout = FakeCi::new(Some("tree2"));
     *timeout.runs.borrow_mut() = vec![Some(vec![])];
     assert!(matches!(
-        CiCheck::run(&timeout, "deadbeef123"),
+        checked(&timeout, "deadbeef123"),
         CiOutcome::Unavailable(_)
     ));
     assert!(timeout.now.get() >= 1_000 + FIND_SECS);
@@ -329,10 +325,7 @@ fn ci_check_surfaces_red_failures_and_falls_back_on_unavailable() {
 #[test]
 fn an_own_check_never_sleeps_looks_at_its_pace_and_records_its_green() {
     let w = FakeCi::new(Some("tree123"));
-    *w.runs.borrow_mut() = vec![
-        Some(vec!["10".into()]),
-        Some(vec!["20".into(), "10".into()]),
-    ];
+    *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["20".into()])];
     *w.statuses.borrow_mut() = vec![CiRunStatus::Running, CiRunStatus::Green];
     let mut run = CiCheck::own_start(&w, "abcdef1234567", OWN_BRANCHES[0]).unwrap();
     assert_eq!(CiCheck::own_look(&w, &mut run), None);
@@ -395,10 +388,7 @@ fn an_own_check_the_cloud_does_not_run_counts_no_unavailable_ci() {
 #[test]
 fn an_own_check_nobody_needs_any_more_is_cancelled_once() {
     let w = FakeCi::new(Some("tree1"));
-    *w.runs.borrow_mut() = vec![
-        Some(vec!["10".into()]),
-        Some(vec!["20".into(), "10".into()]),
-    ];
+    *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["20".into()])];
     let mut run = CiCheck::own_start(&w, "aaabbbccc", OWN_BRANCHES[0]).unwrap();
     assert_eq!(CiCheck::own_look(&w, &mut run), None);
     run.cancel(&w);
@@ -414,15 +404,9 @@ fn an_own_check_nobody_needs_any_more_is_cancelled_once() {
 #[test]
 fn a_run_that_must_stop_is_cancelled_and_counts_as_nothing_checked() {
     let w = FakeCi::new(Some("tree1"));
-    *w.runs.borrow_mut() = vec![
-        Some(vec!["10".into()]),
-        Some(vec!["20".into(), "10".into()]),
-    ];
+    *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["20".into()])];
     *w.statuses.borrow_mut() = vec![CiRunStatus::Running];
-    assert_eq!(
-        CiCheck::run_until(&w, "aaabbbccc", &|| true),
-        Err(RunCancelled)
-    );
+    assert_eq!(checked_until(&w, "aaabbbccc", &|| true), Err(RunCancelled));
     assert_eq!(w.cancelled.borrow().as_slice(), ["20"]);
     assert!(w.recorded.borrow().is_empty());
     assert!(w
@@ -437,16 +421,13 @@ fn a_run_that_must_stop_is_cancelled_and_counts_as_nothing_checked() {
 #[test]
 fn a_run_that_has_an_outcome_keeps_it_when_the_stop_comes_in_the_same_poll() {
     let w = FakeCi::new(Some("tree1"));
-    *w.runs.borrow_mut() = vec![
-        Some(vec!["10".into()]),
-        Some(vec!["20".into(), "10".into()]),
-    ];
+    *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["20".into()])];
     *w.statuses.borrow_mut() = vec![CiRunStatus::Red {
         bad: vec!["t::x".into()],
         log: "/t/ci.log".into(),
     }];
     assert_eq!(
-        CiCheck::run_until(&w, "aaabbbccc", &|| true),
+        checked_until(&w, "aaabbbccc", &|| true),
         Ok(CiOutcome::Red {
             bad: vec!["t::x".into()],
             log: "/t/ci.log".into(),
@@ -458,10 +439,10 @@ fn a_run_that_has_an_outcome_keeps_it_when_the_stop_comes_in_the_same_poll() {
 #[test]
 fn a_run_that_never_stops_goes_to_its_end_and_a_cancel_that_finds_no_run_still_ends_the_look() {
     let w = FakeCi::new(Some("tree1"));
-    *w.runs.borrow_mut() = vec![Some(vec!["10".into()]), Some(vec!["20".into()])];
+    *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["20".into()])];
     *w.statuses.borrow_mut() = vec![CiRunStatus::Running, CiRunStatus::Green];
     let polls = Cell::new(0);
-    let green = CiCheck::run_until(&w, "aaabbbccc", &|| {
+    let green = checked_until(&w, "aaabbbccc", &|| {
         polls.set(polls.get() + 1);
         false
     });
@@ -475,13 +456,179 @@ fn a_run_that_never_stops_goes_to_its_end_and_a_cancel_that_finds_no_run_still_e
     assert!(w.cancelled.borrow().is_empty());
 
     let lost = FakeCi::new(Some("tree1"));
-    *lost.runs.borrow_mut() = vec![Some(vec!["10".into()]), None];
+    *lost.runs.borrow_mut() = vec![Some(vec![]), None];
     assert_eq!(
-        CiCheck::run_until(&lost, "aaabbbccc", &|| true),
+        checked_until(&lost, "aaabbbccc", &|| true),
         Err(RunCancelled)
     );
     assert!(lost.cancelled.borrow().is_empty());
     assert!(lost.slept.borrow().is_empty());
+}
+
+fn under_way(runs: Vec<Option<Vec<String>>>) -> FakeCi {
+    let w = FakeCi::new(Some("tree1"));
+    *w.runs.borrow_mut() = runs;
+    *w.statuses.borrow_mut() = vec![CiRunStatus::Green];
+    w
+}
+
+#[test]
+fn a_run_left_alone_for_ten_minutes_still_gives_its_real_outcome_and_records_its_green() {
+    let (none, there) = (Some(vec![]), Some(vec!["20".to_string()]));
+    for (runs, slept) in [
+        (vec![none.clone(), there.clone()], vec![]),
+        (vec![none, None, there], vec![FIND_POLL_SECS]),
+    ] {
+        let w = under_way(runs);
+        let run = CiCheck::start(&w, "aaabbbccc", &|| false).ok().unwrap();
+        assert_eq!(w.pushed.borrow().len(), 1, "the cloud works from the start");
+        w.now.set(w.now.get() + 600);
+        assert_eq!(
+            run.finish(&|| false),
+            Ok(CiOutcome::Green {
+                tree: "tree1".into()
+            })
+        );
+        assert_eq!(*w.slept.borrow(), slept);
+        assert_eq!(
+            w.recorded.borrow().as_slice(),
+            [("aaabbbccc".into(), "tree1".into())]
+        );
+    }
+}
+
+#[test]
+fn a_cancelled_run_records_nothing_and_counts_no_unavailable_ci() {
+    let w = under_way(vec![Some(vec![]), Some(vec!["20".into()])]);
+    let run = CiCheck::start(&w, "aaabbbccc", &|| false).ok().unwrap();
+    run.cancel();
+    assert_eq!(w.cancelled.borrow().as_slice(), ["20"]);
+    assert!(w.recorded.borrow().is_empty());
+    assert_eq!(w.unavailable_streak(), 0);
+}
+
+fn pushed_again(statuses: Vec<CiRunStatus>) -> FakeCi {
+    let w = under_way(vec![Some(vec!["20".into()])]);
+    *w.statuses.borrow_mut() = statuses;
+    w
+}
+
+fn stopped_run() -> CiRunStatus {
+    CiRunStatus::Other("linux-check did not succeed".into())
+}
+
+fn green() -> CiOutcome {
+    CiOutcome::Green {
+        tree: "tree1".into(),
+    }
+}
+
+#[test]
+fn a_commit_whose_run_was_cancelled_gets_that_run_again_at_the_start() {
+    let w = under_way(vec![Some(vec![]), Some(vec!["20".into()])]);
+    let run = CiCheck::start(&w, "aaabbbccc", &|| false).ok().unwrap();
+    run.cancel();
+    assert_eq!(w.cancelled.borrow().as_slice(), ["20"]);
+
+    *w.statuses.borrow_mut() = vec![stopped_run(), CiRunStatus::Running, CiRunStatus::Green];
+    let run = CiCheck::start(&w, "aaabbbccc", &|| false).ok().unwrap();
+    assert_eq!(
+        w.reruns.borrow().as_slice(),
+        ["20"],
+        "the cloud works from the start"
+    );
+    assert_eq!(w.pushed.borrow().len(), 1, "a push would start nothing");
+    assert_eq!(run.finish(&|| false), Ok(green()));
+    assert_eq!(w.reruns.borrow().len(), 1);
+    assert_eq!(*w.slept.borrow(), [POLL_SECS; 2]);
+    assert_eq!(
+        w.recorded.borrow().as_slice(),
+        [("aaabbbccc".into(), "tree1".into())]
+    );
+}
+
+#[test]
+fn a_commit_whose_run_still_goes_on_or_is_green_is_followed_and_not_started_again() {
+    for statuses in [
+        vec![CiRunStatus::Running, CiRunStatus::Green],
+        vec![CiRunStatus::Green],
+    ] {
+        let w = pushed_again(statuses);
+        assert_eq!(checked(&w, "aaabbbccc"), green());
+        assert!(w.pushed.borrow().is_empty());
+        assert!(w.reruns.borrow().is_empty());
+        assert_eq!(w.recorded.borrow().len(), 1);
+    }
+}
+
+#[test]
+fn a_followed_run_that_ends_cancelled_runs_again_once() {
+    let w = pushed_again(vec![
+        CiRunStatus::Running,
+        stopped_run(),
+        CiRunStatus::Green,
+    ]);
+    assert_eq!(checked(&w, "aaabbbccc"), green());
+    assert_eq!(w.reruns.borrow().as_slice(), ["20"]);
+
+    let w = pushed_again(vec![CiRunStatus::Running, stopped_run()]);
+    assert!(matches!(
+        checked(&w, "aaabbbccc"),
+        CiOutcome::Unavailable(_)
+    ));
+    assert_eq!(w.reruns.borrow().len(), 1);
+}
+
+#[test]
+fn a_followed_run_that_ends_red_is_red_and_one_that_was_red_runs_again() {
+    let red = CiRunStatus::Red {
+        bad: vec!["t::x".into()],
+        log: "/t/ci.log".into(),
+    };
+    let w = pushed_again(vec![CiRunStatus::Running, red.clone()]);
+    assert!(matches!(checked(&w, "aaabbbccc"), CiOutcome::Red { .. }));
+    assert!(w.reruns.borrow().is_empty());
+
+    let w = pushed_again(vec![red, CiRunStatus::Green]);
+    assert_eq!(checked(&w, "aaabbbccc"), green());
+    assert_eq!(w.reruns.borrow().as_slice(), ["20"]);
+}
+
+#[test]
+fn a_run_github_does_not_start_again_is_tried_three_times_before_this_mac_checks() {
+    let w = FakeCi {
+        reruns_refused: true,
+        ..pushed_again(vec![stopped_run()])
+    };
+    assert_eq!(
+        checked(&w, "aaabbbccc"),
+        CiOutcome::Unavailable("GitHub did not start the run again".into())
+    );
+    assert_eq!(w.reruns.borrow().len(), 3);
+    assert_eq!(*w.slept.borrow(), [PUSH_WAIT_SECS; 2]);
+}
+
+#[test]
+fn a_start_makes_every_push_try_itself_and_a_stop_ends_it_between_two() {
+    let refused = || FakeCi {
+        refusals: Cell::new(u32::MAX),
+        ..under_way(vec![Some(vec![])])
+    };
+    let w = refused();
+    let Err(NotStarted::Unavailable(why)) = CiCheck::start(&w, "aaabbbccc", &|| false) else {
+        panic!("a refused push starts nothing");
+    };
+    assert!(why.starts_with("could not push ci/check/train: "), "{why}");
+    assert_eq!(w.pushed.borrow().len(), 3);
+    assert_eq!(w.unavailable_streak(), 1);
+
+    let w = refused();
+    assert!(matches!(
+        CiCheck::start(&w, "aaabbbccc", &|| true),
+        Err(NotStarted::Cancelled)
+    ));
+    assert_eq!(w.pushed.borrow().len(), 1);
+    assert_eq!(w.unavailable_streak(), 0);
 }
 
 #[test]
@@ -993,7 +1140,7 @@ fn ci_check_records_ci_child_span_under_ship() {
     *w.statuses.borrow_mut() = vec![CiRunStatus::Green];
     let (out, lines) = crate::common::traced("ci-span", || {
         let ship = tracing::info_span!(target: "prw_test", "ship", item = "Ci item");
-        ship.in_scope(|| CiCheck::run(&w, "abcdef1234567"))
+        ship.in_scope(|| checked(&w, "abcdef1234567"))
     });
     assert_eq!(
         out,
@@ -2012,7 +2159,7 @@ fn ci_check_sets_linux_ci_check_without_wait_so_stuck_is_detected() {
     };
 
     assert_eq!(
-        CiCheck::run(&w, "0123456789ab"),
+        checked(&w, "0123456789ab"),
         CiOutcome::Green {
             tree: "tree1".into()
         }
@@ -2116,10 +2263,7 @@ fn a_runner_failure_runs_the_same_check_again_after_a_wait() {
         },
         CiRunStatus::Green,
     ];
-    assert!(matches!(
-        CiCheck::run(&w, "aaa1111"),
-        CiOutcome::Green { .. }
-    ));
+    assert!(matches!(checked(&w, "aaa1111"), CiOutcome::Green { .. }));
     assert_eq!(*w.reruns.borrow(), ["20"]);
     let said = w.said.borrow();
     let lines: Vec<_> = said
@@ -2138,7 +2282,7 @@ fn a_runner_failure_on_every_try_goes_back_red_naming_the_runner_reason() {
         why: "step Rust: Failed to connect".into(),
         log: "/t/ci.log".into(),
     }];
-    let CiOutcome::Red { bad, .. } = CiCheck::run(&w, "bbb2222") else {
+    let CiOutcome::Red { bad, .. } = checked(&w, "bbb2222") else {
         panic!("not red");
     };
     assert_eq!(bad, ["runner failure, step Rust: Failed to connect"]);

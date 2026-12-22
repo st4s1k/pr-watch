@@ -1205,6 +1205,15 @@ fn the_quick_check_keeps_a_log_of_its_own_beside_the_rests() {
 
     let (bad, quick) = real.cargo_steps(&sha, &checks, Steps::Quick).unwrap();
     assert!(bad.is_empty(), "{bad:?}");
+    let build = &sha[..7];
+    let log = queueworld::log(&world.q);
+    assert!(
+        log.contains(&format!(
+            "  {build} runs quick checks (fmt, clippy, guard tests)"
+        )),
+        "{log}"
+    );
+    assert!(!log.contains("runs cargo tests"), "{log}");
     let (bad, rest) = real.cargo_steps(&sha, &checks, Steps::Rest).unwrap();
     assert!(bad.is_empty(), "{bad:?}");
 
@@ -1298,7 +1307,6 @@ fn a_hand_push_whose_rebased_commit_fails_cargo_pushes_nothing() {
     assert_eq!(
         w.said,
         [
-            "  item' runs quick checks (fmt, clippy, guard tests)",
             "  item' fails cargo: test: prw::help a_test",
             "  the full check did not pass: nothing pushed"
         ]
@@ -1306,22 +1314,31 @@ fn a_hand_push_whose_rebased_commit_fails_cargo_pushes_nothing() {
 }
 
 #[test]
-fn a_hand_push_whose_quick_check_is_red_names_the_step_and_starts_no_cloud_check() {
+fn a_hand_push_whose_quick_check_is_red_names_the_step_and_cancels_the_clouds_run() {
     let mut w = hand_push_of_code();
+    w.ci_checks = vec![CiOutcome::Green {
+        tree: "tree1".into(),
+    }];
     w.cargos = vec![vec![
         "guard test: ticket-workflow::testsuite code::a_rule".into()
     ]];
     assert_eq!(shipkit::hand_push(&mut w), 1);
     assert_eq!(
         w.steps,
-        ["fetch", "head", "rebase", "head", "cargo quick item"]
+        [
+            "fetch",
+            "head",
+            "rebase",
+            "head",
+            "ci start",
+            "cargo quick item",
+            "ci cancel"
+        ]
     );
-    assert!(w.ci_calls.is_empty(), "{:?}", w.ci_calls);
     assert!(w.hand_pushed.is_empty(), "{:?}", w.hand_pushed);
     assert_eq!(
         w.said,
         [
-            "  item runs quick checks (fmt, clippy, guard tests)",
             "  item fails cargo: guard test: ticket-workflow::testsuite code::a_rule",
             "  the quick check did not pass: nothing pushed"
         ]
@@ -1331,12 +1348,15 @@ fn a_hand_push_whose_quick_check_is_red_names_the_step_and_starts_no_cloud_check
 #[test]
 fn a_hand_push_whose_mac_has_no_cargo_stops_at_the_quick_check() {
     let mut w = hand_push_of_code();
+    w.ci_checks = vec![CiOutcome::Green {
+        tree: "tree1".into(),
+    }];
     w.cargos = vec![vec!["cargo missing".into()]];
     assert_eq!(shipkit::hand_push(&mut w), 1);
     assert_eq!(w.steps_of("cargo"), ["cargo quick item"]);
-    assert!(w.ci_calls.is_empty(), "{:?}", w.ci_calls);
+    assert_eq!(w.steps_of("ci"), ["ci start", "ci cancel"]);
     assert_eq!(
-        w.said[1..],
+        w.said,
         [
             "  cargo is not installed for item: stopping",
             "  the quick check did not pass: nothing pushed"
@@ -1408,6 +1428,23 @@ fn a_hand_push_of_code_with_no_green_check_and_no_cloud_runs_each_step_once_befo
     assert_eq!(w.hand_pushed, ["item"]);
 }
 
+#[test]
+fn a_hand_push_whose_cloud_run_ends_with_no_answer_runs_the_rest_here() {
+    let mut w = hand_push_of_code();
+    w.ci_checks = vec![CiOutcome::Unavailable("off".into())];
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert_eq!(
+        w.steps[4..8],
+        [
+            "ci start",
+            "cargo quick item",
+            "ci finish",
+            "cargo rest item"
+        ]
+    );
+    assert_eq!(w.hand_pushed, ["item"]);
+}
+
 fn hand_push_whose_main_moves_while_it_waits() -> Kit {
     let mut w = hand_push_of_code();
     w.ancestors = vec![false];
@@ -1440,13 +1477,7 @@ fn a_hand_push_whose_main_moved_by_code_is_checked_again_in_its_turn() {
     assert_eq!(w.steps_of("cargo quick"), ["cargo quick item"]);
     assert_eq!(w.ci_calls, ["item", "item'"]);
     assert_eq!(w.hand_pushed, ["item'"]);
-    assert_eq!(
-        w.said,
-        [
-            "  item runs quick checks (fmt, clippy, guard tests)",
-            "  pushed item' to main"
-        ]
-    );
+    assert_eq!(w.said, ["  pushed item' to main"]);
 }
 
 #[test]
@@ -1480,7 +1511,7 @@ fn a_hand_push_whose_check_in_its_turn_is_red_pushes_nothing() {
         ["fetch", "rebase", "head", "cargo full item'", "leave"]
     );
     assert_eq!(
-        w.said[1..],
+        w.said,
         [
             "  item' fails cargo: clippy",
             "  the full check did not pass: nothing pushed"
@@ -1495,7 +1526,7 @@ fn a_hand_push_that_clashes_in_its_turn_pushes_nothing_and_names_the_files() {
     assert_eq!(shipkit::hand_push(&mut w), 1);
     assert_eq!(after_enter(&w), ["fetch", "rebase", "leave"]);
     assert_eq!(
-        w.said[1..],
+        w.said,
         ["  the rebase on main clashes in a.rs, b.md: rebase undone, nothing pushed"]
     );
 }
@@ -1507,7 +1538,7 @@ fn a_hand_push_pushes_the_commit_it_checked_not_one_added_while_it_waited() {
     assert_eq!(shipkit::hand_push(&mut w), 0);
     assert_eq!(w.ci_calls, ["item"]);
     assert_eq!(w.hand_pushed, ["item"]);
-    assert_eq!(w.said[1..], ["  pushed item to main"]);
+    assert_eq!(w.said, ["  pushed item to main"]);
 }
 
 #[test]
@@ -1527,10 +1558,18 @@ fn a_hand_push_whose_full_check_is_red_names_the_tests_and_pushes_nothing() {
     assert_eq!(shipkit::hand_push(&mut w), 1);
     assert_eq!(
         w.steps,
-        ["fetch", "head", "rebase", "head", "cargo quick item"]
+        [
+            "fetch",
+            "head",
+            "rebase",
+            "head",
+            "ci start",
+            "cargo quick item",
+            "ci finish"
+        ]
     );
     assert_eq!(
-        w.said[1..],
+        w.said,
         [
             "  item fails cargo: prw help::a_test",
             "  the full check did not pass: nothing pushed"
@@ -1539,7 +1578,7 @@ fn a_hand_push_whose_full_check_is_red_names_the_tests_and_pushes_nothing() {
 }
 
 #[test]
-fn a_hand_push_with_a_green_cloud_check_runs_only_the_quick_steps_here() {
+fn a_hand_push_runs_its_quick_steps_here_while_the_cloud_checks() {
     let mut w = hand_push_of_code();
     w.ci_checks = vec![CiOutcome::Green {
         tree: "tree1".into(),
@@ -1553,7 +1592,9 @@ fn a_hand_push_with_a_green_cloud_check_runs_only_the_quick_steps_here() {
             "head",
             "rebase",
             "head",
+            "ci start",
             "cargo quick item",
+            "ci finish",
             "enter",
             "fetch",
             "hold",

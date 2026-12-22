@@ -22,6 +22,13 @@ impl Steps {
         steps.iter().any(|part| !part.is_empty())
     }
 
+    pub fn name(self) -> &'static str {
+        match self {
+            Steps::Quick => "quick checks (fmt, clippy, guard tests)",
+            Steps::All | Steps::Rest => "cargo tests",
+        }
+    }
+
     pub fn log(self) -> &'static str {
         match self {
             Steps::Quick => "quick",

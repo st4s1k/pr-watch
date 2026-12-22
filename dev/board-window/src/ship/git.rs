@@ -1,4 +1,5 @@
-use super::cicheck::{CiOutcome, RunCancelled};
+use super::cicheck::{CiCheck, CiOutcome, RunCancelled};
+use super::underway::CiStart;
 use super::undoes::UndoesMain;
 use super::Replayed;
 
@@ -34,7 +35,15 @@ pub trait HandRefusal {
     }
 }
 
-pub trait Git: DraftRelease + HandRefusal {
+pub trait CloudChecks {
+    fn cloud_checked(&self, sha: &str) -> bool;
+    fn ci_start(&self, sha: &str, stop: &dyn Fn() -> bool) -> CiStart<'_>;
+    fn ci_check(&self, sha: &str, stop: &dyn Fn() -> bool) -> Result<CiOutcome, RunCancelled> {
+        CiCheck::finished(self.ci_start(sha, stop), stop)
+    }
+}
+
+pub trait Git: DraftRelease + HandRefusal + CloudChecks {
     fn fetch(&self);
     fn main_head(&self) -> String;
     fn subject(&self, sha: &str) -> String;
@@ -47,10 +56,6 @@ pub trait Git: DraftRelease + HandRefusal {
     fn push(&self, sha: &str) -> bool;
     fn cut(&self, version: &str, sha: &str, behind: bool) -> CutEnd;
     fn tag_out(&self, version: &str) -> bool;
-    fn cloud_checked(&self, sha: &str) -> bool;
-    fn ci_check(&self, _sha: &str, _stop: &dyn Fn() -> bool) -> Result<CiOutcome, RunCancelled> {
-        Ok(CiOutcome::Unavailable(String::new()))
-    }
     fn undoes_main(&self, _sha: &str) -> UndoesMain {
         UndoesMain::default()
     }

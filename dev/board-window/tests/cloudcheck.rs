@@ -2,7 +2,7 @@ use crate::common::{ago, git};
 use prw_dev::ship::cicheck::CiWorld;
 use prw_dev::ship::ciworld::{RealCi, MAX_CHECKED_REFS};
 use prw_dev::ship::cloudcheck::{CloudCheck, CloudTip};
-use prw_dev::ship::git::Git;
+use prw_dev::ship::git::CloudChecks;
 use prw_dev::ship::world::Real;
 
 fn tip(parent: &str, message: &str) -> Vec<CloudTip> {

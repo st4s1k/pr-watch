@@ -103,7 +103,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   numbers on this Mac and refuses them too, and phone numbers: in a test or a doc, invent both.
   Pre-commit and commit-msg also refuse any quote of the maintainer added to markdown files or commit messages.
   Pre-commit strips `originSessionId:` and `modified:` lines from staged `dev/memory/*.md` frontmatter.
-- Push: `prw-dev run hand-push`. It fetches, rebases with `--autostash` and, when the commit changes Rust, runs the quick checks here (fmt, clippy, guard tests). A red one stops it before the cloud's check. It then checks the commit in full (the cloud's check, else the other cargo steps here), then takes its turn at the landing lock, checks again only when main moved, and pushes the checked commit to main under the ship lock. Never force-push.
+- Push: `prw-dev run hand-push`. It fetches, rebases with `--autostash` and starts the cloud's check of the commit. When the commit changes Rust, the quick checks (fmt, clippy, guard tests) run here beside the cloud's: a red one cancels it and stops the push. When the cloud gives no answer, the other cargo steps run here. It then takes its turn at the landing lock, checks again only when main moved, and pushes the checked commit to main under the ship lock. Never force-push.
 
 ### Release
 

@@ -22,7 +22,7 @@ use crate::ship::cicheck::{CiCheck, CiOutcome};
 use crate::ship::clash::Clash;
 use crate::ship::clock::Clock as _;
 use crate::ship::covered::Covered;
-use crate::ship::git::Git as _;
+use crate::ship::git::{CloudChecks as _, Git as _};
 use crate::ship::held::LandingTurn as _;
 use crate::ship::lane::tree_of;
 use crate::ship::process::Process;

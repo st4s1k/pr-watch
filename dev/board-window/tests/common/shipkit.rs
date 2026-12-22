@@ -4,7 +4,7 @@ use prw_dev::ship::clock::Clock;
 use prw_dev::ship::covered::Covered;
 use prw_dev::ship::flight::Flight;
 use prw_dev::ship::freeze::Freeze;
-use prw_dev::ship::git::{CutEnd, DraftRelease, Git, HandRefusal, ReleaseState};
+use prw_dev::ship::git::{CloudChecks, CutEnd, DraftRelease, Git, HandRefusal, ReleaseState};
 use prw_dev::ship::handpush::{Checkout, HandPush};
 use prw_dev::ship::held::{CutLock, LandingTurn, RunsSince};
 use prw_dev::ship::lane::Lane;
@@ -20,6 +20,7 @@ use prw_dev::ship::shipping::Shipping;
 use prw_dev::ship::steps::Steps;
 use prw_dev::ship::suite::Suite;
 use prw_dev::ship::train::TrainWorld;
+use prw_dev::ship::underway::{CiStart, CiUnderWay, NotStarted};
 use prw_dev::ship::{Commit, Replayed, ShipJoins, ShipWorld};
 use prw_dev::testsjob::bugs::Found;
 use prw_dev::Error;
@@ -434,19 +435,38 @@ impl Clock for Roles {
     }
 }
 
-impl Git for Roles {
+struct FakeRun<'a> {
+    kit: &'a Roles,
+    outcome: CiOutcome,
+}
+
+impl CiUnderWay for FakeRun<'_> {
+    fn finish(self: Box<Self>, _stop: &dyn Fn() -> bool) -> Result<CiOutcome, RunCancelled> {
+        self.kit.borrow_mut().step("ci finish".into());
+        Ok(self.outcome)
+    }
+    fn cancel(self: Box<Self>) {
+        self.kit.borrow_mut().step("ci cancel".into());
+    }
+}
+
+impl CloudChecks for Roles {
     fn cloud_checked(&self, sha: &str) -> bool {
         self.borrow().cloud_checked.iter().any(|on| on == sha)
     }
-    fn ci_check(&self, sha: &str, _stop: &dyn Fn() -> bool) -> Result<CiOutcome, RunCancelled> {
+    fn ci_start(&self, sha: &str, _stop: &dyn Fn() -> bool) -> CiStart<'_> {
         let mut w = self.borrow_mut();
         w.ci_calls.push(sha.to_string());
-        Ok(if w.ci_checks.is_empty() {
-            CiOutcome::Unavailable(String::new())
-        } else {
-            w.ci_checks.remove(0)
-        })
+        if w.ci_checks.is_empty() {
+            return Err(NotStarted::Unavailable(String::new()));
+        }
+        w.step("ci start".into());
+        let outcome = w.ci_checks.remove(0);
+        Ok(Box::new(FakeRun { kit: self, outcome }))
     }
+}
+
+impl Git for Roles {
     fn fetch(&self) {
         self.borrow_mut().step("fetch".into());
     }

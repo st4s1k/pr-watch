@@ -10,7 +10,7 @@ pub struct CiRun {
     sha: String,
     branch: String,
     tree: String,
-    old: Vec<String>,
+    joined: bool,
     tries: u32,
     reruns: u32,
     rerun_at: Option<u64>,
@@ -26,7 +26,7 @@ impl CiRun {
             .tree_of(sha)
             .filter(|t| !t.is_empty())
             .ok_or_else(|| unread("commit tree not found"))?;
-        let old = w
+        let runs = w
             .list_runs(sha, branch)
             .ok_or_else(|| unread("github actions unreachable"))?;
         w.say(line);
@@ -34,11 +34,11 @@ impl CiRun {
             sha: sha.to_string(),
             branch: branch.to_string(),
             tree,
-            old,
+            joined: false,
             tries: PUSH_TRIES,
             reruns: 0,
             rerun_at: None,
-            id: None,
+            id: runs.into_iter().next(),
             until: 0,
             due: 0,
         })
@@ -48,13 +48,11 @@ impl CiRun {
         if w.now() < self.due {
             return None;
         }
-        let outcome = match self.push(w) {
-            Ok(()) if self.tries > 0 => None,
-            Ok(()) => self.outcome(w),
-            Err(why) => Some(CiOutcome::Unavailable(format!(
-                "could not push {}: {why}",
-                self.branch
-            ))),
+        let outcome = match self.begin(w) {
+            None => None,
+            Some(Ok(())) if w.now() < self.due => None,
+            Some(Ok(())) => self.outcome(w),
+            Some(Err(why)) => Some(CiOutcome::Unavailable(why.to_string())),
         };
         self.due = w.now().saturating_add(self.pause());
         outcome
@@ -71,6 +69,9 @@ impl CiRun {
     }
 
     pub fn cancel(&mut self, w: &dyn CiWorld) {
+        if self.tries > 0 {
+            return;
+        }
         if let Some(id) = self.find(w) {
             w.cancel(&id);
         }
@@ -80,20 +81,59 @@ impl CiRun {
         &self.sha
     }
 
-    fn push(&mut self, w: &dyn CiWorld) -> Result<(), Error> {
+    pub fn begin(&mut self, w: &dyn CiWorld) -> Option<Result<(), Error>> {
         if self.tries == 0 {
-            return Ok(());
+            return Some(Ok(()));
         }
         self.tries -= 1;
-        match w.push_ref(&self.sha, &self.branch) {
+        let begun = match self.id.clone() {
+            Some(id) => self.take_up(w, &id),
+            None => w
+                .push_ref(&self.sha, &self.branch)
+                .map_err(|why| Error::Refused(format!("could not push {}: {why}", self.branch))),
+        };
+        match begun {
             Ok(()) => {
                 self.tries = 0;
-                self.until = w.now().saturating_add(FIND_SECS);
+                self.wait_from_now(w);
+                Some(Ok(()))
+            }
+            Err(_) if self.tries > 0 => None,
+            refused => Some(refused),
+        }
+    }
+
+    pub fn wait_from_now(&mut self, w: &dyn CiWorld) {
+        let wait = if self.id.is_some() {
+            WAIT_SECS
+        } else {
+            FIND_SECS
+        };
+        self.until = w.now().saturating_add(wait);
+    }
+
+    fn take_up(&mut self, w: &dyn CiWorld, id: &str) -> Result<(), Error> {
+        match w.run_status(id) {
+            CiRunStatus::Green => Ok(()),
+            CiRunStatus::Running => {
+                self.joined = true;
                 Ok(())
             }
-            Err(_) if self.tries > 0 => Ok(()),
-            refused => refused,
+            CiRunStatus::Red { .. } | CiRunStatus::Runner { .. } | CiRunStatus::Other(_) => {
+                self.restart(w, id)
+            }
         }
+    }
+
+    fn restart(&mut self, w: &dyn CiWorld, id: &str) -> Result<(), Error> {
+        if !w.rerun(id) {
+            return Err(Error::Refused(
+                "GitHub did not start the run again".to_string(),
+            ));
+        }
+        self.wait_from_now(w);
+        self.due = w.now().saturating_add(POLL_SECS);
+        Ok(())
     }
 
     fn outcome(&mut self, w: &dyn CiWorld) -> Option<CiOutcome> {
@@ -109,6 +149,11 @@ impl CiRun {
             }),
             CiRunStatus::Red { bad, log } => Some(CiOutcome::Red { bad, log }),
             CiRunStatus::Runner { why, log } => self.runner_failed(w, &why, log),
+            CiRunStatus::Other(_) if self.joined => {
+                self.joined = false;
+                let refused = self.restart(w, &id).err()?;
+                Some(CiOutcome::Unavailable(refused.to_string()))
+            }
             CiRunStatus::Other(why) => Some(CiOutcome::Unavailable(why)),
             CiRunStatus::Running => self.late(w, "linux-check timed out"),
         }
@@ -133,14 +178,8 @@ impl CiRun {
             return None;
         }
         self.rerun_at = None;
-        if w.rerun(id) {
-            self.until = w.now().saturating_add(WAIT_SECS);
-            return None;
-        }
-        Some(Self::runner_red(
-            "GitHub did not start the run again",
-            String::new(),
-        ))
+        let refused = self.restart(w, id).err()?;
+        Some(Self::runner_red(&refused.to_string(), String::new()))
     }
 
     fn runner_red(why: &str, log: String) -> CiOutcome {
@@ -153,9 +192,9 @@ impl CiRun {
     fn find(&mut self, w: &dyn CiWorld) -> Option<String> {
         if self.id.is_none() {
             let runs = w.list_runs(&self.sha, &self.branch)?;
-            self.id = runs.into_iter().find(|id| !self.old.contains(id));
+            self.id = runs.into_iter().next();
             if self.id.is_some() {
-                self.until = w.now().saturating_add(WAIT_SECS);
+                self.wait_from_now(w);
             }
         }
         self.id.clone()

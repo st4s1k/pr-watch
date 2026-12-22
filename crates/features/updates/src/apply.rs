@@ -28,6 +28,7 @@ use crate::skilledits::SkillEdits;
 use crate::swapops::SwapOps;
 use crate::system::System;
 use crate::system::UpdateSystem;
+use crate::Error;
 
 const SKILLS_LIMIT: Duration = Duration::from_secs(60);
 
@@ -128,8 +129,9 @@ impl Apply<'_> {
                 return Self::retry_typed(format!("could not fetch the update: {why}"), false)
             }
         };
-        let info = match look.local_state(&found) {
+        let info = match look.state_found(&found) {
             Ok(info) => info,
+            Err(why @ Error::StateUnread) => return Self::retry_typed(why.to_string(), false),
             Err(why) => return Self::failed_typed(why.to_string()),
         };
         if let Some(error) = info["error"].as_str() {

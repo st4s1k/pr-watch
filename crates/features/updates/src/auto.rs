@@ -82,7 +82,7 @@ impl Auto<'_> {
             return Self::off();
         }
         let Some(kept) = Saved(state_dir).read_or_log() else {
-            return Self::answer("deferred", "the update's saved state cannot be read now");
+            return Self::answer("deferred", Error::StateUnread.to_string());
         };
         let info = match look.local_state(&kept) {
             Ok(info) => info,

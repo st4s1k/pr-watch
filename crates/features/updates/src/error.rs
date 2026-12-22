@@ -18,6 +18,8 @@ pub enum Error {
     NoGit,
     #[error("git is not installed: a checkout updates through it")]
     NoGitCheckout,
+    #[error("the update's saved state cannot be read now")]
+    StateUnread,
     #[error("{0}")]
     Copy(#[from] io::Error),
 }

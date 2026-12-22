@@ -3,11 +3,14 @@
 use prw_core::git::Failed;
 use prw_core::here::Here;
 use prw_core::log;
+use prw_store::store;
+use prw_store::testhelp::TestDb;
 use serde_json::json;
 
 use super::Apply;
 use crate::appswap::AppSwap;
 use crate::releases::Edition;
+use crate::saved::Saved;
 use crate::swapops::{Exchange, RealSwapOps, SwapOps, REAL_OPS};
 use crate::system::System;
 use crate::world::{tarred_linux, write_asset, World, INSIDE, NEWEST};
@@ -67,6 +70,36 @@ fn a_clean_checkout_behind_is_fast_forwarded_once_to_the_newest_release() {
         .iter()
         .filter(|line| line.contains("update v1.0.0 -> v1.1.0"));
     assert_eq!(updated.count(), 1, "{lines:?}");
+}
+
+#[test]
+fn a_checkout_that_cannot_read_the_release_list_does_not_install_a_known_beta() {
+    let mut world = World::new("known-beta");
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    world.git.expect_merge_ff().times(0);
+    Saved(&world.state_dir).remember(json!({"betas": ["v1.1.0"], "fullReleases": ["v1.0.0"]}));
+
+    let said = apply(&world, &here).run();
+
+    assert_eq!(said["ok"], true, "{said}");
+    assert_eq!(said["message"], "already up to date at v1.0.0");
+}
+
+#[test]
+fn a_checkout_that_reads_neither_the_release_list_nor_the_kept_marks_installs_nothing_yet() {
+    let mut world = World::new("marks-unread");
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    world.git.expect_merge_ff().times(0);
+    Saved(&world.state_dir).remember(json!({"betas": ["v1.1.0"], "fullReleases": ["v1.0.0"]}));
+
+    let conn = store::open(&world.state_dir.db()).unwrap();
+    TestDb::hide_serve(&conn, "update").unwrap();
+    let said = apply(&world, &here).run();
+
+    assert_eq!(said["ok"], false, "{said}");
+    assert_eq!(said["retry"], true, "{said}");
 }
 
 #[test]

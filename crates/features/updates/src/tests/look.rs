@@ -336,3 +336,42 @@ fn a_look_while_the_saved_state_cannot_be_read_answers_what_it_found_and_writes_
     let open = prw_errors::Record::list(&conn, false).unwrap();
     assert_eq!(open.len(), 1, "the failed look is still in Errors");
 }
+
+fn one_full_release_and_a_beta() -> serde_json::Value {
+    json!({"betas": ["v1.1.0"], "fullReleases": ["v1.0.0"]})
+}
+
+#[test]
+fn a_checkouts_looks_that_cannot_read_the_release_list_keep_the_last_ones_marks() {
+    let mut world = World::new("keeps-marks");
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    Saved(&world.state_dir).remember(one_full_release_and_a_beta());
+
+    for nth in ["first", "second"] {
+        let info = look(&world, &here).check(false).info;
+
+        assert_eq!(
+            (&info["newVersion"], &info["behind"]),
+            (&json!("v1.0.0"), &json!(0)),
+            "{nth}"
+        );
+        assert!(!Look::has_release_list(&info), "{nth}: {info}");
+        let saved = Saved(&world.state_dir).read();
+        assert_eq!(saved["betas"], json!(["v1.1.0"]), "{nth}");
+        assert_eq!(saved["fullReleases"], json!(["v1.0.0"]), "{nth}");
+    }
+}
+
+#[test]
+fn with_beta_updates_on_a_checkout_that_cannot_read_the_release_list_is_offered_the_beta() {
+    let mut world = World::new("beta-on");
+    world.config(r#"{"update_beta": true}"#);
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    Saved(&world.state_dir).remember(one_full_release_and_a_beta());
+
+    let info = look(&world, &here).check(false).info;
+
+    assert_eq!(info["newVersion"], "v1.1.0");
+}

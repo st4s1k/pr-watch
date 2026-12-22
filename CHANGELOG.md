@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A git install with Beta updates off stays off betas when GitHub does not answer
+
+- **Fixed** With Beta updates off, a copy installed from git no longer takes a beta when GitHub's release list could not be read. It goes by the last list it read.
+
 ### A For QA text that is still owed, the marks of an update and the rounds of a debate stay when PR Watch cannot read them for a moment
 
 - **Fixed** When PR Watch cannot read what it noted, it waits for the next check. A For QA text that is still owed is asked for until it is written, and its session is not ended early. An update you were told about, or one that failed, is not told or tried again. A finding your session and the review cannot settle comes to you after three rounds. Before, one failed read was enough to forget each of these.

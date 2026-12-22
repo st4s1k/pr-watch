@@ -251,9 +251,19 @@ impl<'a> Look<'a> {
         }
     }
 
+    pub fn state_found(&self, found: &Value) -> Result<Value, Error> {
+        if Self::has_release_list(found) {
+            return self.local_state(found);
+        }
+        let kept = Saved(self.state_dir)
+            .read_or_log()
+            .ok_or(Error::StateUnread)?;
+        self.local_state(&kept)
+    }
+
     fn found(&self) -> Result<Value, Error> {
         let found = self.fetch()?;
-        let mut info = self.local_state(&found)?;
+        let mut info = self.state_found(&found)?;
         info.as_object_mut()
             .into_iter()
             .for_each(|map| map.extend(found.as_object().cloned().unwrap_or_default()));
@@ -281,15 +291,19 @@ impl<'a> Look<'a> {
                 info[key] = previous[key].clone();
             }
         }
-        if !Self::has_release_list(&info) {
-            if let Some(map) = info.as_object_mut() {
-                map.remove(ETAG);
-            }
-        }
         if seen && info["behind"].as_u64().unwrap_or(0) > 0 {
             info["notified"] = info["newVersion"].clone();
         }
-        Saved(self.state_dir).write(&info);
+        let mut saved = info.clone();
+        if !Self::has_release_list(&info) {
+            if let Some(map) = saved.as_object_mut() {
+                map.remove(ETAG);
+                if let Some(full) = previous.get("fullReleases") {
+                    map.insert("fullReleases".into(), full.clone());
+                }
+            }
+        }
+        Saved(self.state_dir).write(&saved);
         self.report(&info, &previous, failure.as_deref());
         Checked { info, kept: true }
     }

@@ -498,11 +498,10 @@ impl<'a> Ready<'a> {
             line["say"] = said["say"].clone();
             line["asked"] = said["asked"].clone();
         }
-        let heads = if self.card.pic.reviewed() {
-            self.card.review.heads_up.clone()
-        } else {
-            Vec::new()
-        };
+        let mut heads: Vec<String> = self.card.fix_fault.iter().cloned().collect();
+        if self.card.pic.reviewed() {
+            heads.extend(self.card.review.heads_up.iter().cloned());
+        }
         json!({"ready": missing.is_empty(), "approval": approved, "missing": missing, "line": line, "headsUp": heads})
     }
 }

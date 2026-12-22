@@ -18,6 +18,7 @@ pub const HELD_BY: &str = "holdname";
 pub const CLAIMED: &str = "claim";
 pub const CLAIMED_SESSION: &str = "claimsession";
 pub const TAKEN: &str = "holdtaken";
+pub const MAC_FAULT: &str = "macfault";
 
 pub struct FixOwner<'a> {
     conn: &'a Db,
@@ -41,6 +42,32 @@ impl<'a> FixOwner<'a> {
 
     pub fn clear_taken(conn: &Db, key: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del(TAKEN, key)
+    }
+
+    pub fn set_mac_fault(conn: &Db, key: &str, at: i64, said: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(MAC_FAULT, key, &format!("{at}\t{said}"))
+    }
+
+    pub fn unsay_mac_fault(conn: &Db, key: &str) -> Result<(), Failure> {
+        let kept = keep::Keep::on(conn);
+        match kept.note_get(MAC_FAULT, key)? {
+            Some(note) => kept.note_put(MAC_FAULT, key, Self::stamped(&note).0),
+            None => Ok(()),
+        }
+    }
+
+    pub fn mac_fault(&self, key: &str, since: i64) -> Result<Option<String>, Failure> {
+        if self.noted(MAC_FAULT, key, since).is_none() {
+            return Ok(None);
+        }
+        let note = keep::Keep::on(self.conn).note_get(MAC_FAULT, key)?;
+        Ok(note
+            .map(|note| Self::stamped(&note).1.to_string())
+            .filter(|said| !said.is_empty()))
+    }
+
+    fn stamped(note: &str) -> (&str, &str) {
+        note.split_once('\t').unwrap_or((note, ""))
     }
 
     pub fn clear_held_by(conn: &Db, key: &str) -> Result<(), Failure> {
@@ -77,11 +104,8 @@ impl<'a> FixOwner<'a> {
     }
 
     pub(crate) fn noted(&self, kind: &str, key: &str, since: i64) -> Option<i64> {
-        let at: i64 = keep::Keep::on(self.conn)
-            .note_get(kind, key)
-            .ok()??
-            .parse()
-            .ok()?;
+        let note = keep::Keep::on(self.conn).note_get(kind, key).ok()??;
+        let at: i64 = Self::stamped(&note).0.parse().ok()?;
         (at >= since).then_some(at)
     }
 
@@ -122,8 +146,10 @@ impl<'a> FixOwner<'a> {
                 ..def
             };
         }
-        let waited = self
-            .noted(TAKEN, key, since)
+        let waited = [TAKEN, MAC_FAULT]
+            .into_iter()
+            .filter_map(|kind| self.noted(kind, key, since))
+            .max()
             .map_or(0, |at| uncounted::awake(since, at) / 60);
         StateDef {
             limit: def

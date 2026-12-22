@@ -121,6 +121,19 @@ fn approval_of(pic: Picture) -> Value {
     approval.unwrap().clone()
 }
 
+#[test]
+fn a_fix_start_that_a_fault_stopped_is_a_heads_up_also_with_no_review_yet() {
+    let mut fixing = card(Pr::Fixing, "", open());
+    fixing.review.heads_up = vec!["the doc lags".into()];
+    let heads = |card: &Card| Ready::new(card).json()["headsUp"].clone();
+    assert_eq!(heads(&fixing), json!([]));
+    fixing.fix_fault = Some("the fix session did not start: no claude".into());
+    assert_eq!(
+        heads(&fixing),
+        json!(["the fix session did not start: no claude"])
+    );
+}
+
 fn six_events() -> Vec<AskEvent> {
     SIX.iter()
         .enumerate()

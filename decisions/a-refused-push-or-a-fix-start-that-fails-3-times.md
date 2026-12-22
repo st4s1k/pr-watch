@@ -32,6 +32,10 @@ Then (2026-12-22): only a start that fails for the PR's own reason counts. A fau
 and ticket alike. Such faults are the database, no claude or agy, and an instructions list that cannot be read. Such a start
 leaves the PR in Fixing, and the next check tries again. The unread list is one entry in Errors. Why: one bad
 character in that list sent every PR to Your call, and each had to be brought back by hand.
+Then (2026-12-22): the time a PR waits for such a fault is not its own. The 70 minutes of Fixing count from the last
+start the fault stopped. A start that works leaves that moment in place, so the new session gets its time.
+The card says why no session starts, until one does. Errors and Health are silent on a missing CLI while Automatic review is off.
+Why: after 70 minutes of an unread list every PR still went to Your call and stayed there once the list was mended.
 Why: the maintainer's quiz pick of 2026-11-05 22:20, for both starts and pushes. Two PRs retried a fix start every
 2 minutes for hours on unsaved changes left by an earlier session. A third sat in Pushing because the log kept
 only git's first line, and its second line named the missing `workflow` scope. The maintainer saw no need to

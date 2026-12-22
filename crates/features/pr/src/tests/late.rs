@@ -414,6 +414,34 @@ fn a_sleep_before_the_take_does_not_stretch_fixings_limit_twice() {
     );
 }
 
+fn fixing_is_late(name: &str, notes: &[(&str, i64)], minutes_in: i64) -> bool {
+    let scene = |conn: &mut Db| {
+        let kept = keep::Keep::on(conn);
+        kept.put_switch(KEY, crate::autofix::SWITCH, true).unwrap();
+        for (kind, minutes) in notes {
+            let at = (BEGAN + minutes * MINUTE).to_string();
+            kept.note_put(kind, KEY, &at).unwrap();
+        }
+    };
+    late_for(name, Pr::Fixing, true, scene, minutes_in).is_some()
+}
+
+#[test]
+fn fixing_s_70_minutes_count_from_the_last_start_that_a_fault_of_the_whole_mac_stopped() {
+    use crate::autofix::{MAC_FAULT, TAKEN};
+
+    for (name, notes, counted_from) in [
+        ("none", &[][..], 0),
+        ("fault", &[(MAC_FAULT, 100)][..], 100),
+        ("before this stay", &[(MAC_FAULT, -5)][..], 0),
+        ("take first", &[(TAKEN, 10), (MAC_FAULT, 100)][..], 100),
+        ("fault first", &[(MAC_FAULT, 10), (TAKEN, 100)][..], 100),
+    ] {
+        assert!(!fixing_is_late(name, notes, counted_from + 70), "{name}");
+        assert!(fixing_is_late(name, notes, counted_from + 71), "{name}");
+    }
+}
+
 fn step_late_after(name: &str, scene: impl FnOnce(&mut Db), minutes: &[i64]) -> Vec<bool> {
     let path = std::env::temp_dir().join(format!("prw-late-{}-{name}", std::process::id()));
     let mut conn = store::open(&path.join("pr-watch.db")).unwrap();

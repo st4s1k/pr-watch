@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR in Fixing keeps its time while no fix session can start for a fault of the whole Mac
+
+- **Fixed** A PR in Fixing no longer moves to Your call because your list of instructions stayed unreadable for more than 70 minutes. The same holds for a database that cannot be read and for a missing Claude Code or Antigravity. The PR stays in Fixing, and once the fault is mended its fix session starts and gets its 70 minutes. Meanwhile its card says why no fix session starts. Before, each such PR waited for a press, also after the mend, and its card did not name the fault.
+
 ### A hint that sends you to Settings names a section that is there
 
 - **Fixed** Hints about a refused token, a missing sign-in, a missing CLI, a rule, a model or a reference repo name the section Settings has now, such as "Settings › Accounts". Before, many named one that is gone, such as "Settings › Jira" or "Settings → Re-run setup".

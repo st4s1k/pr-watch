@@ -41,6 +41,7 @@ pub(crate) fn card(state: Pr, why: &str, pic: Picture) -> Card {
         level_why: String::new(),
         auto_review: prw_settings::prauto::PrAuto::default(),
         fix_starts: None,
+        fix_fault: None,
         ended_fixes: Vec::new(),
         stopped_left: None,
         hand: Value::Null,

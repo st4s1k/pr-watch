@@ -15,6 +15,7 @@ use prw_pr::items::{ItemRow, PrItem, ITEM};
 use prw_pr::picture::{Picture, Thread};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_rebase::Rebases;
 use prw_sessions::record::Record;
 use prw_store::keep;
 use prw_store::registry::Registry;
@@ -74,6 +75,18 @@ impl Mocks {
             claude: &self.claude,
             notifier: &self.notifier,
             jira: None,
+        }
+    }
+
+    pub fn rebases<'a>(&'a self, state_dir: &'a StateDir) -> Rebases<'a> {
+        Rebases {
+            state_dir,
+            git: &self.git,
+            host: &self.host,
+            sessions: &self.sessions,
+            programs: &self.programs,
+            claude: &self.claude,
+            notifier: &self.notifier,
         }
     }
 }

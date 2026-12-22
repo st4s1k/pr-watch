@@ -4,6 +4,7 @@ use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::state::State;
+use prw_pr::autofix::FixOwner;
 use prw_pr::call::ENDED_FIXES;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::items::{PrItem, SAID};
@@ -289,7 +290,7 @@ impl Act<'_> {
             silent,
             started,
             hands_over: ctx.reg.hands_over(),
-            taken_at: prw_pr::autofix::FixOwner::taken(ctx.conn, key)?,
+            taken_at: FixOwner::taken(ctx.conn, key)?,
             held_since,
         })
     }
@@ -412,10 +413,12 @@ impl Act<'_> {
         job: &str,
         why: &Error,
     ) -> Result<(), Failure> {
-        log::action(&format!("{key}: the fix session did not start: {why}"));
+        let said = format!("the fix session did not start: {why}");
+        log::action(&format!("{key}: {said}"));
         if why.whole_mac() {
-            return Ok(());
+            return FixOwner::set_mac_fault(ctx.conn, key, ctx.now, &said);
         }
+        FixOwner::unsay_mac_fault(ctx.conn, key)?;
         let failed: u32 = keep::Keep::on(ctx.conn)
             .note_get(FAILED_LOG, job)?
             .and_then(|count| count.parse().ok())
@@ -630,6 +633,7 @@ impl Act<'_> {
         .start(&job)?;
         let (own, heard, ids) = (key.to_string(), open.heard(), open.ids());
         lane.write(move |ctx| {
+            FixOwner::unsay_mac_fault(ctx.conn, &own)?;
             let said = match started {
                 Started::Started(id) => {
                     Tell::of(id.as_str(), &own).heard(ctx.conn, &heard, ctx.now)?;

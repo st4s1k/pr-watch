@@ -13,6 +13,8 @@ use crate::world::{commented, picture, Mocks, World, FIRST, KEY, NOW};
 
 use super::*;
 
+const MINUTE: i64 = 60;
+
 fn checked(world: &mut World, mocks: &Mocks) {
     let state_dir = world.state_dir.clone();
     Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir));
@@ -39,8 +41,21 @@ fn a_check_hands_a_fix_session_to_its_job_and_leaves_a_pr_whose_job_runs() {
 }
 
 fn log_of_a_check(world: &mut World, mocks: &Mocks) -> Vec<String> {
+    log_of_a_check_at(world, mocks, NOW)
+}
+
+fn log_of_a_check_at(world: &mut World, mocks: &Mocks, now: i64) -> Vec<String> {
     let state_dir = world.state_dir.clone();
-    log::captured(|| Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir))).1
+    log::captured(|| Act::each(&mut world.ctx(now), mocks.fixes(&state_dir))).1
+}
+
+fn read_again_at_its_limit(world: &mut World, mocks: &Mocks, now: i64) {
+    let state_dir = world.state_dir.clone();
+    let mut found = vec![world.picture()];
+    let reread = prw_rebase::Reread {
+        parts: mocks.rebases(&state_dir),
+    };
+    reread.run(&mut world.ctx(now).round(&[], &[], &mut found));
 }
 
 fn to_fix_beside_another(name: &str, other: Pr) -> World {
@@ -250,15 +265,26 @@ fn open_errors(world: &World) -> usize {
     errors.iter().filter(|one| !one.resolved()).count()
 }
 
+fn fault_on_the_card(world: &World) -> Option<String> {
+    let cards = prw_cards::Card::all_in(&world.conn, &world.reg, &world.state_dir).unwrap();
+    let card = cards.into_iter().find(|card| card.key == KEY);
+    card.unwrap().fix_fault
+}
+
+fn cut_the_instructions_list(world: &World) -> std::path::PathBuf {
+    let list = world.state_dir.join("instructions/list.json");
+    std::fs::create_dir_all(list.parent().unwrap()).unwrap();
+    std::fs::write(&list, "{").unwrap();
+    list
+}
+
 #[test]
 fn an_instructions_list_that_cannot_be_read_keeps_the_pr_in_fixing_until_it_is_mended() {
     let mut world = World::holding("cut-list", Pr::Fixing, commented());
     world.found("f1");
     world.auto_fix();
     let job = world.job();
-    let list = world.state_dir.join("instructions/list.json");
-    std::fs::create_dir_all(list.parent().unwrap()).unwrap();
-    std::fs::write(&list, "{").unwrap();
+    let list = cut_the_instructions_list(&world);
     let mut mocks = with_a_copy(&world, Vec::new);
     mocks.git.expect_detach().returning(|_, _| Ok(()));
     mocks
@@ -267,22 +293,31 @@ fn an_instructions_list_that_cannot_be_read_keeps_the_pr_in_fixing_until_it_is_m
         .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     starts_one_session(&mut mocks);
 
-    for check in 1..=3 {
-        let log = log_of_a_check(&mut world, &mocks);
+    for minutes in [0, 35, 71, 180] {
+        let now = NOW + minutes * MINUTE;
+        let log = log_of_a_check_at(&mut world, &mocks, now);
+        read_again_at_its_limit(&mut world, &mocks, now);
         let line = format!(
             "{KEY}: the fix session did not start: Could not start: your instructions list cannot be read: "
         );
         assert!(
             log.iter().any(|one| one.contains(&line)),
-            "check {check}: {log:?}"
+            "minute {minutes}: {log:?}"
         );
-        assert_eq!(world.state(), Pr::Fixing, "check {check}");
-        assert_eq!(world.note("fixfails", &job), None, "check {check}");
+        assert_eq!(world.state(), Pr::Fixing, "minute {minutes}");
+        assert_eq!(world.note("fixfails", &job), None, "minute {minutes}");
+        let shown = fault_on_the_card(&world).unwrap_or_default();
+        assert!(
+            shown.starts_with("the fix session did not start: Could not start: your instructions"),
+            "minute {minutes}: {shown}"
+        );
     }
     assert_eq!(open_errors(&world), 1);
 
     std::fs::write(&list, r#"{"items": []}"#).unwrap();
-    let log = log_of_a_check(&mut world, &mocks);
+    let mended = NOW + 182 * MINUTE;
+    let log = log_of_a_check_at(&mut world, &mocks, mended);
+    read_again_at_its_limit(&mut world, &mocks, mended);
 
     let started = format!("{KEY}: the fix session ");
     assert!(
@@ -290,8 +325,30 @@ fn an_instructions_list_that_cannot_be_read_keeps_the_pr_in_fixing_until_it_is_m
             .any(|one| one.contains(&started) && one.ends_with(" started")),
         "{log:?}"
     );
-    assert_eq!(world.state(), Pr::Fixing);
+    assert_eq!(
+        world.state(),
+        Pr::Fixing,
+        "the new session has time to work"
+    );
     assert_eq!(open_errors(&world), 0);
+    assert_eq!(fault_on_the_card(&world), None);
+}
+
+#[test]
+fn a_start_that_fails_for_the_pr_s_own_reason_does_not_move_its_limit() {
+    let mut world = World::holding("own-reason", Pr::Fixing, commented());
+    world.found("f1");
+    world.auto_fix();
+    let mocks = with_a_copy(&world, || vec!["b.txt".into()]);
+
+    let late = NOW + 71 * MINUTE;
+    log_of_a_check_at(&mut world, &mocks, late);
+    assert_eq!(world.state(), Pr::Fixing, "one failure retries");
+    read_again_at_its_limit(&mut world, &mocks, late);
+
+    assert_eq!(world.state(), Pr::YourCall);
+    let why = world.why();
+    assert!(why.contains("no fix session lives (none started)"), "{why}");
 }
 
 #[test]

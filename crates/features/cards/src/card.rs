@@ -71,6 +71,7 @@ pub struct Card {
     pub level_why: String,
     pub auto_review: PrAuto,
     pub fix_starts: Option<u32>,
+    pub fix_fault: Option<String>,
     pub ended_fixes: Vec<EndedFix>,
     pub stopped_left: Option<Pr>,
     pub hand: Value,
@@ -334,6 +335,7 @@ impl Card {
                 level_why: String::new(),
                 auto_review: PrAuto::default(),
                 fix_starts,
+                fix_fault: None,
                 ended_fixes,
                 repo,
                 number,
@@ -402,10 +404,11 @@ impl Card {
             card.asking.set_groups(&settings, &card.repo);
             card.review.by_itself = Self::starts_by_itself(&settings, card.auto_review, &card.pic);
             HoldConditions::link(&mut card.merge.conditions, &watched);
-            if let Some(who) =
-                FixOwner::of(conn, auto_fix).waits_on(&card.key, card.state.id(), card.since)
-            {
+            let fix = FixOwner::of(conn, auto_fix);
+            if let Some(who) = fix.waits_on(&card.key, card.state.id(), card.since) {
                 card.owner = who;
+            } else if card.state == Pr::Fixing {
+                card.fix_fault = fix.mac_fault(&card.key, card.since)?;
             }
         }
         Ok(cards)

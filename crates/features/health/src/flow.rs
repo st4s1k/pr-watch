@@ -1,7 +1,8 @@
 use prw_core::config::Settings;
+use prw_core::table::{Owner, StateDef};
 use std::collections::HashSet;
 
-use prw_pr::late::Late;
+use prw_pr::late::{Late, STEP};
 use prw_sessions::judge::Judge;
 use prw_store::registry::Registry;
 use prw_store::{door, store};
@@ -13,6 +14,8 @@ use crate::problem::{since_words, Error, Problem};
 pub(crate) const DAY: i64 = 24 * 3600;
 
 const MANUAL_FIX: &str = "Checks are Manual: press Check now in the header.";
+
+const PARKED_FIX: &str = "It is parked and waits for you. Open the ticket: Stop clears the park, then Resume goes on from its plan.";
 
 macro_rules! read_again {
     ($rest:literal) => {
@@ -125,6 +128,35 @@ impl Flow<'_> {
         }
     }
 
+    fn late_id(row: &door::StateRow) -> String {
+        format!("late:{}:{}", row.tbl, row.key)
+    }
+
+    fn parked_step(
+        conn: &store::Db,
+        row: &door::StateRow,
+        state: StateDef,
+        since: i64,
+        now: i64,
+    ) -> Option<Problem> {
+        Late::passed_long_wait(since, now).then(|| {
+            Problem::new(
+                &Self::late_id(row),
+                format!("{} {} in {}, parked", row.tbl, row.key, state.word),
+            )
+            .since(
+                since,
+                &format!(
+                    "{}, owner {}{}",
+                    clock::span(uncounted::awake(since, now)),
+                    Owner::You.word(),
+                    Self::watched_words(conn, &row.key, now)
+                ),
+            )
+            .with_fix(PARKED_FIX)
+        })
+    }
+
     pub(crate) fn late(&self) -> Result<Vec<Problem>, Error> {
         let (state_dir, registry) = (self.state_dir, self.registry);
         let conn = store::open(&state_dir.db())?;
@@ -152,6 +184,9 @@ impl Flow<'_> {
                 if state.end {
                     return None;
                 }
+                if let Some(since) = row.parked_since().filter(|_| row.tbl == STEP) {
+                    return Self::parked_step(&conn, row, state, since, now);
+                }
                 let state = late
                     .state(&row.tbl, &row.key, row.since, state, &settings, now)
                     .ok()??;
@@ -159,7 +194,7 @@ impl Flow<'_> {
                     .minutes(&settings)
                     .map_or(String::new(), |minutes| format!(", limit {minutes} min"));
                 let problem = Problem::new(
-                    &format!("late:{}:{}", row.tbl, row.key),
+                    &Self::late_id(row),
                     format!("{} {} in {}", row.tbl, row.key, state.word),
                 )
                 .since(

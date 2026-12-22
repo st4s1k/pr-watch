@@ -289,6 +289,14 @@ fn add_move(
 }
 
 impl StateRow {
+    pub fn parked_since(&self) -> Option<i64> {
+        self.parked.then_some(if self.parked_at == 0 {
+            self.since
+        } else {
+            self.parked_at
+        })
+    }
+
     pub fn list(conn: &impl AsRx) -> Result<Vec<StateRow>, Failure> {
         conn.as_rx()
             .query_map(

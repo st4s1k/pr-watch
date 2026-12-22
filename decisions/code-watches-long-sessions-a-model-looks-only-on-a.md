@@ -55,3 +55,6 @@ and Merging get an app row to Your call. Health lists a wait for you (Your call,
 limit that nobody moved would stay. Health skipped your waits, so the 4 hour reminder was the only sign. On 2026-11-20, the maintainer accepted our picks on [state-fragile-5] and [state-fragile-7] (topic state-fragile).
 Built 2026-11-20, part 4 of the bugs item `a-pr-state-answers-every-github-fact-in`: `Limit::reread(minutes, event)`,
 `Late`'s `LONG_WAITS`.
+Then (2026-12-22): a step's limit stands still while its question waits for you, and counts again from your answer. A
+parked ticket is yours. Health lists it once it is parked for 24 awake hours, with you as its owner and no limit. Why:
+on 2026-12-21 the watch parked a ticket whose question was still open, and Health blamed a build session that had ended.

@@ -466,33 +466,41 @@ fn kept_answer_ends_with_the_next_check_and_respects_state_dir_and_interval() {
     let _ = fs::remove_dir_all(&base);
 }
 
-#[test]
-fn late_reads_states_past_24h_skips_end_states_and_unwatched_repos() {
+const LATE_BEGAN: i64 = 1_797_500_000;
+
+struct LateRow {
+    tbl: &'static str,
+    key: &'static str,
+    state: &'static str,
+    parked_at: Option<i64>,
+}
+
+fn late_after(name: &str, hours: i64, rows: &[LateRow]) -> Vec<Problem> {
     use prw_core::table::{Limit, Mover, Owner, StateDef, TableDef};
 
-    let base = fresh_dir("prw-health-late");
+    let base = fresh_dir(&format!("prw-health-{name}"));
     let state_dir = StateDir::new(&base);
     fs::write(
         state_dir.config(),
         r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
     )
     .unwrap();
-
-    let t0 = 1_797_500_000;
-    let now = t0 + 26 * 3600;
-    clock::fix(&clock::stamp(now));
+    clock::fix(&clock::stamp(LATE_BEGAN + hours * 3600));
 
     let conn = store::open(&state_dir.db()).unwrap();
     conn.write(|tx| {
-        for (tbl, key, state) in [
-            ("pr", "orders#182", "behind_main"),
-            ("step", "PRJ-1", "build"),
-            ("pr", "orders#183", "merged"),
-            ("pr", "gone#99", "behind_main"),
-        ] {
+        for row in rows {
             tx.exec(
-                "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES (?1, ?2, ?3, 1, ?4, 'app', '')",
-                prw_store::store::params![tbl, key, state, t0],
+                "INSERT INTO states (tbl, key, state, version, since, \"by\", why, parked, parked_at) \
+                 VALUES (?1, ?2, ?3, 1, ?4, 'app', '', ?5, ?6)",
+                prw_store::store::params![
+                    row.tbl,
+                    row.key,
+                    row.state,
+                    LATE_BEGAN,
+                    i64::from(row.parked_at.is_some()),
+                    row.parked_at.unwrap_or(0)
+                ],
             )?;
         }
         Ok::<_, prw_store::store::SqlError>(())
@@ -522,11 +530,94 @@ fn late_reads_states_past_24h_skips_end_states_and_unwatched_repos() {
     }
     .late()
     .unwrap();
-    let ids: Vec<&str> = found.iter().map(|p| p.id.as_str()).collect();
     drop(conn);
     let _ = fs::remove_dir_all(&base);
+    found
+}
 
+#[test]
+fn late_reads_states_past_24h_skips_end_states_and_unwatched_repos() {
+    let row = |tbl, key, state| LateRow {
+        tbl,
+        key,
+        state,
+        parked_at: None,
+    };
+    let found = late_after(
+        "late",
+        26,
+        &[
+            row("pr", "orders#182", "behind_main"),
+            row("step", "PRJ-1", "build"),
+            row("pr", "orders#183", "merged"),
+            row("pr", "gone#99", "behind_main"),
+        ],
+    );
+    let ids: Vec<&str> = found.iter().map(|p| p.id.as_str()).collect();
     assert_eq!(ids, ["late:pr:orders#182", "late:step:PRJ-1"]);
+}
+
+#[test]
+fn a_parked_step_is_your_wait_and_listed_only_past_24_hours() {
+    let parked = |parked_at| {
+        [LateRow {
+            tbl: "step",
+            key: "PRJ-1",
+            state: "build",
+            parked_at: Some(parked_at),
+        }]
+    };
+    let at = LATE_BEGAN + 61 * 60;
+    assert!(late_after("parked-15h", 15, &parked(at)).is_empty());
+    assert!(late_after("parked-25h", 25, &parked(at)).is_empty());
+
+    let found = late_after("parked-27h", 27, &parked(at));
+    assert_eq!(found.len(), 1);
+    let problem = &found[0];
+    assert_eq!(problem.id, "late:step:PRJ-1");
+    assert_eq!(problem.since, Some(at));
+    let line = problem.line();
+    assert!(line.contains("in Building, parked"), "{line}");
+    assert!(line.contains("owner you"), "{line}");
+    assert!(!line.contains("limit"), "{line}");
+    assert!(!line.contains("session"), "{line}");
+    assert_eq!(
+        problem.fix.as_deref(),
+        Some("It is parked and waits for you. Open the ticket: Stop clears the park, then Resume goes on from its plan.")
+    );
+
+    assert!(late_after("parked-old-23h", 23, &parked(0)).is_empty());
+    let old = late_after("parked-old-25h", 25, &parked(0));
+    assert_eq!(old.len(), 1);
+    assert_eq!(old[0].since, Some(LATE_BEGAN));
+}
+
+#[test]
+fn a_parked_step_at_its_end_is_not_listed() {
+    let done = LateRow {
+        tbl: "step",
+        key: "PRJ-1",
+        state: "done",
+        parked_at: Some(LATE_BEGAN),
+    };
+    assert!(late_after("parked-done", 48, &[done]).is_empty());
+}
+
+#[test]
+fn a_parked_pr_is_listed_at_its_limit_as_before() {
+    let pr = LateRow {
+        tbl: "pr",
+        key: "orders#182",
+        state: "behind_main",
+        parked_at: Some(LATE_BEGAN + 61 * 60),
+    };
+    let found = late_after("parked-pr", 2, &[pr]);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].id, "late:pr:orders#182");
+    assert_eq!(found[0].since, Some(LATE_BEGAN));
+    let line = found[0].line();
+    assert!(line.contains(", limit 25 min, owner "), "{line}");
+    assert!(line.contains(", parked "), "{line}");
 }
 
 #[test]

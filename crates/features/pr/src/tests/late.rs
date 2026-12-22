@@ -181,6 +181,72 @@ fn a_sleep_before_the_take_does_not_stretch_fixings_limit_twice() {
     );
 }
 
+fn step_late_after(name: &str, scene: impl FnOnce(&mut Db), minutes: &[i64]) -> Vec<bool> {
+    let path = std::env::temp_dir().join(format!("prw-late-{}-{name}", std::process::id()));
+    let mut conn = store::open(&path.join("pr-watch.db")).unwrap();
+    scene(&mut conn);
+    let testing = StateDef::waits(
+        "test",
+        "Testing",
+        Mover::Session {
+            kind: prw_core::session::Kind::Build,
+            limit: Limit::reread(60, "again"),
+            to: "stopped",
+        },
+    );
+    let late = Late::of(&conn, false);
+    let found = minutes
+        .iter()
+        .map(|minutes| {
+            let now = BEGAN + minutes * MINUTE;
+            late.state("step", "PRJ-1", BEGAN, testing, &settings(), now)
+                .unwrap()
+                .is_some()
+        })
+        .collect();
+    drop(std::fs::remove_dir_all(path));
+    found
+}
+
+fn question(conn: &mut Db, state: &str, minutes: i64) {
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES ('question', 'PRJ-1', ?1, 1, ?2, 'app', '')",
+            store::params![state, BEGAN + minutes * MINUTE],
+        )
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_step_whose_question_waits_for_you_is_not_late() {
+    let asked = |conn: &mut Db| question(conn, "asked", 20);
+    assert_eq!(step_late_after("asked", asked, &[61, 300]), [false, false]);
+    let at_once = |conn: &mut Db| question(conn, "asked", 0);
+    assert_eq!(step_late_after("asked-at-once", at_once, &[300]), [false]);
+}
+
+#[test]
+fn a_step_whose_question_you_answered_counts_from_the_answer() {
+    let answered = |conn: &mut Db| question(conn, "answered", 100);
+    assert_eq!(
+        step_late_after("answered", answered, &[159, 161]),
+        [false, true]
+    );
+}
+
+#[test]
+fn a_question_from_before_the_step_leaves_its_limit_alone() {
+    for state in ["asked", "answered"] {
+        let before = |conn: &mut Db| question(conn, state, -5);
+        assert_eq!(
+            step_late_after(&format!("before-{state}"), before, &[60, 61]),
+            [false, true],
+            "{state}"
+        );
+    }
+}
+
 #[test]
 fn a_step_is_late_by_its_tables_overdue() {
     let path = std::env::temp_dir().join(format!("prw-late-{}-step", std::process::id()));

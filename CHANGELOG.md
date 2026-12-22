@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket that waits for your answer is not late, and a parked ticket is yours in Health
+
+- **Fixed** A ticket's step no longer runs out of time while its question waits for you: its time counts again from your answer. Before, PR Watch parked such a ticket. Health now lists a parked ticket only after 24 hours, as yours, and says how to go on. Before, it listed the ticket as a late build session.
+
 ### Sessions, Activity, Terminal and Logs line up and read whole in a narrow panel
 
 - **Fixed** In a narrow Sessions panel, also at the right side, each session's name now shows whole, with **End session**, **Export**, **Stop** and **End it** on a line under it. Before, the presses covered the name. The reason for a refused press goes on a line of its own, at any width, when it would leave the name too little room.

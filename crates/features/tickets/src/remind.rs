@@ -46,12 +46,7 @@ impl Waiting {
     ) -> Option<Waiting> {
         let def = *reg.table(&row.tbl)?.state(&row.state)?;
         let step = row.tbl == TABLE;
-        let (waits_for, word, since) = if row.parked {
-            let at = if row.parked_at == 0 {
-                row.since
-            } else {
-                row.parked_at
-            };
+        let (waits_for, word, since) = if let Some(at) = row.parked_since() {
             (step && !def.end).then_some((Owner::You, "Parked", at))?
         } else {
             let own_done = step

@@ -1,6 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::state::State;
 use prw_core::table::StateDef;
+use prw_store::door::Kept;
 use prw_store::pass::Pass;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
@@ -13,6 +14,10 @@ use crate::pr::Pr;
 const LONG_WAITS: [Pr; 3] = [Pr::YourCall, Pr::Staged, Pr::MergeRefused];
 
 pub const LONG_WAIT_HOURS: i64 = 24;
+
+pub const STEP: &str = "step";
+
+const QUESTION: &str = "question";
 
 pub struct Late<'a> {
     conn: &'a Db,
@@ -31,6 +36,10 @@ impl<'a> Late<'a> {
         Pr::parse(state).is_some_and(|pr| LONG_WAITS.contains(&pr))
     }
 
+    pub fn passed_long_wait(since: i64, now: i64) -> bool {
+        uncounted::awake(since, now) > LONG_WAIT_HOURS * 3600
+    }
+
     pub fn state(
         &self,
         tbl: &str,
@@ -40,9 +49,14 @@ impl<'a> Late<'a> {
         settings: &Settings,
         now: i64,
     ) -> Result<Option<StateDef>, Failure> {
+        if tbl == STEP && def.limit.is_some_and(|limit| limit.rereads()) {
+            let counted_from = self.step_counted_from(key, since)?;
+            return Ok(counted_from
+                .filter(|from| def.overdue(*from, now, settings))
+                .map(|_| def));
+        }
         if tbl == PR && Self::is_long_wait(def.id) {
-            let long = uncounted::awake(since, now) > LONG_WAIT_HOURS * 3600;
-            return Ok(long.then_some(def));
+            return Ok(Self::passed_long_wait(since, now).then_some(def));
         }
         let state = self.fix.lived(tbl, key, since, def);
         let mut counted_from = since;
@@ -53,6 +67,15 @@ impl<'a> Late<'a> {
             counted_from = since.max(Beats::new(self.conn).of_owner(key));
         }
         Ok(state.overdue(counted_from, now, settings).then_some(state))
+    }
+
+    fn step_counted_from(&self, key: &str, since: i64) -> Result<Option<i64>, Failure> {
+        let question = Kept::read(self.conn, QUESTION, key)?.filter(|kept| kept.since >= since);
+        Ok(match question {
+            Some(kept) if kept.state == "asked" => None,
+            Some(kept) if kept.state == "answered" => Some(kept.since),
+            _ => Some(since),
+        })
     }
 }
 

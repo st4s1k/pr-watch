@@ -11,6 +11,7 @@ use prw_store::store;
 use super::*;
 use crate::flow::Flow;
 use crate::gone::tests::Jira;
+use crate::question::{Question, QuestionEvent};
 use crate::runparts::RunParts;
 use crate::step::Step;
 use prw_types::fresh_dir;
@@ -169,6 +170,30 @@ fn a_ticket_a_teammate_has_wakes_no_watch_at_its_old_steps_limit() {
         .unwrap()
         .iter()
         .all(|one| one.kind != Kind::Watch));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn reread_leaves_a_step_whose_question_waits_for_you() {
+    let (path, dir, mut conn, mut reg) = setup("asked", Step::Build, Some("ended"));
+    reg.add(crate::question::table());
+    Question::advance(
+        &reg,
+        &mut conn,
+        KEY,
+        QuestionEvent::Ask,
+        Who::ANY_SESSION,
+        BEGAN + 20 * 60,
+    )
+    .unwrap();
+    let lines = run_reread(&dir, &reg, &mut conn, 80, true, |s| {
+        s.expect_start().times(0);
+    });
+    assert_eq!(lines, Vec::<String>::new());
+    let step = door::Kept::read(&conn, TABLE, KEY).unwrap().unwrap();
+    assert_eq!(step.state, "build");
+    assert!(!step.parked);
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

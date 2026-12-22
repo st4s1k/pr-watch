@@ -1,5 +1,6 @@
 use crate::common;
 use common::{at, commit_files, item_of, tag_head, Lanes, Suite, LOOPS};
+use prw_dev::reader::jobs::walk;
 use prw_dev::reader::models::ModelRow;
 use prw_dev::reader::procs::{ps_lines, Proc};
 use prw_dev::reader::sessions::{self, Dirs};
@@ -230,7 +231,7 @@ fn the_suite_the_job_runs_shows_what_it_failed_so_far_and_its_rerun_what_it_runs
         tools,
         &w.test,
         &[job.clone(), under(&full)],
-        &lines(&started),
+        &walk(&lines(&started)).runs,
     )
     .unwrap();
     assert_eq!(got, (2, None));
@@ -239,7 +240,7 @@ fn the_suite_the_job_runs_shows_what_it_failed_so_far_and_its_rerun_what_it_runs
             tools,
             &w.test,
             &[job.clone(), full.1.clone()],
-            &lines(&started)
+            &walk(&lines(&started)).runs
         )
         .unwrap(),
         (0, None)
@@ -255,12 +256,17 @@ fn the_suite_the_job_runs_shows_what_it_failed_so_far_and_its_rerun_what_it_runs
             .into(),
     );
     assert_eq!(
-        prw_dev::reader::testsjob::live(tools, &w.test, &[job.clone(), under(&rerun)], &said)
-            .unwrap(),
+        prw_dev::reader::testsjob::live(
+            tools,
+            &w.test,
+            &[job.clone(), under(&rerun)],
+            &walk(&said).runs
+        )
+        .unwrap(),
         (0, Some(2))
     );
     assert_eq!(
-        prw_dev::reader::testsjob::live(tools, &w.test, &[job], &said).unwrap(),
+        prw_dev::reader::testsjob::live(tools, &w.test, &[job], &walk(&said).runs).unwrap(),
         (0, None),
         "no suite runs: none"
     );

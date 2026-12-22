@@ -5,6 +5,7 @@ use common::{
 };
 use jiff::tz::TimeZone;
 use prw_dev::reader::items::Listed;
+use prw_dev::reader::jobs::walk;
 use prw_dev::reader::parked::ParkedRow;
 use prw_dev::reader::procs::ps_lines;
 use prw_dev::reader::queue::QueueRow;
@@ -520,6 +521,7 @@ fn next_release_up_to_date_when_unreleased_has_no_titles() {
         &NextInputs {
             tools: t.path(),
             log: &[],
+            runs: &[],
             procs: &[],
             queues: &[],
             parked: &[],
@@ -591,6 +593,7 @@ fn next_release_waiting_on_frozen_bugs_and_red_suite_tests() {
         &NextInputs {
             tools: t.path(),
             log: &[],
+            runs: &[],
             procs: &[],
             queues: &queues,
             parked: &parked,
@@ -661,6 +664,7 @@ fn listed_bug_read(tag: &str, listed: &str, gate_holds: bool) -> NextRelease {
         &NextInputs {
             tools: t.path(),
             log: &[],
+            runs: &[],
             procs: &[],
             queues: &queues,
             parked: &[],
@@ -741,6 +745,7 @@ fn next_release_suite_running_sets_suite_step_now() {
         &NextInputs {
             tools: t.path(),
             log: &[],
+            runs: &[],
             procs: &[],
             queues: &[],
             parked: &[],
@@ -772,6 +777,7 @@ fn next_release_cutting_dmg_sets_publish_step_now() {
         &NextInputs {
             tools: t.path(),
             log: &[],
+            runs: &[],
             procs: &procs,
             queues: &[],
             parked: &[],
@@ -806,6 +812,7 @@ fn next_release_failed_cut_sets_publish_step_held_with_log() {
         &NextInputs {
             tools: t.path(),
             log: &log,
+            runs: &walk(&log).runs,
             procs: &[],
             queues: &[],
             parked: &[],
@@ -844,6 +851,7 @@ fn next_release_scan_stopped_sets_publish_step_held_with_reason_and_log() {
         &NextInputs {
             tools: t.path(),
             log: &log,
+            runs: &walk(&log).runs,
             procs: &[],
             queues: &[],
             parked: &[],
@@ -887,6 +895,7 @@ fn unpushed_local_tag_does_not_bump_newest_release_newest_tag_or_read_next() {
         &NextInputs {
             tools: t.path(),
             log: &[],
+            runs: &[],
             procs: &[],
             queues: &[],
             parked: &[],
@@ -918,6 +927,7 @@ fn next_release_cutting_keeps_cutting_version_over_bumped_changelog() {
         &NextInputs {
             tools: t.path(),
             log: &[],
+            runs: &[],
             procs: &procs,
             queues: &[],
             parked: &[],

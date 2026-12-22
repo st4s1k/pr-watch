@@ -8,6 +8,7 @@ mod claudes;
 pub mod cloudcompare;
 pub mod doctors;
 pub mod done;
+mod donecommits;
 pub(crate) mod donegit;
 
 pub fn git_runs() -> usize {

@@ -1,6 +1,6 @@
 use super::doctors::{LANES, RUNNERS};
 use super::gateheld::GatePause;
-use super::jobs::job_lines;
+use super::jobs::{walk, Walked};
 use super::Kept;
 use crate::control::worker::{LaneWorker, BUILD_LANES};
 use jiff::tz::TimeZone;
@@ -125,11 +125,14 @@ fn numbered(words: &str) -> bool {
 }
 
 pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
-    let job = job_lines(log);
+    split_walked(log, &walk(log))
+}
+
+pub(crate) fn split_walked(log: &[String], walked: &Walked) -> Vec<(&'static str, Vec<String>)> {
     let (mut items, mut bugs) = (vec![], vec![]);
     for (i, l) in log.iter().enumerate() {
         let words = text(l);
-        if job.contains(&i)
+        if walked.job_lines.contains(&i)
             || numbered(words)
             || [ERRORS, TOOLS, TESTFIX, REFACTOR, HAND]
                 .iter()
@@ -155,16 +158,16 @@ pub fn split(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
 }
 
 pub fn watched(log: &[String]) -> Vec<(&'static str, Vec<String>)> {
-    let mut all = split(log);
+    let walked = walk(log);
+    let mut all = split_walked(log, &walked);
     if let Some((_, items)) = all.iter_mut().find(|(key, _)| *key == "queue") {
         items.retain(|l| !NOT_A_LANE.is_match(l));
     }
-    let job = job_lines(log);
     all.push((
         "tests",
         log.iter()
             .enumerate()
-            .filter(|(i, _)| job.contains(i))
+            .filter(|(i, _)| walked.job_lines.contains(i))
             .map(|(_, l)| l.clone())
             .collect(),
     ));

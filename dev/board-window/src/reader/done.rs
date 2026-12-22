@@ -1,6 +1,7 @@
 use super::buildcosts::{Built, PriceOn};
 use super::cloudcompare::Compare;
-use super::donegit::{in_lane, live_on_main, queue_commits, shown_at, Commit, Live};
+use super::donecommits::{DoneCommit, DoneCommits, Shown, TOOLS};
+use super::donegit::{in_lane, shown_at, Commit};
 use super::estimate::{CostUnit, Estimate};
 use super::holds::{iso, PAUSE_ROWS, RUNNERS};
 use super::itemcosts::ItemCost;
@@ -59,8 +60,6 @@ pub struct Read {
     pub lanes: Vec<(&'static str, LaneDone)>,
     pub marks: Vec<(&'static str, Option<String>)>,
 }
-
-const TOOLS: &str = "tools";
 
 pub(crate) fn name(key: &str) -> &'static str {
     if let Some(LaneWorker { row: lane, n }) = LaneWorker::of_key(key) {
@@ -176,46 +175,16 @@ fn live_in_flight(kept: &mut Kept, state: &Path) -> Option<String> {
     (r.stage == super::stages::StageName::Live).then(|| plain(&r.item))
 }
 
-struct OnMain<'a> {
-    live: &'a [Live],
-    titled: HashMap<String, &'a Live>,
-}
-
-impl<'a> OnMain<'a> {
-    fn of(live: &'a [Live]) -> Self {
-        let mut titled = HashMap::new();
-        for l in live {
-            titled.entry(plain(&l.subject)).or_insert(l);
-        }
-        OnMain { live, titled }
-    }
-
-    fn find(&self, c: &Commit) -> Option<&'a Live> {
-        let by_sha = self
-            .live
-            .iter()
-            .find(|l| !c.sha.is_empty() && l.sha.starts_with(&c.sha));
-        by_sha.or_else(|| self.titled.get(&plain(&c.title)).copied())
-    }
-}
-
-fn shown(c: &Commit, main: Option<&OnMain>) -> Option<(jiff::Timestamp, String)> {
-    let Some(main) = main else {
-        return Some((c.at, c.sha.clone()));
-    };
-    let found = main.find(c)?;
-    Some((found.at, found.sha.chars().take(7).collect()))
-}
-
-fn row(at: jiff::Timestamp, sha: String, c: &Commit) -> DoneRow {
-    let day = at
+fn row(shown: &Shown, title: &str) -> DoneRow {
+    let day = shown
+        .at
         .to_zoned(jiff::tz::TimeZone::system())
         .strftime("%m-%d %H:%M")
         .to_string();
     DoneRow {
         day,
-        title: plain(&c.title),
-        sha,
+        title: title.to_string(),
+        sha: shown.sha.clone(),
         md: String::new(),
         size: String::new(),
         priority: Priority::default(),
@@ -233,18 +202,7 @@ fn row(at: jiff::Timestamp, sha: String, c: &Commit) -> DoneRow {
 pub fn read(kept: &mut Kept, tools: &Path) -> Read {
     let (state, repo) = (DevHome::of(tools).join("state"), tools.join(".."));
     let moved = kept.read(&state.join(".lane-ids")).is_some();
-    let all = queue_commits(kept, &repo);
-    let oldest_app = all.as_ref().ok().and_then(|cs| {
-        cs.iter()
-            .filter(|c| !in_lane(&c.file, TOOLS))
-            .map(|c| c.at)
-            .min()
-    });
-    let live =
-        oldest_app.map(|at| live_on_main(kept, &repo, at - jiff::SignedDuration::from_hours(24)));
-    let on_main = live
-        .as_ref()
-        .map(|l| l.as_deref().map(OnMain::of).map_err(Error::again));
+    let commits = DoneCommits::read(kept, &repo);
     let flight = live_in_flight(kept, &state);
     let mut out = vec![];
     let mut marks = vec![];
@@ -258,39 +216,37 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Read {
                     .to_string()
             }),
         ));
-        let done = all.as_ref().map_err(Error::again).and_then(|commits| {
+        let done = commits.as_ref().map_err(Error::again).and_then(|commits| {
             let seen = mark(kept, &state, moved, id, key)?;
-            let main = match (*key == TOOLS, &on_main) {
-                (false, Some(m)) => Some(m.as_ref().map_err(Error::again)?),
-                _ => None,
-            };
-            let mut rows = vec![];
-            for c in commits.iter().filter(|c| in_lane(&c.file, id)) {
-                let Some((at, sha)) = shown(c, main) else {
-                    continue;
-                };
-                let in_flight =
-                    *key == TOOLS && flight.as_deref() == Some(plain(&c.title).as_str());
-                if !in_flight && seen.is_none_or(|s| at >= s) {
-                    rows.push((at, sha, c));
-                }
+            if *key != TOOLS {
+                commits.main.as_ref().map_err(Error::again)?;
             }
-            rows.sort_by_key(|r| Reverse(r.0));
+            let mut rows: Vec<(&Shown, &DoneCommit)> = commits
+                .all
+                .iter()
+                .filter(|c| in_lane(&c.commit.file, id))
+                .filter_map(|c| Some((c.shown.as_ref()?, c)))
+                .filter(|(shown, c)| {
+                    let in_flight = *key == TOOLS && flight.as_deref() == Some(c.title.as_str());
+                    !in_flight && seen.is_none_or(|s| shown.at >= s)
+                })
+                .collect();
+            rows.sort_by_key(|(shown, _)| Reverse(shown.at));
             let mut pushed = HashSet::new();
-            rows.retain(|(_, sha, c)| {
-                sha.is_empty() || pushed.insert((plain(&c.title), sha.clone()))
+            rows.retain(|(shown, c)| {
+                shown.sha.is_empty() || pushed.insert((c.title.as_str(), shown.sha.as_str()))
             });
             Ok(rows
                 .into_iter()
-                .map(|(at, sha, c)| {
-                    let meta = item_of(kept, &repo, tools, id, c);
+                .map(|(shown, c)| {
+                    let meta = item_of(kept, &repo, tools, id, &c.commit);
                     DoneRow {
                         id: meta.id,
                         md: meta.md,
                         size: meta.size,
                         kind: meta.kind,
                         priority: meta.priority,
-                        ..row(at, sha, c)
+                        ..row(shown, &c.title)
                     }
                 })
                 .collect())

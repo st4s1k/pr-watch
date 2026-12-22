@@ -130,24 +130,64 @@ impl PartsRow {
     }
 }
 
-const KEPT_MOST: usize = 256;
-
-#[derive(Default)]
-pub(crate) struct PartsKept {
-    md: HashMap<String, Option<(Parts, Vec<PartLine>)>>,
-    commits: HashMap<Vec<String>, (Vec<Mark>, Commits)>,
+#[derive(Clone)]
+struct ItemParts {
+    parts: Parts,
+    list: Vec<PartLine>,
 }
 
-fn md_parts(kept: &mut Kept, md: &str) -> Option<(Parts, Vec<PartLine>)> {
-    if let Some(hit) = kept.parts.md.get(md) {
-        return hit.clone();
+struct InUse<T> {
+    value: T,
+    this_read: bool,
+}
+
+impl<T> InUse<T> {
+    fn now(value: T) -> InUse<T> {
+        InUse {
+            value,
+            this_read: true,
+        }
+    }
+
+    fn used(&mut self) -> &T {
+        self.this_read = true;
+        &self.value
+    }
+
+    fn drop_unused<K>(kept: &mut HashMap<K, InUse<T>>) {
+        kept.retain(|_, entry| std::mem::take(&mut entry.this_read));
+    }
+}
+
+#[derive(Default)]
+pub struct PartsKept {
+    md: HashMap<String, InUse<Option<ItemParts>>>,
+    commits: HashMap<Vec<String>, InUse<(Vec<Mark>, Commits)>>,
+}
+
+impl PartsKept {
+    pub fn texts(&self) -> usize {
+        self.md.len()
+    }
+
+    pub(crate) fn end(&mut self) {
+        InUse::drop_unused(&mut self.md);
+        InUse::drop_unused(&mut self.commits);
+    }
+}
+
+fn md_parts(kept: &mut Kept, md: &str) -> Option<ItemParts> {
+    if let Some(hit) = kept.parts.md.get_mut(md) {
+        return hit.used().clone();
     }
     kept.parsed += 1;
-    let got = parts_of(md).map(|parts| (parts, parts::lines_of(md)));
-    if kept.parts.md.len() > KEPT_MOST {
-        kept.parts.md.clear();
-    }
-    kept.parts.md.insert(md.to_string(), got.clone());
+    let got = parts_of(md).map(|parts| ItemParts {
+        parts,
+        list: parts::lines_of(md),
+    });
+    kept.parts
+        .md
+        .insert(md.to_string(), InUse::now(got.clone()));
     got
 }
 
@@ -158,17 +198,17 @@ fn part_commits(kept: &mut Kept, repo: &Path, title: &str, range: &str) -> Resul
         title.to_string(),
     ];
     let stamp = donegit::refs_stamp(repo, donegit::MAIN);
-    if let (Some(stamp), Some((was, hit))) = (&stamp, kept.parts.commits.get(&key)) {
+    if let (Some(stamp), Some(entry)) = (&stamp, kept.parts.commits.get_mut(&key)) {
+        let (was, hit) = entry.used();
         if was == stamp {
             return Ok(hit.clone());
         }
     }
     let out = parse_commits(kept, repo, title, range)?;
     if let Some(stamp) = stamp {
-        if kept.parts.commits.len() > KEPT_MOST {
-            kept.parts.commits.clear();
-        }
-        kept.parts.commits.insert(key, (stamp, out.clone()));
+        kept.parts
+            .commits
+            .insert(key, InUse::now((stamp, out.clone())));
     }
     Ok(out)
 }
@@ -307,7 +347,7 @@ impl Where<'_> {
         now: Timestamp,
     ) -> Option<PartsRow> {
         let &PartsItem { id, md, title } = item;
-        let (parts, mut list) = md_parts(kept, md)?;
+        let ItemParts { parts, mut list } = md_parts(kept, md)?;
         let planned = plan_parts(kept, self.plans, self.lane, title);
         for p in &planned {
             if !list.iter().any(|l| l.n == p.n) {

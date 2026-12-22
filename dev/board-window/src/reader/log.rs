@@ -1,3 +1,4 @@
+use super::jobs::{walk, Walked};
 use super::kept::{mark, Mark};
 use super::when::When;
 use super::Kept;
@@ -19,17 +20,28 @@ const TEXT: std::ops::Range<usize> = 17..240;
 #[derive(Default)]
 pub struct LogKept {
     pub split: usize,
+    pub walked: usize,
     path: PathBuf,
     days: Vec<(PathBuf, Mark)>,
     at: Mark,
     #[expect(clippy::rc_buffer)]
     lines: Arc<Vec<String>>,
+    walk: Option<Arc<Walked>>,
     past: usize,
     read: u64,
     open: usize,
 }
 
 impl LogKept {
+    pub(crate) fn walk(&mut self) -> Arc<Walked> {
+        let (lines, walked) = (&self.lines, &mut self.walked);
+        let made = self.walk.get_or_insert_with(|| {
+            *walked += 1;
+            Arc::new(walk(lines))
+        });
+        Arc::clone(made)
+    }
+
     fn cut(&mut self, text: &str) -> Vec<String> {
         let lines = PastLog::split_lines(text);
         self.split += lines.len();
@@ -48,6 +60,7 @@ impl LogKept {
         }
         *self = LogKept {
             split: self.split,
+            walked: self.walked,
             path: path.to_path_buf(),
             days,
             past: lines.len(),
@@ -58,6 +71,7 @@ impl LogKept {
 
     fn today(&mut self, path: &Path, at: Mark) {
         self.at = at;
+        self.walk = None;
         let size = at.map_or(0, |(_, size)| size);
         let from = if size < self.read || size > WHOLE {
             0

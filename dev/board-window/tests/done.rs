@@ -501,7 +501,7 @@ fn many(branch: &str, from: &str, commits: &[(String, String)]) -> String {
 }
 
 #[test]
-fn many_done_titles_are_matched_through_one_map_per_read() {
+fn many_done_titles_are_matched_again_only_when_a_ref_moves() {
     let r = Repo::new("many");
     let main: Vec<_> = (0..120)
         .map(|n| (format!("Item {n}"), String::new()))
@@ -533,7 +533,7 @@ fn many_done_titles_are_matched_through_one_map_per_read() {
     let calls = prw_dev::reader::plain_calls() - before;
     let app = lanes.into_iter().find(|(k, _)| *k == "queue").unwrap().1;
     assert_eq!(app.unwrap().len(), 120);
-    assert!(calls < 1_000, "{calls} calls of plain");
+    assert_eq!(calls, 0, "no ref moved: no title is made plain again");
 }
 
 #[test]

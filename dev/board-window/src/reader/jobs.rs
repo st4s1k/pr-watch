@@ -102,7 +102,12 @@ impl Run {
     }
 }
 
-pub fn walk(log: &[String]) -> (Vec<Run>, HashSet<usize>) {
+pub struct Walked {
+    pub runs: Vec<Run>,
+    pub job_lines: HashSet<usize>,
+}
+
+pub fn walk(log: &[String]) -> Walked {
     let mut runs: Vec<Run> = vec![];
     let mut job = HashSet::new();
     for (i, l) in log.iter().enumerate() {
@@ -183,11 +188,10 @@ pub fn walk(log: &[String]) -> (Vec<Run>, HashSet<usize>) {
             }
         }
     }
-    (runs, job)
-}
-
-pub fn job_lines(log: &[String]) -> HashSet<usize> {
-    walk(log).1
+    Walked {
+        runs,
+        job_lines: job,
+    }
 }
 
 static FULL: LazyLock<&'static Regex> = LazyLock::new(|| {

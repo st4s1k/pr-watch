@@ -2,7 +2,7 @@ use super::boards::Boards;
 use super::donegit::{git, kept_git, MAIN};
 use super::holds::iso;
 use super::items::Listed;
-use super::jobs::{walk, Ran};
+use super::jobs::{Ran, Run};
 use super::kept::save;
 use super::lanes::{stamp_at, stamped, text as log_text};
 use super::parked::ParkedRow;
@@ -455,6 +455,7 @@ impl NextRelease {
 pub struct NextInputs<'a> {
     pub tools: &'a Path,
     pub log: &'a [String],
+    pub runs: &'a [Run],
     pub procs: &'a [Proc],
     pub queues: &'a [(&'static str, Listed<QueueRow>)],
     pub parked: &'a [(&'static str, Listed<ParkedRow>)],
@@ -568,7 +569,7 @@ fn elapsed_minutes(began: Option<Timestamp>, now: Timestamp) -> u64 {
 fn suite_status(
     kept: &mut Kept,
     state: &Path,
-    log: &[String],
+    runs: &[Run],
     now: Timestamp,
 ) -> (Option<u64>, bool) {
     let file = kept.json(&state.join("tests-job.json"));
@@ -576,7 +577,6 @@ fn suite_status(
         .as_ref()
         .and_then(|v| v.get("state").and_then(Value::as_str))
         .unwrap_or("");
-    let (runs, _) = walk(log);
     let last_run = runs.last();
     if state_word == "running" {
         let since = file
@@ -623,7 +623,7 @@ pub fn read_next(kept: &mut Kept, inputs: &NextInputs<'_>) -> NextRelease {
     };
     let suite_ids = freeze_ids(kept, &state, "tests", Some("lane-suite.json"));
     let suite_blockers = resolve_blockers(&suite_ids, "testfix", inputs.queues, inputs.parked);
-    let (suite_running, suite_passed) = suite_status(kept, &state, inputs.log, inputs.now);
+    let (suite_running, suite_passed) = suite_status(kept, &state, inputs.runs, inputs.now);
     let empty: HashSet<String> = HashSet::new();
     let cutting = releasing(inputs.procs, &empty, false, &empty);
     let cutting_minutes = cutting.as_ref().map(|r| r.minutes);

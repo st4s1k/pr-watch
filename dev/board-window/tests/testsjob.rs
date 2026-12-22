@@ -395,6 +395,7 @@ fn job_at(t: &Tools, file: &serde_json::Value, latest: &str) -> TestsJob {
         .timestamp();
     let around = testsjob::Around {
         now,
+        runs: &[],
         latest,
         failing_now: 0,
         rerunning: None,
@@ -477,6 +478,7 @@ fn a_paused_job_reads_paused_with_no_result_and_no_tag() {
     let off: Result<Vec<Proc>, Error> = Ok(ps_lines("  1 0 5 /sbin/launchd\n"));
     let around = testsjob::Around {
         now: Timestamp::now(),
+        runs: &[],
         latest: "",
         failing_now: 0,
         rerunning: None,

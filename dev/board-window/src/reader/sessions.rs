@@ -265,13 +265,12 @@ pub fn read_with_cwds(
         .join(".progress-board-costs.json"));
     let mut runner = runner_sessions(kept, dirs, table, panes, models);
     runner.extend(handover_sessions(kept, dirs, table, panes));
-    runner.extend(cloud_sessions(
-        kept,
-        dirs,
-        models,
-        now,
-        &PastLog::of_state(&DevHome::of(&dirs.tools).join("state")),
-    ));
+    let today = now.to_zoned(TimeZone::system()).strftime("%Y-%m-%d");
+    let log = PastLog {
+        path: &DevHome::of(&dirs.tools).join("state/queue.log"),
+    }
+    .lines(kept, &today.to_string());
+    runner.extend(cloud_sessions(kept, dirs, models, now, &log));
     let runner_pids: HashSet<&str> = table
         .iter()
         .filter(|p| is_session(&p.command))

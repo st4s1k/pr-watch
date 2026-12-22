@@ -1,7 +1,9 @@
 use super::itemcosts::Spent;
+use super::jobs::Run;
 use super::log::PastLog;
 use super::procs::{self, Proc};
 use super::ship::ShipTimes;
+use super::testsjob::TestsJob;
 use super::{
     buildcosts, building, doctors, done, errors, flight, holds, itemcosts, items, jobrows, lanes,
     later, originlock, parked, queue, quota, releases, runner, sessions, settings, shares, stuck,
@@ -188,10 +190,30 @@ impl Moment {
         )
     }
 
+    fn tests_job(
+        &self,
+        kept: &mut Kept,
+        test_dir: &Path,
+        log: &[String],
+        runs: &[Run],
+    ) -> Result<TestsJob, Error> {
+        let table = self.table.as_ref().map_err(Error::again)?;
+        let (failing_now, rerunning) = testsjob::live(&self.tools, test_dir, table, runs)?;
+        let around = testsjob::Around {
+            runs,
+            now: self.zoned.timestamp(),
+            latest: self.latest.as_deref().unwrap_or(""),
+            failing_now,
+            rerunning,
+        };
+        testsjob::read_at(kept, &self.tests_job, log, &self.table, &around)
+    }
+
     pub fn overlay(&self, kept: &mut Kept, read: &mut Value) {
         kept.listed.begin();
         self.overlay_listed(kept, read);
         kept.listed.end();
+        kept.parts.end();
     }
 
     fn overlay_listed(&self, kept: &mut Kept, read: &mut Value) {
@@ -205,6 +227,7 @@ impl Moment {
         let held = holds::read_at(kept, &state, zoned);
         let set = settings::read(kept, &state, &DevHome::of(tools).join("sessions"), config);
         let log = PastLog { path: &at.log }.lines(kept, &zoned.strftime("%Y-%m-%d").to_string());
+        let walked = kept.log.walk();
         let now = zoned.timestamp();
         let mut dog = watchdog::read(kept, &state, &log, table, now.as_second());
         let people = sessions::read_in(
@@ -216,7 +239,7 @@ impl Moment {
             now,
         );
         let lines = PastLog::card(&log, at.log.is_file(), zoned);
-        let apart = lanes::split(&log);
+        let apart = lanes::split_walked(&log, &walked);
         let used = usage::read_at(kept, tools, zoned, &at.gate);
         let agy = Sources::lanes_off_subscription(&set);
         let mac = mac_waits(tools, &apart);
@@ -328,24 +351,7 @@ impl Moment {
             now,
         };
         doctors::down(&mut dog.full, &gone);
-        let job = table
-            .as_ref()
-            .map_err(Error::again)
-            .and_then(|t| testsjob::live(tools, &test_dir, t, &log))
-            .and_then(|(failing_now, rerunning)| {
-                testsjob::read_at(
-                    kept,
-                    &at.tests_job,
-                    &log,
-                    table,
-                    &testsjob::Around {
-                        now,
-                        latest: at.latest.as_deref().unwrap_or(""),
-                        failing_now,
-                        rerunning,
-                    },
-                )
-            });
+        let job = self.tests_job(kept, &test_dir, &log, &walked.runs);
         let found = errors::read(kept, tools, &log, at.log.is_file(), zoned);
         let released = releases::read(kept, tools, &log, zoned);
         let red = systems::read(&log, zoned);
@@ -440,6 +446,7 @@ impl Moment {
             &releases::NextInputs {
                 tools,
                 log: &log,
+                runs: &walked.runs,
                 procs: still,
                 queues: &queues,
                 parked: &parked,

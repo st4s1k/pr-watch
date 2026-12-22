@@ -169,6 +169,7 @@ fn failed_tests(file: &Value, run: Option<&Run>) -> Vec<FailedTest> {
 }
 
 pub struct Around<'a> {
+    pub runs: &'a [Run],
     pub now: Timestamp,
     pub latest: &'a str,
     pub failing_now: usize,
@@ -197,6 +198,7 @@ pub fn read_from(
         table,
         &Around {
             now: Timestamp::now(),
+            runs: &walk(log).runs,
             latest: "",
             failing_now: 0,
             rerunning: None,
@@ -225,7 +227,7 @@ pub fn read_at(
         return Err(Error::Unread(format!("{FILE} is not a record")));
     }
     let given = state_of(&text(&file, "state"))?;
-    let (runs, _) = walk(log);
+    let runs = around.runs;
     let tag = Some(text(&file, "tag"))
         .filter(|t| !t.is_empty())
         .or_else(|| runs.last().map(|r| r.tag.clone()))
@@ -384,13 +386,13 @@ pub fn live(
     tools: &Path,
     test: &Path,
     table: &[Proc],
-    log: &[String],
+    runs: &[Run],
 ) -> Result<(usize, Option<usize>), Error> {
     let jobs = super::procs::job_suites_in(table, test)?;
     let Some(job) = jobs.first() else {
         return Ok((0, None));
     };
-    if walk(log).0.last().is_some_and(Run::rerunning) {
+    if runs.last().is_some_and(Run::rerunning) {
         let words = job
             .command
             .split_once("run.sh ")

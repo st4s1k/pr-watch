@@ -7,6 +7,7 @@ use std::time::SystemTime;
 
 use serde::de::DeserializeOwned;
 
+use super::donecommits::DoneKept;
 use super::hang::{LogEnd, Usual};
 use super::listings::Listings;
 use super::log::LogKept;
@@ -45,7 +46,8 @@ pub struct Kept {
     pub log: LogKept,
     pub(crate) quota_backfill: Option<BackfillMark>,
     pub(crate) usuals: HashMap<String, (LogEnd, Usual)>,
-    pub(crate) parts: PartsKept,
+    pub parts: PartsKept,
+    pub(crate) done: DoneKept,
     pub(crate) agy_cache: HashMap<PathBuf, (Mark, Arc<BTreeMap<String, CachedLog>>)>,
     pub(crate) prw_callers: HashMap<PathBuf, (DbMark, Arc<[String]>)>,
     typed: HashMap<(PathBuf, TypeId), (Mark, Option<Shared>)>,

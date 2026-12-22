@@ -625,13 +625,16 @@ fn new_code_starts_the_job_again_between_two_looks() {
 
 #[test]
 fn walk_closes_an_open_run_on_disk_full_or_sleep() {
-    use prw_dev::reader::jobs::{walk, Ran as WalkRan};
+    use prw_dev::reader::jobs::{walk, Ran as WalkRan, Walked};
 
     let disk_full = vec![
         "2026-12-05 21:00 tests main abc1234: the full suite, for the release".to_string(),
         "2026-12-05 21:05 tests main abc1234: disk full, main disk 3 GB free".to_string(),
     ];
-    let (runs, job) = walk(&disk_full);
+    let Walked {
+        runs,
+        job_lines: job,
+    } = walk(&disk_full);
     assert_eq!(runs.len(), 1);
     assert!(!runs[0].is_open());
     assert_eq!(runs[0].state, WalkRan::Idle);
@@ -642,7 +645,10 @@ fn walk_closes_an_open_run_on_disk_full_or_sleep() {
         "2026-12-05 21:05   suite abc1234: the Mac slept during the run: it does not count, run again".to_string(),
         "2026-12-05 21:05 tests main abc1234: the Mac slept".to_string(),
     ];
-    let (runs, job) = walk(&slept);
+    let Walked {
+        runs,
+        job_lines: job,
+    } = walk(&slept);
     assert_eq!(runs.len(), 1);
     assert!(!runs[0].is_open());
     assert_eq!(runs[0].state, WalkRan::Idle);

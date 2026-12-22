@@ -1,9 +1,11 @@
 use crate::common;
 use common::{ago, commit_files, git, tag_head, tagged_repo, Tools, World};
 use jiff::Zoned;
+use prw_dev::reader::done::{self, LaneDone};
 use prw_dev::reader::log::PastLog;
 use prw_dev::reader::procs::{panes_from_meta_kept, Proc};
 use prw_dev::reader::quota::{self, QuotaReading};
+use prw_dev::reader::sessions;
 use prw_dev::reader::{git_runs, Kept, Moment, MomentEnv};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -431,6 +433,225 @@ fn a_warm_read_spawns_no_git_until_a_ref_moves() {
     tag_head(&t, "v1.2.5");
     read();
     assert!(git_runs() > n, "a new tag asks git again");
+}
+
+fn made_up_read(t: &Tools, kept: &mut Kept) -> Value {
+    let mut out = json!({});
+    Moment::made_up(t.path(), t.path()).overlay(kept, &mut out);
+    out.as_object_mut().unwrap().remove("now");
+    out
+}
+
+fn read_like_a_fresh_one(t: &Tools, kept: &mut Kept) -> Value {
+    let got = made_up_read(t, kept);
+    assert_eq!(got, made_up_read(t, &mut Kept::default()));
+    got
+}
+
+fn move_ref(t: &Tools, name: &str, to: &str) {
+    let repo = t.path().parent().unwrap();
+    git(repo, &ago(0), &["update-ref", name, to]);
+}
+
+fn three_hundred_items(name: &str) -> Tools {
+    let t = Tools::new(name);
+    let first = tagged_repo(&t, ("a.txt", "First"), &[]).remove(0);
+    move_ref(&t, "refs/remotes/origin/main", &first);
+    t.file("now.txt", "2026-10-30 12:00");
+    t.file("state/queue.log", "2026-10-30 09:00 a line\n");
+    for n in 0..300 {
+        let (lane, id) = (["app", "bugs"][n % 2], format!("item-{n:03}"));
+        t.item(lane, &id, json!({}));
+        if n < 2 {
+            let text = format!("Why: {id}.\n\nBuilt in 3 parts: (1) one; (2) two; (3) three.\n");
+            t.file(&format!("queue/items/{id}.md"), &text);
+        }
+    }
+    t
+}
+
+#[test]
+fn the_text_of_an_item_is_parsed_again_only_when_it_changes_however_many_there_are() {
+    let t = three_hundred_items("kept-300-items");
+    let mut kept = Kept::default();
+    let first = read_like_a_fresh_one(&t, &mut kept);
+    let rows = |lane: &str| first["queues"][lane]["rows"].as_array().unwrap().len();
+    assert_eq!((rows("queue"), rows("bugs")), (150, 150));
+    let parsed = kept.parsed;
+    let second = read_like_a_fresh_one(&t, &mut kept);
+    assert_eq!(kept.parsed, parsed, "nothing changed: nothing parsed");
+    assert_eq!(first["queues"], second["queues"]);
+    t.file(
+        "queue/items/item-007.md",
+        "Why: other words for this one.\n",
+    );
+    read_like_a_fresh_one(&t, &mut kept);
+    assert_eq!(kept.parsed, parsed + 1, "one text changed: one text parsed");
+}
+
+#[test]
+fn the_text_of_an_item_that_left_the_queue_is_held_no_more() {
+    let t = three_hundred_items("kept-item-left");
+    let mut kept = Kept::default();
+    made_up_read(&t, &mut kept);
+    assert_eq!(kept.parts.texts(), 300);
+    fs::remove_file(t.path().join("queue/app/item-000.json")).unwrap();
+    read_like_a_fresh_one(&t, &mut kept);
+    assert_eq!(kept.parts.texts(), 299);
+}
+
+const SUITE: &str = "2026-10-30 09:00 tests v1.2.3: the full suite, beside the builds\n";
+const TESTS_JOB: &str = "  400     1    10:00 /x/release/prw-dev run tests\n";
+
+#[test]
+fn the_queue_log_is_walked_once_until_it_changes() {
+    let t = Tools::new("kept-walk");
+    t.file("now.txt", "2026-10-30 12:00");
+    t.file("ps.txt", TESTS_JOB);
+    t.file(
+        "state/archive/queue-2026-10-29.log",
+        "2026-10-29 09:00 yesterday\n",
+    );
+    t.file("state/queue.log", SUITE);
+    let mut kept = Kept::default();
+    let first = read_like_a_fresh_one(&t, &mut kept);
+    assert_eq!(first["tests_job"]["Ok"]["state"], "Running");
+    let split = kept.log.split;
+    assert_eq!(read_like_a_fresh_one(&t, &mut kept), first);
+    assert_eq!((kept.log.walked, kept.log.split), (1, split), "unchanged");
+
+    let log = t.path().join("state/queue.log");
+    append(&log, "2026-10-30 10:00 tests v1.2.3: passed\n");
+    let passed = read_like_a_fresh_one(&t, &mut kept);
+    assert_eq!(
+        (kept.log.walked, kept.log.split),
+        (2, split + 1),
+        "one line more"
+    );
+    assert_ne!(passed["tests_job"], first["tests_job"]);
+
+    t.file("state/queue.log", "2026-10-30 09:00 short\n");
+    read_like_a_fresh_one(&t, &mut kept);
+    assert_eq!(kept.log.walked, 3, "a shorter log");
+
+    fs::rename(&log, t.path().join("state/archive/queue-2026-10-30.log")).unwrap();
+    t.file("state/queue.log", "2026-10-31 00:01 a new day\n");
+    t.file("now.txt", "2026-10-31 00:05");
+    read_like_a_fresh_one(&t, &mut kept);
+    assert_eq!(kept.log.walked, 4, "a day that rotates");
+    read_like_a_fresh_one(&t, &mut kept);
+    assert_eq!(kept.log.walked, 4);
+}
+
+struct DoneWorld {
+    t: Tools,
+    kept: Kept,
+}
+
+impl DoneWorld {
+    fn read(&mut self) -> LaneDone {
+        let app = |kept: &mut Kept| {
+            let lanes = done::read(kept, self.t.path()).lanes;
+            lanes
+                .into_iter()
+                .find(|(key, _)| *key == "queue")
+                .unwrap()
+                .1
+        };
+        let got = app(&mut self.kept);
+        assert_eq!(got, app(&mut Kept::default()), "as a fresh read");
+        got
+    }
+
+    fn titles(&mut self) -> Vec<String> {
+        let rows = self.read().unwrap();
+        rows.into_iter().map(|row| row.title).collect()
+    }
+
+    fn done(&self, title: &str, id: &str) {
+        let file = format!("done/app/{id}.json");
+        let queue = commit_files(&self.t, &format!("done: {title}"), &[(&file, "{}")]);
+        move_ref(&self.t, "refs/heads/queue", &queue);
+    }
+}
+
+#[test]
+fn the_done_list_is_joined_with_main_again_only_when_a_ref_moves() {
+    let t = Tools::new("kept-done");
+    let first = tagged_repo(&t, ("a.txt", "First"), &[]).remove(0);
+    move_ref(&t, "refs/remotes/origin/main", &first);
+    let mut w = DoneWorld {
+        t,
+        kept: Kept::default(),
+    };
+    w.done("First", "first");
+    assert_eq!(w.titles(), ["First"]);
+    let made = w.kept.parsed;
+    assert_eq!(w.titles(), ["First"]);
+    assert_eq!(w.kept.parsed, made, "no ref moved: nothing made again");
+
+    w.done("Second", "second");
+    assert_eq!(w.titles(), ["First"], "Second is not on main yet");
+    assert_eq!(w.kept.parsed, made + 1, "the queue branch moved");
+
+    let main = commit_files(&w.t, "Second", &[("b.txt", "b")]);
+    tag_head(&w.t, "v1.2.4");
+    move_ref(&w.t, "refs/remotes/origin/main", &main);
+    let mut titles = w.titles();
+    titles.sort();
+    assert_eq!(titles, ["First", "Second"]);
+    assert_eq!(w.kept.parsed, made + 2, "main moved");
+
+    let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
+    let seen = json!({"doneSeen": later.to_string()}).to_string();
+    w.t.file("state/lane-queue.json", &seen);
+    assert!(w.titles().is_empty(), "Mark all seen");
+    assert_eq!(w.kept.parsed, made + 2, "a mark makes nothing again");
+}
+
+#[test]
+fn a_done_list_that_cannot_read_main_is_an_error_until_main_reads() {
+    let t = Tools::new("kept-done-no-main");
+    let first = tagged_repo(&t, ("a.txt", "First"), &[]).remove(0);
+    let mut w = DoneWorld {
+        t,
+        kept: Kept::default(),
+    };
+    w.done("First", "first");
+    for _ in 0..2 {
+        let why = w.read().unwrap_err();
+        assert!(why.contains("main"), "{why}");
+    }
+    move_ref(&w.t, "refs/remotes/origin/main", &first);
+    assert_eq!(w.titles(), ["First"]);
+}
+
+#[test]
+fn the_sessions_take_the_queue_log_the_read_already_has() {
+    let t = Tools::new("kept-sessions-log");
+    t.file("state/archive/queue-2026-10-29.log", "yesterday\n");
+    t.file("state/queue.log", "2026-10-30 09:00 today\n");
+    let now: Zoned = "2026-10-30T12:00:00"
+        .parse::<jiff::civil::DateTime>()
+        .unwrap()
+        .to_zoned(jiff::tz::TimeZone::system())
+        .unwrap();
+    let mut kept = Kept::default();
+    let claude = t.path().join("claude");
+    sessions::read_in(
+        &mut kept,
+        &sessions::Dirs::of(t.path(), &claude),
+        &Ok(vec![]),
+        &[],
+        &[],
+        now.timestamp(),
+    );
+    let split = kept.log.split;
+    assert_eq!(split, 2, "one line of today, one of yesterday");
+    let path = t.path().join("state/queue.log");
+    let lines = PastLog { path: &path }.lines(&mut kept, DAY);
+    assert_eq!(lines.len(), 2);
+    assert_eq!(kept.log.split, split, "cut once for both");
 }
 
 #[test]

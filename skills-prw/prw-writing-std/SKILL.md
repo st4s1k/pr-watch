@@ -177,9 +177,10 @@ phrases, title case headings, emojis and curly quotes. It also flags gendered pr
 matter more than the number. A sentence ends at a full stop, a question mark or an exclamation mark. It also ends at a
 blank line, a heading, a list item or a table cell. A colon or a semicolon does not end it. Front matter, HTML comments,
 code blocks, block quotes and URLs are skipped, and a name in backticks or a quote counts as one word. It skips what is
-quoted, so a rule's own examples pass. It exits 1 while a sentence is over 25 words, a pronoun or a tell is left. It
-exits 2 when a file cannot be read. The formula and the grade we aim for are in
-references/reading-grade/SOURCE.md.
+quoted, so a rule's own examples pass. It exits 1 while a sentence is over 25 words, a pronoun or a tell is left. For a
+`SKILL.md` it also checks the shape of the file, such as its length and its frontmatter keys. It exits 1 while a shape
+rule is broken too, and its last line says which kind of fault is left. It exits 2 when a file cannot be read. The
+formula and the grade we aim for are in references/reading-grade/SOURCE.md.
 
 ## Sources
 

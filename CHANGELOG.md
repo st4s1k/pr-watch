@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### `writing check` says when a skill file breaks a shape rule, not that a sentence is too long
+
+- **Fixed** `prw writing check` on a `SKILL.md` that is only too long or badly shaped now ends with "a skill file breaks a shape rule: fix the lines listed". Before, it blamed a sentence over 25 words, an AI tell or a pronoun, and the file had none. When a text has both kinds of fault, the last line names both.
+
 ### A PR built on another of yours is left to your session when that session holds it
 
 - **Fixed** When PR Watch rebases a PR of yours, it no longer moves a PR built on it that your own Claude session holds, or that someone claimed. It tells that session, once for each move, that the base branch moved on. Your session then rebases and pushes. When the session ends first, PR Watch moves the PR at its next check, also when the base moved more than once meanwhile. Before, PR Watch pushed the branch your session was working on, and the session's next push was refused. The question before "Rebase now" no longer lists such a PR. A PR whose own Auto-rebase switch is off now also stays, unless you press "Rebase now".

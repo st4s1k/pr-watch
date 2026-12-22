@@ -3,9 +3,9 @@ use prw_core::githost::MockGitHost;
 use super::*;
 
 fn passes(name: &str, text: &str) {
-    let (lines, flagged) = prw_writing::Check { path: name, text }.report();
+    let (lines, faults) = prw_writing::Check { path: name, text }.report();
     assert!(
-        !flagged,
+        !faults.any(),
         "{name} fails the writing check:\n{}",
         lines.join("\n")
     );

@@ -1,10 +1,11 @@
 use prw_types::binary::Binary;
 use prw_types::failure::{refused, usage, Failure, Reply};
 
+use crate::faults::Faults;
 use crate::sentences::Sentences;
 use crate::skill::SkillShape;
 
-const LIMIT: usize = 25;
+pub(crate) const LIMIT: usize = 25;
 const AIM: usize = 8;
 
 pub struct Check<'a> {
@@ -13,7 +14,7 @@ pub struct Check<'a> {
 }
 
 impl Check<'_> {
-    pub fn report(&self) -> (Vec<String>, bool) {
+    pub fn report(&self) -> (Vec<String>, Faults) {
         let (path, text) = (self.path, self.text);
         let prose = crate::json::prose(path, text);
         let text = prose.as_ref().map_or(text, |p| p.text.as_str());
@@ -80,7 +81,10 @@ impl Check<'_> {
         lines.push(format!("{path}: {count}. {level}{found}{named}"));
         (
             lines,
-            !long.is_empty() || !tells.is_empty() || !pronouns.is_empty() || !shape.is_empty(),
+            Faults {
+                text: !long.is_empty() || !tells.is_empty() || !pronouns.is_empty(),
+                shape: !shape.is_empty(),
+            },
         )
     }
 
@@ -88,14 +92,14 @@ impl Check<'_> {
         if paths.is_empty() {
             return Err(usage(Binary::said("usage: {bin} writing check <file>...")));
         }
-        let (mut long, mut unread) = (false, Vec::new());
+        let (mut faults, mut unread) = (Faults::default(), Vec::new());
         for path in paths {
             match std::fs::read(path) {
                 Ok(bytes) => {
                     let text = String::from_utf8_lossy(&bytes);
-                    let (lines, over) = Check { path, text: &text }.report();
+                    let (lines, found) = Check { path, text: &text }.report();
                     println!("{}", lines.join("\n"));
-                    long |= over;
+                    faults = faults.and(found);
                 }
                 Err(why) => unread.push(format!(
                     "writing check: cannot read {path} ({why}). Give the path of a text file."
@@ -110,11 +114,9 @@ impl Check<'_> {
                 store: false,
             });
         }
-        if long {
-            return Err(refused(
-                "a sentence is over 25 words or a line has an AI tell or a pronoun: fix the lines listed",
-            ));
+        match faults.closing_line() {
+            Some(line) => Err(refused(line)),
+            None => Ok(String::new()),
         }
-        Ok(String::new())
     }
 }

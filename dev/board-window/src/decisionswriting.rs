@@ -136,12 +136,12 @@ impl DecisionsWriting {
         }
         let mut flagged = Vec::new();
         for added in by_file {
-            let (lines, over) = prw_writing::Check {
+            let (lines, faults) = prw_writing::Check {
                 path: &added.path,
                 text: &added.prose,
             }
             .report();
-            if over {
+            if faults.any() {
                 flagged.push(lines.join("\n"));
             }
         }

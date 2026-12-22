@@ -109,15 +109,7 @@ fn a_delivered_ticket_that_jira_put_back_to_to_do_stays_in_the_backlog() {
     world.keep(&[backlog("SHOP-1").row()]);
     keep_session(&mut world, "SHOP-1", Kind::Build, Session::Ended);
     world.picture("orders#1", "SHOP-1", merged_pr());
-    for (event, by) in [
-        ("plan", "session:p"),
-        ("pr_opened", "check"),
-        ("merged", "check"),
-        ("delivered", "check"),
-        ("in_jira", "check"),
-    ] {
-        world.step("SHOP-1", event, by);
-    }
+    world.deliver("SHOP-1");
 
     assert_eq!(group_of(&world.typed(), "SHOP-1"), "backlog");
 }

@@ -14,10 +14,12 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::flow::TABLE;
+use crate::question::Question;
 use crate::read::Read;
 use crate::step::Step;
 use crate::view::tests::signed_in;
 use crate::view::Tab;
+use crate::words::Words;
 use crate::work::Work;
 
 const NOW: i64 = 1_762_074_000;
@@ -45,6 +47,7 @@ impl World {
         let conn = prw_store::store::open(&dir.db()).unwrap();
         let mut reg = Registry::default();
         reg.add(table_of::<Step>());
+        reg.add(table_of::<Question>());
         Self {
             path,
             dir,
@@ -65,6 +68,18 @@ impl World {
         }
         .send(&mut self.conn, &self.reg, NOW)
         .unwrap();
+    }
+
+    pub fn deliver(&mut self, key: &str) {
+        for (event, by) in [
+            ("plan", "session:p"),
+            ("pr_opened", "check"),
+            ("merged", "check"),
+            ("delivered", "check"),
+            ("in_jira", "check"),
+        ] {
+            self.step(key, event, by);
+        }
     }
 
     pub fn pr(&self, name: &str, ticket: &str) {
@@ -362,6 +377,53 @@ fn the_golden_world_has_groups_stories_subtasks_and_the_asked_row_first() {
         .unwrap();
     assert_eq!(keys(&progress["rows"]), ["SHOP-1"]);
     assert_eq!(keys(&progress["rows"][0]["subtasks"]), ["SHOP-2", "SHOP-3"]);
+}
+
+fn delivered(name: &str) -> World {
+    let mut world = World::new(name);
+    world.keep(&[Ticket {
+        status: "In Review",
+        category: "indeterminate",
+        ..open("SHOP-20")
+    }
+    .row()]);
+    Work {
+        repo: "orders".into(),
+        folder: "/work/orders".into(),
+        branch: "SHOP-20-gift-flag".into(),
+    }
+    .keep(&mut world.conn, "SHOP-20")
+    .unwrap();
+    world.deliver("SHOP-20");
+    world
+}
+
+#[test]
+fn a_delivered_ticket_whose_session_asked_since_waits_for_you() {
+    let mut world = delivered("asked-since");
+    Words {
+        session: "SHOP-20-orders-build",
+        key: "SHOP-20",
+    }
+    .ask(&world.reg, &mut world.conn, "Which flag?", &[], NOW)
+    .unwrap();
+
+    let waiting = &world.json()["groups"][0];
+    assert_eq!(waiting["title"], "Waiting for you");
+    assert_eq!(keys(&waiting["rows"]), ["SHOP-20"]);
+    let now = &waiting["rows"][0]["now"];
+    assert_eq!(now["label"], "You:");
+    assert_eq!(now["text"], "answer its question after its end.");
+}
+
+#[test]
+fn a_delivered_ticket_with_no_question_says_the_delivery_is_done() {
+    let shown = delivered("no-question").json();
+    assert_eq!(shown["waiting"], 0);
+    let row = &shown["groups"][0]["sprints"][0]["rows"][0];
+    assert_eq!(row["key"], "SHOP-20");
+    assert_eq!(row["card"]["say"], "the delivery is done.");
+    assert_eq!(row["card"]["owner"], "Nothing for you now:");
 }
 
 fn many_rows(count: usize) -> Vec<Value> {

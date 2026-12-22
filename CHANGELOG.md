@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A question a session asks after its ticket ended shows at once
+
+- **Fixed** A session may ask you something after its ticket is done or over, for example when a teammate comments on the merged PR. My tickets now shows that question at once, and your reply in the ticket's chat answers it. Before, it stayed hidden for a week.
+
 ### A team preset made from your settings keeps your working hours
 
 - **Fixed** A team preset made from your settings now keeps your working hours, also when an older version saved them. Before, such a preset had no hours, and a teammate who took it got none.

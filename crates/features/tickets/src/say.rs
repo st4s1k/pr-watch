@@ -43,6 +43,7 @@ impl OwnerLine<'_> {
             None | Some("read" | "plan" | "waits") => "before it plans the build",
             Some("plan_ready") => "before the build",
             Some("pr") => "while its PR is open",
+            Some(end) if Question::ends_at(end) => "after its end",
             Some(_) => "while it builds",
         }
     }
@@ -122,6 +123,7 @@ impl OwnerLine<'_> {
             return json!({"say": "its steps are done.", "owner": NOT_YOU, "tone": ""});
         }
         let ended = Ended { state_dir };
+        let asks = Question::asked(conn, key).is_some();
         let (say, yours) = if let Some(task) = LeftByHand::task(conn, key, step) {
             (lowered(&task), true)
         } else if let Some(why) = Self::own_task_of(conn, key, step) {
@@ -150,7 +152,7 @@ impl OwnerLine<'_> {
             )
         } else if let Some(owed) = WordsWait::on_card(conn, key) {
             owed
-        } else if step == Some("done") {
+        } else if step == Some("done") && !asks {
             return json!({"say": "the delivery is done.", "owner": NOT_YOU, "tone": ""});
         } else if step == Some("stopped") {
             (
@@ -168,14 +170,14 @@ impl OwnerLine<'_> {
                 "its session ended. Resume goes on from its plan.".to_string(),
                 true,
             )
-        } else if step == Some("not_yours") {
+        } else if step == Some("not_yours") && !asks {
             (
                 "it is not yours now: PR Watch leaves it alone.".to_string(),
                 true,
             )
         } else if Dialog::of(conn, key).is_some() {
             ("pick an answer in its window.".to_string(), true)
-        } else if Question::asked(conn, key).is_some() {
+        } else if asks {
             let many = Question::all(conn, key).len();
             let words = if many > 1 {
                 format!("answer its {many} questions.")

@@ -108,11 +108,10 @@ impl Question {
 
     fn stale(conn: &Db, key: &str) -> bool {
         let last = |table| door::MoveRow::last(conn, table, key).ok().flatten();
-        let stepped_on = last(crate::flow::TABLE).is_some_and(|step| {
-            step.by.starts_with("session")
-                && last(Self::TABLE).is_some_and(|asked| step.id > asked.id)
-        });
-        stepped_on || Self::ticket_ended(conn, key)
+        let (Some(step), Some(asked)) = (last(crate::flow::TABLE), last(Self::TABLE)) else {
+            return false;
+        };
+        step.id > asked.id && (step.by.starts_with("session") || Self::ends_at(&step.to))
     }
 
     pub(crate) fn ticket_ended(conn: &Db, key: &str) -> bool {

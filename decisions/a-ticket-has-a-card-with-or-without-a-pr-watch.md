@@ -59,3 +59,5 @@ Then (2026-12-15): a question clears once you reply in its chat, its session mov
 story's chat a reply answers only the newest open question. A
 move of PR Watch's own (stop, wait, resume) keeps it. This replaces "A step never clears a question" of 2026-10-16.
 Why: a question was answered in the chat and the step moved to pr, yet "answer its question" stayed for good. The maintainer picked option 2 on 2026-12-15.
+Then (2026-12-22, decided by the dev chat): the end of a ticket clears the question that was open then. A question its
+session asks after the end is shown and answered like any other.

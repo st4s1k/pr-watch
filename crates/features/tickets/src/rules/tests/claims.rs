@@ -57,10 +57,10 @@ fn claim_list_formats_empty_state_and_yield_reason() {
     assert_eq!(ClaimList::state_word(true, false), "live");
     assert_eq!(ClaimList::state_word(false, true), "ended");
     assert_eq!(ClaimList::state_word(false, false), "no session");
-    let formatted = ClaimList::format_all(&[ClaimRow {
+    let formatted = ClaimList::format_all(&[ClaimRow::Held {
         key: "ABC-1",
-        named: "a terminal",
-        since: "Thu 19 Nov 14:02",
+        named: "a terminal".into(),
+        since: "Thu 19 Nov 14:02".into(),
         state: "no session",
         own: Some("needs a DBA"),
     }]);
@@ -128,10 +128,10 @@ fn take_message_for_claim_without_prs_replans() {
 
 #[test]
 fn claim_list_uses_holder_name_for_live_tool() {
-    let formatted = ClaimList::format_all(&[ClaimRow {
+    let formatted = ClaimList::format_all(&[ClaimRow::Held {
         key: "PRJ-1",
-        named: "the board",
-        since: "now",
+        named: "the board".into(),
+        since: "now".into(),
         state: "no session",
         own: None,
     }]);

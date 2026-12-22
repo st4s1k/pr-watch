@@ -88,7 +88,9 @@ impl Triage {
             return Vec::new();
         }
         let steps = Ticket::with_steps(conn, rows);
-        let claims = TicketClaims::read(conn);
+        let Ok(claims) = TicketClaims::read(conn) else {
+            return Vec::new();
+        };
         let children = Children::of(rows);
         let nobody = |row: &Value| {
             let one = key(row);

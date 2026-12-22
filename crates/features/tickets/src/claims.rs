@@ -45,14 +45,6 @@ fn reach_rows<'a>(rows: &[&'a Value]) -> Vec<ReachRow<'a>> {
         .collect()
 }
 
-struct ListedClaim<'a> {
-    key: String,
-    named: String,
-    since: String,
-    state: &'static str,
-    own: Option<&'a str>,
-}
-
 pub struct Claims<'a> {
     pub run: &'a TicketRun<'a>,
 }
@@ -135,47 +127,48 @@ impl Claims<'_> {
         claimed::Claims(conn).kept(&ticket)?.own().map(String::from)
     }
 
-    pub fn list(claims: &[(TicketKey, Claim)], records: &[Record], running: &[String]) -> String {
-        let rows: Vec<ListedClaim<'_>> = claims
+    pub fn list(
+        notes: &[(TicketKey, claimed::Note)],
+        records: &[Record],
+        running: &[String],
+    ) -> String {
+        let rows: Vec<ClaimRow<'_>> = notes
             .iter()
-            .map(|(key, claim)| {
-                let key_str = key.as_str().to_string();
-                let named = Claimer {
-                    key: &key_str,
-                    claim,
-                    records,
-                    running: &[],
-                }
-                .name()
-                .to_string();
-                let at = claim.at.as_str();
-                let since = clock::parse(at).map_or_else(|| at.to_string(), clock::long);
-                let has_live = records
-                    .iter()
-                    .any(|one| one.id.as_str() == named.as_str() && one.state != "ended")
-                    || running.iter().any(|one| one == &named);
-                let has_any = records.iter().any(|one| one.id.as_str() == named.as_str());
-                let state = ClaimList::state_word(has_live, has_any);
-                ListedClaim {
-                    key: key_str,
-                    named,
-                    since,
-                    state,
-                    own: claim.own(),
-                }
+            .map(|(key, note)| match &note.claim {
+                Some(claim) => Self::held_row(key.as_str(), claim, records, running),
+                None => ClaimRow::Unreadable { key: key.as_str() },
             })
             .collect();
-        let view: Vec<ClaimRow<'_>> = rows
+        ClaimList::format_all(&rows)
+    }
+
+    fn held_row<'a>(
+        key: &'a str,
+        claim: &'a Claim,
+        records: &[Record],
+        running: &[String],
+    ) -> ClaimRow<'a> {
+        let named = Claimer {
+            key,
+            claim,
+            records,
+            running: &[],
+        }
+        .name()
+        .to_string();
+        let at = claim.at.as_str();
+        let has_live = records
             .iter()
-            .map(|row| ClaimRow {
-                key: &row.key,
-                named: &row.named,
-                since: &row.since,
-                state: row.state,
-                own: row.own,
-            })
-            .collect();
-        ClaimList::format_all(&view)
+            .any(|one| one.id.as_str() == named.as_str() && one.state != "ended")
+            || running.contains(&named);
+        let has_any = records.iter().any(|one| one.id.as_str() == named.as_str());
+        ClaimRow::Held {
+            key,
+            named,
+            since: clock::parse(at).map_or_else(|| at.to_string(), clock::long),
+            state: ClaimList::state_word(has_live, has_any),
+            own: claim.own(),
+        }
     }
 
     pub fn claim_in(

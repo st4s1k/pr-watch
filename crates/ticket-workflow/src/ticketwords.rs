@@ -89,8 +89,8 @@ impl TicketWords<'_> {
             .map(|one| one.name)
             .filter(|name| !name.is_empty())
             .collect();
-        let claims = prw_store::claimed::Claims(&conn).all()?;
-        Ok(prw_tickets::Claims::list(&claims, &records, &running))
+        let notes = prw_store::claimed::Claims(&conn).all()?;
+        Ok(prw_tickets::Claims::list(&notes, &records, &running))
     }
 
     fn still_here(

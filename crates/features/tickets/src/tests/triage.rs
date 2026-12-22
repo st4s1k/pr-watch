@@ -676,3 +676,23 @@ fn triage_applies_plan_rule_model_effort_and_falls_back_on_usage_hold() {
     prw_core::cli::providers::Providers::clear_cache();
     let _ = fs::remove_dir_all(&state_dir);
 }
+
+#[test]
+fn a_story_whose_claim_cannot_be_read_is_not_sorted_and_neither_is_any_while_the_read_fails() {
+    use prw_store::testhelp::TestDb;
+
+    let (state_dir, conn) = world("claim-unread");
+    let story = story();
+    let sorted = || Triage::stories(&conn, &TicketPrs::default(), &[&story]).len();
+    assert_eq!(sorted(), 1, "free before");
+
+    TestDb::rename_table(&state_dir.db(), "serve", "serve_gone").unwrap();
+    let unread = sorted();
+    TestDb::rename_table(&state_dir.db(), "serve_gone", "serve").unwrap();
+    assert_eq!(unread, 0, "the read failed");
+
+    keep::Keep::on(&conn)
+        .note_put(prw_store::claimed::NOTE, "PRJ-1", "not json")
+        .unwrap();
+    assert_eq!(sorted(), 0, "the note is damaged");
+}

@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use prw_store::claimed;
 use prw_store::store::Db;
+use prw_types::failure::Failure;
 use prw_types::TicketKey;
 
 pub struct TicketClaims {
@@ -10,19 +11,18 @@ pub struct TicketClaims {
 }
 
 impl TicketClaims {
-    pub fn read(conn: &Db) -> Self {
+    pub fn read(conn: &Db) -> Result<Self, Failure> {
         #[cfg(test)]
         crate::looks::Looks::claim_read();
         let claims = claimed::Claims(conn);
-        Self {
+        Ok(Self {
             kept: claims
-                .all()
-                .unwrap_or_default()
+                .all()?
                 .into_iter()
                 .map(|(key, _)| key.as_str().to_string())
                 .collect(),
-            stories: claims.stories(),
-        }
+            stories: claims.stories()?,
+        })
     }
 
     pub fn held(&self, key: &str) -> bool {

@@ -25,6 +25,7 @@ use crate::rules::auto::{
 use crate::ticket::Ticket;
 use crate::ticketclaims::TicketClaims;
 use crate::ticketrun::TicketRun;
+use crate::unread::Unread;
 use crate::who::OnTicket;
 use crate::{prs::TicketPrs, read};
 
@@ -173,7 +174,9 @@ impl Auto<'_> {
         let steps = Ticket::with_steps(conn, &rows);
         let needs = Needs::of(conn, &rows);
         let children = Children::of(&rows);
-        let claims = TicketClaims::read(conn);
+        let Ok(claims) = TicketClaims::read(conn) else {
+            return Vec::new();
+        };
         let reads = AutoReads {
             conn,
             steps: &steps,
@@ -195,13 +198,13 @@ impl Auto<'_> {
         data: &Value,
         now: i64,
         shelf: &prw_pr::pictureshelf::PictureShelf,
-    ) -> Vec<String> {
+    ) -> Result<Vec<String>, Unread> {
         let rows = read::all(data);
         let steps = Ticket::with_steps(conn, &rows);
         let needs = Needs::of(conn, &rows);
-        let prs = TicketPrs::read_on(conn, shelf);
+        let claims = TicketClaims::read(conn).map_err(Unread::Claims)?;
+        let prs = TicketPrs::read_checked_on(conn, shelf).map_err(Unread::PullRequests)?;
         let children = Children::of(&rows);
-        let claims = TicketClaims::read(conn);
         let busy = steps
             .values()
             .filter(|ticket| AutoPlan::is_busy(ticket.id()))
@@ -250,7 +253,7 @@ impl Auto<'_> {
                                 lines
                                     .push(format!("{key}: Plan by itself did not start it: {why}"));
                                 if why.whole_mac() {
-                                    return lines;
+                                    return Ok(lines);
                                 }
                                 keep::Keep::on(conn)
                                     .note_put(REFUSED, key, &why.to_string())
@@ -269,7 +272,7 @@ impl Auto<'_> {
                 }
             }
         }
-        lines
+        Ok(lines)
     }
 
     fn build(
@@ -278,14 +281,14 @@ impl Auto<'_> {
         run: &TicketRun<'_>,
         data: &Value,
         now: i64,
-    ) -> Vec<String> {
+    ) -> Result<Vec<String>, Unread> {
         let mut lines = Vec::new();
         let steps = Ticket::with_steps(conn, &read::all(data));
         let ready = Ready::sorted_keys(steps.iter().map(|(key, ticket)| ReadyTicket {
             key: key.as_str(),
             step_id: ticket.id(),
         }));
-        let claims = TicketClaims::read(conn);
+        let claims = TicketClaims::read(conn).map_err(Unread::Claims)?;
         for key in ready {
             let key = key.as_str();
             let failed_at = FailedStart { unit: key }.at(conn);
@@ -321,7 +324,11 @@ impl Auto<'_> {
                 }
             });
         }
-        lines
+        Ok(lines)
+    }
+
+    fn or_unread_line(done: Result<Vec<String>, Unread>) -> Vec<String> {
+        done.unwrap_or_else(|unread| vec![unread.line("none is started")])
     }
 
     #[cfg(test)]
@@ -357,10 +364,12 @@ impl Auto<'_> {
         }
         let mut lines = Vec::new();
         if self.switch("auto_plan") {
-            lines.extend(self.plan(reg, conn, run, data, now, shelf));
+            lines.extend(Self::or_unread_line(
+                self.plan(reg, conn, run, data, now, shelf),
+            ));
         }
         if self.switch("auto_build") {
-            lines.extend(Self::build(reg, conn, run, data, now));
+            lines.extend(Self::or_unread_line(Self::build(reg, conn, run, data, now)));
         }
         for line in &lines {
             log::action(&format!("tickets: {line}"));

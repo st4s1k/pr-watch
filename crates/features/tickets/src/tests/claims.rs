@@ -56,7 +56,7 @@ mod list {
         }
     }
 
-    fn claim(by: Option<&str>, own: Option<&str>) -> Vec<(TicketKey, Claim)> {
+    fn claim(by: Option<&str>, own: Option<&str>) -> Vec<(TicketKey, claimed::Note)> {
         let mut note = json!({"at": "2026-11-19T14:02:00Z"});
         if let Some(by) = by {
             note["by"] = json!(by);
@@ -64,10 +64,26 @@ mod list {
         if let Some(why) = own {
             note["own"] = json!(why);
         }
-        vec![("ABC-101".parse().unwrap(), Claim::read(&note))]
+        let kept = claimed::Note {
+            text: note.to_string(),
+            claim: Some(Claim::read(&note)),
+        };
+        vec![("ABC-101".parse().unwrap(), kept)]
     }
 
-    fn listed(claims: &[(TicketKey, Claim)], records: &[Record], running: &[String]) -> String {
+    fn unreadable(key: &str) -> (TicketKey, claimed::Note) {
+        let kept = claimed::Note {
+            text: "not json".into(),
+            claim: None,
+        };
+        (key.parse().unwrap(), kept)
+    }
+
+    fn listed(
+        claims: &[(TicketKey, claimed::Note)],
+        records: &[Record],
+        running: &[String],
+    ) -> String {
         std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
         let said = Claims::list(claims, records, running);
         std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
@@ -135,6 +151,22 @@ mod list {
     fn a_yielded_claim_says_its_reason() {
         let said = listed(&claim(Some("a terminal"), Some("needs a DBA")), &[], &[]);
         assert!(said.ends_with("  yielded: needs a DBA\n"), "{said}");
+    }
+
+    #[test]
+    fn a_claim_that_cannot_be_read_says_how_to_free_it_alone_and_beside_a_good_one() {
+        assert_eq!(
+            listed(&[unreadable("ABC-101")], &[], &[]),
+            "ABC-101  its claim cannot be read  free it: ticket-workflow unclaim-ticket ABC-101\n"
+        );
+
+        let mut both = vec![unreadable("ABC-99")];
+        both.extend(claim(None, None));
+        assert_eq!(
+            listed(&both, &[], &[]),
+            "ABC-99  its claim cannot be read  free it: ticket-workflow unclaim-ticket ABC-99\n\
+             ABC-101  a terminal  since Thu 19 Nov 14:02  no session\n"
+        );
     }
 
     #[test]

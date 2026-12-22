@@ -25,6 +25,7 @@ use crate::teammate::TeammateWait;
 use crate::ticket::Ticket;
 use crate::ticketclaims::TicketClaims;
 use crate::ticketrun::TicketRun;
+use crate::unread::Unread;
 
 pub const TABLE: &str = "step";
 
@@ -74,6 +75,28 @@ impl Flow<'_> {
             siblings,
             &Listing::NotRead,
         )
+        .unwrap()
+    }
+
+    fn passes(
+        &self,
+        conn: &mut Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+        live: &[Record],
+        rows: &[&Value],
+        listing: &Listing,
+    ) -> Vec<String> {
+        let mut lines = Vec::new();
+        for siblings in [false, true] {
+            match self.pass_on(conn, shelf, live, rows, siblings, listing) {
+                Ok(said) => lines.extend(said),
+                Err(unread) => {
+                    lines.push(unread.line("no ticket moves"));
+                    break;
+                }
+            }
+        }
+        lines
     }
 
     fn pass_on(
@@ -84,11 +107,11 @@ impl Flow<'_> {
         rows: &[&Value],
         siblings: bool,
         listing: &Listing,
-    ) -> Vec<String> {
+    ) -> Result<Vec<String>, Unread> {
         let Self { run, reg, now } = *self;
         let state_dir = run.state_dir;
         let Some(table) = reg.table(TABLE) else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
         let shell = Shell { reg, now };
         let steps = Ticket::with_steps(conn, rows);
@@ -99,8 +122,8 @@ impl Flow<'_> {
         };
         let needs = Needs::of(conn, rows);
         let children = Children::of(rows);
-        let claims = TicketClaims::read(conn);
-        let prs = TicketPrs::read_on(conn, shelf);
+        let claims = TicketClaims::read(conn).map_err(Unread::Claims)?;
+        let prs = TicketPrs::read_checked_on(conn, shelf).map_err(Unread::PullRequests)?;
         let teammates = TeammateWait::by_story(rows);
         let finishes = Ticket::finishes(state_dir);
         let mut lines = Vec::new();
@@ -171,7 +194,7 @@ impl Flow<'_> {
                 Err(why) => lines.push(format!("{key}: {why}")),
             }
         }
-        lines
+        Ok(lines)
     }
 
     #[cfg(test)]
@@ -212,8 +235,7 @@ impl Flow<'_> {
         }
         .run_on(conn, shelf);
         lines.extend(run.owed_finish(conn));
-        lines.extend(self.pass_on(conn, shelf, live, &rows, false, listing));
-        lines.extend(self.pass_on(conn, shelf, live, &rows, true, listing));
+        lines.extend(self.passes(conn, shelf, live, &rows, listing));
         lines.extend(LocalWork::start_all_on(state_dir, conn, shelf, &rows, run));
         lines.extend(
             crate::stay::Stay {

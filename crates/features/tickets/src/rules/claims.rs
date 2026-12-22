@@ -64,12 +64,17 @@ impl OwnGuard {
     }
 }
 
-pub struct ClaimRow<'a> {
-    pub key: &'a str,
-    pub named: &'a str,
-    pub since: &'a str,
-    pub state: &'a str,
-    pub own: Option<&'a str>,
+pub enum ClaimRow<'a> {
+    Held {
+        key: &'a str,
+        named: String,
+        since: String,
+        state: &'static str,
+        own: Option<&'a str>,
+    },
+    Unreadable {
+        key: &'a str,
+    },
 }
 
 pub struct ClaimList;
@@ -93,15 +98,25 @@ impl ClaimList {
     }
 
     fn format_one(row: &ClaimRow<'_>) -> String {
-        let mut line = format!(
-            "{}  {}  since {}  {}",
-            row.key, row.named, row.since, row.state
-        );
-        if let Some(why) = row.own {
-            let _ = write!(line, "  yielded: {why}");
+        match row {
+            ClaimRow::Held {
+                key,
+                named,
+                since,
+                state,
+                own,
+            } => {
+                let mut line = format!("{key}  {named}  since {since}  {state}");
+                if let Some(why) = own {
+                    let _ = write!(line, "  yielded: {why}");
+                }
+                line.push('\n');
+                line
+            }
+            ClaimRow::Unreadable { key } => format!(
+                "{key}  its claim cannot be read  free it: ticket-workflow unclaim-ticket {key}\n"
+            ),
         }
-        line.push('\n');
-        line
     }
 }
 

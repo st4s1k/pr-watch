@@ -1,0 +1,21 @@
+use std::fmt::Display;
+
+use prw_types::failure::Failure;
+
+use crate::Error;
+
+#[derive(Debug)]
+pub(crate) enum Unread {
+    Claims(Failure),
+    PullRequests(Error),
+}
+
+impl Unread {
+    pub(crate) fn line(&self, so: &str) -> String {
+        let (what, why): (_, &dyn Display) = match self {
+            Self::Claims(why) => ("claims", why),
+            Self::PullRequests(why) => ("pull requests", why),
+        };
+        format!("the {what} cannot be read: {so} in this check ({why})")
+    }
+}

@@ -446,6 +446,102 @@ mod plan_by_itself {
         drop(conn);
         let _ = std::fs::remove_dir_all(path);
     }
+
+    fn one_free_ticket() -> Value {
+        let mut data = two_free_tickets();
+        data["rows"].as_array_mut().unwrap().truncate(1);
+        data
+    }
+
+    fn follow_with_no_session_to_start(
+        dir: &StateDir,
+        reg: &Registry,
+        conn: &mut Db,
+        data: &Value,
+    ) -> Vec<String> {
+        let parts = RunParts {
+            programs: claude_found(),
+            ..RunParts::new()
+        };
+        let run = parts.run(dir, None);
+        let now = clock::parse("2026-11-02T09:02:00Z").unwrap();
+        Auto { state_dir: dir }.follow(reg, conn, &run, data, now)
+    }
+
+    #[test]
+    fn a_fresh_ticket_whose_claim_cannot_be_read_is_not_planned_and_not_queued() {
+        let data = one_free_ticket();
+        let (path, dir, mut conn, reg) = setup("broken-claim", 2, false, &data);
+        let auto = Auto { state_dir: &dir };
+        let prs = TicketPrs::default();
+        assert_eq!(auto.queue(&conn, &prs, &data), ["PRJ-40"], "free before");
+        keep::Keep::on(&conn)
+            .note_put(prw_store::claimed::NOTE, "PRJ-40", "not json")
+            .unwrap();
+
+        assert_eq!(auto.queue(&conn, &prs, &data), Vec::<String>::new());
+        let lines = follow_with_no_session_to_start(&dir, &reg, &mut conn, &data);
+
+        assert_eq!(lines, Vec::<String>::new());
+        assert_eq!(Ticket::of(&conn, "PRJ-40").kept_state(), None);
+
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
+    fn nothing_starts_or_builds_in_a_check_that_cannot_read_the_claims_or_the_pull_requests() {
+        use prw_store::testhelp::TestDb;
+
+        let data = one_free_ticket();
+        let (path, dir, mut conn, reg) = setup("unread", 2, false, &data);
+        let mut config: Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.config()).unwrap()).unwrap();
+        config["tickets"]["auto_build"] = json!(true);
+        std::fs::write(dir.config(), config.to_string()).unwrap();
+        for event in ["plan", "written"] {
+            Call {
+                tbl: TABLE,
+                key: "PRJ-50",
+                event,
+                by: "session:PRJ-50-orders-plan",
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut conn, &reg, 1_000_000)
+            .unwrap();
+        }
+
+        TestDb::rename_table(&dir.db(), "serve", "serve_gone").unwrap();
+        let queued = Auto { state_dir: &dir }.queue(&conn, &TicketPrs::default(), &data);
+        let lines = follow_with_no_session_to_start(&dir, &reg, &mut conn, &data);
+        TestDb::rename_table(&dir.db(), "serve_gone", "serve").unwrap();
+
+        let unread =
+            "the claims cannot be read: none is started in this check (pr-watch.db: no such table: serve)";
+        assert_eq!(lines, [unread, unread], "one for Plan, one for Build");
+        assert_eq!(queued, Vec::<String>::new());
+        assert_eq!(Ticket::of(&conn, "PRJ-40").kept_state(), None);
+        assert_eq!(Ticket::of(&conn, "PRJ-50").kept_state(), Some("plan_ready"));
+
+        config["tickets"]["auto_build"] = json!(false);
+        std::fs::write(dir.config(), config.to_string()).unwrap();
+        TestDb::rename_table(&dir.db(), "pictures", "pictures_gone").unwrap();
+        let lines = follow_with_no_session_to_start(&dir, &reg, &mut conn, &data);
+        TestDb::rename_table(&dir.db(), "pictures_gone", "pictures").unwrap();
+
+        assert_eq!(
+            lines,
+            ["the pull requests cannot be read: none is started in this check (pr-watch.db: no such table: pictures)"]
+        );
+        assert_eq!(Ticket::of(&conn, "PRJ-40").kept_state(), None);
+
+        std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
 }
 #[test]
 fn a_test_run_never_has_the_real_home_as_its_home() {

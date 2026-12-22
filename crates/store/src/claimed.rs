@@ -260,6 +260,10 @@ impl Note {
         self.claim.map_or_else(|| Self::parse(&self.text), Ok)
     }
 
+    fn at(&self) -> Option<&str> {
+        self.claim.as_ref().map(|claim| claim.at.as_str())
+    }
+
     pub fn own(&self) -> bool {
         self.claim.as_ref().is_some_and(|one| one.own().is_some())
     }
@@ -457,18 +461,13 @@ impl Claims<'_> {
         Self::kept_in(self.0, key)
     }
 
-    pub fn all(&self) -> Result<Vec<(TicketKey, Claim)>, Failure> {
-        let mut found: Vec<(TicketKey, Claim)> = Keep::on(self.0)
+    pub fn all(&self) -> Result<Vec<(TicketKey, Note)>, Failure> {
+        let mut found: Vec<(TicketKey, Note)> = Keep::on(self.0)
             .notes(NOTE)?
             .into_iter()
-            .filter_map(|(key, text)| {
-                Some((
-                    key.parse().ok()?,
-                    Claim::read(&serde_json::from_str(&text).ok()?),
-                ))
-            })
+            .filter_map(|(key, text)| Some((key.parse().ok()?, Note::of(text))))
             .collect();
-        found.sort_by(|one, other| one.1.at.cmp(&other.1.at));
+        found.sort_by(|(_, one), (_, other)| one.at().cmp(&other.at()));
         Ok(found)
     }
 
@@ -476,15 +475,15 @@ impl Claims<'_> {
         Self::place_in(self.0, key)?.0
     }
 
-    pub fn stories(&self) -> HashMap<String, TicketKey> {
-        let Ok(Some((_, stories))) = Self::kept_read(self.0) else {
-            return HashMap::new();
+    pub fn stories(&self) -> Result<HashMap<String, TicketKey>, Failure> {
+        let Some((_, stories)) = Self::kept_read(self.0)? else {
+            return Ok(HashMap::new());
         };
-        stories
+        Ok(stories
             .0
             .iter()
             .filter_map(|(key, (story, _))| Some((key.clone(), story.as_deref()?.parse().ok()?)))
-            .collect()
+            .collect())
     }
 
     pub fn story_label(&self, key: &TicketKey) -> Option<String> {

@@ -230,7 +230,7 @@ fn a_claim_names_who_holds_it() {
 }
 
 #[test]
-fn every_claim_is_listed_oldest_first() {
+fn every_claim_is_listed_oldest_first_after_the_ones_that_cannot_be_read() {
     let conn = conn();
     let keep = keep::Keep::on(&conn);
     keep.note_put(
@@ -245,13 +245,26 @@ fn every_claim_is_listed_oldest_first() {
         r#"{"by": "b", "at": "2026-11-16T11:42:00Z"}"#,
     )
     .expect("a claim");
-    let keys: Vec<TicketKey> = Claims(&conn)
-        .all()
-        .expect("claims")
-        .into_iter()
-        .map(|one| one.0)
+    keep.note_put(NOTE, "ABC-3", "not json")
+        .expect("a damaged claim");
+    let notes = Claims(&conn).all().expect("claims");
+    let listed: Vec<(&str, Option<&str>)> = notes
+        .iter()
+        .map(|(key, note)| {
+            (
+                key.as_str(),
+                note.claim.as_ref().map(|claim| claim.at.as_str()),
+            )
+        })
         .collect();
-    assert_eq!(keys, [tk("ABC-2"), tk("ABC-1")]);
+    assert_eq!(
+        listed,
+        [
+            ("ABC-3", None),
+            ("ABC-2", Some("2026-11-16T11:42:00Z")),
+            ("ABC-1", Some("2026-11-19T14:02:00Z")),
+        ]
+    );
 }
 
 fn deep_doc() -> Value {
@@ -331,7 +344,7 @@ fn the_stories_of_a_whole_read_come_in_one_look_and_match_each_single_look() {
     keep::Keep::on(&conn)
         .serve_put(READ, read)
         .expect("the read");
-    let stories = Claims(&conn).stories();
+    let stories = Claims(&conn).stories().expect("the stories");
     assert_eq!(stories.len(), 2);
     for key in ["ORD-5", "ORD-6", "ORD-7"] {
         assert_eq!(
@@ -489,7 +502,7 @@ fn a_read_kept_by_this_process_is_not_parsed_again() {
     reset_read_parses();
 
     let served = Claims(&conn).read().expect("the kept read");
-    let stories = Claims(&conn).stories();
+    let stories = Claims(&conn).stories().expect("the stories");
 
     assert_eq!(*served, read);
     assert_eq!(stories.get("ORD-2"), Some(&tk("ORD-1")));

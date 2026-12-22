@@ -631,10 +631,42 @@ mod reads {
                     ..
                 } = self;
                 with_flow(state_dir, reg, 1_000_010, |flow| {
-                    let mut lines = flow.pass_on(conn, &shelf, &[], &refs, false, listing);
-                    lines.extend(flow.pass_on(conn, &shelf, &[], &refs, true, listing));
-                    lines
+                    flow.passes(conn, &shelf, &[], &refs, listing)
                 })
+            }
+
+            fn data(key: &str) -> Value {
+                json!({"rows": [{
+                    "key": key, "title": "t", "mine": true, "components": [],
+                    "status": "In Progress", "subtask": true, "parent": {"key": "PRJ-20"}
+                }]})
+            }
+
+            fn check(&mut self, key: &str) -> Vec<String> {
+                let Self {
+                    state_dir,
+                    conn,
+                    reg,
+                    ..
+                } = self;
+                with_flow(state_dir, reg, 1_000_010, |flow| {
+                    flow.follow_on(
+                        conn,
+                        &Self::data(key),
+                        &prw_pr::pictureshelf::PictureShelf::new(),
+                        &[],
+                        &listed(&[], &[]),
+                    )
+                })
+            }
+
+            fn check_without(&mut self, table: &str, key: &str) -> Vec<String> {
+                use prw_store::testhelp::TestDb;
+                let (db, gone) = (self.state_dir.db(), format!("{table}_gone"));
+                TestDb::rename_table(&db, table, &gone).unwrap();
+                let lines = self.check(key);
+                TestDb::rename_table(&db, &gone, table).unwrap();
+                lines
             }
 
             fn step(&self, key: &str) -> Option<String> {
@@ -721,6 +753,93 @@ mod reads {
             assert_eq!(watched.step("PRJ-23").as_deref(), Some("not_yours"));
             let stays = "PRJ-23: stays where it is: PRJ-23: its branches on origin cannot be read: billing: GitHub said no";
             assert_eq!(lines, [stays, stays]);
+        }
+
+        const CLAIMED_ROW: &str = "PRJ-24";
+        const GOOD: &str = r#"{"by": "a terminal", "at": "2026-11-19T14:02:00Z"}"#;
+
+        fn not_yours(name: &str, claim: Option<(&str, &str)>) -> Watched {
+            let mut watched = Watched::new(name);
+            go(
+                &mut watched.conn,
+                &watched.reg,
+                CLAIMED_ROW,
+                &["plan", "claimed"],
+            );
+            crate::read::Read::keep(
+                &mut watched.conn,
+                std::sync::Arc::new(Watched::data(CLAIMED_ROW)),
+            );
+            if let Some((key, note)) = claim {
+                prw_store::keep::Keep::on(&watched.conn)
+                    .note_put(prw_store::claimed::NOTE, key, note)
+                    .unwrap();
+            }
+            watched
+        }
+
+        #[test]
+        fn a_ticket_whose_own_or_storys_claim_cannot_be_read_stays_not_yours() {
+            for (name, claimed) in [("own", CLAIMED_ROW), ("story", "PRJ-20")] {
+                let mut watched = not_yours(name, Some((claimed, "not json")));
+
+                let lines = watched.check(CLAIMED_ROW);
+
+                assert_eq!(
+                    watched.step(CLAIMED_ROW).as_deref(),
+                    Some("not_yours"),
+                    "{claimed}: {lines:?}"
+                );
+                assert_eq!(lines, Vec::<String>::new(), "{claimed}");
+            }
+        }
+
+        #[test]
+        fn no_ticket_moves_in_a_check_that_cannot_read_the_claims() {
+            let mut watched = not_yours("claims-unread", Some((CLAIMED_ROW, GOOD)));
+
+            let lines = watched.check_without("serve", CLAIMED_ROW);
+
+            assert_eq!(
+                watched.step(CLAIMED_ROW).as_deref(),
+                Some("not_yours"),
+                "{lines:?}"
+            );
+            assert_eq!(
+                lines,
+                ["the claims cannot be read: no ticket moves in this check (pr-watch.db: no such table: serve)"]
+            );
+        }
+
+        #[test]
+        fn no_ticket_moves_in_a_check_that_cannot_read_the_pull_requests() {
+            let mut watched = not_yours("prs-unread", None);
+            let teammates = prw_pr::picture::Picture {
+                mine: false,
+                author: "teammate".into(),
+                ticket: CLAIMED_ROW.parse().ok(),
+                ..prw_pr::picture::Picture::default()
+            };
+            prw_store::keep::Keep::on(&watched.conn)
+                .put_picture(
+                    prw_pr::engine::PR,
+                    "acme/orders#24",
+                    1_000_000,
+                    &serde_json::to_string(&teammates).unwrap(),
+                )
+                .unwrap();
+
+            let lines = watched.check_without("pictures", CLAIMED_ROW);
+
+            assert_eq!(
+                watched.step(CLAIMED_ROW).as_deref(),
+                Some("not_yours"),
+                "{lines:?}"
+            );
+            assert_eq!(
+                lines,
+                ["the pull requests cannot be read: no ticket moves in this check (pr-watch.db: no such table: pictures)"]
+            );
         }
     }
 }

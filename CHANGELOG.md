@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket whose claim PR Watch cannot read stays in Not yours
+
+- **Fixed** A ticket whose claim PR Watch cannot read now stays in Not yours, and `ticket-workflow claims` lists it with the command that frees it. When a check cannot read the claims or the pull requests, it moves no ticket and starts none. Before, the check moved such a ticket to Plan, where nobody worked on it.
+
 ### A PR that merges after another one stays free once that one merged
 
 - **Fixed** A PR that waits for another one to merge first stays free once that one merged. Before, it was held again after the days in "Keep logs for", 7 by default: "waits for ... to merge", for a PR that had merged long ago. A first PR closed unmerged also keeps saying so, with **Clear**.

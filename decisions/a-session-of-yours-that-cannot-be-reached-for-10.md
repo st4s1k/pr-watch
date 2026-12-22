@@ -13,6 +13,6 @@ When your Claude session holds a PR's branch, PR Watch tells it the open work th
 
 Why: before, a headless Claude run started at every check while the session could not be reached, and nothing moved. A PR held by an unreachable session stalled for good.
 
-How: the wait counts awake minutes from the first failed try. The session is silent only when a later try also failed and no answer (read note) came since. A failure older than twice the retry wait starts a new wait.
+How: the wait counts awake minutes from the first failed try. The session is silent only when a later try also failed and no answer (read note) came since. A failure older than twice the retry wait, or twice the time between checks when that is longer, starts a new wait.
 
 Downside: a session cut off for a while has its PR worked on by PR Watch's own session meanwhile. For example, the session runs on a Mac that sleeps while PR Watch's Mac stays awake.

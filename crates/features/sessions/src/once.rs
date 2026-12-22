@@ -1,4 +1,5 @@
 use prw_core::cli::provider::Provider;
+use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_pr::autofix;
 use prw_pr::engine::Ctx;
@@ -16,7 +17,6 @@ use crate::MessengerError;
 pub const TOLD: &str = "holdtold";
 pub const UNREACHED: &str = "holdunreached";
 pub const RETRY: i64 = 10 * 60;
-pub const STALE: i64 = 2 * RETRY;
 
 pub struct Once<'a> {
     pub state_dir: &'a StateDir,
@@ -75,11 +75,19 @@ impl Once<'_> {
         sent
     }
 
+    fn stale_after(&self, now: i64) -> i64 {
+        let between_checks = Settings::of(self.state_dir).check_every(now);
+        i64::try_from(between_checks)
+            .unwrap_or(i64::MAX)
+            .max(RETRY)
+            .saturating_mul(2)
+    }
+
     fn failed(&self, ctx: &Ctx) -> Unreached {
         Unreached {
             session: self.one.session.clone(),
             first: Self::unreached(ctx.conn, self.key, self.one)
-                .filter(|kept| uncounted::awake(kept.last, ctx.now) < STALE)
+                .filter(|kept| uncounted::awake(kept.last, ctx.now) < self.stale_after(ctx.now))
                 .map_or(ctx.now, |kept| kept.first),
             last: ctx.now,
         }

@@ -328,3 +328,39 @@ fn a_notification_is_sent_only_with_the_switch_on_and_inside_the_hours() {
     assert!(!settings(false).tells_at(noon));
     assert!(!settings(false).tells_at(night));
 }
+
+#[test]
+fn the_time_between_checks_follows_the_hours_with_its_defaults_and_least_values() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let noon = prw_types::clock::parse("2026-11-04T12:00:00Z").unwrap();
+    let night = prw_types::clock::parse("2026-11-04T22:00:00Z").unwrap();
+    let on = json!({"on": true, "from": "09:00", "to": "17:00"});
+    let off = json!({"on": false, "from": "09:00", "to": "17:00"});
+    for (config, inside, outside) in [
+        (json!({"working_hours": on}), 60, 3600),
+        (
+            json!({"working_hours": on, "check_interval": 5, "after_hours_interval": 5}),
+            30,
+            60,
+        ),
+        (
+            json!({"working_hours": on, "check_interval": 0, "after_hours_interval": 0}),
+            0,
+            0,
+        ),
+        (
+            json!({"working_hours": on, "check_interval": 1800, "after_hours_interval": 7200}),
+            1800,
+            7200,
+        ),
+        (
+            json!({"working_hours": off, "check_interval": 1800, "after_hours_interval": 7200}),
+            1800,
+            1800,
+        ),
+    ] {
+        let settings = Settings::from(config.clone());
+        assert_eq!(settings.check_every(noon), inside, "at noon: {config}");
+        assert_eq!(settings.check_every(night), outside, "at night: {config}");
+    }
+}

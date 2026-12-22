@@ -3,10 +3,6 @@ use prw_core::config::Settings;
 use prw_types::settings;
 use prw_types::statedir::StateDir;
 
-const INTERVAL: u64 = 60;
-const AFTER_HOURS: u64 = 3600;
-const LEAST_INTERVAL: u64 = 30;
-const LEAST_AFTER_HOURS: u64 = 60;
 pub const PAUSED_EVERY: f64 = 30.0;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -25,14 +21,9 @@ pub enum Mode {
 impl Timing {
     pub fn read(state_dir: &StateDir) -> Timing {
         let settings = Settings::of(state_dir);
-        let number = |key: &str, default: u64| settings.setting(key).as_u64().unwrap_or(default);
-        let least = |secs: u64, least: u64| if secs == 0 { 0 } else { secs.max(least) };
         Timing {
-            interval: least(number("check_interval", INTERVAL), LEAST_INTERVAL),
-            after_hours: least(
-                number("after_hours_interval", AFTER_HOURS),
-                LEAST_AFTER_HOURS,
-            ),
+            interval: settings.check_interval(),
+            after_hours: settings.after_hours_interval(),
             hours: settings.working_hours(),
         }
     }

@@ -25,6 +25,10 @@ const KEEP_LOGS_DAYS: u32 = 7;
 const MERGED_KEEP: i64 = 86_400;
 const STAY_OPEN: i64 = 30;
 const SESSION_LIMIT: i64 = 30;
+const CHECK_INTERVAL: u64 = 60;
+const LEAST_CHECK_INTERVAL: u64 = 30;
+const AFTER_HOURS_INTERVAL: u64 = 3600;
+const LEAST_AFTER_HOURS_INTERVAL: u64 = 60;
 
 #[derive(Clone)]
 pub struct Settings(Arc<serde_json::Value>);
@@ -499,6 +503,33 @@ impl Settings {
 
     pub fn working_at(&self, now: i64) -> bool {
         within(self.working_hours(), prw_types::clock::local_minutes(now))
+    }
+
+    pub fn check_interval(&self) -> u64 {
+        self.interval("check_interval", CHECK_INTERVAL, LEAST_CHECK_INTERVAL)
+    }
+
+    pub fn after_hours_interval(&self) -> u64 {
+        self.interval(
+            "after_hours_interval",
+            AFTER_HOURS_INTERVAL,
+            LEAST_AFTER_HOURS_INTERVAL,
+        )
+    }
+
+    fn interval(&self, key: &str, default: u64, least: u64) -> u64 {
+        match self.0[key].as_u64().unwrap_or(default) {
+            0 => 0,
+            secs => secs.max(least),
+        }
+    }
+
+    pub fn check_every(&self, now: i64) -> u64 {
+        if self.working_at(now) {
+            self.check_interval()
+        } else {
+            self.after_hours_interval()
+        }
     }
 
     pub fn notifications_on(&self) -> bool {

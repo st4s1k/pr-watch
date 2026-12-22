@@ -115,6 +115,7 @@ fn a_fixing_pr_whose_tickets_claim_cannot_be_read_waits_on_someone() {
 
 mod unreached {
     use prw_core::cli::provider::Provider;
+    use prw_core::config::Settings;
     use prw_core::process::Failed;
     use prw_pr::autofix;
     use prw_pr::picture::Thread;
@@ -393,6 +394,13 @@ mod unreached {
         assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW + 120));
     }
 
+    fn unreachable_with_checks_every(name: &str, secs: i64) -> World {
+        let mut world = World::holding(name, Pr::Fixing, crate::world::picture());
+        world.found("f-1");
+        Settings::put(&world.state_dir, &["check_interval"], secs.into()).unwrap();
+        world
+    }
+
     fn silent(world: &mut World, holder: &Listed, now: i64) -> bool {
         let marks = open(world).marks();
         Held {
@@ -419,6 +427,47 @@ mod unreached {
             ..yours()
         };
         assert!(!silent(&mut world, &other, NOW + WAIT));
+    }
+
+    #[test]
+    fn with_checks_every_30_minutes_two_failed_tries_in_a_row_are_silent() {
+        let mut world = unreachable_with_checks_every("unreached-half-hour", 1800);
+        let mocks = failing(2);
+        let next = NOW + 1800;
+
+        check(&mut world, &mocks.claude, NOW);
+        assert!(!silent(&mut world, &yours(), NOW));
+        check(&mut world, &mocks.claude, next);
+
+        assert_eq!(unreached(&world, &yours()), Some((NOW, next)));
+        assert!(silent(&mut world, &yours(), next));
+    }
+
+    #[test]
+    fn with_checks_every_hour_two_failed_tries_in_a_row_are_silent() {
+        let mut world = unreachable_with_checks_every("unreached-hour", 3600);
+        let mocks = failing(2);
+        let next = NOW + 3600;
+
+        check(&mut world, &mocks.claude, NOW);
+        assert!(!silent(&mut world, &yours(), NOW));
+        check(&mut world, &mocks.claude, next);
+
+        assert_eq!(unreached(&world, &yours()), Some((NOW, next)));
+        assert!(silent(&mut world, &yours(), next));
+    }
+
+    #[test]
+    fn with_checks_every_30_minutes_a_failure_older_than_two_checks_starts_a_new_wait() {
+        let mut world = unreachable_with_checks_every("unreached-half-hour-stale", 1800);
+        let mocks = failing(2);
+        let stale = NOW + 2 * 1800 + 60;
+
+        check(&mut world, &mocks.claude, NOW);
+        check(&mut world, &mocks.claude, stale);
+
+        assert_eq!(unreached(&world, &yours()), Some((stale, stale)));
+        assert!(!silent(&mut world, &yours(), stale));
     }
 
     #[test]

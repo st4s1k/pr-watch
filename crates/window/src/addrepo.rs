@@ -3,11 +3,12 @@ use crate::prw::Prw;
 use crate::reading;
 use crate::settings::Settings;
 use eframe::egui::{
-    self, Align, Id, IdSalt, Label, Layout, Modal, Pos2, Rect, RichText, Sense, TextEdit, Ui,
-    UiBuilder, Vec2, WidgetInfo,
+    self, Align, Id, IdSalt, Label, Layout, Pos2, Rect, RichText, Sense, TextEdit, Ui, UiBuilder,
+    Vec2, WidgetInfo,
 };
 pub use prw_answers::settings::SeenRepo;
 use prw_ui::controls::{self, Kind};
+use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{self, Foot, Press};
 use prw_ui::icons::Icon;
 use prw_ui::splitrow::SplitRow;
@@ -143,7 +144,7 @@ impl AddRepo {
             *slot = None;
             return Some(Picked::Watched(words));
         }
-        let modal = Modal::new(Id::unique("prw-add-repo")).show(ctx, |ui| dialog.body(ui));
+        let modal = Dialog::modal(ctx, Id::unique("prw-add-repo")).show(ctx, |ui| dialog.body(ui));
         let close = modal.should_close() && dialog.adding.is_none();
         match modal.inner {
             Pressed::Pick(one) => match dialog.mode {
@@ -203,8 +204,7 @@ impl AddRepo {
 
     fn body(&mut self, ui: &mut Ui) -> Pressed {
         let t = theme::tokens(ui.ctx());
-        let max_w = (ui.ctx().content_rect().width() - theme::MODAL_EDGE * 2.0)
-            .max(theme::MIN_DIALOG_WIDTH);
+        let max_w = Dialog::room(ui.ctx()).x.max(theme::MIN_DIALOG_WIDTH);
         ui.set_width(theme::DIALOG_WIDTH.min(max_w));
         ui.label(RichText::new(self.mode.title()).font(theme::semibold(theme::HEADING)));
         ui.add_space(theme::ROW_GAP);

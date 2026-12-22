@@ -1,12 +1,11 @@
 use crate::controls;
+use crate::dialog::Dialog;
 use crate::spin::Spin;
 use crate::surface::{FieldKind, Held, Look, Node, Place};
 use crate::theme;
 use crate::widgets;
 use egui::accesskit::Role;
-use egui::{
-    Align, Frame, Layout, Modal, RichText, Separator, Slider, Stroke, TextEdit, Ui, WidgetInfo,
-};
+use egui::{Align, Frame, Layout, RichText, Separator, Slider, Stroke, TextEdit, Ui, WidgetInfo};
 
 const CHAT_ABOUT: &str = "Chat about this";
 
@@ -394,7 +393,8 @@ impl SurfaceView<'_> {
             None => {}
         }
         if ui.data(|d| d.get_temp::<bool>(key)).unwrap_or_default() {
-            let shown = Modal::new(key).show(ui.ctx(), |ui| self.node(ui, content, go));
+            let shown =
+                Dialog::modal(ui.ctx(), key).show(ui.ctx(), |ui| self.node(ui, content, go));
             if shown.should_close() {
                 ui.data_mut(|d| d.remove::<bool>(key));
             }

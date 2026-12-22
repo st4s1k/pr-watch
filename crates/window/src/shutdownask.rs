@@ -1,5 +1,6 @@
 use crate::panelstate::{PanelAsk, PanelGo, PanelState};
-use eframe::egui::{Context, Id, Modal, RichText};
+use eframe::egui::{Context, Id, RichText};
+use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{self, Foot, Press, Pressed};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, semibold};
@@ -13,7 +14,7 @@ impl ShutdownAsk {
             .filter(|ask| *ask == PanelAsk::Shutdown || !state.open)?;
         let answer = state.answer.as_ref()?;
         let (title, sub) = ask.words(answer);
-        let modal = Modal::new(Id::unique("prw-shutdown-ask")).show(ctx, |ui| {
+        let modal = Dialog::modal(ctx, Id::unique("prw-shutdown-ask")).show(ctx, |ui| {
             let t = theme::tokens(ui.ctx());
             ui.set_max_width(theme::ASK_WIDTH);
             ui.label(RichText::new(title).font(semibold(theme::HEADING)));

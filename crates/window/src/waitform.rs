@@ -1,7 +1,8 @@
 use crate::minepress::MinePress;
 use crate::myprs::Card;
 use crate::prw::CardAction;
-use eframe::egui::{Context, Id, Modal, RichText, TextEdit, Ui};
+use eframe::egui::{Context, Id, RichText, TextEdit, Ui};
+use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 
@@ -50,7 +51,7 @@ impl WaitForm {
 
     pub fn show(ctx: &Context, slot: &mut Option<WaitForm>) -> Option<CardAction> {
         let form = slot.as_mut()?;
-        let modal = Modal::new(Id::unique("prw-wait-form")).show(ctx, |ui| form.body(ui));
+        let modal = Dialog::modal(ctx, Id::unique("prw-wait-form")).show(ctx, |ui| form.body(ui));
         form.fresh = false;
         let answer = match modal.inner {
             Answer::Waiting if modal.should_close() => Answer::Cancel,

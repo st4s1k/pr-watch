@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Every dialog has the same edge and no shadow, and a red button no longer wears an X
+
+- **Fixed** Every dialog now keeps 18 px between its edge and its words, and has no shadow. Before, the edge was about 5 px in most dialogs and 15 px in the big ones.
+- **Fixed** The red button of a question no longer shows an X. Everywhere else in PR Watch an X means close.
+
 ### A new ticket's draft shows its whole title and names each linked ticket once
 
 - **Fixed** A new ticket's draft shows its whole title, names each linked ticket once, and its note says a link comes off with ×. Before, a long title was cut at one line, and the note said the title was the only thing you could change there.

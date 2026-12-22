@@ -2,8 +2,9 @@ use crate::fileopens::FileOpens;
 use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::updateline::UpdateDialog;
-use eframe::egui::{Align, Context, Id, Layout, Modal, RichText, Ui};
+use eframe::egui::{Align, Context, Id, Layout, RichText, Ui};
 pub use prw_answers::whatsnew::WhatsNew;
+use prw_ui::dialog::Dialog;
 use prw_ui::theme::{self, semibold};
 use prw_ui::widgets;
 use std::path::PathBuf;
@@ -51,7 +52,8 @@ impl WhatsNewDialog {
             return;
         };
         state.poll();
-        let modal = Modal::new(Id::unique("prw-whats-new")).show(ctx, |ui| Self::body(ui, state));
+        let modal =
+            Dialog::modal(ctx, Id::unique("prw-whats-new")).show(ctx, |ui| Self::body(ui, state));
         let dismissed = modal.should_close();
         let closed = match modal.inner {
             NewsGo::Open(path) => {

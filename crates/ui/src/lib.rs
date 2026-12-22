@@ -8,6 +8,7 @@ pub mod daychart;
 pub mod dayplot;
 pub mod dayscale;
 pub mod density;
+pub mod dialog;
 pub mod dialogfoot;
 pub mod draftrow;
 pub mod fivehourchart;

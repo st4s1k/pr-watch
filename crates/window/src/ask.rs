@@ -1,8 +1,7 @@
 use crate::prw::CardAction;
 use eframe::egui::Context;
-use prw_ui::icons::Icon;
+use prw_ui::dialogfoot::Press;
 use prw_ui::question::{self, Answer, Question};
-use prw_ui::theme;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ask {
@@ -39,8 +38,11 @@ impl Ask {
         let question = Question {
             title: &asked.title,
             lines: std::slice::from_ref(&asked.sub),
-            words: &asked.words,
-            icon: (!asked.calm).then(|| Icon::Cross.image(theme::ICON)),
+            yes: if asked.calm {
+                Press::main(&asked.words)
+            } else {
+                Press::danger(&asked.words)
+            },
         };
         let answer = question::show(ctx, question, asked.fresh);
         asked.fresh = false;

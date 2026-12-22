@@ -2,6 +2,7 @@ use crate::controls::Kind;
 use crate::run::Cmd;
 use crate::Board;
 use eframe::egui::{self, Ui};
+use prw_ui::dialogfoot::Press;
 use prw_ui::icons::Icon;
 use prw_ui::question::{self, Answer, Question};
 use prw_ui::theme::{self, ICON_BOX};
@@ -72,8 +73,7 @@ pub fn show_ctx(ctx: &egui::Context, b: &mut Board) {
     let question = Question {
         title: &asked.title,
         lines: &asked.lines,
-        words: &asked.words,
-        icon: Some(icon),
+        yes: Press::danger(&asked.words).icon(icon),
     };
     let answer = question::show(ctx, question, asked.fresh);
     if answer == Answer::Yes {

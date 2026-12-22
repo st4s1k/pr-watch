@@ -1,4 +1,5 @@
-use eframe::egui::{Context, Id, Modal, RichText};
+use eframe::egui::{Context, Id, RichText};
+use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 use std::path::Path;
@@ -34,7 +35,7 @@ impl Refusal {
     }
 
     pub fn show(&self, ctx: &Context) -> bool {
-        let modal = Modal::new(Id::unique("prw-refusal")).show(ctx, |ui| {
+        let modal = Dialog::modal(ctx, Id::unique("prw-refusal")).show(ctx, |ui| {
             let t = theme::tokens(ui.ctx());
             ui.set_max_width(theme::ASK_WIDTH);
             ui.label(RichText::new(&self.title).font(semibold(theme::HEADING)));

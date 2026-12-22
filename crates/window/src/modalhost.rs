@@ -1,6 +1,7 @@
 use crate::look::Look;
 use crate::pane::Pane;
-use eframe::egui::{pos2, Context, Id, Key, Modal, Modifiers, Rect, UiBuilder, Vec2};
+use eframe::egui::{pos2, Context, Id, Key, Modifiers, Rect, UiBuilder, Vec2};
+use prw_ui::dialog::Dialog;
 use prw_ui::{controls, theme};
 
 pub struct ModalHost;
@@ -10,10 +11,8 @@ impl ModalHost {
         let Some(want) = pane.modal_size() else {
             return false;
         };
-        let edge = theme::MODAL_EDGE + theme::MODAL_EDGE;
-        let max_size = (ctx.content_rect().size() - Vec2::splat(edge)).max(Vec2::ZERO);
-        let size = want.min(max_size);
-        let modal = Modal::new(Id::unique(("prw-modal", pane))).show(ctx, |ui| {
+        let size = want.min(Dialog::room(ctx).max(Vec2::ZERO));
+        let modal = Dialog::modal(ctx, Id::unique(("prw-modal", pane))).show(ctx, |ui| {
             ui.set_width(size.x);
             ui.set_height(size.y);
             let head = ui.max_rect();

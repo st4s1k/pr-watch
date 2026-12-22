@@ -1677,10 +1677,14 @@ fn reviews_empty_limit_fields_show_no_limit_hint() {
     );
 }
 
+fn window_of_a_700_modal() -> f32 {
+    use prw_ui::theme::{DIALOG_PAD, MODAL_EDGE, SETTINGS_NARROW};
+    SETTINGS_NARROW + 2.0 * (MODAL_EDGE + f32::from(DIALOG_PAD))
+}
+
 #[test]
 fn narrow_gear_opens_section_list_not_page() {
-    let just_under_700_window =
-        prw_ui::theme::SETTINGS_NARROW - 1.0 + prw_ui::theme::MODAL_EDGE * 2.0;
+    let just_under_700_window = window_of_a_700_modal() - 1.0;
     for width in [520.0_f32, 680.0, just_under_700_window] {
         let mut h = harness_wide(
             &format!("narrow-list-{width}.json"),
@@ -1798,7 +1802,7 @@ fn narrow_open_setting_opens_section_directly_with_its_open_fold_and_back() {
 
 #[test]
 fn wide_and_700_exact_keep_sidebar_and_page() {
-    let exact_700_window = prw_ui::theme::SETTINGS_NARROW + prw_ui::theme::MODAL_EDGE * 2.0;
+    let exact_700_window = window_of_a_700_modal();
     for width in [exact_700_window, 1200.0] {
         let mut h = harness_wide(&format!("wide-{width}.json"), Fake::new(world()), width);
         h.get_by_label("Settings").click();

@@ -1,6 +1,7 @@
 use crate::uninstall::{Question, Removed, UninstallState};
-use eframe::egui::{Context, Id, Modal, RichText, Ui};
+use eframe::egui::{Context, Id, RichText, Ui};
 use prw_ui::controls;
+use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{self, Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 
@@ -25,7 +26,7 @@ impl UninstallDialog {
         if state.question == Question::Closed {
             return None;
         }
-        let modal = Modal::new(Id::unique("prw-uninstall")).show(ctx, |ui| {
+        let modal = Dialog::modal(ctx, Id::unique("prw-uninstall")).show(ctx, |ui| {
             ui.set_max_width(theme::DIALOG_WIDTH);
             match &mut state.question {
                 Question::Asking { keep } => Self::asking(ui, keep),

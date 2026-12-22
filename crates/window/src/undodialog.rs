@@ -1,5 +1,6 @@
 use crate::undo::UndoState;
-use eframe::egui::{Context, Id, Modal, RichText, Ui};
+use eframe::egui::{Context, Id, RichText, Ui};
+use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{self, Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 use std::fmt::Write as _;
@@ -18,8 +19,8 @@ impl UndoDialog {
         if !state.open {
             return None;
         }
-        let modal =
-            Modal::new(Id::unique("prw-undo-last-save")).show(ctx, |ui| Self::body(ui, state));
+        let modal = Dialog::modal(ctx, Id::unique("prw-undo-last-save"))
+            .show(ctx, |ui| Self::body(ui, state));
         let answer = match modal.inner {
             Answer::Waiting if modal.should_close() => Answer::Close,
             answer => answer,

@@ -1,9 +1,8 @@
 use crate::dialogfoot::{Foot, Press};
-use crate::icons::Icon;
 use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
 use crate::question::{self, Question};
 use crate::theme;
-use egui::{Frame, Ui};
+use egui::Ui;
 
 pub(crate) fn all() -> Vec<Box<dyn Part>> {
     vec![Box::new(QuestionPart), Box::new(DialogFootPart)]
@@ -56,13 +55,11 @@ impl Part for QuestionPart {
         let title = fixture.text("title").to_string();
         let lines = [fixture.text("line").to_string()];
         let words = fixture.text("words").to_string();
-        Frame::popup(ui.style()).show(ui, |ui| {
-            let icon = Icon::Cross.image(theme::ICON);
+        theme::dialog_frame(ui.style()).show(ui, |ui| {
             let question = Question {
                 title: &title,
                 lines: &lines,
-                words: &words,
-                icon: Some(icon),
+                yes: Press::danger(&words),
             };
             let _ = question::body(ui, question, false);
         });

@@ -49,6 +49,7 @@ mod devchatbutton;
 #[cfg(feature = "dev")]
 mod devpanes;
 mod dialogfoot;
+mod dialogframe;
 #[cfg(target_os = "macos")]
 mod dock;
 #[cfg(feature = "plus")]

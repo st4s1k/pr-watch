@@ -1,12 +1,12 @@
+use crate::dialog::Dialog;
 use crate::dialogfoot::{Foot, Press, Pressed};
 use crate::theme::{self, semibold};
-use egui::{self, Context, Id, Image, Modal, RichText, Stroke, Ui};
+use egui::{self, Context, Id, RichText, Stroke, Ui};
 
 pub struct Question<'a> {
     pub title: &'a str,
     pub lines: &'a [String],
-    pub words: &'a str,
-    pub icon: Option<Image<'a>>,
+    pub yes: Press<'a>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -25,13 +25,9 @@ pub fn body(ui: &mut Ui, question: Question<'_>, first: bool) -> Answer {
         ui.label(RichText::new(line).color(t.muted));
     }
     ui.add_space(theme::SECTION_GAP);
-    let press = match question.icon {
-        Some(icon) => Press::danger(question.words).icon(icon),
-        None => Press::main(question.words),
-    };
     let foot = Foot {
         cancel: Some(Press::boxed("Cancel")),
-        presses: &[press],
+        presses: &[question.yes],
         first,
     };
     match foot.show_holding_cancel(ui) {
@@ -42,7 +38,8 @@ pub fn body(ui: &mut Ui, question: Question<'_>, first: bool) -> Answer {
 }
 
 pub fn show(ctx: &Context, question: Question<'_>, first: bool) -> Answer {
-    let modal = Modal::new(Id::unique("prw-ui-question")).show(ctx, |ui| body(ui, question, first));
+    let modal =
+        Dialog::modal(ctx, Id::unique("prw-ui-question")).show(ctx, |ui| body(ui, question, first));
     match modal.inner {
         Answer::Waiting if modal.should_close() => Answer::No,
         answer => answer,

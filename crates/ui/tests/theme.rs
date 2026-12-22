@@ -66,3 +66,20 @@ fn a_terminal_ground_is_a_wash_of_its_colour_and_the_panels_own_is_none() {
         Some(egui::Color32::from_rgb(4, 5, 6))
     );
 }
+
+#[test]
+fn a_dialog_has_an_18_px_edge_and_no_shadow_and_a_menu_keeps_its_own() {
+    let ctx = egui::Context::default();
+    prw_ui::theme::install(&ctx, &SPRING_NIGHT);
+    let style = ctx.global_style();
+    let menu = egui::Frame::popup(&style);
+    let dialog = prw_ui::theme::dialog_frame(&style);
+    assert_eq!(dialog.inner_margin, egui::Margin::same(18));
+    assert_eq!(dialog.shadow, egui::Shadow::NONE);
+    assert_eq!(
+        (dialog.fill, dialog.stroke, dialog.corner_radius),
+        (menu.fill, menu.stroke, menu.corner_radius)
+    );
+    assert_eq!(menu.inner_margin, egui::Margin::same(4));
+    assert_ne!(menu.shadow, egui::Shadow::NONE);
+}

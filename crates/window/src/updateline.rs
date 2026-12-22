@@ -3,11 +3,12 @@ use crate::fileopens::FileOpens;
 use crate::prw::Prw;
 use crate::reading::Reading;
 use eframe::egui::{
-    self, text::LayoutJob, Context, Frame, Id, Margin, Modal, RichText, Role, ScrollArea, Sense,
-    Ui, WidgetInfo,
+    self, text::LayoutJob, Context, Frame, Id, Margin, RichText, Role, ScrollArea, Sense, Ui,
+    WidgetInfo,
 };
 pub use prw_answers::updateline::{InstallDone, Show, UpdateLine, UpdateText};
 pub use prw_answers::whatsnew::{Note, NotePart};
+use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, semibold};
@@ -222,7 +223,7 @@ impl UpdateDialog {
             || (UpdateText::default(), false),
             |line| (line.dialog.clone(), line.migrate_to_plus),
         );
-        let modal = Modal::new(Id::unique("prw-update-available")).show(ctx, |ui| {
+        let modal = Dialog::modal(ctx, Id::unique("prw-update-available")).show(ctx, |ui| {
             Self::body(
                 ui,
                 &text,

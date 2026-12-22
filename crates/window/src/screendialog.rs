@@ -5,11 +5,13 @@ use eframe::egui::{
     self,
     containers::Sides,
     text::{LayoutJob, TextFormat},
-    CentralPanel, Color32, EventFilter, FontId, Frame, Id, Label, Margin, Modal, Panel, Rect,
-    RichText, Role, ScrollArea, Sense, Stroke, TextWrapMode, Ui, UiBuilder, Vec2, WidgetInfo,
+    CentralPanel, Color32, EventFilter, FontId, Frame, Id, Label, Panel, Rect, RichText, Role,
+    ScrollArea, Sense, Stroke, TextWrapMode, Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use num_traits::ToPrimitive;
 use prw_ui::controls;
+use prw_ui::dialog::Dialog;
+use prw_ui::dialogfoot::Press;
 use prw_ui::icons::Icon;
 use prw_ui::question::{self, Answer, Question};
 use prw_ui::theme::{self, Palette};
@@ -55,8 +57,9 @@ impl ScreenDialog {
             view.type_in(prw, &keys);
         }
         let size = ctx.content_rect().size() * theme::SCREEN_SHARE;
-        let modal =
-            Modal::new(Id::unique("prw-session-screen")).show(ctx, |ui| Self::body(ui, view, size));
+        let modal = Dialog::sized(ctx, Id::unique("prw-session-screen"), size, |ui| {
+            Self::content(ui, view)
+        });
         Self::ask(ctx, view);
         if modal.inner || modal.should_close() {
             if let Some(view) = slot.take() {
@@ -77,26 +80,13 @@ impl ScreenDialog {
         let asked = Question {
             title: "Send your keys to this session?",
             lines: &lines,
-            words: ALLOW,
-            icon: Some(Icon::Unlock.image(theme::ICON)),
+            yes: Press::danger(ALLOW).icon(Icon::Unlock.image(theme::ICON)),
         };
         view.input = match question::show(ctx, asked, fresh) {
             Answer::Yes => Input::On,
             Answer::No => Input::Off,
             Answer::Waiting => Input::Asking { fresh: false },
         };
-    }
-
-    fn body(ui: &mut Ui, view: &mut ScreenView, size: Vec2) -> bool {
-        let margin = f32::from(theme::KIT_CARD_PAD);
-        Frame::new()
-            .inner_margin(Margin::same(theme::KIT_CARD_PAD))
-            .show(ui, |ui| {
-                ui.set_width(size.x - 2.0 * margin);
-                ui.set_height(size.y - 2.0 * margin);
-                Self::content(ui, view)
-            })
-            .inner
     }
 
     fn content(ui: &mut Ui, view: &mut ScreenView) -> bool {

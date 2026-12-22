@@ -1,9 +1,8 @@
 use crate::mergedstate::MergedState;
 use crate::prw::Prw;
 use eframe::egui::Context;
-use prw_ui::icons::Icon;
+use prw_ui::dialogfoot::Press;
 use prw_ui::question::{self, Answer, Question};
-use prw_ui::theme;
 
 pub struct MergedAsk;
 
@@ -15,8 +14,7 @@ impl MergedAsk {
         let question = Question {
             title: &asked.sure.title,
             lines: &asked.sure.lines,
-            words: &asked.sure.yes,
-            icon: Some(Icon::Cross.image(theme::ICON)),
+            yes: Press::danger(&asked.sure.yes),
         };
         let answer = question::show(ctx, question, asked.fresh);
         asked.fresh = false;

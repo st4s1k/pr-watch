@@ -4,11 +4,12 @@ use crate::stagesdiagram::Diagram;
 use crate::stageslist::{List, ListGo};
 use crate::toolparts;
 use eframe::egui::{
-    self, containers::Sides, text::LayoutJob, CentralPanel, Context, Frame, Id, Margin, Modal,
-    Panel, RichText, ScrollArea, Sense, TextFormat, Ui, Vec2,
+    self, containers::Sides, text::LayoutJob, CentralPanel, Context, Frame, Id, Panel, RichText,
+    ScrollArea, Sense, TextFormat, Ui, Vec2,
 };
 use egui_extras::{Size, StripBuilder};
 use prw_ui::controls;
+use prw_ui::dialog::Dialog;
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets::{self, Mark};
@@ -33,7 +34,9 @@ impl StagesDialog {
         };
         view.poll();
         let size = ctx.content_rect().size() * theme::STAGES_SHARE;
-        let modal = Modal::new(Id::unique("prw-stages")).show(ctx, |ui| Self::body(ui, view, size));
+        let modal = Dialog::sized(ctx, Id::unique("prw-stages"), size, |ui| {
+            Self::content(ui, view)
+        });
         let dismissed = modal.should_close();
         let go = modal.inner;
         if dismissed && go.is_none() || go == Some(Go::Close) {
@@ -48,18 +51,6 @@ impl StagesDialog {
             Some(Go::Box(id)) => view.reveal(&id),
             Some(Go::Close) | None => {}
         }
-    }
-
-    fn body(ui: &mut Ui, view: &mut StagesView, size: Vec2) -> Option<Go> {
-        let margin = f32::from(theme::KIT_CARD_PAD);
-        Frame::new()
-            .inner_margin(Margin::same(theme::KIT_CARD_PAD))
-            .show(ui, |ui| {
-                ui.set_width(size.x - 2.0 * margin);
-                ui.set_height(size.y - 2.0 * margin);
-                Self::content(ui, view)
-            })
-            .inner
     }
 
     fn content(ui: &mut Ui, view: &mut StagesView) -> Option<Go> {

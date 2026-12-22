@@ -284,6 +284,25 @@ fn window_builds_no_raw_button() {
 }
 
 #[test]
+fn dialogs_are_built_in_one_place() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = vec![];
+    for dir in ["crates/ui/src", "crates/window/src"] {
+        board_sources(&root.join(dir), &mut files);
+    }
+    let found: Vec<String> = files
+        .iter()
+        .filter(|file| fs::read_to_string(file).unwrap().contains("Modal::new("))
+        .map(|file| rel_path(&root, file))
+        .collect();
+    assert_eq!(
+        found,
+        ["crates/ui/src/dialog.rs"],
+        "open a dialog with prw_ui::dialog::Dialog, so it gets the dialog frame"
+    );
+}
+
+#[test]
 fn no_direct_with_context_setup_outside_kit_harness() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = vec![];

@@ -1,6 +1,7 @@
 use crate::prw::{CardAction, TicketPress};
-use eframe::egui::{self, Context, Id, Modal, RichText, Ui};
+use eframe::egui::{self, Context, Id, RichText, Ui};
 use prw_types::StateVersion;
+use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 
@@ -46,7 +47,7 @@ impl StartAsk {
 
     pub fn show(ctx: &Context, asking: &mut Option<StartAsk>) -> Option<CardAction> {
         let ask = asking.as_mut()?;
-        let modal = Modal::new(Id::unique("prw-start-ask")).show(ctx, |ui| ask.body(ui));
+        let modal = Dialog::modal(ctx, Id::unique("prw-start-ask")).show(ctx, |ui| ask.body(ui));
         ask.fresh = false;
         let answer = match modal.inner {
             Answer::Waiting if modal.should_close() => Answer::Cancel,

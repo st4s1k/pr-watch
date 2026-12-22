@@ -1,7 +1,8 @@
 use crate::reading::Reading;
 use crate::systemerror::SystemError;
 use crate::wake::Wake;
-use eframe::egui::{Context, Id, Modal, RichText};
+use eframe::egui::{Context, Id, RichText};
+use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -202,7 +203,7 @@ pub enum LoginGo {
 impl LoginFailed {
     pub fn show(&self, ctx: &Context) -> Option<LoginGo> {
         let (title, text) = self.words();
-        let modal = Modal::new(Id::unique("prw-login-failed")).show(ctx, |ui| {
+        let modal = Dialog::modal(ctx, Id::unique("prw-login-failed")).show(ctx, |ui| {
             let t = theme::tokens(ui.ctx());
             ui.set_max_width(theme::ASK_WIDTH);
             ui.label(RichText::new(title).font(semibold(theme::HEADING)));

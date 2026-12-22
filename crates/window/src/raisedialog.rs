@@ -1,7 +1,8 @@
 use crate::prw::CardAction;
 use crate::queuepress::QueuePress;
 use crate::raise::{Cost, Raise};
-use eframe::egui::{Context, Id, Modal, RichText, Ui};
+use eframe::egui::{Context, Id, RichText, Ui};
+use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 
@@ -17,7 +18,8 @@ pub struct RaiseDialog;
 impl RaiseDialog {
     pub fn show(ctx: &Context, raising: &mut Option<Raise>) -> Option<CardAction> {
         let ask = raising.as_ref()?;
-        let modal = Modal::new(Id::unique("prw-raise-workers")).show(ctx, |ui| Self::body(ui, ask));
+        let modal =
+            Dialog::modal(ctx, Id::unique("prw-raise-workers")).show(ctx, |ui| Self::body(ui, ask));
         let answer = match modal.inner {
             Answer::Waiting if modal.should_close() => Answer::No,
             answer => answer,

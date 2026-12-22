@@ -1,8 +1,9 @@
-use egui::{vec2, Context, Key};
+use egui::epaint::RectShape;
+use egui::{vec2, Context, Key, Shape};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use num_traits::ToPrimitive;
-use prw_ui::icons::Icon;
+use prw_ui::dialogfoot::Press;
 use prw_ui::question::{self, Answer, Question};
 use prw_ui::theme::{self, SPRING_NIGHT};
 
@@ -34,8 +35,11 @@ fn asking_kind(first: bool, calm: bool) -> Harness<'static, Asked> {
                 let question = Question {
                     title: "Stop the review of api #230?",
                     lines: &lines,
-                    words: "Stop",
-                    icon: (!calm).then(|| Icon::Cross.image(theme::ICON)),
+                    yes: if calm {
+                        Press::main("Stop")
+                    } else {
+                        Press::danger("Stop")
+                    },
                 };
                 let answer = question::show(&ctx, question, asked.first);
                 if answer != Answer::Waiting {
@@ -99,6 +103,43 @@ fn cancel_holds_the_focus_in_the_first_frame_only() {
 fn nothing_is_answered_until_a_button_is_pressed() {
     let harness = asking(true);
     assert_eq!(harness.state().answer, Answer::Waiting);
+}
+
+fn painted_on_yes(harness: &Harness<'static, Asked>) -> Vec<RectShape> {
+    let yes = harness.get_by_label("Stop").rect().expand(1.0);
+    harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            Shape::Rect(rect) if yes.contains_rect(rect.rect) => Some(rect.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_danger_question_s_yes_has_the_red_edge_and_no_picture() {
+    let harness = asking_kind(true, false);
+    let red_edge = theme::tokens(&harness.ctx).red_edge;
+    let painted = painted_on_yes(&harness);
+    assert!(
+        painted.iter().any(|rect| rect.stroke.color == red_edge),
+        "no red edge in {painted:?}"
+    );
+    assert!(painted.iter().all(|rect| rect.brush.is_none()));
+}
+
+#[test]
+fn a_calm_question_s_yes_is_painted_as_the_main_button() {
+    let harness = asking_kind(true, true);
+    let t = theme::tokens(&harness.ctx);
+    let painted = painted_on_yes(&harness);
+    assert!(
+        painted.iter().any(|rect| rect.fill == t.main_fill),
+        "no main fill in {painted:?}"
+    );
+    assert!(painted.iter().all(|rect| rect.stroke.color != t.red_edge));
 }
 
 #[test]

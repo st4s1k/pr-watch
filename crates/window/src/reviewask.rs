@@ -1,6 +1,7 @@
 use crate::busyask::{BusyAsk, BusyWay};
 use crate::prw::CardAction;
-use eframe::egui::{Context, Id, Modal, RichText, Ui};
+use eframe::egui::{Context, Id, RichText, Ui};
+use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 
@@ -49,7 +50,7 @@ impl ReviewAsk {
         let Some(ask) = asking.as_mut() else {
             return Vec::new();
         };
-        let modal = Modal::new(Id::unique("prw-review-ask")).show(ctx, |ui| ask.body(ui));
+        let modal = Dialog::modal(ctx, Id::unique("prw-review-ask")).show(ctx, |ui| ask.body(ui));
         ask.fresh = false;
         let answer = match modal.inner {
             Answer::Waiting if modal.should_close() => Answer::Cancel,

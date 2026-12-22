@@ -1,8 +1,7 @@
 use crate::prw::CardAction;
-use eframe::egui::{
-    self, Context, Id, Modal, RichText, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo,
-};
+use eframe::egui::{self, Context, Id, RichText, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo};
 pub use prw_answers::actions::{BusyQuestion, BusyWay};
+use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 
@@ -48,7 +47,7 @@ impl BusyAsk {
 
     pub fn show(ctx: &Context, asking: &mut Option<BusyAsk>) -> Option<CardAction> {
         let ask = asking.as_mut()?;
-        let modal = Modal::new(Id::unique("prw-busy-ask")).show(ctx, |ui| ask.body(ui));
+        let modal = Dialog::modal(ctx, Id::unique("prw-busy-ask")).show(ctx, |ui| ask.body(ui));
         ask.fresh = false;
         let answer = match modal.inner {
             Answer::Waiting if modal.should_close() => Answer::Cancel,

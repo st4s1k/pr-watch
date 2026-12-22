@@ -1,10 +1,9 @@
 use crate::expand::ExpandView;
 use crate::ticketbody::TicketBody;
 use crate::tickets::{TicketRow, Tickets};
-use eframe::egui::{
-    containers::Sides, Context, Frame, Id, Margin, Modal, RichText, ScrollArea, Ui, Vec2,
-};
+use eframe::egui::{containers::Sides, Context, Id, RichText, ScrollArea, Ui};
 use prw_ui::controls;
+use prw_ui::dialog::Dialog;
 use prw_ui::theme;
 
 pub struct ExpandDialog;
@@ -23,23 +22,12 @@ impl ExpandDialog {
         };
         view.poll();
         let size = ctx.content_rect().size() * theme::SCREEN_SHARE;
-        let modal =
-            Modal::new(Id::unique("prw-expand")).show(ctx, |ui| Self::body(ui, view, row, size));
+        let modal = Dialog::sized(ctx, Id::unique("prw-expand"), size, |ui| {
+            Self::content(ui, view, row)
+        });
         if modal.inner || modal.should_close() {
             *slot = None;
         }
-    }
-
-    fn body(ui: &mut Ui, view: &mut ExpandView, row: &TicketRow, size: Vec2) -> bool {
-        let margin = f32::from(theme::KIT_CARD_PAD);
-        Frame::new()
-            .inner_margin(Margin::same(theme::KIT_CARD_PAD))
-            .show(ui, |ui| {
-                ui.set_width(size.x - 2.0 * margin);
-                ui.set_height(size.y - 2.0 * margin);
-                Self::content(ui, view, row)
-            })
-            .inner
     }
 
     fn content(ui: &mut Ui, view: &mut ExpandView, row: &TicketRow) -> bool {

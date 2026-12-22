@@ -1,10 +1,11 @@
 use crate::did::{DidPanel, DidRow, DidStep, DidView, StepState};
 use eframe::egui::{
-    self, text::LayoutJob, Align, Color32, Context, Frame, Id, Key, Layout, Margin, Modal, Pos2,
-    Rect, RichText, Role, ScrollArea, Sense, Stroke, TextFormat, Ui, Vec2, WidgetInfo,
+    self, text::LayoutJob, Align, Color32, Context, Id, Key, Layout, Pos2, Rect, RichText, Role,
+    ScrollArea, Sense, Stroke, TextFormat, Ui, Vec2, WidgetInfo,
 };
 use egui_extras::{Size, StripBuilder};
 use prw_ui::controls;
+use prw_ui::dialog::Dialog;
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
 use prw_ui::theme::{self, Palette, Tone};
@@ -26,7 +27,7 @@ impl DidDialog {
         };
         view.poll(prw);
         let size = ctx.content_rect().size() * theme::STAGES_SHARE;
-        let modal = Modal::new(Id::unique("prw-did")).show(ctx, |ui| Self::body(ui, view, size));
+        let modal = Dialog::sized(ctx, Id::unique("prw-did"), size, |ui| Self::body(ui, view));
         let dismissed = modal.should_close();
         let go = modal.inner;
         if dismissed && go.is_none() || go == Some(Go::Close) {
@@ -40,17 +41,9 @@ impl DidDialog {
         }
     }
 
-    fn body(ui: &mut Ui, view: &DidView, size: Vec2) -> Option<Go> {
-        let margin = f32::from(theme::KIT_CARD_PAD);
-        let (stepped, go) = Frame::new()
-            .inner_margin(Margin::same(theme::KIT_CARD_PAD))
-            .show(ui, |ui| {
-                ui.set_width(size.x - 2.0 * margin);
-                ui.set_height(size.y - 2.0 * margin);
-                let go = Self::content(ui, view);
-                (Self::arrows(ui, view), go)
-            })
-            .inner;
+    fn body(ui: &mut Ui, view: &DidView) -> Option<Go> {
+        let go = Self::content(ui, view);
+        let stepped = Self::arrows(ui, view);
         go.or(stepped.map(Go::Step))
     }
 

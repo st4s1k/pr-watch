@@ -9,6 +9,7 @@ use eframe::egui::{
     self, Align2, Id, Key, Modal, Modifiers, Pos2, Response, RichText, ScrollArea, Sense, TextEdit,
     Ui, Vec2, WidgetInfo,
 };
+use prw_ui::dialog::Dialog;
 use prw_ui::{theme, widgets};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -317,7 +318,7 @@ impl Search {
         let id = Id::unique("prw-search");
         let area =
             Modal::default_area(id).anchor(Align2::CENTER_TOP, Vec2::new(0.0, theme::SEARCH_TOP));
-        let modal = Modal::new(id).area(area).show(ctx, |ui| {
+        let modal = Dialog::modal(ctx, id).area(area).show(ctx, |ui| {
             search.body(ui, &findable, sources, tickets, steps)
         });
         let close = modal.should_close();
@@ -350,8 +351,7 @@ impl Search {
         steps: Steps,
     ) -> Option<Found> {
         let t = theme::tokens(ui.ctx());
-        let max_w = (ui.ctx().content_rect().width() - theme::MODAL_EDGE * 2.0)
-            .max(theme::MIN_DIALOG_WIDTH);
+        let max_w = Dialog::room(ui.ctx()).x.max(theme::MIN_DIALOG_WIDTH);
         ui.set_width(theme::SEARCH_WIDTH.min(max_w));
         let field = ui.add(
             TextEdit::singleline(&mut self.query)

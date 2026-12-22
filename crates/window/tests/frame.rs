@@ -1031,7 +1031,7 @@ fn the_modal_has_its_fixed_size_and_does_not_move() {
             .build_eframe(|_cc| small_app);
     settle(&mut small);
     let rect = small.state().pane_rect(Pane::Settings).unwrap();
-    let margin = theme::MODAL_EDGE + theme::MODAL_EDGE;
+    let margin = 2.0 * (theme::MODAL_EDGE + f32::from(theme::DIALOG_PAD));
     assert_eq!(
         rect.size(),
         eframe::egui::vec2(700.0 - margin, 500.0 - margin)

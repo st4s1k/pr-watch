@@ -1,5 +1,6 @@
 use egui::{
-    self, Color32, Context, CornerRadius, FontFamily, FontId, Id, Stroke, TextStyle, Theme,
+    self, Color32, Context, CornerRadius, FontFamily, FontId, Frame, Id, Shadow, Stroke, Style,
+    TextStyle, Theme,
 };
 use num_traits::ToPrimitive;
 
@@ -946,6 +947,7 @@ pub const PANEL_WIDTH: f32 = 300.0;
 pub const PANEL_GAP: f32 = 6.0;
 pub const PANEL_EDGE: f32 = 8.0;
 pub const MODAL_EDGE: f32 = 24.0;
+pub const DIALOG_PAD: i8 = 18;
 pub const SETTINGS_MODAL: egui::Vec2 = egui::vec2(960.0, 680.0);
 pub const WELCOME_MODAL: egui::Vec2 = egui::vec2(640.0, 520.0);
 pub const USAGE_MODAL: egui::Vec2 = egui::vec2(860.0, 740.0);
@@ -1142,6 +1144,12 @@ pub fn with_forced_hover<R>(ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::Ui) 
 pub fn tokens(ctx: &Context) -> &'static Palette {
     ctx.data(|d| d.get_temp::<&'static Palette>(palette_id()))
         .unwrap_or(&SPRING_NIGHT)
+}
+
+pub fn dialog_frame(style: &Style) -> Frame {
+    Frame::popup(style)
+        .inner_margin(DIALOG_PAD)
+        .shadow(Shadow::NONE)
 }
 
 pub fn is_dark(palette: &Palette) -> bool {

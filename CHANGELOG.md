@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session PR Watch ends is really gone, also when its program is slow to stop
+
+- **Fixed** When PR Watch ends a session whose program does not stop within 1.5 seconds, it now stops the program by force. Before, the session showed as ended while its program could still work in the same folder. It happened with Antigravity sessions.
+
 ### PR Watch sends no second approval or comment while GitHub does not say who you are
 
 - **Fixed** PR Watch sends an approval, a push note or a rebase comment only when it knows your GitHub login. Without the login it cannot see whether yours is there already. Before, it sent it anyway, so an approval or a comment whose answer was lost could go out twice. Approve now comes back on the card with the reason.

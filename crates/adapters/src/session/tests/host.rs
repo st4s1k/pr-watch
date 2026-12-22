@@ -468,19 +468,6 @@ fn concurrent_messages_and_a_press_never_mix() {
 fn host_stays_reachable_after_an_accept_error() {
     use crate::session::client::Client;
 
-    #[derive(Clone, Debug)]
-    struct NoKiller;
-
-    impl ChildKiller for NoKiller {
-        fn kill(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-
-        fn clone_killer(&self) -> Box<dyn ChildKiller + Send + Sync> {
-            Box::new(self.clone())
-        }
-    }
-
     struct FailOnce {
         failed: bool,
         inner: Listener,
@@ -511,9 +498,7 @@ fn host_stays_reachable_after_an_accept_error() {
     let terminal: Shared = Arc::new(Mutex::new(Terminal {
         keys,
         master: Some(pair.master),
-        killer: Box::new(NoKiller),
-        tree: None,
-        child_pid: None,
+        program: None,
         screen: TermScreen::new(START_SIZE.0, START_SIZE.1),
         watchers: Vec::new(),
         count: 0,
@@ -559,19 +544,6 @@ fn host_stays_reachable_after_an_accept_error() {
 mod plain_text {
     use super::*;
 
-    #[derive(Clone, Debug)]
-    struct DummyKiller;
-
-    impl ChildKiller for DummyKiller {
-        fn kill(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-
-        fn clone_killer(&self) -> Box<dyn ChildKiller + Send + Sync> {
-            Box::new(self.clone())
-        }
-    }
-
     fn fake_terminal(bracketed_paste: bool) -> (Shared, std::sync::mpsc::Receiver<Input>) {
         let pair = native_pty_system()
             .openpty(PtySize {
@@ -589,9 +561,7 @@ mod plain_text {
         let terminal: Shared = Arc::new(Mutex::new(Terminal {
             keys,
             master: Some(pair.master),
-            killer: Box::new(DummyKiller),
-            tree: None,
-            child_pid: None,
+            program: None,
             screen,
             watchers: Vec::new(),
             count: 0,
@@ -643,6 +613,7 @@ mod plain_text {
 
 mod waiter {
     use super::*;
+    use portable_pty::ChildKiller;
     use std::sync::Weak;
 
     #[derive(Clone, Debug)]
@@ -750,9 +721,7 @@ mod waiter {
         let terminal: Shared = Arc::new(Mutex::new(Terminal {
             keys: keys.clone(),
             master: None,
-            killer: Box::new(Ended),
-            tree: None,
-            child_pid: None,
+            program: None,
             screen: TermScreen::new(START_SIZE.0, START_SIZE.1),
             watchers: Vec::new(),
             count: 0,
@@ -776,6 +745,22 @@ mod waiter {
 
         let kept = screen(&terminal, Some("")).to_string();
         assert!(kept.contains("the-last-line"), "kept={kept}");
+    }
+
+    #[test]
+    fn a_program_that_ended_is_forgotten_before_its_status_is_given() {
+        let (terminal, _keys) = idle_terminal();
+        lock(&terminal).program = Some(Program::of(&Ended));
+        let (ended, _ends) = channel::<()>(1);
+
+        Host::spawn_waiter(Box::new(Ended), Arc::clone(&terminal), ended)
+            .blocking_recv()
+            .unwrap();
+
+        assert!(
+            lock(&terminal).program.is_none(),
+            "a later End would signal a pid that may be another program's"
+        );
     }
 
     #[test]
@@ -860,10 +845,64 @@ struct LeftBehind {
 }
 
 #[cfg(unix)]
+impl LeftBehind {
+    fn lines(&self) -> String {
+        self.last.as_ref().expect("last screen should be kept")["lines"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    fn how(&self) -> &serde_json::Value {
+        &self.last.as_ref().expect("last screen should be kept")["how"]
+    }
+}
+
+#[cfg(unix)]
+fn until_gone(client: &crate::session::client::Client, id: &SessionId) -> Option<Duration> {
+    let asked = std::time::Instant::now();
+    while asked.elapsed() < Duration::from_secs(10) {
+        if client.info(id).is_err() {
+            return Some(asked.elapsed());
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    None
+}
+
+#[cfg(unix)]
+fn what_is_left(
+    state: &StateDir,
+    id: &SessionId,
+    program: i32,
+    host: std::thread::JoinHandle<ExitCode>,
+    gone_after: Option<Duration>,
+) -> LeftBehind {
+    use prw_core::session::last::LastScreens;
+
+    if gone_after.is_none() {
+        unsafe {
+            libc::kill(-program, libc::SIGKILL);
+        }
+    }
+    let (done_tx, done_rx) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let _ = done_tx.send(host.join().ok());
+    });
+    let code = done_rx.recv_timeout(Duration::from_secs(10)).ok().flatten();
+    LeftBehind {
+        gone_after,
+        code,
+        last: LastScreens::new(state).of(id),
+    }
+}
+
+#[cfg(unix)]
 fn a_program_that_leaves(name: &str, leftover: &str, last_words: &str) -> LeftBehind {
     use crate::session::client::Client;
-    use prw_core::session::last::LastScreens;
-    use std::time::Instant;
 
     let pid_file = std::env::temp_dir().join(format!("prw-{name}-{}.pid", std::process::id()));
     let _ = std::fs::remove_file(&pid_file);
@@ -876,38 +915,20 @@ fn a_program_that_leaves(name: &str, leftover: &str, last_words: &str) -> LeftBe
     let (root, state, id, program, host) = start_host(name, script);
     let client = Client::new(&state);
     client.send(&id, "go").unwrap();
-    let asked = Instant::now();
-    let mut gone_after = None;
-    while asked.elapsed() < Duration::from_secs(10) {
-        if client.info(&id).is_err() {
-            gone_after = Some(asked.elapsed());
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    let gone_after = until_gone(&client, &id);
 
     let left = std::fs::read_to_string(&pid_file)
         .ok()
         .and_then(|pid| pid.trim().parse::<i32>().ok());
-    unsafe {
-        libc::kill(-program, libc::SIGKILL);
-        if let Some(pid) = left {
+    if let Some(pid) = left {
+        unsafe {
             libc::kill(pid, libc::SIGKILL);
         }
     }
-    let (done_tx, done_rx) = std::sync::mpsc::sync_channel(1);
-    std::thread::spawn(move || {
-        let _ = done_tx.send(host.join().ok());
-    });
-    let code = done_rx.recv_timeout(Duration::from_secs(10)).ok().flatten();
-    let last = LastScreens::new(&state).of(&id);
     let _ = std::fs::remove_file(&pid_file);
+    let left = what_is_left(&state, &id, program, host, gone_after);
     let _ = std::fs::remove_dir_all(&root);
-    LeftBehind {
-        gone_after,
-        code,
-        last,
-    }
+    left
 }
 
 #[cfg(unix)]
@@ -920,10 +941,9 @@ fn ends_with_its_program(left: &LeftBehind) {
         "the host ended {gone_after:?} after its program"
     );
     assert_eq!(left.code, Some(ExitCode::SUCCESS));
-    let last = left.last.as_ref().expect("last screen should be kept");
     assert_eq!(
-        last["how"],
-        portable_pty::ExitStatus::with_exit_code(0).to_string()
+        left.how(),
+        &portable_pty::ExitStatus::with_exit_code(0).to_string()
     );
 }
 
@@ -959,15 +979,110 @@ fn a_session_that_ends_early_keeps_its_last_line() {
         "setsid SLEEPER",
         "seq 1 3000; printf 'the-last-line\\n'",
     );
-    let last = left.last.expect("last screen should be kept");
-    let lines = last["lines"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(serde_json::Value::as_str)
-        .collect::<Vec<_>>()
-        .join("\n");
+    let lines = left.lines();
     assert!(lines.contains("the-last-line"), "lines={lines}");
+}
+
+#[cfg(unix)]
+const ENDS_WITHIN: Duration = Duration::from_secs(3);
+
+#[cfg(unix)]
+fn ended_by_request(name: &str, script: &str, asks: usize) -> LeftBehind {
+    use crate::session::client::Client;
+
+    let (root, state, id, program, host) = start_host(name, script.to_string());
+    let client = Client::new(&state);
+    client.end(&id).unwrap();
+    for _ in 1..asks {
+        std::thread::sleep(Duration::from_millis(300));
+        client.end(&id).unwrap();
+    }
+    let gone_after = until_gone(&client, &id);
+    eprintln!("last End to host gone: {gone_after:?}");
+    let left = what_is_left(&state, &id, program, host, gone_after);
+    let _ = std::fs::remove_dir_all(&root);
+    left
+}
+
+#[cfg(unix)]
+fn is_gone_in_time(left: &LeftBehind) {
+    assert!(
+        left.gone_after.is_some_and(|after| after < ENDS_WITHIN),
+        "the host ended {:?} after it was asked to",
+        left.gone_after
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn end_makes_a_program_that_ignores_the_signals_go() {
+    let left = ended_by_request(
+        "end-deaf",
+        "trap '' TERM HUP; echo ready; while :; do sleep 0.1; done",
+        1,
+    );
+
+    is_gone_in_time(&left);
+    assert!(left.lines().contains("ready"), "lines={}", left.lines());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_program_that_stops_by_itself_in_time_is_not_killed() {
+    let left = ended_by_request(
+        "end-tidy",
+        "trap 'sleep 0.3; echo the-last-line; exit 7' TERM; trap '' HUP; echo ready; while :; do sleep 0.05; done",
+        1,
+    );
+
+    is_gone_in_time(&left);
+    assert_eq!(left.code, Some(ExitCode::from(7)));
+    assert_eq!(
+        left.how(),
+        &portable_pty::ExitStatus::with_exit_code(7).to_string()
+    );
+    assert!(
+        left.lines().contains("the-last-line"),
+        "lines={}",
+        left.lines()
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn end_makes_a_child_that_ignores_the_signals_go_with_its_program() {
+    let pid_file = std::env::temp_dir().join(format!("prw-deaf-child-{}.pid", std::process::id()));
+    let left = ended_by_request(
+        "end-deaf-child",
+        &format!(
+            "trap '' TERM HUP; sleep 30 & echo $! > '{}'; echo ready; while :; do sleep 0.1; done",
+            pid_file.display()
+        ),
+        1,
+    );
+    let child: u32 = std::fs::read_to_string(&pid_file)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    let _ = std::fs::remove_file(&pid_file);
+
+    is_gone_in_time(&left);
+    assert!(goes(child), "the child must go with its program");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_second_end_while_the_program_stops_asks_it_nothing_more() {
+    let left = ended_by_request(
+        "end-twice",
+        "trap 'echo asked' TERM; trap '' HUP; echo ready; while :; do sleep 0.05; done",
+        2,
+    );
+
+    is_gone_in_time(&left);
+    let lines = left.lines();
+    assert_eq!(lines.matches("asked").count(), 1, "lines={lines}");
 }
 
 #[ignore = "helper subprocess"]
@@ -1024,6 +1139,21 @@ fn kill_tree_test_pid(pid: u32) {
             }
         }
     }
+}
+
+fn goes(pid: u32) -> bool {
+    use prw_types::computer::Computer;
+    use std::time::Instant;
+
+    let dead_by = Instant::now() + Duration::from_secs(5);
+    while Computer::alive(pid) && Instant::now() < dead_by {
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    let gone = !Computer::alive(pid);
+    if !gone {
+        kill_tree_test_pid(pid);
+    }
+    gone
 }
 
 #[test]
@@ -1086,16 +1216,9 @@ fn end_stops_a_program_and_its_child_process() {
     });
     assert_eq!(done_rx.recv_timeout(Duration::from_secs(10)), Ok(true));
 
-    let dead_by = Instant::now() + Duration::from_secs(5);
-    while prw_types::computer::Computer::alive(grandchild_pid) && Instant::now() < dead_by {
-        std::thread::sleep(Duration::from_millis(25));
-    }
-    let still_alive = prw_types::computer::Computer::alive(grandchild_pid);
-    if still_alive {
-        kill_tree_test_pid(grandchild_pid);
-    }
+    let gone = goes(grandchild_pid);
     let _ = std::fs::remove_dir_all(&root);
-    assert!(!still_alive, "grandchild process should be stopped on end");
+    assert!(gone, "grandchild process should be stopped on end");
 }
 
 #[ignore = "helper subprocess"]

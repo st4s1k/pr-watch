@@ -1,0 +1,82 @@
+use portable_pty::{Child, ChildKiller};
+use prw_core::processtree::ProcessTree;
+
+use super::processgroup::ProcessGroup;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Asked {
+    Now,
+    Before,
+}
+
+pub(super) struct Program {
+    pid: Option<u32>,
+    tree: Option<ProcessTree>,
+    killer: Box<dyn ChildKiller + Send + Sync>,
+    stopping: bool,
+}
+
+impl Program {
+    pub(super) fn of(child: &dyn Child) -> Self {
+        let pid = child.process_id();
+        Self {
+            pid,
+            tree: pid.and_then(ProcessTree::attach),
+            killer: child.clone_killer(),
+            stopping: false,
+        }
+    }
+
+    pub(super) fn ask_to_stop(&mut self) -> Asked {
+        if self.stopping {
+            return Asked::Before;
+        }
+        self.stopping = true;
+        ProcessTree::terminate(self.tree.as_ref());
+        if let Some(pid) = self.pid {
+            ProcessGroup::term(pid);
+        }
+        let _ = self.killer.kill();
+        Asked::Now
+    }
+
+    pub(super) fn kill(&self) {
+        ProcessTree::terminate(self.tree.as_ref());
+        if let Some(pid) = self.pid {
+            ProcessGroup::force(pid);
+        }
+    }
+
+    pub(super) fn wait_for_end(child: &mut dyn Child) {
+        #[cfg(unix)]
+        if child.process_id().is_some_and(ended_and_not_reaped) {
+            return;
+        }
+        let _ = child.wait();
+    }
+}
+
+#[cfg(unix)]
+fn ended_and_not_reaped(pid: u32) -> bool {
+    loop {
+        let mut info = std::mem::MaybeUninit::<libc::siginfo_t>::zeroed();
+        let waited = unsafe {
+            libc::waitid(
+                libc::P_PID,
+                pid,
+                info.as_mut_ptr(),
+                libc::WEXITED | libc::WNOWAIT,
+            )
+        };
+        if waited == 0 {
+            return true;
+        }
+        if std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted {
+            return false;
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/program.rs"]
+mod tests;

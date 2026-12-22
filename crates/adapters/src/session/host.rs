@@ -3,7 +3,7 @@ use std::process::ExitCode;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
+use portable_pty::{native_pty_system, CommandBuilder, MasterPty, PtySize};
 use prw_core::log::OrLog;
 use serde_json::json;
 use tokio::io::{split, AsyncWriteExt};
@@ -14,14 +14,13 @@ use super::endpoint::{Accept, Duplex, Endpoint, Listener};
 use super::frame::{Frame, Kind, PROTOCOL};
 use super::hoststart::HostStart;
 use super::launchd::{self, Handoff, Launchctl, RealLaunchctl};
-use super::processgroup::ProcessGroup;
+use super::program::{Asked, Program};
 use super::ptycommand::PtyCommand;
 use super::HostError;
 use prw_core::log;
 use prw_core::log::Logs;
-use prw_core::processtree::ProcessTree;
 use prw_core::session::last::LastScreens;
-use prw_core::session::TermScreen;
+use prw_core::session::{HostEnd, TermScreen};
 use prw_types::clock;
 use prw_types::sessionid::SessionId;
 use prw_types::statedir::StateDir;
@@ -31,7 +30,6 @@ pub(crate) const EAGAIN_EXIT: u8 = 35;
 const KEYS_CAPACITY: usize = 64;
 const ENTER_DELAY: Duration = Duration::from_millis(150);
 const ACCEPT_PAUSE: Duration = Duration::from_millis(50);
-const OUTPUT_DRAIN: Duration = Duration::from_secs(1);
 const NOT_TAKING_INPUT: &str = "the session does not take input now";
 
 enum Input {
@@ -51,9 +49,7 @@ struct Meta {
 
 struct Terminal {
     master: Option<Box<dyn MasterPty + Send>>,
-    killer: Box<dyn ChildKiller + Send + Sync>,
-    tree: Option<ProcessTree>,
-    child_pid: Option<u32>,
+    program: Option<Program>,
     keys: std::sync::mpsc::SyncSender<Input>,
     screen: TermScreen,
     watchers: Vec<(u64, Sender<Frame>)>,
@@ -93,9 +89,8 @@ impl Terminal {
     }
 
     fn end_what_is_left(&mut self) -> Option<Box<dyn MasterPty + Send>> {
-        ProcessTree::terminate(self.tree.as_ref());
-        if let Some(pid) = self.child_pid {
-            ProcessGroup::force(pid);
+        if let Some(program) = self.program.take() {
+            program.kill();
         }
         self.master.take()
     }
@@ -205,7 +200,7 @@ impl<'a> Host<'a> {
             }
         })?;
         let child_pid = child.process_id();
-        let tree = child_pid.and_then(ProcessTree::attach);
+        let program = Program::of(&*child);
         drop(pair.slave);
         let output = pair
             .master
@@ -220,9 +215,7 @@ impl<'a> Host<'a> {
         let terminal: Shared = Arc::new(Mutex::new(Terminal {
             keys,
             master: Some(pair.master),
-            killer: child.clone_killer(),
-            tree,
-            child_pid,
+            program: Some(program),
             screen: TermScreen::new(START_SIZE.0, START_SIZE.1),
             watchers: Vec::new(),
             count: 0,
@@ -303,11 +296,12 @@ impl<'a> Host<'a> {
     ) -> tokio::sync::oneshot::Receiver<Option<portable_pty::ExitStatus>> {
         let (status_tx, status_rx) = tokio::sync::oneshot::channel();
         std::thread::spawn(move || {
-            let status = child.wait().ok();
+            Program::wait_for_end(&mut *child);
             let master = lock(&terminal).end_what_is_left();
             drop(master);
+            let status = child.wait().ok();
             let _ = status_tx.send(status);
-            std::thread::sleep(OUTPUT_DRAIN);
+            std::thread::sleep(HostEnd::OUTPUT_DRAIN);
             let _ = ended.try_send(());
         });
         status_rx
@@ -362,12 +356,7 @@ async fn serve(mut conn: Box<dyn Duplex>, terminal: Shared, meta: Meta) {
                 }
             }
             Kind::End => {
-                let mut terminal = lock(&terminal);
-                ProcessTree::terminate(terminal.tree.as_ref());
-                if let Some(pid) = terminal.child_pid {
-                    ProcessGroup::term(pid);
-                }
-                let _ = terminal.killer.kill();
+                end_program(&terminal, &meta.id);
                 reply(&json!({"ended": true}))
             }
             Kind::Resize => match request.window() {
@@ -389,6 +378,24 @@ async fn serve(mut conn: Box<dyn Duplex>, terminal: Shared, meta: Meta) {
             return;
         }
     }
+}
+
+fn end_program(terminal: &Shared, id: &SessionId) {
+    let asked = lock(terminal).program.as_mut().map(Program::ask_to_stop);
+    if asked != Some(Asked::Now) {
+        return;
+    }
+    let (terminal, id) = (Arc::clone(terminal), id.clone());
+    tokio::spawn(async move {
+        tokio::time::sleep(HostEnd::STOP_GRACE).await;
+        if let Some(program) = &lock(&terminal).program {
+            program.kill();
+            log::action(&format!(
+                "host {id}: its program did not stop in {:?}, so it was killed",
+                HostEnd::STOP_GRACE
+            ));
+        }
+    });
 }
 
 fn reply(body: &serde_json::Value) -> Frame {

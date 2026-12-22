@@ -6,7 +6,7 @@ use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_core::programs::Programs;
 use prw_core::session::start::READY;
-use prw_core::session::{env, ClientError, Kind, Life};
+use prw_core::session::{env, ClientError, HostEnd, Kind, Life};
 use prw_core::sessions::Sessions;
 use prw_store::keep;
 use prw_store::pass::Pass;
@@ -27,7 +27,6 @@ use crate::Session;
 const START_GRACE_MARGIN: i64 = 30;
 const RESTART_GAP: i64 = 30;
 const UNHEARD: i64 = 60;
-const CLOSING: Duration = Duration::from_secs(3);
 
 fn start_grace() -> i64 {
     i64::try_from(READY.as_secs()).unwrap_or(60) + START_GRACE_MARGIN
@@ -132,12 +131,19 @@ impl<'a> End<'a> {
     }
 
     pub fn finish_host(&self, session: &Record) {
-        if let Some(ref sid) = session.host {
-            log_end_error(self.sessions.end(sid));
-            if self.wait_gone(sid, CLOSING) != Life::Gone {
-                log::action(&format!("{}: its host did not go", session.id));
-            }
+        let _ = Self::end_host(&RealHost(self), session);
+    }
+
+    fn end_host(host: &dyn Host, session: &Record) -> Life {
+        let Some(ref sid) = session.host else {
+            return Life::Gone;
+        };
+        host.end(sid);
+        let life = host.wait_gone(sid, HostEnd::LIMIT);
+        if life != Life::Gone {
+            log::action(&format!("{}: its host did not go", session.id));
         }
+        life
     }
 
     pub fn clean_up(&self, conn: &Db, id: &SessionId) {
@@ -229,8 +235,7 @@ impl<'a> End<'a> {
         let restarted = note_of(TRUST_RESTARTED);
         let since = session.since.to_string();
         if restarted.as_deref() != Some(since.as_str()) {
-            host.end(sid);
-            if host.wait_gone(sid, CLOSING) != Life::Gone {
+            if Self::end_host(host, session) != Life::Gone {
                 return false;
             }
             put(TRUST_RESTARTED, since, "trust restarted note");
@@ -367,12 +372,7 @@ impl<'a> End<'a> {
                 if !Self::end_if_same(lane, &session, &why)? {
                     continue;
                 }
-                if let Some(ref sid) = session.host {
-                    host.end(sid);
-                    if host.wait_gone(sid, CLOSING) != Life::Gone {
-                        log::action(&format!("{}: its host did not go", session.id));
-                    }
-                }
+                let _ = Self::end_host(host, &session);
                 Images::of(self.state_dir, self.programs).prune();
             } else if let Some(up) = up {
                 Self::open_again(lane, &session, host, up, now);

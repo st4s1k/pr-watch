@@ -3,6 +3,7 @@ use prw_core::config::Settings;
 use prw_pr::engine::Ctx;
 use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_sessions::modelnote::ModelNote;
+use prw_settings::level::Level;
 use prw_store::pass::PassEvent;
 use prw_store::{door, keep};
 use prw_types::failure::Failure;
@@ -382,8 +383,9 @@ impl View {
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_else(|| json!({}));
-        let rules = Rules::read(state_dir);
-        let wanted = rules.on || Rules::mine_on(state_dir);
+        let settings = Settings::of(state_dir);
+        let wanted =
+            settings.auto_review() || Rules::mine_on(state_dir) || Level::a_rule_starts(&settings);
         let at_once: serde_json::Map<String, Value> = QUEUES
             .iter()
             .map(|(name, _)| ((*name).into(), json!(Rules::at_once(state_dir, name))))

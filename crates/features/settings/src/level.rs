@@ -106,6 +106,17 @@ impl Level {
         (matches!(level.level, "full" | "comments"), level.kind)
     }
 
+    pub fn a_rule_starts(settings: &Settings) -> bool {
+        settings.raw()["rules"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|rule| {
+                Rows::rank(rule) > 0
+                    && matches!(rule["review_level"].as_str(), Some("full" | "comments"))
+            })
+    }
+
     pub fn private_source(settings: &Settings, repo: &str) -> (bool, RuleKind) {
         if !settings.auto_review() || !settings.private_review() {
             return (false, RuleKind::Everyone);

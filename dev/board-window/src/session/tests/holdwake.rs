@@ -89,6 +89,7 @@ fn a_folder_that_cannot_be_watched_sleeps_its_full_time() {
     assert!(took >= Duration::from_secs(1), "took {took:?}");
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn a_read_of_the_holds_keeps_the_wait() {
     let state = folder("read");

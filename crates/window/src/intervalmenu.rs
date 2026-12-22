@@ -9,7 +9,14 @@ use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
 
-const TIME_WIDTH: f32 = 48.0;
+const TIME_WIDTH: f32 = 64.0;
+const MENU_WIDTH: f32 = 180.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PillLook {
+    Full,
+    Short,
+}
 
 #[derive(Clone, Default)]
 struct HoursDraft {
@@ -19,6 +26,7 @@ struct HoursDraft {
 
 pub struct IntervalMenu<'a> {
     pub answer: &'a PanelAnswer,
+    pub look: PillLook,
 }
 
 impl IntervalMenu<'_> {
@@ -30,12 +38,42 @@ impl IntervalMenu<'_> {
         Id::unique("top_bar_interval_hours_draft")
     }
 
+    pub fn words(&self) -> String {
+        match self.look {
+            PillLook::Full => self.answer.interval_pill(),
+            PillLook::Short => {
+                let after = self.answer.after_hours.as_ref();
+                let seconds = after.map_or(self.answer.interval, |after| after.every);
+                self.answer.interval_label(seconds).into_owned()
+            }
+        }
+    }
+
+    fn tip(&self) -> String {
+        let tip = self.answer.interval_tip();
+        match self.look {
+            PillLook::Full => tip,
+            PillLook::Short => format!("{}. {tip}", self.answer.interval_pill()),
+        }
+    }
+
+    pub fn around_words(&self, ui: &Ui) -> f32 {
+        let spacing = ui.spacing();
+        let caret = theme::CARET + spacing.icon_spacing;
+        let moon = if self.answer.after_hours.is_some() {
+            theme::ICON + spacing.icon_spacing
+        } else {
+            0.0
+        };
+        moon + caret + 2.0 * spacing.button_padding.x
+    }
+
     pub fn ui(&self, ui: &mut Ui) -> Option<PanelGo> {
         let t = theme::tokens(ui.ctx());
         let popup_id = Self::popup_id();
         let open = Popup::is_id_open(ui.ctx(), popup_id);
-        let pill = self.answer.interval_pill();
-        let tip = self.answer.interval_tip();
+        let pill = self.words();
+        let tip = self.tip();
         let chevron = if open { Icon::Up } else { Icon::Down };
         let mut atoms = Atoms::default();
         if self.answer.after_hours.is_some() {
@@ -73,6 +111,7 @@ impl IntervalMenu<'_> {
 
     fn body(&self, ui: &mut Ui) -> Option<PanelGo> {
         let t = theme::tokens(ui.ctx());
+        ui.set_width(MENU_WIDTH);
         let mut action = None;
         let mut on = self.answer.hours.on;
         ui.horizontal(|ui| {

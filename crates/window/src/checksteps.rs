@@ -1,5 +1,5 @@
-use crate::panel::{PanelCheck, PanelSpan, PanelStep};
-use eframe::egui::{self, Align, Label, Layout, Rect, RichText, Sense, Ui};
+use crate::panel::{PanelAnswer, PanelCheck, PanelSpan, PanelStep};
+use eframe::egui::{self, Align, Label, Layout, Rect, Response, RichText, Sense, Ui};
 use prw_ui::controls;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, Tone};
@@ -7,7 +7,36 @@ use prw_ui::widgets;
 
 pub struct CheckSteps<'a> {
     pub check: &'a PanelCheck,
-    pub checking: bool,
+    pub press: CheckPress,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CheckPress {
+    Ready,
+    Checking,
+    Off,
+}
+
+impl CheckPress {
+    pub fn of(answer: Option<&PanelAnswer>, checking: bool) -> Self {
+        if answer.is_some_and(|answer| answer.off) {
+            Self::Off
+        } else if checking {
+            Self::Checking
+        } else {
+            Self::Ready
+        }
+    }
+
+    pub fn show(self, ui: &mut Ui, draw: impl FnOnce(&mut Ui, &str) -> Response) -> Response {
+        let response = ui
+            .add_enabled_ui(self == Self::Ready, |ui| draw(ui, "Check now"))
+            .inner;
+        match self {
+            Self::Ready | Self::Checking => response,
+            Self::Off => response.on_disabled_hover_text("Shut down: power on first"),
+        }
+    }
 }
 
 impl CheckSteps<'_> {
@@ -44,10 +73,7 @@ impl CheckSteps<'_> {
                 ui.label(RichText::new(&self.check.foot).color(t.muted));
             },
             |ui| {
-                now = ui
-                    .add_enabled_ui(!self.checking, |ui| widgets::main_button(ui, "Check now"))
-                    .inner
-                    .clicked();
+                now = self.press.show(ui, widgets::main_button).clicked();
             },
         );
         now
@@ -94,7 +120,7 @@ impl CheckSteps<'_> {
         for line in &step.lines {
             let colour = if line.amber { t.amber } else { t.muted };
             ui.horizontal(|ui| {
-                ui.add_space(theme::ICON);
+                ui.add_space(theme::DOT_BOX.x + ui.spacing().item_spacing.x);
                 if let Some(span) = line.bar {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         Self::timeline(ui, span, line.amber);

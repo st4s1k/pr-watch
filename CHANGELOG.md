@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The top bar fits at 480 px, and its menus show their words whole
+
+- **Fixed** After hours in a narrow window, Check now lay on the Theme button. The interval button now shows only the moon and the interval there; hover it for the rest.
+- **Fixed** While PR Watch is shut down, Check now is off, in the top bar and under the state's words, and its hover says "Shut down: power on first". Before, a press was refused.
+- **Fixed** The interval menu shows its hours whole ("08:00" was cut), and it is as wide as its content, not 600 px.
+- **Fixed** In the check's steps, a step's lines start under its name.
+
 ### The load panel names no runners when you have no dev tools
 
 - **Fixed** The panel under Load said "Runners wait above 16." and "Busy · runners hold new work". PR Watch itself has no runners. Now it says the load, the number of cores and "Busy". With the dev tools on it says the same as before.

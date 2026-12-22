@@ -48,7 +48,7 @@ fn a_cut_check_line_shows_one_tooltip() {
     let mut harness = builder(380.0).build_ui(move |ui| {
         CheckSteps {
             check: &check,
-            checking: false,
+            press: prw_window::checksteps::CheckPress::Ready,
         }
         .ui(ui);
     });
@@ -168,7 +168,7 @@ fn tooltip_pictures() {
     let mut steps = builder(380.0).build_ui(move |ui| {
         CheckSteps {
             check: &check,
-            checking: false,
+            press: prw_window::checksteps::CheckPress::Ready,
         }
         .ui(ui);
     });

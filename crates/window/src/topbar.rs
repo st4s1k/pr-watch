@@ -1,7 +1,7 @@
 use crate::app::App;
 use crate::bars::Bars;
-use crate::checksteps::CheckSteps;
-use crate::intervalmenu::IntervalMenu;
+use crate::checksteps::{CheckPress, CheckSteps};
+use crate::intervalmenu::{IntervalMenu, PillLook};
 use crate::keys::Act;
 use crate::pane::Pane;
 use crate::panel::{PanelAnswer, PanelChipUi, PanelToneUi};
@@ -18,8 +18,16 @@ use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets::{self, ChromeLook};
 use std::fmt::Write;
 
+const LEAST_CHIP_TEXT: f32 = 80.0;
+
 pub struct TopBar<'a> {
     pub app: &'a mut App,
+}
+
+struct BarFit {
+    strip: crate::status::StripFit,
+    pill: PillLook,
+    chip_text: f32,
 }
 
 impl TopBar<'_> {
@@ -50,7 +58,7 @@ impl TopBar<'_> {
                         (None, Some(why)) => (why.clone(), t.on_chrome_tone(Tone::Red)),
                         (None, None) => ("Starting\u{2026}".to_string(), t.on_chrome_muted),
                     };
-                let (fit, chip_max_w) = self.strip_fit(ui, &chip_text, count);
+                let fit = self.bar_fit(ui, &chip_text, count);
                 let app = std::cell::RefCell::new(&mut *self.app);
                 let mut chip_text = Some(chip_text);
                 let mut open_pane = None;
@@ -67,18 +75,18 @@ impl TopBar<'_> {
                                 now,
                                 chip_text.take().unwrap_or_default(),
                                 chip_colour,
-                                chip_max_w,
+                                fit.chip_text,
                             );
-                            bar.interval(ui);
+                            bar.interval(ui, fit.pill);
                             bar.check_now(ui);
-                            if fit.update {
+                            if fit.strip.update {
                                 bar.update_spot(ui);
                             }
                         },
                         |ui| {
                             let mut guard = app.borrow_mut();
                             let mut bar = TopBar { app: *guard };
-                            open_pane = bar.top_icons(ui, count, tone, fit);
+                            open_pane = bar.top_icons(ui, count, tone, fit.strip);
                         },
                     );
                 if let Some(pane) = open_pane {
@@ -163,13 +171,13 @@ impl TopBar<'_> {
                 .color(t.on_chrome);
             controls::hand_button(ui, words)
         };
-        let checking = self.app.is_checking();
+        let press = self.check_press();
         let menu = Popup::menu(&chip).show(|ui| {
             let answer = self.app.state.panel.answer.as_ref()?;
             Some(
                 CheckSteps {
                     check: &answer.check,
-                    checking,
+                    press,
                 }
                 .ui(ui),
             )
@@ -197,25 +205,27 @@ impl TopBar<'_> {
         }
     }
 
-    fn interval(&mut self, ui: &mut Ui) {
+    fn interval(&mut self, ui: &mut Ui, look: PillLook) {
         crate::profile_fn!();
         let Some(answer) = self.app.state.panel.answer.as_ref().filter(|a| !a.off) else {
             return;
         };
-        let go = IntervalMenu { answer }.ui(ui);
+        let go = IntervalMenu { answer, look }.ui(ui);
         if let Some(go) = go {
             let now = ui.ctx().input(|i| i.time);
             self.app.panel_go(go, ui.ctx(), now);
         }
     }
 
+    fn check_press(&self) -> CheckPress {
+        CheckPress::of(self.app.state.panel.answer.as_ref(), self.app.is_checking())
+    }
+
     fn check_now(&mut self, ui: &mut Ui) -> Response {
         crate::profile_fn!();
-        let response = ui
-            .add_enabled_ui(!self.app.is_checking(), |ui| {
-                widgets::main_button_high(ui, "Check now", theme::STATUS)
-            })
-            .inner;
+        let response = self.check_press().show(ui, |ui, words| {
+            widgets::main_button_high(ui, words, theme::STATUS)
+        });
         if response.clicked() {
             self.app.act(Act::CheckNow);
         }
@@ -336,12 +346,21 @@ impl TopBar<'_> {
         (0.0, 0.0)
     }
 
-    fn strip_fit(
-        &self,
-        ui: &Ui,
-        chip_words: &str,
-        status_count: usize,
-    ) -> (crate::status::StripFit, f32) {
+    fn interval_width(&self, ui: &Ui, look: PillLook) -> f32 {
+        let answer = self.app.state.panel.answer.as_ref().filter(|a| !a.off);
+        answer.map_or(0.0, |answer| {
+            let menu = IntervalMenu { answer, look };
+            let words = Self::cached_text_width(
+                ui.ctx(),
+                egui::Id::unique(("top-bar-interval-w", look)),
+                &menu.words(),
+                theme::regular(theme::BODY),
+            );
+            words + menu.around_words(ui) + ui.spacing().item_spacing.x
+        })
+    }
+
+    fn bar_fit(&self, ui: &Ui, chip_words: &str, status_count: usize) -> BarFit {
         let gap = ui.spacing().item_spacing.x;
         let btn_pad = 2.0 * ui.spacing().button_padding.x;
         let sep_w = theme::SMALL_GAP + gap;
@@ -352,30 +371,6 @@ impl TopBar<'_> {
             theme::semibold(theme::BODY),
         );
         let chip_overhead = theme::STATUS_DOT_BOX + gap + btn_pad;
-        let interval_w = self
-            .app
-            .state
-            .panel
-            .answer
-            .as_ref()
-            .filter(|a| !a.off)
-            .map_or(0.0, |a| {
-                let pill = a.interval_pill();
-                let icon_w = if a.after_hours.is_some() {
-                    theme::ICON + gap
-                } else {
-                    0.0
-                };
-                Self::cached_text_width(
-                    ui.ctx(),
-                    egui::Id::unique("top-bar-interval-w"),
-                    &pill,
-                    theme::regular(theme::BODY),
-                ) + icon_w
-                    + btn_pad
-                    + theme::CARET
-                    + gap
-            });
         let check_id = egui::Id::unique("top-bar-check-w");
         let check_w = ui
             .ctx()
@@ -407,7 +402,15 @@ impl TopBar<'_> {
         #[cfg(not(feature = "dev"))]
         let (dev_switch_w, dev_label_w) = (0.0, 0.0);
         let room = ui.available_width();
-        let chip_max_w = (room - interval_w - check_w - icons_w - chip_overhead).max(80.0);
+        let least_chip_w = raw_chip_w.min(LEAST_CHIP_TEXT);
+        let chip_room = |interval_w: f32| room - interval_w - check_w - icons_w - chip_overhead;
+        let full_w = self.interval_width(ui, PillLook::Full);
+        let (pill, interval_w) = if chip_room(full_w) < least_chip_w {
+            (PillLook::Short, self.interval_width(ui, PillLook::Short))
+        } else {
+            (PillLook::Full, full_w)
+        };
+        let chip_max_w = chip_room(interval_w).max(LEAST_CHIP_TEXT);
         let chip_w = raw_chip_w.min(chip_max_w) + chip_overhead;
         #[cfg(feature = "dev")]
         let (done_w, mode_w) = self.dev_strip_widths(ui);
@@ -433,7 +436,11 @@ impl TopBar<'_> {
             mode: mode_w,
             update: update_w,
         };
-        (crate::status::StripFit::fit(room, widths), chip_max_w)
+        BarFit {
+            strip: crate::status::StripFit::fit(room, widths),
+            pill,
+            chip_text: chip_max_w,
+        }
     }
 
     #[cfg(feature = "dev")]

@@ -860,3 +860,89 @@ fn check_now_uses_main_button_in_top_bar_and_steps_popup_across_themes() {
         );
     }
 }
+
+fn after_hours(world: &mut serde_json::Value) {
+    world["afterHours"] = serde_json::json!({
+        "every": 3600, "next": "2026-11-23T20:00:00Z", "from": "08:00"
+    });
+    world["hours"] = serde_json::json!({
+        "on": true, "from": "08:00", "to": "19:00", "afterEvery": 3600
+    });
+}
+
+fn hovered_words(harness: &mut Harness<'static, App>, words: &str) -> bool {
+    harness.run_steps(8);
+    harness.query_by_label_contains(words).is_some()
+}
+
+#[test]
+fn after_hours_check_now_ends_before_the_theme_button_at_480() {
+    let (mut harness, _) = open("after-hours-480.json", &changed(after_hours));
+    harness.set_size(egui::vec2(480.0, 900.0));
+    harness.run_steps(4);
+    let check = button(&harness, "Check now", false).rect();
+    let theme = button(&harness, "Theme", false).rect();
+    assert!(
+        check.right() <= theme.left(),
+        "Check now {check:?} lies on Theme {theme:?}"
+    );
+    let every = harness.get_by_role_and_label(Role::ComboBox, "Every");
+    assert_eq!(every.accesskit_node().value().as_deref(), Some("1 h"));
+    every.hover();
+    assert!(
+        hovered_words(&mut harness, "After hours \u{b7} 1 h"),
+        "the words the pill left out show on hover"
+    );
+}
+
+#[test]
+fn check_now_is_off_while_the_watcher_is_shut_down() {
+    let (mut harness, _) = open("check-off.json", OFF);
+    let check = button(&harness, "Check now", false);
+    assert!(check.accesskit_node().is_disabled());
+    check.hover();
+    assert!(hovered_words(&mut harness, "Shut down: power on first"));
+    harness
+        .get_by_label_contains("Shut down since 10:30")
+        .click();
+    harness.run_steps(3);
+    assert!(button(&harness, "Check now", true)
+        .accesskit_node()
+        .is_disabled());
+}
+
+#[test]
+fn the_working_hours_show_whole_in_a_menu_as_wide_as_its_content() {
+    let (mut harness, _) = open("hours-whole.json", &changed(after_hours));
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Every")
+        .click();
+    harness.run_steps(4);
+    for time in ["08:00", "19:00"] {
+        let whole = harness.output().shapes.iter().any(|clipped| {
+            matches!(&clipped.shape, egui::Shape::Text(text)
+                if text.galley.text() == time
+                    && clipped.clip_rect.x_range().contains(text.visual_bounding_rect().left())
+                    && clipped.clip_rect.x_range().contains(text.visual_bounding_rect().right()))
+        });
+        assert!(whole, "{time} is cut");
+    }
+    let switch = harness
+        .get_by_role_and_label(Role::CheckBox, "Working hours")
+        .rect();
+    let after = harness.get_by_label("After hours").rect();
+    assert!(
+        switch.right() <= after.right() + theme::DIALOG_WIDTH / 4.0,
+        "the switch {switch:?} stands far from the menu's content {after:?}"
+    );
+}
+
+#[test]
+fn a_steps_lines_start_under_its_name() {
+    let (mut harness, _) = open("steps-align.json", WORLD);
+    harness.get_by_label_contains("2 min ago").click();
+    harness.run_steps(3);
+    let name = harness.get_by_label("Read GitHub").rect();
+    let line = harness.get_by_label("billing: 1 PR \u{b7} 9 s").rect();
+    assert_eq!(line.left(), name.left());
+}

@@ -13,6 +13,7 @@ pub const SOURCE: &str = "tickets";
 pub struct FailedRead<'a> {
     pub kept: &'a Value,
     pub fail: &'a Fail,
+    pub site: &'a str,
     pub now: i64,
     pub seconds: f64,
 }
@@ -22,6 +23,7 @@ impl FailedRead<'_> {
         let mut data = self.kept.clone();
         data["failedAt"] = Value::String(clock::stamp(self.now));
         data["refused"] = Value::Bool(matches!(self.fail, Fail::Refused(_)));
+        data["failedSite"] = Value::String(self.site.to_string());
         Read::mark_empty_row(&mut data, self.fail, self.now);
         data
     }

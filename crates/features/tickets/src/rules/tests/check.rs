@@ -15,6 +15,7 @@ fn failed_read_skips_error_report_on_network_drop() {
     let read = FailedRead {
         kept: &json!({"rows": [{"key": "PRJ-1"}]}),
         fail: &fail,
+        site: "https://jira.example",
         now: NOW,
         seconds: 1.5,
     };
@@ -50,6 +51,7 @@ fn failed_read_reports_refused_http_and_stopped_errors() {
         let read = FailedRead {
             kept: &Value::Null,
             fail: &fail,
+            site: "https://jira.example",
             now: NOW,
             seconds: 0.2,
         };
@@ -129,16 +131,19 @@ fn handover_notice_sets_reset_only_when_continued() {
 }
 
 #[test]
-fn failed_read_preserves_kept_rows_on_failure() {
+fn failed_read_names_its_site_and_preserves_the_kept_rows_and_their_site() {
     let fail = Fail::NoSite("missing".into());
     let read = FailedRead {
-        kept: &json!({"rows": [{"key": "PRJ-9"}], "other": 1}),
+        kept: &json!({"site": "https://old.example", "rows": [{"key": "PRJ-9"}], "other": 1}),
         fail: &fail,
+        site: "https://jira.example",
         now: NOW,
         seconds: 0.1,
     };
     let updated = read.updated_kept();
-    assert_eq!(updated["rows"][0]["key"], "PRJ-9");
+    assert_eq!(updated["failedSite"], "https://jira.example");
+    assert_eq!(updated["site"], "https://old.example");
+    assert_eq!(updated["rows"], json!([{"key": "PRJ-9"}]));
 }
 
 #[test]
@@ -203,6 +208,7 @@ fn an_empty_answer_is_counted_from_its_first_and_any_other_failure_takes_the_row
         let updated = FailedRead {
             kept: &kept,
             fail,
+            site: "https://jira.example",
             now: NOW,
             seconds: 0.1,
         }

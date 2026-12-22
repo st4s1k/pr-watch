@@ -1175,3 +1175,62 @@ fn the_last_read_line_tells_the_clock_time_of_each_read() {
     );
     std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
 }
+
+fn tickets_of_a_kept_read(name: &str, read: Value) -> Tickets {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let (path, dir, mut conn) = menu_world(name, &[]);
+    Read::keep(&mut conn, Arc::new(read));
+    let shown = Tab::tickets(&dir, &conn, &signed_in()).unwrap();
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    shown
+}
+
+#[test]
+fn a_first_read_that_fails_says_that_jira_did_not_answer() {
+    let shown = tickets_of_a_kept_read(
+        "first-failed",
+        json!({"failedAt": "2026-11-02T09:07:00Z", "refused": false, "failedSite": "https://jira.example"}),
+    );
+
+    assert_eq!(shown.last_read, "Jira did not answer 09:07");
+    assert_eq!(shown.note, "");
+    assert_eq!(shown.groups, [] as [TicketGroup; 0]);
+}
+
+#[test]
+fn a_first_read_that_jira_refuses_says_so() {
+    let shown = tickets_of_a_kept_read(
+        "first-refused",
+        json!({"failedAt": "2026-11-02T09:07:00Z", "refused": true, "failedSite": "https://jira.example"}),
+    );
+
+    assert_eq!(shown.note, "Jira refused your login");
+    assert!(shown.read.refused);
+    assert_eq!(shown.last_read, "");
+}
+
+#[test]
+fn a_failed_read_counts_only_for_its_own_site_and_shows_no_ticket_of_another() {
+    for (failed_site, last_read) in [
+        ("https://jira.example", "Jira did not answer 09:07"),
+        ("https://old.example", "Reading Jira…"),
+    ] {
+        let shown = tickets_of_a_kept_read(
+            "site-changed",
+            json!({
+                "site": "https://old.example",
+                "at": "2026-11-02T08:05:00Z",
+                "rows": [open_row("PRJ-1", None)],
+                "failedAt": "2026-11-02T09:07:00Z",
+                "refused": false,
+                "failedSite": failed_site
+            }),
+        );
+
+        assert_eq!(shown.last_read, last_read, "{failed_site}");
+        assert_eq!(shown.groups, [] as [TicketGroup; 0], "{failed_site}");
+        assert_eq!(shown.count, 0, "{failed_site}");
+    }
+}

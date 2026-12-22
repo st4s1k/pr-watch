@@ -183,7 +183,7 @@ impl Tab {
         let signed = board.signed_in();
         let mut data = Read::kept(conn);
         if data["site"].as_str() != Some(site.as_str()) {
-            data = Read::empty();
+            data = Read::failure_at(&data, &site);
         }
         let setting = Settings::of(state_dir).setting("tickets");
         let flow = TicketFlow {

@@ -1061,3 +1061,58 @@ fn a_kept_count_with_no_time_starts_its_row_now() {
     assert_eq!(states(&steps), [REFUSED]);
     assert_eq!(kept["emptySince"], FIRST_ROUND);
 }
+
+#[test]
+fn a_failed_first_read_keeps_the_site_that_failed_until_a_read_works() {
+    let dir = fresh_dir("prw-check-failed-site");
+    let state_dir = StateDir::new(&dir);
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut board = mock_board();
+    let mut logins = vec![Err(Fail::Refused("Jira refused the login".into()))].into_iter();
+    board
+        .expect_check_login()
+        .returning(move || logins.next().unwrap_or(Ok(())));
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board.expect_all_statuses().returning(|| Ok(Vec::new()));
+    board.expect_me().returning(|| Ok(Person::default()));
+    let mut reads = vec![Err(Fail::Failed {
+        status: Some(500),
+        line: "HTTP 500".into(),
+    })]
+    .into_iter();
+    board
+        .expect_my_tickets()
+        .returning(move |_| reads.next().unwrap_or_else(|| Ok(TicketList::default())));
+    board
+        .expect_descriptions()
+        .returning(|_| Ok(std::collections::HashMap::new()));
+
+    with_check(&state_dir, FIRST_ROUND, |check| {
+        run_as_the_app_does(check, &Registry::default(), &mut conn, &board)
+    });
+    let refused = Read::kept(&conn);
+    assert_eq!(refused["failedSite"], "https://j.test");
+    assert_eq!(refused["refused"], true);
+
+    Read::keep(&mut conn, Arc::new(json!({})));
+    let mut read_now = |now| {
+        with_check(&state_dir, now, |check| {
+            let fetched = check
+                .fetch_now(Check::read_kept(&conn), &board)
+                .expect("fetched");
+            Check::apply_fetched_at(&state_dir, now, &mut conn, fetched);
+        });
+        Read::kept(&conn)
+    };
+    let failed = read_now(FIRST_ROUND + 60);
+    assert_eq!(failed["failedSite"], "https://j.test");
+    assert_eq!(failed["refused"], false);
+
+    let good = read_now(FIRST_ROUND + 120);
+    assert_eq!(good["site"], "https://j.test");
+    assert!(good.get("failedSite").is_none(), "{good}");
+    assert!(good.get("failedAt").is_none(), "{good}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

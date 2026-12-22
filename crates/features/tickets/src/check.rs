@@ -64,6 +64,7 @@ pub enum RoundFetch {
 }
 
 pub struct Fetched {
+    site: String,
     statuses: Option<Value>,
     result: Result<Arc<Value>, Fail>,
     began: Instant,
@@ -81,14 +82,15 @@ pub struct Check<'a> {
 }
 
 impl Check<'_> {
-    fn failed_read_after(&self, conn: &mut Db, fail: &Fail, seconds: f64) -> JiraStep {
-        Self::failed_read_at(self.run.state_dir, self.now, conn, fail, seconds)
+    fn failed_read_after(&self, conn: &mut Db, site: &str, fail: &Fail, seconds: f64) -> JiraStep {
+        Self::failed_read_at(self.run.state_dir, self.now, conn, site, fail, seconds)
     }
 
     fn failed_read_at(
         state_dir: &StateDir,
         now: i64,
         conn: &mut Db,
+        site: &str,
         fail: &Fail,
         seconds: f64,
     ) -> JiraStep {
@@ -96,6 +98,7 @@ impl Check<'_> {
         let failed = FailedRead {
             kept: &kept,
             fail,
+            site,
             now,
             seconds,
         };
@@ -165,7 +168,7 @@ impl Check<'_> {
         let (fetched, fetch_seconds) = match round.prefetched {
             RoundFetch::Skipped(why) => return JiraStep::skipped(why),
             RoundFetch::Failed { fail, seconds } => {
-                return self.failed_read_after(conn, &fail, seconds);
+                return self.failed_read_after(conn, &board.site(), &fail, seconds);
             }
             RoundFetch::Done {
                 statuses,
@@ -177,7 +180,9 @@ impl Check<'_> {
                 }
                 match result {
                     Ok(fetched) => (fetched, seconds),
-                    Err(fail) => return self.failed_read_after(conn, &fail, seconds),
+                    Err(fail) => {
+                        return self.failed_read_after(conn, &board.site(), &fail, seconds)
+                    }
                 }
             }
         };
@@ -392,6 +397,7 @@ impl Check<'_> {
             Testing::fetch(self.run.state_dir, &kept.statuses, board, self.now);
         let result = Read::fetch(board, kept.tickets, self.now, &testing).map(Arc::new);
         Some(Fetched {
+            site: board.site(),
             statuses,
             result,
             began,
@@ -408,7 +414,8 @@ impl Check<'_> {
                 Others::close_done(state_dir, conn, data);
             }
             ApplyOutcome::Failed(fail) => {
-                Self::failed_read_at(state_dir, now, conn, fail, clock::elapsed(fetched.began));
+                let seconds = clock::elapsed(fetched.began);
+                Self::failed_read_at(state_dir, now, conn, &fetched.site, fail, seconds);
             }
         }
     }

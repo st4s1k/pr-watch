@@ -562,6 +562,13 @@ impl Read {
         Arc::clone(EMPTY.get_or_init(|| Arc::new(json!({}))))
     }
 
+    pub(crate) fn failure_at(kept: &Value, site: &str) -> Arc<Value> {
+        if kept["failedSite"] != site {
+            return Self::empty();
+        }
+        Arc::new(json!({"failedAt": kept["failedAt"], "refused": kept["refused"]}))
+    }
+
     pub fn kept(conn: &Db) -> Arc<Value> {
         prw_store::claimed::Claims(conn)
             .read()

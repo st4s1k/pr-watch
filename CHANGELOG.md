@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My tickets says when the first read of your Jira fails
+
+- **Fixed** When the first read of your Jira fails, My tickets says that Jira did not answer or refused your login. This also holds for the first read after you change the Jira site. Before, it said "Reading Jira…" for as long as the read failed.
+
 ### A review that was stopped or ended at its time limit lets its PR go at once
 
 - **Fixed** When a review is stopped or ends at its time limit, PR Watch now frees its PR at once, also when the review's session could not be closed or read. Before, the old session could hold the PR for up to 3 hours. In that time a new review was refused, a change request that blocks the merge could stay on the PR, and the old session could still post its verdict after your Stop.

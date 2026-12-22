@@ -7,6 +7,7 @@ use prw_store::store::Db;
 
 use crate::parts::{unit, Parts};
 use crate::rules::parts::Kept;
+use crate::unread::Unread;
 use crate::Error;
 
 pub(crate) struct LivePart {
@@ -31,12 +32,12 @@ impl LivePart {
         })
     }
 
-    pub(crate) fn all(conn: &Db) -> Vec<Self> {
-        Record::live(conn)
-            .unwrap_or_default()
+    pub(crate) fn all(conn: &Db) -> Result<Vec<Self>, Unread> {
+        Ok(Record::live(conn)
+            .map_err(Unread::Sessions)?
             .into_iter()
             .filter_map(Self::of)
-            .collect()
+            .collect())
     }
 
     fn of_ticket_in(conn: &Db, ticket: &str, repo: &str) -> Result<Vec<Self>, Error> {
@@ -57,15 +58,17 @@ impl LivePart {
         end: &End<'_>,
         why: &str,
     ) -> Result<Option<String>, Error> {
+        let unit = self.session.key.to_string();
+        let before = lane
+            .read(|conn| Parts::kept(conn, &unit))?
+            .map_err(|unread| Error::Stored(unread.why()))?
+            .unwrap_or_default();
         if !end.close_in(lane, &self.session)? {
             return Ok(None);
         }
-        let (unit, ended) = (self.session.key.to_string(), why.to_string());
+        let ended = why.to_string();
         lane.write(move |conn| {
-            let now = Kept {
-                ended,
-                ..Parts::kept(conn, &unit).unwrap_or_default()
-            };
+            let now = Kept { ended, ..before };
             Parts::keep_it(conn, &unit, &now);
         })?;
         let line = format!("{}: its part in {} ended: {why}", self.ticket, self.repo);

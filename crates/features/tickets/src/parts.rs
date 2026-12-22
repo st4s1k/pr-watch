@@ -18,13 +18,14 @@ use serde_json::{json, Value};
 use crate::failedstart::FailedStart;
 use crate::livepart::LivePart;
 use crate::plan::Plan;
-use crate::prs::{self, Pr};
+use crate::prs::{self, Pr, TicketPrs};
 use crate::read;
 use crate::rules::ended::source;
 use crate::rules::parts::{GivenUp, Kept, Next, NoSession};
 use crate::step::Step;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
+use crate::unread::Unread;
 use crate::work::Work;
 use crate::Error;
 
@@ -105,9 +106,15 @@ pub struct Parts<'a> {
 }
 
 impl Parts<'_> {
-    pub(crate) fn kept(conn: &Db, unit: &str) -> Option<Kept> {
-        let text = keep::Keep::on(conn).note_get(NOTE, unit).ok().flatten()?;
-        serde_json::from_str(&text).ok()
+    pub(crate) fn kept(conn: &Db, unit: &str) -> Result<Option<Kept>, Unread> {
+        let text = keep::Keep::on(conn)
+            .note_get(NOTE, unit)
+            .map_err(Unread::PartNotes)?;
+        Ok(text.and_then(|text| serde_json::from_str(&text).ok()))
+    }
+
+    fn waits(unread: &Unread, ticket: &str, repo: &str) -> String {
+        unread.line(&format!("{ticket}'s part in {repo} waits"))
     }
 
     pub(crate) fn keep_it(conn: &mut Db, unit: &str, now: &Kept) {
@@ -116,7 +123,7 @@ impl Parts<'_> {
             .or_log("parts note");
     }
 
-    fn ends(conn: &Db, ticket: &str, repo: &str, found: &[Pr]) -> String {
+    fn ends(conn: &Db, ticket: &str, repo: &str, prs: &TicketPrs) -> String {
         let on = Ticket::of(conn, ticket);
         if !on.step().is_some_and(|step| GO_ON.contains(&step)) {
             return format!(
@@ -127,7 +134,7 @@ impl Parts<'_> {
         if Work::of(conn, ticket).is_some_and(|work| work.repo == repo) {
             return LivePart::works_there_now(repo);
         }
-        let round = prs::of_round(conn, ticket, found);
+        let round = prs.of_round(conn, ticket);
         match newest(&round, repo) {
             Some(pr) if pr.merged => format!("its PR #{} merged", pr.number),
             Some(pr) if pr.open() => format!("its PR #{} is open", pr.number),
@@ -137,25 +144,21 @@ impl Parts<'_> {
 
     #[cfg(test)]
     fn end_parts(&self, conn: &mut Db) -> Vec<String> {
-        self.end_parts_on(conn, &prw_pr::pictureshelf::PictureShelf::new())
+        let live = LivePart::all(conn).unwrap();
+        self.end_parts_on(conn, &TicketPrs::read(conn), live)
     }
 
-    fn end_parts_on(
-        &self,
-        conn: &mut Db,
-        shelf: &prw_pr::pictureshelf::PictureShelf,
-    ) -> Vec<String> {
-        let all = Pr::by_ticket_on(conn, shelf);
+    fn end_parts_on(&self, conn: &mut Db, prs: &TicketPrs, live: Vec<LivePart>) -> Vec<String> {
         let end = End::of(self.run.state_dir, self.run.sessions, self.run.programs);
         let mut lines = Vec::new();
-        for part in LivePart::all(conn) {
-            let why = Self::ends(
-                conn,
-                &part.ticket,
-                &part.repo,
-                all.get(&part.ticket).map_or(&[], Vec::as_slice),
-            );
+        for part in live {
+            let why = Self::ends(conn, &part.ticket, &part.repo, prs);
             if why.is_empty() {
+                continue;
+            }
+            let session_key = part.session.key.to_string();
+            if let Err(unread) = Self::kept(conn, &session_key) {
+                lines.push(Self::waits(&unread, &part.ticket, &part.repo));
                 continue;
             }
             if let Ok(Some(line)) = part.end_in(&Direct::on(conn), &end, &why) {
@@ -206,10 +209,16 @@ impl Parts<'_> {
         })
     }
 
-    fn begin_one(&self, conn: &mut Db, step: Step, part: &Needed, now: i64) -> Option<String> {
+    fn begin_one(
+        &self,
+        conn: &mut Db,
+        step: Step,
+        part: &Needed,
+        kept: Option<&Kept>,
+        now: i64,
+    ) -> Option<String> {
         let Needed { key, repo, .. } = part;
         let unit = part.unit();
-        let kept = Self::kept(conn, &unit);
         let failed = FailedStart { unit: &unit };
         let run = match Ticket::of(conn, key).last_session(conn) {
             Ok(last) => last.map_or(0, |session| session.began),
@@ -218,7 +227,7 @@ impl Parts<'_> {
         let gone = NoSession {
             key,
             repo,
-            kept: kept.as_ref(),
+            kept,
             run,
             step,
             failed_at: failed.at(conn),
@@ -263,40 +272,35 @@ impl Parts<'_> {
         prw_errors::Record::recovered(self.run.state_dir, &source(unit));
     }
 
-    fn stuck(conn: &Db, part: &Needed) -> Option<Kept> {
-        Self::kept(conn, &part.unit()).filter(|kept| kept.stuck)
+    fn lives(conn: &Db, part: &Needed) -> Result<bool, Unread> {
+        Ok(LivePart::all(conn)?
+            .iter()
+            .any(|live| live.ticket == part.key && live.repo == part.repo))
     }
 
-    fn lives(conn: &Db, part: &Needed) -> bool {
-        LivePart::all(conn)
-            .iter()
-            .any(|live| live.ticket == part.key && live.repo == part.repo)
-    }
-
-    pub(crate) fn left(&self, conn: &Db, key: &str, round: &[Pr]) -> bool {
-        Needed::of(self.run.state_dir, conn, key, round)
-            .iter()
-            .any(|part| Self::stuck(conn, part).is_none() || Self::lives(conn, part))
+    pub(crate) fn left(&self, conn: &Db, key: &str, round: &[Pr]) -> Result<bool, Unread> {
+        for part in Needed::of(self.run.state_dir, conn, key, round) {
+            let given_up = Self::kept(conn, &part.unit())?.is_some_and(|kept| kept.stuck);
+            if !given_up || Self::lives(conn, &part)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     #[cfg(test)]
     fn begin_parts(&self, conn: &mut Db, data: &Value) -> Vec<String> {
-        self.begin_parts_on(
-            conn,
-            &prw_pr::pictureshelf::PictureShelf::new(),
-            data,
-            prw_types::clock::now(),
-        )
+        let prs = TicketPrs::read(conn);
+        self.begin_parts_on(conn, &prs, data, prw_types::clock::now())
     }
 
     fn begin_parts_on(
         &self,
         conn: &mut Db,
-        shelf: &prw_pr::pictureshelf::PictureShelf,
+        prs: &TicketPrs,
         data: &Value,
         now: i64,
     ) -> Vec<String> {
-        let all = Pr::by_ticket_on(conn, shelf);
         let mut lines = Vec::new();
         for row in read::all(data) {
             let key = row["key"].as_str().unwrap_or_default();
@@ -307,36 +311,66 @@ impl Parts<'_> {
             if step != Step::Pr && !ticket.sessions(conn).is_ok_and(|live| !live.is_empty()) {
                 continue;
             }
-            let round = prs::of_round(conn, key, all.get(key).map_or(&[][..], Vec::as_slice));
+            let round = prs.of_round(conn, key);
             for part in Needed::of(self.run.state_dir, conn, key, &round) {
-                if !Self::lives(conn, &part) {
-                    lines.extend(self.begin_one(conn, step, &part, now));
-                } else if let Some(kept) = Self::stuck(conn, &part) {
-                    let kept = Kept {
-                        stuck: false,
-                        ..kept
-                    };
-                    self.runs(conn, &part.unit(), &kept);
-                }
+                lines.extend(
+                    self.follow_part(conn, step, &part, now)
+                        .unwrap_or_else(|unread| Some(Self::waits(&unread, key, &part.repo))),
+                );
             }
         }
         lines
     }
 
+    fn follow_part(
+        &self,
+        conn: &mut Db,
+        step: Step,
+        part: &Needed,
+        now: i64,
+    ) -> Result<Option<String>, Unread> {
+        let unit = part.unit();
+        let kept = Self::kept(conn, &unit)?;
+        if !Self::lives(conn, part)? {
+            return Ok(self.begin_one(conn, step, part, kept.as_ref(), now));
+        }
+        if let Some(kept) = kept.filter(|kept| kept.stuck) {
+            let kept = Kept {
+                stuck: false,
+                ..kept
+            };
+            self.runs(conn, &unit, &kept);
+        }
+        Ok(None)
+    }
+
     fn tell_parts(&self, conn: &mut Db) -> Vec<String> {
+        let live = match LivePart::all(conn) {
+            Ok(live) => live,
+            Err(unread) => return vec![unread.line("no part is told Build it")],
+        };
         let mut lines = Vec::new();
         for LivePart {
             ticket,
             repo,
             session,
-        } in LivePart::all(conn)
+        } in live
         {
-            let session_key = session.key.to_string();
-            let mut now = Self::kept(conn, &session_key).unwrap_or_default();
             let building = Ticket::of(conn, &ticket)
                 .step()
                 .is_some_and(|step| BUILDING.contains(&step));
-            if now.built || !building {
+            if !building {
+                continue;
+            }
+            let session_key = session.key.to_string();
+            let before = match Self::kept(conn, &session_key) {
+                Ok(kept) => kept.unwrap_or_default(),
+                Err(unread) => {
+                    lines.push(Self::waits(&unread, &ticket, &repo));
+                    continue;
+                }
+            };
+            if before.built {
                 continue;
             }
             let text = Ticket::with_base_line(
@@ -356,7 +390,10 @@ impl Parts<'_> {
             match sent {
                 Ok(Sent::NotNow(_)) => {}
                 Ok(Sent::Typed) => {
-                    now.built = true;
+                    let now = Kept {
+                        built: true,
+                        ..before
+                    };
                     Self::keep_it(conn, &session_key, &now);
                     lines.push(format!("{ticket}: Build it: its part in {repo} was told"));
                 }
@@ -399,33 +436,24 @@ impl Parts<'_> {
         lines
     }
 
-    pub(crate) fn clear(conn: &mut Db, ticket: &str) {
-        let units: Vec<String> = keep::Keep::on(conn)
-            .notes(NOTE)
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(unit, _)| unit)
-            .filter(|unit| {
-                unit != ticket
-                    && TicketKey::parse_unit(unit).is_ok_and(|(one, _)| one.as_str() == ticket)
-            })
-            .collect();
-        for unit in units {
-            keep::Keep::on(conn)
-                .note_del(NOTE, &unit)
-                .or_log("clear parts note");
-        }
+    pub(crate) fn clear(conn: &mut Db, ticket: &str) -> Result<(), Error> {
+        Ok(keep::Keep::on(conn).note_del_under(NOTE, &unit(ticket, ""))?)
     }
 
-    pub(crate) fn has(conn: &Db, ticket: &str) -> bool {
-        keep::Keep::on(conn)
+    pub(crate) fn has(conn: &Db, ticket: &str) -> Result<bool, Unread> {
+        let kept = keep::Keep::on(conn)
+            .notes_under(NOTE, &unit(ticket, ""))
+            .map_err(Unread::PartNotes)?;
+        Ok(!kept.is_empty())
+    }
+
+    fn tickets(conn: &Db) -> Result<BTreeSet<TicketKey>, Unread> {
+        Ok(keep::Keep::on(conn)
             .notes(NOTE)
-            .unwrap_or_default()
-            .iter()
-            .any(|(unit, _)| {
-                unit != ticket
-                    && TicketKey::parse_unit(unit).is_ok_and(|(one, _)| one.as_str() == ticket)
-            })
+            .map_err(Unread::PartNotes)?
+            .into_iter()
+            .filter_map(|(unit, _)| Some(TicketKey::parse_unit(&unit).ok()?.0))
+            .collect())
     }
 
     pub fn follow_on(
@@ -435,25 +463,31 @@ impl Parts<'_> {
         shelf: &prw_pr::pictureshelf::PictureShelf,
         now: i64,
     ) -> Vec<String> {
-        let mut lines = self.end_parts_on(conn, shelf);
-        lines.extend(self.begin_parts_on(conn, shelf, data, now));
+        let (prs, live) = match Self::all_read(conn, shelf) {
+            Ok(read) => read,
+            Err(unread) => return vec![unread.line("the parts of your tickets wait")],
+        };
+        let mut lines = self.end_parts_on(conn, &prs, live);
+        lines.extend(self.begin_parts_on(conn, &prs, data, now));
         lines.extend(self.tell_parts(conn));
-        let tickets: BTreeSet<String> = keep::Keep::on(conn)
-            .notes(NOTE)
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|(unit, _)| {
-                TicketKey::parse_unit(&unit)
-                    .ok()
-                    .map(|(one, _)| one.to_string())
-            })
-            .collect();
-        let all = Pr::by_ticket_on(conn, shelf);
-        for ticket in tickets {
-            let found = all.get(&ticket).map_or(&[][..], Vec::as_slice);
-            lines.extend(self.order(conn, &ticket, found));
+        match Self::tickets(conn) {
+            Ok(tickets) => {
+                for ticket in tickets {
+                    lines.extend(self.order(conn, ticket.as_str(), prs.of(ticket.as_str())));
+                }
+            }
+            Err(unread) => lines.push(unread.line("no PR is put after another")),
         }
         lines
+    }
+
+    fn all_read(
+        conn: &Db,
+        shelf: &prw_pr::pictureshelf::PictureShelf,
+    ) -> Result<(TicketPrs, Vec<LivePart>), Unread> {
+        let prs = TicketPrs::read_checked_on(conn, shelf).map_err(Unread::PullRequests)?;
+        Self::tickets(conn)?;
+        Ok((prs, LivePart::all(conn)?))
     }
 }
 

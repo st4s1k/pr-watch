@@ -1,6 +1,7 @@
 use prw_sessions::record::Record;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 use std::collections::HashSet;
 
@@ -56,14 +57,32 @@ impl Flow<'_> {
         })
     }
 
-    fn flags(&self, conn: &Db, ticket: &Ticket, strayed: bool, round: &[Pr]) -> TicketFlags {
+    fn flags(
+        &self,
+        conn: &Db,
+        ticket: &Ticket,
+        strayed: bool,
+        round: &[Pr],
+    ) -> Result<TicketFlags, Unread> {
         let key = ticket.key();
-        TicketFlags {
+        Ok(TicketFlags {
             strayed,
-            parts: Parts::has(conn, key),
+            parts: Parts::has(conn, key)?,
             part_left: ticket.step() == Some(Step::Pr)
-                && Parts { run: self.run }.left(conn, key, round),
-        }
+                && Parts { run: self.run }.left(conn, key, round)?,
+        })
+    }
+
+    fn apply_reopen(
+        state_dir: &StateDir,
+        conn: &Db,
+        prs: &TicketPrs,
+        key: &str,
+        facts: &mut Facts<'_>,
+    ) {
+        let waits = Reopen { state_dir, key }.waits(conn, prs);
+        facts.work.fixing = Reopen::fixing(conn, key) && !waits;
+        facts.plan.no_code &= !waits;
     }
 
     fn plan_flags(conn: &Db, live: &[Record], key: &str, planned: &Steps) -> PlanFlags {
@@ -153,6 +172,12 @@ impl Flow<'_> {
             let no_code_done = (planned.yours_only() || LocalWork::of(state_dir, key).is_some())
                 && round_prs.is_empty()
                 && !prs.delivered(key);
+            let Ok(flags) = self
+                .flags(conn, ticket, strayed.contains(key), &round_prs)
+                .map_err(|unread| lines.push(unread.line(&format!("{key} stays where it is"))))
+            else {
+                continue;
+            };
             let mut facts = Facts {
                 mine: row["mine"] == true,
                 done: read::done(row),
@@ -168,16 +193,14 @@ impl Flow<'_> {
                     finishes,
                     hand: planned.hand().is_some(),
                 },
-                flags: self.flags(conn, ticket, strayed.contains(key), &round_prs),
+                flags,
                 plan: Self::plan_flags(conn, live, key, &planned),
             };
             let Some(step) = ticket.step() else {
                 continue;
             };
             if step != Step::Done {
-                let waits = Reopen { state_dir, key }.waits(conn, &prs);
-                facts.work.fixing = Reopen::fixing(conn, key) && !waits;
-                facts.plan.no_code &= !waits;
+                Self::apply_reopen(state_dir, conn, &prs, key, &mut facts);
             }
             let free = step == Step::NotYours || (step == Step::Waits && facts.blocker.is_none());
             if free && facts.mine && !facts.claimed && !facts.done {

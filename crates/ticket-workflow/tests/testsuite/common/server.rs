@@ -129,7 +129,7 @@ static SERVER_GUARD: Mutex<()> = Mutex::new(());
 
 pub struct Server {
     pub runtime: Arc<AppRuntime>,
-    tokio: tokio::runtime::Runtime,
+    tokio: Option<tokio::runtime::Runtime>,
     prev_cwd: Option<PathBuf>,
     prev_env: Vec<(OsString, Option<OsString>)>,
     _guard: MutexGuard<'static, ()>,
@@ -205,7 +205,7 @@ impl Server {
 
         Server {
             runtime,
-            tokio,
+            tokio: Some(tokio),
             prev_cwd,
             prev_env,
             _guard: guard,
@@ -768,10 +768,14 @@ impl Server {
     }
 
     pub fn uninstall(&self, ask: UninstallAsk) -> Reply {
-        match self.tokio.block_on(InstallPress::uninstall_typed(
-            Arc::clone(&self.runtime),
-            &ask,
-        )) {
+        match self
+            .tokio
+            .as_ref()
+            .expect("tokio runtime")
+            .block_on(InstallPress::uninstall_typed(
+                Arc::clone(&self.runtime),
+                &ask,
+            )) {
             Ok(removed) => Self::coded_json(200, &json!(removed)),
             Err(refusal) => Self::reply_msg(Err(refusal)),
         }
@@ -780,7 +784,10 @@ impl Server {
 
 impl Drop for Server {
     fn drop(&mut self) {
-        self.tokio.block_on(self.runtime.shutdown("test"));
+        if let Some(tokio) = self.tokio.take() {
+            tokio.block_on(self.runtime.shutdown("test"));
+            drop(tokio);
+        }
         if let Some(cwd) = self.prev_cwd.take() {
             let _ = std::env::set_current_dir(cwd);
         }

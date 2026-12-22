@@ -63,7 +63,7 @@ impl Reopen<'_> {
     pub fn restart(&self, conn: &mut Db) -> Result<(), Error> {
         let key = self.key;
         LocalWork::clear(self.state_dir, conn, key);
-        Parts::clear(conn, key);
+        Parts::clear(conn, key)?;
         let mut work = Work::of(conn, key).unwrap_or(Work {
             repo: String::new(),
             folder: String::new(),

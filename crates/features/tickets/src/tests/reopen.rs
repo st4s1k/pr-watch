@@ -125,3 +125,28 @@ fn restart_drops_this_tickets_part_notes_and_keeps_other_tickets_notes() {
         .unwrap()
         .is_some());
 }
+
+#[test]
+fn restart_drops_a_part_note_that_cannot_be_read() {
+    use prw_store::testhelp::TestDb;
+
+    let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    prw_store::keep::Keep::on(&conn)
+        .note_put("ticket-part", "PRJ-4@payments", r#"{"built":true}"#)
+        .unwrap();
+    TestDb::hide_note(&conn, "ticket-part", "PRJ-4@payments").unwrap();
+
+    Reopen {
+        state_dir: &StateDir::new("/nowhere"),
+        key: "PRJ-4",
+    }
+    .restart(&mut conn)
+    .unwrap();
+
+    assert_eq!(
+        prw_store::keep::Keep::on(&conn)
+            .note_get("ticket-part", "PRJ-4@payments")
+            .unwrap(),
+        None
+    );
+}

@@ -12,6 +12,7 @@ pub(crate) enum Unread {
     Checkouts(std::io::Error),
     Claims(Failure),
     MadeInChat(MadeInChatUnread),
+    PartNotes(Failure),
     PullRequests(Error),
     Sessions(prw_sessions::Error),
     Steps(Failure),
@@ -34,6 +35,7 @@ impl Unread {
             | Self::Checkouts(_)
             | Self::Claims(_)
             | Self::MadeInChat(MadeInChatUnread::Store(_))
+            | Self::PartNotes(_)
             | Self::PullRequests(_)
             | Self::Sessions(_)
             | Self::Steps(_) => "PR Watch tries again at the next check.".to_string(),
@@ -56,6 +58,7 @@ impl Unread {
             Self::Checkouts(why) => ("checkouts' folders", why),
             Self::Claims(why) => ("claims", why),
             Self::MadeInChat(why) => ("tickets made in a chat", why),
+            Self::PartNotes(why) => ("notes on tickets' parts", why),
             Self::PullRequests(why) => ("pull requests", why),
             Self::Sessions(why) => ("sessions", why),
             Self::Steps(why) => ("steps", why),

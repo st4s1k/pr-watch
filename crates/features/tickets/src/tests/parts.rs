@@ -9,6 +9,7 @@ use prw_core::state::table_of;
 use prw_store::door::Call;
 use prw_store::registry::Registry;
 use prw_store::store;
+use prw_store::testhelp::TestDb;
 
 use prw_sessions::planhold::PlanHold;
 use prw_sessions::record::Record;
@@ -93,6 +94,72 @@ fn tell_parts_sends_build_it_once_when_the_ticket_is_building() {
 
     assert_eq!(first, vec!["PRJ-1: Build it: its part in billing was told"]);
     assert!(second.is_empty(), "told once: {second:?}");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_part_told_build_it_is_not_told_again_while_its_note_cannot_be_read() {
+    let (path, dir, mut conn, _reg) = setup("tell-unread", &["plan", "written", "build_it"]);
+    let part = unit("PRJ-1", "billing");
+    let (unread, mended) = with_parts(
+        &dir,
+        None,
+        None,
+        |sessions| {
+            sessions.expect_send().times(1).returning(|_, _| Ok(()));
+        },
+        |_| {},
+        |parts| {
+            assert_eq!(parts.tell_parts(&mut conn).len(), 1);
+            TestDb::hide_note(&conn, NOTE, &part).unwrap();
+            let unread = parts.tell_parts(&mut conn);
+            TestDb::show_note(&conn, NOTE, &part).unwrap();
+            (unread, parts.tell_parts(&mut conn))
+        },
+    );
+
+    assert_eq!(unread.len(), 1, "{unread:?}");
+    assert!(
+        unread[0].starts_with(
+            "the notes on tickets' parts cannot be read: PRJ-1's part in billing waits in this check ("
+        ),
+        "{unread:?}"
+    );
+    assert!(mended.is_empty(), "its note was kept: {mended:?}");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_part_does_not_end_while_its_note_cannot_be_read() {
+    let (path, dir, mut conn, _reg) = setup("end-unread", &["plan", "stop"]);
+    let part = unit("PRJ-1", "billing");
+    let told = json!({"built": true, "ended": ""}).to_string();
+    keep::Keep::on(&conn).note_put(NOTE, &part, &told).unwrap();
+    TestDb::hide_note(&conn, NOTE, &part).unwrap();
+
+    let lines = with_parts(
+        &dir,
+        None,
+        None,
+        |sessions| {
+            sessions.expect_end().times(0);
+        },
+        |_| {},
+        |parts| parts.end_parts(&mut conn),
+    );
+
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].contains("PRJ-1's part in billing waits"),
+        "{lines:?}"
+    );
+    TestDb::show_note(&conn, NOTE, &part).unwrap();
+    assert_eq!(
+        keep::Keep::on(&conn).note_get(NOTE, &part).unwrap(),
+        Some(told)
+    );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
@@ -940,4 +1007,47 @@ fn a_part_that_died_twice_stays_down_while_its_tickets_session_cannot_be_read() 
     crate::runparts::mend_session(&two.conn, "PRJ-1-orders-build");
     two.check(0, 0);
     assert_eq!(two.errors().len(), 1, "it is given up as before");
+}
+
+fn assert_all_wait(lines: &[String], unread: &str) {
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].starts_with(&format!(
+            "the {unread} cannot be read: the parts of your tickets wait in this check ("
+        )),
+        "{lines:?}"
+    );
+}
+
+#[test]
+fn a_part_whose_session_ended_is_not_started_while_its_note_cannot_be_read() {
+    let mut two = with_a_dead_part("note-unread", BUILDING_NOW);
+    TestDb::hide_note(&two.conn, NOTE, TwoRepos::PART).unwrap();
+
+    let lines = two.check(0, 0);
+
+    assert_all_wait(&lines, "notes on tickets' parts");
+    TestDb::show_note(&two.conn, NOTE, TwoRepos::PART).unwrap();
+    assert_eq!(two.check(1, 1).len(), 2, "it starts once its note reads");
+}
+
+#[test]
+fn a_part_with_an_open_pr_is_not_started_while_the_prs_cannot_be_read() {
+    let mut two = with_a_dead_part("prs-unread", AT_PR);
+    two.pr("payments#31", false);
+    TestDb::rename_table(&two.dir.db(), "pictures", "pictures_gone").unwrap();
+
+    let lines = two.check(0, 0);
+
+    assert_all_wait(&lines, "pull requests");
+}
+
+#[test]
+fn no_part_is_started_or_told_while_the_live_sessions_cannot_be_read() {
+    let mut two = with_a_dead_part("live-unread", BUILDING_NOW);
+    crate::runparts::damage_session(&two.conn, "PRJ-1-orders-build");
+
+    let lines = two.check(0, 0);
+
+    assert_all_wait(&lines, "sessions");
 }

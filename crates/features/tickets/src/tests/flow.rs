@@ -109,6 +109,55 @@ mod reads {
     }
 
     #[test]
+    fn a_ticket_stays_at_its_step_while_the_notes_of_its_parts_cannot_be_read() {
+        use prw_store::testhelp::TestDb;
+
+        let path = prw_types::fresh_dir("prw-flow-parts-unread");
+        let state_dir = StateDir::new(path.clone());
+        let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+        let mut reg = Registry::default();
+        reg.add(table_of::<Step>());
+        for (key, pr) in [("ABC-1", "ops#1"), ("ABC-2", "ops#2")] {
+            go(&mut conn, &reg, key, &["plan", "written", "build_it"]);
+            let picture = prw_pr::picture::Picture {
+                mine: true,
+                ticket: key.parse().ok(),
+                ..prw_pr::picture::Picture::default()
+            };
+            prw_store::keep::Keep::on(&conn)
+                .put_picture(
+                    prw_pr::engine::PR,
+                    pr,
+                    1_000_000,
+                    &serde_json::to_string(&picture).unwrap(),
+                )
+                .unwrap();
+        }
+        prw_store::keep::Keep::on(&conn)
+            .note_put("ticket-part", "ABC-1@web", r#"{"built":true}"#)
+            .unwrap();
+        TestDb::hide_note(&conn, "ticket-part", "ABC-1@web").unwrap();
+
+        let rows = [row("ABC-1", true), row("ABC-2", true)];
+        let refs: Vec<&Value> = rows.iter().collect();
+        let lines = with_flow(&state_dir, &reg, 1_000_000, |flow| {
+            flow.pass(&mut conn, &refs, false)
+        });
+
+        assert_eq!(Ticket::of(&conn, "ABC-1").step(), Some(Step::Build));
+        assert_eq!(Ticket::of(&conn, "ABC-2").step(), Some(Step::Pr));
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert!(
+            lines[0].starts_with(
+                "the notes on tickets' parts cannot be read: ABC-1 stays where it is in this check ("
+            ),
+            "{lines:?}"
+        );
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+
+    #[test]
     fn a_ticket_at_plan_with_an_ended_session_and_no_code_moves() {
         let path = std::env::temp_dir().join(format!("prw-flow-no-code-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);

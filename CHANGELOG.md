@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket's second-repo session waits when PR Watch cannot read its note
+
+- **Fixed** A ticket's plan can name a change in a second repo, which gets its own session. When PR Watch could not read what it keeps about that session, it took it for a new one. It told the session Build it a second time, or started one although the repo's PR was open. The ticket could also move on before the second repo had its PR. Now both wait for the next check, and the log says what could not be read.
+
 ### PR Watch deletes its own old comment on a merged or closed PR once, not again at every check
 
 - **Fixed** PR Watch takes down its own comment about a conflict or failing checks when a teammate's PR is merged or closed. It now asks GitHub for that once. Before, it sent the same delete again at every check, for up to a week per PR. GitHub limits such calls. A comment that GitHub refuses to take down is still tried again.

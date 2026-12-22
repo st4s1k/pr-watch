@@ -94,7 +94,7 @@ impl ChatPane<'_> {
         Frame::new()
             .inner_margin(theme::PANE_TEXT_PAD)
             .show(ui, |ui| {
-                ui.label(RichText::new("No chat is open.").color(t.text));
+                ui.label(RichText::new("No chat is open.").color(t.muted));
                 ui.label(RichText::new("A card's Chat button opens its chat here.").color(t.muted));
                 ui.add_space(theme::SMALL_GAP);
                 ui.horizontal(|ui| {

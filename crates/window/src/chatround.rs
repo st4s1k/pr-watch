@@ -146,7 +146,7 @@ impl RoundView<'_> {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
+                    ui.spacing_mut().item_spacing.x = theme::ROW_GAP;
                     ui.label(
                         RichText::new("Recommended:")
                             .font(theme::semibold(theme::BODY))

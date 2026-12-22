@@ -102,11 +102,11 @@ impl MessageView<'_> {
             return None;
         }
         let gap = if self.run {
-            theme::TIGHT_GAP
+            theme::RUN_GAP
         } else {
-            theme::SMALL_GAP
+            theme::SENDER_GAP
         };
-        ui.add_space(gap);
+        ui.add_space(gap - ui.spacing().item_spacing.y);
         match self.message.form() {
             Form::Status => self.status(ui),
             Form::Changed => self.changed(ui),
@@ -362,7 +362,7 @@ impl MessageView<'_> {
             })
             .flatten();
         if form == Form::Card && !message.buttons.is_empty() {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 for (at, label) in message.buttons.iter().enumerate() {
                     let pressed = if at == 0 {
                         widgets::main_button(ui, label).clicked()
@@ -385,12 +385,17 @@ impl MessageView<'_> {
     fn sources(ui: &mut Ui, sources: &[Source]) {
         let t = theme::tokens(ui.ctx());
         ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
+            ui.spacing_mut().item_spacing.x = theme::ROW_GAP;
             ui.label(RichText::new("Read in").color(t.muted));
             for (at, source) in sources.iter().enumerate() {
                 if at > 0 {
-                    let word = if at == sources.len() - 1 { " and" } else { "," };
+                    let last = at == sources.len() - 1;
+                    let word = if last { "and" } else { "," };
+                    ui.spacing_mut().item_spacing.x = theme::ROW_GAP;
                     ui.label(RichText::new(word).color(t.muted));
+                }
+                if at + 2 < sources.len() {
+                    ui.spacing_mut().item_spacing.x = theme::NO_GAP;
                 }
                 let web = source.link.starts_with("http://") || source.link.starts_with("https://");
                 if web {
@@ -476,23 +481,22 @@ impl MessageView<'_> {
 }
 
 fn divider(ui: &mut Ui, text: &str, line: Color32, ink: Color32) {
-    let t = theme::tokens(ui.ctx());
     let (rect, response) =
         ui.allocate_exact_size(Vec2::new(ui.available_width(), theme::ROW), Sense::hover());
     response
         .widget_info(|| eframe::egui::WidgetInfo::labeled(eframe::egui::Role::Label, true, text));
-    ui.painter()
-        .hline(rect.x_range(), rect.center().y, Stroke::new(1.0, line));
     let galley = ui
         .painter()
         .layout_no_wrap(text.into(), theme::semibold(theme::SMALL), ink);
-    let label = eframe::egui::Rect::from_center_size(
-        rect.center(),
-        galley.size() + Vec2::new(theme::WIDE_GAP, 0.0),
-    );
-    ui.painter().rect_filled(label, 0.0, t.bg);
-    ui.painter()
-        .galley(label.center() - galley.size() / 2.0, galley, ink);
+    let words = Rect::from_center_size(rect.center(), galley.size());
+    for side in [
+        rect.left()..=words.left() - theme::SMALL_GAP,
+        words.right() + theme::SMALL_GAP..=rect.right(),
+    ] {
+        ui.painter()
+            .hline(side, rect.center().y, Stroke::new(1.0, line));
+    }
+    ui.painter().galley(words.min, galley, ink);
 }
 
 pub struct NewDivider;

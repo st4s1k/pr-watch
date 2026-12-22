@@ -239,3 +239,12 @@ fn a_typed_answer_sent_while_an_undo_waits_is_sent_or_kept() {
         "marked {marked:?}, the field holds {kept:?}"
     );
 }
+
+#[test]
+fn the_recommended_answer_stands_a_space_after_its_label() {
+    let chat = opened("round-gap.json", SINGLE, |_| {});
+    let label = chat.harness.get_by_label("Recommended:").rect();
+    let answer = chat.harness.get_by_label("Start from now.").rect();
+    let gap = answer.left() - label.right();
+    assert!(gap >= prw_ui::theme::ROW_GAP - 0.5, "{gap}");
+}

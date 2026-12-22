@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat's messages are easier to tell apart, and say what to do next
+
+- **Changed** Messages from two senders stand further apart than two messages from the same one.
+- **Changed** When no answer comes for 10 minutes, the chat says that the terminal shows what the session does. A chat with nothing in it says "No messages yet."
+- **Fixed** The places an answer was read in are written as a sentence, a card's buttons no longer leave a narrow chat, and a line of work that is cut shows whole when you point at it.
+
 ### Numbered lists in a chat and a draft line up
 
 - **Fixed** In a list, the words start at the same place on every line and stand clear of the number, also from 10 on. Before, the words touched the number, and a number of two digits moved its line to the right.

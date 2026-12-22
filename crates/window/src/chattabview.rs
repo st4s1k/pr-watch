@@ -31,7 +31,6 @@ pub struct ChatTabView<'a> {
 impl ChatTabView<'_> {
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ChatGo> {
         crate::profile_fn!();
-        let t = theme::tokens(ui.ctx());
         if self.state.id.is_none() {
             self.opening(ui);
             return None;
@@ -39,7 +38,7 @@ impl ChatTabView<'_> {
         let mut go = None;
         self.dropped(ui);
         Panel::bottom("chat_foot")
-            .frame(Frame::new().fill(t.bg))
+            .frame(Frame::new())
             .show_separator_line(false)
             .show(ui, |ui| self.foot(ui, &mut go));
         self.thread(ui, &mut go);
@@ -99,6 +98,7 @@ impl ChatTabView<'_> {
             Frame::new()
                 .inner_margin(theme::PANE_TIGHT_PAD)
                 .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing = theme::GAP;
                     if self.state.away && widgets::link(ui, "\u{2193} new", false).clicked() {
                         self.state.scroll.down = true;
                     }
@@ -210,6 +210,9 @@ impl ChatTabView<'_> {
                     && (message.kind != "draft" || (ready && !Thread::is_empty_draft(message)))
             })
             .collect();
+        if shown.is_empty() && self.state.sending.is_none() {
+            Self::system(ui, "No messages yet.");
+        }
         let last = thread.messages.last().map(|last| last.n);
         LongList::new(("chat", &self.state.id), "Chat", "message")
             .sticks(true)
@@ -353,7 +356,12 @@ impl ChatTabView<'_> {
             }
         }
         if thread.no_answer {
-            Self::system(ui, "No answer after 10 minutes.");
+            let words = if thread.terminal.is_some() {
+                "No answer after 10 minutes. The terminal shows what the session does."
+            } else {
+                "No answer after 10 minutes."
+            };
+            Self::system(ui, words);
             if let Some(session) = &thread.terminal {
                 ui.vertical_centered(|ui| {
                     if widgets::link(ui, "Open terminal", false).clicked() {

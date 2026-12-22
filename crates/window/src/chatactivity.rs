@@ -123,6 +123,7 @@ impl ActivityView<'_> {
             ui.painter().layout_job(job)
         };
         let galley = layout_text(ui, t.muted);
+        let cut = galley.elided;
         let width = (caret_box + gap + galley.size().x).min(avail);
         let (rect, response) = ui.allocate_exact_size(Vec2::new(width, theme::ROW), Sense::click());
         response.widget_info(|| WidgetInfo::labeled(Role::Button, true, summary));
@@ -140,7 +141,11 @@ impl ActivityView<'_> {
             rect.center().y - galley.size().y / 2.0,
         );
         ui.painter().galley(text_pos, galley, ink);
-        response
+        if cut {
+            response.on_hover_text(summary)
+        } else {
+            response
+        }
     }
 
     fn trace_box(&self, ui: &mut Ui, secs: i64, live_step: Option<&str>) -> Option<PathBuf> {
@@ -208,7 +213,7 @@ impl ActivityView<'_> {
         });
         for cmd in &self.activity.commands {
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
+                ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if cmd.failed {
                         Self::pill(ui, "failed");

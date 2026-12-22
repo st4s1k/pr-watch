@@ -660,7 +660,7 @@ fn a_session_that_did_not_answer_says_so_and_offers_its_terminal() {
         "chat-silent.json",
         prw.tool_read_answers("/api/chat", vec![silent]),
     );
-    harness.get_by_label("No answer after 10 minutes.");
+    harness.get_by_label("No answer after 10 minutes. The terminal shows what the session does.");
     harness.get_by_label("Open terminal").click();
     harness.run_steps(8);
     let screens = seen.lock().unwrap().screens.clone();
@@ -1046,4 +1046,61 @@ fn completed_reply_shows_done_fold_above_bubble_and_toggles_trace_on_click() {
     harness.get_by_label(summary).click();
     harness.run_steps(4);
     assert!(!label_shown(&harness, "Ran 1 command"));
+}
+
+#[test]
+fn a_chat_with_no_message_says_so() {
+    let (prw, _) = Watching::new();
+    let quiet = thread(|body| body["messages"] = json!([]));
+    let harness = chat_window(
+        "chat-quiet-words.json",
+        prw.tool_read_answers("/api/chat", vec![quiet]),
+    );
+    harness.get_by_label("No messages yet.");
+}
+
+fn words_colour(harness: &Harness<'static, App>, words: &str) -> egui::Color32 {
+    let shapes = &harness.output().shapes;
+    shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.text() == words => {
+                Some(text.galley.job.sections[0].format.color)
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("no {words}"))
+}
+
+#[test]
+fn a_pane_with_no_chat_says_it_as_quietly_as_every_empty_list() {
+    let (prw, _) = Watching::new();
+    let mut harness = window("chat-none.json", prw);
+    harness.state_mut().focus_pane(Pane::Chat);
+    harness.run_steps(6);
+    let muted = prw_ui::theme::SPRING_NIGHT.muted;
+    assert_eq!(words_colour(&harness, "No chat is open."), muted);
+}
+
+#[test]
+fn the_strip_above_the_box_stands_on_the_chats_own_ground() {
+    let (prw, _) = Watching::new();
+    let harness = chat_window("chat-strip-ground.json", prw);
+    let chip = harness.get_by_label("Stand-up").rect();
+    let ground = harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Rect(drawn)
+                if drawn.fill.a() == 255
+                    && drawn.rect.contains_rect(chip.expand(2.0))
+                    && clipped.clip_rect.contains_rect(chip) =>
+            {
+                Some(drawn.fill)
+            }
+            _ => None,
+        })
+        .next_back();
+    assert_eq!(ground, Some(prw_ui::theme::SPRING_NIGHT.panel));
 }

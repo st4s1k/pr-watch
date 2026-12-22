@@ -1380,3 +1380,161 @@ fn a_lists_marks_stand_on_one_line_and_apart_from_words_that_start_at_the_same_x
         bullets.get_by_label("one").rect().left() - bullets.get_by_label("\u{2022}").rect().right();
     assert!(gap >= theme::SMALL_GAP - 0.5, "a bullet's gap: {gap}");
 }
+
+fn message_of(body: &serde_json::Value) -> Message {
+    let thread = serde_json::from_value::<ThreadAnswer>(json!({"messages": [body]}));
+    let thread = Thread::from(thread.expect("a valid thread"));
+    thread.messages.into_iter().next().unwrap()
+}
+
+fn messages_harness(messages: Vec<Message>, width: f32) -> Harness<'static> {
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, crate::common::setup)
+        .with_size(egui::vec2(width, 400.0))
+        .build_ui(move |ui| {
+            for message in &messages {
+                let view = MessageView {
+                    message,
+                    last: false,
+                    run: message.run,
+                    widget: None,
+                    trace_open: true,
+                    round: RoundState::Ready,
+                };
+                view.show(ui);
+            }
+        });
+    harness.run();
+    harness
+}
+
+fn filled(harness: &Harness<'static>, fill: egui::Color32) -> Vec<egui::Rect> {
+    let shapes = &harness.output().shapes;
+    shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Rect(drawn) if drawn.fill == fill => Some(drawn.rect),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_places_an_answer_was_read_in_are_a_sentence() {
+    let link = "https://example.test/browse/SHOP-1";
+    let read = message_of(
+        &json!({"n": 1, "who": "session", "kind": "say", "text": "Done.",
+        "fields": {"sources": [{"label": "SHOP-1", "link": link}, {"label": "SHOP-2", "link": link},
+            {"label": "Stocktake:88", "link": ""}]}}),
+    );
+    let harness = messages_harness(vec![read], 600.0);
+    let first = harness.get_by_label("SHOP-1").rect();
+    let comma = harness.get_by_label(",").rect();
+    let second = harness.get_by_label("SHOP-2").rect();
+    assert!(
+        comma.left() - first.right() < 1.0,
+        "the comma stands apart: {first:?}, {comma:?}"
+    );
+    let last = harness.get_by_label("and").rect();
+    let gaps = [
+        second.left() - comma.right(),
+        last.left() - second.right(),
+        harness.get_by_label("Stocktake:88").rect().left() - last.right(),
+    ];
+    assert!(
+        gaps.iter().all(|gap| (gap - theme::ROW_GAP).abs() < 0.5),
+        "{gaps:?}"
+    );
+}
+
+#[test]
+fn bubbles_stand_4_px_apart_in_a_run_and_14_px_between_senders() {
+    let says = |n: i64, run: bool| {
+        message_of(
+            &json!({"n": n, "who": "session", "kind": "say", "run": run, "text": format!("Line {n}")}),
+        )
+    };
+    let harness = messages_harness(vec![says(1, false), says(2, true), says(3, false)], 400.0);
+    let bubbles = filled(&harness, SPRING_NIGHT.raised);
+    let [one, two, three] = bubbles[..] else {
+        panic!("three bubbles: {bubbles:?}");
+    };
+    assert!(
+        (two.top() - one.bottom() - 4.0).abs() < 0.5,
+        "{one:?} {two:?}"
+    );
+    assert!(
+        (three.top() - two.bottom() - 14.0).abs() < 0.5,
+        "{two:?} {three:?}"
+    );
+}
+
+#[test]
+fn a_dividers_words_stand_on_the_threads_own_ground() {
+    let compacted =
+        message_of(&json!({"n": 1, "who": "app", "kind": "compacted", "text": "Compacted"}));
+    let harness = messages_harness(vec![compacted], 400.0);
+    let patches: Vec<_> = filled(&harness, SPRING_NIGHT.bg)
+        .into_iter()
+        .filter(|rect| rect.width() < 200.0)
+        .collect();
+    assert!(patches.is_empty(), "a patch behind the words: {patches:?}");
+    let words = harness.get_by_label("Compacted").rect();
+    let crossed = harness.output().shapes.iter().any(|clipped| {
+        matches!(&clipped.shape, egui::Shape::LineSegment { points, .. }
+            if points[0].x < words.center().x && points[1].x > words.center().x)
+    });
+    assert!(!crossed, "the line runs through the words");
+}
+
+#[test]
+fn a_cards_buttons_wrap_inside_a_narrow_chat() {
+    let card = message_of(
+        &json!({"n": 1, "who": "session", "kind": "ticket-needed", "text": "A ticket is needed.",
+        "buttons": ["Open a ticket\u{2026}", "Chat about it", "Not needed"]}),
+    );
+    let width = 240.0;
+    let harness = messages_harness(vec![card], width);
+    let last = harness.get_by_label("Not needed").rect();
+    assert!(
+        last.right() <= width - theme::SMALL_GAP,
+        "{last:?} in {width}"
+    );
+}
+
+fn traced(files: usize) -> Message {
+    message_of(
+        &json!({"n": 1, "who": "session", "kind": "say", "text": "Done.", "fields": {"activity": {
+        "durationSecs": 74,
+        "commands": [{"command": "git status", "failed": false}],
+        "files": vec![json!({"path": "/w/a.rs", "name": "a.rs", "edited": false}); files]}}}),
+    )
+}
+
+#[test]
+fn a_commands_dot_stands_apart_from_the_command() {
+    let harness = messages_harness(vec![traced(1)], 400.0);
+    let command = harness.get_by_label("git status").rect();
+    let dot = harness
+        .get_all_by_label("\u{b7}")
+        .map(|node| node.rect())
+        .find(|dot| (dot.center().y - command.center().y).abs() < 4.0)
+        .expect("the command's dot");
+    assert!(
+        command.left() - dot.right() >= theme::SMALL_GAP - 0.5,
+        "{dot:?} {command:?}"
+    );
+}
+
+#[test]
+fn a_cut_summary_of_the_work_shows_whole_on_hover() {
+    let summary = "Thought 1m 14s \u{b7} 1 command \u{b7} 2 files";
+    for (width, labels) in [(140.0, 2), (400.0, 1)] {
+        let mut harness = messages_harness(vec![traced(2)], width);
+        harness.get_by_label(summary).hover();
+        for _ in 0..60 {
+            harness.step();
+        }
+        let shown = harness.query_all_by_label(summary).count();
+        assert_eq!(shown, labels, "the summary and its hover at {width}");
+    }
+}

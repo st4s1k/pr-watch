@@ -47,10 +47,7 @@ fn red(url: &str) -> Picture {
     }
 }
 
-#[test]
-fn checks_shell_reruns_failed_check_once_and_hands_over_session_job() {
-    let mut world = World::new("checks-shell");
-    world.pr(KEY, Pr::InReview, red(RUN));
+fn runs_again_once() -> MockGitHost {
     let mut host = MockGitHost::new();
     host.expect_failed_runs()
         .returning(|_, _| Ok(vec!["555".to_string()]));
@@ -58,6 +55,14 @@ fn checks_shell_reruns_failed_check_once_and_hands_over_session_job() {
         .withf(|_, run| run == "555")
         .times(1)
         .returning(|_, _| Wrote::Done(String::new()));
+    host
+}
+
+#[test]
+fn checks_shell_reruns_failed_check_once_and_hands_over_session_job() {
+    let mut world = World::new("checks-shell");
+    world.pr(KEY, Pr::InReview, red(RUN));
+    let host = runs_again_once();
     let checks = Checks::of(&host);
     checks.rerun(&mut world.ctx(NOW)).unwrap();
     checks.rerun(&mut world.ctx(NOW)).unwrap();
@@ -190,6 +195,22 @@ fn a_list_that_was_not_reached_is_asked_for_again_at_the_next_check() {
         reach: Reach::Offline,
         why: "no such host".into(),
     });
+}
+
+#[test]
+fn a_pr_that_cannot_be_read_stops_no_re_run_of_another() {
+    let mut world = World::new("checks-unread");
+    let unread = "orders#100";
+    world.pr(unread, Pr::InReview, red(RUN));
+    world.damage_picture(unread);
+    world.pr(KEY, Pr::InReview, red(RUN));
+    let host = runs_again_once();
+
+    let (done, said) = log::captured(|| Checks::of(&host).rerun(&mut world.ctx(NOW)));
+
+    assert!(done.is_ok(), "{done:?}");
+    assert!(said[0].starts_with(&format!("{unread}: ")), "{said:?}");
+    assert!(Rerun::of(&world.conn, KEY).unwrap()[0].1.ok);
 }
 
 #[test]

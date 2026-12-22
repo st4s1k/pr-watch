@@ -155,6 +155,12 @@ pub fn action(line: &str) {
     tracing::info!("{line}");
 }
 
+pub fn part_ran<E: std::fmt::Display>(step: &str, part: &str, done: Result<(), E>) {
+    if let Err(why) = done {
+        action(&format!("{step}: {part}: {why}"));
+    }
+}
+
 pub fn event(line: &str) {
     tracing::info!(target: "events", "{line}");
 }

@@ -10,7 +10,7 @@ use prw_core::sessions::MockSessions;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
-use prw_pr::picture::Picture;
+use prw_pr::picture::{MergeFacts, Picture, Review};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
@@ -23,6 +23,34 @@ use serde_json::json;
 use crate::parts::MergeParts;
 
 const SEEN: i64 = 1_000_000;
+
+pub(crate) fn approved(head: &str) -> Picture {
+    Picture {
+        head: head.parse().ok(),
+        base: "main".into(),
+        main: "main".into(),
+        approvals: 1,
+        reviews: vec![
+            Review {
+                mine: true,
+                head: head.parse().ok(),
+                ..Default::default()
+            },
+            Review {
+                by: "ann".into(),
+                state: "APPROVED".into(),
+                head: head.parse().ok(),
+                by_a_person: true,
+                ..Default::default()
+            },
+        ],
+        merge_facts: MergeFacts {
+            review_decision: "APPROVED".into(),
+            ..Default::default()
+        },
+        ..Picture::default()
+    }
+}
 
 #[derive(Default)]
 pub(crate) struct Mocks {
@@ -99,6 +127,12 @@ impl World {
         let facts = serde_json::to_string(&picture).unwrap();
         keep::Keep::on(&self.conn)
             .put_picture(PR, key, SEEN, &facts)
+            .unwrap();
+    }
+
+    pub fn damage_picture(&self, key: &str) {
+        keep::Keep::on(&self.conn)
+            .put_picture(PR, key, SEEN, "{")
             .unwrap();
     }
 

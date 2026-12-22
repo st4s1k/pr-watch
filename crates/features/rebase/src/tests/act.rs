@@ -54,6 +54,22 @@ fn nothing_is_rebased_outside_the_working_hours_and_inside_it_is() {
 }
 
 #[test]
+fn a_pr_that_cannot_be_read_stops_no_rebase_of_another() {
+    let mut world = behind("act-unread", Pr::BehindMain);
+    auto_rebasing(&world);
+    let unread = "orders#100";
+    world.pr(unread, Pr::BehindMain, picture("eeee555"));
+    world.damage_picture(unread);
+    let mut mocks = Mocks::default();
+    mocks.rebases_and_lands(None, "Rebased on main");
+
+    let ((), said) = log::captured(|| acted(&mut world, &mocks, NOW));
+
+    assert_eq!(world.state(KEY), Pr::InReview);
+    assert!(said[0].starts_with(&format!("{unread}: ")), "{said:?}");
+}
+
+#[test]
 fn auto_rebase_clears_cached_behind_main_and_behind_by() {
     let mut world = World::new("clears-behind");
     let mut card = picture("0000111");

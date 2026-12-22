@@ -20,13 +20,10 @@ impl Act<'_> {
         let unread = round.unread();
         let ctx = &mut Ctx::of(round);
         let checks = Checks::of(parts.host);
-        let done = Ask::run(ctx, parts.host)
-            .and_then(|()| checks.rerun(ctx))
-            .and_then(|()| Checks::sessions(ctx, &parts))
-            .and_then(|()| Merge::of(parts.host).run(ctx, &unread));
-        if let Err(why) = done {
-            log::action(&format!("merge: {}", why.line));
-        }
+        log::part_ran("merge", "reviewers", Ask::run(ctx, parts.host));
+        log::part_ran("merge", "re-runs", checks.rerun(ctx));
+        log::part_ran("merge", "check sessions", Checks::sessions(ctx, &parts));
+        log::part_ran("merge", "merges", Merge::of(parts.host).run(ctx, &unread));
     }
 
     pub fn base(round: &mut Round, host: Option<&dyn GitHost>) {
@@ -35,3 +32,7 @@ impl Act<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/act.rs"]
+mod tests;

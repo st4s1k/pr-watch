@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One PR that cannot be read no longer stops the merges and rebases of your other PRs
+
+- **Fixed** When PR Watch cannot read what it stored about one PR, its other PRs go on. Approved PRs merge, reviewers are asked, red checks run again and PRs behind main are rebased. Before, that one PR could stop all of this at every check. The log now names the PR that could not be read.
+
 ### In Activity, a press that failed says so under its own row
 
 - **Fixed** When **Undo**, **Move to Every repo** or **Dismiss** on a learned rule fails, the reason now shows under that rule's links. It stays there when another press goes well. Before, it stood at the top of the list as "Activity did not answer", and the next good press wiped it. While a press waits for its answer, its links are off, so a second press is no longer lost without a word.

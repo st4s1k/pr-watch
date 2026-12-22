@@ -94,74 +94,77 @@ impl<'a> Checks<'a> {
     }
 
     pub fn rerun(&self, ctx: &mut Ctx) -> Result<(), Failure> {
-        for key in PullRequest::free_keys(ctx)? {
-            let picture = ctx.shared_picture(&key)?;
-            let Some(repo) = Self::repo_of(ctx.state_dir, &key).filter(|_| {
-                ChecksRule::red(&picture)
-                    && picture.check_flags.rerun_due
-                    && !picture.check_flags.main_red
-            }) else {
-                continue;
-            };
-            let Some(head) = picture.head.clone() else {
-                continue;
-            };
-            ctx.conn.end_read();
-            if PullRequest::read(ctx, &key)?.is_none_or(|pr| pr.kept().parked) {
-                continue;
-            }
-            let picture = ctx.fresh_picture(&key)?;
-            if !ChecksRule::red(&picture)
-                || !picture.check_flags.rerun_due
-                || picture.check_flags.main_red
-            {
-                continue;
-            }
-            let runs = match self.host.failed_runs(&repo, &head) {
-                Ok(runs) => runs,
-                Err(why) if ChecksRule::refused_list(&why) => {
-                    log::action(&format!(
-                        "{key}: GitHub refused the list of its failed runs, so the check is not run again: {why}"
-                    ));
-                    Vec::new()
-                }
-                Err(why) => {
-                    log::action(&format!("{key}: its failed runs were not listed: {why}"));
-                    continue;
-                }
-            };
-            let mut outcomes: Vec<RerunOutcome> = Vec::new();
-            for id in &runs {
-                let wrote = self.host.rerun_failed(&repo, id);
-                let outcome = ChecksRule::classify_rerun(id, &wrote);
-                if outcome.ok {
-                    log::action(&format!("{key}: run {id} runs again"));
-                } else {
-                    log::action(&format!(
-                        "{key}: run {id} was not run again: {}",
-                        outcome.why
-                    ));
-                }
-                outcomes.push(outcome);
-            }
-            let Some(read) = ReadAt::of(
-                Some(head),
-                0,
-                RerunSnap {
-                    key: key.clone(),
-                    picture,
-                },
-            ) else {
-                continue;
-            };
-            let decision = ChecksRule::decide_rerun(&read, &runs, &outcomes, ctx.now);
-            Shell {
-                reg: ctx.reg,
-                now: ctx.now,
-            }
-            .apply_changes(ctx.conn, &decision.changes)
-            .map_err(ShellError::into_failure)?;
+        let keys = PullRequest::free_keys(ctx)?;
+        PullRequest::each(ctx, &keys, |ctx, key| self.rerun_one(ctx, key))
+    }
+
+    fn rerun_one(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        let picture = ctx.shared_picture(key)?;
+        let Some(repo) = Self::repo_of(ctx.state_dir, key).filter(|_| {
+            ChecksRule::red(&picture)
+                && picture.check_flags.rerun_due
+                && !picture.check_flags.main_red
+        }) else {
+            return Ok(());
+        };
+        let Some(head) = picture.head.clone() else {
+            return Ok(());
+        };
+        ctx.conn.end_read();
+        if PullRequest::read(ctx, key)?.is_none_or(|pr| pr.kept().parked) {
+            return Ok(());
         }
+        let picture = ctx.fresh_picture(key)?;
+        if !ChecksRule::red(&picture)
+            || !picture.check_flags.rerun_due
+            || picture.check_flags.main_red
+        {
+            return Ok(());
+        }
+        let runs = match self.host.failed_runs(&repo, &head) {
+            Ok(runs) => runs,
+            Err(why) if ChecksRule::refused_list(&why) => {
+                log::action(&format!(
+                    "{key}: GitHub refused the list of its failed runs, so the check is not run again: {why}"
+                ));
+                Vec::new()
+            }
+            Err(why) => {
+                log::action(&format!("{key}: its failed runs were not listed: {why}"));
+                return Ok(());
+            }
+        };
+        let mut outcomes: Vec<RerunOutcome> = Vec::new();
+        for id in &runs {
+            let wrote = self.host.rerun_failed(&repo, id);
+            let outcome = ChecksRule::classify_rerun(id, &wrote);
+            if outcome.ok {
+                log::action(&format!("{key}: run {id} runs again"));
+            } else {
+                log::action(&format!(
+                    "{key}: run {id} was not run again: {}",
+                    outcome.why
+                ));
+            }
+            outcomes.push(outcome);
+        }
+        let Some(read) = ReadAt::of(
+            Some(head),
+            0,
+            RerunSnap {
+                key: key.to_string(),
+                picture,
+            },
+        ) else {
+            return Ok(());
+        };
+        let decision = ChecksRule::decide_rerun(&read, &runs, &outcomes, ctx.now);
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
         Ok(())
     }
 
@@ -233,10 +236,10 @@ impl<'a> Checks<'a> {
     }
 
     pub fn sessions(ctx: &mut Ctx, parts: &MergeParts) -> Result<(), Failure> {
-        for key in PullRequest::free_keys(ctx)? {
-            CheckSession { key: &key }.start(ctx, Some(parts))?;
-        }
-        Ok(())
+        let keys = PullRequest::free_keys(ctx)?;
+        PullRequest::each(ctx, &keys, |ctx, key| {
+            CheckSession { key }.start(ctx, Some(parts))
+        })
     }
 
     fn start(

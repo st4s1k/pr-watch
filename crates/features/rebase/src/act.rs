@@ -187,21 +187,22 @@ impl Act {
         let mut keys = PullRequest::free_keys(ctx)?;
         keys.sort();
         let looks = Looks::of(ctx, rebases.state_dir);
-        for key in &keys {
-            Self::turn(ctx, rebases, key, &looks, By::Check)?;
-        }
+        PullRequest::each(ctx, &keys, |ctx, key| {
+            Self::turn(ctx, rebases, key, &looks, By::Check)
+        })?;
         if !looks.working {
             return Ok(());
         }
-        for key in Followers::pushed(ctx)? {
-            if keys.contains(&key)
-                && Self::on(ctx, looks.settings.auto_rebase(), &key, REBASE_SWITCH)?
-                && Followers::any(ctx, &key)?
+        let mut pushed = Followers::pushed(ctx)?;
+        pushed.retain(|key| keys.contains(key));
+        PullRequest::each(ctx, &pushed, |ctx, key| {
+            if Self::on(ctx, looks.settings.auto_rebase(), key, REBASE_SWITCH)?
+                && Followers::any(ctx, key)?
             {
-                Followers { rebases }.move_in(&DirectCtx::on(ctx), &key, By::Check);
+                Followers { rebases }.move_in(&DirectCtx::on(ctx), key, By::Check);
             }
-        }
-        Ok(())
+            Ok(())
+        })
     }
 
     pub fn one(ctx: &mut Ctx, rebases: Rebases, key: &str) -> Result<(), Failure> {

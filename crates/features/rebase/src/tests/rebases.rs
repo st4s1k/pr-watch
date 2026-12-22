@@ -558,6 +558,24 @@ fn a_follower_passed_over_at_one_check_moves_at_a_later_one() {
 }
 
 #[test]
+fn a_pushed_pr_that_cannot_be_read_stops_no_follower_of_another() {
+    let mut world = World::new("follows-beside-unread");
+    let mut stack = pushed_below(&mut world);
+    stack.holds.push(("0000111", "dddd444"));
+    let unread = "billing#9";
+    world.pr(unread, Pr::InReview, picture("ffff666"));
+    keep::Keep::on(&world.conn)
+        .note_put(FROM, unread, "ffff000")
+        .unwrap();
+    world.damage_picture(unread);
+    let (mocks, stack) = moving(stack);
+
+    checked(&mut world, &mocks);
+
+    assert_eq!(pushes_above(&stack), 1);
+}
+
+#[test]
 fn a_check_leaves_a_teammates_pr_on_top_alone() {
     let mut world = World::new("follows-check-teammate");
     let mut stack = pushed_below(&mut world);

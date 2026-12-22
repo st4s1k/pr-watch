@@ -92,3 +92,18 @@ fn a_repo_with_no_past_reviews_is_marked_as_asked_nobody() {
         Some("nobody")
     );
 }
+
+#[test]
+fn a_pr_of_a_repo_no_longer_watched_is_not_read() {
+    let mut world = to_ask("ask-unwatched");
+    let unwatched = "billing#9";
+    world.pr(unwatched, Pr::InReview, Picture::default());
+    world.damage_picture(unwatched);
+    let host = host_with(|| Ok(vec![]));
+
+    let (done, said) = log::captured(|| Ask::run(&mut world.ctx(NOW), &host));
+
+    assert!(done.is_ok(), "{done:?}");
+    assert_eq!(said, Vec::<String>::new());
+    assert!(Asked::get(&world.conn, KEY).unwrap().is_some());
+}

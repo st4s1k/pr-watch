@@ -1,42 +1,14 @@
 use prw_core::githost::{MergeMethod, MockGitHost, Wrote};
-use prw_pr::picture::{MergeFacts, Picture, Review};
+use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 
-use crate::world::World;
+use crate::world::{approved, World};
 
 use super::*;
 
 const KEY: &str = "orders#167";
 const DAY_BEGAN: i64 = 20_000 * 86_400;
 const NOON: i64 = DAY_BEGAN + 12 * 3600;
-
-fn approved(head: &str) -> Picture {
-    Picture {
-        head: head.parse().ok(),
-        base: "main".into(),
-        main: "main".into(),
-        approvals: 1,
-        reviews: vec![
-            Review {
-                mine: true,
-                head: head.parse().ok(),
-                ..Default::default()
-            },
-            Review {
-                by: "ann".into(),
-                state: "APPROVED".into(),
-                head: head.parse().ok(),
-                by_a_person: true,
-                ..Default::default()
-            },
-        ],
-        merge_facts: MergeFacts {
-            review_decision: "APPROVED".into(),
-            ..Default::default()
-        },
-        ..Picture::default()
-    }
-}
 
 fn host() -> MockGitHost {
     let mut host = MockGitHost::new();

@@ -48,9 +48,7 @@ impl Act<'_> {
     }
 
     fn ran(part: &str, done: Result<(), Failure>) {
-        if let Err(why) = done {
-            log::action(&format!("push: {part}: {}", why.line));
-        }
+        log::part_ran("push", part, done);
     }
 
     fn pushes(ctx: &mut Ctx, state_dir: &StateDir, push: &Push) -> Result<(), Failure> {

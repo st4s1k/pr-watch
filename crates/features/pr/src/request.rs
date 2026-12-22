@@ -592,6 +592,21 @@ impl PullRequest {
         Ok(keys)
     }
 
+    pub fn each(
+        ctx: &mut Ctx,
+        keys: &[String],
+        mut work: impl FnMut(&mut Ctx, &str) -> Result<(), Failure>,
+    ) -> Result<(), Failure> {
+        for key in keys {
+            match work(ctx, key) {
+                Err(why) if why.store => return Err(why),
+                Err(why) => log::action(&format!("{key}: {}", why.line)),
+                Ok(()) => {}
+            }
+        }
+        Ok(())
+    }
+
     pub fn handed_over(ctx: &Ctx, key: &str, work: PrWork) -> Option<Enqueued> {
         let handed = ctx.reg.hand_over(key, work)?;
         if handed == Enqueued::Started {

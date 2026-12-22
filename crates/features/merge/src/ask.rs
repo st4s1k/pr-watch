@@ -43,21 +43,21 @@ impl Ask<'_> {
         }
         let mut keys = PullRequest::free_keys(ctx)?;
         keys.sort();
-        for key in keys {
-            let picture = ctx.shared_picture(&key)?;
+        PullRequest::each(ctx, &keys, |ctx, key| {
             let Some(repo) = key
                 .parse::<PrKey>()
                 .ok()
                 .and_then(|pr| pr.repo_name())
                 .and_then(|name| watched.iter().find(|r| r.name == name).cloned())
             else {
-                continue;
+                return Ok(());
             };
+            let picture = ctx.shared_picture(key)?;
             if !picture.mine || picture.flags.draft {
-                continue;
+                return Ok(());
             }
             let Some(read) = ReadAt::of(picture.head.clone(), 0, &*picture) else {
-                continue;
+                return Ok(());
             };
             let ask = Ask {
                 repo: &repo,
@@ -70,8 +70,8 @@ impl Ask<'_> {
             if again_on {
                 ask.again(ctx)?;
             }
-        }
-        Ok(())
+            Ok(())
+        })
     }
 
     fn source(&self) -> String {

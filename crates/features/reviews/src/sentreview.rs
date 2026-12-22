@@ -53,7 +53,7 @@ impl SentReview<'_> {
         let mut bodies: Vec<String> = self
             .inline
             .iter()
-            .map(|one| Footer::Inline.add(&one.body))
+            .map(|one| Footer::Inline.add(&one.body).trim().to_string())
             .collect();
         bodies.sort();
         bodies

@@ -90,6 +90,19 @@ fn review_ids_and_comment_ids_are_never_compared_across() {
 }
 
 #[test]
+fn a_comment_that_starts_with_an_empty_line_is_found_however_github_keeps_it() {
+    let body = format!("\n {BODY}");
+    for kept in [&body, BODY] {
+        let notes = [note(5001, "me", &Footer::Short.add(kept))];
+        assert_eq!(
+            floor(100, 5000).note(&notes, "me", &body),
+            Some("5001".into()),
+            "{kept:?}"
+        );
+    }
+}
+
+#[test]
 fn a_kind_without_a_floor_finds_nothing() {
     let sent = Footer::Short.add(BODY);
     let none = Floor::default();

@@ -324,6 +324,44 @@ fn a_post_of_inline_comments_alone_github_did_not_answer_is_found_by_its_comment
 }
 
 #[test]
+fn a_post_whose_inline_comment_starts_with_an_empty_line_is_found_however_github_keeps_it() {
+    for kept in ["\n a finding", "a finding"] {
+        let host = holding(
+            reading(twice(vec![review(43, "me", HEAD, "")]), 1..=2),
+            vec![inline(43, kept)],
+        );
+        let mut sent = Sent::inline_only();
+        sent.inline[0].body = "\n a finding".into();
+
+        assert_eq!(
+            sent.post(unsure(), host),
+            (Ok("43".into()), Vec::new()),
+            "{kept:?}"
+        );
+    }
+}
+
+#[test]
+fn a_post_whose_text_starts_with_an_empty_line_is_found_however_github_keeps_it() {
+    for kept in ["\n a finding", "a finding"] {
+        let host = holding(
+            reading(twice(vec![review(43, "me", HEAD, kept)]), 1..=2),
+            Vec::new(),
+        );
+        let sent = Sent {
+            body: "\n a finding",
+            ..Sent::text()
+        };
+
+        assert_eq!(
+            sent.post(unsure(), host),
+            (Ok("43".into()), Vec::new()),
+            "{kept:?}"
+        );
+    }
+}
+
+#[test]
 fn an_earlier_review_of_other_inline_comments_at_the_head_is_not_taken_for_this_post() {
     let host = holding(
         reads_back(twice(vec![review(42, "me", HEAD, "")])),

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review that landed is found also when a comment starts with an empty line
+
+- **Fixed** When GitHub does not answer a review's post, PR Watch looks on the PR whether it landed. It now finds the post also when its text or one of its comments starts with a space or an empty line. Before, it said that nothing was on the PR and that posting again was safe, so the review could post all its comments twice.
+
 ### On the first check of a server, a login read that times out no longer makes your own PRs a teammate's
 
 - **Fixed** When your GitHub login times out on the first check of a server, its repos now count as not read, with the reason, and the next check reads them again. Before, your own PRs came out as a teammate's. They stayed at "from the next push (repo just added)" also after PR Watch knew who you are.

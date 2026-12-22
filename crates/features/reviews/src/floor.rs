@@ -76,7 +76,7 @@ impl Floor {
             notes
                 .iter()
                 .filter(|one| Self::mine(one.by.as_deref(), me) && one.id > floor)
-                .filter(|one| one.body.trim() == sent)
+                .filter(|one| one.body.trim() == sent.trim())
                 .map(|one| one.id),
         )
     }
@@ -89,7 +89,7 @@ impl Floor {
         if body.is_empty() {
             String::new()
         } else {
-            Footer::Short.add(body)
+            Footer::Short.add(body).trim().to_string()
         }
     }
 

@@ -51,7 +51,7 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 
 | Concept | Owner | Crate | Strays today | Removed by |
 |---|---|---|---|---|
-| GitHub | `GhCli` and `Gh` | adapters | none: `Gh::find` has one caller, `GhCli::find` | done |
+| GitHub | the ports `GitHost` and `ReleaseFeed`; `GithubApi` in adapters | core | none: only `Adapters` (`crates/cli`) makes a `GithubApi` | done |
 | git | `Git` | core | `Command::new` calls, see clippy | none queued |
 | Jira | the port `TicketBoard`; `RestBoard` in adapters | core | none counted | none queued |
 | AI provider | `Cli` and `Provider` (`cli`) | core | not counted | none queued |

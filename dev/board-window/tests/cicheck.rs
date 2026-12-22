@@ -789,6 +789,16 @@ fn a_change_of_a_crate_the_board_does_not_build_with_starts_only_linux() {
 }
 
 #[test]
+fn a_change_of_the_nextest_settings_starts_linux_beside_the_checks_of_the_other_files() {
+    let settings = ".config/nextest.toml";
+    assert_eq!(
+        started_by(&[settings, "dev/board-window/src/lib.rs"]),
+        ["linux", "board"]
+    );
+    assert_eq!(started_by(&[settings]), ["linux"]);
+}
+
+#[test]
 fn every_test_step_keeps_its_files_in_memory() {
     let file =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/linux-check.yml");
@@ -1641,6 +1651,50 @@ fn rust_yml_and_linux_check_run_only_the_dev_tests_the_test_step_does_not_run_by
             "{name} does not name the filter word for word: {text}"
         );
     }
+    let modules = dev_only_window_modules();
+    assert!(modules.contains(&"devchat".to_string()), "{modules:?}");
+    let named: Vec<&str> = filter.split(['(', '|', ')']).collect();
+    let missing: Vec<&String> = modules
+        .iter()
+        .filter(|module| !named.contains(&module.as_str()))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "no CI step runs the tests of these dev modules of crates/window/tests/all.rs: {missing:?}"
+    );
+}
+
+fn dev_only_window_modules() -> Vec<String> {
+    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/window/tests");
+    let all = std::fs::read_to_string(tests.join("all.rs")).unwrap();
+    let mut modules = vec![];
+    let mut dev = false;
+    let mut file = None;
+    for line in all.lines() {
+        if let Some(path) = line.strip_prefix("#[path = \"") {
+            file = path.strip_suffix("\"]").map(String::from);
+        } else if line.starts_with("#[") {
+            dev |= line.contains("feature = \"dev\"") && !line.contains("not(feature = \"dev\")");
+        } else {
+            let file = file.take();
+            let gated = std::mem::take(&mut dev);
+            let Some(name) = line
+                .strip_prefix("mod ")
+                .and_then(|rest| rest.strip_suffix(';'))
+            else {
+                continue;
+            };
+            let file = file.unwrap_or_else(|| format!("{name}.rs"));
+            if gated
+                && std::fs::read_to_string(tests.join(file))
+                    .unwrap()
+                    .contains("#[test]")
+            {
+                modules.push(name.to_string());
+            }
+        }
+    }
+    modules
 }
 
 #[test]

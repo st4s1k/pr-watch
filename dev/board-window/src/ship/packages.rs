@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 pub const DEV_FILTER: &str = concat!(
     "(package(=prw-app) & (binary(=pr-watch-app) | test(/^devchat::/))) | ",
     "(package(=prw-window) & (",
-    "test(/^(devchat|devpanes|profile|uikit|windowhosts|devchatbutton::developer)::/) | ",
+    "test(/^(devchat|devpanes|profile|uikit|windowhosts|usageline|devchatbutton::developer)::/) | ",
     "test(/^icon::dev_/) | ",
     "test(/^iconbar::build_notifications_uses_bell_icon$/) | ",
     "test(/^look::ui_kit_picture$/) | ",

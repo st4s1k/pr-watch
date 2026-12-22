@@ -149,8 +149,8 @@ impl StopAll<'_> {
                 format!("{line} · {why}")
             });
         }
-        if !w.tmux.has(STOP) {
-            w.tmux.start(
+        if !w.host.has(STOP) {
+            w.host.start(
                 STOP,
                 &format!("LANE= {} stop-wait", Program::run_line(w.tools)),
             );
@@ -188,7 +188,7 @@ impl StopAll<'_> {
         };
         let mut on: Vec<String> = LOOPS
             .iter()
-            .filter(|(name, _)| self.w.tmux.has(name))
+            .filter(|(name, _)| self.w.host.has(name))
             .map(|(_, what)| what.to_string())
             .collect();
         for (_, what) in more_workers {
@@ -205,7 +205,7 @@ impl StopAll<'_> {
 
     pub(crate) fn stop_wait(&self) -> Told {
         let w = self.w;
-        w.tmux.kill(RESTART);
+        w.host.kill(RESTART);
         for mark in w.named(".restart-") {
             w.remove(&mark);
         }
@@ -275,13 +275,13 @@ impl StopAll<'_> {
         let folders = self.more_folders();
         self.append(STOPPED, "ending");
         for name in LOOPS.iter().map(|l| l.0).chain([HEALTH]) {
-            w.tmux.kill(name);
+            w.host.kill(name);
         }
         for (name, _) in self.more_workers().unwrap_or_default() {
-            w.tmux.kill(&name);
+            w.host.kill(&name);
         }
         for name in [SWEEP, DOCS_SWEEP, DIG, OPTIMIZER] {
-            w.tmux.kill(name);
+            w.host.kill(name);
         }
         self.end_sessions();
         w.ends.free_origin();

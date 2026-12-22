@@ -51,7 +51,7 @@ impl Starts<'_> {
             }
             (w.sleep)(1);
         }
-        w.tmux.kill(STOP);
+        w.host.kill(STOP);
         w.remove(STOPPED);
         for id in LANES.iter().take(RUNNERS).map(|l| l.0) {
             Holds::set_text(&w.dir(), Kind::Stopped, id, "");
@@ -75,7 +75,7 @@ impl Starts<'_> {
         if !loops.start_runner(QUEUE, first) {
             return lines(&[format!("already running: {}", attach_hint(QUEUE))]);
         }
-        if !w.tmux.has(RESTART) {
+        if !w.host.has(RESTART) {
             w.remove(".restarting");
         }
         lines(&[format!(

@@ -162,7 +162,7 @@ fn the_watchdog_gone_or_no_look_in_10_min() {
             Facts::watchdog_looks,
             &without(world(), "pr-watch-watchdog")
         ),
-        ["watchdog: its tmux session is gone · dev session"]
+        ["watchdog: its session is gone · dev session"]
     );
     let mut never = world();
     never.watchdog_look = None;
@@ -526,14 +526,14 @@ fn the_board_agrees_with_folders_tmux_and_log() {
     );
     assert_eq!(
         lines(Facts::board_agrees, &without(world(), TOOLS)),
-        ["board: the tools runner shows running, its tmux session is not running · tools"]
+        ["board: the tools runner shows running, its session is not running · tools"]
     );
     assert_eq!(
         lines(
             Facts::board_agrees,
             &tools(json!({"runner": {"running": false}}))
         ),
-        ["board: the tools runner shows not running, its tmux session is running · tools"]
+        ["board: the tools runner shows not running, its session is running · tools"]
     );
     let mut flying = tools(json!({"queue": {"count": 31}, "flight": {}}));
     flying.folders.insert("tools".into(), 32);

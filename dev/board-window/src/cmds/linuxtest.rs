@@ -1,7 +1,7 @@
 use super::devhome::DevHome;
 use super::devsetup::NEXTEST;
 use super::limited::{self, Ended};
-use crate::control::{mux, HostSessions, Tmux};
+use crate::control::{mux, HostSessions, SessionHost};
 use crate::error::{Error, IoAt};
 use crate::program::UTILITY;
 use crate::ship::cargo::Cargo;

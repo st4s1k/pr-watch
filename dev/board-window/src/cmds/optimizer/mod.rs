@@ -9,7 +9,7 @@ use super::refactorfind::read_answer;
 use super::trace::TraceViews;
 use crate::cmds::devhome::DevHome;
 use crate::control::holds::Holds;
-use crate::control::Tmux;
+use crate::control::SessionHost;
 use crate::error::IoAt;
 use crate::program::Program;
 use crate::queue::pairs::Pairs;
@@ -336,8 +336,8 @@ fn today() -> String {
     Zoned::now().strftime("%Y-%m-%d").to_string()
 }
 
-pub fn run_rotation(tools: &Path, day: &str, tmux: &dyn Tmux) {
-    let said = start(tools, Some(day), tmux).unwrap_or_else(|why| why.to_string());
+pub fn run_rotation(tools: &Path, day: &str, host: &dyn SessionHost) {
+    let said = start(tools, Some(day), host).unwrap_or_else(|why| why.to_string());
     files::say(tools, &format!("optimizer: {day}: {said}"));
 }
 
@@ -370,16 +370,16 @@ fn latest_trace(tools: &Path) -> (String, String) {
     (today(), String::new())
 }
 
-pub fn start(tools: &Path, day: Option<&str>, tmux: &dyn Tmux) -> Result<String, Error> {
-    if tmux.has(OPTIMIZER) {
+pub fn start(tools: &Path, day: Option<&str>, host: &dyn SessionHost) -> Result<String, Error> {
+    if host.has(OPTIMIZER) {
         return Ok("an optimizer pass already runs".into());
     }
     let day = day.map_or_else(String::new, |d| format!(" --day {d}"));
-    tmux.start(
+    host.start(
         OPTIMIZER,
         &format!("LANE=tools {} optimizer{day}", Program::utility_line(tools)),
     );
-    if !tmux.has(OPTIMIZER) {
+    if !host.has(OPTIMIZER) {
         return Err(Error::Failed(
             "session host did not start the optimizer".into(),
         ));

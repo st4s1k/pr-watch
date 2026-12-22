@@ -22,7 +22,7 @@ Claude Code reloads it by itself when its files change, so board items need no /
 
 ## What happens by itself
 
-tmux `pr-watch-tools-runner` (`prw-dev run loop` with LANE `tools`, the program itself, started by `prw-dev run start`; run by Rust since
+Session `pr-watch-tools-runner` (`prw-dev run loop` with LANE `tools`, the program itself, started by `prw-dev run start`; run by Rust since
 2026-11-11: `prw-dev run loop`, `board-window/src/loops/`; the check, the landing and the park are
 `board-window/src/toolsland/`, in the same process), one item at a time:
 
@@ -54,7 +54,7 @@ tmux `pr-watch-tools-runner` (`prw-dev run loop` with LANE `tools`, the program 
    in progress there: it waits). The worktree and the branch go.
 7. No restart after a merge. Each runner, the tests job, the watchdog, the errors loop and the health loop watch their
    own program file. A new build makes each one start again by itself. A runner does it after its item. The errors loop
-   does it after its triage session. Their marks are `.restart-<tmux session>`, and `restart-wait` runs in its own tmux
+   does it after its triage session. Their marks are `.restart-<session>`, and `restart-wait` runs in its own
    session. Session prompts under `runner/` are read at each session start. The item is Done as soon as the clone has it.
    Its note is "live in the clone", or "the board reloads by itself" for a board change.
 

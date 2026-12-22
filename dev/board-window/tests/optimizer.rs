@@ -10,7 +10,7 @@ use prw_dev::cmds::optimizer::scorecard::{
 use prw_dev::cmds::optimizer::{
     add_item, existing_ids_in, open_topic, open_trace_keys_in, run_rotation, shipped_ids_in, start,
 };
-use prw_dev::control::Tmux;
+use prw_dev::control::SessionHost;
 use prw_dev::queue::devbug::DevBug;
 use prw_dev::queue::pairs::Pairs;
 use prw_dev::reader::items::{Item, Kind as ItemKind, Size};
@@ -660,7 +660,7 @@ fn paused_optimizer_records_scorecard_but_queues_and_digs_nothing() {
 #[derive(Default)]
 struct Panes(RefCell<Vec<(String, String)>>);
 
-impl Tmux for Panes {
+impl SessionHost for Panes {
     fn has(&self, name: &str) -> bool {
         self.0.borrow().iter().any(|(pane, _)| pane == name)
     }

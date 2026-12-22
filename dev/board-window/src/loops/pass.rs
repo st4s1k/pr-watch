@@ -7,7 +7,7 @@ use crate::cmds::devhome::DevHome;
 use crate::control::holds::{Holds, Kind};
 use crate::control::originlock::Origin;
 use crate::control::worker::LaneWorker;
-use crate::control::{HostSessions, Tmux};
+use crate::control::{HostSessions, SessionHost};
 use crate::session::{
     clock::Clock,
     flags::Flags,
@@ -137,7 +137,7 @@ impl Pass {
         })
     }
 
-    pub fn may_unstop(own: &str, host: &dyn Tmux) -> bool {
+    pub fn may_unstop(own: &str, host: &dyn SessionHost) -> bool {
         host.listed().is_ok_and(|up| Self::last_of_lane(own, &up))
     }
 

@@ -126,7 +126,7 @@ fn a_start_line_with_a_build_session_builds_that_item() {
     assert_eq!(
         of(&all, "testfix").state,
         State::Off,
-        "no loop under the tests runner's tmux session"
+        "no loop under the tests runner's session"
     );
 }
 

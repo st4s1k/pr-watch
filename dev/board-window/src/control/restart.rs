@@ -38,7 +38,7 @@ impl Restarts<'_> {
         }
         if !(w.running)(&Self::doctor_pattern(w.tools)) {
             w.say(&format!("watchdog: {NEW_CODE}"));
-            w.tmux.kill(WATCHDOG);
+            w.host.kill(WATCHDOG);
         }
         LoopSessions { w }.start_watchdog();
     }
@@ -51,8 +51,8 @@ impl Restarts<'_> {
 
     fn loop_again(&self, name: &str) {
         let w = self.w;
-        if w.tmux.has(name) {
-            w.tmux.kill(name);
+        if w.host.has(name) {
+            w.host.kill(name);
             LoopSessions { w }.start_named(name);
         }
     }
@@ -74,10 +74,10 @@ impl Restarts<'_> {
             return;
         }
         w.touch(".restarting");
-        if w.tmux.has(RESTART) {
-            w.tmux.kill(RESTART);
+        if w.host.has(RESTART) {
+            w.host.kill(RESTART);
         }
-        w.tmux.start(
+        w.host.start(
             RESTART,
             &LoopSessions::retried(&format!(
                 "LANE= {} restart-wait",
@@ -105,7 +105,7 @@ impl Restarts<'_> {
                 )])
             }
         };
-        if w.tmux.has(WATCHDOG) {
+        if w.host.has(WATCHDOG) {
             self.watchdog_again();
         }
         self.tests_again();
@@ -163,7 +163,7 @@ impl Restarts<'_> {
                     continue;
                 }
                 let name = &mark[MARK.len()..];
-                if w.tmux.has(name) {
+                if w.host.has(name) {
                     left = true;
                     continue;
                 }

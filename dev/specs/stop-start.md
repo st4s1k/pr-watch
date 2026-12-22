@@ -21,7 +21,7 @@ On 2026-10-07, the maintainer asked for a Stop button that shuts down devboard o
 ## What happens
 
 `prw-dev run stop-all now|after` (it was runner/stop.sh, then runner/ts/stop.ts under a TypeScript plan that is now gone; the runner is Rust in board-window/src/control/stop.rs and stopworld.rs)
-writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch-stop` (`prw-dev run stop-wait`), so the board never waits. The end first ends a restart under way (`pr-watch-restart` and the
+writes `state/STOPPED` ("<time> now|after") and starts its end in session `pr-watch-stop` (`prw-dev run stop-wait`), so the board never waits. The end first ends a restart under way (`pr-watch-restart` and the
 `.restart-*` marks: it must start no runner again).
 
 - **Stop now**: no Claude session starts any more (`ready`, runner/ts/waits.ts) and no push either (`hold`,
@@ -49,5 +49,5 @@ writes `state/STOPPED` ("<time> now|after") and starts its end in tmux `pr-watch
 
 - Kept: the queues, the logs, the branches of interrupted builds.
 - Never touched: the maintainer's interactive sessions (only pids from `sessions/*.pid` that are claude, and the
-  runners' own tmux sessions).
+  runners' own sessions).
 - `prw-dev run stop` (the three runners after their items), `stop-tools`, `stop-tests`, Pause and Resume work as before.

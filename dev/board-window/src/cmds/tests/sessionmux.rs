@@ -1,5 +1,5 @@
 use super::*;
-use crate::control::{ensure_host_built, HostSessions, Tmux};
+use crate::control::{ensure_host_built, HostSessions, SessionHost};
 use std::fs;
 use std::time::{Duration, Instant};
 

@@ -1,7 +1,7 @@
 use super::super::nap::Nap;
 use super::super::passworld::PassWorld;
 use super::Pass;
-use crate::control::Tmux;
+use crate::control::SessionHost;
 use jiff::Zoned;
 
 struct FakePass {
@@ -154,7 +154,7 @@ struct Host {
     read: bool,
 }
 
-impl Tmux for Host {
+impl SessionHost for Host {
     fn has(&self, name: &str) -> bool {
         self.up.iter().any(|up| up == name)
     }
@@ -185,7 +185,7 @@ impl Tmux for Host {
 
 struct ListFails;
 
-impl Tmux for ListFails {
+impl SessionHost for ListFails {
     fn has(&self, _: &str) -> bool {
         true
     }

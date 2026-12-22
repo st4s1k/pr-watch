@@ -1,6 +1,6 @@
 use super::item::DEV_PAGES;
 use crate::cmds::devhome::DevHome;
-use crate::control::Tmux;
+use crate::control::SessionHost;
 use crate::program::{Program, PROGRAM};
 use crate::queue::Queue;
 use crate::session::cmd::SessionCmd;
@@ -217,11 +217,16 @@ pub fn run(q: &Queue, full: bool) {
     docs_day(&mut real(q), full);
 }
 
-pub fn start(tools: &Path, tmux: &dyn Tmux, say: &mut dyn FnMut(&str), full: bool) -> String {
-    if tmux.has(DOCS_SWEEP) {
+pub fn start(
+    tools: &Path,
+    host: &dyn SessionHost,
+    say: &mut dyn FnMut(&str),
+    full: bool,
+) -> String {
+    if host.has(DOCS_SWEEP) {
         return format!("{DOCS_SWEEP} is already running");
     }
-    tmux.start(
+    host.start(
         DOCS_SWEEP,
         &format!(
             "{} docsweep run{}",

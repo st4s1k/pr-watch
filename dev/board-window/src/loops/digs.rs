@@ -1,7 +1,7 @@
 use super::pass::Pass;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::digadd::DigAdd;
-use crate::control::Tmux;
+use crate::control::SessionHost;
 use crate::program::Program;
 use crate::queue::Queue;
 use crate::session::cmd::SessionCmd;

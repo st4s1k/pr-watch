@@ -69,7 +69,7 @@ impl LoopSessions<'_> {
     }
 
     pub(crate) fn listed(&self) -> Result<Vec<(String, &'static str)>, crate::Error> {
-        let names = self.w.tmux.listed()?;
+        let names = self.w.host.listed()?;
         Ok(names
             .into_iter()
             .filter_map(|name| LaneWorker::of_tmux(&name).map(|b| (name, b.row.0)))
@@ -131,7 +131,7 @@ impl LoopSessions<'_> {
 
     pub(crate) fn revive_watchdog(&self) -> Told {
         let w = self.w;
-        let up = match w.tmux.check(WATCHDOG) {
+        let up = match w.host.check(WATCHDOG) {
             Ok(up) => up,
             Err(why) => {
                 eprintln!("{why}");
@@ -152,7 +152,7 @@ impl LoopSessions<'_> {
                 return lines(&[])
             }
             Some(_) => {
-                w.tmux.kill(WATCHDOG);
+                w.host.kill(WATCHDOG);
                 "tray: the watchdog made no look in 10 min, started it again"
             }
         };
@@ -162,7 +162,7 @@ impl LoopSessions<'_> {
     }
 
     pub(crate) fn start_watchdog(&self) {
-        if !self.w.tmux.has(WATCHDOG) {
+        if !self.w.host.has(WATCHDOG) {
             self.w.touch(UP);
         }
         self.start_loop(
@@ -174,14 +174,14 @@ impl LoopSessions<'_> {
     pub(crate) fn start_loop(&self, name: &str, command: &str) {
         let w = self.w;
         Holds::set_wait(&w.dir(), Self::key_of(name), "");
-        if !w.tmux.has(name) {
-            w.tmux.start(name, command);
+        if !w.host.has(name) {
+            w.host.start(name, command);
         }
     }
 
     pub(crate) fn start_runner(&self, name: &str, first: &str) -> bool {
         let w = self.w;
-        if w.tmux.has(name) {
+        if w.host.has(name) {
             return false;
         }
         w.remove(&format!("{MARK}{name}"));
@@ -190,7 +190,7 @@ impl LoopSessions<'_> {
             Holds::set_text(&w.dir(), Kind::Stopped, id, "");
             Holds::set_wait(&w.dir(), id, "");
         }
-        w.tmux.start(
+        w.host.start(
             name,
             &Self::runner_command(&w.tools.display().to_string(), name, first),
         );
@@ -303,7 +303,7 @@ impl LoopSessions<'_> {
             return Told::failed(2, format!("usage: prw-dev run {command}"));
         };
         Holds::set_wait(&w.dir(), Self::key_of(name), OFF_WHY);
-        w.tmux.kill(name);
+        w.host.kill(name);
         if *name == WATCHDOG {
             self.forget_seen();
         }

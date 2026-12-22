@@ -16,7 +16,7 @@ use crate::cmds::usage::kept::KeptUsage;
 use crate::cmds::{files, groomcheck, healthcheck};
 use crate::control::holds::{Holds, Kind, Pause, Stop, ALL};
 use crate::control::runners::{LoopSessions, WATCHDOG};
-use crate::control::{HostSessions, Tmux, World};
+use crate::control::{HostSessions, SessionHost, World};
 use crate::loops::cmd::LoopCmd;
 use crate::loops::digs::{self, DigWorld};
 use crate::loops::gate::GateAsk;
@@ -57,7 +57,7 @@ pub struct Real {
     tools: PathBuf,
     pub ps: fn() -> Vec<Proc>,
     pub panes: fn() -> Vec<(String, String)>,
-    tmux: Box<dyn Tmux>,
+    host: Box<dyn SessionHost>,
     kept: RefCell<Kept>,
 }
 
@@ -94,7 +94,7 @@ impl Real {
         Real::with(tools, Box::new(HostSessions::for_tools(tools)))
     }
 
-    pub fn with(tools: &Path, tmux: Box<dyn Tmux>) -> Real {
+    pub fn with(tools: &Path, host: Box<dyn SessionHost>) -> Real {
         let tools: PathBuf = tools.components().collect();
         Real {
             ship: RefCell::new(Ship::at(&tools, "")),
@@ -105,7 +105,7 @@ impl Real {
                     .map(|table| procs::host_panes(&table))
                     .unwrap_or_default()
             },
-            tmux,
+            host,
             kept: RefCell::new(Kept::default()),
         }
     }
@@ -115,7 +115,7 @@ impl Real {
     }
 
     fn control<T>(&self, run: impl FnOnce(&crate::control::World) -> T) -> T {
-        World::real_on(&self.tools, self.tmux.as_ref(), Who::Claude, run)
+        World::real_on(&self.tools, self.host.as_ref(), Who::Claude, run)
     }
 }
 
@@ -230,15 +230,15 @@ impl Sessions for Real {
     }
 
     fn has(&self, name: &str) -> bool {
-        self.tmux.has(name)
+        self.host.has(name)
     }
 
     fn start(&self, name: &str, command: &str) {
-        self.tmux.start(name, command);
+        self.host.start(name, command);
     }
 
     fn kill(&self, name: &str) {
-        self.tmux.kill(name);
+        self.host.kill(name);
     }
 
     fn start_runner(&self, name: &str, first: &str) {

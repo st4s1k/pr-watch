@@ -7,7 +7,7 @@ use prw_dev::cmds::told::Told;
 use prw_dev::control::holds::{Holds, Kind};
 use prw_dev::control::originlock::Origin;
 use prw_dev::control::stopworld::RealEnds;
-use prw_dev::control::{Ends, Tmux, World};
+use prw_dev::control::{Ends, SessionHost, World};
 use prw_dev::queue::Queue;
 use serde_json::{json, Value};
 use std::cell::{Cell, RefCell};
@@ -21,7 +21,7 @@ struct Fake {
     fail: RefCell<Option<String>>,
 }
 
-impl Tmux for Fake {
+impl SessionHost for Fake {
     fn has(&self, name: &str) -> bool {
         self.alive.borrow().contains(name)
     }
@@ -56,7 +56,7 @@ type OnSleep = Box<dyn Fn(&Lab)>;
 
 struct Lab {
     t: PathBuf,
-    tmux: Fake,
+    host: Fake,
     ended: RefCell<Vec<i32>>,
     slept: RefCell<Vec<u64>>,
     running: Cell<bool>,
@@ -96,7 +96,7 @@ impl Ends for FakeEnds<'_> {
         self.0
             .freed
             .borrow_mut()
-            .push(self.0.tmux.alive.borrow().iter().cloned().collect());
+            .push(self.0.host.alive.borrow().iter().cloned().collect());
     }
     fn work(&self, name: &str) -> PathBuf {
         PathBuf::from("/home/code/pr-watch-work").join(name)
@@ -120,14 +120,14 @@ impl Lab {
         let _ = fs::remove_dir_all(&t);
         fs::create_dir_all(t.join("state")).unwrap();
         fs::create_dir_all(t.join("sessions")).unwrap();
-        let tmux = Fake {
+        let host = Fake {
             alive: RefCell::new(alive.iter().map(std::string::ToString::to_string).collect()),
             calls: RefCell::new(vec![]),
             fail: RefCell::new(None),
         };
         Lab {
             t,
-            tmux,
+            host,
             ended: RefCell::new(vec![]),
             slept: RefCell::new(vec![]),
             running: Cell::new(false),
@@ -155,7 +155,7 @@ impl Lab {
         fs::read_to_string(self.state("queue.log")).unwrap_or_default()
     }
     fn calls(&self) -> Vec<String> {
-        self.tmux.calls.borrow().clone()
+        self.host.calls.borrow().clone()
     }
     fn run_at(&self, now: Zoned, by: Who, words: &[&str]) -> Told {
         let end = |pid: i32| {
@@ -174,7 +174,7 @@ impl Lab {
         };
         let w = World {
             tools: &self.t,
-            tmux: &self.tmux,
+            host: &self.host,
             ends: &FakeEnds(self),
             end: &end,
             sleep: &sleep,
@@ -1155,7 +1155,7 @@ fn restart_with_a_list_it_could_not_read_says_so_and_restarts_nothing() {
         "restart-unlisted",
         &["pr-watch-bugs", "pr-watch-errors", "pr-watch-watchdog"],
     );
-    *lab.tmux.fail.borrow_mut() = Some("ps: Resource temporarily unavailable".into());
+    *lab.host.fail.borrow_mut() = Some("ps: Resource temporarily unavailable".into());
     let Told { code, out, .. } = lab.run(&["restart"]);
     assert_eq!(
         (code, out.as_str()),
@@ -1165,7 +1165,7 @@ fn restart_with_a_list_it_could_not_read_says_so_and_restarts_nothing() {
         )
     );
     assert!(lab.calls().is_empty(), "{:?}", lab.calls());
-    *lab.tmux.fail.borrow_mut() = None;
+    *lab.host.fail.borrow_mut() = None;
     let Told { out, .. } = lab.run(&["restart"]);
     assert_eq!(out, "restarts after its item: pr-watch-bugs\n");
 }
@@ -1324,7 +1324,7 @@ fn restart_wait_starts_each_runner_again_once_it_ended_then_the_watchdog() {
         "holds.json",
         &json!({"stopped": {"app": stopped_by_you(), "tools": stopped_by_you()}}).to_string(),
     );
-    lab.on_sleep(|lab| lab.tmux.kill("pr-watch-queue"));
+    lab.on_sleep(|lab| lab.host.kill("pr-watch-queue"));
     let Told { code, .. } = lab.run(&["restart-wait"]);
     assert_eq!(code, 0);
     assert_eq!(
@@ -1360,7 +1360,7 @@ fn restart_wait_starts_each_runner_again_once_it_ended_then_the_watchdog() {
     let taken = Lab::new("wait-taken", &["pr-watch-queue", "pr-watch-tests"]);
     taken.put(".restart-pr-watch-queue", "");
     taken.on_sleep(|lab| {
-        lab.tmux.kill("pr-watch-queue");
+        lab.host.kill("pr-watch-queue");
         lab.remove("state/.restart-pr-watch-queue");
     });
     taken.run(&["restart-wait"]);
@@ -1378,8 +1378,8 @@ fn restart_wait_starts_the_errors_and_health_loops_again_never_one_switched_off(
         lab.put(".restart-pr-watch-errors", "");
         lab.put(".restart-pr-watch-health", "");
         lab.on_sleep(|lab| {
-            lab.tmux.kill("pr-watch-errors");
-            lab.tmux.kill("pr-watch-health");
+            lab.host.kill("pr-watch-errors");
+            lab.host.kill("pr-watch-health");
         });
         lab
     };
@@ -1564,8 +1564,8 @@ fn stop_wait_after_names_each_loop_and_a_start_ends_it() {
     let lab = Lab::new("wait-after", &["pr-watch-tests", "pr-watch-refactor-2"]);
     lab.put("STOPPED", "2026-10-07T18:02:00 after\n");
     lab.on_sleep(|lab| {
-        lab.tmux.kill("pr-watch-tests");
-        lab.tmux.kill("pr-watch-refactor-2");
+        lab.host.kill("pr-watch-tests");
+        lab.host.kill("pr-watch-refactor-2");
     });
     lab.run(&["stop-wait"]);
     let stopped = fs::read_to_string(lab.state("STOPPED")).unwrap();
@@ -1591,11 +1591,11 @@ fn stop_wait_after_waits_while_the_sessions_could_not_be_listed() {
     lab.put("STOPPED", "2026-10-07T18:02:00 after\n");
     lab.living.borrow_mut().insert(701);
     lab.sessions.borrow_mut().push(701);
-    *lab.tmux.fail.borrow_mut() = Some("ps: Resource temporarily unavailable".into());
+    *lab.host.fail.borrow_mut() = Some("ps: Resource temporarily unavailable".into());
     lab.on_sleep(|lab| {
         assert!(lab.ended.borrow().is_empty(), "{:?}", lab.ended.borrow());
-        if lab.tmux.fail.borrow_mut().take().is_none() {
-            lab.tmux.kill("pr-watch-refactor-2");
+        if lab.host.fail.borrow_mut().take().is_none() {
+            lab.host.kill("pr-watch-refactor-2");
         }
     });
     lab.run(&["stop-wait"]);
@@ -1985,9 +1985,9 @@ fn the_end_ends_the_sweeps() {
     let Told { code, .. } = lab.run(&["stop-wait"]);
     assert_eq!(code, 0);
     assert!(
-        lab.tmux.alive.borrow().is_empty(),
+        lab.host.alive.borrow().is_empty(),
         "left: {:?}",
-        lab.tmux.alive.borrow()
+        lab.host.alive.borrow()
     );
 }
 
@@ -2023,9 +2023,9 @@ fn the_tray_starts_a_dead_watchdog_once() {
 }
 
 #[test]
-fn the_tray_leaves_the_watchdog_alone_when_tmux_cannot_run() {
-    let lab = Lab::new("tray-tmux-fail", &[]);
-    *lab.tmux.fail.borrow_mut() = Some("tmux: No such file or directory".into());
+fn the_tray_leaves_the_watchdog_alone_when_the_sessions_cannot_be_read() {
+    let lab = Lab::new("tray-read-fail", &[]);
+    *lab.host.fail.borrow_mut() = Some("ps: No such file or directory".into());
     let said = lab.run(&["revive-watchdog"]);
     assert_eq!(said.code, 0);
     assert!(lab.calls().is_empty(), "{:?}", lab.calls());

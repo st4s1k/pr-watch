@@ -4,14 +4,14 @@ On 2026-10-08, noticing In flight turned red when a step ran too long, the maint
 
 ## The lanes and their trouble
 
-tmux `pr-watch-watchdog` (`prw-dev run watch`, in `board-window/src/watchdog/`: the look and the loop are `mod.rs`) looks once a minute at each lane: the runner, the bug runner, the
+Session `pr-watch-watchdog` (`prw-dev run watch`, in `board-window/src/watchdog/`: the look and the loop are `mod.rs`) looks once a minute at each lane: the runner, the bug runner, the
 tools runner, the tests job, the errors loop and the health loop (`lanes.rs`, from the lanes table in `board-window/src/reader/doctors.rs`: each lane's
-tmux session and its own lines in queue.log, split as the dev board splits them). What the watchdog does about trouble is `trouble.rs`. `Standing::judge` in `board-window/src/standing.rs` decides every stage, wait, and stop. The watchdog, dev board, and health check all call it on `state/standing-<worker>.json` and `state/standing-<worker>-ship.json`.
+session and its own lines in queue.log, split as the dev board splits them). What the watchdog does about trouble is `trouble.rs`. `Standing::judge` in `board-window/src/standing.rs` decides every stage, wait, and stop. The watchdog, dev board, and health check all call it on `state/standing-<worker>.json` and `state/standing-<worker>-ship.json`.
 
 - **A stop** of a runner that is not the maintainer's (`stopped (STOP …)`): one
   doctor session, then the runner starts again (the feature and the bug runner: the commit the doctor names first).
 - **A release that failed** (`  release vX failed`): one doctor session fixes its cause, then the watchdog cuts it again
-  (`prw-dev run release again` in its lane, under the ship lock, in tmux `pr-watch-release-again`: the watchdog never waits
+  (`prw-dev run release again` in its lane, under the ship lock, in session `pr-watch-release-again`: the watchdog never waits
   for the lock), never left for the next ship.
 - **Stuck**: a stage or session past three times its usual time, at least 10 min, with no new line from its lane
   (`board-window/src/reader/hang.rs`, the board's rule too). A Claude session (a build, a fix, a rebase, a triage) is
@@ -44,14 +44,14 @@ tmux session and its own lines in queue.log, split as the dev board splits them)
   process or its line's time (`state/.watchdog-stuck`); the next ship of the same commit is another, and so is a
   session that went on after its doctor and stops again.
 - **Gone with no word**: a lane it saw running (`state/.watchdog-up`; the tests job whether seen or not, whatever
-  tests-job.json says: 2026-10-15, it ended at 03:08 and v1.172.9 and v1.172.10 had no full test run) whose tmux session ended while its newest line of
+  tests-job.json says: 2026-10-15, it ended at 03:08 and v1.172.9 and v1.172.10 had no full test run) whose session ended while its newest line of
   its own is no stop (the steps under a stop, a doctor's push after it, do not count) starts again, no doctor. One
   turned off by `stop-tests`, `stop-errors` or `unwatch` (a wait "switched off" in the holds, gone at `start`) or in a planned restart
   is left; a runner is looked at again after a push, ship, fix or park run by hand.
 
 Each lane has at most 3 doctors (or starts) in 12 h (the lane's `tries` in `state/lane-<lane>.json`); the 4th is "left for the maintainer". The dev board's Stuck says each lane out of them in a line: "tests
 job: 3 of 3 doctors used, next free at 17:09" (its oldest try in the 12 h, plus 12 h), amber while that lane runs, red
-while the watchdog would see it gone (its tmux session ended, not turned off by you, not restarting, no step by hand
+while the watchdog would see it gone (its session ended, not turned off by you, not restarting, no step by hand
 running for a runner) or stuck (the same rule, `lanehang.ts`); the line goes when a try ages out (queued on 2026-10-08). queue.log says "left for the maintainer" once for each outage of a lane. It says that
 again only after the lane ran or restarted and then ran out of doctors again. If the Mac refuses a new process (os error
 35), the watchdog gives the try back and does no restart for 10 min (`state/.spawn-refused`).
@@ -138,7 +138,7 @@ comes back. One row for each key: a new key keeps the time of its log line, else
 ## The three systems' run
 
 The watchdog starts `prw-dev run systems-day` after each release, at the first look after a new tag (`daily.rs`; `state/.watchdog-systems` keeps when it last started; its own Pause `systems` holds it)
-in tmux `pr-watch-systems`, with the Refactor lane's tag in queue.log. It never waits for the run. Checking on the github.com copy takes up to an hour when a machine is off (decided on 2026-10-29 in the five picks and split). A Refactor item ships on this Mac's cargo, and other systems run after each release on main's head. `board-window/src/cmds/systemsday.rs` fetches origin/main and runs `systems_check` on its head when it changed a file under `crates/` since the last run (`state/.systems-day` keeps that head; none yet: every file of `crates/`). A system that fails is one line, "systems <sha7>: fails on windows", which the dev board turns into one amber notification for each system and sha; one that does not answer is "systems <sha7>: no answer from linux (log …)" and nothing more. A fix item in the Bugs lane (S · bug, titled "windows fails on <sha7>.", queue-add `--force`) is queued for each red system only when `QUEUE_FIX_ITEMS` in `cmds/systemsday.rs` is on. It stays off to keep Mac progress first. A run that dies keeps no head, so the next day runs it again; a second run on the same sha asks and queues nothing. A look that throws is one line, "watchdog: systems look failed (<why>)".
+in session `pr-watch-systems`, with the Refactor lane's tag in queue.log. It never waits for the run. Checking on the github.com copy takes up to an hour when a machine is off (decided on 2026-10-29 in the five picks and split). A Refactor item ships on this Mac's cargo, and other systems run after each release on main's head. `board-window/src/cmds/systemsday.rs` fetches origin/main and runs `systems_check` on its head when it changed a file under `crates/` since the last run (`state/.systems-day` keeps that head; none yet: every file of `crates/`). A system that fails is one line, "systems <sha7>: fails on windows", which the dev board turns into one amber notification for each system and sha; one that does not answer is "systems <sha7>: no answer from linux (log …)" and nothing more. A fix item in the Bugs lane (S · bug, titled "windows fails on <sha7>.", queue-add `--force`) is queued for each red system only when `QUEUE_FIX_ITEMS` in `cmds/systemsday.rs` is on. It stays off to keep Mac progress first. A run that dies keeps no head, so the next day runs it again; a second run on the same sha asks and queues nothing. A look that throws is one line, "watchdog: systems look failed (<why>)".
 
 ## The build files' net
 
@@ -162,7 +162,7 @@ On HTTP 403 or 404, the endpoint logs and notifies once and backs off for 24 hou
 ## Live at once
 
 The watchdog has no item to finish. Its code is the program's own file: at a new build of `prw-dev` it says so and
-starts again in its own tmux pane (`tmux respawn-pane`). A changed `.ts` file no longer restarts it. `prw-dev run restart` restarts it at once, never after the
+starts again in its own session (`prw-dev run restart-session`). A changed `.ts` file no longer restarts it. `prw-dev run restart` restarts it at once, never after the
 lanes (one may be stuck), unless its doctor works or `unwatch` turned it off. A look that fails in the program is said once
 in queue.log, and the watchdog tries again in 2 min.
 
@@ -179,14 +179,14 @@ in queue.log, and the watchdog tries again in 2 min.
 
 ## The Refactor lane's finder pass
 
-The watchdog starts `prw-dev run refactor-find` once a day (`state/.watchdog-finder` keeps when) in tmux `pr-watch-finder` (approved on 2026-11-08 in the rename item). `board-window/src/cmds/refactorfind.rs` does nothing while the
+The watchdog starts `prw-dev run refactor-find` once a day (`state/.watchdog-finder` keeps when) in session `pr-watch-finder` (approved on 2026-11-08 in the rename item). `board-window/src/cmds/refactorfind.rs` does nothing while the
 Refactor lane holds 3 items. Under 3, it fills the lane to 3 S items (a lane with 2 gets 1). Each item names its gain as a number.
 It reads five code-health measures and they take turns, the worst of each first.
 - Long functions and complex functions, from clippy.
 - Unused dependencies per crate, from cargo machete.
 - Clippy pedantic lints counted by name, and the biggest `.rs` files under `crates/`.
 
-The `Optimizer` job handles dev traces, app spans from `prw logs spans --json`, and slow cargo tests (`board-window/src/cmds/optimizer/`, tmux `pr-watch-optimizer`, `.watchdog-optimizer`). It runs once a day and at log rotation, each time in that tmux session.
+The `Optimizer` job handles dev traces, app spans from `prw logs spans --json`, and slow cargo tests (`board-window/src/cmds/optimizer/`, session `pr-watch-optimizer`, `.watchdog-optimizer`). It runs once a day and at log rotation, each time in that session.
 
 Once a week, after the measures, one model session reads the three worst crates. They are the crates the readings name most. A function,
 file or strays reading names the crate it lies in. A slow check or a lint names none. The session finds what counts miss and writes at

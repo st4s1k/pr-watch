@@ -11,7 +11,7 @@ use self::world::{load, Place, World};
 use super::files::{say, update_record};
 use super::overlap::files;
 use crate::cmds::devhome::DevHome;
-use crate::control::Tmux;
+use crate::control::SessionHost;
 use crate::error::IoAt;
 use crate::program::Program;
 use crate::reader::items::{dots_off, Kind, Size};

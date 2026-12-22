@@ -1,4 +1,4 @@
-use prw_dev::control::Tmux;
+use prw_dev::control::SessionHost;
 use prw_dev::error::Error;
 use prw_dev::watchdog::autoscale::{LaneInfo, PRIORITY_LANES};
 use prw_dev::watchdog::daily::OPTIMIZER_TRIED;
@@ -20,7 +20,7 @@ use std::rc::Rc;
 
 struct AllUp(Rc<RefCell<Vec<String>>>);
 
-impl Tmux for AllUp {
+impl SessionHost for AllUp {
     fn has(&self, _name: &str) -> bool {
         true
     }

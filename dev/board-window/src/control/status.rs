@@ -18,7 +18,7 @@ impl StatusLines<'_> {
             let Some(row) = LANES.iter().find(|l| l.0 == id) else {
                 return String::new();
             };
-            let (label, up) = (row.3, w.tmux.has(row.4));
+            let (label, up) = (row.3, w.host.has(row.4));
             let x = holds.held(stopped, id);
             if x.held == "running" {
                 format!("{label}: {}", if up { "running" } else { "not running" })
@@ -31,7 +31,7 @@ impl StatusLines<'_> {
             }
         };
         let mut said: Vec<String> = LANES.iter().take(5).map(|l| line_of(l.0)).collect();
-        let job = holds.held(stopped, "suite").held == "running" && w.tmux.has(TESTS);
+        let job = holds.held(stopped, "suite").held == "running" && w.host.has(TESTS);
         said.push(if job {
             let state: String = w
                 .read("tests-job.json")

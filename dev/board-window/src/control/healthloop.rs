@@ -2,7 +2,7 @@ use super::logs::LogDay;
 use super::originlock::Origin;
 use super::runners::HEALTH;
 use super::worker::LaneWorker;
-use super::{HostSessions, Tmux, World};
+use super::{HostSessions, SessionHost, World};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
 use crate::cmds::optimizer;

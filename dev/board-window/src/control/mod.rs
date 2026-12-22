@@ -7,11 +7,11 @@ pub mod pause;
 pub mod restart;
 pub mod runners;
 pub mod serving;
+mod sessionhost;
 pub mod start;
 pub mod status;
 pub(crate) mod stop;
 pub mod stopworld;
-mod tmux;
 pub(crate) mod worker;
 
 use crate::cmds::devhome::DevHome;
@@ -20,15 +20,15 @@ use crate::cmds::told::Told;
 use crate::error::Error;
 use crate::reader::doctors::LANES;
 use jiff::Zoned;
+pub use sessionhost::{
+    attach_hint, mux, note_refusal, restart_detached, take_refused, HostSessions, SessionHost,
+};
+#[cfg(test)]
+pub(crate) use sessionhost::{ensure_host_built, short_sock_root};
 use std::fmt::Write as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
 pub use stopworld::Ends;
-pub use tmux::{
-    attach_hint, mux, note_refusal, restart_detached, take_refused, HostSessions, Tmux,
-};
-#[cfg(test)]
-pub(crate) use tmux::{ensure_host_built, short_sock_root};
 
 pub const NAMES: [&str; 26] = [
     "pause",
@@ -74,7 +74,7 @@ const WITHOUT_HOST: [&str; 10] = [
 
 pub struct World<'a> {
     pub tools: &'a Path,
-    pub tmux: &'a dyn Tmux,
+    pub host: &'a dyn SessionHost,
     pub ends: &'a dyn Ends,
     pub end: &'a dyn Fn(i32),
     pub sleep: &'a dyn Fn(u64),
@@ -205,7 +205,7 @@ impl World<'_> {
 
     pub(crate) fn real_on<T>(
         tools: &Path,
-        tmux: &dyn Tmux,
+        host: &dyn SessionHost,
         by: Who,
         run: impl FnOnce(&World) -> T,
     ) -> T {
@@ -216,7 +216,7 @@ impl World<'_> {
         };
         run(&World {
             tools,
-            tmux,
+            host,
             ends: &stopworld::RealEnds { tools },
             end: &end,
             sleep: &sleep,

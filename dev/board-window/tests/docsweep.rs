@@ -4,7 +4,7 @@ use prw_dev::cmds::docsweep::sweep::{
 };
 use prw_dev::cmds::told::Told;
 use prw_dev::cmds::{docsweep, queueadd, queuedir};
-use prw_dev::control::Tmux;
+use prw_dev::control::SessionHost;
 use prw_dev::queue::text::text_of;
 use prw_dev::session::End;
 use queueworld::*;
@@ -791,7 +791,7 @@ struct Panes {
     started: RefCell<Vec<(String, String)>>,
 }
 
-impl Tmux for Panes {
+impl SessionHost for Panes {
     fn has(&self, name: &str) -> bool {
         self.runs && name == DOCS_SWEEP
     }

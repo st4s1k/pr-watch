@@ -1,5 +1,5 @@
 use crate::cmds::devhome::DevHome;
-use crate::control::{mux, HostSessions, Tmux};
+use crate::control::{mux, HostSessions, SessionHost};
 use crate::Error;
 use prw_adapters::session::attach::Attach;
 use prw_adapters::session::client::Client;

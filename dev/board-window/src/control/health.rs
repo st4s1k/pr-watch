@@ -219,7 +219,7 @@ pub(crate) fn watchdog_dead(
         return None;
     }
     if !up {
-        return Some("its tmux session is gone");
+        return Some("its session is gone");
     }
     let fresh = look.is_some_and(|at| {
         Duration::try_from(now.timestamp().duration_since(at))
@@ -600,7 +600,7 @@ impl Facts {
                 if shown.running != there && !self.restarts.contains(l.4) {
                     let state = |on| if on { "running" } else { "not running" };
                     found.push(wrong(format!(
-                        "shows {}, its tmux session is {}",
+                        "shows {}, its session is {}",
                         state(shown.running),
                         state(there)
                     )));
@@ -939,7 +939,7 @@ impl Facts {
         let up = [WATCHDOG, HEALTH]
             .into_iter()
             .chain(table.iter().map(|l| l.tmux))
-            .filter(|name| w.tmux.has(name))
+            .filter(|name| w.host.has(name))
             .map(String::from)
             .collect();
         let folders = LANES

@@ -27,7 +27,7 @@ pub fn take_refused() -> bool {
     REFUSED.swap(false, Ordering::Relaxed)
 }
 
-pub trait Tmux {
+pub trait SessionHost {
     fn has(&self, name: &str) -> bool;
     fn check(&self, name: &str) -> Result<bool, crate::Error> {
         Ok(self.has(name))
@@ -173,7 +173,7 @@ impl HostSessions {
     }
 }
 
-impl Tmux for HostSessions {
+impl SessionHost for HostSessions {
     fn has(&self, name: &str) -> bool {
         let pids = self.read_pids(name);
         if pids.child.is_some_and(Self::pid_alive) || pids.host.is_some_and(Self::pid_alive) {
@@ -346,5 +346,5 @@ pub(crate) fn short_sock_root(base: &Path, tag: &str) -> PathBuf {
 }
 
 #[cfg(test)]
-#[path = "tests/tmux.rs"]
+#[path = "tests/sessionhost.rs"]
 mod tests;

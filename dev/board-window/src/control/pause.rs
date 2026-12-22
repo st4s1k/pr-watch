@@ -147,8 +147,8 @@ impl Pauses<'_> {
             .ok()
             .and_then(|j| j.get("state")?.as_str().map(|s| s == "running"))
             .unwrap_or(false);
-        if running && w.tmux.has(TESTS) {
-            w.tmux.kill(TESTS);
+        if running && w.host.has(TESTS) {
+            w.host.kill(TESTS);
             LoopSessions { w }.start_loop(
                 TESTS,
                 &LoopSessions::tests_command(&w.tools.display().to_string()),
@@ -242,7 +242,7 @@ impl Pauses<'_> {
                 continue;
             }
             if w.there(&format!("{MARK}{name}")) && !paused.contains_key(id) {
-                w.tmux.kill(&name);
+                w.host.kill(&name);
             }
         }
     }

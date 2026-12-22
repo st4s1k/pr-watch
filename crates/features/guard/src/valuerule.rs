@@ -4,6 +4,7 @@ pub(crate) enum ValueRule {
     NonOption,
     Digits,
     SignedDigits,
+    SignedDecimal,
     PercentFormat,
     PsFields,
     PsPids,
@@ -17,6 +18,11 @@ impl ValueRule {
             Self::NonOption => !value.is_empty() && !value.starts_with('-'),
             Self::Digits => is_number(value.strip_prefix('-').unwrap_or(value)),
             Self::SignedDigits => is_number(value.strip_prefix(['+', '-']).unwrap_or(value)),
+            Self::SignedDecimal => {
+                let unsigned = value.strip_prefix(['+', '-']).unwrap_or(value);
+                let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, "0"));
+                is_number(whole) && is_number(fraction)
+            }
             Self::PercentFormat => value.contains('%'),
             Self::PsFields => {
                 !value.is_empty()

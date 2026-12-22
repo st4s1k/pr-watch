@@ -322,6 +322,58 @@ fn printf_takes_any_word_after_its_format_as_text_and_sets_no_variable() {
 }
 
 #[test]
+fn printf_takes_only_plain_numbers_when_its_format_is_not_text_only() {
+    Lines {
+        pass: &[
+            "printf '%s %s\\n' a 'path[1]'",
+            "printf '100%%\\n'",
+            "printf '%-20s|\\n' a",
+            "printf '\\u2713 %s\\n' done",
+            "printf '%5.2f\\n' 3.14159",
+            "printf '%d files\\n' 12",
+            "printf '%03d\\n' -7",
+            "printf '%*d\\n' 5 +7",
+        ],
+        stay_refused: &[
+            "printf '%d\\n' 'path[$(id)]'",
+            "printf '%*s\\n' 'path[$(id)]' x",
+            "printf '%.*f\\n' 'path[$(id)]' 1",
+            "printf '%s %d\\n' a 'path[$(id)]'",
+            "printf '%1$d\\n' 'path[$(id)]'",
+            "printf '%x\\n' path",
+            "printf -- '%d\\n' 'path[$(id)]'",
+            "printf '%\\x64\\n' 'path[$(id)]'",
+            "printf '\\u0025d\\n' 'path[$(id)]'",
+            "printf '%d\\n' 1 'path[$(id)]'",
+            "printf '%d\\n' 1.2.3",
+            "printf '%d\\n' --1",
+            "printf '%d\\n' *",
+            "printf *",
+        ],
+    }
+    .hold_for_every_reader();
+}
+
+#[test]
+fn a_refused_printf_says_which_form_passes() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    for (line, told) in [
+        (
+            "printf '%d\\n' path",
+            "printf works out the arguments of %d, %x, %f and * as arithmetic: use %s, or give plain numbers",
+        ),
+        (
+            "printf * x",
+            "printf takes its format in quotes: a wildcard would put file names there",
+        ),
+    ] {
+        let said = bash(&s, &review, &folder, line);
+        assert!(said.err.contains(told), "{line}: {}", said.err);
+    }
+}
+
+#[test]
 fn sed_reads_a_pipe_and_needs_no_n() {
     Lines {
         pass: &[

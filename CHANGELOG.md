@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A background session can no longer run a hidden command through printf
+
+- **Fixed** In zsh, a background session could run a hidden command through the number formats of `printf`, such as `%d`. PR Watch now refuses such a line. Text formats and plain numbers still pass.
+
 ### A resumed review that cannot start asks for changes on the teammate's PR only once
 
 - **Fixed** When you resumed a review and its session could not start again, PR Watch posted a change request on the teammate's PR and dismissed it again at every check. Now it does so once for each head of the PR, as for any other review. The next checks start the session first, and the session then posts the change request itself.

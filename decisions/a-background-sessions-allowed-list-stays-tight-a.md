@@ -56,7 +56,7 @@ Then (2026-12-17, topic guard-refuses-harmless-steps): the guard judges what a c
 Was: a refused step got its exact spelling on the list, and no list allowed a pipe.
 Why: in a month, 54 of 381 fixes were about a harmless step that a guard refused or warned about. About a third of the refused steps did what the session may do anyway.
 
-Then (2026-12-22): a `sed` without `-n` and without a file passes, because its script is what is judged. A word given to `echo` or `true`, or to `printf` after its format, is text, also when it starts with a dash. `printf -v` stays refused, because it sets a shell variable such as `PATH`.
+Then (2026-12-22): a `sed` without `-n` and without a file passes, because its script is what is judged. A word given to `echo` or `true`, or to `printf` after its format, is text, also when it starts with a dash. `printf -v` stays refused, because it sets a shell variable such as `PATH`. A `printf` with a number conversion or a `*` in its format takes only plain numbers after it, because zsh runs a `$(...)` inside such a word, even a quoted one.
 Why: in the first two days of that week the guard refused 98 steps, and about 80 of them did what the session may do anyway.
 
 Then (2026-12-22): Errors shows the refused steps as examples in the week's row, not as a row each. For each reason, and for each missing program or option, the row has the count. It also has up to 3 steps with the answer the session heard. The next week's first refused step closes the row. The history keeps every step.

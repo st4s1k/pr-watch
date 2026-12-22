@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use crate::limits::{expand, resolve};
+use crate::printformat::PrintFormat;
 use crate::sed::SedScript;
 use crate::shell::{glob_dir, ShellWord};
 use crate::tools::ToolCall;
@@ -611,15 +612,8 @@ impl Row {
             Operands::OptionalReadPath => self.check_optional_read_path(call, parsed),
             Operands::OptionalReadDir => self.check_read_dir_operand(call, parsed),
             Operands::FindExpr => self.check_find_operands(call, parsed),
-            Operands::NonEmptyTexts | Operands::FormatThenPrintedTexts => {
-                if !parsed.positionals.is_empty()
-                    && parsed.positionals.iter().all(|p| !p.word.text.is_empty())
-                {
-                    Ok(())
-                } else {
-                    Err(self.usage_error(&format!("{} needs at least one argument", self.program)))
-                }
-            }
+            Operands::NonEmptyTexts => self.check_non_empty_texts(parsed),
+            Operands::FormatThenPrintedTexts => self.check_print_operands(parsed),
             Operands::OptionalTexts | Operands::PrintedTexts => Ok(()),
             Operands::None => {
                 if parsed.positionals.is_empty() {
@@ -628,6 +622,41 @@ impl Row {
                     Err(self.usage_error(&format!("{} takes no extra arguments", self.program)))
                 }
             }
+        }
+    }
+
+    fn check_non_empty_texts(&self, parsed: &ParsedArgs<'_>) -> Result<(), Error> {
+        if !parsed.positionals.is_empty()
+            && parsed.positionals.iter().all(|p| !p.word.text.is_empty())
+        {
+            Ok(())
+        } else {
+            Err(self.usage_error(&format!("{} needs at least one argument", self.program)))
+        }
+    }
+
+    fn check_print_operands(&self, parsed: &ParsedArgs<'_>) -> Result<(), Error> {
+        self.check_non_empty_texts(parsed)?;
+        let Some((format, printed)) = parsed.positionals.split_first() else {
+            return Ok(());
+        };
+        if format.word.glob_prefix.is_some() {
+            return Err(self.usage_error(&format!(
+                "{} takes its format in quotes: a wildcard would put file names there",
+                self.program
+            )));
+        }
+        if PrintFormat::prints_text_only(&format.word.text)
+            || printed
+                .iter()
+                .all(|p| ValueRule::SignedDecimal.accepts(&p.word.text))
+        {
+            Ok(())
+        } else {
+            Err(self.usage_error(&format!(
+                "{} works out the arguments of %d, %x, %f and * as arithmetic: use %s, or give plain numbers",
+                self.program
+            )))
         }
     }
 

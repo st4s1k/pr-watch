@@ -1,6 +1,6 @@
 use prw_window::claudetool::{ClaudeState, Editor, InstructionReply, LearnedEditor};
 use prw_window::prw::Prw;
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 
 struct OkPrw;
@@ -43,35 +43,59 @@ impl Prw for OkPrw {
 }
 
 #[derive(Default)]
-struct SlowRemovePrw {
-    removes: RefCell<Vec<SyncSender<Result<InstructionReply, String>>>>,
-    saves: Cell<usize>,
+struct SlowPrw {
+    held: RefCell<Vec<SyncSender<Result<InstructionReply, String>>>>,
 }
 
-impl SlowRemovePrw {
+impl SlowPrw {
+    fn hold(&self) -> Receiver<Result<InstructionReply, String>> {
+        let (send, receive) = sync_channel(1);
+        self.held.borrow_mut().push(send);
+        receive
+    }
+
     fn answer(&self, reply: Result<InstructionReply, String>) {
-        let send = self.removes.borrow_mut().remove(0);
+        let send = self.held.borrow_mut().remove(0);
         assert!(send.send(reply).is_ok());
+    }
+
+    fn accept(&self) {
+        self.answer(Ok(InstructionReply {
+            ok: true,
+            ..Default::default()
+        }));
     }
 }
 
-impl Prw for SlowRemovePrw {
+impl Prw for SlowPrw {
+    fn edit_instruction(
+        &self,
+        _edit: prw_window::claudetool::InstructionEdit,
+    ) -> Receiver<Result<InstructionReply, String>> {
+        self.hold()
+    }
+
+    fn remove_instruction(&self, _id: i64) -> Receiver<Result<InstructionReply, String>> {
+        self.hold()
+    }
+
+    fn pick_mine_instruction(&self, _skill: String) -> Receiver<Result<InstructionReply, String>> {
+        self.hold()
+    }
+
     fn edit_learned_instruction(
         &self,
         _scope: String,
         _text: String,
     ) -> Receiver<Result<InstructionReply, String>> {
-        self.saves.set(self.saves.get() + 1);
-        ok()
+        self.hold()
     }
 
     fn remove_learned_instruction(
         &self,
         _scope: String,
     ) -> Receiver<Result<InstructionReply, String>> {
-        let (send, receive) = sync_channel(1);
-        self.removes.borrow_mut().push(send);
-        receive
+        self.hold()
     }
 }
 
@@ -160,16 +184,16 @@ fn saving_a_learned_file_closes_its_editor() {
 
 #[test]
 fn a_save_pressed_while_a_remove_is_on_its_way_is_sent() {
-    let prw = SlowRemovePrw::default();
+    let prw = SlowPrw::default();
     let mut state = ClaudeState::default();
     state.remove_learned("web", &prw);
     state.save_learned("api", "typed", &prw);
-    assert_eq!(prw.saves.get(), 1);
+    assert_eq!(prw.held.borrow().len(), 2);
 }
 
 #[test]
 fn a_late_answer_to_a_remove_keeps_the_editor_and_the_question_opened_since_on_another() {
-    let prw = SlowRemovePrw::default();
+    let prw = SlowPrw::default();
     let mut state = ClaudeState {
         removing_learned: Some("web".into()),
         ..Default::default()
@@ -177,10 +201,7 @@ fn a_late_answer_to_a_remove_keeps_the_editor_and_the_question_opened_since_on_a
     state.remove_learned("web", &prw);
     state.removing_learned = Some("api".into());
     state.learned_editor = Some(learned_editor_on("api"));
-    prw.answer(Ok(InstructionReply {
-        ok: true,
-        ..Default::default()
-    }));
+    prw.accept();
     state.poll(&prw);
     assert_eq!(state.learned_editor, Some(learned_editor_on("api")));
     assert_eq!(state.removing_learned.as_deref(), Some("api"));
@@ -192,7 +213,7 @@ fn a_refused_remove_moves_nothing_opened_since_on_another() {
         Ok(InstructionReply::default()),
         Err("the store is busy".to_string()),
     ] {
-        let prw = SlowRemovePrw::default();
+        let prw = SlowPrw::default();
         let mut state = ClaudeState {
             removing_learned: Some("web".into()),
             ..Default::default()
@@ -206,6 +227,106 @@ fn a_refused_remove_moves_nothing_opened_since_on_another() {
         assert_eq!(state.learned_editor, Some(learned_editor_on("api")));
         assert_eq!(state.removing_learned.as_deref(), Some("api"));
     }
+}
+
+#[test]
+fn an_accepted_learned_save_keeps_the_editor_opened_since_on_another() {
+    let prw = SlowPrw::default();
+    let mut state = ClaudeState {
+        learned_editor: Some(learned_editor_on("web")),
+        ..Default::default()
+    };
+    state.save_learned("web", "typed", &prw);
+    state.learned_editor = Some(learned_editor_on("api"));
+    prw.accept();
+    state.poll(&prw);
+    assert_eq!(state.learned_editor, Some(learned_editor_on("api")));
+}
+
+#[test]
+fn an_accepted_instruction_save_keeps_the_editor_opened_since_on_another() {
+    let prw = SlowPrw::default();
+    let mut state = ClaudeState {
+        editor: Some(editor_on(1)),
+        ..Default::default()
+    };
+    state.save_instruction(&editor_on(1), &prw);
+    state.editor = Some(editor_on(2));
+    prw.accept();
+    state.poll(&prw);
+    assert_eq!(state.editor, Some(editor_on(2)));
+}
+
+#[test]
+fn an_accepted_save_keeps_what_was_typed_since_in_the_same_editor() {
+    let prw = SlowPrw::default();
+    let mut state = ClaudeState {
+        learned_editor: Some(learned_editor_on("api")),
+        ..Default::default()
+    };
+    state.save_learned("api", "typed", &prw);
+    let newer = LearnedEditor {
+        scope: "api".into(),
+        text: "typed and more".into(),
+    };
+    state.learned_editor = Some(newer.clone());
+    prw.accept();
+    state.poll(&prw);
+    assert_eq!(state.learned_editor, Some(newer));
+}
+
+#[test]
+fn an_accepted_save_or_pick_leaves_the_open_questions() {
+    let presses: [fn(&mut ClaudeState, &SlowPrw); 3] = [
+        |state, prw| state.save_learned("api", "typed", prw),
+        |state, prw| state.save_instruction(&editor_on(1), prw),
+        |state, prw| state.pick_mine("my-skill", prw),
+    ];
+    for press in presses {
+        let prw = SlowPrw::default();
+        let mut state = ClaudeState {
+            removing: Some(2),
+            removing_learned: Some("web".into()),
+            ..Default::default()
+        };
+        press(&mut state, &prw);
+        prw.accept();
+        state.poll(&prw);
+        assert_eq!(state.removing, Some(2));
+        assert_eq!(state.removing_learned.as_deref(), Some("web"));
+    }
+}
+
+#[test]
+fn an_accepted_instruction_remove_keeps_the_editor_and_the_question_opened_since_on_another() {
+    let prw = SlowPrw::default();
+    let mut state = ClaudeState {
+        removing: Some(1),
+        ..Default::default()
+    };
+    state.remove_instruction(1, &prw);
+    state.removing = Some(2);
+    state.editor = Some(editor_on(2));
+    prw.accept();
+    state.poll(&prw);
+    assert_eq!(state.editor, Some(editor_on(2)));
+    assert_eq!(state.removing, Some(2));
+}
+
+#[test]
+fn a_learned_save_pressed_while_another_is_on_its_way_can_be_pressed_again() {
+    let prw = SlowPrw::default();
+    let mut state = ClaudeState::default();
+    state.save_learned("web", "typed", &prw);
+    state.learned_editor = Some(learned_editor_on("api"));
+    state.save_learned("api", "typed", &prw);
+    prw.accept();
+    state.poll(&prw);
+    assert_eq!(state.learned_editor, Some(learned_editor_on("api")));
+    state.save_learned("api", "typed", &prw);
+    prw.accept();
+    state.poll(&prw);
+    assert_eq!(state.learned_editor, None);
 }
 
 #[test]

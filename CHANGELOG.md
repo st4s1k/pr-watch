@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A Save of an instruction or learned rules closes only the editor it saved
+
+- **Fixed** In Settings, Claude Code, a Save that lands closes only the editor it saved. An instruction or learned rules you opened since keep what you typed, and so does the same editor when you typed more. Before, the open editor closed and its text was lost.
+- **Fixed** An open "Remove" question now stays when a Save lands, or when the Remove of another instruction does.
+
 ### Words kept for a Jira story, the state of an update and what your reviews already taught stay when PR Watch cannot read them for a moment
 
 - **Fixed** When PR Watch cannot read a value it keeps, it no longer takes it for empty. Words that wait for a story's status comment stay beside new ones. A step of an update no longer wipes the rest of the update's state. Review comments that were already learned from are not sent to the model again, which cost usage. Before, one failed read was enough, and nothing said so.

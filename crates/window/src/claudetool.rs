@@ -35,6 +35,9 @@ pub struct ClaudeState {
     pub done: Option<String>,
     pub removing: Option<i64>,
     pub removing_learned: Option<String>,
+    pub save_sent: Option<Editor>,
+    pub removal_sent: Option<i64>,
+    pub learned_save_sent: Option<LearnedEditor>,
     pub learned_removal_sent: Option<String>,
 }
 
@@ -76,7 +79,8 @@ impl ClaudeState {
     }
 
     pub fn save_instruction(&mut self, editor: &Editor, prw: &dyn Prw) {
-        self.instruction_presses
+        let sent = self
+            .instruction_presses
             .send("instruction", || match editor.id {
                 Some(id) => prw.edit_instruction(InstructionEdit {
                     id,
@@ -91,11 +95,18 @@ impl ClaudeState {
                     mode: None,
                 }),
             });
+        if sent {
+            self.save_sent = Some(editor.clone());
+        }
     }
 
     pub fn remove_instruction(&mut self, id: i64, prw: &dyn Prw) {
-        self.instruction_presses
+        let sent = self
+            .instruction_presses
             .send("instruction remove", || prw.remove_instruction(id));
+        if sent {
+            self.removal_sent = Some(id);
+        }
     }
 
     pub fn pick_mine(&mut self, skill: &str, prw: &dyn Prw) {
@@ -104,9 +115,15 @@ impl ClaudeState {
     }
 
     pub fn save_learned(&mut self, scope: &str, text: &str, prw: &dyn Prw) {
-        self.instruction_presses.send("learned", || {
+        let sent = self.instruction_presses.send("learned", || {
             prw.edit_learned_instruction(scope.to_string(), text.to_string())
         });
+        if sent {
+            self.learned_save_sent = Some(LearnedEditor {
+                scope: scope.to_string(),
+                text: text.to_string(),
+            });
+        }
     }
 
     pub fn remove_learned(&mut self, scope: &str, prw: &dyn Prw) {
@@ -144,31 +161,27 @@ impl ClaudeState {
                 },
             )
         }) {
-            let removed_scope = if key == "learned remove" {
-                self.learned_removal_sent.take()
-            } else {
-                None
-            };
+            let saved = self.save_sent.take_if(|_| key == "instruction");
+            let removed = self.removal_sent.take_if(|_| key == "instruction remove");
+            let saved_learned = self.learned_save_sent.take_if(|_| key == "learned");
+            let removed_learned = self
+                .learned_removal_sent
+                .take_if(|_| key == "learned remove");
             if let Ok(reply) = result {
                 if let Some(answer) = self.feed.answer.as_mut() {
                     Arc::make_mut(answer).instructions = reply.instructions;
                 }
                 if reply.ok {
-                    let removed_own = key == "instruction remove"
-                        && self.removing.is_some()
-                        && self.editor.as_ref().and_then(|editor| editor.id) == self.removing;
-                    if key == "instruction" || removed_own {
-                        self.editor = None;
-                    }
-                    let removed_own_learned = removed_scope.is_some()
-                        && self.learned_editor.as_ref().map(|e| &e.scope) == removed_scope.as_ref();
-                    if key == "learned" || removed_own_learned {
-                        self.learned_editor = None;
-                    }
-                    self.removing = None;
-                    if removed_scope.is_none() || self.removing_learned == removed_scope {
-                        self.removing_learned = None;
-                    }
+                    self.editor.take_if(|open| {
+                        saved.as_ref() == Some(&*open) || (removed.is_some() && open.id == removed)
+                    });
+                    self.learned_editor.take_if(|open| {
+                        saved_learned.as_ref() == Some(&*open)
+                            || removed_learned.as_ref() == Some(&open.scope)
+                    });
+                    self.removing.take_if(|asked| removed == Some(*asked));
+                    self.removing_learned
+                        .take_if(|asked| removed_learned.as_ref() == Some(&*asked));
                 }
             }
         }

@@ -11,7 +11,6 @@ use crate::met::Met;
 use crate::picture::Picture;
 
 const MARK: &str = "wait";
-const AFTER: &str = "after";
 const MET: &str = "met";
 const DEPTH: usize = 8;
 
@@ -62,12 +61,14 @@ impl Mark {
     }
 
     pub fn put_after(conn: &mut Db, key: &str, other: &str) -> Result<(), Failure> {
-        keep::Keep::on(conn).note_put(AFTER, key, other)
+        keep::Keep::on(conn).note_put(keep::WAITS_FOR_PR, key, other)
     }
 
     pub fn clear_after(conn: &mut Db, key: &str) -> Result<bool, Failure> {
-        let had = keep::Keep::on(conn).note_get(AFTER, key)?.is_some();
-        keep::Keep::on(conn).note_del(AFTER, key)?;
+        let had = keep::Keep::on(conn)
+            .note_get(keep::WAITS_FOR_PR, key)?
+            .is_some();
+        keep::Keep::on(conn).note_del(keep::WAITS_FOR_PR, key)?;
         Ok(had)
     }
 
@@ -162,7 +163,7 @@ impl Held {
                 after: None,
             }));
         }
-        let Some(other) = keep::Keep::on(conn).note_get(AFTER, &picture.key)? else {
+        let Some(other) = keep::Keep::on(conn).note_get(keep::WAITS_FOR_PR, &picture.key)? else {
             return Ok(None);
         };
         let name = PrKey::shown_of(&other);

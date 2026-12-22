@@ -36,7 +36,7 @@ const NOTE_DEL_UNDER: &str = "DELETE FROM serve WHERE name >= ?1 AND name < ?1 |
 
 const NOTE: &str = "note:";
 
-fn note_name(kind: &str, key: &str) -> String {
+pub(crate) fn note_name(kind: &str, key: &str) -> String {
     format!("{NOTE}{kind}:{key}")
 }
 
@@ -137,6 +137,8 @@ pub const READ_WELL: &str = "read-well";
 pub const AUTO_REVIEW: &str = "auto_review";
 pub const READ_TRIED: &str = "read-tried";
 pub const SERVER_GONE: &str = "server-gone";
+pub const PUSH_NOTE: &str = "push_note";
+pub const WAITS_FOR_PR: &str = "after";
 
 pub struct Keep<'a, C: AsRx = Db> {
     db: &'a C,

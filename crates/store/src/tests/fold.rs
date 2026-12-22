@@ -1,4 +1,6 @@
 use super::*;
+use crate::keep::Keep;
+use crate::say::Say;
 use crate::store::Db;
 
 fn open_db() -> Db {
@@ -187,6 +189,239 @@ fn fold_into_existing_pr_keeps_waiting_replies_and_sessions() {
         ),
         1
     );
+}
+
+const OLD: &str = "orders#7";
+const NEW: &str = "shop#7";
+const LOCK: &str = r#"{"id":"9001","session":"s1"}"#;
+
+fn seed_row(db: &Db, tbl: &str, key: &str, state: &str) {
+    db.write(|tx| {
+        tx.exec(
+            "INSERT INTO states (tbl, key, state, version, since, \"by\", why)
+             VALUES (?1, ?2, ?3, 1, 100, 'app', 'seen')",
+            params![tbl, key, state],
+        )
+    })
+    .expect("seed row");
+}
+
+fn seed_pass(db: &Db, key: &str) {
+    seed_row(db, "pass", key, "running");
+    db.write(|tx| {
+        tx.exec(
+            "INSERT INTO moves (tbl, key, event, frm, \"to\", \"by\", at, why, version)
+             VALUES ('pass', ?1, 'start', 'queued', 'running', 'app', 100, 'its turn', 1)",
+            [key],
+        )
+    })
+    .expect("seed move");
+    Keep::on(db)
+        .put_picture("pass", key, 100, "{}")
+        .expect("seed picture");
+}
+
+fn seed_notes(db: &Db, notes: &[(&str, &str, &str)]) {
+    for (kind, key, value) in notes {
+        Keep::on(db).note_put(kind, key, value).expect("seed note");
+    }
+}
+
+fn seed_push_note(db: &Db, key: &str, text: &str, state: &str) {
+    seed_notes(db, &[(PUSH_NOTE, key, text)]);
+    seed_row(db, "say", &Say::note_key(key), state);
+}
+
+fn rows_of(db: &Db, key: &str) -> Vec<String> {
+    let under = [format!("{key}/"), format!("{key}@"), format!("{key} ")];
+    let rx = db.rx();
+    let mut rows: Vec<String> = rx
+        .query_map(
+            "SELECT 'states ' || tbl, key, state FROM states
+             UNION ALL SELECT 'moves ' || tbl, key, event FROM moves
+             UNION ALL SELECT 'pictures ' || tbl, key, facts FROM pictures
+             UNION ALL SELECT 'note ' || substr(name, 6, instr(substr(name, 6), ':') - 1),
+                 substr(name, 6 + instr(substr(name, 6), ':')), value FROM serve",
+            [],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            },
+        )
+        .expect("rows")
+        .into_iter()
+        .filter(|(_, at, _)| at == key || under.iter().any(|start| at.starts_with(start)))
+        .map(|(place, at, value)| format!("{place} {}={value}", &at[key.len()..]))
+        .collect();
+    rows.sort();
+    rows
+}
+
+fn note(db: &Db, kind: &str, key: &str) -> Option<String> {
+    Keep::on(db).note_get(kind, key).expect("note")
+}
+
+#[test]
+fn a_new_short_name_moves_the_review_and_every_note_of_the_pr() {
+    let mut db = open_db();
+    seed_row(&db, "pr", OLD, "reviewing");
+    seed_pass(&db, OLD);
+    seed_notes(
+        &db,
+        &[
+            ("review-lock", OLD, LOCK),
+            ("review-claim", OLD, "s1"),
+            ("review-done", OLD, "a000007"),
+            ("staged_message", OLD, "Cap the months"),
+            ("said", "orders#7/t1", "fixed it"),
+            ("finding", "orders#7/t1", "the cap is wrong"),
+            ("review-run", "orders#7@2026-12-22T00:00:00Z", "{}"),
+            ("rerun-of", "orders#7 build", "{}"),
+        ],
+    );
+
+    assert!(Fold::run(&mut db, OLD, NEW).unwrap());
+
+    assert_eq!(
+        rows_of(&db, NEW),
+        [
+            "moves pass =start",
+            "note finding /t1=the cap is wrong",
+            "note rerun-of  build={}",
+            "note review-claim =s1",
+            "note review-done =a000007",
+            r#"note review-lock ={"id":"9001","session":"s1"}"#,
+            "note review-run @2026-12-22T00:00:00Z={}",
+            "note said /t1=fixed it",
+            "note staged_message =Cap the months",
+            "pictures pass ={}",
+            "states pass =running",
+            "states pr =reviewing",
+        ]
+    );
+    assert_eq!(rows_of(&db, OLD), [""; 0]);
+}
+
+#[test]
+fn a_new_short_name_moves_a_push_note_with_its_text() {
+    let mut db = open_db();
+    seed_row(&db, "pr", OLD, "reviewing");
+    seed_push_note(&db, OLD, "Pushed the cap", "due");
+
+    assert!(Fold::run(&mut db, OLD, NEW).unwrap());
+
+    assert_eq!(
+        rows_of(&db, NEW),
+        [
+            "note push_note =Pushed the cap",
+            "states pr =reviewing",
+            "states say /note=due",
+        ]
+    );
+    assert_eq!(rows_of(&db, OLD), [""; 0]);
+}
+
+#[test]
+fn a_new_short_name_leaves_the_notes_of_other_prs_and_of_jobs() {
+    let mut db = open_db();
+    seed_row(&db, "pr", OLD, "reviewing");
+    let others = [
+        ("said", "orders#77", "another number"),
+        ("said", "orders#77/t1", "another number's thread"),
+        ("said", "shop/orders#7", "another repo"),
+        ("said", "shop/orders#7/t1", "another repo's thread"),
+        ("fixoff", "orders#7-2", "a job"),
+    ];
+    seed_notes(&db, &others);
+
+    assert!(Fold::run(&mut db, OLD, NEW).unwrap());
+
+    for (kind, key, value) in others {
+        assert_eq!(note(&db, kind, key).as_deref(), Some(value), "{kind} {key}");
+    }
+    assert_eq!(rows_of(&db, NEW), ["states pr =reviewing"]);
+}
+
+#[test]
+fn a_pr_known_under_both_names_drops_the_old_review_and_keeps_the_push_note() {
+    let mut db = open_db();
+    seed_row(&db, "pr", OLD, "reviewing");
+    seed_row(&db, "pr", NEW, "merging");
+    seed_pass(&db, OLD);
+    seed_notes(
+        &db,
+        &[
+            ("review-lock", OLD, LOCK),
+            ("said", "orders#7/t1", "fixed it"),
+            ("review-run", "orders#7@2026-12-22T00:00:00Z", "{}"),
+            ("rerun-of", "orders#7 build", "{}"),
+        ],
+    );
+    seed_push_note(&db, OLD, "Pushed the cap", "due");
+
+    assert!(Fold::run(&mut db, OLD, NEW).unwrap());
+
+    assert_eq!(
+        rows_of(&db, NEW),
+        [
+            "note push_note =Pushed the cap",
+            "states pr =merging",
+            "states say /note=due",
+        ]
+    );
+    assert_eq!(rows_of(&db, OLD), [""; 0]);
+}
+
+#[test]
+fn a_pr_known_under_both_names_keeps_its_own_push_note() {
+    let mut db = open_db();
+    seed_row(&db, "pr", OLD, "reviewing");
+    seed_row(&db, "pr", NEW, "merging");
+    seed_push_note(&db, OLD, "the old text", "due");
+    seed_push_note(&db, NEW, "its own text", "posted");
+
+    assert!(Fold::run(&mut db, OLD, NEW).unwrap());
+
+    assert_eq!(
+        rows_of(&db, NEW),
+        [
+            "note push_note =its own text",
+            "states pr =merging",
+            "states say /note=posted",
+        ]
+    );
+    assert_eq!(rows_of(&db, OLD), [""; 0]);
+}
+
+#[test]
+fn a_pr_that_waits_for_the_moved_pr_waits_for_its_new_name() {
+    for known_under_both in [false, true] {
+        let mut db = open_db();
+        seed_row(&db, "pr", OLD, "reviewing");
+        if known_under_both {
+            seed_row(&db, "pr", NEW, "reviewing");
+        }
+        seed_notes(
+            &db,
+            &[
+                (WAITS_FOR_PR, "billing#3", OLD),
+                (WAITS_FOR_PR, "billing#4", "orders#77"),
+                ("said", "billing#3/t1", OLD),
+            ],
+        );
+
+        assert!(Fold::run(&mut db, OLD, NEW).unwrap());
+
+        assert_eq!(note(&db, WAITS_FOR_PR, "billing#3").as_deref(), Some(NEW));
+        assert_eq!(
+            note(&db, WAITS_FOR_PR, "billing#4").as_deref(),
+            Some("orders#77")
+        );
+        assert_eq!(note(&db, "said", "billing#3/t1").as_deref(), Some(OLD));
+    }
 }
 
 const NOT_PR_KEYED: &[(&str, &str)] = &[

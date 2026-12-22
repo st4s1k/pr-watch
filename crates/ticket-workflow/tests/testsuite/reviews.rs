@@ -2437,6 +2437,7 @@ mod reviews_one_row {
 
     use common::reviewsworld::{check, github, CONFIG, T1, T1_10, T1_5};
     use common::World;
+    use prw_store::keep::Keep;
     use prw_store::store::Db;
 
     const OLD: &str = "acme/orders#202";
@@ -2476,6 +2477,15 @@ mod reviews_one_row {
                 |row| row.get(0),
             )
             .unwrap()
+    }
+
+    fn dismissals(w: &World) -> usize {
+        w.s.github_seen()
+            .iter()
+            .filter(|call| {
+                call.starts_with("PUT ") && call.contains("pulls/202/reviews/9001/dismissals")
+            })
+            .count()
     }
 
     #[test]
@@ -2530,9 +2540,18 @@ mod reviews_one_row {
         }
         db1.write(|tx| tx.exec("DELETE FROM switches WHERE key = ?1", [SHORT]))
             .unwrap();
+        Keep::on(&db1)
+            .note_put(
+                "review-lock",
+                OLD,
+                r#"{"id": "9001", "session": "a-review-that-ended"}"#,
+            )
+            .unwrap();
         drop(db1);
+        assert_eq!(dismissals(&w), 0);
 
         check(&w, T1_5);
+        assert_eq!(dismissals(&w), 1, "the lock moved along and came off");
         assert_eq!(rows_named(&w, OLD), 0);
         assert_eq!(
             count(

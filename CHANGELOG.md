@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A repo's new short name keeps what PR Watch knew about its PRs
+
+- **Fixed** When you give a repo a short name in Settings, a review that runs then still takes its lock off GitHub. Before, the teammate's PR could stay blocked with "changes requested". The PR also keeps its push note, its staged commit message, what was reviewed and what sessions said in its threads.
+
 ### What PR Watch noted about a PR goes when the PR itself is forgotten
 
 - **Fixed** The database stops growing with every PR that ever ended. PR Watch forgets an ended PR after "Keep logs for N days" (7 by default), and its notes about that PR now go too. The first daily cleanup after the update also clears what older versions left.

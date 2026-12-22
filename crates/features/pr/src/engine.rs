@@ -24,6 +24,8 @@ use crate::pictureshelf::PictureShelf;
 use crate::pr::Pr;
 use crate::rules::engine::{EngineRule, MergedCandidate};
 
+pub use prw_store::keep::PUSH_NOTE;
+
 pub const PR: &str = "pr";
 pub const PRIVATE: &str = "privreviewed";
 pub const PRIVATE_ON: &str = "privreviewed-on";
@@ -205,7 +207,6 @@ impl TicketQuestions {
 }
 
 pub const PASS_MARK: &str = "pass-mark";
-pub const PUSH_NOTE: &str = "push_note";
 pub const STAGED_MESSAGE: &str = "staged_message";
 pub const QUESTIONS: &str = "ticket-questions";
 pub const RERUN: &str = "rerun";

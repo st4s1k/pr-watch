@@ -1,5 +1,6 @@
 use crate::door;
-use crate::keep::items_like;
+use crate::keep::{items_like, note_name, PUSH_NOTE, WAITS_FOR_PR};
+use crate::say::Say;
 use crate::store::{broken, params, Db, SqlResult, Tx};
 use prw_core::log;
 use prw_types::failure::Failure;
@@ -36,6 +37,24 @@ pub(crate) const PR_TABLES: &[PrTable] = &[
     PrTable {
         table: "pictures",
         key: PrKey::Tbl("pr"),
+        delete: false,
+        copy_on_merge: false,
+    },
+    PrTable {
+        table: "states",
+        key: PrKey::Tbl("pass"),
+        delete: false,
+        copy_on_merge: false,
+    },
+    PrTable {
+        table: "moves",
+        key: PrKey::Tbl("pass"),
+        delete: false,
+        copy_on_merge: false,
+    },
+    PrTable {
+        table: "pictures",
+        key: PrKey::Tbl("pass"),
         delete: false,
         copy_on_merge: false,
     },
@@ -107,6 +126,8 @@ pub(crate) const PR_TABLES: &[PrTable] = &[
     },
 ];
 
+const NOTE_KEY_AT: &str = "(6 + instr(substr(name, 6), ':'))";
+
 pub struct Fold<'t> {
     tx: &'t Tx<'t>,
 }
@@ -131,12 +152,13 @@ impl Fold<'_> {
         if kept == 0 {
             return Ok(false);
         }
-        self.forget_pass(from)?;
         if self.exists("states WHERE tbl = 'pr' AND key = ?1", to)? {
             self.copy_marks(from, to)?;
         } else {
             self.rename(from, to)?;
         }
+        self.wait_for_new_name(from, to)?;
+        self.forget_pass(from)?;
         for table in ["switches", "staged"] {
             self.tx
                 .exec(&format!("DELETE FROM {table} WHERE key = ?1"), [from])?;
@@ -162,8 +184,46 @@ impl Fold<'_> {
             )?;
         }
         self.tx.exec(
-            "DELETE FROM serve WHERE name LIKE 'note:%' AND substr(name, -(length(?1) + 1)) = ':' || ?1",
+            &format!("DELETE FROM serve WHERE {}", Self::note_of_pr()),
             [key],
+        )?;
+        Ok(())
+    }
+
+    fn note_of_pr() -> String {
+        format!(
+            "name GLOB 'note:*' AND substr(name, {NOTE_KEY_AT}, length(?1)) = ?1
+             AND substr(name, {NOTE_KEY_AT} + length(?1), 1) IN ('', '/', '@', ' ')"
+        )
+    }
+
+    fn move_notes(&self, from: &str, to: &str) -> SqlResult<()> {
+        self.tx.exec(
+            &format!(
+                "UPDATE OR IGNORE serve SET name = substr(name, 1, {NOTE_KEY_AT} - 1) || ?2
+                 || substr(name, {NOTE_KEY_AT} + length(?1)) WHERE {}",
+                Self::note_of_pr()
+            ),
+            params![from, to],
+        )?;
+        Ok(())
+    }
+
+    fn move_push_note(&self, from: &str, to: &str) -> SqlResult<()> {
+        let kept = "states WHERE tbl = 'say' AND key = ?1";
+        if !self.exists(kept, &Say::note_key(to))? {
+            self.tx.exec(
+                "UPDATE OR REPLACE serve SET name = ?2 WHERE name = ?1",
+                [note_name(PUSH_NOTE, from), note_name(PUSH_NOTE, to)],
+            )?;
+        }
+        Ok(())
+    }
+
+    fn wait_for_new_name(&self, from: &str, to: &str) -> SqlResult<()> {
+        self.tx.exec(
+            "UPDATE serve SET value = ?2 WHERE name GLOB ?3 AND value = ?1",
+            params![from, to, note_name(WAITS_FOR_PR, "*")],
         )?;
         Ok(())
     }
@@ -189,6 +249,7 @@ impl Fold<'_> {
                 )?;
             }
         }
+        self.move_push_note(from, to)?;
         for entry in PR_TABLES.iter().filter(|e| e.copy_on_merge) {
             self.move_entry(entry, from, to)?;
         }
@@ -199,7 +260,7 @@ impl Fold<'_> {
         for entry in PR_TABLES {
             self.move_entry(entry, from, to)?;
         }
-        Ok(())
+        self.move_notes(from, to)
     }
 
     fn move_entry(&self, entry: &PrTable, from: &str, to: &str) -> SqlResult<()> {

@@ -1,6 +1,16 @@
 use crate::icon::{AppIcon, IconError};
 pub use prw_answers::panel::{Badge, IconLook};
 use std::fmt::Write as _;
+use std::sync::{Mutex, OnceLock};
+
+struct CachedIcon {
+    look: IconLook,
+    ink: Ink,
+    side: u32,
+    rgba: Vec<u8>,
+}
+
+static CACHE: OnceLock<Mutex<Vec<CachedIcon>>> = OnceLock::new();
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Ink {
@@ -52,6 +62,24 @@ impl MenuIcon {
     }
 
     pub fn rgba(look: &IconLook, ink: Ink, side: u32) -> Result<Vec<u8>, IconError> {
-        AppIcon::render_rgba(&Self::svg(look, ink), side)
+        let cache = CACHE.get_or_init(|| Mutex::new(Vec::new()));
+        if let Ok(guard) = cache.lock() {
+            if let Some(hit) = guard
+                .iter()
+                .find(|entry| entry.look == *look && entry.ink == ink && entry.side == side)
+            {
+                return Ok(hit.rgba.clone());
+            }
+        }
+        let rgba = AppIcon::render_rgba(&Self::svg(look, ink), side)?;
+        if let Ok(mut guard) = cache.lock() {
+            guard.push(CachedIcon {
+                look: *look,
+                ink,
+                side,
+                rgba: rgba.clone(),
+            });
+        }
+        Ok(rgba)
     }
 }

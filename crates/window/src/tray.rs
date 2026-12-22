@@ -127,7 +127,7 @@ impl Tray {
         }
     }
 
-    pub fn show(&mut self, ctx: &Context, shown: TrayShown) {
+    pub fn prepare(&mut self, ctx: &Context) {
         if !self.tried {
             self.tried = true;
             self.item = self.bar.item(
@@ -140,6 +140,10 @@ impl Tray {
                 },
             );
         }
+    }
+
+    pub fn show(&mut self, ctx: &Context, shown: TrayShown) {
+        self.prepare(ctx);
         let Some(item) = &self.item else {
             return;
         };

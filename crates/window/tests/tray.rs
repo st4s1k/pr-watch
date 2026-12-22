@@ -200,6 +200,33 @@ mod status_item {
             "the item is made once"
         );
     }
+
+    #[test]
+    fn prepare_creates_the_status_item_before_the_first_show() {
+        let (mut tray, calls) = tray();
+        let ctx = Context::default();
+        tray.prepare(&ctx);
+        assert_eq!(
+            calls
+                .borrow()
+                .iter()
+                .filter(|call| call.starts_with("item"))
+                .count(),
+            1,
+            "prepare creates the status item"
+        );
+        tray.show(&ctx, shown(IconLook::default(), 2, "tip"));
+        assert_eq!(
+            calls
+                .borrow()
+                .iter()
+                .filter(|call| call.starts_with("item"))
+                .count(),
+            1,
+            "show reuses the prepared status item"
+        );
+        assert!(calls.borrow().contains(&"title \" 2\"".to_string()));
+    }
 }
 
 use crate::panelled;

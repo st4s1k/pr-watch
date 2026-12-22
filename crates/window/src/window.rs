@@ -53,7 +53,11 @@ impl Window {
             };
             let app_window = Self::heard_in_the_dock(app_window, ctx);
             #[cfg(target_os = "macos")]
-            let app_window = app_window.with_tray(Tray::new(Box::new(MacBar)));
+            let app_window = {
+                let mut tray = Tray::new(Box::new(MacBar));
+                tray.prepare(ctx);
+                app_window.with_tray(tray)
+            };
             match app {
                 Some(start) => start.apply(app_window, ctx, wake),
                 None => app_window,

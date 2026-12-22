@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Window frames stay under 0.1 s during poll_panel
+
+- **Fixed** The menu-bar icon is now created at window startup instead of on the first frame. Rendered menu-bar icons are cached instead of re-parsed on every change.
+
 ### Split usage source chart builder into smaller functions
 
 - **Changed** Nothing changes for you. `SourceView::typed` in `crates/features/usage/src/sourcechart.rs` is now split into smaller helper functions, dropping from 188 lines to 89.

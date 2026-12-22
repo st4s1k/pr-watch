@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review that starts running is stamped with the moment its session started
+
+- **Fixed** A review a check starts now counts its running time from the moment its session started. Before, the time was from before PR Watch posted the lock on GitHub and started the session, 3 to 12 seconds too early. Errors then showed false warnings that the window was late.
+
 ### A second start of a review leaves the running review's lock alone
 
 - **Fixed** When PR Watch starts a review twice at the same moment, the running review now keeps its "Reviewing" lock on GitHub and its hold on the PR. Before, the second start took both away with "An error in PR Watch stopped this pass", and the review went on without them.

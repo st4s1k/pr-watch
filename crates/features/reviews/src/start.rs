@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use prw_core::config::Settings;
 use prw_core::log::OrLog;
 use prw_errors::Report;
@@ -18,6 +20,7 @@ use prw_sessions::record::Record;
 use prw_sessions::sender::{Sender, Sent};
 use prw_store::pass::PassEvent;
 use prw_store::prjob::{Enqueued, PrWork};
+use prw_types::clock;
 use prw_types::failure::{refused, Failure};
 use prw_types::SessionId;
 
@@ -100,6 +103,8 @@ struct StartTarget<'a> {
     short: Option<&'static crate::short::Kind>,
     resuming: bool,
     by_hand: bool,
+    now: i64,
+    began: Instant,
 }
 
 impl<L: CtxLane> prw_usage::lane::UsageLane for UsageOfCtx<'_, L> {
@@ -430,7 +435,8 @@ impl<'a> Start<'a> {
         let state_dir = self.parts.state_dir;
         let pr_key = key.parse::<PrKey>()?;
         let repo = pr_key.repo();
-        let (picture, by_hand, short, by_itself, pass) = lane.read(|ctx| {
+        let (now, began, picture, by_hand, short, by_itself, pass) = lane.read(|ctx| {
+            let (now, began) = (ctx.now, clock::begin());
             let picture = ctx.picture(key)?;
             let by_hand =
                 resuming || Entry::get(ctx.conn, key)?.is_some_and(|entry| entry.asked.is_some());
@@ -438,7 +444,7 @@ impl<'a> Start<'a> {
             let by_itself = by_hand || short.is_some() || Act::by_itself(ctx, key);
             let pass =
                 StartRule::seen_pass(Self::seen(ctx, key, &picture, by_hand, short.is_some())?);
-            Ok::<_, Error>((picture, by_hand, short, by_itself, pass))
+            Ok::<_, Error>((now, began, picture, by_hand, short, by_itself, pass))
         })??;
         if !by_itself {
             let key_s = key.to_string();
@@ -492,6 +498,8 @@ impl<'a> Start<'a> {
                 short,
                 resuming,
                 by_hand,
+                now,
+                began,
             },
             pre_locked,
         )
@@ -511,6 +519,8 @@ impl<'a> Start<'a> {
             short,
             resuming,
             by_hand,
+            now,
+            began,
         } = target;
         let key = pr_key.to_string();
         let number = pr_key.number().to_string();
@@ -544,6 +554,7 @@ impl<'a> Start<'a> {
                             )?;
                         }
                     }
+                    ctx.catch_up_from(now, began);
                     Self::record_started(ctx, &key_s, &id_c, mine, by_hand, short)
                 })??;
                 Ok(Some(id.to_string()))

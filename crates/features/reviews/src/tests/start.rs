@@ -817,6 +817,112 @@ mod parts {
         );
     }
 
+    fn slow_launch(w: &mut World) -> Mocks {
+        setup_launch(w, false);
+        let mut mocks = Mocks::default();
+        fake_facts(&mut mocks.host);
+        mocks
+            .host
+            .expect_review()
+            .times(1)
+            .returning(|_, _, _, _, _, _| prw_core::githost::Wrote::Done("9001".into()));
+        mocks
+            .host
+            .expect_fold_old_reviews()
+            .times(1)
+            .returning(|_, _, _| Ok(()));
+        w.sessions.expect_start().times(1).returning(|_, _, _, _| {
+            std::thread::sleep(std::time::Duration::from_millis(1_600));
+            Ok(())
+        });
+        w.gone_on_end();
+        mocks
+    }
+
+    fn running_after(w: &World) -> i64 {
+        prw_store::door::StateRow::list(&w.conn)
+            .unwrap()
+            .into_iter()
+            .find(|row| row.tbl == "pass" && row.key == KEY && row.state == "running")
+            .expect("the pass is running")
+            .since
+            - NOW
+    }
+
+    #[test]
+    fn a_review_a_check_starts_is_stamped_when_its_session_started() {
+        let mut w = World::new("slow-start-check");
+        let mocks = slow_launch(&mut w);
+
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            ReviewParts {
+                host: Some(&mocks.host),
+                ..mocks.reviews(state_dir, sessions, programs)
+            }
+            .start()
+            .begin(ctx, KEY)
+            .unwrap()
+        })
+        .expect("the review started");
+
+        let after = running_after(&w);
+        assert!(
+            after >= 2,
+            "a review whose session took 1.6 s to start is stamped {after} s after the check's time, not 2 or more"
+        );
+    }
+
+    #[test]
+    fn a_review_a_press_starts_is_never_stamped_in_the_future() {
+        struct RealTimeLane<'a, 'b> {
+            ctx: std::cell::RefCell<&'a mut Ctx<'b>>,
+            began: std::time::Instant,
+        }
+
+        impl CtxLane for RealTimeLane<'_, '_> {
+            fn read<T>(&self, job: impl FnOnce(&mut Ctx) -> T) -> Result<T, Failure> {
+                let mut guard = self.ctx.borrow_mut();
+                guard.now = NOW + i64::try_from(self.began.elapsed().as_secs()).unwrap();
+                Ok(job(&mut guard))
+            }
+
+            fn write<T: Send + 'static>(
+                &self,
+                job: impl FnOnce(&mut Ctx) -> T + Send + 'static,
+            ) -> Result<T, Failure> {
+                self.read(job)
+            }
+        }
+
+        let mut w = World::new("slow-start-press");
+        let mocks = slow_launch(&mut w);
+        let began = prw_types::clock::begin();
+
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            ReviewParts {
+                host: Some(&mocks.host),
+                ..mocks.reviews(state_dir, sessions, programs)
+            }
+            .start()
+            .begin_in(
+                &RealTimeLane {
+                    ctx: std::cell::RefCell::new(ctx),
+                    began,
+                },
+                KEY,
+            )
+            .unwrap()
+        })
+        .expect("the review started");
+
+        let ended = i64::try_from(began.elapsed().as_secs()).unwrap() + 1;
+        let after = running_after(&w);
+        assert!(
+            (1..=ended).contains(&after),
+            "a review whose session took 1.6 s to start is stamped {after} s after the press, not 1 to {ended}"
+        );
+    }
+
     #[test]
     fn begin_rolls_back_lock_and_claim_when_session_launch_fails() {
         let mut w = World::new("pre-lock-rollback");

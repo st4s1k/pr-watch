@@ -32,6 +32,7 @@ pub use error::Error;
 pub use heard::Heard;
 pub mod event;
 mod factsof;
+mod failedstart;
 mod family;
 mod finishlate;
 mod firstpr;

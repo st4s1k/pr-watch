@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When the session of a ticket's second repo dies, PR Watch starts it again, and the ticket waits for the second repo's PR
+
+- **Fixed** When the session of a ticket's second repo dies, PR Watch starts it again once in each run of the ticket's own session. If it ends a second time, Errors says so. A ticket whose first PR merged now waits until the second repo has its PR, or until that session is given up. Before, that change was lost without a word, and the ticket went on to its finish.
+
 ### A review that cannot start no longer posts on the teammate's PR at every check
 
 - **Fixed** When the session of a review could not start, PR Watch posted a change request on the teammate's PR and dismissed it again at every check. Now it does so once for each head of the PR. The next checks start the session first, and the session then posts the change request itself. PR Watch still tries again at every check, and still reports an error after 10 minutes.

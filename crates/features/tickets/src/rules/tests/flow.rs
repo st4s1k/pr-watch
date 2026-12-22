@@ -27,6 +27,7 @@ fn facts(prs: &[Pr], done: bool) -> Facts<'_> {
         flags: TicketFlags {
             strayed: false,
             parts: false,
+            part_left: false,
         },
         plan: PlanFlags {
             no_code: false,
@@ -417,4 +418,22 @@ fn a_move_that_does_not_end_the_ticket_leaves_its_question_open() {
     let decision = opened.decide(&stood(Step::Build), &crate::step::table(), false);
     assert_eq!(decision.changes.len(), 1, "{:?}", decision.changes);
     assert!(!decision.actions.contains(&Action::MirrorRound));
+}
+
+#[test]
+fn a_part_left_with_no_pr_holds_a_merged_ticket_at_pr() {
+    let (merged, closed) = ([pr(true, true)], [pr(false, true)]);
+    let event = |prs: &[Pr], done: bool, part_left: bool| {
+        let mut left = facts(prs, done);
+        left.flags.part_left = part_left;
+        left.event(Step::Pr).map(|(event, _)| event)
+    };
+    assert_eq!(event(&merged, false, true), None);
+    assert_eq!(event(&merged, false, false), Some(StepEvent::Merged));
+    assert_eq!(
+        event(&merged, true, true),
+        Some(StepEvent::AllMerged),
+        "Jira says Done"
+    );
+    assert_eq!(event(&closed, false, true), Some(StepEvent::PrClosed));
 }

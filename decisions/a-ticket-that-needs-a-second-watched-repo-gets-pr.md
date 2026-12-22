@@ -18,3 +18,8 @@ story's. It reads the plan, never writes it, never runs `step`. With `Merges fir
 merge", and Merge says "held:
 waits for web #45 to merge". It goes at the check that sees #45 merged. #45 closed unmerged is yours, with Clear.
 pr-implement never hands work to your own sessions nor sets a wait mark on a PR Watch session's work. Why: on 2026-10-22, a ticket's second repo change went to their own session and waited for a manual relay. The maintainer wanted it handled automatically like a ticket subtask.
+Then (2026-12-22) the ticket waits at its step pr for the second repo's PR. When its own PR merged first, it goes on to
+finishing only once each repo the plan names has a PR in this round, or PR Watch gave that repo's session up. It gives
+one up when it ended a second time in one run of the story's, or when it could not start at pr. A usage limit gives
+nothing up: the ticket waits until the limit resets. Why: the ticket was finished without the second repo's change, with
+no word anywhere.

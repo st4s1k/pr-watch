@@ -13,7 +13,7 @@ use crate::notmine::NotMine;
 use crate::order::Needs;
 use crate::parts::Parts;
 use crate::path;
-use crate::prs::TicketPrs;
+use crate::prs::{Pr, TicketPrs};
 use crate::question::Question;
 use crate::read;
 use crate::reopen::Reopen;
@@ -51,6 +51,16 @@ impl Flow<'_> {
             };
             format!("Jira says {said}: back to Plan")
         })
+    }
+
+    fn flags(&self, conn: &Db, ticket: &Ticket, strayed: bool, round: &[Pr]) -> TicketFlags {
+        let key = ticket.key();
+        TicketFlags {
+            strayed,
+            parts: Parts::has(conn, key),
+            part_left: ticket.step() == Some(Step::Pr)
+                && Parts { run: self.run }.left(conn, key, round),
+        }
     }
 
     #[cfg(test)]
@@ -122,10 +132,7 @@ impl Flow<'_> {
                     finishes,
                     hand: planned.hand().is_some(),
                 },
-                flags: TicketFlags {
-                    strayed: strayed.contains(key),
-                    parts: Parts::has(conn, key),
-                },
+                flags: self.flags(conn, ticket, strayed.contains(key), &round_prs),
                 plan: PlanFlags {
                     no_code: planned.yours_only(),
                     session_live: !Ticket::sessions_in(live, key).is_empty(),

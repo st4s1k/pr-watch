@@ -60,10 +60,22 @@ pub enum Error {
 
 impl Error {
     pub fn whole_mac(&self) -> bool {
+        self.of_session().map_or_else(
+            || matches!(self, Self::Db(_) | Self::Store(_)),
+            Self::mac_wide,
+        )
+    }
+
+    pub fn usage_hold(&self) -> bool {
+        matches!(self.of_session(), Some(prw_sessions::Error::Held(_)))
+    }
+
+    fn of_session(&self) -> Option<&prw_sessions::Error> {
         if let Self::Sessions(why) | Self::Work(WorkError::Sessions(why)) = self {
-            return Self::mac_wide(why);
+            Some(why)
+        } else {
+            None
         }
-        matches!(self, Self::Db(_) | Self::Store(_))
     }
 
     fn mac_wide(why: &prw_sessions::Error) -> bool {

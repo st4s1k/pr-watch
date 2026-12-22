@@ -432,6 +432,155 @@ mod reads {
         drop(conn);
         let _ = std::fs::remove_dir_all(path);
     }
+
+    mod second_repo {
+        use super::*;
+        use crate::work::Work;
+
+        const PLAN: &str = "Repo: orders\nAlso in: payments: update webhook\n";
+
+        struct TwoRepos {
+            path: std::path::PathBuf,
+            state_dir: StateDir,
+            conn: Db,
+            reg: Registry,
+        }
+
+        impl TwoRepos {
+            fn at_pr(name: &str, plan: &str) -> Self {
+                let path = prw_types::fresh_dir(&format!("prw-flow-two-repos-{name}"));
+                let state_dir = StateDir::new(path.clone());
+                std::fs::write(
+                    state_dir.config(),
+                    json!({"me": "me", "repos": [
+                        {"repo": "acme/orders", "name": "orders"},
+                        {"repo": "acme/payments", "name": "payments"}
+                    ]})
+                    .to_string(),
+                )
+                .unwrap();
+                let work = state_dir.ticket_work(&"PRJ-1".parse().unwrap());
+                std::fs::create_dir_all(&work).unwrap();
+                std::fs::write(work.join("plan.md"), plan).unwrap();
+                let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+                let mut reg = Registry::default();
+                reg.add(table_of::<Step>());
+                go(
+                    &mut conn,
+                    &reg,
+                    "PRJ-1",
+                    &["plan", "written", "build_it", "test", "pr_opened"],
+                );
+                Work {
+                    repo: "orders".into(),
+                    folder: String::new(),
+                    branch: String::new(),
+                }
+                .keep(&mut conn, "PRJ-1")
+                .unwrap();
+                let two = Self {
+                    path,
+                    state_dir,
+                    conn,
+                    reg,
+                };
+                two.pr("orders#167", true);
+                two
+            }
+
+            fn pr(&self, key: &str, merged: bool) {
+                let picture = prw_pr::picture::Picture {
+                    mine: true,
+                    ticket: "PRJ-1".parse().ok(),
+                    merged,
+                    closed: merged,
+                    ..prw_pr::picture::Picture::default()
+                };
+                prw_store::keep::Keep::on(&self.conn)
+                    .put_picture(
+                        prw_pr::engine::PR,
+                        key,
+                        1_000_000,
+                        &serde_json::to_string(&picture).unwrap(),
+                    )
+                    .unwrap();
+            }
+
+            fn note(&self, note: &Value) {
+                prw_store::keep::Keep::on(&self.conn)
+                    .note_put("ticket-part", "PRJ-1@payments", &note.to_string())
+                    .unwrap();
+            }
+
+            fn step_after_a_pass(&mut self) -> Option<String> {
+                let Self {
+                    state_dir,
+                    conn,
+                    reg,
+                    ..
+                } = self;
+                let rows = [row("PRJ-1", true)];
+                let refs: Vec<&Value> = rows.iter().collect();
+                with_flow(state_dir, reg, 1_000_000, |flow| {
+                    flow.pass(conn, &refs, false);
+                });
+                Ticket::of(conn, "PRJ-1").step_word()
+            }
+        }
+
+        impl Drop for TwoRepos {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.path);
+            }
+        }
+
+        #[test]
+        fn a_ticket_waits_at_pr_until_its_second_repo_pr_merged_too() {
+            let mut two = TwoRepos::at_pr("waits", PLAN);
+            let sid: prw_types::SessionId = "PRJ-1-payments-build".parse().unwrap();
+            let part = Record {
+                kind: prw_core::session::Kind::Build,
+                key: prw_sessions::SessionKey::parse("PRJ-1@payments"),
+                host: Some(sid.clone()),
+                ..Record::new(sid)
+            };
+            Record::claim(&mut two.conn, &part, false).unwrap();
+            two.note(&json!({"built": true, "ended": ""}));
+
+            assert_eq!(two.step_after_a_pass().as_deref(), Some("pr"));
+            two.pr("payments#31", false);
+            assert_eq!(two.step_after_a_pass().as_deref(), Some("pr"));
+            two.pr("payments#31", true);
+            assert_eq!(two.step_after_a_pass().as_deref(), Some("finishing"));
+        }
+
+        #[test]
+        fn a_part_that_holds_nothing_lets_the_ticket_go_on() {
+            for (name, plan, stuck) in [
+                ("stuck", PLAN, true),
+                ("line-gone", "Repo: orders\n", false),
+                (
+                    "not-watched",
+                    "Repo: orders\nAlso in: ops: add a flag\n",
+                    false,
+                ),
+                (
+                    "own-repo",
+                    "Repo: orders\nAlso in: orders: add a flag\n",
+                    false,
+                ),
+            ] {
+                let mut two = TwoRepos::at_pr(name, plan);
+                two.note(&json!({"built": true, "ended": "", "stuck": stuck}));
+                assert_eq!(
+                    two.step_after_a_pass().as_deref(),
+                    Some("finishing"),
+                    "{name}"
+                );
+            }
+        }
+    }
+
     mod origin {
         use super::*;
         use crate::listing::Listing;

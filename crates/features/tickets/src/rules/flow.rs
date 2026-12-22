@@ -26,6 +26,7 @@ pub struct WorkFlags {
 pub struct TicketFlags {
     pub strayed: bool,
     pub parts: bool,
+    pub part_left: bool,
 }
 
 pub struct PlanFlags {
@@ -77,7 +78,9 @@ impl Facts<'_> {
             }
             let merged = self.prs.iter().any(|pr| pr.merged);
             match (step, merged) {
-                (Step::Pr, true) => return Some((StepEvent::Merged, "its last PR merged".into())),
+                (Step::Pr, true) if !self.flags.part_left => {
+                    return Some((StepEvent::Merged, "its last PR merged".into()))
+                }
                 (Step::Pr, false) => {
                     return Some((StepEvent::PrClosed, "its last PR closed".into()))
                 }

@@ -259,7 +259,7 @@ impl Check<'_> {
         lines.extend(Ended { state_dir }.follow_on(reg, conn, run, data, now, shelf));
         let launcher = run.launcher();
         lines.extend(Self::handover_limited(conn, &launcher, &live, now));
-        lines.extend(Parts { run }.follow_on(conn, data, shelf));
+        lines.extend(Parts { run }.follow_on(conn, data, shelf, now));
         lines.extend(OnBase::follow(conn, run));
         lines.extend(Back { board, data }.follow(conn, run));
         lines.extend(Triage::follow_on(run, conn, board, data, now, shelf));

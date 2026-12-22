@@ -124,7 +124,6 @@ impl Planned<'_> {
 }
 
 pub const RETRY_WAIT: i64 = 10 * 60;
-pub const FAILED_START_NOTE: &str = "start-failed";
 
 pub fn retry_waits(failed_at: Option<i64>, now: i64) -> bool {
     failed_at.is_some_and(|at| now < at + RETRY_WAIT)

@@ -10,9 +10,9 @@ use serde_json::Value;
 
 use crate::auto::Auto;
 use crate::endedact::EndedAct;
+use crate::failedstart::FailedStart;
 use crate::question::Question;
 use crate::read::Read;
-use crate::rules::auto::FAILED_START_NOTE;
 use crate::rules::ended::{
     EndedBlock, EndedEligibility, Ending, OverCheck, ReadPresence, ResumeGuard, ResumeOutcome,
     SessionState, NOTE,
@@ -162,11 +162,7 @@ impl Ended<'_> {
         let mut lines = Vec::new();
         for key in read::all(data).iter().filter_map(|row| row["key"].as_str()) {
             let session = self.of(conn, &prs, key);
-            let failed_at = keep::Keep::on(conn)
-                .note_get(FAILED_START_NOTE, key)
-                .ok()
-                .flatten()
-                .and_then(|value| value.parse::<i64>().ok());
+            let failed_at = FailedStart { unit: key }.at(conn);
             let ending = Ending {
                 key,
                 restarted: session.as_ref().map(|one| one.restarted),

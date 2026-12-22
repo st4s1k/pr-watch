@@ -139,3 +139,14 @@ fn only_an_error_of_the_whole_mac_stops_a_pass_over_the_tickets() {
         assert!(!error.whole_mac(), "{error}");
     }
 }
+
+#[test]
+fn only_a_usage_limit_that_resets_is_a_usage_hold() {
+    use prw_sessions::Error as Sessions;
+
+    let held = || Sessions::Held("Claude reached its usage limit".into());
+    assert!(Error::Sessions(held()).usage_hold());
+    assert!(Error::Work(WorkError::Sessions(held())).usage_hold());
+    assert!(!Error::Sessions(Sessions::SayFirst).usage_hold());
+    assert!(!Error::Work(WorkError::Git("no clone".into())).usage_hold());
+}

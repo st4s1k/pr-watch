@@ -5,27 +5,31 @@ use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_pr::waits::Mark;
-use prw_sessions::launch::Launcher;
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
 use prw_sessions::sender::{Sender, Sent};
 use prw_sessions::{end::End, launch};
 use prw_store::keep;
 use prw_store::store::Db;
-use prw_types::TicketKey;
+use prw_types::statedir::StateDir;
+use prw_types::{SessionId, TicketKey};
 use serde_json::{json, Value};
 
+use crate::failedstart::FailedStart;
 use crate::plan::Plan;
 use crate::prs::{self, Pr};
 use crate::read;
+use crate::rules::ended::source;
+use crate::rules::parts::{GivenUp, Kept, Next, NoSession};
+use crate::step::Step;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 use crate::work::Work;
+use crate::Error;
 
 const NOTE: &str = "ticket-part";
-const START: [&str; 3] = ["plan_ready", "build", "test"];
-const GO_ON: [&str; 4] = ["plan_ready", "build", "test", "pr"];
-const BUILDING: [&str; 3] = ["build", "test", "pr"];
+const GO_ON: [Step; 4] = [Step::PlanReady, Step::Build, Step::Test, Step::Pr];
+const BUILDING: [Step; 3] = [Step::Build, Step::Test, Step::Pr];
 pub(crate) fn build_it(cli: Cli) -> String {
     format!(
         "Build it: your user said yes to the plan. Go on with your part's build, as the {} skill says.",
@@ -35,12 +39,6 @@ pub(crate) fn build_it(cli: Cli) -> String {
 
 pub fn unit(key: &str, repo: &str) -> String {
     format!("{key}@{repo}")
-}
-
-#[derive(Default)]
-struct Kept {
-    built: bool,
-    ended: String,
 }
 
 fn newest<'a>(found: &'a [Pr], repo: &str) -> Option<&'a Pr> {
@@ -62,6 +60,45 @@ fn brief(key: &str, repo: &str, change: &str, first: &Work, folder: &str) -> Str
     )
 }
 
+struct Needed {
+    key: String,
+    repo: String,
+    change: String,
+    first: Work,
+}
+
+impl Needed {
+    fn of(state_dir: &StateDir, conn: &Db, key: &str, round: &[Pr]) -> Vec<Self> {
+        let Some(first) = Work::of(conn, key).filter(|work| !work.repo.is_empty()) else {
+            return Vec::new();
+        };
+        let also = Plan::of(state_dir, key).also;
+        if also.is_empty() {
+            return Vec::new();
+        }
+        let settings = Settings::of(state_dir);
+        let watched = |repo: &str| {
+            repo.parse()
+                .is_ok_and(|name| settings.repo(&name).is_some())
+        };
+        also.into_iter()
+            .filter(|(repo, _)| {
+                *repo != first.repo && watched(repo) && newest(round, repo).is_none()
+            })
+            .map(|(repo, change)| Self {
+                key: key.into(),
+                repo,
+                change,
+                first: first.clone(),
+            })
+            .collect()
+    }
+
+    fn unit(&self) -> String {
+        unit(&self.key, &self.repo)
+    }
+}
+
 pub struct Parts<'a> {
     pub run: &'a TicketRun<'a>,
 }
@@ -69,20 +106,12 @@ pub struct Parts<'a> {
 impl Parts<'_> {
     fn kept(conn: &Db, unit: &str) -> Option<Kept> {
         let text = keep::Keep::on(conn).note_get(NOTE, unit).ok().flatten()?;
-        let value: Value = serde_json::from_str(&text).ok()?;
-        Some(Kept {
-            built: value["built"] == true,
-            ended: value["ended"].as_str().unwrap_or_default().into(),
-        })
+        serde_json::from_str(&text).ok()
     }
 
     fn keep_it(conn: &mut Db, unit: &str, now: &Kept) {
         keep::Keep::on(conn)
-            .note_put(
-                NOTE,
-                unit,
-                &json!({"built": now.built, "ended": now.ended}).to_string(),
-            )
+            .note_put(NOTE, unit, &json!(now).to_string())
             .or_log("parts note");
     }
 
@@ -100,11 +129,11 @@ impl Parts<'_> {
     }
 
     fn ends(conn: &Db, ticket: &str, repo: &str, found: &[Pr]) -> String {
-        let step = Ticket::of(conn, ticket).step_word().unwrap_or_default();
-        if !GO_ON.contains(&step.as_str()) {
+        let on = Ticket::of(conn, ticket);
+        if !on.step().is_some_and(|step| GO_ON.contains(&step)) {
             return format!(
                 "its ticket stopped before the push ({})",
-                step.replace('_', " ")
+                on.step_word().unwrap_or_default().replace('_', " ")
             );
         }
         if Work::of(conn, ticket).is_some_and(|work| work.repo == repo) {
@@ -156,34 +185,29 @@ impl Parts<'_> {
         lines
     }
 
-    fn begin_one(
-        &self,
-        conn: &mut Db,
-        key: &str,
-        repo: &str,
-        change: &str,
-        first: &Work,
-    ) -> Option<String> {
-        let state_dir = self.run.state_dir;
-        let unit = unit(key, repo);
-        if Self::kept(conn, &unit).is_some_and(|before| before.ended.is_empty()) {
-            return None;
-        }
-        let folder = match Work::checkout(state_dir, self.run.git, self.run.branches, repo, key) {
-            Ok(Some(folder)) => folder,
-            Ok(None) => return None,
-            Err(why) => return Some(format!("{key}: its part in {repo} did not start: {why}")),
+    fn start(&self, conn: &mut Db, part: &Needed) -> Result<Option<SessionId>, Error> {
+        let TicketRun {
+            state_dir,
+            git,
+            branches,
+            ..
+        } = *self.run;
+        let Needed {
+            key,
+            repo,
+            change,
+            first,
+        } = part;
+        let Some(folder) = Work::checkout(state_dir, git, branches, repo, key)? else {
+            return Ok(None);
         };
-        if (Work {
-            repo: repo.into(),
+        let unit = part.unit();
+        Work {
+            repo: repo.clone(),
             folder: folder.clone(),
             branch: first.branch.clone(),
-        })
-        .keep(conn, &unit)
-        .is_err()
-        {
-            return None;
         }
+        .keep(conn, &unit)?;
         let input = brief(key, repo, change, first, &folder);
         let job = Job {
             kind: Kind::Build,
@@ -196,36 +220,91 @@ impl Parts<'_> {
             pass: Pass::Full,
             model: None,
         };
-        match Launcher::of(
-            state_dir,
-            self.run.sessions,
-            self.run.programs,
-            self.run.claude,
-            self.run.notifier,
-        )
-        .start(&job)
-        {
-            Ok(launch::Started::Started(id)) => {
-                Self::keep_it(
-                    conn,
-                    &unit,
-                    &Kept {
-                        built: false,
-                        ended: String::new(),
-                    },
-                );
-                let line = format!("{key}: its plan names a change in {repo}: PR Watch starts its session there ({id})");
-                log::action(&line);
-                Some(line)
+        Ok(match self.run.launcher().start(&job)? {
+            launch::Started::Started(id) => Some(id),
+            launch::Started::Has(_) => None,
+        })
+    }
+
+    fn begin_one(&self, conn: &mut Db, step: Step, part: &Needed, now: i64) -> Option<String> {
+        let Needed { key, repo, .. } = part;
+        let unit = part.unit();
+        let kept = Self::kept(conn, &unit);
+        let failed = FailedStart { unit: &unit };
+        let gone = NoSession {
+            key,
+            repo,
+            kept: kept.as_ref(),
+            run: Ticket::of(conn, key)
+                .last_session(conn)
+                .map_or(0, |session| session.began),
+            step,
+            failed_at: failed.at(conn),
+            now,
+        };
+        match gone.next() {
+            Next::Nothing => None,
+            Next::GiveUp(given_up) => {
+                self.give_up(conn, &unit, &given_up);
+                log::action(&given_up.what);
+                Some(given_up.what)
             }
-            Ok(launch::Started::Has(_)) => None,
-            Err(why) => Some(format!("{key}: its part in {repo} did not start: {why}")),
+            Next::Begin(begun) => match self.start(conn, part) {
+                Ok(Some(id)) => {
+                    failed.clear(conn);
+                    self.runs(conn, &unit, &begun);
+                    let line = format!("{key}: its plan names a change in {repo}: PR Watch starts its session there ({id})");
+                    log::action(&line);
+                    Some(line)
+                }
+                Ok(None) => None,
+                Err(why) => {
+                    failed.keep(conn, now);
+                    let held = why.usage_hold();
+                    let why = why.to_string();
+                    if let Some(given_up) = gone.not_started(&why).filter(|_| !held) {
+                        self.give_up(conn, &unit, &given_up);
+                    }
+                    Some(format!("{key}: its part in {repo} did not start: {why}"))
+                }
+            },
         }
+    }
+
+    fn give_up(&self, conn: &mut Db, unit: &str, given_up: &GivenUp) {
+        Self::keep_it(conn, unit, &given_up.kept);
+        given_up.report.report(self.run.state_dir);
+    }
+
+    fn runs(&self, conn: &mut Db, unit: &str, kept: &Kept) {
+        Self::keep_it(conn, unit, kept);
+        prw_errors::Record::recovered(self.run.state_dir, &source(unit));
+    }
+
+    fn stuck(conn: &Db, part: &Needed) -> Option<Kept> {
+        Self::kept(conn, &part.unit()).filter(|kept| kept.stuck)
+    }
+
+    fn lives(conn: &Db, part: &Needed) -> bool {
+        Self::live_parts(conn)
+            .iter()
+            .any(|(ticket, repo, _)| *ticket == part.key && *repo == part.repo)
+    }
+
+    pub(crate) fn left(&self, conn: &Db, key: &str, round: &[Pr]) -> bool {
+        Needed::of(self.run.state_dir, conn, key, round)
+            .iter()
+            .any(|part| Self::stuck(conn, part).is_none() || Self::lives(conn, part))
     }
 
     #[cfg(test)]
     fn begin_parts(&self, conn: &mut Db, data: &Value) -> Vec<String> {
-        self.begin_parts_on(conn, &prw_pr::pictureshelf::PictureShelf::new(), data)
+        self.begin_parts_on(
+            conn,
+            &prw_pr::pictureshelf::PictureShelf::new(),
+            data,
+            prw_types::clock::now(),
+        )
     }
 
     fn begin_parts_on(
@@ -233,36 +312,30 @@ impl Parts<'_> {
         conn: &mut Db,
         shelf: &prw_pr::pictureshelf::PictureShelf,
         data: &Value,
+        now: i64,
     ) -> Vec<String> {
-        let state_dir = self.run.state_dir;
         let all = Pr::by_ticket_on(conn, shelf);
-        let settings = Settings::of(state_dir);
         let mut lines = Vec::new();
         for row in read::all(data) {
             let key = row["key"].as_str().unwrap_or_default();
-            let step = Ticket::of(conn, key).step_word().unwrap_or_default();
-            let Some(first) = Work::of(conn, key).filter(|work| !work.repo.is_empty()) else {
+            let ticket = Ticket::of(conn, key);
+            let Some(step) = ticket.step().filter(|step| GO_ON.contains(step)) else {
                 continue;
             };
-            if !START.contains(&step.as_str()) || Ticket::of(conn, key).sessions(conn).is_empty() {
+            if step != Step::Pr && ticket.sessions(conn).is_empty() {
                 continue;
             }
-            let found = prs::of_round(conn, key, all.get(key).map_or(&[][..], Vec::as_slice));
-            for (repo, change) in Plan::of(state_dir, key).also {
-                if repo == first.repo
-                    || repo
-                        .parse()
-                        .ok()
-                        .and_then(|name| settings.repo(&name))
-                        .is_none()
-                    || newest(&found, &repo).is_some()
-                    || Self::live_parts(conn)
-                        .iter()
-                        .any(|(ticket, one, _)| ticket == key && *one == repo)
-                {
-                    continue;
+            let round = prs::of_round(conn, key, all.get(key).map_or(&[][..], Vec::as_slice));
+            for part in Needed::of(self.run.state_dir, conn, key, &round) {
+                if !Self::lives(conn, &part) {
+                    lines.extend(self.begin_one(conn, step, &part, now));
+                } else if let Some(kept) = Self::stuck(conn, &part) {
+                    let kept = Kept {
+                        stuck: false,
+                        ..kept
+                    };
+                    self.runs(conn, &part.unit(), &kept);
                 }
-                lines.extend(self.begin_one(conn, key, &repo, &change, &first));
             }
         }
         lines
@@ -273,8 +346,10 @@ impl Parts<'_> {
         for (ticket, repo, session) in Self::live_parts(conn) {
             let session_key = session.key.to_string();
             let mut now = Self::kept(conn, &session_key).unwrap_or_default();
-            let step = Ticket::of(conn, &ticket).step_word().unwrap_or_default();
-            if now.built || !BUILDING.contains(&step.as_str()) {
+            let building = Ticket::of(conn, &ticket)
+                .step()
+                .is_some_and(|step| BUILDING.contains(&step));
+            if now.built || !building {
                 continue;
             }
             let text = Ticket::with_base_line(
@@ -371,9 +446,10 @@ impl Parts<'_> {
         conn: &mut Db,
         data: &Value,
         shelf: &prw_pr::pictureshelf::PictureShelf,
+        now: i64,
     ) -> Vec<String> {
         let mut lines = self.end_parts_on(conn, shelf);
-        lines.extend(self.begin_parts_on(conn, shelf, data));
+        lines.extend(self.begin_parts_on(conn, shelf, data, now));
         lines.extend(self.tell_parts(conn));
         let tickets: BTreeSet<String> = keep::Keep::on(conn)
             .notes(NOTE)

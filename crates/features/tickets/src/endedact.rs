@@ -2,13 +2,12 @@ use std::path::Path;
 
 use prw_core::log::{self, OrLog};
 use prw_sessions::record::Record;
-use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
 use crate::decision::{Action, Start};
-use crate::rules::auto::FAILED_START_NOTE;
+use crate::failedstart::FailedStart;
 use crate::shell::Act;
 use crate::ticketrun::TicketRun;
 use crate::Error;
@@ -41,18 +40,14 @@ impl EndedAct<'_> {
         };
         let said = match went {
             Ok(()) => {
-                keep::Keep::on(conn)
-                    .note_del(FAILED_START_NOTE, key)
-                    .or_log("clear failed start note");
+                FailedStart { unit: key }.clear(conn);
                 format!(
                     "{key}: its session ended; started again at {}",
                     clock::stamp(self.now)
                 )
             }
             Err(why) => {
-                keep::Keep::on(conn)
-                    .note_put(FAILED_START_NOTE, key, &self.now.to_string())
-                    .or_log("keep failed start note");
+                FailedStart { unit: key }.keep(conn, self.now);
                 format!("{key}: its session ended; starting it again failed: {why}")
             }
         };

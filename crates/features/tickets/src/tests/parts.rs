@@ -10,10 +10,12 @@ use prw_store::door::Call;
 use prw_store::registry::Registry;
 use prw_store::store;
 
+use prw_sessions::planhold::PlanHold;
+
 use super::*;
 use crate::flow::TABLE;
+use crate::rules::auto::RETRY_WAIT;
 use crate::runparts::{programs_with_claude, RunParts};
-use crate::step::Step;
 use prw_types::fresh_dir;
 
 fn setup(name: &str, events: &[&str]) -> (PathBuf, StateDir, Db, Registry) {
@@ -146,136 +148,27 @@ fn session_ended(conn: &Db, id: &str) {
     .unwrap();
 }
 
-fn second_repo(
-    name: &str,
-    events: &[&str],
-    stopped_before: bool,
-) -> (Vec<String>, Vec<String>, Vec<String>) {
-    use prw_core::git::MockGit;
-    use prw_core::githost::MockGitHost;
-
-    let (path, dir, mut conn, _reg) = setup(name, events);
-    std::env::set_var("HOME", &path);
-    let clone = dir.checkouts().join(".repos").join("payments");
-    std::fs::create_dir_all(clone.join(".git")).unwrap();
-    std::fs::write(
-        dir.config(),
-        json!({
-            "repos": [
-                {"repo": "acme/orders", "name": "orders"},
-                {"repo": "acme/payments", "name": "payments"}
-            ]
-        })
-        .to_string(),
-    )
-    .unwrap();
-    let work_dir = dir.ticket_work(&"PRJ-1".parse().unwrap());
-    std::fs::create_dir_all(&work_dir).unwrap();
-    std::fs::write(
-        work_dir.join("plan.md"),
-        "Repo: orders\nAlso in: payments: update webhook\n",
-    )
-    .unwrap();
-    Work {
-        repo: "orders".into(),
-        folder: path.join("orders").display().to_string(),
-        branch: String::new(),
-    }
-    .keep(&mut conn, "PRJ-1")
-    .unwrap();
-    let main_sid: prw_types::SessionId = "PRJ-1-orders-plan".parse().unwrap();
-    let main_session = Record {
-        kind: Kind::Plan,
-        key: prw_sessions::SessionKey::parse("PRJ-1"),
-        host: Some(main_sid.clone()),
-        ..Record::new(main_sid)
-    };
-    Record::claim(&mut conn, &main_session, false).unwrap();
-    if stopped_before {
-        session_ended(&conn, "PRJ-1-billing-build");
-        let sid: prw_types::SessionId = "PRJ-1-payments-build".parse().unwrap();
-        let ended = Record {
-            kind: Kind::Build,
-            key: prw_sessions::SessionKey::parse(&unit("PRJ-1", "payments")),
-            host: Some(sid.clone()),
-            ..Record::new(sid)
-        };
-        Record::claim(&mut conn, &ended, false).unwrap();
-        session_ended(&conn, "PRJ-1-payments-build");
-        Parts::keep_it(
-            &mut conn,
-            &unit("PRJ-1", "payments"),
-            &Kept {
-                built: true,
-                ended: "its ticket stopped".into(),
-            },
-        );
-    }
-    for id in ["PRJ-1-billing-build", "PRJ-1-orders-plan"] {
-        Record::set_restarted(&mut conn, &id.parse().unwrap(), true).unwrap();
-    }
-    let skill = dir.session_skills().join("skills/prw-pr-implement");
-    std::fs::create_dir_all(&skill).unwrap();
-    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
-
-    let target = dir.ticket_worktree(&"payments".parse().unwrap(), &"PRJ-1".parse().unwrap());
-    let mut git = MockGit::new();
-    git.expect_fetch()
-        .times(1)
-        .with(eq(clone.clone()), eq(Vec::<String>::new()))
-        .returning(|_, _| Ok(()));
-    git.expect_default_branch().returning(|_| "main".into());
-    git.expect_prune_worktrees().return_const(());
-    git.expect_add_worktree()
-        .times(1)
-        .with(eq(clone), eq(target), eq("origin/main"))
-        .returning(|_, _, _| Ok(()));
-    let branches = MockGitHost::new();
-    let data = json!({"rows": [{"key": "PRJ-1"}]});
-    let (begun, told, told_again) = with_parts(
-        &dir,
-        Some(&git),
-        Some(&branches),
-        |sessions| {
-            sessions
-                .expect_info()
-                .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-            sessions
-                .expect_start()
-                .times(1)
-                .withf(|id, _job, _setup, command| {
-                    id.as_str().contains("payments")
-                        && command.iter().any(|arg| arg.contains("update webhook"))
-                })
-                .returning(|_, _, _, _| Ok(()));
-            sessions.expect_send().returning(|_, _| Ok(()));
-        },
-        |programs| *programs = programs_with_claude(),
-        |parts| {
-            let begun = parts.begin_parts(&mut conn, &data);
-            let told = parts.tell_parts(&mut conn);
-            let told_again = parts.tell_parts(&mut conn);
-            (begun, told, told_again)
-        },
-    );
-    drop(conn);
-    let _ = std::fs::remove_dir_all(path);
-    (begun, told, told_again)
-}
-
 #[test]
 fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
-    let (begun, _, _) = second_repo("begin", &["plan", "written"], false);
-    assert_eq!(begun.len(), 1, "{begun:?}");
-    assert!(begun[0].contains("change in payments"), "{begun:?}");
+    let mut two = TwoRepos::new("begin", &["plan", "written"]);
+    two.session("PRJ-1-orders-plan", "PRJ-1", prw_types::clock::now());
+
+    let lines = two.check(1, 0);
+
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("change in payments"), "{lines:?}");
 }
 
 #[test]
 fn a_part_started_again_after_a_stop_is_told_build_it_again_once() {
-    let (begun, told, told_again) = second_repo("again", &["plan", "written", "build_it"], true);
-    assert_eq!(begun.len(), 1, "{begun:?}");
-    assert_eq!(told, vec!["PRJ-1: Build it: its part in payments was told"]);
-    assert_eq!(told_again, [] as [String; 0]);
+    let mut two = with_a_dead_part("again", BUILDING_NOW);
+    two.note(&json!({"built": true, "ended": "its ticket stopped"}));
+
+    let lines = two.check(1, 1);
+
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(lines[1], "PRJ-1: Build it: its part in payments was told");
+    assert_eq!(two.check(0, 0), [] as [String; 0]);
 }
 
 #[test]
@@ -632,4 +525,395 @@ fn order_ignores_old_merged_first_repo_pr_after_reopen() {
     assert_eq!(lines, vec!["payments#32: merges after orders"]);
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
+}
+
+struct TwoRepos {
+    path: PathBuf,
+    dir: StateDir,
+    conn: Db,
+    reg: Registry,
+    now: i64,
+}
+
+impl TwoRepos {
+    const PART: &'static str = "PRJ-1@payments";
+
+    fn new(name: &str, events: &[&str]) -> Self {
+        let (path, dir, mut conn, reg) = setup(name, events);
+        std::env::set_var("HOME", &path);
+        session_ended(&conn, "PRJ-1-billing-build");
+        std::fs::create_dir_all(dir.checkouts().join(".repos/payments/.git")).unwrap();
+        std::fs::write(
+            dir.config(),
+            json!({
+                "repos": [
+                    {"repo": "acme/orders", "name": "orders"},
+                    {"repo": "acme/payments", "name": "payments"}
+                ]
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let work_dir = dir.ticket_work(&"PRJ-1".parse().unwrap());
+        std::fs::create_dir_all(&work_dir).unwrap();
+        std::fs::write(
+            work_dir.join("plan.md"),
+            "Repo: orders\nAlso in: payments: update webhook\n",
+        )
+        .unwrap();
+        Work {
+            repo: "orders".into(),
+            folder: path.join("orders").display().to_string(),
+            branch: String::new(),
+        }
+        .keep(&mut conn, "PRJ-1")
+        .unwrap();
+        let skill = dir.session_skills().join("skills/prw-pr-implement");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+        Self {
+            path,
+            dir,
+            conn,
+            reg,
+            now: prw_types::clock::now(),
+        }
+    }
+
+    fn session(&mut self, id: &str, key: &str, began: i64) {
+        let sid: prw_types::SessionId = id.parse().unwrap();
+        let one = Record {
+            kind: Kind::Build,
+            key: prw_sessions::SessionKey::parse(key),
+            host: Some(sid.clone()),
+            state: "idle".into(),
+            began,
+            since: began,
+            ..Record::new(sid)
+        };
+        Record::claim(&mut self.conn, &one, false).unwrap();
+        self.conn
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE sessions SET state = 'idle', began = ?2 WHERE id = ?1",
+                    store::params![id, began],
+                )
+            })
+            .unwrap();
+    }
+
+    fn dies(&self, key: &str) {
+        self.conn
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE sessions SET state = 'ended' WHERE key = ?1",
+                    store::params![key],
+                )
+            })
+            .unwrap();
+    }
+
+    fn note(&self, note: &Value) {
+        keep::Keep::on(&self.conn)
+            .note_put(NOTE, Self::PART, &note.to_string())
+            .unwrap();
+    }
+
+    fn goes(&mut self, event: &str) {
+        Call {
+            tbl: TABLE,
+            key: "PRJ-1",
+            event,
+            by: "session:b",
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut self.conn, &self.reg, 1_000_000)
+        .unwrap();
+    }
+
+    fn pr(&self, key: &str, merged: bool) {
+        let picture = prw_pr::picture::Picture {
+            key: key.into(),
+            mine: true,
+            ticket: "PRJ-1".parse().ok(),
+            merged,
+            closed: merged,
+            ..prw_pr::picture::Picture::default()
+        };
+        keep::Keep::on(&self.conn)
+            .put_picture(
+                prw_pr::engine::PR,
+                key,
+                1_000_000,
+                &serde_json::to_string(&picture).unwrap(),
+            )
+            .unwrap();
+    }
+
+    fn check(&mut self, starts: usize, sends: usize) -> Vec<String> {
+        self.check_with(true, starts, sends)
+    }
+
+    fn check_with(&mut self, checkout_works: bool, starts: usize, sends: usize) -> Vec<String> {
+        let mut git = prw_core::git::MockGit::new();
+        let clone = self.dir.checkouts().join(".repos/payments");
+        let target = self
+            .dir
+            .ticket_worktree(&"payments".parse().unwrap(), &"PRJ-1".parse().unwrap());
+        git.expect_fetch()
+            .with(eq(clone.clone()), eq(Vec::<String>::new()))
+            .returning(|_, _| Ok(()));
+        git.expect_default_branch().returning(|_| "main".into());
+        git.expect_prune_worktrees().return_const(());
+        git.expect_add_worktree()
+            .with(eq(clone), eq(target), eq("origin/main"))
+            .returning(|_, _, _| Ok(()));
+        let branches = prw_core::githost::MockGitHost::new();
+        let data = json!({"rows": [{"key": "PRJ-1"}]});
+        let Self { dir, conn, now, .. } = self;
+        with_parts(
+            dir,
+            checkout_works.then_some(&git as &dyn prw_core::git::Git),
+            Some(&branches),
+            |sessions| {
+                sessions.expect_info().returning(|id| {
+                    if id.as_str().contains("payments") {
+                        Err(ClientError::NotRunning(id.to_string()))
+                    } else {
+                        Ok(json!({"attached": false}))
+                    }
+                });
+                sessions
+                    .expect_start()
+                    .times(starts)
+                    .withf(|id, _, _, command| {
+                        id.as_str().contains("payments")
+                            && command.iter().any(|arg| arg.contains("update webhook"))
+                    })
+                    .returning(|_, _, _, _| Ok(()));
+                sessions
+                    .expect_send()
+                    .times(sends)
+                    .withf(|id, text| {
+                        id.as_str().contains("payments") && text.contains("Build it:")
+                    })
+                    .returning(|_, _| Ok(()));
+            },
+            |programs| *programs = programs_with_claude(),
+            |parts| {
+                parts.follow_on(
+                    conn,
+                    &data,
+                    &prw_pr::pictureshelf::PictureShelf::new(),
+                    *now,
+                )
+            },
+        )
+    }
+
+    fn step_after_the_flow(&mut self) -> Option<Step> {
+        let data = json!({"rows": [{"key": "PRJ-1", "mine": true, "status": "In Progress"}]});
+        let Self { dir, conn, reg, .. } = self;
+        with_parts(
+            dir,
+            None,
+            None,
+            |_| {},
+            |_| {},
+            |parts| {
+                crate::flow::Flow {
+                    run: parts.run,
+                    reg,
+                    now: 1_000_000,
+                }
+                .follow(conn, &data)
+            },
+        );
+        Ticket::of(conn, "PRJ-1").step()
+    }
+
+    fn usage_ends_at(&self, until: i64) {
+        for cli in [prw_core::cli::Cli::Claude, prw_core::cli::Cli::Agy] {
+            PlanHold::set(&self.conn, cli, until).unwrap();
+        }
+    }
+
+    fn lives_again(&self, id: &str) {
+        self.conn
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE sessions SET state = 'idle' WHERE id = ?1",
+                    store::params![id],
+                )
+            })
+            .unwrap();
+    }
+
+    fn errors(&self) -> Vec<prw_errors::Record> {
+        prw_errors::Record::list(&self.conn, false).unwrap()
+    }
+}
+
+impl Drop for TwoRepos {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+const BUILDING_NOW: &[&str] = &["plan", "written", "build_it"];
+const AT_PR: &[&str] = &["plan", "written", "build_it", "test", "pr_opened"];
+
+fn with_a_dead_part(name: &str, events: &[&str]) -> TwoRepos {
+    let mut two = TwoRepos::new(name, events);
+    let now = prw_types::clock::now();
+    two.session("PRJ-1-orders-build", "PRJ-1", now - 200);
+    two.session("PRJ-1-payments-build", TwoRepos::PART, now - 100);
+    two.dies(TwoRepos::PART);
+    two.note(&json!({"built": true, "ended": ""}));
+    two
+}
+
+#[test]
+fn a_part_whose_session_died_is_started_again_and_told_build_it_once() {
+    let mut two = with_a_dead_part("died", BUILDING_NOW);
+
+    let lines = two.check(1, 1);
+
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(lines[0].contains("change in payments"), "{lines:?}");
+    assert_eq!(lines[1], "PRJ-1: Build it: its part in payments was told");
+    assert_eq!(two.check(0, 0), [] as [String; 0]);
+    assert!(two.errors().is_empty());
+}
+
+#[test]
+fn a_part_that_dies_twice_in_one_run_of_its_ticket_is_reported_once_and_stays_down() {
+    let mut two = with_a_dead_part("twice", BUILDING_NOW);
+    two.check(1, 1);
+    two.dies(TwoRepos::PART);
+
+    for _ in 0..3 {
+        two.check(0, 0);
+        let errors = two.errors();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(errors[0].source, "session-ended:PRJ-1@payments");
+        assert_eq!(
+            errors[0].message,
+            "PRJ-1: its session in payments ended a second time"
+        );
+        assert_eq!(
+            errors[0].detail.as_deref(),
+            Some("PR Watch started it again once. Its change in payments has no PR.")
+        );
+        assert_eq!(errors[0].count, 1, "told once");
+    }
+}
+
+#[test]
+fn a_part_that_died_twice_starts_again_with_the_next_run_of_its_ticket() {
+    let mut two = with_a_dead_part("next-run", BUILDING_NOW);
+    two.check(1, 1);
+    two.dies(TwoRepos::PART);
+    two.check(0, 0);
+    assert_eq!(two.errors().len(), 1);
+    two.dies("PRJ-1");
+    two.session("PRJ-1-orders-build-2", "PRJ-1", prw_types::clock::now());
+
+    two.check(1, 1);
+
+    assert!(two.errors().is_empty(), "its start settles the error");
+}
+
+#[test]
+fn a_part_missing_once_the_first_pr_is_open_is_started_with_no_session_of_its_ticket() {
+    let mut two = with_a_dead_part("at-pr", AT_PR);
+    two.pr("orders#167", false);
+    two.dies("PRJ-1");
+
+    let lines = two.check(1, 1);
+
+    assert!(lines[0].contains("change in payments"), "{lines:?}");
+}
+
+#[test]
+fn a_part_with_a_pr_in_this_round_is_never_started_again() {
+    for (name, merged) in [("pr-open", false), ("pr-merged", true)] {
+        let mut two = with_a_dead_part(name, AT_PR);
+        two.pr("payments#31", merged);
+
+        assert_eq!(two.check(0, 0), [] as [String; 0], "{name}");
+        assert!(two.errors().is_empty(), "{name}");
+    }
+}
+
+#[test]
+fn a_part_whose_folder_cannot_be_made_is_tried_every_ten_minutes_and_reported_once_at_pr() {
+    let mut two = TwoRepos::new("no-folder", BUILDING_NOW);
+    two.session("PRJ-1-orders-build", "PRJ-1", prw_types::clock::now());
+    assert_eq!(two.check_with(false, 0, 0).len(), 1);
+    assert!(
+        two.errors().is_empty(),
+        "nothing to say before the first PR"
+    );
+    two.goes("test");
+    two.goes("pr_opened");
+
+    for _ in 0..2 {
+        assert_eq!(two.check_with(false, 0, 0), [] as [String; 0], "it waits");
+        two.now += RETRY_WAIT;
+        let lines = two.check_with(false, 0, 0);
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(lines[0].contains("did not start"), "{lines:?}");
+        let errors = two.errors();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(errors[0].count, 1, "told once");
+        assert_eq!(
+            errors[0].message,
+            "PRJ-1: its session in payments did not start"
+        );
+    }
+
+    two.now += RETRY_WAIT;
+    two.check(1, 1);
+    assert!(two.errors().is_empty(), "its start settles the error");
+    two.dies(TwoRepos::PART);
+    two.check(1, 1);
+}
+
+#[test]
+fn a_part_held_by_the_usage_limit_keeps_its_merged_ticket_at_pr_and_starts_once_the_hold_is_over() {
+    let mut two = with_a_dead_part("held", AT_PR);
+    two.pr("orders#167", true);
+    two.usage_ends_at(prw_types::clock::now() + 3600);
+
+    let lines = two.check(0, 0);
+
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("reached its usage limit"), "{lines:?}");
+    assert!(two.errors().is_empty(), "{:?}", two.errors());
+    assert_eq!(two.step_after_the_flow(), Some(Step::Pr));
+
+    two.usage_ends_at(prw_types::clock::now() - 1);
+    two.now += RETRY_WAIT;
+    two.check(1, 1);
+    assert_eq!(two.step_after_the_flow(), Some(Step::Pr));
+}
+
+#[test]
+fn a_given_up_part_that_lives_again_holds_its_ticket_and_settles_its_error() {
+    let mut two = with_a_dead_part("lives-again", AT_PR);
+    two.check(1, 1);
+    two.dies(TwoRepos::PART);
+    two.check(0, 0);
+    assert_eq!(two.errors().len(), 1);
+    two.pr("orders#167", true);
+    two.lives_again("PRJ-1-payments-build");
+
+    assert_eq!(two.step_after_the_flow(), Some(Step::Pr));
+    two.check(0, 0);
+    assert!(two.errors().is_empty(), "it lives: nothing is wrong");
+    two.dies(TwoRepos::PART);
+    assert_eq!(two.step_after_the_flow(), Some(Step::Pr));
 }

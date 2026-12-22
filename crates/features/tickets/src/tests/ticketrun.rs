@@ -367,6 +367,7 @@ fn a_finishing_ticket_with_an_owed_note_is_told_even_without_a_prior_act() {
         flags: crate::rules::flow::TicketFlags {
             strayed: false,
             parts: false,
+            part_left: false,
         },
         plan: crate::rules::flow::PlanFlags {
             no_code: false,

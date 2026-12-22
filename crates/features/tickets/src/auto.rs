@@ -17,10 +17,10 @@ use crate::buildstart::BuildStart;
 use crate::button::Button;
 use crate::children::Children;
 use crate::decision::Action;
+use crate::failedstart::FailedStart;
 use crate::order::Needs;
 use crate::rules::auto::{
     AutoCategory, AutoFresh, AutoPlan, AutoRow, NeedsIdle, Planned, Ready, ReadyTicket,
-    FAILED_START_NOTE,
 };
 use crate::ticket::Ticket;
 use crate::ticketclaims::TicketClaims;
@@ -288,11 +288,7 @@ impl Auto<'_> {
         let claims = TicketClaims::read(conn);
         for key in ready {
             let key = key.as_str();
-            let failed_at = keep::Keep::on(conn)
-                .note_get(FAILED_START_NOTE, key)
-                .ok()
-                .flatten()
-                .and_then(|value| value.parse::<i64>().ok());
+            let failed_at = FailedStart { unit: key }.at(conn);
             let decision = Ready {
                 key,
                 held: claims.held(key),
@@ -316,15 +312,11 @@ impl Auto<'_> {
             .start(conn);
             lines.push(match built {
                 Ok(said) => {
-                    keep::Keep::on(conn)
-                        .note_del(FAILED_START_NOTE, key)
-                        .or_log("clear failed start note");
+                    FailedStart { unit: key }.clear(conn);
                     format!("{key}: Build by itself: {said}")
                 }
                 Err(why) => {
-                    keep::Keep::on(conn)
-                        .note_put(FAILED_START_NOTE, key, &now.to_string())
-                        .or_log("keep failed start note");
+                    FailedStart { unit: key }.keep(conn, now);
                     format!("{key}: Build by itself did not build it: {why}")
                 }
             });

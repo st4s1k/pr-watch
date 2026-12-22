@@ -11,7 +11,7 @@ The one cargo lock is two slots: `~/.cargo/prw-test.lock` and `~/.cargo/prw-test
 is free and waits when both are held, saying "waits for the cargo lock" in queue.log and the check's log, with who holds
 it and since when. `LockWorld::hold_any` (`dev/board-window/src/ship/hold.rs`) is the one place that takes it. It covers
 the ship's fmt, clippy and tests, the push replay's fmt and clippy, the tests job's release suite, the release cut,
-the tools check, `linux-test`, a build's recheck and the window part of `prw-dev run check`. A command that
+the tools check, a build's recheck and the window part of `prw-dev run check`. A command that
 `Process::own_env` prepares says its caller holds a slot (`PRW_CARGO_SLOT_HELD`), so a check inside a check takes no
 second one.
 

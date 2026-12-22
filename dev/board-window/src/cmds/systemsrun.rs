@@ -1,6 +1,6 @@
 use super::brokentests::Broken;
 use super::systemsday::{system_of, SILENT, SYSTEMS, WAIT_MINUTES};
-use super::windowstest::runs_of_commit;
+use super::systemtest::runs_of_commit;
 use crate::github::Github;
 use crate::queue::Queue;
 use lazy_regex::regex;
@@ -17,6 +17,7 @@ const HOST: &str = "github.com";
 const WAIT: u64 = WAIT_MINUTES * 60;
 const FIND: u64 = 120;
 const EVERY: u64 = 30;
+const TESTS_FAILED: &str = "test run failed";
 
 pub struct Step {
     pub name: String,
@@ -62,6 +63,12 @@ pub fn first_error(steps: &[Step], log: &str) -> String {
         .copied()
         .collect::<Vec<_>>()
         .join(": ")
+}
+
+pub fn error_beside_tests(steps: &[Step], log: &str, names_tests: bool) -> Option<String> {
+    let first = first_error(steps, log);
+    let only_the_tests = names_tests && first.ends_with(TESTS_FAILED);
+    (!first.is_empty() && !only_the_tests).then_some(first)
 }
 
 pub trait RunWorld {

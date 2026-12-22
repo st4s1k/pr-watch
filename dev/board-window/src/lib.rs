@@ -7,6 +7,7 @@ fn test_home() {
 mod board;
 mod boardstore;
 pub use prw_ui::area;
+pub mod actionsapi;
 pub mod away;
 pub mod badges;
 pub mod buildsdisk;

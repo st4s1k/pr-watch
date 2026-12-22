@@ -478,8 +478,8 @@ fn replay_and_cherry_pick_reset_foreign_author_to_repo_user() {
 }
 
 #[test]
-fn a_commit_with_a_forbidden_string_is_refused_on_a_windows_test_branch_and_a_clean_one_goes() {
-    let repo = home().join("windows-test-strings");
+fn a_commit_with_a_forbidden_string_is_refused_on_each_test_branch_and_a_clean_one_goes() {
+    let repo = home().join("system-test-strings");
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(&repo).unwrap();
     git_in(&repo, &["init", "-q", "-b", "main"], &[]);
@@ -493,12 +493,13 @@ fn a_commit_with_a_forbidden_string_is_refused_on_a_windows_test_branch_and_a_cl
     git_in(&repo, &["add", "a.txt"], &[]);
     git_in(&repo, &["commit", "-q", "-m", "base"], &[]);
     let base = git_in(&repo, &["rev-parse", "HEAD"], &[]);
-    let lock = home().join("windows-test-lock");
+    let lock = home().join("system-test-lock");
     let nothing = "0000000000000000000000000000000000000000";
-    let branch = format!(
-        "refs/heads/{}tools-x-1a2b3c4d",
-        prw_dev::cmds::windowstest::BRANCH_PREFIX
-    );
+    let branches = [
+        "refs/heads/windows-test/tools-x-1a2b3c4d",
+        "refs/heads/linux-test/tools-x-1a2b3c4d",
+        "refs/heads/ci/check/linux-test-tools-x-1a2b3c4d",
+    ];
 
     std::fs::write(repo.join("a.txt"), "change\n").unwrap();
     git_in(&repo, &["add", "a.txt"], &[]);
@@ -508,9 +509,11 @@ fn a_commit_with_a_forbidden_string_is_refused_on_a_windows_test_branch_and_a_cl
         &[],
     );
     let bad = git_in(&repo, &["rev-parse", "HEAD"], &[]);
-    let (code, said) = hook_in(&repo, &lock, &bad, &branch, nothing);
-    assert_eq!(code, Some(1), "{said}");
-    assert!(said.contains("rejected"), "{said}");
+    for branch in branches {
+        let (code, said) = hook_in(&repo, &lock, &bad, branch, nothing);
+        assert_eq!(code, Some(1), "{branch}: {said}");
+        assert!(said.contains("rejected"), "{branch}: {said}");
+    }
     let (code, _) = hook_in(&repo, &lock, &bad, "refs/heads/other", nothing);
     assert_eq!(code, Some(0));
 
@@ -519,8 +522,10 @@ fn a_commit_with_a_forbidden_string_is_refused_on_a_windows_test_branch_and_a_cl
     git_in(&repo, &["add", "a.txt"], &[]);
     git_in(&repo, &["commit", "-q", "-m", "a clean change"], &[]);
     let clean = git_in(&repo, &["rev-parse", "HEAD"], &[]);
-    let (code, said) = hook_in(&repo, &lock, &clean, &branch, nothing);
-    assert_eq!(code, Some(0), "{said}");
+    for branch in branches {
+        let (code, said) = hook_in(&repo, &lock, &clean, branch, nothing);
+        assert_eq!(code, Some(0), "{branch}: {said}");
+    }
     let _ = std::fs::remove_dir_all(&repo);
     let _ = std::fs::remove_file(repo.with_extension("words"));
 }

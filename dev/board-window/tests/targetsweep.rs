@@ -40,12 +40,6 @@ fn log(tools: &Path) -> Vec<String> {
         .collect()
 }
 
-#[derive(PartialEq, Eq)]
-enum Containers {
-    Idle,
-    Running,
-}
-
 struct Gives {
     target: PathBuf,
     gb: f64,
@@ -72,9 +66,6 @@ struct Fake {
     builds_free: Option<f64>,
     starts_later: Option<PathBuf>,
     cwd_reads: std::cell::Cell<u32>,
-    linux_target_gb: Option<f64>,
-    containers: Containers,
-    linux_removed: std::cell::Cell<u32>,
 }
 
 impl World for Fake {
@@ -105,16 +96,6 @@ impl World for Fake {
     fn now(&self) -> SystemTime {
         self.now
     }
-    fn linux_target_gb(&self) -> Option<f64> {
-        self.linux_target_gb
-    }
-    fn linux_test_running(&self) -> bool {
-        self.containers == Containers::Running
-    }
-    fn remove_linux_target(&self) -> Result<(), Error> {
-        self.linux_removed.set(self.linux_removed.get() + 1);
-        Ok(())
-    }
 }
 
 fn idle(hours: u64) -> Fake {
@@ -128,9 +109,6 @@ fn idle(hours: u64) -> Fake {
         builds_free: Some(50.0),
         starts_later: None,
         cwd_reads: std::cell::Cell::default(),
-        linux_target_gb: None,
-        containers: Containers::Idle,
-        linux_removed: std::cell::Cell::default(),
     }
 }
 
@@ -968,64 +946,6 @@ fn the_net_prunes_clean_detached_idle_non_runner_worktrees_only() {
         ))),
         "{said:?}"
     );
-    let _ = fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn net_sweeps_linux_target_volume_by_cap_or_low_disk_and_respects_running_container() {
-    let dir = temp("linux-target-net");
-    let tools = dir.join("clone/dev");
-
-    let over_cap = Fake {
-        linux_target_gb: Some(18.0),
-        free: 100.0,
-        ..idle(0)
-    };
-    TargetSweep::net_at(&over_cap, &tools, &[dir.join("work")]);
-    assert_eq!(over_cap.linux_removed.get(), 1);
-    assert!(
-        log(&tools)
-            .iter()
-            .any(|l| l.contains("target-sweep: removed prw-linux-target")),
-        "{:?}",
-        log(&tools)
-    );
-
-    let low_disk = Fake {
-        linux_target_gb: Some(8.0),
-        free: 20.0,
-        ..idle(0)
-    };
-    TargetSweep::net_at(&low_disk, &tools, &[dir.join("work")]);
-    assert_eq!(low_disk.linux_removed.get(), 1);
-
-    let _ = fs::remove_file(tools.join("state/target-sweep.at"));
-    let healthy = Fake {
-        linux_target_gb: Some(8.0),
-        free: 50.0,
-        ..idle(0)
-    };
-    TargetSweep::net_at(&healthy, &tools, &[dir.join("work")]);
-    assert_eq!(healthy.linux_removed.get(), 0);
-
-    let _ = fs::remove_file(tools.join("state/target-sweep.at"));
-    let running_cap = Fake {
-        linux_target_gb: Some(18.0),
-        free: 100.0,
-        containers: Containers::Running,
-        ..idle(0)
-    };
-    TargetSweep::net_at(&running_cap, &tools, &[dir.join("work")]);
-    assert_eq!(running_cap.linux_removed.get(), 0);
-
-    let running_low = Fake {
-        linux_target_gb: Some(8.0),
-        free: 20.0,
-        containers: Containers::Running,
-        ..idle(0)
-    };
-    TargetSweep::net_at(&running_low, &tools, &[dir.join("work")]);
-    assert_eq!(running_low.linux_removed.get(), 0);
     let _ = fs::remove_dir_all(&dir);
 }
 

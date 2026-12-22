@@ -1,5 +1,5 @@
 use crate::cmds::systemsrun::{self, Step, COPY};
-use crate::cmds::windowstest::runs_of_commit;
+use crate::cmds::systemtest::runs_of_commit;
 use crate::github::Github;
 use crate::ship::cargo::Cargo;
 use crate::ship::ciworld::RealCi;

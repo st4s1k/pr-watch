@@ -313,11 +313,12 @@ fn a_failure_with_no_failed_test_in_its_log_is_said_as_before() {
 }
 
 #[test]
-fn a_run_of_a_windows_test_branch_is_not_one_of_the_commit_s_runs() {
+fn a_run_of_a_linux_or_windows_test_branch_is_not_one_of_the_commit_s_runs() {
     let mut w = fake(vec![], "");
     w.runs = json!({ "workflow_runs": [
         { "id": 1, "head_branch": "ci/abc1234" },
         { "id": 2, "head_branch": "windows-test/tools-x-1a2b3c4d" },
+        { "id": 5, "head_branch": "linux-test/tools-x-1a2b3c4d" },
         { "id": 3, "head_branch": "main" },
         { "id": 4 }
     ]})

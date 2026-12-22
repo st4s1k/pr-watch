@@ -6,30 +6,24 @@ use super::runnerfail::RunnerFailure;
 use super::short;
 use super::trainworld::TrainReal;
 use super::world::Real;
+use crate::actionsapi::{ActionsApi, Job};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
-use crate::cmds::systemsrun::{self, Step, COPY};
+use crate::cmds::systemsrun::{self, COPY};
 use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
 use crate::error::Error;
-use crate::github::Github;
-use reqwest::Method;
-use serde_json::Value;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-const HOST: &str = "github.com";
-const API_WAIT_SECS: u64 = 60;
-const LOG_WAIT_SECS: u64 = 120;
 pub const MAX_CHECKED_REFS: usize = 32;
-const TESTS_FAILED: &str = "test run failed";
 
 pub struct RealCi<'a> {
     real: &'a Real,
     log: PathBuf,
-    github: Github,
+    api: ActionsApi,
 }
 
 impl<'a> RealCi<'a> {
@@ -40,7 +34,7 @@ impl<'a> RealCi<'a> {
         Self {
             real,
             log,
-            github: Github::new(),
+            api: ActionsApi::new(),
         }
     }
 
@@ -66,38 +60,11 @@ impl<'a> RealCi<'a> {
         }
     }
 
-    fn job_log(&self, job: &Value) -> String {
-        let id = job["id"]
-            .as_u64()
-            .map(|n| n.to_string())
-            .or_else(|| job["id"].as_str().map(String::from))
-            .unwrap_or_default();
-        let text = self
-            .github
-            .get(
-                HOST,
-                &format!("repos/{COPY}/actions/jobs/{id}/logs"),
-                Duration::from_secs(LOG_WAIT_SECS),
-            )
-            .unwrap_or_default();
+    fn job_log(&self, job: &Job) -> String {
+        let text = self.api.log(&job.id).unwrap_or_default();
         lazy_regex::regex!(r"(?m)^\d{4}-\d{2}-\d{2}T\S+Z ")
             .replace_all(&text, "")
             .into_owned()
-    }
-
-    fn steps_of(job: &Value) -> Vec<Step> {
-        let word = |step: &Value, key: &str| step[key].as_str().unwrap_or("").to_string();
-        job["steps"]
-            .as_array()
-            .map(|all| {
-                all.iter()
-                    .map(|s| Step {
-                        name: word(s, "name"),
-                        conclusion: word(s, "conclusion"),
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
     }
 
     fn why_refused(said: &str) -> String {
@@ -109,19 +76,18 @@ impl<'a> RealCi<'a> {
             .to_string()
     }
 
-    fn failed_status(&self, failed: &[&Value]) -> CiRunStatus {
+    fn failed_status(&self, failed: &[&Job]) -> CiRunStatus {
         let (mut bad, mut joined, mut runner) = (vec![], String::new(), vec![]);
         for job in failed {
             let text = self.job_log(job);
-            let name = job["name"].as_str().unwrap_or("");
-            let _ = writeln!(joined, "== {name} ==\n{text}");
-            let steps = Self::steps_of(job);
-            runner.push(RunnerFailure::why(&steps, &text));
+            let _ = writeln!(joined, "== {} ==\n{text}", job.name);
+            runner.push(RunnerFailure::why(&job.steps, &text));
             let mut found = Cargo::failed_tests(&text);
-            let first = systemsrun::first_error(&steps, &text);
-            if !first.is_empty() && (found.is_empty() || !first.ends_with(TESTS_FAILED)) {
-                found.push(first);
-            }
+            found.extend(systemsrun::error_beside_tests(
+                &job.steps,
+                &text,
+                !found.is_empty(),
+            ));
             if found.is_empty() {
                 found.push("linux-check".to_string());
             }
@@ -166,61 +132,24 @@ impl CiWorld for RealCi<'_> {
     fn list_runs(&self, sha: &str, branch: &str) -> Option<Vec<String>> {
         let full = self.real.out(&["rev-parse", sha]);
         let commit = if full.is_empty() { sha } else { full.as_str() };
-        let printed = self
-            .github
-            .get(
-                HOST,
-                &format!(
-                    "repos/{COPY}/actions/workflows/{WORKFLOW}/runs?head_sha={commit}&branch={branch}&per_page=20"
-                ),
-                Duration::from_secs(API_WAIT_SECS),
-            )
-            .ok()?;
-        let json: Value = serde_json::from_str(&printed).ok()?;
-        let runs = json["workflow_runs"]
-            .as_array()?
-            .iter()
-            .filter_map(|r| {
-                r["id"]
-                    .as_u64()
-                    .map(|id| id.to_string())
-                    .or_else(|| r["id"].as_str().map(String::from))
-            })
-            .collect();
-        Some(runs)
+        self.api.runs(WORKFLOW, commit, branch).ok()
     }
 
     fn run_status(&self, run_id: &str) -> CiRunStatus {
-        let Ok(printed) = self.github.get(
-            HOST,
-            &format!("repos/{COPY}/actions/runs/{run_id}/jobs?per_page=100"),
-            Duration::from_secs(API_WAIT_SECS),
-        ) else {
+        let Ok(jobs) = self.api.jobs(run_id) else {
             return CiRunStatus::Running;
         };
-        let Ok(json) = serde_json::from_str::<Value>(&printed) else {
-            return CiRunStatus::Running;
-        };
-        let Some(jobs) = json["jobs"].as_array() else {
-            return CiRunStatus::Running;
-        };
-        if jobs.is_empty() {
+        if jobs.is_empty() || jobs.iter().any(|j| !j.done) {
             return CiRunStatus::Running;
         }
-        if jobs.iter().any(|j| j["status"] != "completed") {
-            return CiRunStatus::Running;
-        }
-        let failed: Vec<&Value> = jobs
-            .iter()
-            .filter(|j| j["conclusion"] == "failure")
-            .collect();
+        let failed: Vec<&Job> = jobs.iter().filter(|j| j.conclusion == "failure").collect();
         if !failed.is_empty() {
             return self.failed_status(&failed);
         }
-        if jobs.iter().any(|j| j["conclusion"] == "success")
+        if jobs.iter().any(|j| j.conclusion == "success")
             && jobs
                 .iter()
-                .all(|j| matches!(j["conclusion"].as_str(), Some("success" | "skipped")))
+                .all(|j| matches!(j.conclusion.as_str(), "success" | "skipped"))
         {
             CiRunStatus::Green
         } else {
@@ -229,25 +158,11 @@ impl CiWorld for RealCi<'_> {
     }
 
     fn rerun(&self, run_id: &str) -> bool {
-        self.github
-            .write(
-                HOST,
-                Method::POST,
-                &format!("repos/{COPY}/actions/runs/{run_id}/rerun-failed-jobs"),
-                None,
-                Duration::from_secs(API_WAIT_SECS),
-            )
-            .is_ok()
+        self.api.rerun_failed(run_id).is_ok()
     }
 
     fn cancel(&self, run_id: &str) {
-        let _ = self.github.write(
-            HOST,
-            Method::POST,
-            &format!("repos/{COPY}/actions/runs/{run_id}/cancel"),
-            None,
-            Duration::from_secs(API_WAIT_SECS),
-        );
+        let _ = self.api.cancel(run_id);
     }
 
     fn record_checked(&self, sha: &str, tree: &str) -> bool {

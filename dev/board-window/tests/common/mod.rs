@@ -17,6 +17,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 mod checkcase;
+mod httpserver;
 mod keychain;
 mod lanes;
 mod progress;
@@ -25,6 +26,8 @@ mod repo;
 mod traced;
 #[allow(unused_imports)]
 pub use checkcase::*;
+#[allow(unused_imports)]
+pub use httpserver::*;
 #[allow(unused_imports)]
 pub use keychain::*;
 #[allow(unused_imports)]

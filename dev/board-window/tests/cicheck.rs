@@ -1070,6 +1070,27 @@ fn a_run_is_found_by_its_branch_and_cancelled_by_its_id() {
 }
 
 #[test]
+fn a_run_of_linux_test_on_the_same_commit_is_never_the_train_s_or_a_ship_s() {
+    let runs = serde_json::json!({ "workflow_runs": [
+        {"id": 7, "head_branch": "ci/check/linux-test-tools-x-1a2b3c4d"},
+        {"id": 8, "head_branch": TRAIN_BRANCH},
+    ]});
+    let page = |branch: &str| {
+        let asked = format!("head_sha=abcdef1234567&branch={branch}&per_page=20");
+        (
+            format!("actions/workflows/linux-check.yml/runs?{asked}"),
+            runs.to_string(),
+        )
+    };
+    let api = FakeApi::start("twin", &[page(TRAIN_BRANCH), page(SHIP_BRANCH)]);
+    let world = Real::at(&api.home.join("dev"), "");
+    let ci = RealCi::from(&world, "abcdef1234567");
+    let found = |branch: &str| ci.list_runs("abcdef1234567", branch);
+    assert_eq!(found(TRAIN_BRANCH), Some(vec!["8".to_string()]));
+    assert_eq!(found(SHIP_BRANCH), Some(vec![]));
+}
+
+#[test]
 fn a_red_run_names_the_failed_tests_of_every_failed_job_and_joins_their_logs() {
     let jobs = serde_json::json!([
         {"id": 1, "name": "app 1", "status": "completed", "conclusion": "failure"},

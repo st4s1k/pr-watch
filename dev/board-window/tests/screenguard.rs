@@ -58,6 +58,7 @@ fn a_docker_run_or_create_is_refused_linux_test_and_a_docker_word_in_text_go_thr
             "{command}: {said}"
         );
         assert!(said.contains("prw-dev run linux-test"), "{command}");
+        assert!(said.contains("on GitHub"), "{command}: {said}");
     }
     for command in [
         "prw-dev run linux-test ../x",

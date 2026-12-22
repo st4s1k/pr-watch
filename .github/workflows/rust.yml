@@ -4,8 +4,9 @@
 # macos-1 and macos-2: the tests split in two by nextest's slice partition, as linux-check.yml splits; fmt, Clippy and
 # doctests run in the first, the dev tests (only those the step Test does not run, the filter of linux-check.yml) in the
 # second. Every job reads the kept build of its system and saves none (.github/actions/kept-build). A dispatch with the
-# inputs system and tests runs only that system and only those tests (prw-dev run windows-test). A dispatch with the
-# input threads runs that many tests at once (empty: 8 on macOS, the config's 4 on Linux and Windows).
+# inputs system and tests runs only that system and only those tests (prw-dev run linux-test or windows-test
+# with a filter). A dispatch with the input threads runs that many tests at once
+# (empty: 8 on macOS, the config's 4 on Linux and Windows).
 name: rust
 
 on:

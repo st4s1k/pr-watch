@@ -2,14 +2,15 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::devsetup::compilers::CompilerLimit;
 use crate::cmds::files;
 use crate::cmds::strings::Strings;
+use crate::cmds::systemtest::System;
 use crate::cmds::targetsweep::TargetSweep;
-use crate::cmds::windowstest::BRANCH_PREFIX;
 use crate::decisionswriting::DecisionsWriting;
 use crate::error::IoAt;
 use crate::program::Program;
 use crate::quotes::Quotes;
 use crate::reader::procs;
 use crate::ship::cargo::Cargo;
+use crate::ship::cicheck::BRANCHES;
 use crate::ship::hold::{LockWorld, Slot, Step};
 use crate::ship::process::Process;
 use crate::ship::short;
@@ -505,8 +506,9 @@ fn formatted(root: &Path) -> bool {
 
 fn guarded_push_ref(remote_ref: &str) -> bool {
     remote_ref == "refs/heads/main"
-        || remote_ref.starts_with("refs/heads/ci/check/")
-        || remote_ref.starts_with(&format!("refs/heads/{BRANCH_PREFIX}"))
+        || remote_ref
+            .strip_prefix("refs/heads/")
+            .is_some_and(|branch| branch.starts_with(BRANCHES) || System::owns_branch(branch))
 }
 
 fn all_zeros(sha: &str) -> bool {

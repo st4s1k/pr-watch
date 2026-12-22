@@ -121,8 +121,8 @@ impl ScreenGuard {
             .is_some_and(|re| re.is_match(&words).unwrap_or(false))
         {
             return "Refused: a build session starts no container of its own (the maintainer, 2026-10-31: an unnamed one ran on and \
-    was found). Test on Linux only through `prw-dev run linux-test <your build folder>`: it names the container and \
-    always removes it.".to_string();
+    was found). Test on Linux only through `prw-dev run linux-test <your build folder>`: it runs on GitHub, not on \
+    this Mac.".to_string();
         }
         if DETACH
             .as_ref()

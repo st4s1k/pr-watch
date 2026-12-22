@@ -1110,7 +1110,7 @@ impl<'a> Start<'a> {
                     queued.contains(key) && Act::reviewable_read(ctx, key, true).is_ok()
                 })
                 .collect();
-            let ordered = Entry::in_order(entries.clone(), ctx.now, rules.max_wait);
+            let ordered = Entry::in_order(entries.clone(), rules, ctx.now);
             let heads: std::collections::HashMap<String, CommitSha> = ordered
                 .iter()
                 .filter_map(|key| {

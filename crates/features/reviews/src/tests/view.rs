@@ -268,32 +268,71 @@ fn a_pause_before_view_writes_keeps_paused_on_the_card() {
     drop(std::fs::remove_dir_all(&dir));
 }
 
+fn in_line(w: &mut crate::sessionworld::World, key: &str, entry: &Entry) {
+    w.picture(&prw_pr::picture::Picture {
+        key: key.into(),
+        ..prw_pr::picture::Picture::default()
+    });
+    w.ctx(|_, _, _, ctx| {
+        prw_pr::request::PullRequest::first_seen(
+            ctx,
+            key,
+            prw_pr::event::PrEvent::SeenOpen,
+            prw_pr::pr::Pr::WaitsForApproval,
+        )
+        .unwrap();
+        ReviewPass::of(key).queue(ctx).unwrap();
+    });
+    entry.put(&mut w.conn, key).unwrap();
+}
+
+#[test]
+fn a_pr_of_the_evening_before_says_it_waited_since_the_hours_started() {
+    use crate::sessionworld::{World, KEY, NOW};
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let mut w = World::new("view-waited");
+    w.watched();
+    let hours_start = NOW - NOW.rem_euclid(60) - 20 * 60;
+    let hours = json!({
+        "on": true,
+        "from": clock::local_time(hours_start),
+        "to": clock::local_time(hours_start + 60 * 60),
+    });
+    Settings::put(&w.state_dir(), &["working_hours"], hours).unwrap();
+    let evening_before = Entry {
+        at: hours_start - 12 * 60 * 60,
+        ..Entry::default()
+    };
+    in_line(&mut w, KEY, &evening_before);
+
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        View::write(ctx, state_dir, &Close::of(state_dir, sessions, programs))
+    })
+    .unwrap();
+
+    let card = keep::Keep::on(&w.conn).note_get(CARD, KEY).unwrap();
+    let card = serde_json::from_str::<Value>(&card.unwrap()).unwrap();
+    assert_eq!(
+        card["queued"]["waitingSince"],
+        clock::stamp(hours_start),
+        "{card}"
+    );
+}
+
 #[test]
 fn a_waiting_pr_whose_session_cannot_be_read_keeps_no_other_card_from_being_written() {
     const OTHER: &str = "orders#302";
     let mut w = crate::sessionworld::World::new("view-unread");
     w.watched();
     for key in [crate::sessionworld::KEY, OTHER] {
-        w.picture(&prw_pr::picture::Picture {
-            key: key.into(),
-            ..prw_pr::picture::Picture::default()
-        });
-        w.ctx(|_, _, _, ctx| {
-            prw_pr::request::PullRequest::first_seen(
-                ctx,
-                key,
-                prw_pr::event::PrEvent::SeenOpen,
-                prw_pr::pr::Pr::WaitsForApproval,
-            )
-            .unwrap();
-            ReviewPass::of(key).queue(ctx).unwrap();
-        });
-        Entry {
-            asked: Some(1),
-            ..Entry::default()
-        }
-        .put(&mut w.conn, key)
-        .unwrap();
+        in_line(
+            &mut w,
+            key,
+            &Entry {
+                asked: Some(1),
+                ..Entry::default()
+            },
+        );
     }
     w.conn
         .write(|tx| {

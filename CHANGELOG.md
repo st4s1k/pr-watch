@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PRs that came in overnight are reviewed smallest first in the morning, not oldest first
+
+- **Fixed** A PR that waits 15 minutes for its review goes ahead of smaller ones. That wait now counts only while the review could start: not outside the working hours, and not while it waits for its author. Before, the night counted too, so in the morning a big PR of the evening went before a small one, and its card said "waited 14 h, goes first".
+
 ### One damaged entry of a session that ended no longer stops the work on every PR
 
 - **Fixed** PR Watch keeps a list of its own sessions. One damaged entry of a session that ended long ago no longer stops the rebases, fixes, conflict sessions and check sessions of all your PRs. PR Watch leaves that entry out and names it once in the log. A damaged entry of a session that still runs stops them as before, because that session may be at work on a PR.

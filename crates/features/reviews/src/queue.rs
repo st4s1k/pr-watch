@@ -3,7 +3,11 @@ use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
+use prw_types::settings::hours_began;
 use serde::{Deserialize, Serialize};
+
+use crate::reviewrules::Rules;
+use crate::time::Day;
 
 const KIND: &str = "queue";
 const ASKS: &str = "asks";
@@ -88,8 +92,15 @@ impl Entry {
         background || self.asked.is_some()
     }
 
-    pub fn late(&self, now: i64, max_wait: i64) -> bool {
-        max_wait > 0 && now - self.at >= max_wait
+    pub(crate) fn waited_since(&self, rules: &Rules, now: i64) -> Option<i64> {
+        if rules.max_wait == 0 || Day::hours_begin(rules.hours, now).is_some() {
+            return None;
+        }
+        let since = self
+            .at
+            .max(self.quiet_until(rules.quiet).unwrap_or(self.at))
+            .max(hours_began(rules.hours, now).unwrap_or(self.at));
+        (now - since >= rules.max_wait).then_some(since)
     }
 
     pub fn quiet_until(&self, quiet: i64) -> Option<i64> {
@@ -118,8 +129,11 @@ impl Entry {
         Ok(next)
     }
 
-    pub fn in_order(mut entries: Vec<(String, Entry)>, now: i64, max_wait: i64) -> Vec<String> {
-        let late = |entry: &Entry| entry.late(now, max_wait);
+    pub(crate) fn in_order(
+        mut entries: Vec<(String, Entry)>,
+        rules: &Rules,
+        now: i64,
+    ) -> Vec<String> {
         let rank = |entry: &Entry| {
             if entry.asked.is_some() {
                 0
@@ -129,7 +143,7 @@ impl Entry {
                 5
             } else if entry.retry {
                 4
-            } else if late(entry) {
+            } else if entry.waited_since(rules, now).is_some() {
                 2
             } else {
                 3

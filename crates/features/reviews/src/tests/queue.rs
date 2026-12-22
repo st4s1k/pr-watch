@@ -1,4 +1,95 @@
+use prw_types::clock;
+
 use super::*;
+
+fn rules(hours: Option<(u32, u32)>) -> Rules {
+    Rules {
+        on: true,
+        background: true,
+        max_lines: None,
+        max_per_day: None,
+        max_wait: 900,
+        quiet: 300,
+        hours,
+    }
+}
+
+const DAYTIME: Option<(u32, u32)> = Some((8 * 60, 19 * 60));
+
+fn at(text: &str) -> i64 {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    clock::parse(text).unwrap()
+}
+
+fn evening_before() -> Vec<(String, Entry)> {
+    [
+        ("big", 2000, "2026-11-02T19:05:00Z"),
+        ("small", 5, "2026-11-02T19:30:00Z"),
+    ]
+    .map(|(name, lines, since)| {
+        let entry = Entry {
+            at: at(since),
+            lines,
+            ..Entry::default()
+        };
+        (name.to_string(), entry)
+    })
+    .into()
+}
+
+#[test]
+fn prs_of_the_evening_before_go_smallest_first_when_the_hours_start() {
+    let morning = at("2026-11-03T08:01:00Z");
+    let order = Entry::in_order(evening_before(), &rules(DAYTIME), morning);
+    assert_eq!(order, ["small", "big"]);
+}
+
+#[test]
+fn prs_of_the_evening_before_go_oldest_first_once_they_waited_inside_the_hours() {
+    let quarter_past = at("2026-11-03T08:15:00Z");
+    let order = Entry::in_order(evening_before(), &rules(DAYTIME), quarter_past);
+    assert_eq!(order, ["big", "small"]);
+}
+
+#[test]
+fn the_wait_for_the_author_is_no_wait_for_a_worker() {
+    let entry = Entry {
+        at: at("2026-11-02T10:00:00Z"),
+        ..pushed(at("2026-11-02T10:05:00Z"))
+    };
+    let quiet_ended = at("2026-11-02T10:10:00Z");
+    assert_eq!(entry.quiet_until(300), Some(quiet_ended));
+    let since = |now| entry.waited_since(&rules(None), at(now));
+    assert_eq!(since("2026-11-02T10:20:00Z"), None);
+    assert_eq!(since("2026-11-02T10:25:00Z"), Some(quiet_ended));
+}
+
+#[test]
+fn with_no_hours_the_wait_counts_from_the_first_time_in_line_and_never_with_the_setting_off() {
+    let entry = Entry {
+        at: 1000,
+        ..Entry::default()
+    };
+    assert_eq!(entry.waited_since(&rules(None), 1899), None);
+    assert_eq!(entry.waited_since(&rules(None), 1900), Some(1000));
+    let off = Rules {
+        max_wait: 0,
+        ..rules(None)
+    };
+    assert_eq!(entry.waited_since(&off, 100_000), None);
+}
+
+#[test]
+fn outside_the_hours_no_pr_has_waited_long() {
+    let entry = Entry {
+        at: at("2026-11-02T18:00:00Z"),
+        ..Entry::default()
+    };
+    let since = |now| entry.waited_since(&rules(DAYTIME), at(now));
+    assert_eq!(since("2026-11-02T18:59:00Z"), Some(entry.at));
+    assert_eq!(since("2026-11-02T19:00:00Z"), None);
+    assert_eq!(since("2026-11-03T07:59:00Z"), None);
+}
 
 #[test]
 fn a_short_pass_starts_after_every_full_review_but_after_none_asked_for() {
@@ -19,12 +110,16 @@ fn a_short_pass_starts_after_every_full_review_but_after_none_asked_for() {
         at(900, false, None),
         at(500, false, Some(1)),
     ];
-    let order = Entry::in_order(entries, 100, 900);
+    let order = Entry::in_order(entries, &rules(None), 100);
     assert_eq!(
         order,
         ["pr500falseSome(1)", "pr900falseNone", "pr1trueNone"]
     );
-    let late = Entry::in_order(vec![at(1, true, None), at(900, false, None)], 100_000, 900);
+    let late = Entry::in_order(
+        vec![at(1, true, None), at(900, false, None)],
+        &rules(None),
+        100_000,
+    );
     assert_eq!(late, ["pr900falseNone", "pr1trueNone"]);
 }
 
@@ -158,7 +253,7 @@ fn passes_of_the_same_size_and_time_start_your_newest_pr_first_and_anothers_lowe
     };
     let yours = vec![at("api#99", true), at("api#315", true), at("web#7", true)];
     assert_eq!(
-        Entry::in_order(yours, 100, 900),
+        Entry::in_order(yours, &rules(None), 100),
         ["api#315", "api#99", "web#7"]
     );
     let theirs = vec![
@@ -167,7 +262,7 @@ fn passes_of_the_same_size_and_time_start_your_newest_pr_first_and_anothers_lowe
         at("web#7", false),
     ];
     assert_eq!(
-        Entry::in_order(theirs, 100, 900),
+        Entry::in_order(theirs, &rules(None), 100),
         ["api#99", "api#315", "web#7"]
     );
 }

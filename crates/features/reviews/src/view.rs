@@ -38,7 +38,7 @@ struct Queued<'a> {
     place: Option<usize>,
     order: Option<usize>,
     waits: bool,
-    late: bool,
+    waited_since: Option<i64>,
     blocker: Option<Value>,
 }
 
@@ -65,7 +65,7 @@ impl View {
             place,
             order,
             waits,
-            late,
+            waited_since,
             blocker,
         } = card;
         let (winner, all) = Hold::card(held);
@@ -94,8 +94,10 @@ impl View {
         if entry.retry {
             fields.insert("retried".into(), json!(true));
         }
-        if late && entry.asked.is_none() && entry.placed.is_none() && !entry.retry {
-            fields.insert("waitingSince".into(), json!(clock::stamp(entry.at)));
+        if let Some(since) =
+            waited_since.filter(|_| entry.asked.is_none() && entry.placed.is_none() && !entry.retry)
+        {
+            fields.insert("waitingSince".into(), json!(clock::stamp(since)));
         }
         if let Some(until) = held
             .iter()
@@ -171,7 +173,7 @@ impl View {
             .filter(|(key, _)| waiting.contains(key))
             .collect();
         let rules = Rules::read(state_dir);
-        let order = Entry::in_order(entries.clone(), ctx.now, rules.max_wait);
+        let order = Entry::in_order(entries.clone(), &rules, ctx.now);
         let ordered = entries.iter().any(|(_, entry)| entry.placed.is_some());
         let mut free_by_queue = std::collections::HashMap::<&str, usize>::new();
         for (name, _) in QUEUES {
@@ -207,7 +209,7 @@ impl View {
                 place,
                 order: ordered.then_some(index),
                 waits,
-                late: entry.late(ctx.now, rules.max_wait),
+                waited_since: entry.waited_since(&rules, ctx.now),
                 blocker: None,
             });
             drafts.push(QueuedDraft {

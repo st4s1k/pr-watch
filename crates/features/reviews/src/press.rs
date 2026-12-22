@@ -950,7 +950,7 @@ impl<'a> Press<'a> {
             .into_iter()
             .filter(|(key, _)| queued.contains(key))
             .collect();
-        Ok(Entry::in_order(entries, ctx.now, rules.max_wait))
+        Ok(Entry::in_order(entries, rules, ctx.now))
     }
 
     fn set_at_once(state_dir: &StateDir, queue: &str, n: u64) -> Result<(), Error> {

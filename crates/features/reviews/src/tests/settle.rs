@@ -411,6 +411,7 @@ mod paused {
     use crate::parts::ReviewParts;
     use crate::pass::ReviewPass;
     use crate::queue::Entry;
+    use crate::reviewrules::Rules;
     use crate::sessionworld::{Mocks, World, KEY, NOW, PR_UNREAD};
     use crate::short::{Kind as ShortKind, CONFLICT};
     use prw_core::config::Settings;
@@ -1127,7 +1128,11 @@ mod paused {
         let runs = crate::runs::Runs::list(&w.conn, KEY).unwrap();
         assert_eq!(runs.len(), 1, "{runs:?}");
         assert!(quit_mid_review(&runs), "{runs:?}");
-        let order = Entry::in_order(Entry::all(&w.conn).unwrap(), NOW, 0);
+        let order = Entry::in_order(
+            Entry::all(&w.conn).unwrap(),
+            &Rules::read(&w.state_dir()),
+            NOW,
+        );
         assert_eq!(order.first().map(String::as_str), Some(KEY), "{order:?}");
     }
 

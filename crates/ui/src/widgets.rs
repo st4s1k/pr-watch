@@ -714,6 +714,9 @@ pub fn group_fold(ui: &mut Ui, title: &str, count: &str, note: &str, open: &mut 
     job.wrap.max_rows = 1;
     job.wrap.break_anywhere = true;
     let galley = ui.painter().layout_job(job);
+    if galley.elided {
+        tooltip(response, title);
+    }
     ui.painter().galley(
         Pos2::new(x, rect.center().y - galley.size().y / 2.0),
         galley,
@@ -766,7 +769,7 @@ fn header_row(
         story_band(ui, rect, hovered);
     } else {
         let p = ui.painter();
-        p.rect_filled(rect, 0.0, if hovered { t.hover } else { t.head });
+        p.rect_filled(rect, 0.0, if hovered { t.band_hover } else { t.head });
         let y = if t.shapes.head_line == theme::HeadLine::Bottom {
             rect.bottom()
         } else {
@@ -788,9 +791,20 @@ fn header_row(
     if let Some((words, url)) = link {
         right -= head_link(ui, rect, right, words, url) + theme::PAD;
     }
-    let meta = head_meta(ui, count, &note, (right - x).max(0.0));
-    let name_room = (right - x - meta.size().x - theme::PAD).max(0.0);
-    let name = truncated(ui, title, theme::semibold(t.head_size()), t.text, name_room);
+    let room = (right - x).max(theme::NO_GAP);
+    let font = theme::semibold(t.head_size());
+    let name = truncated(ui, title, font.clone(), t.text, room);
+    let meta_room = (room - name.size().x - theme::PAD).max(room / 2.0);
+    let meta = head_meta(ui, count, &note, meta_room);
+    let name_room = room - meta.size().x - theme::PAD;
+    let name = if name.size().x > name_room {
+        truncated(ui, title, font, t.text, name_room)
+    } else {
+        name
+    };
+    if name.elided {
+        tooltip(response.clone(), title);
+    }
     let at = |galley: &std::sync::Arc<egui::Galley>, left: f32| {
         Pos2::new(left, rect.center().y - galley.size().y / 2.0)
     };
@@ -808,15 +822,20 @@ fn head_meta(ui: &Ui, count: &str, note: &FoldNote, width: f32) -> std::sync::Ar
     let format = |colour| egui::TextFormat::simple(theme::regular(theme::BODY), colour);
     let mut job = egui::text::LayoutJob::default();
     job.append(count, 0.0, format(t.muted));
+    let after_count = if count.is_empty() {
+        theme::NO_GAP
+    } else {
+        theme::PAD
+    };
     if !note.lead.is_empty() {
         let lead = if note.warm { t.amber } else { t.faint };
-        job.append(&format!("{} ", note.lead), theme::PAD, format(lead));
+        job.append(&format!("{} ", note.lead), after_count, format(lead));
     }
     if !note.rest.is_empty() {
         let gap = if note.lead.is_empty() {
-            theme::PAD
+            after_count
         } else {
-            0.0
+            theme::NO_GAP
         };
         job.append(note.rest, gap, format(t.faint));
     }

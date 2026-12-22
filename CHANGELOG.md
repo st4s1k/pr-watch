@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A list's heads and a detail's folds are easier to read
+
+- **Fixed** The head of a group in a list keeps its name when the note beside it is long, and a name that is still cut shows whole when you point at it.
+
 ### A card says "Ready to merge" only when the merge itself waits for nothing
 
 - **Fixed** An approved PR of yours no longer says "Ready to merge · all clear" while something still holds its merge. It now says "Not ready · 1 left before merge", and its one row says what the merge waits for and who moves it. An example is "GitHub blocks the merge: build never ran on this PR". Other examples are a first check that has not started, a compare with main, another base branch or a change you asked for.

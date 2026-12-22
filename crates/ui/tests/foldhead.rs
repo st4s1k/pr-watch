@@ -1,7 +1,8 @@
 use egui::epaint::Shape;
 use egui::{vec2, Context, Rect};
+use egui_kittest::kittest::Queryable;
 use prw_ui::theme::{self, SPRING_NIGHT};
-use prw_ui::widgets::{fold_header, story_header, FoldNote};
+use prw_ui::widgets::{fold_header, group_fold, story_header, FoldNote};
 use std::sync::{Arc, Mutex};
 
 const TITLE: &str = "[API-7] Cancel an order when the item is sold out before packing";
@@ -216,4 +217,81 @@ fn story_header_is_story_head_tall_and_fold_header_keeps_head_row() {
     assert_eq!(fold_room.height(), theme::HEAD_ROW);
     assert!(fills.contains(&SPRING_NIGHT.story_band));
     assert!(fills.contains(&SPRING_NIGHT.head));
+}
+
+#[test]
+fn a_long_note_leaves_the_name_half_of_the_room() {
+    let note = FoldNote {
+        rest: "waits for the release notes, the design review and the second approval",
+        ..FoldNote::default()
+    };
+    let (texts, _) = painted(TITLE, note, Some((LINK, "https://example.invalid")));
+    let name = with(&texts, "[API-7]");
+    let meta = with(&texts, "2 PRs");
+    let link = with(&texts, LINK);
+    assert!(name.rect.width() >= (link.rect.left() - name.rect.left()) * 0.4);
+    assert!(meta.rect.right() + theme::PAD <= link.rect.left() + 1.0);
+}
+
+#[test]
+fn a_note_with_no_count_stands_one_pad_from_the_name() {
+    let mut open = true;
+    let texts = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&texts);
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(400.0, 60.0))
+        .build_ui(move |ui| {
+            let note = FoldNote {
+                rest: "private",
+                ..FoldNote::default()
+            };
+            fold_header(ui, "Your turn", "", note, None, &mut open);
+            let layer = ui.layer_id();
+            ui.ctx().graphics(|graphics| {
+                *seen.lock().unwrap() = graphics
+                    .get(layer)
+                    .unwrap()
+                    .all_entries()
+                    .filter_map(|clipped| match &clipped.shape {
+                        Shape::Text(text) => {
+                            Some((text.galley.text().to_string(), text.visual_bounding_rect()))
+                        }
+                        _ => None,
+                    })
+                    .collect();
+            });
+        });
+    harness.run();
+    let texts = texts.lock().unwrap();
+    let at = |words: &str| texts.iter().find(|(said, _)| said == words).unwrap().1;
+    let gap = at("private").left() - at("Your turn").right();
+    assert!((gap - theme::PAD).abs() <= 2.0, "the gap is {gap}");
+}
+
+fn is_whole_in_its_tooltip(draw: fn(&mut egui::Ui)) {
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(300.0, 120.0))
+        .build_ui(draw);
+    harness.run_steps(2);
+    let count = |harness: &egui_kittest::Harness<'_>| harness.query_all_by_label(TITLE).count();
+    let before = count(&harness);
+    harness
+        .get_by_role_and_label(egui::Role::Button, TITLE)
+        .hover();
+    harness.run_steps(6);
+    assert_eq!(count(&harness), before + 1);
+}
+
+#[test]
+fn a_heads_cut_name_is_whole_in_its_tooltip() {
+    is_whole_in_its_tooltip(|ui| {
+        fold_header(ui, TITLE, "2 PRs", FoldNote::default(), None, &mut true);
+    });
+}
+
+#[test]
+fn a_groups_cut_name_is_whole_in_its_tooltip() {
+    is_whole_in_its_tooltip(|ui| {
+        group_fold(ui, TITLE, "2", "", &mut true);
+    });
 }

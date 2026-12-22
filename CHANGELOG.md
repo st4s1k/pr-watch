@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat that changes a ticket says at once which fields Update cannot change
+
+- **Fixed** When a chat changes a ticket that exists, **Update** sends its summary, description and sprint only. The chat is now told at once when it sets another field, such as a link, a label or an assignee. Before, it said "Changed", and Update left the field out without a word. When a draft for a new ticket turns into a change of one that exists, the chat names the fields that are not sent.
+
 ### One damaged ticket draft no longer stops Plan by itself in silence, and you can discard it
 
 - **Fixed** When PR Watch cannot read a ticket draft, Plan by itself starts no ticket. One warning in Errors now says so and gives the command that discards the draft. It goes at the next check that reads. Before, planned tickets never started and only the check's own line said why. When Plan by itself or Build by itself stops because PR Watch cannot read something else, such as your claims, the same warning says so.

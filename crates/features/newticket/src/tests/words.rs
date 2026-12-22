@@ -3,10 +3,14 @@ use prw_action::action::DraftWord;
 use prw_core::jira::ticket::Person;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_store::chat::{Chat, ENDED};
+use serde_json::{json, Value};
+use std::sync::Arc;
 
+use crate::api::NewTicketApi;
+use crate::draft::Draft;
 use crate::world::{
     creating, edit, fields, found_people, made, screen_board, screen_fields, screen_ticket,
-    screen_types, World, SITE,
+    screen_types, unasked_board, Sent, World, SITE,
 };
 
 fn file_body(w: &World, name: &str, text: &str) -> String {
@@ -33,7 +37,7 @@ fn edit_reads_any_ticket_and_the_draft_shows_its_body_change() {
     let board = screen_board();
 
     w.say(&board, edit("PRJ-2122")).unwrap();
-    w.set(&board, &["type=Task"]).unwrap();
+    w.set(&board, &["summary=Another name"]).unwrap();
     let again = w.say(&board, edit("PRJ-2121")).unwrap();
     w.say(
         &board,
@@ -78,7 +82,7 @@ fn a_body_given_as_a_file_goes_in_whole_and_a_file_that_cannot_be_taken_is_named
 #[test]
 fn an_assignee_named_once_in_jira_keeps_its_id_and_shows_its_name() {
     let mut w = World::new("words-assignee-once");
-    let unread_board = MockTicketBoard::new();
+    let unread_board = unasked_board();
     let (board, sent) = creating(Ok(made()));
     w.set(
         &unread_board,
@@ -122,7 +126,7 @@ fn an_assignee_jira_has_twice_or_never_is_refused_with_names() {
 #[test]
 fn a_set_that_changes_only_the_id_says_changed_and_moves_the_version() {
     let mut w = World::new("words-assignee-id");
-    let board = MockTicketBoard::new();
+    let board = unasked_board();
     w.set(&board, &["assignee=a-1 (Ann Lee)"]).unwrap();
     let before = w.draft().unwrap()["version"].as_i64().unwrap();
 
@@ -322,4 +326,207 @@ fn discard_removes_an_open_draft_and_reports_when_none_is_open() {
         "Changed: draft discarded",
         "{changed:?}"
     );
+}
+
+#[test]
+fn an_edit_refuses_each_field_update_does_not_send_and_asks_jira_nothing() {
+    let mut w = World::new("words-edit-refuses");
+    w.say(&screen_board(), edit("PRJ-2121")).unwrap();
+    let before = w.draft();
+    let changed = w.rows("changed").len();
+    let unasked = unasked_board();
+
+    for name in [
+        "type",
+        "project",
+        "parent",
+        "answers",
+        "assignee",
+        "labels",
+        "priority",
+        "like",
+        "looks-like",
+        "customfield_1",
+        "link",
+        "unlink",
+    ] {
+        let value = match name {
+            "link" => "is blocked by PRJ-2122",
+            "parent" | "like" | "looks-like" | "unlink" => "PRJ-2122",
+            "project" => "PRJ",
+            _ => "Ann",
+        };
+        let refused = w.set(&unasked, &[&format!("{name}={value}")]).unwrap_err();
+        assert_eq!(refused.code, 2, "{name}");
+        assert!(
+            refused.line.contains(&format!("so {name} is not set.")),
+            "{name}: {}",
+            refused.line
+        );
+    }
+    let like = w.say(&unasked, DraftWord::Like("PRJ-2122")).unwrap_err();
+
+    assert!(like.line.contains("so like is not set."), "{}", like.line);
+    assert_eq!(w.draft(), before);
+    assert_eq!(w.rows("changed").len(), changed);
+}
+
+#[test]
+fn a_set_on_an_edit_with_one_refused_field_changes_none_and_names_each_refused_once() {
+    let mut w = World::new("words-edit-all-or-nothing");
+    w.say(&screen_board(), edit("PRJ-2121")).unwrap();
+    let before = w.draft();
+
+    let refused = w
+        .set(
+            &unasked_board(),
+            &[
+                "summary=Another name",
+                "link=blocks PRJ-1",
+                "link=blocks PRJ-2",
+                "labels=api",
+            ],
+        )
+        .unwrap_err();
+
+    assert_eq!(
+        refused.line,
+        "PRJ-2121 exists: Update changes its summary, description and sprint only, so link, labels are not set. Any other field is changed in Jira."
+    );
+    assert_eq!(w.draft(), before);
+}
+
+#[test]
+fn an_edit_takes_the_summary_and_the_sprint() {
+    let mut w = World::new("words-edit-takes");
+    w.say(&screen_board(), edit("PRJ-2121")).unwrap();
+
+    let said = w
+        .set(
+            &unasked_board(),
+            &["summary=Another name", "sprint=42 (Sprint 42)"],
+        )
+        .unwrap();
+
+    assert!(said.contains("kept changed"), "{said}");
+    let draft = w.draft().unwrap();
+    assert_eq!(draft["fields"]["summary"], "Another name");
+    assert_eq!(draft["fields"]["sprint"], "42");
+}
+
+#[test]
+fn an_edit_over_a_new_ticket_drops_what_update_does_not_send_and_names_it() {
+    let mut w = World::new("words-edit-drops");
+    let board = screen_board();
+    w.set(
+        &board,
+        &[
+            "summary=A task",
+            "sprint=42 (Sprint 42)",
+            "link=is blocked by PRJ-2122",
+            "labels=api",
+            "customfield_1=7 (Orders)",
+        ],
+    )
+    .unwrap();
+
+    let said = w.say(&board, edit("PRJ-2121")).unwrap();
+    let shown = w.show(&board);
+
+    let left_out =
+        "not sent on an update: link is blocked by PRJ-2122, labels api, customfield_1 Orders";
+    assert_eq!(said, format!("editing PRJ-2121\n{left_out}\n"));
+    assert_eq!(
+        w.rows("changed").last().unwrap()["text"],
+        format!("Changed: now changing PRJ-2121 instead of creating a ticket · {left_out}")
+    );
+    for line in [
+        "summary: A task\n",
+        "sprint: Sprint 42 (42)\n",
+        "labels: (none)\n",
+        "links: (none)\n",
+    ] {
+        assert!(shown.contains(line), "{line} in {shown}");
+    }
+    assert!(!shown.contains("customfield_1"), "{shown}");
+}
+
+#[test]
+fn an_edit_with_nothing_to_drop_says_only_which_ticket_it_changes() {
+    let mut w = World::new("words-edit-bare");
+
+    let said = w.say(&screen_board(), edit("PRJ-2121")).unwrap();
+
+    assert_eq!(said, "editing PRJ-2121\n");
+    assert_eq!(
+        w.rows("changed").last().unwrap()["text"],
+        "Changed: now changing PRJ-2121 instead of creating a ticket"
+    );
+}
+
+#[test]
+fn undo_on_an_edit_brings_back_no_field_update_does_not_send() {
+    let mut w = World::new("words-edit-undo");
+    let board = screen_board();
+    w.set(&board, &["summary=A task", "labels=api"]).unwrap();
+    w.set(&board, &["summary=Another name"]).unwrap();
+    let token = w.rows("changed").last().unwrap()["fields"]["undo"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    w.say(&board, edit("PRJ-2121")).unwrap();
+    let chat = w.chat.clone();
+
+    let undone = NewTicketApi::undo(&mut w.conn, &chat, &token).unwrap();
+
+    let draft = w.draft().unwrap();
+    assert_eq!(draft["fields"]["summary"], "A task");
+    assert_eq!(draft["fields"]["labels"], json!([]));
+    assert!(
+        undone.ends_with(", not sent on an update: labels api"),
+        "{undone}"
+    );
+}
+
+#[test]
+fn show_and_needs_of_an_edit_ask_for_no_field_of_a_new_ticket() {
+    let mut w = World::new("words-edit-show");
+    let board = screen_board();
+    w.say(&board, edit("PRJ-2121")).unwrap();
+
+    let shown = w.show(&board);
+    let needs = w.say(&board, DraftWord::Needs).unwrap();
+
+    assert!(!shown.contains("Create"), "{shown}");
+    assert_eq!(needs, "nothing is missing\n");
+}
+
+#[test]
+fn an_edit_kept_from_an_older_version_with_a_link_is_updated_without_it() {
+    let mut w = World::new("words-edit-older");
+    let mut board = screen_board();
+    let sent = Sent::default();
+    let seen = Arc::clone(&sent);
+    board
+        .expect_edit_ticket()
+        .times(1)
+        .returning(move |_, fields| {
+            seen.lock().unwrap().push(Value::clone(fields));
+            Ok(())
+        });
+    board.expect_link_tickets().times(0);
+    w.say(&board, edit("PRJ-2121")).unwrap();
+    let chat = w.chat.id.clone();
+    Draft::new(&mut w.conn, &chat)
+        .update(|one| {
+            one["fields"]["links"] = json!([{"kind": "blocks", "key": "PRJ-2122"}]);
+            one["fields"]["labels"] = json!(["api"]);
+        })
+        .unwrap();
+
+    w.set(&board, &["summary=Another name"]).unwrap();
+    let said = w.say(&board, DraftWord::Update).unwrap();
+
+    assert_eq!(said, format!("PRJ-2121 updated. {SITE}/browse/PRJ-2121\n"));
+    assert_eq!(fields(&sent), json!({"summary": "Another name"}));
 }

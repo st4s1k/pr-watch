@@ -95,7 +95,7 @@ fn the_first_prompt_gives_every_word_a_chat_used_to_have_as_advice() {
         "ticket-workflow ticket-draft 0a1b2c3d",
         "`set <field>=<value>...`",
         "`body \"<markdown>\"`",
-        "`edit <KEY>`",
+        "`edit <KEY>` (changes a ticket that exists: its summary, body and sprint only)",
         "`needs`",
         "`like <KEY>`",
         "`show`",

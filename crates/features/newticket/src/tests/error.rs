@@ -58,6 +58,20 @@ fn the_newticket_errors_keep_their_words() {
         said(Error::ProjectTakesKey),
         "project takes the project's key such as SHOP"
     );
+    let not_on_update = |names: &[&str]| {
+        said(Error::NotOnUpdate {
+            key: "SHOP-34".into(),
+            names: names.iter().map(ToString::to_string).collect(),
+        })
+    };
+    assert_eq!(
+        not_on_update(&["priority"]),
+        "SHOP-34 exists: Update changes its summary, description and sprint only, so priority is not set. Any other field is changed in Jira."
+    );
+    assert_eq!(
+        not_on_update(&["parent", "labels", "assignee"]),
+        "SHOP-34 exists: Update changes its summary, description and sprint only, so parent, labels, assignee are not set. For the assignee run `ticket-workflow jira assign`, for the parent run `ticket-workflow jira parent`; any other field is changed in Jira."
+    );
     assert_eq!(
         String::from(Error::NoSprintField),
         said(Error::NoSprintField)

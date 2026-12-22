@@ -184,7 +184,7 @@ impl World {
     pub fn setting(&self, pairs: &'static [&'static str]) -> impl Fn() + Send + 'static {
         self.changing(move |one| {
             let pairs: Result<Vec<_>, _> = pairs.iter().map(|pair| Draft::parse(pair)).collect();
-            Draft::set_fields(one, &pairs.unwrap());
+            Draft::set_fields(one, &pairs.unwrap()).unwrap();
         })
     }
 
@@ -322,6 +322,10 @@ pub(crate) fn screen_fields(project: &str, type_id: &str) -> Result<Vec<FieldSpe
         .flatten()
         .map(FieldSpec::from_rest)
         .collect())
+}
+
+pub(crate) fn unasked_board() -> MockTicketBoard {
+    MockTicketBoard::new()
 }
 
 pub(crate) fn screen_board() -> MockTicketBoard {

@@ -138,13 +138,44 @@ fn an_ask_named_while_jira_makes_the_ticket_is_closed_by_it() {
     let board = creating_while(w.changing({
         let id = id.clone();
         move |one| {
-            Draft::set_fields(one, &[("answers".to_string(), id.clone())]);
+            Draft::set_fields(one, &[("answers".to_string(), id.clone())]).unwrap();
         }
     }));
     w.titled(&board);
 
     assert_eq!(message(&mut w, &board), CREATED);
     let ask = Asks::get(&w.conn, &id).unwrap();
+    assert_eq!(ask["created"], "PRJ-2300", "{ask}");
+}
+
+#[test]
+fn an_ask_of_a_draft_turned_to_a_change_while_jira_makes_the_ticket_is_closed_by_it() {
+    let mut w = World::new("during-edit-answers");
+    let (ask, _) = Asks::ask(
+        &mut w.conn,
+        "PRJ-2121",
+        "PRJ-2121",
+        "A task",
+        "outside this story",
+        "PRJ-2121-build",
+        NOW,
+    )
+    .unwrap();
+    let id = ask["id"].as_str().unwrap().to_string();
+    let board = creating_while(w.changing(|one| {
+        one["mode"] = "edit".into();
+        Draft::drop_unsent(one);
+    }));
+    w.titled(&board);
+    Draft::new(&mut w.conn, &w.chat.id)
+        .set(&[("answers".to_string(), id.clone())])
+        .unwrap();
+
+    let pressed = w.press(&board);
+
+    assert_eq!(pressed["key"], "PRJ-2300", "{pressed}");
+    let ask = Asks::get(&w.conn, &id).unwrap();
+    assert_eq!(ask["state"], "created", "{ask}");
     assert_eq!(ask["created"], "PRJ-2300", "{ask}");
 }
 

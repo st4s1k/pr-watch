@@ -1,3 +1,4 @@
+use crate::update::UpdateSends;
 use prw_core::jira::Fail;
 
 #[derive(Debug, thiserror::Error)]
@@ -40,6 +41,14 @@ pub enum Error {
         "{name} is not a field of the draft; its fields: {fields}, link, unlink, customfield_<n>"
     )]
     NotAField { name: String, fields: String },
+    #[error(
+        "{key} exists: Update changes its {} only, so {} {} not set. {}",
+        UpdateSends::WORDS,
+        .names.join(", "),
+        if .names.len() == 1 { "is" } else { "are" },
+        UpdateSends::elsewhere(.names)
+    )]
+    NotOnUpdate { key: String, names: Vec<String> },
     #[error("{0} takes a ticket key such as SHOP-12")]
     TakesKey(String),
     #[error("project takes the project's key such as SHOP")]

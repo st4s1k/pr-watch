@@ -92,6 +92,14 @@ impl LostPress {
         Ok(())
     }
 
+    pub fn keep_own_words(draft: &mut Value) -> Result<(), DraftUnread> {
+        let all = Self::all(draft)?;
+        if !all.is_empty() {
+            draft["unanswered"] = json!(all);
+        }
+        Ok(())
+    }
+
     pub fn sent_the_same(&self, other: &Self) -> bool {
         self.fields == other.fields && self.body == other.body
     }

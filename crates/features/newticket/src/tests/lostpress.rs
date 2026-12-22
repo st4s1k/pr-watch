@@ -601,6 +601,21 @@ fn a_press_a_quit_cut_off_is_kept_when_the_draft_turns_to_a_change() {
 }
 
 #[test]
+fn a_lost_press_kept_by_an_older_version_holds_its_title_after_the_draft_turns_to_a_change() {
+    let mut w = World::new("old-lost-edit");
+    let board = board_that_updates(Vec::new());
+    w.titled(&board);
+    mark(&mut w, &json!(NOW));
+
+    w.say(&board, edit("PRJ-2121")).unwrap();
+    let while_open = starts_only_by_you(&w, "PRJ-2290", "A task");
+    w.say(&board, DraftWord::Update).unwrap();
+
+    assert!(while_open);
+    assert!(starts_only_by_you(&w, "PRJ-2290", "A task"));
+}
+
+#[test]
 fn a_press_that_is_being_sent_still_blocks_after_the_draft_turns_to_a_change() {
     let mut w = World::new("sending-edit");
     let board = answering(Vec::new());

@@ -22,6 +22,7 @@ use serde_json::{json, Value};
 use crate::draft::{Draft, Removed};
 use crate::made::Made;
 use crate::plan::Plan;
+use crate::update::UpdateSends;
 use crate::Error;
 
 const NOT_THERE: &str = "That draft is not there any more.";
@@ -308,7 +309,12 @@ impl<L: Lane> Press<'_, L> {
                 let draft = still_pressed.as_ref().unwrap_or(pressed);
                 let made = made.compared_with(draft);
                 unlinked.extend(Self::links_added_since(pressed, draft));
-                let answers = draft["fields"]["answers"].as_str().unwrap_or("");
+                let asked = if Draft::is_edit(draft) {
+                    pressed
+                } else {
+                    draft
+                };
+                let answers = asked["fields"]["answers"].as_str().unwrap_or("");
                 let ask = Self::asked_in(conn, answers, made.key.as_str(), made.yours);
                 Draft::new(conn, chat).ticket_made(&made.key, json!(made))?;
                 let shown = Shown {
@@ -625,12 +631,12 @@ impl<L: Lane> Press<'_, L> {
                     &json!({}),
                 )));
             }
-            let sprint = found["fields"]["sprint"].as_str().unwrap_or("").trim();
-            let sprint_id = if sprint.is_empty() {
+            let sends = UpdateSends::of(&found);
+            let sprint_id = if sends.sprint.is_empty() {
                 None
             } else {
                 Some(
-                    prw_jira::SprintMove::resolve(self.board, ticket_key.project(), sprint)
+                    prw_jira::SprintMove::resolve(self.board, ticket_key.project(), sends.sprint)
                         .map_err(|err| match err {
                             prw_jira::SprintError::Refused(line) => Fail::Failed {
                                 status: Some(400),
@@ -641,10 +647,9 @@ impl<L: Lane> Press<'_, L> {
                         .0,
                 )
             };
-            let mut fields = json!({"summary": found["fields"]["summary"]});
-            if found["body"].as_str().is_some_and(|body| !body.is_empty()) {
-                fields["description"] =
-                    prw_jira::markdown_to_adf(found["body"].as_str().unwrap_or(""));
+            let mut fields = json!({"summary": sends.summary});
+            if !sends.body.is_empty() {
+                fields["description"] = prw_jira::markdown_to_adf(sends.body);
             }
             self.board
                 .edit_ticket(&ticket_key, &TicketFields::from(fields))?;

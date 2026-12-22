@@ -297,7 +297,9 @@ impl DraftPane<'_> {
             });
         }
         ui.add_space(theme::SMALL_GAP);
-        let note = if draft.is_edit() || draft.links.is_empty() {
+        let note = if draft.is_edit() {
+            "Edit the title here. Change the description and the sprint in the chat."
+        } else if draft.links.is_empty() {
             "Edit the title here. Change the rest in the chat."
         } else {
             "Edit the title here and take a link off with \u{d7}. Change the rest in the chat."

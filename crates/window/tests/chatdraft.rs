@@ -317,18 +317,26 @@ fn title_to_type(harness: &Harness<'static, App>) -> f32 {
 }
 
 #[test]
-fn a_draft_with_no_link_and_an_edit_say_only_that_the_title_is_edited_here() {
+fn the_note_of_a_draft_with_no_link_and_of_an_edit_says_what_the_chat_can_change() {
     let unlinked = draft(|body| body["links"] = json!([]));
-    for (name, read) in [
-        ("draft-note-unlinked.json", unlinked),
-        ("draft-note-edit.json", edit()),
+    for (name, read, note) in [
+        (
+            "draft-note-unlinked.json",
+            unlinked,
+            "Edit the title here. Change the rest in the chat.",
+        ),
+        (
+            "draft-note-edit.json",
+            edit(),
+            "Edit the title here. Change the description and the sprint in the chat.",
+        ),
     ] {
         let (prw, _) = Watching::new();
         let harness = opened(
             name,
             prw.tool_read_answers("/api/newticket/draft", vec![read]),
         );
-        harness.get_by_label("Edit the title here. Change the rest in the chat.");
+        harness.get_by_label(note);
         assert!(
             harness
                 .query_all_by_label_contains("take a link off")

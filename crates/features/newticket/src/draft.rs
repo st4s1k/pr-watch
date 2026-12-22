@@ -1,3 +1,4 @@
+use crate::update::UpdateSends;
 use crate::Error;
 use prw_core::log::OrLog;
 use prw_store::chat::Chat;
@@ -58,6 +59,10 @@ impl<'a> Draft<'a> {
         json!({"version": 0, "mode": "create", "key": "", "body": "", "before": null, "plan": null, "history": [], "shown": {},
         "fields": {"type": "Task", "assignee": "", "sprint": "", "project": "", "parent": "", "answers": "", "summary": "",
             "labels": [], "priority": "", "like": "", "looks-like": "", "links": []}})
+    }
+
+    pub fn is_edit(draft: &Value) -> bool {
+        draft["mode"] == "edit"
     }
 
     fn is_written(one: &Value) -> bool {
@@ -152,6 +157,11 @@ impl<'a> Draft<'a> {
 
     pub fn update<T>(&mut self, change: impl FnOnce(&mut Value) -> T) -> Result<(Value, T), Error> {
         self.conn.write(|tx| Self::update_in(tx, self.chat, change))
+    }
+
+    pub fn set(&mut self, pairs: &[(String, String)]) -> Result<(Value, Vec<String>), Error> {
+        let (draft, parts) = self.update(|one| Self::set_fields(one, pairs))?;
+        Ok((draft, parts?))
     }
 
     pub fn ticket_made(&mut self, key: &TicketKey, created: Value) -> Result<(), Error> {
@@ -268,8 +278,9 @@ impl<'a> Draft<'a> {
         (!id.is_empty() && !words.is_empty()).then_some((id, words))
     }
 
-    pub fn set_fields(draft: &mut Value, pairs: &[(String, String)]) -> Vec<String> {
-        Self::changed(draft, |found| {
+    pub fn set_fields(draft: &mut Value, pairs: &[(String, String)]) -> Result<Vec<String>, Error> {
+        UpdateSends::takes(draft, pairs)?;
+        Ok(Self::changed(draft, |found| {
             let mut parts = Vec::new();
             for (name, value) in pairs {
                 if name == "link" {
@@ -334,23 +345,73 @@ impl<'a> Draft<'a> {
                 }
             }
             parts
-        })
+        }))
+    }
+
+    pub fn drop_unsent(draft: &mut Value) -> Vec<String> {
+        let mut dropped: Vec<String> = Self::links(draft)
+            .iter()
+            .map(|link| format!("link {link}"))
+            .collect();
+        let mut fresh = Self::fresh()["fields"].take();
+        draft["fields"]["links"] = fresh["links"].take();
+        let custom = Self::custom(draft);
+        let names = Self::FIELDS
+            .into_iter()
+            .chain(custom.iter().map(String::as_str));
+        for name in names.filter(|name| !UpdateSends::has(name)) {
+            let words = Self::shown(draft, name);
+            if !words.is_empty() && draft["fields"][name] != fresh[name] {
+                dropped.push(format!("{name} {}", Self::short(&words)));
+            }
+            draft["fields"][name] = fresh[name].take();
+            if let Some(shown) = draft["shown"].as_object_mut() {
+                shown.remove(name);
+            }
+        }
+        if let Some(fields) = draft["fields"].as_object_mut() {
+            fields.retain(|name, _| !custom.contains(name));
+        }
+        dropped
+    }
+
+    fn custom(draft: &Value) -> Vec<String> {
+        draft["fields"]
+            .as_object()
+            .into_iter()
+            .flat_map(|all| all.keys())
+            .filter(|name| name.starts_with("customfield_"))
+            .cloned()
+            .collect()
+    }
+
+    pub fn links(draft: &Value) -> Vec<String> {
+        draft["fields"]["links"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|one| {
+                format!(
+                    "{} {}",
+                    one["kind"].as_str().unwrap_or(""),
+                    one["key"].as_str().unwrap_or("")
+                )
+            })
+            .collect()
     }
 
     pub fn lines(draft: &Value) -> String {
-        let mode = if draft["mode"] == "edit" {
+        let mode = if Self::is_edit(draft) {
             format!("edit {}", draft["key"].as_str().unwrap_or(""))
         } else {
             "create".to_string()
         };
         let mut out = format!("Draft {} · {mode}\n", draft["version"]);
-        let custom = draft["fields"]
-            .as_object()
+        let custom = Self::custom(draft);
+        for name in Self::FIELDS
             .into_iter()
-            .flat_map(|all| all.keys())
-            .filter(|name| name.starts_with("customfield_"))
-            .map(String::as_str);
-        for name in Self::FIELDS.into_iter().chain(custom) {
+            .chain(custom.iter().map(String::as_str))
+        {
             let words = Self::shown(draft, name);
             let kept = match &draft["fields"][name] {
                 Value::String(text) => text.clone(),
@@ -362,18 +423,7 @@ impl<'a> Draft<'a> {
                 (false, false) => writeln!(out, "{name}: {words} ({kept})"),
             };
         }
-        let links: Vec<String> = draft["fields"]["links"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|one| {
-                format!(
-                    "{} {}",
-                    one["kind"].as_str().unwrap_or(""),
-                    one["key"].as_str().unwrap_or("")
-                )
-            })
-            .collect();
+        let links = Self::links(draft);
         let _ = writeln!(
             out,
             "links: {}",
@@ -452,10 +502,16 @@ impl<'a> Draft<'a> {
             found["shown"] = old["shown"].clone();
             found["body"] = old["body"].clone();
             found["version"] = json!(found["version"].as_i64().unwrap_or(0) + 1);
-            Some(format!(
-                "the draft is back as it was in version {}",
-                old["version"]
-            ))
+            let dropped = if Self::is_edit(found) {
+                Self::drop_unsent(found)
+            } else {
+                Vec::new()
+            };
+            let back = format!("the draft is back as it was in version {}", old["version"]);
+            Some(match UpdateSends::left_out(&dropped) {
+                Some(left_out) => format!("{back}, {left_out}"),
+                None => back,
+            })
         })
         .ok()?
         .1

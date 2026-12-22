@@ -251,6 +251,7 @@ or asks you in chat. Never run `ticket-workflow jira create` or `ticket-workflow
   say it is ready) and posts the draft card that shows the draft row with Create it, once for each version of the draft. A ticket that may be the same: name it first and
   `set looks-like=<KEY>`.
 - `... edit <KEY>` when your user asks to rewrite a ticket that exists: its summary and body then show before and after.
+  An edit takes the summary, body and sprint only.
 - `... create` (or `... create anyway` when a similar ticket exists) and `... update`: create or update the ticket in
   Jira when your user asks in chat.
 

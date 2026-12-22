@@ -18,6 +18,7 @@ use std::fmt::Write as _;
 use crate::bodydiff::BodyDiff;
 use crate::create::Press;
 use crate::draft::Draft;
+use crate::update::UpdateSends;
 
 const NOT_THERE: &str = "That draft is not there.";
 const NO_ASK: &str = "That ask is not there any more.";
@@ -64,8 +65,7 @@ impl<'a> NewTicketApi<'a> {
                 json!({"ok": false, "message": "A title cannot be empty."}),
             );
         }
-        let changed = Draft::new(conn, &id)
-            .update(|one| Draft::set_fields(one, &[("summary".into(), summary.into())]));
+        let changed = Draft::new(conn, &id).set(&[("summary".into(), summary.into())]);
         match changed {
             Ok((found, parts)) => {
                 Draft::new(conn, &id).changed_line(&found, &parts, now);
@@ -83,8 +83,7 @@ impl<'a> NewTicketApi<'a> {
         if key.parse::<TicketKey>().is_err() {
             return Self::missing("That link is not there.");
         }
-        let changed = Draft::new(conn, &id)
-            .update(|one| Draft::set_fields(one, &[("unlink".into(), key.into())]));
+        let changed = Draft::new(conn, &id).set(&[("unlink".into(), key.into())]);
         match changed {
             Ok((found, parts)) if !parts.is_empty() => {
                 (200, json!({"ok": true, "version": found["version"]}))
@@ -164,18 +163,10 @@ impl<'a, L: Lane> NewTicketApi<'a, L> {
     fn lines(found: &Value) -> Vec<String> {
         let (given, plan) = (&found["fields"], &found["plan"]);
         let text = |name: &str| given[name].as_str().unwrap_or("");
-        if found["mode"] == "edit" {
-            let second = if text("sprint").is_empty() {
-                "Its summary and description change; nothing else does.".into()
-            } else {
-                format!(
-                    "Its summary, description and sprint ({}) change; nothing else does.",
-                    Draft::shown(found, "sprint")
-                )
-            };
+        if Draft::is_edit(found) {
             return vec![
                 format!("Changing {}", found["key"].as_str().unwrap_or("")),
-                second,
+                UpdateSends::line(found),
             ];
         }
         let mut first = text("type").to_string();
@@ -234,8 +225,7 @@ impl<'a, L: Lane> NewTicketApi<'a, L> {
         let mut shown = json!({"ok": true, "mode": found["mode"], "key": found["key"], "version": found["version"],
         "type": given["type"], "project": given["project"], "summary": given["summary"], "body": body, "criteria": Draft::criteria(body),
         "lines": Self::lines(found), "labels": given["labels"],
-        "links": given["links"].as_array().into_iter().flatten()
-            .map(|one| format!("{} {}", one["kind"].as_str().unwrap_or(""), one["key"].as_str().unwrap_or(""))).collect::<Vec<_>>(),
+        "links": Draft::links(found),
         "assignee": Draft::shown(found, "assignee"), "sprint": Draft::shown(found, "sprint"),
         "looksLike": given["looks-like"], "missing": found["plan"]["missing"].as_array().cloned().unwrap_or_default(),
         "parent": given["parent"], "like": given["like"], "copied": found["plan"]["copied"].as_array().cloned().unwrap_or_default()});
@@ -244,7 +234,7 @@ impl<'a, L: Lane> NewTicketApi<'a, L> {
             .filter(|name| Draft::shown(found, name).is_empty())
             .map(|name| format!("{}{}", name[..1].to_uppercase(), &name[1..]))
             .collect::<Vec<_>>());
-        if found["mode"] == "edit" {
+        if Draft::is_edit(found) {
             shown["before"] = found["before"].clone();
             shown["after"] = json!({"summary": given["summary"],
             "body": if body.is_empty() { found["before"]["body"].clone() } else { json!(body) }});

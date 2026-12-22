@@ -20,10 +20,12 @@ use std::fmt::Write as _;
 use crate::api::NewTicketApi;
 use crate::draft::Draft;
 use crate::plan::Plan;
+use crate::update::UpdateSends;
 use crate::Error;
 
 const MAX_BODY: usize = 1 << 20;
 const NO_DRAFT: &str = "no draft to show: none is open in this chat\n";
+const NOTHING_MISSING: &str = "nothing is missing\n";
 const NO_DISCARD: &str = "no draft to discard: none is open in this chat\n";
 
 pub struct DraftWords<'a> {
@@ -90,6 +92,9 @@ impl DraftWords<'_> {
     }
 
     fn plan_lines(&self, found: &Value) -> (String, Option<Value>) {
+        if Draft::is_edit(found) {
+            return (String::new(), None);
+        }
         if found["fields"]["project"] == "" {
             return ("Create: set project first\n".into(), None);
         }
@@ -131,7 +136,7 @@ impl DraftWords<'_> {
             let _ = writeln!(out, "Create sends: {id} = {value}");
         }
         let _ = match list("missing") {
-            lacks if lacks.is_empty() => writeln!(out, "nothing is missing"),
+            lacks if lacks.is_empty() => write!(out, "{NOTHING_MISSING}"),
             lacks => writeln!(out, "missing: {lacks}"),
         };
         (out, Some(plan))
@@ -226,6 +231,9 @@ impl DraftWords<'_> {
     }
 
     fn needs(&self, found: &Value) -> Result<String, Failure> {
+        if Draft::is_edit(found) {
+            return Ok(NOTHING_MISSING.into());
+        }
         let given = &found["fields"];
         let project = given["project"].as_str().unwrap_or("");
         if project.is_empty() {
@@ -244,7 +252,7 @@ impl DraftWords<'_> {
         let fields = Plan::fields_of(found, &type_id, &meta, like.as_ref(), "me").map_err(usage)?;
         let asked = Plan::missing(&meta, &fields);
         if asked.is_empty() {
-            return Ok("nothing is missing\n".into());
+            return Ok(NOTHING_MISSING.into());
         }
         Ok(asked.iter().fold(String::new(), |mut out, one| {
             let values = Plan::allowed(one);
@@ -273,12 +281,13 @@ impl DraftWords<'_> {
             .write(|tx| MadeInChat::keep_if_lost(tx, &ticket, &read.summary))
             .or_log("edited ticket note");
         let now = self.now;
-        Draft::new(self.conn, &chat.id)
+        let dropped = Draft::new(self.conn, &chat.id)
             .update(|found| {
                 if !Draft::being_sent(found, now) {
                     LostPress::keep_cut_off(found)?;
                 }
-                let other = found["mode"] == "edit" && found["key"] != key;
+                LostPress::keep_own_words(found)?;
+                let other = Draft::is_edit(found) && found["key"] != key;
                 found["mode"] = json!("edit");
                 found["key"] = json!(key);
                 found["before"] = before.clone();
@@ -289,21 +298,27 @@ impl DraftWords<'_> {
                 if other || found["fields"]["summary"] == "" {
                     found["fields"]["summary"] = before["summary"].clone();
                 }
-                Ok::<_, Error>(())
+                Ok::<_, Error>(Draft::drop_unsent(found))
             })
-            .and_then(|(_, kept)| kept)
+            .and_then(|(_, dropped)| dropped)
             .map_err(usage)?;
+        let left_out = UpdateSends::left_out(&dropped);
+        let line = format!("Changed: now changing {key} instead of creating a ticket");
         Chat::add(
             self.conn,
             &chat.id,
             "session",
             "changed",
-            &format!("Changed: now changing {key} instead of creating a ticket"),
+            &match &left_out {
+                Some(left_out) => format!("{line} · {left_out}"),
+                None => line,
+            },
             &json!({}),
             self.now,
         )
         .or_log("edit ticket chat message");
-        Ok(format!("editing {key}\n"))
+        let left_out = left_out.map_or(String::new(), |left_out| format!("{left_out}\n"));
+        Ok(format!("editing {key}\n{left_out}"))
     }
 
     fn press(&mut self, id: &str, update: bool, anyway: bool) -> Result<String, Failure> {
@@ -326,7 +341,7 @@ impl DraftWords<'_> {
                     None => Err(usage(gone["message"].as_str().unwrap_or(""))),
                 };
             }
-            (Some(found), false) if found["mode"] == "edit" => {
+            (Some(found), false) if Draft::is_edit(&found) => {
                 return Err(usage(format!(
                     "this draft changes {}: run `update`",
                     found["key"].as_str().unwrap_or("")
@@ -366,6 +381,9 @@ impl DraftWords<'_> {
                     .map(|pair| Draft::parse(pair))
                     .collect::<Result<_, _>>()
                     .map_err(usage)?;
+                if let Some(found) = Draft::new(self.conn, id).load() {
+                    UpdateSends::takes(&found, &pairs).map_err(usage)?;
+                }
                 if pairs.iter().any(|(name, _)| name == "link") {
                     self.board.check_login().map_err(usage)?;
                     let kinds = Plan::new(self.board).link_types().map_err(|why| {
@@ -388,16 +406,12 @@ impl DraftWords<'_> {
                         *value = Self::assignee(value, self.board)?;
                     }
                 }
-                let (found, parts) = Draft::new(self.conn, id)
-                    .update(|one| Draft::set_fields(one, &pairs))
-                    .map_err(usage)?;
+                let (found, parts) = Draft::new(self.conn, id).set(&pairs).map_err(usage)?;
                 Ok(Draft::new(self.conn, id).changed_line(&found, &parts, self.now))
             }
             DraftWord::Like(key) => {
                 let pair = Draft::parse(&format!("like={key}")).map_err(usage)?;
-                let (found, parts) = Draft::new(self.conn, id)
-                    .update(|one| Draft::set_fields(one, &[pair]))
-                    .map_err(usage)?;
+                let (found, parts) = Draft::new(self.conn, id).set(&[pair]).map_err(usage)?;
                 Ok(Draft::new(self.conn, id).changed_line(&found, &parts, self.now))
             }
             DraftWord::Body(text) => {

@@ -7,6 +7,7 @@ mod error;
 mod made;
 pub use error::Error;
 mod plan;
+mod update;
 pub mod words;
 
 #[cfg(test)]

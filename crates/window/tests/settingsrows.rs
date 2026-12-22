@@ -1,11 +1,15 @@
 use crate::common;
 
-use common::watching::{accounts_world, window_sized, Watching};
+use common::watching::{accounts_world, fields_world, window_sized, Watching};
 use common::words_ink_in;
 use eframe::egui::{self, vec2, Key, Rect, Role, Shape};
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use prw_ui::theme;
 use prw_window::app::App;
+use prw_window::fields::Fields;
 use prw_window::folds::Folds;
 use prw_window::settings::Section;
 
@@ -268,6 +272,54 @@ fn the_jira_moves_fold_says_its_name_once_and_its_heads_stand_over_their_words()
             words_at.left()
         );
     }
+}
+
+fn names_of(harness: &Harness<'static, App>, start: &str) -> Vec<String> {
+    harness
+        .query_all_by_role(Role::Button)
+        .filter_map(|node| node.accesskit_node().label())
+        .filter(|name| name.starts_with(start))
+        .collect()
+}
+
+fn searched(name: &str, find: &str) -> Harness<'static, App> {
+    let nothing: Fields =
+        serde_json::from_str(r#"{"sections": {}}"#).expect("an answer with no setting");
+    let (prw, _) = Watching::new();
+    let prw = prw.field_answers(vec![Ok(fields_world()), Ok(nothing)]);
+    let mut harness = opened(name, Section::General, WIDE, prw);
+    harness.get_by_label("Search settings").click();
+    harness.run_steps(2);
+    harness.get_by_label("Search settings").type_text(find);
+    harness.run_steps(6);
+    harness
+}
+
+#[test]
+fn a_search_finds_the_appearance_rows_it_names_and_counts_them() {
+    let theme = searched("rows-find-theme.json", "theme");
+    assert!(has(&theme, "Dark theme") && has(&theme, "Light theme"));
+    assert!(!has(&theme, "Reduce animations"));
+    assert!(!has(&theme, "No setting here matches “theme”."));
+    assert_eq!(names_of(&theme, "General"), ["General · 2"]);
+
+    let motion = searched("rows-find-motion.json", "animations");
+    assert!(has(&motion, "Reduce animations"));
+    assert!(!has(&motion, "Dark theme"));
+    assert_eq!(names_of(&motion, "General"), ["General · 1"]);
+}
+
+#[test]
+fn a_section_with_no_match_says_so_and_its_name_stays_readable() {
+    let none = searched("rows-find-none.json", "zebra");
+    assert!(has(&none, "No setting here matches “zebra”."));
+    let t = theme::tokens(&none.ctx);
+    let ink = words_ink_in(&none, "Reviews · 0", whole()).expect("the section with no match");
+    assert!(
+        theme::contrast(ink, t.side) >= 4.5,
+        "Reviews · 0 at {}",
+        theme::contrast(ink, t.side)
+    );
 }
 
 #[test]

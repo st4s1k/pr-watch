@@ -216,6 +216,23 @@ impl LookRow {
             LookRow::ReduceAnimations => "Reduce animations",
         }
     }
+
+    fn search_words(self) -> &'static str {
+        match self {
+            LookRow::Mode => "mode light dark system appearance look",
+            LookRow::DarkTheme => "dark theme appearance look",
+            LookRow::LightTheme => "light theme appearance look",
+            LookRow::ReduceAnimations => "reduce animations motion appearance look",
+        }
+    }
+
+    pub fn found(find: &str) -> impl Iterator<Item = LookRow> {
+        let find = find.to_lowercase();
+        Self::ALL.into_iter().filter(move |row| {
+            find.split_whitespace()
+                .all(|word| row.search_words().contains(word))
+        })
+    }
 }
 
 pub struct AppearanceSection<'a> {

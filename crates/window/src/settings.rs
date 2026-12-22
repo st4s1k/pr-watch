@@ -901,7 +901,12 @@ impl Settings<'_> {
             .table_key()
             .filter(|_| !self.state.find.trim().is_empty())?;
         let fields = self.state.fields.answer.as_ref()?;
-        Some(fields.section(key).len())
+        let looks = if section == Section::General {
+            LookRow::found(&self.state.find).count()
+        } else {
+            0
+        };
+        Some(fields.section(key).len() + looks)
     }
 
     fn index(&mut self, ui: &mut Ui) -> Option<SettingsAsk> {
@@ -916,7 +921,7 @@ impl Settings<'_> {
                     let active = self.state.section == section;
                     let (name, hits) = self.section_name(section);
                     let name = if hits == Some(0) {
-                        RichText::new(name).color(theme::tokens(ui.ctx()).dim)
+                        RichText::new(name).color(theme::tokens(ui.ctx()).muted)
                     } else {
                         RichText::new(name)
                     }
@@ -964,7 +969,7 @@ impl Settings<'_> {
     fn narrow_row(&self, ui: &mut Ui, section: Section) -> bool {
         let t = theme::tokens(ui.ctx());
         let (name, hits) = self.section_name(section);
-        let title_colour = if hits == Some(0) { t.dim } else { t.text };
+        let title_colour = if hits == Some(0) { t.muted } else { t.text };
         let id = ui.make_persistent_id(("settings_narrow_row", section as usize));
         let slot = ui.painter().add(egui::Shape::Noop);
         let inner = Frame::new()
@@ -1105,23 +1110,24 @@ impl Settings<'_> {
     }
 
     fn general_page(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) -> bool {
-        let find = self.state.find.trim().to_lowercase();
-        let show_look = find.is_empty()
-            || find
-                .split_whitespace()
-                .all(|word| "appearance theme dark light mode look".contains(word));
-        if show_look {
+        let finding = !self.state.find.trim().is_empty();
+        let looks: Vec<LookRow> = LookRow::found(&self.state.find).collect();
+        if !looks.is_empty() {
             AppearanceSection {
                 settings: self.state,
             }
-            .ui(ui, &LookRow::ALL, asks);
+            .ui(ui, &looks, asks);
         }
         if self.state.fields.answer.is_none() {
             ui.add_space(theme::ROW_GAP);
             Self::unread(ui, self.state.fields.failed.as_ref(), asks);
             return false;
         }
-        if show_look {
+        let fields = self.state.fields.answer.as_ref();
+        if !looks.is_empty() {
+            if fields.is_some_and(|fields| fields.section("general").is_empty()) {
+                return true;
+            }
             ui.add_space(theme::KIT_SECTION_GAP);
             ui.separator();
             ui.add_space(theme::KIT_SECTION_GAP);
@@ -1132,7 +1138,7 @@ impl Settings<'_> {
             key: "general",
         }
         .ui(ui, asks);
-        if find.is_empty() {
+        if !finding {
             ui.add_space(theme::KIT_SECTION_GAP);
             if self.state.update_check.ui(ui) {
                 asks.push(SettingsAsk::CheckUpdates);

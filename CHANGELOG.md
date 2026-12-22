@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Search in Settings finds the look of the window
+
+- **Fixed** A search in Settings shows only the Appearance rows it names, counts them beside General and finds Reduce animations. Before, "theme" showed all four rows with "No setting here matches" under them and General · 0.
+- **Fixed** The name of a section with no match is easier to read.
+
 ### Settings lines up at any width
 
 - **Fixed** In Settings, each control now stands on the line of its name, however many lines its help takes. A switch or a number no longer makes its help wrap early in a narrow window. Every section starts at the same height.

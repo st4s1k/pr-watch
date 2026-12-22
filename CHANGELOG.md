@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review start that fails half way no longer keeps its lock on a teammate's PR for 3 hours
+
+- **Fixed** When PR Watch cannot save its data in the middle of a review's start, for example on a full disk, the review's lock can stay on the teammate's PR. The next start of that review now takes the old lock off and puts up its own. Before, each new start was refused, and the lock held the merge for up to 3 hours.
+
 ### A PR built on another of yours is not moved while its private review runs
 
 - **Fixed** When PR Watch rebases a PR of yours, a PR built on it now stays where it is while its own private review runs. The next check after the review moves it, also when the base moved more than once meanwhile. Before, the review read a commit that was replaced under it. The question before "Rebase now" no longer lists such a PR.

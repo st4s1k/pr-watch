@@ -1325,6 +1325,10 @@ mod parts {
     }
 
     fn posting(head: &'static str, posts: usize) -> Mocks {
+        posting_as("9001", head, posts)
+    }
+
+    fn posting_as(lock: &'static str, head: &'static str, posts: usize) -> Mocks {
         let mut mocks = Mocks::default();
         facts_at(&mut mocks.host, head);
         mocks.host.expect_review_off().returning(|_, _, _| false);
@@ -1332,7 +1336,7 @@ mod parts {
             .host
             .expect_review()
             .times(posts)
-            .returning(|_, _, _, _, _, _| prw_core::githost::Wrote::Done("9001".into()));
+            .returning(move |_, _, _, _, _, _| prw_core::githost::Wrote::Done(lock.into()));
         mocks
             .host
             .expect_fold_old_reviews()
@@ -1342,7 +1346,10 @@ mod parts {
     }
 
     fn posting_and_dismissing(head: &'static str, times: usize) -> Mocks {
-        let mut mocks = posting(head, times);
+        dismissing(posting(head, times), times)
+    }
+
+    fn dismissing(mut mocks: Mocks, times: usize) -> Mocks {
         mocks
             .host
             .expect_edit_review()
@@ -1721,41 +1728,58 @@ mod parts {
         begun.dismissed
     }
 
-    #[derive(Debug, PartialEq)]
-    struct Left {
-        dismissed: usize,
+    #[derive(Debug, Default, PartialEq)]
+    struct Holds {
         lock: Option<String>,
         lock_session: Option<String>,
         claim_session: Option<String>,
     }
 
-    impl Left {
-        fn after(begun: &Begun, w: &World) -> Self {
+    impl Holds {
+        fn on(w: &World) -> Self {
             let lock = crate::lock::Lock::get(&w.conn, KEY).unwrap();
             let claim = crate::claim::Claim::held(&w.conn, KEY, NOW).unwrap();
             Self {
-                dismissed: begun.dismissed,
                 lock: lock.as_ref().map(|lock| lock.id.clone()),
                 lock_session: lock.map(|lock| lock.session),
                 claim_session: claim.map(|claim| claim.session),
             }
         }
 
+        fn all_of(session: &str, lock: &str) -> Self {
+            Self {
+                lock: Some(lock.into()),
+                lock_session: Some(session.into()),
+                claim_session: Some(session.into()),
+            }
+        }
+    }
+
+    #[derive(Debug, PartialEq)]
+    struct Left {
+        dismissed: usize,
+        holds: Holds,
+    }
+
+    impl Left {
+        fn after(begun: &Begun, w: &World) -> Self {
+            Self {
+                dismissed: begun.dismissed,
+                holds: Holds::on(w),
+            }
+        }
+
         fn all_of(session: &str) -> Self {
             Self {
                 dismissed: 0,
-                lock: Some("9001".into()),
-                lock_session: Some(session.into()),
-                claim_session: Some(session.into()),
+                holds: Holds::all_of(session, "9001"),
             }
         }
 
         fn nothing() -> Self {
             Self {
                 dismissed: 1,
-                lock: None,
-                lock_session: None,
-                claim_session: None,
+                holds: Holds::default(),
             }
         }
     }
@@ -1814,6 +1838,141 @@ mod parts {
             1,
             "{said:?}"
         );
+    }
+
+    fn begin(w: &mut World, mocks: &Mocks, resuming: bool) -> Result<Option<String>, Error> {
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            ReviewParts {
+                host: Some(&mocks.host),
+                ..mocks.reviews(state_dir, sessions, programs)
+            }
+            .start()
+            .begin_as_in(&DirectCtx::on(ctx), KEY, resuming)
+        })
+    }
+
+    fn lock_left_by(w: &mut World, session: &str) {
+        setup_launch(w, false);
+        crate::claim::Claim::take(
+            &mut w.conn,
+            KEY,
+            &crate::claim::Claim::new(session, "a000301", "ann", NOW),
+            true,
+        )
+        .unwrap();
+        crate::lock::Lock {
+            id: "9001".into(),
+            session: session.into(),
+            head: "a000301".into(),
+            step: 2,
+            began: NOW,
+            at: NOW,
+            ..crate::lock::Lock::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+        w.gone_on_end();
+    }
+
+    fn ended(w: &mut World, session: &str) {
+        w.live(session, Kind::Review, "working", NOW - 60);
+        Record::set_state(
+            &mut w.conn,
+            &session.parse().unwrap(),
+            prw_sessions::Session::Ended,
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn a_start_that_died_on_a_database_write_gives_its_lock_to_the_next_start() {
+        let mut w = World::new("pre-lock-died-half-way");
+        setup_launch(&mut w, false);
+        w.gone_on_end();
+        w.sessions
+            .expect_start()
+            .times(1)
+            .returning(|_, _, _, _| Ok(()));
+        let db = w.state_dir().db();
+        TestDb::refuse_inserts_of(&db, "serve", "%session-model%", "the disk is full").unwrap();
+
+        let failed = begin(&mut w, &posting("a000301", 1), false).unwrap_err();
+        assert!(failed.to_string().contains("the disk is full"), "{failed}");
+        TestDb::accept_inserts(&db, "serve").unwrap();
+        assert_eq!(Holds::on(&w), Holds::all_of(ID, "9001"));
+        w.conn
+            .write(|tx| tx.exec("UPDATE sessions SET began = began - 120", []))
+            .unwrap();
+
+        let next = dismissing(posting_as("9002", "a000301", 1), 1);
+        let started = begin(&mut w, &next, false).unwrap().unwrap();
+
+        assert_ne!(started, ID);
+        assert_eq!(Holds::on(&w), Holds::all_of(&started, "9002"));
+    }
+
+    #[test]
+    fn a_claim_by_a_name_with_no_session_is_left_alone() {
+        let mut w = World::new("pre-lock-claim-by-hand");
+        lock_left_by(&mut w, "by-hand");
+
+        let refused = begin(&mut w, &posting("a000301", 0), false).unwrap_err();
+
+        assert!(
+            refused.to_string().contains("is held by session by-hand"),
+            "{refused}"
+        );
+        assert_eq!(Holds::on(&w), Holds::all_of("by-hand", "9001"));
+    }
+
+    #[test]
+    fn a_claim_of_a_session_that_has_not_ended_is_left_alone() {
+        let mut w = World::new("pre-lock-claim-live");
+        lock_left_by(&mut w, "my-chat");
+        let chat = Record {
+            kind: Kind::Chat,
+            since: prw_types::clock::now(),
+            ..Record::new("my-chat".parse().unwrap())
+        };
+        Record::claim_chat(&mut w.conn, &chat, None).unwrap();
+
+        let refused = begin(&mut w, &posting("a000301", 0), false).unwrap_err();
+
+        assert!(
+            refused.to_string().contains("is held by session my-chat"),
+            "{refused}"
+        );
+        assert_eq!(Holds::on(&w), Holds::all_of("my-chat", "9001"));
+    }
+
+    #[test]
+    fn a_claim_whose_session_cannot_be_read_is_left_alone() {
+        let mut w = World::new("pre-lock-claim-unread");
+        lock_left_by(&mut w, ID);
+        ended(&mut w, ID);
+        w.conn
+            .write(|tx| tx.exec("UPDATE sessions SET cli = 'unread' WHERE id = ?1", [ID]))
+            .unwrap();
+
+        assert!(begin(&mut w, &posting("a000301", 0), false).is_err());
+
+        assert_eq!(Holds::on(&w), Holds::all_of(ID, "9001"));
+    }
+
+    #[test]
+    fn a_resumed_review_keeps_the_lock_and_claim_it_left() {
+        let mut w = World::new("pre-lock-resumes-own");
+        lock_left_by(&mut w, ID);
+        ended(&mut w, ID);
+        w.sessions
+            .expect_start()
+            .times(1)
+            .returning(|_, _, _, _| Ok(()));
+
+        let started = begin(&mut w, &posting("a000301", 0), true).unwrap();
+
+        assert_eq!(started.as_deref(), Some(ID));
+        assert_eq!(Holds::on(&w), Holds::all_of(ID, "9001"));
     }
 
     #[test]

@@ -40,82 +40,65 @@ impl TestDb {
         }
     }
 
+    fn run(path: &Path, sql: &str) -> Result<(), StoreError> {
+        Connection::open(path)
+            .and_then(|conn| conn.execute_batch(sql))
+            .map_err(|why| StoreError::NotOpened {
+                path: path.to_path_buf(),
+                why,
+            })
+    }
+
     pub fn rename_table(path: &Path, from: &str, to: &str) -> Result<(), StoreError> {
-        let broken = |why| StoreError::NotOpened {
-            path: path.to_path_buf(),
-            why,
-        };
-        let conn = Connection::open(path).map_err(broken)?;
-        conn.execute(&format!("ALTER TABLE {from} RENAME TO {to}"), [])
-            .map_err(broken)?;
-        Ok(())
+        Self::run(path, &format!("ALTER TABLE {from} RENAME TO {to}"))
     }
 
     pub fn set_schema(path: &Path, version: usize) -> Result<(), StoreError> {
-        let broken = |why| StoreError::NotOpened {
-            path: path.to_path_buf(),
-            why,
-        };
-        let conn = Connection::open(path).map_err(broken)?;
-        conn.execute_batch(&format!("PRAGMA user_version = {version}"))
-            .map_err(broken)?;
-        Ok(())
+        Self::run(path, &format!("PRAGMA user_version = {version}"))
     }
 
     pub fn refuse_inserts(path: &Path, table: &str, why: &str) -> Result<(), StoreError> {
-        let broken = |why| StoreError::NotOpened {
-            path: path.to_path_buf(),
-            why,
-        };
-        let conn = Connection::open(path).map_err(broken)?;
-        conn.execute(
+        Self::run(
+            path,
             &format!(
                 "CREATE TRIGGER refuse_{table} BEFORE INSERT ON {table} \
                  BEGIN SELECT RAISE(ABORT, '{why}'); END"
             ),
-            [],
         )
-        .map_err(broken)?;
-        Ok(())
+    }
+
+    pub fn refuse_inserts_of(
+        path: &Path,
+        table: &str,
+        name_like: &str,
+        why: &str,
+    ) -> Result<(), StoreError> {
+        Self::run(
+            path,
+            &format!(
+                "CREATE TRIGGER refuse_{table} BEFORE INSERT ON {table} \
+                 WHEN new.name LIKE '{name_like}' \
+                 BEGIN SELECT RAISE(ABORT, '{why}'); END"
+            ),
+        )
     }
 
     pub fn accept_inserts(path: &Path, table: &str) -> Result<(), StoreError> {
-        let broken = |why| StoreError::NotOpened {
-            path: path.to_path_buf(),
-            why,
-        };
-        let conn = Connection::open(path).map_err(broken)?;
-        conn.execute(&format!("DROP TRIGGER refuse_{table}"), [])
-            .map_err(broken)?;
-        Ok(())
+        Self::run(path, &format!("DROP TRIGGER refuse_{table}"))
     }
 
     pub fn refuse_updates(path: &Path, table: &str, why: &str) -> Result<(), StoreError> {
-        let broken = |why| StoreError::NotOpened {
-            path: path.to_path_buf(),
-            why,
-        };
-        let conn = Connection::open(path).map_err(broken)?;
-        conn.execute(
+        Self::run(
+            path,
             &format!(
                 "CREATE TRIGGER refuse_{table}_updates BEFORE UPDATE ON {table} \
                  BEGIN SELECT RAISE(ABORT, '{why}'); END"
             ),
-            [],
         )
-        .map_err(broken)?;
-        Ok(())
     }
 
     pub fn accept_updates(path: &Path, table: &str) -> Result<(), StoreError> {
-        let broken = |why| StoreError::NotOpened {
-            path: path.to_path_buf(),
-            why,
-        };
-        let conn = Connection::open(path).map_err(broken)?;
-        conn.execute(&format!("DROP TRIGGER refuse_{table}_updates"), [])
-            .map_err(broken)?;
-        Ok(())
+        Self::run(path, &format!("DROP TRIGGER refuse_{table}_updates"))
     }
 
     pub fn refuse_updates_of(
@@ -124,21 +107,14 @@ impl TestDb {
         name_like: &str,
         why: &str,
     ) -> Result<(), StoreError> {
-        let broken = |why| StoreError::NotOpened {
-            path: path.to_path_buf(),
-            why,
-        };
-        let conn = Connection::open(path).map_err(broken)?;
-        conn.execute(
+        Self::run(
+            path,
             &format!(
                 "CREATE TRIGGER refuse_{table}_updates_of BEFORE UPDATE ON {table} \
                  WHEN old.name LIKE '{name_like}' \
                  BEGIN SELECT RAISE(ABORT, '{why}'); END"
             ),
-            [],
         )
-        .map_err(broken)?;
-        Ok(())
     }
 
     pub fn refuse_deletes_of(
@@ -147,20 +123,13 @@ impl TestDb {
         name_like: &str,
         why: &str,
     ) -> Result<(), StoreError> {
-        let broken = |why| StoreError::NotOpened {
-            path: path.to_path_buf(),
-            why,
-        };
-        let conn = Connection::open(path).map_err(broken)?;
-        conn.execute(
+        Self::run(
+            path,
             &format!(
                 "CREATE TRIGGER refuse_{table}_deletes BEFORE DELETE ON {table} \
                  WHEN old.name LIKE '{name_like}' \
                  BEGIN SELECT RAISE(ABORT, '{why}'); END"
             ),
-            [],
         )
-        .map_err(broken)?;
-        Ok(())
     }
 }

@@ -25,8 +25,10 @@ use prw_types::failure::{refused, usage, Failure};
 use prw_types::{CommitSha, SessionId};
 
 use crate::act::Act;
+use crate::claim::Claim;
 use crate::closes::{Close, Workers};
 use crate::holds::{Hold, Reason};
+use crate::hung::Hung;
 use crate::mine::PrivateReview;
 use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
@@ -690,6 +692,8 @@ impl<'a> Start<'a> {
         let session_id = lane.read(|ctx| {
             Record::next_id(ctx.conn, &base_id, &key, Kind::Review, resuming).map_err(refused)
         })??;
+        let next = session_id.clone();
+        lane.write(move |ctx| Self::release_ended_claim(ctx, &key, &next))??;
         let close = self.close();
         let info = self.parts.session_words(host, &close).start_pass_in(
             lane,
@@ -703,6 +707,24 @@ impl<'a> Start<'a> {
             session_id,
             info,
         })
+    }
+
+    fn release_ended_claim(ctx: &mut Ctx, key: &str, next: &str) -> Result<(), Failure> {
+        let Some(claim) =
+            Claim::held(ctx.conn, key, ctx.now)?.filter(|claim| claim.session != next)
+        else {
+            return Ok(());
+        };
+        let ended = Hung::read_session(ctx, &claim.session)?
+            .is_some_and(|session| session.state == "ended");
+        if ended {
+            Claim::release(ctx.conn, key, &claim.session)?;
+            log::action(&format!(
+                "{key}: {} has ended, its claim makes room for {next}",
+                claim.session
+            ));
+        }
+        Ok(())
     }
 
     fn locks_its_pr(picture: &Picture, short: Option<&crate::short::Kind>) -> bool {

@@ -19,16 +19,30 @@ fn config(extra: &str) -> String {
     format!("{QUIET}{extra}}}")
 }
 
+fn thread(by: &str) -> Value {
+    json!({"id": format!("t-{by}"), "isResolved": false,
+        "comments": {"nodes": [{"author": {"login": by, "name": format!("Name of {by}")}}]}})
+}
+
+fn answered_thread(by: &str, answer_by: &str) -> Value {
+    let mut answered = thread(by);
+    answered["last"] = json!({"nodes": [{"databaseId": 2, "author": {"login": answer_by},
+        "body": "Done.", "url": "https://github.com/acme/orders/pull/167#discussion_r2",
+        "createdAt": "2026-11-02T09:59:00Z"}]});
+    answered
+}
+
 fn world(threads: &[&str], slow_ms: u64) -> String {
-    let thread = |by: &str| {
-        json!({"id": format!("t-{by}"), "isResolved": false,
-            "comments": {"nodes": [{"author": {"login": by, "name": format!("Name of {by}")}}]}})
-    };
+    let threads: Vec<Value> = threads.iter().map(|by| thread(by)).collect();
+    world_with(&threads, slow_ms)
+}
+
+fn world_with(threads: &[Value], slow_ms: u64) -> String {
     let pr = node(
         167,
         "me",
         "ORD-5 Add the thing",
-        &json!({"reviewThreads": {"nodes": threads.iter().map(|by| thread(by)).collect::<Vec<_>>()}}),
+        &json!({"reviewThreads": {"nodes": threads}}),
     );
     let mut list = open_list("acme/orders", &[167]);
     list["sleep_ms"] = json!(slow_ms);
@@ -245,8 +259,12 @@ fn manual_and_check_now() {
     let second = act(&server, "run");
     assert_eq!(second["message"], "orders #167: comment from dana");
     assert_eq!(checks(&s), 2);
+    s.world(&world_with(&[answered_thread("dana", "omar")], 0));
+    let third = act(&server, "run");
+    assert_eq!(third["message"], "orders #167: comment from omar");
+    assert_eq!(checks(&s), 3);
 
-    s.world(&world(&["dana"], 1200));
+    s.world(&world_with(&[answered_thread("dana", "omar")], 1200));
     let (one, two) = std::thread::scope(|scope| {
         let first = scope.spawn(|| act(&server, "run"));
         quiet_for(0.4);
@@ -257,9 +275,9 @@ fn manual_and_check_now() {
         (one["ok"].as_bool(), two["ok"].as_bool()),
         (Some(true), Some(true))
     );
-    assert_eq!(checks(&s), 4);
+    assert_eq!(checks(&s), 5);
     quiet_for(1.0);
-    assert_eq!(checks(&s), 4, "Manual goes on checking nothing");
+    assert_eq!(checks(&s), 5, "Manual goes on checking nothing");
     server.stop();
 }
 

@@ -1,5 +1,5 @@
 use prw_pr::check::Report;
-use prw_pr::picture::Picture;
+use prw_pr::picture::{Picture, Said, Thread};
 use prw_types::prkey::PrKey;
 
 pub struct Event {
@@ -16,13 +16,7 @@ struct Kind {
 const KINDS: [Kind; 5] = [
     Kind {
         id: "comment",
-        sees: |old, new| {
-            new.threads
-                .iter()
-                .filter(|thread| !old.threads.iter().any(|seen| seen.id == thread.id))
-                .map(|thread| format!("comment from {}", thread.by))
-                .collect()
-        },
+        sees: comments,
     },
     Kind {
         id: "approval",
@@ -66,6 +60,48 @@ const KINDS: [Kind; 5] = [
     },
 ];
 
+fn comments(old: &Picture, new: &Picture) -> Vec<String> {
+    let threads = new_threads(old, new);
+    let told_by_thread = |reply: &Said| {
+        threads
+            .iter()
+            .flat_map(|thread| &thread.comments)
+            .any(|say| say.url == reply.url)
+    };
+    let replies = new_replies(old, new)
+        .into_iter()
+        .filter(|reply| !told_by_thread(reply))
+        .map(|reply| &reply.by);
+    threads
+        .iter()
+        .map(|thread| &thread.by)
+        .chain(replies)
+        .map(|by| format!("comment from {by}"))
+        .collect()
+}
+
+fn new_threads<'a>(old: &Picture, new: &'a Picture) -> Vec<&'a Thread> {
+    let seen = |thread: &Thread| {
+        old.threads
+            .iter()
+            .chain(&old.resolved_threads)
+            .any(|seen| seen.id == thread.id)
+            || old.said.iter().any(|said| said.url == thread.url)
+    };
+    new.threads.iter().filter(|thread| !seen(thread)).collect()
+}
+
+fn new_replies<'a>(old: &Picture, new: &'a Picture) -> Vec<&'a Said> {
+    let newest_read = replies(old).map(|reply| &reply.at).max();
+    replies(new)
+        .filter(|reply| Some(&reply.at) > newest_read)
+        .collect()
+}
+
+fn replies(picture: &Picture) -> impl Iterator<Item = &Said> {
+    picture.said.iter().filter(|said| said.is_reply())
+}
+
 fn named(key: &str) -> String {
     PrKey::shown_of(key)
 }
@@ -94,3 +130,7 @@ pub fn of(report: &Report) -> Vec<Event> {
     }
     found
 }
+
+#[cfg(test)]
+#[path = "tests/events.rs"]
+mod tests;

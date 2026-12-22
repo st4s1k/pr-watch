@@ -92,6 +92,12 @@ pub struct Said {
 }
 
 impl Said {
+    pub const REPLY: &'static str = "reply";
+
+    pub fn is_reply(&self) -> bool {
+        self.kind == Self::REPLY
+    }
+
     pub fn number_in(url: &str) -> Option<u64> {
         url.rsplit(|c: char| !c.is_ascii_digit())
             .next()?

@@ -9,6 +9,9 @@ mod net;
 mod pause;
 mod probes;
 mod reads;
+#[cfg(test)]
+#[path = "tests/reports.rs"]
+mod reports;
 mod reviewing;
 mod round;
 mod schedule;

@@ -90,8 +90,9 @@ The version (`v1.50.0`) is in the status bar, at the bottom right: a click shows
 
 ## Notifications
 
-- A PR opened, pushed or answered, or one of your comments that someone else resolves, is a macOS notification. A
-  click opens the PR. The bell in the top bar turns them off and on.
+- A new comment or answer, an approval, a merge, a close and a required check that turns red are each a macOS
+  notification. They come for your own PRs and for those you review or are asked to review. A click opens the PR.
+  The bell in the top bar turns them off and on.
 - When something of pr-watch's own breaks, it tells you too, and again when it works. See
   [Errors](../errors/README.md).
 - In the desktop app they come in its name. Turned off for PR Watch in System Settings, they are off.

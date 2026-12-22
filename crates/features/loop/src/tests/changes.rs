@@ -1,4 +1,5 @@
 use super::*;
+use crate::reports::one_pr;
 use prw_pr::picture::{Checks, FailedCheck};
 
 fn red(names: &[&str]) -> Checks {
@@ -125,42 +126,6 @@ fn a_pr_is_a_first_look_opened_not_read_or_no_change_and_the_news_follows() {
         ..report
     };
     assert_eq!(Changes::of(&fresh, &[])[0]["said"][0]["text"], "first look");
-}
-
-fn one_pr(before: Picture, found: Picture) -> Report {
-    Report {
-        repos: 1,
-        calls: 0,
-        names: 0,
-        read: Vec::new(),
-        unread: Vec::new(),
-        seen: ["orders".to_string()].into(),
-        failed: Vec::new(),
-        slow: Vec::new(),
-        stuck: Vec::new(),
-        worked: Vec::new(),
-        prs: Vec::new(),
-        found: vec![Picture {
-            key: "orders#1".into(),
-            ..found
-        }],
-        before: [(
-            "orders#1".to_string(),
-            Picture {
-                key: "orders#1".into(),
-                ..before
-            },
-        )]
-        .into(),
-        jira: prw_tickets::Step {
-            state: "done",
-            summary: String::new(),
-            lines: Vec::new(),
-            seconds: 0.0,
-        },
-        main: Vec::new(),
-        gone_servers: Vec::new(),
-    }
 }
 
 fn told(report: &Report, news: &[Event]) -> Vec<String> {

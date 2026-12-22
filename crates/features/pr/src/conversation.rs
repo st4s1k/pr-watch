@@ -243,7 +243,7 @@ impl<'a> Conversation<'a> {
                 let author = one.author.as_ref();
                 if !login(author).is_empty() && teammate(author, &one.body, me) {
                     let own_first = first.is_some() && one.database_id == first;
-                    let kind = if own_first { "comment" } else { "reply" };
+                    let kind = if own_first { "comment" } else { Said::REPLY };
                     note(author, &one.url, kind, &one.created_at);
                 }
             }

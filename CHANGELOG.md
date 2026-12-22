@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A teammate's answer in a review thread is told like any new comment
+
+- **Fixed** When a teammate answers in a review thread, you now get the same notification as for a new comment. It works on your own PRs and in the threads you opened on a teammate's PR. Before, only a new thread was told. A thread that someone opens again no longer counts as a new comment.
+
 ### The question of a ticket that ended before an update does not come back
 
 - **Fixed** A ticket that ended under an older version could keep its question open, out of sight. A week later the question stood under **Waiting for you**, once for each such ticket. Now the next check closes it.

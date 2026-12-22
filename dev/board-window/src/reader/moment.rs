@@ -119,10 +119,6 @@ impl Moment {
         Self::now_from(tools, None, &MomentEnv::from_process())
     }
 
-    pub fn now_kept(tools: &Path, kept: &mut Kept) -> Moment {
-        Self::now_from(tools, Some(kept), &MomentEnv::from_process())
-    }
-
     pub fn now_from(tools: &Path, kept: Option<&mut Kept>, env: &MomentEnv) -> Moment {
         let state = DevHome::of(tools).join("state");
         let table = match &env.ps {

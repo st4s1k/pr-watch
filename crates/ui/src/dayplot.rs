@@ -1,4 +1,6 @@
-use egui::{Color32, Response};
+use crate::theme::{self, semibold, BODY, SMALL};
+use crate::usage::{swatch, Swatch};
+use egui::{Color32, Response, RichText, Ui};
 use egui_plot::PlotPoint;
 use num_traits::ToPrimitive;
 
@@ -19,6 +21,50 @@ pub struct DayTotals {
     pub max_total: f64,
     pub max_prwatch: f64,
     pub max_sessions: f64,
+}
+
+impl DayTotals {
+    pub(crate) fn table(self, ui: &mut Ui, plot: &DayPlot<'_>) {
+        let t = theme::tokens(ui.ctx());
+        egui::Grid::new(("day table", plot.id, plot.title))
+            .num_columns(3)
+            .spacing([18.0, 4.0])
+            .show(ui, |ui| {
+                for head in ["Caller", "That day", "Hour max"] {
+                    ui.label(RichText::new(head).font(semibold(SMALL)).color(t.faint));
+                }
+                ui.end_row();
+                for (name, colour, day_val, max_val) in [
+                    ("PR Watch", t.prwatch, self.prwatch, self.max_prwatch),
+                    (
+                        "Your sessions",
+                        t.sessions,
+                        self.sessions,
+                        self.max_sessions,
+                    ),
+                ] {
+                    ui.horizontal(|ui| {
+                        swatch(ui, &Swatch::band(name, colour));
+                        ui.label(RichText::new(name).color(t.muted));
+                    });
+                    ui.label(
+                        RichText::new(format!("{day_val:.1} %"))
+                            .font(semibold(BODY))
+                            .color(t.text),
+                    );
+                    ui.label(RichText::new(format!("{max_val:.1} %")).color(t.muted));
+                    ui.end_row();
+                }
+                ui.label(RichText::new("All").color(t.muted));
+                ui.label(
+                    RichText::new(format!("{:.1} %", self.total))
+                        .font(semibold(BODY))
+                        .color(t.text),
+                );
+                ui.label(RichText::new(format!("{:.1} %", self.max_total)).color(t.muted));
+                ui.end_row();
+            });
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -62,6 +108,7 @@ pub struct DayPlot<'a> {
     pub pause: &'a [[f64; 2]],
     pub go_on: &'a [[f64; 2]],
     pub steps: &'a [[f64; 2]],
+    pub steps_name: &'a str,
     pub zig: &'a [[f64; 2]],
     pub extra: &'a [[f64; 2]],
     pub extra_label: Option<&'a str>,

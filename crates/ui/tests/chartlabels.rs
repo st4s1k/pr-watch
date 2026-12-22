@@ -1,0 +1,392 @@
+use egui::epaint::{ClippedShape, Shape};
+use egui::{vec2, Color32, Context, Pos2, Rect, Ui};
+use egui_kittest::kittest::Queryable;
+use egui_kittest::Harness;
+use prw_ui::collision::{assert_no_collisions, watch};
+use prw_ui::daychart::{DayChart, DayHour, DayPlot};
+use prw_ui::fivehourchart::{FiveHourChart, FiveHourPlot};
+use prw_ui::theme::{install, SPRING_NIGHT};
+use prw_ui::weekchart::{RunOut, SpendBand, WeekChart, WeekPlot, WindowLimit};
+use std::cell::Cell;
+use std::rc::Rc;
+
+const NARROW: f32 = 420.0;
+const HIGH: f32 = 420.0;
+const DASH: f32 = 20.0;
+
+fn set_up(ctx: &Context) {
+    install(ctx, &SPRING_NIGHT);
+    prw_ui::kit_harness::semibold_as_regular(ctx);
+    egui_extras::install_image_loaders(ctx);
+    watch(ctx);
+}
+
+fn drawn(width: f32, draw: impl FnMut(&mut Ui) + 'static) -> Harness<'static> {
+    let mut h = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(width, HIGH))
+        .build_ui(draw);
+    h.run_steps(2);
+    h
+}
+
+fn words(h: &Harness<'_>) -> Vec<(String, Rect, Color32)> {
+    h.output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            Shape::Text(text) => Some((
+                text.galley.text().to_string(),
+                text.visual_bounding_rect(),
+                text.override_text_color.unwrap_or(text.fallback_color),
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
+fn shown(h: &Harness<'_>, wanted: &str) -> (Rect, Color32) {
+    let all = words(h);
+    let found = all.iter().find(|(text, ..)| text == wanted);
+    let (_, rect, ink) = found.unwrap_or_else(|| panic!("no {wanted:?} in {all:?}"));
+    (*rect, *ink)
+}
+
+fn crosses(rect: Rect, a: Pos2, b: Pos2) -> bool {
+    (0..=200u8)
+        .map(|k| a.lerp(b, f32::from(k) / 200.0))
+        .any(|at| rect.contains(at))
+}
+
+fn lines_through(shapes: &[ClippedShape], rect: Rect) -> usize {
+    shapes
+        .iter()
+        .filter(|clipped| match &clipped.shape {
+            Shape::LineSegment { points, .. } => {
+                points[0].distance(points[1]) < DASH && crosses(rect, points[0], points[1])
+            }
+            Shape::Path(path) if !path.closed => path
+                .points
+                .windows(2)
+                .any(|pair| crosses(rect, pair[0], pair[1])),
+            _ => false,
+        })
+        .count()
+}
+
+fn day(hours: &[DayHour]) -> DayPlot<'_> {
+    DayPlot {
+        id: "day-labels",
+        title: "Wed 4",
+        prev: Some("Tue"),
+        next: Some("Thu"),
+        start_hour: 0,
+        start_min: 0,
+        end_day: "Thu",
+        end_hour: 0,
+        end_min: 0,
+        from: 28.5,
+        to: 42.8,
+        base: 0.0,
+        floor: 10.0,
+        high: 30.0,
+        week_colour: SPRING_NIGHT.green,
+        used: &[[28.5, 10.0], [36.0, 20.0]],
+        builds: &[],
+        prwatch: &[],
+        calendar: &[],
+        allowed: &[],
+        pause: &[],
+        go_on: &[],
+        steps: &[],
+        steps_name: "Workdays",
+        zig: &[],
+        extra: &[],
+        extra_label: None,
+        cross: None,
+        room: None,
+        hours,
+        totals: None,
+        active_5h: None,
+        five_h_ladder: &[],
+        five_h_label: None,
+        lit_line: None,
+        show_gate_legend: true,
+        note: "",
+    }
+}
+
+fn five_hours(now_h: f64, used: f64) -> Harness<'static> {
+    drawn(NARROW, move |ui| {
+        let ticks = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00"].map(String::from);
+        let _ = FiveHourChart::show(
+            ui,
+            &FiveHourPlot {
+                id: "five-labels",
+                start_ms: 0,
+                now_h,
+                used,
+                pace_now: now_h * 20.0,
+                reset_hm: "14:00",
+                ticks: &ticks,
+                used_pts: &[[0.0, 0.0], [now_h, used]],
+                builds_pts: &[],
+                prwatch_pts: &[],
+                has_split: false,
+                summary: "",
+            },
+        );
+    })
+}
+
+fn week(id: &'static str) -> WeekPlot {
+    WeekPlot {
+        id,
+        top: 104.0,
+        week_colour: SPRING_NIGHT.amber,
+        day_marks: vec![(14.3, "Tue"), (28.6, "Wed")],
+        lit_day: None,
+        staircase: vec![],
+        daily_ladder: vec![],
+        week_line: vec![],
+        quiet_from: None,
+        pause_line: vec![],
+        go_on_line: vec![],
+        spend: None,
+        ring: None,
+        extra: vec![],
+        extra_label: None,
+        allowed: None,
+        prwatch: vec![],
+        builds: vec![],
+        used: vec![[0.0, 0.0], [10.0, 40.0]],
+        ahead: vec![],
+        run_out: None,
+        five_h_limit: None,
+        lit_line: None,
+        tags: vec![],
+    }
+}
+
+#[test]
+fn a_day_with_the_week_used_up_says_100_once() {
+    let h = drawn(NARROW, |ui| {
+        let _ = DayChart::show(
+            ui,
+            &DayPlot {
+                floor: 100.0,
+                high: 101.0,
+                used: &[[28.5, 100.0], [36.0, 100.0]],
+                ..day(&[])
+            },
+        );
+    });
+    let hundreds = words(&h).iter().filter(|w| w.0 == "100 %").count();
+    assert_eq!(hundreds, 1);
+}
+
+#[test]
+fn a_day_high_in_the_week_fills_the_chart_as_a_low_one_does() {
+    let room_above = |floor: f64| {
+        let out = Rc::new(Cell::new(0.0_f64));
+        let seen = Rc::clone(&out);
+        drawn(NARROW, move |ui| {
+            let high = floor + 10.0;
+            let shown = DayChart::show(
+                ui,
+                &DayPlot {
+                    floor,
+                    high,
+                    used: &[],
+                    ..day(&[])
+                },
+            );
+            seen.set(shown.y_max - high);
+        });
+        out.get()
+    };
+    assert!((room_above(90.0) - room_above(0.0)).abs() < 1e-6);
+}
+
+#[test]
+fn the_hours_of_a_narrow_day_are_as_strong_as_of_a_wide_one() {
+    for width in [320.0, NARROW, 1200.0] {
+        let h = drawn(width, |ui| {
+            let _ = DayChart::show(ui, &day(&[]));
+        });
+        for hour in ["00", "03", "12", "21"] {
+            assert_eq!(
+                shown(&h, hour).1,
+                SPRING_NIGHT.faint,
+                "{hour} at {width} px"
+            );
+        }
+        assert_no_collisions(
+            &h.ctx,
+            &h.output().shapes,
+            Rect::from_min_size(Pos2::ZERO, vec2(width, HIGH)),
+        );
+    }
+}
+
+#[test]
+fn the_hours_of_a_narrow_5h_window_are_as_strong_as_the_percents() {
+    let h = five_hours(2.0, 20.0);
+    for hour in ["09:00", "12:00", "13:00"] {
+        assert_eq!(shown(&h, hour).1, SPRING_NIGHT.faint, "{hour}");
+    }
+}
+
+#[test]
+fn no_line_runs_through_the_share_at_the_5h_line_s_end() {
+    for (now_h, used) in [
+        (0.4, 2.0),
+        (0.4, 30.0),
+        (1.0, 14.0),
+        (1.5, 45.0),
+        (2.5, 44.0),
+        (2.5, 52.0),
+        (3.0, 100.0),
+        (3.5, 93.0),
+        (4.8, 60.0),
+        (4.8, 97.0),
+    ] {
+        let h = five_hours(now_h, used);
+        let (label, _) = shown(&h, &format!("{used:.0} %"));
+        assert_eq!(
+            lines_through(&h.output().shapes, label.shrink(1.0)),
+            0,
+            "{used} % after {now_h} h"
+        );
+        let hour = shown(&h, "09:00").0;
+        assert!(label.right() < NARROW && label.bottom() < hour.top());
+    }
+}
+
+#[test]
+fn each_hour_stands_between_the_day_and_its_bars() {
+    let hours: Vec<DayHour> = (0..24)
+        .map(|hour| DayHour {
+            hour,
+            total: 2.0,
+            builds: 0.0,
+            prwatch: 1.0,
+            sessions: 1.0,
+        })
+        .collect();
+    let edges = Rc::new(Cell::new((0.0_f32, 0.0_f32)));
+    let seen = Rc::clone(&edges);
+    let h = drawn(NARROW, move |ui| {
+        let out = DayChart::show(ui, &day(&hours));
+        seen.set((out.y_floor_px, out.y_strip_px.expect("the hours show")));
+    });
+    let (label, _) = shown(&h, "Each hour");
+    let (floor, strip) = edges.get();
+    assert!(
+        label.top() >= floor && label.bottom() <= strip,
+        "{label:?} between {floor} and {strip}"
+    );
+}
+
+#[test]
+fn a_day_s_legend_names_only_the_lines_it_draws() {
+    let bare = drawn(NARROW, |ui| {
+        let _ = DayChart::show(ui, &day(&[]));
+    });
+    for name in ["Calendar", "The week allows", "Workdays"] {
+        assert!(bare.query_by_label(name).is_none(), "{name}");
+    }
+    let full = drawn(NARROW, |ui| {
+        let _ = DayChart::show(
+            ui,
+            &DayPlot {
+                calendar: &[[28.5, 11.0], [42.8, 25.0]],
+                allowed: &[[28.5, 10.0], [42.8, 24.0]],
+                steps: &[[28.5, 22.0], [42.8, 22.0]],
+                ..day(&[])
+            },
+        );
+    });
+    for name in ["Calendar", "The week allows", "Workdays"] {
+        assert!(full.query_by_label(name).is_some(), "{name}");
+    }
+}
+
+#[test]
+fn back_to_the_week_looks_like_a_link() {
+    let h = drawn(1200.0, |ui| {
+        ui.visuals_mut().override_text_color = Some(SPRING_NIGHT.text);
+        let _ = DayChart::show(ui, &day(&[]));
+    });
+    assert_eq!(shown(&h, "Back to the week").1, SPRING_NIGHT.blue);
+}
+
+#[test]
+fn runs_out_is_read_whole_however_early_the_week_runs_out() {
+    for x in [3.0, 20.0, 60.0, 97.0] {
+        let plot_rect = Rc::new(Cell::new(Rect::NOTHING));
+        let seen = Rc::clone(&plot_rect);
+        let h = drawn(NARROW, move |ui| {
+            let mut plot = week("week-out");
+            plot.run_out = Some(RunOut {
+                x,
+                label: "Thu 15:30".into(),
+            });
+            seen.set(WeekChart::show(ui, &plot).response.rect);
+        });
+        let (label, _) = shown(&h, "Runs out Thu 15:30");
+        let frame = plot_rect.get();
+        assert!(
+            label.left() >= frame.left() && label.right() <= frame.right(),
+            "at {x}: {label:?} in {frame:?}"
+        );
+    }
+}
+
+#[test]
+fn the_line_that_ends_a_spend_does_not_run_through_its_share() {
+    for end in [31.0, 97.0] {
+        let h = drawn(NARROW, move |ui| {
+            let mut plot = week("week-spend-end");
+            plot.used.clear();
+            plot.spend = Some(SpendBand {
+                base: vec![[end - 1.0, 40.0], [end, 40.5]],
+                top: vec![[end - 1.0, 50.0], [end, 50.5]],
+                label: "+10 %".into(),
+                end: Some(RunOut {
+                    x: end,
+                    label: String::new(),
+                }),
+            });
+            let _ = WeekChart::show(ui, &plot);
+        });
+        let (share, _) = shown(&h, "+10 %");
+        assert_eq!(
+            lines_through(&h.output().shapes, share),
+            0,
+            "{end}: {share:?}"
+        );
+    }
+}
+
+#[test]
+fn the_spend_label_and_the_5h_limit_stand_apart() {
+    let h = drawn(NARROW, |ui| {
+        let mut plot = week("week-spend-limit");
+        plot.spend = Some(SpendBand {
+            base: vec![[30.0, 40.0], [60.0, 60.0]],
+            top: vec![[30.0, 50.0], [60.0, 70.0]],
+            label: "+10 %".into(),
+            end: None,
+        });
+        plot.five_h_limit = Some(WindowLimit {
+            x0: 28.0,
+            x1: 31.0,
+            y: 52.0,
+            label: "5h limit · 52 %".into(),
+        });
+        let _ = WeekChart::show(ui, &plot);
+    });
+    let (spend, _) = shown(&h, "+10 %");
+    let (limit, _) = shown(&h, "5h limit · 52 %");
+    assert!(!spend.intersects(limit), "{spend:?} over {limit:?}");
+}

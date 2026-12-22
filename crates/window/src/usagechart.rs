@@ -403,6 +403,7 @@ impl SourceChartView<'_> {
             pause: &day.pause,
             go_on: &day.go_on,
             steps: &day.steps,
+            steps_name: "Workdays",
             zig: &[],
             extra: &[],
             extra_label: None,

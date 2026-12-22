@@ -5,8 +5,9 @@ use crate::dayscale::DayScale;
 use crate::icons::Icon;
 use crate::theme::{self, regular, semibold, Palette, BODY, SMALL};
 use crate::usage::{legend, swatch, Swatch};
-use crate::weekchart::WeekChart;
+use crate::weekchart::{WeekChart, Y_LABEL_FULL};
 use crate::whole::Whole;
+use crate::widgets::link;
 use egui::{self, Align, Color32, Layout, Pos2, Rect, RichText, Stroke, Ui};
 use egui_plot::{
     AxisHints, Bar, BarChart, GridMark, HLine, Line, LineStyle, MarkerShape, Plot, PlotPoint,
@@ -15,8 +16,10 @@ use egui_plot::{
 use num_traits::ToPrimitive;
 
 const CHART_HIGH: f32 = 230.0;
-const Y_LABEL_FULL: f32 = 14.0;
+const X_LABEL_FULL: f32 = 24.0;
+const HEADROOM: f64 = 0.04;
 const STRIP: f64 = 0.2;
+const STRIP_HEAD: f64 = 0.13;
 const LIT: f32 = 2.5;
 
 struct DayGeom {
@@ -26,6 +29,7 @@ struct DayGeom {
     hour_x: f64,
     floor: f64,
     high: f64,
+    top: f64,
     tall: f64,
     strip: f64,
     strip_top: f64,
@@ -82,8 +86,9 @@ impl DayChart {
             );
         let tall = high - floor;
         let strip = tall * STRIP;
-        let strip_top = floor - tall * 0.09;
-        let foot = WeekChart::inset_floor(ui, strip_top - strip, high * 1.04, CHART_HIGH);
+        let top = high + tall * HEADROOM;
+        let strip_top = floor - tall * STRIP_HEAD;
+        let foot = WeekChart::inset_floor(ui, strip_top - strip, top, CHART_HIGH);
         DayGeom {
             from,
             to,
@@ -91,6 +96,7 @@ impl DayChart {
             hour_x,
             floor,
             high,
+            top,
             tall,
             strip,
             strip_top,
@@ -126,7 +132,7 @@ impl DayChart {
             }) + ui.spacing().item_spacing.x;
             if ui.available_size_before_wrap().x >= link_w {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.link(RichText::new("Back to the week")).clicked() {
+                    if link(ui, "Back to the week", false).clicked() {
                         clicks.back = true;
                     }
                 });
@@ -136,7 +142,7 @@ impl DayChart {
         });
         if back_on_own_row {
             ui.horizontal(|ui| {
-                if ui.link(RichText::new("Back to the week")).clicked() {
+                if link(ui, "Back to the week", false).clicked() {
                     clicks.back = true;
                 }
             });
@@ -169,10 +175,13 @@ impl DayChart {
             } else {
                 vec![Swatch::line("Used", plot.week_colour)]
             };
-            marks.extend([
-                Swatch::line("Calendar", t.faint),
-                Swatch::dashed("The week allows", t.muted),
-            ]);
+            let drawn = |path: &[[f64; 2]]| !DayScale::runs(path, g.floor, g.high).is_empty();
+            if drawn(plot.calendar) {
+                marks.push(Swatch::line("Calendar", t.faint));
+            }
+            if drawn(plot.allowed) {
+                marks.push(Swatch::dashed("The week allows", t.muted));
+            }
             if plot.show_gate_legend {
                 if !plot.pause.is_empty() {
                     marks.push(Swatch::dashed("Pause", t.violet));
@@ -184,7 +193,7 @@ impl DayChart {
             if plot.active_5h.is_some() {
                 marks.push(Swatch::band("Active 5h", t.violet));
             }
-            if !DayScale::runs(plot.five_h_ladder, g.floor, g.high).is_empty() {
+            if drawn(plot.five_h_ladder) {
                 marks.push(Swatch::line("5h limit", t.violet));
             }
             if !zig_runs.is_empty() {
@@ -197,7 +206,7 @@ impl DayChart {
                 marks.push(Swatch::line(name, t.violet));
             }
             if !step_runs.is_empty() {
-                marks.push(Swatch::dashed("Builds stop", t.red));
+                marks.push(Swatch::dashed(plot.steps_name, t.red));
             }
             legend(ui, &marks);
         });
@@ -227,6 +236,19 @@ impl DayChart {
         out
     }
 
+    fn hour_axis(ticks: Vec<(f64, usize)>, to: f64) -> AxisHints<'static> {
+        AxisHints::new_x()
+            .label_spacing(0.0..=X_LABEL_FULL)
+            .formatter(move |m, _| {
+                ticks
+                    .iter()
+                    .find(|(value, _)| (m.value - value).abs() < 1e-6)
+                    .filter(|(value, hh)| hh.is_multiple_of(3) && *value < to - 1e-6)
+                    .map(|(_, hh)| format!("{hh:02}"))
+                    .unwrap_or_default()
+            })
+    }
+
     pub fn show(ui: &mut Ui, plot: &DayPlot<'_>) -> DayOutcome {
         let t = theme::tokens(ui.ctx());
         let clicks = Self::nav(ui, t, plot);
@@ -238,7 +260,7 @@ impl DayChart {
         let marks = DayScale::y_marks(plot.base, g.floor, g.high);
         let labels = marks.clone();
         let x_ticks = Self::x_ticks(plot, &g);
-        let x_tick_labels = x_ticks.clone();
+        let hour_axis = Self::hour_axis(x_ticks.clone(), g.to);
         let active_5h_row = plot.active_5h.map(|_| {
             let row_h = ui.text_style_height(&egui::TextStyle::Small) + 6.0;
             ui.allocate_exact_size(
@@ -262,7 +284,7 @@ impl DayChart {
             .show_crosshair(false)
             .grid_color(t.edge)
             .default_x_bounds(from, to)
-            .default_y_bounds(g.foot, g.high * 1.04)
+            .default_y_bounds(g.foot, g.top)
             .reset()
             .x_grid_spacer(move |_| {
                 x_ticks
@@ -287,14 +309,7 @@ impl DayChart {
                     })
                     .collect()
             })
-            .x_axis_formatter(move |m, _| {
-                x_tick_labels
-                    .iter()
-                    .find(|(value, _)| (m.value - value).abs() < 1e-6)
-                    .filter(|(value, hh)| hh.is_multiple_of(3) && *value < to - 1e-6)
-                    .map(|(_, hh)| format!("{hh:02}"))
-                    .unwrap_or_default()
-            })
+            .custom_x_axes(vec![hour_axis])
             .custom_y_axes(vec![AxisHints::new_y()
                 .min_thickness(36.0)
                 .label_spacing(0.0..=Y_LABEL_FULL)
@@ -325,7 +340,7 @@ impl DayChart {
         }
         if let Some(totals) = plot.totals {
             ui.add_space(theme::SMALL_GAP);
-            Self::table(ui, plot, totals);
+            totals.table(ui, plot);
         }
         if !plot.note.is_empty() {
             ui.label(RichText::new(plot.note).color(t.faint));
@@ -355,7 +370,7 @@ impl DayChart {
             Area::between(
                 p,
                 &[[clip.x0, g.foot], [clip.x1, g.foot]],
-                &[[clip.x0, g.high * 1.04], [clip.x1, g.high * 1.04]],
+                &[[clip.x0, g.top], [clip.x1, g.top]],
                 t.violet,
                 0.12,
             );
@@ -515,7 +530,7 @@ impl DayChart {
                 f.layout_no_wrap("Each hour".into(), regular(SMALL), t.faint)
                     .size()
             });
-            let rect = Rect::from_min_size(Pos2::new(plot_left + 4.0, y + 2.0), text_size);
+            let rect = Rect::from_min_size(Pos2::new(plot_left + 4.0, y - text_size.y), text_size);
             ui.new_child(egui::UiBuilder::new().max_rect(rect)).add(
                 egui::Label::new(
                     RichText::new("Each hour")
@@ -751,48 +766,6 @@ impl DayChart {
                         .font(semibold(SMALL))
                         .color(t.text),
                 );
-                ui.end_row();
-            });
-    }
-
-    fn table(ui: &mut Ui, plot: &DayPlot<'_>, totals: DayTotals) {
-        let t = theme::tokens(ui.ctx());
-        egui::Grid::new(("day table", plot.id, plot.title))
-            .num_columns(3)
-            .spacing([18.0, 4.0])
-            .show(ui, |ui| {
-                for head in ["Caller", "That day", "Hour max"] {
-                    ui.label(RichText::new(head).font(semibold(SMALL)).color(t.faint));
-                }
-                ui.end_row();
-                for (name, colour, day_val, max_val) in [
-                    ("PR Watch", t.prwatch, totals.prwatch, totals.max_prwatch),
-                    (
-                        "Your sessions",
-                        t.sessions,
-                        totals.sessions,
-                        totals.max_sessions,
-                    ),
-                ] {
-                    ui.horizontal(|ui| {
-                        swatch(ui, &Swatch::band(name, colour));
-                        ui.label(RichText::new(name).color(t.muted));
-                    });
-                    ui.label(
-                        RichText::new(format!("{day_val:.1} %"))
-                            .font(semibold(BODY))
-                            .color(t.text),
-                    );
-                    ui.label(RichText::new(format!("{max_val:.1} %")).color(t.muted));
-                    ui.end_row();
-                }
-                ui.label(RichText::new("All").color(t.muted));
-                ui.label(
-                    RichText::new(format!("{:.1} %", totals.total))
-                        .font(semibold(BODY))
-                        .color(t.text),
-                );
-                ui.label(RichText::new(format!("{:.1} %", totals.max_total)).color(t.muted));
                 ui.end_row();
             });
     }

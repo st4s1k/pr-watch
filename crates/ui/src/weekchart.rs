@@ -1,4 +1,5 @@
 use crate::area::Area;
+use crate::parts::text_width;
 use crate::theme::{self, semibold, CONTROL_CORNER, DAY_HOVER, QUIET_BAND, SMALL};
 pub use crate::windowlimit::WindowLimit;
 use egui::{
@@ -13,9 +14,12 @@ use std::rc::Rc;
 
 const CHART_HIGH: f32 = 200.0;
 pub const AXIS: f32 = 46.0;
+pub const Y_LABEL_FULL: f32 = 14.0;
 const LIT: f32 = 2.5;
 const TAG_HIGH: f32 = 18.0;
 const LABEL_CLEARANCE: f32 = 1.0;
+const LABEL_INSET: f32 = 4.0;
+const RUN_OUT_GAP: f64 = 0.6;
 
 #[derive(Clone, Copy)]
 struct StackItem {
@@ -187,14 +191,15 @@ impl WeekChart {
         });
         let tag_rects = Self::axis_stack(ui, &shown.transform, card_left, &plot.tags, pinned);
         Self::y_axis_labels(ui, &shown.transform, t.faint, &tag_rects);
-        Self::spend_label(ui, &shown.transform, plot, t, &tag_rects);
+        let spend = Self::spend_label(ui, &shown.transform, plot, t, &tag_rects);
         if let Some(lim) = &plot.five_h_limit {
+            let taken: Vec<Rect> = tag_rects.iter().copied().chain(spend).collect();
             lim.draw(
                 ui,
                 &shown.transform,
                 [&plot.pause_line, &plot.go_on_line, &plot.used],
                 t,
-                &tag_rects,
+                &taken,
             );
         }
         let hover = shown.inner.filter(|at| (0.0..=100.0).contains(&at.x));
@@ -464,15 +469,21 @@ impl WeekChart {
                 .width(1.0)
                 .style(LineStyle::Dashed { length: 4.0 }),
         );
+        let words = format!("Runs out {}", ro.label);
+        let room = (ro.x - RUN_OUT_GAP) * p.transform().dpos_dvalue_x();
+        let wide = f64::from(text_width(p.ctx(), &words, semibold(SMALL)));
+        let (x, anchor) = if room > wide {
+            (ro.x - RUN_OUT_GAP, egui::Align2::RIGHT_BOTTOM)
+        } else {
+            (ro.x + RUN_OUT_GAP, egui::Align2::LEFT_BOTTOM)
+        };
         p.text(
             Text::new(
                 "",
-                PlotPoint::new(ro.x - 0.6, 2.0),
-                RichText::new(format!("Runs out {}", ro.label))
-                    .font(semibold(SMALL))
-                    .color(t.red),
+                PlotPoint::new(x, 2.0),
+                RichText::new(words).font(semibold(SMALL)).color(t.red),
             )
-            .anchor(egui::Align2::RIGHT_BOTTOM),
+            .anchor(anchor),
         );
     }
 
@@ -717,33 +728,42 @@ impl WeekChart {
         plot: &WeekPlot,
         t: &theme::Palette,
         blocked: &[Rect],
-    ) {
-        let Some(spend) = &plot.spend else {
-            return;
-        };
+    ) -> Option<Rect> {
+        let spend = plot.spend.as_ref()?;
         if spend.label.is_empty() {
-            return;
+            return None;
         }
-        let Some(&[x, y]) = spend.top.get(spend.top.len() / 4).or(spend.top.first()) else {
-            return;
-        };
+        let &[x, y] = spend.top.get(spend.top.len() / 4).or(spend.top.first())?;
         let frame = *shown.frame();
         let galley = ui
             .painter()
             .layout_no_wrap(spend.label.clone(), semibold(SMALL), t.amber);
         let size = galley.size();
         if size.x + 8.0 > frame.width() || size.y + 4.0 > frame.height() {
-            return;
+            return None;
         }
         let pos = shown.position_from_point(&PlotPoint::new(x, (y + 3.0).min(plot.top - 2.0)));
-        let left = (pos.x - size.x / 2.0).clamp(frame.left() + 4.0, frame.right() - size.x - 4.0);
+        let most = frame.right() - size.x - LABEL_INSET;
+        let mut left = (pos.x - size.x / 2.0).clamp(frame.left() + LABEL_INSET, most);
+        if let Some(end) = &spend.end {
+            let line = shown.position_from_point(&PlotPoint::new(end.x, y)).x;
+            let after = line + LABEL_INSET;
+            if left < after && line < left + size.x + LABEL_INSET {
+                left = if after <= most {
+                    after
+                } else {
+                    line - size.x - LABEL_INSET
+                };
+            }
+        }
         let top = (pos.y - size.y).clamp(frame.top() + 2.0, frame.bottom() - size.y - 2.0);
         let rect = Rect::from_min_size(pos2(left, top), size);
         if blocked.iter().any(|r| r.intersects(rect)) {
-            return;
+            return None;
         }
         ui.painter()
             .with_clip_rect(frame)
             .galley(rect.min, galley, t.amber);
+        Some(rect)
     }
 }

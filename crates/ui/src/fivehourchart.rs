@@ -1,17 +1,20 @@
 use crate::area::Area;
 use crate::theme::{self, regular, semibold, Palette, Tone, SMALL};
 use crate::usage::{legend, Swatch};
-use crate::weekchart::WeekChart;
+use crate::weekchart::{WeekChart, Y_LABEL_FULL};
 use crate::whole::Whole;
-use egui::{self, Align2, Response, RichText, Ui};
+use egui::{self, vec2, Align2, Color32, Rect, Response, RichText, Ui};
 use egui_plot::{
-    AxisHints, GridMark, HLine, Line, LineStyle, MarkerShape, Plot, PlotPoint, PlotPoints, PlotUi,
-    Points, Text, VLine,
+    AxisHints, GridMark, HLine, Line, LineStyle, MarkerShape, Plot, PlotPoint, PlotPoints,
+    PlotTransform, PlotUi, Points, Text, VLine,
 };
 
 const CHART_HIGH: f32 = 230.0;
-const Y_LABEL_FULL: f32 = 14.0;
+const X_LABEL_FULL: f32 = 40.0;
 const EPS: f64 = 1e-9;
+const HUNDRED: [[f64; 2]; 2] = [[0.0, 100.0], [5.0, 100.0]];
+const PACE: [[f64; 2]; 2] = [[0.0, 0.0], [5.0, 100.0]];
+const RESET_AT: PlotPoint = PlotPoint { x: 0.15, y: 92.0 };
 
 pub struct FiveHourPlot<'a> {
     pub id: &'a str,
@@ -116,14 +119,16 @@ impl FiveHourChart {
                     })
                     .collect()
             })
-            .x_axis_formatter(move |m, _| {
-                let h = m.value.round();
-                if (m.value - h).abs() < 1e-6 && (0.0..=5.0).contains(&h) {
-                    ticks[Whole::count(h).min(5)].clone()
-                } else {
-                    String::new()
-                }
-            })
+            .custom_x_axes(vec![AxisHints::new_x()
+                .label_spacing(0.0..=X_LABEL_FULL)
+                .formatter(move |m, _| {
+                    let h = m.value.round();
+                    if (m.value - h).abs() < 1e-6 && (0.0..=5.0).contains(&h) {
+                        ticks[Whole::count(h).min(5)].clone()
+                    } else {
+                        String::new()
+                    }
+                })])
             .custom_y_axes(vec![AxisHints::new_y()
                 .min_thickness(36.0)
                 .label_spacing(0.0..=Y_LABEL_FULL)
@@ -137,6 +142,7 @@ impl FiveHourChart {
                 })])
             .show(ui, |p| Self::draw_series(p, t, plot, tone_colour));
         ui.visuals_mut().override_text_color = prev_text;
+        Self::used_label(ui, &shown.transform, plot, tone_colour);
         if let Some(at) = shown.inner.filter(|at| (0.0..=5.0).contains(&at.x)) {
             shown
                 .response
@@ -153,7 +159,7 @@ impl FiveHourChart {
         p: &mut PlotUi<'_>,
         t: &Palette,
         plot: &FiveHourPlot<'_>,
-        tone_colour: egui::Color32,
+        tone_colour: Color32,
     ) -> Option<PlotPoint> {
         let line = |pts: Vec<[f64; 2]>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
         if plot.has_split {
@@ -182,7 +188,7 @@ impl FiveHourChart {
                 .style(LineStyle::Dashed { length: 4.0 }),
         );
         p.line(
-            line(vec![[0.0, 0.0], [5.0, 100.0]])
+            line(PACE.to_vec())
                 .color(t.muted)
                 .width(1.5)
                 .style(LineStyle::Dashed { length: 6.0 }),
@@ -196,29 +202,13 @@ impl FiveHourChart {
                     .filled(true)
                     .color(tone_colour),
             );
-            let (label_x, anchor) = if last[0] > 4.3 {
-                (last[0] - 0.1, Align2::RIGHT_BOTTOM)
-            } else {
-                (last[0] + 0.1, Align2::LEFT_BOTTOM)
-            };
-            p.text(
-                Text::new(
-                    "",
-                    PlotPoint::new(label_x, (last[1] + 2.0).min(96.0)),
-                    RichText::new(format!("{:.0} %", plot.used.round().max(0.0)))
-                        .font(semibold(SMALL))
-                        .color(tone_colour),
-                )
-                .anchor(anchor)
-                .allow_hover(false),
-            );
         }
         if !plot.reset_hm.is_empty() {
             p.text(
                 Text::new(
                     "",
-                    PlotPoint::new(0.15, 92.0),
-                    RichText::new(format!("Resets {}", plot.reset_hm))
+                    RESET_AT,
+                    RichText::new(Self::reset_words(plot))
                         .font(regular(SMALL))
                         .color(t.faint),
                 )
@@ -231,6 +221,62 @@ impl FiveHourChart {
             p.vline(VLine::new("", at.x).color(t.faint).width(1.0));
         }
         at
+    }
+
+    fn reset_words(plot: &FiveHourPlot<'_>) -> String {
+        format!("Resets {}", plot.reset_hm)
+    }
+
+    fn rises_through(path: &[[f64; 2]], shown: &PlotTransform, rect: Rect) -> bool {
+        let (low, high) = (
+            shown.value_from_position(rect.left_bottom()),
+            shown.value_from_position(rect.right_top()),
+        );
+        path.first()
+            .zip(path.last())
+            .is_some_and(|(first, last)| low.x <= last[0] && high.x >= first[0])
+            && Self::height_at(path, low.x) <= high.y
+            && Self::height_at(path, high.x) >= low.y
+    }
+
+    fn used_label(ui: &Ui, shown: &PlotTransform, plot: &FiveHourPlot<'_>, ink: Color32) {
+        let Some(&[x, y]) = plot.used_pts.last() else {
+            return;
+        };
+        let words = |text: String, font| ui.painter().layout_no_wrap(text, font, ink);
+        let share = words(
+            format!("{:.0} %", plot.used.round().max(0.0)),
+            semibold(SMALL),
+        );
+        let reset = words(Self::reset_words(plot), regular(SMALL)).size();
+        let reset = Align2::LEFT_CENTER.anchor_size(shown.position_from_point(&RESET_AT), reset);
+        let dot = shown.position_from_point(&PlotPoint::new(x, y));
+        let frame = *shown.frame();
+        let clear_of_dot = theme::GAP + vec2(theme::TIGHT_GAP, theme::TIGHT_GAP);
+        let hits = |rect: &Rect| {
+            let lines = [&HUNDRED[..], &PACE[..], plot.used_pts]
+                .into_iter()
+                .filter(|path| Self::rises_through(path, shown, *rect))
+                .count();
+            let covered = reset.intersects(*rect) && !plot.reset_hm.is_empty();
+            (!frame.contains_rect(*rect), covered, lines)
+        };
+        let place = [
+            Align2::RIGHT_BOTTOM,
+            Align2::LEFT_BOTTOM,
+            Align2::LEFT_TOP,
+            Align2::RIGHT_TOP,
+        ]
+        .map(|anchor| {
+            let away = -anchor.to_sign() * clear_of_dot;
+            let rect = anchor.anchor_size(dot + away, share.size());
+            rect.translate(vec2((frame.right() - rect.right()).min(0.0), 0.0))
+        })
+        .into_iter()
+        .min_by_key(hits);
+        if let Some(rect) = place {
+            ui.painter().galley(rect.min, share, ink);
+        }
     }
 
     fn clock_at(start_hm: &str, x: f64) -> Option<String> {

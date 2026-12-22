@@ -138,6 +138,7 @@ impl DayView {
             pause: &pause,
             go_on: &go_on,
             steps: &steps,
+            steps_name: "Builds stop",
             zig: &zig,
             extra: &extra,
             extra_label: Some(extra_name),

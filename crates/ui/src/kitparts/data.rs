@@ -748,6 +748,7 @@ impl Part for DayChartPart {
             pause: &[[28.5, 20.0], [42.8, 22.0]],
             go_on: &[],
             steps: &[],
+            steps_name: "Workdays",
             zig: &[],
             extra: &[],
             extra_label: None,

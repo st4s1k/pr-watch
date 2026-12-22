@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The charts of Usage read whole in a narrow window
+
+- **Fixed** The hours under the Day and 5h charts now show as clearly in a narrow window as in a wide one. Before, they turned pale or went missing.
+- **Fixed** In the Day chart, "Each hour" no longer stands on the bars, and the week's 100 % is written once when the week is used up. A day late in the week now fills the chart as an early one does.
+- **Fixed** No line runs through the share at the end of the 5h line any more, nor through the share of "Spend now" in the Week chart, and "Runs out" in the Week chart is no longer cut when the week runs out early.
+- **Fixed** The Day chart's list of lines names only the lines it draws, and calls your workdays' line "Workdays", as the Week chart does.
+
 ### The page takes in a change with less work when you keep many PRs
 
 - **Changed** After a change, PR Watch reads its page anew. That read made five extra copies of what it had just read, and the work grew with the number of PRs you keep. Now it makes one.

@@ -74,7 +74,7 @@ impl DayScale {
         [(0.0, format!("{own} %"))]
             .into_iter()
             .chain(round)
-            .chain(top.map(|t| (t, "100 %".to_string())))
+            .chain(top.filter(|t| *t > EPS).map(|t| (t, "100 %".to_string())))
             .map(|(v, label)| (v + floor, label))
             .collect()
     }

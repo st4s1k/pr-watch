@@ -1,5 +1,6 @@
 #![allow(clippy::disallowed_methods)]
 
+mod chartlabels;
 mod chatbutton;
 mod codespan;
 mod collision;

@@ -5,6 +5,7 @@ use prw_pr::picture::{Picture, Thread};
 use prw_pr::pr::Pr;
 use prw_sessions::record::Record;
 use prw_sessions::testhelp::TestSessions;
+use prw_store::testhelp::TestDb;
 
 use crate::hand::Hand;
 use crate::messageasks::ASK_SEEN;
@@ -25,6 +26,10 @@ fn with_f2(name: &str) -> World {
 }
 
 fn hand(world: &mut World, what: &str) {
+    hand_for(world, what, None);
+}
+
+fn hand_for(world: &mut World, what: &str, finding: Option<&str>) {
     let state_dir = world.state_dir.clone();
     let sessions = prw_core::sessions::MockSessions::new();
     let pr: PrKey = KEY.parse().unwrap();
@@ -32,7 +37,7 @@ fn hand(world: &mut World, what: &str) {
         state_dir: &state_dir,
         sessions: &sessions,
     }
-    .change(&mut world.ctx(NOW), &pr, what, None, None, "a terminal")
+    .change(&mut world.ctx(NOW), &pr, what, None, finding, "a terminal")
     .unwrap();
 }
 
@@ -541,15 +546,7 @@ fn ack_matches_numeric_and_c_prefixed_comment_ids() {
 #[test]
 fn no_change_on_a_change_does_not_skip_its_open_rider_in_all() {
     let mut world = told("no-change-rider");
-    let state_dir = world.state_dir.clone();
-    let sessions = prw_core::sessions::MockSessions::new();
-    let pr: PrKey = KEY.parse().unwrap();
-    Hand {
-        state_dir: &state_dir,
-        sessions: &sessions,
-    }
-    .change(&mut world.ctx(NOW), &pr, "h1 work", None, Some("f1"), "dev")
-    .unwrap();
+    hand_for(&mut world, "h1 work", Some("f1"));
     plainly(&mut world, "h1,f1", Outcome::NoChange, "still holds").unwrap();
     assert_eq!(world.item_state("f1"), "debating");
 }
@@ -649,5 +646,122 @@ fn a_settle_refused_while_the_sessions_cannot_be_read_says_so() {
              PR Watch cannot read its sessions right now: "
         )),
         "{why}"
+    );
+}
+
+fn debating(name: &str) -> World {
+    let mut world = with_f2(name);
+    plainly(&mut world, "f1,f2", Outcome::NoChange, "not needed").unwrap();
+    world
+}
+
+fn rounds(world: &World, id: &str) -> Option<String> {
+    world.note("rounds", &format!("{KEY}/{id}"))
+}
+
+fn hide_rounds(world: &World, id: &str) {
+    TestDb::hide_note(&world.conn, "rounds", &format!("{KEY}/{id}")).unwrap();
+}
+
+fn show_rounds(world: &World, id: &str) {
+    TestDb::show_note(&world.conn, "rounds", &format!("{KEY}/{id}")).unwrap();
+}
+
+#[test]
+fn a_word_that_stops_half_way_names_the_done_and_the_left_so_no_round_counts_twice() {
+    for (name, ids) in [("half-named", "f1,f2"), ("half-all", "all")] {
+        let mut world = debating(name);
+        hide_rounds(&world, "f2");
+
+        let alone = plainly(&mut world, "f2", Outcome::NoChange, "still not needed").unwrap_err();
+        let half = plainly(&mut world, ids, Outcome::NoChange, "still not needed").unwrap_err();
+
+        assert_eq!(
+            half.line,
+            format!(
+                "{}\nDone before it: {KEY}: f1 answered, the review reads it\n\
+                 Not done: f2. Say the word again for these only.",
+                alone.line
+            )
+        );
+        assert_eq!((half.code, half.store), (alone.code, true));
+        assert_eq!(rounds(&world, "f1").as_deref(), Some("1"));
+
+        show_rounds(&world, "f2");
+        plainly(&mut world, "f2", Outcome::NoChange, "still not needed").unwrap();
+        for id in ["f1", "f2"] {
+            assert_eq!(rounds(&world, id).as_deref(), Some("1"), "{id}");
+        }
+    }
+}
+
+#[test]
+fn a_word_that_stops_at_its_first_id_says_only_the_reason() {
+    let mut world = debating("half-first");
+    hide_rounds(&world, "f1");
+
+    let alone = plainly(&mut world, "f1", Outcome::NoChange, "still not needed").unwrap_err();
+    let first = plainly(&mut world, "f1,f2", Outcome::NoChange, "still not needed").unwrap_err();
+
+    assert_eq!(first, alone);
+    assert!(!alone.line.contains("Done before it"), "{}", alone.line);
+    assert_eq!(rounds(&world, "f2").as_deref(), Some("0"));
+}
+
+#[test]
+fn an_answer_whose_words_cannot_be_kept_counts_no_round() {
+    let mut world = debating("half-said");
+    TestDb::refuse_updates_of(
+        &world.state_dir.db(),
+        "serve",
+        &format!("note:said:{KEY}/f2"),
+        "disk full",
+    )
+    .unwrap();
+
+    let half = plainly(&mut world, "f1,f2", Outcome::NoChange, "still not needed").unwrap_err();
+
+    assert!(half.line.contains("disk full"), "{}", half.line);
+    assert!(half.line.contains("Not done: f2."), "{}", half.line);
+    assert_eq!(rounds(&world, "f1").as_deref(), Some("1"));
+    assert_eq!(rounds(&world, "f2").as_deref(), Some("0"));
+}
+
+#[test]
+fn a_word_that_stops_half_way_has_used_the_edit_of_the_id_it_closed() {
+    let mut world = with_f2("half-edit");
+    for (id, file) in [("f1", ""), ("f2", "src/lib.rs")] {
+        prw_pr::items::PrItem::of(KEY, id)
+            .set_detail(&world.conn, &serde_json::json!({"file": file}).to_string())
+            .unwrap();
+    }
+    keep::Keep::on(&world.conn)
+        .note_put("description_edited", KEY, "1")
+        .unwrap();
+
+    let half = plainly(&mut world, "f1,f2", Outcome::NoCode, "edited").unwrap_err();
+
+    assert!(half.line.contains("f2 is about the code"), "{}", half.line);
+    assert!(
+        half.line.contains(&format!("{KEY}: f1 done\n")),
+        "{}",
+        half.line
+    );
+    assert!(!Edited(KEY).is_kept(&world.conn));
+}
+
+#[test]
+fn a_finding_closed_with_its_change_counts_as_done_when_a_later_id_stops_the_word() {
+    let mut world = with_f2("half-rider");
+    hand_for(&mut world, "h1 work", Some("f1"));
+
+    let half = plainly(&mut world, "h1,f1,f2", Outcome::NoCode, "redrafted").unwrap_err();
+
+    assert!(
+        half.line.contains(&format!(
+            "Done before it: {KEY}: h1 done\n{KEY}: f1 closed with h1\nNot done: f2. "
+        )),
+        "{}",
+        half.line
     );
 }

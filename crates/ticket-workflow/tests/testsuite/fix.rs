@@ -9,7 +9,7 @@ pub(crate) mod pr_fix {
     use common::server::Server;
     use common::{tag_env, wait, World};
     use serde_json::{json, Value};
-    use testkit::Run;
+    use testkit::{FakeJira, Run};
 
     pub(crate) const T0: &str = "2026-11-02T10:00:00Z";
     pub(crate) const T1: &str = "2026-11-02T10:01:00Z";
@@ -1331,6 +1331,58 @@ pub(crate) mod pr_fix {
         let staged = prw(&w, T20, &["fixes-staged", "orders", "167", "--json"]);
         assert_eq!(staged.code, 0, "{}", staged.err);
         assert_eq!(state_of(&w, "h1"), "done");
+    }
+
+    #[test]
+    fn settled_whose_words_cannot_be_kept_says_what_is_settled_and_how_to_give_only_the_words() {
+        let w = World::new(CONFIG);
+        let remote = remote(&w.s);
+        github(&w, &remote, &json!({}));
+        assert_eq!(prw(&w, T0, &["check", "--once"]).code, 0);
+        let jira = FakeJira::start(&[]);
+        let mut config: Value = serde_json::from_str(CONFIG).unwrap();
+        config["jira_site"] = json!(jira.url);
+        w.s.config(&config.to_string());
+        w.s.jira_login();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO serve (name, value) VALUES ('note:story-lines:ORD-5 words', x'00')",
+                [],
+            )
+        })
+        .unwrap();
+        let file = w.s.home().join("words.md");
+        std::fs::write(&file, "#### Summary\nTwo columns.\n").unwrap();
+
+        let run = prw(
+            &w,
+            T10,
+            &[
+                "settled",
+                "orders",
+                "167",
+                "t-1,t-2",
+                "no-change",
+                "out of scope",
+                "--words",
+                file.to_str().unwrap(),
+            ],
+        );
+
+        assert_ne!(run.code, 0, "{}", run.out);
+        let settled = "orders#167: t-1 not changed, no reply drafted\n\
+                       orders#167: t-2 not changed, no reply drafted\n";
+        assert!(run.err.contains(settled), "{}", run.err);
+        assert!(run.err.contains("pr-watch.db"), "{}", run.err);
+        assert!(
+            run.err.trim_end().ends_with(
+                "The ids are settled: give only the words again: \
+                 `ticket-workflow jira transition ORD-5 --words <file>`"
+            ),
+            "{}",
+            run.err
+        );
     }
 }
 

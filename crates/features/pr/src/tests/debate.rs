@@ -43,8 +43,12 @@ fn state(ctx: &Ctx) -> Option<Item> {
 
 fn try_answer(ctx: &mut Ctx) -> Result<Option<String>, Failure> {
     let job = PullRequest::load(ctx, KEY).unwrap().into_kept().job;
+    answer_of(ctx, &job)
+}
+
+fn answer_of(ctx: &mut Ctx, job: &str) -> Result<Option<String>, Failure> {
     let from = state(ctx).unwrap();
-    Debate::of(KEY).answered(ctx, "f1", from.def().id, Who::Session(&job), &job)
+    Debate::of(KEY).answered(ctx, "f1", from.def().id, Who::Session(job), job)
 }
 
 fn answer(ctx: &mut Ctx) -> Option<Item> {
@@ -99,4 +103,26 @@ fn a_debate_whose_round_cannot_be_read_for_a_moment_goes_on_from_that_round() {
     let kept = keep::Keep::on(ctx.conn).note_get(ROUNDS_KEPT, &at).unwrap();
     assert_eq!(kept.as_deref(), Some("2"));
     assert_eq!(answer(&mut ctx), Some(Item::YourCall));
+}
+
+#[test]
+fn an_answer_that_is_not_taken_counts_no_round() {
+    let state_dir = StateDir::new("/no/such/state");
+    let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    fixing_with_one_finding(&mut conn, &reg);
+    let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 2);
+    let at = format!("{KEY}/f1");
+    answer(&mut ctx);
+
+    for counted in ["0", "1", "2"] {
+        answer_of(&mut ctx, "another-job").unwrap_err();
+        let kept = keep::Keep::on(ctx.conn).note_get(ROUNDS_KEPT, &at).unwrap();
+        assert_eq!(kept.as_deref(), Some(counted));
+        assert_eq!(state(&ctx), Some(Item::Debating));
+        answer(&mut ctx);
+    }
+
+    assert_eq!(state(&ctx), Some(Item::YourCall));
 }

@@ -63,15 +63,15 @@ impl<'a> Debate<'a> {
             return Ok(None);
         }
         let round = Self::rounds(ctx, &at)? + 1;
-        keep::Keep::on(ctx.conn).note_put(ROUNDS_KEPT, &at, &round.to_string())?;
-        if round < ROUNDS {
+        let to_you = (round >= ROUNDS).then(|| format!("{round} rounds without agreement"));
+        if let Some(why) = &to_you {
+            self.to_you(ctx, item, why, who, job)?;
+        } else {
             PrItem::of(pr, item).advance(ctx, ItemEvent::Round, who, job)?;
             keep::Keep::on(ctx.conn).note_put(UNREAD, &at, &clock::stamp(ctx.now))?;
-            return Ok(None);
         }
-        let why = format!("{round} rounds without agreement");
-        self.to_you(ctx, item, &why, who, job)?;
-        Ok(Some(why))
+        keep::Keep::on(ctx.conn).note_put(ROUNDS_KEPT, &at, &round.to_string())?;
+        Ok(to_you)
     }
 
     pub fn read(&self, conn: &mut Db, item: &str) -> Result<(), Failure> {

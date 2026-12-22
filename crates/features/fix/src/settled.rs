@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::path::Path;
 
 use prw_core::git::Git;
@@ -17,6 +18,7 @@ use prw_push::reword::Reword;
 use prw_sessions::owner::Owner;
 use prw_store::keep;
 use prw_store::shell::{Shell, ShellError};
+use prw_store::store::Db;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -149,7 +151,55 @@ pub struct Close<'a> {
     pub words_missing: bool,
 }
 
-type Done<'a> = (&'a mut bool, &'a mut Vec<String>);
+struct Closed {
+    line: String,
+    actions: Vec<SettleAction>,
+}
+
+#[derive(Default)]
+struct Settled {
+    lines: String,
+    rider_lines: String,
+    ids: Vec<String>,
+    edit_used: bool,
+}
+
+impl Settled {
+    fn add(&mut self, key: &str, id: &str, closed: Closed) {
+        self.lines += &closed.line;
+        self.ids.push(id.to_string());
+        for action in closed.actions {
+            match action {
+                SettleAction::EditUsed => self.edit_used = true,
+                SettleAction::ClosedRider(rider) => {
+                    let _ = writeln!(self.rider_lines, "{key}: {rider} closed with {id}");
+                    self.ids.push(rider);
+                }
+            }
+        }
+    }
+
+    fn stopped(&self, why: Failure, asked: &[String]) -> Failure {
+        if self.ids.is_empty() {
+            return why;
+        }
+        let left: Vec<&str> = asked
+            .iter()
+            .filter(|id| !self.ids.contains(id))
+            .map(String::as_str)
+            .collect();
+        Failure {
+            line: format!(
+                "{}\nDone before it: {}{}Not done: {}. Say the word again for these only.",
+                why.line,
+                self.lines,
+                self.rider_lines,
+                left.join(", ")
+            ),
+            ..why
+        }
+    }
+}
 
 struct Of<'a, 'c> {
     key: &'a str,
@@ -189,22 +239,15 @@ impl Close<'_> {
             of.fix_job(ctx)?;
             Reword(&key).keep(ctx, text)?;
         }
-        let mut lines = String::new();
-        let mut edit_used = false;
-        let mut riders: Vec<String> = Vec::new();
-        for id in &asked {
-            if riders.contains(id) {
-                continue;
-            }
-            lines += &match Comments::named_thread(ctx, &key, id)? {
-                Some(thread) => of.on_thread(ctx, &thread)?,
-                None => of.on_item(ctx, id, (&mut edit_used, &mut riders))?,
-            };
-        }
-        if edit_used {
+        let mut settled = Settled::default();
+        let ended = of.each(ctx, &asked, &mut settled);
+        if settled.edit_used {
             Edited(&key).used(ctx.conn);
         }
-        Ok(lines)
+        match ended {
+            Ok(()) => Ok(settled.lines),
+            Err(why) => Err(settled.stopped(why, &asked)),
+        }
     }
 
     fn ready_with_ticket(ctx: &Ctx, key: &str) -> bool {
@@ -238,6 +281,20 @@ impl Close<'_> {
 }
 
 impl Of<'_, '_> {
+    fn each(&self, ctx: &mut Ctx, asked: &[String], settled: &mut Settled) -> Result<(), Failure> {
+        for id in asked {
+            if settled.ids.contains(id) {
+                continue;
+            }
+            let closed = match Comments::named_thread(ctx, self.key, id)? {
+                Some(thread) => self.on_thread(ctx, &thread)?,
+                None => self.on_item(ctx, id)?,
+            };
+            settled.add(self.key, id, closed);
+        }
+        Ok(())
+    }
+
     fn fix_job(&self, ctx: &mut Ctx) -> Result<String, Failure> {
         FixSession(self.key).takes(
             ctx,
@@ -278,7 +335,7 @@ impl Of<'_, '_> {
         &self,
         ctx: &mut Ctx,
         thread: &prw_pr::picture::Thread,
-    ) -> Result<String, Failure> {
+    ) -> Result<Closed, Failure> {
         let Close {
             outcome,
             why,
@@ -317,15 +374,13 @@ impl Of<'_, '_> {
             self.job,
             Items::cut(why)
         ));
-        Ok(format!("{}: {} {word}, {posted}\n", self.key, thread.id))
+        Ok(Closed {
+            line: format!("{}: {} {word}, {posted}\n", self.key, thread.id),
+            actions: Vec::new(),
+        })
     }
 
-    fn on_item(
-        &self,
-        ctx: &mut Ctx,
-        id: &str,
-        (edit_used, riders): Done,
-    ) -> Result<String, Failure> {
+    fn on_item(&self, ctx: &mut Ctx, id: &str) -> Result<Closed, Failure> {
         if self.close.reply.is_some() {
             return Err(usage("--reply is for a comment: an item has no draft"));
         }
@@ -337,33 +392,39 @@ impl Of<'_, '_> {
         } else {
             self.fix_job(ctx)?
         };
-        let (snap, at) = self.item_snap(ctx, &row, &job)?;
-        let (decision, line) = SettledRule::decide_item(
-            &snap,
-            self.close.outcome,
-            self.close.why,
-            &job,
-            at.as_deref(),
-            ctx.now,
-        )?;
+        let at = self.fixed_at(ctx, &row)?;
+        Db::write_step_in(
+            ctx,
+            |ctx| ctx.conn,
+            |ctx| self.close_item(ctx, &row, &job, at.as_deref()),
+        )
+    }
+
+    fn close_item(
+        &self,
+        ctx: &mut Ctx,
+        row: &ItemRow,
+        job: &str,
+        at: Option<&str>,
+    ) -> Result<Closed, Failure> {
+        let snap = self.item_snap(ctx, row, job)?;
+        let (decision, line) =
+            SettledRule::decide_item(&snap, self.close.outcome, self.close.why, job, at, ctx.now)?;
         Shell {
             reg: ctx.reg,
             now: ctx.now,
         }
         .apply_changes(ctx.conn, &decision.changes)
         .map_err(ShellError::into_failure)?;
-        for action in decision.actions {
-            match action {
-                SettleAction::EditUsed => *edit_used = true,
-                SettleAction::ClosedRider(rid) => riders.push(rid),
-            }
-        }
         let skip_lend = self.close.outcome == Outcome::NoChange
             && (row.kind == "check" || (row.kind != "change" && snap.debate_to_you.is_some()));
         if !skip_lend {
-            self.lend_if_change(ctx, &row)?;
+            self.lend_if_change(ctx, row)?;
         }
-        Ok(format!("{key}: {line}\n"))
+        Ok(Closed {
+            line: format!("{}: {line}\n", self.key),
+            actions: decision.actions,
+        })
     }
 
     fn refuse_owner(&self, ctx: &Ctx, item: &str, job: &str) -> Result<(), Failure> {
@@ -380,31 +441,34 @@ impl Of<'_, '_> {
         })
     }
 
+    fn fixed_at(&self, ctx: &Ctx, row: &ItemRow) -> Result<Option<String>, Failure> {
+        let Close {
+            outcome,
+            place,
+            git,
+            message,
+            ..
+        } = *self.close;
+        if outcome != Outcome::Fixed {
+            return Ok(None);
+        }
+        let needs_no_stage =
+            message.is_some() || (row.state == "agreed" && place.in_head(ctx, self.key, git)?);
+        if needs_no_stage {
+            place.there().map(Some)
+        } else {
+            place.at(git).map(Some)
+        }
+    }
+
     fn item_snap(
         &self,
         ctx: &mut Ctx,
         row: &ItemRow,
         job: &str,
-    ) -> Result<(SettleItemSnap, Option<String>), Failure> {
+    ) -> Result<SettleItemSnap, Failure> {
         let key = self.key;
         let id = row.item.as_str();
-        let at = if self.close.outcome == Outcome::Fixed {
-            let Close {
-                place,
-                git,
-                message,
-                ..
-            } = *self.close;
-            Some(
-                if message.is_some() || (row.state == "agreed" && place.in_head(ctx, key, git)?) {
-                    place.there()?
-                } else {
-                    place.at(git)?
-                },
-            )
-        } else {
-            None
-        };
         if self.close.outcome != Outcome::NoChange || row.kind != "check" {
             self.refuse_owner(ctx, id, job)?;
         }
@@ -454,22 +518,19 @@ impl Of<'_, '_> {
         } else {
             String::new()
         };
-        Ok((
-            SettleItemSnap {
-                key: key.to_string(),
-                id: row.item.clone(),
-                kind: row.kind.clone(),
-                state,
-                word: row.word.clone(),
-                version: row.version,
-                about_description: row.kind != "change" && Finding::about_description(ctx, key, id),
-                edited_kept: Edited(key).is_kept(ctx.conn),
-                debate_to_you,
-                said,
-                rider,
-            },
-            at,
-        ))
+        Ok(SettleItemSnap {
+            key: key.to_string(),
+            id: row.item.clone(),
+            kind: row.kind.clone(),
+            state,
+            word: row.word.clone(),
+            version: row.version,
+            about_description: row.kind != "change" && Finding::about_description(ctx, key, id),
+            edited_kept: Edited(key).is_kept(ctx.conn),
+            debate_to_you,
+            said,
+            rider,
+        })
     }
 
     fn lend_if_change(&self, ctx: &Ctx, row: &ItemRow) -> Result<(), Failure> {

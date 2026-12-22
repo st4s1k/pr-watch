@@ -13,6 +13,10 @@ pub enum Given {
 }
 
 impl Given {
+    pub fn alone(key: &str) -> String {
+        format!("ticket-workflow jira transition {key} --words <file>")
+    }
+
     pub fn read(
         flag: Option<&str>,
         heading: Option<&str>,

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When `settled` stops half way, the session is told which ids are done and which are left
+
+- **Fixed** A fix session can settle several findings and comments with one word. When one of them fails, the answer now names the ones that are done and the ones that are left. Before, the session heard only the error and said the whole word again. A finding under debate then counted a second round for one answer, and could come to you as "3 rounds without agreement" too early.
+- **Fixed** An answer to a finding that PR Watch could not save no longer counts as a round.
+- **Fixed** When only the words for Jira cannot be saved, the session hears that its findings are settled. It also hears the command that gives the words alone.
+
 ### A queued short pass no longer says "goes first" while it starts last
 
 - **Fixed** A short pass looks at a conflict, a failing check or an edited description, and starts after the full reviews. When it had waited 15 minutes, its card still said "waited 18 min, goes first". Now only a review that the wait really puts ahead says so. The order is the same as before.

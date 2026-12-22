@@ -19,7 +19,7 @@ use prw_push::post::Post;
 use prw_push::reword::Reword;
 use prw_reviews::ReviewParts;
 use prw_sessions::record::Record;
-use prw_types::failure::{refused, usage, Reply};
+use prw_types::failure::{refused, usage, Failure, Reply};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
@@ -150,10 +150,13 @@ impl FixWords<'_> {
             words_missing: given == Given::Missing && self.finishes() && board.is_ok(),
         };
         let said = close.settle(ctx, self.app.state_dir(), pr, ids)?;
-        Ok(format!(
-            "{said}{}",
-            self.words_up(ctx, ticket.as_ref(), &given, board)?
-        ))
+        match self.words_up(ctx, ticket.as_ref(), &given, board) {
+            Ok(up) => Ok(format!("{said}{up}")),
+            Err(why) => Err(Failure {
+                line: format!("{said}{}", why.line),
+                ..why
+            }),
+        }
     }
 
     fn finishes(&self) -> bool {
@@ -190,13 +193,22 @@ impl FixWords<'_> {
             Ok(place) => place,
             Err(why) => return Ok(format!("{why}\n")),
         };
-        let story = WordsUp::story(ctx.conn, ticket.as_str())?;
         let up = WordsUp {
             board,
             conn: ctx.conn,
             state_dir: self.app.state_dir(),
         };
-        Ok(format!("{}\n", up.give(&story, words)?))
+        WordsUp::story(ctx.conn, ticket.as_str())
+            .and_then(|story| up.give(&story, words))
+            .map(|line| format!("{line}\n"))
+            .map_err(|why| Failure {
+                line: format!(
+                    "{}\nThe ids are settled: give only the words again: `{}`",
+                    why.line,
+                    Given::alone(ticket.as_str())
+                ),
+                ..why
+            })
     }
 
     fn waiting(ctx: &Ctx, state_dir: &StateDir, key: &str) -> Reply {

@@ -28,8 +28,8 @@ impl MovedWords<'_> {
             }
             Given::Said(words) => format!("{}\n", self.up.give(&story, words)?),
             Given::Missing if finishes && self.ends_or_hands_over(status) => format!(
-                "Owed: the words this move changes in {story}'s status comment: `ticket-workflow jira transition {} --words <file>` or `--words none`\n",
-                self.key
+                "Owed: the words this move changes in {story}'s status comment: `{}` or `--words none`\n",
+                Given::alone(self.key)
             ),
             Given::Missing | Given::Nothing => String::new(),
         })

@@ -125,7 +125,7 @@ fn draw_runners(ui: &mut Ui, b: &mut Board, pick: &LayoutPick, w: Option<&Wide>)
 
 pub fn two_rows_why(need: Option<f32>, room: f32) -> Option<String> {
     let need = need.filter(|need| need + INSET > room)?;
-    Some(format!("Two lines a runner. One line needs {:.0} pt, this card has {room:.0}. Drag the border to Usage.", need + INSET))
+    Some(format!("Two lines a runner. One line needs {:.0} pt, this pane has {room:.0}. Make it wider for one line.", need + INSET))
 }
 
 fn one_row_width(

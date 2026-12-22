@@ -135,6 +135,7 @@ mod optimizer;
 mod originlock;
 mod outside;
 mod packages;
+mod panesfit;
 mod paneswidth;
 mod park;
 mod parked;

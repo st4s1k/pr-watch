@@ -184,13 +184,19 @@ fn a_head_and_a_short_word_are_whole_or_left_out() {
 }
 
 #[test]
-fn a_time_shows_its_whole_day_or_only_its_hour() {
+fn a_time_is_whole_or_only_its_day() {
     for width in [480.0, 600.0, 650.0, 700.0, 750.0, 800.0] {
         let h = lanes(width, |read| {
             read["parked"]["queue"] = json!({"rows": [parked("a-parked-item-with-a-long-name", "waits for the maintainer to choose")]});
         });
-        let day = all_shown(&h).into_iter().find(|s| s.words == "12-19 ");
-        assert!(day.is_none(), "a piece of the day is left at {width}");
+        let whens: Vec<_> = all_shown(&h)
+            .into_iter()
+            .filter(|s| s.words.starts_with("12-19"))
+            .collect();
+        assert!(!whens.is_empty(), "no time at {width}");
+        for when in whens {
+            assert!(!when.cut, "{} is cut at {width}", when.words);
+        }
     }
 }
 

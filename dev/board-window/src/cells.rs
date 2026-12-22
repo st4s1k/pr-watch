@@ -112,6 +112,17 @@ impl<'a> Cells<'a> {
         }
     }
 
+    fn time(ui: &mut Ui, when: &str, colour: Color32) {
+        let whole = Widths::text(ui.ctx(), when, regular(BODY));
+        if whole <= ui.available_width() {
+            Self::cut_here(ui, when, regular(BODY), colour);
+        } else {
+            let day = RichText::new(Widths::day_of(when)).font(regular(BODY));
+            let res = ui.add(Label::new(day.color(colour)).truncate());
+            RowMenu::own_tip(&res.on_hover_text(when));
+        }
+    }
+
     pub fn title_and_note(room: f32, gap: f32, note: f32) -> (f32, f32) {
         Self::side_by_side(room, gap, note.min(NOTE_MOST), TITLE_LEAST)
     }
@@ -346,12 +357,7 @@ impl<'a> Cells<'a> {
                 Self::cut_here(ui, words, regular(BODY), Self::fade(t.muted, faded));
             }
             Cell::Time => {
-                Self::cut_here(
-                    ui,
-                    words,
-                    regular(BODY),
-                    Self::fade(self.time_ink(t), faded),
-                );
+                Self::time(ui, words, Self::fade(self.time_ink(t), faded));
             }
             Cell::Name => {
                 Self::cut_here(ui, words, name_font(), Self::fade(t.faint, faded));

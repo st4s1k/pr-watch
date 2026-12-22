@@ -143,6 +143,18 @@ impl<'a> Widths<'a> {
             .fold(0.0, f32::max)
     }
 
+    fn widest_day(&self, i: usize) -> f32 {
+        self.rows
+            .iter()
+            .filter_map(|r| r.cells.get(i).map(|when| Self::day_of(when)))
+            .map(|day| Self::text(self.ctx, day, regular(BODY)))
+            .fold(0.0, f32::max)
+    }
+
+    pub fn day_of(when: &str) -> &str {
+        when.split_whitespace().next().unwrap_or_default()
+    }
+
     fn fit(&self, c: &Col, i: usize) -> f32 {
         let (font, extra) = match c.cell {
             Cell::Pill | Cell::Priority | Cell::Letter => (semibold(SMALL), PILL),
@@ -169,7 +181,7 @@ impl<'a> Widths<'a> {
             Cell::Title => MIN_TITLE,
             Cell::Pill | Cell::Letter | Cell::Priority => self.widest(full, &semibold(SMALL), PILL),
             Cell::Size => self.widest_size(full),
-            Cell::Time => Self::text(self.ctx, "00:00", regular(BODY)) + 6.0,
+            Cell::Time => self.widest_day(full),
             Cell::Hash | Cell::Commit => self.widest(full, &name_font(), 0.0),
             Cell::Name => self.widest(full, &name_font(), 0.0).min(NAME_LEAST),
             Cell::Quiet => self.widest(full, &regular(BODY), 0.0).min(QUIET_LEAST),

@@ -24,6 +24,7 @@ const TITLE_MIN_CAP: f32 = 140.0;
 const PILL_MIN_CAP: f32 = 120.0;
 const CHEVRON_SIZE: f32 = 12.0;
 const CHEVRON_PAD: f32 = 4.0;
+const TITLE_LEFT: f32 = CHEVRON_SIZE + CHEVRON_PAD + GAP;
 const PILL_CAP_SHARE: f32 = 0.6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -314,7 +315,7 @@ pub(crate) fn header(
     let openness = state.openness(ui.ctx());
     state.store(ui.ctx());
     let font = semibold(BODY);
-    let mut left_min = CHEVRON_SIZE + CHEVRON_PAD + GAP;
+    let mut left_min = TITLE_LEFT;
     if head.icon.is_some() {
         left_min += theme::ICON_BOX + GAP;
     }
@@ -441,6 +442,10 @@ pub(crate) fn header(
             },
             |ui| {
                 if head.right_width > 0.0 {
+                    let starts_a_line = ui.max_rect().left() <= top_left.x;
+                    if starts_a_line && TITLE_LEFT + head.right_width <= avail {
+                        ui.add_space(TITLE_LEFT);
+                    }
                     actions(ui, b);
                 }
                 ui.min_rect()

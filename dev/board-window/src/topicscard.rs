@@ -3,7 +3,7 @@ use crate::cmds::devhome::DevHome;
 use crate::controls::web_link;
 use crate::discuss::Discuss;
 use crate::links::Links;
-use crate::parts::{fact, Fact};
+use crate::parts::{fact, quiet, Fact};
 use crate::prioritypill::PriorityPill;
 use crate::reader::items::Priority;
 use crate::rowslot::Faces;
@@ -100,19 +100,14 @@ impl TopicsCard {
 
     pub fn body(ui: &mut Ui, b: &mut Board) {
         let t = theme::tokens(ui.ctx());
-        let all = b
-            .topics
-            .clone()
-            .or_else(|| (*b.snap.topics).clone())
-            .unwrap_or_default();
-        let groups = Self::groups(all);
         ui.add_space(6.0);
+        let Some(all) = b.topics.clone().or_else(|| (*b.snap.topics).clone()) else {
+            quiet(ui, "Topics not read yet.", t.faint);
+            return;
+        };
+        let groups = Self::groups(all);
         if groups.is_empty() {
-            ui.add(Label::new(
-                RichText::new("No open topics.")
-                    .font(regular(BODY))
-                    .color(t.faint),
-            ));
+            quiet(ui, "No open topics.", t.faint);
             return;
         }
         for group in &groups {

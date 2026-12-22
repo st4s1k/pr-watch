@@ -1,7 +1,7 @@
 use crate::cards::{section, Head};
 use crate::controls::Controls;
 use crate::loops::digs::Dig;
-use crate::parts::{fact, Fact};
+use crate::parts::{fact, quiet, Fact};
 use crate::reader::gateheld::GatePause;
 use crate::sessionview::{Target, View};
 use crate::side::Side;
@@ -117,22 +117,17 @@ impl DigsCard {
 
     pub fn body(ui: &mut Ui, b: &mut Board) {
         let t = theme::tokens(ui.ctx());
-        let all = b
-            .digs
-            .clone()
-            .or_else(|| (*b.snap.digs).clone())
-            .unwrap_or_default();
+        let read = b.digs.clone().or_else(|| (*b.snap.digs).clone());
         let live = b.snap.job_session("dig").cloned();
         let minutes = live.as_ref().map(|s| s.minutes);
         let gate = b.snap.usage.held.clone();
         ui.add_space(SMALL_GAP);
-        if all.is_empty() {
-            ui.add(Label::new(
-                RichText::new("No digs waiting.")
-                    .font(regular(BODY))
-                    .color(t.faint),
-            ));
+        match &read {
+            None => quiet(ui, "Digs not read yet.", t.faint),
+            Some(all) if all.is_empty() => quiet(ui, "No digs waiting.", t.faint),
+            Some(_) => {}
         }
+        let all = read.unwrap_or_default();
         for at in 0..all.len() {
             let words = Self::word_of(&all, at, minutes, gate.as_ref());
             let shown = live.as_ref().filter(|_| all[at].state == Dig::RUNNING);

@@ -31,7 +31,7 @@ impl Act for FlowAct<'_> {
             }
             .restart(conn)
             .err()
-            .map(|why| format!("{key}: its fix branch was not kept: {why}"))
+            .map(|why| format!("{key}: {why}"))
             .into_iter()
             .collect(),
             Action::BeginPlan => vec![self

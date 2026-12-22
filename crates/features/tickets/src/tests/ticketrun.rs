@@ -261,6 +261,66 @@ fn a_subtask_is_not_told_to_finish_while_the_kept_tickets_cannot_be_read() {
 }
 
 #[test]
+fn an_owed_word_waits_while_its_tickets_step_cannot_be_read_and_is_told_after() {
+    let (path, dir, conn) = subtask_with_open_sibling("finish-step-unread");
+    for word in OwedWord::ALL {
+        keep::Keep::on(&conn)
+            .note_put(word.note(), KEY, "1")
+            .unwrap();
+    }
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE states SET state = 'finishing' WHERE tbl = ?1 AND key = ?2",
+            [TABLE, KEY],
+        )
+    })
+    .unwrap();
+    let owed = |word: OwedWord| keep::Keep::on(&conn).note_get(word.note(), KEY).unwrap();
+
+    with_run(
+        &dir,
+        None,
+        None,
+        |sessions| {
+            sessions
+                .expect_send()
+                .times(1)
+                .with(
+                    eq(SESSION.parse::<prw_types::SessionId>().unwrap()),
+                    function(|text: &str| text.contains("PRJ-3 is still open")),
+                )
+                .returning(|_, _| Ok(()));
+        },
+        |run| {
+            prw_store::testhelp::TestDb::rename_table(&dir.db(), "states", "states_gone").unwrap();
+            let lines = TellOwed { run }.all(&conn, &[]);
+            prw_store::testhelp::TestDb::rename_table(&dir.db(), "states_gone", "states").unwrap();
+
+            let waits = [
+                "PRJ-2: the word to finish waits: its step could not be read: ",
+                "PRJ-2: the word to go on waits: its step could not be read: ",
+                "PRJ-2: the word to go on waits: its step could not be read: ",
+            ];
+            assert_eq!(lines.len(), waits.len(), "{lines:?}");
+            for (line, start) in lines.iter().zip(waits) {
+                assert!(line.starts_with(start), "{line}");
+            }
+            for word in OwedWord::ALL {
+                assert_eq!(owed(word).as_deref(), Some("1"), "{word:?}");
+            }
+
+            TellOwed { run }.all(&conn, &[]);
+            for word in OwedWord::ALL {
+                assert_eq!(owed(word), None, "{word:?}");
+            }
+        },
+    );
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
 fn a_subtask_with_an_open_sibling_is_told_the_qa_note_is_not_its_own() {
     let (path, dir, conn) = subtask_with_open_sibling("finish-sibling");
 

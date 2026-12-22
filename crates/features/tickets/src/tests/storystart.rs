@@ -426,7 +426,7 @@ fn start_stop_and_shown_wire_subtask_chain_and_lone_auto_choice() {
                 .state,
             "waits"
         );
-        assert!(!AutoFix { state_dir: &dir }.chosen(&conn, "PRJ-12"));
+        assert!(!AutoFix { state_dir: &dir }.chosen(&conn, "PRJ-12").unwrap());
 
         let data = Read::kept(&conn);
         let refs = read::all(&data);

@@ -31,10 +31,15 @@ impl TellOwed<'_> {
         for word in OwedWord::ALL {
             let owed = keep::Keep::on(conn).notes(word.note()).unwrap_or_default();
             for (key, _) in owed {
-                if Ticket::of(conn, &key).step() != Some(word.owed_at()) {
-                    Self::clear(conn, &key, word);
-                } else if !word.only_while_yours() || read::yours(rows, &key) {
-                    lines.extend(self.one(conn, &key, word).map(OwedOutcome::line));
+                match Ticket::read(conn, &key) {
+                    Ok(ticket) if ticket.step() != Some(word.owed_at()) => {
+                        Self::clear(conn, &key, word);
+                    }
+                    Ok(_) if !word.only_while_yours() || read::yours(rows, &key) => {
+                        lines.extend(self.one(conn, &key, word).map(OwedOutcome::line));
+                    }
+                    Ok(_) => {}
+                    Err(why) => lines.push(word.on_unread_step(&key, &why).line()),
                 }
             }
         }

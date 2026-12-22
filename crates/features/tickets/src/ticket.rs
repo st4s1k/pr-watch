@@ -51,9 +51,11 @@ pub struct Ticket {
 
 impl Ticket {
     pub fn of(conn: &impl AsRx, key: &str) -> Ticket {
-        Ticket {
-            machine: Machine::of(key, door::Kept::read(conn, TABLE, key).ok().flatten()),
-        }
+        Self::read(conn, key).unwrap_or_else(|_| Self::from_kept(key, None))
+    }
+
+    pub fn read(conn: &impl AsRx, key: &str) -> Result<Ticket, Failure> {
+        Ok(Self::from_kept(key, Kept::read(conn, TABLE, key)?))
     }
 
     pub fn from_kept(key: &str, kept: Option<Kept>) -> Ticket {

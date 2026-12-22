@@ -10,6 +10,7 @@ use prw_sessions::record::Record;
 use prw_sessions::SessionKey;
 use prw_store::keep;
 use prw_store::store::Db;
+use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 
 use crate::firstpr::FirstPr;
@@ -177,13 +178,13 @@ impl OnBase {
                 })
     }
 
-    fn is_working(conn: &Db, key: &SessionKey) -> bool {
+    fn is_working(conn: &Db, key: &SessionKey) -> Result<bool, Failure> {
         let ticket_key = key
             .ticket()
             .map_or_else(|| key.to_string(), ToString::to_string);
-        Ticket::of(conn, &ticket_key)
+        Ok(Ticket::read(conn, &ticket_key)?
             .step_word()
-            .is_some_and(|step| WORKING.iter().any(|word| word == &step))
+            .is_some_and(|step| WORKING.iter().any(|word| word == &step)))
     }
 
     fn hold(conn: &Db, key: &str, line: &str) {
@@ -222,19 +223,34 @@ impl OnBase {
             } else {
                 let parsed = SessionKey::parse(&key);
                 let alive = builds.iter().any(|one| one.key.to_string() == key);
-                if !alive && !Self::is_working(conn, &parsed) {
-                    keep::Keep::on(conn)
+                if alive {
+                    continue;
+                }
+                match Self::is_working(conn, &parsed) {
+                    Ok(true) => {}
+                    Ok(false) => keep::Keep::on(conn)
                         .note_del(HELD, &key)
-                        .or_log("held base note");
+                        .or_log("held base note"),
+                    Err(why) => log::action(&format!(
+                        "tickets: {key}: the line about its moved folder is kept: its step could not be read: {why}"
+                    )),
                 }
             }
         }
         for session in ready {
             let key_str = session.key.to_string();
+            match Self::is_working(conn, &session.key) {
+                Ok(true) => {}
+                Ok(false) => continue,
+                Err(why) => {
+                    log::action(&format!(
+                        "tickets: {key_str}: its folder is not moved in this check: its step could not be read: {why}"
+                    ));
+                    continue;
+                }
+            }
             let (Some(base), Some(here)) = (
-                Self::is_working(conn, &session.key)
-                    .then(|| FirstPr::base_named(state_dir, &key_str))
-                    .flatten(),
+                FirstPr::base_named(state_dir, &key_str),
                 Work::of(conn, &key_str),
             ) else {
                 continue;

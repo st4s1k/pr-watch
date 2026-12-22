@@ -30,14 +30,12 @@ struct Note {
 }
 
 impl Note {
-    fn of(conn: &Db, key: &str) -> Self {
+    fn of(conn: &Db, key: &str) -> Result<Self, Error> {
         let value: Value = keep::Keep::on(conn)
-            .note_get(KIND, key)
-            .ok()
-            .flatten()
+            .note_get(KIND, key)?
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
-        Self {
+        Ok(Self {
             ticked: value["ticked"]
                 .as_array()
                 .into_iter()
@@ -52,7 +50,7 @@ impl Note {
                 .filter_map(|(words, by)| Some((words.clone(), By::named(by.as_str()?)?)))
                 .collect(),
             done: value["done"] == true,
-        }
+        })
     }
 
     fn save(&self, conn: &Db, key: &str) -> Result<(), Error> {
@@ -84,7 +82,14 @@ pub struct Steps {
 
 impl Steps {
     pub fn of(state_dir: &StateDir, conn: &Db, key: &str) -> Self {
-        let note = Note::of(conn, key);
+        Self::planned(state_dir, key, &Note::of(conn, key).unwrap_or_default())
+    }
+
+    fn read(state_dir: &StateDir, conn: &Db, key: &str) -> Result<Self, Error> {
+        Ok(Self::planned(state_dir, key, &Note::of(conn, key)?))
+    }
+
+    fn planned(state_dir: &StateDir, key: &str, note: &Note) -> Self {
         let plan = Plan::of(state_dir, key);
         let code = !plan.listed && !plan.criteria.is_empty();
         let list = plan
@@ -126,7 +131,7 @@ impl Steps {
     }
 
     pub fn builds(state_dir: &StateDir, conn: &Db, key: &str) -> Result<(), Error> {
-        if Self::of(state_dir, conn, key).yours_only() {
+        if Self::read(state_dir, conn, key)?.yours_only() {
             return Err(Error::Refused(format!(
                 "{key}: its plan has no Agent step, so nothing is built"
             )));
@@ -154,7 +159,7 @@ impl Steps {
     }
 
     pub fn tick(conn: &Db, key: &str, words: &str, on: bool) -> Result<(), Error> {
-        let mut note = Note::of(conn, key);
+        let mut note = Note::of(conn, key)?;
         note.ticked.retain(|one| one != words);
         if on {
             note.ticked.push(words.to_string());
@@ -182,10 +187,12 @@ impl Steps {
         let state_dir = claims.run.state_dir;
         let (by, planned, own) = lane
             .read(|conn| {
-                Self::of(state_dir, conn, key)
-                    .by_of(words)
-                    .map(|(by, planned)| (by, planned, Claims::own_task(conn, key).is_some()))
-            })?
+                Ok::<_, Error>(
+                    Self::read(state_dir, conn, key)?
+                        .by_of(words)
+                        .map(|(by, planned)| (by, planned, Claims::own_task(conn, key).is_some())),
+                )
+            })??
             .ok_or_else(|| Error::Refused(format!("{key} has no step \"{words}\"")))?;
         let to = by.other();
         if to == By::Agent && own {
@@ -193,10 +200,10 @@ impl Steps {
         }
         let (state, own_key, own_words) = (state_dir.clone(), key.to_string(), words.to_string());
         lane.write(move |conn| {
-            if Self::of(&state, conn, &own_key).by_of(&own_words) != Some((by, planned)) {
+            let mut note = Note::of(conn, &own_key)?;
+            if Self::planned(&state, &own_key, &note).by_of(&own_words) != Some((by, planned)) {
                 return Err(Error::Stale);
             }
-            let mut note = Note::of(conn, &own_key);
             if planned == to {
                 note.owners.remove(&own_words);
             } else {
@@ -253,11 +260,11 @@ impl Steps {
     }
 
     pub fn press_done(state_dir: &StateDir, conn: &Db, key: &str) -> Result<String, Error> {
-        let steps = Self::of(state_dir, conn, key);
+        let mut note = Note::of(conn, key)?;
+        let steps = Self::planned(state_dir, key, &note);
         if !steps.done_asked(conn, key) || !steps.left().is_empty() {
             return Err(Error::Refused("Tick every step first.".into()));
         }
-        let mut note = Note::of(conn, key);
         note.done = true;
         note.save(conn, key)?;
         Ok(format!(
@@ -266,11 +273,11 @@ impl Steps {
     }
 
     pub fn pressed(conn: &Db, key: &str) -> bool {
-        Note::of(conn, key).done
+        Note::of(conn, key).is_ok_and(|note| note.done)
     }
 
     pub fn undone(conn: &Db, key: &str) -> Result<(), Error> {
-        let mut note = Note::of(conn, key);
+        let mut note = Note::of(conn, key)?;
         if !note.done {
             return Ok(());
         }
@@ -302,8 +309,11 @@ impl Steps {
     ) -> Option<String> {
         let mine = lane
             .read(|conn| {
-                let steps = Self::of(claims.run.state_dir, conn, key);
-                steps.yours_only() && !steps.left().is_empty() && Claims::held(conn, key).is_none()
+                Self::read(claims.run.state_dir, conn, key).is_ok_and(|steps| {
+                    steps.yours_only()
+                        && !steps.left().is_empty()
+                        && Claims::held(conn, key).is_none()
+                })
             })
             .ok()?;
         mine.then(|| claims.own_in(lane, reg, key, BY, WHY, now).ok())

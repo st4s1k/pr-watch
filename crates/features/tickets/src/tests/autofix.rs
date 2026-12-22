@@ -6,6 +6,7 @@ use prw_store::store;
 use serde_json::json;
 
 use super::*;
+use prw_store::testhelp::TestDb;
 use prw_types::fresh_dir;
 
 fn setup(name: &str, auto_full: bool) -> (PathBuf, StateDir, Db) {
@@ -153,6 +154,67 @@ fn a_ticket_follows_the_top_switch_when_it_is_off_too() {
     auto.switches(&mut conn);
     assert_eq!(switch_of(&conn, "orders#10", "auto_fix"), Some(false));
     assert_eq!(switch_of(&conn, "orders#10", "auto_push"), Some(false));
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_ticket_whose_own_choice_cannot_be_read_gets_no_switch() {
+    let (path, dir, mut conn) = setup("own-unread", true);
+    let auto = AutoFix { state_dir: &dir };
+    keep_work(&mut conn, "PRJ-11");
+    auto.start_choice(&mut conn, "PRJ-11", Some(false)).unwrap();
+    auto.switches(&mut conn);
+    put_open_pr(&conn, "orders#11", "PRJ-11");
+
+    TestDb::hide_note(&conn, NOTE, "PRJ-11").unwrap();
+    let lines = auto.switches(&mut conn);
+    TestDb::show_note(&conn, NOTE, "PRJ-11").unwrap();
+
+    for name in NAMES {
+        assert_eq!(switch_of(&conn, "orders#11", name), None, "{name}");
+    }
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].starts_with(
+            "PRJ-11: no Auto-fix or Auto-push set: its Fully automatic choice could not be read: "
+        ),
+        "{lines:?}"
+    );
+
+    auto.switches(&mut conn);
+    for name in NAMES {
+        assert_eq!(switch_of(&conn, "orders#11", name), Some(false), "{name}");
+    }
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_flip_of_the_top_switch_waits_until_every_choice_can_be_read() {
+    let (path, dir, mut conn) = setup("flip-unread", true);
+    let auto = AutoFix { state_dir: &dir };
+    for (pr, key) in [("orders#10", "PRJ-10"), ("orders#11", "PRJ-11")] {
+        keep_work(&mut conn, key);
+        put_open_pr(&conn, pr, key);
+    }
+    auto.switches(&mut conn);
+    AutoFix::flip(&mut conn, "PRJ-11", true).unwrap();
+
+    write_top(&dir, false);
+    for (kind, key) in [(NOTE, "PRJ-11"), (TOP, "all")] {
+        TestDb::hide_note(&conn, kind, key).unwrap();
+        auto.switches(&mut conn);
+        TestDb::show_note(&conn, kind, key).unwrap();
+        assert_eq!(switch_of(&conn, "orders#10", "auto_push"), Some(true));
+        assert_eq!(switch_of(&conn, "orders#11", "auto_push"), Some(true));
+    }
+
+    auto.switches(&mut conn);
+    assert_eq!(switch_of(&conn, "orders#10", "auto_push"), Some(false));
+    assert_eq!(switch_of(&conn, "orders#11", "auto_push"), Some(true));
 
     drop(conn);
     let _ = std::fs::remove_dir_all(path);

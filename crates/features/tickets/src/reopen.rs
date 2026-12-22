@@ -64,7 +64,6 @@ impl Reopen<'_> {
         let key = self.key;
         LocalWork::clear(self.state_dir, conn, key);
         Parts::clear(conn, key);
-        Steps::undone(conn, key)?;
         let mut work = Work::of(conn, key).unwrap_or(Work {
             repo: String::new(),
             folder: String::new(),
@@ -72,8 +71,11 @@ impl Reopen<'_> {
         });
         let base = Pr::merged_branch(conn, key).unwrap_or_else(|| work.branch_or(key).into());
         work.branch = Self::next_fix(&base);
-        work.keep(conn, key)?;
-        Ok(())
+        work.keep(conn, key)
+            .map_err(|why| Error::Stored(format!("its fix branch was not kept: {why}")))?;
+        Steps::undone(conn, key).map_err(|why| {
+            Error::Stored(format!("the Done on its old steps was not cleared: {why}"))
+        })
     }
 
     pub fn back(

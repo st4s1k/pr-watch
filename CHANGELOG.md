@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The word to finish, the moved-base line, your ticks and your Fully automatic choice on a ticket are kept when PR Watch cannot read them for a moment
+
+- **Fixed** When PR Watch cannot read what it kept about a ticket, it waits for the next check. The session is still told to finish its merged ticket, and still told that its folder moved. A tick you press is refused, so your other ticks and the owners you set stay. A ticket where you turned Fully automatic off gets no automatic fix or push. Before, one failed read was enough to lose each of these.
+
 ### An update that waits because config.json does not read says so on the Update page, and Errors names a config.json without read rights
 
 - **Fixed** With auto-update on, a new version that waits because `config.json` does not read now shows in the top bar with the reason. It still installs by itself once the file reads. A `config.json` PR Watch has no right to read is now a critical error in Errors. Before, nothing said that the update waited, and Errors left the unreadable file out.

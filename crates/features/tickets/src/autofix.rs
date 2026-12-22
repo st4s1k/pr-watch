@@ -1,7 +1,9 @@
 use crate::Error;
 use prw_core::config::Settings;
+use prw_core::log;
 use prw_store::keep;
 use prw_store::store::Db;
+use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 
 use crate::prs::Pr;
@@ -16,25 +18,21 @@ pub struct AutoFix<'a> {
 }
 
 impl AutoFix<'_> {
-    fn own(conn: &Db, key: &str) -> Option<bool> {
-        match keep::Keep::on(conn)
-            .note_get(NOTE, key)
-            .ok()
-            .flatten()
-            .as_deref()
-        {
+    fn own(conn: &Db, key: &str) -> Result<Option<bool>, Failure> {
+        let kept = keep::Keep::on(conn).note_get(NOTE, key)?;
+        Ok(match kept.as_deref() {
             Some("on") => Some(true),
             Some("off") => Some(false),
             _ => None,
-        }
+        })
     }
 
     pub(crate) fn top(&self) -> bool {
         Settings::of(self.state_dir).setting("tickets")["auto_full"] == true
     }
 
-    pub fn chosen(&self, conn: &Db, key: &str) -> bool {
-        Self::own(conn, key).unwrap_or_else(|| self.top())
+    pub fn chosen(&self, conn: &Db, key: &str) -> Result<bool, Failure> {
+        Ok(Self::own(conn, key)?.unwrap_or_else(|| self.top()))
     }
 
     pub fn start_choice(
@@ -79,23 +77,31 @@ impl AutoFix<'_> {
         &self,
         conn: &mut Db,
         shelf: &prw_pr::pictureshelf::PictureShelf,
-    ) -> Vec<String> {
+    ) -> Result<Vec<String>, Failure> {
         let on = self.top();
         let word = if on { "on" } else { "off" };
-        let before = keep::Keep::on(conn).note_get(TOP, "all").ok().flatten();
-        if before.as_deref() == Some(word)
-            || keep::Keep::on(conn).note_put(TOP, "all", word).is_err()
-        {
-            return Vec::new();
+        let before = keep::Keep::on(conn).note_get(TOP, "all")?;
+        if before.as_deref() == Some(word) {
+            return Ok(Vec::new());
         }
-        let mut lines = Vec::new();
-        if before.is_none() {
-            return lines;
-        }
-        for (ticket, prs) in Pr::by_ticket_on(conn, shelf) {
-            if Work::of(conn, &ticket).is_none() || Self::own(conn, &ticket).is_some() {
-                continue;
+        let mut followers = Vec::new();
+        if before.is_some() {
+            for (ticket, prs) in Pr::by_ticket_on(conn, shelf) {
+                if Work::of(conn, &ticket).is_none() {
+                    continue;
+                }
+                let own = Self::own(conn, &ticket).map_err(|why| Failure {
+                    line: format!("the choice of {ticket} could not be read: {why}"),
+                    ..why
+                })?;
+                if own.is_none() {
+                    followers.push((ticket, prs));
+                }
             }
+        }
+        keep::Keep::on(conn).note_put(TOP, "all", word)?;
+        let mut lines = Vec::new();
+        for (ticket, prs) in followers {
             for pr in prs.iter().filter(|pr| pr.open()) {
                 for name in NAMES {
                     if keep::Keep::on(conn).put_switch(&pr.key(), name, on).is_ok() {
@@ -107,7 +113,7 @@ impl AutoFix<'_> {
                 }
             }
         }
-        lines
+        Ok(lines)
     }
 
     pub fn switches(&self, conn: &mut Db) -> Vec<String> {
@@ -119,12 +125,25 @@ impl AutoFix<'_> {
         conn: &mut Db,
         shelf: &prw_pr::pictureshelf::PictureShelf,
     ) -> Vec<String> {
-        let mut lines = self.top_flipped(conn, shelf);
+        let mut lines = self.top_flipped(conn, shelf).unwrap_or_else(|why| {
+            log::action(&format!(
+                "tickets: the top Fully automatic switch waits: {why}"
+            ));
+            Vec::new()
+        });
         for (ticket, prs) in Pr::by_ticket_on(conn, shelf) {
             if Work::of(conn, &ticket).is_none() {
                 continue;
             }
-            let on = self.chosen(conn, &ticket);
+            let on = match self.chosen(conn, &ticket) {
+                Ok(on) => on,
+                Err(why) => {
+                    lines.push(format!(
+                        "{ticket}: no Auto-fix or Auto-push set: its Fully automatic choice could not be read: {why}"
+                    ));
+                    continue;
+                }
+            };
             for pr in prs.iter().filter(|pr| pr.open()) {
                 for name in NAMES {
                     let unset = matches!(keep::Keep::on(conn).switch(&pr.key(), name), Ok(None));

@@ -1,3 +1,5 @@
+use prw_types::failure::Failure;
+
 use crate::heard::Heard;
 use crate::step::Step;
 
@@ -39,6 +41,20 @@ impl OwedWord {
             OwedWord::Finish => "finishing",
             OwedWord::YoursAgain | OwedWord::PlanAgain => "yours again",
         }
+    }
+
+    fn to_say(self) -> &'static str {
+        match self {
+            OwedWord::Finish => "finish",
+            OwedWord::YoursAgain | OwedWord::PlanAgain => "go on",
+        }
+    }
+
+    pub fn on_unread_step(self, key: &str, why: &Failure) -> OwedOutcome {
+        OwedOutcome::Keep(format!(
+            "{key}: the word to {} waits: its step could not be read: {why}",
+            self.to_say()
+        ))
     }
 
     pub fn on_heard(self, key: &str, heard: &Heard) -> OwedOutcome {

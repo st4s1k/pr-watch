@@ -575,6 +575,7 @@ fn a_held_base_line_stays_while_working_with_no_live_session_and_clears_when_don
     use prw_store::door::Call;
     use prw_store::registry::Registry;
     use prw_store::store;
+    use prw_store::testhelp::TestDb;
 
     let root = std::env::temp_dir().join(format!("prw-onbase-step-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -646,6 +647,17 @@ fn a_held_base_line_stays_while_working_with_no_live_session_and_clears_when_don
                 .returning(|_, _| Ok(()));
         },
         |run| {
+            TestDb::rename_table(&dir.db(), "states", "states_gone").unwrap();
+            OnBase::follow(&mut conn, run);
+            TestDb::rename_table(&dir.db(), "states_gone", "states").unwrap();
+            assert_eq!(
+                keep::Keep::on(&conn)
+                    .note_get("ticket-base-held", "PRJ-9@billing")
+                    .unwrap()
+                    .as_deref(),
+                Some("Your folder moved to origin/main at 1234567.")
+            );
+
             OnBase::follow(&mut conn, run);
             assert!(keep::Keep::on(&conn)
                 .note_get("ticket-base-held", "PRJ-9@billing")

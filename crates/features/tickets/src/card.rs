@@ -158,10 +158,11 @@ impl Card<'_> {
             .keys()
             .iter()
             .any(|one| stoppable(Ticket::of(conn, one).id()));
+        let full = AutoFix { state_dir }.chosen(conn, key).unwrap_or(false);
         let mut card = json!({"say": said["say"], "owner": said["owner"], "tone": said["tone"],
             "questions": questions, "dialog": Dialog::of(conn, key), "stop": stop, "term": term,
             "sessions": sessions, "bothProviders": both_providers,
-            "merged": merged, "prs": {"full": AutoFix { state_dir }.chosen(conn, key)}, "repo": repo, "untested": untested,
+            "merged": merged, "prs": {"full": full}, "repo": repo, "untested": untested,
             "criteria": criteria, "empty": empty});
         if let Some(href) = said["href"].as_str().filter(|href| !href.is_empty()) {
             card["href"] = json!(href);

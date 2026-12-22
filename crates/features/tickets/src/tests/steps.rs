@@ -8,6 +8,7 @@ use crate::stage::Stage;
 use prw_sessions::lane::Direct;
 use prw_store::door::Call;
 use prw_store::store;
+use prw_store::testhelp::TestDb;
 use prw_types::fresh_dir;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -229,6 +230,50 @@ fn a_tick_is_kept_and_follows_the_words() {
     assert_eq!(ticked(&again), [true, false, false]);
     Steps::tick(&again, KEY, "Sign the form", false).unwrap();
     assert_eq!(ticked(&world.conn), [false, false, false]);
+}
+
+fn kept_note(conn: &Db) -> Option<String> {
+    keep::Keep::on(conn).note_get(KIND, KEY).unwrap()
+}
+
+#[test]
+fn a_press_on_steps_that_cannot_be_read_is_refused_and_keeps_them() {
+    let world = World::new("unread", THREE);
+    Steps::tick(&world.conn, KEY, "Sign the form", true).unwrap();
+    Steps::tick(&world.conn, KEY, "Tell support", true).unwrap();
+    let before = kept_note(&world.conn);
+
+    TestDb::hide_note(&world.conn, KIND, KEY).unwrap();
+    let ticked = Steps::tick(&world.conn, KEY, "Check the refund flow on staging", true);
+    let undone = Steps::undone(&world.conn, KEY);
+    let done = Steps::press_done(&world.dir, &world.conn, KEY);
+    TestDb::show_note(&world.conn, KIND, KEY).unwrap();
+
+    assert!(ticked.is_err());
+    assert!(undone.is_err());
+    assert!(!matches!(&done, Ok(_) | Err(Error::Refused(_))), "{done:?}");
+    assert_eq!(kept_note(&world.conn), before);
+}
+
+#[test]
+fn a_step_whose_owner_cannot_be_read_changes_no_hands() {
+    let mut world = World::new("give-unread", CHECKED);
+    let mocks = RunParts::new();
+    world.give(&mocks, T0 + 60).unwrap();
+    let before = kept_note(&world.conn);
+
+    TestDb::hide_note(&world.conn, KIND, KEY).unwrap();
+    let given = world.give(&mocks, T0 + 120);
+    let builds = Steps::builds(&world.dir, &world.conn, KEY);
+    TestDb::show_note(&world.conn, KIND, KEY).unwrap();
+
+    assert!(given.is_err(), "{given:?}");
+    assert!(
+        !matches!(&builds, Ok(()) | Err(Error::Refused(_))),
+        "{builds:?}"
+    );
+    assert_eq!(kept_note(&world.conn), before);
+    assert_eq!(Claims::own_task(&world.conn, KEY).as_deref(), Some(WHY));
 }
 
 fn an_open_pr(conn: &Db) {

@@ -11,6 +11,7 @@ use crate::claims::Claims;
 use crate::localwork::LocalWork;
 use crate::prs::Pr;
 use crate::steps::Steps;
+use crate::Error;
 
 const KIND: &str = prw_store::door::LEFT_BY_HAND;
 const BY: &str = "PR Watch";
@@ -52,15 +53,15 @@ impl LeftByHand<'_> {
     ) {
         let own = key.to_string();
         let kept = lane.write(move |conn| {
-            let kept = keep::Keep::on(conn).note_get(KIND, &own).ok().flatten();
+            let kept = keep::Keep::on(conn).note_get(KIND, &own)?;
             if kept.is_some() {
                 keep::Keep::on(conn)
                     .note_del(KIND, &own)
                     .or_log("left-hand note");
             }
-            kept.is_some()
+            Ok::<_, Error>(kept.is_some())
         });
-        match kept {
+        match kept.map_err(Error::from).flatten() {
             Ok(true) => claims
                 .release_in(lane, reg, key, now)
                 .or_log("left-hand claim"),

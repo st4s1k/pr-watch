@@ -69,6 +69,29 @@ fn the_fix_branch_counts_up() {
 }
 
 #[test]
+fn restart_keeps_the_fix_branch_while_the_steps_cannot_be_read() {
+    let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    prw_store::keep::Keep::on(&conn)
+        .note_put("ticket-steps", "PRJ-4", r#"{"done":true}"#)
+        .unwrap();
+    prw_store::testhelp::TestDb::hide_note(&conn, "ticket-steps", "PRJ-4").unwrap();
+
+    let said = Reopen {
+        state_dir: &StateDir::new("/nowhere"),
+        key: "PRJ-4",
+    }
+    .restart(&mut conn);
+
+    assert!(
+        said.as_ref().is_err_and(|why| why
+            .to_string()
+            .starts_with("the Done on its old steps was not cleared: ")),
+        "{said:?}"
+    );
+    assert_eq!(Work::of(&conn, "PRJ-4").unwrap().branch, "PRJ-4-fix");
+}
+
+#[test]
 fn restart_drops_this_tickets_part_notes_and_keeps_other_tickets_notes() {
     let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
     let keep = prw_store::keep::Keep::on(&conn);

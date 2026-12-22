@@ -4,8 +4,6 @@ use serde::{Deserialize, Serialize};
 #[serde(default, rename_all = "camelCase")]
 pub struct Look {
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub theme: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub motion: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mode: Option<String>,
@@ -13,8 +11,6 @@ pub struct Look {
     pub dark_theme: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub light_theme: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub side_width: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub whats_new_seen: Option<String>,
 }

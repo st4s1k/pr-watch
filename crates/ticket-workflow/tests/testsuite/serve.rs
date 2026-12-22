@@ -18,7 +18,7 @@ fn app_backend_saves_ui_refuses_unknown_and_stops_on_quit() {
     assert_eq!(
         server
             .look_save(&prw_answers::look::Look {
-                theme: Some("cosmic".into()),
+                dark_theme: Some("cosmic".into()),
                 ..Default::default()
             })
             .json()["ok"],
@@ -27,7 +27,7 @@ fn app_backend_saves_ui_refuses_unknown_and_stops_on_quit() {
     assert_eq!(
         server
             .look_save(&prw_answers::look::Look {
-                theme: Some("No Good".into()),
+                dark_theme: Some("No Good".into()),
                 ..Default::default()
             })
             .code,
@@ -812,7 +812,7 @@ mod status_header {
         ];
         w.start("badge", "fix", &flags);
         let seen = server.look_save(&prw_answers::look::Look {
-            theme: Some("cosmic".into()),
+            dark_theme: Some("cosmic".into()),
             whats_new_seen: Some("1.2.3".into()),
             ..Default::default()
         });
@@ -822,7 +822,7 @@ mod status_header {
         assert_eq!(state["errors"]["open"], 1, "{}", state["errors"]);
         assert!(state["errors"]["worst"].is_string());
         assert_eq!(state["sessions"]["live"], 1, "{}", state["sessions"]);
-        assert_eq!(state["ui"]["theme"], "cosmic");
+        assert_eq!(state["ui"]["darkTheme"], "cosmic");
         assert_eq!(state["whatsNewSeen"], "1.2.3");
     }
 

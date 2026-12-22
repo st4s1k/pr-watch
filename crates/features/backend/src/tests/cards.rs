@@ -595,7 +595,7 @@ fn only_the_status_answer_adds_the_sessions_badge_the_notices_and_the_look() {
     let (state_dir, conn) = world("status-extras");
     fs::write(state_dir.config(), "{}").unwrap();
     Keep::on(&conn)
-        .serve_put("ui", r#"{"theme":"cosmic","whatsNewSeen":"1.2.3"}"#)
+        .serve_put("ui", r#"{"darkTheme":"cosmic","whatsNewSeen":"1.2.3"}"#)
         .unwrap();
     prw_errors::Report::new("test", "error", "something broke")
         .send(&state_dir)
@@ -617,7 +617,7 @@ fn only_the_status_answer_adds_the_sessions_badge_the_notices_and_the_look() {
     assert_eq!(status["errors"], page["errors"]);
     assert_eq!(status["sessions"], json!({"live": 0, "rogue": 0}));
     assert_eq!(status["notices"][0]["text"], "something broke");
-    assert_eq!(status["ui"]["theme"], "cosmic");
+    assert_eq!(status["ui"]["darkTheme"], "cosmic");
     assert_eq!(status["whatsNewSeen"], "1.2.3");
     assert_eq!(errors_read, 1);
 }

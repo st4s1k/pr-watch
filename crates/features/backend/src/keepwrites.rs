@@ -31,12 +31,10 @@ impl DbChange for LookKept {
         let kept = LookPress::parsed(keep.serve_get("ui")?);
         let given = self.look;
         let ui = Look {
-            theme: given.theme.or(kept.theme),
             motion: given.motion.or(kept.motion),
             mode: given.mode.or(kept.mode),
             dark_theme: given.dark_theme.or(kept.dark_theme),
             light_theme: given.light_theme.or(kept.light_theme),
-            side_width: given.side_width.or(kept.side_width),
             whats_new_seen: given.whats_new_seen.or(kept.whats_new_seen),
         };
         keep.serve_put("ui", &serde_json::to_string(&ui).map_err(usage)?)?;

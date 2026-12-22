@@ -14,15 +14,11 @@ use crate::runtime::AppRuntime;
 
 type Keep = (&'static str, fn(&str) -> bool);
 
-const LOOK: [Keep; 7] = [
-    ("theme", LookPress::theme_id),
+const LOOK: [Keep; 5] = [
     ("motion", |v| v == "reduce" || v == "full"),
     ("mode", |v| ["dark", "light", "system"].contains(&v)),
     ("darkTheme", LookPress::theme_id),
     ("lightTheme", LookPress::theme_id),
-    ("sideWidth", |v| {
-        (1..=4).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_digit())
-    }),
     ("whatsNewSeen", |v| {
         (1..=40).contains(&v.len())
             && v.bytes()
@@ -54,13 +50,11 @@ impl LookPress {
                 .map(str::to_string)
         };
         Look {
-            theme: read(0),
-            motion: read(1),
-            mode: read(2),
-            dark_theme: read(3),
-            light_theme: read(4),
-            side_width: read(5),
-            whats_new_seen: read(6),
+            motion: read(0),
+            mode: read(1),
+            dark_theme: read(2),
+            light_theme: read(3),
+            whats_new_seen: read(4),
         }
     }
 
@@ -85,12 +79,10 @@ impl LookPress {
 
     pub fn save_typed(runtime: &Arc<AppRuntime>, look: &Look) -> Result<LookSaved, Refusal> {
         let given = [
-            &look.theme,
             &look.motion,
             &look.mode,
             &look.dark_theme,
             &look.light_theme,
-            &look.side_width,
             &look.whats_new_seen,
         ];
         let mut kept = 0usize;

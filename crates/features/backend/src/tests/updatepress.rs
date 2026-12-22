@@ -73,7 +73,7 @@ impl Updated {
 
     async fn keep(&self, seen: &str) {
         let look = Look {
-            theme: Some("cosmic".into()),
+            dark_theme: Some("cosmic".into()),
             whats_new_seen: Some(seen.into()),
             ..Look::default()
         };
@@ -129,7 +129,7 @@ async fn news_holds_every_release_since_the_kept_one_until_it_is_marked_seen() {
         .on_thread(|rt| UpdatePress::news_seen(rt).unwrap())
         .await;
     assert_eq!(updated.seen().as_deref(), Some("v1.4.0"));
-    assert_eq!(updated.look().theme.as_deref(), Some("cosmic"));
+    assert_eq!(updated.look().dark_theme.as_deref(), Some("cosmic"));
     assert_eq!(updated.news().await, None);
     updated.end().await;
 }

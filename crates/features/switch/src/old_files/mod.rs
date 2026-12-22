@@ -1,4 +1,3 @@
-mod names;
 mod oldfiles;
 mod remove;
 mod tally;

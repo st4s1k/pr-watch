@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use prw_core::git::Git;
 use prw_core::here::Here;
@@ -8,11 +8,11 @@ use prw_core::programs::Programs;
 use prw_store::memory::Memory;
 use prw_store::store::{self, Db};
 use prw_types::clock;
-use prw_types::computer::Computer;
+use prw_types::hostpath::HostPath;
+use prw_types::oldpaths::{KINDS, SKILLS_PATH};
 use prw_types::statedir::StateDir;
 use prw_types::version::Version;
 
-use super::names::{KINDS, SKILLS_PATH};
 use super::remove::Remove;
 use super::tally::Tally;
 use super::worktrees::Worktrees;
@@ -69,16 +69,7 @@ impl<'a> OldFiles<'a> {
     }
 
     fn refuse_wide(&self) -> Result<(), Error> {
-        let same = |a: &Path, b: &Path| match (
-            prw_types::hostpath::HostPath::canonical(a),
-            prw_types::hostpath::HostPath::canonical(b),
-        ) {
-            (Ok(a), Ok(b)) => a == b,
-            _ => a == b,
-        };
-        if self.state_dir.parent().is_none()
-            || Computer::user_dir().is_some_and(|dir| same(self.state_dir, &dir))
-        {
+        if HostPath::holds_home(self.state_dir) {
             return Err(Error::TooWide(self.state_dir.to_path_buf()));
         }
         Ok(())

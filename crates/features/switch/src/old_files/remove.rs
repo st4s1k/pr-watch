@@ -1,10 +1,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use prw_types::oldpaths::glob;
 use prw_types::paths::ENTRIES;
 use prw_types::statedir::StateDir;
 
-use super::names::glob;
 use super::tally::Tally;
 
 fn is_folder(path: &Path) -> bool {

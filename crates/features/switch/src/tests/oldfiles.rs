@@ -66,3 +66,14 @@ fn a_backup_goes_once_it_is_a_week_old_and_a_dry_run_deletes_nothing() {
         "{lines:?}"
     );
 }
+
+#[test]
+fn a_state_folder_that_holds_the_home_folder_is_refused() {
+    let mut world = World::new("old-above-home");
+    world.programs.expect_tmux().times(0);
+    let above = StateDir::new(&world.folder);
+
+    let refused = OldFiles::new(&above, &world.programs, None).run(false);
+
+    assert!(matches!(refused, Err(Error::TooWide(_))));
+}

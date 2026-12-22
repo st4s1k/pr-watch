@@ -5316,7 +5316,7 @@ mod no_gh {
                 || !rel.contains("/src/")
                 || rel.contains("/tests/")
                 || is_test_crate(&rel)
-                || rel == "crates/features/switch/src/old_files/names.rs"
+                || rel == "crates/types/src/oldpaths.rs"
                 || rel == "crates/features/guard/src/keptoff.rs"
             {
                 continue;

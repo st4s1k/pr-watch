@@ -139,6 +139,8 @@ fn an_uninstall_prw_refused_says_why_and_can_be_closed() {
         &harness,
         "the uninstall did not finish: no such folder"
     ));
+    assert!(!has(&harness, "Still running:"));
+    assert!(!has(&harness, "Nothing of PR Watch is left running."));
     harness
         .query_all_by_label("Close")
         .last()

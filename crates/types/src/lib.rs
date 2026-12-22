@@ -16,6 +16,7 @@ pub mod inline;
 pub mod leave;
 pub mod loads;
 pub mod model;
+pub mod oldpaths;
 pub mod optid;
 pub mod outside;
 pub mod paths;

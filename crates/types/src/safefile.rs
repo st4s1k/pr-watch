@@ -9,7 +9,22 @@ static SEQ: AtomicU64 = AtomicU64::new(0);
 
 pub struct SafeFile;
 
+pub struct Temp<'a> {
+    pub of: &'a str,
+    pub pid: u32,
+}
+
 impl SafeFile {
+    pub fn temp(name: &str) -> Option<Temp<'_>> {
+        let (of, rest) = name.strip_prefix('.')?.rsplit_once(".tmp.")?;
+        let (pid, seq) = rest.split_once('.')?;
+        seq.parse::<u64>().ok()?;
+        Some(Temp {
+            of,
+            pid: pid.parse().ok()?,
+        })
+    }
+
     fn temp_path(path: &Path) -> PathBuf {
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
         let seq = SEQ.fetch_add(1, Ordering::Relaxed);
@@ -83,19 +98,15 @@ impl SafeFile {
             Some(parent) if !parent.as_os_str().is_empty() => parent,
             _ => Path::new("."),
         };
-        let prefix = format!(".{name}.tmp.");
         let Ok(entries) = fs::read_dir(parent) else {
             return;
         };
         for entry in entries.flatten() {
             let file_name = entry.file_name();
-            let Some(rest) = file_name.to_str().and_then(|s| s.strip_prefix(&prefix)) else {
+            let Some(temp) = file_name.to_str().and_then(Self::temp) else {
                 continue;
             };
-            let Some(pid) = rest.split('.').next().and_then(|p| p.parse::<u32>().ok()) else {
-                continue;
-            };
-            if !Computer::alive(pid) {
+            if temp.of == name && !Computer::alive(temp.pid) {
                 let _ = fs::remove_file(entry.path());
             }
         }

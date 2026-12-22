@@ -152,3 +152,25 @@ fn expand_home_joins_a_tilde_path_onto_home_and_leaves_the_rest() {
         }
     }
 }
+
+#[test]
+fn a_folder_that_is_or_holds_the_home_folder_is_told_from_one_inside_it() {
+    let above = crate::fresh_dir("prw-hostpath-holds-home");
+    let home = above.join("home");
+    std::fs::create_dir_all(home.join("x")).unwrap();
+    std::env::set_var("HOME", &home);
+
+    for wide in [
+        Path::new(""),
+        Path::new("/"),
+        &above,
+        &home,
+        &home.join("x").join(".."),
+    ] {
+        assert!(HostPath::holds_home(wide), "{}", wide.display());
+    }
+    for inside in [home.join("x"), home.join("not-there")] {
+        assert!(!HostPath::holds_home(&inside), "{}", inside.display());
+    }
+    let _ = std::fs::remove_dir_all(&above);
+}

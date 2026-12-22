@@ -12,6 +12,8 @@ const GOES: [&str; 4] = [
     "Your ticket notes and review records stay.",
 ];
 
+const UNFINISHED: &str = "Uninstall did not finish";
+
 #[derive(PartialEq, Eq)]
 enum Answer {
     Waiting,
@@ -35,6 +37,7 @@ impl UninstallDialog {
                     Answer::Waiting
                 }
                 Question::Done(removed) => Self::done(ui, removed),
+                Question::Refused(why) => Self::refused(ui, why),
                 Question::Closed => Answer::Waiting,
             }
         });
@@ -86,7 +89,7 @@ impl UninstallDialog {
     fn done(ui: &mut Ui, removed: &Removed) -> Answer {
         let t = theme::tokens(ui.ctx());
         let title = if removed.unfinished() {
-            "Uninstall did not finish"
+            UNFINISHED
         } else {
             "PR Watch is uninstalled"
         };
@@ -103,6 +106,18 @@ impl UninstallDialog {
         } else {
             ui.label(RichText::new("Nothing of PR Watch is left running.").color(t.muted));
         }
+        Self::close(ui)
+    }
+
+    fn refused(ui: &mut Ui, why: &str) -> Answer {
+        let t = theme::tokens(ui.ctx());
+        ui.label(RichText::new(UNFINISHED).font(semibold(theme::HEADING)));
+        ui.add_space(theme::ROW_GAP);
+        ui.label(RichText::new(why).color(t.text));
+        Self::close(ui)
+    }
+
+    fn close(ui: &mut Ui) -> Answer {
         ui.add_space(theme::SECTION_GAP);
         let foot = Foot {
             cancel: Some(Press::boxed("Close")),

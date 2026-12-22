@@ -1,5 +1,6 @@
 use std::path::{Component, Path, PathBuf};
 
+use crate::computer::Computer;
 use crate::System;
 
 pub struct HostPath;
@@ -30,6 +31,20 @@ impl HostPath {
                 }
                 _ => return path.to_path_buf(),
             }
+        }
+    }
+
+    pub fn holds_home(folder: &Path) -> bool {
+        if folder.as_os_str().is_empty() {
+            return true;
+        }
+        match Self::canonical(folder) {
+            Ok(real) => {
+                real.parent().is_none()
+                    || Computer::user_dir()
+                        .is_none_or(|home| Self::canonical_prefix(&home).starts_with(&real))
+            }
+            Err(why) => why.kind() != std::io::ErrorKind::NotFound,
         }
     }
 

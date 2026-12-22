@@ -360,6 +360,12 @@ impl Sandbox {
         Self::run(command)
     }
 
+    pub fn prw_in(&self, folder: &Path, env: &[(&str, &str)], args: &[&str]) -> Run {
+        let mut command = self.prw_command(args);
+        command.current_dir(folder).envs(env.iter().copied());
+        Self::run(command)
+    }
+
     pub fn prw_with(&self, env: &[(&str, &str)], input: &str, args: &[&str]) -> Run {
         let mut command = self.prw_command(args);
         command.envs(env.iter().copied());

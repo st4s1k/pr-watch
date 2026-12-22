@@ -17,7 +17,7 @@ fn the_switch_errors_keep_their_words() {
     assert_eq!(said(Error::from(refused("kept"))), "kept");
     assert_eq!(
         said(Error::TooWide(PathBuf::from("/a"))),
-        "/a is the home folder or the root, not prw's state folder: nothing is deleted"
+        "/a is the root, or it is or holds the home folder, not prw's state folder: nothing is deleted"
     );
     assert_eq!(
         said(Error::NotAWorktree),

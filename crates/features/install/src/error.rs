@@ -1,5 +1,5 @@
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::{HookError, SkillsError};
 
@@ -9,8 +9,10 @@ pub enum Error {
     NotMade { path: PathBuf, why: io::Error },
     #[error("{} is not removed: {why}", path.display())]
     NotRemoved { path: PathBuf, why: io::Error },
-    #[error("not purging: the state folder is {}", .0.display())]
+    #[error("the state folder {} is the root, it is or holds your home folder, or its real place is not known: nothing was removed. Uninstall with --keep.", .0.display())]
     NotPurging(PathBuf),
+    #[error("{} holds files that are not PR Watch's ({yours}): nothing was removed. Remove PR Watch's files there by hand, or uninstall with --keep.", folder.display())]
+    NotOnlyOurs { folder: PathBuf, yours: String },
     #[error("{what} not found; install it: {fix}")]
     Missing { what: String, fix: String },
     #[error("not signed in to {host} ({why}): paste a token in Settings › GitHub")]
@@ -27,6 +29,15 @@ pub enum Error {
     Hook(#[from] HookError),
     #[error(transparent)]
     Skills(#[from] SkillsError),
+}
+
+impl Error {
+    pub(crate) fn not_removed(path: &Path) -> impl FnOnce(io::Error) -> Error + '_ {
+        |why| Error::NotRemoved {
+            path: path.to_path_buf(),
+            why,
+        }
+    }
 }
 
 #[cfg(test)]

@@ -112,13 +112,13 @@ impl InstallWords<'_> {
             dry: args.has("--dry-run"),
             leave_app: args.has("--leave-app"),
         };
+        let adapters = self.app.adapters();
+        let uninstall = Uninstall::new(state_dir, adapters.sessions(), adapters.tokens(), &ask);
+        uninstall.refuse().map_err(|why| refused(why.to_string()))?;
         if !ask.dry {
             crate::appclient::AppClient::of(state_dir).quit()?;
         }
-        let adapters = self.app.adapters();
-        let done = Uninstall::new(state_dir, adapters.sessions(), adapters.tokens(), &ask)
-            .run()
-            .map_err(|why| refused(why.to_string()))?;
+        let done = uninstall.run().map_err(|why| refused(why.to_string()))?;
         if args.json() {
             return Ok(wire::json(json!({"lines": done.lines, "left": done.left})));
         }

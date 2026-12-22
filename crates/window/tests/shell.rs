@@ -37,7 +37,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
-use std::thread::ThreadId;
+use std::thread::{JoinHandle, ThreadId};
 use std::time::Duration;
 
 const WORLD: &str = include_str!("worlds/panel.json");
@@ -63,6 +63,16 @@ impl Asked {
     fn finish_stop(&self) {
         let stop = self.stop.lock().unwrap().take().expect("a stop began");
         stop.send("prw serve stopped".into()).unwrap();
+    }
+
+    fn answer_the_stop(self: &Arc<Self>) -> JoinHandle<()> {
+        let told = Arc::clone(self);
+        std::thread::spawn(move || {
+            while told.stop.lock().unwrap().is_none() {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            told.finish_stop();
+        })
     }
 }
 
@@ -454,15 +464,7 @@ fn a_way_out_that_is_not_quit_stops_everything_as_the_app_ends() {
     let told = Arc::new(Asked::default());
     let around = FakeAround(Arc::clone(&told));
     let mut quit = Quit::default();
-    let stopper = {
-        let told = Arc::clone(&told);
-        std::thread::spawn(move || {
-            while told.stop.lock().unwrap().is_none() {
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            told.finish_stop();
-        })
-    };
+    let stopper = told.answer_the_stop();
     quit.on_exit(&around);
     stopper.join().unwrap();
     assert_eq!(told.calls(), ["stop window close"]);
@@ -1335,18 +1337,17 @@ fn a_login_item_that_cannot_be_turned_on_goes_to_errors_and_a_question_says_so()
     assert!(run.harness.query_by_label("Open Login Items").is_none());
 }
 
-#[test]
-fn an_uninstall_that_ran_leaves_the_window_to_say_what_it_removed_and_the_next_way_out_ends_the_app(
-) {
+struct Uninstalling {
+    harness: Harness<'static, App>,
+    asked: Arc<Asked>,
+    login: Arc<Mutex<LoginState>>,
+    seen: Arc<Mutex<common::watching::Seen>>,
+}
+
+fn uninstall_pressed(name: &str, said: Said) -> Uninstalling {
     let (prw, seen) = Watching::new();
-    let prw = prw.tool_post_answers(
-        "/api/setup/uninstall",
-        vec![Said {
-            ok: true,
-            body: json!({"ok": true, "lines": ["The watcher is removed"], "left": [], "nothingLeft": true}),
-        }],
-    );
-    let dir = folder("uninstalled");
+    let prw = prw.tool_post_answers("/api/setup/uninstall", vec![said]);
+    let dir = folder(name);
     let layout = dir.join("layout.json");
     let asked = Arc::new(Asked::default());
     let (login, state, _) = FakeLogin::new();
@@ -1374,6 +1375,29 @@ fn an_uninstall_that_ran_leaves_the_window_to_say_what_it_removed_and_the_next_w
     harness.run_steps(4);
     harness.get_by_label("Uninstall").click();
     harness.run_steps(6);
+    Uninstalling {
+        harness,
+        asked,
+        login: state,
+        seen,
+    }
+}
+
+#[test]
+fn an_uninstall_that_ran_leaves_the_window_to_say_what_it_removed_and_the_next_way_out_ends_the_app(
+) {
+    let Uninstalling {
+        mut harness,
+        asked,
+        login,
+        seen,
+    } = uninstall_pressed(
+        "uninstalled",
+        Said {
+            ok: true,
+            body: json!({"ok": true, "lines": ["The watcher is removed"], "left": [], "nothingLeft": true}),
+        },
+    );
     assert_eq!(
         seen.lock().unwrap().tool_posts,
         [(
@@ -1381,7 +1405,7 @@ fn an_uninstall_that_ran_leaves_the_window_to_say_what_it_removed_and_the_next_w
             json!({"keep": true, "inApp": true})
         )]
     );
-    assert_eq!(*state.lock().unwrap(), LoginState::Off);
+    assert_eq!(*login.lock().unwrap(), LoginState::Off);
     assert_eq!(asked.calls(), ["uninstalled"]);
     harness.get_by_label("The watcher is removed");
     let (commands, _) = collected(&mut harness, 1);
@@ -1400,6 +1424,33 @@ fn an_uninstall_that_ran_leaves_the_window_to_say_what_it_removed_and_the_next_w
     );
     eframe::App::on_exit(harness.state_mut());
     assert_eq!(asked.calls(), ["uninstalled", "trash"]);
+}
+
+#[test]
+fn a_refused_uninstall_says_why_and_the_app_stays_out_of_the_trash() {
+    let why =
+        "/tmp/Documents holds files that are not PR Watch's (letter.txt): nothing was removed.";
+    let Uninstalling {
+        mut harness,
+        asked,
+        login,
+        ..
+    } = uninstall_pressed(
+        "uninstall-refused",
+        Said {
+            ok: false,
+            body: json!({"ok": false, "lines": [why]}),
+        },
+    );
+    harness.get_by_label("Uninstall did not finish");
+    harness.get_by_label(why);
+    assert_eq!(*login.lock().unwrap(), LoginState::On);
+
+    let stopper = asked.answer_the_stop();
+    eframe::App::on_exit(harness.state_mut());
+
+    stopper.join().unwrap();
+    assert_eq!(asked.calls(), ["stop window close"]);
 }
 
 #[test]

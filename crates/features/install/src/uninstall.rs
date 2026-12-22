@@ -6,10 +6,15 @@ use prw_types::SessionId;
 use std::collections::BTreeSet;
 use std::fs;
 
+use crate::defaultfolder::DefaultFolder;
 use crate::hook::Hook;
+use crate::purge::Purge;
 use crate::rules::Rules;
 use crate::skills::{Skills, Which};
 use crate::Error;
+
+const SIGN_INS_KEPT: &str =
+    "GitHub token and Jira login: kept, the PR Watch in ~/.pr-watch uses them too";
 
 pub struct Ask {
     pub keep: bool,
@@ -52,7 +57,15 @@ impl<'a> Uninstall<'a> {
             .collect()
     }
 
+    pub fn refuse(&self) -> Result<(), Error> {
+        if self.ask.keep {
+            return Ok(());
+        }
+        Purge::new(self.state_dir).refuse()
+    }
+
     pub fn run(&self) -> Result<Outcome, Error> {
+        self.refuse()?;
         let (state_dir, ask) = (self.state_dir, self.ask);
         let mut lines = Vec::new();
         let sessions = self.live();
@@ -102,10 +115,11 @@ impl<'a> Uninstall<'a> {
                 lines.push("session-agents: removed".into());
             }
         }
+        let signs_out = !ask.keep && DefaultFolder::is(state_dir);
         if !ask.keep {
-            lines.extend(self.purge()?);
+            lines.extend(self.purge(signs_out)?);
         }
-        lines.push(self.closing());
+        lines.push(self.closing(signs_out));
         Ok(Outcome { lines, left })
     }
 
@@ -116,28 +130,16 @@ impl<'a> Uninstall<'a> {
         hosts.into_iter().collect()
     }
 
-    fn purge(&self) -> Result<Vec<String>, Error> {
-        let state_dir = self.state_dir;
-        let home = prw_types::computer::Computer::user_dir();
-        if state_dir.as_os_str().is_empty()
-            || state_dir.parent().is_none()
-            || home.as_deref() == Some(state_dir)
-        {
-            return Err(Error::NotPurging(state_dir.to_path_buf()));
-        }
+    fn sign_out(&self) -> Vec<String> {
         let hosts = self.hosts();
-        let mut lines = Vec::new();
         if self.ask.dry {
-            for host in hosts {
-                lines.push(format!("would remove GitHub token for {host}"));
-            }
-            lines.push("would remove Jira login".into());
-            lines.push(format!(
-                "would remove {} and everything in it",
-                state_dir.display()
-            ));
-            return Ok(lines);
+            return hosts
+                .iter()
+                .map(|host| format!("would remove GitHub token for {host}"))
+                .chain(["would remove Jira login".into()])
+                .collect();
         }
+        let mut lines = Vec::new();
         for host in hosts {
             match self.tokens.forget_github(&host) {
                 Ok(()) => lines.push(format!("GitHub token for {host}: removed")),
@@ -148,28 +150,25 @@ impl<'a> Uninstall<'a> {
             Ok(()) => lines.push("Jira login: removed".into()),
             Err(why) => lines.push(format!("Jira login: not removed: {why}")),
         }
-        for file in [
-            state_dir.config(),
-            state_dir.config().with_extension("json.bak"),
-        ] {
-            let _ = fs::remove_file(file);
-        }
-        let removed = fs::remove_dir_all(state_dir)
-            .map(|()| {
-                format!(
-                    "removed {}: your settings, the state and the logs",
-                    state_dir.display()
-                )
-            })
-            .map_err(|why| Error::NotRemoved {
-                path: state_dir.to_path_buf(),
-                why,
-            })?;
-        lines.push(removed);
+        lines
+    }
+
+    fn purge(&self, signs_out: bool) -> Result<Vec<String>, Error> {
+        let folder = Purge::new(self.state_dir);
+        let mut lines = if signs_out {
+            self.sign_out()
+        } else {
+            vec![SIGN_INS_KEPT.into()]
+        };
+        lines.extend(if self.ask.dry {
+            folder.would()?
+        } else {
+            folder.run()?
+        });
         Ok(lines)
     }
 
-    fn closing(&self) -> String {
+    fn closing(&self, signs_out: bool) -> String {
         let ask = self.ask;
         if ask.dry {
             return "Dry run: nothing was removed.".into();
@@ -177,17 +176,17 @@ impl<'a> Uninstall<'a> {
         let what = if ask.keep {
             "the skill links, the waiting-PRs hook and the permission rule"
         } else {
-            "the skill links, the waiting-PRs hook, the permission rule, your settings, the state folder and the logs"
+            "the skill links, the waiting-PRs hook, the permission rule, your settings, the state and the logs"
         };
         let app = if ask.leave_app {
             " The app moves itself to the Trash and quits."
         } else {
             " To remove the app itself, drag it from Applications to the Trash."
         };
-        let revoke = if ask.keep {
-            ""
-        } else {
+        let revoke = if signs_out {
             " Tokens stay valid until you revoke them at GitHub and Atlassian."
+        } else {
+            ""
         };
         format!("Removed {what}.{app}{revoke}")
     }

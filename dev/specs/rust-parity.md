@@ -725,7 +725,7 @@ sessions | Names <job>-<ticket>-<repo>-<pr>, jobs plan/build/review/fix/conflict
 sessions | Second session of same job gets -2, -3; a name is never reused | in Rust: sessions/src/record.rs `claim` (round suffix from db rows) | record.rs 126-137
 sessions | tmux-unsafe characters replaced | different (part 2): only spaces replaced; "." ":" not | options.rs
 sessions | Message for a PR goes to the session the table names, not by name | in Rust: record.rs `of_pr`, fix/src/tell.rs | record.rs
-sessions | Old-named sessions keep their name until they end | in Rust: features/switch/src/old_files/names.rs, switch/ | switch crate
+sessions | Old-named sessions keep their name until they end | in Rust: types/src/oldpaths.rs, switch/ | switch crate
 sessions | Windows that are not jobs (chat, your own "mine") | in Rust: sessions/src/mine.rs, chat/src/session.rs | mine.rs
 
 ## settings
@@ -761,7 +761,7 @@ shortpasses | For YOUR PRs: conflict gets a solving session instead of a suggest
 skills | Review skills installed as your own writable copy, linked in ~/.claude/skills | in Rust: install/src/skills.rs | skills.rs
 skills | Update merges your edits with the release's (three-way), clash to Errors | in Rust: updates/src/apply.rs `merge_skills`, install/src/merge.rs | apply.rs 237-255
 skills | Ticket board as an extra, ticket-workflow skill switch | in Rust: install/src/board.rs, extras.rs | extras.rs
-skills | Channels of older versions closed at sync | in Rust: switch/src/old_files/names.rs removes "channels/" | names.rs
+skills | Channels of older versions closed at sync | in Rust: types/src/oldpaths.rs names "channels/", switch/src/old_files removes it | oldpaths.rs
 skills | Older install's skill links into a pr-watch copy replaced | in Rust: switch crate | switch/src
 skills | Which Claude session made an edit to an installed skill | missing | no skillauthor logic
 

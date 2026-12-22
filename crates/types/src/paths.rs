@@ -4,7 +4,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 37] = [
+pub const ENTRIES: [Entry; 51] = [
     Entry {
         path: "app.lock",
         owner: "prw-store's app lock",
@@ -189,6 +189,76 @@ pub const ENTRIES: [Entry; 37] = [
         path: "instructions/pages/<name>.md",
         owner: "prw-sessions' compose: the composed step page loaded into a session's system prompt",
         lifetime: "rewritten on each start of that step, kind and repo",
+    },
+    Entry {
+        path: "window-layout.json",
+        owner: "prw-app's layout store: the window's panes, sizes and folds",
+        lifetime: "kept; written as you move them",
+    },
+    Entry {
+        path: "window-layout.puffin",
+        owner: "prw-app's profile store (the developer edition only)",
+        lifetime: "kept until the next saved profile",
+    },
+    Entry {
+        path: "login-asked",
+        owner: "prw-window's login item: whether Open at login was asked",
+        lifetime: "kept, so it is asked once; Uninstall forgets it",
+    },
+    Entry {
+        path: "sleep-spans.json",
+        owner: "prw-types' uncounted: when the computer slept",
+        lifetime: "kept; the next sleep adds to it",
+    },
+    Entry {
+        path: "lent.json",
+        owner: "prw-core's lent: the commands a handed change lends a session",
+        lifetime: "kept; an entry goes when its change ends",
+    },
+    Entry {
+        path: "tokens/<host>",
+        owner: "prw-adapters' token files, for a system with no password store",
+        lifetime: "until you sign out",
+    },
+    Entry {
+        path: "skills/<skill>/<file>",
+        owner: "prw-install: your copy of each skill",
+        lifetime: "kept; an update merges into it",
+    },
+    Entry {
+        path: "skills-base/<skill>/<file>",
+        owner: "prw-install: the release's skills your copy came from",
+        lifetime: "kept; an update replaces it",
+    },
+    Entry {
+        path: "session-skills/skills/<skill>",
+        owner: "prw-core's session skills: links to the skills that load only in PR Watch's sessions",
+        lifetime: "kept; renewed at each start",
+    },
+    Entry {
+        path: "session-agents/<session>/",
+        owner: "prw-sessions' folder of an Antigravity session",
+        lifetime: "until the session ends",
+    },
+    Entry {
+        path: "launchd/<label>.plist, launchd/<label>.env",
+        owner: "prw-adapters' session start (macOS only)",
+        lifetime: "while the session's host starts",
+    },
+    Entry {
+        path: "refs/confluence/<page>/page.txt",
+        owner: "prw-settings: the text of a Confluence reference page",
+        lifetime: "kept; the next sync replaces it",
+    },
+    Entry {
+        path: "presets.json.broken",
+        owner: "prw-settings: your team presets that could not be read",
+        lifetime: "kept until the next one",
+    },
+    Entry {
+        path: ".update.lock",
+        owner: "prw-updates' lock",
+        lifetime: "locked while an update installs; the system drops the lock with the process",
     },
 ];
 

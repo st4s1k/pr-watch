@@ -2,9 +2,9 @@ use std::path::{Path, PathBuf};
 
 use prw_core::claude::{self, ClaudeSettings};
 use prw_core::session::{start, Tool};
-use prw_types::computer::Computer;
 use prw_types::statedir::StateDir;
 
+use crate::defaultfolder::DefaultFolder;
 use crate::HookError;
 use serde_json::{json, Value};
 
@@ -26,13 +26,6 @@ impl<'a> Hook<'a> {
         Hook { state_dir }
     }
 
-    fn is_own(&self) -> bool {
-        Computer::user_dir()
-            .map(|dir| dir.join(StateDir::FOLDER))
-            .as_deref()
-            == Some(self.state_dir)
-    }
-
     fn in_temp(path: &Path) -> bool {
         let mut roots = vec![
             std::env::temp_dir(),
@@ -49,7 +42,7 @@ impl<'a> Hook<'a> {
     }
 
     fn guard(&self, path: &Path) -> Result<(), HookError> {
-        if self.is_own() || Hook::in_temp(path) {
+        if DefaultFolder::is(self.state_dir) || Hook::in_temp(path) {
             Ok(())
         } else {
             Err(HookError::NotYours(self.state_dir.to_path_buf()))
@@ -58,7 +51,7 @@ impl<'a> Hook<'a> {
 
     fn command(&self) -> Result<String, HookError> {
         let exe = start::tool(Tool::TicketWorkflow).map_err(HookError::OwnPlace)?;
-        let folder = if self.is_own() {
+        let folder = if DefaultFolder::is(self.state_dir) {
             String::new()
         } else {
             format!(" --state-dir \"{}\"", self.state_dir.display())
@@ -196,7 +189,7 @@ impl<'a> Hook<'a> {
     }
 
     pub fn sync(&self, session_list: bool) -> Option<&'static str> {
-        if !self.is_own() {
+        if !DefaultFolder::is(self.state_dir) {
             return None;
         }
         let status = self.change(!session_list, true).ok()?.status;

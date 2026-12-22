@@ -24,9 +24,11 @@ fn listing(ids: &[&str]) -> Vec<serde_json::Value> {
     ids.iter().map(|id| json!({"id": id})).collect()
 }
 
-struct EmptySessions;
+struct Untouched(&'static [&'static str]);
 
-impl Sessions for EmptySessions {
+const NO_SESSIONS: Untouched = Untouched(&[]);
+
+impl Sessions for Untouched {
     fn start<'a>(
         &self,
         _id: &SessionId,
@@ -62,11 +64,11 @@ impl Sessions for EmptySessions {
     }
 
     fn end(&self, _id: &SessionId) -> Result<(), ClientError> {
-        unreachable!("empty sessions has nothing to end")
+        unreachable!("no session may end here")
     }
 
     fn list(&self) -> Vec<serde_json::Value> {
-        Vec::new()
+        listing(self.0)
     }
 
     fn resize(&self, _id: &SessionId, _cols: u16, _rows: u16) -> Result<(u16, u16), ClientError> {
@@ -212,7 +214,8 @@ fn each_live_session_is_ended_once_and_one_that_stays_is_left() {
 
 #[test]
 fn keep_off_forgets_each_host_and_jira_before_removing_config() {
-    let (home, state) = home("uninstall-tokens-purge");
+    let (home, _) = home("uninstall-tokens-purge");
+    let state = default_folder(&home);
     write_hosts_config(&state);
     let tokens = FakeTokens {
         require_exists: Some(state.config()),
@@ -224,7 +227,7 @@ fn keep_off_forgets_each_host_and_jira_before_removing_config() {
         leave_app: false,
     };
 
-    let done = Uninstall::new(&state, &EmptySessions, &tokens, &ask)
+    let done = Uninstall::new(&state, &NO_SESSIONS, &tokens, &ask)
         .run()
         .unwrap();
 
@@ -269,7 +272,7 @@ fn keep_on_leaves_tokens_untouched_and_unmentioned() {
         leave_app: false,
     };
 
-    let done = Uninstall::new(&state, &EmptySessions, &tokens, &ask)
+    let done = Uninstall::new(&state, &NO_SESSIONS, &tokens, &ask)
         .run()
         .unwrap();
 
@@ -288,7 +291,8 @@ fn keep_on_leaves_tokens_untouched_and_unmentioned() {
 
 #[test]
 fn dry_run_with_keep_off_lists_tokens_and_deletes_nothing() {
-    let (home, state) = home("uninstall-tokens-dry");
+    let (home, _) = home("uninstall-tokens-dry");
+    let state = default_folder(&home);
     write_hosts_config(&state);
     let tokens = FakeTokens::default();
     let ask = Ask {
@@ -297,7 +301,7 @@ fn dry_run_with_keep_off_lists_tokens_and_deletes_nothing() {
         leave_app: false,
     };
 
-    let done = Uninstall::new(&state, &EmptySessions, &tokens, &ask)
+    let done = Uninstall::new(&state, &NO_SESSIONS, &tokens, &ask)
         .run()
         .unwrap();
 
@@ -330,7 +334,8 @@ fn dry_run_with_keep_off_lists_tokens_and_deletes_nothing() {
 
 #[test]
 fn a_failing_token_delete_is_reported_and_the_rest_still_goes() {
-    let (home, state) = home("uninstall-tokens-fail");
+    let (home, _) = home("uninstall-tokens-fail");
+    let state = default_folder(&home);
     write_hosts_config(&state);
     let tokens = FakeTokens {
         fail_github: HashMap::from([("ghe.corp.example".into(), "keychain locked".into())]),
@@ -343,7 +348,7 @@ fn a_failing_token_delete_is_reported_and_the_rest_still_goes() {
         leave_app: false,
     };
 
-    let done = Uninstall::new(&state, &EmptySessions, &tokens, &ask)
+    let done = Uninstall::new(&state, &NO_SESSIONS, &tokens, &ask)
         .run()
         .unwrap();
 
@@ -371,5 +376,392 @@ fn a_failing_token_delete_is_reported_and_the_rest_still_goes() {
         done.lines
     );
     assert!(!state.exists(), "state folder still removed");
+    let _ = fs::remove_dir_all(home);
+}
+
+const PURGE: Ask = Ask {
+    keep: false,
+    dry: false,
+    leave_app: false,
+};
+const DRY: Ask = Ask { dry: true, ..PURGE };
+const KEEP: Ask = Ask {
+    keep: true,
+    ..PURGE
+};
+
+fn default_folder(home: &Path) -> StateDir {
+    let state = StateDir::new(home.join(".pr-watch"));
+    fs::create_dir_all(state.logs()).unwrap();
+    fs::write(state.config(), "{}\n").unwrap();
+    fs::write(state.db(), "db").unwrap();
+    fs::write(state.log("actions"), "a line\n").unwrap();
+    state
+}
+
+fn documents(home: &Path) -> StateDir {
+    let folder = StateDir::new(home.join("Documents"));
+    fs::create_dir_all(folder.logs()).unwrap();
+    fs::write(folder.config(), "{}\n").unwrap();
+    fs::write(folder.db(), "db").unwrap();
+    fs::write(folder.logs().join("mine.txt"), "my notes\n").unwrap();
+    fs::write(folder.join("letter.txt"), "dear you\n").unwrap();
+    folder
+}
+
+fn every_path(folder: &Path) -> Vec<PathBuf> {
+    let mut all = Vec::new();
+    let mut open = vec![folder.to_path_buf()];
+    while let Some(at) = open.pop() {
+        for entry in fs::read_dir(at).unwrap().flatten() {
+            if entry.file_type().unwrap().is_dir() {
+                open.push(entry.path());
+            }
+            all.push(entry.path());
+        }
+    }
+    all.sort();
+    all
+}
+
+fn refused_with_nothing_touched(home: &Path, state: &StateDir) -> Vec<String> {
+    let before = every_path(home);
+    [PURGE, DRY]
+        .iter()
+        .map(|ask| {
+            let tokens = FakeTokens::default();
+            let said = Uninstall::new(state, &Untouched(&["s1"]), &tokens, ask)
+                .run()
+                .map(|done| done.lines)
+                .expect_err("a refusal")
+                .to_string();
+            assert_eq!(every_path(home), before);
+            assert_eq!(tokens.github_calls(), Vec::<String>::new());
+            assert_eq!(tokens.jira_calls(), 0);
+            said
+        })
+        .collect()
+}
+
+struct Nested {
+    scratch: PathBuf,
+    above: PathBuf,
+    home: PathBuf,
+}
+
+impl Nested {
+    fn new(name: &str) -> Nested {
+        let (scratch, _) = home(name);
+        let above = scratch.join("above");
+        let home = above.join("home");
+        fs::create_dir_all(home.join("x")).unwrap();
+        fs::write(home.join("config.json"), "{}\n").unwrap();
+        std::env::set_var("HOME", &home);
+        Nested {
+            scratch,
+            above,
+            home,
+        }
+    }
+
+    fn refuses(&self, way: &Path) {
+        for line in refused_with_nothing_touched(&self.home, &StateDir::new(way)) {
+            assert!(line.contains("nothing was removed"), "{line}");
+            assert!(line.contains(&way.display().to_string()), "{line}");
+        }
+    }
+}
+
+impl Drop for Nested {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.scratch);
+    }
+}
+
+#[test]
+fn a_state_folder_that_is_or_holds_the_home_folder_is_refused_before_anything_goes() {
+    let nested = Nested::new("uninstall-wide");
+
+    nested.refuses(&nested.home.join("x").join(".."));
+    nested.refuses(&nested.above);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_to_the_home_folder_is_refused_before_anything_goes() {
+    let nested = Nested::new("uninstall-wide-link");
+    let link = nested.home.join("way-home");
+    std::os::unix::fs::symlink(&nested.home, &link).unwrap();
+
+    nested.refuses(&link);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_state_folder_whose_real_place_is_unknown_is_refused() {
+    let (home, _) = home("uninstall-loop");
+    std::os::unix::fs::symlink(home.join("round"), home.join("round")).unwrap();
+
+    refused_with_nothing_touched(&home, &StateDir::new(home.join("round")));
+
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn a_folder_shared_with_your_own_files_is_refused_and_they_are_named() {
+    let (home, _) = home("uninstall-shared");
+    let folder = documents(&home);
+
+    let said = refused_with_nothing_touched(&home, &folder);
+
+    let wanted = format!(
+        "{} holds files that are not PR Watch's (letter.txt): nothing was removed. Remove PR Watch's files there by hand, or uninstall with --keep.",
+        folder.display()
+    );
+    assert_eq!(said, [wanted.clone(), wanted]);
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn a_refusal_names_five_of_your_files_and_counts_the_rest() {
+    let (home, _) = home("uninstall-shared-many");
+    let folder = documents(&home);
+    for name in ["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"] {
+        fs::write(folder.join(name), "mine\n").unwrap();
+    }
+
+    let said = refused_with_nothing_touched(&home, &folder);
+
+    assert!(
+        said[0].contains("(a.txt, b.txt, c.txt, d.txt, e.txt and 1 more)"),
+        "{}",
+        said[0]
+    );
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn the_default_folder_keeps_your_file_and_says_so() {
+    let (home, _) = home("uninstall-default-yours");
+    let state = default_folder(&home);
+    let yours = state.join("letter.txt");
+    fs::write(&yours, "dear you\n").unwrap();
+    let before = every_path(&home);
+    let tokens = FakeTokens::default();
+
+    let dry = Uninstall::new(&state, &NO_SESSIONS, &tokens, &DRY)
+        .run()
+        .unwrap();
+
+    assert_eq!(every_path(&home), before);
+    let would = |line: &str| dry.lines.iter().any(|said| said == line);
+    let folder = state.display();
+    assert!(
+        would(&format!(
+            "would remove from {folder}: config.json, logs, pr-watch.db"
+        )),
+        "{:?}",
+        dry.lines
+    );
+    assert!(
+        would(&format!(
+            "would be left in {folder}: letter.txt: not written by PR Watch"
+        )),
+        "{:?}",
+        dry.lines
+    );
+
+    let done = Uninstall::new(&state, &NO_SESSIONS, &tokens, &PURGE)
+        .run()
+        .unwrap();
+
+    assert_eq!(every_path(&state), [yours]);
+    assert!(
+        done.lines.contains(&format!(
+            "left in {folder}: letter.txt: not written by PR Watch"
+        )),
+        "{:?}",
+        done.lines
+    );
+    for ask in [DRY, PURGE] {
+        let again = Uninstall::new(&state, &NO_SESSIONS, &tokens, &ask)
+            .run()
+            .unwrap();
+        assert!(
+            again
+                .lines
+                .contains(&format!("nothing of PR Watch is in {folder}")),
+            "{:?}",
+            again.lines
+        );
+    }
+    assert_eq!(every_path(&state), [state.join("letter.txt")]);
+    assert!(
+        !done.lines.iter().any(|line| line.contains("state folder")),
+        "the folder stays, so no line may say it went: {:?}",
+        done.lines
+    );
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn the_default_folder_goes_when_only_the_systems_own_files_are_beside_pr_watchs() {
+    let (home, _) = home("uninstall-default-clean");
+    let state = default_folder(&home);
+    for name in [".DS_Store", "Thumbs.db"] {
+        fs::write(state.join(name), "a view").unwrap();
+    }
+
+    Uninstall::new(&state, &NO_SESSIONS, &FakeTokens::default(), &PURGE)
+        .run()
+        .unwrap();
+
+    assert!(!state.exists());
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn a_second_uninstall_says_nothing_is_there() {
+    let (home, _) = home("uninstall-twice");
+    let state = default_folder(&home);
+    let run = || {
+        Uninstall::new(&state, &NO_SESSIONS, &FakeTokens::default(), &PURGE)
+            .run()
+            .unwrap()
+            .lines
+    };
+    run();
+
+    let second = run();
+
+    assert!(
+        second.contains(&format!("nothing of PR Watch is in {}", state.display())),
+        "{second:?}"
+    );
+    assert!(!state.exists());
+    let _ = fs::remove_dir_all(home);
+}
+
+#[cfg(unix)]
+#[test]
+fn an_entry_that_is_a_link_goes_and_what_it_points_to_stays() {
+    let (home, _) = home("uninstall-link");
+    let state = default_folder(&home);
+    let outside = home.join("big-disk");
+    fs::create_dir_all(&outside).unwrap();
+    fs::write(outside.join("clone.txt"), "mine\n").unwrap();
+    std::os::unix::fs::symlink(&outside, state.checkouts()).unwrap();
+
+    Uninstall::new(&state, &NO_SESSIONS, &FakeTokens::default(), &PURGE)
+        .run()
+        .unwrap();
+
+    assert!(!state.exists());
+    assert_eq!(every_path(&outside), [outside.join("clone.txt")]);
+    let _ = fs::remove_dir_all(home);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_linked_state_folder_goes_with_its_link() {
+    let (home, _) = home("uninstall-linked-folder");
+    let state = default_folder(&home);
+    let real = home.join("elsewhere");
+    fs::rename(&state, &real).unwrap();
+    std::os::unix::fs::symlink(&real, &state).unwrap();
+
+    Uninstall::new(&state, &NO_SESSIONS, &FakeTokens::default(), &PURGE)
+        .run()
+        .unwrap();
+
+    assert!(!real.exists());
+    assert!(fs::symlink_metadata(&state).is_err());
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn keep_on_removes_no_file_wherever_the_state_folder_is() {
+    let (home, _) = home("uninstall-keep-anywhere");
+    let folders = [
+        StateDir::new(home.join(".claude").join("..")),
+        documents(&home),
+        default_folder(&home),
+    ];
+    let before = every_path(&home);
+
+    for folder in folders {
+        let done = Uninstall::new(&folder, &NO_SESSIONS, &FakeTokens::default(), &KEEP)
+            .run()
+            .unwrap();
+
+        assert_eq!(every_path(&home), before, "{:?}", done.lines);
+    }
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn a_second_copys_folder_goes_and_the_sign_ins_it_shares_stay() {
+    let (home, second) = home("uninstall-second-copy");
+    write_hosts_config(&second);
+    fs::create_dir_all(second.tokens()).unwrap();
+    fs::write(second.tokens().join("github.com"), "its own").unwrap();
+    let first = default_folder(&home);
+    let before = every_path(&first);
+
+    for ask in [DRY, PURGE] {
+        let tokens = FakeTokens::default();
+        let done = Uninstall::new(&second, &NO_SESSIONS, &tokens, &ask)
+            .run()
+            .unwrap();
+
+        assert_eq!(tokens.github_calls(), Vec::<String>::new());
+        assert_eq!(tokens.jira_calls(), 0);
+        let about: Vec<&String> = done
+            .lines
+            .iter()
+            .filter(|line| line.contains("oken") || line.contains("Jira"))
+            .collect();
+        assert_eq!(
+            about,
+            ["GitHub token and Jira login: kept, the PR Watch in ~/.pr-watch uses them too"]
+        );
+        assert_eq!(second.exists(), ask.dry);
+    }
+    assert_eq!(every_path(&first), before);
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn a_default_folder_that_is_already_gone_still_signs_out() {
+    let (home, _) = home("uninstall-gone-signs-out");
+    let state = StateDir::new(home.join(".pr-watch"));
+    let tokens = FakeTokens::default();
+
+    Uninstall::new(&state, &NO_SESSIONS, &tokens, &PURGE)
+        .run()
+        .unwrap();
+
+    assert_eq!(tokens.github_calls(), ["github.com"]);
+    assert_eq!(tokens.jira_calls(), 1);
+    let _ = fs::remove_dir_all(home);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_default_folder_reached_by_a_link_is_the_default_folder() {
+    let (home, _) = home("uninstall-linked-default");
+    let state = default_folder(&home);
+    let real = home.join("elsewhere");
+    fs::rename(&state, &real).unwrap();
+    std::os::unix::fs::symlink(&real, &state).unwrap();
+    fs::write(real.join("letter.txt"), "dear you\n").unwrap();
+    let tokens = FakeTokens::default();
+
+    Uninstall::new(&state, &NO_SESSIONS, &tokens, &PURGE)
+        .run()
+        .unwrap();
+
+    assert_eq!(every_path(&real), [real.join("letter.txt")]);
+    assert_eq!(tokens.github_calls(), ["github.com"]);
     let _ = fs::remove_dir_all(home);
 }

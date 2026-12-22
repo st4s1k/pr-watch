@@ -672,10 +672,55 @@ mod the_waiting_prs_hook_of_the_real_home {
 }
 
 #[test]
-fn uninstall_with_keep_off_removes_saved_github_and_jira_tokens() {
+fn an_uninstall_run_in_the_home_folder_with_a_dot_as_state_folder_removes_nothing() {
     let w = World::new(&signed_in());
+    w.s.github_token("github.com", Some("tok-gh"));
+    let home = w.s.home();
+    fs::write(home.join("letter.txt"), "dear you").unwrap();
+    let before = snapshot(&w.s);
+
+    for args in [&["uninstall"][..], &["uninstall", "--dry-run"]] {
+        let run = w.s.prw_in(&home, &[("PRW_STATE_DIR", ".")], args);
+
+        assert_ne!(run.code, 0, "{}{}", run.out, run.err);
+        assert!(run.err.contains("nothing was removed"), "{}", run.err);
+        assert_eq!(snapshot(&w.s), before);
+        assert_eq!(w.s.security_calls(), Vec::<Vec<String>>::new());
+    }
+}
+
+#[test]
+fn an_uninstall_that_is_refused_leaves_the_app_running() {
+    let w = World::new(&signed_in());
+    let server = Server::start(&w.s, &[("PRW_RELEASE_DIR", &w.env[0].1)]);
+    fs::write(w.s.state().join("letter.txt"), "dear you").unwrap();
+
+    let typed = w.prw(&["uninstall"]);
+    let pressed = server.uninstall(prw_answers::uninstall::UninstallAsk {
+        keep: false,
+        in_app: true,
+    });
+
+    assert_ne!(typed.code, 0, "{}{}", typed.out, typed.err);
+    assert!(typed.err.contains("letter.txt"), "{}", typed.err);
+    assert!(pressed.body.contains("letter.txt"), "{}", pressed.body);
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    assert!(prw_store::applock::AppLock::is_running(
+        &prw_types::statedir::StateDir::new(w.s.state())
+    ));
+    drop(server);
+    assert!(w.s.state().join("letter.txt").is_file());
+}
+
+#[test]
+fn uninstall_with_keep_off_removes_saved_github_and_jira_tokens() {
+    let mut w = World::new(&signed_in());
+    let state = w.s.home().join(".pr-watch");
+    fs::create_dir_all(&state).unwrap();
+    w.env
+        .push(("PRW_STATE_DIR".into(), state.display().to_string()));
     fs::write(
-        w.s.state().join("config.json"),
+        state.join("config.json"),
         json!({
             "repos": [
                 {"repo": "acme/api", "host": "github.com"},
@@ -688,7 +733,7 @@ fn uninstall_with_keep_off_removes_saved_github_and_jira_tokens() {
     w.s.github_token("github.com", Some("tok-gh"));
     w.s.github_token("ghe.corp.example", Some("tok-ghe"));
     w.s.jira_login();
-    let private_gh = w.s.state().join("tokens").join("ghe.corp.example");
+    let private_gh = state.join("tokens").join("ghe.corp.example");
     fs::create_dir_all(private_gh.parent().unwrap()).unwrap();
     fs::write(&private_gh, "tok-priv").unwrap();
     w.s.old_jira_file();
@@ -748,5 +793,31 @@ fn uninstall_with_keep_off_removes_saved_github_and_jira_tokens() {
         "{}",
         gone.out
     );
+    assert!(!state.exists());
+}
+
+#[test]
+fn uninstall_of_a_second_copy_never_asks_the_keychain_for_the_first_copys_sign_ins() {
+    let w = World::new(&signed_in());
+    w.s.github_token("github.com", Some("tok-gh"));
+    w.s.jira_login();
+    w.s.old_jira_file();
+    let jira_file = w.s.home().join(".config").join("jira").join("credentials");
+    let private_gh = w.s.state().join("tokens").join("github.com");
+    fs::create_dir_all(private_gh.parent().unwrap()).unwrap();
+    fs::write(&private_gh, "tok-priv").unwrap();
+
+    let gone = w.prw(&["uninstall"]);
+
+    assert_eq!(gone.code, 0, "{}{}", gone.out, gone.err);
+    assert!(
+        gone.out.contains(
+            "GitHub token and Jira login: kept, the PR Watch in ~/.pr-watch uses them too"
+        ),
+        "{}",
+        gone.out
+    );
+    assert_eq!(w.s.security_calls(), Vec::<Vec<String>>::new());
+    assert!(jira_file.exists());
     assert!(!w.s.state().exists());
 }

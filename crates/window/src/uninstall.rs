@@ -13,6 +13,7 @@ pub enum Question {
     },
     Running,
     Done(Removed),
+    Refused(String),
 }
 
 #[derive(Default)]
@@ -59,17 +60,7 @@ impl UninstallState {
                         self.ran = true;
                         self.question = Question::Done(removed);
                     }
-                    Err(why) => {
-                        let lines = if why.is_empty() {
-                            Vec::new()
-                        } else {
-                            vec![why]
-                        };
-                        self.question = Question::Done(Removed {
-                            lines,
-                            left: vec!["the uninstall did not finish".into()],
-                        });
-                    }
+                    Err(why) => self.question = Question::Refused(why),
                 }
             }
         }

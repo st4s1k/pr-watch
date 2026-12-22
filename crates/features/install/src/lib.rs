@@ -1,5 +1,6 @@
 pub mod check;
 mod config;
+mod defaultfolder;
 mod error;
 pub mod extras;
 pub mod hook;
@@ -7,6 +8,8 @@ mod hookerror;
 pub mod howto;
 mod install;
 pub mod merge;
+mod owned;
+mod purge;
 pub mod rules;
 mod skill;
 pub mod skills;

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Uninstall removes only what PR Watch wrote, and never a folder of yours
+
+- **Fixed** Uninstall with **Keep my settings** off now removes only PR Watch's own files. A file of yours in `~/.pr-watch` stays, and Uninstall names it. When the state folder is your home folder, or another folder that also holds files of yours, Uninstall refuses before it stops or removes anything, says why, and the app stays. Before, it deleted the whole folder with everything in it.
+- **Fixed** Uninstall of a second copy, one whose state folder is not `~/.pr-watch`, leaves the saved GitHub tokens and Jira login alone and says so. Before, it signed the first copy out too.
+
 ### Repos, groups and team presets are one kind of list in Settings
 
 - **Changed** In Settings › Repos & rules, repos, groups and team presets now read the same way. The name stands at the left, its links in one column at the right, and what adds a new one under the list. A preset's Delete is now Remove, and its editor opens in its own place in the list. A repo says its name once, and "Pick from GitHub…" opens the list of your repos.

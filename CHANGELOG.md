@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Split usage source chart builder into smaller functions
+
+- **Changed** Nothing changes for you. `SourceView::typed` in `crates/features/usage/src/sourcechart.rs` is now split into smaller helper functions, dropping from 188 lines to 89.
+
 ### A review start that fails half way no longer keeps its lock on a teammate's PR for 3 hours
 
 - **Fixed** When PR Watch cannot save its data in the middle of a review's start, for example on a full disk, the review's lock can stay on the teammate's PR. The next start of that review now takes the old lock off and puts up its own. Before, each new start was refused, and the lock held the merge for up to 3 hours.

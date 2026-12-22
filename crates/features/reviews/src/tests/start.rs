@@ -141,6 +141,8 @@ mod parts {
     use prw_core::PlanError;
     use prw_pr::picture::Picture;
     use prw_store::prjob::MockJobSpawning;
+    use prw_store::store::SCHEMA;
+    use prw_store::testhelp::TestDb;
     use std::sync::Arc;
 
     const ID: &str = "orders-301-review";
@@ -303,6 +305,29 @@ mod parts {
             let start = mocks.reviews(state_dir, sessions, programs).start();
             start.go_on(ctx, KEY);
             start.go_on(ctx, "orders#999");
+        });
+    }
+
+    #[test]
+    fn a_go_on_to_a_session_whose_record_cannot_be_read_is_kept_and_told_once_after() {
+        let mut w = World::new("tell-unread");
+        w.running(ID);
+        w.live(ID, Kind::Review, "working", NOW - 60);
+        let sid: prw_types::SessionId = ID.parse().unwrap();
+        w.sessions
+            .expect_send()
+            .with(eq(sid), eq("continue"))
+            .times(1)
+            .returning(|_, _| Ok(()));
+        let mocks = Mocks::default();
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            let start = mocks.reviews(state_dir, sessions, programs).start();
+            TestDb::set_schema(&state_dir.db(), SCHEMA + 1).unwrap();
+            start.go_on(ctx, KEY);
+            start.send_held(ctx);
+            TestDb::set_schema(&state_dir.db(), SCHEMA).unwrap();
+            start.send_held(ctx);
+            start.send_held(ctx);
         });
     }
 

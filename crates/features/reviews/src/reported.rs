@@ -66,22 +66,32 @@ impl<'a> Reported<'a> {
 
     pub fn waits(conn: &Db, id: &str) -> Option<Wait> {
         let held = keep::Keep::on(conn).note_get(UNTOLD, id).ok().flatten()?;
-        Self::hearer(conn, &held)?.waits()
+        match Self::hearer(conn, &held) {
+            Ok(session) => session?.waits(),
+            Err(_) => Some(Wait::Unread),
+        }
     }
 
-    fn hearer(conn: &Db, held: &str) -> Option<Record> {
-        let (ticket, _) = held.split_once('\n')?;
-        Record::story_of(conn, &ticket.parse().ok()?)
-            .ok()?
-            .filter(|session| session.state != "ended")
+    fn hearer(conn: &Db, held: &str) -> Result<Option<Record>, prw_sessions::Error> {
+        let Some(ticket) = held
+            .split_once('\n')
+            .and_then(|(ticket, _)| ticket.parse().ok())
+        else {
+            return Ok(None);
+        };
+        Ok(Record::story_of(conn, &ticket)?.filter(|session| session.state != "ended"))
     }
 
     pub fn sweep(&self, conn: &Db) {
         for (id, held) in keep::Keep::on(conn).notes(UNTOLD).unwrap_or_default() {
             let (_, said) = held.split_once('\n').unwrap_or(("", &held));
             let done = match Self::hearer(conn, &held) {
-                None => true,
-                Some(session) => {
+                Err(why) => {
+                    log::action(&format!("report {id} waits, no session read: {why}"));
+                    false
+                }
+                Ok(None) => true,
+                Ok(Some(session)) => {
                     match Sender::new(self.state_dir, self.sessions).send(&session, said) {
                         Ok(Sent::NotNow(_)) => false,
                         Ok(Sent::Typed) => {

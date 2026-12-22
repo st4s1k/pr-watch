@@ -5,6 +5,7 @@ pub enum Wait {
     Approval,
     Start,
     Ended,
+    Unread,
 }
 
 impl Wait {
@@ -13,6 +14,7 @@ impl Wait {
             Wait::Approval => "once you answered",
             Wait::Start => "once it is ready",
             Wait::Ended => "when it runs again",
+            Wait::Unread => "once it can be read",
         }
     }
 }
@@ -23,6 +25,7 @@ impl fmt::Display for Wait {
             Wait::Approval => "waits for your approval in its window",
             Wait::Start => "is still starting",
             Wait::Ended => "has ended",
+            Wait::Unread => "has a record PR Watch cannot read right now",
         })
     }
 }

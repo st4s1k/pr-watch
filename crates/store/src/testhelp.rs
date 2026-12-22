@@ -18,6 +18,17 @@ impl TestDb {
         Ok(())
     }
 
+    pub fn set_schema(path: &Path, version: usize) -> Result<(), StoreError> {
+        let broken = |why| StoreError::NotOpened {
+            path: path.to_path_buf(),
+            why,
+        };
+        let conn = Connection::open(path).map_err(broken)?;
+        conn.execute_batch(&format!("PRAGMA user_version = {version}"))
+            .map_err(broken)?;
+        Ok(())
+    }
+
     pub fn refuse_inserts(path: &Path, table: &str, why: &str) -> Result<(), StoreError> {
         let broken = |why| StoreError::NotOpened {
             path: path.to_path_buf(),

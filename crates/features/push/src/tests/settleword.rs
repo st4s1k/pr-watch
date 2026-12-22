@@ -6,8 +6,10 @@ use prw_pr::picture::{Picture, Thread};
 use prw_pr::pr::Pr;
 use prw_sessions::record::Record;
 use prw_store::keep::SayEvent;
+use prw_store::store::SCHEMA;
+use prw_store::testhelp::TestDb;
 
-use crate::pushworld::{picture, World, KEY};
+use crate::pushworld::{picture, Mocks, World, KEY};
 
 use super::*;
 
@@ -327,5 +329,40 @@ fn a_late_word_with_nothing_to_resolve_tells_nobody() {
 
     assert!(heard.told.borrow().is_empty());
     assert!(heard.reopened.borrow().is_empty());
+    assert_eq!(world.note(HELD, KEY), None);
+}
+
+#[test]
+fn a_word_to_a_session_whose_record_cannot_be_read_is_kept_and_told_once_after() {
+    let mut world = pushed("settle-unread", &[]);
+    let state_dir = world.state_dir.clone();
+    let mut mocks = Mocks::default();
+    mocks
+        .sessions
+        .expect_send()
+        .withf(|host, text| host.as_str() == "fix-1" && text.contains("thread-one"))
+        .times(1)
+        .returning(|_, _| Ok(()));
+    let hears = SessionsHear {
+        state_dir: &state_dir,
+        parts: mocks.parts(),
+    };
+    let word = SettleWord { hears: &hears };
+
+    TestDb::set_schema(&state_dir.db(), SCHEMA + 1).unwrap();
+    {
+        let mut ctx = world.ctx(crate::pushworld::NOW);
+        let lane = DirectCtx::on(&mut ctx);
+        word.after_push_in(&lane, KEY, "pushed", &[]);
+        word.resend_in(&lane, KEY);
+    }
+    assert!(world.note(HELD, KEY).is_some());
+    TestDb::set_schema(&state_dir.db(), SCHEMA).unwrap();
+    {
+        let mut ctx = world.ctx(crate::pushworld::NOW);
+        let lane = DirectCtx::on(&mut ctx);
+        word.resend_in(&lane, KEY);
+        word.resend_in(&lane, KEY);
+    }
     assert_eq!(world.note(HELD, KEY), None);
 }

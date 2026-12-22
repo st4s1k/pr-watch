@@ -3,6 +3,7 @@ use mockall::predicate::eq;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
 use prw_store::store;
+use prw_store::testhelp::TestDb;
 
 fn world(name: &str) -> (StateDir, Db, Record) {
     let dir = StateDir::new(
@@ -284,6 +285,10 @@ fn each_wait_says_its_own_words() {
             Wait::Ended,
             "fix-1 has ended; it is sent when it runs again",
         ),
+        (
+            Wait::Unread,
+            "fix-1 has a record PR Watch cannot read right now; it is sent once it can be read",
+        ),
     ] {
         assert_eq!(format!("fix-1 {wait}; it is sent {}", wait.until()), said);
     }
@@ -376,4 +381,63 @@ fn a_message_read_while_the_session_ran_is_not_typed_after_it_ended() {
         sender.plain(&live, "go on").unwrap(),
         Sent::NotNow(Wait::Ended)
     );
+}
+
+fn unread(sent: impl FnOnce() -> Result<Sent, Error>, why: &str) {
+    let (sent, lines) = prw_core::log::captured(sent);
+
+    assert_eq!(sent.unwrap(), Sent::NotNow(Wait::Unread));
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("fix-orders-167") && line.contains(why)),
+        "{lines:?}"
+    );
+}
+
+#[test]
+fn a_message_waits_when_the_sessions_record_cannot_be_read() {
+    let (dir, mut conn, session) = world("unread");
+    let live = run_of(&mut conn, &session, 100);
+    TestDb::rename_table(&dir.db(), "sessions", "sessions_gone").unwrap();
+    let sessions = hears("go on", 0);
+    let sender = Sender::new(&dir, &sessions);
+
+    unread(|| sender.plain(&live, "go on"), "no such table: sessions");
+}
+
+#[test]
+fn a_message_waits_when_the_database_cannot_be_opened() {
+    let (dir, mut conn, session) = world("unopened");
+    let live = run_of(&mut conn, &session, 100);
+    TestDb::set_schema(&dir.db(), store::SCHEMA + 1).unwrap();
+    let sessions = hears("go on", 0);
+    let sender = Sender::new(&dir, &sessions);
+
+    unread(|| sender.plain(&live, "go on"), "pr-watch.db is at schema");
+}
+
+#[test]
+fn a_first_message_that_cannot_be_kept_waits_and_is_not_still_starting() {
+    let (dir, conn, session) = agy_world("wordless-unkept", "");
+    TestDb::refuse_updates(&dir.db(), "sessions", "the disk is full").unwrap();
+    let sessions = hears(OPENING, 0);
+    let sender = Sender::new(&dir, &sessions);
+
+    unread(
+        || Ok(sender.to_host(&session.id, "Add the gift flag")?),
+        "the disk is full",
+    );
+    assert_eq!(kept(&conn).first, "");
+}
+
+#[test]
+fn a_first_message_the_record_does_not_take_waits_for_the_start() {
+    let (dir, _conn, mut session) = world("wordless-untaken");
+    session.cli = prw_core::cli::Cli::Agy;
+    let sessions = hears(OPENING, 0);
+
+    let sent = Sender::new(&dir, &sessions).plain(&session, "Add the gift flag");
+
+    assert_eq!(sent.unwrap(), Sent::NotNow(Wait::Start));
 }

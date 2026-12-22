@@ -3,7 +3,7 @@ use crate::story::StoryLine;
 use crate::tell::{Tell, TOLD};
 use crate::wait::Wait;
 use crate::Error;
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
 use prw_core::session::ClientError;
 use prw_core::sessions::Sessions;
 use prw_store::keep;
@@ -57,10 +57,18 @@ impl<'a> Sender<'a> {
         given: Option<&Record>,
         text: &str,
     ) -> Result<Option<Sent>, ClientError> {
-        let mut conn = store::open(&self.state_dir.db()).ok();
-        let fresh = conn
-            .as_ref()
-            .and_then(|conn| Record::get(conn, id).ok().flatten());
+        let unread = |why: Error| {
+            log::action(&format!("{id}: nothing typed, its record failed: {why}"));
+            Ok(Some(Sent::NotNow(Wait::Unread)))
+        };
+        let mut conn = match store::open(&self.state_dir.db()) {
+            Ok(conn) => conn,
+            Err(why) => return unread(why.into()),
+        };
+        let fresh = match Record::get(&conn, id) {
+            Ok(fresh) => fresh,
+            Err(why) => return unread(why),
+        };
         if let (Some(kept), Some(given)) = (fresh.as_ref(), given) {
             if kept.state == "ended" && given.state != "ended" {
                 return Ok(Some(Sent::NotNow(Wait::Ended)));
@@ -78,18 +86,17 @@ impl<'a> Sender<'a> {
         if !session.unheard() {
             return Ok(None);
         }
-        let Some(conn) = conn.as_mut() else {
-            return Ok(Some(Sent::NotNow(Wait::Start)));
-        };
-        if !Record::take_first(conn, &session.id, text).unwrap_or(false) {
-            return Ok(Some(Sent::NotNow(Wait::Start)));
+        match Record::take_first(&mut conn, &session.id, text) {
+            Ok(true) => {}
+            Ok(false) => return Ok(Some(Sent::NotNow(Wait::Start))),
+            Err(why) => return unread(why),
         }
         if let Err(why) = self.open(session) {
-            Record::set_first(conn, &session.id, "").or_log("untyped first message");
+            Record::set_first(&mut conn, &session.id, "").or_log("untyped first message");
             return Err(why);
         }
         let now = clock::now().to_string();
-        keep::Keep::on(conn)
+        keep::Keep::on(&conn)
             .note_put(OPENED, session.id.as_str(), &now)
             .or_log("opening line note");
         Ok(Some(Sent::Typed))

@@ -3,6 +3,8 @@ use std::time::Duration;
 use prw_core::git::Failed;
 use prw_core::githost::PrState;
 use prw_pr::pr::Pr;
+use prw_store::store::SCHEMA;
+use prw_store::testhelp::TestDb;
 use prw_types::prkey::PrKey;
 use serde_json::json;
 
@@ -670,6 +672,20 @@ fn a_skip_word_whose_session_cannot_be_read_is_kept_and_told_after() {
 
     assert!(world.note("rebase-held", KEY).is_some());
     sessions_table(&world, "sessions_gone", "sessions");
+    told_once_when_idle(&mut world);
+}
+
+#[test]
+fn a_skip_word_the_sender_cannot_read_the_record_for_is_kept_and_told_once_after() {
+    let mut world = with_ticket_session("skip-sender-unread", "idle");
+    let db = world.state_dir.db();
+    TestDb::set_schema(&db, SCHEMA + 1).unwrap();
+
+    skipped(&mut world, &no_send());
+    resent(&mut world, &no_send());
+
+    assert!(world.note("rebase-held", KEY).is_some());
+    TestDb::set_schema(&db, SCHEMA).unwrap();
     told_once_when_idle(&mut world);
 }
 

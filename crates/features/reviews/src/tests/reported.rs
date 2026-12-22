@@ -3,6 +3,8 @@ use crate::sessionworld::{World, KEY, NOW};
 use mockall::predicate::eq;
 use prw_core::session::ClientError;
 use prw_pr::picture::Picture;
+use prw_store::store::SCHEMA;
+use prw_store::testhelp::TestDb;
 
 const REVIEW: &str = "orders-301-review";
 const PLAN: &str = "plan-b";
@@ -121,4 +123,47 @@ fn a_kept_report_whose_story_session_ended_is_dropped_and_nothing_is_sent() {
     reported.sweep(&w.conn);
 
     assert_eq!(Reported::waits(&w.conn, "r1"), None);
+}
+
+#[test]
+fn a_report_to_a_session_whose_record_cannot_be_read_is_kept_and_told_once_after() {
+    let mut w = world(true);
+    let plan: prw_types::SessionId = PLAN.parse().unwrap();
+    w.sessions
+        .expect_send()
+        .with(
+            eq(plan),
+            eq("ORD-5 review of #301 reported: it broke (record r1)"),
+        )
+        .times(1)
+        .returning(|_, _| Ok(()));
+    let state_dir = w.state_dir();
+    let reported = Reported::of(&state_dir, &w.sessions);
+
+    TestDb::set_schema(&state_dir.db(), SCHEMA + 1).unwrap();
+    assert_eq!(reported.told(&w.conn, REVIEW, "r1", "it broke"), None);
+    reported.sweep(&w.conn);
+    TestDb::set_schema(&state_dir.db(), SCHEMA).unwrap();
+    reported.sweep(&w.conn);
+    reported.sweep(&w.conn);
+}
+
+#[test]
+fn a_kept_report_stays_while_the_sessions_cannot_be_read_and_is_told_once_after() {
+    let mut w = world(true);
+    set_state(&mut w.conn, PLAN, "waits_for_approval");
+    w.sessions.expect_send().times(1).returning(|_, _| Ok(()));
+    let state_dir = w.state_dir();
+    let reported = Reported::of(&state_dir, &w.sessions);
+    reported.told(&w.conn, REVIEW, "r1", "it broke");
+    set_state(&mut w.conn, PLAN, "idle");
+
+    TestDb::rename_table(&state_dir.db(), "sessions", "sessions_gone").unwrap();
+    reported.sweep(&w.conn);
+    let unread = Reported::waits(&w.conn, "r1");
+    TestDb::rename_table(&state_dir.db(), "sessions_gone", "sessions").unwrap();
+    reported.sweep(&w.conn);
+    reported.sweep(&w.conn);
+
+    assert_eq!(unread, Some(Wait::Unread));
 }

@@ -58,7 +58,7 @@ pub trait ToolsWorld: PassWorld {
     fn plan_path(&mut self, slug: &str) -> String;
     fn write(&mut self, path: &str, text: &str);
     fn touched(&mut self, from: &str, to: &str, paths: &[String]) -> Option<Vec<String>>;
-    fn ready(&mut self) -> bool;
+    fn ready(&mut self) -> crate::session::waits::Ready;
     fn hold_while(&mut self);
     fn claim(&mut self, item: &str) -> bool;
     fn over(&mut self) -> Option<u32>;
@@ -324,7 +324,7 @@ impl ToolsLoop {
                 built.again();
                 continue;
             }
-            if !w.ready() {
+            if w.ready() != (crate::session::waits::Ready::Go { waited: false }) {
                 continue;
             }
             if w.first_lifted().map(|now| now.name) != lifted.as_ref().map(|p| p.name.clone()) {

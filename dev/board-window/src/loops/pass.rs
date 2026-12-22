@@ -60,7 +60,7 @@ impl Pass {
         }
     }
 
-    pub fn ready(&mut self) -> bool {
+    pub fn ready(&mut self) -> Ready {
         let lane = self.id();
         Waits::ready(
             &self.waits,
@@ -73,7 +73,7 @@ impl Pass {
                 wait_only: false,
             },
             &mut || false,
-        ) == Ready::Go
+        )
     }
 
     pub fn room_of(words: &str) -> String {

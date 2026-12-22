@@ -669,7 +669,7 @@ impl Sessions for Real {
         LaneStart(&ship).session(&ship.q.branch.repo, task, label, size, item, ask)
     }
 
-    fn ready(&self) -> bool {
+    fn ready(&self) -> crate::session::waits::Ready {
         self.pass.borrow_mut().ready()
     }
 

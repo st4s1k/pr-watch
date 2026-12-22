@@ -570,6 +570,16 @@ impl<'a> Run<'a> {
         Next::Again
     }
 
+    fn wait_ready(&mut self, from: String) -> Option<Next> {
+        match self.sessions.ready() {
+            crate::session::waits::Ready::Go { waited: false } => None,
+            crate::session::waits::Ready::Go { waited: true } => Some(Next::Again),
+            crate::session::waits::Ready::Ended | crate::session::waits::Ready::HolderGoesOn => {
+                Some(self.again_on(from))
+            }
+        }
+    }
+
     fn again_on(&mut self, from: String) -> Next {
         self.start = from;
         Next::Again
@@ -666,8 +676,8 @@ impl<'a> Run<'a> {
             self.built.again();
             return self.again_on(from);
         }
-        if !self.sessions.ready() {
-            return self.again_on(from);
+        if let Some(next) = self.wait_ready(from.clone()) {
+            return next;
         }
         if self.queue.first_lifted().map(|now| now.name) != lifted.as_ref().map(|p| p.name.clone())
         {

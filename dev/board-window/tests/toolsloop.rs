@@ -78,7 +78,7 @@ struct Kit {
     pause_at: String,
     wait: String,
     on_sleep: Option<fn(&mut Kit)>,
-    on_ready: Option<fn(&mut Kit) -> bool>,
+    on_ready: Option<fn(&mut Kit) -> prw_dev::session::waits::Ready>,
     pictures: Vec<bool>,
     pictured: Vec<String>,
     held_asks: Vec<String>,
@@ -409,8 +409,11 @@ impl ToolsWorld for Kit {
     fn touched(&mut self, _from: &str, _to: &str, _paths: &[String]) -> Option<Vec<String>> {
         Some(vec![])
     }
-    fn ready(&mut self) -> bool {
-        self.on_ready.is_none_or(|ready| ready(self))
+    fn ready(&mut self) -> prw_dev::session::waits::Ready {
+        self.on_ready.map_or(
+            prw_dev::session::waits::Ready::Go { waited: false },
+            |ready| ready(self),
+        )
     }
     fn hold_while(&mut self) {
         self.step("hold while".into());
@@ -703,7 +706,7 @@ fn a_mark_made_during_the_wait_goes_first() {
         if marked {
             w.on_ready = Some(|w| {
                 w.req = Some(asked());
-                true
+                prw_dev::session::waits::Ready::Go { waited: false }
             });
         }
         ToolsLoop::run(&mut w);
@@ -821,7 +824,7 @@ fn a_stop_while_paused_starts_no_session() {
     w.items = vec![Some(small())];
     w.on_ready = Some(|w| {
         w.stopping = true;
-        false
+        prw_dev::session::waits::Ready::Ended
     });
     assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.tasks, Vec::<String>::new());
@@ -1178,7 +1181,7 @@ fn a_picture_is_checked_only_after_the_gate_and_ready() {
     paused.items = vec![Some(small())];
     paused.on_ready = Some(|w| {
         w.stopping = true;
-        false
+        prw_dev::session::waits::Ready::Ended
     });
     assert_eq!(ToolsLoop::run(&mut paused), LoopEnd::Stopped);
     assert!(paused.pictured.is_empty(), "{:?}", paused.pictured);
@@ -1260,7 +1263,7 @@ fn a_worker_asks_for_no_picture_of_an_item_another_worker_holds() {
         if let Some((claims, _)) = &w.shared {
             claims.borrow_mut().insert(1, ITEM.to_string());
         }
-        true
+        prw_dev::session::waits::Ready::Go { waited: false }
     });
     assert_eq!(ToolsLoop::run(&mut second), LoopEnd::Stopped);
     assert_eq!(second.pictured, [SECOND]);
@@ -1379,4 +1382,21 @@ fn a_gate_wait_writes_its_room_and_end() {
     assert_eq!(wait.fields["for"], "gate");
     assert_eq!(wait.fields["room"], "11:31");
     assert_eq!(wait.fields["result"], "gate open");
+}
+
+#[test]
+fn waking_from_a_pause_repicks_from_queue_and_main() {
+    let mut w = kit();
+    w.items = vec![Some(small()), Some(sized(SECOND, "S"))];
+    w.sessions = vec![ended("READY abc Second item.", "opus")];
+    w.on_ready = Some(|w| {
+        if w.items.len() == 1 {
+            prw_dev::session::waits::Ready::Go { waited: true }
+        } else {
+            prw_dev::session::waits::Ready::Go { waited: false }
+        }
+    });
+    assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.count("land Second item. tools/second-item"), 1);
+    assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 0);
 }

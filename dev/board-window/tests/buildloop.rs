@@ -107,7 +107,7 @@ struct Kit {
     queue: QueueFlags,
     on_session: Option<fn(&mut Kit)>,
     on_park: Option<fn(&mut Kit)>,
-    on_ready: Option<fn(&mut Kit) -> bool>,
+    on_ready: Option<fn(&mut Kit) -> prw_dev::session::waits::Ready>,
     on_shipped: Option<fn(&mut Kit)>,
     shipped_count: usize,
     part_files: Vec<(String, u32, String)>,
@@ -744,9 +744,12 @@ impl Sessions for Roles {
         }
         next(&mut w.sessions).unwrap_or_else(|| ended("", "opus"))
     }
-    fn ready(&self) -> bool {
+    fn ready(&self) -> prw_dev::session::waits::Ready {
         let on_ready = self.borrow().on_ready;
-        on_ready.is_none_or(|ready| ready(&mut self.borrow_mut()))
+        on_ready.map_or(
+            prw_dev::session::waits::Ready::Go { waited: false },
+            |ready| ready(&mut self.borrow_mut()),
+        )
     }
     fn over(&self) -> Option<u32> {
         self.borrow().over
@@ -1835,7 +1838,7 @@ fn your_pause_holds_a_high_item() {
     w.lifted = vec![high("Second.")];
     w.on_ready = Some(|w| {
         w.stopping = true;
-        false
+        prw_dev::session::waits::Ready::Ended
     });
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.tasks, Vec::<String>::new());
@@ -1902,7 +1905,7 @@ fn an_item_made_high_during_the_wait_before_a_session_goes_first() {
     );
     w.on_ready = Some(|w| {
         lifted_once(w);
-        true
+        prw_dev::session::waits::Ready::Go { waited: false }
     });
     run(&mut w);
     assert_eq!(w.built()[0], "Second.");
@@ -3794,4 +3797,25 @@ fn a_failed_build_on_main_after_shipping_retry_still_stops() {
     assert_eq!(run(&mut w), LoopEnd::Stopping);
     assert!(w.says("stopping: the build session did not finish"));
     assert_eq!(w.tasks.len(), 3);
+}
+
+#[test]
+fn waking_from_a_pause_repicks_from_queue_and_main() {
+    let mut w = kit("", &["Old.", "New.", ""], vec![ready("sha1", "New.")]);
+    w.head = "main0".into();
+    w.on_ready = Some(|w| {
+        if w.head == "main0" {
+            w.head = "main1".into();
+            prw_dev::session::waits::Ready::Go { waited: true }
+        } else {
+            prw_dev::session::waits::Ready::Go { waited: false }
+        }
+    });
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.built(), ["New."]);
+    assert!(
+        w.tasks[0].contains("build on commit main1"),
+        "{}",
+        w.tasks[0]
+    );
 }

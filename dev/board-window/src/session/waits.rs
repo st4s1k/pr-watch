@@ -15,7 +15,7 @@ pub struct Waits;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ready {
-    Go,
+    Go { waited: bool },
     Ended,
     HolderGoesOn,
 }
@@ -105,6 +105,7 @@ impl Waits {
         let mut said = String::new();
         let mut h = Hold::default();
         let mut pause = None;
+        let mut waited = false;
         loop {
             if over() {
                 return Self::end(state, Ready::Ended);
@@ -130,10 +131,11 @@ impl Waits {
                     }
                     state.waiting(hold);
                     standing::update_current(|s, now| s.set_wait(WaitWhy::Hold, None, now));
+                    waited = true;
                     clock.nap(POLL);
                     continue;
                 }
-                return Self::end(state, Ready::Go);
+                return Self::end(state, Ready::Go { waited });
             }
             if !held.is_empty() {
                 return Self::holder_goes_on(state, &why);
@@ -151,6 +153,7 @@ impl Waits {
             });
             pause.get_or_insert_with(|| crate::pausespan::PauseSpan::of(&why).entered());
             said = why;
+            waited = true;
             clock.nap(LOOK);
         }
     }

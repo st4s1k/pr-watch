@@ -221,7 +221,7 @@ impl ToolsWorld for Real {
         LaneStart(&self.ship()).touched(from, to, paths)
     }
 
-    fn ready(&mut self) -> bool {
+    fn ready(&mut self) -> crate::session::waits::Ready {
         self.pass.ready()
     }
 

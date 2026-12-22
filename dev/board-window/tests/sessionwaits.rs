@@ -146,7 +146,7 @@ fn a_red_health_check_does_not_hold_the_locks_holder() {
 #[test]
 fn the_locks_holder_starts_when_nothing_holds() {
     let mut w = world(&[]);
-    assert_eq!(holder_start(&mut w), Ready::Go);
+    assert_eq!(holder_start(&mut w), Ready::Go { waited: false });
     assert_eq!(w.said, Vec::<String>::new());
     assert_eq!(w.slept, Vec::<u64>::new());
 }
@@ -275,4 +275,22 @@ fn pause_and_health_red_emit_wait_paused_child_span() {
     assert_eq!(wait.name, "wait");
     assert_eq!(wait.fields["for"], "paused");
     assert_eq!(wait.parent.as_ref(), Some(&session.id));
+}
+
+#[test]
+fn ready_reports_whether_it_waited() {
+    let mut clear = world(&[]);
+    assert_eq!(
+        waits_start(&mut clear, "", "", "", false, &mut || false),
+        Ready::Go { waited: false }
+    );
+
+    let mut paused = Fake {
+        red: [Some("red: main is red"), None].into(),
+        ..world(&[])
+    };
+    assert_eq!(
+        waits_start(&mut paused, "", "", "", false, &mut || false),
+        Ready::Go { waited: true }
+    );
 }

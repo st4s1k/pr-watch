@@ -250,7 +250,10 @@ pub fn waits_ready(
     wait_only: bool,
     over: &mut dyn FnMut() -> bool,
 ) -> bool {
-    waits_start(w, file, held, item, wait_only, over) == Ready::Go
+    matches!(
+        waits_start(w, file, held, item, wait_only, over),
+        Ready::Go { .. }
+    )
 }
 
 pub fn waits_start(

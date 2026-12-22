@@ -99,6 +99,14 @@ impl World {
             .collect()
     }
 
+    fn break_record(&mut self, session: &Record) {
+        let id = session.id.as_str();
+        self.conn
+            .write(|tx| tx.exec("UPDATE sessions SET kind = 'broken' WHERE id = ?1", [id]))
+            .unwrap();
+        assert!(Record::get(&self.conn, &session.id).is_err());
+    }
+
     fn open_errors(&self) -> Vec<prw_errors::Record> {
         prw_errors::Record::list(&self.conn, true)
             .unwrap()
@@ -413,6 +421,63 @@ fn a_failed_connection_stops_the_payment_of_this_check_and_keeps_every_debt() {
 
     assert_eq!(jira.reads(), 1);
     assert_eq!(world.owed().len(), 3);
+}
+
+#[test]
+fn a_record_that_cannot_be_read_keeps_its_debt() {
+    let mut world = World::new("unreadable");
+    let jira = Jira::default();
+    let session = world.session("PRJ-2", Kind::Build, &FIVE_MINUTES);
+    world.end(&session);
+    world.break_record(&session);
+
+    let ((), lines) = log::captured(|| {
+        Worked::of(&world.state_dir).pay(&mut world.conn, &jira.board());
+    });
+
+    assert_eq!(world.owed().len(), 1);
+    assert_eq!(jira.posted(), []);
+    assert_eq!(lines.len(), 1);
+    assert!(lines[0]
+        .starts_with("PRJ-2-orders-build: its record could not be read, its time stays owed: "));
+}
+
+#[test]
+fn a_record_that_cannot_be_read_does_not_hold_back_the_other_debts() {
+    let mut world = World::new("unreadable-first");
+    let jira = Jira::default();
+    let first = world.session("PRJ-2", Kind::Build, &FIVE_MINUTES);
+    let second = world.session("PRJ-3", Kind::Build, &FIVE_MINUTES);
+    world.end(&first);
+    world.end(&second);
+    let now = clock::now();
+    world.age(&first, now - 60);
+    world.age(&second, now);
+    world.break_record(&first);
+
+    Worked::of(&world.state_dir).pay(&mut world.conn, &jira.board());
+
+    assert_eq!(world.owed(), ["PRJ-2-orders-build"]);
+    assert_eq!(jira.posted(), [("PRJ-3".to_string(), 300)]);
+}
+
+#[test]
+fn a_debt_whose_session_is_gone_is_cleared() {
+    let mut world = World::new("no-session");
+    let jira = Jira::default();
+    let session = world.session("PRJ-2", Kind::Build, &FIVE_MINUTES);
+    world.end(&session);
+    let id = session.id.as_str();
+    world
+        .conn
+        .write(|tx| tx.exec("DELETE FROM sessions WHERE id = ?1", [id]))
+        .unwrap();
+    assert_eq!(world.owed().len(), 1);
+
+    Worked::of(&world.state_dir).pay(&mut world.conn, &jira.board());
+
+    assert_eq!(jira.reads(), 0);
+    assert_eq!(world.owed(), Vec::<String>::new());
 }
 
 #[test]

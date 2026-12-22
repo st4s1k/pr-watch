@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Time a session still owes to Jira is kept when its record cannot be read
+
+- **Fixed** When PR Watch cannot read an ended session's record, it keeps the work time that is still to be logged in Jira. It says so in the Activity log and tries again at the next check, for at most 30 days. Before, that time was dropped without a word.
+
 ### Your GitHub login works in any letter case in Settings
 
 - **Fixed** Your GitHub login may now be typed in any letter case in Settings. Before, with "OctoCat" typed for "octocat", a review's lock could stay on a teammate's PR as "changes requested". An approval that a lock took away did not come back. A session could not edit your comment or close your thread.

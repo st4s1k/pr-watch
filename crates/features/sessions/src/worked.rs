@@ -324,9 +324,19 @@ impl<'a> Worked<'a> {
 
     pub fn pay(&self, conn: &mut Db, board: &dyn TicketBoard) {
         for owing in Debt::all(conn) {
-            let Some(session) = Record::get(conn, &owing.id).ok().flatten() else {
-                Debt::settle(conn, &owing);
-                continue;
+            let session = match Record::get(conn, &owing.id) {
+                Ok(Some(session)) => session,
+                Ok(None) => {
+                    Debt::settle(conn, &owing);
+                    continue;
+                }
+                Err(why) => {
+                    log::action(&format!(
+                        "{}: its record could not be read, its time stays owed: {why}",
+                        owing.id
+                    ));
+                    continue;
+                }
             };
             if Self::times_of(&session, owing.debt.conversation.as_ref()).is_empty() {
                 self.give_up(conn, &owing, "no conversation is left to count");

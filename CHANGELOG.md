@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### "Keep logs for" also holds for a log that an older version began
+
+- **Fixed** The dashboard log is now put away once a day, like every other log. It is deleted after the days you set in **Keep logs for**. Before, a dashboard log that an older version of PR Watch had begun was never put away, so it kept growing.
+
 ### In a chat, Attach, Text… pressed again keeps the text you already pasted
 
 - **Fixed** With a text in the chat's **Add a text** box, pressing **Attach**, **Text…** again emptied the box. Now the text stays, and the cursor goes to its box, so you can go on writing.

@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::fmt::Debug;
 use std::fmt::Write as _;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, BufRead, BufReader, Write};
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
@@ -235,13 +235,13 @@ impl Logs<'_> {
             else {
                 continue;
             };
-            let Some(day) = first_day(&path).filter(|day| *day < today) else {
+            let Some(day) = first_day(&path)?.filter(|day| *day < today) else {
                 continue;
             };
             fs::create_dir_all(&archive)?;
             if name == SPANS {
-                let text = fs::read_to_string(&path).unwrap_or_default();
-                done.spans = Some(SpanDay::read(&day, &text));
+                let bytes = fs::read(&path)?;
+                done.spans = Some(SpanDay::read(&day, &String::from_utf8_lossy(&bytes)));
             }
             let part = archive.join(format!("{name}-{day}.part"));
             fs::rename(&path, &part)?;
@@ -263,10 +263,26 @@ impl Logs<'_> {
     }
 }
 
-fn first_day(path: &Path) -> Option<String> {
-    let text = fs::read_to_string(path).ok()?;
-    let day = text.get(..10)?;
-    clock::parse(day).map(|_| day.to_string())
+fn first_day(path: &Path) -> io::Result<Option<String>> {
+    let file = File::open(path)?;
+    let meta = file.metadata()?;
+    if meta.len() == 0 {
+        return Ok(None);
+    }
+    let mut lines = BufReader::new(file);
+    let mut line = Vec::new();
+    while lines.read_until(b'\n', &mut line)? > 0 {
+        if let Some(day) = day_at_start(&line) {
+            return Ok(Some(day));
+        }
+        line.clear();
+    }
+    Ok(Some(clock::day(clock::secs(meta.modified()?))))
+}
+
+fn day_at_start(line: &[u8]) -> Option<String> {
+    let start = std::str::from_utf8(line.get(..10)?).ok()?;
+    clock::parse(start).map(clock::day)
 }
 
 fn append_gzip(from: &Path, to: &Path) -> io::Result<()> {

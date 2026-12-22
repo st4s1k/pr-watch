@@ -88,6 +88,95 @@ fn the_8th_day_s_spans_archive_goes() {
     assert!(state.archive().join("spans-2026-12-02.log.gz").exists());
 }
 
+fn rotated_at_noon_of_the_9th(test: &str, text: &[u8], changed: &str) -> (StateDir, Rotated) {
+    let state = StateDir::new(prw_types::fresh_dir(&format!("prw-log-{test}")));
+    std::fs::create_dir_all(state.logs()).unwrap();
+    let path = state.log(DASHBOARD);
+    std::fs::write(&path, text).unwrap();
+    let changed = u64::try_from(clock::parse(changed).unwrap()).unwrap();
+    let file = OpenOptions::new().append(true).open(&path).unwrap();
+    file.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(changed))
+        .unwrap();
+    let noon = clock::parse("2026-12-09T12:00:00Z").unwrap();
+    let rotated = Logs::new(&state).rotate(7, noon).unwrap();
+    (state, rotated)
+}
+
+fn assert_put_away_under(day: &str, state: &StateDir, rotated: &Rotated) {
+    assert_eq!(rotated.archived, 1);
+    assert!(!state.log(DASHBOARD).exists());
+    let archive = state.archive().join(format!("{DASHBOARD}-{day}.log.gz"));
+    assert!(archive.exists(), "{}", archive.display());
+}
+
+fn assert_stays(state: &StateDir, rotated: &Rotated) {
+    assert_eq!(rotated.archived, 0);
+    assert!(state.log(DASHBOARD).exists());
+}
+
+#[test]
+fn a_log_goes_by_its_first_dated_line_when_older_lines_have_no_date() {
+    let (state, rotated) = rotated_at_noon_of_the_9th(
+        "undated-then-yesterday",
+        b"Quit: app stopped\n2026-12-08T10:00:00Z x\n2026-12-09T10:00:00Z y\n",
+        "2026-12-09T10:00:00Z",
+    );
+    assert_put_away_under("2026-12-08", &state, &rotated);
+}
+
+#[test]
+fn a_log_whose_first_dated_line_is_of_today_stays() {
+    let (state, rotated) = rotated_at_noon_of_the_9th(
+        "undated-then-today",
+        b"Quit: app stopped\n2026-12-09T10:00:00Z x\n",
+        "2026-12-08T10:00:00Z",
+    );
+    assert_stays(&state, &rotated);
+}
+
+#[test]
+fn a_log_with_no_date_goes_by_the_day_of_its_last_change() {
+    let text = b"Quit: app stopped\nrelaunch failed\n";
+    let (state, rotated) =
+        rotated_at_noon_of_the_9th("undated-yesterday", text, "2026-12-08T10:00:00Z");
+    assert_put_away_under("2026-12-08", &state, &rotated);
+    let (state, rotated) =
+        rotated_at_noon_of_the_9th("undated-today", text, "2026-12-09T10:00:00Z");
+    assert_stays(&state, &rotated);
+}
+
+#[test]
+fn a_log_with_bytes_that_are_no_utf8_is_put_away() {
+    let (state, rotated) = rotated_at_noon_of_the_9th(
+        "no-utf8",
+        b"Quit: \xff\xfe\n2026-12-08T10:00:00Z x\n",
+        "2026-12-09T10:00:00Z",
+    );
+    assert_put_away_under("2026-12-08", &state, &rotated);
+}
+
+#[test]
+fn an_empty_log_has_nothing_to_put_away() {
+    let (state, rotated) = rotated_at_noon_of_the_9th("empty", b"", "2026-12-08T10:00:00Z");
+    assert_stays(&state, &rotated);
+}
+
+#[test]
+fn a_spans_line_that_is_no_utf8_does_not_hide_the_day_s_other_spans() {
+    let state = state_with_spans("spans-no-utf8", "");
+    std::fs::write(
+        state.log(SPANS),
+        b"\xff\n2026-12-07T10:00:00Z {\"ms\":40.0,\"span\":\"github.call\"}\n",
+    )
+    .unwrap();
+    let now = clock::parse("2026-12-09").unwrap();
+    let day = Logs::new(&state).rotate(7, now).unwrap().spans;
+    let day = day.expect("the day's spans were read");
+    assert_eq!(day.day.as_deref(), Some("2026-12-07"));
+    assert_eq!(day.spans.len(), 1);
+    assert_eq!(day.spans[0].count, 1);
+}
+
 #[test]
 fn log_lines_redact_secrets_and_keep_plain_lines_under_limit() {
     let state =

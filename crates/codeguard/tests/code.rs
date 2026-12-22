@@ -4027,10 +4027,9 @@ mod local_paths {
 
     const RECEIVERS: [&str; 6] = ["path", "folder", "file", "place", "dir", "program"];
 
-    const ALLOWED: [(&str, &str); 10] = [
+    const ALLOWED: [(&str, &str); 9] = [
         ("crates/action/src/a2ui/surface.rs", "path"),
         ("crates/adapters/src/github/api.rs", "path"),
-        ("crates/core/src/here.rs", "path"),
         ("crates/core/src/jira/confluence.rs", "path"),
         ("crates/features/cards/src/mineitems.rs", "path"),
         ("crates/features/guard/src/builds.rs", "program"),

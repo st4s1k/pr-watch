@@ -55,14 +55,8 @@ pub struct RealDevEdition;
 
 impl DevEditionWorld for RealDevEdition {
     fn upstream(&self, tools: &Path) -> Result<(String, String), Error> {
-        let place = DevEdition::upstream_of(&DevEdition::repo(tools))
-            .ok_or_else(|| Error::Failed("this copy does not say where its releases are".into()))?;
-        let Some((host, repo)) = place.split_once('/') else {
-            return Err(Error::Failed(format!(
-                "cannot read host and repo from {place}"
-            )));
-        };
-        Ok((host.to_string(), repo.to_string()))
+        DevEdition::upstream_of(&DevEdition::repo(tools))
+            .ok_or_else(|| Error::Failed("this copy does not say where its releases are".into()))
     }
 
     fn install_dmg(&self, dmg: &Path, apps: &Path) -> Result<PathBuf, Error> {
@@ -187,7 +181,7 @@ impl DevEdition {
         }
     }
 
-    fn upstream_of(repo: &Path) -> Option<String> {
+    fn upstream_of(repo: &Path) -> Option<(String, String)> {
         let out = Command::new("git")
             .arg("-C")
             .arg(repo)
@@ -197,19 +191,7 @@ impl DevEdition {
         if !out.status.success() {
             return None;
         }
-        let raw = String::from_utf8_lossy(&out.stdout).trim().to_string();
-        let trimmed = raw.strip_suffix(".git").unwrap_or(&raw);
-        let parsed = if let Some(rest) = trimmed
-            .strip_prefix("https://")
-            .or_else(|| trimmed.strip_prefix("http://"))
-        {
-            rest.to_string()
-        } else {
-            let no_user = trimmed.strip_prefix("ssh://").unwrap_or(trimmed);
-            let no_git = no_user.strip_prefix("git@").unwrap_or(no_user);
-            no_git.replacen(':', "/", 1)
-        };
-        (parsed.matches('/').count() == 2).then_some(parsed)
+        prw_types::RemoteAddress::place(String::from_utf8_lossy(&out.stdout).trim())
     }
 
     pub fn install_from_dmg(dmg: &Path, apps: &Path) -> Result<PathBuf, Error> {

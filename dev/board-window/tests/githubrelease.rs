@@ -216,6 +216,13 @@ fn repo_from_url_parses_ssh_https_and_rejects_local_paths() {
             slug: "owner/repo".to_string(),
         })
     );
+    assert_eq!(
+        Repo::from_url("https://ghe.example/owner/repo.git/"),
+        Some(Repo {
+            host: "ghe.example".to_string(),
+            slug: "owner/repo".to_string(),
+        })
+    );
     assert_eq!(Repo::from_url("/some/folder/repo.git"), None);
 }
 

@@ -62,31 +62,8 @@ pub struct Repo {
 
 impl Repo {
     pub fn from_url(address: &str) -> Option<Self> {
-        let (raw_host, raw_path) = if let Some((_, rest)) = address.split_once("://") {
-            rest.split_once('/')?
-        } else if !address.starts_with('/') {
-            address.split_once(':')?
-        } else {
-            return None;
-        };
-        let host_without_user = raw_host.rsplit_once('@').map_or(raw_host, |(_, h)| h);
-        let host = host_without_user
-            .split_once(':')
-            .map_or(host_without_user, |(h, _)| h);
-        let path = raw_path
-            .strip_suffix(".git")
-            .unwrap_or(raw_path)
-            .trim_matches('/');
-        let mut parts = path.split('/');
-        let owner = parts.next().filter(|s| !s.is_empty())?;
-        let name = parts.next().filter(|s| !s.is_empty())?;
-        if host.is_empty() || parts.next().is_some() {
-            return None;
-        }
-        Some(Self {
-            host: host.to_string(),
-            slug: format!("{owner}/{name}"),
-        })
+        let (host, slug) = prw_types::RemoteAddress::place(address)?;
+        Some(Self { host, slug })
     }
 
     pub fn from_git(dir: &Path) -> Result<Self, Error> {

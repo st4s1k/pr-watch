@@ -110,7 +110,7 @@ impl Here {
                 .map(|(h, r)| (h.to_string(), r.to_string()))?;
             return (!host.is_empty() && repo.matches('/').count() == 1).then_some((host, repo));
         }
-        place(&git?.expanded_url(&self.dir)?)
+        prw_types::RemoteAddress::place(&git?.expanded_url(&self.dir)?)
     }
 
     pub fn track(
@@ -149,19 +149,6 @@ impl Here {
             fs::read_to_string(self.dir.join("changelog").join(format!("{name}.md"))).ok()
         })
     }
-}
-
-pub fn place(url: &str) -> Option<(String, String)> {
-    let (authority, path) = match url.split_once("://") {
-        Some((_, after)) => after.split_once('/')?,
-        None => url
-            .split_once(':')
-            .filter(|(_, path)| !path.starts_with('/'))?,
-    };
-    let host = authority.rsplit('@').next()?.split(':').next()?;
-    let repo = path.trim_matches('/').trim_end_matches(".git");
-    (!host.is_empty() && repo.matches('/').count() == 1)
-        .then(|| (host.to_string(), repo.to_string()))
 }
 
 pub fn said(failed: git::Failed) -> String {

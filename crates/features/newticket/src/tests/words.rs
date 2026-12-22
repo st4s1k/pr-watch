@@ -4,13 +4,9 @@ use prw_core::jira::ticket::Person;
 use prw_core::ticketboard::MockTicketBoard;
 
 use crate::world::{
-    creating, fields, found_people, made, screen_board, screen_fields, screen_ticket, screen_types,
-    World, SITE,
+    creating, edit, fields, found_people, made, screen_board, screen_fields, screen_ticket,
+    screen_types, World, SITE,
 };
-
-fn edit(key: &str) -> DraftWord<'_> {
-    DraftWord::Edit { key, shape: Ok(()) }
-}
 
 fn file_body(w: &World, name: &str, text: &str) -> String {
     let path = w.folder.join(name);

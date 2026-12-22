@@ -4,6 +4,7 @@ use prw_core::jira::ticket::Ticket;
 use prw_core::jira::Fail;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_store::store;
+use prw_store::testhelp::TestDb;
 use prw_tickets::MadeInChat;
 use prw_types::clock::LOCK_STUCK;
 use prw_types::TicketKey;
@@ -12,8 +13,8 @@ use std::sync::{Arc, Mutex};
 
 use crate::draft::Draft;
 use crate::world::{
-    answering, lost, made, parent, screen_board, yours_already, yours_made_at, World, GONE_PID,
-    MINUTE, NOW, SITE,
+    answering, edit, lost, made, parent, screen_board, yours_already, yours_made_at, World,
+    GONE_PID, MINUTE, NOW, SITE,
 };
 
 const CHANGED: &str =
@@ -463,4 +464,185 @@ fn a_note_of_a_made_ticket_that_cannot_be_read_never_posts_a_second_one() {
             "{said}"
         );
     }
+}
+
+fn starts_only_by_you(w: &World, key: &str, title: &str) -> bool {
+    MadeInChat::read(&w.conn).unwrap().has(key, title)
+}
+
+#[test]
+fn a_ticket_made_by_a_lost_press_waits_for_your_start_after_a_discard() {
+    let mut w = World::new("lost-discard");
+    let board = answering(vec![Err(lost()), Err(lost())]);
+    for title in ["A task", "Another title"] {
+        w.titled(&board);
+        w.set(&board, &[&format!("summary={title}")]).unwrap();
+        w.press(&board);
+
+        w.say(&board, DraftWord::Discard).unwrap();
+    }
+
+    assert!(w.draft().is_none(), "the draft is gone");
+    assert!(starts_only_by_you(&w, "PRJ-2290", "A task"));
+    assert!(starts_only_by_you(&w, "PRJ-2291", "Another title"));
+    assert!(!starts_only_by_you(&w, "PRJ-2292", "A third title"));
+    assert!(!starts_only_by_you(&w, "OPS-2290", "A task"));
+}
+
+#[test]
+fn a_ticket_made_by_a_press_a_quit_cut_off_waits_for_your_start_after_a_discard() {
+    let mut w = World::new("quit-discard");
+    let board = answering(Vec::new());
+    w.titled(&board);
+    w.pressing(GONE_PID, NOW);
+
+    w.say(&board, DraftWord::Discard).unwrap();
+
+    assert!(starts_only_by_you(&w, "PRJ-2290", "A task"));
+}
+
+#[test]
+fn a_discarded_draft_that_was_never_pressed_holds_no_ticket_back() {
+    let mut w = World::new("unpressed-discard");
+    let board = answering(Vec::new());
+    w.titled(&board);
+
+    w.say(&board, DraftWord::Discard).unwrap();
+
+    assert!(!starts_only_by_you(&w, "PRJ-2290", "A task"));
+}
+
+#[test]
+fn a_create_that_finds_its_ticket_holds_that_key_and_no_title() {
+    let mut w = World::new("lost-found-title");
+    let board = a_task_is_there(vec![Err(lost())]);
+    w.titled(&board);
+
+    w.press(&board);
+    w.press(&board);
+
+    assert!(starts_only_by_you(&w, "PRJ-2290", ""));
+    assert!(!starts_only_by_you(&w, "PRJ-2400", "A task"));
+}
+
+#[test]
+fn a_lost_press_that_cannot_be_kept_keeps_its_draft_and_the_discard_says_why() {
+    let mut w = World::new("lost-discard-refused");
+    let board = answering(vec![Err(lost())]);
+    w.titled(&board);
+    w.press(&board);
+    let db = w.state_dir.db();
+    TestDb::refuse_inserts(&db, "serve", "the disk is full").unwrap();
+
+    let discarded = w.say(&board, DraftWord::Discard);
+
+    assert_eq!(discarded.unwrap_err().line, "pr-watch.db: the disk is full");
+    assert!(w.draft().is_some(), "the draft is kept");
+    assert!(starts_only_by_you(&w, "PRJ-2290", "A task"));
+    let said = w.rows("changed");
+    assert!(
+        said.iter()
+            .all(|row| row["text"] != "Changed: draft discarded"),
+        "{said:?}"
+    );
+}
+
+const FOUND_TITLE: &str = "Add the gift flag to orders";
+
+fn board_that_updates(answers: Vec<Result<TicketKey, Fail>>) -> MockTicketBoard {
+    let mut board = answering(answers);
+    board.expect_edit_ticket().returning(|_, _| Ok(()));
+    board
+}
+
+#[test]
+fn a_ticket_made_by_a_lost_press_waits_for_your_start_after_an_update_gave_it_a_new_title() {
+    let mut w = World::new("lost-edit");
+    let board = board_that_updates(vec![Err(lost())]);
+    w.titled(&board);
+    w.set(&board, &[&format!("summary={FOUND_TITLE}")]).unwrap();
+    w.press(&board);
+
+    w.say(&board, edit("PRJ-2121")).unwrap();
+    w.set(&board, &["summary=A better title"]).unwrap();
+    w.say(&board, DraftWord::Update).unwrap();
+
+    assert!(w.draft().is_none(), "the draft is done");
+    assert!(starts_only_by_you(&w, "PRJ-2121", "A better title"));
+}
+
+#[test]
+fn an_update_of_another_ticket_keeps_the_title_of_the_lost_press() {
+    let mut w = World::new("lost-edit-other");
+    let board = board_that_updates(vec![Err(lost())]);
+    w.titled(&board);
+    w.press(&board);
+
+    w.say(&board, edit("PRJ-2121")).unwrap();
+    w.say(&board, DraftWord::Update).unwrap();
+
+    assert!(starts_only_by_you(&w, "PRJ-2290", "A task"));
+    assert!(!starts_only_by_you(&w, "PRJ-2121", FOUND_TITLE));
+}
+
+#[test]
+fn a_press_a_quit_cut_off_is_kept_when_the_draft_turns_to_a_change() {
+    let mut w = World::new("quit-edit");
+    let board = board_that_updates(Vec::new());
+    w.titled(&board);
+    w.pressing(GONE_PID, NOW);
+
+    w.say(&board, edit("PRJ-2121")).unwrap();
+    let while_open = starts_only_by_you(&w, "PRJ-2290", "A task");
+    w.say(&board, DraftWord::Update).unwrap();
+
+    assert!(while_open);
+    assert!(starts_only_by_you(&w, "PRJ-2290", "A task"));
+}
+
+#[test]
+fn a_press_that_is_being_sent_still_blocks_after_the_draft_turns_to_a_change() {
+    let mut w = World::new("sending-edit");
+    let board = answering(Vec::new());
+    w.titled(&board);
+    w.pressing(std::process::id(), NOW);
+
+    w.say(&board, edit("PRJ-2121")).unwrap();
+    let pressed = w.say(&board, DraftWord::Update).unwrap_err();
+
+    assert_eq!(pressed.line, "It is being sent now.");
+}
+
+#[test]
+fn a_create_cut_off_by_a_quit_after_the_draft_turned_to_a_change_keeps_its_title() {
+    let mut w = World::new("sending-edit-quit");
+    let (db, chat) = (w.state_dir.db(), w.chat.id.clone());
+    let mut board = screen_board();
+    board.expect_edit_ticket().returning(|_, _| Ok(()));
+    let sent = Arc::new(Mutex::new(Value::Null));
+    let seen = Arc::clone(&sent);
+    board.expect_create_ticket().returning(move |_| {
+        let conn = store::open(&db).unwrap();
+        *seen.lock().unwrap() = Draft::find(&conn, &chat).unwrap().unwrap()["pressing"].clone();
+        Err(lost())
+    });
+    w.titled(&board);
+    w.press(&board);
+    w.say(&board, edit("PRJ-2121")).unwrap();
+    let mut cut_off = sent.lock().unwrap().clone();
+    assert_eq!(cut_off["fields"]["summary"], "A task", "{cut_off}");
+    cut_off["pid"] = json!(GONE_PID);
+    Draft::new(&mut w.conn, &w.chat.id)
+        .update(|one| {
+            one["unanswered"] = Value::Null;
+            one["pressing"] = cut_off;
+        })
+        .unwrap();
+
+    let while_open = starts_only_by_you(&w, "PRJ-2290", "A task");
+    w.say(&board, DraftWord::Update).unwrap();
+
+    assert!(while_open);
+    assert!(w.draft().is_none(), "the draft is done");
+    assert!(starts_only_by_you(&w, "PRJ-2290", "A task"));
 }

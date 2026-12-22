@@ -6,6 +6,8 @@ pub enum DraftUnread {
     NotJson(#[source] serde_json::Error),
     #[error("the draft's lost press cannot be read: {0}")]
     LostPress(#[source] serde_json::Error),
+    #[error("the titles kept from lost presses cannot be read: {0}")]
+    LostTitles(#[source] serde_json::Error),
 }
 
 impl From<DraftUnread> for Failure {

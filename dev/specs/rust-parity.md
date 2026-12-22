@@ -606,7 +606,7 @@ newticket | Same-ticket warning with "Create anyway" (409) | in Rust: create.rs:
 newticket | Edit of an existing ticket re-reads it first | in Rust: create.rs `update` | doc line 4
 newticket | `ticket-needed` / `ticket-needed-done`, asks list, open (draft/chat), dismiss, told when created | in Rust: tickets/src/asks.rs, newticket/src/api.rs:194,265 |
 newticket | One press at a time (lock) | in Rust (part 2) | not seen
-newticket | Created keys kept so the ticket flow never plans them | in Rust: tickets/src/madeinchat.rs, kept by newticket/src/draft.rs `ticket_made` and create.rs `created_in` | one note per key; a press with no known ticket yet holds its project and title (tickets/src/lostpress.rs); Start is yours
+newticket | Created keys kept so the ticket flow never plans them | in Rust: tickets/src/madeinchat.rs, kept by newticket/src/draft.rs `ticket_made` and create.rs `created_in` | one note per key; a press with no known ticket yet holds its project and title, also after its draft is gone (tickets/src/losttickets.rs); Start is yours
 oldstate | Old state folders named in the Errors panel (still used by <programs> / nothing uses it, `rm -rf` hint) | missing | no lsof/ps code; switch/src/old_files deletes the old app's files instead (a different job)
 phone | Second listener on the local network address, private clients only, token needed | in Rust: serve/src/phone.rs |
 phone | Stops on another network, starts again when back | in Rust: phone.rs `reconcile` | status other-network

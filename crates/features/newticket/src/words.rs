@@ -9,6 +9,7 @@ use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_jira::{Match, Unnamed};
 use prw_store::chat::{Chat, ENDED};
 use prw_store::store::Db;
+use prw_tickets::{LostPress, MadeInChat};
 use prw_types::binary::Binary;
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
@@ -19,6 +20,7 @@ use std::fmt::Write as _;
 use crate::api::NewTicketApi;
 use crate::draft::Draft;
 use crate::plan::Plan;
+use crate::Error;
 
 const MAX_BODY: usize = 1 << 20;
 const NO_DRAFT: &str = "no draft to show: none is open in this chat\n";
@@ -267,8 +269,15 @@ impl DraftWords<'_> {
             "updated": read.updated,
             "body": adf::plain(&read.description).trim()
         });
+        self.conn
+            .write(|tx| MadeInChat::keep_if_lost(tx, &ticket, &read.summary))
+            .or_log("edited ticket note");
+        let now = self.now;
         Draft::new(self.conn, &chat.id)
             .update(|found| {
+                if !Draft::being_sent(found, now) {
+                    LostPress::keep_cut_off(found)?;
+                }
                 let other = found["mode"] == "edit" && found["key"] != key;
                 found["mode"] = json!("edit");
                 found["key"] = json!(key);
@@ -280,7 +289,9 @@ impl DraftWords<'_> {
                 if other || found["fields"]["summary"] == "" {
                     found["fields"]["summary"] = before["summary"].clone();
                 }
+                Ok::<_, Error>(())
             })
+            .and_then(|(_, kept)| kept)
             .map_err(usage)?;
         Chat::add(
             self.conn,
@@ -414,7 +425,7 @@ impl DraftWords<'_> {
             DraftWord::Create { anyway } => self.press(id, false, anyway),
             DraftWord::Update => self.press(id, true, false),
             DraftWord::Discard => {
-                if Draft::new(self.conn, id).discard(self.now) {
+                if Draft::new(self.conn, id).discard(self.now).map_err(usage)? {
                     Ok("draft discarded\n".into())
                 } else {
                     Ok(NO_DISCARD.to_string())

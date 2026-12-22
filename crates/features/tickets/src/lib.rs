@@ -63,6 +63,7 @@ mod beforemove;
 #[cfg(test)]
 mod looks;
 mod lostpress;
+mod losttickets;
 mod madeinchat;
 mod menufacts;
 mod mergeafters;

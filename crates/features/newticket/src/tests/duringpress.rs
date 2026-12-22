@@ -154,7 +154,7 @@ fn a_draft_discarded_while_jira_makes_the_ticket_has_no_changes_to_name() {
     let (db, chat) = (w.state_dir.db(), w.chat.id.clone());
     let board = creating_while(move || {
         let mut conn = store::open(&db).unwrap();
-        assert!(Draft::new(&mut conn, &chat).discard(NOW));
+        assert!(Draft::new(&mut conn, &chat).discard(NOW).unwrap());
     });
     w.titled(&board);
 

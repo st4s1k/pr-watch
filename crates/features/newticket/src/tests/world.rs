@@ -206,6 +206,10 @@ impl Drop for World {
     }
 }
 
+pub(crate) fn edit(key: &str) -> DraftWord<'_> {
+    DraftWord::Edit { key, shape: Ok(()) }
+}
+
 fn people(query: &str) -> Value {
     match query {
         "Dora" => json!([{"accountId": "d-1", "displayName": "Dora Kay", "active": true}]),

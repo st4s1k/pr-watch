@@ -165,6 +165,7 @@ const ON_NO_PR: &[(&str, &str)] = &[
     ("learned-seen", "a000007"),
     ("local-work", "KIT-143"),
     ("login-ends-told", "all"),
+    ("lost-press", "KIT"),
     ("made-in-chat", "KIT-143"),
     ("main-ci", "orders"),
     ("main-turn", "orders"),

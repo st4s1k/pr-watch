@@ -101,10 +101,10 @@ impl<'a> NewTicketApi<'a> {
         let Some(id) = Self::chat_in(conn, request) else {
             return Self::missing(NOT_THERE);
         };
-        if Draft::new(conn, &id).discard(now) {
-            (200, json!({"ok": true}))
-        } else {
-            Self::missing(NOT_THERE)
+        match Draft::new(conn, &id).discard(now) {
+            Ok(true) => (200, json!({"ok": true})),
+            Ok(false) => Self::missing(NOT_THERE),
+            Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
         }
     }
 

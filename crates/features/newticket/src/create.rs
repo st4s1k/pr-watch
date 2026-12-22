@@ -13,9 +13,7 @@ use prw_jira::MadeAlready;
 use prw_sessions::lane::Lane;
 use prw_store::chat::Chat;
 use prw_store::store::Db;
-use prw_tickets::{LostPress, MadeInChat};
-use prw_types::clock::LOCK_STUCK;
-use prw_types::computer::Computer;
+use prw_tickets::LostPress;
 use prw_types::statedir::StateDir;
 use prw_types::ticketkey::BadTicketKey;
 use prw_types::{AccountId, TicketKey};
@@ -191,14 +189,6 @@ impl<L: Lane> Press<'_, L> {
         undone
     }
 
-    fn held(lock: &Value, now: i64) -> bool {
-        let owner = lock["pid"].as_u64().and_then(|pid| u32::try_from(pid).ok());
-        let fresh = lock["at"]
-            .as_i64()
-            .is_some_and(|at| now.saturating_sub(at) < LOCK_STUCK);
-        fresh && owner.is_some_and(Computer::alive)
-    }
-
     fn broke(why: &dyn std::fmt::Display) -> (u16, Value) {
         Self::answer(500, &why.to_string(), &json!({}))
     }
@@ -233,13 +223,12 @@ impl<L: Lane> Press<'_, L> {
         let me = std::process::id();
         let (found, taken) = Draft::new(conn, chat)
             .update(|one| {
-                let free = !Self::held(&one["pressing"], now);
+                let free = !Draft::being_sent(one, now);
                 if free {
-                    if mode == "create" {
-                        LostPress::keep_cut_off(one)?;
-                    }
+                    LostPress::keep_cut_off(one)?;
                     let mut pressing = json!(LostPress::of(one, Some(now)));
                     pressing["pid"] = json!(me);
+                    pressing["mode"] = json!(mode);
                     one["pressing"] = pressing;
                 }
                 Ok::<_, Error>(free)
@@ -321,7 +310,7 @@ impl<L: Lane> Press<'_, L> {
                 unlinked.extend(Self::links_added_since(pressed, draft));
                 let answers = draft["fields"]["answers"].as_str().unwrap_or("");
                 let ask = Self::asked_in(conn, answers, made.key.as_str(), made.yours);
-                conn.write(|tx| MadeInChat::keep(tx, &made.key))?;
+                Draft::new(conn, chat).ticket_made(&made.key, json!(made))?;
                 let shown = Shown {
                     line: made.line(link, &unlinked),
                     link: link.to_string(),

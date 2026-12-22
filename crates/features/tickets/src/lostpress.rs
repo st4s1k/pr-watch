@@ -1,7 +1,6 @@
 use prw_jira::LookBack;
 use prw_store::store::Rx;
 use prw_types::failure::Failure;
-use prw_types::TicketKey;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -37,11 +36,14 @@ impl LostPress {
         let mut lost = Vec::new();
         for data in drafts {
             let draft: Value = serde_json::from_str(&data).map_err(DraftUnread::NotJson)?;
-            if draft["mode"] == "create" {
-                lost.extend(Self::all(&draft)?);
-                lost.extend(Self::cut_off(&draft)?);
-            }
+            lost.extend(Self::of_draft(&draft)?);
         }
+        Ok(lost)
+    }
+
+    pub(crate) fn of_draft(draft: &Value) -> Result<Vec<Self>, DraftUnread> {
+        let mut lost = Self::all(draft)?;
+        lost.extend(Self::cut_off(draft)?);
         Ok(lost)
     }
 
@@ -58,7 +60,8 @@ impl LostPress {
 
     fn cut_off(draft: &Value) -> Result<Option<Self>, DraftUnread> {
         let pressing = &draft["pressing"];
-        if pressing.is_null() {
+        let mode = pressing.get("mode").unwrap_or(&draft["mode"]);
+        if pressing.is_null() || mode != "create" {
             Ok(None)
         } else if pressing["fields"].is_null() {
             Ok(Some(Self::of(draft, pressing["at"].as_i64())))
@@ -81,13 +84,6 @@ impl LostPress {
             draft["pressing"] = Value::Null;
         }
         Ok(())
-    }
-
-    pub(crate) fn may_have_made(&self, key: &str, title: &str) -> bool {
-        self.text("summary") == title
-            && key
-                .parse::<TicketKey>()
-                .is_ok_and(|key| key.project() == self.text("project"))
     }
 
     pub fn sent_the_same(&self, other: &Self) -> bool {

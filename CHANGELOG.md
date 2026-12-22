@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket that Jira made without a clear answer waits for your Start, also after its draft is discarded or changed
+
+- **Fixed** Plan by itself no longer starts a ticket whose Create got no clear answer after you discard its draft, or use the draft to change a ticket instead. The ticket waits for your Start. When PR Watch cannot save that, the draft stays and Discard says why.
+
 ### When GitHub does not answer halfway, the rest of the reviewer group is asked at the next check
 
 - **Fixed** When GitHub does not answer while PR Watch asks a reviewer group, the next check asks the rest of the group. Before, they were never asked. Whoever reviewed already, or whom you took off, is not asked again, and a PR whose group you change halfway keeps who it has. A PR that could not be read at a check asks nobody until a check reads it.

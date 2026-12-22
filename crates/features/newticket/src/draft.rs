@@ -1,8 +1,10 @@
 use crate::Error;
 use prw_core::log::OrLog;
 use prw_store::chat::Chat;
-use prw_store::store::{params, Db, Tx};
+use prw_store::store::{params, AsRx, Db, Tx};
 use prw_tickets::{DraftUnread, MadeInChat};
+use prw_types::clock::LOCK_STUCK;
+use prw_types::computer::Computer;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
 use std::fmt::Write as _;
@@ -68,9 +70,9 @@ impl<'a> Draft<'a> {
         &messages[written.map_or(0, |at| at + 1)..]
     }
 
-    pub fn find(conn: &Db, chat: &str) -> Result<Option<Value>, Error> {
+    pub fn find(conn: &impl AsRx, chat: &str) -> Result<Option<Value>, Error> {
         let data: Option<String> =
-            conn.rx()
+            conn.as_rx()
                 .query_opt("SELECT data FROM drafts WHERE chat = ?1", [chat], |row| {
                     row.get(0)
                 })?;
@@ -85,16 +87,33 @@ impl<'a> Draft<'a> {
 
     pub fn remove(&mut self) -> Result<(), Error> {
         let chat = self.chat;
-        self.conn
-            .write(|tx| tx.exec("DELETE FROM drafts WHERE chat = ?1", [chat]))?;
-        Ok(())
+        self.conn.write(|tx| {
+            if let Some(draft) = Self::find(tx, chat)? {
+                if draft["created"].is_null() {
+                    MadeInChat::keep_lost_presses(tx, &draft)?;
+                }
+            }
+            tx.exec("DELETE FROM drafts WHERE chat = ?1", [chat])?;
+            Ok(())
+        })
     }
 
-    pub fn discard(&mut self, now: i64) -> bool {
+    pub fn being_sent(draft: &Value, now: i64) -> bool {
+        let press = &draft["pressing"];
+        let owner = press["pid"]
+            .as_u64()
+            .and_then(|pid| u32::try_from(pid).ok());
+        let fresh = press["at"]
+            .as_i64()
+            .is_some_and(|at| now.saturating_sub(at) < LOCK_STUCK);
+        fresh && owner.is_some_and(Computer::alive)
+    }
+
+    pub fn discard(&mut self, now: i64) -> Result<bool, Error> {
         if self.load().is_none() {
-            return false;
+            return Ok(false);
         }
-        self.remove().or_log("remove draft");
+        self.remove()?;
         Chat::add(
             self.conn,
             self.chat,
@@ -105,7 +124,7 @@ impl<'a> Draft<'a> {
             now,
         )
         .or_log("discard draft message");
-        true
+        Ok(true)
     }
 
     pub fn update<T>(&mut self, change: impl FnOnce(&mut Value) -> T) -> Result<(Value, T), Error> {

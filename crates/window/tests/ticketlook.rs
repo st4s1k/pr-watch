@@ -1,16 +1,22 @@
 use crate::common;
+use crate::look;
 use crate::widthmatrix::TicketsHarness;
 
-use common::fixed::ASKS_WORLD;
-use common::{actions_world, ticket_row, waiting_world, world};
+use common::fixed::{ASKS_WORLD, REVIEWS_WORLD, STEPS_TICKETS_WORLD, WORLD};
+use common::windowed::served;
+use common::{actions_world, stages_world, ticket_row, waiting_world, world};
 use eframe::egui::{self, epaint::Shape, Rect};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_types::StateVersion;
 use prw_ui::{collision, theme};
+use prw_window::app::App;
 use prw_window::folds::Folds;
+use prw_window::myprs::MyPrs;
+use prw_window::pane::Pane;
 use prw_window::pending::Pending;
 use prw_window::rowactions::{RowAction, RowActions};
-use prw_window::tickets::{TicketGroup, Tickets};
+use prw_window::tickets::{Decision, TicketGroup, Tickets};
+use prw_window::tool::Tool;
 
 const NARROW: f32 = 400.0;
 const MIDDLE: f32 = 620.0;
@@ -30,6 +36,23 @@ fn list(width: f32, tickets: Tickets, opened: &[&str]) -> Harness<'static, Ticke
         .build_ui_state(|ui, state: &mut TicketsHarness| state.show(ui), state);
     harness.run();
     harness
+}
+
+fn detail_of(name: &str, tickets: &'static str, key: &str, width: f32) -> Harness<'static, App> {
+    let mut prs = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
+    prs.jira_signed_in = true;
+    let key = key.to_owned();
+    look::pane_window_with(
+        name,
+        Pane::Tickets,
+        egui::vec2(width, 900.0),
+        served(prs, tickets, REVIEWS_WORLD),
+        move |app| {
+            app.state.tickets.show_row(key);
+            app.frame.open_tool(Tool::Detail);
+            app.focus_pane(Pane::Detail);
+        },
+    )
 }
 
 fn drawn<S>(harness: &Harness<'static, S>) -> Vec<Shape> {
@@ -56,6 +79,21 @@ fn words_at<S>(harness: &Harness<'static, S>, start: &str) -> Rect {
             _ => None,
         })
         .unwrap_or_else(|| panic!("no words start with {start:?}"))
+}
+
+fn lines_with<S>(harness: &Harness<'static, S>, words: &str) -> Vec<(String, Rect)> {
+    drawn(harness)
+        .iter()
+        .filter_map(|shape| match shape {
+            Shape::Text(text) if text.galley.text().contains(words) => Some(text),
+            _ => None,
+        })
+        .flat_map(|text| {
+            let at = text.pos.to_vec2();
+            let rows = text.galley.rows.iter();
+            rows.map(move |row| (row.text(), row.rect_without_leading_space().translate(at)))
+        })
+        .collect()
 }
 
 fn assert_apart(harness: &Harness<'static, TicketsHarness>, width: f32) {
@@ -231,4 +269,90 @@ fn a_questions_words_stay_apart_when_the_pane_is_narrow() {
     let title = words_at(&wide, "A booking");
     let blocks = words_at(&wide, "Blocks AC 3");
     assert!((title.center().y - blocks.center().y).abs() < 2.0);
+}
+
+#[test]
+fn the_words_of_mixed_steps_start_at_one_left_edge() {
+    let harness = detail_of("look-steps.json", STEPS_TICKETS_WORLD, "API-230", 1600.0);
+    let agent = words_at(&harness, "Build the cap").left();
+    let you = words_at(&harness, "Check the cap on staging").left();
+    assert!((agent - you).abs() <= 1.0, "{agent} and {you}");
+}
+
+#[test]
+fn the_decisions_words_start_at_one_left_edge() {
+    let mut tickets = stages_world();
+    let says = ["The first words", "The second words"];
+    ticket_row(&mut tickets, "API-212")
+        .and_then(|row| row.side.as_mut())
+        .expect("the story has a side")
+        .decisions = ["2026-11-11", "2026-08-28"]
+        .into_iter()
+        .zip(says)
+        .map(|(at, says)| Decision {
+            at: at.into(),
+            says: says.into(),
+            ..Decision::default()
+        })
+        .collect();
+    let (mut harness, _, _) = common::window_answering("look-decisions.json", vec![Ok(tickets)]);
+    harness.state_mut().focus_pane(Pane::Detail);
+    harness.state_mut().state.tickets.show_row("API-212".into());
+    harness
+        .state_mut()
+        .state
+        .folds
+        .keep(&Folds::ticket_part("API-212", "decisions"), true);
+    harness.run_steps(6);
+    let [first, second] = says.map(|words| words_at(&harness, words).left());
+    assert!((first - second).abs() <= 0.5, "{first} and {second}");
+}
+
+#[test]
+fn a_tickets_facts_wrap_from_the_left_edge_with_no_hole() {
+    let mut value: serde_json::Value =
+        serde_json::from_str(common::fixed::STAGES_TICKETS_WORLD).expect("a valid tickets world");
+    let row = value
+        .pointer_mut("/groups/0/rows/0")
+        .expect("the first row");
+    row["status"] = LONG_STATUS.into();
+    row["side"]["assignee"] = "Sam Ortiz of the platform group".into();
+    row["side"]["sprint"] = "Sprint 24 of the platform group".into();
+    let tickets = Box::leak(value.to_string().into_boxed_str());
+    let harness = detail_of("look-facts.json", tickets, "API-212", 700.0);
+    let left = words_at(&harness, "Refunds for lost parcels").left();
+    let lines = lines_with(&harness, "Sam Ortiz of");
+    assert!(lines.len() > 1, "the facts wrap: {lines:?}");
+    assert!(
+        lines
+            .iter()
+            .any(|(line, _)| line.contains("\u{2191}\u{a0}High")),
+        "the arrow stays by its word: {lines:?}"
+    );
+    for pair in lines.windows(2) {
+        let (_, above) = &pair[0];
+        let (words, line) = &pair[1];
+        assert!((line.left() - left).abs() <= 1.0, "{words:?} at {line:?}");
+        let step = line.center().y - above.center().y;
+        assert!(step <= theme::ROW, "{step} px down to {words:?}");
+    }
+}
+
+#[test]
+fn a_tickets_priority_stands_level_with_its_status() {
+    let world = common::fixed::STAGES_TICKETS_WORLD;
+    let harness = detail_of("look-level.json", world, "API-212", 1600.0);
+    let priority = words_at(&harness, " \u{b7} \u{2191}");
+    let status = drawn(&harness)
+        .iter()
+        .filter_map(|shape| match shape {
+            Shape::Text(text) if text.galley.text() == "In Progress" => {
+                Some(text.visual_bounding_rect())
+            }
+            _ => None,
+        })
+        .find(|rect| rect.right() < priority.left() && priority.left() - rect.right() < theme::ROW)
+        .expect("the status before the priority");
+    let off = priority.bottom() - status.bottom();
+    assert!(off.abs() <= 1.0, "{off} px off the status");
 }

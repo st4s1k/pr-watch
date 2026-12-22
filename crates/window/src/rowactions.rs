@@ -14,6 +14,7 @@ use eframe::egui::{self, Rect, Response, Role, Sense, Ui, Vec2, WidgetInfo};
 use prw_types::StateVersion;
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::icons::Icon;
+use prw_ui::parts::text_width;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -194,16 +195,17 @@ impl RowAction<'_> {
     }
 
     pub fn chip(ui: &mut Ui, label: &str) -> Response {
-        let t = theme::tokens(ui.ctx());
-        let words = ui.painter().layout_no_wrap(
-            label.to_string(),
-            theme::regular(theme::CHIP_TEXT),
-            t.text,
-        );
-        let size = egui::vec2(
-            words.size().x + theme::WIDE_GAP * 2.0,
-            theme::KIT_CHIP_SIZE.y,
-        );
+        let width = Self::chip_width(ui, label);
+        Self::chip_in(ui, label, width)
+    }
+
+    pub fn chip_width(ui: &Ui, label: &str) -> f32 {
+        let font = theme::regular(theme::CHIP_TEXT);
+        text_width(ui.ctx(), label, font) + theme::WIDE_GAP * 2.0
+    }
+
+    pub fn chip_in(ui: &mut Ui, label: &str, width: f32) -> Response {
+        let size = egui::vec2(width, theme::KIT_CHIP_SIZE.y);
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
         widgets::chip(ui, rect, label)
     }

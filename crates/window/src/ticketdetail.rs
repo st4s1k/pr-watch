@@ -118,16 +118,17 @@ impl TicketDetail<'_> {
                 TicketBody::key_link(ui, row);
                 if let Some(side) = &row.side {
                     if !side.kind.is_empty() {
-                        ui.label(RichText::new("\u{b7}").color(t.faint));
+                        TicketBody::separator(ui);
                         ui.label(RichText::new(&side.kind).color(t.muted));
                     }
                 }
                 if !row.points.is_empty() {
-                    ui.label(RichText::new("\u{b7}").color(t.faint));
+                    TicketBody::separator(ui);
                     ui.label(RichText::new(&row.points).color(t.muted));
                 }
                 if let Some(pr) = row.steps.as_ref().and_then(|steps| steps.pr.as_ref()) {
-                    controls::web_link(ui, &pr.text, &pr.url);
+                    TicketBody::separator(ui);
+                    controls::web_link(ui, &format!("{} \u{2197}", pr.text), &pr.url);
                 }
             },
             |ui| {
@@ -139,17 +140,10 @@ impl TicketDetail<'_> {
         ui.add(selectable(
             RichText::new(row.title.as_str()).font(theme::semibold(theme::TITLE)),
         ));
-        ui.horizontal_wrapped(|ui| {
-            TicketBody::status(ui, row);
-            if let Some(side) = &row.side {
-                for value in [&side.assignee, &side.sprint] {
-                    if !value.is_empty() {
-                        ui.label(RichText::new("\u{b7}").color(t.faint));
-                        ui.add(selectable(RichText::new(value.as_str()).color(t.muted)));
-                    }
-                }
-            }
+        let more = row.side.as_ref().map_or([""; 2], |side| {
+            [&side.assignee, &side.sprint].map(String::as_str)
         });
+        TicketBody::status(ui, row, &more);
     }
 
     fn actions(
@@ -472,7 +466,7 @@ impl TicketDetail<'_> {
             if pr.href.is_empty() {
                 ui.label(RichText::new(&pr.text).color(t.text));
             } else {
-                controls::web_link(ui, &pr.text, &pr.href);
+                controls::web_link(ui, &format!("{} \u{2197}", pr.text), &pr.href);
             }
         }
     }

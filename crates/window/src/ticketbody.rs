@@ -7,10 +7,11 @@ use crate::ticketpictures::TicketPictures;
 use crate::ticketrow::status_ink;
 use crate::tickets::{Decision, Side, TicketRow};
 use eframe::egui::{
-    self, pos2, vec2, CornerRadius, Frame, Label, Margin, Rect, RichText, Sense, Stroke,
-    TextWrapMode, Ui,
+    self, pos2, text::LayoutJob, vec2, Align, CornerRadius, Frame, Label, Margin, Rect, RichText,
+    Sense, Stroke, TextFormat, TextWrapMode, Ui,
 };
 use prw_ui::controls;
+use prw_ui::parts::text_width;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets::{self, selectable};
 use std::path::PathBuf;
@@ -41,22 +42,39 @@ impl TicketBody<'_> {
         }
     }
 
-    pub fn status(ui: &mut Ui, row: &TicketRow) {
+    pub fn status(ui: &mut Ui, row: &TicketRow, more: &[&str]) {
         let t = theme::tokens(ui.ctx());
         ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::NO_GAP;
             widgets::status(
                 ui,
                 &row.status,
                 status_ink(&row.tone, t),
                 row.tone == "done",
             );
-            if !row.priority.is_empty() {
-                ui.label(RichText::new("\u{b7}").color(t.faint));
-                ui.add(selectable(
-                    RichText::new(row.priority.as_str()).color(t.text),
-                ));
+            let more = more.iter().map(|value| ((*value).to_owned(), t.muted));
+            let mut facts = LayoutJob::default();
+            for (value, ink) in
+                std::iter::once((row.priority.replace(' ', "\u{a0}"), t.text)).chain(more)
+            {
+                if !value.is_empty() {
+                    let format = |ink| TextFormat {
+                        valign: Align::Center,
+                        ..TextFormat::simple(theme::regular(theme::BODY), ink)
+                    };
+                    facts.append(" \u{b7} ", 0.0, format(t.faint));
+                    facts.append(&value, 0.0, format(ink));
+                }
+            }
+            if !facts.is_empty() {
+                ui.add(selectable(facts).wrap());
             }
         });
+    }
+
+    pub fn separator(ui: &mut Ui) {
+        let faint = theme::tokens(ui.ctx()).faint;
+        ui.label(RichText::new("\u{b7}").color(faint));
     }
 
     pub fn show(self, ui: &mut Ui) {
@@ -67,7 +85,7 @@ impl TicketBody<'_> {
             Self::facts(ui, t, side);
             Self::decisions(ui, t, &side.decisions);
             if !side.doc.is_null() {
-                ui.add_space(theme::SMALL_GAP);
+                ui.add_space(theme::KIT_SECTION_GAP);
                 let parts = view.parts.description(&side.doc);
                 let pictures = &mut view.pictures;
                 Self::boxed(
@@ -100,9 +118,9 @@ impl TicketBody<'_> {
         }
         let fold_key = Folds::ticket_part(&self.row.key, "description");
         let hint = if side.doc.to_string().contains("\"table\"") {
-            "spec & table"
+            "with a table"
         } else {
-            "Jira description"
+            ""
         };
         let open = Detail::summary_fold(ui, folds, &fold_key, false, "Description", "", hint);
         if !open {
@@ -177,11 +195,7 @@ impl TicketBody<'_> {
                         }
                     }
                 }
-                let hint = if authors.is_empty() {
-                    "none".to_string()
-                } else {
-                    authors.into_iter().take(2).collect::<Vec<_>>().join(", ")
-                };
+                let hint = authors.into_iter().take(2).collect::<Vec<_>>().join(", ");
                 (count.to_string(), hint)
             }
         }
@@ -305,18 +319,25 @@ impl TicketBody<'_> {
     }
 
     fn decision_rows(ui: &mut Ui, t: &Palette, list: &[Decision]) {
-        for one in list {
+        let day = |one: &Decision| one.at.get(..10).unwrap_or(&one.at).to_string();
+        let wide = |words: String| text_width(ui.ctx(), &words, theme::regular(theme::BODY));
+        let days = list.iter().map(day).map(wide).fold(0.0, f32::max);
+        for (n, one) in list.iter().enumerate() {
+            if n > 0 {
+                ui.add_space(theme::SECTION_GAP);
+            }
             ui.horizontal_top(|ui| {
-                ui.add(
-                    Label::new(RichText::new(one.at.get(..10).unwrap_or(&one.at)).color(t.muted))
+                let date = ui.add(
+                    Label::new(RichText::new(day(one)).color(t.muted))
                         .wrap_mode(TextWrapMode::Extend),
                 );
+                ui.add_space((days - date.rect.width()).max(0.0));
                 ui.vertical(|ui| {
                     if !one.says.is_empty() {
                         ui.add(Label::new(RichText::new(one.says.as_str()).color(t.text)).wrap());
                     }
                     if !one.link.is_empty() {
-                        controls::web_link(ui, "link \u{2197}", &one.link);
+                        controls::web_link(ui, "Source \u{2197}", &one.link);
                     }
                 });
             });

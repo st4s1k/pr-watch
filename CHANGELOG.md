@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An opened ticket reads line by line, and says each thing once
+
+- **Fixed** In Detail, the status, the priority, the person and the sprint of a ticket wrap as one line of text, with no holes between them.
+- **Fixed** In Detail and Expand, the words of all decisions start at one left edge, and so do the words of a ticket's steps. The groups of Expand stand apart.
+- **Changed** A decision's link says "Source ↗" in place of "link ↗", and a link to a PR ends with ↗ like every link that leaves the window.
+- **Changed** The folds of Detail no longer say "none" beside a 0, or "Jira description" beside Description.
+
 ### My tickets' rows no longer overlap in a narrow window
 
 - **Fixed** In a window of middle width, a row's buttons no longer lie over the ticket's key and title. They stand under the title when they do not fit beside it.

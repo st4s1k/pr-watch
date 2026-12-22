@@ -676,7 +676,7 @@ fn one_pr_link_and_none_on_a_step() {
     let (mut harness, _, _) = window_answering("td-link.json", vec![Ok(with_steps(mixed_steps()))]);
     pick(&mut harness, PICKED);
     let links: Vec<Rect> = harness
-        .query_all_by_role_and_label(egui::Role::Link, "orders#412")
+        .query_all_by_role_and_label(egui::Role::Link, "orders#412 \u{2197}")
         .map(|node| node.rect())
         .collect();
     assert_eq!(links.len(), 1);
@@ -742,7 +742,7 @@ fn a_decision_row_keeps_its_date_words_and_link_apart() {
     let rect = detail(&harness);
     let date = harness.get_by_label("2026-12-06").rect();
     let words = harness.get_by_label(says).rect();
-    let link = harness.get_by_label("link \u{2197}").rect();
+    let link = harness.get_by_label("Source \u{2197}").rect();
     assert!(
         !date.intersects(link),
         "date {date:?} overlaps link {link:?}"
@@ -1186,7 +1186,7 @@ fn each_secondary_fold_of_ticket_detail_opens_closes_and_keeps_its_state() {
             "Keep the gateway backwards compatible.",
         ),
         ("Plan", "detail_plan", "Verify active signing keys"),
-        ("Linked PRs", "prs", "api #194"),
+        ("Linked PRs", "prs", "api #194 \u{2197}"),
         ("Decisions", "decisions", "Keep dual-key verification"),
         ("Comments", "comments", "No comments yet."),
         ("Automation", "automation", "Fully automatic"),

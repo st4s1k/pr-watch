@@ -59,7 +59,7 @@ impl ExpandDialog {
                         .font(theme::semibold(theme::HEADING))
                         .color(t.text),
                 );
-                TicketBody::status(ui, row);
+                TicketBody::status(ui, row, &[]);
                 ui.add_space(theme::SECTION_GAP);
                 TicketBody { row, view }.show(ui);
             });

@@ -325,9 +325,9 @@ fn expand_shows_the_status_and_priority_the_row_leaves_out() {
     harness.run_steps(4);
     assert!(!has(&harness, "\u{2191} High"), "the row leaves it out");
     expand_on(&mut harness, "Refunds for lost parcels");
-    for words in ["In Progress", "\u{2191} High"] {
-        assert!(has(&harness, words), "{words}");
-    }
+    assert!(has(&harness, "In Progress"));
+    let mut facts = harness.query_all_by_label_contains("\u{b7} \u{2191}\u{a0}High");
+    assert!(facts.next().is_some(), "the priority follows the status");
 }
 
 #[test]

@@ -29,6 +29,15 @@ struct Owner {
     hover: &'static str,
 }
 
+impl Owner {
+    fn widest(ui: &Ui) -> f32 {
+        OWNERS
+            .iter()
+            .map(|owner| RowAction::chip_width(ui, owner.label))
+            .fold(0.0, f32::max)
+    }
+}
+
 pub struct TicketSteps<'a> {
     pub steps: &'a StepsView,
 }
@@ -80,7 +89,7 @@ impl TicketSteps<'_> {
         let t = theme::tokens(ui.ctx());
         let owner = OWNERS.iter().find(|owner| owner.by == step.by);
         let given = owner.filter(|_| self.steps.mixed).and_then(|owner| {
-            RowAction::chip(ui, owner.label)
+            RowAction::chip_in(ui, owner.label, Owner::widest(ui))
                 .on_hover_text(owner.hover)
                 .clicked()
                 .then(|| Self::press("give", step))

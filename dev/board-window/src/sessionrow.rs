@@ -51,7 +51,7 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
         }
     };
     let scope = ui.scope(|ui| {
-        let wrap = Sides::new()
+        let (wrap, name_left) = Sides::new()
             .height(ROW_HIGH)
             .shrink_left()
             .show(
@@ -69,6 +69,7 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
                     let gap = ui.spacing().item_spacing.x;
                     let state_w = width(ui.ctx(), &state, &font);
                     let name_room = (ui.available_width() - state_w - 2.0 * gap).max(0.0);
+                    let name_left = ui.cursor().left();
                     let words = RichText::new(name).color(t.text);
                     if width(ui.ctx(), name, &font) > name_room {
                         let side = Layout::left_to_right(Align::Center);
@@ -92,15 +93,16 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
                             label.on_hover_text(path);
                         }
                     }
-                    wrap
+                    (wrap, name_left)
                 },
                 |_| {},
             )
             .0;
         if wrap {
             ui.horizontal(|ui| {
-                ui.add_space(18.0);
-                ui.label(RichText::new(&more).font(regular(SMALL)).color(tail_colour));
+                ui.add_space(name_left - ui.cursor().left());
+                let words = RichText::new(&more).font(regular(SMALL)).color(tail_colour);
+                ui.add(Label::new(words).truncate());
             });
         }
     });

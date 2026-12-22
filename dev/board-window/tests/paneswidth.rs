@@ -157,7 +157,7 @@ pub fn rich_snapshot(tools_dir: Option<&PathBuf>) -> Value {
     r
 }
 
-fn draw_card(card: DevCard, width: f32, board: Board) -> Harness<'static, Board> {
+pub fn draw_card(card: DevCard, width: f32, board: Board) -> Harness<'static, Board> {
     draw_card_high(card, width, 1600.0, board)
 }
 
@@ -277,32 +277,41 @@ fn d1_side_panes_keep_right_pad() {
 
 #[test]
 fn d2_activity_share_column_visible() {
-    let b = make_board(None, ActivityTab::Runners);
-    let h = draw_card(DevCard::BuildActivity, 377.0, b);
-    let share_head = h.get_by_label("Share of use").rect();
-    assert!(
-        share_head.right() <= 377.0 - 8.0 + 1.0,
-        "Share of use header clipped: {share_head:?}"
-    );
-    let pct_labels: Vec<Rect> = h
-        .query_all_by_label_contains("%")
-        .map(|n| n.rect())
-        .collect();
-    assert!(
-        pct_labels.len() >= 5,
-        "missing share % labels: {pct_labels:?}"
-    );
-    let far_right = pct_labels.iter().fold(0.0_f32, |m, r| m.max(r.right()));
-    assert!(
-        far_right <= 377.0 - 8.0 + 1.0,
-        "Share % overflows pane: {far_right}"
-    );
-    assert!(
-        far_right - share_head.left() >= 100.0,
-        "Share column narrower than 100 px: {} .. {}",
-        share_head.left(),
-        far_right
-    );
+    for (width, bars) in [(377.0, false), (520.0, true)] {
+        let b = make_board(None, ActivityTab::Runners);
+        let h = draw_card(DevCard::BuildActivity, width, b);
+        let edge = width - 8.0 + 1.0;
+        let head = h
+            .query_all_by_label("Share of use")
+            .chain(h.query_all_by_label("Share"))
+            .next()
+            .unwrap_or_else(|| panic!("no share column at {width}"))
+            .rect();
+        assert!(
+            head.right() <= edge,
+            "the share head is clipped at {width}: {head:?}"
+        );
+        let pct_labels: Vec<Rect> = h
+            .query_all_by_label_contains("%")
+            .map(|n| n.rect())
+            .collect();
+        assert!(
+            pct_labels.len() >= 5,
+            "missing share % labels at {width}: {pct_labels:?}"
+        );
+        let far_right = pct_labels.iter().fold(0.0_f32, |m, r| m.max(r.right()));
+        assert!(
+            far_right <= edge,
+            "Share % overflows the pane of {width}: {far_right}"
+        );
+        if bars {
+            assert!(
+                far_right - head.left() >= 100.0,
+                "Share column narrower than 100 px at {width}: {} .. {far_right}",
+                head.left()
+            );
+        }
+    }
 }
 
 #[test]

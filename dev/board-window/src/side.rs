@@ -3,7 +3,7 @@ use crate::controls::{Controls, Kind};
 use crate::lane::Lanes;
 use crate::links::Links;
 use crate::nosession::{ActionFace, NoSession};
-use crate::parts::{cut, fact};
+use crate::parts::{cut, fact, quiet};
 use crate::reader::releases::Made;
 use crate::reader::sessions::{runner_words, Own};
 use crate::run::cmd;
@@ -18,15 +18,18 @@ use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, regular, semibold, Tone, BODY, SMALL};
 
 const SUBHEAD_GAP: f32 = 6.0;
+const ROWS_GAP: f32 = 3.0;
 const AWAY: &str = "OTHER SESSIONS";
 
 pub struct Side;
 
 impl Side {
     fn subhead(ui: &mut Ui, words: &str) {
+        ui.spacing_mut().item_spacing.y = theme::NO_GAP;
         let t = theme::tokens(ui.ctx());
         ui.add_space(SUBHEAD_GAP);
         ui.label(RichText::new(words).font(semibold(BODY)).color(t.muted));
+        ui.add_space(ROWS_GAP);
     }
 
     fn sessions_actions(ui: &mut Ui, b: &mut Board) {
@@ -95,7 +98,13 @@ impl Side {
                 },
             );
         }
+        if s.runner.is_empty() && s.ps.is_none() {
+            quiet(ui, "No runner session runs now.", t.faint);
+        }
         Self::subhead(ui, "Your pr-watch sessions");
+        if s.yours.is_empty() && s.ps.is_none() {
+            quiet(ui, "None of your sessions is open.", t.faint);
+        }
         for x in &s.yours {
             session_row(
                 ui,

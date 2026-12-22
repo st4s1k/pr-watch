@@ -7,13 +7,13 @@ use crate::reader::jobclock::LastTone;
 use crate::reader::jobrows::Job;
 use crate::rowstate::RowState;
 use crate::run::{cmd, Cmd};
-use crate::runners::{share, share_words, Share};
+use crate::runners::{after_dot, share, share_words, Share};
 use crate::sessionview::{Target, View};
 use crate::tables::{head_cell, inset, HEAD_HIGH};
 use crate::tips::Tips;
 use crate::widths::Widths;
 use crate::Board;
-use eframe::egui::{self, Align, Layout, RichText, Ui};
+use eframe::egui::{self, Align, Color32, Layout, RichText, Ui};
 use egui_extras::Column;
 use prw_ui::icons::Icon;
 use prw_ui::tables::TableParts;
@@ -54,19 +54,6 @@ impl Jobs {
             rows.iter().filter(|j| j.paused).count(),
             0,
         )
-    }
-
-    fn col_width(
-        ctx: &egui::Context,
-        head: &str,
-        cells: impl Iterator<Item = String>,
-        extra: f32,
-    ) -> f32 {
-        let h = Widths::text(ctx, head, regular(BODY));
-        cells
-            .map(|c| Widths::text(ctx, &c, regular(BODY)) + extra)
-            .fold(h, f32::max)
-            + 2.0
     }
 
     fn run_now(key: &str, running: bool) -> Result<Cmd, &'static str> {
@@ -120,230 +107,280 @@ impl Jobs {
         }
     }
 
-    fn next_room(room: f32, others: [f32; 4]) -> f32 {
-        let taken = others.iter().sum::<f32>() + 3.0 * CONTROL_HIGH + 40.0;
-        (room - taken).clamp(90.0, room * 0.4)
-    }
-
     fn table(ui: &mut Ui, b: &mut Board) {
-        let t = theme::tokens(ui.ctx());
         let has_shares = crate::runners::show_shares(&b.snap);
-        let shares = &b.snap.shares;
-        let rows: Vec<(Job, Share)> = b
+        let rows: Vec<JobRow> = b
             .snap
             .jobs
             .iter()
-            .map(|j| {
-                let s = share(shares, &j.key);
-                (j.clone(), s)
+            .map(|job| JobRow {
+                job: job.clone(),
+                share: share(&b.snap.shares, &job.key),
             })
             .collect();
-        let ctx = ui.ctx();
-        let job_w = Self::col_width(ctx, "Job", rows.iter().map(|(j, _)| j.name.clone()), 12.0);
-        let state_w = Self::col_width(ctx, "State", rows.iter().map(|(j, _)| j.state.clone()), 0.0);
-        let last_min = Widths::text(ctx, "Last run", regular(BODY)) + 2.0;
-        let share_w = if has_shares {
-            Self::col_width(
-                ctx,
-                "Share of use",
-                rows.iter().map(|(_, s)| s.words.clone()),
-                4.0,
-            )
-        } else {
-            0.0
-        };
-        let room = ui.available_width();
-        let next_w = Self::col_width(
-            ctx,
-            "Next run",
-            rows.iter()
-                .filter(|(j, _)| j.why.is_none())
-                .map(|(j, _)| j.next.clone()),
-            0.0,
-        )
-        .min(Self::next_room(room, [job_w, state_w, last_min, share_w]));
-        egui::ScrollArea::horizontal()
-            .id_salt("jobs scroll")
-            .show(ui, |ui| {
-                ui.set_max_width(room);
-                inset(ui, |ui| {
-                    ui.spacing_mut().item_spacing.x = 3.0;
-                    let mut table = TableParts::striped(ui, ("jobs", has_shares))
-                        .column(Column::exact(CONTROL_HIGH))
-                        .column(Column::exact(CONTROL_HIGH))
-                        .column(Column::exact(job_w))
-                        .column(Column::exact(state_w))
-                        .column(Column::remainder().at_least(last_min).clip(true))
-                        .column(Column::exact(next_w))
-                        .column(Column::exact(CONTROL_HIGH));
-                    if has_shares {
-                        table = table.column(Column::exact(share_w));
+        inset(ui, |ui| {
+            ui.spacing_mut().item_spacing.x = COL_GAP;
+            let cols = JobCols::of(ui, &rows, has_shares);
+            let mut table = TableParts::striped(ui, ("jobs", cols.shown.len()));
+            for (_, width) in &cols.shown {
+                table = table.column(Column::exact(*width).clip(true));
+            }
+            table
+                .header(HEAD_HIGH, |mut h| {
+                    for (col, _) in &cols.shown {
+                        h.col(|ui| col.head(ui));
                     }
-                    let heads: &[&str] = if has_shares {
-                        &[
-                            "",
-                            "",
-                            "Job",
-                            "State",
-                            "Last run",
-                            "Next run",
-                            "",
-                            "Share of use",
-                        ]
-                    } else {
-                        &["", "", "Job", "State", "Last run", "Next run", ""]
-                    };
-                    table
-                        .header(HEAD_HIGH, |mut h| {
-                            for name in heads {
-                                h.col(|ui| {
-                                    head_cell(ui);
-                                    if *name == "Job" {
-                                        ui.add_space(8.0 + ui.spacing().item_spacing.x);
-                                    }
-                                    ui.add(
-                                        egui::Label::new(RichText::new(*name).color(t.faint))
-                                            .truncate(),
-                                    );
-                                });
+                })
+                .body(|mut body| {
+                    for row in &rows {
+                        body.row(CONTROL_HIGH, |mut line| {
+                            for (col, _) in &cols.shown {
+                                line.col(|ui| row.cell(ui, b, *col, &cols));
                             }
-                        })
-                        .body(|mut body| {
-                            for (j, s) in rows {
-                                let tone = match (j.paused, j.running) {
-                                    (true, _) => Tone::Amber,
-                                    (false, true) => Tone::Green,
-                                    (false, false) => Tone::Muted,
-                                };
-                                body.row(CONTROL_HIGH, |mut row| {
-                                    row.col(|ui| {
-                                        let lane = if j.key == "tests" {
-                                            "tests"
-                                        } else {
-                                            pause_id(&j.key)
-                                        };
-                                        if j.paused {
-                                            Controls::quiet(
-                                                ui,
-                                                b,
-                                                Icon::Play,
-                                                "Resume job",
-                                                &j.key,
-                                                true,
-                                                cmd(&["resume", lane]),
-                                            );
-                                        } else if Controls::quiet(
-                                            ui,
-                                            b,
-                                            Icon::Pause,
-                                            "Pause job",
-                                            &j.key,
-                                            true,
-                                            vec![],
-                                        ) {
-                                            pausewhy::ask(
-                                                ui.ctx(),
-                                                pausewhy::Ask::new(
-                                                    "Why pause job?",
-                                                    format!("Pause job {}", j.key).trim(),
-                                                    cmd(&["pause", lane]),
-                                                ),
-                                            );
-                                        }
-                                    });
-                                    row.col(|ui| Self::session_cell(ui, b, &j.key));
-                                    row.col(|ui| {
-                                        dot(ui, tone.colour(t), true);
-                                        ui.label(RichText::new(&j.name).color(t.text));
-                                    });
-                                    row.col(|ui| {
-                                        let res =
-                                            ui.label(RichText::new(&j.state).color(tone.colour(t)));
-                                        if !j.tip.is_empty() {
-                                            res.on_hover_text(&j.tip);
-                                        }
-                                    });
-                                    row.col(|ui| {
-                                        if let Some(why) = &j.why {
-                                            ui.add(
-                                                egui::Label::new(
-                                                    RichText::new(why).color(Tone::Red.colour(t)),
-                                                )
-                                                .truncate()
-                                                .show_tooltip_when_elided(false),
-                                            )
-                                            .on_hover_text(why);
-                                        } else {
-                                            let res = ui.add(
-                                                egui::Label::new(RichText::new(&j.last).color(
-                                                    match j.last_tone {
-                                                        LastTone::Plain => t.muted,
-                                                        LastTone::Good => Tone::Green.colour(t),
-                                                        LastTone::Bad => Tone::Red.colour(t),
-                                                    },
-                                                ))
-                                                .truncate()
-                                                .show_tooltip_when_elided(false),
-                                            );
-                                            if j.tip.is_empty() {
-                                                res.on_hover_text(&j.last);
-                                            } else {
-                                                res.on_hover_text(format!("{}\n{}", j.last, j.tip));
-                                            }
-                                        }
-                                    });
-                                    row.col(|ui| {
-                                        if j.why.is_none() {
-                                            let res = ui.add(
-                                                egui::Label::new(
-                                                    RichText::new(&j.next).color(t.muted),
-                                                )
-                                                .truncate()
-                                                .show_tooltip_when_elided(false),
-                                            );
-                                            res.on_hover_text(if j.tip.is_empty() {
-                                                j.next.clone()
-                                            } else {
-                                                format!("{}\n{}", j.next, j.tip)
-                                            });
-                                        }
-                                    });
-                                    row.col(|ui| {
-                                        let (hover, why, calls) =
-                                            match Self::run_now(&j.key, j.running) {
-                                                Ok(calls) => {
-                                                    (Tips::tip("Run now", &j.key), None, calls)
-                                                }
-                                                Err(why) => ("Run now", Some(why), vec![]),
-                                            };
-                                        Controls::quiet_tip(
-                                            ui,
-                                            b,
-                                            &QuietTip {
-                                                icon: Icon::Refresh,
-                                                name: "Run now",
-                                                owner: &j.key,
-                                                tip: hover,
-                                            },
-                                            why,
-                                            calls,
-                                        );
-                                    });
-                                    if has_shares {
-                                        row.col(|ui| {
-                                            ui.with_layout(
-                                                Layout::right_to_left(Align::Center),
-                                                |ui| {
-                                                    share_words(ui, &s);
-                                                },
-                                            );
-                                        });
-                                    }
-                                });
-                            }
-                        })
+                        });
+                    }
                 });
-            });
+        });
         View::under(ui, b, "jobs");
+    }
+}
+
+const COL_GAP: f32 = 3.0;
+const STATE_LEAST: f32 = 70.0;
+const NEXT_LEAST: f32 = 90.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum JobCol {
+    Pause,
+    Session,
+    Name,
+    State,
+    Last,
+    Next,
+    Run,
+    Share,
+}
+
+impl JobCol {
+    const ALL: [JobCol; 8] = [
+        JobCol::Pause,
+        JobCol::Session,
+        JobCol::Name,
+        JobCol::State,
+        JobCol::Last,
+        JobCol::Next,
+        JobCol::Run,
+        JobCol::Share,
+    ];
+    const FIRST_TO_GO: [JobCol; 3] = [JobCol::Share, JobCol::Next, JobCol::Last];
+
+    fn words(self) -> &'static str {
+        match self {
+            JobCol::Pause | JobCol::Session | JobCol::Run => "",
+            JobCol::Name => "Job",
+            JobCol::State => "State",
+            JobCol::Last => "Last run",
+            JobCol::Next => "Next run",
+            JobCol::Share => "Share of use",
+        }
+    }
+
+    fn head(self, ui: &mut Ui) {
+        head_cell(ui);
+        if self == JobCol::Name {
+            after_dot(ui);
+        }
+        let faint = theme::tokens(ui.ctx()).faint;
+        ui.add(egui::Label::new(RichText::new(self.words()).color(faint)).truncate());
+    }
+}
+
+struct JobCols {
+    shown: Vec<(JobCol, f32)>,
+}
+
+impl JobCols {
+    fn of(ui: &Ui, rows: &[JobRow], has_shares: bool) -> Self {
+        let room = ui.available_width();
+        let natural = |col| Self::natural(ui, col, rows);
+        let least = |col| {
+            let most = match col {
+                JobCol::State => STATE_LEAST,
+                JobCol::Next => NEXT_LEAST,
+                JobCol::Last => Self::text(ui, col.words()),
+                _ => f32::INFINITY,
+            };
+            natural(col).min(most)
+        };
+        let mut kept: Vec<JobCol> = JobCol::ALL.into();
+        kept.retain(|col| has_shares || *col != JobCol::Share);
+        let taken = |kept: &[JobCol]| {
+            let gaps = u16::try_from(kept.len().saturating_sub(1)).map_or(0.0, f32::from);
+            kept.iter().map(|c| least(*c)).sum::<f32>() + gaps * COL_GAP
+        };
+        for gone in JobCol::FIRST_TO_GO {
+            if taken(&kept) > room {
+                kept.retain(|col| *col != gone);
+            }
+        }
+        let mut left = room - taken(&kept);
+        let mut shown: Vec<(JobCol, f32)> = kept.iter().map(|c| (*c, least(*c))).collect();
+        for (col, width) in &mut shown {
+            if matches!(col, JobCol::State | JobCol::Next) {
+                let more = (natural(*col) - *width).min(left).max(0.0);
+                *width += more;
+                left -= more;
+            }
+        }
+        let rest = if kept.contains(&JobCol::Last) {
+            JobCol::Last
+        } else {
+            JobCol::Name
+        };
+        for (_, width) in shown.iter_mut().filter(|(col, _)| *col == rest) {
+            *width = (*width + left).max(CONTROL_HIGH);
+        }
+        Self { shown }
+    }
+
+    fn text(ui: &Ui, words: &str) -> f32 {
+        Widths::text(ui.ctx(), words, regular(BODY)) + 2.0
+    }
+
+    fn natural(ui: &Ui, col: JobCol, rows: &[JobRow]) -> f32 {
+        let dot = match col {
+            JobCol::Pause | JobCol::Session | JobCol::Run => return CONTROL_HIGH,
+            JobCol::Name => theme::DOT_BOX.x + ui.spacing().item_spacing.x,
+            JobCol::Share => theme::SMALL_GAP,
+            JobCol::State | JobCol::Last | JobCol::Next => 0.0,
+        };
+        rows.iter()
+            .map(|row| Self::text(ui, row.words(col)))
+            .fold(Self::text(ui, col.words()), f32::max)
+            + dot
+    }
+
+    fn has(&self, col: JobCol) -> bool {
+        self.shown.iter().any(|(own, _)| *own == col)
+    }
+}
+
+struct JobRow {
+    job: Job,
+    share: Share,
+}
+
+impl JobRow {
+    fn words(&self, col: JobCol) -> &str {
+        let j = &self.job;
+        match col {
+            JobCol::Pause | JobCol::Session | JobCol::Run => "",
+            JobCol::Name => &j.name,
+            JobCol::State => &j.state,
+            JobCol::Last => j.why.as_deref().unwrap_or(&j.last),
+            JobCol::Next if j.why.is_some() => "",
+            JobCol::Next => &j.next,
+            JobCol::Share => &self.share.words,
+        }
+    }
+
+    fn tone(&self) -> Tone {
+        match (self.job.paused, self.job.running) {
+            (true, _) => Tone::Amber,
+            (false, true) => Tone::Green,
+            (false, false) => Tone::Muted,
+        }
+    }
+
+    fn left_out(&self, cols: &JobCols) -> Vec<String> {
+        [JobCol::Last, JobCol::Next, JobCol::Share]
+            .into_iter()
+            .filter(|col| !cols.has(*col) && !self.words(*col).is_empty())
+            .map(|col| format!("{}: {}", col.words(), self.words(col)))
+            .collect()
+    }
+
+    fn cell(&self, ui: &mut Ui, b: &mut Board, col: JobCol, cols: &JobCols) {
+        let t = theme::tokens(ui.ctx());
+        let j = &self.job;
+        match col {
+            JobCol::Pause => self.pause(ui, b),
+            JobCol::Session => Jobs::session_cell(ui, b, &j.key),
+            JobCol::Name => {
+                dot(ui, self.tone().colour(t), true);
+                ui.add(egui::Label::new(RichText::new(&j.name).color(t.text)).truncate());
+            }
+            JobCol::State => {
+                let hover = [vec![j.state.clone(), j.tip.clone()], self.left_out(cols)].concat();
+                Self::said(ui, &j.state, self.tone().colour(t), hover);
+            }
+            JobCol::Last => {
+                let (colour, hover) = match (&j.why, j.last_tone) {
+                    (Some(_), _) => (Tone::Red.colour(t), String::new()),
+                    (None, LastTone::Plain) => (t.muted, j.tip.clone()),
+                    (None, LastTone::Good) => (Tone::Green.colour(t), j.tip.clone()),
+                    (None, LastTone::Bad) => (Tone::Red.colour(t), j.tip.clone()),
+                };
+                let words = self.words(col);
+                Self::said(ui, words, colour, vec![words.to_string(), hover]);
+            }
+            JobCol::Next => {
+                let words = self.words(col);
+                if !words.is_empty() {
+                    Self::said(ui, words, t.muted, vec![words.to_string(), j.tip.clone()]);
+                }
+            }
+            JobCol::Run => self.run(ui, b),
+            JobCol::Share => {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    share_words(ui, &self.share);
+                });
+            }
+        }
+    }
+
+    fn said(ui: &mut Ui, words: &str, colour: Color32, mut hover: Vec<String>) {
+        hover.retain(|line| !line.is_empty());
+        let label = egui::Label::new(RichText::new(words).color(colour))
+            .truncate()
+            .show_tooltip_when_elided(false);
+        ui.add(label).on_hover_text(hover.join("\n"));
+    }
+
+    fn pause(&self, ui: &mut Ui, b: &mut Board) {
+        let key = &self.job.key;
+        let lane = if key == "tests" {
+            "tests"
+        } else {
+            pause_id(key)
+        };
+        if self.job.paused {
+            let calls = cmd(&["resume", lane]);
+            Controls::quiet(ui, b, Icon::Play, "Resume job", key, true, calls);
+        } else if Controls::quiet(ui, b, Icon::Pause, "Pause job", key, true, vec![]) {
+            pausewhy::ask(
+                ui.ctx(),
+                pausewhy::Ask::new(
+                    "Why pause job?",
+                    format!("Pause job {key}").trim(),
+                    cmd(&["pause", lane]),
+                ),
+            );
+        }
+    }
+
+    fn run(&self, ui: &mut Ui, b: &mut Board) {
+        let j = &self.job;
+        let (tip, why, calls) = match Jobs::run_now(&j.key, j.running) {
+            Ok(calls) => (Tips::tip("Run now", &j.key), None, calls),
+            Err(why) => ("Run now", Some(why), vec![]),
+        };
+        let face = QuietTip {
+            icon: Icon::Refresh,
+            name: "Run now",
+            owner: &j.key,
+            tip,
+        };
+        Controls::quiet_tip(ui, b, &face, why, calls);
     }
 }

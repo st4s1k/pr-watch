@@ -26,9 +26,10 @@ use prw_ui::theme::{self, regular, Tone, BODY, CONTROL_HIGH, SMALL_GAP};
 const BTNS_WIDE: f32 = 2.0 * CONTROL_HIGH + 4.0;
 const RUNNER_MIN: f32 = 96.0;
 const STATE_MIN: f32 = 70.0;
+const STATE_LEAST: f32 = 40.0;
 const SHARE_MIN: f32 = 105.0;
+const SHARE_SHORT: &str = "Share";
 const INSET_X: f32 = 6.0;
-const OTHER_INDENT: f32 = 14.0;
 const BTNS_GAP: f32 = 4.0;
 
 pub const APP_FEATURES: &str = "App features";
@@ -327,7 +328,7 @@ impl NowRow<'static> {
         row: &mut egui_extras::TableRow<'_, '_>,
         b: &mut Board,
         has_shares: bool,
-        most: f32,
+        most: Option<f32>,
         label_w: f32,
     ) {
         row.col(|ui| {
@@ -368,10 +369,14 @@ impl NowRow<'static> {
         });
         if has_shares {
             row.col(|ui| {
-                share_bar(ui, self.share.bar / most, &self.share, label_w);
+                share_cell(ui, &self.share, most, label_w);
             });
         }
     }
+}
+
+pub(crate) fn after_dot(ui: &mut Ui) {
+    ui.add_space(theme::DOT_BOX.x + ui.spacing().item_spacing.x);
 }
 
 fn now(ui: &mut Ui, b: &mut Board) {
@@ -380,7 +385,6 @@ fn now(ui: &mut Ui, b: &mut Board) {
     let shares = &b.snap.shares;
     let rows = NowRow::all(&b.snap);
     let others = share(shares, "others");
-    let most = most_share(shares);
     let label_w = rows
         .iter()
         .map(|x| x.share.words.as_str())
@@ -400,6 +404,13 @@ fn now(ui: &mut Ui, b: &mut Board) {
         .fold(RUNNER_MIN, f32::max);
     let room = ui.available_width();
     let col_gap = ui.spacing().item_spacing.x;
+    let share_least = label_w.max(crate::widths::Widths::text(
+        ui.ctx(),
+        SHARE_SHORT,
+        regular(BODY),
+    )) + SMALL_GAP;
+    let left = room - INSET_X - BTNS_WIDE - runner_w - col_gap * 3.0;
+    let bars = has_shares && left >= STATE_MIN + SHARE_MIN;
     let state_w = if has_shares {
         let state_want = rows
             .iter()
@@ -411,12 +422,15 @@ fn now(ui: &mut Ui, b: &mut Board) {
             )
             .fold(STATE_MIN, f32::max)
             + SMALL_GAP;
-        let max_for_share =
-            (room - INSET_X - BTNS_WIDE - runner_w - SHARE_MIN - col_gap * 3.0).max(STATE_MIN);
-        state_want.min(max_for_share)
+        if bars {
+            state_want.min(left - SHARE_MIN)
+        } else {
+            (left - share_least).max(STATE_LEAST)
+        }
     } else {
         STATE_MIN
     };
+    let most = bars.then(|| most_share(shares));
     egui::ScrollArea::horizontal()
         .id_salt("now scroll")
         .show(ui, |ui| {
@@ -428,20 +442,23 @@ fn now(ui: &mut Ui, b: &mut Board) {
                 if has_shares {
                     table = table
                         .column(Column::exact(state_w).clip(true))
-                        .column(Column::remainder().at_least(SHARE_MIN).clip(true));
+                        .column(Column::remainder().at_least(share_least).clip(true));
                 } else {
                     table = table.column(Column::remainder().clip(true));
                 }
-                let heads: &[&str] = if has_shares {
-                    &["", "Runner", "State", "Share of use"]
-                } else {
-                    &["", "Runner", "State"]
+                let heads: &[&str] = match (has_shares, bars) {
+                    (true, true) => &["", "Runner", "State", "Share of use"],
+                    (true, false) => &["", "Runner", "State", SHARE_SHORT],
+                    (false, _) => &["", "Runner", "State"],
                 };
                 table
                     .header(HEAD_HIGH, |mut h| {
                         for name in heads {
                             h.col(|ui| {
                                 head_cell(ui);
+                                if *name == "Runner" {
+                                    after_dot(ui);
+                                }
                                 ui.add(Label::new(RichText::new(*name).color(t.faint)).truncate());
                             });
                         }
@@ -456,11 +473,11 @@ fn now(ui: &mut Ui, b: &mut Board) {
                             body.row(TableParts::ROW_HIGH, |mut row| {
                                 row.col(|_| {});
                                 row.col(|ui| {
-                                    ui.add_space(OTHER_INDENT);
+                                    after_dot(ui);
                                     ui.label(RichText::new("Other").color(t.muted));
                                 });
                                 row.col(|_| {});
-                                row.col(|ui| share_bar(ui, others.bar / most, &others, label_w));
+                                row.col(|ui| share_cell(ui, &others, most, label_w));
                             });
                         }
                     })
@@ -468,7 +485,18 @@ fn now(ui: &mut Ui, b: &mut Board) {
         });
 }
 
-pub(crate) fn share_bar(ui: &mut Ui, of_most: f32, share: &Share, label_w: f32) {
+fn share_cell(ui: &mut Ui, share: &Share, most: Option<f32>, label_w: f32) {
+    match most {
+        Some(most) => share_bar(ui, share.bar / most, share, label_w),
+        None => {
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                share_words(ui, share);
+            });
+        }
+    }
+}
+
+fn share_bar(ui: &mut Ui, of_most: f32, share: &Share, label_w: f32) {
     let t = theme::tokens(ui.ctx());
     let label_w = label_w + 4.0;
     let room = (ui.available_width() - label_w - ui.spacing().item_spacing.x).max(6.0);

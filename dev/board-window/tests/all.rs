@@ -16,6 +16,7 @@ mod usagecase;
 #[path = "common/watchkit.rs"]
 mod watchkit;
 
+mod activityfit;
 mod agentspan;
 mod agy;
 mod agylog;

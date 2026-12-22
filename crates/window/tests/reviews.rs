@@ -1619,7 +1619,7 @@ fn review_detail_shows_others_pr_stages_open_blockers_and_collapsed_secondary_fo
                 .any(|n| detail.contains_rect(n.rect())),
             "Open blockers surfaced at top"
         );
-        for fold in ["Reviewers", "Settled", "Auto review"] {
+        for fold in ["Settled", "Auto review"] {
             harness.get_by_role_and_label(egui::Role::Button, fold);
         }
         assert!(

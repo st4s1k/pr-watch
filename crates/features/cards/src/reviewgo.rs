@@ -6,8 +6,7 @@ use crate::reviewcard::{Runs, COMMENTS_WHY};
 
 const NOW_TIP: &str = "A full review of this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs";
 const NONE_TIP: &str = "Comments only: no approval, no change request";
-const QUEUED_TIP: &str =
-    "Queued for a background review: the line under the title says when it starts";
+const QUEUED_TIP: &str = "Queued for a background review: Open blockers below says when it starts";
 const FIRST_TIP: &str = "Review this one next, ahead of the others in the queue";
 const COPY_WORDS: &str = "Copy as prompt";
 const COPY_TIP: &str = "The line that starts this review in a session of yours, to paste there";

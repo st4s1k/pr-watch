@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Detail of a teammate's PR says each thing once and wraps its stages whole
+
+- **Fixed** In the Detail of a teammate's PR, the stages wrap as whole stages. Before, a dot could stay on one line with its name on the next.
+- **Fixed** **Reviewers** no longer names the PR's author. It shows only when a review session has something to say there.
+- **Changed** A running review says "Reviewing" once in the box with the stages, **Description** says that it holds the state and notes, and the greyed **Queued** says where to read when the review starts.
+
 ### A narrow PR reviews row keeps its number, its age and its badge
 
 - **Fixed** When a row in **PR reviews** is narrow, the repo name is cut with "…", and the link to the PR, its age and the **Conflict** or **CI failed** badge stay whole. Before, a long repo name pushed the age off the row, and a badge could be cut in the middle.

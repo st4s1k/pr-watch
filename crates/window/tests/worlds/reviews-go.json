@@ -95,7 +95,7 @@
                 "do": "review-now",
                 "words": "Queued",
                 "off": true,
-                "tip": "Queued for a background review: the line under the title says when it starts"
+                "tip": "Queued for a background review: Open blockers below says when it starts"
               },
               "queued": {
                 "words": "Review queued · starts after web #81",
@@ -175,7 +175,7 @@
                 "do": "review-now",
                 "words": "Queued",
                 "off": true,
-                "tip": "Queued for a background review: the line under the title says when it starts"
+                "tip": "Queued for a background review: Open blockers below says when it starts"
               },
               "queued": {
                 "words": "Review queued · Waits: week budget · 15:00",

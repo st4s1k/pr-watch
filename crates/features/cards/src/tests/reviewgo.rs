@@ -160,10 +160,10 @@ fn a_press_in_line_says_queued_and_is_off() {
         (words(&shown), shown["off"].as_bool()),
         ("Queued", Some(true))
     );
-    assert!(shown["tip"]
-        .as_str()
-        .unwrap()
-        .starts_with("Queued for a background review"));
+    assert_eq!(
+        shown["tip"],
+        "Queued for a background review: Open blockers below says when it starts"
+    );
     assert!(go_of(&one, &answer(), IDLE).asked());
 
     let mut retry = asked(1);

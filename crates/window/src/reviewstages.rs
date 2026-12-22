@@ -1,8 +1,11 @@
+use crate::reviewdetail::ReviewDetail;
 use crate::reviewrow::ReviewRowView;
 use crate::reviews::{CardToneUi, ReviewCard, ReviewRow, ReviewStage, RowKind, StageAt};
 use eframe::egui::{Frame, Margin, RichText, Stroke, Ui};
-use prw_ui::controls;
 use prw_ui::theme::{self, Tone};
+use prw_ui::{controls, parts};
+
+const ARROW: &str = "\u{2192}";
 
 enum StageState {
     Done,
@@ -19,6 +22,8 @@ impl ReviewStages<'_> {
     pub fn show(&self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         let (verdict, states) = self.stages();
+        let arrow_room =
+            theme::SMALL_GAP + parts::text_width(ui.ctx(), ARROW, theme::regular(theme::BODY));
         let names = ["Queued", "Review", verdict, "Merge"];
         Frame::new()
             .fill(t.card)
@@ -29,31 +34,41 @@ impl ReviewStages<'_> {
                 ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
+                    let last = names.len() - 1;
                     for (at, (name, state)) in names.into_iter().zip(states).enumerate() {
-                        if at > 0 {
-                            ui.label(RichText::new("\u{2192}").color(t.faint));
-                        }
                         let (colour, filled, active, live) = match state {
                             StageState::Done => (t.green, true, false, false),
                             StageState::Active(tone, live) => (tone.colour(t), true, true, live),
                             StageState::Wait => (t.muted, false, false, false),
                         };
-                        if live {
-                            controls::breathing_dot(ui, colour);
-                        } else {
-                            controls::dot(ui, colour, filled);
-                        }
                         let font = if active {
                             theme::semibold(theme::BODY)
                         } else {
                             theme::regular(theme::BODY)
                         };
+                        let wide = theme::DOT_BOX.x
+                            + theme::SMALL_GAP
+                            + parts::text_width(ui.ctx(), name, font.clone());
+                        let arrow_wide = if at == last { 0.0 } else { arrow_room };
+                        if at > 0 && ui.available_size_before_wrap().x < wide + arrow_wide {
+                            ui.end_row();
+                        }
                         let text_colour = if matches!(state, StageState::Wait) {
                             t.muted
                         } else {
                             t.text
                         };
-                        ui.label(RichText::new(name).font(font).color(text_colour));
+                        ui.horizontal(|ui| {
+                            if live {
+                                controls::breathing_dot(ui, colour);
+                            } else {
+                                controls::dot(ui, colour, filled);
+                            }
+                            ui.label(RichText::new(name).font(font).color(text_colour));
+                            if at < last {
+                                ui.label(RichText::new(ARROW).color(t.faint));
+                            }
+                        });
                     }
                 });
                 let tag = ReviewRowView::tag(self.row);
@@ -166,16 +181,11 @@ impl ReviewStages<'_> {
     }
 
     fn summary(&self) -> String {
-        let line: Vec<&str> = self
-            .card
-            .line
-            .iter()
-            .filter(|said| !said.words.is_empty())
-            .map(|said| said.words.as_str())
-            .collect();
+        let line = ReviewDetail::joined(&self.card.line);
+        let tag = ReviewRowView::tag(self.row).map(|tag| tag.words.as_str());
         if !line.is_empty() {
-            line.join(" \u{b7} ")
-        } else if self.card.queued.is_some() {
+            line
+        } else if self.card.queued.is_some() || tag == Some(self.row.words.as_str()) {
             String::new()
         } else {
             self.row.words.clone()

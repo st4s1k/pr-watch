@@ -154,10 +154,8 @@ impl<'a> ReviewRow<'a> {
                 return format!("Step {step} of {of} · {what}");
             }
         }
-        if truthy(&self.pr["lock"]["step"]) {
+        if truthy(&self.pr["lock"]["step"]) || truthy(&self.pr["liveLock"]) {
             "Reviewing".to_string()
-        } else if truthy(&self.pr["liveLock"]) {
-            "Reviewing now".to_string()
         } else if asking {
             "May be waiting for your answer".to_string()
         } else {

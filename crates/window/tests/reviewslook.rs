@@ -9,7 +9,7 @@ use prw_ui::theme;
 use prw_window::app::App;
 use prw_window::pane::Pane;
 use prw_window::reviewrow::ReviewRowView;
-use prw_window::reviews::Reviews;
+use prw_window::reviews::{ReviewRow, ReviewStage, Reviews, Said, StageAt};
 
 fn reviews_at(name: &str, size: egui::Vec2, world: Reviews) -> Harness<'static, App> {
     let (prw, _) = Watching::new();
@@ -19,6 +19,25 @@ fn reviews_at(name: &str, size: egui::Vec2, world: Reviews) -> Harness<'static, 
     harness.state_mut().focus_pane(Pane::Reviews);
     harness.run_steps(8);
     harness
+}
+
+fn detail_at(name: &str, size: egui::Vec2, world: Reviews, key: &str) -> Harness<'static, App> {
+    let mut harness = reviews_at(name, size, world);
+    harness
+        .get_by_label(&format!("Open Detail for {key}"))
+        .click();
+    harness.run_steps(6);
+    harness
+}
+
+fn row_of<'a>(world: &'a mut Reviews, key: &str) -> &'a mut ReviewRow {
+    world
+        .band
+        .bands
+        .iter_mut()
+        .flat_map(|band| band.rows.iter_mut())
+        .find(|row| row.key == key)
+        .unwrap()
 }
 
 fn beside(harness: &Harness<'_, App>, at: &Painted) -> Vec<Painted> {
@@ -109,4 +128,83 @@ fn the_hover_of_a_review_row_leaves_out_the_words_its_tag_says() {
     harness.run_steps(8);
     assert_eq!(said(&harness, "210 lines"), 1, "the hover shows");
     assert_eq!(said(&harness, "Reviewing"), 1);
+}
+
+#[test]
+fn a_stage_wraps_with_its_dot_and_no_line_starts_with_an_arrow() {
+    let mut world = cards_world();
+    row_of(&mut world, "api#209").card.as_mut().unwrap().stage = Some(ReviewStage {
+        at: StageAt::Verdict,
+        verdict: "Nothing found".into(),
+        ..ReviewStage::default()
+    });
+    for width in [700.0, 760.0, 820.0, 900.0, 1000.0, 1100.0, 1200.0] {
+        let size = egui::vec2(width, 900.0);
+        let harness = detail_at("reviews-look-stage.json", size, world.clone(), "api#209");
+        let detail = harness.state().pane_rect(Pane::Detail).unwrap();
+        let strip: Vec<Painted> = painted(&harness)
+            .into_iter()
+            .filter(|text| detail.contains_rect(text.rect))
+            .filter(|text| {
+                ["Queued", "Review", "Nothing found", "Merge", "\u{2192}"]
+                    .contains(&text.words.as_str())
+            })
+            .collect();
+        let queued = strip.iter().find(|text| text.words == "Queued").unwrap();
+        for text in &strip {
+            if text.words == "\u{2192}" {
+                assert!(
+                    text.ink_left > queued.ink_left + 1.0,
+                    "{width}: a line starts with an arrow: {strip:?}"
+                );
+            } else {
+                assert!(
+                    text.ink_left >= queued.ink_left - 1.0,
+                    "{width}: {:?} lost its dot: {strip:?}",
+                    text.words
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_running_card_says_reviewing_once_in_its_stage_box() {
+    let size = egui::vec2(1600.0, 900.0);
+    let harness = detail_at("reviews-look-run.json", size, cards_world(), "web#81");
+    let detail = harness.state().pane_rect(Pane::Detail).unwrap();
+    let pill = painted(&harness)
+        .into_iter()
+        .find(|text| text.words == "Reviewing" && detail.contains_rect(text.rect))
+        .unwrap();
+    let said: Vec<String> = beside(&harness, &pill)
+        .into_iter()
+        .filter(|text| detail.contains_rect(text.rect))
+        .map(|text| text.words)
+        .collect();
+    assert_eq!(said, ["Reviewing"]);
+}
+
+#[test]
+fn reviewers_does_not_name_the_author_and_shows_only_with_a_review_session() {
+    let size = egui::vec2(1600.0, 900.0);
+    let mut world = cards_world();
+    let row = row_of(&mut world, "api#209");
+    let by = format!("by {}", row.by().unwrap());
+    row.card.as_mut().unwrap().session = Vec::new();
+    let harness = detail_at("reviews-look-none.json", size, world.clone(), "api#209");
+    assert!(harness.query_by_label("Reviewers").is_none());
+
+    let card = row_of(&mut world, "api#209").card.as_mut().unwrap();
+    card.session = vec![Said {
+        words: "open for questions".into(),
+        ..Said::default()
+    }];
+    let mut harness = detail_at("reviews-look-session.json", size, world, "api#209");
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Reviewers")
+        .click();
+    harness.run_steps(3);
+    harness.get_by_label("open for questions");
+    assert!(harness.query_by_label(&by).is_none(), "the head names them");
 }

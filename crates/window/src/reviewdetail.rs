@@ -224,7 +224,7 @@ impl ReviewDetail<'_> {
                 false,
                 "Description",
                 "",
-                "PR summary & notes",
+                "State and notes",
             );
             if open {
                 if !card.notes.is_empty() {
@@ -235,27 +235,18 @@ impl ReviewDetail<'_> {
                 }
             }
         }
-        if row.by().is_some() || !card.session.is_empty() {
+        if !card.session.is_empty() {
             let fold_key = Folds::review_part(&row.key, "reviewers");
-            let hint = row.by().unwrap_or("");
+            let hint = Self::joined(&card.session);
             let open =
-                Detail::summary_fold(ui, self.folds, &fold_key, false, "Reviewers", "", hint);
+                Detail::summary_fold(ui, self.folds, &fold_key, false, "Reviewers", "", &hint);
             if open {
-                if let Some(by) = row.by() {
-                    ui.label(RichText::new(format!("by {by}")).color(t.muted));
-                }
                 Self::said_line(ui, &card.session);
             }
         }
         if !card.line.is_empty() {
             let fold_key = Folds::review_part(&row.key, "settled");
-            let hint: String = card
-                .line
-                .iter()
-                .filter(|said| !said.words.is_empty())
-                .map(|said| said.words.as_str())
-                .collect::<Vec<_>>()
-                .join(" \u{b7} ");
+            let hint = Self::joined(&card.line);
             let open = Detail::summary_fold(ui, self.folds, &fold_key, false, "Settled", "", &hint);
             if open {
                 Self::said_line(ui, &card.line);
@@ -521,6 +512,15 @@ impl ReviewDetail<'_> {
                 ui.label(RichText::new(why).color(t.muted));
             });
         }
+    }
+
+    pub(crate) fn joined(said: &[Said]) -> String {
+        let words: Vec<&str> = said
+            .iter()
+            .map(|one| one.words.as_str())
+            .filter(|words| !words.is_empty())
+            .collect();
+        words.join(" \u{b7} ")
     }
 
     fn said_line(ui: &mut Ui, said: &[Said]) {

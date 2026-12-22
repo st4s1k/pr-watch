@@ -230,7 +230,7 @@ fn a_review_that_has_not_locked_yet_says_how_far_it_is() {
     live["lock"] = json!({"changedAt": clock::stamp(now()), "step": 0, "local": true});
     assert_eq!(
         ReviewRow::of(&live, "in_review", now())["words"],
-        "Reviewing now"
+        "Reviewing"
     );
 }
 

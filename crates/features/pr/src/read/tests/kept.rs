@@ -245,7 +245,7 @@ fn read_on_main(
     };
     Read::new(host, &repo, limit).with_kept(kept).finish_behind(
         &mut got,
-        &[Vec::new()],
+        &[Some(Vec::new())],
         "main",
         &mut ask,
     );

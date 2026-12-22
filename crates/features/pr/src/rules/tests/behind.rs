@@ -93,6 +93,32 @@ fn a_cut_tip_leaves_the_base_facts_unread() {
     assert_eq!(facts(&pics[0]), (String::new(), 0, String::new()));
 }
 
+fn names(list: &[&str]) -> Vec<String> {
+    list.iter().map(ToString::to_string).collect()
+}
+
+#[test]
+fn a_blocked_pr_whose_checks_are_not_known_keeps_the_missing_ones_it_had() {
+    let mut blocked = yours(1, "main");
+    blocked.merge_state = "BLOCKED".into();
+    blocked.missing_checks = vec!["a".into()];
+    let mut pictures = vec![blocked, yours(2, "main")];
+    BehindRule::fill_missing(&mut pictures, &[None, Some(names(&["a", "b"]))]);
+    assert_eq!(pictures[0].missing_checks, ["a"]);
+}
+
+#[test]
+fn a_sibling_whose_checks_are_not_known_names_none_as_missing() {
+    let mut blocked = yours(1, "main");
+    blocked.merge_state = "BLOCKED".into();
+    let mut pictures = vec![blocked, yours(2, "main"), yours(3, "main")];
+    BehindRule::fill_missing(
+        &mut pictures,
+        &[Some(names(&["a"])), None, Some(names(&["a", "b"]))],
+    );
+    assert_eq!(pictures[0].missing_checks, ["b"]);
+}
+
 #[test]
 fn a_blocked_pr_of_yours_misses_the_checks_its_open_siblings_on_its_base_ran() {
     let mut blocked = yours(1, "main");
@@ -124,16 +150,15 @@ fn a_blocked_pr_of_yours_misses_the_checks_its_open_siblings_on_its_base_ran() {
         clean,
         merged_blocked,
     ];
-    let names = |list: &[&str]| list.iter().map(ToString::to_string).collect::<Vec<_>>();
     let ran = vec![
-        names(&["build"]),
-        names(&["build", "lint", "Stale main"]),
-        names(&["deploy"]),
-        names(&["e2e"]),
-        names(&["fuzz"]),
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
+        Some(names(&["build"])),
+        Some(names(&["build", "lint", "Stale main"])),
+        Some(names(&["deploy"])),
+        Some(names(&["e2e"])),
+        Some(names(&["fuzz"])),
+        Some(names(&[])),
+        Some(names(&[])),
+        Some(names(&[])),
     ];
     BehindRule::fill_missing(&mut pictures, &ran);
     assert_eq!(pictures[0].missing_checks, vec!["lint"]);

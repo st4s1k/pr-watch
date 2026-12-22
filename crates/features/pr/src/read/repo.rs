@@ -606,7 +606,7 @@ impl<'a> Repo<'a> {
         cache: &RepoProbeCache,
         main_branch: &str,
         got: &mut Got,
-        ran: &mut Vec<Vec<String>>,
+        ran: &mut Vec<Option<Vec<String>>>,
     ) {
         for reused in reused {
             let Some(kept) = cache.pictures.get(&reused.number) else {
@@ -634,7 +634,7 @@ impl<'a> Repo<'a> {
         batches: Vec<PrBatch>,
         probed: Option<&RepoProbe>,
         got: &mut Got,
-        ran: &mut Vec<Vec<String>>,
+        ran: &mut Vec<Option<Vec<String>>>,
         main_branch: &mut String,
     ) {
         let me = self.target.me.as_ref().map_or("", GitLogin::as_str);
@@ -668,7 +668,7 @@ impl<'a> Repo<'a> {
                     got.new_signs.push((pull.number, sign.fingerprint()));
                 }
                 got.pictures.push(picture);
-                ran.push(Behind::ran(&pull));
+                ran.push(Some(Behind::ran(&pull)));
                 got.names.extend(who);
             }
         }
@@ -677,7 +677,7 @@ impl<'a> Repo<'a> {
     pub(super) fn finish_behind(
         &self,
         got: &mut Got,
-        ran: &[Vec<String>],
+        ran: &[Option<Vec<String>>],
         main_branch: &str,
         ask: &mut Ask<'_>,
     ) {

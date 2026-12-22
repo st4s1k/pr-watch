@@ -49,21 +49,22 @@ impl BehindRule {
             .map_or(PrNumber::default(), |pr| pr.number())
     }
 
-    pub fn fill_missing(pictures: &mut [Picture], ran: &[Vec<String>]) {
-        let found: Vec<Vec<String>> = pictures
+    pub fn fill_missing(pictures: &mut [Picture], ran: &[Option<Vec<String>>]) {
+        let found: Vec<Option<Vec<String>>> = pictures
             .iter()
-            .enumerate()
-            .map(|(at, pic)| {
+            .zip(ran)
+            .map(|(pic, own)| {
                 if !(pic.mine && Self::open(pic) && pic.merge_state == "BLOCKED") {
-                    return Vec::new();
+                    return Some(Vec::new());
                 }
+                let own = own.as_ref()?;
                 let mut names: Vec<String> = Vec::new();
                 for (other, theirs) in pictures.iter().zip(ran) {
                     if other.key == pic.key || other.base != pic.base || !Self::open(other) {
                         continue;
                     }
-                    for name in theirs {
-                        let new = !ran[at].contains(name)
+                    for name in theirs.iter().flatten() {
+                        let new = !own.contains(name)
                             && !name.eq_ignore_ascii_case(NOT_CI)
                             && !names.contains(name);
                         if new {
@@ -71,11 +72,13 @@ impl BehindRule {
                         }
                     }
                 }
-                names
+                Some(names)
             })
             .collect();
         for (pic, names) in pictures.iter_mut().zip(found) {
-            pic.missing_checks = names;
+            if let Some(names) = names {
+                pic.missing_checks = names;
+            }
         }
     }
 

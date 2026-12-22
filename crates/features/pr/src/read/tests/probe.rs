@@ -32,7 +32,7 @@ use prw_types::{GitLogin, PrNumber, TicketKey};
 use serde_json::{json, Value};
 use testkit::Whole;
 
-use super::probe::{RepoStamp, PR_SIGN, REPO_PROBE};
+use super::probe::{RepoStamp, ReusedPr, PR_SIGN, REPO_PROBE};
 use super::Repos;
 use crate::compare::KeptCompare;
 use crate::engine::{Ctx, PR};
@@ -965,6 +965,91 @@ fn quiet_round_probes_once_reuses_pictures_touches_picture_at_and_keeps_names() 
 }
 
 #[test]
+fn a_reused_pr_knows_what_it_ran_only_when_the_look_saw_all_its_checks() {
+    let number = PrNumber::new(7);
+    for (checks, ran) in [(100, Some(vec!["test".to_string()])), (101, None)] {
+        let sign = PrSign {
+            contexts_total: checks,
+            ..base_sign(7)
+        };
+        assert_eq!(ReusedPr::probed(number, &sign).ran, ran, "{checks} checks");
+    }
+    assert_eq!(ReusedPr::kept(number).ran, None);
+}
+
+fn seed_quiet(sb: &mut Sandbox, now: i64, sign: &PrSign, main_runs: &MainRunsSign) {
+    cache_teams(&sb.conn, now, &[]);
+    let picture = base_picture(sign.number.get(), "ann");
+    seed_open_pr(sb, now, &picture, &sign.fingerprint());
+    seed_warm_repo(
+        &sb.conn,
+        "orders",
+        &RepoStamp {
+            pushed_at: Some("2026-12-20T00:00:00Z".into()),
+            open: vec![sign.number],
+            ticket_keys: Vec::new(),
+            branches: Vec::new(),
+            main_runs: main_runs.fingerprint(),
+            teams: Some(Vec::new()),
+            force_full: false,
+        },
+        "2026-12-19T23:59:00Z",
+    );
+}
+
+#[test]
+fn a_pr_with_exactly_100_checks_and_an_equal_sign_is_reused() {
+    let mut sb = Sandbox::new("checks-100");
+    let now = 1_800_000_000;
+    let sign = PrSign {
+        contexts_total: 100,
+        ..base_sign(7)
+    };
+    let main_runs = base_main_runs();
+    seed_quiet(&mut sb, now, &sign, &main_runs);
+    let probed = MovedRepo::probe(&[sign], &main_runs);
+    let host = ProbeHost::default().with_probe(move |_, _, _, _| Ok(probed.clone()));
+
+    let read = sb.read(now, &host, &[orders()], &[], false);
+
+    assert_eq!(host.probe_calls(), 1);
+    assert_eq!(host.doc_calls(), 0);
+    assert_eq!(host.prs_calls(), 0);
+    assert_eq!(read.found.len(), 1);
+}
+
+#[test]
+fn main_with_more_than_100_checks_is_read_though_its_sign_is_equal() {
+    let now = 1_800_000_000;
+    for (checks, reads) in [(100, 0), (101, 1)] {
+        let mut sb = Sandbox::new(&format!("main-checks-{checks}"));
+        let sign = base_sign(7);
+        let main_runs = MainRunsSign {
+            contexts_total: checks,
+            ..base_main_runs()
+        };
+        seed_quiet(&mut sb, now, &sign, &main_runs);
+        let probed = MovedRepo::probe(&[sign], &main_runs);
+        let host = ProbeHost::default()
+            .with_probe(move |_, _, _, _| Ok(probed.clone()))
+            .with_doc(|_, numbers, _, _| {
+                assert_eq!(numbers, &[]);
+                Ok(RepoDocument {
+                    open: vec![PrNumber::new(7)],
+                    batch: PrBatch::default(),
+                    branches: Vec::new(),
+                    main_runs: MainRuns(Ok(Vec::new())),
+                })
+            });
+
+        let _ = sb.read(now, &host, &[orders()], &[], false);
+
+        assert_eq!(host.doc_calls(), reads, "{checks} checks");
+        assert_eq!(host.prs_calls(), 0, "{checks} checks");
+    }
+}
+
+#[test]
 fn moved_pr_reads_only_that_pr_in_full_and_reuses_others() {
     struct SignMutation {
         label: &'static str,
@@ -1139,6 +1224,7 @@ fn forced_conditions_read_full_despite_equal_sign() {
         "hide_refused",
         "team_ask_unread",
         "threads_over_100",
+        "checks_over_100",
         "teams_changed",
     ];
     for case in cases {
@@ -1156,8 +1242,10 @@ fn forced_conditions_read_full_despite_equal_sign() {
             &cached_teams.iter().map(String::as_str).collect::<Vec<_>>(),
         );
         let mut sign = base_sign(7);
-        if case == "threads_over_100" {
-            sign.threads_total = 101;
+        match case {
+            "threads_over_100" => sign.threads_total = 101,
+            "checks_over_100" => sign.contexts_total = 101,
+            _ => {}
         }
         let mut pic = base_picture(7, "ann");
         match case {
@@ -1951,6 +2039,70 @@ fn a_cut_pr_still_gives_its_head_to_the_pr_above_it() {
     let above = card(&read, 1);
     assert_eq!(above.base_pr, PrNumber::new(9));
     assert_eq!(above.behind_by, 3);
+}
+
+#[test]
+fn a_cut_pr_with_more_than_100_checks_names_none_of_its_own_as_missing() {
+    let mut sb = Sandbox::new("cut-long-checks");
+    let now = 1_800_000_000;
+    let mut repo = MovedRepo::seed(&mut sb, now, 11);
+    let long = PrSign {
+        merge_state_status: "BLOCKED".into(),
+        contexts_total: 101,
+        ..base_sign(9)
+    };
+    let blocked = Picture {
+        merge_state: "BLOCKED".into(),
+        ..base_picture(9, "me")
+    };
+    let keep = Keep::on(&sb.conn);
+    keep.put_picture(
+        PR,
+        &blocked.key,
+        now - 60,
+        &serde_json::to_string(&blocked).unwrap(),
+    )
+    .unwrap();
+    keep.note_put(PR_SIGN, &blocked.key, &long.fingerprint())
+        .unwrap();
+    repo.moved[8] = long;
+    let probed = repo.answered();
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(probed.clone()))
+        .with_prs(|_, numbers, _| {
+            if numbers.contains(&PrNumber::new(9)) {
+                return Err(HostError::TimedOut);
+            }
+            let nodes: Vec<Value> = numbers
+                .iter()
+                .map(|number| {
+                    let mut node = pr_node(number.get(), "Read");
+                    node["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]
+                        ["nodes"][0]["name"] = json!("late");
+                    node
+                })
+                .collect();
+            Ok(batch_of(&nodes))
+        })
+        .with_behind(|_, _, _, _| {
+            Ok(Compared {
+                behind: 0,
+                base: BASE_OID.parse().unwrap(),
+            })
+        });
+
+    let read = sb.read_and_keep(now, &host, &[orders()]);
+
+    let waiting: Vec<u64> = read
+        .unread
+        .iter()
+        .map(|(_, number, _)| number.get())
+        .collect();
+    let kept = Keep::on(&sb.conn).picture(PR, "orders#9").unwrap().unwrap();
+    let kept: Picture = serde_json::from_str(&kept).unwrap();
+    assert_eq!(kept.missing_checks, Vec::<String>::new());
+    assert_eq!(waiting, [9]);
+    assert_eq!(read.found.len(), 10);
 }
 
 #[test]

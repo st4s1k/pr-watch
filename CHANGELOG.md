@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### On a PR with more than 100 checks, a check past the 100th that turns red shows on the card at the next look
+
+- **Fixed** On a PR with more than 100 checks, a check past the 100th that turns red now shows on the card at the next look. The same holds for the checks of `main`. Before, the card could keep its old answer until something else on the PR moved.
+
 ### A review you paused goes on by itself at the next free worker, as its card says
 
 - **Fixed** Pause on a running review said "goes on next", but it waited for **Resume** for ever. Now it goes on by itself, in its own session, once the PR that took its worker is done. With nothing queued, it goes on after the next review of its queue ends. **Resume** still puts it first.

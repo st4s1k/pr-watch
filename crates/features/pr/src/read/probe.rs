@@ -15,7 +15,7 @@ use crate::pictureshelf::PictureShelf;
 
 pub const REPO_PROBE: &str = "repo-probe";
 pub const PR_SIGN: &str = "pr-sign";
-const LONG_THREAD_THRESHOLD: u64 = 100;
+const PROBE_PAGE: u64 = 100;
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
@@ -243,7 +243,8 @@ impl ClassifyState {
                 || !prev_pic.hide_refused.is_empty()
                 || prev_pic.team_ask.unread
                 || teams_changed
-                || sign.threads_total > LONG_THREAD_THRESHOLD;
+                || sign.threads_total > PROBE_PAGE
+                || sign.contexts_total > PROBE_PAGE;
             if forced {
                 self.need_full.push(num);
             } else {
@@ -277,7 +278,7 @@ pub struct MergeAnswer {
 
 pub struct ReusedPr {
     pub number: PrNumber,
-    pub ran: Vec<String>,
+    pub ran: Option<Vec<String>>,
     pub merge: Option<MergeAnswer>,
 }
 
@@ -285,7 +286,7 @@ impl ReusedPr {
     pub fn probed(number: PrNumber, sign: &PrSign) -> ReusedPr {
         ReusedPr {
             number,
-            ran: sign.ran(),
+            ran: (sign.contexts_total <= PROBE_PAGE).then(|| sign.ran()),
             merge: Some(MergeAnswer {
                 mergeable: sign.mergeable.clone(),
                 merge_state: sign.merge_state_status.clone(),
@@ -296,7 +297,7 @@ impl ReusedPr {
     pub fn kept(number: PrNumber) -> ReusedPr {
         ReusedPr {
             number,
-            ran: Vec::new(),
+            ran: None,
             merge: None,
         }
     }
@@ -335,8 +336,10 @@ impl ProbePlan {
         state.classify_merged(cache, probe, merged);
 
         let main_runs_fp = probe.main_runs.fingerprint();
-        let need_main_runs =
-            !cache.main_ci_ok || stamp.main_runs.is_empty() || stamp.main_runs != main_runs_fp;
+        let need_main_runs = !cache.main_ci_ok
+            || stamp.main_runs.is_empty()
+            || stamp.main_runs != main_runs_fp
+            || probe.main_runs.contexts_total > PROBE_PAGE;
         let sorted_open = RepoStamp::sorted_open(&probe.open);
         let sorted_keys = RepoStamp::sorted_keys(ticket_keys);
         let need_branches = !ticket_keys.is_empty()

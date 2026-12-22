@@ -40,7 +40,7 @@ impl<'a> Behind<'a> {
             .collect()
     }
 
-    pub fn fill_missing(&mut self, ran: &[Vec<String>]) {
+    pub fn fill_missing(&mut self, ran: &[Option<Vec<String>>]) {
         BehindRule::fill_missing(&mut self.pictures, ran);
     }
 

@@ -387,11 +387,11 @@ impl<'a> ConfigFile<'a> {
         let raw = self.read_raw().ok().flatten().unwrap_or_default();
         let own = &raw["auto_review"];
         let hours = WorkingHours::of(&raw);
-        let (window, active) = hours.now(minutes);
+        let (_, active) = hours.now(minutes);
         json!({
             "enabled": own["on"].as_bool().unwrap_or(true), "maxLines": own["max_lines"], "maxPerDay": own["max_per_day"],
             "today": today,
-            "hours": {"on": hours.on, "window": window, "active": active, "text": hours.text(active, minutes),
+            "hours": {"on": hours.on, "active": active, "text": hours.text(active, minutes),
                 "from": hours.from, "to": hours.to, "afterEvery": after_every},
         })
     }

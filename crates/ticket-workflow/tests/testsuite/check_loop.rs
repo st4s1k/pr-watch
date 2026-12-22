@@ -248,7 +248,7 @@ fn manual_and_check_now() {
     assert_eq!(checks(&s), 0);
     assert!(s.github_seen().is_empty(), "{:?}", s.github_seen());
     let status = act(&server, "status")["status"]["watcher"].clone();
-    assert_eq!(status["mode"], "manual");
+    assert_eq!(status["manual"], true);
     assert_eq!(status["power"], "on");
 
     let first = act(&server, "run");

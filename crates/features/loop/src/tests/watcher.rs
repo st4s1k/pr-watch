@@ -153,10 +153,10 @@ fn the_status_says_after_hours_from_the_clock() {
     let dir = hourly_after_hours("status");
 
     let night = status_at(&dir, OUTSIDE);
-    assert_eq!(night["mode"], "after hours · every 1 h");
+    assert_eq!(night["afterHours"]["every"], 3600);
     assert_eq!(night["afterHours"]["from"], "08:00");
     let day = status_at(&dir, "2026-11-02T10:00:00Z");
-    assert_eq!(day["mode"], "every 1 min");
+    assert_eq!(day["interval"], 60);
     assert!(day["afterHours"].is_null(), "{day}");
 
     std::fs::remove_dir_all(&dir).unwrap();
@@ -1148,7 +1148,6 @@ fn after_hours_answer(name: &str, paused: Option<(i64, crate::net::Place)>) -> (
     Steps::new(&state_dir).paused("could not reach GitHub", end);
     let facts = Facts {
         off: false,
-        asked: false,
         checking: false,
         paused,
         tried: None,

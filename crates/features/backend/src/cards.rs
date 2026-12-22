@@ -19,7 +19,6 @@ use prw_core::laststatus::LastStatus;
 use prw_core::log::OrLog;
 use prw_core::ticketboard::TicketBoard;
 use prw_loop::Timing;
-use prw_settings::fields;
 use prw_settings::file::ConfigFile;
 use prw_store::power::Power;
 use prw_store::registry::Registry;
@@ -441,7 +440,6 @@ impl CardRoutes {
         let (timing, minutes) = (Timing::read(state_dir), clock::local_minutes(now));
         prw_loop::Facts {
             off: Power::of(state_dir).is_off(),
-            asked: false,
             checking: false,
             paused: None,
             tried: None,
@@ -460,13 +458,10 @@ impl CardRoutes {
     ) {
         let now = clock::now();
         let (timing, minutes) = (Timing::read(state_dir), clock::local_minutes(now));
-        let rules = fields::page();
-        let mut watcher_json = window.map_or_else(
+        let watcher_json = window.map_or_else(
             || Self::offline_watcher_status(state_dir),
             |window| window.watcher.status(),
         );
-        watcher_json["intervalRules"] =
-            json!({"check": rules["check_interval"], "after": rules["after_hours_interval"]});
         answer["health"] = prw_loop::Facts::health(&watcher_json);
         answer["watcher"] = watcher_json;
         let today = prw_reviews::Day::started(conn, now).unwrap_or(0);
@@ -477,7 +472,8 @@ impl CardRoutes {
             .map(|solving| solving.into_keys().collect())
             .unwrap_or_default();
         running.sort();
-        answer["autoRebase"] = json!({"on": Settings::of(state_dir).auto_rebase(), "running": running, "summary": null});
+        answer["autoRebase"] =
+            json!({"on": Settings::of(state_dir).auto_rebase(), "running": running});
         if let Some(errors) = errors {
             answer["errors"] = json!(errors.errors);
         }

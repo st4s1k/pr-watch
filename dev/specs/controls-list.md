@@ -326,7 +326,7 @@ Built by part 4 (`prw/tests/status_sessions.rs`, `usage.rs`):
 - PRs, My PRs: `pr.live` (the line of the session working on the PR: fix, who, doing, now, busy, text) and `pr.past` (a closed review session: at, startedAt, session, open), so Reopen terminal, Export and End session show
 - Review queue: Open in my session of a held pass (`POST /api/usage/mine`): your own session in your folder of the repo, no guard, started with `queued.usageWait.prompt`
 Built by part 3 (`prw/tests/status_reviews.rs`, `usage.rs`, `pr_push.rs`):
-- PRs, My PRs: `status.background` (active, why, running, runs by queue, atOnce, atOnceMost, raiseQuiet), so Review now, Go first and the workers' steppers are drawn
+- PRs, My PRs: `status.background` (active, why, running, runs by queue, atOnce, atOnceMost), so Review now, Go first and the workers' steppers are drawn
 - Review queue: a paused pass is `background.phase` reviewing with `paused` (and `resume` when it goes on first), so Resume and Stop show; `queued` carries `placed`, `order`, `asked` and `place` in its own queue, so Reset to automatic order and the Queued label show; `queued.why` is hours while the working hours hold it
 - PRs: `turn` is reviewing, queued, ready, me, author or done; Approve is drawn at ready (`review-offered` is the head a pass offered)
 - Review queue: Copy as prompt of a held pass (`queued.usageWait` {limit, until, prompt}, `place` left out while a hold is in force)

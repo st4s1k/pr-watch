@@ -11,7 +11,6 @@ use crate::steps::Steps;
 
 pub struct Facts {
     pub off: bool,
-    pub asked: bool,
     pub checking: bool,
     pub paused: Option<(i64, Place)>,
     pub tried: Option<i64>,
@@ -19,20 +18,11 @@ pub struct Facts {
     pub checks: u64,
 }
 
-fn later(a: Option<&str>, b: Option<&str>) -> Option<String> {
-    a.into_iter().chain(b).max().map(String::from)
-}
-
 impl Facts {
     pub fn watcher(&self, state_dir: &StateDir, timing: &Timing, minutes: u32, now: i64) -> Value {
         let facts = self;
         let round = Steps::new(state_dir).shown();
-        let (started, ended) = (round["startedAt"].as_str(), round["endedAt"].as_str());
-        let latest = later(started, ended);
-        let ago = latest
-            .as_deref()
-            .and_then(clock::parse)
-            .map(|at| (now - at).max(0));
+        let ended = round["endedAt"].as_str();
         let night = !timing.working(minutes);
         let end = ended.and_then(clock::parse);
         let secs = timing.secs(minutes);
@@ -49,17 +39,17 @@ impl Facts {
         });
         let finished = facts.last.as_ref().is_none_or(|(_, _, ok)| *ok);
         json!({
-            "power": if facts.off { "shut down" } else { "on" }, "mode": timing.words(minutes),
+            "power": if facts.off { "shut down" } else { "on" },
             "paused": facts.paused.map(|(since, place)| json!({"since": clock::stamp(since), "text": place.text(), "waitingFor": [place.name()], "next": next_try.map(clock::stamp)})),
             "last": facts.last.as_ref().map(|(at, said, ok)| json!({"at": clock::stamp(*at), "said": said, "ok": ok})),
             "checks": facts.checks,
-            "running": !facts.off, "installed": true, "elsewhere": false,
-            "lastCheck": started, "lastFinished": ended.filter(|_| finished), "lastEnd": ended, "secondsAgo": ago,
+            "running": !facts.off, "elsewhere": false,
+            "lastFinished": ended.filter(|_| finished), "lastEnd": ended,
             "interval": timing.interval(), "manual": timing.manual(minutes), "checking": facts.checking,
             "afterHours": night.then(|| json!({"every": timing.after_hours(), "next": next.map(clock::stamp), "from": timing.hours_from()})),
             "steps": round,
             "off": facts.off.then(|| json!({"since": clock::stamp(Power::of(state_dir).off_since().unwrap_or(now))})),
-            "pauseNote": null, "asked": facts.asked, "notify": Settings::of(state_dir).notifications_on(),
+            "pauseNote": null, "notify": Settings::of(state_dir).notifications_on(),
         })
     }
 

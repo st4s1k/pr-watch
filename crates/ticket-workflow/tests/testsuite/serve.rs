@@ -738,8 +738,6 @@ mod status_header {
         assert_eq!(watcher["checking"], false);
         assert_eq!(watcher["off"], Value::Null);
         assert_eq!(watcher["notify"], true);
-        assert_eq!(watcher["intervalRules"]["check"]["least"], 30);
-        assert_eq!(watcher["intervalRules"]["after"]["least"], 60);
         assert_eq!(state["health"]["kind"], "ok");
 
         let review = &state["autoReview"];
@@ -748,8 +746,8 @@ mod status_header {
         assert_eq!(review["maxPerDay"], 5);
         assert_eq!(review["today"], 0);
         let hours = &review["hours"];
-        assert_eq!(hours["window"], "08:00–19:00", "{hours}");
-        assert_eq!(hours["from"], "08:00");
+        assert_eq!(hours["from"], "08:00", "{hours}");
+        assert_eq!(hours["to"], "19:00");
         assert_eq!(hours["afterEvery"], 1800);
         assert_eq!(hours["on"], true);
 
@@ -1009,7 +1007,6 @@ mod status_reviews {
         );
         assert_eq!(background["atOnce"], json!({"prs": 1, "mine": 1}));
         assert_eq!(background["atOnceMost"], 8);
-        assert_eq!(background["raiseQuiet"], Value::Null);
         let (running, next, after) = (pr(&state, 201), pr(&state, 202), pr(&state, 204));
         assert_eq!(running["section"], "in_review", "{running}");
         assert_eq!(running["tag"]["words"], "Reviewing", "{running}");

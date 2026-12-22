@@ -502,7 +502,6 @@ impl Watcher {
         let mark = self.mark();
         let facts = Facts {
             off: self.off.load(Ordering::SeqCst),
-            asked: mark.asked,
             checking: mark.running,
             paused: mark
                 .paused

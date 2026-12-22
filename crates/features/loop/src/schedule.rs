@@ -68,27 +68,6 @@ impl Timing {
             Mode::Every(secs) => secs,
         }
     }
-
-    pub fn words(&self, minutes: u32) -> String {
-        let after = if self.working(minutes) {
-            ""
-        } else {
-            "after hours · "
-        };
-        match self.mode(minutes) {
-            Mode::Manual if after.is_empty() => "manual".into(),
-            Mode::Manual => "after hours · manual".into(),
-            Mode::Every(secs) => format!("{after}every {}", span(secs)),
-        }
-    }
-}
-
-fn span(secs: u64) -> String {
-    match secs {
-        s if s % 3600 == 0 => format!("{} h", s / 3600),
-        s if s % 60 == 0 => format!("{} min", s / 60),
-        s => format!("{s} s"),
-    }
 }
 
 pub fn due(mode: Mode, since: Option<f64>, asked: bool, paused: bool) -> bool {

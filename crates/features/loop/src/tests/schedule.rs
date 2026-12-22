@@ -52,14 +52,11 @@ fn the_interval_follows_the_hours() {
     );
     assert_eq!(t.mode(NINE), Mode::Every(60));
     assert_eq!(t.mode(TEN_PM), Mode::Every(3600));
-    assert_eq!(t.words(TEN_PM), "after hours · every 1 h");
-    assert_eq!(t.words(NINE), "every 1 min");
     let manual = timing(0, 0, &json!({"on": true, "from": "08:00", "to": "19:00"}));
     assert_eq!(
         (manual.mode(NINE), manual.mode(TEN_PM)),
         (Mode::Manual, Mode::Manual)
     );
-    assert_eq!(manual.words(NINE), "manual");
 }
 
 #[test]

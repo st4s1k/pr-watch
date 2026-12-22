@@ -3,9 +3,15 @@ use prw_window::lastread::{
     ReviewRowWidths,
 };
 
+const DOT: f32 = 10.0;
+
+fn joined(facts: &[f32]) -> impl Fn(usize) -> f32 + '_ {
+    move |kept| facts[..kept].iter().map(|width| width + DOT).sum::<f32>() - DOT
+}
+
 #[test]
 fn my_row_drops_parts_right_to_left_then_shortens_age_then_cuts_state_and_calls() {
-    let parts = [50.0, 40.0, 30.0, 20.0];
+    let parts = joined(&[50.0, 40.0, 30.0, 20.0]);
     let mut w = MyRowWidths {
         room: 456.0,
         dot: 10.0,
@@ -13,14 +19,17 @@ fn my_row_drops_parts_right_to_left_then_shortens_age_then_cuts_state_and_calls(
         state: 90.0,
         spin: 16.0,
         link: 60.0,
-        parts: &parts,
-        long_age: 90.0,
-        short_age: 55.0,
+        facts: 4,
+        facts_width: &parts,
+        age: Some(KeptAge {
+            long: 90.0,
+            short: 55.0,
+        }),
     };
     assert_eq!(
         fit_my_row(&w),
         MyRowFit {
-            kept_parts: 4,
+            kept_facts: 4,
             form: AgeForm::Long,
             calls_room: 0.0,
             state_room: 90.0,
@@ -32,7 +41,7 @@ fn my_row_drops_parts_right_to_left_then_shortens_age_then_cuts_state_and_calls(
     assert_eq!(
         fit_my_row(&w),
         MyRowFit {
-            kept_parts: 3,
+            kept_facts: 3,
             form: AgeForm::Long,
             calls_room: 0.0,
             state_room: 90.0,
@@ -44,7 +53,7 @@ fn my_row_drops_parts_right_to_left_then_shortens_age_then_cuts_state_and_calls(
     assert_eq!(
         fit_my_row(&w),
         MyRowFit {
-            kept_parts: 2,
+            kept_facts: 2,
             form: AgeForm::Long,
             calls_room: 0.0,
             state_room: 90.0,
@@ -56,7 +65,7 @@ fn my_row_drops_parts_right_to_left_then_shortens_age_then_cuts_state_and_calls(
     assert_eq!(
         fit_my_row(&w),
         MyRowFit {
-            kept_parts: 1,
+            kept_facts: 1,
             form: AgeForm::Long,
             calls_room: 0.0,
             state_room: 90.0,
@@ -68,7 +77,7 @@ fn my_row_drops_parts_right_to_left_then_shortens_age_then_cuts_state_and_calls(
     assert_eq!(
         fit_my_row(&w),
         MyRowFit {
-            kept_parts: 0,
+            kept_facts: 0,
             form: AgeForm::Long,
             calls_room: 0.0,
             state_room: 90.0,
@@ -80,7 +89,7 @@ fn my_row_drops_parts_right_to_left_then_shortens_age_then_cuts_state_and_calls(
     assert_eq!(
         fit_my_row(&w),
         MyRowFit {
-            kept_parts: 0,
+            kept_facts: 0,
             form: AgeForm::Short,
             calls_room: 0.0,
             state_room: 90.0,
@@ -92,7 +101,7 @@ fn my_row_drops_parts_right_to_left_then_shortens_age_then_cuts_state_and_calls(
     assert_eq!(
         fit_my_row(&w),
         MyRowFit {
-            kept_parts: 0,
+            kept_facts: 0,
             form: AgeForm::Short,
             calls_room: 0.0,
             state_room: 69.0,
@@ -105,7 +114,7 @@ fn my_row_drops_parts_right_to_left_then_shortens_age_then_cuts_state_and_calls(
     assert_eq!(
         fit_my_row(&w),
         MyRowFit {
-            kept_parts: 0,
+            kept_facts: 0,
             form: AgeForm::Short,
             calls_room: 49.0,
             state_room: 0.0,
@@ -179,4 +188,27 @@ fn a_review_row_with_no_age_gives_its_room_to_the_repo() {
         blocker: 0.0,
     });
     assert_eq!((fit.repo_room, fit.show_author), (60.0, false));
+}
+
+#[test]
+fn a_row_without_an_age_drops_whole_facts_from_the_end() {
+    let facts = joined(&[50.0, 40.0, 30.0]);
+    let fit = |room: f32| {
+        fit_my_row(&MyRowWidths {
+            room,
+            dot: 10.0,
+            calls: 0.0,
+            state: 0.0,
+            spin: 0.0,
+            link: 60.0,
+            facts: 3,
+            facts_width: &facts,
+            age: None,
+        })
+        .kept_facts
+    };
+    assert_eq!(fit(210.0), 3);
+    assert_eq!(fit(209.0), 2);
+    assert_eq!(fit(169.0), 1);
+    assert_eq!(fit(119.0), 0);
 }

@@ -69,6 +69,8 @@ mod frame;
 mod frames;
 mod freelater;
 #[cfg(feature = "plus")]
+mod headedges;
+#[cfg(feature = "plus")]
 mod history;
 mod holdconditions;
 mod icon;

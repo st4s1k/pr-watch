@@ -99,7 +99,7 @@ fn the_card_state_and_calls_start_under_the_title() {
     let head = starting(&texts, "api \u{b7} 142 lines");
     let calls = texts
         .iter()
-        .filter(|text| text.words.starts_with("needs your call"))
+        .filter(|text| text.words.starts_with("Needs your call"))
         .find(|text| text.rect.top() > head.top() && text.rect.left() >= head.left())
         .expect("the calls in Detail");
     assert!(close(calls.rect.left(), head.left()), "{:?}", calls.rect);

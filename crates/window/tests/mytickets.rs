@@ -1658,7 +1658,7 @@ fn tree_guides_follow_the_band_group_and_sub_line_rules() {
     let first_cy = first_ticket.top() + theme::TICKET_ROW / 2.0;
     let last_cy = last_ticket.top() + theme::TICKET_ROW / 2.0;
     let sub_cy = first_ticket.top() + theme::TICKET_ROW + theme::SUB_ROW / 2.0;
-    let sub_end = theme::PAD + 3.0 * theme::TREE_STEP - (theme::TIGHT_GAP + theme::KIT_STROKE);
+    let sub_end = theme::PAD + 3.0 * theme::TREE_STEP - 4.0;
 
     assert!(
         guide_lines

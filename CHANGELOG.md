@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### In My PRs and History a ticket's head keeps its title, says its key once, and everything after a caret starts on one edge
+
+- **Fixed** In a narrow pane the head of a ticket in My PRs keeps its title. The count and the note beside it are cut first, and a cut title or note says its whole text on hover. The ticket's key stands once, as the link. The line between a row and the head under it now runs over the whole width in the light Spring theme.
+- **Fixed** The grey facts of a PR's row in My PRs are no longer cut inside a word: a fact with no room goes as a whole, and the age stays to the last. The words after a caret start on one edge in every list. The refresh icon stands over the chat buttons, and a link that opens the browser ends with "↗".
+
 ### A session that waited for an approval is not told to go on with a ticket that went back to a teammate meanwhile
 
 - **Fixed** You get a ticket back while its session waits for your approval, and then the ticket goes to a teammate again. After your answer, PR Watch no longer tells the session to go on with the teammate's ticket. The session is told once, when the ticket is yours again.

@@ -2,10 +2,13 @@ use crate::common;
 
 use crate::common::painted::{count, find, frame_around, starting, within};
 use crate::common::Told;
+use crate::mineshape::shapes;
 use common::watching::{window, window_sized, Seen, Watching};
-use eframe::egui::{vec2, Rect};
+use eframe::egui::{self, vec2, Rect};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
+use prw_ui::splitrow::SplitRow;
+use prw_ui::{theme, widgets};
 use prw_window::app::App;
 use prw_window::chatstate::ChatUse;
 use prw_window::pane::Pane;
@@ -324,5 +327,73 @@ fn a_plain_answer_and_a_work_sessions_bubble_share_their_edges() {
             off.iter().all(|px| px.abs() <= 0.25),
             "{width}: ink, left and right edge differ by {off:?}"
         );
+    }
+}
+
+fn answered_row(ui: &mut egui::Ui) {
+    let kept = SplitRow::link_w(ui, "Undo", false);
+    SplitRow::wrap(kept, theme::KIT_INLINE_WIDTH).show(
+        ui,
+        |ui| ui.label("1. Accepted"),
+        |ui| widgets::link(ui, "Undo", false),
+    );
+}
+
+fn changed_line(ui: &mut egui::Ui) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label("1. Accepted");
+        widgets::link(ui, "Undo", false);
+    });
+}
+
+fn plain_line(ui: &mut egui::Ui) {
+    ui.horizontal(|ui| {
+        ui.label("1. Accepted");
+        widgets::link(ui, "Undo", false);
+    });
+}
+
+fn feet_of_undo_and_its_words(draw: fn(&mut egui::Ui), scale: f32, scrolled: f32) -> (f32, f32) {
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(400.0, 80.0))
+            .with_pixels_per_point(scale)
+            .build_ui(move |ui| {
+                ui.add_space(scrolled);
+                draw(ui);
+            });
+    harness.run_steps(3);
+    let foot = |words: &str| {
+        shapes(&harness.output().shapes)
+            .into_iter()
+            .find_map(|shape| match shape {
+                egui::Shape::Text(text) if text.galley.text() == words => {
+                    let row = &text.galley.rows[0];
+                    let top = (text.pos.y * scale).round() / scale;
+                    Some(top + row.pos.y + row.glyphs[0].pos.y)
+                }
+                _ => None,
+            })
+            .expect("the words")
+    };
+    (foot("Undo"), foot("1. Accepted"))
+}
+
+#[test]
+fn undo_and_the_words_beside_it_stand_on_one_line_at_every_scroll() {
+    for (name, draw) in [
+        ("answered", answered_row as fn(&mut egui::Ui)),
+        ("changed", changed_line),
+        ("plain", plain_line),
+    ] {
+        for scale in [1.0, 1.5, 2.0] {
+            for scrolled in [0.0, 0.25, 0.5, 0.75] {
+                let (undo, beside) = feet_of_undo_and_its_words(draw, scale, scrolled);
+                assert!(
+                    (undo - beside).abs() < 0.01,
+                    "{name} {scale} {scrolled}: {undo} against {beside}"
+                );
+            }
+        }
     }
 }

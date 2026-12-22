@@ -119,7 +119,7 @@ impl HistoryView<'_> {
         if open {
             if let Some(why) = self.failed {
                 ui.horizontal_wrapped(|ui| {
-                    ui.add_space(theme::PAD + theme::TREE_STEP);
+                    ui.add_space(theme::HEAD_TEXT);
                     widgets::refused(ui, why);
                 });
             } else if self.answer.is_none_or(|answer| !answer.searched) && self.reading {
@@ -151,7 +151,7 @@ impl HistoryView<'_> {
             egui::Sense::hover(),
         );
         ui.painter().text(
-            Pos2::new(root_left + theme::PAD + theme::TREE_STEP, rect.center().y),
+            Pos2::new(root_left + theme::HEAD_TEXT, rect.center().y),
             egui::Align2::LEFT_CENTER,
             words,
             theme::regular(theme::BODY),
@@ -200,17 +200,11 @@ impl HistoryView<'_> {
             }
             for ticket in &sprint.tickets {
                 let cy = Self::ticket_with_prs(ui, cols, 2, ticket);
-                kids.push(Kid {
-                    cy,
-                    end: cols.at(2) - theme::TIGHT_GAP,
-                });
+                kids.push(Kid::words(cy, cols.at(2)));
             }
             for pr in &sprint.prs {
                 let cy = Self::pr_row(ui, cols, 2, pr);
-                kids.push(Kid {
-                    cy,
-                    end: cols.at(2) - theme::TIGHT_GAP,
-                });
+                kids.push(Kid::words(cy, cols.at(2)));
             }
             Branch::from_head(cols.left, head.row.center().y, 1, &kids).paint(ui);
         }
@@ -247,10 +241,7 @@ impl HistoryView<'_> {
             let mut kids = Vec::new();
             for ticket in &story.tickets {
                 let cy = Self::ticket_with_prs(ui, cols, 3, ticket);
-                kids.push(Kid {
-                    cy,
-                    end: cols.at(3) - theme::TIGHT_GAP,
-                });
+                kids.push(Kid::words(cy, cols.at(3)));
             }
             Branch::from_head(cols.left, head.row.center().y, 2, &kids).paint(ui);
         }

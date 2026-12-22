@@ -111,7 +111,7 @@ impl<'a> Group<'a> {
         let ticket = &tickets[&self.key];
         let title = match self.key.as_str() {
             NONE => "No ticket".to_string(),
-            key => headline(key, text(&ticket["title"])),
+            key => headline(key, text(&ticket["title"]), text(&ticket["url"])),
         };
         let titled = self.folds() && self.key != NONE;
         let line = if titled {
@@ -136,10 +136,11 @@ impl<'a> Group<'a> {
     }
 }
 
-fn headline(key: &str, title: &str) -> String {
-    match title {
-        "" => key.to_string(),
-        title => format!("[{key}] {title}"),
+fn headline(key: &str, title: &str, url: &str) -> String {
+    match (title, url) {
+        ("", _) => key.to_string(),
+        (title, "") => format!("[{key}] {title}"),
+        (title, _) => title.to_string(),
     }
 }
 

@@ -59,7 +59,7 @@ fn a_ticket_with_two_prs_is_one_fold_in_its_first_cards_place() {
 
     let void = &groups[0];
     assert_eq!(void["fold"], true);
-    assert_eq!(void["title"], "[API-7] Cancel an order");
+    assert_eq!(void["title"], "Cancel an order");
     assert_eq!(void["url"], "https://acme.example/browse/API-7");
     assert_eq!(void["count"], "2 PRs");
     assert_eq!(keys(void), ["api#11", "api#13"]);
@@ -318,4 +318,34 @@ fn a_card_shows_stop_when_its_ticket_or_its_story_has_a_session_to_stop() {
         json!({"key": "API-8", "version": "3.1"})
     );
     assert!(band["cards"][2]["ticketStop"].is_null());
+}
+
+#[test]
+fn a_group_title_keeps_its_key_only_when_the_head_has_no_link_or_no_other_words() {
+    let without_url = |key: &str| {
+        let (key, mut one) = info(key, key, "Tell its users");
+        one["url"] = json!("");
+        (key, one)
+    };
+    let cards = [
+        card(11, "API-7", false, "Clean"),
+        card(12, "API-9", false, "Clean"),
+        card(13, "API-3", false, "Clean"),
+    ];
+    let tickets = signed_in(&[
+        info("API-7", "API-7", "Cancel an order"),
+        without_url("API-9"),
+        info("API-3", "API-3", ""),
+    ]);
+    let groups = MineGroups::of(&cards, &tickets);
+    let titles: Vec<&str> = groups
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|group| group["title"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        titles,
+        ["Cancel an order", "[API-9] Tell its users", "API-3"]
+    );
 }

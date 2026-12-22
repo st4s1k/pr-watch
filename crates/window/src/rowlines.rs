@@ -1,4 +1,6 @@
-use crate::lastread::{fit_my_row, HoverTarget, LastRead, LastReadUi, MyRowFit, MyRowWidths};
+use crate::lastread::{
+    fit_my_row, AgeForm, HoverTarget, KeptAge, LastRead, LastReadUi, MyRowFit, MyRowWidths,
+};
 use crate::myprs::{Card, CardUi};
 use crate::rowroom::RowRoom;
 use eframe::egui::{self, Color32, Galley, Pos2, Rect, Ui};
@@ -76,26 +78,12 @@ impl RowLines<'_> {
         let calls_w = calls_full.as_ref().map_or(0.0, |full| full.size().x);
         let state_w = state_full.size().x;
         let spin_w = self.stand.spin_width();
-        let active_lr = self.active_last_read();
-        let wide_fit = active_lr.map(|lr| {
-            self.fit_for(
-                ui,
-                lr,
-                &FitSlots {
-                    room: (self.right - text_left).max(0.0),
-                    calls: calls_w,
-                    state: state_w,
-                    spin: spin_w,
-                    link: 0.0,
-                },
-            )
-        });
         let split = RowRoom {
             left: text_left,
             right: self.right,
-            calls: wide_fit.map_or(calls_w, |fit| fit.calls_room),
-            state: wide_fit.map_or(state_w, |fit| fit.state_room),
-            spin: wide_fit.map_or(spin_w, |fit| if fit.show_spin { spin_w } else { 0.0 }),
+            calls: calls_w,
+            state: state_w,
+            spin: spin_w,
         }
         .split();
 
@@ -129,23 +117,10 @@ impl RowLines<'_> {
         let half = theme::ROW / 2.0;
         let title_cut = if room > 0.0 {
             let cut = self.title(ui, text_left, self.cy - half, room);
-            let age_fit = active_lr.map(|lr| {
-                (
-                    lr,
-                    self.fit_for(
-                        ui,
-                        lr,
-                        &FitSlots {
-                            room,
-                            calls: 0.0,
-                            state: 0.0,
-                            spin: 0.0,
-                            link: 0.0,
-                        },
-                    ),
-                )
-            });
-            self.meta(ui, text_left, self.cy + half, room, age_fit);
+            let facts = RowFacts::of(self.card, self.in_group);
+            let fit = facts.fit(ui, &FitSlots::only(room));
+            let spot = Pos2::new(text_left, self.cy + half);
+            self.facts(ui, spot, room, &facts, fit);
             cut
         } else {
             true
@@ -159,93 +134,13 @@ impl RowLines<'_> {
     }
 
     pub fn narrow(&self, ui: &mut Ui) -> RowDrawn {
-        if let Some(lr) = self.active_last_read() {
-            return self.narrow_with_age(ui, lr);
-        }
-        let t = theme::tokens(ui.ctx());
-        let half = theme::ROW / 2.0;
-        let room = (self.right - self.left).max(0.0);
-        let title_cut = self.title(ui, self.left, self.cy - half, room);
-
-        let mut run = Run {
-            start: self.left,
-            x: self.left,
-            right: self.right,
-            cy: self.cy + half,
-        };
-        if let Some(full) = self.calls(ui) {
-            run.put(ui, full, t.amber);
-        }
-        let (stand_rect, stand_cut) = if (!self.stand.words.is_empty() || self.stand.spins)
-            && run.part(ui, self.stand.spin_width())
-        {
-            if self.stand.spins {
-                self.stand.spin(ui, run.x, run.cy);
-                run.x += self.stand.spin_width();
-            }
-            let (rect, cut) = run.put(ui, self.stand.full(ui), self.stand.colour);
-            (Some(rect), cut)
-        } else {
-            (None, !self.stand.words.is_empty())
-        };
-        let mut link_hovered = false;
-        let link = [self.card.link_words(), self.card.number_words()]
-            .into_iter()
-            .find(|words| run.fits(ui, Self::body_width(ui, words)));
-        if let Some(words) = link.filter(|_| run.part(ui, 0.0)) {
-            let (hovered, end) = self.number(ui, words, run.x, run.cy);
-            link_hovered = hovered;
-            run.x = end;
-        }
-        if run.part(ui, 0.0) {
-            self.meta(ui, run.x, run.cy, run.room(), None);
-        }
-        RowDrawn {
-            link_hovered,
-            title_cut,
-            stand_rect,
-            stand_cut,
-        }
-    }
-
-    fn fit_for(&self, ui: &Ui, lr: &LastRead, slots: &FitSlots) -> MyRowFit {
-        let parts = self.card.second_parts(self.in_group);
-        let part_widths: Vec<f32> = parts.iter().map(|p| Self::body_width(ui, p)).collect();
-        fit_my_row(&MyRowWidths {
-            room: slots.room,
-            dot: Self::body_width(ui, BETWEEN),
-            calls: slots.calls,
-            state: slots.state,
-            spin: slots.spin,
-            link: slots.link,
-            parts: &part_widths,
-            long_age: Self::body_width(ui, lr.long()),
-            short_age: Self::body_width(ui, lr.short()),
-        })
-    }
-
-    fn active_last_read(&self) -> Option<&LastRead> {
-        self.card.last_read.as_ref().filter(|lr| lr.active())
-    }
-
-    fn body_width(ui: &Ui, text: impl Into<String>) -> f32 {
-        ui.painter()
-            .layout_no_wrap(
-                text.into(),
-                theme::regular(theme::BODY),
-                Color32::TRANSPARENT,
-            )
-            .size()
-            .x
-    }
-
-    fn narrow_with_age(&self, ui: &mut Ui, lr: &LastRead) -> RowDrawn {
         let t = theme::tokens(ui.ctx());
         let half = theme::ROW / 2.0;
         let room = (self.right - self.left).max(0.0);
         let cy = self.cy + half;
         let title_cut = self.title(ui, self.left, self.cy - half, room);
 
+        let facts = RowFacts::of(self.card, self.in_group);
         let calls_full = self.calls(ui);
         let state_full = self.stand.full(ui);
         let has_state = !self.stand.words.is_empty() || self.stand.spins;
@@ -261,12 +156,12 @@ impl RowLines<'_> {
             link: Self::number_width(ui, self.card),
         };
         let mut link = self.card.link_words();
-        let mut fit = self.fit_for(ui, lr, &slots);
-        let least = slots.link + Self::body_width(ui, BETWEEN) + Self::body_width(ui, lr.short());
+        let mut fit = facts.fit(ui, &slots);
+        let least = slots.link + facts.least_age(ui);
         if fit.calls_room < slots.calls || fit.state_room < slots.state || least > room {
             link = self.card.number_words();
             slots.link = Self::body_width(ui, &link);
-            fit = self.fit_for(ui, lr, &slots);
+            fit = facts.fit(ui, &slots);
         }
 
         let mut x = self.left;
@@ -317,9 +212,11 @@ impl RowLines<'_> {
         put_sep(ui, &mut x);
         let (link_hovered, end) = self.number(ui, link, x, cy);
         x = end;
-        put_sep(ui, &mut x);
-        let meta_room = (self.right - x).max(0.0);
-        self.meta(ui, x, cy, meta_room, Some((lr, fit)));
+        if fit.kept_facts > 0 || facts.age.is_some() {
+            put_sep(ui, &mut x);
+            let room = (self.right - x).max(0.0);
+            self.facts(ui, Pos2::new(x, cy), room, &facts, fit);
+        }
 
         RowDrawn {
             link_hovered,
@@ -327,6 +224,17 @@ impl RowLines<'_> {
             stand_rect,
             stand_cut,
         }
+    }
+
+    fn body_width(ui: &Ui, text: impl Into<String>) -> f32 {
+        ui.painter()
+            .layout_no_wrap(
+                text.into(),
+                theme::regular(theme::BODY),
+                Color32::TRANSPARENT,
+            )
+            .size()
+            .x
     }
 
     fn calls(&self, ui: &Ui) -> Option<Arc<Galley>> {
@@ -379,55 +287,37 @@ impl RowLines<'_> {
         cut
     }
 
-    fn meta(
-        &self,
-        ui: &mut Ui,
-        left: f32,
-        cy: f32,
-        room: f32,
-        age_fit: Option<(&LastRead, MyRowFit)>,
-    ) {
+    fn facts(&self, ui: &mut Ui, spot: Pos2, room: f32, facts: &RowFacts<'_>, fit: MyRowFit) {
         let t = theme::tokens(ui.ctx());
-        let Some((lr, fit)) = age_fit else {
-            let words = widgets::truncated(
-                ui,
-                self.card.second_line(self.in_group),
-                theme::regular(theme::BODY),
-                t.muted,
-                room,
-            );
-            Self::paint(ui, words, left, cy, t.muted);
+        let mut kept = facts.first(fit.kept_facts);
+        if !kept.is_empty() && facts.age.is_some() {
+            kept.push_str(BETWEEN);
+        }
+        let font = theme::regular(theme::BODY);
+        if let Some(RowAge::Own(age)) = facts.age {
+            kept.push_str(age);
+            let line = widgets::truncated(ui, kept, font, t.muted, room);
+            Self::paint(ui, line, spot.x, spot.y, t.muted);
+            return;
+        }
+        let kept = ui.painter().layout_no_wrap(kept, font.clone(), t.muted);
+        let left = spot.x + kept.size().x;
+        Self::paint(ui, kept, spot.x, spot.y, t.muted);
+        let Some(RowAge::Read(read)) = facts.age else {
             return;
         };
-        let mut x = left;
-        let parts = self.card.second_parts(self.in_group);
-        let prefix = parts[..fit.kept_parts.min(parts.len())].join(BETWEEN);
-        if !prefix.is_empty() {
-            let text = format!("{prefix}{BETWEEN}");
-            let galley = ui
-                .painter()
-                .layout_no_wrap(text, theme::regular(theme::BODY), t.muted);
-            let width = galley.size().x;
-            Self::paint(ui, galley, x, cy, t.muted);
-            x += width;
-        }
-        let age_words = lr.text(fit.form);
-        let age_galley = widgets::truncated(
-            ui,
-            age_words.clone(),
-            theme::regular(theme::BODY),
-            t.muted,
-            (left + room - x).max(0.0),
-        );
-        let size = age_galley.size();
-        let mut rect = Rect::from_min_size(Pos2::new(x, cy - size.y / 2.0), size);
-        rect.max.x = rect.max.x.min(left + room);
-        Self::paint(ui, age_galley, x, cy, t.muted);
-        lr.paint_hover(
+        let right = spot.x + room;
+        let words = read.text(fit.form);
+        let galley = widgets::truncated(ui, words.clone(), font, t.muted, right - left);
+        let size = galley.size();
+        let mut rect = Rect::from_min_size(Pos2::new(left, spot.y - size.y / 2.0), size);
+        rect.max.x = rect.max.x.min(right);
+        Self::paint(ui, galley, left, spot.y, t.muted);
+        read.paint_hover(
             ui,
             &HoverTarget {
                 rect,
-                words: &age_words,
+                words: &words,
                 repo: &self.card.repo,
                 kind: "my-last-read",
                 key: &self.card.key,
@@ -436,6 +326,74 @@ impl RowLines<'_> {
     }
 }
 
+enum RowAge<'a> {
+    Read(&'a LastRead),
+    Own(&'a str),
+}
+
+impl RowAge<'_> {
+    fn text(&self, form: AgeForm) -> String {
+        match self {
+            Self::Read(read) => read.text(form),
+            Self::Own(age) => (*age).to_string(),
+        }
+    }
+
+    fn widths(&self, ui: &Ui) -> KeptAge {
+        let long = RowLines::body_width(ui, self.text(AgeForm::Long));
+        let short = match self {
+            Self::Read(read) => RowLines::body_width(ui, read.short()),
+            Self::Own(_) => long,
+        };
+        KeptAge { long, short }
+    }
+}
+
+struct RowFacts<'a> {
+    words: Vec<String>,
+    age: Option<RowAge<'a>>,
+}
+
+impl<'a> RowFacts<'a> {
+    fn of(card: &'a Card, in_group: bool) -> Self {
+        let mut words = card.facts(in_group);
+        let own = card.age_words();
+        let read = card.last_read.as_ref().filter(|read| read.active());
+        let age = if let Some(read) = read {
+            words.extend(own.map(String::from));
+            Some(RowAge::Read(read))
+        } else {
+            own.map(RowAge::Own)
+        };
+        Self { words, age }
+    }
+
+    fn first(&self, kept: usize) -> String {
+        self.words[..kept].join(BETWEEN)
+    }
+
+    fn fit(&self, ui: &Ui, slots: &FitSlots) -> MyRowFit {
+        fit_my_row(&MyRowWidths {
+            room: slots.room,
+            dot: RowLines::body_width(ui, BETWEEN),
+            calls: slots.calls,
+            state: slots.state,
+            spin: slots.spin,
+            link: slots.link,
+            facts: self.words.len(),
+            facts_width: &|kept| RowLines::body_width(ui, self.first(kept)),
+            age: self.age.as_ref().map(|age| age.widths(ui)),
+        })
+    }
+
+    fn least_age(&self, ui: &Ui) -> f32 {
+        self.age.as_ref().map_or(0.0, |age| {
+            RowLines::body_width(ui, BETWEEN) + RowLines::body_width(ui, age.text(AgeForm::Short))
+        })
+    }
+}
+
+#[derive(Default)]
 struct FitSlots {
     room: f32,
     calls: f32,
@@ -444,51 +402,11 @@ struct FitSlots {
     link: f32,
 }
 
-struct Run {
-    start: f32,
-    x: f32,
-    right: f32,
-    cy: f32,
-}
-
-impl Run {
-    fn room(&self) -> f32 {
-        (self.right - self.x).max(0.0)
-    }
-
-    fn between(&self, ui: &Ui) -> Option<Arc<Galley>> {
-        let t = theme::tokens(ui.ctx());
-        (self.x > self.start).then(|| {
-            ui.painter()
-                .layout_no_wrap(BETWEEN.to_string(), theme::regular(theme::BODY), t.muted)
-        })
-    }
-
-    fn fits(&self, ui: &Ui, width: f32) -> bool {
-        let lead = self.between(ui).map_or(0.0, |dot| dot.size().x);
-        lead + width <= self.room()
-    }
-
-    fn part(&mut self, ui: &Ui, ahead: f32) -> bool {
-        if !self.fits(ui, ahead + theme::BODY) {
-            return false;
+impl FitSlots {
+    fn only(room: f32) -> Self {
+        Self {
+            room,
+            ..Self::default()
         }
-        if let Some(dot) = self.between(ui) {
-            let t = theme::tokens(ui.ctx());
-            let width = dot.size().x;
-            RowLines::paint(ui, dot, self.x, self.cy, t.muted);
-            self.x += width;
-        }
-        true
-    }
-
-    fn put(&mut self, ui: &Ui, full: Arc<Galley>, colour: Color32) -> (Rect, bool) {
-        let galley = RowLines::cut_to(ui, full, colour, self.room());
-        let cut = galley.elided;
-        let size = galley.size();
-        let rect = Rect::from_min_size(Pos2::new(self.x, self.cy - size.y / 2.0), size);
-        RowLines::paint(ui, galley, self.x, self.cy, colour);
-        self.x += size.x;
-        (rect, cut)
     }
 }

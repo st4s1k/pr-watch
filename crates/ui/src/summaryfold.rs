@@ -1,12 +1,11 @@
 use crate::theme;
-use crate::widgets::{caret, tooltip, truncated};
+use crate::widgets::{caret, cut_words, tooltip, truncated};
 use egui::{
     text::LayoutJob, Galley, Pos2, Response, Role, Sense, Stroke, TextFormat, Ui, UiBuilder,
     WidgetInfo,
 };
 use std::sync::Arc;
 
-const BODY_LEFT: f32 = theme::PAD + theme::CARET + theme::TIGHT_GAP;
 const HINT_LEAST: f32 = 0.2;
 
 pub struct SummaryFold<'a> {
@@ -38,7 +37,7 @@ impl SummaryFold<'_> {
             ),
             *open,
         );
-        let x = rect.left() + BODY_LEFT;
+        let x = rect.left() + theme::HEAD_TEXT;
         let room = (rect.right() - theme::PAD - x).max(theme::NO_GAP);
         let count = self.count_galley(ui, t);
         let count_w = count.size().x;
@@ -59,12 +58,8 @@ impl SummaryFold<'_> {
         } else {
             title(room - hint.size().x - theme::WIDE_GAP)
         };
-        let cut: Vec<&str> = [(&title, self.title), (&hint, self.hint)]
-            .into_iter()
-            .filter(|(galley, _)| galley.elided)
-            .map(|(_, words)| words)
-            .collect();
-        let response = tooltip(response, &cut.join("\n"));
+        let cut = cut_words([(&title, self.title), (&hint, self.hint)]);
+        let response = tooltip(response, &cut);
         let count_x = x + title.size().x;
         let hint_x = rect.right() - theme::PAD - hint.size().x;
         for (left, galley) in [(x, title), (count_x, count), (hint_x, hint)] {
@@ -97,7 +92,7 @@ impl SummaryFold<'_> {
         ui.add_space(theme::ROW_GAP);
         let mut room = ui.available_rect_before_wrap();
         let line_x = room.left() + theme::PAD + theme::CARET / 2.0;
-        room.min.x += BODY_LEFT;
+        room.min.x += theme::HEAD_TEXT;
         let drawn = ui.scope_builder(UiBuilder::new().max_rect(room), draw);
         let held = drawn.response.rect;
         ui.painter().vline(line_x, held.y_range(), hair);

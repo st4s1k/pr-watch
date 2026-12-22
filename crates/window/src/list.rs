@@ -88,10 +88,6 @@ impl Picks<'_> {
 }
 
 impl List<'_> {
-    pub fn text_left() -> f32 {
-        theme::PAD + theme::CARET / 2.0 + theme::CARET
-    }
-
     pub fn ui(&mut self, ui: &mut Ui) -> Option<ListAction> {
         crate::profile_fn!();
         let mut action = None;
@@ -157,7 +153,7 @@ impl List<'_> {
                             list,
                             state: merged,
                             folds,
-                            indent: Self::text_left(),
+                            indent: theme::HEAD_TEXT,
                         }
                         .ui(ui)
                     });
@@ -616,12 +612,12 @@ impl List<'_> {
                 colour,
                 spins: card.icon.as_deref() == Some("spinner"),
             },
-            left: rect.left() + Self::text_left() + f32::from(level) * theme::TREE_STEP,
+            left: rect.left() + theme::HEAD_TEXT + f32::from(level) * theme::TREE_STEP,
             right: detail_cell.left() - theme::WIDE_GAP,
             cy,
             in_group: level > 0,
         };
-        let room = lines.right - rect.left() - Self::text_left();
+        let room = lines.right - rect.left() - theme::HEAD_TEXT;
         let drawn = if rect.width() >= theme::ROW_BREAK && RowLines::fits_wide(room, num_w) {
             lines.wide(ui, num_w)
         } else {

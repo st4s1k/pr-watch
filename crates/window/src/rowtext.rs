@@ -41,11 +41,7 @@ pub struct RowLink<'a> {
 
 impl RowLink<'_> {
     pub fn words(&self) -> String {
-        if self.url.is_empty() {
-            self.name.to_string()
-        } else {
-            format!("{} \u{2197}", self.name)
-        }
+        widgets::link_words(self.name, !self.url.is_empty())
     }
 
     fn galley(&self, ui: &Ui) -> Arc<Galley> {

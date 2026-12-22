@@ -1,4 +1,5 @@
 use crate::theme;
+use crate::widgets;
 use egui::{
     Align, Color32, FontId, Layout, Pos2, Rect, TextStyle, TextWrapMode, Ui, UiBuilder, Vec2,
 };
@@ -94,12 +95,7 @@ impl SplitRow {
     }
 
     pub fn link_w(ui: &Ui, text: &str, external: bool) -> f32 {
-        let icon = if external {
-            theme::EXTERNAL_LINK_ICON
-        } else {
-            0.0
-        };
-        Self::label_w(ui, text) + icon
+        Self::label_w(ui, &widgets::link_words(text, external))
     }
 
     pub fn icon_button_w() -> f32 {
@@ -205,7 +201,7 @@ impl SplitRow {
             avail
         };
 
-        let (left_layout, left_wrap) = match self.mode {
+        let (row_layout, left_wrap) = match self.mode {
             SplitMode::SingleLine => (Layout::left_to_right(self.align), TextWrapMode::Truncate),
             SplitMode::Wrap { .. } => (
                 Layout::left_to_right(self.align).with_main_wrap(true),
@@ -213,7 +209,7 @@ impl SplitRow {
             ),
         };
         let left_rect = Rect::from_min_size(top_left, Vec2::new(left_alloc, row_h));
-        let mut left_ui = ui.new_child(UiBuilder::new().max_rect(left_rect).layout(left_layout));
+        let mut left_ui = ui.new_child(UiBuilder::new().max_rect(left_rect).layout(row_layout));
         left_ui.style_mut().wrap_mode = Some(left_wrap);
         let left_clip = Rect::from_min_max(
             Pos2::new(top_left.x, top_left.y - 1.0),
@@ -223,15 +219,15 @@ impl SplitRow {
         let left_out = left(&mut left_ui);
 
         let right_left = (row_right - right_alloc).max(top_left.x);
+        let right_room = match self.mode {
+            SplitMode::SingleLine => right_alloc,
+            SplitMode::Wrap { .. } => right_alloc + egui::emath::GUI_ROUNDING,
+        };
         let right_rect = Rect::from_min_size(
             Pos2::new(right_left, top_left.y),
-            Vec2::new(right_alloc, row_h),
+            Vec2::new(right_room, row_h),
         );
-        let mut right_ui = ui.new_child(
-            UiBuilder::new()
-                .max_rect(right_rect)
-                .layout(Layout::left_to_right(self.align)),
-        );
+        let mut right_ui = ui.new_child(UiBuilder::new().max_rect(right_rect).layout(row_layout));
         right_ui.style_mut().wrap_mode = Some(TextWrapMode::Extend);
         let right_clip = Rect::from_min_max(
             Pos2::new(right_left, top_left.y - 1.0),

@@ -595,10 +595,13 @@ impl Card {
     }
 
     pub fn meta(&self) -> String {
-        let mut parts = self.lines_draft_age();
-        if !self.repo.is_empty() {
-            parts.insert(0, self.repo.clone());
-        }
+        let repo = (!self.repo.is_empty()).then(|| self.repo.clone());
+        let age = self.age_words().map(String::from);
+        let parts: Vec<String> = repo
+            .into_iter()
+            .chain(self.size_facts())
+            .chain(age)
+            .collect();
         parts.join(" · ")
     }
 
@@ -608,29 +611,28 @@ impl Card {
         words.trim_start().to_string()
     }
 
-    pub fn second_parts(&self, in_group: bool) -> Vec<String> {
+    pub fn age_words(&self) -> Option<&str> {
+        self.age.as_deref().filter(|age| !age.is_empty())
+    }
+
+    pub fn facts(&self, in_group: bool) -> Vec<String> {
         let mut parts = Vec::with_capacity(5);
         if !in_group {
             if let Some(ticket) = self.ticket.as_deref().filter(|key| !key.is_empty()) {
                 parts.push(ticket.to_string());
             }
         }
-        parts.extend(self.lines_draft_age());
+        parts.extend(self.size_facts());
         if let Some(claim) = self.ticket_claim.as_ref().filter(|c| !c.closed.is_empty()) {
             parts.push(claim.closed.clone());
         }
         parts
     }
 
-    pub fn second_line(&self, in_group: bool) -> String {
-        self.second_parts(in_group).join(" · ")
-    }
-
-    fn lines_draft_age(&self) -> Vec<String> {
+    fn size_facts(&self) -> impl Iterator<Item = String> {
         let lines = self.lines.map(|lines| format!("{lines} lines"));
         let draft = self.draft.then(|| "draft".to_string());
-        let age = self.age.clone().filter(|age| !age.is_empty());
-        [lines, draft, age].into_iter().flatten().collect()
+        [lines, draft].into_iter().flatten()
     }
 
     fn findings_count(&self) -> Option<usize> {
@@ -654,10 +656,10 @@ impl Card {
             0 => None,
             n => match self.findings_count() {
                 Some(total) if total != n => {
-                    Some(format!("needs your call · {n} of {}", self.word))
+                    Some(format!("Needs your call · {n} of {}", self.word))
                 }
-                _ if n == 1 => Some("needs your call".to_string()),
-                _ => Some(format!("needs your call · {n}")),
+                _ if n == 1 => Some("Needs your call".to_string()),
+                _ => Some(format!("Needs your call · {n}")),
             },
         }
     }

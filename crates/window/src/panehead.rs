@@ -34,7 +34,11 @@ impl PaneHead<'_> {
         let mut pressed = false;
         let bar = Frame::new()
             .fill(t.pane_head)
-            .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::NO_MARGIN))
+            .inner_margin(Margin {
+                left: theme::COVER_PAD_X,
+                right: theme::PAD_MARGIN,
+                ..Margin::ZERO
+            })
             .show(ui, |ui| {
                 ui.set_min_height(theme::HEAD_ROW);
                 Sides::new().shrink_left().truncate().show(

@@ -54,7 +54,7 @@ impl<'a> HandView<'a> {
             ui.horizontal(|ui| {
                 ui.style_mut().wrap_mode = Some(TextWrapMode::Wrap);
                 ui.set_max_width(ui.available_width() - theme::PAD);
-                ui.add_space(self.indent + theme::PAD + theme::CARET);
+                ui.add_space(self.indent + theme::HEAD_TEXT);
                 if hand.tickable {
                     let mut on = step.ticked;
                     if controls::checkbox(ui, &mut on, &step.text).changed() {

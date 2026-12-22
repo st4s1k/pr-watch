@@ -709,11 +709,11 @@ fn detail_head_keeps_link_and_calls_inside_a_narrow_pane() {
         "#42 ↗ link was pushed past the right edge of the narrow Detail pane: {link_rect:?}"
     );
 
-    let calls = harness.get_by_label("needs your call · 2");
+    let calls = harness.get_by_label("Needs your call · 2");
     let calls_rect = calls.rect();
     assert!(
         calls_rect.max.x <= width,
-        "'needs your call · 2' was pushed past the right edge of the narrow Detail pane: {calls_rect:?}"
+        "'Needs your call · 2' was pushed past the right edge of the narrow Detail pane: {calls_rect:?}"
     );
 }
 
@@ -2425,7 +2425,7 @@ fn a_ticket_with_one_pr_is_a_plain_card_and_no_ticket_is_a_fold() {
     let mut harness = harness("group-plain.json", prw);
     assert!(harness.query_by_label("Cache the ledger totals").is_some());
     harness
-        .get_by_role_and_label(egui::Role::Button, "[API-3] Cache the totals")
+        .get_by_role_and_label(egui::Role::Button, "Cache the totals")
         .click();
     harness.run_steps(3);
     assert!(
@@ -2433,7 +2433,7 @@ fn a_ticket_with_one_pr_is_a_plain_card_and_no_ticket_is_a_fold() {
         "clicking the one-PR story head folds it"
     );
     harness
-        .get_by_role_and_label(egui::Role::Button, "[API-3] Cache the totals")
+        .get_by_role_and_label(egui::Role::Button, "Cache the totals")
         .click();
     harness.run_steps(3);
     assert!(
@@ -2503,7 +2503,7 @@ fn an_answer_without_groups_draws_its_cards_plain() {
         assert!(harness.query_by_label(row).is_some(), "{row}");
     }
     assert!(
-        harness.query_by_label("[API-5] Cancel an order").is_none(),
+        harness.query_by_label("Cancel an order").is_none(),
         "no title line while Jira is signed out"
     );
     assert!(harness.query_by_label("No ticket").is_none());
@@ -2689,7 +2689,7 @@ fn a_group_press_sends_nothing_to_prw_and_an_older_read_never_reopens_it() {
     }
 
     harness
-        .get_by_role_and_label(egui::Role::Button, "[API-5] Cancel an order")
+        .get_by_role_and_label(egui::Role::Button, "Cancel an order")
         .click();
     harness.run_steps(3);
     for row in STORY_ROWS {
@@ -2719,12 +2719,12 @@ fn a_press_on_one_group_changes_no_other_group() {
     let (prw, _, _, _) = FakePrw::recording(vec![], Ok(grouped()));
     let mut harness = harness("group-other.json", prw);
     harness
-        .get_by_role_and_label(egui::Role::Button, "[API-5] Cancel an order")
+        .get_by_role_and_label(egui::Role::Button, "Cancel an order")
         .click();
     harness.run_steps(3);
     assert!(
         harness
-            .query_by_role_and_label(egui::Role::Button, "[API-7] Retry failed uploads")
+            .query_by_role_and_label(egui::Role::Button, "Make uploads retry")
             .is_some()
             && harness.query_by_label("Retry failed uploads").is_some()
             && harness.query_by_label("Bump the retry crate").is_some(),
@@ -2792,7 +2792,7 @@ fn a_pressed_group_is_as_left_after_a_restart() {
     };
     let mut harness = start(layout.clone());
     harness
-        .get_by_role_and_label(egui::Role::Button, "[API-5] Cancel an order")
+        .get_by_role_and_label(egui::Role::Button, "Cancel an order")
         .click();
     harness.run_steps(3);
     assert!(harness
@@ -3195,7 +3195,7 @@ fn a_card_with_no_hint_adds_no_line_to_detail() {
 }
 
 #[test]
-fn a_second_line_drops_the_repo_and_a_grouped_key() {
+fn a_rows_facts_leave_out_the_repo_the_age_and_a_grouped_key() {
     let card = |ticket: Option<&str>| Card {
         repo: "accounts".into(),
         lines: Some(41),
@@ -3203,13 +3203,14 @@ fn a_second_line_drops_the_repo_and_a_grouped_key() {
         ticket: ticket.map(str::to_string),
         ..Card::default()
     };
-    assert_eq!(card(None).second_line(false), "41 lines · 2 d");
+    assert_eq!(card(None).facts(false), ["41 lines"]);
     assert_eq!(
-        card(Some("API-8148")).second_line(false),
-        "API-8148 · 41 lines · 2 d"
+        card(Some("API-8148")).facts(false),
+        ["API-8148", "41 lines"]
     );
-    assert_eq!(card(None).second_line(true), "41 lines · 2 d");
-    assert_eq!(card(Some("API-8148")).second_line(true), "41 lines · 2 d");
+    assert_eq!(card(None).facts(true), ["41 lines"]);
+    assert_eq!(card(Some("API-8148")).facts(true), ["41 lines"]);
+    assert_eq!(card(None).age_words(), Some("2 d"));
 }
 
 #[test]
@@ -3228,16 +3229,17 @@ fn an_empty_age_is_left_out_of_both_lines() {
     };
     assert_eq!(card.meta(), "accounts · 41 lines · draft");
     assert_eq!(
-        card.second_parts(false),
+        card.facts(false),
         ["API-8148", "41 lines", "draft", "claim closed"]
     );
-    assert_eq!(card.second_line(true), "41 lines · draft · claim closed");
+    assert_eq!(card.facts(true), ["41 lines", "draft", "claim closed"]);
+    assert_eq!(card.age_words(), None);
     let bare = Card {
         age: Some(String::new()),
         ..Card::default()
     };
     assert_eq!(bare.meta(), "");
-    assert_eq!(bare.second_parts(false), Vec::<String>::new());
+    assert_eq!(bare.facts(false), Vec::<String>::new());
 }
 
 #[test]
@@ -3248,7 +3250,7 @@ fn calls_words_drops_same_findings_count_and_names_total_when_it_differs() {
         ..Card::default()
     };
     assert_eq!(same.stand_word(), "");
-    assert_eq!(same.calls_words().as_deref(), Some("needs your call · 2"));
+    assert_eq!(same.calls_words().as_deref(), Some("Needs your call · 2"));
 
     let different = Card {
         word: "5 findings".into(),
@@ -3258,7 +3260,7 @@ fn calls_words_drops_same_findings_count_and_names_total_when_it_differs() {
     assert_eq!(different.stand_word(), "");
     assert_eq!(
         different.calls_words().as_deref(),
-        Some("needs your call · 2 of 5 findings")
+        Some("Needs your call · 2 of 5 findings")
     );
 
     let other_word = Card {
@@ -3269,7 +3271,7 @@ fn calls_words_drops_same_findings_count_and_names_total_when_it_differs() {
     assert_eq!(other_word.stand_word(), "Fix running");
     assert_eq!(
         other_word.calls_words().as_deref(),
-        Some("needs your call · 2")
+        Some("Needs your call · 2")
     );
 }
 

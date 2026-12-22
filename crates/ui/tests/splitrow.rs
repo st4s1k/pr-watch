@@ -194,3 +194,30 @@ fn density_tiers_match_breakpoints() {
     assert_eq!(Density::of(560.0), Density::Wide);
     assert!(Density::of(560.0).is_wide());
 }
+
+#[test]
+fn an_outside_link_is_as_wide_as_its_row_keeps_for_it() {
+    let mut harness = prw_ui::kit_harness::builder(
+        &prw_ui::theme::SPRING_NIGHT,
+        prw_ui::fonts::SystemFont::install,
+    )
+    .with_size(vec2(400.0, 60.0))
+    .build_ui_state(
+        |ui, kept: &mut f32| {
+            *kept = SplitRow::link_w(ui, "Report a bug", true);
+            let _ = widgets::link(ui, "Report a bug", true);
+        },
+        0.0,
+    );
+    harness.run();
+    let drawn = harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| find_text(&clipped.shape, "Report a bug"))
+        .expect("the link's words");
+    assert_eq!(drawn.galley.text(), "Report a bug \u{2197}");
+    assert!((drawn.galley.size().x - *harness.state()).abs() < 0.01);
+    let named = harness.get_by_label("Report a bug").rect().width();
+    assert!((named - *harness.state()).abs() < 0.05);
+}

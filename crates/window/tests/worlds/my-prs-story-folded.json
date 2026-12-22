@@ -298,7 +298,7 @@
     "groups": [
       {
         "key": "API-5",
-        "title": "[API-5] Cancel an order",
+        "title": "Cancel an order",
         "url": "https://acme.example/browse/API-5",
         "count": "5 PRs",
         "owner": "You:",
@@ -339,7 +339,7 @@
       },
       {
         "key": "API-7",
-        "title": "[API-7] Retry failed uploads",
+        "title": "Make uploads retry",
         "url": "https://acme.example/browse/API-7",
         "count": "2 PRs",
         "owner": "Nothing for you now:",
@@ -355,7 +355,7 @@
       },
       {
         "key": "API-3",
-        "title": "[API-3] Cache the totals",
+        "title": "Cache the totals",
         "url": "https://acme.example/browse/API-3",
         "count": "1 PR",
         "owner": "",

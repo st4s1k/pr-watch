@@ -5,7 +5,7 @@ use prw_ui::theme::{self, SPRING_NIGHT};
 use prw_ui::widgets::{fold_header, group_fold, story_header, FoldNote};
 use std::sync::{Arc, Mutex};
 
-const TITLE: &str = "[API-7] Cancel an order when the item is sold out before packing";
+const TITLE: &str = "Cancel an order when the item is sold out before packing";
 const LINK: &str = "API-7 link";
 
 fn set_up(ctx: &Context) {
@@ -74,30 +74,44 @@ fn with<'a>(texts: &'a [Painted], words: &str) -> &'a Painted {
         .unwrap_or_else(|| panic!("no text with {words:?}"))
 }
 
+const LONG_NOTE: &str = "waits for the release notes, the design review and the second approval";
+
 #[test]
-fn a_long_name_gives_way_to_the_count_the_note_and_the_link() {
+fn a_long_name_keeps_half_of_the_room_and_the_long_note_is_cut() {
     let note = FoldNote {
-        lead: "You:",
-        warm: true,
-        rest: "2 findings",
+        rest: LONG_NOTE,
         ..FoldNote::default()
     };
     let (texts, _) = painted(TITLE, note, Some((LINK, "https://example.invalid")));
     let link = with(&texts, LINK);
-    let name = with(&texts, "[API-7]");
+    let name = with(&texts, "Cancel");
     let meta = with(&texts, "2 PRs");
-    assert!(name.elided, "the name is cut with an ellipsis");
-    assert!(!meta.elided, "the count and the note stay whole");
+    let words_left = theme::PAD + theme::CARET + 2.0;
+    let half = (link.rect.left() - theme::PAD - words_left) / 2.0;
+    let last_letter = 10.0;
     assert!(
-        name.rect.right() <= meta.rect.left(),
-        "the name ends before the count"
+        name.rect.width() >= half - last_letter,
+        "the name has {} of {half}",
+        name.rect.width()
     );
-    assert!(
-        meta.rect.right() <= link.rect.left(),
-        "the note ends before the link: {} over {}",
-        meta.rect.right(),
-        link.rect.left()
-    );
+    assert!(meta.elided, "the note ends with an ellipsis");
+    assert!(name.rect.right() <= meta.rect.left());
+    assert!(meta.rect.right() <= link.rect.left());
+}
+
+#[test]
+fn a_name_that_fits_beside_the_count_is_whole_and_only_the_note_is_cut() {
+    let title = "Cancel an order when it is sold out";
+    let note = FoldNote {
+        lead: "Nothing for you now:",
+        rest: "Waits for Lena",
+        ..FoldNote::default()
+    };
+    let (texts, _) = painted(title, note, None);
+    assert!(!with(&texts, title).elided, "the name is whole");
+    let meta = with(&texts, "2 PRs");
+    assert!(meta.elided, "the note gives way");
+    assert!(meta.rect.right() <= 400.0 - theme::PAD + 1.0);
 }
 
 #[test]
@@ -186,7 +200,7 @@ fn story_header_is_story_head_tall_and_fold_header_keeps_head_row() {
             let mut open_fold = true;
             let story = story_header(
                 ui,
-                "[API-5] Cancel an order",
+                "Cancel an order",
                 "3 PRs",
                 FoldNote::default(),
                 None,
@@ -217,20 +231,6 @@ fn story_header_is_story_head_tall_and_fold_header_keeps_head_row() {
     assert_eq!(fold_room.height(), theme::HEAD_ROW);
     assert!(fills.contains(&SPRING_NIGHT.story_band));
     assert!(fills.contains(&SPRING_NIGHT.head));
-}
-
-#[test]
-fn a_long_note_leaves_the_name_half_of_the_room() {
-    let note = FoldNote {
-        rest: "waits for the release notes, the design review and the second approval",
-        ..FoldNote::default()
-    };
-    let (texts, _) = painted(TITLE, note, Some((LINK, "https://example.invalid")));
-    let name = with(&texts, "[API-7]");
-    let meta = with(&texts, "2 PRs");
-    let link = with(&texts, LINK);
-    assert!(name.rect.width() >= (link.rect.left() - name.rect.left()) * 0.4);
-    assert!(meta.rect.right() + theme::PAD <= link.rect.left() + 1.0);
 }
 
 #[test]
@@ -268,15 +268,15 @@ fn a_note_with_no_count_stands_one_pad_from_the_name() {
     assert!((gap - theme::PAD).abs() <= 2.0, "the gap is {gap}");
 }
 
-fn is_whole_in_its_tooltip(draw: fn(&mut egui::Ui)) {
+fn is_whole_in_its_tooltip(title: &str, tip: &str, draw: impl FnMut(&mut egui::Ui) + 'static) {
     let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
         .with_size(vec2(300.0, 120.0))
         .build_ui(draw);
     harness.run_steps(2);
-    let count = |harness: &egui_kittest::Harness<'_>| harness.query_all_by_label(TITLE).count();
+    let count = |harness: &egui_kittest::Harness<'_>| harness.query_all_by_label(tip).count();
     let before = count(&harness);
     harness
-        .get_by_role_and_label(egui::Role::Button, TITLE)
+        .get_by_role_and_label(egui::Role::Button, title)
         .hover();
     harness.run_steps(6);
     assert_eq!(count(&harness), before + 1);
@@ -284,14 +284,28 @@ fn is_whole_in_its_tooltip(draw: fn(&mut egui::Ui)) {
 
 #[test]
 fn a_heads_cut_name_is_whole_in_its_tooltip() {
-    is_whole_in_its_tooltip(|ui| {
+    is_whole_in_its_tooltip(TITLE, TITLE, |ui| {
         fold_header(ui, TITLE, "2 PRs", FoldNote::default(), None, &mut true);
     });
 }
 
 #[test]
 fn a_groups_cut_name_is_whole_in_its_tooltip() {
-    is_whole_in_its_tooltip(|ui| {
+    is_whole_in_its_tooltip(TITLE, TITLE, |ui| {
         group_fold(ui, TITLE, "2", "", &mut true);
+    });
+}
+
+#[test]
+fn a_heads_cut_note_is_whole_in_its_tooltip() {
+    let tip = format!("2 PRs You: {LONG_NOTE}");
+    is_whole_in_its_tooltip("Cancel an order", &tip, |ui| {
+        let note = FoldNote {
+            lead: "You:",
+            warm: true,
+            rest: LONG_NOTE,
+            ..FoldNote::default()
+        };
+        fold_header(ui, "Cancel an order", "2 PRs", note, None, &mut true);
     });
 }

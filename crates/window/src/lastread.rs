@@ -23,14 +23,14 @@ pub struct MyRowWidths<'a> {
     pub state: f32,
     pub spin: f32,
     pub link: f32,
-    pub parts: &'a [f32],
-    pub long_age: f32,
-    pub short_age: f32,
+    pub facts: usize,
+    pub facts_width: &'a dyn Fn(usize) -> f32,
+    pub age: Option<KeptAge>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MyRowFit {
-    pub kept_parts: usize,
+    pub kept_facts: usize,
     pub form: AgeForm,
     pub calls_room: f32,
     pub state_room: f32,
@@ -124,81 +124,53 @@ pub fn fit_my_row(w: &MyRowWidths<'_>) -> MyRowFit {
     let has_state = w.state > 0.0 || w.spin > 0.0;
     let has_link = w.link > 0.0;
 
-    let width_of = |kept: usize, age_w: f32, state_w: f32| -> f32 {
-        let mut total = 0.0_f32;
-        let mut any = false;
-        let mut push = |part: f32| {
-            if any {
-                total += w.dot;
-            }
-            total += part;
-            any = true;
-        };
-        if has_calls {
-            push(w.calls);
-        }
-        if has_state {
-            push(w.spin + state_w);
-        }
-        if has_link {
-            push(w.link);
-        }
-        for part in w.parts.iter().take(kept) {
-            push(*part);
-        }
-        push(age_w);
-        total
+    let fits = |kept: usize, age: Option<f32>| {
+        let shown = [
+            has_calls.then_some(w.calls),
+            has_state.then_some(w.spin + w.state),
+            has_link.then_some(w.link),
+        ];
+        let widths = shown
+            .into_iter()
+            .flatten()
+            .chain((kept > 0).then(|| (w.facts_width)(kept)))
+            .chain(age);
+        widths.map(|width| width + w.dot).sum::<f32>() - w.dot <= w.room + 0.01
+    };
+    let whole = |kept_facts: usize, form: AgeForm| MyRowFit {
+        kept_facts,
+        form,
+        calls_room: w.calls,
+        state_room: w.state,
+        show_spin: w.spin > 0.0,
     };
 
-    for kept in (0..=w.parts.len()).rev() {
-        if width_of(kept, w.long_age, w.state) <= w.room + 0.01 {
-            return MyRowFit {
-                kept_parts: kept,
-                form: AgeForm::Long,
-                calls_room: w.calls,
-                state_room: w.state,
-                show_spin: w.spin > 0.0,
-            };
-        }
+    let long_age = w.age.map(|age| age.long);
+    if let Some(kept) = (0..=w.facts).rev().find(|kept| fits(*kept, long_age)) {
+        return whole(kept, AgeForm::Long);
     }
-    if width_of(0, w.short_age, w.state) <= w.room + 0.01 {
-        return MyRowFit {
-            kept_parts: 0,
-            form: AgeForm::Short,
-            calls_room: w.calls,
-            state_room: w.state,
-            show_spin: w.spin > 0.0,
-        };
+    let short_age = w.age.map(|age| age.short);
+    if fits(0, short_age) {
+        return whole(0, AgeForm::Short);
     }
 
-    let mandatory = if has_link {
-        w.link + w.dot + w.short_age
-    } else {
-        w.short_age
-    };
-    let fixed_with_calls_and_spin = mandatory
-        + if has_calls { w.calls + w.dot } else { 0.0 }
-        + if has_state { w.spin + w.dot } else { 0.0 };
-    if has_state && w.room >= fixed_with_calls_and_spin {
+    let link_and_age: f32 = [has_link.then_some(w.link), short_age]
+        .into_iter()
+        .flatten()
+        .map(|width| w.dot + width)
+        .sum();
+    let calls_and_spin = w.spin + if has_calls { w.calls + w.dot } else { 0.0 };
+    if has_state && w.room >= link_and_age + calls_and_spin {
         return MyRowFit {
-            kept_parts: 0,
-            form: AgeForm::Short,
-            calls_room: w.calls,
-            state_room: (w.room - fixed_with_calls_and_spin).min(w.state),
-            show_spin: w.spin > 0.0,
+            state_room: (w.room - link_and_age - calls_and_spin).min(w.state),
+            ..whole(0, AgeForm::Short)
         };
     }
-    let calls_room = if has_calls {
-        (w.room - mandatory - w.dot).max(0.0).min(w.calls)
-    } else {
-        0.0
-    };
     MyRowFit {
-        kept_parts: 0,
-        form: AgeForm::Short,
-        calls_room,
+        calls_room: (w.room - link_and_age).clamp(0.0, w.calls),
         state_room: 0.0,
         show_spin: false,
+        ..whole(0, AgeForm::Short)
     }
 }
 

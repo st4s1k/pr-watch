@@ -28,11 +28,15 @@ impl Kid {
         }
     }
 
-    pub fn sub_line(rect: Rect, level: u8, cy: f32) -> Kid {
+    pub fn words(cy: f32, left: f32) -> Kid {
         Kid {
             cy,
-            end: Self::at(rect, level) - (theme::TIGHT_GAP + theme::KIT_STROKE),
+            end: left - theme::ROW_GAP,
         }
+    }
+
+    pub fn sub_line(rect: Rect, level: u8, cy: f32) -> Kid {
+        Self::words(cy, Self::at(rect, level))
     }
 
     pub fn pr(rect: Rect, level: u8) -> Kid {

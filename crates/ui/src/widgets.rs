@@ -588,46 +588,56 @@ fn words(ui: &mut Ui, text: &str, external: bool, tone: Tone) -> Response {
     solid_when_disabled(ui, |ui| paint_words(ui, text, external, tone))
 }
 
+pub fn link_words(text: &str, external: bool) -> String {
+    if external {
+        format!("{text} \u{2197}")
+    } else {
+        text.to_owned()
+    }
+}
+
+fn link_galley(
+    ui: &Ui,
+    text: &str,
+    external: bool,
+    colour: Color32,
+) -> std::sync::Arc<egui::Galley> {
+    let format = egui::TextFormat {
+        valign: egui::Align::Center,
+        ..egui::TextFormat::simple(theme::regular(theme::BODY), colour)
+    };
+    let mut job = egui::text::LayoutJob::single_section(link_words(text, external), format);
+    if ui.layout().main_wrap() {
+        job.first_row_min_height = theme::ROW;
+    }
+    ui.painter().layout_job(job)
+}
+
 fn paint_words(ui: &mut Ui, text: &str, external: bool, tone: Tone) -> Response {
     let t = theme::tokens(ui.ctx());
     let enabled = ui.is_enabled();
-    let font = theme::regular(theme::BODY);
     let base = if enabled {
         tone.colour(t)
     } else {
         disabled_look(t).ink
     };
-    let galley = ui
-        .painter()
-        .layout_no_wrap(text.to_owned(), font.clone(), base);
-    let icon_w = if external { 17.0 } else { 0.0 };
+    let galley = link_galley(ui, text, external, base);
     let sense = if enabled {
         Sense::click()
     } else {
         Sense::hover()
     };
-    let (rect, response) =
-        ui.allocate_exact_size(egui::vec2(galley.size().x + icon_w, theme::ROW), sense);
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(galley.size().x, theme::ROW), sense);
     response.widget_info(|| WidgetInfo::labeled(Role::Link, enabled, text));
     let hovered = enabled && (response.hovered() || theme::forced_hover(ui.ctx()));
     let colour = if hovered { t.text } else { base };
     let galley = if hovered {
-        ui.painter().layout_no_wrap(text.to_owned(), font, colour)
+        link_galley(ui, text, external, colour)
     } else {
         galley
     };
-    ui.painter().galley(
-        Pos2::new(rect.left(), rect.center().y - galley.size().y / 2.0),
-        galley,
-        colour,
-    );
-    if external {
-        let icon = Rect::from_center_size(
-            Pos2::new(rect.right() - 6.0, rect.center().y - 1.0),
-            egui::Vec2::splat(12.0),
-        );
-        Icon::External.paint(ui, icon, colour);
-    }
+    let at = Pos2::new(rect.left(), rect.center().y - galley.size().y / 2.0);
+    ui.painter().galley(at, galley, colour);
     if enabled {
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
     } else {
@@ -649,14 +659,18 @@ pub struct HeadRects {
     pub room: Rect,
 }
 
+pub fn head_ground(ui: &Ui, head: Rect, fill: Color32) {
+    let mut ground = head;
+    if theme::tokens(ui.ctx()).shapes.head_line == theme::HeadLine::Bottom {
+        ground.min.y += theme::KIT_STROKE;
+    }
+    ui.painter().rect_filled(ground, theme::NO_GAP, fill);
+}
+
 pub fn story_band(ui: &Ui, rect: Rect, hovered: bool) {
     let t = theme::tokens(ui.ctx());
     let p = ui.painter();
-    p.rect_filled(
-        rect,
-        theme::NO_GAP,
-        if hovered { t.band_hover } else { t.story_band },
-    );
+    head_ground(ui, rect, if hovered { t.band_hover } else { t.story_band });
     let stroke = Stroke::new(theme::KIT_STROKE, t.hair);
     if t.shapes.head_line == theme::HeadLine::Top {
         p.hline(rect.x_range(), rect.top(), stroke);
@@ -768,14 +782,14 @@ fn header_row(
     if story {
         story_band(ui, rect, hovered);
     } else {
-        let p = ui.painter();
-        p.rect_filled(rect, 0.0, if hovered { t.band_hover } else { t.head });
+        head_ground(ui, rect, if hovered { t.band_hover } else { t.head });
         let y = if t.shapes.head_line == theme::HeadLine::Bottom {
             rect.bottom()
         } else {
             rect.top()
         };
-        p.hline(rect.x_range(), y, Stroke::new(1.0, t.edge));
+        ui.painter()
+            .hline(rect.x_range(), y, Stroke::new(theme::KIT_STROKE, t.edge));
     }
     caret(
         ui,
@@ -785,26 +799,16 @@ fn header_row(
         ),
         *open,
     );
-    let x = rect.left() + theme::PAD + theme::CARET + 2.0;
+    let x = rect.left() + theme::HEAD_TEXT;
     let kept = Rect::from_min_max(Pos2::new(rect.right() - note.room, rect.top()), rect.max);
     let mut right = kept.left() - theme::PAD;
     if let Some((words, url)) = link {
         right -= head_link(ui, rect, right, words, url) + theme::PAD;
     }
     let room = (right - x).max(theme::NO_GAP);
-    let font = theme::semibold(t.head_size());
-    let name = truncated(ui, title, font.clone(), t.text, room);
-    let meta_room = (room - name.size().x - theme::PAD).max(room / 2.0);
-    let meta = head_meta(ui, count, &note, meta_room);
-    let name_room = room - meta.size().x - theme::PAD;
-    let name = if name.size().x > name_room {
-        truncated(ui, title, font, t.text, name_room)
-    } else {
-        name
-    };
-    if name.elided {
-        tooltip(response.clone(), title);
-    }
+    let words = HeadWords { title, count, note }.fit(ui, room);
+    tooltip(response, &words.cut);
+    let HeadGalleys { name, meta, .. } = words;
     let at = |galley: &std::sync::Arc<egui::Galley>, left: f32| {
         Pos2::new(left, rect.center().y - galley.size().y / 2.0)
     };
@@ -817,32 +821,97 @@ fn header_row(
     }
 }
 
-fn head_meta(ui: &Ui, count: &str, note: &FoldNote, width: f32) -> std::sync::Arc<egui::Galley> {
-    let t = theme::tokens(ui.ctx());
-    let format = |colour| egui::TextFormat::simple(theme::regular(theme::BODY), colour);
-    let mut job = egui::text::LayoutJob::default();
-    job.append(count, 0.0, format(t.muted));
-    let after_count = if count.is_empty() {
-        theme::NO_GAP
-    } else {
-        theme::PAD
-    };
-    if !note.lead.is_empty() {
-        let lead = if note.warm { t.amber } else { t.faint };
-        job.append(&format!("{} ", note.lead), after_count, format(lead));
-    }
-    if !note.rest.is_empty() {
-        let gap = if note.lead.is_empty() {
-            after_count
-        } else {
-            theme::NO_GAP
+struct HeadGalleys {
+    name: std::sync::Arc<egui::Galley>,
+    meta: std::sync::Arc<egui::Galley>,
+    cut: String,
+}
+
+#[derive(Clone, Copy)]
+struct HeadWords<'a> {
+    title: &'a str,
+    count: &'a str,
+    note: FoldNote<'a>,
+}
+
+impl HeadWords<'_> {
+    fn fit(self, ui: &Ui, room: f32) -> HeadGalleys {
+        let t = theme::tokens(ui.ctx());
+        let name_in = |width| {
+            let font = theme::semibold(t.head_size());
+            truncated(ui, self.title, font, t.text, width)
         };
-        job.append(note.rest, gap, format(t.faint));
+        let beside = |width: f32| {
+            if width > theme::NO_GAP {
+                width + theme::PAD
+            } else {
+                theme::NO_GAP
+            }
+        };
+        let whole_meta = self.meta(ui, f32::INFINITY);
+        let left_of = |meta_w: f32| room - beside(meta_w);
+        let beside_whole = left_of(whole_meta.size().x);
+        let name = name_in(beside_whole);
+        if !name.elided {
+            return HeadGalleys {
+                name,
+                meta: whole_meta,
+                cut: String::new(),
+            };
+        }
+        let mut name = name_in(left_of(self.least_meta(ui).min(whole_meta.size().x)));
+        if name.elided {
+            name = name_in(beside_whole.max(room / 2.0));
+        }
+        let meta = self.meta(ui, (room - name.size().x - theme::PAD).max(theme::NO_GAP));
+        let cut = cut_words([(&name, self.title), (&meta, &self.whole_meta())]);
+        HeadGalleys { name, meta, cut }
     }
-    job.wrap.max_width = width;
-    job.wrap.max_rows = 1;
-    job.wrap.break_anywhere = true;
-    ui.painter().layout_job(job)
+
+    fn least_meta(self, ui: &Ui) -> f32 {
+        let note = FoldNote {
+            rest: "\u{2026}",
+            ..FoldNote::default()
+        };
+        Self { note, ..self }.meta(ui, f32::INFINITY).size().x
+    }
+
+    fn whole_meta(self) -> String {
+        [self.count, self.note.lead, self.note.rest]
+            .into_iter()
+            .filter(|words| !words.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    fn meta(self, ui: &Ui, width: f32) -> std::sync::Arc<egui::Galley> {
+        let Self { count, note, .. } = self;
+        let t = theme::tokens(ui.ctx());
+        let format = |colour| egui::TextFormat::simple(theme::regular(theme::BODY), colour);
+        let mut job = egui::text::LayoutJob::default();
+        job.append(count, theme::NO_GAP, format(t.muted));
+        let after_count = if count.is_empty() {
+            theme::NO_GAP
+        } else {
+            theme::PAD
+        };
+        if !note.lead.is_empty() {
+            let lead = if note.warm { t.amber } else { t.faint };
+            job.append(&format!("{} ", note.lead), after_count, format(lead));
+        }
+        if !note.rest.is_empty() {
+            let gap = if note.lead.is_empty() {
+                after_count
+            } else {
+                theme::NO_GAP
+            };
+            job.append(note.rest, gap, format(t.faint));
+        }
+        job.wrap.max_width = width;
+        job.wrap.max_rows = 1;
+        job.wrap.break_anywhere = true;
+        ui.painter().layout_job(job)
+    }
 }
 
 fn head_link(ui: &mut Ui, head: Rect, right: f32, words: &str, url: &str) -> f32 {
@@ -860,6 +929,11 @@ fn head_link(ui: &mut Ui, head: Rect, right: f32, words: &str, url: &str) -> f32
     child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
     controls::web_link(&mut child, words, url);
     size.x
+}
+
+pub(crate) fn cut_words(parts: [(&egui::Galley, &str); 2]) -> String {
+    let cut = parts.into_iter().filter(|(galley, _)| galley.elided);
+    cut.map(|(_, words)| words).collect::<Vec<_>>().join("\n")
 }
 
 pub fn truncated(

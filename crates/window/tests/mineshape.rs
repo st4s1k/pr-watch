@@ -25,6 +25,7 @@ pub(crate) struct Drawn {
     pub(crate) ink_left: f32,
     pub(crate) ink: Color32,
     pub(crate) faded: bool,
+    pub(crate) cut: bool,
     pub(crate) lines: Vec<String>,
 }
 
@@ -44,6 +45,7 @@ impl Drawn {
             rect: text.galley.rect.translate(text.pos.to_vec2()),
             ink: ink.unwrap_or(text.fallback_color),
             faded: text.opacity_factor < 1.0,
+            cut: text.galley.elided,
             lines: text.galley.rows.iter().map(line).collect(),
         }
     }
@@ -67,7 +69,7 @@ pub(crate) fn shapes(clipped: &[ClippedShape]) -> Vec<&Shape> {
     found
 }
 
-pub(crate) fn drawn(harness: &Harness<'_, App>) -> Vec<Drawn> {
+pub(crate) fn drawn<S>(harness: &Harness<'_, S>) -> Vec<Drawn> {
     shapes(&harness.output().shapes)
         .into_iter()
         .filter_map(|shape| match shape {
@@ -105,7 +107,7 @@ pub(crate) fn window(
     pane_window_with(name, Pane::List, vec2(width, HIGH), feed, set_up)
 }
 
-fn stories() -> MyPrs {
+pub(crate) fn stories() -> MyPrs {
     let raw = include_str!("worlds/my-prs-story-folded.json");
     let mut data = serde_json::from_str::<MyPrs>(raw).expect("the stories world");
     data.jira_signed_in = true;

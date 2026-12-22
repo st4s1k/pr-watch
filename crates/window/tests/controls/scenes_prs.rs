@@ -35,7 +35,7 @@ impl PrScenes {
             )
             .after(&[ROW])
             .sends("POST /api/action thread-tell"),
-            Scene::of("My PRs › [API-5] Cancel an order", Pane::List, || {
+            Scene::of("My PRs › Cancel an order", Pane::List, || {
                 Worlds::prs_of(GROUPED)
             })
             .hides("Settle the refunds ledger"),

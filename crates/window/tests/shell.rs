@@ -11,6 +11,7 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use panelled::Panelled;
 use prw_types::leave::Leave;
+use prw_types::statedir::StateDirError;
 use prw_ui::theme::{Palette, ASK_WIDTH, BODY, SPRING_NIGHT};
 use prw_ui::themes::SPRING;
 use prw_window::app::App;
@@ -560,9 +561,12 @@ const NEWER: &str =
     "/x/pr-watch.db is from a newer PR Watch (schema 30, this build knows 28): update PR Watch";
 
 fn refused_for(why: &str, palette: &'static Palette) -> Harness<'static, App> {
-    let refusal = Refusal::no_database(why);
+    refused_at(Refusal::no_database(why), palette, 1000.0)
+}
+
+fn refused_at(refusal: Refusal, palette: &'static Palette, width: f32) -> Harness<'static, App> {
     let mut harness = prw_ui::kit_harness::builder(palette, crate::common::setup)
-        .with_size(egui::vec2(1000.0, 700.0))
+        .with_size(egui::vec2(width, 700.0))
         .build_eframe(move |_cc| Window::refused(refusal));
     harness.run_steps(3);
     harness
@@ -720,6 +724,70 @@ fn a_long_path_in_the_reason_wraps_inside_the_dialog() {
         "{text:?} is wider than the dialog"
     );
     assert!(text.height() > 3.0 * BODY, "{text:?} is one line");
+}
+
+#[test]
+fn a_config_variable_that_names_no_config_file_is_told_with_the_way_out() {
+    let refusal = Refusal::no_settings(&StateDirError::NotAConfigFile("/x/my.json".into()));
+    assert_eq!(refusal.title, "PR Watch cannot find its settings");
+    assert_eq!(
+        refusal.text,
+        "PR_WATCH_CONFIG must name a config.json file by its full path: /x/my.json\nCorrect or remove PR_WATCH_CONFIG, then open PR Watch again."
+    );
+}
+
+#[test]
+fn a_folder_error_that_says_what_to_do_gets_no_second_sentence() {
+    let refusal = Refusal::no_settings(&StateDirError::NoHome);
+    assert_eq!(refusal.title, "PR Watch cannot find its settings");
+    assert_eq!(
+        refusal.text,
+        "the home folder is not known: set PRW_STATE_DIR or pass --state-dir"
+    );
+}
+
+fn long_config() -> Refusal {
+    let folders = "/tmp/claude-1000/";
+    let file = "/my.json";
+    let filler = "a-long-folder-name".repeat(12);
+    let path = format!(
+        "{folders}{}{file}",
+        &filler[..200 - folders.len() - file.len()]
+    );
+    assert_eq!(path.len(), 200);
+    Refusal::no_settings(&StateDirError::NotAConfigFile(path.into()))
+}
+
+#[test]
+fn a_long_config_path_wraps_inside_the_dialog_of_a_narrow_window() {
+    let refusal = long_config();
+    let text = refusal.text.clone();
+    let harness = refused_at(refusal, &SPRING_NIGHT, 480.0);
+    let words = harness.get_by_label(&text).rect();
+    assert!(
+        words.width() <= ASK_WIDTH,
+        "{words:?} is wider than the dialog"
+    );
+    assert!(
+        words.left() >= 0.0 && words.right() <= 480.0,
+        "{words:?} leaves the window"
+    );
+    assert!(words.height() > 5.0 * BODY, "{words:?} is cut");
+}
+
+#[test]
+fn refused_settings_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    for (name, palette) in [("dark", &SPRING_NIGHT), ("light", &SPRING)] {
+        refused_at(long_config(), palette, 480.0)
+            .render()
+            .expect("draw the window")
+            .save(Path::new(&folder).join(format!("refused-settings-{name}.png")))
+            .unwrap();
+    }
 }
 
 #[test]

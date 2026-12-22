@@ -28,7 +28,7 @@ use prw_store::Role;
 use prw_switch::{OldFiles, Switch};
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure, Reply};
-use prw_types::statedir::StateDir;
+use prw_types::statedir::{StateDir, StateDirError};
 use prw_types::window;
 use prw_window::appstart::AppStart;
 #[cfg(target_os = "macos")]
@@ -106,7 +106,7 @@ impl Runner {
                 Self::relaunch_after(&args, relaunched)
             }
             Some(Action::Window { relaunched, .. }) => {
-                let state_dir = args.state_dir()?;
+                let state_dir = Self::state_dir_for_window(args.state_dir(), Window::refuse)?;
                 prw_types::uncounted::use_file(state_dir.sleep_spans());
                 #[cfg(target_os = "macos")]
                 let _awake = Awake::hold(&ProcessActivity);
@@ -137,7 +137,7 @@ impl Runner {
             .ok()
             .and_then(|exe| prw_core::open::bundle_of(&exe))
             .ok_or_else(|| usage("the app's folder is not found"))?;
-        let state_dir = args.state_dir()?;
+        let state_dir = Self::state_dir_for_window(args.state_dir(), Window::refuse)?;
         prw_errors::Report::release_from(Adapters::running_version);
         let window = window.unwrap_or(window::Window::Shown);
         Self::relaunch(
@@ -302,17 +302,29 @@ impl Runner {
         }
     }
 
-    pub(crate) fn or_refuse<T>(
-        started: Result<T, Failure>,
+    pub(crate) fn state_dir_for_window(
+        found: Result<StateDir, StateDirError>,
         refuse: impl FnOnce(Refusal) -> eframe::Result,
-    ) -> Result<T, Failure> {
+    ) -> Result<StateDir, Failure> {
+        Ok(Self::or_refuse(found, Refusal::no_settings, refuse)?)
+    }
+
+    pub(crate) fn or_refuse<T, E>(
+        started: Result<T, E>,
+        refusal: impl FnOnce(&E) -> Refusal,
+        refuse: impl FnOnce(Refusal) -> eframe::Result,
+    ) -> Result<T, E> {
         started.inspect_err(|why| {
-            if let Err(failed) = refuse(Refusal::no_database(&why.line)) {
+            if let Err(failed) = refuse(refusal(why)) {
                 log::action(&format!(
                     "app: the window with the reason did not open: {failed}"
                 ));
             }
         })
+    }
+
+    fn no_database(why: &Failure) -> Refusal {
+        Refusal::no_database(&why.line)
     }
 
     fn open(state_dir: &StateDir, relaunched: Option<window::Window>) -> Reply {
@@ -359,7 +371,7 @@ impl Runner {
             Some(show_tx),
             Some(quit_tx),
         ));
-        let runtime = Self::or_refuse(started, Window::refuse)?;
+        let runtime = Self::or_refuse(started, Self::no_database, Window::refuse)?;
 
         let old_dir = state_dir.clone();
         let old_parts = Arc::clone(&parts);

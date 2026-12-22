@@ -8,6 +8,8 @@ use crate::ticketkey::TicketKey;
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum StateDirError {
+    #[error("--state-dir needs a folder")]
+    FlagWithoutFolder,
     #[error("the home folder is not known: set PRW_STATE_DIR or pass --state-dir")]
     NoHome,
     #[error("PR_WATCH_CONFIG must name a config.json file by its full path: {}", .0.display())]

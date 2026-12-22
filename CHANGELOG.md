@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When PR_WATCH_CONFIG does not name a config.json, a window says so
+
+- **Fixed** `PR_WATCH_CONFIG` must be the full path of a file called `config.json`. For any other value, PR Watch now opens a window that names the value and says how to go on. Before, it did not open, or did not come back after an update, and said nothing. A `PR_WATCH_CONFIG` left from earlier that does name a `config.json` now opens that file's folder, so PR Watch can look newly installed. Remove the variable to get the settings in `~/.pr-watch` back.
+
 ### With Private review off, your own PR no longer waits for a private review that never comes
 
 - **Fixed** With **Private review** off, a new commit no longer puts your own PR in In review. It goes on to wait for its approval, or to merge. Before, it waited for a private review that nothing had asked for, and after 10 minutes it stood in **Your call** and was never merged by itself. A PR whose own Auto review switch is on still waits for its review.

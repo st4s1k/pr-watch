@@ -10,8 +10,7 @@ fn a_state_dir_flag_with_no_folder_after_it_is_refused_by_name() {
     let refused = args(&["read", "--state-dir"])
         .state_dir()
         .expect_err("a bare --state-dir is refused");
-    assert_eq!(refused.code, 2, "{refused}");
-    assert_eq!(refused.line, "--state-dir needs a folder");
+    assert_eq!(Failure::from(refused), usage("--state-dir needs a folder"));
 }
 
 #[test]
@@ -19,8 +18,7 @@ fn a_state_dir_flag_with_an_empty_folder_is_refused_by_name() {
     let refused = args(&["read", "--state-dir", ""])
         .state_dir()
         .expect_err("an empty --state-dir is refused");
-    assert_eq!(refused.code, 2, "{refused}");
-    assert_eq!(refused.line, "--state-dir needs a folder");
+    assert_eq!(Failure::from(refused), usage("--state-dir needs a folder"));
 }
 
 #[test]

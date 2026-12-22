@@ -40,6 +40,10 @@ fn errors_keep_their_words() {
         "claude is not installed: PR Watch's sessions run it"
     );
     assert_eq!(
+        StateDirError::FlagWithoutFolder.to_string(),
+        "--state-dir needs a folder"
+    );
+    assert_eq!(
         StateDirError::NoHome.to_string(),
         "the home folder is not known: set PRW_STATE_DIR or pass --state-dir"
     );

@@ -443,7 +443,7 @@ fn newer() -> Failure {
 fn a_start_that_fails_opens_the_refusal_once_with_the_reason_and_answers_the_failure() {
     let mut shown = Vec::new();
 
-    let answer = Runner::or_refuse(Err::<(), _>(newer()), |refusal| {
+    let answer = Runner::or_refuse(Err::<(), _>(newer()), Runner::no_database, |refusal| {
         shown.push(refusal);
         Ok(())
     });
@@ -454,7 +454,7 @@ fn a_start_that_fails_opens_the_refusal_once_with_the_reason_and_answers_the_fai
 
 #[test]
 fn a_refusal_that_cannot_open_still_answers_the_failure_of_the_start() {
-    let answer = Runner::or_refuse(Err::<(), _>(newer()), |_| {
+    let answer = Runner::or_refuse(Err::<(), _>(newer()), Runner::no_database, |_| {
         Err(eframe::Error::AppCreation("no screen".into()))
     });
 
@@ -465,10 +465,75 @@ fn a_refusal_that_cannot_open_still_answers_the_failure_of_the_start() {
 fn a_start_that_works_opens_no_refusal() {
     let mut shown = 0;
 
-    let answer = Runner::or_refuse(Ok(7), |_| {
+    let answer = Runner::or_refuse(Ok(7), Runner::no_database, |_| {
         shown += 1;
         Ok(())
     });
 
     assert_eq!((answer, shown), (Ok(7), 0));
+}
+
+fn another_file() -> StateDirError {
+    StateDirError::NotAConfigFile("/x/my.json".into())
+}
+
+fn another_file_answer() -> Failure {
+    usage("PR_WATCH_CONFIG must name a config.json file by its full path: /x/my.json")
+}
+
+#[test]
+fn a_start_with_no_settings_folder_shows_the_value_once_and_answers_the_failure() {
+    let mut shown = Vec::new();
+
+    let answer = Runner::state_dir_for_window(Err(another_file()), |refusal| {
+        shown.push(refusal);
+        Ok(())
+    });
+
+    assert_eq!(answer, Err(another_file_answer()));
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert_eq!(shown[0].title, "PR Watch cannot find its settings");
+    assert!(shown[0].text.contains("/x/my.json"), "{shown:?}");
+}
+
+#[test]
+fn a_relaunch_with_no_settings_folder_shows_the_reason_once_and_opens_no_app() {
+    let mut shown = 0;
+    let mut opened = 0;
+
+    let answer = Runner::state_dir_for_window(Err(another_file()), |_| {
+        shown += 1;
+        Ok(())
+    })
+    .and_then(|state_dir| {
+        let open = |_| {
+            opened += 1;
+            Ok(())
+        };
+        Runner::relaunch(&state_dir, OldApp::Gone, open, || Ok(true), |_| ())
+    });
+
+    assert_eq!(answer, Err(another_file_answer()));
+    assert_eq!((shown, opened), (1, 0));
+}
+
+#[test]
+fn a_settings_refusal_that_cannot_open_still_answers_the_folders_failure() {
+    let answer = Runner::state_dir_for_window(Err(another_file()), |_| {
+        Err(eframe::Error::AppCreation("no screen".into()))
+    });
+
+    assert_eq!(answer, Err(another_file_answer()));
+}
+
+#[test]
+fn a_settings_folder_that_is_found_shows_nothing() {
+    let mut shown = 0;
+
+    let answer = Runner::state_dir_for_window(Ok(StateDir::new("/srv/second")), |_| {
+        shown += 1;
+        Ok(())
+    });
+
+    assert_eq!((answer, shown), (Ok(StateDir::new("/srv/second")), 0));
 }

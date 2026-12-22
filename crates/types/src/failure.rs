@@ -7,6 +7,7 @@ use crate::reponame::BadRepoName;
 use crate::reporef::BadRepoRef;
 use crate::reposlug::BadRepoSlug;
 use crate::sessionid::BadSessionId;
+use crate::statedir::StateDirError;
 use crate::ticketkey::BadTicketKey;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -129,6 +130,12 @@ impl From<BadAccountId> for Failure {
 impl From<BadGitLogin> for Failure {
     fn from(bad: BadGitLogin) -> Failure {
         refused(bad.to_string())
+    }
+}
+
+impl From<StateDirError> for Failure {
+    fn from(why: StateDirError) -> Failure {
+        usage(why)
     }
 }
 

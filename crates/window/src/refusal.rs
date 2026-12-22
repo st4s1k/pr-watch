@@ -1,4 +1,5 @@
 use eframe::egui::{Context, Id, RichText};
+use prw_types::statedir::StateDirError;
 use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
@@ -38,6 +39,20 @@ impl Refusal {
         Refusal {
             title: "PR Watch cannot open its database".into(),
             text: format!("{}. Nothing was changed.", why.trim_end_matches('.')),
+        }
+    }
+
+    pub fn no_settings(why: &StateDirError) -> Refusal {
+        Refusal {
+            title: "PR Watch cannot find its settings".into(),
+            text: match why {
+                StateDirError::NotAConfigFile(_) => {
+                    format!("{why}\nCorrect or remove PR_WATCH_CONFIG, then open PR Watch again.")
+                }
+                StateDirError::NoHome
+                | StateDirError::FlagWithoutFolder
+                | StateDirError::NoCurrentFolder(_) => why.to_string(),
+            },
         }
     }
 

@@ -1096,7 +1096,7 @@ fn a_park_ends_the_running_session_for_that_item_only() {
 #[test]
 fn a_real_park_ends_its_running_session_and_leaves_another_item_s() {
     use std::os::unix::fs::PermissionsExt;
-    use std::process::{Child, Command};
+    use std::process::{Child, Command, Stdio};
     let t = Tools::new("park-kills-session");
     t.item(
         "app",
@@ -1109,12 +1109,13 @@ fn a_real_park_ends_its_running_session_and_leaves_another_item_s() {
         json!({"title": "The elm chair", "queued": hours_ago(1)}),
     );
     let script = t.path().join("claude");
-    fs::write(&script, "#!/bin/sh\nwhile true; do sleep 1; done\n").unwrap();
+    fs::write(&script, "#!/bin/sh\nread line\n").unwrap();
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
     let session = |name: &str, title: &str| -> Child {
         let child = Command::new("/bin/sh")
             .arg(&script)
             .args(["-p", name])
+            .stdin(Stdio::piped())
             .spawn()
             .unwrap();
         t.file(

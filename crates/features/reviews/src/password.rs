@@ -26,21 +26,14 @@ use crate::shortpost::ShortPost;
 
 pub struct PassWord<'a> {
     parts: ReviewParts<'a>,
-    host_err: Option<&'a str>,
     git_err: Option<&'a str>,
     args: &'a Args,
 }
 
 impl<'a> PassWord<'a> {
-    pub fn of(
-        parts: ReviewParts<'a>,
-        host_err: Option<&'a str>,
-        git_err: Option<&'a str>,
-        args: &'a Args,
-    ) -> Self {
+    pub fn of(parts: ReviewParts<'a>, git_err: Option<&'a str>, args: &'a Args) -> Self {
         Self {
             parts,
-            host_err,
             git_err,
             args,
         }
@@ -49,7 +42,7 @@ impl<'a> PassWord<'a> {
     fn host(&self) -> Result<&'a dyn GitHost, Failure> {
         self.parts
             .host
-            .ok_or_else(|| refused(self.host_err.unwrap_or("GitHub is not configured")))
+            .ok_or_else(|| refused("GitHub is not configured"))
     }
 
     fn git(&self) -> Result<&'a dyn Git, Failure> {

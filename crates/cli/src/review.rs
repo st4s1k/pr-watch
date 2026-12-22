@@ -36,12 +36,6 @@ impl ReviewWords<'_> {
 
     pub fn pass(&self, ctx: &mut Ctx<'_>, said: Parsed<Pass>) -> Reply {
         let adapters = self.adapters;
-        PassWord::of(
-            self.parts(),
-            adapters.host_or().err(),
-            adapters.git_or().err(),
-            self.args,
-        )
-        .run(ctx, said)
+        PassWord::of(self.parts(), adapters.git_or().err(), self.args).run(ctx, said)
     }
 }

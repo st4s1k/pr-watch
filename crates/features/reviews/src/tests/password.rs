@@ -101,7 +101,7 @@ impl World {
             include_mine: false,
         };
         let mut ctx = Ctx::at(&mut self.conn, &self.reg, &state_dir, NOW);
-        PassWord::of(parts, None, Some("no git"), &args).run(&mut ctx, Ok(said))
+        PassWord::of(parts, Some("no git"), &args).run(&mut ctx, Ok(said))
     }
 }
 

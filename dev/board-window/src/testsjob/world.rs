@@ -21,7 +21,8 @@ use crate::control::id_of;
 use crate::control::runners::{LoopSessions, TESTS};
 use crate::loops::cmd::LoopCmd;
 use crate::loops::pass::Pass;
-use crate::reader::testsjob::newest_release;
+use crate::reader::releases::newest_release;
+use crate::reader::Kept;
 use crate::ship::cargo::Cargo;
 use crate::ship::ciworld::RealCi;
 use crate::ship::macwait::{Hold, MacWait, POLL};
@@ -253,7 +254,7 @@ impl TestsWorld for Real {
             &["fetch", "-q", "--tags", "origin"],
             self.ship.loud,
         );
-        newest_release(&self.ship.q.branch.repo)
+        newest_release(&mut Kept::default(), &self.ship.q.branch.repo)
     }
 
     fn scanned_tag(&mut self) -> String {

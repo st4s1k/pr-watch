@@ -54,7 +54,7 @@ use crate::reader::items::{self, same_title, Priority};
 use crate::reader::order::Order;
 use crate::reader::parts::{self, Parts};
 use crate::reader::queue::{known, text_in, At};
-use crate::reader::testsjob::newest_release;
+use crate::reader::releases::newest_release;
 use crate::reader::Kept;
 use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
@@ -682,7 +682,7 @@ impl Git for Real {
     }
 
     fn newest_tag(&self) -> String {
-        newest_release(&self.q.branch.repo)
+        newest_release(&mut Kept::default(), &self.q.branch.repo)
     }
 
     fn tag_out(&self, version: &str) -> bool {

@@ -414,23 +414,3 @@ pub fn live(
         None,
     ))
 }
-
-pub fn newest_release(repo: &Path) -> String {
-    let tags = super::donegit::git(
-        repo,
-        &["tag", "--merged", "origin/main", "--sort=-v:refname"],
-        "git tag",
-    )
-    .or_else(|_| {
-        super::donegit::git(
-            repo,
-            &["tag", "--merged", "HEAD", "--sort=-v:refname"],
-            "git tag",
-        )
-    })
-    .unwrap_or_default();
-    tags.lines()
-        .find(|t| super::shipping::RELEASE.is_match(t))
-        .unwrap_or("")
-        .to_string()
-}

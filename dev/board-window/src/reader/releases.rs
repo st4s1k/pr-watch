@@ -528,7 +528,7 @@ fn resolve_blockers(
     out
 }
 
-fn newest_tag(kept: &mut Kept, repo: &Path) -> String {
+pub fn newest_release(kept: &mut Kept, repo: &Path) -> String {
     let tags = kept_git(
         kept,
         repo,
@@ -601,7 +601,7 @@ fn suite_status(
 pub fn read_next(kept: &mut Kept, inputs: &NextInputs<'_>) -> NextRelease {
     let repo = inputs.tools.parent().unwrap_or(inputs.tools);
     let state = DevHome::of(inputs.tools).join("state");
-    let latest_tag = newest_tag(kept, repo);
+    let latest_tag = newest_release(kept, repo);
     let changelog = kept.read(&repo.join("CHANGELOG.md")).unwrap_or_default();
     let changes = NextRelease::unreleased_titles(&changelog);
     let kind_left = kept

@@ -12,6 +12,7 @@ pub mod usagewords;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::usage::World;
 use crate::reader::lanes::Stopped;
+use crate::reader::releases::newest_release;
 use crate::reader::runner::{Runner, State};
 use crate::reader::{Kept, Moment};
 use crate::slow::{self, Calls};
@@ -87,8 +88,8 @@ impl Progress {
         at.log = opts.log.clone().unwrap_or(at.log);
         at.gate = opts.gate.clone().unwrap_or(at.gate);
         at.tests_job = opts.tests_job.clone().unwrap_or(at.tests_job);
-        at.latest = Some(crate::reader::testsjob::newest_release(&tools.join("..")));
         let mut kept = Kept::default();
+        at.latest = Some(newest_release(&mut kept, &tools.join("..")));
         let tz = at.zoned.time_zone().clone();
         let mut board = json!({});
         at.overlay(&mut kept, &mut board);

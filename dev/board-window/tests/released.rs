@@ -878,7 +878,10 @@ fn unpushed_local_tag_does_not_bump_newest_release_newest_tag_or_read_next() {
     tag_head(&t, "v1.430.0");
 
     let repo = t.path().parent().unwrap();
-    assert_eq!(prw_dev::reader::testsjob::newest_release(repo), "v1.429.0");
+    assert_eq!(
+        releases::newest_release(&mut Kept::default(), repo),
+        "v1.429.0"
+    );
     let got = releases::read_next(
         &mut Kept::default(),
         &NextInputs {

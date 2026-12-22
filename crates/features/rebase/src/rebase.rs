@@ -12,6 +12,7 @@ use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
 use prw_push::lease::Leased;
 use prw_push::local::Local;
+use prw_store::check::LOOKS_AGAIN;
 use prw_store::keep;
 use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, usage, Failure};
@@ -27,6 +28,8 @@ use crate::rules::rebase::{EndGateOutcome, RebaseEndSnap, RebaseRule};
 use crate::start::Start;
 
 const FROM: &str = prw_push::push::REBASED_FROM;
+pub(crate) const BASE_MOVED: &str = "the base moved while the conflict was solved";
+const NO_START_HEAD: &str = "no start head was kept for this rebase, so nothing is pushed";
 
 pub enum Ran {
     Done(Answer, &'static str),
@@ -191,8 +194,7 @@ impl Rebase<'_> {
             ));
         })?;
         let Some(from) = start else {
-            let why = "no start head was kept for this rebase, so nothing is pushed; the next check rebases again";
-            return Self::parked_in(lane, key, job, "no start head", why, version);
+            return Self::parked_in(lane, key, job, "no start head", NO_START_HEAD, version);
         };
         let from_head: CommitSha = from
             .head
@@ -207,8 +209,7 @@ impl Rebase<'_> {
             rebase_open: git.rebase_open(folder).ok(),
         };
         let Some(read_at) = ReadAt::of(Some(from_head), version.unwrap_or(0), snap) else {
-            let why = "no start head was kept for this rebase, so nothing is pushed; the next check rebases again";
-            return Self::parked_in(lane, key, job, "no start head", why, version);
+            return Self::parked_in(lane, key, job, "no start head", NO_START_HEAD, version);
         };
         let (gate_decision, outcome) = RebaseRule::decide_end_gate(&read_at, key);
         match outcome {
@@ -231,9 +232,7 @@ impl Rebase<'_> {
                 return Ok(Ran::Done(answer, "already on its base"));
             }
             EndGateOutcome::BaseMoved => {
-                let why =
-                    "the base moved while the conflict was solved; the next check rebases again";
-                return Self::parked_in(lane, key, job, "base moved", why, version);
+                return Self::parked_in(lane, key, job, "base moved", BASE_MOVED, version);
             }
             EndGateOutcome::StillOpen => {
                 log::action(&format!("{key}: git could not say the rebase ended"));
@@ -356,7 +355,7 @@ impl Rebase<'_> {
         why: &str,
         version: Option<i64>,
     ) -> Result<Ran, Failure> {
-        log::action(&format!("{key}: {why}"));
+        log::action(&format!("{key}: {why}; {LOOKS_AGAIN}"));
         let (key_s, job_s) = (key.to_string(), job.to_string());
         let answer = lane.write(move |ctx| {
             if let Some(expected) = version {

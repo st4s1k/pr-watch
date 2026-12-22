@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A conflict session whose push did not go out says what really happens next
+
+- **Fixed** When a solved conflict could not be pushed, its session said that the next check rebases again, or that PR Watch asks you. With Auto-rebase off, neither was true. It now says that PR Watch looks again at its next check. Set aside on a PR whose rebase was blocked says the same.
+
 ### "Start in my session" that cannot open its terminal leaves the ticket as it was
 
 - **Fixed** When "Start in my session" cannot open your terminal, the ticket keeps its step, its plan and its PR's fix. Before, a ticket at Plan ready or Waits went back to Plan, and PR Watch planned it again with a new session. The ticket now moves to Not yours once your session is open.

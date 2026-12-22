@@ -241,8 +241,14 @@ fn a_base_that_moved_pushes_nothing() {
     world.keep_note("rebase-start", KEY, &format!("0000111 bbbb000 {UPSTREAM}"));
     let mut mocks = rebased();
     pushes_nothing(&mut mocks);
-    let ran = ended(&mut world, &mocks, "conflict");
+    let (ran, lines) = prw_core::log::captured(|| ended(&mut world, &mocks, "conflict"));
     assert!(matches!(ran, Ran::Done(_, "base moved")));
+    assert_eq!(
+        lines,
+        [format!(
+            "{KEY}: the base moved while the conflict was solved; PR Watch looks again at its next check"
+        )]
+    );
     assert_eq!(world.state(KEY), Pr::InReview);
 }
 
@@ -251,8 +257,14 @@ fn no_start_head_pushes_nothing() {
     let mut world = solving("no-start");
     let mut mocks = rebased();
     pushes_nothing(&mut mocks);
-    let ran = ended(&mut world, &mocks, "conflict");
+    let (ran, lines) = prw_core::log::captured(|| ended(&mut world, &mocks, "conflict"));
     assert!(matches!(ran, Ran::Done(_, "no start head")));
+    assert_eq!(
+        lines,
+        [format!(
+            "{KEY}: no start head was kept for this rebase, so nothing is pushed; PR Watch looks again at its next check"
+        )]
+    );
     assert_eq!(world.state(KEY), Pr::InReview);
 }
 

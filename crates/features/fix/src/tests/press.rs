@@ -6,6 +6,7 @@ use prw_pr::item::ItemEvent;
 use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_store::checkouts::{REBASE_STOPPED, UNSAVED};
 use prw_types::prkey::PrKey;
 
 use crate::settled::{Close, Outcome, Place};
@@ -151,6 +152,25 @@ fn the_throw_away_button_leaves_a_clean_checkout_at_the_head() {
         "orders #167: unsaved changes thrown away, the checkout is at the PR's head"
     );
     assert_eq!(world.sessions(), []);
+}
+
+#[test]
+fn throw_away_after_a_blocked_rebase_promises_only_a_look_at_the_next_check() {
+    let mut world = dirty("throw-rebase");
+    world.enter(Pr::YourCall, &format!("{REBASE_STOPPED}: {UNSAVED}"));
+    let mut mocks = held_checkout();
+    mocks.git.expect_set_aside().returning(|_, _| Ok(None));
+    mocks.git.expect_force_detach().returning(|_, _| Ok(()));
+    mocks.git.expect_remove_untracked().returning(|_| Ok(()));
+
+    let (done, line) = pressed_row(&mut world, &mocks, Tell::Throw);
+
+    assert!(done, "{line}");
+    assert_eq!(world.state(), Pr::BehindMain);
+    assert!(
+        line.ends_with("; back in Behind main: PR Watch looks again at its next check"),
+        "{line}"
+    );
 }
 
 #[test]

@@ -21,6 +21,7 @@ use prw_pr::request::PullRequest;
 use prw_push::checkout;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
+use prw_store::check::LOOKS_AGAIN;
 use prw_store::keep;
 
 use crate::act::Act;
@@ -475,10 +476,7 @@ impl Press {
             }
         };
         if rebase {
-            return (
-                true,
-                format!("{clean}; back in Behind main: the next check rebases it"),
-            );
+            return (true, format!("{clean}; back in Behind main: {LOOKS_AGAIN}"));
         }
         if held.is_some() {
             return (

@@ -4,7 +4,7 @@ Run `{bin} conflicts-solved $REPO $PR` once every conflicted file is solved and 
 and pushes. Its answer:
 - `pushed <sha>: your job is done`: stop.
 - the next commit conflicts in some files: solve those, stage them, then run it again.
-- not pushed, with a reason: stop. PR Watch asks your user.
+- not pushed, with a reason: stop. PR Watch looks again at its next check.
 
 ### The end: not yours to settle
 

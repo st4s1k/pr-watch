@@ -9,6 +9,8 @@ use std::any::Any;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
+pub const LOOKS_AGAIN: &str = "PR Watch looks again at its next check";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
     Read,

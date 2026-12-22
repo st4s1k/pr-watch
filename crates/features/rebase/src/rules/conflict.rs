@@ -1,12 +1,13 @@
 use prw_core::session::Kind;
 use prw_pr::engine::CONFLICT_UNMERGED;
 use prw_pr::readat::ReadAt;
+use prw_store::check::LOOKS_AGAIN;
 use prw_store::decision::{Change, Decision};
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use serde_json::json;
 
-use crate::rebase::{Ran, Rebase};
+use crate::rebase::{Ran, Rebase, BASE_MOVED};
 use crate::rules::rebase::START_KEPT;
 
 pub struct ConflictRule;
@@ -50,20 +51,18 @@ impl ConflictRule {
     }
 
     pub fn solved_message(ran: &Ran, head: &str) -> String {
-        let short = Rebase::short(head);
-        match ran {
-            Ran::Done(_, "solved") => format!("pushed {short}: your job is done\n"),
-            Ran::Done(_, "base moved") => {
-                "not pushed: the base moved while the conflict was solved; the next check rebases again\n".into()
+        let why = match ran {
+            Ran::Done(_, "solved") => {
+                return format!("pushed {}: your job is done\n", Rebase::short(head))
             }
+            Ran::Waits(why) | Ran::Skipped(why) => return format!("not pushed: {why}\n"),
+            Ran::Done(_, "base moved") => BASE_MOVED,
             Ran::Done(_, "no start head") => {
-                "not pushed: this rebase began before PR Watch kept its start head; the next check rebases again\n".into()
+                "this rebase began before PR Watch kept its start head"
             }
-            Ran::Waits(why) | Ran::Skipped(why) => format!("not pushed: {why}\n"),
-            Ran::Done(..) => {
-                "not pushed: someone pushed to the branch meanwhile, PR Watch asks your user\n".into()
-            }
-        }
+            Ran::Done(..) => "someone pushed to the branch meanwhile",
+        };
+        format!("not pushed: {why}; {LOOKS_AGAIN}\n")
     }
 
     pub fn decide_call(key: &str) -> Decision<()> {

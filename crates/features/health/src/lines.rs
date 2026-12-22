@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use prw_core::cli::loginends::LoginEnds;
 use prw_core::cli::providers::Providers;
 use prw_core::config::Settings;
+use prw_store::check::LOOKS_AGAIN;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
@@ -10,7 +11,6 @@ use crate::github::Remote;
 use crate::local::Local;
 use crate::problem::Problem;
 
-const NO_ANSWER_FIX: &str = "PR Watch looks again at its next check. Check again looks now.";
 const NOT_REACHED_FIX: &str = "Check your network or VPN, then press Check again.";
 
 pub struct Line {
@@ -99,7 +99,7 @@ impl Line {
                 let login = net.login_for(cli);
                 if let Some(miss) = &login.no_answer {
                     line.warning = Some(miss.words_with_why());
-                    line.fix = NO_ANSWER_FIX.into();
+                    line.fix = format!("{LOOKS_AGAIN}. Check again looks now.");
                 }
                 if let Some(words) = login.end().and_then(|end| LoginEnds::words(end, now)) {
                     line.warning = Some(words);

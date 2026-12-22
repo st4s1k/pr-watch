@@ -63,11 +63,22 @@ fn solved_messages_and_make_way_rules() {
         "123456789"
     )
     .starts_with("pushed 1234567: your job is done"));
-    assert!(ConflictRule::solved_message(
-        &Ran::Done(Answer::new("orders#12", "base moved"), "base moved"),
-        "123456789"
-    )
-    .contains("base moved"));
+    for (said, reason) in [
+        ("base moved", "the base moved while the conflict was solved"),
+        (
+            "no start head",
+            "this rebase began before PR Watch kept its start head",
+        ),
+        ("pushed meanwhile", "someone pushed to the branch meanwhile"),
+    ] {
+        assert_eq!(
+            ConflictRule::solved_message(
+                &Ran::Done(Answer::new("orders#12", said), said),
+                "123456789"
+            ),
+            format!("not pushed: {reason}; PR Watch looks again at its next check\n")
+        );
+    }
     assert!(
         ConflictRule::solved_message(&Ran::Skipped("late".into()), "123456789")
             .contains("not pushed: late")

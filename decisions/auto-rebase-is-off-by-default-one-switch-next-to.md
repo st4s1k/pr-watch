@@ -22,3 +22,5 @@ nothing is pushed and the job ends as a lost lease: "the base moved while the co
 rebases again". A job kept without a start head pushes nothing. Why: the maintainer's session reported that PR Watch
 overwrote its two fresh pushes on a stack of three PRs. The conflict session ended after the check had refreshed the
 picture, so the lease matched the new head and the old rebase went over it.
+Then (2026-12-22, dev chat pick): the words are "the base moved while the conflict was solved; PR Watch looks again at
+its next check". Why: with the switch off no check rebases a PR that is only behind.

@@ -1,4 +1,10 @@
-use super::*;
+use prw_dev::cmds::devsetup::agent::{EnsureSpec, LaunchAgent, DEV_APP_EXE, LABEL};
+use prw_dev::reader::procs::Proc;
+use std::fs;
+
+fn plist(label: &str, tools: &str, path: &str) -> String {
+    LaunchAgent::plist_for(label, tools, path, false)
+}
 
 #[test]
 fn the_plist_is_plistlibs_text() {
@@ -8,10 +14,7 @@ fn the_plist_is_plistlibs_text() {
 <plist version=\"1.0\">\n<dict>\n\t<key>EnvironmentVariables</key>\n\t<dict>\n\t\t<key>PATH</key>\n\t\t<string>/a&amp;b:/c&lt;d&gt;:/bin</string>\n\t\t<key>PRW_DEV_TOOLS</key>\n\t\t<string>/t/dev</string>\n\t</dict>\n\
 \t<key>KeepAlive</key>\n\t<dict>\n\t\t<key>SuccessfulExit</key>\n\t\t<false/>\n\t</dict>\n\t<key>Label</key>\n\t<string>local.x</string>\n\t<key>ProgramArguments</key>\n\t<array>\n\t\t<string>/t/dev/board-window/target/release/prw-dev</string>\n\t\t<string>tray</string>\n\t</array>\n\
 \t<key>RunAtLoad</key>\n\t<true/>\n\t<key>StandardErrorPath</key>\n\t<string>/t/dev/state/boot.log</string>\n\t<key>StandardOutPath</key>\n\t<string>/t/dev/state/boot.log</string>\n</dict>\n</plist>\n";
-    assert_eq!(
-        LaunchAgent::plist("local.x", "/t/dev", "/a&b:/c<d>:/bin"),
-        want
-    );
+    assert_eq!(plist("local.x", "/t/dev", "/a&b:/c<d>:/bin"), want);
 }
 
 #[test]
@@ -34,7 +37,7 @@ fn a_named_home_reaches_the_tray_at_login() {
     std::fs::create_dir_all(tools.join("board-window")).unwrap();
     std::fs::write(tools.join("board-window/Cargo.toml"), "").unwrap();
     std::env::set_var("PR_WATCH_DEV_HOME", "/h/home");
-    let text = LaunchAgent::plist("local.x", &tools.to_string_lossy(), "/bin");
+    let text = plist("local.x", &tools.to_string_lossy(), "/bin");
     std::env::remove_var("PR_WATCH_DEV_HOME");
     std::fs::remove_dir_all(&root).unwrap();
     assert!(
@@ -52,7 +55,7 @@ fn a_named_home_with_no_state_keeps_the_env_path_not_dev() {
     std::fs::write(tools.join("board-window/Cargo.toml"), "").unwrap();
     std::fs::create_dir_all(tools.join("state")).unwrap();
     std::env::set_var("PR_WATCH_DEV_HOME", "/h/home");
-    let text = LaunchAgent::plist("local.x", &tools.to_string_lossy(), "/bin");
+    let text = plist("local.x", &tools.to_string_lossy(), "/bin");
     std::env::remove_var("PR_WATCH_DEV_HOME");
     std::fs::remove_dir_all(&root).unwrap();
     assert!(

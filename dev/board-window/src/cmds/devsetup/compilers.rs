@@ -109,7 +109,3 @@ impl CompilerLimit {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/compilers.rs"]
-mod tests;

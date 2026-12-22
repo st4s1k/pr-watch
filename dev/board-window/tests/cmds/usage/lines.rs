@@ -1,4 +1,4 @@
-use super::*;
+use prw_dev::cmds::usage::lines::Line;
 
 #[test]
 fn the_weeks_line_reaches_100_at_the_reset() {

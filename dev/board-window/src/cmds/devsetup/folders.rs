@@ -5,7 +5,7 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub(super) const FOLDERS: [&str; 14] = [
+pub const FOLDERS: [&str; 14] = [
     "dev",
     "bugs",
     "testfix",
@@ -185,7 +185,7 @@ impl Folders {
         }
     }
 
-    pub(crate) fn user_rules_at(tools: &Path, home: &Path, queue: &Path) -> Vec<String> {
+    pub fn user_rules_at(tools: &Path, home: &Path, queue: &Path) -> Vec<String> {
         let mut lines = Vec::new();
         let claude = home.join(".claude");
         let rules_target = queue.join("user-rules");
@@ -312,7 +312,3 @@ impl Folders {
         out
     }
 }
-
-#[cfg(test)]
-#[path = "tests/folders.rs"]
-mod tests;

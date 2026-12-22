@@ -1,3 +1,6 @@
+mod devsetup;
+mod usage;
+
 use prw_dev::cmds;
 use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::session::masters::Masters;

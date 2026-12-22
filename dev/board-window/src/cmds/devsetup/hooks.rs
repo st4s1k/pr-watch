@@ -327,7 +327,3 @@ impl SessionHooks {
         );
     }
 }
-
-#[cfg(test)]
-#[path = "tests/hooks.rs"]
-mod tests;

@@ -1,4 +1,4 @@
-use super::*;
+use prw_dev::cmds::usage::falls::{Fall, Falls, Span};
 
 #[test]
 fn two_falls_cut_the_week_in_three_and_add_up() {

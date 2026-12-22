@@ -85,7 +85,3 @@ impl Extra {
         Some((line, cap))
     }
 }
-
-#[cfg(test)]
-#[path = "tests/extra.rs"]
-mod tests;

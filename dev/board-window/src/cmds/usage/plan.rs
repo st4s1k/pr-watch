@@ -49,7 +49,7 @@ impl Login {
         Login::word(&Login::oauth(&Login::raw().ok()??)?["claudeAiOauth"])
     }
 
-    fn word(oauth: &Value) -> Option<String> {
+    pub fn word(oauth: &Value) -> Option<String> {
         let kind = oauth["subscriptionType"]
             .as_str()
             .filter(|kind| !kind.is_empty())?;
@@ -86,7 +86,3 @@ impl Login {
         Ok(answer.json()?)
     }
 }
-
-#[cfg(test)]
-#[path = "tests/plan.rs"]
-mod tests;

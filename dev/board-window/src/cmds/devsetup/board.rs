@@ -51,7 +51,7 @@ impl BoardTools {
         }
     }
 
-    fn link_agents(s: &Setup) {
+    pub fn link_agents(s: &Setup) {
         let Ok(found) = fs::read_dir(s.t.join("agents")) else {
             return;
         };
@@ -277,7 +277,3 @@ impl BoardTools {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/board.rs"]
-mod tests;

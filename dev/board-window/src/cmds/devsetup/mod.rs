@@ -1,13 +1,13 @@
-pub(crate) mod agent;
+pub mod agent;
 pub mod board;
-pub(crate) mod builds;
+pub mod builds;
 pub mod compilers;
 pub mod exclude;
-mod folders;
+pub mod folders;
 pub mod hooks;
-mod machine;
+pub mod machine;
 mod macos;
-mod ticketboard;
+pub mod ticketboard;
 
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::put_unique;
@@ -77,7 +77,7 @@ pub struct Setup {
     pub repo: PathBuf,
     pub work: PathBuf,
     pub ran_before: bool,
-    missing: Vec<String>,
+    pub missing: Vec<String>,
 }
 
 impl Setup {

@@ -1,4 +1,4 @@
-use super::*;
+use prw_dev::cmds::usage::figures::Figures;
 
 #[test]
 fn the_week_reset_drops_its_day_number_whatever_it_is() {

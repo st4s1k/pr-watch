@@ -188,7 +188,3 @@ impl Reserve {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/workday.rs"]
-mod tests;

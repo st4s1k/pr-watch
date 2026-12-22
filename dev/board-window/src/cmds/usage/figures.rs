@@ -60,7 +60,7 @@ impl Figures {
         format!("{x:.0}").parse().unwrap_or(x)
     }
 
-    fn shown(kind: &str) -> String {
+    pub fn shown(kind: &str) -> String {
         let mut chars = kind.chars();
         chars
             .next()
@@ -210,7 +210,3 @@ impl Figures {
         s
     }
 }
-
-#[cfg(test)]
-#[path = "tests/figures.rs"]
-mod tests;

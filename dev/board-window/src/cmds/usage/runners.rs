@@ -25,8 +25,8 @@ fn is_pr_watch(folder: &str) -> bool {
 }
 
 pub struct Runners {
-    root: String,
-    ids: HashSet<String>,
+    pub root: String,
+    pub ids: HashSet<String>,
 }
 
 impl Runners {
@@ -70,14 +70,14 @@ impl Runners {
             .collect()
     }
 
-    pub(super) fn has(&self, path: &str) -> bool {
+    pub fn has(&self, path: &str) -> bool {
         self.parts_of(path)
             .iter()
             .skip(1)
             .any(|p| self.ids.contains(p.strip_suffix(".jsonl").unwrap_or(p)))
     }
 
-    pub(super) fn split<'a>(&self, rows: &'a [Row]) -> (Vec<&'a Row>, Vec<&'a Row>) {
+    pub fn split<'a>(&self, rows: &'a [Row]) -> (Vec<&'a Row>, Vec<&'a Row>) {
         let mine = rows.iter().filter(|r| self.has(&r.path)).collect();
         let theirs = rows
             .iter()
@@ -86,7 +86,3 @@ impl Runners {
         (mine, theirs)
     }
 }
-
-#[cfg(test)]
-#[path = "tests/runners.rs"]
-mod tests;

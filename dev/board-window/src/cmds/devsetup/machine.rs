@@ -14,7 +14,7 @@ use std::process::Command;
 pub const NEXTEST: &str = "0.9.150";
 const SWEEP: &str = "0.8.0";
 const MACHETE: &str = "0.10.1";
-pub(super) const SONAR_RUN: &str =
+pub const SONAR_RUN: &str =
     "docker run -d --name sonarqube -p 127.0.0.1:9000:9000 sonarqube:community";
 
 pub struct Machine;
@@ -137,7 +137,7 @@ impl Machine {
         }
     }
 
-    pub(super) fn check_sonar_port(s: &mut Setup, docker: &std::path::Path) {
+    pub fn check_sonar_port(s: &mut Setup, docker: &std::path::Path) {
         let Some(ports) = Setup::output(Command::new(docker).args(["port", "sonarqube", "9000"]))
         else {
             return;
@@ -238,7 +238,3 @@ impl Machine {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/machine.rs"]
-mod tests;

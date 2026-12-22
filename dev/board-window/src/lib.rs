@@ -16,7 +16,7 @@ pub mod cells;
 pub mod chart;
 pub mod chatprovider;
 pub mod checklog;
-mod clock;
+pub mod clock;
 pub mod cmds;
 pub mod confirm;
 pub mod control;

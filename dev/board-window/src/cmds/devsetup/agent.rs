@@ -7,8 +7,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const LABEL: &str = "local.pr-watch-runner";
-const DEV_APP_EXE: &str = "/Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev)";
+pub const LABEL: &str = "local.pr-watch-runner";
+pub const DEV_APP_EXE: &str = "/Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev)";
 
 pub struct EnsureSpec<'a> {
     pub file: &'a Path,
@@ -32,11 +32,6 @@ impl LaunchAgent {
         text.replace('&', "&amp;")
             .replace('<', "&lt;")
             .replace('>', "&gt;")
-    }
-
-    #[cfg(test)]
-    pub fn plist(label: &str, tools: &str, path: &str) -> String {
-        Self::plist_for(label, tools, path, false)
     }
 
     pub fn plist_for(label: &str, tools: &str, path: &str, dev_app_installed: bool) -> String {
@@ -245,7 +240,3 @@ impl LaunchAgent {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/agent.rs"]
-mod tests;

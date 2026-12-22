@@ -1,4 +1,6 @@
-use super::*;
+use prw_dev::cmds::devsetup::board::BoardTools;
+use prw_dev::cmds::devsetup::Setup;
+use std::fs;
 
 fn clone_with_agents(tag: &str, names: &[&str]) -> Setup {
     let repo = std::env::temp_dir().join(format!("prw-agent-links-{tag}-{}", std::process::id()));

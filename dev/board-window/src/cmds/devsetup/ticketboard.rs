@@ -15,7 +15,7 @@ impl TicketBoard {
         Self::ensure_at(s, &Setup::home());
     }
 
-    fn ensure_at(s: &mut Setup, home: &Path) {
+    pub fn ensure_at(s: &mut Setup, home: &Path) {
         let plugin = s.repo.join("dev/ticketboard");
         println!("The ticket board, in {}", plugin.display());
         let folder = plugin.to_string_lossy().into_owned();
@@ -136,7 +136,3 @@ impl TicketBoard {
         );
     }
 }
-
-#[cfg(test)]
-#[path = "tests/ticketboard.rs"]
-mod tests;

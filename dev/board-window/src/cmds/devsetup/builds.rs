@@ -468,7 +468,3 @@ impl BuildsWorld for RealBuilds<'_> {
         CompilerLimit::present(&self.tools)
     }
 }
-
-#[cfg(test)]
-#[path = "tests/builds.rs"]
-mod tests;

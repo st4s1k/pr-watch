@@ -24,7 +24,7 @@ pub struct Span {
 const SAME: i64 = 5 * MINUTE;
 
 impl Falls {
-    fn fell(was: f64, week: f64) -> bool {
+    pub fn fell(was: f64, week: f64) -> bool {
         week < was - 1.0
     }
 
@@ -141,7 +141,3 @@ impl Falls {
         Falls::read(w, week_reset).spans(used, week_reset - WEEK, now)
     }
 }
-
-#[cfg(test)]
-#[path = "tests/falls.rs"]
-mod tests;

@@ -1,4 +1,6 @@
-use super::*;
+use prw_dev::cmds::devsetup::machine::{Machine, SONAR_RUN};
+use prw_dev::cmds::devsetup::Setup;
+use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 

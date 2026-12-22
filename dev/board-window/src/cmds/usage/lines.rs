@@ -81,7 +81,3 @@ impl Track {
         Some(lo + Track::ms_of(high))
     }
 }
-
-#[cfg(test)]
-#[path = "tests/lines.rs"]
-mod tests;

@@ -12,6 +12,20 @@ fn local_minutes_follow_the_zone() {
 }
 
 #[test]
+fn the_seconds_spent_are_rounded_and_a_pinned_clock_spends_none() {
+    let began = |ago| {
+        Instant::now()
+            .checked_sub(Duration::from_millis(ago))
+            .unwrap()
+    };
+    assert_eq!(seconds_since(began(1100)), 1);
+    assert_eq!(seconds_since(began(1600)), 2);
+    std::env::set_var("PRW_NOW", "2026-11-13T12:29:00Z");
+    assert_eq!(seconds_since(began(1600)), 0);
+    std::env::remove_var("PRW_NOW");
+}
+
+#[test]
 fn stamps_and_days_round_trip() {
     let secs = parse("2028-02-29T23:59:58Z").unwrap();
     assert_eq!(stamp(secs), "2028-02-29T23:59:58Z");

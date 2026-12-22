@@ -384,9 +384,7 @@ impl Ctx<'_> {
     }
 
     pub fn catch_up_from(&mut self, now: i64, began: std::time::Instant) {
-        let spent =
-            std::time::Duration::from_secs_f64(clock::elapsed(began).max(0.0) + 0.5).as_secs();
-        self.now = self.now.max(now + i64::try_from(spent).unwrap_or(0));
+        self.now = self.now.max(now + clock::seconds_since(began));
     }
 
     pub fn table(&self) -> Result<&TableDef, Failure> {

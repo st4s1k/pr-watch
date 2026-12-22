@@ -27,14 +27,17 @@ pub fn now() -> i64 {
     if let Some(at) = FIXED.get() {
         return at;
     }
+    pinned().unwrap_or_else(|| {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0))
+    })
+}
+
+fn pinned() -> Option<i64> {
     std::env::var("PRW_NOW")
         .ok()
         .and_then(|fixed| parse(&fixed))
-        .unwrap_or_else(|| {
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0))
-        })
 }
 
 #[cfg(any(test, feature = "mocks"))]
@@ -94,6 +97,14 @@ pub fn begin() -> Instant {
 
 pub fn elapsed(since: Instant) -> f64 {
     since.elapsed().as_secs_f64() * scale()
+}
+
+pub fn seconds_since(began: Instant) -> i64 {
+    if pinned().is_some() {
+        return 0;
+    }
+    let spent = Duration::from_secs_f64(elapsed(began).max(0.0) + 0.5);
+    i64::try_from(spent.as_secs()).unwrap_or(0)
 }
 
 fn scale() -> f64 {

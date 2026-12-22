@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A repo with a short name of its own no longer lends its settings to another repo
+
+- **Fixed** Say you gave acme/orders the short name "api" and also watch corp/orders. PR Watch no longer uses the settings of acme/orders for corp/orders: **Auto review** off, **Not reviewed**, the reviewer group and the environments.
+
 ### One AI provider rule that Settings cannot read no longer hides the others
 
 - **Fixed** Settings › AI provider shows every rule it can read and says how many it could not read and does not use. Before, one bad rule in `config.json` made it say "No rules", and the next **+ Add rule** wrote over the good ones.

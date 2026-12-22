@@ -90,13 +90,7 @@ fn a_repos_environments_come_in_order_and_one_with_a_problem_is_left_out() {
         {"repo": "acme/shop", "environments": [good("dev"), {"name": "bad", "repo": "acme/deploys", "file": "x", "pattern": "no capture"}, good("stage")]},
         {"repo": "acme/other"},
     ]}));
-    let names = |repo: &str| -> Vec<String> {
-        settings
-            .environments(&repo.parse().unwrap())
-            .into_iter()
-            .map(|one| one.name)
-            .collect()
-    };
+    let names = |repo: &str| environment_names(&settings, &repo.parse().unwrap());
     assert_eq!(names("shop"), ["dev", "stage"]);
     assert_eq!(names("other"), Vec::<String>::new());
 }
@@ -172,6 +166,91 @@ fn a_repo_looked_up_by_name_is_the_first_one_the_list_has_under_it() {
             "{name}"
         );
     }
+}
+
+fn filled(mut entry: serde_json::Value) -> serde_json::Value {
+    entry["auto_review"] = json!(false);
+    entry["review_level"] = json!("none");
+    entry["reviewer_group"] = json!("payments");
+    entry["environments"] = json!([
+        {"name": "dev", "repo": "acme/deploys", "file": "dev.yaml", "pattern": "tag: (\\S+)"},
+    ]);
+    entry["auto_rebase"] = json!({"check": "make check"});
+    entry
+}
+
+fn with_repos(repos: &serde_json::Value) -> Settings {
+    Settings::from(json!({"groups": {"payments": ["ann", "bob"]}, "repos": repos}))
+}
+
+fn acme_named_api_beside_corp() -> Settings {
+    with_repos(&json!([
+        filled(json!({"repo": "acme/orders", "name": "api"})),
+        {"repo": "corp/orders"},
+    ]))
+}
+
+fn environment_names(settings: &Settings, repo: &RepoName) -> Vec<String> {
+    let environments = settings.environments(repo);
+    environments.into_iter().map(|one| one.name).collect()
+}
+
+fn assert_has_the_filled_values(settings: &Settings, name: &str) {
+    let name: RepoName = name.parse().unwrap();
+    assert!(!settings.repo_auto_review(&name));
+    assert!(settings.repo_review_none(&name));
+    assert!(!settings.repo_review_on(&name));
+    let logins = vec!["ann".to_string(), "bob".to_string()];
+    let group = Some(("payments".to_string(), logins));
+    assert_eq!(settings.reviewer_group(&name), group);
+    assert_eq!(environment_names(settings, &name), ["dev"]);
+    assert_eq!(settings.rebase_check(&name), "make check");
+}
+
+#[test]
+fn a_repo_with_a_name_of_its_own_keeps_its_auto_review_from_a_repo_whose_real_name_is_the_same() {
+    let settings = acme_named_api_beside_corp();
+    assert!(settings.repo_auto_review(&"orders".parse().unwrap()));
+}
+
+#[test]
+fn a_repo_with_a_name_of_its_own_keeps_not_reviewed_from_a_repo_whose_real_name_is_the_same() {
+    let settings = acme_named_api_beside_corp();
+    let orders: RepoName = "orders".parse().unwrap();
+    assert!(!settings.repo_review_none(&orders));
+    assert!(settings.repo_review_on(&orders));
+}
+
+#[test]
+fn a_repo_with_a_name_of_its_own_keeps_its_reviewers_from_a_repo_whose_real_name_is_the_same() {
+    let settings = acme_named_api_beside_corp();
+    let orders: RepoName = "orders".parse().unwrap();
+    assert_eq!(settings.reviewer_group(&orders), None);
+    assert!(!settings.own_reviewer_group(&orders));
+}
+
+#[test]
+fn a_repo_with_a_name_of_its_own_keeps_its_environments_from_a_repo_whose_real_name_is_the_same() {
+    let settings = acme_named_api_beside_corp();
+    let environments = environment_names(&settings, &"orders".parse().unwrap());
+    assert_eq!(environments, Vec::<String>::new());
+}
+
+#[test]
+fn a_repo_with_a_name_of_its_own_keeps_its_rebase_check_from_a_repo_whose_real_name_is_the_same() {
+    let settings = acme_named_api_beside_corp();
+    assert_eq!(settings.rebase_check(&"orders".parse().unwrap()), "");
+}
+
+#[test]
+fn a_repo_with_a_name_of_its_own_has_its_settings_under_that_name() {
+    assert_has_the_filled_values(&acme_named_api_beside_corp(), "api");
+}
+
+#[test]
+fn a_repo_with_no_name_of_its_own_has_its_settings_under_its_real_name() {
+    let settings = with_repos(&json!([filled(json!({"repo": "acme/orders"}))]));
+    assert_has_the_filled_values(&settings, "orders");
 }
 
 #[test]

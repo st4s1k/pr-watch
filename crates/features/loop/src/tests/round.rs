@@ -312,63 +312,6 @@ fn offline_check_triggers_rate_limit_probe_and_pauses() {
 }
 
 #[test]
-fn offline_err_closes_steps_and_pauses() {
-    use prw_core::githost::MockGitHost;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    struct OfflineErr(AtomicUsize);
-
-    impl Check for OfflineErr {
-        fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
-            Err(refused("dial tcp: no such host").as_network())
-        }
-
-        fn offline(&self) {
-            self.0.fetch_add(1, Ordering::SeqCst);
-        }
-    }
-
-    let dir = fresh_dir("prw-round-offline-err");
-    std::fs::write(
-        dir.join("config.json"),
-        r#"{"github_host": "github.com", "repos": [{"repo": "acme/orders"}]}"#,
-    )
-    .unwrap();
-    let state_dir = StateDir::new(&dir);
-    let checker = OfflineErr(AtomicUsize::new(0));
-    let mut account = MockGitHost::new();
-    account
-        .expect_unreachable()
-        .times(1)
-        .returning(|host| host == "github.com");
-
-    let outcome = Outcome::run(
-        &state_dir,
-        &checker,
-        &FixedClock(1_800_000_000),
-        &untold(),
-        &Probes {
-            account: Some(&account),
-            probe_github: false,
-            logins: &quiet(),
-        },
-        &Gauge::own(),
-    );
-    assert_eq!(outcome.paused, Some(Place::GitHub));
-    assert!(!outcome.ok);
-    assert_eq!(checker.0.load(Ordering::SeqCst), 1);
-    let shown = Steps::new(&state_dir).shown();
-    assert!(shown["endedAt"].is_string());
-    let steps = shown["steps"].as_array().unwrap();
-    assert!(!steps.iter().any(|one| one["state"] == "running"));
-    assert!(!steps.iter().any(|one| one["state"] == "failed"));
-    assert!(steps
-        .iter()
-        .any(|one| one["state"] == "skipped" && one["summary"] == Place::GitHub.text()));
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
 fn lost_answer_triggers_rate_limit_probe_and_pauses() {
     use prw_core::githost::MockGitHost;
     use prw_pr::check::{JiraStep, RepoRead};

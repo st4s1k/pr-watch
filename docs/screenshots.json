@@ -64,6 +64,11 @@
     "scene": "app",
     "sha256": "e3c5647ac85fa158d57bf2be0debe9a92ea6c87c6d683681d2b4ebec9bac662a"
   },
+  "docs/development/architecture.png": {
+    "version": "v1.457.0",
+    "scene": "hand",
+    "sha256": "9f39235c7451efc4bdac69be2cd4bea08eb148aca1b5bad8bebe57df18068ba1"
+  },
   "docs/development/devboard.png": {
     "version": "v1.457.0",
     "scene": "dev",

@@ -268,7 +268,6 @@ fn report_of(prs: Vec<(Answer, String)>) -> Report {
 #[tokio::test]
 async fn watcher_reads_account_fresh_on_each_check() {
     use prw_core::githost::MockGitHost;
-    use prw_types::failure::refused;
 
     struct OfflineCheck {
         checks: AtomicU64,
@@ -279,11 +278,11 @@ async fn watcher_reads_account_fresh_on_each_check() {
     impl Check for OfflineCheck {
         fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
             self.checks.fetch_add(1, Ordering::SeqCst);
+            let mut report = report_of(Vec::new());
             if self.offline.load(Ordering::SeqCst) {
-                Err(refused("dial tcp: no such host").as_network())
-            } else {
-                Ok(report_of(Vec::new()))
+                report.gone_servers = vec!["github.com".into()];
             }
+            Ok(report)
         }
 
         fn offline(&self) {

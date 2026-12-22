@@ -14,7 +14,6 @@ use crate::ticketkey::BadTicketKey;
 pub struct Failure {
     pub code: u8,
     pub line: String,
-    pub network: bool,
     pub store: bool,
 }
 
@@ -30,7 +29,6 @@ pub fn refused(line: impl std::fmt::Display) -> Failure {
     Failure {
         code: 1,
         line: line.to_string(),
-        network: false,
         store: false,
     }
 }
@@ -39,7 +37,6 @@ pub fn usage(line: impl std::fmt::Display) -> Failure {
     Failure {
         code: 2,
         line: line.to_string(),
-        network: false,
         store: false,
     }
 }
@@ -50,7 +47,6 @@ pub fn stale(line: impl std::fmt::Display) -> Failure {
     Failure {
         code: STALE,
         line: line.to_string(),
-        network: false,
         store: false,
     }
 }
@@ -58,12 +54,6 @@ pub fn stale(line: impl std::fmt::Display) -> Failure {
 impl Failure {
     pub fn is_stale(&self) -> bool {
         self.code == STALE
-    }
-
-    #[must_use]
-    pub fn as_network(mut self) -> Failure {
-        self.network = true;
-        self
     }
 
     #[must_use]

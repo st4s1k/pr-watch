@@ -50,7 +50,7 @@ impl Source {
     }
 }
 
-const ROWS: [Row; 44] = [
+const ROWS: [Row; 45] = [
     Row {
         path: "docs/configuration/advanced/settings-advanced.png",
         source: Source::Scene(|t| settings_at(t, Section::General)),
@@ -102,6 +102,10 @@ const ROWS: [Row; 44] = [
     Row {
         path: "docs/configuration/usage/settings-usage.png",
         source: Source::Scene(usage),
+    },
+    Row {
+        path: "docs/development/architecture.png",
+        source: Source::Hand,
     },
     Row {
         path: "docs/development/devboard.png",
@@ -697,7 +701,10 @@ fn every_docs_picture_has_a_row() {
 
 #[test]
 fn every_row_has_a_scene() {
-    let drawn_by_hand = ["docs/how-it-works/ticket-states/states.svg"];
+    let drawn_by_hand = [
+        "docs/development/architecture.png",
+        "docs/how-it-works/ticket-states/states.svg",
+    ];
     let without: Vec<&str> = ROWS
         .iter()
         .filter(|row| matches!(row.source, Source::Hand))

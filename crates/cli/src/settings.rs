@@ -38,7 +38,6 @@ impl SharedSettings<'_> {
             .map_err(|(code, line)| Failure {
                 code,
                 line,
-                network: false,
                 store: false,
             })
     }

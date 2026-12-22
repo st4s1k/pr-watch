@@ -174,11 +174,6 @@ impl Outcome {
                 steps.failed(&failure.line, clock.now());
                 Self::failed(failure.line)
             }
-            Err(failure) if failure.network && Place::github_gone(state_dir, probes.account) => {
-                steps.paused(&Place::GitHub.text(), clock.now());
-                checker.offline();
-                Self::paused(Place::GitHub)
-            }
             Err(failure) => {
                 log::action(&format!("check: failed: {}", failure.line));
                 Self::reported(state_dir, None, &failure.line);

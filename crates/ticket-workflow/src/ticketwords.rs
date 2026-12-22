@@ -108,7 +108,6 @@ impl TicketWords<'_> {
             Err(Failure {
                 code: 3,
                 line,
-                network: false,
                 store: false,
             })
         })
@@ -224,7 +223,6 @@ impl TicketWords<'_> {
             return Err(Failure {
                 code: 3,
                 line,
-                network: false,
                 store: false,
             });
         }
@@ -345,7 +343,6 @@ impl TicketWords<'_> {
             .ok_or_else(|| Failure {
                 code: 3,
                 line: Ticket::chat_only(word, key),
-                network: false,
                 store: false,
             })
     }

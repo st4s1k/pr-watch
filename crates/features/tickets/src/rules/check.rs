@@ -2,24 +2,27 @@ use std::sync::Arc;
 
 use prw_core::jira::Fail;
 use prw_pr::check::JiraStep;
+use prw_types::clock;
 use serde_json::Value;
 
 use crate::decision::Action;
+use crate::read::Read;
 
 pub const SOURCE: &str = "tickets";
 
 pub struct FailedRead<'a> {
     pub kept: &'a Value,
     pub fail: &'a Fail,
-    pub stamp: &'a str,
+    pub now: i64,
     pub seconds: f64,
 }
 
 impl FailedRead<'_> {
     pub fn updated_kept(&self) -> Value {
         let mut data = self.kept.clone();
-        data["failedAt"] = Value::String(self.stamp.to_string());
+        data["failedAt"] = Value::String(clock::stamp(self.now));
         data["refused"] = Value::Bool(matches!(self.fail, Fail::Refused(_)));
+        Read::mark_empty_row(&mut data, self.fail, self.now);
         data
     }
 

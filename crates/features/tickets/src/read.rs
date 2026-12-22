@@ -244,9 +244,49 @@ impl<'a> KeptDescriptions<'a> {
     }
 }
 
+const EMPTY_ANSWER: &str = "Jira answered with no tickets, after a read of ";
+const EMPTY_ANSWERS_TO_BELIEVE: u64 = 3;
+const EMPTY_SECONDS_TO_BELIEVE: i64 = 15 * 60;
+const EMPTY_READS: &str = "emptyReads";
+const EMPTY_SINCE: &str = "emptySince";
+
 pub struct Read;
 
 impl Read {
+    fn empty_answer(had: usize) -> Fail {
+        Fail::Failed {
+            status: None,
+            line: format!("{EMPTY_ANSWER}{had}"),
+        }
+    }
+
+    fn is_empty_answer(fail: &Fail) -> bool {
+        matches!(fail, Fail::Failed { status: None, line } if line.starts_with(EMPTY_ANSWER))
+    }
+
+    fn empty_row(kept: &Value, now: i64) -> (u64, i64) {
+        match (kept[EMPTY_READS].as_u64(), kept[EMPTY_SINCE].as_i64()) {
+            (Some(count), Some(since)) if since <= now => (count, since),
+            _ => (0, now),
+        }
+    }
+
+    fn believes_empty(kept: &Value, now: i64) -> bool {
+        let (count, since) = Self::empty_row(kept, now);
+        count + 1 >= EMPTY_ANSWERS_TO_BELIEVE && now - since >= EMPTY_SECONDS_TO_BELIEVE
+    }
+
+    pub(crate) fn mark_empty_row(kept: &mut Value, fail: &Fail, now: i64) {
+        if Self::is_empty_answer(fail) {
+            let (count, since) = Self::empty_row(kept, now);
+            kept[EMPTY_READS] = json!(count + 1);
+            kept[EMPTY_SINCE] = json!(since);
+        } else if let Some(fields) = kept.as_object_mut() {
+            fields.remove(EMPTY_READS);
+            fields.remove(EMPTY_SINCE);
+        }
+    }
+
     pub fn fetch(
         board: &dyn TicketBoard,
         kept: Arc<Value>,
@@ -267,10 +307,12 @@ impl Read {
         let other_site = kept["site"].as_str().is_some_and(|one| one != site);
         let kept = if other_site { Self::empty() } else { kept };
         let mut kept_slot = Arc::try_unwrap(kept);
-        let had = match &kept_slot {
-            Ok(one) => one["rows"].as_array().map_or(0, Vec::len),
-            Err(shared) => shared["rows"].as_array().map_or(0, Vec::len),
+        let before: &Value = match &kept_slot {
+            Ok(one) => one,
+            Err(shared) => shared,
         };
+        let had = before["rows"].as_array().map_or(0, Vec::len);
+        let believed = Self::believes_empty(before, now);
         let me = match me {
             Some(cached) => cached.get(board)?,
             None => board.me()?,
@@ -293,11 +335,8 @@ impl Read {
         } else {
             Self::family_of(&site, me_id, &mine, board.subtasks_of(&parents)?)
         };
-        if had > 0 && mine.is_empty() {
-            return Err(Fail::Failed {
-                status: None,
-                line: format!("Jira answered with no tickets, after a read of {had}"),
-            });
+        if had > 0 && mine.is_empty() && !believed {
+            return Err(Self::empty_answer(had));
         }
         let mut kept_descs = KeptDescriptions::from_slot(&mut kept_slot);
         Self::fill_descriptions(board, &mut kept_descs, &mut mine, &mut family)?;

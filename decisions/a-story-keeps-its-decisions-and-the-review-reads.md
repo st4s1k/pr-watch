@@ -21,4 +21,5 @@ reviewed. Its pass is "a recheck at d396e76, the head reviewed before", with the
 findings, never a first review. A read of Jira with no tickets, after one that had some, is a failed read and keeps
 the tickets. Why: one empty answer from Jira made each subtask its own story, so two reviewed PRs each got two full
 reviews of the same head.
+Then (2026-12-22): an empty answer is believed once it has come three times in a row over at least 15 minutes. Why: when all tickets are done or handed on, every check failed for good; the 15 minutes keep a short Jira fault from emptying the list.
 Then (2026-11-22) a decision you make in the chat has no link, and the story keeps it the same way. The newest still wins, and the review reads it as before. Was: each decision was cited by its link. Why: on 2026-11-22, the maintainer noted that only the user decides now, so no external link is needed.

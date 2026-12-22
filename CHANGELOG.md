@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My tickets says so when all your tickets are done or handed on
+
+- **Fixed** When all your tickets are done or handed on, My tickets says so once Jira has answered with no ticket for 15 minutes, three times in a row. Before, every check from then on failed with "Jira answered with no tickets", and My tickets kept the old list for good.
+
 ### Taking PR Watch's hook out of Claude Code leaves no empty entry
 
 - **Fixed** When only one of PR Watch's two hooks was in your Claude Code settings, taking it out no longer leaves an empty entry for the other. Before, that entry stayed in the file, and PR Watch then refused to put its hooks back.

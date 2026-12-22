@@ -4,6 +4,8 @@ use serde_json::json;
 
 use super::*;
 
+const NOW: i64 = 1_793_610_000;
+
 #[test]
 fn failed_read_skips_error_report_on_network_drop() {
     let fail = Fail::Network {
@@ -13,7 +15,7 @@ fn failed_read_skips_error_report_on_network_drop() {
     let read = FailedRead {
         kept: &json!({"rows": [{"key": "PRJ-1"}]}),
         fail: &fail,
-        stamp: "2026-11-02T09:00:00Z",
+        now: NOW,
         seconds: 1.5,
     };
     assert_eq!(read.report_action(), None);
@@ -48,7 +50,7 @@ fn failed_read_reports_refused_http_and_stopped_errors() {
         let read = FailedRead {
             kept: &Value::Null,
             fail: &fail,
-            stamp: "2026-11-02T09:00:00Z",
+            now: NOW,
             seconds: 0.2,
         };
         assert!(read.report_action().is_some());
@@ -132,7 +134,7 @@ fn failed_read_preserves_kept_rows_on_failure() {
     let read = FailedRead {
         kept: &json!({"rows": [{"key": "PRJ-9"}], "other": 1}),
         fail: &fail,
-        stamp: "2026-11-02T09:00:00Z",
+        now: NOW,
         seconds: 0.1,
     };
     let updated = read.updated_kept();
@@ -160,4 +162,63 @@ fn step_record_formats_ok_duration_note() {
         FetchApply::decide(&ok),
         ApplyOutcome::KeepAndClose(_)
     ));
+}
+
+#[test]
+fn an_empty_answer_is_counted_from_its_first_and_any_other_failure_takes_the_row_away() {
+    let empty = Fail::Failed {
+        status: None,
+        line: "Jira answered with no tickets, after a read of 1".into(),
+    };
+    let network = Fail::Network {
+        reach: Reach::Lost,
+        line: "offline".into(),
+    };
+    let row = json!([{"key": "PRJ-1"}]);
+    let before = NOW - 60;
+    let after = NOW + 60;
+    for (fail, kept, expected) in [
+        (&empty, json!({"rows": row}), Some((1, NOW))),
+        (
+            &empty,
+            json!({"rows": row, "emptyReads": 1, "emptySince": before}),
+            Some((2, before)),
+        ),
+        (
+            &empty,
+            json!({"rows": row, "emptyReads": 2}),
+            Some((1, NOW)),
+        ),
+        (
+            &empty,
+            json!({"rows": row, "emptyReads": 2, "emptySince": after}),
+            Some((1, NOW)),
+        ),
+        (
+            &network,
+            json!({"rows": row, "emptyReads": 2, "emptySince": before}),
+            None,
+        ),
+    ] {
+        let updated = FailedRead {
+            kept: &kept,
+            fail,
+            now: NOW,
+            seconds: 0.1,
+        }
+        .updated_kept();
+
+        let (count, since) = expected.unzip();
+        assert_eq!(
+            updated.get("emptyReads"),
+            count.map(|one| json!(one)).as_ref()
+        );
+        assert_eq!(
+            updated.get("emptySince"),
+            since.map(|one| json!(one)).as_ref()
+        );
+        assert_eq!(updated["rows"], row);
+        assert_eq!(updated["failedAt"], "2026-11-02T09:00:00Z");
+        assert_eq!(updated["refused"], false);
+    }
 }

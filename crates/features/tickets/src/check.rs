@@ -93,11 +93,10 @@ impl Check<'_> {
         seconds: f64,
     ) -> JiraStep {
         let kept = Read::kept(conn);
-        let stamp = clock::stamp(now);
         let failed = FailedRead {
             kept: &kept,
             fail,
-            stamp: &stamp,
+            now,
             seconds,
         };
         Read::keep(conn, Arc::new(failed.updated_kept()));

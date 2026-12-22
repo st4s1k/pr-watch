@@ -717,3 +717,150 @@ fn login_for_round_skips_without_site_or_login_and_fails_on_any_other_answer() {
     }
     assert!(matches!(answer(Ok(())), Ok(())));
 }
+
+const FIRST_ROUND: i64 = 1_762_074_000;
+
+fn rounds_after_a_read_of_one_ticket(
+    name: &str,
+    first: &Value,
+    rounds: Vec<(i64, Vec<Ticket>)>,
+) -> (Vec<JiraStep>, Value) {
+    let dir = fresh_dir(name);
+    let state_dir = StateDir::new(&dir);
+    std::fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    crate::register(&mut reg);
+    let mut read = json!({
+        "site": "https://j.test",
+        "at": "2025-11-02T08:00:00Z",
+        "rows": [{"key": "PRJ-1", "category": "indeterminate", "subtask": false}],
+        "family": []
+    });
+    for (name, value) in first.as_object().unwrap() {
+        read[name] = value.clone();
+    }
+    Read::keep(&mut conn, Arc::new(read));
+    let (seconds, answers): (Vec<i64>, Vec<Vec<Ticket>>) = rounds.into_iter().unzip();
+    let mut answers = answers.into_iter();
+    let mut board = mock_board();
+    board.expect_check_login().returning(|| Ok(()));
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board.expect_all_statuses().returning(|| Ok(Vec::new()));
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me".parse().ok(),
+            display_name: "Me".into(),
+            ..Person::default()
+        })
+    });
+    board.expect_my_tickets().returning(move |_| {
+        Ok(TicketList {
+            tickets: answers.next().unwrap(),
+            ..TicketList::default()
+        })
+    });
+    board.expect_comments().returning(|_| Ok(Vec::new()));
+    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+    board
+        .expect_descriptions()
+        .returning(|_| Ok(std::collections::HashMap::new()));
+
+    let steps = seconds
+        .into_iter()
+        .map(|after| {
+            with_check_sessions(
+                &state_dir,
+                FIRST_ROUND + after,
+                |sessions| {
+                    sessions.expect_list().returning(Vec::new);
+                },
+                |check| run_as_the_app_does(check, &reg, &mut conn, &board),
+            )
+        })
+        .collect();
+    let kept = Value::clone(&Read::kept(&conn));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+    (steps, kept)
+}
+
+fn states(steps: &[JiraStep]) -> Vec<(&str, &str)> {
+    steps
+        .iter()
+        .map(|step| (step.state, step.summary.as_str()))
+        .collect()
+}
+
+const REFUSED: (&str, &str) = ("failed", "Jira did not answer");
+
+#[test]
+fn three_empty_answers_within_two_minutes_keep_the_tickets() {
+    let (steps, kept) = rounds_after_a_read_of_one_ticket(
+        "prw-check-empty-fast",
+        &json!({}),
+        vec![(0, Vec::new()), (60, Vec::new()), (120, Vec::new())],
+    );
+
+    assert_eq!(states(&steps), [REFUSED, REFUSED, REFUSED]);
+    assert_eq!(kept["rows"][0]["key"], "PRJ-1");
+}
+
+#[test]
+fn three_empty_answers_over_15_minutes_empty_the_kept_read() {
+    let (steps, kept) = rounds_after_a_read_of_one_ticket(
+        "prw-check-empty-three",
+        &json!({}),
+        vec![(0, Vec::new()), (300, Vec::new()), (900, Vec::new())],
+    );
+
+    assert_eq!(states(&steps), [REFUSED, REFUSED, ("done", "0 tickets")]);
+    assert_eq!(kept["rows"], json!([]));
+    assert!(kept.get("failedAt").is_none(), "{kept}");
+}
+
+#[test]
+fn a_read_with_a_ticket_starts_the_row_of_empty_answers_again() {
+    let ticket = Ticket {
+        status: TicketStatus {
+            name: "In Progress".into(),
+            category: "indeterminate".into(),
+        },
+        ..Ticket::stub("PRJ-1".parse().unwrap())
+    };
+    let (steps, kept) = rounds_after_a_read_of_one_ticket(
+        "prw-check-empty-row-broken",
+        &json!({}),
+        vec![
+            (0, Vec::new()),
+            (60, Vec::new()),
+            (1260, vec![ticket]),
+            (1320, Vec::new()),
+        ],
+    );
+
+    assert_eq!(
+        states(&steps),
+        [REFUSED, REFUSED, ("done", "1 tickets"), REFUSED]
+    );
+    assert_eq!(
+        steps[3].lines[0].0,
+        "Jira answered with no tickets, after a read of 1"
+    );
+    assert_eq!(kept["rows"][0]["key"], "PRJ-1");
+}
+
+#[test]
+fn a_kept_count_with_no_time_starts_its_row_now() {
+    let (steps, kept) = rounds_after_a_read_of_one_ticket(
+        "prw-check-empty-no-time",
+        &json!({"emptyReads": 2}),
+        vec![(0, Vec::new())],
+    );
+
+    assert_eq!(states(&steps), [REFUSED]);
+    assert_eq!(kept["emptySince"], FIRST_ROUND);
+}

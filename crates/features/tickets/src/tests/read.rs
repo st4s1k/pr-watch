@@ -708,3 +708,48 @@ fn a_kept_description_of_another_site_is_not_reused() {
 
     assert_eq!(got["rows"][0]["descriptionDoc"], new_doc);
 }
+
+const NOW: i64 = 1_762_074_000;
+
+fn answer_after_empty_answers(row: &Value) -> Result<Value, prw_core::jira::Fail> {
+    let mut kept = json!({"site": "https://j.test", "rows": [own("PRJ-1")], "family": []});
+    for (name, value) in row.as_object().unwrap() {
+        kept[name] = value.clone();
+    }
+    Read::fetch(
+        &board_of(Vec::new(), Vec::new()),
+        Arc::new(kept),
+        NOW,
+        &crate::testing::Testing::default(),
+    )
+}
+
+#[test]
+fn the_third_empty_answer_in_a_row_is_taken_as_true_15_minutes_after_the_first() {
+    let got =
+        answer_after_empty_answers(&json!({"emptyReads": 2, "emptySince": NOW - 900})).unwrap();
+
+    assert_eq!(got["rows"], json!([]));
+    assert_eq!(got["family"], json!([]));
+    assert!(got.get("emptyReads").is_none(), "{got}");
+    assert!(got.get("emptySince").is_none(), "{got}");
+}
+
+#[test]
+fn an_empty_answer_is_refused_before_the_third_or_before_15_minutes() {
+    for row in [
+        json!({}),
+        json!({"emptyReads": 1, "emptySince": NOW - 3600}),
+        json!({"emptyReads": 2, "emptySince": NOW - 899}),
+        json!({"emptyReads": 2}),
+        json!({"emptyReads": 2, "emptySince": NOW + 900}),
+    ] {
+        let err = answer_after_empty_answers(&row).unwrap_err();
+
+        assert_eq!(
+            err.to_string(),
+            "Jira answered with no tickets, after a read of 1",
+            "{row}"
+        );
+    }
+}

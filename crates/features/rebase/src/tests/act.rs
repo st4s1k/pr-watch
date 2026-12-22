@@ -201,6 +201,23 @@ fn a_solved_conflict_whose_push_fails_again_says_so_and_goes_out_at_the_check_af
 }
 
 #[test]
+fn auto_rebase_pushes_a_solved_conflict_whose_session_ended_and_never_solves_it_again() {
+    for solve_conflicts in [true, false] {
+        let (mut world, mut mocks) = solved_but_not_pushed("unpushed-auto-rebase");
+        Record::remove(&mut world.conn, &"conflict167".parse().unwrap()).unwrap();
+        auto_rebasing(&world);
+        let solve = json!({"on": solve_conflicts});
+        Settings::put(&world.state_dir, &["solve_conflicts"], solve).unwrap();
+        mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
+        mocks.pushes_the_solved_conflict_once();
+
+        acted(&mut world, &mocks, NOW);
+
+        assert_eq!(world.state(KEY), Pr::InReview, "Solve: {solve_conflicts}");
+    }
+}
+
+#[test]
 fn a_rebase_job_waits_for_the_rebase_of_another_pr_and_then_lands() {
     let mut world = behind("turn-wait", Pr::BehindMain);
     auto_rebasing(&world);

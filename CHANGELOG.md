@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A solved merge conflict goes out also when the branch under its PR is gone
+
+- **Fixed** After a session solved a conflict, PR Watch pushes the result at the next check. When the branch under the PR was deleted in between, or the PR got another base, that push could never work and the PR stayed in conflict. Now PR Watch rebases the PR onto the base it has now.
+- **Fixed** With **Auto-rebase** on, PR Watch threw a solved conflict away when its session had already ended, and solved it a second time. Now it pushes it.
+
 ### An open ticket on My tickets takes less work to draw
 
 - **Fixed** With a ticket open on My tickets, the window searched the whole description and sorted all the comments each time it drew, also with every fold shut. Now it does that once, when the text or the comments arrive. **Description** says "with a table" only when the text holds a real table, not just the word.

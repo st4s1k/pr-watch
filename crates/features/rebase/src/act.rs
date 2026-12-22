@@ -173,11 +173,13 @@ impl Act {
         (Did { key, line }).said(ctx);
     }
 
+    fn has_solved_to_push(ctx: &mut Ctx, job: &ConflictJob, key: &str) -> bool {
+        ctx.picture(key)
+            .is_ok_and(|picture| job.unpushed(&DirectCtx::on(ctx), &picture).is_some())
+    }
+
     fn work_of_its_job(ctx: &mut Ctx, job: &ConflictJob, key: &str) -> Option<PrWork> {
-        let unpushed = ctx
-            .picture(key)
-            .is_ok_and(|picture| job.unpushed(&DirectCtx::on(ctx), &picture).is_some());
-        if unpushed {
+        if Self::has_solved_to_push(ctx, job, key) {
             return Some(PrWork::ConflictPush);
         }
         matches!(ConflictJob::live(ctx, key), Ok(None)).then_some(PrWork::Conflict)
@@ -250,6 +252,11 @@ impl Act {
         });
         match step {
             TurnStep::Nothing | TurnStep::SkipHeld => {}
+            TurnStep::TryMoveOffThenRebaseOrConflict
+                if Self::has_solved_to_push(ctx, &ConflictJob { rebases }, key) =>
+            {
+                Self::start_conflict(ctx, rebases, key);
+            }
             TurnStep::TryMoveOffThenRebaseOrConflict => {
                 let ran = Self::move_off_merged(ctx, rebases, &pr, by).unwrap_or_else(|why| {
                     log::action(&why.line);

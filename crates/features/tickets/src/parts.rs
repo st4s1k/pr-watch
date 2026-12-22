@@ -322,7 +322,7 @@ impl Parts<'_> {
             let Some(step) = ticket.step().filter(|step| GO_ON.contains(step)) else {
                 continue;
             };
-            if step != Step::Pr && ticket.sessions(conn).is_empty() {
+            if step != Step::Pr && !ticket.sessions(conn).is_ok_and(|live| !live.is_empty()) {
                 continue;
             }
             let round = prs::of_round(conn, key, all.get(key).map_or(&[][..], Vec::as_slice));

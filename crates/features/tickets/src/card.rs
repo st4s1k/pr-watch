@@ -147,7 +147,7 @@ impl Card<'_> {
             .unwrap_or_default();
         let ticket = Ticket::of(conn, key);
         let merged = merged_of(prs.of(key), ticket.step());
-        let live = ticket.sessions(conn);
+        let live = ticket.sessions_shown(conn);
         let term = live
             .first()
             .map(|one| json!({"id": one.id, "name": format!("{key}: PR Watch's session on it")}));

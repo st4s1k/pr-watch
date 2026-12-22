@@ -73,7 +73,7 @@ impl OwnerLine<'_> {
 
     fn finishing(conn: &Db, key: &str, prs: &[Pr]) -> String {
         let session = Ticket::of(conn, key)
-            .sessions(conn)
+            .sessions_shown(conn)
             .into_iter()
             .next()
             .map_or("no session".to_string(), |one| one.job);

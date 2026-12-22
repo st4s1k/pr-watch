@@ -30,6 +30,10 @@ pub enum Error {
     Turn(#[from] prw_core::TurnError),
     #[error("{0}")]
     Sessions(#[from] prw_sessions::Error),
+    #[error("its sessions could not be read: {0}")]
+    SessionsUnread(#[source] prw_sessions::Error),
+    #[error("{0}")]
+    SessionUnread(String),
     #[error(transparent)]
     Instructions(#[from] InstructionsError),
     #[error(transparent)]
@@ -71,7 +75,10 @@ impl Error {
     }
 
     fn of_session(&self) -> Option<&prw_sessions::Error> {
-        if let Self::Sessions(why) | Self::Work(WorkError::Sessions(why)) = self {
+        if let Self::Sessions(why)
+        | Self::SessionsUnread(why)
+        | Self::Work(WorkError::Sessions(why)) = self
+        {
             Some(why)
         } else {
             None

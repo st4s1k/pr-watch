@@ -119,3 +119,40 @@ fn a_story_that_ends_with_a_no_code_part_resumes_the_session_that_built_a_pr() {
     }];
     assert_eq!(WordsWait::ticket(&conn, "ABC-12", &facts), "ABC-13");
 }
+
+#[test]
+fn a_story_owing_for_qa_resumes_nothing_beside_a_session_that_cannot_be_read() {
+    use crate::rules::part::Part;
+    use crate::rules::pull::Pull;
+
+    let (dir, conn) = world("unread");
+    let kept = KeptLines {
+        facts: StoryFacts {
+            key: "ABC-12".into(),
+            parts: vec![Part {
+                key: "ABC-13".into(),
+                mine: true,
+                over: true,
+                ..Part::default()
+            }],
+            pulls: vec![Pull {
+                ticket: "ABC-13".into(),
+                mine: true,
+                ..Pull::default()
+            }],
+            ..StoryFacts::default()
+        },
+        qa_empty: true,
+        ..KeptLines::default()
+    };
+    let wait = WordsWait {
+        state_dir: &dir,
+        now: 10,
+        limit: 100,
+    };
+    kept.put(&conn, "ABC-12");
+    assert_eq!(wait.decide(&conn, "ABC-12", true, true).0, Owes::Resume);
+
+    crate::runparts::keep_unread_session(&conn, "ABC-13-unread", "ABC-13");
+    assert_eq!(wait.decide(&conn, "ABC-12", true, true).0, Owes::Session);
+}

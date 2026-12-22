@@ -1,13 +1,22 @@
+use std::collections::BTreeSet;
 use std::fmt;
+use std::sync::{Mutex, PoisonError};
 
+use prw_core::log;
+use prw_core::session::Kind;
 use prw_store::store::{Row, SqlError, SqlResult};
 use prw_usage::Pass;
 
+use crate::sessionkey::SessionKey;
 use crate::Error;
+
+static LOGGED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 
 #[derive(Debug)]
 pub struct UnreadRow {
     pub id: String,
+    pub kind: Option<Kind>,
+    pub key: Option<SessionKey>,
     pub pr: String,
     pub why: Error,
     pub pass: Option<Pass>,
@@ -17,9 +26,27 @@ impl UnreadRow {
     pub(crate) fn of(row: &Row, why: SqlError) -> Self {
         Self {
             id: row.get(0).unwrap_or_default(),
+            kind: row.get(1).ok(),
+            key: row.get(2).ok(),
             pr: row.get(3).unwrap_or_default(),
             why: Error::Db(why),
             pass: Self::pass(row).ok(),
+        }
+    }
+
+    pub fn may_work_on(&self, key: &str) -> bool {
+        self.kind.is_none_or(Kind::on_ticket)
+            && self.key.as_ref().is_some_and(|own| own.to_string() == key)
+    }
+
+    pub fn log_once(&self) {
+        let line = self.to_string();
+        let first = LOGGED
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(line.clone());
+        if first {
+            log::action(&line);
         }
     }
 

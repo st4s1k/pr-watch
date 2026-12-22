@@ -43,7 +43,7 @@ pub enum SessionState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EndedBlock {
     None,
-    LiveSession,
+    MayBeLive,
     QuestionOpen,
     Parked,
 }

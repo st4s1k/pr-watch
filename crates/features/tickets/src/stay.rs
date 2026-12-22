@@ -54,7 +54,14 @@ impl Stay<'_> {
             if !settled(ticket.id(), finish_on) || !ended || held.contains(&key) {
                 continue;
             }
-            for session in Ticket::of(conn, &key).sessions(conn) {
+            let live = match ticket.sessions(conn) {
+                Ok(live) => live,
+                Err(why) => {
+                    log::action(&format!("{key}: no session ended after its merge: {why}"));
+                    continue;
+                }
+            };
+            for session in live {
                 let line =
                     match End::of(state_dir, self.sessions, self.programs).close(conn, &session) {
                         Ok(()) => format!("{key}: its PR merged: session {} ended", session.id),

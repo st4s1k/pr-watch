@@ -19,7 +19,7 @@ use serde_json::json;
 
 use super::*;
 use crate::flow::{Flow, TABLE};
-use crate::runparts::{programs_with_claude, RunParts};
+use crate::runparts::{keep_unread_session, programs_with_claude, RunParts};
 
 const KEY: &str = "PRJ-2";
 const SESSION: &str = "PRJ-2-orders-build";
@@ -985,6 +985,256 @@ fn resume_on_stopped_reopened_ticket_ignores_old_merged_pr_and_checks_out_empty_
     );
 
     assert_eq!(Work::of(&conn, KEY).unwrap().folder, expected);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+const PLANNED: [(&str, &str); 2] = [("plan", "session:b"), ("written", "session:b")];
+const PLANNING: [(&str, &str); 1] = [("plan", "session:b")];
+const UNREAD: &str = "PRJ-2-orders-unread";
+
+fn stop_with_ends(
+    dir: &StateDir,
+    lane: &impl Lane,
+    reg: &Arc<Registry>,
+    ends: usize,
+) -> Result<String, Error> {
+    with_run(
+        dir,
+        None,
+        None,
+        |sessions| {
+            sessions
+                .expect_info()
+                .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+            sessions.expect_end().times(ends).returning(|_| Ok(()));
+        },
+        |run| run.stop_in(reg, lane, KEY, None, T0 + 10),
+    )
+}
+
+#[test]
+fn stop_with_unread_sessions_says_so_and_changes_nothing_until_they_read_again() {
+    let (path, dir, mut conn, reg) = stopped_world("stop-unread", &BUILDING, Kind::Build, false);
+    session_state(&conn, "working");
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "sessions", "sessions_gone").unwrap();
+
+    let refused = stop_with_ends(&dir, &Direct::on(&mut conn), &reg, 0);
+
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|why| why.to_string().contains("sessions could not be read")),
+        "{refused:?}"
+    );
+    assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::Build));
+
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "sessions_gone", "sessions").unwrap();
+    stop_with_ends(&dir, &Direct::on(&mut conn), &reg, 1).unwrap();
+
+    assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::Stopped));
+    assert_eq!(Record::live(&conn).unwrap(), Vec::new());
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+struct AfterMove<'a> {
+    lane: Direct<'a>,
+    then: std::cell::Cell<Option<fn(&Db)>>,
+}
+
+impl Lane for AfterMove<'_> {
+    fn read<T>(&self, job: impl FnOnce(&Db) -> T) -> Result<T, prw_sessions::Error> {
+        self.lane.read(job)
+    }
+
+    fn write<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> Result<T, prw_sessions::Error> {
+        let done = self.lane.write(job);
+        if let Some(then) = self.then.take() {
+            self.lane.read(then)?;
+        }
+        done
+    }
+}
+
+#[test]
+fn stop_ends_the_sessions_it_saw_when_they_cannot_be_read_after_the_move() {
+    let (path, dir, mut conn, reg) =
+        stopped_world("stop-unread-later", &BUILDING, Kind::Build, false);
+    session_state(&conn, "working");
+    let lane = AfterMove {
+        lane: Direct::on(&mut conn),
+        then: std::cell::Cell::new(Some(|conn| keep_unread_session(conn, UNREAD, KEY))),
+    };
+
+    stop_with_ends(&dir, &lane, &reg, 1).unwrap();
+
+    assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::Stopped));
+    assert_eq!(
+        Record::get(&conn, &SESSION.parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state,
+        "ended"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_plan_does_not_begin_beside_a_session_that_cannot_be_read() {
+    let (path, dir, mut conn, _) = stopped_world("begin-unread", &PLANNING, Kind::Plan, true);
+    keep_unread_session(&conn, UNREAD, KEY);
+    let row = json!({"key": KEY, "title": "Fix it", "mine": true});
+
+    let begun = with_run(
+        &dir,
+        None,
+        None,
+        |sessions| {
+            sessions
+                .expect_info()
+                .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+            sessions.expect_start().times(0);
+        },
+        |run| run.begin_plan_in(&Direct::on(&mut conn), KEY, &row),
+    );
+
+    assert!(
+        begun
+            .as_ref()
+            .is_err_and(|why| why.to_string().contains(UNREAD)),
+        "{begun:?}"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_word_to_a_ticket_with_an_unread_session_is_an_error_and_resumes_nothing() {
+    let (path, dir, conn, _) = stopped_world("tell-unread", &BUILDING, Kind::Build, true);
+    keep_unread_session(&conn, UNREAD, KEY);
+
+    let told = with_run(
+        &dir,
+        None,
+        None,
+        |sessions| {
+            sessions
+                .expect_info()
+                .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+            sessions.expect_start().times(0);
+        },
+        |run| run.tell(&conn, KEY, "one more thing").map(drop),
+    );
+
+    assert!(
+        told.as_ref()
+            .is_err_and(|why| why.to_string().contains(UNREAD)),
+        "{told:?}"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_finish_word_is_said_not_told_while_the_sessions_cannot_be_read() {
+    let (path, dir, mut conn, _) = setup("finish-unread", true);
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "sessions", "sessions_gone").unwrap();
+
+    let outcome = with_run(
+        &dir,
+        None,
+        None,
+        |_| {},
+        |run| run.tell_to_finish(&mut conn, KEY),
+    );
+
+    assert!(
+        matches!(&outcome, Some(FinishOutcome::NotTold(line)) if line.contains("sessions could not be read")),
+        "{:?}",
+        outcome.map(FinishOutcome::line)
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+fn build_it(
+    dir: &StateDir,
+    conn: &mut Db,
+    reg: &Arc<Registry>,
+    setup_sessions: impl FnOnce(&mut MockSessions),
+) -> Result<String, Error> {
+    with_run(
+        dir,
+        None,
+        None,
+        |sessions| {
+            sessions
+                .expect_info()
+                .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+            setup_sessions(sessions);
+        },
+        |run| {
+            crate::buildstart::BuildStart {
+                run,
+                reg,
+                key: KEY,
+                who: Who::You,
+                version: None,
+                why: "Build it",
+                now: T0 + 10,
+            }
+            .start(conn)
+        },
+    )
+}
+
+#[test]
+fn build_it_beside_a_session_that_cannot_be_read_moves_nothing_and_starts_nothing() {
+    let (path, dir, mut conn, reg) = stopped_world("build-unread", &PLANNED, Kind::Plan, true);
+    keep_unread_session(&conn, UNREAD, KEY);
+
+    let built = build_it(&dir, &mut conn, &reg, |sessions| {
+        sessions.expect_start().times(0);
+    });
+
+    assert!(
+        built
+            .as_ref()
+            .is_err_and(|why| why.to_string().contains(UNREAD)),
+        "{built:?}"
+    );
+    assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::PlanReady));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_build_that_could_not_start_stays_at_build_while_a_session_cannot_be_read() {
+    let (path, dir, mut conn, reg) = stopped_world("back-unread", &PLANNED, Kind::Plan, true);
+    let db = dir.db();
+
+    let built = build_it(&dir, &mut conn, &reg, |sessions| {
+        sessions
+            .expect_start()
+            .times(1)
+            .returning(move |_, _, _, _| {
+                keep_unread_session(&store::open(&db).unwrap(), UNREAD, KEY);
+                Err(prw_core::session::StartError::EndedAtOnce("boom".into()))
+            });
+    });
+
+    assert!(
+        built
+            .as_ref()
+            .is_err_and(|why| why.to_string().contains("boom")),
+        "{built:?}"
+    );
+    assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::Build));
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When PR Watch cannot read its sessions, Stop on a ticket says so and changes nothing, and no second session starts on a ticket
+
+- **Fixed** When PR Watch cannot read which sessions work on a ticket, Stop now says so and leaves the ticket as it is. No plan, build or fix session starts on that ticket until the sessions can be read, and it is not moved to Over. Before, PR Watch took the failed read for "no session". Stop then left the session running, and a second session could start beside it. Stop on a story now stops its other subtasks, and names each one it could not stop, with the reason.
+
 ### A list's heads and a detail's folds are easier to read
 
 - **Fixed** The head of a group in a list keeps its name when the note beside it is long, and a name that is still cut shows whole when you point at it.

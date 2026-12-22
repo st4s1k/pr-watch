@@ -211,7 +211,7 @@ impl Steps {
     fn state(step: &TicketStep, conn: &Db, key: &str, prs: &[Pr]) -> &'static str {
         match step.by {
             By::Agent if points::finished(prs) => "done",
-            By::Agent if !Ticket::of(conn, key).sessions(conn).is_empty() => "working",
+            By::Agent if !Ticket::of(conn, key).sessions_shown(conn).is_empty() => "working",
             By::Agent => "",
             By::You if step.ticked => "ticked",
             By::You => "open",

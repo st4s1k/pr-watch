@@ -86,3 +86,14 @@ pub(crate) fn sessions_starting(
         .returning(move |_, _, _, _| answer());
     sessions
 }
+
+pub(crate) fn keep_unread_session(conn: &prw_store::store::Db, id: &str, key: &str) {
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass)
+             VALUES (?1, 'unread', ?2, '', '', ?1, '', 1, 'working', '', 1, '')",
+            prw_store::store::params![id, key],
+        )
+    })
+    .unwrap();
+}

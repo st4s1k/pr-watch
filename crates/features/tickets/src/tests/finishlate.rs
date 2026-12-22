@@ -89,7 +89,7 @@ fn run_finish(
     conn: &mut Db,
     minutes: i64,
     configure: impl FnOnce(&mut MockSessions),
-) {
+) -> Vec<String> {
     let mut sessions = MockSessions::new();
     configure(&mut sessions);
     sessions
@@ -106,7 +106,14 @@ fn run_finish(
         programs: &programs,
         now: BEGAN + minutes * 60,
     }
-    .run(reg, conn);
+    .run(reg, conn)
+}
+
+fn step_of(conn: &Db) -> String {
+    door::Kept::read(conn, TABLE, "PRJ-1")
+        .unwrap()
+        .unwrap()
+        .state
 }
 
 #[test]
@@ -188,6 +195,77 @@ fn finish_late_moves_untold_ticket_over_without_error() {
             .unwrap()
             .why,
         "no session of PR Watch's is on it"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn finish_late_waits_for_the_next_check_while_the_sessions_cannot_be_read() {
+    let (path, dir, mut conn, reg) = setup("unread", None, true);
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "sessions", "sessions_gone").unwrap();
+
+    let lines = run_finish(&dir, &reg, &mut conn, 121, |sessions| {
+        sessions.expect_end().times(0);
+    });
+
+    assert_eq!(step_of(&conn), "finishing");
+    assert!(prw_errors::Record::list(&conn, false).unwrap().is_empty());
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].starts_with("PRJ-1: not moved to over: its sessions could not be read: "),
+        "{lines:?}"
+    );
+
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "sessions_gone", "sessions").unwrap();
+    run_finish(&dir, &reg, &mut conn, 122, |sessions| {
+        sessions.expect_end().times(1).returning(|_| Ok(()));
+    });
+
+    assert_eq!(step_of(&conn), "over");
+    assert_eq!(prw_errors::Record::list(&conn, false).unwrap().len(), 1);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn finish_late_keeps_an_untold_ticket_whose_only_session_cannot_be_read() {
+    let (path, dir, mut conn, reg) = setup("untold-unread", None, false);
+    crate::runparts::keep_unread_session(&conn, "PRJ-1-unread", "PRJ-1");
+
+    run_finish(&dir, &reg, &mut conn, 1, |sessions| {
+        sessions.expect_end().times(0);
+    });
+
+    assert_eq!(step_of(&conn), "finishing");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn finish_late_reports_nothing_while_the_note_of_its_report_cannot_be_read() {
+    let (path, dir, mut conn, reg) = setup("unread-note", None, true);
+    keep::Keep::on(&conn)
+        .note_put(LATE_KIND, "PRJ-1", &BEGAN.to_string())
+        .unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE serve SET value = x'ff' WHERE name LIKE '%' || ?1 || '%'",
+            [LATE_KIND],
+        )
+    })
+    .unwrap();
+
+    let lines = run_finish(&dir, &reg, &mut conn, 121, |sessions| {
+        sessions.expect_end().times(0);
+    });
+
+    assert_eq!(step_of(&conn), "finishing");
+    assert!(prw_errors::Record::list(&conn, false).unwrap().is_empty());
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].starts_with("PRJ-1: not moved to over: its late note could not be read: "),
+        "{lines:?}"
     );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);

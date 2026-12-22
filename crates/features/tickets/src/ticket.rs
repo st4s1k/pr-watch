@@ -40,8 +40,8 @@ const STOPPED_FROM: &str = "ticket-stopped-from";
 
 pub const STALE: &str = "This ticket changed: reload";
 
-fn is_work(one: &Record) -> bool {
-    one.kind.on_ticket()
+fn works_on(one: &Record, key: &str) -> bool {
+    one.key.to_string() == key && one.kind.on_ticket()
 }
 
 pub struct Ticket {
@@ -157,19 +157,42 @@ impl Ticket {
         door::Kept::forget(conn, TABLE, self.key()).map_err(Error::from)
     }
 
-    pub fn sessions(&self, conn: &Db) -> Vec<Record> {
-        Self::sessions_in(&Record::live(conn).unwrap_or_default(), self.key())
+    pub fn sessions(&self, conn: &Db) -> Result<Vec<Record>, Error> {
+        let key = self.key();
+        Record::among_live(conn, |rows| {
+            let mut own = Vec::new();
+            for row in rows {
+                match row {
+                    Ok(one) if works_on(one, key) => own.push(one.clone()),
+                    Ok(_) => {}
+                    Err(unread) if unread.may_work_on(key) => {
+                        return Err(Error::SessionUnread(unread.to_string()));
+                    }
+                    Err(unread) => unread.log_once(),
+                }
+            }
+            Ok(own)
+        })
+        .map_err(Error::SessionsUnread)?
+    }
+
+    pub fn has_no_session(&self, conn: &Db) -> bool {
+        self.sessions(conn).is_ok_and(|live| live.is_empty())
+    }
+
+    pub fn sessions_shown(&self, conn: &Db) -> Vec<Record> {
+        self.sessions(conn).unwrap_or_default()
     }
 
     pub fn sessions_in(live: &[Record], key: &str) -> Vec<Record> {
         live.iter()
-            .filter(|one| one.key.to_string() == key && is_work(one))
+            .filter(|one| works_on(one, key))
             .cloned()
             .collect()
     }
 
     pub fn starting(&self, conn: &Db) -> Option<Record> {
-        self.sessions(conn)
+        self.sessions_shown(conn)
             .into_iter()
             .find(|one| one.state == "starting")
     }
@@ -350,8 +373,11 @@ impl Ticket {
             .map(|_| format!("{}: waits for its sibling", self.key()))
     }
 
-    pub fn told(&self, conn: &Db, state_dir: &StateDir) -> bool {
-        Self::finishes(state_dir) && self.any_last_session(conn).is_some()
+    pub fn told(&self, conn: &Db, state_dir: &StateDir) -> Result<bool, Error> {
+        Ok(Self::finishes(state_dir)
+            && Record::last_on_ticket(conn, self.key())
+                .map_err(Error::SessionsUnread)?
+                .is_some())
     }
 
     pub(crate) fn finishes(state_dir: &StateDir) -> bool {

@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use super::*;
 use crate::flow::TABLE;
 use crate::read::Read;
-use crate::runparts::{programs_with_claude, sessions_starting, RunParts};
+use crate::runparts::{keep_unread_session, programs_with_claude, sessions_starting, RunParts};
 use crate::step::Step;
 use crate::work::Work;
 
@@ -211,6 +211,20 @@ fn an_ended_session_is_found_beside_another_tickets_session_that_cannot_be_read(
 }
 
 #[test]
+fn a_ticket_whose_running_session_cannot_be_read_has_no_ended_session() {
+    let mut env = Env::new("running-unread", true, &default_rows());
+    env.plan_step(KEY, SESSION, CLAUDE);
+    keep_unread_session(&env.conn, "PRJ-1849-orders-unread", KEY);
+    let ended = Ended {
+        state_dir: &env.dir,
+    };
+
+    let found = ended.of(&env.conn, &TicketPrs::read(&env.conn), KEY);
+
+    assert_eq!(found, None);
+}
+
+#[test]
 fn build_step_without_build_session_starts_build_never_plan() {
     let data = default_rows();
     let mut env = Env::new("build-missing", true, &data);
@@ -235,7 +249,7 @@ fn build_step_without_build_session_starts_build_never_plan() {
         ended.follow(reg, conn, run, &data, T0 + 60)
     });
     assert_eq!(lines.len(), 1, "{lines:?}");
-    let live = Ticket::of(&env.conn, KEY).sessions(&env.conn);
+    let live = Ticket::of(&env.conn, KEY).sessions(&env.conn).unwrap();
     assert_eq!(
         live.iter().map(|one| one.kind).collect::<Vec<_>>(),
         [Kind::Build]
@@ -385,7 +399,9 @@ fn failed_automatic_restart_without_conversation_and_for_plan_at_build_keeps_ret
         T0 + 660,
     );
     assert_eq!(ok_b.len(), 1, "{ok_b:?}");
-    let live = Ticket::of(&env_build.conn, KEY).sessions(&env_build.conn);
+    let live = Ticket::of(&env_build.conn, KEY)
+        .sessions(&env_build.conn)
+        .unwrap();
     assert_eq!(live.len(), 1, "{live:?}");
     assert_eq!(live[0].kind, Kind::Build);
 }

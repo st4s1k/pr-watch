@@ -17,7 +17,7 @@ use crate::children::Children;
 use crate::order::Needs;
 use crate::prs::TicketPrs;
 use crate::read;
-use crate::rules::storystart::{StopSubtask, StoryChild, StoryPlan, StoryStartChoice};
+use crate::rules::storystart::{NotStopped, StopSubtask, StoryChild, StoryPlan, StoryStartChoice};
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 use crate::typed::Typed;
@@ -128,22 +128,39 @@ impl StoryStart<'_> {
             return run.stop_in(reg, lane, key, version, now);
         }
         let mut stopped = 0;
+        let mut left = Vec::new();
         for sub in turns {
-            let ticket = lane.read(|conn| Ticket::of(conn, &sub))?;
-            match StoryPlan::stop_action(ticket.id()) {
-                StopSubtask::StopSession => {
-                    run.stop_in(reg, lane, &sub, None, now)?;
-                    stopped += 1;
-                }
-                StopSubtask::ForgetWait => {
-                    lane.write(move |conn| ticket.forget(conn))??;
-                    stopped += 1;
-                }
-                StopSubtask::Skip => {}
+            match self.stop_subtask(lane, &sub) {
+                Ok(true) => stopped += 1,
+                Ok(false) => {}
+                Err(why) => left.push(NotStopped {
+                    key: sub,
+                    why: why.to_string(),
+                }),
             }
+        }
+        if !left.is_empty() {
+            return Err(Error::Refused(StoryPlan::stop_reply_partly(
+                key, stopped, &left,
+            )));
         }
         StoryPlan::stop_reply(key, stopped)
             .ok_or_else(|| Error::Refused(format!("{key}: nothing of it runs")))
+    }
+
+    fn stop_subtask(&self, lane: &impl Lane, key: &str) -> Result<bool, Error> {
+        let ticket = lane.read(|conn| Ticket::of(conn, key))?;
+        match StoryPlan::stop_action(ticket.id()) {
+            StopSubtask::StopSession => {
+                self.run.stop_in(self.reg, lane, key, None, self.now)?;
+                Ok(true)
+            }
+            StopSubtask::ForgetWait => {
+                lane.write(move |conn| ticket.forget(conn))??;
+                Ok(true)
+            }
+            StopSubtask::Skip => Ok(false),
+        }
     }
 
     pub fn build_it_in(

@@ -79,6 +79,18 @@ fn stop_action_stops_running_forgets_waits_and_skips_others() {
 }
 
 #[test]
+fn a_story_stopped_in_part_counts_the_stopped_and_names_each_other_with_its_reason() {
+    let left = [("API-12", "it is held"), ("API-14", "it changed")].map(|(key, why)| NotStopped {
+        key: key.into(),
+        why: why.into(),
+    });
+    assert_eq!(
+        StoryPlan::stop_reply_partly("API-1", 2, &left),
+        "API-1: 2 stopped. Not stopped: API-12, it is held; API-14, it changed"
+    );
+}
+
+#[test]
 fn build_it_refusal_names_current_step_or_not_started() {
     assert_eq!(
         StoryPlan::build_it_refusal("PRJ-1", Some("Building")),

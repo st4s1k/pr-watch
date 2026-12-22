@@ -56,8 +56,8 @@ impl Ended<'_> {
         }
         let block = if ticket.is_parked() {
             EndedBlock::Parked
-        } else if !ticket.sessions(conn).is_empty() {
-            EndedBlock::LiveSession
+        } else if !ticket.has_no_session(conn) {
+            EndedBlock::MayBeLive
         } else if Question::asked(conn, key).is_some() || Question::open_for_others(conn, key) {
             EndedBlock::QuestionOpen
         } else {

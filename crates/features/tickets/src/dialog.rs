@@ -7,6 +7,7 @@ use prw_core::cli::Cli;
 use prw_core::log;
 use prw_core::sessions::Sessions;
 use prw_sessions::lane::{Direct, Lane};
+use prw_sessions::record::Record;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::SessionId;
@@ -105,13 +106,19 @@ impl Dialog {
     }
 
     pub fn of(conn: &Db, key: &str) -> Option<Value> {
+        Self::asked_now(conn, key).ok().flatten()
+    }
+
+    fn asked_now(conn: &Db, key: &str) -> Result<Option<Value>, Error> {
         let ticket = Ticket::of(conn, key);
-        let session = ticket.last_session(conn)?;
-        ticket
-            .sessions(conn)
-            .iter()
-            .any(|one| one.id == session.id)
-            .then_some(())?;
+        let live = ticket.sessions(conn)?;
+        Ok(ticket
+            .last_session(conn)
+            .filter(|last| live.iter().any(|one| one.id == last.id))
+            .and_then(|session| Self::asked_by(conn, key, &session)))
+    }
+
+    fn asked_by(conn: &Db, key: &str, session: &Record) -> Option<Value> {
         let found = match session.cli {
             Cli::Agy => Self::from_note(conn, session.id.as_str()).or_else(|| {
                 Self::read_for(
@@ -153,7 +160,7 @@ impl Dialog {
     }
 
     fn picked(conn: &Db, key: &str, asked: &Value) -> Result<(Value, usize, SessionId), Error> {
-        let opened = Self::of(conn, key).ok_or_else(|| {
+        let opened = Self::asked_now(conn, key)?.ok_or_else(|| {
             Error::Refused(format!(
                 "PR Watch's session is not asking in {key}'s window"
             ))

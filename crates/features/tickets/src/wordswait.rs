@@ -70,9 +70,10 @@ impl WordsWait<'_> {
             .collect()
     }
 
-    fn live(conn: &Db, keys: &[&str]) -> bool {
-        keys.iter()
-            .any(|key| !Ticket::of(conn, key).sessions(conn).is_empty())
+    fn may_be_live(conn: &Db, keys: &[&str]) -> bool {
+        !keys
+            .iter()
+            .all(|key| Ticket::of(conn, key).has_no_session(conn))
     }
 
     fn settled(conn: &Db, story: &str) -> bool {
@@ -130,7 +131,7 @@ impl WordsWait<'_> {
                 all_over: lines.facts.all_over(),
                 qa_empty: lines.qa_empty && !given && !Self::settled(conn, story),
             },
-            live: Self::live(conn, &keys),
+            live: Self::may_be_live(conn, &keys),
             resumable: Self::built(&lines.facts, &ticket) && Claims::held(conn, &ticket).is_none(),
             kept: kept.as_ref(),
             waited: kept
@@ -219,7 +220,9 @@ impl WordsWait<'_> {
     }
 
     fn say(conn: &Db, owed: &KeptOwed) -> (String, bool) {
-        let live = !Ticket::of(conn, &owed.ticket).sessions(conn).is_empty();
+        let live = !Ticket::of(conn, &owed.ticket)
+            .sessions_shown(conn)
+            .is_empty();
         let yours = owed.late || (owed.resumed && !live);
         let who = if yours {
             "write it in the ticket's chat."

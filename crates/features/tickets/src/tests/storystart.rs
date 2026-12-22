@@ -176,7 +176,9 @@ mod build_it {
 
         assert!(second.is_ok(), "{second:?}");
         assert_eq!(ready.kept("PRJ-31").unwrap().state, "build");
-        let live = Ticket::of(&ready.conn, "PRJ-31").sessions(&ready.conn);
+        let live = Ticket::of(&ready.conn, "PRJ-31")
+            .sessions(&ready.conn)
+            .unwrap();
         assert_eq!(live.len(), 1, "{live:?}");
         assert_eq!(live[0].kind, Kind::Build);
     }
@@ -418,6 +420,72 @@ fn start_stop_and_shown_wire_subtask_chain_and_lone_auto_choice() {
             .unwrap();
         assert_eq!(stopped, "PRJ-11: stopped, 2 subtask(s)");
     });
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn stop_on_a_story_stops_the_others_and_names_the_subtask_whose_session_cannot_be_read() {
+    let subtask = |key: &str| json!({"key": key, "title": key, "mine": true, "subtask": true, "category": "indeterminate", "components": [], "parent": {"key": "PRJ-11"}});
+    let rows = json!({"rows": [
+        {"key": "PRJ-11", "title": "Story in orders", "mine": true, "category": "indeterminate", "components": []},
+        subtask("PRJ-12"), subtask("PRJ-13"), subtask("PRJ-14"),
+    ]});
+    let (path, dir, mut conn, reg) = setup("stop-unread", &rows);
+    let session_of = |key: &str| format!("{key}-orders-plan");
+    for key in ["PRJ-12", "PRJ-13", "PRJ-14"] {
+        Call {
+            tbl: TABLE,
+            key,
+            event: "read",
+            by: "you",
+            version: None,
+            why: Some("read"),
+            job_kind: None,
+        }
+        .send(&mut conn, &reg, 1)
+        .unwrap();
+        let sid: prw_types::SessionId = session_of(key).parse().unwrap();
+        let record = prw_sessions::record::Record {
+            kind: prw_core::session::Kind::Plan,
+            key: prw_sessions::SessionKey::parse(key),
+            host: Some(sid.clone()),
+            ..prw_sessions::record::Record::new(sid)
+        };
+        prw_sessions::record::Record::claim(&mut conn, &record, false).unwrap();
+    }
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET kind = 'unread' WHERE id = ?1",
+            [session_of("PRJ-13")],
+        )
+    })
+    .unwrap();
+
+    let stopped = with_start(&dir, &reg, None, 0, 2, |press| {
+        press.stop_in(&Direct::on(&mut conn), "PRJ-11", None)
+    });
+
+    let state_of = |key: &str| {
+        let session: String = conn
+            .read(|rx| {
+                rx.query_row(
+                    "SELECT state FROM sessions WHERE id = ?1",
+                    [session_of(key)],
+                    |row| row.get(0),
+                )
+            })
+            .unwrap();
+        (Ticket::of(&conn, key).step(), session)
+    };
+    assert_eq!(state_of("PRJ-12"), (Some(Step::Stopped), "ended".into()));
+    assert_eq!(state_of("PRJ-13"), (Some(Step::Read), "starting".into()));
+    assert_eq!(state_of("PRJ-14"), (Some(Step::Stopped), "ended".into()));
+    let said = stopped.unwrap_err().to_string();
+    assert!(
+        said.starts_with("PRJ-11: 2 stopped. Not stopped: PRJ-13, session PRJ-13-orders-plan could not be read: "),
+        "{said}"
+    );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

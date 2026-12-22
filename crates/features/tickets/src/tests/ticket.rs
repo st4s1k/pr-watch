@@ -466,3 +466,36 @@ fn a_ticket_is_on_the_prs_card_until_its_step_is_done_stopped_over_or_not_yours(
     off.sort_unstable();
     assert_eq!(off, ["done", "not_yours", "over", "stopped"]);
 }
+
+fn keep_live(conn: &mut Db, id: &str, key: &str) {
+    let id: prw_types::SessionId = id.parse().unwrap();
+    let record = Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse(key),
+        ..Record::new(id)
+    };
+    Record::claim(conn, &record, false).unwrap();
+}
+
+#[test]
+fn a_damaged_session_of_another_ticket_hides_no_session_and_is_logged_once() {
+    let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    keep_live(&mut conn, "ORD-5-shop-build", "ORD-5");
+    crate::runparts::keep_unread_session(&conn, "ORD-9-shop-build", "ORD-9");
+
+    let (running, said) = log::captured(|| {
+        conn.read_step(|| {
+            let ticket = Ticket::of(&conn, "ORD-5");
+            [ticket.starting(&conn), ticket.starting(&conn)]
+        })
+    });
+
+    for one in running {
+        assert_eq!(one.unwrap().id.as_str(), "ORD-5-shop-build");
+    }
+    let named: Vec<&String> = said
+        .iter()
+        .filter(|line| line.contains("ORD-9-shop-build"))
+        .collect();
+    assert_eq!(named.len(), 1, "{said:?}");
+}

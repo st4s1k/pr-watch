@@ -1,4 +1,65 @@
+use std::sync::Arc;
+
+use prw_types::fresh_dir;
+use serde_json::json;
+
 use super::*;
+use crate::runparts::{keep_unread_session, programs_with_claude, sessions_starting, RunParts};
+
+fn start_beside(name: &str, unread_of: &str, starts: usize) -> Result<String, Error> {
+    let path = fresh_dir(&format!("prw-reopen-{name}"));
+    let dir = StateDir::new(&path);
+    let folder = path.join("checkout");
+    std::fs::create_dir_all(&folder).unwrap();
+    let skill = dir.session_skills().join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+    std::env::set_var("HOME", &path);
+    let mut conn = prw_store::store::open(&dir.db()).unwrap();
+    Read::keep(
+        &mut conn,
+        Arc::new(json!({"rows": [{"key": "ORD-5", "title": "Fix it", "mine": true}]})),
+    );
+    Work {
+        repo: "orders".into(),
+        folder: folder.display().to_string(),
+        branch: "ORD-5-fix".into(),
+    }
+    .keep(&mut conn, "ORD-5")
+    .unwrap();
+    keep_unread_session(&conn, &format!("{unread_of}-unread"), unread_of);
+    let parts = RunParts {
+        sessions: sessions_starting(starts, || Ok(())),
+        programs: programs_with_claude(),
+        ..RunParts::new()
+    };
+
+    let said = Reopen {
+        state_dir: &dir,
+        key: "ORD-5",
+    }
+    .start_in(&Direct::on(&mut conn), &parts.run(&dir, None));
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    said
+}
+
+#[test]
+fn a_fix_does_not_start_beside_a_session_that_cannot_be_read() {
+    let said = start_beside("own-unread", "ORD-5", 0);
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.to_string().contains("ORD-5-unread")),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn a_damaged_session_of_another_ticket_leaves_the_start_alone() {
+    let said = start_beside("other-unread", "ORD-9", 1);
+    assert!(said.is_ok(), "{said:?}");
+}
 
 #[test]
 fn the_fix_branch_counts_up() {

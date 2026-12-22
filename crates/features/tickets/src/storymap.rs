@@ -39,7 +39,7 @@ impl StoryMap<'_> {
                     started,
                     json!({"key": sub, "title": title, "state": shown,
                         "label": shown.unwrap_or(NOT_STARTED),
-                        "running": !ticket.sessions(conn).is_empty(),
+                        "running": !ticket.sessions_shown(conn).is_empty(),
                         "since": ticket.since().map(clock::stamp)}),
                 )
             })

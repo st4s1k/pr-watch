@@ -1,7 +1,6 @@
 use mockall::predicate::eq;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
-use prw_sessions::record::Record;
 use prw_store::store;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -96,6 +95,13 @@ fn a_click_on_a_choice_of_the_dialog_presses_its_keys_in_the_window() {
         .unwrap_err()
         .to_string();
     assert!(err.contains("window"), "{err}");
+
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "sessions", "sessions_gone").unwrap();
+    let err = Dialog::choose(&no_press, &mut conn, KEY, &choice("toolu_2", 0, &json!(0)))
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("sessions could not be read"), "{err}");
+    assert_eq!(Dialog::of(&conn, KEY), None);
 
     drop(conn);
     let _ = std::fs::remove_dir_all(path);

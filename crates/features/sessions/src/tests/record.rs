@@ -830,3 +830,32 @@ fn an_unreadable_row_is_said_with_its_pr_or_by_its_session_alone() {
         "{said:?}"
     );
 }
+
+#[test]
+fn an_unreadable_row_may_work_on_its_own_ticket_unless_its_kind_works_on_no_ticket() {
+    let mut conn = memory();
+    put(&mut conn, "plan", Kind::Plan, "PRJ-4", "", "working", 1);
+    put(&mut conn, "unknown", Kind::Plan, "PRJ-5", "", "working", 2);
+    put(&mut conn, "chat", Kind::Chat, "PRJ-6", "", "working", 3);
+    damage(&mut conn, "plan");
+    damage(&mut conn, "chat");
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET kind = 'unread' WHERE id = 'unknown'",
+            [],
+        )
+    })
+    .unwrap();
+
+    let rows = Record::live_rows(&conn).unwrap();
+    let held = |key: &str| {
+        rows.iter()
+            .filter_map(|row| row.as_ref().err())
+            .any(|row| row.may_work_on(key))
+    };
+
+    assert!(held("PRJ-4"));
+    assert!(held("PRJ-5"));
+    assert!(!held("PRJ-6"), "a chat works on no ticket");
+    assert!(!held("PRJ-7"));
+}

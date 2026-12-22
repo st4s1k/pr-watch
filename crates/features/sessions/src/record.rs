@@ -481,14 +481,40 @@ impl Record {
     }
 
     pub fn live(conn: &impl AsRx) -> Result<Vec<Record>, Error> {
+        Self::among_live(conn, |rows| {
+            rows.iter()
+                .map(|row| row.as_ref().ok().cloned())
+                .collect::<Option<Vec<Record>>>()
+        })?
+        .map_or_else(
+            || {
+                Self::live_rows(conn)?
+                    .into_iter()
+                    .collect::<Result<_, _>>()
+                    .map_err(|unread| unread.why)
+            },
+            Ok,
+        )
+    }
+
+    pub fn among_live<T>(
+        conn: &impl AsRx,
+        pick: impl Fn(&[Result<Record, UnreadRow>]) -> T,
+    ) -> Result<T, Error> {
         let rx = conn.as_rx();
-        let all = || {
-            Loads::note(Load::Live);
-            rx.query_map(&format!("SELECT {COLUMNS} FROM {LIVE}"), [], Self::read)
-                .map_err(Error::Db)
-        };
-        rx.shelved("sessions:live", all, Vec::clone)
-            .unwrap_or_else(all)
+        Self::shelved_live(&rx, &pick)
+            .unwrap_or_else(|| Self::live_rows(&rx).map(|rows| pick(&rows)))
+    }
+
+    fn shelved_live<T>(
+        rx: &Rx<'_>,
+        pick: impl Fn(&[Result<Record, UnreadRow>]) -> T,
+    ) -> Option<Result<T, Error>> {
+        rx.shelved(
+            "sessions:live",
+            || Self::live_rows(rx),
+            |rows: &Vec<Result<Record, UnreadRow>>| pick(rows),
+        )
     }
 
     pub fn live_rows(conn: &impl AsRx) -> Result<Vec<Result<Record, UnreadRow>>, Error> {
@@ -557,15 +583,14 @@ impl Record {
 
     pub fn worker_of_pr(conn: &impl AsRx, pr: &str) -> Result<Option<Record>, Error> {
         let rx = conn.as_rx();
-        if let Some(Ok(worker)) = rx.shelved(
-            "sessions:live",
-            || Self::live(&rx),
-            |live: &Vec<Record>| {
-                live.iter()
+        if let Some(Ok(Some(worker))) = Self::shelved_live(&rx, |rows| {
+            rows.iter().all(Result::is_ok).then(|| {
+                rows.iter()
+                    .flatten()
                     .find(|one| one.pr == pr && !matches!(one.kind, Kind::Review | Kind::Chat))
                     .cloned()
-            },
-        ) {
+            })
+        }) {
             return Ok(worker);
         }
         rx.query_opt(

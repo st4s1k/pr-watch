@@ -46,7 +46,7 @@ impl Reopen<'_> {
         ticket.step() == Some(Step::Plan)
             && Self::fixing(conn, key)
             && prs::open(prs.of(key)).is_none()
-            && ticket.sessions(conn).is_empty()
+            && ticket.has_no_session(conn)
     }
 
     pub fn fixing(conn: &impl AsRx, key: &str) -> bool {
@@ -108,7 +108,7 @@ impl Reopen<'_> {
         let (state_dir, key) = (self.state_dir, self.key);
         let planned = lane.read(|conn| {
             self.free(conn)?;
-            if !Ticket::of(conn, key).sessions(conn).is_empty() {
+            if !Ticket::of(conn, key).sessions(conn)?.is_empty() {
                 return Ok::<_, Error>(Err(format!("{key}: a session works on it")));
             }
             let data = Read::kept(conn);

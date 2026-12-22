@@ -238,7 +238,7 @@ impl TicketRun<'_> {
         let state_dir = self.state_dir;
         let (outcome, session) = lane.read(|conn| {
             let ticket = Ticket::of(conn, key);
-            let live = ticket.sessions(conn).pop();
+            let live = ticket.sessions(conn)?.pop();
             let on_it = if live.is_some() {
                 None
             } else {
@@ -384,14 +384,26 @@ impl TicketRun<'_> {
         version: Option<prw_types::StateVersion>,
         now: i64,
     ) -> Result<String, Error> {
-        let pinned = lane.read(|conn| Ticket::of(conn, key).pinned(version))??;
+        let (pinned, seen) = lane.read(|conn| {
+            let ticket = Ticket::of(conn, key);
+            Ok::<_, Error>((ticket.pinned(version)?, ticket.sessions(conn)?))
+        })??;
         let (own, shared) = (key.to_string(), Arc::clone(reg));
         lane.write(move |conn| {
             Ticket::of(conn, &own).move_as(conn, &shared, StepEvent::Stop, Who::You, pinned, now)
         })??;
         let end = End::of(self.state_dir, self.sessions, self.programs);
-        let ended = lane
-            .read(|conn| Ticket::of(conn, key).sessions(conn))?
+        let live = lane
+            .read(|conn| Ticket::of(conn, key).sessions(conn))
+            .map_err(Error::from)
+            .flatten()
+            .unwrap_or_else(|why| {
+                log::action(&format!(
+                    "tickets: {key}: stopped, only the sessions seen before are ended: {why}"
+                ));
+                seen
+            });
+        let ended = live
             .iter()
             .filter(|session| end.close_in(lane, session).is_ok())
             .count();
@@ -679,7 +691,7 @@ impl TicketRun<'_> {
     ) -> Result<Heard, Error> {
         let text = &prw_sessions::story::StoryLine::of(self.state_dir).added(session, text);
         let ran = if Ticket::of(conn, &session.key.to_string())
-            .sessions(conn)
+            .sessions(conn)?
             .iter()
             .any(|one| one.id == session.id)
         {
@@ -727,8 +739,10 @@ impl TicketRun<'_> {
 
     pub(crate) fn tell_to_finish(&self, conn: &mut Db, key: &str) -> Option<FinishOutcome> {
         let ticket = Ticket::of(conn, key);
-        if !ticket.told(conn, self.state_dir) {
-            return None;
+        match ticket.told(conn, self.state_dir) {
+            Ok(true) => {}
+            Ok(false) => return None,
+            Err(why) => return Some(FinishPlan::on_err(key, &why.to_string())),
         }
         let read = match Read::kept_checked(conn) {
             Ok(read) => read,

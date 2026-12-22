@@ -42,7 +42,9 @@ impl BuildStart<'_> {
                 return Err(Error::Refused(StoryPlan::build_it_refusal(self.key, word)));
             }
             Steps::builds(self.run.state_dir, conn, self.key)?;
-            ticket.pinned(self.version)
+            let pinned = ticket.pinned(self.version)?;
+            ticket.sessions(conn)?;
+            Ok(pinned)
         })??;
         let (own, shared, who, why, now) = (
             self.key.to_string(),
@@ -80,12 +82,15 @@ impl BuildStart<'_> {
         let (own, shared, now) = (self.key.to_string(), Arc::clone(self.reg), self.now);
         if let Err(err) = lane.write(move |conn| {
             let ticket = Ticket::of(conn, &own);
-            if ticket
-                .sessions(conn)
-                .iter()
-                .any(|one| one.kind == Kind::Build)
-            {
-                return;
+            match ticket.sessions(conn) {
+                Ok(live) if live.iter().any(|one| one.kind == Kind::Build) => return,
+                Ok(_) => {}
+                Err(why) => {
+                    log::action(&format!(
+                        "tickets: {own}: not moved back after failed build start: {why}"
+                    ));
+                    return;
+                }
             }
             if let Err(back) = ticket.advance(
                 conn,
@@ -126,7 +131,7 @@ impl BuildStart<'_> {
         let input = self.run.build_input_in(lane, key, &session)?;
         let input = input.as_str();
         let end = End::of(state_dir, self.run.sessions, self.run.programs);
-        for live in lane.read(|conn| Ticket::of(conn, key).sessions(conn))? {
+        for live in lane.read(|conn| Ticket::of(conn, key).sessions(conn))?? {
             end.close_in(lane, &live)?;
         }
         match choice {

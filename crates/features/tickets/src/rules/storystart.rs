@@ -27,6 +27,11 @@ pub enum StopSubtask {
     Skip,
 }
 
+pub struct NotStopped {
+    pub key: String,
+    pub why: String,
+}
+
 pub struct ShownTurn {
     pub key: String,
     pub turn: Value,
@@ -109,6 +114,17 @@ impl StoryPlan {
 
     pub fn stop_reply(key: &str, stopped: usize) -> Option<String> {
         (stopped > 0).then(|| format!("{key}: stopped, {stopped} subtask(s)"))
+    }
+
+    pub fn stop_reply_partly(key: &str, stopped: usize, left: &[NotStopped]) -> String {
+        let named: Vec<String> = left
+            .iter()
+            .map(|one| format!("{}, {}", one.key, one.why))
+            .collect();
+        format!(
+            "{key}: {stopped} stopped. Not stopped: {}",
+            named.join("; ")
+        )
     }
 
     pub fn build_it_refusal(key: &str, step_word: Option<&str>) -> String {

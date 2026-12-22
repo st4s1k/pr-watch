@@ -1,5 +1,5 @@
 use crate::prw::Prw;
-use crate::toolfeed::{Feed, Presses};
+use crate::toolfeed::{Feed, Presses, Said};
 use crate::toolparts::ToolEdits;
 pub use prw_answers::repostool::{
     Blank, Cell, Choice, Column, Fixed, FixedLine, FixedSwitch, Found, Grid, Group, LegendKey,
@@ -162,6 +162,94 @@ impl GroupEditor {
     }
 }
 
+struct SentText {
+    draft: String,
+    value: String,
+    typed: bool,
+}
+
+impl SentText {
+    fn of(act: &ReposAct, drafts: &BTreeMap<String, String>) -> Option<Self> {
+        let (draft, value) = match act {
+            ReposAct::RepoSet { repo, key, value } => (format!("repo {repo} {key}"), value),
+            ReposAct::RuleSave {
+                n: Some(n), who, ..
+            } => (format!("rule {n} who"), who),
+            ReposAct::RuleSave { n: None, .. }
+            | ReposAct::RepoStop { .. }
+            | ReposAct::RuleDrop { .. }
+            | ReposAct::RuleMove { .. }
+            | ReposAct::GroupSave { .. }
+            | ReposAct::GroupDrop { .. }
+            | ReposAct::PresetOpen { .. }
+            | ReposAct::PresetSave { .. }
+            | ReposAct::PresetUse { .. }
+            | ReposAct::PresetDelete { .. }
+            | ReposAct::RefsAdd { .. }
+            | ReposAct::RefsDrop { .. }
+            | ReposAct::RefsFetch => return None,
+        };
+        Some(SentText {
+            typed: drafts.contains_key(&draft),
+            value: value.clone(),
+            draft,
+        })
+    }
+
+    fn clear_from(&self, drafts: &mut BTreeMap<String, String>) {
+        if drafts.get(&self.draft) == Some(&self.value) {
+            drafts.remove(&self.draft);
+        }
+    }
+
+    fn is_taken_back(&self, drafts: &BTreeMap<String, String>) -> bool {
+        self.typed && !drafts.contains_key(&self.draft)
+    }
+}
+
+struct SentPress {
+    text: Option<SentText>,
+    rule: Option<usize>,
+    shown: Option<Arc<ReposAnswer>>,
+}
+
+impl SentPress {
+    fn moved_other_rules(&self, now: Option<&ReposAnswer>) -> bool {
+        let (Some(shown), Some(now)) = (&self.shown, now) else {
+            return false;
+        };
+        let stays = |was: &RuleRow| {
+            Self::rows(now)
+                .find(|row| row.n == was.n)
+                .is_some_and(|row| Self::is_same_rule(was, row))
+        };
+        Self::rows(shown).any(|was| Some(was.n) != self.rule && !stays(was))
+    }
+
+    fn rows(answer: &ReposAnswer) -> impl Iterator<Item = &RuleRow> {
+        answer.rules.groups.iter().flat_map(|group| &group.rows)
+    }
+
+    fn is_same_rule(was: &RuleRow, now: &RuleRow) -> bool {
+        let mut used = was.switches.iter().filter(|switch| was.uses(&switch.key));
+        was.repo == now.repo
+            && was.who == now.who
+            && was.level == now.level
+            && used.all(|switch| was.switch(&switch.key) == now.switch(&switch.key))
+    }
+}
+
+struct WaitingField {
+    key: String,
+    act: ReposAct,
+    text: SentText,
+}
+
+struct Refusal {
+    text: SentText,
+    said: Said,
+}
+
 #[derive(Default)]
 pub struct ReposState {
     pub feed: Feed<ReposAnswer>,
@@ -177,6 +265,9 @@ pub struct ReposState {
     pub deleting: Option<String>,
     pub preset_errors: BTreeMap<String, String>,
     pub changed: bool,
+    sent: BTreeMap<String, SentPress>,
+    waiting: BTreeMap<String, WaitingField>,
+    refusals: BTreeMap<String, Refusal>,
     labels_for: Option<Arc<ReposAnswer>>,
     labels: Arc<ReposLabels>,
 }
@@ -211,6 +302,13 @@ impl ReposState {
     }
 
     pub fn send(&mut self, key: &str, act: ReposAct, prw: &dyn Prw) {
+        if self.press(key, act, prw) {
+            self.refusals.remove(key);
+        }
+    }
+
+    fn press(&mut self, key: &str, act: ReposAct, prw: &dyn Prw) -> bool {
+        let text = SentText::of(&act, &self.drafts);
         let press = ReposPress {
             stamp: self
                 .feed
@@ -218,9 +316,32 @@ impl ReposState {
                 .as_ref()
                 .filter(|shown| !shown.stamp.is_empty())
                 .map(|shown| shown.stamp.clone()),
-            act,
+            act: act.clone(),
         };
-        self.presses.send(key, || prw.repos_tool_press(press));
+        let went = self.presses.send(key, || prw.repos_tool_press(press));
+        if went {
+            let rule = if let ReposAct::RuleSave { n, .. } = act {
+                n
+            } else {
+                None
+            };
+            let shown = self.feed.answer.clone();
+            self.sent
+                .insert(key.to_string(), SentPress { text, rule, shown });
+        } else if let (Some(text), ReposAct::RepoSet { .. }) = (text, &act) {
+            let key = key.to_string();
+            self.waiting
+                .insert(text.draft.clone(), WaitingField { key, act, text });
+        }
+        went
+    }
+
+    fn send_waiting(&mut self, prw: &dyn Prw) {
+        for field in std::mem::take(&mut self.waiting).into_values() {
+            if !field.text.is_taken_back(&self.drafts) {
+                self.press(&field.key, field.act, prw);
+            }
+        }
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {
@@ -229,13 +350,37 @@ impl ReposState {
             .presses
             .poll_checked_with(|o| (o.ok, o.message.clone()))
         {
+            let Some(sent) = self.sent.remove(&key) else {
+                continue;
+            };
             if let Ok(outcome) = result {
-                self.pressed(&key, &outcome);
+                self.pressed(&key, &sent, &outcome);
             }
+            self.keep_refusal(&key, sent.text);
+        }
+        self.send_waiting(prw);
+    }
+
+    fn keep_refusal(&mut self, key: &str, text: Option<SentText>) {
+        let kept = self.refusals.remove(key);
+        if let Some(said) = self.presses.said(key).filter(|said| !said.ok).cloned() {
+            if let Some(text) = text {
+                self.refusals
+                    .insert(key.to_string(), Refusal { text, said });
+            }
+            return;
+        }
+        let Some(refusal) = kept else {
+            return;
+        };
+        let saved_since = text.is_some_and(|text| text.draft == refusal.text.draft);
+        if !saved_since && !refusal.text.is_taken_back(&self.drafts) {
+            self.presses.say(key, refusal.said.clone());
+            self.refusals.insert(key.to_string(), refusal);
         }
     }
 
-    fn pressed(&mut self, key: &str, outcome: &ReposPressOutcome) {
+    fn pressed(&mut self, key: &str, sent: &SentPress, outcome: &ReposPressOutcome) {
         if let Some(view) = &outcome.view {
             self.feed.answer = Some(Arc::new(view.clone()));
         }
@@ -250,16 +395,27 @@ impl ReposState {
         }
         self.changed |= key != "preset open";
         let kept = |prefix: &str| key.starts_with(prefix);
+        let moved = sent.moved_other_rules(outcome.view.as_ref());
         if kept("repo ") {
             self.stopping = None;
-            let name = key.trim_start_matches("repo ");
-            self.drafts
-                .retain(|draft, _| !draft.starts_with(&format!("repo {name} ")));
+            if let Some(text) = &sent.text {
+                text.clear_from(&mut self.drafts);
+            } else {
+                let own = format!("{key} ");
+                self.drafts.retain(|draft, _| !draft.starts_with(&own));
+                self.waiting.retain(|draft, _| !draft.starts_with(&own));
+            }
         } else if key == "rule new" {
             self.new_rule = None;
             self.sent_rule = None;
+            if moved {
+                self.clear_rule_drafts();
+            }
         } else if kept("rule group ") {
-            self.drafts.retain(|draft, _| !draft.starts_with("rule "));
+            match &sent.text {
+                Some(text) if !moved => text.clear_from(&mut self.drafts),
+                _ => self.clear_rule_drafts(),
+            }
         } else if kept("rule ") {
             let own = format!("{key} ");
             self.drafts
@@ -286,5 +442,9 @@ impl ReposState {
         } else if key == "refs" {
             self.drafts.remove("refs");
         }
+    }
+
+    fn clear_rule_drafts(&mut self) {
+        self.drafts.retain(|draft, _| !draft.starts_with("rule "));
     }
 }

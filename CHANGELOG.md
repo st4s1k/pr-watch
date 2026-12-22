@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings › Repos keeps what you typed when another save answers
+
+- **Fixed** In Settings › Repos, a text you typed is no longer lost when another save of the same repo or rule group answers. A repo's field you leave while another save of that repo is on its way is saved right after it. If a save is refused, its reason stays in view while the other fields are saved. Before, the answer emptied the other boxes and the field went back to its old value, with nothing to say so.
+- **Fixed** When a save moves the author rules to other places, a typed author that is not saved yet goes back to the saved one. Before, after you added a rule, that text could be saved to another rule.
+
 ### A session still hears that its PR is ready when PR Watch could not read the PR or the session
 
 - **Fixed** When PR Watch turns a draft PR ready but cannot read the PR or its session, it now shows a warning. It tries again at the next check. Before, it gave up without a word, so the session never heard that the PR was ready for review.

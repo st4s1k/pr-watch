@@ -113,6 +113,10 @@ impl<R> Presses<R> {
         self.says.get(key)
     }
 
+    pub fn say(&mut self, key: &str, said: Said) {
+        self.says.insert(key.to_string(), said);
+    }
+
     pub fn forget(&mut self, key: &str) {
         self.says.remove(key);
     }

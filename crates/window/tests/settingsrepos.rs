@@ -1038,6 +1038,422 @@ fn an_added_reference_clears_the_box() {
     assert!(!state.drafts.contains_key("refs"));
 }
 
+fn drafts_of(texts: &[(&str, &str)]) -> std::collections::BTreeMap<String, String> {
+    texts
+        .iter()
+        .map(|(name, text)| ((*name).to_string(), (*text).to_string()))
+        .collect()
+}
+
+fn state_typed(texts: &[(&str, &str)]) -> prw_window::repostool::ReposState {
+    let mut state = prw_window::repostool::ReposState::default();
+    state.drafts = drafts_of(texts);
+    state
+}
+
+fn save_who(n: usize, who: &str) -> prw_window::repostool::ReposAct {
+    prw_window::repostool::RuleDraft {
+        who: who.into(),
+        level: "full".into(),
+        ..Default::default()
+    }
+    .act(Some(n))
+}
+
+fn set_web(key: &str, value: &str) -> prw_window::repostool::ReposAct {
+    prw_window::repostool::ReposAct::RepoSet {
+        repo: "acme/web".into(),
+        key: key.into(),
+        value: value.into(),
+    }
+}
+
+fn stop_web() -> prw_window::repostool::ReposAct {
+    prw_window::repostool::ReposAct::RepoStop {
+        repo: "acme/web".into(),
+    }
+}
+
+#[test]
+fn saving_the_author_of_one_rule_keeps_the_author_typed_in_another() {
+    let mut state = state_typed(&[
+        ("rule 1 who", "dana-example"),
+        ("rule 3 who", "erin-example"),
+    ]);
+    state.send("rule group core", save_who(1, "dana-example"), &OkPrw);
+    state.poll(&OkPrw);
+    assert_eq!(state.drafts, drafts_of(&[("rule 3 who", "erin-example")]));
+}
+
+#[test]
+fn a_level_saved_with_the_old_author_keeps_the_author_typed_in_that_rule() {
+    let mut state = state_typed(&[("rule 1 who", "erin-example")]);
+    state.send("rule group core", save_who(1, "dana-example"), &OkPrw);
+    state.poll(&OkPrw);
+    assert_eq!(state.drafts, drafts_of(&[("rule 1 who", "erin-example")]));
+}
+
+#[test]
+fn saving_one_field_of_a_repo_keeps_the_text_typed_in_another() {
+    let mut state = state_typed(&[
+        ("repo acme/web folder", "/src/web"),
+        ("repo acme/web name", "web"),
+    ]);
+    state.send("repo acme/web", set_web("name", "web"), &OkPrw);
+    state.poll(&OkPrw);
+    assert_eq!(
+        state.drafts,
+        drafts_of(&[("repo acme/web folder", "/src/web")])
+    );
+}
+
+#[test]
+fn a_repo_field_typed_over_since_its_save_keeps_the_newer_text() {
+    let mut state = state_typed(&[("repo acme/web name", "abcd")]);
+    state.send("repo acme/web", set_web("name", "abc"), &OkPrw);
+    state.poll(&OkPrw);
+    assert_eq!(state.drafts, drafts_of(&[("repo acme/web name", "abcd")]));
+}
+
+#[test]
+fn removing_a_rule_clears_every_rule_text_and_stopping_a_repo_clears_only_its_own() {
+    let mut state = state_typed(&[
+        ("repo acme/api name", "api"),
+        ("repo acme/web folder", "/src/web"),
+        ("repo acme/web name", "web"),
+        ("rule 1 who", "dana-example"),
+        ("rule 3 who", "erin-example"),
+    ]);
+    let drop = prw_window::repostool::ReposAct::RuleDrop { n: 1 };
+    state.send("rule group core", drop, &OkPrw);
+    state.poll(&OkPrw);
+    assert_eq!(
+        state.drafts,
+        drafts_of(&[
+            ("repo acme/api name", "api"),
+            ("repo acme/web folder", "/src/web"),
+            ("repo acme/web name", "web"),
+        ])
+    );
+    state.send("repo acme/web", stop_web(), &OkPrw);
+    state.poll(&OkPrw);
+    assert_eq!(state.drafts, drafts_of(&[("repo acme/api name", "api")]));
+}
+
+type HeldAnswer =
+    std::sync::mpsc::SyncSender<Result<prw_window::repostool::ReposPressOutcome, String>>;
+
+#[derive(Default)]
+struct HeldPrw {
+    presses: Mutex<Vec<prw_window::repostool::ReposPress>>,
+    answers: Mutex<Vec<HeldAnswer>>,
+}
+
+impl HeldPrw {
+    fn acts(&self) -> Vec<prw_window::repostool::ReposAct> {
+        let presses = self.presses.lock().unwrap();
+        presses.iter().map(|press| press.act.clone()).collect()
+    }
+
+    fn last_stamp(&self) -> Option<String> {
+        let presses = self.presses.lock().unwrap();
+        presses.last().and_then(|press| press.stamp.clone())
+    }
+
+    fn answer(&self, ok: bool, words: &str) {
+        let view = ReposAnswer {
+            stamp: format!("after {words}"),
+            ..Default::default()
+        };
+        self.answer_with(ok, words, view);
+    }
+
+    fn answer_with(&self, ok: bool, words: &str, view: ReposAnswer) {
+        let outcome = prw_window::repostool::ReposPressOutcome {
+            ok,
+            message: words.into(),
+            view: Some(view),
+            ..Default::default()
+        };
+        let sender = self.answers.lock().unwrap().remove(0);
+        sender.send(Ok(outcome)).unwrap();
+    }
+}
+
+impl prw_window::prw::Prw for HeldPrw {
+    fn repos_tool_press(
+        &self,
+        press: prw_window::repostool::ReposPress,
+    ) -> std::sync::mpsc::Receiver<Result<prw_window::repostool::ReposPressOutcome, String>> {
+        let (send, receive) = std::sync::mpsc::sync_channel(1);
+        self.presses.lock().unwrap().push(press);
+        self.answers.lock().unwrap().push(send);
+        receive
+    }
+}
+
+#[test]
+fn a_repo_field_left_while_a_save_is_on_its_way_is_saved_after_it() {
+    let prw = HeldPrw::default();
+    let mut state = state_typed(&[
+        ("repo acme/web folder", "/src/web"),
+        ("repo acme/web name", "web"),
+    ]);
+    let (name, folder) = (set_web("name", "web"), set_web("folder", "/src/web"));
+    state.send("repo acme/web", name.clone(), &prw);
+    state.send("repo acme/web", folder.clone(), &prw);
+    assert_eq!(prw.acts(), std::slice::from_ref(&name));
+    state.poll(&prw);
+    assert_eq!(prw.acts(), std::slice::from_ref(&name));
+    prw.answer(true, "the name");
+    state.poll(&prw);
+    assert_eq!(prw.acts(), [name, folder]);
+    assert_eq!(prw.last_stamp().as_deref(), Some("after the name"));
+    prw.answer(true, "the folder");
+    state.poll(&prw);
+    assert_eq!(state.drafts, drafts_of(&[]));
+}
+
+#[test]
+fn a_refused_save_keeps_every_text_and_the_field_left_meanwhile_still_goes_out() {
+    let prw = HeldPrw::default();
+    let typed = [
+        ("repo acme/web folder", "/src/web"),
+        ("repo acme/web name", "web"),
+    ];
+    let mut state = state_typed(&typed);
+    let (name, folder) = (set_web("name", "web"), set_web("folder", "/src/web"));
+    state.send("repo acme/web", name.clone(), &prw);
+    state.send("repo acme/web", folder.clone(), &prw);
+    prw.answer(false, "now");
+    state.poll(&prw);
+    assert_eq!(state.drafts, drafts_of(&typed));
+    assert_eq!(prw.acts(), [name, folder]);
+}
+
+#[test]
+fn the_newest_text_of_a_waiting_field_is_the_one_that_goes_out() {
+    let prw = HeldPrw::default();
+    let mut state = state_typed(&[("repo acme/web folder", "/src/new")]);
+    state.send("repo acme/web", set_web("name", "web"), &prw);
+    state.send("repo acme/web", set_web("folder", "/src/old"), &prw);
+    state.send("repo acme/web", set_web("folder", "/src/new"), &prw);
+    prw.answer(true, "now");
+    state.poll(&prw);
+    prw.answer(true, "later");
+    state.poll(&prw);
+    let sent = [set_web("name", "web"), set_web("folder", "/src/new")];
+    assert_eq!(prw.acts(), sent);
+}
+
+#[test]
+fn a_waiting_text_taken_back_before_it_went_out_is_not_saved() {
+    let prw = HeldPrw::default();
+    let mut state = state_typed(&[("repo acme/web folder", "/src/web")]);
+    state.send("repo acme/web", set_web("name", "web"), &prw);
+    state.send("repo acme/web", set_web("folder", "/src/web"), &prw);
+    state.drafts.remove("repo acme/web folder");
+    prw.answer(true, "now");
+    state.poll(&prw);
+    assert_eq!(prw.acts(), [set_web("name", "web")]);
+}
+
+#[test]
+fn stopping_a_repo_drops_what_still_waited_to_be_saved_for_it() {
+    let prw = HeldPrw::default();
+    let mut state = state_typed(&[]);
+    state.send("repo acme/web", stop_web(), &prw);
+    state.send("repo acme/web", set_web("auto_review", "false"), &prw);
+    prw.answer(true, "now");
+    state.poll(&prw);
+    assert_eq!(prw.acts(), [stop_web()]);
+}
+
+fn shown_rules(whos: &[&str]) -> ReposAnswer {
+    let rows = whos
+        .iter()
+        .enumerate()
+        .map(|(n, who)| prw_window::repostool::RuleRow {
+            n,
+            who: (*who).into(),
+            level: "full".into(),
+            ..Default::default()
+        })
+        .collect();
+    let mut answer = ReposAnswer::default();
+    answer.rules.groups = vec![prw_window::repostool::RuleGroup {
+        rows,
+        ..Default::default()
+    }];
+    answer
+}
+
+const TYPED_AUTHORS: [(&str, &str); 2] = [
+    ("rule 1 who", "erin-example"),
+    ("rule 3 who", "dana-example"),
+];
+
+fn drafts_after_rule_press(
+    key: &str,
+    act: prw_window::repostool::ReposAct,
+    after: ReposAnswer,
+) -> std::collections::BTreeMap<String, String> {
+    let prw = HeldPrw::default();
+    let mut state = state_typed(&TYPED_AUTHORS);
+    state.feed.answer = Some(Arc::new(shown_rules(&["ann", "bob", "cy", "dee"])));
+    state.send(key, act, &prw);
+    prw.answer_with(true, "", after);
+    state.poll(&prw);
+    state.drafts
+}
+
+#[test]
+fn a_rule_save_that_moves_another_rule_clears_every_typed_author() {
+    let after = shown_rules(&["dana-example", "ann", "bob", "cy"]);
+    let left = drafts_after_rule_press("rule group core", save_who(3, "dana-example"), after);
+    assert_eq!(left, drafts_of(&[]));
+}
+
+#[test]
+fn a_rule_save_that_moves_no_other_rule_keeps_the_author_typed_in_another() {
+    let after = shown_rules(&["ann", "bob", "cy", "dana-example"]);
+    let left = drafts_after_rule_press("rule group core", save_who(3, "dana-example"), after);
+    assert_eq!(left, drafts_of(&[("rule 1 who", "erin-example")]));
+}
+
+#[test]
+fn a_new_rule_that_moves_the_others_clears_every_typed_author() {
+    let act = prw_window::repostool::RuleDraft {
+        who: "fay-example".into(),
+        ..Default::default()
+    }
+    .act(None);
+    let after = shown_rules(&["fay-example", "ann", "bob", "cy", "dee"]);
+    assert_eq!(
+        drafts_after_rule_press("rule new", act.clone(), after),
+        drafts_of(&[])
+    );
+    let last = shown_rules(&["ann", "bob", "cy", "dee", "fay-example"]);
+    assert_eq!(
+        drafts_after_rule_press("rule new", act, last),
+        drafts_of(&TYPED_AUTHORS)
+    );
+}
+
+#[test]
+fn a_moved_rule_is_seen_also_when_a_reread_showed_it_before_the_save_answered() {
+    let prw = HeldPrw::default();
+    let mut state = state_typed(&TYPED_AUTHORS);
+    let after = shown_rules(&["dana-example", "ann", "bob", "cy"]);
+    state.feed.answer = Some(Arc::new(shown_rules(&["ann", "bob", "cy", "dee"])));
+    state.send("rule group core", save_who(3, "dana-example"), &prw);
+    state.feed.answer = Some(Arc::new(after.clone()));
+    prw.answer_with(true, "", after);
+    state.poll(&prw);
+    assert_eq!(state.drafts, drafts_of(&[]));
+}
+
+#[test]
+fn a_switch_the_save_took_off_a_rule_not_reviewed_is_not_a_move() {
+    let with_switch = |level: &str, on: &str| {
+        let mut answer = shown_rules(&["ann", "bob", "cy", "dana-example"]);
+        let row = &mut answer.rules.groups[0].rows[0];
+        row.level = level.into();
+        row.hidden = level == "none";
+        row.switches = vec![prw_window::repostool::RuleSwitch {
+            key: "suggest_conflicts".into(),
+            choices: vec![prw_window::repostool::Choice {
+                v: on.into(),
+                on: true,
+                ..Default::default()
+            }],
+            ..Default::default()
+        }];
+        answer
+    };
+    let left = |level: &str| {
+        let prw = HeldPrw::default();
+        let mut state = state_typed(&TYPED_AUTHORS);
+        state.feed.answer = Some(Arc::new(with_switch(level, "on")));
+        state.send("rule group core", save_who(3, "dana-example"), &prw);
+        prw.answer_with(true, "", with_switch(level, ""));
+        state.poll(&prw);
+        state.drafts
+    };
+    assert_eq!(left("none"), drafts_of(&[("rule 1 who", "erin-example")]));
+    assert_eq!(left("full"), drafts_of(&[]));
+}
+
+const NO_FOLDER: &str = "no such folder";
+
+fn folder_refused_while(waiting: &[(&str, &str)]) -> (HeldPrw, prw_window::repostool::ReposState) {
+    let prw = HeldPrw::default();
+    let mut state = state_typed(&[("repo acme/web folder", "/src/web")]);
+    state.send("repo acme/web", set_web("folder", "/src/web"), &prw);
+    for (key, value) in waiting {
+        let draft = format!("repo acme/web {key}");
+        state.drafts.insert(draft, (*value).into());
+        state.send("repo acme/web", set_web(key, value), &prw);
+    }
+    prw.answer(false, NO_FOLDER);
+    state.poll(&prw);
+    (prw, state)
+}
+
+fn refusal_shown(state: &prw_window::repostool::ReposState) -> Option<&str> {
+    let said = state.presses.said("repo acme/web")?;
+    (!said.ok).then_some(said.words.as_str())
+}
+
+#[test]
+fn a_refused_field_says_why_again_once_the_fields_that_waited_are_saved() {
+    let (prw, mut state) = folder_refused_while(&[("host", "git.example"), ("name", "web")]);
+    for _ in 0..2 {
+        prw.answer(true, "Saved");
+        state.poll(&prw);
+    }
+    assert_eq!(prw.acts().len(), 3);
+    assert_eq!(refusal_shown(&state), Some(NO_FOLDER));
+    assert_eq!(
+        state.drafts,
+        drafts_of(&[("repo acme/web folder", "/src/web")])
+    );
+}
+
+#[test]
+fn a_refused_text_taken_back_or_saved_since_says_nothing_any_more() {
+    let (prw, mut state) = folder_refused_while(&[("name", "web")]);
+    state.drafts.remove("repo acme/web folder");
+    prw.answer(true, "Saved");
+    state.poll(&prw);
+    assert_eq!(refusal_shown(&state), None);
+
+    let (prw, mut state) = folder_refused_while(&[("folder", "/src/other")]);
+    let typing = "/src/other/one".to_string();
+    state.drafts.insert("repo acme/web folder".into(), typing);
+    prw.answer(true, "Saved");
+    state.poll(&prw);
+    assert_eq!(refusal_shown(&state), None);
+}
+
+#[test]
+fn a_field_that_waited_and_is_refused_too_shows_its_own_words() {
+    let (prw, mut state) = folder_refused_while(&[("name", "web")]);
+    prw.answer(false, "no such name");
+    state.poll(&prw);
+    assert_eq!(refusal_shown(&state), Some("no such name"));
+}
+
+#[test]
+fn a_refusal_is_gone_once_you_save_a_field_of_that_repo_yourself() {
+    let (prw, mut state) = folder_refused_while(&[]);
+    assert_eq!(refusal_shown(&state), Some(NO_FOLDER));
+    state.send("repo acme/web", set_web("name", "web"), &prw);
+    prw.answer(true, "Saved");
+    state.poll(&prw);
+    assert_eq!(refusal_shown(&state), None);
+}
+
 #[test]
 fn removing_another_group_keeps_an_open_editor_and_the_saved_group_closes_its_own() {
     let editor = |was: &str| prw_window::repostool::GroupEditor {

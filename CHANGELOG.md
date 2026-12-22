@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket moved to another repo leaves no empty checkout behind in the old one
+
+- **Fixed** When a ticket moves to another repo, PR Watch removes its checkout in the old repo at a check soon after. Before, each move left a full copy of the old repo on your disk for good. A checkout with a change or an unpushed commit stays, and the log says where.
+
 ### No update installs while config.json does not read, and PR Watch says why
 
 - **Fixed** With a typo in `config.json`, an automatic update now waits. It installs by itself once the file reads again. **Update** and **Install PR Watch Plus** install nothing meanwhile. They say what is wrong in the file, and to correct it or press **Undo last save** in Settings. Before, the update installed and restarted PR Watch on the broken file.

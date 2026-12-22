@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use prw_core::git::{self, Files, Git};
+use prw_core::git::{self, Git, OwnWork};
 use prw_core::GitError;
 use prw_types::statedir::StateDir;
 
@@ -59,15 +59,9 @@ impl<'a> Worktrees<'a> {
     }
 
     fn work(git: &dyn Git, worktree: &Path) -> Option<String> {
-        match git.files(worktree, Files::Changed) {
-            Ok(changed) if changed.is_empty() => {}
-            Ok(_) => return Some("it has a change".into()),
-            Err(failed) => return Some(format!("git status failed: {}", git::said(failed))),
-        }
-        match git.unpushed(worktree) {
-            Ok(false) => None,
-            Ok(true) => Some("it has a commit on no remote branch".into()),
-            Err(failed) => Some(format!("git rev-list failed: {}", git::said(failed))),
+        match OwnWork::of(git, worktree) {
+            Ok(own) => own.map(|own| own.to_string()),
+            Err(failed) => Some(format!("git could not be asked: {}", git::said(failed))),
         }
     }
 

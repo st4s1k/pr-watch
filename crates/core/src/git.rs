@@ -6,9 +6,11 @@ use prw_types::commitsha::CommitSha;
 
 mod aside;
 mod files;
+mod ownwork;
 mod setaside;
 pub use aside::Aside;
 pub use files::Files;
+pub use ownwork::OwnWork;
 pub use setaside::SetAside;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]

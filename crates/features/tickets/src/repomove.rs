@@ -13,6 +13,7 @@ use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 
 use crate::beforemove::BeforeMove;
+use crate::leftcheckout::LeftCheckout;
 use crate::ticket::Ticket;
 use crate::words::Words;
 use crate::work::Work;
@@ -85,18 +86,21 @@ impl RepoMove<'_> {
         how: &Restart,
     ) -> Result<String, Error> {
         let state_dir = self.state_dir;
-        let (session, work) = lane.read(|conn| {
+        let (session, work, takes_up) = lane.read(|conn| {
             let work = Words { session: "", key }.move_check(state_dir, conn, name)?;
             let session = Ticket::of(conn, key)
                 .last_session(conn)?
                 .ok_or_else(|| Error::NoSessionWorks(key.to_string()))?;
-            Ok::<_, Error>((session, work))
+            let takes_up = LeftCheckout::noted(conn, key, name)?;
+            Ok::<_, Error>((session, work, takes_up))
         })??;
         let folder =
             Work::checkout(state_dir, self.git, self.branches, name, key)?.unwrap_or_default();
         let before = BeforeMove {
             key: key.to_string(),
             session,
+            leaves: LeftCheckout::behind(state_dir, key, &work),
+            takes_up,
             work,
         };
         let (repo, kept, moving) = (name.to_string(), folder.clone(), before.clone());

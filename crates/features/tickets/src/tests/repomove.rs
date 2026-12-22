@@ -132,7 +132,7 @@ impl Moved {
         std::fs::create_dir_all(clone.join(".git")).unwrap();
         let target = dir.ticket_worktree(&"billing".parse().unwrap(), &"PRJ-1".parse().unwrap());
         std::fs::create_dir_all(&target).unwrap();
-        let old = path.join("old");
+        let old = dir.ticket_worktree(&"orders".parse().unwrap(), &"PRJ-1".parse().unwrap());
         let project_name: String = old
             .to_string_lossy()
             .chars()
@@ -199,6 +199,30 @@ impl Moved {
             )
             .returning(|_, _, _| Ok(()));
         git
+    }
+
+    fn left(conn: &Db) -> Vec<(String, String)> {
+        prw_store::keep::Keep::on(conn)
+            .notes("ticket-left")
+            .unwrap()
+    }
+
+    fn note(repo: &str, folder: &std::path::Path) -> (String, String) {
+        (format!("PRJ-1/{repo}"), folder.display().to_string())
+    }
+
+    fn note_left(conn: &Db, repo: &str, folder: &std::path::Path) {
+        let (name, folder) = Self::note(repo, folder);
+        prw_store::keep::Keep::on(conn)
+            .note_put("ticket-left", &name, &folder)
+            .unwrap();
+    }
+
+    fn started() -> MockSessions {
+        let mut sessions = Self::sessions();
+        sessions.expect_end().returning(|_| Ok(()));
+        sessions.expect_start().returning(|_, _, _, _| Ok(()));
+        sessions
     }
 
     fn sessions() -> MockSessions {
@@ -340,4 +364,85 @@ fn a_move_whose_restart_cannot_be_spawned_puts_the_ticket_back() {
     moved.is_put_back(&conn);
     drop(conn);
     let _ = std::fs::remove_dir_all(&moved.path);
+}
+
+#[test]
+fn a_move_notes_the_checkout_it_leaves_and_takes_up_the_one_it_goes_to() {
+    let moved = Moved::new("noted");
+    let mut conn = store::open(&moved.dir.db()).unwrap();
+    Moved::note_left(&conn, "billing", &moved.target);
+
+    moved
+        .run(
+            &mut conn,
+            &moved.git(1),
+            &Moved::started(),
+            &programs_with_claude(),
+            &Restart::Now,
+        )
+        .unwrap();
+
+    assert_eq!(Moved::left(&conn), [Moved::note("orders", &moved.old)]);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&moved.path);
+}
+
+#[test]
+fn a_move_from_a_folder_that_is_not_the_tickets_checkout_notes_nothing() {
+    for (tag, folder) in [("nofolder", ""), ("ownfolder", "/tmp/claude-1000/orders")] {
+        let moved = Moved::new(tag);
+        let mut conn = store::open(&moved.dir.db()).unwrap();
+        Work {
+            repo: "orders".into(),
+            folder: folder.into(),
+            branch: String::new(),
+        }
+        .keep(&mut conn, "PRJ-1")
+        .unwrap();
+
+        moved
+            .run(
+                &mut conn,
+                &moved.git(1),
+                &Moved::started(),
+                &programs_with_claude(),
+                &Restart::Now,
+            )
+            .unwrap();
+
+        assert_eq!(Moved::left(&conn), [], "{tag}");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&moved.path);
+    }
+}
+
+#[test]
+fn a_move_that_does_not_start_leaves_the_notes_as_they_were() {
+    for (tag, noted) in [("nonote", false), ("backnote", true)] {
+        let moved = Moved::new(tag);
+        let mut conn = store::open(&moved.dir.db()).unwrap();
+        if noted {
+            Moved::note_left(&conn, "billing", &moved.target);
+        }
+        let before = Moved::left(&conn);
+        let mut programs = programs_with_claude();
+        programs
+            .expect_prw()
+            .times(1)
+            .returning(|_, _| Err(std::io::Error::new(std::io::ErrorKind::NotFound, "no prw")));
+
+        let failed = moved.run(
+            &mut conn,
+            &moved.git(1),
+            &Moved::sessions(),
+            &programs,
+            &Restart::Detached,
+        );
+
+        assert!(failed.is_err());
+        moved.is_put_back(&conn);
+        assert_eq!(Moved::left(&conn), before, "{tag}");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(&moved.path);
+    }
 }

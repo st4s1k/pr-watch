@@ -52,6 +52,7 @@ mod heard;
 pub use prw_sessions::{Instructions, InstructionsError};
 mod keptlines;
 mod left;
+mod leftcheckout;
 mod lefthand;
 mod listing;
 mod localwork;

@@ -36,8 +36,19 @@ pub struct Work {
 
 impl Work {
     pub fn of(conn: &impl AsRx, key: &str) -> Option<Work> {
-        let kept: Value =
-            serde_json::from_str(&keep::Keep::on(conn).note_get(NOTE, key).ok().flatten()?).ok()?;
+        Self::read(&keep::Keep::on(conn).note_get(NOTE, key).ok().flatten()?)
+    }
+
+    pub(crate) fn any_in(conn: &impl AsRx, folder: &Path) -> Result<bool, WorkError> {
+        let kept = keep::Keep::on(conn).notes(NOTE)?;
+        Ok(kept
+            .iter()
+            .filter_map(|(_, note)| Self::read(note))
+            .any(|work| Path::new(&work.folder) == folder))
+    }
+
+    fn read(note: &str) -> Option<Work> {
+        let kept: Value = serde_json::from_str(note).ok()?;
         Some(Work {
             repo: kept["repo"].as_str()?.into(),
             folder: kept["folder"].as_str()?.into(),

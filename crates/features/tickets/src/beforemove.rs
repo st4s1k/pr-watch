@@ -4,14 +4,17 @@ use prw_sessions::record::Record;
 use prw_store::store::Db;
 use prw_types::SessionId;
 
+use crate::leftcheckout::LeftCheckout;
 use crate::work::Work;
 use crate::Error;
 
 #[derive(Clone)]
-pub struct BeforeMove {
-    pub key: String,
-    pub session: Record,
-    pub work: Work,
+pub(crate) struct BeforeMove {
+    pub(crate) key: String,
+    pub(crate) session: Record,
+    pub(crate) work: Work,
+    pub(crate) leaves: Option<LeftCheckout>,
+    pub(crate) takes_up: Option<LeftCheckout>,
 }
 
 impl BeforeMove {
@@ -25,6 +28,7 @@ impl BeforeMove {
         .keep(conn, &self.key)
         .map_err(Error::from)
         .and_then(|()| Record::retarget(conn, &id, self.session.kind, folder).map_err(Error::from))
+        .and_then(|()| Self::swap(conn, self.takes_up.as_ref(), self.leaves.as_ref()))
         .inspect_err(|_| {
             self.put_back(conn, &id)
                 .or_log("put a ticket back after a failed move");
@@ -42,7 +46,18 @@ impl BeforeMove {
             &self.session.folder,
         )
         .map_err(Error::from);
-        renamed.and(kept).and(target)
+        let noted = Self::swap(conn, self.leaves.as_ref(), self.takes_up.as_ref());
+        renamed.and(kept).and(target).and(noted)
+    }
+
+    fn swap(
+        conn: &Db,
+        in_use: Option<&LeftCheckout>,
+        left: Option<&LeftCheckout>,
+    ) -> Result<(), Error> {
+        in_use.map_or(Ok(()), |one| one.forget(conn))?;
+        left.map_or(Ok(()), |one| one.note(conn))?;
+        Ok(())
     }
 
     fn renamed(&self, conn: &mut Db, repo: &str) -> Result<SessionId, Error> {

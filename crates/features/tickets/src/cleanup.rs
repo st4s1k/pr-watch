@@ -3,7 +3,7 @@ use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use std::path::Path;
 
-use prw_core::git::{Files, Git};
+use prw_core::git::{Failed, Files, Git, OwnWork};
 use prw_core::log::OrLog;
 use prw_core::{log, GitError, HostError};
 use prw_sessions::record::Record;
@@ -13,6 +13,7 @@ use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::Value;
 
+use crate::leftcheckout::LeftCheckout;
 use crate::prs::Pr;
 use crate::ticket::Ticket;
 use crate::work::Work;
@@ -25,6 +26,13 @@ const OVER: [&str; 6] = [
     "over",
     "done",
 ];
+
+enum LeftFate {
+    InUse,
+    NoneToRemove,
+    Removed,
+    Stays(String),
+}
 
 pub struct Cleanup<'a> {
     pub state_dir: &'a StateDir,
@@ -75,7 +83,7 @@ impl Cleanup<'_> {
                     }
                     .keep(conn, key)
                     .or_log("clear work folder");
-                    let line = format!("{key}: its checkout in {} is removed", work.repo);
+                    let line = removed_line(key, &work.repo);
                     log::action(&line);
                     lines.push(line);
                 }
@@ -83,7 +91,66 @@ impl Cleanup<'_> {
                 Err(why) => lines.push(format!("{key}: its checkout stays: {why}")),
             }
         }
+        lines.extend(self.remove_left(conn, &live));
         lines
+    }
+
+    fn remove_left(&self, conn: &Db, live: &[Record]) -> Vec<String> {
+        let all = LeftCheckout::all(conn).unwrap_or_else(|why| {
+            log::action(&format!(
+                "checkouts left by a move stay: they could not be read: {why}"
+            ));
+            Vec::new()
+        });
+        all.iter()
+            .filter_map(|left| self.end_left(conn, left, live))
+            .collect()
+    }
+
+    fn end_left(&self, conn: &Db, left: &LeftCheckout, live: &[Record]) -> Option<String> {
+        let key = left.key();
+        let repo = left.repo().map(|repo| repo.to_string()).unwrap_or_default();
+        let line = match self.fate(conn, left, live) {
+            Ok(LeftFate::InUse) => return None,
+            Ok(LeftFate::NoneToRemove) => None,
+            Ok(LeftFate::Removed) => Some(removed_line(key, &repo)),
+            Ok(LeftFate::Stays(why)) => Some(format!(
+                "{key}: its old checkout in {repo} stays, {why}: {}",
+                left.folder.display()
+            )),
+            Err(why) => {
+                return Some(format!(
+                    "{key}: its old checkout in {repo} is asked again: {why}"
+                ))
+            }
+        };
+        left.forget(conn).or_log("forget a checkout left by a move");
+        line.inspect(|line| log::action(line))
+    }
+
+    fn fate(&self, conn: &Db, left: &LeftCheckout, live: &[Record]) -> Result<LeftFate, WorkError> {
+        let folder = left.folder.as_path();
+        let watched = left
+            .repo()
+            .and_then(|name| Settings::of(self.state_dir).repo(&name));
+        let Some(repo) = watched.filter(|_| folder.exists()) else {
+            return Ok(LeftFate::NoneToRemove);
+        };
+        if left.has_session(live) || Work::any_in(conn, folder)? {
+            return Ok(LeftFate::InUse);
+        }
+        let git = self.git.ok_or(GitError::NoGit)?;
+        if let Some(own) = OwnWork::of(git, folder)? {
+            return Ok(LeftFate::Stays(own.to_string()));
+        }
+        let branches = self.branches.ok_or(HostError::NoProgram)?;
+        match checkouts::Checkouts::new(self.state_dir, git, branches).drop_clean(&repo, folder) {
+            Ok(()) => Ok(LeftFate::Removed),
+            Err(Failed::Said(why)) => {
+                Ok(LeftFate::Stays(format!("git would not remove it ({why})")))
+            }
+            Err(failed) => Err(failed.into()),
+        }
     }
 
     fn remove(&self, key: &str, work: &Work) -> Result<bool, WorkError> {
@@ -108,6 +175,10 @@ impl Cleanup<'_> {
             .remove_ticket(&watched, &ticket)?;
         Ok(true)
     }
+}
+
+fn removed_line(key: &str, repo: &str) -> String {
+    format!("{key}: its checkout in {repo} is removed")
 }
 
 #[cfg(test)]

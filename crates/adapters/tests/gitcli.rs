@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use prw_adapters::gitcli::GitCli;
-use prw_core::git::{Failed, Files, Git};
+use prw_core::git::{Failed, Files, Git, OwnWork};
 use prw_types::CommitSha;
 use serde_json::json;
 use testkit::Sandbox;
@@ -652,6 +652,27 @@ fn a_commit_is_unpushed_until_a_remote_branch_holds_it() {
     repos.commit(&work, "a.txt", "local only");
 
     assert!(git.unpushed(&work).expect("a read"));
+}
+
+#[test]
+fn a_folder_holds_work_of_its_own_with_a_change_or_a_commit_no_remote_has() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    git.fetch(&work, &[]).expect("a fetch");
+    assert_eq!(OwnWork::of(git, &work).expect("a read"), None);
+
+    std::fs::write(work.join("new.txt"), "untracked").expect("a file");
+    assert_eq!(
+        OwnWork::of(git, &work).expect("a read"),
+        Some(OwnWork::Change)
+    );
+
+    repos.commit(&work, "new.txt", "local only");
+    assert_eq!(
+        OwnWork::of(git, &work).expect("a read"),
+        Some(OwnWork::Commit)
+    );
+    assert!(OwnWork::of(git, &repos.s.root().join("gone")).is_err());
 }
 
 #[test]

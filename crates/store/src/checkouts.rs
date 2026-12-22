@@ -412,6 +412,10 @@ impl<'a> Checkouts<'a> {
         self.drop_worktree(repo, &self.state.ticket_worktree(&repo.name, key))
     }
 
+    pub fn drop_clean(&self, repo: &Repo, place: &Path) -> Result<(), Failed> {
+        self.git.drop_clean_worktree(&self.clone_dir(repo), place)
+    }
+
     fn drop_leftovers(&self, clone: &Path, pr: &PrKey) -> Result<(), CheckoutsError> {
         if !clone.join(".git").exists() {
             return Ok(());

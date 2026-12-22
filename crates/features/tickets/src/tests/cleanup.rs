@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use mockall::predicate::eq;
-use prw_core::git::{Files, MockGit};
+use prw_core::git::{Failed, Files, MockGit};
 use prw_core::githost::MockGitHost;
 use prw_core::state::table_of;
 use prw_pr::engine::PR;
@@ -17,7 +17,7 @@ use super::*;
 use crate::flow::TABLE;
 use crate::step::Step;
 
-fn env(name: &str) -> (PathBuf, StateDir, Db, PathBuf) {
+fn checked_out(name: &str) -> (PathBuf, StateDir, Db, PathBuf) {
     let root = std::env::temp_dir().join(format!("prw-cleanup-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let dir = StateDir::new(&root);
@@ -30,7 +30,12 @@ fn env(name: &str) -> (PathBuf, StateDir, Db, PathBuf) {
         json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
     )
     .unwrap();
-    let mut conn = store::open(&dir.db()).unwrap();
+    let conn = store::open(&dir.db()).unwrap();
+    (root, dir, conn, folder)
+}
+
+fn env(name: &str) -> (PathBuf, StateDir, Db, PathBuf) {
+    let (root, dir, mut conn, folder) = checked_out(name);
     let mut reg = Registry::default();
     reg.add(table_of::<Step>());
     for event in [
@@ -166,4 +171,234 @@ fn dirty_checkout_including_untracked_file_stays_in_place() {
     );
     drop(conn);
     let _ = std::fs::remove_dir_all(root);
+}
+
+fn left_by_a_move(name: &str) -> (PathBuf, StateDir, Db, PathBuf) {
+    let (root, dir, mut conn, folder) = checked_out(name);
+    let at = dir.ticket_worktree(&"billing".parse().unwrap(), &"PRJ-1".parse().unwrap());
+    works_in(&mut conn, "PRJ-1", "billing", &at);
+    keep::Keep::on(&conn)
+        .note_put("ticket-left", "PRJ-1/orders", &folder.display().to_string())
+        .unwrap();
+    (root, dir, conn, folder)
+}
+
+fn works_in(conn: &mut Db, key: &str, repo: &str, folder: &Path) {
+    Work {
+        repo: repo.into(),
+        folder: folder.display().to_string(),
+        branch: String::new(),
+    }
+    .keep(conn, key)
+    .unwrap();
+}
+
+fn runs(conn: &mut Db, id: &str, host: &str, folder: &Path) {
+    let id: prw_types::SessionId = id.parse().unwrap();
+    let record = Record {
+        key: prw_sessions::SessionKey::parse("PRJ-1"),
+        folder: folder.display().to_string(),
+        ..Record::new(host.parse().unwrap())
+    };
+    Record::claim(conn, &record, false).unwrap();
+    if id != record.id {
+        Record::rename(conn, &record.id, &id).unwrap();
+    }
+}
+
+fn noted(conn: &Db) -> bool {
+    keep::Keep::on(conn)
+        .note_get("ticket-left", "PRJ-1/orders")
+        .unwrap()
+        .is_some()
+}
+
+fn holds(git: &mut MockGit, folder: &Path, changed: &'static [&'static str], unpushed: bool) {
+    git.expect_files()
+        .times(1)
+        .with(eq(folder.to_path_buf()), eq(Files::Changed))
+        .returning(move |_, _| Ok(changed.iter().map(ToString::to_string).collect()));
+    git.expect_unpushed()
+        .times(usize::from(changed.is_empty()))
+        .with(eq(folder.to_path_buf()))
+        .returning(move |_| Ok(unpushed));
+}
+
+#[test]
+fn a_clean_checkout_a_move_left_is_removed_once_without_force() {
+    let (root, dir, mut conn, folder) = left_by_a_move("left-clean");
+
+    let lines = cleaned_up(&dir, &mut conn, |git| {
+        holds(git, &folder, &[], false);
+        git.expect_drop_clean_worktree()
+            .times(1)
+            .with(
+                eq(dir.checkouts().join(".repos").join("orders")),
+                eq(folder.clone()),
+            )
+            .returning(|_, _| Ok(()));
+    });
+
+    assert_eq!(lines, ["PRJ-1: its checkout in orders is removed"]);
+    assert!(!noted(&conn));
+    assert_eq!(cleaned_up(&dir, &mut conn, |_| {}), Vec::<String>::new());
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_checkout_a_move_left_with_work_of_its_own_stays_and_is_asked_once() {
+    for (name, changed, unpushed, why) in [
+        ("left-changed", &["a.txt"][..], false, "it has a change"),
+        (
+            "left-unpushed",
+            &[][..],
+            true,
+            "it has a commit on no remote branch",
+        ),
+    ] {
+        let (root, dir, mut conn, folder) = left_by_a_move(name);
+
+        let lines = cleaned_up(&dir, &mut conn, |git| {
+            holds(git, &folder, changed, unpushed);
+        });
+
+        assert_eq!(
+            lines,
+            [format!(
+                "PRJ-1: its old checkout in orders stays, {why}: {}",
+                folder.display()
+            )]
+        );
+        assert!(folder.is_dir());
+        assert_eq!(cleaned_up(&dir, &mut conn, |_| {}), Vec::<String>::new());
+        drop(conn);
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+#[test]
+fn a_removal_git_refuses_leaves_the_old_checkout_for_good() {
+    let (root, dir, mut conn, folder) = left_by_a_move("left-refused");
+
+    let lines = cleaned_up(&dir, &mut conn, |git| {
+        holds(git, &folder, &[], false);
+        git.expect_drop_clean_worktree()
+            .times(1)
+            .returning(|_, _| Err(Failed::Said("it is locked".into())));
+    });
+
+    assert_eq!(
+        lines,
+        [format!(
+            "PRJ-1: its old checkout in orders stays, git would not remove it (it is locked): {}",
+            folder.display()
+        )]
+    );
+    assert!(folder.is_dir());
+    assert!(!noted(&conn));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_checkout_a_move_left_waits_while_something_still_works_in_it() {
+    type Setup = fn(&mut Db, &Path);
+    let cases: [(&str, Setup); 4] = [
+        ("left-session", |conn, folder| {
+            runs(conn, "PRJ-1-orders-plan", "PRJ-1-orders-plan", folder);
+        }),
+        ("left-not-restarted", |conn, _| {
+            runs(
+                conn,
+                "PRJ-1-billing-plan",
+                "PRJ-1-orders-plan",
+                Path::new("/tmp/claude-1000/billing"),
+            );
+        }),
+        ("left-work", |conn, folder| {
+            works_in(conn, "PRJ-1", "orders", folder);
+        }),
+        ("left-part", |conn, folder| {
+            works_in(conn, "PRJ-1@orders", "orders", folder);
+        }),
+    ];
+    for (name, setup) in cases {
+        let (root, dir, mut conn, folder) = left_by_a_move(name);
+        setup(&mut conn, &folder);
+
+        let lines = cleaned_up(&dir, &mut conn, |_| {});
+
+        assert_eq!(lines, Vec::<String>::new(), "{name}");
+        assert!(folder.is_dir(), "{name}");
+        assert!(noted(&conn), "{name}");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+#[test]
+fn a_git_read_that_fails_keeps_the_old_checkout_for_the_next_check() {
+    type Setup = fn(&mut MockGit);
+    let cases: [(&str, Setup); 3] = [
+        ("left-nostatus", |git| {
+            git.expect_files().returning(|_, _| Err(Failed::TimedOut));
+        }),
+        ("left-nolog", |git| {
+            git.expect_files().returning(|_, _| Ok(Vec::new()));
+            git.expect_unpushed().returning(|_| Err(Failed::TimedOut));
+        }),
+        ("left-slow", |git| {
+            git.expect_files().returning(|_, _| Ok(Vec::new()));
+            git.expect_unpushed().returning(|_| Ok(false));
+            git.expect_drop_clean_worktree()
+                .returning(|_, _| Err(Failed::TimedOut));
+        }),
+    ];
+    for (name, setup) in cases {
+        let (root, dir, mut conn, folder) = left_by_a_move(name);
+
+        let lines = cleaned_up(&dir, &mut conn, setup);
+
+        assert_eq!(
+            lines,
+            ["PRJ-1: its old checkout in orders is asked again: git took too long"],
+            "{name}"
+        );
+        assert!(folder.is_dir(), "{name}");
+        assert!(noted(&conn), "{name}");
+        drop(conn);
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+#[test]
+fn a_note_that_names_no_checkout_to_remove_is_dropped_and_no_folder_is_touched() {
+    for (name, note, gone) in [
+        ("left-gone", "PRJ-1/orders", true),
+        ("left-unwatched", "PRJ-1/tools", false),
+        ("left-nokey", "what/orders", false),
+        ("left-noslash", "PRJ-1", false),
+    ] {
+        let (root, dir, mut conn, folder) = left_by_a_move(name);
+        let kept = keep::Keep::on(&conn);
+        kept.note_del("ticket-left", "PRJ-1/orders").unwrap();
+        kept.note_put("ticket-left", note, &folder.display().to_string())
+            .unwrap();
+        if gone {
+            std::fs::remove_dir_all(&folder).unwrap();
+        }
+
+        let lines = cleaned_up(&dir, &mut conn, |_| {});
+
+        assert_eq!(lines, Vec::<String>::new(), "{name}");
+        assert_eq!(folder.is_dir(), !gone, "{name}");
+        assert_eq!(
+            keep::Keep::on(&conn).notes("ticket-left").unwrap(),
+            [],
+            "{name}"
+        );
+        drop(conn);
+        let _ = std::fs::remove_dir_all(root);
+    }
 }

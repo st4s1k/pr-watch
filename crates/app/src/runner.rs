@@ -13,9 +13,11 @@ use prw_cli::adapters::Adapters;
 use prw_cli::front::Front;
 use prw_cli::settings::SharedSettings;
 use prw_core::here::Here;
-use prw_core::log::{self, Logs};
+use prw_core::log::{self, Logs, DASHBOARD};
+use prw_core::oldapp::OldApp;
 use prw_core::open::Target;
 use prw_core::spans::Spans;
+use prw_core::OpenError;
 use prw_sessions::rogue::Rogue;
 use prw_store::applock::{AppLock, RESTART_WAIT};
 use prw_store::asks::{Ask, Asks};
@@ -133,10 +135,29 @@ impl Runner {
             .ok()
             .and_then(|exe| prw_core::open::bundle_of(&exe))
             .ok_or_else(|| usage("the app's folder is not found"))?;
-        Target(&bundle)
-            .relaunch_after(window.unwrap_or(window::Window::Shown), pid)
-            .map(|()| String::new())
-            .map_err(refused)
+        let state_dir = args.state_dir()?;
+        prw_errors::Report::release_from(Adapters::running_version);
+        let window = window.unwrap_or(window::Window::Shown);
+        Self::relaunch(&state_dir, OldApp::wait(pid), |old| {
+            Target(&bundle).relaunch(window, old)
+        })
+    }
+
+    fn relaunch(
+        state_dir: &StateDir,
+        old: OldApp,
+        open: impl FnOnce(OldApp) -> Result<(), OpenError>,
+    ) -> Reply {
+        if old == OldApp::StillRunning {
+            Logs::new(state_dir).line(
+                DASHBOARD,
+                "relaunch: the old app is still running, the new one opens beside it",
+            );
+        }
+        open(old).map(|()| String::new()).map_err(|why| {
+            AppAround::relaunch_failed(state_dir, &why);
+            refused(why)
+        })
     }
 
     pub fn notify(json: &str) -> Reply {

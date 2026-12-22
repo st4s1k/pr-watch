@@ -202,3 +202,57 @@ fn relaunched_hidden_gets_an_app_lock_freed_during_its_wait() {
     assert!(lock.unwrap(), "the freed lock was not taken");
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+fn dashboard_lines(state: &StateDir) -> Vec<String> {
+    std::fs::read_to_string(state.log("dashboard"))
+        .unwrap_or_default()
+        .lines()
+        .map(String::from)
+        .collect()
+}
+
+#[test]
+fn a_failed_relaunch_is_in_the_dashboard_log_and_in_errors() {
+    let folder = fresh_dir("prw-relaunch-failed");
+    std::env::set_var("PRW_NOTIFY_LOG", folder.join("notified.log"));
+    let state = StateDir::new(folder.join("state"));
+
+    let reply = Runner::relaunch(&state, OldApp::Gone, |_| {
+        Err(OpenError::OpenerFailed("/A/PR Watch.app".into()))
+    });
+
+    assert_eq!(reply.unwrap_err().code, 1);
+    let lines = dashboard_lines(&state);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("relaunch failed: "), "{lines:?}");
+    assert!(lines[0].contains("/A/PR Watch.app"), "{lines:?}");
+    let conn = Store::open_read(&state.db()).unwrap();
+    let kept = prw_errors::Record::list(&conn, true).unwrap();
+    drop(conn);
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].source, "app");
+    assert!(kept[0].message.contains("relaunch failed"));
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_relaunch_beside_the_old_app_says_so_in_the_dashboard_log() {
+    let folder = fresh_dir("prw-relaunch-beside");
+    let state = StateDir::new(folder.join("state"));
+
+    let gone = Runner::relaunch(&state, OldApp::Gone, |_| Ok(()));
+    assert_eq!(gone, Ok(String::new()));
+    assert_eq!(dashboard_lines(&state), Vec::<String>::new());
+
+    let mut opened_beside = None;
+    let beside = Runner::relaunch(&state, OldApp::StillRunning, |old| {
+        opened_beside = Some(old);
+        Ok(())
+    });
+    assert_eq!(beside, Ok(String::new()));
+    assert_eq!(opened_beside, Some(OldApp::StillRunning));
+    let lines = dashboard_lines(&state);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("still running"), "{lines:?}");
+    let _ = std::fs::remove_dir_all(&folder);
+}

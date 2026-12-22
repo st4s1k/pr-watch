@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### After an update PR Watch comes back also when the old app takes long to quit
+
+- **Fixed** After an update PR Watch comes back also when the old app takes long to quit, and a failed restart is in the log and in Errors. Before, PR Watch could stay closed after an update, and nothing said why.
+
 ### When the window cannot read its page because the database does not open, the log says why
 
 - **Fixed** When the window fails twice in a row to read its page, the actions log now gives the reason, once per outage. When the database does not open, the failure cannot be put in Errors either, and the log says that too. PR Watch then tries to put it in Errors at each later read that fails, until it is there. Before, the failure was lost, and nothing said why the window stood still.

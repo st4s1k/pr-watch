@@ -7,14 +7,13 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
+use crate::oldapp::OldApp;
 use crate::process::{self, Failed};
 use crate::OpenError;
 use prw_types::window::Window;
 use prw_types::System;
 
 const OPEN_LIMIT: Duration = Duration::from_secs(10);
-const RELAUNCH_WAIT: Duration = Duration::from_secs(30);
-const RELAUNCH_POLL: Duration = Duration::from_millis(200);
 
 pub struct Target<'a>(pub &'a Path);
 
@@ -38,9 +37,16 @@ impl Target<'_> {
 
     #[cfg(target_os = "macos")]
     pub fn app_command(&self, window: Window) -> Command {
+        self.bundle_app_command(window, OldApp::Gone)
+    }
+
+    pub fn bundle_app_command(&self, window: Window, old: OldApp) -> Command {
         let mut command = Command::new("open");
+        command.arg("-g");
+        if old == OldApp::StillRunning {
+            command.arg("-n");
+        }
         command
-            .arg("-g")
             .arg(self.0)
             .args(["--args", "--relaunched", window.word()]);
         command
@@ -59,13 +65,8 @@ impl Target<'_> {
         command
     }
 
-    pub fn relaunch_after(&self, window: Window, old_pid: u32) -> Result<(), OpenError> {
-        wait_then(
-            old_pid,
-            &|pid| prw_types::computer::Computer::alive(pid),
-            &std::thread::sleep,
-            || run_opener(self.app_command(window), self.0, OPEN_LIMIT),
-        )
+    pub fn relaunch(&self, window: Window, old: OldApp) -> Result<(), OpenError> {
+        run_opener(self.bundle_app_command(window, old), self.0, OPEN_LIMIT)
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -107,22 +108,6 @@ fn logged(line: &Value) -> Option<Result<(), OpenError>> {
 
 pub fn bundle_of(exe: &Path) -> Option<std::path::PathBuf> {
     Some(exe.parent()?.parent()?.parent()?.to_path_buf())
-}
-
-fn wait_then<T>(
-    pid: u32,
-    alive: &dyn Fn(u32) -> bool,
-    pause: &dyn Fn(Duration),
-    then: impl FnOnce() -> T,
-) -> T {
-    let polls = RELAUNCH_WAIT.as_millis() / RELAUNCH_POLL.as_millis();
-    for _ in 0..polls {
-        if !alive(pid) {
-            break;
-        }
-        pause(RELAUNCH_POLL);
-    }
-    then()
 }
 
 fn run_opener(command: Command, target: &Path, limit: Duration) -> Result<(), OpenError> {

@@ -92,26 +92,24 @@ fn bundle_of_walks_up_from_the_executable() {
 }
 
 #[test]
-fn open_waits_until_the_old_pid_is_gone() {
-    use std::cell::Cell;
-    let polls = Cell::new(0u32);
-    let paused = Cell::new(0u32);
-    let alive = |_: u32| {
-        polls.set(polls.get() + 1);
-        polls.get() <= 3
+fn the_bundle_opens_as_a_new_instance_only_while_the_old_app_still_runs() {
+    use crate::oldapp::OldApp;
+    let bundle = std::path::Path::new("/A/PR Watch.app");
+    let args = |old| -> Vec<String> {
+        let command =
+            super::Target(bundle).bundle_app_command(prw_types::window::Window::Shown, old);
+        assert_eq!(command.get_program(), "open");
+        command
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect()
     };
-    let pause = |_: std::time::Duration| paused.set(paused.get() + 1);
-    let paused_at_open = super::wait_then(7, &alive, &pause, || paused.get());
-    assert_eq!(paused_at_open, 3);
-}
-
-#[test]
-fn open_runs_after_the_limit_when_the_pid_never_goes() {
-    use std::cell::Cell;
-    let paused = Cell::new(0u128);
-    let pause = |_: std::time::Duration| paused.set(paused.get() + 1);
-    let at_open = super::wait_then(7, &|_| true, &pause, || paused.get());
-    assert_eq!(at_open, 150);
+    let opened = ["/A/PR Watch.app", "--args", "--relaunched", "shown"];
+    assert_eq!(args(OldApp::Gone), [&["-g"], &opened[..]].concat());
+    assert_eq!(
+        args(OldApp::StillRunning),
+        [&["-g", "-n"], &opened[..]].concat()
+    );
 }
 
 fn opener(system: prw_types::System, ask: super::Ask, target: &str) -> super::Opener {

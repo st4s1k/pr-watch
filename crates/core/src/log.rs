@@ -23,6 +23,7 @@ use crate::spanday::SpanDay;
 use crate::spans::Spans;
 
 pub const ACTIONS: &str = "actions";
+pub const DASHBOARD: &str = "dashboard";
 pub const EVENTS: &str = "events";
 pub const STATE_MACHINE: &str = "state-machine";
 pub const SETTINGS: &str = "settings";

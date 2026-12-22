@@ -1,5 +1,3 @@
-use std::fs::OpenOptions;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::Arc;
@@ -7,8 +5,9 @@ use std::time::Duration;
 
 use eframe::egui::Context;
 use prw_backend::AppRuntime;
-use prw_core::log::OrLog;
+use prw_core::log::{Logs, OrLog, DASHBOARD};
 use prw_core::open::Target;
+use prw_core::OpenError;
 use prw_errors::Report;
 use prw_types::statedir::StateDir;
 use prw_types::window::Window;
@@ -82,21 +81,17 @@ impl AppAround {
         let reason = reason.to_string();
         std::thread::spawn(move || {
             tokio.block_on(runtime.shutdown(&reason));
-            Self::log(&state_dir, &format!("Quit: app stopped ({reason})"));
+            Logs::new(&state_dir).line(DASHBOARD, &format!("Quit: app stopped ({reason})"));
             then(&state_dir);
             let _ = done.send("app stopped".into());
         });
         said
     }
 
-    fn log(state_dir: &StateDir, text: &str) {
-        let log = state_dir.log("dashboard");
-        if let Some(folder) = log.parent() {
-            let _ = std::fs::create_dir_all(folder);
-        }
-        if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log) {
-            let _ = writeln!(file, "{text}");
-        }
+    pub fn relaunch_failed(state_dir: &StateDir, why: &OpenError) {
+        let said = format!("relaunch failed: {why}");
+        Logs::new(state_dir).line(DASHBOARD, &said);
+        let _ = Report::new("app", "error", &said).send(state_dir);
     }
 }
 
@@ -108,7 +103,7 @@ impl AppAround {
             };
             let mode = if shown { Window::Shown } else { Window::Hidden };
             if let Err(why) = Target(&bundle).app(mode) {
-                Self::log(state_dir, &format!("relaunch failed: {why}"));
+                Self::relaunch_failed(state_dir, &why);
             }
         })
     }
@@ -128,7 +123,7 @@ impl Around for AppAround {
     }
 
     fn report(&self, message: &str, detail: &str) {
-        Self::log(&self.state_dir, &format!("{message}: {detail}"));
+        Logs::new(&self.state_dir).line(DASHBOARD, &format!("{message}: {detail}"));
         let mut error = Report::new("report", "error", message);
         error.detail = Some(detail.to_string()).filter(|detail| !detail.is_empty());
         error.reporter = "PR Watch".into();

@@ -29,6 +29,7 @@ pub mod login;
 pub mod macwait;
 pub mod notifier;
 pub mod notify;
+pub mod oldapp;
 pub mod open;
 mod openerror;
 mod overs;

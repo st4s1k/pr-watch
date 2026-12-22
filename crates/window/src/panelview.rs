@@ -166,7 +166,7 @@ impl PanelView {
             atoms.push_right(Icon::Moon.image(theme::ICON));
         }
         atoms.push_right(RichText::new(&label).color(t.text));
-        atoms.push_right(chevron.image(theme::CARET));
+        atoms.push_right(chevron.image(theme::ARROW_ICON));
         let face = controls::pill_face(atoms, open, t)
             .min_size(egui::vec2(theme::NO_GAP, theme::HEAD_ROW));
         let response = ui

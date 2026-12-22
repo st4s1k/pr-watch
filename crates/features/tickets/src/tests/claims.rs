@@ -10,6 +10,7 @@ use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::door::Call;
 use prw_store::store;
+use prw_store::testhelp::TestDb;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -399,6 +400,86 @@ fn claim_that_cannot_read_a_prs_card_writes_nothing_and_a_later_claim_closes_the
     assert!(second.is_ok(), "{second:?}");
     assert!(Claims::held(&conn, "PRJ-1").is_some());
     assert_eq!(Ticket::of(&conn, "PRJ-3").kept_state(), Some("not_yours"));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+struct ClaimOf<'a> {
+    held: bool,
+    step: Option<&'a str>,
+    pr: &'a str,
+}
+
+fn assert_claim_of_the_story(conn: &Db, expected: &ClaimOf<'_>) {
+    assert_eq!(Claims::held(conn, "PRJ-1").is_some(), expected.held);
+    assert_eq!(Ticket::of(conn, "PRJ-3").kept_state(), expected.step);
+    assert_eq!(pr_state(conn), expected.pr);
+}
+
+#[test]
+fn claim_that_cannot_list_the_prs_keeps_nothing_and_a_later_claim_takes_them() {
+    let (path, dir, mut conn, reg) = story_with_fixing_pr("unread-prs", "fixing");
+    let before = Ticket::of(&conn, "PRJ-3").kept_state().map(String::from);
+    TestDb::rename_table(&dir.db(), "pictures", "pictures_gone").unwrap();
+
+    let first = with_claims(&dir, 0, 0, |claims| {
+        claims.claim(&reg, &mut conn, "PRJ-1", Holder::Terminal, 1_000_010)
+    });
+
+    let why = first.unwrap_err().to_string();
+    assert!(why.contains("no such table"), "{why}");
+    assert_claim_of_the_story(
+        &conn,
+        &ClaimOf {
+            held: false,
+            step: before.as_deref(),
+            pr: "fixing",
+        },
+    );
+
+    TestDb::rename_table(&dir.db(), "pictures_gone", "pictures").unwrap();
+    with_claims(&dir, 1, 0, |claims| {
+        claims.claim(&reg, &mut conn, "PRJ-1", Holder::Terminal, 1_000_020)
+    })
+    .unwrap();
+
+    assert_claim_of_the_story(
+        &conn,
+        &ClaimOf {
+            held: true,
+            step: Some("not_yours"),
+            pr: "your_call",
+        },
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn claim_that_cannot_read_the_kept_tickets_keeps_nothing() {
+    let (path, dir, mut conn, reg) = story_with_fixing_pr("unread-tickets", "fixing");
+    let before = Ticket::of(&conn, "PRJ-3").kept_state().map(String::from);
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE serve SET value = x'00' WHERE name = ?1",
+            prw_store::store::params![claimed::READ_VERSION],
+        )
+    })
+    .unwrap();
+
+    let claimed = with_claims(&dir, 0, 0, |claims| {
+        claims.claim(&reg, &mut conn, "PRJ-1", Holder::Terminal, 1_000_010)
+    });
+
+    assert!(claimed.is_err(), "{claimed:?}");
+    assert_claim_of_the_story(
+        &conn,
+        &ClaimOf {
+            held: false,
+            step: before.as_deref(),
+            pr: "fixing",
+        },
+    );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

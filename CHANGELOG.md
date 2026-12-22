@@ -357,6 +357,7 @@ no line, or a file whose first heading differs from its line.
 ### Claiming a ticket stops when PR Watch cannot read its sessions
 
 - **Fixed** When PR Watch cannot read its list of sessions, or the state of one of the ticket's PRs, claiming the ticket now stops with the reason. It keeps no claim and changes nothing, so a later claim works. Before, the claim was kept but closed none of PR Watch's sessions, so they went on building and pushing on the ticket you took.
+- **Fixed** Claiming a ticket also stops with the reason when PR Watch cannot list its PRs or read its kept tickets. Before, the claim was kept, but the fix session of the ticket's PR, or the sessions of a story's subtasks, went on working on it.
 
 ### A push by PR Watch leaves your local branch alone when git cannot list your checkouts
 

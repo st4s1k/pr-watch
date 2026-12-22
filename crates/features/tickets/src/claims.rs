@@ -5,6 +5,7 @@ use prw_core::log::{self, OrLog};
 use prw_core::table::Who;
 use prw_pr::autofix;
 use prw_pr::engine::Ctx;
+use prw_pr::pictureshelf::PictureShelf;
 use prw_pr::request::PullRequest;
 use prw_sessions::lane::{Direct, Lane};
 use prw_sessions::listed::Listed;
@@ -226,8 +227,10 @@ impl Claims<'_> {
             return Err(Error::Stale);
         }
         let live = Record::live(conn)?;
-        let reached = Self::reach(conn, key);
-        let all_prs = Pr::by_ticket(conn);
+        let kept = Read::kept_checked(conn)?;
+        let rows = read::all(&kept);
+        let reached = ReachPlan::reach(&reach_rows(&rows), key);
+        let prs = TicketPrs::read_checked_on(conn, &PictureShelf::new())?;
         let mut ctx = Ctx {
             conn,
             reg,
@@ -236,12 +239,11 @@ impl Claims<'_> {
             settings: prw_core::config::Settings::of(state_dir),
             auto_work: prw_store::check::AutoWork::default(),
             auto_branch: prw_store::check::AutoBranch::default(),
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
+            pictures: PictureShelf::new(),
         };
         let cards = reached
             .iter()
-            .filter_map(|one| all_prs.get(one))
-            .flatten()
+            .flat_map(|one| prs.of(one))
             .filter(|pr| pr.open())
             .map(|pr| Ok((pr, PullRequest::read(&ctx, &pr.key())?)))
             .collect::<Result<Vec<_>, Error>>()?;
@@ -249,8 +251,6 @@ impl Claims<'_> {
         for one in &reached {
             autofix::FixOwner::clear_taken(ctx.conn, one)?;
         }
-        let rows = Read::kept(ctx.conn);
-        let rows = read::all(&rows);
         let steps = Ticket::with_steps(ctx.conn, &rows);
         let why = ClaimMessage::claim_why(key, claim.own());
         let mut closing = Vec::new();
@@ -514,7 +514,7 @@ impl Handing {
             settings: prw_core::config::Settings::of(state_dir),
             auto_work: prw_store::check::AutoWork::default(),
             auto_branch: prw_store::check::AutoBranch::default(),
-            pictures: prw_pr::pictureshelf::PictureShelf::new(),
+            pictures: PictureShelf::new(),
         };
         for pr in &open_prs {
             pr.back_to_fixing(&mut ctx, &ClaimMessage::claimed_why(key));

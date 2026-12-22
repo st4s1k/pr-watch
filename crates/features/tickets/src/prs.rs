@@ -18,8 +18,11 @@ use prw_store::check::{AutoBranch, AutoWork};
 use prw_store::registry::Registry;
 use prw_store::store::{AsRx, Db, SqlError};
 use prw_store::{door, keep};
+use prw_types::failure::Failure;
 use prw_types::prkey::{PrKey, PrNumber};
 use prw_types::statedir::StateDir;
+
+use crate::Error;
 
 #[cfg(test)]
 pub(crate) fn reset_picture_parses() {
@@ -82,12 +85,15 @@ impl Pr {
     }
 
     pub(crate) fn merged_notes(conn: &impl AsRx) -> HashSet<String> {
-        keep::Keep::on(conn)
-            .notes(MERGED_NOTE)
-            .unwrap_or_default()
+        Self::merged_notes_checked(conn).unwrap_or_default()
+    }
+
+    fn merged_notes_checked(conn: &impl AsRx) -> Result<HashSet<String>, Failure> {
+        Ok(keep::Keep::on(conn)
+            .notes(MERGED_NOTE)?
             .into_iter()
             .map(|(ticket, _)| ticket)
-            .collect()
+            .collect())
     }
 
     fn place(&self) -> (&str, PrNumber) {
@@ -103,7 +109,7 @@ impl Pr {
         shelf: &PictureShelf,
         kept: bool,
     ) -> HashMap<String, Vec<Pr>> {
-        conn.read(|conn| Ok::<_, SqlError>(TicketPrs::walk_on(conn, shelf, kept).own))
+        conn.read(|conn| Ok::<_, Error>(TicketPrs::walk_on(conn, shelf, kept)?.own))
             .unwrap_or_default()
     }
 
@@ -309,6 +315,15 @@ impl TicketPrs {
             .unwrap_or_default()
     }
 
+    pub(crate) fn read_checked_on(conn: &Db, shelf: &PictureShelf) -> Result<Self, Error> {
+        conn.read(|conn| {
+            Ok(Self {
+                merged: Pr::merged_notes_checked(conn)?,
+                ..Self::walk_on(conn, shelf, true)?
+            })
+        })
+    }
+
     pub fn read_in(conn: &impl AsRx) -> Self {
         Self::read_in_on(conn, &PictureShelf::new())
     }
@@ -316,13 +331,13 @@ impl TicketPrs {
     pub fn read_in_on(conn: &impl AsRx, shelf: &PictureShelf) -> Self {
         Self {
             merged: Pr::merged_notes(conn),
-            ..Self::walk_on(conn, shelf, true)
+            ..Self::walk_on(conn, shelf, true).unwrap_or_default()
         }
     }
 
-    fn walk_on(conn: &impl AsRx, shelf: &PictureShelf, kept: bool) -> Self {
+    fn walk_on(conn: &impl AsRx, shelf: &PictureShelf, kept: bool) -> Result<Self, Failure> {
         let mut found = Self::default();
-        for key in keep::Keep::on(conn).picture_keys(PR).unwrap_or_default() {
+        for key in keep::Keep::on(conn).picture_keys(PR)? {
             let Some(picture) = shelf.kept(conn, &key) else {
                 continue;
             };
@@ -361,7 +376,7 @@ impl TicketPrs {
         for prs in found.own.values_mut() {
             prs.sort_by(|one, other| one.place().cmp(&other.place()));
         }
-        found
+        Ok(found)
     }
 
     pub(crate) fn own(&self) -> &HashMap<String, Vec<Pr>> {

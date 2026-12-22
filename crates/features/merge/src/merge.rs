@@ -23,6 +23,7 @@ enum Turn {
     Refused,
     Waits,
     NotDue,
+    PressedBehind,
 }
 
 pub struct Merge<'a> {
@@ -39,16 +40,30 @@ impl<'a> Merge<'a> {
         Merge { cut_prs, ..self }
     }
 
-    pub fn run(&self, ctx: &mut Ctx, unread: &[String]) -> Result<(), Failure> {
+    pub fn run(&self, ctx: &mut Ctx, unread: &[String]) -> Result<Vec<String>, Failure> {
         let working = Settings::of(ctx.state_dir).working_at(ctx.now);
         let mut over: HashSet<String> = unread.iter().cloned().collect();
+        let mut merged: HashSet<String> = HashSet::new();
+        let mut left_behind = Vec::new();
         let keys = PullRequest::free_keys(ctx)?;
         PullRequest::each(ctx, &keys, |ctx, key| {
             let pr_key: PrKey = key.parse()?;
             let name = pr_key.repo();
             let turn = self.turn(ctx, key, working, over.contains(name));
-            if !matches!(turn, Ok(Turn::Refused | Turn::NotDue)) {
-                over.insert(name.to_string());
+            match turn {
+                Ok(Turn::Refused | Turn::NotDue) => {}
+                Ok(Turn::PressedBehind) => {
+                    if merged.contains(name) {
+                        left_behind.push(key.to_string());
+                    }
+                }
+                Ok(Turn::Merged) => {
+                    merged.insert(name.to_string());
+                    over.insert(name.to_string());
+                }
+                Ok(Turn::Waits) | Err(_) => {
+                    over.insert(name.to_string());
+                }
             }
             turn.map(|_| ()).map_err(|why| Failure {
                 line: format!(
@@ -57,7 +72,8 @@ impl<'a> Merge<'a> {
                 ),
                 ..why
             })
-        })
+        })?;
+        Ok(left_behind)
     }
 
     fn turn(
@@ -68,7 +84,14 @@ impl<'a> Merge<'a> {
         repo_over: bool,
     ) -> Result<Turn, Failure> {
         let merging = PullRequest::read(ctx, key)?.is_some_and(|pr| pr.is_merging());
-        if !merging || repo_over || !(working || Self::pressed(ctx, key)?) {
+        if !merging {
+            return Ok(Turn::NotDue);
+        }
+        let pressed = Self::pressed(ctx, key)?;
+        if repo_over && pressed {
+            return Ok(Turn::PressedBehind);
+        }
+        if repo_over || !(working || pressed) {
             return Ok(Turn::NotDue);
         }
         self.one(ctx, key)
@@ -96,7 +119,7 @@ impl<'a> Merge<'a> {
             .map_err(ShellError::into_failure)
         });
         match moved {
-            Ok(true) => (true, format!("{toast}: tried again at the next check")),
+            Ok(true) => (true, format!("{toast}: tries the merge again")),
             Ok(false) => (false, format!("{toast}: no refused merge waits for you")),
             Err(why) => (false, format!("{toast}: {}", why.line)),
         }

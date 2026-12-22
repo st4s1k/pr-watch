@@ -24,7 +24,10 @@ impl Act<'_> {
         log::part_ran("merge", "reviewers", Ask::run(ctx, parts.host));
         log::part_ran("merge", "re-runs", checks.rerun(ctx));
         log::part_ran("merge", "check sessions", Checks::sessions(ctx, &parts));
-        log::part_ran("merge", "merges", merge.run(ctx, &unread));
+        let mut left_behind = Vec::new();
+        let merged = merge.run(ctx, &unread).map(|left| left_behind = left);
+        log::part_ran("merge", "merges", merged);
+        round.left_behind = left_behind;
     }
 
     pub fn base(round: &mut Round, host: Option<&dyn GitHost>) {

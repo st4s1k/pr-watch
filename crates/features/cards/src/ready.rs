@@ -318,7 +318,7 @@ impl<'a> Ready<'a> {
         item["again"] = press(
             "merge-again",
             MERGE_AGAIN,
-            "PR Watch tries the merge again at the next check",
+            "PR Watch tries the merge again now",
         );
         Some(item)
     }

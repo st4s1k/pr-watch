@@ -28,6 +28,7 @@ use crate::chip::Facts;
 use crate::configwatch::ConfigWatch;
 use crate::gauge::Gauge;
 use crate::logins::{LiveLogins, Logins};
+use crate::nextcheck::NextCheck;
 use crate::pause::Pause;
 use crate::probes::Probes;
 use crate::reviewing::LastSwitches;
@@ -428,25 +429,31 @@ impl Watcher {
         keep::Keep::on(&conn).serve_put(DAILY, today)
     }
 
-    fn press(&self) -> Option<u64> {
+    pub fn ask_check(&self) -> NextCheck {
+        let (timing, minutes) = self.timing();
+        let mode = timing.mode(minutes);
         let mut mark = self.mark();
+        if self.off.load(Ordering::SeqCst) {
+            return NextCheck::AfterPowerOn(mode);
+        }
         if mark.stuck {
-            return None;
+            return NextCheck::AfterRestart(mode);
         }
         mark.asked = true;
-        Some(mark.begun + 1)
+        self.wake.notify_one();
+        NextCheck::Now {
+            number: mark.begun + 1,
+        }
     }
 
     pub async fn check_now(&self) -> Value {
-        if self.off.load(Ordering::SeqCst) {
-            return Self::answer(false, "shut down: Power on first");
-        }
         let mut ended = self.ended.subscribe();
-        let Some(target) = self.press() else {
-            return Self::answer(false, "PR Watch starts again now");
+        let number = match self.ask_check() {
+            NextCheck::Now { number } => number,
+            NextCheck::AfterPowerOn(_) => return Self::answer(false, "shut down: Power on first"),
+            NextCheck::AfterRestart(_) => return Self::answer(false, "PR Watch starts again now"),
         };
-        self.wake.notify_one();
-        match tokio::time::timeout(self.bounds.answer, ended.wait_for(|count| *count >= target))
+        match tokio::time::timeout(self.bounds.answer, ended.wait_for(|count| *count >= number))
             .await
         {
             Err(_) => return Self::answer(true, "Check still running: its result shows in Recent"),

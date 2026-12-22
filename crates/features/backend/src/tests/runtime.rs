@@ -258,7 +258,7 @@ impl BackendParts for TestParts {
     }
 }
 
-struct StillClock;
+pub(crate) struct StillClock;
 
 impl Clock for StillClock {
     fn now(&self) -> i64 {

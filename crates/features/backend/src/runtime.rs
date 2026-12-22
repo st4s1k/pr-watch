@@ -325,13 +325,6 @@ impl AppRuntime {
         wait.poll(&mut seen).is_ready()
     }
 
-    pub fn wake_watcher(&self) {
-        let watcher = Arc::clone(&self.watcher);
-        self.spawn_task("wait-clear-run", async move {
-            let _ = watcher.act(LoopButton::Run).await;
-        });
-    }
-
     pub fn reader(&self) -> Result<Db, Read> {
         Ok(Store::open_read(&self.state_dir.db())?)
     }

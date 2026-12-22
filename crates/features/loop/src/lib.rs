@@ -6,6 +6,7 @@ mod gauge;
 mod loginends;
 mod logins;
 mod net;
+mod nextcheck;
 mod pause;
 mod probes;
 mod reads;
@@ -20,6 +21,7 @@ mod teller;
 mod watcher;
 
 pub use chip::Facts;
+pub use nextcheck::NextCheck;
 pub use schedule::Timing;
 pub use steps::Steps;
 pub use watcher::{Restart, Watcher, UNWIND_SECS};

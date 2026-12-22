@@ -2,7 +2,7 @@ use prw_core::githost::{MergeMethod, MockGitHost, Wrote};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 
-use crate::world::World;
+use crate::world::{World, SEEN};
 
 use super::*;
 
@@ -314,4 +314,66 @@ fn try_the_merge_again_merges_outside_the_working_hours_and_only_that_pr() {
 
     assert_eq!(world.state(KEY), Pr::Merged);
     assert_eq!(world.state(waiting), Pr::Merging);
+}
+
+const NEXT: &str = "orders#168";
+
+fn pressed(world: &mut World, key: &str, head: &str) {
+    world.pr(key, Pr::Merging, Picture::approved_at(head));
+    world.enter(key, Pr::MergeRefused);
+    assert!(Merge::again(&mut world.ctx(SEEN), key).0);
+}
+
+fn merges(host: &mut MockGitHost, times: usize) {
+    host.expect_merge()
+        .times(times)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    host.expect_fold_notes_after_merge()
+        .times(times)
+        .returning(|_, _| Ok(()));
+}
+
+#[test]
+fn a_pressed_pr_left_behind_a_merge_is_reported_until_its_own_merge() {
+    let mut world = World::new("left-behind");
+    pressed(&mut world, KEY, "a000167");
+    pressed(&mut world, NEXT, "a000168");
+    let mut host = host();
+    merges(&mut host, 2);
+
+    let first = Merge::of(&host).run(&mut world.ctx(NOON), &[]).unwrap();
+    let second = Merge::of(&host).run(&mut world.ctx(NOON), &[]).unwrap();
+
+    assert_eq!(first, [NEXT]);
+    assert!(second.is_empty(), "{second:?}");
+    assert_eq!(world.state(NEXT), Pr::Merged);
+}
+
+#[test]
+fn a_pressed_pr_behind_one_that_waits_is_not_reported() {
+    let mut world = World::new("behind-a-wait");
+    pressed(&mut world, KEY, "a000167");
+    pressed(&mut world, NEXT, "a000168");
+    let mut host = host();
+    merges(&mut host, 0);
+    let mut ctx = world.ctx(NOON);
+    ctx.auto_branch.merge = false;
+
+    let left = Merge::of(&host).run(&mut ctx, &[]).unwrap();
+
+    assert!(left.is_empty(), "{left:?}");
+}
+
+#[test]
+fn a_pr_nobody_pressed_that_is_left_behind_a_merge_is_not_reported() {
+    let mut world = World::new("behind-unpressed");
+    pressed(&mut world, KEY, "a000167");
+    world.pr(NEXT, Pr::Merging, Picture::approved_at("a000168"));
+    let mut host = host();
+    merges(&mut host, 1);
+
+    let left = Merge::of(&host).run(&mut world.ctx(NOON), &[]).unwrap();
+
+    assert!(left.is_empty(), "{left:?}");
+    assert_eq!(world.state(NEXT), Pr::Merging);
 }

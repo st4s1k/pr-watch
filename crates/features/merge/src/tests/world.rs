@@ -22,7 +22,7 @@ use serde_json::json;
 
 use crate::parts::MergeParts;
 
-const SEEN: i64 = 1_000_000;
+pub(crate) const SEEN: i64 = 1_000_000;
 
 #[derive(Default)]
 pub(crate) struct Mocks {

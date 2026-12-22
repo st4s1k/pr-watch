@@ -15,3 +15,8 @@ are queued now. The loop asks for the check when a repo joins the set Automatic 
 switched it, be it the page, the window, `prw auto-review-on`, a Settings save or a hand edit. Manual and shut down
 start none, as with Power on, and the next Check now queues them. Why: part 10 of the egui window item. A repo
 switched on waited for the next check, which in Manual never came by itself.
+Then (2026-12-22): **Try the merge again** starts a check at once too, also outside the working hours and in Manual. While
+PR Watch is shut down it starts none, and its answer names what starts the merge. That is Power on, or in Manual the
+next Check now after it. A pressed PR left behind a merge of its repo gets one more check. A PR that waits starts none, so
+the checks end. Why: the press only moved the PR to Merging, and the merge waited up to an hour, or in Manual until
+Check now.

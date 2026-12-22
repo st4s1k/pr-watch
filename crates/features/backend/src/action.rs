@@ -170,6 +170,7 @@ impl Buttons {
         let begun = clock::begin();
         let word = Self::button_word(&button);
         let key = CardButtons::flight_key(&button);
+        let starts_check = button.starts_check();
         let result = match button {
             Button::RevealLog(name) => match LogName::parse(name) {
                 Some(log) => LogActs::reveal_log_typed(&runtime.state_dir, log),
@@ -205,7 +206,15 @@ impl Buttons {
             Button::Loop(_) | Button::Quit | Button::TakeWatcher | Button::PauseNoteSeen => {
                 Err(Refusal::failed("the press broke"))
             }
-        };
+        }
+        .map(|pressed| {
+            if starts_check {
+                let when = runtime.watcher.ask_check().when();
+                Self::said(format!("{} {when}", pressed.message))
+            } else {
+                pressed
+            }
+        });
         if result.is_ok() {
             runtime.nudge();
         }

@@ -207,6 +207,10 @@ pub enum Button<'a> {
 }
 
 impl<'a> Button<'a> {
+    pub fn starts_check(&self) -> bool {
+        matches!(self, Button::MergeAgain(_))
+    }
+
     pub fn said(rest: &'a [&'a str], args: &Args) -> Parsed<Button<'a>> {
         let word = rest.first().and_then(|first| ButtonWord::parse(first));
         let (Some(word), Some(rest)) = (word, rest.get(1..)) else {

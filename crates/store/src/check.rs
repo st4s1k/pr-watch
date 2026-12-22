@@ -77,6 +77,7 @@ pub struct Round<'a> {
     pub repos: &'a [Repo],
     pub failed: &'a [FailedRepo],
     pub cut_prs: &'a [PrKey],
+    pub left_behind: Vec<String>,
     pub main_shas: &'a HashMap<String, CommitSha>,
     pub jira_me: Option<&'a RoundMe>,
     pub jira_updated: Option<&'a RoundUpdated>,

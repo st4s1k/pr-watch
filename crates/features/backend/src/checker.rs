@@ -14,7 +14,7 @@ use prw_core::notifier::Notifier;
 #[cfg(not(feature = "plus"))]
 use prw_pr::check::JiraStep;
 use prw_pr::check::{Check, Progress, Report, Said};
-use prw_pr::engine::{Answer, Ctx};
+use prw_pr::engine::{Answer, Ctx, Waits};
 #[cfg(feature = "plus")]
 use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
@@ -522,7 +522,7 @@ impl Checker {
         let ran_at_read = ctx.reg.running();
         let mut read =
             Db::read_step_in(ctx, |ctx| ctx.conn, |ctx| self.read(ctx, logins, kept_keys))?;
-        let (names, answers) = Db::read_step_in(
+        let (names, mut answers) = Db::read_step_in(
             ctx,
             |ctx| ctx.conn,
             |ctx| self.save(ctx, repos, &mut read, &ran_at_read),
@@ -538,6 +538,11 @@ impl Checker {
         round.jira_me = jira_me;
         round.jira_updated = jira_updated;
         let lines = Self::acted(&mut round, &answers);
+        for answer in &mut answers {
+            if round.left_behind.contains(&answer.key) {
+                answer.waits = Waits::SecondCheck;
+            }
+        }
         progress(Progress::Act { lines });
         Ok((read, names, answers))
     }

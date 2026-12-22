@@ -1100,11 +1100,16 @@ mod act_merge {
     use common::gitworld::{kept, remote, BRANCH};
     use common::server::Server;
     use common::PRW;
+    use prw_action::action::{Button, LoopButton};
+    use prw_store::power::Power;
+    use prw_types::statedir::StateDir;
     use serde_json::{json, Value};
     use testkit::Sandbox;
 
     pub(crate) const ON: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
     "auto_merge": {"on": true}}"#;
+    pub(crate) const MANUAL: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
+    "auto_merge": {"on": true}, "check_interval": 0}"#;
     pub(crate) const OFF: &str =
         r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
 
@@ -1327,6 +1332,61 @@ mod act_merge {
         run.out.matches(&format!("\"{event}\"")).count()
     }
 
+    pub(crate) fn press_merge_again(server: &Server, number: u32) -> Value {
+        let pr = Server::pr("orders", u64::from(number));
+        let reply = server.press_button(Button::MergeAgain(pr));
+        assert_eq!(reply.code, 200, "{}", reply.body);
+        reply.json()
+    }
+
+    fn merged_soon(s: &Sandbox) {
+        for _ in 0..200 {
+            if state(s) == "merged" {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        panic!("still {}: {:?}", state(s), s.github_seen());
+    }
+
+    #[test]
+    fn try_the_merge_again_merges_with_no_other_press_in_manual() {
+        let s = start(MANUAL);
+        refused_twice(&s, "a000167");
+        github(&s, quiet, ("", 0));
+        let server = Server::start(&s, &[]);
+
+        let said = press_merge_again(&server, 167);
+
+        assert_eq!(said["message"], "orders #167: tries the merge again now");
+        merged_soon(&s);
+        server.stop();
+        assert_eq!(merges(&s).len(), 3, "one merge for one press");
+    }
+
+    #[test]
+    fn try_the_merge_again_while_shut_down_merges_after_power_on() {
+        let s = start(ON);
+        refused_twice(&s, "a000167");
+        github(&s, quiet, ("", 0));
+        Power::of(&StateDir::new(s.state())).set(false).unwrap();
+        let server = Server::start(&s, &[]);
+
+        let said = press_merge_again(&server, 167);
+
+        assert_eq!(
+            said["message"],
+            "orders #167: tries the merge again after Power on"
+        );
+        assert_eq!(state(&s), "merging");
+        assert_eq!(merges(&s).len(), 2, "no check runs while shut down");
+        let on = server.press_button_async(Button::Loop(LoopButton::PowerOn));
+        assert_eq!(on.code, 200, "{}", on.body);
+        merged_soon(&s);
+        server.stop();
+        assert_eq!(merges(&s).len(), 3);
+    }
+
     #[test]
     fn a_twice_refused_pr_whose_base_moved_goes_back_to_behind_main() {
         let s = start(ON);
@@ -1435,11 +1495,17 @@ mod act_merge_guards {
     use crate::common;
 
     use common::ghworld::{approved_on_main, main_checks, mine, open_prs_with};
+    use std::time::Duration;
+
     use common::gitworld::{kept, BRANCH};
+    use common::server::Server;
+    use prw_action::action::{Button, LoopButton};
+    use prw_store::power::Power;
+    use prw_types::statedir::StateDir;
     use serde_json::{json, Value};
     use testkit::Sandbox;
 
-    use super::act_merge::{check, line, merges, start, state, ON};
+    use super::act_merge::{check, line, merges, press_merge_again, start, state, MANUAL, ON};
 
     const MERGED: &str = "pulls/16";
     const HOURS: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "auto_merge": {"on": true},
@@ -1525,6 +1591,63 @@ mod act_merge_guards {
         assert_eq!(merges(&s).len(), 1, "{:?}", s.github_seen());
         check(&s);
         assert_eq!(merges(&s).len(), 2, "{:?}", s.github_seen());
+    }
+
+    const PAIR: [u32; 2] = [167, 168];
+
+    fn pair_refused_twice_in_manual() -> Sandbox {
+        let s = start(MANUAL);
+        let prs = PAIR.map(|number| approved(number, "main"));
+        let refused = json!({"call": "PUT repos/acme/orders/pulls/", "has": ["/merge"],
+            "status": 422, "body": {"message": "not mergeable"}});
+        world(&s, &prs, vec![refused]);
+        check(&s);
+        check(&s);
+        assert_eq!(states(&s, &PAIR), ["merge_refused"; 2]);
+        assert_eq!(merges(&s).len(), 4);
+        world(&s, &prs, vec![]);
+        s
+    }
+
+    fn checks(server: &Server) -> u64 {
+        server.runtime.watcher.status()["checks"].as_u64().unwrap()
+    }
+
+    fn assert_ends_after(server: &Server, count: u64) {
+        for _ in 0..200 {
+            if checks(server) >= count {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        std::thread::sleep(Duration::from_secs(1));
+        assert_eq!(checks(server), count);
+    }
+
+    #[test]
+    fn two_prs_pressed_while_shut_down_in_manual_both_merge_after_one_check_now() {
+        let s = pair_refused_twice_in_manual();
+        Power::of(&StateDir::new(s.state())).set(false).unwrap();
+        let server = Server::start(&s, &[]);
+
+        for number in PAIR {
+            assert_eq!(
+                press_merge_again(&server, number)["message"],
+                format!(
+                    "orders #{number}: tries the merge again at your next Check now, after Power on"
+                )
+            );
+        }
+        server.press_button_async(Button::Loop(LoopButton::PowerOn));
+        assert_ends_after(&server, 0);
+        assert_eq!(states(&s, &PAIR), ["merging"; 2]);
+
+        server.press_button_async(Button::Loop(LoopButton::Run));
+        assert_ends_after(&server, 2);
+
+        server.stop();
+        assert_eq!(states(&s, &PAIR), ["merged"; 2]);
+        assert_eq!(merges(&s).len(), 6, "one merge for each press");
     }
 
     fn cut((number, mut node): (u32, Value), at: &str) -> (u32, Value) {

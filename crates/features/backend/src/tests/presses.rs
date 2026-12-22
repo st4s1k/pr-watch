@@ -3,7 +3,8 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use prw_action::action::{Button, FixButton, Tell};
+use prw_action::action::{Button, FixButton, LoopButton, Tell};
+use prw_answers::actions::Pressed;
 use prw_answers::merged::{MergedBranch, MergedPr, MergedPress};
 use prw_answers::refusal::Refusal;
 use prw_core::cli::provider::{MockProvider, Provider};
@@ -27,19 +28,20 @@ use prw_pr::request::PullRequest;
 use prw_store::applock::AppLock;
 use prw_store::chat::Chat;
 use prw_store::keep;
-use prw_types::clocks::{Clock, Sleeping};
+use prw_types::clocks::Clock;
 use prw_types::footer::Footer;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use super::PressLane;
+use crate::action::Buttons;
 use crate::cardbuttons::CardButtons;
 use crate::chatundo::ChatUndo;
 use crate::checker::Checker;
 use crate::fixpress::FixPress;
 use crate::mergepress::MergePress;
 use crate::parts::BackendParts;
-use crate::runtime::tests::Jobs;
+use crate::runtime::tests::{Jobs, StillClock};
 use crate::runtime::AppRuntime;
 use prw_types::fresh_dir;
 
@@ -48,26 +50,6 @@ const OFFER: &str = "review-offered";
 const OFFERED: &str = "a000167";
 const TIP: &str = "a000167";
 const LOCK: &str = "review-lock";
-
-struct TestClock;
-
-impl Clock for TestClock {
-    fn now(&self) -> i64 {
-        0
-    }
-
-    fn begin(&self) -> std::time::Instant {
-        panic!("not used")
-    }
-
-    fn elapsed(&self, _since: std::time::Instant) -> f64 {
-        0.0
-    }
-
-    fn sleep(&self, _secs: f64) -> Sleeping {
-        Box::pin(std::future::pending())
-    }
-}
 
 struct Parts {
     git: MockGit,
@@ -79,6 +61,7 @@ struct Parts {
     board: MockTicketBoard,
     host: MockGitHost,
     live: bool,
+    check: Option<Inside>,
 }
 
 impl Parts {
@@ -98,6 +81,14 @@ impl Parts {
         sessions.expect_list().returning(Vec::new);
         let mut board = MockTicketBoard::new();
         board.expect_site().returning(String::new);
+        board.expect_check_login().returning(|| Ok(()));
+        board.expect_all_statuses().returning(|| Ok(Vec::new()));
+        board.expect_me().returning(|| {
+            Err(prw_core::jira::Fail::Failed {
+                status: None,
+                line: "no Jira here".into(),
+            })
+        });
         board
             .expect_sign_in()
             .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
@@ -112,6 +103,7 @@ impl Parts {
             board,
             host,
             live,
+            check: None,
         }
     }
 
@@ -171,7 +163,7 @@ impl BackendParts for Parts {
     }
 
     fn watcher_clock(&self) -> Arc<dyn Clock> {
-        Arc::new(TestClock)
+        Arc::new(StillClock)
     }
 
     fn watcher_notifier(&self) -> Arc<dyn Notifier> {
@@ -179,6 +171,9 @@ impl BackendParts for Parts {
     }
 
     fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
+        if let Some(check) = &self.check {
+            check.hold();
+        }
         None
     }
 }
@@ -212,6 +207,11 @@ impl Gate {
 
     fn let_go(&self) {
         let _ = self.go.send(());
+    }
+
+    fn stays_empty(&self) {
+        let entered = self.entered.recv_timeout(Duration::from_millis(500));
+        assert_eq!(entered, Err(mpsc::RecvTimeoutError::Timeout));
     }
 }
 
@@ -314,14 +314,19 @@ impl Lean {
                 PullRequest::first_seen(ctx, KEY, PrEvent::SeenDraft, Pr::Draft).unwrap();
                 let pr = PullRequest::load(ctx, KEY).unwrap();
                 pr.enter(ctx, Pr::InReview, Who::App, "set up").unwrap();
-                if state != Pr::InReview {
+                let steps = match state {
+                    Pr::InReview => vec![],
+                    Pr::MergeRefused => vec![Pr::Merging, Pr::MergeRefused],
+                    other => vec![other],
+                };
+                for step in steps {
                     let pr = PullRequest::load(ctx, KEY).unwrap();
-                    let who = if state.has_ended() {
+                    let who = if step.has_ended() {
                         Who::Check
                     } else {
                         Who::App
                     };
-                    pr.enter(ctx, state, who, "set up").unwrap();
+                    pr.enter(ctx, step, who, "set up").unwrap();
                 }
                 if stopped {
                     PullRequest::load(ctx, KEY).unwrap().stop(ctx).unwrap();
@@ -1284,3 +1289,134 @@ fn review_now_with_auto_flies_under_the_key_of_its_pr() {
 
 #[path = "reviewpresses.rs"]
 mod reviewpresses;
+
+#[derive(PartialEq, Eq)]
+enum Power {
+    On,
+    ShutDown,
+}
+
+struct ManualNight {
+    lean: Lean,
+    gate: Gate,
+}
+
+impl ManualNight {
+    async fn start(name: &str, power: Power, state: Pr) -> ManualNight {
+        std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+        let (gate, inside) = Gate::pair();
+        let mut parts = Parts::host(|_| {});
+        parts.check = Some(inside);
+        let (dir, state_dir, lock) = Lean::home(name);
+        for (key, value) in [
+            (
+                "working_hours",
+                json!({"on": true, "from": "08:00", "to": "19:00"}),
+            ),
+            ("after_hours_interval", json!(0)),
+        ] {
+            prw_core::config::Settings::put(&state_dir, &[key], value).unwrap();
+        }
+        if power == Power::On {
+            prw_store::power::Power::of(&state_dir).set(true).unwrap();
+        }
+        let runtime = AppRuntime::start(state_dir, Arc::new(parts), lock, None, None)
+            .await
+            .unwrap();
+        let lean = Lean { runtime, dir };
+        lean.seed(state).await;
+        ManualNight { lean, gate }
+    }
+
+    async fn merge_again(&self) -> Result<Pressed, Refusal> {
+        let rt = Arc::clone(&self.lean.runtime);
+        tokio::task::spawn_blocking(move || {
+            Buttons::press_button(&rt, Button::MergeAgain(KEY.parse().unwrap()), false)
+        })
+        .await
+        .unwrap()
+    }
+
+    async fn ended(&self, checks: u64) {
+        for _ in 0..1000 {
+            if self.lean.runtime.watcher.status()["checks"].as_u64() >= Some(checks) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("{checks} checks never ended");
+    }
+
+    async fn state(&self) -> String {
+        self.lean
+            .runtime
+            .job(|conn| prw_store::door::MoveRow::last(conn, PR, KEY).unwrap())
+            .await
+            .unwrap()
+            .unwrap()
+            .to
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn try_the_merge_again_starts_one_check_at_night_in_manual() {
+    let night = ManualNight::start("again-night", Power::On, Pr::MergeRefused).await;
+
+    let answer = night.merge_again().await.unwrap();
+
+    night.gate.wait_inside();
+    night.gate.let_go();
+    night.ended(1).await;
+    night.gate.stays_empty();
+    assert_eq!(answer.message, "orders #167: tries the merge again now");
+    night.lean.end().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_refused_try_the_merge_again_starts_no_check() {
+    let night = ManualNight::start("again-refused", Power::On, Pr::InReview).await;
+
+    let refusal = night.merge_again().await.unwrap_err();
+
+    assert_eq!(refusal.words, "orders #167: no refused merge waits for you");
+    night.gate.stays_empty();
+    night.lean.end().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn try_the_merge_again_while_shut_down_in_manual_waits_for_check_now_after_power_on() {
+    let night = ManualNight::start("again-off", Power::ShutDown, Pr::MergeRefused).await;
+
+    let answer = night.merge_again().await.unwrap();
+
+    assert_eq!(
+        answer.message,
+        "orders #167: tries the merge again at your next Check now, after Power on"
+    );
+    night.gate.stays_empty();
+    let _ = night.lean.runtime.watcher.act(LoopButton::PowerOn).await;
+    night.gate.stays_empty();
+    assert_eq!(night.state().await, Pr::Merging.id());
+    night.lean.runtime.watcher.ask_check();
+    night.gate.wait_inside();
+    night.gate.let_go();
+    night.ended(1).await;
+    night.lean.end().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn try_the_merge_again_while_a_check_runs_is_followed_by_one_more_check() {
+    let night = ManualNight::start("again-during", Power::On, Pr::MergeRefused).await;
+    night.lean.runtime.watcher.ask_check();
+    night.gate.wait_inside();
+
+    let answer = night.merge_again().await.unwrap();
+
+    assert_eq!(answer.message, "orders #167: tries the merge again now");
+    night.gate.let_go();
+    night.gate.wait_inside();
+    night.gate.let_go();
+    night.ended(2).await;
+    night.gate.stays_empty();
+    night.lean.end().await;
+}

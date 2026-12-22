@@ -217,6 +217,7 @@ impl CheckMeanwhile {
             repos: &[],
             failed: &[],
             cut_prs: &[],
+            left_behind: Vec::new(),
             main_shas: Round::no_shas(),
             jira_me: None,
             jira_updated: None,

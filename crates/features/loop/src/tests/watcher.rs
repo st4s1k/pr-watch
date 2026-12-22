@@ -397,7 +397,10 @@ async fn a_press_right_after_a_check_began_gets_a_check_that_began_after_it() {
     let pressed = Arc::clone(&target);
     Arc::get_mut(&mut watcher).unwrap().on_begun = Some(Box::new(move |watcher: &Watcher| {
         if pressed.load(Ordering::SeqCst) == 0 {
-            pressed.store(watcher.press().unwrap(), Ordering::SeqCst);
+            let NextCheck::Now { number } = watcher.ask_check() else {
+                panic!("the press asked for no check");
+            };
+            pressed.store(number, Ordering::SeqCst);
         }
     }));
 
@@ -416,11 +419,11 @@ async fn a_press_before_a_check_began_is_answered_by_that_check() {
     let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
     let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
 
-    let target = watcher.press();
+    let target = watcher.ask_check();
     assert!(watcher.due());
     watcher.check().await;
 
-    assert_eq!(target, Some(1));
+    assert_eq!(target, NextCheck::Now { number: 1 });
     assert_eq!(*watcher.ended.borrow(), 1);
     assert!(!watcher.due(), "a second check for one press");
     std::fs::remove_dir_all(&dir).unwrap();
@@ -703,6 +706,10 @@ async fn a_stopped_check_that_still_runs_is_said_once_and_a_press_after_it_is_an
         pressed,
         json!({"ok": false, "message": "PR Watch starts again now"})
     );
+    assert_eq!(
+        watcher.ask_check().when(),
+        "once PR Watch has started again"
+    );
     let said: Vec<_> = records(&dir)
         .into_iter()
         .map(|record| record.message)
@@ -710,6 +717,26 @@ async fn a_stopped_check_that_still_runs_is_said_once_and_a_press_after_it_is_an
     assert_eq!(said, [STUCK]);
     drop(release);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn a_press_in_manual_that_starts_no_check_names_your_next_check_now() {
+    let dir = manual("ask-manual");
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
+
+    watcher.mark().stuck = true;
+    assert_eq!(
+        watcher.ask_check().when(),
+        "at your next Check now, once PR Watch has started again"
+    );
+    watcher.off.store(true, Ordering::SeqCst);
+    assert_eq!(
+        watcher.ask_check().when(),
+        "at your next Check now, after Power on"
+    );
+    assert!(!watcher.due());
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

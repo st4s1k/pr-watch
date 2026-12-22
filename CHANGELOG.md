@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Try the merge again merges at once, also at night and in Manual
+
+- **Fixed** **Try the merge again** now starts a check at once, also outside your working hours and in Manual. Before, the PR stood on Merging for up to an hour, or until you pressed Check now. When no check can start, the answer says what starts the merge: Power on, or in Manual your next Check now after it.
+- **Fixed** Press it on two PRs of one repo and both merge, one check after the other. Before, the second one waited for the next interval, and in Manual for Check now.
+
 ### The top bar's menus share one look, and nothing in the bar moves when one opens
 
 - **Fixed** The check's steps, the interval, Load, Status and Theme now open in one frame, with one kind of row. You can press a row over its whole width, and a chosen one is marked at its left edge, in dropdowns too. Before, a green line above the chosen theme looked as if it belonged to the row above. A step's seconds now stand near its name, and Check now no longer jumps when the menu beside it opens.

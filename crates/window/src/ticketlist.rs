@@ -272,6 +272,7 @@ impl MyTickets<'_> {
             .id_salt("tickets_scroll")
             .auto_shrink([false, false])
             .show(ui, |ui| {
+                ui.set_max_width(ui.available_width().min(theme::TICKETS_WIDTH));
                 ui.spacing_mut().item_spacing.y = theme::NO_GAP;
                 let Some(answer) = answer.as_ref() else {
                     return;

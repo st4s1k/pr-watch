@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My tickets keeps a row's buttons and facts near its title
+
+- **Fixed** On a wide window, a ticket's buttons, status, points and priority now stand closer to its title. Before, they stood at the far edge of the window, however wide it was.
+- **Fixed** A ticket's points are a plain number. Before, they stood in a box that looked like a button.
+- **Fixed** In a narrow window, a ticket with no status, points or priority to show no longer has a line that holds only two icons. The icons stand at the end of the line under its title.
+
 ### Settings › Repos keeps what you typed when another save answers
 
 - **Fixed** In Settings › Repos, a text you typed is no longer lost when another save of the same repo or rule group answers. A repo's field you leave while another save of that repo is on its way is saved right after it. If a save is refused, its reason stays in view while the other fields are saved. Before, the answer emptied the other boxes and the field went back to its old value, with nothing to say so.

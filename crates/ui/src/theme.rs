@@ -918,6 +918,7 @@ pub const TAB_DOT_GAP: f32 = 4.0;
 pub const TAB_STRIKE: f32 = 4.0;
 pub const TAB_EDGE: f32 = 1.0;
 pub const TAB_LIST_WIDTH: f32 = 188.0;
+pub const TICKETS_WIDTH: f32 = 1080.0;
 pub const TAB_NEWS_INSET: f32 = 4.0;
 pub const UNREAD_DOT: f32 = 3.0;
 pub const CARD_CORNER: u8 = 4;

@@ -37,7 +37,7 @@ impl Columns {
             points: if row.points.is_empty() {
                 columns.points
             } else {
-                theme::KIT_BADGE_SIZE.x
+                columns.points.max(width(row.points_number()))
             },
             status: if row.quiet.status {
                 columns.status

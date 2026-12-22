@@ -5,13 +5,13 @@ use crate::ticketbranch::Kid;
 use crate::ticketcolumns::Columns;
 use crate::tickets::{JiraLine, Note, OwnerLine, TicketRow};
 use eframe::egui::{
-    self, text::LayoutJob, Align, Color32, FontId, Galley, Layout, Pos2, Rect, Response, Role,
-    Sense, Stroke, TextFormat, TextWrapMode, Ui, UiBuilder, WidgetInfo,
+    self, text::LayoutJob, Align, Align2, Color32, FontId, Galley, Layout, Pos2, Rect, Response,
+    Role, Sense, Stroke, TextFormat, TextWrapMode, Ui, UiBuilder, WidgetInfo,
 };
 use num_traits::ToPrimitive;
 use prw_ui::density::Density;
 use prw_ui::splitrow::SplitRow;
-use prw_ui::theme::{self, Palette, Tone};
+use prw_ui::theme::{self, Palette};
 use prw_ui::{controls, widgets};
 use std::sync::Arc;
 
@@ -75,6 +75,13 @@ pub struct Painted {
     pub sub_kids: Vec<Kid>,
 }
 
+struct Head {
+    pressed: Option<usize>,
+    detail: bool,
+    cut: bool,
+    buttons_left: f32,
+}
+
 impl RowView<'_> {
     pub fn show(&self, ui: &mut Ui) -> Painted {
         crate::profile_fn!();
@@ -96,7 +103,8 @@ impl RowView<'_> {
             })
             .collect();
         let narrow = !Density::of(ui.available_width()).is_wide();
-        let head_high = if narrow {
+        let beside = narrow && self.icons_fit_beside(ui, under.first().map(|(line, _)| line), room);
+        let head_high = if narrow && !beside {
             theme::TICKET_ROW + theme::ROW
         } else {
             theme::TICKET_ROW
@@ -132,39 +140,77 @@ impl RowView<'_> {
                 self.look.flags.open,
             );
         }
-        let (pressed, detail, cut) = if narrow {
+        let head = if narrow {
             self.narrow_head(ui, rect, left, first)
         } else {
             self.first_line(ui, rect, left, first)
         };
         let mut top = rect.top() + head_high;
         let mut sub_kids = Vec::with_capacity(under.len());
+        let edge = rect.right() - theme::PAD;
+        let mut right = if beside { head.buttons_left } else { edge };
         for (line, rows) in under {
             let cy = top + theme::SUB_ROW / 2.0;
             sub_kids.push(Kid::sub_line(rect, self.look.depth + 1, cy));
-            line.paint(ui, rect, left, cy, &row.key);
+            line.paint(ui, left, right, cy, &row.key);
+            right = edge;
             top += theme::SUB_ROW * rows;
         }
-        let response = if cut {
+        let response = if head.cut {
             response.on_hover_text(row.title.as_str())
         } else {
             response
         };
         Painted {
             response,
-            pressed,
-            detail,
+            pressed: head.pressed,
+            detail: head.detail,
             sub_kids,
         }
     }
 
-    fn first_line(
-        &self,
-        ui: &mut Ui,
-        rect: Rect,
-        left: f32,
-        cy: f32,
-    ) -> (Option<usize>, bool, bool) {
+    fn shows_status(&self) -> bool {
+        !self.row.quiet.status && !self.row.status.is_empty()
+    }
+
+    fn shows_priority(&self) -> bool {
+        !self.row.quiet.priority && !self.row.priority.is_empty()
+    }
+
+    fn shows_points(&self) -> bool {
+        !self.row.points.is_empty()
+    }
+
+    fn icons_fit_beside(&self, ui: &Ui, line: Option<&Under<'_>>, room: f32) -> bool {
+        if self.shows_status() || self.shows_points() || self.shows_priority() {
+            return false;
+        }
+        let Some((line, icons)) = line.zip(self.icons_width()) else {
+            return false;
+        };
+        line.rows(ui, room - icons - theme::WIDE_GAP) <= 1.0
+    }
+
+    fn icons_width(&self) -> Option<f32> {
+        let mut wide = theme::ICON_BUTTON.x;
+        for action in self.drawn_actions() {
+            if !matches!(action.weight, Weight::Chat { words: false, .. }) {
+                return None;
+            }
+            wide += theme::ICON_BAR_GAP + theme::ICON_BUTTON.x;
+        }
+        Some(wide)
+    }
+
+    fn drawn_actions(&self) -> &[RowAction<'_>] {
+        if self.look.flags.foot_shown {
+            &[]
+        } else {
+            self.actions
+        }
+    }
+
+    fn first_line(&self, ui: &mut Ui, rect: Rect, left: f32, cy: f32) -> Head {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let calm = self.look.stale;
@@ -186,32 +232,29 @@ impl RowView<'_> {
         let points = column(columns.points);
         let status = column(columns.status);
         let tint = |colour: Color32| if calm { t.muted } else { colour };
-        if let Some(spot) = priority.filter(|_| !row.quiet.priority && !row.priority.is_empty()) {
+        if let Some(spot) = priority.filter(|_| self.shows_priority()) {
             let colour = tint(ink(&PRIORITY, &row.ptone, t).unwrap_or(t.muted));
             Self::word(ui, spot, row.priority_mark(), colour);
             self.tip(ui, spot, "priority", &row.priority);
         }
-        if let Some(spot) = points.filter(|_| !row.points.is_empty()) {
-            let badge = Rect::from_center_size(spot.center(), theme::KIT_BADGE_SIZE);
-            widgets::badge(ui, badge, row.points_number(), Tone::Muted);
-            self.tip(ui, spot, "points", &row.points_tip());
+        if let Some(spot) = points.filter(|_| self.shows_points()) {
+            self.points(ui, spot);
         }
-        if let Some(spot) = status.filter(|_| !row.quiet.status && !row.status.is_empty()) {
+        if let Some(spot) = status.filter(|_| self.shows_status()) {
             let colour = tint(ink(&STATUS, &row.tone, t).unwrap_or(t.muted));
             widgets::status_in(ui, spot, &row.status, colour, calm || row.tone == "done");
         }
-        let (pressed, detail, right) = self.buttons(ui, left, right, cy);
-        let cut = self.key_and_title(ui, left, right, cy);
-        (pressed, detail, cut)
+        let (pressed, detail, buttons_left) = self.buttons(ui, left, right, cy);
+        let cut = self.key_and_title(ui, left, buttons_left, cy);
+        Head {
+            pressed,
+            detail,
+            cut,
+            buttons_left,
+        }
     }
 
-    fn narrow_head(
-        &self,
-        ui: &mut Ui,
-        rect: Rect,
-        left: f32,
-        cy: f32,
-    ) -> (Option<usize>, bool, bool) {
+    fn narrow_head(&self, ui: &mut Ui, rect: Rect, left: f32, cy: f32) -> Head {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let calm = self.look.stale;
@@ -222,7 +265,7 @@ impl RowView<'_> {
         let meta_right = (buttons_left + theme::WIDE_GAP - theme::SMALL_GAP).max(left);
         let tint = |colour: Color32| if calm { t.muted } else { colour };
         let mut x = left;
-        if !row.quiet.status && !row.status.is_empty() {
+        if self.shows_status() {
             let avail = (meta_right - x).max(0.0);
             let min_status = theme::STATUS_DOT_BOX + theme::STATUS_DOT_GAP + theme::SMALL_GAP;
             if avail > min_status {
@@ -236,17 +279,18 @@ impl RowView<'_> {
                 x += w + theme::SMALL_GAP;
             }
         }
-        if !row.points.is_empty() && x + theme::KIT_BADGE_SIZE.x <= meta_right {
-            let spot = Rect::from_min_size(
-                Pos2::new(x, cy2 - theme::ROW / 2.0),
-                egui::vec2(theme::KIT_BADGE_SIZE.x, theme::ROW),
-            );
-            let badge = Rect::from_center_size(spot.center(), theme::KIT_BADGE_SIZE);
-            widgets::badge(ui, badge, row.points_number(), Tone::Muted);
-            self.tip(ui, spot, "points", &row.points_tip());
-            x += theme::KIT_BADGE_SIZE.x + theme::SMALL_GAP;
+        if self.shows_points() {
+            let wide = SplitRow::label_w(ui, row.points_number());
+            if x + wide <= meta_right {
+                let spot = Rect::from_min_size(
+                    Pos2::new(x, cy2 - theme::ROW / 2.0),
+                    egui::vec2(wide, theme::ROW),
+                );
+                self.points(ui, spot);
+                x += wide + theme::SMALL_GAP;
+            }
         }
-        if !row.quiet.priority && !row.priority.is_empty() {
+        if self.shows_priority() {
             let mark = row.priority_mark();
             let pw = SplitRow::label_w(ui, mark);
             if pw > 0.0 && x + pw <= meta_right {
@@ -259,7 +303,23 @@ impl RowView<'_> {
                 self.tip(ui, spot, "priority", &row.priority);
             }
         }
-        (pressed, detail, cut)
+        Head {
+            pressed,
+            detail,
+            cut,
+            buttons_left,
+        }
+    }
+
+    fn points(&self, ui: &Ui, spot: Rect) {
+        ui.painter().text(
+            spot.center(),
+            Align2::CENTER_CENTER,
+            self.row.points_number(),
+            theme::regular(theme::BODY),
+            theme::tokens(ui.ctx()).muted,
+        );
+        self.tip(ui, spot, "points", &self.row.points_tip());
     }
 
     fn key_and_title(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> bool {
@@ -332,23 +392,20 @@ impl RowView<'_> {
         let mut pressed = None;
         let mut detail = false;
         let mut drew_detail = false;
-        let show_actions = !self.actions.is_empty() && !self.look.flags.foot_shown;
-        if show_actions {
-            for (n, action) in self.actions.iter().enumerate().rev() {
-                let is_chat = matches!(action.weight, Weight::Chat { .. });
-                child.spacing_mut().item_spacing.x = if is_chat {
-                    theme::ICON_BAR_GAP
-                } else {
-                    theme::WIDE_GAP
-                };
-                if action.show(&mut child, self.pending) {
-                    pressed = Some(n);
-                }
-                if is_chat && !drew_detail {
-                    child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
-                    detail = detail_button(&mut child, &self.row.key).clicked();
-                    drew_detail = true;
-                }
+        for (n, action) in self.drawn_actions().iter().enumerate().rev() {
+            let is_chat = matches!(action.weight, Weight::Chat { .. });
+            child.spacing_mut().item_spacing.x = if is_chat {
+                theme::ICON_BAR_GAP
+            } else {
+                theme::WIDE_GAP
+            };
+            if action.show(&mut child, self.pending) {
+                pressed = Some(n);
+            }
+            if is_chat && !drew_detail {
+                child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
+                detail = detail_button(&mut child, &self.row.key).clicked();
+                drew_detail = true;
             }
         }
         if !drew_detail {
@@ -527,7 +584,7 @@ impl<'a> Under<'a> {
         under
     }
 
-    fn paint(self, ui: &mut Ui, rect: Rect, left: f32, cy: f32, key: &str) {
+    fn paint(self, ui: &mut Ui, left: f32, right: f32, cy: f32, key: &str) {
         let x = if let Some(colour) = self.dot {
             ui.painter().circle_filled(
                 Pos2::new(left + theme::SUB_DOT_RADIUS, cy),
@@ -538,7 +595,7 @@ impl<'a> Under<'a> {
         } else {
             left
         };
-        let room = rect.right() - theme::PAD - x;
+        let room = right - x;
         let spot = Rect::from_min_max(
             Pos2::new(x, cy - theme::SUB_ROW / 2.0),
             Pos2::new(x + room.max(0.0), cy + theme::SUB_ROW / 2.0),
@@ -653,7 +710,8 @@ impl PrRow<'_> {
         );
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, self.line.text.as_str()));
         let left = rect.left() + theme::PAD + f32::from(self.depth) * theme::TREE_STEP;
-        Under::owner(self.line, t).paint(ui, rect, left, rect.center().y, self.key);
+        let right = rect.right() - theme::PAD;
+        Under::owner(self.line, t).paint(ui, left, right, rect.center().y, self.key);
         rect
     }
 }

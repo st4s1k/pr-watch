@@ -1301,6 +1301,15 @@ struct GuideShapes {
     lines: Vec<([egui::Pos2; 2], egui::Color32)>,
     paths: Vec<(Vec<egui::Pos2>, egui::Color32)>,
     texts: Vec<(String, egui::Pos2)>,
+    words: Vec<Words>,
+    boxes: Vec<egui::Rect>,
+}
+
+struct Words {
+    text: String,
+    rect: egui::Rect,
+    colour: Option<egui::Color32>,
+    cut: bool,
 }
 
 struct LevelsPane {
@@ -1352,6 +1361,14 @@ fn levels_harness(
     tickets: Tickets,
     palette: &'static theme::Palette,
 ) -> Harness<'static, LevelsPane> {
+    levels_harness_wide(tickets, palette, 840.0)
+}
+
+fn levels_harness_wide(
+    tickets: Tickets,
+    palette: &'static theme::Palette,
+    width: f32,
+) -> Harness<'static, LevelsPane> {
     let mut state = LevelsPane {
         palette,
         shapes: GuideShapes::default(),
@@ -1368,7 +1385,7 @@ fn levels_harness(
     state.tickets.answer = Some(tickets);
     state.tickets.picked = Some("API-104".into());
     let mut harness = prw_ui::kit_harness::builder(palette, crate::common::setup)
-        .with_size(egui::vec2(840.0, 960.0))
+        .with_size(egui::vec2(width, 960.0))
         .with_render_cursor(false)
         .build_eframe(move |_cc| state);
     harness.run_steps(3);
@@ -1515,6 +1532,23 @@ fn collect_shapes(shape: &egui::Shape, out: &mut GuideShapes) {
         }
         egui::Shape::Text(text) => {
             out.texts.push((text.galley.text().to_owned(), text.pos));
+            out.words.push(Words {
+                text: text.galley.text().to_owned(),
+                rect: egui::Rect::from_min_size(text.pos, text.galley.size()),
+                colour: text
+                    .galley
+                    .job
+                    .sections
+                    .first()
+                    .map(|part| part.format.color),
+                cut: text.galley.elided,
+            });
+        }
+        egui::Shape::Rect(shape) => {
+            let filled = shape.fill != egui::Color32::TRANSPARENT;
+            if filled || !shape.stroke.is_empty() {
+                out.boxes.push(shape.rect);
+            }
         }
         _ => {}
     }
@@ -2087,5 +2121,316 @@ fn ended_and_parked_rows_show_stop_on_the_row_and_confirm_before_sending() {
             version: Some(prw_types::StateVersion::new(14)),
             press: TicketPress::Stop,
         }]
+    );
+}
+
+const NARROW: f32 = 520.0;
+
+fn pending_world(rows: &serde_json::Value) -> Tickets {
+    let body = serde_json::json!({
+        "login": true,
+        "kept": true,
+        "questions": [{"key": "API-1", "id": "q1", "kind": "note", "title": "Keep the old header?"}],
+        "groups": [{
+            "id": "active:24",
+            "title": "Acme Sprint 24",
+            "fold": true,
+            "open": true,
+            "sprints": [{
+                "id": "status:24:pending",
+                "title": "Pending",
+                "fold": true,
+                "open": true,
+                "rows": rows
+            }]
+        }]
+    });
+    Tickets::parse(&body.to_string()).expect("a tickets world")
+}
+
+fn pending_pane(rows: &serde_json::Value, width: f32) -> Harness<'static, LevelsPane> {
+    levels_harness_wide(pending_world(rows), &theme::SPRING_NIGHT, width)
+}
+
+fn row_rect(harness: &Harness<'static, LevelsPane>, title: &str) -> egui::Rect {
+    harness
+        .get_by_role_and_label(egui::Role::Button, title)
+        .rect()
+}
+
+fn icon_rects(harness: &Harness<'static, LevelsPane>, key: &str) -> [egui::Rect; 2] {
+    ["Open Detail for", "Chat about"].map(|name| {
+        harness
+            .get_by_role_and_label(egui::Role::Button, &format!("{name} {key}"))
+            .rect()
+    })
+}
+
+fn words<'a>(harness: &'a Harness<'static, LevelsPane>, text: &str) -> &'a Words {
+    let mut found = harness.state().shapes.words.iter();
+    found
+        .find(|words| words.text == text)
+        .unwrap_or_else(|| panic!("{text:?} is painted"))
+}
+
+fn plain_rows() -> serde_json::Value {
+    serde_json::json!([
+        {"key": "API-11", "title": "First ticket", "status": "Testing", "tone": "prog", "points": "3 pts"},
+        {"key": "API-12", "title": "Second ticket", "stage": {"state": "done", "word": "", "text": "6 PRs merged"}}
+    ])
+}
+
+fn right_edges(harness: &Harness<'static, LevelsPane>) -> Vec<(&'static str, f32, f32)> {
+    [
+        "Questions",
+        "Keep the old header?",
+        "Acme Sprint 24",
+        "Pending",
+        "First ticket",
+        "Second ticket",
+    ]
+    .map(|name| {
+        let rect = harness.get_by_label(name).rect();
+        (name, rect.left(), rect.right())
+    })
+    .to_vec()
+}
+
+#[test]
+fn a_wide_list_ends_every_part_at_one_edge() {
+    let harness = pending_pane(&plain_rows(), 1600.0);
+    for (name, left, right) in right_edges(&harness) {
+        assert_eq!((left, right), (0.0, theme::TICKETS_WIDTH), "{name}");
+    }
+    for icon in icon_rects(&harness, "API-11") {
+        assert!(icon.right() <= theme::TICKETS_WIDTH - theme::PAD, "{icon}");
+    }
+}
+
+#[test]
+fn a_list_no_wider_than_the_cap_fills_its_pane() {
+    for width in [NARROW, 640.0, theme::TICKETS_WIDTH] {
+        let harness = pending_pane(&plain_rows(), width);
+        for (name, left, right) in right_edges(&harness) {
+            assert_eq!((left, right), (0.0, width), "{name} at {width}");
+        }
+        if width >= theme::MEDIUM {
+            let points = words(&harness, "3").rect;
+            assert!(
+                (points.right() - (width - theme::PAD)).abs() < 0.5,
+                "the last column ends at the pane's edge at {width}: {points}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_wide_list_shows_a_100_character_title_whole() {
+    let title = "Show the booking reference on the parcel label when the customer changes the pickup point after dark";
+    assert_eq!(title.chars().count(), 100);
+    let rows = serde_json::json!([{
+        "key": "API-11", "title": title, "status": "In Progress", "tone": "prog",
+        "points": "13 pts", "priority": "= Medium", "ptone": "medium"
+    }]);
+    let harness = pending_pane(&rows, 1600.0);
+    for fact in ["In Progress", "13", "="] {
+        words(&harness, fact);
+    }
+    let [detail, chat] = icon_rects(&harness, "API-11");
+    let painted = words(&harness, title);
+    assert!(!painted.cut, "the title is painted whole: {}", painted.rect);
+    assert!(painted.rect.right() <= detail.left().min(chat.left()));
+}
+
+fn pointed_rows() -> serde_json::Value {
+    let row = |key: &str, title: &str, points: &str| {
+        serde_json::json!({
+            "key": key, "title": title, "points": points, "priority": "= Medium", "ptone": "medium"
+        })
+    };
+    serde_json::json!([
+        row("API-11", "Eight points", "8 pts"),
+        row("API-12", "Thirteen points", "13 pts")
+    ])
+}
+
+#[test]
+fn points_are_a_plain_number_with_no_box() {
+    for width in [NARROW, 1600.0] {
+        let harness = pending_pane(&pointed_rows(), width);
+        for (number, title) in [("8", "Eight points"), ("13", "Thirteen points")] {
+            let points = words(&harness, number);
+            assert_eq!(
+                points.colour,
+                Some(theme::SPRING_NIGHT.muted),
+                "{number} at {width}"
+            );
+            let row = row_rect(&harness, title);
+            let spot = points.rect.center();
+            let boxed = harness
+                .state()
+                .shapes
+                .boxes
+                .iter()
+                .find(|painted| painted.contains(spot) && painted.width() < row.width());
+            assert_eq!(boxed, None, "{number} at {width} stands in no box");
+        }
+    }
+}
+
+#[test]
+fn points_stand_centred_in_a_column_as_wide_as_the_widest() {
+    let harness = pending_pane(&pointed_rows(), 1600.0);
+    let (eight, thirteen) = (words(&harness, "8").rect, words(&harness, "13").rect);
+    assert!(
+        (eight.center().x - thirteen.center().x).abs() < 0.5,
+        "{eight} and {thirteen} share a centre"
+    );
+    let priority = words(&harness, "=").rect;
+    assert!(
+        (priority.left() - thirteen.right() - theme::WIDE_GAP).abs() < 1.0,
+        "the column ends with its widest number: {thirteen}, then {priority}"
+    );
+}
+
+#[test]
+fn narrow_points_take_the_room_of_their_own_text() {
+    let harness = pending_pane(&pointed_rows(), NARROW);
+    let key = words(&harness, "API-11 \u{2197}").rect;
+    let eight = words(&harness, "8").rect;
+    let priority = words(&harness, "=").rect;
+    assert!(
+        (eight.left() - key.left()).abs() < 1.0,
+        "{eight} under {key}"
+    );
+    assert!(
+        (priority.left() - eight.right() - theme::SMALL_GAP).abs() < 1.0,
+        "{eight}, then {priority}"
+    );
+}
+
+#[test]
+fn points_say_what_they_are_on_hover() {
+    for width in [NARROW, 1600.0] {
+        let mut harness = pending_pane(&pointed_rows(), width);
+        let spot = words(&harness, "8").rect.center();
+        harness.hover_at(spot);
+        harness.run_steps(8);
+        assert!(
+            harness.query_by_label("8 story points").is_some(),
+            "at {width}"
+        );
+    }
+}
+
+#[test]
+fn a_narrow_row_with_only_icons_puts_them_on_its_first_line_under_the_head() {
+    let long = "6 PRs merged, and the next one waits for a review of its cache keys ".repeat(3);
+    let rows = serde_json::json!([{
+        "key": "API-11",
+        "title": "Only icons",
+        "status": "Pending",
+        "priority": "= Medium",
+        "quiet": {"status": true, "priority": true},
+        "stage": {"state": "done", "word": "", "text": long}
+    }]);
+    let harness = pending_pane(&rows, NARROW);
+    let row = row_rect(&harness, "Only icons");
+    assert_eq!(row.height(), theme::TICKET_ROW + theme::SUB_ROW);
+    let line = egui::Rect::from_min_max(
+        egui::pos2(row.left(), row.top() + theme::TICKET_ROW),
+        row.max,
+    );
+    let [detail, chat] = icon_rects(&harness, "API-11");
+    for icon in [detail, chat] {
+        assert!(line.contains(icon.center()), "{icon} is in {line}");
+    }
+    assert!((chat.right().max(detail.right()) - (row.right() - theme::PAD)).abs() < 0.5);
+    let said = words(&harness, &long).rect;
+    assert!(
+        said.right() <= detail.left().min(chat.left()),
+        "{said} ends left of {detail} and {chat}"
+    );
+}
+
+#[test]
+fn a_narrow_row_that_needs_its_second_line_keeps_it() {
+    let stage = serde_json::json!({"state": "done", "word": "", "text": "6 PRs merged"});
+    let one_row_alone = "walk the flow of the release page and say which form should stay";
+    let cases = [
+        (
+            "a status",
+            serde_json::json!({"status": "Testing", "tone": "prog", "stage": stage}),
+            1.0,
+        ),
+        (
+            "points",
+            serde_json::json!({"points": "8 pts", "stage": stage}),
+            1.0,
+        ),
+        (
+            "a word press",
+            serde_json::json!({"button": {"act": "start", "label": "Start"}, "stage": stage}),
+            1.0,
+        ),
+        ("no line under the head", serde_json::json!({}), 0.0),
+        (
+            "a line that needs two rows beside the icons",
+            serde_json::json!({"now": {"kind": "", "tone": "you", "label": "You:", "text": one_row_alone}}),
+            1.0,
+        ),
+    ];
+    for (name, mut row, lines) in cases {
+        row["key"] = "API-11".into();
+        row["title"] = "Keeps its line".into();
+        let harness = pending_pane(&serde_json::json!([row]), NARROW);
+        let rect = row_rect(&harness, "Keeps its line");
+        assert_eq!(
+            rect.height(),
+            theme::TICKET_ROW + theme::ROW + theme::SUB_ROW * lines,
+            "{name}"
+        );
+        let second = egui::Rect::from_min_size(
+            egui::pos2(rect.left(), rect.top() + theme::TICKET_ROW),
+            egui::vec2(rect.width(), theme::ROW),
+        );
+        for icon in icon_rects(&harness, "API-11") {
+            assert!(second.contains(icon.center()), "{name}: {icon} in {second}");
+        }
+        if name == "a word press" {
+            let start = harness.get_by_label("Start").rect();
+            assert!(second.contains(start.center()), "{start} in {second}");
+        }
+    }
+}
+
+#[test]
+fn guides_meet_the_lines_of_a_narrow_row_with_only_icons() {
+    let stage = serde_json::json!({"state": "done", "word": "", "text": "6 PRs merged"});
+    let rows = serde_json::json!([
+        {"key": "API-11", "title": "One line", "stage": stage},
+        {"key": "API-12", "title": "Two lines", "stage": stage, "later": "Plan takes it later"}
+    ]);
+    let harness = pending_pane(&rows, NARROW);
+    let shapes = &harness.state().shapes;
+    let guide = theme::SPRING_NIGHT.guide;
+    let x = theme::PAD + 2.0 * theme::TREE_STEP + theme::CARET / 2.0;
+    let line_cy = |title: &str, at: f32| {
+        row_rect(&harness, title).top() + theme::TICKET_ROW + theme::SUB_ROW * (at + 0.5)
+    };
+    for last in [line_cy("One line", 0.0), line_cy("Two lines", 1.0)] {
+        assert!(
+            shapes.paths.iter().any(|(points, colour)| *colour == guide
+                && (points[0].x - x).abs() < 0.5
+                && points.last().is_some_and(|end| (end.y - last).abs() < 0.5)),
+            "a round corner meets the last line at {last}"
+        );
+    }
+    let first = line_cy("Two lines", 0.0);
+    assert!(
+        shapes.lines.iter().any(|(points, colour)| *colour == guide
+            && (points[0].x - x).abs() < 0.5
+            && (points[0].y - first).abs() < 0.5),
+        "a tee meets the first of two lines at {first}"
     );
 }

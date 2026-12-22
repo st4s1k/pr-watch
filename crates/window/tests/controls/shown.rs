@@ -33,6 +33,13 @@ macro_rules! find_in {
 
 const WAITS: usize = 100;
 
+pub struct VisibleControl {
+    pub label: String,
+    pub role: egui::Role,
+    pub toggled: Option<bool>,
+    pub disabled: bool,
+}
+
 pub enum Missed {
     Absent(usize),
     Locked,
@@ -52,6 +59,10 @@ impl Shown {
     }
 
     fn window(pane: Pane, name: &str, prw: Fixed) -> Shown {
+        Self::window_with(pane, name, Box::new(prw))
+    }
+
+    pub fn window_with(pane: Pane, name: &str, prw: Box<dyn prw_window::prw::Prw>) -> Shown {
         let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("controls");
         std::fs::create_dir_all(&dir).unwrap();
         let name: String = name
@@ -68,7 +79,7 @@ impl Shown {
         let mut harness =
             prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
                 .with_size(egui::vec2(1400.0, 900.0))
-                .build_eframe(|_cc| App::new(layout, Box::new(prw)));
+                .build_eframe(|_cc| App::new(layout, prw));
         harness.run_steps(3);
         harness.state_mut().focus_pane(pane);
         harness.run_steps(8);
@@ -286,12 +297,76 @@ impl Shown {
             .map(|t| t == egui::accesskit::Toggled::True)
     }
 
+    pub fn is_covered(&self, target: Target) -> bool {
+        let (ctx, node) = match self {
+            Shown::Window(harness) => (&harness.ctx, find_in!(harness, target).1),
+            Shown::Panel(harness) => (&harness.ctx, find_in!(harness, target).1),
+        };
+        let Some(node) = node else {
+            return false;
+        };
+        let (id, _) = node.accesskit_node().locate();
+        let own = ctx.viewport(|viewport| {
+            let mut layers = viewport.prev_pass.widgets.layers();
+            layers
+                .find(|(_, widgets)| widgets.iter().any(|one| one.id.accesskit_id() == id))
+                .map(|(layer, _)| *layer)
+        });
+        ctx.layer_id_at(node.rect().center()) != own
+    }
+
     pub fn is_busy(&self, target: Target) -> bool {
         let node = match self {
             Shown::Window(harness) => find_in!(harness, target).1,
             Shown::Panel(harness) => find_in!(harness, target).1,
         };
         node.is_some_and(|node| node.accesskit_node().is_busy())
+    }
+
+    pub fn focus_pane(&mut self, pane: Pane) {
+        if let Shown::Window(harness) = self {
+            harness.state_mut().focus_pane(pane);
+            harness.run_steps(3);
+        }
+    }
+
+    pub fn visible_controls(&self) -> Vec<VisibleControl> {
+        let collect = |root: egui_kittest::Node<'_>| {
+            root.children_recursive()
+                .filter_map(|node| {
+                    let info = node.accesskit_node();
+                    let label = info.label()?;
+                    if label.is_empty() {
+                        return None;
+                    }
+                    let toggled = info.toggled().map(|t| t == egui::accesskit::Toggled::True);
+                    Some(VisibleControl {
+                        label,
+                        role: info.role(),
+                        toggled,
+                        disabled: info.is_disabled(),
+                    })
+                })
+                .collect()
+        };
+        match self {
+            Shown::Window(harness) => collect(harness.root()),
+            Shown::Panel(harness) => collect(harness.root()),
+        }
+    }
+
+    pub fn has_text_contains(&self, text: &str) -> bool {
+        let has = |root: egui_kittest::Node<'_>| {
+            root.children_recursive().any(|node| {
+                let info = node.accesskit_node();
+                info.label().is_some_and(|label| label.contains(text))
+                    || info.value().is_some_and(|value| value.contains(text))
+            })
+        };
+        match self {
+            Shown::Window(harness) => has(harness.root()),
+            Shown::Panel(harness) => has(harness.root()),
+        }
     }
 
     pub fn labels(&self) -> String {

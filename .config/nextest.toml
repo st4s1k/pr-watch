@@ -35,6 +35,12 @@ slow-timeout = { period = "60s", terminate-after = 30 }
 filter = "test(=profile::profiles_all_seventeen_screens_over_long_lists)"
 slow-timeout = { period = "60s", terminate-after = 5 }
 
+# Each random press test plays 256 rows in the daily run on Linux and then shrinks a red row for at most 30 s; it must
+# print that row before it is cut (2026-12-22).
+[[profile.default.overrides]]
+filter = "test(=presses::random_presses_never_panic) | test(=presses::a_fold_stays_as_pressed_when_an_older_answer_comes_in) | test(=presses::after_an_error_answer_the_button_is_free_again_and_says_so) | test(=presses::a_button_pressed_twice_before_its_answer_sends_one_order)"
+slow-timeout = { period = "60s", terminate-after = 10 }
+
 # The fakes (fake-tty, fake-claude...) build once and start once before any test starts (warm-fakes: the first
 # start of a new program waits on the system's check), and no test builds them again (testkit sandbox.rs build_fakes).
 # They sit in crates/testprograms, which names only prw-processes of the app's crates, so they build in seconds (2026-12-22).

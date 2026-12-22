@@ -98,6 +98,8 @@ mod panelclose;
 mod panelkept;
 mod pending;
 mod picturedialog;
+#[cfg(feature = "plus")]
+mod presses;
 #[cfg(feature = "dev")]
 mod profile;
 #[cfg(feature = "plus")]

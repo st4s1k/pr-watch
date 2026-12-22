@@ -1,5 +1,5 @@
-mod list;
-mod scene;
+pub mod list;
+pub mod scene;
 mod scenes;
 mod scenes_bars;
 mod scenes_chat;
@@ -11,9 +11,9 @@ mod scenes_reviews;
 mod scenes_settings;
 mod scenes_tickets;
 mod scenes_tools;
-mod shown;
+pub mod shown;
 mod stage;
-pub(crate) mod worlds;
+pub mod worlds;
 mod worlds_mine;
 
 use list::{Control, Listed};

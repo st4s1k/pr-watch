@@ -65,7 +65,9 @@ fn changed(name: &str, button: TicketButton, change: Change) -> (Result<String, 
     let reg = Arc::new(Registry::default());
     let parts = RunParts::new();
     let mut board = MockTicketBoard::new();
-    board.expect_signed_in().returning(|| false);
+    board
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
     let said = Press {
         run: &parts.run(&dir, None),
         reg: &reg,
@@ -143,7 +145,9 @@ fn each_press_calls_its_own_owner() {
         now: 1,
     };
     let mut board = MockTicketBoard::new();
-    board.expect_signed_in().returning(|| false);
+    board
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
     let mut said = |button| {
         press
             .run_in(&Direct::on(&mut conn), &board, button, None)

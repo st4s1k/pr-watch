@@ -103,7 +103,7 @@ impl<'a> GithubChecks<'a> {
         let (logins, reads) = std::thread::scope(|scope| {
             let logins: Vec<_> = hosts
                 .iter()
-                .map(|host| (host.clone(), scope.spawn(|| self.login_asked(host))))
+                .map(|host| (host.clone(), scope.spawn(|| self.token_login_asked(host))))
                 .collect();
             let reads: Vec<_> = repos
                 .iter()
@@ -126,7 +126,12 @@ impl<'a> GithubChecks<'a> {
                 Some(Err(unread)) if Self::silent(&unread) => {
                     asked.notes.insert(host.clone(), json!(SILENT));
                 }
-                Some(Err(_)) | None => {
+                Some(Err(unread)) => {
+                    asked
+                        .errors
+                        .insert(format!("host:{host}"), json!(unread.why));
+                }
+                Some(Ok(None)) | None => {
                     asked.errors.insert(
                         format!("host:{host}"),
                         json!(format!(
@@ -134,7 +139,7 @@ impl<'a> GithubChecks<'a> {
                         )),
                     );
                 }
-                Some(Ok(found)) => {
+                Some(Ok(Some(found))) => {
                     for (index, (r_host, _, explicit_me)) in repos.iter().enumerate() {
                         if r_host == host {
                             if let Some(expected) = explicit_me {

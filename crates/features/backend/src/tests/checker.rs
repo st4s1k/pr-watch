@@ -340,7 +340,9 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
     });
 
     let mut board = MockTicketBoard::new();
-    board.expect_signed_in().returning(|| false);
+    board
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
     board.expect_check_login().returning(|| Ok(()));
     board
         .expect_site()
@@ -422,7 +424,9 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
     .unwrap();
     let h_nologin = host_pr7(|| doc_with_pr7(&["feat/PRJ-1"]));
     let mut b_nologin = MockTicketBoard::new();
-    b_nologin.expect_signed_in().returning(|| false);
+    b_nologin
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
     b_nologin
         .expect_site()
         .return_const("https://j.test".to_string());
@@ -458,7 +462,9 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
     .unwrap();
     let h_jfail = host_pr7(|| doc_with_pr7(&["feat/PRJ-1"]));
     let mut b_jfail = MockTicketBoard::new();
-    b_jfail.expect_signed_in().returning(|| false);
+    b_jfail
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
     b_jfail
         .expect_site()
         .return_const("https://j.test".to_string());
@@ -497,7 +503,9 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
     h_gfail.expect_check_runs().returning(|_, _| Ok(Vec::new()));
     h_gfail.expect_branches().returning(|_, _| Ok(Vec::new()));
     let mut b_gfail = MockTicketBoard::new();
-    b_gfail.expect_signed_in().returning(|| false);
+    b_gfail
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
     b_gfail.expect_check_login().returning(|| Ok(()));
     b_gfail
         .expect_site()
@@ -555,7 +563,9 @@ fn slow_jira_does_not_block_read_or_act() {
     let act_release = Arc::clone(&act_done);
 
     let mut board = MockTicketBoard::new();
-    board.expect_signed_in().returning(|| false);
+    board
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
     board.expect_check_login().returning(|| Ok(()));
     board
         .expect_site()
@@ -791,7 +801,9 @@ fn conn_parts() -> Arc<dyn crate::parts::BackendParts> {
     let mut stub = StubParts::empty(0);
     stub.sessions.expect_list().returning(Vec::new);
     stub.programs.expect_ps().returning(|_| Ok(String::new()));
-    stub.board.expect_signed_in().returning(|| false);
+    stub.board
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
     stub.board
         .expect_check_login()
         .returning(|| Err(prw_core::jira::Fail::NoSite("not set up".into())));
@@ -889,7 +901,9 @@ fn after_a_slow_github_read_the_card_keeps_the_rounds_start_and_the_pass_the_tim
     let mut stub = StubParts::empty(0);
     stub.sessions.expect_list().returning(Vec::new);
     stub.programs.expect_ps().returning(|_| Ok(String::new()));
-    stub.board.expect_signed_in().returning(|| false);
+    stub.board
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
     stub.board
         .expect_check_login()
         .returning(|| Err(prw_core::jira::Fail::NoSite("not set up".into())));

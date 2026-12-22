@@ -1024,12 +1024,38 @@ fn while_jira_is_signed_out_no_ticket_view_or_tab_is_listed() {
         token_saved: true,
         token_place: TokenPlace::Store,
         signed_in: true,
+        unread: String::new(),
     };
     let prw = Fake::new(signed_in_world);
     let mut h = harness("jira-shown.json", prw);
     h.get_by_label("My tickets").click();
     h.run_steps(3);
     assert!(h.state().on_screen(Pane::Tickets));
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn settings_jira_login_that_could_not_be_read_says_why_and_not_signed_in_or_out() {
+    let mut locked = world();
+    let why = "the keychain did not give the Jira login: it is locked";
+    locked.jira = JiraAccount {
+        site: "https://acme.atlassian.net".into(),
+        signed_in: true,
+        unread: why.into(),
+        ..JiraAccount::default()
+    };
+    let mut h = harness("jira-unread.json", Fake::new(locked));
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Accounts")
+        .click();
+    h.run_steps(3);
+
+    h.get_by_label(why);
+    assert!(h
+        .query_by_label("Signed in on https://acme.atlassian.net")
+        .is_none());
+    assert!(h.query_by_label("Not signed in").is_none());
 }
 
 #[cfg(feature = "plus")]

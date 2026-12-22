@@ -136,7 +136,12 @@ impl JiraSection<'_> {
     }
 
     fn status_row(ui: &mut Ui, jira: &JiraAccount, t: &Palette) {
-        if jira.signed_in {
+        if !jira.unread.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                controls::dot(ui, t.muted, false);
+                ui.label(RichText::new(&jira.unread).color(t.text));
+            });
+        } else if jira.signed_in {
             ui.horizontal_wrapped(|ui| {
                 controls::dot(ui, t.green, true);
                 let line = if jira.email.is_empty() {

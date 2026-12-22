@@ -292,3 +292,38 @@ fn jira_login_falls_back_to_private_0600_file_when_store_fails() {
     assert_eq!(board.login_info().place, TokenPlace::File);
     assert_eq!(board.credential().unwrap().token, "tok-private-jira");
 }
+
+#[test]
+fn a_keychain_that_fails_is_not_a_missing_jira_login() {
+    use prw_core::ticketboard::signedout::SignedOut;
+    use prw_core::ticketboard::TicketBoard;
+
+    let s = testkit::Sandbox::answering(&serde_json::json!([]));
+    let state_dir = StateDir::new(s.state());
+    fs::write(
+        state_dir.config(),
+        "{\"jira_site\": \"https://acme.example.com\"}\n",
+    )
+    .unwrap();
+    let board = RestBoard::new(&state_dir);
+    assert_eq!(board.sign_in(), Err(SignedOut::NothingSaved));
+
+    std::env::set_var("FAKE_SECURITY_FAIL", "the keychain is locked");
+
+    let failed_read = |result: Result<(), Fail>| match result {
+        Err(Fail::Failed { status: None, line }) => assert_eq!(
+            line,
+            "the keychain did not give the Jira login: the keychain is locked"
+        ),
+        other => panic!("a failed read is Failed, got {other:?}"),
+    };
+    failed_read(board.check_login());
+    failed_read(board.credential().map(drop));
+    failed_read(board.save_login("a@b.c", "").map(drop));
+    failed_read(
+        board
+            .test_login("https://acme.example.com", "a@b.c", "")
+            .map(drop),
+    );
+    assert!(matches!(board.sign_in(), Err(SignedOut::Unread(_))));
+}

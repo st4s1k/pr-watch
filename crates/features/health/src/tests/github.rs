@@ -1,5 +1,6 @@
 use prw_core::githost::MockGitHost;
 use prw_core::process::Failed;
+use prw_core::reach::Reach;
 use prw_types::gitlogin::GitLogin;
 use prw_types::statedir::StateDir;
 
@@ -73,6 +74,25 @@ fn a_refused_login_says_why_on_one_line_and_reads_no_repo() {
             "GitHub refused the token on github.com: HTTP 401: Bad credentials"
         )]
     );
+}
+
+#[test]
+fn a_login_that_could_not_be_asked_blames_no_token_and_asks_for_none() {
+    let account = host_login(|_| {
+        Err(Failed::Reach {
+            reach: Reach::Turned,
+            why: "the keychain did not give the GitHub token: it is locked".into(),
+        })
+    });
+
+    let json = check_json("unasked", ORDERS, &account);
+    let shown = row(&json, "login:github.com");
+
+    assert_eq!(
+        shown["text"],
+        "GitHub could not be asked on github.com: the keychain did not give the GitHub token: it is locked · you · login"
+    );
+    assert_eq!(shown["fix"], "");
 }
 
 #[test]

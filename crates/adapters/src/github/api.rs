@@ -58,8 +58,16 @@ impl Api {
         self.state_dir.as_ref()
     }
 
-    fn token(&self, host: &str) -> Option<String> {
-        Keychain::for_optional(self.state_dir.as_ref()).get_github(host)
+    fn token(&self, host: &str) -> Result<Option<String>, Failed> {
+        Keychain::for_optional(self.state_dir.as_ref())
+            .get_github(host)
+            .map_err(|failed| match failed {
+                Failed::Halted(_) => failed,
+                Failed::TimedOut | Failed::Reach { .. } | Failed::Said(_) => Failed::Reach {
+                    reach: Reach::Turned,
+                    why: format!("the keychain did not give the GitHub token: {failed}"),
+                },
+            })
     }
 
     pub(super) fn with_connect_timeout(limit: Duration) -> Result<Api, Failed> {
@@ -182,6 +190,7 @@ impl Api {
             .fold(Call::get(path, limit), |call, (name, value)| {
                 call.header(name, *value)
             });
+        let token = self.token(host)?;
         let limit = Self::limit(&call);
         let what = format!("{} {}", call.method, endpoint(&call.path));
         let span = tracing::info_span!(
@@ -194,7 +203,7 @@ impl Api {
             left = tracing::field::Empty
         )
         .entered();
-        match self.send_bytes(host, self.token(host).as_deref(), &call, limit, true) {
+        match self.send_bytes(host, token.as_deref(), &call, limit, true) {
             Ok((status, bytes)) => {
                 Self::record_span(&span, Some(status), true, None);
                 Ok(bytes)
@@ -263,7 +272,7 @@ impl Api {
             json!({"query": query, "variables": variables}),
             limit,
         );
-        self.post_graphql(host, self.token(host).as_deref(), &call)
+        self.post_graphql(host, self.token(host)?.as_deref(), &call)
     }
 
     pub fn mutate(
@@ -278,7 +287,7 @@ impl Api {
             json!({"query": query, "variables": variables}),
             limit,
         );
-        self.post_graphql(host, self.token(host).as_deref(), &call)
+        self.post_graphql(host, self.token(host)?.as_deref(), &call)
     }
 
     fn post_graphql(&self, host: &str, token: Option<&str>, call: &Call) -> Result<String, Failed> {
@@ -359,7 +368,7 @@ impl Api {
     }
 
     fn fetch_saved(&self, host: &str, call: &Call) -> Result<Answer, Failed> {
-        self.fetch_inner(host, self.token(host).as_deref(), call, true)
+        self.fetch_inner(host, self.token(host)?.as_deref(), call, true)
     }
 
     fn fetch_inner(

@@ -24,9 +24,9 @@ fn set(state_dir: &StateDir, key: &str, value: &str) -> Value {
 
 fn github_answering(meanwhile: impl Fn() + Send + 'static) -> MockGitHost {
     let mut account = MockGitHost::new();
-    account.expect_login().returning(move |_| {
+    account.expect_quick_login().returning(move |_| {
         meanwhile();
-        Ok("me".parse().unwrap())
+        Ok("me".parse().ok())
     });
     account.expect_unreadable().returning(|_, _| None);
     account
@@ -438,9 +438,9 @@ fn legacy_github_host_is_inherited_onto_repos_missing_host() {
 
     let mut account = MockGitHost::new();
     account
-        .expect_login()
+        .expect_quick_login()
         .withf(|host| host == "ghe.acme.test" || host == "github.com")
-        .returning(|_| Ok("octo".parse().unwrap()));
+        .returning(|_| Ok("octo".parse().ok()));
     account
         .expect_unreadable()
         .withf(|host, repo| {

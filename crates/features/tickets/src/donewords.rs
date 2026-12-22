@@ -1,4 +1,5 @@
 use prw_core::log::OrLog;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::TicketBoard;
 use prw_jira::{Given, Words, WordsUp};
 use prw_store::store::Db;
@@ -28,13 +29,13 @@ fn refused(why: Failure) -> Error {
 
 pub(crate) struct DoneWords<'a> {
     pub state_dir: &'a StateDir,
-    pub board: Option<&'a dyn TicketBoard>,
+    pub board: Result<&'a dyn TicketBoard, SignedOut>,
     pub key: &'a str,
 }
 
 impl DoneWords<'_> {
     fn seen(&self, story: &str) -> Option<QaSeen> {
-        match Qa::read(self.board?, story) {
+        match Qa::read(*self.board.as_ref().ok()?, story) {
             Ok(Qa::Empty(_)) => Some(QaSeen::Empty),
             Ok(Qa::Can | Qa::Cannot) => Some(QaSeen::Written),
             Err(_) => None,
@@ -81,7 +82,8 @@ impl DoneWords<'_> {
         step: impl FnOnce(&mut Db) -> Result<String, Error>,
     ) -> Result<String, Error> {
         let key = self.key;
-        let given = Given::read(flag, Some(NOTE), self.board).map_err(refused)?;
+        let given =
+            Given::read(flag, Some(NOTE), self.board.as_ref().ok().copied()).map_err(refused)?;
         let ticket = Ticket::of(conn, key);
         let at = ticket.step();
         let ending = matches!(
@@ -113,10 +115,18 @@ impl DoneWords<'_> {
                 "{line}\nFinish in Jira is off: the words were not written"
             ));
         }
-        let Some(board) = self.board else {
-            return Err(Error::Refused(format!(
-                "{key}: PR Watch is not signed in to Jira, so the words cannot go up: say `--words none`"
-            )));
+        let board = match &self.board {
+            Ok(board) => *board,
+            Err(SignedOut::NothingSaved) => {
+                return Err(Error::Refused(format!(
+                    "{key}: PR Watch is not signed in to Jira, so the words cannot go up: say `--words none`"
+                )));
+            }
+            Err(SignedOut::Unread(fail)) => {
+                return Err(Error::Refused(format!(
+                    "{key}: {fail}, so the words cannot go up now: say it again in a minute"
+                )));
+            }
         };
         let story = WordsUp::story(conn, &asked.story).map_err(refused)?;
         let line = step(conn)?;

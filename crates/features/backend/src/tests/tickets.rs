@@ -101,7 +101,7 @@ async fn the_moves_list_does_not_block_writer_while_jira_answers() {
     let mut parts = TestParts::new();
     parts.board = MockTicketBoard::new();
     parts.board.expect_site().returning(String::new);
-    parts.board.expect_signed_in().returning(|| true);
+    parts.board.expect_sign_in().returning(|| Ok(()));
     parts.board.expect_project_statuses().returning(move |_| {
         hold();
         Err(Fail::NoLogin("no login".into()))
@@ -130,7 +130,7 @@ async fn a_jira_move_press_does_not_block_writer_while_jira_answers() {
     let mut parts = TestParts::new();
     parts.board = MockTicketBoard::new();
     parts.board.expect_site().returning(String::new);
-    parts.board.expect_signed_in().returning(|| true);
+    parts.board.expect_sign_in().returning(|| Ok(()));
     parts.board.expect_check_login().returning(move || {
         hold();
         Err(Fail::NoLogin("no login".into()))
@@ -172,7 +172,7 @@ async fn a_carried_jira_move_press_does_not_block_writer_while_jira_answers() {
     let mut parts = TestParts::new();
     parts.board = MockTicketBoard::new();
     parts.board.expect_site().returning(String::new);
-    parts.board.expect_signed_in().returning(|| true);
+    parts.board.expect_sign_in().returning(|| Ok(()));
     parts.board.expect_check_login().returning(move || {
         hold();
         Err(Fail::NoLogin("no login".into()))

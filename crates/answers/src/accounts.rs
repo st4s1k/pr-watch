@@ -141,6 +141,8 @@ pub struct JiraAccount {
     pub token_place: TokenPlace,
     #[serde(deserialize_with = "NullDefault::read")]
     pub signed_in: bool,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub unread: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

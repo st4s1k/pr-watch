@@ -97,7 +97,9 @@ impl Parts {
         sessions.expect_list().returning(Vec::new);
         let mut board = MockTicketBoard::new();
         board.expect_site().returning(String::new);
-        board.expect_signed_in().returning(|| false);
+        board
+            .expect_sign_in()
+            .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
         let claude = std::sync::Arc::new(MockProvider::new());
         Self {
             git,

@@ -88,13 +88,13 @@ impl RestBoard {
         }
     }
 
-    fn saved_login(&self) -> Option<Login> {
+    fn saved_login(&self) -> Result<Option<Login>, Fail> {
         match &self.mode {
-            Mode::State(state_dir) => Jira::saved(state_dir).map(|kept| Login {
+            Mode::State(state_dir) => Ok(Jira::saved(state_dir)?.map(|kept| Login {
                 email: kept.login.email,
                 token: kept.login.token,
-            }),
-            Mode::Direct { login, .. } => Some(login.clone()),
+            })),
+            Mode::Direct { login, .. } => Ok(Some(login.clone())),
         }
     }
 
@@ -341,20 +341,6 @@ impl TicketBoard for RestBoard {
         }
     }
 
-    fn signed_in(&self) -> bool {
-        match &self.mode {
-            Mode::State(state_dir) => Jira::signed_in(state_dir),
-            Mode::Direct { .. } => true,
-        }
-    }
-
-    fn wants_login(&self) -> bool {
-        match &self.mode {
-            Mode::State(state_dir) => Jira::wants_login(state_dir),
-            Mode::Direct { .. } => false,
-        }
-    }
-
     fn check_login(&self) -> Result<(), Fail> {
         self.credentials().map(|_| ())
     }
@@ -363,7 +349,7 @@ impl TicketBoard for RestBoard {
         let site = self.site();
         match &self.mode {
             Mode::State(state_dir) => {
-                let kept = Jira::saved(state_dir);
+                let kept = Jira::saved(state_dir).ok().flatten();
                 BoardLogin {
                     site,
                     email: kept
@@ -384,19 +370,20 @@ impl TicketBoard for RestBoard {
     }
 
     fn test_login(&self, site: &str, email: &str, token: &str) -> Result<Person, Fail> {
-        let kept = self.saved_login();
-        let pick = |typed: &str, kept: Option<&str>| {
-            let trimmed = typed.trim();
-            if trimmed.is_empty() {
-                kept.unwrap_or("").to_string()
-            } else {
-                trimmed.to_string()
+        let mut login = Login {
+            email: email.trim().to_string(),
+            token: token.trim().to_string(),
+        };
+        if login.email.is_empty() || login.token.is_empty() {
+            if let Some(kept) = self.saved_login()? {
+                if login.email.is_empty() {
+                    login.email = kept.email;
+                }
+                if login.token.is_empty() {
+                    login.token = kept.token;
+                }
             }
-        };
-        let login = Login {
-            email: pick(email, kept.as_ref().map(|one| one.email.as_str())),
-            token: pick(token, kept.as_ref().map(|one| one.token.as_str())),
-        };
+        }
         if login.email.is_empty() || login.token.is_empty() {
             return Err(Fail::NoLogin(
                 "Write your work email and paste the token first.".into(),
@@ -410,7 +397,7 @@ impl TicketBoard for RestBoard {
     fn save_login(&self, email: &str, token: &str) -> Result<TokenPlace, Fail> {
         let typed_token = token.trim();
         let token = if typed_token.is_empty() {
-            self.saved_login().map(|one| one.token).unwrap_or_default()
+            self.saved_login()?.map(|one| one.token).unwrap_or_default()
         } else {
             typed_token.to_string()
         };
@@ -431,7 +418,7 @@ impl TicketBoard for RestBoard {
     fn credential(&self) -> Result<JiraCredential, Fail> {
         let site = self.site();
         let login = self
-            .saved_login()
+            .saved_login()?
             .ok_or_else(|| Fail::NoLogin(format!("no Jira login saved: {LOGIN_HINT}")))?;
         Ok(JiraCredential {
             site,

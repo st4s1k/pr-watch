@@ -17,7 +17,6 @@ pub struct Missing {
     pub items: Vec<Item>,
     pub watched: usize,
     pub jira_wants_login: bool,
-    pub github_gone: bool,
     pub token_pages: BTreeMap<String, String>,
     pub provider: ProviderPrompt,
     pub provider_targets: Vec<Cli>,
@@ -65,8 +64,6 @@ impl Missing {
             .filter(|item| item.key == "login" && item.state == State::Missing)
             .map(|item| item.host.as_deref().unwrap_or("github.com"))
             .collect();
-        let github_gone = !missing_hosts.is_empty()
-            && account.is_some_and(|account| missing_hosts.iter().all(|h| account.unreachable(h)));
         let token_pages = match account {
             Some(account) if !missing_hosts.is_empty() => {
                 let note = programs.mac_name();
@@ -80,8 +77,7 @@ impl Missing {
         Missing {
             items,
             watched: settings.watched().len(),
-            jira_wants_login: include_jira && board.wants_login(),
-            github_gone,
+            jira_wants_login: include_jira && !board.site().is_empty() && board.nothing_saved(),
             token_pages,
             provider: ProviderPrompt::Ready,
             provider_targets: Vec::new(),
@@ -117,30 +113,28 @@ impl Missing {
             .iter()
             .filter(|item| item.key == "login" && item.state == State::Missing)
             .collect();
-        if !missing_logins.is_empty() && !self.github_gone {
-            for item in &missing_logins {
-                let host = item.host.as_deref().unwrap_or("github.com");
-                let key = if missing_logins.len() == 1 {
-                    "login".to_string()
-                } else {
-                    format!("login:{host}")
-                };
-                let title = if missing_logins.len() == 1 && host == "github.com" {
-                    "GitHub: not signed in".to_string()
-                } else {
-                    format!("GitHub: not signed in on {host}")
-                };
-                rows.push(json!({
-                    "key": key,
-                    "title": title,
-                    "say": "Paste a token so PR Watch can read your PRs.",
-                    "button": "",
-                    "link": "",
-                    "after": "",
-                    "token": host,
-                    "tokenPage": self.token_pages.get(host).cloned().unwrap_or_default(),
-                }));
-            }
+        for item in &missing_logins {
+            let host = item.host.as_deref().unwrap_or("github.com");
+            let key = if missing_logins.len() == 1 {
+                "login".to_string()
+            } else {
+                format!("login:{host}")
+            };
+            let title = if missing_logins.len() == 1 && host == "github.com" {
+                "GitHub: not signed in".to_string()
+            } else {
+                format!("GitHub: not signed in on {host}")
+            };
+            rows.push(json!({
+                "key": key,
+                "title": title,
+                "say": "Paste a token so PR Watch can read your PRs.",
+                "button": "",
+                "link": "",
+                "after": "",
+                "token": host,
+                "tokenPage": self.token_pages.get(host).cloned().unwrap_or_default(),
+            }));
         }
         match self.provider {
             ProviderPrompt::Pick => {

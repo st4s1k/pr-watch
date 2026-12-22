@@ -3,7 +3,10 @@ use std::path::PathBuf;
 use mockall::predicate::eq;
 use prw_core::cli::loginstatus::LoginStatus;
 use prw_core::githost::MockGitHost;
+use prw_core::process::Failed;
 use prw_core::programs::{Fix, MockPrograms};
+use prw_core::reach::Reach;
+use prw_types::gitlogin::GitLogin;
 use prw_types::statedir::StateDir;
 
 use super::{Check, Item, State};
@@ -96,6 +99,12 @@ fn tools_found() -> MockPrograms {
     programs
 }
 
+fn answering(login: fn() -> Result<Option<GitLogin>, Failed>) -> MockGitHost {
+    let mut account = MockGitHost::new();
+    account.expect_quick_login().returning(move |_| login());
+    account
+}
+
 fn login_item(account: Option<&dyn GitHost>) -> Item {
     let programs = tools_found();
     let state_dir = StateDir::new(std::env::temp_dir().join("prw-install-check-test-missing"));
@@ -110,9 +119,9 @@ fn login_item(account: Option<&dyn GitHost>) -> Item {
 fn a_signed_out_account_is_missing_its_sign_in() {
     let mut account = MockGitHost::new();
     account
-        .expect_signed_in()
+        .expect_quick_login()
         .with(eq("git.example.test"))
-        .returning(|_| false);
+        .returning(|_| Ok(None));
 
     let item = login_item(Some(&account));
 
@@ -121,8 +130,7 @@ fn a_signed_out_account_is_missing_its_sign_in() {
 }
 
 pub(crate) fn signed_in() -> MockGitHost {
-    let mut account = MockGitHost::new();
-    account.expect_signed_in().returning(|_| true);
+    let mut account = answering(|| Ok("octo".parse().ok()));
     account
         .expect_login()
         .returning(|_| Ok("octo".parse().unwrap()));
@@ -139,10 +147,27 @@ fn a_signed_in_account_is_ok_and_no_account_is_signed_out() {
 }
 
 #[test]
+fn a_host_that_could_not_be_asked_is_neither_signed_in_nor_missing() {
+    let account = answering(|| {
+        Err(Failed::Reach {
+            reach: Reach::Turned,
+            why: "the keychain is locked".into(),
+        })
+    });
+
+    let item = login_item(Some(&account));
+
+    assert_eq!(item.state, State::Unread);
+    assert_eq!(
+        item.text,
+        "git.example.test could not be asked: the keychain is locked"
+    );
+}
+
+#[test]
 fn the_report_names_a_signed_out_account_with_install_fix() {
     let programs = tools_found();
-    let mut account = MockGitHost::new();
-    account.expect_signed_in().returning(|_| false);
+    let account = answering(|| Ok(None));
     let state_dir = StateDir::new(std::env::temp_dir().join("prw-install-check-test-missing"));
 
     let (report, missing) = Check::new(&state_dir, &programs, Some(&account)).report();

@@ -1,6 +1,8 @@
 use crate::Error;
 use prw_core::config::Settings;
 use prw_core::table::Who;
+use prw_core::ticketboard::signedout::SignedOut;
+use prw_core::ticketboard::TicketBoard;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
@@ -42,6 +44,12 @@ pub struct Words<'a> {
     pub key: &'a str,
 }
 
+#[derive(Clone, Copy)]
+pub struct StepSaid<'a> {
+    pub word: &'a str,
+    pub words: Option<&'a str>,
+}
+
 impl Words<'_> {
     fn by(&self) -> Who<'_> {
         Who::Session(if self.session.is_empty() {
@@ -56,10 +64,11 @@ impl Words<'_> {
         reg: &Registry,
         conn: &mut Db,
         run: &TicketRun<'_>,
-        word: &str,
-        words: Option<&str>,
+        said: StepSaid<'_>,
+        jira: Result<&dyn TicketBoard, SignedOut>,
         now: i64,
     ) -> Result<String, Error> {
+        let StepSaid { word, words } = said;
         if word != "done" {
             if words.is_some() {
                 return Err(Error::Refused("--words goes with `step <KEY> done`".into()));
@@ -68,7 +77,7 @@ impl Words<'_> {
         }
         DoneWords {
             state_dir: run.state_dir,
-            board: run.jira,
+            board: jira,
             key: self.key,
         }
         .with(conn, words, |conn| self.step_to(reg, conn, run, word, now))

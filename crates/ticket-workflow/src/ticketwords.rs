@@ -229,8 +229,8 @@ impl TicketWords<'_> {
             });
         }
         let board = adapters.board();
-        let jira = board.signed_in().then_some(board);
-        let run = self.ticket_run(jira);
+        let ready = board.ready();
+        let run = self.ticket_run(ready.as_ref().ok().copied());
         let claims = prw_tickets::Claims { run: &run };
         let line = match said {
             Ticket::Claim(key) => {
@@ -244,16 +244,14 @@ impl TicketWords<'_> {
             }
             Ticket::Step { key, step } => {
                 if step == "pr" {
-                    self.still_here(&conn, jira, key)?;
+                    self.still_here(&conn, run.jira, key)?;
                 }
-                prw_tickets::Words { session: &me, key }.step(
-                    registry,
-                    &mut conn,
-                    &run,
-                    step,
-                    args.flag("--words"),
-                    now,
-                )
+                let said = prw_tickets::StepSaid {
+                    word: step,
+                    words: args.flag("--words"),
+                };
+                let words = prw_tickets::Words { session: &me, key };
+                words.step(registry, &mut conn, &run, said, ready, now)
             }
             Ticket::PrStaged(key) => {
                 return Ok(format!(

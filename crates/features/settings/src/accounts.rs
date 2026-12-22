@@ -8,6 +8,7 @@ use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::programs::Programs;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::tokens::TokenPlace;
 use prw_types::statedir::StateDir;
@@ -89,7 +90,11 @@ impl<'a> Accounts<'a> {
         let jira_email = login.email;
         let token_saved = login.has_token;
         let jira_place = login.place;
-        let jira_signed_in = self.board.signed_in();
+        let jira_sign_in = self.board.sign_in();
+        let jira_unread = match &jira_sign_in {
+            Err(SignedOut::Unread(fail)) => fail.to_string(),
+            Ok(()) | Err(SignedOut::NothingSaved) => String::new(),
+        };
         json!({
             "stamp": stamp,
             "github": {
@@ -101,7 +106,8 @@ impl<'a> Accounts<'a> {
                 "email": jira_email,
                 "tokenSaved": token_saved,
                 "tokenPlace": jira_place,
-                "signedIn": jira_signed_in,
+                "signedIn": jira_sign_in != Err(SignedOut::NothingSaved),
+                "unread": jira_unread,
             },
             "provider": {
                 "claude": claude,

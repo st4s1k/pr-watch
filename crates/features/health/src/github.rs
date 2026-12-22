@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::process::Failed;
+use prw_core::reach::Reach;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
@@ -72,6 +73,13 @@ impl Remote<'_> {
                         unreached.insert(format!("repo:{}", repo.name));
                     }
                 }
+                Err(why) if why.reach() == Reach::Turned => found.push(
+                    Problem::new(
+                        &format!("login:{host}"),
+                        format!("GitHub could not be asked on {host}: {}", said(why)),
+                    )
+                    .with_fix(""),
+                ),
                 Err(why) => found.push(
                     Problem::new(
                         &format!("login:{host}"),

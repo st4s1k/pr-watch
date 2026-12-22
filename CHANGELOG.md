@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A locked Mac keychain no longer reads as signed out of GitHub and Jira
+
+- **Fixed** When the Mac's keychain is locked or does not answer, PR Watch goes on with the GitHub token and the Jira login it read last, and asks the keychain again a minute later. When it starts while the keychain is locked, it says that the keychain did not give the login and does not ask you to paste one. Before, it called GitHub without the token, said "GitHub is not signed in for every repo", skipped Jira and asked you to paste logins that were saved.
+
 ### A slow window frame names the menu bar part that was slow
 
 - **Changed** When the window is slow because of the menu bar, the error in the error list now names the part that was slow: the icon, its menu, the panel's window, the panel's answer or what you chose there. Before, all five had one name, so the error did not say where the time went.

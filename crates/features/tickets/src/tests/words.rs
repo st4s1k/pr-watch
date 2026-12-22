@@ -83,7 +83,8 @@ fn stepped(
 ) -> Result<String, Error> {
     let parts = crate::runparts::RunParts::new();
     let run = parts.run(state_dir, None);
-    words.step(reg, conn, &run, word, None, now)
+    let said = StepSaid { word, words: None };
+    words.step(reg, conn, &run, said, Err(SignedOut::NothingSaved), now)
 }
 
 fn planned(name: &str, plan: &str) -> (String, Option<String>, Option<String>) {
@@ -420,13 +421,25 @@ impl Ending {
         board: &prw_core::ticketboard::MockTicketBoard,
         words: Option<&str>,
     ) -> Result<String, Error> {
+        self.done_with(Ok(board), words)
+    }
+
+    fn done_with(
+        &mut self,
+        jira: Result<&dyn TicketBoard, SignedOut>,
+        words: Option<&str>,
+    ) -> Result<String, Error> {
         let parts = crate::runparts::RunParts::new();
-        let run = parts.run(&self.state_dir, Some(board));
+        let run = parts.run(&self.state_dir, jira.as_ref().ok().copied());
+        let said = StepSaid {
+            word: "done",
+            words,
+        };
         Words {
             session: "",
             key: "ABC-12",
         }
-        .step(&self.reg, &mut self.conn, &run, "done", words, 1_000_000)
+        .step(&self.reg, &mut self.conn, &run, said, jira, 1_000_000)
     }
 }
 
@@ -463,6 +476,32 @@ fn noted(note: &str, writes: usize) -> prw_core::ticketboard::MockTicketBoard {
         .times(writes)
         .returning(|_, _, _| Ok(Comment::default()));
     board
+}
+
+#[test]
+fn step_done_with_words_says_why_jira_cannot_take_them() {
+    let mut world = Ending::at("no-jira");
+    let file = world.file("Yes: open the cart.");
+    let mut said = |out| {
+        let refused = world.done_with(Err(out), Some(&file)).unwrap_err();
+        refused.to_string()
+    };
+
+    let unread = said(SignedOut::Unread(prw_core::jira::Fail::Failed {
+        status: None,
+        line: "the keychain did not give the Jira login: it is locked".into(),
+    }));
+    let nothing_saved = said(SignedOut::NothingSaved);
+
+    assert_eq!(
+        unread,
+        "ABC-12: the keychain did not give the Jira login: it is locked, so the words cannot go up now: say it again in a minute"
+    );
+    assert_eq!(
+        nothing_saved,
+        "ABC-12: PR Watch is not signed in to Jira, so the words cannot go up: say `--words none`"
+    );
+    assert_eq!(world.state(), "finishing", "the step can be said again");
 }
 
 #[test]
@@ -566,8 +605,11 @@ fn words_with_another_step_or_before_the_last_merge_are_refused() {
         &world.reg,
         &mut world.conn,
         &crate::runparts::RunParts::new().run(&world.state_dir, None),
-        "test",
-        Some(&file),
+        StepSaid {
+            word: "test",
+            words: Some(&file),
+        },
+        Err(SignedOut::NothingSaved),
         1_000_000,
     )
     .unwrap_err();

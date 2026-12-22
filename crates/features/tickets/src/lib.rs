@@ -175,7 +175,7 @@ pub use ticket::STALE;
 pub use ticketrun::TicketRun;
 pub use triage::Triage;
 pub use view::Tab;
-pub use words::Words;
+pub use words::{StepSaid, Words};
 
 #[cfg(test)]
 #[path = "tests/proof.rs"]

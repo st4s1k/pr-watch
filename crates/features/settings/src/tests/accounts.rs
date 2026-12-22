@@ -63,7 +63,9 @@ fn github_lists_one_row_per_repo_host() {
         .returning(|host, note| format!("https://{host}/tokens?note={note}"));
     let mut board = MockTicketBoard::new();
     board.expect_login_info().returning(Default::default);
-    board.expect_signed_in().returning(|| false);
+    board
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
 
     let sign_ins = BTreeMap::new();
     let answered =
@@ -94,7 +96,7 @@ fn github_lists_one_row_per_repo_host() {
 }
 
 #[test]
-fn accounts_caches_claude_account_label_across_polls() {
+fn accounts_caches_claude_account_label_across_polls_and_says_why_jira_is_unread() {
     let dir = fresh_dir("prw-accounts-claude");
     let looks = Arc::new(AtomicUsize::new(0));
     let counted = Arc::clone(&looks);
@@ -119,7 +121,14 @@ fn accounts_caches_claude_account_label_across_polls() {
     account.expect_token_page().returning(|_, _| String::new());
     let mut board = MockTicketBoard::new();
     board.expect_login_info().returning(Default::default);
-    board.expect_signed_in().returning(|| false);
+    board.expect_sign_in().returning(|| {
+        Err(prw_core::ticketboard::signedout::SignedOut::Unread(
+            prw_core::jira::Fail::Failed {
+                status: None,
+                line: "the keychain is locked".into(),
+            },
+        ))
+    });
 
     let sign_ins = BTreeMap::new();
     let first = Accounts::of(&state_dir, None, Ok(&account), &programs, &board).answer(&sign_ins);
@@ -138,6 +147,8 @@ fn accounts_caches_claude_account_label_across_polls() {
         "lena@acme.test · Pro plan"
     );
     assert_eq!(runs, 1);
+    assert_eq!(first["jira"]["signedIn"], true);
+    assert_eq!(first["jira"]["unread"], "the keychain is locked");
 }
 
 #[cfg(unix)]
@@ -171,7 +182,9 @@ fn accounts_with_programs(
     account.expect_token_page().returning(|_, _| String::new());
     let mut board = MockTicketBoard::new();
     board.expect_login_info().returning(Default::default);
-    board.expect_signed_in().returning(|| false);
+    board
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
     let sign_ins = BTreeMap::from([("claude".to_string(), json!({"running": false}))]);
     let ask = || {
         Accounts::of(&state_dir, None, Ok(&account), &programs(), &board).answer(&sign_ins)
@@ -251,7 +264,9 @@ fn the_answer_carries_the_stamp_of_the_file_it_was_read_from() {
         .returning(|host, note| format!("https://{host}/tokens?note={note}"));
     let mut board = MockTicketBoard::new();
     board.expect_login_info().returning(Default::default);
-    board.expect_signed_in().returning(|| false);
+    board
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
     let answered =
         Accounts::of(&state_dir, None, Ok(&account), &programs(), &board).answer(&BTreeMap::new());
     assert_eq!(

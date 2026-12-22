@@ -8,6 +8,7 @@ use prw_core::jira::ticket::Comment;
 use prw_core::jira::Fail;
 use prw_core::session::{ClientError, StartError};
 use prw_core::table::Who;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_errors::Record;
 use prw_pr::engine::PR;
@@ -1328,7 +1329,17 @@ fn step_done_with_none_suppresses_words_wait_and_resumes_nothing() {
         session: "",
         key: "ABC-12",
     }
-    .step(&reg, &mut conn, &run, "done", Some("none"), T0 + 30)
+    .step(
+        &reg,
+        &mut conn,
+        &run,
+        crate::StepSaid {
+            word: "done",
+            words: Some("none"),
+        },
+        Err(SignedOut::NothingSaved),
+        T0 + 30,
+    )
     .unwrap();
     assert_eq!(WordsWait::on_card(&conn, "ABC-12"), None);
     let board = board_of(with_qa("No: not yet"));
@@ -1353,7 +1364,17 @@ fn step_done_with_none_suppresses_words_wait_and_resumes_nothing() {
         session: "",
         key: "ABC-12",
     }
-    .step(&reg, &mut conn, &run, "done", Some("none"), T0 + 30)
+    .step(
+        &reg,
+        &mut conn,
+        &run,
+        crate::StepSaid {
+            word: "done",
+            words: Some("none"),
+        },
+        Err(SignedOut::NothingSaved),
+        T0 + 30,
+    )
     .unwrap();
     let merged = merged_story(&mut conn, "ABC-12", 7);
     assert_eq!(

@@ -517,7 +517,9 @@ fn creating(created: &Arc<AtomicUsize>, hold: &Arc<dyn Fn() + Send + Sync>) -> M
     board
         .expect_site()
         .returning(|| "https://jira.test".to_string());
-    board.expect_signed_in().returning(|| false);
+    board
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
     board.expect_check_login().returning(|| Ok(()));
     board.expect_me().returning(|| Ok(Person::default()));
     board.expect_issue_types().returning(|_| {

@@ -4,6 +4,7 @@ use prw_core::githost::MockGitHost;
 use prw_core::githost::Unread;
 use prw_core::process::{Failed, STOPPED};
 use prw_core::reach::Reach;
+use prw_types::gitlogin::GitLogin;
 use prw_types::reposlug::RepoSlug;
 use serde_json::{json, Value};
 
@@ -28,6 +29,13 @@ fn orders(more: &[Value]) -> Value {
     json!({"me": "me", "repos": repos})
 }
 
+fn readable_repos(login: fn() -> Result<Option<GitLogin>, Failed>) -> MockGitHost {
+    let mut account = MockGitHost::new();
+    account.expect_quick_login().returning(move |_| login());
+    account.expect_unreadable().returning(|_, _| None);
+    account
+}
+
 fn checked(account: &dyn GitHost, clean: &Value) -> (Value, Value) {
     let asked = GithubChecks::of(Ok(account)).checks(clean);
     (Value::Object(asked.errors), Value::Object(asked.notes))
@@ -37,9 +45,9 @@ fn checked(account: &dyn GitHost, clean: &Value) -> (Value, Value) {
 fn a_login_and_a_repo_that_answer_give_no_error_and_no_note() {
     let mut account = MockGitHost::new();
     account
-        .expect_login()
+        .expect_quick_login()
         .with(eq("github.com"))
-        .returning(|_| Ok("me".parse().unwrap()));
+        .returning(|_| Ok("me".parse().ok()));
     account
         .expect_unreadable()
         .with(
@@ -53,7 +61,12 @@ fn a_login_and_a_repo_that_answer_give_no_error_and_no_note() {
 #[test]
 fn a_save_goes_through_while_github_does_not_answer() {
     let mut account = MockGitHost::new();
-    account.expect_login().returning(|_| Err(offline()));
+    account.expect_quick_login().returning(|_| {
+        Err(Failed::Reach {
+            reach: Reach::Offline,
+            why: offline().why,
+        })
+    });
     account
         .expect_unreadable()
         .returning(|_, _| Some(offline()));
@@ -65,11 +78,7 @@ fn a_save_goes_through_while_github_does_not_answer() {
 
 #[test]
 fn a_save_is_refused_when_gh_is_not_logged_in() {
-    let mut account = MockGitHost::new();
-    account
-        .expect_login()
-        .returning(|_| Err(unread("Bad credentials (HTTP 401)", Reach::Answered)));
-    account.expect_unreadable().returning(|_, _| None);
+    let account = readable_repos(|| Ok(None));
     let (errors, notes) = checked(&account, &orders(&[]));
     assert_eq!(
         errors,
@@ -80,11 +89,7 @@ fn a_save_is_refused_when_gh_is_not_logged_in() {
 
 #[test]
 fn a_login_as_someone_else_names_both() {
-    let mut account = MockGitHost::new();
-    account
-        .expect_login()
-        .returning(|_| Ok("octo".parse().unwrap()));
-    account.expect_unreadable().returning(|_, _| None);
+    let account = readable_repos(|| Ok("octo".parse().ok()));
     let (errors, _) = checked(
         &account,
         &json!({"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}]}),
@@ -101,8 +106,8 @@ fn a_login_as_someone_else_names_both() {
 fn a_repo_that_answers_no_refuses_while_another_gets_no_answer() {
     let mut account = MockGitHost::new();
     account
-        .expect_login()
-        .returning(|_| Ok("me".parse().unwrap()));
+        .expect_quick_login()
+        .returning(|_| Ok("me".parse().ok()));
     account
         .expect_unreadable()
         .with(
@@ -130,13 +135,13 @@ fn a_repo_that_answers_no_refuses_while_another_gets_no_answer() {
 fn a_repo_on_another_host_asks_that_hosts_login_under_its_own_field() {
     let mut account = MockGitHost::new();
     account
-        .expect_login()
+        .expect_quick_login()
         .with(eq("github.com"))
-        .returning(|_| Ok("me".parse().unwrap()));
+        .returning(|_| Ok("me".parse().ok()));
     account
-        .expect_login()
+        .expect_quick_login()
         .with(eq("ghe.acme.test"))
-        .returning(|_| Ok("me".parse().unwrap()));
+        .returning(|_| Ok("me".parse().ok()));
     account.expect_unreadable().returning(|_, _| None);
     let other = json!({"repo": "acme/ledger", "host": "ghe.acme.test", "me": "me.acme"});
     let (errors, _) = checked(&account, &orders(&[other]));
@@ -147,15 +152,33 @@ fn a_repo_on_another_host_asks_that_hosts_login_under_its_own_field() {
 }
 
 #[test]
-fn with_no_github_host_each_login_is_signed_out_and_each_repo_names_why() {
+fn with_no_github_host_each_login_and_each_repo_names_why() {
     let asked = GithubChecks::of(Err("GitHub is not configured")).checks(&orders(&[]));
     assert_eq!(
         Value::Object(asked.errors),
         json!({
-            "host:github.com": "GitHub is not signed in on github.com: paste a token in Settings › GitHub",
+            "host:github.com": "GitHub is not configured",
             "repos.0": "not readable on GitHub: GitHub is not configured",
         })
     );
+}
+
+#[test]
+fn a_login_that_could_not_be_read_says_why_and_asks_for_no_token() {
+    let account = readable_repos(|| {
+        Err(Failed::Reach {
+            reach: Reach::Turned,
+            why: "the keychain did not give the GitHub token: it is locked".into(),
+        })
+    });
+
+    let (errors, notes) = checked(&account, &orders(&[]));
+
+    assert_eq!(
+        errors,
+        json!({"host:github.com": "the keychain did not give the GitHub token: it is locked"})
+    );
+    assert_eq!(notes, json!({}));
 }
 
 #[test]

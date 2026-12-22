@@ -1619,3 +1619,59 @@ fn a_call_that_names_no_value_keeps_its_label() {
     assert_eq!(endpoint("repos/acme/shop"), "repos");
     assert_eq!(endpoint("repos/acme/shop/releases/latest"), "latest");
 }
+
+#[test]
+fn a_keychain_that_fails_sends_no_call_without_the_token() {
+    let s = testkit::Sandbox::answering(&json!([]));
+    std::env::set_var("FAKE_SECURITY_FAIL", "the keychain is locked");
+    let api = Api::new().expect("the client");
+    let variables = json!({"owner": "acme"});
+
+    let refused = [
+        api.read("github.com", "user", LIMIT).map(drop),
+        api.read_bytes("github.com", "repos/acme/orders/zipball", &[], LIMIT)
+            .map(drop),
+        api.graphql(
+            "github.com",
+            "query { viewer { login } }",
+            &variables,
+            LIMIT,
+        )
+        .map(drop),
+        api.mutate("github.com", "mutation { x }", &variables, LIMIT)
+            .map(drop),
+    ];
+
+    for result in refused {
+        let failed = result.expect_err("no token was read");
+        assert_eq!(failed.reach(), prw_core::reach::Reach::Turned);
+        assert_eq!(
+            failed.to_string(),
+            "the keychain did not give the GitHub token: the keychain is locked"
+        );
+    }
+    assert_eq!(s.github_seen(), [""; 0]);
+}
+
+#[test]
+fn a_keychain_that_fails_after_a_read_sends_every_call_with_the_last_token() {
+    let s = testkit::Sandbox::answering(&json!([{
+        "call": "POST graphql",
+        "has": ["authorization: Bearer test-token"],
+        "body": {"data": {}}
+    }]));
+    let api = Api::new().expect("the client");
+    let check = || {
+        ["orders", "billing", "stock"].map(|repo| {
+            api.graphql("github.com", "query { x }", &json!({ "name": repo }), LIMIT)
+                .is_ok()
+        })
+    };
+    std::env::set_var("PRW_NOW", "2026-12-19T10:00:00Z");
+    assert_eq!(check(), [true; 3]);
+
+    std::env::set_var("FAKE_SECURITY_FAIL", "the keychain is locked");
+    std::env::set_var("PRW_NOW", "2026-12-19T10:02:00Z");
+    assert_eq!(check(), [true; 3], "calls went out without the token");
+    assert_eq!(s.github_seen().len(), 6);
+}

@@ -15,11 +15,13 @@ use serde_json::Value;
 pub mod batch;
 pub mod capability;
 pub mod richtext;
+pub mod signedout;
 pub mod ticketfields;
 
 use batch::Batch;
 use capability::Capability;
 use richtext::RichText;
+use signedout::SignedOut;
 use ticketfields::TicketFields;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,12 +81,27 @@ impl BatchItem<Ticket> {
     }
 }
 
+impl dyn TicketBoard + '_ {
+    pub fn ready(&self) -> Result<&Self, SignedOut> {
+        self.sign_in().map(|()| self)
+    }
+
+    pub fn signed_in(&self) -> bool {
+        self.sign_in().is_ok()
+    }
+
+    pub fn nothing_saved(&self) -> bool {
+        self.sign_in() == Err(SignedOut::NothingSaved)
+    }
+}
+
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 pub trait TicketBoard: Send + Sync {
     fn site(&self) -> String;
-    fn signed_in(&self) -> bool;
-    fn wants_login(&self) -> bool;
     fn check_login(&self) -> Result<(), Fail>;
+    fn sign_in(&self) -> Result<(), SignedOut> {
+        self.check_login().map_err(SignedOut::from)
+    }
     fn login_info(&self) -> BoardLogin;
     fn test_login(&self, site: &str, email: &str, token: &str) -> Result<Person, Fail>;
     fn save_login(&self, email: &str, token: &str) -> Result<TokenPlace, Fail>;

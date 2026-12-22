@@ -119,7 +119,9 @@ struct Parts {
 impl Parts {
     fn shared(remote: &Arc<Remote>, numbers: &'static [u64], fate: Fate) -> Arc<dyn BackendParts> {
         let mut board = MockTicketBoard::new();
-        board.expect_signed_in().return_const(false);
+        board
+            .expect_sign_in()
+            .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
         board
             .expect_check_login()
             .returning(|| Err(Fail::NoLogin("no login".into())));

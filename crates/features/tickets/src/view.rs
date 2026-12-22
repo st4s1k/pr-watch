@@ -2,6 +2,7 @@ use prw_answers::tickets::{ReadFlags, TicketFlow, TicketRow, Tickets};
 use prw_core::config::Settings;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::store::Db;
 use prw_types::clock;
@@ -38,15 +39,17 @@ use crate::row::PrRows;
 #[cfg(test)]
 use prw_answers::tickets::TicketGroup;
 
-fn last_read(read: &Value, signed: bool) -> String {
+fn last_read(read: &Value) -> String {
     let time = |text: &Value| text.as_str().and_then(clock::parse).map(clock::local_time);
     let (list, failed) = (time(&read["at"]), time(&read["failedAt"]));
-    match (signed && read["refused"] != true, failed, list) {
-        (false, ..) => String::new(),
-        (true, Some(failed), Some(list)) => format!("Jira did not answer {failed} · as of {list}"),
-        (true, Some(failed), None) => format!("Jira did not answer {failed}"),
-        (true, None, Some(list)) => format!("as of {list}"),
-        (true, None, None) => "Reading Jira…".into(),
+    if read["refused"] == true {
+        return String::new();
+    }
+    match (failed, list) {
+        (Some(failed), Some(list)) => format!("Jira did not answer {failed} · as of {list}"),
+        (Some(failed), None) => format!("Jira did not answer {failed}"),
+        (None, Some(list)) => format!("as of {list}"),
+        (None, None) => "Reading Jira…".into(),
     }
 }
 
@@ -181,7 +184,7 @@ impl Tab {
 
     fn tickets_inner(state_dir: &StateDir, conn: &Db, board: &dyn TicketBoard) -> Tickets {
         let site = board.site();
-        let signed = board.signed_in();
+        let sign_in = board.sign_in();
         let mut data = Read::kept(conn);
         if data["site"].as_str() != Some(site.as_str()) {
             data = Read::failure_at(&data, &site);
@@ -192,7 +195,7 @@ impl Tab {
             build: setting["auto_build"] == true,
             full: setting["auto_full"] == true,
         };
-        if !signed {
+        if sign_in == Err(SignedOut::NothingSaved) {
             return Tickets {
                 note: "Connect Jira to see your tickets.".into(),
                 start_full: flow.full,
@@ -233,7 +236,9 @@ impl Tab {
         }
         let open = rows.iter().filter(|row| !read::done(row)).count();
         let failed = data["failedAt"].is_string();
-        let note = if data["refused"] == true {
+        let note = if let Err(SignedOut::Unread(fail)) = &sign_in {
+            fail.to_string()
+        } else if data["refused"] == true {
             "Jira refused your login".to_string()
         } else if data["at"].is_string() && !failed && open == 0 {
             "No open ticket of yours".to_string()
@@ -251,7 +256,7 @@ impl Tab {
                 stale: failed && !rows.is_empty(),
                 refused: data["refused"] == true,
             },
-            last_read: last_read(&data, signed),
+            last_read: last_read(&data),
             note,
             count: open,
             waiting: Groups::waiting(&shown),
@@ -296,7 +301,7 @@ impl Tab {
         asked: &[&str],
     ) -> Value {
         let site = board.site();
-        let signed = board.signed_in();
+        let nothing_saved = board.nothing_saved();
         let all_steps: HashMap<String, Ticket> =
             prw_store::door::Kept::table(conn, crate::flow::TABLE)
                 .unwrap_or_default()
@@ -304,7 +309,7 @@ impl Tab {
                 .map(|(key, kept)| (key.clone(), Ticket::from_kept(&key, Some(kept))))
                 .filter(|(_, ticket)| ticket.has_step())
                 .collect();
-        if !signed {
+        if nothing_saved {
             return Self::signed_out_groups(&site, &all_steps, asked);
         }
         let mut data = Read::kept(conn);

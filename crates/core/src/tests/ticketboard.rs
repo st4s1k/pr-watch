@@ -41,14 +41,6 @@ impl TicketBoard for FakeSingle {
         String::new()
     }
 
-    fn signed_in(&self) -> bool {
-        true
-    }
-
-    fn wants_login(&self) -> bool {
-        false
-    }
-
     fn check_login(&self) -> Result<(), Fail> {
         Ok(())
     }
@@ -563,12 +555,6 @@ fn round_me_serializes_concurrent_me_calls() {
     impl TicketBoard for SlowBoard {
         fn site(&self) -> String {
             String::new()
-        }
-        fn signed_in(&self) -> bool {
-            true
-        }
-        fn wants_login(&self) -> bool {
-            false
         }
         fn check_login(&self) -> Result<(), Fail> {
             Ok(())

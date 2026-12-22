@@ -1280,7 +1280,10 @@ impl GitHost for GithubApi {
     }
 
     fn credential(&self, host: &str) -> Option<String> {
-        Keychain::for_optional(self.api.state_dir()).get_github(host)
+        Keychain::for_optional(self.api.state_dir())
+            .get_github(host)
+            .ok()
+            .flatten()
     }
 
     fn token_place(&self, host: &str) -> TokenPlace {

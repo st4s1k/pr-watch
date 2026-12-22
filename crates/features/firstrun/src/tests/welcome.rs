@@ -3,17 +3,29 @@ use std::fs;
 use std::path::PathBuf;
 
 use super::Missing;
-use mockall::predicate::eq;
 use prw_core::githost::MockGitHost;
+use prw_core::process::Failed;
 use prw_core::programs::{Fix, MockPrograms};
+use prw_core::reach::Reach;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_install::check::{Item, State};
+use prw_types::gitlogin::GitLogin;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 fn jira_board(wants_login: bool) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
-    board.expect_wants_login().returning(move || wants_login);
+    board
+        .expect_site()
+        .returning(|| "https://acme.example".into());
+    board.expect_sign_in().returning(move || {
+        if wants_login {
+            Err(SignedOut::NothingSaved)
+        } else {
+            Ok(())
+        }
+    });
     board
 }
 
@@ -40,7 +52,6 @@ fn missing(items: Vec<Item>, watched: usize, jira_wants_login: bool) -> Missing 
         items,
         watched,
         jira_wants_login,
-        github_gone: false,
         token_pages: BTreeMap::from([(
             "github.com".to_string(),
             "https://github.com/settings/tokens/new".to_string(),
@@ -107,16 +118,9 @@ fn a_computer_not_signed_in_gives_the_token_row_with_its_link() {
 
 #[test]
 fn a_sign_in_that_failed_for_lack_of_a_network_gives_no_sign_in_row() {
-    let items = vec![
-        item("git", State::Ok, ""),
-        item("login", State::Missing, ""),
-    ];
-    let offline = Missing {
-        github_gone: true,
-        ..missing(items, 1, false)
-    };
+    let items = vec![item("git", State::Ok, ""), item("login", State::Unread, "")];
     assert_eq!(
-        keys(&offline),
+        keys(&missing(items, 1, false)),
         Vec::<String>::new(),
         "the sign-in may be fine: GitHub did not answer"
     );
@@ -199,16 +203,12 @@ fn needed_tools_found() -> MockPrograms {
     programs
 }
 
-fn signed_out(unreachable: bool) -> MockGitHost {
+fn answering(login: fn() -> Result<Option<GitLogin>, Failed>) -> MockGitHost {
     let mut account = MockGitHost::new();
-    account.expect_signed_in().returning(|_| false);
+    account.expect_quick_login().returning(move |_| login());
     account
         .expect_token_page()
         .returning(|host, _| format!("https://{host}/tokens"));
-    account
-        .expect_unreachable()
-        .with(eq("github.com"))
-        .returning(move |_| unreachable);
     account
 }
 
@@ -216,8 +216,10 @@ fn signed_out(unreachable: bool) -> MockGitHost {
 fn a_read_checks_only_the_three_things_it_uses() {
     let state_dir = saved("three", "{}", false);
     let mut account = MockGitHost::new();
-    account.expect_signed_in().times(1).returning(|_| true);
-    account.expect_unreachable().times(0);
+    account
+        .expect_quick_login()
+        .times(1)
+        .returning(|_| Ok("octo".parse().ok()));
 
     let found = Missing::of(
         &state_dir,
@@ -231,36 +233,40 @@ fn a_read_checks_only_the_three_things_it_uses() {
 }
 
 #[test]
-fn a_signed_out_account_asks_whether_github_answers() {
+fn the_sign_in_row_comes_only_when_github_says_there_is_no_login() {
     let state_dir = saved("signed-out", r#"{"repos": [{"repo": "acme/api"}]}"#, false);
     let programs = needed_tools_found();
+    let shown = |account: &MockGitHost| {
+        keys(&Missing::of(
+            &state_dir,
+            &programs,
+            Some(account),
+            &jira_board(false),
+            true,
+        ))
+    };
 
-    let answered = signed_out(false);
-    let found = Missing::of(
-        &state_dir,
-        &programs,
-        Some(&answered),
-        &jira_board(false),
-        true,
+    assert_eq!(shown(&answering(|| Ok(None))), ["login"]);
+    let locked = || {
+        Err(Failed::Reach {
+            reach: Reach::Turned,
+            why: "the keychain did not give the GitHub token: it is locked".into(),
+        })
+    };
+    assert_eq!(shown(&answering(locked)), Vec::<String>::new());
+    assert_eq!(
+        shown(&answering(|| Err(Failed::TimedOut))),
+        Vec::<String>::new()
     );
-    assert_eq!(keys(&found), ["login"]);
-
-    let silent = signed_out(true);
-    let found = Missing::of(
-        &state_dir,
-        &programs,
-        Some(&silent),
-        &jira_board(false),
-        true,
-    );
-    assert_eq!(keys(&found), Vec::<String>::new());
 }
 
 #[test]
 fn a_jira_site_has_its_row_only_while_no_login_is_saved() {
     let config = r#"{"repos": [{"repo": "acme/api"}], "jira_site": "https://acme.example"}"#;
     let mut account = MockGitHost::new();
-    account.expect_signed_in().returning(|_| true);
+    account
+        .expect_quick_login()
+        .returning(|_| Ok("octo".parse().ok()));
     let programs = needed_tools_found();
 
     for (name, login, rows) in [

@@ -4,6 +4,7 @@ use crate::prs::TicketPrs;
 use crate::ticketrun::TicketRun;
 use crate::words::Words;
 use prw_core::state::table_of;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_store::door::Call;
 use prw_store::registry::Registry;
 use prw_store::store;
@@ -85,7 +86,14 @@ impl World {
                 session: "PRJ-1-orders-build",
                 key: KEY,
             }
-            .step(&self.reg, &mut self.conn, run, word, None, 2)
+            .step(
+                &self.reg,
+                &mut self.conn,
+                run,
+                crate::StepSaid { word, words: None },
+                Err(SignedOut::NothingSaved),
+                2,
+            )
         })
     }
 }

@@ -1,7 +1,8 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
+use prw_core::log;
 use prw_core::process::Failed;
 use prw_core::tokens::TokenPlace;
 use prw_types::clock;
@@ -37,19 +38,34 @@ pub struct KeptToken {
     pub place: TokenPlace,
 }
 
-fn global_cache() -> &'static Mutex<HashMap<CacheKey, CachedToken>> {
-    static KEPT: OnceLock<Mutex<HashMap<CacheKey, CachedToken>>> = OnceLock::new();
-    KEPT.get_or_init(|| Mutex::new(HashMap::new()))
+impl CachedToken {
+    fn kept(&self) -> KeptToken {
+        KeptToken {
+            value: self.value.clone(),
+            place: self.place,
+        }
+    }
+}
+
+#[derive(Default)]
+struct Cache {
+    copies: HashMap<CacheKey, CachedToken>,
+    failing: HashSet<CacheKey>,
+}
+
+fn global_cache() -> &'static Mutex<Cache> {
+    static KEPT: OnceLock<Mutex<Cache>> = OnceLock::new();
+    KEPT.get_or_init(Mutex::default)
 }
 
 enum CacheBacking {
     Global,
     #[cfg(test)]
-    Local(Mutex<HashMap<CacheKey, CachedToken>>),
+    Local(Mutex<Cache>),
 }
 
 impl CacheBacking {
-    fn with_map<R>(&self, f: impl FnOnce(&mut HashMap<CacheKey, CachedToken>) -> R) -> R {
+    fn with<R>(&self, f: impl FnOnce(&mut Cache) -> R) -> R {
         let mutex = match self {
             CacheBacking::Global => global_cache(),
             #[cfg(test)]
@@ -82,7 +98,7 @@ impl<S: SecretStore> TokenStore<S> {
         Self {
             store,
             tokens_dir,
-            cache: CacheBacking::Local(Mutex::new(HashMap::new())),
+            cache: CacheBacking::Local(Mutex::default()),
         }
     }
 
@@ -96,11 +112,11 @@ impl<S: SecretStore> TokenStore<S> {
 
     fn keep(&self, service: &str, account: &str, value: &str, place: TokenPlace) {
         let key = self.cache_key(service, account);
-        self.cache.with_map(|map| {
+        self.cache.with(|cache| {
             if value.is_empty() {
-                map.remove(&key);
+                cache.copies.remove(&key);
             } else {
-                map.insert(
+                cache.copies.insert(
                     key,
                     CachedToken {
                         at: clock::now(),
@@ -114,21 +130,48 @@ impl<S: SecretStore> TokenStore<S> {
 
     fn drop_cached(&self, service: &str, account: &str) {
         let key = self.cache_key(service, account);
-        self.cache.with_map(|map| {
-            map.remove(&key);
+        self.cache.with(|cache| {
+            cache.copies.remove(&key);
         });
     }
 
     fn fresh(&self, service: &str, account: &str) -> Option<KeptToken> {
         let key = self.cache_key(service, account);
-        self.cache.with_map(|map| {
-            map.get(&key)
+        self.cache.with(|cache| {
+            cache
+                .copies
+                .get(&key)
                 .filter(|copy| clock::now() - copy.at < Keychain::TTL)
-                .map(|copy| KeptToken {
-                    value: copy.value.clone(),
-                    place: copy.place,
-                })
+                .map(CachedToken::kept)
         })
+    }
+
+    fn last_copy(&self, service: &str, account: &str) -> Option<KeptToken> {
+        let key = self.cache_key(service, account);
+        self.cache.with(|cache| {
+            let copy = cache.copies.get_mut(&key)?;
+            copy.at = clock::now();
+            Some(copy.kept())
+        })
+    }
+
+    fn note_failed(&self, service: &str, account: &str, why: &Failed) {
+        if matches!(why, Failed::Halted(_)) {
+            return;
+        }
+        let key = self.cache_key(service, account);
+        if self.cache.with(|cache| cache.failing.insert(key)) {
+            log::action(&format!(
+                "keychain: {service} for {account} cannot be read: {why}"
+            ));
+        }
+    }
+
+    fn note_read(&self, service: &str, account: &str) {
+        let key = self.cache_key(service, account);
+        if self.cache.with(|cache| cache.failing.remove(&key)) {
+            log::action(&format!("keychain: {service} for {account} is read again"));
+        }
     }
 
     pub(crate) fn get_item(
@@ -136,30 +179,32 @@ impl<S: SecretStore> TokenStore<S> {
         service: &str,
         account: &str,
         file_key: &str,
-    ) -> Option<KeptToken> {
+    ) -> Result<Option<KeptToken>, Failed> {
         if let Some(kept) = self.fresh(service, account) {
-            return Some(kept);
+            return Ok(Some(kept));
         }
         if let Some(dir) = self.tokens_dir.as_deref() {
             if let Some(value) = PrivateFiles::in_dir(dir).read(file_key) {
                 self.keep(service, account, &value, TokenPlace::File);
-                return Some(KeptToken {
+                return Ok(Some(KeptToken {
                     value,
                     place: TokenPlace::File,
-                });
+                }));
             }
         }
-        let value = self
-            .store
-            .get(service, account)
-            .ok()
-            .flatten()
-            .filter(|value| !value.is_empty())?;
+        let value = match self.store.get(service, account) {
+            Ok(found) => found.unwrap_or_default(),
+            Err(why) => {
+                self.note_failed(service, account, &why);
+                return self.last_copy(service, account).map(Some).ok_or(why);
+            }
+        };
+        self.note_read(service, account);
         self.keep(service, account, &value, TokenPlace::Store);
-        Some(KeptToken {
+        Ok((!value.is_empty()).then_some(KeptToken {
             value,
             place: TokenPlace::Store,
-        })
+        }))
     }
 
     pub(crate) fn put_item(
@@ -204,6 +249,8 @@ impl<S: SecretStore> TokenStore<S> {
 
     pub(crate) fn place_of(&self, service: &str, account: &str, file_key: &str) -> TokenPlace {
         self.get_item(service, account, file_key)
+            .ok()
+            .flatten()
             .map_or(TokenPlace::None, |kept| kept.place)
     }
 
@@ -261,27 +308,29 @@ impl<S: SecretStore> TokenStore<S> {
         self.put_item(SERVICE_JIRA, ACCOUNT_JIRA, ACCOUNT_JIRA, &body)
     }
 
-    pub(crate) fn get_jira_owner_only(&self) -> Option<KeptJira> {
+    pub(crate) fn get_jira_owner_only(&self) -> Result<Option<KeptJira>, Failed> {
         let kept = self.get_item(SERVICE_JIRA, ACCOUNT_JIRA, ACCOUNT_JIRA)?;
-        let login: JiraLoginData = serde_json::from_str(&kept.value).ok()?;
-        if login.email.is_empty() || login.token.is_empty() {
-            return None;
-        }
-        Some(KeptJira {
-            login,
-            place: kept.place,
-        })
+        Ok(kept.and_then(|kept| {
+            let login: JiraLoginData = serde_json::from_str(&kept.value).ok()?;
+            (!login.email.is_empty() && !login.token.is_empty()).then_some(KeptJira {
+                login,
+                place: kept.place,
+            })
+        }))
     }
 
-    pub(crate) fn get_jira_with_old(&self, old_file: Option<&Path>) -> Option<KeptJira> {
-        if let Some(kept) = self.get_jira_owner_only() {
-            return Some(kept);
+    pub(crate) fn get_jira_with_old(
+        &self,
+        old_file: Option<&Path>,
+    ) -> Result<Option<KeptJira>, Failed> {
+        if let Some(kept) = self.get_jira_owner_only()? {
+            return Ok(Some(kept));
         }
-        let login = old_file.and_then(jira::parse_old_credentials)?;
-        Some(KeptJira {
+        let old = old_file.and_then(jira::parse_old_credentials);
+        Ok(old.map(|login| KeptJira {
             login,
             place: TokenPlace::File,
-        })
+        }))
     }
 
     pub(crate) fn forget_jira_with_old(&self, old_file: Option<&Path>) -> Result<(), Failed> {
@@ -305,7 +354,10 @@ impl<S: SecretStore> TokenStore<S> {
         let Some(old) = jira::parse_old_credentials(old_file) else {
             return;
         };
-        if let Some(existing) = self.get_jira_owner_only() {
+        let Ok(saved) = self.get_jira_owner_only() else {
+            return;
+        };
+        if let Some(existing) = saved {
             if existing.login == old {
                 let _ = jira::remove_old_file(old_file);
             } else {
@@ -321,7 +373,7 @@ impl<S: SecretStore> TokenStore<S> {
         self.drop_cached(SERVICE_JIRA, ACCOUNT_JIRA);
         if self
             .get_jira_owner_only()
-            .is_some_and(|kept| kept.login == old)
+            .is_ok_and(|kept| kept.is_some_and(|kept| kept.login == old))
         {
             let _ = jira::remove_old_file(old_file);
         }
@@ -366,11 +418,10 @@ impl Keychain {
         TokenStore::global(SystemStore, self.state_dir.as_ref().map(StateDir::tokens))
     }
 
-    pub fn get_github(&self, host: &str) -> Option<String> {
+    pub fn get_github(&self, host: &str) -> Result<Option<String>, Failed> {
         let account = Self::account(host);
-        self.store()
-            .get_item(SERVICE_GITHUB, account, account)
-            .map(|kept| kept.value)
+        let kept = self.store().get_item(SERVICE_GITHUB, account, account)?;
+        Ok(kept.map(|kept| kept.value))
     }
 
     pub fn put_github(&self, host: &str, token: &str) -> Result<TokenPlace, Failed> {
@@ -397,7 +448,7 @@ impl Keychain {
         store.promote_private_files();
     }
 
-    pub fn get_jira(&self) -> Option<KeptJira> {
+    pub fn get_jira(&self) -> Result<Option<KeptJira>, Failed> {
         self.store()
             .get_jira_with_old(jira::old_credentials_file().as_deref())
     }
@@ -411,7 +462,7 @@ impl Keychain {
             .forget_jira_with_old(jira::old_credentials_file().as_deref())
     }
 
-    pub fn get(host: &str) -> Option<String> {
+    pub fn get(host: &str) -> Result<Option<String>, Failed> {
         Self::default_location().get_github(host)
     }
 

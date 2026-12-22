@@ -52,7 +52,11 @@ fn first_error_line(stderr: &[u8]) -> String {
 fn security_item(program: &str, service: &str, account: &str) -> Result<Option<String>, Failed> {
     let mut read = std::process::Command::new(program);
     read.args(["find-generic-password", "-s", service, "-a", account, "-w"]);
-    let raw = prw_core::process::run_raw(read, "the keychain", LIMIT)?;
+    let raw =
+        prw_core::process::run_raw(read, "the keychain", LIMIT).map_err(|failed| match failed {
+            Failed::TimedOut => Failed::Said("it did not answer in time".into()),
+            Failed::Halted(_) | Failed::Reach { .. } | Failed::Said(_) => failed,
+        })?;
     if raw.code == 0 {
         let value = String::from_utf8_lossy(&raw.stdout).trim().to_string();
         return Ok((!value.is_empty()).then_some(value));
@@ -107,11 +111,14 @@ fn item(service: &str, account: &str) -> Result<Option<String>, Failed> {
     if let Some(program) = security_override() {
         return security_item(&program, service, account);
     }
-    let entry = keyring::Entry::new(service, account)
-        .map_err(|why| Failed::Said(format!("the keychain cannot read the token: {why}")))?;
-    match entry.get_password() {
+    password_of(keyring::Entry::new(service, account).and_then(|entry| entry.get_password()))
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(super) fn password_of(answer: keyring::Result<String>) -> Result<Option<String>, Failed> {
+    match answer {
         Ok(value) => Ok((!value.is_empty()).then_some(value)),
-        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(keyring::Error::NoEntry | keyring::Error::NoDefaultStore) => Ok(None),
         Err(why) => Err(Failed::Said(format!(
             "the keychain cannot read the token: {why}"
         ))),

@@ -17,7 +17,7 @@ fn a_saved_token_never_shows_in_argv() {
     Keychain::put("ghe.example.com", "s3cret-token").expect("saved");
 
     assert_eq!(
-        Keychain::get("ghe.example.com").as_deref(),
+        Keychain::get("ghe.example.com").unwrap().as_deref(),
         Some("s3cret-token")
     );
     let calls = s.security_calls();
@@ -34,14 +34,14 @@ fn a_saved_token_never_shows_in_argv() {
 fn a_host_without_an_item_has_no_token() {
     let _s = testkit::Sandbox::answering(&json!([]));
 
-    assert_eq!(Keychain::get("nowhere.example.com"), None);
+    assert_eq!(Keychain::get("nowhere.example.com").unwrap(), None);
 }
 
 #[test]
 fn an_empty_host_is_github_com() {
     let _s = testkit::Sandbox::answering(&json!([]));
 
-    assert_eq!(Keychain::get("").as_deref(), Some(testkit::TOKEN));
+    assert_eq!(Keychain::get("").unwrap().as_deref(), Some(testkit::TOKEN));
 }
 
 fn reads(s: &testkit::Sandbox) -> usize {
@@ -60,7 +60,10 @@ fn ten_gets_of_one_host_inside_a_minute_start_the_program_once() {
     std::env::set_var("PRW_NOW", "2026-12-19T10:00:00Z");
 
     for _ in 0..10 {
-        assert_eq!(Keychain::get("github.com").as_deref(), Some(testkit::TOKEN));
+        assert_eq!(
+            Keychain::get("github.com").unwrap().as_deref(),
+            Some(testkit::TOKEN)
+        );
     }
 
     assert_eq!(reads(&s), 1);
@@ -70,14 +73,17 @@ fn ten_gets_of_one_host_inside_a_minute_start_the_program_once() {
 fn a_get_after_a_put_gives_the_new_token_without_a_read() {
     let s = testkit::Sandbox::answering(&json!([]));
     std::env::set_var("PRW_NOW", "2026-12-19T10:00:00Z");
-    assert_eq!(Keychain::get("github.com").as_deref(), Some(testkit::TOKEN));
+    assert_eq!(
+        Keychain::get("github.com").unwrap().as_deref(),
+        Some(testkit::TOKEN)
+    );
 
     Keychain::put("github.com", "made-up-new-token").expect("saved");
     let after_put = reads(&s);
     assert_eq!(after_put, 2);
 
     assert_eq!(
-        Keychain::get("github.com").as_deref(),
+        Keychain::get("github.com").unwrap().as_deref(),
         Some("made-up-new-token")
     );
     assert_eq!(reads(&s), after_put);
@@ -87,14 +93,20 @@ fn a_get_after_a_put_gives_the_new_token_without_a_read() {
 fn a_copy_older_than_a_minute_is_read_again() {
     let s = testkit::Sandbox::answering(&json!([]));
     std::env::set_var("PRW_NOW", "2026-12-19T10:00:00Z");
-    assert_eq!(Keychain::get("github.com").as_deref(), Some(testkit::TOKEN));
+    assert_eq!(
+        Keychain::get("github.com").unwrap().as_deref(),
+        Some(testkit::TOKEN)
+    );
     s.github_token("github.com", Some("made-up-rotated-token"));
 
     std::env::set_var("PRW_NOW", "2026-12-19T10:00:59Z");
-    assert_eq!(Keychain::get("github.com").as_deref(), Some(testkit::TOKEN));
+    assert_eq!(
+        Keychain::get("github.com").unwrap().as_deref(),
+        Some(testkit::TOKEN)
+    );
     std::env::set_var("PRW_NOW", "2026-12-19T10:01:00Z");
     assert_eq!(
-        Keychain::get("github.com").as_deref(),
+        Keychain::get("github.com").unwrap().as_deref(),
         Some("made-up-rotated-token")
     );
 
@@ -108,9 +120,12 @@ fn two_hosts_keep_two_copies() {
     s.github_token("ghe.example.com", Some("made-up-ghe-token"));
 
     for _ in 0..3 {
-        assert_eq!(Keychain::get("github.com").as_deref(), Some(testkit::TOKEN));
         assert_eq!(
-            Keychain::get("ghe.example.com").as_deref(),
+            Keychain::get("github.com").unwrap().as_deref(),
+            Some(testkit::TOKEN)
+        );
+        assert_eq!(
+            Keychain::get("ghe.example.com").unwrap().as_deref(),
             Some("made-up-ghe-token")
         );
     }
@@ -123,11 +138,11 @@ fn a_missing_token_is_asked_again_next_time() {
     let s = testkit::Sandbox::answering(&json!([]));
     std::env::set_var("PRW_NOW", "2026-12-19T10:00:00Z");
 
-    assert_eq!(Keychain::get("late.example.com"), None);
+    assert_eq!(Keychain::get("late.example.com").unwrap(), None);
     s.github_token("late.example.com", Some("made-up-late-token"));
 
     assert_eq!(
-        Keychain::get("late.example.com").as_deref(),
+        Keychain::get("late.example.com").unwrap().as_deref(),
         Some("made-up-late-token")
     );
     assert_eq!(reads(&s), 2);
@@ -139,7 +154,7 @@ fn forget_deletes_the_item_and_clears_its_cached_copy() {
     std::env::set_var("PRW_NOW", "2026-12-19T10:00:00Z");
     Keychain::put("ghe.example.com", "s3cret-token").expect("saved");
     assert_eq!(
-        Keychain::get("ghe.example.com").as_deref(),
+        Keychain::get("ghe.example.com").unwrap().as_deref(),
         Some("s3cret-token")
     );
 
@@ -163,7 +178,7 @@ fn forget_deletes_the_item_and_clears_its_cached_copy() {
     assert!(!s
         .github_tokens()
         .contains_key("pr-watch-github/ghe.example.com"));
-    assert_eq!(Keychain::get("ghe.example.com"), None);
+    assert_eq!(Keychain::get("ghe.example.com").unwrap(), None);
 }
 
 #[test]
@@ -342,6 +357,7 @@ fn missing_or_locked_store_falls_back_to_private_file_and_reads_back() {
         assert_eq!(place, TokenPlace::File, "{why}");
         let kept = store
             .get_item("pr-watch-github", "github.com", "github.com")
+            .unwrap()
             .expect("token readable from file");
         assert_eq!(kept.value, "tok-fallback");
         assert_eq!(kept.place, TokenPlace::File);
@@ -375,6 +391,7 @@ fn store_that_drops_or_changes_on_read_back_falls_back_to_private_file() {
         assert!(dir.join("ghe.example.com").is_file());
         let kept = store
             .get_item("pr-watch-github", "ghe.example.com", "ghe.example.com")
+            .unwrap()
             .expect("token readable from file");
         assert_eq!(kept.value, "tok-expected");
         assert_eq!(kept.place, TokenPlace::File);
@@ -411,6 +428,7 @@ fn working_store_keeps_no_private_file_and_drops_an_existing_one() {
     assert!(!dir.join("github.com").exists());
     let kept = store
         .get_item("pr-watch-github", "github.com", "github.com")
+        .unwrap()
         .unwrap();
     assert_eq!(kept.value, "tok-store");
     assert_eq!(kept.place, TokenPlace::Store);
@@ -429,6 +447,7 @@ fn private_file_beats_stale_store_and_promotes_when_store_works() {
 
     let kept = store
         .get_item("pr-watch-github", "github.com", "github.com")
+        .unwrap()
         .unwrap();
     assert_eq!(kept.value, "tok-newer");
     assert_eq!(kept.place, TokenPlace::File);
@@ -446,6 +465,7 @@ fn private_file_beats_stale_store_and_promotes_when_store_works() {
     );
     let promoted = store
         .get_item("pr-watch-github", "github.com", "github.com")
+        .unwrap()
         .unwrap();
     assert_eq!(promoted.value, "tok-newer");
     assert_eq!(promoted.place, TokenPlace::Store);
@@ -494,6 +514,7 @@ fn twenty_reads_in_a_minute_ask_the_store_once_and_reset_on_put_forget_or_expiry
     for _ in 0..20 {
         let got = store
             .get_item("pr-watch-github", "github.com", "github.com")
+            .unwrap()
             .unwrap();
         assert_eq!(got.value, "tok-1");
     }
@@ -506,6 +527,7 @@ fn twenty_reads_in_a_minute_ask_the_store_once_and_reset_on_put_forget_or_expiry
     assert_eq!(
         store
             .get_item("pr-watch-github", "github.com", "github.com")
+            .unwrap()
             .unwrap()
             .value,
         "tok-2"
@@ -520,6 +542,7 @@ fn twenty_reads_in_a_minute_ask_the_store_once_and_reset_on_put_forget_or_expiry
         store
             .get_item("pr-watch-github", "github.com", "github.com")
             .unwrap()
+            .unwrap()
             .value,
         "tok-3"
     );
@@ -529,6 +552,7 @@ fn twenty_reads_in_a_minute_ask_the_store_once_and_reset_on_put_forget_or_expiry
     assert_eq!(
         store
             .get_item("pr-watch-github", "github.com", "github.com")
+            .unwrap()
             .unwrap()
             .value,
         "tok-3"
@@ -603,6 +627,7 @@ fn promote_preserves_unsanitized_host_account_with_port() {
             "ghe.example.com:8443",
             "ghe.example.com:8443",
         )
+        .unwrap()
         .unwrap();
     assert_eq!(kept.value, "tok-port");
     assert_eq!(kept.place, TokenPlace::Store);
@@ -648,7 +673,7 @@ fn old_jira_file_moves_in_strict_order_and_recovers_after_interruption() {
             "get:pr-watch-jira/jira",
         ]
     );
-    let kept = working.get_jira_owner_only().unwrap();
+    let kept = working.get_jira_owner_only().unwrap().unwrap();
     assert_eq!(kept.login.email, "a@b.c");
     assert_eq!(kept.login.token, "tok-old");
     assert_eq!(kept.place, TokenPlace::Store);
@@ -677,7 +702,10 @@ fn old_jira_file_stays_when_owner_holds_a_different_login_and_serves_before_move
 
     let empty_owner =
         TokenStore::with_local_cache(FakeSecretStore::new(StoreRule::Working), Some(dir.clone()));
-    let fallback = empty_owner.get_jira_with_old(Some(&old_file)).unwrap();
+    let fallback = empty_owner
+        .get_jira_with_old(Some(&old_file))
+        .unwrap()
+        .unwrap();
     assert_eq!(fallback.login.email, "old@b.c");
     assert_eq!(fallback.login.token, "tok-old");
     assert_eq!(fallback.place, TokenPlace::File);
@@ -688,8 +716,132 @@ fn old_jira_file_stays_when_owner_holds_a_different_login_and_serves_before_move
     conflict.migrate_old_jira_from(&old_file);
 
     assert!(old_file.is_file(), "different owner login keeps old file");
-    let kept = conflict.get_jira_owner_only().unwrap();
+    let kept = conflict.get_jira_owner_only().unwrap().unwrap();
     assert_eq!(kept.login.email, "new@b.c");
     assert_eq!(kept.login.token, "tok-new");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+fn github_item(store: &TokenStore<FakeSecretStore>) -> Result<Option<String>, Failed> {
+    let kept = store.get_item("pr-watch-github", "github.com", "github.com")?;
+    Ok(kept.map(|kept| kept.value))
+}
+
+fn store_with_a_copy_read_at_ten() -> TokenStore<FakeSecretStore> {
+    let fake = FakeSecretStore::new(StoreRule::Working);
+    fake.seed("pr-watch-github", "github.com", "made-up-token");
+    let store = TokenStore::with_local_cache(fake, None);
+    std::env::set_var("PRW_NOW", "2026-12-19T10:00:00Z");
+    assert_eq!(github_item(&store).unwrap().unwrap(), "made-up-token");
+    store
+}
+
+#[test]
+fn a_failing_store_leaves_the_last_copy_in_use_and_is_asked_once_a_minute() {
+    let store = store_with_a_copy_read_at_ten();
+    store
+        .store
+        .set_rule(StoreRule::FailAll("the keychain is locked"));
+
+    std::env::set_var("PRW_NOW", "2026-12-19T10:02:00Z");
+    for _ in 0..6 {
+        assert_eq!(github_item(&store).unwrap().unwrap(), "made-up-token");
+    }
+    assert_eq!(store.store.read_count(), 2, "one ask for six reads");
+
+    std::env::set_var("PRW_NOW", "2026-12-19T10:03:00Z");
+    assert_eq!(github_item(&store).unwrap().unwrap(), "made-up-token");
+    assert_eq!(store.store.read_count(), 3, "asked again a minute later");
+}
+
+#[test]
+fn an_item_the_store_no_longer_has_drops_its_copy() {
+    let store = store_with_a_copy_read_at_ten();
+    store.store.delete("pr-watch-github", "github.com").unwrap();
+
+    std::env::set_var("PRW_NOW", "2026-12-19T10:02:00Z");
+    assert_eq!(github_item(&store).unwrap(), None);
+
+    store
+        .store
+        .set_rule(StoreRule::FailAll("the keychain is locked"));
+    assert!(github_item(&store).is_err(), "the copy is gone");
+}
+
+#[test]
+fn a_failing_store_with_no_copy_is_an_error_with_its_words() {
+    let store = TokenStore::with_local_cache(
+        FakeSecretStore::new(StoreRule::FailAll("the keychain is locked")),
+        None,
+    );
+
+    let failed = github_item(&store).expect_err("a failure is not a missing token");
+
+    assert_eq!(failed.to_string(), "the keychain is locked");
+}
+
+#[test]
+fn an_outage_of_the_store_is_logged_at_its_start_and_its_end() {
+    let store = store_with_a_copy_read_at_ten();
+    let ((), lines) = prw_core::log::captured(|| {
+        store
+            .store
+            .set_rule(StoreRule::FailAll("the keychain is locked"));
+        for now in ["2026-12-19T10:02:00Z", "2026-12-19T10:03:00Z"] {
+            std::env::set_var("PRW_NOW", now);
+            github_item(&store).unwrap();
+        }
+        store.store.set_rule(StoreRule::Working);
+        for now in ["2026-12-19T10:04:00Z", "2026-12-19T10:05:00Z"] {
+            std::env::set_var("PRW_NOW", now);
+            github_item(&store).unwrap();
+        }
+    });
+
+    assert_eq!(
+        lines,
+        [
+            "keychain: pr-watch-github for github.com cannot be read: the keychain is locked",
+            "keychain: pr-watch-github for github.com is read again",
+        ]
+    );
+}
+
+#[test]
+fn a_failing_store_keeps_the_old_jira_file_and_gets_no_write() {
+    let dir = temp_tokens_dir("jira-locked");
+    let root = dir.parent().unwrap().to_path_buf();
+    let old_file = root.join("credentials");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(&old_file, "JIRA_EMAIL=old@b.c\nJIRA_TOKEN=tok-old\n").unwrap();
+    let store = TokenStore::with_local_cache(
+        FakeSecretStore::new(StoreRule::FailAll("the keychain is locked")),
+        Some(dir.clone()),
+    );
+
+    store.migrate_old_jira_from(&old_file);
+
+    assert_eq!(store.store.call_log(), ["get:pr-watch-jira/jira"]);
+    assert!(old_file.is_file());
+    assert!(!dir.join("jira").exists(), "no private file either");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_computer_with_no_password_store_has_no_token_and_a_locked_store_fails() {
+    use super::store::password_of;
+
+    let locked = keyring::Error::NoStorageAccess("the store is locked".into());
+
+    assert_eq!(
+        password_of(Err(keyring::Error::NoDefaultStore)).unwrap(),
+        None
+    );
+    assert_eq!(password_of(Err(keyring::Error::NoEntry)).unwrap(), None);
+    let failed = password_of(Err(locked)).expect_err("a locked store is no answer");
+    assert!(
+        failed.to_string().contains("the store is locked"),
+        "{failed}"
+    );
 }

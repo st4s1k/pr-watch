@@ -120,7 +120,7 @@
     "code": 404
   },
   "/api/settings": {
-    "body": "{\"github\":{\"hosts\":[{\"answered\":true,\"host\":\"github.com\",\"signedIn\":\"me\",\"tokenPage\":\"https://github.com/settings/tokens/new?scopes=repo,read:org,workflow&description=<MAC>\",\"tokenPlace\":\"store\",\"why\":\"\"}]},\"jira\":{\"email\":\"\",\"signedIn\":false,\"site\":\"\",\"team\":\"\",\"tokenPlace\":\"none\",\"tokenSaved\":false},\"provider\":{\"agy\":{\"account\":\"\",\"noAnswer\":null,\"signIn\":null,\"signedIn\":false,\"why\":\"agy is not logged in\"},\"claude\":{\"account\":\"Signed in\",\"noAnswer\":null,\"signIn\":null,\"signedIn\":true,\"why\":\"\"}},\"stamp\":\"32f905cf1017f2c4\"}",
+    "body": "{\"github\":{\"hosts\":[{\"answered\":true,\"host\":\"github.com\",\"signedIn\":\"me\",\"tokenPage\":\"https://github.com/settings/tokens/new?scopes=repo,read:org,workflow&description=<MAC>\",\"tokenPlace\":\"store\",\"why\":\"\"}]},\"jira\":{\"email\":\"\",\"signedIn\":false,\"site\":\"\",\"team\":\"\",\"tokenPlace\":\"none\",\"tokenSaved\":false,\"unread\":\"\"},\"provider\":{\"agy\":{\"account\":\"\",\"noAnswer\":null,\"signIn\":null,\"signedIn\":false,\"why\":\"agy is not logged in\"},\"claude\":{\"account\":\"Signed in\",\"noAnswer\":null,\"signIn\":null,\"signedIn\":true,\"why\":\"\"}},\"stamp\":\"32f905cf1017f2c4\"}",
     "code": 200
   },
   "/api/settings/ai-provider": {

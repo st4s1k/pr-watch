@@ -12,6 +12,7 @@ pub enum State {
     Ok,
     Missing,
     Optional,
+    Unread,
 }
 
 pub struct Item {
@@ -56,23 +57,18 @@ impl Item {
     }
 
     fn signed_in(account: Option<&dyn GitHost>, host: &str) -> Item {
-        let ok = account.is_some_and(|account| account.signed_in(host));
-        if ok {
-            Item {
-                key: "login",
-                state: State::Ok,
-                text: format!("Signed in to {host}"),
-                fix: None,
-                host: Some(host.to_string()),
-            }
-        } else {
-            Item {
-                key: "login",
-                state: State::Missing,
-                text: format!("Not signed in to {host}"),
-                fix: None,
-                host: Some(host.to_string()),
-            }
+        let asked = account.map_or(Ok(None), |account| account.quick_login(host));
+        let (state, text) = match asked {
+            Ok(Some(_)) => (State::Ok, format!("Signed in to {host}")),
+            Ok(None) => (State::Missing, format!("Not signed in to {host}")),
+            Err(why) => (State::Unread, format!("{host} could not be asked: {why}")),
+        };
+        Item {
+            key: "login",
+            state,
+            text,
+            fix: None,
+            host: Some(host.to_string()),
         }
     }
 }
@@ -211,6 +207,7 @@ impl<'a> Check<'a> {
                 State::Ok => "OK",
                 State::Missing => "MISSING",
                 State::Optional => "optional",
+                State::Unread => "not asked",
             };
             missing |= item.state == State::Missing;
             let _ = writeln!(out, "  {word:<9} {}", item.text);

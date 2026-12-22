@@ -1,4 +1,5 @@
 use super::*;
+use prw_core::ticketboard::signedout::SignedOut;
 use prw_types::fresh_dir;
 use std::sync::Arc;
 
@@ -462,15 +463,36 @@ fn signed_out_answer_hides_tickets_and_asks_for_jira_login() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let conn = prw_store::store::open(&dir.db()).unwrap();
-    let mut board = prw_core::ticketboard::MockTicketBoard::new();
-    board
-        .expect_site()
-        .returning(|| "https://jira.example".into());
-    board.expect_signed_in().returning(|| false);
+    let board = board_answering(|| Err(SignedOut::NothingSaved));
     let answer = Tab::answer(&dir, &conn, &board);
     assert_eq!(answer["login"], false);
     assert_eq!(answer["note"], "Connect Jira to see your tickets.");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_login_that_could_not_be_read_says_why_and_asks_for_no_login() {
+    let dir_path = fresh_dir("prw-view-unread");
+    let dir = StateDir::new(&dir_path);
+    let conn = prw_store::store::open(&dir.db()).unwrap();
+    let board = board_answering(|| {
+        Err(SignedOut::Unread(prw_core::jira::Fail::Failed {
+            status: None,
+            line: "the keychain did not give the Jira login: it is locked".into(),
+        }))
+    });
+
+    let answer = Tab::answer(&dir, &conn, &board);
+    let groups = Tab::groups_of(&dir, &conn, &board, &["ABC-1"]);
+
+    assert_eq!(
+        answer["note"],
+        "the keychain did not give the Jira login: it is locked"
+    );
+    assert_eq!(answer["login"], true, "the window goes on reading");
+    assert_eq!(groups["login"], true);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir_path);
 }
 
 fn past_ticket(key: &str, sprint_id: usize, day: usize) -> Value {
@@ -684,7 +706,7 @@ fn groups_of_reads_only_requested_pr_tickets_and_carded_stories() {
 
     let mut board = prw_core::ticketboard::MockTicketBoard::new();
     board.expect_site().returning(move || site.into());
-    board.expect_signed_in().returning(|| true);
+    board.expect_sign_in().returning(|| Ok(()));
 
     let groups = Tab::groups_of(&dir, &conn, &board, &["API-11", "API-999"]);
     assert_eq!(groups["ok"], true);
@@ -783,11 +805,17 @@ fn open_row(key: &str, parent: Option<&str>) -> Value {
 }
 
 pub(super) fn signed_in() -> prw_core::ticketboard::MockTicketBoard {
+    board_answering(|| Ok(()))
+}
+
+fn board_answering(
+    sign_in: fn() -> Result<(), SignedOut>,
+) -> prw_core::ticketboard::MockTicketBoard {
     let mut board = prw_core::ticketboard::MockTicketBoard::new();
     board
         .expect_site()
         .returning(|| "https://jira.example".into());
-    board.expect_signed_in().returning(|| true);
+    board.expect_sign_in().returning(sign_in);
     board
 }
 
@@ -1169,10 +1197,7 @@ fn the_answer_has_no_points_flag_and_a_row_keeps_its_points() {
 fn the_last_read_line_tells_the_clock_time_of_each_read() {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let read = json!({"at": "2026-11-02T08:05:00Z", "failedAt": "2026-11-02T09:07:00Z"});
-    assert_eq!(
-        last_read(&read, true),
-        "Jira did not answer 09:07 · as of 08:05"
-    );
+    assert_eq!(last_read(&read), "Jira did not answer 09:07 · as of 08:05");
     std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
 }
 

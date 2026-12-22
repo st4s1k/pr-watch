@@ -140,7 +140,13 @@ impl TestParts {
         sessions.expect_list().returning(Vec::new);
         let mut board = MockTicketBoard::new();
         board.expect_site().returning(String::new);
-        board.expect_signed_in().returning(move || signed_in);
+        board.expect_sign_in().returning(move || {
+            if signed_in {
+                Ok(())
+            } else {
+                Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved)
+            }
+        });
         Self {
             git: MockGit::new(),
             hosted: None,

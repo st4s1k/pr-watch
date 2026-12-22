@@ -111,7 +111,7 @@ fn signed_in_board() -> MockTicketBoard {
     board
         .expect_site()
         .returning(|| "https://jira.example".into());
-    board.expect_signed_in().returning(|| true);
+    board.expect_sign_in().returning(|| Ok(()));
     board
 }
 

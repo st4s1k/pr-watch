@@ -48,8 +48,13 @@ struct JiraErr {
 }
 
 impl Jira {
-    fn saved(state_dir: &StateDir) -> Option<KeptJira> {
-        Keychain::in_dir(state_dir).get_jira()
+    fn saved(state_dir: &StateDir) -> Result<Option<KeptJira>, Fail> {
+        Keychain::in_dir(state_dir)
+            .get_jira()
+            .map_err(|why| Fail::Failed {
+                status: None,
+                line: format!("the keychain did not give the Jira login: {why}"),
+            })
     }
 
     fn site_of(state_dir: &StateDir) -> String {
@@ -62,14 +67,6 @@ impl Jira {
             .to_string()
     }
 
-    fn signed_in(state_dir: &StateDir) -> bool {
-        !Self::site_of(state_dir).is_empty() && Self::saved(state_dir).is_some()
-    }
-
-    fn wants_login(state_dir: &StateDir) -> bool {
-        !Self::site_of(state_dir).is_empty() && Self::saved(state_dir).is_none()
-    }
-
     fn credentials(state_dir: &StateDir) -> Result<(String, Login), Fail> {
         let site = Self::site_of(state_dir);
         if site.is_empty() {
@@ -77,7 +74,7 @@ impl Jira {
                 "no Jira site: write it in Settings › Jira, then {LOGIN_HINT}"
             )));
         }
-        let kept = Self::saved(state_dir)
+        let kept = Self::saved(state_dir)?
             .ok_or_else(|| Fail::NoLogin(format!("no Jira login saved: {LOGIN_HINT}")))?;
         Ok((
             site,

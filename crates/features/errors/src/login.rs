@@ -28,7 +28,7 @@ impl Login<'_> {
             let mut error = Report::new(SOURCE, ErrorSeverity::Critical.word(), &line);
             error.repo = Some(repo.name.to_string());
             error.fix_hint = Some(
-                "Nothing was written. Sign in to GitHub as your account in Settings › GitHub."
+                "Nothing was written. Sign in to GitHub as your account in Settings › Accounts."
                     .into(),
             );
             error.send(state_dir);

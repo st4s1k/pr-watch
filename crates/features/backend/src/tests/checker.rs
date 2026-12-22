@@ -460,7 +460,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
     assert!(!saw_jira_started);
     assert_eq!(
         r_nl.jira.summary,
-        "no Jira login: paste a token in Settings › Jira"
+        "no Jira login: paste a token in Settings › Accounts"
     );
 
     let sb_jfail = CheckerSandbox::new("jfail");

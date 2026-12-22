@@ -1075,7 +1075,7 @@ fn a_repo_whose_sign_in_is_refused_is_critical_and_a_slow_one_an_error() {
     assert_eq!(records.len(), 2);
     assert_eq!(of("orders").severity, "critical");
     let fix = of("orders").fix_hint.as_deref().unwrap();
-    assert!(fix.contains("Settings › GitHub"), "{fix}");
+    assert!(fix.contains("Settings › Accounts"), "{fix}");
     assert_eq!(of("web").severity, "error");
     let _ = std::fs::remove_dir_all(&state_dir);
 }

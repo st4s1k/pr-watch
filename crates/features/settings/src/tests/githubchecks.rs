@@ -82,7 +82,7 @@ fn a_save_is_refused_when_gh_is_not_logged_in() {
     let (errors, notes) = checked(&account, &orders(&[]));
     assert_eq!(
         errors,
-        json!({"host:github.com": "GitHub is not signed in on github.com: paste a token in Settings › GitHub"})
+        json!({"host:github.com": "GitHub is not signed in on github.com: paste a token in Settings › Accounts"})
     );
     assert_eq!(notes, json!({}));
 }

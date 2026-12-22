@@ -135,7 +135,7 @@ impl<'a> GithubChecks<'a> {
                     asked.errors.insert(
                         format!("host:{host}"),
                         json!(format!(
-                            "GitHub is not signed in on {host}: paste a token in Settings › GitHub"
+                            "GitHub is not signed in on {host}: paste a token in Settings › Accounts"
                         )),
                     );
                 }

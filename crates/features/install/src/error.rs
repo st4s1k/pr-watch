@@ -17,7 +17,7 @@ pub enum Error {
     NotAStateFolder(PathBuf),
     #[error("{what} not found; install it: {fix}")]
     Missing { what: String, fix: String },
-    #[error("not signed in to {host} ({why}): paste a token in Settings › GitHub")]
+    #[error("not signed in to {host} ({why}): paste a token in Settings › Accounts")]
     NotSignedIn { host: String, why: String },
     #[error("config.json is not written: {field}: {why}")]
     BadConfig { field: String, why: String },

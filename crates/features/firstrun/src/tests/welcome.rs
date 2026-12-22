@@ -95,7 +95,7 @@ fn a_jira_site_with_no_login_gives_the_jira_row() {
     let rows = rows(&found);
     assert_eq!(keys(&found), ["jira"]);
     assert_eq!(rows[0]["title"], json!("Jira: no login saved"));
-    assert_eq!(rows[0]["button"], json!("Open Settings › Jira"));
+    assert_eq!(rows[0]["button"], json!("Open Settings › Accounts"));
 }
 
 #[test]

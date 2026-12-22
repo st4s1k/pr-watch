@@ -36,7 +36,7 @@
               "line": [],
               "session": [
                 {"words": "review done · open for questions until 15:40", "tone": "", "tip": "tmux attach -t prw-review-212 in a terminal opens it"},
-                {"words": "Opus", "tone": "", "tip": "The model it runs with: Settings → Reviews, Model per kind of session"}
+                {"words": "Opus", "tone": "", "tip": "The model it runs with: Settings › AI provider › Model per kind"}
               ],
               "gone": "",
               "approve": null,
@@ -134,7 +134,7 @@
               "run": {
                 "meta": [
                   {"words": "12 actions", "tone": "", "tip": ""},
-                  {"words": "Opus", "tone": "", "tip": "The model it runs with: Settings → Reviews, Model per kind of session"}
+                  {"words": "Opus", "tone": "", "tip": "The model it runs with: Settings › AI provider › Model per kind"}
                 ],
                 "steps": [
                   {"name": "Next check", "state": "done", "words": "seen 14:35"},
@@ -246,7 +246,7 @@
               "notes": "",
               "line": [
                 {"words": "2 findings", "tone": "amber", "tip": ""},
-                {"words": "comments only", "tone": "", "tip": "a draft → Comments only: the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request (Settings → Rules)"},
+                {"words": "comments only", "tone": "", "tip": "a draft → Comments only: the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request (Settings › Repos & rules › Rules)"},
                 {"words": "9f8e7d6", "tone": "", "tip": ""},
                 {"words": "yesterday 11:17", "tone": "", "tip": ""},
                 {"words": "3 min, 4 steps, 26 actions", "tone": "", "tip": ""}

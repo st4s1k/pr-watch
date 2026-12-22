@@ -691,7 +691,7 @@ fn login_for_round_skips_without_site_or_login_and_fails_on_any_other_answer() {
     assert!(matches!(
         answer(Err(Fail::NoLogin("any".into()))),
         Err(RoundFetch::Skipped(
-            "no Jira login: paste a token in Settings › Jira"
+            "no Jira login: paste a token in Settings › Accounts"
         ))
     ));
     let refused = Fail::Failed {

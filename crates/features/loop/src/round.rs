@@ -53,7 +53,7 @@ impl Outcome {
         }
         let mut error = Report::new("watcher", ErrorSeverity::Critical.word(), line);
         error.repo = Some(repo.into());
-        error.fix_hint = Some("Sign in to GitHub again in Settings › GitHub.".into());
+        error.fix_hint = Some("Sign in to GitHub again in Settings › Accounts.".into());
         error.send(state_dir);
     }
 

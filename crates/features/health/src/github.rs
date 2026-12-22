@@ -18,7 +18,7 @@ fn said(failure: Failed) -> String {
     }
 }
 
-const FIX: &str = "Paste a token in Settings › GitHub.";
+const FIX: &str = "Paste a token in Settings › Accounts.";
 
 #[derive(Default)]
 pub(crate) struct RemoteLook {

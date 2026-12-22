@@ -114,7 +114,7 @@ impl<'a> RefRead<'a> {
 
     fn told(syncing: bool, records: &[Value], now: i64) -> String {
         if records.is_empty() {
-            return "no reference repos (Settings → Reference repos, or reference_repos in config.json)\n".into();
+            return "no reference repos (Settings › Repos & rules › Reference repos, or reference_repos in config.json)\n".into();
         }
         records
             .iter()

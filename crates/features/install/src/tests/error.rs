@@ -91,7 +91,7 @@ fn the_install_errors_keep_their_words() {
             host: "github.com".into(),
             why: "no token".into()
         }),
-        "not signed in to github.com (no token): paste a token in Settings › GitHub"
+        "not signed in to github.com (no token): paste a token in Settings › Accounts"
     );
     assert_eq!(
         said(Error::BadConfig {

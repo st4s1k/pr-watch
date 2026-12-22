@@ -106,6 +106,25 @@ impl Drop for World {
 }
 
 #[test]
+fn a_missing_cli_is_named_with_the_settings_section_that_signs_it_in() {
+    let w = World::new("lacking-cli");
+    std::env::set_var("PATH", &w.dir);
+    std::env::set_var("PRW_PLACES", "");
+    Act::lacking(&StateDir::new(&w.dir));
+    let records = prw_errors::Record::list(&w.conn, false).unwrap();
+    let hints: Vec<_> = records
+        .iter()
+        .map(|record| record.fix_hint.as_deref())
+        .collect();
+    assert_eq!(
+        hints,
+        [Some(
+            "Install Claude Code, then sign in at Settings › AI provider. Or turn Automatic review off."
+        )]
+    );
+}
+
+#[test]
 fn a_review_pass_whose_session_closed_before_beginning_ends_stopped_not_done() {
     let mut w = World::new("never-began");
     w.setup_running_pass(0);
@@ -1980,11 +1999,11 @@ fn a_missing_ai_program_is_said_with_what_stops_the_reviews_that_need_it() {
     let no_programs = prw_types::fresh_dir("prw-rv-lacking-bin");
     std::env::set_var("PATH", &no_programs);
     std::env::set_var("PRW_PLACES", &no_programs);
-    let install = "Install it: ⚙ Settings → Re-run setup → Check, Fix next to Claude Code.";
+    let install = "Install Claude Code, then sign in at Settings › AI provider.";
     let switch = "Or turn Automatic review off.";
-    let rule = "Or change the rules that start reviews: ⚙ Settings → Repos & rules.";
+    let rule = "Or change the rules that start reviews: Settings › Repos & rules.";
     let both =
-        "Or turn Automatic review off and change the rules that start reviews: ⚙ Settings → Repos & rules.";
+        "Or turn Automatic review off and change the rules that start reviews: Settings › Repos & rules.";
     let conn = store::open(&state_dir.db()).unwrap();
     for (on, level, way_out) in [
         (true, "ask", Some(switch)),

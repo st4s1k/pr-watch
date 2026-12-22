@@ -580,7 +580,7 @@ mod jira_words {
             let run = s.prw(&words);
             assert_eq!(run.code, 1, "{words:?}: {}", run.err);
             assert!(
-                run.err.contains("paste a token in Settings › Jira"),
+                run.err.contains("paste a token in Settings › Accounts"),
                 "{words:?}: {}",
                 run.err
             );

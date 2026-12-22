@@ -58,7 +58,7 @@ fn check_address_requires_jira_site_and_matching_wiki_link() {
     assert!(RefConfluence::check_address(URL, "")
         .unwrap_err()
         .to_string()
-        .contains("Settings › Jira"));
+        .contains("Settings › Accounts"));
     assert!(RefConfluence::check_address(
         "https://other.atlassian.net/wiki/spaces/ENG/pages/123456",
         SITE
@@ -103,7 +103,7 @@ fn a_synced_page_says_why_the_jira_login_is_not_there() {
     );
     assert_eq!(
         error(SignedOut::NothingSaved),
-        json!("no Jira login saved, sign in at Settings › Jira")
+        json!("no Jira login saved, sign in at Settings › Accounts")
     );
 }
 

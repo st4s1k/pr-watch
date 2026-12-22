@@ -42,7 +42,7 @@ fn the_settings_errors_keep_their_words() {
     };
     assert_eq!(known("a, b"), "no reference repo docs; known: a, b");
     assert_eq!(
-        known("none (Settings → Reference repos)"),
-        "no reference repo docs; known: none (Settings → Reference repos)"
+        known("none (Settings › Repos & rules › Reference repos)"),
+        "no reference repo docs; known: none (Settings › Repos & rules › Reference repos)"
     );
 }

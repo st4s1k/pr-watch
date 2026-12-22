@@ -28,7 +28,7 @@ struct Login {
     token: String,
 }
 
-const LOGIN_HINT: &str = "paste a token in Settings › Jira";
+const LOGIN_HINT: &str = "paste a token in Settings › Accounts";
 
 struct Jira {
     site: String,
@@ -71,7 +71,7 @@ impl Jira {
         let site = Self::site_of(state_dir);
         if site.is_empty() {
             return Err(Fail::NoSite(format!(
-                "no Jira site: write it in Settings › Jira, then {LOGIN_HINT}"
+                "no Jira site: write it in Settings › Accounts, then {LOGIN_HINT}"
             )));
         }
         let kept = Self::saved(state_dir)?

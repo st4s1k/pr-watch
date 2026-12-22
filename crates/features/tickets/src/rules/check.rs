@@ -56,7 +56,7 @@ impl LoginCheck {
     pub fn skip_reason(fail: &Fail) -> Option<&'static str> {
         match fail {
             Fail::NoSite(_) => Some("not set up"),
-            Fail::NoLogin(_) => Some("no Jira login: paste a token in Settings › Jira"),
+            Fail::NoLogin(_) => Some("no Jira login: paste a token in Settings › Accounts"),
             Fail::Network { .. }
             | Fail::Refused(_)
             | Fail::Failed { .. }

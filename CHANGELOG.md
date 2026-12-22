@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A hint that sends you to Settings names a section that is there
+
+- **Fixed** Hints about a refused token, a missing sign-in, a missing CLI, a rule, a model or a reference repo name the section Settings has now, such as "Settings › Accounts". Before, many named one that is gone, such as "Settings › Jira" or "Settings → Re-run setup".
+
 ### A ticket whose own session record is damaged can go on again
 
 - **Fixed** When PR Watch could not read the record of a ticket's last session, and that session was over, the ticket stayed at "working" for ever. Build by itself failed on it every 10 minutes. Now its row says "Its session ended" with **Resume**. Resume goes on in the session before it, or starts a new one when there is none. Build by itself moves the ticket on, and the row offers the same **Resume** when no session is left to build in.

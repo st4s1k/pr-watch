@@ -593,8 +593,8 @@ impl Act {
     fn without_reviews(settings: &Settings) -> &'static str {
         match (settings.auto_review(), settings.rules_that_start().is_empty()) {
             (_, true) => "Or turn Automatic review off.",
-            (true, false) => "Or turn Automatic review off and change the rules that start reviews: ⚙ Settings → Repos & rules.",
-            (false, false) => "Or change the rules that start reviews: ⚙ Settings → Repos & rules.",
+            (true, false) => "Or turn Automatic review off and change the rules that start reviews: Settings › Repos & rules.",
+            (false, false) => "Or change the rules that start reviews: Settings › Repos & rules.",
         }
     }
 
@@ -618,7 +618,7 @@ impl Act {
                 ),
             );
             error.fix_hint = Some(format!(
-                "Install it: ⚙ Settings → Re-run setup → Check, Fix next to {}. {}",
+                "Install {}, then sign in at Settings › AI provider. {}",
                 cli.name(),
                 Self::without_reviews(&Settings::of(state_dir))
             ));

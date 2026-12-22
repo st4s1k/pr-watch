@@ -252,7 +252,7 @@ impl<'a> RefRepos<'a> {
                 Error::NoRefRepo {
                     key: key.to_string(),
                     known: if known.is_empty() {
-                        "none (Settings → Reference repos)".into()
+                        "none (Settings › Repos & rules › Reference repos)".into()
                     } else {
                         known
                     },
@@ -281,11 +281,11 @@ impl<'a> RefRepos<'a> {
         error.repo = Some(name.to_string());
         let hint = if Kind::of(record) == Kind::Confluence {
             format!(
-                "{meanwhile} Check your Jira login and the page address, then ⚙ Settings → Reference repos → Fetch now."
+                "{meanwhile} Check your Jira login and the page address, then Settings › Repos & rules › Reference repos › Fetch now."
             )
         } else {
             format!(
-                "{meanwhile} Check the folder and its access to origin, then ⚙ Settings → Reference repos → Fetch now."
+                "{meanwhile} Check the folder and its access to origin, then Settings › Repos & rules › Reference repos › Fetch now."
             )
         };
         error.fix_hint = Some(hint);

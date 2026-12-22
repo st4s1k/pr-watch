@@ -21,7 +21,7 @@ const FIELDS: [(&str, &str, &str, &str); 6] = [
         "host",
         "host",
         "GitHub host",
-        "Where its repos are. Empty: the host in Settings › GitHub.",
+        "Where its repos are. Empty: the host in Settings › Accounts.",
     ),
     (
         "jira_team",

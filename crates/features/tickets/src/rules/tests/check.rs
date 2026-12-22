@@ -69,7 +69,7 @@ fn login_check_maps_missing_site_or_login_to_skip_reason() {
     );
     assert_eq!(
         LoginCheck::skip_reason(&Fail::NoLogin("any".into())),
-        Some("no Jira login: paste a token in Settings › Jira")
+        Some("no Jira login: paste a token in Settings › Accounts")
     );
     assert_eq!(
         LoginCheck::skip_reason(&Fail::Failed {

@@ -191,7 +191,7 @@ impl Missing {
                 "jira",
                 "Jira: no login saved",
                 "Tickets stay hidden until you save your Jira login.",
-                "Open Settings › Jira",
+                "Open Settings › Accounts",
                 "",
                 "",
             ));

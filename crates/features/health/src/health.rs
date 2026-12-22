@@ -23,7 +23,7 @@ const RULES: [(&str, &str, &str); 16] = [
     (
         "github",
         "GitHub",
-        "Check your GitHub token in Settings › GitHub.",
+        "Check your GitHub token in Settings › Accounts.",
     ),
     (
         "config",
@@ -33,7 +33,7 @@ const RULES: [(&str, &str, &str); 16] = [
     (
         "login",
         "GitHub login",
-        "Paste a token for that host in Settings › GitHub.",
+        "Paste a token for that host in Settings › Accounts.",
     ),
     (
         "repo",

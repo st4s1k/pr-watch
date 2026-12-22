@@ -10,8 +10,8 @@ use prw_types::statedir::StateDir;
 use crate::Error;
 
 pub const PAGE_FILE: &str = "page.txt";
-const NO_LOGIN: &str = "no Jira login saved, sign in at Settings › Jira";
-pub const REFUSED: &str = "saved token refused, give one new token in Settings › Jira";
+const NO_LOGIN: &str = "no Jira login saved, sign in at Settings › Accounts";
+pub const REFUSED: &str = "saved token refused, give one new token in Settings › Accounts";
 
 pub struct RefConfluence<'a> {
     state_dir: &'a StateDir,
@@ -27,7 +27,7 @@ impl<'a> RefConfluence<'a> {
         let site = jira_site.trim().trim_end_matches('/');
         if site.is_empty() {
             return Err(Error::Refused(
-                "no Jira site: set it in Settings › Jira".into(),
+                "no Jira site: set it in Settings › Accounts".into(),
             ));
         }
         if !addr.site.eq_ignore_ascii_case(site) {

@@ -12,7 +12,7 @@ fn a_jira_with_no_site_is_its_own_fail_and_points_to_settings() {
     let Some(Fail::NoSite(said)) = said else {
         panic!("no site is not a missing login");
     };
-    assert!(said.contains("Settings › Jira"), "{said}");
+    assert!(said.contains("Settings › Accounts"), "{said}");
 }
 
 #[test]

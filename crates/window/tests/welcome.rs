@@ -364,7 +364,7 @@ fn the_sign_in_button_opens_settings_on_github() {
 #[test]
 fn welcome_settings_button_leaves_only_settings_open() {
     let (mut h, _) = harness("under.json", vec![Ok(welcome(JIRA_ONLY))]);
-    h.get_by_role_and_label(Role::Link, "Open Settings › Jira")
+    h.get_by_role_and_label(Role::Link, "Open Settings › Accounts")
         .click();
     h.run_steps(4);
     assert!(h.state().on_screen(Pane::Settings));
@@ -380,7 +380,7 @@ fn welcome_settings_button_leaves_only_settings_open() {
 #[test]
 fn the_jira_button_opens_settings_on_jira() {
     let (mut h, _) = harness("jira.json", vec![Ok(welcome(JIRA_ONLY))]);
-    h.get_by_role_and_label(Role::Link, "Open Settings › Jira")
+    h.get_by_role_and_label(Role::Link, "Open Settings › Accounts")
         .click();
     h.run_steps(4);
 

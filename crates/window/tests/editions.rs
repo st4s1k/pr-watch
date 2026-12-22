@@ -100,7 +100,7 @@ fn welcome_skips_jira_without_plus() {
                 key: "jira".into(),
                 title: "Jira: no login saved".into(),
                 say: "Tickets stay hidden until you save your Jira login.".into(),
-                button: "Open Settings › Jira".into(),
+                button: "Open Settings › Accounts".into(),
                 ..MissingRow::default()
             },
         ],

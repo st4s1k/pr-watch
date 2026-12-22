@@ -11,6 +11,7 @@ use prw_window::fields::{FieldKind, Fields};
 use prw_window::folds::Folds;
 use prw_window::pane::Pane;
 use prw_window::settings::Section;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 fn settings_window(name: &str, section: Section, prw: Watching) -> Harness<'static, App> {
@@ -179,6 +180,126 @@ fn every_section_the_page_has_is_listed_and_each_one_draws_its_settings() {
     }
     assert!(!has(&harness, "Credentials"));
     assert!(!has(&harness, "Keys"));
+}
+
+struct Pointer {
+    line: usize,
+    arrow: char,
+    target: String,
+}
+
+impl Pointer {
+    fn all(text: &str) -> Vec<Pointer> {
+        let text = text.replace(r"\u{203a}", "›").replace(r"\u{2192}", "→");
+        text.match_indices("Settings")
+            .filter(|(at, _)| !text[..*at].ends_with("System "))
+            .filter_map(|(at, word)| {
+                let mut after = Self::unwrapped(&text[at + word.len()..]).chars();
+                let arrow = after.next().filter(|sign| matches!(sign, '›' | '→'))?;
+                let target = Self::unwrapped(after.as_str());
+                Some(Pointer {
+                    line: text[..at].matches('\n').count() + 1,
+                    arrow,
+                    target: target.lines().next().unwrap_or_default().to_string(),
+                })
+            })
+            .collect()
+    }
+
+    fn unwrapped(text: &str) -> &str {
+        text.trim_start_matches(|sign: char| sign.is_whitespace() || sign == '\\')
+    }
+
+    fn names_a_section(&self) -> bool {
+        self.arrow == '›'
+            && Section::ALL.iter().any(|section| {
+                self.target
+                    .strip_prefix(section.label())
+                    .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
+            })
+    }
+}
+
+fn shipped_sources(folder: &Path, found: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap();
+        if path.is_dir() {
+            if name != "tests" {
+                shipped_sources(&path, found);
+            }
+        } else if name != "tests.rs" && path.extension().is_some_and(|kind| kind == "rs") {
+            found.push(path);
+        }
+    }
+}
+
+#[test]
+fn every_hint_that_sends_you_to_settings_names_a_section_that_is_there() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut files = Vec::new();
+    for parent in [crates.clone(), crates.join("features")] {
+        for entry in std::fs::read_dir(parent).unwrap() {
+            let sources = entry.unwrap().path().join("src");
+            if sources.is_dir() {
+                shipped_sources(&sources, &mut files);
+            }
+        }
+    }
+    let mut right = 0;
+    let mut wrong = Vec::new();
+    for file in &files {
+        for pointer in Pointer::all(&std::fs::read_to_string(file).unwrap()) {
+            if pointer.names_a_section() {
+                right += 1;
+            } else {
+                wrong.push(format!(
+                    "{}:{}: Settings {} {}",
+                    file.strip_prefix(&crates).unwrap().display(),
+                    pointer.line,
+                    pointer.arrow,
+                    pointer.target
+                ));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} hints name no section of Settings:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+    assert!(right > 0, "no hint was found in {} files", files.len());
+}
+
+#[test]
+fn a_hint_is_right_only_with_the_name_of_a_section_after_its_arrow() {
+    let planted = [
+        "Paste a token in Settings › Accounts.",
+        "Turn it on in System Settings → General → Login Items.",
+        "Paste a token in Settings › Jira.",
+        "Pick it in Settings → Reviews.",
+        r"Pick it in Settings \u{203a} My PRs.",
+        r"Pick it in Settings \u{2192} Rules.",
+        "Look in Settings \\\n    › Reviewsheet.",
+        "Settings changed",
+    ]
+    .join("\n");
+    let found: Vec<(usize, bool)> = Pointer::all(&planted)
+        .iter()
+        .map(|pointer| (pointer.line, pointer.names_a_section()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (1, true),
+            (3, false),
+            (4, false),
+            (5, true),
+            (6, false),
+            (7, false)
+        ]
+    );
 }
 
 #[test]

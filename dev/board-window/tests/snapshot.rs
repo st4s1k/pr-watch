@@ -602,25 +602,6 @@ fn large_reading() -> serde_json::Value {
     big
 }
 
-fn middle_time_of(reading: &serde_json::Value) -> Duration {
-    let mut times: Vec<Duration> = (0..20)
-        .map(|_| {
-            let t0 = Instant::now();
-            std::hint::black_box(Snapshot::of(std::hint::black_box(reading)));
-            t0.elapsed()
-        })
-        .collect();
-    times.sort_unstable();
-    times[times.len() / 2]
-}
-
-#[test]
-fn snapshot_of_prints_its_middle_time_on_large_and_small_readings() {
-    let large = middle_time_of(&large_reading());
-    let small = middle_time_of(&common::saved());
-    println!("Snapshot::of middle of 20: large reading {large:?}, recorded world {small:?}");
-}
-
 #[test]
 fn a_done_part_of_the_wrong_shape_keeps_its_words() {
     let mut r = common::saved();

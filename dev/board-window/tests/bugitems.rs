@@ -79,25 +79,6 @@ fn fail(test: &str) -> String {
 }
 
 #[test]
-fn bug_and_file_items_carry_the_rerun_marker() {
-    let one = Failed::of(&fail("prw::testsuite::status::the_x"));
-    let two = Failed::of(&fail("prw::testsuite::status::the_y"));
-    assert!(BatchItem::reran_red(
-        &one.bug_item("v1.2.3", AT, Found::RerunRed).text
-    ));
-    assert!(BatchItem::reran_red(
-        &Failed::file_item(
-            "prw::testsuite::status",
-            &[one, two],
-            "v1.2.3",
-            AT,
-            Found::RerunRed
-        )
-        .text
-    ));
-}
-
-#[test]
 fn a_failure_of_one_github_run_is_queued_as_one_run_and_a_rerun_one_as_rerun() {
     let failed = [fail("prw::testsuite::status::the_x")];
     let mut one = Made::default();

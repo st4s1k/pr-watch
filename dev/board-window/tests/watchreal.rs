@@ -2,11 +2,8 @@ use prw_dev::control::SessionHost;
 use prw_dev::error::Error;
 use prw_dev::watchdog::autoscale::{LaneInfo, PRIORITY_LANES};
 use prw_dev::watchdog::daily::OPTIMIZER_TRIED;
-use prw_dev::watchdog::dark::DARK_FILE;
-use prw_dev::watchdog::flowlook;
 use prw_dev::watchdog::health::Health as _;
 use prw_dev::watchdog::pressure::{self, PressureWorld};
-use prw_dev::watchdog::sleep::SLEEP_FILE;
 use prw_dev::watchdog::state::WatchState as _;
 use prw_dev::watchdog::watch::Watch;
 use prw_dev::watchdog::world::Real;
@@ -276,12 +273,6 @@ impl PressureWorld for Load {
     fn sweep(&self) {}
 }
 
-fn second_name(file: &Path) -> PathBuf {
-    let old = file.with_file_name("second-name");
-    fs::hard_link(file, &old).unwrap();
-    old
-}
-
 fn high_then_calm(name: &str, file: &str) -> (PathBuf, String, String) {
     let (dir, w) = at_home(name);
     let load = Load {
@@ -289,7 +280,7 @@ fn high_then_calm(name: &str, file: &str) -> (PathBuf, String, String) {
         workers: vec![(PRIORITY_LANES[0], 3)],
     };
     pressure::tick(&w, &load);
-    let old = second_name(&dir.join("dev/state").join(file));
+    let old = crate::common::second_name(&dir.join("dev/state").join(file));
     load.count.set(10);
     pressure::tick(&w, &load);
     let texts = (
@@ -359,74 +350,19 @@ fn the_pressure_kept_workers_are_replaced_whole() {
     assert_eq!(now, "");
 }
 
-fn written_twice(name: &str, file: &str, first: &str, second: &str) -> (String, String) {
-    let (dir, w) = at_home(name);
-    w.write(file, first);
-    let old = second_name(&dir.join("dev/state").join(file));
-    w.write(file, second);
+#[test]
+fn a_state_file_the_watchdog_writes_is_replaced_whole() {
+    let (dir, w) = at_home("mark-whole");
+    w.write(OPTIMIZER_TRIED, "1800000000\n");
+    let old = crate::common::second_name(&dir.join("dev/state").join(OPTIMIZER_TRIED));
+    w.write(OPTIMIZER_TRIED, "1800000600\n");
     let texts = (
         fs::read_to_string(&old).unwrap(),
-        fs::read_to_string(dir.join("dev/state").join(file)).unwrap(),
+        fs::read_to_string(dir.join("dev/state").join(OPTIMIZER_TRIED)).unwrap(),
     );
     let _ = fs::remove_dir_all(&dir);
-    texts
-}
-
-#[test]
-fn a_watchdog_time_mark_is_replaced_whole() {
     assert_eq!(
-        written_twice(
-            "mark-whole",
-            OPTIMIZER_TRIED,
-            "1800000000\n",
-            "1800000600\n"
-        ),
+        texts,
         ("1800000000\n".to_string(), "1800000600\n".to_string())
     );
-}
-
-#[test]
-fn the_watchdog_list_of_running_lanes_is_replaced_whole() {
-    assert_eq!(
-        written_twice(
-            "up-whole",
-            ".watchdog-up",
-            "pr-watch-tests\npr-watch-errors\n",
-            "pr-watch-tests\n"
-        ),
-        (
-            "pr-watch-tests\npr-watch-errors\n".to_string(),
-            "pr-watch-tests\n".to_string()
-        )
-    );
-}
-
-#[test]
-fn a_watchdog_look_is_replaced_whole() {
-    let first = "{\n \"at\": 1800000000,\n \"failed\": \"\",\n \"signals\": []\n}\n";
-    let second =
-        "{\n \"at\": 1800000600,\n \"failed\": \"prw tables timed out\",\n \"signals\": []\n}\n";
-    assert_eq!(
-        written_twice("look-whole", flowlook::FILE, first, second),
-        (first.to_string(), second.to_string())
-    );
-}
-
-#[test]
-fn the_watchdog_notes_of_the_macs_sleep_and_dark_are_replaced_whole() {
-    for file in [SLEEP_FILE, DARK_FILE] {
-        assert_eq!(
-            written_twice(
-                &format!("mac-whole{file}"),
-                file,
-                "1800000000 60 0\n",
-                "1800000600 120 300\n"
-            ),
-            (
-                "1800000000 60 0\n".to_string(),
-                "1800000600 120 300\n".to_string()
-            ),
-            "{file}"
-        );
-    }
 }

@@ -348,18 +348,12 @@ fn a_flight_is_written_as_one_line_with_no_temp_file_left_and_none_removes_it() 
     assert!(gone, "the flight file stays after it is cleared");
 }
 
-fn second_name(file: &Path) -> PathBuf {
-    let old = file.with_file_name("second-name");
-    fs::hard_link(file, &old).unwrap();
-    old
-}
-
 #[test]
 fn the_release_kind_is_replaced_whole_and_an_empty_kind_removes_it() {
     let (dir, w) = flight_world("kind-whole");
     let file = dir.join("dev/state/.release-kind");
     w.keep_kind("patch");
-    let old = second_name(&file);
+    let old = crate::common::second_name(&file);
     w.keep_kind("minor");
     let texts = (
         fs::read_to_string(&old).unwrap(),
@@ -379,7 +373,7 @@ fn the_ci_unavailable_record_is_replaced_whole() {
     let file = dir.join("dev/state/ci-unavailable.json");
     let ci = RealCi::from(&w, "abc1234");
     ci.record_unavailable(1, "first");
-    let old = second_name(&file);
+    let old = crate::common::second_name(&file);
     ci.record_unavailable(2, "second");
     let streak = |path: &Path| {
         serde_json::from_str::<CiUnavailable>(&fs::read_to_string(path).unwrap())

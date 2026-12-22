@@ -329,6 +329,12 @@ pub fn fresh(root: &Path, kind: &str, name: &str) -> PathBuf {
     dir
 }
 
+pub fn second_name(file: &Path) -> PathBuf {
+    let old = file.with_file_name("second-name");
+    fs::hard_link(file, &old).unwrap();
+    old
+}
+
 pub struct World(PathBuf);
 
 impl World {

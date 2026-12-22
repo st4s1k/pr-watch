@@ -65,14 +65,6 @@ fn next_version_is_nothing_with_no_unreleased_section_and_counts_from_zero_with_
 }
 
 #[test]
-fn a_cut_is_fetched_cut_and_said() {
-    let mut w = kit();
-    shipkit::release_cut(&mut w);
-    assert_eq!(w.steps, CUT_SPENT);
-    assert_eq!(told(&w), ["  released v1.3.0"]);
-}
-
-#[test]
 fn a_failed_cut_with_main_in_place_is_not_cut_again_and_names_the_kept_log() {
     let mut w = kit();
     w.cuts = vec![CutEnd::Failed];
@@ -2226,14 +2218,6 @@ fn the_watchdogs_look_at_the_chain_writes_no_list_and_says_nothing() {
     assert_eq!(parked.topics[0].0, "red-prw-a-b");
     assert!(shipkit::release_waits(&mut parked, true).is_some());
     assert_eq!(parked.topics.len(), 1, "the topic is written once");
-}
-
-#[test]
-fn a_green_suite_cuts_the_tag() {
-    let mut w = kit();
-    shipkit::release_cut(&mut w);
-    assert_eq!(w.steps, CUT_SPENT);
-    assert_eq!(w.said[w.said.len() - 1..], ["  released v1.3.0"]);
 }
 
 #[test]

@@ -810,8 +810,7 @@ fn the_claims_are_replaced_whole() {
         "bugs",
         &mut Fake::new(Ok(board()), false)
     ));
-    let old = state.join("second-name");
-    fs::hard_link(&file, &old).unwrap();
+    let old = crate::common::second_name(&file);
     assert!(GateAsk::ask(
         &state,
         "queue",

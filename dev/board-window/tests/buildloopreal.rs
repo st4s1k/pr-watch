@@ -444,18 +444,12 @@ fn the_tests_lane_is_fetched_from_the_queue_remote() {
     );
 }
 
-fn second_name(file: &Path) -> std::path::PathBuf {
-    let old = file.with_file_name("second-name");
-    fs::hard_link(file, &old).unwrap();
-    old
-}
-
 #[test]
 fn the_bugs_wait_mark_is_replaced_whole() {
     let (w, real) = made("bugs-mark-whole", "");
     let mark = w.q.tools.join("state/.queue-bugs-wait");
     real.mark_bugs(2);
-    let old = second_name(&mark);
+    let old = crate::common::second_name(&mark);
     real.mark_bugs(3);
     assert_eq!(fs::read_to_string(&old).unwrap(), "2\n");
     assert_eq!(fs::read_to_string(&mark).unwrap(), "3\n");
@@ -467,7 +461,7 @@ fn the_lanes_seen_list_is_replaced_whole() {
     let file = w.q.tools.join("state/queue-seen-refactor.json");
     put(&w.q, "queued", "refactor", "one", "One.", json!({}), true);
     real.new_items();
-    let old = second_name(&file);
+    let old = crate::common::second_name(&file);
     put(&w.q, "queued", "refactor", "two", "Two.", json!({}), true);
     real.new_items();
     let names = |path: &Path| -> Vec<String> {

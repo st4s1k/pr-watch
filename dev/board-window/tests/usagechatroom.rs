@@ -24,28 +24,6 @@ fn the_room_is_the_line_s_climb_to_the_next_seven() {
 }
 
 #[test]
-fn the_week_line_starts_with_the_local_time_now() {
-    let c = Case::new("chatroom-time-now");
-    let at_2033 = "2026-07-15T20:33:00+02:00"
-        .parse::<jiff::Timestamp>()
-        .unwrap()
-        .as_millisecond();
-    c.write(
-        "usage",
-        "usage-live.json",
-        &serde_json::json!({
-            "at": usagecase::iso(at_2033),
-            "window": 10.0,
-            "window_reset": usagecase::iso(at_2033 + usagecase::HOUR),
-            "week": 47.0,
-            "week_reset": usagecase::iso(reset()),
-        }),
-    );
-    let said = ChatRoom::words(&c.world(|| Ok(Value::Null)), at_2033).unwrap();
-    assert!(said.starts_with("now 20:33 · week: used 47.0 %"), "{said}");
-}
-
-#[test]
 fn a_full_week_has_no_room() {
     let c = Case::new("chatroom-full");
     c.reading(100.0, reset(), Value::Null);

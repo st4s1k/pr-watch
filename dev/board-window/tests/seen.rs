@@ -138,8 +138,7 @@ fn a_mark_replaces_the_seen_file_whole() {
     let w = World::new("seen-whole");
     let file = w.path().join("state/.board-seen.json");
     prw_dev::seen::Seen::read(w.path()).mark(["one".to_string()]);
-    let old = w.path().join("state/second-name");
-    std::fs::hard_link(&file, &old).unwrap();
+    let old = common::second_name(&file);
     prw_dev::seen::Seen::read(w.path()).mark(["two".to_string()]);
     assert_eq!(std::fs::read_to_string(&old).unwrap(), r#"["one"]"#);
     assert_eq!(std::fs::read_to_string(&file).unwrap(), r#"["one","two"]"#);

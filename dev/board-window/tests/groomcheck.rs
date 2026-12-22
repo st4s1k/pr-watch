@@ -453,7 +453,7 @@ fn a_record_that_does_not_parse_starts_no_sweep_and_is_kept() {
 }
 
 #[test]
-fn a_tick_over_a_record_that_does_not_parse_says_no_sweep_is_due_and_keeps_it() {
+fn a_tick_over_a_record_that_does_not_parse_ends_with_the_reason_and_keeps_it() {
     let t = with_broken_record("gc-broken-tick");
     stops_and_keeps_the_record(&t, &["tick"]);
 }

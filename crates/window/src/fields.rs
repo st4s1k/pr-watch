@@ -11,6 +11,8 @@ pub struct FieldsState {
     pub answer: Option<Arc<Fields>>,
     pub failed: Option<String>,
     pub find: String,
+    asked: String,
+    found: String,
     reading: Option<Reading>,
     again: bool,
 }
@@ -20,8 +22,17 @@ impl FieldsState {
         if self.reading.is_some() {
             self.again = true;
         } else {
-            self.reading = Some(prw.fields_found(self.find.clone()));
+            self.ask(prw);
         }
+    }
+
+    fn ask(&mut self, prw: &dyn Prw) {
+        self.asked.clone_from(&self.find);
+        self.reading = Some(prw.fields_found(self.asked.clone()));
+    }
+
+    pub fn found(&self) -> &str {
+        &self.found
     }
 
     pub fn read_found(&mut self, find: String, prw: &dyn Prw) {
@@ -61,6 +72,7 @@ impl FieldsState {
                     Ok(answer) => {
                         self.failed = None;
                         self.answer = Some(Arc::new(answer));
+                        self.found.clone_from(&self.asked);
                     }
                     Err(why) => {
                         self.failed = Some(why);
@@ -69,7 +81,7 @@ impl FieldsState {
             }
         }
         if self.reading.is_none() && std::mem::take(&mut self.again) {
-            self.reading = Some(prw.fields_found(self.find.clone()));
+            self.ask(prw);
         }
     }
 }

@@ -1035,7 +1035,7 @@ impl Settings<'_> {
         }
         self.find_field(ui, asks);
         LongList::area()
-            .id_salt("settings_page_scroll")
+            .id_salt(("settings_page_scroll", self.state.fields.found()))
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 if self.state.ensured.insert(self.state.section) {

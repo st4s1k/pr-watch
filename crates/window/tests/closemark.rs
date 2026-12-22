@@ -1,9 +1,10 @@
 use crate::common;
 
-use common::watching::{usage_world, window, window_sized, Watching};
-use eframe::egui::{vec2, Rect, Role};
+use common::watching::{fields_world, usage_world, window, window_sized, Watching};
+use eframe::egui::{vec2, Key, Modifiers, Rect, Role};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::app::App;
+use prw_window::fields::Fields;
 use prw_window::pane::Pane;
 use prw_window::settings::Section;
 
@@ -126,6 +127,42 @@ fn search_settings_stays_on_screen_and_finds_after_a_scroll() {
         seen.lock().unwrap().finds.last().map(String::as_str),
         Some("merge")
     );
+}
+
+#[test]
+fn found_settings_start_at_the_top_and_a_cleared_search_goes_back() {
+    let nothing: Fields =
+        serde_json::from_str(r#"{"sections": {}}"#).expect("an answer with no setting");
+    let answers = vec![
+        Ok(fields_world()),
+        Ok(fields_world()),
+        Ok(nothing),
+        Ok(fields_world()),
+    ];
+    let prw = Watching::new().0.field_answers(answers);
+    let mut harness = window_sized("closemark-top.json", prw, vec2(1100.0, 400.0));
+    harness.state_mut().open_setting(Section::Claude);
+    harness.run_steps(8);
+    let page_top = |harness: &Window| harness.get_by_label(Section::Claude.about()).rect().top();
+    let start = page_top(&harness);
+    to_the_end(&mut harness, Pane::Settings);
+    let scrolled = page_top(&harness);
+    assert!(scrolled < start - STEP, "{scrolled} from {start}");
+
+    let field = harness.get_by_role_and_label(Role::SearchInput, "Search settings");
+    field.click();
+    field.type_text("m");
+    harness.run_steps(6);
+    assert_eq!(page_top(&harness), start, "a long found list");
+    harness
+        .get_by_role_and_label(Role::SearchInput, "Search settings")
+        .type_text("zebra");
+    harness.run_steps(6);
+    assert_eq!(page_top(&harness), start, "nothing found");
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    harness.key_press(Key::Backspace);
+    harness.run_steps(8);
+    assert_eq!(page_top(&harness), scrolled, "the search is cleared");
 }
 
 #[test]

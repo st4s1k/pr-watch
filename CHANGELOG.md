@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings shows what a search finds from its top, and goes back when you clear it
+
+- **Fixed** What Search settings finds is shown from its top, also when you had scrolled down before. Clear the field and the page is back where it was.
+
 ### Add repo shows its whole list again after a search with one hit
 
 - **Fixed** Four lists are as high as their rows need at once: Add repo, the notes of an update, What's new and the open Status list. Before, each kept about the height it had when it was short, with a scroll bar.

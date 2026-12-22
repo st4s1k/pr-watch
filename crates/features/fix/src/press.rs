@@ -377,9 +377,16 @@ impl Press {
             Ok(found) => found,
             Err(why) => return (false, why.to_string()),
         };
+        let auto_fix_on = match Wait::on(ctx.conn, state_dir, &key) {
+            Ok(on) => on,
+            Err(why) => {
+                let line = format!("{toast}: its Auto-fix could not be read: {}", why.line);
+                return (false, line);
+            }
+        };
         let snap = PushSwitchSnap {
             auto_push_enabled: Settings::of(state_dir).auto_push(),
-            auto_fix_on: Wait::on(ctx.conn, state_dir, &key).unwrap_or(false),
+            auto_fix_on,
             on,
             toast: toast.clone(),
         };

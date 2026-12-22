@@ -631,6 +631,54 @@ fn two_checks_at_the_same_moment_type_a_held_send_once() {
     assert_eq!(world.note("send-held", KEY), None);
 }
 
+fn pushes_by_itself(world: &mut World, on: bool) -> Said {
+    let state_dir = world.state_dir.clone();
+    let pr: PrKey = KEY.parse().unwrap();
+    Press::push_switch(&mut world.ctx(NOW), &state_dir, &pr, on)
+}
+
+fn kept_push_switch(world: &World) -> Option<bool> {
+    prw_store::keep::Keep::on(&world.conn)
+        .switch(KEY, PUSH_SWITCH)
+        .unwrap()
+}
+
+#[test]
+fn the_auto_push_switch_says_a_failed_read() {
+    let mut world = World::holding("push-switch-unread", Pr::InReview, picture());
+    world.auto_fix();
+    world.unread_auto_fix();
+
+    let (done, line) = pushes_by_itself(&mut world, true);
+
+    assert!(!done, "{line}");
+    assert!(line.contains("could not be read"), "{line}");
+    assert!(!line.contains("is off"), "{line}");
+    assert_eq!(kept_push_switch(&world), None);
+}
+
+#[test]
+fn the_auto_push_switch_turns_on_while_auto_fix_is_on() {
+    let mut world = World::holding("push-switch-on", Pr::InReview, picture());
+    world.auto_fix();
+
+    let (done, line) = pushes_by_itself(&mut world, true);
+
+    assert!(done, "{line}");
+    assert_eq!(kept_push_switch(&world), Some(true));
+}
+
+#[test]
+fn the_auto_push_switch_is_refused_while_auto_fix_is_off() {
+    let mut world = World::holding("push-switch-off", Pr::InReview, picture());
+
+    let (done, line) = pushes_by_itself(&mut world, true);
+
+    assert!(!done, "{line}");
+    assert!(line.contains("its Auto-fix is off"), "{line}");
+    assert_eq!(kept_push_switch(&world), None);
+}
+
 #[test]
 fn login_resolution_follows_account_presence() {
     for (name, host_name, resolve_login) in [

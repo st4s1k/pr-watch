@@ -175,6 +175,17 @@ impl World {
             .unwrap();
     }
 
+    pub fn unread_auto_fix(&self) {
+        self.conn
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE switches SET value = 'not a switch' WHERE key = ?1 AND name = ?2",
+                    [KEY, prw_pr::autofix::SWITCH],
+                )
+            })
+            .unwrap();
+    }
+
     pub fn found(&mut self, id: &str) {
         let job = self.job();
         PrItem::of(KEY, id)

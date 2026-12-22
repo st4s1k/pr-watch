@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Auto-push switch says when it could not read the PR's Auto-fix
+
+- **Fixed** When PR Watch cannot read whether a PR's Auto-fix is on, its Auto-push switch now says so, with the reason. Before, it said that Auto-fix was off, even when it was on.
+
 ### When the PR yours is built on merges, your PR moves onto main without the merged one's old commits
 
 - **Fixed** When the PR yours is built on is squash merged, PR Watch now moves only your own commits onto main, also when your PR still stood on an older commit of the merged one. That happens when PR Watch rebased the PR below while a session held yours or its **Auto-rebase** was off. Before, the merged PR's old commits came along, and your PR showed a conflict that was none. With the merged branch deleted on GitHub, PR Watch did not see that the two PRs belonged together at all.

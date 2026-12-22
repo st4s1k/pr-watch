@@ -691,7 +691,7 @@ no line, or a file whose first heading differs from its line.
 
 ### The load panel says when it could not read the programs
 
-- **Fixed** When the list of running programs cannot be read, the load panel now says "Programs not read". Before, it said "Nothing of ours runs".
+- **Fixed** When the list of running programs cannot be read, the load panel now says "not read" in amber, under "What we run" and under "Rest of the Mac". Before, it looked like a Mac with nothing on it.
 
 ### A detail and My tickets keep their lines in place
 

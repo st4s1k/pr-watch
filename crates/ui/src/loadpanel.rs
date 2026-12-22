@@ -27,11 +27,14 @@ const CPU_WIDTH: f32 = 54.0;
 const TOP: usize = 8;
 const MB: u64 = 1024 * 1024;
 const ALL_OF_OURS: &str = "All of ours";
+const REST: &str = "Rest of the Mac";
+const NOT_READ: &str = "not read";
 
 enum Kind {
     Head,
     Program { share: f32, accent: Color32 },
     Note,
+    Unread,
     Total,
 }
 
@@ -65,8 +68,16 @@ impl Row {
     }
 
     fn note(text: &str) -> Row {
+        Row::alone(Kind::Note, text)
+    }
+
+    fn unread() -> Row {
+        Row::alone(Kind::Unread, NOT_READ)
+    }
+
+    fn alone(kind: Kind, text: &str) -> Row {
         Row {
-            kind: Kind::Note,
+            kind,
             name: text.into(),
             count: String::new(),
             cpu: String::new(),
@@ -239,7 +250,7 @@ impl LoadPanel {
         let max_cpu = (r.cores.max(1).to_f32().unwrap_or(1.0) * 100.0).max(1.0);
         let mut rows = vec![Row::head("What we run")];
         let (Some(procs), Some(cpu)) = (&r.procs, r.cpu_of_all()) else {
-            rows.push(Row::note("Programs not read"));
+            rows.extend([Row::unread(), Row::head(REST), Row::unread()]);
             return rows;
         };
         let our_programs: Vec<&Group> = ours.iter().filter(|g| g.name != ALL_OF_OURS).collect();
@@ -255,7 +266,7 @@ impl LoadPanel {
                 rows.push(Row::total(ALL_OF_OURS, Some(all.count), all.cpu));
             }
         }
-        rows.push(Row::head("Rest of the Mac"));
+        rows.push(Row::head(REST));
         rows.extend(
             procs
                 .rest_by_cpu(TOP)
@@ -294,6 +305,7 @@ impl LoadPanel {
         let (font, name_colour, value_colour, indent) = match r.kind {
             Kind::Head => (semibold(BODY), t.text, t.faint, 0.0),
             Kind::Program { .. } | Kind::Note => (regular(BODY), t.muted, t.muted, RULE_BAR_INDENT),
+            Kind::Unread => (regular(BODY), t.amber, t.muted, RULE_BAR_INDENT),
             Kind::Total => (semibold(BODY), t.text, t.text, 0.0),
         };
         row.col(|ui| {
@@ -384,7 +396,7 @@ impl LoadPanel {
                 );
                 (text, colour)
             }
-            None => ("not read".into(), t.amber),
+            None => (NOT_READ.into(), t.amber),
         }
     }
 

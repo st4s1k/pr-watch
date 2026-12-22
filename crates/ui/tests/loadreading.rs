@@ -1,7 +1,11 @@
+use egui::{Color32, Shape};
+use egui_kittest::{kittest::Queryable, Harness};
+use prw_ui::loadpanel::LoadPanel;
 use prw_ui::loadreading::{Reading, Texts};
 use prw_ui::memory::{Memory, Pressure};
 use prw_ui::space::Space;
 use prw_ui::whole::Whole;
+use std::time::{Duration, Instant};
 
 const VM_STAT: &str = "\
 Mach Virtual Memory Statistics: (page size of 16384 bytes)
@@ -101,4 +105,72 @@ fn a_ps_that_could_not_be_read_is_no_list_of_programs() {
     let r = Reading::parse([1.0; 3], 10, 20.0, &unread, |_| false);
     assert!(r.procs.is_none());
     assert!(r.cpu_of_all().is_none());
+}
+
+fn read_without_ps() -> Reading {
+    let texts = Texts {
+        ps: String::new(),
+        ..texts(100)
+    };
+    Reading::parse([1.0; 3], 10, 20.0, &texts, |_| false)
+}
+
+fn read_with_none_of_ours() -> Reading {
+    Reading::parse([1.0; 3], 10, 20.0, &texts(100), |_| false)
+}
+
+fn open_panel(read: fn() -> Reading) -> Harness<'static, ()> {
+    let panel = LoadPanel::without_builds(read);
+    let mut harness = prw_ui::kit_harness::builder(
+        &prw_ui::theme::SPRING_NIGHT,
+        prw_ui::kit_harness::semibold_as_regular,
+    )
+    .with_size(egui::vec2(700.0, 700.0))
+    .build_ui(move |ui| panel.show(&ui.button("Load")));
+    harness.get_by_label("Load").click();
+    let by = Instant::now();
+    while harness.query_by_label("What we run").is_none() {
+        assert!(by.elapsed() < Duration::from_mins(1), "nothing was drawn");
+        std::thread::sleep(Duration::from_millis(5));
+        harness.run_steps(1);
+    }
+    harness
+}
+
+fn ink_of(harness: &Harness<'static, ()>, words: &str) -> Vec<Color32> {
+    harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            Shape::Text(text) if text.galley.text() == words => {
+                Some(text.galley.job.sections[0].format.color)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_panel_with_no_list_of_programs_says_not_read_under_both_heads() {
+    let harness = open_panel(read_without_ps);
+    let amber = prw_ui::theme::SPRING_NIGHT.amber;
+    assert_eq!(ink_of(&harness, "not read"), [amber, amber]);
+    let ours = harness.get_by_label("What we run").rect().top();
+    let rest = harness.get_by_label("Rest of the Mac").rect().top();
+    let said: Vec<f32> = harness
+        .query_all_by_label("not read")
+        .map(|node| node.rect().top())
+        .collect();
+    assert!(ours < said[0] && said[0] < rest && rest < said[1]);
+    assert!(harness.query_by_label("All cores").is_none());
+    assert!(harness.query_by_label("Nothing of ours runs").is_none());
+}
+
+#[test]
+fn a_panel_with_programs_but_none_of_ours_says_so() {
+    let harness = open_panel(read_with_none_of_ours);
+    harness.get_by_label("Nothing of ours runs");
+    harness.get_by_label("All cores");
+    assert!(harness.query_by_label("not read").is_none());
 }

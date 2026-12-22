@@ -296,7 +296,8 @@ fn a_ps_that_could_not_be_read_is_said_and_not_shown_as_nothing_running() {
                 panel.show(&draw(ui, Some(meter), true));
             });
     press_meter(&mut h);
-    until(&mut h, "Programs not read");
+    until(&mut h, "Rest of the Mac");
+    let unread = ["What we run", "Rest of the Mac", "Memory"];
+    assert_eq!(h.query_all_by_label("not read").count(), unread.len());
     assert!(h.query_by_label("Nothing of ours runs").is_none());
-    assert!(h.query_by_label("Rest of the Mac").is_none());
 }

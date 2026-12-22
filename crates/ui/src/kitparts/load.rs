@@ -100,11 +100,14 @@ impl Part for LoadPanelPart {
     }
 
     fn settings(&self) -> Vec<Setting> {
-        vec![Setting::bool(
-            "show_builds",
-            true,
-            "Include the builds disk row in the footer.",
-        )]
+        vec![
+            Setting::bool(
+                "show_builds",
+                true,
+                "Include the builds disk row in the footer.",
+            ),
+            Setting::bool("programs_read", true, "The list of programs was read."),
+        ]
     }
 
     fn states(&self) -> PartStates {
@@ -137,14 +140,18 @@ impl Part for LoadPanelPart {
                 let df_builds = (state != PartState::Error).then(|| {
                     "Filesystem 1024-blocks Used Available Capacity iused ifree %iused Mounted on\n/dev/disk4s1 209715200 10485760 199229440 5% 100 1000 0% /Users/x/.pr-watch-dev/prw-builds\n".into()
                 });
-                let texts = Texts {
-                    ps: "\
+                let ps = if fixture.bool("programs_read") {
+                    "\
   PID  %CPU    RSS UCOMM            ARGS
  73445 180.0 884288 rustc            /Users/x/.rustup/bin/rustc --out-dir /Users/x/Workspace/pr-watch-work.noindex/fix/target
   2043  24.0 326816 agent            /Applications/Agent.app/Contents/MacOS/agent
      1  11.8  20880 launchd          /sbin/launchd
 "
-                    .into(),
+                } else {
+                    ""
+                };
+                let texts = Texts {
+                    ps: ps.into(),
                     vm_stat: "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages wired down: 296144.\nPages purgeable: 7865.\nAnonymous pages: 916239.\nPages occupied by compressor: 525283.\n".into(),
                     sysctl: "hw.memsize: 34359738368\nvm.swapusage: total = 7168.00M  used = 5879.19M  free = 1288.81M  (encrypted)\nkern.memorystatus_vm_pressure_level: 2\n".into(),
                     df_main: "Filesystem 1024-blocks Used Available Capacity iused ifree %iused Mounted on\n/dev/disk3s3s1 482797652 13432920 86815616 14% 486811 868156160 0% /\n".into(),

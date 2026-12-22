@@ -150,3 +150,23 @@ fn a_claim_that_cannot_be_read_is_asked_about_with_the_prs_it_frees() {
         "Its claim cannot be read, so nobody knows who has it.\nPR Watch looks after #206 again, and may rebase and push it."
     );
 }
+
+#[test]
+fn only_a_sessions_claim_needs_the_sessions_for_its_question() {
+    let path = prw_types::fresh_dir("prw-claimask-unread");
+    let db = path.join("pr-watch.db");
+    let conn = store::open(&db).unwrap();
+    put_claim(&conn, "ABC-123", Holder::Session("ORD-734-orders".into()));
+    put_claim(&conn, "ABC-124", Holder::Terminal);
+    prw_store::testhelp::TestDb::rename_table(&db, "sessions", "sessions_gone").unwrap();
+
+    let session = ClaimAsk::of(&conn, "ABC-123");
+    assert!(matches!(session, Err(Error::Sessions(_))), "{session:?}");
+    let terminal = ClaimAsk::of(&conn, "ABC-124").unwrap();
+    assert_eq!(
+        terminal["sub"],
+        "Claimed from a terminal. No session is known.\nPR Watch plans it again."
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

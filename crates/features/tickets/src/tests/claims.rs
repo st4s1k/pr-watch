@@ -403,11 +403,12 @@ fn claim_that_cannot_read_a_prs_card_writes_nothing_and_a_later_claim_closes_the
     let _ = std::fs::remove_dir_all(path);
 }
 
-#[test]
-fn unclaim_and_reclaim_wire_pr_take_message_and_hold_restore() {
-    let t0 = 1_762_074_000;
+const T0: i64 = 1_762_074_000;
+
+fn ticket_of_a_running_session(name: &str) -> (PathBuf, StateDir, Db, Registry) {
+    let t0 = T0;
     let rows = json!({"rows": [{"key": "ABC-101", "title": "Audit", "mine": true, "category": "indeterminate", "components": []}]});
-    let (path, dir, mut conn, reg) = env("take", &rows);
+    let (path, dir, mut conn, reg) = env(name, &rows);
     let claude_dir = path.join("claude");
     std::fs::create_dir_all(claude_dir.join("sessions")).unwrap();
     std::env::set_var("CLAUDE_CONFIG_DIR", &claude_dir);
@@ -438,6 +439,13 @@ fn unclaim_and_reclaim_wire_pr_take_message_and_hold_restore() {
     keep::Keep::on(&conn)
         .note_put(prw_pr::autofix::HELD_BY, "orders#206", "ORD-734-orders")
         .unwrap();
+    (path, dir, conn, reg)
+}
+
+#[test]
+fn unclaim_and_reclaim_wire_pr_take_message_and_hold_restore() {
+    let t0 = T0;
+    let (path, dir, mut conn, reg) = ticket_of_a_running_session("take");
 
     with_claims(&dir, 0, 1, |claims| {
         claims
@@ -479,6 +487,61 @@ fn unclaim_and_reclaim_wire_pr_take_message_and_hold_restore() {
             None
         );
     });
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn unclaim_that_cannot_read_the_sessions_keeps_the_claim_and_a_later_one_tells_the_session() {
+    let (path, dir, mut conn, reg) = ticket_of_a_running_session("take-unread-sessions");
+    with_claims(&dir, 0, 0, |claims| {
+        let holder = Holder::Session("ORD-734-orders".into());
+        claims
+            .claim(&reg, &mut conn, "ABC-101", holder, T0)
+            .unwrap();
+    });
+    let before = Ticket::of(&conn, "ABC-101").kept_state().map(String::from);
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "sessions", "sessions_gone").unwrap();
+
+    let unread = with_claims(&dir, 0, 0, |claims| {
+        claims.unclaim(&reg, &mut conn, "ABC-101", T0 + 60)
+    });
+
+    assert!(matches!(unread, Err(Error::Sessions(_))), "{unread:?}");
+    assert!(Claims::held(&conn, "ABC-101").is_some());
+    assert!(!taken(&conn, "ABC-101"));
+    assert_eq!(
+        Ticket::of(&conn, "ABC-101").kept_state().map(String::from),
+        before
+    );
+
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "sessions_gone", "sessions").unwrap();
+    let read = with_claims(&dir, 0, 1, |claims| {
+        claims.unclaim(&reg, &mut conn, "ABC-101", T0 + 120)
+    });
+
+    assert!(read.is_ok(), "{read:?}");
+    assert_eq!(Claims::held(&conn, "ABC-101"), None);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn unclaim_of_a_terminals_claim_needs_no_sessions() {
+    let (path, dir, mut conn, reg) = ticket_of_a_running_session("take-terminal");
+    with_claims(&dir, 0, 0, |claims| {
+        claims
+            .claim(&reg, &mut conn, "ABC-101", Holder::Terminal, T0)
+            .unwrap();
+    });
+    prw_store::testhelp::TestDb::rename_table(&dir.db(), "sessions", "sessions_gone").unwrap();
+
+    let said = with_claims(&dir, 0, 0, |claims| {
+        claims.unclaim(&reg, &mut conn, "ABC-101", T0 + 60)
+    });
+
+    assert!(said.is_ok(), "{said:?}");
+    assert_eq!(Claims::held(&conn, "ABC-101"), None);
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

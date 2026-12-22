@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Claim takes no ticket back from a session while PR Watch cannot read its sessions
+
+- **Fixed** When PR Watch cannot read its sessions, Claim on a ticket that a session holds now fails and says why. The ticket stays with that session, and you can press Claim again later. Before, the question said that the session was not running. PR Watch then took the ticket back and did not tell the session, so both could work on it.
+
 ### Pictures in a Jira description or comment show as small previews; a click opens one large
 
 - **Added** A picture in a ticket's description or in a comment now shows as a small preview, under the text it belongs to, in Detail and in Expand ticket. Click it to see it large; Esc or a click outside closes it. When the large one cannot be read or is too large to show, the small copy stays and the reason is under it. Before, PR Watch left pictures out and did not say one was there.

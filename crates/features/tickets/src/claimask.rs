@@ -19,7 +19,10 @@ impl ClaimAsk {
         if claim.own().is_some() {
             return Err(Error::Refused(format!("{key}: it is your own task.")));
         }
-        let records = Record::all(conn).unwrap_or_default();
+        let records = match claim.holder {
+            Holder::Session(_) => Record::all(conn)?,
+            Holder::Tool(_) | Holder::Terminal | Holder::Own { .. } => Vec::new(),
+        };
         let running = Listed::with_mine(&records);
         let claimer = Claimer {
             key,

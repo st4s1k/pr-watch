@@ -424,19 +424,25 @@ impl GiveBack<'_> {
                 }
             }
         }
-        let owner = note.claim.as_ref().filter(|_| self.take && !note.own());
-        let told = owner.and_then(|claim| {
-            let records = Record::all(conn).ok()?;
-            let running = Listed::with_mine(&records);
-            Claimer {
-                key,
-                claim,
-                records: &records,
-                running: &running,
+        let by_session = note
+            .claim
+            .as_ref()
+            .filter(|claim| self.take && matches!(claim.holder, Holder::Session(_)));
+        let told = match by_session {
+            Some(claim) => {
+                let records = Record::all(conn)?;
+                let running = Listed::with_mine(&records);
+                Claimer {
+                    key,
+                    claim,
+                    records: &records,
+                    running: &running,
+                }
+                .running_session()
+                .cloned()
             }
-            .running_session()
-            .cloned()
-        });
+            None => None,
+        };
         Ok(Some((note, told)))
     }
 }

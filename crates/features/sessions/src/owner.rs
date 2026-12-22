@@ -7,6 +7,7 @@ use prw_pr::autofix;
 use prw_store::claimed;
 use prw_store::keep;
 use prw_store::store::Db;
+use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use prw_types::{SessionId, TicketKey};
@@ -23,15 +24,20 @@ struct Place {
 
 #[derive(Default)]
 pub struct Looked {
-    sessions: OnceCell<Vec<Listed>>,
+    sessions: OnceCell<Result<Vec<Listed>, String>>,
     places: RefCell<HashMap<String, Option<Place>>>,
 }
 
 impl Looked {
-    fn sessions(&self, conn: &Db) -> &[Listed] {
-        self.sessions.get_or_init(|| {
-            Record::all(conn).map_or_else(|_| Vec::new(), |ours| Listed::yours(&ours))
-        })
+    fn sessions(&self, conn: &Db) -> Result<&[Listed], Failure> {
+        self.sessions
+            .get_or_init(|| {
+                Record::all(conn)
+                    .map(|ours| Listed::yours(&ours))
+                    .map_err(|why| why.to_string())
+            })
+            .as_deref()
+            .map_err(Owner::unread)
     }
 
     fn place(&self, state_dir: &StateDir, git: &dyn Git, folder: &str) -> Option<Place> {
@@ -102,9 +108,14 @@ impl<'a> Owner<'a> {
         })
     }
 
-    fn found(&self, looked: &Looked, conn: &Db, state_dir: &StateDir) -> Option<Listed> {
+    fn found(
+        &self,
+        looked: &Looked,
+        conn: &Db,
+        state_dir: &StateDir,
+    ) -> Result<Option<Listed>, Failure> {
         if autofix::FixOwner::took_ticket(conn, self.ticket) {
-            return None;
+            return Ok(None);
         }
         let repo = PrKey::repo_of(self.key).unwrap_or(self.key);
         let keys: Vec<String> = self
@@ -123,11 +134,17 @@ impl<'a> Owner<'a> {
             .flatten()
             .filter(|key| !key.is_empty())
             .collect();
-        looked
-            .sessions(conn)
+        Ok(looked
+            .sessions(conn)?
             .iter()
             .find(|one| self.on(looked, state_dir, one, repo, &keys))
-            .cloned()
+            .cloned())
+    }
+
+    pub fn unread(why: impl std::fmt::Display) -> Failure {
+        usage(format!(
+            "PR Watch cannot read its sessions right now: {why}"
+        ))
     }
 
     pub const UNNAMED: &'static str = "an unnamed session";
@@ -140,74 +157,104 @@ impl<'a> Owner<'a> {
         }
     }
 
-    fn claim(&self, conn: &Db) -> Option<String> {
-        let who = keep::Keep::on(conn)
-            .note_get(autofix::CLAIMED, self.key)
-            .ok()??;
-        match who.parse::<SessionId>() {
-            Ok(id) => Record::get(conn, &id).ok()?.is_none().then_some(who),
-            Err(_) => Some(who),
-        }
+    fn claim(&self, conn: &Db) -> Result<Option<String>, Failure> {
+        let Some(who) = keep::Keep::on(conn).note_get(autofix::CLAIMED, self.key)? else {
+            return Ok(None);
+        };
+        let Ok(id) = who.parse::<SessionId>() else {
+            return Ok(Some(who));
+        };
+        let ours = Record::get(conn, &id).map_err(Self::unread)?;
+        Ok(ours.is_none().then_some(who))
     }
 
-    pub fn held(&self, conn: &Db, state_dir: &StateDir) -> Option<String> {
+    pub fn held(&self, conn: &Db, state_dir: &StateDir) -> Result<Option<String>, Failure> {
         self.held_in(&Looked::default(), conn, state_dir)
     }
 
-    pub fn held_in(&self, looked: &Looked, conn: &Db, state_dir: &StateDir) -> Option<String> {
+    pub fn held_in(
+        &self,
+        looked: &Looked,
+        conn: &Db,
+        state_dir: &StateDir,
+    ) -> Result<Option<String>, Failure> {
         if let Some(claim) = self
             .ticket
             .and_then(|ticket| claimed::Claims(conn).held(ticket))
         {
-            return Some(claim);
+            return Ok(Some(claim));
         }
-        if let Some(who) = self.claim(conn) {
-            return Some(format!(
+        if let Some(who) = self.claim(conn)? {
+            return Ok(Some(format!(
                 "{} is claimed by {who}: PR Watch's session stops here",
                 self.key
-            ));
+            )));
         }
-        let one = self.found(looked, conn, state_dir)?;
-        Some(format!(
-            "{} is held by your session {} in {}: PR Watch's session stops here",
-            self.ticket.map_or(self.key, TicketKey::as_str),
-            Self::called(&one),
-            one.folder
-        ))
+        Ok(self.found(looked, conn, state_dir)?.map(|one| {
+            format!(
+                "{} is held by your session {} in {}: PR Watch's session stops here",
+                self.ticket.map_or(self.key, TicketKey::as_str),
+                Self::called(&one),
+                one.folder
+            )
+        }))
     }
 
-    pub fn nothing_to(&self, conn: &Db, state_dir: &StateDir, what: &str) -> Option<String> {
-        let name = self.by(conn, state_dir)?;
-        Some(format!("held by {name}, nothing to {what}"))
+    pub fn nothing_to(
+        &self,
+        conn: &Db,
+        state_dir: &StateDir,
+        what: &str,
+    ) -> Result<Option<String>, Failure> {
+        Ok(self
+            .by(conn, state_dir)?
+            .map(|name| format!("held by {name}, nothing to {what}")))
     }
 
-    pub fn by(&self, conn: &Db, state_dir: &StateDir) -> Option<String> {
+    pub fn by(&self, conn: &Db, state_dir: &StateDir) -> Result<Option<String>, Failure> {
         self.by_in(&Looked::default(), conn, state_dir)
     }
 
-    pub fn by_in(&self, looked: &Looked, conn: &Db, state_dir: &StateDir) -> Option<String> {
-        self.session_in(looked, conn, state_dir)
-            .or_else(|| self.claim(conn))
-            .or_else(|| {
-                self.ticket
-                    .and_then(|ticket| claimed::Claims(conn).by(ticket))
-            })
+    pub fn by_in(
+        &self,
+        looked: &Looked,
+        conn: &Db,
+        state_dir: &StateDir,
+    ) -> Result<Option<String>, Failure> {
+        if let Some(name) = self.session_in(looked, conn, state_dir)? {
+            return Ok(Some(name));
+        }
+        Ok(self.claim(conn)?.or_else(|| {
+            self.ticket
+                .and_then(|ticket| claimed::Claims(conn).by(ticket))
+        }))
     }
 
-    pub fn session(&self, conn: &Db, state_dir: &StateDir) -> Option<String> {
+    pub fn session(&self, conn: &Db, state_dir: &StateDir) -> Result<Option<String>, Failure> {
         self.session_in(&Looked::default(), conn, state_dir)
     }
 
-    pub fn session_in(&self, looked: &Looked, conn: &Db, state_dir: &StateDir) -> Option<String> {
-        self.found(looked, conn, state_dir)
-            .map(|one| Self::called(&one).to_string())
+    pub fn session_in(
+        &self,
+        looked: &Looked,
+        conn: &Db,
+        state_dir: &StateDir,
+    ) -> Result<Option<String>, Failure> {
+        Ok(self
+            .found(looked, conn, state_dir)?
+            .map(|one| Self::called(&one).to_string()))
     }
 
-    pub fn holder(&self, conn: &Db, state_dir: &StateDir) -> Option<Listed> {
+    pub fn holder(&self, conn: &Db, state_dir: &StateDir) -> Result<Option<Listed>, Failure> {
         self.holder_in(&Looked::default(), conn, state_dir)
     }
 
-    pub fn holder_in(&self, looked: &Looked, conn: &Db, state_dir: &StateDir) -> Option<Listed> {
+    pub fn holder_in(
+        &self,
+        looked: &Looked,
+        conn: &Db,
+        state_dir: &StateDir,
+    ) -> Result<Option<Listed>, Failure> {
         self.found(looked, conn, state_dir)
     }
 }

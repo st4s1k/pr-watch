@@ -105,7 +105,9 @@ impl CardParts for CardSources<'_> {
         let git = self.parts.git();
         let holder = keys.iter().find_map(|key| {
             let ticket: Option<prw_types::TicketKey> = key.parse().ok();
-            Owner::of(key, ticket.as_ref(), "", git).holder(&conn, self.state_dir)
+            Owner::of(key, ticket.as_ref(), "", git)
+                .holder(&conn, self.state_dir)
+                .unwrap_or(None)
         });
         Ok(Members::with_yours(&conn, &card).states_holding(holder.as_ref()))
     }
@@ -116,3 +118,7 @@ impl CardParts for CardSources<'_> {
             .unwrap_or_default()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/cardsources.rs"]
+mod tests;

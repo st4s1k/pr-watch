@@ -401,15 +401,13 @@ impl Press {
         let state_dir = fixes.state_dir;
         let held = lane.read(|ctx| {
             fixes.checkout().press(ctx, &pr_key, how)?;
-            Ok::<_, Failure>(
-                Owner::of(
-                    key,
-                    picture.ticket.as_ref(),
-                    &picture.branch,
-                    Some(fixes.git),
-                )
-                .held(ctx.conn, state_dir),
+            Owner::of(
+                key,
+                picture.ticket.as_ref(),
+                &picture.branch,
+                Some(fixes.git),
             )
+            .held(ctx.conn, state_dir)
         });
         let held = match held {
             Ok(Ok(held)) => held,

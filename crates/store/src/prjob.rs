@@ -50,6 +50,12 @@ impl MockJobSpawning {
         jobs
     }
 
+    pub fn starts_none() -> Self {
+        let mut jobs = Self::idle();
+        jobs.expect_spawn().never();
+        jobs
+    }
+
     pub fn starts_any() -> Self {
         let mut jobs = Self::idle();
         jobs.expect_spawn()

@@ -286,8 +286,9 @@ impl Lines {
         let ticket: Option<prw_types::TicketKey> =
             card["ticket"].as_str().and_then(|t| t.parse().ok());
         let branch = card["branch"].as_str().unwrap_or_default();
-        let holder =
-            Owner::of(&key, ticket.as_ref(), branch, git).holder_in(&pass.looked, conn, state_dir);
+        let holder = Owner::of(&key, ticket.as_ref(), branch, git)
+            .holder_in(&pass.looked, conn, state_dir)
+            .unwrap_or(None);
         let silent = Held {
             conn,
             key: &key,

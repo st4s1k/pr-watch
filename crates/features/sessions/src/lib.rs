@@ -57,6 +57,8 @@ pub mod story;
 mod stretch;
 pub mod tail;
 pub mod tell;
+#[cfg(any(test, feature = "mocks"))]
+pub mod testhelp;
 mod trust;
 mod unanswered;
 pub mod unreached;

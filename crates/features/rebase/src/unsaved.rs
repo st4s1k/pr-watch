@@ -146,24 +146,32 @@ impl Worktree<'_> {
     }
 
     pub fn who_is_on(&self, ctx: &Ctx) -> String {
-        let key = self.pr.to_string();
-        match Record::worker_of_pr(ctx.conn, &key).ok().flatten() {
-            Some(one) if one.kind == Kind::Conflict => "its conflict session is on it".into(),
-            Some(one) => format!("{} holds it", one.id),
-            None => ctx
-                .picture(&key)
-                .ok()
-                .and_then(|picture| {
-                    Owner::of(
-                        &key,
-                        picture.ticket.as_ref(),
-                        &picture.branch,
-                        Some(self.git),
-                    )
-                    .held(ctx.conn, self.state_dir)
-                })
-                .unwrap_or_else(|| "no conflict session runs, Solve starts one".into()),
+        match self.holder_words(ctx) {
+            Ok(Some(held)) => held,
+            Ok(None) => "no conflict session runs, Solve starts one".into(),
+            Err(why) => why.line,
         }
+    }
+
+    fn holder_words(&self, ctx: &Ctx) -> Result<Option<String>, Failure> {
+        let key = self.pr.to_string();
+        if let Some(one) = Record::worker_of_pr(ctx.conn, &key).map_err(Owner::unread)? {
+            return Ok(Some(if one.kind == Kind::Conflict {
+                "its conflict session is on it".into()
+            } else {
+                format!("{} holds it", one.id)
+            }));
+        }
+        let Ok(picture) = ctx.picture(&key) else {
+            return Ok(None);
+        };
+        Owner::of(
+            &key,
+            picture.ticket.as_ref(),
+            &picture.branch,
+            Some(self.git),
+        )
+        .held(ctx.conn, self.state_dir)
     }
 
     pub fn blocks(&self, ctx: &Ctx, head: &str) -> Result<bool, Failure> {

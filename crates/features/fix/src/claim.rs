@@ -27,7 +27,7 @@ impl Claim {
         let yours = match background {
             Some(_) => None,
             None => Owner::of(&key, picture.ticket.as_ref(), &picture.branch, git)
-                .holder(ctx.conn, ctx.state_dir),
+                .holder(ctx.conn, ctx.state_dir)?,
         };
         let who = background
             .or_else(|| yours.as_ref().map(|one| Owner::called(one).to_string()))

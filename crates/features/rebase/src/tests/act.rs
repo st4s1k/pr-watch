@@ -1,7 +1,10 @@
 use std::sync::Arc;
 
 use prw_core::config::Settings;
+use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_sessions::record::Record;
+use prw_sessions::testhelp::TestSessions;
 use prw_store::prjob::MockJobSpawning;
 use serde_json::json;
 
@@ -306,4 +309,76 @@ fn staged_files_at_the_prs_own_head_never_call_rebase_onto_and_stay_your_call() 
     assert_eq!(world.state(KEY), Pr::YourCall);
     acted(&mut world, &mocks, NOW + 120);
     assert_eq!(world.state(KEY), Pr::YourCall);
+}
+
+fn said_by_a_check(world: &mut World) -> Vec<String> {
+    let mocks = pushes_nothing();
+    log::captured(|| acted(world, &mocks, NOW)).1
+}
+
+const UNREAD: &str = "PR Watch cannot read its sessions right now: ";
+
+#[test]
+fn a_pr_your_session_may_hold_is_left_alone_while_the_sessions_cannot_be_read() {
+    let on_ticket = |conflicts: bool| {
+        let mut card = Picture {
+            ticket: "ORD-5".parse().ok(),
+            ..picture("0000111")
+        };
+        card.main_diff.behind_main = !conflicts;
+        card.main_diff.conflicts = conflicts;
+        card
+    };
+    for (name, state, conflicts) in [
+        ("behind-unread", Pr::BehindMain, false),
+        ("conflict-unread", Pr::ConflictsWithMain, true),
+    ] {
+        let mut world = World::new(name);
+        world.pr(KEY, state, on_ticket(conflicts));
+        auto_rebasing(&world);
+        world
+            .reg
+            .run_jobs_on(Arc::new(MockJobSpawning::starts_none()));
+        TestSessions::yours(&world.folder, "ORD-5 by hand").unwrap();
+        let ended = "fix-shop-9".parse().unwrap();
+        TestSessions::damaged_ended(&mut world.conn, &ended).unwrap();
+
+        let said = said_by_a_check(&mut world);
+        assert_eq!(world.state(KEY), state, "{name}");
+        assert!(
+            said.len() == 1 && said[0].starts_with(&format!("{KEY}: {UNREAD}")),
+            "{name}: {said:?}"
+        );
+
+        Record::remove(&mut world.conn, &ended).unwrap();
+        let said = said_by_a_check(&mut world);
+        assert!(
+            said.iter()
+                .any(|line| line.contains("ORD-5 is held by your session ORD-5 by hand")),
+            "{name}: {said:?}"
+        );
+    }
+}
+
+#[test]
+fn a_pr_whose_holder_cannot_be_read_takes_no_turn_from_the_other_prs() {
+    let other = "orders#168";
+    let mut world = behind("unread-others", Pr::BehindMain);
+    let mut card = picture("0000222");
+    card.main_diff.behind_main = true;
+    world.pr(other, Pr::BehindMain, card);
+    auto_rebasing(&world);
+    world.keep_note(prw_pr::autofix::CLAIMED, other, "a terminal");
+    TestSessions::damaged_ended(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
+
+    let said = said_by_a_check(&mut world);
+
+    assert_eq!(said.len(), 3, "{said:?}");
+    for (line, begins) in said.iter().zip([
+        format!("{KEY}: {UNREAD}"),
+        format!("{other}: your session was not told: {UNREAD}"),
+        format!("{other}: left alone: {other} is claimed by a terminal"),
+    ]) {
+        assert!(line.starts_with(&begins), "{line}");
+    }
 }

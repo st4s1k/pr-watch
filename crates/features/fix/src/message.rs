@@ -1,4 +1,5 @@
 use prw_core::git::Git;
+use prw_core::log;
 use prw_pr::engine::Ctx;
 use prw_pr::look::Reads;
 use prw_pr::moves::WHAT;
@@ -229,8 +230,15 @@ impl Open {
             }
             text.push_str(&decisions.join("\n"));
         }
-        if let Some(name) = Self::answers_to(ctx, key, picture, git) {
-            let _ = write!(text, "\nYou answer to {name}.");
+        match Self::answers_to(ctx, key, picture, git) {
+            Ok(Some(name)) => {
+                let _ = write!(text, "\nYou answer to {name}.");
+            }
+            Ok(None) => {}
+            Err(why) => log::action(&format!(
+                "{key}: its fix session is not told who it answers to: {}",
+                why.line
+            )),
         }
         text
     }
@@ -240,17 +248,21 @@ impl Open {
         key: &str,
         picture: &Picture,
         git: Option<&dyn Git>,
-    ) -> Option<String> {
-        let own = picture.ticket.as_ref()?;
+    ) -> Result<Option<String>, Failure> {
+        let Some(own) = picture.ticket.as_ref() else {
+            return Ok(None);
+        };
         let yours =
-            Owner::of(key, Some(own), &picture.branch, git).session(ctx.conn, ctx.state_dir);
-        yours.or_else(|| {
-            let story = Story::of(ctx.conn, own).key;
-            [story, own.clone()]
-                .iter()
-                .find_map(|ticket| Record::story_of(ctx.conn, ticket).ok().flatten())
-                .map(|record| record.id.to_string())
-        })
+            Owner::of(key, Some(own), &picture.branch, git).session(ctx.conn, ctx.state_dir)?;
+        if yours.is_some() {
+            return Ok(yours);
+        }
+        for ticket in [&Story::of(ctx.conn, own).key, own] {
+            if let Some(record) = Record::story_of(ctx.conn, ticket).map_err(Owner::unread)? {
+                return Ok(Some(record.id.to_string()));
+            }
+        }
+        Ok(None)
     }
 
     pub fn merged(key: &str, picture: &Picture) -> String {

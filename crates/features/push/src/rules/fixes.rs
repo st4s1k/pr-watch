@@ -70,10 +70,6 @@ impl FixesRule {
         (job.starts_with("conflict-") && conflict_held).then_some("solved")
     }
 
-    pub fn no_job_error(held: Option<String>, key: &str, state_word: &str) -> Failure {
-        refused(held.unwrap_or_else(|| format!("no fix job runs on {key}: it is {state_word}")))
-    }
-
     pub fn decide_stage(
         read: &ReadAt<StageSnap>,
         word: &'static str,

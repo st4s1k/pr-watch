@@ -361,7 +361,7 @@ impl CheckSession<'_> {
             parts.and_then(|parts| parts.git),
         );
         Ok(owner
-            .held(ctx.conn, ctx.state_dir)
+            .held(ctx.conn, ctx.state_dir)?
             .map(|claim| format!("left alone: {claim}")))
     }
 

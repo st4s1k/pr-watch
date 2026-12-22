@@ -3,6 +3,7 @@ use prw_pr::engine::STAGED_MESSAGE;
 use prw_pr::picture::{Picture, Thread};
 use prw_pr::pr::Pr;
 use prw_sessions::record::Record;
+use prw_sessions::testhelp::TestSessions;
 
 use crate::hand::Hand;
 use crate::messageasks::ASK_SEEN;
@@ -585,4 +586,23 @@ fn settled_fixed_on_a_ready_pr_without_words_is_refused() {
 fn settled_fixed_on_a_draft_or_a_pr_with_no_ticket_is_not_asked() {
     fixed_without_words("words-draft", |seen| seen.flags.draft = true).unwrap();
     fixed_without_words("words-no-ticket", |seen| seen.ticket = None).unwrap();
+}
+
+#[test]
+fn a_settle_refused_while_the_sessions_cannot_be_read_says_so() {
+    let mut world = World::holding("settle-unread", Pr::ConflictsWithMain, commented());
+    world.found("f1");
+    TestSessions::damaged_ended(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
+
+    let why = plainly(&mut world, "f1", Outcome::NoChange, "it is right")
+        .unwrap_err()
+        .line;
+
+    assert!(
+        why.starts_with(&format!(
+            "no fix job runs on {KEY}: it is Conflicts with main; \
+             PR Watch cannot read its sessions right now: "
+        )),
+        "{why}"
+    );
 }

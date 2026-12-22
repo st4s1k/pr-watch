@@ -1,17 +1,18 @@
 use prw_core::config::Settings;
 use prw_core::git::MockGit;
+use prw_core::log;
 use prw_pr::autofix::{self, FixOwner};
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_sessions::testhelp::TestSessions;
 use prw_store::claimed;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store;
 use prw_types::statedir::StateDir;
-use serde_json::json;
 
 use super::Held;
 use crate::world::{World, KEY, NOW};
@@ -21,7 +22,6 @@ fn marked_reuses_one_session_scan_across_open_prs() {
     let root = std::env::temp_dir().join(format!("prw-holder-mark-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let claude = root.join("claude");
-    std::fs::create_dir_all(claude.join("sessions")).unwrap();
     let dir = StateDir::from(root.join("state"));
     std::fs::create_dir_all(&*dir).unwrap();
     std::fs::write(
@@ -29,13 +29,7 @@ fn marked_reuses_one_session_scan_across_open_prs() {
         r#"{"repos":[{"name":"orders","repo":"acme/orders"}]}"#,
     )
     .unwrap();
-    let listed = json!({
-        "pid": std::process::id(),
-        "sessionId": "c1",
-        "cwd": "/w",
-        "name": "hand"
-    });
-    std::fs::write(claude.join("sessions/1.json"), listed.to_string()).unwrap();
+    TestSessions::yours(&claude, "hand").unwrap();
     std::env::set_var("CLAUDE_CONFIG_DIR", &claude);
 
     let mut conn = store::open(&dir.db()).unwrap();
@@ -495,4 +489,67 @@ mod unreached {
 
         assert!(silent(&mut world, &yours(), stale + WAIT));
     }
+}
+
+#[test]
+fn a_damaged_picture_keeps_its_prs_mark_and_the_other_prs_get_theirs() {
+    let mut world = World::new("mark-damaged");
+    TestSessions::yours(&world.folder, "ORD-1 and ORD-3").unwrap();
+    for (key, ticket) in [
+        ("orders#1", "ORD-1"),
+        ("orders#2", "ORD-2"),
+        ("orders#3", "ORD-3"),
+    ] {
+        let picture = Picture {
+            key: key.into(),
+            ticket: ticket.parse().ok(),
+            ..Picture::default()
+        };
+        keep::Keep::on(&world.conn)
+            .put_picture(PR, key, NOW, &serde_json::to_string(&picture).unwrap())
+            .unwrap();
+        PullRequest::first_seen(&mut world.ctx(NOW), key, PrEvent::SeenDraft, Pr::Draft).unwrap();
+    }
+    keep::Keep::on(&world.conn)
+        .note_put(autofix::HELD_BY, "orders#2", "you before")
+        .unwrap();
+    world
+        .conn
+        .write(|tx| tx.exec("UPDATE pictures SET facts = '{' WHERE key = 'orders#2'", []))
+        .unwrap();
+    let state_dir = world.state_dir.clone();
+
+    let (marked, said) =
+        log::captured(|| Held::marked(&mut world.ctx(NOW), &state_dir, None).map_err(|w| w.line));
+
+    let mark = |key: &str| world.note(autofix::HELD_BY, key);
+    assert_eq!(mark("orders#1").as_deref(), Some("ORD-1 and ORD-3"));
+    assert_eq!(mark("orders#2").as_deref(), Some("you before"));
+    assert_eq!(mark("orders#3").as_deref(), Some("ORD-1 and ORD-3"));
+    assert_eq!(marked, Ok(()));
+    assert!(
+        said.len() == 1 && said[0].starts_with("orders#2: "),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn marks_stay_as_they_are_while_the_sessions_cannot_be_read() {
+    let picture = Picture {
+        ticket: "ORD-5".parse().ok(),
+        ..crate::world::picture()
+    };
+    let mut world = World::holding("mark-unread", Pr::Fixing, picture);
+    keep::Keep::on(&world.conn)
+        .note_put(autofix::HELD_BY, KEY, "you before")
+        .unwrap();
+    TestSessions::damaged_ended(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
+    let state_dir = world.state_dir.clone();
+
+    assert!(Held::marked(&mut world.ctx(NOW), &state_dir, None).is_err());
+
+    assert_eq!(
+        world.note(autofix::HELD_BY, KEY).as_deref(),
+        Some("you before")
+    );
 }

@@ -1,4 +1,8 @@
+use prw_pr::pr::Pr;
+use prw_sessions::testhelp::TestSessions;
+
 use super::*;
+use crate::world::{World, KEY, NOW};
 
 fn thread(id: &str, answered: bool) -> Thread {
     Thread {
@@ -134,4 +138,42 @@ fn work_comment_later_and_merged_wrap_outside_text_and_keep_ids_outside() {
 
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_damaged_session_never_reads_as_nobody_to_answer_to_and_stops_no_first_prompt() {
+    let picture = Picture {
+        ticket: "ORD-5".parse().ok(),
+        ..crate::world::picture()
+    };
+    let mut world = World::holding("answers-unread", Pr::Fixing, picture.clone());
+    TestSessions::yours(&world.folder, "ORD-5 by hand").unwrap();
+    let ended = "fix-shop-9".parse().unwrap();
+    TestSessions::damaged_ended(&mut world.conn, &ended).unwrap();
+    let open = Open {
+        items: vec![],
+        threads: vec![],
+    };
+
+    let ctx = world.ctx(NOW);
+    let unread = Open::answers_to(&ctx, KEY, &picture, None)
+        .unwrap_err()
+        .line;
+    assert!(
+        unread.starts_with("PR Watch cannot read its sessions right now: "),
+        "{unread}"
+    );
+    let (prompt, said) = log::captured(|| open.first_prompt(&ctx, KEY, &picture, None, None));
+    assert!(!prompt.contains("You answer to"), "{prompt}");
+    assert!(
+        said.len() == 1 && said[0].starts_with(&format!("{KEY}: ")) && said[0].ends_with(&unread),
+        "{said:?}"
+    );
+
+    Record::remove(&mut world.conn, &ended).unwrap();
+    let prompt = open.first_prompt(&world.ctx(NOW), KEY, &picture, None, None);
+    assert!(
+        prompt.ends_with("\nYou answer to ORD-5 by hand."),
+        "{prompt}"
+    );
 }

@@ -81,7 +81,7 @@ impl<'a> ConflictJob<'a> {
         let picture = ctx.picture(key)?;
         let git = self.rebases.git;
         if let Some(claim) = Owner::of(key, picture.ticket.as_ref(), &picture.branch, Some(git))
-            .held(ctx.conn, self.rebases.state_dir)
+            .held(ctx.conn, self.rebases.state_dir)?
         {
             return Err(Error::Held(claim));
         }

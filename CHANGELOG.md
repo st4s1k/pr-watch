@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR your own session holds is left alone when PR Watch cannot read its list of sessions
+
+- **Fixed** PR Watch leaves a PR alone while your own Claude session works on it. When one entry in its list of sessions was damaged, also one of a session that ended weeks ago, it went on as if you had no session. It could then rebase and push the branch you worked on, or start its own fix, conflict or check session there. Now it starts no rebase and no such session until it can read the list, and the log says why.
+- **Fixed** One PR that PR Watch cannot read no longer stops the "held by" marks of your other PRs.
+
 ### When the list of your instructions cannot be read, a session does not start without your rules, and adding one no longer deletes the others
 
 - **Fixed** When the list of your instructions cannot be read, for example after an edit by hand that broke it, no session starts without your rules. The start stops and says why. Add, Edit and Remove in Settings now leave the file as it is and say why too. Before, sessions started on PR Watch's defaults and said nothing, and the next instruction you added replaced all the others.

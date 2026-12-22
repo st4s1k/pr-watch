@@ -296,7 +296,8 @@ impl Act {
             &picture.branch,
             Some(rebases.git),
         )
-        .held_in(&looks.looked, ctx.conn, state_dir) else {
+        .held_in(&looks.looked, ctx.conn, state_dir)?
+        else {
             return Ok(false);
         };
         Refused::clear(ctx.conn, key);
@@ -306,6 +307,7 @@ impl Act {
             picture: &picture,
             git: Some(rebases.git),
             claude: rebases.claude,
+            looked: &looks.looked,
         };
         let told = if pr.is_solving_conflict() {
             told.conflict(ctx)

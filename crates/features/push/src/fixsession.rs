@@ -4,7 +4,7 @@ use prw_pr::engine::Ctx;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
-use prw_types::failure::{usage, Failure};
+use prw_types::failure::{refused, usage, Failure};
 
 pub struct FixSession<'a>(pub &'a str);
 
@@ -20,5 +20,13 @@ impl FixSession<'_> {
             pr.fix_again(ctx, Who::App, "a fix session works on it")?;
         }
         Ok(())
+    }
+
+    pub fn no_job(&self, held: Result<Option<String>, Failure>, state_word: &str) -> Failure {
+        let state = format!("no fix job runs on {}: it is {state_word}", self.0);
+        refused(match held {
+            Ok(held) => held.unwrap_or(state),
+            Err(why) => format!("{state}; {}", why.line),
+        })
     }
 }

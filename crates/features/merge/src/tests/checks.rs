@@ -7,6 +7,7 @@ use prw_pr::fact::Fact;
 use prw_pr::picture::{Checks as Required, FailedCheck, Picture};
 use prw_pr::pr::Pr;
 use prw_pr::rerun::Rerun;
+use prw_sessions::testhelp::TestSessions;
 use prw_store::prjob::{MockJobSpawning, PrWork};
 
 use crate::world::{Mocks, World};
@@ -279,4 +280,50 @@ fn rerun_button_takes_optional_checks_and_drafts_while_automatic_rerun_skips_the
     Checks::of(&auto.host).rerun(&mut world.ctx(NOW)).unwrap();
     let (ok, said) = pressed(&mut world.ctx(NOW), &pr, "test", &press.host);
     assert!(ok, "{said}");
+}
+
+#[test]
+fn a_check_session_waits_while_the_sessions_cannot_be_read_and_the_other_prs_get_their_turn() {
+    let other = "orders#168";
+    let mut world = World::new("sessions-unread");
+    std::env::set_var("CLAUDE_CONFIG_DIR", &*world.state_dir);
+    let card = Picture {
+        ticket: "ORD-5".parse().ok(),
+        ..red(RUN)
+    };
+    world.pr(KEY, Pr::CheckFailing, card);
+    world.pr(other, Pr::CheckFailing, red(RUN));
+    prw_store::keep::Keep::on(&world.conn)
+        .note_put(prw_pr::autofix::CLAIMED, other, "a terminal")
+        .unwrap();
+    TestSessions::yours(&world.state_dir, "ORD-5 by hand").unwrap();
+    let ended = "fix-shop-9".parse().unwrap();
+    TestSessions::damaged_ended(&mut world.conn, &ended).unwrap();
+    world
+        .reg
+        .run_jobs_on(Arc::new(MockJobSpawning::starts_none()));
+    let mocks = Mocks::default();
+    let check = |world: &mut World| {
+        log::captured(|| Checks::sessions(&mut world.ctx(NOW), &mocks.merge()).unwrap()).1
+    };
+    let claimed = format!("{other}: left alone: {other} is claimed by a terminal");
+
+    let said = check(&mut world);
+    assert!(
+        said.len() == 2
+            && said[0].starts_with(&format!(
+                "{KEY}: PR Watch cannot read its sessions right now: "
+            ))
+            && said[1].starts_with(&claimed),
+        "{said:?}"
+    );
+
+    Record::remove(&mut world.conn, &ended).unwrap();
+    let said = check(&mut world);
+    assert!(
+        said.len() == 2
+            && said[0].contains("ORD-5 is held by your session ORD-5 by hand")
+            && said[1].starts_with(&claimed),
+        "{said:?}"
+    );
 }

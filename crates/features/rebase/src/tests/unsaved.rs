@@ -1,4 +1,5 @@
 use prw_core::git::{Files, MockGit};
+use prw_sessions::testhelp::TestSessions;
 use prw_types::prkey::PrKey;
 
 use crate::world::{Mocks, World, KEY, NOW};
@@ -59,4 +60,26 @@ fn nothing_is_given_up_or_closed_when_the_sessions_cannot_be_read() {
         .unblock(&mut ctx, &mocks.sessions, &mocks.programs)
         .unwrap_err();
     assert!(why.to_string().contains("no such table: sessions"), "{why}");
+}
+
+#[test]
+fn who_is_on_a_pr_says_when_the_sessions_cannot_be_read() {
+    let mut world = World::behind("who-unread");
+    TestSessions::damaged_ended(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
+    let mocks = Mocks::default();
+    let state_dir = world.state_dir.clone();
+    let pr: PrKey = KEY.parse().unwrap();
+    let tree = Worktree {
+        state_dir: &state_dir,
+        pr: &pr,
+        git: &mocks.git,
+        branches: &mocks.host,
+    };
+
+    let said = tree.who_is_on(&world.ctx(NOW));
+
+    assert!(
+        said.starts_with("PR Watch cannot read its sessions right now: "),
+        "{said}"
+    );
 }

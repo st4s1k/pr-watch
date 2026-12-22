@@ -174,7 +174,7 @@ impl Ask<'_, '_> {
         }
         let picture = self.ctx.picture(key)?;
         Owner::of(key, picture.ticket.as_ref(), &picture.branch, self.git)
-            .session(self.ctx.conn, self.state_dir)
+            .session(self.ctx.conn, self.state_dir)?
             .filter(|_| picture.mine)
             .map(Asker::Yours)
             .ok_or_else(|| refused(format!("{key}: no session of yours holds it")))

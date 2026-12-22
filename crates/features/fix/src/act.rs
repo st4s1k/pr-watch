@@ -124,7 +124,7 @@ impl Act<'_> {
             &picture.branch,
             Some(fixes.git),
         )
-        .held_in(looked, ctx.conn, fixes.state_dir)
+        .held_in(looked, ctx.conn, fixes.state_dir)?
         .is_some();
         Held::hold(ctx, key, held, stay)?;
         if !Self::nothing_to_fix(ctx, fixes, key, kept, picture, held)? {
@@ -179,8 +179,8 @@ impl Act<'_> {
             &picture.branch,
             Some(fixes.git),
         );
-        let held = place.held_in(looked, ctx.conn, state_dir);
-        let yours = place.holder_in(looked, ctx.conn, state_dir);
+        let held = place.held_in(looked, ctx.conn, state_dir)?;
+        let yours = place.holder_in(looked, ctx.conn, state_dir)?;
         let stay = Wait::of(ctx.conn, kept, key)?.since;
         Held::hold(ctx, key, held.is_some(), stay)?;
         if let Some(one) = &yours {

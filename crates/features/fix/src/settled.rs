@@ -247,22 +247,17 @@ impl Of<'_, '_> {
         if kept.job.starts_with("fix-") {
             return Ok(kept.job);
         }
-        let held = ctx.picture(self.key).ok().and_then(|picture| {
-            Owner::of(
+        let held = match ctx.picture(self.key) {
+            Ok(picture) => Owner::of(
                 self.key,
                 picture.ticket.as_ref(),
                 &picture.branch,
                 Some(self.close.git),
             )
-            .nothing_to(ctx.conn, self.state_dir, "settle")
-        });
-        Err(refused(held.unwrap_or_else(|| {
-            format!(
-                "no fix job runs on {}: it is {}",
-                self.key,
-                ctx.word(&kept.state)
-            )
-        })))
+            .nothing_to(ctx.conn, self.state_dir, "settle"),
+            Err(_) => Ok(None),
+        };
+        Err(FixSession(self.key).no_job(held, &ctx.word(&kept.state)))
     }
 
     fn message_moved(&self, ctx: &Ctx, thread: &prw_pr::picture::Thread) -> Result<bool, Failure> {

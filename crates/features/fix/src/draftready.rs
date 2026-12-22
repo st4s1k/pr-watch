@@ -121,7 +121,7 @@ impl DraftReady {
         let text = format!(
             "PR Watch: {key} is ready for review on GitHub. PR Watch keeps the story's status comment: give its Summary, Differs from the ticket and Not changed now (\"The status comment\")."
         );
-        let answers = Open::answers_to(ctx, key, pic, Some(fixes.git))
+        let answers = Open::answers_to(ctx, key, pic, Some(fixes.git))?
             .and_then(|id| id.parse().ok())
             .map(|id| Record::get(ctx.conn, &id))
             .transpose()

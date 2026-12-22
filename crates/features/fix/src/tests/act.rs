@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use prw_core::git::Failed;
 use prw_pr::pr::Pr;
+use prw_sessions::testhelp::TestSessions;
 use prw_store::prjob::MockJobSpawning;
 
 use crate::world::{commented, Mocks, World, KEY, NOW};
@@ -263,4 +264,44 @@ fn a_claimed_pr_never_hands_over_a_fix_job() {
     world.reg.run_jobs_on(Arc::new(NoHandOver));
 
     checked(&mut world, &Mocks::default());
+}
+
+#[test]
+fn a_fix_job_starts_no_session_while_the_sessions_cannot_be_read() {
+    let picture = Picture {
+        ticket: "ORD-5".parse().ok(),
+        ..commented()
+    };
+    let mut world = World::holding("holder-unread", Pr::Fixing, picture);
+    world.found("f1");
+    world.auto_fix();
+    let job = world.job();
+    TestSessions::yours(&world.folder, "ORD-5 by hand").unwrap();
+    let ended = "fix-shop-9".parse().unwrap();
+    TestSessions::damaged_ended(&mut world.conn, &ended).unwrap();
+    let mut mocks = Mocks::default();
+    mocks
+        .host
+        .expect_clone_repo()
+        .returning(|_, _| Err(Failed::Said("a start was tried".into())));
+    let state_dir = world.state_dir.clone();
+
+    let turned = Act::one(&mut world.ctx(NOW), mocks.fixes(&state_dir), KEY);
+
+    assert_eq!(world.note("fixfails", &job), None, "a start was tried");
+    let why = turned.unwrap_err().line;
+    assert!(
+        why.starts_with("PR Watch cannot read its sessions right now: "),
+        "{why}"
+    );
+    assert_eq!(world.state(), Pr::Fixing);
+
+    Record::remove(&mut world.conn, &ended).unwrap();
+    let ((), said) =
+        log::captured(|| Act::one(&mut world.ctx(NOW), mocks.fixes(&state_dir), KEY).unwrap());
+    assert_eq!(world.note("fixfails", &job), None, "a start was tried");
+    assert!(
+        said.iter().any(|line| line.contains("ORD-5 by hand")),
+        "{said:?}"
+    );
 }

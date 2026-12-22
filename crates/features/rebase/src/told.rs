@@ -5,7 +5,7 @@ use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_sessions::listed::Listed;
 use prw_sessions::once::Once;
-use prw_sessions::owner::Owner;
+use prw_sessions::owner::{Looked, Owner};
 use prw_types::statedir::StateDir;
 
 pub(crate) struct Told<'a> {
@@ -14,6 +14,7 @@ pub(crate) struct Told<'a> {
     pub picture: &'a Picture,
     pub git: Option<&'a dyn Git>,
     pub claude: &'a dyn Provider,
+    pub looked: &'a Looked,
 }
 
 impl Told<'_> {
@@ -64,7 +65,14 @@ impl Told<'_> {
     fn holder(&self, ctx: &Ctx) -> Option<Listed> {
         let picture = self.picture;
         Owner::of(self.key, picture.ticket.as_ref(), &picture.branch, self.git)
-            .holder(ctx.conn, self.state_dir)
+            .holder_in(self.looked, ctx.conn, self.state_dir)
+            .unwrap_or_else(|why| {
+                log::action(&format!(
+                    "{}: your session was not told: {}",
+                    self.key, why.line
+                ));
+                None
+            })
     }
 
     fn pr(&self) -> (&str, &str) {

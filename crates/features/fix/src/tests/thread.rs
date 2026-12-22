@@ -4,6 +4,7 @@ use prw_core::table::Who;
 use prw_pr::debate::{Debate, ROUNDS};
 use prw_pr::item::ItemEvent;
 use prw_sessions::record::Change;
+use prw_sessions::testhelp::TestSessions;
 use prw_store::store;
 use prw_types::clock;
 
@@ -130,14 +131,7 @@ fn an_open_item_has_one_of_seven_kinds_of_owner() {
     assert_eq!(kind(&asks, soon), "approval");
 
     let yours = with_findings("owner-yours", &["f1"]);
-    let listed = json!({"pid": std::process::id(), "sessionId": "yours-1",
-        "cwd": yours.folder, "name": "ORD-5 void flag"});
-    std::fs::create_dir_all(yours.folder.join("sessions")).unwrap();
-    std::fs::write(
-        yours.folder.join("sessions").join("1.json"),
-        listed.to_string(),
-    )
-    .unwrap();
+    TestSessions::yours(&yours.folder, "ORD-5 void flag").unwrap();
     assert_eq!(kind(&yours, soon), "holds");
 }
 
@@ -400,4 +394,23 @@ fn a_failed_read_of_the_answers_is_an_error_and_not_nothing_waits() {
         .write(|tx| tx.exec("UPDATE items SET item = x'ff'", []))
         .unwrap();
     assert!(thread_in(&world, &["f1"], "debating").is_err());
+}
+
+#[test]
+fn a_card_drawn_while_the_sessions_cannot_be_read_is_the_card_with_no_session_of_yours() {
+    let mut world = World::holding("thread-unread", Pr::Fixing, crate::world::picture());
+    world.found("f1");
+    let drawn = |world: &World| {
+        let mut status = json!({"myPrs": [{"repo": "orders", "number": 167, "ticket": "ORD-5",
+            "review": {"findings": [{"id": "f1", "state": "open"}]}}]});
+        Lines::on_cards(&world.conn, &world.state_dir, None, None, NOW, &mut status).unwrap();
+        status.to_string()
+    };
+    let alone = drawn(&world);
+    TestSessions::yours(&world.folder, "ORD-5 by hand").unwrap();
+    assert_ne!(drawn(&world), alone, "your session is on the card");
+
+    TestSessions::damaged_ended(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
+
+    assert_eq!(drawn(&world), alone);
 }

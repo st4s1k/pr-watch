@@ -35,24 +35,34 @@ struct Ends<'a> {
 }
 
 impl Ends<'_> {
-    fn word(&self, ctx: &mut Ctx) -> Option<&'static str> {
-        let Ends {
-            state_dir,
-            key,
-            job,
-            git,
-        } = self;
-        let held = || {
-            ctx.picture(key).is_ok_and(|picture| {
-                Owner::of(key, picture.ticket.as_ref(), &picture.branch, Some(*git))
-                    .held(ctx.conn, state_dir)
-                    .is_some()
-            })
-        };
-        if let Some(word) = FixesRule::ends_word(job, false) {
-            return Some(word);
+    fn word(&self, ctx: &Ctx) -> Result<Option<&'static str>, Failure> {
+        if let Some(word) = FixesRule::ends_word(self.job, false) {
+            return Ok(Some(word));
         }
-        FixesRule::ends_word(job, held())
+        let held = self.owned(ctx, |owner| owner.held(ctx.conn, self.state_dir))?;
+        Ok(FixesRule::ends_word(self.job, held.is_some()))
+    }
+
+    fn holder(&self, ctx: &Ctx) -> Result<Option<String>, Failure> {
+        self.owned(ctx, |owner| {
+            owner.nothing_to(ctx.conn, self.state_dir, "stage")
+        })
+    }
+
+    fn owned(
+        &self,
+        ctx: &Ctx,
+        ask: impl FnOnce(&Owner) -> Result<Option<String>, Failure>,
+    ) -> Result<Option<String>, Failure> {
+        let Ok(picture) = ctx.picture(self.key) else {
+            return Ok(None);
+        };
+        ask(&Owner::of(
+            self.key,
+            picture.ticket.as_ref(),
+            &picture.branch,
+            Some(self.git),
+        ))
     }
 }
 
@@ -117,12 +127,11 @@ impl Stage<'_> {
             job: &job,
             git,
         };
-        let Some(word) = ends.word(ctx) else {
-            let held = ctx.picture(&key).ok().and_then(|picture| {
-                Owner::of(&key, picture.ticket.as_ref(), &picture.branch, Some(git))
-                    .nothing_to(ctx.conn, state_dir, "stage")
-            });
-            return Err(FixesRule::no_job_error(held, &key, &ctx.word(&kept.state)));
+        let no_job = |held| FixSession(&key).no_job(held, &ctx.word(&kept.state));
+        let word = match ends.word(ctx) {
+            Ok(Some(word)) => word,
+            Ok(None) => return Err(no_job(ends.holder(ctx))),
+            Err(why) => return Err(no_job(Err(why))),
         };
         let folder: PathBuf = folder.map_or_else(|| state_dir.pr_worktree(pr), PathBuf::from);
         Self::in_worktree(&folder)?;

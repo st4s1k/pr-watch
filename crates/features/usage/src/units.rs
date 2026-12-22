@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
 use chrono::DateTime;
@@ -46,8 +46,36 @@ struct Kept {
     replies: Vec<Reply>,
 }
 
-static READ: LazyLock<Mutex<HashMap<(&'static str, PathBuf), Kept>>> =
-    LazyLock::new(Mutex::default);
+const CLEAN_EVERY: i64 = 600;
+
+#[derive(Default)]
+struct ReadLogs {
+    kept: HashMap<(&'static str, PathBuf), Kept>,
+    cleaned: i64,
+}
+
+static READ: LazyLock<Mutex<ReadLogs>> = LazyLock::new(Mutex::default);
+
+impl ReadLogs {
+    fn lock() -> MutexGuard<'static, Self> {
+        READ.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn clean_when_due(&mut self, now: i64) {
+        if (0..CLEAN_EVERY).contains(&(now - self.cleaned)) {
+            return;
+        }
+        self.cleaned = now;
+        self.kept
+            .retain(|(_, path), kept| is_recent(kept.mark.1, now) && Self::is_on_disk(path));
+    }
+
+    fn is_on_disk(path: &Path) -> bool {
+        #[cfg(test)]
+        DISK_QUESTIONS.set(DISK_QUESTIONS.get() + 1);
+        path.exists()
+    }
+}
 
 pub struct ConversationUse {
     cli: Cli,
@@ -161,10 +189,6 @@ fn is_recent(modified: SystemTime, now: i64) -> bool {
         .is_some_and(|at| at >= cutoff)
 }
 
-fn prune_read(cache: &mut HashMap<(&'static str, PathBuf), Kept>, now: i64) {
-    cache.retain(|(_, path), kept| is_recent(kept.mark.1, now) && path.exists());
-}
-
 pub fn replies(path: &Path) -> Vec<Reply> {
     replies_for(Cli::Claude, path)
 }
@@ -179,20 +203,15 @@ pub fn replies_for(cli: Cli, path: &Path) -> Vec<Reply> {
 fn replies_for_with(cli: Cli, path: &Path, parse: impl FnOnce(&Path) -> Vec<Reply>) -> Vec<Reply> {
     let key = (cli.word(), path.to_path_buf());
     let Some(now) = mark(path) else {
-        let mut cache = READ
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        cache.remove(&key);
+        ReadLogs::lock().kept.remove(&key);
         return Vec::new();
     };
     let check_now = clock::now();
     let fresh = is_recent(now.1, check_now);
     {
-        let mut cache = READ
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        prune_read(&mut cache, check_now);
-        if let Some(kept) = cache.get(&key) {
+        let mut logs = ReadLogs::lock();
+        logs.clean_when_due(check_now);
+        if let Some(kept) = logs.kept.get(&key) {
             if kept.mark == now {
                 return kept.replies.clone();
             }
@@ -200,10 +219,7 @@ fn replies_for_with(cli: Cli, path: &Path, parse: impl FnOnce(&Path) -> Vec<Repl
     }
     let found = parse(path);
     if fresh {
-        let mut cache = READ
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        cache.insert(
+        ReadLogs::lock().kept.insert(
             key,
             Kept {
                 mark: now,
@@ -298,6 +314,11 @@ pub fn since<'a>(paths: impl IntoIterator<Item = &'a PathBuf>, since: i64) -> f6
         .filter(|reply| reply.at >= since)
         .map(|reply| reply.units)
         .sum()
+}
+
+#[cfg(test)]
+thread_local! {
+    static DISK_QUESTIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]

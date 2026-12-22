@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Counting your Claude usage looks at each session log once, not at every log for every log
+
+- **Fixed** With many Claude session logs, counting your usage asked the disk about every log again for each log it read. Now PR Watch checks for old and deleted logs at most once in 10 minutes. The usage numbers stay the same.
+
 ### Words of a session that Jira refuses are not sent again at every check
 
 - **Fixed** When Jira refuses the words a session wrote for a story's status comment, PR Watch now tells the session so and does not send the same words at every check. The error stays in **Errors** until words go through. The session's next words take the place of the refused ones. Before, they were added behind them and refused too.

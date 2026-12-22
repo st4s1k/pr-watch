@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use super::*;
 use prw_types::fresh_dir;
 
@@ -48,41 +50,120 @@ fn agy_transcript_counts_units_at_weight_one_and_names_the_model() {
     assert_eq!(models, ["Gemini 4 Neon"]);
 }
 
-#[test]
-fn stale_and_deleted_files_leave_read_cache_on_next_read() {
-    use std::time::{Duration, SystemTime};
+const NOON: i64 = 1_797_940_800;
+const LINE: &str = r#"{"requestId":"r1","timestamp":"2026-12-19T10:00:00Z","message":{"id":"m1","model":"claude-opus-4","usage":{"output_tokens":10}}}"#;
 
-    let dir = fresh_dir("prw-units-evict");
-    let line = r#"{"requestId":"r1","timestamp":"2026-12-19T10:00:00Z","message":{"id":"m1","model":"claude-opus-4","usage":{"output_tokens":10}}}"#;
+fn set_clock(at: i64) {
+    clock::fix(&clock::stamp(at));
+}
 
-    let old_log = dir.join("old.jsonl");
-    fs::write(&old_log, format!("{line}\n")).unwrap();
-    let eight_days_ago = SystemTime::UNIX_EPOCH
-        + Duration::from_secs(u64::try_from(clock::now() - 8 * 86_400).unwrap());
+fn log_written_at(dir: &Path, name: &str, at: i64) -> PathBuf {
+    let log = dir.join(name);
+    fs::write(&log, format!("{LINE}\n")).unwrap();
+    let modified = SystemTime::UNIX_EPOCH + Duration::from_secs(u64::try_from(at).unwrap());
     fs::OpenOptions::new()
         .write(true)
-        .open(&old_log)
+        .open(&log)
         .unwrap()
-        .set_modified(eight_days_ago)
+        .set_modified(modified)
         .unwrap();
-    let _ = replies(&old_log);
+    log
+}
 
-    let gone_log = dir.join("gone.jsonl");
-    fs::write(&gone_log, format!("{line}\n")).unwrap();
-    let _ = replies(&gone_log);
-    fs::remove_file(&gone_log).unwrap();
+fn is_kept(log: &Path) -> bool {
+    ReadLogs::lock()
+        .kept
+        .contains_key(&(Cli::Claude.word(), log.to_path_buf()))
+}
 
-    let fresh_log = dir.join("fresh.jsonl");
-    fs::write(&fresh_log, format!("{line}\n")).unwrap();
-    let _ = replies(&fresh_log);
+fn disk_questions_of_reading_twice(count: usize) -> usize {
+    let dir = fresh_dir(&format!("prw-units-count-{count}"));
+    set_clock(NOON);
+    let logs: Vec<PathBuf> = (0..count)
+        .map(|nth| log_written_at(&dir, &format!("{nth}.jsonl"), NOON))
+        .collect();
+    *ReadLogs::lock() = ReadLogs::default();
+    DISK_QUESTIONS.set(0);
+    for log in logs.iter().chain(&logs) {
+        assert_eq!(replies(log).len(), 1);
+    }
+    let asked = DISK_QUESTIONS.get();
+    let _ = fs::remove_dir_all(&dir);
+    asked
+}
 
-    let cache = READ
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    assert!(!cache.contains_key(&(Cli::Claude.word(), old_log.clone())));
-    assert!(!cache.contains_key(&(Cli::Claude.word(), gone_log.clone())));
-    assert!(cache.contains_key(&(Cli::Claude.word(), fresh_log.clone())));
-    drop(cache);
+#[test]
+fn reading_many_logs_asks_the_disk_about_each_kept_log_at_most_once() {
+    let asked = [50, 500].map(disk_questions_of_reading_twice);
+    assert!(asked[0] <= 50 && asked[1] <= 500, "{asked:?}");
+}
+
+#[test]
+fn gone_and_week_old_logs_leave_at_the_first_look_up_10_minutes_after_the_last_cleaning() {
+    let dir = fresh_dir("prw-units-evict");
+    set_clock(NOON);
+    let fresh = log_written_at(&dir, "fresh.jsonl", NOON);
+    let _ = replies(&fresh);
+    let aging = log_written_at(&dir, "aging.jsonl", NOON - Span::Week.length());
+    let gone = log_written_at(&dir, "gone.jsonl", NOON);
+    let _ = replies(&aging);
+    let _ = replies(&gone);
+    fs::remove_file(&gone).unwrap();
+
+    DISK_QUESTIONS.set(0);
+    set_clock(NOON + 599);
+    let _ = replies(&fresh);
+    assert_eq!(DISK_QUESTIONS.get(), 0);
+    assert!(is_kept(&aging) && is_kept(&gone) && is_kept(&fresh));
+
+    set_clock(NOON + 600);
+    let _ = replies(&fresh);
+    assert!(!is_kept(&aging) && !is_kept(&gone) && is_kept(&fresh));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_clock_that_went_back_cleans_at_the_next_look_up() {
+    let dir = fresh_dir("prw-units-clock-back");
+    set_clock(NOON);
+    let fresh = log_written_at(&dir, "fresh.jsonl", NOON);
+    let gone = log_written_at(&dir, "gone.jsonl", NOON);
+    let _ = replies(&fresh);
+    let _ = replies(&gone);
+    fs::remove_file(&gone).unwrap();
+
+    set_clock(NOON - 1);
+    let _ = replies(&fresh);
+    assert!(!is_kept(&gone) && is_kept(&fresh));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_gone_log_that_is_asked_for_answers_empty_and_leaves_at_once() {
+    let dir = fresh_dir("prw-units-gone");
+    set_clock(NOON);
+    let gone = log_written_at(&dir, "gone.jsonl", NOON);
+    assert_eq!(replies(&gone).len(), 1);
+    assert!(is_kept(&gone));
+    fs::remove_file(&gone).unwrap();
+
+    set_clock(NOON + 1);
+    assert!(replies(&gone).is_empty());
+    assert!(!is_kept(&gone));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_log_that_grew_is_parsed_again_within_the_10_minutes() {
+    let dir = fresh_dir("prw-units-grew");
+    set_clock(NOON);
+    let log = log_written_at(&dir, "grew.jsonl", NOON);
+    assert_eq!(replies(&log).len(), 1);
+    let second = LINE.replace("r1", "r2").replace("m1", "m2");
+    fs::write(&log, format!("{LINE}\n{second}\n")).unwrap();
+
+    set_clock(NOON + 1);
+    assert_eq!(replies(&log).len(), 2);
     let _ = fs::remove_dir_all(&dir);
 }
 

@@ -1,6 +1,7 @@
 use prw_dev::cmds::refactorfind::{
-    find_item, finder_pass, functions_of, lints_of, read_answer, read_prompt, repaired_of,
-    unused_of, worst_crates, worst_first, FinderWorld, Kind, Measure, CLIPPY_ARGS, MOST_ITEMS,
+    counted_files, find_item, finder_pass, functions_of, lints_of, read_answer, read_prompt,
+    repaired_of, unused_of, worst_crates, worst_first, FinderWorld, Kind, Measure, CLIPPY_ARGS,
+    MOST_ITEMS,
 };
 use prw_dev::reader::jobclock::{DAY, WEEK};
 use prw_dev::session::End;
@@ -246,6 +247,21 @@ fn a_refused_add_leaves_its_room_to_the_next_measure() {
     finder_pass(&mut w);
     assert_eq!(w.added.len(), 3, "{:?}", w.said);
     assert_eq!(w.added[0].0, "refactor-find-file-crates-core-src-big-rs");
+}
+
+#[test]
+fn a_file_in_a_tests_folder_is_not_counted() {
+    let listed = "crates/a/src/big.rs\ncrates/a/tests/all.rs\ncrates/a/tests/testsuite/x.rs\ncrates/features/pr/src/read/tests/probe.rs\n";
+    assert_eq!(counted_files(listed), ["crates/a/src/big.rs"]);
+}
+
+#[test]
+fn a_file_whose_name_only_holds_the_word_tests_is_counted() {
+    let listed = "crates/a/src/tests.rs\ncrates/a/src/latests/x.rs\n";
+    assert_eq!(
+        counted_files(listed),
+        ["crates/a/src/tests.rs", "crates/a/src/latests/x.rs"]
+    );
 }
 
 #[test]

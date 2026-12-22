@@ -372,6 +372,13 @@ fn leading_number(text: &str) -> u64 {
         .unwrap_or(0)
 }
 
+pub fn counted_files(listed: &str) -> Vec<&str> {
+    listed
+        .lines()
+        .filter(|l| !l.is_empty() && !l.contains("/tests/"))
+        .collect()
+}
+
 pub fn unused_of(printed: &str) -> Vec<Measure> {
     let mut crates: Vec<Measure> = vec![];
     let mut in_crate = false;
@@ -503,9 +510,8 @@ impl Real {
             fs::read_to_string(self.w.q.branch.repo.join(what))
                 .map_or(0, |text| text.lines().count() as u64)
         };
-        let mut sizes: Vec<Measure> = listed
-            .lines()
-            .filter(|l| !l.is_empty())
+        let mut sizes: Vec<Measure> = counted_files(&listed)
+            .into_iter()
             .map(|what| Measure {
                 kind: Kind::File,
                 what: what.to_string(),

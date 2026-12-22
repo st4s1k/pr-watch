@@ -17,6 +17,7 @@ use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::act::Act;
 use crate::claim::Claim;
 use crate::goeson::GoesOn;
 use crate::holds::{Hold, Reason};
@@ -35,7 +36,7 @@ use crate::start::MINE;
 use crate::stops::Stops;
 use crate::time::Day;
 use crate::view::View;
-use crate::{pass, Error};
+use crate::{pass, short, Error};
 
 pub const REVIEW_STOPPED: &str = "review-stopped";
 
@@ -267,7 +268,10 @@ impl<'a> Press<'a> {
         }
     }
 
-    fn ask_for(ctx: &mut Ctx, key: &str, lines: u32) -> Result<(), prw_types::failure::Failure> {
+    fn ask_for(ctx: &mut Ctx, key: &str, lines: u32) -> Result<(), Failure> {
+        if Self::look_waits(ctx, key)? {
+            Act::drop_queued(ctx, key)?;
+        }
         let mut entry = if let (Some("queued"), Some(entry)) = (
             ReviewPass::of(key).state(ctx)?.as_deref(),
             Entry::get(ctx.conn, key)?,
@@ -284,6 +288,11 @@ impl<'a> Press<'a> {
         entry.asked = Some(Entry::next_ask(ctx.conn)?);
         entry.placed = None;
         entry.put(ctx.conn, key)
+    }
+
+    fn look_waits(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
+        Ok(ReviewPass::of(key).state(ctx)?.as_deref() == Some("queued")
+            && short::Kind::read(ctx.conn, key)?.is_some())
     }
 
     fn front_in(&self, lane: &impl CtxLane, key: &str, toast: &str) -> Said {

@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 mod goes_on;
+mod waiting_look;
 
 const ID: &str = "orders-301-review";
 

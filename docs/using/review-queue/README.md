@@ -44,7 +44,7 @@ counts as its busy worker, and the queued row says which session it waits for.
   count PRs. A short pass on a PR with no other row has its own row after the reviews of its queue: "conflict with
   main: suggestions" or "failing checks: an investigation" while it waits, "Suggesting how to resolve its conflicts"
   or "Investigating its failing checks" while it runs. A job under a row keeps its turn and has no buttons of its
-  own: it cannot be moved, and Go first does not move it. A short pass waits for an earlier pass's window only while someone has it
+  own: it cannot be moved. **Review now** on a PR whose short pass waits takes it out of the line and runs a full review in its place. A short pass waits for an earlier pass's window only while someone has it
   open or it owes your session an answer; an idle one closes for it.
 - A click on a row shows its PR in **Detail**.
 - With a daily limit set: "4 of 10 passes today" (both queues count). A queue with nothing running or waiting:

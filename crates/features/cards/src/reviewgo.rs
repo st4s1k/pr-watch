@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 use crate::mineentry::{list, text, truthy};
 use crate::minequeue::{hours_on, ordinal, Queue, Workers};
 use crate::reviewcard::{Runs, COMMENTS_WHY};
+use crate::reviewqueue::Short;
 
 const NOW_TIP: &str = "A full review of this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs";
 const NONE_TIP: &str = "Comments only: no approval, no change request";
@@ -61,6 +62,7 @@ impl<'a> ReviewGo<'a> {
             && queued["why"] == "auto"
             && hours_on(self.answer);
         let waits_less = !truthy(queued)
+            || Short::of(queued).is_some()
             || truthy(&queued["quietUntil"])
             || (!in_line && !Self::sent_ahead(queued));
         if waits_less {
@@ -109,7 +111,6 @@ impl<'a> ReviewGo<'a> {
         let watcher = &answer["watcher"];
         let free = Workers::of(answer, Self::queue_of(queued)).free();
         truthy(&queued["place"])
-            && !truthy(&queued["conflict"])
             && self.active()
             && !truthy(&background["failing"])
             && !truthy(&watcher["off"])

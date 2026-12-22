@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Review now gives a full review also when a look at a failing check or a conflict waits in line
+
+- **Fixed** A short look at a failing check or a conflict may wait in line for a teammate's PR. **Review now** on that PR now starts the full review it promises, in the look's place. The review still runs when you turn **Auto review** off after the press. Before, the press only moved the look to the front, so you got one comment and no review. Such a card now always says **Review now**, never **Go first**.
+
 ### After an update every PR Watch that ran comes back, also when two copies run from one app
 
 - **Fixed** When you run a second copy with its own `PR_WATCH_CONFIG`, both copies come back after an update. Before, only one of the two did, and it could be your main one that stayed closed. One of the two can take half a minute longer.

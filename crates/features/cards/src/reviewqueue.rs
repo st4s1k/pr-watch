@@ -14,7 +14,7 @@ use crate::reviewrun::ReviewRun;
 
 const NEXT_REVIEW: &str = "review again";
 
-struct Short {
+pub(crate) struct Short {
     key: &'static str,
     running: &'static str,
     queued: &'static str,
@@ -35,6 +35,12 @@ const SHORT: [Short; 2] = [
         job: "failing checks investigation",
     },
 ];
+
+impl Short {
+    pub(crate) fn of(note: &Value) -> Option<&'static Short> {
+        SHORT.iter().find(|short| truthy(&note[short.key]))
+    }
+}
 
 struct Which {
     name: &'static str,
@@ -123,7 +129,7 @@ impl<'a> Line<'a> {
         } else {
             &self.pr["queued"]
         };
-        SHORT.iter().find(|short| truthy(&note[short.key]))
+        Short::of(note)
     }
 }
 

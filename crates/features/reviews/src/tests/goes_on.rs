@@ -81,7 +81,7 @@ fn other_moves(w: &mut World, event: PassEvent, who: Who) {
     }
 }
 
-fn other_ends(w: &mut World) {
+pub(super) fn other_ends(w: &mut World) {
     other_moves(w, PassEvent::Stop, Who::You);
 }
 

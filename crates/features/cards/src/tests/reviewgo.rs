@@ -225,6 +225,22 @@ fn go_first_only_while_no_free_worker_takes_it() {
 }
 
 #[test]
+fn a_waiting_look_leaves_the_card_its_review_now() {
+    let busy = with_workers(1, &["web#7"]);
+    let mut hours_off = answer();
+    hours_off["autoReview"]["hours"]["active"] = json!(false);
+    for look in ["checks", "conflict"] {
+        let mut one = in_line(1);
+        one["queued"][look] = json!(true);
+        for status in [&answer(), &busy, &hours_off] {
+            let shown = go_of(&one, status, IDLE).go();
+            assert_eq!(words(&shown), "Review now", "{look}");
+            assert_eq!(shown["do"], "review-now", "{look}");
+        }
+    }
+}
+
+#[test]
 fn the_queued_line_names_the_pr_before_it_and_the_workers() {
     let mut status = with_workers(2, &["web#7", "web#8"]);
     status["repos"] = json!([{"prs": [

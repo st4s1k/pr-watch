@@ -4,6 +4,7 @@ use prw_types::clock;
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, text, truthy};
+use crate::reviewqueue::Short;
 
 const PAUSE_TIP: &str = "Pause it: Esc in its session, which keeps its work; its worker takes the next PR, and it goes on next";
 const RESUME_TIP: &str =
@@ -15,8 +16,8 @@ pub struct ReviewRun;
 impl ReviewRun {
     fn review(pr: &Value) -> Option<&Value> {
         let background = &pr["background"];
-        let short = truthy(&background["checks"]) || truthy(&background["conflict"]);
-        (background["phase"] == "reviewing" && !short).then_some(background)
+        (background["phase"] == "reviewing" && Short::of(background).is_none())
+            .then_some(background)
     }
 
     fn row(name: &str, state: &str, words: impl Into<String>) -> Value {

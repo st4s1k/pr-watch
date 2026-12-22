@@ -136,7 +136,7 @@ A PR's buttons are blue links on one line in **Detail**, with no box around them
 button comes first: **Review now**, **Queued**, **Go first**, **Approve** or **Stop**. **Export** and **End session** are
 on the session's row in the **Sessions** panel.
 
-- **Review now**, on every card no review runs on or waits for: a full review in the background now, also at a head reviewed before with nothing new since. Earlier comments keep their rules: a resolved thread is never raised again. It goes ahead of PRs that only came in, starts at once when a worker is free, and runs at any hour. Over the size or daily limit it does not start and says why on the card. On a held **Not reviewed** PR, **Review now** brings it back into **In review**.
+- **Review now**, on every card no review runs on or waits for: a full review in the background now, also at a head reviewed before with nothing new since. Earlier comments keep their rules: a resolved thread is never raised again. It goes ahead of PRs that only came in, starts at once when a worker is free, and runs at any hour. Over the size or daily limit it does not start and says why on the card. A short look at a failing check or a conflict that waits is no review: the press replaces it. On a held **Not reviewed** PR, **Review now** brings it back into **In review**.
 - **Queued**: the card waits for the review you asked for; the line under it says when it starts ("Review queued ·
   2nd · starts after api #209", or "Review starting…").
 - **Go first**, on a card already queued while every worker of its queue is busy: sends it to the front of the

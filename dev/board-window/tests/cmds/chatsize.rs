@@ -1,5 +1,6 @@
-use super::*;
-use std::io::Cursor;
+use prw_core::cli::Cli;
+use prw_dev::cmds::chatsize::ChatSize;
+use std::io::{Cursor, Read, Seek, SeekFrom};
 
 struct Counted {
     log: Cursor<Vec<u8>>,

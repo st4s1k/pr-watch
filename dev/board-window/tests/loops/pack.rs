@@ -1,4 +1,4 @@
-use super::PlanPack;
+use prw_dev::loops::pack::PlanPack;
 use std::collections::HashMap;
 
 fn lines(n: usize) -> String {

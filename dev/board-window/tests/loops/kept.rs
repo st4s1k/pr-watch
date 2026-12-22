@@ -1,4 +1,4 @@
-use super::*;
+use prw_dev::loops::kept::Kept;
 
 #[test]
 fn a_kept_commit_reads_back_for_its_own_part_only() {

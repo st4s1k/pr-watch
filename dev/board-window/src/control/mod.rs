@@ -21,8 +21,6 @@ use crate::cmds::told::Told;
 use crate::error::Error;
 use crate::reader::doctors::LANES;
 use jiff::Zoned;
-#[cfg(test)]
-pub(crate) use sessionhost::ensure_host_built;
 pub use sessionhost::{
     attach_hint, mux, note_refusal, restart_detached, take_refused, HostSessions, SessionHost,
 };

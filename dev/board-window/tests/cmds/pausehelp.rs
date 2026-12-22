@@ -1,5 +1,5 @@
-use super::HELP;
-use crate::reader::holds::JOB_PAUSES;
+use prw_dev::cmds::HELP;
+use prw_dev::reader::holds::JOB_PAUSES;
 
 #[test]
 fn the_help_of_pause_and_resume_names_every_job_that_pauses() {

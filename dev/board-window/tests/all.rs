@@ -124,6 +124,7 @@ mod loadpanel;
 mod lockorigin;
 mod logsday;
 mod look;
+mod loops;
 mod mdtable;
 mod measure;
 mod mergedrivers;

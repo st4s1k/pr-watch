@@ -180,7 +180,3 @@ pub fn resolved(folder: &str) -> PathBuf {
     let path = std::path::absolute(folder).unwrap_or_else(|_| PathBuf::from(folder));
     fs::canonicalize(&path).unwrap_or(path)
 }
-
-#[cfg(test)]
-#[path = "../tests/awaited.rs"]
-mod tests;

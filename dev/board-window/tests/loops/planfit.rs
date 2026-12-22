@@ -1,4 +1,5 @@
-use super::*;
+use prw_dev::loops::pick::Pick;
+use prw_dev::loops::planfit::PlanFit;
 use std::fmt::Write as _;
 
 const LIST: &str = "**Parts.** *(M · bug)* Built in 3 parts: 1 a; 2 b; 3 c.";

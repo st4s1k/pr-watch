@@ -123,7 +123,3 @@ impl PlanFit {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/planfit.rs"]
-mod tests;

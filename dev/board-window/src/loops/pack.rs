@@ -116,7 +116,3 @@ impl PlanPack {
         (body, take, take < want_len)
     }
 }
-
-#[cfg(test)]
-#[path = "tests/pack.rs"]
-mod tests;

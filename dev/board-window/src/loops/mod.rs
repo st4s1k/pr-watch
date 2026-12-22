@@ -1,7 +1,7 @@
 pub mod batch;
 mod bugslook;
 pub mod build;
-mod builditem;
+pub mod builditem;
 mod buildrun;
 pub mod buildworld;
 pub mod cmd;

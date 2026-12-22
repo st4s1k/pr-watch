@@ -392,7 +392,3 @@ impl<T: HasPass> PassWorld for T {
         self.with_pass(|pass| pass.standing_stop(stop));
     }
 }
-
-#[cfg(test)]
-#[path = "tests/pass.rs"]
-mod tests;

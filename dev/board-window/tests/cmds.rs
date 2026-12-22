@@ -1,4 +1,13 @@
+mod awaited;
+mod chatsize;
 mod devsetup;
+mod limited;
+mod pausehelp;
+mod say;
+mod sessionmux;
+mod sonar;
+mod sonarissues;
+mod sonarscan;
 mod usage;
 
 use prw_dev::cmds;

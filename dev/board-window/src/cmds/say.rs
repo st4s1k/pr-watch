@@ -50,7 +50,3 @@ impl Say {
         0
     }
 }
-
-#[cfg(test)]
-#[path = "tests/say.rs"]
-mod tests;

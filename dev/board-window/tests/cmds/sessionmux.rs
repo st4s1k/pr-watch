@@ -1,5 +1,7 @@
-use super::*;
-use crate::control::{ensure_host_built, HostSessions, SessionHost};
+use crate::common::{ensure_host_built, short_sock_root};
+use prw_dev::cmds::sessionmux::SessionMux;
+use prw_dev::control::{HostSessions, SessionHost};
+use prw_types::statedir::StateDir;
 use std::fs;
 use std::time::{Duration, Instant};
 
@@ -21,7 +23,7 @@ fn attach_and_screen_reject_bad_usage_and_missing_session() {
 #[test]
 fn screen_prints_live_host_lines() {
     ensure_host_built();
-    let root = crate::control::short_sock_root(&std::env::temp_dir(), "smux-l");
+    let root = short_sock_root(&std::env::temp_dir(), "smux-l");
     let state_path = root.join("h");
     let host = HostSessions::direct_at(state_path.clone());
     let state = StateDir::new(state_path);

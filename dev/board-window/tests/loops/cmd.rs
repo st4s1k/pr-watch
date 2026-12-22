@@ -1,5 +1,5 @@
-use super::LoopCmd;
-use crate::standing::{scope, Stage, Standing, Stop};
+use prw_dev::loops::cmd::LoopCmd;
+use prw_dev::standing::{scope, Stage, Standing, Stop};
 use std::panic::catch_unwind;
 
 #[test]

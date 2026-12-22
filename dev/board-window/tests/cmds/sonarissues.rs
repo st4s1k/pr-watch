@@ -1,4 +1,4 @@
-use super::*;
+use prw_dev::cmds::sonarissues::{issues_of, scan_error, Issue};
 
 #[test]
 fn a_failed_scan_says_its_error_line() {

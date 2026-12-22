@@ -1,9 +1,32 @@
-use super::GateAsk;
-use crate::cmds::devhome::DevHome;
-use crate::loops::pass::Pass;
-use crate::Error;
+use prw_dev::cmds::devhome::DevHome;
+use prw_dev::loops::gate::{BoardReader, GateAsk, Real, UsageRunner};
+use prw_dev::loops::pass::Pass;
+use prw_dev::Error;
 use serde_json::json;
 use std::fs;
+use std::path::Path;
+
+fn has_room_quiet_with(
+    tools: &Path,
+    lane: &str,
+    say: &mut dyn FnMut(&str),
+    board: BoardReader<'_>,
+    run_usage: UsageRunner<'_>,
+) -> bool {
+    GateAsk::has_room(
+        &DevHome::of(tools).join("state"),
+        lane,
+        &mut Real {
+            tools,
+            lane,
+            say,
+            log: false,
+            refused: String::new(),
+            board,
+            run_usage,
+        },
+    )
+}
 
 #[test]
 fn a_waits_words_reach_queue_log_and_give_the_loop_its_room_time() {
@@ -27,7 +50,7 @@ fn two_quiet_looks_while_shut_write_no_wait_line() {
     fs::write(state.join("gate.json"), r#"{"mode":"week"}"#).unwrap();
     fs::write(state.join("gate-held.json"), r#"{"until":"4102444800"}"#).unwrap();
     for _ in 0..2 {
-        assert!(!GateAsk::has_room_quiet_with(
+        assert!(!has_room_quiet_with(
             &tools,
             "dig",
             &mut |_| {},

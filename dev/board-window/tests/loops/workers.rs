@@ -1,4 +1,4 @@
-use super::Worker;
+use prw_dev::loops::workers::Worker;
 use serde_json::json;
 
 #[test]

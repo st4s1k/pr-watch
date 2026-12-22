@@ -51,7 +51,7 @@ impl UntilStop<'_> {
 pub struct LoopCmd;
 
 impl LoopCmd {
-    pub(crate) fn panic_line(panic: &(dyn Any + Send)) -> String {
+    pub fn panic_line(panic: &(dyn Any + Send)) -> String {
         let said = panic
             .downcast_ref::<String>()
             .map(String::as_str)
@@ -117,7 +117,3 @@ impl LoopCmd {
         )
     }
 }
-
-#[cfg(test)]
-#[path = "tests/cmd.rs"]
-mod tests;

@@ -300,7 +300,7 @@ impl PlanBuild {
         .to_string()
     }
 
-    fn review_rounds(
+    pub fn review_rounds(
         b: &mut dyn Build,
         fit: &PlanFit,
         (plan, part_size): (&str, &str),
@@ -384,7 +384,3 @@ impl PlanBuild {
         end
     }
 }
-
-#[cfg(test)]
-#[path = "tests/reviewsize.rs"]
-mod reviewsize;

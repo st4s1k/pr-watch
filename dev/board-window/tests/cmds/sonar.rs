@@ -1,4 +1,4 @@
-use super::*;
+use prw_dev::cmds::sonar::{up, Up};
 use std::cell::{Cell, RefCell};
 
 struct Env {

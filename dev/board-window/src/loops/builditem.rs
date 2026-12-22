@@ -186,7 +186,7 @@ impl Build for OneItem<'_> {
     }
 }
 
-pub(crate) fn cloud_prefix(lane: &str, slug: &str) -> String {
+pub fn cloud_prefix(lane: &str, slug: &str) -> String {
     let lane = if lane.is_empty() { "queue" } else { lane };
     format!("cloud/{lane}/{slug}")
 }
@@ -244,7 +244,3 @@ impl RecheckWorld for Rechecker<'_> {
         self.pass.came()
     }
 }
-
-#[cfg(test)]
-#[path = "tests/builditem.rs"]
-mod tests;

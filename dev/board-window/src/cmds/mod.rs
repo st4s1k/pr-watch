@@ -96,7 +96,7 @@ use targetsweep::TargetSweep;
 use testsweep::TestSweep;
 use unpark::Unpark;
 
-const HELP: &[(&str, &str, &str)] = &[
+pub const HELP: &[(&str, &str, &str)] = &[
     ("gate-set", "<json>", "the usage gate's file written whole: its fields now, the json's fields over them (mode, points, gap, pause_start, corner, keep_day, follow_line, spend, spend_until, spend_at, spend_end), e.g. '{\"spend\":4,\"spend_until\":\"tools\"}'."),
     ("mode", "[normal|away]", "the dev chat's mode in ~/.pr-watch/dev-mode.json: away takes no quiz and no push to the phone, a blocker becomes a topic raised at normal. No word prints the mode and, when away, the notes file ~/.pr-watch-dev/topics/away.md."),
     ("lane-mark", "<lane> <kind> <text>", "the devboard's Mark all seen: that lane's mark of that kind kept in state/lane-<lane>.json."),
@@ -446,7 +446,3 @@ fn finish(name: &str, done: Option<Result<String, Error>>) -> i32 {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/pausehelp.rs"]
-mod tests;

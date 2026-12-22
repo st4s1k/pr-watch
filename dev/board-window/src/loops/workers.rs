@@ -228,7 +228,3 @@ impl Worker {
         answer
     }
 }
-
-#[cfg(test)]
-#[path = "tests/workers.rs"]
-mod tests;

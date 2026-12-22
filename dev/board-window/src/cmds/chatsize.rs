@@ -15,7 +15,7 @@ impl ChatSize {
         Self::newest(cli, &mut File::open(path).ok()?).filter(|tokens| *tokens > 0)
     }
 
-    fn newest(cli: Cli, log: &mut (impl Read + Seek)) -> Option<u64> {
+    pub fn newest(cli: Cli, log: &mut (impl Read + Seek)) -> Option<u64> {
         let mut start = log.seek(SeekFrom::End(0)).ok()?;
         let mut tail: Vec<Vec<u8>> = Vec::new();
         while start > 0 {
@@ -63,7 +63,3 @@ impl ChatSize {
             .then(|| entry["compactMetadata"]["postTokens"].as_u64().unwrap_or(0))
     }
 }
-
-#[cfg(test)]
-#[path = "tests/chatsize.rs"]
-mod tests;

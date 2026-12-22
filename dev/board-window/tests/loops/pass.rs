@@ -1,8 +1,8 @@
-use super::super::nap::Nap;
-use super::super::passworld::PassWorld;
-use super::Pass;
-use crate::control::SessionHost;
 use jiff::Zoned;
+use prw_dev::control::SessionHost;
+use prw_dev::loops::nap::Nap;
+use prw_dev::loops::pass::Pass;
+use prw_dev::loops::passworld::PassWorld;
 
 struct FakePass {
     code: String,
@@ -158,11 +158,11 @@ impl SessionHost for Host {
     fn has(&self, name: &str) -> bool {
         self.up.iter().any(|up| up == name)
     }
-    fn check(&self, name: &str) -> Result<bool, crate::Error> {
+    fn check(&self, name: &str) -> Result<bool, prw_dev::Error> {
         if self.read {
             Ok(self.has(name))
         } else {
-            Err(crate::Error::Failed("ps: exit 1".into()))
+            Err(prw_dev::Error::Failed("ps: exit 1".into()))
         }
     }
     fn start(&self, _: &str, _: &str) {}
@@ -174,11 +174,11 @@ impl SessionHost for Host {
             Vec::new()
         }
     }
-    fn listed(&self) -> Result<Vec<String>, crate::Error> {
+    fn listed(&self) -> Result<Vec<String>, prw_dev::Error> {
         if self.read {
             Ok(self.up.clone())
         } else {
-            Err(crate::Error::Failed("ps: exit 1".into()))
+            Err(prw_dev::Error::Failed("ps: exit 1".into()))
         }
     }
 }
@@ -194,8 +194,8 @@ impl SessionHost for ListFails {
     fn list(&self) -> Vec<String> {
         Vec::new()
     }
-    fn listed(&self) -> Result<Vec<String>, crate::Error> {
-        Err(crate::Error::Failed("ps: exit 1".into()))
+    fn listed(&self) -> Result<Vec<String>, prw_dev::Error> {
+        Err(prw_dev::Error::Failed("ps: exit 1".into()))
     }
 }
 

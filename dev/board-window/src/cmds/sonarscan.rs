@@ -16,14 +16,14 @@ extern "C" fn killed(_: libc::c_int) {
 }
 
 #[derive(Debug, Default, PartialEq)]
-struct Flags {
-    quiet: bool,
-    project: String,
-    dir: Option<String>,
-    only: Vec<String>,
+pub struct Flags {
+    pub quiet: bool,
+    pub project: String,
+    pub dir: Option<String>,
+    pub only: Vec<String>,
 }
 
-fn flags(args: &[String]) -> Flags {
+pub fn flags(args: &[String]) -> Flags {
     let mut f = Flags {
         project: "pr-watch".into(),
         ..Flags::default()
@@ -51,7 +51,7 @@ fn flags(args: &[String]) -> Flags {
     f
 }
 
-pub(super) fn json_from(text: &str) -> Option<serde_json::Value> {
+pub fn json_from(text: &str) -> Option<serde_json::Value> {
     let from = text.find('{')?;
     serde_json::Deserializer::from_str(&text[from..])
         .into_iter::<serde_json::Value>()
@@ -59,7 +59,7 @@ pub(super) fn json_from(text: &str) -> Option<serde_json::Value> {
         .ok()
 }
 
-fn failure_lines(log: &str) -> Vec<String> {
+pub fn failure_lines(log: &str) -> Vec<String> {
     let lines: Vec<&str> = log.lines().collect();
     let tail = |n: usize| {
         lines[lines.len().saturating_sub(n)..]
@@ -115,12 +115,12 @@ pub(crate) fn sonar_api(
         .ok_or_else(|| Error::Failed(format!("sonar api {verb} {path}: no JSON in its answer")))
 }
 
-struct Cleanup {
-    sonar: PathBuf,
-    name: String,
-    copy: PathBuf,
-    log: PathBuf,
-    scan: Option<i32>,
+pub struct Cleanup {
+    pub sonar: PathBuf,
+    pub name: String,
+    pub copy: PathBuf,
+    pub log: PathBuf,
+    pub scan: Option<i32>,
 }
 
 impl Drop for Cleanup {
@@ -211,7 +211,7 @@ fn scan_npx(node: &Path) -> Result<PathBuf, Error> {
     Ok(npx)
 }
 
-fn scan(
+pub fn scan(
     copy: &Path,
     log: &Path,
     node: &Path,
@@ -388,7 +388,3 @@ pub fn rescan(tools: &Path, args: &[String]) -> i32 {
     }
     0
 }
-
-#[cfg(test)]
-#[path = "tests/sonarscan.rs"]
-mod tests;

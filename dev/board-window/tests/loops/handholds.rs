@@ -1,9 +1,9 @@
-use super::*;
-use crate::loops::lanequeue::LaneQueue;
-use crate::queue::Queue;
-use crate::reader::Kept;
-use crate::ship::lane::Lane;
-use crate::ship::world::Real as Ship;
+use prw_dev::loops::handholds::HandHolds;
+use prw_dev::loops::lanequeue::LaneQueue;
+use prw_dev::queue::Queue;
+use prw_dev::reader::Kept;
+use prw_dev::ship::lane::Lane;
+use prw_dev::ship::world::Real as Ship;
 use std::fs;
 
 #[test]

@@ -275,29 +275,6 @@ impl GateAsk {
         Self::room_at(tools, lane, say, false)
     }
 
-    #[cfg(test)]
-    fn has_room_quiet_with(
-        tools: &Path,
-        lane: &str,
-        say: &mut dyn FnMut(&str),
-        board: BoardReader<'_>,
-        run_usage: UsageRunner<'_>,
-    ) -> bool {
-        Self::has_room(
-            &DevHome::of(tools).join("state"),
-            lane,
-            &mut Real {
-                tools,
-                lane,
-                say,
-                log: false,
-                refused: String::new(),
-                board,
-                run_usage,
-            },
-        )
-    }
-
     fn room_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str), log: bool) -> bool {
         Self::has_room(
             &DevHome::of(tools).join("state"),
@@ -396,17 +373,17 @@ impl<W: GateWorld> GateWorld for ReadOnce<'_, W> {
     }
 }
 
-type BoardReader<'a> = &'a dyn Fn(&Path) -> Value;
-type UsageRunner<'a> = &'a dyn Fn(&Path, &[String]) -> Result<String, Error>;
+pub type BoardReader<'a> = &'a dyn Fn(&Path) -> Value;
+pub type UsageRunner<'a> = &'a dyn Fn(&Path, &[String]) -> Result<String, Error>;
 
-struct Real<'a> {
-    tools: &'a Path,
-    lane: &'a str,
-    say: &'a mut dyn FnMut(&str),
-    log: bool,
-    refused: String,
-    board: BoardReader<'a>,
-    run_usage: UsageRunner<'a>,
+pub struct Real<'a> {
+    pub tools: &'a Path,
+    pub lane: &'a str,
+    pub say: &'a mut dyn FnMut(&str),
+    pub log: bool,
+    pub refused: String,
+    pub board: BoardReader<'a>,
+    pub run_usage: UsageRunner<'a>,
 }
 
 impl GateWorld for Real<'_> {
@@ -453,7 +430,3 @@ impl GateWorld for Real<'_> {
         Timestamp::now()
     }
 }
-
-#[cfg(test)]
-#[path = "tests/gate.rs"]
-mod tests;

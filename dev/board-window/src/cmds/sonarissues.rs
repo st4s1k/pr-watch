@@ -92,7 +92,3 @@ pub(crate) fn all_issues(sonar: &Path, project: &str, more: &str) -> Result<Vec<
     }
     Ok(issues_of(&pages))
 }
-
-#[cfg(test)]
-#[path = "tests/sonarissues.rs"]
-mod tests;

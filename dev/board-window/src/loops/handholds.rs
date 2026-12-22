@@ -63,7 +63,3 @@ impl HandHolds {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/handholds.rs"]
-mod tests;

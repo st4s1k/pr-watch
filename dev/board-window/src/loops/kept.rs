@@ -42,7 +42,3 @@ impl Kept {
         })
     }
 }
-
-#[cfg(test)]
-#[path = "tests/kept.rs"]
-mod tests;

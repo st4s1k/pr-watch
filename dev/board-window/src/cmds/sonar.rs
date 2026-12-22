@@ -177,7 +177,3 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/sonar.rs"]
-mod tests;

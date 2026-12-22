@@ -63,11 +63,11 @@ impl HandWorld for RealHand<'_> {
 }
 
 pub struct HandItem<'a> {
-    ship: &'a Ship,
-    folder: &'a str,
-    pick: Pick,
-    w: &'a mut dyn HandWorld,
-    said: String,
+    pub ship: &'a Ship,
+    pub folder: &'a str,
+    pub pick: Pick,
+    pub w: &'a mut dyn HandWorld,
+    pub said: String,
 }
 
 impl Plans for HandItem<'_> {
@@ -280,7 +280,3 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     println!("{told}");
     code
 }
-
-#[cfg(test)]
-#[path = "tests/handplan.rs"]
-mod tests;

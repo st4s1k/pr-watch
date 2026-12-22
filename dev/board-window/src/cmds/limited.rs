@@ -99,7 +99,3 @@ fn wait(
         std::thread::sleep(LOOK);
     }
 }
-
-#[cfg(test)]
-#[path = "tests/limited.rs"]
-mod tests;

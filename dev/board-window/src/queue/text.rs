@@ -36,7 +36,7 @@ pub(crate) fn title_of_text(text: &str) -> String {
     close.map_or(String::new(), |i| rest[..i].to_string())
 }
 
-pub(crate) fn slug_of(title: &str) -> String {
+pub fn slug_of(title: &str) -> String {
     let lower = title.to_lowercase();
     let mut out = String::new();
     for c in lower.chars() {

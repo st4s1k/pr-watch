@@ -91,7 +91,3 @@ impl SessionMux {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/sessionmux.rs"]
-mod tests;

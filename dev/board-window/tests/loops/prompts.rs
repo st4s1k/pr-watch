@@ -1,4 +1,4 @@
-use super::*;
+use prw_dev::loops::prompts::{On, CARGO_NOTE, REFACTOR_OWN, TESTS_HEAD, TESTS_NOTE};
 
 const DEV: &str = "/w/pr-watch-work/dev";
 
@@ -199,7 +199,7 @@ fn the_lanes_that_build_rust_have_the_cargo_words() {
 #[test]
 fn the_tests_and_tools_builders_run_the_runners_fast_checks() {
     let tests = built("/w/pr-watch-work/testfix", "testfix", "");
-    let tools = include_str!("../../../../runner/prompt-tools.md");
+    let tools = include_str!("../../../runner/prompt-tools.md");
     for said in [tests.as_str(), tools] {
         for check in [
             "cargo fmt --check",
@@ -324,7 +324,7 @@ fn cloud_prompt_has_branch_end_rule_plan_and_no_mac_paths() {
     assert!(task.contains("last line is `READY`"), "{task}");
     assert!(task.contains("last line is `FAILED <why>`"), "{task}");
     assert!(task.contains("Ask no questions"), "{task}");
-    let nextest = format!("get.nexte.st/{}/linux", crate::cmds::devsetup::NEXTEST);
+    let nextest = format!("get.nexte.st/{}/linux", prw_dev::cmds::devsetup::NEXTEST);
     assert!(task.contains(&nextest), "{nextest}: {task}");
     for mac in [
         "$HOME/.cargo/bin",
@@ -345,7 +345,7 @@ fn cloud_prompt_has_branch_end_rule_plan_and_no_mac_paths() {
 fn a_cloud_prompt_asks_all_lanes_for_the_full_check() {
     let dev_test = format!(
         "cargo nextest run --no-fail-fast -p prw-app -p prw-window --features dev -E '{}'",
-        crate::ship::packages::DEV_FILTER
+        prw_dev::ship::packages::DEV_FILTER
     );
     for lane in ["", "bugs", "refactor", "tools", "testfix"] {
         let task = On::cloud_prompt("OWN", "Fix X.", "", "b", lane);

@@ -1,18 +1,14 @@
 use super::*;
 
-#[test]
-fn the_steps_of_a_place_run_in_the_order_they_registered_and_no_other_place_runs() {
-    let mut registry = Registry::default();
-    registry.add_step(Place::After, |round| round.now = round.now * 10 + 1);
-    registry.add_step(Place::Before, |round| round.now = -1);
-    registry.add_step(Place::After, |round| round.now = round.now * 10 + 2);
-    let mut conn = crate::store::open(std::path::Path::new(":memory:")).unwrap();
-    let mut round = Round {
-        state_dir: &StateDir::new("."),
-        conn: &mut conn,
-        registry: &registry,
+fn bare<'a>(conn: &'a mut Db, registry: &'a Registry, found: &'a mut dyn Any) -> Round<'a> {
+    static STATE_DIR: OnceLock<StateDir> = OnceLock::new();
+    let state_dir = STATE_DIR.get_or_init(|| StateDir::new("."));
+    Round {
+        state_dir,
+        conn,
+        registry,
         now: 0,
-        settings: prw_core::config::Settings::of(&StateDir::new(".")),
+        settings: Settings::of(state_dir),
         auto_work: AutoWork {
             fix: true,
             push: true,
@@ -28,10 +24,39 @@ fn the_steps_of_a_place_run_in_the_order_they_registered_and_no_other_place_runs
         jira_me: None,
         jira_updated: None,
         pictures: &(),
-        found: &mut (),
-    };
+        found,
+    }
+}
+
+#[test]
+fn the_steps_of_a_place_run_in_the_order_they_registered_and_no_other_place_runs() {
+    let mut registry = Registry::default();
+    registry.add_step(Place::After, |round| round.now = round.now * 10 + 1);
+    registry.add_step(Place::Before, |round| round.now = -1);
+    registry.add_step(Place::After, |round| round.now = round.now * 10 + 2);
+    let mut conn = crate::store::open(std::path::Path::new(":memory:")).unwrap();
+    let mut found = ();
+    let mut round = bare(&mut conn, &registry, &mut found);
     round.run(Place::After);
     assert_eq!(round.now, 12);
+}
+
+#[test]
+fn a_check_that_was_ended_starts_no_more_steps() {
+    let mut registry = Registry::default();
+    registry.add_step(Place::After, |round| {
+        round.now = 1;
+        process::halt(true);
+    });
+    registry.add_step(Place::After, |round| round.now = 2);
+    let mut conn = crate::store::open(std::path::Path::new(":memory:")).unwrap();
+    let mut found = ();
+    let mut round = bare(&mut conn, &registry, &mut found);
+
+    round.run(Place::After);
+    process::halt(false);
+
+    assert_eq!(round.now, 1);
 }
 
 #[test]

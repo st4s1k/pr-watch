@@ -1,6 +1,7 @@
 use crate::registry::Registry;
 use crate::store::Db;
 use prw_core::config::Settings;
+use prw_core::process;
 use prw_core::ticketboard::{RoundMe, RoundUpdated};
 use prw_types::commitsha::CommitSha;
 use prw_types::prkey::PrKey;
@@ -92,6 +93,9 @@ impl<'a> Round<'a> {
     pub fn run(&mut self, place: Place) {
         let steps: Vec<Step> = self.registry.steps(place).collect();
         for step in steps {
+            if process::is_halted() {
+                return;
+            }
             Db::read_step_in(self, |round| round.conn, |round| step(round));
         }
     }

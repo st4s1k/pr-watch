@@ -1136,3 +1136,23 @@ fn a_repo_whose_sign_in_is_refused_is_critical_and_a_slow_one_an_error() {
     assert_eq!(of("web").severity, "error");
     let _ = std::fs::remove_dir_all(&state_dir);
 }
+
+#[test]
+fn a_check_that_was_ended_keeps_no_error_for_the_repos_it_did_not_read() {
+    let state_dir = StateDir::new(fresh_dir("prw-round-ended"));
+    prw_core::process::halt(true);
+    Outcome::run(
+        &state_dir,
+        &TwoStuck,
+        &FixedClock(1_800_000_000),
+        &untold(),
+        &unprobed(&quiet()),
+        &Scripted::gauge(&[], None),
+    );
+    prw_core::process::halt(false);
+    let conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let records = prw_errors::Record::list(&conn, false).unwrap();
+    let said: Vec<_> = records.iter().map(|record| &record.message).collect();
+    assert_eq!(said, Vec::<&String>::new());
+    let _ = std::fs::remove_dir_all(&state_dir);
+}

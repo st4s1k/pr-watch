@@ -7,6 +7,7 @@ use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::log::OrLog;
 use prw_core::notifier::Notifier;
+use prw_core::standin::StandIn;
 use prw_core::{log, process};
 use prw_pr::check::Check;
 use prw_store::daily::Daily;
@@ -21,6 +22,7 @@ use serde_json::{json, Value};
 use tokio::sync::{watch, Notify};
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
+use tokio_util::task::TaskTracker;
 
 use crate::chip::Facts;
 use crate::configwatch::ConfigWatch;
@@ -36,7 +38,7 @@ use crate::steps::Steps;
 const SLICE: f64 = 5.0;
 const DAILY_AGAIN_SECS: i64 = 600;
 const LIMIT_SECS: u64 = 600;
-const UNWIND_SECS: u64 = 10;
+pub const UNWIND_SECS: u64 = 10;
 const ANSWER_SECS: u64 = 25;
 const DAILY: &str = "daily";
 
@@ -49,15 +51,10 @@ struct Bounds {
 impl Bounds {
     fn read() -> Bounds {
         Bounds {
-            limit: Self::secs("PRW_CHECK_LIMIT_SECS", LIMIT_SECS),
-            unwind: Self::secs("PRW_CHECK_UNWIND_SECS", UNWIND_SECS),
-            answer: Self::secs("PRW_CHECK_NOW_ANSWER_SECS", ANSWER_SECS),
+            limit: StandIn("PRW_CHECK_LIMIT_SECS").secs_or(LIMIT_SECS),
+            unwind: StandIn("PRW_CHECK_UNWIND_SECS").secs_or(UNWIND_SECS),
+            answer: StandIn("PRW_CHECK_NOW_ANSWER_SECS").secs_or(ANSWER_SECS),
         }
-    }
-
-    fn secs(name: &str, or: u64) -> Duration {
-        let secs = std::env::var(name).ok().and_then(|secs| secs.parse().ok());
-        Duration::from_secs(secs.unwrap_or(or))
     }
 }
 
@@ -106,6 +103,7 @@ pub struct Watcher {
     wake: Notify,
     mark: Mutex<Mark>,
     ended: watch::Sender<u64>,
+    work: TaskTracker,
     #[cfg(test)]
     on_begun: Option<Begun>,
 }
@@ -144,6 +142,7 @@ impl Watcher {
             wake: Notify::new(),
             mark: Mutex::new(Mark::default()),
             ended: watch::channel(0).0,
+            work: TaskTracker::new(),
             #[cfg(test)]
             on_begun: None,
         })
@@ -272,8 +271,31 @@ impl Watcher {
     async fn end<T>(&self, work: JoinHandle<T>) -> bool {
         process::halt(true);
         let ended = tokio::time::timeout(self.bounds.unwind, work).await.is_ok();
-        process::halt(false);
+        let _mark = self.mark();
+        if !self.work.is_closed() {
+            process::halt(false);
+        }
         ended
+    }
+
+    pub fn end_running(&self) -> tokio::time::Instant {
+        let mark = self.mark();
+        self.work.close();
+        if !mark.stuck && !self.work.is_empty() {
+            process::halt(true);
+            log::action("app: the running check was ended");
+        }
+        tokio::time::Instant::now() + self.bounds.unwind
+    }
+
+    pub async fn wait_ended(&self, by: tokio::time::Instant) {
+        if self.stuck() {
+            return;
+        }
+        if tokio::time::timeout_at(by, self.work.wait()).await.is_err() {
+            self.mark().stuck = true;
+            log::action("app: a part of the check still runs: it ends with the process");
+        }
     }
 
     pub fn stuck(&self) -> bool {
@@ -301,7 +323,7 @@ impl Watcher {
         let (clock, notifier) = (Arc::clone(&self.clock), Arc::clone(&self.notifier));
         let account = Arc::clone(&self.account);
         let (gauge, logins) = (Arc::clone(&self.gauge), Arc::clone(&self.logins));
-        let work = tokio::task::spawn_blocking(move || {
+        let work = self.work.spawn_blocking(move || {
             let account = account();
             Outcome::run(
                 &state_dir,
@@ -368,7 +390,9 @@ impl Watcher {
         }
         let (state_dir, registry) = (self.state_dir.clone(), Arc::clone(&self.registry));
         let (work, day) = (Arc::clone(&self.daily_work), today.clone());
-        let work = tokio::task::spawn_blocking(move || work(&state_dir, &registry, &day));
+        let work = self
+            .work
+            .spawn_blocking(move || work(&state_dir, &registry, &day));
         match self.bounded(work, "daily cleanup").await {
             Ran::Done(Err(why)) => {
                 self.mark().daily_failed = Some(self.clock.now());

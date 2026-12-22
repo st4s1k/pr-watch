@@ -377,3 +377,14 @@ fn remove_instruction_refusal_keeps_refreshed_instructions() {
     assert_ne!(reply.message, "");
     assert_eq!(reply.instructions.items.len(), 1);
 }
+
+#[test]
+fn a_press_of_the_window_runs_its_programs_also_while_a_running_check_is_ended() {
+    let (prw, tokio, _state_dir, _sandbox) = runtime_prw();
+    prw_core::process::halt(true);
+    let halted = prw.on_thread(|_| prw_core::process::is_halted()).recv();
+    prw_core::process::halt(false);
+
+    assert_eq!(halted, Ok(false));
+    tokio.block_on(prw.runtime.shutdown("test"));
+}

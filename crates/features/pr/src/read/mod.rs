@@ -32,6 +32,7 @@ use prw_core::log::{self, OrLog};
 use prw_core::notify::Notice;
 use prw_core::process;
 use prw_core::reach::Reach;
+use prw_core::standin::StandIn;
 use prw_store::check::{FailedRepo, Place};
 use prw_store::keep;
 use prw_store::loginnote::LoginNote;
@@ -62,10 +63,7 @@ pub(super) struct CachedTeams {
 }
 
 fn limit() -> Duration {
-    let secs = std::env::var("PRW_REPO_LIMIT_SECS")
-        .ok()
-        .and_then(|secs| secs.parse().ok());
-    Duration::from_secs(secs.unwrap_or(LIMIT_SECS))
+    StandIn("PRW_REPO_LIMIT_SECS").secs_or(LIMIT_SECS)
 }
 
 fn waits(reach: Reach) -> bool {
@@ -355,7 +353,7 @@ impl Repos {
             clock,
         });
         if process::is_halted() {
-            return Err(usage("the check was stopped at its limit"));
+            return Err(usage("the check was ended"));
         }
         let mut read = Repos {
             branch_keys: ticket_keys.to_vec(),

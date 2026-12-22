@@ -3,6 +3,8 @@ use std::sync::mpsc::{channel, sync_channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use prw_core::process;
+
 use super::Typer;
 
 #[test]
@@ -111,4 +113,17 @@ fn finish_does_not_stall_on_mutex_while_push_blocks_on_full_channel() {
     let _ = pusher.join();
     let _ = finisher.join();
     assert_eq!(outcome, Ok(false));
+}
+
+#[test]
+fn a_message_is_typed_also_while_a_running_check_is_ended() {
+    let typer = Typer::start();
+    let (told, halted) = channel();
+    process::halt(true);
+    typer.push(move || told.send(process::is_halted()).unwrap());
+
+    assert!(typer.finish(Duration::from_secs(30)));
+    process::halt(false);
+
+    assert_eq!(halted.recv(), Ok(false));
 }

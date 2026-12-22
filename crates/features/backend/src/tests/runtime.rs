@@ -21,6 +21,8 @@ use prw_core::sessions::{MockSessions, Sessions};
 use prw_core::spans::Spans;
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
 use prw_core::tokens::Tokens;
+use prw_fix::Fixes;
+use prw_rebase::Rebases;
 use prw_sessions::record::Record;
 use prw_sessions::Session;
 use prw_store::applock::AppLock;
@@ -123,8 +125,12 @@ pub(crate) struct TestParts {
     pub(crate) board: MockTicketBoard,
     reads: Arc<AtomicUsize>,
     clock: Arc<dyn Clock>,
-    held: Option<Mutex<mpsc::Receiver<()>>>,
+    in_check: Hook,
+    in_job: Hook,
+    in_press: Hook,
 }
+
+type Hook = Box<dyn Fn() + Send + Sync>;
 
 impl TestParts {
     pub(crate) fn new() -> Self {
@@ -133,6 +139,12 @@ impl TestParts {
 
     pub(crate) fn signed_in() -> Self {
         Self::with_signed_in(true)
+    }
+
+    fn checking(in_check: Hook) -> Self {
+        let mut parts = Self::new();
+        parts.in_check = in_check;
+        parts
     }
 
     fn with_signed_in(signed_in: bool) -> Self {
@@ -158,7 +170,9 @@ impl TestParts {
             board,
             reads: Arc::new(AtomicUsize::new(0)),
             clock: Arc::new(TestClock),
-            held: None,
+            in_check: Box::new(|| {}),
+            in_job: Box::new(|| {}),
+            in_press: Box::new(|| {}),
         }
     }
 }
@@ -224,10 +238,22 @@ impl BackendParts for TestParts {
     }
 
     fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
-        if let Some(held) = &self.held {
-            let _ = held.lock().unwrap().recv();
-        }
+        (self.in_check)();
         None
+    }
+
+    fn fixes<'a>(
+        &'a self,
+        _state_dir: &'a StateDir,
+        _jira: Option<&'a dyn TicketBoard>,
+    ) -> Result<Fixes<'a>, &'a str> {
+        (self.in_job)();
+        Err("no fixes here")
+    }
+
+    fn rebases<'a>(&'a self, _state_dir: &'a StateDir) -> Result<Rebases<'a>, &'a str> {
+        (self.in_press)();
+        Err("no rebases here")
     }
 }
 
@@ -251,49 +277,252 @@ impl Clock for StillClock {
     }
 }
 
-struct Stuck {
+struct Checking {
     runtime: Arc<AppRuntime>,
     state_dir: StateDir,
     leave: mpsc::Receiver<Leave>,
-    let_go: mpsc::SyncSender<()>,
 }
 
-impl Stuck {
-    async fn start(name: &str) -> Stuck {
-        std::env::set_var("PRW_CHECK_LIMIT_SECS", "0");
-        std::env::set_var("PRW_CHECK_UNWIND_SECS", "0");
+impl Checking {
+    async fn start(name: &str, parts: TestParts) -> Checking {
         let dir = fresh_dir(&format!("prw-runtime-{name}"));
         let state_dir = StateDir::new(&dir);
         fs::write(state_dir.config(), "{}").unwrap();
         Logs::new(&state_dir).init();
         let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
-        let (let_go, held) = mpsc::sync_channel(1);
-        let mut parts = TestParts::new();
+        let mut parts = parts;
         parts.clock = Arc::new(StillClock);
-        parts.held = Some(Mutex::new(held));
+        parts
+            .board
+            .expect_check_login()
+            .returning(|| Err(Fail::NoLogin("no login".into())));
+        parts
+            .board
+            .expect_all_statuses()
+            .returning(|| Ok(Vec::new()));
         let (asked, leave) = mpsc::sync_channel(1);
         let runtime =
             AppRuntime::start(state_dir.clone(), Arc::new(parts), lock, None, Some(asked))
                 .await
                 .unwrap();
-        Stuck {
+        Checking {
             runtime,
             state_dir,
             leave,
-            let_go,
         }
+    }
+}
+
+struct DeafCheck {
+    entered: mpsc::Receiver<()>,
+    let_go: mpsc::SyncSender<()>,
+    hook: Hook,
+}
+
+impl DeafCheck {
+    fn new() -> DeafCheck {
+        let (entering, entered) = mpsc::sync_channel(1);
+        let (let_go, held) = mpsc::sync_channel(1);
+        let held = Mutex::new(held);
+        DeafCheck {
+            entered,
+            let_go,
+            hook: Box::new(move || {
+                let _ = entering.try_send(());
+                let _ = held.lock().unwrap().recv();
+            }),
+        }
+    }
+}
+
+async fn heard<T: Send + 'static>(from: mpsc::Receiver<T>) -> T {
+    tokio::task::spawn_blocking(move || from.recv_timeout(Duration::from_secs(30)))
+        .await
+        .unwrap()
+        .expect("it never came")
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_check_that_does_not_come_back_from_the_stop_keeps_the_lock_and_counts_as_stuck() {
+    std::env::set_var("PRW_STOP_TASKS_SECS", "0");
+    std::env::set_var("PRW_CHECK_UNWIND_SECS", "0");
+    let DeafCheck {
+        entered,
+        let_go,
+        hook,
+    } = DeafCheck::new();
+    let checking = Checking::start("deaf-check", TestParts::checking(hook)).await;
+    heard(entered).await;
+
+    checking.runtime.shutdown("test").await;
+
+    assert!(checking.runtime.watcher.stuck());
+    assert!(
+        AppLock::is_running(&checking.state_dir).unwrap(),
+        "the lock went while the check still runs"
+    );
+    drop(let_go);
+    let _ = fs::remove_dir_all(checking.state_dir.join(""));
+}
+
+#[cfg(unix)]
+#[allow(clippy::disallowed_methods)]
+mod check_in_a_program {
+    use prw_core::process;
+    use prw_store::prjob::{JobSpawning, PrWork};
+    use prw_types::prkey::{PrKey, PrNumber};
+
+    use super::*;
+
+    const CHECK_ENDED: &str = "app: the running check was ended";
+
+    impl Checking {
+        fn log(&self) -> String {
+            fs::read_to_string(self.state_dir.log(log::ACTIONS)).unwrap()
+        }
+
+        fn errors(&self) -> Vec<String> {
+            prw_errors::Record::list(&self.runtime.reader().unwrap(), false)
+                .unwrap()
+                .into_iter()
+                .map(|record| record.message)
+                .collect()
+        }
+    }
+
+    fn a_program(secs: &str) -> Result<(), process::Failed> {
+        let mut sleep = std::process::Command::new("sleep");
+        sleep.arg(secs);
+        process::run(sleep, "sleep", Duration::from_secs(60)).map(drop)
+    }
+
+    struct CheckInAProgram {
+        entered: mpsc::Receiver<()>,
+        ended: mpsc::Receiver<Result<(), process::Failed>>,
+        hook: Hook,
+    }
+
+    impl CheckInAProgram {
+        fn new() -> CheckInAProgram {
+            let (entering, entered) = mpsc::sync_channel(1);
+            let (ending, ended) = mpsc::sync_channel(1);
+            CheckInAProgram {
+                entered,
+                ended,
+                hook: Box::new(move || {
+                    let _ = entering.try_send(());
+                    let _ = ending.try_send(a_program("40"));
+                }),
+            }
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_stop_ends_the_program_of_the_running_check_and_keeps_no_error() {
+        std::env::set_var("PRW_STOP_TASKS_SECS", "0");
+        std::env::set_var("PRW_UPDATE_TICK", "off");
+        let CheckInAProgram {
+            entered,
+            ended,
+            hook,
+        } = CheckInAProgram::new();
+        let checking = Checking::start("ends-check", TestParts::checking(hook)).await;
+        heard(entered).await;
+
+        let began = clock::begin();
+        checking.runtime.shutdown("test").await;
+        let took = clock::elapsed(began);
+
+        let check = ended.try_recv();
+        assert!(
+            matches!(check, Ok(Err(process::Failed::Halted(_)))),
+            "the check did not come back before the stop ended: {check:?}"
+        );
+        assert!(took < 9.0, "the stop took {took} s");
+        assert!(!AppLock::is_running(&checking.state_dir).unwrap());
+        assert!(!checking.runtime.watcher.stuck());
+        assert_eq!(checking.errors(), Vec::<String>::new());
+        let log = checking.log();
+        assert_eq!(log.matches(CHECK_ENDED).count(), 1, "{log}");
+        let _ = fs::remove_dir_all(checking.state_dir.join(""));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_pr_job_goes_on_to_its_end_while_the_stop_ends_the_check() {
+        std::env::set_var("PRW_STOP_TASKS_SECS", "0");
+        let CheckInAProgram {
+            entered,
+            ended,
+            hook,
+        } = CheckInAProgram::new();
+        let (starting, started) = mpsc::sync_channel(1);
+        let (ending, job_ended) = mpsc::sync_channel(1);
+        let mut parts = TestParts::checking(hook);
+        parts.in_job = Box::new(move || {
+            let _ = starting.send(());
+            let _ = ending.send(a_program("1"));
+        });
+        let checking = Checking::start("job-goes-on", parts).await;
+        heard(entered).await;
+        checking.runtime.jobs.spawn("acme/orders#1", PrWork::Fix);
+        heard(started).await;
+
+        checking.runtime.shutdown("test").await;
+
+        let job = job_ended.try_recv();
+        assert!(matches!(job, Ok(Ok(()))), "the job was ended: {job:?}");
+        let check = ended.try_recv();
+        assert!(matches!(check, Ok(Err(_))), "the check went on: {check:?}");
+        let _ = fs::remove_dir_all(checking.state_dir.join(""));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_program_of_a_press_goes_on_to_its_end_after_the_stop_ended_the_check() {
+        std::env::set_var("PRW_STOP_TASKS_SECS", "0");
+        let CheckInAProgram {
+            entered,
+            ended,
+            hook,
+        } = CheckInAProgram::new();
+        let (starting, started) = mpsc::sync_channel(1);
+        let (ending, press_ended) = mpsc::sync_channel(1);
+        let mut parts = TestParts::checking(hook);
+        parts.in_press = Box::new(move || {
+            let _ = starting.send(());
+            let _ = ending.send(a_program("1"));
+        });
+        let checking = Checking::start("press-goes-on", parts).await;
+        heard(entered).await;
+        let pressing = Arc::clone(&checking.runtime);
+        let press = tokio::spawn(async move {
+            let button =
+                Button::ConflictSolve(PrKey::new("orders".parse().unwrap(), PrNumber::new(1)));
+            Buttons::press_button_async(&pressing, button, false).await
+        });
+        heard(started).await;
+
+        checking.runtime.shutdown("test").await;
+
+        let pressed = heard(press_ended).await;
+        assert!(pressed.is_ok(), "the press was ended: {pressed:?}");
+        let check = ended.try_recv();
+        assert!(matches!(check, Ok(Err(_))), "the check went on: {check:?}");
+        let _ = press.await;
+        let _ = fs::remove_dir_all(checking.state_dir.join(""));
     }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_stopped_check_that_still_runs_asks_the_window_for_a_restart_and_the_stop_keeps_the_lock()
 {
-    let Stuck {
+    std::env::set_var("PRW_CHECK_LIMIT_SECS", "0");
+    std::env::set_var("PRW_CHECK_UNWIND_SECS", "0");
+    let DeafCheck { let_go, hook, .. } = DeafCheck::new();
+    let Checking {
         runtime,
         state_dir,
         leave,
-        let_go,
-    } = Stuck::start("stuck").await;
+    } = Checking::start("stuck", TestParts::checking(hook)).await;
 
     let asked = tokio::task::spawn_blocking(move || leave.recv_timeout(Duration::from_secs(30)))
         .await

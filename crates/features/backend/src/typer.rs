@@ -4,6 +4,8 @@ use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use prw_core::process;
+
 type Job = Box<dyn FnOnce() + Send>;
 
 pub struct Typer {
@@ -25,7 +27,7 @@ impl Typer {
         std::thread::spawn(move || {
             let _running = running;
             for job in waiting {
-                let _ = catch_unwind(AssertUnwindSafe(job));
+                let _ = catch_unwind(AssertUnwindSafe(|| process::beside_the_check(job)));
                 counted.fetch_sub(1, Ordering::SeqCst);
             }
         });

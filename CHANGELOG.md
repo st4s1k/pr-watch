@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### After an update the old PR Watch is really gone before the new one starts, also when a check was running
+
+- **Fixed** When PR Watch quits or restarts for an update while a check runs, it now ends that check, so the old app is gone before the new one starts. Before, the old app went on with a slow check without a window. The new one opened beside it, so you saw two Dock icons and two checks worked on the same PRs. A PR job that runs still gets its time. A button you pressed, such as **Push**, still does its work, and a chat message you sent is still typed.
+
 ### Delete branch stops when GitHub's list of open PRs on the branch cannot be read whole
 
 - **Fixed** **Delete branch** now stops when GitHub's list of open PRs on the branch names a PR without its number. Before, that PR was left out, and the branch could be deleted under it.

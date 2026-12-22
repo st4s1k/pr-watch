@@ -182,7 +182,9 @@ impl SessionRoutes {
                 () = tokio::time::sleep(every) => {}
             }
             let looking = Arc::clone(&runtime);
-            let _ = tokio::task::spawn_blocking(move || Self::tick_once(&looking)).await;
+            let _ = runtime
+                .spawn_beside(move || Self::tick_once(&looking))
+                .await;
         }
     }
 

@@ -10,6 +10,7 @@ use arc_swap::ArcSwap;
 use prw_action::action::LoopButton;
 use prw_core::laststatus::LastStatus;
 use prw_core::log::{self, OrLog};
+use prw_core::process;
 use prw_firstrun::login::CliLogin;
 use prw_loop::{Restart, Watcher};
 use prw_pr::check::Check;
@@ -25,6 +26,8 @@ use prw_types::leave::Leave;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 use tokio::sync::Notify;
+use tokio::task::JoinHandle;
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use crate::askwrites::{AskAnswered, AskDone, AsksBefore, AsksListed};
@@ -42,13 +45,11 @@ use crate::prjobs::{PrJobs, PressJobs};
 use crate::sessions::SessionRoutes;
 use crate::slices::{Sent, Slices};
 use crate::slow::Slow;
+use crate::stopwaits::StopWaits;
 use crate::tasks::Tasks;
 use crate::typer::Typer;
 use crate::updatepress::UpdatePress;
 use crate::writer::{DbWriter, WriteHandle};
-
-const STOP: Duration = Duration::from_secs(5);
-const TYPED: Duration = Duration::from_secs(20);
 
 type ChangeCallback = Arc<dyn Fn() + Send + Sync>;
 
@@ -488,7 +489,7 @@ impl AppRuntime {
         self.spawn_task("ask", async move {
             let mut answer = rt.watcher.act(button).await;
             let read = Arc::clone(&rt);
-            let status = tokio::task::spawn_blocking(move || {
+            let status = rt.spawn_beside(move || {
                 CardRoutes::status_typed(&read.state_dir, &read.registry, &*read.parts, Some(&read))
             });
             if let Ok(Ok(state)) = status.await {
@@ -501,6 +502,14 @@ impl AppRuntime {
                 .or_log("finish ask");
             drop(flight);
         });
+    }
+
+    pub(crate) fn spawn_beside<R: Send + 'static>(
+        &self,
+        work: impl FnOnce() -> R + Send + 'static,
+    ) -> JoinHandle<R> {
+        self.tokio
+            .spawn_blocking(move || process::beside_the_check(work))
     }
 
     pub fn block_on<F: Future>(&self, future: F) -> F::Output {
@@ -523,6 +532,8 @@ impl AppRuntime {
         if self.stopped.swap(true, Ordering::AcqRel) {
             return;
         }
+        let waits = StopWaits::read();
+        let typed_by = Instant::now() + waits.tasks + waits.typed;
         self.cancel.cancel();
         self.watch_wake.notify_one();
         let tasks = self
@@ -531,9 +542,10 @@ impl AppRuntime {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take();
         if let Some(mut tasks) = tasks {
-            tasks.stop(STOP).await;
+            tasks.stop(waits.tasks).await;
         }
-        let running = tokio::task::block_in_place(|| self.jobs.left_after(STOP));
+        let check_by = self.watcher.end_running();
+        let running = tokio::task::block_in_place(|| self.jobs.left_after(waits.jobs));
         if running > 0 {
             log::action(&format!(
                 "app: {running} PR job(s) still ran at the stop: the next start reads them again"
@@ -543,10 +555,14 @@ impl AppRuntime {
         if left > 0 {
             log::action(&format!("app: stops once {left} chat message(s) are typed"));
         }
-        if !tokio::task::block_in_place(|| self.typer.finish(TYPED)) {
+        if !tokio::task::block_in_place(|| {
+            self.typer
+                .finish(typed_by.saturating_duration_since(Instant::now()))
+        }) {
             let left = self.typer.left();
             log::action(&format!("app: {left} chat message(s) were not typed"));
         }
+        self.watcher.wait_ended(check_by).await;
         let writer = self
             .writer
             .lock()

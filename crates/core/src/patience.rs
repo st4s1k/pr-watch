@@ -11,6 +11,10 @@ impl Patience {
         poll: Duration::from_millis(200),
     };
 
+    pub const fn limit(&self) -> Duration {
+        self.limit
+    }
+
     pub fn until(&self, mut done: impl FnMut() -> bool, mut pause: impl FnMut(Duration)) -> bool {
         let polls = self.limit.as_millis() / self.poll.as_millis();
         for _ in 0..polls {

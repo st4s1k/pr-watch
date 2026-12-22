@@ -19,7 +19,7 @@ prw-pr.workspace = true
 prw-store.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
-tokio-util.workspace = true
+tokio-util = { workspace = true, features = ["rt"] }
 tracing.workspace = true
 
 [dev-dependencies]

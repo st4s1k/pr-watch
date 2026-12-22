@@ -52,6 +52,7 @@ pub mod sessions;
 pub mod sessionskills;
 pub mod spanday;
 pub mod spans;
+pub mod standin;
 pub mod started;
 pub mod state;
 pub mod support;

@@ -46,6 +46,7 @@ use prw_backend::updatepress::UpdatePress;
 use prw_backend::usagepress::UsagePress;
 use prw_backend::welcomepress::WelcomeRoutes;
 use prw_backend::AppRuntime;
+use prw_core::process;
 use prw_types::prkey::{PrKey, PrNumber};
 use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
@@ -106,7 +107,8 @@ impl BackendPrw {
         ask: impl FnOnce(&Arc<AppRuntime>) -> T + Send + 'static,
     ) -> Receiver<T> {
         let runtime = Arc::clone(&self.runtime);
-        self.wake.on_thread(move || ask(&runtime))
+        self.wake
+            .on_thread(move || process::beside_the_check(|| ask(&runtime)))
     }
 }
 

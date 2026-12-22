@@ -61,6 +61,7 @@ pub mod settingspress;
 pub mod slices;
 pub mod slow;
 mod statecache;
+mod stopwaits;
 mod tasks;
 pub mod tickets;
 pub mod toolspress;

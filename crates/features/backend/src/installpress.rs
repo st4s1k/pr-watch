@@ -13,10 +13,9 @@ pub struct InstallPress;
 impl InstallPress {
     pub async fn run(runtime: Arc<AppRuntime>, ask: Ask) -> Result<Outcome, Uninstall> {
         let (dir, parts) = (runtime.state_dir.clone(), Arc::clone(&runtime.parts));
-        let done = tokio::task::spawn_blocking(move || {
-            Removal::new(&dir, parts.sessions(), parts.tokens(), &ask).run()
-        })
-        .await??;
+        let done = runtime
+            .spawn_beside(move || Removal::new(&dir, parts.sessions(), parts.tokens(), &ask).run())
+            .await??;
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_secs(1)).await;
             runtime.request_quit();

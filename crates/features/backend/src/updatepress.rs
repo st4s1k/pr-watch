@@ -171,7 +171,7 @@ impl UpdatePress {
     pub async fn follow(runtime: Arc<AppRuntime>, stop: CancellationToken) {
         loop {
             let (dir, parts) = (runtime.state_dir.clone(), Arc::clone(&runtime.parts));
-            let tick = tokio::task::spawn_blocking(move || {
+            let tick = runtime.spawn_beside(move || {
                 prw_updates::Updates::of(
                     &dir,
                     parts.git(),

@@ -69,14 +69,7 @@ impl Outcome {
         }
     }
 
-    fn told(
-        state_dir: &StateDir,
-        clock: &dyn Clock,
-        notifier: &dyn Notifier,
-        steps: &Steps,
-        report: &Checked,
-        logins: &dyn Logins,
-    ) -> Self {
+    fn keep_errors(state_dir: &StateDir, report: &Checked) {
         for (repo, why) in &report.failed {
             Self::reported(state_dir, Some(repo), why);
         }
@@ -88,6 +81,19 @@ impl Outcome {
         }
         prw_errors::Record::recovered_unnamed(state_dir, "watcher");
         prw_errors::Record::announce_recovered(state_dir);
+    }
+
+    fn told(
+        state_dir: &StateDir,
+        clock: &dyn Clock,
+        notifier: &dyn Notifier,
+        steps: &Steps,
+        report: &Checked,
+        logins: &dyn Logins,
+    ) -> Self {
+        if !process::is_halted() {
+            Self::keep_errors(state_dir, report);
+        }
         let again = report.again();
         let found = events::of(report);
         let teller = Teller::new(Settings::of(state_dir), clock.now(), notifier);

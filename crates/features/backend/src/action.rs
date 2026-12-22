@@ -123,11 +123,10 @@ impl Buttons {
             }),
             other => {
                 let rt = Arc::clone(runtime);
-                return tokio::task::spawn_blocking(move || {
-                    Self::press_button(&rt, other, from_panel)
-                })
-                .await
-                .unwrap_or_else(|_| Err(Refusal::failed("the press broke")));
+                return runtime
+                    .spawn_beside(move || Self::press_button(&rt, other, from_panel))
+                    .await
+                    .unwrap_or_else(|_| Err(Refusal::failed("the press broke")));
             }
         };
         if result.is_ok() {

@@ -140,7 +140,7 @@ impl ChatRoutes {
 
     fn ask_chips(runtime: &Arc<AppRuntime>, id: String, with_card: bool) {
         let rt = Arc::clone(runtime);
-        runtime.tokio.spawn_blocking(move || {
+        runtime.spawn_beside(move || {
             if rt.cancel.is_cancelled() {
                 return;
             }
@@ -366,7 +366,7 @@ impl ChatRoutes {
     fn finish(runtime: &AppRuntime, ended: Hosted) {
         let state_dir = runtime.state_dir.clone();
         let parts = Arc::clone(&runtime.parts);
-        runtime.tokio.spawn_blocking(move || {
+        runtime.spawn_beside(move || {
             ChatSession::finish(&state_dir, parts.sessions(), parts.programs(), &ended);
         });
     }

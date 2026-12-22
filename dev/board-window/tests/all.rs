@@ -57,6 +57,7 @@ mod devedition;
 mod devhealth;
 mod devhome;
 mod devsetup;
+mod devwindow;
 mod digs;
 mod digwait;
 mod discuss;

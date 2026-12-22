@@ -2003,8 +2003,17 @@ fn every_settings_section_uses_checkboxes_with_no_switches_or_typed_info() {
             "{}: Settings must have no typed (i) labels",
             section.label()
         );
+        let pane = h
+            .state()
+            .pane_rect(Pane::Settings)
+            .expect("the Settings pane is shown");
+        let pane_to_its_last_row =
+            egui::Rect::from_x_y_ranges(pane.x_range(), pane.top()..=f32::INFINITY);
         for node in h.query_all_by_role(egui::Role::CheckBox) {
             let rect = node.rect();
+            if !pane_to_its_last_row.contains(rect.center()) {
+                continue;
+            }
             assert!(
                 rect.width() < prw_ui::widgets::SWITCH_WIDTH,
                 "{}: CheckBox {:?} has switch width {} (expected < {})",

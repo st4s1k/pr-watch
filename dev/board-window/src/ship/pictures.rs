@@ -12,7 +12,7 @@ use std::process::Command;
 use std::time::Instant;
 
 const APP_SCENES: &str = "test(=docs::docs_pictures)";
-const DEV_SCENES: &str = "test(=docs::dev_pictures)";
+const DEV_SCENES: &str = "test(=docs::developer::dev_pictures)";
 const DRAWN: &str = "target/docs-pictures";
 pub const MANIFEST: &str = "docs/screenshots.json";
 pub const PICTURES_FAILED: &str = "docs-pictures.failed";

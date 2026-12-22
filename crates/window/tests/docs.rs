@@ -27,8 +27,6 @@ use std::path::{Path, PathBuf};
 const WINDOW: Vec2 = vec2(1600.0, 900.0);
 const PANEL: &str = include_str!("worlds/panel.json");
 const PANEL_OFF: &str = include_str!("worlds/panel-off.json");
-#[cfg(feature = "dev")]
-const DEVBOARD: &str = include_str!("worlds/devboard.json");
 
 struct Row {
     path: &'static str,
@@ -635,40 +633,6 @@ fn themes(target: Option<&Path>) {
     save_image(&sheet, target);
 }
 
-#[cfg(feature = "dev")]
-fn devboard_scene(target: Option<&Path>) {
-    let mut read: serde_json::Value =
-        serde_json::from_str(DEVBOARD).expect("valid devboard world fixture");
-    let settings = prw_dev::reader::settings::Settings {
-        auto_scale_workers: true,
-        ..prw_dev::reader::settings::Settings::default()
-    };
-    read["settings"] = serde_json::to_value(settings).expect("serialize devboard settings");
-    let mut harness = opened(Pane::Lanes, WINDOW, plain(), move |app| {
-        app.frame.set_dev_tools(true);
-        app.state.dev_panes.set_board(prw_dev::Board::new(read));
-        app.frame.open_tool(Tool::BuildUsage);
-    });
-    keep(&mut harness, target);
-}
-
-#[cfg(feature = "dev")]
-#[test]
-fn dev_pictures() {
-    fix_clock();
-    let folder = std::env::var_os("PRW_PICTURES").map(PathBuf::from);
-    for row in &ROWS {
-        if !matches!(row.source, Source::Dev) {
-            continue;
-        }
-        let target = folder.as_ref().map(|folder| folder.join(row.path));
-        devboard_scene(target.as_deref());
-        if let Some(target) = target {
-            assert!(target.is_file(), "{} was not drawn", row.path);
-        }
-    }
-}
-
 #[test]
 fn docs_pictures() {
     fix_clock();
@@ -768,4 +732,43 @@ fn every_row_has_a_scene() {
         .map(|row| row.path)
         .collect();
     assert_eq!(without, drawn_by_hand);
+}
+
+#[cfg(feature = "dev")]
+mod developer {
+    use super::*;
+
+    const DEVBOARD: &str = include_str!("worlds/devboard.json");
+
+    fn devboard_scene(target: Option<&Path>) {
+        let mut read: serde_json::Value =
+            serde_json::from_str(DEVBOARD).expect("valid devboard world fixture");
+        let settings = prw_dev::reader::settings::Settings {
+            auto_scale_workers: true,
+            ..prw_dev::reader::settings::Settings::default()
+        };
+        read["settings"] = serde_json::to_value(settings).expect("serialize devboard settings");
+        let mut harness = opened(Pane::Lanes, WINDOW, plain(), move |app| {
+            app.frame.set_dev_tools(true);
+            app.state.dev_panes.set_board(prw_dev::Board::new(read));
+            app.frame.open_tool(Tool::BuildUsage);
+        });
+        keep(&mut harness, target);
+    }
+
+    #[test]
+    fn dev_pictures() {
+        fix_clock();
+        let folder = std::env::var_os("PRW_PICTURES").map(PathBuf::from);
+        for row in &ROWS {
+            if !matches!(row.source, Source::Dev) {
+                continue;
+            }
+            let target = folder.as_ref().map(|folder| folder.join(row.path));
+            devboard_scene(target.as_deref());
+            if let Some(target) = target {
+                assert!(target.is_file(), "{} was not drawn", row.path);
+            }
+        }
+    }
 }

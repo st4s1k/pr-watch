@@ -506,102 +506,106 @@ fn wide_window_docks_chat_beside_draft_without_back() {
 }
 
 #[cfg(feature = "dev")]
-#[test]
-fn narrow_window_dev_side_panes_fill_with_back_and_no_overlap() {
-    use prw_dev::Board;
-    use serde_json::json;
-    let tools = [
-        Tool::BuildUsage,
-        Tool::BuildActivity,
-        Tool::BuildAlerts,
-        Tool::Topics,
-        Tool::BuildSettings,
-    ];
-    let board = json!({
-        "now": "12:00",
-        "usage": {
-            "line": {
-                "Ok": {
-                    "plan": "Max",
-                    "week": 34.5,
-                    "week_used": 34.5,
-                    "window": 18.0,
-                    "window_resets": "14:00",
-                    "calendar": 40.0,
-                    "pace": "behind",
-                    "reset_at": 1764000000
-                }
-            },
-            "series": {
-                "Ok": {
-                    "now": 1763900000,
-                    "reset": 1764000000,
-                    "used": [[0.0, 0.0], [3.0, 34.5]],
-                    "builds": [[0.0, 0.0], [3.0, 12.0]],
-                    "prwatch": [[0.0, 0.0], [3.0, 3.0]]
-                }
-            },
-            "gate": {
-                "mode": "calendar",
-                "points": 12.0,
-                "gap": 0.0,
-                "pause_start": 0.0,
-                "corner": 0.0,
-                "keep_day": 0.0,
-                "follow_line": false,
-                "spend": 0.0,
-                "spend_until": "",
-                "spend_at": 0,
-                "spend_end": 0,
-                "bad": {}
-            },
-            "held": null,
-            "credit": { "Ok": null }
-        },
-        "settings": {
-            "on": { "on": [false, false, true, false, false, false] },
-            "auto_update": true,
-            "lanes": {},
-            "jobs": {},
-            "by_size": {},
-            "orders": { "plan": [], "build": [] }
-        },
-        "holds": { "lanes": {}, "jobs": {}, "pause": null, "stop": null },
-        "runners": {},
-        "jobs": { "Ok": [] },
-        "lanes": {},
-        "queues": {},
-        "doneMarks": {},
-        "sessions": { "Ok": { "runner": [], "yours": [], "others": [], "cleanup": [], "bad": [], "ps": null } },
-        "errors": { "Ok": { "none_yet": true, "rows": [], "bad": [], "counts": { "came_back": 0, "handled_today": 0, "in_progress": 0, "flow": 0 } } },
-        "released": { "Ok": { "today": 0, "rows": [], "bad": [] } },
-        "shares": { "Ok": null }
-    });
-    for tool in tools {
-        let (prw, _) = Watching::new();
-        let mut harness = window_sized(
-            &format!("narrow-dev-{tool:?}.json"),
-            prw,
-            vec2(520.0, HEIGHT),
-        );
-        harness
-            .state_mut()
-            .state
-            .dev_panes
-            .set_board(Board::new(board.clone()));
-        harness.state_mut().close_pane(Pane::Detail);
-        harness.state_mut().focus_pane(tool.pane());
-        harness.run_steps(6);
+mod developer {
+    use super::*;
 
-        assert!(has_back(&harness), "expected Back link for {tool:?}");
-        let rect = harness
-            .state()
-            .pane_rect(tool.pane())
-            .expect("dev pane rect");
-        assert!(
-            rect.width() >= 520.0 - 100.0,
-            "{tool:?} rect {rect:?} did not fill between rails"
-        );
-        assert_clean(&harness, 520.0);
+    #[test]
+    fn narrow_window_dev_side_panes_fill_with_back_and_no_overlap() {
+        use prw_dev::Board;
+        use serde_json::json;
+        let tools = [
+            Tool::BuildUsage,
+            Tool::BuildActivity,
+            Tool::BuildAlerts,
+            Tool::Topics,
+            Tool::BuildSettings,
+        ];
+        let board = json!({
+            "now": "12:00",
+            "usage": {
+                "line": {
+                    "Ok": {
+                        "plan": "Max",
+                        "week": 34.5,
+                        "week_used": 34.5,
+                        "window": 18.0,
+                        "window_resets": "14:00",
+                        "calendar": 40.0,
+                        "pace": "behind",
+                        "reset_at": 1764000000
+                    }
+                },
+                "series": {
+                    "Ok": {
+                        "now": 1763900000,
+                        "reset": 1764000000,
+                        "used": [[0.0, 0.0], [3.0, 34.5]],
+                        "builds": [[0.0, 0.0], [3.0, 12.0]],
+                        "prwatch": [[0.0, 0.0], [3.0, 3.0]]
+                    }
+                },
+                "gate": {
+                    "mode": "calendar",
+                    "points": 12.0,
+                    "gap": 0.0,
+                    "pause_start": 0.0,
+                    "corner": 0.0,
+                    "keep_day": 0.0,
+                    "follow_line": false,
+                    "spend": 0.0,
+                    "spend_until": "",
+                    "spend_at": 0,
+                    "spend_end": 0,
+                    "bad": {}
+                },
+                "held": null,
+                "credit": { "Ok": null }
+            },
+            "settings": {
+                "on": { "on": [false, false, true, false, false, false] },
+                "auto_update": true,
+                "lanes": {},
+                "jobs": {},
+                "by_size": {},
+                "orders": { "plan": [], "build": [] }
+            },
+            "holds": { "lanes": {}, "jobs": {}, "pause": null, "stop": null },
+            "runners": {},
+            "jobs": { "Ok": [] },
+            "lanes": {},
+            "queues": {},
+            "doneMarks": {},
+            "sessions": { "Ok": { "runner": [], "yours": [], "others": [], "cleanup": [], "bad": [], "ps": null } },
+            "errors": { "Ok": { "none_yet": true, "rows": [], "bad": [], "counts": { "came_back": 0, "handled_today": 0, "in_progress": 0, "flow": 0 } } },
+            "released": { "Ok": { "today": 0, "rows": [], "bad": [] } },
+            "shares": { "Ok": null }
+        });
+        for tool in tools {
+            let (prw, _) = Watching::new();
+            let mut harness = window_sized(
+                &format!("narrow-dev-{tool:?}.json"),
+                prw,
+                vec2(520.0, HEIGHT),
+            );
+            harness
+                .state_mut()
+                .state
+                .dev_panes
+                .set_board(Board::new(board.clone()));
+            harness.state_mut().close_pane(Pane::Detail);
+            harness.state_mut().focus_pane(tool.pane());
+            harness.run_steps(6);
+
+            assert!(has_back(&harness), "expected Back link for {tool:?}");
+            let rect = harness
+                .state()
+                .pane_rect(tool.pane())
+                .expect("dev pane rect");
+            assert!(
+                rect.width() >= 520.0 - 100.0,
+                "{tool:?} rect {rect:?} did not fill between rails"
+            );
+            assert_clean(&harness, 520.0);
+        }
     }
 }

@@ -197,65 +197,6 @@ fn window_options_attach_app_icon() {
     assert_eq!(icon.rgba.len(), 256 * 256 * 4);
 }
 
-#[cfg(feature = "dev")]
-#[test]
-fn dev_window_icon_has_corner_tab_with_code_glyph_and_differs_from_standard() {
-    let dev = AppIcon::window_icon();
-    let standard = AppIcon::render_rgba(AppIcon::SVG, 256).unwrap();
-    assert_ne!(dev.rgba, standard, "dev icon differs from standard icon");
-
-    let px = |x: usize, y: usize| -> [u8; 4] {
-        let i = (y * 256 + x) * 4;
-        [
-            dev.rgba[i],
-            dev.rgba[i + 1],
-            dev.rgba[i + 2],
-            dev.rgba[i + 3],
-        ]
-    };
-
-    let tab_bg = px(154, 192);
-    assert!(
-        tab_bg[0] < 40 && tab_bg[1] < 50 && tab_bg[2] < 70 && tab_bg[3] == 255,
-        "bottom right corner tab is dark navy: {tab_bg:?}"
-    );
-
-    let slash = px(188, 204);
-    assert!(
-        slash[0] > 230 && slash[1] > 230 && slash[2] > 230 && slash[3] == 255,
-        "center of corner tab has white </> slash: {slash:?}"
-    );
-
-    let top_right = px(210, 72);
-    assert!(
-        top_right[2] > 180 && top_right[3] == 255,
-        "top right remains blue tile: {top_right:?}"
-    );
-}
-
-#[cfg(feature = "dev")]
-#[test]
-fn dev_icon_draws_no_pixel_outside_the_main_icon_shape() {
-    let main = AppIcon::render_rgba(AppIcon::SVG, 1024).unwrap();
-    let dev = AppIcon::render_rgba(AppIcon::DEV_SVG, 1024).unwrap();
-    let outside: Vec<usize> = dev
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .zip(main.as_chunks::<4>().0)
-        .enumerate()
-        .filter(|(_, (d, m))| d[3] > 0 && m[3] == 0)
-        .map(|(i, _)| i)
-        .collect();
-    assert!(
-        outside.is_empty(),
-        "{} dev icon pixels lie outside the main icon, first at ({}, {})",
-        outside.len(),
-        outside[0] % 1024,
-        outside[0] / 1024
-    );
-}
-
 #[cfg(not(feature = "plus"))]
 #[test]
 fn standard_window_icon_matches_standard_svg() {
@@ -272,4 +213,66 @@ fn plus_window_icon_matches_plus_svg() {
     let standard = AppIcon::render_rgba(AppIcon::SVG, 256).unwrap();
     assert_eq!(icon.rgba, plus);
     assert_ne!(icon.rgba, standard);
+}
+
+#[cfg(feature = "dev")]
+mod developer {
+    use super::*;
+
+    #[test]
+    fn dev_window_icon_has_corner_tab_with_code_glyph_and_differs_from_standard() {
+        let dev = AppIcon::window_icon();
+        let standard = AppIcon::render_rgba(AppIcon::SVG, 256).unwrap();
+        assert_ne!(dev.rgba, standard, "dev icon differs from standard icon");
+
+        let px = |x: usize, y: usize| -> [u8; 4] {
+            let i = (y * 256 + x) * 4;
+            [
+                dev.rgba[i],
+                dev.rgba[i + 1],
+                dev.rgba[i + 2],
+                dev.rgba[i + 3],
+            ]
+        };
+
+        let tab_bg = px(154, 192);
+        assert!(
+            tab_bg[0] < 40 && tab_bg[1] < 50 && tab_bg[2] < 70 && tab_bg[3] == 255,
+            "bottom right corner tab is dark navy: {tab_bg:?}"
+        );
+
+        let slash = px(188, 204);
+        assert!(
+            slash[0] > 230 && slash[1] > 230 && slash[2] > 230 && slash[3] == 255,
+            "center of corner tab has white </> slash: {slash:?}"
+        );
+
+        let top_right = px(210, 72);
+        assert!(
+            top_right[2] > 180 && top_right[3] == 255,
+            "top right remains blue tile: {top_right:?}"
+        );
+    }
+
+    #[test]
+    fn dev_icon_draws_no_pixel_outside_the_main_icon_shape() {
+        let main = AppIcon::render_rgba(AppIcon::SVG, 1024).unwrap();
+        let dev = AppIcon::render_rgba(AppIcon::DEV_SVG, 1024).unwrap();
+        let outside: Vec<usize> = dev
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(main.as_chunks::<4>().0)
+            .enumerate()
+            .filter(|(_, (d, m))| d[3] > 0 && m[3] == 0)
+            .map(|(i, _)| i)
+            .collect();
+        assert!(
+            outside.is_empty(),
+            "{} dev icon pixels lie outside the main icon, first at ({}, {})",
+            outside.len(),
+            outside[0] % 1024,
+            outside[0] / 1024
+        );
+    }
 }

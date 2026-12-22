@@ -2,11 +2,11 @@
 # where the tests job reads all three systems (dev/board-window/src/testsjob/systems.rs), on ci/** pushes, and for release
 # suites on ci/release (dev/board-window/src/testsjob/actions.rs); each job named by its system on GitHub-hosted runners. macOS runs as two jobs,
 # macos-1 and macos-2: the tests split in two by nextest's slice partition, as linux-check.yml splits; fmt, Clippy and
-# doctests run in the first, the dev tests (only those the step Test does not run, the filter of linux-check.yml) in the
-# second. Every job reads the kept build of its system and saves none (.github/actions/kept-build). A dispatch with the
-# inputs system and tests runs only that system and only those tests (prw-dev run linux-test or windows-test
-# with a filter). A dispatch with the input threads runs that many tests at once
-# (empty: 8 on macOS, the config's 4 on Linux and Windows).
+# doctests run in the first, the dev tests in the second: every test of the window once more, built with the feature dev,
+# and the dev chat's tests of prw-app (a landing runs only the tests the dev build alone has, linux-check.yml). Every job
+# reads the kept build of its system and saves none (.github/actions/kept-build). A dispatch with the inputs system and
+# tests runs only that system and only those tests (prw-dev run linux-test or windows-test with a filter). A dispatch
+# with the input threads runs that many tests at once (empty: 8 on macOS, the config's 4 on Linux and Windows).
 name: rust
 
 on:
@@ -99,7 +99,7 @@ jobs:
         env:
           THREADS: ${{ inputs.threads || (runner.os == 'macOS' && '8' || '') }}
         run: |
-          "$HOME/.cargo/bin/cargo" nextest run --no-fail-fast --profile ci -p prw-app -p prw-window --features dev -E '(package(=prw-app) & (binary(=pr-watch-app) | test(/^devchat::/))) | (package(=prw-window) & (test(/^(devchat|devpanes|profile|uikit|windowhosts|usageline|devchatbutton::developer)::/) | test(/^icon::dev_/) | test(/^iconbar::build_notifications_uses_bell_icon$/) | test(/^look::ui_kit_picture$/) | test(/^frame::(a_developer_build_lists_the_ui_kit_in_the_view_menu|keys_show_the_nth_pane_and_the_next_one|ctrl_tab_steps_through_the_tools_of_a_slot_and_wraps)$/) | test(/^tray::.*the_status_item_is_made_with_the_fixed_autosave_name$/))) | not (package(=prw-app) | package(=prw-window))' ${THREADS:+--test-threads=$THREADS}
+          "$HOME/.cargo/bin/cargo" nextest run --no-fail-fast --profile ci -p prw-app -p prw-window --features dev -E '(package(=prw-app) & (binary(=pr-watch-app) | test(/^devchat::/))) | package(=prw-window)' ${THREADS:+--test-threads=$THREADS}
 
       - name: Doctests                               # nextest runs none
         if: ${{ !inputs.tests && matrix.part != 2 }}

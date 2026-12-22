@@ -43,8 +43,8 @@ app's. Compare them with each other, not with a stopwatch.
 Measured on 2026-11-24 on this Mac, with a load average over 100 (other builds were running). Each number is the best of
 four runs of the test, so a quiet Mac may give less.
 
-The runner's check does not pass `--features dev`, so `cargo nextest run` of the whole workspace skips this test and the
-UI kit's. Run both by hand with `--features dev`.
+`cargo nextest run` of the whole workspace does not pass `--features dev`, so it skips this test and the UI kit's. The
+landing's dev step and the night's run pass it and run both.
 
 ## Each screen
 

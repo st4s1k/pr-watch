@@ -92,22 +92,27 @@ mod status_item {
         );
     }
 
-    #[test]
-    fn the_status_item_is_made_with_the_fixed_autosave_name() {
+    fn the_status_item_is_made_with(autosave_name: &str) {
         let (mut tray, calls) = tray();
         tray.show(
             &Context::default(),
             shown(IconLook::default(), 0, "PR Watch: nothing"),
         );
-        #[cfg(feature = "dev")]
-        {
-            assert_eq!(calls.borrow()[0], "item PRWatchDevStatusItem");
-            assert_eq!(Tray::AUTOSAVE_NAME, "PRWatchDevStatusItem");
-        }
-        #[cfg(not(feature = "dev"))]
-        {
-            assert_eq!(calls.borrow()[0], "item PRWatchStatusItem");
-            assert_eq!(Tray::AUTOSAVE_NAME, "PRWatchStatusItem");
+        assert_eq!(calls.borrow()[0], format!("item {autosave_name}"));
+        assert_eq!(Tray::AUTOSAVE_NAME, autosave_name);
+    }
+
+    #[cfg(not(feature = "dev"))]
+    #[test]
+    fn the_status_item_is_made_with_the_fixed_autosave_name() {
+        the_status_item_is_made_with("PRWatchStatusItem");
+    }
+
+    #[cfg(feature = "dev")]
+    mod developer {
+        #[test]
+        fn the_status_item_is_made_with_the_fixed_autosave_name() {
+            super::the_status_item_is_made_with("PRWatchDevStatusItem");
         }
     }
 

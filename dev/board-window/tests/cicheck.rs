@@ -1830,63 +1830,29 @@ fn the_mac_suite_runs_in_two_halves_that_cover_the_whole_suite_once() {
     );
 }
 
+const DEV_RUN: &str =
+    "nextest run --no-fail-fast --profile ci -p prw-app -p prw-window --features dev -E";
+
 #[test]
-fn rust_yml_and_linux_check_run_only_the_dev_tests_the_test_step_does_not_run_by_one_filter() {
+fn a_landing_runs_only_the_tests_the_dev_build_alone_has() {
     let filter = prw_dev::ship::packages::DEV_FILTER;
-    let rust = step(&workflow("rust.yml"), "Dev window tests");
-    let linux = step(&workflow("linux-check.yml"), "Dev tests");
-    for (name, text) in [("rust.yml", &rust), ("linux-check.yml", &linux)] {
-        assert!(
-            text.contains(&format!(
-                "nextest run --no-fail-fast --profile ci -p prw-app -p prw-window --features dev -E '{filter}'"
-            )),
-            "{name} does not name the filter word for word: {text}"
-        );
-    }
-    let modules = dev_only_window_modules();
-    assert!(modules.contains(&"devchat".to_string()), "{modules:?}");
-    let named: Vec<&str> = filter.split(['(', '|', ')']).collect();
-    let missing: Vec<&String> = modules
-        .iter()
-        .filter(|module| !named.contains(&module.as_str()))
-        .collect();
+    let step = step(&workflow("linux-check.yml"), "Dev tests");
     assert!(
-        missing.is_empty(),
-        "no CI step runs the tests of these dev modules of crates/window/tests/all.rs: {missing:?}"
+        step.contains(&format!("{DEV_RUN} '{filter}'")),
+        "linux-check.yml does not name the filter word for word: {step}"
     );
 }
 
-fn dev_only_window_modules() -> Vec<String> {
-    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/window/tests");
-    let all = std::fs::read_to_string(tests.join("all.rs")).unwrap();
-    let mut modules = vec![];
-    let mut dev = false;
-    let mut file = None;
-    for line in all.lines() {
-        if let Some(path) = line.strip_prefix("#[path = \"") {
-            file = path.strip_suffix("\"]").map(String::from);
-        } else if line.starts_with("#[") {
-            dev |= line.contains("feature = \"dev\"") && !line.contains("not(feature = \"dev\")");
-        } else {
-            let file = file.take();
-            let gated = std::mem::take(&mut dev);
-            let Some(name) = line
-                .strip_prefix("mod ")
-                .and_then(|rest| rest.strip_suffix(';'))
-            else {
-                continue;
-            };
-            let file = file.unwrap_or_else(|| format!("{name}.rs"));
-            if gated
-                && std::fs::read_to_string(tests.join(file))
-                    .unwrap()
-                    .contains("#[test]")
-            {
-                modules.push(name.to_string());
-            }
-        }
-    }
-    modules
+#[test]
+fn the_night_runs_every_window_test_in_the_dev_build() {
+    let (app, _) = prw_dev::ship::packages::DEV_FILTER
+        .split_once(" | (package(=prw-window) & ")
+        .unwrap();
+    let step = step(&workflow("rust.yml"), "Dev window tests");
+    assert!(
+        step.contains(&format!("{DEV_RUN} '{app} | package(=prw-window)'")),
+        "rust.yml leaves out tests of the window: {step}"
+    );
 }
 
 #[test]

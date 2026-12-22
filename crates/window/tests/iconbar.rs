@@ -801,12 +801,6 @@ fn every_tool_has_its_own_icon() {
     );
 }
 
-#[cfg(feature = "dev")]
-#[test]
-fn build_alerts_uses_bell_icon() {
-    assert_eq!(Tool::BuildAlerts.icon(), prw_ui::icons::Icon::Bell);
-}
-
 fn badge_of(app: &App, view: MainView) -> Option<(String, Tone)> {
     IconRails::view_label_and_badge_of(app, view).1
 }
@@ -862,4 +856,14 @@ fn the_top_bar_has_no_ask_and_a_clean_chat_still_opens_from_the_side_bar() {
         .current()
         .and_then(|chat| chat.using.as_ref())
         .is_some_and(ChatUse::is_clean));
+}
+
+#[cfg(feature = "dev")]
+mod developer {
+    use super::*;
+
+    #[test]
+    fn build_alerts_uses_bell_icon() {
+        assert_eq!(Tool::BuildAlerts.icon(), prw_ui::icons::Icon::Bell);
+    }
 }

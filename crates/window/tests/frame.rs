@@ -257,13 +257,6 @@ fn a_release_build_has_no_ui_kit() {
     );
 }
 
-#[cfg(feature = "dev")]
-#[test]
-fn a_developer_build_lists_the_ui_kit_in_the_view_menu() {
-    assert!(Pane::ALL.contains(&Pane::UiKit));
-    assert!(Pane::UiKit.in_view_menu(false));
-}
-
 #[test]
 fn a_broken_layout_file_gives_the_default_and_is_replaced() {
     let file = fresh("broken.json");
@@ -362,15 +355,10 @@ fn next_tool_keys() -> Modifiers {
 }
 
 #[cfg(feature = "plus")]
-#[test]
-fn keys_show_the_nth_pane_and_the_next_one() {
+fn cmd_8_and_the_next_tool_keys_show(eighth: Pane, next: Pane) {
     let (app, _) = app_at(&fresh("tabs.json"));
     let mut harness = harness(app);
     harness.run();
-    #[cfg(not(feature = "dev"))]
-    let (eighth, next) = (Pane::Logs, Pane::Activity);
-    #[cfg(feature = "dev")]
-    let (eighth, next) = (Pane::Chat, Pane::BuildUsage);
     assert!(!shown(harness.state(), eighth));
 
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Num8);
@@ -380,6 +368,12 @@ fn keys_show_the_nth_pane_and_the_next_one() {
     harness.key_press_modifiers(next_tool_keys(), Key::Tab);
     settle(&mut harness);
     assert!(shown(harness.state(), next));
+}
+
+#[cfg(all(feature = "plus", not(feature = "dev")))]
+#[test]
+fn keys_show_the_nth_pane_and_the_next_one() {
+    cmd_8_and_the_next_tool_keys_show(Pane::Logs, Pane::Activity);
 }
 
 #[test]
@@ -401,8 +395,7 @@ fn ctrl_tab_steps_from_the_tool_clicked_with_the_mouse() {
     assert!(shown(harness.state(), Pane::Activity));
 }
 
-#[test]
-fn ctrl_tab_steps_through_the_tools_of_a_slot_and_wraps() {
+fn ctrl_tab_steps_from_the_detail_through(panes: [Pane; 4]) {
     let (app, _) = app_at(&fresh("tab-group.json"));
     let mut harness = harness(app);
     harness.run();
@@ -422,26 +415,13 @@ fn ctrl_tab_steps_through_the_tools_of_a_slot_and_wraps() {
                 .find(|pane| shown(harness.state(), *pane)),
         );
     }
-    #[cfg(not(feature = "dev"))]
-    assert_eq!(
-        seen,
-        [
-            Some(Pane::Queue),
-            Some(Pane::Chat),
-            Some(Pane::Sidebar),
-            Some(Pane::Detail)
-        ],
-    );
-    #[cfg(feature = "dev")]
-    assert_eq!(
-        seen,
-        [
-            Some(Pane::Queue),
-            Some(Pane::Chat),
-            Some(Pane::BuildUsage),
-            Some(Pane::BuildActivity)
-        ],
-    );
+    assert_eq!(seen, panes.map(Some));
+}
+
+#[cfg(not(feature = "dev"))]
+#[test]
+fn ctrl_tab_steps_through_the_tools_of_a_slot_and_wraps() {
+    ctrl_tab_steps_from_the_detail_through([Pane::Queue, Pane::Chat, Pane::Sidebar, Pane::Detail]);
 }
 
 #[test]
@@ -1925,4 +1905,30 @@ fn fresh_default_starts_calm_while_saved_layout_is_kept() {
     let (legacy_app, _) = app_at(&legacy_file);
     assert!(legacy_app.on_screen(Pane::Detail));
     assert!(legacy_app.frame.right_labels);
+}
+
+#[cfg(feature = "dev")]
+mod developer {
+    use super::*;
+
+    #[test]
+    fn a_developer_build_lists_the_ui_kit_in_the_view_menu() {
+        assert!(Pane::ALL.contains(&Pane::UiKit));
+        assert!(Pane::UiKit.in_view_menu(false));
+    }
+
+    #[test]
+    fn keys_show_the_nth_pane_and_the_next_one() {
+        cmd_8_and_the_next_tool_keys_show(Pane::Chat, Pane::BuildUsage);
+    }
+
+    #[test]
+    fn ctrl_tab_steps_through_the_tools_of_a_slot() {
+        ctrl_tab_steps_from_the_detail_through([
+            Pane::Queue,
+            Pane::Chat,
+            Pane::BuildUsage,
+            Pane::BuildActivity,
+        ]);
+    }
 }

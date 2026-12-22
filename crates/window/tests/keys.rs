@@ -719,18 +719,20 @@ fn shortcuts_names_each_tab_target_and_follows_layout() {
     world.harness.state_mut().state.jira_signed_in = false;
     world.harness.run_steps(4);
     assert!(world.harness.query_by_label("Show My tickets").is_none());
-    let slot3 = prw_window::keys::TabNames::of(&world.harness.state().frame, false)
-        .name(3)
-        .expect("slot 3 has a tool");
+    let frame = &world.harness.state().frame;
+    let views = prw_window::mainview::MainView::shown(false, frame.dev_tools_on()).len();
+    let after_views = u8::try_from(views + 1).expect("a few views");
+    let first_tool = prw_window::keys::TabNames::of(frame, false)
+        .name(after_views)
+        .expect("a tool stands after the views");
     assert!(
         world
             .harness
-            .query_by_label(&format!("Show {slot3}"))
+            .query_by_label(&format!("Show {first_tool}"))
             .is_some(),
-        "slot 3 is named after its first tool ({slot3})"
+        "slot {after_views} is named after the first tool ({first_tool})"
     );
 
-    let before = prw_window::keys::TabNames::of(&world.harness.state().frame, false);
     for slot in prw_window::slot::Slot::ALL {
         world.harness.state_mut().frame.slot_mut(slot).tools.clear();
     }
@@ -742,13 +744,11 @@ fn shortcuts_names_each_tab_target_and_follows_layout() {
             .is_some(),
         "fewer than 9 targets keeps generic label for row 9"
     );
-    if let Some(first_tool) = before.name(3) {
-        assert!(
-            world
-                .harness
-                .query_by_label(&format!("Show {first_tool}"))
-                .is_none(),
-            "removed tool is no longer named in Shortcuts"
-        );
-    }
+    assert!(
+        world
+            .harness
+            .query_by_label(&format!("Show {first_tool}"))
+            .is_none(),
+        "removed tool is no longer named in Shortcuts"
+    );
 }

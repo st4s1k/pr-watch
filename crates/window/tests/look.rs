@@ -25,8 +25,6 @@ use prw_window::rowactions::Show;
 use prw_window::search::{Scope, Search};
 use prw_window::settings::Section;
 use prw_window::startask::StartAsk;
-#[cfg(feature = "dev")]
-use prw_window::uikit::{UiKit, UiKitState};
 use prw_window::updateline::{Show as UpdateShow, UpdateLine};
 use prw_window::welcome::Welcome;
 use std::path::{Path, PathBuf};
@@ -910,48 +908,6 @@ fn search_mixed_picture() {
     save_picture(&mut harness, Path::new(&folder), "search-mixed.png");
 }
 
-#[cfg(feature = "dev")]
-fn ui_kit_shot(part_id: &'static str) -> RgbaImage {
-    let mut state = UiKitState::new();
-    state.select(part_id);
-    let mut harness =
-        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
-            .with_size(eframe::egui::vec2(1040.0, 920.0))
-            .with_render_cursor(false)
-            .build_ui_state(
-                |ui, state: &mut UiKitState| {
-                    UiKit { state }.ui(ui);
-                },
-                state,
-            );
-    harness.run();
-    harness.render().expect("draw the UI kit pane")
-}
-
-#[cfg(feature = "dev")]
-#[test]
-fn ui_kit_picture() {
-    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
-        return;
-    };
-    let shots: Vec<RgbaImage> = ["plain-button", "table-parts", "dropdown", "step-bar"]
-        .into_iter()
-        .map(ui_kit_shot)
-        .collect();
-    let width = shots.iter().map(RgbaImage::width).max().unwrap_or(0);
-    let total_height: u32 = shots.iter().map(RgbaImage::height).sum();
-    let mut stacked = RgbaImage::new(width, total_height);
-    let mut y = 0;
-    for shot in &shots {
-        for (sx, sy, px) in shot.enumerate_pixels() {
-            stacked.put_pixel(sx, y + sy, *px);
-        }
-        y += shot.height();
-    }
-    std::fs::create_dir_all(&folder).unwrap();
-    stacked.save(Path::new(&folder).join("ui-kit.png")).unwrap();
-}
-
 #[test]
 fn icon_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
@@ -1727,4 +1683,50 @@ fn appearance_read_failure_says_so_plainly_and_retries() {
         .query_by_label("Could not read your appearance settings")
         .is_none());
     assert!(harness.query_all_by_label("Dark theme").next().is_some());
+}
+
+#[cfg(feature = "dev")]
+mod developer {
+    use super::*;
+    use prw_window::uikit::{UiKit, UiKitState};
+
+    fn ui_kit_shot(part_id: &'static str) -> RgbaImage {
+        let mut state = UiKitState::new();
+        state.select(part_id);
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+                .with_size(eframe::egui::vec2(1040.0, 920.0))
+                .with_render_cursor(false)
+                .build_ui_state(
+                    |ui, state: &mut UiKitState| {
+                        UiKit { state }.ui(ui);
+                    },
+                    state,
+                );
+        harness.run();
+        harness.render().expect("draw the UI kit pane")
+    }
+
+    #[test]
+    fn ui_kit_picture() {
+        let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+            return;
+        };
+        let shots: Vec<RgbaImage> = ["plain-button", "table-parts", "dropdown", "step-bar"]
+            .into_iter()
+            .map(ui_kit_shot)
+            .collect();
+        let width = shots.iter().map(RgbaImage::width).max().unwrap_or(0);
+        let total_height: u32 = shots.iter().map(RgbaImage::height).sum();
+        let mut stacked = RgbaImage::new(width, total_height);
+        let mut y = 0;
+        for shot in &shots {
+            for (sx, sy, px) in shot.enumerate_pixels() {
+                stacked.put_pixel(sx, y + sy, *px);
+            }
+            y += shot.height();
+        }
+        std::fs::create_dir_all(&folder).unwrap();
+        stacked.save(Path::new(&folder).join("ui-kit.png")).unwrap();
+    }
 }

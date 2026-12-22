@@ -6,6 +6,7 @@ use std::sync::Arc;
 use prw_core::jira::adf;
 use prw_core::jira::ticket::Comment;
 use prw_core::jira::Fail;
+use prw_core::session::{ClientError, StartError};
 use prw_core::table::Who;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_errors::Record;
@@ -21,6 +22,7 @@ use crate::event::StepEvent;
 use crate::followed::Followed;
 use crate::keptlines::KeptLines;
 use crate::read::Read;
+use crate::runparts::RunParts;
 use crate::ticket::Ticket;
 use crate::wordswait::WordsWait;
 use prw_types::fresh_dir;
@@ -995,7 +997,7 @@ fn just_ended() -> (StateDir, Db, Value) {
 }
 
 fn resumed(state_dir: &StateDir, conn: &mut Db, now: i64) {
-    let parts = crate::runparts::RunParts::new();
+    let parts = RunParts::new();
     let run = parts.run(state_dir, None);
     WordsWait::resume(&run, conn, "ABC-12", now);
 }
@@ -1016,6 +1018,93 @@ fn words_owed_with_no_session_resume_once_then_name_you() {
     let (say, yours) = WordsWait::on_card(&conn, "ABC-12").unwrap();
     assert!(say.contains("ticket's chat") && yours, "{say}");
     assert_eq!(open_errors(&conn), Vec::<String>::new());
+}
+
+fn session_state(conn: &Db, state: &str) {
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = ?1",
+            prw_store::store::params![state],
+        )
+    })
+    .unwrap();
+}
+
+fn owing_with_an_ended_session() -> (StateDir, Db, Value) {
+    let (state_dir, mut conn, data) = just_ended();
+    let id: prw_types::SessionId = "ABC-12-shop-build".parse().unwrap();
+    let record = prw_sessions::record::Record {
+        kind: prw_core::session::Kind::Build,
+        key: prw_sessions::SessionKey::parse("ABC-12"),
+        host: Some(id.clone()),
+        ..prw_sessions::record::Record::new(id)
+    };
+    prw_sessions::record::Record::claim(&mut conn, &record, false).unwrap();
+    session_state(&conn, "ended");
+    (state_dir, conn, data)
+}
+
+fn a_try(
+    state_dir: &StateDir,
+    conn: &mut Db,
+    now: i64,
+    starts: Result<(), StartError>,
+) -> Option<String> {
+    let parts = RunParts::with_sessions(|sessions| {
+        sessions
+            .expect_info()
+            .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+        sessions
+            .expect_start()
+            .times(1)
+            .return_once(move |_, _, _, _| starts);
+    });
+    WordsWait::resume(&parts.run(state_dir, None), conn, "ABC-12", now)
+}
+
+fn failed_try(state_dir: &StateDir, conn: &mut Db, now: i64) {
+    let failed = Err(StartError::EndedAtOnce("tmux".into()));
+    let said = a_try(state_dir, conn, now, failed);
+    let line = said.expect("a line says why the session was not told");
+    assert!(line.contains("was not told"), "{line}");
+}
+
+#[test]
+fn a_failed_resume_is_tried_again_and_the_third_in_a_row_names_you() {
+    let (state_dir, mut conn, data) = owing_with_an_ended_session();
+    let board = board_of(with_qa("No: not yet"));
+    for check in 1..=3 {
+        let now = T0 + 60 * check;
+        assert_eq!(
+            followed(&state_dir, &conn, &board, &data, now).resume,
+            ["ABC-12"],
+            "check {check}"
+        );
+        failed_try(&state_dir, &mut conn, now);
+        let (say, yours) = WordsWait::on_card(&conn, "ABC-12").unwrap();
+        assert_eq!(yours, check == 3, "check {check}: {say}");
+    }
+    let next = followed(&state_dir, &conn, &board, &data, T0 + 240);
+    assert_eq!(next.resume, Vec::<String>::new(), "no fourth try");
+}
+
+#[test]
+fn a_try_that_works_after_a_failed_one_is_the_one_resume() {
+    let (state_dir, mut conn, data) = owing_with_an_ended_session();
+    let board = board_of(with_qa("No: not yet"));
+    followed(&state_dir, &conn, &board, &data, T0 + 60);
+    failed_try(&state_dir, &mut conn, T0 + 60);
+    assert_eq!(
+        followed(&state_dir, &conn, &board, &data, T0 + 120).resume,
+        ["ABC-12"]
+    );
+    let line = a_try(&state_dir, &mut conn, T0 + 120, Ok(())).unwrap();
+    assert!(line.contains("session ABC-12-shop-build told"), "{line}");
+    session_state(&conn, "ended");
+    let next = followed(&state_dir, &conn, &board, &data, T0 + 180);
+    assert_eq!(next.resume, Vec::<String>::new(), "told once");
+    let (say, yours) = WordsWait::on_card(&conn, "ABC-12").unwrap();
+    assert!(yours, "{say}");
 }
 
 #[test]
@@ -1232,7 +1321,7 @@ fn a_dead_session_in_finishing_is_resumed_not_treated_as_live() {
 fn step_done_with_none_suppresses_words_wait_and_resumes_nothing() {
     let (state_dir, mut conn, data) = just_ended();
     let reg = move_to_finishing(&mut conn, "ABC-12");
-    let parts = crate::runparts::RunParts::new();
+    let parts = RunParts::new();
     let run = parts.run(&state_dir, None);
     crate::words::Words {
         session: "",
@@ -1257,7 +1346,7 @@ fn step_done_with_none_suppresses_words_wait_and_resumes_nothing() {
     let open = read(&mut conn, &[lone("ABC-12", true, "indeterminate", "t1")]);
     let board = board_of(with_qa("No: not yet"));
     followed(&state_dir, &conn, &board, &open, T0);
-    let parts = crate::runparts::RunParts::new();
+    let parts = RunParts::new();
     let run = parts.run(&state_dir, None);
     crate::words::Words {
         session: "",

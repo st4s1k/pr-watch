@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session that could not be started for a story's QA note is tried again
+
+- **Fixed** When a story's work is over and its For QA is empty, PR Watch resumes the ticket's session to write the note. If that session cannot be started or told, PR Watch now tries again at the next check. Only after three failed tries in a row does the row ask you to write it. Before, one failed try was enough.
+
 ### A queued or paused review stays queued when PR Watch cannot read its PR at one check
 
 - **Fixed** A review you asked for with Review now stays in the queue when PR Watch cannot read its PR at one check. A paused review whose session ended waits too. The log says why, and the next check looks again. Before, one failed read took the review off the queue for good, and a paused one could count as done.

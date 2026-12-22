@@ -235,7 +235,7 @@ fn a_subtask_is_not_told_to_finish_while_the_kept_tickets_cannot_be_read() {
         |sessions| {
             sessions.expect_send().times(0);
         },
-        |run| run.tell_to_finish(&mut conn, KEY),
+        |run| run.tell_to_finish(&mut conn, KEY).map(FinishOutcome::line),
     );
 
     let line = line.expect("a line says why the session was not told");
@@ -270,7 +270,7 @@ fn a_subtask_with_an_open_sibling_is_told_the_qa_note_is_not_its_own() {
                 )
                 .returning(|_, _| Ok(()));
         },
-        |run| run.tell_to_finish(&mut conn, KEY),
+        |run| run.tell_to_finish(&mut conn, KEY).map(FinishOutcome::line),
     );
 
     assert!(line.is_some_and(|line| line.contains("told")));

@@ -4,6 +4,7 @@ use serde_json::Value;
 use crate::decision::Action;
 use crate::reopen::Reopen;
 use crate::round::Round;
+use crate::rules::ticketrun::FinishOutcome;
 use crate::shell::Act;
 use crate::ticketrun::TicketRun;
 
@@ -18,7 +19,12 @@ impl Act for FlowAct<'_> {
     fn act(&self, conn: &mut Db, action: &Action) -> Vec<String> {
         let key = self.key;
         match action {
-            Action::TellToFinish => self.run.tell_to_finish(conn, key).into_iter().collect(),
+            Action::TellToFinish => self
+                .run
+                .tell_to_finish(conn, key)
+                .map(FinishOutcome::line)
+                .into_iter()
+                .collect(),
             Action::RestartFix => Reopen {
                 state_dir: self.run.state_dir,
                 key,

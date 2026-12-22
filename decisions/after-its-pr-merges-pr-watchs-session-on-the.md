@@ -64,3 +64,5 @@ Then (2026-12-20): part 4 of that item is on main. A story that ends while PR Wa
 wait that names who moves next: its session, which PR Watch resumes once and keeps open for the time Finishing has, then
 you. Past that time it is one error, and both go once the note is there. A story that had ended before PR Watch's first look resumes
 nobody. The question at the Jira move stays.
+Then (2026-12-22, decided by the dev chat): a resume that failed is tried again at the next check; after three failed
+tries in a row the note is yours to write.

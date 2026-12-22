@@ -15,6 +15,7 @@ use crate::keptlines::{KeptLines, KIND};
 use crate::rules::keptowed::KeptOwed;
 use crate::rules::owed::{Owed, Owes, Story};
 use crate::rules::storyfacts::StoryFacts;
+use crate::rules::ticketrun::FinishOutcome;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 
@@ -213,13 +214,8 @@ impl WordsWait<'_> {
     ) -> Option<String> {
         let owed = Self::read(conn, story)?;
         let said = run.tell_to_finish(conn, &owed.ticket);
-        let told = KeptOwed {
-            since: now,
-            resumed: true,
-            ..owed
-        };
-        Self::keep(conn, story, &told);
-        said
+        Self::keep(conn, story, &owed.after_try(said.as_ref(), now));
+        said.map(FinishOutcome::line)
     }
 
     fn say(conn: &Db, owed: &KeptOwed) -> (String, bool) {

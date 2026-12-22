@@ -28,6 +28,7 @@ fn owing(conn: &Db, resumed: bool, late: bool) {
             since: 1,
             resumed,
             late,
+            ..KeptOwed::default()
         },
     );
 }

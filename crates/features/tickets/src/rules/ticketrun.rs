@@ -220,6 +220,19 @@ impl BuildPlan {
 pub enum FinishOutcome {
     Clear(String),
     Keep(String),
+    NotTold(String),
+}
+
+impl FinishOutcome {
+    pub fn told(&self) -> bool {
+        matches!(self, Self::Clear(_))
+    }
+
+    pub fn line(self) -> String {
+        match self {
+            Self::Clear(line) | Self::Keep(line) | Self::NotTold(line) => line,
+        }
+    }
 }
 
 pub struct FinishPlan;
@@ -240,8 +253,8 @@ impl FinishPlan {
         }
     }
 
-    pub fn on_err(key: &str, why: &str) -> String {
-        format!("{key}: the session was not told: {why}")
+    pub fn on_err(key: &str, why: &str) -> FinishOutcome {
+        FinishOutcome::NotTold(format!("{key}: the session was not told: {why}"))
     }
 }
 

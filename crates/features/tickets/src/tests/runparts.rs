@@ -30,6 +30,12 @@ impl RunParts {
         }
     }
 
+    pub(crate) fn with_sessions(setup: impl FnOnce(&mut MockSessions)) -> Self {
+        let mut parts = Self::new();
+        setup(&mut parts.sessions);
+        parts
+    }
+
     pub(crate) fn sorting() -> Sorting {
         Sorting::new(std::sync::Arc::new(MockProvider::new()))
     }

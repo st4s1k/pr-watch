@@ -177,7 +177,7 @@ fn finish_plan_clears_on_typed_and_keeps_on_waits() {
     );
     assert_eq!(
         FinishPlan::on_err("PRJ-2", "boom"),
-        "PRJ-2: the session was not told: boom"
+        FinishOutcome::NotTold("PRJ-2: the session was not told: boom".into())
     );
 }
 

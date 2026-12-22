@@ -715,7 +715,7 @@ impl TicketRun<'_> {
         let mut lines = Vec::new();
         for (key, _) in owed {
             if FinishPlan::keep_owed(Ticket::of(conn, &key).step_word().as_deref()) {
-                lines.extend(self.tell_to_finish(conn, &key));
+                lines.extend(self.tell_to_finish(conn, &key).map(FinishOutcome::line));
             } else {
                 Self::clear_finish_note(conn, &key);
             }
@@ -723,7 +723,7 @@ impl TicketRun<'_> {
         lines
     }
 
-    pub(crate) fn tell_to_finish(&self, conn: &mut Db, key: &str) -> Option<String> {
+    pub(crate) fn tell_to_finish(&self, conn: &mut Db, key: &str) -> Option<FinishOutcome> {
         let ticket = Ticket::of(conn, key);
         if !ticket.told(conn, self.state_dir) {
             return None;
@@ -738,16 +738,14 @@ impl TicketRun<'_> {
         let story = StoryRows::around(&rows, key, &prs).with_delivered(&delivered);
         let cli = ticket.merged_hearer(conn).map_or(Cli::Claude, Hearer::cli);
         let word = merged_word(key, &Pr::merged_number(conn, key), &story, cli);
-        Some(match self.tell_merged(conn, key, &word) {
-            Ok(heard) => match FinishPlan::on_heard(key, &heard) {
-                FinishOutcome::Clear(line) => {
-                    Self::clear_finish_note(conn, key);
-                    line
-                }
-                FinishOutcome::Keep(line) => line,
-            },
+        let outcome = match self.tell_merged(conn, key, &word) {
+            Ok(heard) => FinishPlan::on_heard(key, &heard),
             Err(why) => FinishPlan::on_err(key, &why.to_string()),
-        })
+        };
+        if outcome.told() {
+            Self::clear_finish_note(conn, key);
+        }
+        Some(outcome)
     }
 }
 

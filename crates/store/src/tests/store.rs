@@ -516,6 +516,45 @@ fn a_read_step_that_errors_or_panics_leaves_autocommit() {
     Keep::on(&db).serve_put("after-panic", "ok").unwrap();
 }
 
+#[test]
+fn a_step_of_a_check_that_errors_or_panics_leaves_no_table_loaded_and_no_step_open() {
+    let mut db = open(std::path::Path::new(":memory:")).unwrap();
+    let load = |db: &Db| {
+        Keep::on(db).serve_get("one").unwrap();
+        assert!(db.shelf.borrow().has("serve:one"));
+    };
+
+    let failed: Result<(), SqlError> = Db::read_step_in(
+        &mut db,
+        |db| db,
+        |db| {
+            load(db);
+            db.rx()
+                .query_row("SELECT colour FROM nowhere", [], |_| Ok(()))
+        },
+    );
+    assert!(failed.is_err());
+    assert!(!db.shelf.borrow().has("serve:one"));
+    assert!(db.is_idle());
+
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        Db::read_step_in(
+            &mut db,
+            |db| db,
+            |db| {
+                load(db);
+                panic!("step failed");
+            },
+        );
+    }));
+    assert!(panicked.is_err());
+    assert!(!db.shelf.borrow().has("serve:one"));
+    assert!(db.is_idle());
+
+    Keep::on(&db).serve_get("one").unwrap();
+    assert!(!db.shelf.borrow().has("serve:one"));
+}
+
 fn count_select_prepares(db: &mut Db) -> std::sync::Arc<std::sync::atomic::AtomicUsize> {
     use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
     use std::sync::atomic::{AtomicUsize, Ordering};

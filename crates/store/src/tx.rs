@@ -41,9 +41,12 @@ impl<'a> Rx<'a> {
     }
 
     fn shelf(&self) -> Option<&'a RefCell<StepShelf>> {
-        let shelf = self.shelf.filter(|shelf| shelf.borrow().is_open())?;
+        let shelf = self.shelf.filter(|_| self.step_depth.get() > 0)?;
         if self.conn.is_autocommit() {
-            shelf.borrow_mut().clear();
+            shelf.borrow_mut().drop_rows();
+        }
+        if !shelf.borrow().takes_rows() {
+            return None;
         }
         self.locked();
         self.step_open.get().then_some(shelf)

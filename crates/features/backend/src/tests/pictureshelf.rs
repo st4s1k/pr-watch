@@ -69,6 +69,9 @@ impl RoundMocks {
         let mut sessions = MockSessions::new();
         sessions.expect_list().returning(Vec::new);
         sessions.expect_start().returning(|_, _, _, _| Ok(()));
+        sessions
+            .expect_info()
+            .returning(|_| Ok(json!({"attached": false})));
         Self {
             host,
             sessions,
@@ -78,7 +81,7 @@ impl RoundMocks {
         }
     }
 
-    fn review_parts<'a>(&'a self, state_dir: &'a StateDir) -> ReviewParts<'a> {
+    pub(crate) fn review_parts<'a>(&'a self, state_dir: &'a StateDir) -> ReviewParts<'a> {
         ReviewParts {
             state_dir,
             sessions: &self.sessions,

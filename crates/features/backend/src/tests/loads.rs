@@ -14,6 +14,7 @@ use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_store::applock::AppLock;
+use prw_store::check::Place;
 use prw_store::keep::Keep;
 use prw_store::registry::Registry;
 use prw_store::store;
@@ -418,7 +419,7 @@ fn statements_of_a_deploy_read(name: &str, size: Size) -> usize {
     let mut reg = Registry::default();
     prw_pr::register(&mut reg);
     prw_tickets::register(&mut reg);
-    reg.add_step(prw_store::check::Place::Cards, move |round| {
+    reg.add_step(Place::Cards, move |round| {
         prw_cards::DeployRead::run(round, Some(&mocks.host), Some(&mocks.host));
     });
     let statements = {
@@ -426,7 +427,7 @@ fn statements_of_a_deploy_read(name: &str, size: Size) -> usize {
         let mut found = Vec::new();
         let mut round = ctx.round(&[], &[], &mut found);
         Loads::reset();
-        round.run(prw_store::check::Place::Cards);
+        round.run(Place::Cards);
         Loads::count(Load::Statements)
     };
     drop(conn);
@@ -439,6 +440,46 @@ fn a_deploy_read_runs_as_many_statements_at_ten_times_the_prs() {
     let small = statements_of_a_deploy_read("deploy-small", Size::SMALL);
     let large = statements_of_a_deploy_read("deploy-large", Size::SMALL.times(10));
     assert_eq!(large, small, "60 PRs: {small}, 600 PRs: {large}");
+}
+
+fn statements_of_a_steady_round(name: &str, size: Size) -> usize {
+    let world = World::build(name, size);
+    let mut conn = store::open(&world.state_dir.db()).unwrap();
+    let mocks = crate::pictureshelf::RoundMocks::new();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    prw_tickets::register(&mut reg);
+    prw_sessions::register(&mut reg);
+    prw_reviews::register(&mut reg);
+    reg.add_step(Place::Cards, |round| prw_fix::Held::mark(round, None));
+    reg.add_step(Place::Cards, prw_reviews::Reread::run);
+    reg.add_step(Place::Reviews, move |round| {
+        let state_dir = round.state_dir;
+        prw_reviews::Act::run(round, &mocks.review_parts(state_dir));
+    });
+    let mut round_statements = || {
+        let mut ctx = Ctx::at(&mut conn, &reg, &world.state_dir, NOW);
+        let mut found = Vec::new();
+        let mut round = ctx.round(&[], &[], &mut found);
+        Loads::reset();
+        round.run(Place::Cards);
+        round.run(Place::Reviews);
+        Loads::count(Load::Statements)
+    };
+    round_statements();
+    let steady = round_statements();
+    drop(conn);
+    let _ = fs::remove_dir_all(&world.dir);
+    steady
+}
+
+#[test]
+fn a_steady_round_runs_at_most_three_statements_more_for_each_pr_more() {
+    let large = Size::SMALL.times(10);
+    let more_prs = large.prs - Size::SMALL.prs;
+    let few = statements_of_a_steady_round("round-small", Size::SMALL);
+    let many = statements_of_a_steady_round("round-large", large);
+    assert!(many <= few + 3 * more_prs, "60 PRs: {few}, 600 PRs: {many}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

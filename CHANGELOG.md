@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check does less work on the database
+
+- **Changed** In a check with nothing new, the steps that look at your sessions and reviews now read each table once. Before, they read it row by row, about 60 reads for each open PR; about 3 are left. The more PRs you have, the more this saves.
+
 ### Private review or Auto-rebase switched on starts a check at once
 
 - **Fixed** Switching on **Private review** or **Auto-rebase** in My PRs now starts a check within seconds, also outside the working hours. Before, nothing happened until the next check, up to an hour later at night. Automatic review already did this. In Manual, only **Check now** checks.

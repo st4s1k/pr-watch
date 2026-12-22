@@ -91,7 +91,7 @@ impl Db {
 
     fn commit_step_read(&self) -> SqlResult<()> {
         self.step_open.set(false);
-        self.shelf.borrow_mut().clear();
+        self.shelf.borrow_mut().drop_rows();
         if !self.conn.is_autocommit() {
             if let Err(err) = self.conn.execute_batch("COMMIT") {
                 let _ = self.conn.execute_batch("ROLLBACK");
@@ -108,7 +108,11 @@ impl Db {
     pub(crate) fn leave_read_step(&self, commit: bool) {
         let depth = self.step_depth.get().saturating_sub(1);
         self.step_depth.set(depth);
-        if depth == 0 && self.step_open.get() {
+        if depth > 0 {
+            return;
+        }
+        self.shelf.borrow_mut().end_step();
+        if self.step_open.get() {
             self.step_open.set(false);
             if !self.conn.is_autocommit() {
                 let sql = if commit { "COMMIT" } else { "ROLLBACK" };
@@ -248,10 +252,6 @@ impl Db {
         let done = work(&self.rx())?;
         scope.commit()?;
         Ok(done)
-    }
-
-    pub(crate) fn shelf(&self) -> &RefCell<StepShelf> {
-        &self.shelf
     }
 
     pub fn rx(&self) -> Rx<'_> {

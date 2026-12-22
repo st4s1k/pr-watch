@@ -30,7 +30,7 @@ pub fn items_like(pr: &str) -> String {
 
 pub const NAMES_KEPT: i64 = 7 * clock::DAY;
 
-const NOTES_UNDER: &str =
+pub(crate) const NOTES_UNDER: &str =
     "SELECT name, value FROM serve WHERE name >= ?1 AND name < ?1 || char(1114111) ORDER BY name";
 const NOTE_LAST_UNDER: &str =
     "SELECT name FROM serve WHERE name >= ?1 AND name < ?1 || char(1114111) ORDER BY name DESC LIMIT 1";

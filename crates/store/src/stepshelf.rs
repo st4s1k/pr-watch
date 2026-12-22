@@ -1,30 +1,28 @@
 use std::any::Any;
 use std::collections::HashMap;
 
+const MOST_DROPS: usize = 4;
+
 #[derive(Default)]
 pub(crate) struct StepShelf {
-    steps: usize,
+    drops: usize,
     slots: HashMap<String, Box<dyn Any + Send>>,
 }
 
 impl StepShelf {
-    pub(crate) fn enter(&mut self) {
-        self.steps += 1;
+    pub(crate) fn takes_rows(&self) -> bool {
+        self.drops < MOST_DROPS
     }
 
-    pub(crate) fn leave(&mut self) {
-        self.steps = self.steps.saturating_sub(1);
-        if self.steps == 0 {
-            self.clear();
+    pub(crate) fn drop_rows(&mut self) {
+        if !self.slots.is_empty() {
+            self.drops += 1;
+            self.slots.clear();
         }
     }
 
-    pub(crate) fn is_open(&self) -> bool {
-        self.steps > 0
-    }
-
-    pub(crate) fn clear(&mut self) {
-        self.slots.clear();
+    pub(crate) fn end_step(&mut self) {
+        *self = Self::default();
     }
 
     pub(crate) fn has(&self, slot: &str) -> bool {

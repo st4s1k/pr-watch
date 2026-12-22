@@ -1,9 +1,38 @@
+use std::cell::Cell;
 use std::path::Path;
 
-use crate::door::{Kept, MoveRow};
-use crate::keep::{Keep, Staged};
-use crate::store::{open, Db, SqlError};
 use prw_types::loads::{Load, Loads};
+use rusqlite::trace::{TraceEvent, TraceEventCodes};
+
+use crate::door::{Kept, MoveRow};
+use crate::keep::{Keep, Staged, NOTES_UNDER};
+use crate::store::{open, Db, SqlError};
+
+thread_local!(static NOTE_TABLE_LOADS: Cell<usize> = const { Cell::new(0) });
+
+fn in_a_step_of<T>(db: &mut Db, work: impl FnOnce(&Db) -> T) -> T {
+    Db::read_step_in(db, |db| db, |db| work(db))
+}
+
+fn statements_of(work: impl FnOnce()) -> usize {
+    Loads::reset();
+    work();
+    Loads::count(Load::Statements)
+}
+
+fn count_note_table_loads(db: &mut Db) {
+    NOTE_TABLE_LOADS.set(0);
+    db.raw_mut()
+        .trace_v2(
+            TraceEventCodes::SQLITE_TRACE_STMT,
+            Some(|event: TraceEvent<'_>| {
+                if matches!(event, TraceEvent::Stmt(_, sql) if sql == NOTES_UNDER) {
+                    NOTE_TABLE_LOADS.set(NOTE_TABLE_LOADS.get() + 1);
+                }
+            }),
+        )
+        .unwrap();
+}
 
 fn seeded() -> Db {
     let db = open(Path::new(":memory:")).unwrap();
@@ -140,6 +169,82 @@ fn reads_in_a_read_step_answer_what_reads_outside_one_answer() {
     let outside = answers(&db);
     let inside = db.read_step(|| answers(&db));
     assert_eq!(inside, outside);
+}
+
+#[test]
+fn reads_in_a_step_of_a_check_answer_what_reads_outside_one_answer() {
+    let mut db = seeded();
+    let outside = answers(&db);
+    let inside = in_a_step_of(&mut db, answers);
+    assert_eq!(inside, outside);
+}
+
+#[test]
+fn twenty_notes_read_in_a_step_of_a_check_run_one_statement() {
+    let mut db = seeded();
+    let statements = in_a_step_of(&mut db, |db| {
+        let keep = Keep::on(db);
+        keep.name_of(&"sam".parse().unwrap()).unwrap();
+        statements_of(|| {
+            for number in 0..20 {
+                keep.note_get("pass-mark", &format!("shop#{number}"))
+                    .unwrap();
+            }
+        })
+    });
+    assert_eq!(statements, 1);
+}
+
+#[test]
+fn a_step_that_writes_after_each_read_loads_the_table_at_most_five_times() {
+    let mut db = seeded();
+    count_note_table_loads(&mut db);
+    in_a_step_of(&mut db, |db| {
+        let keep = Keep::on(db);
+        for turn in 0..50 {
+            let written = turn.to_string();
+            keep.note_put("pass-mark", "shop#1", &written).unwrap();
+            assert_eq!(keep.note_get("pass-mark", "shop#1").unwrap(), Some(written));
+        }
+    });
+    let loads = NOTE_TABLE_LOADS.get();
+    assert!((1..=5).contains(&loads), "{loads} loads");
+}
+
+#[test]
+fn a_step_after_one_that_wrote_often_keeps_its_tables_again() {
+    let mut db = seeded();
+    in_a_step_of(&mut db, |db| {
+        let keep = Keep::on(db);
+        for turn in 0..50 {
+            keep.note_get("pass-mark", "shop#1").unwrap();
+            keep.note_put("pass-mark", "shop#1", &turn.to_string())
+                .unwrap();
+        }
+    });
+    count_note_table_loads(&mut db);
+    in_a_step_of(&mut db, |db| {
+        let keep = Keep::on(db);
+        assert_eq!(
+            keep.note_get("pass-mark", "shop#1").unwrap().as_deref(),
+            Some("49")
+        );
+    });
+    assert_eq!(NOTE_TABLE_LOADS.get(), 1);
+}
+
+#[test]
+fn a_read_step_that_ends_inside_a_step_of_a_check_leaves_the_loaded_tables() {
+    let mut db = seeded();
+    let statements = in_a_step_of(&mut db, |db| {
+        let keep = Keep::on(db);
+        keep.note_get("pass-mark", "shop#1").unwrap();
+        db.read_step(|| keep.note_get("pass-mark", "shop#2").unwrap());
+        statements_of(|| {
+            keep.note_get("pass-mark", "shop#3").unwrap();
+        })
+    });
+    assert_eq!(statements, 0);
 }
 
 #[test]

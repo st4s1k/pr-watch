@@ -516,12 +516,26 @@ impl Settings {
         }
     }
 
-    pub fn check_every(&self, now: i64) -> u64 {
-        if self.working_at(now) {
-            self.check_interval()
+    pub fn check_every_at(
+        interval: u64,
+        after_hours: u64,
+        hours: Option<(u32, u32)>,
+        minutes: u32,
+    ) -> u64 {
+        if within(hours, minutes) {
+            interval
         } else {
-            self.after_hours_interval()
+            after_hours
         }
+    }
+
+    pub fn check_every(&self, now: i64) -> u64 {
+        Self::check_every_at(
+            self.check_interval(),
+            self.after_hours_interval(),
+            self.working_hours(),
+            prw_types::clock::local_minutes(now),
+        )
     }
 
     pub fn notifications_on(&self) -> bool {

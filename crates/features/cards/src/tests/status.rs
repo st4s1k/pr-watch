@@ -1156,3 +1156,20 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn summary_interval_uses_config_least_value() {
+    let dir = fresh_dir("prw-cards-summary-interval");
+    let state_dir = prw_types::statedir::StateDir::new(&dir);
+    std::fs::write(state_dir.config(), json!({"check_interval": 5}).to_string()).unwrap();
+
+    let conn = store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+
+    let summary = Status::of(&state_dir, &conn, &reg).summary().unwrap();
+    assert_eq!(summary["interval"], json!(30), "{summary}");
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}

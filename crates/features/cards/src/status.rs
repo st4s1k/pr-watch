@@ -471,8 +471,7 @@ impl<'a> Status<'a> {
 
     pub fn summary(&self) -> Result<Value, Failure> {
         let cards = Card::all_in(self.conn, self.reg, self.state_dir)?;
-        let setup = ConfigFile::of(self.state_dir).read_or_empty();
-        let interval = setup["check_interval"].as_i64().unwrap_or(60);
+        let interval = Settings::of(self.state_dir).check_interval();
         let open = cards.iter().filter(|card| card.open());
         let your_turn = open
             .clone()

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One place says how often PR Watch checks now
+
+- **Fixed** The `/api/summary` interval now uses the same default and 30 s minimum as the checker loop.
+
 ### A git command PR Watch stops at its time limit no longer leaves a lock file that blocks the folder for good
 
 - **Fixed** When a git command passes its time limit, PR Watch asks it to end and waits 2 s before killing it. Git then removes its own `index.lock`. Before, that file could stay, and later git writes in the folder failed until you deleted it by hand.

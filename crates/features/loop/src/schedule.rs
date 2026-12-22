@@ -64,15 +64,9 @@ impl Timing {
     }
 
     pub fn mode(&self, minutes: u32) -> Mode {
-        let secs = if self.working(minutes) {
-            self.interval
-        } else {
-            self.after_hours
-        };
-        if secs == 0 {
-            Mode::Manual
-        } else {
-            Mode::Every(secs)
+        match Settings::check_every_at(self.interval, self.after_hours, self.hours, minutes) {
+            0 => Mode::Manual,
+            secs => Mode::Every(secs),
         }
     }
 

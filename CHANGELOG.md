@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A git install says that GitHub's release list could not be read, instead of "up to date"
+
+- **Fixed** With Beta updates off, a copy installed from git cannot see a new full release while GitHub's release list cannot be read. **Check for updates** now says so and gives the reason. Before, it said "up to date".
+
 ### A press on a PR that PR Watch cannot read says so in plain words
 
 - **Fixed** When PR Watch cannot read what it stored about a PR, **Delete branch** and **Rebase now** say so, and that the next check reads it again. Before, they showed a technical error. **Delete branch** also stops when PR Watch cannot read whether it already deleted the branch. Before, it deleted on GitHub once more, and a new branch of the same name would have gone.

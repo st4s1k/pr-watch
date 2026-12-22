@@ -10,7 +10,7 @@ use crate::releases::Edition;
 use crate::saved::Saved;
 use crate::swapops::{Exchange, RealSwapOps, SwapOps, REAL_OPS};
 use crate::system::System;
-use crate::world::World;
+use crate::world::{World, LIST_UNREAD};
 use crate::{apply::Apply, How};
 
 #[test]
@@ -87,6 +87,35 @@ fn a_release_already_tried_is_not_tried_or_told_again_after_a_moment_without_the
 
     assert_eq!(unread["action"], "deferred", "{unread}");
     assert_eq!(after["message"], "already tried v1.1.0", "{after}");
+}
+
+#[test]
+fn an_automatic_update_after_a_look_without_the_release_list_says_so_and_installs_nothing() {
+    let mut world = World::new("auto-list-unread");
+    world.config(r#"{"auto_update": true}"#);
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    world.git.expect_merge_ff().times(0);
+    Saved(&world.state_dir).write(&json!({"betas": [], "fullReleases": ["v1.0.0"]}));
+    let auto = Auto {
+        apply: Apply {
+            state_dir: &world.state_dir,
+            how: How::Auto,
+            here: &here,
+            git: Some(&world.git),
+            feed: Some(&world.feed),
+            programs: &world.programs,
+            notifier: &world.notifier,
+            system: System::Mac,
+            ops: &REAL_OPS,
+        },
+    };
+
+    auto.look().check(false);
+    let answer = auto.run();
+
+    assert_eq!(answer["action"], "none", "{answer}");
+    assert_eq!(answer["message"], LIST_UNREAD);
 }
 
 fn installed_with(name: &str, config: &str, sends: usize) {

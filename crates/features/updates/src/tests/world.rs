@@ -17,6 +17,9 @@ use crate::releases::Edition;
 pub(crate) const INSIDE: &str = "Contents/Resources/pr-watch";
 pub(crate) const NEWEST: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
+pub(crate) const LIST_UNREAD: &str =
+    "no newer release known: GitHub's release list could not be read (GitHub is not configured)";
+
 pub(crate) struct World {
     pub folder: PathBuf,
     pub state_dir: StateDir,

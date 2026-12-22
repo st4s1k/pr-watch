@@ -137,7 +137,7 @@ impl Apply<'_> {
         if let Some(error) = info["error"].as_str() {
             return Self::failed_typed(error);
         }
-        if !dry {
+        if !dry && Look::has_release_list(&found) {
             Saved(state_dir).remember(found.clone());
         }
         let (version, local) = (
@@ -148,12 +148,9 @@ impl Apply<'_> {
             let none = if info["betasOnly"] == true {
                 format!("already up to date at {version}: newer versions are betas")
             } else {
-                format!(
-                    "no release on {} yet",
-                    info["ref"].as_str().unwrap_or("its upstream")
-                )
+                Look::no_release(&info)
             };
-            return Self::no_update_typed(none, local);
+            return Self::no_update_typed(Look::nothing_newer(&info, none), local);
         };
         if let Some(refused) = Self::dirty_refusal(&info) {
             return refused;
@@ -176,7 +173,7 @@ impl Apply<'_> {
                 format!(" (the newest release is {release})")
             };
             return Self::no_update_typed(
-                format!("already up to date at {version}{newest}"),
+                Look::nothing_newer(&info, format!("already up to date at {version}{newest}")),
                 local,
             );
         }

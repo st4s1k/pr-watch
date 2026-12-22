@@ -29,7 +29,8 @@ once its full tests pass. Off: only full releases. On: the betas too; **Update**
 auto-update on it installs at the next look, or press **Check for updates**. Nothing goes back to an older version:
 on a beta with it turned off, the next full release newer than yours is your next update. A beta that becomes a full
 release brings nothing new to an install already on it. A git checkout follows the same rule for its release tags:
-with it off, it takes only a tag whose full release is out on GitHub.
+with it off, it takes only a tag whose full release is out on GitHub. When GitHub's release
+list cannot be read, it goes by the last list it read, and **Check for updates** says so.
 
 Key `update_beta`, default `false`.
 

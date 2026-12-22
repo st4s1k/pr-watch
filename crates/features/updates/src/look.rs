@@ -129,14 +129,16 @@ impl<'a> Look<'a> {
             "+refs/tags/v*:refs/tags/v*".to_string(),
         ];
         git.fetch_from(&here.dir, &remote, &refs)?;
-        let marks = upstream
-            .zip(self.feed)
-            .and_then(|((host, repo), feed)| Release::list(feed, &host, &repo).ok())
-            .map(|list| Release::marks(&list));
-        Ok(marks.map_or_else(
-            || json!({}),
-            |(betas, full)| json!({"betas": betas, "fullReleases": full}),
-        ))
+        let Some(((host, repo), feed)) = upstream.zip(self.feed) else {
+            return Ok(json!({}));
+        };
+        Ok(match Release::list(feed, &host, &repo) {
+            Ok(list) => {
+                let (betas, full) = Release::marks(&list);
+                json!({"betas": betas, "fullReleases": full, "listUnread": null})
+            }
+            Err(why) => json!({"listUnread": cut(&why)}),
+        })
     }
 
     fn between(sections: Vec<Value>, release: Option<&str>, upto: &str) -> Vec<Value> {
@@ -200,6 +202,9 @@ impl<'a> Look<'a> {
                 .as_array()
                 .map(|_| Self::strings(&marks["fullReleases"])),
         );
+        let newer_unknown = marks["listUnread"]
+            .as_str()
+            .filter(|_| full.is_some() && !self.cfg.beta);
         let (_, _, upstream) = here.track(git, &self.cfg.branch)?;
         let tags = Version::newest_first(git.tags_merged(dir, &upstream)?);
         let newest = tags
@@ -239,7 +244,8 @@ impl<'a> Look<'a> {
             "version": running, "release": Version::is_release(&running).then_some(&running), "dirty": dirty,
             "current": Notes(&here.changelog()).sections().first(), "ref": "origin", "betas": betas,
             "betasOnly": !tags.is_empty() && newest.is_none(), "newVersion": newest, "remote": remote,
-            "behind": behind, "ahead": ahead, "commits": commits, "changes": changes, "error": null}),
+            "behind": behind, "ahead": ahead, "commits": commits, "changes": changes,
+            "newerUnknown": newer_unknown, "error": null}),
         )
     }
 
@@ -255,9 +261,10 @@ impl<'a> Look<'a> {
         if Self::has_release_list(found) {
             return self.local_state(found);
         }
-        let kept = Saved(self.state_dir)
+        let mut kept = Saved(self.state_dir)
             .read_or_log()
             .ok_or(Error::StateUnread)?;
+        kept["listUnread"] = found["listUnread"].clone();
         self.local_state(&kept)
     }
 
@@ -311,6 +318,22 @@ impl<'a> Look<'a> {
     pub fn has_release_list(info: &Value) -> bool {
         info.as_object()
             .is_some_and(|map| map.contains_key("releases") || map.contains_key("fullReleases"))
+    }
+
+    pub fn no_release(info: &Value) -> String {
+        format!(
+            "no release on {} yet",
+            info["ref"].as_str().unwrap_or("its upstream")
+        )
+    }
+
+    pub fn nothing_newer(info: &Value, known: impl Into<String>) -> String {
+        info["newerUnknown"].as_str().map_or_else(
+            || known.into(),
+            |why| {
+                format!("no newer release known: GitHub's release list could not be read ({why})")
+            },
+        )
     }
 
     fn report(&self, info: &Value, previous: &Value, failure: Option<&str>) {
@@ -381,12 +404,9 @@ impl<'a> Look<'a> {
         } else if behind {
             format!("{} is available", release.clone().unwrap_or_default())
         } else if release.is_some() || info["betasOnly"] == true {
-            "up to date".into()
+            Self::nothing_newer(&info, "up to date")
         } else {
-            format!(
-                "no release on {} yet",
-                info["ref"].as_str().unwrap_or("its upstream")
-            )
+            Self::nothing_newer(&info, Self::no_release(&info))
         };
         let (mut later, mut install) = (None, false);
         if ok && behind && cfg.auto {

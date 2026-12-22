@@ -11,7 +11,7 @@ use serde_json::json;
 use super::Look;
 use crate::saved::Saved;
 use crate::system::System;
-use crate::world::{World, NEWEST};
+use crate::world::{World, LIST_UNREAD, NEWEST};
 
 fn look<'a>(world: &'a World, here: &'a Here) -> Look<'a> {
     let mut look = Look::of(&world.state_dir, here, Some(&world.git), Some(&world.feed));
@@ -374,4 +374,84 @@ fn with_beta_updates_on_a_checkout_that_cannot_read_the_release_list_is_offered_
     let info = look(&world, &here).check(false).info;
 
     assert_eq!(info["newVersion"], "v1.1.0");
+}
+
+#[test]
+fn a_full_release_the_last_read_list_did_not_know_is_offered_once_the_list_reads_again() {
+    let mut world = World::new("unread-list");
+    let here = world.checkout();
+    world
+        .feed
+        .expect_list()
+        .times(1)
+        .returning(|_, _| Err(HostError::NoProgram));
+    world.feed.expect_list().returning(|_, _| Ok(releases()));
+    world.one_release_behind(&[]);
+    Saved(&world.state_dir).remember(json!({"betas": [], "fullReleases": ["v1.0.0"]}));
+
+    let unread = look(&world, &here).look_now();
+
+    assert_eq!(unread["ok"], true, "{unread}");
+    assert_eq!(unread["message"], LIST_UNREAD);
+    assert_eq!(unread["update"]["behind"], 0, "{unread}");
+    let db = store::open(&world.state_dir.db()).unwrap();
+    let errors = prw_errors::Record::list(&db, true).unwrap();
+    assert!(errors.is_empty(), "{errors:?}");
+
+    let read = look(&world, &here).look_now();
+
+    assert_eq!(read["message"], "v1.1.0 is available");
+    assert!(Saved(&world.state_dir).read()["listUnread"].is_null());
+}
+
+#[test]
+fn a_newer_release_the_kept_marks_know_is_offered_while_the_list_cannot_be_read() {
+    let mut world = World::new("unread-known");
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    Saved(&world.state_dir).remember(json!({"betas": [], "fullReleases": ["v1.1.0", "v1.0.0"]}));
+
+    let said = look(&world, &here).look_now();
+
+    assert_eq!(said["message"], "v1.1.0 is available");
+}
+
+fn already_on_the_newest_tag(world: &mut World) {
+    world
+        .git
+        .expect_newest_tag()
+        .returning(|_| Some("v1.1.0".into()));
+    world.one_release_behind(&[]);
+}
+
+#[test]
+fn a_list_that_is_read_and_holds_nothing_newer_is_up_to_date() {
+    let mut world = World::new("read-nothing-newer");
+    let here = world.checkout();
+    world.feed.expect_list().returning(|_, _| Ok(releases()));
+    already_on_the_newest_tag(&mut world);
+
+    assert_eq!(look(&world, &here).look_now()["message"], "up to date");
+}
+
+#[test]
+fn an_unread_list_changes_no_words_where_every_tag_counts() {
+    for (case, config, kept) in [
+        ("no list was ever read", "{}", json!({})),
+        (
+            "Beta updates is on",
+            r#"{"update_beta": true}"#,
+            one_full_release_and_a_beta(),
+        ),
+    ] {
+        let mut world = World::new("every-tag-counts");
+        world.config(config);
+        let here = world.checkout();
+        already_on_the_newest_tag(&mut world);
+        Saved(&world.state_dir).remember(kept);
+
+        let said = look(&world, &here).look_now();
+
+        assert_eq!(said["message"], "up to date", "{case}");
+    }
 }

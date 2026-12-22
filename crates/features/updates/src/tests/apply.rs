@@ -13,7 +13,7 @@ use crate::releases::Edition;
 use crate::saved::Saved;
 use crate::swapops::{Exchange, RealSwapOps, SwapOps, REAL_OPS};
 use crate::system::System;
-use crate::world::{tarred_linux, write_asset, World, INSIDE, NEWEST};
+use crate::world::{tarred_linux, write_asset, World, INSIDE, LIST_UNREAD, NEWEST};
 use crate::How;
 
 fn apply<'a>(world: &'a World, here: &'a Here) -> Apply<'a> {
@@ -83,7 +83,51 @@ fn a_checkout_that_cannot_read_the_release_list_does_not_install_a_known_beta() 
     let said = apply(&world, &here).run();
 
     assert_eq!(said["ok"], true, "{said}");
+    assert_eq!(said["message"], LIST_UNREAD);
+}
+
+#[test]
+fn a_checkout_whose_kept_marks_know_no_full_release_says_the_list_could_not_be_read() {
+    let mut world = World::new("only-betas-known");
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    world.git.expect_merge_ff().times(0);
+    Saved(&world.state_dir).remember(json!({"betas": ["v1.1.0", "v1.0.0"], "fullReleases": []}));
+
+    let said = apply(&world, &here).run();
+
+    assert_eq!(said["ok"], true, "{said}");
+    assert_eq!(said["message"], LIST_UNREAD);
+}
+
+#[test]
+fn an_update_that_reads_the_release_list_forgets_that_a_look_could_not() {
+    let mut world = World::new("apply-reads-again");
+    let here = world.checkout();
+    world.feed.expect_list().returning(|_, _| {
+        Ok(json!([{"tag_name": "v1.0.0", "draft": false, "prerelease": false}]).to_string())
+    });
+    world.one_release_behind(&[]);
+    Saved(&world.state_dir)
+        .remember(json!({"betas": [], "fullReleases": ["v1.0.0"], "listUnread": "no answer"}));
+
+    let said = apply(&world, &here).run();
+
     assert_eq!(said["message"], "already up to date at v1.0.0");
+    assert!(Saved(&world.state_dir).read()["listUnread"].is_null());
+}
+
+#[test]
+fn an_update_that_cannot_read_the_release_list_leaves_what_the_last_look_saved() {
+    let mut world = World::new("apply-unread-kept");
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    let kept = json!({"betas": [], "fullReleases": ["v1.0.0"], "etag": "W/\"abc\""});
+    Saved(&world.state_dir).write(&kept);
+
+    apply(&world, &here).run();
+
+    assert_eq!(Saved(&world.state_dir).read(), kept);
 }
 
 #[test]

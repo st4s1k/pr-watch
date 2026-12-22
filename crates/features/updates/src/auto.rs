@@ -88,8 +88,11 @@ impl Auto<'_> {
             Ok(info) => info,
             Err(why) => return Self::failed(&why),
         };
-        if !info["error"].is_null() || info["behind"].as_u64().unwrap_or(0) == 0 {
-            return Self::answer("none", info["error"].as_str().unwrap_or("up to date"));
+        if let Some(why) = info["error"].as_str() {
+            return Self::answer("none", why);
+        }
+        if info["behind"].as_u64().unwrap_or(0) == 0 {
+            return Self::answer("none", Look::nothing_newer(&info, "up to date"));
         }
         let release = info["newVersion"].as_str().unwrap_or_default().to_string();
         let retry_at = (kept["autoRetry"]["release"] == json!(release))

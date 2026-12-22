@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket's session still hears of a rebase when PR Watch could not read the session or the PR
+
+- **Fixed** When PR Watch cannot read a ticket's session or its PR, it keeps the line that says the PR was rebased or skipped. It tries again at the next check. Before, it threw the line away, so the session never heard of the rebase.
+
 ### A review that starts running is stamped with the moment its session started
 
 - **Fixed** A review a check starts now counts its running time from the moment its session started. Before, the time was from before PR Watch posted the lock on GitHub and started the session, 3 to 12 seconds too early. Errors then showed false warnings that the window was late.

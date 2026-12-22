@@ -451,6 +451,131 @@ fn a_skip_word_at_a_prompt_is_kept_and_told_once_after_the_prompt() {
     assert_eq!(world.note("rebase-held", KEY), None);
 }
 
+fn skipped(world: &mut World, mocks: &Mocks) {
+    let state_dir = world.state_dir.clone();
+    let skip = crate::guards::Skip::new("lease", "pushed meanwhile".into());
+    let shown = world.pictured(KEY);
+    let mut ctx = world.ctx(NOW);
+    Last::skipped_in(
+        &DirectCtx::on(&mut ctx),
+        &state_dir,
+        &mocks.sessions,
+        &shown,
+        &skip,
+    )
+    .unwrap();
+}
+
+fn with_ticket_session(name: &str, state: &str) -> World {
+    let mut world = World::new(name);
+    let card = Picture {
+        ticket: Some("ORD-5".parse().unwrap()),
+        ..picture("0000111")
+    };
+    world.pr(KEY, Pr::BehindMain, card);
+    plan_session_in(&mut world, state);
+    world
+}
+
+fn holding_a_skip_word(name: &str) -> World {
+    let mut world = with_ticket_session(name, "waits_for_approval");
+    skipped(&mut world, &no_send());
+    assert!(world.note("rebase-held", KEY).is_some());
+    world
+}
+
+fn no_send() -> Mocks {
+    let mut mocks = Mocks::default();
+    mocks.sessions.expect_send().never();
+    mocks
+}
+
+fn one_send() -> Mocks {
+    let mut mocks = Mocks::default();
+    mocks
+        .sessions
+        .expect_send()
+        .withf(|_, line| line.contains("PR Watch did not rebase orders#167: pushed meanwhile"))
+        .times(1)
+        .returning(|_, _| Ok(()));
+    mocks
+}
+
+fn resent(world: &mut World, mocks: &Mocks) -> Vec<String> {
+    let state_dir = world.state_dir.clone();
+    let mut ctx = world.ctx(NOW);
+    prw_core::log::captured(|| Last::resend(&mut ctx, &state_dir, &mocks.sessions)).1
+}
+
+fn sessions_table(world: &World, from: &str, to: &str) {
+    prw_store::testhelp::TestDb::rename_table(&world.state_dir.db(), from, to).unwrap();
+}
+
+fn told_once_when_idle(world: &mut World) {
+    plan_session_in_state(world, "idle");
+    let mocks = one_send();
+    for _ in 0..2 {
+        resent(world, &mocks);
+    }
+    assert_eq!(world.note("rebase-held", KEY), None);
+}
+
+#[test]
+fn a_held_word_stays_while_the_session_cannot_be_read_and_is_told_after() {
+    let mut world = holding_a_skip_word("held-session-unread");
+    sessions_table(&world, "sessions", "sessions_gone");
+    assert!(world.ctx(NOW).picture(KEY).is_ok());
+
+    let lines = resent(&mut world, &no_send());
+
+    assert!(world.note("rebase-held", KEY).is_some());
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains(KEY) && lines[0].contains("no such table"));
+    sessions_table(&world, "sessions_gone", "sessions");
+    told_once_when_idle(&mut world);
+}
+
+#[test]
+fn a_held_word_stays_while_the_pr_cannot_be_read() {
+    let mut world = holding_a_skip_word("held-pr-unread");
+    plan_session_in_state(&world, "idle");
+    world
+        .conn
+        .write(|tx| tx.exec("UPDATE pictures SET facts = '{' WHERE key = ?1", [KEY]))
+        .unwrap();
+
+    let lines = resent(&mut world, &no_send());
+
+    assert!(world.note("rebase-held", KEY).is_some());
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains(KEY) && lines[0].contains("is not readable"));
+}
+
+#[test]
+fn a_skip_word_whose_session_cannot_be_read_is_kept_and_told_after() {
+    let mut world = with_ticket_session("skip-session-unread", "idle");
+    sessions_table(&world, "sessions", "sessions_gone");
+
+    skipped(&mut world, &no_send());
+
+    assert!(world.note("rebase-held", KEY).is_some());
+    sessions_table(&world, "sessions_gone", "sessions");
+    told_once_when_idle(&mut world);
+}
+
+#[test]
+fn a_held_word_is_dropped_once_its_session_ended_or_is_gone() {
+    for (name, change) in [
+        ("held-ended", "UPDATE sessions SET state = 'ended'"),
+        ("held-gone", "DELETE FROM sessions"),
+    ] {
+        let mut world = holding_a_skip_word(name);
+        world.conn.write(|tx| tx.exec(change, [])).unwrap();
+        resent(&mut world, &no_send());
+        assert_eq!(world.note("rebase-held", KEY), None, "{name}");
+    }
+}
+
 fn marker(world: &World) -> std::path::PathBuf {
     world
         .state_dir

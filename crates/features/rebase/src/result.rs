@@ -126,9 +126,9 @@ impl Last {
                 Ok(picture) => {
                     Self::tell_ticket_in(&DirectCtx::on(ctx), state_dir, sessions, &picture, &line);
                 }
-                Err(_) => keep::Keep::on(ctx.conn)
-                    .note_del(HELD, &key)
-                    .or_log("held rebase note"),
+                Err(why) => log::action(&format!(
+                    "{key}: its held rebase line stays for the next check because the PR was not read: {why}"
+                )),
             }
         }
     }
@@ -142,6 +142,7 @@ impl Last {
     ) {
         enum TellCheck {
             Clear,
+            Unread(String),
             Off,
             Send(Box<Record>),
         }
@@ -150,15 +151,13 @@ impl Last {
             return;
         };
         let Ok(check) = lane.read(|ctx| {
-            let Some(session) =
-                Record::of_ticket(ctx.conn, ticket)
-                    .ok()
-                    .flatten()
-                    .filter(|session| {
-                        session.state != "ended"
-                            && !Tell::of(session.id.as_str(), key).stopped(ctx.conn)
-                    })
-            else {
+            let found = match Record::of_ticket(ctx.conn, ticket) {
+                Ok(found) => found,
+                Err(why) => return TellCheck::Unread(why.to_string()),
+            };
+            let Some(session) = found.filter(|session| {
+                session.state != "ended" && !Tell::of(session.id.as_str(), key).stopped(ctx.conn)
+            }) else {
                 return TellCheck::Clear;
             };
             if !keep::Keep::on(ctx.conn)
@@ -184,6 +183,13 @@ impl Last {
                 .or_log("held rebase note");
                 return;
             }
+            TellCheck::Unread(why) => {
+                log::action(&format!(
+                    "{key}: its rebase line stays for the next check because the ticket's session was not read: {why}"
+                ));
+                Self::hold_in(lane, key_s, line);
+                return;
+            }
             TellCheck::Off => return,
             TellCheck::Send(session) => session,
         };
@@ -195,20 +201,22 @@ impl Last {
                         .or_log("held rebase note");
                 })
                 .or_log("held rebase note"),
-            Ok(Sent::NotNow(_)) => {
-                let line_s = line.to_string();
-                lane.write(move |ctx| {
-                    keep::Keep::on(ctx.conn)
-                        .note_put(HELD, &key_s, &line_s)
-                        .or_log("held rebase note");
-                })
-                .or_log("held rebase note");
-            }
+            Ok(Sent::NotNow(_)) => Self::hold_in(lane, key_s, line),
             Err(why) => log::action(&format!(
                 "{key}: the session {} was not told of the rebase: {why}",
                 session.id
             )),
         }
+    }
+
+    fn hold_in(lane: &impl CtxLane, key: String, line: &str) {
+        let line = line.to_string();
+        lane.write(move |ctx| {
+            keep::Keep::on(ctx.conn)
+                .note_put(HELD, &key, &line)
+                .or_log("held rebase note");
+        })
+        .or_log("held rebase note");
     }
 }
 

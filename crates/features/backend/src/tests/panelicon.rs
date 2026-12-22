@@ -6,7 +6,7 @@ use prw_cards::Card;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PASS_ENDED_AT, PR};
 use prw_pr::event::PrEvent;
-use prw_pr::picture::{Checks, FailedCheck, MainDiff, Picture, Review};
+use prw_pr::picture::{Checks, FailedCheck, MainDiff, Picture, Review, StaleMain};
 use prw_pr::pictureshelf::PictureShelf;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
@@ -202,6 +202,25 @@ fn seed_world(name: &str, config: &serde_json::Value) -> (std::path::PathBuf, St
     (dir, state_dir)
 }
 
+async fn both_panels(state_dir: &StateDir) -> (PanelAnswer, PanelAnswer) {
+    let lock = AppLock::acquire(state_dir, false).unwrap().unwrap();
+    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
+    let runtime = AppRuntime::start_idle(state_dir.clone(), parts, lock)
+        .await
+        .unwrap();
+    let rt = Arc::clone(&runtime);
+    let read = tokio::task::spawn_blocking(move || {
+        (
+            Sent::read(&rt).unwrap().panel.unwrap(),
+            Sent::read_panel(&rt).unwrap().panel.unwrap(),
+        )
+    })
+    .await
+    .unwrap();
+    runtime.shutdown("test").await;
+    read
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn narrow_panel_read_matches_full_read_without_card_build_or_picture_shelf() {
     let (dir, state_dir) = seed_world(
@@ -275,42 +294,57 @@ async fn narrow_panel_read_matches_full_read_for_off_manual_and_critical_error()
         })
         .unwrap();
     }
-    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
-    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
-    let runtime = AppRuntime::start_idle(state_dir.clone(), parts, lock)
-        .await
-        .unwrap();
-
-    let rt = Arc::clone(&runtime);
-    let (full, narrow) = tokio::task::spawn_blocking(move || {
-        (Sent::read(&rt).unwrap(), Sent::read_panel(&rt).unwrap())
-    })
-    .await
-    .unwrap();
-    runtime.shutdown("test").await;
-    let full_panel = full.panel.as_ref().unwrap();
-    let narrow_panel = narrow.panel.as_ref().unwrap();
+    let (full_panel, narrow_panel) = both_panels(&state_dir).await;
     assert!(narrow_panel.manual, "manual mode");
     assert!(narrow_panel.look.dot, "critical error dot");
     assert!(narrow_panel.look.grey, "manual mode grey");
-    assert_icon_matches(full_panel, narrow_panel, "manual + critical error");
+    assert_icon_matches(&full_panel, &narrow_panel, "manual + critical error");
 
     Power::of(&state_dir).set(false).unwrap();
-    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
-    let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::new());
-    let runtime = AppRuntime::start_idle(state_dir.clone(), parts, lock)
-        .await
-        .unwrap();
-    let rt = Arc::clone(&runtime);
-    let (full, narrow) = tokio::task::spawn_blocking(move || {
-        (Sent::read(&rt).unwrap(), Sent::read_panel(&rt).unwrap())
-    })
-    .await
-    .unwrap();
-    runtime.shutdown("test").await;
+    let (full_panel, narrow_panel) = both_panels(&state_dir).await;
     let _ = fs::remove_dir_all(&dir);
-    let full_panel = full.panel.as_ref().unwrap();
-    let narrow_panel = narrow.panel.as_ref().unwrap();
     assert!(narrow_panel.off, "watcher off");
-    assert_icon_matches(full_panel, narrow_panel, "watcher off");
+    assert_icon_matches(&full_panel, &narrow_panel, "watcher off");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_offered_pr_that_must_be_updated_first_is_not_your_turn() {
+    let (dir, state_dir) = seed_world(
+        "must-update",
+        &json!({"repos": [{"repo": "acme/harbor", "name": "harbor"}]}),
+    );
+    let conn = store::open(&state_dir.db()).unwrap();
+    let ready = Picture::kept(&conn, "harbor#1").unwrap();
+    let conflicting = Picture {
+        main_diff: MainDiff {
+            conflicts: true,
+            ..MainDiff::default()
+        },
+        ..ready.clone()
+    };
+    let red_stale_main = Picture {
+        stale_main: Some(StaleMain {
+            state: "red".into(),
+            ..StaleMain::default()
+        }),
+        ..ready.clone()
+    };
+    for (label, picture, your_turn) in [
+        ("ready", ready, 1),
+        ("conflict", conflicting, 0),
+        ("red Stale main", red_stale_main, 0),
+    ] {
+        Keep::on(&conn)
+            .put_picture(
+                PR,
+                "harbor#1",
+                NOW,
+                &serde_json::to_string(&picture).unwrap(),
+            )
+            .unwrap();
+        let (full, narrow) = both_panels(&state_dir).await;
+        assert_eq!(narrow.your_turn, your_turn, "{label}: narrow");
+        assert_icon_matches(&full, &narrow, label);
+    }
+    let _ = fs::remove_dir_all(&dir);
 }

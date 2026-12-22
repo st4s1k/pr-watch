@@ -6,7 +6,7 @@ use prw_types::commitsha::CommitSha;
 use prw_types::prkey::{PrKey, PrNumber};
 
 use crate::compare::KeptCompare;
-use crate::picture::Picture;
+use crate::picture::{Picture, StaleMain};
 use crate::Error;
 
 const NOT_CI: &str = "stale main";
@@ -41,12 +41,7 @@ impl BehindRule {
     }
 
     pub fn wanted(pic: &Picture) -> bool {
-        pic.mine
-            && Self::open(pic)
-            && pic
-                .stale_main
-                .as_ref()
-                .is_none_or(|stale| stale.state == "red")
+        pic.mine && Self::open(pic) && pic.stale_main.as_ref().is_none_or(StaleMain::red)
     }
 
     pub fn number_of(key: &str) -> PrNumber {

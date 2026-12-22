@@ -123,7 +123,7 @@ impl Tag {
         if stopped {
             return Tag::Stopped;
         }
-        if card.review.offered_on(head) && !card.pic.stale_main_red() {
+        if card.review.offered_on(head) && card.pic.must_update().is_none() {
             return Tag::ReadyToApprove;
         }
         if card.pic.flags.review_requested || card.pic.team_ask.team_requested {

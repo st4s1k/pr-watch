@@ -10,9 +10,9 @@ use prw_core::session::Tool;
 use prw_core::table::Who;
 use prw_core::HostError;
 use prw_pr::engine::Ctx;
+use prw_pr::mustupdate::MustUpdate;
 use prw_pr::readat::ReadAt;
 use prw_store::pass::PassEvent;
-use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::settings::Repo;
@@ -78,7 +78,7 @@ impl<'a> EndPass<'a> {
         Claim::refresh(ctx.conn, &key, ctx.now)?;
         EndPassRule::validate_ask(ask.no_mark, ask.verdict, ask.note.is_some())?;
         if !ask.no_mark {
-            self.ready(ctx.conn, repo, pr, &claim, ask)?;
+            self.ready(ctx, repo, pr, &claim, ask)?;
         }
         let pass = ReviewPass::of(&key);
         let new_ask = EndAsk {
@@ -138,16 +138,16 @@ impl<'a> EndPass<'a> {
 
     fn ready(
         &self,
-        conn: &Db,
+        ctx: &Ctx,
         repo: &Repo,
         pr: &PrKey,
         claim: &Claim,
         ask: &Ask,
     ) -> Result<(), Failure> {
         let key = pr.to_string();
-        let plan = Plan::load(conn, &key)?;
+        let plan = Plan::load(ctx.conn, &key)?;
         let level_refusal =
-            Level::of_pr(conn, self.parts.state_dir, &key, &claim.author).refuses(ask.verdict);
+            Level::of_pr(ctx.conn, self.parts.state_dir, &key, &claim.author).refuses(ask.verdict);
         let Some(local_read) = ReadAt::of(
             ask.head.parse().ok(),
             0,
@@ -175,22 +175,43 @@ impl<'a> EndPass<'a> {
         } else {
             true
         };
+        let must_update = if ask.verdict == "approve" {
+            Self::must_update(ctx, &key, &local_read)?
+        } else {
+            None
+        };
         let host_read = local_read.map(|_| EndHostSnap {
             verdict: ask.verdict.into(),
             note: ask.note.clone(),
             threads,
             to_default,
+            must_update,
             me: EndReads::me(repo).to_string(),
         });
         EndPassRule::check_host_ready(&host_read, &key)
     }
 
+    fn must_update<T>(
+        ctx: &Ctx,
+        key: &str,
+        read: &ReadAt<T>,
+    ) -> Result<Option<MustUpdate>, Failure> {
+        let picture = ctx
+            .shared_picture(key)
+            .map_err(|why| Self::unread(key, &why.line))?;
+        Ok(picture
+            .must_update()
+            .filter(|_| read.matches(picture.head.as_ref())))
+    }
+
     fn answered<T>(key: &str, read: Result<T, HostError>) -> Result<T, Failure> {
-        read.map_err(|why| {
-            refused(format!(
-                "{key}: GitHub did not answer: {why}: nothing was posted, run the same end-pass again"
-            ))
-        })
+        read.map_err(|why| Self::unread(key, &format!("GitHub did not answer: {why}")))
+    }
+
+    fn unread(key: &str, why: &str) -> Failure {
+        refused(format!(
+            "{key}: {why}: nothing was posted, run the same end-pass again"
+        ))
     }
 
     fn start(&self, pr: &PrKey) -> Result<Child, Failure> {

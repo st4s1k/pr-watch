@@ -1,3 +1,4 @@
+use prw_pr::mustupdate::MustUpdate;
 use prw_pr::readat::ReadAt;
 
 use super::*;
@@ -21,6 +22,7 @@ fn end_ready_head_pinning_and_validation() {
         note: None,
         threads: Vec::new(),
         to_default: true,
+        must_update: None,
         me: "me".into(),
     };
     let good_host = ReadAt::of("aaaa111".parse().ok(), 1, host).unwrap();
@@ -42,6 +44,37 @@ fn end_ready_head_pinning_and_validation() {
     assert!(!EndPassRule::decide_ask_state("orders#1", true, true, false).unwrap());
     assert!(EndPassRule::decide_ask_state("orders#1", false, true, false).is_err());
     assert!(EndPassRule::decide_ask_state("orders#1", false, true, true).unwrap());
+}
+
+#[test]
+fn only_an_approval_waits_for_a_branch_that_must_be_updated_first() {
+    let said = |verdict: &str, must_update| {
+        let snap = EndHostSnap {
+            verdict: verdict.into(),
+            note: None,
+            threads: Vec::new(),
+            to_default: true,
+            must_update,
+            me: "me".into(),
+        };
+        let read = ReadAt::of("aaaa111".parse().ok(), 1, snap).unwrap();
+        EndPassRule::check_host_ready(&read, "orders#1").map_err(|failure| failure.line)
+    };
+    for (why, words) in [
+        (MustUpdate::Conflicts, "conflicts with main"),
+        (MustUpdate::StaleMainRed, "has a red Stale main check"),
+    ] {
+        assert_eq!(
+            said("approve", Some(why)),
+            Err(format!(
+                "orders#1: the branch {words}: no approval before it is updated: end with --verdict comment and say so in the note"
+            ))
+        );
+        for verdict in ["comment", "request", "none"] {
+            assert_eq!(said(verdict, Some(why)), Ok(()), "{verdict}, {words}");
+        }
+    }
+    assert_eq!(said("approve", None), Ok(()));
 }
 
 #[test]

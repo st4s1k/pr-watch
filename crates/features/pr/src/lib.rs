@@ -30,6 +30,7 @@ pub mod mergeafterread;
 pub mod met;
 pub mod missing;
 pub mod moves;
+pub mod mustupdate;
 pub mod named;
 pub mod opening;
 pub mod outcome;

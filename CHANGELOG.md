@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch never approves a PR that conflicts with main or has a red Stale main check
+
+- **Fixed** A review no longer approves a teammate's PR while it conflicts with `main` or its Stale main check is red. It posts its comments, and the approval waits until the author updates the branch. Before, the next update dismissed that approval.
+- **Fixed** A PR that conflicts with `main` no longer says **Ready to approve**, and the menu icon no longer counts it as your turn.
+
 ### A reply or push note waits when PR Watch cannot read whether its PR is still open
 
 - **Fixed** When PR Watch cannot read its own record of a PR, a reply or push note for that PR now waits, and the log says why. It goes out at the first check that can read the record again. Before, PR Watch could post it on a PR that was already merged or closed.

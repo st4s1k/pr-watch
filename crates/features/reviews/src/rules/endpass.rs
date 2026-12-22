@@ -1,4 +1,5 @@
 use prw_core::githost::{ReviewEvent, Thread};
+use prw_pr::mustupdate::MustUpdate;
 use prw_pr::readat::ReadAt;
 use prw_types::failure::{refused, Failure};
 
@@ -16,6 +17,7 @@ pub struct EndHostSnap {
     pub note: Option<String>,
     pub threads: Vec<Thread>,
     pub to_default: bool,
+    pub must_update: Option<MustUpdate>,
     pub me: String,
 }
 
@@ -79,6 +81,9 @@ impl EndPassRule {
             if !snap.to_default {
                 return Err(refused(Self::off_default(key)));
             }
+            if let Some(why) = snap.must_update {
+                return Err(refused(Self::update_first(key, why)));
+            }
         }
         if snap.verdict == "request" && Thread::only_existing(&snap.threads, &snap.me) {
             return Err(refused(format!(
@@ -90,6 +95,13 @@ impl EndPassRule {
 
     pub fn off_default(key: &str) -> String {
         format!("{key}: Base is not the default branch: no approval: end with --verdict comment")
+    }
+
+    fn update_first(key: &str, why: MustUpdate) -> String {
+        format!(
+            "{key}: the branch {}: no approval before it is updated: end with --verdict comment and say so in the note",
+            why.words()
+        )
     }
 
     pub fn event(verdict: &str) -> Option<ReviewEvent> {

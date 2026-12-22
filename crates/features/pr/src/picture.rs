@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::engine::{Ctx, APP_DRAFT, PR, REBASED_SAME};
 use crate::fact::Fact;
 use crate::missing::Missing;
+use crate::mustupdate::MustUpdate;
 use crate::outcome::Outcome;
 use crate::pr::Pr;
 use crate::readers::Readers;
@@ -150,6 +151,12 @@ pub struct StaleMain {
     pub state: String,
     pub text: String,
     pub at: String,
+}
+
+impl StaleMain {
+    pub fn red(&self) -> bool {
+        self.state == "red"
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -533,9 +540,11 @@ impl Picture {
     }
 
     pub fn stale_main_red(&self) -> bool {
-        self.stale_main
-            .as_ref()
-            .is_some_and(|stale| stale.state == "red")
+        self.stale_main.as_ref().is_some_and(StaleMain::red)
+    }
+
+    pub fn must_update(&self) -> Option<MustUpdate> {
+        MustUpdate::of(&self.main_diff, self.stale_main.as_ref())
     }
 
     pub fn fix_staged(conn: &Db, key: &str) -> Result<bool, Failure> {

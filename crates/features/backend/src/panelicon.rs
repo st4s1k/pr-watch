@@ -9,7 +9,8 @@ use prw_core::state::State;
 use prw_pr::engine::{PrivateHead, PASS, PASS_ENDED_AT};
 use prw_pr::items::{mark_of, DETAIL};
 use prw_pr::lockline::Heading;
-use prw_pr::picture::MainDiff;
+use prw_pr::mustupdate::MustUpdate;
+use prw_pr::picture::{MainDiff, StaleMain};
 use prw_pr::pr::Pr;
 use prw_store::keep::Keep;
 use prw_store::store::Db;
@@ -66,12 +67,6 @@ impl NarrowReview {
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
-struct NarrowStaleMain {
-    state: String,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
 struct NarrowChecks {
     rows: Vec<serde::de::IgnoredAny>,
 }
@@ -103,7 +98,7 @@ struct NarrowPic {
     main_diff: MainDiff,
     behind_by: u32,
     base_pr: PrNumber,
-    stale_main: Option<NarrowStaleMain>,
+    stale_main: Option<StaleMain>,
     checks: NarrowChecks,
     reviews: Vec<NarrowReview>,
     threads: Vec<NarrowThread>,
@@ -118,9 +113,11 @@ impl NarrowPic {
     }
 
     fn stale_main_red(&self) -> bool {
-        self.stale_main
-            .as_ref()
-            .is_some_and(|stale| stale.state == "red")
+        self.stale_main.as_ref().is_some_and(StaleMain::red)
+    }
+
+    fn must_update(&self) -> Option<MustUpdate> {
+        MustUpdate::of(&self.main_diff, self.stale_main.as_ref())
     }
 
     fn my_verdict(&self) -> Option<&NarrowReview> {
@@ -575,7 +572,7 @@ impl PanelIcon {
             .review_offered
             .get(key)
             .is_some_and(|offered| offered == head)
-            && !row.pic.stale_main_red()
+            && row.pic.must_update().is_none()
     }
 
     fn mine_needs_you(

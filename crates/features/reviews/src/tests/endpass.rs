@@ -7,7 +7,9 @@ use prw_core::programs::MockPrograms;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
 use prw_core::HostError;
+use prw_pr::picture::{MainDiff, Picture, StaleMain};
 use prw_store::door::Call;
+use prw_store::keep::Keep;
 use prw_store::registry::Registry;
 use prw_store::store;
 use prw_store::store::Db;
@@ -278,6 +280,21 @@ impl World {
         .unwrap();
     }
 
+    fn kept(&self, facts: &str) {
+        Keep::on(&self.conn)
+            .put_picture("pr", KEY, NOW, facts)
+            .unwrap();
+    }
+
+    fn kept_at(&self, head: &str, picture: Picture) {
+        let picture = Picture {
+            key: KEY.into(),
+            head: head.parse().ok(),
+            ..picture
+        };
+        self.kept(&serde_json::to_string(&picture).unwrap());
+    }
+
     fn no_threads(&mut self) {
         self.host.expect_threads().returning(|_, _| Ok(vec![]));
     }
@@ -507,6 +524,94 @@ fn an_approval_off_the_default_branch_is_refused_and_nothing_starts() {
         .unwrap_err()
         .line
         .contains("Base is not the default branch"));
+}
+
+fn conflicting() -> Picture {
+    Picture {
+        main_diff: MainDiff {
+            conflicts: true,
+            ..MainDiff::default()
+        },
+        ..Picture::default()
+    }
+}
+
+fn red_stale_main() -> Picture {
+    Picture {
+        stale_main: Some(StaleMain {
+            state: "red".into(),
+            ..StaleMain::default()
+        }),
+        ..Picture::default()
+    }
+}
+
+#[test]
+fn an_approval_on_a_branch_that_must_be_updated_is_refused_and_nothing_starts() {
+    for (picture, why) in [
+        (conflicting(), "conflicts with main"),
+        (red_stale_main(), "has a red Stale main check"),
+    ] {
+        let mut w = World::new();
+        w.full();
+        w.facts("a000301", "main");
+        w.no_threads();
+        w.kept_at("a000301", picture);
+        w.programs.expect_prw().never();
+        let said = w.end("approve").unwrap_err().line;
+        assert!(said.contains(why), "{said}");
+        assert!(said.contains("--verdict comment"), "{said}");
+        assert!(!w.asked_end(), "{why}");
+    }
+}
+
+#[test]
+fn a_picture_of_another_head_does_not_hold_the_approval() {
+    for picture in [conflicting(), red_stale_main()] {
+        let mut w = World::new();
+        w.full();
+        w.facts("a000301", "main");
+        w.no_threads();
+        w.kept_at("b000302", picture);
+        w.programs
+            .expect_prw()
+            .times(1)
+            .returning(|_, _| Err(std::io::Error::other("not here")));
+        assert_eq!(
+            w.end("approve").unwrap_err().line,
+            "the posting cannot start: not here"
+        );
+        assert!(w.asked_end());
+    }
+}
+
+#[test]
+fn a_picture_that_cannot_be_read_refuses_the_approval_and_nothing_starts() {
+    let mut w = World::new();
+    w.full();
+    w.facts("a000301", "main");
+    w.no_threads();
+    w.kept("not a picture");
+    w.programs.expect_prw().never();
+    let said = w.end("approve").unwrap_err().line;
+    assert!(said.contains("run the same end-pass again"), "{said}");
+    assert!(!w.asked_end());
+}
+
+#[test]
+fn a_comment_end_on_a_conflicting_branch_starts_the_posting() {
+    let mut w = World::new();
+    w.full();
+    w.kept_at("a000301", conflicting());
+    w.programs
+        .expect_prw()
+        .times(1)
+        .returning(|_, _| Err(std::io::Error::other("not here")));
+    assert_eq!(
+        w.end("comment").unwrap_err().line,
+        "the posting cannot start: not here"
+    );
+    assert!(w.asked_end());
 }
 
 #[test]

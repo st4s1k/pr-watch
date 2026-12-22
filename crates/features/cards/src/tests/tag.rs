@@ -1,6 +1,6 @@
 use prw_core::config::Settings;
 use prw_pr::lockline::Lock;
-use prw_pr::picture::{Picture, Review};
+use prw_pr::picture::{MainDiff, Picture, Review, StaleMain};
 use prw_pr::pr::Pr;
 use prw_types::CommitSha;
 use serde_json::json;
@@ -175,6 +175,30 @@ fn in_review_tags_follow_priority_order() {
 
     c.pic.checks.failing = 0;
     assert_eq!(Tag::of(&c, Section::InReview), Some(Tag::NothingFound));
+}
+
+#[test]
+fn an_offered_review_is_ready_to_approve_only_while_the_branch_needs_no_update() {
+    let tag = |conflicts: bool, stale_main: &str| {
+        let pic = Picture {
+            head: Some(sha("a")),
+            main_diff: MainDiff {
+                conflicts,
+                ..MainDiff::default()
+            },
+            stale_main: Some(StaleMain {
+                state: stale_main.into(),
+                ..StaleMain::default()
+            }),
+            ..Picture::default()
+        };
+        let mut c = card(Pr::InReview, "", pic);
+        c.review.offered = Some(sha("a").to_string());
+        Tag::of(&c, Section::InReview)
+    };
+    assert_eq!(tag(false, "green"), Some(Tag::ReadyToApprove));
+    assert_eq!(tag(true, "green"), Some(Tag::ChangesAsked));
+    assert_eq!(tag(false, "red"), Some(Tag::ChangesAsked));
 }
 
 #[test]

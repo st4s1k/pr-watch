@@ -24,8 +24,8 @@ use crate::running::{PrOf, Running};
 use crate::state::State;
 use crate::ticketdetail::TicketDetail;
 use eframe::egui::{
-    self, containers::Sides, text::LayoutJob, Align, Frame, Label, Layout, Margin, Pos2, Rect,
-    RichText, Role, ScrollArea, Sense, Stroke, TextStyle, Ui, UiBuilder, WidgetInfo,
+    self, containers::Sides, text::LayoutJob, Frame, Label, Margin, Pos2, Rect, RichText, Role,
+    ScrollArea, Sense, Stroke, Ui, UiBuilder, WidgetInfo,
 };
 use prw_ui::controls;
 use prw_ui::density::Density;
@@ -59,10 +59,7 @@ pub(crate) fn criterion(ui: &mut Ui, item: &PlanCriterion) {
             "test written" => (t.blue, true),
             _ => (t.muted, false),
         };
-        let line = egui::vec2(theme::DOT_BOX.x, ui.text_style_height(&TextStyle::Body));
-        ui.allocate_ui_with_layout(line, Layout::left_to_right(Align::Center), |ui| {
-            controls::dot(ui, dot_colour, filled);
-        });
+        controls::line_dot(ui, dot_colour, filled);
         let pieces: Vec<UiPiece> = if item.pieces.is_empty() {
             vec![UiPiece::Text(item.text.clone())]
         } else {

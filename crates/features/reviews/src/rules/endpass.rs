@@ -95,7 +95,7 @@ impl EndPassRule {
         }
         if snap.verdict == "request" && snap.to_default && Self::only_title_open(snap) {
             return Err(refused(format!(
-                "{key}: an ask on the title holds nothing: end with --verdict comment, or approve while Approve by itself is on"
+                "{key}: an ask on the title holds nothing: end with --verdict comment, or approve with Approve when clear on"
             )));
         }
         Ok(())

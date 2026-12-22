@@ -76,6 +76,7 @@ with no button. Otherwise it offers only "Start a fix session". Why: on orders#1
 API-8118-orders-build, another ticket's build session, while ORD-728-orders held the ticket and nothing was open.
 The maintainer did not understand what the dropdown did, asked for one line with no buttons, and dropped it (topic
 give-to-session).
+
 Then (2026-12-22): the words "not delivered" went with the messenger. PR Watch sends a message it could not type again
 at the next check, and the action log has the reason. "Start a new fix session" left the card too. A session that ended
 no longer holds the PR. PR Watch starts one by itself, or the card offers "Start a fix session".

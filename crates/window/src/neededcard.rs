@@ -34,7 +34,7 @@ impl NeededCard<'_> {
         let t = theme::tokens(ui.ctx());
         let ask = self.ask;
         let id = AskPress::Dismiss { id: ask.id.clone() }.id();
-        let left = theme::PAD + f32::from(self.depth) * theme::TREE_STEP;
+        let left = theme::PAD + f32::from(self.depth + 1) * theme::TREE_STEP;
         Frame::new()
             .inner_margin(Margin {
                 left: left.to_i8().unwrap_or(i8::MAX),

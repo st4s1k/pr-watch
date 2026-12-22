@@ -478,7 +478,7 @@ fn a_needed_ticket_is_indented_as_the_row_it_belongs_to() {
         }
         found.into_iter().fold(f32::INFINITY, f32::min)
     };
-    let (row, ask) = (left("API-301"), left("A ticket is needed"));
+    let (row, ask) = (left("API-301 \u{2197}"), left("A ticket is needed"));
     assert!(row.is_finite() && ask.is_finite(), "{row} {ask}");
     assert!(
         (row - ask).abs() <= 1.0,

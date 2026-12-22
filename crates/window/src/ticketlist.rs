@@ -319,7 +319,7 @@ impl MyTickets<'_> {
                     chats,
                     pending,
                 };
-                opening.needed(ui, "", 1);
+                opening.needed(ui, "", 0);
                 for group in &answer.groups {
                     opening.group(ui, group);
                 }

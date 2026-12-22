@@ -497,13 +497,34 @@ impl Record {
         )
     }
 
-    pub fn among_live<T>(
+    fn among_live<T>(
         conn: &impl AsRx,
         pick: impl Fn(&[Result<Record, UnreadRow>]) -> T,
     ) -> Result<T, Error> {
         let rx = conn.as_rx();
         Self::shelved_live(&rx, &pick)
             .unwrap_or_else(|| Self::live_rows(&rx).map(|rows| pick(&rows)))
+    }
+
+    pub fn live_that(
+        conn: &impl AsRx,
+        takes: impl Fn(&Record) -> bool,
+        may_take: impl Fn(&UnreadRow) -> bool,
+    ) -> Result<Vec<Record>, Error> {
+        Self::among_live(conn, |rows| {
+            let mut taken = Vec::new();
+            for row in rows {
+                match row {
+                    Ok(one) if takes(one) => taken.push(one.clone()),
+                    Ok(_) => {}
+                    Err(unread) if may_take(unread) => {
+                        return Err(Error::Unread(unread.to_string()));
+                    }
+                    Err(unread) => unread.log_once(),
+                }
+            }
+            Ok(taken)
+        })?
     }
 
     fn shelved_live<T>(

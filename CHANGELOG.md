@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Stop on a PR says so when it could not stop
+
+- **Fixed** Stop on a PR is now refused, with the reason, when PR Watch cannot read its sessions or what it knows of the PR. The PR then keeps its state, so you can press Stop again. Before, it said "stopped (0 session(s) ended)" while the session went on working.
+
 ### The span log says how long each part of a check's Jira step took
 
 - **Added** Each part of a check's Jira step after the read, such as the Jira moves, the stories and the new comments, writes its own `check.part` line with its time to the span log. A slow check now names the part that held it. Before, one line covered them all.

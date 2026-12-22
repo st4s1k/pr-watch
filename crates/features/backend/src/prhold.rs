@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
 use prw_core::table::{Owner, Who};
 use prw_fix::message::Open;
 use prw_fix::Act;
@@ -14,10 +14,12 @@ use prw_rebase::conflict::ConflictJob;
 use prw_sessions::end::End;
 use prw_sessions::lane::OfCtx;
 use prw_sessions::record::Record;
+use prw_sessions::unreadrow::UnreadRow;
+use prw_sessions::SessionKey;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_types::clock;
-use prw_types::failure::Failure;
+use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 
@@ -91,7 +93,7 @@ impl<L: CtxLane> PrStarters for LiveStarters<'_, L> {
     }
 }
 
-pub struct Stopping {
+struct Stopping {
     key: String,
     sessions: Vec<Record>,
 }
@@ -115,13 +117,27 @@ impl PrHold {
         if session.pr == key {
             return true;
         }
-        let Some(ticket) = ticket else {
-            return false;
-        };
-        left == Pr::Reworking
-            && session.key.ticket() == Some(ticket)
-            && session
-                .key
+        left == Pr::Reworking && Self::on_ticket_here(&session.key, ticket, repo)
+    }
+
+    fn may_match_stop(
+        left: Pr,
+        key: &str,
+        repo: &str,
+        ticket: Option<&prw_types::TicketKey>,
+        unread: &UnreadRow,
+    ) -> bool {
+        unread.pr == key
+            || left == Pr::Reworking
+                && unread.key.as_ref().is_some_and(|own| {
+                    Self::on_ticket_here(own, ticket, repo) && unread.may_work_on(&own.to_string())
+                })
+    }
+
+    fn on_ticket_here(own: &SessionKey, ticket: Option<&prw_types::TicketKey>, repo: &str) -> bool {
+        ticket.is_some()
+            && own.ticket() == ticket
+            && own
                 .part_repo()
                 .is_none_or(|part_repo| part_repo.as_str() == repo)
     }
@@ -130,14 +146,22 @@ impl PrHold {
         let asked = pr.clone();
         let stopping = match lane.write(move |ctx| Self::stop_plan(ctx, &asked)) {
             Ok(Ok(stopping)) => stopping,
-            Ok(Err(said)) => return said,
-            Err(why) => return (false, why.to_string()),
+            Ok(Err(why)) | Err(why) => return (false, why.line),
         };
         let by = OfCtx(lane);
         let ended = stopping
             .sessions
             .iter()
-            .filter(|session| end.close_in(&by, session).is_ok())
+            .filter(|session| {
+                end.close_in(&by, session)
+                    .inspect_err(|why| {
+                        log::action(&format!(
+                            "{}: stop did not end its session {}: {why}",
+                            stopping.key, session.id
+                        ));
+                    })
+                    .is_ok()
+            })
             .count();
         Self::stopped(&stopping.key, ended)
     }
@@ -146,23 +170,23 @@ impl PrHold {
         (true, format!("{key}: stopped ({ended} session(s) ended)"))
     }
 
-    pub fn stop_plan(ctx: &mut Ctx, pr: &PrKey) -> Result<Stopping, (bool, String)> {
+    fn tracked(ctx: &Ctx, key: &str) -> Result<PullRequest, Failure> {
+        PullRequest::read(ctx, key)?.ok_or_else(|| usage(format!("{key}: not tracked")))
+    }
+
+    fn stop_plan(ctx: &mut Ctx, pr: &PrKey) -> Result<Stopping, Failure> {
         let key = pr.to_string();
-        let card = match PullRequest::read(ctx, &key) {
-            Ok(Some(card)) => card,
-            Ok(None) => return Err((false, format!("{key}: not tracked"))),
-            Err(err) => return Err((false, err.line)),
-        };
+        let card = Self::tracked(ctx, &key)?;
         let left = card.state();
-        if let Err(err) = card.stop(ctx) {
-            return Err((false, err.line));
-        }
-        let ticket = keep::Keep::on(ctx.conn)
-            .picture(PR, &key)
-            .ok()
-            .flatten()
-            .and_then(|facts| serde_json::from_str::<Picture>(&facts).ok())
-            .and_then(|picture| picture.ticket);
+        let picture = ctx.pictures.get(ctx.conn, &key)?;
+        let ticket = picture.and_then(|picture| picture.ticket.clone());
+        let sessions = Record::live_that(
+            ctx.conn,
+            |session| Self::matches_stop(left, &key, pr.repo(), ticket.as_ref(), session),
+            |unread| Self::may_match_stop(left, &key, pr.repo(), ticket.as_ref(), unread),
+        )
+        .map_err(refused)?;
+        card.stop(ctx)?;
         if left == Pr::Reworking {
             if let Some(ref ticket) = ticket {
                 let work = prw_tickets::ticket::Ticket::of(ctx.conn, ticket.as_str());
@@ -179,11 +203,6 @@ impl PrHold {
                 }
             }
         }
-        let sessions = Record::live(ctx.conn)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|session| Self::matches_stop(left, &key, pr.repo(), ticket.as_ref(), session))
-            .collect();
         Ok(Stopping { key, sessions })
     }
 
@@ -192,9 +211,7 @@ impl PrHold {
     }
 
     fn resumed(ctx: &mut Ctx, key: &str) -> Result<Pr, Failure> {
-        let card = PullRequest::read(ctx, key)?
-            .ok_or_else(|| prw_types::failure::usage(format!("{key}: not tracked")))?;
-        card.resume(ctx)
+        Self::tracked(ctx, key)?.resume(ctx)
     }
 
     fn settled(ctx: &mut Ctx, key: &str, started: Result<String, Hold>) -> (bool, String) {

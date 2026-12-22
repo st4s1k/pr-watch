@@ -159,21 +159,18 @@ impl Ticket {
 
     pub fn sessions(&self, conn: &Db) -> Result<Vec<Record>, Error> {
         let key = self.key();
-        Record::among_live(conn, |rows| {
-            let mut own = Vec::new();
-            for row in rows {
-                match row {
-                    Ok(one) if works_on(one, key) => own.push(one.clone()),
-                    Ok(_) => {}
-                    Err(unread) if unread.may_work_on(key) => {
-                        return Err(Error::SessionUnread(unread.to_string()));
-                    }
-                    Err(unread) => unread.log_once(),
-                }
+        Record::live_that(
+            conn,
+            |one| works_on(one, key),
+            |unread| unread.may_work_on(key),
+        )
+        .map_err(|why| {
+            if matches!(why, prw_sessions::Error::Unread(_)) {
+                Error::Sessions(why)
+            } else {
+                Error::SessionsUnread(why)
             }
-            Ok(own)
         })
-        .map_err(Error::SessionsUnread)?
     }
 
     pub fn has_no_session(&self, conn: &Db) -> bool {

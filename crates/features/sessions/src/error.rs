@@ -41,6 +41,8 @@ pub enum Error {
     NoSession(String),
     #[error("{0} is not kept")]
     NotKept(String),
+    #[error("{0}")]
+    Unread(String),
     #[error("{0} is not a live session")]
     NotLive(String),
     #[error("mine is no kind of session")]

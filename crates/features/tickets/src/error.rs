@@ -32,8 +32,6 @@ pub enum Error {
     Sessions(#[from] prw_sessions::Error),
     #[error("its sessions could not be read: {0}")]
     SessionsUnread(#[source] prw_sessions::Error),
-    #[error("{0}")]
-    SessionUnread(String),
     #[error(transparent)]
     Instructions(#[from] InstructionsError),
     #[error(transparent)]

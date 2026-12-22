@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A fix in your own files outside the repo is accepted again when your git writes diffs with another prefix
+
+- **Fixed** A fix session that changed only files outside the repo is accepted again when your git settings change the prefix in diffs, such as `diff.mnemonicPrefix`. Its replies are posted. Before, PR Watch said that nothing was staged, and the replies stayed unposted.
+
 ### A session cannot read outside its folders through a file named nul
 
 - **Fixed** On a Mac and on Linux, a session can no longer read outside its folders through a link named `nul`. The guard now checks where the link leads, as for any other name. Before, a pull request could hold such a link, and the session that reviewed it could read what the link pointed to.

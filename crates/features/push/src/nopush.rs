@@ -137,14 +137,17 @@ impl NoPush<'_> {
     }
 
     fn on_this_mac(path: &str) -> bool {
-        let rest = path
-            .strip_prefix("b/")
-            .or_else(|| path.strip_prefix("a/"))
-            .unwrap_or(path);
-        let absolute = if HostPath::is_whole(System::current(), rest) {
-            rest.to_string()
+        let system = System::current();
+        let parts = HostPath::parts(system, path);
+        let unprefixed = parts.get(1..).unwrap_or_default().join("/");
+        Self::is_here(path) || (!HostPath::is_whole(system, path) && Self::is_here(&unprefixed))
+    }
+
+    fn is_here(path: &str) -> bool {
+        let absolute = if HostPath::is_whole(System::current(), path) {
+            path.to_string()
         } else {
-            format!("/{rest}")
+            format!("/{path}")
         };
         let target = Path::new(&absolute);
         if target.is_file() {

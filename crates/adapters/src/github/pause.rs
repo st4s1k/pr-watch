@@ -24,16 +24,25 @@ enum PauseKind {
 #[derive(Clone)]
 struct Entry {
     until: Instant,
+    until_wall: i64,
     kind: PauseKind,
-    stamp: String,
 }
 
 impl Entry {
     fn why(&self) -> String {
+        let until = clock::stamp(self.until_wall);
         match self.kind {
-            PauseKind::Primary => format!("GitHub's rate limit is used up until {}", self.stamp),
-            PauseKind::Secondary => format!("GitHub asks for a pause until {}", self.stamp),
+            PauseKind::Primary => format!("GitHub's rate limit is used up until {until}"),
+            PauseKind::Secondary => format!("GitHub asks for a pause until {until}"),
         }
+    }
+
+    fn left(&self, now_instant: Instant, now_wall: i64) -> Option<u64> {
+        if self.until <= now_instant || self.until_wall < now_wall {
+            return None;
+        }
+        let awake = self.until.duration_since(now_instant).as_secs();
+        Some(awake.min(self.until_wall.abs_diff(now_wall)))
     }
 }
 
@@ -52,12 +61,17 @@ impl Pause {
         self.entries.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(super) fn check(&self, host: &str, resource: Resource, now: Instant) -> Option<Paused> {
+    pub(super) fn check(
+        &self,
+        host: &str,
+        resource: Resource,
+        now_instant: Instant,
+        now_wall: i64,
+    ) -> Option<Paused> {
         let key = (host.to_string(), resource);
         let mut entries = self.lock();
         let entry = entries.get(&key)?;
-        if entry.until > now {
-            let left = entry.until.saturating_duration_since(now).as_secs();
+        if let Some(left) = entry.left(now_instant, now_wall) {
             Some(Paused {
                 why: entry.why(),
                 left,
@@ -138,8 +152,8 @@ fn make_entry(kind: PauseKind, wait: i64, now_instant: Instant, now_wall: i64) -
     let wait_u64 = u64::try_from(wait).unwrap_or(u64::try_from(MIN_WAIT_SECS).unwrap_or(60));
     Entry {
         until: now_instant + Duration::from_secs(wait_u64),
+        until_wall: now_wall + wait,
         kind,
-        stamp: clock::stamp(now_wall + wait),
     }
 }
 

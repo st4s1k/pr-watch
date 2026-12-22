@@ -434,7 +434,7 @@ impl Api {
     fn paused_err(&self, host: &str, resource: Resource) -> Option<SendErr> {
         let paused = self
             .pause
-            .check(Self::named(host), resource, (self.now)())?;
+            .check(Self::named(host), resource, (self.now)(), clock::now())?;
         Some(SendErr {
             status: None,
             why: "paused",

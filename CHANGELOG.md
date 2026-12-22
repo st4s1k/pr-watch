@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### After the Mac wakes, PR Watch asks GitHub again as soon as the rate limit's time has passed
+
+- **Fixed** When GitHub's rate limit is used up and the Mac sleeps past the time it ends, PR Watch now asks GitHub again right after the wake. Before, the time asleep did not count, and PR Watch could wait up to one more hour while it named a time that had passed.
+
 ### A session that reads a PR's checks gets all of them
 
 - **Fixed** A session that reads a PR's checks now gets all of them, so a red check past the 100th is never reported as "none failing". A check that GitHub could not start counts as failing there too, as on the card. A list of changed files that stops at 100 now says so.

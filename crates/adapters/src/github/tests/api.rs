@@ -1072,6 +1072,135 @@ fn primary_rate_limit_pauses_until_reset_then_asks_again() {
     assert_eq!(s.github_seen().len(), 2);
 }
 
+fn limited_until_1441() -> serde_json::Value {
+    let reset = prw_types::clock::parse("2026-12-17T14:41:00Z").unwrap();
+    json!([{
+        "call": "GET user",
+        "status": 403,
+        "headers": {
+            "x-ratelimit-remaining": "0",
+            "x-ratelimit-reset": reset.to_string(),
+            "date": "Thu, 17 Dec 2026 14:21:00 GMT"
+        },
+        "body": {"message": "API rate limit exceeded"}
+    }])
+}
+
+#[test]
+fn a_primary_limit_whose_time_passed_while_the_computer_slept_is_over() {
+    use std::sync::atomic::Ordering;
+
+    prw_types::clock::fix("2026-12-17T14:21:00Z");
+    let s = testkit::Sandbox::answering(&limited_until_1441());
+    let (offset, now_fn) = mock_now();
+    let api = Api::new().expect("the client").with_now(now_fn);
+    api.read("github.com", "user", LIMIT).expect_err("limited");
+    assert_eq!(s.github_seen().len(), 1);
+
+    prw_types::clock::fix("2026-12-17T14:42:00Z");
+    offset.store(60, Ordering::Relaxed);
+    let _ = api.read("github.com", "user", LIMIT);
+    assert_eq!(s.github_seen().len(), 2);
+}
+
+#[test]
+fn a_retry_after_pause_whose_time_passed_while_the_computer_slept_frees_both_resources() {
+    use std::sync::atomic::Ordering;
+
+    prw_types::clock::fix("2026-12-17T14:21:00Z");
+    let s = testkit::Sandbox::answering(&json!([
+        {
+            "call": "GET user",
+            "status": 403,
+            "headers": {"retry-after": "1200"},
+            "body": {"message": "You have exceeded a secondary rate limit"}
+        },
+        {"call": "GET rate_limit", "body": {"resources": {}}},
+        {"call": "POST graphql", "body": {"data": {"viewer": {"login": "me"}}}}
+    ]));
+    let (offset, now_fn) = mock_now();
+    let api = Api::new().expect("the client").with_now(now_fn);
+    let graphql = || api.graphql("github.com", "{ viewer { login } }", &json!({}), LIMIT);
+    api.read("github.com", "user", LIMIT)
+        .expect_err("secondary");
+    api.read("github.com", "rate_limit", LIMIT)
+        .expect_err("REST paused");
+    graphql().expect_err("GraphQL paused");
+    assert_eq!(s.github_seen().len(), 1);
+
+    prw_types::clock::fix("2026-12-17T14:42:00Z");
+    offset.store(60, Ordering::Relaxed);
+    api.read("github.com", "rate_limit", LIMIT)
+        .expect("REST is free again");
+    graphql().expect("GraphQL is free again");
+    assert_eq!(s.github_seen().len(), 3);
+}
+
+#[test]
+fn a_pause_holds_through_the_whole_second_the_wall_clock_names_as_its_end() {
+    use std::sync::atomic::Ordering;
+
+    prw_types::clock::fix("2026-12-17T14:21:00Z");
+    let s = testkit::Sandbox::answering(&limited_until_1441());
+    let (offset, now_fn) = mock_now();
+    let api = Api::new().expect("the client").with_now(now_fn);
+    api.read("github.com", "user", LIMIT).expect_err("limited");
+
+    offset.store(1199, Ordering::Relaxed);
+    prw_types::clock::fix("2026-12-17T14:41:00Z");
+    api.read("github.com", "user", LIMIT).expect_err("paused");
+    assert_eq!(s.github_seen().len(), 1);
+
+    prw_types::clock::fix("2026-12-17T14:41:01Z");
+    let _ = api.read("github.com", "user", LIMIT);
+    assert_eq!(s.github_seen().len(), 2);
+}
+
+#[test]
+fn a_wall_clock_set_back_does_not_make_the_pause_longer() {
+    use std::sync::atomic::Ordering;
+
+    prw_types::clock::fix("2026-12-17T14:21:00Z");
+    let s = testkit::Sandbox::answering(&limited_until_1441());
+    let (offset, now_fn) = mock_now();
+    let api = Api::new().expect("the client").with_now(now_fn);
+    api.read("github.com", "user", LIMIT).expect_err("limited");
+
+    prw_types::clock::fix("2026-12-17T13:42:00Z");
+    offset.store(1201, Ordering::Relaxed);
+    let _ = api.read("github.com", "user", LIMIT);
+    assert_eq!(s.github_seen().len(), 2);
+}
+
+#[test]
+fn a_pause_holds_while_both_clocks_are_before_its_end_and_notes_the_shorter_rest() {
+    use prw_core::spans::Spans;
+    use prw_types::statedir::StateDir;
+    use std::sync::atomic::Ordering;
+
+    prw_types::clock::fix("2026-12-17T14:21:00Z");
+    let s = testkit::Sandbox::answering(&limited_until_1441());
+    let state = StateDir::new(s.state());
+    let (offset, now_fn) = mock_now();
+    let api = Api::new().expect("the client").with_now(now_fn);
+    api.read("github.com", "user", LIMIT).expect_err("limited");
+
+    let left_at = |wall: &str, awake: u64| {
+        prw_types::clock::fix(wall);
+        offset.store(awake, Ordering::Relaxed);
+        let (paused, lines) = Spans::caught(&state, || api.read("github.com", "user", LIMIT));
+        assert_eq!(
+            paused.expect_err("paused").to_string(),
+            "GitHub's rate limit is used up until 2026-12-17T14:41:00Z"
+        );
+        lines.last().expect("the paused call's line")["left"].clone()
+    };
+    assert_eq!(left_at("2026-12-17T14:30:00Z", 540), 660);
+    assert_eq!(left_at("2026-12-17T14:40:00Z", 540), 60);
+    assert_eq!(left_at("2026-12-17T14:30:00Z", 1170), 30);
+    assert_eq!(s.github_seen().len(), 1);
+}
+
 #[test]
 fn graphql_and_rest_primary_limits_are_independent() {
     prw_types::clock::fix("2026-12-17T14:21:00Z");

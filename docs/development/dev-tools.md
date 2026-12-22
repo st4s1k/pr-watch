@@ -95,6 +95,10 @@ login):
   A name is made of the kind, the toolchain, the optimization level and the third-party lines of `Cargo.lock` and the dependency, feature, profile and patch
   lines of every `Cargo.toml` (a package's own `version` is not one, so a release keeps the name). Only `dev` and `board` read the board's. A check takes the exact name, else the newest older one of its kind.
 
+  On Linux the action installs the system packages while Rust and nextest download, and a failed install fails the step.
+  `NEEDRESTART_SUSPEND` turns off Ubuntu's look for services to restart: the machine lives for minutes. A job that only
+  lints for another `target` gets no packages.
+
   GitHub shows a kept build only to the branch that saved it, and those of `main` to all. So only
   `.github/workflows/kept-builds.yml` saves, and only on `main`. It runs when `Cargo.lock`, a `Cargo.toml` or
   the action changes, each night at 04:30 UTC, and by hand. A name that is there ends its job in seconds. A missing one

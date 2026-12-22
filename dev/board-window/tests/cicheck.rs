@@ -1,3 +1,4 @@
+use crate::common::fresh;
 use prw_dev::cmds::systemsrun::COPY;
 use prw_dev::error::Error;
 use prw_dev::errors::runner::RunnerErrors;
@@ -1917,6 +1918,22 @@ fn windows_lint_checks_the_shipped_code_and_every_target_for_the_windows_target_
     );
 }
 
+fn kept_build_step(name: &str, home: &Path) -> std::process::Command {
+    let kept = workflow(KEPT_BUILD);
+    let (_, step) = kept
+        .split_once(&format!("\n    - name: {name}\n"))
+        .unwrap_or_else(|| panic!("no step {name}"));
+    let script = run_blocks(step).remove(0);
+    let mut bash = std::process::Command::new("bash");
+    bash.args(["--noprofile", "--norc", "-eo", "pipefail", "-c"])
+        .arg(script.trim_start_matches([' ', '|']))
+        .current_dir(home)
+        .env("RUNNER_OS", "Linux")
+        .env("HOME", home)
+        .env("GITHUB_ENV", home.join("env"));
+    bash
+}
+
 struct KeptTree {
     folder: PathBuf,
 }
@@ -1952,23 +1969,11 @@ impl KeptTree {
     }
 
     fn key(&self, kind: &str) -> String {
-        let kept = workflow(KEPT_BUILD);
-        let script = run_blocks(&kept)
-            .remove(0)
-            .trim_start_matches(' ')
-            .trim_start_matches('|')
-            .to_string();
         let out = self.folder.join("out");
-        let env_file = self.folder.join("env");
         let _ = std::fs::remove_file(&out);
-        let done = std::process::Command::new("bash")
-            .args(["-c", &script])
-            .current_dir(&self.folder)
+        let done = kept_build_step("Name the kept build", &self.folder)
             .env("KIND", kind)
-            .env("RUNNER_OS", "Linux")
-            .env("HOME", &self.folder)
             .env("GITHUB_OUTPUT", &out)
-            .env("GITHUB_ENV", &env_file)
             .status()
             .unwrap();
         assert!(done.success(), "the step failed");
@@ -2077,6 +2082,132 @@ fn only_the_board_reads_the_dependencies_of_the_board() {
     );
     assert_eq!(before.key("lint"), after.key("lint"));
     assert_ne!(before.key("board"), after.key("board"));
+}
+
+#[derive(Clone, Copy)]
+enum Install {
+    EndsAfterTheToolchain,
+    Fails,
+}
+
+struct StandInRunner {
+    folder: PathBuf,
+}
+
+impl StandInRunner {
+    fn with(name: &str, install: Install) -> Self {
+        let runner = Self {
+            folder: fresh(&std::env::temp_dir(), "prw-toolchain", name),
+        };
+        let here = runner.folder.display();
+        let install = match install {
+            Install::EndsAfterTheToolchain => format!(
+                "for _ in $(seq 100); do\n  [ -f '{here}/toolchain' ] && exit 0\n  sleep 0.1\ndone\necho 'no toolchain came beside the packages'\nexit 1"
+            ),
+            Install::Fails => "echo 'E: Unable to locate package gdb'\nexit 100".to_string(),
+        };
+        runner.program(
+            "bin/sudo",
+            "[ \"$1\" = rm ] && exit 0\nexec env -i PATH=\"$PATH\" \"$@\"",
+        );
+        runner.program(
+            "bin/apt-get",
+            &format!(
+                "echo \"$* suspend=$NEEDRESTART_SUSPEND frontend=$DEBIAN_FRONTEND\" >> '{here}/apt'\n[ \"$1\" = install ] || exit 0\n{install}"
+            ),
+        );
+        runner.program("bin/curl", "tar czf - -T /dev/null");
+        runner.program(".cargo/bin/cargo", "exit 0");
+        runner.program(
+            ".cargo/bin/rustup",
+            &format!("echo \"$*\" >> '{here}/rustup'\n[ \"$1\" != toolchain ] || touch '{here}/toolchain'"),
+        );
+        runner
+    }
+
+    fn program(&self, file: &str, script: &str) {
+        let at = self.folder.join(file);
+        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+        std::fs::write(&at, format!("#!/bin/sh\n{script}\n")).unwrap();
+        std::fs::set_permissions(&at, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    }
+
+    fn toolchain(&self, target: &str) -> std::process::Output {
+        let path = format!(
+            "{}:{}",
+            self.folder.join("bin").display(),
+            std::env::var("PATH").unwrap()
+        );
+        kept_build_step("Toolchain", &self.folder)
+            .env("PATH", path)
+            .env("TARGET", target)
+            .env("RUST_VERSION", Cargo::RUST_VERSION)
+            .env("GITHUB_PATH", self.folder.join("path"))
+            .output()
+            .unwrap()
+    }
+
+    fn apt_calls(&self) -> Vec<String> {
+        let log = self.folder.join("apt");
+        if !log.exists() {
+            return vec![];
+        }
+        std::fs::read_to_string(log)
+            .unwrap()
+            .lines()
+            .map(str::to_string)
+            .collect()
+    }
+}
+
+impl Drop for StandInRunner {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
+#[test]
+fn the_packages_install_while_the_toolchain_downloads() {
+    let runner = StandInRunner::with("beside", Install::EndsAfterTheToolchain);
+    let done = runner.toolchain("");
+    assert!(done.status.success(), "{done:?}");
+}
+
+#[test]
+fn a_failed_install_of_the_packages_fails_the_step_and_shows_why() {
+    let runner = StandInRunner::with("fails", Install::Fails);
+    let done = runner.toolchain("");
+    assert_eq!(done.status.code(), Some(100), "{done:?}");
+    let said = String::from_utf8_lossy(&done.stdout);
+    assert!(said.contains("E: Unable to locate package gdb"), "{said}");
+}
+
+#[test]
+fn the_install_asks_nothing_and_looks_for_no_service_to_restart() {
+    let runner = StandInRunner::with("restart", Install::EndsAfterTheToolchain);
+    runner.toolchain("");
+    let calls = runner.apt_calls();
+    let install = calls
+        .iter()
+        .find(|call| call.starts_with("install "))
+        .unwrap_or_else(|| panic!("no install: {calls:?}"));
+    assert!(
+        install.ends_with(" suspend=1 frontend=noninteractive"),
+        "{install}"
+    );
+}
+
+#[test]
+fn a_job_that_only_lints_for_another_target_installs_no_packages() {
+    let runner = StandInRunner::with("target", Install::EndsAfterTheToolchain);
+    let done = runner.toolchain("x86_64-pc-windows-msvc");
+    assert!(done.status.success(), "{done:?}");
+    assert_eq!(runner.apt_calls(), Vec::<String>::new());
+    let rustup = std::fs::read_to_string(runner.folder.join("rustup")).unwrap();
+    assert!(
+        rustup.contains("target add x86_64-pc-windows-msvc\n"),
+        "{rustup}"
+    );
 }
 
 #[test]

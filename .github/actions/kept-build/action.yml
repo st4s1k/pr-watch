@@ -10,7 +10,7 @@ inputs:
     description: "what the job builds: lint, dev, linux, board, windows or macos"
     required: true
   target:
-    description: "a second compile target the job lints for"
+    description: "the compile target of a job that only lints for it: that job links nothing and runs no test, so it gets no packages"
     required: false
     default: ""
   save:
@@ -76,12 +76,18 @@ runs:
         TARGET: ${{ inputs.target }}
       run: |
         case "$RUNNER_OS" in Linux) OS=linux ;; macOS) OS=mac ;; *) OS=windows-tar ;; esac
-        if [ "$OS" = "linux" ]; then
+        install_packages() {
           for f in /etc/apt/sources.list.d/*; do
             [ -f "$f" ] && grep -q 'packages\.microsoft\.com' "$f" && sudo rm -f "$f" || true
           done
           sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libfontconfig1-dev lld zsh rsync lsof procps gdb
+          sudo env NEEDRESTART_SUSPEND=1 DEBIAN_FRONTEND=noninteractive \
+            apt-get install -y --no-install-recommends pkg-config libssl-dev libfontconfig1-dev lld zsh rsync lsof procps gdb
+        }
+        PACKAGES=""
+        if [ "$OS" = "linux" ] && [ -z "$TARGET" ]; then
+          install_packages &
+          PACKAGES=$!
         fi
         [ -x "$HOME/.cargo/bin/cargo" ] \
           || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | RUSTUP_INIT_SKIP_PATH_CHECK=yes sh -s -- -y --profile minimal --no-modify-path
@@ -90,6 +96,7 @@ runs:
         "$HOME/.cargo/bin/rustup" default "$RUST_VERSION"
         [ -z "$TARGET" ] || "$HOME/.cargo/bin/rustup" target add "$TARGET"
         curl -LsSf "https://get.nexte.st/0.9.150/$OS" | tar zxf - -C "$HOME/.cargo/bin"
+        [ -z "$PACKAGES" ] || wait "$PACKAGES"
 
     - name: Build dependencies
       if: inputs.save == 'true' && steps.kept.outputs.cache-hit != 'true'

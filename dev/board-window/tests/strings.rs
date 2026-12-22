@@ -89,7 +89,12 @@ fn a_hit_is_printed_as_file_line_text_and_fails_a_clean_repo_passes() {
 #[test]
 fn the_exempt_files_may_hold_the_words_and_the_user_id_only_as_a_number_of_its_own() {
     let w = world("exempt", WORDS);
-    for path in ["pic.png", "Cargo.lock", "crates/x/Cargo.lock"] {
+    for path in [
+        "pic.png",
+        "Cargo.lock",
+        "crates/x/Cargo.lock",
+        "docs/screenshots.json",
+    ] {
         w.put(path, "zorblax\n");
     }
     w.put("dashboard/vendor/min.js", "a=1777;b=7770;c=x777y\n");

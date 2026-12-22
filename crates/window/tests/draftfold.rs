@@ -1,3 +1,4 @@
+use crate::common::painted::starting;
 use crate::common::watching::{Seen, Watching};
 use crate::common::Told;
 use eframe::egui::{self, OutputCommand, Rect};
@@ -342,4 +343,18 @@ fn a_draft_that_was_read_is_not_read_again_when_its_fold_closes_and_opens() {
     reopening.press_header();
     reopening.harness.get_by_label("First read");
     assert_eq!(reopening.draft_reads(), 1);
+}
+
+#[test]
+fn an_opened_draft_starts_under_the_words_of_its_header() {
+    let harness = draft_harness(&theme::SPRING_NIGHT, SAMPLE_MARKDOWN);
+    let words = starting(&harness, "Draft").ink_left;
+    let frame = recessed_boxes(&harness.output().shapes, &theme::SPRING_NIGHT)[0];
+    let copy = harness.get_by_label("Copy").rect();
+    for (what, left) in [("box", frame.left()), ("Copy", copy.left())] {
+        assert!(
+            (left - words).abs() <= 1.0,
+            "the {what} starts at {left}, the header's words at {words}"
+        );
+    }
 }

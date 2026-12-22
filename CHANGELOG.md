@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket's steps and the Stages map line up
+
+- **Fixed** On a ticket's card and in its Detail, each step's name stands under its own part of the bar, and headings such as "Question" and "Plan" look like headings. On the Stages map, "now" and the green tick no longer touch the name of their box.
+
 ### Uninstall removes only what PR Watch wrote, and never a folder of yours
 
 - **Fixed** Uninstall with **Keep my settings** off now removes only PR Watch's own files. A file of yours in `~/.pr-watch` stays, and Uninstall names it. When the state folder is your home folder, or another folder that also holds files of yours, Uninstall refuses before it stops or removes anything, says why, and the app stays. Before, it deleted the whole folder with everything in it.

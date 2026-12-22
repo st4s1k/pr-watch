@@ -21,6 +21,7 @@ mod awake;
 #[cfg(feature = "plus")]
 mod blockedline;
 mod budget;
+mod cardlook;
 #[cfg(feature = "plus")]
 mod cardpresses;
 #[cfg(feature = "plus")]
@@ -132,6 +133,7 @@ mod shell;
 mod slottitle;
 #[cfg(feature = "plus")]
 mod stages;
+mod stagetags;
 mod status;
 mod terminal;
 #[cfg(feature = "plus")]

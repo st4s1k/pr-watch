@@ -35,7 +35,7 @@ impl DraftFold<'_> {
             None => (None, None),
         };
         ui.horizontal(|ui| {
-            ui.add_space(theme::CARET + theme::PAD);
+            ui.add_space(theme::TREE_STEP);
             ui.vertical(|ui| match (text, failed) {
                 (Some(text), _) => {
                     Frame::new()
@@ -71,10 +71,7 @@ impl DraftFold<'_> {
         let galley =
             ui.painter()
                 .layout_no_wrap(words.clone(), theme::regular(theme::BODY), t.muted);
-        let size = egui::vec2(
-            theme::CARET + theme::TIGHT_GAP + galley.size().x,
-            theme::ROW,
-        );
+        let size = egui::vec2(theme::TREE_STEP + galley.size().x, theme::ROW);
         let (rect, response) = ui.allocate_exact_size(size, Sense::click());
         response.widget_info(|| WidgetInfo::selected(Role::Button, true, open, words.as_str()));
         widgets::caret(
@@ -85,7 +82,7 @@ impl DraftFold<'_> {
         let colour = if response.hovered() { t.text } else { t.muted };
         ui.painter().galley(
             Pos2::new(
-                rect.left() + theme::CARET + theme::TIGHT_GAP,
+                rect.left() + theme::TREE_STEP,
                 rect.center().y - galley.size().y / 2.0,
             ),
             galley,

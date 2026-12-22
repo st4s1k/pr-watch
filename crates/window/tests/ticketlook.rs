@@ -28,7 +28,11 @@ const LONG_STATUS: &str = "Waiting for the shared environment";
 const LONG_LINE: &str =
     "answer the question about the export before its plan is built, because the other team waits";
 
-fn list(width: f32, tickets: Tickets, opened: &[&str]) -> Harness<'static, TicketsHarness> {
+pub(crate) fn list(
+    width: f32,
+    tickets: Tickets,
+    opened: &[&str],
+) -> Harness<'static, TicketsHarness> {
     let mut state = TicketsHarness::of(tickets);
     for key in opened {
         state.folds.keep(&Folds::ticket(key), true);
@@ -41,7 +45,12 @@ fn list(width: f32, tickets: Tickets, opened: &[&str]) -> Harness<'static, Ticke
     harness
 }
 
-fn detail_of(name: &str, tickets: &'static str, key: &str, width: f32) -> Harness<'static, App> {
+pub(crate) fn detail_of(
+    name: &str,
+    tickets: &'static str,
+    key: &str,
+    width: f32,
+) -> Harness<'static, App> {
     let mut prs = serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture");
     prs.jira_signed_in = true;
     let key = key.to_owned();

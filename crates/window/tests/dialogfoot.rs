@@ -160,6 +160,21 @@ fn foot_cancel_sits_left_of_the_press() {
     at_the_right(&harness, "Add repo", theme::DIALOG_WIDTH, "Cancel");
 }
 
+fn one_height<S>(harness: &Harness<'static, S>, cancel: &str, press: &str) {
+    let (cancel, press) = (button(harness, cancel), button(harness, press));
+    assert!(
+        (cancel.top() - press.top()).abs() < 0.1 && (cancel.bottom() - press.bottom()).abs() < 0.1,
+        "the box button {cancel:?} and the press {press:?} are one height"
+    );
+}
+
+#[test]
+fn the_buttons_of_a_foot_are_one_height() {
+    one_height(&rebase(), "Cancel", "Rebase");
+    one_height(&login_failed(), "Got it", "Open Login Items");
+    one_height(&shut_down("height-shut-down.json"), "Cancel", "Shut down");
+}
+
 fn wears_power_fill<S>(harness: &Harness<'static, S>, name: &str) {
     let t = theme::tokens(&harness.ctx);
     let want = button(harness, name);

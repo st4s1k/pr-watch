@@ -61,7 +61,11 @@ impl NeededCard<'_> {
                     return;
                 }
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(&ask.say).color(t.amber).strong());
+                    ui.label(
+                        RichText::new(&ask.say)
+                            .font(theme::semibold(theme::BODY))
+                            .color(t.amber),
+                    );
                     if !ask.again.is_empty() {
                         ui.label(RichText::new(format!("\u{b7} {}", ask.again)).color(t.faint));
                     }
@@ -70,7 +74,11 @@ impl NeededCard<'_> {
                         ui.label(RichText::new(age).color(t.faint));
                     }
                 });
-                ui.label(RichText::new(&ask.what).color(t.text).strong());
+                ui.label(
+                    RichText::new(&ask.what)
+                        .font(theme::semibold(theme::BODY))
+                        .color(t.text),
+                );
                 ui.label(RichText::new(format!("Why: {}", ask.why)).color(t.muted));
                 ui.label(RichText::new(&ask.from).color(t.muted));
                 let busy = asks.is_pressing(&id);

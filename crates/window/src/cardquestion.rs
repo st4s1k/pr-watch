@@ -8,7 +8,7 @@ use crate::rowactions::Show;
 use crate::ticketasks::TicketAsks;
 use crate::ticketcard::Pressed;
 use crate::tickets::{CardDialog, CardQuestion, TicketCard, TicketRow};
-use eframe::egui::{RichText, Ui};
+use eframe::egui::{text::LayoutJob, RichText, TextFormat, Ui};
 use prw_types::StateVersion;
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::theme;
@@ -45,9 +45,13 @@ impl CardQuestions<'_> {
         pressed
     }
 
-    fn heading(ui: &mut Ui, words: &str) {
+    pub(crate) fn heading(ui: &mut Ui, words: &str) {
         let t = theme::tokens(ui.ctx());
-        ui.label(RichText::new(words).color(t.muted).strong());
+        ui.label(
+            RichText::new(words)
+                .font(theme::semibold(theme::BODY))
+                .color(t.muted),
+        );
     }
 
     fn action(key: &str, version: StateVersion, press: TicketPress) -> CardAction {
@@ -58,18 +62,21 @@ impl CardQuestions<'_> {
         }
     }
 
+    pub(crate) fn dialog_question(ui: &mut Ui, dialog: &CardDialog) {
+        let t = theme::tokens(ui.ctx());
+        let format = |colour| TextFormat::simple(theme::regular(theme::BODY), colour);
+        let mut job = LayoutJob::single_section(dialog.text.clone(), format(t.text));
+        if dialog.of > 1 {
+            let count = format!(" \u{b7} {} of {}", dialog.n + 1, dialog.of);
+            job.append(&count, theme::NO_GAP, format(t.muted));
+        }
+        ui.label(job);
+    }
+
     fn dialog(&self, ui: &mut Ui, dialog: &CardDialog) -> Option<Pressed> {
         let t = theme::tokens(ui.ctx());
         Self::heading(ui, "In its window");
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(&dialog.text).color(t.text));
-            if dialog.of > 1 {
-                ui.label(
-                    RichText::new(format!("\u{b7} {} of {}", dialog.n + 1, dialog.of))
-                        .color(t.muted),
-                );
-            }
-        });
+        Self::dialog_question(ui, dialog);
         if dialog.multi {
             ui.label(RichText::new(dialog.choices.join(" \u{b7} ")).color(t.muted));
             return Self::chat(ui, &self.row.key);

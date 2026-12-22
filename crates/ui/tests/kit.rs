@@ -204,6 +204,7 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "widgets.rs::truncated",
     "tabs.rs::of",
     "tabs.rs::is_dim",
+    "stepbar.rs::step_parts",
     "stripebutton.rs::plain",
     "stripebutton.rs::violet",
     "stripebutton.rs::badge_rect",

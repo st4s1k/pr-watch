@@ -277,6 +277,25 @@ fn window_builds_no_raw_button() {
 }
 
 #[test]
+fn a_heavier_word_names_the_semibold_font() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = vec![];
+    for dir in ["crates/ui/src", "crates/window/src"] {
+        board_sources(&root.join(dir), &mut files);
+    }
+    let hits: Vec<String> = files
+        .iter()
+        .filter(|file| fs::read_to_string(file).unwrap().contains(".strong()"))
+        .map(|file| rel_path(&root, file))
+        .collect();
+    assert!(
+        hits.is_empty(),
+        ".strong() only picks a colour, and .color() overrules it: use .font(theme::semibold(size)):\n{}",
+        hits.join("\n")
+    );
+}
+
+#[test]
 fn dialogs_are_built_in_one_place() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = vec![];

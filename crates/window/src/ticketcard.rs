@@ -11,10 +11,13 @@ use crate::rowactions::{RowAction, Show};
 use crate::sessions::Watch;
 use crate::ticketasks::TicketAsks;
 use crate::tickets::{TicketRow, Work, WorkPart};
-use eframe::egui::{Color32, Pos2, Rect, Response, RichText, Role, Sense, Ui, Vec2, WidgetInfo};
+use eframe::egui::{
+    Align, Color32, Label, Layout, Pos2, Rect, Response, RichText, Role, Sense, Ui, UiBuilder,
+    Vec2, WidgetInfo,
+};
 use prw_types::StateVersion;
 use prw_ui::controls;
-use prw_ui::stepbar::{step_bar, Seg};
+use prw_ui::stepbar::{step_bar, step_parts, Seg};
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
 
@@ -49,7 +52,7 @@ fn name_of(part: &WorkPart, t: &Palette) -> RichText {
             };
             let words = RichText::new(words).color(ink(t));
             if *bold {
-                words.strong()
+                words.font(theme::semibold(theme::BODY))
             } else {
                 words
             }
@@ -305,13 +308,18 @@ impl TicketCardView<'_> {
     pub(crate) fn steps(ui: &mut Ui, work: &Work) {
         let t = theme::tokens(ui.ctx());
         let segs: Vec<Seg> = work.parts.iter().map(seg_of).collect();
-        step_bar(ui, BAR, &segs);
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
-            for part in &work.parts {
-                ui.label(name_of(part, t));
-            }
-        });
+        let bar = step_bar(ui, BAR, &segs).rect;
+        let size = Vec2::new(bar.width(), theme::CONTROL_HIGH);
+        let (names, _) = ui.allocate_exact_size(size, Sense::hover());
+        for (place, part) in step_parts(names, work.parts.len()).zip(&work.parts) {
+            let room = place.width() + theme::STEP_BAR_GAP - theme::SMALL_GAP;
+            let place = place.with_max_x(place.left() + room.max(theme::NO_GAP));
+            let place = UiBuilder::new()
+                .max_rect(place)
+                .layout(Layout::left_to_right(Align::Center));
+            ui.new_child(place)
+                .add(Label::new(name_of(part, t)).truncate());
+        }
     }
 
     fn plan(&self, ui: &mut Ui) {
@@ -319,7 +327,7 @@ impl TicketCardView<'_> {
         let Some(card) = &self.row.card else {
             return;
         };
-        ui.label(RichText::new("Plan").color(t.muted).strong());
+        CardQuestions::heading(ui, "Plan");
         for item in &card.criteria {
             criterion(ui, item);
         }

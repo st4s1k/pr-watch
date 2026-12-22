@@ -23,6 +23,15 @@ impl Seg {
     }
 }
 
+pub fn step_parts(bar: Rect, count: usize) -> impl Iterator<Item = Rect> {
+    let gaps = theme::STEP_BAR_GAP * count.saturating_sub(1).to_f32().unwrap_or_default();
+    let each = ((bar.width() - gaps) / count.max(1).to_f32().unwrap_or_default()).max(0.0);
+    (0..count).map(move |at| {
+        let left = bar.left() + at.to_f32().unwrap_or_default() * (each + theme::STEP_BAR_GAP);
+        Rect::from_min_size(Pos2::new(left, bar.top()), egui::vec2(each, bar.height()))
+    })
+}
+
 pub fn step_bar(ui: &mut Ui, what: &str, segs: &[Seg]) -> Response {
     let t = theme::tokens(ui.ctx());
     let size = egui::vec2(ui.available_width(), theme::STEP_BAR_HIGH);
@@ -30,15 +39,10 @@ pub fn step_bar(ui: &mut Ui, what: &str, segs: &[Seg]) -> Response {
     let done = segs.iter().filter(|seg| **seg == Seg::Done).count();
     let label = format!("{what}: {done} of {} done", segs.len());
     response.widget_info(|| WidgetInfo::labeled(Role::ProgressIndicator, true, label.clone()));
-    if segs.is_empty() || !ui.is_rect_visible(rect) {
+    if !ui.is_rect_visible(rect) {
         return response;
     }
-    let gaps = theme::STEP_BAR_GAP * (segs.len() - 1).to_f32().unwrap_or_default();
-    let each = ((rect.width() - gaps) / segs.len().to_f32().unwrap_or_default()).max(0.0);
-    for (at, seg) in segs.iter().enumerate() {
-        let left = rect.left() + at.to_f32().unwrap_or_default() * (each + theme::STEP_BAR_GAP);
-        let part =
-            Rect::from_min_size(Pos2::new(left, rect.top()), egui::vec2(each, rect.height()));
+    for (part, seg) in step_parts(rect, segs.len()).zip(segs) {
         let corner = CornerRadius::same(theme::STEP_BAR_CORNER);
         ui.painter().rect_filled(part, corner, seg.colour(t));
     }

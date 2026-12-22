@@ -1,6 +1,6 @@
 use crate::stages::{ArrowLabel, ArrowMark, BoxMark, Frame, MapArrow, MapBox, Picture, Zoom};
 use eframe::egui::{
-    self, containers::Sides, epaint::TextShape, Color32, FontId, Pos2, Rect, Role, Sense, Shape,
+    self, containers::Sides, epaint::TextShape, Color32, Galley, Pos2, Rect, Role, Sense, Shape,
     Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
 };
 use num_traits::ToPrimitive;
@@ -8,19 +8,19 @@ use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
 use std::f32::consts::FRAC_PI_2;
+use std::sync::Arc;
 
 const BASELINE: f32 = 0.82;
 const TEXT_X: f32 = 12.0;
 const TITLE_Y: f32 = 23.0;
-const OWNER_Y: f32 = 42.0;
-const NOTE_Y: f32 = 58.0;
-const NOTE_Y_NO_OWNER: f32 = 42.0;
-const NOTE_LINE: f32 = 16.0;
+const UNDER_Y: f32 = 42.0;
+const UNDER_LINE: f32 = 16.0;
 const KEY_DROP: f32 = 14.0;
 const KEY_LINE: f32 = 13.0;
 const LABEL_LINE: f32 = 13.0;
 const TAG_X: f32 = 8.0;
 const TAG_Y: f32 = 15.0;
+const TAG_FREE: f32 = 6.0;
 
 #[derive(Clone, Copy)]
 struct Place {
@@ -39,6 +39,74 @@ impl Place {
 
     fn len(&self, units: f32) -> f32 {
         units * self.scale
+    }
+
+    fn text(&self, painter: &egui::Painter, x: f32, baseline: f32, galley: Arc<Galley>) {
+        let at = self.at(x, baseline) - Vec2::new(0.0, galley.size().y * BASELINE);
+        painter.galley(at, galley, Color32::TRANSPARENT);
+    }
+}
+
+enum Tag {
+    Tick(Color32),
+    Now(Arc<Galley>),
+}
+
+impl Tag {
+    fn of(
+        painter: &egui::Painter,
+        place: &Place,
+        mark: BoxMark,
+        t: &Palette,
+        tone: &str,
+    ) -> Option<Tag> {
+        match mark {
+            BoxMark::Done => Some(Tag::Tick(t.green)),
+            BoxMark::Now => {
+                let font = theme::semibold(place.len(theme::MAP_SMALL));
+                let ink = Diagram::tone(t, tone);
+                Some(Tag::Now(painter.layout_no_wrap("now".into(), font, ink)))
+            }
+            BoxMark::Plain | BoxMark::Holds | BoxMark::Go | BoxMark::Off => None,
+        }
+    }
+
+    fn width(&self, place: &Place) -> f32 {
+        match self {
+            Tag::Tick(_) => theme::MAP_SMALL,
+            Tag::Now(words) => words.size().x / place.scale,
+        }
+    }
+
+    fn paint(self, ui: &Ui, painter: &egui::Painter, place: &Place, right: f32, baseline: f32) {
+        let left = right - self.width(place);
+        match self {
+            Tag::Tick(ink) => {
+                let size = place.len(theme::MAP_SMALL);
+                let at = place.at(left, baseline) - Vec2::new(0.0, size * BASELINE + 2.0);
+                Icon::Check.paint(ui, Rect::from_min_size(at, Vec2::splat(size)), ink);
+            }
+            Tag::Now(words) => place.text(painter, left, baseline, words),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum TagSpot {
+    Title,
+    Under,
+    CutTitle { free: f32 },
+}
+
+impl TagSpot {
+    fn of(free: f32, title: f32, under: f32) -> TagSpot {
+        if title <= free {
+            TagSpot::Title
+        } else if under <= free {
+            TagSpot::Under
+        } else {
+            TagSpot::CutTitle { free }
+        }
     }
 }
 
@@ -73,9 +141,9 @@ impl Diagram<'_> {
         let tone = picture.tone.as_str();
         let mut picked = None;
         for one in &picture.boxes {
-            Self::draw_box(ui, &painter, &place, t, one, tone);
+            let cut_title = Self::draw_box(ui, &painter, &place, t, one, tone);
             let area = place.rect(one.x, one.y, one.w, one.h).intersect(pane);
-            if area.is_positive() && Self::touch(ui, one, area).clicked() {
+            if area.is_positive() && Self::touch(ui, one, area, cut_title).clicked() {
                 picked = Some(one.id.clone());
             }
         }
@@ -247,14 +315,14 @@ impl Diagram<'_> {
         }
     }
 
-    fn draw_box(
+    fn draw_box<'m>(
         ui: &Ui,
         painter: &egui::Painter,
         place: &Place,
         t: &Palette,
-        one: &MapBox,
+        one: &'m MapBox,
         tone: &str,
-    ) {
+    ) -> Option<&'m str> {
         let rect = place.rect(one.x, one.y, one.w, one.h);
         let radius = place.len(theme::MAP_CORNER);
         let lit = Self::lit(t, one, tone);
@@ -281,47 +349,51 @@ impl Diagram<'_> {
                 StrokeKind::Inside,
             );
         }
-        let text =
-            |painter: &egui::Painter, font: FontId, words: &str, x: f32, y: f32, ink: Color32| {
-                let ink = if off { t.faint } else { ink };
-                let galley = painter.layout_no_wrap(words.to_string(), font, ink);
-                let top = place.at(one.x + x, one.y + y).y - galley.size().y * BASELINE;
-                painter.galley(Pos2::new(place.at(one.x + x, one.y).x, top), galley, ink);
-            };
-        text(
-            painter,
-            theme::semibold(place.len(theme::MAP_TITLE)),
-            &one.title,
-            TEXT_X,
-            TITLE_Y,
-            t.text,
-        );
-        if let Some(owner) = &one.owner {
-            text(
-                painter,
-                theme::semibold(place.len(theme::MAP_SMALL)),
-                owner,
-                TEXT_X,
-                OWNER_Y,
-                t.text,
-            );
-        }
-        let first = if one.owner.is_some() {
-            NOTE_Y
-        } else {
-            NOTE_Y_NO_OWNER
+        let ink = |ink: Color32| if off { t.faint } else { ink };
+        let title_font = theme::semibold(place.len(theme::MAP_TITLE));
+        let small = place.len(theme::MAP_SMALL);
+        let owner = one
+            .owner
+            .iter()
+            .map(|owner| (owner, theme::semibold(small), t.text));
+        let notes = one
+            .notes
+            .iter()
+            .map(|note| (note, theme::regular(small), t.muted));
+        let under: Vec<Arc<Galley>> = owner
+            .chain(notes)
+            .map(|(words, font, colour)| painter.layout_no_wrap(words.clone(), font, ink(colour)))
+            .collect();
+        let title = painter.layout_no_wrap(one.title.clone(), title_font.clone(), ink(t.text));
+        let tag = Tag::of(painter, place, one.mark, t, tone);
+        let spot = tag.as_ref().map_or(TagSpot::Title, |tag| {
+            let units = |galley: &Galley| galley.size().x / place.scale;
+            let free = one.w - TEXT_X - TAG_X - TAG_FREE - tag.width(place);
+            TagSpot::of(
+                free,
+                units(&title),
+                under.first().map_or(0.0, |first| units(first)),
+            )
+        });
+        let title = match spot {
+            TagSpot::Title | TagSpot::Under => title,
+            TagSpot::CutTitle { free } => {
+                widgets::truncated(ui, &one.title, title_font, ink(t.text), place.len(free))
+            }
         };
-        for (n, note) in one.notes.iter().enumerate() {
-            text(
-                painter,
-                theme::regular(place.len(theme::MAP_SMALL)),
-                note,
-                TEXT_X,
-                first + Self::stacked(NOTE_LINE, n),
-                t.muted,
-            );
+        let cut_title = title.elided.then_some(one.title.as_str());
+        place.text(painter, one.x + TEXT_X, one.y + TITLE_Y, title);
+        for (n, line) in under.into_iter().enumerate() {
+            let y = one.y + UNDER_Y + Self::stacked(UNDER_LINE, n);
+            place.text(painter, one.x + TEXT_X, y, line);
         }
-        Self::tag(ui, painter, place, t, one, tone);
+        if let Some(tag) = tag {
+            let y = match spot {
+                TagSpot::Title | TagSpot::CutTitle { .. } => TAG_Y,
+                TagSpot::Under => UNDER_Y,
+            };
+            tag.paint(ui, painter, place, one.x + one.w - TAG_X, one.y + y);
+        }
         for (n, key) in one.keys.iter().enumerate() {
             let galley = painter.layout_no_wrap(
                 key.clone(),
@@ -339,49 +411,25 @@ impl Diagram<'_> {
                 t.text,
             );
         }
-    }
-
-    fn tag(ui: &Ui, painter: &egui::Painter, place: &Place, t: &Palette, one: &MapBox, tone: &str) {
-        let right = one.x + one.w - TAG_X;
-        match one.mark {
-            BoxMark::Done => {
-                let size = Vec2::splat(place.len(theme::MAP_SMALL));
-                let at =
-                    place.at(right, one.y + TAG_Y) - Vec2::new(size.x, size.y * BASELINE + 2.0);
-                Icon::Check.paint(ui, Rect::from_min_size(at, size), t.green);
-            }
-            BoxMark::Now => {
-                let ink = Self::tone(t, tone);
-                let galley = painter.layout_no_wrap(
-                    "now".into(),
-                    theme::semibold(place.len(theme::MAP_SMALL)),
-                    ink,
-                );
-                let at = place.at(right, one.y + TAG_Y);
-                painter.galley(
-                    Pos2::new(at.x - galley.size().x, at.y - galley.size().y * BASELINE),
-                    galley,
-                    ink,
-                );
-            }
-            BoxMark::Plain | BoxMark::Holds | BoxMark::Go | BoxMark::Off => {}
-        }
+        cut_title
     }
 
     fn stacked(line: f32, n: usize) -> f32 {
         line * n.to_f32().unwrap_or_default()
     }
 
-    fn touch(ui: &mut Ui, one: &MapBox, area: Rect) -> egui::Response {
+    fn touch(ui: &mut Ui, one: &MapBox, area: Rect, cut_title: Option<&str>) -> egui::Response {
         let id = ui.make_persistent_id(("stage-box", &one.id));
         let response = ui.interact(area, id, Sense::click());
         response.widget_info(|| {
             WidgetInfo::labeled(Role::Button, true, format!("Stage {}", one.title))
         });
-        if one.say.is_empty() {
+        let say = Some(one.say.as_str()).filter(|say| !say.is_empty());
+        let said: Vec<&str> = cut_title.into_iter().chain(say).collect();
+        if said.is_empty() {
             response
         } else {
-            response.on_hover_text(one.say.as_str())
+            response.on_hover_text(said.join(" \u{b7} "))
         }
     }
 

@@ -42,6 +42,22 @@ const DEV_CHAT: &str = "Dev chat";
 #[cfg(feature = "dev")]
 const DEV_ZONE_PAD: f32 = 8.0;
 
+#[cfg(feature = "dev")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DevZoneFills {
+    pub top: egui::Color32,
+    pub bottom: egui::Color32,
+}
+
+#[cfg(feature = "dev")]
+pub fn dev_zone_fills(t: &theme::Palette) -> DevZoneFills {
+    let dark = theme::is_dark(t);
+    DevZoneFills {
+        top: t.violet.gamma_multiply(if dark { 0.16 } else { 0.12 }),
+        bottom: t.violet.gamma_multiply(if dark { 0.06 } else { 0.05 }),
+    }
+}
+
 impl IconRails<'_> {
     fn icon_bar_frame(ui: &Ui) -> Frame {
         Frame::new()
@@ -158,8 +174,9 @@ impl IconRails<'_> {
         let bounds = ui.ctx().content_rect();
         let left = (ui.max_rect().left() - pad_x).max(bounds.left());
         let right = (ui.max_rect().right() + pad_x).min(bounds.right());
-        let top_fill = t.violet.gamma_multiply(if dark { 0.16 } else { 0.12 });
-        let bot_fill = t.violet.gamma_multiply(if dark { 0.06 } else { 0.05 });
+        let fills = dev_zone_fills(t);
+        let top_fill = fills.top;
+        let bot_fill = fills.bottom;
         let line_colour = t.violet.gamma_multiply(if dark { 0.35 } else { 0.28 });
         let mut mesh = egui::Mesh::default();
         for (pos, color) in [

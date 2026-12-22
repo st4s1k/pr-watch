@@ -563,7 +563,7 @@ mod errors {
     }
 
     #[test]
-    fn github_back_after_the_first_call_lets_the_check_go_on_with_no_error_record() {
+    fn a_lost_login_read_leaves_no_error_record_and_the_next_check_shows_your_pr() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         let mut back: serde_json::Value = serde_json::from_str(&world(0, None)).unwrap();
@@ -576,9 +576,16 @@ mod errors {
         assert_eq!(run.code, 0, "{}", run.err);
         let actions = log(&s, "actions");
         assert!(
-            actions.iter().any(|line| line.contains("1 repos, 1 PRs")),
+            actions.iter().any(|line| line.contains("1 repos, 0 PRs")),
             "{actions:?}"
         );
+        assert!(open_errors(&s).is_empty(), "{:?}", open_errors(&s));
+
+        s.world(&world(0, None));
+        check_once(&s);
+        let server = serve(&s, &[("PRW_TIME_SCALE", "120")]);
+        let status = get(&server, "/api/status");
+        assert_eq!(status["myPrs"][0]["number"], 167, "{status}");
         assert!(open_errors(&s).is_empty(), "{:?}", open_errors(&s));
     }
 

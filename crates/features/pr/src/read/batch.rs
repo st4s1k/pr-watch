@@ -142,21 +142,22 @@ impl<'a> Batch<'a> {
         let mut unread = Vec::new();
         let mut rest = Vec::new();
         for at in healthy {
-            match self.login_unread(at) {
-                Some(read) => unread.push(read),
-                None => rest.push(at),
+            match self.unread_login(at) {
+                Some(login) if !login.reach.is_network() => {
+                    unread.push(Self::login_failed(at, &self.repos[at], login));
+                }
+                _ => rest.push(at),
             }
         }
         (unread, rest)
     }
 
-    fn login_unread(&self, at: usize) -> Option<IndexedRead> {
+    fn unread_login(&self, at: usize) -> Option<&Unread> {
         let repo = &self.repos[at];
         if repo.me.is_some() {
             return None;
         }
-        let login = self.unread_logins.get(repo.host_or_default())?;
-        Some(Self::login_failed(at, repo, login))
+        self.unread_logins.get(repo.host_or_default())
     }
 
     fn login_failed(at: usize, repo: &settings::Repo, login: &Unread) -> IndexedRead {
@@ -371,7 +372,13 @@ impl<'a> Batch<'a> {
                 }
             }
         }
-        IndexedRead { at, timed, got }
+        match self.unread_login(at) {
+            Some(login) if got.is_ok() => IndexedRead {
+                timed,
+                ..Self::login_failed(at, repo, login)
+            },
+            _ => IndexedRead { at, timed, got },
+        }
     }
 
     fn build_repo<'b>(

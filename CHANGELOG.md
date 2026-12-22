@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### On the first check of a server, a login read that times out no longer makes your own PRs a teammate's
+
+- **Fixed** When your GitHub login times out on the first check of a server, its repos now count as not read, with the reason, and the next check reads them again. Before, your own PRs came out as a teammate's. They stayed at "from the next push (repo just added)" also after PR Watch knew who you are.
+
 ### On PR reviews, a deleted branch says so at once
 
 - **Fixed** On PR reviews, a merged PR's branch you deleted says "branch deleted" at once, not up to 10 seconds later. A PR that just merged shows under "Merged today" at once too.

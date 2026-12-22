@@ -83,7 +83,7 @@ struct ProbeHost {
     on_prs: Option<PrsHandler>,
     on_branches: Option<BranchesHandler>,
     on_behind: Option<BehindHandler>,
-    login: Option<Unread>,
+    login: Option<Result<GitLogin, Unread>>,
 }
 
 impl ProbeHost {
@@ -148,7 +148,12 @@ impl ProbeHost {
     }
 
     fn with_login(mut self, unread: Unread) -> Self {
-        self.login = Some(unread);
+        self.login = Some(Err(unread));
+        self
+    }
+
+    fn signed_in_as(mut self, name: &str) -> Self {
+        self.login = Some(Ok(name.parse().unwrap()));
         self
     }
 
@@ -500,7 +505,7 @@ impl GitHost for ProbeHost {
         unreachable!()
     }
     fn login(&self, _: &str) -> Result<GitLogin, Unread> {
-        Err(self.login.clone().expect("unexpected login call"))
+        self.login.clone().expect("unexpected login call")
     }
     fn unreadable(&self, _: &str, _: &RepoSlug) -> Option<Unread> {
         unreachable!()
@@ -575,6 +580,13 @@ impl Sandbox {
         finish: bool,
     ) -> Repos {
         self.read_clocked(now, host, repos, keys, finish, None)
+    }
+
+    fn read_as_nobody(&mut self, now: i64, host: &ProbeHost) -> Repos {
+        let logins = Repos::resolve_logins(&self.conn, vec![nobodys_orders()], Some(host), now);
+        let state_dir = self.state_dir.clone();
+        let mut ctx = self.ctx(now);
+        Repos::read_with_keys(&mut ctx, &state_dir, &logins, Some(host), &[]).unwrap()
     }
 
     fn read_clocked(
@@ -2263,6 +2275,72 @@ fn a_login_read_that_fails_on_the_network_leaves_the_repo_read_so_a_dead_host_wa
     assert!(read.failed.is_empty(), "{:?}", read.failed);
 }
 
+#[test]
+fn a_timed_out_login_read_fails_the_repo_though_the_repo_itself_can_be_read() {
+    let host = one_pr_host().with_login(timed_out());
+
+    let read = read_with_login("login-unread-lost", &host);
+
+    assert!(
+        read.found.is_empty(),
+        "{:?}",
+        read.found.iter().map(|one| one.mine).collect::<Vec<_>>()
+    );
+    assert_eq!(read.failed.len(), 1, "{:?}", read.failed);
+    let (repo, why) = &read.failed[0];
+    assert_eq!(repo, "orders");
+    assert!(
+        why.contains("your GitHub login on github.com could not be read: timed out"),
+        "{why}"
+    );
+    assert!(read.skipped.is_empty(), "{:?}", read.skipped);
+    let unread = read.unread_repos();
+    assert_eq!(unread.len(), 1, "{unread:?}");
+    assert_eq!(unread[0].repo, "orders");
+    assert!(!read.timed[0].calls.is_empty());
+    assert!(read.gone_servers.is_empty(), "{:?}", read.gone_servers);
+}
+
+#[test]
+fn the_check_after_a_timed_out_login_read_shows_your_own_pr_as_yours() {
+    LoginCache::clear();
+    let mut sb = Sandbox::new("login-lost-then-read");
+    let now = 1_800_000_000;
+    let first = sb.read_as_nobody(now, &one_pr_host().with_login(timed_out()));
+    assert!(first.found.is_empty(), "{:?}", first.found.len());
+
+    let read = sb.read_as_nobody(now + 60, &one_pr_host().signed_in_as("me"));
+
+    assert_eq!(read.found.len(), 1, "{:?}", read.failed);
+    assert!(read.found[0].mine);
+    assert_eq!(read.unread_repos(), []);
+}
+
+#[test]
+fn a_timed_out_login_read_reads_the_repo_with_the_name_kept_before() {
+    LoginCache::clear();
+    let mut sb = Sandbox::new("login-lost-kept-before");
+    let now = 1_800_000_000;
+    LoginNote::on(&sb.conn).keep(
+        "github.com",
+        &"me".parse().unwrap(),
+        now - 2 * LoginCache::TTL,
+    );
+
+    let read = sb.read_as_nobody(now, &one_pr_host().with_login(timed_out()));
+
+    assert_eq!(read.found.len(), 1, "{:?}", read.failed);
+    assert!(read.found[0].mine);
+    assert_eq!(read.unread_repos(), []);
+}
+
+fn timed_out() -> Unread {
+    Unread {
+        why: "timed out".into(),
+        reach: Reach::Lost,
+    }
+}
+
 fn nobodys_orders() -> settings::Repo {
     settings::Repo {
         me: None,
@@ -2293,12 +2371,7 @@ fn one_pr_host() -> ProbeHost {
 
 fn read_with_login(name: &str, host: &ProbeHost) -> Repos {
     LoginCache::clear();
-    let mut sb = Sandbox::new(name);
-    let now = 1_800_000_000;
-    let logins = Repos::resolve_logins(&sb.conn, vec![nobodys_orders()], Some(host), now);
-    let state_dir = sb.state_dir.clone();
-    let mut ctx = sb.ctx(now);
-    Repos::read_with_keys(&mut ctx, &state_dir, &logins, Some(host), &[]).unwrap()
+    Sandbox::new(name).read_as_nobody(1_800_000_000, host)
 }
 
 #[test]

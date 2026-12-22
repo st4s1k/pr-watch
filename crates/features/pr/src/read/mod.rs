@@ -286,9 +286,7 @@ impl Repos {
                         }
                         Login::Kept(kept) => Some(kept),
                         Login::Unread(why) => {
-                            if !why.reach.is_network() {
-                                unread.insert(host.clone(), why);
-                            }
+                            unread.insert(host.clone(), why);
                             None
                         }
                     }

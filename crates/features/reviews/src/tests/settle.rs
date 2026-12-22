@@ -400,6 +400,7 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
 }
 
 mod paused {
+    use super::unread::{time_limit, unread_reports};
     use super::Act;
     use crate::claim::Claim;
     use crate::closes::Close;
@@ -448,14 +449,39 @@ mod paused {
     }
 
     fn discover(w: &mut World) {
+        discover_at(w, NOW);
+    }
+
+    fn discover_at(w: &mut World, now: i64) -> String {
         w.ctx(|state_dir, sessions, programs, ctx| {
+            ctx.now = now;
             let close = Close::of(state_dir, sessions, programs);
             let hung = crate::hung::Hung::of(state_dir, sessions, programs);
             Act::discover(ctx, state_dir, &close, &hung, false).unwrap();
-        });
+            ReviewPass::of(KEY).state(ctx).unwrap().unwrap_or_default()
+        })
+    }
+
+    fn session_kind(w: &mut World, kind: &str) {
+        w.conn
+            .write(|tx| tx.exec("UPDATE sessions SET kind = ?1 WHERE id = ?2", [kind, ID]))
+            .unwrap();
+    }
+
+    const PR_UNREAD: [&str; 2] = [
+        "UPDATE states SET state = 'unread' WHERE tbl = 'pr' AND key = ?1",
+        "UPDATE pictures SET facts = 'unread' WHERE tbl = 'pr' AND key = ?1",
+    ];
+
+    fn pr_unread(w: &mut World, sql: &str) {
+        w.conn.write(|tx| tx.exec(sql, [KEY])).unwrap();
     }
 
     fn event(w: &mut World, event: &'static str) {
+        event_at(w, event, NOW);
+    }
+
+    fn event_at(w: &mut World, event: &'static str, now: i64) {
         Call {
             tbl: "pr",
             key: KEY,
@@ -465,7 +491,7 @@ mod paused {
             why: Some(event),
             job_kind: None,
         }
-        .send(&mut w.conn, &w.reg, NOW)
+        .send(&mut w.conn, &w.reg, now)
         .unwrap();
     }
 
@@ -597,6 +623,161 @@ mod paused {
                 Some("paused")
             );
         });
+        assert_eq!(Claim::of_session(&w.conn, ID).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_paused_pass_of_a_merged_pr_whose_session_cannot_be_read_is_dropped_at_twice_its_time_limit(
+    ) {
+        let mut w = World::new("paused-unread-twice-limit");
+        paused(&mut w);
+        event(&mut w, "merged");
+        w.ends(ID, 0);
+        let limit = time_limit(&w);
+        session_kind(&mut w, "unread");
+
+        assert_eq!(discover_at(&mut w, NOW + 2 * limit - 60), "paused");
+        assert_eq!(unread_reports(&w).len(), 0);
+        assert_eq!(discover_at(&mut w, NOW + 2 * limit + 60), "ended");
+        assert_eq!(discover_at(&mut w, NOW + 2 * limit + 120), "ended");
+        session_kind(&mut w, "review");
+
+        let reports = unread_reports(&w);
+        assert_eq!(reports.len(), 1);
+        assert_eq!(reports[0].count, 1);
+        assert_eq!(reports[0].severity, "warning");
+        assert!(reports[0].message.contains(KEY), "{}", reports[0].message);
+        assert!(Entry::get(&w.conn, KEY).unwrap().is_none());
+        assert_eq!(Hold::kept(&w.conn, KEY).unwrap(), Vec::<Hold>::new());
+        assert_eq!(
+            Record::get(&w.conn, &ID.parse().unwrap())
+                .unwrap()
+                .unwrap()
+                .state,
+            "working"
+        );
+        assert_eq!(Claim::of_session(&w.conn, ID).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_paused_pass_of_an_open_pr_whose_session_cannot_be_read_stays_paused_past_twice_its_time_limit(
+    ) {
+        let mut w = World::new("paused-open-twice-limit");
+        paused(&mut w);
+        w.ends(ID, 0);
+        let limit = time_limit(&w);
+        session_kind(&mut w, "unread");
+        assert_eq!(discover_at(&mut w, NOW + 2 * limit + 60), "paused");
+        assert_eq!(unread_reports(&w).len(), 0);
+        assert_eq!(Claim::of_session(&w.conn, ID).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_paused_pass_whose_pr_and_session_cannot_be_read_stays_paused_past_twice_its_time_limit() {
+        for sql in PR_UNREAD {
+            let mut w = World::new("paused-both-unread");
+            paused(&mut w);
+            w.ends(ID, 0);
+            let limit = time_limit(&w);
+            session_kind(&mut w, "unread");
+            pr_unread(&mut w, sql);
+            assert_eq!(discover_at(&mut w, NOW + 2 * limit + 60), "paused", "{sql}");
+            assert_eq!(unread_reports(&w).len(), 0, "{sql}");
+            assert_eq!(Claim::of_session(&w.conn, ID).unwrap().len(), 1, "{sql}");
+        }
+    }
+
+    #[test]
+    fn a_paused_pass_whose_pr_cannot_be_read_stays_paused_and_keeps_its_session() {
+        for sql in PR_UNREAD {
+            let mut w = World::new("paused-pr-unread");
+            paused(&mut w);
+            w.gone_on_end();
+            pr_unread(&mut w, sql);
+            let (state, said) = prw_core::log::captured(|| discover_at(&mut w, NOW));
+            assert_eq!(state, "paused", "{sql}");
+            assert_eq!(
+                Record::get(&w.conn, &ID.parse().unwrap())
+                    .unwrap()
+                    .unwrap()
+                    .state,
+                "working",
+                "{sql}"
+            );
+            assert_eq!(Claim::of_session(&w.conn, ID).unwrap().len(), 1, "{sql}");
+            assert_eq!(
+                said.iter().filter(|line| line.starts_with(KEY)).count(),
+                1,
+                "{said:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_paused_pass_of_a_merged_pr_whose_picture_cannot_be_read_ends_its_session() {
+        let mut w = World::new("paused-merged-picture-unread");
+        paused(&mut w);
+        event(&mut w, "merged");
+        w.gone_on_end();
+        w.ends(ID, 1);
+        pr_unread(&mut w, PR_UNREAD[1]);
+        discover(&mut w);
+        gone(&mut w);
+    }
+
+    #[test]
+    fn a_paused_pass_whose_pr_is_no_longer_kept_ends_its_session() {
+        let mut w = World::new("paused-pr-forgotten");
+        paused(&mut w);
+        w.gone_on_end();
+        w.ends(ID, 1);
+        pr_unread(&mut w, "DELETE FROM states WHERE tbl = 'pr' AND key = ?1");
+        discover(&mut w);
+        gone(&mut w);
+    }
+
+    #[test]
+    fn a_pass_paused_long_before_its_pr_merged_is_dropped_at_twice_its_time_limit_after_the_merge()
+    {
+        let mut w = World::new("paused-long-before-merge");
+        paused(&mut w);
+        w.ends(ID, 0);
+        let limit = time_limit(&w);
+        let merged = NOW + 10 * limit;
+        event_at(&mut w, "merged", merged);
+        session_kind(&mut w, "unread");
+
+        assert_eq!(discover_at(&mut w, merged + 60), "paused");
+        assert_eq!(discover_at(&mut w, merged + 2 * limit - 60), "paused");
+        assert_eq!(unread_reports(&w).len(), 0);
+        assert_eq!(discover_at(&mut w, merged + 2 * limit + 60), "ended");
+        assert_eq!(unread_reports(&w).len(), 1);
+        assert_eq!(Claim::of_session(&w.conn, ID).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_pass_paused_long_before_its_pr_turned_draft_is_dropped_at_twice_its_time_limit_after_that()
+    {
+        let mut w = World::new("paused-long-before-draft");
+        paused(&mut w);
+        w.ends(ID, 0);
+        let limit = time_limit(&w);
+        let drafted = NOW + 10 * limit;
+        event_at(&mut w, "made_draft", drafted);
+        let mut picture = Picture {
+            key: KEY.into(),
+            head: "abc1230".parse().ok(),
+            ..Picture::default()
+        };
+        picture.flags.draft = true;
+        w.picture(&picture);
+        session_kind(&mut w, "unread");
+
+        assert_eq!(discover_at(&mut w, drafted + 60), "paused");
+        assert_eq!(discover_at(&mut w, drafted + 2 * limit - 60), "paused");
+        assert_eq!(unread_reports(&w).len(), 0);
+        assert_eq!(discover_at(&mut w, drafted + 2 * limit + 60), "ended");
+        assert_eq!(unread_reports(&w).len(), 1);
         assert_eq!(Claim::of_session(&w.conn, ID).unwrap().len(), 1);
     }
 
@@ -980,14 +1161,14 @@ mod unread {
         assert_eq!(runs[0]["outcome"], "stopped", "{runs:?}");
     }
 
-    fn time_limit(w: &World) -> i64 {
+    pub(super) fn time_limit(w: &World) -> i64 {
         let minutes = pass_def(Pass::Running)
             .minutes(&Settings::of(&w.state_dir()))
             .unwrap();
         i64::from(minutes) * 60
     }
 
-    fn unread_reports(w: &World) -> Vec<prw_errors::Record> {
+    pub(super) fn unread_reports(w: &World) -> Vec<prw_errors::Record> {
         prw_errors::Record::list(&w.conn, true)
             .unwrap()
             .into_iter()

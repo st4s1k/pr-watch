@@ -94,7 +94,12 @@ impl<'a> Hung<'a> {
         Ok(())
     }
 
-    fn twice_late(running: &StateDef, since: i64, now: i64, settings: &Settings) -> bool {
+    pub(crate) fn twice_late(
+        running: &StateDef,
+        since: i64,
+        now: i64,
+        settings: &Settings,
+    ) -> bool {
         running
             .minutes(settings)
             .is_some_and(|minutes| uncounted::awake(since, now) > 2 * i64::from(minutes) * 60)
@@ -117,18 +122,22 @@ impl<'a> Hung<'a> {
         let retried = DirectCtx::on(ctx)
             .write(move |ctx| Self::stop_pass(ctx, &key_s, PassEvent::Hung, Who::App, cause))??;
         Self::after_end(ctx, key, retried, true)?;
+        self.report_unread(key, "its review ended", why);
+        Ok(())
+    }
+
+    pub(crate) fn report_unread(&self, key: &str, what: &str, why: &Failure) {
         let mut error = Report::new(
             &format!("hung:{key}:session"),
             "warning",
             &format!(
-                "{key}: its review ended at twice its time limit, but its session could not be read, so it may still run"
+                "{key}: {what} at twice its time limit, but its session could not be read, so it may still run"
             ),
         );
         error.detail = Some(why.line.clone());
         error.fix_hint =
             Some("Look for the session in Sessions and end it if it still runs.".into());
         error.send(self.state_dir);
-        Ok(())
     }
 
     fn stop_pass(

@@ -1,5 +1,6 @@
 use prw_core::cli::provider::Provider;
 use prw_core::cli::providers::Providers;
+use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::log::{self, OrLog};
 use prw_core::notifier::Notifier;
@@ -8,13 +9,15 @@ use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_errors::Report;
 use prw_pr::engine::{Ctx, StagedUnread};
+use prw_pr::pr::Pr;
 use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
 use prw_sessions::{end::End, launch::Launcher};
 use prw_settings::prauto::PrAuto;
 use prw_store::check::Round;
+use prw_store::door;
 use prw_store::keep;
-use prw_store::pass::PassEvent;
+use prw_store::pass::{def as pass_def, Pass, PassEvent};
 use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
@@ -28,7 +31,7 @@ use crate::netcut::NetCut;
 use crate::newslines::NewsLines;
 use crate::oldguard::OldGuard;
 use crate::parts::ReviewParts;
-use crate::pass::ReviewPass;
+use crate::pass::{self, ReviewPass};
 use crate::plan::PlanLimit;
 use crate::queue::Entry;
 use crate::refschange::RefsChange;
@@ -260,20 +263,23 @@ impl Act {
     }
 
     pub fn reviewable_for(ctx: &Ctx, key: &str, include_mine: bool) -> bool {
-        let Ok(pr) = PullRequest::load(ctx, key) else {
-            return false;
+        Self::reviewable_read(ctx, key, include_mine).unwrap_or(false)
+    }
+
+    fn reviewable_read(ctx: &Ctx, key: &str, include_mine: bool) -> Result<bool, Failure> {
+        let Some(pr) = PullRequest::read(ctx, key)?.filter(PullRequest::is_open) else {
+            return Ok(false);
         };
-        ctx.shared_picture(key).is_ok_and(|p| {
-            ActRule::reviewable_for(
-                &ReviewableSnap {
-                    is_open: pr.is_open(),
-                    mine: p.mine,
-                    draft: p.flags.draft,
-                },
-                pr.is_held(),
-                include_mine,
-            )
-        })
+        let picture = ctx.shared_picture(key)?;
+        Ok(ActRule::reviewable_for(
+            &ReviewableSnap {
+                is_open: true,
+                mine: picture.mine,
+                draft: picture.flags.draft,
+            },
+            pr.is_held(),
+            include_mine,
+        ))
     }
 
     pub(crate) fn by_itself(ctx: &Ctx, key: &str) -> bool {
@@ -290,6 +296,37 @@ impl Act {
         Hold::clear(ctx.conn, key)
     }
 
+    fn drop_paused(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        hung: &Hung,
+        key: &str,
+    ) -> Result<(), Failure> {
+        let Err(why) = hung.end_session(ctx, key) else {
+            return Self::drop_queued(ctx, key);
+        };
+        let (running, settings) = (pass_def(Pass::Running), Settings::of(state_dir));
+        let since = Self::unwanted_since(ctx, key)?;
+        if since.is_some_and(|since| Hung::twice_late(&running, since, ctx.now, &settings)) {
+            Self::drop_queued(ctx, key)?;
+            hung.report_unread(key, "its paused review was taken off the list", &why);
+        } else {
+            log::action(&format!(
+                "{key}: its paused review could not end its session: {}",
+                why.line
+            ));
+        }
+        Ok(())
+    }
+
+    fn unwanted_since(ctx: &Ctx, key: &str) -> Result<Option<i64>, Failure> {
+        let paused = door::Kept::read(ctx.conn, pass::PASS, key)?.map(|kept| kept.since);
+        let left = PullRequest::read(ctx, key)?
+            .filter(|pr| !pr.is_open() || matches!(pr.state(), Pr::Held | Pr::Draft))
+            .map(|pr| pr.kept().since);
+        Ok(paused.max(left))
+    }
+
     fn discover(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -300,15 +337,13 @@ impl Act {
         let rules = Rules::read(state_dir);
         let open = PullRequest::free_keys(ctx)?;
         for key in ReviewPass::free_in(ctx, "paused")? {
-            if !Self::reviewable_for(ctx, &key, include_mine) {
-                if let Err(why) = hung.end_session(ctx, &key) {
-                    log::action(&format!(
-                        "{key}: its paused review could not end its session: {}",
-                        why.line
-                    ));
-                    continue;
-                }
-                Self::drop_queued(ctx, &key)?;
+            match Self::reviewable_read(ctx, &key, include_mine) {
+                Ok(true) => {}
+                Ok(false) => Self::drop_paused(ctx, state_dir, hung, &key)?,
+                Err(why) => log::action(&format!(
+                    "{key}: its paused review waits, because its PR could not be read: {}",
+                    why.line
+                )),
             }
         }
         for key in ReviewPass::free_in(ctx, "queued")? {

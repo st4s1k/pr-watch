@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A paused review of a merged or closed PR leaves the list even when its session cannot be read
+
+- **Fixed** A paused review whose PR is merged, closed or turned into a draft now leaves the list even when its session cannot be read. It leaves after twice a review's time limit, counted from that change of the PR or from a later pause. Errors then shows one warning that names the PR and says the session may still run. Before, the review stayed paused for good, and nothing on the screen said why.
+- **Fixed** A paused review stays paused, with its session, when PR Watch cannot read its PR. Before, one failed read ended the session and dropped the review, though the PR could still be open.
+
 ### Ask for reviewers tries again after a broken answer from GitHub
 
 - **Fixed** Ask for reviewers no longer gives up on a PR when GitHub's answer about past reviews is not readable, for example a proxy's sign-in page. It asks nobody at that check, says why, and the next check tries again. Before, it counted as "no reviewers", and that PR was never asked for again.

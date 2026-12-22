@@ -166,6 +166,6 @@ impl DevMove {
             LaneWorker::of_tmux(name).is_some()
                 || [ERRORS, HEALTH, TESTS, WATCHDOG].contains(&name.as_str())
         };
-        idle && !tmux.list().iter().any(runs)
+        idle && tmux.listed().is_ok_and(|up| !up.iter().any(runs))
     }
 }

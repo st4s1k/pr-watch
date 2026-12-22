@@ -174,6 +174,29 @@ impl Tmux for Host {
             Vec::new()
         }
     }
+    fn listed(&self) -> Result<Vec<String>, crate::Error> {
+        if self.read {
+            Ok(self.up.clone())
+        } else {
+            Err(crate::Error::Failed("ps: exit 1".into()))
+        }
+    }
+}
+
+struct ListFails;
+
+impl Tmux for ListFails {
+    fn has(&self, _: &str) -> bool {
+        true
+    }
+    fn start(&self, _: &str, _: &str) {}
+    fn kill(&self, _: &str) {}
+    fn list(&self) -> Vec<String> {
+        Vec::new()
+    }
+    fn listed(&self) -> Result<Vec<String>, crate::Error> {
+        Err(crate::Error::Failed("ps: exit 1".into()))
+    }
 }
 
 #[test]
@@ -202,4 +225,10 @@ fn a_session_host_that_cannot_be_read_keeps_the_stop() {
         read: false,
     };
     assert!(!Pass::may_unstop("pr-watch-bugs", &unread));
+}
+
+#[test]
+fn a_session_list_that_fails_alone_keeps_the_stop() {
+    assert!(ListFails.check("pr-watch-bugs").is_ok());
+    assert!(!Pass::may_unstop("pr-watch-bugs", &ListFails));
 }

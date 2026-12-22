@@ -138,7 +138,7 @@ impl Pass {
     }
 
     pub fn may_unstop(own: &str, host: &dyn Tmux) -> bool {
-        host.check(own).is_ok() && Self::last_of_lane(own, &host.list())
+        host.listed().is_ok_and(|up| Self::last_of_lane(own, &up))
     }
 
     pub fn unstop(&mut self) {

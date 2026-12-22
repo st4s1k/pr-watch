@@ -138,6 +138,39 @@ impl Tmux for Running {
     }
 }
 
+struct Unread;
+
+impl Tmux for Unread {
+    fn has(&self, _: &str) -> bool {
+        false
+    }
+    fn start(&self, _: &str, _: &str) {}
+    fn kill(&self, _: &str) {}
+    fn list(&self) -> Vec<String> {
+        Vec::new()
+    }
+    fn listed(&self) -> Result<Vec<String>, prw_dev::Error> {
+        Err(prw_dev::Error::Failed("ps: exit 1".into()))
+    }
+}
+
+#[test]
+fn a_session_list_that_could_not_be_read_keeps_the_files_in_dev() {
+    let (w, _, _) = old_world("devmove-unread");
+    let tools = w.clone.join("dev");
+    fs::write(tools.join("state/queue.log"), "x").unwrap();
+    fs::write(
+        tools.join("state/STOPPED"),
+        "2026-11-24T10:00:00 after\nended 2026-11-24T10:01:00\n",
+    )
+    .unwrap();
+    assert!(DevMove::may_run(&tools, &Running(vec![])));
+    assert!(
+        !DevMove::may_run(&tools, &Unread),
+        "nobody knows whether a session still runs"
+    );
+}
+
 #[test]
 fn a_running_runner_keeps_the_files_in_dev() {
     let (w, _, _) = old_world("devmove-running");

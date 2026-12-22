@@ -14,6 +14,7 @@ use super::endpoint::{Accept, Duplex, Endpoint, Listener};
 use super::frame::{Frame, Kind, PROTOCOL};
 use super::hoststart::HostStart;
 use super::launchd::{self, Handoff, Launchctl, RealLaunchctl};
+use super::processgroup::ProcessGroup;
 use super::ptycommand::PtyCommand;
 use super::HostError;
 use prw_core::log;
@@ -94,7 +95,7 @@ impl Terminal {
     fn end_what_is_left(&mut self) -> Option<Box<dyn MasterPty + Send>> {
         ProcessTree::terminate(self.tree.as_ref());
         if let Some(pid) = self.child_pid {
-            kill_pgid_force(pid);
+            ProcessGroup::force(pid);
         }
         self.master.take()
     }
@@ -364,7 +365,7 @@ async fn serve(mut conn: Box<dyn Duplex>, terminal: Shared, meta: Meta) {
                 let mut terminal = lock(&terminal);
                 ProcessTree::terminate(terminal.tree.as_ref());
                 if let Some(pid) = terminal.child_pid {
-                    kill_pgid_term(pid);
+                    ProcessGroup::term(pid);
                 }
                 let _ = terminal.killer.kill();
                 reply(&json!({"ended": true}))
@@ -541,34 +542,6 @@ fn is_eagain_text(text: &str) -> bool {
         || text.contains("os error 11")
         || text.contains("Resource temporarily unavailable")
 }
-
-#[cfg(unix)]
-fn kill_pgid_term(pid: u32) {
-    if let Ok(pgid) = i32::try_from(pid) {
-        if pgid > 0 {
-            unsafe {
-                libc::kill(-pgid, libc::SIGTERM);
-            }
-        }
-    }
-}
-
-#[cfg(not(unix))]
-fn kill_pgid_term(_pid: u32) {}
-
-#[cfg(unix)]
-pub(super) fn kill_pgid_force(pid: u32) {
-    if let Ok(pgid) = i32::try_from(pid) {
-        if pgid > 0 {
-            unsafe {
-                libc::kill(-pgid, libc::SIGKILL);
-            }
-        }
-    }
-}
-
-#[cfg(not(unix))]
-pub(super) fn kill_pgid_force(_pid: u32) {}
 
 #[cfg(test)]
 #[path = "tests/host.rs"]

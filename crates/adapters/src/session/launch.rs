@@ -13,8 +13,9 @@ use prw_core::session::{Life, StartError};
 
 use super::client::Client;
 use super::endpoint::{Endpoint, SOCKET_PATH_MAX};
-use super::host::{kill_pgid_force, EAGAIN_EXIT};
+use super::host::EAGAIN_EXIT;
 use super::launchd::{self, Label, Launchctl, Launchd, Outcome, RealLaunchctl, Spec};
+use super::processgroup::ProcessGroup;
 use prw_core::log;
 
 pub struct Launch<'a> {
@@ -195,7 +196,7 @@ impl<'a> Launch<'a> {
         }
         let host_pid = child.id();
         let _ = child.kill();
-        kill_pgid_force(host_pid);
+        ProcessGroup::force(host_pid);
         let _ = child.wait();
         self.clean_timed_out(id, host_pid);
         Err(StartError::HostSilent(self.ready))
@@ -208,7 +209,7 @@ impl<'a> Launch<'a> {
             if let Ok(meta) = serde_json::from_str::<serde_json::Value>(&text) {
                 if meta["host_pid"].as_u64() == Some(u64::from(host_pid)) {
                     if let Some(pid) = meta["pid"].as_u64().and_then(|p| u32::try_from(p).ok()) {
-                        kill_pgid_force(pid);
+                        ProcessGroup::force(pid);
                     }
                     let _ = std::fs::remove_file(&meta_path);
                 }

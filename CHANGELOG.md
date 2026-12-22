@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A sign-in to Antigravity that hangs is ended after 5 minutes and says so
+
+- **Fixed** A sign-in to Antigravity that hangs is ended after 5 minutes and says so, instead of waiting for ever. Cancel now ends it for certain too, with the programs it started.
+
 ### The error about a page that could not be read stays until the page is read again
 
 - **Fixed** The error "The window could not read its page from the database" now stays open until PR Watch can read the page again. Before, it was marked recovered about 30 seconds after you looked away. It then came back as a new error at your next look.

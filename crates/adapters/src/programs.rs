@@ -13,6 +13,7 @@ use prw_core::session::Tool;
 use prw_core::ProgramsError;
 use prw_types::statedir::StateDir;
 
+use crate::session::processgroup::ProcessGroup;
 use crate::session::ptycommand::PtyCommand;
 use crate::session::ptyread::PtyRead;
 use crate::session::ptywrite::PtyWrite;
@@ -232,10 +233,8 @@ impl Programs for HostPrograms {
             .spawn_command(command)
             .map_err(|why| io::Error::other(why.to_string()))?;
         drop(pair.slave);
-        let tree = child
-            .process_id()
-            .and_then(ProcessTree::attach)
-            .map(Arc::new);
+        let child_pid = child.process_id();
+        let tree = child_pid.and_then(ProcessTree::attach).map(Arc::new);
         let reader = pair
             .master
             .try_clone_reader()
@@ -261,10 +260,10 @@ impl Programs for HostPrograms {
         let child_killer = Arc::new(Mutex::new(child.clone_killer()));
         let tree_kill = tree.as_ref().map(Arc::clone);
         let killer: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
-            ProcessTree::terminate(tree_kill.as_deref());
-            if let Ok(mut k) = child_killer.lock() {
-                let _ = k.kill();
-            }
+            let mut child_killer = child_killer
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            ProcessGroup::stop(child_pid, tree_kill.as_deref(), &mut **child_killer);
         });
         let child_try = Arc::new(Mutex::new(child));
         let child_wait = Arc::clone(&child_try);

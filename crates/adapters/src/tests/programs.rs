@@ -200,3 +200,100 @@ fn spawn_pty_runs_sign_in_program_and_ends() {
     let lines = screen.lock().unwrap().lines().join("\n");
     assert!(lines.contains("Signed in"), "lines={lines}");
 }
+
+#[cfg(unix)]
+struct DeafPids {
+    program: u32,
+    helper: u32,
+}
+
+#[cfg(unix)]
+impl DeafPids {
+    fn end_leftovers(&self) {
+        for pid in [self.program, self.helper] {
+            if prw_types::computer::Computer::alive(pid) {
+                kill_test_pid(pid);
+            }
+        }
+    }
+}
+
+#[cfg(unix)]
+struct DeafSignIn {
+    pty: SpawnedPty,
+    pids: DeafPids,
+    _output: io::BufReader<Box<dyn io::Read + Send>>,
+}
+
+#[cfg(unix)]
+impl DeafSignIn {
+    const SCRIPT: &str =
+        "trap '' HUP TERM; sleep 60 & echo \"ready $$ $!\"; while :; do sleep 0.1; done";
+    const LIMIT: Duration = Duration::from_secs(5);
+
+    fn start() -> Self {
+        use std::io::BufRead;
+
+        let args = ["-c".to_string(), Self::SCRIPT.to_string()];
+        let mut pty = HostPrograms.spawn_pty("/bin/sh", &args, 120, 24).unwrap();
+        let mut output = io::BufReader::new(pty.reader.take().unwrap());
+        let mut line = String::new();
+        output.read_line(&mut line).unwrap();
+        let pids: Vec<u32> = line
+            .trim()
+            .strip_prefix("ready ")
+            .unwrap_or_else(|| panic!("the program is not ready: {line:?}"))
+            .split(' ')
+            .map(|pid| pid.parse().unwrap())
+            .collect();
+        Self {
+            pty,
+            pids: DeafPids {
+                program: pids[0],
+                helper: pids[1],
+            },
+            _output: output,
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn the_killer_ends_a_sign_in_that_ignores_soft_signals() {
+    let DeafSignIn {
+        mut pty,
+        pids,
+        _output,
+    } = DeafSignIn::start();
+    let (ended_tx, ended_rx) = std::sync::mpsc::sync_channel(1);
+
+    let killed_at = std::time::Instant::now();
+    (pty.killer)();
+    std::thread::spawn(move || {
+        let _ = ended_tx.send(pty.wait());
+    });
+    let ended = ended_rx.recv_timeout(DeafSignIn::LIMIT);
+    println!("killer to end of wait: {:?}", killed_at.elapsed());
+
+    pids.end_leftovers();
+    let success = ended.expect("wait ends after the killer").unwrap();
+    assert!(!success, "a killed sign-in is no success");
+}
+
+#[cfg(unix)]
+#[test]
+fn the_killer_ends_the_programs_a_sign_in_started() {
+    let sign_in = DeafSignIn::start();
+
+    (sign_in.pty.killer)();
+    let deadline = std::time::Instant::now() + DeafSignIn::LIMIT;
+    while prw_types::computer::Computer::alive(sign_in.pids.helper)
+        && std::time::Instant::now() < deadline
+    {
+        std::thread::sleep(Duration::from_millis(25));
+    }
+
+    let left = prw_types::computer::Computer::alive(sign_in.pids.helper);
+    sign_in.pids.end_leftovers();
+    assert!(!left, "the helper still runs after the killer");
+}

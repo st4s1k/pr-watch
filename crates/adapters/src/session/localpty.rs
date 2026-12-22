@@ -10,6 +10,7 @@ use prw_core::processtree::ProcessTree;
 use prw_core::session::{env, LocalSize, LocalSnapshot, LocalTerm};
 use thiserror::Error;
 
+use super::processgroup::ProcessGroup;
 use super::ptyread::PtyRead;
 
 const WRITER_CAPACITY: usize = 256;
@@ -72,14 +73,7 @@ impl LiveTab {
         if Self::has_exited(exited_signal) {
             return false;
         }
-        if let Some(pid) = child_pid {
-            kill_pgid_term(pid);
-        }
-        ProcessTree::terminate(tree);
-        let _ = killer.kill();
-        if let Some(pid) = child_pid {
-            kill_pgid_force(pid);
-        }
+        ProcessGroup::stop(child_pid, tree, killer);
         true
     }
 
@@ -400,34 +394,6 @@ fn wait_until_deadline(signal: &ExitSignal, deadline: Instant) {
         }
     }
 }
-
-#[cfg(unix)]
-fn kill_pgid_term(pid: u32) {
-    if let Ok(pgid) = i32::try_from(pid) {
-        if pgid > 0 {
-            unsafe {
-                libc::kill(-pgid, libc::SIGTERM);
-            }
-        }
-    }
-}
-
-#[cfg(not(unix))]
-fn kill_pgid_term(_pid: u32) {}
-
-#[cfg(unix)]
-fn kill_pgid_force(pid: u32) {
-    if let Ok(pgid) = i32::try_from(pid) {
-        if pgid > 0 {
-            unsafe {
-                libc::kill(-pgid, libc::SIGKILL);
-            }
-        }
-    }
-}
-
-#[cfg(not(unix))]
-fn kill_pgid_force(_pid: u32) {}
 
 #[cfg(test)]
 #[path = "tests/localpty.rs"]

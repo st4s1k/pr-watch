@@ -7,13 +7,15 @@ use crate::prw::CardAction;
 use crate::rowactions::Show;
 use crate::state::State;
 use eframe::egui::{
-    self, Frame, Margin, Pos2, Rect, RichText, Sense, Ui, UiBuilder, Vec2, WidgetInfo,
+    self, Frame, Label, Margin, Pos2, Rect, RichText, Sense, Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::icons::Icon;
 use prw_ui::splitrow::SplitRow;
 use prw_ui::theme;
 use prw_ui::widgets;
+
+const ICON_CENTER: f32 = 16.0;
 
 pub struct Sidebar<'a> {
     pub state: &'a mut State,
@@ -39,6 +41,14 @@ impl Sidebar<'_> {
     fn repos(&mut self, ui: &mut Ui) {
         let master_on = self.header(ui);
         self.all_repos(ui);
+        let none_yet = self
+            .state
+            .my_prs
+            .as_ref()
+            .is_some_and(|read| read.watched.is_empty());
+        if none_yet {
+            Self::say_no_repo(ui);
+        }
         let State {
             my_prs,
             repo_filter,
@@ -67,6 +77,17 @@ impl Sidebar<'_> {
         }
     }
 
+    fn say_no_repo(ui: &mut Ui) {
+        let t = theme::tokens(ui.ctx());
+        ui.horizontal(|ui| {
+            ui.add_space(theme::SIDEBAR_INDENT);
+            ui.add(
+                Label::new(RichText::new("No repos yet. Press + to add one.").color(t.muted))
+                    .wrap(),
+            );
+        });
+    }
+
     fn header(&mut self, ui: &mut Ui) -> bool {
         let t = theme::tokens(ui.ctx());
         let mut master_on = match self.state.pending.intent(&Control::AutoReview, "") {
@@ -80,8 +101,8 @@ impl Sidebar<'_> {
         let master_waits = self.state.pending.waits(&Control::AutoReview, "");
         Frame::new()
             .inner_margin(Margin {
-                left: theme::PAD_MARGIN,
-                right: theme::ROW_MARGIN,
+                left: theme::TIGHT_MARGIN,
+                right: theme::PAD_MARGIN,
                 top: theme::NO_MARGIN,
                 bottom: theme::NO_MARGIN,
             })
@@ -121,7 +142,7 @@ impl Sidebar<'_> {
         Icon::Repos.paint(
             ui,
             Rect::from_center_size(
-                Pos2::new(rect.left() + 16.0, rect.center().y),
+                Pos2::new(rect.left() + ICON_CENTER, rect.center().y),
                 Vec2::splat(14.0),
             ),
             if picked { t.green } else { t.muted },
@@ -142,14 +163,10 @@ impl Sidebar<'_> {
         let keep = 36.0 + theme::WIDE_GAP + theme::ICON_BUTTON.x;
         let (rect, response) = Self::item(ui, &repo.name, picked, keep);
         let dot_rect = Rect::from_center_size(
-            Pos2::new(rect.left() + 16.0, rect.center().y),
+            Pos2::new(rect.left() + ICON_CENTER, rect.center().y),
             theme::SIDEBAR_DOT_BOX,
         );
-        let dot_clicked = ui
-            .scope_builder(UiBuilder::new().max_rect(dot_rect), |ui| {
-                CiDot::of(repo).show(ui)
-            })
-            .inner;
+        let dot_clicked = CiDot::of(repo).show(&mut Self::over(ui, dot_rect));
         let switch_rect = Rect::from_center_size(
             Pos2::new(rect.right() - 22.0, rect.center().y),
             egui::vec2(28.0, 16.0),
@@ -166,11 +183,7 @@ impl Sidebar<'_> {
             words: false,
             unread: false,
         };
-        let chatted = ui
-            .scope_builder(UiBuilder::new().max_rect(chat_rect), |ui| {
-                chat.show(ui).clicked()
-            })
-            .inner;
+        let chatted = chat.show(&mut Self::over(ui, chat_rect)).clicked();
         let flipped = Self::repo_switch(ui, switch_rect, repo, master_on, pending);
         let selected = response.clicked() && !chatted && !dot_clicked;
         if !repo.error.is_empty() {
@@ -203,22 +216,23 @@ impl Sidebar<'_> {
             _ => repo.auto_review,
         };
         let waits = pending.waits(&Control::RepoAutoReview, &repo.repo);
-        let flipped = ui
-            .scope_builder(UiBuilder::new().max_rect(switch_rect), |ui| {
-                ui.add_enabled_ui(master_on, |ui| {
-                    let switch = widgets::pending(ui, waits, |ui| {
-                        widgets::switch(ui, &mut on, &format!("Auto review, {}", repo.name))
-                    });
-                    let flipped = switch.changed();
-                    if !master_on {
-                        switch.on_disabled_hover_text("Auto review is off for every repo");
-                    }
-                    flipped
-                })
-                .inner
+        let flipped = Self::over(ui, switch_rect)
+            .add_enabled_ui(master_on, |ui| {
+                let switch = widgets::pending(ui, waits, |ui| {
+                    widgets::switch(ui, &mut on, &format!("Auto review, {}", repo.name))
+                });
+                let flipped = switch.changed();
+                if !master_on {
+                    switch.on_disabled_hover_text("Auto review is off for every repo");
+                }
+                flipped
             })
             .inner;
         flipped.then_some(on)
+    }
+
+    fn over(ui: &mut Ui, rect: Rect) -> Ui {
+        ui.new_child(UiBuilder::new().max_rect(rect))
     }
 
     fn item(ui: &mut Ui, name: &str, picked: bool, keep: f32) -> (Rect, egui::Response) {

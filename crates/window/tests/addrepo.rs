@@ -564,3 +564,59 @@ fn an_added_repo_shows_in_the_sidebar_at_once() {
     harness.get_by_label("ledger");
     harness.get_by_label("orders");
 }
+
+fn sidebar_over(watched: Vec<Watched>) -> Harness<'static, State> {
+    let mut state = State::new();
+    state.my_prs = Some(MyPrs {
+        watched,
+        ..Default::default()
+    });
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(300.0, 400.0))
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    Sidebar { state }.ui(ui);
+                },
+                state,
+            );
+    harness.run();
+    harness
+}
+
+#[test]
+fn the_sidebars_rows_do_not_overlap() {
+    let harness = sidebar_over(
+        ["api", "web", "orders"]
+            .map(|name| watched(name, false, ""))
+            .into(),
+    );
+    let rows = ["All repos", "api", "web", "orders"].map(|name| harness.get_by_label(name).rect());
+    for pair in rows.windows(2) {
+        assert!(
+            pair[0].bottom() <= pair[1].top(),
+            "{:?} overlaps {:?}",
+            pair[0],
+            pair[1]
+        );
+    }
+}
+
+#[test]
+fn the_sidebars_head_lines_up_with_its_rows() {
+    let harness = sidebar_over(vec![watched("api", false, "")]);
+    let all = harness.get_by_label("Auto review, all repos").rect();
+    let one = harness.get_by_label("Auto review, api").rect();
+    assert_eq!(all.right(), one.right());
+    let add = harness.get_by_label("Add repo").rect();
+    let dot = harness.get_by_label("Main CI, api").rect();
+    assert_eq!(add.center().x, dot.center().x);
+}
+
+#[test]
+fn a_sidebar_with_no_repo_says_how_to_add_one() {
+    let words = "No repos yet. Press + to add one.";
+    sidebar_over(Vec::new()).get_by_label(words);
+    let one = sidebar_over(vec![watched("api", false, "")]);
+    assert!(one.query_by_label(words).is_none());
+}

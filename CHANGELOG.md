@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Repos pane lines up, and says how to add the first repo
+
+- **Fixed** The rows of the Repos pane lay 2 px over each other, and its + and Auto review switch stood beside the columns of the rows. Both now line up.
+- **Added** With no repo yet, the pane says "No repos yet. Press + to add one."
+
 ### Show labels says when the window is too narrow for them
 
 - **Fixed** Under 1100 px the side bars have no room for their labels, and a press on Show labels did nothing. The button is now off there, and its hover says "Labels need a wider window".

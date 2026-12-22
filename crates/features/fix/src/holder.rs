@@ -120,17 +120,17 @@ impl Held<'_> {
         let looked = Looked::default();
         let mut current = Vec::with_capacity(open.len());
         for key in &open {
-            let holder = match ctx.shared_picture(key) {
-                Ok(picture) => Owner::of(key, picture.ticket.as_ref(), &picture.branch, git)
-                    .by_in(&looked, ctx.conn, state_dir)?,
-                Err(why) => {
-                    log::action(&format!(
-                        "{key}: who holds it stays as it was: {}",
-                        why.line
-                    ));
-                    existing.get(key).cloned()
-                }
-            };
+            let read = ctx.shared_picture(key).and_then(|picture| {
+                Owner::of(key, picture.ticket.as_ref(), &picture.branch, git)
+                    .by_in(&looked, ctx.conn, state_dir)
+            });
+            let holder = read.unwrap_or_else(|why| {
+                log::action(&format!(
+                    "{key}: who holds it stays as it was: {}",
+                    why.line
+                ));
+                existing.get(key).cloned()
+            });
             current.push((key.clone(), holder));
         }
         let decision = HolderRule::marked_changes(&existing, &open, &current);

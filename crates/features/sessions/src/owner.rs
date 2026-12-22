@@ -2,7 +2,7 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::path::Path;
 
-use prw_core::git::Git;
+use prw_core::git::{said, Git};
 use prw_pr::autofix;
 use prw_store::claimed;
 use prw_store::keep;
@@ -17,9 +17,46 @@ use crate::record::Record;
 use crate::yours::Yours;
 
 #[derive(Clone)]
+enum Branches {
+    Read(Vec<String>),
+    Unread(String),
+}
+
+impl Branches {
+    fn of(git: &dyn Git, folder: &str) -> Self {
+        let at = Path::new(folder);
+        if let Some(branch) = git.current_branch(at) {
+            return Self::Read(vec![branch]);
+        }
+        match git.rebasing_branches(at) {
+            Ok(rebasing) => Self::Read(
+                rebasing
+                    .iter()
+                    .map(|name| name.strip_prefix("refs/heads/").unwrap_or(name).to_string())
+                    .collect(),
+            ),
+            Err(why) => Self::Unread(format!(
+                "whether a rebase is stopped in {folder} could not be read: {}",
+                said(why)
+            )),
+        }
+    }
+}
+
+#[derive(Clone)]
 struct Place {
     repo: String,
-    branch: String,
+    branches: Branches,
+}
+
+impl Place {
+    fn of(state_dir: &StateDir, git: &dyn Git, folder: &str) -> Option<Self> {
+        let there = Yours::of(state_dir, git).repo_of(folder)?;
+        Some(Self {
+            repo: there.name.as_str().to_string(),
+            branches: Branches::of(git, folder),
+        })
+    }
 }
 
 #[derive(Default)]
@@ -44,13 +81,7 @@ impl Looked {
         self.places
             .borrow_mut()
             .entry(folder.to_string())
-            .or_insert_with(|| {
-                let there = Yours::of(state_dir, git).repo_of(folder)?;
-                Some(Place {
-                    repo: there.name.as_str().to_string(),
-                    branch: git.current_branch(Path::new(folder))?,
-                })
-            })
+            .or_insert_with(|| Place::of(state_dir, git, folder))
             .clone()
     }
 }
@@ -95,17 +126,25 @@ impl<'a> Owner<'a> {
         one: &Listed,
         repo: &str,
         keys: &[String],
-    ) -> bool {
-        if keys.iter().any(|key| Self::names(&one.name, key)) {
-            return true;
+    ) -> Result<bool, Failure> {
+        let names_a_key = |text: &str| keys.iter().any(|key| Self::names(text, key));
+        if names_a_key(&one.name) {
+            return Ok(true);
         }
-        let Some(git) = self.git else {
-            return false;
+        let Some(at) = self
+            .git
+            .and_then(|git| looked.place(state_dir, git, &one.folder))
+        else {
+            return Ok(false);
         };
-        looked.place(state_dir, git, &one.folder).is_some_and(|at| {
-            (at.repo == repo && at.branch == self.branch)
-                || keys.iter().any(|key| Self::names(&at.branch, key))
-        })
+        let of_its_repo = at.repo == repo;
+        match at.branches {
+            Branches::Read(branches) => Ok(branches
+                .iter()
+                .any(|branch| (of_its_repo && branch == self.branch) || names_a_key(branch))),
+            Branches::Unread(why) if of_its_repo => Err(Self::unread(why)),
+            Branches::Unread(_) => Ok(false),
+        }
     }
 
     fn found(
@@ -134,11 +173,15 @@ impl<'a> Owner<'a> {
             .flatten()
             .filter(|key| !key.is_empty())
             .collect();
-        Ok(looked
-            .sessions(conn)?
-            .iter()
-            .find(|one| self.on(looked, state_dir, one, repo, &keys))
-            .cloned())
+        let mut unread = None;
+        for one in looked.sessions(conn)? {
+            match self.on(looked, state_dir, one, repo, &keys) {
+                Ok(true) => return Ok(Some(one.clone())),
+                Ok(false) => {}
+                Err(why) => unread = unread.or(Some(why)),
+            }
+        }
+        unread.map_or(Ok(None), Err)
     }
 
     pub fn unread(why: impl std::fmt::Display) -> Failure {

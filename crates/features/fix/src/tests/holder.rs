@@ -1,5 +1,5 @@
 use prw_core::config::Settings;
-use prw_core::git::MockGit;
+use prw_core::git::{Failed, MockGit};
 use prw_core::log;
 use prw_pr::autofix::{self, FixOwner};
 use prw_pr::engine::{Ctx, PR};
@@ -16,6 +16,14 @@ use prw_types::statedir::StateDir;
 
 use super::Held;
 use crate::world::{World, KEY, NOW};
+
+fn asked_once_for_a_folder_of_orders() -> MockGit {
+    let mut git = MockGit::new();
+    git.expect_expanded_url()
+        .times(1)
+        .return_const(Some("git@github.com:acme/orders.git".to_string()));
+    git
+}
 
 #[test]
 fn marked_reuses_one_session_scan_across_open_prs() {
@@ -51,10 +59,7 @@ fn marked_reuses_one_session_scan_across_open_prs() {
         PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
     }
 
-    let mut git = MockGit::new();
-    git.expect_expanded_url()
-        .times(1)
-        .return_const(Some("git@github.com:acme/orders.git".to_string()));
+    let mut git = asked_once_for_a_folder_of_orders();
     git.expect_current_branch()
         .times(1)
         .return_const(Some("feat".to_string()));
@@ -551,6 +556,34 @@ fn marks_stay_as_they_are_while_the_sessions_cannot_be_read() {
     assert_eq!(
         world.note(autofix::HELD_BY, KEY).as_deref(),
         Some("you before")
+    );
+}
+
+#[test]
+fn a_folder_that_cannot_be_read_leaves_the_marks_of_other_repos_to_be_made() {
+    let other = "shop#9";
+    let mut world = World::holding("mark-folder-unread", Pr::Fixing, crate::world::picture());
+    world.pr_at(other, Pr::Fixing, crate::world::picture());
+    let kept = keep::Keep::on(&world.conn);
+    kept.note_put(autofix::HELD_BY, KEY, "you before").unwrap();
+    kept.note_put(autofix::CLAIMED, other, "a terminal")
+        .unwrap();
+    TestSessions::yours(&world.folder, "hand").unwrap();
+    let mut git = asked_once_for_a_folder_of_orders();
+    git.expect_current_branch().return_const(None);
+    git.expect_rebasing_branches()
+        .returning(|_| Err(Failed::Said("Permission denied".into())));
+    let state_dir = world.state_dir.clone();
+
+    Held::marked(&mut world.ctx(NOW), &state_dir, Some(&git)).unwrap();
+
+    assert_eq!(
+        world.note(autofix::HELD_BY, KEY).as_deref(),
+        Some("you before")
+    );
+    assert_eq!(
+        world.note(autofix::HELD_BY, other).as_deref(),
+        Some("a terminal")
     );
 }
 

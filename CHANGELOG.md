@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Your session keeps its hold on a PR while it rebases it
+
+- **Fixed** When your own Claude session rebases a PR and git stops at a conflict, PR Watch still sees that the session holds the PR. It starts no conflict session of its own on the same conflict. Before, two sessions could solve it, and one rewrote the branch under the other. Sometimes PR Watch cannot read whether a rebase is stopped in your session's folder. It then leaves the PRs of that repo alone until the next check, and the log says why.
+
 ### A session waits only for builds of its own PR Watch, and its card says what it waits for
 
 - **Fixed** A session no longer waits for builds that are not PR Watch's own, such as those of the development tools. Before, a fix that was ready could sit up to 30 minutes behind one.

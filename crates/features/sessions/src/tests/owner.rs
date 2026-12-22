@@ -1,5 +1,6 @@
 use super::*;
 use crate::record::Record;
+use prw_core::git::{Failed, MockGit};
 use prw_core::session::Kind;
 use prw_store::{keep, store};
 use prw_types::loads::{Load, Loads};
@@ -80,19 +81,24 @@ fn a_claim_that_cannot_be_read_is_held_by_someone() {
     drop(std::fs::remove_dir_all(&*dir));
 }
 
-#[test]
-fn one_pass_reads_your_sessions_and_each_folder_once() {
-    let (conn, dir) = world("pass");
+fn hand_in_a_folder_of_orders(name: &str) -> (Db, StateDir, MockGit) {
+    let (conn, dir) = world(name);
     std::fs::write(
         dir.config(),
-        r#"{"repos":[{"name":"orders","repo":"acme/orders"}]}"#,
+        r#"{"repos":[{"name":"orders","repo":"acme/orders"},{"name":"shop","repo":"acme/shop"}]}"#,
     )
     .unwrap();
     TestSessions::yours(&dir, "hand").unwrap();
-    let mut git = prw_core::git::MockGit::new();
+    let mut git = MockGit::new();
     git.expect_expanded_url()
         .times(1)
         .return_const(Some("git@github.com:acme/orders.git".to_string()));
+    (conn, dir, git)
+}
+
+#[test]
+fn one_pass_reads_your_sessions_and_each_folder_once() {
+    let (conn, dir, mut git) = hand_in_a_folder_of_orders("pass");
     git.expect_current_branch()
         .times(1)
         .return_const(Some("feat".to_string()));
@@ -106,6 +112,132 @@ fn one_pass_reads_your_sessions_and_each_folder_once() {
     assert_eq!(on("other"), None);
     std::fs::remove_dir_all(dir.join("sessions")).unwrap();
     assert_eq!(on("feat").as_deref(), Some("hand"));
+    drop(std::fs::remove_dir_all(&*dir));
+}
+
+fn stopped_rebase_of(git: &mut MockGit, branches: &[&str]) {
+    let carried: Vec<String> = branches
+        .iter()
+        .map(|branch| format!("refs/heads/{branch}"))
+        .collect();
+    git.expect_current_branch().times(1).return_const(None);
+    git.expect_rebasing_branches()
+        .times(1)
+        .returning(move |_| Ok(carried.clone()));
+}
+
+#[test]
+fn a_session_holds_the_pr_of_the_branch_it_is_rebasing() {
+    let (conn, dir, mut git) = hand_in_a_folder_of_orders("rebasing");
+    stopped_rebase_of(&mut git, &["feat"]);
+    let looked = Looked::default();
+    let held = |branch| {
+        Owner::of("orders#1", None, branch, Some(&git))
+            .held_in(&looked, &conn, &dir)
+            .unwrap()
+    };
+
+    assert_eq!(
+        held("feat").as_deref(),
+        Some("orders#1 is held by your session hand in /w: PR Watch's session stops here")
+    );
+    assert_eq!(held("other"), None);
+    drop(std::fs::remove_dir_all(&*dir));
+}
+
+#[test]
+fn a_session_holds_the_pr_of_each_branch_its_rebase_carries() {
+    let (conn, dir, mut git) = hand_in_a_folder_of_orders("rebasing-stack");
+    stopped_rebase_of(&mut git, &["top", "middle"]);
+    let looked = Looked::default();
+
+    for branch in ["top", "middle"] {
+        let holder = Owner::of("orders#1", None, branch, Some(&git))
+            .session_in(&looked, &conn, &dir)
+            .unwrap();
+        assert_eq!(holder.as_deref(), Some("hand"), "{branch}");
+    }
+    drop(std::fs::remove_dir_all(&*dir));
+}
+
+#[test]
+fn a_session_rebasing_a_branch_that_names_the_ticket_holds_its_pr_on_another_branch() {
+    let (conn, dir, mut git) = hand_in_a_folder_of_orders("rebasing-ticket");
+    stopped_rebase_of(&mut git, &["zzz-1-first-try"]);
+    let owner = Owner {
+        git: Some(&git),
+        ..place()
+    };
+
+    assert_eq!(owner.session(&conn, &dir).unwrap().as_deref(), Some("hand"));
+    drop(std::fs::remove_dir_all(&*dir));
+}
+
+#[test]
+fn a_folder_on_no_branch_with_no_rebase_holds_nothing() {
+    let (conn, dir, mut git) = hand_in_a_folder_of_orders("no-branch");
+    stopped_rebase_of(&mut git, &[]);
+
+    let held = Owner::of("orders#1", None, "feat", Some(&git)).held(&conn, &dir);
+
+    assert_eq!(held.unwrap(), None);
+    drop(std::fs::remove_dir_all(&*dir));
+}
+
+fn rebase_that_cannot_be_read(git: &mut MockGit) {
+    git.expect_current_branch().times(1).return_const(None);
+    git.expect_rebasing_branches()
+        .times(1)
+        .returning(|_| Err(Failed::Said("Permission denied".into())));
+}
+
+#[test]
+fn a_rebase_that_cannot_be_read_is_an_error_for_the_prs_of_its_repo_alone() {
+    let (conn, dir, mut git) = hand_in_a_folder_of_orders("rebase-unread");
+    rebase_that_cannot_be_read(&mut git);
+    let looked = Looked::default();
+    let held = |key| Owner::of(key, None, "feat", Some(&git)).held_in(&looked, &conn, &dir);
+
+    for key in ["orders#1", "orders#2"] {
+        assert_eq!(
+            held(key).unwrap_err().line,
+            "PR Watch cannot read its sessions right now: \
+             whether a rebase is stopped in /w could not be read: Permission denied",
+            "{key}"
+        );
+    }
+    assert_eq!(held("shop#1").unwrap(), None);
+    drop(std::fs::remove_dir_all(&*dir));
+}
+
+#[test]
+fn a_session_that_names_the_ticket_holds_it_beside_a_folder_that_cannot_be_read() {
+    let (conn, dir, mut git) = hand_in_a_folder_of_orders("rebase-unread-beside");
+    rebase_that_cannot_be_read(&mut git);
+    let sessions = dir.join("sessions");
+    let newer = std::fs::read_to_string(sessions.join("1.json"))
+        .unwrap()
+        .replace(
+            r#""sessionId":"c1""#,
+            r#""sessionId":"c0","updatedAt":2000"#,
+        );
+    std::fs::write(sessions.join("0.json"), newer).unwrap();
+    TestSessions::yours(&dir, "ZZZ-1 by hand").unwrap();
+    let looked = Looked::default();
+    let holder = |owner: Owner| owner.session_in(&looked, &conn, &dir);
+    assert!(unread(holder(Owner::of(
+        "orders#1",
+        None,
+        "feat",
+        Some(&git)
+    ))));
+
+    let named = holder(Owner {
+        git: Some(&git),
+        ..place()
+    });
+
+    assert_eq!(named.unwrap().as_deref(), Some("ZZZ-1 by hand"));
     drop(std::fs::remove_dir_all(&*dir));
 }
 

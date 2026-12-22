@@ -4,6 +4,7 @@ use std::sync::Arc;
 use prw_core::git::{Failed, Files, MockGit};
 use prw_core::githost::{PrState, Wrote};
 use prw_pr::pr::Pr;
+use prw_sessions::testhelp::TestSessions;
 use prw_types::prkey::PrKey;
 
 use crate::world::{picture, Mocks, Solved, World, BRANCH, KEY, NOW, PARENT_BRANCH, UPSTREAM};
@@ -311,6 +312,35 @@ fn solve_press_on_an_unknown_pr_says_it_is_not_yours() {
     let mut world = World::new("solve-unknown");
     let said = solve_refused_with_no_git_calls(&mut world);
     assert_eq!(said, "orders #167 is not one of your open PRs");
+}
+
+#[test]
+fn a_conflict_your_session_is_already_rebasing_starts_no_session_and_fetches_nothing() {
+    let mut world = solving("yours-rebases");
+    TestSessions::yours(&world.folder, "by hand").unwrap();
+    let mut mocks = Mocks::default();
+    mocks
+        .git
+        .expect_expanded_url()
+        .return_const(Some("git@github.com:acme/orders.git".to_string()));
+    mocks.git.expect_current_branch().return_const(None);
+    mocks
+        .git
+        .expect_rebasing_branches()
+        .returning(|_| Ok(vec![format!("refs/heads/{BRANCH}")]));
+    mocks.git.expect_fetch().never();
+    mocks.git.expect_rebase_onto().never();
+
+    let why = started(&mut world, &mocks).unwrap_err();
+
+    assert!(matches!(why, Error::Held(_)), "{why}");
+    assert!(
+        why.to_string()
+            .contains("orders#167 is held by your session by hand in /w"),
+        "{why}"
+    );
+    assert_eq!(world.sessions(), 0);
+    assert_eq!(world.state(KEY), Pr::ConflictsWithMain);
 }
 
 fn solved_but_not_pushed(name: &str) -> World {

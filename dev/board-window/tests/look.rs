@@ -1,5 +1,5 @@
 use crate::common;
-use common::{pixels, saved};
+use common::{saved, Cutout};
 use eframe::egui::{self, Rect};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
@@ -52,11 +52,8 @@ fn shot(harness: &mut Harness<'static, Board>, folder: &str, name: &str, around:
     let rect = around
         .map_or(harness.ctx.content_rect(), |r| r.expand(16.0))
         .intersect(harness.ctx.content_rect());
-    let (x, y) = (pixels(rect.min.x * ppp), pixels(rect.min.y * ppp));
-    let wide = pixels(rect.width() * ppp).min(img.width() - x);
-    let high = pixels(rect.height() * ppp).min(img.height() - y);
-    image::imageops::crop_imm(&img, x, y, wide, high)
-        .to_image()
+    Cutout::image(rect, ppp, &img)
+        .unwrap_or_else(|| panic!("{name} lies outside the picture"))
         .save(format!("{folder}/{name}.png"))
         .expect("save");
 }

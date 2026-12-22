@@ -1,6 +1,6 @@
 use crate::common;
 use common::{card, settle, WIDE};
-use common::{pixels, saved};
+use common::{saved, Cutout};
 
 use eframe::egui::{self, Rect};
 use egui_kittest::kittest::Queryable;
@@ -25,10 +25,8 @@ fn strip(harness: &mut H, chart: Rect, lift: f32) -> Vec<u8> {
         egui::pos2(chart.min.x + 60.0, chart.max.y - lift - 20.0),
         egui::pos2(chart.max.x - 20.0, chart.max.y - lift),
     );
-    let (x, y) = (pixels(rect.min.x * ppp), pixels(rect.min.y * ppp));
-    let (wide, high) = (pixels(rect.width() * ppp), pixels(rect.height() * ppp));
-    image::imageops::crop_imm(&img, x, y, wide, high)
-        .to_image()
+    Cutout::image(rect, ppp, &img)
+        .expect("the strip lies outside the picture")
         .into_raw()
 }
 

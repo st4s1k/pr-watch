@@ -49,6 +49,7 @@ mod commit_msg_hook;
 mod control;
 mod costly;
 mod costtable;
+mod cutout;
 mod dayfixture;
 mod daynav;
 mod decisionlist;

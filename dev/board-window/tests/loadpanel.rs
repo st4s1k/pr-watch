@@ -1,5 +1,5 @@
-use crate::common::pixels;
-use eframe::egui::{vec2, Order, Rect};
+use crate::common::Cutout;
+use eframe::egui::{vec2, Order, Pos2, Rect};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_dev::loadmeter::{draw, Meter};
@@ -261,13 +261,10 @@ fn save_picture(h: &mut Harness<'static>, path: &str) {
             .filter_map(|l| m.area_rect(l.id))
             .fold(Rect::NOTHING, eframe::egui::Rect::union)
     });
-    let (w, high) = (
-        pixels((at.max.x + 24.0) * 2.0),
-        pixels((at.max.y + 24.0) * 2.0),
-    );
+    let upto = Rect::from_min_max(Pos2::ZERO, at.max + vec2(24.0, 24.0));
     let img = h.render().expect("render");
-    image::imageops::crop_imm(&img, 0, 0, w, high)
-        .to_image()
+    Cutout::image(upto, 2.0, &img)
+        .expect("the panel lies outside the picture")
         .save(path)
         .expect("save");
 }

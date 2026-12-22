@@ -2,6 +2,7 @@ use eframe::egui::accesskit::Role;
 use eframe::egui::{self, Color32, Pos2, Rect, Shape};
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::{Harness, HarnessBuilder};
+use image::RgbaImage;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
@@ -17,6 +18,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 mod checkcase;
+mod cutout;
 mod httpserver;
 mod keychain;
 mod lanes;
@@ -26,6 +28,8 @@ mod repo;
 mod traced;
 #[allow(unused_imports)]
 pub use checkcase::*;
+#[allow(unused_imports)]
+pub use cutout::*;
 #[allow(unused_imports)]
 pub use httpserver::*;
 #[allow(unused_imports)]
@@ -59,6 +63,7 @@ pub fn built(units: f64, size: &str, kind: &str, minutes: Option<f64>) -> Built 
 }
 
 pub const WIDE: f32 = 1100.0;
+const LARGEST_PICTURE: f32 = 8192.0;
 
 pub fn settle(h: &mut Harness<'static, Board>) {
     h.run_steps(4);
@@ -180,22 +185,41 @@ pub fn picture(harness: &mut Harness<'static, Board>, name: &str, around: Option
     let Ok(folder) = std::env::var("BOARD_PICTURES") else {
         return;
     };
-    let ppp = 2.0;
-    let was = harness.ctx.content_rect().size();
+    let cut = part_drawn(harness, around)
+        .or_else(|| {
+            let was = harness.ctx.pixels_per_point();
+            draw_at(harness, 1.0);
+            let cut = part_drawn(harness, around);
+            draw_at(harness, was);
+            cut
+        })
+        .unwrap_or_else(|| panic!("{name} lies outside the largest picture"));
+    cut.save(format!("{folder}/{name}.png")).expect("save");
+}
+
+fn part_drawn(h: &mut H, around: Option<Rect>) -> Option<RgbaImage> {
+    let ppp = h.ctx.pixels_per_point();
+    let was = h.ctx.content_rect().size();
     let high = around
         .map_or(was.y, |r| r.max.y + 24.0)
-        .min(8192.0 / ppp - 8.0);
-    harness.set_size(egui::vec2(was.x, high));
-    settle(harness);
-    let img = harness.render().expect("render");
-    harness.set_size(was);
-    settle(harness);
-    let rect = around.map_or(harness.ctx.content_rect(), |r| r.expand(24.0));
-    let (x, y) = (pixels(rect.min.x * ppp), pixels(rect.min.y * ppp));
-    let wide = pixels(rect.width() * ppp).min(img.width() - x);
-    let high = pixels(rect.height() * ppp).min(img.height() - y);
-    let cut = image::imageops::crop_imm(&img, x, y, wide, high).to_image();
-    cut.save(format!("{folder}/{name}.png")).expect("save");
+        .min(LARGEST_PICTURE / ppp - 8.0);
+    h.set_size(egui::vec2(was.x, high));
+    settle(h);
+    let img = h.render().expect("render");
+    h.set_size(was);
+    settle(h);
+    let part = around.unwrap_or(h.ctx.content_rect());
+    let margin = if around.is_some() { 24.0 } else { 0.0 };
+    Cutout::of(part, ppp, &img)?;
+    Cutout::image(part.expand(margin), ppp, &img)
+}
+
+fn draw_at(h: &mut H, ppp: f32) {
+    let size = h.ctx.content_rect().size();
+    h.set_pixels_per_point(ppp);
+    h.run_steps(1);
+    h.set_size(size);
+    h.run_steps(1);
 }
 
 pub fn pixels(length: f32) -> u32 {

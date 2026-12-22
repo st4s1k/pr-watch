@@ -1,3 +1,4 @@
+use crate::cmds::claudemod::ClaudeMod;
 use crate::error::IoAt;
 use crate::node::Node;
 use crate::Error;
@@ -192,27 +193,13 @@ fn make_copy(repo: &Path, copy: &Path, flags: &Flags) -> Result<(), Error> {
     unpack(archive, copy)
 }
 
-pub(crate) fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
-    std::fs::create_dir_all(to)?;
-    for entry in std::fs::read_dir(from)? {
-        let entry = entry?;
-        let target = to.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
-            copy_tree(&entry.path(), &target)?;
-        } else {
-            std::fs::copy(entry.path(), target)?;
+fn give_types(copy: &Path) -> std::io::Result<()> {
+    for claude_mod in ClaudeMod::all(&copy.join("dev")) {
+        if claude_mod.folder.is_dir() {
+            claude_mod.give_types()?;
         }
     }
     Ok(())
-}
-
-fn plugin_types(copy: &Path) {
-    let types = copy.join("dev/settle-mod/plugin-types");
-    for plugin in ["dev/settle-mod", "dev/ticketboard/ticketboard"] {
-        if types.is_dir() && copy.join(plugin).is_dir() {
-            let _ = copy_tree(&types, &copy.join(plugin).join(".claude-plugin/types"));
-        }
-    }
 }
 
 fn scan_npx(node: &Path) -> Result<PathBuf, Error> {
@@ -349,7 +336,10 @@ pub fn rescan(tools: &Path, args: &[String]) -> i32 {
     if KILLED.load(Ordering::SeqCst) {
         return 143;
     }
-    plugin_types(&copy);
+    if let Err(e) = give_types(&copy) {
+        eprintln!("sonar-rescan: the mods' types: {e}");
+        return 1;
+    }
     let data = format!(
         "{{\"name\":\"{name}\",\"type\":\"PROJECT_ANALYSIS_TOKEN\",\"projectKey\":\"{}\"}}",
         flags.project

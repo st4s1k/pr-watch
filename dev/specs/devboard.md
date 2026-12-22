@@ -32,7 +32,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   the gate's mode. No secrets on the page (no tokens, no account e-mail).
 - A control has one look per kind (`~/.pr-watch-dev/mockups/board-window/ux-check.md`). A file of the window's Rust holds one type with
   its impls; over about 800 lines the type splits (DECISIONS "The code is types with methods"). The devboard plugin has no TypeScript left; only the settle mod has.
-- Tests: `prw-dev run check` runs them all. The settle mod's tests, the type check, the plugin check (`claude plugin validate` on the settle mod), the Python left, and the
+- Tests: `prw-dev run check` runs them all. The settle mod's tests, the type check of the settle mod and the ticket board's mod, the plugin check (`claude plugin validate` on the settle mod), the Python left, and the
   window's (`cargo nextest run` then `cargo test --doc` in `board-window/`, a failed test rerun once alone: each button gives its command to a recorder, a stand-in script at the program's place
   gives reads, egui_kittest presses hover, fold, sort and resize). Nothing real runs in a test.
 - Its words follow `specs/writing-std.md`, as the maintainer ruled on 2026-10-07 for mods, skills, and outputs. A control says what it does, one word for one thing, an error says what

@@ -12,4 +12,11 @@ export const OPEN_TOOL = {
   },
 }
 
+// Claude Code's types know only the tools of the machine that wrote them, so the board names its own
+declare module 'claude-code' {
+  interface McpToolInputs {
+    mcp__ticketboard__open: { key: string }
+  }
+}
+
 export const KEY = /^[A-Z][A-Z0-9]+-\d+$/

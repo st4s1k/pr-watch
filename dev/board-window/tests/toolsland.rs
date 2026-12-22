@@ -1226,6 +1226,14 @@ fn the_changed_files_say_which_dev_checks_run() {
         ("crates/x/src/a.rs", &["strings"]),
         ("dev/board-window/src/a.rs", &["strings"]),
         ("dev/settle-mod/hooks/register.ts", &mod_parts),
+        (
+            "dev/ticketboard/ticketboard/hooks/tool.ts",
+            &["types", "strings"],
+        ),
+        (
+            "dev/ticketboard/crates/ticketboard/src/real.rs",
+            &["strings"],
+        ),
         ("dev/runner/x.py", &["readers", "strings"]),
         ("docs/x.py", &["strings"]),
     ] {

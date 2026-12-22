@@ -709,3 +709,9 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   now. `pr_info` lost its first argument, which nobody read (the trait in `facts.rs`, `real.rs`, `fake.rs` and its caller
   in `subtask/prs.rs`). `JiraIssue::from_json` and `JiraEvent::from_json` in `facts.rs` were called only by the test
   fake; they moved to `fake.rs` as `Fake::issue_of` and `Fake::event_of`. Nothing a user sees changes.
+- **0.48.13 The board's TypeScript passes tsc, and the landing checks it** (found by reading, 2026-12-22). tsc named three
+  errors nobody saw: `prw-dev run check` read the settle mod only, and `check.sh` skipped the types in a fresh checkout.
+  `hooks/tool.ts` now declares `mcp__ticketboard__open` beside the tool, because Claude Code's types list only the tools
+  of the machine that wrote them. `tests/fixture/asks.d.ts` says what the `moves` ask holds. `prw-dev run check types`
+  reads both mods, at each landing that changes a file of one of them (`ship/devchecks.rs`), and `check.sh` takes
+  the repo's copy of the types where there are none. Nothing a user sees changes.

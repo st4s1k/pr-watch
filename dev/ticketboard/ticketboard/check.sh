@@ -14,15 +14,17 @@ run() {                             # run <name> <command...>
   echo "FAIL  $name"; printf '%s\n' "$out" | tail -25 | sed 's/^/      /'; failed="$failed $name"
 }
 
+types() {                           # the engine writes the types when it first loads the mod; till then the repo's copy serves
+  local own="$D/.claude-plugin/types"
+  command -v tsc >/dev/null || { echo "tsc is not installed. Run npm install -g typescript."; return 1; }
+  if [ ! -f "$own/tsconfig.json" ]; then
+    mkdir -p "$own" && cp -R "$D/../../settle-mod/plugin-types/." "$own/" || return 1
+  fi
+  tsc -p "$D" --noEmit
+}
+
 run tests claude plugin test "$D"
-if ! command -v tsc >/dev/null; then
-  echo "skip  types: tsc is not installed. Run npm install -g typescript."; skipped=" (types skipped)"
-elif [ ! -f "$D/.claude-plugin/types/tsconfig.json" ]; then   # the engine writes it when it first loads the mod
-  echo "skip  types: .claude-plugin/types/ is missing. Load the mod once, or copy the folder from a loaded copy."
-  skipped=" (types skipped)"
-else
-  run types tsc -p "$D" --noEmit
-fi
+run types types
 run plugin claude plugin validate "$D"
 CARGO=$(command -v cargo || echo "$HOME/.cargo/bin/cargo")
 if [ -x "$CARGO" ]; then   # a stale recording leaves the hook tests answering from old answers

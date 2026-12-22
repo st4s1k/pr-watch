@@ -1,9 +1,12 @@
 pub mod fmt;
 mod lints;
 mod ticketboard;
+mod types;
 pub mod window;
 
+use crate::cmds::claudemod::ClaudeMod;
 use crate::cmds::devhome::DevHome;
+use types::TypesTests;
 use window::WindowTests;
 
 use super::devsetup::Setup;
@@ -21,7 +24,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
 pub const ARGS: &str = "[--no-update] [tests] [types] [plugin] [readers] [window] [strings]";
-pub const HELP: &str = "the dev side's checks, all six unless some are named: the settle mod's tests, the type check, the plugin check, the Python left, the window's cargo tests with the lint gate, and the strings check.\nA test part that leaves a process or a folder in its temp folder fails the run. --no-update: no look at npm for a newer tsc. Exit 0 every part passed, 1 not, 2 a wrong call.";
+pub const HELP: &str = "the dev side's checks, all six unless some are named: the settle mod's tests, the type check of the settle mod and the ticket board's mod, the plugin check, the Python left, the window's cargo tests with the lint gate, and the strings check.\nA test part that leaves a process or a folder in its temp folder fails the run. --no-update: no look at npm for a newer tsc. Exit 0 every part passed, 1 not, 2 a wrong call.";
 
 pub const PARTS: [&str; 6] = ["tests", "types", "plugin", "readers", "window", "strings"];
 const OWN_TEMP: [&str; 2] = ["tests", "window"];
@@ -73,7 +76,7 @@ impl Check {
             }
             return format!("ok    {part}");
         }
-        let lines = if part == "window" {
+        let lines = if matches!(part, "types" | "window") {
             said.trim_end_matches('\n').split('\n').collect()
         } else {
             Self::tail(said)
@@ -133,12 +136,6 @@ impl Check {
             .filter(|path| !path.is_empty() && there(path))
             .map(String::from)
             .collect()
-    }
-
-    fn types_version(first_line: &str) -> Option<&str> {
-        let (_, version) = first_line.strip_suffix('.')?.rsplit_once("Claude Code ")?;
-        (version.starts_with(|c: char| c.is_ascii_digit()) && !version.contains(' '))
-            .then_some(version)
     }
 
     fn command(cmd: &mut Command, tmp: Option<&Path>) -> (bool, String) {
@@ -239,31 +236,6 @@ impl Check {
             .and_then(|file| file.set_modified(SystemTime::now()));
     }
 
-    fn own_types(settle: &Path) {
-        let (types, copy) = (
-            settle.join(".claude-plugin/types"),
-            settle.join("plugin-types"),
-        );
-        if types.join("tsconfig.json").is_file() || !copy.join("tsconfig.json").is_file() {
-            return;
-        }
-        if super::sonarscan::copy_tree(&copy, &types)
-            .and_then(|()| fs::write(types.join(".gitignore"), "*\n"))
-            .is_err()
-        {
-            return;
-        }
-        let head = fs::read_to_string(types.join("claude-code/index.d.ts")).unwrap_or_default();
-        let version = head
-            .lines()
-            .next()
-            .and_then(Self::types_version)
-            .unwrap_or("?");
-        println!(
-            "      types: none from Claude Code here; the repo's copy, from Claude Code {version}"
-        );
-    }
-
     fn readers(tools: &Path) -> (bool, String) {
         let listed = Setup::git(
             tools,
@@ -286,7 +258,6 @@ impl Check {
     }
 
     fn part(name: &str, tools: &Path, tmp: Option<&Path>) -> (bool, String) {
-        let settle = tools.join("settle-mod");
         match name {
             "tests" | "plugin" => {
                 let Ok(program) = prw_core::cli::Cli::Claude.program() else {
@@ -294,15 +265,11 @@ impl Check {
                 };
                 let verb = if name == "tests" { "test" } else { "validate" };
                 let mut cmd = Command::new(program);
-                cmd.args(["plugin", verb]).arg(&settle);
+                cmd.args(["plugin", verb])
+                    .arg(ClaudeMod::settle(tools).folder);
                 Self::command(&mut cmd, tmp)
             }
-            "types" => {
-                Self::own_types(&settle);
-                let mut tsc = Command::new("tsc");
-                tsc.arg("-p").arg(&settle).arg("--noEmit");
-                Self::command(&mut tsc, tmp)
-            }
+            "types" => TypesTests::run(tools, tmp),
             "readers" => Self::readers(tools),
             "window" => {
                 let _slot = Self::slot();

@@ -13,8 +13,8 @@ now and what is open.
   `cargo nextest run --manifest-path dev/ticketboard/crates/ticketboard/Cargo.toml`. `prw-dev run setup ticketboard`
   builds it and links it as `~/.local/bin/ticketboard`. No `prw` call, no `prw-core`, no `prw-jira`: the board runs with
   no `prw` on the machine.
-- A worktree has no `ticketboard/.claude-plugin/types/`: build it from plugin-authoring's types file, as the create-mod
-  skill says. Without it tsc fails with "Cannot find module 'claude-code/testing'".
+- A worktree has no `ticketboard/.claude-plugin/types/`: `./check.sh` and `prw-dev run check types` put the repo's copy
+  (`dev/settle-mod/plugin-types`) there. Without it tsc fails with "Cannot find module 'claude-code/testing'".
 - `./check.sh` in `ticketboard/` runs every check and must end with ALL CHECKS PASSED. Then fast-forward main, bump
   `version` in `ticketboard/.claude-plugin/plugin.json`, and add the version's entry to DECISIONS.md.
 - Never reinstall `ticketboard@ticket-tools` from the marketplace: it takes the name, and the linked copy stops loading.

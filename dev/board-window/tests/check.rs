@@ -16,7 +16,7 @@ esac
 const TSC: &str = r#"#!/bin/bash
 echo "tsc $*" >> "$CALLS"
 [ "$1" = --version ] && { echo "Version $(cat "$BIN/version")"; exit 0; }
-[ -n "${TYPE_ERROR:-}" ] && { echo "hooks/x.ts(1,1): error TS2322: no"; exit 1; }
+[ -n "${TYPE_ERROR:-}" ] && [[ "$*" == *"$TYPE_ERROR"* ]] && { echo "hooks/x.ts(1,1): error TS2322: no"; exit 1; }
 exit 0
 "#;
 const CLAUDE: &str = r#"#!/bin/bash
@@ -88,6 +88,7 @@ fn alive(pid: i32) -> bool {
 struct Made {
     root: PathBuf,
     settle: PathBuf,
+    ticketboard: PathBuf,
     bin: PathBuf,
     tmp: PathBuf,
     calls: PathBuf,
@@ -108,6 +109,7 @@ fn made(name: &str) -> Made {
     let root = top.join("dev");
     let m = Made {
         settle: root.join("settle-mod"),
+        ticketboard: root.join("ticketboard/ticketboard"),
         bin: root.join("bin"),
         tmp: top.join("tmp"),
         calls: root.join("calls.log"),
@@ -188,8 +190,9 @@ impl Made {
         }
     }
 
-    fn settle(&self) -> String {
-        self.settle.display().to_string()
+    fn typed(&self) -> [String; 2] {
+        [&self.settle, &self.ticketboard]
+            .map(|folder| format!("tsc -p {} --noEmit", folder.display()))
     }
 }
 
@@ -197,7 +200,8 @@ impl Made {
 fn every_part_runs_unless_some_are_named() {
     let m = made("parts");
     committed(&m, "dev/scripts/x.sh");
-    let (settle, root) = (m.settle(), m.root.display().to_string());
+    let root = m.root.display().to_string();
+    let [settle_typed, ticketboard_typed] = m.typed();
     let r = m.run(&["--no-update"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
     let calls: Vec<&String> = r
@@ -209,7 +213,8 @@ fn every_part_runs_unless_some_are_named() {
         calls,
         [
             &format!("claude plugin test {root}/settle-mod"),
-            &format!("tsc -p {settle} --noEmit"),
+            &settle_typed,
+            &ticketboard_typed,
             &format!("claude plugin validate {root}/settle-mod"),
             &format!("cargo test --doc --manifest-path {root}/board-window/Cargo.toml"),
             &format!("cargo nextest run --manifest-path {root}/board-window/Cargo.toml"),
@@ -223,16 +228,6 @@ fn every_part_runs_unless_some_are_named() {
         r.out
     );
 
-    let r = m.run(&["--no-update", "types"], &[("TYPE_ERROR", "1")]);
-    assert_eq!(r.code, Some(1), "{}", r.out);
-    assert!(
-        r.out
-            .contains("FAIL  types (TypeScript 7.0.2)\n      hooks/x.ts(1,1): error TS2322: no\n"),
-        "{}",
-        r.out
-    );
-    assert!(r.out.ends_with("FAILED: types\n"), "{}", r.out);
-
     let r = m.run(&["--no-update", "runner"], &[]);
     assert_eq!(r.code, Some(2), "{}", r.out);
     assert!(
@@ -243,9 +238,30 @@ fn every_part_runs_unless_some_are_named() {
 }
 
 #[test]
+fn a_type_error_names_its_mod_and_both_mods_are_checked() {
+    let m = made("type-error");
+    let error = "      hooks/x.ts(1,1): error TS2322: no\n";
+    let (settle, ticketboard) = (
+        format!("      dev/settle-mod:\n{error}"),
+        format!("      dev/ticketboard/ticketboard:\n{error}"),
+    );
+    let failed = "FAIL  types (TypeScript 7.0.2)\n";
+    for (wrong_in, lines) in [
+        ("settle-mod", settle.clone()),
+        ("ticketboard/ticketboard", ticketboard.clone()),
+        ("--noEmit", format!("{settle}{ticketboard}")),
+    ] {
+        let r = m.run(&["--no-update", "types"], &[("TYPE_ERROR", wrong_in)]);
+        assert_eq!(r.code, Some(1), "{}", r.out);
+        assert_eq!(r.out, format!("{failed}{lines}FAILED: types\n"));
+        assert_eq!(r.calls[..2], m.typed(), "{wrong_in}");
+    }
+}
+
+#[test]
 fn tsc_is_updated_once_a_day_and_never_offline() {
     let m = made("tsc");
-    let typed = format!("tsc -p {} --noEmit", m.settle());
+    let [typed, _] = m.typed();
     let place = |r: &Ran, call: &str| r.calls.iter().position(|line| line == call);
     let npm = |r: &Ran, start: &str| r.calls.iter().any(|line| line.starts_with(start));
 
@@ -379,27 +395,65 @@ fn a_clone_with_no_types_gets_the_repos_copy() {
         &m.settle.join("plugin-types/claude-code/index.d.ts"),
         "// Written by Claude Code 2.1.296.\n",
     );
-    let types = m.settle.join(".claude-plugin/types");
     let r = m.run(&["--no-update", "types"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
-    assert!(types.join("claude-code/index.d.ts").exists());
-    assert_eq!(read(&types.join(".gitignore")), "*\n");
+    let unignored = Command::new("git")
+        .arg("-C")
+        .arg(&m.root)
+        .args(["status", "--porcelain", "--untracked-files=all"])
+        .output()
+        .unwrap();
+    let unignored = String::from_utf8(unignored.stdout).unwrap();
     assert!(
-        r.out.contains(
-            "      types: none from Claude Code here; the repo's copy, from Claude Code 2.1.296\n"
-        ),
-        "{}",
-        r.out
+        unignored.contains("plugin-types/") && !unignored.contains(".claude-plugin"),
+        "{unignored}"
     );
+    for (folder, name) in [
+        (&m.settle, "dev/settle-mod"),
+        (&m.ticketboard, "dev/ticketboard/ticketboard"),
+    ] {
+        let types = folder.join(".claude-plugin/types");
+        assert!(types.join("claude-code/index.d.ts").exists());
+        assert!(
+            r.out.contains(&format!(
+                "      types: none from Claude Code in {name}; the repo's copy, from Claude Code 2.1.296\n"
+            )),
+            "{}",
+            r.out
+        );
+        fs::remove_dir_all(&types).unwrap();
+        write(&types.join("tsconfig.json"), "mine\n");
+    }
 
-    fs::remove_dir_all(&types).unwrap();
-    write(&types.join("tsconfig.json"), "mine\n");
     let r = m.run(&["--no-update", "types"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
     assert!(!r.out.contains("the repo's copy"), "{}", r.out);
-    assert_eq!(
-        (names(&types), read(&types.join("tsconfig.json")).as_str()),
-        (vec!["tsconfig.json".to_string()], "mine\n")
+    for folder in [&m.settle, &m.ticketboard] {
+        let types = folder.join(".claude-plugin/types");
+        assert_eq!(
+            (names(&types), read(&types.join("tsconfig.json")).as_str()),
+            (vec!["tsconfig.json".to_string()], "mine\n")
+        );
+    }
+}
+
+#[test]
+fn types_that_cannot_be_copied_fail_their_mod_alone() {
+    let m = made("types-uncopied");
+    write(&m.settle.join("plugin-types/tsconfig.json"), "{}\n");
+    write(
+        &m.settle.join("plugin-types/claude-code/index.d.ts"),
+        "// Written by Claude Code 2.1.296.\n",
+    );
+    write(&m.ticketboard.join(".claude-plugin/types"), "a file\n");
+    let r = m.run(&["--no-update", "types"], &[]);
+    assert_eq!(r.code, Some(1), "{}", r.out);
+    assert!(
+        r.out.contains(
+            "      dev/ticketboard/ticketboard:\n      the repo's copy of the types could not be written: "
+        ) && !r.out.contains("      dev/settle-mod:"),
+        "{}",
+        r.out
     );
 }
 

@@ -3,6 +3,7 @@ use super::release::ShipRelease as _;
 use super::short;
 use super::world::Real;
 use crate::cmds::check::PARTS;
+use crate::cmds::claudemod::ClaudeMod;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -38,13 +39,15 @@ impl CheckParts {
             files.is_none_or(|files| files.iter().any(|path| wanted(path)))
         };
         let settle = changed(|path| path.starts_with("dev/settle-mod/"));
+        let any_mod = changed(ClaudeMod::any_holds);
         let python = changed(|path| {
             path.starts_with("dev/") && Path::new(path).extension().is_some_and(|e| e == "py")
         });
         PARTS
             .into_iter()
             .filter(|part| match *part {
-                "tests" | "types" | "plugin" => settle,
+                "tests" | "plugin" => settle,
+                "types" => any_mod,
                 "readers" => python,
                 "strings" => true,
                 _ => false,

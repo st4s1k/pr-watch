@@ -185,7 +185,9 @@ yet", so a saved export is enough for a story to be listed.
 ## Tests and install
 
 - `./check.sh` in `ticketboard/`: the mod's tests (`claude plugin test`, stubs from the fixture), tsc, `claude plugin
-  validate`, and the program's recorded answers (`cargo test answer`).
+  validate`, and the program's recorded answers (`cargo test answer`). `prw-dev run check types` runs tsc on this mod and
+  on the settle mod, also at each landing that changes a file of one of the two mods. Where Claude Code wrote
+  no types yet, both take the repo's copy (`dev/settle-mod/plugin-types`).
 - Installed by a link in Claude Code's skills folder: `skills/ticketboard` → `ticketboard/` (`ticketboard@skills-dir`,
   2026-10-07); every session reloads it by itself when the folder changes. The marketplace copy (`ticket-tools`) is
   uninstalled.

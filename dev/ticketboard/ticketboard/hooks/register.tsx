@@ -306,7 +306,7 @@ export const register: Register = (on) => {
     board.picking += 1                         // nothing is told to the session until a pick has named it (notices.ts)
     try {
       if (!board.service) return { result: 'The ticket board runs only in a service repo with a tickets folder.' }
-      const key = String((e as { key?: unknown }).key || '').trim().toUpperCase()
+      const key = String(e.key || '').trim().toUpperCase()
       if (!KEY.test(key)) return { result: 'Give a ticket key, such as ABC-123.' }
       const before = board.pinned
       board.pinned = key

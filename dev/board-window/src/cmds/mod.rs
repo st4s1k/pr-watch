@@ -5,6 +5,7 @@ pub mod brokentests;
 pub mod buildcost;
 pub mod chatsize;
 pub mod check;
+pub mod claudemod;
 pub mod devedition;
 pub mod devhome;
 pub mod devsetup;

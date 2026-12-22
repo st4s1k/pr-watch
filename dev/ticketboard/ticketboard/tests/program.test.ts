@@ -67,7 +67,7 @@ test('no program on the machine: the start asks once, logs one line, and no boar
 // The hooks swallow a failed call for the Jira news, so a world that tests the news says why it has none to give as a line
 test('the engine says why a world has no Jira news to give, as a line; a world with no card of the story, or no card read, tells nothing', async (_$, on) => {
   const { program, world } = stubs(on, { store: picked() })
-  const card = ASKS.moves!.ask.card
+  const card = ASKS.moves.ask.card
   const moves = async (known: string | null, ask = card) => JSON.parse((await program([BIN, 'moves', CWD, JSON.stringify({ known, card: ask })])).stdout)
   world.scenario = 'a linked ticket moved to Done'
   expect(await moves('a world apart')).toEqual({ known: world.scenario, said: ['test engine: moves are recorded from the default world only, not from "a world apart"'] })

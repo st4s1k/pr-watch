@@ -8,6 +8,7 @@ use egui_kittest::Harness;
 pub struct Painted {
     pub words: String,
     pub rect: Rect,
+    pub clip: Rect,
     pub cut: bool,
     pub lines: usize,
     pub last_line: String,
@@ -17,7 +18,7 @@ pub struct Painted {
 }
 
 impl Painted {
-    fn of(text: &TextShape) -> Self {
+    fn of(text: &TextShape, clip: Rect) -> Self {
         let galley = &text.galley;
         let first = galley
             .rows
@@ -27,6 +28,7 @@ impl Painted {
         Self {
             words: galley.text().to_owned(),
             rect: galley.rect.translate(text.pos.to_vec2()),
+            clip,
             cut: galley.elided,
             lines: galley.rows.len(),
             last_line: galley.rows.last().map(|row| row.text()).unwrap_or_default(),
@@ -43,16 +45,16 @@ impl Painted {
 }
 
 pub fn painted<S>(harness: &Harness<'_, S>) -> Vec<Painted> {
-    fn walk(shape: &Shape, found: &mut Vec<Painted>) {
+    fn walk(shape: &Shape, clip: Rect, found: &mut Vec<Painted>) {
         match shape {
-            Shape::Text(text) => found.push(Painted::of(text)),
-            Shape::Vec(items) => items.iter().for_each(|item| walk(item, found)),
+            Shape::Text(text) => found.push(Painted::of(text, clip)),
+            Shape::Vec(items) => items.iter().for_each(|item| walk(item, clip, found)),
             _ => {}
         }
     }
     let mut found = Vec::new();
     for clipped in &harness.output().shapes {
-        walk(&clipped.shape, &mut found);
+        walk(&clipped.shape, clipped.clip_rect, &mut found);
     }
     found
 }

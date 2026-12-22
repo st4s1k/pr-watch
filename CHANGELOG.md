@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Search shows as many hits as the window has room for
+
+- **Fixed** Search now shows as many hits as the window has room for. Before, six found PRs could show as two. A space parts each group from the one above it. A long repo name no longer hides a PR's title: the title gets its room first. Hover a cut row to read all its words.
+
 ### In Settings, Save stands under the token it saves, and each row uses the whole width
 
 - **Fixed** In Settings, Accounts, **Save** and **Test** now stand under the token field they belong to. When GitHub refuses your saved token, for example because it ran out, a red line under that host says so. Before, it read "Not signed in", the same as with no token. **Save** of a GitHub token stays off until you paste one.

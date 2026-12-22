@@ -257,6 +257,7 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "memory.rs::parse",
     "memory.rs::read_with",
     "memory.rs::free",
+    "nameandnote.rs::fit",
     "dialog.rs::room",
     "procs.rs::parse",
     "procs.rs::cpu",

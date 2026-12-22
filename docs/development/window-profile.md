@@ -29,9 +29,9 @@ the test fails when a frame calls it fewer than 60 times. The lists are:
   test cannot count their rows.
 
 Since 2026-12-09 ten of these screens draw only the rows in view. They are My PRs, PR reviews, My tickets, Sessions,
-Review queue, Errors, Activity, Logs, Settings and Chat. `Screen::in_view` marks them. For those the test fails when a frame
-calls the row builder 60 times or more, or never. Stages, Welcome, Health, the Search popup and the menu-bar panel still
-draw every row.
+Review queue, Errors, Activity, Logs, Settings and Chat. The Search popup does so since 2026-12-22. `Screen::in_view`
+marks them. For those the test fails when a frame calls the row builder 60 times or more, or never. Stages, Welcome,
+Health and the menu-bar panel still draw every row.
 
 The frame, each pane's `ui` and each row builder carry a scope. A scope is a function with `crate::profile_fn!()` in it.
 A scope's self time is its time without the scopes inside it. The tables show self time per frame.

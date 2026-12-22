@@ -1,3 +1,4 @@
+use crate::nameandnote::NameAndNote;
 use crate::theme;
 use crate::widgets::{caret, cut_words, tooltip, truncated};
 use egui::{
@@ -40,24 +41,23 @@ impl SummaryFold<'_> {
         let x = rect.left() + theme::HEAD_TEXT;
         let room = (rect.right() - theme::PAD - x).max(theme::NO_GAP);
         let count = self.count_galley(ui, t);
-        let count_w = count.size().x;
-        let title = |width| {
-            let font = theme::semibold(theme::BODY);
-            truncated(ui, self.title, font, t.text, width - count_w)
-        };
-        let whole = title(room);
-        let hint = truncated(
-            ui,
-            self.hint,
-            theme::regular(theme::SUB_TEXT),
-            t.muted,
-            (room - whole.size().x - count_w - theme::WIDE_GAP).max(room * HINT_LEAST),
-        );
-        let title = if self.hint.is_empty() {
-            whole
+        let gap = if self.hint.is_empty() {
+            theme::NO_GAP
         } else {
-            title(room - hint.size().x - theme::WIDE_GAP)
+            theme::WIDE_GAP
         };
+        let NameAndNote {
+            name: title,
+            note: hint,
+        } = NameAndNote::fit(
+            room - count.size().x - gap,
+            room * HINT_LEAST,
+            |width| truncated(ui, self.title, theme::semibold(theme::BODY), t.text, width),
+            |width| {
+                let font = theme::regular(theme::SUB_TEXT);
+                truncated(ui, self.hint, font, t.muted, width)
+            },
+        );
         let cut = cut_words([(&title, self.title), (&hint, self.hint)]);
         let response = tooltip(response, &cut);
         let count_x = x + title.size().x;

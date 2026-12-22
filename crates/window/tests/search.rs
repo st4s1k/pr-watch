@@ -1,5 +1,6 @@
 use crate::common::answered;
-use eframe::egui::{self, accesskit::Role, Event, Key, Modifiers};
+use crate::common::painted::{painted, Painted};
+use eframe::egui::{self, accesskit::Role, Event, Key, Modifiers, Rect, Vec2};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::app::App;
 #[cfg(feature = "plus")]
@@ -433,6 +434,7 @@ type Held = Arc<Mutex<Option<mpsc::Sender<Result<Tickets, String>>>>>;
 
 struct Searching {
     jira: bool,
+    cards: Arc<Mutex<Vec<Card>>>,
     held: Option<Held>,
     tickets_fail: Option<&'static str>,
     checks: Arc<AtomicUsize>,
@@ -448,7 +450,7 @@ impl Prw for Searching {
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
         answered(Ok(MyPrs {
             band: Band {
-                cards: cards(),
+                cards: self.cards.lock().unwrap().clone(),
                 ..Band::default()
             },
             jira_signed_in: self.jira,
@@ -472,6 +474,7 @@ impl Prw for Searching {
 
 struct World {
     harness: Harness<'static, App>,
+    cards: Arc<Mutex<Vec<Card>>>,
     checks: Arc<AtomicUsize>,
     #[cfg_attr(not(feature = "plus"), allow(dead_code))]
     ticket_reads: Arc<AtomicUsize>,
@@ -496,6 +499,45 @@ impl World {
         self.harness.run_steps(3);
     }
 
+    fn add_cards(&mut self, cards: impl IntoIterator<Item = Card>) {
+        let mut kept = self.cards.lock().unwrap();
+        kept.extend(cards);
+        let app = self.harness.state_mut();
+        let data = app.state.my_prs.as_mut().expect("My PRs was read in");
+        data.band.cards.clone_from(&kept);
+        drop(kept);
+        app.state.read_at = app.state.read_at.map(|at| at + 10.0);
+        self.harness.run_steps(3);
+    }
+
+    fn search_again(&mut self, words: &str) {
+        let search = self.harness.state_mut().state.search.as_mut();
+        search.expect("the popup is open").query = words.into();
+        self.harness.run_steps(3);
+    }
+
+    fn popup(&self) -> Rect {
+        self.harness
+            .ctx
+            .memory(|memory| memory.area_rect(egui::Id::unique("prw-search")))
+            .expect("the popup is drawn")
+    }
+
+    fn drawn_hits(&self, words: &str) -> Vec<Painted> {
+        let popup = self.popup();
+        painted(&self.harness)
+            .into_iter()
+            .filter(|text| text.words.starts_with('#') && text.words.contains(words))
+            .filter(|text| popup.x_range().contains(text.rect.center().x))
+            .collect()
+    }
+
+    fn hits_in_view(&self, words: &str) -> Vec<Painted> {
+        let mut hits = self.drawn_hits(words);
+        hits.retain(|hit| hit.clip.contains_rect(hit.rect));
+        hits
+    }
+
     fn popup_is_open(&self) -> bool {
         self.harness.state().state.search.is_some()
     }
@@ -517,20 +559,37 @@ impl World {
     }
 }
 
+const WIDE: Vec2 = Vec2::new(1400.0, 900.0);
+const LEAST: Vec2 = Vec2::new(800.0, 500.0);
+
 fn window(name: &str, jira: bool) -> World {
     window_reading(name, jira, None)
 }
 
 fn window_reading(name: &str, jira: bool, tickets_fail: Option<&'static str>) -> World {
-    built(name, jira, tickets_fail, false)
+    built(name, WIDE, jira, tickets_fail, false)
 }
 
 #[cfg(feature = "plus")]
 fn window_holding_the_tickets(name: &str) -> World {
-    built(name, true, None, true)
+    built(name, WIDE, true, None, true)
 }
 
-fn built(name: &str, jira: bool, tickets_fail: Option<&'static str>, hold: bool) -> World {
+fn window_of(name: &str, size: Vec2) -> World {
+    built(name, size, false, None, false)
+}
+
+fn batch(count: u64) -> impl Iterator<Item = Card> {
+    (1..=count).map(|n| card("api", 600 + n, &format!("Batch item {n}")))
+}
+
+fn built(
+    name: &str,
+    size: Vec2,
+    jira: bool,
+    tickets_fail: Option<&'static str>,
+    hold: bool,
+) -> World {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("search");
     std::fs::create_dir_all(&dir).unwrap();
     let layout = dir.join(name);
@@ -538,8 +597,10 @@ fn built(name: &str, jira: bool, tickets_fail: Option<&'static str>, hold: bool)
     let checks = Arc::new(AtomicUsize::new(0));
     let ticket_reads = Arc::new(AtomicUsize::new(0));
     let held: Held = Arc::default();
+    let cards = Arc::new(Mutex::new(cards()));
     let prw = Searching {
         jira,
+        cards: Arc::clone(&cards),
         held: hold.then(|| Arc::clone(&held)),
         tickets_fail,
         checks: Arc::clone(&checks),
@@ -547,12 +608,13 @@ fn built(name: &str, jira: bool, tickets_fail: Option<&'static str>, hold: bool)
     };
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
-            .with_size(egui::vec2(1400.0, 900.0))
+            .with_size(size)
             .with_accessibility_check(true)
             .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);
     World {
         harness,
+        cards,
         checks,
         ticket_reads,
         held,
@@ -751,6 +813,7 @@ fn opening_search_with_no_tickets_loaded_or_reading_starts_one_read() {
     let held: Held = Arc::default();
     let prw = Searching {
         jira: true,
+        cards: Arc::default(),
         held: Some(Arc::clone(&held)),
         tickets_fail: None,
         checks: Arc::new(AtomicUsize::new(0)),
@@ -850,11 +913,7 @@ fn a_pr_that_came_while_the_popup_is_open_is_found() {
     world.open_popup();
     world.type_in_the_field("late arrival");
     assert!(world.harness.query_by_label("#500 Late arrival").is_none());
-    let app = world.harness.state_mut();
-    let data = app.state.my_prs.as_mut().expect("My PRs was read in");
-    data.band.cards.push(card("api", 500, "Late arrival"));
-    app.state.read_at = app.state.read_at.map(|at| at + 10.0);
-    world.harness.run_steps(3);
+    world.add_cards([card("api", 500, "Late arrival")]);
     assert!(
         world.harness.query_by_label("#500 Late arrival").is_some(),
         "the popup looks through the PR that came after it opened"
@@ -902,15 +961,7 @@ fn the_tickets_follow_the_jira_sign_in_while_the_popup_is_open() {
 #[test]
 fn each_search_group_head_shows_its_match_count() {
     let mut world = window("group-count.json", false);
-    let app = world.harness.state_mut();
-    let data = app.state.my_prs.as_mut().expect("My PRs was read in");
-    for n in 1..=30 {
-        data.band
-            .cards
-            .push(card("api", 600 + n, &format!("Batch item {n}")));
-    }
-    app.state.read_at = app.state.read_at.map(|at| at + 10.0);
-    world.harness.run_steps(3);
+    world.add_cards(batch(30));
     world.open_popup();
     world.type_in_the_field("Batch item");
     world.harness.get_by_label("PRs · 30");
@@ -952,6 +1003,7 @@ fn a_search_before_your_prs_are_read_does_not_say_it_looked_there() {
     let words_of = |scope: Scope| {
         let prw = Searching {
             jira: false,
+            cards: Arc::default(),
             held: None,
             tickets_fail: None,
             checks: Arc::default(),
@@ -971,4 +1023,190 @@ fn a_search_before_your_prs_are_read_does_not_say_it_looked_there() {
     };
     words_of(Scope::All).get_by_label("Nothing found in actions and settings.");
     words_of(Scope::Prs).get_by_label("Your PRs are not read yet.");
+}
+
+#[test]
+fn every_hit_shows_while_the_window_has_room_for_it() {
+    let mut world = window_of("room-six.json", Vec2::new(1100.0, 900.0));
+    world.add_cards(batch(6));
+    world.open_popup();
+    world.type_in_the_field("zzqq");
+    world.search_again("Batch item");
+    assert_eq!(
+        world.hits_in_view("Batch item").len(),
+        6,
+        "all six, also after a search that found nothing"
+    );
+}
+
+#[test]
+fn a_long_result_fills_the_window_and_stays_inside_it() {
+    let size = Vec2::new(1100.0, 900.0);
+    let mut world = window_of("room-sixty.json", size);
+    world.add_cards(batch(60));
+    world.open_popup();
+    world.type_in_the_field("Batch item");
+    let shown = world.hits_in_view("Batch item").len();
+    assert!(shown >= 15, "{shown} of 60 show");
+    let drawn = world.drawn_hits("Batch item").len();
+    assert!(drawn <= shown + 3, "{drawn} are drawn for {shown} in view");
+    let popup = world.popup();
+    let under = size.y - popup.bottom();
+    assert!(
+        (under - popup.top()).abs() <= 1.0,
+        "as much window under the popup as over it: {popup:?}"
+    );
+}
+
+#[test]
+fn a_long_result_stays_inside_the_smallest_window() {
+    let mut world = window_of("room-least.json", LEAST);
+    world.add_cards(batch(60));
+    world.open_popup();
+    world.type_in_the_field("Batch item");
+    let popup = world.popup();
+    assert!(popup.bottom() <= LEAST.y, "{popup:?}");
+    let list = world.hits_in_view("Batch item")[0].clip.intersect(popup);
+    assert!(
+        list.height() >= prw_ui::theme::DIALOG_LIST,
+        "the list keeps its least height: {list:?}"
+    );
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn the_line_about_the_tickets_has_its_room_under_a_long_result() {
+    let why = "the database is locked by another program that reads the same file. ".repeat(3);
+    let why: &'static str = why.leak();
+    for (name, fail, words) in [
+        ("room-reading.json", None, "Reading your tickets…"),
+        ("room-failed.json", Some(why), "Tickets: "),
+    ] {
+        let size = Vec2::new(800.0, 700.0);
+        let mut world = built(name, size, true, fail, fail.is_none());
+        world.add_cards(batch(60));
+        world.open_popup();
+        world.type_in_the_field("Batch item");
+        let popup = world.popup();
+        let line = painted(&world.harness)
+            .into_iter()
+            .find(|text| text.words.starts_with(words) && popup.contains_rect(text.rect))
+            .unwrap_or_else(|| panic!("{words:?} is not in the popup"));
+        assert!(line.clip.contains_rect(line.rect), "{words:?} is cut");
+        assert!(
+            size.y - popup.bottom() >= popup.top() - 1.0,
+            "{words:?} pushes the popup down: {popup:?}"
+        );
+    }
+}
+
+#[test]
+fn a_heading_stands_nearer_to_its_own_rows_than_to_the_group_above() {
+    let mut world = window("group-gap.json", false);
+    world.add_cards([card("api", 700, "Claude reads the diff")]);
+    world.open_popup();
+    world.type_in_the_field("claude");
+    let popup = world.popup();
+    let rect = |label: &str| {
+        world
+            .harness
+            .query_all_by_label(label)
+            .map(|node| node.rect())
+            .find(|rect| popup.contains_rect(*rect))
+            .unwrap_or_else(|| panic!("{label:?} is not in the popup"))
+    };
+    let heading = rect("PRs · 1");
+    let row = rect("#700 Claude reads the diff");
+    let over = heading.top() - rect("AI provider").bottom();
+    let under = row.top() - heading.bottom();
+    assert!(over >= 2.0 * under, "{over} over it, {under} under it");
+    let foot = popup.bottom() - row.bottom() - f32::from(prw_ui::theme::DIALOG_PAD);
+    assert!(foot < over, "no group gap after the last group: {foot}");
+}
+
+#[test]
+fn a_long_repo_name_gives_way_to_the_title_and_the_hover_has_both() {
+    let repo = "WAREHOUSE-MANAGEMENT-COMMUNICATION-PLATFORM-TEAMS";
+    let title = "#700 Retry upload of large files";
+    let mut world = window_of("long-repo.json", LEAST);
+    world.add_cards([card(repo, 700, "Retry upload of large files")]);
+    world.open_popup();
+    world.type_in_the_field("upload");
+    let popup = world.popup();
+    let name = &world.hits_in_view("Retry upload of large files")[0];
+    let row = world.harness.get_by_label(title).rect();
+    assert!(
+        !name.cut || name.rect.width() >= row.width() * 2.0 / 3.0,
+        "{name:?}"
+    );
+    let note = painted(&world.harness)
+        .into_iter()
+        .find(|text| text.words == repo && popup.contains_rect(text.rect))
+        .expect("the repo is at the right of its row");
+    assert!(note.cut, "the repo ends in …: {note:?}");
+    assert!(note.rect.left() > name.rect.right(), "{note:?} {name:?}");
+    world.harness.hover_at(row.center());
+    world.harness.run_steps(8);
+    world.harness.get_by_label(&format!("{title}\n{repo}"));
+}
+
+#[test]
+fn a_title_too_long_for_its_row_leaves_the_repo_a_third() {
+    let repo = "warehouse-management-communication-teams";
+    let title = "Retry upload of large files ".repeat(5);
+    let mut world = window_of("long-both.json", LEAST);
+    world.add_cards([
+        card(repo, 700, title.trim()),
+        card("api", 701, title.trim()),
+    ]);
+    world.open_popup();
+    world.type_in_the_field("upload");
+    let popup = world.popup();
+    let hits = world.hits_in_view(title.trim());
+    assert!(hits.iter().all(|hit| hit.cut), "{hits:?}");
+    let note = |repo: &str| {
+        painted(&world.harness)
+            .into_iter()
+            .find(|text| text.words == repo && popup.contains_rect(text.rect))
+            .expect("the repo is at the right of its row")
+    };
+    let long = note(repo);
+    let row = world.harness.get_by_label_contains("#700 Retry").rect();
+    assert!(
+        long.rect.width() >= row.width() * 0.3,
+        "about a third of the row: {long:?} of {row:?}"
+    );
+    assert!(hits[1].rect.width() > hits[0].rect.width() + 100.0);
+}
+
+#[test]
+fn a_row_with_all_its_words_has_no_hover() {
+    let mut world = window("no-hover.json", false);
+    world.open_popup();
+    world.type_in_the_field("#412");
+    let title = "#412 Retry upload on timeout";
+    let row = world.harness.get_by_label(title).rect();
+    world.harness.hover_at(row.center());
+    world.harness.run_steps(8);
+    assert_eq!(world.harness.query_all_by_label_contains(title).count(), 1);
+}
+
+#[test]
+fn the_arrows_keep_the_picked_row_in_view_down_to_the_last() {
+    let mut world = window_of("arrows-sixty.json", LEAST);
+    world.add_cards(batch(60));
+    world.open_popup();
+    world.type_in_the_field("Batch item");
+    let shows = |world: &World, words: &str| {
+        let hits = world.hits_in_view(words);
+        hits.iter().any(|hit| hit.words.ends_with(words))
+    };
+    for n in 2..=60 {
+        world.press(Key::ArrowDown);
+        assert!(shows(&world, &format!("Batch item {n}")), "down to {n}");
+    }
+    world.press(Key::ArrowDown);
+    assert!(shows(&world, "Batch item 1"), "round to the first");
+    world.press(Key::ArrowUp);
+    assert!(shows(&world, "Batch item 60"), "round to the last");
 }

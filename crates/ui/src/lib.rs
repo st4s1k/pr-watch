@@ -27,6 +27,7 @@ pub mod loadpanel;
 pub mod loadreading;
 pub mod memory;
 mod menurow;
+pub mod nameandnote;
 pub mod parts;
 pub mod procs;
 pub mod question;

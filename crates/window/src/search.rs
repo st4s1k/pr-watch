@@ -1,4 +1,5 @@
 use crate::keys::{Act, KeyTable, TabNames};
+use crate::longlist::LongList;
 use crate::myprs::{Card, MyPrs};
 use crate::pane::Pane;
 use crate::prw::Prw;
@@ -6,11 +7,13 @@ use crate::settings::{Section, Settings};
 use crate::ticketlist::TicketsState;
 use crate::tickets::{TicketLine, Tickets, TicketsRead};
 use eframe::egui::{
-    self, Align2, Id, Key, Modal, Modifiers, Pos2, Response, RichText, ScrollArea, Sense, TextEdit,
-    Ui, Vec2, WidgetInfo,
+    self, Align2, Galley, Id, IdSalt, Key, Modal, Modifiers, Pos2, Response, RichText, Sense,
+    TextEdit, TextStyle, Ui, Vec2, WidgetInfo,
 };
 use prw_ui::dialog::Dialog;
+use prw_ui::nameandnote::NameAndNote;
 use prw_ui::{theme, widgets};
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FoundKind {
@@ -297,6 +300,53 @@ impl Steps {
     }
 }
 
+enum TicketsLine {
+    Nothing,
+    Reading,
+    Failed(Arc<Galley>),
+}
+
+impl TicketsLine {
+    fn of(ui: &Ui, wanted: bool, tickets: &TicketsState) -> Self {
+        if !wanted || tickets.answer.is_some() {
+            return TicketsLine::Nothing;
+        }
+        if tickets.is_reading() {
+            return TicketsLine::Reading;
+        }
+        tickets
+            .failed
+            .as_deref()
+            .map_or(TicketsLine::Nothing, |why| {
+                TicketsLine::Failed(ui.painter().layout(
+                    format!("Tickets: {why}"),
+                    TextStyle::Body.resolve(ui.style()),
+                    theme::tokens(ui.ctx()).red,
+                    ui.available_width(),
+                ))
+            })
+    }
+
+    fn height(&self, ui: &Ui) -> f32 {
+        let line = match self {
+            TicketsLine::Nothing => return 0.0,
+            TicketsLine::Reading => ui.spacing().interact_size.y,
+            TicketsLine::Failed(words) => words.size().y,
+        };
+        ui.spacing().item_spacing.y + line
+    }
+
+    fn show(self, ui: &mut Ui) {
+        match self {
+            TicketsLine::Nothing => {}
+            TicketsLine::Reading => Settings::busy(ui, "Reading your tickets…"),
+            TicketsLine::Failed(words) => {
+                ui.label(words);
+            }
+        }
+    }
+}
+
 pub struct Search {
     pub query: String,
     pub scope: Scope,
@@ -402,36 +452,13 @@ impl Search {
         self.step(steps, finds.len());
         ui.add_space(theme::SECTION_GAP);
         let wanted = sources.jira_signed_in && self.scope.holds(FoundKind::Tickets);
-        let reading = wanted && tickets.is_reading() && tickets.answer.is_none();
-        let mut pick = None;
-        if finds.is_empty() && !reading {
+        let line = TicketsLine::of(ui, wanted, tickets);
+        if finds.is_empty() && !matches!(line, TicketsLine::Reading) {
             ui.label(RichText::new(sources.nothing_found(self.scope, tickets)).color(t.muted));
         }
-        ScrollArea::vertical()
-            .max_height(theme::DIALOG_LIST)
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                let mut at = 0;
-                for (kind, found) in &groups {
-                    ui.label(
-                        RichText::new(format!("{} · {}", kind.title(), found.len()))
-                            .font(theme::semibold(theme::SMALL))
-                            .color(t.muted),
-                    );
-                    for one in found {
-                        let row = Self::row(ui, one, sources.table, at == self.picked);
-                        if steps.moved() && at == self.picked {
-                            row.scroll_to_me(None);
-                        }
-                        if row.clicked() {
-                            pick = Some(one.found.clone());
-                        }
-                        at += 1;
-                    }
-                    ui.add_space(theme::ROW_GAP);
-                }
-            });
-        Self::say_tickets(ui, wanted, tickets);
+        let room = Self::list_room(ui, line.height(ui));
+        let mut pick = self.list(ui, &groups, sources.table, steps, room);
+        line.show(ui);
         if steps.enter && pick.is_none() {
             pick = finds.get(self.picked).map(|find| find.found.clone());
         }
@@ -450,16 +477,58 @@ impl Search {
         }
     }
 
-    fn say_tickets(ui: &mut Ui, wanted: bool, tickets: &TicketsState) {
-        if !wanted || tickets.answer.is_some() {
-            return;
-        }
+    fn list(
+        &self,
+        ui: &mut Ui,
+        groups: &[(FoundKind, Vec<&Find>)],
+        table: &KeyTable,
+        steps: Steps,
+        room: f32,
+    ) -> Option<Found> {
         let t = theme::tokens(ui.ctx());
-        if tickets.is_reading() {
-            Settings::busy(ui, "Reading your tickets…");
-        } else if let Some(why) = tickets.failed.as_deref() {
-            ui.label(RichText::new(format!("Tickets: {why}")).color(t.red));
-        }
+        let mut pick = None;
+        LongList::area()
+            .max_height(room)
+            .min_scrolled_height(room)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                let mut first = 0;
+                for (kind, found) in groups {
+                    if first > 0 {
+                        ui.add_space(theme::KIT_SECTION_GAP);
+                    }
+                    ui.label(
+                        RichText::new(format!("{} · {}", kind.title(), found.len()))
+                            .font(theme::semibold(theme::SMALL))
+                            .color(t.muted),
+                    );
+                    let picked = self.picked.checked_sub(first);
+                    let moved_to = picked.filter(|at| steps.moved() && *at < found.len());
+                    LongList::new(("search", kind.title()), kind.title(), "hit")
+                        .reveal(moved_to)
+                        .show(ui, found.len(), IdSalt::new, |ui, at| {
+                            let row = Self::row(ui, found[at], table, picked == Some(at));
+                            if moved_to == Some(at) {
+                                row.scroll_to_me(None);
+                            }
+                            if row.clicked() {
+                                pick = Some(found[at].found.clone());
+                            }
+                        });
+                    first += found.len();
+                }
+            });
+        pick
+    }
+
+    fn list_room(ui: &Ui, under_it: f32) -> f32 {
+        let foot = theme::dialog_frame(ui.style()).total_margin().bottom;
+        let window = ui.ctx().content_rect().bottom();
+        let to_the_edge = window - foot - under_it - ui.cursor().top();
+        (to_the_edge - theme::SEARCH_TOP)
+            .max(theme::DIALOG_LIST)
+            .min(to_the_edge)
+            .max(theme::NO_GAP)
     }
 
     fn row(ui: &mut Ui, find: &Find, table: &KeyTable, picked: bool) -> Response {
@@ -475,19 +544,29 @@ impl Search {
         } else if response.hovered() {
             ui.painter().rect_filled(rect, theme::corner(), t.hover);
         }
-        let note = Self::note(ui, &find.found, table);
-        let note = ui
-            .painter()
-            .layout_no_wrap(note, theme::regular(theme::SMALL), t.muted);
-        let room = rect.width() - note.size().x - theme::PAD - theme::PAD - theme::ROW_GAP;
-        let words = widgets::truncated(ui, name, theme::regular(theme::BODY), t.text, room);
+        let place = Self::note(ui, &find.found, table);
+        let room = rect.width() - theme::PAD - theme::PAD - theme::ROW_GAP;
+        let NameAndNote { name: words, note } = NameAndNote::fit(
+            room,
+            room / 3.0,
+            |width| widgets::truncated(ui, name, theme::regular(theme::BODY), t.text, width),
+            |width| {
+                let font = theme::regular(theme::SMALL);
+                widgets::truncated(ui, place.as_str(), font, t.muted, width)
+            },
+        );
+        let cut = words.elided || note.elided;
         let left = Pos2::new(rect.left() + theme::PAD, rect.center().y);
         let left = Align2::LEFT_CENTER.anchor_size(left, words.size()).min;
         ui.painter().galley(left, words, t.text);
         let right = Pos2::new(rect.right() - theme::PAD, rect.center().y);
         let right = Align2::RIGHT_CENTER.anchor_size(right, note.size()).min;
         ui.painter().galley(right, note, t.muted);
-        response
+        if cut {
+            widgets::tooltip(response, format!("{name}\n{place}").trim_end())
+        } else {
+            response
+        }
     }
 
     fn note(ui: &Ui, found: &Found, table: &KeyTable) -> String {

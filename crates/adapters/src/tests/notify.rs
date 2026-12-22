@@ -63,15 +63,11 @@ fn an_app_without_its_program_posts_nothing_and_logs_the_folder_it_looked_in() {
 #[cfg(unix)]
 #[test]
 fn run_system_times_out_on_hanging_notifier() {
-    use std::os::unix::fs::PermissionsExt;
     use std::time::Duration;
 
     let dir = prw_types::fresh_dir("prw-notify-timeout");
     let script = dir.join("hang");
-    std::fs::write(&script, "#!/bin/sh\nsleep 3600\n").unwrap();
-    let mut perms = std::fs::metadata(&script).unwrap().permissions();
-    perms.set_mode(0o755);
-    std::fs::set_permissions(&script, perms).unwrap();
+    prw_types::program_file(&script, "#!/bin/sh\nsleep 3600\n");
 
     run_system(&script, &json!({"title": "t"}), Duration::from_millis(100));
     let _ = std::fs::remove_dir_all(&dir);

@@ -1118,29 +1118,6 @@ fn host_spawns_sleeping_child() {
     let _ = child.wait();
 }
 
-fn kill_tree_test_pid(pid: u32) {
-    #[cfg(unix)]
-    if let Ok(raw) = i32::try_from(pid) {
-        unsafe {
-            libc::kill(raw, libc::SIGKILL);
-        }
-    }
-    #[cfg(windows)]
-    {
-        use windows_sys::Win32::Foundation::CloseHandle;
-        use windows_sys::Win32::System::Threading::{
-            OpenProcess, TerminateProcess, PROCESS_TERMINATE,
-        };
-        let handle = unsafe { OpenProcess(PROCESS_TERMINATE, 0, pid) };
-        if !handle.is_null() {
-            unsafe {
-                TerminateProcess(handle, 1);
-                CloseHandle(handle);
-            }
-        }
-    }
-}
-
 fn goes(pid: u32) -> bool {
     use prw_types::computer::Computer;
     use std::time::Instant;
@@ -1151,7 +1128,7 @@ fn goes(pid: u32) -> bool {
     }
     let gone = !Computer::alive(pid);
     if !gone {
-        kill_tree_test_pid(pid);
+        crate::pid::kill_pid(pid);
     }
     gone
 }

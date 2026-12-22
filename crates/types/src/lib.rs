@@ -60,6 +60,8 @@ pub use sessionid::SessionId;
 pub use settingserror::SettingsError;
 #[cfg(any(test, feature = "mocks"))]
 pub use statedir::fresh_dir;
+#[cfg(all(unix, any(test, feature = "mocks")))]
+pub use statedir::program_file;
 pub use stateversion::StateVersion;
 pub use system::System;
 pub use ticketkey::TicketKey;

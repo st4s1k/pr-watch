@@ -20,3 +20,7 @@ pub mod sessionhost;
 pub use attacherror::AttachError;
 pub use frame::PROTOCOL;
 pub use hosterror::HostError;
+
+#[cfg(test)]
+#[path = "tests/served.rs"]
+pub(crate) mod served;

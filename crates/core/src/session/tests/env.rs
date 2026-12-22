@@ -95,8 +95,7 @@ fn trust_keeps_mode_across_two_calls() {
 fn endpoint_times_out_without_hanging() {
     let dir = fresh_dir("prw-env-timeout");
     let script = dir.join("docker");
-    fs::write(&script, "#!/bin/sh\nsleep 3600\n").unwrap();
-    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    prw_types::program_file(&script, "#!/bin/sh\nsleep 3600\n");
 
     let out = super::endpoint_with(
         script.to_str().unwrap(),

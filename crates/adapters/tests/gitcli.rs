@@ -1187,7 +1187,6 @@ fn short_sha_reset_hard_to_and_cherry_ahead_report_and_rewind() {
 #[cfg(unix)]
 #[test]
 fn a_push_and_a_fetch_are_signed() {
-    use std::os::unix::fs::PermissionsExt;
     let real_git = which::which("git").expect("real git");
     let s = testkit::Sandbox::answering(&json!([]));
     let work = s.root().join("signed-work");
@@ -1202,8 +1201,7 @@ fn a_push_and_a_fetch_are_signed() {
         log.display(),
         real_git.display(),
     );
-    std::fs::write(&fake_git, script).expect("fake git");
-    std::fs::set_permissions(&fake_git, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    prw_types::program_file(&fake_git, &script);
     let git = GitCli::find().expect("fake git");
     let sha: CommitSha = "abcdef0".parse().expect("sha");
     git.push_leased(&work, "main", &sha).expect("push_leased");

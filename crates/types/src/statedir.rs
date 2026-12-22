@@ -328,6 +328,15 @@ pub fn fresh_dir(stem: &str) -> PathBuf {
     dir
 }
 
+#[cfg(all(unix, any(test, feature = "mocks")))]
+pub fn program_file(path: &Path, script: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    crate::safefile::SafeFile::write(path, script.as_bytes())
+        .unwrap_or_else(|err| panic!("{}: {err}", path.display()));
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
+        .unwrap_or_else(|err| panic!("{}: {err}", path.display()));
+}
+
 #[cfg(test)]
 #[path = "tests/statedir.rs"]
 mod tests;

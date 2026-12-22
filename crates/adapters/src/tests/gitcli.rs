@@ -151,7 +151,6 @@ fn clone_https_clones_a_relative_and_an_absolute_target() {
 #[cfg(unix)]
 #[test]
 fn git_call_span_covers_remote_only_and_hides_credentials() {
-    use std::os::unix::fs::PermissionsExt;
     use std::time::Duration;
 
     use prw_core::git::Git;
@@ -170,14 +169,10 @@ fn git_call_span_covers_remote_only_and_hides_credentials() {
     std::fs::create_dir_all(state.logs()).unwrap();
 
     let fake_git = bin.join("git");
-    std::fs::write(
+    prw_types::program_file(
         &fake_git,
         "#!/bin/sh\nfor a in \"$@\"; do\n  case \"$a\" in\n    *fail-branch*)\n      echo \"fatal: remote failed\" >&2\n      exit 1\n      ;;\n  esac\ndone\nexit 0\n",
-    )
-    .unwrap();
-    let mut perms = std::fs::metadata(&fake_git).unwrap().permissions();
-    perms.set_mode(0o755);
-    std::fs::set_permissions(&fake_git, perms).unwrap();
+    );
 
     let old_path = std::env::var_os("PATH").unwrap_or_default();
     let mut joined = bin.as_os_str().to_os_string();
@@ -238,15 +233,11 @@ fn gitcli_read_save_and_merges_time_out_on_hanging_git() {
     use crate::gitcli::GitCli;
     use prw_core::git::{Failed, Git};
     use prw_core::GitError;
-    use std::os::unix::fs::PermissionsExt;
     use std::time::Duration;
 
     let dir = fresh_dir("prw-gitcli-timeout");
     let script = dir.join("git");
-    std::fs::write(&script, "#!/bin/sh\nsleep 3600\n").unwrap();
-    let mut perms = std::fs::metadata(&script).unwrap().permissions();
-    perms.set_mode(0o755);
-    std::fs::set_permissions(&script, perms).unwrap();
+    prw_types::program_file(&script, "#!/bin/sh\nsleep 3600\n");
 
     let git = GitCli::with_program(script, Duration::from_millis(120));
     assert!(matches!(
@@ -550,7 +541,6 @@ fn fetch_that_fails(
 ) -> (Result<(), prw_core::git::Failed>, usize) {
     use crate::gitcli::GitCli;
     use prw_core::git::Git;
-    use std::os::unix::fs::PermissionsExt;
     use std::time::Duration;
 
     let dir = fresh_dir(name);
@@ -558,16 +548,14 @@ fn fetch_that_fails(
     let said = dir.join("said");
     std::fs::write(&said, format!("{words}\n")).unwrap();
     let script = dir.join("git");
-    std::fs::write(
+    prw_types::program_file(
         &script,
-        format!(
+        &format!(
             "#!/bin/sh\ncase \" $* \" in *\" fetch \"*) ;; *) exit 0 ;; esac\nn=$(cat \"{count}\" 2>/dev/null || echo 0)\nn=$((n + 1))\necho \"$n\" > \"{count}\"\nif [ \"$n\" -le {failures} ]; then cat \"{said}\" >&2; exit 1; fi\nexit 0\n",
             count = count.display(),
             said = said.display(),
         ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
 
     let git = GitCli::with_program(script, Duration::from_secs(10));
     let fetched = git.fetch(

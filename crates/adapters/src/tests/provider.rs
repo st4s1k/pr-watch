@@ -73,10 +73,8 @@ fn agy_response_reads_the_json_response_field_or_falls_back_to_raw() {
 
 #[cfg(target_os = "macos")]
 fn stand_in(dir: &std::path::Path, body: &str) -> String {
-    use std::os::unix::fs::PermissionsExt;
     let path = dir.join("security");
-    std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    prw_types::program_file(&path, &format!("#!/bin/sh\n{body}\n"));
     path.to_str().unwrap().to_string()
 }
 

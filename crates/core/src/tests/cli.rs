@@ -381,8 +381,6 @@ fn an_agy_transcript_gives_its_turns_calls_and_results() {
 #[cfg(unix)]
 #[test]
 fn claude_net_uses_only_signed_in_provider_when_cli_is_unset() {
-    use std::os::unix::fs::PermissionsExt;
-
     let dir = std::env::temp_dir().join(format!("prw-claudenet-agy-only-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let bin = dir.join("bin");
@@ -390,12 +388,10 @@ fn claude_net_uses_only_signed_in_provider_when_cli_is_unset() {
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::create_dir_all(&state_path).unwrap();
     let fake_agy = bin.join("agy");
-    std::fs::write(
+    prw_types::program_file(
         &fake_agy,
         "#!/bin/sh\necho 'gemini-4-neon  Gemini 4 Neon'\n",
-    )
-    .unwrap();
-    std::fs::set_permissions(&fake_agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
 
     let prev_path = std::env::var_os("PATH");
     let prev_places = std::env::var_os("PRW_PLACES");
@@ -550,8 +546,6 @@ fn claude_parse_account_gives_a_label_of_email_and_plan() {
 #[cfg(unix)]
 #[test]
 fn claude_login_status_caches_account_label_without_respawning() {
-    use std::os::unix::fs::PermissionsExt;
-
     let dir = std::env::temp_dir().join(format!("prw-claudenet-cache-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let bin = dir.join("bin");
@@ -560,15 +554,13 @@ fn claude_login_status_caches_account_label_without_respawning() {
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::create_dir_all(&state_path).unwrap();
     let fake_claude = bin.join("claude");
-    std::fs::write(
+    prw_types::program_file(
         &fake_claude,
-        format!(
+        &format!(
             "#!/bin/sh\necho x >> '{}'\necho '{{\"loggedIn\":true,\"email\":\"lena@acme.test\",\"subscriptionType\":\"pro\",\"loginExpiresAt\":\"2026-12-23T22:13:34.371Z\"}}'\n",
             count_file.display()
         ),
-    )
-    .unwrap();
-    std::fs::set_permissions(&fake_claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
 
     let prev_path = std::env::var_os("PATH");
     let prev_places = std::env::var_os("PRW_PLACES");
@@ -632,8 +624,6 @@ fn claude_login_status_caches_account_label_without_respawning() {
 #[cfg(unix)]
 #[test]
 fn agy_login_status_has_no_expiry() {
-    use std::os::unix::fs::PermissionsExt;
-
     let dir = std::env::temp_dir().join(format!("prw-agy-login-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let bin = dir.join("bin");
@@ -641,8 +631,7 @@ fn agy_login_status_has_no_expiry() {
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::create_dir_all(&state_path).unwrap();
     let fake_agy = bin.join("agy");
-    std::fs::write(&fake_agy, "#!/bin/sh\necho 'model-a'\n").unwrap();
-    std::fs::set_permissions(&fake_agy, std::fs::Permissions::from_mode(0o755)).unwrap();
+    prw_types::program_file(&fake_agy, "#!/bin/sh\necho 'model-a'\n");
 
     std::env::set_var("PATH", &bin);
     std::env::set_var("PRW_PLACES", &bin);
@@ -660,8 +649,6 @@ fn agy_login_status_has_no_expiry() {
 #[cfg(unix)]
 #[test]
 fn claude_expiring_soon_does_not_hold_sessions() {
-    use std::os::unix::fs::PermissionsExt;
-
     let dir = std::env::temp_dir().join(format!("prw-claude-exp-hold-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let bin = dir.join("bin");
@@ -669,12 +656,10 @@ fn claude_expiring_soon_does_not_hold_sessions() {
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::create_dir_all(&state_path).unwrap();
     let fake_claude = bin.join("claude");
-    std::fs::write(
+    prw_types::program_file(
         &fake_claude,
         "#!/bin/sh\necho '{\"loggedIn\":true,\"email\":\"lena@acme.test\",\"loginExpiresAt\":\"2026-12-23T22:13:34.371Z\"}'\n",
-    )
-    .unwrap();
-    std::fs::set_permissions(&fake_claude, std::fs::Permissions::from_mode(0o755)).unwrap();
+    );
 
     std::env::set_var("PATH", &bin);
     std::env::set_var("PRW_PLACES", &bin);

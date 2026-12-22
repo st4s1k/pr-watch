@@ -13,14 +13,9 @@ fn windows_run_check_uses_delayed_errorlevel_expansion() {
 #[cfg(unix)]
 #[test]
 fn verify_signature_team_of_and_mac_name_time_out_on_hanging_program() {
-    use std::os::unix::fs::PermissionsExt;
-
     let dir = prw_types::fresh_dir("prw-programs-timeout");
     let script = dir.join("hang");
-    std::fs::write(&script, "#!/bin/sh\nsleep 3600\n").unwrap();
-    let mut perms = std::fs::metadata(&script).unwrap().permissions();
-    perms.set_mode(0o755);
-    std::fs::set_permissions(&script, perms).unwrap();
+    prw_types::program_file(&script, "#!/bin/sh\nsleep 3600\n");
     let bin = script.to_str().unwrap();
     let limit = Duration::from_millis(100);
 
@@ -61,29 +56,6 @@ fn bg_parent_spawns_prw() {
     ];
     let child = HostPrograms.prw(Tool::TicketWorkflow, &args).unwrap();
     std::mem::forget(child);
-}
-
-fn kill_test_pid(pid: u32) {
-    #[cfg(unix)]
-    if let Ok(raw) = i32::try_from(pid) {
-        unsafe {
-            libc::kill(raw, libc::SIGKILL);
-        }
-    }
-    #[cfg(windows)]
-    {
-        use windows_sys::Win32::Foundation::CloseHandle;
-        use windows_sys::Win32::System::Threading::{
-            OpenProcess, TerminateProcess, PROCESS_TERMINATE,
-        };
-        let handle = unsafe { OpenProcess(PROCESS_TERMINATE, 0, pid) };
-        if !handle.is_null() {
-            unsafe {
-                TerminateProcess(handle, 1);
-                CloseHandle(handle);
-            }
-        }
-    }
 }
 
 #[test]
@@ -135,7 +107,7 @@ fn a_piped_caller_of_programs_prw_ends_while_the_child_runs_on() {
         .parse()
         .unwrap();
     let alive = prw_types::computer::Computer::alive(pid);
-    kill_test_pid(pid);
+    crate::pid::kill_pid(pid);
     let _ = std::fs::remove_dir_all(&root);
     assert!(
         alive,
@@ -212,7 +184,7 @@ impl DeafPids {
     fn end_leftovers(&self) {
         for pid in [self.program, self.helper] {
             if prw_types::computer::Computer::alive(pid) {
-                kill_test_pid(pid);
+                crate::pid::kill_pid(pid);
             }
         }
     }

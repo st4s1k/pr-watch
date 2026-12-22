@@ -11,10 +11,21 @@ fn ago(secs: u64) -> Instant {
 }
 
 #[test]
-fn eight_seconds_begun_three_ago_leave_about_five() {
-    let left = Deadline::since(ago(3), Duration::from_secs(8)).left();
-    assert!(left <= Duration::from_secs(5), "{left:?}");
-    assert!(left > Duration::from_millis(4_900), "{left:?}");
+fn eight_seconds_begun_three_ago_leave_five_less_what_has_passed() {
+    let t0 = Instant::now();
+    let deadline = Deadline::since(ago(3), Duration::from_secs(8));
+    let left = deadline.left();
+    let limit = deadline.next_call().expect("time left");
+    let spent = t0.elapsed();
+    let five = Duration::from_secs(5);
+    assert!(
+        left <= five && left + spent >= five,
+        "left={left:?} spent={spent:?}"
+    );
+    assert!(
+        limit <= five && limit + spent >= five,
+        "limit={limit:?} spent={spent:?}"
+    );
 }
 
 #[test]
@@ -22,11 +33,4 @@ fn past_the_limit_nothing_is_left_and_the_next_call_times_out() {
     let deadline = Deadline::since(ago(9), Duration::from_secs(8));
     assert_eq!(deadline.left(), Duration::ZERO);
     assert!(matches!(deadline.next_call(), Err(HostError::TimedOut)));
-}
-
-#[test]
-fn time_left_is_the_next_calls_limit() {
-    let deadline = Deadline::since(ago(3), Duration::from_secs(8));
-    let limit = deadline.next_call().expect("time left");
-    assert!(limit > Duration::from_millis(4_900), "{limit:?}");
 }

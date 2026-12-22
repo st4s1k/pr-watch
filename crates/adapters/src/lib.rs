@@ -12,3 +12,7 @@ pub mod tokens;
 #[cfg(test)]
 #[path = "tests/error.rs"]
 mod error_words;
+
+#[cfg(test)]
+#[path = "tests/pid.rs"]
+pub(crate) mod pid;

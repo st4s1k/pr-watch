@@ -65,28 +65,9 @@ fn a_422_answer_body_gives_its_message_and_errors() {
 #[cfg(unix)]
 #[test]
 fn sleeper_times_out_and_kills_its_process_group() {
-    use std::os::unix::fs::PermissionsExt;
     use std::time::Instant;
 
-    let dir = prw_types::fresh_dir("prw-proc-group");
-    let tmp_file = dir.join("child.pid.tmp");
-    let pid_file = dir.join("child.pid");
-    let script = dir.join("hang.sh");
-    std::fs::write(
-        &script,
-        format!(
-            "#!/bin/sh\nsleep 3600 &\necho $! > '{}' && mv '{}' '{}'\nwait\n",
-            tmp_file.display(),
-            tmp_file.display(),
-            pid_file.display()
-        ),
-    )
-    .unwrap();
-    let mut perms = std::fs::metadata(&script).unwrap().permissions();
-    perms.set_mode(0o755);
-    std::fs::set_permissions(&script, perms).unwrap();
-
-    let command = Command::new(&script);
+    let (dir, pid_file, command) = hanging("group");
     let result = super::spawn_and_wait_until(
         command,
         "sleeper",
@@ -130,26 +111,21 @@ fn run_times_out_past_duration_limit() {
 #[cfg(unix)]
 #[test]
 fn piped_child_forking_stdio_helper_times_out_and_kills_group() {
-    use std::os::unix::fs::PermissionsExt;
     use std::time::Instant;
 
     let dir = prw_types::fresh_dir("prw-proc-fork");
     let tmp_file = dir.join("child.pid.tmp");
     let pid_file = dir.join("child.pid");
     let script = dir.join("fork.sh");
-    std::fs::write(
+    prw_types::program_file(
         &script,
-        format!(
+        &format!(
             "#!/bin/sh\nsleep 3600 &\necho $! > '{}' && mv '{}' '{}'\nexit 0\n",
             tmp_file.display(),
             tmp_file.display(),
             pid_file.display()
         ),
-    )
-    .unwrap();
-    let mut perms = std::fs::metadata(&script).unwrap().permissions();
-    perms.set_mode(0o755);
-    std::fs::set_permissions(&script, perms).unwrap();
+    );
 
     let command = Command::new(&script);
     let result = super::spawn_and_wait_until(
@@ -245,25 +221,19 @@ fn hanging(name: &str) -> (std::path::PathBuf, std::path::PathBuf, Command) {
 
 #[cfg(unix)]
 fn hanging_with(name: &str, trap: &str) -> (std::path::PathBuf, std::path::PathBuf, Command) {
-    use std::os::unix::fs::PermissionsExt;
-
     let dir = prw_types::fresh_dir(&format!("prw-proc-{name}"));
     let tmp_file = dir.join("child.pid.tmp");
     let pid_file = dir.join("child.pid");
     let script = dir.join("hang.sh");
-    std::fs::write(
+    prw_types::program_file(
         &script,
-        format!(
+        &format!(
             "#!/bin/sh\n{trap}\nsleep 3600 &\necho $! > '{}' && mv '{}' '{}'\nwait\n",
             tmp_file.display(),
             tmp_file.display(),
             pid_file.display()
         ),
-    )
-    .unwrap();
-    let mut perms = std::fs::metadata(&script).unwrap().permissions();
-    perms.set_mode(0o755);
-    std::fs::set_permissions(&script, perms).unwrap();
+    );
     (dir, pid_file, Command::new(&script))
 }
 

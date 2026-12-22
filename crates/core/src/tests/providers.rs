@@ -1,4 +1,3 @@
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use serde_json::json;
@@ -47,12 +46,10 @@ impl Fakes {
     fn program(&self, name: &str, body: &str) {
         let path = self.dir.join("bin").join(name);
         let count = self.dir.join(format!("{name}.count"));
-        std::fs::write(
+        prw_types::program_file(
             &path,
-            format!("#!/bin/sh\necho $$ >> '{}'\n{body}\n", count.display()),
-        )
-        .unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            &format!("#!/bin/sh\necho $$ >> '{}'\n{body}\n", count.display()),
+        );
     }
 
     fn claude(&self, body: &str) {
@@ -480,8 +477,7 @@ fn claude_is_found_where_the_sessions_find_it() {
     let place = home.join(".claude").join("local");
     std::fs::create_dir_all(&place).unwrap();
     let path = place.join("claude");
-    std::fs::write(&path, format!("#!/bin/sh\n{CLAUDE_IN}\n")).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    prw_types::program_file(&path, &format!("#!/bin/sh\n{CLAUDE_IN}\n"));
     std::env::set_var("PATH", "/usr/bin:/bin");
     std::env::set_var("HOME", &home);
 

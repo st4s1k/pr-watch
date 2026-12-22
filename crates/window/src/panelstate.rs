@@ -22,6 +22,10 @@ impl PanelAsk {
         let running = !answer.running.is_empty();
         let them = answer.them();
         let names = answer.running.join(", ");
+        let reviews_run = |one: &str| match answer.running.len() {
+            0 | 1 => format!("{one} review runs"),
+            many => format!("{many} reviews run"),
+        };
         match (self, running) {
             (PanelAsk::Shutdown, false) => (
                 "Shut down PR Watch?".to_string(),
@@ -29,11 +33,14 @@ impl PanelAsk {
             ),
             (PanelAsk::Shutdown, true) => (
                 "Shut down PR Watch?".to_string(),
-                format!("{names}: a review runs. Let {them} finish, or stop {them} now."),
+                format!(
+                    "{names}: {}. Let {them} finish, or stop {them} now.",
+                    reviews_run("a")
+                ),
             ),
             (PanelAsk::Quit, _) => (
                 "Quit PR Watch?".to_string(),
-                format!("A review runs ({names}). Quitting stops {them}."),
+                format!("{} ({names}). Quitting stops {them}.", reviews_run("A")),
             ),
         }
     }

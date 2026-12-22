@@ -202,11 +202,14 @@ use crate::panelled;
 mod panel {
     use super::panelled::{Asked, Panelled};
     use eframe::egui::{self, Role};
-    use egui_kittest::{kittest::Queryable, Harness};
+    use egui_kittest::{
+        kittest::{NodeT, Queryable},
+        Harness,
+    };
     use prw_window::menuicon::{Badge, Ink};
     use prw_window::pane::Pane;
-    use prw_window::panel::{PanelAnswer, PanelPress, PanelRow};
-    use prw_window::panelstate::{Outside, PanelState};
+    use prw_window::panel::{PanelAfterHours, PanelAnswer, PanelPress, PanelRow};
+    use prw_window::panelstate::{Outside, PanelAsk, PanelState};
     use prw_window::panelview::PanelView;
     use std::cell::RefCell;
     use std::rc::Rc;
@@ -836,6 +839,113 @@ mod panel {
         quit.click();
         panel.harness.run();
         assert_eq!(*panel.outside.borrow(), [Outside::Quit]);
+    }
+
+    #[test]
+    fn at_night_the_state_never_lies_under_the_interval_pill() {
+        for age in ["2 min ago", "59 min ago", "just now"] {
+            let mut panel = shown(|answer| {
+                answer.state.text = age.into();
+                answer.after_hours = Some(PanelAfterHours {
+                    every: 3600,
+                    next: "20:00".into(),
+                    from: "08:00".into(),
+                });
+            });
+            panel.harness.run();
+            let state = panel.harness.get_by_label(age).rect();
+            let pill = panel.harness.get_by_label("Check every").rect();
+            assert!(!state.intersects(pill), "{age} {state:?} under {pill:?}");
+            assert!(
+                (state.center().y - pill.center().y).abs() < 1.0,
+                "{age} {state:?} stands on a row of its own, not beside {pill:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_wrapped_state_keeps_its_second_line_under_its_first_word() {
+        let message = "Can't reach github.com, git.example.com from this Mac since 11:40";
+        let mut panel = shown(|answer| {
+            answer.state.at = None;
+            answer.state.text = message.into();
+        });
+        panel.harness.run();
+        let galley = panel
+            .harness
+            .output()
+            .shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(text) if text.galley.text() == message => {
+                    Some(std::sync::Arc::clone(&text.galley))
+                }
+                _ => None,
+            })
+            .expect("the state is drawn as one text");
+        let lefts: Vec<f32> = galley.rows.iter().map(|row| row.pos.x).collect();
+        assert_eq!(lefts, [0.0, 0.0]);
+        assert_eq!(
+            galley.job.sections[0].leading_space, 0.0,
+            "the first line starts at the text's own left edge"
+        );
+    }
+
+    #[test]
+    fn a_long_repo_name_leaves_room_for_the_title_and_the_state() {
+        let mut panel = shown(|answer| {
+            let row = &mut answer.tiles[0].rows[0];
+            row.repo = "a-very-long-repository-name-of-the-payments-team".into();
+            row.right.text = "Starting in the background".into();
+        });
+        panel.harness.run();
+        prw_ui::collision::assert_no_collisions(
+            &panel.harness.ctx,
+            &panel.harness.output().shapes,
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(320.0, 760.0)),
+        );
+    }
+
+    #[test]
+    fn a_tile_with_nothing_in_it_takes_no_press() {
+        let mut panel = shown(|answer| {
+            answer.tiles[2].count = 0;
+            answer.tiles[2].rows.clear();
+        });
+        panel.harness.run();
+        let empty = panel.harness.get_by_label("queued, 0");
+        assert!(empty.accesskit_node().is_disabled());
+        empty.click();
+        panel.harness.run();
+        assert_eq!(panel.state.borrow().pick, "me");
+    }
+
+    #[test]
+    fn the_quit_question_counts_the_reviews_that_run() {
+        let words = |running: &[&str]| {
+            let answer = PanelAnswer {
+                running: running.iter().map(|one| (*one).to_string()).collect(),
+                ..PanelAnswer::default()
+            };
+            [
+                PanelAsk::Quit.words(&answer).1,
+                PanelAsk::Shutdown.words(&answer).1,
+            ]
+        };
+        assert_eq!(
+            words(&["web #80"]),
+            [
+                "A review runs (web #80). Quitting stops it.",
+                "web #80: a review runs. Let it finish, or stop it now."
+            ]
+        );
+        assert_eq!(
+            words(&["web #80", "api #12"]),
+            [
+                "2 reviews run (web #80, api #12). Quitting stops them.",
+                "web #80, api #12: 2 reviews run. Let them finish, or stop them now."
+            ]
+        );
     }
 
     #[test]

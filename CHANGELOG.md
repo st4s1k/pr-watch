@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The menu bar panel keeps its words apart
+
+- **Fixed** After hours the state ("2 min ago") lay under the interval button. That button is now narrower, so the state, "until 08:00" and Check now stand side by side on one line. A state too long for that line stands whole on the line below.
+- **Fixed** A long repo name or a long state no longer covers a PR's title: each is cut with …, and the hover shows what was cut. The second line of a long state starts under its first word.
+- **Fixed** A tile with 0 takes no press; before, a press opened an empty list.
+- **Fixed** Before you quit or shut down, the panel counts the reviews: "2 reviews run (web #80, api #12)", not "A review runs".
+
 ### A search with no result says where it looked
 
 - **Changed** Search says "Nothing found in actions, settings, your PRs and your tickets." instead of "Nothing found." It names only the places it searched, so your tickets are left out when Jira did not answer.

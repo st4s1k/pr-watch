@@ -1,17 +1,25 @@
+use crate::checksteps::CheckPress;
 use crate::pane::Pane;
 use crate::panel::{PanelAnswer, PanelRow, PanelTile, PanelToneUi};
 use crate::panelstate::{PanelAsk, PanelGo, PanelState};
 use eframe::egui::{
-    self, Align, Align2, Atoms, Color32, CursorIcon, Frame, Id, Layout, Margin, Popup,
+    self, Align, Align2, Atoms, Color32, CursorIcon, Frame, Id, Label, Layout, Margin, Popup,
     PopupCloseBehavior, Rect, Response, RichText, Role, Sense, Stroke, Ui, Vec2, WidgetInfo,
 };
 use prw_ui::controls;
 use prw_ui::icons::Icon;
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets;
 use std::borrow::Cow;
 
 pub struct PanelView;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum StateSpot {
+    FirstLine,
+    OwnLine,
+}
 
 impl PanelView {
     pub fn show(ui: &mut Ui, state: &PanelState, checking: bool) -> Option<PanelGo> {
@@ -23,7 +31,7 @@ impl PanelView {
             Self::waiting(ui, state.lost.as_deref());
             return None;
         };
-        let mut go = Self::tool(ui, answer, checking);
+        let (mut go, state_spot) = Self::tool(ui, answer, checking);
         if let Some(ask) = state.asking {
             go = go.or(Self::ask(ui, ask, answer));
             ui.add_space(theme::SMALL_GAP);
@@ -32,6 +40,7 @@ impl PanelView {
         Self::status(
             ui,
             answer,
+            state_spot,
             state.failed.as_deref().or(state.lost.as_deref()),
         );
         if !answer.off {
@@ -60,56 +69,84 @@ impl PanelView {
         ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::click())
     }
 
-    fn is_short_status(answer: &PanelAnswer) -> bool {
-        answer.off
-            || answer.state.at.is_some()
-            || matches!(
-                answer.state.text.as_str(),
-                "Checking" | "no check yet" | "just now"
-            )
-            || answer.state.text.len() <= 14
-    }
-
     fn divider(ui: &mut Ui) {
         ui.add_space(theme::ROW_GAP);
         ui.separator();
         ui.add_space(theme::ROW_GAP);
     }
 
-    fn tool(ui: &mut Ui, answer: &PanelAnswer, checking: bool) -> Option<PanelGo> {
-        let t = theme::tokens(ui.ctx());
+    fn tool(ui: &mut Ui, answer: &PanelAnswer, checking: bool) -> (Option<PanelGo>, StateSpot) {
         let mut go = None;
         let frame =
             Frame::new().inner_margin(Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y));
-        frame.show(ui, |ui| {
-            ui.horizontal(|ui| {
-                if Self::is_short_status(answer) {
-                    controls::dot(ui, answer.state.tone.tone().colour(t), true);
-                    ui.label(RichText::new(&answer.state.text).font(theme::semibold(theme::BODY)));
-                    if let Some(since) = &answer.state.since {
-                        ui.label(RichText::new(format!("since {since}")).color(t.muted));
+        let spot = frame
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = theme::ROW_GAP;
+                    if answer.off {
+                        return Self::state_if_it_fits(ui, answer);
                     }
-                }
-                if answer.off {
-                    return;
-                }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui
-                        .add_enabled_ui(!checking, |ui| {
-                            widgets::main_button_high(ui, "Check now", theme::HEAD_ROW)
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if CheckPress::of(Some(answer), checking)
+                            .show(ui, |ui, words| {
+                                widgets::main_button_high(ui, words, theme::HEAD_ROW)
+                            })
+                            .clicked()
+                        {
+                            go = Some(PanelGo::CheckNow);
+                        }
+                        if let Some(interval_go) = Self::interval(ui, answer) {
+                            go = Some(interval_go);
+                        }
+                        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                            Self::state_if_it_fits(ui, answer)
                         })
                         .inner
-                        .clicked()
-                    {
-                        go = Some(PanelGo::CheckNow);
-                    }
-                    if let Some(interval_go) = Self::interval(ui, answer) {
-                        go = Some(interval_go);
-                    }
-                });
-            });
+                    })
+                    .inner
+                })
+                .inner
+            })
+            .inner;
+        (go, spot)
+    }
+
+    fn state_if_it_fits(ui: &mut Ui, answer: &PanelAnswer) -> StateSpot {
+        let t = theme::tokens(ui.ctx());
+        let font = theme::semibold(theme::BODY);
+        let since = answer.state.since.as_ref().map(|at| format!("since {at}"));
+        let words_w = SplitRow::sum_w(
+            ui,
+            &[
+                theme::DOT_BOX.x,
+                SplitRow::text_w(ui, &answer.state.text, font.clone()),
+                since.as_deref().map_or(0.0, |s| SplitRow::label_w(ui, s)),
+            ],
+        );
+        if words_w > ui.available_width() {
+            return StateSpot::OwnLine;
+        }
+        controls::dot(ui, answer.state.tone.tone().colour(t), true);
+        ui.label(RichText::new(&answer.state.text).font(font));
+        if let Some(since) = since {
+            ui.label(RichText::new(since).color(t.muted));
+        }
+        StateSpot::FirstLine
+    }
+
+    fn state_on_its_own_line(ui: &mut Ui, answer: &PanelAnswer) {
+        let t = theme::tokens(ui.ctx());
+        let font = theme::semibold(theme::BODY);
+        let line = ui.fonts_mut(|fonts| fonts.row_height(&font));
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::ROW_GAP;
+            ui.allocate_ui_with_layout(
+                Vec2::new(theme::DOT_BOX.x, line),
+                Layout::left_to_right(Align::Center),
+                |ui| controls::dot(ui, answer.state.tone.tone().colour(t), true),
+            );
+            ui.add(Label::new(RichText::new(&answer.state.text).font(font)).wrap());
         });
-        go
     }
 
     fn interval(ui: &mut Ui, answer: &PanelAnswer) -> Option<PanelGo> {
@@ -132,7 +169,14 @@ impl PanelView {
         atoms.push_right(chevron.image(theme::CARET));
         let face = controls::pill_face(atoms, open, t)
             .min_size(egui::vec2(theme::NO_GAP, theme::HEAD_ROW));
-        let response = ui.add(face);
+        let response = ui
+            .scope(|ui| {
+                let spacing = ui.spacing_mut();
+                spacing.icon_spacing = theme::NO_GAP;
+                spacing.button_padding.x = theme::ROW_GAP;
+                ui.add(face)
+            })
+            .inner;
         response.widget_info(|| {
             let mut info = WidgetInfo::labeled(Role::ComboBox, true, "Check every");
             info.current_text_value = Some(label.clone());
@@ -171,14 +215,14 @@ impl PanelView {
         })
     }
 
-    fn status(ui: &mut Ui, answer: &PanelAnswer, failed: Option<&str>) {
+    fn status(ui: &mut Ui, answer: &PanelAnswer, spot: StateSpot, failed: Option<&str>) {
         let t = theme::tokens(ui.ctx());
-        let long_state = !Self::is_short_status(answer);
+        let own_line = spot == StateSpot::OwnLine;
         let line = (!answer.off
             && !answer.panel_line.is_empty()
             && answer.panel_line != "Nothing waits for you")
             .then_some(answer.panel_line.as_str());
-        if answer.off || long_state || line.is_some() || failed.is_some() {
+        if answer.off || own_line || line.is_some() || failed.is_some() {
             let frame = Frame::new().inner_margin(Margin {
                 left: theme::DETAIL_PAD_X,
                 right: theme::DETAIL_PAD_X,
@@ -187,13 +231,8 @@ impl PanelView {
             });
             frame.show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                if long_state {
-                    ui.horizontal_wrapped(|ui| {
-                        controls::dot(ui, answer.state.tone.tone().colour(t), true);
-                        ui.label(
-                            RichText::new(&answer.state.text).font(theme::semibold(theme::BODY)),
-                        );
-                    });
+                if own_line {
+                    Self::state_on_its_own_line(ui, answer);
                 }
                 if answer.off {
                     ui.label(
@@ -230,18 +269,22 @@ impl PanelView {
                 ui.spacing_mut().item_spacing.x = gap;
                 for tile in &answer.tiles {
                     let picked = tile.id == pick;
-                    let (rect, response) = ui.allocate_exact_size(
-                        Vec2::new(width, theme::HEAD_ROW + theme::ROW),
-                        Sense::click(),
-                    );
+                    let holds_some = tile.count > 0;
+                    let sense = if holds_some {
+                        Sense::click()
+                    } else {
+                        Sense::hover()
+                    };
+                    let (rect, response) = ui
+                        .allocate_exact_size(Vec2::new(width, theme::HEAD_ROW + theme::ROW), sense);
                     response.widget_info(|| {
                         let name = format!("{}, {}", tile.name, tile.count);
-                        WidgetInfo::selected(Role::Tab, true, picked, name)
+                        WidgetInfo::selected(Role::Tab, holds_some, picked, name)
                     });
-                    let tinted = picked && tile.count > 0;
+                    let tinted = picked && holds_some;
                     let fill = if tinted {
                         t.blue_wash
-                    } else if response.hovered() {
+                    } else if holds_some && response.hovered() {
                         t.hover
                     } else {
                         t.bg
@@ -278,7 +321,9 @@ impl PanelView {
                     if response.clicked() {
                         go = Some(PanelGo::Pick(tile.id.clone()));
                     }
-                    response.on_hover_cursor(CursorIcon::PointingHand);
+                    if holds_some {
+                        response.on_hover_cursor(CursorIcon::PointingHand);
+                    }
                 }
             });
         });
@@ -364,17 +409,14 @@ impl PanelView {
             ui.painter().rect_filled(rect, 0.0, t.hover);
         }
         let pad = f32::from(theme::DETAIL_PAD_X);
-        let right = ui.painter().layout_no_wrap(
-            row.right.text.clone(),
-            theme::regular(theme::BADGE_TEXT),
-            row.right.tone.tone().colour(t),
-        );
+        let small = theme::regular(theme::BADGE_TEXT);
+        let room = rect.width() - 2.0 * pad;
+        let right_ink = row.right.tone.tone().colour(t);
+        let right = widgets::truncated(ui, &row.right.text, small, right_ink, room / 2.0);
         let right_x = rect.right() - pad - right.size().x;
-        let repo = ui.painter().layout_no_wrap(
-            row.repo.clone(),
-            theme::semibold(theme::BADGE_TEXT),
-            t.muted,
-        );
+        let repo_room = (room - right.size().x) / 2.0;
+        let bold = theme::semibold(theme::BADGE_TEXT);
+        let repo = widgets::truncated(ui, &row.repo, bold, t.muted, repo_room);
         let title_x = rect.left() + pad + repo.size().x + theme::SMALL_GAP;
         let title = widgets::truncated(
             ui,
@@ -383,7 +425,14 @@ impl PanelView {
             t.text,
             right_x - title_x - theme::SMALL_GAP,
         );
-        let cut = title.elided;
+        let cut: Vec<&str> = [
+            (&repo, &row.repo),
+            (&title, &row.title),
+            (&right, &row.right.text),
+        ]
+        .into_iter()
+        .filter_map(|(drawn, whole)| drawn.elided.then_some(whole.as_str()))
+        .collect();
         let middle = rect.center().y;
         ui.painter().galley(
             egui::pos2(rect.left() + pad, middle - repo.size().y / 2.0),
@@ -401,10 +450,10 @@ impl PanelView {
             t.muted,
         );
         let response = response.on_hover_cursor(CursorIcon::PointingHand);
-        let response = if cut {
-            response.on_hover_text(row.title.as_str())
-        } else {
+        let response = if cut.is_empty() {
             response
+        } else {
+            response.on_hover_text(cut.join(" \u{b7} "))
         };
         response.clicked().then(|| row.url.clone())
     }

@@ -82,22 +82,40 @@ impl<'a> Clear<'a> {
     pub fn run(&self, ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let settings = Settings::of(state_dir);
         for key in keep::Keep::on(ctx.conn).picture_keys(PR)? {
-            let picture = ctx.shared_picture(&key)?;
-            let Some(repo) = key
-                .parse::<PrKey>()
-                .ok()
-                .and_then(|pr| pr.repo_name())
-                .and_then(|name| settings.repo(&name))
-            else {
-                continue;
-            };
-            Self::report_hide_refused(ctx, state_dir, &repo, &picture)?;
-            if picture.mine {
-                continue;
+            match self.look_at(ctx, state_dir, &settings, &key) {
+                Err(why) if why.store => return Err(why),
+                Err(why) => log::action(&format!(
+                    "{key}: its old notes were not looked at: {}",
+                    why.line
+                )),
+                Ok(()) => {}
             }
-            for kind in &KINDS {
-                self.clear(ctx, state_dir, &repo, kind, &picture)?;
-            }
+        }
+        Ok(())
+    }
+
+    fn look_at(
+        &self,
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        settings: &Settings,
+        key: &str,
+    ) -> Result<(), Failure> {
+        let Some(repo) = key
+            .parse::<PrKey>()
+            .ok()
+            .and_then(|pr| pr.repo_name())
+            .and_then(|name| settings.repo(&name))
+        else {
+            return Ok(());
+        };
+        let picture = ctx.shared_picture(key)?;
+        Self::report_hide_refused(ctx, state_dir, &repo, &picture)?;
+        if picture.mine {
+            return Ok(());
+        }
+        for kind in &KINDS {
+            self.clear(ctx, state_dir, &repo, kind, &picture)?;
         }
         Ok(())
     }

@@ -1,8 +1,9 @@
 use super::*;
-use crate::sessionworld::{World, KEY};
+use crate::sessionworld::{Mocks, World, KEY};
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{Why, Wrote};
 use prw_pr::picture::{Checks, MainDiff, Picture};
+use prw_store::testhelp::TestDb;
 
 const KEPT: &str = r#"{"id":"7001","run":1}"#;
 
@@ -100,4 +101,74 @@ fn shortclear_shell_takes_down_falls_back_to_edit_and_deduplicates_reports() {
     }
     let records = prw_errors::Record::list(&world.conn, true).unwrap();
     assert!(records.iter().any(|r| r.count == 1));
+}
+
+const OTHER: &str = "orders#302";
+
+fn with_old_comments(name: &str) -> World {
+    let mut world = world(name, "checks");
+    keep::Keep::on(&world.conn)
+        .note_put(
+            COMMENT,
+            &format!("checks/{OTHER}"),
+            r#"{"id":"7002","run":1}"#,
+        )
+        .unwrap();
+    for key in [KEY, OTHER] {
+        world.picture(&Picture {
+            key: key.into(),
+            head: "abc1230".parse().ok(),
+            checks: Checks {
+                total: 1,
+                ..Checks::default()
+            },
+            ..Picture::default()
+        });
+    }
+    world.opened();
+    world
+}
+
+fn run_that_takes_down_only(
+    world: &mut World,
+    comment: &'static str,
+) -> (Result<(), Failure>, Vec<String>) {
+    let mut mocks = Mocks::default();
+    mocks
+        .host
+        .expect_delete_comment()
+        .withf(move |_, id| id == comment)
+        .times(1)
+        .returning(|_, _| Wrote::Done(String::new()));
+    log::captured(|| {
+        world.ctx(|state_dir, _, _, ctx| Clear::of(Some(&mocks.host)).run(ctx, state_dir))
+    })
+}
+
+#[test]
+fn a_pr_with_damaged_facts_does_not_keep_the_old_comment_of_the_next_pr() {
+    let mut world = with_old_comments("clear-damaged");
+    world.pr_unread("UPDATE pictures SET facts = '{' WHERE tbl = 'pr' AND key = ?1");
+    let (done, said) = run_that_takes_down_only(&mut world, "7002");
+
+    assert_eq!(done, Ok(()));
+    let line = format!("{KEY}: its old notes were not looked at: ");
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].starts_with(&line), "{said:?}");
+}
+
+#[test]
+fn a_database_that_refuses_ends_the_look_at_old_comments_at_the_first_pr() {
+    let mut world = with_old_comments("clear-refused");
+    TestDb::refuse_deletes_of(
+        &world.state_dir().db(),
+        "serve",
+        &format!("%{KEY}"),
+        "refused",
+    )
+    .unwrap();
+    let (done, said) = run_that_takes_down_only(&mut world, "7001");
+
+    assert!(done.is_err_and(|why| why.store));
+    assert_eq!(said, Vec::<String>::new());
 }

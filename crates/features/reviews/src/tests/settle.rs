@@ -1670,7 +1670,7 @@ mod unread {
         assert_eq!(reports[0].count, 1);
     }
 
-    fn round_at(w: &mut World, now: i64) -> Vec<String> {
+    pub(super) fn round_at(w: &mut World, now: i64) -> Vec<String> {
         let state_dir = w.state_dir();
         let mocks = Mocks::default();
         let mut found: () = ();
@@ -1820,3 +1820,5 @@ mod unread {
         round_that_starts_only(OTHER, &[(KEY, true), (OTHER, false)], true);
     }
 }
+
+mod one_bad_pr;

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One PR whose stored facts are damaged no longer stops every review from starting
+
+- **Fixed** When what PR Watch keeps about one PR cannot be read, the reviews of all other PRs now start as usual. Before, one such PR, even a merged one, stopped every review at each check, and the review list on the page was not updated. The log now names the PR, or the part of the review step that failed.
+
 ### After the Mac wakes, PR Watch asks GitHub again as soon as the rate limit's time has passed
 
 - **Fixed** When GitHub's rate limit is used up and the Mac sleeps past the time it ends, PR Watch now asks GitHub again right after the wake. Before, the time asleep did not count, and PR Watch could wait up to one more hour while it named a time that had passed.

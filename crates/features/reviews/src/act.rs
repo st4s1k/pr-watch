@@ -88,7 +88,7 @@ impl Act {
         let close = parts.close();
         Self::lacking(state_dir);
         Reported::of(state_dir, parts.sessions).sweep(ctx.conn);
-        let done = close
+        let settled = close
             .run(ctx)
             .and_then(|()| {
                 Self::settle(
@@ -109,26 +109,24 @@ impl Act {
                     .session_words(host, &close)
                     .sweep(ctx);
                 }
-            })
-            .and_then(|()| {
-                TicketPrint::of(parts.board)
-                    .with_me(jira_me)
-                    .with_updated(jira_updated)
-                    .watch(ctx)
-            })
-            .and_then(|()| {
-                RefsChange::watch_with(
-                    ctx,
-                    state_dir,
-                    parts.git,
-                    parts.board,
-                    &known_tips,
-                    &unread_urls,
-                )
-            })
-            .and_then(|()| TextPass::watch(ctx))
-            .and_then(|()| Clear::of(parts.host).run(ctx, state_dir))
-            .and_then(|()| Kind::look(ctx, state_dir))
+            });
+        let tickets = TicketPrint::of(parts.board)
+            .with_me(jira_me)
+            .with_updated(jira_updated);
+        Self::ran("tickets", tickets.watch(ctx));
+        let refs = RefsChange::watch_with(
+            ctx,
+            state_dir,
+            parts.git,
+            parts.board,
+            &known_tips,
+            &unread_urls,
+        );
+        Self::ran("reference repos", refs);
+        Self::ran("PR text", TextPass::watch(ctx));
+        Self::ran("old notes", Clear::of(parts.host).run(ctx, state_dir));
+        Self::ran("short passes", Kind::look(ctx, state_dir));
+        let started = settled
             .and_then(|()| Self::discover(ctx, state_dir, &close, &hung, parts.include_mine))
             .and_then(|()| start.next(ctx))
             .and_then(|()| {
@@ -137,10 +135,14 @@ impl Act {
                 } else {
                     Ok(())
                 }
-            })
-            .and_then(|()| View::write(ctx, state_dir, &close));
+            });
+        Self::ran("running and queued reviews", started);
+        Self::ran("review list", View::write(ctx, state_dir, &close));
+    }
+
+    fn ran(part: &str, done: Result<(), Failure>) {
         if let Err(why) = done {
-            log::action(&format!("review: {}", why.line));
+            log::action(&format!("review: {part}: {}", why.line));
         }
     }
 

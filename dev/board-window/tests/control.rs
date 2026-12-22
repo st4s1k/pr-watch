@@ -1236,7 +1236,9 @@ fn restart_starts_the_loops_again_never_one_gone_or_turned_off() {
         &format!(
             "start pr-watch-errors /usr/sbin/taskpolicy -c utility caffeinate -i {t}/board-window/target/release/prw-dev run errors"
         ),
-        &format!("start pr-watch-health {t}/board-window/target/release/prw-dev run health-loop"),
+        &format!(
+            "start pr-watch-health /usr/sbin/taskpolicy -c utility caffeinate -i {t}/board-window/target/release/prw-dev run health-loop"
+        ),
     ] {
         assert!(calls.contains(&call.to_string()), "{call} in {calls:?}");
     }

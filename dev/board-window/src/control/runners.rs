@@ -116,7 +116,7 @@ impl LoopSessions<'_> {
 
     fn loop_command(t: &str, name: &str) -> String {
         match name {
-            HEALTH => format!("{} health-loop", Program::run_line(Path::new(t))),
+            HEALTH => format!("{UTILITY} {} health-loop", Program::run_line(Path::new(t))),
             ERRORS => format!("{UTILITY} {} errors", Program::run_line(Path::new(t))),
             _ => Self::tests_command(t),
         }

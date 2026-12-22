@@ -9,7 +9,7 @@ use crate::world::{
 };
 
 pub(crate) const HARMLESS_REFUSED: usize = 34;
-pub(crate) const REAL_STOPS_REFUSED: usize = 20;
+pub(crate) const REAL_STOPS_REFUSED: usize = 21;
 
 pub(crate) struct ReplayRow {
     pub kind: &'static str,

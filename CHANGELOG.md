@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session can no longer make kustomize read files outside its folder
+
+- **Fixed** A session can no longer make kustomize read files outside the folder it builds. The flag that turns off kustomize's own limit, `--load-restrictor LoadRestrictionsNone`, is now refused.
+
 ### A git install with Beta updates off stays off betas when GitHub does not answer
 
 - **Fixed** With Beta updates off, a copy installed from git no longer takes a beta when GitHub's release list could not be read. It goes by the last list it read.

@@ -8,7 +8,6 @@ pub(crate) enum ValueRule {
     PercentFormat,
     PsFields,
     PsPids,
-    LoadNone,
 }
 
 impl ValueRule {
@@ -34,7 +33,6 @@ impl ValueRule {
                     })
             }
             Self::PsPids => value.split(',').all(is_number),
-            Self::LoadNone => value == "LoadRestrictionsNone",
         }
     }
 }

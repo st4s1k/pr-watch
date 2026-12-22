@@ -1,8 +1,8 @@
 use crate::roweval::{CwdAccess, Operands, Opt, OptKind, Row, ShortMode};
 use crate::valuerule::ValueRule;
 
-const KUBECTL_USAGE: &str = "kubectl runs only as kubectl kustomize [--load-restrictor LoadRestrictionsNone] [<dir>] in your folder or kubectl config current-context";
-const KUSTOMIZE_USAGE: &str = "kustomize runs only as kustomize build [--load-restrictor LoadRestrictionsNone] [<dir>] in your folder";
+const KUBECTL_USAGE: &str = "kubectl runs only as kubectl kustomize [<dir>] in your folder or kubectl config current-context";
+const KUSTOMIZE_USAGE: &str = "kustomize runs only as kustomize build [<dir>] in your folder";
 const DOCKER_USAGE: &str = "docker runs only as docker info, docker version, docker inspect, docker image inspect, docker ps or docker images";
 const JAVAP_USAGE: &str = "javap runs only with read flags, -cp <jar under ~/.m2>, and class names";
 const DATE_USAGE: &str = "date runs only with -u, -j, -r <epoch>, and +<format>";
@@ -33,11 +33,6 @@ const PS_OPTS: &[Opt] = &[
 const BASH_OPTS: &[Opt] = &[Opt {
     names: &["-n"],
     kind: OptKind::RequireFlag,
-}];
-
-const KUSTOMIZE_OPTS: &[Opt] = &[Opt {
-    names: &["--load-restrictor"],
-    kind: OptKind::Value(ValueRule::LoadNone),
 }];
 
 const JAVAP_OPTS: &[Opt] = &[
@@ -312,7 +307,7 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "kustomize",
         sub: &["build"],
-        options: KUSTOMIZE_OPTS,
+        options: &[],
         operands: Operands::OptionalReadDir,
         short_mode: ShortMode::Plain,
         require_flag: None,
@@ -322,7 +317,7 @@ pub(crate) const INSPECT_ROWS: &[Row] = &[
     Row {
         program: "kubectl",
         sub: &["kustomize"],
-        options: KUSTOMIZE_OPTS,
+        options: &[],
         operands: Operands::OptionalReadDir,
         short_mode: ShortMode::Plain,
         require_flag: None,

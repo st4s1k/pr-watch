@@ -15,6 +15,7 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** When PR Watch cannot read a session's record, it types nothing into that session and says so. A message to a session waits, and is sent once the record can be read. Before, it could go into a session that had ended or started again. A session with no task yet was called "still starting", though its record had failed.
 - **Fixed** A review's report that waits for its story's session is kept while PR Watch cannot read its sessions, and told after. Before, the report was dropped.
+- **Fixed** A "continue" to a paused review stays until its session hears it, also while PR Watch cannot read its reviews or sessions. Before, it was dropped, and the review stood still.
 
 ### A finished rebase is not thrown away when PR Watch cannot read what it kept about it
 

@@ -331,6 +331,111 @@ mod parts {
         });
     }
 
+    fn told_continue_once(w: &mut World) {
+        let sid: prw_types::SessionId = ID.parse().unwrap();
+        w.sessions
+            .expect_send()
+            .with(eq(sid), eq("continue"))
+            .times(1)
+            .returning(|_, _| Ok(()));
+    }
+
+    #[test]
+    fn a_kept_go_on_stays_while_the_sessions_cannot_be_read_and_is_told_once_after() {
+        let mut w = World::new("held-unread-host");
+        w.running(ID);
+        w.live(ID, Kind::Review, "waits_for_approval", NOW - 60);
+        told_continue_once(&mut w);
+        let mocks = Mocks::default();
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            let start = mocks.reviews(state_dir, sessions, programs).start();
+            start.go_on(ctx, KEY);
+            in_state(ctx, "idle");
+            TestDb::rename_table(&state_dir.db(), "sessions", "sessions_gone").unwrap();
+            let ((), lines) = prw_core::log::captured(|| start.send_held(ctx));
+            TestDb::rename_table(&state_dir.db(), "sessions_gone", "sessions").unwrap();
+            start.send_held(ctx);
+            start.send_held(ctx);
+            assert!(
+                lines.len() == 1 && lines[0].contains(KEY) && lines[0].contains("continue"),
+                "{lines:?}"
+            );
+        });
+    }
+
+    #[test]
+    fn a_go_on_whose_session_cannot_be_looked_up_is_kept_and_told_once_after() {
+        let mut w = World::new("resume-unread-host");
+        paused_for(&mut w, false);
+        told_continue_once(&mut w);
+        let mocks = Mocks::default();
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            let start = mocks.reviews(state_dir, sessions, programs).start();
+            TestDb::rename_table(&state_dir.db(), "sessions", "sessions_gone").unwrap();
+            start.resume(ctx, KEY).unwrap();
+            TestDb::rename_table(&state_dir.db(), "sessions_gone", "sessions").unwrap();
+            start.send_held(ctx);
+            start.send_held(ctx);
+        });
+    }
+
+    #[test]
+    fn a_kept_go_on_stays_while_its_pass_cannot_be_read_and_is_told_once_after() {
+        let mut w = World::new("held-unread-pass");
+        w.running(ID);
+        w.live(ID, Kind::Review, "waits_for_approval", NOW - 60);
+        told_continue_once(&mut w);
+        let mocks = Mocks::default();
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            let start = mocks.reviews(state_dir, sessions, programs).start();
+            start.go_on(ctx, KEY);
+            in_state(ctx, "idle");
+            TestDb::rename_table(&state_dir.db(), "states", "states_gone").unwrap();
+            start.send_held(ctx);
+            TestDb::rename_table(&state_dir.db(), "states_gone", "states").unwrap();
+            start.send_held(ctx);
+            start.send_held(ctx);
+        });
+    }
+
+    #[test]
+    fn a_kept_go_on_of_a_session_that_is_gone_or_a_pass_that_does_not_run_is_dropped() {
+        for (name, gone) in [("held-gone", true), ("held-paused", false)] {
+            let mut w = World::new(name);
+            w.running(ID);
+            w.live(ID, Kind::Review, "waits_for_approval", NOW - 60);
+            w.sessions.expect_send().times(0);
+            let mocks = Mocks::default();
+            w.ctx(|state_dir, sessions, programs, ctx| {
+                let start = mocks.reviews(state_dir, sessions, programs).start();
+                start.go_on(ctx, KEY);
+                let held = |ctx: &Ctx| {
+                    keep::Keep::on(ctx.conn)
+                        .note_get(CONTINUE_HELD, KEY)
+                        .unwrap()
+                };
+                assert!(held(ctx).is_some());
+                if gone {
+                    ctx.conn
+                        .write(|tx| tx.exec("DELETE FROM sessions", []))
+                        .unwrap();
+                } else {
+                    ReviewPass::of(KEY)
+                        .advance(ctx, PassEvent::Pause, Who::You)
+                        .unwrap();
+                }
+                start.send_held(ctx);
+                assert_eq!(held(ctx), None);
+            });
+        }
+    }
+
+    fn in_state(ctx: &mut Ctx, state: &str) {
+        ctx.conn
+            .write(|tx| tx.exec("UPDATE sessions SET state = ?1", [state]))
+            .unwrap();
+    }
+
     #[test]
     fn a_pass_inside_its_quiet_time_is_held_and_the_plan_is_not_read() {
         let mut w = World::new("quiet");

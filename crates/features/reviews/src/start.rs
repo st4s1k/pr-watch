@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use prw_core::config::Settings;
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
 use prw_errors::Report;
 use prw_store::{door, keep};
 use prw_types::prkey::PrKey;
@@ -21,7 +21,7 @@ use prw_sessions::sender::{Sender, Sent};
 use prw_store::pass::PassEvent;
 use prw_store::prjob::{Enqueued, PrWork};
 use prw_types::clock;
-use prw_types::failure::{refused, Failure};
+use prw_types::failure::{refused, usage, Failure};
 use prw_types::SessionId;
 
 use crate::act::Act;
@@ -786,7 +786,7 @@ impl<'a> Start<'a> {
         version: Option<i64>,
     ) -> Result<(), Failure> {
         let key_s = key.to_string();
-        let host = lane.write(move |ctx| -> Result<Option<SessionId>, Failure> {
+        let host = lane.write(move |ctx| {
             let pass = ReviewPass::of(&key_s);
             if let Some(expected) = version {
                 pass.assert_version(ctx, expected)?;
@@ -794,20 +794,35 @@ impl<'a> Start<'a> {
             pass.advance(ctx, PassEvent::Resume, Who::App)?;
             Hold::clear(ctx.conn, &key_s)?;
             pass.resume_next(ctx, None)?;
-            Ok(Self::host_of(ctx, &key_s))
+            Ok::<_, Failure>(Self::host_of(ctx, &key_s))
         })??;
         self.go_on_host_in(lane, key, host);
         Ok(())
     }
 
-    fn host_of(ctx: &Ctx, key: &str) -> Option<SessionId> {
-        let session = ReviewPass::of(key)
-            .session(ctx)
-            .ok()
-            .flatten()
+    fn host_of(ctx: &Ctx, key: &str) -> Result<Option<SessionId>, Failure> {
+        let Some(sid) = ReviewPass::of(key)
+            .session(ctx)?
             .and_then(|id| id.parse().ok())
-            .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten());
-        session.and_then(|session| session.host)
+        else {
+            return Ok(None);
+        };
+        let session = Record::get(ctx.conn, &sid).map_err(usage)?;
+        Ok(session.and_then(|session| session.host))
+    }
+
+    fn running_host_of(ctx: &Ctx, key: &str) -> Result<Option<SessionId>, Failure> {
+        if ReviewPass::of(key).state(ctx)?.as_deref() != Some("running") {
+            return Ok(None);
+        }
+        Self::host_of(ctx, key)
+    }
+
+    fn unread_host(key: &str, why: &Failure) {
+        log::action(&format!(
+            "{key}: its \"{GO_ON}\" stays for the next check because its review session was not read: {}",
+            why.line
+        ));
     }
 
     #[cfg(test)]
@@ -816,22 +831,34 @@ impl<'a> Start<'a> {
         self.go_on_host_in(&DirectCtx::on(ctx), key, host);
     }
 
-    fn go_on_host_in(&self, lane: &impl CtxLane, key: &str, host: Option<SessionId>) {
-        let Some(host) = host else {
-            return;
+    fn go_on_host_in(
+        &self,
+        lane: &impl CtxLane,
+        key: &str,
+        host: Result<Option<SessionId>, Failure>,
+    ) {
+        let host = match host {
+            Ok(Some(host)) => host,
+            Ok(None) => return,
+            Err(why) => {
+                Self::unread_host(key, &why);
+                return Self::hold_go_on_in(lane, key);
+            }
         };
         match Sender::new(self.parts.state_dir, self.parts.sessions).to_host(&host, GO_ON) {
-            Ok(Sent::NotNow(_)) => {
-                let key_s = key.to_string();
-                lane.write(move |ctx| {
-                    keep::Keep::on(ctx.conn)
-                        .note_put(CONTINUE_HELD, &key_s, GO_ON)
-                        .or_log("held continue note");
-                })
-                .or_log("held continue note");
-            }
+            Ok(Sent::NotNow(_)) => Self::hold_go_on_in(lane, key),
             sent => sent.or_log("tell review session"),
         }
+    }
+
+    fn hold_go_on_in(lane: &impl CtxLane, key: &str) {
+        let key_s = key.to_string();
+        lane.write(move |ctx| {
+            keep::Keep::on(ctx.conn)
+                .note_put(CONTINUE_HELD, &key_s, GO_ON)
+                .or_log("held continue note");
+        })
+        .or_log("held continue note");
     }
 
     pub fn escape(&self, ctx: &Ctx, key: &str) {
@@ -839,7 +866,7 @@ impl<'a> Start<'a> {
             keep::Keep::on(ctx.conn)
                 .note_del(CONTINUE_HELD, key)
                 .or_log("held continue note");
-            Self::host_of(ctx, key)
+            Self::host_of(ctx, key).ok().flatten()
         };
         self.escape_host(host);
     }
@@ -851,7 +878,7 @@ impl<'a> Start<'a> {
                 keep::Keep::on(ctx.conn)
                     .note_del(CONTINUE_HELD, &key_s)
                     .or_log("held continue note");
-                Self::host_of(ctx, &key_s)
+                Self::host_of(ctx, &key_s).ok().flatten()
             })
             .ok()
             .flatten();
@@ -879,9 +906,7 @@ impl<'a> Start<'a> {
                 .unwrap_or_default()
                 .into_iter()
                 .map(|(key, _)| {
-                    let running = ReviewPass::of(&key).state(ctx).ok().flatten().as_deref()
-                        == Some("running");
-                    let host = Self::host_of(ctx, &key).filter(|_| running);
+                    let host = Self::running_host_of(ctx, &key);
                     (key, host)
                 })
                 .collect::<Vec<_>>()
@@ -891,9 +916,16 @@ impl<'a> Start<'a> {
         let mut drop_keys = Vec::new();
         let sender = Sender::new(self.parts.state_dir, self.parts.sessions);
         for (key, host) in items {
-            let Some(host) = host else {
-                drop_keys.push(key);
-                continue;
+            let host = match host {
+                Ok(Some(host)) => host,
+                Ok(None) => {
+                    drop_keys.push(key);
+                    continue;
+                }
+                Err(why) => {
+                    Self::unread_host(&key, &why);
+                    continue;
+                }
             };
             if matches!(sender.to_host(&host, GO_ON), Ok(Sent::Typed)) {
                 drop_keys.push(key);

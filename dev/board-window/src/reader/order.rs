@@ -73,12 +73,9 @@ impl Order<'_> {
         Some((self.turn + k + 1) % CYCLE.len())
     }
 
-    pub fn saved_turn(kept: &mut Kept, state: &Path, id: &str, name: &str) -> usize {
+    pub fn saved_turn(kept: &mut Kept, state: &Path, id: &str) -> usize {
         let turns = record(kept.json(&state.join("queue-turns.json")).as_ref());
-        let said = turns
-            .get(id)
-            .filter(|v| !v.is_null())
-            .or_else(|| turns.get(name));
+        let said = turns.get(id).filter(|v| !v.is_null());
         let number = match said {
             Some(Value::Number(n)) => n.as_f64(),
             Some(Value::String(s)) => s.trim().parse().ok(),

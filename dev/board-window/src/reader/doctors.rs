@@ -122,7 +122,6 @@ fn hm(secs: i64) -> String {
 }
 
 pub fn read(kept: &mut Kept, state: &Path, now: i64) -> (usize, Vec<Full>, Vec<(String, usize)>) {
-    let moved = kept.read(&state.join(".lane-ids")).is_some();
     let mut names: Vec<String> = std::fs::read_dir(state)
         .map(|d| {
             d.flatten()
@@ -147,9 +146,7 @@ pub fn read(kept: &mut Kept, state: &Path, now: i64) -> (usize, Vec<Full>, Vec<(
         {
             continue;
         }
-        let lane = LANES
-            .iter()
-            .find(|(id, st, ..)| named == if moved { *id } else { *st });
+        let lane = LANES.iter().find(|(id, ..)| named == *id);
         let key = lane.map_or(named, |l| l.2);
         let times = recent_tries(&mark(kept.read(&state.join(&file))), now);
         if let Some(l) = lane {

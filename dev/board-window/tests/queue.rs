@@ -193,12 +193,6 @@ fn sizes_take_turns_from_the_saved_turn() {
     );
     t.file("state/queue-turns.json", r#"{"app": 3}"#);
     assert_eq!(order(&t), "m1 m2 l1 s1 s2 s3 m3 s4 s5", "from slot 3");
-    t.file("state/queue-turns.json", r#"{"queue": 3}"#);
-    assert_eq!(
-        order(&t),
-        "m1 m2 l1 s1 s2 s3 m3 s4 s5",
-        "the state name when the id has none"
-    );
     t.file("state/queue-turns.json", r#"{"app": 1e30}"#);
     assert_eq!(
         order(&t).split(' ').count(),

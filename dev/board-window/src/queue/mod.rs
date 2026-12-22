@@ -184,15 +184,11 @@ impl Queue {
         if let Some(made) = made {
             items.push(made.item);
         }
-        let ids = lanes()
-            .find(|(folder, _)| *folder == lane)
-            .unwrap_or((lane, lane));
         let now = jiff::Timestamp::now();
         let turn = Order::saved_turn(
             &mut Kept::default(),
             &DevHome::of(&self.tools).join("state"),
-            ids.0,
-            ids.1,
+            lane,
         );
         let ordered = Order {
             items: &items,

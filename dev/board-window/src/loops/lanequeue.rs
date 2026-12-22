@@ -142,7 +142,6 @@ impl LaneQueue<'_> {
             kept,
             &DevHome::of(&ship.q.tools).join("state"),
             &ship.lane.folder,
-            Lane::state_of(&ship.lane.env),
         );
         let lifted = priorityneeds::lifted(kept, &ship.q.tools);
         let level = |at: usize| priorityneeds::level_of(&lifted, &free[at].id, free[at].priority());

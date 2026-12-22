@@ -260,7 +260,7 @@ impl<'q> Priorities<'q> {
         let level =
             |at: usize| priorityneeds::level_of(&lifted, &items[at].id, items[at].priority());
         let hand = HandOrder::read(&mut kept, &state, row.folder);
-        let turn = Order::saved_turn(&mut kept, &state, row.folder, row.word);
+        let turn = Order::saved_turn(&mut kept, &state, row.folder);
         let picks = Order {
             items: &items,
             turn,

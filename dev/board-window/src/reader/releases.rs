@@ -477,7 +477,7 @@ fn freeze_ids(
     lane: &str,
     fallback_file: Option<&str>,
 ) -> Vec<String> {
-    let primary = state.join(LaneMark::file_name(state, lane));
+    let primary = state.join(LaneMark::file_name(lane));
     let json = kept
         .json(&primary)
         .filter(|v| v.get("freeze").and_then(Value::as_array).is_some())

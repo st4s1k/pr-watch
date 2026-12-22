@@ -9,7 +9,6 @@ use crate::reader::doctors::{LANES, RUNNERS};
 
 pub(crate) const STOPPED: &str = "STOPPED";
 const ENDING: u32 = 60;
-const MARKS: [&str; 2] = [".lane-ids", ".lane-refactor"];
 
 pub(crate) struct Starts<'a> {
     pub(crate) w: &'a World<'a>,
@@ -17,10 +16,10 @@ pub(crate) struct Starts<'a> {
 
 impl Starts<'_> {
     pub(crate) fn start(&self, first: &str) -> Told {
+        let _ = std::fs::create_dir_all(self.w.dir());
         if self.w.there(STOPPED) {
             self.start_again();
         }
-        self.take_marks();
         self.start_all(first)
     }
 
@@ -28,16 +27,8 @@ impl Starts<'_> {
         if self.w.there(STOPPED) {
             return lines(&["stopped by you: nothing started (Start starts it all)".to_string()]);
         }
-        self.take_marks();
+        let _ = std::fs::create_dir_all(self.w.dir());
         self.start_all("")
-    }
-
-    fn take_marks(&self) {
-        let w = self.w;
-        let _ = std::fs::create_dir_all(w.dir());
-        for mark in MARKS.iter().filter(|m| !w.there(m)) {
-            let _ = std::fs::write(w.state(mark), format!("{}\n", w.stamp()));
-        }
     }
 
     fn start_again(&self) {

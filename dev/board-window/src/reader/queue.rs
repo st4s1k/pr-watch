@@ -410,7 +410,7 @@ fn lane(
     let plain: Vec<Item> = found.iter().map(|(i, _)| i.clone()).collect();
     let order = Order {
         items: &plain,
-        turn: Order::saved_turn(kept, &state, ids.0, ids.1),
+        turn: Order::saved_turn(kept, &state, ids.0),
         now,
     };
     let pic_waits = Waits::read(&state);

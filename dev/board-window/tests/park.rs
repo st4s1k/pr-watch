@@ -156,7 +156,7 @@ fn the_real_world_parks_the_item_marks_its_build_and_lets_the_lock_go() {
         sha
     );
     let marks: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(state.join("lane-queue.json")).unwrap())
+        serde_json::from_str(&std::fs::read_to_string(state.join("lane-app.json")).unwrap())
             .unwrap();
     assert_eq!(marks["shipped"], format!("{sha}\n"));
     assert!(!state.join(".ship.lock").exists());

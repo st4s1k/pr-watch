@@ -185,7 +185,7 @@ impl Pauses<'_> {
                 .get(&id_of(lane))
                 .is_some_and(|why| why.starts_with(REACHED))
         {
-            self.clear_here(lane);
+            self.mark_here(lane, "", "");
             Holds::set_wait(&state, &id_of(lane), "");
         }
         if lane != "tests" {
@@ -267,11 +267,6 @@ impl Pauses<'_> {
         }
     }
 
-    fn clear_here(&self, lane: &str) {
-        self.mark_here(lane, "", "");
-        self.w.remove(&format!("PAUSE-AT-{lane}"));
-    }
-
     fn mark_here(&self, lane: &str, title: &str, why: &str) {
         let w = self.w;
         let value = if title.is_empty() {
@@ -279,7 +274,7 @@ impl Pauses<'_> {
         } else {
             json!({"at": title, "why": why.trim()})
         };
-        let _ = update_record(&w.state(&LaneMark::file_name(&w.dir(), lane)), |marks| {
+        let _ = update_record(&w.state(&LaneMark::file_name(lane)), |marks| {
             marks.insert("pause-here".into(), value);
         });
     }
@@ -293,7 +288,7 @@ impl Pauses<'_> {
         let asked = title.trim();
         let why = why.trim();
         let title = if asked.is_empty() {
-            self.clear_here(lane);
+            self.mark_here(lane, "", "");
             String::new()
         } else {
             let Some(row) = Priorities::lane_of(lane) else {

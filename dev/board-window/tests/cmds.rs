@@ -73,7 +73,6 @@ fn gate_set_refuses_an_unknown_mode() {
 #[test]
 fn lane_mark_keeps_the_other_marks_under_the_lanes_id() {
     let t = tools("mark");
-    fs::write(t.join("state/.lane-ids"), "x").unwrap();
     fs::write(t.join("state/lane-app.json"), r#"{"seen":"S\n"}"#).unwrap();
     press(&t, &["lane-mark", "queue", "doneSeen", "T"]).unwrap();
     assert_eq!(

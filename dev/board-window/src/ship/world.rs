@@ -361,7 +361,7 @@ impl Real {
 
     fn freeze_file(&self, folder: &str) -> PathBuf {
         let state = DevHome::of(&self.q.tools).join("state");
-        state.join(LaneMark::file_name(&state, folder))
+        state.join(LaneMark::file_name(folder))
     }
 
     fn flight_file(&self, folder: &str) -> PathBuf {
@@ -1096,8 +1096,7 @@ impl ShipQueue for Real {
         }
         let mark = LaneMark::pause_here(&state, folder);
         let mark = mark.trim();
-        let lane = Lane::state_of(folder);
-        let turn = Order::saved_turn(&mut kept, &state, folder, lane);
+        let turn = Order::saved_turn(&mut kept, &state, folder);
         let picks = Order {
             items: &found,
             turn,

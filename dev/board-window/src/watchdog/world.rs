@@ -157,7 +157,7 @@ impl WatchState for Real {
 
     fn lane_mark(&self, key: &str, kind: &str) -> String {
         let state = self.state();
-        files::object(&state.join(LaneMark::file_name(&state, key)))
+        files::object(&state.join(LaneMark::file_name(key)))
             .get(kind)
             .and_then(Value::as_str)
             .unwrap_or("")

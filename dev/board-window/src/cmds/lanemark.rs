@@ -20,26 +20,23 @@ pub const USAGE: &str = "usage: lane-mark <lane> <kind> <text>";
 pub struct LaneMark;
 
 impl LaneMark {
-    pub(crate) fn file_name(state: &Path, lane: &str) -> String {
+    pub(crate) fn file_name(lane: &str) -> String {
         let name = if lane.is_empty() || lane == "runner" {
             "queue"
         } else {
             lane
         };
-        let moved = state.join(".lane-ids").exists();
         let id = PAUSE_ROWS
             .iter()
             .find(|(_, state)| *state == name)
-            .filter(|_| moved)
             .map_or(name, |(id, _)| *id);
         format!("lane-{id}.json")
     }
 
     pub fn pause_here(state: &Path, lane: &str) -> String {
-        let marks: Option<Value> =
-            std::fs::read_to_string(state.join(Self::file_name(state, lane)))
-                .ok()
-                .and_then(|text| serde_json::from_str(&text).ok());
+        let marks: Option<Value> = std::fs::read_to_string(state.join(Self::file_name(lane)))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok());
         marks
             .as_ref()
             .and_then(|marks| {
@@ -59,7 +56,7 @@ impl LaneMark {
             return Err(Error::Usage(USAGE.into()));
         }
         let state = DevHome::of(tools).join("state");
-        update_record(&state.join(Self::file_name(&state, lane)), |marks| {
+        update_record(&state.join(Self::file_name(lane)), |marks| {
             marks.insert(kind.into(), Value::String(format!("{text}\n")));
         })?;
         Ok(String::new())

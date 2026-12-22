@@ -333,7 +333,7 @@ pub fn read(
             .find(|(k, _)| *k == row.key)
             .map_or(&[][..], |(_, l)| l.as_slice());
         let waited = kept
-            .json(&state.join(LaneMark::file_name(&state, row.key)))
+            .json(&state.join(LaneMark::file_name(row.key)))
             .and_then(|marks| hang::waited_at(marks.get("waited")?.as_str()?));
         let standing = Standing::read(&state.join(Standing::worker_file(row.key)));
         let ship_standing = Standing::read(&state.join(Standing::ship_file(row.key)));

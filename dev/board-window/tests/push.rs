@@ -743,8 +743,7 @@ fn a_real_push_over_a_moved_main() {
         landed
     );
     let marks: Value =
-        serde_json::from_str(&fs::read_to_string(state.join("lane-testfix.json")).unwrap())
-            .unwrap();
+        serde_json::from_str(&fs::read_to_string(state.join("lane-tests.json")).unwrap()).unwrap();
     assert_eq!(marks["shipped"], format!("{landed}\n"));
     assert!(
         queueworld::files(&w.q, "tests").is_empty(),

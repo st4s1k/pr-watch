@@ -81,14 +81,8 @@ pub fn unread(read: &Read) -> Vec<String> {
         .collect()
 }
 
-fn mark(
-    kept: &mut Kept,
-    state: &Path,
-    moved: bool,
-    id: &str,
-    key: &str,
-) -> Result<Option<jiff::Timestamp>, Error> {
-    let file = format!("lane-{}.json", if moved { id } else { key });
+fn mark(kept: &mut Kept, state: &Path, id: &str) -> Result<Option<jiff::Timestamp>, Error> {
+    let file = format!("lane-{id}.json");
     let Some(text) = kept.read(&state.join(file)) else {
         return Ok(None);
     };
@@ -201,13 +195,12 @@ fn row(shown: &Shown, title: &str) -> DoneRow {
 
 pub fn read(kept: &mut Kept, tools: &Path) -> Read {
     let (state, repo) = (DevHome::of(tools).join("state"), tools.join(".."));
-    let moved = kept.read(&state.join(".lane-ids")).is_some();
     let commits = DoneCommits::read(kept, &repo);
     let flight = live_in_flight(kept, &state);
     let mut out = vec![];
     let mut marks = vec![];
     for (id, key) in &PAUSE_ROWS[..RUNNERS] {
-        let at = mark(kept, &state, moved, id, key).ok().flatten();
+        let at = mark(kept, &state, id).ok().flatten();
         marks.push((
             *key,
             at.map(|t| {
@@ -217,7 +210,7 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Read {
             }),
         ));
         let done = commits.as_ref().map_err(Error::again).and_then(|commits| {
-            let seen = mark(kept, &state, moved, id, key)?;
+            let seen = mark(kept, &state, id)?;
             if *key != TOOLS {
                 commits.main.as_ref().map_err(Error::again)?;
             }

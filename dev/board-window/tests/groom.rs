@@ -89,7 +89,7 @@ fn pair(a: &str, b: &str) -> (String, String) {
 #[test]
 fn turn_moves_past_a_started_item() {
     let w = ready("groom-turn");
-    fs::write(w.q.tools.join("state/queue-turns.json"), r#"{"queue": 3}"#).unwrap();
+    fs::write(w.q.tools.join("state/queue-turns.json"), r#"{"app": 3}"#).unwrap();
     for (id, title, size) in [
         ("s-one", "S one.", "S"),
         ("s-two", "S two.", "S"),
@@ -109,12 +109,12 @@ fn turn_moves_past_a_started_item() {
     );
     for title in ["Old L", "Not there"] {
         assert_eq!(turn(&w, "app", "queue", title).0, 0, "{title}");
-        assert_eq!(state(&w, "queue-turns.json")["queue"], json!(3), "{title}");
+        assert_eq!(state(&w, "queue-turns.json")["app"], json!(3), "{title}");
     }
     turn(&w, "app", "queue", "M one.");
-    assert_eq!(state(&w, "queue-turns.json")["queue"], json!(4));
+    assert_eq!(state(&w, "queue-turns.json")["app"], json!(4));
     turn(&w, "app", "queue", "S one");
-    assert_eq!(state(&w, "queue-turns.json")["queue"], json!(0));
+    assert_eq!(state(&w, "queue-turns.json")["app"], json!(0));
 }
 
 #[test]
@@ -135,15 +135,9 @@ fn turn_keeps_a_key_per_folder() {
     assert_eq!(turn(&w, "tests", "bugs", "S one").2, "");
     let turns = state(&w, "queue-turns.json");
     assert_eq!(
-        (&turns["testfix"], &turns["tools"], turns.get("tests")),
+        (&turns["tests"], &turns["tools"], turns.get("testfix")),
         (&json!(1), &json!(2), None)
     );
-    fs::write(w.q.tools.join("state/queue-turns.json"), r#"{"queue": 3}"#).unwrap();
-    fs::write(w.q.tools.join("state/.lane-ids"), "x\n").unwrap();
-    fresh(&w, "app", "d", "S one.", "S");
-    turn(&w, "app", "queue", "S one");
-    let turns = state(&w, "queue-turns.json");
-    assert_eq!((&turns["app"], turns.get("queue")), (&json!(4), None));
 }
 
 #[test]

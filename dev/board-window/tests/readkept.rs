@@ -604,7 +604,7 @@ fn the_done_list_is_joined_with_main_again_only_when_a_ref_moves() {
 
     let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
     let seen = json!({"doneSeen": later.to_string()}).to_string();
-    w.t.file("state/lane-queue.json", &seen);
+    w.t.file("state/lane-app.json", &seen);
     assert!(w.titles().is_empty(), "Mark all seen");
     assert_eq!(w.kept.parsed, made + 2, "a mark makes nothing again");
 }

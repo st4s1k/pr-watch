@@ -519,7 +519,7 @@ impl BuildShip for Real {
     fn last_shipped(&self) -> String {
         let ship = self.ship.borrow();
         let state = DevHome::of(&ship.q.tools).join("state");
-        let marks = files::object(&state.join(LaneMark::file_name(&state, &ship.lane.marks)));
+        let marks = files::object(&state.join(LaneMark::file_name(&ship.lane.marks)));
         marks
             .get("shipped")
             .and_then(|sha| sha.as_str())

@@ -3,12 +3,15 @@ use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
 use prw_dev::cmds::files::Who;
+use prw_dev::cmds::lanemark::LaneMark;
 use prw_dev::cmds::told::Told;
 use prw_dev::control::holds::{Holds, Kind};
 use prw_dev::control::originlock::Origin;
 use prw_dev::control::stopworld::RealEnds;
 use prw_dev::control::{Ends, SessionHost, World};
 use prw_dev::queue::Queue;
+use prw_dev::reader::holds as holds_reader;
+use prw_dev::reader::Kept;
 use serde_json::{json, Value};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
@@ -759,7 +762,6 @@ fn here_of(lab: &Lab, file: &str) -> Value {
 #[test]
 fn pause_at_keeps_the_item_id_of_an_id_a_title_or_a_title_start() {
     let lab = Lab::new("here-id", &[]);
-    lab.put(".lane-ids", "x\n");
     queued(&lab, "app", "first-item", "First item.");
     queued(&lab, "app", "second-item", "Second item.");
     queued(&lab, "app", "second-other", "Second other.");
@@ -794,7 +796,6 @@ fn pause_at_keeps_the_item_id_of_an_id_a_title_or_a_title_start() {
 #[test]
 fn pause_at_sets_and_clears_the_mark_and_refuses_an_unknown_lane() {
     let lab = Lab::new("here", &[]);
-    lab.put(".lane-ids", "x\n");
     queued(&lab, "app", "some-title", "Some title");
     queued(&lab, "bugs", "next-one", "Next one");
     let Told { code, out, .. } =
@@ -813,13 +814,11 @@ fn pause_at_sets_and_clears_the_mark_and_refuses_an_unknown_lane() {
         "{}",
         lab.log()
     );
-    lab.put("PAUSE-AT-queue", "Some title\n");
     let Told { code, out, .. } = lab.run(&["pause-at", "queue", ""]);
     assert_eq!((code, out.as_str()), (0, "the runner: no pause here\n"));
     let marks: Value =
         serde_json::from_str(&fs::read_to_string(lab.state("lane-app.json")).unwrap()).unwrap();
     assert_eq!(marks["pause-here"], "");
-    assert!(!lab.state("PAUSE-AT-queue").exists());
     let Told { code, out, .. } = lab.run(&["pause-at", "nope", "x"]);
     assert_eq!(code, 2);
     assert!(
@@ -844,6 +843,22 @@ fn pause_at_sets_and_clears_the_mark_and_refuses_an_unknown_lane() {
         "{}",
         lab.holds()
     );
+}
+
+#[test]
+fn pause_at_before_first_start_is_kept_after_start() {
+    let lab = Lab::new("here-before-start", &[]);
+    queued(&lab, "app", "first-item", "First item");
+    let Told { code, .. } = lab.run(&["pause-at", "queue", "First item"]);
+    assert_eq!(code, 0);
+    lab.run(&["start"]);
+    let state = lab.t.join("state");
+    let holds = holds_reader::read(&mut Kept::default(), &state);
+    assert_eq!(
+        holds.here.get("queue").map(String::as_str),
+        Some("first-item")
+    );
+    assert_eq!(LaneMark::pause_here(&state, "queue"), "first-item");
 }
 
 #[test]
@@ -1071,25 +1086,15 @@ fn boot_starts_nothing_while_stopped_by_you() {
 }
 
 #[test]
-fn a_state_folder_with_no_marks_gets_both() {
-    let lab = Lab::new("marks", &[]);
-    lab.put(".lane-refactor", "old\n");
+fn start_and_boot_create_a_missing_state_folder() {
+    let lab = Lab::new("state-start", &[]);
+    fs::remove_dir_all(lab.t.join("state")).unwrap();
     lab.run(&["start"]);
-    assert_eq!(
-        fs::read_to_string(lab.state(".lane-ids")).unwrap(),
-        "2026-10-07T18:02:00\n"
-    );
-    assert_eq!(
-        fs::read_to_string(lab.state(".lane-refactor")).unwrap(),
-        "old\n",
-        "a mark that is there is kept"
-    );
-    let bare = Lab::new("marks-boot", &[]);
+    assert!(lab.t.join("state").is_dir());
+    let bare = Lab::new("state-boot", &[]);
+    fs::remove_dir_all(bare.t.join("state")).unwrap();
     bare.run(&["boot"]);
-    assert_eq!(
-        fs::read_to_string(bare.state(".lane-refactor")).unwrap(),
-        "2026-10-07T18:02:00\n"
-    );
+    assert!(bare.t.join("state").is_dir());
 }
 
 #[test]

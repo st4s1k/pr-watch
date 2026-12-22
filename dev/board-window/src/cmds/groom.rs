@@ -59,21 +59,15 @@ fn turn(q: &Queue, folder: &str, word: &str, title: &str) -> Told {
             |why| format!("queue turns: {why}\n"),
         );
     }
-    let from = Order::saved_turn(&mut Kept::default(), &state, id, key);
+    let from = Order::saved_turn(&mut Kept::default(), &state, id);
     let order = Order {
         items: &items,
         turn: from,
         now: jiff::Timestamp::now(),
     };
     if let Some(next) = order.turn_past(title) {
-        let to = if state.join(".lane-ids").exists() {
-            id
-        } else {
-            key
-        };
         let wrote = update_record(&file, |r| {
-            r.remove(if to == id { key } else { id });
-            r.insert(to.to_string(), json!(next));
+            r.insert(id.to_string(), json!(next));
         });
         if let Err(why) = wrote {
             let _ = writeln!(err, "queue turns: {why}");

@@ -1092,7 +1092,7 @@ fn real_train_marks_multi_car_shipped_updates_all_lane_marks_and_preserves_faile
         panic!("push_tip must push");
     };
     let state = w.clone.join("dev/state");
-    assert_eq!(read_mark(&state, "lane-queue.json"), pushed);
+    assert_eq!(read_mark(&state, "lane-app.json"), pushed);
     assert_eq!(read_mark(&state, "lane-bugs.json"), pushed);
     assert!(ship.flight("app").unwrap().pushed);
     assert_eq!(ship.flight("app").unwrap().sha, pushed);

@@ -376,15 +376,11 @@ fn pause(kept: &mut Kept, state: &Path, paused: &Paused, now: &jiff::Zoned) -> O
     })
 }
 
-fn here(
-    kept: &mut Kept,
-    state: &Path,
-    moved: bool,
-) -> (BTreeMap<String, String>, BTreeMap<String, String>) {
+fn here(kept: &mut Kept, state: &Path) -> (BTreeMap<String, String>, BTreeMap<String, String>) {
     let mut out = BTreeMap::new();
     let mut whys = BTreeMap::new();
     for (id, name) in &PAUSE_ROWS[..RUNNERS] {
-        let file = format!("lane-{}.json", if moved { id } else { name });
+        let file = format!("lane-{id}.json");
         let mark = kept.json(&state.join(file)).and_then(|j| {
             let v = j.get("pause-here")?;
             if let Some(at) = v.as_str() {
@@ -400,18 +396,12 @@ fn here(
                 Some((at.to_string(), why))
             }
         });
-        let (title, why) = match mark {
-            Some((at, why)) if !at.is_empty() => (at, why),
-            _ => (
-                kept.read(&state.join(format!("PAUSE-AT-{name}")))
-                    .unwrap_or_default(),
-                String::new(),
-            ),
-        };
-        if !title.trim().is_empty() {
-            out.insert((*name).into(), title.trim().into());
-            if !why.is_empty() {
-                whys.insert((*name).into(), why);
+        if let Some((title, why)) = mark {
+            if !title.trim().is_empty() {
+                out.insert((*name).into(), title.trim().into());
+                if !why.is_empty() {
+                    whys.insert((*name).into(), why);
+                }
             }
         }
     }
@@ -469,8 +459,7 @@ fn stop(kept: &mut Kept, state: &Path) -> Option<Stop> {
 fn freeze(kept: &mut Kept, state: &Path) -> BTreeMap<String, Vec<String>> {
     let mut lists = BTreeMap::new();
     for lane in crate::ship::freeze::LISTS {
-        let Some(json) =
-            kept.json(&state.join(crate::cmds::lanemark::LaneMark::file_name(state, lane)))
+        let Some(json) = kept.json(&state.join(crate::cmds::lanemark::LaneMark::file_name(lane)))
         else {
             continue;
         };
@@ -527,7 +516,6 @@ pub fn read(kept: &mut Kept, state: &Path) -> Holds {
 }
 
 pub fn read_at(kept: &mut Kept, state: &Path, now: &jiff::Zoned) -> Holds {
-    let moved = kept.read(&state.join(".lane-ids")).is_some();
     let mut bad = vec![];
     let held = paused(kept, state, &mut bad);
     let lanes = PAUSE_ROWS
@@ -562,7 +550,7 @@ pub fn read_at(kept: &mut Kept, state: &Path, now: &jiff::Zoned) -> Holds {
             (!why.is_empty()).then(|| ((*key).to_string(), why.clone()))
         })
         .collect();
-    let (here, here_why) = here(kept, state, moved);
+    let (here, here_why) = here(kept, state);
     let (stops, stop_by_you) = stops(kept, state);
     Holds {
         pause: pause(kept, state, &held, now),

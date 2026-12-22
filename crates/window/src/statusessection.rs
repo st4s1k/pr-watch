@@ -12,10 +12,7 @@ pub struct StatusesSection<'a> {
 impl StatusesSection<'_> {
     pub fn ui(&self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
         let Some(answer) = self.state.feed.answer.as_ref() else {
-            match &self.state.feed.failed {
-                Some(why) => toolparts::red(ui, why),
-                None => toolparts::muted(ui, "Reading…"),
-            }
+            toolparts::unread(ui, self.state.feed.failed.as_deref());
             return;
         };
         if !answer.error.is_empty() {

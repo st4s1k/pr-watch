@@ -49,16 +49,9 @@ pub struct PresetsSection<'a> {
 }
 
 impl PresetsSection<'_> {
-    fn unread(&self, ui: &mut Ui) {
-        match &self.state.feed.failed {
-            Some(why) => toolparts::red(ui, why),
-            None => toolparts::muted(ui, "Reading…"),
-        }
-    }
-
     pub fn presets(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
         let Some(view) = self.state.feed.answer.clone() else {
-            self.unread(ui);
+            toolparts::unread(ui, self.state.feed.failed.as_deref());
             return;
         };
         if let Some(why) = &view.presets.broken {
@@ -274,7 +267,7 @@ impl PresetsSection<'_> {
 
     pub fn refs(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
         let Some(view) = self.state.feed.answer.clone() else {
-            self.unread(ui);
+            toolparts::unread(ui, self.state.feed.failed.as_deref());
             return;
         };
         for (at, row) in view.refs.rows.iter().enumerate() {

@@ -30,7 +30,7 @@ impl ClaudeSection<'_> {
     pub fn switch(&mut self, ui: &mut Ui, which: &str, name: &str, asks: &mut Vec<ToolAsk>) {
         let answer = self.state.feed.answer.clone();
         let Some(switch) = answer.as_deref().and_then(|answer| answer.switch(which)) else {
-            self.unread(ui);
+            toolparts::unread(ui, self.state.feed.failed.as_deref());
             return;
         };
         let key = format!("switch {which}");
@@ -157,7 +157,7 @@ impl ClaudeSection<'_> {
 
     pub fn instructions(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
         let Some(answer) = self.state.feed.answer.clone() else {
-            self.unread(ui);
+            toolparts::unread(ui, self.state.feed.failed.as_deref());
             return;
         };
         let listed = &answer.instructions;
@@ -481,7 +481,7 @@ impl ClaudeSection<'_> {
 
     pub fn permission_rules(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
         let Some(answer) = self.state.feed.answer.clone() else {
-            self.unread(ui);
+            toolparts::unread(ui, self.state.feed.failed.as_deref());
             return;
         };
         for rule in &answer.rules {
@@ -506,7 +506,7 @@ impl ClaudeSection<'_> {
 
     pub fn mine(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
         let Some(answer) = self.state.feed.answer.clone() else {
-            self.unread(ui);
+            toolparts::unread(ui, self.state.feed.failed.as_deref());
             return;
         };
         let mine = &answer.instructions.mine;
@@ -532,13 +532,6 @@ impl ClaudeSection<'_> {
                 toolparts::red(ui, &mine.said);
             }
             None => {}
-        }
-    }
-
-    fn unread(&self, ui: &mut Ui) {
-        match &self.state.feed.failed {
-            Some(why) => toolparts::red(ui, why),
-            None => toolparts::muted(ui, "Reading…"),
         }
     }
 }

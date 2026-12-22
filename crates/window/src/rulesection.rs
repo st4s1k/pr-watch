@@ -100,16 +100,9 @@ struct RuleTable<'a> {
 }
 
 impl RulesSection<'_> {
-    pub fn unread(&self, ui: &mut Ui) {
-        match &self.state.feed.failed {
-            Some(why) => toolparts::red(ui, why),
-            None => toolparts::muted(ui, "Reading…"),
-        }
-    }
-
     pub fn rules(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
         let Some(view) = self.state.feed.answer.clone() else {
-            self.unread(ui);
+            toolparts::unread(ui, self.state.feed.failed.as_deref());
             return;
         };
         let labels = self.state.labels(&view);
@@ -728,7 +721,7 @@ impl RulesSection<'_> {
 
     pub fn grid(&self, ui: &mut Ui) {
         let Some(view) = self.state.feed.answer.as_ref() else {
-            self.unread(ui);
+            toolparts::unread(ui, self.state.feed.failed.as_deref());
             return;
         };
         let grid = &view.grid;

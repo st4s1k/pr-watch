@@ -33,13 +33,6 @@ impl ReposSection<'_> {
         self.state.feed.answer.clone()
     }
 
-    pub fn unread(&self, ui: &mut Ui) {
-        match &self.state.feed.failed {
-            Some(why) => toolparts::red(ui, why),
-            None => toolparts::muted(ui, "Reading…"),
-        }
-    }
-
     fn details_width(ui: &Ui) -> f32 {
         ui.painter()
             .layout_no_wrap(
@@ -53,7 +46,7 @@ impl ReposSection<'_> {
 
     pub fn repos(&mut self, ui: &mut Ui, adding: &str, asks: &mut Vec<ToolAsk>) {
         let Some(view) = self.view() else {
-            self.unread(ui);
+            toolparts::unread(ui, self.state.feed.failed.as_deref());
             return;
         };
         if view.repos.is_empty() {
@@ -314,7 +307,7 @@ impl ReposSection<'_> {
 
     pub fn groups(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
         let Some(view) = self.view() else {
-            self.unread(ui);
+            toolparts::unread(ui, self.state.feed.failed.as_deref());
             return;
         };
         let edited = self.state.group.now().and_then(|editor| {

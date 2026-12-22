@@ -136,6 +136,13 @@ pub fn red(ui: &mut Ui, words: impl Into<String>) {
     ui.label(RichText::new(words).color(t.red));
 }
 
+pub fn unread(ui: &mut Ui, failed: Option<&str>) {
+    match failed {
+        Some(why) => red(ui, why),
+        None => muted(ui, "Reading…"),
+    }
+}
+
 pub fn said(ui: &mut Ui, said: Option<&Said>) {
     let Some(said) = said.filter(|said| !said.words.is_empty()) else {
         return;

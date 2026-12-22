@@ -74,14 +74,14 @@ impl<'a> Sender<'a> {
                 return Ok(Some(Sent::NotNow(Wait::Ended)));
             }
             if kept.began != given.began {
-                return Ok(Some(Sent::NotNow(Wait::Start)));
+                return Ok(Some(Self::not_now(kept, Wait::Start)));
             }
         }
         let Some(session) = fresh.as_ref().or(given) else {
             return Ok(None);
         };
         if let Some(wait) = session.waits() {
-            return Ok(Some(Sent::NotNow(wait)));
+            return Ok(Some(Self::not_now(session, wait)));
         }
         if !session.unheard() {
             return Ok(None);
@@ -100,6 +100,14 @@ impl<'a> Sender<'a> {
             .note_put(OPENED, session.id.as_str(), &now)
             .or_log("opening line note");
         Ok(Some(Sent::Typed))
+    }
+
+    fn not_now(session: &Record, wait: Wait) -> Sent {
+        Sent::NotNow(if session.state == "ended" {
+            Wait::Ended
+        } else {
+            wait
+        })
     }
 
     pub(crate) fn open(&self, session: &Record) -> Result<(), ClientError> {

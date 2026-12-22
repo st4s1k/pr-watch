@@ -383,6 +383,42 @@ fn a_message_read_while_the_session_ran_is_not_typed_after_it_ended() {
     );
 }
 
+#[test]
+fn a_message_read_for_an_ended_run_says_ended_when_the_next_run_ended_too() {
+    let (dir, mut conn, session) = world("ended-twice");
+    run_of(&mut conn, &session, 100);
+    Record::set_state(&mut conn, &session.id, crate::Session::Ended).unwrap();
+    let old = kept(&conn);
+    run_of(&mut conn, &session, 200);
+    Record::set_state(&mut conn, &session.id, crate::Session::Ended).unwrap();
+    let new = kept(&conn);
+    assert_eq!((old.state.as_str(), old.began), ("ended", 100));
+    assert_eq!((new.state.as_str(), new.began), ("ended", 200));
+    let sessions = hears("go on", 0);
+
+    let sent = Sender::new(&dir, &sessions).send(&old, "go on");
+
+    assert_eq!(sent.unwrap(), Sent::NotNow(Wait::Ended));
+}
+
+#[test]
+fn a_session_that_ended_before_it_took_its_task_says_ended_and_keeps_the_task() {
+    let (dir, mut conn, session) = agy_world("ended-unheard", "fix orders#167");
+    Record::set_state(&mut conn, &session.id, crate::Session::Ended).unwrap();
+    let ended = kept(&conn);
+    let sessions = hears("go on", 0);
+    let sender = Sender::new(&dir, &sessions);
+
+    assert_eq!(
+        [
+            sender.to_host(&ended.id, "go on").unwrap(),
+            sender.plain(&ended, "go on").unwrap(),
+        ],
+        [Sent::NotNow(Wait::Ended); 2]
+    );
+    assert_eq!(kept(&conn).first, "fix orders#167");
+}
+
 fn unread(sent: impl FnOnce() -> Result<Sent, Error>, why: &str) {
     let (sent, lines) = prw_core::log::captured(sent);
 

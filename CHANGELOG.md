@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A message to a session that has ended says so, also when the session was started again in between or never took its first task
+
+- **Fixed** The line on a waiting message now says "has ended" in two more cases. The session was started again and ended again, or it ended before it took its first task. Before, the line said "is still starting", and you waited for a start that did not come.
+
 ### A session you told PR Watch to leave alone gets no message when that choice cannot be read
 
 - **Fixed** PR Watch no longer takes a failed read for "not stopped" or "no session". When it cannot read whether you stopped the messages to a session, it sends none and tries again at the next check. When it cannot read the open threads of a PR after a push or a posted reply, the session hears at a later check which ones to resolve. Before, it never did.

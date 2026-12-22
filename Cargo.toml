@@ -39,6 +39,7 @@ members = [
     "crates/pr-watch",
     "crates/ticket-workflow",
     "crates/testkit",
+    "crates/testprograms",
     "crates/ui",
     "crates/window",
 ]

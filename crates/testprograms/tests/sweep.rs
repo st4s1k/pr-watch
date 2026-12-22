@@ -1,7 +1,7 @@
 use std::io::Read;
 use std::process::{Command, Stdio};
 
-use testkit::processes;
+use testprograms::processes;
 
 #[test]
 #[ignore = "child process helper for sweep::processes test"]

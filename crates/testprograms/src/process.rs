@@ -1,9 +1,6 @@
-use crate::runhome::RunHome;
-use crate::sandbox::kill_group;
-use std::fs;
-use std::path::{Path, PathBuf};
-#[cfg(unix)]
 use std::process::Command;
+#[cfg(windows)]
+use std::process::Stdio;
 
 pub struct Process {
     pub pid: u32,
@@ -78,66 +75,15 @@ fn process(line: &str) -> Option<Process> {
     Some(Process { pid, ppid, command })
 }
 
-fn owner(name: &str) -> Option<u32> {
-    let pid = match name.strip_prefix("prw-sandbox-") {
-        Some(rest) => {
-            let (pid, count) = rest.split_once('-')?;
-            count.parse::<u32>().ok()?;
-            pid
-        }
-        None => name
-            .strip_prefix("prw-alone-")
-            .or_else(|| name.strip_prefix(RunHome::PREFIX))?,
-    };
-    pid.parse().ok()
-}
-
-pub fn sweep(temp: &Path, processes: impl FnOnce() -> Option<Vec<Process>>) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(temp) else {
-        return Vec::new();
-    };
-    let found: Vec<(String, u32)> = entries
-        .flatten()
-        .filter(|entry| entry.path().is_dir())
-        .filter_map(|entry| {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            owner(&name).map(|pid| (name, pid))
-        })
-        .collect();
-    let Some(running) = processes() else {
-        return Vec::new();
-    };
-    let mut swept = Vec::new();
-    for (name, pid) in found {
-        if running.iter().any(|one| one.pid == pid) {
-            continue;
-        }
-        end_hosts(&name, &running);
-        let folder = temp.join(&name);
-        if fs::remove_dir_all(&folder).is_ok() {
-            swept.push(folder);
-        }
+pub fn kill_group(pid: u64) {
+    #[cfg(unix)]
+    if let Some(group) = libc::pid_t::try_from(pid).ok().filter(|group| *group > 1) {
+        unsafe { libc::kill(-group, libc::SIGKILL) };
     }
-    swept
-}
-
-fn hosts_in(command: &str, name: &str) -> bool {
-    let words: Vec<&str> = command.split_whitespace().take(4).collect();
-    let [program, _, flag, state] = words[..] else {
-        return false;
-    };
-    let is_host = Path::new(program)
-        .file_name()
-        .is_some_and(|file| file == "pr-watch-session" || file == "pr-watch-session.exe");
-    let normalized = state.replace('\\', "/");
-    is_host && flag == "--state-dir" && normalized.ends_with(&format!("/{name}/state"))
-}
-
-fn end_hosts(name: &str, running: &[Process]) {
-    for host in running.iter().filter(|one| hosts_in(&one.command, name)) {
-        for program in running.iter().filter(|one| one.ppid == host.pid) {
-            kill_group(u64::from(program.pid));
-        }
-        kill_group(u64::from(host.pid));
-    }
+    #[cfg(windows)]
+    let _ = Command::new("taskkill")
+        .args(["/F", "/T", "/PID", &pid.to_string()])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
 }

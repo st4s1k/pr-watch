@@ -1,7 +1,7 @@
 use std::env;
 use std::fs::OpenOptions;
 use std::io::Write;
-use testkit::{processes, RealHome, RunHome};
+use testprograms::{processes, AccountHome, RunHome};
 
 fn run() -> std::io::Result<()> {
     let own = std::process::id();
@@ -9,7 +9,7 @@ fn run() -> std::io::Result<()> {
         .and_then(|all| all.iter().find(|one| one.pid == own).map(|one| one.ppid))
         .unwrap_or(own);
     let home = RunHome::make(&RunHome::root(), owner)?;
-    let real = RealHome::path();
+    let real = AccountHome::path();
     let pairs = home.env(
         real.as_deref(),
         env::var_os("CARGO_HOME"),

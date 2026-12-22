@@ -7,7 +7,7 @@ fn main() -> ExitCode {
         let call: Vec<String> = std::iter::once(folder.display().to_string())
             .chain(std::env::args().skip(1))
             .collect();
-        if let Err(why) = testkit::LineLog::at(log).append(serde_json::json!(call)) {
+        if let Err(why) = testprograms::LineLog::at(log).append(serde_json::json!(call)) {
             eprintln!("fake claude: the call log is not written: {why}");
             return ExitCode::from(2);
         }

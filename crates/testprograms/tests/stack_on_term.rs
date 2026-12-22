@@ -5,7 +5,6 @@ use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
-use testkit::sibling_bin;
 
 #[inline(never)]
 fn planted_sleep_frame(ready: &mpsc::Sender<()>) {
@@ -46,13 +45,7 @@ fn thread_block_count(stderr: &str) -> usize {
 #[test]
 fn wrapper_writes_all_thread_stacks_and_ends_child_on_sigterm() {
     let current = std::env::current_exe().unwrap();
-    let target_dir = current.parent().unwrap().parent().unwrap();
-    let wrapper_bin = sibling_bin(
-        &target_dir.join("stack-on-term"),
-        "testkit",
-        "stack-on-term",
-    );
-    let mut cmd = Command::new(&wrapper_bin);
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_stack-on-term"));
     cmd.arg(&current)
         .args([
             "--exact",
@@ -72,7 +65,7 @@ fn wrapper_writes_all_thread_stacks_and_ends_child_on_sigterm() {
     }
     let mut child = cmd
         .spawn()
-        .unwrap_or_else(|why| panic!("spawn {}: {why}", wrapper_bin.display()));
+        .unwrap_or_else(|why| panic!("spawn stack-on-term: {why}"));
     let wrapper_pgid = i32::try_from(child.id()).unwrap();
     let stdout = child.stdout.take().unwrap();
     let mut stderr = child.stderr.take().unwrap();

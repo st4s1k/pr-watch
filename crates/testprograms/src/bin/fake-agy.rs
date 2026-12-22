@@ -31,7 +31,7 @@ fn log_agy_call(arguments: &[String]) {
         let call: Vec<String> = std::iter::once(folder.display().to_string())
             .chain(arguments.iter().cloned())
             .collect();
-        let _ = testkit::LineLog::at(log).append(serde_json::json!(call));
+        let _ = testprograms::LineLog::at(log).append(serde_json::json!(call));
     }
 }
 
@@ -47,7 +47,7 @@ fn log_tty_args(arguments: &[String]) {
             "cwd": std::env::current_dir().ok(),
             "env": env,
         });
-        let _ = testkit::LineLog::at(file).append(started);
+        let _ = testprograms::LineLog::at(file).append(started);
     }
 }
 
@@ -105,7 +105,7 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         if let Some(log) = std::env::var_os("FAKE_TTY_LOG") {
-            let _ = testkit::LineLog::at(log).append(&line);
+            let _ = testprograms::LineLog::at(log).append(&line);
         }
         println!("got: {line}");
     }

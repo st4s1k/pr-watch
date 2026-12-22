@@ -29,35 +29,48 @@ slow-timeout = { period = "60s", terminate-after = 10 }
 filter = "test(=profile::profiles_all_seventeen_screens_over_long_lists)"
 slow-timeout = { period = "60s", terminate-after = 5 }
 
-# The fakes (fake-gh, fake-claude...) build once and start once before any test starts (testkit's warm-fakes: the first
+# The fakes (fake-tty, fake-claude...) build once and start once before any test starts (warm-fakes: the first
 # start of a new program waits on the system's check), and no test builds them again (testkit sandbox.rs build_fakes).
+# They sit in crates/testprograms, which names no crate of the app, so they build in seconds (2026-12-22).
 # Not inside a test's time limit: on a cold
 # target ten tests each waited on that build under load and all hit 180 s (cargo-908df95, 2026-11-02).
 [scripts.setup.fakes]
-command = "cargo build --quiet -p testkit -p prw-host -p pr-watch -p ticket-workflow --bins"
+command = "cargo build --quiet -p testprograms --bins"
+
+# The app's own programs, for the tests that start one. It builds the app without the test features, about a minute on a
+# cold target, so only those tests ask for it.
+[scripts.setup.programs]
+command = "cargo build --quiet -p prw-host -p pr-watch -p ticket-workflow --bins"
 
 # What dead test processes left in the temp folder (their sandbox folders and session hosts) goes before the first test.
 [scripts.setup.sweep]
-command = "cargo run --quiet -p testkit --bin sweep-leftovers"
+command = "cargo run --quiet -p testprograms --bin sweep-leftovers"
 
+# It comes after both builds: it starts every program it finds.
 [scripts.setup.warm]
-command = "cargo run --quiet -p testkit --bin warm-fakes"
+command = "cargo run --quiet -p testprograms --bin warm-fakes"
 
 # Every package whose tests start a Sandbox (it puts fake-tty and fake-agy in its bin) or install a fake gets the setup,
 # so no test finds a fake unbuilt and reaches the real program (2026-12-17: prw-adapters ran the real docker, claude and
 # launchctl on a fresh target; the Sandbox now stops the test instead). The test targets only, where only they use one:
-# ticket-workflow, prw-core, pr-watch. prw-app and prw-adapters use it in unit tests too. Add a package here the day
-# its tests first use a Sandbox; the testkit test names the missing fake otherwise.
+# ticket-workflow, prw-core, pr-watch, testkit. prw-app and prw-adapters use it in unit tests too; of prw-app, the
+# `devchat::` tests and the tests of the program pr-watch-app start none. Add a package here the day its tests first use
+# a Sandbox; the testkit test names the missing fake otherwise.
 [[profile.default.scripts]]
-filter = '(package(ticket-workflow) & kind(test)) | (package(prw-core) & kind(test)) | (package(pr-watch) & kind(test)) | package(prw-app) | package(prw-adapters)'
+filter = '(package(ticket-workflow) & kind(test)) | (package(prw-core) & kind(test)) | (package(pr-watch) & kind(test)) | (package(testkit) & kind(test)) | (package(prw-app) - (test(/^devchat::/) | binary(=pr-watch-app))) | package(prw-adapters)'
 setup = ['fakes', 'sweep', 'warm']
+
+# The tests that start ticket-workflow, pr-watch or the session host. Of prw-adapters that is one test, run by hand.
+[[profile.default.scripts]]
+filter = '(package(ticket-workflow) & kind(test)) | (package(pr-watch) & kind(test)) | (package(prw-app) & kind(test)) | (package(prw-adapters) & test(/::a_real_job_carries_/))'
+setup = ['programs']
 
 # Every test of a run gets a home of its own, never the real one (2026-12-18: tests wrote their temp folders into the
 # real ~/.claude.json). It comes last, so the scripts above build and run under the real home; CARGO_HOME and
 # RUSTUP_HOME keep pointing at the real toolchain. The RealHome guard tests fail a run that lacks it. The sweep runs
 # here too, so a run of any package removes the homes of dead runs.
 [scripts.setup.home]
-command = "cargo run --quiet -p testkit --bin suite-home"
+command = "cargo run --quiet -p testprograms --bin suite-home"
 
 [[profile.default.scripts]]
 filter = 'all()'
@@ -73,7 +86,7 @@ slow-timeout = { period = "30s", terminate-after = 2 }
 # Builds the Unix timeout wrapper once per CI run before any test starts, so the wrapper is always on disk even for
 # packages that do not run the fakes setup (2026-12-19).
 [scripts.setup.stack-wrapper]
-command = "cargo build --quiet -p testkit --bin stack-on-term"
+command = "cargo build --quiet -p testprograms --bin stack-on-term"
 
 # Spawns each CI test binary in its own process group; on SIGTERM from nextest, dumps all thread stacks to stderr
 # before ending the child (2026-12-19).

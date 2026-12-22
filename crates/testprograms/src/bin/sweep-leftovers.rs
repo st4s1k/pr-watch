@@ -1,5 +1,5 @@
 use std::env;
-use testkit::{processes, sweep, RunHome};
+use testprograms::{processes, sweep, RunHome};
 
 fn main() {
     let mut swept = sweep(&env::temp_dir(), processes);

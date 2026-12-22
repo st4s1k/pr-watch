@@ -10,7 +10,8 @@ fn shipped(dir: &Path, found: &mut Vec<PathBuf>) {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
         if path.is_dir() {
-            if !["tests", "target", "fixtures", "testkit"].contains(&name.as_str()) {
+            if !["tests", "target", "fixtures", "testkit", "testprograms"].contains(&name.as_str())
+            {
                 shipped(&path, found);
             }
         } else if path.extension().is_some_and(|ext| ext == "rs") && name != "tests.rs" {

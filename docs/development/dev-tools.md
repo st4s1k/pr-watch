@@ -114,7 +114,7 @@ login):
   cause is a slow disk. On a normal machine memory takes 18 % off the time of those tests.
 
   Every cloud `cargo nextest run` in `rust.yml` and `linux-check.yml` uses `--profile ci` with a 30-second grace period.
-  On Linux and macOS, `crates/testkit/src/bin/stack-on-term.rs` wraps each test process in its own process group. When
+  On Linux and macOS, `crates/testprograms/src/bin/stack-on-term.rs` wraps each test process in its own process group. When
   nextest sends `SIGTERM` at a test's time limit, the wrapper writes all thread stacks to stderr before ending the test
   process. It uses `gdb` with an `eu-stack` fallback on Linux and `sample` on macOS. Local runs stay on the default
   profile with no wrapper.
@@ -697,11 +697,11 @@ holds "No space left on device" or errno=28 is not a failing commit (`board-wind
 - A net that fails or panics writes `state/target-net.failed`. The Errors card shows it until a clean net removes it.
 
 Test leftovers: a killed test process leaves its `prw-sandbox-<pid>-<n>` folder in the temp folder, and its sessions.
-Each nextest run sweeps them at its start (`.config/nextest.toml`, the testkit's `sweep-leftovers`). `prw-dev run
+Each nextest run sweeps them at its start (`.config/nextest.toml`, `sweep-leftovers` of `crates/testprograms`). `prw-dev run
 test-sweep <folder>` sweeps when a session, a cargo check or a tests job run ends. A folder goes, after its session hosts
 are killed, when the pid in its name is dead. It stays when the check cannot tell.
 Test home (dev chat, 2026-12-18): every nextest run gives all its tests a home of their own, `prw-run-home-<pid>` in the target
-folder, not the temp folder (the guard rules read it as an own folder) (HOME and USERPROFILE; the setup script `home`, the testkit's `suite-home`), so no test writes this Mac's real
+folder, not the temp folder (the guard rules read it as an own folder) (HOME and USERPROFILE; the setup script `home`, `suite-home` of `crates/testprograms`), so no test writes this Mac's real
 `~/.claude.json` or other files under the real home. `CARGO_HOME` and `RUSTUP_HOME` keep the real toolchain, and the home
 holds a `.gitconfig` with a test author. The next run sweeps the homes of dead runs. A guard test in each package that starts
 sessions (`testkit::RealHome`, the real home read from the passwd entry) fails a run, plain `cargo test` too, whose HOME is the real one.

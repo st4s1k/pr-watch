@@ -228,6 +228,7 @@
     "prw-writing -> prw-types",
     "testkit -> prw-store",
     "testkit -> prw-types",
+    "testkit -> testprograms",
     "ticket-workflow -> prw-action",
     "ticket-workflow -> prw-adapters",
     "ticket-workflow -> prw-answers",
@@ -298,6 +299,7 @@
     "prw-window": "shared",
     "prw-writing": "shared",
     "testkit": "shared",
+    "testprograms": "shared",
     "ticket-workflow": "app"
   }
 }

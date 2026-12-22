@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use crate::githubworld::GithubWorld;
 use crate::http::HttpReply;
-use crate::line_log::LineLog;
+use testprograms::LineLog;
 
 pub struct FakeGithub {
     pub url: String,

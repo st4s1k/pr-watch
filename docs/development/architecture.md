@@ -31,7 +31,8 @@ crates/
   pr-watch/      the Reviews binary: review passes, review reads and shared review-session words, with zero Delivery crate dependencies; its integration tests (tests/all.rs) check binary word parity
   store/         prw-store: pr-watch.db, the door, shared `Decision`, `Change` and `Shell` types, and the rows kept in it; one write path, `Store::write`; it names
                  prw-types and prw-core
-  testkit/       the tests' kit: the sandbox and the fakes (GitHub HTTP server, claude, agy, tmux, launchctl, Jira); depends on no prw crate
+  testkit/       the tests' kit: the sandbox, and the GitHub and Jira servers inside a test; it names prw-types and prw-store, to make the sandbox's database
+  testprograms/  the small programs around the tests: the fakes (claude, agy, tmux, launchctl, docker...) and the ones a nextest run starts first; it names no crate of the app, so they build in seconds
   ticket-workflow/ the Delivery CLI binary: all Delivery commands, `App` (src/app.rs), and `AppClient` (`status`, `run`, `shutdown`, `quit` through `asks`); its tests (tests/testsuite) are one program
   types/         prw-types: the ids and plain values (`PrKey`, `RepoName`, `StateDir`, `Settings`, the clock, `Failure`); it
                  names no other prw crate and no network crate, so an edit in core rebuilds none of it

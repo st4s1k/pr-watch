@@ -12,17 +12,35 @@ const PAINT: &str = "\x1b[31mred\x1b[0m \x1b[92mbright-green\x1b[0m \x1b[44mblue
 \x1b[38;2;1;2;3mrgb\x1b[0m \x1b[48;2;250;240;230mrgb-ground\x1b[0m\r\n\
 \x1b[1mbold\x1b[0m \x1b[2mdim\x1b[0m \x1b[3mitalic\x1b[0m \x1b[4munder\x1b[0m \x1b[7minverse\x1b[0m \x1b[1;7;31mred-inverse\x1b[0m\r\n";
 
+enum Typed<'a> {
+    Quit,
+    Paint,
+    Size,
+    Text(&'a str),
+}
+
+impl<'a> From<&'a str> for Typed<'a> {
+    fn from(line: &'a str) -> Self {
+        match line {
+            "quit" => Typed::Quit,
+            "paint" => Typed::Paint,
+            "size" => Typed::Size,
+            text => Typed::Text(text),
+        }
+    }
+}
+
 fn log_start(arguments: &[String]) {
     let Some(home) = std::env::var_os("HOME") else {
         return;
     };
-    let got: serde_json::Map<String, serde_json::Value> = testkit::QUIET_START
+    let got: serde_json::Map<String, serde_json::Value> = testprograms::QuietStart::ENV
         .iter()
         .map(|(name, _)| (name.to_string(), std::env::var(name).ok().into()))
         .collect();
     let line = serde_json::json!({"first": arguments.first(), "env": got});
     let starts = std::path::Path::new(&home).join("claude-starts.jsonl");
-    let _ = testkit::LineLog::at(starts).append(line);
+    let _ = testprograms::LineLog::at(starts).append(line);
 }
 
 fn main() {
@@ -47,7 +65,7 @@ fn main() {
             "cwd": std::env::current_dir().ok(),
             "env": env,
         });
-        let _ = testkit::LineLog::at(file).append(started);
+        let _ = testprograms::LineLog::at(file).append(started);
     }
     if arguments.first().is_some_and(|word| word == "-p") {
         let answer = std::env::var_os("FAKE_CLAUDE_ANSWER")
@@ -58,16 +76,16 @@ fn main() {
     hear_first_prompt(&arguments);
     println!("ready");
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {
-        match line.as_str() {
-            "quit" => return,
-            "paint" => print!("{PAINT}"),
-            "size" => {
+        match Typed::from(line.as_str()) {
+            Typed::Quit => return,
+            Typed::Paint => print!("{PAINT}"),
+            Typed::Size => {
                 let (cols, rows) = crossterm::terminal::size().unwrap_or((0, 0));
                 println!("size {cols}x{rows}");
             }
-            _ => {
-                log_line(&line);
-                println!("got: {line}");
+            Typed::Text(text) => {
+                log_line(text);
+                println!("got: {text}");
             }
         }
     }
@@ -109,5 +127,5 @@ fn log_line(line: &str) {
     let Some(log) = std::env::var_os("FAKE_TTY_LOG") else {
         return;
     };
-    let _ = testkit::LineLog::at(log).append(line);
+    let _ = testprograms::LineLog::at(log).append(line);
 }

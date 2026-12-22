@@ -1,0 +1,90 @@
+[package]
+name = "testprograms"
+description = "The small programs the tests start (the fakes of claude, agy, docker...) and the ones a test run starts first; no crate of the app, so they build in seconds"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/all.rs"
+
+[lints]
+workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[dependencies]
+crossterm.workspace = true
+num-traits.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_System_Diagnostics_ToolHelp"] }
+
+[[bin]]
+name = "fake-security"
+path = "src/bin/fake-security.rs"
+test = false
+
+[[bin]]
+name = "fake-tty"
+path = "src/bin/fake-tty.rs"
+test = false
+
+[[bin]]
+name = "fake-claude"
+path = "src/bin/fake-claude.rs"
+test = false
+
+[[bin]]
+name = "fake-agy"
+path = "src/bin/fake-agy.rs"
+test = false
+
+[[bin]]
+name = "fake-docker"
+path = "src/bin/fake-docker.rs"
+test = false
+
+[[bin]]
+name = "fake-installer"
+path = "src/bin/fake-installer.rs"
+test = false
+
+[[bin]]
+name = "fake-launchctl"
+path = "src/bin/fake-launchctl.rs"
+test = false
+
+[[bin]]
+name = "fake-tmux"
+path = "src/bin/fake-tmux.rs"
+test = false
+
+[[bin]]
+name = "warm-fakes"
+path = "src/bin/warm-fakes.rs"
+test = false
+
+[[bin]]
+name = "sweep-leftovers"
+path = "src/bin/sweep-leftovers.rs"
+test = false
+
+[[bin]]
+name = "suite-home"
+path = "src/bin/suite-home.rs"
+test = false
+
+[[bin]]
+name = "stack-on-term"
+path = "src/bin/stack-on-term.rs"
+test = false

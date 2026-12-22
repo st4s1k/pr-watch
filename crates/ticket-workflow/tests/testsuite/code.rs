@@ -1013,6 +1013,12 @@ mod code_shape {
             .then(|| (*name).to_string())
     }
 
+    pub(crate) fn is_test_crate(path: &str) -> bool {
+        ["crates/testkit/", "crates/testprograms/"]
+            .iter()
+            .any(|folder| path.starts_with(folder))
+    }
+
     pub(crate) fn is_test_path(parts: &[&str]) -> bool {
         parts
             .iter()
@@ -2139,6 +2145,7 @@ mod crates_layout {
             "crates/pr-watch",
             "crates/ticket-workflow",
             "crates/testkit",
+            "crates/testprograms",
         ] {
             assert!(
                 folders.iter().any(|folder| folder == part),
@@ -2164,6 +2171,99 @@ mod crates_layout {
         old_paths("see rust/features/pr, `rust/prw/tests`, rust-fix/rust/target and dev/queue/rust/ and crates/prw"),
         ["rust/features", "rust/prw"]
     );
+    }
+}
+
+mod nextest_setup {
+    use super::code_shape::root;
+
+    const FILES: [&str; 4] = [
+        ".config/nextest.toml",
+        "dev/board-window/.config/nextest.toml",
+        "dev/cargo-slot/.config/nextest.toml",
+        "dev/ticketboard/crates/ticketboard/.config/nextest.toml",
+    ];
+
+    struct Command {
+        packages: Vec<String>,
+        program: Option<String>,
+    }
+
+    impl Command {
+        fn all_in(text: &str) -> Vec<Command> {
+            text.lines()
+                .filter_map(|line| line.strip_prefix("command = \"cargo ")?.strip_suffix('"'))
+                .map(|words| {
+                    let words: Vec<&str> = words.split_whitespace().collect();
+                    let after = |flag: &str| -> Vec<String> {
+                        words
+                            .windows(2)
+                            .filter(|pair| pair[0] == flag)
+                            .map(|pair| pair[1].to_string())
+                            .collect()
+                    };
+                    Command {
+                        packages: after("-p"),
+                        program: after("--bin").pop(),
+                    }
+                })
+                .collect()
+        }
+    }
+
+    fn filters_that_start(text: &str, script: &str) -> Vec<String> {
+        text.split("\n[")
+            .filter(|table| {
+                table.lines().any(|line| {
+                    line.starts_with("setup = ") && line.contains(&format!("'{script}'"))
+                })
+            })
+            .filter_map(|table| {
+                table
+                    .lines()
+                    .find_map(|line| line.strip_prefix("filter = "))
+                    .map(String::from)
+            })
+            .collect()
+    }
+
+    fn read(file: &str) -> String {
+        std::fs::read_to_string(root().join(file)).unwrap_or_else(|why| panic!("{file}: {why}"))
+    }
+
+    #[test]
+    fn every_set_up_command_builds_a_helper_program_from_the_test_programs_crate() {
+        for file in FILES {
+            let commands = Command::all_in(&read(file));
+            assert!(!commands.is_empty(), "{file} has no set-up command");
+            for command in commands {
+                assert!(
+                    !command.packages.iter().any(|package| package == "testkit"),
+                    "{file} builds testkit, which links the app's store"
+                );
+                if let Some(program) = command.program {
+                    assert_eq!(command.packages, ["testprograms"], "{file}: {program}");
+                }
+            }
+        }
+        let fakes = Command::all_in(&read(FILES[0]))
+            .into_iter()
+            .filter(|command| command.program.is_none() && command.packages == ["testprograms"])
+            .count();
+        assert_eq!(fakes, 1, "one command builds the fakes, and nothing else");
+    }
+
+    #[test]
+    fn the_dev_chats_tests_wait_for_no_program_of_the_app() {
+        let filters = filters_that_start(&read(FILES[0]), "programs");
+        assert!(!filters.is_empty(), "no filter starts `programs`");
+        for part in filters.iter().flat_map(|filter| filter.split(" | ")) {
+            assert!(part.contains("package("), "`{part}` names no package");
+            assert!(
+                !part.contains("package(prw-app)") || part.contains("kind(test)"),
+                "`{part}` builds the app's programs for the unit tests of prw-app, `devchat::` too"
+            );
+        }
     }
 }
 
@@ -3455,6 +3555,20 @@ let d = foo::MockBoard::new();
         assert!(
             named.is_empty(),
             "{named:?} name an old port: name `GitHost`"
+        );
+    }
+
+    #[test]
+    fn the_test_programs_crate_names_no_crate_of_the_app() {
+        let deps =
+            dependencies_of(&metadata(), "testprograms").expect("testprograms is in the workspace");
+        let wrong: Vec<&String> = deps
+            .iter()
+            .filter(|dep| dep.starts_with("prw-") || dep.as_str() == "testkit")
+            .collect();
+        assert!(
+            wrong.is_empty(),
+            "testprograms names {wrong:?}: each first test run would build them for a small program"
         );
     }
 
@@ -4973,7 +5087,7 @@ mod local_paths {
     use std::collections::BTreeSet;
     use std::path::Path;
 
-    use super::code_shape::root;
+    use super::code_shape::{is_test_crate, root};
 
     const METHODS: [&str; 7] = [
         "split",
@@ -5101,7 +5215,7 @@ mod local_paths {
             }
             if !path.starts_with("crates/")
                 || path.contains("/tests/")
-                || path.starts_with("crates/testkit/")
+                || is_test_crate(&path)
                 || path == "crates/types/src/hostpath.rs"
             {
                 continue;
@@ -6300,6 +6414,7 @@ mod skills_name_no_gh {
 }
 
 mod no_gh {
+    use super::code_shape::is_test_crate;
     use regex::Regex;
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -6334,7 +6449,7 @@ mod no_gh {
             if path.extension().is_none_or(|ext| ext != "rs")
                 || !rel.contains("/src/")
                 || rel.contains("/tests/")
-                || rel.starts_with("crates/testkit/")
+                || is_test_crate(&rel)
                 || rel == "crates/features/switch/src/old_files/names.rs"
                 || rel == "crates/features/guard/src/keptoff.rs"
             {
@@ -7185,7 +7300,7 @@ mod note_owners {
 }
 
 mod no_dropped_saves {
-    use super::code_shape::{literal_end, root};
+    use super::code_shape::{is_test_crate, literal_end, root};
     use regex::Regex;
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -7328,7 +7443,7 @@ fn sample() {
                 || !rel.contains("/src/")
                 || rel.contains("/tests/")
                 || rel.ends_with("/tests.rs")
-                || rel.starts_with("crates/testkit/")
+                || is_test_crate(&rel)
             {
                 continue;
             }
@@ -8372,6 +8487,7 @@ mod writer_jobs {
 }
 
 mod safe_file_writes {
+    use super::code_shape::is_test_crate;
     use std::collections::BTreeMap;
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -8432,7 +8548,7 @@ mod safe_file_writes {
                 || !rel.contains("/src/")
                 || rel.contains("/tests/")
                 || rel.ends_with("/tests.rs")
-                || rel.starts_with("crates/testkit/")
+                || is_test_crate(&rel)
                 || rel == "crates/types/src/safefile.rs"
             {
                 continue;

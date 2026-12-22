@@ -21,7 +21,7 @@ setup = ["day"]
 
 # Cloud runs use --profile ci with the root workspace's Unix stack wrapper and a 30 s grace period (2026-12-19).
 [scripts.setup.stack-wrapper]
-command = "cargo build --quiet --manifest-path ../../Cargo.toml -p testkit --bin stack-on-term"
+command = "cargo build --quiet --manifest-path ../../Cargo.toml -p testprograms --bin stack-on-term"
 
 [scripts.wrapper.stack-on-term]
 command = { command-line = "../../target/debug/stack-on-term", relative-to = "workspace-root" }

@@ -7,34 +7,24 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Once;
 
 use serde_json::{json, Value};
+use testprograms::{kill_group, QuietStart};
 
 use crate::github::FakeGithub;
 
 pub const TOKEN: &str = "test-token";
 
-const BUILD_FAKES: &str =
-    "cargo build -p testkit -p prw-host -p pr-watch -p ticket-workflow --bins";
+const BUILD_FAKES: &str = "cargo build -p testprograms --bins";
 
 static COUNT: AtomicUsize = AtomicUsize::new(0);
 static WORLDS: AtomicUsize = AtomicUsize::new(0);
 static BUILT: Once = Once::new();
 
-pub const QUIET_START: [(&str, &str); 7] = [
-    ("DISABLE_TELEMETRY", "1"),
-    ("DISABLE_ERROR_REPORTING", "1"),
-    ("DISABLE_FEEDBACK_COMMAND", "1"),
-    ("DISABLE_BUG_COMMAND", "1"),
-    ("CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY", "1"),
-    ("DO_NOT_TRACK", "1"),
-    ("CLAUDE_CODE_ENABLE_CFC", "0"),
-];
-
 pub fn assert_quiet_start(start: &Value) {
     let Some(env) = start["env"].as_object() else {
         panic!("an env: {start}");
     };
-    assert_eq!(env.len(), QUIET_START.len(), "{start}");
-    for (name, value) in QUIET_START {
+    assert_eq!(env.len(), QuietStart::ENV.len(), "{start}");
+    for (name, value) in QuietStart::ENV {
         assert_eq!(env[name], value, "{name} in {start}");
     }
 }
@@ -345,7 +335,7 @@ impl Sandbox {
             .env_remove("PRW_PLAN_ADDRESS")
             .env_remove("PRW_NOW")
             .env_remove("PR_WATCH_DEV_HOME");
-        for (name, _) in QUIET_START {
+        for (name, _) in QuietStart::ENV {
             command.env_remove(name);
         }
         command
@@ -469,19 +459,6 @@ impl Sandbox {
     }
 }
 
-pub(crate) fn kill_group(pid: u64) {
-    #[cfg(unix)]
-    if let Some(group) = libc::pid_t::try_from(pid).ok().filter(|group| *group > 1) {
-        unsafe { libc::kill(-group, libc::SIGKILL) };
-    }
-    #[cfg(windows)]
-    let _ = Command::new("taskkill")
-        .args(["/F", "/T", "/PID", &pid.to_string()])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-}
-
 fn exe(name: &str) -> String {
     format!("{name}{}", env::consts::EXE_SUFFIX)
 }
@@ -496,7 +473,7 @@ pub fn build_fakes(cargo: &Path, manifest: &Path, target: &Path, under_nextest: 
             "build",
             "--quiet",
             "-p",
-            "testkit",
+            "testprograms",
             "-p",
             "prw-host",
             "--bins",

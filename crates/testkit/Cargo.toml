@@ -1,6 +1,6 @@
 [package]
 name = "testkit"
-description = "The outside tests' kit: the sandbox and the fakes (GitHub HTTP, claude, Jira, git remotes)"
+description = "The outside tests' kit: the sandbox and the servers inside a test (GitHub HTTP, Jira), and git remotes"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,80 +15,13 @@ path = "tests/all.rs"
 workspace = true
 
 [dependencies]
-crossterm.workspace = true
-num-traits.workspace = true
 proptest.workspace = true
 prw-store.workspace = true
 prw-types.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-
-[target.'cfg(unix)'.dependencies]
-libc.workspace = true
-
-[target.'cfg(windows)'.dependencies]
-windows-sys = { workspace = true, features = ["Win32_System_Diagnostics_ToolHelp"] }
-
-[[bin]]
-name = "fake-security"
-path = "src/bin/fake-security.rs"
-test = false
-
-[[bin]]
-name = "fake-tty"
-path = "src/bin/fake-tty.rs"
-test = false
-
-[[bin]]
-name = "fake-claude"
-path = "src/bin/fake-claude.rs"
-test = false
-
-[[bin]]
-name = "fake-agy"
-path = "src/bin/fake-agy.rs"
-test = false
-
-[[bin]]
-name = "fake-docker"
-path = "src/bin/fake-docker.rs"
-test = false
-
-[[bin]]
-name = "fake-installer"
-path = "src/bin/fake-installer.rs"
-test = false
-
-[[bin]]
-name = "fake-launchctl"
-path = "src/bin/fake-launchctl.rs"
-test = false
-
-[[bin]]
-name = "fake-tmux"
-path = "src/bin/fake-tmux.rs"
-test = false
+testprograms = { path = "../testprograms" }
 
 [lib]
 test = false
 doctest = false
-
-[[bin]]
-name = "warm-fakes"
-path = "src/bin/warm-fakes.rs"
-test = false
-
-[[bin]]
-name = "sweep-leftovers"
-path = "src/bin/sweep-leftovers.rs"
-test = false
-
-[[bin]]
-name = "suite-home"
-path = "src/bin/suite-home.rs"
-test = false
-
-[[bin]]
-name = "stack-on-term"
-path = "src/bin/stack-on-term.rs"
-test = false

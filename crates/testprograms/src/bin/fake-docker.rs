@@ -7,7 +7,7 @@ fn main() {
     if let Ok(log) = std::env::var("FAKE_DOCKER_LOG") {
         let host = std::env::var("DOCKER_HOST").unwrap_or_default();
         let call = format!("{} host={host}", args.join(" "));
-        testkit::LineLog::at(log)
+        testprograms::LineLog::at(log)
             .append(call)
             .unwrap_or_else(|why| panic!("the call log is written: {why}"));
     }

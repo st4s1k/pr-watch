@@ -6932,13 +6932,21 @@ checksum = "8f50febec83f5ee1df3015341d8bd429f2d1cc62bcba7ea2076759d315084683"
 name = "testkit"
 version = "0.1.0"
 dependencies = [
- "crossterm",
- "libc",
- "num-traits",
  "proptest",
  "prw-store",
  "prw-types",
  "serde",
+ "serde_json",
+ "testprograms",
+]
+
+[[package]]
+name = "testprograms"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "libc",
+ "num-traits",
  "serde_json",
  "windows-sys 0.61.2",
 ]

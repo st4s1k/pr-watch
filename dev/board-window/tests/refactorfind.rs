@@ -647,6 +647,21 @@ fn repaired_measures_rank_crates_like_other_measures() {
 }
 
 #[test]
+fn read_prompt_lists_the_decisions_as_titles_from_the_repo_it_reads() {
+    let crates = vec![(
+        "guard".to_string(),
+        vec![measure(Kind::File, "crates/features/guard/src/big.rs", 400)],
+    )];
+    let prompt = read_prompt("/t", "/r", &crates);
+    for words in [
+        "](decisions.*/\\1/p' /r/DECISIONS.md`",
+        "grep -lF \"<some words of the title>\" /r/decisions/*.md`",
+    ] {
+        assert!(prompt.contains(words), "{words}: {prompt}");
+    }
+}
+
+#[test]
 fn read_prompt_names_repaired_files_and_tells_the_read_to_start_with_them() {
     let crates = vec![
         (

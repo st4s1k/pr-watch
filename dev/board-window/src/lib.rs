@@ -28,6 +28,7 @@ pub mod days;
 pub mod dayscale;
 pub mod dayview;
 mod daywho;
+pub mod decisionlist;
 pub mod decisionswriting;
 pub mod devchat;
 pub mod digscard;

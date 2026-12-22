@@ -1,6 +1,7 @@
 use super::checks::Flag;
 use super::world::{Entry, Fate, Place, World};
 use crate::cmds::devhome::DevHome;
+use crate::decisionlist::DecisionList;
 use crate::program::PROGRAM;
 use crate::reader::items::{dots_off, lanes};
 use crate::reader::jobclock::{DAY, WEEK};
@@ -192,7 +193,7 @@ pub fn prompt(
     new_titles: &[&String],
     flags: &[Flag],
 ) -> String {
-    let (tools_dir, repo_dir) = (tools.display(), world.repo.display());
+    let tools_dir = tools.display();
     let home = DevHome::of(tools);
     let home = home.display();
     let groom = format!("{tools_dir}/{PROGRAM} run groom");
@@ -236,9 +237,10 @@ pub fn prompt(
         crate::cmds::groomrun::FOLD_BY_FEATURE,
         crate::cmds::groomrun::FOLD_PARTS,
     );
+    let decisions = DecisionList::ask_on_main(&world.repo);
     let _ = write!(
         text,
-        "\nCheck each item against DECISIONS.md (git -C {repo_dir} show origin/main:DECISIONS.md, its lines starting \"- **\"; a decision is a file in decisions/, open the ones an item touches) and \
+        "\nCheck each item against DECISIONS.md ({decisions}) and \
          against every other item: does it still agree with the decisions' meaning, does another item ask the same in other words, \
          is a later item still worth doing, is an item's Needs the real reason it waits. Open an item's file only to decide it. \
          You move items yourself, with {groom} (<list> is queue, bugs, refactor or tools). \

@@ -1,11 +1,13 @@
 use super::analyze::{Analyzer, Finding};
 use super::scorecard::{Scorecard, TrackedFix};
+use crate::decisionlist::DecisionList;
 use crate::queue::checks::Checks;
 use crate::queue::devbug::DevBug;
 use crate::queue::text::{slug, title_of_text};
 use prw_core::trace::Line;
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::path::Path;
 
 pub const DECISION: &str = "PR Watch measures itself with tracing spans, kept a week; slow parts become bugs through Errors triage (2026-11-27).";
 const MAX_DIRECT_BUGS: usize = 3;
@@ -190,7 +192,7 @@ impl OptimizerEngine {
             "You are the optimizer's bottleneck dig session, and nobody is watching.\n\
              Day: {day}. Bottleneck #1: {} ({}, {gain}, budget {}).\n\
              Scorecard: {}.\n\
-             Investigate the root cause in {} (and dev tools in {}). Read DECISIONS.md's `- **` lines first.\n\
+             Investigate the root cause in {} (and dev tools in {}). Read the settled choices first ({}).\n\
              Decide whether the fix is purely internal to dev tools (all changed files under dev/, no app UI, no DECISIONS.md) or needs maintainer input.\n\
              Reply with:\n\
              SCOPE: dev-only   (or SCOPE: needs-maintainer)\n\
@@ -207,7 +209,8 @@ impl OptimizerEngine {
             top.budget,
             card.summary_tip(),
             places.repo,
-            places.tools
+            places.tools,
+            DecisionList::ask_in(Path::new(&places.repo))
         )
     }
 

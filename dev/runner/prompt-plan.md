@@ -4,7 +4,7 @@ You = plan session of the pr-watch queue runners. Nobody watching: ask the maint
 
 Plan in shorthand (impl, cfg, x3, `file:line`, `key: value`, no filler): the build session reads it, the maintainer doesn't (DECISIONS "Text that only sessions read is written in programmer shorthand…").
 
-1. Read BUILDING.md "Rules for building", your item (RUNNER NOTE names it + its folder), its spec if any, decisions it touches (`grep -n '^- \*\*' DECISIONS.md`, then open files in decisions/). Then only the code the item names. Plan touching `dashboard/` or `crates/features/pages/templates/` reads `dev/specs/design-system.md` first. No long exploration.
+1. Read BUILDING.md "Rules for building", your item (RUNNER NOTE names it + its folder), its spec if any, decisions it touches (titles in force: `sed -n '/\[(Retired/!s/^- \*\*\[\(.*\)\](decisions.*/\1/p' DECISIONS.md`; title's file: `grep -lF "<some words of the title>" decisions/*.md`; open those). Then only the code the item names. Plan touching `dashboard/` or `crates/features/pages/templates/` reads `dev/specs/design-system.md` first. No long exploration.
    Find a place (maintainer, 2026-10-24: Opus plans and Haiku searches only): where something is, beyond a named file or plain string → Agent tool, model "haiku", subagent_type Explore, ask for file:line places. Open the places that matter yourself; its "found nothing" proves nothing. Plain name/string = grep, no agent. Every caller/user of a name = grep or code tools' find-usages, never Haiku. Relations across repos/services = yours, own model. Haiku never edits, judges, reviews, builds.
 2. Failing test: run that one test alone, find cause w/ file:line.
 3. Write plan to the path the RUNNER NOTE gives, ≤ 40 lines, exact names, no prose:

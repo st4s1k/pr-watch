@@ -1,5 +1,6 @@
 use super::{limited, queueadd};
 use crate::cmds::devhome::DevHome;
+use crate::decisionlist::DecisionList;
 use crate::queue::checks::Checks;
 use crate::queue::text::slug_of;
 use crate::reader::holds::pause_id;
@@ -188,10 +189,11 @@ pub fn read_prompt(tools: &str, repo: &str, crates: &[(String, Vec<Measure>)]) -
         }
         out
     });
+    let decisions = DecisionList::ask_in(Path::new(repo));
     format!(
         "You are the finder's weekly read, and nobody is watching. The measures name these crates:\n{named}\n\
          Read these crates' code in {repo} and find what counts miss: a wrong owner, bug-prone code, a rule written twice. Read \
-         DECISIONS.md's `- **` lines first. Leave the dev tools ({tools}) alone.\n\
+         the settled choices first ({decisions}). Leave the dev tools ({tools}) alone.\n\
          Write at most {MOST_ITEMS} items. A refactor changes no behaviour, and its tests pass unchanged. A bug goes to bugs.\n\
          Write each item in your answer as this block:\n\
          ITEM <refactor|bugs> <kebab-name>\n\

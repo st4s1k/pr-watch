@@ -5,7 +5,9 @@ Settled choices and why. Do not reopen one without the maintainer. What is being
 
 Each decision is a file in `decisions/`: `decisions/<name>.md`, with the rule's title, the date, its section and its state
 in a small header, then its body: the rule, its Why, every Then and every `Was: …`. This file lists them, one line each,
-as MEMORY.md lists its notes. Read the list (`grep -n '^- \*\*' DECISIONS.md`), then open the files your work touches.
+as MEMORY.md lists its notes. List the titles in force with
+`sed -n '/\[(Retired/!s/^- \*\*\[\(.*\)\](decisions.*/\1/p' DECISIONS.md`. A title's file:
+`grep -lF "<some words of the title>" decisions/*.md`. Open the files your work touches.
 
 The bar for a new entry is that the choice is hard to undo, surprising without its reason, and a real trade-off. A yes
 that changes an entry here always goes in, as a Then. A smaller yes stays in its queue item's Confirmed line.

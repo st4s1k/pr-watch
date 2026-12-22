@@ -1001,7 +1001,7 @@ agy --model gemini-4-neon-high
 | 4 | This file, sections 5 and 7 | The parts, their order, the open questions |
 | 5 | `~/.pr-watch-dev/topics/watch-followups.md`, the lines tagged [agy-cli] and [agy-by-size] | Where the dev chat stopped |
 | 6 | `~/.pr-watch-dev/topics/agy-four-sources.brief.md` | The six sources build, in flight on 2026-12-04 |
-| 7 | `grep -n '^- \*\*' DECISIONS.md`, then the files your part touches | The settled choices |
+| 7 | `sed -n '/\[(Retired/!s/^- \*\*\[\(.*\)\](decisions.*/\1/p' DECISIONS.md`, then the files your part touches (`grep -lF "<some words of the title>" decisions/*.md` names a title's file) | The settled choices |
 | 8 | `dev/memory/MEMORY.md`, then the notes your part touches | How the maintainer wants the work done |
 
 ### 6.3 Before each item and each push

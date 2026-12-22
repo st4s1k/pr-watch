@@ -1,5 +1,6 @@
 use crate::away::Away;
 use crate::cmds::usage::chatroom::ChatRoom;
+use crate::decisionlist::DecisionList;
 use crate::topics;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
@@ -189,7 +190,10 @@ impl DevChat {
                 "pr-watch-dev = devboard dock chat, in {}.",
                 checkout.display()
             ),
-            "settled choices: titles via grep -n '^- \\*\\*' DECISIONS.md → open decisions/ files your work touches.".to_string(),
+            format!(
+                "settled choices, {}. open the files your work touches.",
+                DecisionList::ask_in(Path::new(""))
+            ),
             "queuing: 1-fix bugs queue at once w/o asking; ask only for UI previews, real trade-offs, or outward actions.".to_string(),
             format!("waiting topics: {}/topics/.", home.display()),
         ];

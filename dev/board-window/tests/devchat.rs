@@ -214,6 +214,20 @@ fn first_words_tells_dev_chat_to_queue_one_fix_bugs_without_asking() {
 }
 
 #[test]
+fn first_words_list_the_decisions_as_titles_and_say_how_a_title_finds_its_file() {
+    use prw_core::cli::Cli;
+    let w = World::new("first-words-decisions");
+    let words = DevChat::first_words_for(&w.0, &w.0.join("dev"), Cli::Claude);
+    for command in [
+        r"sed -n '/\[(Retired/!s/^- \*\*\[\(.*\)\](decisions.*/\1/p' DECISIONS.md",
+        r#"grep -lF "<some words of the title>" decisions/*.md"#,
+    ] {
+        assert!(words.contains(command), "{words}");
+    }
+    assert!(!words.contains("grep -n"), "{words}");
+}
+
+#[test]
 fn first_words_week_line_starts_with_the_local_time_now() {
     use prw_core::cli::Cli;
     let w = World::new("first-words-time-now");

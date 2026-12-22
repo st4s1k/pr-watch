@@ -3,8 +3,8 @@ use crate::chatmodel::{ChatModel, ChatModelPicker};
 use crate::desk::Desk;
 use crate::sendkey::SendKey;
 use eframe::egui::{
-    vec2, Align, Context, Event, Frame, Id, Image, Layout, Margin, RichText, ScrollArea, Sense,
-    Stroke, TextEdit, TextStyle, Ui,
+    vec2, Align, Context, Event, Frame, Id, Image, Label, Layout, Margin, Popup, RichText,
+    ScrollArea, Sense, Stroke, TextEdit, TextStyle, Ui,
 };
 use prw_ui::controls;
 use prw_ui::icons::Icon;
@@ -18,6 +18,11 @@ pub enum BoxGo {
     Pick,
     Picture(usize),
     Model(String, String),
+}
+
+enum RowPress {
+    Picture,
+    Remove,
 }
 
 pub struct ChatBox<'a> {
@@ -50,10 +55,8 @@ impl ChatBox<'_> {
             .inner_margin(Margin::same(theme::COMPOSER_PAD))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                if self.input.adding.is_some() {
-                    self.adding(ui);
-                }
-                let mut go = self.rows(ui);
+                ui.spacing_mut().item_spacing = theme::GAP;
+                let mut go = self.attached(ui);
                 let id = self.id;
                 let focused = ui.memory(|memory| memory.has_focus(id));
                 if focused {
@@ -154,6 +157,7 @@ impl ChatBox<'_> {
 
     fn attach(&mut self, ui: &mut Ui) -> bool {
         let on = self.off.is_empty();
+        let menu = self.id.with("attach");
         let plus = ui
             .add_enabled_ui(on, |ui| {
                 widgets::icon_button_sized(
@@ -162,63 +166,60 @@ impl ChatBox<'_> {
                     "Attach",
                     "Attach",
                     theme::COMPOSER_BUTTON,
-                    self.input.menu,
+                    Popup::is_id_open(ui.ctx(), menu),
                 )
             })
             .inner;
-        if plus.clicked() {
-            self.input.menu = !self.input.menu;
-        }
-        if !self.input.menu {
-            return false;
-        }
-        let (mut closed, mut pick) = (false, false);
-        Frame::menu(ui.style()).show(ui, |ui| {
+        let mut pick = false;
+        Popup::menu(&plus).id(menu).show(|ui| {
             if controls::menu_item(ui, "Picture or file\u{2026}")
-                .on_hover_text("a screenshot, a log file")
+                .on_hover_text("Attach a screenshot, a log or another file")
                 .clicked()
             {
                 pick = true;
-                closed = true;
             }
             if controls::menu_item(ui, "Text\u{2026}")
-                .on_hover_text("pasted text: a thread, notes, a log")
+                .on_hover_text("Attach a text you paste: a thread, notes or a log")
                 .clicked()
             {
                 self.input.adding = Some(AddText::default());
-                closed = true;
             }
         });
-        if closed {
-            self.input.menu = false;
-        }
         pick
+    }
+
+    fn attached(&mut self, ui: &mut Ui) -> Option<BoxGo> {
+        if self.input.adding.is_some() {
+            self.adding(ui);
+        }
+        let go = self.rows(ui);
+        if self.input.adding.is_some() || !self.input.rows.is_empty() {
+            ui.add_space(theme::SMALL_GAP);
+        }
+        go
     }
 
     fn rows(&mut self, ui: &mut Ui) -> Option<BoxGo> {
         let t = theme::tokens(ui.ctx());
         let (mut remove, mut keep, mut open) = (None, None, None);
         for (at, row) in self.input.rows.iter_mut().enumerate() {
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
-                if Self::thumb(ui, row) {
-                    open = Some(BoxGo::Picture(at));
-                }
-                ui.label(RichText::new(row.title()).color(t.text));
-                ui.label(RichText::new(row.note()).color(t.muted));
-                if let Row::Text { pasted, shown, .. } = row {
+            match Self::row_line(ui, row) {
+                Some(RowPress::Picture) => open = Some(BoxGo::Picture(at)),
+                Some(RowPress::Remove) => remove = Some(at),
+                None => {}
+            }
+            if let Row::Text { pasted, shown, .. } = row {
+                ui.horizontal(|ui| {
+                    ui.add_space(theme::THUMB + theme::SMALL_GAP);
                     if *pasted && widgets::link(ui, "Keep it in the message", false).clicked() {
                         keep = Some(at);
                     }
-                    let word = if *shown { "hide" } else { "show" };
+                    let word = if *shown { "Hide" } else { "Show" };
                     if widgets::link(ui, word, false).clicked() {
                         *shown = !*shown;
                     }
-                }
-                if widgets::icon_button(ui, Icon::Cross, &row.remove_name(), false).clicked() {
-                    remove = Some(at);
-                }
-            });
+                });
+            }
             if let Row::Text {
                 text, shown: true, ..
             } = row
@@ -241,6 +242,37 @@ impl ChatBox<'_> {
             self.input.remove(at);
         }
         open
+    }
+
+    fn row_line(ui: &mut Ui, row: &Row) -> Option<RowPress> {
+        let t = theme::tokens(ui.ctx());
+        let height = if row.thumb().is_some() {
+            theme::THUMB
+        } else {
+            theme::ROW
+        };
+        let (picture, remove) = SplitRow::single(SplitRow::icon_button_w())
+            .min_height(height)
+            .show(
+                ui,
+                |ui| {
+                    let pressed = Self::thumb(ui, row);
+                    let note = row.note();
+                    let note_w = SplitRow::label_w(ui, &note).ceil() + ui.spacing().item_spacing.x;
+                    ui.scope(|ui| {
+                        ui.set_max_width((ui.available_width() - note_w).max(0.0));
+                        ui.add(Label::new(RichText::new(row.title()).color(t.text)).truncate());
+                    });
+                    ui.label(RichText::new(note).color(t.muted));
+                    pressed
+                },
+                |ui| widgets::icon_button(ui, Icon::Cross, &row.remove_name(), false).clicked(),
+            );
+        if remove {
+            Some(RowPress::Remove)
+        } else {
+            picture.then_some(RowPress::Picture)
+        }
     }
 
     fn thumb(ui: &mut Ui, row: &Row) -> bool {

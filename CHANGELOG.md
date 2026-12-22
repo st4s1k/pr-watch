@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### What you attach to a message stands in tidy rows
+
+- **Fixed** In a chat's message box, every attached file and text has its name and its × in the same columns. A long name is cut, so its × no longer moves to the next line.
+- **Fixed** The Attach menu opens over the chat and closes with a click outside it or Esc. Before, it pushed the box's buttons aside and stayed until you pressed + again.
+
 ### A chat's messages are easier to tell apart, and say what to do next
 
 - **Changed** Messages from two senders stand further apart than two messages from the same one.

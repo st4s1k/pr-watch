@@ -265,6 +265,69 @@ fn the_picture_rows_name_and_the_text_rows_name_start_at_the_same_x() {
     assert!((picture - text).abs() < 0.5, "{picture} and {text}");
 }
 
+#[test]
+fn every_attached_row_has_its_name_and_its_cross_in_the_same_columns() {
+    let (prw, _) = Watching::new();
+    let mut harness = attach_window("attach-columns.json", prw, FakeDesk::default());
+    let long = "a-very-long-name-of-a-log-file-that-somebody-saved-with-its-date-2026-12-01.log";
+    let input = &mut harness.state_mut().state.chats.current_mut().unwrap().input;
+    input.is_pasted_away(&"word ".repeat(60));
+    input.attach_file(long, b"abc");
+    input.attach_file("b.log", b"abc");
+    harness.run_steps(4);
+    let names = ["Text: pasted text", long, "b.log"].map(|name| harness.get_by_label(name).rect());
+    let crosses = ["Remove the text", &format!("Remove {long}"), "Remove b.log"]
+        .map(|name| harness.get_by_label(name).rect());
+    for (name, cross) in names.iter().zip(&crosses) {
+        assert!((name.left() - names[0].left()).abs() < 0.5, "{names:?}");
+        assert!(
+            (cross.left() - crosses[0].left()).abs() < 0.5,
+            "{crosses:?}"
+        );
+        assert!(
+            (name.center().y - cross.center().y).abs() < 2.0,
+            "{name:?} {cross:?}"
+        );
+        assert!(name.right() < cross.left(), "{name:?} {cross:?}");
+    }
+    harness.get_by_label("Show").click();
+    harness.run_steps(3);
+    harness.get_by_label("Hide");
+}
+
+#[test]
+fn the_attach_menu_opens_over_the_box_and_moves_nothing_in_it() {
+    let (prw, _) = Watching::new();
+    let mut harness = attach_window("attach-menu.json", prw, FakeDesk::default());
+    harness.set_size(egui::vec2(700.0, 900.0));
+    harness.run_steps(6);
+    let places = |harness: &Harness<'static, App>| {
+        ["Attach", "Opus \u{b7} medium", "Send"].map(|name| harness.get_by_label(name).rect())
+    };
+    let before = places(&harness);
+    harness.get_by_label("Attach").click();
+    harness.run_steps(3);
+    harness.get_by_label("Picture or file\u{2026}");
+    assert_eq!(places(&harness), before);
+    harness.get_by_label("Attach").click();
+    harness.run_steps(3);
+    let still = harness.query_by_label("Picture or file\u{2026}");
+    assert!(still.is_none(), "a second press closes the menu");
+}
+
+#[test]
+fn the_fields_of_an_added_text_stand_apart() {
+    let (prw, _) = Watching::new();
+    let mut harness = attach_window("attach-fields.json", prw, FakeDesk::default());
+    let chat = harness.state_mut().state.chats.current_mut().unwrap();
+    chat.input.adding = Some(prw_window::chatinput::AddText::default());
+    harness.run_steps(4);
+    let name = harness.get_by_label("Name").rect();
+    let text = harness.get_by_label("The text").rect();
+    let gap = text.top() - name.bottom();
+    assert!(gap >= prw_ui::theme::GAP.y - 0.5, "{name:?} {text:?}");
+}
+
 fn held(ctx: &egui::Context) -> usize {
     let loaders = ctx.loaders();
     let bytes: usize = loaders

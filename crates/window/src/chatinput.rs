@@ -57,7 +57,8 @@ impl Row {
     }
 
     pub fn count(text: &str) -> String {
-        let digits = text.chars().count().to_string();
+        let count = text.chars().count();
+        let digits = count.to_string();
         let mut grouped = String::new();
         for (at, digit) in digits.chars().enumerate() {
             if at > 0 && (digits.len() - at).is_multiple_of(3) {
@@ -65,7 +66,12 @@ impl Row {
             }
             grouped.push(digit);
         }
-        format!("{grouped} characters")
+        let word = if count == 1 {
+            "character"
+        } else {
+            "characters"
+        };
+        format!("{grouped} {word}")
     }
 
     pub fn thumb(&self) -> Option<ImageSource<'static>> {
@@ -104,7 +110,6 @@ pub enum SlashCommand {
 pub struct ChatInput {
     pub text: String,
     pub rows: Vec<Row>,
-    pub menu: bool,
     pub adding: Option<AddText>,
     pub why: String,
     pub gone: Vec<String>,

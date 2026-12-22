@@ -307,6 +307,7 @@ fn a_quote_goes_into_the_box_line_by_line_after_what_you_typed() {
 fn characters_are_counted_with_a_comma() {
     assert_eq!(Row::count(&"x".repeat(1234)), "1,234 characters");
     assert_eq!(Row::count("abc"), "3 characters");
+    assert_eq!(Row::count("a"), "1 character");
 }
 
 #[test]

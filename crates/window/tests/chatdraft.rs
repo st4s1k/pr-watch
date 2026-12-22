@@ -488,6 +488,13 @@ struct TitleBox {
 }
 
 impl TitleBox {
+    fn with_rows(harness: &mut Harness<'static, App>, rows: usize) -> Self {
+        (1..=12)
+            .map(|times| Self::of(harness, "Close the payment check ".repeat(times).trim_end()))
+            .find(|one| one.rows == rows)
+            .unwrap_or_else(|| panic!("no title takes {rows} lines"))
+    }
+
     fn of(harness: &mut Harness<'static, App>, title: &str) -> Self {
         *typed_title(harness) = title.into();
         harness.run_steps(4);
@@ -533,15 +540,7 @@ impl TitleBox {
 fn the_titles_box_keeps_the_same_space_above_its_first_line_and_below_its_last() {
     let (prw, _) = Watching::new();
     let mut harness = opened("draft-title-space.json", prw);
-    let long = "Close the payment check ".repeat(5);
-    let boxes = [
-        "Close the payment check",
-        "Close the payment check when an order is voided",
-        "Close the payment check when an order is voided, and say in its history who voided it",
-        &long,
-    ]
-    .map(|title| TitleBox::of(&mut harness, title));
-    assert_eq!(boxes.each_ref().map(|one| one.rows), [1, 2, 3, 4]);
+    let boxes = [1, 2, 3, 4].map(|rows| TitleBox::with_rows(&mut harness, rows));
     let uneven: Vec<_> = boxes
         .iter()
         .filter(|one| (one.above - one.below).abs() > 0.5)

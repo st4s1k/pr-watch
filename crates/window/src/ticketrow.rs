@@ -120,7 +120,8 @@ impl RowView<'_> {
                 (line, high)
             })
             .collect();
-        let shape = self.head_shape(ui, under.first().map(|(line, _)| line), room);
+        let key = self.key_galley(ui);
+        let shape = self.head_shape(ui, key.size().x, under.first().map(|(line, _)| line), room);
         let head_high = shape.high();
         let high = head_high + under.iter().map(|(_, high)| high).sum::<f32>();
         let (rect, response) =
@@ -146,12 +147,12 @@ impl RowView<'_> {
             );
         }
         let head = match shape {
-            HeadShape::OneLine => self.wide_head(ui, rect, left, first, first),
+            HeadShape::OneLine => self.wide_head(ui, &key, rect, left, first, first),
             HeadShape::ButtonsBelow => {
-                self.wide_head(ui, rect, left, first, Self::second_line(rect))
+                self.wide_head(ui, &key, rect, left, first, Self::second_line(rect))
             }
             HeadShape::FactsBelow | HeadShape::BesideUnder => {
-                self.narrow_head(ui, rect, left, first)
+                self.narrow_head(ui, &key, rect, left, first)
             }
         };
         let mut top = rect.top() + head_high;
@@ -186,7 +187,7 @@ impl RowView<'_> {
         rect.top() + theme::TICKET_ROW + theme::ROW / 2.0
     }
 
-    fn head_shape(&self, ui: &Ui, under: Option<&Under<'_>>, room: f32) -> HeadShape {
+    fn head_shape(&self, ui: &Ui, key_w: f32, under: Option<&Under<'_>>, room: f32) -> HeadShape {
         if !Density::of(ui.available_width()).is_wide() {
             return if self.icons_fit_beside(ui, under, room) {
                 HeadShape::BesideUnder
@@ -194,14 +195,9 @@ impl RowView<'_> {
                 HeadShape::FactsBelow
             };
         }
-        let title = self.title_width(ui).min(theme::TICKET_TITLE_MIN);
-        let needed = self.key_width(ui)
-            + theme::SMALL_GAP
-            + title
-            + theme::WIDE_GAP
-            + self.buttons_width(ui)
-            + self.look.columns.wide();
-        if needed <= room + theme::WIDE_GAP {
+        let title_room =
+            room - key_w - theme::SMALL_GAP - self.buttons_width(ui) - self.look.columns.wide();
+        if title_room >= theme::TICKET_TITLE_MIN || title_room >= self.title_width(ui) {
             HeadShape::OneLine
         } else {
             HeadShape::ButtonsBelow
@@ -253,7 +249,15 @@ impl RowView<'_> {
             .filter(|(_, action)| !self.look.flags.foot_shown || action.is_chat())
     }
 
-    fn wide_head(&self, ui: &mut Ui, rect: Rect, left: f32, cy: f32, buttons_cy: f32) -> Head {
+    fn wide_head(
+        &self,
+        ui: &mut Ui,
+        key: &Galley,
+        rect: Rect,
+        left: f32,
+        cy: f32,
+        buttons_cy: f32,
+    ) -> Head {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let calm = self.look.stale;
@@ -289,7 +293,7 @@ impl RowView<'_> {
         }
         let (pressed, detail, buttons_left) = self.buttons(ui, left, right, buttons_cy);
         let title_right = if buttons_cy > cy { right } else { buttons_left };
-        let cut = self.key_and_title(ui, left, title_right, cy);
+        let cut = self.key_and_title(ui, key, left, title_right, cy);
         Head {
             pressed,
             detail,
@@ -298,12 +302,12 @@ impl RowView<'_> {
         }
     }
 
-    fn narrow_head(&self, ui: &mut Ui, rect: Rect, left: f32, cy: f32) -> Head {
+    fn narrow_head(&self, ui: &mut Ui, key: &Galley, rect: Rect, left: f32, cy: f32) -> Head {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let calm = self.look.stale;
         let right = (rect.right() - theme::PAD).max(left);
-        let cut = self.key_and_title(ui, left, right, cy);
+        let cut = self.key_and_title(ui, key, left, right, cy);
         let cy2 = Self::second_line(rect);
         let (pressed, detail, buttons_left) = self.buttons(ui, left, right, cy2);
         let meta_right = (buttons_left + theme::WIDE_GAP - theme::SMALL_GAP).max(left);
@@ -370,12 +374,12 @@ impl RowView<'_> {
         self.tip(ui, spot, "points", &self.row.points_tip());
     }
 
-    fn key_words(&self) -> String {
-        format!("{} ↗", self.row.key)
-    }
-
-    fn key_width(&self, ui: &Ui) -> f32 {
-        text_width(ui.ctx(), &self.key_words(), theme::regular(theme::BODY))
+    fn key_galley(&self, ui: &Ui) -> Arc<Galley> {
+        ui.painter().layout_no_wrap(
+            format!("{} ↗", self.row.key),
+            theme::regular(theme::BODY),
+            theme::tokens(ui.ctx()).blue,
+        )
     }
 
     fn title_width(&self, ui: &Ui) -> f32 {
@@ -383,14 +387,10 @@ impl RowView<'_> {
         text_width(ui.ctx(), &self.row.title, font)
     }
 
-    fn key_and_title(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> bool {
+    fn key_and_title(&self, ui: &mut Ui, key: &Galley, left: f32, right: f32, cy: f32) -> bool {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
-        let key = self.key_words();
-        let size = ui
-            .painter()
-            .layout_no_wrap(key.clone(), theme::regular(theme::BODY), t.blue)
-            .size();
+        let size = key.size();
         let avail = (right - left).max(0.0);
         let key_w = size.x.min(avail);
         let at = Rect::from_min_size(
@@ -398,7 +398,8 @@ impl RowView<'_> {
             egui::vec2(key_w, size.y),
         );
         if row.url.is_empty() {
-            let galley = widgets::truncated(ui, &key, theme::regular(theme::BODY), t.blue, key_w);
+            let galley =
+                widgets::truncated(ui, key.text(), theme::regular(theme::BODY), t.blue, key_w);
             let painter = ui.painter_at(at.intersect(ui.clip_rect()));
             painter.galley(at.min, galley, t.blue);
         } else {
@@ -409,7 +410,7 @@ impl RowView<'_> {
             );
             child.set_clip_rect(at.intersect(ui.clip_rect()));
             child.style_mut().wrap_mode = Some(TextWrapMode::Extend);
-            controls::web_link(&mut child, &key, &row.url);
+            controls::web_link(&mut child, key.text(), &row.url);
         }
         let x = left + key_w + theme::SMALL_GAP;
         let (font, colour) = self.title_look(t);

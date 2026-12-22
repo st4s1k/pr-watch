@@ -198,7 +198,7 @@ impl MergedView<'_> {
             WidgetInfo::labeled(
                 Role::Heading,
                 true,
-                format!("{} {count}", self.list.heading),
+                format_args!("{} {count}", self.list.heading),
             )
         });
         let clicked = caret_response
@@ -274,8 +274,7 @@ impl MergedView<'_> {
         );
         let meta_id = ui.make_persistent_id(("merged-meta", &row.key));
         let said = ui.interact(meta_rect, meta_id, Sense::hover());
-        let whole = Self::meta_words(row);
-        said.widget_info(|| WidgetInfo::labeled(Role::Label, true, &whole));
+        said.widget_info(|| WidgetInfo::labeled(Role::Label, true, Self::meta_words(row)));
         ui.painter().galley(meta_rect.min, meta, t.muted);
         let unread = row
             .deploys
@@ -283,7 +282,7 @@ impl MergedView<'_> {
             .filter(|chip| chip.state == Deployed::Unknown)
             .map(|chip| format!("{}: {}", chip.name, chip.why));
         let line = if meta_cut {
-            Some(whole)
+            Some(Self::meta_words(row))
         } else {
             row.by.clone()
         };
@@ -350,9 +349,12 @@ impl MergedView<'_> {
     }
 
     fn meta_words(row: &MergedRow) -> String {
-        let chips: String = row.deploys.iter().map(DeployChip::words).collect();
-        let gone = if row.gone { BRANCH_GONE } else { "" };
-        format!("{} {}{chips}{gone}", row.repo, row.meta)
+        let mut words = format!("{} {}", row.repo, row.meta);
+        words.extend(row.deploys.iter().map(DeployChip::words));
+        if row.gone {
+            words.push_str(BRANCH_GONE);
+        }
+        words
     }
 
     fn meta(ui: &Ui, row: &MergedRow, width: f32) -> std::sync::Arc<egui::Galley> {

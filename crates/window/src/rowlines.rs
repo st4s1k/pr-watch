@@ -58,7 +58,7 @@ pub struct RowLines<'a> {
 
 impl RowLines<'_> {
     pub fn number_width(ui: &Ui, card: &Card) -> f32 {
-        Self::body_width(ui, &card.link_words())
+        Self::body_width(ui, card.link_words())
     }
 
     pub fn fits_wide(room: f32, num_w: f32) -> bool {
@@ -68,7 +68,7 @@ impl RowLines<'_> {
     pub fn wide(&self, ui: &mut Ui, num_w: f32) -> RowDrawn {
         let t = theme::tokens(ui.ctx());
         let link_hovered = self
-            .number(ui, &self.card.link_words(), self.left, self.cy)
+            .number(ui, self.card.link_words(), self.left, self.cy)
             .0;
         let text_left = self.left + num_w + theme::SMALL_GAP;
         let calls_full = self.calls(ui);
@@ -193,7 +193,7 @@ impl RowLines<'_> {
             .into_iter()
             .find(|words| run.fits(ui, Self::body_width(ui, words)));
         if let Some(words) = link.filter(|_| run.part(ui, 0.0)) {
-            let (hovered, end) = self.number(ui, &words, run.x, run.cy);
+            let (hovered, end) = self.number(ui, words, run.x, run.cy);
             link_hovered = hovered;
             run.x = end;
         }
@@ -219,8 +219,8 @@ impl RowLines<'_> {
             spin: slots.spin,
             link: slots.link,
             parts: &part_widths,
-            long_age: Self::body_width(ui, &lr.long()),
-            short_age: Self::body_width(ui, &lr.short()),
+            long_age: Self::body_width(ui, lr.long()),
+            short_age: Self::body_width(ui, lr.short()),
         })
     }
 
@@ -228,10 +228,10 @@ impl RowLines<'_> {
         self.card.last_read.as_ref().filter(|lr| lr.active())
     }
 
-    fn body_width(ui: &Ui, text: &str) -> f32 {
+    fn body_width(ui: &Ui, text: impl Into<String>) -> f32 {
         ui.painter()
             .layout_no_wrap(
-                text.to_string(),
+                text.into(),
                 theme::regular(theme::BODY),
                 Color32::TRANSPARENT,
             )
@@ -262,7 +262,7 @@ impl RowLines<'_> {
         };
         let mut link = self.card.link_words();
         let mut fit = self.fit_for(ui, lr, &slots);
-        let least = slots.link + Self::body_width(ui, BETWEEN) + Self::body_width(ui, &lr.short());
+        let least = slots.link + Self::body_width(ui, BETWEEN) + Self::body_width(ui, lr.short());
         if fit.calls_room < slots.calls || fit.state_room < slots.state || least > room {
             link = self.card.number_words();
             slots.link = Self::body_width(ui, &link);
@@ -315,7 +315,7 @@ impl RowLines<'_> {
             (None, !self.stand.words.is_empty())
         };
         put_sep(ui, &mut x);
-        let (link_hovered, end) = self.number(ui, &link, x, cy);
+        let (link_hovered, end) = self.number(ui, link, x, cy);
         x = end;
         put_sep(ui, &mut x);
         let meta_room = (self.right - x).max(0.0);
@@ -350,11 +350,11 @@ impl RowLines<'_> {
             .galley(Pos2::new(x, cy - galley.size().y / 2.0), galley, colour);
     }
 
-    fn number(&self, ui: &mut Ui, words: &str, left: f32, cy: f32) -> (bool, f32) {
+    fn number(&self, ui: &mut Ui, words: String, left: f32, cy: f32) -> (bool, f32) {
         let t = theme::tokens(ui.ctx());
-        let galley =
-            ui.painter()
-                .layout_no_wrap(words.to_owned(), theme::regular(theme::BODY), t.blue);
+        let galley = ui
+            .painter()
+            .layout_no_wrap(words, theme::regular(theme::BODY), t.blue);
         let rect = Rect::from_min_size(Pos2::new(left, cy - galley.size().y / 2.0), galley.size());
         if self.card.url.is_empty() {
             ui.painter().galley(rect.min, galley, t.blue);
@@ -366,7 +366,7 @@ impl RowLines<'_> {
                 .id_salt(("pr-link", &self.card.key)),
         );
         child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-        controls::web_link(&mut child, words, &self.card.url);
+        controls::web_link(&mut child, galley.text(), &self.card.url);
         (child.ui_contains_pointer(), rect.right())
     }
 

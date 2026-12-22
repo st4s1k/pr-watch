@@ -33,11 +33,200 @@ pub struct SourceInput<'a> {
     pub now: i64,
 }
 
+struct WeekPoints {
+    total: Vec<[f64; 2]>,
+    prwatch: Vec<[f64; 2]>,
+    sessions: Vec<[f64; 2]>,
+}
+
+struct SourceWeek<'a> {
+    input: &'a SourceInput<'a>,
+    start: i64,
+    cal_now: f64,
+    follow_anchor: Option<[f64; 2]>,
+    pause_now: f64,
+    reset_words: String,
+}
+
+impl<'a> SourceWeek<'a> {
+    fn of(input: &'a SourceInput<'a>) -> Self {
+        let now = input.now;
+        let start = input.week_reset - 7 * DAY;
+        let cal_now = SourceView::x_of(start, now);
+        let follow_anchor = (input.limits.mode == Mode::Calendar && input.limits.follow_line)
+            .then(|| SourceView::follow_anchor(start, now, input.snaps, input.week_used));
+        Self {
+            input,
+            start,
+            cal_now,
+            follow_anchor,
+            pause_now: input.limits.pause_cal(cal_now, now, follow_anchor, 0.0),
+            reset_words: UsageWords::at(input.week_reset, now),
+        }
+    }
+
+    fn points(&self, week_snaps: &[Snap]) -> WeekPoints {
+        let series = |value: fn(&Snap) -> f64| -> Vec<[f64; 2]> {
+            week_snaps
+                .iter()
+                .map(|s| [SourceView::x_of(self.start, s.at), value(s)])
+                .collect()
+        };
+        let mut points = WeekPoints {
+            total: series(|s| s.total),
+            prwatch: series(|s| s.prwatch),
+            sessions: series(|s| (s.total - s.prwatch).max(0.0)),
+        };
+        if points.total.last().is_none_or(|p| self.cal_now > p[0]) {
+            let used = self.input.week_used;
+            let prw = self.input.prwatch_used.clamp(0.0, used);
+            points.total.push([self.cal_now, used]);
+            points.prwatch.push([self.cal_now, prw]);
+            points.sessions.push([self.cal_now, (used - prw).max(0.0)]);
+        }
+        points
+    }
+
+    fn ahead(&self) -> f64 {
+        self.input.week_used - self.cal_now
+    }
+
+    fn ahead_over_gate(&self) -> bool {
+        self.input.limits.mode == Mode::Calendar && self.input.week_used > self.pause_now
+    }
+
+    fn pace_words(&self) -> String {
+        let ahead = self.ahead();
+        if ahead >= 0.05 {
+            format!("+{ahead:.1} % ahead")
+        } else if ahead <= -0.05 {
+            format!("{ahead:.1} % behind")
+        } else {
+            "On pace".into()
+        }
+    }
+
+    fn week_tone(&self) -> &'static str {
+        if self.input.week_used >= 100.0 || self.ahead_over_gate() {
+            "red"
+        } else if self.ahead() > 0.0 {
+            "amber"
+        } else {
+            "green"
+        }
+    }
+
+    fn pace_tone(&self) -> &'static str {
+        if self.ahead_over_gate() {
+            "red"
+        } else if self.ahead() > 0.0 {
+            "amber"
+        } else {
+            "muted"
+        }
+    }
+
+    fn run_out_words(&self, x: f64) -> String {
+        UsageWords::at(SourceView::at_x(self.start, x), self.input.now)
+    }
+
+    fn runs_out_kpi(&self, run_out_x: Option<f64>) -> KpiRunsOut {
+        let (value, tone) = if self.input.week_used >= 100.0 {
+            ("Out".to_string(), "red")
+        } else if let Some(x) = run_out_x {
+            (self.run_out_words(x), "red")
+        } else {
+            (format!("Not before {}", self.reset_words), "green")
+        };
+        KpiRunsOut {
+            value,
+            tone: tone.to_string(),
+            note: "at this week's pace".to_string(),
+        }
+    }
+
+    fn pause_curve(&self, drop: f64) -> Vec<[f64; 2]> {
+        let limits = self.input.limits;
+        if limits.mode != Mode::Calendar {
+            return Vec::new();
+        }
+        SourceView::curve_points(|x| limits.pause_cal(x, self.input.now, self.follow_anchor, drop))
+    }
+
+    fn go_on_curve(&self) -> Vec<[f64; 2]> {
+        if !self.input.limits.resume {
+            return Vec::new();
+        }
+        self.pause_curve(self.input.limits.pace_gap())
+    }
+
+    fn follow_line(&self) -> Vec<[f64; 2]> {
+        self.follow_anchor
+            .map_or_else(Vec::new, |anchor| vec![anchor, [100.0, 100.0]])
+    }
+
+    fn axis_tags(&self) -> Vec<AxisTagRow> {
+        let used = self.input.week_used;
+        let mut tags = vec![AxisTagRow {
+            words: format!("{:.0} %", used.round()),
+            tone: self.week_tone().to_string(),
+            y: used,
+        }];
+        if self.input.limits.mode == Mode::Calendar {
+            tags.push(AxisTagRow {
+                words: format!("Pause {:.0} %", self.pause_now.round()),
+                tone: "violet".to_string(),
+                y: self.pause_now,
+            });
+        }
+        tags
+    }
+
+    fn five_hour_kpi(&self) -> Option<KpiFiveHour> {
+        self.input.window_used.map(|w| KpiFiveHour {
+            value: format!("{w:.0} %"),
+            note: self.input.window_reset.map_or_else(String::new, |r| {
+                format!("Resets {}", UsageWords::at(r, self.input.now))
+            }),
+            tone: "plain".to_string(),
+        })
+    }
+
+    fn week_kpi(&self) -> KpiWeek {
+        let held_line = self.input.held_line;
+        KpiWeek {
+            value: format!("{:.1} %", self.input.week_used),
+            note: format!("Resets {}", self.reset_words),
+            pace: self.pace_words(),
+            pace_tone: self.pace_tone().to_string(),
+            held: (!held_line.is_empty()).then(|| held_line.to_string()),
+            held_tone: "amber".to_string(),
+        }
+    }
+
+    fn summary(&self) -> String {
+        let mut parts = vec![format!("{:.1} % week used", self.input.week_used)];
+        if let Some(w) = self.input.window_used {
+            parts.push(format!("{w:.0} % 5h used"));
+        }
+        parts.push(format!("resets {}", self.reset_words));
+        if self.input.read_at > 0 {
+            let read = UsageWords::at(self.input.read_at, self.input.now);
+            parts.push(format!("read {read}"));
+        }
+        parts.join(" · ")
+    }
+}
+
 pub struct SourceView;
 
 impl SourceView {
     fn x_of(week_start: i64, at: i64) -> f64 {
         ((at - week_start).to_f64().unwrap_or_default() / WEEK_SECS * 100.0).clamp(0.0, 100.0)
+    }
+
+    fn at_x(week_start: i64, x: f64) -> i64 {
+        week_start + ((x / 100.0) * WEEK_SECS).round().to_i64().unwrap_or(0)
     }
 
     fn day_marks(week_start: i64) -> Vec<(f64, String)> {
@@ -202,7 +391,7 @@ impl SourceView {
             ),
             Mode::Workdays => {
                 let cap_at = |x: f64| {
-                    let at = week_start + ((x / 100.0) * WEEK_SECS).round().to_i64().unwrap_or(0);
+                    let at = Self::at_x(week_start, x);
                     (100.0 - input.limits.workdays_kept(at, week_reset)).max(0.0)
                 };
                 Zig::of(
@@ -248,200 +437,73 @@ impl SourceView {
     pub fn typed(input: &SourceInput<'_>) -> UsageSource {
         let now = input.now;
         let week_reset = input.week_reset;
-        let week_start = week_reset - 7 * DAY;
-        let cal_now = Self::x_of(week_start, now);
-        let reset_words = UsageWords::at(week_reset, now);
-
+        let week = SourceWeek::of(input);
+        let week_start = week.start;
+        let cal_now = week.cal_now;
+        let anchor = week.follow_anchor;
         let week_snaps: Vec<Snap> = input
             .snaps
             .iter()
             .copied()
             .filter(|s| s.at >= week_start)
             .collect();
-        let mut total_pts: Vec<[f64; 2]> = week_snaps
-            .iter()
-            .map(|s| [Self::x_of(week_start, s.at), s.total])
-            .collect();
-        let mut prw_pts: Vec<[f64; 2]> = week_snaps
-            .iter()
-            .map(|s| [Self::x_of(week_start, s.at), s.prwatch])
-            .collect();
-        let mut sess_pts: Vec<[f64; 2]> = week_snaps
-            .iter()
-            .map(|s| [Self::x_of(week_start, s.at), (s.total - s.prwatch).max(0.0)])
-            .collect();
-        if total_pts.last().is_none_or(|p| cal_now > p[0]) {
-            let prw = input.prwatch_used.clamp(0.0, input.week_used);
-            total_pts.push([cal_now, input.week_used]);
-            prw_pts.push([cal_now, prw]);
-            sess_pts.push([cal_now, (input.week_used - prw).max(0.0)]);
-        }
-
-        let follow_anchor = (input.limits.mode == Mode::Calendar && input.limits.follow_line)
-            .then(|| Self::follow_anchor(week_start, now, &week_snaps, input.week_used));
-        let pause_now = input.limits.pause_cal(cal_now, now, follow_anchor, 0.0);
-        let diff = input.week_used - cal_now;
-        let pace_words = if diff >= 0.05 {
-            format!("+{diff:.1} % ahead")
-        } else if diff <= -0.05 {
-            format!("{diff:.1} % behind")
-        } else {
-            "On pace".into()
-        };
-        let ahead_over_gate = input.limits.mode == Mode::Calendar && input.week_used > pause_now;
-        let week_tone = if input.week_used >= 100.0 || ahead_over_gate {
-            "red"
-        } else if diff > 0.0 {
-            "amber"
-        } else {
-            "green"
-        };
-        let pace_tone = if ahead_over_gate {
-            "red"
-        } else if diff > 0.0 {
-            "amber"
-        } else {
-            "muted"
-        };
-
+        let points = week.points(&week_snaps);
         let free_from = 100.0 - f64::from(limits::LAST_HOURS) * zigzag::HOUR;
-        let (zig_pts, run_out_x) = Self::zig_path(
-            input,
-            week_start,
-            cal_now,
-            follow_anchor,
-            &total_pts,
-            free_from,
-        );
-        let run_out = run_out_x.map(|x| {
-            let at = week_start + ((x / 100.0) * WEEK_SECS).round().to_i64().unwrap_or(0);
-            RunOutRow {
-                x,
-                label: UsageWords::at(at, now),
-            }
-        });
-        let (runs_out_val, runs_out_tone) = if input.week_used >= 100.0 {
-            ("Out".to_string(), "red")
-        } else if let Some(x) = run_out_x {
-            let at = week_start + ((x / 100.0) * WEEK_SECS).round().to_i64().unwrap_or(0);
-            (UsageWords::at(at, now), "red")
-        } else {
-            (format!("Not before {reset_words}"), "green")
-        };
-
-        let (pause_curve, go_on_curve) = if input.limits.mode == Mode::Calendar {
-            let drop = if input.limits.resume {
-                input.limits.pace_gap()
-            } else {
-                0.0
-            };
-            let pause = Self::curve_points(|x| input.limits.pause_cal(x, now, follow_anchor, 0.0));
-            let go_on = if input.limits.resume {
-                Self::curve_points(|x| input.limits.pause_cal(x, now, follow_anchor, drop))
-            } else {
-                Vec::new()
-            };
-            (pause, go_on)
-        } else {
-            (Vec::new(), Vec::new())
-        };
-
-        let week_line = match follow_anchor {
-            Some([x0, y0]) => vec![[x0, y0], [100.0, 100.0]],
-            None => Vec::new(),
-        };
-        let steps = Self::week_steps(week_start, week_reset, input.limits);
-        let spend = Self::spend_band(week_start, input.limits, follow_anchor, now);
-
-        let mut tags = vec![AxisTagRow {
-            words: format!("{:.0} %", input.week_used.round()),
-            tone: week_tone.to_string(),
-            y: input.week_used,
-        }];
-        if input.limits.mode == Mode::Calendar {
-            tags.push(AxisTagRow {
-                words: format!("Pause {:.0} %", pause_now.round()),
-                tone: "violet".to_string(),
-                y: pause_now,
-            });
-        }
-
-        let five_hour_kpi = input.window_used.map(|w| KpiFiveHour {
-            value: format!("{w:.0} %"),
-            note: input.window_reset.map_or_else(String::new, |r| {
-                format!("Resets {}", UsageWords::at(r, now))
-            }),
-            tone: "plain".to_string(),
-        });
-        let held_opt = (!input.held_line.is_empty()).then(|| input.held_line.to_string());
-        let mut summary_parts = vec![format!("{:.1} % week used", input.week_used)];
-        if let Some(w) = input.window_used {
-            summary_parts.push(format!("{w:.0} % 5h used"));
-        }
-        summary_parts.push(format!("resets {reset_words}"));
-        if input.read_at > 0 {
-            summary_parts.push(format!("read {}", UsageWords::at(input.read_at, now)));
-        }
-
-        let days = DayBuilder::build_typed(
-            week_start,
-            now,
-            &week_snaps,
-            input.week_used,
-            input.prwatch_used,
-            input.limits,
-            follow_anchor,
-        );
-        let five_hour =
-            FiveHourBuilder::build_typed(input.window_used, input.window_reset, input.snaps, now);
+        let (zig, run_out_x) =
+            Self::zig_path(input, week_start, cal_now, anchor, &points.total, free_from);
 
         UsageSource {
             id: input.id.key().to_string(),
             name: input.id.label().to_string(),
             plan: input.plan.to_string(),
             read_at: input.read_at,
-            summary: summary_parts.join(" · "),
+            summary: week.summary(),
             kpis: SourceKpis {
-                five_hour: five_hour_kpi,
-                week: KpiWeek {
-                    value: format!("{:.1} %", input.week_used),
-                    note: format!("Resets {reset_words}"),
-                    pace: pace_words,
-                    pace_tone: pace_tone.to_string(),
-                    held: held_opt,
-                    held_tone: "amber".to_string(),
-                },
+                five_hour: week.five_hour_kpi(),
+                week: week.week_kpi(),
                 calendar: KpiCalendar {
                     value: format!("{cal_now:.1} %"),
                     note: "of the week gone".to_string(),
                 },
-                runs_out: KpiRunsOut {
-                    value: runs_out_val,
-                    tone: runs_out_tone.to_string(),
-                    note: "at this week's pace".to_string(),
-                },
+                runs_out: week.runs_out_kpi(run_out_x),
             },
             week: WeekSeries {
                 top: 104.0,
-                week_tone: week_tone.to_string(),
+                week_tone: week.week_tone().to_string(),
                 week_start,
                 week_reset,
                 day_marks: Self::day_marks(week_start),
-                total: total_pts,
-                prwatch: prw_pts,
-                sessions: sess_pts,
-                pause: pause_curve,
-                go_on: go_on_curve,
-                spend,
-                steps,
-                week_line,
-                zig: zig_pts,
+                total: points.total,
+                prwatch: points.prwatch,
+                sessions: points.sessions,
+                pause: week.pause_curve(0.0),
+                go_on: week.go_on_curve(),
+                spend: Self::spend_band(week_start, input.limits, anchor, now),
+                steps: Self::week_steps(week_start, week_reset, input.limits),
+                week_line: week.follow_line(),
+                zig,
                 quiet_from: free_from,
-                run_out,
-                tags,
+                run_out: run_out_x.map(|x| RunOutRow {
+                    x,
+                    label: week.run_out_words(x),
+                }),
+                tags: week.axis_tags(),
             },
-            days,
-            five_hour,
+            days: DayBuilder::build_typed(
+                week_start,
+                now,
+                &week_snaps,
+                input.week_used,
+                input.prwatch_used,
+                input.limits,
+                anchor,
+            ),
+            five_hour: FiveHourBuilder::build_typed(
+                input.window_used,
+                input.window_reset,
+                input.snaps,
+                now,
+            ),
         }
     }
 

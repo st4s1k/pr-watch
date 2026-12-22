@@ -143,7 +143,7 @@ impl<'a> Rebases<'a> {
     ) -> Result<Ran, Failure> {
         let ran = self.turn_in(lane, key, under, by, pin_version)?;
         if matches!(ran, Ran::Done(_, "rebased")) {
-            Followers { rebases: *self }.move_in(lane, key, by);
+            Followers::new(*self).move_in(lane, key, by);
         }
         Ok(ran)
     }

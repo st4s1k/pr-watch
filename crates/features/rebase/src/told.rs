@@ -1,34 +1,94 @@
-use prw_core::cli::provider::Provider;
-use prw_core::git::Git;
 use prw_core::log;
 use prw_pr::engine::Ctx;
+use prw_pr::lane::CtxLane;
 use prw_pr::picture::Picture;
 use prw_sessions::listed::Listed;
 use prw_sessions::once::Once;
 use prw_sessions::owner::{Looked, Owner};
-use prw_types::statedir::StateDir;
+use prw_store::checkouts::Refused;
+use prw_types::failure::Failure;
+use prw_types::prkey::PrKey;
 
-pub(crate) struct Told<'a> {
-    pub state_dir: &'a StateDir,
-    pub key: &'a str,
-    pub picture: &'a Picture,
-    pub git: Option<&'a dyn Git>,
-    pub claude: &'a dyn Provider,
+use crate::rebases::Rebases;
+
+#[derive(Clone, Copy)]
+pub(crate) struct Holder<'a> {
+    pub rebases: Rebases<'a>,
     pub looked: &'a Looked,
 }
 
-impl Told<'_> {
-    pub(crate) fn conflict(&self, ctx: &mut Ctx) -> bool {
-        let Some(one) = self.holder(ctx) else {
-            return false;
+impl<'a> Holder<'a> {
+    pub(crate) fn of(self, ctx: &Ctx, key: &str) -> Result<Option<Held<'a>>, Failure> {
+        let Rebases { state_dir, git, .. } = self.rebases;
+        let picture = ctx.picture(key)?;
+        let owner = Owner::of(key, picture.ticket.as_ref(), &picture.branch, Some(git));
+        let Some(claim) = owner.held_in(self.looked, ctx.conn, state_dir)? else {
+            return Ok(None);
         };
-        let picture = self.picture;
+        let session = owner.holder_in(self.looked, ctx.conn, state_dir);
+        Ok(Some(Held {
+            rebases: self.rebases,
+            key: key.to_string(),
+            picture,
+            claim,
+            session,
+        }))
+    }
+}
+
+pub(crate) enum News {
+    Conflict,
+    Behind { since: String },
+}
+
+pub(crate) enum Telling {
+    Now,
+    Before,
+    NotTold,
+}
+
+pub(crate) struct Held<'a> {
+    rebases: Rebases<'a>,
+    key: String,
+    pub picture: Picture,
+    claim: String,
+    session: Result<Option<Listed>, Failure>,
+}
+
+impl Held<'_> {
+    pub(crate) fn leave_alone(&self, lane: &impl CtxLane, news: &News) -> Result<Telling, Failure> {
+        let key = self.key.clone();
+        lane.write(move |ctx| Refused::clear(ctx.conn, &key))?;
+        let one = match &self.session {
+            Ok(Some(one)) => one,
+            Ok(None) => return Ok(Telling::NotTold),
+            Err(why) => {
+                log::action(&format!(
+                    "{}: your session was not told: {}",
+                    self.key, why.line
+                ));
+                return Ok(Telling::NotTold);
+            }
+        };
+        match news {
+            News::Conflict => self.conflict(lane, one),
+            News::Behind { .. } if one.waiting => Ok(Telling::NotTold),
+            News::Behind { since } => self.behind(lane, one, since),
+        }
+    }
+
+    pub(crate) fn log(&self) {
+        log::action(&format!("{}: left alone: {}", self.key, self.claim));
+    }
+
+    fn conflict(&self, lane: &impl CtxLane, one: &Listed) -> Result<Telling, Failure> {
+        let picture = &self.picture;
         let tip = picture
             .tip
             .as_ref()
             .map_or(picture.base.as_str(), prw_types::CommitSha::as_str);
-        let key = self.key;
-        let (repo, number) = self.pr();
+        let key = &self.key;
+        let (repo, number) = PrKey::parts_of(key);
         let (base, branch) = (&picture.base, &picture.branch);
         let text = format!(
             "{key} conflicts with {base} at {tip}. Your session holds it, so PR Watch starts no rebase. Rebase \
@@ -37,69 +97,49 @@ impl Told<'_> {
              origin's head."
         );
         let said = format!("told of the conflict with {base} {tip}");
-        self.once(ctx, &one, format!("conflict-{tip}"), &text, &said)
+        self.once(lane, one, format!("conflict-{tip}"), &text, &said)
     }
 
-    pub(crate) fn behind(&self, ctx: &mut Ctx, stay: i64) -> bool {
-        let Some(one) = self.holder(ctx) else {
-            return false;
-        };
-        if one.waiting {
-            return false;
-        }
-        let key = self.key;
+    fn behind(&self, lane: &impl CtxLane, one: &Listed, since: &str) -> Result<Telling, Failure> {
+        let key = &self.key;
         let (base, branch) = (&self.picture.base, &self.picture.branch);
+        let behind = if self.picture.into_main() {
+            "Behind main".to_string()
+        } else {
+            format!("behind {base}")
+        };
         let text = format!(
-            "{key} is Behind main: origin/{base} moved on. Your session holds it, so PR Watch does not rebase it. \
+            "{key} is {behind}: origin/{base} moved on. Your session holds it, so PR Watch does not rebase it. \
              Rebase `{branch}` onto origin/{base} and push it."
         );
-        self.once(
-            ctx,
-            &one,
-            format!("behind-{stay}"),
-            &text,
-            "told it is Behind main",
-        )
+        let said = format!("told it is {behind}");
+        self.once(lane, one, format!("behind-{since}"), &text, &said)
     }
 
-    fn holder(&self, ctx: &Ctx) -> Option<Listed> {
-        let picture = self.picture;
-        Owner::of(self.key, picture.ticket.as_ref(), &picture.branch, self.git)
-            .holder_in(self.looked, ctx.conn, self.state_dir)
-            .unwrap_or_else(|why| {
-                log::action(&format!(
-                    "{}: your session was not told: {}",
-                    self.key, why.line
-                ));
-                None
-            })
-    }
-
-    fn pr(&self) -> (&str, &str) {
-        let key = self.key;
-        (
-            key.split('#').next().unwrap_or(key),
-            key.rsplit('#').next().unwrap_or_default(),
-        )
-    }
-
-    fn once(&self, ctx: &mut Ctx, one: &Listed, id: String, text: &str, said: &str) -> bool {
-        let key = self.key;
-        if Once::at(ctx.conn, key, &id).is_some() {
-            return true;
+    fn once(
+        &self,
+        lane: &impl CtxLane,
+        one: &Listed,
+        id: String,
+        text: &str,
+        said: &str,
+    ) -> Result<Telling, Failure> {
+        let key = &self.key;
+        if lane.read(|ctx| Once::at(ctx.conn, key, &id).is_some())? {
+            return Ok(Telling::Before);
         }
-        let ids = [id];
         let sent = Once {
-            state_dir: self.state_dir,
+            state_dir: self.rebases.state_dir,
             key,
-            ids: &ids,
+            ids: &[id],
             one,
-            link: self.claude,
+            link: self.rebases.claude,
         }
-        .send(ctx, text);
-        if sent {
-            log::action(&format!("{key}: {} {said}", one.name));
+        .send_in(lane, text);
+        if !sent {
+            return Ok(Telling::NotTold);
         }
-        sent
+        log::action(&format!("{key}: {} {said}", one.name));
+        Ok(Telling::Now)
     }
 }

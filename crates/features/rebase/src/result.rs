@@ -16,7 +16,6 @@ use crate::guards::Skip;
 
 const KEPT: &str = "rebase-result";
 const HELD: &str = "rebase-held";
-const PUSHES: usize = 5;
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -31,7 +30,6 @@ pub struct Last {
     pub new_head: String,
     pub base: String,
     pub patches: Option<bool>,
-    pub pushes: Vec<[String; 3]>,
 }
 
 pub struct Rebased<'a> {
@@ -55,16 +53,13 @@ impl Last {
         keep::Keep::on(ctx.conn).note_put(KEPT, key, &kept)
     }
 
-    fn started(ctx: &Ctx, key: &str, head: &str, main: &str) -> Result<Last, Failure> {
-        Ok(Last {
+    fn started(ctx: &Ctx, head: &str, main: &str) -> Last {
+        Last {
             head: head.into(),
             main: main.into(),
             at: clock::stamp(ctx.now),
-            pushes: Self::read(ctx, key)?
-                .map(|last| last.pushes)
-                .unwrap_or_default(),
             ..Last::default()
-        })
+        }
     }
 
     pub fn skipped_in(
@@ -77,14 +72,13 @@ impl Last {
         let mut last = lane.read(|ctx| {
             Self::started(
                 ctx,
-                &picture.key,
                 picture.head_str(),
                 picture
                     .tip
                     .as_ref()
                     .map_or("", prw_types::CommitSha::as_str),
             )
-        })??;
+        })?;
         last.state = "skipped".into();
         last.why = skip.why.into();
         last.text = format!("not rebased: {}", skip.text);
@@ -233,16 +227,12 @@ impl Rebased<'_> {
         sessions: &dyn Sessions,
     ) -> Result<(), Failure> {
         let (key, head) = (self.picture.key.as_str(), self.picture.head_str());
-        let mut last = lane.read(|ctx| Last::started(ctx, key, head, self.onto))??;
+        let mut last = lane.read(|ctx| Last::started(ctx, head, self.onto))?;
         last.state = "rebased".into();
         last.text = self.text;
         last.new_head = self.new_head.into();
         last.base = self.base.into();
         last.patches = self.patches;
-        last.pushes
-            .push([head.into(), self.new_head.into(), self.onto.into()]);
-        let from = last.pushes.len().saturating_sub(PUSHES);
-        last.pushes.drain(..from);
         let key_s = key.to_string();
         lane.write(move |ctx| Last::put(ctx, &key_s, &last))??;
         Last::tell_ticket_in(lane, state_dir, sessions, self.picture, &self.told);

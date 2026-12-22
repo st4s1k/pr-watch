@@ -3,7 +3,7 @@ use prw_pr::pr::Pr;
 use prw_sessions::testhelp::TestSessions;
 use prw_store::pushoutcome::PushOutcome;
 
-use crate::pushworld::{picture, World, BRANCH, KEY, NOW};
+use crate::pushworld::{picture, Mocks, World, BRANCH, KEY, NOW};
 
 use super::*;
 
@@ -23,9 +23,9 @@ fn stage_shell_stages_fixes_and_holds_when_checkout_is_dirty() {
         .returning(|dir| Ok(vec![(dir.into(), Some(format!("refs/heads/{BRANCH}")))]));
     git.expect_rebasing_branches().returning(|_| Ok(Vec::new()));
     git.expect_clean().returning(|_| false);
-    let mocks = crate::pushworld::Mocks {
+    let mocks = Mocks {
         git,
-        ..crate::pushworld::Mocks::default()
+        ..Mocks::default()
     };
     let state_dir = world.state_dir.clone();
     let folder = world.worktree().to_string_lossy().into_owned();
@@ -52,7 +52,7 @@ fn a_solved_conflict_is_not_staged_while_your_sessions_cannot_be_read_and_the_re
     std::env::set_var("CLAUDE_CONFIG_DIR", &world.folder);
     world.pr(KEY, Pr::ConflictsWithMain, picture("aaaa111"));
     TestSessions::damaged_ended(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
-    let mocks = crate::pushworld::Mocks::default();
+    let mocks = Mocks::default();
     let state_dir = world.state_dir.clone();
     let pr: PrKey = KEY.parse().unwrap();
 
@@ -73,4 +73,56 @@ fn a_solved_conflict_is_not_staged_while_your_sessions_cannot_be_read_and_the_re
     );
     let kept = PushOutcome::of(world.ctx(NOW).conn, KEY).unwrap();
     assert!(kept.why.contains(&why), "{}", kept.why);
+}
+
+fn two_moves_below() -> Mocks {
+    let mut mocks = Mocks::default();
+    let git = &mut mocks.git;
+    git.expect_fetch().returning(|_, _| Ok(()));
+    git.expect_merge_base().returning(|_, one, _| {
+        let sha = if one == "eeee555" {
+            "cccc333"
+        } else {
+            "0000aaa"
+        };
+        Ok(sha.parse().unwrap())
+    });
+    git.expect_is_ancestor()
+        .returning(|_, old, new| old == "0000111" && new == "dddd444");
+    git.expect_range_diff()
+        .returning(|_, old_base, _, _, _| match old_base {
+            "0000111" => Ok("1:  dddd444 = 1:  eeee555 mine\n".into()),
+            _ => Ok("1:  0000111 < -:  ------- below\n2:  dddd444 = 1:  eeee555 mine\n".into()),
+        });
+    git.expect_cherry()
+        .returning(|_, _, _, _| Ok(vec!["0000111".into(), "dddd444".into()]));
+    git.expect_changed().returning(|_, _, _| Ok(Vec::new()));
+    git.expect_has_merge().returning(|_, _, _| Ok(false));
+    git.expect_commit_lines()
+        .returning(|_, _, _| Ok(vec!["mine".into()]));
+    mocks
+}
+
+#[test]
+fn a_branch_rebased_past_two_moves_of_its_base_is_rebased_not_diverged() {
+    let mut world = World::new("rebased-two-moves");
+    let origin = Picture {
+        key: KEY.into(),
+        base: "ORD-4-below".into(),
+        base_pr: prw_types::PrNumber::new(166),
+        ..picture("dddd444")
+    };
+    let mocks = two_moves_below();
+    let branch = Branch {
+        git: &mocks.git,
+        folder: Path::new("/w"),
+        picture: &origin,
+        local: "eeee555",
+    };
+
+    world.keep_note("rebased-from", "orders#166", "bbbb222 0000111");
+    assert!(branch.rebased(&world.ctx(NOW)).unwrap());
+
+    world.keep_note("rebased-from", "orders#166", "bbbb222");
+    assert!(!branch.rebased(&world.ctx(NOW)).unwrap());
 }

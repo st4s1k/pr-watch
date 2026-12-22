@@ -123,6 +123,33 @@ fn the_word_with_ask_says_what_a_rebase_would_do() {
 }
 
 #[test]
+fn the_question_before_a_rebase_leaves_out_a_pr_on_top_that_someone_holds() {
+    let mut world = behind("ask-held", Pr::BehindMain, true);
+    for (key, branch) in [
+        ("orders#168", "ORD-6-on-top"),
+        ("orders#169", "ORD-7-beside"),
+    ] {
+        let above = Picture {
+            base: BRANCH.into(),
+            branch: branch.into(),
+            ..picture("dddd444")
+        };
+        world.pr(key, Pr::InReview, above);
+    }
+    world.keep_note(prw_pr::autofix::CLAIMED, "orders#168", "a terminal");
+    let mut mocks = looks("0000111");
+    mocks.signed_in("me");
+
+    let (ok, body) = press(&mut world, &mocks, &[KEY], true);
+
+    assert!(ok, "{body}");
+    assert_eq!(
+        body["prs"][0]["follow"],
+        json!([{"key": "orders#169", "branch": "ORD-7-beside"}])
+    );
+}
+
+#[test]
 fn rebase_now_in_your_call_behind_main_asks_then_moves_it_and_rebases() {
     let mut world = behind("call", Pr::YourCall, true);
     let mut mocks = Mocks::default();

@@ -8,6 +8,7 @@ use crate::lease::Sent;
 use crate::local::Local;
 use crate::note::PushNote;
 use crate::parts::PushParts;
+use crate::rebasedfrom::RebasedFrom;
 use crate::reword::Reword;
 use crate::rules::push::{PushAction, PushReplySnap, PushRule, PushSnap, StagedItemSnap};
 use crate::settleword::SettleWord;
@@ -58,8 +59,6 @@ struct PushedFollowUp<'a> {
     ids: &'a [String],
     pushed: Option<&'a prw_types::CommitSha>,
 }
-
-pub const REBASED_FROM: &str = "rebased-from";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Outcome {
@@ -401,6 +400,7 @@ impl Push<'_> {
             staged_items,
             written_replies,
             has_read_tree,
+            rebased_from: RebasedFrom::heads(ctx.conn, key)?,
         })
     }
 

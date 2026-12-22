@@ -12,7 +12,8 @@ use prw_store::pushoutcome::{PushOutcome, KIND as PUSH_OUTCOME_KIND};
 use prw_types::failure::{refused, Failure};
 use prw_types::CommitSha;
 
-use crate::push::{Outcome, HOLD, LOST, REBASED_FROM};
+use crate::push::{Outcome, HOLD, LOST};
+use crate::rebasedfrom::RebasedFrom;
 
 pub struct StagedItemSnap {
     pub id: String,
@@ -34,6 +35,7 @@ pub struct PushSnap {
     pub staged_items: Vec<StagedItemSnap>,
     pub written_replies: Vec<PushReplySnap>,
     pub has_read_tree: bool,
+    pub rebased_from: Vec<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -171,9 +173,9 @@ impl PushRule {
                 ids,
             });
             decision.changes.push(Change::NoteText {
-                kind: REBASED_FROM,
+                kind: RebasedFrom::NOTE,
                 key: key.into(),
-                value: read.head_str().into(),
+                value: RebasedFrom::with(&snap.rebased_from, read.head_str()),
             });
         }
         match outcome {

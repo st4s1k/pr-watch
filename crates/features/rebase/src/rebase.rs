@@ -12,8 +12,8 @@ use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
 use prw_push::lease::Leased;
 use prw_push::local::Local;
+use prw_push::rebasedfrom::RebasedFrom;
 use prw_store::check::LOOKS_AGAIN;
-use prw_store::keep;
 use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::settings::Repo;
@@ -27,7 +27,6 @@ use crate::retarget::Under;
 use crate::rules::rebase::{EndGateOutcome, RebaseEndSnap, RebaseRule};
 use crate::start::Start;
 
-const FROM: &str = prw_push::push::REBASED_FROM;
 pub(crate) const BASE_MOVED: &str = "the base moved while the conflict was solved";
 const NO_START_HEAD: &str = "no start head was kept for this rebase, so nothing is pushed";
 
@@ -106,11 +105,9 @@ impl Rebase<'_> {
                 Under::shared(git, self.folder, self.picture.head_str(), one.head.as_str())
             }
             (None, Some(base)) => {
-                let base_s = base.to_string();
-                lane.read(|ctx| keep::Keep::on(ctx.conn).note_get(FROM, &base_s))?
-                    .ok()
-                    .flatten()
-                    .filter(|old| git.is_ancestor(self.folder, old, "HEAD"))
+                let old_heads = lane.read(|ctx| RebasedFrom::heads(ctx.conn, base))??;
+                RebasedFrom::stood_on(&old_heads, |old| git.is_ancestor(self.folder, old, "HEAD"))
+                    .map(String::from)
             }
             (None, None) => None,
         };
@@ -339,7 +336,7 @@ impl Rebase<'_> {
             if let Some(head) = &head {
                 Picture::moved(ctx, &key_s, head, true)?;
             }
-            keep::Keep::on(ctx.conn).note_put(FROM, &key_s, &from_s)
+            RebasedFrom::add(ctx.conn, &key_s, &from_s)
         })??;
         if let Some(told) = told {
             told.after_in(lane, self)?;

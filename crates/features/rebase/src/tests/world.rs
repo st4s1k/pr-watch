@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use prw_core::cli::provider::MockProvider;
 use prw_core::config::Settings;
@@ -64,6 +64,16 @@ impl Mocks {
             claude: &self.claude,
             notifier: &self.notifier,
         }
+    }
+
+    pub fn hears(&mut self) -> Arc<Mutex<Vec<String>>> {
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        let sent = Arc::clone(&heard);
+        self.claude.expect_message().returning(move |_, text, _| {
+            sent.lock().unwrap().push(text.to_string());
+            Ok("SENT".into())
+        });
+        heard
     }
 
     pub fn signed_in(&mut self, login: &'static str) {
@@ -342,6 +352,24 @@ impl World {
 
     pub fn pictured(&mut self, key: &str) -> Picture {
         self.ctx(NOW).picture(key).unwrap()
+    }
+
+    pub fn your_session(&self, name: &str) {
+        let sessions = self.folder.join("sessions");
+        std::fs::create_dir_all(&sessions).unwrap();
+        let listed = json!({
+            "pid": std::process::id(),
+            "sessionId": "yours-1",
+            "cwd": "/w",
+            "name": name,
+            "status": "idle",
+            "messagingSocketPath": "/run/claude/yours-1.sock",
+        });
+        std::fs::write(sessions.join("1.json"), listed.to_string()).unwrap();
+    }
+
+    pub fn your_session_ends(&self) {
+        std::fs::remove_file(self.folder.join("sessions/1.json")).unwrap();
     }
 
     pub fn session(&mut self, folder: &str) {

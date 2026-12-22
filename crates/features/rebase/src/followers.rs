@@ -4,21 +4,55 @@ use prw_pr::engine::Ctx;
 use prw_pr::lane::CtxLane;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
-use prw_store::keep;
+use prw_push::rebasedfrom::RebasedFrom;
+use prw_sessions::owner::Looked;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 
+use crate::act::{Act, REBASE_SWITCH};
 use crate::rebase::{By, Rebase};
 use crate::rebases::Rebases;
+use crate::told::{Held, Holder, News, Telling};
 
-const FROM: &str = prw_push::push::REBASED_FROM;
-
-pub(crate) struct Followers<'a> {
-    pub(crate) rebases: Rebases<'a>,
+#[derive(Clone, Copy)]
+struct BaseHeads<'h> {
+    old: &'h [String],
+    new: &'h str,
 }
 
-impl Followers<'_> {
-    pub(crate) fn of(ctx: &Ctx, below: &Picture) -> Vec<Picture> {
+pub(crate) struct Followers<'a> {
+    rebases: Rebases<'a>,
+    looked: Looked,
+}
+
+impl<'a> Followers<'a> {
+    pub(crate) fn new(rebases: Rebases<'a>) -> Self {
+        Self {
+            rebases,
+            looked: Looked::default(),
+        }
+    }
+
+    pub(crate) fn free(&self, ctx: &Ctx, below: &Picture) -> Vec<Picture> {
+        let mut above = Self::of(ctx, below);
+        above.retain(|other| match self.holder().of(ctx, &other.key) {
+            Ok(held) => held.is_none(),
+            Err(why) => {
+                log::action(&format!("{}: {}", other.key, why.line));
+                false
+            }
+        });
+        above
+    }
+
+    fn holder(&self) -> Holder<'_> {
+        Holder {
+            rebases: self.rebases,
+            looked: &self.looked,
+        }
+    }
+
+    fn of(ctx: &Ctx, below: &Picture) -> Vec<Picture> {
         PullRequest::open_keys(ctx)
             .unwrap_or_default()
             .into_iter()
@@ -28,8 +62,7 @@ impl Followers<'_> {
     }
 
     pub(crate) fn pushed(ctx: &Ctx) -> Result<Vec<String>, Failure> {
-        let notes = keep::Keep::on(ctx.conn).notes(FROM)?;
-        Ok(notes.into_iter().map(|(key, _)| key).collect())
+        RebasedFrom::keys(ctx.conn)
     }
 
     pub(crate) fn any(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
@@ -43,23 +76,26 @@ impl Followers<'_> {
     }
 
     fn try_move_in(&self, lane: &impl CtxLane, key: &str, by: By) -> Result<(), Failure> {
-        let (below, old, above) = lane.read(|ctx| {
+        let (below, old_heads, above) = lane.read(|ctx| {
             let below = ctx.picture(key)?;
-            let old = keep::Keep::on(ctx.conn).note_get(FROM, key)?;
+            let old_heads = RebasedFrom::heads(ctx.conn, key)?;
             let above = Self::of(ctx, &below);
-            Ok::<_, Failure>((below, old, above))
+            Ok::<_, Failure>((below, old_heads, above))
         })??;
-        let Some(old) = old else {
+        if old_heads.is_empty() {
             return Ok(());
+        }
+        let heads = BaseHeads {
+            old: &old_heads,
+            new: below.head_str(),
         };
-        let new = below.head_str();
         let number = key.parse::<PrKey>()?.number();
         let why = format!(
             "#{number} rebased: its own commits move onto {}",
-            Rebase::short(new)
+            Rebase::short(heads.new)
         );
-        for other in above.iter().filter(|other| other.head_str() != new) {
-            if let Err(failed) = self.one_in(lane, other, [&old, new], &why, by) {
+        for other in above.iter().filter(|other| other.head_str() != heads.new) {
+            if let Err(failed) = self.one_in(lane, other, heads, &why, by) {
                 log::action(&format!("{}: {}", other.key, failed.line));
             }
         }
@@ -70,11 +106,17 @@ impl Followers<'_> {
         &self,
         lane: &impl CtxLane,
         other: &Picture,
-        heads: [&str; 2],
+        heads: BaseHeads<'_>,
         why: &str,
         by: By,
     ) -> Result<(), Failure> {
         if !self.behind(other, heads)? {
+            return Ok(());
+        }
+        if let Some(held) = lane.read(|ctx| self.holder().of(ctx, &other.key))?? {
+            return Self::leave_alone(lane, &held, heads.new);
+        }
+        if !lane.read(|ctx| Self::may_move(ctx, &other.key, by))?? {
             return Ok(());
         }
         let (key, why) = (other.key.clone(), why.to_string());
@@ -84,7 +126,22 @@ impl Followers<'_> {
             .map(drop)
     }
 
-    fn behind(&self, other: &Picture, [old, new]: [&str; 2]) -> Result<bool, Failure> {
+    fn leave_alone(lane: &impl CtxLane, held: &Held<'_>, new: &str) -> Result<(), Failure> {
+        let told = held.leave_alone(lane, &News::Behind { since: new.into() });
+        if !matches!(told, Ok(Telling::Before)) {
+            held.log();
+        }
+        told.map(drop)
+    }
+
+    fn may_move(ctx: &Ctx, key: &str, by: By) -> Result<bool, Failure> {
+        match by {
+            By::Press => Ok(true),
+            By::Check | By::Job => Act::on_its_card(ctx, key, REBASE_SWITCH),
+        }
+    }
+
+    fn behind(&self, other: &Picture, heads: BaseHeads<'_>) -> Result<bool, Failure> {
         let (repo, _) =
             Rebase::repo_of(self.rebases.state_dir, &other.key, Some(self.rebases.host))?;
         let clone = self
@@ -93,6 +150,6 @@ impl Followers<'_> {
             .clone_fetch(&repo, &[&other.branch])
             .map_err(prw_types::failure::usage)?;
         let holds = |sha: &str| self.rebases.git.is_ancestor(&clone, sha, other.head_str());
-        Ok(holds(old) && !holds(new))
+        Ok(!holds(heads.new) && RebasedFrom::stood_on(heads.old, holds).is_some())
     }
 }

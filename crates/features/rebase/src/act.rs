@@ -4,8 +4,9 @@ use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_pr::engine::Ctx;
 use prw_pr::lane::DirectCtx;
+use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
-use prw_sessions::owner::{Looked, Owner};
+use prw_sessions::owner::Looked;
 use prw_store::check::Round;
 use prw_store::checkouts::Refused;
 use prw_store::keep;
@@ -24,7 +25,7 @@ use crate::rules::act::{
     ActRule, FreeFixingBlockers, FreeFixingSnap, MoveOffGate, MoveOffSnap, RebaseSwitches,
     RebaseTurnSnap, TurnStep,
 };
-use crate::told::Told;
+use crate::told::{Holder, News, Telling};
 use crate::Error;
 
 pub struct Act;
@@ -55,6 +56,10 @@ impl Act {
             global,
             keep::Keep::on(ctx.conn).switch(key, name)?,
         ))
+    }
+
+    pub(crate) fn on_its_card(ctx: &Ctx, key: &str, name: &str) -> Result<bool, Failure> {
+        Self::on(ctx, true, key, name)
     }
 
     fn free_from_fixing(ctx: &mut Ctx, pr: &PullRequest) -> Result<Option<PullRequest>, Failure> {
@@ -197,11 +202,12 @@ impl Act {
         }
         let mut pushed = Followers::pushed(ctx)?;
         pushed.retain(|key| keys.contains(key));
+        let followers = Followers::new(rebases);
         PullRequest::each(ctx, &pushed, |ctx, key| {
             if Self::on(ctx, looks.settings.auto_rebase(), key, REBASE_SWITCH)?
                 && Followers::any(ctx, key)?
             {
-                Followers { rebases }.move_in(&DirectCtx::on(ctx), key, By::Check);
+                followers.move_in(&DirectCtx::on(ctx), key, By::Check);
             }
             Ok(())
         })
@@ -295,36 +301,36 @@ impl Act {
         pr: &PullRequest,
         looks: &Looks,
     ) -> Result<bool, Failure> {
-        let (key, state_dir) = (pr.key(), rebases.state_dir);
-        let picture = ctx.picture(key)?;
-        let Some(claim) = Owner::of(
-            key,
-            picture.ticket.as_ref(),
-            &picture.branch,
-            Some(rebases.git),
-        )
-        .held_in(&looks.looked, ctx.conn, state_dir)?
-        else {
-            return Ok(false);
-        };
-        Refused::clear(ctx.conn, key);
-        let told = Told {
-            state_dir,
-            key,
-            picture: &picture,
-            git: Some(rebases.git),
-            claude: rebases.claude,
+        let key = pr.key();
+        let holder = Holder {
+            rebases,
             looked: &looks.looked,
         };
-        let told = if pr.is_solving_conflict() {
-            told.conflict(ctx)
-        } else {
-            told.behind(ctx, pr.kept().since)
+        let Some(held) = holder.of(ctx, key)? else {
+            return Ok(false);
         };
-        if !told {
-            log::action(&format!("{key}: left alone: {claim}"));
+        let told = Self::news(ctx, pr, &held.picture)
+            .and_then(|news| held.leave_alone(&DirectCtx::on(ctx), &news));
+        match told {
+            Ok(Telling::Now | Telling::Before) => {}
+            Ok(Telling::NotTold) => held.log(),
+            Err(why) => {
+                held.log();
+                log::action(&format!("{key}: its session was not told: {}", why.line));
+            }
         }
         Ok(true)
+    }
+
+    fn news(ctx: &Ctx, pr: &PullRequest, picture: &Picture) -> Result<News, Failure> {
+        if pr.is_solving_conflict() {
+            return Ok(News::Conflict);
+        }
+        let since = match Rebase::base_of(ctx, picture)? {
+            Some((_, below)) => below.head_str().to_string(),
+            None => pr.kept().since.to_string(),
+        };
+        Ok(News::Behind { since })
     }
 }
 
@@ -368,7 +374,7 @@ impl Did<'_> {
     }
 }
 
-const REBASE_SWITCH: &str = "auto_rebase";
+pub(crate) const REBASE_SWITCH: &str = "auto_rebase";
 const SOLVE_SWITCH: &str = "solve_conflicts";
 
 #[cfg(test)]

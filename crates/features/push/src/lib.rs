@@ -16,6 +16,7 @@ pub mod push;
 #[cfg(test)]
 #[path = "tests/pushworld.rs"]
 mod pushworld;
+pub mod rebasedfrom;
 pub mod reply;
 mod reread;
 pub mod reword;

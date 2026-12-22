@@ -14,14 +14,15 @@ use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
 use prw_sessions::owner::Owner;
 use prw_store::door;
-use prw_store::keep::{self, Say};
+use prw_store::keep::Say;
 use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::{refused, usage, Failure};
 
 use crate::fixsession::FixSession;
 use crate::nopush::NoPush;
 use crate::parts::PushParts;
-use crate::push::{Push, REBASED_FROM};
+use crate::push::Push;
+use crate::rebasedfrom::RebasedFrom;
 use crate::reword::Reword;
 use crate::rules::fixes::{
     FixesRule, LocalItemSnap, OriginRelation, StageAction, StageSnap, WorkFlags,
@@ -172,7 +173,7 @@ impl Stage<'_> {
             picture: &origin,
             local: local.as_str(),
         })
-        .rebased(ctx)
+        .rebased(ctx)?
         {
             OriginRelation::Rebased
         } else {
@@ -274,7 +275,7 @@ struct Branch<'a> {
 }
 
 impl Branch<'_> {
-    fn rebased(&self, ctx: &Ctx) -> bool {
+    fn rebased(&self, ctx: &Ctx) -> Result<bool, Failure> {
         let Branch {
             git,
             folder,
@@ -286,21 +287,18 @@ impl Branch<'_> {
         let ahead = format!("refs/remotes/origin/{base}");
         let merge_base = |one: &str, two: &str| git.merge_base(folder, one, two).ok();
         let (Ok(()), Some(new_base)) = (fetched, merge_base(local, &ahead)) else {
-            return false;
+            return Ok(false);
         };
-        let below = (picture.base_pr.get() > 0)
-            .then(|| {
-                let under = format!("{}#{}", PrKey::repo_of(&picture.key)?, picture.base_pr);
-                keep::Keep::on(ctx.conn)
-                    .note_get(REBASED_FROM, &under)
-                    .ok()?
-            })
-            .flatten()
-            .filter(|sha| git.is_ancestor(folder, sha, origin));
+        let old_heads = match PrKey::repo_of(&picture.key).filter(|_| picture.base_pr.get() > 0) {
+            Some(repo) => RebasedFrom::heads(ctx.conn, &format!("{repo}#{}", picture.base_pr))?,
+            None => Vec::new(),
+        };
+        let below = RebasedFrom::stood_on(&old_heads, |sha| git.is_ancestor(folder, sha, origin))
+            .map(String::from);
         let Some(old_base) =
             below.or_else(|| merge_base(origin, new_base.as_str()).map(|sha| sha.to_string()))
         else {
-            return false;
+            return Ok(false);
         };
         let compared = Compared::compare(
             *git,
@@ -314,12 +312,12 @@ impl Branch<'_> {
                 head: local,
             },
         );
-        compared.paired == Some(true)
+        Ok(compared.paired == Some(true)
             && self
                 .identities(old_base.as_str(), origin)
                 .is_some_and(|old| {
                     !old.is_empty() && Some(old) == self.identities(new_base.as_str(), local)
-                })
+                }))
     }
 
     fn identities(&self, base: &str, head: &str) -> Option<Vec<String>> {

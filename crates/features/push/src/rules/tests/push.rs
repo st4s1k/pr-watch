@@ -26,6 +26,7 @@ fn push_read(pushed: Option<CommitSha>) -> ReadAt<PushSnap> {
                 mark: "t-1".into(),
             }],
             has_read_tree: true,
+            rebased_from: vec!["0000999".into()],
         },
     )
     .unwrap()
@@ -50,9 +51,10 @@ fn pushed_outcome_advances_items_and_replies_and_is_deterministic() {
     assert!(decision.changes.iter().any(|c| matches!(
         c,
         Change::NoteText {
-            kind: REBASED_FROM,
+            kind: RebasedFrom::NOTE,
+            value,
             ..
-        }
+        } if value == "aaaa111 0000999"
     )));
     assert!(decision.actions.iter().any(|a| matches!(
         a,

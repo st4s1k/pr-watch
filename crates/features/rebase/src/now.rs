@@ -310,7 +310,7 @@ impl Pressed<'_> {
         let key = self.key;
         let (picture, follow) = lane.read(|ctx| {
             let picture = ctx.picture(key)?;
-            let follow = Self::follow(ctx, &picture);
+            let follow = self.follow(ctx, &picture);
             Ok::<_, Failure>((picture, follow))
         })??;
         let (repo, _) = Rebase::repo_of(state_dir, key, Some(self.rebases.host))?;
@@ -346,8 +346,9 @@ impl Pressed<'_> {
         by
     }
 
-    fn follow(ctx: &Ctx, picture: &Picture) -> Vec<Value> {
-        Followers::of(ctx, picture)
+    fn follow(&self, ctx: &Ctx, picture: &Picture) -> Vec<Value> {
+        Followers::new(self.rebases)
+            .free(ctx, picture)
             .into_iter()
             .map(|other| json!({"key": other.key, "branch": other.branch}))
             .collect()

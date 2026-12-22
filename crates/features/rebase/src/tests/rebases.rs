@@ -14,7 +14,7 @@ use super::*;
 const ABOVE: &str = "orders#168";
 const ABOVE_BRANCH: &str = "ORD-6-on-top";
 const TOP: &str = "orders#169";
-const FROM: &str = prw_push::push::REBASED_FROM;
+const FROM: &str = prw_push::rebasedfrom::RebasedFrom::NOTE;
 
 struct Layer {
     key: &'static str,
@@ -654,6 +654,366 @@ fn a_check_with_auto_rebase_off_moves_no_follower() {
     checked(&mut world, &mocks);
 
     assert_eq!(stack.seen.lock().unwrap().pushed, Vec::<String>::new());
+}
+
+const BESIDE: &str = "orders#170";
+const BESIDE_BRANCH: &str = "ORD-8-beside";
+const YOURS: &str = "ORD-6 by hand";
+
+fn on_its_ticket(world: &mut World) {
+    let card = Picture {
+        ticket: "ORD-6".parse().ok(),
+        ..world.pictured(ABOVE)
+    };
+    world.picture(ABOVE, card);
+}
+
+fn beside(world: &mut World, stack: &mut Stack) {
+    let card = Picture {
+        base: BRANCH.into(),
+        branch: BESIDE_BRANCH.into(),
+        ..picture("ffff888")
+    };
+    world.pr(BESIDE, Pr::InReview, card);
+    let folder = world.state_dir.pr_worktree(&BESIDE.parse().unwrap());
+    std::fs::create_dir_all(folder.join(".git")).unwrap();
+    stack.layers.push(Layer {
+        key: BESIDE,
+        folder,
+        branch: BESIDE_BRANCH,
+        before: "ffff888",
+        after: "9999888",
+    });
+    stack.holds.push(("0000111", "ffff888"));
+}
+
+fn left_alone(lines: &[String]) -> bool {
+    let line = format!("{ABOVE}: left alone: ORD-6 is held by your session {YOURS}");
+    lines.iter().any(|one| one.starts_with(&line))
+}
+
+#[test]
+fn a_follower_your_session_holds_stays_when_a_check_rebases_its_base() {
+    let mut world = World::new("follows-held");
+    stacked(&mut world, &[ON_TOP]);
+    on_its_ticket(&mut world);
+    world.your_session(YOURS);
+    let mut stack = stack_of(&world, &[ON_TOP]);
+    stack.holds.push(("0000111", "dddd444"));
+    let (mut mocks, stack) = moving(stack);
+    let heard = mocks.hears();
+
+    let (ran, lines) = prw_core::log::captured(|| rebased_by_check(&mut world, &mocks));
+
+    assert!(matches!(ran, Ran::Done(_, "rebased")));
+    let pushed = stack.seen.lock().unwrap().pushed.clone();
+    assert_eq!(pushed, [format!("{BRANCH} 0000111")]);
+    assert_eq!(world.state(ABOVE), Pr::InReview);
+    assert_eq!(world.pictured(ABOVE).head_str(), "dddd444");
+    assert_eq!(world.note(FROM, ABOVE), None);
+    assert!(Last::read(&world.ctx(NOW), ABOVE).unwrap().is_none());
+    assert!(left_alone(&lines), "{lines:?}");
+    let heard = heard.lock().unwrap();
+    assert_eq!(heard.len(), 1, "{heard:?}");
+    let moved = format!("origin/{BRANCH} moved on");
+    assert!(heard[0].contains(&moved), "{}", heard[0]);
+    assert!(!heard[0].contains("main"), "{}", heard[0]);
+}
+
+#[test]
+fn a_follower_your_session_holds_stays_at_a_later_check() {
+    let mut world = World::new("follows-held-later");
+    let mut stack = pushed_below(&mut world);
+    on_its_ticket(&mut world);
+    world.your_session(YOURS);
+    stack.holds.push(("0000111", "dddd444"));
+    let (mut mocks, stack) = moving(stack);
+    mocks.hears();
+
+    let ((), lines) = prw_core::log::captured(|| checked(&mut world, &mocks));
+
+    assert_eq!(pushes_above(&stack), 0);
+    assert_eq!(world.state(ABOVE), Pr::InReview);
+    assert!(left_alone(&lines), "{lines:?}");
+}
+
+#[test]
+fn a_follower_someone_claimed_stays_with_no_session_to_tell() {
+    let mut world = World::new("follows-claimed");
+    let mut stack = pushed_below(&mut world);
+    world.keep_note(prw_pr::autofix::CLAIMED, ABOVE, "a terminal");
+    stack.holds.push(("0000111", "dddd444"));
+    let (mocks, stack) = moving(stack);
+
+    let ((), lines) = prw_core::log::captured(|| checked(&mut world, &mocks));
+
+    assert_eq!(pushes_above(&stack), 0);
+    assert_eq!(world.state(ABOVE), Pr::InReview);
+    let line = format!("{ABOVE}: left alone: {ABOVE} is claimed by a terminal");
+    assert!(lines.iter().any(|one| one.starts_with(&line)), "{lines:?}");
+}
+
+#[test]
+fn a_free_follower_moves_beside_a_held_one() {
+    let mut world = World::new("follows-held-beside");
+    let mut stack = pushed_below(&mut world);
+    world.keep_note(prw_pr::autofix::CLAIMED, ABOVE, "a terminal");
+    stack.holds.push(("0000111", "dddd444"));
+    beside(&mut world, &mut stack);
+    let (mocks, stack) = moving(stack);
+
+    checked(&mut world, &mocks);
+
+    let pushed = stack.seen.lock().unwrap().pushed.clone();
+    assert_eq!(pushed, [format!("{BESIDE_BRANCH} ffff888")]);
+    assert_eq!(world.note(FROM, BESIDE).as_deref(), Some("ffff888"));
+}
+
+#[test]
+fn the_session_of_a_held_follower_hears_of_each_new_head_of_its_base_once() {
+    let mut world = World::new("follows-held-once");
+    let mut stack = pushed_below(&mut world);
+    on_its_ticket(&mut world);
+    world.your_session(YOURS);
+    stack.holds.push(("0000111", "dddd444"));
+    stack.holds.push(("bbbb222", "dddd555"));
+    let (mut mocks, stack) = moving(stack);
+    let heard = mocks.hears();
+
+    checked(&mut world, &mocks);
+    checked(&mut world, &mocks);
+    assert_eq!(heard.lock().unwrap().len(), 1);
+
+    for (key, head) in [(KEY, "cccc333"), (ABOVE, "dddd555")] {
+        let card = Picture {
+            head: head.parse().ok(),
+            ..world.pictured(key)
+        };
+        world.picture(key, card);
+    }
+    world.keep_note(FROM, KEY, "bbbb222 0000111");
+    checked(&mut world, &mocks);
+    checked(&mut world, &mocks);
+    assert_eq!(heard.lock().unwrap().len(), 2);
+    assert_eq!(pushes_above(&stack), 0);
+}
+
+fn base_moves_again(world: &mut World) {
+    let card = Picture {
+        head: "cccc333".parse().ok(),
+        ..world.pictured(KEY)
+    };
+    world.picture(KEY, card);
+    world.keep_note(FROM, KEY, "bbbb222 0000111");
+}
+
+fn moves_from_the_first_head(stack: &Stack) {
+    let seen = stack.seen.lock().unwrap();
+    assert_eq!(seen.pushed, [format!("{ABOVE_BRANCH} dddd444")]);
+    let onto = format!("{ABOVE} refs/remotes/origin/{BRANCH} Some(\"0000111\")");
+    assert_eq!(seen.rebased, [onto]);
+}
+
+#[test]
+fn a_held_follower_left_on_its_first_base_hears_of_the_second_move_too() {
+    let mut world = World::new("follows-held-twice");
+    let mut stack = pushed_below(&mut world);
+    on_its_ticket(&mut world);
+    world.your_session(YOURS);
+    stack.holds.push(("0000111", "dddd444"));
+    let (mut mocks, stack) = moving(stack);
+    let heard = mocks.hears();
+
+    checked(&mut world, &mocks);
+    assert_eq!(heard.lock().unwrap().len(), 1);
+    base_moves_again(&mut world);
+    checked(&mut world, &mocks);
+    checked(&mut world, &mocks);
+
+    assert_eq!(heard.lock().unwrap().len(), 2);
+    assert_eq!(pushes_above(&stack), 0);
+    assert_eq!(world.state(ABOVE), Pr::InReview);
+}
+
+#[test]
+fn a_follower_moves_when_its_session_ends_after_its_base_moved_twice() {
+    let mut world = World::new("follows-freed-twice");
+    let mut stack = pushed_below(&mut world);
+    on_its_ticket(&mut world);
+    world.your_session(YOURS);
+    stack.holds.push(("0000111", "dddd444"));
+    let (mut mocks, stack) = moving(stack);
+    mocks.hears();
+    checked(&mut world, &mocks);
+    base_moves_again(&mut world);
+    checked(&mut world, &mocks);
+    assert_eq!(pushes_above(&stack), 0);
+
+    world.your_session_ends();
+    checked(&mut world, &mocks);
+
+    moves_from_the_first_head(&stack);
+}
+
+#[test]
+fn a_follower_moves_when_its_session_ends() {
+    let mut world = World::new("follows-freed");
+    let mut stack = pushed_below(&mut world);
+    on_its_ticket(&mut world);
+    world.your_session(YOURS);
+    stack.holds.push(("0000111", "dddd444"));
+    let (mut mocks, stack) = moving(stack);
+    mocks.hears();
+    checked(&mut world, &mocks);
+    assert_eq!(pushes_above(&stack), 0);
+
+    world.your_session_ends();
+    checked(&mut world, &mocks);
+
+    moves_from_the_first_head(&stack);
+}
+
+#[test]
+fn a_follower_moves_when_its_claim_is_taken_away() {
+    let mut world = World::new("follows-unclaimed");
+    let mut stack = pushed_below(&mut world);
+    world.keep_note(prw_pr::autofix::CLAIMED, ABOVE, "a terminal");
+    stack.holds.push(("0000111", "dddd444"));
+    let (mocks, stack) = moving(stack);
+    checked(&mut world, &mocks);
+    assert_eq!(pushes_above(&stack), 0);
+
+    keep::Keep::on(&world.conn)
+        .note_del(prw_pr::autofix::CLAIMED, ABOVE)
+        .unwrap();
+    checked(&mut world, &mocks);
+
+    moves_from_the_first_head(&stack);
+}
+
+#[test]
+fn a_second_rebase_keeps_both_old_heads_newest_first() {
+    let mut world = World::new("follows-two-heads");
+    stacked(&mut world, &[]);
+    world.keep_note(FROM, KEY, "aaaa000");
+    let (mocks, _) = moving(stack_of(&world, &[]));
+
+    rebased_by_check(&mut world, &mocks);
+
+    assert_eq!(world.note(FROM, KEY).as_deref(), Some("0000111 aaaa000"));
+}
+
+#[test]
+fn a_pr_is_not_rebased_while_the_old_heads_of_its_base_cannot_be_read() {
+    let mut world = World::new("follows-heads-unread");
+    let stack = pushed_below(&mut world);
+    world.enter(ABOVE, Pr::BehindMain);
+    world.break_note(FROM, KEY);
+    let (mocks, stack) = moving(stack);
+    let state_dir = world.state_dir.clone();
+
+    let ran = mocks
+        .rebases(&state_dir)
+        .run(&mut world.ctx(NOW), ABOVE, By::Check);
+
+    assert!(ran.is_err());
+    assert_eq!(stack.seen.lock().unwrap().rebased, Vec::<String>::new());
+}
+
+#[test]
+fn a_held_follower_that_falls_behind_is_told_once_for_each_head_of_its_base() {
+    let mut world = World::new("follows-held-behind");
+    let mut stack = pushed_below(&mut world);
+    on_its_ticket(&mut world);
+    world.your_session(YOURS);
+    stack.holds.push(("0000111", "dddd444"));
+    let (mut mocks, stack) = moving(stack);
+    let heard = mocks.hears();
+
+    checked(&mut world, &mocks);
+    world.enter(ABOVE, Pr::BehindMain);
+    checked(&mut world, &mocks);
+    assert_eq!(heard.lock().unwrap().len(), 1, "one move is told once");
+
+    base_moves_again(&mut world);
+    checked(&mut world, &mocks);
+    checked(&mut world, &mocks);
+    assert_eq!(heard.lock().unwrap().len(), 2, "the next move is told too");
+    assert_eq!(pushes_above(&stack), 0);
+}
+
+#[test]
+fn a_follower_whose_own_switch_is_off_moves_by_a_press_only() {
+    for (name, by, pushes) in [
+        ("follows-switch-check", By::Check, 0),
+        ("follows-switch-job", By::Job, 0),
+        ("follows-switch-press", By::Press, 1),
+    ] {
+        let mut world = World::new(name);
+        stacked(&mut world, &[ON_TOP]);
+        keep::Keep::on(&world.conn)
+            .put_switch(ABOVE, "auto_rebase", false)
+            .unwrap();
+        let mut stack = stack_of(&world, &[ON_TOP]);
+        stack.holds.push(("0000111", "dddd444"));
+        let (mocks, stack) = moving(stack);
+        let state_dir = world.state_dir.clone();
+
+        mocks
+            .rebases(&state_dir)
+            .run(&mut world.ctx(NOW), KEY, by)
+            .unwrap();
+
+        assert_eq!(pushes_above(&stack), pushes, "{name}");
+        assert_eq!(world.state(ABOVE), Pr::InReview, "{name}");
+    }
+}
+
+#[test]
+fn a_follower_your_session_holds_stays_when_you_press_rebase_now_on_its_base() {
+    let mut world = World::new("follows-held-press");
+    stacked(&mut world, &[ON_TOP]);
+    on_its_ticket(&mut world);
+    world.your_session(YOURS);
+    let mut card = world.pictured(KEY);
+    card.main_diff.behind_main = true;
+    world.picture(KEY, card);
+    let mut stack = stack_of(&world, &[ON_TOP]);
+    stack.holds.push(("0000111", "dddd444"));
+    let (mut mocks, stack) = moving(stack);
+    let heard = mocks.hears();
+    let state_dir = world.state_dir.clone();
+
+    let (ok, body) = {
+        let mut ctx = world.ctx(NOW);
+        let lane = DirectCtx::on(&mut ctx);
+        crate::now::Pressed::press_in(&lane, Ok(mocks.rebases(&state_dir)), &[KEY], false)
+    };
+
+    assert!(ok, "{body}");
+    let pushed = stack.seen.lock().unwrap().pushed.clone();
+    assert_eq!(pushed, [format!("{BRANCH} 0000111")]);
+    assert_eq!(world.state(ABOVE), Pr::InReview);
+    assert_eq!(heard.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn a_follower_whose_holder_cannot_be_read_stays_and_the_next_one_moves() {
+    let mut world = World::new("follows-held-unread");
+    let mut stack = pushed_below(&mut world);
+    on_its_ticket(&mut world);
+    world.keep_note("ticket-claim", "ORD-6", "{");
+    stack.holds.push(("0000111", "dddd444"));
+    beside(&mut world, &mut stack);
+    let (mocks, stack) = moving(stack);
+
+    let ((), lines) = prw_core::log::captured(|| checked(&mut world, &mocks));
+
+    let pushed = stack.seen.lock().unwrap().pushed.clone();
+    assert_eq!(pushed, [format!("{BESIDE_BRANCH} ffff888")]);
+    assert_eq!(world.state(ABOVE), Pr::InReview);
+    let line = format!("{ABOVE}: left alone: ORD-6's claim could not be read");
+    assert!(lines.iter().any(|one| one.starts_with(&line)), "{lines:?}");
 }
 
 #[test]

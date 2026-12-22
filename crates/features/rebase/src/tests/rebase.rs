@@ -174,7 +174,10 @@ fn a_rebase_is_pushed_with_a_lease_on_the_head_it_started_from() {
     assert!(matches!(ran, Ran::Done(_, "rebased")));
     assert_eq!(world.state(KEY), Pr::InReview);
     assert_eq!(world.note("rebase-start", KEY), None);
-    assert_eq!(world.note(FROM, KEY).as_deref(), Some("0000111"));
+    assert_eq!(
+        world.note(RebasedFrom::NOTE, KEY).as_deref(),
+        Some("0000111")
+    );
 }
 
 #[test]
@@ -221,7 +224,7 @@ fn a_lost_lease_says_pushed_meanwhile_and_ends_the_job() {
     );
     assert!(last.text.contains("pushed meanwhile"), "{}", last.text);
     assert_eq!(world.state(KEY), Pr::InReview);
-    assert_eq!(world.note(FROM, KEY), None);
+    assert_eq!(world.note(RebasedFrom::NOTE, KEY), None);
 }
 
 #[test]
@@ -379,7 +382,7 @@ fn a_rebase_still_open_in_the_folder_is_never_pushed_and_waits() {
                 world.note("rebase-start", KEY).as_deref(),
                 Some(format!("0000111 aaaa111 {UPSTREAM}").as_str())
             );
-            assert_eq!(world.note(FROM, KEY), None);
+            assert_eq!(world.note(RebasedFrom::NOTE, KEY), None);
         }
     }
 }
@@ -468,7 +471,7 @@ fn a_failing_check_stops_the_push() {
 #[test]
 fn a_pr_on_a_rebased_base_replays_only_its_own_commits() {
     let mut world = World::behind("replays-own");
-    world.keep_note(FROM, "orders#166", "below-old");
+    world.keep_note(RebasedFrom::NOTE, "orders#166", "below-old");
     let mut mocks = Mocks::default();
     mocks
         .git
@@ -556,10 +559,6 @@ fn a_skip_word_at_a_prompt_is_kept_and_told_once_after_the_prompt() {
 }
 
 fn skipped(world: &mut World, mocks: &Mocks) {
-    try_skipped(world, mocks).unwrap();
-}
-
-fn try_skipped(world: &mut World, mocks: &Mocks) -> Result<(), Failure> {
     let state_dir = world.state_dir.clone();
     let skip = crate::guards::Skip::new("lease", "pushed meanwhile".into());
     let shown = world.pictured(KEY);
@@ -571,72 +570,7 @@ fn try_skipped(world: &mut World, mocks: &Mocks) -> Result<(), Failure> {
         &shown,
         &skip,
     )
-}
-
-fn with_a_kept_push(name: &str) -> World {
-    let mut world = World::behind(name);
-    let kept = json!({"state": "rebased", "pushes": [["0000aaa", "0000bbb", "0000ccc"]]});
-    world.keep_note("rebase-result", KEY, &kept.to_string());
-    world
-}
-
-fn kept_pushes(world: &World) -> serde_json::Value {
-    let kept = world.note("rebase-result", KEY).unwrap();
-    serde_json::from_str::<serde_json::Value>(&kept).unwrap()["pushes"].clone()
-}
-
-#[test]
-fn a_rebase_whose_last_result_cannot_be_read_keeps_the_pushes_kept_before() {
-    let mut world = with_a_kept_push("result-unread");
-    world.break_note("rebase-result", KEY);
-    let mocks = no_send();
-    let state_dir = world.state_dir.clone();
-    let shown = world.pictured(KEY);
-    let rebased = crate::result::Rebased {
-        picture: &shown,
-        base: "main",
-        onto: "aaaa111",
-        new_head: "bbbb222",
-        text: "rebased onto main".into(),
-        patches: None,
-        told: "rebased".into(),
-    };
-
-    let kept = rebased.keep_in(
-        &DirectCtx::on(&mut world.ctx(NOW)),
-        &state_dir,
-        &mocks.sessions,
-    );
-
-    world.mend_note("rebase-result", KEY);
-    assert_eq!(
-        kept_pushes(&world),
-        json!([["0000aaa", "0000bbb", "0000ccc"]])
-    );
-    assert!(kept.is_err());
-}
-
-#[test]
-fn a_skip_whose_last_result_cannot_be_read_keeps_the_pushes_kept_before() {
-    let mut world = with_a_kept_push("skip-result-unread");
-    world.break_note("rebase-result", KEY);
-
-    let kept = try_skipped(&mut world, &no_send());
-
-    world.mend_note("rebase-result", KEY);
-    assert_eq!(
-        kept_pushes(&world),
-        json!([["0000aaa", "0000bbb", "0000ccc"]])
-    );
-    assert!(kept.is_err());
-}
-
-#[test]
-fn a_last_result_that_does_not_parse_starts_an_empty_list_of_pushes() {
-    let mut world = World::behind("result-damaged");
-    world.keep_note("rebase-result", KEY, "{");
-    skipped(&mut world, &no_send());
-    assert_eq!(kept_pushes(&world), json!([]));
+    .unwrap();
 }
 
 fn with_ticket_session(name: &str, state: &str) -> World {

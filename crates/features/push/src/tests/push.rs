@@ -258,7 +258,7 @@ fn stale_or_refused_item_does_not_abort_post_push_cleanup() {
     assert_eq!(kept.head, "bbbb222");
     assert_eq!(world.ctx(NOW).picture(KEY).unwrap().head_str(), "bbbb222");
     assert!(world.note("pushed", KEY).is_some());
-    assert_eq!(world.note(REBASED_FROM, KEY), Some("aaaa111".into()));
+    assert_eq!(world.note(RebasedFrom::NOTE, KEY), Some("aaaa111".into()));
     assert_eq!(world.note(HOLD, KEY), None);
     assert_eq!(world.note(prw_pr::engine::STAGED_MESSAGE, KEY), None);
 
@@ -322,7 +322,7 @@ fn stale_or_refused_item_does_not_abort_post_push_cleanup() {
     assert_eq!(kept.head, "bbbb222");
     assert_eq!(refused.ctx(NOW).picture(KEY).unwrap().head_str(), "bbbb222");
     assert!(refused.note("pushed", KEY).is_some());
-    assert_eq!(refused.note(REBASED_FROM, KEY), Some("aaaa111".into()));
+    assert_eq!(refused.note(RebasedFrom::NOTE, KEY), Some("aaaa111".into()));
     assert_eq!(refused.note(HOLD, KEY), None);
     assert_eq!(refused.note(prw_pr::engine::STAGED_MESSAGE, KEY), None);
 }

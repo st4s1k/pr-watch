@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR built on another of yours is left to your session when that session holds it
+
+- **Fixed** When PR Watch rebases a PR of yours, it no longer moves a PR built on it that your own Claude session holds, or that someone claimed. It tells that session, once for each move, that the base branch moved on. Your session then rebases and pushes. When the session ends first, PR Watch moves the PR at its next check, also when the base moved more than once meanwhile. Before, PR Watch pushed the branch your session was working on, and the session's next push was refused. The question before "Rebase now" no longer lists such a PR. A PR whose own Auto-rebase switch is off now also stays, unless you press "Rebase now".
+
 ### A teammate's failing check is looked into once per commit, and the look never suggests splitting the PR
 
 - **Fixed** PR Watch now looks into a required check that fails on a teammate's PR once per commit. Before, it started another session each time a different check turned green or red beside it.

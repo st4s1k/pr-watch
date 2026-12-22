@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The review queue says when your new order was not saved
+
+- **Fixed** When PR Watch cannot save the order you gave the review queue, the press now says so and gives the reason. The queue keeps the order it had. Before, it said "Queue reordered by you" or "Queue back to the automatic order", though nothing or only a part was saved.
+
 ### The Theme menu waits while your last pick is being saved
 
 - **Fixed** In the top bar's Theme menu, every row is now off while PR Watch saves the theme or mode you just picked, as in Settings. Before, a second pick in that moment was dropped with no word, and the window kept the first one.

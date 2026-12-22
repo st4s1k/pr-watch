@@ -52,6 +52,29 @@ impl TestDb {
         Ok(())
     }
 
+    pub fn refuse_updates_of(
+        path: &Path,
+        table: &str,
+        name_like: &str,
+        why: &str,
+    ) -> Result<(), StoreError> {
+        let broken = |why| StoreError::NotOpened {
+            path: path.to_path_buf(),
+            why,
+        };
+        let conn = Connection::open(path).map_err(broken)?;
+        conn.execute(
+            &format!(
+                "CREATE TRIGGER refuse_{table}_updates_of BEFORE UPDATE ON {table} \
+                 WHEN old.name LIKE '{name_like}' \
+                 BEGIN SELECT RAISE(ABORT, '{why}'); END"
+            ),
+            [],
+        )
+        .map_err(broken)?;
+        Ok(())
+    }
+
     pub fn refuse_deletes_of(
         path: &Path,
         table: &str,

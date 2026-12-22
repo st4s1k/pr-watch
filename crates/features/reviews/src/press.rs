@@ -9,6 +9,7 @@ use prw_pr::request::PullRequest;
 use prw_sessions::{end::End, lane::OfCtx, record::Record};
 use prw_store::keep;
 use prw_store::pass::PassEvent;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
@@ -856,7 +857,12 @@ impl<'a> Press<'a> {
     ) -> Said {
         let keys_owned: Vec<String> = keys.iter().map(|s| (*s).to_string()).collect();
         let wanted = lane.write(move |ctx| -> Result<Vec<String>, Said> {
-            let queued = ReviewPass::keys_in(ctx, "queued").unwrap_or_default();
+            let unsaved = |why: Failure| {
+                let said = Said::no(format!("The queue order was not saved: {why}"));
+                Err::<(), _>(why).or_log("review queue order");
+                said
+            };
+            let queued = ReviewPass::keys_in(ctx, "queued").map_err(unsaved)?;
             let wanted: Vec<String> = keys_owned
                 .iter()
                 .filter(|key| queued.iter().any(|queued| queued == *key))
@@ -869,13 +875,21 @@ impl<'a> Press<'a> {
                     "Nothing of that is queued now."
                 }));
             }
-            for key in &queued {
-                let rank = wanted.iter().position(|name| name == key);
-                if let Ok(Some(mut entry)) = Entry::get(ctx.conn, key) {
-                    entry.placed = rank.and_then(|rank| u32::try_from(rank).ok());
-                    entry.put(ctx.conn, key).or_log("review queue order");
-                }
-            }
+            Db::write_step_in(
+                ctx,
+                |ctx| ctx.conn,
+                |ctx| -> Result<(), Failure> {
+                    for key in &queued {
+                        let rank = wanted.iter().position(|name| name == key);
+                        if let Some(mut entry) = Entry::get(ctx.conn, key)? {
+                            entry.placed = rank.and_then(|rank| u32::try_from(rank).ok());
+                            entry.put(ctx.conn, key)?;
+                        }
+                    }
+                    Ok(())
+                },
+            )
+            .map_err(unsaved)?;
             Ok(wanted)
         });
         let wanted = match wanted {

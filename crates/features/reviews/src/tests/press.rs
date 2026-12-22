@@ -1130,3 +1130,153 @@ fn front_still_answers_limit_hold_when_hours_hold_is_also_present() {
     assert_eq!(said.message, "orders #301: queued, held by limit");
     assert!(said.extra["busy"].is_null(), "{}", said.extra);
 }
+
+const SECOND: &str = "orders#302";
+
+fn two_queued(name: &str, placed: [Option<u32>; 2]) -> World {
+    let mut w = World::new(name);
+    w.queued();
+    for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
+        prw_store::door::Call {
+            tbl: "pr",
+            key: SECOND,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(&mut w.conn, &w.reg, NOW)
+        .unwrap();
+    }
+    w.ctx(|_, _, _, ctx| ReviewPass::of(SECOND).queue(ctx).unwrap());
+    for (key, placed) in [KEY, SECOND].into_iter().zip(placed) {
+        let entry = Entry {
+            at: NOW,
+            placed,
+            ..Entry::default()
+        };
+        entry.put(&mut w.conn, key).unwrap();
+    }
+    w
+}
+
+fn ordered(w: &mut World, keys: &[&str], reset: bool) -> Said {
+    let mocks = Mocks::default();
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        mocks
+            .reviews(state_dir, sessions, programs)
+            .press()
+            .order(ctx, keys, reset, None)
+    })
+}
+
+fn places(w: &World) -> [Option<u32>; 2] {
+    [KEY, SECOND].map(|key| Entry::get(&w.conn, key).unwrap().unwrap().placed)
+}
+
+fn hide(w: &World, table: &str) {
+    let gone = format!("{table}_gone");
+    prw_store::testhelp::TestDb::rename_table(&w.state_dir().db(), table, &gone).unwrap();
+}
+
+fn show(w: &World, table: &str) {
+    let gone = format!("{table}_gone");
+    prw_store::testhelp::TestDb::rename_table(&w.state_dir().db(), &gone, table).unwrap();
+}
+
+fn not_saved(said: &Said, why: &str) {
+    assert!(!said.ok, "{}", said.message);
+    assert!(
+        said.message.starts_with("The queue order was not saved: "),
+        "{}",
+        said.message
+    );
+    assert!(said.message.contains(why), "{}", said.message);
+}
+
+#[test]
+fn an_order_places_the_queued_reviews_and_a_reset_takes_the_places_away() {
+    let mut w = two_queued("order", [None, None]);
+    let said = ordered(&mut w, &[SECOND, KEY], false);
+    assert!(said.ok, "{}", said.message);
+    assert_eq!(
+        said.message,
+        "Queue reordered by you: orders #302, orders #301"
+    );
+    assert_eq!(places(&w), [Some(1), Some(0)]);
+
+    let said = ordered(&mut w, &[], true);
+    assert!(said.ok, "{}", said.message);
+    assert_eq!(said.message, "Queue back to the automatic order");
+    assert_eq!(places(&w), [None, None]);
+}
+
+#[test]
+fn an_order_that_names_no_queued_review_is_refused_with_its_line() {
+    let mut w = two_queued("order-none", [None, None]);
+    let said = ordered(&mut w, &[], false);
+    assert!(!said.ok);
+    assert_eq!(said.message, "which order?");
+    let said = ordered(&mut w, &["orders#999"], false);
+    assert!(!said.ok);
+    assert_eq!(said.message, "Nothing of that is queued now.");
+}
+
+#[test]
+fn a_reset_says_not_saved_when_the_queued_reviews_cannot_be_read() {
+    let mut w = two_queued("reset-unread", [Some(1), Some(0)]);
+    hide(&w, "states");
+    let said = ordered(&mut w, &[], true);
+    show(&w, "states");
+    not_saved(&said, "states");
+    assert_eq!(places(&w), [Some(1), Some(0)]);
+}
+
+#[test]
+fn an_order_says_not_saved_when_the_queued_reviews_cannot_be_read() {
+    let mut w = two_queued("order-unread", [None, None]);
+    hide(&w, "states");
+    let said = ordered(&mut w, &[SECOND, KEY], false);
+    show(&w, "states");
+    not_saved(&said, "states");
+    assert_eq!(places(&w), [None, None]);
+}
+
+#[test]
+fn an_order_says_not_saved_when_an_entry_cannot_be_read() {
+    let mut w = two_queued("order-entry-unread", [None, None]);
+    hide(&w, "serve");
+    let said = ordered(&mut w, &[SECOND, KEY], false);
+    show(&w, "serve");
+    not_saved(&said, "serve");
+    assert_eq!(places(&w), [None, None]);
+}
+
+#[test]
+fn an_order_whose_second_write_fails_says_not_saved_and_keeps_no_part_of_it() {
+    let mut w = two_queued("order-half", [None, None]);
+    prw_store::testhelp::TestDb::refuse_updates_of(
+        &w.state_dir().db(),
+        "serve",
+        "note:queue:orders#302",
+        "disk says no",
+    )
+    .unwrap();
+    let said = ordered(&mut w, &[SECOND, KEY], false);
+    not_saved(&said, "disk says no");
+    assert_eq!(places(&w), [None, None]);
+}
+
+#[test]
+fn an_order_skips_a_queued_review_whose_entry_is_gone() {
+    let mut w = two_queued("order-entry-gone", [None, None]);
+    Entry::del(&mut w.conn, KEY).unwrap();
+    let said = ordered(&mut w, &[KEY, SECOND], false);
+    assert!(said.ok, "{}", said.message);
+    assert!(Entry::get(&w.conn, KEY).unwrap().is_none());
+    assert_eq!(
+        Entry::get(&w.conn, SECOND).unwrap().unwrap().placed,
+        Some(1)
+    );
+}

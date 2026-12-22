@@ -327,3 +327,119 @@ fn a_ready_word_for_a_pr_merged_meanwhile_is_dropped_and_not_sent() {
 
     assert!(!still_marked(&world) && !ready_word_error(&world));
 }
+
+fn one_word_sent() -> Mocks {
+    let mut mocks = Mocks::default();
+    mocks
+        .sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
+    mocks
+        .sessions
+        .expect_send()
+        .times(1)
+        .returning(|_, _| Ok(()));
+    mocks
+}
+
+fn no_word_sent() -> Mocks {
+    let mut mocks = Mocks::default();
+    mocks.sessions.expect_send().never();
+    mocks
+}
+
+fn ready_word_said(world: &World) -> String {
+    Errors::list(&world.conn, true)
+        .unwrap()
+        .iter()
+        .find(|error| error.source == format!("ready-word:{KEY}"))
+        .unwrap()
+        .message
+        .clone()
+}
+
+fn set(world: &World, change: &'static str) {
+    world.conn.write(|tx| tx.exec(change, [KEY])).unwrap();
+}
+
+#[test]
+fn a_ready_word_whose_session_cannot_be_read_stays_and_is_sent_once_after() {
+    let mut world = ready_marked("word-session-unread", Pr::WaitsForApproval, "idle");
+    let db = world.state_dir.db();
+    prw_store::testhelp::TestDb::rename_table(&db, "sessions", "sessions_gone").unwrap();
+
+    run(&mut world, &no_word_sent());
+
+    prw_store::testhelp::TestDb::rename_table(&db, "sessions_gone", "sessions").unwrap();
+    assert!(still_marked(&world) && ready_word_error(&world));
+    let said = ready_word_said(&world);
+    assert!(
+        said.starts_with(&format!("{KEY}: the ready word was not sent: "))
+            && said.contains("no such table"),
+        "{said}"
+    );
+
+    let mocks = one_word_sent();
+    run(&mut world, &mocks);
+    run(&mut world, &mocks);
+    assert!(!still_marked(&world) && !ready_word_error(&world));
+}
+
+#[test]
+fn a_ready_word_whose_pr_cannot_be_read_stays_and_is_sent_once_after() {
+    for (name, table, unread, back) in [
+        (
+            "word-picture-unread",
+            "pictures",
+            "UPDATE pictures SET facts = '{' || facts WHERE key = ?1",
+            "UPDATE pictures SET facts = substr(facts, 2) WHERE key = ?1",
+        ),
+        (
+            "word-row-unread",
+            "states",
+            "UPDATE states SET state = state || '_gone' WHERE tbl = 'pr' AND key = ?1",
+            "UPDATE states SET state = replace(state, '_gone', '') WHERE tbl = 'pr' AND key = ?1",
+        ),
+    ] {
+        let mut world = ready_marked(name, Pr::WaitsForApproval, "idle");
+        set(&world, unread);
+
+        run(&mut world, &no_word_sent());
+
+        assert!(
+            still_marked(&world) && ready_word_error(&world),
+            "{table} unread"
+        );
+        let said = ready_word_said(&world);
+        assert!(
+            said.starts_with(&format!("{KEY}: the ready word was not sent: ")),
+            "{said}"
+        );
+
+        set(&world, back);
+        let mocks = one_word_sent();
+        run(&mut world, &mocks);
+        assert!(
+            !still_marked(&world) && !ready_word_error(&world),
+            "{table} read again"
+        );
+    }
+}
+
+#[test]
+fn a_ready_word_for_a_pr_that_is_a_draft_again_is_dropped_and_not_sent() {
+    let mut world = ready_marked("word-draft-again", Pr::WaitsForApproval, "idle");
+    let draft = drafted(world.picture());
+    Keep::on(&world.conn)
+        .put_picture(
+            prw_pr::engine::PR,
+            KEY,
+            NOW,
+            &serde_json::to_string(&draft).unwrap(),
+        )
+        .unwrap();
+
+    run(&mut world, &no_word_sent());
+
+    assert!(!still_marked(&world) && !ready_word_error(&world));
+}

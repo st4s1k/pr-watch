@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session still hears that its PR is ready when PR Watch could not read the PR or the session
+
+- **Fixed** When PR Watch turns a draft PR ready but cannot read the PR or its session, it now shows a warning. It tries again at the next check. Before, it gave up without a word, so the session never heard that the PR was ready for review.
+- **Fixed** When PR Watch cannot read who sent a command, it now says why. Before, its own fix session could be told that PR Watch's own session already fixes the PR.
+- **Fixed** When PR Watch cannot read how the last fix session ended, it starts no new one and tries again at the next check. Before, one fix session more than the limit could start.
+
 ### When PR Watch cannot read its sessions, it leaves worktrees and stopped rebases alone
 
 - **Fixed** After a failed read of its sessions, PR Watch no longer removes a PR's worktree or gives up a stopped rebase. It logs why and looks again at the next check. Rebase now, Keep and Set aside are refused with the reason. Before, a failed read counted as "no session works there". Unsaved files of a working session, or a half-solved conflict, could be thrown away.

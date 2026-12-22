@@ -11,7 +11,7 @@ use prw_sessions::record::Record;
 use prw_sessions::sender::{Sender, Sent};
 use prw_store::keep::Keep;
 use prw_store::story::Story;
-use prw_types::failure::Failure;
+use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 
 use crate::fixes::Fixes;
@@ -22,6 +22,7 @@ pub(crate) struct DraftReady;
 
 enum Word {
     Told,
+    NotReady,
     Waits,
     Broke(String),
     NoSession(String),
@@ -52,18 +53,11 @@ impl DraftReady {
     fn words(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
         for key in Self::keys(ctx, APP_READY)? {
             let source = format!("ready-word:{key}");
-            let open = PullRequest::is_open_at(ctx, &key);
-            let pic = ctx
-                .picture(&key)
-                .ok()
-                .filter(|pic| open && !pic.flags.draft);
-            let Some(pic) = pic else {
-                AppReady::clear(ctx.conn, &key)?;
-                Errors::recovered(fixes.state_dir, &source);
-                continue;
-            };
-            match Self::unsent(ctx, fixes, &key, &pic) {
-                Word::Told => {
+            let word = Self::word(ctx, fixes, &key).unwrap_or_else(|why| {
+                Word::Broke(format!("{key}: the ready word was not sent: {}", why.line))
+            });
+            match word {
+                Word::Told | Word::NotReady => {
                     AppReady::clear(ctx.conn, &key)?;
                     Errors::recovered(fixes.state_dir, &source);
                 }
@@ -112,42 +106,58 @@ impl DraftReady {
         Errors::recovered(fixes.state_dir, &source);
     }
 
-    fn unsent(ctx: &Ctx, fixes: Fixes, key: &str, pic: &Picture) -> Word {
+    fn word(ctx: &Ctx, fixes: Fixes, key: &str) -> Result<Word, Failure> {
+        if !PullRequest::read(ctx, key)?.is_some_and(|pr| pr.is_open()) {
+            return Ok(Word::NotReady);
+        }
+        let pic = ctx.picture(key)?;
+        if pic.flags.draft {
+            return Ok(Word::NotReady);
+        }
+        Self::unsent(ctx, fixes, key, &pic)
+    }
+
+    fn unsent(ctx: &Ctx, fixes: Fixes, key: &str, pic: &Picture) -> Result<Word, Failure> {
         let text = format!(
             "PR Watch: {key} is ready for review on GitHub. PR Watch keeps the story's status comment: give its Summary, Differs from the ticket and Not changed now (\"The status comment\")."
         );
-        if let Some(session) = Open::answers_to(ctx, key, pic, Some(fixes.git)).and_then(|id| {
-            let id = id.parse().ok()?;
-            Record::get(ctx.conn, &id).ok().flatten()
-        }) {
+        let answers = Open::answers_to(ctx, key, pic, Some(fixes.git))
+            .and_then(|id| id.parse().ok())
+            .map(|id| Record::get(ctx.conn, &id))
+            .transpose()
+            .map_err(usage)?
+            .flatten();
+        if let Some(session) = answers {
             return match Sender::new(fixes.state_dir, fixes.sessions).send(&session, &text) {
-                Ok(Sent::Typed) => Word::Told,
-                Ok(Sent::NotNow(_)) => Word::Waits,
-                Err(why) => Word::Broke(format!("{key}: the ready word was not sent: {why}")),
+                Ok(Sent::Typed) => Ok(Word::Told),
+                Ok(Sent::NotNow(_)) => Ok(Word::Waits),
+                Err(why) => Err(usage(why)),
             };
         }
-        if let Some(session) = Self::ended_session(ctx, key, pic) {
-            return match Launcher::resume_only(
+        if let Some(session) = Self::ended_session(ctx, key, pic)? {
+            return Launcher::resume_only(
                 fixes.state_dir,
                 fixes.sessions,
                 fixes.programs,
                 &session.id,
                 &text,
-            ) {
-                Ok(_) => Word::Told,
-                Err(why) => Word::Broke(format!("{key}: the ready word was not sent: {why}")),
-            };
+            )
+            .map(|_| Word::Told)
+            .map_err(usage);
         }
-        Word::NoSession(format!(
+        Ok(Word::NoSession(format!(
             "{key}: no session heard that the PR is ready; PR Watch posts the story's status comment itself"
-        ))
+        )))
     }
 
-    fn ended_session(ctx: &Ctx, key: &str, pic: &Picture) -> Option<Record> {
-        let own = pic.ticket.as_ref()?;
+    fn ended_session(ctx: &Ctx, key: &str, pic: &Picture) -> Result<Option<Record>, Failure> {
+        let Some(own) = pic.ticket.as_ref() else {
+            return Ok(None);
+        };
         let story = Story::of(ctx.conn, own).key;
         let repo = key.parse::<PrKey>().ok().and_then(|pr| pr.repo_name());
-        Record::all(ctx.conn).ok()?.into_iter().find(|session| {
+        let all = Record::all(ctx.conn).map_err(usage)?;
+        Ok(all.into_iter().find(|session| {
             session.state == "ended"
                 && (session.kind.on_ticket() || session.kind == Kind::Chat)
                 && session
@@ -158,7 +168,7 @@ impl DraftReady {
                     .key
                     .part_repo()
                     .is_none_or(|part| repo.as_ref() == Some(part))
-        })
+        }))
     }
 }
 

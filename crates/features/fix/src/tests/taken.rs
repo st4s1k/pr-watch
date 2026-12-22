@@ -50,6 +50,43 @@ fn a_taken_ticket_refuses_old_session_words_with_is_taken() {
 }
 
 #[test]
+fn a_fix_session_whose_record_cannot_be_read_hears_why_and_not_that_the_pr_is_taken() {
+    let mut world = World::new("taken-unread");
+    let pic = Picture {
+        ticket: "ORD-5".parse().ok(),
+        ..picture()
+    };
+    keep::Keep::on(&world.conn)
+        .put_picture(PR, KEY, NOW, &serde_json::to_string(&pic).unwrap())
+        .unwrap();
+    keep::Keep::on(&world.conn)
+        .note_put(TAKEN, "ORD-5", &NOW.to_string())
+        .unwrap();
+    let fix = Record {
+        kind: Kind::Fix,
+        key: prw_sessions::SessionKey::parse("ORD-5"),
+        pr: KEY.into(),
+        state: "working".into(),
+        ..Record::new("ORD-5-orders-167-fix".parse().unwrap())
+    };
+    Record::claim(&mut world.conn, &fix, false).unwrap();
+    let pr: PrKey = KEY.parse().unwrap();
+    std::env::set_var("PR_WATCH_BACKGROUND", fix.id.as_str());
+    Taken(&pr).refuse_yours(&world.ctx(NOW)).unwrap();
+    let db = world.state_dir.db();
+    prw_store::testhelp::TestDb::rename_table(&db, "sessions", "sessions_gone").unwrap();
+
+    let err = Taken(&pr).refuse_yours(&world.ctx(NOW)).unwrap_err();
+
+    std::env::remove_var("PR_WATCH_BACKGROUND");
+    assert!(
+        !err.line.contains("is taken") && err.line.contains("no such table: sessions"),
+        "{}",
+        err.line
+    );
+}
+
+#[test]
 fn claiming_a_subtask_after_its_story_was_taken_allows_its_pr_words() {
     let mut world = World::new("taken-story-subtask");
     prw_store::claimed::Claims(&world.conn)

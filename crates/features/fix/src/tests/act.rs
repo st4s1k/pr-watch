@@ -182,6 +182,52 @@ fn a_start_that_works_in_between_clears_the_count() {
 }
 
 #[test]
+fn a_last_fix_session_that_cannot_be_read_starts_no_session_past_the_limit() {
+    let mut world = World::holding("last-fix-unread", Pr::Fixing, commented());
+    world.found("f1");
+    world.auto_fix();
+    let job = world.job();
+    keep::Keep::on(&world.conn)
+        .note_put(STARTED, &job, "1")
+        .unwrap();
+    let last = Record {
+        kind: Kind::Fix,
+        pr: KEY.into(),
+        state: "working".into(),
+        ..Record::new("ORD-5-orders-167-fix".parse().unwrap())
+    };
+    Record::claim(&mut world.conn, &last, false).unwrap();
+    let set = |world: &World, change: &'static str| {
+        world.conn.write(|tx| tx.exec(change, [KEY])).unwrap();
+    };
+    set(
+        &world,
+        "UPDATE sessions SET state = 'ended', restarted = 'unread' WHERE pr = ?1",
+    );
+    let mut mocks = Mocks::default();
+    mocks
+        .host
+        .expect_clone_repo()
+        .returning(|_, _| Err(Failed::Said("a start was tried".into())));
+    let state_dir = world.state_dir.clone();
+
+    let turned = Act::one(&mut world.ctx(NOW), mocks.fixes(&state_dir), KEY);
+
+    assert!(turned.is_err());
+    assert_eq!(world.note("fixfails", &job), None, "no start was tried");
+    assert_eq!(world.state(), Pr::Fixing);
+
+    set(&world, "UPDATE sessions SET restarted = 1 WHERE pr = ?1");
+    Act::one(&mut world.ctx(NOW), mocks.fixes(&state_dir), KEY).unwrap();
+    assert_eq!(world.state(), Pr::YourCall);
+    let why = world.why();
+    assert!(
+        why.starts_with("2 fix sessions ended with work waiting"),
+        "{why}"
+    );
+}
+
+#[test]
 fn auto_fix_starts_no_session_for_findings_already_there() {
     let mut world = World::holding("old-only", Pr::Fixing, crate::world::picture());
     world.already_there("f1");

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Pictures in a Jira description or comment show as small previews; a click opens one large
+
+- **Added** A picture in a ticket's description or in a comment now shows as a small preview, under the text it belongs to, in Detail and in Expand ticket. Click it to see it large; Esc or a click outside closes it. When the large one cannot be read or is too large to show, the small copy stays and the reason is under it. Before, PR Watch left pictures out and did not say one was there.
+- **Added** A file PR Watch cannot show has a line with its name. Hover over the line to see why. A picture with no name in Jira says so, and you can see it there.
+
 ### After an update, What's new opens by itself once
 
 - **Fixed** After an update, What's new opens by itself once, with every release since the one you last saw. Its box "Don't show this after updates" stops that, and **Show What's new** in Settings › General works again. Before, that switch did nothing.

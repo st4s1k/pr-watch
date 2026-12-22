@@ -36,7 +36,7 @@ impl Dialogs {
         StagesDialog::show(ctx, &mut state.stages, prw);
         DidView::follow_reviews(&mut state.did, state.reviews.answer(), prw);
         DidDialog::show(ctx, &mut state.did, prw);
-        ExpandDialog::show(ctx, &mut state.expand, state.tickets.answer.as_ref());
+        ExpandDialog::show(ctx, &mut state.expand, state.tickets.answer.as_ref(), prw);
         state.tickets.asks.flush(prw);
         let started = StartAsk::show(ctx, &mut state.starting);
         let busy = BusyAsk::show(ctx, &mut state.busy);

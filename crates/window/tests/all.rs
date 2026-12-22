@@ -132,6 +132,8 @@ mod ticketactions;
 mod ticketasks;
 #[cfg(feature = "plus")]
 mod ticketdetail;
+#[cfg(feature = "plus")]
+mod ticketpictures;
 mod tooltips;
 mod topbar;
 mod tray;

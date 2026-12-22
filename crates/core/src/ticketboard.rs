@@ -121,6 +121,10 @@ pub trait TicketBoard: Send + Sync {
         let _ = id;
         Err(Fail::Unsupported(Capability::Attachment))
     }
+    fn attachment_thumb(&self, id: &str, width: u32, height: u32) -> Result<Vec<u8>, Fail> {
+        let _ = (id, width, height);
+        Err(Fail::Unsupported(Capability::Attachment))
+    }
 
     fn comments(&self, key: &TicketKey) -> Result<Vec<Comment>, Fail>;
     fn recent_comments(&self, key: &TicketKey, max_results: usize) -> Result<Vec<Comment>, Fail>;

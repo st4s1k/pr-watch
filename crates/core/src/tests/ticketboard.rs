@@ -303,6 +303,10 @@ fn a_board_without_a_capability_answers_unsupported() {
         Fail::Unsupported(Capability::Attachment)
     );
     assert_eq!(
+        board.attachment_thumb("a-1", 480, 240).unwrap_err(),
+        Fail::Unsupported(Capability::Attachment)
+    );
+    assert_eq!(
         board.changelog(&key).unwrap_err(),
         Fail::Unsupported(Capability::Changelog)
     );

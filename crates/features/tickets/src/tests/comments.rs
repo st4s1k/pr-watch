@@ -54,7 +54,9 @@ fn listed_validates_key_handles_no_login_and_sorts_story_and_subtask_comments() 
         .expect_site()
         .return_const("https://j.test".to_string());
     board.expect_comments().returning(|key| {
-        if key.as_str() == "PRJ-1" {
+        if key.as_str() == "PRJ-9" {
+            Err(Fail::Refused("401".into()))
+        } else if key.as_str() == "PRJ-1" {
             Ok(vec![Comment {
                 id: "2".into(),
                 created: "2026-11-02T10:00:00Z".into(),
@@ -87,16 +89,9 @@ fn listed_validates_key_handles_no_login_and_sorts_story_and_subtask_comments() 
     assert_eq!(body["rows"][0]["id"], "1");
     assert_eq!(body["rows"][1]["id"], "2");
 
-    let mut failing = MockTicketBoard::new();
-    failing
-        .expect_site()
-        .return_const("https://j.test".to_string());
-    failing
-        .expect_comments()
-        .returning(|_| Err(Fail::Refused("401".into())));
     let (code, body) = Comments {
-        key: "PRJ-1",
-        board: Some(&failing),
+        key: "PRJ-9",
+        board: Some(&board),
     }
     .listed(&conn);
     assert_eq!((code, body["ok"].clone()), (200, json!(false)));

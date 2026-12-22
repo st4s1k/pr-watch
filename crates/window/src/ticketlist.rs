@@ -188,7 +188,7 @@ impl TicketsState {
             self.shown = Some(ExpandView::open(prw, key.to_string()));
         }
         if let Some(view) = &mut self.shown {
-            view.poll();
+            view.poll(prw);
         }
     }
 

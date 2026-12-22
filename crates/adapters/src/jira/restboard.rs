@@ -725,6 +725,12 @@ impl TicketBoard for RestBoard {
             .bytes(&format!("/rest/api/3/attachment/content/{id}"))
     }
 
+    fn attachment_thumb(&self, id: &str, width: u32, height: u32) -> Result<Vec<u8>, Fail> {
+        self.jira()?.bytes(&format!(
+            "/rest/api/3/attachment/thumbnail/{id}?width={width}&height={height}&fallbackToDefault=false"
+        ))
+    }
+
     fn comments(&self, key: &TicketKey) -> Result<Vec<Comment>, Fail> {
         let jira = self.jira()?;
         let (mut start, mut found) = (0usize, Vec::new());

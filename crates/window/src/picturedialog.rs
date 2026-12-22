@@ -1,4 +1,6 @@
-use eframe::egui::{self, containers::Sides, Frame, Id, Image, ImageSource, RichText, Stroke};
+use eframe::egui::{
+    self, containers::Sides, vec2, Frame, Id, Image, ImageSource, RichText, Sense, Stroke, Ui, Vec2,
+};
 use prw_ui::controls;
 use prw_ui::dialog::Dialog;
 use prw_ui::theme;
@@ -21,7 +23,26 @@ impl PictureDialog {
             .is_some_and(|ext| DRAWN.iter().any(|kind| kind.eq_ignore_ascii_case(ext)))
     }
 
+    fn small(ui: &Ui, source: ImageSource<'static>) -> Image<'static> {
+        Image::new(source).max_size(vec2(ui.available_width(), theme::THUMB_SENT))
+    }
+
+    pub fn thumb(ui: &mut Ui, source: ImageSource<'static>, name: &str) -> bool {
+        let image = Self::small(ui, source)
+            .sense(Sense::click())
+            .alt_text(format!("Open {name}"));
+        ui.add(image).clicked()
+    }
+
+    pub fn thumb_size(ui: &Ui, natural: Vec2) -> Vec2 {
+        Self::small(ui, ImageSource::Uri("".into())).calc_size(ui.available_size(), Some(natural))
+    }
+
     pub fn show(ctx: &egui::Context, slot: &mut Option<PictureDialog>) {
+        Self::show_with(ctx, slot, None);
+    }
+
+    pub fn show_with(ctx: &egui::Context, slot: &mut Option<PictureDialog>, words: Option<&str>) {
         let Some(open) = slot.as_ref() else {
             return;
         };
@@ -61,6 +82,10 @@ impl PictureDialog {
                 .show(ui, |ui| {
                     ui.add(image);
                 });
+            if let Some(words) = words {
+                ui.add_space(theme::SMALL_GAP);
+                ui.label(RichText::new(words).color(t.muted));
+            }
             closed
         });
         if modal.inner || modal.should_close() {

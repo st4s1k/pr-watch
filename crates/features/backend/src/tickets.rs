@@ -1,5 +1,6 @@
 use prw_action::action::TicketButton;
 use prw_answers::refusal::Refusal;
+use prw_answers::ticketpictures::{PictureSize, TicketPicture};
 use prw_answers::tickets::{
     ClaimQuestion, Comments, StatusesAnswer, TicketGroupsAnswer, TicketPress, TicketPressOutcome,
     TicketPressRefusal, Tickets,
@@ -136,6 +137,32 @@ impl TicketRoutes {
             return Err(Refusal::from_reply(code, &value));
         }
         serde_json::from_value(value).map_err(|why| Refusal::failed(why.to_string()))
+    }
+
+    pub fn pictures_typed(
+        parts: &dyn BackendParts,
+        key: &str,
+    ) -> Result<Vec<TicketPicture>, Refusal> {
+        Self::pictures(parts)
+            .listed(key)
+            .map_err(|why| Refusal::failed(why.to_string()))
+    }
+
+    pub fn picture_typed(
+        parts: &dyn BackendParts,
+        id: &str,
+        size: PictureSize,
+    ) -> Result<Vec<u8>, Refusal> {
+        Self::pictures(parts)
+            .bytes(id, size)
+            .map_err(|why| Refusal::failed(why.to_string()))
+    }
+
+    fn pictures(parts: &dyn BackendParts) -> prw_tickets::Pictures<'_> {
+        let board = parts.board();
+        prw_tickets::Pictures {
+            board: board.signed_in().then_some(board),
+        }
     }
 
     pub fn claim_ask_typed(state_dir: &StateDir, key: &str) -> Result<ClaimQuestion, Refusal> {

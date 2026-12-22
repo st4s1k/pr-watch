@@ -85,6 +85,16 @@ fn rest_board_reads_every_page_of_comments() {
 }
 
 #[test]
+fn a_small_copy_of_an_attachment_is_asked_at_its_size_with_no_stand_in() {
+    let fake = FakeJira::start(&[(
+        "GET /rest/api/3/attachment/thumbnail/10001?width=480&height=240&fallbackToDefault=false",
+        "the small copy",
+    )]);
+    let found = board(&fake).attachment_thumb("10001", 480, 240);
+    assert_eq!(found.expect("the small copy"), b"the small copy");
+}
+
+#[test]
 fn rest_board_move_sends_transition_id_once() {
     let fake = FakeJira::start(&[("POST /rest/api/3/issue/PRJ-1/transitions", "")]);
     board(&fake).move_ticket(&tk("PRJ-1"), "31").expect("moved");

@@ -31,6 +31,8 @@ macro_rules! find_in {
     }};
 }
 
+const WAITS: usize = 100;
+
 pub enum Missed {
     Absent(usize),
     Locked,
@@ -114,6 +116,13 @@ impl Shown {
 
     pub fn bring(&mut self, target: Target) {
         if let Shown::Window(harness) = self {
+            for _ in 0..WAITS {
+                if find_in!(harness, target).0 > 0 {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(2));
+                harness.run_steps(1);
+            }
             if let (_, Some(node)) = find_in!(harness, target) {
                 node.scroll_to_me();
             }

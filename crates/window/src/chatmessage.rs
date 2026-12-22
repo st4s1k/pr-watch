@@ -4,10 +4,11 @@ use crate::chatcopy::ChatCopy;
 use crate::chatround::{RoundCardShow, RoundState};
 use crate::chatsurface::ChatSurface;
 use crate::chattext::{ChatText, ChatView};
+use crate::picturedialog::PictureDialog;
 use eframe::egui::text_selection::LabelSelectionState;
 use eframe::egui::{
-    Align, Color32, Context, CornerRadius, Frame, Image, Layout, Margin, OpenUrl, OutputCommand,
-    Plugin, Rect, Response, RichText, Sense, Stroke, Ui, UiBuilder, Vec2,
+    Align, Color32, Context, CornerRadius, Frame, Layout, Margin, OpenUrl, OutputCommand, Plugin,
+    Rect, Response, RichText, Sense, Stroke, Ui, UiBuilder, Vec2,
 };
 use prw_ui::controls;
 use prw_ui::splitrow::SplitRow;
@@ -407,15 +408,7 @@ impl MessageView<'_> {
         let t = theme::tokens(ui.ctx());
         for (at, one) in list.iter().enumerate() {
             if let Some(source) = one.thumb() {
-                let opened = ui
-                    .add(
-                        Image::new(source)
-                            .max_size(Vec2::new(ui.available_width(), theme::THUMB_SENT))
-                            .sense(Sense::click())
-                            .alt_text(format!("Open {}", one.name)),
-                    )
-                    .clicked();
-                if opened {
+                if PictureDialog::thumb(ui, source, &one.name) {
                     *go = Some(MessageGo::Picture(at));
                 }
             }

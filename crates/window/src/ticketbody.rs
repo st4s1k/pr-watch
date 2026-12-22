@@ -1,7 +1,9 @@
 use crate::chattext::{ChatText, ChatView};
 use crate::detail::Detail;
-use crate::expand::{Comment, Comments, ExpandView};
+use crate::expand::{Comment, ExpandView};
 use crate::folds::Folds;
+use crate::ticketparts::{ShownPart, TicketParts};
+use crate::ticketpictures::TicketPictures;
 use crate::ticketrow::status_ink;
 use crate::tickets::{Decision, Side, TicketRow};
 use eframe::egui::{
@@ -66,7 +68,8 @@ impl TicketBody<'_> {
             Self::decisions(ui, t, &side.decisions);
             if !side.doc.is_null() {
                 ui.add_space(theme::SMALL_GAP);
-                let blocks = view.description(&side.doc);
+                let parts = view.parts.description(&side.doc);
+                let pictures = &mut view.pictures;
                 Self::boxed(
                     ui,
                     t,
@@ -77,9 +80,7 @@ impl TicketBody<'_> {
                                 .color(t.text),
                         );
                     },
-                    |ui| {
-                        let _ = ChatView { blocks }.show(ui);
-                    },
+                    |ui| Self::parts(ui, parts, pictures, &row.key),
                 );
             }
         }
@@ -112,8 +113,8 @@ impl TicketBody<'_> {
         if let Some(parent) = &side.parent {
             Self::parent_row(ui, t, parent);
         }
-        let blocks = self.view.description(&side.doc);
-        let _ = ChatView { blocks }.show(ui);
+        let parts = self.view.parts.description(&side.doc);
+        Self::parts(ui, parts, &mut self.view.pictures, &self.row.key);
     }
 
     fn parent_row(ui: &mut Ui, t: &Palette, parent: &crate::tickets::Parent) {
@@ -193,6 +194,20 @@ impl TicketBody<'_> {
     pub(crate) fn markdown(ui: &mut Ui, markdown: &str) -> Option<PathBuf> {
         let blocks = ChatText::blocks(markdown);
         ChatView { blocks: &blocks }.show(ui).file
+    }
+
+    fn parts(ui: &mut Ui, parts: &[ShownPart], pictures: &mut TicketPictures, key: &str) {
+        for part in parts {
+            if !part.blocks.is_empty() || part.pictures.is_empty() {
+                let _ = ChatView {
+                    blocks: &part.blocks,
+                }
+                .show(ui);
+            }
+            for picture in &part.pictures {
+                pictures.show(ui, key, picture);
+            }
+        }
     }
 
     fn boxed(
@@ -321,19 +336,28 @@ impl TicketBody<'_> {
     }
 
     fn comments_body(ui: &mut Ui, t: &Palette, view: &mut ExpandView) {
-        let ExpandView { key, comments, .. } = view;
-        match comments {
+        match &view.comments {
             None => {
                 ui.label(RichText::new("Reading Jira\u{2026}").color(t.muted));
             }
             Some(Err(why)) => {
                 ui.label(RichText::new(format!("Can't read Jira comments: {why}")).color(t.red));
             }
-            Some(Ok(all)) => Self::thread(ui, t, all, key),
+            Some(Ok(_)) => Self::thread(ui, t, view),
         }
     }
 
-    fn thread(ui: &mut Ui, t: &Palette, all: &Comments, key: &str) {
+    fn thread(ui: &mut Ui, t: &Palette, view: &mut ExpandView) {
+        let ExpandView {
+            key,
+            comments: Some(Ok(all)),
+            parts,
+            pictures,
+            ..
+        } = view
+        else {
+            return;
+        };
         if let Some(why) = all.failure() {
             ui.label(RichText::new(why).color(t.red));
             return;
@@ -343,7 +367,7 @@ impl TicketBody<'_> {
             ui.label(RichText::new("No comments yet.").color(t.muted));
         }
         for (first, replies) in threads {
-            let parent = Self::comment(ui, t, first);
+            let parent = Self::comment(ui, t, first, parts, pictures);
             ui.add_space(theme::SECTION_GAP);
             let mut stem_top = parent.bottom();
             for reply in replies {
@@ -352,7 +376,7 @@ impl TicketBody<'_> {
                         left: REPLY_INDENT,
                         ..Default::default()
                     })
-                    .show(ui, |ui| Self::comment(ui, t, reply))
+                    .show(ui, |ui| Self::comment(ui, t, reply, parts, pictures))
                     .inner;
                 Self::reply_line(ui, t, parent.left(), stem_top, rect);
                 stem_top = rect.top() + REPLY_JOIN_Y - REPLY_CORNER;
@@ -361,7 +385,13 @@ impl TicketBody<'_> {
         }
     }
 
-    fn comment(ui: &mut Ui, t: &Palette, one: &Comment) -> Rect {
+    fn comment(
+        ui: &mut Ui,
+        t: &Palette,
+        one: &Comment,
+        parts: &mut TicketParts,
+        pictures: &mut TicketPictures,
+    ) -> Rect {
         Self::boxed(
             ui,
             t,
@@ -377,9 +407,7 @@ impl TicketBody<'_> {
                     controls::web_link(ui, &one.when(), &one.url);
                 }
             },
-            |ui| {
-                Self::markdown(ui, &one.markdown);
-            },
+            |ui| Self::parts(ui, parts.comment(one), pictures, &one.key),
         )
     }
 

@@ -110,6 +110,19 @@ impl Worlds {
         Fixed::new(Self::my_prs(), tickets, REVIEWS_WORLD)
     }
 
+    pub fn pictured(name: &'static str) -> Fixed {
+        let mut world: serde_json::Value =
+            serde_json::from_str(STAGES_TICKETS_WORLD).expect("a valid stages world");
+        world["groups"][0]["rows"][0]["side"]["doc"] = serde_json::json!({
+            "type": "doc", "version": 1, "content": [
+                {"type": "mediaSingle", "content": [{"type": "media", "attrs": {"alt": name}}]}
+            ]
+        });
+        let mut fixed = Self::tickets(Box::leak(world.to_string().into_boxed_str()));
+        fixed.picture = Some(name);
+        fixed
+    }
+
     pub fn asks() -> Fixed {
         let mut fixed = Self::tickets(ASKS_WORLD);
         fixed.needed = Some(NEEDED_WORLD);

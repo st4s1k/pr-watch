@@ -117,6 +117,11 @@ impl TicketScenes {
             })
             .after(&[STAGES_DETAIL])
             .sends("GET /api/tickets/comments"),
+            Scene::of("My tickets › Open image-1.png", Pane::Tickets, || {
+                Worlds::pictured("image-1.png")
+            })
+            .after(&[STAGES_DETAIL, Target::label("Description")])
+            .shows("Close the picture"),
             Scene::of("My tickets › Questions", Pane::Tickets, Worlds::asks)
                 .hides("A booking cancelled after check-in: refund the price, or keep the fee?"),
             Scene::of(

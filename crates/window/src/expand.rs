@@ -1,9 +1,8 @@
-use crate::adfmark::AdfMark;
-use crate::chattext::{Block, ChatText};
 use crate::prw::Prw;
 use crate::reading::Reading as PollReading;
+use crate::ticketparts::TicketParts;
+use crate::ticketpictures::TicketPictures;
 pub use prw_answers::tickets::{Comment, Comments};
-use serde_json::Value;
 use std::sync::mpsc::Receiver;
 
 type Reading = Receiver<Result<Comments, String>>;
@@ -12,7 +11,8 @@ pub struct ExpandView {
     pub key: String,
     pub comments: Option<Result<Comments, String>>,
     reading: Option<Reading>,
-    described: Option<(Value, Vec<Block>)>,
+    pub parts: TicketParts,
+    pub pictures: TicketPictures,
 }
 
 impl ExpandView {
@@ -22,11 +22,13 @@ impl ExpandView {
             key,
             comments: None,
             reading,
-            described: None,
+            parts: TicketParts::default(),
+            pictures: TicketPictures::default(),
         }
     }
 
-    pub fn poll(&mut self) {
+    pub fn poll(&mut self, prw: &dyn Prw) {
+        self.pictures.poll(prw);
         let Some(receiver) = &self.reading else {
             return;
         };
@@ -34,21 +36,6 @@ impl ExpandView {
             return;
         };
         self.reading = None;
-        self.comments = Some(result.map(|mut all| {
-            for one in &mut all.rows {
-                one.markdown = AdfMark::markdown(&one.body);
-            }
-            all
-        }));
-    }
-
-    pub fn description(&mut self, doc: &Value) -> &[Block] {
-        if self.described.as_ref().is_none_or(|(kept, _)| kept != doc) {
-            let markdown = AdfMark::markdown(doc);
-            self.described = Some((doc.clone(), ChatText::blocks(&markdown)));
-        }
-        self.described
-            .as_ref()
-            .map_or(&[], |(_, blocks)| blocks.as_slice())
+        self.comments = Some(result);
     }
 }

@@ -105,6 +105,9 @@ impl TicketDetail<'_> {
                         Self::secondary_folds(ui, row, version, shown, &mut outs);
                     });
             });
+        if let Some(view) = shown {
+            view.pictures.dialog(ui.ctx());
+        }
     }
 
     fn head(ui: &mut Ui, row: &TicketRow, outs: &mut DetailOuts<'_>) {

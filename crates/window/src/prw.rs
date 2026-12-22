@@ -43,6 +43,7 @@ pub use prw_answers::newticket::AskPress;
 use prw_answers::newticket::{DraftPress, DraftRead, DraftSaid, NeededAnswer, NeededOpened};
 use prw_answers::queue::QueueOutcome;
 use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
+use prw_answers::ticketpictures::{PictureSize, TicketPicture};
 use prw_answers::tickets::StatusesAnswer;
 pub use prw_answers::tickets::TicketPress;
 use prw_answers::undo::UndoList;
@@ -606,6 +607,14 @@ pub trait Prw {
     }
 
     fn comments(&self, _key: String) -> Receiver<Result<Comments, String>> {
+        never()
+    }
+
+    fn ticket_pictures(&self, _key: String) -> Receiver<Result<Vec<TicketPicture>, String>> {
+        never()
+    }
+
+    fn ticket_picture(&self, _id: String, _size: PictureSize) -> Receiver<Result<Vec<u8>, String>> {
         never()
     }
 

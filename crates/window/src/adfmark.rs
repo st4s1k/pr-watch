@@ -1,3 +1,4 @@
+use crate::adfpart::{AdfPicture, Part};
 use serde_json::{json, Map, Value};
 
 const BLOCKS: [&str; 11] = [
@@ -20,6 +21,8 @@ const INLINE_NODES: [&str; 2] = ["text", "hardBreak"];
 
 const MEDIA: [&str; 4] = ["mediaSingle", "mediaGroup", "media", "mediaInline"];
 
+const PICTURES: [&str; 2] = ["media", "mediaInline"];
+
 const SAFE: [&str; 3] = ["http://", "https://", "mailto:"];
 
 const INLINE: [char; 12] = ['\\', '`', '*', '_', '[', ']', '<', '>', '#', '|', '~', '&'];
@@ -37,6 +40,43 @@ impl AdfMark {
             Value::Object(_) => Self::render_blocks(&Self::nodes(doc)),
             _ => String::new(),
         }
+    }
+
+    pub fn parts(doc: &Value) -> Vec<Part> {
+        if !doc.is_object() {
+            return vec![Part {
+                markdown: Self::markdown(doc),
+                pictures: Vec::new(),
+            }];
+        }
+        let part = |blocks: &[Value], pictures| Part {
+            markdown: Self::markdown(&json!({"type": "doc", "content": blocks})),
+            pictures,
+        };
+        let blocks = Self::children(doc);
+        let mut parts = Vec::new();
+        let mut from = 0;
+        for (at, block) in blocks.iter().enumerate() {
+            let pictures = Self::pictures(block);
+            if !pictures.is_empty() {
+                parts.push(part(&blocks[from..=at], pictures));
+                from = at + 1;
+            }
+        }
+        if from < blocks.len() || parts.is_empty() {
+            parts.push(part(&blocks[from..], Vec::new()));
+        }
+        parts
+    }
+
+    fn pictures(node: &Value) -> Vec<AdfPicture> {
+        if PICTURES.contains(&node["type"].as_str().unwrap_or("")) {
+            return vec![AdfPicture::of(node)];
+        }
+        Self::children(node)
+            .iter()
+            .flat_map(Self::pictures)
+            .collect()
     }
 
     fn children(node: &Value) -> &[Value] {

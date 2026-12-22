@@ -1,4 +1,5 @@
 use crate::expand::ExpandView;
+use crate::prw::Prw;
 use crate::ticketbody::TicketBody;
 use crate::tickets::{TicketRow, Tickets};
 use eframe::egui::{containers::Sides, Context, Id, RichText, ScrollArea, Ui};
@@ -9,7 +10,12 @@ use prw_ui::theme;
 pub struct ExpandDialog;
 
 impl ExpandDialog {
-    pub fn show(ctx: &Context, slot: &mut Option<ExpandView>, tickets: Option<&Tickets>) {
+    pub fn show(
+        ctx: &Context,
+        slot: &mut Option<ExpandView>,
+        tickets: Option<&Tickets>,
+        prw: &dyn Prw,
+    ) {
         let Some(view) = slot.as_mut() else {
             return;
         };
@@ -20,14 +26,16 @@ impl ExpandDialog {
             *slot = None;
             return;
         };
-        view.poll();
+        view.poll(prw);
         let size = ctx.content_rect().size() * theme::SCREEN_SHARE;
         let modal = Dialog::sized(ctx, Id::unique("prw-expand"), size, |ui| {
             Self::content(ui, view, row)
         });
         if modal.inner || modal.should_close() {
             *slot = None;
+            return;
         }
+        view.pictures.dialog(ctx);
     }
 
     fn content(ui: &mut Ui, view: &mut ExpandView, row: &TicketRow) -> bool {

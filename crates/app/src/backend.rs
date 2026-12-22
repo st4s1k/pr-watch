@@ -17,6 +17,7 @@ use prw_answers::newticket::{
 };
 use prw_answers::queue::{QueueOutcome, QueuePress};
 use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
+use prw_answers::ticketpictures::{PictureSize, TicketPicture};
 use prw_answers::tickets::StatusesAnswer;
 use prw_answers::undo::UndoList;
 use prw_answers::uninstall::{Removed, UninstallAsk};
@@ -569,6 +570,18 @@ impl Prw for BackendPrw {
     fn comments(&self, key: String) -> Receiver<Result<Comments, String>> {
         self.on_thread(move |rt| {
             TicketRoutes::comments_typed(&rt.state_dir, &*rt.parts, &key).map_err(|r| r.words)
+        })
+    }
+
+    fn ticket_pictures(&self, key: String) -> Receiver<Result<Vec<TicketPicture>, String>> {
+        self.on_thread(move |rt| {
+            TicketRoutes::pictures_typed(&*rt.parts, &key).map_err(|r| r.words)
+        })
+    }
+
+    fn ticket_picture(&self, id: String, size: PictureSize) -> Receiver<Result<Vec<u8>, String>> {
+        self.on_thread(move |rt| {
+            TicketRoutes::picture_typed(&*rt.parts, &id, size).map_err(|r| r.words)
         })
     }
 

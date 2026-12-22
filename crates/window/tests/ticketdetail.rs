@@ -7,6 +7,7 @@ use egui_kittest::{kittest::Queryable, Harness};
 use prw_ui::theme::{self, Palette};
 use prw_ui::themes::SPRING;
 use prw_window::adfmark::AdfMark;
+use prw_window::adfpart::{AdfPicture, Part};
 use prw_window::app::App;
 use prw_window::expand::{Comment, Comments, ExpandView};
 use prw_window::folds::Folds;
@@ -300,6 +301,90 @@ fn jiras_nodes_read_into_markdown_and_none_is_left_as_raw_adf() {
     assert!(!markdown.contains("attachment:"), "a picture is left out");
     assert_eq!(AdfMark::markdown(&json!("two\nlines")), "two\nlines");
     assert_eq!(AdfMark::markdown(&Value::Null), "");
+}
+
+fn image(attrs: &Value) -> Value {
+    json!({"type": "mediaSingle", "content": [{"type": "media", "attrs": attrs}]})
+}
+
+fn named(name: &str) -> AdfPicture {
+    AdfPicture {
+        name: name.into(),
+        size: None,
+    }
+}
+
+#[test]
+fn a_picture_ends_the_part_of_the_text_it_stands_in() {
+    let shot = json!({"type": "file", "id": "6f1c", "alt": "image-1.png", "collection": "", "width": 800, "height": 400});
+    let parts = AdfMark::parts(&doc(&json!([text("before"), image(&shot), text("after")])));
+    assert_eq!(
+        parts,
+        [
+            Part {
+                markdown: "before\n".into(),
+                pictures: vec![AdfPicture {
+                    name: "image-1.png".into(),
+                    size: Some(egui::vec2(800.0, 400.0)),
+                }],
+            },
+            Part {
+                markdown: "after\n".into(),
+                pictures: Vec::new(),
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_picture_in_a_table_cell_belongs_to_the_part_of_its_table() {
+    let shot =
+        json!({"type": "tableCell", "content": [text("Cell A1"), image(&json!({"alt": "a.png"}))]});
+    let parts = AdfMark::parts(&doc(&json!([
+        text("before"),
+        {"type": "table", "content": [{"type": "tableRow", "content": [shot, cell("Cell B1")]}]},
+        text("after")
+    ])));
+    assert_eq!(parts.len(), 2);
+    for word in ["before", "Cell A1", "Cell B1"] {
+        assert!(parts[0].markdown.contains(word), "{word}");
+    }
+    assert_eq!(parts[0].pictures, [named("a.png")]);
+    assert_eq!(parts[1].markdown, "after\n");
+}
+
+#[test]
+fn a_picture_with_no_name_in_jira_is_still_a_picture() {
+    let parts = AdfMark::parts(&doc(&json!([
+        {"type": "paragraph", "content": [
+            {"type": "text", "text": "see "},
+            {"type": "mediaInline", "attrs": {"type": "file", "id": "6f1c"}}
+        ]},
+        image(&json!({"type": "file", "id": "7a2d"}))
+    ])));
+    let pictures: Vec<_> = parts
+        .iter()
+        .flat_map(|part| part.pictures.clone())
+        .collect();
+    assert_eq!(pictures, [named(""), named("")]);
+}
+
+#[test]
+fn a_text_without_pictures_is_one_part_with_the_same_words() {
+    for body in [
+        heading_and_table(),
+        doc(&json!([])),
+        json!("two\nlines"),
+        Value::Null,
+    ] {
+        assert_eq!(
+            AdfMark::parts(&body),
+            [Part {
+                markdown: AdfMark::markdown(&body),
+                pictures: Vec::new(),
+            }]
+        );
+    }
 }
 
 #[test]

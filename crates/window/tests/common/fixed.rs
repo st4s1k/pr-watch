@@ -11,6 +11,7 @@ use prw_answers::newticket::{
 };
 use prw_answers::queue::{Cost, QueueOutcome, Raise};
 use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
+use prw_answers::ticketpictures::{PictureSize, TicketPicture};
 use prw_answers::tickets::StatusesAnswer;
 use prw_answers::undo::UndoList;
 use prw_answers::uninstall::{Removed, UninstallAsk};
@@ -148,6 +149,7 @@ pub struct Fixed {
     pub welcome: Option<Welcome>,
     pub look: Option<Appearance>,
     pub needed: Option<&'static str>,
+    pub picture: Option<&'static str>,
     pub health: Option<Health>,
     pub history: Option<HistoryAnswer>,
     pub news: Option<WhatsNew>,
@@ -175,6 +177,7 @@ impl Fixed {
             welcome: None,
             look: None,
             needed: None,
+            picture: None,
             health: None,
             history: None,
             news: None,
@@ -1076,6 +1079,32 @@ impl Prw for Fixed {
             title: format!("Claim {key} for PR Watch?"),
             sub: "ORD-734-orders has it, idle since 01:22.\nPR Watch looks after #52 again, and may rebase and push it. The session keeps running and is told.".into(),
         }));
+        receive
+    }
+
+    fn ticket_pictures(&self, _key: String) -> Receiver<Result<Vec<TicketPicture>, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(self
+            .picture
+            .iter()
+            .map(|name| TicketPicture {
+                id: "1".into(),
+                name: (*name).into(),
+            })
+            .collect()));
+        receive
+    }
+
+    fn ticket_picture(&self, _id: String, _size: PictureSize) -> Receiver<Result<Vec<u8>, String>> {
+        let (send, receive) = mpsc::channel();
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        let drawn = image::RgbaImage::from_pixel(48, 24, image::Rgba([90, 120, 160, 255]))
+            .write_to(&mut bytes, image::ImageFormat::Png);
+        let _ = send.send(
+            drawn
+                .map(|()| bytes.into_inner())
+                .map_err(|err| err.to_string()),
+        );
         receive
     }
 

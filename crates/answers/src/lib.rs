@@ -30,6 +30,7 @@ pub mod slices;
 pub mod stages;
 pub mod ticketcard;
 pub mod ticketlines;
+pub mod ticketpictures;
 pub mod ticketpress;
 pub mod tickets;
 pub mod undo;

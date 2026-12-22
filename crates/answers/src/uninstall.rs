@@ -9,6 +9,14 @@ pub struct UninstallAsk {
     pub in_app: bool,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AppFate {
+    #[default]
+    Goes,
+    Stays,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Removed {
@@ -16,6 +24,8 @@ pub struct Removed {
     pub lines: Vec<String>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub left: Vec<String>,
+    #[serde(deserialize_with = "NullDefault::read")]
+    pub app: AppFate,
 }
 
 impl Removed {

@@ -3,6 +3,7 @@ use mockall::predicate::eq;
 use prw_core::process::Failed;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
+use prw_settings::permissions::Permissions;
 use serde_json::json;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -399,6 +400,22 @@ fn default_folder(home: &Path) -> StateDir {
     state
 }
 
+fn allow_our_rules(home: &Path) -> PathBuf {
+    let file = home.join(".claude").join("settings.json");
+    fs::write(
+        &file,
+        json!({"permissions": {"allow": Permissions::rules()}}).to_string(),
+    )
+    .unwrap();
+    file
+}
+
+fn rules_left(file: &Path) -> usize {
+    let settings: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
+    settings["permissions"]["allow"].as_array().unwrap().len()
+}
+
 fn documents(home: &Path) -> StateDir {
     let folder = StateDir::new(home.join("Documents"));
     fs::create_dir_all(folder.logs()).unwrap();
@@ -515,7 +532,7 @@ fn a_folder_shared_with_your_own_files_is_refused_and_they_are_named() {
     let said = refused_with_nothing_touched(&home, &folder);
 
     let wanted = format!(
-        "{} holds files that are not PR Watch's (letter.txt): nothing was removed. Remove PR Watch's files there by hand, or uninstall with --keep.",
+        "{} holds files that are not PR Watch's (letter.txt): nothing was removed. Remove PR Watch's files there by hand, or keep your settings (--keep in a terminal).",
         folder.display()
     );
     assert_eq!(said, [wanted.clone(), wanted]);
@@ -754,14 +771,222 @@ fn a_default_folder_reached_by_a_link_is_the_default_folder() {
     let real = home.join("elsewhere");
     fs::rename(&state, &real).unwrap();
     std::os::unix::fs::symlink(&real, &state).unwrap();
-    fs::write(real.join("letter.txt"), "dear you\n").unwrap();
     let tokens = FakeTokens::default();
 
     Uninstall::new(&state, &NO_SESSIONS, &tokens, &PURGE)
         .run()
         .unwrap();
 
-    assert_eq!(every_path(&real), [real.join("letter.txt")]);
+    assert!(!real.exists());
     assert_eq!(tokens.github_calls(), ["github.com"]);
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn a_second_copy_leaves_the_app_its_login_item_and_the_rule_to_the_first() {
+    let (home, second) = home("uninstall-shared-app");
+    write_hosts_config(&second);
+    default_folder(&home);
+    let settings = allow_our_rules(&home);
+    let before = fs::read_to_string(&settings).unwrap();
+
+    for (ask, closing) in [
+        (DRY, "Dry run: nothing was removed."),
+        (
+            KEEP,
+            "Removed the skill links. The app and its login item stay, the PR Watch in ~/.pr-watch uses them too. This copy quits.",
+        ),
+        (
+            PURGE,
+            "Removed the skill links, your settings, the state and the logs. The app and its login item stay, the PR Watch in ~/.pr-watch uses them too. This copy quits.",
+        ),
+    ] {
+        let tokens = FakeTokens::default();
+        let done = Uninstall::new(&second, &NO_SESSIONS, &tokens, &ask)
+            .run()
+            .unwrap();
+
+        assert_eq!(done.app, AppFate::Stays);
+        assert_eq!(fs::read_to_string(&settings).unwrap(), before);
+        assert!(
+            done.lines.contains(
+                &"permission rule: kept, the PR Watch in ~/.pr-watch uses it too".to_string()
+            ),
+            "{:?}",
+            done.lines
+        );
+        assert_eq!(done.lines.last().unwrap(), closing);
+        assert_eq!(tokens.github_calls(), Vec::<String>::new());
+        assert_eq!(tokens.jira_calls(), 0);
+    }
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn the_only_copy_loses_the_app_the_rule_and_the_sign_ins_wherever_its_folder_is() {
+    for first_folder in [false, true] {
+        let (home, only) = home("uninstall-only-copy");
+        write_hosts_config(&only);
+        if first_folder {
+            fs::create_dir_all(home.join(".pr-watch")).unwrap();
+        }
+        let settings = allow_our_rules(&home);
+        let tokens = FakeTokens::default();
+
+        let done = Uninstall::new(&only, &NO_SESSIONS, &tokens, &PURGE)
+            .run()
+            .unwrap();
+
+        assert_eq!(done.app, AppFate::Goes);
+        assert_eq!(rules_left(&settings), 0);
+        assert_eq!(tokens.github_calls(), ["ghe.corp.example", "github.com"]);
+        assert_eq!(tokens.jira_calls(), 1);
+        assert!(
+            !done
+                .lines
+                .iter()
+                .any(|line| line.contains("~/.pr-watch uses")),
+            "{:?}",
+            done.lines
+        );
+        let _ = fs::remove_dir_all(home);
+    }
+}
+
+#[test]
+fn the_only_copy_loses_the_app_and_the_rule_when_it_keeps_its_settings() {
+    let (home, only) = home("uninstall-only-copy-keep");
+    write_hosts_config(&only);
+    let settings = allow_our_rules(&home);
+
+    let done = Uninstall::new(&only, &NO_SESSIONS, &FakeTokens::default(), &KEEP)
+        .run()
+        .unwrap();
+
+    assert_eq!(done.app, AppFate::Goes);
+    assert_eq!(rules_left(&settings), 0);
+    assert!(only.config().exists());
+    let _ = fs::remove_dir_all(home);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_default_folder_that_cannot_be_looked_into_counts_as_another_copy() {
+    for leads_to in [".pr-watch", "a-disk-that-is-not-there"] {
+        let (home, second) = home("uninstall-first-unknown");
+        write_hosts_config(&second);
+        std::os::unix::fs::symlink(home.join(leads_to), home.join(".pr-watch")).unwrap();
+        let settings = allow_our_rules(&home);
+        let tokens = FakeTokens::default();
+
+        let done = Uninstall::new(&second, &NO_SESSIONS, &tokens, &PURGE)
+            .run()
+            .unwrap();
+
+        assert_eq!(done.app, AppFate::Stays, "{leads_to}");
+        assert_eq!(rules_left(&settings), Permissions::rules().len());
+        assert_eq!(tokens.github_calls(), Vec::<String>::new());
+        assert_eq!(tokens.jira_calls(), 0);
+        let _ = fs::remove_dir_all(home);
+    }
+}
+
+#[test]
+fn a_chosen_folder_without_a_config_and_a_database_is_refused() {
+    let (home, _) = home("uninstall-typo");
+    let disk = StateDir::new(home.join("Disk"));
+    fs::create_dir_all(disk.join("backups")).unwrap();
+    fs::write(disk.join("backups").join("photos.zip"), "mine").unwrap();
+
+    let said = refused_with_nothing_touched(&home, &disk);
+
+    let wanted = format!(
+        "{} is not a state folder of PR Watch: it has no config.json and no pr-watch.db. Nothing was removed. Check the folder you named.",
+        disk.display()
+    );
+    assert_eq!(said, [wanted.clone(), wanted]);
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn an_empty_chosen_folder_holds_nothing_of_pr_watch_and_stays() {
+    let (home, _) = home("uninstall-empty");
+    let folder = StateDir::new(home.join("Empty"));
+    fs::create_dir_all(&folder).unwrap();
+
+    for ask in [DRY, PURGE] {
+        let done = Uninstall::new(&folder, &NO_SESSIONS, &FakeTokens::default(), &ask)
+            .run()
+            .unwrap();
+
+        assert!(
+            done.lines
+                .contains(&format!("nothing of PR Watch is in {}", folder.display())),
+            "{:?}",
+            done.lines
+        );
+        assert!(folder.exists());
+    }
+    let _ = fs::remove_dir_all(home);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_linked_folder_that_also_holds_your_files_is_refused_also_as_the_default_folder() {
+    let (home, _) = home("uninstall-linked-yours");
+    let state = default_folder(&home);
+    let real = home.join("elsewhere");
+    fs::rename(&state, &real).unwrap();
+    std::os::unix::fs::symlink(&real, &state).unwrap();
+    fs::write(real.join("letter.txt"), "dear you\n").unwrap();
+
+    for way in [
+        state.to_path_buf(),
+        PathBuf::from(format!("{}/", state.display())),
+        real,
+    ] {
+        for line in refused_with_nothing_touched(&home, &StateDir::new(way)) {
+            assert!(line.contains("(letter.txt)"), "{line}");
+        }
+    }
+    let _ = fs::remove_dir_all(home);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_to_the_default_folder_is_refused_when_your_files_are_in_it() {
+    let (home, _) = home("uninstall-link-to-default");
+    let state = default_folder(&home);
+    fs::write(state.join("letter.txt"), "dear you\n").unwrap();
+    let link = home.join("way");
+    std::os::unix::fs::symlink(&state, &link).unwrap();
+
+    for line in refused_with_nothing_touched(&home, &StateDir::new(link)) {
+        assert!(line.contains("(letter.txt)"), "{line}");
+    }
+    let _ = fs::remove_dir_all(home);
+}
+
+#[test]
+fn a_config_no_copy_of_which_can_be_read_says_a_token_may_stay() {
+    const MAY_STAY: &str = "config.json cannot be read: a token of another GitHub host may still be in your password store";
+    let (home, _) = home("uninstall-config-unread");
+    let state = default_folder(&home);
+    let says_so = |ask: &Ask| {
+        Uninstall::new(&state, &NO_SESSIONS, &FakeTokens::default(), ask)
+            .run()
+            .unwrap()
+            .lines
+            .iter()
+            .any(|line| line == MAY_STAY)
+    };
+    assert!(!says_so(&DRY), "a config that reads names its hosts");
+    fs::remove_file(state.config()).unwrap();
+    assert!(!says_so(&DRY), "no config names no other host");
+    fs::write(state.config(), "{ not json").unwrap();
+
+    assert!(!says_so(&KEEP), "no token is asked for");
+    assert!(says_so(&DRY));
+    assert!(says_so(&PURGE));
     let _ = fs::remove_dir_all(home);
 }

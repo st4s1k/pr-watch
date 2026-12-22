@@ -825,6 +825,10 @@ fn uninstall_of_a_second_copy_never_asks_the_keychain_for_the_first_copys_sign_i
     let private_gh = w.s.state().join("tokens").join("github.com");
     fs::create_dir_all(private_gh.parent().unwrap()).unwrap();
     fs::write(&private_gh, "tok-priv").unwrap();
+    fs::write(w.s.state().join("config.json"), "{}").unwrap();
+    let first = w.s.home().join(".pr-watch");
+    fs::create_dir_all(&first).unwrap();
+    fs::write(first.join("config.json"), "{}").unwrap();
 
     let gone = w.prw(&["uninstall"]);
 
@@ -839,4 +843,54 @@ fn uninstall_of_a_second_copy_never_asks_the_keychain_for_the_first_copys_sign_i
     assert_eq!(w.s.security_calls(), Vec::<Vec<String>>::new());
     assert!(jira_file.exists());
     assert!(!w.s.state().exists());
+}
+
+#[test]
+fn uninstall_of_a_mistyped_folder_removes_nothing_and_asks_for_no_token() {
+    let w = World::new(&signed_in());
+    let disk = w.s.root().join("Disk");
+    fs::create_dir_all(disk.join("backups")).unwrap();
+    fs::write(disk.join("backups").join("photos.zip"), "mine").unwrap();
+    let before = snapshot(&w.s);
+
+    for args in [&["uninstall"][..], &["uninstall", "--dry-run"]] {
+        let disk = disk.display().to_string();
+        let run =
+            w.s.prw_in(&w.s.home(), &[("PRW_STATE_DIR", disk.as_str())], args);
+
+        assert_ne!(run.code, 0, "{}{}", run.out, run.err);
+        assert!(
+            run.err.contains("is not a state folder of PR Watch"),
+            "{}",
+            run.err
+        );
+        assert_eq!(snapshot(&w.s), before);
+        assert_eq!(w.s.security_calls(), Vec::<Vec<String>>::new());
+    }
+}
+
+#[test]
+fn uninstall_with_an_empty_or_a_missing_state_folder_finds_nothing_there() {
+    for made in [true, false] {
+        let w = World::new(&signed_in());
+        let folder = w.s.root().join("Empty");
+        if made {
+            fs::create_dir_all(&folder).unwrap();
+        }
+        let named = folder.display().to_string();
+
+        let run = w.s.prw_in(
+            &w.s.home(),
+            &[("PRW_STATE_DIR", named.as_str())],
+            &["uninstall"],
+        );
+
+        assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+        assert!(
+            run.out.contains("nothing of PR Watch is in"),
+            "made {made}: {}",
+            run.out
+        );
+        assert_eq!(folder.exists(), made);
+    }
 }

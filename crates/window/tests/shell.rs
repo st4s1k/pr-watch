@@ -10,6 +10,7 @@ use eframe::egui::{self, Context, ViewportCommand, ViewportId};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use panelled::Panelled;
+use prw_answers::uninstall::AppFate;
 use prw_types::leave::Leave;
 use prw_types::statedir::StateDirError;
 use prw_ui::theme::{Palette, ASK_WIDTH, BODY, SPRING_NIGHT};
@@ -51,6 +52,7 @@ struct Asked {
     calls: Mutex<Vec<String>>,
     stop: Mutex<Option<Sender<String>>>,
     forwards: Mutex<Vec<Forward>>,
+    app_after_uninstall: AppFate,
 }
 
 struct Forward {
@@ -128,6 +130,10 @@ impl Around for FakeAround {
 
     fn uninstalled(&self) {
         self.0.calls.lock().unwrap().push("uninstalled".into());
+    }
+
+    fn app_after_uninstall(&self) -> AppFate {
+        self.0.app_after_uninstall
     }
 
     fn trash_app(&self) -> Result<(), SystemError> {
@@ -1543,12 +1549,28 @@ struct Uninstalling {
     seen: Arc<Mutex<common::watching::Seen>>,
 }
 
+impl Uninstalling {
+    fn confirm(&mut self) {
+        self.harness.get_by_label("Uninstall").click();
+        self.harness.run_steps(6);
+    }
+}
+
 fn uninstall_pressed(name: &str, said: Said) -> Uninstalling {
+    let mut asking = uninstall_asked(name, said, AppFate::Goes);
+    asking.confirm();
+    asking
+}
+
+fn uninstall_asked(name: &str, said: Said, app_after_uninstall: AppFate) -> Uninstalling {
     let (prw, seen) = Watching::new();
     let prw = prw.tool_post_answers("/api/setup/uninstall", vec![said]);
     let dir = folder(name);
     let layout = dir.join("layout.json");
-    let asked = Arc::new(Asked::default());
+    let asked = Arc::new(Asked {
+        app_after_uninstall,
+        ..Asked::default()
+    });
     let (login, state, _) = FakeLogin::new();
     *state.lock().unwrap() = LoginState::On;
     let (_swap, swapped) = channel();
@@ -1572,8 +1594,6 @@ fn uninstall_pressed(name: &str, said: Said) -> Uninstalling {
     harness.run_steps(3);
     harness.get_by_label("Uninstall PR Watch").click();
     harness.run_steps(4);
-    harness.get_by_label("Uninstall").click();
-    harness.run_steps(6);
     Uninstalling {
         harness,
         asked,
@@ -1623,6 +1643,55 @@ fn an_uninstall_that_ran_leaves_the_window_to_say_what_it_removed_and_the_next_w
     );
     eframe::App::on_exit(harness.state_mut());
     assert_eq!(asked.calls(), ["uninstalled", "trash"]);
+}
+
+#[test]
+fn an_uninstall_of_a_second_copy_leaves_the_login_item_and_the_app_to_the_first() {
+    let mut second = uninstall_asked(
+        "uninstall-second-copy",
+        Said {
+            ok: true,
+            body: json!({"lines": ["Its skill links are removed"], "left": [], "app": "stays"}),
+        },
+        AppFate::Stays,
+    );
+    for line in [
+        "Uninstall this copy of PR Watch?",
+        "Nothing of this copy keeps running. Its settings are gone for good if Keep my settings is unticked.",
+        "The watcher, the review sessions and the dashboard of this copy stop.",
+        "The skill links of this copy are removed.",
+        "The app, its login item, the session hook, the permission rule and the saved GitHub and Jira logins stay: the PR Watch in ~/.pr-watch uses them too.",
+        "Nothing else changes on GitHub: a review that runs is stopped, and its lock comes off its PR.",
+        "Your ticket notes and review records stay.",
+    ] {
+        second.harness.get_by_label(line);
+    }
+
+    second.confirm();
+
+    second
+        .harness
+        .get_by_label("This copy of PR Watch is uninstalled");
+    second.harness.get_by_label("Its skill links are removed");
+    second
+        .harness
+        .get_by_label("Nothing of this copy is left running.");
+    assert_eq!(*second.login.lock().unwrap(), LoginState::On);
+    second
+        .harness
+        .input_mut()
+        .viewports
+        .entry(ViewportId::ROOT)
+        .or_default()
+        .events
+        .push(egui::ViewportEvent::Close);
+    let (commands, _) = collected(&mut second.harness, 1);
+    assert!(
+        !commands.contains(&ViewportCommand::CancelClose),
+        "{commands:?}"
+    );
+    eframe::App::on_exit(second.harness.state_mut());
+    assert_eq!(second.asked.calls(), ["uninstalled"]);
 }
 
 #[test]

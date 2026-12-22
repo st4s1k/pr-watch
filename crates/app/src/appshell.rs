@@ -4,6 +4,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use eframe::egui::Context;
+use prw_answers::uninstall::AppFate;
+use prw_backend::installpress::InstallPress;
 use prw_backend::AppRuntime;
 use prw_core::log::{Logs, OrLog, DASHBOARD};
 use prw_core::open::Target;
@@ -133,6 +135,10 @@ impl Around for AppAround {
 
     fn uninstalled(&self) {
         self.runtime.cancel.cancel();
+    }
+
+    fn app_after_uninstall(&self) -> AppFate {
+        InstallPress::app_after_uninstall(&self.state_dir)
     }
 
     fn trash_app(&self) -> Result<(), SystemError> {

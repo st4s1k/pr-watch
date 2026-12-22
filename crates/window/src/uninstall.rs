@@ -1,6 +1,6 @@
 use crate::prw::Prw;
 use crate::toolfeed::Presses;
-pub use prw_answers::uninstall::{Removed, UninstallAsk};
+pub use prw_answers::uninstall::{AppFate, Removed, UninstallAsk};
 
 const UNINSTALL: &str = "uninstall";
 
@@ -21,7 +21,8 @@ pub struct UninstallState {
     presses: Presses<Removed>,
     pub question: Question,
     pub in_app: bool,
-    ran: bool,
+    pub app: AppFate,
+    ran: Option<AppFate>,
 }
 
 impl UninstallState {
@@ -48,8 +49,8 @@ impl UninstallState {
         }
     }
 
-    pub fn take_ran(&mut self) -> bool {
-        std::mem::take(&mut self.ran)
+    pub fn take_ran(&mut self) -> Option<AppFate> {
+        self.ran.take()
     }
 
     pub fn poll(&mut self) {
@@ -57,7 +58,7 @@ impl UninstallState {
             if key == UNINSTALL {
                 match result {
                     Ok(removed) => {
-                        self.ran = true;
+                        self.ran = Some(removed.app);
                         self.question = Question::Done(removed);
                     }
                     Err(why) => self.question = Question::Refused(why),

@@ -1,3 +1,4 @@
+use prw_answers::uninstall::AppFate;
 use prw_core::config::Settings;
 use prw_core::sessions::Sessions;
 use prw_core::tokens::Tokens;
@@ -6,15 +7,17 @@ use prw_types::SessionId;
 use std::collections::BTreeSet;
 use std::fs;
 
-use crate::defaultfolder::DefaultFolder;
 use crate::hook::Hook;
 use crate::purge::Purge;
 use crate::rules::Rules;
+use crate::sharedapp::SharedApp;
 use crate::skills::{Skills, Which};
 use crate::Error;
 
 const SIGN_INS_KEPT: &str =
     "GitHub token and Jira login: kept, the PR Watch in ~/.pr-watch uses them too";
+const RULE_KEPT: &str = "permission rule: kept, the PR Watch in ~/.pr-watch uses it too";
+const CONFIG_UNREAD: &str = "config.json cannot be read: a token of another GitHub host may still be in your password store";
 
 pub struct Ask {
     pub keep: bool,
@@ -25,6 +28,12 @@ pub struct Ask {
 pub struct Outcome {
     pub lines: Vec<String>,
     pub left: Vec<String>,
+    pub app: AppFate,
+}
+
+struct Step {
+    line: String,
+    removed: Option<&'static str>,
 }
 
 pub struct Uninstall<'a> {
@@ -67,6 +76,7 @@ impl<'a> Uninstall<'a> {
     pub fn run(&self) -> Result<Outcome, Error> {
         self.refuse()?;
         let (state_dir, ask) = (self.state_dir, self.ask);
+        let app = SharedApp::after_uninstall(state_dir);
         let mut lines = Vec::new();
         let sessions = self.live();
         for id in &sessions {
@@ -81,22 +91,11 @@ impl<'a> Uninstall<'a> {
             }
         }
         lines.extend(Skills::new(state_dir).remove_links(ask.dry, Which::All));
-        lines.push(match Hook::new(state_dir).change(true, ask.dry) {
-            Ok(done) => format!("waiting-PRs hook: {}", done.status),
-            Err(why) => format!("the waiting-PRs hook was not removed: {why}"),
-        });
-        lines.push(match Rules::new(state_dir).remove(ask.dry) {
-            Ok(0) => "permission rule: absent".into(),
-            Ok(taken) => format!(
-                "permission rule: {} removed",
-                if ask.dry {
-                    format!("would be ({taken})")
-                } else {
-                    taken.to_string()
-                }
-            ),
-            Err(why) => format!("the permission rule was not removed: {why}"),
-        });
+        let mut removed = vec!["the skill links"];
+        for step in [self.hook(), self.rule(app)] {
+            lines.push(step.line);
+            removed.extend(step.removed);
+        }
         let left: Vec<String> = if ask.dry {
             Vec::new()
         } else {
@@ -115,33 +114,76 @@ impl<'a> Uninstall<'a> {
                 lines.push("session-agents: removed".into());
             }
         }
-        let signs_out = !ask.keep && DefaultFolder::is(state_dir);
         if !ask.keep {
-            lines.extend(self.purge(signs_out)?);
+            lines.extend(self.purge(app)?);
+            removed.extend(["your settings", "the state", "the logs"]);
         }
-        lines.push(self.closing(signs_out));
-        Ok(Outcome { lines, left })
+        lines.push(self.closing(&removed, app));
+        Ok(Outcome { lines, left, app })
     }
 
-    fn hosts(&self) -> Vec<String> {
-        let mut hosts: BTreeSet<String> =
-            Settings::of(self.state_dir).hosts().into_iter().collect();
-        hosts.insert("github.com".into());
-        hosts.into_iter().collect()
+    fn hook(&self) -> Step {
+        match Hook::new(self.state_dir).change(true, self.ask.dry) {
+            Ok(done) => Step {
+                line: format!("waiting-PRs hook: {}", done.status),
+                removed: Some("the waiting-PRs hook"),
+            },
+            Err(why) => Step {
+                line: format!("the waiting-PRs hook was not removed: {why}"),
+                removed: None,
+            },
+        }
+    }
+
+    fn rule(&self, app: AppFate) -> Step {
+        if app == AppFate::Stays {
+            return Step {
+                line: RULE_KEPT.into(),
+                removed: None,
+            };
+        }
+        let line = match Rules::new(self.state_dir).remove(self.ask.dry) {
+            Ok(0) => "permission rule: absent".into(),
+            Ok(taken) if self.ask.dry => {
+                format!("permission rule: would be ({taken}) removed")
+            }
+            Ok(taken) => format!("permission rule: {taken} removed"),
+            Err(why) => {
+                return Step {
+                    line: format!("the permission rule was not removed: {why}"),
+                    removed: None,
+                }
+            }
+        };
+        Step {
+            line,
+            removed: Some("the permission rule"),
+        }
     }
 
     fn sign_out(&self) -> Vec<String> {
-        let hosts = self.hosts();
-        if self.ask.dry {
-            return hosts
+        let settings = Settings::of(self.state_dir);
+        let mut hosts: BTreeSet<String> = settings.hosts().into_iter().collect();
+        hosts.insert("github.com".into());
+        let mut lines = if self.ask.dry {
+            hosts
                 .iter()
                 .map(|host| format!("would remove GitHub token for {host}"))
                 .chain(["would remove Jira login".into()])
-                .collect();
+                .collect()
+        } else {
+            self.forget(&hosts)
+        };
+        if settings.raw().is_null() && self.state_dir.config().exists() {
+            lines.push(CONFIG_UNREAD.into());
         }
+        lines
+    }
+
+    fn forget(&self, hosts: &BTreeSet<String>) -> Vec<String> {
         let mut lines = Vec::new();
         for host in hosts {
-            match self.tokens.forget_github(&host) {
+            match self.tokens.forget_github(host) {
                 Ok(()) => lines.push(format!("GitHub token for {host}: removed")),
                 Err(why) => lines.push(format!("GitHub token for {host}: not removed: {why}")),
             }
@@ -153,12 +195,11 @@ impl<'a> Uninstall<'a> {
         lines
     }
 
-    fn purge(&self, signs_out: bool) -> Result<Vec<String>, Error> {
+    fn purge(&self, app: AppFate) -> Result<Vec<String>, Error> {
         let folder = Purge::new(self.state_dir);
-        let mut lines = if signs_out {
-            self.sign_out()
-        } else {
-            vec![SIGN_INS_KEPT.into()]
+        let mut lines = match app {
+            AppFate::Goes => self.sign_out(),
+            AppFate::Stays => vec![SIGN_INS_KEPT.into()],
         };
         lines.extend(if self.ask.dry {
             folder.would()?
@@ -168,27 +209,30 @@ impl<'a> Uninstall<'a> {
         Ok(lines)
     }
 
-    fn closing(&self, signs_out: bool) -> String {
+    fn closing(&self, removed: &[&str], app: AppFate) -> String {
         let ask = self.ask;
         if ask.dry {
             return "Dry run: nothing was removed.".into();
         }
-        let what = if ask.keep {
-            "the skill links, the waiting-PRs hook and the permission rule"
-        } else {
-            "the skill links, the waiting-PRs hook, the permission rule, your settings, the state and the logs"
+        let what = match removed {
+            [before @ .., last] if !before.is_empty() => {
+                format!("{} and {last}", before.join(", "))
+            }
+            all => all.concat(),
         };
-        let app = if ask.leave_app {
-            " The app moves itself to the Trash and quits."
-        } else {
-            " To remove the app itself, drag it from Applications to the Trash."
+        let the_app = match app {
+            AppFate::Goes if ask.leave_app => "The app moves itself to the Trash and quits.",
+            AppFate::Goes => "To remove the app itself, drag it from Applications to the Trash.",
+            AppFate::Stays => {
+                "The app and its login item stay, the PR Watch in ~/.pr-watch uses them too. This copy quits."
+            }
         };
-        let revoke = if signs_out {
+        let revoke = if app == AppFate::Goes && !ask.keep {
             " Tokens stay valid until you revoke them at GitHub and Atlassian."
         } else {
             ""
         };
-        format!("Removed {what}.{app}{revoke}")
+        format!("Removed {what}. {the_app}{revoke}")
     }
 }
 

@@ -222,10 +222,11 @@ Claude Code permission rules PR Watch added, and the login item. One dialog says
 - **Keep my settings** (ticked): your settings, your own team presets, review marks and saved tokens stay, so a reinstall picks up
   where it left off. Unticked, everything PR Watch wrote goes: its settings, the state folder, the app's logs, and the GitHub (`pr-watch-github`) and Jira (`pr-watch-jira`) logins in your password store and private token files. Tokens stay valid until you revoke them at GitHub and Atlassian.
 - **What stays, also unticked:** a file in `~/.pr-watch` that PR Watch did not write. Uninstall names it, and the folder stays with it.
-- **A second copy**, one whose state folder is not `~/.pr-watch`: its folder goes, with the private token files in it. The logins in your password store stay, because the PR Watch in `~/.pr-watch` uses them too.
-- **When Uninstall refuses, unticked:** the state folder (`--state-dir`, `PRW_STATE_DIR` or the folder of `PR_WATCH_CONFIG`) is your home folder or holds it, or it is another folder that also holds files of yours. Then nothing stops and nothing is removed, and it says why. Remove PR Watch's files there by hand, or keep your settings.
+- **A second copy**, one whose state folder is not `~/.pr-watch` while a PR Watch in `~/.pr-watch` has settings or a database: its review sessions end, its skill links go and it quits. Unticked, its folder goes too, with the private token files in it. The app, its login item, the session hook, the permission rule and the logins in your password store stay, because the PR Watch in `~/.pr-watch` uses them too. They also stay when Uninstall cannot look into `~/.pr-watch`. The dialog says so first.
+- **When Uninstall refuses, unticked:** the state folder (`--state-dir`, `PRW_STATE_DIR` or the folder of `PR_WATCH_CONFIG`) is your home folder or holds it, or it is another folder that also holds files of yours. A state folder that is a link to such a folder is refused too, also as `~/.pr-watch`. So is a folder with neither `config.json` nor `pr-watch.db` in it, unless it is `~/.pr-watch` or empty. Then nothing stops and nothing is removed, and it says why. Remove PR Watch's files there by hand, or keep your settings (`--keep` in a terminal).
+- **When `config.json` cannot be read, unticked:** Uninstall knows only github.com, and says that a token of another GitHub host may still be in your password store.
 
-It ends with "Nothing of PR Watch is left running.", or with what still runs and why. The app then moves itself to
+It ends with "Nothing of PR Watch is left running.", or with what still runs and why. Unless it was a second copy, the app then moves itself to
 the Trash and quits (a checkout's Desktop app is removed instead). Your own files stay: ticket notes, review records.
 
 Or in a terminal:

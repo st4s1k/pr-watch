@@ -2,8 +2,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use prw_answers::refusal::Refusal;
-use prw_answers::uninstall::{Removed, UninstallAsk};
+use prw_answers::uninstall::{AppFate, Removed, UninstallAsk};
+use prw_install::sharedapp::SharedApp;
 use prw_install::uninstall::{Ask, Outcome, Uninstall as Removal};
+use prw_types::statedir::StateDir;
 
 use crate::error::Uninstall;
 use crate::runtime::AppRuntime;
@@ -11,6 +13,10 @@ use crate::runtime::AppRuntime;
 pub struct InstallPress;
 
 impl InstallPress {
+    pub fn app_after_uninstall(state_dir: &StateDir) -> AppFate {
+        SharedApp::after_uninstall(state_dir)
+    }
+
     pub async fn run(runtime: Arc<AppRuntime>, ask: Ask) -> Result<Outcome, Uninstall> {
         let (dir, parts) = (runtime.state_dir.clone(), Arc::clone(&runtime.parts));
         let done = runtime
@@ -38,6 +44,7 @@ impl InstallPress {
                 Ok(Removed {
                     lines: done.lines,
                     left: done.left,
+                    app: done.app,
                 })
             }
             Err(why) => Err(Refusal::bad_input(why.to_string())),

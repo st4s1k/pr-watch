@@ -4,6 +4,7 @@ use crate::presence::Knock;
 use crate::prw::never;
 use crate::systemerror::SystemError;
 use eframe::egui::Context;
+use prw_answers::uninstall::AppFate;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, SyncSender};
 use std::time::Duration;
@@ -20,6 +21,8 @@ pub trait Around: Send + Sync {
     fn report(&self, message: &str, detail: &str);
 
     fn uninstalled(&self);
+
+    fn app_after_uninstall(&self) -> AppFate;
 
     fn trash_app(&self) -> Result<(), SystemError>;
 

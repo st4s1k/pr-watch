@@ -11,6 +11,7 @@ pub mod merge;
 mod owned;
 mod purge;
 pub mod rules;
+pub mod sharedapp;
 mod skill;
 pub mod skills;
 mod skillserror;

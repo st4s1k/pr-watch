@@ -1,16 +1,61 @@
 use crate::uninstall::{Question, Removed, UninstallState};
 use eframe::egui::{Context, Id, RichText, Ui};
+use prw_answers::uninstall::AppFate;
 use prw_ui::controls;
 use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{self, Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 
-const GOES: [&str; 4] = [
-    "The watcher, the review sessions and the dashboard stop.",
-    "The watcher, the skill links, the session hook and the login item are removed.",
-    "Nothing else changes on GitHub: a review that runs is stopped, and its lock comes off its PR.",
-    "Your ticket notes and review records stay.",
-];
+const GITHUB_STAYS: &str =
+    "Nothing else changes on GitHub: a review that runs is stopped, and its lock comes off its PR.";
+const YOUR_FILES_STAY: &str = "Your ticket notes and review records stay.";
+
+struct Words {
+    question: &'static str,
+    after: &'static str,
+    changes: &'static [&'static str],
+    keep: &'static str,
+    done: &'static str,
+    nothing_left: &'static str,
+}
+
+const APP_GOES: Words = Words {
+    question: "Uninstall PR Watch?",
+    after: "Nothing of it keeps running. A reinstall brings it back; your settings are gone for good if Keep my settings is unticked.",
+    changes: &[
+        "The watcher, the review sessions and the dashboard stop.",
+        "The watcher, the skill links, the session hook and the login item are removed.",
+        GITHUB_STAYS,
+        YOUR_FILES_STAY,
+    ],
+    keep: "Your settings, your own team presets, review marks, logs and saved tokens stay, so a reinstall picks up where it left off. Unticked: those go too.",
+    done: "PR Watch is uninstalled",
+    nothing_left: "Nothing of PR Watch is left running.",
+};
+
+const APP_STAYS: Words = Words {
+    question: "Uninstall this copy of PR Watch?",
+    after: "Nothing of this copy keeps running. Its settings are gone for good if Keep my settings is unticked.",
+    changes: &[
+        "The watcher, the review sessions and the dashboard of this copy stop.",
+        "The skill links of this copy are removed.",
+        "The app, its login item, the session hook, the permission rule and the saved GitHub and Jira logins stay: the PR Watch in ~/.pr-watch uses them too.",
+        GITHUB_STAYS,
+        YOUR_FILES_STAY,
+    ],
+    keep: "Your settings, your own team presets, review marks and logs stay. Unticked: those go too. The logins in your password store stay either way.",
+    done: "This copy of PR Watch is uninstalled",
+    nothing_left: "Nothing of this copy is left running.",
+};
+
+impl Words {
+    fn of(app: AppFate) -> &'static Words {
+        match app {
+            AppFate::Goes => &APP_GOES,
+            AppFate::Stays => &APP_STAYS,
+        }
+    }
+}
 
 const UNFINISHED: &str = "Uninstall did not finish";
 
@@ -28,10 +73,11 @@ impl UninstallDialog {
         if state.question == Question::Closed {
             return None;
         }
+        let words = Words::of(state.app);
         let modal = Dialog::modal(ctx, Id::unique("prw-uninstall")).show(ctx, |ui| {
             ui.set_max_width(theme::DIALOG_WIDTH);
             match &mut state.question {
-                Question::Asking { keep } => Self::asking(ui, keep),
+                Question::Asking { keep } => Self::asking(ui, words, keep),
                 Question::Running => {
                     ui.label(RichText::new("Uninstalling\u{2026}").font(semibold(theme::HEADING)));
                     Answer::Waiting
@@ -55,24 +101,17 @@ impl UninstallDialog {
         }
     }
 
-    fn asking(ui: &mut Ui, keep: &mut bool) -> Answer {
+    fn asking(ui: &mut Ui, words: &Words, keep: &mut bool) -> Answer {
         let t = theme::tokens(ui.ctx());
-        ui.label(RichText::new("Uninstall PR Watch?").font(semibold(theme::HEADING)));
+        ui.label(RichText::new(words.question).font(semibold(theme::HEADING)));
         ui.add_space(theme::ROW_GAP);
-        ui.label(
-            RichText::new(
-                "Nothing of it keeps running. A reinstall brings it back; your settings are gone for good if Keep my settings is unticked.",
-            )
-            .color(t.muted),
-        );
+        ui.label(RichText::new(words.after).color(t.muted));
         ui.add_space(theme::ROW_GAP);
-        for line in GOES {
-            ui.label(RichText::new(line).color(t.muted));
+        for line in words.changes {
+            ui.label(RichText::new(*line).color(t.muted));
         }
         ui.add_space(theme::ROW_GAP);
-        controls::checkbox(ui, keep, "Keep my settings").on_hover_text(
-            "Your settings, your own team presets, review marks, logs and saved tokens stay, so a reinstall picks up where it left off. Unticked: those go too.",
-        );
+        controls::checkbox(ui, keep, "Keep my settings").on_hover_text(words.keep);
         ui.add_space(theme::SECTION_GAP);
         let foot = Foot {
             cancel: Some(Press::boxed("Cancel")),
@@ -88,10 +127,11 @@ impl UninstallDialog {
 
     fn done(ui: &mut Ui, removed: &Removed) -> Answer {
         let t = theme::tokens(ui.ctx());
+        let words = Words::of(removed.app);
         let title = if removed.unfinished() {
             UNFINISHED
         } else {
-            "PR Watch is uninstalled"
+            words.done
         };
         ui.label(RichText::new(title).font(semibold(theme::HEADING)));
         ui.add_space(theme::ROW_GAP);
@@ -104,7 +144,7 @@ impl UninstallDialog {
                 ui.label(RichText::new(line).color(t.red));
             }
         } else {
-            ui.label(RichText::new("Nothing of PR Watch is left running.").color(t.muted));
+            ui.label(RichText::new(words.nothing_left).color(t.muted));
         }
         Self::close(ui)
     }

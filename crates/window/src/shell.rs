@@ -18,6 +18,7 @@ use crate::tray::{Click, Tray};
 use crate::traymenu::{Choice, TrayMenu};
 use crate::updateline::UpdateState;
 use eframe::egui::{self, Context};
+use prw_answers::uninstall::AppFate;
 use std::path::Path;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TryRecvError};
 use std::time::Duration;
@@ -37,7 +38,7 @@ pub struct Shell {
     heard_to: SyncSender<Heard>,
     starting: Option<Receiver<Result<(), LoginFailed>>>,
     failed: Option<LoginFailed>,
-    uninstalled: bool,
+    uninstalled: Option<AppFate>,
 }
 
 impl Shell {
@@ -52,7 +53,7 @@ impl Shell {
             heard_to,
             starting: None,
             failed: None,
-            uninstalled: false,
+            uninstalled: None,
         }
     }
 
@@ -108,15 +109,21 @@ impl Shell {
         self.quit.is_stopping()
     }
 
-    pub fn uninstalled(&mut self) {
-        self.login.forget_bg();
+    pub fn app_after_uninstall(&self) -> AppFate {
+        self.around.app_after_uninstall()
+    }
+
+    pub fn uninstalled(&mut self, app: AppFate) {
+        if app == AppFate::Goes {
+            self.login.forget_bg();
+        }
         self.around.uninstalled();
-        self.uninstalled = true;
+        self.uninstalled = Some(app);
         self.quit.leave_alone();
     }
 
     pub fn is_uninstalled(&self) -> bool {
-        self.uninstalled
+        self.uninstalled.is_some()
     }
 
     pub fn swapped(&mut self, shown: bool) -> bool {
@@ -158,7 +165,7 @@ impl Shell {
 
     pub fn on_exit(&mut self) {
         self.quit.on_exit(&*self.around);
-        if self.uninstalled {
+        if self.uninstalled == Some(AppFate::Goes) {
             if let Err(why) = self.around.trash_app() {
                 self.around.report(
                     &format!(
@@ -284,7 +291,7 @@ impl ShellHost {
         &mut self,
         ctx: &Context,
         now: f64,
-        uninstall_ran: bool,
+        uninstall_ran: Option<AppFate>,
         poll_every: Duration,
     ) -> ShellPoll {
         let Some(shell) = &mut self.shell else {
@@ -294,8 +301,8 @@ impl ShellHost {
             };
         };
         let mut close_ends_app = false;
-        if uninstall_ran {
-            shell.uninstalled();
+        if let Some(app) = uninstall_ran {
+            shell.uninstalled(app);
             close_ends_app = true;
         }
         let told = shell.poll(now);
@@ -538,7 +545,7 @@ impl ShellHost {
         &mut self,
         ctx: &Context,
         now: f64,
-        uninstall_ran: bool,
+        uninstall_ran: Option<AppFate>,
         poll_every: Duration,
         presence: &mut Presence,
     ) -> Vec<String> {

@@ -62,14 +62,18 @@ fn the_install_errors_keep_their_words() {
     );
     assert_eq!(
         said(Error::NotPurging(path())),
-        "the state folder /a/b is the root, it is or holds your home folder, or its real place is not known: nothing was removed. Uninstall with --keep."
+        "the state folder /a/b is the root, it is or holds your home folder, or its real place is not known: nothing was removed. You can still uninstall and keep your settings (--keep in a terminal)."
     );
     assert_eq!(
         said(Error::NotOnlyOurs {
             folder: path(),
             yours: "letter.txt".into()
         }),
-        "/a/b holds files that are not PR Watch's (letter.txt): nothing was removed. Remove PR Watch's files there by hand, or uninstall with --keep."
+        "/a/b holds files that are not PR Watch's (letter.txt): nothing was removed. Remove PR Watch's files there by hand, or keep your settings (--keep in a terminal)."
+    );
+    assert_eq!(
+        said(Error::NotAStateFolder(path())),
+        "/a/b is not a state folder of PR Watch: it has no config.json and no pr-watch.db. Nothing was removed. Check the folder you named."
     );
     assert_eq!(
         said(Error::from(HookError::Misshaped(path()))),

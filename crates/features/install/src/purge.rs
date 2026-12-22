@@ -42,6 +42,12 @@ impl Entries {
         Ok(Some(entries))
     }
 
+    fn ours_with_the_marks_last(&self) -> Vec<String> {
+        let mut names = self.ours.clone();
+        names.sort_by_key(|name| StateDir::is_mark(name));
+        names
+    }
+
     fn some_of_yours(&self) -> String {
         let named = &self.yours[..self.yours.len().min(MOST_NAMED)];
         let more = self.yours.len() - named.len();
@@ -66,26 +72,28 @@ impl<'a> Purge<'a> {
         if HostPath::holds_home(self.state_dir) {
             return Err(Error::NotPurging(self.state_dir.to_path_buf()));
         }
-        match self.entries()? {
-            Some(entries) if !entries.yours.is_empty() && !DefaultFolder::is(self.state_dir) => {
-                Err(Error::NotOnlyOurs {
-                    folder: self.state_dir.to_path_buf(),
-                    yours: entries.some_of_yours(),
-                })
-            }
-            _ => Ok(()),
+        let Some(entries) = self.entries()? else {
+            return Ok(());
+        };
+        if !entries.yours.is_empty() && !DefaultFolder::is_without_a_link(self.state_dir) {
+            return Err(Error::NotOnlyOurs {
+                folder: self.state_dir.to_path_buf(),
+                yours: entries.some_of_yours(),
+            });
         }
+        if !entries.ours.is_empty() && !DefaultFolder::is(self.state_dir) && !self.is_in_use()? {
+            return Err(Error::NotAStateFolder(self.state_dir.to_path_buf()));
+        }
+        Ok(())
     }
 
     pub(crate) fn would(&self) -> Result<Vec<String>, Error> {
         let folder = self.state_dir.display();
         Ok(match self.entries()? {
             None => vec![self.nothing_there()],
+            Some(entries) if entries.ours.is_empty() => self.nothing_there_but(&entries),
             Some(entries) if entries.yours.is_empty() => {
                 vec![format!("would remove {folder} and everything in it")]
-            }
-            Some(entries) if entries.ours.is_empty() => {
-                vec![self.nothing_there(), self.left(&entries)]
             }
             Some(entries) => vec![
                 format!("would remove from {folder}: {}", entries.ours.join(", ")),
@@ -99,7 +107,10 @@ impl<'a> Purge<'a> {
         let Some(entries) = self.entries()? else {
             return Ok(vec![self.nothing_there()]);
         };
-        self.remove(&entries.ours)?;
+        if entries.ours.is_empty() {
+            return Ok(self.nothing_there_but(&entries));
+        }
+        self.remove(&entries.ours_with_the_marks_last())?;
         if entries.yours.is_empty() {
             self.remove(&entries.clutter)?;
             self.remove_folder()
@@ -108,16 +119,22 @@ impl<'a> Purge<'a> {
                 "removed {folder}: your settings, the state and the logs"
             )]);
         }
-        let gone = if entries.ours.is_empty() {
-            self.nothing_there()
-        } else {
-            format!("removed PR Watch's files from {folder}: your settings, the state and the logs")
-        };
-        Ok(vec![gone, self.left(&entries)])
+        Ok(vec![
+            format!(
+                "removed PR Watch's files from {folder}: your settings, the state and the logs"
+            ),
+            self.left(&entries),
+        ])
     }
 
     fn entries(&self) -> Result<Option<Entries>, Error> {
         Entries::read(self.state_dir).map_err(Error::not_removed(self.state_dir))
+    }
+
+    fn is_in_use(&self) -> Result<bool, Error> {
+        self.state_dir
+            .is_in_use()
+            .map_err(Error::not_removed(self.state_dir))
     }
 
     fn remove(&self, names: &[String]) -> Result<(), Error> {
@@ -156,7 +173,19 @@ impl<'a> Purge<'a> {
         )
     }
 
+    fn nothing_there_but(&self, entries: &Entries) -> Vec<String> {
+        let mut lines = vec![self.nothing_there()];
+        if !entries.yours.is_empty() {
+            lines.push(self.left(entries));
+        }
+        lines
+    }
+
     fn nothing_there(&self) -> String {
         format!("nothing of PR Watch is in {}", self.state_dir.display())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/purge.rs"]
+mod tests;

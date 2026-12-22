@@ -18,3 +18,6 @@ Why: "everything PR Watch wrote goes" was not true for them.
 
 Then (2026-12-22): with Keep my settings off, Uninstall removes only the names PR Watch writes. It refuses before anything ends when the state folder is or holds the home folder, or is another folder that also holds files of yours. Only the PR Watch in `~/.pr-watch` signs out: a copy in another folder leaves the GitHub and Jira sign-ins alone.
 Why: the state folder can be any folder, and Uninstall deleted all of it, also files that were not PR Watch's. The sign-ins in the system's password store are shared by every copy.
+
+Then (2026-12-22): a copy in another folder leaves the app, its login item, the permission rule and the sign-ins to the PR Watch in `~/.pr-watch`, when that folder holds a config.json or a pr-watch.db, or cannot be looked into. With no other copy, all of them go, wherever the folder is; this replaces "Only the PR Watch in `~/.pr-watch` signs out" above. Uninstall also refuses another folder that has neither file, and a linked folder that also holds files of yours, `~/.pr-watch` too.
+Why: two copies can run from one app, and Uninstall in the second one took the app from the first. A copy that was the only one could never remove its sign-ins. A mistyped folder with one "backups" in it lost that folder.

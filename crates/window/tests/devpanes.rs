@@ -523,6 +523,10 @@ fn dev_restart_quits_without_stopping_watcher() {
             self.0.lock().unwrap().push("uninstalled");
         }
 
+        fn app_after_uninstall(&self) -> prw_answers::uninstall::AppFate {
+            prw_answers::uninstall::AppFate::Goes
+        }
+
         fn trash_app(&self) -> Result<(), SystemError> {
             self.0.lock().unwrap().push("trash");
             Ok(())

@@ -9,10 +9,12 @@ pub enum Error {
     NotMade { path: PathBuf, why: io::Error },
     #[error("{} is not removed: {why}", path.display())]
     NotRemoved { path: PathBuf, why: io::Error },
-    #[error("the state folder {} is the root, it is or holds your home folder, or its real place is not known: nothing was removed. Uninstall with --keep.", .0.display())]
+    #[error("the state folder {} is the root, it is or holds your home folder, or its real place is not known: nothing was removed. You can still uninstall and keep your settings (--keep in a terminal).", .0.display())]
     NotPurging(PathBuf),
-    #[error("{} holds files that are not PR Watch's ({yours}): nothing was removed. Remove PR Watch's files there by hand, or uninstall with --keep.", folder.display())]
+    #[error("{} holds files that are not PR Watch's ({yours}): nothing was removed. Remove PR Watch's files there by hand, or keep your settings (--keep in a terminal).", folder.display())]
     NotOnlyOurs { folder: PathBuf, yours: String },
+    #[error("{} is not a state folder of PR Watch: it has no config.json and no pr-watch.db. Nothing was removed. Check the folder you named.", .0.display())]
+    NotAStateFolder(PathBuf),
     #[error("{what} not found; install it: {fix}")]
     Missing { what: String, fix: String },
     #[error("not signed in to {host} ({why}): paste a token in Settings › GitHub")]

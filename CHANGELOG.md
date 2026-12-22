@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Uninstall in a second copy leaves the app, its login item and the permission rule to the first copy
+
+- **Fixed** Two copies of PR Watch can run from one app, each with its own state folder. Uninstall in the second copy now removes only that copy. The app, its login item, the permission rule and the saved logins stay for the PR Watch in `~/.pr-watch`, and the dialog says so before you press. When your only copy has a folder of its own, its GitHub and Jira logins go again with **Keep my settings** unticked.
+- **Fixed** Uninstall refuses a folder that is not PR Watch's, such as a mistyped one with only a folder called "backups" in it. It also refuses a linked state folder that holds files of yours. Nothing stops and nothing is removed then. When `config.json` cannot be read, it says that a token of another GitHub host may still be in your password store.
+
 ### A session you stopped telling about a PR no longer hears of its pushes, replies and handed changes
 
 - **Fixed** After **Stop telling**, PR Watch no longer writes to that session when it pushes, posts replies or gets a change for the PR, or when GitHub answers again. It does not open the session again for it either. Before, the session started to work on the PR again.

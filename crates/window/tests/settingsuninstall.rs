@@ -4,6 +4,7 @@ use crate::common::{settings_window, Told};
 use common::watching::{Seen, Watching};
 use eframe::egui::Role;
 use egui_kittest::{kittest::Queryable, Harness};
+use prw_answers::uninstall::AppFate;
 use prw_window::app::App;
 use prw_window::settings::Section;
 use serde_json::{json, Value};
@@ -42,6 +43,43 @@ fn uninstall_asks_first_and_cancel_sends_nothing() {
     harness.run_steps(4);
     assert_eq!(posts(&seen), []);
     assert!(!has(&harness, "Uninstall PR Watch?"));
+}
+
+#[test]
+fn the_question_of_the_only_copy_says_the_app_and_its_login_item_go() {
+    let (prw, _seen) = Watching::new();
+    let mut harness = settings_window("uninstall-words.json", Section::Accounts, prw);
+    press(&mut harness, "Uninstall PR Watch");
+    for line in [
+        "Uninstall PR Watch?",
+        "Nothing of it keeps running. A reinstall brings it back; your settings are gone for good if Keep my settings is unticked.",
+        "The watcher, the review sessions and the dashboard stop.",
+        "The watcher, the skill links, the session hook and the login item are removed.",
+        "Nothing else changes on GitHub: a review that runs is stopped, and its lock comes off its PR.",
+        "Your ticket notes and review records stay.",
+    ] {
+        assert!(has(&harness, line), "{line}");
+    }
+    harness.get_by_label("Keep my settings").hover();
+    harness.run_steps(40);
+    assert!(has(
+        &harness,
+        "Your settings, your own team presets, review marks, logs and saved tokens stay, so a reinstall picks up where it left off. Unticked: those go too."
+    ));
+}
+
+#[test]
+fn the_question_of_a_second_copy_says_its_saved_logins_stay_either_way() {
+    let (prw, _seen) = Watching::new();
+    let mut harness = settings_window("uninstall-words-second.json", Section::Accounts, prw);
+    harness.state_mut().state.settings.tools.uninstall.app = AppFate::Stays;
+    press(&mut harness, "Uninstall PR Watch");
+    harness.get_by_label("Keep my settings").hover();
+    harness.run_steps(40);
+    assert!(has(
+        &harness,
+        "Your settings, your own team presets, review marks and logs stay. Unticked: those go too. The logins in your password store stay either way."
+    ));
 }
 
 #[test]

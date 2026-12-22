@@ -239,3 +239,30 @@ fn a_stem_with_marks_that_a_windows_folder_name_refuses_still_names_a_folder() {
     assert!(dir.is_dir());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_state_folder_is_in_use_with_a_config_or_a_database_in_it() {
+    let folder = StateDir::new(fresh_dir("state-in-use"));
+    assert!(!folder.is_in_use().unwrap());
+    std::fs::create_dir(folder.join("backups")).unwrap();
+    assert!(!folder.is_in_use().unwrap());
+
+    for mark in [folder.config(), folder.db()] {
+        std::fs::write(&mark, "").unwrap();
+        assert!(folder.is_in_use().unwrap());
+        std::fs::remove_file(&mark).unwrap();
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert!(!folder.is_in_use().unwrap());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_state_folder_whose_link_leads_nowhere_is_not_known_to_be_unused() {
+    let place = fresh_dir("state-link-nowhere");
+    let folder = StateDir::new(place.join("way"));
+    std::os::unix::fs::symlink(place.join("not-there"), &folder).unwrap();
+
+    assert!(folder.is_in_use().is_err());
+    std::fs::remove_dir_all(place).unwrap();
+}

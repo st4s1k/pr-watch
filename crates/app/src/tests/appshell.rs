@@ -192,6 +192,19 @@ fn leaving_to_releases_lock_and_launches_target_bundle() {
 }
 
 #[test]
+fn the_app_stays_after_an_uninstall_only_while_the_default_folder_holds_another_copy() {
+    let (around, _state_dir, s) = runtime_world();
+    let first = StateDir::new(s.home().join(StateDir::FOLDER));
+    std::fs::create_dir_all(&first).unwrap();
+    assert_eq!(around.app_after_uninstall(), AppFate::Goes);
+
+    std::fs::write(first.config(), "{}").unwrap();
+
+    assert_eq!(around.app_after_uninstall(), AppFate::Stays);
+    around.stop_everything("tray menu").recv().unwrap();
+}
+
+#[test]
 fn a_test_run_never_has_the_real_home_as_its_home() {
     testkit::RealHome::refuse_as_home();
 }

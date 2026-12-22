@@ -39,7 +39,7 @@ impl Named<'_> {
             return Self::folder_of(PathBuf::from(file));
         }
         self.home
-            .map(|home| StateDir::new(home.join(StateDir::FOLDER)))
+            .map(|home| StateDir::in_home(&home))
             .ok_or(StateDirError::NoHome)
     }
 
@@ -70,9 +70,14 @@ pub struct StateDir(PathBuf);
 impl StateDir {
     pub const FOLDER: &'static str = ".pr-watch";
     const CONFIG: &'static str = "config.json";
+    const DB: &'static str = "pr-watch.db";
 
     pub fn new(path: impl Into<PathBuf>) -> StateDir {
         StateDir(path.into())
+    }
+
+    pub fn in_home(home: &Path) -> StateDir {
+        StateDir(home.join(Self::FOLDER))
     }
 
     pub fn find(flag: Option<&str>) -> Result<StateDir, StateDirError> {
@@ -88,6 +93,24 @@ impl StateDir {
 
     pub fn config(&self) -> PathBuf {
         self.join(Self::CONFIG)
+    }
+
+    pub fn is_mark(name: &str) -> bool {
+        [Self::CONFIG, Self::DB].contains(&name)
+    }
+
+    pub fn is_in_use(&self) -> std::io::Result<bool> {
+        for mark in [self.config(), self.db()] {
+            match std::fs::symlink_metadata(mark) {
+                Ok(_) => return Ok(true),
+                Err(why) if why.kind() == std::io::ErrorKind::NotFound => {}
+                Err(why) => return Err(why),
+            }
+        }
+        if self.is_symlink() {
+            std::fs::metadata(self)?;
+        }
+        Ok(false)
     }
 
     pub fn window_layout(&self) -> PathBuf {
@@ -115,7 +138,7 @@ impl StateDir {
     }
 
     pub fn db(&self) -> PathBuf {
-        self.join("pr-watch.db")
+        self.join(Self::DB)
     }
 
     pub fn sleep_spans(&self) -> PathBuf {

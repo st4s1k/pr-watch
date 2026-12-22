@@ -117,8 +117,10 @@ impl App {
 
     #[must_use]
     pub fn with_shell(mut self, shell: Shell) -> Self {
+        let uninstall = &mut self.state.settings.tools.uninstall;
+        uninstall.in_app = true;
+        uninstall.app = shell.app_after_uninstall();
         self.shell.set_shell(shell);
-        self.state.settings.tools.uninstall.in_app = true;
         self
     }
 

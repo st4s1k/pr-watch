@@ -565,7 +565,7 @@ fn empty_pool_row_shows_back_day_and_time() {
     );
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].name, "Antigravity Claude");
-    assert_eq!(rows[0].words, format!("0 % week left · back {back}"));
+    assert_eq!(rows[0].words, format!("100.0 % week used · back {back}"));
     assert_eq!(rows[0].colour, SPRING_NIGHT.red);
 }
 
@@ -594,7 +594,7 @@ fn non_empty_pool_row_shows_weekly_reset_time() {
     assert_eq!(rows[0].name, "Antigravity Gemini");
     assert_eq!(
         rows[0].words,
-        format!("81 % 5h left · 84 % week left · {resets} · {read_hm}")
+        format!("16.0 % week used · 19 % 5h used · {resets} · {read_hm}")
     );
     assert_eq!(rows[0].colour, SPRING_NIGHT.muted);
 }
@@ -870,7 +870,7 @@ fn resting_pool_hands_the_card_to_the_next_step() {
     assert!(harness.query_by_label("Max 5x").is_some());
     assert!(harness.query_by_label("in use").is_none());
     assert!(harness
-        .query_by_label_contains("0 % week left · back")
+        .query_by_label_contains("100.0 % week used · back")
         .is_some());
 }
 

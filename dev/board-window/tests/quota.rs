@@ -590,13 +590,13 @@ fn usage_card_shows_agy_signin_quota_apart_from_claude_week() {
     assert_eq!(rows[0].name, "Antigravity Claude");
     assert_eq!(
         rows[0].words,
-        format!("90 % 5h left · 45 % week left · {resets} · read 14:30")
+        format!("55.0 % week used · 10 % 5h used · {resets} · read 14:30")
     );
     assert_eq!(rows[0].colour, SPRING_NIGHT.muted);
     assert_eq!(rows[1].name, "Antigravity Gemini");
     assert_eq!(
         rows[1].words,
-        format!("0 % 5h left · 72 % week left · {resets} · read 14:30")
+        format!("28.0 % week used · 100 % 5h used · {resets} · read 14:30")
     );
     assert_eq!(rows[1].colour, SPRING_NIGHT.red);
 }
@@ -1839,12 +1839,12 @@ fn agy_rows_formats_decimal_and_whole_percent() {
     let rows = UsageCard::agy_rows(true, Some(&q), &LIGHT);
     assert_eq!(rows.len(), 2);
     assert!(
-        rows[0].words.starts_with("99.4 % week left"),
+        rows[0].words.starts_with("0.6 % week used"),
         "got {}",
         rows[0].words
     );
     assert!(
-        rows[1].words.starts_with("99 % week left"),
+        rows[1].words.starts_with("1.0 % week used"),
         "got {}",
         rows[1].words
     );

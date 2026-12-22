@@ -238,6 +238,13 @@ impl UsageCard {
         Self::gate(ui, b, u);
     }
 
+    fn used_words(week: Option<f64>, window: Option<f64>, then: [Option<String>; 2]) -> String {
+        let week = week.map(|n| format!("{n:.1} % week used"));
+        let window = window.map(|n| format!("{n:.0} % 5h used"));
+        let parts: Vec<String> = [week, window].into_iter().chain(then).flatten().collect();
+        parts.join(" · ")
+    }
+
     pub fn claude_row(u: &Usage, t: &Palette) -> SourceRow {
         match &u.line {
             Err(why) => SourceRow {
@@ -248,16 +255,10 @@ impl UsageCard {
             Ok(line) => {
                 let week = line.week_used.unwrap_or(line.week);
                 let reset = line.reset();
-                let mut parts = vec![format!("{week:.1} % week used")];
-                if let Some(w) = line.window {
-                    parts.push(format!("{w:.0} % 5h used"));
-                }
-                if !reset.is_empty() {
-                    parts.push(format!("resets {reset}"));
-                }
+                let resets = (!reset.is_empty()).then(|| format!("resets {reset}"));
                 SourceRow {
                     name: "Claude".into(),
-                    words: parts.join(" · "),
+                    words: Self::used_words(Some(week), line.window, [resets, None]),
                     colour: t.muted,
                 }
             }
@@ -373,26 +374,20 @@ impl UsageCard {
             }
             let week_lim = matching.iter().find(|l| l.span == Span::Week);
             if let Some(lim) = week_lim.filter(|l| l.is_exhausted()) {
-                let words = lim.refill.parse::<Timestamp>().ok().map_or_else(
-                    || "0 % week left".into(),
-                    |end| format!("0 % week left · back {}", When::ends(end, at, &tz, "")),
-                );
+                let end = lim.refill.parse::<Timestamp>().ok();
+                let back = end.map(|end| format!("back {}", When::ends(end, at, &tz, "")));
                 rows.push(SourceRow {
                     name: label.into(),
-                    words,
+                    words: Self::used_words(Some(100.0), None, [back, None]),
                     colour: t.red,
                 });
                 continue;
             }
-            let five_h = matching
+            let window = matching
                 .iter()
                 .find(|l| l.span == Span::FiveHours)
-                .and_then(|l| l.left)
-                .map(|n| format!("{} % 5h left", pct_text(n)));
-            let week = week_lim
-                .and_then(|l| l.left)
-                .map(|n| format!("{} % week left", pct_text(n)));
-            let week_resets = week_lim
+                .and_then(|l| l.used());
+            let resets = week_lim
                 .filter(|l| l.left.is_some_and(|n| n > 0.0))
                 .and_then(|l| l.refill.parse::<Timestamp>().ok())
                 .map(|end| {
@@ -400,18 +395,15 @@ impl UsageCard {
                         .strftime("resets %a %H:%M")
                         .to_string()
                 });
-            let parts: Vec<String> = [five_h, week, week_resets]
-                .into_iter()
-                .flatten()
-                .chain((!read_hm.is_empty()).then(|| read_hm.clone()))
-                .collect();
-            if parts.is_empty() {
+            let read = (!read_hm.is_empty()).then(|| read_hm.clone());
+            let words = Self::used_words(week_lim.and_then(|l| l.used()), window, [resets, read]);
+            if words.is_empty() {
                 continue;
             }
             let empty = matching.iter().any(|l| l.is_exhausted());
             rows.push(SourceRow {
                 name: label.into(),
-                words: parts.join(" · "),
+                words,
                 colour: if empty { t.red } else { t.muted },
             });
         }
@@ -660,14 +652,6 @@ impl UsageCard {
         for line in Self::who_line(u).into_iter().chain([every]) {
             ui.add(Label::new(RichText::new(line).color(t.faint)).wrap());
         }
-    }
-}
-
-fn pct_text(n: f64) -> String {
-    if (n - n.round()).abs() < 0.05 {
-        format!("{:.0}", n.round())
-    } else {
-        format!("{n:.1}")
     }
 }
 

@@ -139,6 +139,8 @@ pub const READ_TRIED: &str = "read-tried";
 pub const SERVER_GONE: &str = "server-gone";
 pub const PUSH_NOTE: &str = "push_note";
 pub const WAITS_FOR_PR: &str = "after";
+pub const OWED_TIME: &str = "owes";
+pub(crate) const SESSION_ENDED_AT: &str = "MAX(event_at, began)";
 
 pub struct Keep<'a, C: AsRx = Db> {
     db: &'a C,
@@ -392,8 +394,10 @@ impl<'a, C: AsRx> Keep<'a, C> {
         )
         .unwrap_or_else(|| {
             rx.query_map(
-                "SELECT id, MAX(event_at, began) FROM sessions
-                 WHERE state = 'ended' AND kind = 'fix' AND pr = ?1 ORDER BY began DESC, id",
+                &format!(
+                    "SELECT id, {SESSION_ENDED_AT} FROM sessions
+                     WHERE state = 'ended' AND kind = 'fix' AND pr = ?1 ORDER BY began DESC, id"
+                ),
                 [pr],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
@@ -406,8 +410,10 @@ impl<'a, C: AsRx> Keep<'a, C> {
             .db
             .as_rx()
             .query_map(
-                "SELECT pr, id, MAX(event_at, began) FROM sessions
-                 WHERE state = 'ended' AND kind = 'fix' ORDER BY began DESC, id",
+                &format!(
+                    "SELECT pr, id, {SESSION_ENDED_AT} FROM sessions
+                     WHERE state = 'ended' AND kind = 'fix' ORDER BY began DESC, id"
+                ),
                 [],
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )

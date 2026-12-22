@@ -1,5 +1,5 @@
 use prw_core::log;
-use prw_store::keep::{self, Keep};
+use prw_store::keep::{self, Keep, OWED_TIME};
 use prw_store::store::{AsRx, Db, Tx};
 use prw_types::{clock, ConversationId, SessionId};
 use serde::{Deserialize, Serialize};
@@ -8,7 +8,6 @@ use crate::record::Record;
 use crate::worked::Worked;
 use crate::Error;
 
-const NOTE: &str = "owes";
 pub const KEPT: i64 = 30 * clock::DAY;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,23 +66,23 @@ impl Debt {
             conversation,
         })
         .unwrap_or_default();
-        keep::put_note(tx, NOTE, name, &note).map_err(Error::from)
+        keep::put_note(tx, OWED_TIME, name, &note).map_err(Error::from)
     }
 
     pub(crate) fn carry(tx: &Tx<'_>, id: &SessionId, new: &SessionId) -> Result<(), Error> {
         if id == new {
             return Ok(());
         }
-        if let Some(note) = Keep::on(tx).note_get(NOTE, id.as_str())? {
-            keep::put_note(tx, NOTE, new.as_str(), &note)?;
-            keep::clear_note(tx, NOTE, id.as_str())?;
+        if let Some(note) = Keep::on(tx).note_get(OWED_TIME, id.as_str())? {
+            keep::put_note(tx, OWED_TIME, new.as_str(), &note)?;
+            keep::clear_note(tx, OWED_TIME, id.as_str())?;
         }
-        Worked::carry_under(tx, NOTE, id, new)
+        Worked::carry_under(tx, OWED_TIME, id, new)
     }
 
     pub fn all(conn: &impl AsRx) -> Vec<Owing> {
         let mut out: Vec<Owing> = Keep::on(conn)
-            .notes(NOTE)
+            .notes(OWED_TIME)
             .unwrap_or_default()
             .into_iter()
             .filter_map(|(name, raw)| {
@@ -115,8 +114,8 @@ impl Debt {
     pub fn settle(conn: &mut Db, owing: &Owing) {
         let name = owing.note_name.as_str();
         let cleared = conn.write(|tx| -> Result<(), Error> {
-            if Keep::on(tx).note_get(NOTE, name)?.as_deref() == Some(owing.raw.as_str()) {
-                keep::clear_note(tx, NOTE, name)?;
+            if Keep::on(tx).note_get(OWED_TIME, name)?.as_deref() == Some(owing.raw.as_str()) {
+                keep::clear_note(tx, OWED_TIME, name)?;
             }
             Ok(())
         });

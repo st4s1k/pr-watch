@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### What PR Watch noted about a session goes a week after the session ended
+
+- **Fixed** PR Watch's notes about a session no longer stay in the database for good. They now go "Keep logs for N days" (7 by default) after the session ended. A chat keeps its notes, and so does work time that Jira has not taken yet. The first daily cleanup after the update also clears what older versions left.
+
 ### A PR you are asked to review again says so when nothing on it changed since your last review
 
 - **Changed** A PR you or your team are asked to review again now says when nothing is new since your review. Its row's hover text and its **Detail** read "Ann Lee asked you again · nothing new since your review". No review starts by itself for that, as before. Press **Review now** to run one.

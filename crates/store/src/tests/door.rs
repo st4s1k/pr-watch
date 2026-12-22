@@ -258,6 +258,36 @@ const KEEP_DAYS: u32 = 7;
 const LONG_AGO: i64 = NOW - 30 * clock::DAY;
 const YESTERDAY: i64 = NOW - clock::DAY;
 
+struct Run<'a> {
+    id: &'a str,
+    kind: &'a str,
+    pr: &'a str,
+    state: &'a str,
+    began: i64,
+    last_event: i64,
+}
+
+impl<'a> Run<'a> {
+    fn review(id: &'a str, state: &'a str, at: i64) -> Run<'a> {
+        Run {
+            id,
+            kind: "review",
+            pr: "",
+            state,
+            began: at,
+            last_event: at,
+        }
+    }
+
+    fn notes(&self) -> [(&'static str, String); 3] {
+        [
+            ("refs-session", self.id.to_string()),
+            ("session-did", format!("{}/000000000100/000000001", self.id)),
+            ("watchlog", self.id.to_string()),
+        ]
+    }
+}
+
 struct Pruned {
     conn: Db,
     reg: Registry,
@@ -289,15 +319,33 @@ impl Pruned {
     }
 
     fn session(&self, id: &str, pr: &str, state: &str, began: i64) {
+        self.add(&Run {
+            id,
+            kind: "fix",
+            pr,
+            state,
+            began,
+            last_event: 0,
+        });
+    }
+
+    fn add(&self, run: &Run) {
         self.conn
             .write(|tx| {
                 tx.exec(
-                    "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
-                     VALUES (?1, 'fix', '', ?2, 'j', 'h', 'c', ?4, ?3, ?4)",
-                    params![id, pr, state, began],
+                    "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began, event_at)
+                     VALUES (?1, ?2, '', ?3, 'j', 'h', 'c', ?5, ?4, ?5, ?6)",
+                    params![run.id, run.kind, run.pr, run.state, run.began, run.last_event],
                 )
             })
             .unwrap();
+    }
+
+    fn leftovers_line(&self) -> Option<String> {
+        self.conn
+            .write(|tx| LeftoverNotes::delete(tx, NOW - i64::from(KEEP_DAYS) * clock::DAY))
+            .unwrap()
+            .line()
     }
 
     fn note(&self, kind: &str, key: &str) {
@@ -314,6 +362,21 @@ impl Pruned {
 
     fn keeps(&self, key: &str) -> bool {
         Kept::read(&self.conn, "pr", key).unwrap().is_some()
+    }
+
+    fn add_with_notes(&self, run: &Run) {
+        self.add(run);
+        for (kind, key) in run.notes() {
+            self.note(kind, &key);
+        }
+    }
+
+    fn kinds_left(&self, run: &Run) -> Vec<&'static str> {
+        let notes = run.notes().into_iter();
+        notes
+            .filter(|(kind, key)| self.has(kind, key))
+            .map(|(kind, _)| kind)
+            .collect()
     }
 
     fn has(&self, kind: &str, key: &str) -> bool {
@@ -480,4 +543,139 @@ fn an_ended_pr_that_itself_waited_for_another_is_forgotten() {
 
     assert_eq!(db.prune(), 1);
     assert!(!db.keeps("orders#167"));
+}
+
+const EIGHT_DAYS_AGO: i64 = NOW - 8 * clock::DAY;
+const ALL_THREE: [&str; 3] = ["refs-session", "session-did", "watchlog"];
+
+#[test]
+fn a_session_that_ended_before_the_kept_days_takes_its_notes() {
+    let mut db = Pruned::new();
+    let ended = Run::review("orders-7-review", "ended", EIGHT_DAYS_AGO);
+    db.add_with_notes(&ended);
+    db.note("a-kind-added-later", ended.id);
+
+    db.prune();
+
+    assert_eq!(db.kinds_left(&ended), [""; 0]);
+    assert!(!db.has("a-kind-added-later", ended.id));
+}
+
+#[test]
+fn a_session_that_runs_or_ended_lately_and_a_chat_keep_their_notes() {
+    let mut db = Pruned::new();
+    let kept = [
+        Run::review("ended-yesterday", "ended", YESTERDAY),
+        Run {
+            began: LONG_AGO,
+            ..Run::review("ran-for-weeks", "ended", YESTERDAY)
+        },
+        Run::review("runs", "working", LONG_AGO),
+        Run {
+            kind: "chat",
+            ..Run::review("old-chat", "ended", LONG_AGO)
+        },
+    ];
+    for run in &kept {
+        db.add_with_notes(run);
+    }
+
+    db.prune();
+
+    for run in &kept {
+        assert_eq!(db.kinds_left(run), ALL_THREE, "{}", run.id);
+    }
+}
+
+#[test]
+fn a_session_whose_name_starts_like_an_ended_one_keeps_its_notes() {
+    let mut db = Pruned::new();
+    let ended = Run::review("a-review", "ended", EIGHT_DAYS_AGO);
+    let runs = Run::review("a-review-2", "working", YESTERDAY);
+    db.add_with_notes(&ended);
+    db.add_with_notes(&runs);
+
+    db.prune();
+
+    assert_eq!(db.kinds_left(&ended), [""; 0]);
+    assert_eq!(db.kinds_left(&runs), ALL_THREE);
+}
+
+#[test]
+fn a_note_whose_key_is_no_sessions_id_stays_when_a_session_goes() {
+    let mut db = Pruned::new();
+    db.add_with_notes(&Run::review("a-review", "ended", EIGHT_DAYS_AGO));
+    let notes = [
+        ("ticket-work", "KIT-143"),
+        ("read-tried", "orders"),
+        ("merge-after-read", "https://example.com/a-review"),
+        ("worklog", "a-review:KIT-143"),
+    ];
+    for (kind, key) in notes {
+        db.note(kind, key);
+    }
+
+    db.prune();
+
+    for (kind, key) in notes {
+        assert!(db.has(kind, key), "{kind} {key} went");
+    }
+}
+
+#[test]
+fn an_ended_session_that_was_resumed_keeps_its_notes() {
+    let mut db = Pruned::new();
+    let resumed = Run::review("orders-7-review", "ended", EIGHT_DAYS_AGO);
+    db.add_with_notes(&resumed);
+    db.conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = 'starting' WHERE id = ?1",
+                [resumed.id],
+            )
+        })
+        .unwrap();
+
+    db.prune();
+
+    assert_eq!(db.kinds_left(&resumed), ALL_THREE);
+}
+
+#[test]
+fn the_time_an_ended_session_still_owes_jira_stays() {
+    let mut db = Pruned::new();
+    let ended = Run::review("orders-7-fix", "ended", EIGHT_DAYS_AGO);
+    db.add_with_notes(&ended);
+    db.note(keep::OWED_TIME, ended.id);
+
+    db.prune();
+
+    assert_eq!(db.kinds_left(&ended), [""; 0]);
+    assert!(db.has(keep::OWED_TIME, ended.id));
+}
+
+#[test]
+fn the_leftovers_line_names_only_what_went() {
+    let db = Pruned::new();
+    assert_eq!(db.leftovers_line(), None);
+
+    db.note("said", "orders#5/t1");
+    assert_eq!(
+        db.leftovers_line().as_deref(),
+        Some("1 notes of 1 forgotten PRs deleted")
+    );
+
+    db.add_with_notes(&Run::review("a-review", "ended", EIGHT_DAYS_AGO));
+    assert_eq!(
+        db.leftovers_line().as_deref(),
+        Some("3 notes of 1 ended sessions deleted")
+    );
+
+    db.note("said", "orders#5/t1");
+    db.note("said", "orders#6/t1");
+    db.note("watchlog", "a-review");
+    assert_eq!(
+        db.leftovers_line().as_deref(),
+        Some("2 notes of 2 forgotten PRs, 1 notes of 1 ended sessions deleted")
+    );
 }

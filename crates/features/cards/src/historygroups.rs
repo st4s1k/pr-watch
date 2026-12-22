@@ -338,16 +338,6 @@ impl HistoryGroups {
         }
     }
 
-    pub fn of(
-        found: &Value,
-        links: &[Link],
-        read: Option<&Value>,
-        open_keys: &HashSet<String>,
-        now: i64,
-    ) -> Value {
-        serde_json::to_value(Self::typed(found, links, read, open_keys, now)).unwrap_or(Value::Null)
-    }
-
     fn is_open(open_keys: &HashSet<String>, key: &str) -> bool {
         if open_keys.contains(key) {
             return true;

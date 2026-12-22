@@ -160,24 +160,14 @@ impl<'a> Row<'a> {
         let fold = mineopens::opened(pr["mineFold"].clone(), pr.0, answer, now);
         let review = MineReview::json(pr.0, answer, now);
         let stopped = (self.kind() == "stopped").then(|| {
-            let left_id = text(&pr["stopped"]["left"]);
-            let left = match text(&pr["stopped"]["leftWord"]) {
-                "" => match left_id {
-                    "conflicts_with_main" => "Conflicts with main",
-                    "check_failing" => "Check failing",
-                    "reworking" => "Reworking",
-                    _ => "Fixing",
-                },
-                word => word,
-            };
-            let stays = match left_id {
+            let stays = match text(&pr["stopped"]["left"]) {
                 "conflicts_with_main" => {
                     "Its rebase stays where it stopped, with the files solved so far."
                 }
                 "reworking" => "Its branch, worktree and plan stay.",
                 _ => "Its staged and unsaved files stay in your checkout.",
             };
-            json!({"left": left, "stays": stays})
+            json!({"left": pr.left_word(), "stays": stays})
         });
         json!({
             "key": self.key(), "id": format!("mine-{repo}-{number}"), "repo": repo, "number": number,

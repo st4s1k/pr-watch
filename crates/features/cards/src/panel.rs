@@ -43,15 +43,6 @@ pub struct Panel<'a> {
 }
 
 impl Panel<'_> {
-    pub fn of(answer: &Value, now: i64) -> Value {
-        let update = UpdateStatus::from_json(&answer["update"]);
-        Self::of_for(answer, &update, now, true)
-    }
-
-    pub fn of_for(answer: &Value, update: &UpdateStatus, now: i64, plus: bool) -> Value {
-        serde_json::to_value(Self::of_typed(answer, update, now, plus)).unwrap_or(Value::Null)
-    }
-
     pub fn of_typed(answer: &Value, update: &UpdateStatus, now: i64, plus: bool) -> PanelAnswer {
         let reviews = ReviewBand::window(answer, now);
         let mine = if plus {

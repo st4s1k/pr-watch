@@ -53,6 +53,13 @@ impl<'a> Entry<'a> {
         self.current() && list(&self["review"]["findings"]).iter().any(fixed)
     }
 
+    pub(crate) fn left_word(&self) -> &str {
+        match text(&self["stopped"]["leftWord"]) {
+            "" => "Fixing",
+            word => word,
+        }
+    }
+
     pub(crate) fn top(&self, left: &[&Value]) -> String {
         match text(&self["settle"]["top"]) {
             "" if left.is_empty() && !truthy(&self["staged"]) => "Not ready · 1 left".to_string(),

@@ -415,15 +415,7 @@ impl MineState {
         if text(&pr["state"]) != "stopped" {
             return self;
         }
-        let left_word = match text(&pr["stopped"]["leftWord"]) {
-            "" => match text(&pr["stopped"]["left"]) {
-                "conflicts_with_main" => "Conflicts with main",
-                "check_failing" => "Check failing",
-                "reworking" => "Reworking",
-                _ => "Fixing",
-            },
-            word => word,
-        };
+        let left_word = pr.left_word();
         let open = pr.open_findings();
         let when = match open.len() {
             0 => format!("left at {left_word}"),

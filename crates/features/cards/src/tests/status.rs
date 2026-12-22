@@ -1,3 +1,5 @@
+use prw_answers::panel::{PanelAnswer, PanelTone};
+use prw_answers::updates::UpdateStatus;
 use prw_core::githost::MockGitHost;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
@@ -10,11 +12,21 @@ use prw_store::registry::Registry;
 use prw_store::store;
 use prw_types::clock;
 use prw_types::loads::{Load, Loads};
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::{Shown, Status};
 use crate::onecard::card;
+use crate::panel::Panel;
 use prw_types::fresh_dir;
+
+fn panel(answer: &Value, now: i64) -> PanelAnswer {
+    Panel::of_typed(
+        answer,
+        &UpdateStatus::from_json(&answer["update"]),
+        now,
+        true,
+    )
+}
 
 #[test]
 fn merged_by_you_uses_gh_login_without_me_in_config() {
@@ -147,8 +159,8 @@ fn unwatched_repo_leaves_summary_counts_and_merged_list_and_returns_when_rewatch
         merged_mine[0]["url"],
         json!("https://github.com/acme/orders/pull/2")
     );
-    let panel = crate::panel::Panel::of(&out, now);
-    assert_eq!(panel["yourTurn"], json!(1), "{panel}");
+    let panel = panel(&out, now);
+    assert_eq!(panel.your_turn, 1, "{panel:?}");
 
     std::fs::write(state_dir.config(), both.to_string()).unwrap();
     let summary_both = status.summary().unwrap();
@@ -1015,7 +1027,7 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
         .json(under_min, None, &|_| Vec::new())
         .unwrap();
     assert!(
-        crate::panel::Panel::of(&out_early, under_min)["banner"].is_null(),
+        panel(&out_early, under_min).banner.is_none(),
         "gone under 1 min shows no bar: {out_early}"
     );
 
@@ -1034,13 +1046,13 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
     let out_gone = Status::of(&state_dir, &conn, &reg)
         .json(after_min, None, &|_| Vec::new())
         .unwrap();
-    let banner = &crate::panel::Panel::of(&out_gone, after_min)["banner"];
-    assert_eq!(banner["tone"], "amber");
+    let banner = panel(&out_gone, after_min).banner.unwrap();
+    assert_eq!(banner.tone, PanelTone::Amber);
     assert_eq!(
-        banner["text"],
+        banner.text,
         "Can't reach git.corp.test from this Mac since 20:08 · check the VPN or the network · cards as of 20:07"
     );
-    assert_eq!(banner["detail"], "");
+    assert_eq!(banner.detail, "");
 
     let later = gone_at + 180;
     keep::Keep::on(&conn)
@@ -1058,7 +1070,7 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
         .json(later, None, &|_| Vec::new())
         .unwrap();
     assert_eq!(
-        crate::panel::Panel::of(&out_later, later)["banner"]["text"],
+        panel(&out_later, later).banner.unwrap().text,
         "Can't reach git.corp.test from this Mac since 20:08 · check the VPN or the network · cards as of 20:07"
     );
 
@@ -1076,10 +1088,10 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
     let out_mixed = Status::of(&state_dir, &conn, &reg)
         .json(later, None, &|_| Vec::new())
         .unwrap();
-    let mixed_banner = &crate::panel::Panel::of(&out_mixed, later)["banner"];
-    assert_eq!(mixed_banner["tone"], "red");
+    let mixed_banner = panel(&out_mixed, later).banner.unwrap();
+    assert_eq!(mixed_banner.tone, PanelTone::Red);
     assert_eq!(
-        mixed_banner["text"],
+        mixed_banner.text,
         "GitHub is not signed in for orders · cards as of 20:08"
     );
 
@@ -1103,9 +1115,9 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
     let out_err = Status::of(&state_dir, &conn, &reg)
         .json(later, None, &|_| Vec::new())
         .unwrap();
-    let err_banner = &crate::panel::Panel::of(&out_err, later)["banner"];
-    assert_eq!(err_banner["tone"], "red");
-    assert_eq!(err_banner["detail"], "unexpected schema answer");
+    let err_banner = panel(&out_err, later).banner.unwrap();
+    assert_eq!(err_banner.tone, PanelTone::Red);
+    assert_eq!(err_banner.detail, "unexpected schema answer");
 
     std::fs::write(
         state_dir.config(),
@@ -1132,14 +1144,13 @@ fn panel_banner_from_real_status_json_for_gone_server_and_mixed_errors() {
     let out_every = Status::of(&state_dir, &conn, &reg)
         .json(later, None, &|_| Vec::new())
         .unwrap();
-    let every_banner = &crate::panel::Panel::of(&out_every, later)["banner"];
-    assert_eq!(every_banner["tone"], "red");
+    let every_banner = panel(&out_every, later).banner.unwrap();
+    assert_eq!(every_banner.tone, PanelTone::Red);
     assert!(
-        every_banner["text"]
-            .as_str()
-            .unwrap()
+        every_banner
+            .text
             .starts_with("GitHub is not signed in for every repo"),
-        "{every_banner}"
+        "{every_banner:?}"
     );
 
     drop(conn);

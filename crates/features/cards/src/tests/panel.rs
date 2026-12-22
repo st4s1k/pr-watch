@@ -1,3 +1,5 @@
+use prw_answers::panel::{Badge, IconLook, PanelAnswer, PanelTone};
+use prw_answers::updates::UpdateStatus;
 use prw_types::clock;
 use serde_json::{json, Value};
 
@@ -67,6 +69,19 @@ fn state(prs: &[Value], my: &[Value]) -> Value {
     })
 }
 
+fn typed(answer: &Value, now: i64) -> PanelAnswer {
+    Panel::of_typed(
+        answer,
+        &UpdateStatus::from_json(&answer["update"]),
+        now,
+        true,
+    )
+}
+
+fn of(answer: &Value, now: i64) -> Value {
+    serde_json::to_value(typed(answer, now)).unwrap()
+}
+
 fn tile<'a>(panel: &'a Value, id: &str) -> &'a Value {
     panel["tiles"]
         .as_array()
@@ -79,110 +94,118 @@ fn tile<'a>(panel: &'a Value, id: &str) -> &'a Value {
 #[test]
 fn the_count_is_your_turn_and_what_needs_your_call() {
     let prs = vec![pr(1, "me"), pr(2, "me"), pr(3, "ready"), pr(4, "author")];
-    let panel = Panel::of(&state(&prs, &[mine(9, true), mine(10, false)]), now());
-    assert_eq!(panel["yourTurn"], 3, "Ready needs you too");
-    assert_eq!(panel["needsYou"], 1);
-    assert_eq!(panel["count"], 4);
-    assert_eq!(panel["line"], "1 needs your call · 3 PRs need you");
+    let panel = typed(&state(&prs, &[mine(9, true), mine(10, false)]), now());
+    assert_eq!(panel.your_turn, 3, "Ready needs you too");
+    assert_eq!(panel.needs_you, 1);
+    assert_eq!(panel.count, 4);
+    assert_eq!(panel.line, "1 needs your call · 3 PRs need you");
     assert_eq!(
-        panel["panelLine"], "1 needs your call",
+        panel.panel_line, "1 needs your call",
         "the tile says needs you"
     );
 }
 
 #[test]
 fn the_line_says_when_nothing_waits_or_it_is_not_set_up() {
-    let panel = Panel::of(&state(&[pr(1, "author")], &[]), now());
-    assert_eq!(panel["count"], 0);
-    assert_eq!(panel["line"], "Nothing waits for you");
+    let panel = typed(&state(&[pr(1, "author")], &[]), now());
+    assert_eq!(panel.count, 0);
+    assert_eq!(panel.line, "Nothing waits for you");
 
     let mut fresh = state(&[], &[]);
     fresh["configured"] = json!(false);
-    assert_eq!(Panel::of(&fresh, now())["line"], "Not set up yet");
+    assert_eq!(typed(&fresh, now()).line, "Not set up yet");
 
-    let one = Panel::of(
+    let one = typed(
         &state(&[pr(1, "me")], &[mine(2, true), mine(3, true)]),
         now(),
     );
-    assert_eq!(one["line"], "2 need your call · 1 PR needs you");
+    assert_eq!(one.line, "2 need your call · 1 PR needs you");
 }
 
 #[test]
 fn the_icon_look_is_a_badge_a_dot_and_grey() {
-    let quiet = Panel::of(&state(&[], &[]), now());
+    let quiet = typed(&state(&[], &[]), now());
     assert_eq!(
-        quiet["look"],
-        json!({"badge": null, "dot": false, "grey": false})
+        quiet.look,
+        IconLook {
+            badge: None,
+            dot: false,
+            grey: false
+        }
     );
 
     let mut off = state(&[], &[]);
     off["watcher"]["off"] = json!({"since": "2026-11-23T10:00:00Z"});
-    let look = &Panel::of(&off, now())["look"];
-    assert_eq!(look["badge"], "off", "shut down: the red power badge");
-    assert_eq!(look["grey"], true);
+    let look = &typed(&off, now()).look;
+    assert_eq!(
+        look.badge,
+        Some(Badge::Off),
+        "shut down: the red power badge"
+    );
+    assert!(look.grey);
 
     let mut manual = state(&[], &[]);
     manual["watcher"]["manual"] = json!(true);
-    let look = &Panel::of(&manual, now())["look"];
-    assert_eq!(look["grey"], true, "Manual only greys it");
-    assert!(look["badge"].is_null());
+    let look = &typed(&manual, now()).look;
+    assert!(look.grey, "Manual only greys it");
+    assert!(look.badge.is_none());
 
     let mut paused = state(&[], &[]);
     paused["watcher"]["paused"] = json!({"since": "2026-11-23T10:00:00Z", "text": "no network"});
-    assert_eq!(Panel::of(&paused, now())["look"]["grey"], true);
+    assert!(typed(&paused, now()).look.grey);
 
     let mut critical = state(&[], &[]);
     critical["errors"] = json!({"open": 1, "worst": "critical"});
-    let look = &Panel::of(&critical, now())["look"];
-    assert_eq!(look["dot"], true, "a critical error: the red mark");
-    assert_eq!(look["grey"], false);
+    let look = &typed(&critical, now()).look;
+    assert!(look.dot, "a critical error: the red mark");
+    assert!(!look.grey);
 
     let mut minor = state(&[], &[]);
     minor["errors"] = json!({"open": 2, "worst": "warning"});
-    assert_eq!(Panel::of(&minor, now())["look"]["dot"], false);
+    assert!(!typed(&minor, now()).look.dot);
 }
 
 #[test]
 fn the_tip_names_the_state_in_full() {
     let mut off = state(&[], &[]);
     off["watcher"]["off"] = json!({"since": "2026-11-23T10:00:00Z"});
-    let tip = Panel::of(&off, now())["tip"].as_str().unwrap().to_string();
+    let tip = typed(&off, now()).tip;
     assert!(tip.starts_with("PR Watch: shut down since "), "{tip}");
 
     let mut manual = state(&[pr(1, "me")], &[]);
     manual["watcher"]["manual"] = json!(true);
     manual["errors"] = json!({"open": 1, "worst": "critical"});
     assert_eq!(
-        Panel::of(&manual, now())["tip"],
+        typed(&manual, now()).tip,
         "PR Watch: 1 PR needs you · Manual · a critical error: see Errors"
     );
 }
 
 #[test]
 fn the_state_words_are_short() {
-    let words = |panel: &Value| panel["state"]["text"].as_str().unwrap().to_string();
-    assert_eq!(words(&Panel::of(&state(&[], &[]), now())), "2 min ago");
+    let words = |panel: &PanelAnswer| panel.state.text.clone();
+    assert_eq!(words(&typed(&state(&[], &[]), now())), "2 min ago");
 
     let mut never = state(&[], &[]);
     never["watcher"]["lastFinished"] = Value::Null;
-    assert_eq!(words(&Panel::of(&never, now())), "no check yet");
+    assert_eq!(words(&typed(&never, now())), "no check yet");
 
     let mut checking = state(&[], &[]);
     checking["watcher"]["checking"] = json!(true);
-    assert_eq!(words(&Panel::of(&checking, now())), "Checking");
+    assert_eq!(words(&typed(&checking, now())), "Checking");
 
     let mut down = state(&[], &[]);
     down["health"] = json!({"level": "amber", "kind": "down", "text": "Can't reach GitHub · VPN?"});
-    let panel = Panel::of(&down, now());
+    let panel = typed(&down, now());
     assert_eq!(words(&panel), "Can't reach GitHub · VPN?");
-    assert_eq!(panel["state"]["tone"], "amber");
+    assert_eq!(panel.state.tone, PanelTone::Amber);
 
     let mut off = state(&[], &[]);
     off["watcher"]["off"] = json!({"since": "2026-11-23T10:00:00Z"});
-    let panel = Panel::of(&off, now());
+    let panel = typed(&off, now());
     assert_eq!(words(&panel), "Shut down");
-    assert_eq!(panel["state"]["off"], true);
-    assert!(panel["state"]["since"].is_string());
+    assert!(panel.state.off);
+    assert!(panel.state.since.is_some());
 }
 
 #[test]
@@ -194,7 +217,7 @@ fn four_tiles_count_and_list_their_rows() {
         pr(4, "queued"),
         pr(5, "queued"),
     ];
-    let panel = Panel::of(&state(&prs, &[mine(9, false)]), now());
+    let panel = of(&state(&prs, &[mine(9, false)]), now());
     let ids: Vec<&str> = panel["tiles"]
         .as_array()
         .unwrap()
@@ -223,7 +246,7 @@ fn four_tiles_count_and_list_their_rows() {
 #[test]
 fn a_list_stops_at_five_and_counts_the_rest() {
     let prs: Vec<Value> = (1..=8).map(|n| pr(n, "me")).collect();
-    let panel = Panel::of(&state(&prs, &[]), now());
+    let panel = of(&state(&prs, &[]), now());
     let me = tile(&panel, "me");
     assert_eq!(me["count"], 8);
     assert_eq!(me["rows"].as_array().unwrap().len(), 5);
@@ -237,7 +260,7 @@ fn the_switches_follow_the_state() {
         "enabled": false,
         "hours": {"on": true, "from": "09:00", "to": "18:00", "afterEvery": 3600},
     });
-    let panel = Panel::of(&on, now());
+    let panel = of(&on, now());
     let switches = panel["switches"].as_array().unwrap();
     let word = |id: &str| switches.iter().find(|one| one["id"] == id).unwrap().clone();
     assert_eq!(word("auto-review")["on"], false);
@@ -255,7 +278,7 @@ fn the_switches_follow_the_state() {
 
 #[test]
 fn the_picker_has_the_page_presets_and_the_one_in_force() {
-    let panel = Panel::of(&state(&[], &[]), now());
+    let panel = of(&state(&[], &[]), now());
     assert_eq!(panel["interval"], 60);
     let seconds: Vec<i64> = panel["presets"]
         .as_array()
@@ -269,7 +292,7 @@ fn the_picker_has_the_page_presets_and_the_one_in_force() {
 
 #[test]
 fn after_hours_and_working_hours_are_forwarded_to_the_panel() {
-    let base = Panel::of(&state(&[], &[]), now());
+    let base = of(&state(&[], &[]), now());
     assert!(base["afterHours"].is_null());
     assert_eq!(
         base["hours"],
@@ -281,7 +304,7 @@ fn after_hours_and_working_hours_are_forwarded_to_the_panel() {
         json!({"every": 900, "next": "2026-11-23T22:15:00Z", "from": "08:00"});
     night["autoReview"]["hours"] =
         json!({"on": true, "from": "08:00", "to": "19:00", "afterEvery": 900});
-    let panel = Panel::of(&night, now());
+    let panel = of(&night, now());
     assert_eq!(
         panel["afterHours"],
         json!({"every": 900, "next": "2026-11-23T22:15:00Z", "from": "08:00"})
@@ -296,8 +319,8 @@ fn after_hours_and_working_hours_are_forwarded_to_the_panel() {
 fn a_review_that_runs_is_named_for_quit() {
     let mut running = state(&[pr(3, "reviewing")], &[]);
     running["background"] = json!({"running": ["api#3"]});
-    assert_eq!(Panel::of(&running, now())["running"], json!(["api #3"]));
-    assert_eq!(Panel::of(&state(&[], &[]), now())["running"], json!([]));
+    assert_eq!(typed(&running, now()).running, ["api #3"]);
+    assert_eq!(typed(&state(&[], &[]), now()).running, [""; 0]);
 }
 
 fn theirs(repo: &str, number: u32, title: &str, turn: &str, lines: u32, reason: &str) -> Value {
@@ -416,7 +439,7 @@ fn the_windows_worlds_are_what_the_panel_answers() {
         ("panel.json", working_day()),
         ("panel-off.json", shut_down()),
     ] {
-        let want = format!("{}\n", Panel::of(&answer, now()));
+        let want = format!("{}\n", of(&answer, now()));
         let file = dir.join(name);
         if std::env::var_os("PRW_WORLD_WRITE").is_some() {
             std::fs::write(&file, &want).unwrap_or_else(|why| panic!("{name}: {why}"));
@@ -431,32 +454,32 @@ fn the_windows_worlds_are_what_the_panel_answers() {
 
 #[test]
 fn the_state_carries_the_time_of_the_last_check_for_the_window_to_count_from() {
-    let at = |panel: &Value| panel["state"]["at"].clone();
+    let at = |panel: &PanelAnswer| panel.state.at;
     let finished = clock::parse("2026-11-23T11:58:00Z").unwrap();
-    assert_eq!(at(&Panel::of(&state(&[], &[]), now())), json!(finished));
+    assert_eq!(at(&typed(&state(&[], &[]), now())), Some(finished));
 
     let mut checking = state(&[], &[]);
     checking["watcher"]["checking"] = json!(true);
-    assert_eq!(at(&Panel::of(&checking, now())), Value::Null);
+    assert_eq!(at(&typed(&checking, now())), None);
 
     let mut never = state(&[], &[]);
     never["watcher"]["lastFinished"] = Value::Null;
-    assert_eq!(at(&Panel::of(&never, now())), Value::Null);
+    assert_eq!(at(&typed(&never, now())), None);
 
     let mut down = state(&[], &[]);
     down["health"] = json!({"level": "amber", "kind": "down", "text": "Can't reach GitHub · VPN?"});
-    assert_eq!(at(&Panel::of(&down, now())), Value::Null);
+    assert_eq!(at(&typed(&down, now())), None);
 }
 
 #[test]
 fn the_panel_line_leaves_your_turn_to_its_tile() {
-    let panel = Panel::of(&state(&[pr(1, "me"), pr(2, "me")], &[]), now());
-    assert_eq!(panel["panelLine"], "", "the tile already says 2 needs you");
-    assert_eq!(panel["line"], "2 PRs need you", "the menu has no tiles");
-    assert_eq!(panel["tip"], "PR Watch: 2 PRs need you");
+    let panel = typed(&state(&[pr(1, "me"), pr(2, "me")], &[]), now());
+    assert_eq!(panel.panel_line, "", "the tile already says 2 needs you");
+    assert_eq!(panel.line, "2 PRs need you", "the menu has no tiles");
+    assert_eq!(panel.tip, "PR Watch: 2 PRs need you");
 
-    let quiet = Panel::of(&state(&[pr(1, "author")], &[]), now());
-    assert_eq!(quiet["panelLine"], "Nothing waits for you");
+    let quiet = typed(&state(&[pr(1, "author")], &[]), now());
+    assert_eq!(quiet.panel_line, "Nothing waits for you");
 }
 
 #[test]
@@ -570,10 +593,10 @@ fn the_counts_agree() {
         .iter()
         .find(|b| b["name"] == "in_review")
         .unwrap();
-    let panel = Panel::of(&answer, now_ts);
+    let panel = typed(&answer, now_ts);
 
     assert_eq!(in_review["needs"], 2);
-    assert_eq!(panel["yourTurn"], 2);
+    assert_eq!(panel.your_turn, 2);
     assert_eq!(summary["yourTurn"], 2);
 }
 
@@ -582,23 +605,22 @@ fn the_panel_is_manual_by_the_watchers_own_answer_not_its_daytime_interval() {
     let mut night = state(&[], &[]);
     night["watcher"]["interval"] = json!(60);
     night["watcher"]["manual"] = json!(true);
-    let panel = Panel::of(&night, now());
-    assert_eq!(panel["manual"], true);
-    assert_eq!(panel["look"]["grey"], true);
-    assert_eq!(panel["interval"], 60);
+    let panel = typed(&night, now());
+    assert!(panel.manual);
+    assert!(panel.look.grey);
+    assert_eq!(panel.interval, 60);
 
     let mut day = state(&[], &[]);
     day["watcher"]["interval"] = json!(0);
     day["watcher"]["manual"] = json!(false);
-    let panel = Panel::of(&day, now());
-    assert_eq!(panel["manual"], false);
-    assert_eq!(panel["look"]["grey"], false);
+    let panel = typed(&day, now());
+    assert!(!panel.manual);
+    assert!(!panel.look.grey);
 }
 
 #[test]
 fn panel_reads_update_status_from_its_typed_argument_not_answer_json() {
     use prw_answers::panel::PanelUpdate;
-    use prw_answers::updates::UpdateStatus;
 
     let mut answer = state(&[], &[]);
     answer.as_object_mut().unwrap().remove("update");
@@ -632,7 +654,7 @@ fn of_icon_matches_of_typed_for_paused_off_critical_and_update() {
     let mut paused = state(&[pr(1, "me")], &[mine(2, true)]);
     paused["watcher"]["paused"] = json!({"since": "2026-11-23T11:30:00Z"});
     paused["errors"] = json!({"open": 2, "worst": "critical"});
-    let update = prw_answers::updates::UpdateStatus {
+    let update = UpdateStatus {
         behind: 1,
         new_version: Some("v2.0.0".into()),
         ..Default::default()

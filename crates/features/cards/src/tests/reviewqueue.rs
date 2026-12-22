@@ -43,7 +43,7 @@ fn mine_waiting(number: u32, queued: &Value) -> Value {
 }
 
 fn queues(answer: &Value) -> Value {
-    ReviewQueue::window(answer, now())
+    ReviewQueue::window_for(answer, now(), true)
 }
 
 fn queue(answer: &Value, name: &str) -> Value {

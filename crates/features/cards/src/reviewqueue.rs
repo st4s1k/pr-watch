@@ -222,10 +222,6 @@ pub struct ReviewQueue<'a> {
 }
 
 impl ReviewQueue<'_> {
-    pub fn window(answer: &Value, now: i64) -> Value {
-        Self::window_for(answer, now, true)
-    }
-
     pub fn moved(answer: &Value, now: i64, plus: bool, key: &str, dir: &str) -> Option<Moved> {
         let down = match dir {
             "up" => false,

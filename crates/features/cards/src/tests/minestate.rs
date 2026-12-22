@@ -785,6 +785,28 @@ fn a_stopped_pr_is_amber_and_overrides_findings_and_checks() {
 }
 
 #[test]
+fn the_state_and_the_row_say_the_stopped_word_the_status_sent() {
+    let cases = [
+        (
+            json!({"left": "reworking", "leftWord": "Reworking"}),
+            "Reworking",
+        ),
+        (json!({"left": "reworking"}), "Fixing"),
+    ];
+    for (stopped, word) in cases {
+        let mut pr = card(json!({"state": "stopped", "stopped": stopped}));
+        pr["mineState"] = state(&pr);
+        assert_eq!(pr["mineState"]["when"], format!("left at {word}"));
+        let row = crate::minerow::Row::of(&pr).json(&json!({}), 0);
+        assert_eq!(row["stopped"]["left"], word);
+        assert_eq!(
+            row["stopped"]["stays"],
+            "Its branch, worktree and plan stay."
+        );
+    }
+}
+
+#[test]
 fn a_stopped_pr_clears_a_waiting_line() {
     let pr = reviewed(
         two_open(),

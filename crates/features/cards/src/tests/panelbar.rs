@@ -1,3 +1,4 @@
+use prw_answers::updates::UpdateStatus;
 use prw_types::clock;
 use serde_json::{json, Value};
 
@@ -20,7 +21,8 @@ fn quiet() -> Value {
 }
 
 fn bar(answer: &Value) -> Value {
-    Panel::of(answer, now())
+    let update = UpdateStatus::from_json(&answer["update"]);
+    serde_json::to_value(Panel::of_typed(answer, &update, now(), true)).unwrap()
 }
 
 fn step(key: &str, name: &str, state: &str, seconds: f64, summary: &str) -> Value {

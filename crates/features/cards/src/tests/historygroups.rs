@@ -61,23 +61,20 @@ fn sprints_go_active_first_then_newest_ended_then_no_sprint() {
         ]
     });
 
-    let grouped = HistoryGroups::of(&found, &links, Some(&read), &HashSet::new(), now);
-    assert_eq!(grouped["searched"], true);
-    assert_eq!(grouped["count"], 4);
+    let grouped = HistoryGroups::typed(&found, &links, Some(&read), &HashSet::new(), now);
+    assert!(grouped.searched);
+    assert_eq!(grouped.count, 4);
 
-    let sprints = grouped["sprints"].as_array().unwrap();
-    let names: Vec<&str> = sprints
-        .iter()
-        .map(|s| s["name"].as_str().unwrap())
-        .collect();
+    let sprints = &grouped.sprints;
+    let names: Vec<&str> = sprints.iter().map(|sprint| sprint.name.as_str()).collect();
     assert_eq!(names, ["Sprint 23", "Sprint 22", "Sprint 21", "No sprint"]);
-    assert_eq!(sprints[0]["active"], true);
-    assert_eq!(sprints[0]["when"], "ends Wed 25 Nov");
-    assert_eq!(sprints[1]["active"], false);
-    assert_eq!(sprints[1]["when"], "ended Wed 11 Nov");
-    assert_eq!(sprints[3]["when"], "");
-    assert_eq!(sprints[3]["prs"][0]["where"], "harbor #1");
-    assert_eq!(sprints[3]["prs"][0]["day"], "18 Nov");
+    assert!(sprints[0].active);
+    assert_eq!(sprints[0].when, "ends Wed 25 Nov");
+    assert!(!sprints[1].active);
+    assert_eq!(sprints[1].when, "ended Wed 11 Nov");
+    assert_eq!(sprints[3].when, "");
+    assert_eq!(sprints[3].prs[0].place, "harbor #1");
+    assert_eq!(sprints[3].prs[0].day, "18 Nov");
 }
 
 #[test]
@@ -106,19 +103,16 @@ fn a_subtask_sits_under_its_story_and_a_parentless_ticket_is_a_plain_row() {
         ]
     });
 
-    let grouped = HistoryGroups::of(&found, &links, Some(&read), &HashSet::new(), now);
-    let sprint = &grouped["sprints"][0];
-    assert_eq!(sprint["count"], 2);
-    assert_eq!(sprint["stories"][0]["key"], "KIT-140");
-    assert_eq!(sprint["stories"][0]["title"], "Export job retries");
-    assert_eq!(sprint["stories"][0]["count"], 1);
-    assert_eq!(sprint["stories"][0]["tickets"][0]["key"], "KIT-143");
-    assert_eq!(
-        sprint["stories"][0]["tickets"][0]["prs"][0]["where"],
-        "harbor #214"
-    );
-    assert_eq!(sprint["tickets"][0]["key"], "KIT-151");
-    assert_eq!(sprint["tickets"][0]["prs"][0]["where"], "lantern #58");
+    let grouped = HistoryGroups::typed(&found, &links, Some(&read), &HashSet::new(), now);
+    let sprint = &grouped.sprints[0];
+    assert_eq!(sprint.count, 2);
+    assert_eq!(sprint.stories[0].key, "KIT-140");
+    assert_eq!(sprint.stories[0].title, "Export job retries");
+    assert_eq!(sprint.stories[0].count, 1);
+    assert_eq!(sprint.stories[0].tickets[0].key, "KIT-143");
+    assert_eq!(sprint.stories[0].tickets[0].prs[0].place, "harbor #214");
+    assert_eq!(sprint.tickets[0].key, "KIT-151");
+    assert_eq!(sprint.tickets[0].prs[0].place, "lantern #58");
 }
 
 #[test]
@@ -141,10 +135,10 @@ fn a_pr_on_an_open_card_is_left_out() {
     let mut open = HashSet::new();
     open.insert("harbor#218".to_string());
 
-    let grouped = HistoryGroups::of(&found, &links, None, &open, now);
-    assert_eq!(grouped["count"], 1);
+    let grouped = HistoryGroups::typed(&found, &links, None, &open, now);
+    assert_eq!(grouped.count, 1);
     assert_eq!(
-        grouped["sprints"][0]["stories"][0]["tickets"][0]["prs"][0]["key"],
+        grouped.sprints[0].stories[0].tickets[0].prs[0].key,
         "acme/harbor#214"
     );
 }
@@ -180,11 +174,11 @@ fn pr_with_no_ticket_goes_into_the_sprint_holding_its_merge_day() {
         ]
     });
 
-    let grouped = HistoryGroups::of(&found, &links, Some(&read), &HashSet::new(), now);
-    let sprints = grouped["sprints"].as_array().unwrap();
+    let grouped = HistoryGroups::typed(&found, &links, Some(&read), &HashSet::new(), now);
+    let sprints = &grouped.sprints;
     assert_eq!(sprints.len(), 1);
-    assert_eq!(sprints[0]["name"], "Sprint 22");
-    assert_eq!(sprints[0]["prs"][0]["key"], "acme/harbor#10");
+    assert_eq!(sprints[0].name, "Sprint 22");
+    assert_eq!(sprints[0].prs[0].key, "acme/harbor#10");
 }
 
 #[test]
@@ -227,13 +221,13 @@ fn ticket_with_no_sprint_uses_merge_day_and_touching_start_day_picks_later_sprin
         ]
     });
 
-    let grouped = HistoryGroups::of(&found, &links, Some(&read), &HashSet::new(), now);
-    let sprints = grouped["sprints"].as_array().unwrap();
+    let grouped = HistoryGroups::typed(&found, &links, Some(&read), &HashSet::new(), now);
+    let sprints = &grouped.sprints;
     assert_eq!(sprints.len(), 2);
-    assert_eq!(sprints[0]["name"], "Sprint 23");
-    assert_eq!(sprints[0]["tickets"][0]["key"], "KIT-201");
-    assert_eq!(sprints[1]["name"], "Sprint 22");
-    assert_eq!(sprints[1]["tickets"][0]["key"], "KIT-200");
+    assert_eq!(sprints[0].name, "Sprint 23");
+    assert_eq!(sprints[0].tickets[0].key, "KIT-201");
+    assert_eq!(sprints[1].name, "Sprint 22");
+    assert_eq!(sprints[1].tickets[0].key, "KIT-200");
 }
 
 #[test]
@@ -264,11 +258,11 @@ fn merge_day_outside_every_sprint_stays_in_no_sprint() {
         ]
     });
 
-    let grouped = HistoryGroups::of(&found, &links, Some(&read), &HashSet::new(), now);
-    let sprints = grouped["sprints"].as_array().unwrap();
+    let grouped = HistoryGroups::typed(&found, &links, Some(&read), &HashSet::new(), now);
+    let sprints = &grouped.sprints;
     assert_eq!(sprints.len(), 1);
-    assert_eq!(sprints[0]["name"], "No sprint");
-    assert_eq!(sprints[0]["count"], 2);
+    assert_eq!(sprints[0].name, "No sprint");
+    assert_eq!(sprints[0].count, 2);
 }
 
 #[test]
@@ -302,9 +296,9 @@ fn pr_with_a_ticket_sprint_keeps_it_even_when_merged_in_another_sprint() {
         ]
     });
 
-    let grouped = HistoryGroups::of(&found, &links, Some(&read), &HashSet::new(), now);
-    let sprints = grouped["sprints"].as_array().unwrap();
+    let grouped = HistoryGroups::typed(&found, &links, Some(&read), &HashSet::new(), now);
+    let sprints = &grouped.sprints;
     assert_eq!(sprints.len(), 1);
-    assert_eq!(sprints[0]["name"], "Sprint 22");
-    assert_eq!(sprints[0]["tickets"][0]["key"], "KIT-40");
+    assert_eq!(sprints[0].name, "Sprint 22");
+    assert_eq!(sprints[0].tickets[0].key, "KIT-40");
 }

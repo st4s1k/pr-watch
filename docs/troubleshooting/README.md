@@ -27,7 +27,7 @@ and when they were last read.
 **No notifications appear.**
 Check the bell in the header (a slash: notifications are off), and allow notifications for *PR Watch* (only the app posts them) in System Settings → Notifications. `ticket-workflow notify-test` sends one.
 
-**"Update" never shows up, or "What's new" says the last look failed.**
+**"Update" never shows up, or Updates in Health says the last look failed.**
 
 - It shows only for a release newer than yours: new commits on `main` without a release tag are no update.
 - `ticket-workflow update check` runs the same fetch and prints the error, and `newVersion`, the newest release it found.

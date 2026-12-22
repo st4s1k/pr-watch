@@ -33,7 +33,7 @@ PR Watch keeps a monotonic 15-minute snapshot per active subscription source in 
 
 ## Read my plan's usage
 
-When Claude Code is active, turn on **Read my plan's usage** (`usage.read`) to read `/usage` numbers using your local login. It is read-only and stays on this Mac. Antigravity pools read automatically without this switch.
+When Claude Code is active, turn on **Read my plan's usage** (`usage.read`) to read `/usage` numbers using your local login. It is read-only and stays on this Mac. Turning it on with no limit set puts both safety stops at 90 %. Antigravity pools read automatically without this switch.
 
 ## Pace gate and safety stops
 
@@ -61,6 +61,7 @@ Under the session-kind table, **Model per review ›** opens review model settin
 | `usage.corner` | Number (`0` to `10`) | `1` |
 | `usage.spend` | Number (`0` to `50` %) | `0` |
 | `usage.spend_at` | Epoch seconds or empty | Empty |
+| `usage.spend_end` | Epoch seconds or empty (after it, **Spend now** fades out) | Empty |
 | `usage.resume` | Switch | `false` |
 | `usage.gap` | Number (`0` to `100` %) or empty | Default gap |
 | `usage.week` | `5`, `10`, `20`, `30`, `50` or empty | Empty |

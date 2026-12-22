@@ -164,18 +164,18 @@ again. The pages are kept in `<state folder>/instructions/pages/`.
 ### Start in my session
 
 A skill of yours, such as `ticket-workflow`, picked from the ones installed in `~/.claude/skills`. With one picked,
-each row of **My tickets** gets a **⋯** menu at its right end, with **Start in my session**. It opens your own Claude
+**Start in my session** appears among the actions at the right end of each **My tickets** row and on its opened card. It opens your own Claude
 session on that ticket. Its first prompt is *"let's work on ABC-123"*, and you drive it. It starts with a page of
 its own. Its main piece is PR Watch's ticket steps, then come your appends of that step. The skill
 you picked comes as its last piece. PR Watch's own sessions' limits and step words are not on it.
 
 The session is yours, not PR Watch's: your settings and your permission rules, and no guard. It opens in your local
 folder of the repo PR Watch picks for the ticket. Set that folder behind the repo's **Details** link in Repos & rules. Its terminal
-opens on the page, and **Open terminal** in the same menu opens it again while it runs.
+opens on the page, and **Open terminal** on the row or card opens it again while it runs.
 
 PR Watch claims the ticket first, so its own session never starts there. The row then says *"Claimed by <name>"* and
 shows whether the session is working, idle or not running. The claim stays after your session ends: a ticket you
-began stays yours. The menu item does not show while a session is on the ticket already, yours or PR Watch's. It
+began stays yours. **Start in my session** does not show while a session is on the ticket already, yours or PR Watch's. It
 shows only on the Mac.
 
 **None** turns it off. A pick counts at once: no **Save** needed. Kept in

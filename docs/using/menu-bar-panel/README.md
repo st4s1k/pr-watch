@@ -56,8 +56,8 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
 
 ## The plain menu
 
-A right click (or Control-click) on the icon opens the plain menu: **Open PR Watch**, **Check Now**, **Power On**
-(while shut down), **Settings…**, **Open at Login** (on from the first
+A right click (or Control-click) on the icon opens the plain menu: **Update to vX.Y.Z…** (first while an update waits),
+**Open PR Watch**, **Check Now**, **Power On** (while shut down), **Settings…**, **Open at Login** (on from the first
 launch), **Uninstall PR Watch…** and **Quit PR Watch (stops watching)**.
 
 Closing the window keeps the app in the menu bar. Quitting it stops everything; opening it again powers the watcher

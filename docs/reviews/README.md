@@ -62,8 +62,8 @@ With automatic review on, PR Watch starts one background session per PR in its o
 <summary>Prerequisites, startup failures, network and limit pauses, sandbox rules, and Export</summary>
 
 - **Prerequisites.** Background reviews require your selected AI provider and `prw-pr-review`, with **Review in the background** enabled.
-- **Sign-in and startup.** If `claude auth login` is missing, queued PRs wait and show one notice. A 20-second timeout reports that the CLI did not answer without asking to sign in again.
-- **Folder trust and failures.** If a new folder asks for trust, the card warns after 3 minutes so you can attach or stop. Repo or PR start errors record once in **Errors** and recover automatically once a pass works.
+- **Sign-in and startup.** If `claude auth login` is missing, queued PRs wait and show one notice. After 30 seconds for Claude Code or 20 for Antigravity, PR Watch reports that the CLI did not answer without asking to sign in again.
+- **Folder trust and failures.** If a new folder asks for trust, PR Watch answers it once per session start and restarts the session once if the prompt stays. Repo or PR start errors record once in **Errors** and recover automatically once a pass works.
 - **Network pauses.** If GitHub or the AI provider drops, running passes pause (`paused: no network`) with their lock kept. PR Watch resumes them with `continue` once reachable.
 - **Plan limits.** When your plan hits its limit, running passes stop, remove their lock, wait until reset (or 1 hour), and log one **Errors** entry per reset. A session that plans, builds or fixes stays open instead and goes on by itself after the reset. When the limit names no reset, such as a spend limit, PR Watch tries twice, an hour apart.
 - **Sandbox and permissions.** Background sessions run non-interactively with web search disabled and write only inside `tickets_dir`, their own job folder, or their scratchpad. They read code at `origin/main` in PR Watch's clone, require a reason per command, and log any refused step as info in **Errors**.

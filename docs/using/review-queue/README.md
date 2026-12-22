@@ -17,8 +17,8 @@ counts as its busy worker, and the queued row says which session it waits for.
   **−** never asks and stops nothing that runs. Settings › Reviews sets PR review workers, and Settings › My PRs sets My PRs workers. A pick there raises without asking.
 - A queued PR starts at once while its queue has a free worker: the queue takes its turn once at the end of each
   check and after a button press, never between checks. With every worker busy it waits, and its card has **Go first**.
-- In each queue, first the passes running now: their step and since when. A private review has no steps: it says
-  "starting" only until it has read the PR. Each mark (place, spinner, pause) sits in one column, centered.
+- In each queue, first the passes running now: their step and since when. Both public and private reviews show
+  "starting" until their first step. Each mark (place, spinner, pause) sits in one column, centered.
 - **Pause**, on a running row: pr-watch presses Esc in that review's session, as you
   would, and keeps the session and its window; its worker takes the next queued PR at once. None in the review's own
   end step, none while it may wait at a question (answer it first).

@@ -15,7 +15,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   run. [More](../header/README.md#how-often-it-checks-the-picker)
 - **Turn the watcher off**: press the red power button, **Shut down**. No checks, reviews or updates run, even after
   a restart, until you press **Power on**. [More](../header/README.md#check-now-and-power)
-- **Know when a repo does not read**: look at the dot before each repo in **Repos**. Red means the read failed.
+- **Know when a repo does not read**: look at the dot before each repo in **Repos**. Red means `main`'s checks failed or the read failed.
   [More](../repos/README.md)
 
 ## Reviews
@@ -67,7 +67,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - **Change a setting**: open ⚙ **Settings**. It checks each field as you type. [More](../../configuration/README.md)
 - **Use the keyboard**: **Cmd+R** checks now, **Cmd+Shift+P** searches everything, and **Cmd+Shift+F** searches PRs and
   tickets. **Cmd+F** finds in the current pane, **Ctrl+Tab** moves to the next tab, and **Cmd+1** to **Cmd+9** pick
-  tabs. [All the keys](../../install/README.md#its-menus-and-keys)
+  tabs. [All the keys](../../configuration/shortcuts/README.md)
 
 ## Logs and errors
 

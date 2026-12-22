@@ -216,8 +216,8 @@ How releases are made: [Development → Releases](../development/README.md#relea
 
 The red **Uninstall PR Watch** button is at the foot of the Settings sections. **Uninstall PR Watch…** is in the app's
 menu-bar menu. Nothing of PR Watch keeps running after it. The watcher, every dashboard and the app stop. The review
-sessions stop too, and a running pass gives up its lock. The skill links, the session hook and the login item are
-removed. One dialog says so first.
+sessions stop too, and a running pass gives up its lock. Uninstall removes the skill links, the session hook, the
+Claude Code permission rules PR Watch added, and the login item. One dialog says so first.
 
 - **Keep my settings** (ticked): your settings, your own team presets, review marks and saved tokens stay, so a reinstall picks up
   where it left off. Unticked, everything PR Watch wrote goes: its settings, the state folder, the app's logs, and the GitHub (`pr-watch-github`) and Jira (`pr-watch-jira`) logins in your password store and private token files. Tokens stay valid until you revoke them at GitHub and Atlassian.

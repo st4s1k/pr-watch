@@ -360,8 +360,8 @@ fn a_fix_job_starts_no_session_while_the_sessions_cannot_be_read() {
     world.auto_fix();
     let job = world.job();
     TestSessions::yours(&world.folder, "ORD-5 by hand").unwrap();
-    let ended = "fix-shop-9".parse().unwrap();
-    TestSessions::damaged_ended(&mut world.conn, &ended).unwrap();
+    let damaged = "fix-shop-9".parse().unwrap();
+    TestSessions::damaged_running(&mut world.conn, &damaged).unwrap();
     let mut mocks = Mocks::default();
     mocks
         .host
@@ -379,7 +379,7 @@ fn a_fix_job_starts_no_session_while_the_sessions_cannot_be_read() {
     );
     assert_eq!(world.state(), Pr::Fixing);
 
-    Record::remove(&mut world.conn, &ended).unwrap();
+    Record::remove(&mut world.conn, &damaged).unwrap();
     let ((), said) =
         log::captured(|| Act::one(&mut world.ctx(NOW), mocks.fixes(&state_dir), KEY).unwrap());
     assert_eq!(world.note("fixfails", &job), None, "a start was tried");
@@ -387,4 +387,18 @@ fn a_fix_job_starts_no_session_while_the_sessions_cannot_be_read() {
         said.iter().any(|line| line.contains("ORD-5 by hand")),
         "{said:?}"
     );
+}
+
+#[test]
+fn a_damaged_session_that_ended_stops_no_fix_session() {
+    let mut world = World::holding("ended-unread", Pr::Fixing, commented());
+    world.found("f1");
+    world.auto_fix();
+    TestSessions::damaged_ended(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
+    let jobs = MockJobSpawning::starts_once(KEY, PrWork::Fix);
+    world.reg.run_jobs_on(Arc::new(jobs));
+
+    checked(&mut world, &Mocks::default());
+
+    assert_eq!(world.state(), Pr::Fixing);
 }

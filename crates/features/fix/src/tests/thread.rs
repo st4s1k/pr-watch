@@ -401,16 +401,21 @@ fn a_card_drawn_while_the_sessions_cannot_be_read_is_the_card_with_no_session_of
     let mut world = World::holding("thread-unread", Pr::Fixing, crate::world::picture());
     world.found("f1");
     let drawn = |world: &World| {
-        let mut status = json!({"myPrs": [{"repo": "orders", "number": 167, "ticket": "ORD-5",
-            "review": {"findings": [{"id": "f1", "state": "open"}]}}]});
-        Lines::on_cards(&world.conn, &world.state_dir, None, None, NOW, &mut status).unwrap();
-        status.to_string()
+        let card = json!({"repo": "orders", "number": 167, "ticket": "ORD-5",
+            "review": {"findings": [{"id": "f1", "state": "open"}]}});
+        let pass = Pass {
+            live: Vec::new(),
+            looked: Looked::default(),
+        };
+        Lines::thread(&world.conn, &world.state_dir, None, None, NOW, &pass, &card)
+            .unwrap()
+            .to_string()
     };
     let alone = drawn(&world);
     TestSessions::yours(&world.folder, "ORD-5 by hand").unwrap();
     assert_ne!(drawn(&world), alone, "your session is on the card");
 
-    TestSessions::damaged_ended(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
+    TestSessions::damaged_running(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
 
     assert_eq!(drawn(&world), alone);
 }

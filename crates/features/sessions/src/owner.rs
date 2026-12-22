@@ -32,8 +32,8 @@ impl Looked {
     fn sessions(&self, conn: &Db) -> Result<&[Listed], Failure> {
         self.sessions
             .get_or_init(|| {
-                Record::all(conn)
-                    .map(|ours| Listed::yours(&ours))
+                Record::all_but_lost(conn)
+                    .map(|ours| Listed::yours(&ours.read))
                     .map_err(|why| why.to_string())
             })
             .as_deref()

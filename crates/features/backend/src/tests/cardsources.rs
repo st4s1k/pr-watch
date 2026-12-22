@@ -23,7 +23,7 @@ fn a_cards_sessions_are_those_with_no_session_of_yours_while_they_cannot_be_read
     TestSessions::yours(&dir, "ORD-5 by hand").unwrap();
     assert_ne!(listed(), alone, "your session is on the list");
 
-    TestSessions::damaged_ended(&mut conn, &"fix-shop-9".parse().unwrap()).unwrap();
+    TestSessions::damaged_running(&mut conn, &"fix-shop-9".parse().unwrap()).unwrap();
 
     assert_eq!(listed(), alone);
     drop(std::fs::remove_dir_all(&dir));

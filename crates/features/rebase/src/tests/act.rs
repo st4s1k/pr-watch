@@ -357,8 +357,8 @@ fn a_pr_your_session_may_hold_is_left_alone_while_the_sessions_cannot_be_read() 
             .reg
             .run_jobs_on(Arc::new(MockJobSpawning::starts_none()));
         TestSessions::yours(&world.folder, "ORD-5 by hand").unwrap();
-        let ended = "fix-shop-9".parse().unwrap();
-        TestSessions::damaged_ended(&mut world.conn, &ended).unwrap();
+        let damaged = "fix-shop-9".parse().unwrap();
+        TestSessions::damaged_running(&mut world.conn, &damaged).unwrap();
 
         let said = said_by_a_check(&mut world);
         assert_eq!(world.state(KEY), state, "{name}");
@@ -367,7 +367,7 @@ fn a_pr_your_session_may_hold_is_left_alone_while_the_sessions_cannot_be_read() 
             "{name}: {said:?}"
         );
 
-        Record::remove(&mut world.conn, &ended).unwrap();
+        Record::remove(&mut world.conn, &damaged).unwrap();
         let said = said_by_a_check(&mut world);
         assert!(
             said.iter()
@@ -386,7 +386,7 @@ fn a_pr_whose_holder_cannot_be_read_takes_no_turn_from_the_other_prs() {
     world.pr(other, Pr::BehindMain, card);
     auto_rebasing(&world);
     world.keep_note(prw_pr::autofix::CLAIMED, other, "a terminal");
-    TestSessions::damaged_ended(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
+    TestSessions::damaged_running(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
 
     let said = said_by_a_check(&mut world);
 
@@ -398,4 +398,40 @@ fn a_pr_whose_holder_cannot_be_read_takes_no_turn_from_the_other_prs() {
     ]) {
         assert!(line.starts_with(&begins), "{line}");
     }
+}
+
+#[test]
+fn a_damaged_session_that_ended_stops_no_rebase() {
+    let mut world = behind("ended-unread", Pr::BehindMain);
+    auto_rebasing(&world);
+    TestSessions::damaged_ended(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
+    let mut mocks = Mocks::default();
+    mocks.rebases_and_lands(None, "Rebased on main");
+
+    acted(&mut world, &mocks, NOW);
+
+    assert_eq!(world.state(KEY), Pr::InReview);
+}
+
+#[test]
+fn a_pr_your_session_holds_is_left_alone_beside_a_damaged_session_that_ended() {
+    let mut world = World::new("ended-unread-held");
+    let mut card = Picture {
+        ticket: "ORD-5".parse().ok(),
+        ..picture("0000111")
+    };
+    card.main_diff.behind_main = true;
+    world.pr(KEY, Pr::BehindMain, card);
+    auto_rebasing(&world);
+    TestSessions::yours(&world.folder, "ORD-5 by hand").unwrap();
+    TestSessions::damaged_ended(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
+
+    let said = said_by_a_check(&mut world);
+
+    assert_eq!(world.state(KEY), Pr::BehindMain);
+    assert!(
+        said.iter()
+            .any(|line| line.contains("ORD-5 is held by your session ORD-5 by hand")),
+        "{said:?}"
+    );
 }

@@ -24,18 +24,19 @@ impl TestSessions {
     }
 
     pub fn damaged_ended(conn: &mut Db, id: &SessionId) -> Result<(), Error> {
-        let ended = Record {
+        Self::damaged_running(conn, id)?;
+        conn.write(|tx| tx.exec("UPDATE sessions SET state = 'ended' WHERE id = ?1", [id]))?;
+        Ok(())
+    }
+
+    pub fn damaged_running(conn: &mut Db, id: &SessionId) -> Result<(), Error> {
+        let running = Record {
             kind: Kind::Fix,
             pr: "shop#9".into(),
             ..Record::new(id.clone())
         };
-        Record::claim(conn, &ended, false)?;
-        conn.write(|tx| {
-            tx.exec(
-                "UPDATE sessions SET state = 'ended', kind = 'unread' WHERE id = ?1",
-                [id],
-            )
-        })?;
+        Record::claim(conn, &running, false)?;
+        conn.write(|tx| tx.exec("UPDATE sessions SET kind = 'unread' WHERE id = ?1", [id]))?;
         Ok(())
     }
 }

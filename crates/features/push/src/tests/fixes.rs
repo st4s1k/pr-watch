@@ -51,7 +51,7 @@ fn a_solved_conflict_is_not_staged_while_your_sessions_cannot_be_read_and_the_re
     let mut world = World::new("stage-unread");
     std::env::set_var("CLAUDE_CONFIG_DIR", &world.folder);
     world.pr(KEY, Pr::ConflictsWithMain, picture("aaaa111"));
-    TestSessions::damaged_ended(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
+    TestSessions::damaged_running(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
     let mocks = Mocks::default();
     let state_dir = world.state_dir.clone();
     let pr: PrKey = KEY.parse().unwrap();

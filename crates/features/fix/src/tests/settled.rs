@@ -592,7 +592,7 @@ fn settled_fixed_on_a_draft_or_a_pr_with_no_ticket_is_not_asked() {
 fn a_settle_refused_while_the_sessions_cannot_be_read_says_so() {
     let mut world = World::holding("settle-unread", Pr::ConflictsWithMain, commented());
     world.found("f1");
-    TestSessions::damaged_ended(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
+    TestSessions::damaged_running(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
 
     let why = plainly(&mut world, "f1", Outcome::NoChange, "it is right")
         .unwrap_err()

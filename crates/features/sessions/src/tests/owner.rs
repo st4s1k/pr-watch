@@ -123,7 +123,7 @@ fn a_damaged_session_is_never_read_as_no_session_of_yours() {
         place().session(&conn, &dir).unwrap().as_deref(),
         Some("ZZZ-1 by hand")
     );
-    TestSessions::damaged_ended(&mut conn, &"fix-shop-9".parse().unwrap()).unwrap();
+    TestSessions::damaged_running(&mut conn, &"fix-shop-9".parse().unwrap()).unwrap();
 
     assert!(unread(place().held(&conn, &dir)));
     assert!(unread(place().by(&conn, &dir)));
@@ -134,9 +134,33 @@ fn a_damaged_session_is_never_read_as_no_session_of_yours() {
 }
 
 #[test]
+fn a_damaged_session_that_ended_changes_no_answer() {
+    let (mut conn, dir) = world("damaged-ended");
+    TestSessions::damaged_ended(&mut conn, &"fix-shop-9".parse().unwrap()).unwrap();
+
+    assert_eq!(place().held(&conn, &dir).unwrap(), None);
+    assert_eq!(place().by(&conn, &dir).unwrap(), None);
+    assert_eq!(place().session(&conn, &dir).unwrap(), None);
+    assert_eq!(place().holder(&conn, &dir).unwrap(), None);
+
+    TestSessions::yours(&dir, "ZZZ-1 by hand").unwrap();
+    let name = Some("ZZZ-1 by hand");
+    let held = place().held(&conn, &dir).unwrap().unwrap();
+    assert!(
+        held.starts_with("ZZZ-1 is held by your session ZZZ-1 by hand"),
+        "{held}"
+    );
+    assert_eq!(place().by(&conn, &dir).unwrap().as_deref(), name);
+    assert_eq!(place().session(&conn, &dir).unwrap().as_deref(), name);
+    let holder = place().holder(&conn, &dir).unwrap().unwrap();
+    assert_eq!(holder.name, "ZZZ-1 by hand");
+    drop(std::fs::remove_dir_all(&*dir));
+}
+
+#[test]
 fn one_pass_tries_a_list_of_sessions_that_cannot_be_read_once() {
     let (mut conn, dir) = world("damaged-pass");
-    TestSessions::damaged_ended(&mut conn, &"fix-shop-9".parse().unwrap()).unwrap();
+    TestSessions::damaged_running(&mut conn, &"fix-shop-9".parse().unwrap()).unwrap();
     let looked = Looked::default();
     Loads::reset();
 
@@ -152,7 +176,7 @@ fn one_pass_tries_a_list_of_sessions_that_cannot_be_read_once() {
 #[test]
 fn a_claim_by_a_session_whose_record_is_damaged_is_never_read_as_no_claim() {
     let (mut conn, dir) = world("damaged-claim");
-    TestSessions::damaged_ended(&mut conn, &"fix-shop-9".parse().unwrap()).unwrap();
+    TestSessions::damaged_running(&mut conn, &"fix-shop-9".parse().unwrap()).unwrap();
     keep::Keep::on(&conn)
         .note_put("claim", "orders#167", "fix-shop-9")
         .unwrap();

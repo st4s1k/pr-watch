@@ -677,6 +677,13 @@ impl Record {
             .map_err(Error::Db)
     }
 
+    pub fn all_but_lost(conn: &impl AsRx) -> Result<AllButLost, Error> {
+        let rows = Self::all_rows(conn)?;
+        let read = Self::taken(&rows, |_| true, |row| !row.ended)?;
+        let lost = rows.into_iter().filter_map(Result::err).collect();
+        Ok(AllButLost { read, lost })
+    }
+
     pub fn last_on_ticket(conn: &impl AsRx, key: &str) -> Result<Option<Record>, Error> {
         Self::last_on_ticket_since(conn, key, None)
     }
@@ -991,6 +998,11 @@ impl Line {
             .any(|name| on.contains(name));
         !self.waits.is_empty() && !pr_watch
     }
+}
+
+pub struct AllButLost {
+    pub read: Vec<Record>,
+    pub lost: Vec<UnreadRow>,
 }
 
 enum Ended<'a> {

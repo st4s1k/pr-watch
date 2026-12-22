@@ -543,7 +543,7 @@ fn marks_stay_as_they_are_while_the_sessions_cannot_be_read() {
     keep::Keep::on(&world.conn)
         .note_put(autofix::HELD_BY, KEY, "you before")
         .unwrap();
-    TestSessions::damaged_ended(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
+    TestSessions::damaged_running(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
     let state_dir = world.state_dir.clone();
 
     assert!(Held::marked(&mut world.ctx(NOW), &state_dir, None).is_err());
@@ -551,5 +551,37 @@ fn marks_stay_as_they_are_while_the_sessions_cannot_be_read() {
     assert_eq!(
         world.note(autofix::HELD_BY, KEY).as_deref(),
         Some("you before")
+    );
+}
+
+#[test]
+fn a_claim_of_a_damaged_session_that_ended_is_cleared_also_while_its_program_still_closes() {
+    let mut world = World::holding("claim-ended-unread", Pr::Fixing, crate::world::picture());
+    keep::Keep::on(&world.conn)
+        .note_put(autofix::CLAIMED, KEY, "fix-shop-9")
+        .unwrap();
+    TestSessions::yours(&world.folder, "fix-shop-9").unwrap();
+    TestSessions::damaged_ended(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
+    let state_dir = world.state_dir.clone();
+
+    Held::marked(&mut world.ctx(NOW), &state_dir, None).unwrap();
+
+    assert_eq!(world.note(autofix::CLAIMED, KEY), None);
+}
+
+#[test]
+fn a_claim_of_a_damaged_session_that_runs_stays() {
+    let mut world = World::holding("claim-unread", Pr::Fixing, crate::world::picture());
+    keep::Keep::on(&world.conn)
+        .note_put(autofix::CLAIMED, KEY, "fix-shop-9")
+        .unwrap();
+    TestSessions::damaged_running(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
+    let state_dir = world.state_dir.clone();
+
+    assert!(Held::marked(&mut world.ctx(NOW), &state_dir, None).is_err());
+
+    assert_eq!(
+        world.note(autofix::CLAIMED, KEY).as_deref(),
+        Some("fix-shop-9")
     );
 }

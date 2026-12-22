@@ -55,8 +55,8 @@ impl Claim {
     }
 
     pub fn clear_gone(conn: &mut Db, open: &[String]) -> Result<(), Failure> {
-        let ours = Record::all(conn).map_err(usage)?;
-        let yours = Listed::yours(&ours);
+        let ours = Record::all_but_lost(conn).map_err(usage)?;
+        let yours = Listed::yours(&ours.read);
         for (key, who) in keep::Keep::on(conn).notes(KIND)? {
             let id = keep::Keep::on(conn).note_get(SESSION, &key)?;
             let alive = if who == TERMINAL {
@@ -68,9 +68,12 @@ impl Claim {
                 }
                 one.is_some()
             } else {
-                match ours.iter().find(|record| record.id.as_str() == who) {
+                match ours.read.iter().find(|record| record.id.as_str() == who) {
                     Some(record) => record.state != "ended",
-                    None => yours.iter().any(|one| Owner::called(one) == who),
+                    None => {
+                        ours.lost.iter().all(|row| row.id != who)
+                            && yours.iter().any(|one| Owner::called(one) == who)
+                    }
                 }
             };
             if !open.contains(&key) || !alive {

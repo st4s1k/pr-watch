@@ -148,8 +148,8 @@ fn a_damaged_session_never_reads_as_nobody_to_answer_to_and_stops_no_first_promp
     };
     let mut world = World::holding("answers-unread", Pr::Fixing, picture.clone());
     TestSessions::yours(&world.folder, "ORD-5 by hand").unwrap();
-    let ended = "fix-shop-9".parse().unwrap();
-    TestSessions::damaged_ended(&mut world.conn, &ended).unwrap();
+    let damaged = "fix-shop-9".parse().unwrap();
+    TestSessions::damaged_running(&mut world.conn, &damaged).unwrap();
     let open = Open {
         items: vec![],
         threads: vec![],
@@ -170,7 +170,7 @@ fn a_damaged_session_never_reads_as_nobody_to_answer_to_and_stops_no_first_promp
         "{said:?}"
     );
 
-    Record::remove(&mut world.conn, &ended).unwrap();
+    Record::remove(&mut world.conn, &damaged).unwrap();
     let prompt = open.first_prompt(&world.ctx(NOW), KEY, &picture, None, None);
     assert!(
         prompt.ends_with("\nYou answer to ORD-5 by hand."),

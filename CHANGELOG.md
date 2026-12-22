@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One damaged entry of a session that ended no longer stops the work on every PR
+
+- **Fixed** PR Watch keeps a list of its own sessions. One damaged entry of a session that ended long ago no longer stops the rebases, fixes, conflict sessions and check sessions of all your PRs. PR Watch leaves that entry out and names it once in the log. A damaged entry of a session that still runs stops them as before, because that session may be at work on a PR.
+
 ### When a ticket with an open PR comes back to you, its session that was told Stop is told to go on
 
 - **Fixed** When a teammate gets your ticket in Jira, its running session is told to stop and push nothing. When you get the ticket back while your PR is open, that session is now told to go on, once. If it waits for your approval at that moment, it is told after your answer. Before, it heard nothing and stayed stopped.

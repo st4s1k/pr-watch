@@ -1,6 +1,8 @@
 use prw_core::git::MockGit;
 use prw_core::githost::MockGitHost;
+use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_pr::reread;
 
 use crate::pushworld::{picture, Mocks, World, KEY, NOW};
 
@@ -90,4 +92,62 @@ fn a_world_whose_sessions_cannot_be_read_is_an_error_not_an_empty_folder() {
     };
     let why = of.read(&world.ctx(NOW), None, NOW).unwrap_err();
     assert!(why.line.contains("sessions"), "{why}");
+}
+
+fn read_beside_a_damaged_ended(name: &str, damaged: &Record) -> Result<reread::World, Failure> {
+    let mut world = World::new(name);
+    let card = Picture {
+        ticket: "ORD-5".parse().ok(),
+        ..picture("head")
+    };
+    world.pr(KEY, Pr::Fixing, card);
+    world.session("fix-1", Kind::Fix);
+    world.end("fix-1");
+    Record::claim(&mut world.conn, damaged, false).unwrap();
+    world.end(damaged.id.as_str());
+    world
+        .conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET kind = 'unread' WHERE id = ?1",
+                [&damaged.id],
+            )
+        })
+        .unwrap();
+    let pr: PrKey = KEY.parse().unwrap();
+    let mocks = Mocks::default();
+    let state_dir = world.state_dir.clone();
+    WorldOf {
+        pr: &pr,
+        git: &mocks.git,
+        checkouts: Checkouts::new(&state_dir, &mocks.git, &mocks.host),
+    }
+    .read(&world.ctx(NOW), Some(Kind::Fix), 0)
+}
+
+#[test]
+fn a_damaged_session_that_ended_on_another_pr_stops_no_push() {
+    for (name, damaged) in [
+        ("other-pr", session(Kind::Build, "", "shop#9")),
+        ("other-ticket", session(Kind::Build, "ORD-9", "")),
+    ] {
+        let found = read_beside_a_damaged_ended(name, &damaged).unwrap();
+        assert!(found.owner_began, "{name}");
+        assert!(!found.owner_alive, "{name}");
+    }
+}
+
+#[test]
+fn a_damaged_session_that_ended_and_may_be_the_owner_of_the_pr_refuses_its_push() {
+    for (name, damaged) in [
+        ("own-pr", session(Kind::Build, "", KEY)),
+        ("own-ticket", session(Kind::Build, "ORD-5", "")),
+        ("names-nothing", session(Kind::Build, "", "")),
+    ] {
+        let why = read_beside_a_damaged_ended(name, &damaged)
+            .err()
+            .unwrap()
+            .line;
+        assert!(why.contains("unread"), "{name}: {why}");
+    }
 }

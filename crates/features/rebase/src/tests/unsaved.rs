@@ -65,7 +65,7 @@ fn nothing_is_given_up_or_closed_when_the_sessions_cannot_be_read() {
 #[test]
 fn who_is_on_a_pr_says_when_the_sessions_cannot_be_read() {
     let mut world = World::behind("who-unread");
-    TestSessions::damaged_ended(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
+    TestSessions::damaged_running(&mut world.conn, &"fix-shop-9".parse().unwrap()).unwrap();
     let mocks = Mocks::default();
     let state_dir = world.state_dir.clone();
     let pr: PrKey = KEY.parse().unwrap();

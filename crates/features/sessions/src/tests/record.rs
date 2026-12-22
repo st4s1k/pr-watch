@@ -942,3 +942,44 @@ fn the_host_of_an_ended_chat_is_found_though_its_row_is_damaged() {
     assert_eq!(host_of("runs"), None);
     assert_eq!(host_of("review"), None);
 }
+
+#[test]
+fn all_but_lost_leaves_out_a_damaged_row_only_when_it_is_known_to_have_ended() {
+    let set = |conn: &Db, id: &str, column: &str, value: &str| {
+        conn.write(|tx| {
+            tx.exec(
+                &format!("UPDATE sessions SET {column} = {value} WHERE id = ?1"),
+                [id],
+            )
+        })
+        .unwrap();
+    };
+    let mut conn = memory();
+    put(&mut conn, "good", Kind::Fix, "", "orders#1", "working", 1);
+    put(&mut conn, "over", Kind::Fix, "", "orders#2", "ended", 2);
+    put(&mut conn, "lost", Kind::Fix, "", "orders#3", "ended", 3);
+    set(&conn, "lost", "kind", "'unread'");
+    Loads::reset();
+
+    let (ours, said) = log::captured(|| Record::all_but_lost(&conn).unwrap());
+    let ids: Vec<&str> = ours.read.iter().map(|one| one.id.as_str()).collect();
+    assert_eq!(ids, ["over", "good"]);
+    let lost: Vec<&str> = ours.lost.iter().map(|row| row.id.as_str()).collect();
+    assert_eq!(lost, ["lost"]);
+    assert_eq!(Loads::count(Load::Sessions), 1);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].starts_with("orders#3: its session lost could not be read: "),
+        "{said:?}"
+    );
+    let (_, said) = log::captured(|| Record::all_but_lost(&conn).unwrap());
+    assert!(said.is_empty(), "told once: {said:?}");
+
+    set(&conn, "lost", "state", "x'ff'");
+    assert!(
+        Record::all_but_lost(&conn).is_err(),
+        "a state that cannot be read may be a session that runs"
+    );
+    set(&conn, "lost", "state", "'working'");
+    assert!(Record::all_but_lost(&conn).is_err(), "it runs");
+}

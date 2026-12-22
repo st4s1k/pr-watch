@@ -5,6 +5,7 @@ use std::sync::{Mutex, PoisonError};
 use prw_core::log;
 use prw_core::session::Kind;
 use prw_store::store::{Db, Row, SqlError, SqlResult};
+use prw_types::TicketKey;
 use prw_usage::Pass;
 
 use crate::record::Record;
@@ -19,6 +20,7 @@ pub struct UnreadRow {
     pub kind: Option<Kind>,
     pub key: Option<SessionKey>,
     pub pr: String,
+    pub ended: bool,
     pub why: Error,
     pub pass: Option<Pass>,
 }
@@ -30,6 +32,7 @@ impl UnreadRow {
             kind: row.get(1).ok(),
             key: row.get(2).ok(),
             pr: row.get(3).unwrap_or_default(),
+            ended: Self::ended(row).unwrap_or(false),
             why: Error::Db(why),
             pass: Self::pass(row).ok(),
         }
@@ -38,6 +41,13 @@ impl UnreadRow {
     pub fn may_work_on(&self, key: &str) -> bool {
         self.kind.is_none_or(Kind::on_ticket)
             && self.key.as_ref().is_some_and(|own| own.to_string() == key)
+    }
+
+    pub fn may_be_of(&self, pr: &str, tickets: &[TicketKey]) -> bool {
+        let of_ticket = |key: &SessionKey| key.ticket().is_some_and(|own| tickets.contains(own));
+        let names_nothing =
+            self.pr.is_empty() && self.key.as_ref().is_none_or(SessionKey::is_empty);
+        self.pr == pr || self.key.as_ref().is_some_and(of_ticket) || names_nothing
     }
 
     pub fn end(&self, conn: &mut Db) -> Result<(), Error> {
@@ -73,8 +83,12 @@ impl UnreadRow {
         (read, unread)
     }
 
+    fn ended(row: &Row) -> SqlResult<bool> {
+        Ok(row.get::<_, String>(8)? == "ended")
+    }
+
     fn pass(row: &Row) -> SqlResult<Pass> {
-        let live = row.get::<_, String>(8)? != "ended";
+        let live = !Self::ended(row)?;
         let event: String = row.get(11)?;
         let event_at = row.get(12)?;
         Ok(Pass {

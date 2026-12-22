@@ -68,10 +68,13 @@ impl WorldOf<'_> {
                 .map_err(refused)?
                 .iter()
                 .any(|one| of_owner(&one)),
-            owner_began: Record::all(ctx.conn)
-                .map_err(refused)?
-                .iter()
-                .any(|one| of_owner(&one) && Self::began_for(one, since)),
+            owner_began: !Record::all_that(
+                ctx.conn,
+                |one| of_owner(&one) && Self::began_for(one, since),
+                |row| !row.ended || row.may_be_of(&key, &tickets),
+            )
+            .map_err(refused)?
+            .is_empty(),
             in_folder: Checkout::session_in(ctx, &folder)?
                 .filter(|one| !of_owner(&one))
                 .map(|one| format!("{} session {}", one.kind.word(), one.id)),

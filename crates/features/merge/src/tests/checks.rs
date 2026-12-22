@@ -297,8 +297,8 @@ fn a_check_session_waits_while_the_sessions_cannot_be_read_and_the_other_prs_get
         .note_put(prw_pr::autofix::CLAIMED, other, "a terminal")
         .unwrap();
     TestSessions::yours(&world.state_dir, "ORD-5 by hand").unwrap();
-    let ended = "fix-shop-9".parse().unwrap();
-    TestSessions::damaged_ended(&mut world.conn, &ended).unwrap();
+    let damaged = "fix-shop-9".parse().unwrap();
+    TestSessions::damaged_running(&mut world.conn, &damaged).unwrap();
     world
         .reg
         .run_jobs_on(Arc::new(MockJobSpawning::starts_none()));
@@ -318,7 +318,7 @@ fn a_check_session_waits_while_the_sessions_cannot_be_read_and_the_other_prs_get
         "{said:?}"
     );
 
-    Record::remove(&mut world.conn, &ended).unwrap();
+    Record::remove(&mut world.conn, &damaged).unwrap();
     let said = check(&mut world);
     assert!(
         said.len() == 2

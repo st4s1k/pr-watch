@@ -1,11 +1,13 @@
 use crate::activity::{
-    ActivityAnswer, ActivityGo, ActivityKind, ActivityKindUi, ActivityRow, ActivityState,
-    ModelLine, RowGo,
+    promote_key, undo_key, ActivityAnswer, ActivityGo, ActivityKind, ActivityKindUi, ActivityRow,
+    ActivityState, ModelLine, RowGo,
 };
 use crate::logrow::LogRow;
 use crate::longlist::LongList;
 use crate::pager::Pager;
 use crate::panehead::PaneHead;
+use crate::toolfeed::Presses;
+use crate::toolparts;
 use eframe::egui::{self, Frame, IdSalt, Margin, RichText, Role, Sense, Ui, WidgetInfo};
 use prw_types::clock;
 use prw_ui::controls::{self, Barred};
@@ -84,7 +86,7 @@ impl ActivityPane<'_> {
             answer.items.len(),
             |at| IdSalt::new((answer.page, at)),
             |ui, at| {
-                if let Some(row_go) = Self::row(ui, &answer.items[at], now) {
+                if let Some(row_go) = Self::row(ui, &answer.items[at], now, &state.presses) {
                     *go = Some(row_go);
                 }
             },
@@ -241,7 +243,12 @@ impl ActivityPane<'_> {
         }
     }
 
-    fn row(ui: &mut Ui, row: &ActivityRow, now: i64) -> Option<ActivityGo> {
+    fn row(
+        ui: &mut Ui,
+        row: &ActivityRow,
+        now: i64,
+        presses: &Presses<String>,
+    ) -> Option<ActivityGo> {
         crate::profile_fn!();
         let kind = row.kind();
         let when = LogRow::when_ago(&row.at, now);
@@ -271,7 +278,7 @@ impl ActivityPane<'_> {
             leaves: matches!(go, Some(RowGo::Open(_))),
         }
         .show(ui);
-        let mut action = if shown.clicked() {
+        let clicked = if shown.clicked() {
             go.map(|where_to| match where_to {
                 RowGo::Open(url) => ActivityGo::Open(url.to_string()),
                 RowGo::Settings => ActivityGo::Settings,
@@ -279,35 +286,58 @@ impl ActivityPane<'_> {
         } else {
             None
         };
+        Self::learned_links(ui, row, presses).or(clicked)
+    }
+
+    fn learned_links(
+        ui: &mut Ui,
+        row: &ActivityRow,
+        presses: &Presses<String>,
+    ) -> Option<ActivityGo> {
         let undo_id = row
             .rev_id
             .as_deref()
             .filter(|id| !id.is_empty() && !row.undone);
         let promote_id = row.promote_id.as_deref().filter(|id| !id.is_empty());
-        if undo_id.is_some() || promote_id.is_some() {
-            ui.horizontal_wrapped(|ui| {
-                ui.add_space(LogRow::text_left());
-                if let Some(rev_id) = undo_id {
-                    if widgets::link(ui, "Undo", false).clicked() {
-                        action = Some(ActivityGo::UndoLearned(rev_id.to_string()));
+        if undo_id.is_none() && promote_id.is_none() {
+            return None;
+        }
+        let undo = undo_id.map(|rev_id| (rev_id, undo_key(rev_id)));
+        let promote = promote_id.map(|rev_id| (rev_id, promote_key(rev_id)));
+        let mut action = None;
+        ui.horizontal_top(|ui| {
+            ui.add_space(LogRow::text_left());
+            ui.vertical(|ui| {
+                ui.horizontal_wrapped(|ui| {
+                    if let Some((rev_id, key)) = &undo {
+                        if Self::learned_link(ui, "Undo", presses.is_flying(key)) {
+                            action = Some(ActivityGo::UndoLearned((*rev_id).to_string()));
+                        }
                     }
-                }
-                if let Some(rev_id) = promote_id {
-                    if widgets::link(ui, "Move to Every repo", false).clicked() {
-                        action = Some(ActivityGo::PromoteLearned {
-                            rev_id: rev_id.to_string(),
-                            accept: true,
-                        });
+                    if let Some((rev_id, key)) = &promote {
+                        let waits = presses.is_flying(key);
+                        for (label, accept) in [("Move to Every repo", true), ("Dismiss", false)] {
+                            if Self::learned_link(ui, label, waits) {
+                                action = Some(ActivityGo::PromoteLearned {
+                                    rev_id: (*rev_id).to_string(),
+                                    accept,
+                                });
+                            }
+                        }
                     }
-                    if widgets::link(ui, "Dismiss", false).clicked() {
-                        action = Some(ActivityGo::PromoteLearned {
-                            rev_id: rev_id.to_string(),
-                            accept: false,
-                        });
-                    }
+                });
+                for (_, key) in undo.iter().chain(&promote) {
+                    toolparts::said(ui, presses.said(key).filter(|said| !said.ok));
                 }
             });
-        }
+        });
         action
+    }
+
+    fn learned_link(ui: &mut Ui, label: &str, waits: bool) -> bool {
+        widgets::pending(ui, waits, |ui| {
+            ui.add_enabled(!waits, |ui: &mut Ui| widgets::link(ui, label, false))
+        })
+        .clicked()
     }
 }

@@ -119,10 +119,6 @@ impl<T> Reading<T> {
         self.failed.as_deref()
     }
 
-    pub fn set_failed(&mut self, failed: Option<String>) {
-        self.failed = failed;
-    }
-
     pub fn is_reading(&self) -> bool {
         self.receiver.is_some()
     }

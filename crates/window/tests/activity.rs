@@ -4,9 +4,13 @@ use common::pane_shown;
 use common::scrolled_click;
 use common::watching::{activity_world, window, Seen, Watching};
 use eframe::egui;
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use prw_window::activity::{
-    ActivityAnswer, ActivityAsk, ActivityGo, ActivityKind, ActivityRow, ActivityState, RowGo,
+    promote_key, undo_key, ActivityAnswer, ActivityAsk, ActivityGo, ActivityKind, ActivityRow,
+    ActivityState, RowGo,
 };
 use prw_window::app::App;
 use prw_window::pane::Pane;
@@ -14,7 +18,7 @@ use prw_window::prw::Prw;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::{Arc, Mutex};
 
-fn activity_window(name: &str, prw: Watching) -> Harness<'static, App> {
+fn activity_window(name: &str, prw: impl Prw + 'static) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     harness.state_mut().focus_pane(Pane::Activity);
     harness.run_steps(6);
@@ -600,15 +604,43 @@ impl LearnedCall {
     }
 }
 
-#[derive(Default)]
+const REV_A_ROW: &str = "api: added parameterized SQL rule";
+const REV_B_ROW: &str = "web: added error wrapping rule";
+
+fn learned_row(rev_id: &str, text: &str) -> ActivityRow {
+    ActivityRow {
+        at: "2026-11-23T14:00:00Z".into(),
+        kind: "learned".into(),
+        text: text.into(),
+        rev_id: Some(rev_id.into()),
+        promote_id: Some(rev_id.into()),
+        ..ActivityRow::default()
+    }
+}
+
+fn learned_world() -> ActivityAnswer {
+    let mut world = activity_world();
+    world.items.splice(
+        1..1,
+        [
+            learned_row("rev-a", REV_A_ROW),
+            learned_row("rev-b", REV_B_ROW),
+        ],
+    );
+    world
+}
+
+type PressAnswer = Result<String, String>;
+
+#[derive(Clone, Default)]
 struct HeldPrw {
-    calls: Mutex<Vec<LearnedCall>>,
-    held: Mutex<Vec<SyncSender<Result<String, String>>>>,
-    reads: Mutex<usize>,
+    calls: Arc<Mutex<Vec<LearnedCall>>>,
+    held: Arc<Mutex<Vec<SyncSender<PressAnswer>>>>,
+    reads: Arc<Mutex<usize>>,
 }
 
 impl HeldPrw {
-    fn hold(&self, call: LearnedCall) -> Receiver<Result<String, String>> {
+    fn hold(&self, call: LearnedCall) -> Receiver<PressAnswer> {
         let (send, receive) = sync_channel(1);
         self.calls.lock().unwrap().push(call);
         self.held.lock().unwrap().push(send);
@@ -627,7 +659,7 @@ impl HeldPrw {
         self.calls.lock().unwrap().clone()
     }
 
-    fn answer(&self, press: usize, result: Result<String, String>) {
+    fn answer(&self, press: usize, result: PressAnswer) {
         self.held.lock().unwrap()[press].send(result).unwrap();
     }
 
@@ -640,15 +672,15 @@ impl Prw for HeldPrw {
     fn activity(&self, _ask: ActivityAsk) -> Receiver<Result<ActivityAnswer, String>> {
         *self.reads.lock().unwrap() += 1;
         let (send, receive) = sync_channel(1);
-        send.send(Ok(activity_world())).unwrap();
+        send.send(Ok(learned_world())).unwrap();
         receive
     }
 
-    fn undo_learned(&self, rev_id: String) -> Receiver<Result<String, String>> {
+    fn undo_learned(&self, rev_id: String) -> Receiver<PressAnswer> {
         self.hold(LearnedCall::Undo(rev_id))
     }
 
-    fn promote_learned(&self, rev_id: String, accept: bool) -> Receiver<Result<String, String>> {
+    fn promote_learned(&self, rev_id: String, accept: bool) -> Receiver<PressAnswer> {
         self.hold(LearnedCall::Promote { rev_id, accept })
     }
 }
@@ -703,8 +735,123 @@ fn two_learned_presses_that_went_well_read_the_list_again() {
 fn a_learned_press_that_failed_says_why() {
     let prw = HeldPrw::default();
     let mut state = prw.pressed(&[LearnedCall::undo("rev-a")]);
-    prw.answer(0, Err("the rule file is gone".into()));
+    prw.answer(0, Err(GONE.into()));
     state.poll(&prw);
-    assert_eq!(state.failed(), Some("the rule file is gone"));
+    let said = state.presses.said(&undo_key("rev-a"));
+    assert_eq!(
+        said.map(|said| (said.ok, said.words.as_str())),
+        Some((false, GONE))
+    );
+    assert_eq!(state.presses.said(&promote_key("rev-a")), None);
+    assert_eq!(state.failed(), None, "the list itself did not fail");
     assert_eq!(prw.reads(), 0);
+}
+
+const GONE: &str = "the rule file is gone";
+
+#[derive(Clone, Copy)]
+enum LearnedPlace {
+    RevA,
+    RevB,
+}
+
+fn learned_link<'h>(
+    harness: &'h Harness<'static, App>,
+    place: LearnedPlace,
+    label: &'h str,
+) -> egui_kittest::Node<'h> {
+    harness
+        .query_all_by_label(label)
+        .nth(place as usize)
+        .expect("each learned row has its links")
+}
+
+fn press_learned(harness: &mut Harness<'static, App>, place: LearnedPlace, label: &str) {
+    learned_link(harness, place, label).scroll_to_me();
+    harness.run_steps(3);
+    learned_link(harness, place, label).click();
+    harness.run_steps(4);
+}
+
+fn is_off(harness: &Harness<'static, App>, place: LearnedPlace, label: &str) -> bool {
+    learned_link(harness, place, label)
+        .accesskit_node()
+        .is_disabled()
+}
+
+#[test]
+fn a_refused_undo_says_why_once_under_its_own_row() {
+    let prw = HeldPrw::default();
+    let mut harness = activity_window("activity-undo-refused.json", prw.clone());
+    press_learned(&mut harness, LearnedPlace::RevA, "Undo");
+    prw.answer(0, Err(GONE.into()));
+    harness.run_steps(4);
+    let said = harness.get_by_label(GONE).rect();
+    let links = learned_link(&harness, LearnedPlace::RevA, "Undo").rect();
+    let next = harness.get_by_label(REV_B_ROW).rect();
+    assert!(
+        links.bottom() <= said.top() && said.bottom() <= next.top(),
+        "{said:?} is under its links {links:?} and above the next row {next:?}"
+    );
+    assert!(harness.ctx.content_rect().contains_rect(said));
+    assert!(harness
+        .query_by_label_contains("Activity did not answer")
+        .is_none());
+}
+
+#[test]
+fn a_refusal_stays_said_when_another_rows_press_goes_well() {
+    let prw = HeldPrw::default();
+    let mut harness = activity_window("activity-two-presses.json", prw.clone());
+    press_learned(&mut harness, LearnedPlace::RevA, "Undo");
+    press_learned(&mut harness, LearnedPlace::RevB, "Move to Every repo");
+    assert_eq!(
+        prw.calls(),
+        [
+            LearnedCall::undo("rev-a"),
+            LearnedCall::promote("rev-b", true)
+        ]
+    );
+    let reads = prw.reads();
+    prw.answer(0, Err(GONE.into()));
+    prw.answer(1, Ok("moved".into()));
+    harness.run_steps(6);
+    assert_eq!(prw.reads(), reads + 1, "the list is read again");
+    assert!(harness.query_by_label(GONE).is_some());
+}
+
+#[test]
+fn a_move_on_its_way_holds_its_rows_move_and_dismiss_and_nothing_else() {
+    let prw = HeldPrw::default();
+    let mut harness = activity_window("activity-move-waits.json", prw.clone());
+    press_learned(&mut harness, LearnedPlace::RevA, "Move to Every repo");
+    assert!(is_off(&harness, LearnedPlace::RevA, "Move to Every repo"));
+    assert!(is_off(&harness, LearnedPlace::RevA, "Dismiss"));
+    assert!(!is_off(&harness, LearnedPlace::RevA, "Undo"));
+    assert!(!is_off(&harness, LearnedPlace::RevB, "Dismiss"));
+    press_learned(&mut harness, LearnedPlace::RevA, "Dismiss");
+    assert_eq!(prw.calls(), [LearnedCall::promote("rev-a", true)]);
+    prw.answer(0, Err(GONE.into()));
+    harness.run_steps(4);
+    assert!(!is_off(&harness, LearnedPlace::RevA, "Move to Every repo"));
+    assert!(!is_off(&harness, LearnedPlace::RevA, "Dismiss"));
+}
+
+#[test]
+fn the_pane_opened_again_forgets_a_refusal_and_keeps_a_press_on_its_way() {
+    let prw = HeldPrw::default();
+    let mut harness = activity_window("activity-reopened.json", prw.clone());
+    press_learned(&mut harness, LearnedPlace::RevA, "Undo");
+    press_learned(&mut harness, LearnedPlace::RevB, "Dismiss");
+    prw.answer(0, Err(GONE.into()));
+    harness.run_steps(4);
+    assert!(harness.query_by_label(GONE).is_some());
+    harness.state_mut().close_pane(Pane::Activity);
+    harness.run_steps(4);
+    assert!(!pane_shown(&harness, Pane::Activity));
+    harness.state_mut().focus_pane(Pane::Activity);
+    harness.run_steps(6);
+    assert!(harness.query_by_label(GONE).is_none());
+    assert!(!is_off(&harness, LearnedPlace::RevA, "Undo"));
+    assert!(is_off(&harness, LearnedPlace::RevB, "Dismiss"));
 }

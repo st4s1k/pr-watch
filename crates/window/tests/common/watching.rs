@@ -1584,15 +1584,23 @@ pub fn fresh(name: &str) -> PathBuf {
     file
 }
 
-pub fn window(name: &str, prw: Watching) -> Harness<'static, App> {
+pub fn window(name: &str, prw: impl Prw + 'static) -> Harness<'static, App> {
     window_sized(name, prw, egui::vec2(1400.0, 900.0))
 }
 
-pub fn window_sized(name: &str, prw: Watching, size: egui::Vec2) -> Harness<'static, App> {
+pub fn window_sized(
+    name: &str,
+    prw: impl Prw + 'static,
+    size: egui::Vec2,
+) -> Harness<'static, App> {
     window_on(fresh(name), prw, size)
 }
 
-pub fn window_on(layout: PathBuf, prw: Watching, size: egui::Vec2) -> Harness<'static, App> {
+pub fn window_on(
+    layout: PathBuf,
+    prw: impl Prw + 'static,
+    size: egui::Vec2,
+) -> Harness<'static, App> {
     fix_clock();
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### In Activity, a press that failed says so under its own row
+
+- **Fixed** When **Undo**, **Move to Every repo** or **Dismiss** on a learned rule fails, the reason now shows under that rule's links. It stays there when another press goes well. Before, it stood at the top of the list as "Activity did not answer", and the next good press wiped it. While a press waits for its answer, its links are off, so a second press is no longer lost without a word.
+
 ### A ticket edit marks every reviewed PR of that ticket out of date
 
 - **Fixed** When two of your PRs share a ticket or a story, an edit of that ticket now marks the private review of each one out of date. Before, a PR whose review ran while the ticket was edited could miss the edit. It then stayed ready on the old ticket text.

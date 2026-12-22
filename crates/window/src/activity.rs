@@ -46,11 +46,19 @@ pub enum ActivityGo {
     PromoteLearned { rev_id: String, accept: bool },
 }
 
+pub fn undo_key(rev_id: &str) -> String {
+    format!("undo {rev_id}")
+}
+
+pub fn promote_key(rev_id: &str) -> String {
+    format!("promote {rev_id}")
+}
+
 pub struct ActivityState {
     pub ask: ActivityAsk,
     pub models_open: bool,
     pub(crate) reading: Reading<ActivityAnswer>,
-    presses: Presses<String>,
+    pub presses: Presses<String>,
     was_shown: bool,
 }
 
@@ -80,15 +88,13 @@ impl ActivityState {
     }
 
     pub fn undo_learned(&mut self, rev_id: &str, prw: &dyn Prw) {
-        let rev_id = rev_id.to_string();
         self.presses
-            .send(&format!("undo {rev_id}"), || prw.undo_learned(rev_id));
+            .send(&undo_key(rev_id), || prw.undo_learned(rev_id.to_string()));
     }
 
     pub fn promote_learned(&mut self, rev_id: &str, accept: bool, prw: &dyn Prw) {
-        let rev_id = rev_id.to_string();
-        self.presses.send(&format!("promote {rev_id}"), || {
-            prw.promote_learned(rev_id, accept)
+        self.presses.send(&promote_key(rev_id), || {
+            prw.promote_learned(rev_id.to_string(), accept)
         });
     }
 
@@ -98,6 +104,7 @@ impl ActivityState {
 
     pub fn opened(&mut self, prw: &dyn Prw, shown: bool) {
         if shown && !self.was_shown {
+            self.presses.forget_all();
             self.read(prw);
         }
         self.was_shown = shown;
@@ -130,14 +137,8 @@ impl ActivityState {
             return;
         }
         for (_, result) in self.presses.poll() {
-            match result {
-                Ok(_) => {
-                    self.reading.set_failed(None);
-                    self.read(prw);
-                }
-                Err(why) => {
-                    self.reading.set_failed(Some(why));
-                }
+            if result.is_ok() {
+                self.read(prw);
             }
         }
         self.reading

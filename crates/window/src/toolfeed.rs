@@ -121,6 +121,10 @@ impl<R> Presses<R> {
         self.says.remove(key);
     }
 
+    pub fn forget_all(&mut self) {
+        self.says.clear();
+    }
+
     pub fn poll_with(&mut self, words: impl Fn(&R) -> String) -> Vec<(String, Result<R, String>)> {
         self.poll_checked_with(|value| (true, words(value)))
     }

@@ -215,6 +215,10 @@ impl Branch {
         }
     }
 
+    pub fn pushed_ref(&self) -> String {
+        format!("{}/{BRANCH}", self.queue_remote())
+    }
+
     pub fn ensure(&self) -> bool {
         let aside = self.root.with_file_name("queue.before");
         if self.root.join(".git").exists() {

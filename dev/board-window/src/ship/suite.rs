@@ -150,21 +150,22 @@ impl Suite {
                     ));
                 }
                 let mut frozen = result.ids;
-                let now = queue.queued_now(LANE).unwrap_or_default();
-                if let Some(before) = before {
-                    let new: Vec<String> = now
-                        .iter()
-                        .filter(|id| !before.contains(id))
-                        .cloned()
-                        .collect();
-                    queue.mark_high(LANE, &new);
-                    for id in new {
-                        if !frozen.contains(&id) {
-                            frozen.push(id);
+                if let Some(now) = queue.queued_now(LANE) {
+                    if let Some(before) = before {
+                        let new: Vec<String> = now
+                            .iter()
+                            .filter(|id| !before.contains(id))
+                            .cloned()
+                            .collect();
+                        queue.mark_high(LANE, &new);
+                        for id in new {
+                            if !frozen.contains(&id) {
+                                frozen.push(id);
+                            }
                         }
                     }
+                    frozen.retain(|id| now.contains(id));
                 }
-                frozen.retain(|id| now.contains(id));
                 queue.keep_freeze(LANE, &frozen);
                 let left = failed.len() - skipped;
                 Outcome::Wait(format!(

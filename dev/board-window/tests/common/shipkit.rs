@@ -39,6 +39,7 @@ pub struct Kit {
     pub adds: Vec<String>,
     pub matched: Vec<String>,
     pub skipped_fixes: Vec<String>,
+    pub unread_once_queued: Vec<String>,
     pub trail: Vec<String>,
     pub said: Vec<String>,
     pub slept: Vec<u64>,
@@ -148,6 +149,7 @@ pub fn kit() -> Kit {
         adds: vec![],
         matched: vec![],
         skipped_fixes: vec![],
+        unread_once_queued: vec![],
         trail: vec![],
         said: vec![],
         slept: vec![],
@@ -675,6 +677,9 @@ impl ShipQueue for Roles {
             .entry("tests".into())
             .or_default()
             .extend(adds.clone());
+        for lane in w.unread_once_queued.clone() {
+            w.bugs_now.remove(&lane);
+        }
         let mut ids = adds;
         for id in &w.matched {
             if !ids.contains(id) {

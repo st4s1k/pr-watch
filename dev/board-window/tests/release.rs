@@ -2126,6 +2126,25 @@ fn a_red_suite_marks_none_high_when_the_lane_could_not_be_read_before() {
 }
 
 #[test]
+fn a_red_suite_keeps_its_fixes_listed_when_the_lane_could_not_be_read_after() {
+    let mut w = kit();
+    w.bugs_now.insert("tests".into(), vec!["old".into()]);
+    w.adds = vec!["bug-new".into()];
+    w.unread_once_queued = vec!["tests".into()];
+    w.suites = vec![red("prw::a::b")];
+    shipkit::release_cut(&mut w);
+    assert_eq!(listed(&w, "tests"), Some(ids(&["bug-new"])));
+    assert!(w.steps_of("high ").is_empty(), "{:?}", w.steps);
+
+    shipkit::release_cut(&mut w);
+    assert_eq!(w.steps_of("suite").len(), 1);
+    assert_eq!(
+        w.said.last().unwrap(),
+        "  release waits: the tests lane could not be read"
+    );
+}
+
+#[test]
 fn the_watchdogs_look_at_the_chain_writes_no_list_and_says_nothing() {
     let mut w = kit();
     w.lists("bugs", Some(&["bug-a"]), Some(&["bug-a"]));

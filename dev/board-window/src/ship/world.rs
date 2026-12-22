@@ -508,7 +508,7 @@ impl Real {
         Failed::queue_flakes(&mut Bugs(self), sha, tests);
     }
 
-    fn not_done_item(&self, paths: &str, id: &str) -> Option<(String, Vec<String>)> {
+    fn not_done_item(&self, pushed: &str, paths: &str, id: &str) -> Option<(String, Vec<String>)> {
         let file = format!("{id}.json");
         let rel = paths.lines().find(|p| {
             !p.starts_with("done/")
@@ -516,7 +516,7 @@ impl Real {
                 && p.rsplit('/').next() == Some(file.as_str())
         })?;
         let json: Value =
-            serde_json::from_str(&self.out(&["show", &format!("origin/{BRANCH}:{rel}")])).ok()?;
+            serde_json::from_str(&self.out(&["show", &format!("{pushed}:{rel}")])).ok()?;
         let needs = json["needs"]
             .as_array()
             .map(|a| {
@@ -1037,12 +1037,13 @@ impl ShipQueue for Real {
     }
     fn queued_now(&self, folder: &str) -> Option<Vec<String>> {
         let _ = files::with_lock(&self.state("queue-folder.lock.d"), || {
-            self.q.branch.git(&["fetch", "-q", "origin", BRANCH])
+            let remote = self.q.branch.queue_remote();
+            self.q.branch.git(&["fetch", "-q", remote, BRANCH])
         });
         let listed = self.q.branch.git(&[
             "ls-tree",
             "--name-only",
-            &format!("origin/{BRANCH}"),
+            &self.q.branch.pushed_ref(),
             &format!("{folder}/"),
         ]);
         if !listed.ok() {
@@ -1608,8 +1609,9 @@ impl ShipWorld for Real {
         let Some(left) = Freeze::left(self, "bugs") else {
             return 0;
         };
-        let paths = self.out(&["ls-tree", "-r", "--name-only", &format!("origin/{BRANCH}")]);
-        let mut look = |id: &str| self.not_done_item(&paths, id);
+        let pushed = self.q.branch.pushed_ref();
+        let paths = self.out(&["ls-tree", "-r", "--name-only", &pushed]);
+        let mut look = |id: &str| self.not_done_item(&pushed, &paths, id);
         let mut count = 0;
         for id in left {
             let needs = look(&id).map(|(_, needs)| needs).unwrap_or_default();

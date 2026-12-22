@@ -11,8 +11,9 @@ use prw_dev::loops::shipbeside::How;
 use prw_dev::queue::partfiles::PartFiles;
 use prw_dev::queue::Queue;
 use prw_dev::ship::lane::Lane;
+use prw_dev::ship::queue::ShipQueue as _;
 use prw_dev::ship::world::Real as Ship;
-use queueworld::{git, json_of, log, put, queue_of, ready, World};
+use queueworld::{git, identity, json_of, log, put, queue_of, ready, world, World};
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::fs;
@@ -48,6 +49,22 @@ fn real_of(w: &World, lane: &str, worker: &str) -> Real {
 fn made(name: &str, lane: &str) -> (World, Real) {
     let w = ready(name);
     let real = real_of(&w, lane, "");
+    (w, real)
+}
+
+fn made_on_queue_remote(name: &str) -> (World, Real) {
+    let w = world(name);
+    let bare = w.tmp.join("queue.git");
+    git(
+        &w.tmp,
+        &["init", "-q", "--bare", "-b", "queue", "queue.git"],
+    );
+    git(
+        &w.clone,
+        &["remote", "add", "queue", bare.to_str().unwrap()],
+    );
+    assert!(w.q.branch.ensure());
+    let real = real_of(&w, "", "");
     (w, real)
 }
 
@@ -328,6 +345,50 @@ fn the_feature_runner_counts_the_bugs_on_origin_for_the_board() {
     real.mark_bugs(0);
     assert!(!mark.exists());
     assert_eq!(real_of(&w, "bugs", "").bugs_queued(), 0);
+}
+
+#[test]
+fn the_feature_runner_counts_the_bugs_on_the_queue_remote() {
+    let (w, real) = made_on_queue_remote("bugs-count-remote");
+    put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({}), true);
+    put(&w.q, "queued", "bugs", "bug-b", "Bug B.", json!({}), true);
+    assert_eq!(git(&w.origin, &["branch", "--list", "queue"]), "");
+    assert_eq!(real.bugs_queued(), 2);
+    let list = fs::read_to_string(w.q.tools.join("state/lane-bugs.json")).unwrap();
+    let list: Value = serde_json::from_str(&list).unwrap();
+    assert_eq!(list["freeze"], json!(["bug-a", "bug-b"]));
+}
+
+#[test]
+fn a_bugs_needs_are_read_on_the_queue_remote() {
+    let (w, real) = made_on_queue_remote("bugs-need-remote");
+    put(&w.q, "queued", "app", "feat", "Feat.", json!({}), true);
+    let needs = json!({"needs": ["feat"]});
+    put(&w.q, "queued", "bugs", "bug-a", "Bug A.", needs, true);
+    assert_eq!(real.bugs_queued(), 0);
+    let (w, real) = made_on_queue_remote("bugs-no-need-remote");
+    put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({}), true);
+    assert_eq!(real.bugs_queued(), 1);
+}
+
+#[test]
+fn the_tests_lane_is_fetched_from_the_queue_remote() {
+    let (w, real) = made_on_queue_remote("tests-lane-remote");
+    put(&w.q, "queued", "tests", "red-a", "Red A.", json!({}), true);
+    let queued = || real.ship.borrow().queued_now("tests");
+    assert_eq!(queued(), Some(vec!["red-a".to_string()]));
+
+    let other = w.tmp.join("other");
+    git(&w.tmp, &["clone", "-q", "queue.git", "other"]);
+    identity(&other);
+    fs::write(other.join("tests/red-b.json"), "{}\n").unwrap();
+    git(&other, &["add", "-A"]);
+    git(&other, &["commit", "-q", "-m", "added: red-b"]);
+    git(&other, &["push", "-q", "origin", "queue"]);
+    assert_eq!(
+        queued(),
+        Some(vec!["red-a".to_string(), "red-b".to_string()])
+    );
 }
 
 fn second_name(file: &Path) -> std::path::PathBuf {

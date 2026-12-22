@@ -40,10 +40,6 @@ impl Place {
     fn len(&self, units: f32) -> f32 {
         units * self.scale
     }
-
-    fn size(&self, units: f32) -> f32 {
-        (units * self.scale).max(theme::MAP_MIN_TEXT)
-    }
 }
 
 pub struct Diagram<'a> {
@@ -171,7 +167,7 @@ impl Diagram<'_> {
             place.len(3.0),
             place.len(4.0),
         ));
-        let font = theme::semibold(place.size(theme::MAP_GROUP));
+        let font = theme::semibold(place.len(theme::MAP_GROUP));
         let galley = painter.layout_no_wrap(frame.name.clone(), font, t.muted);
         let at = place.at(frame.x, frame.y - 8.0) - Vec2::new(0.0, galley.size().y * BASELINE);
         painter.galley(at, galley, t.muted);
@@ -225,7 +221,7 @@ impl Diagram<'_> {
     }
 
     fn words(painter: &egui::Painter, place: &Place, label: &ArrowLabel, ink: Color32) {
-        let font = theme::regular(place.size(theme::MAP_SMALL));
+        let font = theme::regular(place.len(theme::MAP_SMALL));
         for (n, line) in label.lines.iter().enumerate() {
             let galley = painter.layout_no_wrap(line.clone(), font.clone(), ink);
             let width = galley.size().x;
@@ -294,7 +290,7 @@ impl Diagram<'_> {
             };
         text(
             painter,
-            theme::semibold(place.size(theme::MAP_TITLE)),
+            theme::semibold(place.len(theme::MAP_TITLE)),
             &one.title,
             TEXT_X,
             TITLE_Y,
@@ -303,7 +299,7 @@ impl Diagram<'_> {
         if let Some(owner) = &one.owner {
             text(
                 painter,
-                theme::semibold(place.size(theme::MAP_SMALL)),
+                theme::semibold(place.len(theme::MAP_SMALL)),
                 owner,
                 TEXT_X,
                 OWNER_Y,
@@ -318,7 +314,7 @@ impl Diagram<'_> {
         for (n, note) in one.notes.iter().enumerate() {
             text(
                 painter,
-                theme::regular(place.size(theme::MAP_SMALL)),
+                theme::regular(place.len(theme::MAP_SMALL)),
                 note,
                 TEXT_X,
                 first + Self::stacked(NOTE_LINE, n),
@@ -329,7 +325,7 @@ impl Diagram<'_> {
         for (n, key) in one.keys.iter().enumerate() {
             let galley = painter.layout_no_wrap(
                 key.clone(),
-                theme::semibold(place.size(theme::MAP_KEY)),
+                theme::semibold(place.len(theme::MAP_KEY)),
                 t.text,
             );
             let y = one.y + one.h + KEY_DROP + Self::stacked(KEY_LINE, n);
@@ -349,7 +345,7 @@ impl Diagram<'_> {
         let right = one.x + one.w - TAG_X;
         match one.mark {
             BoxMark::Done => {
-                let size = Vec2::splat(place.size(theme::MAP_SMALL));
+                let size = Vec2::splat(place.len(theme::MAP_SMALL));
                 let at =
                     place.at(right, one.y + TAG_Y) - Vec2::new(size.x, size.y * BASELINE + 2.0);
                 Icon::Check.paint(ui, Rect::from_min_size(at, size), t.green);
@@ -358,7 +354,7 @@ impl Diagram<'_> {
                 let ink = Self::tone(t, tone);
                 let galley = painter.layout_no_wrap(
                     "now".into(),
-                    theme::semibold(place.size(theme::MAP_SMALL)),
+                    theme::semibold(place.len(theme::MAP_SMALL)),
                     ink,
                 );
                 let at = place.at(right, one.y + TAG_Y);

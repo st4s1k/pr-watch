@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Stages map fits a narrow window, and its words stay in their boxes
+
+- **Fixed** In a narrow window, Stages shows its list above the map, and the map takes the whole width. Before, the map had a thin strip beside the list and ran out of the dialog.
+- **Fixed** The words of a small map no longer run out of their boxes or over each other. They get smaller with the map. Zoom in to read them.
+- **Fixed** Each mark of the legend stands by its own words, and no entry is cut. In a narrow window the legend takes a second line.
+- **Changed** The way back from a ticket's or a PR's map says "‹ Back to …", like the other ways back.
+
 ### An opened ticket reads line by line, and says each thing once
 
 - **Fixed** In Detail, the status, the priority, the person and the sprint of a ticket wrap as one line of text, with no holes between them.

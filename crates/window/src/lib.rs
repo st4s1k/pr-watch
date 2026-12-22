@@ -202,6 +202,7 @@ pub mod smlogin;
 pub mod stages;
 pub mod stagesdiagram;
 pub mod stagesdialog;
+pub mod stageslegend;
 pub mod stageslist;
 #[cfg(feature = "dev")]
 pub mod standalone;

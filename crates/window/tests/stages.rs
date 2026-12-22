@@ -138,21 +138,21 @@ fn a_press_on_a_subtask_opens_its_map_and_back_comes_back_to_the_story() {
     let (mut harness, handles) = window("stages-subtask.json");
     stages_of_the_story(&mut harness);
     assert!(
-        !has(&harness, "Back to API-212"),
+        !has(&harness, "\u{2039} Back to API-212"),
         "the first map has nothing to go back to"
     );
     press(&mut harness, "API-214");
     assert_eq!(asked(&handles), ["ticket:API-212", "ticket:API-214"]);
-    assert!(has(&harness, "Back to API-212"));
+    assert!(has(&harness, "\u{2039} Back to API-212"));
     assert!(has(&harness, "Done \u{b7} 4"));
     assert!(has(&harness, "To go \u{b7} 2"));
-    press(&mut harness, "Back to API-212");
+    press(&mut harness, "\u{2039} Back to API-212");
     assert_eq!(
         asked(&handles),
         ["ticket:API-212", "ticket:API-214", "ticket:API-212"]
     );
     assert!(has(&harness, "Subtasks"));
-    assert!(!has(&harness, "Back to API-212"));
+    assert!(!has(&harness, "\u{2039} Back to API-212"));
 }
 
 #[test]
@@ -212,7 +212,7 @@ fn the_pr_open_row_lists_the_tickets_prs_and_a_link_opens_that_prs_map() {
     press(&mut harness, "api #195");
     assert_eq!(asked(&handles).last().map(String::as_str), Some("api#195"));
     assert!(
-        has(&harness, "Back to API-214"),
+        has(&harness, "\u{2039} Back to API-214"),
         "the PR's map came from the ticket's"
     );
     assert!(
@@ -220,7 +220,7 @@ fn the_pr_open_row_lists_the_tickets_prs_and_a_link_opens_that_prs_map() {
         "In review, then Staged and Pushing as one"
     );
     assert!(has(&harness, "Staged, Pushing"));
-    press(&mut harness, "Back to API-214");
+    press(&mut harness, "\u{2039} Back to API-214");
     assert!(has(&harness, "Done \u{b7} 4"));
 }
 
@@ -488,7 +488,7 @@ fn stages_labels_do_not_overlap_each_other_or_boxes() {
     ] {
         let picture = serde_json::from_str::<StagesAnswer>(raw).unwrap().picture;
         let scale = (960.0 / picture.view[2].max(1.0)).min(700.0 / picture.view[3].max(1.0));
-        let size = (prw_ui::theme::MAP_SMALL * scale).max(prw_ui::theme::MAP_MIN_TEXT);
+        let size = prw_ui::theme::MAP_SMALL * scale;
         let font = prw_ui::theme::regular(size);
         let labels: Vec<(String, egui::Rect)> = ctx.fonts_mut(|fonts| {
             picture

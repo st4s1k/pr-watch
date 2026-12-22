@@ -1012,7 +1012,6 @@ pub const MAP_TITLE: f32 = 15.0;
 pub const MAP_SMALL: f32 = 11.5;
 pub const MAP_GROUP: f32 = 13.0;
 pub const MAP_KEY: f32 = 11.5;
-pub const MAP_MIN_TEXT: f32 = 7.0;
 pub const MAP_LINE: f32 = 1.6;
 pub const MAP_TAKEN: f32 = 2.2;
 pub const MAP_NOW: f32 = 3.0;

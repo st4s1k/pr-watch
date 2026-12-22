@@ -6,7 +6,10 @@ use common::fixed::{ASKS_WORLD, REVIEWS_WORLD, STEPS_TICKETS_WORLD, WORLD};
 use common::windowed::served;
 use common::{actions_world, stages_world, ticket_row, waiting_world, world};
 use eframe::egui::{self, epaint::Shape, Rect};
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{self, Queryable},
+    Harness,
+};
 use prw_types::StateVersion;
 use prw_ui::{collision, theme};
 use prw_window::app::App;
@@ -14,7 +17,7 @@ use prw_window::folds::Folds;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::pending::Pending;
-use prw_window::rowactions::{RowAction, RowActions};
+use prw_window::rowactions::{RowAction, RowActions, Show};
 use prw_window::tickets::{Decision, TicketGroup, Tickets};
 use prw_window::tool::Tool;
 
@@ -355,4 +358,115 @@ fn a_tickets_priority_stands_level_with_its_status() {
         .expect("the status before the priority");
     let off = priority.bottom() - status.bottom();
     assert!(off.abs() <= 1.0, "{off} px off the status");
+}
+
+fn stages_of(key: &str, width: f32) -> Harness<'static, App> {
+    let mut harness = detail_of(
+        "look-stages.json",
+        common::fixed::STAGES_TICKETS_WORLD,
+        "API-212",
+        width,
+    );
+    harness.state_mut().state.show = Some(Show::Stages(key.into()));
+    harness.run_steps(4);
+    harness
+}
+
+fn stages_of_the_pr(width: f32) -> Harness<'static, App> {
+    let mut harness = stages_of("API-214", width);
+    for words in ["PR open", "api #195"] {
+        harness.get_by_label(words).click();
+        harness.run_steps(4);
+    }
+    harness
+}
+
+fn boxes(harness: &Harness<'static, App>) -> Vec<Rect> {
+    harness
+        .query_all(kittest::by().predicate(|node| {
+            node.label()
+                .is_some_and(|label| label.starts_with("Stage "))
+        }))
+        .map(|node| node.rect())
+        .collect()
+}
+
+#[test]
+fn a_narrow_stages_dialog_puts_its_map_under_the_list() {
+    for width in [480.0, 700.0] {
+        let harness = stages_of("API-212", width);
+        let close = harness.get_by_label("Close Stages").rect();
+        let list = harness.get_by_label("API-217").rect();
+        let fit = harness.get_by_label("Fit").rect();
+        assert!(fit.right() <= close.right() + 1.0, "{fit:?} at {width}");
+        assert!(
+            list.width() > width * 0.8,
+            "the list is {list:?} at {width}"
+        );
+        for one in boxes(&harness) {
+            assert!(one.top() >= fit.top(), "{one:?} at {width}");
+        }
+    }
+}
+
+#[test]
+fn a_wide_stages_dialog_keeps_its_list_beside_the_map() {
+    let harness = stages_of("API-212", 1100.0);
+    let list = harness.get_by_label("API-213").rect();
+    assert!(boxes(&harness).iter().all(|one| one.left() >= list.right()));
+}
+
+#[test]
+fn a_maps_words_stay_inside_their_box_at_any_width() {
+    for width in [480.0, 700.0, 1100.0, 1600.0] {
+        for open in [|width| stages_of("API-212", width), stages_of_the_pr] {
+            let harness = open(width);
+            let boxes = boxes(&harness);
+            assert_ne!(boxes.len(), 0, "the map is drawn at {width}");
+            for shape in drawn(&harness) {
+                let Shape::Text(text) = shape else { continue };
+                let words = text.visual_bounding_rect();
+                for one in &boxes {
+                    if one.contains(words.left_center()) {
+                        assert!(
+                            words.right() <= one.right() + 1.0,
+                            "{:?} {words:?} leaves {one:?} at {width}",
+                            text.galley.text()
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_legends_marks_stand_by_their_own_words_and_none_is_cut() {
+    const LEGEND: [&str; 5] = [
+        "done",
+        "now, waits",
+        "now, running",
+        "to go",
+        "faint: not on its way",
+    ];
+    for width in [480.0, 700.0, 1100.0] {
+        let harness = stages_of_the_pr(width);
+        let edge = harness.get_by_label("Close Stages").rect().right();
+        let places = LEGEND.map(|words| words_at(&harness, words));
+        for (words, place) in LEGEND.iter().zip(places) {
+            assert!(place.right() <= edge + 1.0, "{words} at {place:?}, {width}");
+        }
+        for pair in places.windows(2) {
+            let same_line = (pair[0].center().y - pair[1].center().y).abs() < 1.0;
+            let gap = pair[1].left() - pair[0].right();
+            let mark = theme::MARK_BOX + theme::SMALL_GAP;
+            assert!(!same_line || gap <= theme::WIDE_GAP + mark + 2.0, "{gap}");
+        }
+        let (to_go, faint) = (places[3], places[4]);
+        let gap = faint.left() - to_go.right();
+        assert!(
+            gap < 0.0 || gap <= theme::WIDE_GAP + 2.0,
+            "{gap} px of nothing before the words with no mark"
+        );
+    }
 }

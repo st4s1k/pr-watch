@@ -1,18 +1,18 @@
 use crate::prw::Prw;
-use crate::stages::{Kind, LegendMark, Piece, StagesAnswer, StagesView, Zoom};
+use crate::stages::{Kind, Piece, StagesAnswer, StagesView, Zoom};
 use crate::stagesdiagram::Diagram;
+use crate::stageslegend::Legend;
 use crate::stageslist::{List, ListGo};
 use crate::toolparts;
 use eframe::egui::{
-    self, containers::Sides, text::LayoutJob, CentralPanel, Context, Frame, Id, Panel, RichText,
-    ScrollArea, Sense, TextFormat, Ui, Vec2,
+    containers::Sides, text::LayoutJob, CentralPanel, Context, Frame, Id, Panel, RichText,
+    ScrollArea, TextFormat, Ui,
 };
 use egui_extras::{Size, StripBuilder};
 use prw_ui::controls;
 use prw_ui::dialog::Dialog;
-use prw_ui::icons::Icon;
-use prw_ui::theme::{self, Palette, Tone};
-use prw_ui::widgets::{self, Mark};
+use prw_ui::theme::{self, Palette};
+use prw_ui::widgets;
 use std::collections::HashSet;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -87,7 +87,7 @@ impl StagesDialog {
             ui,
             |ui| {
                 if let Some(name) = view.back_name() {
-                    back = widgets::link(ui, &format!("Back to {name}"), false).clicked();
+                    back = widgets::back_link(ui, &format!("Back to {name}")).clicked();
                 }
                 ui.label(
                     RichText::new("Stages")
@@ -157,32 +157,36 @@ impl StagesDialog {
         zoom: &mut Zoom,
     ) -> Option<Go> {
         let mut go = None;
+        let list = |ui: &mut Ui, area: ScrollArea| {
+            area.id_salt("stages-list")
+                .show(ui, |ui| List { answer, shown }.ui(ui).map(Go::List))
+                .inner
+        };
+        let beside = ui.available_width() - theme::STAGES_LIST;
+        if beside < 2.0 * theme::STAGES_LIST {
+            let half = ui.available_height() / 2.0;
+            let area = ScrollArea::vertical().max_height(half);
+            go = list(ui, area.auto_shrink([false, true]));
+            return go.or(Self::picture(ui, answer, zoom));
+        }
         StripBuilder::new(ui)
             .size(Size::exact(theme::STAGES_LIST))
             .size(Size::remainder())
             .horizontal(|mut strip| {
-                strip.cell(|ui| {
-                    ScrollArea::vertical()
-                        .id_salt("stages-list")
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| {
-                            go = go.take().or(List { answer, shown }.ui(ui).map(Go::List));
-                        });
-                });
-                strip.cell(|ui| {
-                    go = go.take().or(Self::picture(ui, answer, zoom));
-                });
+                strip.cell(|ui| go = list(ui, ScrollArea::vertical().auto_shrink([false, false])));
+                strip.cell(|ui| go = go.take().or(Self::picture(ui, answer, zoom)));
             });
         go
     }
 
     fn picture(ui: &mut Ui, answer: &StagesAnswer, zoom: &mut Zoom) -> Option<Go> {
         let mut go = None;
+        let legend = Legend::of(ui, &answer.legend);
         Panel::bottom("stages-legend")
-            .exact_size(theme::ROW + theme::SMALL_GAP)
+            .exact_size(legend.high())
             .frame(Frame::new())
             .show_separator_line(true)
-            .show(ui, |ui| Self::legend(ui, answer));
+            .show(ui, |ui| legend.ui(ui));
         CentralPanel::default().frame(Frame::new()).show(ui, |ui| {
             let mut diagram = Diagram {
                 picture: &answer.picture,
@@ -191,42 +195,5 @@ impl StagesDialog {
             go = diagram.ui(ui).map(Go::Box);
         });
         go
-    }
-
-    fn legend(ui: &mut Ui, answer: &StagesAnswer) {
-        let t = theme::tokens(ui.ctx());
-        ui.horizontal_centered(|ui| {
-            ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
-            for item in &answer.legend {
-                let (rect, _) =
-                    ui.allocate_exact_size(egui::vec2(theme::MARK_BOX, theme::ROW), Sense::hover());
-                match item.mark {
-                    LegendMark::Done => {
-                        let size = Vec2::splat(theme::ICON);
-                        Icon::Check.paint(
-                            ui,
-                            egui::Rect::from_center_size(rect.center(), size),
-                            t.green,
-                        );
-                    }
-                    LegendMark::Waits => widgets::mark(ui, rect.center(), Mark::Ring(Tone::Amber)),
-                    LegendMark::Run => widgets::mark(ui, rect.center(), Mark::Ring(Tone::Blue)),
-                    LegendMark::Go => widgets::mark(ui, rect.center(), Mark::Hollow),
-                    LegendMark::Holds => {
-                        let swatch = egui::Rect::from_center_size(
-                            rect.center(),
-                            Vec2::splat(theme::SMALL_GAP * 2.0),
-                        );
-                        ui.painter().rect_filled(
-                            swatch,
-                            theme::corner(),
-                            t.blue.gamma_multiply(theme::MAP_WASH),
-                        );
-                    }
-                    LegendMark::Off => {}
-                }
-                ui.label(RichText::new(item.text.as_str()).color(t.muted));
-            }
-        });
     }
 }

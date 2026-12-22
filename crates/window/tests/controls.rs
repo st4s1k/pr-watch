@@ -13,7 +13,7 @@ mod scenes_tickets;
 mod scenes_tools;
 mod shown;
 mod stage;
-mod worlds;
+pub(crate) mod worlds;
 mod worlds_mine;
 
 use list::{Control, Listed};

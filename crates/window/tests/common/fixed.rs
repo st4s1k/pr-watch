@@ -894,7 +894,7 @@ impl Prw for Fixed {
         ));
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            serde_json::from_str::<DidPanelWire>(DID_RUN_WORLD)
+            serde_json::from_str::<DidPanelWire>(self.world("/api/did?at", DID_RUN_WORLD))
                 .map(|wire| wire.panel)
                 .map_err(|err| err.to_string()),
         );
@@ -915,7 +915,7 @@ impl Prw for Fixed {
         self.log("GET /api/logs");
         let world = match ask.name {
             LogName::Events => self.world("/api/logs", EVENTS_WORLD),
-            LogName::Errors => ERRORS_LOG_WORLD,
+            LogName::Errors => self.world("/api/logs/errors", ERRORS_LOG_WORLD),
         };
         let (send, receive) = mpsc::channel();
         let mut answer = serde_json::from_str::<LogsAnswer>(world).map_err(|err| err.to_string());
@@ -978,8 +978,10 @@ impl Prw for Fixed {
     ) -> Receiver<Result<prw_window::merged::MergedAnswer, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            serde_json::from_str::<prw_window::merged::MergedAnswer>(MERGED_WORLD)
-                .map_err(|err| err.to_string()),
+            serde_json::from_str::<prw_window::merged::MergedAnswer>(
+                self.world("/api/merged", MERGED_WORLD),
+            )
+            .map_err(|err| err.to_string()),
         );
         receive
     }
@@ -1002,8 +1004,10 @@ impl Prw for Fixed {
     ) -> Receiver<Result<prw_window::recent::RecentAnswer, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            serde_json::from_str::<prw_window::recent::RecentAnswer>(RECENT_WORLD)
-                .map_err(|err| err.to_string()),
+            serde_json::from_str::<prw_window::recent::RecentAnswer>(
+                self.world("/api/recent", RECENT_WORLD),
+            )
+            .map_err(|err| err.to_string()),
         );
         receive
     }
@@ -1011,8 +1015,10 @@ impl Prw for Fixed {
     fn session_screen(&self, _id: String, _since: String) -> Receiver<Result<Screen, String>> {
         self.log("GET /api/sessions/screen");
         let (send, receive) = mpsc::channel();
-        let _ =
-            send.send(serde_json::from_str::<Screen>(SCREEN_WORLD).map_err(|err| err.to_string()));
+        let _ = send.send(
+            serde_json::from_str::<Screen>(self.world("/api/sessions/screen", SCREEN_WORLD))
+                .map_err(|err| err.to_string()),
+        );
         receive
     }
 
@@ -1036,12 +1042,13 @@ impl Prw for Fixed {
 
     fn stages(&self, key: String) -> Receiver<Result<StagesAnswer, String>> {
         self.log("GET /api/stages");
-        let world = match key.as_str() {
-            "ticket:API-212" => self.world("/api/stages", STAGES_STORY),
+        let own = match key.as_str() {
+            "ticket:API-212" => STAGES_STORY,
             "ticket:API-214" => STAGES_TICKET,
             review if review.starts_with("review:") => STAGES_REVIEW,
             _ => STAGES_PR,
         };
+        let world = self.world("/api/stages", own);
         let (send, receive) = mpsc::channel();
         let _ =
             send.send(serde_json::from_str::<StagesAnswer>(world).map_err(|err| err.to_string()));
@@ -1177,9 +1184,11 @@ impl Prw for Fixed {
     fn seen_repos(&self) -> Receiver<Result<Vec<SeenRepo>, String>> {
         let (send, receive) = mpsc::channel();
         let _ = send.send(
-            serde_json::from_str::<prw_answers::settings::SeenReposAnswer>(ADD_REPO_WORLD)
-                .map(|answer| answer.repos)
-                .map_err(|err| err.to_string()),
+            serde_json::from_str::<prw_answers::settings::SeenReposAnswer>(
+                self.world("/api/repos/seen", ADD_REPO_WORLD),
+            )
+            .map(|answer| answer.repos)
+            .map_err(|err| err.to_string()),
         );
         receive
     }

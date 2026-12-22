@@ -38,7 +38,8 @@ use prw_window::state::State;
 use prw_window::ticketlist::{MyTickets, TicketsState};
 use serde_json::{json, Value};
 
-const WIDTHS: [f32; 4] = [320.0, 480.0, 800.0, 1200.0];
+const NARROWEST: f32 = 320.0;
+const WIDTHS: [f32; 4] = [NARROWEST, 480.0, 800.0, 1200.0];
 const ERRORS_WORLD: &str = include_str!("worlds/errors.json");
 const CHAT_ROUND_PARTIAL: &str = include_str!("worlds/chat-round-partial.json");
 
@@ -102,69 +103,63 @@ fn my_prs_state() -> State {
 }
 
 #[test]
-fn my_prs_pane_has_no_collisions_across_width_matrix() {
+fn my_prs_pane_has_no_collisions_at_its_narrowest() {
     fix_clock();
-    for width in WIDTHS {
-        let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
-            .with_size(egui::vec2(width, 800.0))
-            .build_ui_state(
-                |ui, state: &mut State| {
-                    List { state }.ui(ui);
-                },
-                my_prs_state(),
-            );
-        harness.run();
-        check_harness(&harness, width, 800.0);
-    }
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
+        .with_size(egui::vec2(NARROWEST, 800.0))
+        .build_ui_state(
+            |ui, state: &mut State| {
+                List { state }.ui(ui);
+            },
+            my_prs_state(),
+        );
+    harness.run();
+    check_harness(&harness, NARROWEST, 800.0);
 }
 
 #[test]
-fn detail_pane_with_hold_conditions_has_no_collisions_across_width_matrix() {
+fn detail_pane_with_hold_conditions_has_no_collisions_at_its_narrowest() {
     fix_clock();
-    for width in WIDTHS {
-        let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
-            .with_size(egui::vec2(width, 900.0))
-            .build_ui_state(
-                |ui, state: &mut State| {
-                    Detail {
-                        state,
-                        view: MainView::MyPrs,
-                    }
-                    .ui(ui);
-                },
-                my_prs_state(),
-            );
-        harness.run();
-        harness.get_by_label("Mark met");
-        harness.get_by_label("api#214");
-        check_harness(&harness, width, 900.0);
-    }
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
+        .with_size(egui::vec2(NARROWEST, 900.0))
+        .build_ui_state(
+            |ui, state: &mut State| {
+                Detail {
+                    state,
+                    view: MainView::MyPrs,
+                }
+                .ui(ui);
+            },
+            my_prs_state(),
+        );
+    harness.run();
+    harness.get_by_label("Mark met");
+    harness.get_by_label("api#214");
+    check_harness(&harness, NARROWEST, 900.0);
 }
 
 #[test]
-fn reviews_pane_has_no_collisions_across_width_matrix() {
+fn reviews_pane_has_no_collisions_at_its_narrowest() {
     fix_clock();
-    for width in WIDTHS {
-        let mut reviews = ReviewsState::default();
-        reviews.set_answer(Some(cards_world()));
-        let folds = Folds::default();
-        let merged = MergedState::default();
-        let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
-            .with_size(egui::vec2(width, 800.0))
-            .build_ui_state(
-                |ui, (reviews, folds, merged): &mut (ReviewsState, Folds, MergedState)| {
-                    ReviewsPane {
-                        state: reviews,
-                        folds,
-                        merged,
-                    }
-                    .ui(ui);
-                },
-                (reviews, folds, merged),
-            );
-        harness.run();
-        check_harness(&harness, width, 800.0);
-    }
+    let mut reviews = ReviewsState::default();
+    reviews.set_answer(Some(cards_world()));
+    let folds = Folds::default();
+    let merged = MergedState::default();
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
+        .with_size(egui::vec2(NARROWEST, 800.0))
+        .build_ui_state(
+            |ui, (reviews, folds, merged): &mut (ReviewsState, Folds, MergedState)| {
+                ReviewsPane {
+                    state: reviews,
+                    folds,
+                    merged,
+                }
+                .ui(ui);
+            },
+            (reviews, folds, merged),
+        );
+    harness.run();
+    check_harness(&harness, NARROWEST, 800.0);
 }
 
 pub(crate) struct TicketsHarness {
@@ -213,20 +208,18 @@ impl TicketsHarness {
 }
 
 #[test]
-fn my_tickets_pane_has_no_collisions_across_width_matrix() {
+fn my_tickets_pane_has_no_collisions_at_its_narrowest() {
     fix_clock();
-    for width in WIDTHS {
-        let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
-            .with_size(egui::vec2(width, 800.0))
-            .build_ui_state(
-                |ui, state: &mut TicketsHarness| {
-                    state.show(ui);
-                },
-                TicketsHarness::of(common::world()),
-            );
-        harness.run();
-        check_harness(&harness, width, 800.0);
-    }
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
+        .with_size(egui::vec2(NARROWEST, 800.0))
+        .build_ui_state(
+            |ui, state: &mut TicketsHarness| {
+                state.show(ui);
+            },
+            TicketsHarness::of(common::world()),
+        );
+    harness.run();
+    check_harness(&harness, NARROWEST, 800.0);
 }
 
 #[test]
@@ -318,22 +311,19 @@ fn chat_pane_with_tabs_round_and_add_text_has_no_collisions_across_width_matrix(
 }
 
 #[test]
-fn draft_pane_has_no_collisions_across_width_matrix() {
+fn draft_pane_has_no_collisions_at_its_narrowest() {
     fix_clock();
     let draft_json: Value = serde_json::from_str(CHAT_DRAFT_WORLD).unwrap();
     let draft = std::sync::Arc::new(Draft::from_answer(
         serde_json::from_value(draft_json).expect("valid draft fixture"),
     ));
     let long = "Close the payment check ".repeat(5);
-    for (width, title) in WIDTHS
-        .into_iter()
-        .flat_map(|width| [(width, &draft.summary), (width, &long)])
-    {
+    for title in [&draft.summary, &long] {
         let mut state = DraftState::default();
         state.title.clone_from(title);
         state.shown = Some(std::sync::Arc::clone(&draft));
         let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
-            .with_size(egui::vec2(width, 800.0))
+            .with_size(egui::vec2(NARROWEST, 800.0))
             .build_ui_state(
                 |ui, state: &mut DraftState| {
                     DraftPane { state }.ui(ui);
@@ -341,104 +331,95 @@ fn draft_pane_has_no_collisions_across_width_matrix() {
                 state,
             );
         harness.run();
-        check_harness(&harness, width, 800.0);
+        check_harness(&harness, NARROWEST, 800.0);
     }
 }
 
 #[test]
-fn errors_pane_has_no_collisions_across_width_matrix() {
+fn errors_pane_has_no_collisions_at_its_narrowest() {
     fix_clock();
     let answer = serde_json::from_str::<ErrorsAnswer>(ERRORS_WORLD).expect("valid errors fixture");
-    for width in WIDTHS {
-        let mut state = ErrorsState::default();
-        state.set_answer(Some(answer.clone()));
-        state.health.answer = Some(Health {
-            at: "2026-11-23T14:41:00Z".into(),
-            when: "14:41".into(),
-            checks: vec![],
-            changed: None,
-        });
-        let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
-            .with_size(egui::vec2(width, 800.0))
-            .build_ui_state(
-                |ui, state: &mut ErrorsState| {
-                    ErrorsPane { state }.ui(ui);
-                },
-                state,
-            );
-        harness.run();
-        check_harness(&harness, width, 800.0);
-    }
+    let mut state = ErrorsState::default();
+    state.set_answer(Some(answer.clone()));
+    state.health.answer = Some(Health {
+        at: "2026-11-23T14:41:00Z".into(),
+        when: "14:41".into(),
+        checks: vec![],
+        changed: None,
+    });
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
+        .with_size(egui::vec2(NARROWEST, 800.0))
+        .build_ui_state(
+            |ui, state: &mut ErrorsState| {
+                ErrorsPane { state }.ui(ui);
+            },
+            state,
+        );
+    harness.run();
+    check_harness(&harness, NARROWEST, 800.0);
 }
 
 #[test]
-fn logs_pane_has_no_collisions_across_width_matrix() {
+fn logs_pane_has_no_collisions_at_its_narrowest() {
     fix_clock();
     for picked in [LogName::Events, LogName::Errors] {
-        for width in WIDTHS {
-            let (prw, _) = Watching::new();
-            let prw = prw
-                .log_answers(LogName::Events, vec![Ok(events_world())])
-                .log_answers(LogName::Errors, vec![Ok(errors_world())]);
-            let mut state = LogsState::default();
-            state.pick(&prw, picked);
-            state.poll(&prw, 0.1, true);
-            let mut harness =
-                prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
-                    .with_size(egui::vec2(width, 800.0))
-                    .build_ui_state(
-                        |ui, state: &mut LogsState| {
-                            LogsPane { state }.ui(ui);
-                        },
-                        state,
-                    );
-            harness.run();
-            check_harness(&harness, width, 800.0);
-        }
-    }
-}
-
-#[test]
-fn activity_pane_has_no_collisions_across_width_matrix() {
-    fix_clock();
-    for width in WIDTHS {
         let (prw, _) = Watching::new();
-        let prw = prw.activity_answers(vec![Ok(activity_world())]);
-        let mut state = ActivityState::default();
-        state.poll(&prw);
-        state.poll(&prw);
+        let prw = prw
+            .log_answers(LogName::Events, vec![Ok(events_world())])
+            .log_answers(LogName::Errors, vec![Ok(errors_world())]);
+        let mut state = LogsState::default();
+        state.pick(&prw, picked);
+        state.poll(&prw, 0.1, true);
         let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
-            .with_size(egui::vec2(width, 800.0))
+            .with_size(egui::vec2(NARROWEST, 800.0))
             .build_ui_state(
-                |ui, state: &mut ActivityState| {
-                    ActivityPane { state }.ui(ui);
+                |ui, state: &mut LogsState| {
+                    LogsPane { state }.ui(ui);
                 },
                 state,
             );
         harness.run();
-        check_harness(&harness, width, 800.0);
+        check_harness(&harness, NARROWEST, 800.0);
     }
 }
 
 #[test]
-fn repos_sidebar_has_no_collisions_across_width_matrix() {
+fn activity_pane_has_no_collisions_at_its_narrowest() {
     fix_clock();
-    for width in WIDTHS {
-        let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
-            .with_size(egui::vec2(width, 800.0))
-            .build_ui_state(
-                |ui, state: &mut State| {
-                    Sidebar { state }.ui(ui);
-                },
-                my_prs_state(),
-            );
-        harness.run();
-        check_harness(&harness, width, 800.0);
-    }
+    let (prw, _) = Watching::new();
+    let prw = prw.activity_answers(vec![Ok(activity_world())]);
+    let mut state = ActivityState::default();
+    state.poll(&prw);
+    state.poll(&prw);
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
+        .with_size(egui::vec2(NARROWEST, 800.0))
+        .build_ui_state(
+            |ui, state: &mut ActivityState| {
+                ActivityPane { state }.ui(ui);
+            },
+            state,
+        );
+    harness.run();
+    check_harness(&harness, NARROWEST, 800.0);
 }
 
 #[test]
-fn add_repo_modal_has_no_collisions_across_width_matrix() {
+fn repos_sidebar_has_no_collisions_at_its_narrowest() {
+    fix_clock();
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
+        .with_size(egui::vec2(NARROWEST, 800.0))
+        .build_ui_state(
+            |ui, state: &mut State| {
+                Sidebar { state }.ui(ui);
+            },
+            my_prs_state(),
+        );
+    harness.run();
+    check_harness(&harness, NARROWEST, 800.0);
+}
+
+#[test]
+fn add_repo_modal_has_no_collisions_at_its_narrowest() {
     fix_clock();
     let seen = vec![
         SeenRepo {
@@ -454,19 +435,17 @@ fn add_repo_modal_has_no_collisions_across_width_matrix() {
             folder: "/Users/me/Workspace/orders-api".into(),
         },
     ];
-    for width in WIDTHS {
-        let (prw, _) = Watching::new();
-        let prw = prw.seeing(seen.clone());
-        let slot = Some(AddRepo::new());
-        let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
-            .with_size(egui::vec2(width, 600.0))
-            .build_ui_state(
-                move |ui, slot: &mut Option<AddRepo>| {
-                    let _ = AddRepo::show(ui.ctx(), slot, &prw);
-                },
-                slot,
-            );
-        harness.run_steps(3);
-        check_harness(&harness, width, 600.0);
-    }
+    let (prw, _) = Watching::new();
+    let prw = prw.seeing(seen.clone());
+    let slot = Some(AddRepo::new());
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
+        .with_size(egui::vec2(NARROWEST, 600.0))
+        .build_ui_state(
+            move |ui, slot: &mut Option<AddRepo>| {
+                let _ = AddRepo::show(ui.ctx(), slot, &prw);
+            },
+            slot,
+        );
+    harness.run_steps(3);
+    check_harness(&harness, NARROWEST, 600.0);
 }

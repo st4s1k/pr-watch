@@ -24,6 +24,12 @@ slow-timeout = { period = "60s", terminate-after = 10 }
 filter = "test(=docs::docs_pictures)"
 slow-timeout = { period = "60s", terminate-after = 10 }
 
+# With PRW_PICTURES and no PRW_VIEWS it draws every view of the window in every state at four widths. One state at one
+# width in one theme, 72 pictures, took 47 s (2026-12-22).
+[[profile.default.overrides]]
+filter = "test(=views::views_pictures)"
+slow-timeout = { period = "60s", terminate-after = 30 }
+
 # The profile opens all 17 screens one after another. It took 17 s alone (2026-12-08) and passed 180 s in a full run.
 [[profile.default.overrides]]
 filter = "test(=profile::profiles_all_seventeen_screens_over_long_lists)"

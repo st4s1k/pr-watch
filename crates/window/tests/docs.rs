@@ -6,14 +6,15 @@ use common::fixed::{
     Fixed, ASKS_WORLD, NEEDED_WORLD, REVIEWS_CARDS_WORLD, REVIEWS_WORLD, STAGES_TICKETS_WORLD,
     STARTED_WORLD, TICKETS_WORLD, WORLD,
 };
-use common::windowed::{drawn_window, save_image, save_window, served, window_served};
+use common::watching::fix_clock;
+use common::windowed::{
+    drawn_window, dress, first_card, save_image, save_window, served, unversioned, window_served,
+};
 use eframe::egui::{vec2, Role, Vec2};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
-use prw_ui::theme;
 use prw_ui::themes::{Mode, Scheme};
 use prw_window::app::App;
-use prw_window::appearance::Appearance;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::panelstate::PanelGo;
@@ -232,14 +233,6 @@ fn world() -> MyPrs {
     serde_json::from_str::<MyPrs>(WORLD).expect("valid my-prs world fixture")
 }
 
-fn unversioned(mut feed: Fixed) -> Fixed {
-    if let Some(panel) = feed.panel.as_mut() {
-        panel.version.clear();
-        panel.update = None;
-    }
-    feed
-}
-
 fn unversioned_panel(world: &str) -> serde_json::Value {
     let mut world: serde_json::Value = serde_json::from_str(world).expect("a panel world");
     world["version"] = "".into();
@@ -249,23 +242,6 @@ fn unversioned_panel(world: &str) -> serde_json::Value {
 
 fn spring_night(harness: &mut Harness<'static, App>) {
     dress(harness, Mode::Dark, "springnight");
-}
-
-fn dress(harness: &mut Harness<'static, App>, mode: Mode, theme_id: &str) {
-    let look = Appearance {
-        mode,
-        dark: theme_id.into(),
-        light: theme_id.into(),
-        ..Appearance::default()
-    };
-    harness.state_mut().keep_look(look.clone());
-    theme::install(&harness.ctx, look.shown(None).palette);
-    harness.run_steps(4);
-}
-
-fn fix_clock() {
-    prw_types::clock::fix("2026-11-23T14:46:00Z");
-    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
 }
 
 fn feed(tickets: &'static str, reviews: &'static str) -> Fixed {
@@ -306,10 +282,6 @@ fn keep_top(harness: &mut Harness<'static, App>, target: Option<&Path>) {
 
 fn pane(target: Option<&Path>, pane: Pane, size: Vec2, set_up: impl FnOnce(&mut App) + 'static) {
     keep(&mut opened(pane, size, plain(), set_up), target);
-}
-
-fn first_card() -> Option<String> {
-    world().band.cards.first().map(|card| card.key.clone())
 }
 
 fn dashboard_all(target: Option<&Path>) {
@@ -735,22 +707,26 @@ fn every_row_has_a_scene() {
 }
 
 #[cfg(feature = "dev")]
-mod developer {
+pub(crate) mod developer {
     use super::*;
 
-    const DEVBOARD: &str = include_str!("worlds/devboard.json");
+    pub(crate) const DEVBOARD: &str = include_str!("worlds/devboard.json");
 
-    fn devboard_scene(target: Option<&Path>) {
+    pub(crate) fn devboard(world: &str) -> prw_dev::Board {
         let mut read: serde_json::Value =
-            serde_json::from_str(DEVBOARD).expect("valid devboard world fixture");
+            serde_json::from_str(world).expect("valid devboard world fixture");
         let settings = prw_dev::reader::settings::Settings {
             auto_scale_workers: true,
             ..prw_dev::reader::settings::Settings::default()
         };
         read["settings"] = serde_json::to_value(settings).expect("serialize devboard settings");
+        prw_dev::Board::new(read)
+    }
+
+    fn devboard_scene(target: Option<&Path>) {
         let mut harness = opened(Pane::Lanes, WINDOW, plain(), move |app| {
             app.frame.set_dev_tools(true);
-            app.state.dev_panes.set_board(prw_dev::Board::new(read));
+            app.state.dev_panes.set_board(devboard(DEVBOARD));
             app.frame.open_tool(Tool::BuildUsage);
         });
         keep(&mut harness, target);

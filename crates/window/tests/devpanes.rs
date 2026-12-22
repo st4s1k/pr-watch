@@ -1334,9 +1334,8 @@ fn job_row(key: &str, running: bool, last_tone: &str) -> serde_json::Value {
     })
 }
 
-fn seeded_badge_board() -> Board {
-    let mut read = board_fixture();
-    read["errors"] = json!({
+pub(crate) fn errors_read() -> serde_json::Value {
+    json!({
         "Ok": {
             "none_yet": false,
             "rows": [
@@ -1349,7 +1348,12 @@ fn seeded_badge_board() -> Board {
             "bad": [],
             "counts": { "came_back": 0, "handled_today": 1, "in_progress": 3, "done": 1, "flow": 0 }
         }
-    });
+    })
+}
+
+fn seeded_badge_board() -> Board {
+    let mut read = board_fixture();
+    read["errors"] = errors_read();
     read["runners"] = json!({
         "queue": stopped_runner(),
         "bugs": stopped_runner(),
@@ -1954,7 +1958,7 @@ fn populated_board_value() -> serde_json::Value {
     v
 }
 
-fn populated_board(name: &str) -> Board {
+pub(crate) fn populated_board(name: &str) -> Board {
     let mut board = Board::new(populated_board_value());
     board.tools = Some(common::watching::fresh(name));
     board.folded.clear();

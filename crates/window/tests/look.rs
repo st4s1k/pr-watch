@@ -337,20 +337,30 @@ pub(crate) fn pane_window_with(
     feed: Fixed,
     set_up: impl FnOnce(&mut App) + 'static,
 ) -> Harness<'static, App> {
+    pane_window_in(crate::common::setup, picture, pane, size, feed, set_up)
+}
+
+pub(crate) fn pane_window_in(
+    setup: fn(&eframe::egui::Context),
+    picture: &str,
+    pane: Pane,
+    size: eframe::egui::Vec2,
+    feed: Fixed,
+    set_up: impl FnOnce(&mut App) + 'static,
+) -> Harness<'static, App> {
     prw_types::clock::fix("2026-11-23T14:46:00Z");
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("look-{picture}.json"));
     let _ = std::fs::remove_file(&layout);
-    let mut harness =
-        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
-            .with_size(size)
-            .with_render_cursor(false)
-            .build_eframe(move |_cc| {
-                let mut app = App::new(layout, Box::new(feed));
-                app.focus_pane(pane);
-                set_up(&mut app);
-                app
-            });
+    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, setup)
+        .with_size(size)
+        .with_render_cursor(false)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(layout, Box::new(feed));
+            app.focus_pane(pane);
+            set_up(&mut app);
+            app
+        });
     harness.run_steps(8);
     harness
 }
@@ -544,7 +554,7 @@ fn my_prs_detail_auto_review_picture() {
     );
 }
 
-fn picked_in_detail(app: &mut App, key: &str) {
+pub(crate) fn picked_in_detail(app: &mut App, key: &str) {
     app.close_pane(Pane::List);
     app.state.reviews.pick(key);
     app.focus_pane(Pane::Detail);
@@ -639,7 +649,7 @@ fn review_queue_picture() {
     );
 }
 
-fn usage_room(app: &mut App) {
+pub(crate) fn only_its_pane(app: &mut App) {
     for pane in [
         Pane::List,
         Pane::Detail,
@@ -657,7 +667,7 @@ fn usage_picture() {
         "usage.png",
         Pane::Usage,
         eframe::egui::vec2(1400.0, 1100.0),
-        usage_room,
+        only_its_pane,
         |_| {},
     );
 }
@@ -682,7 +692,7 @@ fn usage_head_and_chart_pictures() {
         "usage-head-dark-1280.png",
         Pane::Usage,
         eframe::egui::vec2(1280.0, 900.0),
-        usage_room,
+        only_its_pane,
         |_| {},
     );
     prw_types::clock::fix("2026-11-23T14:46:00Z");
@@ -699,7 +709,7 @@ fn usage_head_and_chart_pictures() {
                 Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
             );
             app.focus_pane(Pane::Usage);
-            usage_room(&mut app);
+            only_its_pane(&mut app);
             app
         });
     light.run_steps(8);
@@ -712,7 +722,7 @@ fn usage_day_picture() {
         "usage-day.png",
         Pane::Usage,
         eframe::egui::vec2(1400.0, 1100.0),
-        usage_room,
+        only_its_pane,
         |harness| {
             harness
                 .get_by_role_and_label(eframe::egui::Role::ComboBox, "Chart view")
@@ -1186,6 +1196,14 @@ fn merged_mine_picture() {
     );
 }
 
+pub(crate) fn merged_open(app: &mut App) {
+    only_its_pane(app);
+    for band in ["me", "reviewing", "queued", "author", "done", "skipped"] {
+        app.state.folds.keep(&Folds::band(band), false);
+    }
+    app.state.folds.keep(&Folds::merged("prs"), true);
+}
+
 fn merged_shot(
     picture: &str,
     press: impl FnOnce(&mut Harness<'static, App>),
@@ -1195,19 +1213,7 @@ fn merged_shot(
         picture,
         Pane::Reviews,
         move |app| {
-            for pane in [
-                Pane::List,
-                Pane::Detail,
-                Pane::Recent,
-                Pane::Logs,
-                Pane::Sessions,
-            ] {
-                app.close_pane(pane);
-            }
-            for band in ["me", "reviewing", "queued", "author", "done", "skipped"] {
-                app.state.folds.keep(&Folds::band(band), false);
-            }
-            app.state.folds.keep(&Folds::merged("prs"), true);
+            merged_open(app);
             set_up(app);
         },
         press,

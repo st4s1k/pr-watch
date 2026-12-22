@@ -158,6 +158,8 @@ mod usage;
 mod usagelayout;
 #[cfg(feature = "dev")]
 mod usageline;
+#[cfg(feature = "plus")]
+mod views;
 mod waitform;
 mod waitruninchat;
 mod wake;

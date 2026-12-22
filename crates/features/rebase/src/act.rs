@@ -244,12 +244,13 @@ impl Act {
         PullRequest::each(ctx, &keys, |ctx, key| {
             Self::turn(ctx, rebases, key, &looks, By::Check)
         })?;
+        let followers = Followers::new(rebases);
+        followers.move_waiting(ctx)?;
         if !looks.working {
             return Ok(());
         }
         let mut pushed = Followers::pushed(ctx)?;
         pushed.retain(|key| keys.contains(key));
-        let followers = Followers::new(rebases);
         PullRequest::each(ctx, &pushed, |ctx, key| {
             if Self::on(ctx, looks.settings.auto_rebase(), key, REBASE_SWITCH)?
                 && Followers::any(ctx, key)?

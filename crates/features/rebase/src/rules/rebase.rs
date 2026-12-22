@@ -11,7 +11,6 @@ pub const START_KEPT: &str = "rebase-start";
 
 pub struct WaitsSnap {
     pub key: String,
-    pub by_check_or_job: bool,
     pub last_due: bool,
     pub under_key: Option<String>,
     pub under_holds_branch: bool,
@@ -57,7 +56,7 @@ impl RebaseRule {
     }
 
     pub fn waits_reason(snap: &WaitsSnap) -> Option<String> {
-        if snap.by_check_or_job && !snap.last_due {
+        if !snap.last_due {
             return Some("not rebased, tried at this head and base".into());
         }
         let base = snap

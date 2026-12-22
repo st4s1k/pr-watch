@@ -47,6 +47,7 @@ pub enum By {
     Check,
     Job,
     Press,
+    EarlierPress,
 }
 
 pub struct Rebase<'a> {

@@ -2,6 +2,8 @@ use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_push::rebasedfrom::RebasedFrom;
 use prw_types::failure::{usage, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::PrNumber;
 
 use crate::rebase::Rebase;
 use crate::rebases::Rebases;
@@ -9,6 +11,7 @@ use crate::rebases::Rebases;
 pub(crate) struct BaseHeads {
     old: Vec<String>,
     pub(crate) new: String,
+    pub(crate) below: PrNumber,
 }
 
 impl BaseHeads {
@@ -16,6 +19,7 @@ impl BaseHeads {
         Ok(Self {
             old: RebasedFrom::heads(ctx.conn, &below.key)?,
             new: below.head_str().into(),
+            below: below.key.parse::<PrKey>()?.number(),
         })
     }
 

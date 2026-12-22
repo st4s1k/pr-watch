@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### With Auto-rebase off, a PR built on one you rebase follows once its own session has ended
+
+- **Fixed** You press **Rebase now** on a PR, and another PR of yours is built on it. If a session, a private review or a job of PR Watch works on that upper PR, it now moves at the first check after that work ends. The same holds for an upper PR whose fixes wait for your push. Before, with Auto-rebase off, it stayed on the old commits until GitHub reported a conflict, and nothing said so.
+
 ### A chat that changes a ticket says at once which fields Update cannot change
 
 - **Fixed** When a chat changes a ticket that exists, **Update** sends its summary, description and sprint only. The chat is now told at once when it sets another field, such as a link, a label or an assignee. Before, it said "Changed", and Update left the field out without a word. When a draft for a new ticket turns into a change of one that exists, the chat names the fields that are not sent.

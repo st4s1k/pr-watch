@@ -67,6 +67,7 @@ const ON_THE_PR: &[&str] = &[
     "rebase-refused",
     "rebase-result",
     "rebase-start",
+    "rebase-waits",
     "rebased-from",
     "refs-changed",
     "refs-changed-repos",

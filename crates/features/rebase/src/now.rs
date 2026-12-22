@@ -18,6 +18,7 @@ use crate::rebase::{By, Rebase};
 use crate::rebases::Rebases;
 use crate::retarget::Under;
 use crate::rules::rebase::RebaseRule;
+use crate::waiting::Waiting;
 use crate::Error;
 
 const MOST: usize = 20;
@@ -296,6 +297,7 @@ impl Pressed<'_> {
             if let Some(expected) = version {
                 PullRequest::assert_version(ctx, &key, expected)?;
             }
+            Waiting { above: &key }.end(ctx.conn)?;
             let pr = PullRequest::load(ctx, &key)?;
             let in_conflict = merged && pr.state() == Pr::ConflictsWithMain;
             if pr.is_your_call() || pr.is_merge_refused() || pr.is_waiting() || in_conflict {

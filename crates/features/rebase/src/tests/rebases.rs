@@ -20,6 +20,9 @@ use crate::world::{
 
 use super::*;
 
+#[path = "waiting.rs"]
+mod waiting;
+
 const ABOVE: &str = "orders#168";
 const ABOVE_BRANCH: &str = "ORD-6-on-top";
 const TOP: &str = "orders#169";
@@ -46,6 +49,7 @@ struct Stack {
     holds: Vec<(&'static str, &'static str)>,
     lost: Mutex<Vec<&'static str>>,
     stopped: Mutex<Vec<&'static str>>,
+    clashes: Mutex<Vec<&'static str>>,
     changed: Vec<&'static str>,
     seen: Mutex<Seen>,
 }
@@ -54,6 +58,11 @@ impl Stack {
     fn stopped_at(&self, at: &std::path::Path) -> bool {
         self.layer_at(at)
             .is_some_and(|one| self.stopped.lock().unwrap().contains(&one.key))
+    }
+
+    fn clashes_at(&self, at: &std::path::Path) -> bool {
+        self.layer_at(at)
+            .is_some_and(|one| self.clashes.lock().unwrap().contains(&one.key))
     }
 
     fn layer_at(&self, at: &std::path::Path) -> Option<&Layer> {
@@ -128,6 +137,7 @@ fn stack_of(
         holds: Vec::new(),
         lost: Mutex::default(),
         stopped: Mutex::default(),
+        clashes: Mutex::default(),
         changed: Vec::new(),
         seen: Mutex::default(),
     }
@@ -153,6 +163,10 @@ fn moving(stack: Stack) -> (Mocks, Arc<Stack>) {
         .expect_rebase_onto()
         .returning(move |at, upstream, since| {
             let layer = seen.layer_at(at).unwrap();
+            if seen.clashes_at(at) {
+                seen.stopped.lock().unwrap().push(layer.key);
+                return Err(Failed::Said("conflict".into()));
+            }
             let mut log = seen.seen.lock().unwrap();
             log.rebased
                 .push(format!("{} {upstream} {since:?}", layer.key));
@@ -225,7 +239,8 @@ fn moving(stack: Stack) -> (Mocks, Arc<Stack>) {
         let changed = seen
             .layer_at(at)
             .is_some_and(|one| seen.changed.contains(&one.key));
-        Ok(if changed && which == Files::Changed {
+        let unmerged = which == Files::Unmerged && seen.clashes_at(at);
+        Ok(if unmerged || changed && which == Files::Changed {
             vec!["src/totals.rs".into()]
         } else {
             Vec::new()

@@ -20,6 +20,7 @@ mod told;
 pub mod trial;
 mod turn;
 mod unsaved;
+mod waiting;
 
 pub use act::Act;
 pub use error::Error;

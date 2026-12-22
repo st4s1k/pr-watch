@@ -144,6 +144,17 @@ impl ActRule {
         }
     }
 
+    pub fn may_fall_behind(state: Pr, table: &TableDef) -> bool {
+        let behind = Pr::BehindMain;
+        state == behind || PrEvent::between(table, state.id(), behind.id(), Who::App).is_some()
+    }
+
+    pub fn may_move_by_an_earlier_press(state: Pr, staged_fixes: bool, table: &TableDef) -> bool {
+        Self::may_fall_behind(state, table)
+            && !staged_fixes
+            && !matches!(state, Pr::YourCall | Pr::Pushing | Pr::Merging)
+    }
+
     pub fn should_start_conflict_after_run(ran_is_conflict: bool, solve_conflicts: bool) -> bool {
         ran_is_conflict && solve_conflicts
     }

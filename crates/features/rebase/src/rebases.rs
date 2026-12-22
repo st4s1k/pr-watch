@@ -93,12 +93,7 @@ impl<'a> Rebases<'a> {
         built_on: Option<&(String, Picture)>,
         by: By,
     ) -> Result<Option<String>, Failure> {
-        let by_check_or_job = matches!(by, By::Check | By::Job);
-        let last_due = if by_check_or_job {
-            Last::due(ctx, picture)?
-        } else {
-            true
-        };
+        let last_due = matches!(by, By::Press) || Last::due(ctx, picture)?;
         let under = match built_on {
             Some((base, _)) => PullRequest::read(ctx, base)?,
             None => None,
@@ -114,7 +109,6 @@ impl<'a> Rebases<'a> {
         Ok(crate::rules::rebase::RebaseRule::waits_reason(
             &crate::rules::rebase::WaitsSnap {
                 key: picture.key.clone(),
-                by_check_or_job,
                 last_due,
                 under_key,
                 under_holds_branch,

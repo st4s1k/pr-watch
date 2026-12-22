@@ -39,7 +39,6 @@ fn last_due_and_waits_reason_match_base_and_skipped_head() {
 
     let skipped_wait = WaitsSnap {
         key: "orders#2".into(),
-        by_check_or_job: true,
         last_due: false,
         under_key: Some("orders#1".into()),
         under_holds_branch: true,
@@ -51,7 +50,7 @@ fn last_due_and_waits_reason_match_base_and_skipped_head() {
     );
 
     let under_wait = WaitsSnap {
-        by_check_or_job: false,
+        last_due: true,
         ..skipped_wait
     };
     assert_eq!(

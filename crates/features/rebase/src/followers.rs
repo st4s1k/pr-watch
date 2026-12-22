@@ -1,8 +1,9 @@
 use prw_core::log;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
-use prw_pr::lane::CtxLane;
+use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::picture::Picture;
+use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_push::fixsession::FixSession;
 use prw_push::rebasedfrom::RebasedFrom;
@@ -11,13 +12,16 @@ use prw_store::keep::Keep;
 use prw_store::pass::Pass;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
+use prw_types::PrNumber;
 
 use crate::act::{Act, REBASE_SWITCH};
 use crate::baseheads::BaseHeads;
 use crate::conflict::ConflictJob;
-use crate::rebase::{By, Rebase};
+use crate::rebase::{By, Ran, Rebase};
 use crate::rebases::Rebases;
+use crate::rules::act::ActRule;
 use crate::told::{Held, Holder, News, Telling};
+use crate::waiting::Waiting;
 
 const LEFT_FOR_REVIEW: &str = "left-for-review";
 
@@ -112,13 +116,8 @@ impl<'a> Followers<'a> {
             let below = ctx.picture(key)?;
             Ok::<_, Failure>((BaseHeads::of(ctx, &below)?, Self::of(ctx, &below)))
         })??;
-        let number = key.parse::<PrKey>()?.number();
-        let why = format!(
-            "#{number} rebased: its own commits move onto {}",
-            Rebase::short(&heads.new)
-        );
         for other in above.iter().filter(|other| other.head_str() != heads.new) {
-            if let Err(failed) = self.one_in(lane, other, &heads, &why, by) {
+            if let Err(failed) = self.one_in(lane, other, &heads, by) {
                 log::action(&format!("{}: {}", other.key, failed.line));
             }
         }
@@ -130,13 +129,12 @@ impl<'a> Followers<'a> {
         lane: &impl CtxLane,
         other: &Picture,
         heads: &BaseHeads,
-        why: &str,
         by: By,
     ) -> Result<(), Failure> {
         let Some(stood_on) = heads.left_under(self.rebases, other)? else {
             return Ok(());
         };
-        match self.hold_on(lane, other)? {
+        let free = match self.hold_on(lane, other)? {
             Hold::Yours(held) => {
                 let news = News::Behind {
                     since: heads.new.clone(),
@@ -144,18 +142,106 @@ impl<'a> Followers<'a> {
                 };
                 return Self::leave_alone(lane, &held, &news);
             }
-            Hold::AtWork => return Ok(()),
-            Hold::UnderReview => return Self::leave_for_review(lane, &other.key, &heads.new),
-            Hold::Free => {}
+            Hold::AtWork => false,
+            Hold::UnderReview => {
+                Self::leave_for_review(lane, &other.key, &heads.new)?;
+                false
+            }
+            Hold::Free => lane.read(|ctx| Self::may_move(ctx, &other.key, by))??,
+        };
+        if free {
+            return self.move_one(lane, &other.key, heads, by);
         }
-        if !lane.read(|ctx| Self::may_move(ctx, &other.key, by))?? {
+        match by {
+            By::Press | By::EarlierPress => Self::wait(lane, &other.key, heads.below),
+            By::Check | By::Job => Ok(()),
+        }
+    }
+
+    fn move_one(
+        &self,
+        lane: &impl CtxLane,
+        key: &str,
+        heads: &BaseHeads,
+        by: By,
+    ) -> Result<(), Failure> {
+        let (above, below) = (key.to_string(), heads.below);
+        let why = format!(
+            "#{below} rebased: its own commits move onto {}",
+            Rebase::short(&heads.new)
+        );
+        lane.write(move |ctx| PullRequest::load(ctx, &above)?.fall_behind(ctx, Who::App, &why))??;
+        let ran = self.rebases.run_under_in(lane, key, None, by, false)?;
+        match ran {
+            Ran::Done(_, "rebased") => {
+                if Self::stop_waiting(lane, key)? {
+                    log::action(&format!(
+                        "{key}: moved onto #{below}'s new head, as your Rebase now asked"
+                    ));
+                }
+                Ok(())
+            }
+            Ran::Done(_, "conflict" | "already on its base") => {
+                Self::stop_waiting(lane, key).map(drop)
+            }
+            Ran::Done(..) | Ran::Waits(_) | Ran::Skipped(_) => Ok(()),
+        }
+    }
+
+    fn wait(lane: &impl CtxLane, key: &str, below: PrNumber) -> Result<(), Failure> {
+        let above = key.to_string();
+        if lane.write(move |ctx| Waiting { above: &above }.begin(ctx.conn, below))?? {
+            log::action(&format!(
+                "{key}: cannot move now, it moves onto #{below}'s new head once it can"
+            ));
+        }
+        Ok(())
+    }
+
+    fn stop_waiting(lane: &impl CtxLane, key: &str) -> Result<bool, Failure> {
+        let above = key.to_string();
+        if lane
+            .read(|ctx| Waiting { above: key }.below(ctx.conn))??
+            .is_none()
+        {
+            return Ok(false);
+        }
+        lane.write(move |ctx| Waiting { above: &above }.end(ctx.conn))??;
+        Ok(true)
+    }
+
+    pub(crate) fn move_waiting(&self, ctx: &mut Ctx) -> Result<(), Failure> {
+        let waiting = Waiting::keys(ctx.conn)?;
+        PullRequest::each(ctx, &waiting, |ctx, key| self.move_one_waiting(ctx, key))
+    }
+
+    fn move_one_waiting(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        let Some(below) = Self::waits_for(ctx, key)? else {
+            return Waiting { above: key }.end(ctx.conn);
+        };
+        let other = ctx.picture(key)?;
+        let is_free = !ctx.reg.is_running(&below.key)
+            && matches!(self.hold_on(&DirectCtx::on(ctx), &other)?, Hold::Free)
+            && Self::may_move(ctx, key, By::EarlierPress)?;
+        if !is_free {
             return Ok(());
         }
-        let (key, why) = (other.key.clone(), why.to_string());
-        lane.write(move |ctx| PullRequest::load(ctx, &key)?.fall_behind(ctx, Who::App, &why))??;
-        self.rebases
-            .run_under_in(lane, &other.key, None, by, false)
-            .map(drop)
+        let heads = BaseHeads::of(ctx, &below)?;
+        if heads.left_under(self.rebases, &other)?.is_none() {
+            return Waiting { above: key }.end(ctx.conn);
+        }
+        self.move_one(&DirectCtx::on(ctx), key, &heads, By::EarlierPress)
+    }
+
+    fn waits_for(ctx: &Ctx, key: &str) -> Result<Option<Picture>, Failure> {
+        let noted = Waiting { above: key }.below(ctx.conn)?;
+        if !PullRequest::read(ctx, key)?.is_some_and(|pr| pr.is_open()) {
+            return Ok(None);
+        }
+        let base = Rebase::base_of(ctx, &ctx.picture(key)?)?;
+        Ok(base
+            .map(|(_, below)| below)
+            .filter(|below| Some(PrKey::parts_of(&below.key).1) == noted))
     }
 
     fn leave_alone(lane: &impl CtxLane, held: &Held<'_>, news: &News) -> Result<(), Failure> {
@@ -180,10 +266,19 @@ impl<'a> Followers<'a> {
     }
 
     fn may_move(ctx: &Ctx, key: &str, by: By) -> Result<bool, Failure> {
+        let state = || PullRequest::load(ctx, key).map(|pr| pr.state());
         match by {
-            By::Press => Ok(true),
-            By::Check | By::Job => Ok(!PullRequest::load(ctx, key)?.is_your_call()
-                && Act::on_its_card(ctx, key, REBASE_SWITCH)?),
+            By::Press => Ok(ActRule::may_fall_behind(state()?, ctx.table()?)),
+            By::EarlierPress => {
+                let staged_fixes = ctx.picture(key)?.staged.fixes;
+                Ok(
+                    ActRule::may_move_by_an_earlier_press(state()?, staged_fixes, ctx.table()?)
+                        && Rebases::waits(ctx, key)?.is_none(),
+                )
+            }
+            By::Check | By::Job => {
+                Ok(state()? != Pr::YourCall && Act::on_its_card(ctx, key, REBASE_SWITCH)?)
+            }
         }
     }
 }

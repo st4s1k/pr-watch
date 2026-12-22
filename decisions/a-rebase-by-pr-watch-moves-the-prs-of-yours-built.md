@@ -23,12 +23,19 @@ handed to the PR's session as a change (`pr-watch-ctl.sh change`), once per (tha
 Why: a story's #108 sat on #107's old head, DIRTY, for 30 minutes after #107's fix session pushed, and nothing said
 so. The ticket's session had to ask and rebase four PRs by hand.
 A PR built on it that a session of yours holds, or that is claimed, is not moved, by a check or by Rebase now. Its
-session is told, once for each new head of the base (2026-12-22). When that session ends, the next check moves it, also when
+session is told, once for each new head of the base (2026-12-22). With Auto-rebase on, the next check after that session moves it, also when
 the base moved more than once meanwhile.
 It also waits while PR Watch's own work runs on it (2026-12-22). That is a conflict its session solves, a solved
-conflict not pushed yet, or another job. The next check after that work moves it.
+conflict not pushed yet, or another job. The next check after that work moves it, with Auto-rebase on or when Rebase now
+moved its base (below).
 A PR in Fixing whose fix session lives counts as such work (2026-12-22). In any other state a fix session holds nothing
 back. A PR in Your call moves only by Rebase now, never by a check, until you answer it. Why: the check moved a PR out of
 Fixing under its session. git refused the rebase over the changed files, and the finished fix was refused at hand-in.
 A private review holds a PR back only while it is running or ending, not while it is queued or paused (2026-12-22). A
-press of Rebase now on the PR below passes such a PR over too.
+press of Rebase now on the PR below leaves such a PR where it is, and moves it once the review ended.
+Rebase now is your word for the PR and for those built on it (2026-12-22). A PR that cannot move at the press is noted, and
+the first check at which it can move moves it. That holds with Auto-rebase off and outside the working hours too. It covers
+PR Watch's own work above, a private review, fixes that wait for your push, and a PR with no step to Behind main. A later check still leaves
+a PR in Your call to you. The note goes when the PR moved or met a conflict, or stands on the new head. It also goes when
+either PR is closed or merged, and when you press Rebase now on it. actions.log says once that it waits and once that it moved. A PR your own session holds at the press gets no note, its session is told.
+Why: with Auto-rebase off nothing moved such a PR later. It stayed on the old commits until GitHub reported a conflict.

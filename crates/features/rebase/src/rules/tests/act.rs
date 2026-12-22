@@ -233,3 +233,41 @@ fn free_from_fixing_stays_put_for_each_reason_alone() {
         );
     }
 }
+
+const HAS_NO_STEP_TO_BEHIND: [Pr; 6] = [
+    Pr::Draft,
+    Pr::Staged,
+    Pr::Held,
+    Pr::Stopped,
+    Pr::Merged,
+    Pr::Closed,
+];
+
+#[test]
+fn a_pr_falls_behind_only_from_a_state_with_a_step_to_it() {
+    let table = pr_table();
+    for state in Pr::ALL.iter().copied() {
+        assert_eq!(
+            ActRule::may_fall_behind(state, &table),
+            !HAS_NO_STEP_TO_BEHIND.contains(&state),
+            "{state:?}"
+        );
+    }
+}
+
+#[test]
+fn an_earlier_press_moves_no_pr_with_fixes_to_push_or_one_that_is_yours_to_answer() {
+    let table = pr_table();
+    let stays = [Pr::YourCall, Pr::Pushing, Pr::Merging];
+    for state in Pr::ALL.iter().copied() {
+        assert_eq!(
+            ActRule::may_move_by_an_earlier_press(state, false, &table),
+            !HAS_NO_STEP_TO_BEHIND.contains(&state) && !stays.contains(&state),
+            "{state:?}"
+        );
+        assert!(
+            !ActRule::may_move_by_an_earlier_press(state, true, &table),
+            "{state:?}"
+        );
+    }
+}

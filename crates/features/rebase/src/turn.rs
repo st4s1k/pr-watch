@@ -16,7 +16,7 @@ impl Turn {
         let path = state_dir.rebase_lock();
         let held = match by {
             By::Press | By::Job => FileLock::wait(&path).map(Some),
-            By::Check => FileLock::try_take(&path),
+            By::Check | By::EarlierPress => FileLock::try_take(&path),
         };
         let held = held.map_err(|why| usage(format!("rebase: {why}")))?;
         Ok(held.map(|mut held| {

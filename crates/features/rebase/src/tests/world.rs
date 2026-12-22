@@ -366,9 +366,13 @@ impl World {
     }
 
     pub fn enter(&mut self, key: &str, to: Pr) {
+        self.enter_by(key, to, Who::App);
+    }
+
+    pub fn enter_by(&mut self, key: &str, to: Pr, who: Who) {
         let mut ctx = self.ctx(NOW);
         let pr = PullRequest::load(&ctx, key).unwrap();
-        pr.enter(&mut ctx, to, Who::App, "set up").unwrap();
+        pr.enter(&mut ctx, to, who, "set up").unwrap();
     }
 
     pub fn picture(&mut self, key: &str, picture: Picture) {

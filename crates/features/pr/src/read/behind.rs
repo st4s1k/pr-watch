@@ -101,7 +101,7 @@ impl<'a> Behind<'a> {
             return Ok(Vec::new());
         }
         let name = format!("{} base", names.join(", "));
-        ask.timed(name, |host, repo, left| {
+        ask.timed(name, "base", |host, repo, left| {
             host.branch_tips(repo, &names, left)
         })
     }

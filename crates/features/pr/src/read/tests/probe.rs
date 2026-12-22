@@ -69,6 +69,11 @@ type BranchesHandler = Box<
 >;
 type BehindHandler =
     Box<dyn Fn(&settings::Repo, &str, &str, Duration) -> Result<Compared, HostError> + Send + Sync>;
+type BranchTipsHandler = Box<
+    dyn Fn(&settings::Repo, &[String], Duration) -> Result<Vec<Keyed<String, CommitSha>>, HostError>
+        + Send
+        + Sync,
+>;
 
 #[derive(Default)]
 struct ProbeHost {
@@ -84,6 +89,7 @@ struct ProbeHost {
     on_prs: Option<PrsHandler>,
     on_branches: Option<BranchesHandler>,
     on_behind: Option<BehindHandler>,
+    on_branch_tips: Option<BranchTipsHandler>,
     login: Option<Result<GitLogin, Unread>>,
 }
 
@@ -145,6 +151,21 @@ impl ProbeHost {
             + 'static,
     ) -> Self {
         self.on_behind = Some(Box::new(f));
+        self
+    }
+
+    fn with_branch_tips(
+        mut self,
+        f: impl Fn(
+                &settings::Repo,
+                &[String],
+                Duration,
+            ) -> Result<Vec<Keyed<String, CommitSha>>, HostError>
+            + Send
+            + Sync
+            + 'static,
+    ) -> Self {
+        self.on_branch_tips = Some(Box::new(f));
         self
     }
 
@@ -280,11 +301,15 @@ impl GitHost for ProbeHost {
     }
     fn branch_tips(
         &self,
-        _: &settings::Repo,
-        _: &[String],
-        _: Duration,
+        repo: &settings::Repo,
+        names: &[String],
+        limit: Duration,
     ) -> Result<Vec<Keyed<String, CommitSha>>, HostError> {
-        unreachable!()
+        let handler = self
+            .on_branch_tips
+            .as_ref()
+            .expect("unexpected branch_tips call");
+        handler(repo, names, limit)
     }
     fn behind(
         &self,
@@ -3177,6 +3202,62 @@ fn each_read_of_a_warm_repo_writes_a_line_with_its_repo_and_name() {
         assert!(line.get("why").is_none(), "{line:?}");
         assert!(line["ms"].as_f64().is_some(), "{line:?}");
     }
+}
+
+#[test]
+fn base_tip_read_writes_base_without_the_branch_name() {
+    let mut sb = Sandbox::new("read-line-base");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let repo = MovedRepo::seed(&mut sb, now, 1);
+    let probed = repo.answered();
+    let host = ProbeHost::default()
+        .with_probe(move |_, _, _, _| Ok(probed.clone()))
+        .with_prs(|_, numbers, _| {
+            let nodes: Vec<Value> = numbers
+                .iter()
+                .map(|number| {
+                    let mut node = pr_node(number.get(), "Mine");
+                    node["baseRefName"] = json!("release/2.1");
+                    node["commits"]["nodes"][0]["commit"]["statusCheckRollup"] = json!(null);
+                    node
+                })
+                .collect();
+            Ok(batch_of(&nodes))
+        })
+        .with_branch_tips(|_, names, _| {
+            Ok(names
+                .iter()
+                .map(|name| Keyed {
+                    key: name.clone(),
+                    result: Ok(BASE_OID.parse().ok()),
+                })
+                .collect())
+        })
+        .with_behind(|_, _, _, _| {
+            Ok(Compared {
+                behind: 0,
+                base: BASE_OID.parse().unwrap(),
+            })
+        });
+    let state = sb.state_dir.clone();
+
+    let (read, lines) = Spans::caught(&state, || sb.read(now, &host, &repos, &[], true));
+
+    let row = read.timed.iter().find(|row| row.name == "orders").unwrap();
+    assert!(
+        row.calls.iter().any(|call| call.name == "release/2.1 base"),
+        "{:?}",
+        row.calls
+            .iter()
+            .map(|call| call.name.as_str())
+            .collect::<Vec<_>>()
+    );
+    let reads = read_lines(&lines);
+    let base_lines: Vec<_> = reads.iter().filter(|line| line["read"] == "base").collect();
+    assert_eq!(base_lines.len(), 1, "{reads:?}");
+    let raw = serde_json::to_string(&lines).unwrap();
+    assert!(!raw.contains("release/2.1"), "{raw}");
 }
 
 #[test]

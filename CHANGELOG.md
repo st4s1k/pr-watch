@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The span log writes no branch name when a check reads base branches
+
+- **Fixed** When a check reads the tip of a PR's base branch, `spans.log` now writes the read as `"base"`, without the branch name. Before, it wrote the branch name there, so a support bundle kept it readable. The check panel still shows the branch name.
+
 ### The copy of your Claude settings stays a full week
 
 - **Fixed** The copy PR Watch makes in `backups` before it changes `~/.claude/settings.json` now stays for a week from the day it was made. Before, on a Mac, settings you had not touched for a week lost that copy at the same start or the next one. Other files in that folder are left alone.

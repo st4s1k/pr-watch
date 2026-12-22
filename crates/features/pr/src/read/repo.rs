@@ -492,7 +492,7 @@ impl<'a> Repo<'a> {
         probe_guard: &mut Option<ProbeGuard<'_>>,
         read_cold_next: &mut bool,
     ) -> Result<RepoProbe, Error> {
-        let out = ask.timed("probe".to_string(), |host, repo, left| {
+        let out = ask.timed("probe".to_string(), "probe", |host, repo, left| {
             host.repo_probe(repo, known, merged, left)
         });
         match out {

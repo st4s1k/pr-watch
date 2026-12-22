@@ -79,13 +79,14 @@ impl<'a> Ask<'a> {
     pub fn timed<T>(
         &mut self,
         name: String,
+        kind: &'static str,
         read: impl FnOnce(&dyn GitHost, &Repo, Duration) -> Result<T, HostError>,
     ) -> Result<T, Error> {
         let left = self.limit.saturating_sub(self.elapsed());
         let start = clock::wall_ms();
         let answer = read(self.host, self.repo, left);
         self.calls
-            .push(Self::finished(self.repo, name, start, &answer));
+            .push(Self::finished(self.repo, name, kind, start, &answer));
         answer.map_err(|error| self.failed(error))
     }
 
@@ -125,8 +126,13 @@ impl<'a> Ask<'a> {
             let start = clock::wall_ms();
             let answer = read(self.host, self.repo, item, left);
             let answer = Self::in_time(answer, !stop_on_err && self.expired());
-            self.calls
-                .push(Self::finished(self.repo, name.clone(), start, &answer));
+            self.calls.push(Self::finished(
+                self.repo,
+                name.clone(),
+                name.as_str(),
+                start,
+                &answer,
+            ));
             return vec![answer.map_err(|error| self.failed(error))];
         }
         let (host, repo, limit, began, clock) =
@@ -159,7 +165,13 @@ impl<'a> Ask<'a> {
                                 let answer = read(host, repo, item, left);
                                 let late = !stop_on_err && Self::since(clock, began) >= limit;
                                 let answer = Self::in_time(answer, late);
-                                let call = Self::finished(repo, name.clone(), start, &answer);
+                                let call = Self::finished(
+                                    repo,
+                                    name.clone(),
+                                    name.as_str(),
+                                    start,
+                                    &answer,
+                                );
                                 let is_err = answer.is_err();
                                 out.push((at, call, answer));
                                 if stop_on_err && is_err {
@@ -192,13 +204,19 @@ impl<'a> Ask<'a> {
             .collect()
     }
 
-    fn finished<T>(repo: &Repo, name: String, start: i64, answer: &Result<T, HostError>) -> Call {
+    fn finished<T>(
+        repo: &Repo,
+        name: String,
+        kind: &str,
+        start: i64,
+        answer: &Result<T, HostError>,
+    ) -> Call {
         let end = clock::wall_ms();
         tracing::info!(
             target: "spans",
             span = READ_SPAN,
             repo = %repo.name,
-            read = name.as_str(),
+            read = kind,
             ms = end - start,
             ok = answer.is_ok(),
             why = answer.as_ref().err().map(Self::why),

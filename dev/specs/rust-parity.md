@@ -363,7 +363,7 @@ test below), run again on 2026-11-04. Three folders had no test and got one (`pa
 |---|---|---|---|
 | mainred | A PR built on a red main gets no rerun and no check session; with a green main it gets the rerun | in Rust | parity_spotcheck.rs `a_red_main_blames_no_pr_a_green_main_has_the_red_check_run_again` |
 | prswitches | `switches <repo> <pr> [--json]` | in Rust | parity_spotcheck.rs `the_switches_of_a_pr_are_told_as_lines_and_as_json` |
-| cards | Cards sorted by last activity, newest first | different: Rust sorts by when the state last changed; no `updatedAt`, red-check time, change-request time or resolved thread is read | parity_spotcheck.rs (ignored), item rust-parity-card-recency |
+| cards | Cards sorted by last activity, newest first | in Rust: GitHub's `updatedAt`, or the time a required check turned red when that is later; no change-request time or resolved thread is read | cards.rs `my_prs_are_listed_by_their_last_activity_on_github_newest_first` |
 | activity | Activity sheet, Logs sheet | in Rust | errors_health.rs `activity_lists_the_pass_and_the_push`, `logs_open_and_the_bundle_holds_no_token` |
 | apppush, fixpush | Push with a lease on the head read, a teammate's push first refuses it | in Rust | act_push_lease.rs |
 | automerge | Merge with the head matched | in Rust | act_merge.rs `approved_and_green_is_merged_once_with_the_head_it_read` |
@@ -397,7 +397,7 @@ test below), run again on 2026-11-04. Three folders had no test and got one (`pa
 | waitmark, waits | Wait marks | in Rust | controls_own.rs `wait_for_someone_holds_the_pr_and_says_who` |
 | extras, claudeupdate, clonetidy | Optional Extras | not run: tied to the questions below | none |
 
-Part 3 found no new question: the one gap (cards) has an old behaviour that is clear, so it is an item, not a question. One wrong line found: cards. The line "Cards sorted by last activity, newest first" was `in Rust`; it is `different`.
+Part 3 found no new question: the one gap (cards) has an old behaviour that is clear, so it is an item, not a question. One wrong line found: cards. The line "Cards sorted by last activity, newest first" was `in Rust`; it was `different`, and is `in Rust` since 2026-12-22.
 
 ## Questions for the maintainer (not queued: possibly not needed)
 
@@ -500,7 +500,7 @@ cards | Opener and display name of each PR kept for Recent | different (part 2) 
 cards | Commit count per own PR and the hint "2 commits: fold them into one" | in Rust (item rust-parity-card-pills, part 1) | `commits` on My PRs cards from totalCount; test cards_pills.rs
 cards | Jira key from branch, title or description | in Rust (not the team's own key first) | cards_pills.rs; was check/src/ticket.rs (no description)
 cards | Own PR's required checks and their state on the card (failing rows, pending count) | in Rust: cards/src/status.rs `failing`, `ci` | rows with url, time, run
-cards | Cards sorted by last activity, newest first | in Rust: cards/src/status.rs:171 | sort_by_key(-since)
+cards | Cards sorted by last activity, newest first | in Rust: cards/src/card.rs `last_activity` | newest first in both PR lists
 chat | One chat part with a spec per use (New ticket chat, Ticket chat), thread, own session | in Rust: features/chat/src/{spec,store,session}.rs | two SPECS
 chat | Routes: open, send, stop, close, undo, seen | in Rust: serve/src/chatroutes.rs | all seven routes
 chat | Idle end after 30 min, thread kept, next session starts with thread so far | in Rust: chat/src/session.rs IDLE_WHY | 30 minutes

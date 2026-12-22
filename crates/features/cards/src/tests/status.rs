@@ -730,6 +730,15 @@ impl Quiet {
             .unwrap();
     }
 
+    fn first_seen(&mut self, pic: &Picture, at: i64) {
+        let key = pic.key.as_str();
+        keep::Keep::on(&self.conn)
+            .put_picture(PR, key, at, &serde_json::to_string(pic).unwrap())
+            .unwrap();
+        let mut ctx = Ctx::at(&mut self.conn, &self.reg, &self.state_dir, at);
+        PullRequest::first_seen(&mut ctx, key, PrEvent::SeenOpen, Pr::InReview).unwrap();
+    }
+
     fn json(&self, now: i64) -> serde_json::Value {
         Status::of(&self.state_dir, &self.conn, &self.reg)
             .json(now, None, &|_| Vec::new())
@@ -824,21 +833,107 @@ fn a_repo_with_open_prs_and_no_note_reads_by_its_cards() {
     let mut quiet = Quiet::with("quiet-cards", &["orders"]);
     let read = clock::parse("2026-12-06T11:50:00Z").unwrap();
     let now = clock::parse("2026-12-06T12:00:00Z").unwrap();
-    let key = "orders#4";
     let pic = Picture {
-        key: key.into(),
+        key: "orders#4".into(),
         ..Picture::default()
     };
-    keep::Keep::on(&quiet.conn)
-        .put_picture(PR, key, read, &serde_json::to_string(&pic).unwrap())
-        .unwrap();
-    let mut ctx = Ctx::at(&mut quiet.conn, &quiet.reg, &quiet.state_dir, read);
-    PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
-    let pr = PullRequest::load(&ctx, key).unwrap();
-    pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
+    quiet.first_seen(&pic, read);
     let out = quiet.json(now);
     assert_eq!(out["repos"][0]["waiting"], json!(false), "{out}");
     assert_eq!(out["repos"][0]["asOf"], json!(clock::stamp(read)));
+}
+
+fn moved_at(key: &str, mine: bool, updated_at: &str) -> Picture {
+    Picture {
+        key: key.into(),
+        mine,
+        updated_at: updated_at.into(),
+        ..Picture::default()
+    }
+}
+
+#[test]
+fn a_prs_last_activity_is_githubs_time_and_its_state_keeps_its_own() {
+    let mut quiet = Quiet::with("last-activity", &["orders"]);
+    let seen = clock::parse("2026-11-02T10:00:00Z").unwrap();
+    for (key, mine) in [("orders#1", true), ("orders#2", false)] {
+        quiet.first_seen(&moved_at(key, mine, "2026-11-02T07:00:00Z"), seen);
+    }
+    let out = quiet.json(seen);
+    for card in [&out["myPrs"][0], &out["repos"][0]["prs"][0]] {
+        assert_eq!(card["activeAt"], "2026-11-02T07:00:00Z", "{card}");
+        assert_eq!(card["since"], "2026-11-02T10:00:00Z", "{card}");
+    }
+}
+
+#[test]
+fn last_activity_falls_back_to_the_state_and_counts_a_check_turning_red() {
+    for (state, updated_at, since, expected) in [
+        (
+            Pr::InReview,
+            "",
+            "2026-11-02T10:00:00Z",
+            "2026-11-02T10:00:00Z",
+        ),
+        (
+            Pr::InReview,
+            "not a time",
+            "2026-11-02T10:00:00Z",
+            "2026-11-02T10:00:00Z",
+        ),
+        (
+            Pr::CheckFailing,
+            "2026-11-02T07:00:00Z",
+            "2026-11-02T10:00:00Z",
+            "2026-11-02T10:00:00Z",
+        ),
+        (
+            Pr::CheckFailing,
+            "2026-11-02T07:00:00Z",
+            "2026-11-02T06:00:00Z",
+            "2026-11-02T07:00:00Z",
+        ),
+    ] {
+        let mut card = card(state, "", moved_at("orders#167", true, updated_at));
+        card.since = clock::parse(since).unwrap();
+        let facts = Shown::new(&card, "github.com", "acme/orders").facts();
+        assert_eq!(facts["activeAt"], expected, "{state:?} {updated_at}");
+        assert_eq!(facts["since"], since, "{state:?} {updated_at}");
+    }
+}
+
+#[test]
+fn both_pr_lists_follow_githubs_time_not_the_time_the_state_changed() {
+    let mut quiet = Quiet::with("activity-order", &["orders"]);
+    let at = |time: &str| clock::parse(time).unwrap();
+    for (older, newer, mine) in [
+        ("orders#1", "orders#2", true),
+        ("orders#3", "orders#4", false),
+    ] {
+        let newer = moved_at(newer, mine, "2026-11-02T07:00:00Z");
+        let older = moved_at(older, mine, "2026-11-02T06:00:00Z");
+        quiet.first_seen(&newer, at("2026-11-02T08:00:00Z"));
+        quiet.first_seen(&older, at("2026-11-02T09:00:00Z"));
+    }
+    let now = at("2026-11-02T10:00:00Z");
+    let out = quiet.json(now);
+    let numbers = |rows: &serde_json::Value| -> Vec<u64> {
+        let rows = rows.as_array().unwrap().iter();
+        rows.map(|row| row["number"].as_u64().unwrap()).collect()
+    };
+    assert_eq!(
+        crate::mineband::MineBand::keys(&out),
+        ["orders#2", "orders#1"]
+    );
+    let mine = crate::mineband::MineBand::window(&out, now);
+    assert_eq!(numbers(&mine["cards"]), [2, 1]);
+    let theirs = crate::reviewband::ReviewBand::window(&out, now);
+    let filled = theirs["bands"].as_array().unwrap().iter();
+    let filled: Vec<Vec<u64>> = filled
+        .map(|band| numbers(&band["rows"]))
+        .filter(|rows| !rows.is_empty())
+        .collect();
+    assert_eq!(filled, [[4, 3]]);
 }
 
 #[test]

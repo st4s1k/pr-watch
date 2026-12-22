@@ -169,7 +169,7 @@ impl<'a> Shown<'a> {
             "reviewDecision": if pic.approved() { "APPROVED" } else if pic.waits.iter().any(|w| w == "changes requested") { "CHANGES_REQUESTED" } else { "" },
             "state": card.state.id(), "stateWord": card.word, "owner": card.owner_name(), "stateName": card.say(),
             "createdAt": (!pic.created_at.is_empty()).then_some(&pic.created_at),
-            "since": clock::stamp(card.since), "activeAt": clock::stamp(card.since), "parked": card.parked, "why": card.why,
+            "since": clock::stamp(card.since), "activeAt": clock::stamp(card.last_activity()), "parked": card.parked, "why": card.why,
             "stale": false, "lastRead": self.last_read.map(clock::stamp), "queued": card.review.note["queued"], "background": card.review.note["background"], "notStarted": card.review.note["notStarted"],
             "claim": null, "past": null, "live": [], "changesUrl": (!pic.changes_url.is_empty()).then_some(&pic.changes_url),
             "staleMain": pic.stale_main,
@@ -344,7 +344,7 @@ impl<'a> Status<'a> {
         cards: &[Card],
         setup: &Value,
         auto_merge: bool,
-        mine_cards: &mut Vec<((String, i64), Value)>,
+        mine_cards: &mut Vec<(i64, Value)>,
     ) -> Result<(Value, Option<i64>, Option<i64>), Failure> {
         let own: Vec<&Card> = cards
             .iter()
@@ -364,7 +364,7 @@ impl<'a> Status<'a> {
         for card in own.iter().filter(|card| card.pic.mine) {
             let steps = Shown::steps(self.conn, self.reg, card.pic.ticket.as_ref())?;
             mine_cards.push((
-                (card.pic.updated_at.clone(), card.since),
+                card.last_activity(),
                 Shown::new(card, host, repo.repo.as_str())
                     .with_last_read(last_read)
                     .mine(&steps, auto_merge, card.private_review_coming()),
@@ -422,7 +422,7 @@ impl<'a> Status<'a> {
         let mut repos = Vec::new();
         let mut since_by_repo = Vec::new();
         let mut tried: Option<i64> = None;
-        let mut mine_cards: Vec<((String, i64), Value)> = Vec::new();
+        let mut mine_cards: Vec<(i64, Value)> = Vec::new();
         for repo in &watched {
             let (row, error_since, repo_tried) =
                 self.repo_row(repo, &cards, &setup, auto_merge, &mut mine_cards)?;
@@ -430,7 +430,7 @@ impl<'a> Status<'a> {
             since_by_repo.push(error_since);
             repos.push(row);
         }
-        mine_cards.sort_by(|(a, _), (b, _)| b.cmp(a));
+        mine_cards.sort_by_key(|(active, _)| std::cmp::Reverse(*active));
         let deploys = Deploys::of(self.conn);
         let logins: RefCell<BTreeMap<String, String>> = RefCell::new(BTreeMap::new());
         let merged_prs = merged::list(&cards, now, settings.merged_keep(), |card| {

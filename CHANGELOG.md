@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PRs are listed by their last activity on GitHub, and a card's age is that time, on both PR lists
+
+- **Fixed** Both PR lists now put the PR with the newest activity on GitHub on top. A push, a comment, a review and an edit count. A required check that turns red counts too. The age on the card is that time. Before, both came from when PR Watch last changed the PR's state. A PR with a push five minutes ago could stand at the bottom with an amber "1 day". Right after an install, every PR looked new. The groups stay: PRs that need you still come first.
+
 ### A finding your session answered shows that answer, and since when it waits for the review
 
 - **Fixed** When your session answers a finding with "no change", the opened finding on My PRs now shows the answer. Until the review has read it, the finding also says "waiting for the review's answer since" and the time. Before, it looked like an open finding that nobody had answered.

@@ -208,6 +208,14 @@ impl Card {
         crate::ready::Ready::new(self).json()["ready"] == true
     }
 
+    pub(crate) fn last_activity(&self) -> i64 {
+        match clock::parse(&self.pic.updated_at) {
+            Some(updated) if self.state == Pr::CheckFailing => updated.max(self.since),
+            Some(updated) => updated,
+            None => self.since,
+        }
+    }
+
     pub fn open(&self) -> bool {
         !self.ended
     }

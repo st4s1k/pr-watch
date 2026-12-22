@@ -1151,13 +1151,20 @@ mod cards_recency {
         );
         let server = serve(&s, &[]);
         let status = get(&server, "/api/status");
-        let numbers: Vec<u64> = status["myPrs"]
+        let listed: Vec<_> = status["myPrs"]
             .as_array()
             .expect("myPrs")
             .iter()
-            .filter_map(|card| card["number"].as_u64())
+            .map(|card| (card["number"].as_u64(), card["activeAt"].as_str()))
             .collect();
-        assert_eq!(numbers, vec![168, 167], "{status}");
+        assert_eq!(
+            listed,
+            [
+                (Some(168), Some("2026-11-02T09:00:00Z")),
+                (Some(167), Some("2026-11-02T07:00:00Z")),
+            ],
+            "{status}"
+        );
     }
 
     #[test]

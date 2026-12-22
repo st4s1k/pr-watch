@@ -1,6 +1,6 @@
 use prw_action::action::{Button, ReviewButton};
 use prw_answers::actions::{BusyQuestion, Pressed, ReviewRefusal};
-use prw_answers::queue::{QueueOutcome, QueuePress, Raise, Way};
+use prw_answers::queue::{QueueOutcome, QueuePress, Raise};
 use prw_answers::refusal::Refusal;
 use prw_types::prkey::PrKey;
 use prw_types::AskFor;
@@ -61,10 +61,7 @@ impl ReviewPress {
         let button = match press {
             QueuePress::Order { key, way } => ReviewButton::Move {
                 key,
-                dir: match way {
-                    Way::Up => "up",
-                    Way::Down => "down",
-                },
+                dir: way.word(),
             },
             QueuePress::Reset => ReviewButton::Order {
                 keys: Vec::new(),

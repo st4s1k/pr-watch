@@ -1,5 +1,5 @@
 use crate::error::Error;
-use std::process::Output;
+use std::time::Duration;
 
 const FAILED_PUSH: &str = "error: failed to push some refs";
 const REFUSAL_LIMIT: usize = 300;
@@ -40,21 +40,24 @@ impl Ran {
         said.join("; ").chars().take(REFUSAL_LIMIT).collect()
     }
 
+    pub(crate) fn stopped(limit: Duration, stdout: String, said: &str) -> Ran {
+        let gap = if said.is_empty() || said.ends_with('\n') {
+            ""
+        } else {
+            "\n"
+        };
+        Ran {
+            status: 1,
+            stdout,
+            stderr: format!("{said}{gap}fatal: no answer in {} s\n", limit.as_secs_f64()),
+        }
+    }
+
     pub(crate) fn failed(why: String) -> Ran {
         Ran {
             status: 1,
             stdout: String::new(),
             stderr: why,
-        }
-    }
-}
-
-impl From<Output> for Ran {
-    fn from(out: Output) -> Ran {
-        Ran {
-            status: out.status.code().unwrap_or(1),
-            stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
-            stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
         }
     }
 }

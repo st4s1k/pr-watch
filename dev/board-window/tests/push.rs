@@ -1,8 +1,10 @@
 use crate::queueworld;
 use crate::shipkit;
+use prw_dev::queue::Queue;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use prw_dev::ship::cicheck::CiOutcome;
+use prw_dev::ship::clock::Clock;
 use prw_dev::ship::devchecks::DevEnd;
 use prw_dev::ship::handpush::{Checkout, HandPush, Here, NoTurn};
 use prw_dev::ship::lane::Lane;
@@ -11,11 +13,13 @@ use prw_dev::ship::shipenv::ShipEnv;
 use prw_dev::ship::world::Real;
 use serde_json::{json, Value};
 use shipkit::{kit, Kit};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::time::Duration;
 
 #[test]
 fn here_git_disables_terminal_prompt_and_strips_session_git_config() {
@@ -29,10 +33,7 @@ fn here_git_disables_terminal_prompt_and_strips_session_git_config() {
     ]
     .map(|(key, value)| (OsString::from(key), OsString::from(value)));
 
-    let here = Here {
-        dir: std::env::temp_dir(),
-        tools: std::env::temp_dir(),
-    };
+    let here = here_of(&std::env::temp_dir());
     let mut cmd = here.git_with(vars);
     let envs: HashMap<OsString, Option<OsString>> = cmd
         .get_envs()
@@ -72,10 +73,7 @@ fn here_git_disables_terminal_prompt_and_strips_session_git_config() {
 
 #[test]
 fn here_git_without_a_list_still_disables_the_prompt_and_strips_count_and_state_dir() {
-    let here = Here {
-        dir: std::env::temp_dir(),
-        tools: std::env::temp_dir(),
-    };
+    let here = here_of(&std::env::temp_dir());
     let cmd = here.git();
     let envs: HashMap<OsString, Option<OsString>> = cmd
         .get_envs()
@@ -1456,7 +1454,7 @@ fn a_hand_push_whose_cloud_run_ends_with_no_answer_runs_the_rest_here() {
 fn hand_push_whose_main_moves_while_it_waits() -> Kit {
     let mut w = hand_push_of_code();
     w.ancestors = vec![false];
-    w.here_heads = vec!["item".into(), "item".into(), "item'".into()];
+    w.here_heads = ["item", "item", "item", "item'"].map(String::from).to_vec();
     w
 }
 
@@ -1473,6 +1471,7 @@ fn a_hand_push_whose_main_moved_by_code_is_checked_again_in_its_turn() {
         after_enter(&w),
         [
             "fetch",
+            "head",
             "rebase",
             "head",
             "cargo full item'",
@@ -1500,6 +1499,7 @@ fn a_hand_push_whose_main_moved_by_words_is_rebased_in_its_turn_and_not_checked_
         after_enter(&w),
         [
             "fetch",
+            "head",
             "rebase",
             "head",
             "hold",
@@ -1519,7 +1519,14 @@ fn a_hand_push_whose_check_in_its_turn_is_red_pushes_nothing() {
     assert_eq!(shipkit::hand_push(&mut w), 1);
     assert_eq!(
         after_enter(&w),
-        ["fetch", "rebase", "head", "cargo full item'", "leave"]
+        [
+            "fetch",
+            "head",
+            "rebase",
+            "head",
+            "cargo full item'",
+            "leave"
+        ]
     );
     assert_eq!(
         w.said,
@@ -1536,7 +1543,7 @@ fn a_hand_push_that_clashes_in_its_turn_pushes_nothing_and_names_the_files() {
     let mut w = hand_push_whose_main_moves_while_it_waits();
     w.clashes = vec![vec![], vec!["a.rs".into(), "b.md".into()]];
     assert_eq!(shipkit::hand_push(&mut w), 1);
-    assert_eq!(after_enter(&w), ["fetch", "rebase", "leave"]);
+    assert_eq!(after_enter(&w), ["fetch", "head", "rebase", "leave"]);
     assert_eq!(
         w.said,
         ["  the rebase on main clashes in a.rs, b.md: rebase undone, nothing pushed"]
@@ -1553,6 +1560,30 @@ fn a_hand_push_pushes_the_commit_it_checked_not_one_added_while_it_waited() {
     assert_eq!(w.said, ["  pushed item to main"]);
 }
 
+#[test]
+fn a_hand_push_whose_folder_gained_a_commit_since_the_check_pushes_nothing_when_main_moved() {
+    let mut w = hand_push_whose_main_moves_while_it_waits();
+    w.here_heads = ["item", "item", "0123456789"].map(String::from).to_vec();
+    assert_eq!(shipkit::hand_push(&mut w), 1);
+    assert_eq!(after_enter(&w), ["fetch", "head", "leave"]);
+    assert_eq!(
+        w.said,
+        ["  the folder has a new commit 0123456 since the check: nothing pushed, run hand-push again"]
+    );
+}
+
+#[test]
+fn a_hand_push_whose_folder_cannot_be_read_before_a_replay_pushes_nothing_and_names_no_commit() {
+    let mut w = hand_push_whose_main_moves_while_it_waits();
+    w.here_heads = ["item", "item", ""].map(String::from).to_vec();
+    assert_eq!(shipkit::hand_push(&mut w), 1);
+    assert_eq!(after_enter(&w), ["fetch", "head", "leave"]);
+    assert_eq!(
+        w.said,
+        ["  git could not read the folder's commit: nothing pushed"]
+    );
+}
+
 fn refused_line() -> String {
     format!("  the push to main failed: {}", shipkit::REFUSED)
 }
@@ -1564,7 +1595,7 @@ fn a_hand_push_refused_because_main_moved_is_rebased_checked_and_pushed_at_once(
     let mut w = hand_push_of_code();
     w.pushes = vec![false];
     w.ancestors = vec![true, false, false];
-    w.here_heads = vec!["item".into(), "item".into(), "item'".into()];
+    w.here_heads = ["item", "item", "item", "item'"].map(String::from).to_vec();
     assert_eq!(shipkit::hand_push(&mut w), 0);
     assert_eq!(
         after_enter(&w),
@@ -1574,6 +1605,7 @@ fn a_hand_push_refused_because_main_moved_is_rebased_checked_and_pushed_at_once(
             "push HEAD",
             "let go",
             "fetch",
+            "head",
             "rebase",
             "head",
             "cargo full item'",
@@ -1648,9 +1680,11 @@ fn a_hand_push_whose_main_moves_again_and_again_stops_after_the_third_check() {
     let mut w = hand_push_of_code();
     w.pushes = vec![false; 4];
     w.ancestors = [vec![true], [false, false, true].repeat(3), vec![false; 2]].concat();
-    w.here_heads = ["item", "item", "item'", "item''", "item'''"]
-        .map(String::from)
-        .to_vec();
+    w.here_heads = [
+        "item", "item", "item", "item'", "item'", "item''", "item''", "item'''",
+    ]
+    .map(String::from)
+    .to_vec();
     assert_eq!(shipkit::hand_push(&mut w), 1);
     assert_eq!(
         w.steps_of("cargo full"),
@@ -1668,17 +1702,26 @@ fn a_hand_push_whose_main_moves_again_and_again_stops_after_the_third_check() {
     );
 }
 
-fn here_of(clone: &std::path::Path) -> Here {
+fn here_of(clone: &Path) -> Here {
+    here_with(clone, &clone.join("dev"), Duration::from_secs(60))
+}
+
+fn here_with(clone: &Path, tools: &Path, limit: Duration) -> Here {
+    let git = PathBuf::from("/usr/bin/git");
     Here {
         dir: clone.to_path_buf(),
-        tools: clone.join("dev"),
+        branch: Queue::new(tools, clone.to_path_buf(), git, limit).branch,
     }
 }
 
-fn hook_that_refuses(at: &std::path::Path, words: &str) {
+fn hook_that_refuses(at: &Path, words: &str) {
+    hook(at, &format!("echo '{words}' >&2\nexit 1"));
+}
+
+fn hook(at: &Path, script: &str) {
     use std::os::unix::fs::PermissionsExt;
     fs::create_dir_all(at.parent().unwrap()).unwrap();
-    fs::write(at, format!("#!/bin/sh\necho '{words}' >&2\nexit 1\n")).unwrap();
+    fs::write(at, format!("#!/bin/sh\n{script}\n")).unwrap();
     fs::set_permissions(at, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
@@ -1720,6 +1763,173 @@ fn a_hand_push_to_a_remote_that_is_gone_gives_gits_last_fatal_line() {
         here.push(&here.head()).unwrap_err().to_string(),
         "fatal: Could not read from remote repository."
     );
+}
+
+struct Between<'a> {
+    state: PathBuf,
+    slept: RefCell<Vec<u64>>,
+    locked: RefCell<Vec<&'static str>>,
+    happens: &'a dyn Fn(),
+}
+
+impl Clock for Between<'_> {
+    fn sleep(&self, seconds: u64) {
+        self.slept.borrow_mut().push(seconds);
+        let held = LOCKS.into_iter().filter(|l| self.state.join(l).exists());
+        self.locked.borrow_mut().extend(held);
+        (self.happens)();
+    }
+    fn seconds(&self) -> i64 {
+        0
+    }
+    fn tag_at(&self) -> Option<i64> {
+        None
+    }
+    fn gate_wait(&self) -> Option<i64> {
+        None
+    }
+}
+
+const LOCKS: [&str; 2] = [".ship.lock", ".landing.lock"];
+
+struct Landed {
+    code: i32,
+    slept: Vec<u64>,
+    said: Vec<String>,
+}
+
+fn hand_pushed(world: &queueworld::World, here: &Here, happens: &dyn Fn()) -> Landed {
+    queueworld::passes_dev_checks(&world.clone);
+    let env = ShipEnv {
+        work: Some(world.tmp.join("work")),
+        home: world.tmp.join("home"),
+        ..ShipEnv::default()
+    };
+    let real = Real::on_with(
+        queueworld::queue_of(&world.clone),
+        HandPush::lane(&here.head()),
+        &env,
+    );
+    let state = world.q.tools.join("state");
+    let between = Between {
+        state: state.clone(),
+        slept: RefCell::default(),
+        locked: RefCell::default(),
+        happens,
+    };
+    let code = HandPush::run(&between, &real, &real, here);
+    assert!(between.locked.borrow().is_empty(), "{:?}", between.locked);
+    for lock in LOCKS {
+        assert!(!state.join(lock).exists(), "{lock} is left");
+    }
+    let said = real.said.borrow().clone();
+    Landed {
+        code,
+        slept: between.slept.into_inner(),
+        said,
+    }
+}
+
+fn committed(dir: &Path, file: &str) -> String {
+    fs::write(dir.join(file), format!("{file}\n")).unwrap();
+    queueworld::git(dir, &["add", file]);
+    queueworld::git(dir, &["commit", "-q", "-m", file]);
+    queueworld::git(dir, &["rev-parse", "HEAD"])
+}
+
+#[test]
+fn a_hand_push_with_no_answer_in_the_limit_names_it_lets_its_locks_go_and_tries_again() {
+    let world = queueworld::ready("hand-push-hangs");
+    let sha = committed(&world.clone, "item.md");
+    let slow = world.clone.join(".git/hooks/pre-push");
+    hook(&slow, "exec sleep 30");
+    let here = here_with(&world.clone, &world.q.tools, Duration::from_secs(3));
+
+    let landed = hand_pushed(&world, &here, &|| fs::remove_file(&slow).unwrap());
+
+    assert_eq!(
+        landed.said,
+        [
+            "  the push to main failed: fatal: no answer in 3 s".to_string(),
+            TRIES_AGAIN.to_string(),
+            format!("  pushed {} to main", &sha[..7])
+        ]
+    );
+    assert_eq!((landed.code, landed.slept), (0, vec![60]));
+    assert_eq!(queueworld::git(&world.origin, &["rev-parse", "main"]), sha);
+}
+
+#[test]
+fn a_hand_push_whose_folder_and_main_both_moved_between_two_tries_pushes_nothing() {
+    let world = queueworld::ready("hand-push-head-moved");
+    committed(&world.clone, "item.md");
+    let other = world.tmp.join("other");
+    let at = other.to_str().unwrap();
+    queueworld::git(
+        &world.clone,
+        &["worktree", "add", "-q", "--detach", at, "origin/main"],
+    );
+    let refuses = world.origin.join("hooks/pre-receive");
+    hook_that_refuses(&refuses, "closed");
+    let moved = RefCell::new((String::new(), String::new()));
+
+    let landed = hand_pushed(&world, &here_of(&world.clone), &|| {
+        fs::remove_file(&refuses).unwrap();
+        let main = committed(&other, "other.md");
+        queueworld::git(&other, &["push", "-q", "origin", "HEAD:main"]);
+        *moved.borrow_mut() = (main, committed(&world.clone, "later.md"));
+    });
+
+    let (main, later) = moved.into_inner();
+    assert_eq!(landed.code, 1);
+    assert_eq!(
+        landed.said.last().unwrap(),
+        &format!(
+            "  the folder has a new commit {} since the check: nothing pushed, run hand-push again",
+            &later[..7]
+        )
+    );
+    assert_eq!(queueworld::git(&world.origin, &["rev-parse", "main"]), main);
+    assert_eq!(queueworld::git(&world.clone, &["rev-parse", "HEAD"]), later);
+}
+
+#[test]
+fn a_hand_push_signs_in_as_the_app_and_takes_nothing_of_the_sessions_settings() {
+    let queueworld::World {
+        tmp, origin, clone, ..
+    } = queueworld::ready("hand-push-sign-in");
+    let seen = tmp.join("seen");
+    hook(
+        &clone.join(".git/hooks/pre-push"),
+        &format!(
+            "echo \"state=$PRW_STATE_DIR\" > '{0}'\ngit config --get-all credential.helper >> '{0}'",
+            seen.display()
+        ),
+    );
+    let sha = committed(&clone, "item.md");
+    for (name, value) in [
+        ("GIT_CONFIG_COUNT", "2"),
+        ("GIT_CONFIG_KEY_0", "remote.origin.pushurl"),
+        ("GIT_CONFIG_VALUE_0", "/nowhere"),
+        ("GIT_CONFIG_KEY_1", "credential.helper"),
+        ("GIT_CONFIG_VALUE_1", "the-sessions"),
+        ("PRW_STATE_DIR", "/tmp/devchat"),
+    ] {
+        std::env::set_var(name, value);
+    }
+    let here = here_of(&clone);
+
+    let pushed = here.push(&sha);
+
+    for name in ["GIT_CONFIG_COUNT", "PRW_STATE_DIR"] {
+        std::env::remove_var(name);
+    }
+    assert!(pushed.is_ok(), "{pushed:?}");
+    assert_eq!(queueworld::git(&origin, &["rev-parse", "main"]), sha);
+    let seen = fs::read_to_string(seen).unwrap();
+    assert!(seen.starts_with("state=\n"), "{seen}");
+    assert!(seen.ends_with("' git-credential\n"), "{seen}");
+    assert!(!seen.contains("the-sessions"), "{seen}");
 }
 
 #[test]
@@ -1989,10 +2199,7 @@ fn a_hand_push_searches_the_commit_and_not_the_edits_beside_it() {
     queueworld::git(&world.clone, &["commit", "-q", "-m", "A note"]);
     fs::write(&note, "Somebody pays\n").unwrap();
     let main = queueworld::git(&world.origin, &["rev-parse", "main"]);
-    let here = Here {
-        dir: world.clone.clone(),
-        tools: world.q.tools.clone(),
-    };
+    let here = here_of(&world.clone);
     let env = ShipEnv {
         work: Some(world.tmp.join("work")),
         home: world.tmp.join("home"),
@@ -2042,10 +2249,7 @@ fn a_hand_push_rebases_over_an_uncommitted_edit() {
     fs::write(clone.join("item.txt"), "not committed\n").unwrap();
     queueworld::git(&clone, &["fetch", "-q"]);
 
-    let here = Here {
-        dir: clone.clone(),
-        tools: clone.join("dev"),
-    };
+    let here = here_of(&clone);
     assert!(here.rebase().is_ok());
     here.push(&here.head()).unwrap();
 
@@ -2075,10 +2279,7 @@ fn a_hand_push_puts_the_given_commit_on_main_not_a_later_head() {
     let checked = commit("The commit that was checked");
     let later = commit("A commit added while the push waited");
 
-    let here = Here {
-        dir: clone.clone(),
-        tools: clone.join("dev"),
-    };
+    let here = here_of(&clone);
     here.push(&checked).unwrap();
 
     assert_eq!(queueworld::git(&origin, &["rev-parse", "main"]), checked);
@@ -2091,10 +2292,7 @@ fn a_hand_push_with_no_commit_to_name_leaves_main_where_it_was() {
     queueworld::git(&origin, &["config", "receive.denyDeleteCurrent", "ignore"]);
     let main = queueworld::git(&origin, &["rev-parse", "main"]);
 
-    let here = Here {
-        dir: clone.clone(),
-        tools: clone.join("dev"),
-    };
+    let here = here_of(&clone);
     assert!(here.push("").is_err());
 
     assert_eq!(
@@ -2156,10 +2354,7 @@ fn a_hand_push_merges_changelog_lines_added_on_main_and_on_the_branch() {
     changelog(&clone, item_line, "The item by hand");
     queueworld::git(&clone, &["fetch", "-q"]);
 
-    let here = Here {
-        dir: clone.clone(),
-        tools,
-    };
+    let here = here_with(&clone, &tools, Duration::from_secs(60));
     assert_eq!(here.rebase(), Ok(()));
 
     assert_eq!(
@@ -2177,19 +2372,12 @@ fn a_hand_push_merges_changelog_lines_added_on_main_and_on_the_branch() {
     assert_eq!(queueworld::git(&clone, &["status", "--porcelain"]), "");
 }
 
-fn here_in(dir: &Path) -> Here {
-    Here {
-        dir: dir.to_path_buf(),
-        tools: dir.join("dev"),
-    }
-}
-
 #[test]
 fn a_second_hand_push_of_one_folder_gets_no_turn_until_the_first_ends() {
     let queueworld::World { clone, .. } = queueworld::ready("hand-push-same-folder");
-    let first = here_in(&clone).turn().unwrap();
+    let first = here_of(&clone).turn().unwrap();
 
-    let refused = here_in(&clone).turn().err().unwrap();
+    let refused = here_of(&clone).turn().err().unwrap();
     assert_eq!(refused, NoTurn::Busy);
     assert_eq!(
         refused.to_string(),
@@ -2197,7 +2385,7 @@ fn a_second_hand_push_of_one_folder_gets_no_turn_until_the_first_ends() {
     );
 
     drop(first);
-    assert!(here_in(&clone).turn().is_ok());
+    assert!(here_of(&clone).turn().is_ok());
 }
 
 #[test]
@@ -2207,8 +2395,8 @@ fn hand_pushes_of_two_worktrees_each_get_their_turn() {
     let path = other.to_str().unwrap();
     queueworld::git(&clone, &["worktree", "add", "-q", "--detach", path]);
 
-    let first = here_in(&clone).turn();
-    let second = here_in(&other).turn();
+    let first = here_of(&clone).turn();
+    let second = here_of(&other).turn();
 
     assert!(first.is_ok());
     assert!(second.is_ok());
@@ -2219,7 +2407,7 @@ fn a_hand_push_where_git_reads_no_commit_says_so_and_leaves_no_lock() {
     let dir = std::env::temp_dir().join(format!("hand-push-unread-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
 
-    let refused = here_in(&dir).turn().err().unwrap();
+    let refused = here_of(&dir).turn().err().unwrap();
     assert_eq!(refused, NoTurn::Unreadable(dir.clone()));
     assert_eq!(
         refused.to_string(),
@@ -2231,7 +2419,7 @@ fn a_hand_push_where_git_reads_no_commit_says_so_and_leaves_no_lock() {
 
     queueworld::git(&dir, &["init", "-q"]);
     assert_eq!(
-        here_in(&dir).turn().err(),
+        here_of(&dir).turn().err(),
         Some(NoTurn::Unreadable(dir.clone()))
     );
     assert!(!dir.join(".git/hand-push.lock").exists());
@@ -2243,7 +2431,7 @@ fn the_turn_of_a_hand_push_leaves_the_work_tree_clean() {
     let queueworld::World { clone, .. } = queueworld::ready("hand-push-turn-clean");
     let before = queueworld::git(&clone, &["status", "--porcelain"]);
 
-    let turn = here_in(&clone).turn();
+    let turn = here_of(&clone).turn();
 
     assert!(turn.is_ok());
     assert!(clone.join(".git/hand-push.lock").exists());

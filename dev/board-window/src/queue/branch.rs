@@ -121,13 +121,20 @@ impl Branch {
         input: &str,
         env: &[(&str, &str)],
     ) -> Ran {
-        let full = self.git_args(args);
-        let child = Command::new(&self.bin)
-            .arg("-C")
-            .arg(folder)
-            .args(&full)
-            .env("GIT_TERMINAL_PROMPT", "0")
-            .envs(env.iter().copied())
+        let mut git = self.command(folder);
+        git.envs(env.iter().copied());
+        self.run_command(git, args, input)
+    }
+
+    pub(crate) fn command(&self, folder: &Path) -> Command {
+        let mut git = Command::new(&self.bin);
+        git.arg("-C").arg(folder).env("GIT_TERMINAL_PROMPT", "0");
+        git
+    }
+
+    pub(crate) fn run_command(&self, mut git: Command, args: &[&str], input: &str) -> Ran {
+        let child = git
+            .args(self.git_args(args))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -146,26 +153,30 @@ impl Branch {
         let began = Instant::now();
         let status = loop {
             match child.try_wait() {
-                Ok(Some(s)) => break s.code().unwrap_or(1),
+                Ok(Some(s)) => break Some(s.code().unwrap_or(1)),
                 Ok(None) if began.elapsed() > self.timeout => {
                     let _ = child.kill();
                     let _ = child.wait();
                     self.say(&format!("queue git timed out: {}", args.join(" ")));
-                    break 1;
+                    break None;
                 }
                 Ok(None) => std::thread::sleep(Duration::from_millis(10)),
-                Err(_) => break 1,
+                Err(_) => break Some(1),
             }
         };
         let wait = Duration::from_secs(1);
-        Ran {
-            status,
-            stdout: out
-                .and_then(|rx| rx.recv_timeout(wait).ok())
-                .unwrap_or_default(),
-            stderr: err
-                .and_then(|rx| rx.recv_timeout(wait).ok())
-                .unwrap_or_default(),
+        let said = |from: Option<mpsc::Receiver<String>>| {
+            from.and_then(|rx| rx.recv_timeout(wait).ok())
+                .unwrap_or_default()
+        };
+        let (stdout, stderr) = (said(out), said(err));
+        match status {
+            Some(status) => Ran {
+                status,
+                stdout,
+                stderr,
+            },
+            None => Ran::stopped(self.timeout, stdout, &stderr),
         }
     }
 

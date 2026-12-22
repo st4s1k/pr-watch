@@ -14,7 +14,7 @@ use super::wrong::Failing;
 use super::{short, Replayed, MAIN};
 use crate::cmds::targetsweep::Worktrees;
 use crate::error::Error;
-use crate::queue::ran::Ran;
+use crate::queue::branch::Branch;
 use crate::queue::Queue;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -36,7 +36,7 @@ pub enum NoTurn {
 
 pub struct Here {
     pub dir: PathBuf,
-    pub tools: PathBuf,
+    pub branch: Branch,
 }
 
 impl Here {
@@ -45,11 +45,8 @@ impl Here {
     }
 
     pub fn git_with(&self, vars: impl IntoIterator<Item = (OsString, OsString)>) -> Command {
-        let mut git = Command::new("git");
-        git.arg("-C")
-            .arg(&self.dir)
-            .stdin(Stdio::null())
-            .env("GIT_TERMINAL_PROMPT", "0")
+        let mut git = self.branch.command(&self.dir);
+        git.stdin(Stdio::null())
             .env_remove("GIT_CONFIG_COUNT")
             .env_remove("PRW_STATE_DIR");
         for (key, _) in vars {
@@ -82,7 +79,7 @@ impl Here {
 
     fn driven(&self, args: &[&str]) -> bool {
         self.git()
-            .args(Clash::drivers(&self.tools))
+            .args(Clash::drivers(&self.branch.tools))
             .args(args)
             .status()
             .is_ok_and(|s| s.success())
@@ -107,11 +104,10 @@ impl Checkout for Here {
         if sha.is_empty() {
             return Err(Error::Refused("no commit to push".to_string()));
         }
+        let to_main = format!("{sha}:main");
         let ran = self
-            .git()
-            .args(["push", "-q", "origin", &format!("{sha}:main")])
-            .output()
-            .map_or_else(|why| Ran::failed(why.to_string()), Ran::from);
+            .branch
+            .run_command(self.git(), &["push", "-q", "origin", &to_main], "");
         eprint!("{}", ran.stderr);
         if ran.ok() {
             Ok(())
@@ -155,8 +151,12 @@ impl HandPush {
         here: &dyn Checkout,
         mut sha: String,
     ) -> bool {
-        let rebase =
-            |_: &str| Self::rebased(git, release, here).map_or(Replayed::Clashes, Replayed::On);
+        let rebase = |sha: &str| {
+            if !Self::still_at(release, here, sha) {
+                return Replayed::Clashes;
+            }
+            Self::rebased(git, release, here).map_or(Replayed::Clashes, Replayed::On)
+        };
         let mut replays = 0;
         let mut tries = 1;
         let mut door = None;
@@ -197,6 +197,19 @@ impl HandPush {
             Push::wait_push(clock, git, release, tries);
             tries += 1;
         }
+    }
+
+    fn still_at(release: &dyn ShipRelease, here: &dyn Checkout, sha: &str) -> bool {
+        let head = here.head();
+        if head.is_empty() {
+            release.say("  git could not read the folder's commit: nothing pushed");
+        } else if head != sha {
+            release.say(&format!(
+                "  the folder has a new commit {} since the check: nothing pushed, run hand-push again",
+                short(&head)
+            ));
+        }
+        head == sha
     }
 
     fn rebased(git: &dyn Git, release: &dyn ShipRelease, here: &dyn Checkout) -> Option<String> {
@@ -258,11 +271,12 @@ impl HandPush {
             eprintln!("usage: prw-dev run hand-push");
             return 2;
         }
+        let q = Queue::at(tools);
         let here = Here {
             dir: std::env::current_dir().unwrap_or_default(),
-            tools: tools.to_path_buf(),
+            branch: q.branch.clone(),
         };
-        let w = Real::on(Queue::at(tools), Self::lane(&here.head()));
+        let w = Real::on(q, Self::lane(&here.head()));
         let _turn = match here.turn() {
             Ok(turn) => turn,
             Err(why) => {

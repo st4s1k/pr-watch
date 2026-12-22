@@ -285,7 +285,7 @@ fn hand_push_refuses_head_that_puts_files_back() {
     );
     let here = Here {
         dir: f.w.clone.clone(),
-        tools: real.q.tools.clone(),
+        branch: real.q.branch.clone(),
     };
     assert_eq!(HandPush::run(&real, &real, &real, &here), 1);
 

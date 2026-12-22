@@ -39,10 +39,7 @@ impl ClaimAsk {
                     since,
                 }),
             ) => {
-                format!(
-                    "{name} has it and is working since {}.",
-                    clock::local_time(since)
-                )
+                format!("{name} has it, working since {}.", clock::local_time(since))
             }
             (
                 Holder::Session(_),
@@ -51,10 +48,7 @@ impl ClaimAsk {
                     since,
                 }),
             ) => {
-                format!(
-                    "{name} has it and is idle since {}.",
-                    clock::local_time(since)
-                )
+                format!("{name} has it, idle since {}.", clock::local_time(since))
             }
             (Holder::Session(_), None) => format!("{name} has it and is not running."),
             (Holder::Own { .. }, _) => {

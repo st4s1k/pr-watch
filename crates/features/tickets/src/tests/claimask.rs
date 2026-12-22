@@ -80,7 +80,7 @@ fn claim_question_names_session_state_and_prs() {
     let one_pr = ClaimAsk::of(&conn, "ABC-123").unwrap();
     assert_eq!(
         one_pr["sub"],
-        "ORD-734-orders has it and is working since 01:22.\nPR Watch looks after #206 again, and may rebase and push it. The session keeps running and is told."
+        "ORD-734-orders has it, working since 01:22.\nPR Watch looks after #206 again, and may rebase and push it. The session keeps running and is told."
     );
 
     conn.write(|tx| {
@@ -95,7 +95,7 @@ fn claim_question_names_session_state_and_prs() {
     let two_prs = ClaimAsk::of(&conn, "ABC-123").unwrap();
     assert_eq!(
         two_prs["sub"],
-        "ORD-734-orders has it and is idle since 01:22.\nPR Watch looks after #206 and #207 again, and may rebase and push them. The session keeps running and is told."
+        "ORD-734-orders has it, idle since 01:22.\nPR Watch looks after #206 and #207 again, and may rebase and push them. The session keeps running and is told."
     );
 
     put_claim(&conn, "ABC-124", Holder::Terminal);

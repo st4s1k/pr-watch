@@ -233,7 +233,7 @@ fn claim_ask_picture() {
     tickets_shot(CLAIMED_WORLD, "claim-ask.png", |app| {
         app.state.asking = Some(prw_window::ask::Ask::new(
             "Claim API-221 for PR Watch?",
-            "ORD-734-orders has it and is idle since 01:22.\nPR Watch looks after #206 and #207 again, and may rebase and push them. The session keeps running and is told.",
+            "ORD-734-orders has it, idle since 01:22.\nPR Watch looks after #206 and #207 again, and may rebase and push them. The session keeps running and is told.",
             "Claim",
             prw_window::prw::CardAction::Ticket {
                 key: "API-221".into(),

@@ -121,7 +121,7 @@ fn the_web_weights_hold() {
         weights("API-205"),
         named(&[
             ("Write the note", Weight::Main),
-            ("It needs none", Weight::Word)
+            ("Skip the note", Weight::Word)
         ])
     );
     assert_eq!(
@@ -169,7 +169,7 @@ fn each_button_does_what_its_words_say() {
         })
     );
     assert_eq!(
-        does("API-205", "It needs none"),
+        does("API-205", "Skip the note"),
         Does::Send(ticket(
             "API-205",
             10,
@@ -387,7 +387,7 @@ fn resume_move_and_not_now_send_their_press_once() {
         ("API-204", "Not now", 12, move_to(false), "Sending\u{2026}"),
         (
             "API-205",
-            "It needs none",
+            "Skip the note",
             13,
             TicketPress::JiraMove {
                 point: "qa".into(),

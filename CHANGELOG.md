@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Claim question and the note button say it in fewer words
+
+- **Fixed** The question that Claim asks now reads "idle since" or "working since". Before, it said "has it and is idle since".
+- **Fixed** On a ticket whose For QA is empty, the button "It needs none" now reads **Skip the note**. It does the same as before.
+
 ### Undo, Move to Every repo and Dismiss in Activity all go out, also one right after the other
 
 - **Fixed** In Activity, you can now press **Undo** on one learned rule and **Move to Every repo** or **Dismiss** on another right after it, and both are sent. Before, the second press was dropped with no word while the first was on its way.

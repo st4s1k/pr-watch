@@ -1066,7 +1066,7 @@ impl Prw for Fixed {
         let (send, receive) = mpsc::channel();
         let _ = send.send(Ok(ClaimQuestion {
             title: format!("Claim {key} for PR Watch?"),
-            sub: "ORD-734-orders has it and is idle since 01:22.\nPR Watch looks after #52 again, and may rebase and push it. The session keeps running and is told.".into(),
+            sub: "ORD-734-orders has it, idle since 01:22.\nPR Watch looks after #52 again, and may rebase and push it. The session keeps running and is told.".into(),
         }));
         receive
     }

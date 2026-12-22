@@ -231,7 +231,7 @@ impl<'a> Of<'a> {
         if ask.note {
             [
                 self.action("Write the note", Weight::Main, Act::Open(href)),
-                self.action("It needs none", Weight::Word, answer(true)),
+                self.action("Skip the note", Weight::Word, answer(true)),
             ]
         } else if stuck {
             [

@@ -4,13 +4,13 @@ use super::chain::Chain;
 use super::clock::Clock;
 use super::cloudstart::CloudStart;
 use super::config::SessionConfig;
-use super::ends::Ends;
 use super::flags::Flags;
 use super::holdwake::HoldWake;
 use super::keychain::Keychain;
 use super::masters::Masters;
 use super::outside::Outside;
 use super::pool::KeyRest;
+use super::probe::Probe;
 use super::rampeak::RamPeak;
 use super::redact::Redact;
 use super::sessions::Sessions;
@@ -50,7 +50,6 @@ use crate::reader::when::When;
 use crate::ship::lane::Lane;
 use crate::ship::leftovers::Leftovers;
 use crate::ship::macwait::{Hold, MacWait};
-use crate::ship::process::Process;
 use crate::ship::world::Real as Ship;
 use crate::signals::Signals;
 use crate::warmseed::{RealSeed, WarmSeed};
@@ -66,7 +65,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-const PROBE_LIMIT: Duration = Duration::from_secs(90);
 const CLOUD_START_LIMIT: Duration = Duration::from_secs(180);
 const BIN_DIRS: [&str; 4] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
 
@@ -101,7 +99,7 @@ impl Real {
         PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
     }
 
-    fn bin(name: &str) -> PathBuf {
+    pub(super) fn bin(name: &str) -> PathBuf {
         let home = Self::home().join(".local/bin");
         let dirs = BIN_DIRS.iter().map(PathBuf::from).chain([home]);
         dirs.map(|dir| dir.join(name))
@@ -387,13 +385,7 @@ impl Real {
             .collect();
         DiskSourceState {
             masters: Masters::of(state),
-            key_rests: Step::ALL.map(|step| {
-                if step.is_agy() {
-                    KeyRest::until(state, step, now)
-                } else {
-                    None
-                }
-            }),
+            key_rests: Step::ALL.map(|step| KeyRest::until(state, step, now)),
             quota: crate::reader::quota::read_file(state),
             credit_used_up_at,
             week_full,
@@ -601,16 +593,11 @@ impl SessionConfig for Real {
     }
 
     fn probe(&self) -> bool {
-        let mut claude = Command::new(Self::bin(Cli::Claude.word()));
-        claude.args(Cli::Claude.provider().info().login_probe_args);
-        let Ok(Some(ran)) = Process::output_within(&mut claude, PROBE_LIMIT) else {
-            return false;
-        };
-        let (out, err) = (
-            String::from_utf8_lossy(&ran.stdout),
-            String::from_utf8_lossy(&ran.stderr),
-        );
-        ran.status.success() && !out.trim().is_empty() && !Ends::login_end(&out, &err)
+        let answered = Probe::claude() == Probe::Answered;
+        if answered {
+            self.answered(&Step::Subscription);
+        }
+        answered
     }
 
     fn mac_holds(&self, h: &mut Hold) -> bool {
@@ -693,14 +680,13 @@ impl SessionSources for Real {
         held
     }
 
-    fn agy_refused(&self, step: &Step, words: &str, until: i64) {
-        KeyRest::rest(
-            &self.state(),
-            *step,
-            until,
-            Agy::refusal_why(words),
-            Timestamp::now(),
-        );
+    fn refused(&self, step: &Step, words: &str, until: i64) {
+        let why = if step.is_agy() {
+            Agy::refusal_why(words)
+        } else {
+            KeyRest::PLAN_WHY
+        };
+        KeyRest::rest(&self.state(), *step, until, why, Timestamp::now());
         let back = Self::back_at(until);
         self.say(&format!(
             "  {} refused: {words} · back {back}",
@@ -720,7 +706,7 @@ impl SessionSources for Real {
         self.say(&format!("  {}: 0 % quota left · back {back}", step.label()));
     }
 
-    fn agy_until(&self, steps: &[Step]) -> Option<i64> {
+    fn opens_at(&self, steps: &[Step]) -> Option<i64> {
         Self::source_state(&self.state(), Timestamp::now()).earliest_until(steps)
     }
 
@@ -765,8 +751,12 @@ impl SessionSources for Real {
         KeyRest::missed(&self.state(), *step)
     }
 
-    fn agy_ok(&self, step: &Step) {
-        KeyRest::no_miss(&self.state(), *step);
+    fn answered(&self, step: &Step) {
+        if step.is_agy() {
+            KeyRest::no_miss(&self.state(), *step);
+        } else if KeyRest::clear(&self.state(), *step) {
+            self.say(&format!("  {} answers again", step.label()));
+        }
     }
 
     fn read_quota(&self, force: bool) -> Option<crate::reader::quota::Quota> {

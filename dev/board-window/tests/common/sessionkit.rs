@@ -101,7 +101,7 @@ pub struct Fake {
     pub asked: Vec<(String, String)>,
     pub refusals: Vec<(String, i64)>,
     pub rested: Vec<Step>,
-    pub oks: u32,
+    pub answers: Vec<Step>,
     pub stopped: &'static str,
     pub red: VecDeque<Option<&'static str>>,
     pub macs: VecDeque<bool>,
@@ -170,7 +170,7 @@ pub fn world(runs: &[Run]) -> Fake {
         asked: vec![],
         refusals: vec![],
         rested: vec![],
-        oks: 0,
+        answers: vec![],
         stopped: "",
         red: VecDeque::new(),
         macs: VecDeque::new(),
@@ -217,7 +217,8 @@ pub fn neon_order() -> Vec<Step> {
 
 impl Fake {
     fn rests(&self, step: Step) -> bool {
-        self.slept.len() < self.refill && (self.hold.resting || self.rested.contains(&step))
+        self.slept.len() < self.refill
+            && ((step.is_agy() && self.hold.resting) || self.rested.contains(&step))
     }
 }
 
@@ -491,6 +492,7 @@ impl SessionSources for Roles {
                     .copied()
                     .unwrap_or(w.on_read)
                     .is_on(Step::Subscription)
+                    && !w.rests(*step)
             }
         }
     }
@@ -500,16 +502,16 @@ impl SessionSources for Roles {
             _ => true,
         }
     }
-    fn agy_refused(&self, step: &Step, words: &str, until: i64) {
+    fn refused(&self, step: &Step, words: &str, until: i64) {
         let mut w = self.borrow_mut();
         w.refusals.push((words.to_string(), until));
         w.rested.push(*step);
     }
-    fn agy_until(&self, steps: &[Step]) -> Option<i64> {
+    fn opens_at(&self, steps: &[Step]) -> Option<i64> {
         let w = self.borrow();
         steps
             .iter()
-            .any(|step| matches!(step, Step::Agy(..)) && w.rests(*step))
+            .any(|step| w.rests(*step))
             .then_some(1793000000)
     }
     fn room_on(&self, pools: &[Step]) -> Room {
@@ -552,8 +554,8 @@ impl SessionSources for Roles {
         }
         w.misses
     }
-    fn agy_ok(&self, _: &Step) {
-        self.borrow_mut().oks += 1;
+    fn answered(&self, step: &Step) {
+        self.borrow_mut().answers.push(*step);
     }
 }
 

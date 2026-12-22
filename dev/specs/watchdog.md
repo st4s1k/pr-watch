@@ -56,9 +56,10 @@ running for a runner) or stuck (the same rule, `lanehang.ts`); the line goes whe
 again only after the lane ran or restarted and then ran out of doctors again. If the Mac refuses a new process (os error
 35), the watchdog gives the try back and does no restart for 10 min (`state/.spawn-refused`).
 A doctor has no usage gate: the account's limit only, then again once it resets, not counted; at most 30 min
-later, since the watchdog looks at no lane while it waits. A login failure (`state/login-failed`, `login.ts`) is the same, with no
+later, since the watchdog looks at no lane while it waits. A login failure of the API credit (`state/login-failed`) is the same, with no
 wait: the doctor is again, not counted, and its next session starts once the login works. A lane that stopped while it is there gets
-no doctor: it starts again and waits for the login.
+no doctor: it starts again and waits for the login. A refusal of the Claude subscription writes no such file: that source
+rests (`state/subscription-until`), and the doctor runs on the next source or waits for the rest's end.
 What went wrong before the watchdog first started, or while `unwatch` had it off, is settled by whoever started it
 (the lane's `seen` in `state/lane-<lane>.json` holds the last handled line itself, so a change in how the board splits the lanes finds nothing twice; gone at `unwatch`). After the dev board's Stop nothing starts again.
 

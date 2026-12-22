@@ -364,6 +364,8 @@ parks and the queue goes on. An unparked item (the tools runner too) resumes fro
   running session finishes. The top Pause holds every job. Under the top Pause, a Resume of one runner or job ends
   the top Pause. Every other runner and job is then paused on its own. The tests job (`suite`) keeps its one Pause and stays out of that rule.
 - Login failed (2026-10-22, confirmed after Claude Code access dropped for 26 min while the health check stayed green and runners stopped): a session that ends on the login's words is a wait, never a failure; a probe finds when it works.
+  Since 2026-12-22 this holds every session only when the API credit was refused (`state/login-failed`). When the Claude subscription is refused, because the plan ended or the sign-in is gone, that source rests for an hour (`state/subscription-until` and `-why`) and the session goes on at once on its next source. With no other source it waits for the rest's end, then tries Claude again. The files stay after the hour and go when Claude answers. While they are there "Claude has room" is no, so in away mode the hand-over chat starts on Antigravity.
+  In away mode, with a Claude dev chat and no hand-over chat, the watchdog asks Claude itself (`watchdog/claudecheck.rs`): one tiny call every 30 minutes, and a second one 5 minutes after a first refusal. Two refusals in a row start the rest. An answer ends it. A server error, no network or a limit changes nothing.
 - Pushes wait for GitHub (VPN off, outage) instead of stopping; a release commit on main is replayed over
   (`board-window/src/cmds/mergedrivers.rs`), then held to the full check when code moved (`ship/push.rs`); one that
   fails goes to a fix session. Only a replay that cannot stops the runner.

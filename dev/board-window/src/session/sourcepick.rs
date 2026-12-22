@@ -185,7 +185,9 @@ impl<'a> SourcePick<'a> {
                         .quota
                         .is_some_and(|q| PoolQuota::step_exhausted_at(q, step, self.state.now))
             }
-            Step::Subscription => self.state.masters.is_on(Step::Subscription),
+            Step::Subscription => {
+                self.state.masters.is_on(step) && self.active_key_rest(step).is_none()
+            }
         }
     }
 
@@ -210,6 +212,14 @@ impl<'a> SourcePick<'a> {
         self.state.week_full && (self.state.job_waits || Chain::has_fallback(self.state.steps))
     }
 
+    pub fn subscription_rest(&self) -> Option<i64> {
+        let waits_for_it = self.state.steps.contains(&Step::Subscription)
+            && self.state.masters.is_on(Step::Subscription)
+            && !self.skips_subscription();
+        self.active_key_rest(Step::Subscription)
+            .filter(|_| waits_for_it)
+    }
+
     pub fn earliest_until(&self) -> Option<i64> {
         let now_sec = self.state.now.as_second();
         let skips_sub = self.skips_subscription();
@@ -223,14 +233,19 @@ impl<'a> SourcePick<'a> {
             if !self.state.masters.is_on(step) {
                 continue;
             }
-            if step.is_agy() {
-                take(self.active_key_rest(step));
-                take(self.pool_refill(step));
-            } else if step == Step::Api {
-                take(self.credit_until());
-            }
-            if step == Step::Subscription && skips_sub {
-                continue;
+            match step {
+                Step::Subscription if skips_sub => continue,
+                Step::Subscription => {
+                    if let Some(until) = self.active_key_rest(step) {
+                        take(Some(until));
+                        continue;
+                    }
+                }
+                Step::Agy(..) => {
+                    take(self.active_key_rest(step));
+                    take(self.pool_refill(step));
+                }
+                Step::Api => take(self.credit_until()),
             }
             for held in self.state.gate_held {
                 if held.step == step {
@@ -265,11 +280,12 @@ impl<'a> SourcePick<'a> {
         {
             return WaitWhy::PoolEmpty(min_refill);
         }
-        if self.state.steps.iter().any(|step| {
-            self.state.masters.is_on(*step)
-                && step.is_agy()
-                && self.active_key_rest(*step).is_some()
-        }) {
+        if self
+            .state
+            .steps
+            .iter()
+            .any(|step| self.state.masters.is_on(*step) && self.active_key_rest(*step).is_some())
+        {
             return WaitWhy::RestingKey;
         }
         if self.state.masters.is_on(Step::Api)

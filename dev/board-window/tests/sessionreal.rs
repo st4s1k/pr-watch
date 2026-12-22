@@ -1479,3 +1479,41 @@ fn a_runner_ended_from_outside_ends_its_session_and_all_below_it_and_says_so() {
         );
     }
 }
+
+const PLAN_GONE: &str = r#"#!/bin/sh
+echo '{"type":"system","subtype":"init","session_id":"s1","model":"claude-opus-5-5"}'
+echo '{"type":"result","subtype":"success","is_error":true,"result":"Claude Code can\u0027t use your Claude subscription, usually because your plan has ended","session_id":"s1"}'
+exit 1
+"#;
+
+#[test]
+fn a_claude_refusal_rests_the_subscription_an_hour_and_antigravity_goes_on() {
+    let h = home("claude-refused");
+    program(&h.top.join("bin/claude"), PLAN_GONE);
+    order_of(&h, &["subscription", "antigravity-gemini-api"]);
+    fs::write(h.tools.join("state/antigravity.on"), "x").unwrap();
+    fs::write(h.tools.join("state/gate.json"), r#"{"mode":"whole"}"#).unwrap();
+    let (repo, end) = (h.repo.display().to_string(), h.top.join("end.json"));
+    h.run_with(
+        &[
+            "session",
+            "build",
+            &repo,
+            &end.display().to_string(),
+            "Do the task.",
+            "--over",
+            &h.out.join("agy").display().to_string(),
+        ],
+        &[("GEMINI_KEYCHAIN", "gem-made-up")],
+    );
+    let rest = |ending: &str| {
+        let file = h.tools.join(format!("state/subscription-{ending}"));
+        text(&file.display().to_string())
+    };
+    let until: i64 = rest("until").trim().parse().unwrap();
+    let ahead = until - jiff::Timestamp::now().as_second();
+    assert!((ahead - 3600).abs() < 120, "{ahead}: {}", h.log());
+    assert_eq!(rest("why"), "plan or sign-in\n");
+    assert!(!h.tools.join("state/login-failed").exists());
+    assert!(h.out("agy").starts_with("gemini-4-neon"), "{}", h.log());
+}

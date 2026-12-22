@@ -7,6 +7,7 @@ use prw_dev::reader::settings::{
 use prw_dev::reader::sources::{Orders, Pool, Step, Way};
 use prw_dev::session::chain::{Chain, ChainSources};
 use prw_dev::session::masters::Masters;
+use prw_dev::session::pool::KeyRest;
 use prw_dev::session::sourcepick::{OnGate, Pick, SourcePick, SourceState, WaitWhy};
 use prw_dev::session::world::Real;
 use prw_dev::session::{Opts, Settings};
@@ -238,7 +239,7 @@ fn source_pick_table_and_both_disk_loaders_agree() {
         Masters::ALL.with(SUB, false),
         Masters::NONE,
     ];
-    let rests = [None, Some(CSUB), Some(GSUB)];
+    let rests = [None, Some(CSUB), Some(GSUB), Some(SUB)];
     let quotas = [QuotaKind::Ok, QuotaKind::Empty, QuotaKind::Unknown];
     let credits = [CreditKind::Ok, CreditKind::UsedUp, CreditKind::Expired];
     let pins = [None, Some(GSUB), Some(CSUB)];
@@ -785,4 +786,39 @@ fn fallback_pools_uses_live_step_open_from_idx_and_skips_exhausted_signin() {
             has_fallback: false,
         }
     );
+}
+
+#[test]
+fn the_subscription_rests_by_its_own_file_until_the_rests_end() {
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("sp-sub-rest-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let now = jiff::Timestamp::from_second(1_800_000_000).unwrap();
+    let ends = now.as_second() + 3600;
+    KeyRest::rest(&dir, SUB, ends, "plan or sign-in", now);
+    let files: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|file| file.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert!(
+        files.iter().all(|name| !name.contains("antigravity")),
+        "{files:?}"
+    );
+
+    let resting = Real::source_state(&dir, now);
+    assert!(!resting.step_ready(SUB));
+    assert_eq!(resting.earliest_until(&[SUB]), Some(ends));
+    let Pick::Waits { why, until, .. } = resting
+        .as_pick(&[SUB], Source::Order, false, false)
+        .decide_held()
+    else {
+        panic!("a resting source is not picked")
+    };
+    assert_eq!((why, until), (WaitWhy::RestingKey, Some(ends)));
+
+    let over = Real::source_state(&dir, jiff::Timestamp::from_second(ends).unwrap());
+    assert!(over.step_ready(SUB));
+    assert_eq!(over.earliest_until(&[SUB]), None);
+    let _ = std::fs::remove_dir_all(&dir);
 }

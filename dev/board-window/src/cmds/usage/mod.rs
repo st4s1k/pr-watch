@@ -5,6 +5,7 @@ mod falls;
 pub mod figures;
 pub mod gate;
 pub mod gatehook;
+pub(crate) mod kept;
 pub(crate) mod lines;
 pub(crate) mod logs;
 pub mod look;
@@ -129,6 +130,10 @@ impl World {
 
     pub fn report_text(&self, now: i64) -> String {
         Report::text(self, now)
+    }
+
+    pub fn refresh(&self, now: i64) {
+        real::Real::live(self, now);
     }
 
     fn session(&self, sids: &[String]) -> String {

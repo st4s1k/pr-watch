@@ -19,6 +19,7 @@ pub mod masters;
 pub mod opts;
 mod outside;
 pub mod pool;
+pub mod probe;
 mod prompt;
 pub mod quota;
 pub mod rampeak;
@@ -55,11 +56,12 @@ use agy::{Agy, MOST_DEAF_RETRIES};
 use chain::{Chain, ChainSources};
 use clock::Clock;
 use config::SessionConfig;
-use ends::{ClassifyCtx, EndCtx, Ended};
+use ends::{ClassifyCtx, EndCtx, Ended, Ends};
 use files::{BeforeCtx, FinishCtx, SessionFiles};
 use goeson::GoesOn;
 use jiff::tz::TimeZone;
 use limitwait::LimitWait;
+use pool::KeyRest;
 use prompt::Prompt;
 use prw_core::cli::headless::Headless;
 use prw_core::cli::Cli;
@@ -706,7 +708,10 @@ impl<'a> Session<'a> {
             return Err(End::waits_for_source());
         }
         if chain.told.is_none() {
-            if chain.walk.waits(chain.masters) {
+            if let Some(until) = self.subscription_rest(chain) {
+                self.state
+                    .say(&self.rest_wait_line(label, &chain.steps, until));
+            } else if chain.walk.waits(chain.masters) {
                 let line = self.held_wait_line(
                     label,
                     chain.walk.pick,
@@ -809,8 +814,8 @@ impl<'a> Session<'a> {
     ) -> Result<Option<String>, End> {
         match ended {
             Ended::Result(result) => {
-                if matches!(turn.step, Step::Agy(..)) {
-                    self.sources.agy_ok(&turn.step);
+                if turn.step.is_agy() || !Self::result_of(turn.text).is_empty() {
+                    self.sources.answered(&turn.step);
                 }
                 Ok(Some(result))
             }
@@ -856,7 +861,10 @@ impl<'a> Session<'a> {
                 ));
                 Ok(Some(String::new()))
             }
-            Ended::LoginFailed => {
+            Ended::ClaudeRefused if turn.step == Step::Subscription => {
+                Ok(self.advance_claude_refused(chain, run, turn))
+            }
+            Ended::ClaudeRefused => {
                 Waits::login_failed(self.clock, self.state);
                 Ok(Some(String::new()))
             }
@@ -918,6 +926,45 @@ impl<'a> Session<'a> {
             "  {} session: the API credit ran out: it goes on at once {next}",
             turn.label
         ));
+        run.resume_after_cut(&turn.outcome.sid_text, &turn.outcome.own_sid);
+        None
+    }
+
+    fn advance_claude_refused(
+        &self,
+        chain: &mut WalkChain,
+        run: &mut Run,
+        turn: &StepTurn,
+    ) -> Option<String> {
+        self.sources.refused(
+            &turn.step,
+            &Ends::refusal_line(turn.text, turn.err),
+            self.clock.now().as_second() + KeyRest::CLAUDE_REST,
+        );
+        chain.tried[turn.at] = true;
+        let next_at = self.next_ready_from(
+            0,
+            &chain.steps,
+            &chain.tried,
+            chain.walk,
+            chain.masters,
+            &mut chain.quota,
+        );
+        if let Some(next_at) = next_at {
+            self.state.say(&format!(
+                "  {} session: Claude refused it for the plan or the sign-in: it goes on at once {}",
+                turn.label,
+                Self::goes(chain.steps[next_at])
+            ));
+        } else if !self.no_source_yet(
+            &chain.steps,
+            chain.walk,
+            self.sources.masters(),
+            &chain.quota,
+        ) {
+            return Some(String::new());
+        }
+        chain.picked = Some(next_at.unwrap_or(chain.steps.len()));
         run.resume_after_cut(&turn.outcome.sid_text, &turn.outcome.own_sid);
         None
     }
@@ -989,7 +1036,7 @@ impl<'a> Session<'a> {
         chain.deaf_tries = 0;
         run.out_till = Agy::deaf_until(self.clock.now());
         self.sources
-            .agy_refused(&turn.step, "its hooks were not loaded", run.out_till);
+            .refused(&turn.step, "its hooks were not loaded", run.out_till);
         chain.tried[turn.at] = true;
         let Some(next_at) = self.next_ready_from(
             0,
@@ -1055,7 +1102,7 @@ impl<'a> Session<'a> {
                     run.out_till = run.out_till.max(until);
                     self.sources.agy_exhausted(&turn.step, run.out_till);
                 } else {
-                    self.sources.agy_refused(&turn.step, &line, run.out_till);
+                    self.sources.refused(&turn.step, &line, run.out_till);
                 }
             } else if !chain.agy_retried {
                 if let Some(err) = Agy::server_error(turn.err) {
@@ -1239,12 +1286,16 @@ impl<'a> Session<'a> {
         let mut credit_used_up_at = None;
         for &step in steps {
             if !self.sources.ready(&step) {
-                if step == Step::Api {
-                    credit_used_up_at = Some(now_sec);
-                } else if step.is_agy() {
-                    key_rests[SourceState::step_index(step)] = Some(now_sec + 1);
-                } else {
-                    masters = masters.with(step, false);
+                let rest = &mut key_rests[SourceState::step_index(step)];
+                match step {
+                    Step::Api => credit_used_up_at = Some(now_sec),
+                    Step::Agy(..) => *rest = Some(now_sec + 1),
+                    Step::Subscription => {
+                        *rest = self.sources.opens_at(&[step]);
+                        if rest.is_none() {
+                            masters = masters.with(step, false);
+                        }
+                    }
                 }
             }
         }
@@ -1386,7 +1437,8 @@ impl<'a> Session<'a> {
     ) -> bool {
         let state = self.source_state(steps, walk, masters, quota.last.as_ref(), self.clock.now());
         let pick = SourcePick::new(state);
-        (walk.waits(masters) && !steps.iter().any(|s| pick.step_ready(*s)))
+        let one_opens = walk.waits(masters) || pick.subscription_rest().is_some();
+        (one_opens && !steps.iter().any(|s| pick.step_ready(*s)))
             || quota.gated.any()
             || pick.skips_subscription()
     }
@@ -1424,6 +1476,22 @@ impl<'a> Session<'a> {
         } else {
             format!("Claude subscription skipped: usage gate ({figs})")
         }
+    }
+
+    fn subscription_rest(&self, chain: &WalkChain) -> Option<i64> {
+        let now = self.clock.now();
+        let state = self.source_state(&chain.steps, chain.walk, chain.masters, None, now);
+        SourcePick::new(state).subscription_rest()
+    }
+
+    fn rest_wait_line(&self, label: &str, steps: &[Step], until: i64) -> String {
+        let when = When::back(until, self.clock.now(), &TimeZone::system(), "").unwrap_or_default();
+        let others = if steps.iter().any(|step| *step != Step::Subscription) {
+            " and no other source can run"
+        } else {
+            ""
+        };
+        format!("  {label} session: Claude subscription rests until {when}{others}: it waits")
     }
 
     fn held_wait_line(
@@ -1489,7 +1557,7 @@ impl<'a> Session<'a> {
     }
 
     fn refill(&self, steps: &[Step]) -> Option<i64> {
-        self.sources.agy_until(steps)
+        self.sources.opens_at(steps)
     }
 
     fn goes(step: Step) -> String {

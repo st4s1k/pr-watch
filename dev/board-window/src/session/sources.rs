@@ -27,18 +27,18 @@ pub trait SessionSources {
     fn agy_key(&self, _step: &Step) -> bool {
         true
     }
-    fn agy_refused(&self, step: &Step, words: &str, until: i64);
+    fn refused(&self, step: &Step, words: &str, until: i64);
     fn agy_exhausted(&self, step: &Step, until: i64) {
-        self.agy_refused(step, "quota exhausted", until);
+        self.refused(step, "quota exhausted", until);
     }
-    fn agy_until(&self, steps: &[Step]) -> Option<i64>;
+    fn opens_at(&self, steps: &[Step]) -> Option<i64>;
     fn room_on(&self, pools: &[Step]) -> Room;
     fn week_full(&self) -> bool {
         false
     }
     fn waits_for_room(&self, label: &str, back: Option<i64>, full: bool, why: &str);
     fn agy_missed(&self, step: &Step) -> u32;
-    fn agy_ok(&self, step: &Step);
+    fn answered(&self, step: &Step);
     fn read_quota(&self, _force: bool) -> Option<crate::reader::quota::Quota> {
         None
     }

@@ -12,6 +12,7 @@ use crate::cmds::files::Who;
 use crate::cmds::lanemark::LaneMark;
 use crate::cmds::survived::Survived;
 use crate::cmds::targetsweep::TargetSweep;
+use crate::cmds::usage::kept::KeptUsage;
 use crate::cmds::{files, groomcheck, healthcheck};
 use crate::control::holds::{Holds, Kind, Pause, Stop, ALL};
 use crate::control::runners::{LoopSessions, WATCHDOG};
@@ -23,9 +24,11 @@ use crate::loops::pass::Pass;
 use crate::reader::log::PastLog;
 use crate::reader::procs::{self, Proc};
 use crate::reader::sessions::work_of;
+use crate::reader::sources::{Pool, Step, Way};
 use crate::reader::Kept;
 use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
+use crate::session::pool::KeyRest;
 use crate::session::{End, Opts};
 use crate::ship::cargo::Cargo;
 use crate::ship::clock::Clock as _;
@@ -267,13 +270,8 @@ impl Sessions for Real {
     }
 
     fn claude_has_room(&self) -> bool {
-        let world = crate::cmds::usage::World::real(&self.tools);
-        let now = self.seconds() * 1000;
-        let rows =
-            crate::cmds::usage::logs::Logs::new(&world).since(now - crate::cmds::usage::WEEK);
-        crate::cmds::usage::week::Reading::read(&world, now, &rows).is_none_or(|r| {
-            r.used < 100.0 && (r.no_window || r.window.is_none_or(|win| win < 100.0))
-        })
+        crate::cmds::usage::World::real(&self.tools).refresh(self.seconds() * 1000);
+        claude_has_room_in(&DevHome::of(&self.tools), jiff::Timestamp::now())
     }
 
     fn agy_has_room(&self) -> bool {
@@ -538,17 +536,16 @@ pub fn dev_chat_provider_in(
     None
 }
 
+pub fn claude_has_room_in(home: &Path, now: jiff::Timestamp) -> bool {
+    !KeyRest::is_there(&home.join("state"), Step::Subscription)
+        && KeptUsage::read(home, now).is_none_or(|kept| kept.has_room())
+}
+
 pub fn agy_has_room_in(state: &Path, now: jiff::Timestamp) -> bool {
     let ds = crate::session::world::Real::source_state(state, now);
     [
-        crate::reader::sources::Step::Agy(
-            crate::reader::sources::Pool::Claude,
-            crate::reader::sources::Way::Subscription,
-        ),
-        crate::reader::sources::Step::Agy(
-            crate::reader::sources::Pool::Gemini,
-            crate::reader::sources::Way::Subscription,
-        ),
+        Step::Agy(Pool::Claude, Way::Subscription),
+        Step::Agy(Pool::Gemini, Way::Subscription),
     ]
     .iter()
     .any(|&step| ds.step_ready(step))

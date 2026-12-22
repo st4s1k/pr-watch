@@ -226,10 +226,10 @@ impl SessionSources for QuotaWorld {
             .get(step)
             .is_none_or(|until| self.now.get() >= *until)
     }
-    fn agy_refused(&self, step: &Step, _words: &str, until: i64) {
+    fn refused(&self, step: &Step, _words: &str, until: i64) {
         self.refused_until.borrow_mut().insert(*step, until);
     }
-    fn agy_until(&self, steps: &[Step]) -> Option<i64> {
+    fn opens_at(&self, steps: &[Step]) -> Option<i64> {
         let now = self.now.get();
         let map = self.refused_until.borrow();
         steps
@@ -254,7 +254,7 @@ impl SessionSources for QuotaWorld {
     fn agy_missed(&self, _step: &Step) -> u32 {
         0
     }
-    fn agy_ok(&self, _step: &Step) {}
+    fn answered(&self, _step: &Step) {}
     fn read_quota(&self, force: bool) -> Option<Quota> {
         self.reads.borrow_mut().push(force);
         let q = QuotaRead::refresh_bin(

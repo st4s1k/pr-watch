@@ -23,6 +23,9 @@ use std::collections::VecDeque;
 
 const QUOTA: &str = "error: Individual quota reached. Resets in 2h49m28s.\nAGY_ERROR: {\"short_error\":\"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 2h49m28s.\"}\n";
 const READY: &str = "READY abc1234 build\n";
+const PLAN_ENDED: &str = "Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is past due · Pay or renew at https://claude.ai/settings/billing (if you just paid, try again shortly)";
+const NOT_IN_PLAN: &str = "Claude Code isn't included in your plan · Upgrade to Pro to keep going: https://claude.ai/upgrade (if you just paid, try again shortly)";
+const REFUSED_FOR: i64 = 3600;
 const GEMINI_SUB: Step = Step::Agy(Pool::Gemini, Way::Subscription);
 const GEMINI_API: Step = Step::Agy(Pool::Gemini, Way::Api);
 
@@ -519,19 +522,33 @@ fn its_stop_while_it_waits_ends_it_and_a_stop_already_there_holds_no_start() {
     );
 }
 
+fn refused_run(words: &'static str) -> Run {
+    Run {
+        answer: words,
+        sid: "s1",
+        ..Run::default()
+    }
+}
+
+fn said_count(w: &Fake, words: &str) -> usize {
+    w.said.iter().filter(|line| line.contains(words)).count()
+}
+
+fn an_hour_from_now() -> i64 {
+    NOW.parse::<Timestamp>().unwrap().as_second() + REFUSED_FOR
+}
+
 #[test]
-fn the_login_gone_writes_login_failed_and_a_result_line_wins() {
+fn a_refusal_on_the_api_credit_writes_login_failed_and_a_result_line_wins() {
     let said = "Your organization has disabled Claude subscription access for Claude Code\n";
-    let mut w = world(&[
-        Run {
-            answer: said,
-            sid: "s1",
-            ..Run::default()
-        },
-        answered(READY),
-    ]);
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Api, Step::Subscription]),
+        api_ready: true,
+        ..world(&[refused_run(said), answered(READY)])
+    };
     let end = run(&mut w, "x", "build");
-    assert_eq!(w.calls.len(), 1);
+    assert_eq!(bins(&w), ["api"]);
     assert_eq!(
         (
             end.result.as_str(),
@@ -544,7 +561,120 @@ fn the_login_gone_writes_login_failed_and_a_result_line_wins() {
     assert_eq!(w.login, "17:32\n1000\n");
     let mut done = world(&[answered("Invalid API key\nREADY abc1234 build\n")]);
     assert!(!run(&mut done, "x", "build").cutoff.login);
-    assert_eq!(done.login, "");
+    assert_eq!((done.login.as_str(), done.refusals.len()), ("", 0));
+    assert_eq!(done.answers, [Step::Subscription]);
+}
+
+#[test]
+fn an_ended_plan_rests_the_subscription_an_hour_and_the_next_source_goes_on_at_once() {
+    for words in [PLAN_ENDED, NOT_IN_PLAN] {
+        let mut w = Fake {
+            agy: true,
+            pick: Some(Source::Order),
+            order: Some(vec![Step::Subscription, GEMINI_SUB]),
+            ..world(&[refused_run(words), answered(READY)])
+        };
+        let end = run(&mut w, "x", "build");
+        assert_eq!(bins(&w), ["claude", "agy"], "{:?}", w.said);
+        assert_eq!(end.result, "READY abc1234 build");
+        assert_eq!(w.rested, [Step::Subscription]);
+        assert_eq!(w.refusals, [(words.to_string(), an_hour_from_now())]);
+        assert_eq!((w.login.as_str(), w.slept.len()), ("", 0));
+        assert_eq!(w.answers, [GEMINI_SUB], "a refusal is no answer");
+    }
+}
+
+#[test]
+fn an_ended_plan_with_no_other_source_waits_for_the_rests_end_and_tries_claude_again() {
+    let sources = [
+        (Some(Source::Subscription), None),
+        (Some(Source::Order), None),
+        (Some(Source::Order), Some(Step::Subscription)),
+    ];
+    for (pick, pinned) in sources {
+        let mut w = Fake {
+            pick,
+            pinned,
+            order: Some(vec![Step::Subscription]),
+            refill: 3,
+            ..world(&[refused_run(PLAN_ENDED), answered(READY)])
+        };
+        let end = run(&mut w, "x", "build");
+        assert_eq!(end.result, "READY abc1234 build", "{:?}", w.said);
+        assert_eq!(bins(&w), ["claude", "claude"]);
+        assert_eq!(w.slept, [60, 60, 60]);
+        assert_eq!(said_count(&w, "is off"), 0, "{:?}", w.said);
+        assert_eq!(said_count(&w, "usage gate"), 0, "{:?}", w.said);
+        assert_eq!(
+            said_count(&w, "Claude subscription rests until"),
+            1,
+            "{:?}",
+            w.said
+        );
+        assert_eq!(w.login, "");
+    }
+}
+
+#[test]
+fn a_caller_that_does_not_wait_gets_the_refused_session_back_as_one_that_waits_for_a_source() {
+    let mut w = Fake {
+        pick: Some(Source::Subscription),
+        ..world(&[refused_run(PLAN_ENDED), answered(READY)])
+    };
+    let end = run_session(
+        &mut w,
+        "x",
+        "build",
+        Opts {
+            no_source_wait: true,
+            ..Opts::default()
+        },
+    );
+    assert!(end.waits(), "{}", end.result);
+    assert_eq!((w.calls.len(), w.slept.len()), (1, 0));
+}
+
+#[test]
+fn a_done_mark_with_no_word_from_claude_is_no_answer_of_claude() {
+    let mut w = world(&[refused_run(PLAN_ENDED)]);
+    let mut built = || true;
+    let end = run_session(
+        &mut w,
+        "x",
+        "build",
+        Opts {
+            done: Some(&mut built),
+            ..Opts::default()
+        },
+    );
+    assert_eq!(end.result, "READY build");
+    assert_eq!(w.answers, []);
+}
+
+#[test]
+fn an_ended_plan_or_sign_in_is_a_refusal_and_a_passing_fault_is_none() {
+    for said in [
+        PLAN_ENDED,
+        NOT_IN_PLAN,
+        "Claude Code can't use your Claude subscription, usually because your organization's payment is past due, its plan has ended, or you don't have a seat that includes Claude Code",
+        "Login expired · Run /login to sign in again, or re-authenticate your Anthropic profile",
+        "Failed to authenticate. API Error: 401 OAuth access token is invalid.",
+    ] {
+        assert!(Ends::claude_refused(said, ""), "{said}");
+        assert!(Ends::claude_refused("", said), "{said}");
+        assert!(!Ends::offline(said, ""), "{said}");
+        assert_eq!(Ends::refusal_line(&format!("one\n{said}\n"), ""), said);
+    }
+    for said in [
+        "Failed to refresh OAuth token: another Claude Code process is refreshing it or exited mid-refresh",
+        "Failed to refresh OAuth token: the disk that holds the Claude Code config directory (~/.claude by default), or your disk quota on it, is full",
+        "Failed to refresh OAuth token: can't save to the Keychain. If locked, run `security unlock-keychain`",
+        "Failed to authenticate. API Error: 503 Service Unavailable",
+    ] {
+        assert!(!Ends::claude_refused(said, ""), "{said}");
+        assert!(!Ends::claude_refused("", said), "{said}");
+        assert!(Ends::offline(said, ""), "it goes on later: {said}");
+    }
 }
 
 #[test]
@@ -957,7 +1087,9 @@ fn a_build_goes_neon_then_claude_code() {
                 && w.refusals[0].0.contains("Resets in 2h49m28s")
         );
         assert!(
-            w.slept.is_empty() && w.oks == 0 && !w.said.iter().any(|line| line.contains("cut off"))
+            w.slept.is_empty()
+                && !w.answers.iter().any(Step::is_agy)
+                && !w.said.iter().any(|line| line.contains("cut off"))
         );
         let partway: Vec<&String> = w
             .said
@@ -984,7 +1116,10 @@ fn a_build_goes_neon_then_claude_code() {
         }])
     };
     run(&mut neon_answers, "Do it.", "build");
-    assert_eq!((bins(&neon_answers), neon_answers.oks), (vec!["agy"], 1));
+    assert_eq!(
+        (bins(&neon_answers), neon_answers.answers.len()),
+        (vec!["agy"], 1)
+    );
     assert_eq!(
         neon_answers.said.last().unwrap(),
         "  build session: READY abc1234 build · Antigravity 5 tokens · gemini-4-neon · high"
@@ -1456,7 +1591,7 @@ fn the_ends_words_are_read() {
                 Ends::limited(answer, err),
                 Ends::fable_limited(answer, err),
                 Ends::offline(answer, err),
-                Ends::login_end(answer, err),
+                Ends::claude_refused(answer, err),
                 Ends::credit_gone(answer, err)
             ],
             expected,
@@ -1464,7 +1599,7 @@ fn the_ends_words_are_read() {
         );
     }
     for said in ["Your organization has disabled Claude subscription access for Claude Code · Use an Anthropic API key instead", "Please run /login", "OAuth token has expired", "ENOTFOUND", "ETIMEDOUT"] {
-        assert!(Ends::login_end(said, "") != Ends::offline(said, ""), "{said}");
+        assert!(Ends::claude_refused(said, "") != Ends::offline(said, ""), "{said}");
     }
     assert_eq!(
         Ends::limit_line("API Error: Rate limit\n", &format!("{resets}\n")),
@@ -4408,9 +4543,14 @@ fn log_lines_match_byte_for_byte_across_all_end_kinds() {
         ]
     );
 
-    let mut login = world(&[answered(
-        "Your organization has disabled Claude subscription access for Claude Code\n",
-    )]);
+    let mut login = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Api, Step::Subscription]),
+        api_ready: true,
+        ..world(&[answered(
+            "Your organization has disabled Claude subscription access for Claude Code\n",
+        )])
+    };
     run(&mut login, "Do it.", "build");
     assert_eq!(
         login.said,
@@ -4656,7 +4796,7 @@ fn three_deaf_agy_starts_rest_the_source_for_ten_minutes_and_move_on() {
         [("its hooks were not loaded".to_string(), now_s() + 600)]
     );
     assert_eq!(w.misses, 0);
-    assert_eq!(w.oks, 0);
+    assert!(!w.answers.iter().any(Step::is_agy));
     assert!(
         w.said.iter().any(
             |l| l == "  build session: its hooks were not loaded: it is started again (1 of 2)"

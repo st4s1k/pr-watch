@@ -1,5 +1,6 @@
 pub mod alerts;
 pub mod autoscale;
+pub mod claudecheck;
 pub mod clock;
 pub mod cure;
 pub mod daily;

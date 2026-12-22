@@ -257,3 +257,65 @@ fn first_words_week_line_starts_with_the_local_time_now() {
         "{week_line} (expected {before} or {after})"
     );
 }
+
+fn room_at(home: &std::path::Path, now: Timestamp, reading: Option<&Value>) -> bool {
+    let live = home.join("usage/usage-live.json");
+    match reading {
+        Some(reading) => fs::write(live, reading.to_string()).unwrap(),
+        None => {
+            let _ = fs::remove_file(live);
+        }
+    }
+    DevChat::claude_has_room(home, now)
+}
+
+#[test]
+fn claude_has_no_room_while_it_refuses_or_while_the_week_or_the_window_is_full() {
+    use prw_dev::reader::sources::Step;
+    use prw_dev::session::pool::KeyRest;
+    let w = World::new("claude-room");
+    let (home, state) = (w.0.join("home"), w.0.join("home/state"));
+    fs::create_dir_all(&state).unwrap();
+    fs::create_dir_all(home.join("usage")).unwrap();
+    let now = Timestamp::from_second(1_800_000_000).unwrap();
+    let later = |hours: i64| (now + jiff::SignedDuration::from_hours(hours)).to_string();
+    let reading = |week: f64, window: Value, window_reset: Value| json!({"week": week, "week_reset": later(96), "window": window, "window_reset": window_reset});
+    let light = reading(7.0, json!(10), json!(later(2)));
+
+    assert!(room_at(&home, now, None), "no reading and no refusal");
+    assert!(room_at(&home, now, Some(&light)));
+    assert!(!room_at(
+        &home,
+        now,
+        Some(&reading(100.0, json!(10), json!(later(2))))
+    ));
+    assert!(!room_at(
+        &home,
+        now,
+        Some(&reading(7.0, json!(100), json!(later(2))))
+    ));
+    assert!(
+        room_at(
+            &home,
+            now,
+            Some(&reading(7.0, json!(100), json!(later(-1))))
+        ),
+        "the window is over"
+    );
+    assert!(
+        room_at(&home, now, Some(&reading(7.0, Value::Null, Value::Null))),
+        "a plan with no window"
+    );
+
+    let ends = now.as_second() + 3600;
+    KeyRest::rest(&state, Step::Subscription, ends, "plan or sign-in", now);
+    assert!(!room_at(&home, now, Some(&light)), "refused at 7 %");
+    assert!(!room_at(&home, now, None), "refused with no reading");
+    let after = Timestamp::from_second(ends + 60).unwrap();
+    assert!(
+        !room_at(&home, after, Some(&light)),
+        "the rest's end is no answer"
+    );
+    KeyRest::clear(&state, Step::Subscription);
+    assert!(room_at(&home, after, Some(&light)), "Claude answered");
+}

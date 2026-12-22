@@ -1,5 +1,6 @@
 use crate::away::Away;
 use crate::cmds::usage::chatroom::ChatRoom;
+use crate::cmds::usage::kept::KeptUsage;
 use crate::decisionlist::DecisionList;
 use crate::topics;
 use jiff::tz::TimeZone;
@@ -108,27 +109,7 @@ impl DevChat {
     }
 
     pub fn claude_has_room(home: &Path, now: Timestamp) -> bool {
-        let usage = home.join("usage");
-        for name in ["usage-live.json", "usage-anchor.json"] {
-            let Ok(text) = fs::read_to_string(usage.join(name)) else {
-                continue;
-            };
-            let Ok(value) = serde_json::from_str::<Value>(&text) else {
-                continue;
-            };
-            let Some(reset) = value["week_reset"]
-                .as_str()
-                .and_then(|raw| raw.parse::<Timestamp>().ok())
-            else {
-                continue;
-            };
-            if reset > now {
-                if let Some(week) = value["week"].as_f64() {
-                    return week < 100.0;
-                }
-            }
-        }
-        true
+        crate::watchdog::world::claude_has_room_in(home, now)
     }
 
     pub fn claude_has_room_now(home: &Path) -> bool {
@@ -144,44 +125,28 @@ impl DevChat {
     }
 
     pub fn usage_room_line(home: &Path, now: Timestamp) -> Option<String> {
-        let usage = home.join("usage");
-        for name in ["usage-live.json", "usage-anchor.json"] {
-            let Ok(text) = fs::read_to_string(usage.join(name)) else {
-                continue;
-            };
-            let Ok(value) = serde_json::from_str::<Value>(&text) else {
-                continue;
-            };
-            let (Some(used), Some(reset)) = (
-                value["week"].as_f64(),
-                value["week_reset"]
-                    .as_str()
-                    .and_then(|raw| raw.parse::<Timestamp>().ok()),
-            ) else {
-                continue;
-            };
-            if reset <= now {
-                continue;
-            }
-            let tz = TimeZone::system();
-            let (line, until, room) =
-                ChatRoom::room(used, now.as_millisecond(), reset.as_millisecond(), &tz);
-            let when = Timestamp::from_millisecond(until)
-                .ok()
-                .map(|t| t.to_zoned(tz.clone()).strftime("%A %H:%M").to_string())
-                .unwrap_or_default();
-            let now_str = now.to_zoned(tz.clone()).strftime("%H:%M").to_string();
-            let reset_str = reset.to_zoned(tz).strftime("%A %H:%M").to_string();
-            let price = fs::read_to_string(usage.join("usage-calibration.json"))
-                .ok()
-                .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-                .as_ref()
-                .and_then(ChatRoom::price);
-            return Some(ChatRoom::room_words(
-                &now_str, used, &line, room, &when, &reset_str, price,
-            ));
-        }
-        None
+        let KeptUsage {
+            week: used,
+            week_reset: reset,
+            ..
+        } = KeptUsage::read(home, now)?;
+        let tz = TimeZone::system();
+        let (line, until, room) =
+            ChatRoom::room(used, now.as_millisecond(), reset.as_millisecond(), &tz);
+        let when = Timestamp::from_millisecond(until)
+            .ok()
+            .map(|t| t.to_zoned(tz.clone()).strftime("%A %H:%M").to_string())
+            .unwrap_or_default();
+        let now_str = now.to_zoned(tz.clone()).strftime("%H:%M").to_string();
+        let reset_str = reset.to_zoned(tz).strftime("%A %H:%M").to_string();
+        let price = fs::read_to_string(home.join("usage/usage-calibration.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+            .as_ref()
+            .and_then(ChatRoom::price);
+        Some(ChatRoom::room_words(
+            &now_str, used, &line, room, &when, &reset_str, price,
+        ))
     }
 
     pub fn first_words_for(checkout: &Path, home: &Path, cli: Cli) -> String {

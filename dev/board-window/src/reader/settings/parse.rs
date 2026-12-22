@@ -525,7 +525,7 @@ fn rests(kept: &mut Kept, state: &Path) -> BTreeMap<String, Rest> {
             .map_or_else(String::new, |text| text.trim().to_string());
         Rest { until, why }
     };
-    Step::AGY
+    Step::ALL
         .iter()
         .map(|step| (step.word().to_string(), rest_of(kept, *step)))
         .collect()
@@ -744,13 +744,7 @@ impl Settings {
         job_waits: bool,
         now: jiff::Timestamp,
     ) -> SourceState<'a> {
-        let key_rests = Step::ALL.map(|step| {
-            if step.is_agy() {
-                self.rest_of(step).ahead(now.as_second())
-            } else {
-                None
-            }
-        });
+        let key_rests = Step::ALL.map(|step| self.rest_of(step).ahead(now.as_second()));
         SourceState {
             steps,
             pick,

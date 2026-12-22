@@ -1,4 +1,5 @@
 use super::autoscale::{AutoScale, RealAutoScale};
+use super::claudecheck::RealClaudeSource;
 use super::clock::Clock;
 use super::daily::Daily;
 use super::doctor::Doctor;
@@ -162,7 +163,8 @@ impl<'a> Watch<'a> {
             Daily::dig_look(self.state, self.sessions, self.releases);
         });
         self.guarded("dev chat handover", || {
-            Handover::look(self.state, self.sessions);
+            let claude = RealClaudeSource::at(Path::new(&self.state.tools()));
+            Handover::look(self.clock, self.state, self.sessions, &claude);
         });
         self.guarded("auto-scale workers", || {
             let scale = RealAutoScale::at(Path::new(&self.state.tools()), self.sessions);

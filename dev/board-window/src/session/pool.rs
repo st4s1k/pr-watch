@@ -8,13 +8,15 @@ pub struct KeyRest;
 
 impl KeyRest {
     pub const QUOTA_WHY: &'static str = "quota";
+    pub const PLAN_WHY: &'static str = "plan or sign-in";
+    pub const CLAUDE_REST: i64 = 3600;
 
     pub fn until_file(step: Step) -> String {
-        format!("antigravity-{}-until", Self::part(step))
+        format!("{}-until", step.word())
     }
 
     pub fn why_file(step: Step) -> String {
-        format!("antigravity-{}-why", Self::part(step))
+        format!("{}-why", step.word())
     }
 
     pub fn why(state: &Path, step: Step) -> String {
@@ -23,11 +25,7 @@ impl KeyRest {
     }
 
     fn misses_file(step: Step) -> String {
-        format!("antigravity-{}-misses", Self::part(step))
-    }
-
-    fn part(step: Step) -> String {
-        step.word().trim_start_matches("antigravity-").to_string()
+        format!("{}-misses", step.word())
     }
 
     pub fn of_text(text: &str, file: &str) -> Result<Option<i64>, Error> {
@@ -48,6 +46,10 @@ impl KeyRest {
         let text = fs::read_to_string(state.join(Self::until_file(step))).ok()?;
         let until = Self::of_text(&text, &Self::until_file(step)).ok()??;
         (until > now.as_second()).then_some(until)
+    }
+
+    pub fn is_there(state: &Path, step: Step) -> bool {
+        state.join(Self::until_file(step)).exists()
     }
 
     pub fn rest(state: &Path, step: Step, until: i64, why: &str, now: Timestamp) -> bool {
@@ -74,9 +76,10 @@ impl KeyRest {
         let _ = fs::remove_file(state.join(Self::misses_file(step)));
     }
 
-    pub fn clear(state: &Path, step: Step) {
-        let _ = fs::remove_file(state.join(Self::until_file(step)));
+    pub fn clear(state: &Path, step: Step) -> bool {
+        let rested = fs::remove_file(state.join(Self::until_file(step))).is_ok();
         let _ = fs::remove_file(state.join(Self::why_file(step)));
         Self::no_miss(state, step);
+        rested
     }
 }

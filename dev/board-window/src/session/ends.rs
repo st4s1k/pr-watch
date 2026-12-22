@@ -19,12 +19,12 @@ static FABLE_LIMIT: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"(?i)reached your fable limit"));
 static OFFLINE: LazyLock<&'static Regex> = LazyLock::new(|| {
     lazy_regex::regex!(
-        r"(?i)can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|ECONNREFUSED|connection refused|API Error: 5[0-9][0-9]|overloaded|network"
+        r"(?i)can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|ECONNREFUSED|connection refused|API Error: 5[0-9][0-9]|overloaded|network|failed to refresh oauth token"
     )
 });
-static LOGIN: LazyLock<&'static Regex> = LazyLock::new(|| {
+static REFUSED: LazyLock<&'static Regex> = LazyLock::new(|| {
     lazy_regex::regex!(
-        r"(?i)not logged in|failed to authenticate|disabled claude subscription access|please run /login|invalid api key|oauth token"
+        r"(?i)not logged in|failed to authenticate|disabled claude subscription access|please run /login|login expired|invalid api key|oauth token|can't use your claude subscription|claude code isn't included in your plan"
     )
 });
 static CREDIT: LazyLock<&'static Regex> =
@@ -91,8 +91,16 @@ impl Ends {
         Self::any_line(&[answer, err], 3, &OFFLINE)
     }
 
-    pub fn login_end(answer: &str, err: &str) -> bool {
-        Self::any_line(&[answer, err], 3, &LOGIN)
+    pub fn claude_refused(answer: &str, err: &str) -> bool {
+        !Self::refusal_line(answer, err).is_empty()
+    }
+
+    pub fn refusal_line(answer: &str, err: &str) -> String {
+        Self::last_lines(&[answer, err], 3)
+            .into_iter()
+            .find(|line| REFUSED.is_match(line) && !OFFLINE.is_match(line))
+            .unwrap_or("")
+            .to_string()
     }
 
     pub fn credit_gone(answer: &str, err: &str) -> bool {
@@ -110,7 +118,7 @@ pub enum Ended {
     CreditGone,
     SubLimited,
     FableLimited,
-    LoginFailed,
+    ClaudeRefused,
     GoesOn(GoesOn),
     GoesOnSame(GoesOn),
     AgyDeaf,
@@ -189,8 +197,8 @@ impl Ended {
         {
             return Self::FableLimited;
         }
-        if !ctx.on_agy && Ends::login_end(ctx.text, ctx.err) {
-            return Self::LoginFailed;
+        if !ctx.on_agy && Ends::claude_refused(ctx.text, ctx.err) {
+            return Self::ClaudeRefused;
         }
         if let Some(on) = GoesOn::of(ctx.state, ctx.text, ctx.err, ctx.on_agy)
             .filter(|_| ctx.cuts < MOST_CUTS && !ctx.sid_text.is_empty())
@@ -222,7 +230,7 @@ impl Ended {
             offline: silent && Ends::offline(&text, &err),
             cutoff: Cutoff {
                 fable_limit: silent && Ends::fable_limited(&text, &err),
-                login: silent && Ends::login_end(&text, &err),
+                login: silent && Ends::claude_refused(&text, &err),
                 credit: silent && Ends::credit_gone(&text, &err),
             },
             limit_wait: LimitWait::after(&Ends::limit_line(&text, &err), ctx.clock.now()),

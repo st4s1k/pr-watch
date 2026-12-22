@@ -1,3 +1,5 @@
+use super::claudecheck::{ClaudeCheck, ClaudeSource};
+use super::clock::Clock;
 use super::sessions::Sessions;
 use super::state::WatchState;
 use prw_core::cli::Cli;
@@ -29,6 +31,14 @@ impl Handover {
             Cli::Claude => (!room.claude && room.agy).then_some(Cli::Agy),
             Cli::Agy => (!room.agy && room.claude).then_some(Cli::Claude),
         }
+    }
+
+    fn moves_when_claude_refuses(active: Cli) -> bool {
+        let claude_refuses = Room {
+            claude: false,
+            agy: true,
+        };
+        Self::decide(true, false, Some(active), claude_refuses).is_some()
     }
 
     pub fn prompt(topic_md: &str) -> String {
@@ -86,7 +96,12 @@ impl Handover {
         format!("cd {quoted_clone} && PRW_DEV_CHAT=1 {cli}")
     }
 
-    pub fn look(state: &dyn WatchState, sessions: &dyn Sessions) {
+    pub fn look(
+        clock: &dyn Clock,
+        state: &dyn WatchState,
+        sessions: &dyn Sessions,
+        claude: &dyn ClaudeSource,
+    ) {
         let away = sessions.away_mode();
         if !away {
             return;
@@ -98,6 +113,9 @@ impl Handover {
         let Some(active) = sessions.dev_chat_provider() else {
             return;
         };
+        if Self::moves_when_claude_refuses(active) {
+            ClaudeCheck::look(clock, state, claude);
+        }
         let room = Room {
             claude: sessions.claude_has_room(),
             agy: sessions.agy_has_room(),

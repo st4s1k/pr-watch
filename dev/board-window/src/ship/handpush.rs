@@ -8,6 +8,7 @@ use super::lane::Lane;
 use super::push::Push;
 use super::release::ShipRelease;
 use super::steps::Steps;
+use super::trylock::{TryLock, TryLockGuard};
 use super::world::Real;
 use super::wrong::Failing;
 use super::{short, Replayed, MAIN};
@@ -23,6 +24,14 @@ pub trait Checkout {
     fn head(&self) -> String;
     fn rebase(&self) -> Result<(), Vec<String>>;
     fn push(&self, sha: &str) -> Result<(), Error>;
+}
+
+#[derive(Debug, PartialEq, thiserror::Error)]
+pub enum NoTurn {
+    #[error("git cannot read {}", .0.display())]
+    Unreadable(PathBuf),
+    #[error("another push by hand runs in this folder")]
+    Busy,
 }
 
 pub struct Here {
@@ -53,11 +62,22 @@ impl Here {
         git
     }
 
+    pub fn turn(&self) -> Result<TryLockGuard, NoTurn> {
+        let git_dir = self.out(&["rev-parse", "--absolute-git-dir"]);
+        if git_dir.is_empty() || self.head().is_empty() {
+            return Err(NoTurn::Unreadable(self.dir.clone()));
+        }
+        TryLock::guard(&Path::new(&git_dir).join("hand-push.lock")).ok_or(NoTurn::Busy)
+    }
+
     fn out(&self, args: &[&str]) -> String {
-        self.git().args(args).output().map_or_else(
-            |_| String::new(),
-            |out| String::from_utf8_lossy(&out.stdout).trim().to_string(),
-        )
+        self.git()
+            .args(args)
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+            .unwrap_or_default()
     }
 
     fn driven(&self, args: &[&str]) -> bool {
@@ -243,6 +263,13 @@ impl HandPush {
             tools: tools.to_path_buf(),
         };
         let w = Real::on(Queue::at(tools), Self::lane(&here.head()));
+        let _turn = match here.turn() {
+            Ok(turn) => turn,
+            Err(why) => {
+                w.say(&format!("  {why}: nothing pushed"));
+                return 1;
+            }
+        };
         w.say_seeds();
         let code = Self::run(&w, &w, &w, &here);
         Worktrees::drop_hand(tools, &w.q.branch.repo, &w.fix());

@@ -386,7 +386,8 @@ parks and the queue goes on. An unparked item (the tools runner too) resumes fro
   or a push waits for GitHub, and when its holder is gone. The holder's rebase session never waits for a pause, a red
   health check, a failed login or a busy Mac: it says why and goes on as one that cannot start now. A landing takes the ship lock only to push, so a park or
   a release does not wait for the check. The doctor's push takes it the same way, and checks its commit in full first.
-  `hand-push` fetches, rebases and starts the cloud's check of its commit. When the commit changes Rust, the quick checks
+  `hand-push` holds a lock of its own folder from start to end, so a second one in the same folder stops at once with one line.
+  It fetches, rebases and starts the cloud's check of its commit. When the commit changes Rust, the quick checks
   (fmt, clippy, guard tests) run on this Mac beside the cloud's: a red one cancels it and ends the push. All of this is
   before it takes the landing lock. It checks again under the lock only when main moved, with no quick checks first,
   then pushes under the ship lock. A replay that needs no check is not one of the three a landing may do.

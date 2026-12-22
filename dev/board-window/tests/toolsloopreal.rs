@@ -252,6 +252,22 @@ fn eight_workers_looking_at_once_report_a_new_item_once() {
 }
 
 #[test]
+fn a_look_whose_list_panics_leaves_the_seen_lock_free() {
+    let dir = seen_root("panics");
+    let file = dir.join("state/queue-seen-tools.json");
+    let lock = dir.join("state/queue-seen-tools.lock");
+    let broken = std::panic::catch_unwind(|| {
+        LaneQueue::seen_and_listed(&lock, &file, || panic!("the list broke"))
+    });
+    assert!(broken.is_err());
+    assert_eq!(
+        LaneQueue::seen_and_listed(&lock, &file, || names(&["new-one"])),
+        Some((None, names(&["new-one"])))
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn the_seen_lock_is_free_after_every_look() {
     let (w, real) = made("seen-free");
     queued(&w, "old-one", "Old one.", json!({}));

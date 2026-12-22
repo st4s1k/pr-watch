@@ -184,3 +184,36 @@ fn a_live_holder_on_the_old_lock_keeps_it() {
     end(sleep);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_guard_holds_the_lock_and_frees_it_when_it_is_dropped() {
+    let dir = folder("guard");
+    let lock = dir.join(".train.lock");
+    let guard = TryLock::guard(&lock);
+    assert!(guard.is_some());
+    assert_eq!(pid_in(&lock).trim(), std::process::id().to_string());
+    assert!(TryLock::guard(&lock).is_none());
+    assert!(!TryLock::take(&lock), "a refused guard frees nothing");
+    drop(guard);
+    assert!(TryLock::take(&lock));
+    TryLock::free(&lock);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_guard_frees_the_lock_when_its_holder_panics() {
+    let dir = folder("guard-panics");
+    let lock = dir.join(".train.lock");
+    let ended = std::panic::catch_unwind(|| {
+        let _guard = TryLock::guard(&lock).unwrap();
+        assert!(!TryLock::take(&lock));
+        panic!("the holder's work broke");
+    });
+    assert_eq!(
+        ended.unwrap_err().downcast_ref::<&str>(),
+        Some(&"the holder's work broke")
+    );
+    assert!(TryLock::take(&lock));
+    TryLock::free(&lock);
+    let _ = fs::remove_dir_all(&dir);
+}

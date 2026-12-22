@@ -4,7 +4,7 @@ use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use prw_dev::ship::cicheck::CiOutcome;
 use prw_dev::ship::devchecks::DevEnd;
-use prw_dev::ship::handpush::{Checkout, HandPush, Here};
+use prw_dev::ship::handpush::{Checkout, HandPush, Here, NoTurn};
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::push::Push;
 use prw_dev::ship::shipenv::ShipEnv;
@@ -14,6 +14,7 @@ use shipkit::{kit, Kit};
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fs;
+use std::path::Path;
 use std::process::Stdio;
 
 #[test]
@@ -2173,6 +2174,80 @@ fn a_hand_push_merges_changelog_lines_added_on_main_and_on_the_branch() {
         "{merged}"
     );
     assert!(!merged.contains("<<<<<<<"), "{merged}");
+    assert_eq!(queueworld::git(&clone, &["status", "--porcelain"]), "");
+}
+
+fn here_in(dir: &Path) -> Here {
+    Here {
+        dir: dir.to_path_buf(),
+        tools: dir.join("dev"),
+    }
+}
+
+#[test]
+fn a_second_hand_push_of_one_folder_gets_no_turn_until_the_first_ends() {
+    let queueworld::World { clone, .. } = queueworld::ready("hand-push-same-folder");
+    let first = here_in(&clone).turn().unwrap();
+
+    let refused = here_in(&clone).turn().err().unwrap();
+    assert_eq!(refused, NoTurn::Busy);
+    assert_eq!(
+        refused.to_string(),
+        "another push by hand runs in this folder"
+    );
+
+    drop(first);
+    assert!(here_in(&clone).turn().is_ok());
+}
+
+#[test]
+fn hand_pushes_of_two_worktrees_each_get_their_turn() {
+    let queueworld::World { tmp, clone, .. } = queueworld::ready("hand-push-two-worktrees");
+    let other = tmp.join("other");
+    let path = other.to_str().unwrap();
+    queueworld::git(&clone, &["worktree", "add", "-q", "--detach", path]);
+
+    let first = here_in(&clone).turn();
+    let second = here_in(&other).turn();
+
+    assert!(first.is_ok());
+    assert!(second.is_ok());
+}
+
+#[test]
+fn a_hand_push_where_git_reads_no_commit_says_so_and_leaves_no_lock() {
+    let dir = std::env::temp_dir().join(format!("hand-push-unread-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+
+    let refused = here_in(&dir).turn().err().unwrap();
+    assert_eq!(refused, NoTurn::Unreadable(dir.clone()));
+    assert_eq!(
+        refused.to_string(),
+        format!("git cannot read {}", dir.display())
+    );
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+    assert!(!Path::new("hand-push.lock").exists());
+    assert!(!Path::new("hand-push.lock.flock").exists());
+
+    queueworld::git(&dir, &["init", "-q"]);
+    assert_eq!(
+        here_in(&dir).turn().err(),
+        Some(NoTurn::Unreadable(dir.clone()))
+    );
+    assert!(!dir.join(".git/hand-push.lock").exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_turn_of_a_hand_push_leaves_the_work_tree_clean() {
+    let queueworld::World { clone, .. } = queueworld::ready("hand-push-turn-clean");
+    let before = queueworld::git(&clone, &["status", "--porcelain"]);
+
+    let turn = here_in(&clone).turn();
+
+    assert!(turn.is_ok());
+    assert!(clone.join(".git/hand-push.lock").exists());
+    assert_eq!(before, "");
     assert_eq!(queueworld::git(&clone, &["status", "--porcelain"]), "");
 }
 

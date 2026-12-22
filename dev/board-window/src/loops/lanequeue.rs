@@ -255,15 +255,12 @@ impl LaneQueue<'_> {
         file: &Path,
         list: impl FnOnce() -> Vec<String>,
     ) -> Option<(Option<Vec<String>>, Vec<String>)> {
-        if !TryLock::take(lock) {
-            return None;
-        }
+        let _guard = TryLock::guard(lock)?;
         let names = list();
         let seen = fs::read_to_string(file)
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok());
         let _ = files::put_unique(file, &serde_json::to_string(&names).unwrap_or_default());
-        TryLock::free(lock);
         Some((seen, names))
     }
 

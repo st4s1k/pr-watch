@@ -8,7 +8,19 @@ static HELD: Mutex<BTreeMap<PathBuf, File>> = Mutex::new(BTreeMap::new());
 
 pub struct TryLock;
 
+pub struct TryLockGuard(PathBuf);
+
+impl Drop for TryLockGuard {
+    fn drop(&mut self) {
+        TryLock::free(&self.0);
+    }
+}
+
 impl TryLock {
+    pub fn guard(lock: &Path) -> Option<TryLockGuard> {
+        Self::take(lock).then(|| TryLockGuard(lock.to_path_buf()))
+    }
+
     pub fn take(lock: &Path) -> bool {
         let mut held = HELD.lock().unwrap_or_else(PoisonError::into_inner);
         if held.contains_key(lock) {

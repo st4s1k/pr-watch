@@ -404,6 +404,7 @@ impl Part for DraftRowPart {
                 refusal: &refusal,
                 press: "Create it",
                 busy: state == PartState::Busy,
+                presses: true,
             }
         };
         let enabled = state != PartState::Disabled;

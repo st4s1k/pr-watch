@@ -25,6 +25,7 @@ pub const CLEAR_YES: &str = "Clear";
 
 pub struct ChatTabView<'a> {
     pub state: &'a mut ChatState,
+    pub draft_on: bool,
 }
 
 impl ChatTabView<'_> {
@@ -104,6 +105,7 @@ impl ChatTabView<'_> {
                     if self.state.drafts() && self.state.draft.is_shown() {
                         if let Some(draft) = (DraftRow {
                             state: &self.state.draft,
+                            presses: !self.draft_on,
                         })
                         .show(ui)
                         {

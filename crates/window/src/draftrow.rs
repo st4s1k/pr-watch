@@ -59,6 +59,7 @@ impl WriteButton<'_> {
 
 pub struct DraftRow<'a> {
     pub state: &'a DraftState,
+    pub presses: bool,
 }
 
 impl DraftRow<'_> {
@@ -94,6 +95,7 @@ impl DraftRow<'_> {
             refusal,
             press: write.word(),
             busy: self.state.is_busy(),
+            presses: self.presses,
         };
         match row.show(ui)? {
             DraftRowGo::Write => Some(write.go()),

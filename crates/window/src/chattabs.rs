@@ -44,6 +44,12 @@ impl ChatTabs {
             .position(|tab| tab.using.as_ref().is_some_and(ChatUse::is_dev_chat))
     }
 
+    pub fn by_id_mut(&mut self, id: &str) -> Option<&mut ChatState> {
+        self.tabs
+            .iter_mut()
+            .find(|tab| tab.id.as_deref() == Some(id))
+    }
+
     pub fn is_opening(&self) -> bool {
         self.tabs.iter().any(ChatState::is_opening)
     }
@@ -165,6 +171,7 @@ impl ChatTabs {
                 return match chat.draft.go(draft_go, prw, &id, draft_on_screen)? {
                     DraftOut::Focus => Some(ChatOut::FocusDraft),
                     DraftOut::Close => Some(ChatOut::CloseDraft),
+                    DraftOut::Discard(ask) => Some(ChatOut::Ask(*ask)),
                     DraftOut::Undo(n) => {
                         chat.undo(prw, n);
                         None

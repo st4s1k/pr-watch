@@ -1,6 +1,8 @@
 use crate::{controls, theme, widgets};
 use egui::{Frame, Label, Margin, RichText, Ui};
 
+pub const NO_TITLE: &str = "(no title yet)";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DraftRowGo {
     Open,
@@ -19,6 +21,7 @@ pub enum DraftRow<'a> {
         refusal: &'a str,
         press: &'a str,
         busy: bool,
+        presses: bool,
     },
     Made {
         message: &'a str,
@@ -39,6 +42,7 @@ impl DraftRow<'_> {
                 refusal,
                 press,
                 busy,
+                presses,
             } => {
                 let t = theme::tokens(ui.ctx());
                 Frame::new()
@@ -53,11 +57,7 @@ impl DraftRow<'_> {
                             );
                             ui.label(RichText::new(*place).color(t.muted));
                         });
-                        let title = if title.is_empty() {
-                            "(no title yet)"
-                        } else {
-                            title
-                        };
+                        let title = if title.is_empty() { NO_TITLE } else { title };
                         ui.add(Label::new(RichText::new(title).color(t.text)).truncate());
                         if !answers.is_empty() {
                             ui.add(Label::new(RichText::new(*answers).color(t.muted)).truncate());
@@ -67,6 +67,9 @@ impl DraftRow<'_> {
                         }
                         if !refusal.is_empty() {
                             ui.label(RichText::new(*refusal).color(t.red));
+                        }
+                        if !*presses {
+                            return None;
                         }
                         ui.horizontal_wrapped(|ui| {
                             let open = ui.button("Open \u{203a}").clicked();

@@ -37,6 +37,7 @@ pub struct Look<'a> {
     pub asked: Asked,
     pub view: MainView,
     pub tabs: crate::keys::TabNames,
+    pub draft_on: bool,
 }
 
 impl Look<'_> {
@@ -95,6 +96,7 @@ impl Look<'_> {
             Tool::Chat => {
                 let go = (ChatPane {
                     tabs: &mut self.state.chats,
+                    draft_on: self.draft_on,
                 })
                 .controls(ui);
                 self.asked.chat_go = go.or(self.asked.chat_go.take());
@@ -401,6 +403,7 @@ impl Look<'_> {
     fn chat(&mut self, ui: &mut Ui) {
         if let Some(go) = (ChatPane {
             tabs: &mut self.state.chats,
+            draft_on: self.draft_on,
         })
         .ui(ui)
         {

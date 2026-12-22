@@ -5,6 +5,8 @@ use crate::claimask::ClaimAskState;
 use crate::desk::{Desk, NoDesk};
 use crate::dialogs::Dialogs;
 use crate::did::DidView;
+use crate::draft::NamedDraft;
+use crate::draftstate::Discarded;
 use crate::framelayout::FrameLayout;
 use crate::frames::Frames;
 use crate::heard::Heard;
@@ -653,12 +655,29 @@ impl App {
             }
             return;
         }
+        if let CardAction::DraftDiscard { chat, named } = &action {
+            self.discard_draft(chat, named);
+            return;
+        }
         if let CardAction::ReviewNow { key, .. } = &action {
             self.state.reviews.now.forget(key);
         }
         self.state
             .pending
             .press(action, |action| action.send(&*self.prw));
+    }
+
+    fn discard_draft(&mut self, chat: &str, named: &NamedDraft) {
+        let chats = &mut self.state.chats;
+        let picked = chats.current().and_then(|tab| tab.id.as_deref()) == Some(chat);
+        let Some(tab) = chats.by_id_mut(chat) else {
+            return;
+        };
+        match tab.draft.discard(&*self.prw, chat, named) {
+            Discarded::Sent if picked => self.close_pane(Pane::Draft),
+            Discarded::Another(ask) => self.state.asking = Some(*ask),
+            Discarded::Sent | Discarded::Nothing => {}
+        }
     }
 
     fn poll_settings(&mut self, now: f64) {

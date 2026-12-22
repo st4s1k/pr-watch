@@ -76,7 +76,8 @@ impl BackendPress {
             | CardAction::RepoAutoReview { .. }
             | CardAction::AutoReview { .. }
             | CardAction::Queue { .. }
-            | CardAction::ChatClear => None,
+            | CardAction::ChatClear
+            | CardAction::DraftDiscard { .. } => None,
         }
     }
 
@@ -108,7 +109,8 @@ impl BackendPress {
             | CardAction::Ticket { .. }
             | CardAction::Mine { .. }
             | CardAction::Queue { .. }
-            | CardAction::ChatClear => None,
+            | CardAction::ChatClear
+            | CardAction::DraftDiscard { .. } => None,
         }
     }
 
@@ -180,7 +182,8 @@ impl BackendPress {
             | CardAction::PrAutoReview { .. }
             | CardAction::RepoAutoReview { .. }
             | CardAction::AutoReview { .. }
-            | CardAction::ChatClear => unreachable!(),
+            | CardAction::ChatClear
+            | CardAction::DraftDiscard { .. } => unreachable!(),
         }
     }
 

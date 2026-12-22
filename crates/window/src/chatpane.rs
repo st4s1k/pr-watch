@@ -40,6 +40,7 @@ pub enum ChatGo {
 
 pub struct ChatPane<'a> {
     pub tabs: &'a mut ChatTabs,
+    pub draft_on: bool,
 }
 
 impl ChatPane<'_> {
@@ -70,7 +71,11 @@ impl ChatPane<'_> {
                 .inner
         };
         let shown = match self.tabs.current_mut() {
-            Some(state) => ChatTabView { state }.ui(ui),
+            Some(state) => ChatTabView {
+                state,
+                draft_on: self.draft_on,
+            }
+            .ui(ui),
             None => Self::empty(ui),
         };
         strip
@@ -116,7 +121,10 @@ impl ChatPane<'_> {
                 })
                 .inner
                 .clicked();
-        add.then_some(ChatGo::Add)
-            .or(ChatTabView { state }.controls(ui))
+        add.then_some(ChatGo::Add).or(ChatTabView {
+            state,
+            draft_on: self.draft_on,
+        }
+        .controls(ui))
     }
 }

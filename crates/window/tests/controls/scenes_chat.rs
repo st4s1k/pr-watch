@@ -145,6 +145,7 @@ impl ChatScenes {
             .sends("POST /api/newticket/update"),
             Scene::of("Chat › Discard", Pane::Chat, Worlds::prs)
                 .after(&[OPEN])
+                .asks(Target::last("Discard"))
                 .sends("POST /api/newticket/discard"),
             Scene::of("Chat › Remove a link", Pane::Chat, Worlds::prs)
                 .after(&[OPEN, Target::label("Open \u{203a}")])

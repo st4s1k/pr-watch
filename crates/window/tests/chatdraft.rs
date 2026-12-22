@@ -3,9 +3,10 @@ use common::label_shown;
 
 use crate::common::Told;
 use common::watching::{posted, window, Watching, CHAT_DRAFT_WORLD};
-use eframe::egui;
-use egui_kittest::kittest::Queryable;
+use eframe::egui::{self, Role, Shape};
+use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
+use prw_ui::theme;
 use prw_window::app::App;
 use prw_window::chatstate::ChatUse;
 use prw_window::draft::Draft;
@@ -534,16 +535,112 @@ fn a_new_draft_replaces_the_row_of_a_typed_create() {
     assert!(state.is_ready());
 }
 
+const QUESTION: &str = "Discard this draft?";
+const GOES: &str =
+    "\"Close the payment check when an order is voided\" goes, with its text and its links: \
+     relates to SHOP-8600. This cannot be undone.";
+
+fn discarding(prw: Watching) -> Watching {
+    prw.tool_post_answers(
+        "/api/newticket/discard",
+        vec![answer(true, json!({"ok": true}))],
+    )
+}
+
+fn gone_after_two_reads(prw: Watching) -> Watching {
+    let mut reads = vec![draft(|_| {}), draft(|_| {})];
+    reads.extend((0..200).map(|_| gone()));
+    discarding(prw).tool_read_answers("/api/newticket/draft", reads)
+}
+
+fn asked(harness: &mut Harness<'static, App>) {
+    harness.get_by_label("Discard").click();
+    harness.run_steps(4);
+    harness.get_by_label(QUESTION);
+}
+
+fn say_yes(harness: &mut Harness<'static, App>) {
+    harness.get_by_label(QUESTION);
+    harness.get_all_by_label("Discard").last().unwrap().click();
+    harness.run_steps(8);
+}
+
+fn shown_count(harness: &Harness<'static, App>, label: &str) -> usize {
+    harness.query_all_by_label(label).count()
+}
+
+#[test]
+fn discard_on_the_card_asks_first_and_names_what_goes() {
+    let (prw, seen) = Watching::new();
+    let mut harness = drafted("draft-discard-asks.json", prw);
+    asked(&mut harness);
+    harness.get_by_label(GOES);
+    assert!(harness.get_by_label("Cancel").accesskit_node().is_focused());
+    assert_eq!(posted(&seen, "/api/newticket/discard"), Vec::<Value>::new());
+    harness.get_by_label("Create it");
+}
+
+#[test]
+fn the_question_of_a_draft_with_no_title_and_no_links_says_so() {
+    let (prw, _) = Watching::new();
+    let bare = draft(|body| {
+        body["summary"] = json!("");
+        body["links"] = json!([]);
+    });
+    let mut harness = drafted(
+        "draft-discard-bare.json",
+        prw.tool_read_answers("/api/newticket/draft", vec![bare]),
+    );
+    asked(&mut harness);
+    harness.get_by_label("\"(no title yet)\" goes, with its text. This cannot be undone.");
+}
+
+#[test]
+fn the_question_names_every_link_that_goes() {
+    let (prw, _) = Watching::new();
+    let linked = draft(|body| {
+        body["summary"] = json!("Retry a request");
+        body["links"] = json!(["relates to SHOP-8600", "blocks SHOP-8601"]);
+    });
+    let mut harness = drafted(
+        "draft-discard-links.json",
+        prw.tool_read_answers("/api/newticket/draft", vec![linked]),
+    );
+    asked(&mut harness);
+    harness.get_by_label(
+        "\"Retry a request\" goes, with its text and its links: relates to SHOP-8600, \
+         blocks SHOP-8601. This cannot be undone.",
+    );
+}
+
+#[test]
+fn cancel_and_escape_keep_the_draft() {
+    for escape in [false, true] {
+        let (prw, seen) = Watching::new();
+        let mut harness = drafted(&format!("draft-discard-no-{escape}.json"), prw);
+        asked(&mut harness);
+        if escape {
+            harness.key_press(egui::Key::Escape);
+        } else {
+            harness.get_by_label("Cancel").click();
+        }
+        harness.run_steps(8);
+        assert!(!label_shown(&harness, QUESTION), "escape: {escape}");
+        assert_eq!(
+            posted(&seen, "/api/newticket/discard"),
+            Vec::<Value>::new(),
+            "escape: {escape}"
+        );
+        harness.get_by_label("Create it");
+    }
+}
+
 #[test]
 fn discard_posts_once_and_clears_the_draft_row() {
     let (prw, seen) = Watching::new();
-    let prw = prw.tool_post_answers(
-        "/api/newticket/discard",
-        vec![answer(true, json!({"ok": true}))],
-    );
-    let mut harness = drafted("draft-discard.json", made(prw));
-    harness.get_by_label("Discard").click();
-    harness.run_steps(8);
+    let mut harness = drafted("draft-discard.json", gone_after_two_reads(prw));
+    asked(&mut harness);
+    say_yes(&mut harness);
     assert_eq!(
         posted(&seen, "/api/newticket/discard"),
         vec![json!({"chat": "ab12cd34", "version": 2})]
@@ -555,26 +652,210 @@ fn discard_posts_once_and_clears_the_draft_row() {
 #[test]
 fn discard_from_the_draft_pane_closes_the_pane_and_clears_the_row() {
     let (prw, seen) = Watching::new();
-    let mut reads = vec![draft(|_| {}), draft(|_| {})];
-    reads.extend((0..200).map(|_| gone()));
-    let prw = prw
-        .tool_read_answers("/api/newticket/draft", reads)
-        .tool_post_answers(
-            "/api/newticket/discard",
-            vec![answer(true, json!({"ok": true}))],
-        );
-    let mut harness = drafted("draft-pane-discard.json", prw);
+    let mut harness = drafted("draft-pane-discard.json", gone_after_two_reads(prw));
     harness.get_by_label("Open \u{203a}").click();
     harness.run_steps(4);
     assert!(harness.state().frame.on_screen(Pane::Draft));
-    harness.get_all_by_label("Discard").last().unwrap().click();
-    harness.run_steps(8);
+    asked(&mut harness);
+    assert!(
+        harness.state().frame.on_screen(Pane::Draft),
+        "the pane stays until the yes"
+    );
+    say_yes(&mut harness);
     assert_eq!(
         posted(&seen, "/api/newticket/discard"),
         vec![json!({"chat": "ab12cd34", "version": 2})]
     );
     assert!(!harness.state().frame.on_screen(Pane::Draft));
     assert!(!label_shown(&harness, "Create it"));
+}
+
+#[test]
+fn the_yes_discards_the_draft_that_was_asked_about_though_another_chat_is_picked() {
+    let (prw, seen) = Watching::new();
+    let mut harness = drafted("draft-discard-two-chats.json", discarding(prw));
+    asked(&mut harness);
+    harness.state_mut().open_chat(ChatUse {
+        args: json!({"pr": "orders#169"}),
+        title: "Chat \u{b7} orders#169".into(),
+    });
+    harness.run_steps(4);
+    harness.state_mut().state.chats.current_mut().unwrap().id = Some("ef56ab78".into());
+    harness.run_steps(8);
+    let chats = &harness.state().state.chats;
+    assert_eq!(chats.picked, 1);
+    assert!(
+        chats.tabs[1].draft.is_ready(),
+        "the picked chat has a draft of its own"
+    );
+    harness.state_mut().focus_pane(Pane::Draft);
+    harness.run_steps(4);
+    say_yes(&mut harness);
+    assert_eq!(
+        posted(&seen, "/api/newticket/discard"),
+        vec![json!({"chat": "ab12cd34", "version": 2})]
+    );
+    assert!(
+        harness.state().on_screen(Pane::Draft),
+        "the pane shows the picked chat's draft, which stays"
+    );
+}
+
+fn then_reads(prw: Watching, later: impl Fn() -> Told) -> Watching {
+    let mut reads = vec![draft(|_| {})];
+    reads.extend((0..200).map(|_| later()));
+    discarding(prw).tool_read_answers("/api/newticket/draft", reads)
+}
+
+#[test]
+fn a_draft_replaced_while_the_question_stands_is_not_discarded_but_asked_about() {
+    type Change = fn(&mut Value);
+    let changes: [(&str, Change, &str, i64); 3] = [
+        (
+            "title",
+            |body| body["summary"] = json!("Retry a request"),
+            "\"Retry a request\" goes, with its text and its links: relates to SHOP-8600. \
+             This cannot be undone.",
+            2,
+        ),
+        (
+            "links",
+            |body| body["links"] = json!([]),
+            "\"Close the payment check when an order is voided\" goes, with its text. \
+             This cannot be undone.",
+            2,
+        ),
+        ("version", |body| body["version"] = json!(3), GOES, 3),
+    ];
+    for (name, change, words, version) in changes {
+        let (prw, seen) = Watching::new();
+        let mut harness = drafted(
+            &format!("draft-discard-new-{name}.json"),
+            then_reads(prw, || draft(change)),
+        );
+        asked(&mut harness);
+        harness.get_by_label(GOES);
+        harness.run_steps(20);
+        harness.get_by_label(GOES);
+        say_yes(&mut harness);
+        assert_eq!(
+            posted(&seen, "/api/newticket/discard"),
+            Vec::<Value>::new(),
+            "{name}: the question named another draft"
+        );
+        harness.get_by_label(QUESTION);
+        harness.get_by_label(words);
+        assert!(harness.get_by_label("Cancel").accesskit_node().is_focused());
+        say_yes(&mut harness);
+        assert_eq!(
+            posted(&seen, "/api/newticket/discard"),
+            vec![json!({"chat": "ab12cd34", "version": version})],
+            "{name}: the second yes is about the draft it names"
+        );
+    }
+}
+
+#[test]
+fn a_ticket_made_or_a_draft_gone_while_the_question_stands_sends_nothing() {
+    for (name, later) in [("made", written_gone as fn() -> Told), ("gone", gone)] {
+        let (prw, seen) = Watching::new();
+        let mut harness = drafted(
+            &format!("draft-discard-{name}.json"),
+            then_reads(prw, later),
+        );
+        asked(&mut harness);
+        harness.state_mut().focus_pane(Pane::Draft);
+        harness.run_steps(20);
+        assert!(!label_shown(&harness, "Create it"), "{name}");
+        say_yes(&mut harness);
+        assert_eq!(
+            posted(&seen, "/api/newticket/discard"),
+            Vec::<Value>::new(),
+            "{name}"
+        );
+        assert!(!label_shown(&harness, QUESTION), "{name}");
+        assert_eq!(
+            label_shown(&harness, "SHOP-8933 created."),
+            name == "made",
+            "{name}"
+        );
+        assert!(
+            harness.state().on_screen(Pane::Draft),
+            "{name}: nothing was discarded, so the pane stays"
+        );
+    }
+}
+
+#[test]
+fn a_click_outside_the_question_keeps_the_draft() {
+    let (prw, seen) = Watching::new();
+    let mut harness = drafted("draft-discard-outside.json", prw);
+    asked(&mut harness);
+    let outside = egui::pos2(700.0, 860.0);
+    harness.hover_at(outside);
+    harness.run_steps(2);
+    for pressed in [true, false] {
+        harness.input_mut().events.push(egui::Event::PointerButton {
+            pos: outside,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+        harness.run_steps(2);
+    }
+    harness.run_steps(4);
+    assert!(!label_shown(&harness, QUESTION));
+    assert_eq!(posted(&seen, "/api/newticket/discard"), Vec::<Value>::new());
+    harness.get_by_label("Create it");
+}
+
+#[test]
+fn a_draft_open_beside_its_chat_shows_its_presses_once() {
+    let (prw, _) = Watching::new();
+    let mut harness = drafted("draft-presses-once.json", prw);
+    for press in ["Open \u{203a}", "Discard", "Create it"] {
+        assert_eq!(shown_count(&harness, press), 1, "pane closed: {press}");
+    }
+    harness.get_by_label("Open \u{203a}").click();
+    harness.run_steps(8);
+    assert!(harness.state().on_screen(Pane::Draft));
+    assert!(harness.state().on_screen(Pane::Chat));
+    assert_eq!(shown_count(&harness, "Create it"), 1);
+    assert_eq!(shown_count(&harness, "Discard"), 1);
+    assert_eq!(shown_count(&harness, "Open \u{203a}"), 0);
+    harness.get_by_label("\u{b7} Task under SHOP-8204");
+}
+
+#[test]
+fn close_in_the_panes_foot_is_a_button_that_closes_it_and_discard_is_red() {
+    let (prw, _) = Watching::new();
+    let mut harness = drafted("draft-foot-close.json", prw);
+    harness.state_mut().focus_pane(Pane::Draft);
+    harness.run_steps(8);
+    let pane = harness.state().pane_rect(Pane::Draft).unwrap();
+    let foot = |role: Role, name: &str| {
+        harness
+            .query_all_by_role_and_label(role, name)
+            .map(|node| node.rect())
+            .find(|rect| pane.contains_rect(*rect))
+    };
+    assert_eq!(foot(Role::Link, "Close"), None);
+    let close = foot(Role::Button, "Close").expect("Close is a button in the foot");
+    let discard = foot(Role::Button, "Discard").expect("Discard is a button in the foot");
+    assert!(close.right() <= discard.left(), "{close:?} {discard:?}");
+    let red = theme::tokens(&harness.ctx).red_wash;
+    let filled_red = harness.output().shapes.iter().any(|clipped| {
+        matches!(&clipped.shape, Shape::Rect(shape)
+            if shape.fill == red && shape.rect.center().distance(discard.center()) < 2.0)
+    });
+    assert!(filled_red, "Discard has no red fill at {discard:?}");
+    harness
+        .get_all_by_role_and_label(Role::Button, "Close")
+        .find(|node| node.rect() == close)
+        .unwrap()
+        .click();
+    harness.run_steps(4);
+    assert!(!harness.state().on_screen(Pane::Draft));
 }
 
 #[test]

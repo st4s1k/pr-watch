@@ -4,6 +4,7 @@ pub use prw_answers::newticket::{
     DraftBefore as Before, DraftChange as Change, DraftPress, DraftRead, DraftSaid as Said,
     DraftWritten,
 };
+use prw_ui::draftrow::NO_TITLE;
 use std::ops::{Deref, DerefMut};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -11,6 +12,29 @@ pub struct Draft {
     pub inner: prw_answers::newticket::Draft,
     pub words: DraftWords,
     pub blocks: Vec<Block>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NamedDraft {
+    pub title: String,
+    pub links: Vec<String>,
+    pub version: i64,
+}
+
+impl NamedDraft {
+    pub fn what_goes(&self) -> String {
+        let title = if self.title.is_empty() {
+            NO_TITLE
+        } else {
+            &self.title
+        };
+        let links = if self.links.is_empty() {
+            String::new()
+        } else {
+            format!(" and its links: {}", self.links.join(", "))
+        };
+        format!("\"{title}\" goes, with its text{links}. This cannot be undone.")
+    }
 }
 
 impl Draft {
@@ -25,6 +49,14 @@ impl Draft {
             inner,
             words,
             blocks,
+        }
+    }
+
+    pub fn named(&self) -> NamedDraft {
+        NamedDraft {
+            title: self.summary.clone(),
+            links: self.links.clone(),
+            version: self.version,
         }
     }
 

@@ -4,6 +4,7 @@ use crate::addrepo::SeenRepo;
 use crate::appearance::Appearance;
 use crate::claimask::ClaimQuestion;
 use crate::did::{DidPanel, DidPicker};
+use crate::draft::NamedDraft;
 use crate::errors::{Acknowledge, ErrorsAnswer, Reveal, Summary};
 use crate::expand::Comments;
 use crate::fields::Fields;
@@ -106,6 +107,10 @@ pub enum CardAction {
         key: String,
     },
     ChatClear,
+    DraftDiscard {
+        chat: String,
+        named: NamedDraft,
+    },
     ReviewNow {
         key: String,
         repo: String,
@@ -256,7 +261,7 @@ impl CardAction {
                 return keys;
             }
             CardAction::Queue { press } => return press.keys(),
-            CardAction::ChatClear => return Vec::new(),
+            CardAction::ChatClear | CardAction::DraftDiscard { .. } => return Vec::new(),
         };
         vec![one]
     }
@@ -281,7 +286,7 @@ impl CardAction {
             CardAction::ReviewNow { .. } => Some(Intent::Words("Queuing\u{2026}")),
             CardAction::ReviewResume { .. } => Some(Intent::Words("Resuming\u{2026}")),
             CardAction::Queue { press } => Some(press.intent()),
-            CardAction::ChatClear => None,
+            CardAction::ChatClear | CardAction::DraftDiscard { .. } => None,
         }
     }
 

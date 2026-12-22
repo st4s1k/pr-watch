@@ -1,7 +1,8 @@
-use crate::draft::{Draft, DraftPress, DraftRead, Said};
+use crate::ask::Ask;
+use crate::draft::{Draft, DraftPress, DraftRead, NamedDraft, Said};
 use crate::draftrow::DraftGo;
 use crate::fileopens::FileOpens;
-use crate::prw::Prw;
+use crate::prw::{CardAction, Prw};
 use crate::reading::Reading;
 use std::collections::HashSet;
 use std::sync::mpsc::Receiver;
@@ -12,7 +13,14 @@ const READ_EVERY: f64 = 3.0;
 pub enum DraftOut {
     Focus,
     Close,
+    Discard(Box<Ask>),
     Undo(i64),
+}
+
+pub enum Discarded {
+    Sent,
+    Another(Box<Ask>),
+    Nothing,
 }
 
 enum Doing {
@@ -90,8 +98,33 @@ impl DraftState {
         self.press(prw, chat, Doing::Write, DraftPress::Update);
     }
 
-    pub fn discard(&mut self, prw: &dyn Prw, chat: &str) {
-        self.press(prw, chat, Doing::Discard, DraftPress::Discard);
+    pub fn discard(&mut self, prw: &dyn Prw, chat: &str, named: &NamedDraft) -> Discarded {
+        if self.is_busy() || self.is_created() {
+            return Discarded::Nothing;
+        }
+        match &self.shown {
+            None => Discarded::Nothing,
+            Some(shown) if shown.named() == *named => {
+                self.press(prw, chat, Doing::Discard, DraftPress::Discard);
+                Discarded::Sent
+            }
+            Some(shown) => Discarded::Another(Box::new(Self::question(shown, chat))),
+        }
+    }
+
+    fn question(draft: &Draft, chat: &str) -> Ask {
+        let named = draft.named();
+        let sub = named.what_goes();
+        let action = CardAction::DraftDiscard {
+            chat: chat.to_string(),
+            named,
+        };
+        Ask::new("Discard this draft?", &sub, "Discard", action)
+    }
+
+    fn ask_discard(&self, chat: &str) -> Option<Ask> {
+        let draft = self.shown.as_ref().filter(|_| !self.is_busy())?;
+        Some(Self::question(draft, chat))
     }
 
     pub fn unlink(&mut self, prw: &dyn Prw, chat: &str, key: &str) {
@@ -264,8 +297,9 @@ impl DraftState {
             DraftGo::Create { anyway } => self.create(prw, chat_id, anyway),
             DraftGo::Update => self.update(prw, chat_id),
             DraftGo::Discard => {
-                self.discard(prw, chat_id);
-                return Some(DraftOut::Close);
+                return self
+                    .ask_discard(chat_id)
+                    .map(|ask| DraftOut::Discard(Box::new(ask)));
             }
             DraftGo::Unlink(key) => self.unlink(prw, chat_id, &key),
             DraftGo::Title(typed) => self.retitle(prw, chat_id, &typed),

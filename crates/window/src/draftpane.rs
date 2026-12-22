@@ -130,7 +130,7 @@ impl DraftPane<'_> {
         let right_w = SplitRow::sum_w(
             ui,
             &[
-                SplitRow::link_w(ui, "Close", false),
+                SplitRow::button_w(ui, "Close", false),
                 SplitRow::button_w(ui, "Discard", false),
                 SplitRow::main_button_w(ui, write.word()),
             ],
@@ -141,12 +141,12 @@ impl DraftPane<'_> {
                 ui.label(RichText::new("Nothing goes to Jira before Create it.").color(t.muted));
             },
             |ui| {
-                if widgets::link(ui, "Close", false).clicked() {
+                if controls::hand_button(ui, "Close").clicked() {
                     *go = Some(DraftGo::Close);
                 }
                 if ui
                     .add_enabled_ui(!self.state.is_busy(), |ui| {
-                        controls::hand_button(ui, "Discard")
+                        controls::danger_button(ui, None, "Discard")
                     })
                     .inner
                     .clicked()

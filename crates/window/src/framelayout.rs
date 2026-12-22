@@ -644,6 +644,7 @@ impl FrameLayout {
             asked: Asked::default(),
             view: self.view,
             tabs,
+            draft_on: self.on_screen(Pane::Draft),
         };
         let drawn = SlotPanels {
             frame: self,

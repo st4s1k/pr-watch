@@ -304,7 +304,11 @@ fn chat_pane_with_tabs_round_and_add_text_has_no_collisions_across_width_matrix(
                 .with_size(egui::vec2(width, 800.0))
                 .build_ui_state(
                     move |ui, tabs: &mut prw_window::chattabs::ChatTabs| {
-                        ChatPane { tabs }.ui(ui);
+                        ChatPane {
+                            tabs,
+                            draft_on: false,
+                        }
+                        .ui(ui);
                     },
                     std::mem::take(&mut tabs),
                 );

@@ -23,6 +23,7 @@ pub mod failedread;
 pub mod fixpress;
 mod flight;
 pub mod historyroutes;
+mod historytries;
 mod historywrites;
 pub mod inflight;
 pub mod installpress;

@@ -64,9 +64,13 @@ impl HistoryRoutes {
         let kept = prw_cards::historyfind::HistoryFind::kept(&conn);
         let (found, view, changed) = match parts.host_or() {
             Ok(account) => {
-                let (found, changed) = prw_cards::historyfind::HistoryFind::fetch_delta(
-                    kept, account, &hosts, round, now,
-                );
+                let (found, changed) = if rt.history_tries.github.first_in(round) {
+                    prw_cards::historyfind::HistoryFind::fetch_delta(
+                        kept, account, &hosts, round, now,
+                    )
+                } else {
+                    (kept, false)
+                };
                 let view = prw_cards::historyfind::HistoryFind::view(&found, account, &hosts, now);
                 (found, view, changed)
             }
@@ -81,7 +85,7 @@ impl HistoryRoutes {
             .unwrap_or_else(|why| Err(prw_types::failure::usage(why)))?;
         if parts.board().signed_in() {
             let missing = prw_cards::historylink::HistoryLink::missing_tickets(&conn)?;
-            if !missing.is_empty() {
+            if !missing.is_empty() && rt.history_tries.jira.first_in(round) {
                 let fills =
                     prw_cards::historylink::HistoryLink::fetch_tickets(parts.board(), &missing);
                 if !fills.is_empty() {
@@ -151,3 +155,7 @@ impl HistoryRoutes {
         ))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/historyroutes.rs"]
+mod tests;

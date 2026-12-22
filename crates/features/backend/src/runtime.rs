@@ -33,6 +33,7 @@ use crate::checker::Checker;
 use crate::dbwatch::DbWatch;
 use crate::error::{Read, Write};
 use crate::eyes::{Eyes, SEEN_FOR};
+use crate::historytries::HistoryTries;
 use crate::inflight::InFlight;
 use crate::livework::LiveWork;
 use crate::parts::BackendParts;
@@ -58,6 +59,7 @@ pub struct AppRuntime {
     pub last: LastStatus,
     pub slices: Arc<ArcSwap<Slices>>,
     pub inflight: InFlight,
+    pub(crate) history_tries: HistoryTries,
     jobs: PrJobs,
     pub cancel: CancellationToken,
     pub sign_in: Mutex<BTreeMap<String, CliLogin>>,
@@ -161,6 +163,7 @@ impl AppRuntime {
             last: LastStatus::default(),
             slices: Arc::clone(&slices),
             inflight,
+            history_tries: HistoryTries::default(),
             jobs,
             cancel: cancel.clone(),
             sign_in: Mutex::new(BTreeMap::new()),

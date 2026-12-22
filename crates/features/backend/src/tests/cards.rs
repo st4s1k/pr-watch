@@ -1,4 +1,3 @@
-#![allow(clippy::disallowed_methods)]
 use std::fs;
 use std::sync::Arc;
 
@@ -23,7 +22,6 @@ use serde_json::{json, Value};
 
 use super::CardRoutes;
 use crate::parts::BackendParts;
-use crate::runtime::tests::Jobs;
 use crate::runtime::AppRuntime;
 use crate::slices::Sent;
 use prw_types::fresh_dir;
@@ -331,152 +329,6 @@ async fn live_panel_slice_includes_update_version() {
     let panel = slices.panel.as_ref().expect("panel slice");
 
     assert_eq!(panel.version, "v1.261.16");
-
-    runtime.shutdown("test").await;
-    let _ = fs::remove_dir_all(&dir);
-}
-
-struct HostParts {
-    base: FakeParts,
-    host: prw_core::githost::MockGitHost,
-}
-
-impl BackendParts for HostParts {
-    fn git(&self) -> Option<&dyn Git> {
-        self.base.git()
-    }
-
-    fn git_or(&self) -> Result<&dyn Git, &str> {
-        self.base.git_or()
-    }
-
-    fn host(&self) -> Option<&dyn GitHost> {
-        Some(&self.host)
-    }
-
-    fn host_or(&self) -> Result<&dyn GitHost, &str> {
-        Ok(&self.host)
-    }
-
-    fn feed(&self) -> Option<&dyn ReleaseFeed> {
-        None
-    }
-
-    fn sessions(&self) -> &dyn Sessions {
-        self.base.sessions()
-    }
-
-    fn programs(&self) -> &dyn Programs {
-        self.base.programs()
-    }
-
-    fn claude(&self) -> &dyn Provider {
-        self.base.claude()
-    }
-    fn sorting(&self) -> &crate::Sorting {
-        self.base.sorting()
-    }
-
-    fn notifier(&self) -> &dyn Notifier {
-        self.base.notifier()
-    }
-
-    fn board(&self) -> &dyn TicketBoard {
-        self.base.board()
-    }
-
-    fn tokens(&self) -> &dyn Tokens {
-        self.base.tokens()
-    }
-
-    fn watcher_clock(&self) -> Arc<dyn Clock> {
-        self.base.watcher_clock()
-    }
-
-    fn watcher_notifier(&self) -> Arc<dyn Notifier> {
-        self.base.watcher_notifier()
-    }
-
-    fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
-        None
-    }
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn history_network_fetch_does_not_hold_db_writer_lock() {
-    let dir = fresh_dir("prw-history-lock");
-    let state_dir = StateDir::new(&dir);
-    fs::write(
-        state_dir.config(),
-        r#"{"repos":[{"name":"acme/harbor","host":"github.com"}]}"#,
-    )
-    .unwrap();
-    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
-
-    let (entered_tx, entered_rx) = std::sync::mpsc::channel();
-    let (release_tx, release_rx) = std::sync::mpsc::channel();
-    let release_rx = std::sync::Mutex::new(release_rx);
-
-    let mut host = prw_core::githost::MockGitHost::new();
-    host.expect_login()
-        .returning(|_| Ok("ann".parse().unwrap()));
-    host.expect_my_ended().returning(move |_host, _since| {
-        let _ = entered_tx.send(());
-        let _ = release_rx.lock().unwrap().recv();
-        Ok(vec![prw_core::githost::EndedPr {
-            repo: "acme/harbor".into(),
-            number: prw_types::prkey::PrNumber::new(42),
-            title: "Shipped fix".into(),
-            head: "fix-42".into(),
-            body: String::new(),
-            url: "https://github.com/acme/harbor/pull/42".into(),
-            merged: Some("2026-12-10T10:00:00Z".into()),
-            closed: "2026-12-10T10:00:00Z".into(),
-        }])
-    });
-
-    let parts: Arc<dyn BackendParts> = Arc::new(HostParts {
-        base: FakeParts::new(),
-        host,
-    });
-    let runtime = Arc::new(
-        AppRuntime::start(state_dir.clone(), Arc::clone(&parts), lock, None, None)
-            .await
-            .unwrap(),
-    );
-
-    let rt_bg = Arc::clone(&runtime);
-    let sd_bg = state_dir.clone();
-    let parts_bg = Arc::clone(&parts);
-    let handle = std::thread::spawn(move || {
-        crate::historyroutes::HistoryRoutes::history_typed(
-            &sd_bg,
-            &rt_bg.registry,
-            &*parts_bg,
-            Some(&rt_bg),
-            true,
-        )
-    });
-
-    tokio::task::spawn_blocking(move || {
-        entered_rx.recv_timeout(std::time::Duration::from_secs(60))
-    })
-    .await
-    .unwrap()
-    .expect("my_ended entered");
-
-    let rt_probe = Arc::clone(&runtime);
-    let write_res = tokio::task::spawn_blocking(move || {
-        rt_probe.job_blocking(|w| Keep::on(w).serve_put("lock-probe", "free"))
-    })
-    .await
-    .unwrap()
-    .expect("writer lock must stay free during network fetch");
-    assert!(write_res.is_ok());
-
-    release_tx.send(()).unwrap();
-    let answer = handle.join().unwrap().unwrap();
-    assert_eq!(answer.count, 1);
 
     runtime.shutdown("test").await;
     let _ = fs::remove_dir_all(&dir);

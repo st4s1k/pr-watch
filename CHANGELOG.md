@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An open History list asks GitHub and Jira again only at the next check
+
+- **Fixed** While GitHub or Jira does not answer, an open History list in My PRs now asks each of them once per check. Before, it asked again every 10 seconds for as long as the outage lasted.
+
 ### Claim takes no ticket back from a session while PR Watch cannot read its sessions
 
 - **Fixed** When PR Watch cannot read its sessions, Claim on a ticket that a session holds now fails and says why. The ticket stays with that session, and you can press Claim again later. Before, the question said that the session was not running. PR Watch then took the ticket back and did not tell the session, so both could work on it.

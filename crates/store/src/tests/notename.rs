@@ -248,8 +248,6 @@ const ON_NO_PR: &[(&str, &str)] = &[
 const THE_PR_COMES_LATER: &[(&str, &str)] = &[
     ("reminded", "pr orders#7"),
     ("reread", "item orders#7/t1"),
-    ("short-comment", "refs/orders#7"),
-    ("short-done", "refs/orders#7"),
     ("told", "fix-orders-7/orders#7"),
     ("toldat", "fix-orders-7/orders#7"),
 ];
@@ -274,6 +272,9 @@ fn a_note_kept_under_a_pr_is_about_it_and_moves_with_it() {
         .chain([
             ("review-run", "@2026-12-22T00:00:00Z"),
             ("rerun-of", " unit/build"),
+            ("short-comment", "/conflict"),
+            ("short-done", "/checks"),
+            ("short-done-before", "/checks"),
         ]);
     for (kind, after) in forms {
         assert_eq!(

@@ -4,7 +4,7 @@ use prw_core::session;
 use prw_pr::engine::{Ctx, PASS_SHORT};
 use prw_pr::picture::Picture;
 use prw_settings::prauto::PrAuto;
-use prw_store::keep;
+use prw_store::keep::{self, LOOK_DONE, LOOK_DONE_BEFORE};
 use prw_store::store::Db;
 use prw_types::failure::{refused, Failure};
 use prw_types::statedir::StateDir;
@@ -17,10 +17,6 @@ use crate::pass::ReviewPass;
 use crate::queue::Entry;
 use crate::reviewrules::Rules;
 use prw_pr::request::PullRequest;
-
-const DONE: &str = "short-done";
-const DONE_BEFORE: &str = "short-done-before";
-pub(crate) const COMMENT: &str = "short-comment";
 
 #[derive(Deserialize, Serialize)]
 pub(crate) struct Left {
@@ -192,28 +188,28 @@ impl Kind {
         (self.due)(picture)
     }
 
-    fn slot(&self, key: &str) -> String {
-        format!("{}/{key}", self.key)
+    pub(crate) fn slot(&self, pr: &str) -> String {
+        format!("{pr}/{}", self.key)
     }
 
     fn done(&self, conn: &Db, key: &str, due: &str) -> Result<bool, Failure> {
-        let kept = keep::Keep::on(conn).note_get(DONE, &self.slot(key))?;
+        let kept = keep::Keep::on(conn).note_get(LOOK_DONE, &self.slot(key))?;
         Ok(kept.is_some_and(|kept| LookedInto::read(&kept).covers(&LookedInto::read(due))))
     }
 
     fn mark_done(&self, ctx: &mut Ctx, key: &str, due: &str) -> Result<(), Failure> {
         let slot = self.slot(key);
-        Self::copy(ctx.conn, DONE, DONE_BEFORE, &slot)?;
+        Self::copy(ctx.conn, LOOK_DONE, LOOK_DONE_BEFORE, &slot)?;
         let due = LookedInto::read(due);
-        let done = match keep::Keep::on(ctx.conn).note_get(DONE, &slot)? {
+        let done = match keep::Keep::on(ctx.conn).note_get(LOOK_DONE, &slot)? {
             Some(kept) => LookedInto::read(&kept).with(due),
             None => due,
         };
-        keep::Keep::on(ctx.conn).note_put(DONE, &slot, &done.text())
+        keep::Keep::on(ctx.conn).note_put(LOOK_DONE, &slot, &done.text())
     }
 
     pub(crate) fn take_back_done(&self, conn: &Db, key: &str) -> Result<(), Failure> {
-        Self::copy(conn, DONE_BEFORE, DONE, &self.slot(key))
+        Self::copy(conn, LOOK_DONE_BEFORE, LOOK_DONE, &self.slot(key))
     }
 
     fn copy(conn: &Db, from: &str, to: &str, slot: &str) -> Result<(), Failure> {

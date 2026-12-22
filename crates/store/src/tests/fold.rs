@@ -280,6 +280,9 @@ fn a_new_short_name_moves_the_review_and_every_note_of_the_pr() {
             ("finding", "orders#7/t1", "the cap is wrong"),
             ("review-run", "orders#7@2026-12-22T00:00:00Z", "{}"),
             ("rerun-of", "orders#7 build", "{}"),
+            ("short-done", "orders#7/checks", "abc1230 build"),
+            ("short-done-before", "orders#7/checks", "def4560 lint"),
+            ("short-comment", "orders#7/checks", "7001"),
         ],
     );
 
@@ -296,6 +299,9 @@ fn a_new_short_name_moves_the_review_and_every_note_of_the_pr() {
             r#"note review-lock ={"id":"9001","session":"s1"}"#,
             "note review-run @2026-12-22T00:00:00Z={}",
             "note said /t1=fixed it",
+            "note short-comment /checks=7001",
+            "note short-done /checks=abc1230 build",
+            "note short-done-before /checks=def4560 lint",
             "note staged_message =Cap the months",
             "pictures pass ={}",
             "states pass =running",
@@ -391,6 +397,39 @@ fn a_pr_known_under_both_names_keeps_its_own_push_note() {
             "note push_note =its own text",
             "states pr =merging",
             "states say /note=posted",
+        ]
+    );
+    assert_eq!(rows_of(&db, OLD), [""; 0]);
+}
+
+#[test]
+fn a_pr_known_under_both_names_keeps_the_marks_of_each_look_it_has_and_takes_the_others() {
+    let mut db = open_db();
+    seed_row(&db, "pr", OLD, "reviewing");
+    seed_row(&db, "pr", NEW, "merging");
+    seed_notes(
+        &db,
+        &[
+            ("short-done", "orders#7/checks", "abc1230 build"),
+            ("short-done-before", "orders#7/checks", "def4560 lint"),
+            ("short-comment", "orders#7/checks", "7001"),
+            ("short-done", "orders#7/conflict", "abc1230"),
+            ("short-done-before", "orders#7/conflict", "def4560"),
+            ("short-comment", "orders#7/conflict", "7002"),
+            ("short-done", "shop#7/conflict", "fed9870"),
+        ],
+    );
+
+    assert!(Fold::run(&mut db, OLD, NEW).unwrap());
+
+    assert_eq!(
+        rows_of(&db, NEW),
+        [
+            "note short-comment /checks=7001",
+            "note short-done /checks=abc1230 build",
+            "note short-done /conflict=fed9870",
+            "note short-done-before /checks=def4560 lint",
+            "states pr =merging",
         ]
     );
     assert_eq!(rows_of(&db, OLD), [""; 0]);

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### After a repo gets a new short name, a failing check already looked into gets no second look
+
+- **Fixed** When you give a repo a new short name, PR Watch still knows which failing checks and conflicts of its PRs it looked into. Before, each got a second look, and a teammate's PR could get a second comment. The first comment now also goes away, or says "Out of date", once the check passes or the conflict is gone.
+
 ### An update with two hidden copies of PR Watch brings no window to the front
 
 - **Fixed** When you run two copies of PR Watch from one app, both with the window hidden, an update no longer puts the window of one over what you type. The second copy also comes back at once. Before, it could take half a minute.

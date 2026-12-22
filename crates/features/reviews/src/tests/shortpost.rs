@@ -25,7 +25,7 @@ fn logged_in(login: &'static str) -> MockGitHost {
 
 fn earlier(world: &World, key: &str, left: &str) {
     keep::Keep::on(&world.conn)
-        .note_put(COMMENT, &format!("{key}/{KEY}"), left)
+        .note_put(LOOK_COMMENT, &format!("{KEY}/{key}"), left)
         .unwrap();
 }
 
@@ -69,7 +69,7 @@ fn replaces_the_one_before(key: &str, noun: &str) {
         format!("{KEY}: the {noun} posted as one PR comment (7002), the earlier one deleted\n")
     );
     let kept = keep::Keep::on(&world.conn)
-        .note_get(COMMENT, &format!("{key}/{KEY}"))
+        .note_get(LOOK_COMMENT, &format!("{KEY}/{key}"))
         .unwrap()
         .map(|raw| Left::read(&raw).id);
     assert_eq!(kept.as_deref(), Some("7002"));
@@ -136,7 +136,7 @@ fn gh_that_does_not_post_as_you_posts_nothing() {
 
 fn kept_id(world: &World, key: &str) -> Option<String> {
     keep::Keep::on(&world.conn)
-        .note_get(COMMENT, &format!("{key}/{KEY}"))
+        .note_get(LOOK_COMMENT, &format!("{KEY}/{key}"))
         .unwrap()
         .map(|raw| Left::read(&raw).id)
 }

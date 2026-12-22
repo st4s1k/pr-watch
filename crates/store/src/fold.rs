@@ -1,5 +1,5 @@
 use crate::door;
-use crate::keep::{items_like, note_name, MERGES_AFTER_PR, PUSH_NOTE, WAITS_FOR_PR};
+use crate::keep::{items_like, note_name, LOOK_MARKS, MERGES_AFTER_PR, PUSH_NOTE, WAITS_FOR_PR};
 use crate::notename::NoteName;
 use crate::say::Say;
 use crate::store::{broken, params, Db, SqlResult, Tx};
@@ -203,6 +203,27 @@ impl Fold<'_> {
         Ok(())
     }
 
+    fn move_look_marks(&self, from: &str, to: &str) -> SqlResult<()> {
+        let names = NoteName::all(self.tx)?;
+        let marks: Vec<NoteName<'_>> = names
+            .iter()
+            .filter_map(|name| NoteName::read(name))
+            .filter(|note| LOOK_MARKS.contains(&note.kind))
+            .collect();
+        for mark in &marks {
+            let Some(key) = mark.moved_key(from, to) else {
+                continue;
+            };
+            if !marks.iter().any(|kept| kept.key == key) {
+                self.tx.exec(
+                    "UPDATE serve SET name = ?2 WHERE name = ?1",
+                    [note_name(mark.kind, mark.key), note_name(mark.kind, &key)],
+                )?;
+            }
+        }
+        Ok(())
+    }
+
     fn move_push_note(&self, from: &str, to: &str) -> SqlResult<()> {
         let kept = "states WHERE tbl = 'say' AND key = ?1";
         if !self.exists(kept, &Say::note_key(to))? {
@@ -253,6 +274,7 @@ impl Fold<'_> {
             }
         }
         self.move_push_note(from, to)?;
+        self.move_look_marks(from, to)?;
         for entry in PR_TABLES.iter().filter(|e| e.copy_on_merge) {
             self.move_entry(entry, from, to)?;
         }

@@ -699,6 +699,28 @@ fn the_time_an_ended_session_still_owes_jira_stays() {
 }
 
 #[test]
+fn the_marks_of_the_short_looks_go_with_a_forgotten_pr_and_stay_with_an_open_one() {
+    let mut db = Pruned::new();
+    db.row("pr", "orders#7", "reviewing", EIGHT_DAYS_AGO);
+    let marks = [
+        ("short-done", "checks"),
+        ("short-done-before", "checks"),
+        ("short-comment", "conflict"),
+    ];
+    for (kind, look) in marks {
+        db.note(kind, &format!("orders#7/{look}"));
+        db.note(kind, &format!("orders#5/{look}"));
+    }
+
+    db.prune();
+
+    for (kind, look) in marks {
+        assert!(db.has(kind, &format!("orders#7/{look}")), "{kind} went");
+        assert!(!db.has(kind, &format!("orders#5/{look}")), "{kind} stayed");
+    }
+}
+
+#[test]
 fn the_leftovers_line_names_only_what_went() {
     let db = Pruned::new();
     assert_eq!(db.leftovers_line(), None);

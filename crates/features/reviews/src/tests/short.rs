@@ -29,7 +29,7 @@ fn the_record_reads_back_what_was_written() {
 mod once_per_head_and_check {
     use super::*;
     use crate::prautoset::PrAutoSet;
-    use crate::sessionworld::{World, KEY};
+    use crate::sessionworld::{World, KEY, RENAMED};
     use prw_core::table::Who;
     use prw_pr::picture::{Checks, FailedCheck, MainDiff};
     use prw_store::pass::PassEvent;
@@ -45,6 +45,10 @@ mod once_per_head_and_check {
     }
 
     fn failing(world: &World, head: &str, names: &[&str]) {
+        failing_on(world, KEY, head, names);
+    }
+
+    fn failing_on(world: &World, key: &str, head: &str, names: &[&str]) {
         let rows: Vec<FailedCheck> = names
             .iter()
             .map(|name| FailedCheck {
@@ -53,7 +57,7 @@ mod once_per_head_and_check {
             })
             .collect();
         world.picture(&Picture {
-            key: KEY.into(),
+            key: key.into(),
             head: head.parse().ok(),
             checks: Checks {
                 failing: u32::try_from(rows.len()).unwrap(),
@@ -78,12 +82,20 @@ mod once_per_head_and_check {
     }
 
     fn state(world: &mut World) -> Option<String> {
-        world.ctx(|_, _, _, ctx| ReviewPass::of(KEY).state(ctx).unwrap())
+        state_of(world, KEY)
+    }
+
+    fn state_of(world: &mut World, key: &str) -> Option<String> {
+        world.ctx(|_, _, _, ctx| ReviewPass::of(key).state(ctx).unwrap())
     }
 
     fn queues(world: &mut World) -> bool {
+        queues_on(world, KEY)
+    }
+
+    fn queues_on(world: &mut World, key: &str) -> bool {
         world.ctx(|state_dir, _, _, ctx| Kind::look(ctx, state_dir).unwrap());
-        state(world).as_deref() == Some("queued")
+        state_of(world, key).as_deref() == Some("queued")
     }
 
     fn start(world: &mut World) {
@@ -165,6 +177,21 @@ mod once_per_head_and_check {
         assert!(queues(&mut world));
         runs(&mut world);
         assert!(!queues(&mut world));
+    }
+
+    #[test]
+    fn a_check_looked_into_gets_no_second_pass_after_its_repo_gets_a_new_short_name() {
+        let mut world = world("renamed");
+        failing(&world, HEAD, &["build"]);
+        assert!(queues(&mut world));
+        runs(&mut world);
+
+        world.repo_gets_a_new_short_name();
+
+        failing_on(&world, RENAMED, HEAD, &["build"]);
+        assert!(!queues_on(&mut world, RENAMED));
+        failing_on(&world, RENAMED, NEXT_HEAD, &["build"]);
+        assert!(queues_on(&mut world, RENAMED));
     }
 
     #[test]

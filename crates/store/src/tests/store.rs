@@ -176,19 +176,65 @@ fn a_write_that_fails_rolls_back() {
     assert_eq!(memories(&db), 0);
 }
 
+fn step_with(words: &str) -> usize {
+    super::STEPS
+        .iter()
+        .position(|step| step.contains(words))
+        .unwrap()
+}
+
+#[test]
+fn the_look_marks_step_writes_the_pr_first_and_changes_nothing_when_it_runs_again() {
+    let folder = Folder::new("look-marks-step");
+    let step = step_with("short-done-before");
+    make_older(&folder, step);
+    let old = rusqlite::Connection::open(folder.db()).unwrap();
+    old.execute_batch(
+        "INSERT INTO serve (name, value) VALUES
+            ('history', 'kept'),
+            ('note:reread:item orders#7/t1', 'kept'),
+            ('note:said:checks/orders#7', 'kept'),
+            ('note:short-comment:checks/orders#7', '7001'),
+            ('note:short-comment:conflict/acme/orders#7', '7002'),
+            ('note:short-done-before:conflict/orders#12', 'def4560'),
+            ('note:short-done:checks/orders#7', 'abc1230 build,lint');",
+    )
+    .unwrap();
+    drop(old);
+    let notes = |db: &Db| -> Vec<(String, String)> {
+        db.rx()
+            .query_map("SELECT name, value FROM serve ORDER BY name", [], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+            .unwrap()
+    };
+    let moved = [
+        ("history", "kept"),
+        ("note:reread:item orders#7/t1", "kept"),
+        ("note:said:checks/orders#7", "kept"),
+        ("note:short-comment:acme/orders#7/conflict", "7002"),
+        ("note:short-comment:orders#7/checks", "7001"),
+        ("note:short-done-before:orders#12/conflict", "def4560"),
+        ("note:short-done:orders#7/checks", "abc1230 build,lint"),
+    ]
+    .map(|(name, value)| (name.to_string(), value.to_string()));
+
+    let db = Store::open_app(&StateDir::new(&folder.0)).unwrap();
+    assert_eq!(notes(&db), moved);
+    drop(db);
+
+    let again = rusqlite::Connection::open(folder.db()).unwrap();
+    again.execute_batch(super::STEPS[step]).unwrap();
+    drop(again);
+    let db = Store::open_app(&StateDir::new(&folder.0)).unwrap();
+    assert_eq!(notes(&db), moved);
+}
+
 #[test]
 fn the_say_step_keeps_each_old_reply_meaning() {
     let folder = Folder::new("say-step");
-    let before = super::STEPS
-        .iter()
-        .position(|step| step.contains("ALTER TABLE replies DROP COLUMN status"))
-        .unwrap();
+    make_older(&folder, step_with("ALTER TABLE replies DROP COLUMN status"));
     let old = rusqlite::Connection::open(folder.db()).unwrap();
-    for step in &super::STEPS[..before] {
-        old.execute_batch(step).unwrap();
-    }
-    old.execute_batch(&format!("PRAGMA user_version = {before}"))
-        .unwrap();
     old.execute_batch(
         "INSERT INTO replies (id, key, thread, body, at, status) VALUES
             (1, 'orders#167', 't-1', 'x', 10, 0),

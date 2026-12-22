@@ -60,6 +60,7 @@ impl Mocks {
 static RUN: AtomicU32 = AtomicU32::new(0);
 
 pub(crate) const KEY: &str = "orders#301";
+pub(crate) const RENAMED: &str = "shop#301";
 pub(crate) const NOW: i64 = 1_000_000;
 
 pub(crate) const PR_UNREAD: [&str; 2] = [
@@ -234,6 +235,20 @@ impl World {
             head: "abc1230".parse().ok(),
             ..Picture::default()
         });
+    }
+
+    pub(crate) fn repo_gets_a_new_short_name(&mut self) {
+        Settings::put(
+            &self.state_dir(),
+            &["repos"],
+            serde_json::json!([{"name": "shop", "repo": "acme/orders"}]),
+        )
+        .unwrap();
+        let shop = Repo {
+            name: "shop".parse().unwrap(),
+            ..repo()
+        };
+        self.ctx(|_, _, _, ctx| ctx.fold_old_rows(&[shop]).unwrap());
     }
 
     pub(crate) fn queued(&mut self) {

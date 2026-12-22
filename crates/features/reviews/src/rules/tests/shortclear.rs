@@ -28,15 +28,15 @@ fn clear_note_and_hide_refused_idempotency() {
     assert_eq!(ids, vec!["7001", "7002"]);
 
     assert_eq!(
-        ShortClearRule::decide_clear_note("short-comment", "conflict/o#1", true, false).changes,
+        ShortClearRule::decide_clear_note("short-comment", "o#1/conflict", true, false).changes,
         Vec::new()
     );
-    let cleared = ShortClearRule::decide_clear_note("short-comment", "conflict/o#1", true, true);
+    let cleared = ShortClearRule::decide_clear_note("short-comment", "o#1/conflict", true, true);
     assert_eq!(
         cleared.changes,
         vec![Change::Clear {
             kind: "short-comment",
-            key: "conflict/o#1".into(),
+            key: "o#1/conflict".into(),
         }]
     );
 

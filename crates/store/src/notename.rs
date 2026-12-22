@@ -37,8 +37,11 @@ impl<'a> NoteName<'a> {
     }
 
     pub(crate) fn moved(&self, from: &str, to: &str) -> Option<String> {
-        let after = self.after(from)?;
-        Some(note_name(self.kind, &format!("{to}{after}")))
+        Some(note_name(self.kind, &self.moved_key(from, to)?))
+    }
+
+    pub(crate) fn moved_key(&self, from: &str, to: &str) -> Option<String> {
+        Some(format!("{to}{}", self.after(from)?))
     }
 
     pub(crate) fn pr_in(key: &'a str) -> Option<&'a str> {

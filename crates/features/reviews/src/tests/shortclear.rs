@@ -1,5 +1,5 @@
 use super::*;
-use crate::sessionworld::{Mocks, World, KEY};
+use crate::sessionworld::{Mocks, World, KEY, RENAMED};
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{Why, Wrote};
 use prw_pr::picture::{Checks, MainDiff, Picture};
@@ -11,7 +11,7 @@ fn world(name: &str, kind: &str) -> World {
     let mut world = World::new(name);
     world.watched();
     keep::Keep::on(&world.conn)
-        .note_put(COMMENT, &format!("{kind}/{KEY}"), KEPT)
+        .note_put(LOOK_COMMENT, &format!("{KEY}/{kind}"), KEPT)
         .unwrap();
     world
 }
@@ -76,14 +76,14 @@ fn shortclear_shell_takes_down_falls_back_to_edit_and_deduplicates_reports() {
     let records = prw_errors::Record::list(&world.conn, true).unwrap();
     assert_eq!(records.len(), 1);
     assert!(keep::Keep::on(&world.conn)
-        .note_get(COMMENT, &format!("checks/{KEY}"))
+        .note_get(LOOK_COMMENT, &format!("{KEY}/checks"))
         .unwrap()
         .is_some());
 
     world.ctx(|state_dir, _, _, ctx| Clear::of(Some(&writes)).run(ctx, state_dir).unwrap());
     assert_eq!(
         keep::Keep::on(&world.conn)
-            .note_get(COMMENT, &format!("checks/{KEY}"))
+            .note_get(LOOK_COMMENT, &format!("{KEY}/checks"))
             .unwrap(),
         None
     );
@@ -109,8 +109,8 @@ fn with_old_comments(name: &str) -> World {
     let mut world = world(name, "checks");
     keep::Keep::on(&world.conn)
         .note_put(
-            COMMENT,
-            &format!("checks/{OTHER}"),
+            LOOK_COMMENT,
+            &format!("{OTHER}/checks"),
             r#"{"id":"7002","run":1}"#,
         )
         .unwrap();
@@ -146,6 +146,28 @@ fn run_that_takes_down_only(
 }
 
 #[test]
+fn the_comment_on_a_check_that_turns_green_goes_after_its_repo_got_a_new_short_name() {
+    let mut world = world("clear-renamed", "checks");
+    world.opened();
+    world.repo_gets_a_new_short_name();
+    world.picture(&Picture {
+        key: RENAMED.into(),
+        head: "abc1230".parse().ok(),
+        checks: Checks {
+            total: 1,
+            ..Checks::default()
+        },
+        ..Picture::default()
+    });
+
+    let (done, _) = run_that_takes_down_only(&mut world, "7001");
+
+    assert_eq!(done, Ok(()));
+    let left = keep::Keep::on(&world.conn).notes(LOOK_COMMENT).unwrap();
+    assert_eq!(left, []);
+}
+
+#[test]
 fn a_pr_with_damaged_facts_does_not_keep_the_old_comment_of_the_next_pr() {
     let mut world = with_old_comments("clear-damaged");
     world.pr_unread("UPDATE pictures SET facts = '{' WHERE tbl = 'pr' AND key = ?1");
@@ -163,7 +185,7 @@ fn a_database_that_refuses_ends_the_look_at_old_comments_at_the_first_pr() {
     TestDb::refuse_deletes_of(
         &world.state_dir().db(),
         "serve",
-        &format!("%{KEY}"),
+        &format!("%{KEY}/checks"),
         "refused",
     )
     .unwrap();

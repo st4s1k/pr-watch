@@ -5,7 +5,7 @@ use prw_core::log;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PASS};
 use prw_store::door;
-use prw_store::keep;
+use prw_store::keep::{self, LOOK_COMMENT};
 use prw_store::pass::PassEvent;
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
@@ -17,7 +17,7 @@ use crate::floor::Floor;
 use crate::hung::Hung;
 use crate::pass::ReviewPass;
 use crate::readback::ReadBack;
-use crate::short::{Kind, Left, COMMENT};
+use crate::short::{Kind, Left};
 use crate::view::View;
 
 pub struct ShortPost<'a> {
@@ -66,9 +66,9 @@ impl<'a> ShortPost<'a> {
             ));
         };
         let key = pr.to_string();
-        let at = format!("{}/{key}", kind.key);
+        let at = kind.slot(&key);
         let earlier = keep::Keep::on(ctx.conn)
-            .note_get(COMMENT, &at)?
+            .note_get(LOOK_COMMENT, &at)?
             .map(|raw| Left::read(&raw));
         let run = door::Kept::read(ctx.conn, PASS, &key)?.map_or(0, |kept| kept.since);
         if let Some(left) = earlier.as_ref().filter(|left| left.is_of(run)) {
@@ -77,7 +77,7 @@ impl<'a> ShortPost<'a> {
         }
         let id = self.post(writes, repo, pr, earlier.as_ref(), body)?;
         keep::Keep::on(ctx.conn).note_put(
-            COMMENT,
+            LOOK_COMMENT,
             &at,
             &Left {
                 id: id.clone(),

@@ -5,7 +5,7 @@ use prw_core::log;
 use prw_errors::Report;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
-use prw_store::keep;
+use prw_store::keep::{self, LOOK_COMMENT};
 use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
@@ -13,7 +13,7 @@ use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
 use crate::rules::shortclear::{KeptComment, ShortClearRule, HIDE_REFUSED_SEEN};
-use crate::short::{Kind, Left, COMMENT, KINDS};
+use crate::short::{Kind, Left, KINDS};
 
 const OUT_OF_DATE: &str = "<!-- pr-watch:out-of-date -->";
 
@@ -166,9 +166,9 @@ impl<'a> Clear<'a> {
         if !ShortClearRule::should_clear(picture.merged, picture.closed, (kind.gone)(picture)) {
             return Ok(());
         }
-        let at = format!("{}/{}", kind.key, picture.key);
+        let at = kind.slot(&picture.key);
         let kept = keep::Keep::on(ctx.conn)
-            .note_get(COMMENT, &at)?
+            .note_get(LOOK_COMMENT, &at)?
             .map(|raw| Left::read(&raw).id);
         let kept_refs: Vec<KeptComment<'_>> = picture
             .kept_comments
@@ -186,7 +186,7 @@ impl<'a> Clear<'a> {
         for id in ids {
             down &= Stale { kind, id }.take_down(writes, repo, picture, state_dir);
         }
-        let decision = ShortClearRule::decide_clear_note(COMMENT, &at, kept.is_some(), down);
+        let decision = ShortClearRule::decide_clear_note(LOOK_COMMENT, &at, kept.is_some(), down);
         if decision.changes.is_empty() {
             return Ok(());
         }

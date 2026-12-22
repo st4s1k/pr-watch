@@ -379,7 +379,7 @@ pub(crate) fn broken(why: rusqlite::Error) -> Failure {
     Failure::from(why)
 }
 
-pub(crate) const STEPS: [&str; 28] = ["
+pub(crate) const STEPS: [&str; 29] = ["
 CREATE TABLE states (
     tbl TEXT NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, version INTEGER NOT NULL, since INTEGER NOT NULL,
     \"by\" TEXT NOT NULL, why TEXT NOT NULL, owner_job TEXT NOT NULL DEFAULT '', parked INTEGER NOT NULL DEFAULT 0,
@@ -520,6 +520,13 @@ CREATE INDEX sessions_key ON sessions (key);
 UPDATE pr_links SET sprint = '' WHERE sprint = 'none';
 ", "
 DELETE FROM serve WHERE name = 'history-found';
+", "
+WITH marks (kind) AS (VALUES ('short-done'), ('short-done-before'), ('short-comment')),
+    looks (look) AS (VALUES ('conflict'), ('checks'))
+UPDATE OR REPLACE serve
+SET name = 'note:' || kind || ':' || substr(name, length('note:' || kind || ':' || look || '/') + 1) || '/' || look
+FROM marks, looks
+WHERE name GLOB 'note:' || kind || ':' || look || '/*[0-9]';
 "];
 
 pub const SCHEMA: usize = STEPS.len();

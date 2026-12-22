@@ -73,7 +73,7 @@ fn entry(w: &World) -> Entry {
 
 fn looked_into(w: &World, kind: &short::Kind) -> Option<String> {
     keep::Keep::on(&w.conn)
-        .note_get("short-done", &format!("{}/{KEY}", kind.key))
+        .note_get("short-done", &format!("{KEY}/{}", kind.key))
         .unwrap()
 }
 

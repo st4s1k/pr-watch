@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A teammate's comment written in the seconds a review starts gets its own review pass
+
+- **Fixed** A review of a teammate's PR starts from what PR Watch last read of that PR. A comment written after that read and before the review's session started was never told to a review. Now it counts as new, and PR Watch starts a review for it. Reviews of your own PRs work as before.
+
 ### PRs are listed by their last activity on GitHub, and a card's age is that time, on both PR lists
 
 - **Fixed** Both PR lists now put the PR with the newest activity on GitHub on top. A push, a comment, a review and an edit count. A required check that turns red counts too. The age on the card is that time. Before, both came from when PR Watch last changed the PR's state. A PR with a push five minutes ago could stand at the bottom with an amber "1 day". Right after an install, every PR looked new. The groups stay: PRs that need you still come first.

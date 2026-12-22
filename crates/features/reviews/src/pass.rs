@@ -3,10 +3,10 @@ use prw_core::state::table_of;
 use prw_core::table::{TableDef, Who};
 use prw_pr::debate::Debate;
 use prw_pr::engine::{
-    Ctx, PassEnded, StagedUnread, PASS_ENDED, PASS_MARK, PASS_SESSION, PASS_SHORT,
+    Ctx, PassEnded, StagedUnread, PASS_ENDED, PASS_MARK, PASS_SESSION, PASS_SHORT, PR,
 };
 use prw_pr::jobs::Job;
-use prw_pr::picture::Mark;
+use prw_pr::picture::{Mark, Picture};
 use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
 use prw_sessions::pulse::Pulse;
@@ -194,6 +194,7 @@ impl<'a> ReviewPass<'a> {
             .note_get(PASS_MARK, key)?
             .and_then(|mark| serde_json::from_str::<Mark>(&mark).ok())
             .unwrap_or_default();
+        let known_at = Self::known_at(ctx, &picture)?;
         let head_str = picture.head_str().to_string();
         for one in Wrongs::resolved_unchanged(&before, &head_str, &picture.resolved) {
             crate::wrongs::Wrong {
@@ -214,7 +215,7 @@ impl<'a> ReviewPass<'a> {
             session_id: id.into(),
             resolved_ids,
             by_hand,
-            now: ctx.now,
+            known_at,
         };
         let decision = match picture.head {
             Some(head) => PassRule::decide_started(
@@ -236,6 +237,14 @@ impl<'a> ReviewPass<'a> {
         WordsRead::of(key).forget(ctx.conn)?;
         PlanLimit::forget(ctx.conn, key)?;
         Ok(())
+    }
+
+    fn known_at(ctx: &Ctx, picture: &Picture) -> Result<i64, Failure> {
+        if picture.mine {
+            return Ok(ctx.now);
+        }
+        let read_at = keep::Keep::on(ctx.conn).picture_at(PR, &picture.key)?;
+        Ok(read_at.map_or(ctx.now, |read_at| read_at.min(ctx.now)))
     }
 
     pub fn head_read(&self, ctx: &Ctx) -> Result<Option<String>, Failure> {

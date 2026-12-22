@@ -12,7 +12,7 @@ fn started_and_finish_cleanup_and_review_over_rules() {
             session_id: "s1".into(),
             resolved_ids: vec!["t1".into()],
             by_hand: true,
-            now: 1000,
+            known_at: 1000,
         },
     )
     .unwrap();
@@ -26,7 +26,7 @@ fn started_and_finish_cleanup_and_review_over_rules() {
             session_id: "s1".into(),
             resolved_ids: Vec::new(),
             by_hand: false,
-            now: 1000,
+            known_at: 1000,
         },
         "orders#1",
     );

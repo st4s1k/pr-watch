@@ -13,7 +13,7 @@ pub struct PassStartSnap {
     pub session_id: String,
     pub resolved_ids: Vec<String>,
     pub by_hand: bool,
-    pub now: i64,
+    pub known_at: i64,
 }
 
 pub struct PassRule;
@@ -23,7 +23,7 @@ impl PassRule {
         let head_str = head.as_ref().map_or("", CommitSha::as_str).to_string();
         let mark = Mark {
             head,
-            at: clock::stamp(snap.now),
+            at: clock::stamp(snap.known_at),
             resolved: snap.resolved_ids.clone(),
             others: true,
             read: Vec::new(),

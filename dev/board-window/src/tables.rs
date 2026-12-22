@@ -373,6 +373,12 @@ struct DrawnHead<'a> {
     rect: Rect,
 }
 
+#[derive(Clone, Copy)]
+struct RowStrip {
+    closed: f32,
+    open: bool,
+}
+
 impl Table<'_> {
     fn finish(&self, ui: &mut Ui, b: &mut Board, origin: egui::Pos2, ui_room: f32) {
         let area = Rect::from_min_max(origin, pos2(origin.x + ui_room, ui.min_rect().bottom()));
@@ -416,7 +422,7 @@ impl Table<'_> {
             d.sense,
         );
         ui.scope_builder(UiBuilder::new().max_rect(row_rect), |ui| {
-            self.draw_row_strip(ui, b, i, &cells, d);
+            self.draw_row_strip(ui, b, i, &cells, d, RowStrip { closed, open });
         });
         if d.jump == Some(i) {
             row_res.scroll_to_me(Some(Align::Center));
@@ -469,44 +475,43 @@ impl Table<'_> {
         i: usize,
         cells: &Cells<'_>,
         d: &RowDraw<'_>,
+        strip: RowStrip,
     ) {
         let r = &d.rows[i];
-        let closed = if r.under.is_empty() {
-            ROW_HIGH
-        } else {
-            TWO_HIGH
-        };
-        let open = b
-            .opened
-            .as_ref()
-            .is_some_and(|(key, title)| key == self.key && *title == r.title);
-        let tint = if open || d.was == Some(i) {
+        let tint = if strip.open || d.was == Some(i) {
             Some(ui.visuals().widgets.hovered.bg_fill)
         } else if i % 2 == 1 {
             Some(ui.visuals().faint_bg_color)
         } else {
             None
         };
-        TableParts::row_strip(ui, (self.key, "row", i), closed, d.sizes, tint, |strip| {
-            for (col_idx, &full_c) in d.kept.iter().enumerate() {
-                let cell = r.cells.get(full_c).map_or("", String::as_str);
-                let kind = d.drawn_cols[col_idx].cell;
-                let slot = if col_idx == d.last { d.slot.width } else { 0.0 };
-                let pad_right = Self::pad_right_after(d.drawn_cols, col_idx);
-                strip.cell(|ui| {
-                    RowMenu::tint(ui, r, col_idx == 0);
-                    let whole = ui.available_rect_before_wrap();
-                    let (words, buttons) =
-                        whole.split_left_right_at_x((whole.right() - slot).max(whole.left()));
-                    ui.scope_builder(UiBuilder::new().max_rect(words), |ui| {
-                        cells.show(ui, full_c, kind, cell, pad_right);
+        TableParts::row_strip(
+            ui,
+            (self.key, "row", i),
+            strip.closed,
+            d.sizes,
+            tint,
+            |strip| {
+                for (col_idx, &full_c) in d.kept.iter().enumerate() {
+                    let cell = r.cells.get(full_c).map_or("", String::as_str);
+                    let kind = d.drawn_cols[col_idx].cell;
+                    let slot = if col_idx == d.last { d.slot.width } else { 0.0 };
+                    let pad_right = Self::pad_right_after(d.drawn_cols, col_idx);
+                    strip.cell(|ui| {
+                        RowMenu::tint(ui, r, col_idx == 0);
+                        let whole = ui.available_rect_before_wrap();
+                        let (words, buttons) =
+                            whole.split_left_right_at_x((whole.right() - slot).max(whole.left()));
+                        ui.scope_builder(UiBuilder::new().max_rect(words), |ui| {
+                            cells.show(ui, full_c, kind, cell, pad_right);
+                        });
+                        if slot > 0.0 {
+                            Self::draw_buttons(ui, b, i, buttons, d);
+                        }
                     });
-                    if slot > 0.0 {
-                        Self::draw_buttons(ui, b, i, buttons, d);
-                    }
-                });
-            }
-        });
+                }
+            },
+        );
     }
 
     fn draw_buttons(ui: &mut Ui, b: &mut Board, i: usize, slot: Rect, d: &RowDraw<'_>) {

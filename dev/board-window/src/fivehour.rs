@@ -9,6 +9,7 @@ use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
 use prw_types::usagesums::UsageSums;
+use prw_ui::daychart::DayClip;
 use prw_ui::fivehourchart::{FiveHourChart, FiveHourPlot};
 use prw_ui::theme::{self, semibold, Tone, BODY};
 use prw_ui::weekchart::WindowLimit;
@@ -17,14 +18,6 @@ const FIVE_HOURS_MS: i64 = 5 * 3600 * 1000;
 const HOUR_MS: i64 = 3600 * 1000;
 const DAY_MS: i64 = 24 * 3600 * 1000;
 const EPS: f64 = 1e-9;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DayClip {
-    pub x0: f64,
-    pub x1: f64,
-    pub left_in: bool,
-    pub right_in: bool,
-}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct DayLadder {
@@ -263,6 +256,7 @@ impl FiveHour {
             x1,
             left_in: self.start_ms >= day_start_ms,
             right_in: self.end_ms <= day_end_ms,
+            used: self.used,
         })
     }
 

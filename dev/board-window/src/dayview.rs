@@ -180,13 +180,6 @@ impl DayView {
                 Snapshot::num(d, "from"),
                 Snapshot::num(d, "to"),
             )
-            .map(|c| DayClip {
-                x0: c.x0,
-                x1: c.x1,
-                left_in: c.left_in,
-                right_in: c.right_in,
-                used: fh.used,
-            })
         });
         let ladder = five.as_ref().and_then(|fh| {
             fh.day_ladder(
@@ -362,37 +355,6 @@ impl DayView {
             )
             .wrap(),
         );
-    }
-
-    #[cfg(test)]
-    fn chart(ui: &mut Ui, u: &Usage, d: &Value) -> DayOutcome {
-        let tz = WeekChart::zone(u);
-        let five = FiveHour::of(u, &tz);
-        let clip = five.as_ref().and_then(|fh| {
-            fh.day_clip(
-                Self::start(d),
-                Snapshot::num(d, "from"),
-                Snapshot::num(d, "to"),
-            )
-            .map(|c| DayClip {
-                x0: c.x0,
-                x1: c.x1,
-                left_in: c.left_in,
-                right_in: c.right_in,
-                used: fh.used,
-            })
-        });
-        let ladder = five.as_ref().and_then(|fh| {
-            fh.day_ladder(
-                u,
-                &tz,
-                Self::start(d),
-                Snapshot::num(d, "from"),
-                Snapshot::num(d, "to"),
-                Snapshot::num(d, "base"),
-            )
-        });
-        Self::draw_chart(ui, u, d, None, None, clip, ladder.as_ref())
     }
 }
 

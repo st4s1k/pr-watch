@@ -72,11 +72,7 @@ impl FlightPart {
             part_head = part_head.actions_width(Controls::header_action_w(ui, action));
         }
         if !Self::is_building(l) {
-            if let Some((words, tone, busy)) = l
-                .wait
-                .as_deref()
-                .and_then(|raw| LaneHead::wait_chip(raw, None))
-            {
+            if let Some((words, tone, busy)) = l.wait.as_deref().and_then(LaneHead::wait_chip) {
                 part_head = part_head.pill(words, tone, busy);
             }
         }

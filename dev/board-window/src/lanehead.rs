@@ -425,9 +425,12 @@ impl LaneHead {
         format!("Stuck · {}", said.join(" "))
     }
 
-    pub fn wait_chip(raw: &str, gate: Option<String>) -> Option<(String, Tone, bool)> {
+    pub fn wait_chip(raw: &str) -> Option<(String, Tone, bool)> {
         let raw = raw.trim();
-        if raw.is_empty() || raw == crate::reader::holds::OFF_WHY {
+        if raw.is_empty()
+            || raw == crate::reader::holds::OFF_WHY
+            || raw.starts_with("paused by the usage gate")
+        {
             return None;
         }
         let words = if let Some(rest) = raw.strip_prefix("waits: ") {
@@ -436,8 +439,6 @@ impl LaneHead {
             } else {
                 format!("Waits for {rest}")
             }
-        } else if raw.starts_with("paused by the usage gate") {
-            gate?
         } else if raw.starts_with("Waits") {
             raw.to_string()
         } else {

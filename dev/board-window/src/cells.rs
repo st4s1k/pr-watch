@@ -237,12 +237,18 @@ impl<'a> Cells<'a> {
         words == "unknown" || self.row.cell_quiet.get(col).copied().unwrap_or(false)
     }
 
+    fn hover_of(&self, col: usize) -> Option<&str> {
+        self.row
+            .cell_hovers
+            .get(col)
+            .and_then(Option::as_deref)
+            .filter(|h| !h.is_empty())
+    }
+
     fn cell_hover(&self, col: usize, res: &egui::Response) {
-        if let Some(hover) = self.row.cell_hovers.get(col).and_then(Option::as_deref) {
-            if !hover.is_empty() {
-                let res = res.clone().on_hover_text(hover);
-                RowMenu::own_tip(&res);
-            }
+        if let Some(hover) = self.hover_of(col) {
+            let res = res.clone().on_hover_text(hover);
+            RowMenu::own_tip(&res);
         }
     }
 
@@ -267,13 +273,7 @@ impl<'a> Cells<'a> {
         let full_w = ui.fonts_mut(|f| f.layout_job(job.clone()).size().x);
         let truncated = full_w > ui.available_width() + 0.5;
         let res = ui.add(Label::new(job).truncate().show_tooltip_when_elided(false));
-        if self
-            .row
-            .cell_hovers
-            .get(col)
-            .and_then(Option::as_deref)
-            .is_some_and(|h| !h.is_empty())
-        {
+        if self.hover_of(col).is_some() {
             self.cell_hover(col, &res);
         } else if truncated {
             let tip = if self.row.note.is_empty() {
@@ -375,11 +375,7 @@ impl<'a> Cells<'a> {
         let (r, faded) = (self.row, self.faded);
         self.marks(ui, t);
         if r.under.is_empty() {
-            if r.cell_hovers
-                .get(col)
-                .and_then(Option::as_deref)
-                .is_some_and(|h| !h.is_empty())
-            {
+            if self.hover_of(col).is_some() {
                 return self.title_line_with_hover(
                     ui,
                     col,

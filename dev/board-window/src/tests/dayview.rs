@@ -12,7 +12,15 @@ fn the_day_chart_grows_with_the_day() {
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::fonts::Fonts::install)
             .with_size(egui::vec2(600.0, 400.0))
             .build_ui(move |ui| {
-                let out = DayView::chart(ui, &Usage::default(), &seen.borrow());
+                let out = DayView::draw_chart(
+                    ui,
+                    &Usage::default(),
+                    &seen.borrow(),
+                    None,
+                    None,
+                    None,
+                    None,
+                );
                 shown.set(out.y_max);
             });
     h.run_ok();

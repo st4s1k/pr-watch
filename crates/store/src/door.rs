@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use crate::keep::{self, Say};
+use crate::leftovernotes::LeftoverNotes;
 pub use crate::moverow::MoveRow;
 use crate::registry::Registry;
 use crate::store::{broken, params, AsRx, Db, Rx, SqlResult, Tx};
@@ -526,7 +527,7 @@ impl Kept {
         keep_days: u32,
     ) -> Result<usize, Failure> {
         let cutoff = now - i64::from(keep_days) * clock::DAY;
-        let gone = conn
+        let (gone, notes) = conn
             .write(|tx| {
                 let mut gone = Vec::new();
                 for table in reg.tables().iter().filter(|one| one.name != Say::TABLE) {
@@ -535,11 +536,15 @@ impl Kept {
                 for (tbl, key) in &gone {
                     delete_key(tx, tbl, key)?;
                 }
-                Ok::<_, crate::store::SqlError>(gone)
+                let notes = LeftoverNotes::delete(tx, cutoff)?;
+                Ok::<_, crate::store::SqlError>((gone, notes))
             })
             .map_err(broken)?;
         for (tbl, key) in &gone {
             tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: forgotten, {keep_days} days after its end");
+        }
+        if let Some(line) = notes.line() {
+            tracing::info!(target: log::STATE_MACHINE, "{line}");
         }
         Ok(gone.len())
     }

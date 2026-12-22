@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### What PR Watch noted about a PR goes when the PR itself is forgotten
+
+- **Fixed** The database stops growing with every PR that ever ended. PR Watch forgets an ended PR after "Keep logs for N days" (7 by default), and its notes about that PR now go too. The first daily cleanup after the update also clears what older versions left.
+
 ### While the panel says "Can't reach", "Next check" moves on with each try
 
 - **Fixed** While PR Watch cannot reach GitHub or Claude, the panel's "Next check" now moves on with each try, also after hours. Before, it stayed at the time of the first try, so it showed a time in the past.

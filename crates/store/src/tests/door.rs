@@ -252,3 +252,193 @@ fn a_finished_job_whose_result_is_taken_is_not_shown() {
     let reviewed = ReviewedPr::with_dones(&[("j1", "pushed", 100, true)]);
     assert_eq!(reviewed.waiting(None), [says("pass", ""), says("pr", "")]);
 }
+
+const NOW: i64 = 400 * clock::DAY;
+const KEEP_DAYS: u32 = 7;
+const LONG_AGO: i64 = NOW - 30 * clock::DAY;
+const YESTERDAY: i64 = NOW - clock::DAY;
+
+struct Pruned {
+    conn: Db,
+    reg: Registry,
+}
+
+impl Pruned {
+    fn new() -> Pruned {
+        let mut reg = Registry::default();
+        reg.add(TableDef {
+            name: "pr",
+            states: vec![prw_core::table::StateDef::over("merged", "Merged")],
+            ..TableDef::default()
+        });
+        Pruned {
+            conn: crate::store::open(std::path::Path::new(":memory:")).unwrap(),
+            reg,
+        }
+    }
+
+    fn row(&self, tbl: &str, key: &str, state: &str, since: i64) {
+        self.conn
+            .write(|tx| {
+                tx.exec(
+                    "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES (?1, ?2, ?3, 1, ?4, 'app', '')",
+                    params![tbl, key, state, since],
+                )
+            })
+            .unwrap();
+    }
+
+    fn session(&self, id: &str, pr: &str, state: &str, began: i64) {
+        self.conn
+            .write(|tx| {
+                tx.exec(
+                    "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
+                     VALUES (?1, 'fix', '', ?2, 'j', 'h', 'c', ?4, ?3, ?4)",
+                    params![id, pr, state, began],
+                )
+            })
+            .unwrap();
+    }
+
+    fn note(&self, kind: &str, key: &str) {
+        keep::Keep::on(&self.conn)
+            .note_put(kind, key, "kept")
+            .unwrap();
+    }
+
+    fn has(&self, kind: &str, key: &str) -> bool {
+        keep::Keep::on(&self.conn)
+            .note_get(kind, key)
+            .unwrap()
+            .is_some()
+    }
+
+    fn prune(&mut self) -> usize {
+        Kept::prune(&mut self.conn, &self.reg, NOW, KEEP_DAYS).unwrap()
+    }
+}
+
+#[test]
+fn a_forgotten_pr_takes_every_note_that_names_it() {
+    let mut db = Pruned::new();
+    db.row("pr", "orders#7", "merged", LONG_AGO);
+    let notes = [
+        ("pushed", "orders#7"),
+        ("said", "orders#7/t1"),
+        ("review-run", "orders#7@2026-12-01T00:00:00Z"),
+        ("fixoff", "orders#7-2"),
+        ("fixstarts", "fix-orders#7-2"),
+        ("rerun-of", "orders#7 abc"),
+    ];
+    for (kind, key) in notes {
+        db.note(kind, key);
+    }
+
+    assert_eq!(db.prune(), 1);
+
+    for (kind, key) in notes {
+        assert!(!db.has(kind, key), "{kind} {key} stayed");
+    }
+}
+
+#[test]
+fn a_pr_that_keeps_its_row_keeps_its_notes_when_another_is_forgotten() {
+    let mut db = Pruned::new();
+    db.row("pr", "orders#7", "merged", LONG_AGO);
+    db.row("pr", "orders#8", "merged", YESTERDAY);
+    db.row("pr", "orders#9", "reviewing", LONG_AGO);
+    db.row("pr", "orders#77", "reviewing", LONG_AGO);
+    for key in ["orders#7/t1", "orders#8/t1", "orders#9/t1", "orders#77/t1"] {
+        db.note("said", key);
+    }
+
+    db.prune();
+
+    assert!(!db.has("said", "orders#7/t1"));
+    for key in ["orders#8/t1", "orders#9/t1", "orders#77/t1"] {
+        assert!(db.has("said", key), "{key} went");
+    }
+}
+
+#[test]
+fn an_open_prs_job_keeps_its_notes() {
+    let mut db = Pruned::new();
+    db.row("pr", "orders#9", "fixing", LONG_AGO);
+    db.row("pr", "fix-tools#9", "fixing", LONG_AGO);
+    let notes = [
+        ("fixstarts", "fix-orders#9-2"),
+        ("fixstarts", "fix-fix-tools#9-2"),
+        ("said", "fix-tools#9/t1"),
+    ];
+    for (kind, key) in notes {
+        db.note(kind, key);
+    }
+
+    db.prune();
+
+    for (kind, key) in notes {
+        assert!(db.has(kind, key), "{kind} {key} went");
+    }
+}
+
+#[test]
+fn notes_an_older_version_left_go_when_no_key_is_forgotten() {
+    let mut db = Pruned::new();
+    db.note("review-run", "orders#5@2026-11-01T00:00:00Z");
+    db.note("pushed", "orders#5");
+
+    assert_eq!(db.prune(), 0);
+
+    assert!(!db.has("review-run", "orders#5@2026-11-01T00:00:00Z"));
+    assert!(!db.has("pushed", "orders#5"));
+}
+
+#[test]
+fn a_note_that_is_no_prs_stays() {
+    let mut db = Pruned::new();
+    let notes = [
+        ("ticket-work", "KIT-143"),
+        ("asking", "review-orders-7"),
+        ("read-tried", "orders"),
+        ("merge-after-read", "https://example.com/orders#7"),
+        ("reminded", "pr:orders#7"),
+        ("mainred", "orders:release#7"),
+        ("said", "orders#7abc"),
+        ("said", "orders#"),
+        ("said", "#7"),
+    ];
+    for (kind, key) in notes {
+        db.note(kind, key);
+    }
+    keep::Keep::on(&db.conn).serve_put("power", "on").unwrap();
+
+    db.prune();
+
+    for (kind, key) in notes {
+        assert!(db.has(kind, key), "{kind} {key} went");
+    }
+    let power = keep::Keep::on(&db.conn).serve_get("power").unwrap();
+    assert_eq!(power.as_deref(), Some("on"));
+}
+
+#[test]
+fn a_pr_with_no_row_keeps_its_notes_while_something_else_of_it_is_kept() {
+    let mut db = Pruned::new();
+    db.session("fix-1", "orders#1", "working", LONG_AGO);
+    db.session("fix-2", "orders#2", "ended", YESTERDAY);
+    db.session("fix-3", "orders#3", "ended", LONG_AGO);
+    db.row("pass", "orders#4", "done", LONG_AGO);
+    keep::Keep::on(&db.conn)
+        .put_picture("pr", "orders#5", LONG_AGO, "{}")
+        .unwrap();
+    for number in 1..=5 {
+        db.note("said", &format!("orders#{number}/t1"));
+    }
+
+    db.prune();
+
+    let kept: Vec<i32> = (1..=5)
+        .filter(|number| db.has("said", &format!("orders#{number}/t1")))
+        .collect();
+    assert_eq!(kept, [1, 2, 4, 5]);
+}

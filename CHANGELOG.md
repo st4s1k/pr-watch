@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One damaged entry of another ticket's session no longer keeps a PR's session from hearing that its PR is ready
+
+- **Fixed** When a draft PR becomes ready, PR Watch tells the session on its ticket, and wakes one that ended. One entry it could not read, of any ticket and however old, stopped that for every PR with a ticket. Now only a damaged entry of the PR's own ticket does, and the error names it.
+
 ### An edited ticket gets a recheck of its criteria, not a full review of the PR
 
 - **Changed** When only the Jira ticket changed after the private review of your PR, an edit or a new comment, the next review is a recheck. It checks every criterion of the new text and each open finding, not the whole PR again, and it uses the model and effort of the recheck row in Settings. Review now runs a full review, now also when a decision of the story changed.

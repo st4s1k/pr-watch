@@ -9,6 +9,7 @@ use prw_pr::request::PullRequest;
 use prw_sessions::launch::Launcher;
 use prw_sessions::record::Record;
 use prw_sessions::sender::{Sender, Sent};
+use prw_sessions::sessionkey::SessionKey;
 use prw_store::keep::Keep;
 use prw_store::story::Story;
 use prw_types::failure::{usage, Failure};
@@ -156,19 +157,21 @@ impl DraftReady {
         };
         let story = Story::of(ctx.conn, own).key;
         let repo = key.parse::<PrKey>().ok().and_then(|pr| pr.repo_name());
-        let all = Record::all(ctx.conn).map_err(usage)?;
-        Ok(all.into_iter().find(|session| {
-            session.state == "ended"
-                && (session.kind.on_ticket() || session.kind == Kind::Chat)
-                && session
-                    .key
-                    .ticket()
-                    .is_some_and(|ticket| ticket == own || ticket == &story)
-                && session
-                    .key
+        let fits = |kind: Kind| kind.on_ticket() || kind == Kind::Chat;
+        let of_pr = |on: &SessionKey| {
+            on.ticket()
+                .is_some_and(|ticket| ticket == own || ticket == &story)
+                && on
                     .part_repo()
                     .is_none_or(|part| repo.as_ref() == Some(part))
-        }))
+        };
+        let ended = Record::all_that(
+            ctx.conn,
+            |session| session.state == "ended" && fits(session.kind) && of_pr(&session.key),
+            |row| row.kind.is_none_or(fits) && row.key.as_ref().is_some_and(of_pr),
+        )
+        .map_err(usage)?;
+        Ok(ended.into_iter().next())
     }
 }
 

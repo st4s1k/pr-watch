@@ -1,8 +1,12 @@
 use prw_core::githost::{Why, Wrote};
+use prw_core::session::ClientError;
 use prw_pr::engine::{PrivateHead, APP_DRAFT};
 use prw_pr::picture::{MergeFacts, Picture, PrFlags, Review};
 use prw_pr::pr::Pr;
+use prw_sessions::testhelp::TestSessions;
 use prw_store::keep::Keep;
+use prw_store::store::params;
+use prw_types::SessionId;
 
 use crate::world::{commented, picture, Mocks, World, KEY, NOW};
 
@@ -172,51 +176,154 @@ fn a_mark_that_ended_by_hand_still_takes_the_ready_word_off() {
     assert!(!still_marked(&world) && !ready_word_error(&world));
 }
 
-#[test]
-fn an_ended_ticket_session_is_resumed_with_the_ready_word() {
+fn on_ticket(name: &str) -> World {
     let mut pic = picture();
     pic.ticket = Some("ORD-5".parse().unwrap());
-    let mut world = world("ended-session", Pr::WaitsForApproval, true, pic);
-    let mut record = prw_sessions::record::Record::new("ORD-5-orders-ticket-chat".parse().unwrap());
-    record.kind = prw_core::session::Kind::Chat;
-    record.key = prw_sessions::sessionkey::SessionKey::part(
-        "ORD-5".parse().unwrap(),
-        "orders".parse().unwrap(),
-    );
-    record.state = "idle".into();
-    record.folder = world.folder.to_string_lossy().into();
-    record.conversation = Some("conv-1".parse().unwrap());
-    prw_sessions::record::Record::claim(&mut world.conn, &record, false).unwrap();
-    prw_sessions::record::Record::end_as(&mut world.conn, &record.id, "idle too long").unwrap();
+    world(name, Pr::WaitsForApproval, true, pic)
+}
 
+fn ended_chat(world: &mut World, id: &str, began: i64) {
+    let id: SessionId = id.parse().unwrap();
+    let record = Record {
+        kind: Kind::Chat,
+        key: SessionKey::parse("ORD-5@orders"),
+        state: "idle".into(),
+        folder: world.folder.to_string_lossy().into(),
+        conversation: Some("conv-1".parse().unwrap()),
+        began,
+        ..Record::new(id.clone())
+    };
+    Record::claim(&mut world.conn, &record, false).unwrap();
+    Record::end_as(&mut world.conn, &id, "idle too long").unwrap();
+    world
+        .conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET began = ?2 WHERE id = ?1",
+                params![id, began],
+            )
+        })
+        .unwrap();
+}
+
+fn damaged(world: &mut World, change: &'static str) {
+    let id: SessionId = "damaged".parse().unwrap();
+    TestSessions::damaged_ended(&mut world.conn, &id).unwrap();
+    world.conn.write(|tx| tx.exec(change, [id])).unwrap();
+}
+
+fn one_session_woken() -> Mocks {
     let mut mocks = mocks_with_ready(1);
     mocks
         .sessions
         .expect_info()
-        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
     mocks
         .sessions
         .expect_start()
         .times(1)
         .returning(|_, _, _, _| Ok(()));
     mocks.sessions.expect_send().returning(|_, _| Ok(()));
+    mocks
+}
 
-    run(&mut world, &mocks);
+fn is_woken(world: &World, id: &str) -> bool {
+    let session = Record::get(&world.conn, &id.parse().unwrap());
+    session.unwrap().unwrap().state != "ended"
+}
 
-    let errors = Errors::list(&world.conn, true).unwrap();
-    assert!(
-        !errors
-            .iter()
-            .any(|error| error.source == format!("ready-word:{KEY}")),
-        "unexpected errors: {errors:?}"
-    );
-    let resumed = prw_sessions::record::Record::get(
-        &world.conn,
-        &"ORD-5-orders-ticket-chat".parse().unwrap(),
-    )
-    .unwrap()
-    .unwrap();
-    assert_ne!(resumed.state, "ended");
+#[test]
+fn an_ended_ticket_session_is_resumed_with_the_ready_word() {
+    let mut world = on_ticket("ended-session");
+    ended_chat(&mut world, "ORD-5-orders-ticket-chat", NOW);
+
+    run(&mut world, &one_session_woken());
+
+    assert!(!ready_word_error(&world));
+    assert!(is_woken(&world, "ORD-5-orders-ticket-chat"));
+}
+
+#[test]
+fn a_damaged_session_that_is_not_the_prs_stops_no_ready_word() {
+    for (name, change) in [
+        (
+            "damaged-other-ticket",
+            "UPDATE sessions SET key = 'ORD-6' WHERE id = ?1",
+        ),
+        (
+            "damaged-other-repo",
+            "UPDATE sessions SET key = 'ORD-5@shop' WHERE id = ?1",
+        ),
+        (
+            "damaged-other-kind",
+            "UPDATE sessions SET key = 'ORD-5', kind = 'review', claude = x'00' WHERE id = ?1",
+        ),
+        (
+            "damaged-no-key",
+            "UPDATE sessions SET key = x'00', pr = '' WHERE id = ?1",
+        ),
+    ] {
+        let mut world = on_ticket(name);
+        ended_chat(&mut world, "ORD-5-orders-ticket-chat", NOW);
+        damaged(&mut world, change);
+        assert!(Record::all(&world.conn).is_err(), "{name}");
+
+        run(&mut world, &one_session_woken());
+
+        assert!(
+            !still_marked(&world) && !ready_word_error(&world),
+            "{name}: {:?}",
+            Errors::list(&world.conn, true).unwrap()
+        );
+        assert!(is_woken(&world, "ORD-5-orders-ticket-chat"), "{name}");
+    }
+}
+
+#[test]
+fn a_damaged_session_of_the_prs_ticket_keeps_the_ready_word_and_is_named() {
+    for (name, change) in [
+        (
+            "damaged-own-ticket",
+            "UPDATE sessions SET key = 'ORD-5' WHERE id = ?1",
+        ),
+        (
+            "damaged-own-chat",
+            "UPDATE sessions SET key = 'ORD-5@orders', kind = 'chat', claude = x'00' WHERE id = ?1",
+        ),
+    ] {
+        let mut world = on_ticket(name);
+        ended_chat(&mut world, "ORD-5-orders-ticket-chat", NOW);
+        damaged(&mut world, change);
+
+        run(&mut world, &mocks_with_ready(1));
+
+        assert!(still_marked(&world) && ready_word_error(&world), "{name}");
+        let said = ready_word_said(&world);
+        assert!(
+            said.starts_with(&format!("{KEY}: the ready word was not sent: "))
+                && said.contains("its session damaged could not be read"),
+            "{said}"
+        );
+        assert!(!is_woken(&world, "ORD-5-orders-ticket-chat"), "{name}");
+    }
+}
+
+#[test]
+fn of_two_ended_sessions_the_one_begun_last_hears_the_ready_word_and_a_tie_goes_by_name() {
+    for (name, a_began, b_began, woken) in [
+        ("ended-newest", NOW - 10, NOW, "ORD-5-b"),
+        ("ended-tie", NOW, NOW, "ORD-5-a"),
+    ] {
+        let mut world = on_ticket(name);
+        ended_chat(&mut world, "ORD-5-b", b_began);
+        ended_chat(&mut world, "ORD-5-a", a_began);
+
+        run(&mut world, &one_session_woken());
+
+        for id in ["ORD-5-a", "ORD-5-b"] {
+            assert_eq!(is_woken(&world, id), id == woken, "{name}: {id}");
+        }
+    }
 }
 
 fn ready_marked(name: &str, state: Pr, session_state: &str) -> World {
@@ -239,24 +346,19 @@ fn ready_marked(name: &str, state: Pr, session_state: &str) -> World {
     Keep::on(&world.conn)
         .note_put(prw_pr::engine::APP_READY, KEY, "1")
         .unwrap();
-    let id: prw_types::SessionId = "fix-orders-167".parse().unwrap();
-    let record = prw_sessions::record::Record {
-        kind: prw_core::session::Kind::Plan,
+    let id: SessionId = "fix-orders-167".parse().unwrap();
+    let record = Record {
+        kind: Kind::Plan,
         event_at: prw_types::clock::now(),
-        key: prw_sessions::sessionkey::SessionKey::parse("ORD-5"),
+        key: SessionKey::parse("ORD-5"),
         host: Some(id.clone()),
         state: session_state.into(),
-        ..prw_sessions::record::Record::new(id)
+        ..Record::new(id)
     };
-    prw_sessions::record::Record::claim(&mut world.conn, &record, false).unwrap();
+    Record::claim(&mut world.conn, &record, false).unwrap();
     world
         .conn
-        .write(|tx| {
-            tx.exec(
-                "UPDATE sessions SET state = ?1",
-                prw_store::store::params![session_state],
-            )
-        })
+        .write(|tx| tx.exec("UPDATE sessions SET state = ?1", params![session_state]))
         .unwrap();
     world
 }
@@ -291,7 +393,7 @@ fn a_ready_word_that_failed_is_sent_at_the_next_check_and_its_error_clears() {
         .returning(move |host, _| {
             tries += 1;
             if tries == 1 {
-                Err(prw_core::session::ClientError::NotRunning(host.to_string()))
+                Err(ClientError::NotRunning(host.to_string()))
             } else {
                 Ok(())
             }

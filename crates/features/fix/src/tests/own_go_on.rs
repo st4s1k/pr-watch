@@ -2,6 +2,7 @@ use prw_core::session::Kind;
 use prw_pr::pr::Pr;
 use prw_sessions::ownstop::{OwnStop, OwnStopMark};
 use prw_sessions::record::Record;
+use prw_sessions::tail::Call;
 use prw_store::testhelp::TestDb;
 use prw_types::SessionId;
 
@@ -69,17 +70,64 @@ fn a_fix_session_stopped_on_the_apps_own_error_is_told_to_go_on_once() {
     assert_eq!(OwnStop::of(&world.conn, ID).get(), Some(told_at_now()));
 }
 
-#[test]
-fn a_move_back_to_fixing_that_fails_still_marks_the_session_told() {
-    let mut world = waiting("own-go-on-stuck");
-    TestDb::refuse_inserts(&world.state_dir.db(), "moves", "database is locked").unwrap();
-    let (state_dir, mocks) = (world.state_dir.clone(), told_once());
+fn back_at_now() -> OwnStopMark {
+    OwnStopMark {
+        state: OwnStop::BACK.into(),
+        ..told_at_now()
+    }
+}
 
+fn told_while_moves_fail(name: &str, mocks: &Mocks) -> World {
+    let mut world = waiting(name);
+    TestDb::refuse_inserts(&world.state_dir.db(), "moves", "database is locked").unwrap();
+    let state_dir = world.state_dir.clone();
     let first = Stalled::run(&mut world.ctx(NOW), &state_dir, &mocks.sessions);
-    assert_eq!(OwnStop::of(&world.conn, ID).get(), Some(told_at_now()));
     assert!(first.is_ok(), "{first:?}");
     assert_eq!(world.state(), Pr::YourCall);
+    world
+}
 
+#[test]
+fn a_move_back_to_fixing_that_fails_is_tried_again_and_the_session_is_told_once() {
+    let mocks = told_once();
+    let mut world = told_while_moves_fail("own-go-on-again", &mocks);
+    assert_eq!(OwnStop::of(&world.conn, ID).get(), Some(back_at_now()));
+
+    TestDb::accept_inserts(&world.state_dir.db(), "moves").unwrap();
+    let state_dir = world.state_dir.clone();
     Stalled::run(&mut world.ctx(NOW), &state_dir, &mocks.sessions).unwrap();
+    assert_eq!(world.state(), Pr::Fixing, "why: {}", world.why());
     assert_eq!(OwnStop::of(&world.conn, ID).get(), Some(told_at_now()));
+}
+
+#[test]
+fn a_good_turn_after_a_failed_move_still_brings_the_pr_back_to_fixing() {
+    let mocks = told_once();
+    let mut world = told_while_moves_fail("own-go-on-good-turn", &mocks);
+    let good = Call {
+        what: "Bash {\"command\":\"ticket-workflow settled\"}".into(),
+        error: false,
+        result: "ok".into(),
+        ..Call::default()
+    };
+    OwnStop::of(&world.conn, ID)
+        .turn_ended(Some(&good))
+        .unwrap();
+
+    TestDb::accept_inserts(&world.state_dir.db(), "moves").unwrap();
+    let state_dir = world.state_dir.clone();
+    Stalled::run(&mut world.ctx(NOW), &state_dir, &mocks.sessions).unwrap();
+    assert_eq!(world.state(), Pr::Fixing, "why: {}", world.why());
+    assert_eq!(OwnStop::of(&world.conn, ID).get(), Some(told_at_now()));
+}
+
+#[test]
+fn a_move_that_fails_again_keeps_its_note_and_types_no_second_go_on() {
+    let mocks = told_once();
+    let mut world = told_while_moves_fail("own-go-on-stuck", &mocks);
+
+    let state_dir = world.state_dir.clone();
+    let _ = Stalled::run(&mut world.ctx(NOW), &state_dir, &mocks.sessions);
+    assert_eq!(world.state(), Pr::YourCall);
+    assert_eq!(OwnStop::of(&world.conn, ID).get(), Some(back_at_now()));
 }

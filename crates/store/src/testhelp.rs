@@ -46,6 +46,17 @@ impl TestDb {
         Ok(())
     }
 
+    pub fn accept_inserts(path: &Path, table: &str) -> Result<(), StoreError> {
+        let broken = |why| StoreError::NotOpened {
+            path: path.to_path_buf(),
+            why,
+        };
+        let conn = Connection::open(path).map_err(broken)?;
+        conn.execute(&format!("DROP TRIGGER refuse_{table}"), [])
+            .map_err(broken)?;
+        Ok(())
+    }
+
     pub fn refuse_updates(path: &Path, table: &str, why: &str) -> Result<(), StoreError> {
         let broken = |why| StoreError::NotOpened {
             path: path.to_path_buf(),

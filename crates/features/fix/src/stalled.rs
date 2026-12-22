@@ -244,6 +244,13 @@ impl<'a> Stalled<'a> {
         Ok(())
     }
 
+    fn back_to_fixing(ctx: &mut Ctx, pr: &str) -> Result<(), Failure> {
+        if let Some(found) = PullRequest::read(ctx, pr)?.filter(PullRequest::is_your_call) {
+            found.enter(ctx, Pr::Fixing, Who::App, "the session works again")?;
+        }
+        Ok(())
+    }
+
     fn send_own_go_on(
         &self,
         ctx: &mut Ctx,
@@ -256,12 +263,9 @@ impl<'a> Stalled<'a> {
             Ok(Sent::NotNow(_)) => {}
             Ok(Sent::Typed) => {
                 OwnStop::of(ctx.conn, id).mark_told(ctx.now)?;
-                if let Some(found) = PullRequest::read(ctx, pr)?.filter(PullRequest::is_your_call) {
-                    if let Err(why) =
-                        found.enter(ctx, Pr::Fixing, Who::App, "the session works again")
-                    {
-                        log::action(&format!("{pr}: did not go back to Fixing: {why}"));
-                    }
+                if let Err(why) = Self::back_to_fixing(ctx, pr) {
+                    log::action(&format!("{pr}: did not go back to Fixing: {why}"));
+                    OwnStop::of(ctx.conn, id).mark_back()?;
                 }
                 log::action(&format!(
                     "{pr}: {id} stopped on prw {word} error, told to go on"

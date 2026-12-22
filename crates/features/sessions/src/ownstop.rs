@@ -67,10 +67,18 @@ impl<'a> OwnStop<'a> {
     }
 
     pub fn set_told(&self) -> Result<(), Failure> {
+        self.set_state(Self::TOLD)
+    }
+
+    pub fn mark_back(&self) -> Result<(), Failure> {
+        self.set_state(Self::BACK)
+    }
+
+    fn set_state(&self, state: &str) -> Result<(), Failure> {
         let Some(mut mark) = self.get() else {
             return Ok(());
         };
-        mark.state = Self::TOLD.to_string();
+        mark.state = state.to_string();
         self.put(&mark)
     }
 

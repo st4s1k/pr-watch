@@ -180,6 +180,13 @@ pub struct OwnStopParsed {
     pub word: String,
 }
 
+impl OwnStopParsed {
+    fn is_cooling_down(&self, now: i64, cooldown: i64) -> bool {
+        self.tried
+            .is_some_and(|tried| uncounted::awake(tried, now) < cooldown)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StalledAction {
     ClearNetNote,
@@ -577,7 +584,12 @@ impl StalledRule {
                     decision.changes.push(mv);
                 }
             }
-            decision.actions.push(StalledAction::ClearOwnNote);
+            let keeps_try = snap.is_fix_session && mark.is_cooling_down(snap.now, cooldown);
+            decision.actions.push(if keeps_try {
+                StalledAction::SetOwnTold
+            } else {
+                StalledAction::ClearOwnNote
+            });
             return decision;
         }
         if !snap.is_fix_session {
@@ -635,10 +647,7 @@ impl StalledRule {
         if snap.pr_state != Some(Pr::YourCall) || snap.pr_why != OWN_WAITS_WHY {
             return decision;
         }
-        if mark
-            .tried
-            .is_some_and(|tried| uncounted::awake(tried, snap.now) < cooldown)
-        {
+        if mark.is_cooling_down(snap.now, cooldown) {
             return decision;
         }
         if snap.session.hears && !snap.session.tell_stopped {

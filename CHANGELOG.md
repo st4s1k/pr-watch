@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR leaves Your call again after PR Watch told its fix session to go on
+
+- **Fixed** When a fix session stops on PR Watch's own error, PR Watch later tells it to go on and moves its PR back to Fixing. If that move fails, PR Watch now tries it again at the next check. Before, the PR could stay in Your call with "waits for PR Watch's fix", although its session worked on.
+
 ### The 4-hour reminder no longer says that a teammate's PR waits for you, and it does tell you about a parked ticket
 
 - **Fixed** The reminder after 4 hours now comes only for your own PRs. Before, nearly every open PR of a teammate sent one too. A parked ticket, which only you can clear, now reminds you once, 4 hours after it was parked.

@@ -463,3 +463,43 @@ fn an_idle_fix_session_waiting_on_its_own_fix_is_told_to_go_on_once_its_cooldown
     stopped.session.tell_stopped = true;
     assert_eq!(decide(&stopped).actions, Vec::new());
 }
+
+#[test]
+fn a_try_inside_the_cooldown_is_remembered_after_the_pr_goes_back_to_fixing() {
+    let back = |tried| {
+        let mut snap = own_stop(Pr::YourCall, OWN_WAITS_WHY, tried);
+        snap.parsed = Some(OwnStopParsed {
+            is_back: true,
+            is_waits: false,
+            tried,
+            word: "settled".into(),
+        });
+        snap
+    };
+    let decide = |snap: &OwnStopSnap| StalledRule::decide_own_stop(snap, "back", "ask", 60);
+    let to_fixing = vec![Change::Move(Move {
+        tbl: PR,
+        key: "orders#167".into(),
+        event: "back",
+        by: Who::App,
+        why: "the session works again".into(),
+        job_kind: Some(Kind::Fix.word()),
+        read: 5,
+    })];
+
+    for (tried, note) in [
+        (Some(941), StalledAction::SetOwnTold),
+        (Some(940), StalledAction::ClearOwnNote),
+        (None, StalledAction::ClearOwnNote),
+    ] {
+        let decision = decide(&back(tried));
+        assert_eq!(decision.changes, to_fixing, "tried {tried:?}");
+        assert_eq!(decision.actions, vec![note], "tried {tried:?}");
+    }
+
+    let mut other_kind = back(Some(941));
+    other_kind.is_fix_session = false;
+    let decision = decide(&other_kind);
+    assert_eq!(decision.changes, Vec::new());
+    assert_eq!(decision.actions, vec![StalledAction::ClearOwnNote]);
+}

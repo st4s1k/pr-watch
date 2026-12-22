@@ -5,7 +5,9 @@ use prw_types::clock;
 use prw_types::loads::{Load, Loads};
 use serde_json::{json, Value};
 
+use crate::hostsplit::HostSplit;
 use crate::record::Record;
+use crate::Standing;
 
 pub struct View<'a> {
     sessions: &'a dyn Sessions,
@@ -84,52 +86,68 @@ impl<'a> View<'a> {
     }
 
     pub fn badge(&self) -> Result<Value, Error> {
-        let sheet = self.sheet()?;
-        let rogue = sheet.iter().filter(|one| one["rogue"] == true).count();
-        let live = sheet
-            .iter()
-            .filter(|one| one["live"] == true && one["rogue"] != true)
-            .count();
-        Ok(json!({"live": live, "rogue": rogue}))
+        self.of_live(|records, split| {
+            let live = records.iter().filter(|record| split.runs(record)).count();
+            json!({"live": live, "rogue": split.rogues().len()})
+        })
+    }
+
+    pub fn rogues(&self) -> Result<Vec<Value>, Error> {
+        self.of_live(|_, split| Self::rogue_rows(split))
+    }
+
+    pub fn standing(&self, id: &str) -> Result<Standing, Error> {
+        self.of_live(|records, split| {
+            let ours = |record: &Record| record.id.as_str() == id && split.runs(record);
+            if records.iter().any(ours) {
+                Standing::Ours
+            } else if split.rogues().iter().any(|host| host["id"] == id) {
+                Standing::Rogue
+            } else {
+                Standing::NotRunning
+            }
+        })
+    }
+
+    fn of_live<T>(&self, answer: impl FnOnce(&[Record], &HostSplit) -> T) -> Result<T, Error> {
+        let hosts = self.sessions.list();
+        let records = Record::live(self.conn)?;
+        Ok(answer(&records, &HostSplit::of(&hosts, &records)))
     }
 
     pub fn sheet(&self) -> Result<Vec<Value>, Error> {
         Loads::note(Load::SessionSheet);
         let hosts = self.sessions.list();
         let records = Record::all(self.conn)?;
+        let split = HostSplit::of(&hosts, &records);
         let mut sheet: Vec<Value> = records
             .iter()
             .map(|record| {
-                let host = hosts.iter().find(|host| {
-                    record
-                        .host
-                        .as_ref()
-                        .is_some_and(|id| host["id"] == id.as_str())
-                });
                 let mut one = Self::record(record);
-                one["live"] = json!(host.is_some() && record.state != "ended");
-                one["attached"] = json!(host.is_some_and(|host| host["attached"] == true));
+                one["live"] = json!(split.runs(record));
+                one["attached"] = json!(split
+                    .host_of(record)
+                    .is_some_and(|host| host["attached"] == true));
                 one["rogue"] = json!(false);
                 one
             })
             .collect();
-        for host in hosts {
-            let owned = records.iter().any(|record| {
-                record.state != "ended"
-                    && record
-                        .host
-                        .as_ref()
-                        .is_some_and(|id| host["id"] == id.as_str())
-            });
-            if !owned {
-                let mut one = host;
+        sheet.extend(Self::rogue_rows(&split));
+        Ok(sheet)
+    }
+
+    fn rogue_rows(split: &HostSplit) -> Vec<Value> {
+        split
+            .rogues()
+            .iter()
+            .map(|host| {
+                let mut one = (*host).clone();
                 one["live"] = json!(true);
                 one["rogue"] = json!(true);
                 one["state"] = json!("unknown");
-                sheet.push(one);
-            }
-        }
-        Ok(sheet)
+                one
+            })
+            .collect()
     }
 }
 

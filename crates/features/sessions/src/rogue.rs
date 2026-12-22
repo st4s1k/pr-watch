@@ -23,16 +23,16 @@ impl Rogue {
                 return;
             }
         };
-        let sheet = match View::of(sessions, &conn).sheet() {
-            Ok(sheet) => sheet,
+        let rogues = match View::of(sessions, &conn).rogues() {
+            Ok(rogues) => rogues,
             Err(why) => {
                 log::action(&format!("leftover sessions: records not read: {why}"));
                 return;
             }
         };
-        let leftovers = sheet
+        let leftovers = rogues
             .iter()
-            .filter(|one| one["rogue"] == true && one["attached"] != true)
+            .filter(|one| one["attached"] != true)
             .filter_map(|one| one["id"].as_str()?.parse::<SessionId>().ok());
         for id in leftovers {
             match sessions.end(&id) {
@@ -44,12 +44,11 @@ impl Rogue {
 
     pub fn check(round: &mut Round, sessions: &dyn Sessions) {
         let (conn, state_dir) = (&mut *round.conn, round.state_dir);
-        let Ok(sheet) = View::of(sessions, conn).sheet() else {
+        let Ok(rogues) = View::of(sessions, conn).rogues() else {
             return;
         };
-        let mut found: Vec<String> = sheet
+        let mut found: Vec<String> = rogues
             .iter()
-            .filter(|one| one["rogue"] == true)
             .filter_map(|one| one["id"].as_str().map(String::from))
             .collect();
         found.sort();

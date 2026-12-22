@@ -19,6 +19,7 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::event::Event;
+use crate::hostsplit::HostSplit;
 use crate::listed::Listed;
 use crate::live::Live;
 use crate::record::Record;
@@ -426,17 +427,12 @@ impl Page {
         let hosts = sessions.list();
         let settings = Settings::of(state_dir);
         let records = Record::all(conn)?;
+        let split = HostSplit::of(&hosts, &records);
         let mut unread = None;
         let mut rows: Vec<Value> = records
             .iter()
             .map(|record| {
-                let held = hosts.iter().any(|host| {
-                    record
-                        .host
-                        .as_ref()
-                        .is_some_and(|id| host["id"] == id.as_str())
-                });
-                let live = held && record.state != "ended";
+                let live = split.runs(record);
                 let job_open = live
                     && Self::job_open(conn, record).unwrap_or_else(|why| {
                         unread.get_or_insert(why);
@@ -455,20 +451,7 @@ impl Page {
                 "sessions page: a job's state was not read, its row offers Stop: {why}"
             ));
         }
-        rows.extend(
-            hosts
-                .iter()
-                .filter(|host| {
-                    !records.iter().any(|record| {
-                        record.state != "ended"
-                            && record
-                                .host
-                                .as_ref()
-                                .is_some_and(|id| host["id"] == id.as_str())
-                    })
-                })
-                .map(Self::of_rogue),
-        );
+        rows.extend(split.rogues().iter().copied().map(Self::of_rogue));
         if Providers::new(state_dir).used_clis().contains(&Cli::Claude) {
             rows.extend(Listed::yours(&records).iter().map(Self::of_yours));
         }

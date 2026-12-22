@@ -13,6 +13,7 @@ mod error;
 pub mod event;
 pub mod handover;
 pub mod history;
+mod hostsplit;
 pub mod images;
 pub mod instructions;
 mod instructionserror;
@@ -53,6 +54,7 @@ pub mod sessionfolder;
 pub mod sessionkey;
 pub mod signs;
 pub mod skillcheck;
+mod standing;
 pub mod story;
 mod stretch;
 pub mod tail;
@@ -78,6 +80,7 @@ pub use instructionserror::InstructionsError;
 pub use messengererror::MessengerError;
 pub use session::{register, Session, SessionEvent};
 pub use sessionkey::SessionKey;
+pub use standing::Standing;
 
 #[cfg(test)]
 #[path = "tests/outside.rs"]

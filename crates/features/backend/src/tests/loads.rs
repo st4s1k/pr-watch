@@ -556,6 +556,32 @@ async fn a_page_read_builds_no_session_sheet() {
     assert_eq!(counts[0][Load::SessionSheet as usize], 0, "{counts:?}");
 }
 
+#[test]
+fn a_status_answer_counts_the_sessions_and_reads_every_record_no_more_often_than_a_page_read() {
+    for (name, size) in [
+        ("status-small", Size::SMALL),
+        ("status-large", Size::SMALL.times(10)),
+    ] {
+        let world = World::build(name, size);
+        let mut registry = Registry::default();
+        prw_pr::register(&mut registry);
+        prw_tickets::register(&mut registry);
+        let parts = FakeParts::signed_in_at(SITE);
+
+        Loads::reset();
+        CardRoutes::read_state(&world.state_dir, &registry, &parts, None).unwrap();
+        let page = Loads::count(Load::Sessions);
+        Loads::reset();
+        let status = CardRoutes::status_typed(&world.state_dir, &registry, &parts, None).unwrap();
+        let answer = Loads::count(Load::Sessions);
+        let sheets = Loads::count(Load::SessionSheet);
+        let _ = fs::remove_dir_all(&world.dir);
+
+        assert_eq!(status["sessions"], json!({"live": 0, "rogue": 0}));
+        assert_eq!((page, answer, sheets), (3, 3, 0), "{name}");
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_page_read_reads_the_errors_once_and_the_look_once() {
     let counts = counts_of_reads("errors-look", Size::SMALL, 1).await;

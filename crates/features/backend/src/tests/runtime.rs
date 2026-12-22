@@ -1315,8 +1315,6 @@ async fn ending_a_session_whose_job_state_cannot_be_read_answers_500_and_ends_no
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn ending_a_session_whose_host_went_before_the_write_ends_it_once() {
     let mut parts = TestParts::new();
-    parts.sessions = MockSessions::new();
-    parts.sessions.expect_list().returning(Vec::new);
     parts
         .sessions
         .expect_end()
@@ -1342,6 +1340,35 @@ async fn ending_a_session_whose_host_went_before_the_write_ends_it_once() {
     lean.end().await;
     assert_eq!(first.0, 200);
     assert_eq!(second.0, 404);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn end_it_ends_only_a_running_session_no_record_owns() {
+    let ended = Arc::new(Mutex::new(Vec::new()));
+    let told = Arc::clone(&ended);
+    let mut parts = TestParts::new();
+    parts.sessions = MockSessions::new();
+    parts
+        .sessions
+        .expect_list()
+        .returning(|| vec![json!({"id": SESSION}), json!({"id": "stray-1"})]);
+    parts.sessions.expect_end().returning(move |id| {
+        told.lock().unwrap().push(id.to_string());
+        Ok(())
+    });
+    let lean = Lean::start("end-rogue", parts).await;
+    lean.keep("working").await;
+
+    let rt = Arc::clone(&lean.runtime);
+    let codes = tokio::task::spawn_blocking(move || {
+        ["never-ran", SESSION, "stray-1"].map(|id| SessionRoutes::end_rogue(&rt, id).0)
+    })
+    .await
+    .unwrap();
+
+    lean.end().await;
+    assert_eq!(codes, [404, 409, 200]);
+    assert_eq!(*ended.lock().unwrap(), ["stray-1"]);
 }
 
 struct ChatHosts {

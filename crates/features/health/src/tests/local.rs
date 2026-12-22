@@ -132,13 +132,19 @@ fn agy_telemetry_is_red_unless_settings_json_turns_it_off() {
     let _ = fs::remove_dir_all(&folder);
 }
 
+fn hosts(ids: &[&str]) -> prw_core::sessions::MockSessions {
+    let list: Vec<serde_json::Value> = ids.iter().map(|id| serde_json::json!({"id": id})).collect();
+    let mut sessions = prw_core::sessions::MockSessions::new();
+    sessions.expect_list().returning(move || list.clone());
+    sessions
+}
+
 fn checked(state_dir: &StateDir) -> crate::health::Health {
     let mut account = prw_core::githost::MockGitHost::new();
     account
         .expect_quick_login()
         .returning(|_| Ok("me".parse().ok()));
-    let mut sessions = prw_core::sessions::MockSessions::new();
-    sessions.expect_list().returning(Vec::new);
+    let sessions = hosts(&[]);
     crate::health::Health::check(
         state_dir,
         &prw_store::registry::Registry::default(),
@@ -146,6 +152,21 @@ fn checked(state_dir: &StateDir) -> crate::health::Health {
         &sessions,
         |_| None,
     )
+}
+
+#[test]
+fn a_running_session_with_no_record_is_a_problem_by_its_name() {
+    let state_dir = StateDir::new(fresh_dir("prw-health-rogue"));
+    let sessions = hosts(&["stray-1"]);
+
+    let problems = Local {
+        state_dir: &state_dir,
+    }
+    .sessions(&sessions)
+    .unwrap();
+
+    let ids: Vec<&str> = problems.iter().map(|one| one.id.as_str()).collect();
+    assert_eq!(ids, ["session:stray-1"]);
 }
 
 #[test]

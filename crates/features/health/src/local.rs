@@ -132,9 +132,8 @@ impl Local<'_> {
         let state_dir = self.state_dir;
         let conn = store::open(&state_dir.db())?;
         Ok(prw_sessions::view::View::of(sessions, &conn)
-            .sheet()?
+            .rogues()?
             .iter()
-            .filter(|one| one["rogue"] == true)
             .map(|one| {
                 let id = one["id"].as_str().unwrap_or("");
                 Problem::new(

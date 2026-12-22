@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Finding the sessions that run reads only those that have not ended
+
+- **Fixed** Each check, the Health pane and `prw status` read every session PR Watch ever started just to find the ones running now. They now read only the sessions that have not ended. An old session PR Watch cannot read no longer hides a running session that nothing of PR Watch owns.
+
 ### A session that forgets to say what it does on a PR is told how, and its card no longer reads "7"
 
 - **Fixed** A session says what it does on a PR with `ticket-workflow now <repo> <pr> "<doing>"`. When it left the text out, PR Watch took the PR's number as the text, and the session's line on the card read "7". Now the command is refused and answers how it is written. On a ticket, a text that is only a number is refused too.

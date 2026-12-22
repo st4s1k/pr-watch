@@ -13,6 +13,7 @@ use prw_sessions::pulse::Reach;
 use prw_sessions::record::Record;
 use prw_sessions::view::View;
 use prw_sessions::watch::Watched;
+use prw_sessions::Standing;
 use prw_store::store::Store;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -145,23 +146,16 @@ impl SessionRoutes {
     }
 
     pub fn end_rogue(runtime: &AppRuntime, id: &str) -> (u16, Value) {
-        let sheet = runtime.reader().and_then(|conn| {
+        let standing = runtime.reader().and_then(|conn| {
             View::of(runtime.parts.sessions(), &conn)
-                .sheet()
+                .standing(id)
                 .map_err(Read::from)
         });
-        let Ok(sheet) = sheet else {
-            return Self::failed(500, "the sessions cannot be read");
-        };
-        match sheet
-            .iter()
-            .find(|one| one["id"] == id && one["live"] == true)
-        {
-            None => Self::failed(404, "No such session is running."),
-            Some(one) if one["rogue"] != true => {
-                Self::failed(409, "A session of PR Watch is not ended here.")
-            }
-            Some(_) => {
+        match standing {
+            Err(_) => Self::failed(500, "the sessions cannot be read"),
+            Ok(Standing::NotRunning) => Self::failed(404, "No such session is running."),
+            Ok(Standing::Ours) => Self::failed(409, "A session of PR Watch is not ended here."),
+            Ok(Standing::Rogue) => {
                 let Ok(sid) = id.parse() else {
                     return Self::failed(404, "No such session is running.");
                 };

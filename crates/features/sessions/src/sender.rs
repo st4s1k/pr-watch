@@ -118,18 +118,12 @@ impl<'a> Sender<'a> {
     }
 
     fn type_in(&self, session: &Record, body: &str) -> Result<Sent, Error> {
-        if !session
-            .cli
-            .provider()
-            .deliver_message(session.conversation.clone(), body)
-        {
-            let Some(ref host) = session.host else {
-                return Err(Error::Stored(format!("{} has no running host", session.id)));
-            };
-            self.sessions
-                .send(host, body)
-                .map_err(|why| Error::Stored(why.to_string()))?;
-        }
+        let Some(ref host) = session.host else {
+            return Err(Error::Stored(format!("{} has no running host", session.id)));
+        };
+        self.sessions
+            .send(host, body)
+            .map_err(|why| Error::Stored(why.to_string()))?;
         Ok(Sent::Typed)
     }
 

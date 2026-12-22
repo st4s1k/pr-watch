@@ -320,10 +320,6 @@ impl CliProvider for Agy {
         }
     }
 
-    fn deliver_message(&self, _conversation_id: Option<ConversationId>, _text: &str) -> bool {
-        false
-    }
-
     fn read_hook(&self, payload: &Value) -> HookPayload {
         let detected = payload.get("toolCall").is_some()
             || payload.get("conversationId").is_some()

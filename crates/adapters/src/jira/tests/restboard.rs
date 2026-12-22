@@ -477,3 +477,36 @@ fn descriptions_fetches_only_description_field_by_key_and_skips_empty_input() {
     assert_eq!(body["fields"], json!(["description"]));
     assert_eq!(body["jql"], json!("key in (PRJ-1, PRJ-2)"));
 }
+
+#[test]
+fn rest_board_edit_ticket_sends_parent_and_description_put_bodies() {
+    use prw_core::ticketboard::ticketfields::TicketFields;
+
+    let jira = FakeJira::start(&[("PUT /rest/api/3/issue/PRJ-12", "")]);
+    let board = RestBoard::with(&jira.url, "me@example.test", "secret");
+    let key = tk("PRJ-12");
+    let parent = tk("PRJ-1");
+    let doc = json!({"type": "doc", "version": 1, "content": []});
+
+    board
+        .edit_ticket(
+            &key,
+            &TicketFields::from(json!({"parent": {"key": parent.as_str()}})),
+        )
+        .unwrap();
+    board
+        .edit_ticket(&key, &TicketFields::from(json!({"description": doc})))
+        .unwrap();
+
+    let writes = jira.writes();
+    assert_eq!(writes.len(), 2);
+    assert_eq!(writes[0].method, "PUT");
+    assert_eq!(writes[0].path, "/rest/api/3/issue/PRJ-12");
+    assert_eq!(writes[0].body, r#"{"fields":{"parent":{"key":"PRJ-1"}}}"#);
+    assert_eq!(writes[1].method, "PUT");
+    assert_eq!(writes[1].path, "/rest/api/3/issue/PRJ-12");
+    assert_eq!(
+        writes[1].body,
+        r#"{"fields":{"description":{"content":[],"type":"doc","version":1}}}"#
+    );
+}

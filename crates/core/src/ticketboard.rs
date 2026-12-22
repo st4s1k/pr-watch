@@ -190,11 +190,6 @@ pub trait TicketBoard: Send + Sync {
     ) -> Result<Comment, Fail>;
     fn move_ticket(&self, key: &TicketKey, transition_id: &str) -> Result<(), Fail>;
     fn create_ticket(&self, fields: &TicketFields) -> Result<TicketKey, Fail>;
-    fn set_parent(&self, key: &TicketKey, parent_key: &TicketKey) -> Result<(), Fail> {
-        let _ = (key, parent_key);
-        Err(Fail::Unsupported(Capability::Reparent))
-    }
-    fn set_description(&self, key: &TicketKey, description: &RichText) -> Result<(), Fail>;
     fn edit_ticket(&self, key: &TicketKey, fields: &TicketFields) -> Result<(), Fail>;
     fn assign_ticket(&self, key: &TicketKey, account_id: &AccountId) -> Result<(), Fail>;
     fn set_sprint(&self, key: &TicketKey, sprint_id: i64) -> Result<(), Fail>;

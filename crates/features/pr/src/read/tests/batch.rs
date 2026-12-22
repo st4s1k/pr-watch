@@ -463,13 +463,6 @@ mod big {
         fn my_teams(&self, _: &settings::Repo) -> Result<Vec<String>, prw_core::HostError> {
             Ok(Vec::new())
         }
-        fn open_numbers(
-            &self,
-            _: &settings::Repo,
-            _: Duration,
-        ) -> Result<Vec<PrNumber>, prw_core::HostError> {
-            unreachable!()
-        }
         fn repo_document(
             &self,
             repo: &settings::Repo,

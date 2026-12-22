@@ -442,10 +442,6 @@ impl CliProvider for Claude {
         }
     }
 
-    fn deliver_message(&self, _conversation_id: Option<ConversationId>, _text: &str) -> bool {
-        false
-    }
-
     fn read_hook(&self, payload: &Value) -> HookPayload {
         let detected = !super::agy::Agy.read_hook(payload).detected
             && (payload.get("tool_name").is_some()

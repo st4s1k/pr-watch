@@ -200,18 +200,10 @@ impl<'a> Providers<'a> {
         self.login_for(cli).problem()
     }
 
-    pub fn login_state(&self) -> Option<String> {
-        self.login_state_for(self.active_cli())
-    }
-
     pub fn both_signed_in(&self) -> bool {
         Cli::ALL
             .into_iter()
             .all(|cli| self.standing_for(cli).is_in())
-    }
-
-    pub fn login_problem(&self) -> Option<String> {
-        self.wanted().then(|| self.login_state()).flatten()
     }
 
     fn probe_url() -> Option<String> {

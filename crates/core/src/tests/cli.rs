@@ -684,7 +684,6 @@ fn claude_expiring_soon_does_not_hold_sessions() {
     std::fs::write(state.config(), "{}").unwrap();
     let net = crate::cli::providers::Providers::new(&state);
     assert!(net.login_state_for(Cli::Claude).is_none());
-    assert!(net.login_problem().is_none());
     assert_eq!(net.active_cli(), Cli::Claude);
     let settings = Settings::of(&state);
     assert_eq!(
@@ -983,53 +982,6 @@ fn env_marks_include_inherited_antigravity_vars() {
         remaining.is_empty(),
         "clear_marks must remove {remaining:?}"
     );
-}
-
-#[cfg(unix)]
-#[test]
-fn agy_deliver_message_ignores_inherited_ls_address() {
-    use std::os::unix::fs::PermissionsExt;
-
-    let dir = std::env::temp_dir().join(format!("prw-agy-deliver-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    let bin = dir.join("bin");
-    let ran = dir.join("ran");
-    std::fs::create_dir_all(&bin).unwrap();
-    let fake_agentapi = bin.join("agentapi");
-    std::fs::write(
-        &fake_agentapi,
-        format!("#!/bin/sh\necho called > '{}'\n", ran.display()),
-    )
-    .unwrap();
-    std::fs::set_permissions(&fake_agentapi, std::fs::Permissions::from_mode(0o755)).unwrap();
-
-    let prev_ls = std::env::var_os("ANTIGRAVITY_LS_ADDRESS");
-    let prev_path = std::env::var_os("PATH");
-    let prev_places = std::env::var_os("PRW_PLACES");
-    std::env::set_var("ANTIGRAVITY_LS_ADDRESS", "127.0.0.1:9999");
-    std::env::set_var("PATH", &bin);
-    std::env::set_var("PRW_PLACES", &bin);
-
-    let conv = "conv-123".parse().unwrap();
-    let delivered = Cli::Agy.provider().deliver_message(Some(conv), "nudge");
-
-    match prev_ls {
-        Some(v) => std::env::set_var("ANTIGRAVITY_LS_ADDRESS", v),
-        None => std::env::remove_var("ANTIGRAVITY_LS_ADDRESS"),
-    }
-    match prev_path {
-        Some(v) => std::env::set_var("PATH", v),
-        None => std::env::remove_var("PATH"),
-    }
-    match prev_places {
-        Some(v) => std::env::set_var("PRW_PLACES", v),
-        None => std::env::remove_var("PRW_PLACES"),
-    }
-    let invoked = ran.exists();
-    let _ = std::fs::remove_dir_all(&dir);
-
-    assert!(!delivered, "deliver_message must not use inherited LS");
-    assert!(!invoked, "agentapi must not be invoked");
 }
 
 #[test]

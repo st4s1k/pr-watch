@@ -967,22 +967,6 @@ impl TicketBoard for RestBoard {
         })
     }
 
-    fn set_parent(&self, key: &TicketKey, parent_key: &TicketKey) -> Result<(), Fail> {
-        self.jira()?.put(
-            &format!("/rest/api/3/issue/{key}"),
-            &json!({"fields": {"parent": {"key": parent_key.as_str()}}}),
-        )?;
-        Ok(())
-    }
-
-    fn set_description(&self, key: &TicketKey, description: &RichText) -> Result<(), Fail> {
-        self.jira()?.put(
-            &format!("/rest/api/3/issue/{key}"),
-            &json!({"fields": {"description": description}}),
-        )?;
-        Ok(())
-    }
-
     fn edit_ticket(&self, key: &TicketKey, fields: &TicketFields) -> Result<(), Fail> {
         self.jira()?.put(
             &format!("/rest/api/3/issue/{key}"),

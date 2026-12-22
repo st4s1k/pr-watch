@@ -275,28 +275,27 @@ mod developer {
             outside[0] / 1024
         );
     }
-}
 
-#[cfg(feature = "dev")]
-#[test]
-fn dev_zone_violet_icons_hold_contrast_in_every_theme() {
-    use prw_ui::stripebutton::StripeColours;
-    use prw_ui::theme;
-    use prw_ui::themes::Scheme;
-    use prw_window::iconrails::dev_zone_fills;
+    #[test]
+    fn dev_zone_violet_icons_hold_contrast_in_every_theme() {
+        use prw_ui::stripebutton::StripeColours;
+        use prw_ui::theme;
+        use prw_ui::themes::Scheme;
+        use prw_window::iconrails::dev_zone_fills;
 
-    for scheme in Scheme::ALL {
-        let p = scheme.palette;
-        let colours = StripeColours::violet(p);
-        let fills = dev_zone_fills(p);
-        for (ink_name, ink) in [("ink", colours.ink), ("picked_ink", colours.picked_ink)] {
-            for (fill_name, fill) in [("top", fills.top), ("bottom", fills.bottom)] {
-                let ratio = theme::contrast(ink, theme::over(fill, p.side));
-                assert!(
-                    ratio >= 4.5,
-                    "dev zone contrast too low in {} ({ink_name} over {fill_name}): {ratio:.2}",
-                    scheme.id
-                );
+        for scheme in Scheme::ALL {
+            let p = scheme.palette;
+            let colours = StripeColours::violet(p);
+            let fills = dev_zone_fills(p);
+            for (ink_name, ink) in [("ink", colours.ink), ("picked_ink", colours.picked_ink)] {
+                for (fill_name, fill) in [("top", fills.top), ("bottom", fills.bottom)] {
+                    let ratio = theme::contrast(ink, theme::over(fill, p.side));
+                    assert!(
+                        ratio >= 4.5,
+                        "dev zone contrast too low in {} ({ink_name} over {fill_name}): {ratio:.2}",
+                        scheme.id
+                    );
+                }
             }
         }
     }

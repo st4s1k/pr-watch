@@ -4696,8 +4696,6 @@ mod adapter_id_types {
                 "edit_comment_quietly",
                 "move_ticket",
                 "create_ticket",
-                "set_parent",
-                "set_description",
                 "edit_ticket",
                 "assign_ticket",
                 "link_tickets",

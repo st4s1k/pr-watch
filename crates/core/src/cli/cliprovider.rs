@@ -31,7 +31,6 @@ pub trait CliProvider: Send + Sync {
     fn trust(&self, folder: &Path) -> Result<(), EnvError>;
     fn new_session_id(&self) -> Result<Option<ConversationId>, EnvError>;
     fn command<'a>(&self, run: &'a RunCommand<'a>) -> Vec<String>;
-    fn deliver_message(&self, conversation_id: Option<ConversationId>, text: &str) -> bool;
 
     fn read_hook(&self, payload: &Value) -> HookPayload;
     fn hook_reply<'a>(&self, reply: &'a HookReply<'a>) -> Option<String>;

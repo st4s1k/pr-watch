@@ -1,6 +1,6 @@
 use mockall::predicate::eq;
 use prw_core::jira::ticket::Ticket;
-use prw_core::ticketboard::richtext::RichText;
+use prw_core::ticketboard::ticketfields::TicketFields;
 use prw_core::ticketboard::{MockTicketBoard, TicketScope};
 use prw_types::TicketKey;
 use serde_json::json;
@@ -11,28 +11,33 @@ fn tk(raw: &str) -> TicketKey {
     raw.parse().unwrap()
 }
 
+fn board() -> MockTicketBoard {
+    MockTicketBoard::new()
+}
+
 #[test]
 fn a_description_is_put_once_as_the_document_it_is() {
     let description = json!({"type": "doc", "version": 1, "content": []});
-    let mut board = MockTicketBoard::new();
+    let expected = TicketFields::from(json!({"description": description.clone()}));
+    let mut board = board();
     board.expect_site().returning(|| "https://jira.test".into());
     board
-        .expect_set_description()
-        .with(eq(tk("PRJ-1")), eq(RichText::from(description.clone())))
+        .expect_edit_ticket()
+        .with(eq(tk("PRJ-1")), eq(expected))
         .times(1)
         .returning(|_, _| Ok(()));
     let said = Description {
         board: &board,
         key: "PRJ-1",
     }
-    .replace(description)
+    .replace(&description)
     .unwrap();
     assert_eq!(said, "204 https://jira.test/browse/PRJ-1\n");
 }
 
 #[test]
 fn a_description_is_saved_to_the_file() {
-    let mut board = MockTicketBoard::new();
+    let mut board = board();
     board
         .expect_read_ticket()
         .with(eq(tk("PRJ-1")), eq(TicketScope::Description))

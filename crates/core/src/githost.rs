@@ -127,7 +127,6 @@ pub trait GitHost: Send + Sync {
     fn merged_reviews(&self, repo: &Repo, since: &str) -> Result<Vec<MergedReview>, HostError>;
     fn failed_checks(&self, repo: &Repo, commit: &str) -> Result<u64, HostError>;
     fn my_teams(&self, repo: &Repo) -> Result<Vec<String>, HostError>;
-    fn open_numbers(&self, repo: &Repo, limit: Duration) -> Result<Vec<PrNumber>, HostError>;
     fn repo_document(
         &self,
         repo: &Repo,

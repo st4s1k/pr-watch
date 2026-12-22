@@ -514,10 +514,6 @@ impl GitHost for GithubApi {
             .collect())
     }
 
-    fn open_numbers(&self, repo: &Repo, limit: Duration) -> Result<Vec<PrNumber>, Error> {
-        self.open_numbers_from(repo, None, &Deadline::start(limit))
-    }
-
     fn repo_document(
         &self,
         repo: &Repo,

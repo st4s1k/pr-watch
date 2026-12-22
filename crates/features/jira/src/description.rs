@@ -1,10 +1,10 @@
 use std::fs;
 
-use prw_core::ticketboard::richtext::RichText;
+use prw_core::ticketboard::ticketfields::TicketFields;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_types::failure::{usage, Reply};
 use prw_types::TicketKey;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::{failure, Word};
 
@@ -32,7 +32,7 @@ impl Description<'_> {
             return Ok(format!("{}\n", Word::pretty(&description)));
         }
         let board = word.open_board()?;
-        Description { board, key }.replace(description)
+        Description { board, key }.replace(&description)
     }
 
     fn save(&self, file: &str) -> Reply {
@@ -46,10 +46,13 @@ impl Description<'_> {
         Ok(format!("saved {key} description to {file}\n"))
     }
 
-    fn replace(&self, description: Value) -> Reply {
+    fn replace(&self, description: &Value) -> Reply {
         let key: TicketKey = self.key.parse()?;
         self.board
-            .set_description(&key, &RichText::from(description))
+            .edit_ticket(
+                &key,
+                &TicketFields::from(json!({"description": description})),
+            )
             .map_err(failure)?;
         Ok(format!("204 {}/browse/{key}\n", self.board.site()))
     }

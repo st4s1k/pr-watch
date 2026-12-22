@@ -1675,48 +1675,34 @@ mod github_owner_reviews {
     #[test]
     fn the_open_prs_a_batch_a_base_tip_and_a_compare_are_one_read_each() {
         let tip = json!({"data": {"repository": {"b0": {"target": {"oid": "aaaa1111234"}}}}});
-        let open_page = json!({"data": {"repository": {"pullRequests": {
-            "pageInfo": {"hasNextPage": false, "endCursor": null},
-            "nodes": [{"number": 7}]
-        }}}});
         let s = testkit::Sandbox::answering(&json!([
             {"call": "POST graphql", "has": ["b0: ref(qualifiedName"], "body": tip},
-            {"call": "POST graphql", "has": ["pullRequests(states: [OPEN]"], "body": open_page},
             {"call": "POST graphql", "body": prs(&[("pr7", pr(7))])},
             {"call": "GET repos/acme/orders/compare/t1...h1?per_page=1", "body": {"behind_by": 3, "merge_base_commit": {"sha": "abcdef1234"}}}
         ]));
         let github = GithubApi::new();
         let host: &dyn prw_core::githost::GitHost = &github;
         let left = Duration::from_secs(30);
-        assert_eq!(
-            host.open_numbers(&repo(), left).expect("the numbers"),
-            [PrNumber::new(7)]
-        );
         host.prs(&repo(), &[PrNumber::new(7)], left)
             .expect("the batch");
         host.branch_tips(&repo(), &["main".into()], left)
             .expect("the tip");
         host.behind(&repo(), "t1", "h1", left).expect("the compare");
         let asked = s.github_seen();
-        assert_eq!(asked.len(), 4, "{asked:?}");
+        assert_eq!(asked.len(), 3, "{asked:?}");
         assert!(
-            asked[0].contains("pullRequests(states: [OPEN]"),
+            asked[0].contains("pr7: pullRequest(number: 7)")
+                && asked[0].contains(r#""name":"orders""#),
             "{}",
             asked[0]
         );
         assert!(
-            asked[1].contains("pr7: pullRequest(number: 7)")
-                && asked[1].contains(r#""name":"orders""#),
+            asked[1].contains("b0: ref(qualifiedName: $b0)")
+                && asked[1].contains(r#""b0":"refs/heads/main""#),
             "{}",
             asked[1]
         );
-        assert!(
-            asked[2].contains("b0: ref(qualifiedName: $b0)")
-                && asked[2].contains(r#""b0":"refs/heads/main""#),
-            "{}",
-            asked[2]
-        );
-        assert_eq!(asked[3], "GET repos/acme/orders/compare/t1...h1?per_page=1");
+        assert_eq!(asked[2], "GET repos/acme/orders/compare/t1...h1?per_page=1");
     }
 
     fn pr(number: u64) -> Value {
@@ -2212,17 +2198,21 @@ mod github_owner_reviews {
             {
                 "call": "POST graphql",
                 "has": ["pullRequests(states: [OPEN]"],
-                "body": {"data": {"repository": {"pullRequests": {
-                    "pageInfo": {"hasNextPage": true, "endCursor": "c1"},
-                    "nodes": page1_nodes
-                }}}}
+                "body": {"data": {"repository": {
+                    "defaultBranchRef": {"name": "main", "target": {"oid": "bbbb111122223333444455556666777788889999"}},
+                    "pullRequests": {
+                        "pageInfo": {"hasNextPage": true, "endCursor": "c1"},
+                        "nodes": page1_nodes
+                    }
+                }}}
             }
         ]));
         let github = GithubApi::new();
         let host: &dyn prw_core::githost::GitHost = &github;
         let open = host
-            .open_numbers(&repo(), Duration::from_secs(30))
-            .expect("open numbers");
+            .repo_probe(&repo(), &[], &[], Duration::from_secs(30))
+            .expect("repo probe")
+            .open;
         assert_eq!(open.len(), 150);
         assert_eq!(open[0], PrNumber::new(1));
         assert_eq!(open[149], PrNumber::new(150));

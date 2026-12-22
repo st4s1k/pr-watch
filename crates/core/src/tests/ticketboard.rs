@@ -185,10 +185,6 @@ impl TicketBoard for FakeSingle {
         Ok("PRJ-1".parse().unwrap())
     }
 
-    fn set_description(&self, _: &TicketKey, _: &RichText) -> Result<(), Fail> {
-        Ok(())
-    }
-
     fn edit_ticket(&self, _: &TicketKey, _: &TicketFields) -> Result<(), Fail> {
         Ok(())
     }
@@ -301,10 +297,6 @@ fn a_board_without_a_capability_answers_unsupported() {
     assert_eq!(
         board.changelog(&key).unwrap_err(),
         Fail::Unsupported(Capability::Changelog)
-    );
-    assert_eq!(
-        board.set_parent(&key, &key).unwrap_err(),
-        Fail::Unsupported(Capability::Reparent)
     );
     assert_eq!(
         board.issue_types("PRJ").unwrap_err(),
@@ -668,9 +660,6 @@ fn round_me_serializes_concurrent_me_calls() {
             unreachable!()
         }
         fn create_ticket(&self, _: &TicketFields) -> Result<TicketKey, Fail> {
-            unreachable!()
-        }
-        fn set_description(&self, _: &TicketKey, _: &RichText) -> Result<(), Fail> {
             unreachable!()
         }
         fn edit_ticket(&self, _: &TicketKey, _: &TicketFields) -> Result<(), Fail> {

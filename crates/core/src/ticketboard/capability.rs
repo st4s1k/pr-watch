@@ -6,7 +6,6 @@ pub enum Capability {
     Attachment,
     Changelog,
     Schema,
-    Reparent,
     Confluence,
 }
 
@@ -17,7 +16,6 @@ impl fmt::Display for Capability {
             Capability::Attachment => "download an attachment",
             Capability::Changelog => "read a ticket's changelog",
             Capability::Schema => "read its ticket types and fields",
-            Capability::Reparent => "move a ticket to another parent",
             Capability::Confluence => "read a Confluence page",
         })
     }

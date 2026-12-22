@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unused driver methods from GitHub, Jira and CLI traits
+
+- **Changed** Nothing changes for you. Removed unused trait methods and helper functions from the
+  GitHub, Jira and CLI drivers. The Jira parent and description commands now call `edit_ticket`
+  directly with the same request body.
+
 ### The span log writes no branch name when a check reads base branches
 
 - **Fixed** When a check reads the tip of a PR's base branch, `spans.log` now writes the read as `"base"`, without the branch name. Before, it wrote the branch name there, so a support bundle kept it readable. The check panel still shows the branch name.

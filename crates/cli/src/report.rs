@@ -46,13 +46,14 @@ impl ReportWord<'_> {
         let (record, new) = error
             .send(self.state_dir)
             .ok_or_else(|| usage("the error could not be kept in pr-watch.db"))?;
-        if let (Some(session), Ok(conn)) = (Report::session(), store::open(&self.state_dir.db())) {
+        let conn = store::open(&self.state_dir.db()).ok();
+        if let (Some(session), Some(conn)) = (Report::session(), conn.as_ref()) {
             Reported::of(self.state_dir, self.adapters.sessions())
-                .told(&conn, &session, &record.id, text);
+                .told(conn, &session, &record.id, text);
         }
-        let waits = store::open(&self.state_dir.db())
-            .ok()
-            .and_then(|conn| Reported::waits(&conn, &record.id));
+        let waits = conn
+            .as_ref()
+            .and_then(|conn| Reported::waits(conn, &record.id));
         Ok(if args.json() {
             let mut one = record.json();
             one["new"] = json!(new);

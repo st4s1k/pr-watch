@@ -307,7 +307,7 @@ impl FlightPart {
         let tok = theme::tokens(ui.ctx());
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
-            let name = egui::vec2(labels + 12.0, crate::cards::TITLE_HIGH);
+            let name = egui::vec2(labels + theme::WIDE_GAP, crate::cards::TITLE_HIGH);
             ui.allocate_ui_with_layout(
                 name,
                 egui::Layout::left_to_right(egui::Align::Center),
@@ -440,7 +440,7 @@ impl FlightPart {
         }
         ui.add(
             egui::ProgressBar::new(Self::progress(&stages))
-                .desired_height(4.0)
+                .desired_height(theme::STEP_BAR_HIGH)
                 .fill(if priority.goes_first() {
                     tok.violet
                 } else {
@@ -515,7 +515,7 @@ impl FlightPart {
                             .selected(open)
                             .frame_when_inactive(false)
                             .corner_radius(3.0)
-                            .min_size(egui::vec2(0.0, 22.0)),
+                            .min_size(egui::vec2(0.0, theme::CONTROL_HIGH)),
                     );
                     match s.name {
                         StageName::Plan => button.clone().on_hover_text(PLAN_HOVER),

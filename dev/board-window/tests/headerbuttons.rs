@@ -59,6 +59,12 @@ fn pause_runner_and_pause_job_fit_inside_fold_headers_and_open_dialog() {
         h.query_by_label("Why pause runner?").is_some(),
         "clicking Pause runner should open the pause-reason dialog"
     );
+    let end = |words: &str| {
+        h.get(By::new().label(words).role(Role::Button))
+            .rect()
+            .right()
+    };
+    assert!((end("Save") - end("usage")).abs() < 1.0);
 }
 
 #[test]

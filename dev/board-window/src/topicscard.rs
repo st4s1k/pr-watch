@@ -100,7 +100,7 @@ impl TopicsCard {
 
     pub fn body(ui: &mut Ui, b: &mut Board) {
         let t = theme::tokens(ui.ctx());
-        ui.add_space(6.0);
+        ui.add_space(SMALL_GAP);
         let Some(all) = b.topics.clone().or_else(|| (*b.snap.topics).clone()) else {
             quiet(ui, "Topics not read yet.", t.faint);
             return;

@@ -86,7 +86,7 @@ pub fn show(ui: &mut Ui, b: &crate::Board) {
         .gap(3.0)
         .frame(egui::Frame::popup(&ui.ctx().global_style()).inner_margin(8))
         .show(|ui| {
-            ui.set_max_width(420.0);
+            ui.set_max_width(prw_ui::theme::DIALOG_WIDTH);
             let today = jiff::Zoned::now().strftime("%Y-%m-%d").to_string();
             egui::Grid::new("done-total")
                 .striped(true)

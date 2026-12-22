@@ -505,7 +505,7 @@ fn share_bar(ui: &mut Ui, of_most: f32, share: &Share, label_w: f32) {
         ui.add(
             egui::ProgressBar::new(of_most.clamp(0.0, 1.0))
                 .desired_width(room)
-                .desired_height(4.0)
+                .desired_height(theme::STEP_BAR_HIGH)
                 .fill(t.blue),
         );
     });
@@ -518,7 +518,7 @@ fn share_bar(ui: &mut Ui, of_most: f32, share: &Share, label_w: f32) {
 
 pub(crate) fn share_words(ui: &mut Ui, share: &Share) {
     let t = theme::tokens(ui.ctx());
-    ui.add_space(4.0);
+    ui.add_space(theme::ROW_GAP);
     let (colour, hover) = match &share.why {
         Some(why) => (Tone::Red.colour(t), why.as_str()),
         None => (t.muted, ""),

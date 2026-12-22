@@ -228,7 +228,7 @@ impl View {
             .stick_to_bottom(true)
             .auto_shrink([false, true])
             .show(ui, |ui| {
-                ui.spacing_mut().item_spacing = vec2(4.0, 0.0);
+                ui.spacing_mut().item_spacing = vec2(theme::ROW_GAP, theme::NO_GAP);
                 let mut last = "";
                 for (i, step) in self.steps.iter().enumerate() {
                     let open = self.open.contains(&i);
@@ -236,7 +236,7 @@ impl View {
                         self.open.insert(i);
                     }
                     last = &step.at;
-                    ui.add_space(4.0);
+                    ui.add_space(theme::ROW_GAP);
                 }
             });
         (

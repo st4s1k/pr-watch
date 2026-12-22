@@ -98,7 +98,7 @@ impl Lanes {
             &head,
             |ui, b| LaneCmd::worker_buttons(ui, b, l),
             |ui, b| {
-                ui.add_space(6.0);
+                ui.add_space(theme::SMALL_GAP);
                 FlightPart::show(ui, b, l, unit);
                 View::under(ui, b, l.key);
                 Open::under(ui, b, l.key);

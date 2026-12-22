@@ -400,7 +400,7 @@ impl Header {
             .gap(3.0)
             .frame(egui::Frame::popup(&ui.ctx().global_style()).inner_margin(8))
             .show(|ui| {
-                ui.set_max_width(420.0);
+                ui.set_max_width(theme::DIALOG_WIDTH);
                 if step.is_api() {
                     crate::usage::UsageCard::api_figures(ui, step, claude);
                 } else {

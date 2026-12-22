@@ -938,6 +938,7 @@ pub const MEDIUM: f32 = 560.0;
 pub const ROW_BREAK: f32 = MEDIUM;
 pub const EXTERNAL_LINK_ICON: f32 = 17.0;
 pub const SWITCH_WIDTH: f32 = 28.0;
+pub const MENU_MIN: f32 = 120.0;
 pub const MIN_DIALOG_WIDTH: f32 = 160.0;
 pub const MIN_FILTER_WIDTH: f32 = 80.0;
 pub const TIMELINE_WIDTH: f32 = 120.0;

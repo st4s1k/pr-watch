@@ -44,7 +44,7 @@ pub fn facts(ui: &mut Ui, all: &[Fact]) {
     let t = theme::tokens(ui.ctx());
     for (i, f) in all.iter().enumerate() {
         if i > 0 {
-            ui.add_space(4.0);
+            ui.add_space(theme::ROW_GAP);
         }
         let zero = f.value == "0";
         let colour = if zero {

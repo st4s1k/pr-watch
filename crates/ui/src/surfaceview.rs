@@ -45,7 +45,7 @@ impl SurfaceView<'_> {
             }
             ui.horizontal(|ui| {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button(self.closing_words()).clicked() {
+                    if controls::box_button(ui, self.closing_words()).clicked() {
                         go = Some(SurfaceGo::Close);
                     }
                 });
@@ -263,7 +263,7 @@ impl SurfaceView<'_> {
                 .add_enabled_ui(enabled, |ui| match look {
                     Look::Main => widgets::main_button(ui, &words),
                     Look::Link => widgets::link(ui, &words, false),
-                    Look::Plain => ui.button(words.as_str()),
+                    Look::Plain => controls::box_button(ui, &words),
                 })
                 .inner;
             if self.busy == Some(id) {

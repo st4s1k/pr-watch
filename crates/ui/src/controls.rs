@@ -41,12 +41,36 @@ pub fn image_button<'a>(
 
 pub fn button_face<'a>(icon: Image<'a>, words: &str, kind: Kind, t: &Palette) -> egui::Button<'a> {
     let colour = kind.colour(t);
-    image_button(icon, RichText::new(words).color(colour)).image_tint_follows_text_color(true)
+    inked_button(icon, words, colour)
+}
+
+fn inked_button<'a>(icon: Image<'a>, words: &str, ink: Color32) -> egui::Button<'a> {
+    image_button(icon.tint(ink), RichText::new(words).color(ink))
+}
+
+fn framed_button(
+    ui: &mut Ui,
+    ink: Color32,
+    draw: impl FnOnce(&mut Ui, Color32) -> Response,
+) -> Response {
+    let off = (!ui.is_enabled()).then(|| disabled_look(theme::tokens(ui.ctx())));
+    let before = ui.visuals().widgets.clone();
+    if let Some(off) = &off {
+        let widgets = &mut ui.visuals_mut().widgets;
+        for state in [&mut widgets.inactive, &mut widgets.noninteractive] {
+            state.weak_bg_fill = off.fill;
+            state.bg_stroke = Stroke::new(theme::KIT_STROKE, off.edge);
+        }
+    }
+    let ink = off.map_or(ink, |off| off.ink);
+    let response = solid_when_disabled(ui, |ui| draw(ui, ink));
+    ui.visuals_mut().widgets = before;
+    response
 }
 
 pub fn plain_button(ui: &mut Ui, icon: Image<'_>, words: &str, kind: Kind) -> Response {
-    let t = theme::tokens(ui.ctx());
-    ui.add(button_face(icon, words, kind, t))
+    let ink = kind.colour(theme::tokens(ui.ctx()));
+    framed_button(ui, ink, |ui, ink| ui.add(inked_button(icon, words, ink)))
 }
 
 pub fn green_face<'a>(atoms: impl egui::IntoAtoms<'a>, t: &Palette) -> egui::Button<'a> {
@@ -62,11 +86,6 @@ pub fn hand_button<'a>(ui: &mut Ui, words: impl egui::IntoAtoms<'a>) -> Response
 
 pub fn danger_button(ui: &mut Ui, icon: Option<Image<'_>>, words: &str) -> Response {
     let t = theme::tokens(ui.ctx());
-    let text = RichText::new(words).color(t.red);
-    let face = match icon {
-        Some(icon) => button((icon, text)).image_tint_follows_text_color(true),
-        None => button(text),
-    };
     let before = ui.visuals().widgets.clone();
     let rest = if theme::forced_hover(ui.ctx()) {
         t.red
@@ -83,15 +102,21 @@ pub fn danger_button(ui: &mut Ui, icon: Option<Image<'_>>, words: &str) -> Respo
         state.weak_bg_fill = t.red_wash;
         state.bg_stroke = Stroke::new(theme::KIT_STROKE, edge);
     }
-    let response = ui.add(face);
+    let response = framed_button(ui, t.red, |ui, ink| match icon {
+        Some(icon) => ui.add(inked_button(icon, words, ink)),
+        None => ui.add(button(RichText::new(words).color(ink))),
+    });
     ui.visuals_mut().widgets = before;
     response
 }
 
 pub fn box_button(ui: &mut Ui, words: &str) -> Response {
+    let ink = theme::tokens(ui.ctx()).text;
     let before = ui.visuals().widgets.clone();
     crate::question::framed(ui);
-    let response = ui.add(button(words));
+    let response = framed_button(ui, ink, |ui, ink| {
+        ui.add(button(RichText::new(words).color(ink)))
+    });
     ui.visuals_mut().widgets = before;
     response
 }
@@ -142,16 +167,14 @@ pub fn chevron_face<'a>(words: &str, t: &Palette) -> egui::Button<'a> {
         });
     let name = RichText::new(name).color(t.muted).atom_shrink(true);
     let effort = RichText::new(effort).color(t.muted);
-    button((name, effort, Icon::Down.image(theme::ICON)))
-        .image_tint_follows_text_color(true)
+    button((name, effort, Icon::Down.image(theme::ICON).tint(t.muted)))
         .truncate()
         .min_size(vec2(theme::NO_GAP, theme::COMPOSER_BUTTON.y))
 }
 
 pub fn flat_chevron_face<'a>(words: &str, t: &Palette) -> egui::Button<'a> {
     let name = RichText::new(words).color(t.muted);
-    button((name, Icon::Down.image(theme::ICON)))
-        .image_tint_follows_text_color(true)
+    button((name, Icon::Down.image(theme::ICON).tint(t.muted)))
         .frame_when_inactive(false)
         .min_size(vec2(theme::NO_GAP, theme::ICON_BUTTON.y))
 }
@@ -173,9 +196,8 @@ pub fn row_button(
     why: Option<&str>,
 ) -> Response {
     let t = theme::tokens(ui.ctx());
-    let face = image_button(icon, RichText::new(words).color(t.muted))
-        .image_tint_follows_text_color(true)
-        .frame_when_inactive(theme::forced_hover(ui.ctx()));
+    let face =
+        inked_button(icon, words, t.muted).frame_when_inactive(theme::forced_hover(ui.ctx()));
     let mut res = ui.add_enabled(enabled, face);
     if !tip.is_empty() {
         res = crate::widgets::tooltip(res, tip);
@@ -237,16 +259,14 @@ pub fn word_button(ui: &mut Ui, words: &str, colour: Color32) -> Response {
 pub fn walk(ui: &mut Ui, icon: Image<'_>, words: &str, before: bool) -> bool {
     let t = theme::tokens(ui.ctx());
     let text = RichText::new(words).color(t.muted);
+    let icon = icon.tint(t.muted);
     let face = if before {
         button((icon, text))
     } else {
         button((text, icon))
     };
-    ui.add(
-        face.image_tint_follows_text_color(true)
-            .frame_when_inactive(theme::forced_hover(ui.ctx())),
-    )
-    .clicked()
+    ui.add(face.frame_when_inactive(theme::forced_hover(ui.ctx())))
+        .clicked()
 }
 
 pub fn switch(ui: &mut Ui, on: &mut bool, name: &str, hover: &str) -> Response {
@@ -589,7 +609,7 @@ fn dropdown_core<S: AsRef<str>>(ui: &mut Ui, drop: &Dropdown<'_, S>) -> (Option<
             if !enabled {
                 ui.disable();
             }
-            ui.set_min_width(120.0);
+            ui.set_min_width(theme::MENU_MIN);
             for (i, o) in options.iter().enumerate() {
                 let selected = o.as_ref() == shown;
                 let ink = inks.get(i).copied();
@@ -696,7 +716,7 @@ pub fn web_link(ui: &mut Ui, words: &str, url: &str) {
     if theme::forced_hover(ui.ctx()) {
         text = text.underline();
     }
-    if ui.link(text).clicked() {
+    if solid_when_disabled(ui, |ui| ui.link(text)).clicked() {
         ui.ctx().open_url(egui::OpenUrl::new_tab(url));
     }
 }

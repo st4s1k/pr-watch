@@ -847,3 +847,142 @@ fn two_same_named_dropdowns_keep_separate_face_widths_and_name() {
         .count();
     assert_eq!(named, 2);
 }
+
+fn drawn(
+    palette: &'static Palette,
+    enabled: bool,
+    draw: fn(&mut egui::Ui),
+) -> Vec<egui::epaint::ClippedShape> {
+    let mut harness = prw_ui::kit_harness::builder(palette, |ctx| {
+        egui_extras::install_image_loaders(ctx);
+        prw_ui::kit_harness::semibold_as_regular(ctx);
+    })
+    .with_size(vec2(200.0, 60.0))
+    .build_ui(move |ui| {
+        ui.add_enabled_ui(enabled, draw);
+    });
+    harness.run_steps(6);
+    harness.output().shapes.clone()
+}
+
+fn words_ink(shapes: &[egui::epaint::ClippedShape]) -> Color32 {
+    let ink = shapes.iter().find_map(|clipped| match &clipped.shape {
+        Shape::Text(text) => {
+            let vertices = &text.galley.rows[0].visuals.mesh.vertices;
+            let own = vertices.iter().map(|vertex| vertex.color).next()?;
+            Some(match text.override_text_color {
+                Some(ink) => ink,
+                None if own == Color32::PLACEHOLDER => text.fallback_color,
+                None => own,
+            })
+        }
+        _ => None,
+    });
+    ink.expect("painted words")
+}
+
+fn icon_ink(shapes: &[egui::epaint::ClippedShape]) -> Color32 {
+    let ink = shapes.iter().find_map(|clipped| match &clipped.shape {
+        Shape::Rect(rect) if rect.brush.is_some() => Some(rect.fill),
+        Shape::Mesh(mesh) => mesh.vertices.first().map(|vertex| vertex.color),
+        _ => None,
+    });
+    ink.expect("a painted icon")
+}
+
+type Face = (&'static str, fn(&mut egui::Ui));
+
+const FACES_WITH_AN_ICON: [Face; 4] = [
+    ("danger button", |ui| {
+        let _ = controls::danger_button(ui, Some(Icon::Power.image(theme::ICON)), "Shut down");
+    }),
+    ("plain danger button", |ui| {
+        let icon = Icon::Cross.image(theme::ICON);
+        let _ = controls::plain_button(ui, icon, "Remove", Kind::Danger);
+    }),
+    ("row button", |ui| {
+        let icon = Icon::Park.image(theme::ICON);
+        let _ = controls::row_button(ui, icon, "Park", true, "", None);
+    }),
+    ("flat chevron", |ui| {
+        let face = controls::flat_chevron_face("Folder", theme::tokens(ui.ctx()));
+        let _ = ui.add(face);
+    }),
+];
+
+#[test]
+fn a_buttons_icon_has_the_colour_of_its_words() {
+    for scheme in Scheme::ALL {
+        for (name, draw) in FACES_WITH_AN_ICON {
+            let shapes = drawn(scheme.palette, true, draw);
+            assert_eq!(
+                icon_ink(&shapes),
+                words_ink(&shapes),
+                "{}: {name}",
+                scheme.name
+            );
+        }
+    }
+}
+
+const FRAMED: [Face; 4] = [
+    ("main button", |ui| {
+        let _ = widgets::main_button(ui, "Start");
+    }),
+    ("box button", |ui| {
+        let _ = controls::box_button(ui, "Cancel");
+    }),
+    ("danger button", |ui| {
+        let _ = controls::danger_button(ui, None, "Stop");
+    }),
+    ("plain button", |ui| {
+        let icon = Icon::Check.image(theme::ICON);
+        let _ = controls::plain_button(ui, icon, "Test", Kind::Plain);
+    }),
+];
+
+#[test]
+fn every_framed_button_has_one_disabled_look() {
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        for (name, draw) in FRAMED {
+            let shapes = drawn(p, false, draw);
+            let framed = shapes.iter().any(|clipped| {
+                matches!(&clipped.shape, Shape::Rect(rect)
+                    if rect.stroke.color == p.faint)
+            });
+            assert!(framed, "{}: {name} has a faint edge", scheme.name);
+            assert_eq!(words_ink(&shapes), p.faint, "{}: {name}", scheme.name);
+        }
+    }
+}
+
+#[test]
+fn a_disabled_web_link_is_faint_words_that_do_not_fade() {
+    let shapes = drawn(&SPRING_NIGHT, false, |ui| {
+        controls::web_link(ui, "View docs", "https://example.invalid");
+    });
+    assert_eq!(words_ink(&shapes), SPRING_NIGHT.faint);
+}
+
+#[test]
+fn every_framed_button_is_as_high_as_the_ones_beside_it() {
+    let heights = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = std::rc::Rc::clone(&heights);
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, |ctx| {
+        set_up(ctx);
+        prw_ui::kit_harness::semibold_as_regular(ctx);
+    })
+    .with_size(vec2(400.0, 60.0))
+    .build_ui(move |ui| {
+        ui.horizontal(|ui| {
+            *seen.borrow_mut() = vec![
+                widgets::main_button(ui, "Start").rect.height(),
+                controls::box_button(ui, "Cancel").rect.height(),
+                controls::danger_button(ui, None, "Stop").rect.height(),
+            ];
+        });
+    });
+    harness.run_steps(2);
+    assert_eq!(*heights.borrow(), [theme::CONTROL_HIGH; 3]);
+}

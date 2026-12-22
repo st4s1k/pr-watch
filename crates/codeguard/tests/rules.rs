@@ -3,8 +3,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const KEPT: &[(&str, usize, usize, usize)] = &[
-    ("crates/ui/src/controls.rs", 0, 2, 0),
-    ("crates/ui/src/parts.rs", 0, 3, 0),
+    ("crates/ui/src/controls.rs", 0, 1, 0),
+    ("crates/ui/src/parts.rs", 0, 2, 0),
     ("crates/ui/src/usage.rs", 0, 4, 0),
     ("crates/ui/src/weekchart.rs", 0, 2, 0),
     ("crates/ui/src/widgets.rs", 0, 9, 0),

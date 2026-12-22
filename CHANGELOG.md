@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Buttons and steps have one look in every theme
+
+- **Fixed** The button that goes on in a dialog is now as high as the one beside it, and a button's icon has the colour of its words. Before, the icon of a red button was drawn in black or white.
+- **Fixed** A button you cannot press now looks the same everywhere: faint words that stay readable. Before, some buttons and web links faded instead.
+
 ### A search in a package cache also counts what it could open but not read
 
 - **Fixed** A search for text in a package cache now also counts a file or jar entry that breaks off while it is read, and a jar entry packed in a way PR Watch cannot unpack. A search of a single jar says the count too. Before, they were skipped without a word, so "no file holds" could mean "not looked at".

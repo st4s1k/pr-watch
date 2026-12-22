@@ -517,7 +517,7 @@ fn paint_chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
 }
 
 pub fn main_button(ui: &mut Ui, words: &str) -> Response {
-    main_button_high(ui, words, theme::CONTROL_HIGH - theme::TIGHT_GAP * 2.0)
+    main_button_high(ui, words, theme::CONTROL_HIGH)
 }
 
 pub fn main_button_high(ui: &mut Ui, words: &str, height: f32) -> Response {

@@ -162,12 +162,12 @@ impl SonarWorld for Made {
         self.calls.push("sonar".to_string());
         "m1".to_string()
     }
-    fn seen(&mut self) -> Option<Seen> {
-        Some(Seen {
+    fn seen(&mut self) -> Result<Option<Seen>, Error> {
+        Ok(Some(Seen {
             keys: vec![],
             commit: "m1".into(),
             at: String::new(),
-        })
+        }))
     }
     fn save_seen(&mut self, _: &Seen) {}
     fn scan(&mut self) -> Scan {

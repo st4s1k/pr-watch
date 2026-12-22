@@ -5,7 +5,7 @@ use prw_dev::ship::macwait::MacWait;
 use prw_dev::ship::suite::Suite;
 use prw_dev::ship::world::Real as Ship;
 use prw_dev::testsjob::bugs::{BugWorld, Failed, Found};
-use prw_dev::testsjob::sonarlook::SonarWorld;
+use prw_dev::testsjob::sonarlook::{Seen, SonarWorld};
 use prw_dev::testsjob::state::Step;
 use prw_dev::testsjob::suite::Ran;
 use prw_dev::testsjob::world::Real;
@@ -199,6 +199,47 @@ fn the_card_says_a_suite_runs_until_it_passes() {
     assert!(real.suite_runs());
     real.tests_job(Step::Passed, "main abc1234", "");
     assert!(!real.suite_runs());
+}
+
+#[test]
+fn only_a_missing_seen_file_is_no_seen_yet() {
+    let w = ready("tests-seen");
+    let mut real = real_of(&w);
+    let file = w.q.tools.join("state/sonar-seen.json");
+    assert_eq!(real.seen().unwrap(), None);
+
+    let mut broken = |text: &str| {
+        fs::write(&file, text).unwrap();
+        assert_eq!(
+            real.seen().unwrap_err().to_string(),
+            "sonar-seen.json does not parse",
+            "{text}"
+        );
+    };
+    broken("{");
+    broken(r#"{"commit":"abc"}"#);
+
+    fs::write(
+        &file,
+        r#"{"keys":["k1"],"commit":"abc","at":"2026-10-01 10:00"}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        real.seen().unwrap(),
+        Some(Seen {
+            keys: vec!["k1".into()],
+            commit: "abc".into(),
+            at: "2026-10-01 10:00".into()
+        })
+    );
+
+    fs::remove_file(&file).unwrap();
+    fs::create_dir(&file).unwrap();
+    let why = real.seen().unwrap_err().to_string();
+    assert!(
+        why.starts_with("sonar-seen.json cannot be read (") && why.ends_with(')'),
+        "{why}"
+    );
 }
 
 fn made_up_cargo(home: &Path) {

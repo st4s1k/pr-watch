@@ -32,6 +32,7 @@ use crate::Error;
 use jiff::Zoned;
 use serde_json::{json, Value};
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
@@ -389,20 +390,25 @@ impl SonarWorld for Real {
             .to_string()
     }
 
-    fn seen(&mut self) -> Option<Seen> {
-        let kept: Value =
-            serde_json::from_str(&fs::read_to_string(self.ship.state(SEEN)).ok()?).ok()?;
-        let keys = kept["keys"]
-            .as_array()?
-            .iter()
-            .filter_map(|key| key.as_str().map(String::from))
-            .collect();
+    fn seen(&mut self) -> Result<Option<Seen>, Error> {
+        let text = match fs::read_to_string(self.ship.state(SEEN)) {
+            Ok(text) => text,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(Error::Unread(format!("{SEEN} cannot be read ({e})"))),
+        };
+        let kept: Value = serde_json::from_str(&text).unwrap_or_default();
+        let Some(keys) = kept["keys"].as_array() else {
+            return Err(Error::Unread(format!("{SEEN} does not parse")));
+        };
         let text = |key: &str| kept[key].as_str().unwrap_or("").to_string();
-        Some(Seen {
-            keys,
+        Ok(Some(Seen {
+            keys: keys
+                .iter()
+                .filter_map(|key| key.as_str().map(String::from))
+                .collect(),
             commit: text("commit"),
             at: text("at"),
-        })
+        }))
     }
 
     fn save_seen(&mut self, seen: &Seen) {

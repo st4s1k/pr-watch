@@ -21,7 +21,7 @@ pub struct Scan {
 
 pub trait SonarWorld: JobWorld {
     fn main_commit(&mut self) -> String;
-    fn seen(&mut self) -> Option<Seen>;
+    fn seen(&mut self) -> Result<Option<Seen>, Error>;
     fn save_seen(&mut self, seen: &Seen);
     fn scan(&mut self) -> Scan;
     fn issues(&mut self) -> Result<Vec<Issue>, Error>;
@@ -73,10 +73,17 @@ pub struct SonarLook;
 impl SonarLook {
     pub fn run(w: &mut dyn SonarWorld, tag: &str) {
         let head = w.main_commit();
-        let seen = w.seen();
-        if seen.as_ref().is_some_and(|seen| seen.commit == head) {
-            return;
+        match w.seen() {
+            Err(why) => {
+                w.say(&format!("sonar: not looked, {why}: fix or delete the file"));
+                w.sonar_line("seen file unread");
+            }
+            Ok(Some(seen)) if seen.commit == head => {}
+            Ok(seen) => Self::look(w, tag, head, seen),
         }
+    }
+
+    fn look(w: &mut dyn SonarWorld, tag: &str, head: String, seen: Option<Seen>) {
         let ran = w.scan();
         if let Some(note) = &ran.note {
             w.say(note);

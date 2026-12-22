@@ -28,7 +28,7 @@ fn issue(key: &str, rule: &str, file: &str, line: u64) -> Issue {
 
 struct Made {
     head: String,
-    seen: Option<Seen>,
+    seen: Result<Option<Seen>, String>,
     scan: Scan,
     issues: Result<Vec<Issue>, String>,
     messages: Vec<String>,
@@ -50,7 +50,7 @@ fn made(seen: Option<&[&str]>, issues: Vec<Issue>) -> Made {
     });
     Made {
         head: "new".into(),
-        seen,
+        seen: Ok(seen),
         scan: Scan::default(),
         issues: Ok(issues),
         messages: vec![],
@@ -89,8 +89,8 @@ impl SonarWorld for Made {
     fn main_commit(&mut self) -> String {
         self.head.clone()
     }
-    fn seen(&mut self) -> Option<Seen> {
-        self.seen.clone()
+    fn seen(&mut self) -> Result<Option<Seen>, Error> {
+        self.seen.clone().map_err(Error::Unread)
     }
     fn save_seen(&mut self, seen: &Seen) {
         self.saved = Some(seen.clone());
@@ -169,6 +169,25 @@ fn the_first_scan_sets_the_baseline_and_queues_nothing() {
         ),
         (0, true, 0, "")
     );
+}
+
+#[test]
+fn a_seen_file_that_is_not_read_stops_the_look() {
+    let mut w = made(
+        None,
+        vec![
+            issue("k1", "ts:S1", "dev/a.ts", 7),
+            issue("k2", "ts:S2", "crates/x.rs", 1),
+        ],
+    );
+    w.seen = Err("sonar-seen.json does not parse".into());
+    SonarLook::run(&mut w, "v1.2.3");
+    assert_eq!(
+        w.said,
+        ["sonar: not looked, sonar-seen.json does not parse: fix or delete the file"]
+    );
+    assert_eq!(w.line, "seen file unread");
+    assert_eq!((w.scans, w.saved, w.added), (0, None, vec![]));
 }
 
 #[test]

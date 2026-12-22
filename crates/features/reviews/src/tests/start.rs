@@ -874,6 +874,98 @@ mod parts {
         );
     }
 
+    fn begin_losing_to(w: &mut World, holder: &str) -> usize {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        setup_launch(w, false);
+        let db_path = w.state_dir().db();
+        let sid: prw_types::SessionId = holder.parse().unwrap();
+        let mut mocks = Mocks::default();
+        fake_facts(&mut mocks.host);
+        mocks.host.expect_review_off().returning(|_, _, _| false);
+        mocks
+            .host
+            .expect_review()
+            .times(1)
+            .returning(move |_, _, _, _, _, _| {
+                let mut conn = prw_store::store::open(&db_path).unwrap();
+                let running = Record {
+                    kind: Kind::Review,
+                    pr: KEY.into(),
+                    host: Some(sid.clone()),
+                    since: prw_types::clock::now(),
+                    began: prw_types::clock::now(),
+                    state: "starting".into(),
+                    ..Record::new(sid.clone())
+                };
+                Record::claim(&mut conn, &running, false).unwrap();
+                prw_core::githost::Wrote::Done("9001".into())
+            });
+        mocks
+            .host
+            .expect_fold_old_reviews()
+            .returning(|_, _, _| Ok(()));
+        mocks
+            .host
+            .expect_edit_review()
+            .returning(|_, _, _, _| prw_core::githost::Wrote::Done("9001".into()));
+        let dismissed = Arc::new(AtomicUsize::new(0));
+        let count = Arc::clone(&dismissed);
+        mocks
+            .host
+            .expect_dismiss()
+            .withf(|_, _, id, _| id == "9001")
+            .returning(move |_, _, _, _| {
+                count.fetch_add(1, Ordering::SeqCst);
+                prw_core::githost::Wrote::Done(String::new())
+            });
+        w.sessions.expect_start().times(0);
+        w.gone_on_end();
+
+        let started = w.ctx(|state_dir, sessions, programs, ctx| {
+            ReviewParts {
+                host: Some(&mocks.host),
+                ..mocks.reviews(state_dir, sessions, programs)
+            }
+            .start()
+            .begin(ctx, KEY)
+            .unwrap()
+        });
+        assert_eq!(started, None);
+        dismissed.load(Ordering::SeqCst)
+    }
+
+    #[test]
+    fn a_second_start_leaves_the_lock_and_claim_of_its_own_running_session() {
+        let mut w = World::new("pre-lock-same-session");
+
+        let dismissed = begin_losing_to(&mut w, ID);
+
+        let lock = crate::lock::Lock::get(&w.conn, KEY).unwrap();
+        let claim = crate::claim::Claim::held(&w.conn, KEY, NOW).unwrap();
+        assert_eq!(
+            (
+                dismissed,
+                lock.map(|lock| (lock.id, lock.session)),
+                claim.map(|claim| claim.session),
+            ),
+            (0, Some(("9001".into(), ID.into())), Some(ID.into())),
+        );
+    }
+
+    #[test]
+    fn a_start_that_loses_to_another_session_cancels_its_own_lock_and_claim() {
+        let mut w = World::new("pre-lock-other-session");
+
+        let dismissed = begin_losing_to(&mut w, &format!("{ID}-2"));
+
+        assert_eq!(dismissed, 1);
+        assert!(crate::lock::Lock::get(&w.conn, KEY).unwrap().is_none());
+        assert!(crate::claim::Claim::held(&w.conn, KEY, NOW)
+            .unwrap()
+            .is_none());
+    }
+
     #[test]
     fn a_gone_piece_of_the_others_step_posts_no_lock_and_starts_no_session() {
         let mut w = World::new("pre-lock-gone-piece");

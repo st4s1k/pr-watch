@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A second start of a review leaves the running review's lock alone
+
+- **Fixed** When PR Watch starts a review twice at the same moment, the running review now keeps its "Reviewing" lock on GitHub and its hold on the PR. Before, the second start took both away with "An error in PR Watch stopped this pass", and the review went on without them.
+
 ### Delete branch asks GitHub nothing when PR Watch cannot read which branch the PR has
 
 - **Fixed** When PR Watch cannot read which branch a merged PR has, Delete branch now stops and says so. It asks GitHub nothing. Before, it went on with an empty name. If GitHub answered that no such branch exists, the button went away, though the real branch was still there.

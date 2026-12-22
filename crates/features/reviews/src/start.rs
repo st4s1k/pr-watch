@@ -550,7 +550,9 @@ impl<'a> Start<'a> {
             }
             Ok(Started::Has(id)) => {
                 if let Some((repo_cfg, session_id)) = &pre_locked {
-                    self.cancel_pre_lock_in(lane, repo_cfg, pr_key, session_id);
+                    if session_id != id.as_str() {
+                        self.cancel_pre_lock_in(lane, repo_cfg, pr_key, session_id);
+                    }
                 }
                 prw_core::log::action(&format!(
                     "{key}: the review did not start: {id} holds {key}"

@@ -31,6 +31,16 @@ fn an_empty_answer_is_neither_a_compare_nor_a_tip() {
 }
 
 #[test]
+fn a_branch_the_answer_leaves_out_is_an_error_and_only_a_null_is_gone() {
+    let read = |repository: serde_json::Value| {
+        let text = json!({"data": {"repository": repository}}).to_string();
+        TipAnswer::read(&text, &names()).unwrap().remove(0).result
+    };
+    assert!(read(json!({})).is_err());
+    assert_eq!(read(json!({"b0": null})).unwrap(), None);
+}
+
+#[test]
 fn each_branch_is_a_variable_with_its_full_ref_name() {
     let variables = TipAnswer::variables(&["main".into(), "feature/x".into()]);
     assert_eq!(variables["b0"], "refs/heads/main");

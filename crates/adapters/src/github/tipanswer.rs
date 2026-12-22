@@ -3,6 +3,7 @@ use std::fmt::Write as _;
 use prw_core::githost::Keyed;
 use prw_core::HostError;
 use prw_types::commitsha::CommitSha;
+use serde::de::Error as _;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -58,8 +59,10 @@ impl TipAnswer {
             .iter()
             .enumerate()
             .map(|(at, name)| {
-                let found = refs.remove(&format!("b{at}")).unwrap_or(Value::Null);
-                let result = serde_json::from_value::<Option<Ref>>(found)
+                let result = refs
+                    .remove(&format!("b{at}"))
+                    .ok_or_else(|| serde_json::Error::custom("the answer does not name it"))
+                    .and_then(serde_json::from_value::<Option<Ref>>)
                     .map(|tip| tip.map(|tip| tip.target.oid))
                     .map_err(|why| HostError::Garbled {
                         what: format!("GitHub's tip of {name}"),

@@ -155,29 +155,6 @@ fn pr_filter_stops_reworking_and_resumes_stopped_reworking() {
 }
 
 #[test]
-fn finish_plan_clears_on_typed_and_keeps_on_waits() {
-    assert!(FinishPlan::keep_owed(Some("finishing")));
-    assert!(!FinishPlan::keep_owed(Some("done")));
-    assert_eq!(
-        FinishPlan::on_heard("PRJ-2", &Heard::Typed("s1".into())),
-        FinishOutcome::Clear("PRJ-2: finishing: session s1 told".into())
-    );
-    assert_eq!(
-        FinishPlan::on_heard(
-            "PRJ-2",
-            &Heard::Waits("s1".into(), prw_sessions::wait::Wait::Approval)
-        ),
-        FinishOutcome::Keep(
-            "PRJ-2: finishing: session s1 waits for your approval in its window, told after".into()
-        )
-    );
-    assert_eq!(
-        FinishPlan::on_err("PRJ-2", "boom"),
-        FinishOutcome::NotTold("PRJ-2: the session was not told: boom".into())
-    );
-}
-
-#[test]
 fn start_step_gate_allows_none_and_refuses_active_step() {
     assert_eq!(
         StartPlan::step_gate("PRJ-1", None, true, false, false),

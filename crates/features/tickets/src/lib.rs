@@ -114,6 +114,7 @@ mod storywait;
 mod strays;
 mod tabjson;
 mod teammate;
+mod tellowed;
 mod testing;
 pub mod ticket;
 mod ticketclaims;

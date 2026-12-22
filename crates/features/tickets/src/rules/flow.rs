@@ -7,9 +7,8 @@ use crate::event::StepEvent;
 use crate::flow::TABLE;
 use crate::prs::{self, Pr};
 use crate::question::Question;
+use crate::rules::owedword::OwedWord;
 use crate::step::Step;
-
-pub const OWES_FINISH: &str = "owes-finish";
 
 pub struct At<'a> {
     pub key: &'a str,
@@ -138,6 +137,14 @@ impl Facts<'_> {
         None
     }
 
+    fn owed_after(&self, from: Step, to: &str) -> Option<OwedWord> {
+        match to {
+            "finishing" => Some(OwedWord::Finish),
+            "pr" if from == Step::NotYours && self.plan.session_live => Some(OwedWord::YoursAgain),
+            _ => None,
+        }
+    }
+
     pub fn decide(&self, at: &At, table: &TableDef, siblings: bool) -> Decision {
         let Some((event, why)) = self
             .event(at.step)
@@ -171,15 +178,15 @@ impl Facts<'_> {
         if let Some(row) = table.row(Some(from), event.as_str(), Who::Check) {
             let key = at.key;
             actions.push(Action::Log(format!("{key}: {from} → {}: {why}", row.to)));
+            if let Some(word) = self.owed_after(at.step, row.to) {
+                changes.push(Change::Note {
+                    kind: word.note(),
+                    key: at.key.to_string(),
+                    value: Value::from(1),
+                });
+                actions.push(Action::TellOwed(word));
+            }
             match row.to {
-                "finishing" => {
-                    changes.push(Change::Note {
-                        kind: OWES_FINISH,
-                        key: at.key.to_string(),
-                        value: Value::from(1),
-                    });
-                    actions.push(Action::TellToFinish);
-                }
                 "plan" if event == StepEvent::Reopened => actions.push(Action::RestartFix),
                 "plan" => actions.push(Action::BeginPlan),
                 _ => {}

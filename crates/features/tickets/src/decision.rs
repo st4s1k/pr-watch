@@ -2,6 +2,8 @@ use prw_errors::Report;
 pub use prw_store::decision::{Change, Move};
 use prw_types::statedir::StateDir;
 
+use crate::rules::owedword::OwedWord;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Start {
     Plan,
@@ -13,7 +15,7 @@ pub enum Start {
 pub enum Action {
     Say(String),
     Log(String),
-    TellToFinish,
+    TellOwed(OwedWord),
     RestartFix,
     BeginPlan,
     MirrorRound,

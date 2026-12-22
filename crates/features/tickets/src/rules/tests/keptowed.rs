@@ -13,7 +13,7 @@ fn owed(tries: u32) -> KeptOwed {
     }
 }
 
-fn after(tries: u32, said: Option<&FinishOutcome>) -> (i64, bool, u32) {
+fn after(tries: u32, said: Option<&OwedOutcome>) -> (i64, bool, u32) {
     let kept = owed(tries).after_try(said, NOW);
     assert_eq!(
         (kept.what.as_str(), kept.ticket.as_str()),
@@ -25,7 +25,7 @@ fn after(tries: u32, said: Option<&FinishOutcome>) -> (i64, bool, u32) {
 
 #[test]
 fn a_told_session_or_nobody_to_tell_is_the_one_resume() {
-    let told = FinishOutcome::Clear("told".into());
+    let told = OwedOutcome::Clear("told".into());
     for said in [None, Some(&told)] {
         for tries in 0..3 {
             assert_eq!(after(tries, said), (NOW, true, tries), "{said:?}");
@@ -36,8 +36,8 @@ fn a_told_session_or_nobody_to_tell_is_the_one_resume() {
 #[test]
 fn a_failed_try_is_tried_again_until_the_third_in_a_row() {
     for said in [
-        FinishOutcome::Keep("told after".into()),
-        FinishOutcome::NotTold("not told".into()),
+        OwedOutcome::Keep("told after".into()),
+        OwedOutcome::NotTold("not told".into()),
     ] {
         assert_eq!(after(0, Some(&said)), (BEGAN, false, 1), "{said:?}");
         assert_eq!(after(1, Some(&said)), (BEGAN, false, 2), "{said:?}");

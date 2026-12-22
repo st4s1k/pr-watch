@@ -1,7 +1,6 @@
 use prw_core::session::Kind;
 use prw_pr::pr::Pr as PrState;
 
-use crate::heard::Heard;
 use crate::step::Step;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -212,48 +211,6 @@ impl BuildPlan {
             .chain(told)
             .collect::<Vec<_>>()
             .join("\n")
-    }
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum FinishOutcome {
-    Clear(String),
-    Keep(String),
-    NotTold(String),
-}
-
-impl FinishOutcome {
-    pub fn told(&self) -> bool {
-        matches!(self, Self::Clear(_))
-    }
-
-    pub fn line(self) -> String {
-        match self {
-            Self::Clear(line) | Self::Keep(line) | Self::NotTold(line) => line,
-        }
-    }
-}
-
-pub struct FinishPlan;
-
-impl FinishPlan {
-    pub fn keep_owed(step_word: Option<&str>) -> bool {
-        step_word == Some("finishing")
-    }
-
-    pub fn on_heard(key: &str, heard: &Heard) -> FinishOutcome {
-        match heard {
-            Heard::Typed(id) => {
-                FinishOutcome::Clear(format!("{key}: finishing: session {id} told"))
-            }
-            Heard::Waits(id, wait) => {
-                FinishOutcome::Keep(format!("{key}: finishing: session {id} {wait}, told after"))
-            }
-        }
-    }
-
-    pub fn on_err(key: &str, why: &str) -> FinishOutcome {
-        FinishOutcome::NotTold(format!("{key}: the session was not told: {why}"))
     }
 }
 

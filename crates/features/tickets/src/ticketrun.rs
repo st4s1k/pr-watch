@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use prw_core::cli::{provider::Provider, Cli};
+use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::log::OrLog;
@@ -25,14 +25,12 @@ use prw_store::{keep, registry::Registry, store::Db, story::Story};
 use prw_types::{prkey::PrKey, statedir::StateDir};
 use serde_json::Value;
 
-use crate::localwork::LocalWork;
-use crate::rules::flow::OWES_FINISH;
 use crate::rules::ticketrun::{
-    BeginPlanGuard, BeginPlanOutcome, BuildPlan, FinishOutcome, FinishPlan, PickUp, PrFilter,
-    ResumeAt, ReworkPlan, ReworkResume, RowGate, RowOwner, StartPlan, StepGate,
+    BeginPlanGuard, BeginPlanOutcome, BuildPlan, PickUp, PrFilter, ResumeAt, ReworkPlan,
+    ReworkResume, RowGate, RowOwner, StartPlan, StepGate,
 };
 use crate::sorting::Sorting;
-use crate::ticket::{build_it_word, merged_word, Hearer, Ticket};
+use crate::ticket::{build_it_word, Hearer, Ticket};
 use crate::{
     claims::Claims,
     ended::Ended,
@@ -40,7 +38,6 @@ use crate::{
     heard::Heard,
     left::Left,
     localwork::Launches,
-    points::Story as StoryRows,
     prs::{Pr, TicketPrs},
     read::{self, Read},
     reopen::Reopen,
@@ -669,7 +666,7 @@ impl TicketRun<'_> {
         self.tell_session(conn, &session, text)
     }
 
-    pub fn tell_merged(&self, conn: &mut Db, key: &str, text: &str) -> Result<Heard, Error> {
+    pub fn tell_merged(&self, conn: &Db, key: &str, text: &str) -> Result<Heard, Error> {
         let ticket = Ticket::of(conn, key);
         match ticket
             .merged_hearer(conn)
@@ -716,52 +713,6 @@ impl TicketRun<'_> {
                 .to_string()
         };
         Ok(Heard::Typed(ran))
-    }
-
-    fn clear_finish_note(conn: &Db, key: &str) {
-        keep::Keep::on(conn)
-            .note_del(OWES_FINISH, key)
-            .or_log("owed finish note");
-    }
-
-    pub(crate) fn owed_finish(&self, conn: &mut Db) -> Vec<String> {
-        let owed = keep::Keep::on(conn).notes(OWES_FINISH).unwrap_or_default();
-        let mut lines = Vec::new();
-        for (key, _) in owed {
-            if FinishPlan::keep_owed(Ticket::of(conn, &key).step_word().as_deref()) {
-                lines.extend(self.tell_to_finish(conn, &key).map(FinishOutcome::line));
-            } else {
-                Self::clear_finish_note(conn, &key);
-            }
-        }
-        lines
-    }
-
-    pub(crate) fn tell_to_finish(&self, conn: &mut Db, key: &str) -> Option<FinishOutcome> {
-        let ticket = Ticket::of(conn, key);
-        match ticket.told(conn, self.state_dir) {
-            Ok(true) => {}
-            Ok(false) => return None,
-            Err(why) => return Some(FinishPlan::on_err(key, &why.to_string())),
-        }
-        let read = match Read::kept_checked(conn) {
-            Ok(read) => read,
-            Err(why) => return Some(FinishPlan::on_err(key, &why.to_string())),
-        };
-        let rows = read::all(&read);
-        let prs = Pr::by_ticket(conn);
-        let delivered = LocalWork::delivered(self.state_dir, conn, &rows);
-        let story = StoryRows::around(&rows, key, &prs).with_delivered(&delivered);
-        let cli = ticket.merged_hearer(conn).map_or(Cli::Claude, Hearer::cli);
-        let word = merged_word(key, &Pr::merged_number(conn, key), &story, cli);
-        let outcome = match self.tell_merged(conn, key, &word) {
-            Ok(heard) => FinishPlan::on_heard(key, &heard),
-            Err(why) => FinishPlan::on_err(key, &why.to_string()),
-        };
-        if outcome.told() {
-            Self::clear_finish_note(conn, key);
-        }
-        Some(outcome)
     }
 }
 

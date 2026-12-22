@@ -4,8 +4,9 @@ use serde_json::Value;
 use crate::decision::Action;
 use crate::reopen::Reopen;
 use crate::round::Round;
-use crate::rules::ticketrun::FinishOutcome;
+use crate::rules::owedword::OwedOutcome;
 use crate::shell::Act;
+use crate::tellowed::TellOwed;
 use crate::ticketrun::TicketRun;
 
 pub struct FlowAct<'a> {
@@ -19,10 +20,9 @@ impl Act for FlowAct<'_> {
     fn act(&self, conn: &mut Db, action: &Action) -> Vec<String> {
         let key = self.key;
         match action {
-            Action::TellToFinish => self
-                .run
-                .tell_to_finish(conn, key)
-                .map(FinishOutcome::line)
+            Action::TellOwed(word) => TellOwed { run: self.run }
+                .one(conn, key, *word)
+                .map(OwedOutcome::line)
                 .into_iter()
                 .collect(),
             Action::RestartFix => Reopen {

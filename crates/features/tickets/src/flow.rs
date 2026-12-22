@@ -23,6 +23,7 @@ use crate::shell::Shell;
 use crate::step::{Step, DELIVERED_FACTS};
 use crate::steps::Steps;
 use crate::teammate::TeammateWait;
+use crate::tellowed::TellOwed;
 use crate::ticket::Ticket;
 use crate::ticketclaims::TicketClaims;
 use crate::ticketrun::TicketRun;
@@ -237,7 +238,7 @@ impl Flow<'_> {
             now,
         }
         .run_on(conn, shelf);
-        lines.extend(run.owed_finish(conn));
+        lines.extend(TellOwed { run }.all(conn));
         let gone = Gone {
             run,
             reg,

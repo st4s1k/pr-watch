@@ -19,7 +19,9 @@ use serde_json::json;
 
 use super::*;
 use crate::flow::{Flow, TABLE};
+use crate::rules::owedword::{OwedOutcome, OwedWord};
 use crate::runparts::{keep_unread_session, programs_with_claude, RunParts};
+use crate::tellowed::TellOwed;
 
 const KEY: &str = "PRJ-2";
 const SESSION: &str = "PRJ-2-orders-build";
@@ -225,7 +227,7 @@ fn subtask_with_open_sibling(name: &str) -> (PathBuf, StateDir, Db) {
 
 #[test]
 fn a_subtask_is_not_told_to_finish_while_the_kept_tickets_cannot_be_read() {
-    let (path, dir, mut conn) = subtask_with_open_sibling("finish-unread");
+    let (path, dir, conn) = subtask_with_open_sibling("finish-unread");
     prw_store::testhelp::TestDb::rename_table(&dir.db(), "serve", "serve_gone").unwrap();
 
     let line = with_run(
@@ -235,7 +237,11 @@ fn a_subtask_is_not_told_to_finish_while_the_kept_tickets_cannot_be_read() {
         |sessions| {
             sessions.expect_send().times(0);
         },
-        |run| run.tell_to_finish(&mut conn, KEY).map(FinishOutcome::line),
+        |run| {
+            TellOwed { run }
+                .one(&conn, KEY, OwedWord::Finish)
+                .map(OwedOutcome::line)
+        },
     );
 
     let line = line.expect("a line says why the session was not told");
@@ -254,7 +260,7 @@ fn a_subtask_is_not_told_to_finish_while_the_kept_tickets_cannot_be_read() {
 
 #[test]
 fn a_subtask_with_an_open_sibling_is_told_the_qa_note_is_not_its_own() {
-    let (path, dir, mut conn) = subtask_with_open_sibling("finish-sibling");
+    let (path, dir, conn) = subtask_with_open_sibling("finish-sibling");
 
     let line = with_run(
         &dir,
@@ -270,7 +276,11 @@ fn a_subtask_with_an_open_sibling_is_told_the_qa_note_is_not_its_own() {
                 )
                 .returning(|_, _| Ok(()));
         },
-        |run| run.tell_to_finish(&mut conn, KEY).map(FinishOutcome::line),
+        |run| {
+            TellOwed { run }
+                .one(&conn, KEY, OwedWord::Finish)
+                .map(OwedOutcome::line)
+        },
     );
 
     assert!(line.is_some_and(|line| line.contains("told")));
@@ -1142,7 +1152,7 @@ fn a_word_to_a_ticket_with_an_unread_session_is_an_error_and_resumes_nothing() {
 
 #[test]
 fn a_finish_word_is_said_not_told_while_the_sessions_cannot_be_read() {
-    let (path, dir, mut conn, _) = setup("finish-unread", true);
+    let (path, dir, conn, _) = setup("finish-unread", true);
     prw_store::testhelp::TestDb::rename_table(&dir.db(), "sessions", "sessions_gone").unwrap();
 
     let outcome = with_run(
@@ -1150,13 +1160,13 @@ fn a_finish_word_is_said_not_told_while_the_sessions_cannot_be_read() {
         None,
         None,
         |_| {},
-        |run| run.tell_to_finish(&mut conn, KEY),
+        |run| TellOwed { run }.one(&conn, KEY, OwedWord::Finish),
     );
 
     assert!(
-        matches!(&outcome, Some(FinishOutcome::NotTold(line)) if line.contains("sessions could not be read")),
+        matches!(&outcome, Some(OwedOutcome::NotTold(line)) if line.contains("sessions could not be read")),
         "{:?}",
-        outcome.map(FinishOutcome::line)
+        outcome.map(OwedOutcome::line)
     );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);

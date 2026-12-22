@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::ticketrun::FinishOutcome;
+use super::owedword::OwedOutcome;
 
 const MOST_FAILED_TRIES: u32 = 3;
 
@@ -17,7 +17,7 @@ pub struct KeptOwed {
 
 impl KeptOwed {
     #[must_use]
-    pub fn after_try(self, said: Option<&FinishOutcome>, now: i64) -> Self {
+    pub fn after_try(self, said: Option<&OwedOutcome>, now: i64) -> Self {
         let failed = said.is_some_and(|outcome| !outcome.told());
         let tries = self.tries + u32::from(failed);
         if failed && tries < MOST_FAILED_TRIES {

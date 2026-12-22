@@ -42,7 +42,7 @@ impl Shell<'_> {
                     log::action(line);
                     lines.push(line.clone());
                 }
-                Action::TellToFinish
+                Action::TellOwed(_)
                 | Action::RestartFix
                 | Action::BeginPlan
                 | Action::MirrorRound

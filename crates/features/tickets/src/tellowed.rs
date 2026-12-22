@@ -1,0 +1,86 @@
+use prw_core::cli::Cli;
+use prw_core::log::OrLog;
+use prw_pr::pictureshelf::PictureShelf;
+use prw_store::keep;
+use prw_store::store::Db;
+
+use crate::heard::Heard;
+use crate::localwork::LocalWork;
+use crate::points::Story as StoryRows;
+use crate::prs::{self, Pr, TicketPrs};
+use crate::read::{self, Read};
+use crate::rules::owedword::{OwedOutcome, OwedWord};
+use crate::ticket::{merged_word, Hearer, Ticket};
+use crate::ticketrun::TicketRun;
+use crate::Error;
+
+pub(crate) struct TellOwed<'a> {
+    pub run: &'a TicketRun<'a>,
+}
+
+impl TellOwed<'_> {
+    fn clear(conn: &Db, key: &str, word: OwedWord) {
+        keep::Keep::on(conn)
+            .note_del(word.note(), key)
+            .or_log("owed word note");
+    }
+
+    pub(crate) fn all(&self, conn: &Db) -> Vec<String> {
+        let mut lines = Vec::new();
+        for word in OwedWord::ALL {
+            let owed = keep::Keep::on(conn).notes(word.note()).unwrap_or_default();
+            for (key, _) in owed {
+                if Ticket::of(conn, &key).step() == Some(word.owed_at()) {
+                    lines.extend(self.one(conn, &key, word).map(OwedOutcome::line));
+                } else {
+                    Self::clear(conn, &key, word);
+                }
+            }
+        }
+        lines
+    }
+
+    pub(crate) fn one(&self, conn: &Db, key: &str, word: OwedWord) -> Option<OwedOutcome> {
+        let heard = match word {
+            OwedWord::Finish => self.finish(conn, key),
+            OwedWord::YoursAgain => self.yours_again(conn, key),
+        };
+        let outcome = match heard {
+            Ok(heard) => word.on_heard(key, &heard?),
+            Err(why) => OwedOutcome::not_told(key, &why.to_string()),
+        };
+        if outcome.told() {
+            Self::clear(conn, key, word);
+        }
+        Some(outcome)
+    }
+
+    fn finish(&self, conn: &Db, key: &str) -> Result<Option<Heard>, Error> {
+        let ticket = Ticket::of(conn, key);
+        if !ticket.told(conn, self.run.state_dir)? {
+            return Ok(None);
+        }
+        let read = Read::kept_checked(conn)?;
+        let rows = read::all(&read);
+        let prs = Pr::by_ticket(conn);
+        let delivered = LocalWork::delivered(self.run.state_dir, conn, &rows);
+        let story = StoryRows::around(&rows, key, &prs).with_delivered(&delivered);
+        let cli = ticket.merged_hearer(conn).map_or(Cli::Claude, Hearer::cli);
+        let word = merged_word(key, &Pr::merged_number(conn, key), &story, cli);
+        self.run.tell_merged(conn, key, &word).map(Some)
+    }
+
+    fn yours_again(&self, conn: &Db, key: &str) -> Result<Option<Heard>, Error> {
+        let live = Ticket::of(conn, key).sessions(conn)?.pop();
+        let prs = TicketPrs::read_checked_on(conn, &PictureShelf::new())?.of_round(conn, key);
+        let (Some(session), Some(pr)) = (live, prs::open(&prs)) else {
+            Self::clear(conn, key, OwedWord::YoursAgain);
+            return Ok(None);
+        };
+        let text = format!(
+            "Go on: the ticket is yours to work on again. Its PR #{} is open.",
+            pr.number
+        );
+        self.run.tell_session(conn, &session, &text).map(Some)
+    }
+}

@@ -1,10 +1,16 @@
 use std::path::PathBuf;
 
+use mockall::predicate::eq;
 use prw_core::jira::ticket::{Person, Ticket as JiraTicket, TicketStatus};
 use prw_core::jira::Fail;
+use prw_core::session::Kind;
 use prw_core::state::table_of;
 use prw_core::ticketboard::{BatchItem, MockTicketBoard};
+use prw_pr::engine::PR;
+use prw_pr::picture::Picture;
+use prw_sessions::record::Record;
 use prw_store::door::Call;
+use prw_store::keep::Keep;
 use prw_store::store;
 use prw_types::fresh_dir;
 use prw_types::statedir::StateDir;
@@ -19,6 +25,8 @@ use crate::ticket::Ticket;
 const KEY: &str = "PRJ-31";
 const NOW: i64 = 1_000_000;
 const BUILDING: [&str; 3] = ["plan", "written", "build_it"];
+const SESSION: &str = "PRJ-31-orders-build";
+const GO_ON: &str = "Go on: the ticket is yours to work on again. Its PR #287 is open.";
 const LEFT: &str = "PRJ-31: build → not_yours: it is not yours in Jira any more";
 
 #[derive(Clone, Copy)]
@@ -138,6 +146,16 @@ impl World {
     }
 
     fn check_as(&mut self, me: &str, board: &MockTicketBoard, mine: &[&str]) -> Vec<String> {
+        self.check_beside(&RunParts::new(), me, board, mine)
+    }
+
+    fn check_beside(
+        &mut self,
+        parts: &RunParts,
+        me: &str,
+        board: &MockTicketBoard,
+        mine: &[&str],
+    ) -> Vec<String> {
         let rows: Vec<Value> = mine
             .iter()
             .map(|key| {
@@ -145,7 +163,7 @@ impl World {
                     "status": "In Progress", "category": "indeterminate"})
             })
             .collect();
-        let parts = RunParts::new();
+        let live = Record::live(&self.conn).unwrap();
         Flow {
             run: &parts.run(&self.state_dir, Some(board)),
             reg: &self.reg,
@@ -155,12 +173,69 @@ impl World {
             &mut self.conn,
             &json!({"meId": me, "rows": rows}),
             &prw_pr::pictureshelf::PictureShelf::new(),
-            &[],
+            &live,
             &Listing::Read {
                 named: std::collections::BTreeMap::new(),
                 failed: Vec::new(),
             },
         )
+    }
+
+    fn taken_with_an_open_pr(name: &str) -> Self {
+        let mut world = Self::building(name);
+        let picture = Picture {
+            mine: true,
+            ticket: KEY.parse().ok(),
+            ..Picture::default()
+        };
+        Keep::on(&world.conn)
+            .put_picture(
+                PR,
+                "orders#287",
+                NOW,
+                &serde_json::to_string(&picture).unwrap(),
+            )
+            .unwrap();
+        world.check(&never_asked(), &[KEY]);
+        assert_eq!(world.step(KEY), Some(Step::Pr));
+        for _ in 0..2 {
+            world.check(&Jira::Teammates.asked_once_for(1), &[]);
+        }
+        assert_eq!(world.step(KEY), Some(Step::NotYours));
+        world
+    }
+
+    fn session(&mut self, state: &str) {
+        let id: prw_types::SessionId = SESSION.parse().unwrap();
+        let record = Record {
+            kind: Kind::Build,
+            key: prw_sessions::SessionKey::parse(KEY),
+            host: Some(id.clone()),
+            ..Record::new(id)
+        };
+        Record::claim(&mut self.conn, &record, false).unwrap();
+        self.session_is(state);
+    }
+
+    fn session_is(&self, state: &str) {
+        self.conn
+            .write(|tx| tx.exec("UPDATE sessions SET state = ?1", store::params![state]))
+            .unwrap();
+    }
+
+    fn back(&mut self, sends: usize) -> Vec<String> {
+        let parts = RunParts::with_sessions(|sessions| {
+            sessions.expect_start().times(0);
+            sessions
+                .expect_send()
+                .times(sends)
+                .with(
+                    eq(SESSION.parse::<prw_types::SessionId>().unwrap()),
+                    eq(GO_ON),
+                )
+                .returning(|_, _| Ok(()));
+        });
+        self.check_beside(&parts, "me", &never_asked(), &[KEY])
     }
 
     fn step(&self, key: &str) -> Option<Step> {
@@ -259,4 +334,60 @@ fn steps_that_cannot_be_read_are_said_and_move_nothing() {
         lines,
         ["the steps cannot be read: no ticket that left My tickets moves in this check (pr-watch.db: no such table: states)"]
     );
+}
+
+#[test]
+fn a_session_told_stop_goes_on_once_when_its_ticket_comes_back_with_an_open_pr() {
+    let mut world = World::taken_with_an_open_pr("pr-back");
+    world.session("idle");
+
+    let back = world.back(1);
+    assert_eq!(world.step(KEY), Some(Step::Pr), "{back:?}");
+    assert!(
+        back.contains(&format!("{KEY}: yours again: session {SESSION} told")),
+        "{back:?}"
+    );
+
+    for _ in 0..2 {
+        world.back(0);
+        assert_eq!(world.step(KEY), Some(Step::Pr));
+    }
+}
+
+#[test]
+fn the_words_wait_for_a_session_at_an_approval_and_the_ticket_moves() {
+    let mut world = World::taken_with_an_open_pr("pr-approval");
+    world.session("waits_for_approval");
+
+    let back = world.back(0);
+    assert_eq!(world.step(KEY), Some(Step::Pr), "{back:?}");
+    assert!(
+        back.contains(&format!(
+            "{KEY}: yours again: session {SESSION} waits for your approval in its window, told after"
+        )),
+        "{back:?}"
+    );
+
+    world.session_is("idle");
+    world.back(1);
+    world.back(0);
+}
+
+#[test]
+fn a_session_that_ends_before_it_heard_the_words_leaves_none_for_the_next_one() {
+    let mut world = World::taken_with_an_open_pr("pr-ended");
+    world.session("waits_for_approval");
+    world.back(0);
+
+    world.session_is("ended");
+    world.back(0);
+    world.session_is("idle");
+    world.back(0);
+}
+
+#[test]
+fn a_ticket_that_comes_back_with_an_open_pr_and_no_session_starts_none() {
+    let mut world = World::taken_with_an_open_pr("pr-alone");
+    let back = world.back(0);
+    assert_eq!(world.step(KEY), Some(Step::Pr), "{back:?}");
 }

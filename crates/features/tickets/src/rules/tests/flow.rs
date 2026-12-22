@@ -328,7 +328,7 @@ fn a_merged_pr_moves_to_finishing_from_its_read_and_tells_the_session_to_finish(
         decision.actions,
         vec![
             Action::Log("PRJ-1: pr → finishing: its last PR merged".into()),
-            Action::TellToFinish
+            Action::TellOwed(OwedWord::Finish)
         ]
     );
     let closed = [pr(false, true)];
@@ -345,6 +345,46 @@ fn a_merged_pr_moves_to_finishing_from_its_read_and_tells_the_session_to_finish(
             read: 7,
         })]
     );
+}
+
+#[test]
+fn back_from_not_yours_with_an_open_pr_the_live_session_is_told_to_go_on() {
+    let table = crate::step::table();
+    let open = [pr(false, false)];
+    let from = |step: Step, session_live: bool| {
+        let mut yours = facts(&open, false);
+        yours.plan.session_live = session_live;
+        yours.decide(&stood(step), &table, false)
+    };
+
+    let back = from(Step::NotYours, true);
+    let [Change::Move(step), Change::Note { kind, key, .. }] = &back.changes[..] else {
+        panic!("{:?}", back.changes);
+    };
+    assert_eq!((step.event, step.read), ("pr_opened", 7));
+    assert_eq!((*kind, key.as_str()), ("owes-yours-again", "PRJ-1"));
+    assert_eq!(
+        back.actions,
+        [
+            Action::Log("PRJ-1: not_yours → pr: a PR of yours is open: #1".into()),
+            Action::TellOwed(OwedWord::YoursAgain),
+        ]
+    );
+
+    for (step, session_live) in [
+        (Step::NotYours, false),
+        (Step::Plan, true),
+        (Step::Build, true),
+        (Step::Over, true),
+    ] {
+        let quiet = from(step, session_live);
+        assert_eq!(quiet.changes.len(), 1, "{step:?}: {:?}", quiet.changes);
+        assert!(
+            matches!(&quiet.actions[..], [Action::Log(_)]),
+            "{step:?}: {:?}",
+            quiet.actions
+        );
+    }
 }
 
 #[test]

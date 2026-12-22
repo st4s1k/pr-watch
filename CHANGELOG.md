@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When a ticket with an open PR comes back to you, its session that was told Stop is told to go on
+
+- **Fixed** When a teammate gets your ticket in Jira, its running session is told to stop and push nothing. When you get the ticket back while your PR is open, that session is now told to go on, once. If it waits for your approval at that moment, it is told after your answer. Before, it heard nothing and stayed stopped.
+
 ### A check looks at a story's own subtasks for its Jira moves, not at all your tickets for each of them
 
 - **Changed** With many tickets, a check now decides faster which ones to move in Jira. Which ticket moves, and when, stays the same.

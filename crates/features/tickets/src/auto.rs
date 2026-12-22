@@ -267,7 +267,7 @@ impl Auto<'_> {
                     }
                     Action::Say(_)
                     | Action::Log(_)
-                    | Action::TellToFinish
+                    | Action::TellOwed(_)
                     | Action::RestartFix
                     | Action::BeginPlan
                     | Action::MirrorRound

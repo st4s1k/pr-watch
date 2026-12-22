@@ -8,6 +8,7 @@ use serde_json::json;
 use super::*;
 use crate::decision::{Change, Move};
 use crate::newcomment::NewComment;
+use crate::rules::owedword::OwedWord;
 
 const KEY: &str = "PRJ-2";
 
@@ -50,7 +51,10 @@ fn decision(event: &'static str, read: i64) -> Decision {
                 read,
             }),
         ],
-        actions: vec![Action::Say("said".into()), Action::TellToFinish],
+        actions: vec![
+            Action::Say("said".into()),
+            Action::TellOwed(OwedWord::Finish),
+        ],
     }
 }
 

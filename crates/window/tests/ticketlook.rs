@@ -1,6 +1,7 @@
 use crate::common;
 use crate::widthmatrix::TicketsHarness;
 
+use common::fixed::ASKS_WORLD;
 use common::{actions_world, ticket_row, waiting_world, world};
 use eframe::egui::{self, epaint::Shape, Rect};
 use egui_kittest::{kittest::Queryable, Harness};
@@ -211,4 +212,23 @@ fn an_opened_plans_content_starts_after_its_chevron() {
     let title = words_at(&harness, "Plan \u{b7} 1 item").left();
     let content = words_at(&harness, "Fully automatic").left();
     assert!((title - content).abs() <= 1.0, "{title} and {content}");
+}
+
+#[test]
+fn a_questions_words_stay_apart_when_the_pane_is_narrow() {
+    let tickets = || Tickets::parse(ASKS_WORLD).expect("valid asks world");
+    let harness = list(NARROW, tickets(), &[]);
+    assert_apart(&harness, NARROW);
+    let title = words_at(&harness, "A booking");
+    let blocks = words_at(&harness, "Blocks AC 3");
+    assert!(title.width() >= theme::TICKET_TITLE_MIN, "{title:?}");
+    assert!(blocks.top() >= title.bottom(), "{title:?} and {blocks:?}");
+    assert!(
+        blocks.left() >= 0.0 && blocks.right() <= NARROW,
+        "{blocks:?}"
+    );
+    let wide = list(WIDE, tickets(), &[]);
+    let title = words_at(&wide, "A booking");
+    let blocks = words_at(&wide, "Blocks AC 3");
+    assert!((title.center().y - blocks.center().y).abs() < 2.0);
 }

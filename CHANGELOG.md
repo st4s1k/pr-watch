@@ -15,6 +15,7 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** In a window of middle width, a row's buttons no longer lie over the ticket's key and title. They stand under the title when they do not fit beside it.
 - **Fixed** On My tickets, the Detail button of an opened row stays in its column. A line that wraps leaves no gap under it, and a line that is cut shows all its words on hover.
+- **Fixed** In a narrow pane, the title of a question no longer runs under what it blocks. What it blocks stands on a line of its own.
 
 ### My PRs and a PR's card stay whole at every width
 

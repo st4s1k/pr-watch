@@ -1,18 +1,52 @@
 use crate::chatstate::ChatUse;
 use crate::folds::Folds;
 use crate::tickets::OtherQuestion;
-use eframe::egui::{self, Pos2, Rect, Role, Sense, Stroke, Ui, UiBuilder, WidgetInfo};
+use eframe::egui::{self, Color32, Pos2, Rect, Role, Sense, Stroke, Ui, UiBuilder, WidgetInfo};
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::controls;
+use prw_ui::parts::text_width;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
 
 const NOTE: &str = "Note";
+const NOTE_COLUMN: f32 = theme::ICON_BUTTON.x + theme::GAP.x;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum QuestionAction {
     Chat(ChatUse),
     Dismiss { key: String, id: String },
+}
+
+#[derive(Clone, Copy)]
+enum RowShape {
+    OneLine,
+    BlocksBelow,
+}
+
+impl RowShape {
+    fn of(ui: &Ui, q: &OtherQuestion, blocks: &str, has_note: bool) -> Self {
+        let width = |words: &str| text_width(ui.ctx(), words, theme::regular(theme::BODY));
+        let icons = theme::ICON_BUTTON.x + if has_note { NOTE_COLUMN } else { 0.0 };
+        let needed = theme::PAD * 2.0
+            + theme::TREE_STEP
+            + width(&q.key)
+            + width(&q.title).min(theme::TICKET_TITLE_MIN)
+            + width(blocks)
+            + icons
+            + theme::WIDE_GAP * 3.0;
+        if needed <= ui.available_width() {
+            RowShape::OneLine
+        } else {
+            RowShape::BlocksBelow
+        }
+    }
+
+    fn high(self) -> f32 {
+        match self {
+            RowShape::OneLine => theme::TICKET_ROW,
+            RowShape::BlocksBelow => theme::TICKET_ROW + theme::SUB_ROW,
+        }
+    }
 }
 
 pub struct QuestionsBand<'a> {
@@ -74,8 +108,10 @@ impl QuestionsBand<'_> {
     fn row(ui: &mut Ui, q: &OtherQuestion, has_note: bool) -> Option<QuestionAction> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
+        let blocks = Self::blocks(q);
+        let shape = RowShape::of(ui, q, &blocks, has_note);
         let (rect, response) = ui.allocate_exact_size(
-            egui::vec2(ui.available_width(), theme::TICKET_ROW),
+            egui::vec2(ui.available_width(), shape.high()),
             Sense::hover(),
         );
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, q.title.as_str()));
@@ -84,7 +120,7 @@ impl QuestionsBand<'_> {
             rect.bottom(),
             Stroke::new(theme::KIT_STROKE, t.hair),
         );
-        let cy = rect.center().y;
+        let cy = rect.top() + theme::TICKET_ROW / 2.0;
         let far_right = rect.right() - theme::PAD - theme::ICON_BUTTON.x / 2.0;
         let mut action = None;
         let chat_cx = if has_note {
@@ -101,7 +137,7 @@ impl QuestionsBand<'_> {
                     });
                 }
             }
-            far_right - (theme::ICON_BUTTON.x + theme::GAP.x)
+            far_right - NOTE_COLUMN
         } else {
             far_right
         };
@@ -115,29 +151,51 @@ impl QuestionsBand<'_> {
         if chat.show(&mut slot).clicked() {
             action = Some(QuestionAction::Chat(ChatUse::question(&q.key, &q.id)));
         }
-        let blocks = Self::blocks(q);
         let ink = if q.kind == "blocks" { t.amber } else { t.faint };
-        let words = ui
-            .painter()
-            .layout_no_wrap(blocks, theme::regular(theme::BODY), ink);
         let right = cell.left() - theme::WIDE_GAP;
-        let at = Pos2::new(right - words.size().x, cy - words.size().y / 2.0);
-        ui.painter().galley(at, words, ink);
         let left = rect.left() + theme::PAD + theme::TREE_STEP;
-        let key = ui
-            .painter()
-            .layout_no_wrap(q.key.clone(), theme::regular(theme::BODY), t.muted);
-        let key_w = key.size().x;
+        let font = || theme::regular(theme::BODY);
+        let title_right = match shape {
+            RowShape::OneLine => {
+                let words = ui.painter().layout_no_wrap(blocks, font(), ink);
+                let at = Pos2::new(right - words.size().x, cy - words.size().y / 2.0);
+                ui.painter().galley(at, words, ink);
+                at.x - theme::WIDE_GAP
+            }
+            RowShape::BlocksBelow => {
+                let line = Rect::from_min_max(
+                    Pos2::new(left, rect.top() + theme::TICKET_ROW),
+                    Pos2::new(rect.right() - theme::PAD, rect.bottom()),
+                );
+                Self::blocks_line(ui, line, q, &blocks, ink);
+                right
+            }
+        };
+        let key = ui.painter().layout_no_wrap(q.key.clone(), font(), t.muted);
+        let title_left = left + key.size().x + theme::WIDE_GAP;
         ui.painter()
             .galley(Pos2::new(left, cy - key.size().y / 2.0), key, t.muted);
-        let title_left = left + key_w + theme::WIDE_GAP;
-        let room = (at.x - theme::WIDE_GAP - title_left).max(0.0);
-        let title = widgets::truncated(ui, &q.title, theme::regular(theme::BODY), t.text, room);
+        let room = (title_right - title_left).max(0.0);
+        let title = widgets::truncated(ui, &q.title, font(), t.text, room);
+        if title.elided {
+            widgets::tooltip(response, &q.title);
+        }
         ui.painter().galley(
             Pos2::new(title_left, cy - title.size().y / 2.0),
             title,
             t.text,
         );
         action
+    }
+
+    fn blocks_line(ui: &Ui, line: Rect, q: &OtherQuestion, blocks: &str, ink: Color32) {
+        let font = theme::regular(theme::BODY);
+        let words = widgets::truncated(ui, blocks, font, ink, line.width());
+        if words.elided {
+            let id = ui.make_persistent_id(("question-blocks", &q.key, &q.id));
+            widgets::tooltip(ui.interact(line, id, Sense::hover()), blocks);
+        }
+        let at = Pos2::new(line.left(), line.center().y - words.size().y / 2.0);
+        ui.painter().galley(at, words, ink);
     }
 }

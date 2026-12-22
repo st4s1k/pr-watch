@@ -265,14 +265,13 @@ impl<'a> PanelBar<'a> {
                 from => format!("Manual until {from}"),
             };
         }
-        let next = if truthy(after) {
-            clock::parse(text(&after["next"]))
-        } else {
-            let wait = watcher["paused"]["every"]
-                .as_i64()
-                .map_or(every, |tries| tries.min(every));
-            clock::parse(text(&watcher["lastEnd"])).map(|end| end + wait)
-        };
+        let next = clock::parse(text(&watcher["paused"]["next"])).or_else(|| {
+            if truthy(after) {
+                clock::parse(text(&after["next"]))
+            } else {
+                clock::parse(text(&watcher["lastEnd"])).map(|end| end + every)
+            }
+        });
         next.map_or(String::new(), |at| {
             format!(
                 "Next check {} · {} between checks",

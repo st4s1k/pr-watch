@@ -281,37 +281,46 @@ fn unreachable(interval: i64, paused: Value) -> Value {
     down
 }
 
-fn paused_every(every: i64) -> Value {
-    json!({"since": "2026-11-23T11:50:00Z", "text": "x", "waitingFor": ["GitHub"], "every": every})
+fn next_try(at: Option<&str>) -> Value {
+    json!({"since": "2026-11-23T11:50:00Z", "text": "x", "waitingFor": ["GitHub"], "next": at})
 }
 
 #[test]
 fn while_github_cannot_be_reached_the_next_check_is_the_next_try() {
-    let end = clock::parse("2026-11-23T11:58:40Z").unwrap();
+    let down = unreachable(300, next_try(Some("2026-11-23T12:07:00Z")));
     assert_eq!(
-        bar(&unreachable(300, paused_every(30)))["check"]["foot"],
-        format!(
-            "Next check {} · 5 min between checks",
-            clock::local_time(end + 30)
-        )
+        bar(&down)["check"]["foot"],
+        "Next check 12:07 · 5 min between checks"
+    );
+
+    let up = unreachable(300, Value::Null);
+    assert_eq!(
+        bar(&up)["check"]["foot"],
+        "Next check 12:03 · 5 min between checks"
     );
 }
 
 #[test]
-fn the_next_try_waits_the_shorter_of_the_interval_and_the_try_gap() {
-    let end = clock::parse("2026-11-23T11:58:40Z").unwrap();
+fn after_hours_the_foot_shows_the_next_try_only_while_paused() {
+    let mut night = unreachable(60, next_try(Some("2026-11-23T12:07:00Z")));
+    night["watcher"]["afterHours"] =
+        json!({"every": 3600, "next": "2026-11-23T12:58:00Z", "from": "08:00"});
     assert_eq!(
-        bar(&unreachable(300, Value::Null))["check"]["foot"],
-        format!(
-            "Next check {} · 5 min between checks",
-            clock::local_time(end + 300)
-        )
+        bar(&night)["check"]["foot"],
+        "Next check 12:07 · 1 h between checks"
     );
+
+    night["watcher"]["paused"] = Value::Null;
     assert_eq!(
-        bar(&unreachable(20, paused_every(30)))["check"]["foot"],
-        format!(
-            "Next check {} · 20 s between checks",
-            clock::local_time(end + 20)
-        )
+        bar(&night)["check"]["foot"],
+        "Next check 12:58 · 1 h between checks"
+    );
+}
+
+#[test]
+fn in_manual_a_pause_names_no_next_check() {
+    assert_eq!(
+        bar(&unreachable(0, next_try(None)))["check"]["foot"],
+        "Manual: only Check now checks"
     );
 }

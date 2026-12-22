@@ -1153,6 +1153,7 @@ fn after_hours_answer(name: &str, paused: Option<(i64, crate::net::Place)>) -> (
         asked: false,
         checking: false,
         paused,
+        tried: None,
         last: None,
         checks: 1,
     };
@@ -1170,7 +1171,6 @@ fn after_hours_while_github_cannot_be_reached_the_next_check_is_the_next_try() {
             crate::net::Place::GitHub,
         )),
     );
-    assert_eq!(down["paused"]["every"], 30, "{down}");
     assert_eq!(down["afterHours"]["next"], clock::stamp(end + 30), "{down}");
 
     let (up, end) = after_hours_answer("next-hour", None);
@@ -1250,6 +1250,117 @@ async fn a_drop_a_minute_old_shows_cant_reach_github() {
     let health = Facts::health(&watcher.status());
     assert_eq!(health["level"], "amber", "{health}");
     assert_eq!(health["text"], "Can't reach GitHub · VPN?", "{health}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+async fn two_tries_into_a_pause(
+    dir: &Path,
+    timing: &str,
+    place: crate::net::Place,
+) -> (Value, i64) {
+    use prw_core::githost::MockGitHost;
+
+    std::fs::write(
+        dir.join("config.json"),
+        format!(
+            r#"{{{timing}, "github_host": "github.com", "auto_review": {{"on": false}},
+                "repos": [{{"repo": "acme/orders"}}]}}"#
+        ),
+    )
+    .unwrap();
+    let github = place == crate::net::Place::GitHub;
+    let turns = if github {
+        vec![Turn::Good, Turn::Gone]
+    } else {
+        vec![Turn::Good]
+    };
+    let clock = Arc::new(Stepped::at(OUTSIDE));
+    let claude_gone = Arc::new(AtomicBool::new(false));
+    let watcher = claude_gone_when(
+        Watcher::with_parts(
+            StateDir::new(dir),
+            Arc::new(Registry::default()),
+            Arc::new(Turns(Mutex::new(turns.into()))),
+            Arc::<Stepped>::clone(&clock),
+            untold(),
+            Arc::new(move || {
+                let mut account = MockGitHost::default();
+                account.expect_unreachable().return_const(github);
+                Some(Arc::new(account) as Arc<dyn GitHost>)
+            }),
+            Arc::new(|| {}),
+        ),
+        Arc::clone(&claude_gone),
+    );
+
+    watcher.check().await;
+    clock.sleep(10.0).await;
+    claude_gone.store(!github, Ordering::SeqCst);
+    let paused_at = clock.now();
+    watcher.check().await;
+    for _ in 0..2 {
+        clock.sleep(30.0).await;
+        watcher.check().await;
+    }
+    clock.sleep(5.0).await;
+
+    let status = watcher.status();
+    assert_eq!(
+        status["paused"]["waitingFor"],
+        json!([place.name()]),
+        "{status}"
+    );
+    (status, paused_at + 60)
+}
+
+#[tokio::test]
+async fn while_github_cannot_be_reached_the_next_try_moves_with_each_try() {
+    let dir = fresh_dir("prw-watcher-try-github");
+    let every = r#""check_interval": 300"#;
+    let (status, last_try) = two_tries_into_a_pause(&dir, every, crate::net::Place::GitHub).await;
+
+    assert_eq!(
+        status["paused"]["next"],
+        clock::stamp(last_try + 30),
+        "{status}"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn while_claude_cannot_be_reached_the_next_try_moves_with_each_try() {
+    let dir = fresh_dir("prw-watcher-try-claude");
+    let every = r#""check_interval": 300"#;
+    let (status, last_try) = two_tries_into_a_pause(&dir, every, crate::net::Place::Claude).await;
+
+    assert_eq!(
+        status["paused"]["next"],
+        clock::stamp(last_try + 30),
+        "{status}"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn after_hours_the_next_try_moves_with_each_try() {
+    let dir = hourly_after_hours("try-night");
+    let hourly = r#""check_interval": 60, "after_hours_interval": 3600,
+        "working_hours": {"on": true, "from": "08:00", "to": "19:00"}"#;
+    let (status, last_try) = two_tries_into_a_pause(&dir, hourly, crate::net::Place::GitHub).await;
+
+    let next = clock::stamp(last_try + 30);
+    assert_eq!(status["afterHours"]["next"], next, "{status}");
+    assert_eq!(status["paused"]["next"], next, "{status}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
+async fn in_manual_a_pause_names_no_next_try() {
+    let dir = fresh_dir("prw-watcher-try-manual");
+    let manual = r#""check_interval": 0"#;
+    let (status, _) = two_tries_into_a_pause(&dir, manual, crate::net::Place::GitHub).await;
+
+    assert_eq!(status["paused"].get("next"), Some(&Value::Null), "{status}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

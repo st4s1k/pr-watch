@@ -66,6 +66,7 @@ struct Mark {
     asked: bool,
     running: bool,
     last_end: Option<Instant>,
+    tried: Option<i64>,
     last: Option<(i64, String, bool)>,
     paused: Option<Pause>,
     daily: String,
@@ -353,6 +354,7 @@ impl Watcher {
             }
             mark.running = false;
             mark.last_end = Some(self.clock.begin());
+            mark.tried = Some(now);
             if outcome.paused.is_none() {
                 mark.last = Some((now, outcome.said, outcome.ok));
             }
@@ -508,6 +510,7 @@ impl Watcher {
                 .paused
                 .as_ref()
                 .and_then(|pause| pause.seen(&*self.clock)),
+            tried: mark.tried,
             last: mark.last.clone(),
             checks: *self.ended.borrow(),
         };

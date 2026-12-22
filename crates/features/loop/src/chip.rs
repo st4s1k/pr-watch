@@ -14,6 +14,7 @@ pub struct Facts {
     pub asked: bool,
     pub checking: bool,
     pub paused: Option<(i64, Place)>,
+    pub tried: Option<i64>,
     pub last: Option<(i64, String, bool)>,
     pub checks: u64,
 }
@@ -33,21 +34,23 @@ impl Facts {
             .and_then(clock::parse)
             .map(|at| (now - at).max(0));
         let night = !timing.working(minutes);
-        let tries = PAUSED_EVERY.to_u64().unwrap_or_default();
-        let wait = if facts.paused.is_some() {
-            tries.min(timing.after_hours())
-        } else {
-            timing.after_hours()
-        };
-        let next = (timing.after_hours() != 0).then(|| {
-            ended
-                .and_then(clock::parse)
-                .map_or(now, |end| end + i64::try_from(wait).unwrap_or(0))
+        let end = ended.and_then(clock::parse);
+        let secs = timing.secs(minutes);
+        let next_try = (facts.paused.is_some() && secs != 0).then(|| {
+            let wait = PAUSED_EVERY.to_u64().unwrap_or_default().min(secs);
+            facts.tried.or(end).unwrap_or(now) + i64::try_from(wait).unwrap_or(0)
+        });
+        let next = next_try.or_else(|| {
+            (timing.after_hours() != 0).then(|| {
+                end.map_or(now, |end| {
+                    end + i64::try_from(timing.after_hours()).unwrap_or(0)
+                })
+            })
         });
         let finished = facts.last.as_ref().is_none_or(|(_, _, ok)| *ok);
         json!({
             "power": if facts.off { "shut down" } else { "on" }, "mode": timing.words(minutes),
-            "paused": facts.paused.map(|(since, place)| json!({"since": clock::stamp(since), "text": place.text(), "waitingFor": [place.name()], "every": tries})),
+            "paused": facts.paused.map(|(since, place)| json!({"since": clock::stamp(since), "text": place.text(), "waitingFor": [place.name()], "next": next_try.map(clock::stamp)})),
             "last": facts.last.as_ref().map(|(at, said, ok)| json!({"at": clock::stamp(*at), "said": said, "ok": ok})),
             "checks": facts.checks,
             "running": !facts.off, "installed": true, "elsewhere": false,

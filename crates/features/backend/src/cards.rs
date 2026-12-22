@@ -384,6 +384,7 @@ impl CardRoutes {
             asked: false,
             checking: false,
             paused: None,
+            tried: None,
             last: None,
             checks: 0,
         }

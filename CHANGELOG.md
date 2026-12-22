@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Undo on a learned rule takes back that change only, and keeps the rules saved after it
+
+- **Fixed** Undo on a **Learned rules** row in Activity now takes back only the change on that row. Before, it also removed every rule that PR Watch or you had saved since. Undo changes nothing when a later change rewrote the same rule, or removed a rule that this row had reworded. It then asks you to undo that later change first.
+
 ### When PR Watch cannot open its database at start, a window says why
 
 - **Fixed** When PR Watch cannot open its database at start, a window now shows the reason, for example that a newer PR Watch wrote it. Before, the app closed without a word.

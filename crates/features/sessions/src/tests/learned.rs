@@ -2,6 +2,9 @@ use super::*;
 use prw_types::fresh_dir;
 use std::path::PathBuf;
 
+const REWRITTEN_OR_REMOVED_SINCE: &str =
+    "A later change rewrote or removed this rule. Undo that change first.";
+
 struct Sandbox {
     path: PathBuf,
     state_dir: StateDir,
@@ -18,6 +21,52 @@ impl Sandbox {
             state_dir,
             conn,
         }
+    }
+
+    fn apply(&self, key: &str, op: LearnedOp, now: i64) -> LearnedRevision {
+        LearnedRules::apply_ops(&self.conn, &self.state_dir, &pr(key), &[op], now)
+            .unwrap()
+            .unwrap()
+    }
+
+    fn add(&self, key: &str, text: &str, now: i64) -> LearnedRevision {
+        self.apply(key, LearnedOp::Add { text: text.into() }, now)
+    }
+
+    fn move_to_every_repo(&self, key: &str, text: &str, now: i64) -> LearnedRevision {
+        let asked = self.apply(
+            key,
+            LearnedOp::Promote {
+                id: "r1".into(),
+                text: text.into(),
+            },
+            now,
+        );
+        LearnedRules::resolve_promote(&self.conn, &self.state_dir, &asked.rev_id, true, now + 1)
+            .unwrap()
+            .unwrap()
+    }
+
+    fn undo(&self, rev: &LearnedRevision, now: i64) -> Result<LearnedRevision, Failure> {
+        LearnedRules::undo(&self.conn, &self.state_dir, &rev.rev_id, now)
+    }
+
+    fn texts(&self, scope: &str) -> Vec<String> {
+        LearnedRules::read(&self.conn, scope)
+            .unwrap()
+            .into_iter()
+            .map(|rule| rule.text)
+            .collect()
+    }
+
+    fn file(&self, repo: &str) -> String {
+        std::fs::read_to_string(LearnedRules::repo_path(&self.state_dir, repo)).unwrap()
+    }
+
+    fn offers_undo(&self, rev: &LearnedRevision) -> bool {
+        LearnedRules::activity_rows_on_typed(&self.conn, &[])
+            .iter()
+            .any(|row| row.rev_id.as_deref() == Some(rev.rev_id.as_str()))
     }
 }
 
@@ -468,4 +517,240 @@ fn repeat_on_all_rule_does_not_collide_with_repo_r1() {
     assert!(repeat_rev.repeat);
     assert_eq!(LearnedRules::read_all(&sb.conn).unwrap()[0].hits, 2);
     assert_eq!(LearnedRules::read(&sb.conn, "api").unwrap()[0].hits, 1);
+}
+
+#[test]
+fn undo_of_an_older_add_keeps_the_rule_added_after_it() {
+    let sb = Sandbox::new("undo-older-add");
+    let first = sb.add("api#1", "First rule", 1_700_000_000);
+    sb.add("api#2", "Second rule", 1_700_000_100);
+
+    sb.undo(&first, 1_700_000_200).unwrap();
+
+    assert_eq!(sb.texts("api"), ["Second rule"]);
+    assert_eq!(sb.file("api"), "- Second rule\n");
+    assert!(!sb.offers_undo(&first));
+}
+
+#[test]
+fn undo_of_an_add_keeps_a_line_written_by_hand_since() {
+    let sb = Sandbox::new("undo-hand-edit");
+    let added = sb.add("api#1", "First rule", 1_700_000_000);
+    LearnedRules::replace_text(
+        &sb.conn,
+        &sb.state_dir,
+        "api",
+        "- First rule\n- Written by hand\n",
+        1_700_000_100,
+    )
+    .unwrap();
+
+    sb.undo(&added, 1_700_000_200).unwrap();
+
+    assert_eq!(sb.texts("api"), ["Written by hand"]);
+    assert_eq!(sb.file("api"), "- Written by hand\n");
+}
+
+#[test]
+fn undo_of_one_repos_move_keeps_what_another_repo_moved_since() {
+    let sb = Sandbox::new("undo-move");
+    sb.add("api#1", "Rule of api", 1_700_000_000);
+    sb.add("web#1", "Rule of web", 1_700_000_100);
+    let api_move = sb.move_to_every_repo("api#2", "Rule of api", 1_700_000_200);
+    sb.move_to_every_repo("web#2", "Rule of web", 1_700_000_300);
+
+    sb.undo(&api_move, 1_700_000_400).unwrap();
+
+    assert_eq!(sb.texts(ALL_SCOPE), ["Rule of web"]);
+    assert_eq!(sb.texts("api"), ["Rule of api"]);
+    assert_eq!(sb.texts("web"), Vec::<String>::new());
+    assert_eq!(
+        std::fs::read_to_string(LearnedRules::all_path(&sb.state_dir)).unwrap(),
+        "- Rule of web\n"
+    );
+    assert_eq!(sb.file("api"), "- Rule of api\n");
+}
+
+#[test]
+fn undo_of_a_delete_puts_the_rule_back_in_its_place_beside_the_one_that_took_its_id() {
+    let sb = Sandbox::new("undo-delete");
+    sb.add("api#1", "First rule", 1_700_000_000);
+    sb.add("api#2", "Second rule", 1_700_000_100);
+    let deleted = sb.apply(
+        "api#3",
+        LearnedOp::Delete {
+            id: "r2".into(),
+            reason: "No longer applies".into(),
+        },
+        1_700_000_200,
+    );
+    let third = sb.add("api#4", "Third rule", 1_700_000_300);
+    assert_eq!(third.after_repo[1].id, "r2");
+
+    sb.undo(&deleted, 1_700_000_400).unwrap();
+
+    assert_eq!(sb.texts("api"), ["First rule", "Second rule", "Third rule"]);
+    let ids: Vec<String> = LearnedRules::read(&sb.conn, "api")
+        .unwrap()
+        .into_iter()
+        .map(|rule| rule.id)
+        .collect();
+    assert_eq!(ids, ["r1", "r3", "r2"]);
+}
+
+#[test]
+fn undo_of_a_delete_adds_no_second_copy_of_a_rule_that_came_back_since() {
+    let sb = Sandbox::new("undo-delete-same-text");
+    sb.add("api#1", "First rule", 1_700_000_000);
+    let deleted = sb.apply(
+        "api#2",
+        LearnedOp::Delete {
+            id: "r1".into(),
+            reason: "No longer applies".into(),
+        },
+        1_700_000_100,
+    );
+    sb.add("api#3", "first RULE", 1_700_000_200);
+
+    sb.undo(&deleted, 1_700_000_300).unwrap();
+
+    assert_eq!(sb.texts("api"), ["first RULE"]);
+}
+
+#[test]
+fn undo_of_a_rule_rewritten_since_is_refused_until_the_rewrite_is_undone() {
+    let sb = Sandbox::new("undo-rewritten");
+    let added = sb.add("api#1", "First rule", 1_700_000_000);
+    let refined = sb.apply(
+        "api#2",
+        LearnedOp::Refine {
+            id: "r1".into(),
+            text: "First rule, except in tests".into(),
+        },
+        1_700_000_100,
+    );
+
+    let refusal = sb.undo(&added, 1_700_000_200).unwrap_err();
+
+    assert_eq!(refusal.line, REWRITTEN_OR_REMOVED_SINCE);
+    assert_eq!(sb.texts("api"), ["First rule, except in tests"]);
+    assert_eq!(sb.file("api"), "- First rule, except in tests\n");
+    assert!(sb.offers_undo(&added));
+
+    sb.undo(&refined, 1_700_000_300).unwrap();
+    assert_eq!(sb.texts("api"), ["First rule"]);
+    sb.undo(&added, 1_700_000_400).unwrap();
+    assert_eq!(sb.texts("api"), Vec::<String>::new());
+}
+
+#[test]
+fn undo_of_a_refine_puts_the_old_words_back_and_keeps_later_hits_and_rules() {
+    let sb = Sandbox::new("undo-refine");
+    sb.add("api#1", "First rule", 1_700_000_000);
+    let refined = sb.apply(
+        "api#2",
+        LearnedOp::Refine {
+            id: "r1".into(),
+            text: "First rule, except in tests".into(),
+        },
+        1_700_000_100,
+    );
+    sb.apply(
+        "api#3",
+        LearnedOp::Repeat {
+            id: "r1".into(),
+            note: "Said again".into(),
+        },
+        1_700_000_200,
+    );
+    sb.add("api#4", "Second rule", 1_700_000_300);
+
+    sb.undo(&refined, 1_700_000_400).unwrap();
+
+    assert_eq!(sb.texts("api"), ["First rule", "Second rule"]);
+    assert_eq!(LearnedRules::read(&sb.conn, "api").unwrap()[0].hits, 2);
+}
+
+#[test]
+fn undo_of_a_repeat_takes_its_hit_off_and_keeps_the_rule_added_since() {
+    let sb = Sandbox::new("undo-repeat");
+    sb.add("api#1", "First rule", 1_700_000_000);
+    let repeated = sb.apply(
+        "api#2",
+        LearnedOp::Repeat {
+            id: "r1".into(),
+            note: "Said again".into(),
+        },
+        1_700_000_100,
+    );
+    assert_eq!(repeated.after_repo[0].hits, 2);
+    sb.add("api#3", "Second rule", 1_700_000_200);
+
+    sb.undo(&repeated, 1_700_000_300).unwrap();
+
+    assert_eq!(sb.texts("api"), ["First rule", "Second rule"]);
+    assert_eq!(LearnedRules::read(&sb.conn, "api").unwrap()[0].hits, 1);
+}
+
+#[test]
+fn undo_of_a_merge_is_refused_until_the_delete_of_the_merged_rule_is_undone() {
+    let sb = Sandbox::new("undo-merge-deleted");
+    sb.add("api#1", "First rule", 1_700_000_000);
+    sb.add("api#2", "Second rule", 1_700_000_100);
+    let merged = sb.apply(
+        "api#3",
+        LearnedOp::Merge {
+            ids: vec!["r1".into(), "r2".into()],
+            text: "Both rules".into(),
+        },
+        1_700_000_200,
+    );
+    let deleted = sb.apply(
+        "api#4",
+        LearnedOp::Delete {
+            id: merged.after_repo[0].id.clone(),
+            reason: "No longer applies".into(),
+        },
+        1_700_000_300,
+    );
+
+    let refusal = sb.undo(&merged, 1_700_000_400).unwrap_err();
+
+    assert_eq!(refusal.line, REWRITTEN_OR_REMOVED_SINCE);
+    assert_eq!(sb.texts("api"), Vec::<String>::new());
+    assert!(!LearnedRules::repo_path(&sb.state_dir, "api").exists());
+    assert!(sb.offers_undo(&merged));
+
+    sb.undo(&deleted, 1_700_000_500).unwrap();
+    sb.undo(&merged, 1_700_000_600).unwrap();
+    assert_eq!(sb.texts("api"), ["First rule", "Second rule"]);
+}
+
+#[test]
+fn undo_of_a_refine_is_refused_when_the_rule_was_reworded_by_hand_since() {
+    let sb = Sandbox::new("undo-refine-reworded");
+    sb.add("api#1", "First rule", 1_700_000_000);
+    let refined = sb.apply(
+        "api#2",
+        LearnedOp::Refine {
+            id: "r1".into(),
+            text: "First rule, except in tests".into(),
+        },
+        1_700_000_100,
+    );
+    LearnedRules::replace_text(
+        &sb.conn,
+        &sb.state_dir,
+        "api",
+        "- Reworded by hand\n",
+        1_700_000_200,
+    )
+    .unwrap();
+
+    let refusal = sb.undo(&refined, 1_700_000_300).unwrap_err();
+
+    assert_eq!(refusal.line, REWRITTEN_OR_REMOVED_SINCE);
+    assert_eq!(sb.texts("api"), ["Reworded by hand"]);
+    assert_eq!(sb.file("api"), "- Reworded by hand\n");
+    assert!(sb.offers_undo(&refined));
 }

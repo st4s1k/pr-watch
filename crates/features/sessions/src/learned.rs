@@ -12,6 +12,7 @@ use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 
 use crate::atomicfile::{AtomicFile, LockScope};
+use crate::learnedchange::LearnedChange;
 
 pub const ALL_SCOPE: &str = "all";
 pub const RULES_NOTE: &str = "learned-rules";
@@ -169,7 +170,7 @@ impl LearnedRules {
             .unwrap_or(0)
     }
 
-    fn next_id(rules: &[LearnedRule], prefix: char) -> String {
+    pub(crate) fn next_id(rules: &[LearnedRule], prefix: char) -> String {
         format!("{prefix}{}", Self::max_rule_num(rules, prefix) + 1)
     }
 
@@ -459,26 +460,34 @@ impl LearnedRules {
                         return Err(refused(format!("Revision {rev_id} is already undone")));
                     }
                     let has_repo = !target.repo.is_empty() && target.repo != ALL_SCOPE;
-                    let restore_repo = has_repo && target.before_repo != target.after_repo;
-                    let restore_all = target.before_all != target.after_all;
                     let current_repo = if has_repo {
                         Self::read_rx(tx, &target.repo)?
                     } else {
                         Vec::new()
                     };
                     let current_all = Self::read_rx(tx, ALL_SCOPE)?;
-                    let next_repo = if restore_repo {
-                        Self::write_scope_tx(tx, &target.repo, &target.before_repo)?;
-                        target.before_repo.clone()
+                    let next_repo = if has_repo {
+                        LearnedChange {
+                            before: &target.before_repo,
+                            after: &target.after_repo,
+                            prefix: REPO_PREFIX,
+                        }
+                        .taken_back(&current_repo)?
                     } else {
-                        current_repo.clone()
+                        Vec::new()
                     };
-                    let next_all = if restore_all {
-                        Self::write_scope_tx(tx, ALL_SCOPE, &target.before_all)?;
-                        target.before_all.clone()
-                    } else {
-                        current_all.clone()
-                    };
+                    let next_all = LearnedChange {
+                        before: &target.before_all,
+                        after: &target.after_all,
+                        prefix: ALL_PREFIX,
+                    }
+                    .taken_back(&current_all)?;
+                    if next_repo != current_repo {
+                        Self::write_scope_tx(tx, &target.repo, &next_repo)?;
+                    }
+                    if next_all != current_all {
+                        Self::write_scope_tx(tx, ALL_SCOPE, &next_all)?;
+                    }
                     target.undone = true;
                     if let Some(pending) = target.pending_promote.as_mut() {
                         pending.resolved = true;

@@ -23,6 +23,7 @@ pub mod keys;
 pub mod lane;
 pub mod launch;
 pub mod learned;
+mod learnedchange;
 pub mod learnedguard;
 pub mod learnedpass;
 pub mod listed;

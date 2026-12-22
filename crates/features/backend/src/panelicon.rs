@@ -4,6 +4,7 @@ use prw_answers::panel::PanelAnswer;
 use prw_answers::slices::ErrorsSlice;
 use prw_cards::panel::{IconInputs, Panel};
 use prw_core::config::Settings;
+use prw_core::log;
 use prw_core::state::State;
 use prw_pr::engine::{PASS, PASS_ENDED_AT, PRIVATE};
 use prw_pr::items::{mark_of, DETAIL};
@@ -324,7 +325,12 @@ impl MineNotes {
             .collect();
         let rebase = keep
             .notes_under(REBASE_RESULT, "")
-            .unwrap_or_default()
+            .unwrap_or_else(|why| {
+                log::action(&format!(
+                    "menu bar icon: the rebase results could not be read and count as none: {why}"
+                ));
+                Vec::new()
+            })
             .into_iter()
             .filter_map(|(k, v)| Some((k, serde_json::from_str(&v).ok()?)))
             .collect();

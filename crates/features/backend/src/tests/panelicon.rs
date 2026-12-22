@@ -24,6 +24,8 @@ use crate::runtime::AppRuntime;
 use crate::slices::Sent;
 use prw_types::fresh_dir;
 
+use super::MineNotes;
+
 const NOW: i64 = 1_800_000_000;
 const HEAD: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
@@ -61,6 +63,24 @@ fn add_pr(
             let _ = pr.enter(&mut ctx, state, Who::App, "seed");
         }
     }
+}
+
+#[test]
+fn a_rebase_result_the_icon_cannot_read_counts_as_none_and_is_logged() {
+    let dir = fresh_dir("prw-panelicon-rebase-unread");
+    let conn = store::open(&StateDir::new(&dir).db()).unwrap();
+    Keep::on(&conn)
+        .note_put("rebase-result", "harbor#1", r#"{"state": "skipped"}"#)
+        .unwrap();
+    assert_eq!(MineNotes::load(&conn).rebase.len(), 1);
+    conn.write(|tx| tx.exec("UPDATE serve SET value = CAST(value AS BLOB)", []))
+        .unwrap();
+
+    let (notes, lines) = prw_core::log::captured(|| MineNotes::load(&conn));
+
+    assert!(notes.rebase.is_empty());
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("rebase results could not be read"));
 }
 
 fn seed_world(name: &str, config: &serde_json::Value) -> (std::path::PathBuf, StateDir) {

@@ -93,6 +93,7 @@ impl Entry {
             self.event_at = now;
         }
         self.head = picture.head_str().to_string();
+        self.mine = picture.mine;
         self.said = said;
         self.waiting.unanswered = picture.unanswered > 0;
     }

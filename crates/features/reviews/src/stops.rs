@@ -99,6 +99,8 @@ impl Stops {
             let mut entry = Entry {
                 at: ctx.now,
                 lines,
+                head,
+                mine,
                 retry: true,
                 ..Entry::default()
             };

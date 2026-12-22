@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Stop, Pause and Resume on a review work right when PR Watch cannot read the PR, and Review now says why it cannot start
+
+- **Fixed** When PR Watch cannot read what it stored about a PR, Resume keeps your stopped review as it is and says why. Before, it could drop the stopped conversation and put a full review in the queue.
+- **Fixed** Your Stop of a queued review holds until the next push, also when the PR cannot be read at that moment. Before, the next check put the review in the queue again.
+- **Fixed** Review now and the Auto review switch say that the PR cannot be read, and change nothing. Pause, and Resume of a paused review, work also then.
+
 ### The switch stops when an old file cannot be read
 
 - **Fixed** Switching from the old app now stops and names the file when an old JSON file cannot be read or parsed.

@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
 
 use crate::closes::Close;
-use crate::press::{Press, Said};
+use crate::press::{NamedPr, Press, Said};
 use crate::rules::findings::{FindingRowSnap, FindingsRule, FindingsSnap, MarkSnap};
 use prw_sessions::record::Record;
 
@@ -201,7 +201,7 @@ impl Found {
         mark: &str,
         why: &str,
     ) -> Said {
-        let (key, toast) = match Press::named(state_dir, pr) {
+        let NamedPr { key, toast } = match Press::named(state_dir, pr) {
             Ok(named) => named,
             Err(said) => return said,
         };

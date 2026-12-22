@@ -1,5 +1,5 @@
 use prw_core::config::Settings;
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
@@ -67,11 +67,20 @@ impl Said {
     }
 }
 
-#[derive(Clone)]
+pub(crate) struct NamedPr {
+    pub(crate) key: String,
+    pub(crate) toast: String,
+}
+
 struct Target {
     key: String,
     toast: String,
     picture: Picture,
+}
+
+enum Resumable {
+    Paused(NamedPr),
+    Stopped(Box<Target>, StoppedNote),
 }
 
 struct StopInfo {
@@ -79,6 +88,44 @@ struct StopInfo {
     head: Option<String>,
     claude: String,
     short: bool,
+}
+
+impl StopInfo {
+    fn read(ctx: &Ctx, key: &str) -> StopInfo {
+        let (mine, head) = match ctx.picture(key) {
+            Ok(picture) => (picture.mine, Some(picture.head_str().to_string())),
+            Err(_) => Self::queued_as(ctx, key),
+        };
+        let claude = ReviewPass::of(key)
+            .session(ctx)
+            .ok()
+            .flatten()
+            .and_then(|id| id.parse().ok())
+            .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten())
+            .and_then(|session| session.conversation)
+            .map(|conv| conv.to_string())
+            .unwrap_or_default();
+        StopInfo {
+            mine,
+            head,
+            claude,
+            short: short::Kind::of(ctx.conn, key).is_some(),
+        }
+    }
+
+    fn queued_as(ctx: &Ctx, key: &str) -> (bool, Option<String>) {
+        match Entry::get(ctx.conn, key) {
+            Ok(Some(entry)) => (entry.mine, Some(entry.head)),
+            Ok(None) => (false, None),
+            Err(why) => {
+                log::action(&format!(
+                    "{key}: your Stop holds no head, because its place in the queue could not be read: {}",
+                    why.line
+                ));
+                (false, None)
+            }
+        }
+    }
 }
 
 pub struct Press<'a> {
@@ -93,7 +140,7 @@ impl<'a> Press<'a> {
     }
 
     pub fn quiet(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Said {
-        let (key, toast) = match Self::named(state_dir, pr) {
+        let NamedPr { key, toast } = match Self::named(state_dir, pr) {
             Ok(named) => named,
             Err(said) => return said,
         };
@@ -104,7 +151,7 @@ impl<'a> Press<'a> {
         }
     }
 
-    pub(crate) fn named(state_dir: &StateDir, pr: &PrKey) -> Result<(String, String), Said> {
+    pub(crate) fn named(state_dir: &StateDir, pr: &PrKey) -> Result<NamedPr, Said> {
         let ok = pr
             .repo_name()
             .and_then(|name| Settings::of(state_dir).repo(&name))
@@ -119,27 +166,42 @@ impl<'a> Press<'a> {
             true,
             "",
         )?;
-        Ok((pr.to_string(), pr.shown()))
+        Ok(NamedPr {
+            key: pr.to_string(),
+            toast: pr.shown(),
+        })
     }
 
-    fn target(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<Target, Said> {
-        let (key, toast) = Self::named(state_dir, pr)?;
-        let open = PullRequest::is_open_at(ctx, &key);
-        let picture = ctx.picture(&key).ok().unwrap_or_default();
+    fn not_known_closed(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<NamedPr, Said> {
+        let on = Self::named(state_dir, pr)?;
+        let open = PullRequest::read(ctx, &on.key)
+            .map_or(true, |row| row.is_some_and(|row| row.is_open()));
+        let (draft, mine) = ctx.picture(&on.key).map_or((false, false), |picture| {
+            (picture.flags.draft, picture.mine)
+        });
         PressRule::decide_target(
             &TargetSnap {
                 repo_and_number_ok: true,
                 open,
-                draft: picture.flags.draft,
+                draft,
             },
-            picture.mine,
-            &toast,
+            mine,
+            &on.toast,
         )?;
-        Ok(Target {
-            key,
-            toast,
-            picture,
-        })
+        Ok(on)
+    }
+
+    fn target(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<Target, Said> {
+        let NamedPr { key, toast } = Self::not_known_closed(ctx, state_dir, pr)?;
+        let read = PullRequest::read(ctx, &key).and_then(|_| ctx.picture(&key));
+        match read {
+            Ok(picture) => Ok(Target {
+                key,
+                toast,
+                picture,
+            }),
+            Err(why) => Err(Self::failed(&toast, why.line)),
+        }
     }
 
     fn failed(toast: &str, why: impl std::fmt::Display) -> Said {
@@ -261,14 +323,14 @@ impl<'a> Press<'a> {
         } else {
             Ok(())
         })
-        .and_then(|()| Self::ask_for(ctx, key, on.picture.size));
+        .and_then(|()| Self::ask_for(ctx, key, &on.picture));
         match asked {
             Ok(()) => Ok(on),
             Err(why) => Err(Self::failed(toast, why.line)),
         }
     }
 
-    fn ask_for(ctx: &mut Ctx, key: &str, lines: u32) -> Result<(), Failure> {
+    fn ask_for(ctx: &mut Ctx, key: &str, picture: &Picture) -> Result<(), Failure> {
         if Self::look_waits(ctx, key)? {
             Act::drop_queued(ctx, key)?;
         }
@@ -281,7 +343,9 @@ impl<'a> Press<'a> {
             ReviewPass::of(key).queue(ctx)?;
             Entry {
                 at: ctx.now,
-                lines,
+                lines: picture.size,
+                head: picture.head_str().to_string(),
+                mine: picture.mine,
                 reads: Reads::Whole,
                 ..Entry::default()
             }
@@ -474,8 +538,8 @@ impl<'a> Press<'a> {
 
     pub fn pause_in(&self, lane: &impl CtxLane, pr: &PrKey) -> Said {
         let state_dir = self.start.parts.state_dir;
-        let read = lane.read(|ctx| -> Result<Target, Said> {
-            let on = Self::target(ctx, state_dir, pr)?;
+        let read = lane.read(|ctx| -> Result<NamedPr, Said> {
+            let on = Self::not_known_closed(ctx, state_dir, pr)?;
             if ReviewPass::of(&on.key).state(ctx).ok().flatten().as_deref() != Some("running") {
                 return Err(Self::failed(&on.toast, "no review runs to pause"));
             }
@@ -507,12 +571,12 @@ impl<'a> Press<'a> {
     pub fn resume_in(&self, lane: &impl CtxLane, pr: &PrKey, force: bool) -> Said {
         let state_dir = self.start.parts.state_dir;
         let read = lane.read(|ctx| -> Result<_, Said> {
-            let on = Self::target(ctx, state_dir, pr)?;
+            let on = Self::not_known_closed(ctx, state_dir, pr)?;
             let pass = ReviewPass::of(&on.key);
             let version = pass.version(ctx).unwrap_or(0);
             let queue = Start::queue_of(ctx, &on.key);
             if pass.state(ctx).ok().flatten().as_deref() == Some("paused") {
-                return Ok((on, None, queue, version));
+                return Ok((Resumable::Paused(on), queue, version));
             }
             let Some(saved) = keep::Keep::on(ctx.conn)
                 .note_get(REVIEW_STOPPED, &on.key)
@@ -522,6 +586,7 @@ impl<'a> Press<'a> {
             else {
                 return Err(Self::failed(&on.toast, "no review is paused"));
             };
+            let on = Self::target(ctx, state_dir, pr)?;
             if !force {
                 if let Some(sub) = Self::claim_or_lock_warning(ctx, &on) {
                     let title = format!("Resume {}?", on.toast);
@@ -532,23 +597,25 @@ impl<'a> Press<'a> {
                     });
                 }
             }
-            Ok((on, Some(saved), queue, version))
+            Ok((Resumable::Stopped(Box::new(on), saved), queue, version))
         });
-        let (on, saved, queue, version) = match read {
+        let (found, queue, version) = match read {
             Ok(Ok(found)) => found,
             Ok(Err(said)) => return said,
             Err(why) => return Self::failed(&pr.shown(), why.line),
         };
-        match saved {
-            None => self.resume_paused_in(lane, &on, queue, version),
-            Some(saved) => self.resume_stopped_in(lane, &on, saved, queue, version),
+        match found {
+            Resumable::Paused(on) => self.resume_paused_in(lane, &on, queue, version),
+            Resumable::Stopped(on, saved) => {
+                self.resume_stopped_in(lane, &on, saved, queue, version)
+            }
         }
     }
 
     fn resume_paused_in(
         &self,
         lane: &impl CtxLane,
-        on: &Target,
+        on: &NamedPr,
         queue: &str,
         version: i64,
     ) -> Said {
@@ -701,37 +768,15 @@ impl<'a> Press<'a> {
 
     pub fn stop_in(&self, lane: &impl CtxLane, pr: &PrKey) -> Said {
         let state_dir = self.start.parts.state_dir;
-        let (key, toast) = match Self::named(state_dir, pr) {
+        let NamedPr { key, toast } = match Self::named(state_dir, pr) {
             Ok(named) => named,
             Err(said) => return said,
         };
         let read = lane.read(|ctx| {
-            let picture = ctx.picture(&key).ok();
-            let mine = picture.as_ref().is_some_and(|one| one.mine);
-            let head = picture.map(|one| one.head_str().to_string());
-            let claude = ReviewPass::of(&key)
-                .session(ctx)
-                .ok()
-                .flatten()
-                .and_then(|id| id.parse().ok())
-                .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten())
-                .and_then(|session| session.conversation)
-                .map(|conv| conv.to_string())
-                .unwrap_or_default();
             let pass = ReviewPass::of(&key);
             let state = pass.state(ctx).ok().flatten().unwrap_or_default();
             let version = pass.version(ctx).unwrap_or(0);
-            let short = crate::short::Kind::of(ctx.conn, &key).is_some();
-            (
-                state,
-                version,
-                StopInfo {
-                    mine,
-                    head,
-                    claude,
-                    short,
-                },
-            )
+            (state, version, StopInfo::read(ctx, &key))
         });
         let (state, version, info) = match read {
             Ok(read) => read,
@@ -814,7 +859,7 @@ impl<'a> Press<'a> {
 
     pub fn close_in(&self, lane: &impl CtxLane, pr: &PrKey) -> Said {
         let state_dir = self.start.parts.state_dir;
-        let (key, toast) = match Self::named(state_dir, pr) {
+        let NamedPr { key, toast } = match Self::named(state_dir, pr) {
             Ok(named) => named,
             Err(said) => return said,
         };
@@ -857,7 +902,7 @@ impl<'a> Press<'a> {
 
     pub fn busy_in(&self, lane: &impl CtxLane, pr: &PrKey, how: &str, always: bool) -> Said {
         let state_dir = self.start.parts.state_dir;
-        let on = match lane.read(|ctx| Self::target(ctx, state_dir, pr)) {
+        let on = match lane.read(|ctx| Self::not_known_closed(ctx, state_dir, pr)) {
             Ok(Ok(on)) => on,
             Ok(Err(said)) => return said,
             Err(why) => return Self::failed(&pr.shown(), why.line),

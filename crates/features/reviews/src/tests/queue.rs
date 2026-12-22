@@ -266,3 +266,11 @@ fn passes_of_the_same_size_and_time_start_your_newest_pr_first_and_anothers_lowe
         ["api#99", "api#315", "web#7"]
     );
 }
+
+#[test]
+fn a_check_that_reads_the_pr_tells_the_entry_its_head_and_whose_it_is() {
+    let mut entry = Entry::default();
+    let own = picture(true, "aaaa000");
+    entry.look(&own, 20);
+    assert_eq!((entry.head.as_str(), entry.mine), (own.head_str(), true));
+}

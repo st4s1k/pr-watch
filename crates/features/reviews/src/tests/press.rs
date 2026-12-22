@@ -7,6 +7,7 @@ use prw_store::check::{AutoBranch, AutoWork, Round};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
+mod could_not_read;
 mod goes_on;
 mod waiting_look;
 
@@ -1367,7 +1368,10 @@ fn review_now_on_a_marked_pr_with_nothing_in_line_is_a_full_review() {
 #[test]
 fn review_now_that_waits_in_line_stays_a_full_review_after_go_first() {
     let mut w = yours_marked("now-then-first", EDITED);
-    w.ctx(|_, _, _, ctx| Press::ask_for(ctx, KEY, 1).unwrap());
+    w.ctx(|_, _, _, ctx| {
+        let picture = ctx.picture(KEY).unwrap();
+        Press::ask_for(ctx, KEY, &picture).unwrap();
+    });
     let said = pressed(&mut w, "now");
     assert!(said.ok, "{}", said.message);
     assert_eq!(picked(&w), prw_sessions::options::Pass::MineFirst);

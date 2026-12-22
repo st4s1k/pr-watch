@@ -130,7 +130,9 @@ fn a_review_past_its_time_limit_is_tried_again_when_its_pr_cannot_be_read() {
         });
         assert_eq!(state.as_deref(), Some("queued"), "{sql}");
         let entry = Entry::get(&w.conn, KEY).unwrap();
-        assert_eq!(entry.map(|entry| entry.retry), Some(true), "{sql}");
+        let entry = entry.unwrap();
+        assert!(entry.retry, "{sql}");
+        assert_eq!(entry.head, "abc1230", "{sql}");
         assert_eq!(kept_stop(&w), (Some(StopCause::TimeLimit), true), "{sql}");
     }
 }

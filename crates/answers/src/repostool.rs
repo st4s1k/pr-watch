@@ -117,16 +117,6 @@ impl RuleRow {
     pub fn uses(&self, key: &str) -> bool {
         !self.hidden && (key != "auto_approve" || self.level != "comments")
     }
-
-    pub fn verb(&self) -> &'static str {
-        if self.level == "none" {
-            "are"
-        } else if self.level == "ask" {
-            "are reviewed"
-        } else {
-            "get"
-        }
-    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -201,3 +201,111 @@ fn a_tests_lane_park_says_the_maintainer_decides() {
         )
     );
 }
+
+#[test]
+fn a_park_whose_push_fails_keeps_its_build_and_goes_on() {
+    let queueworld::World {
+        tmp,
+        origin: _origin,
+        clone,
+        q,
+    } = queueworld::ready("park-not-pushed");
+    queueworld::put(
+        &q,
+        "queued",
+        "bugs",
+        "first-item",
+        "First item.",
+        json!({}),
+        true,
+    );
+    let sha = queueworld::git(&clone, &["rev-parse", "HEAD"]);
+    let nowhere = tmp.join("nowhere.git");
+    queueworld::git(
+        &clone,
+        &["remote", "set-url", "origin", nowhere.to_str().unwrap()],
+    );
+    let w = Real::on(q, Lane::of("bugs", "", "", ""));
+
+    let parked = Park::run(&w, &w, &w, &sha, WHY, "First item.");
+    let said = w.said.borrow().join("\n");
+    assert!(parked, "said:\n{said}");
+    assert_eq!(queueworld::files(&w.q, "parked/bugs"), ["first-item.json"]);
+    assert_eq!(
+        queueworld::git(&clone, &["rev-parse", "refs/parked/first-item"]),
+        sha
+    );
+    assert!(said.contains("committed here, not on origin"), "{said}");
+    assert!(
+        said.contains(&format!(
+            "  parked \"First item.\": {WHY} (dev/queue/parked; the queue goes on)"
+        )),
+        "{said}"
+    );
+    assert!(!said.contains("no queue item matches"), "{said}");
+}
+
+#[test]
+fn a_park_with_an_unusable_queue_worktree_is_false_with_no_ref() {
+    let queueworld::World {
+        tmp: _tmp,
+        origin: _origin,
+        clone,
+        q,
+    } = queueworld::ready("park-broken-worktree");
+    queueworld::put(
+        &q,
+        "queued",
+        "bugs",
+        "first-item",
+        "First item.",
+        json!({}),
+        true,
+    );
+    let sha = queueworld::git(&clone, &["rev-parse", "HEAD"]);
+    std::fs::remove_file(q.pairs.root.join(".git")).unwrap();
+    std::fs::create_dir_all(q.pairs.root.with_file_name("queue.before")).unwrap();
+    let w = Real::on(q, Lane::of("bugs", "", "", ""));
+
+    assert!(!Park::run(&w, &w, &w, &sha, WHY, "First item."));
+    assert_eq!(
+        queueworld::git(&clone, &["for-each-ref", "refs/parked"]),
+        ""
+    );
+}
+
+#[test]
+fn a_refused_park_stays_false_with_no_ref() {
+    let queueworld::World {
+        tmp: _tmp,
+        origin: _origin,
+        clone,
+        q,
+    } = queueworld::ready("park-refused");
+    queueworld::put(
+        &q,
+        "queued",
+        "bugs",
+        "first-item",
+        "First item.",
+        json!({}),
+        true,
+    );
+    queueworld::put(
+        &q,
+        "parked",
+        "bugs",
+        "first-item",
+        "First item.",
+        json!({}),
+        false,
+    );
+    let sha = queueworld::git(&clone, &["rev-parse", "HEAD"]);
+    let w = Real::on(q, Lane::of("bugs", "", "", ""));
+
+    assert!(!Park::run(&w, &w, &w, &sha, WHY, "First item."));
+    assert_eq!(
+        queueworld::git(&clone, &["for-each-ref", "refs/parked"]),
+        ""
+    );
+}

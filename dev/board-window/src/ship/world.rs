@@ -919,11 +919,20 @@ impl ShipQueue for Real {
         } else {
             note
         };
-        match queuedir::run_on(&self.q, &["park".to_string(), folder, name, note]) {
+        match queuedir::run_on(
+            &self.q,
+            &["park".to_string(), folder.clone(), name.clone(), note],
+        ) {
             Ok(_) => Some((title, slug)),
-            Err(refused) => {
+            Err(refused @ Error::Refused(_)) => {
                 self.say(&format!("  {refused}"));
                 None
+            }
+            Err(why) => {
+                self.say(&format!("  {why}"));
+                self.q
+                    .find(&folder, &name, "parked", true)
+                    .map(|_| (title, slug))
             }
         }
     }

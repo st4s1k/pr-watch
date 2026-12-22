@@ -96,6 +96,29 @@ fn a_say_of_yours_a_bot_or_pr_watch_is_no_teammates_and_a_short_review_is_no_say
         .collect();
     assert_eq!(ids, ["e"], "an approval of 5 words is short: {ids:?}");
 }
+
+#[test]
+fn a_reviews_own_text_is_a_say_past_4_words_and_an_approvals_past_8() {
+    for (state, words, is_say) in [
+        ("COMMENTED", 4, false),
+        ("COMMENTED", 5, true),
+        ("CHANGES_REQUESTED", 4, false),
+        ("CHANGES_REQUESTED", 5, true),
+        ("APPROVED", 8, false),
+        ("APPROVED", 9, true),
+    ] {
+        let pull = pull(&json!({"reviews": {"nodes": [
+            {"id": "R", "state": state, "body": vec!["word"; words].join(" "), "submittedAt": "1",
+             "author": {"login": "ann"}},
+        ]}}));
+        assert_eq!(
+            !conversation(&pull).threads().is_empty(),
+            is_say,
+            "{state} of {words} words"
+        );
+    }
+}
+
 #[test]
 fn a_reply_pr_watch_posted_with_its_footer_answers_the_review_it_names() {
     let user = |login: &str| json!({"login": login, "__typename": "User"});

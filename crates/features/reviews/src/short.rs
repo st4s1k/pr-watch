@@ -173,7 +173,7 @@ impl Kind {
             {
                 continue;
             }
-            let picture = ctx.picture(&key)?;
+            let picture = ctx.shared_picture(&key)?;
             for kind in &KINDS {
                 let Some(due) = kind.wanted(ctx.conn, state_dir, &rules, &picture) else {
                     continue;

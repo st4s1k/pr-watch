@@ -95,7 +95,7 @@ impl<'a> Checks<'a> {
 
     pub fn rerun(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         for key in PullRequest::free_keys(ctx)? {
-            let picture = ctx.picture(&key)?;
+            let picture = ctx.shared_picture(&key)?;
             let Some(repo) = Self::repo_of(ctx.state_dir, &key).filter(|_| {
                 ChecksRule::red(&picture)
                     && picture.check_flags.rerun_due

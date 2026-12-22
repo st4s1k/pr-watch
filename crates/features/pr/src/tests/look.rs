@@ -173,6 +173,169 @@ fn a_write_to_one_pr_rebuilds_only_that_pr_on_a_shared_shelf() {
 }
 
 #[test]
+fn two_shared_reads_of_one_pr_hand_out_the_same_picture() {
+    let path = fresh_dir("prw-look-shared");
+    let state_dir = StateDir::new(path.clone());
+    std::fs::write(
+        state_dir.config(),
+        json!({"me": "me", "auto_push": false}).to_string(),
+    )
+    .unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let settings = Settings::of(&state_dir);
+
+    let key = "orders#13";
+    let stored = Picture {
+        key: key.into(),
+        mine: true,
+        head: "aaaa013".parse().ok(),
+        threads: vec![Thread {
+            id: "t1".into(),
+            by: "ann".into(),
+            ..Thread::default()
+        }],
+        ..Picture::default()
+    };
+    keep::Keep::on(&conn)
+        .put_picture(PR, key, 1_000_000, &serde_json::to_string(&stored).unwrap())
+        .unwrap();
+    PullRequest::first_seen(
+        &mut Ctx::new(&mut conn, &reg, &state_dir, &settings),
+        key,
+        PrEvent::SeenOpen,
+        Pr::InReview,
+    )
+    .unwrap();
+
+    let shelf = PictureShelf::new();
+    let look =
+        Look::new(&conn, &reg, &state_dir, &settings, 1_000_000).with_pictures(shelf.clone());
+
+    let first = look.shared_picture(key).unwrap();
+    let second = look.shared_picture(key).unwrap();
+
+    assert!(Rc::ptr_eq(&first, &second));
+    assert_eq!(shelf.builds(), 1);
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_write_hands_out_another_shared_picture_and_leaves_the_one_taken_before() {
+    let path = fresh_dir("prw-look-shared-write");
+    let state_dir = StateDir::new(path.clone());
+    std::fs::write(
+        state_dir.config(),
+        json!({"me": "me", "auto_push": false}).to_string(),
+    )
+    .unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let settings = Settings::of(&state_dir);
+
+    let key = "orders#14";
+    let stored = Picture {
+        key: key.into(),
+        mine: true,
+        head: "aaaa014".parse().ok(),
+        threads: vec![Thread {
+            id: "t1".into(),
+            by: "ann".into(),
+            ..Thread::default()
+        }],
+        ..Picture::default()
+    };
+    keep::Keep::on(&conn)
+        .put_picture(PR, key, 1_000_000, &serde_json::to_string(&stored).unwrap())
+        .unwrap();
+    PullRequest::first_seen(
+        &mut Ctx::new(&mut conn, &reg, &state_dir, &settings),
+        key,
+        PrEvent::SeenOpen,
+        Pr::InReview,
+    )
+    .unwrap();
+
+    let shelf = PictureShelf::new();
+    let look =
+        Look::new(&conn, &reg, &state_dir, &settings, 1_000_000).with_pictures(shelf.clone());
+
+    let before = look.shared_picture(key).unwrap();
+    let staged = keep::Staged {
+        folder: "/tmp/staged".into(),
+        head: "aaaa014".parse().ok(),
+        read: None,
+    };
+    keep::Keep::on(&conn)
+        .put_staged(key, &staged, 1_000_000)
+        .unwrap();
+    let after = look.shared_picture(key).unwrap();
+
+    assert!(!Rc::ptr_eq(&before, &after));
+    assert!(after.staged.fixes);
+    assert!(!before.staged.fixes);
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn a_copied_picture_equals_the_shared_one_and_builds_nothing() {
+    let path = fresh_dir("prw-look-shared-copy");
+    let state_dir = StateDir::new(path.clone());
+    std::fs::write(
+        state_dir.config(),
+        json!({"me": "me", "auto_push": false}).to_string(),
+    )
+    .unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let settings = Settings::of(&state_dir);
+
+    let key = "orders#15";
+    let stored = Picture {
+        key: key.into(),
+        mine: true,
+        head: "aaaa015".parse().ok(),
+        threads: vec![Thread {
+            id: "t1".into(),
+            by: "ann".into(),
+            ..Thread::default()
+        }],
+        ..Picture::default()
+    };
+    keep::Keep::on(&conn)
+        .put_picture(PR, key, 1_000_000, &serde_json::to_string(&stored).unwrap())
+        .unwrap();
+    PullRequest::first_seen(
+        &mut Ctx::new(&mut conn, &reg, &state_dir, &settings),
+        key,
+        PrEvent::SeenOpen,
+        Pr::InReview,
+    )
+    .unwrap();
+
+    let shelf = PictureShelf::new();
+    let look =
+        Look::new(&conn, &reg, &state_dir, &settings, 1_000_000).with_pictures(shelf.clone());
+
+    let shared = look.shared_picture(key).unwrap();
+    let copied = look.picture(key).unwrap();
+
+    assert_eq!(copied.threads.len(), 1);
+    assert_eq!(copied, *shared);
+    assert_eq!(shelf.builds(), 1);
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
 fn a_write_from_another_connection_invalidates_the_built_look() {
     let path = fresh_dir("prw-look-other-conn");
     let state_dir = StateDir::new(path.clone());

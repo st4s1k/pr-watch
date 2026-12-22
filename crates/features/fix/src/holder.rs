@@ -120,7 +120,7 @@ impl Held<'_> {
         let looked = Looked::default();
         let mut current = Vec::with_capacity(open.len());
         for key in &open {
-            let picture = ctx.picture(key)?;
+            let picture = ctx.shared_picture(key)?;
             let holder = Owner::of(key, picture.ticket.as_ref(), &picture.branch, git)
                 .by_in(&looked, ctx.conn, state_dir);
             current.push((key.clone(), holder));

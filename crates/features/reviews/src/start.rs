@@ -304,7 +304,7 @@ impl<'a> Start<'a> {
     }
 
     pub fn queue_of(ctx: &Ctx, key: &str) -> &'static str {
-        if ctx.picture(key).is_ok_and(|picture| picture.mine) {
+        if ctx.shared_picture(key).is_ok_and(|picture| picture.mine) {
             MINE
         } else {
             PRS
@@ -1027,7 +1027,7 @@ impl<'a> Start<'a> {
             let heads: std::collections::HashMap<String, String> = ordered
                 .iter()
                 .filter_map(|key| {
-                    ctx.picture(key)
+                    ctx.shared_picture(key)
                         .ok()
                         .map(|p| (key.clone(), p.head_str().to_string()))
                 })

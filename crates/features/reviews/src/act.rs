@@ -38,8 +38,6 @@ use crate::rules::act::{ActRule, QueueBlocks, QueueSnap, QueueStep, ReviewableSn
 use crate::screen::Screen;
 use crate::short::Kind;
 use crate::shortclear::Clear;
-use crate::start;
-use crate::start::Start;
 use crate::stops::Stops;
 use crate::textpass::TextPass;
 use crate::ticketprint::TicketPrint;
@@ -265,7 +263,7 @@ impl Act {
         let Ok(pr) = PullRequest::load(ctx, key) else {
             return false;
         };
-        ctx.picture(key).is_ok_and(|p| {
+        ctx.shared_picture(key).is_ok_and(|p| {
             ActRule::reviewable_for(
                 &ReviewableSnap {
                     is_open: pr.is_open(),
@@ -279,11 +277,10 @@ impl Act {
     }
 
     pub(crate) fn by_itself(ctx: &Ctx, key: &str) -> bool {
-        let author = ctx
-            .picture(key)
-            .map(|picture| picture.author)
+        let (author, mine) = ctx
+            .shared_picture(key)
+            .map(|picture| (picture.author.clone(), picture.mine))
             .unwrap_or_default();
-        let mine = Start::queue_of(ctx, key) == start::MINE;
         PrAuto::of(ctx.conn, &ctx.settings, key, &author, mine).on
     }
 
@@ -378,7 +375,7 @@ impl Act {
     pub(crate) fn queue_if_needed(ctx: &mut Ctx, rules: &Rules, key: &str) -> Result<(), Failure> {
         let pass_state = ReviewPass::of(key).state(ctx)?;
         let first_look_holds = FirstLook::holds(ctx, key)?;
-        let picture = ctx.picture(key)?;
+        let picture = ctx.shared_picture(key)?;
         let stops_waits = Stops::waits(ctx.conn, key, picture.head_str())?;
         let out_of_date = Self::out_of_date(ctx, key, Some(&picture));
         let told = picture.told();

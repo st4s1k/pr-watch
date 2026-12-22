@@ -82,7 +82,7 @@ impl<'a> Clear<'a> {
     pub fn run(&self, ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
         let settings = Settings::of(state_dir);
         for key in keep::Keep::on(ctx.conn).picture_keys(PR)? {
-            let picture = ctx.picture(&key)?;
+            let picture = ctx.shared_picture(&key)?;
             let Some(repo) = key
                 .parse::<PrKey>()
                 .ok()

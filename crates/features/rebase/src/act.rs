@@ -59,7 +59,7 @@ impl Act {
 
     fn free_from_fixing(ctx: &mut Ctx, pr: &PullRequest) -> Result<Option<PullRequest>, Failure> {
         let key = pr.key();
-        let picture = ctx.picture(key)?;
+        let picture = ctx.shared_picture(key)?;
         let held = prw_sessions::record::Record::of_pr(ctx.conn, key)
             .map_err(prw_types::failure::usage)?;
         let snap = FreeFixingSnap {

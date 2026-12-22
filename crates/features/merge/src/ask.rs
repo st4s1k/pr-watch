@@ -44,7 +44,7 @@ impl Ask<'_> {
         let mut keys = PullRequest::free_keys(ctx)?;
         keys.sort();
         for key in keys {
-            let picture = ctx.picture(&key)?;
+            let picture = ctx.shared_picture(&key)?;
             let Some(repo) = key
                 .parse::<PrKey>()
                 .ok()
@@ -56,7 +56,7 @@ impl Ask<'_> {
             if !picture.mine || picture.flags.draft {
                 continue;
             }
-            let Some(read) = ReadAt::of(picture.head.clone(), 0, &picture) else {
+            let Some(read) = ReadAt::of(picture.head.clone(), 0, &*picture) else {
                 continue;
             };
             let ask = Ask {

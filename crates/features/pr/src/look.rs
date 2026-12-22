@@ -89,11 +89,17 @@ impl<'a> Look<'a> {
     }
 
     pub fn picture(&self, key: &str) -> Result<Picture, Failure> {
+        self.shared_picture(key).map(|shared| (*shared).clone())
+    }
+
+    pub fn shared_picture(&self, key: &str) -> Result<Rc<Picture>, Failure> {
         self.conn.read(|_| self.built(key, false))
     }
 
     pub fn fresh_picture(&self, key: &str) -> Result<Picture, Failure> {
-        self.conn.read(|_| self.built(key, true))
+        self.conn
+            .read(|_| self.built(key, true))
+            .map(|shared| (*shared).clone())
     }
 
     pub(crate) fn waiting_first_check(picture: &Picture, now: i64) -> bool {
@@ -101,7 +107,7 @@ impl<'a> Look<'a> {
         picture.mine && picture.checks.total == 0 && now < end
     }
 
-    fn built(&self, key: &str, fresh: bool) -> Result<Picture, Failure> {
+    fn built(&self, key: &str, fresh: bool) -> Result<Rc<Picture>, Failure> {
         let built_key = BuiltKey {
             stamp: self.conn.write_stamp(key).map_err(Failure::from)?,
             working: self.settings.working_at(self.now),
@@ -111,15 +117,15 @@ impl<'a> Look<'a> {
         };
         if !fresh {
             if let Some(found) = self.pictures.get_built(key, built_key, self.now) {
-                return Ok((*found).clone());
+                return Ok(found);
             }
         }
-        let picture = self.build(key, fresh)?;
+        let picture = Rc::new(self.build(key, fresh)?);
         let waiting_first_check = Self::waiting_first_check(&picture, self.now);
         self.pictures.keep_built(
             key,
             BuiltPicture {
-                picture: Rc::new(picture.clone()),
+                picture: Rc::clone(&picture),
                 key: built_key,
                 waiting_first_check,
             },

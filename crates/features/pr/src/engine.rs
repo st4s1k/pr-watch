@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use prw_core::config::Settings;
 use prw_core::state::State;
 use prw_core::table::TableDef;
@@ -382,6 +384,10 @@ impl Ctx<'_> {
         self.look().picture(key)
     }
 
+    pub fn shared_picture(&self, key: &str) -> Result<Rc<Picture>, Failure> {
+        self.look().shared_picture(key)
+    }
+
     pub fn fresh_picture(&self, key: &str) -> Result<Picture, Failure> {
         self.look().fresh_picture(key)
     }
@@ -422,7 +428,7 @@ impl Ctx<'_> {
                 has_branch_deleted,
             };
             if EngineRule::on_merged_list(&candidate, self.now, keep) {
-                let picture = self.picture(&candidate.key)?;
+                let picture = self.shared_picture(&candidate.key)?;
                 if EngineRule::needs_branch_read(&picture) {
                     keys.push(candidate.key);
                 }

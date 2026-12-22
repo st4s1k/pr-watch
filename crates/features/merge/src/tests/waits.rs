@@ -1,6 +1,10 @@
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_pr::waits::Held;
 use prw_store::chat::Chat;
+use prw_store::claimed::Claims;
+use serde_json::json;
+use std::sync::Arc;
 
 use crate::waits::{Said, Waits};
 use crate::world::World;
@@ -247,4 +251,188 @@ fn rows(world: &World, table: &str) -> i64 {
             row.get(0)
         })
         .unwrap()
+}
+
+fn on_ticket(key: &str, ticket: &str) -> Picture {
+    Picture {
+        key: key.into(),
+        ticket: Some(ticket.parse().unwrap()),
+        ..behind_picture()
+    }
+}
+
+#[test]
+fn story_wait_is_refused_while_jira_read_has_no_row_for_the_ticket() {
+    let mut world = World::new("wait-story-missing-row");
+    Claims(&world.conn)
+        .keep_read(Arc::new(json!({
+            "rows": [
+                {"key": "API-46", "subtask": true, "parent": {"key": "API-40"}}
+            ],
+            "family": []
+        })))
+        .unwrap();
+    let picture = on_ticket("orders#42", "API-45");
+    world.pr("orders#42", Pr::YourCall, picture.clone());
+    let said = Said {
+        who: "Lena",
+        what: "Confirm the API schema",
+        link: "",
+    };
+
+    let err = Waits::set(&mut world.ctx(NOW), "orders#42", &said, true).unwrap_err();
+    assert_eq!(
+        err.line,
+        "orders#42: Jira has not said yet which story API-45 is on, so its other PRs would stay free. Try again after the next check, or wait on this PR alone, without --story"
+    );
+    assert!(Held::of(&world.conn, &picture).unwrap().is_none());
+}
+
+#[test]
+fn story_wait_is_refused_while_subtask_row_has_no_parent_key() {
+    let mut world = World::new("wait-story-no-parent");
+    Claims(&world.conn)
+        .keep_read(Arc::new(json!({
+            "rows": [
+                {"key": "API-45", "subtask": true}
+            ],
+            "family": []
+        })))
+        .unwrap();
+    let picture = on_ticket("orders#42", "API-45");
+    world.pr("orders#42", Pr::YourCall, picture.clone());
+    let said = Said {
+        who: "Lena",
+        what: "Confirm the API schema",
+        link: "",
+    };
+
+    let err = Waits::set(&mut world.ctx(NOW), "orders#42", &said, true).unwrap_err();
+    assert_eq!(
+        err.line,
+        "orders#42: Jira has not said yet which story API-45 is on, so its other PRs would stay free. Try again after the next check, or wait on this PR alone, without --story"
+    );
+    assert!(Held::of(&world.conn, &picture).unwrap().is_none());
+}
+
+#[test]
+fn story_wait_on_known_subtask_holds_sibling_pr_under_the_story() {
+    let mut world = World::new("wait-story-known-subtask");
+    Claims(&world.conn)
+        .keep_read(Arc::new(json!({
+            "rows": [
+                {"key": "API-45", "subtask": true, "parent": {"key": "API-40"}},
+                {"key": "API-46", "subtask": true, "parent": {"key": "API-40"}}
+            ],
+            "family": []
+        })))
+        .unwrap();
+    let first = on_ticket("orders#42", "API-45");
+    let sibling = on_ticket("orders#43", "API-46");
+    world.pr("orders#42", Pr::YourCall, first);
+    world.pr("orders#43", Pr::YourCall, sibling.clone());
+    let said = Said {
+        who: "Lena",
+        what: "Confirm the API schema",
+        link: "",
+    };
+
+    Waits::set(&mut world.ctx(NOW), "orders#42", &said, true).unwrap();
+    let held = Held::of(&world.conn, &sibling).unwrap().unwrap();
+    assert_eq!(held.place, "API-40");
+}
+
+#[test]
+fn story_wait_on_non_subtask_keeps_mark_under_the_ticket() {
+    let mut world = World::new("wait-story-non-subtask");
+    Claims(&world.conn)
+        .keep_read(Arc::new(json!({
+            "rows": [
+                {"key": "API-40", "subtask": false}
+            ],
+            "family": []
+        })))
+        .unwrap();
+    let picture = on_ticket("orders#42", "API-40");
+    world.pr("orders#42", Pr::YourCall, picture.clone());
+    let said = Said {
+        who: "Lena",
+        what: "Confirm the API schema",
+        link: "",
+    };
+
+    Waits::set(&mut world.ctx(NOW), "orders#42", &said, true).unwrap();
+    let held = Held::of(&world.conn, &picture).unwrap().unwrap();
+    assert_eq!(held.place, "API-40");
+}
+
+#[test]
+fn story_wait_with_no_kept_jira_read_keeps_mark_under_the_ticket() {
+    let mut world = World::new("wait-story-no-read");
+    let picture = on_ticket("orders#42", "API-45");
+    world.pr("orders#42", Pr::YourCall, picture.clone());
+    let said = Said {
+        who: "Lena",
+        what: "Confirm the API schema",
+        link: "",
+    };
+
+    Waits::set(&mut world.ctx(NOW), "orders#42", &said, true).unwrap();
+    let held = Held::of(&world.conn, &picture).unwrap().unwrap();
+    assert_eq!(held.place, "API-45");
+}
+
+#[test]
+fn pr_wait_without_story_succeeds_while_story_is_not_known() {
+    let mut world = World::new("wait-pr-unknown-story");
+    Claims(&world.conn)
+        .keep_read(Arc::new(json!({
+            "rows": [
+                {"key": "API-46", "subtask": true, "parent": {"key": "API-40"}}
+            ],
+            "family": []
+        })))
+        .unwrap();
+    let picture = on_ticket("orders#42", "API-45");
+    world.pr("orders#42", Pr::YourCall, picture.clone());
+    let said = Said {
+        who: "Lena",
+        what: "Confirm the API schema",
+        link: "",
+    };
+
+    Waits::set(&mut world.ctx(NOW), "orders#42", &said, false).unwrap();
+    let held = Held::of(&world.conn, &picture).unwrap().unwrap();
+    assert_eq!(held.place, "orders#42");
+}
+
+#[test]
+fn press_set_returns_400_with_refusal_line_while_story_is_not_known() {
+    let mut world = World::new("wait-press-set-unknown-story");
+    Claims(&world.conn)
+        .keep_read(Arc::new(json!({
+            "rows": [
+                {"key": "API-46", "subtask": true, "parent": {"key": "API-40"}}
+            ],
+            "family": []
+        })))
+        .unwrap();
+    let picture = on_ticket("orders#42", "API-45");
+    world.pr("orders#42", Pr::YourCall, picture.clone());
+    let request = json!({
+        "repo": "orders",
+        "pr": 42,
+        "who": "Lena",
+        "what": "Confirm the API schema",
+        "story": true
+    });
+
+    let (status, body) = Waits::press_set(&mut world.ctx(NOW), &request);
+    assert_eq!(status, 400);
+    assert_eq!(body["ok"], false);
+    assert_eq!(
+        body["message"],
+        "orders#42: Jira has not said yet which story API-45 is on, so its other PRs would stay free. Try again after the next check, or wait on this PR alone, without --story"
+    );
+    assert!(Held::of(&world.conn, &picture).unwrap().is_none());
 }

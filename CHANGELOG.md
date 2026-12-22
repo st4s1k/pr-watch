@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Refused a story wait while Jira has not named the story
+
+- **Fixed** PR Watch now refuses a wait on the whole story while Jira has not named the ticket's story. Before, the mark went under the subtask alone, so Auto-merge could still merge sibling PRs. Try again after the next check, or wait on that PR alone without `--story`.
+
 ### A rebase comment and a refused update now name every file
 
 - **Fixed** A PR comment after a rebase now names every changed file instead of stopping after five.

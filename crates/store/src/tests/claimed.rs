@@ -249,6 +249,53 @@ fn a_task_under_an_epic_is_its_own_story() {
 }
 
 #[test]
+fn story_place_tells_story_own_and_unknown_apart() {
+    let conn = conn();
+    assert_eq!(
+        Claims(&conn).story_place(&tk("API-45")),
+        Ok(StoryPlace::Own)
+    );
+
+    let read = r#"{"rows": [
+        {"key": "API-45", "subtask": true, "parent": {"key": "API-40"}},
+        {"key": "API-46", "subtask": true},
+        {"key": "API-40", "subtask": false}
+    ], "family": []}"#;
+    keep::Keep::on(&conn)
+        .serve_put(READ, read)
+        .expect("the read");
+
+    assert_eq!(
+        Claims(&conn).story_place(&tk("API-45")),
+        Ok(StoryPlace::Story(tk("API-40")))
+    );
+    assert_eq!(
+        Claims(&conn).story_place(&tk("API-46")),
+        Ok(StoryPlace::Unknown)
+    );
+    assert_eq!(
+        Claims(&conn).story_place(&tk("API-40")),
+        Ok(StoryPlace::Own)
+    );
+    assert_eq!(
+        Claims(&conn).story_place(&tk("API-99")),
+        Ok(StoryPlace::Unknown)
+    );
+}
+
+#[test]
+fn story_place_returns_error_when_the_read_cannot_be_read() {
+    let (dir, conn) = file_db("story-place-read-fails");
+    let path = dir.join("pr-watch.db");
+    crate::testhelp::TestDb::rename_table(&path, "serve", "serve_gone").expect("break serve");
+    let err = Claims(&conn)
+        .story_place(&tk("API-45"))
+        .expect_err("no table to read");
+    assert!(err.line.contains("no such table"), "{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_claim_names_who_holds_it() {
     let conn = conn();
     let read = r#"{"rows": [{"key": "ORD-5", "subtask": true, "parent": {"key": "ORD-1"}}], "family": []}"#;

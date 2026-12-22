@@ -8,6 +8,7 @@ use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_pr::waits::{Held, Mark};
 use prw_store::chat::Chat;
+use prw_store::claimed::{Claims, StoryPlace};
 use prw_types::binary::Binary;
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure};
@@ -32,10 +33,13 @@ impl Waits {
                 "{key} has no ticket: a mark on its story has nowhere to go"
             )));
         };
-        Ok(prw_store::claimed::Claims(ctx.conn)
-            .story_of(&ticket)
-            .unwrap_or(ticket)
-            .to_string())
+        match Claims(ctx.conn).story_place(&ticket)? {
+            StoryPlace::Story(story) => Ok(story.to_string()),
+            StoryPlace::Own => Ok(ticket.to_string()),
+            StoryPlace::Unknown => Err(refused(format!(
+                "{key}: Jira has not said yet which story {ticket} is on, so its other PRs would stay free. Try again after the next check, or wait on this PR alone, without --story"
+            ))),
+        }
     }
 
     fn other(repo: &str, word: &str) -> Result<String, Failure> {

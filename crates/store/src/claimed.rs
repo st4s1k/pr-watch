@@ -240,6 +240,13 @@ impl Stories {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StoryPlace {
+    Story(TicketKey),
+    Own,
+    Unknown,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Note {
     pub text: String,
     pub claim: Option<Claim>,
@@ -479,6 +486,21 @@ impl Claims<'_> {
 
     pub fn story_of(&self, key: &TicketKey) -> Option<TicketKey> {
         Self::place_in(self.0, key)?.0
+    }
+
+    pub fn story_place(&self, key: &TicketKey) -> Result<StoryPlace, Failure> {
+        let Some((read, _)) = Self::kept_read(self.0)? else {
+            return Ok(StoryPlace::Own);
+        };
+        let Some(row) = rows(&read).find(|row| row["key"].as_str() == Some(key.as_str())) else {
+            return Ok(StoryPlace::Unknown);
+        };
+        if row["subtask"] == true {
+            return Ok(story_in(row)
+                .and_then(|story| story.parse().ok())
+                .map_or(StoryPlace::Unknown, StoryPlace::Story));
+        }
+        Ok(StoryPlace::Own)
     }
 
     pub fn stories(&self) -> Result<HashMap<String, TicketKey>, Failure> {

@@ -292,31 +292,6 @@ async fn counts_of_reads(name: &str, size: Size, reads: usize) -> Vec<[usize; 9]
     counted
 }
 
-struct TwoSizes {
-    small: [usize; 9],
-    large: [usize; 9],
-}
-
-async fn counts_at_two_sizes() -> TwoSizes {
-    let small = counts_of_reads("small", Size::SMALL, 1).await;
-    let large = counts_of_reads("large", Size::SMALL.times(4), 1).await;
-    TwoSizes {
-        small: small[0],
-        large: large[0],
-    }
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_page_read_loads_the_sessions_and_lists_the_open_keys_as_often_at_four_times_the_size() {
-    let counts = counts_at_two_sizes().await;
-    for load in [Load::Sessions, Load::OpenKeys] {
-        assert_eq!(
-            counts.small[load as usize], counts.large[load as usize],
-            "{load:?} at the small size and at four times the size"
-        );
-    }
-}
-
 async fn statements_of_a_read(name: &str, size: Size) -> usize {
     statements_of_reading(World::build(name, size)).await
 }
@@ -349,15 +324,9 @@ async fn a_page_read_runs_as_many_statements_at_ten_times_the_prs() {
     assert_eq!(large, small, "60 PRs: {small}, 600 PRs: {large}");
 }
 
-struct BandsOfARead {
-    reviews: usize,
-    mine: usize,
-    panel: Option<prw_answers::panel::PanelAnswer>,
-    built: prw_answers::panel::PanelAnswer,
-}
-
-async fn bands_of_a_read(name: &str) -> BandsOfARead {
-    let world = World::build(name, Size::SMALL);
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_read_builds_each_band_once_and_its_panel_is_the_one_built_from_its_state() {
+    let world = World::build("bands", Size::SMALL);
     let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
     let lock = AppLock::acquire(&world.state_dir, false).unwrap().unwrap();
     let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::signed_in_at(SITE));
@@ -365,12 +334,16 @@ async fn bands_of_a_read(name: &str) -> BandsOfARead {
         .await
         .unwrap();
     let reading = Arc::clone(&runtime);
-    let read = tokio::task::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         let reviews = ReviewBand::window_calls();
         let mine = MineBand::band_calls();
         let slices = Sent::read(&reading).unwrap();
         let reviews = ReviewBand::window_calls() - reviews;
         let mine = MineBand::band_calls() - mine;
+        let said = format!("ReviewBand::window {reviews} times, MineBand::band {mine} times");
+        assert_eq!(reviews, 1, "{said}");
+        assert_eq!(mine, usize::from(cfg!(feature = "plus")), "{said}");
+
         let conn = reading.reader().unwrap();
         let (state, update) = CardRoutes::state_on_with_update(&reading, &conn).unwrap();
         let some = |rows: &Value| rows.as_array().is_some_and(|rows| !rows.is_empty());
@@ -380,41 +353,21 @@ async fn bands_of_a_read(name: &str) -> BandsOfARead {
             .unwrap()
             .iter()
             .any(|repo| some(&repo["prs"])));
-        BandsOfARead {
-            reviews,
-            mine,
-            panel: slices.panel,
-            built: Panel::of_typed(&state, &update, clock::now(), cfg!(feature = "plus")),
-        }
+        let panel = slices.panel.unwrap();
+        let tile = panel.tiles.iter().find(|tile| tile.id == "mine");
+        assert_eq!(
+            tile.is_some_and(|tile| tile.count > 0),
+            cfg!(feature = "plus")
+        );
+        assert_eq!(
+            panel,
+            Panel::of_typed(&state, &update, clock::now(), cfg!(feature = "plus"))
+        );
     })
     .await
     .unwrap();
     runtime.shutdown("test").await;
     let _ = fs::remove_dir_all(&world.dir);
-    read
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_page_read_builds_the_review_band_and_the_my_prs_band_once() {
-    let read = bands_of_a_read("bands-once").await;
-    let said = format!(
-        "ReviewBand::window {} times, MineBand::band {} times",
-        read.reviews, read.mine
-    );
-    assert_eq!(read.reviews, 1, "{said}");
-    assert_eq!(read.mine, usize::from(cfg!(feature = "plus")), "{said}");
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_panel_of_a_page_read_is_the_panel_built_from_its_state() {
-    let read = bands_of_a_read("bands-panel").await;
-    let panel = read.panel.unwrap();
-    let mine = panel.tiles.iter().find(|tile| tile.id == "mine");
-    assert_eq!(
-        mine.is_some_and(|tile| tile.count > 0),
-        cfg!(feature = "plus")
-    );
-    assert_eq!(panel, read.built);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

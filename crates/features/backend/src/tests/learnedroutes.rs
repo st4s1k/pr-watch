@@ -1,139 +1,19 @@
 use std::fs;
 use std::sync::Arc;
 
-use prw_core::cli::provider::{MockProvider, Provider};
-use prw_core::git::{Git, MockGit};
-use prw_core::githost::GitHost;
-use prw_core::notifier::{MockNotifier, Notifier};
-use prw_core::programs::{MockPrograms, Programs};
-use prw_core::releasefeed::ReleaseFeed;
-use prw_core::sessions::{MockSessions, Sessions};
-use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
-use prw_core::tokens::Tokens;
 use prw_sessions::learned::{LearnedOp, LearnedRules};
 use prw_store::applock::AppLock;
 use prw_store::store;
-use prw_types::clocks::{Clock, Sleeping};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
+use crate::cards::tests::FakeParts;
 use crate::instructroutes::InstructRoutes;
 use crate::parts::BackendParts;
 use crate::reports::Reports;
 use crate::runtime::AppRuntime;
 use prw_types::fresh_dir;
-
-struct FakeClock;
-
-impl Clock for FakeClock {
-    fn now(&self) -> i64 {
-        0
-    }
-
-    fn begin(&self) -> std::time::Instant {
-        prw_types::clock::begin()
-    }
-
-    fn elapsed(&self, _since: std::time::Instant) -> f64 {
-        0.0
-    }
-
-    fn sleep(&self, _secs: f64) -> Sleeping {
-        Box::pin(std::future::ready(()))
-    }
-}
-
-struct FakeParts {
-    git: MockGit,
-    sessions: MockSessions,
-    programs: MockPrograms,
-    claude: std::sync::Arc<MockProvider>,
-    sorting: crate::Sorting,
-    notifier: MockNotifier,
-    board: MockTicketBoard,
-}
-
-impl FakeParts {
-    fn new() -> Self {
-        let mut sessions = MockSessions::new();
-        sessions.expect_list().returning(Vec::new);
-        let mut board = MockTicketBoard::new();
-        board.expect_site().returning(String::new);
-        board.expect_signed_in().returning(|| false);
-        let claude = std::sync::Arc::new(MockProvider::new());
-        Self {
-            git: MockGit::new(),
-            sessions,
-            programs: MockPrograms::new(),
-            sorting: crate::Sorting::new(std::sync::Arc::clone(&claude) as _),
-            claude,
-            notifier: MockNotifier::new(),
-            board,
-        }
-    }
-}
-
-impl BackendParts for FakeParts {
-    fn git(&self) -> Option<&dyn Git> {
-        Some(&self.git)
-    }
-
-    fn git_or(&self) -> Result<&dyn Git, &str> {
-        Ok(&self.git)
-    }
-
-    fn host(&self) -> Option<&dyn GitHost> {
-        None
-    }
-
-    fn host_or(&self) -> Result<&dyn GitHost, &str> {
-        Err("no host")
-    }
-
-    fn feed(&self) -> Option<&dyn ReleaseFeed> {
-        None
-    }
-
-    fn sessions(&self) -> &dyn Sessions {
-        &self.sessions
-    }
-
-    fn programs(&self) -> &dyn Programs {
-        &self.programs
-    }
-
-    fn claude(&self) -> &dyn Provider {
-        &*self.claude
-    }
-    fn sorting(&self) -> &crate::Sorting {
-        &self.sorting
-    }
-
-    fn notifier(&self) -> &dyn Notifier {
-        &self.notifier
-    }
-
-    fn board(&self) -> &dyn TicketBoard {
-        &self.board
-    }
-
-    fn tokens(&self) -> &dyn Tokens {
-        &crate::parts::NoTokens
-    }
-
-    fn watcher_clock(&self) -> Arc<dyn Clock> {
-        Arc::new(FakeClock)
-    }
-
-    fn watcher_notifier(&self) -> Arc<dyn Notifier> {
-        Arc::new(MockNotifier::new())
-    }
-
-    fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
-        None
-    }
-}
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn learned_undo_promote_and_settings_routes_update_db_and_activity() {

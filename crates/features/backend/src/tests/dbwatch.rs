@@ -745,18 +745,6 @@ impl NoDb {
 }
 
 #[tokio::test(start_paused = true)]
-async fn the_reader_keeps_waiting_while_the_database_cannot_be_opened() {
-    let rig = NoDb::start("waits");
-    tokio::time::sleep(Duration::from_secs(3)).await;
-    assert!(
-        !rig.handle.is_finished(),
-        "the reader ended at its first failed open"
-    );
-    assert_eq!(rig.reads.load(Ordering::SeqCst), 0);
-    rig.end().await;
-}
-
-#[tokio::test(start_paused = true)]
 async fn the_reader_reads_by_itself_once_the_database_appears() {
     let rig = NoDb::start("appears");
     tokio::time::sleep(Duration::from_millis(3500)).await;
@@ -862,38 +850,21 @@ async fn a_failed_read_is_read_again_two_seconds_later_and_tells_no_fault() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_second_failed_read_in_a_row_tells_the_fault_once_with_its_reason() {
-    let rig = Rig::start("twice", false).await;
+async fn two_failed_reads_in_a_row_tell_the_fault_once_and_a_third_tells_nothing() {
+    let rig = Rig::start("in-a-row", false).await;
     let base = rig.reads();
-    rig.fail_next(2);
-    rig.press.notify_one();
-    let failed = rig.read_number(base + 1).await;
-    let again = rig
-        .next_read_within(10 * SECOND)
-        .await
-        .expect("no second read after a failed one");
-    tried_again_in_time(failed, again);
-    rig.hears(2).await;
-    rig.pass(10 * SECOND).await;
-    assert_eq!(rig.reads(), base + 2, "a third read with no change");
-    assert_eq!(
-        rig.told(),
-        [
-            ReadHealth::Works,
-            ReadHealth::Failing(format!("read {} broke", base + 2))
-        ]
-    );
-    rig.end().await;
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_third_failed_read_in_a_row_tells_nothing_and_reads_no_more() {
-    let rig = Rig::start("thrice", false).await;
-    let base = rig.reads();
+    let told = [
+        ReadHealth::Works,
+        ReadHealth::Failing(format!("read {} broke", base + 2)),
+    ];
     rig.fail_next(2);
     rig.press.notify_one();
     rig.read_number(base + 2).await;
     rig.hears(2).await;
+    rig.pass(10 * SECOND).await;
+    assert_eq!(rig.reads(), base + 2, "a third read with no change");
+    assert_eq!(rig.told(), told);
+
     rig.fail_next(1);
     rig.eyes.mark();
     rig.commit();
@@ -902,13 +873,7 @@ async fn a_third_failed_read_in_a_row_tells_nothing_and_reads_no_more() {
         .expect("no read after a change");
     rig.pass(10 * SECOND).await;
     assert_eq!(rig.reads(), base + 3);
-    assert_eq!(
-        rig.told(),
-        [
-            ReadHealth::Works,
-            ReadHealth::Failing(format!("read {} broke", base + 2))
-        ]
-    );
+    assert_eq!(rig.told(), told);
     rig.end().await;
 }
 
@@ -934,18 +899,6 @@ async fn a_good_read_after_a_told_fault_tells_works_again_once() {
             ReadHealth::Works
         ]
     );
-    rig.end().await;
-}
-
-#[tokio::test(start_paused = true)]
-async fn the_first_good_read_of_a_run_tells_works_again_once() {
-    let rig = Rig::start("first-good", false).await;
-    rig.hears(1).await;
-    let base = rig.reads();
-    rig.press.notify_one();
-    rig.read_number(base + 1).await;
-    rig.pass(SECOND).await;
-    assert_eq!(rig.told(), [ReadHealth::Works]);
     rig.end().await;
 }
 

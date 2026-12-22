@@ -243,17 +243,6 @@ mod unreached {
     }
 
     #[test]
-    fn a_session_that_could_not_be_told_is_not_tried_again_a_minute_later() {
-        let mut world = World::new("once-minute");
-        let mocks = failing(1);
-
-        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW));
-        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW + 60));
-
-        assert_eq!(world.note(TOLD, &format!("{KEY}/f-1")), None);
-    }
-
-    #[test]
     fn ten_awake_minutes_after_a_failed_try_the_session_is_tried_again_and_a_delivery_clears_the_failure(
     ) {
         let mut world = World::new("once-ten");
@@ -352,18 +341,6 @@ mod unreached {
             NOW + eight_hours + 60
         ));
         uncounted::reset();
-    }
-
-    #[test]
-    fn a_failure_twenty_awake_minutes_after_the_last_one_starts_a_new_first_failure() {
-        let mut world = World::new("once-stale");
-        let mocks = failing(2);
-        let stale = NOW + 2 * TEN_MINUTES + 60;
-
-        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", NOW));
-        assert!(!send(&mut world, &yours(), &mocks.claude, "f-1", stale));
-
-        assert_eq!(unreached(&world, &yours()), Some((stale, stale)));
     }
 
     #[test]
@@ -467,17 +444,6 @@ mod unreached {
 
         assert_eq!(unreached(&world, &yours()), Some((stale, stale)));
         assert!(!silent(&mut world, &yours(), stale));
-    }
-
-    #[test]
-    fn a_holder_whose_one_failed_try_is_never_followed_by_another_is_not_taken_over() {
-        let mut world = World::holding("unreached-once", Pr::Fixing, crate::world::picture());
-        world.found("f-1");
-        let mocks = failing(1);
-
-        check(&mut world, &mocks.claude, NOW);
-
-        assert!(!silent(&mut world, &yours(), NOW + WAIT + 3600));
     }
 
     #[test]

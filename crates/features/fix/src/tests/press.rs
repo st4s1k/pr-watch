@@ -504,27 +504,14 @@ fn resent(world: &mut World, mocks: &Mocks) -> Vec<String> {
 }
 
 #[test]
-fn a_held_send_the_session_does_not_take_stays_kept_and_is_logged() {
-    let mut world = held_for("send-held-err", true);
-    let refused = sending(|| {
-        Err(prw_core::session::ClientError::NotRunning(
-            "fix-orders-167".into(),
-        ))
-    });
-
-    let lines = resent(&mut world, &refused);
-
-    assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
-    assert_eq!(lines.len(), 1, "{lines:?}");
-}
-
-#[test]
 fn a_held_send_kept_after_a_failed_try_goes_once_at_the_next_check() {
     let mut world = held_for("send-held-again", true);
-    resent(
+    let lines = resent(
         &mut world,
         &sending(|| Err(prw_core::session::ClientError::NotRunning("gone".into()))),
     );
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
     let typed = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
     let count = std::sync::Arc::clone(&typed);
     let working = sending(move || {

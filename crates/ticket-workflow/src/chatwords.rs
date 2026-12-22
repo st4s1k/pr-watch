@@ -3,17 +3,14 @@ use prw_action::wire::Args;
 use prw_backend::cardsources::CardSources;
 use prw_chat::card_words::CardWords;
 use prw_chat::words::{ChatWord, Flags};
-use prw_cli::passkey::PassKey;
 use prw_cli::read::{read_usage, SharedRead};
 use prw_reads::addresses::Address;
 use prw_reads::cardtext::CardText;
 use prw_reads::jira::JiraRead;
-use prw_reviews::SessionWords;
 use prw_sessions::history::History;
 use prw_sessions::record::Record;
 use prw_types::clock;
 use prw_types::failure::{usage, Reply};
-use prw_types::prkey::PrKey;
 
 use crate::app::App;
 use prw_cli::help::KIND_VAR;
@@ -133,39 +130,6 @@ impl ChatWords<'_> {
         }
     }
 
-    fn pass_key(&self, pr: &PrKey) -> Option<String> {
-        PassKey {
-            state_dir: self.app.state_dir(),
-        }
-        .of(pr)
-    }
-
-    fn pass_head(&self, pr: &PrKey) -> Option<String> {
-        let key = self.pass_key(pr)?;
-        let conn = self.app.open().ok()?;
-        SessionWords::pass_head(&conn, &key, &Self::session(), clock::now())
-    }
-
-    fn pass_read(&self, repo: &str, n: &str, words: Vec<u64>) {
-        let kept = PrKey::said(repo, n)
-            .ok()
-            .and_then(|pr| self.pass_key(&pr))
-            .zip(self.app.open().ok())
-            .map(|(key, mut conn)| {
-                SessionWords::pass_read(&mut conn, &key, &Self::session(), clock::now(), words)
-            });
-        if let Some(Err(why)) = kept {
-            prw_core::log::action(&format!(
-                "{repo}#{n}: what the pass read is not kept: {}",
-                why.line
-            ));
-        }
-    }
-
-    fn pass_head_of(&self, repo: &str, n: &str) -> Option<String> {
-        PrKey::said(repo, n).ok().and_then(|pr| self.pass_head(&pr))
-    }
-
     pub fn read(&self, said: Option<Read>) -> Reply {
         let state_dir = self.app.state_dir();
         let adapters = self.app.adapters();
@@ -177,11 +141,8 @@ impl ChatWords<'_> {
             adapters: adapters.inner(),
             tool: prw_core::session::Tool::TicketWorkflow,
         })
-        .run(
-            &said,
-            |repo, n| self.pass_head_of(repo, n),
-            |repo, n, words| self.pass_read(repo, n, words),
-        ) {
+        .run(&said, || self.app.open())
+        {
             return reply;
         }
         match said {

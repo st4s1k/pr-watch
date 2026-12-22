@@ -3,10 +3,12 @@ use std::time::Duration;
 use prw_action::action::{Read, REFS_USAGE};
 use prw_core::session::Tool;
 use prw_reads::github::GitHubRead;
-use prw_types::failure::Reply;
+use prw_store::store::Db;
+use prw_types::failure::{Failure, Reply};
 use prw_types::statedir::StateDir;
 
 use crate::adapters::Adapters;
+use crate::passread::PassRead;
 
 const REFS_FORMS: &str = REFS_USAGE.split_at("usage: {bin} read ".len()).1;
 
@@ -62,12 +64,13 @@ pub struct SharedRead<'a> {
 }
 
 impl SharedRead<'_> {
-    pub fn run(
-        &self,
-        said: &Read,
-        pass_head: impl Fn(&str, &str) -> Option<String>,
-        pass_read: impl Fn(&str, &str, Vec<u64>),
-    ) -> Option<Reply> {
+    pub fn run(&self, said: &Read, open: impl Fn() -> Result<Db, Failure>) -> Option<Reply> {
+        let session = std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default();
+        let pass = PassRead {
+            state_dir: self.state_dir,
+            session: &session,
+            open,
+        };
         let github = |name| GitHubRead {
             state_dir: self.state_dir,
             name,
@@ -83,24 +86,24 @@ impl SharedRead<'_> {
                 self.adapters.git_or(),
             )),
             Read::Pr { repo, n } => Some(github(repo).pr(n).map(|(text, words)| {
-                pass_read(repo, n, words);
+                pass.keep(repo, n, words);
                 text
             })),
             Read::PrDiff { repo, n, from } => {
-                Some(github(repo).pr_diff(n, *from, pass_head(repo, n).as_deref()))
+                Some(github(repo).pr_diff(n, *from, pass.head(repo, n).as_deref()))
             }
             Read::PrRange { repo, n, old, new } => Some(github(repo).pr_range(n, old, new)),
             Read::PrFile { repo, n, path } => {
-                Some(github(repo).pr_file(n, path, pass_head(repo, n).as_deref()))
+                Some(github(repo).pr_file(n, path, pass.head(repo, n).as_deref()))
             }
             Read::PrSave {
                 repo,
                 n,
                 path,
                 file,
-            } => Some(github(repo).pr_save(n, path, file, pass_head(repo, n).as_deref())),
+            } => Some(github(repo).pr_save(n, path, file, pass.head(repo, n).as_deref())),
             Read::PrGrep { repo, n, pattern } => {
-                Some(github(repo).pr_grep(n, pattern, pass_head(repo, n).as_deref()))
+                Some(github(repo).pr_grep(n, pattern, pass.head(repo, n).as_deref()))
             }
             Read::Checks {
                 repo,

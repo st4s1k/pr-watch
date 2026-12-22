@@ -4,6 +4,7 @@ pub mod front;
 pub mod help;
 pub mod jira;
 pub mod passkey;
+mod passread;
 pub mod places;
 pub mod read;
 pub mod report;

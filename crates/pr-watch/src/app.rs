@@ -4,7 +4,6 @@ use prw_cli::adapters::Adapters;
 use prw_cli::event::EventWord;
 use prw_cli::help::Help;
 use prw_cli::jira::JiraReads;
-use prw_cli::passkey::PassKey;
 use prw_cli::read::SharedRead;
 use prw_cli::report::ReportWord;
 use prw_cli::review::ReviewWords;
@@ -12,14 +11,12 @@ use prw_cli::settings::SharedSettings;
 use prw_cli::waiting::WaitingWord;
 use prw_core::config::Settings;
 use prw_pr::engine::Ctx;
-use prw_reviews::{ReviewPass, SessionWords};
+use prw_reviews::ReviewPass;
 use prw_sessions::afterword::AfterWord;
 use prw_store::registry::Registry;
 use prw_store::store::{self, Db, Store};
 use prw_store::Role;
-use prw_types::clock;
 use prw_types::failure::{usage, Failure, Reply};
-use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
@@ -83,39 +80,6 @@ impl ReviewApp {
             }
             .unknown(),
         )
-    }
-
-    fn session() -> String {
-        std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default()
-    }
-
-    fn pass_key(&self, repo: &str, n: &str) -> Option<String> {
-        let pr = PrKey::said(repo, n).ok()?;
-        PassKey {
-            state_dir: &self.state_dir,
-        }
-        .of(&pr)
-    }
-
-    fn pass_head(&self, repo: &str, n: &str) -> Option<String> {
-        let key = self.pass_key(repo, n)?;
-        let conn = self.open().ok()?;
-        SessionWords::pass_head(&conn, &key, &Self::session(), clock::now())
-    }
-
-    fn pass_read(&self, repo: &str, n: &str, words: Vec<u64>) {
-        let kept = self
-            .pass_key(repo, n)
-            .zip(self.open().ok())
-            .map(|(key, mut conn)| {
-                SessionWords::pass_read(&mut conn, &key, &Self::session(), clock::now(), words)
-            });
-        if let Some(Err(why)) = kept {
-            prw_core::log::action(&format!(
-                "{repo}#{n}: what the pass read is not kept: {}",
-                why.line
-            ));
-        }
     }
 
     fn version(args: &Args) -> String {
@@ -288,11 +252,7 @@ impl ReviewApp {
                 adapters: &self.adapters,
                 tool: prw_core::session::Tool::PrWatch,
             })
-            .run(
-                &said,
-                |repo, n| self.pass_head(repo, n),
-                |repo, n, words| self.pass_read(repo, n, words),
-            )
+            .run(&said, || self.open())
             .unwrap_or_else(|| Err(usage("only review read forms run in pr-watch"))),
             None => Err(usage(prw_cli::read::read_usage(
                 "pr-watch",

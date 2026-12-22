@@ -123,6 +123,7 @@ pub(super) fn doing<'a>(rest: &'a [&'a str], args: &Args) -> Parsed<&'a str> {
     let text = match rest {
         _ if clear => "",
         [repo, pr, text] if PrKey::said(repo, pr).is_ok() => text,
+        [repo, pr] if PrKey::said(repo, pr).is_ok() => "",
         [_, text] => text,
         _ => "",
     };

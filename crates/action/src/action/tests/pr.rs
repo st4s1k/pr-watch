@@ -196,7 +196,12 @@ fn a_pr_word_in_a_wrong_shape_parses_into_its_own_line_and_exit_code() {
         parsed(&["review-now", "orders", "x"], &[]),
         Action::ReviewQueue(Err(no_number()))
     );
-    for words in [&["now"][..], &["now", "orders", "x", "reads the diff"]] {
+    for words in [
+        &["now"][..],
+        &["now", "orders", "7"],
+        &["now", "SHOP-12", "7"],
+        &["now", "orders", "x", "reads the diff"],
+    ] {
         assert_eq!(
             parsed(words, &[]),
             Action::Fix(Ok(Fix::Now(Err(usage(

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session that forgets to say what it does on a PR is told how, and its card no longer reads "7"
+
+- **Fixed** A session says what it does on a PR with `ticket-workflow now <repo> <pr> "<doing>"`. When it left the text out, PR Watch took the PR's number as the text, and the session's line on the card read "7". Now the command is refused and answers how it is written. On a ticket, a text that is only a number is refused too.
+
 ### A check does less work on the database
 
 - **Changed** In a check with nothing new, the steps that look at your sessions and reviews now read each table once. Before, they read it row by row, about 60 reads for each open PR; about 3 are left. The more PRs you have, the more this saves.

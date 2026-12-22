@@ -1,6 +1,8 @@
 use crate::tickets::{TicketGroup, TicketRow};
-use eframe::egui::{Color32, Ui};
-use prw_ui::theme;
+use eframe::egui::Ui;
+use prw_ui::splitrow::SplitRow;
+use prw_ui::widgets;
+use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Columns {
@@ -11,41 +13,37 @@ pub struct Columns {
 
 impl Columns {
     pub fn of(ui: &Ui, groups: &[TicketGroup]) -> Columns {
-        let width = |words: &str| {
-            if words.is_empty() {
-                return 0.0;
-            }
-            ui.painter()
-                .layout_no_wrap(
-                    words.to_owned(),
-                    theme::regular(theme::BODY),
-                    Color32::TRANSPARENT,
-                )
-                .size()
-                .x
+        let rows = || {
+            groups
+                .iter()
+                .flat_map(TicketGroup::all_rows)
+                .flat_map(|row| std::iter::once(row).chain(&row.subtasks))
         };
-        let rows = groups
-            .iter()
-            .flat_map(TicketGroup::all_rows)
-            .flat_map(|row| std::iter::once(row).chain(&row.subtasks));
-        rows.fold(Columns::default(), |columns, row: &TicketRow| Columns {
-            priority: if row.quiet.priority {
-                columns.priority
-            } else {
-                columns.priority.max(width(row.priority_mark()))
-            },
-            points: if row.points.is_empty() {
-                columns.points
-            } else {
-                columns.points.max(width(row.points_number()))
-            },
-            status: if row.quiet.status {
-                columns.status
-            } else {
-                columns
-                    .status
-                    .max(prw_ui::widgets::status_width(ui, &row.status))
-            },
-        })
+        let widest = |words: BTreeSet<&str>, width: fn(&Ui, &str) -> f32| {
+            words
+                .into_iter()
+                .map(|word| width(ui, word))
+                .fold(0.0, f32::max)
+        };
+        Columns {
+            priority: widest(
+                rows()
+                    .filter(|row| !row.quiet.priority)
+                    .map(TicketRow::priority_mark)
+                    .collect(),
+                SplitRow::label_w,
+            ),
+            points: widest(
+                rows().map(TicketRow::points_number).collect(),
+                SplitRow::label_w,
+            ),
+            status: widest(
+                rows()
+                    .filter(|row| !row.quiet.status)
+                    .map(|row| row.status.as_str())
+                    .collect(),
+                widgets::status_width,
+            ),
+        }
     }
 }

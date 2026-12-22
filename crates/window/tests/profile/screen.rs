@@ -211,7 +211,7 @@ impl Screen {
         match name {
             "My PRs" | "Search popup" => 2600,
             "PR reviews" => 2100,
-            "My tickets" => 1800,
+            "My tickets" => 1600,
             "Stages" => 2000,
             "New ticket" => 2900,
             "Sessions" | "Activity" | "Menu-bar panel" => 1400,

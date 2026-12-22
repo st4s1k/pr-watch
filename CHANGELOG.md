@@ -40,6 +40,7 @@ no line, or a file whose first heading differs from its line.
 ### When the list of your instructions cannot be read, a session does not start without your rules, and adding one no longer deletes the others
 
 - **Fixed** When the list of your instructions cannot be read, for example after an edit by hand that broke it, no session starts without your rules. The start stops and says why. Add, Edit and Remove in Settings now leave the file as it is and say why too. Before, sessions started on PR Watch's defaults and said nothing, and the next instruction you added replaced all the others.
+- **Fixed** **Review now** says at once why the review did not start, when the list of your instructions cannot be read, or when the file, skill or text of one is gone. The PR stays queued, and the next check tries again. Before, it said that the review waits at the front, and the reason came to Errors ten minutes later.
 
 ### One PR that cannot be read no longer stops the merges and rebases of your other PRs
 

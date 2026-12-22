@@ -200,6 +200,11 @@ impl<'a> Press<'a> {
             Ok(Err(said)) => return said,
             Err(why) => return Self::failed(&pr.shown(), why.line),
         };
+        if let Err(why) = self.start.ready_by_hand_in(lane, pr) {
+            View::write_in(lane, self.start.parts.state_dir, &self.start.close())
+                .or_log("review view");
+            return Self::failed(&on.toast, why);
+        }
         match self.start.next_in(lane) {
             Ok(()) => self.front_in(lane, &on.key, &on.toast),
             Err(why) => Self::failed(&on.toast, why.line),

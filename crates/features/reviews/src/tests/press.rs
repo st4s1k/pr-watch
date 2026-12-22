@@ -972,6 +972,60 @@ fn review_now_releases_a_held_pr() {
     });
 }
 
+fn review_rules_file(w: &World) -> std::path::PathBuf {
+    let rules = w.dir.join("review-rules.md");
+    std::fs::write(&rules, "be kind").unwrap();
+    prw_sessions::Instructions {
+        state_dir: &w.state_dir(),
+    }
+    .add_typed(&prw_answers::instructions::InstructionAdd {
+        kind: "file".into(),
+        value: rules.display().to_string(),
+        step: Some("others".into()),
+        ..prw_answers::instructions::InstructionAdd::default()
+    })
+    .unwrap();
+    rules
+}
+
+fn now_says_why_and_stays_queued(w: &mut World, why: &str) {
+    w.sessions.expect_start().times(0);
+    let said = pressed(w, "now");
+    assert!(!said.ok, "{}", said.message);
+    let start = format!("orders #301: Could not start: {why}");
+    assert!(said.message.starts_with(&start), "{}", said.message);
+    assert_eq!(state(w).as_deref(), Some("queued"));
+    let entry = Entry::get(&w.conn, KEY).unwrap().unwrap();
+    assert!(entry.asked.is_some());
+}
+
+#[test]
+fn review_now_says_at_once_that_the_instructions_list_cannot_be_read() {
+    let mut w = World::new("now-cut-list");
+    w.watched();
+    w.opened();
+    review_rules_file(&w);
+    let list = w.state_dir().join("instructions/list.json");
+    let whole = std::fs::read(&list).unwrap();
+    std::fs::write(&list, &whole[..whole.len() / 2]).unwrap();
+    let why = format!(
+        "your instructions list cannot be read: {}: ",
+        list.display()
+    );
+    now_says_why_and_stays_queued(&mut w, &why);
+}
+
+#[test]
+fn review_now_says_at_once_that_an_instructions_file_is_gone() {
+    let mut w = World::new("now-gone-file");
+    w.watched();
+    w.opened();
+    let rules = review_rules_file(&w);
+    std::fs::remove_file(&rules).unwrap();
+    let why = format!("your layer is gone: file {}", rules.display());
+    now_says_why_and_stays_queued(&mut w, &why);
+}
+
 #[test]
 fn resume_at_a_prompt_keeps_continue_and_says_it_once_after_the_prompt() {
     let mut w = World::new("resume-prompt");

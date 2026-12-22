@@ -422,6 +422,38 @@ impl<'a> Start<'a> {
         })
     }
 
+    fn next_pass(
+        ctx: &Ctx,
+        key: &str,
+        picture: &Picture,
+        by_hand: bool,
+        short: bool,
+    ) -> Result<Pass, Failure> {
+        Self::seen(ctx, key, picture, by_hand, short).map(StartRule::seen_pass)
+    }
+
+    fn ready(&self, repo: &str, pass: Pass) -> Result<(), Error> {
+        Job {
+            kind: Kind::Review,
+            repo,
+            pass,
+            ..Job::default()
+        }
+        .ready(self.parts.state_dir)
+        .map_err(prw_sessions::Error::from)?;
+        Ok(())
+    }
+
+    pub(crate) fn ready_by_hand_in(&self, lane: &impl CtxLane, pr: &PrKey) -> Result<(), Error> {
+        let key = pr.to_string();
+        let pass = lane.read(|ctx| {
+            let picture = ctx.picture(&key)?;
+            let short = crate::short::Kind::of(ctx.conn, &key).is_some();
+            Self::next_pass(ctx, &key, &picture, true, short)
+        })??;
+        self.ready(pr.repo(), pass)
+    }
+
     pub fn begin(&self, ctx: &mut Ctx, key: &str) -> Result<Option<String>, Error> {
         self.begin_as_in(&DirectCtx::on(ctx), key, false)
     }
@@ -454,8 +486,7 @@ impl<'a> Start<'a> {
                 resuming || Entry::get(ctx.conn, key)?.is_some_and(|entry| entry.asked.is_some());
             let short = crate::short::Kind::of(ctx.conn, key).map(|(kind, _)| kind);
             let by_itself = by_hand || short.is_some() || Act::by_itself(ctx, key);
-            let pass =
-                StartRule::seen_pass(Self::seen(ctx, key, &picture, by_hand, short.is_some())?);
+            let pass = Self::next_pass(ctx, key, &picture, by_hand, short.is_some())?;
             Ok::<_, Error>((now, began, picture, by_hand, short, by_itself, pass))
         })??;
         if !by_itself {
@@ -464,14 +495,7 @@ impl<'a> Start<'a> {
             return Ok(None);
         }
         let gh_repo = crate::checkspass::ChecksPass::gh_repo(state_dir, repo);
-        Job {
-            kind: Kind::Review,
-            repo,
-            pass,
-            ..Job::default()
-        }
-        .ready(state_dir)
-        .map_err(prw_sessions::Error::from)?;
+        self.ready(repo, pass)?;
         let (pre_locked, pass_info) = if Self::locks_its_pr(&picture, short) {
             match self.pre_lock_in(lane, &pr_key, pass, resuming, by_hand)? {
                 PreLock::None => (None, None),

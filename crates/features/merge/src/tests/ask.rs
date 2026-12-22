@@ -107,3 +107,19 @@ fn a_pr_of_a_repo_no_longer_watched_is_not_read() {
     assert_eq!(said, Vec::<String>::new());
     assert!(Asked::get(&world.conn, KEY).unwrap().is_some());
 }
+
+#[test]
+fn a_pr_that_cannot_be_read_stops_no_ask_for_another() {
+    let mut world = to_ask("ask-unread");
+    let unread = "orders#100";
+    world.pr(unread, Pr::InReview, Picture::default());
+    world.damage_picture(unread);
+    let host = host_with(|| Ok(vec![]));
+
+    let (done, said) = log::captured(|| Ask::run(&mut world.ctx(NOW), &host));
+
+    assert!(done.is_ok(), "{done:?}");
+    assert!(said[0].starts_with(&format!("{unread}: ")), "{said:?}");
+    assert_eq!(Asked::get(&world.conn, unread).unwrap(), None);
+    assert!(Asked::get(&world.conn, KEY).unwrap().is_some());
+}

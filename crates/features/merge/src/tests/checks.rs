@@ -327,3 +327,23 @@ fn a_check_session_waits_while_the_sessions_cannot_be_read_and_the_other_prs_get
         "{said:?}"
     );
 }
+
+#[test]
+fn a_pr_that_cannot_be_read_stops_no_check_session_of_another() {
+    let mut world = World::new("sessions-unread-pr");
+    let unread = "orders#100";
+    world.pr(unread, Pr::CheckFailing, red(RUN));
+    world.damage_picture(unread);
+    world.pr(KEY, Pr::CheckFailing, red(RUN));
+    world
+        .reg
+        .run_jobs_on(Arc::new(MockJobSpawning::starts_once(KEY, PrWork::Check)));
+    let mocks = Mocks::default();
+
+    let (done, said) = log::captured(|| Checks::sessions(&mut world.ctx(NOW), &mocks.merge()));
+
+    assert!(done.is_ok(), "{done:?}");
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(said[0].starts_with(&format!("{unread}: ")), "{said:?}");
+    assert_eq!(said[1], format!("{KEY}: check session started"));
+}

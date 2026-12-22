@@ -88,17 +88,26 @@ impl World {
         let folder = std::env::temp_dir().join(format!("prw-merge-{}-{name}", std::process::id()));
         let state_dir = StateDir::new(&folder);
         let conn = store::open(&state_dir.db()).unwrap();
-        let config = json!({"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
-            "auto_merge": {"on": true}, "notifications": false});
-        std::fs::write(state_dir.config(), config.to_string()).unwrap();
         let mut reg = Registry::default();
         prw_pr::register(&mut reg);
-        World {
+        let world = World {
             folder,
             state_dir,
             conn,
             reg,
-        }
+        };
+        world.watch(&["orders"]);
+        world
+    }
+
+    pub fn watch(&self, names: &[&str]) {
+        let repos: Vec<_> = names
+            .iter()
+            .map(|name| json!({"repo": format!("acme/{name}"), "name": name}))
+            .collect();
+        let config = json!({"me": "me", "repos": repos,
+            "auto_merge": {"on": true}, "notifications": false});
+        std::fs::write(self.state_dir.config(), config.to_string()).unwrap();
     }
 
     pub fn pr(&mut self, key: &str, state: Pr, picture: Picture) {

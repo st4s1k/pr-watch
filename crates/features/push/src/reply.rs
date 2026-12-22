@@ -1,5 +1,4 @@
 use prw_core::config::Settings;
-use prw_core::log;
 use prw_core::table::Who;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -58,12 +57,8 @@ impl ReplyDraft {
         if !Settings::of(state_dir).post_every_reply() {
             return Ok(());
         }
-        for key in PullRequest::free_keys(ctx)? {
-            if let Err(why) = Self::not_changed_due_on(ctx, &key) {
-                log::action(&format!("{key}: {}", why.line));
-            }
-        }
-        Ok(())
+        let keys = PullRequest::free_keys(ctx)?;
+        PullRequest::each(ctx, &keys, |ctx, key| Self::not_changed_due_on(ctx, key))
     }
 
     fn not_changed_due_on(ctx: &Ctx, key: &str) -> Result<(), Failure> {

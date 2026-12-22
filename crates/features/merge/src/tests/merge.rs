@@ -169,3 +169,99 @@ fn a_pr_that_turns_red_or_held_while_merging_is_not_merged() {
     Merge::of(&host_b).run(&mut world.ctx(NOON), &[]).unwrap();
     assert_eq!(world.state(KEY), Pr::Merging);
 }
+
+const SAYS_ITS_REPO_WAITS: &str = "; the later PRs of orders wait for the next check";
+
+fn merges_once_in(host: &mut MockGitHost, slug: &'static str, then: impl Fn() + Send + 'static) {
+    host.expect_merge()
+        .withf(move |repo, _, _, _| repo.repo.as_str() == slug)
+        .times(1)
+        .returning(move |_, _, _, _| {
+            then();
+            Wrote::Done(String::new())
+        });
+}
+
+fn log_of_a_run(world: &mut World, host: &MockGitHost) -> Vec<String> {
+    let (done, said) = log::captured(|| Merge::of(host).run(&mut world.ctx(NOON), &[]));
+    assert!(done.is_ok(), "{done:?}");
+    said
+}
+
+fn assert_named_once_and_its_repo_waits(said: &[String]) {
+    let named: Vec<&String> = said
+        .iter()
+        .filter(|line| line.starts_with("orders#167: "))
+        .collect();
+    assert_eq!(named.len(), 1, "{said:?}");
+    assert!(named[0].ends_with(SAYS_ITS_REPO_WAITS), "{said:?}");
+}
+
+#[test]
+fn a_row_that_cannot_be_read_may_hide_a_merge_so_only_its_repo_waits_for_the_next_check() {
+    let mut world = World::new("bad-row-mid-merge");
+    world.watch(&["gadgets", "orders", "widgets"]);
+    world.pr("gadgets#1", Pr::Merging, approved("a000001"));
+    world.pr(KEY, Pr::Merging, approved("a000167"));
+    world.pr("orders#168", Pr::Merging, approved("a000168"));
+    world.pr("widgets#2", Pr::Merging, approved("a000002"));
+    let db = world.state_dir.db();
+    let mut host = host();
+    host.expect_fold_notes_after_merge()
+        .returning(|_, _| Ok(()));
+    merges_once_in(&mut host, "acme/gadgets", move || {
+        prw_store::store::open(&db)
+            .unwrap()
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE states SET state = 'no-such-state' WHERE tbl = 'pr' AND key = ?1",
+                    [KEY],
+                )
+            })
+            .unwrap();
+    });
+    merges_once_in(&mut host, "acme/widgets", || {});
+
+    let said = log_of_a_run(&mut world, &host);
+
+    assert_eq!(world.state("orders#168"), Pr::Merging);
+    assert_eq!(world.state("widgets#2"), Pr::Merged);
+    assert_named_once_and_its_repo_waits(&said);
+}
+
+#[test]
+fn a_merging_pr_whose_picture_cannot_be_read_holds_only_the_merges_of_its_repo() {
+    let mut world = World::new("bad-picture-merging");
+    world.watch(&["orders", "widgets"]);
+    world.pr(KEY, Pr::Merging, approved("a000167"));
+    world.damage_picture(KEY);
+    world.pr("orders#168", Pr::Merging, approved("a000168"));
+    world.pr("widgets#2", Pr::Merging, approved("a000002"));
+    let mut host = host();
+    host.expect_fold_notes_after_merge()
+        .returning(|_, _| Ok(()));
+    merges_once_in(&mut host, "acme/widgets", || {});
+
+    let said = log_of_a_run(&mut world, &host);
+
+    assert_eq!(world.state("orders#168"), Pr::Merging);
+    assert_eq!(world.state("widgets#2"), Pr::Merged);
+    assert_named_once_and_its_repo_waits(&said);
+}
+
+#[test]
+fn a_key_that_does_not_parse_is_skipped_with_its_line() {
+    let mut world = World::new("bad-key");
+    world.pr("no-key", Pr::Merging, approved("a000001"));
+    world.pr(KEY, Pr::Merging, approved("a000167"));
+    let mut host = host();
+    host.expect_fold_notes_after_merge()
+        .returning(|_, _| Ok(()));
+    merges_once_in(&mut host, "acme/orders", || {});
+
+    let said = log_of_a_run(&mut world, &host);
+
+    assert_eq!(world.state(KEY), Pr::Merged);
+    let named = said.iter().filter(|line| line.starts_with("no-key: "));
+    assert_eq!(named.count(), 1, "{said:?}");
+}

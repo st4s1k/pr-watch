@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR that cannot be read holds only the merges of its own repo
+
+- **Fixed** When PR Watch cannot read whether a PR is about to merge, the later PRs of its repo wait for the next check. Only one PR per repo merges at a check. The other repos go on merging. Before, no repo merged any more at that check. The log says which repo waits.
+
 ### Counting your Claude usage looks at each session log once, not at every log for every log
 
 - **Fixed** With many Claude session logs, counting your usage asked the disk about every log again for each log it read. Now PR Watch checks for old and deleted logs at most once in 10 minutes. The usage numbers stay the same.

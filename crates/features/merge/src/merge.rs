@@ -19,6 +19,7 @@ enum Turn {
     Merged,
     Refused,
     Waits,
+    NotDue,
 }
 
 pub struct Merge<'a> {
@@ -35,24 +36,30 @@ impl<'a> Merge<'a> {
             return Ok(());
         }
         let mut over: HashSet<String> = unread.iter().cloned().collect();
-        for key in PullRequest::free_keys(ctx)? {
-            let Some(_) = PullRequest::read(ctx, &key)?.filter(PullRequest::is_merging) else {
-                continue;
-            };
+        let keys = PullRequest::free_keys(ctx)?;
+        PullRequest::each(ctx, &keys, |ctx, key| {
             let pr_key: PrKey = key.parse()?;
             let name = pr_key.repo();
-            if over.contains(name) {
-                continue;
-            }
-            let turn = self.one(ctx, &key).unwrap_or_else(|why| {
-                log::action(&format!("{key}: {}", why.line));
-                Turn::Waits
-            });
-            if !matches!(turn, Turn::Refused) {
+            let turn = self.turn(ctx, key, over.contains(name));
+            if !matches!(turn, Ok(Turn::Refused | Turn::NotDue)) {
                 over.insert(name.to_string());
             }
+            turn.map(|_| ()).map_err(|why| Failure {
+                line: format!(
+                    "{}; the later PRs of {name} wait for the next check",
+                    why.line
+                ),
+                ..why
+            })
+        })
+    }
+
+    fn turn(&self, ctx: &mut Ctx, key: &str, repo_over: bool) -> Result<Turn, Failure> {
+        let merging = PullRequest::read(ctx, key)?.is_some_and(|pr| pr.is_merging());
+        if !merging || repo_over {
+            return Ok(Turn::NotDue);
         }
-        Ok(())
+        self.one(ctx, key)
     }
 
     pub fn again(ctx: &mut Ctx, key: &str) -> (bool, String) {

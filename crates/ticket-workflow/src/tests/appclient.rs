@@ -84,3 +84,34 @@ fn quit_of_an_app_that_does_not_run_says_so() {
 
     assert_eq!(quit, Ok("PR Watch is not running\n".into()));
 }
+
+#[test]
+fn quit_waits_for_an_app_that_still_types_a_chat_message() {
+    let state_dir = StateDir::new(fresh_dir("prw-quit-draining"));
+    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+    drop(Store::open_app(&state_dir).unwrap());
+    let app_dir = state_dir.clone();
+    let app = std::thread::spawn(move || {
+        let db = Store::open_app(&app_dir).unwrap();
+        let asks = Asks::on(&db);
+        let quit = loop {
+            if let Some(ask) = asks.list().unwrap().pop() {
+                break ask;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert_eq!(quit.kind, Ask::Quit);
+        let answer = json!({"ok": true, "draining": true});
+        asks.finish_ask(quit.id, true, &answer, &clock::stamp(clock::now()))
+            .unwrap();
+        std::thread::sleep(Duration::from_secs(3));
+        drop(lock);
+    });
+
+    let quit = AppClient::of(&state_dir).quit();
+    let still_runs = AppLock::is_running(&state_dir);
+
+    app.join().unwrap();
+    assert_eq!(quit, Ok("PR Watch stopped\n".into()));
+    assert_eq!(still_runs, Ok(false));
+}

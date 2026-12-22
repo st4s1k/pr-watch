@@ -244,16 +244,22 @@ mod chats {
             .json();
         assert_eq!(sent["ok"], true, "{sent}");
 
-        let quit = w.s.prw(&["quit"]);
-        assert_eq!(quit.code, 0, "{}", quit.err);
-        assert_eq!(quit.out, "PR Watch is stopping\n");
-        let actions = w.s.state().join("logs").join("actions.log");
-        assert!(wait(|| {
-            let said = std::fs::read_to_string(&actions).unwrap_or_default();
-            said.contains("app: stops once 1 chat message(s) are typed") || !server.is_running()
-        }));
-        drop(frozen);
+        let quit = std::thread::scope(|scope| {
+            let quit = scope.spawn(|| w.s.prw(&["quit"]));
+            let actions = w.s.state().join("logs").join("actions.log");
+            let types_on = wait(|| {
+                std::fs::read_to_string(&actions)
+                    .unwrap_or_default()
+                    .contains("app: stops once 1 chat message(s) are typed")
+            });
+            drop(frozen);
+            assert!(types_on, "the stop waits for the message");
+            quit.join().unwrap()
+        });
 
+        assert_eq!(quit.code, 0, "{}", quit.err);
+        assert_eq!(quit.out, "PR Watch stopped\n");
+        assert!(!server.is_running());
         assert!(wait(|| log_lines(&w, "stops", "last words") == 1));
         server.stop();
     }

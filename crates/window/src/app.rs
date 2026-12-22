@@ -39,6 +39,7 @@ use crate::welcome::Shown;
 use crate::whatsnew::WhatsNewState;
 use eframe::egui::{self, Context, Rect, Ui};
 use prw_types::computer::Computer;
+use prw_types::leave::Leave;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -671,10 +672,15 @@ impl App {
 
     fn knocked(&mut self, knock: Option<Knock>, ctx: &Context) {
         match knock {
-            Some(Knock::Quit(reason)) => self.timed("quit", |app| {
-                app.shell.set_quit_reason(reason);
+            Some(Knock::CmdQ) => self.timed("quit", |app| {
+                app.shell.set_quit_reason("cmd-q / macos");
                 let now = ctx.input(|i| i.time);
                 app.menu_chose(Choice::Quit, ctx, now);
+            }),
+            Some(Knock::Quit) => self.timed("quit", |app| {
+                app.shell.set_quit_reason(Leave::Quit.reason());
+                let now = ctx.input(|i| i.time);
+                app.panel_outside(Outside::Quit, ctx, now);
             }),
             Some(Knock::Restart) => self.shell.restart(!self.presence.is_hidden()),
             Some(Knock::Reopen) | None => {}

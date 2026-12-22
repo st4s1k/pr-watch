@@ -46,13 +46,9 @@ impl<'a> AppClient<'a> {
         let db = Store::open_cli(self.0, Role::TicketWorkflow).map_err(usage)?;
         let asks = Asks::on(&db);
         let id = asks.enqueue(Ask::Quit, &json!({}), &clock::stamp(clock::now()))?;
-        let reply = asks
-            .wait_answer(id, QUIT_ANSWER_WAIT)?
+        asks.wait_answer(id, QUIT_ANSWER_WAIT)?
             .ok_or_else(|| usage("PR Watch did not answer quit"))?;
         drop(db);
-        if reply.body["draining"] == true {
-            return Ok("PR Watch is stopping\n".into());
-        }
         Self::wait_stopped(
             || AppLock::is_running(self.0),
             std::thread::sleep,

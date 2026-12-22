@@ -1,5 +1,6 @@
 use crate::around::Around;
 use crate::reading::Reading;
+use prw_types::leave::Leave;
 use std::path::Path;
 use std::sync::mpsc::Receiver;
 
@@ -42,7 +43,7 @@ impl Quit {
 
     pub fn restart(&mut self, around: &dyn Around, shown: bool) {
         if matches!(self.state, State::Running) {
-            self.leave(around, shown, "stuck check");
+            self.leave(around, shown, Leave::Restart.reason());
         }
     }
 

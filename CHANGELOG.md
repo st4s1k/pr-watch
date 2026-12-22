@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### prw quit and prw uninstall stop PR Watch also while a review runs or a chat message is typed
+
+- **Fixed** `prw quit` and `prw uninstall` now stop PR Watch with no question in its window, also while a review runs. They return only once it has stopped, also while a chat message is on its way to its session. Before, a running review made both fail after 30 s, until you pressed **Quit** in the window. A chat message on its way let the uninstall remove files while PR Watch still ran. **Quit** in the window and the menus still asks while a review runs.
+
 ### After an update, PR Watch's own Terminal can start a second copy again
 
 - **Fixed** In the Terminal inside PR Watch, a line that sets `PR_WATCH_CONFIG` starts or asks the second copy again, also after an update or a restart. Before, the first copy's window came to the front, or its data answered, and nothing said that the variable was not used.

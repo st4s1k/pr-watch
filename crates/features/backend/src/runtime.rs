@@ -426,12 +426,8 @@ impl AppRuntime {
             let _ = sender.try_send(leave);
         } else {
             let rt = Arc::clone(self);
-            let reason = match leave {
-                Leave::Quit => "prw quit / api",
-                Leave::Restart => "stuck check",
-            };
             self.tokio.spawn(async move {
-                rt.shutdown(reason).await;
+                rt.shutdown(leave.reason()).await;
             });
         }
     }
@@ -479,7 +475,7 @@ impl AppRuntime {
             }
             Ask::Quit => {
                 let at = clock::stamp(clock::now());
-                let answer = json!({"ok": true, "draining": self.typer.left() > 0});
+                let answer = json!({"ok": true});
                 self.write_blocking_quiet(AskAnswered {
                     id,
                     ok: true,

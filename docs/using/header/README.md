@@ -75,7 +75,8 @@ thin line.
 Automatic review is on the [Repos](../repos/README.md) panel, for all repos.
 
 **Quit the app.** Quit (⌘Q, the menus, the panel) stops everything as Shut down does, then quits: the watcher, the
-review sessions and the window. A running review is named first (Quit / Cancel). Opening the app again powers the
+review sessions and the window. A running review is named first (Quit / Cancel). `ticket-workflow quit` in a
+terminal does the same with no question, and returns once the app has stopped. Opening the app again powers the
 watcher on, unless you had pressed Shut down before: then it stays off until **Power on**.
 
 ## On the right

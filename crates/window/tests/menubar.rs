@@ -14,7 +14,7 @@ use prw_window::app::App;
 use prw_window::helplinks::HelpLinks;
 use prw_window::menuaction::MenuAction;
 use prw_window::pane::Pane;
-use prw_window::panelstate::Outside;
+use prw_window::panelstate::{Outside, PanelAsk};
 use prw_window::presence::{Knock, Presence};
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, SyncSender};
@@ -173,10 +173,66 @@ fn a_click_on_the_dock_icon_shows_a_window_that_started_hidden() {
 #[test]
 fn prw_quit_ends_an_app_whose_window_started_hidden() {
     let (mut harness, knocks) = open_hidden("quit-start-hidden.json");
-    knocks.send(Knock::Quit("prw quit / api")).unwrap();
+    knocks.send(Knock::Quit).unwrap();
     harness.step();
     let commands = told(&harness);
     assert!(commands.contains(&ViewportCommand::Close), "{commands:?}");
+}
+
+fn a_review_runs(harness: &mut Harness<'static, App>) {
+    let answer = &mut harness.state_mut().state.panel.answer;
+    answer.as_mut().unwrap().running = vec!["api #209".into()];
+}
+
+#[test]
+fn prw_quit_ends_the_app_with_no_question_while_a_review_runs() {
+    let mut harness = open("quit-review-runs.json");
+    a_review_runs(&mut harness);
+    let knocks = harness.state().knocks();
+    knocks.send(Knock::Quit).unwrap();
+    harness.step();
+    let commands = told(&harness);
+    assert!(commands.contains(&ViewportCommand::Close), "{commands:?}");
+    assert_eq!(harness.state().state.panel.asking, None);
+}
+
+#[test]
+fn prw_quit_ends_the_app_whose_window_already_asks_whether_to_quit() {
+    let mut harness = open("quit-asked-already.json");
+    a_review_runs(&mut harness);
+    let knocks = harness.state().knocks();
+    knocks.send(Knock::CmdQ).unwrap();
+    harness.step();
+    knocks.send(Knock::Quit).unwrap();
+    harness.step();
+    let commands = told(&harness);
+    assert!(commands.contains(&ViewportCommand::Close), "{commands:?}");
+}
+
+#[test]
+fn prw_quit_ends_the_app_also_when_another_knock_came_just_before_it() {
+    for (name, before) in [("cmd-q", Knock::CmdQ), ("restart", Knock::Restart)] {
+        let mut harness = open(&format!("quit-after-{name}.json"));
+        a_review_runs(&mut harness);
+        let knocks = harness.state().knocks();
+        knocks.send(before).unwrap();
+        knocks.send(Knock::Quit).unwrap();
+        harness.step();
+        let commands = told(&harness);
+        assert!(commands.contains(&ViewportCommand::Close), "{commands:?}");
+    }
+}
+
+#[test]
+fn cmd_q_while_a_review_runs_asks_first() {
+    let mut harness = open("cmd-q-review-runs.json");
+    a_review_runs(&mut harness);
+    let knocks = harness.state().knocks();
+    knocks.send(Knock::CmdQ).unwrap();
+    harness.step();
+    let commands = told(&harness);
+    assert!(!commands.contains(&ViewportCommand::Close), "{commands:?}");
+    assert_eq!(harness.state().state.panel.asking, Some(PanelAsk::Quit));
 }
 
 #[test]
@@ -211,7 +267,7 @@ fn quit_ends_the_app_and_its_close_is_let_through() {
 fn cmd_q_runs_the_apps_quit_so_the_window_closes_and_its_close_is_let_through() {
     let mut harness = open("cmd-q.json");
     let knocks = harness.state().knocks();
-    knocks.send(Knock::Quit("cmd-q / macos")).unwrap();
+    knocks.send(Knock::CmdQ).unwrap();
     harness.step();
     assert!(
         told(&harness).contains(&ViewportCommand::Close),
@@ -348,7 +404,7 @@ fn a_quit_asked_of_a_hidden_window_is_taken_without_a_pass_of_ui() {
     let mut harness = open("quit-logic.json");
     let dock = harness.state().knocks();
     close_asked(&mut harness);
-    dock.send(Knock::Quit("cmd-q / macos")).unwrap();
+    dock.send(Knock::CmdQ).unwrap();
     let commands = logic_alone(&mut harness);
     assert!(commands.contains(&ViewportCommand::Close), "{commands:?}");
 }

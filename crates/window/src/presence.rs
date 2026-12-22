@@ -7,14 +7,15 @@ const SETTLING: u8 = 3;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Knock {
     Reopen,
-    Quit(&'static str),
+    CmdQ,
+    Quit,
     Restart,
 }
 
 impl From<Leave> for Knock {
     fn from(leave: Leave) -> Knock {
         match leave {
-            Leave::Quit => Knock::Quit("prw quit / api"),
+            Leave::Quit => Knock::Quit,
             Leave::Restart => Knock::Restart,
         }
     }
@@ -90,6 +91,9 @@ impl Presence {
         let knocks: Vec<Knock> = self.dock.try_iter().collect();
         if knocks.contains(&Knock::Reopen) {
             self.show(ctx);
+        }
+        if knocks.contains(&Knock::Quit) {
+            return Some(Knock::Quit);
         }
         knocks.into_iter().find(|knock| *knock != Knock::Reopen)
     }

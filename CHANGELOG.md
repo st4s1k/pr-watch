@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings › AI provider stays in its window and its rules line up
+
+- **Fixed** In a narrow window, the provider rules or a long status under **Skills & hooks** no longer pushes the page past the edge of the window. Each column head stands over its values, and the × of every rule stands in one column.
+- **Changed** When no skill is installed, **Add a skill** says where to put one, and **Save** is greyed until then.
+
 ### Settings › Repos & rules stays in its window and is easy to read
 
 - **Fixed** In a narrow window, a long repo name or the rules table no longer pushes the page of Settings › Repos & rules past the edge of the window. The same holds for a wide **Effective settings** table at any width. A long name ends in "…" and shows whole when you point at it, and a wide table scrolls sideways.

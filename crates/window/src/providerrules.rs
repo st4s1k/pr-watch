@@ -127,41 +127,7 @@ impl ProviderRulesSection<'_> {
                 outcome.changed = true;
             }
         });
-        row.col(|ui| {
-            let efforts = if rule.model.is_empty() {
-                Vec::new()
-            } else {
-                catalog
-                    .list()
-                    .iter()
-                    .find(|m| m.id == rule.model)
-                    .map(|m| m.efforts.clone())
-                    .unwrap_or_default()
-            };
-            if !rule.model.is_empty() && efforts.is_empty() {
-                let t = theme::tokens(ui.ctx());
-                ui.label(RichText::new("–").color(t.muted));
-            } else {
-                let mut effort_choices: Vec<String> = vec!["default".into()];
-                effort_choices.extend(efforts);
-                let current_effort = if rule.effort.is_empty() {
-                    "default"
-                } else {
-                    rule.effort.as_str()
-                };
-                let refs: Vec<&str> = effort_choices.iter().map(String::as_str).collect();
-                if let Some(picked) =
-                    toolparts::pick(ui, &format!("rule_effort_{idx}"), current_effort, &refs)
-                {
-                    rule.effort = if picked == "default" {
-                        String::new()
-                    } else {
-                        picked
-                    };
-                    outcome.changed = true;
-                }
-            }
-        });
+        row.col(|ui| outcome.changed |= Self::effort_cell(ui, idx, rule, catalog));
         row.col(|ui| {
             let t = theme::tokens(ui.ctx());
             let is_lit = look.lit_row == Some(idx);
@@ -170,12 +136,52 @@ impl ProviderRulesSection<'_> {
             } else if is_lit && rule.kind().is_some() {
                 ui.label(RichText::new("already here").color(t.blue));
             }
-            let name = format!("Remove provider rule {idx}");
+        });
+        row.col(|ui| {
+            let name = format!("Remove provider rule {}", idx + 1);
             if widgets::icon_button(ui, Icon::Cross, &name, false).clicked() {
                 outcome.remove = true;
             }
         });
         outcome
+    }
+
+    fn effort_cell(ui: &mut Ui, idx: usize, rule: &mut ProviderRule, catalog: &Models) -> bool {
+        let efforts = if rule.model.is_empty() {
+            Vec::new()
+        } else {
+            catalog
+                .list()
+                .iter()
+                .find(|m| m.id == rule.model)
+                .map(|m| m.efforts.clone())
+                .unwrap_or_default()
+        };
+        if !rule.model.is_empty() && efforts.is_empty() {
+            let t = theme::tokens(ui.ctx());
+            ui.add_space(ui.spacing().button_padding.x);
+            ui.label(RichText::new("–").color(t.muted));
+            return false;
+        }
+        let mut effort_choices: Vec<String> = vec!["default".into()];
+        effort_choices.extend(efforts);
+        let current_effort = if rule.effort.is_empty() {
+            "default"
+        } else {
+            rule.effort.as_str()
+        };
+        let refs: Vec<&str> = effort_choices.iter().map(String::as_str).collect();
+        if let Some(picked) =
+            toolparts::pick(ui, &format!("rule_effort_{idx}"), current_effort, &refs)
+        {
+            rule.effort = if picked == "default" {
+                String::new()
+            } else {
+                picked
+            };
+            return true;
+        }
+        false
     }
 
     pub fn ui(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
@@ -229,17 +235,19 @@ impl ProviderRulesSection<'_> {
                 lit_row: validation.as_ref().err().map(|(bad, _)| *bad),
             };
 
-            TableParts::inset(ui, |ui| {
+            toolparts::sideways(ui, "provider rules", theme::NO_GAP, |ui| {
                 TableParts::builder(ui, "provider_rules")
                     .column(Column::auto().at_least(theme::KIT_CHIP_SIZE.x))
                     .column(Column::auto().at_least(theme::KIT_TABLE_COL))
                     .column(Column::auto().at_least(theme::KIT_TABLE_COL))
                     .column(Column::auto().at_least(theme::KIT_CHIP_SIZE.x))
+                    .column(Column::auto())
                     .column(Column::auto().at_least(theme::ICON_BUTTON.x))
                     .header(TableParts::HEAD_HIGH, |mut header| {
-                        for name in ["Session", "Runs on", "Model", "Effort", ""] {
+                        for name in ["Session", "Runs on", "Model", "Effort", "", ""] {
                             header.col(|ui| {
                                 TableParts::head_cell(ui);
+                                ui.add_space(ui.spacing().button_padding.x);
                                 ui.label(RichText::new(name).color(t.muted));
                             });
                         }

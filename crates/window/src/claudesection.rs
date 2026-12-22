@@ -50,7 +50,8 @@ impl ClaudeSection<'_> {
                     });
                 }
             });
-            toolparts::muted(ui, &switch.status);
+            let status = RichText::new(&switch.status).color(theme::tokens(ui.ctx()).muted);
+            ui.add(egui::Label::new(status).wrap());
         });
         toolparts::said(ui, self.state.switches.said(&key).filter(|said| !said.ok));
         if let Some(done) = self
@@ -142,6 +143,7 @@ impl ClaudeSection<'_> {
             .color(t.text);
         egui::CollapsingHeader::new(title)
             .id_salt((name, &part.label))
+            .icon(|ui, openness, head| widgets::caret(ui, head.rect.center(), openness > 0.5))
             .show(ui, |ui| {
                 if !part.gist.is_empty() {
                     toolparts::muted(ui, &part.gist);
@@ -260,7 +262,7 @@ impl ClaudeSection<'_> {
         };
         ui.horizontal_wrapped(|ui| {
             let place =
-                RichText::new(&learned.place).color(if learned.watched { t.text } else { t.dim });
+                RichText::new(&learned.place).color(if learned.watched { t.text } else { t.faint });
             let label = ui.label(place);
             if !learned.watched {
                 label.on_hover_text("No longer watched: it applies to no start.");
@@ -333,7 +335,7 @@ impl ClaudeSection<'_> {
         let t = theme::tokens(ui.ctx());
         ui.horizontal_wrapped(|ui| {
             let place =
-                RichText::new(&item.words.place).color(if item.watched { t.text } else { t.dim });
+                RichText::new(&item.words.place).color(if item.watched { t.text } else { t.faint });
             let label = ui.label(place);
             if !item.watched {
                 label.on_hover_text("No longer watched: it applies to no start.");
@@ -410,6 +412,7 @@ impl ClaudeSection<'_> {
         };
         let mut save = false;
         let mut cancel = false;
+        let no_skill = editor.kind == "skill" && skills.is_empty();
         ui.horizontal_wrapped(|ui| {
             if let Some(picked) = toolparts::pick(ui, "Where", &shown, &options) {
                 editor.place = if picked == "Every repo" {
@@ -433,10 +436,11 @@ impl ClaudeSection<'_> {
                         "Text",
                     )
                 });
-            } else if kind == "skill" && skills.is_empty() {
-                toolparts::muted(ui, "No skill installed.");
             } else if kind == "skill" {
-                if let Some(picked) = toolparts::pick(ui, "Skill", &editor.value, skills) {
+                let picked = (!no_skill)
+                    .then(|| toolparts::pick(ui, "Skill", &editor.value, skills))
+                    .flatten();
+                if let Some(picked) = picked {
                     editor.value = picked;
                 }
             } else {
@@ -449,9 +453,15 @@ impl ClaudeSection<'_> {
                     egui::WidgetInfo::labeled(egui::accesskit::Role::TextInput, true, "File")
                 });
             }
-            save = widgets::main_button(ui, "Save").clicked();
+            save = ui
+                .add_enabled_ui(!no_skill, |ui| widgets::main_button(ui, "Save"))
+                .inner
+                .clicked();
             cancel = widgets::link(ui, "Cancel", false).clicked();
         });
+        if no_skill {
+            toolparts::muted(ui, "No skill installed: put one in ~/.claude/skills first.");
+        }
         if save {
             asks.push(ToolAsk::ClaudeSave(editor.clone()));
         }

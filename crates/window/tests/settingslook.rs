@@ -1,9 +1,13 @@
 use crate::common::{self, Told};
-use common::watching::{Watching, REPOS_WORLD};
+use common::watching::{Watching, CLAUDE_WORLD, REPOS_WORLD};
 use eframe::egui::{self, epaint::Shape, Color32, Rect, Role};
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use prw_ui::theme;
 use prw_ui::themes::Scheme;
+use prw_window::accounts::{Accounts, Login};
 use prw_window::addrepo::{AddRepo, SeenRepo};
 use prw_window::app::App;
 use prw_window::pane::Pane;
@@ -12,6 +16,7 @@ use prw_window::settings::{NarrowView, ReposTab, Section};
 use serde_json::{json, Value};
 
 const REPOS: &str = "/api/settings/repos";
+const PROVIDER: &str = "/api/settings/ai-provider";
 const LONG: &str = "customer-notification-preferences-service-dotnet";
 const WIDTHS: [f32; 3] = [480.0, 700.0, 1100.0];
 
@@ -119,8 +124,17 @@ fn answers(body: &Value) -> Vec<Told> {
 }
 
 fn page(name: &str, section: Section, width: f32, repos: &Value) -> Window {
+    let mut claude: Value = serde_json::from_str(CLAUDE_WORLD).unwrap();
+    if repos["repos"] == json!([]) {
+        claude["instructions"]["skills"] = json!([]);
+    }
+    let unwatched = &mut claude["instructions"]["items"][1];
+    unwatched["watched"] = json!(false);
+    unwatched["words"]["place"] = json!("left-repo");
     let (prw, _) = Watching::new();
-    let prw = prw.tool_read_answers(REPOS, answers(repos));
+    let prw = prw
+        .tool_read_answers(REPOS, answers(repos))
+        .tool_read_answers(PROVIDER, answers(&claude));
     common::watching::fix_clock();
     let layout = common::watching::fresh(&format!("settings-look-{name}-{width}.json"));
     let mut h = prw_ui::kit_harness::builder(&theme::SPRING_NIGHT, common::setup)
@@ -155,6 +169,35 @@ fn press(h: &mut Window, name: &str) {
 fn see(h: &mut Window, name: &str) {
     h.get_by_label(name).scroll_to_me();
     h.run_steps(6);
+}
+
+fn sign_in(h: &mut Window, claude: bool, agy: bool) {
+    let login = |signed_in| Login {
+        signed_in,
+        ..Login::default()
+    };
+    let mut accounts: Accounts =
+        serde_json::from_str(include_str!("worlds/settings.json")).unwrap();
+    accounts.provider.claude = login(claude);
+    accounts.provider.agy = Some(login(agy));
+    h.state_mut().state.settings.accounts = Some(accounts);
+    h.run_steps(4);
+}
+
+fn provider_rules(name: &str, width: f32) -> Window {
+    let mut h = page(name, Section::Claude, width, &repos_world());
+    sign_in(&mut h, true, false);
+    let rules = json!([
+        {"session": "review", "cli": "agy", "model": "", "effort": ""},
+        {"session": "fix", "cli": "claude", "model": "", "effort": ""},
+    ]);
+    h.state_mut()
+        .state
+        .settings
+        .drafts
+        .insert("sessions.provider_rules".into(), rules.to_string());
+    h.run_steps(6);
+    h
 }
 
 fn title_left(h: &Window, title: &str) -> f32 {
@@ -196,6 +239,29 @@ fn a_long_name_or_a_wide_table_never_moves_the_repos_and_rules_page() {
         h.get_by_label(title).scroll_to_me();
         h.run_steps(6);
         assert_kept_in_place(&h, title, home, &format!("grid at {width}"));
+    }
+}
+
+#[test]
+fn a_provider_rule_or_a_long_status_never_moves_the_ai_provider_page() {
+    let title = "AI providers, sign-ins, your instructions, models, and skills.";
+    for width in WIDTHS {
+        let plain = page("ai-plain", Section::Claude, width, &empty_world());
+        let home = title_left(&plain, title);
+        let rules = provider_rules("ai-rules", width);
+        assert_kept_in_place(&rules, title, home, &format!("rules at {width}"));
+
+        let mut skills = page("ai-skills", Section::Claude, width, &repos_world());
+        press(&mut skills, "Skills & hooks");
+        skills.get_by_label(title).scroll_to_me();
+        skills.run_steps(6);
+        assert_kept_in_place(&skills, title, home, &format!("skills at {width}"));
+
+        let mut none = page("ai-no-skill", Section::Claude, width, &empty_world());
+        press(&mut none, "Add a skill");
+        none.get_by_label(title).scroll_to_me();
+        none.run_steps(6);
+        assert_kept_in_place(&none, title, home, &format!("no skill at {width}"));
     }
 }
 
@@ -294,6 +360,41 @@ fn an_empty_list_says_how_to_make_its_first_one() {
 }
 
 #[test]
+fn a_skill_cannot_be_saved_while_none_is_installed() {
+    let mut h = page("no-skill", Section::Claude, 700.0, &empty_world());
+    press(&mut h, "Add a skill");
+    h.get_by_label("No skill installed: put one in ~/.claude/skills first.");
+    let save = h.get_by_role_and_label(Role::Button, "Save");
+    assert!(save.accesskit_node().is_disabled());
+}
+
+#[test]
+fn provider_rules_line_up_under_their_heads_and_their_crosses_in_one_column() {
+    let h = provider_rules("provider-columns", 1100.0);
+    for (head, value) in [("Session", "Review"), ("Runs on", "Antigravity")] {
+        let left = words_at(&h, head).rect.left();
+        let table = Rect::everything_below(words_at(&h, head).rect.bottom());
+        let value = long_name_in(&h, table, value);
+        assert!(
+            (value.rect.left() - left).abs() <= 1.0,
+            "{head} at {left}, {:?} at {}",
+            value.words,
+            value.rect.left()
+        );
+    }
+    let cross = |n: usize| {
+        let name = format!("Remove provider rule {n}");
+        h.get_by_label(&name).rect().left()
+    };
+    assert!(
+        (cross(1) - cross(2)).abs() <= 0.5,
+        "the crosses stand at {} and {}",
+        cross(1),
+        cross(2)
+    );
+}
+
+#[test]
 fn a_presets_fields_start_in_one_column_and_a_wrong_repo_is_counted_from_one() {
     let mut h = repos_page("preset", ReposTab::GroupsPresets, 700.0, &repos_world());
     let repos = &mut h.state_mut().state.settings.tools.repos;
@@ -321,12 +422,15 @@ fn a_presets_fields_start_in_one_column_and_a_wrong_repo_is_counted_from_one() {
 #[test]
 fn quiet_words_are_readable_in_every_theme() {
     let mut rules = repos_page("quiet-rules", ReposTab::Rules, 1100.0, &repos_world());
+    let mut claude: Window = page("quiet-ai", Section::Claude, 1100.0, &repos_world());
+    see(&mut claude, "Your instructions");
     for scheme in Scheme::ALL {
-        theme::install(&rules.ctx, scheme.palette);
-        rules.run_steps(3);
-        let quiet = words_at(&rules, "Not reviewed").colour;
-        let contrast = theme::contrast(quiet, scheme.palette.bg);
-        assert!(contrast >= 4.5, "in {}: {contrast:.1}", scheme.id);
+        for (h, words) in [(&mut rules, "Not reviewed"), (&mut claude, "left-repo")] {
+            theme::install(&h.ctx, scheme.palette);
+            h.run_steps(3);
+            let contrast = theme::contrast(words_at(h, words).colour, scheme.palette.bg);
+            assert!(contrast >= 4.5, "{words} in {}: {contrast:.1}", scheme.id);
+        }
     }
 }
 

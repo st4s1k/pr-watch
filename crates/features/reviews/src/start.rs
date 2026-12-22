@@ -337,24 +337,35 @@ impl<'a> Start<'a> {
             news.join(", ")
         )
         };
+        let step = Self::pass_step(pr, head, by_hand, pass_info);
+        let folder = Self::not_a_checkout(pr, gh_repo);
+        match pass_info {
+            Some(info) => format!("{step}{since}\n{info}\n{folder}"),
+            None => format!("{step}{since} {folder}"),
+        }
+    }
+
+    fn pass_step(pr: &PrKey, head: &str, by_hand: bool, pass_info: Option<&str>) -> String {
+        let (repo, number) = (pr.repo(), pr.number());
         if let Some(info) = pass_info {
             let locked = Self::locked_head(info, head);
             return format!(
-                "PR Watch already claimed and locked this PR (step 1 is done). Start at step 2 with `pr-watch review heartbeat {} {} --step 2` and finish with `pr-watch review end-pass {} {} --head {locked}`.{since}\n{info}\n{}",
-                pr.repo(),
-                pr.number(),
-                pr.repo(),
-                pr.number(),
-                Self::not_a_checkout(pr, gh_repo)
+                "PR Watch already claimed and locked this PR (step 1 is done). Start at step 2 with `pr-watch review heartbeat {repo} {number} --step 2` and finish with `pr-watch review end-pass {repo} {number} --head {locked}`."
             );
         }
+        let full = if by_hand { " --full" } else { "" };
         format!(
-            "The PR is at head {head}. Run a new pass: `pr-watch review start-pass {} {}{}`.{since} {}",
-            pr.repo(),
-            pr.number(),
-            if by_hand { " --full" } else { "" },
-            Self::not_a_checkout(pr, gh_repo)
+            "The PR is at head {head}. Run a new pass: `pr-watch review start-pass {repo} {number}{full}`."
         )
+    }
+
+    fn resumed_words(pr: &PrKey, head: &str, by_hand: bool, pass_info: Option<&str>) -> String {
+        let go_on = prw_sessions::record::GO_ON;
+        let step = Self::pass_step(pr, head, by_hand, pass_info);
+        match pass_info {
+            Some(info) => format!("{go_on}\n{step}\n{info}"),
+            None => format!("{go_on}\n{step}"),
+        }
     }
 
     pub fn not_a_checkout(pr: &PrKey, gh_repo: &str) -> String {
@@ -461,7 +472,7 @@ impl<'a> Start<'a> {
         }
         .ready(state_dir)
         .map_err(prw_sessions::Error::from)?;
-        let (pre_locked, pass_info) = if !picture.mine && short.is_none() {
+        let (pre_locked, pass_info) = if Self::locks_its_pr(&picture, short) {
             match self.pre_lock_in(lane, &pr_key, pass, resuming, by_hand)? {
                 PreLock::None => (None, None),
                 PreLock::Blocked => return Ok(None),
@@ -601,7 +612,7 @@ impl<'a> Start<'a> {
             return Ok(PreLock::None);
         };
         let key = pr_key.to_string();
-        if !resuming && lane.read(|ctx| Self::unstarted_at_head(ctx, &key))?? {
+        if lane.read(|ctx| Self::unstarted_at_head(ctx, &key))?? {
             return Ok(PreLock::None);
         }
         let repo = pr_key.repo();
@@ -666,6 +677,10 @@ impl<'a> Start<'a> {
         })
     }
 
+    fn locks_its_pr(picture: &Picture, short: Option<&crate::short::Kind>) -> bool {
+        !picture.mine && short.is_none()
+    }
+
     fn unstarted_at_head(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
         let Some(head) = keep::Keep::on(ctx.conn).note_get(UNSTARTED, key)? else {
             return Ok(false);
@@ -687,16 +702,9 @@ impl<'a> Start<'a> {
         let pr_key = input.pr_key;
         let picture = input.picture;
         if input.resuming {
-            return Ok(if let Some(info) = input.pass_info {
-                let locked = Self::locked_head(info, picture.head_str());
-                format!(
-                    "{}\nPR Watch already claimed and locked this PR (step 1 is done). Start at step 2 with `pr-watch review heartbeat {} {} --step 2` and finish with `pr-watch review end-pass {} {} --head {locked}`.\n{info}",
-                    prw_sessions::record::GO_ON,
-                    pr_key.repo(),
-                    pr_key.number(),
-                    pr_key.repo(),
-                    pr_key.number(),
-                )
+            let locks = Self::locks_its_pr(picture, input.short);
+            return Ok(if locks {
+                Self::resumed_words(pr_key, picture.head_str(), input.by_hand, input.pass_info)
             } else {
                 prw_sessions::record::GO_ON.to_string()
             });

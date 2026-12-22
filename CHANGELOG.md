@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A resumed review that cannot start asks for changes on the teammate's PR only once
+
+- **Fixed** When you resumed a review and its session could not start again, PR Watch posted a change request on the teammate's PR and dismissed it again at every check. Now it does so once for each head of the PR, as for any other review. The next checks start the session first, and the session then posts the change request itself.
+
 ### A finding your session already has no longer offers Send to my session
 
 - **Fixed** On a card of My PRs, a finding PR Watch already told your session about has no **Send to my session** button while it waits for the answer. **Send all to my session** goes away when your session was told of every open finding. Before, both stayed, and a press sent the same finding a second time. A new finding, a finding opened again, or a session you stopped telling brings them back.

@@ -1341,13 +1341,21 @@ mod parts {
     }
 
     fn starts(w: &mut World, mocks: &Mocks) -> bool {
+        start_one(w, mocks, false)
+    }
+
+    fn resumes(w: &mut World, mocks: &Mocks) -> bool {
+        start_one(w, mocks, true)
+    }
+
+    fn start_one(w: &mut World, mocks: &Mocks, resuming: bool) -> bool {
         w.ctx(|state_dir, sessions, programs, ctx| {
             ReviewParts {
                 host: Some(&mocks.host),
                 ..mocks.reviews(state_dir, sessions, programs)
             }
             .start()
-            .start_one(ctx, KEY, false)
+            .start_one(ctx, KEY, resuming)
         })
     }
 
@@ -1400,6 +1408,81 @@ mod parts {
             assert!(!starts(&mut w, &mocks));
             assert_no_lock_and_no_claim(&w);
         }
+    }
+
+    #[test]
+    fn a_resumed_review_that_fails_again_at_the_same_head_writes_nothing_more_on_the_pr() {
+        let mut w = World::new("unstarted-resumed");
+        setup_launch(&mut w, false);
+        let mocks = posting_and_dismissing("a000301", 1);
+        launch_fails(&mut w, 3);
+        w.gone_on_end();
+
+        for _ in 0..3 {
+            assert!(!resumes(&mut w, &mocks));
+            assert_no_lock_and_no_claim(&w);
+        }
+    }
+
+    fn resumed_words(
+        w: &mut World,
+        short: Option<&crate::short::Kind>,
+        pass_info: Option<&str>,
+    ) -> String {
+        w.ctx(|_, _, _, ctx| {
+            Start::input_words(
+                ctx,
+                KEY,
+                &InputWords {
+                    pr_key: &KEY.parse().unwrap(),
+                    picture: &ctx.picture(KEY).unwrap(),
+                    gh_repo: "github.com/acme/orders",
+                    short,
+                    resuming: true,
+                    by_hand: true,
+                    pass_info,
+                },
+            )
+            .unwrap()
+        })
+    }
+
+    #[test]
+    fn a_resumed_review_without_its_lock_is_told_to_start_the_pass() {
+        let mut w = World::new("resumed-words-unlocked");
+        setup_launch(&mut w, false);
+        let words = resumed_words(&mut w, None, None);
+        assert!(words.starts_with("Go on where you stopped.\n"), "{words}");
+        assert!(
+            words.contains("`pr-watch review start-pass orders 301 --full`"),
+            "{words}"
+        );
+    }
+
+    #[test]
+    fn a_resumed_review_with_its_lock_goes_on_at_step_2() {
+        let mut w = World::new("resumed-words-locked");
+        setup_launch(&mut w, false);
+        assert_eq!(
+            resumed_words(&mut w, None, Some("head: b000301\nlock: 9001\n")),
+            "Go on where you stopped.\nPR Watch already claimed and locked this PR (step 1 is done). Start at step 2 with `pr-watch review heartbeat orders 301 --step 2` and finish with `pr-watch review end-pass orders 301 --head b000301`.\nhead: b000301\nlock: 9001\n"
+        );
+    }
+
+    #[test]
+    fn a_resumed_pass_that_takes_no_lock_is_only_told_to_go_on() {
+        let mut own = World::new("resumed-words-mine");
+        setup_launch(&mut own, true);
+        assert_eq!(
+            resumed_words(&mut own, None, None),
+            "Go on where you stopped."
+        );
+        let mut short = World::new("resumed-words-short");
+        setup_launch(&mut short, false);
+        assert_eq!(
+            resumed_words(&mut short, Some(&crate::short::CONFLICT), None),
+            "Go on where you stopped."
+        );
     }
 
     #[test]

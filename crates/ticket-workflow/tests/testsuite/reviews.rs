@@ -6045,6 +6045,34 @@ mod reviews_start_fault {
                 .count();
         assert_eq!(posts, 1);
     }
+
+    fn goes_on_in_its_conversation(w: &World) {
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        let keep = prw_store::keep::Keep::on(&db);
+        let queued = keep.note_get("queue", "orders#201").unwrap().unwrap();
+        let mut entry: Value = serde_json::from_str(&queued).unwrap();
+        entry["resume_head"] = entry["head"].clone();
+        keep.note_put("queue", "orders#201", &entry.to_string())
+            .unwrap();
+    }
+
+    #[test]
+    fn a_resumed_pass_whose_session_cannot_start_asks_for_changes_on_the_pr_only_once() {
+        let w = World::alone(CONFIG);
+        github(&w);
+        check(&w, T1);
+        goes_on_in_its_conversation(&w);
+        for now in [T1_5, T1_9, T1_11] {
+            check(&w, now);
+        }
+        let seen = w.s.github_seen();
+        let calls = |word: &str| seen.iter().filter(|call| call.starts_with(word)).count();
+        assert_eq!(calls("POST repos/acme/orders/pulls/201/reviews"), 1);
+        assert_eq!(
+            calls("PUT repos/acme/orders/pulls/201/reviews/9001/dismissals"),
+            1
+        );
+    }
 }
 
 mod reviews_words {

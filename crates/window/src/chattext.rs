@@ -9,6 +9,7 @@ use eframe::egui::{
 };
 use prw_ui::codeblock::CodeBlock;
 use prw_ui::codespan::{CodeJob, Coded};
+use prw_ui::splitrow::SplitRow;
 use prw_ui::theme::{self, Palette};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -582,21 +583,22 @@ impl ChatView<'_> {
         file: &mut Option<PathBuf>,
     ) -> Option<Response> {
         let t = theme::tokens(ui.ctx());
+        let column = (0..items.len())
+            .map(|at| SplitRow::label_w(ui, &marker(at)).ceil())
+            .fold(theme::LIST_MARK, f32::max);
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
             let mut merged = None;
             for (at, item) in items.iter().enumerate() {
                 let response = ui
                     .horizontal_top(|ui| {
-                        ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
-                        let marker = marker(at);
-                        let column = theme::PAD + theme::SMALL_GAP;
+                        ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
                         ui.allocate_ui_with_layout(
                             Vec2::new(column, theme::ROW),
                             eframe::egui::Layout::top_down(Align::RIGHT),
                             |ui| {
                                 ui.add(
-                                    Label::new(RichText::new(marker).color(t.muted))
+                                    Label::new(RichText::new(marker(at)).color(t.muted))
                                         .selectable(false),
                                 );
                             },

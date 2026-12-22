@@ -906,6 +906,7 @@ pub const CODE_EDGE_WIDTH: f32 = 1.0;
 pub const CODE_HANG: i8 = 4;
 pub const CODE_CORNER: u8 = 3;
 pub const INLINE_LINE_GAP: f32 = 3.0;
+pub const LIST_MARK: f32 = 14.0;
 pub const SECTION_GAP: f32 = 8.0;
 pub const ROW_GAP: f32 = 4.0;
 pub const BAR_GAP: f32 = 10.0;

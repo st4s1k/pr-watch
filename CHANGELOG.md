@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Numbered lists in a chat and a draft line up
+
+- **Fixed** In a list, the words start at the same place on every line and stand clear of the number, also from 10 on. Before, the words touched the number, and a number of two digits moved its line to the right.
+
 ### The Stages map fits a narrow window, and its words stay in their boxes
 
 - **Fixed** In a narrow window, Stages shows its list above the map, and the map takes the whole width. Before, the map had a thin strip beside the list and ran out of the dialog.

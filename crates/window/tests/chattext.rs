@@ -1339,3 +1339,44 @@ fn bold_with_code_inside_shows_no_stars_and_keeps_both_marks() {
         "bold words and code apart stay apart"
     );
 }
+
+fn blocks_harness(text: &str) -> Harness<'static> {
+    let blocks = ChatText::blocks(text);
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, crate::common::setup)
+        .with_size(egui::vec2(320.0, 400.0))
+        .build_ui(move |ui| {
+            let _ = ChatView { blocks: &blocks }.show(ui);
+        });
+    harness.run();
+    harness
+}
+
+#[test]
+fn a_lists_marks_stand_on_one_line_and_apart_from_words_that_start_at_the_same_x() {
+    let numbered =
+        blocks_harness("1. one\n2. two\n3. three\n4. four\n5. five\n6. six\n7. seven\n8. eight\n9. **nine**\n10. **ten**");
+    let words = [("1.", "one"), ("9.", "nine"), ("10.", "ten")];
+    let one = numbered.get_by_label("1.").rect();
+    let left = numbered.get_by_label("one").rect().left();
+    for (mark, item) in words {
+        let mark_rect = numbered.get_by_label(mark).rect();
+        let item_rect = numbered.get_by_label(item).rect();
+        assert!(
+            item_rect.left() - mark_rect.right() >= theme::SMALL_GAP - 0.5,
+            "{mark} touches its words: {mark_rect:?}, {item_rect:?}"
+        );
+        assert!(
+            (item_rect.left() - left).abs() < 0.5,
+            "{item} starts at {}, not at {left}",
+            item_rect.left()
+        );
+        assert!(
+            (mark_rect.height() - one.height()).abs() < 0.5,
+            "{mark} breaks over two lines"
+        );
+    }
+    let bullets = blocks_harness("- one");
+    let gap =
+        bullets.get_by_label("one").rect().left() - bullets.get_by_label("\u{2022}").rect().right();
+    assert!(gap >= theme::SMALL_GAP - 0.5, "a bullet's gap: {gap}");
+}

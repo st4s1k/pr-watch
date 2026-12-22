@@ -6,6 +6,7 @@ use prw_pr::pr::Pr;
 use prw_sessions::testhelp::TestSessions;
 use prw_store::checkouts::{FIX_STOPPED, UNSAVED};
 use prw_store::prjob::MockJobSpawning;
+use prw_store::testhelp::TestDb;
 
 use crate::world::{commented, picture, Mocks, World, FIRST, KEY, NOW};
 
@@ -173,6 +174,38 @@ fn the_third_failed_fix_start_puts_the_pr_in_your_call_with_the_reason() {
         why.starts_with("The fix session did not start 3 times: orders: could not clone"),
         "{why}"
     );
+    assert_eq!(world.note("fixfails", &job), None);
+}
+
+#[test]
+fn a_failed_move_to_your_call_keeps_the_count_so_the_next_failed_start_moves_the_pr() {
+    let mut world = World::holding("failed-move", Pr::Fixing, commented());
+    world.found("f1");
+    world.auto_fix();
+    let job = world.job();
+    let mut mocks = Mocks::default();
+    mocks
+        .host
+        .expect_clone_repo()
+        .times(4)
+        .returning(|_, _| Err(Failed::Said("could not clone".into())));
+    checked(&mut world, &mocks);
+    checked(&mut world, &mocks);
+
+    TestDb::refuse_updates(&world.state_dir.db(), "states", "locked").unwrap();
+    checked(&mut world, &mocks);
+    assert_eq!(world.state(), Pr::Fixing);
+    assert_eq!(world.note("fixfails", &job).as_deref(), Some("2"));
+
+    TestDb::accept_updates(&world.state_dir.db(), "states").unwrap();
+    checked(&mut world, &mocks);
+    assert_eq!(world.state(), Pr::YourCall);
+    let why = world.why();
+    assert!(
+        why.starts_with("The fix session did not start 3 times"),
+        "{why}"
+    );
+    assert_eq!(world.note("fixfails", &job), None);
 }
 
 fn with_a_copy(world: &World, changed: impl Fn() -> Vec<String> + Send + 'static) -> Mocks {

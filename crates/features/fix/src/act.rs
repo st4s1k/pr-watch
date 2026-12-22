@@ -417,12 +417,6 @@ impl Act<'_> {
             .and_then(|count| count.parse().ok())
             .unwrap_or(0);
         let decision = ActRule::decide_failed_start(job, failed, &why.to_string());
-        Shell {
-            reg: ctx.reg,
-            now: ctx.now,
-        }
-        .apply_changes(ctx.conn, &decision.changes)
-        .map_err(ShellError::into_failure)?;
         if let Some(because) = decision.actions.first() {
             log::action(&format!("{key}: {because}"));
             YourCall {
@@ -434,6 +428,12 @@ impl Act<'_> {
             }
             .send(ctx, fixes.git, fixes.host)?;
         }
+        Shell {
+            reg: ctx.reg,
+            now: ctx.now,
+        }
+        .apply_changes(ctx.conn, &decision.changes)
+        .map_err(ShellError::into_failure)?;
         Ok(())
     }
 

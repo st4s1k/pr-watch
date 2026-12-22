@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR whose fix session did not start 3 times goes to Your call at the next check, also when the first try to move it failed
+
+- **Fixed** When a fix session does not start 3 times, its PR moves to Your call. If that move fails, PR Watch now tries one more start at the next check. If that start fails too, the PR moves then. Before, it tried 3 more starts first.
+
 ### A ticket moved to another repo leaves no empty checkout behind in the old one
 
 - **Fixed** When a ticket moves to another repo, PR Watch removes its checkout in the old repo at a check soon after. Before, each move left a full copy of the old repo on your disk for good. A checkout with a change or an unpushed commit stays, and the log says where.

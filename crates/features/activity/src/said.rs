@@ -23,13 +23,6 @@ impl Said {
         }
     }
 
-    fn capitalised(text: &str) -> String {
-        let mut chars = text.chars();
-        chars.next().map_or(String::new(), |first| {
-            first.to_uppercase().chain(chars).collect()
-        })
-    }
-
     fn update(text: &str) -> Option<Self> {
         let rest = text.strip_prefix("pr-watch ")?;
         let (how, rest) = match rest.strip_prefix("auto-updated ") {
@@ -117,7 +110,7 @@ impl Said {
             });
         }
         if SETTINGS_LINES.iter().any(|start| text.starts_with(start)) {
-            return Some(Self::config(Self::capitalised(text)));
+            return Some(Self::config(prw_types::capital::capital(text)));
         }
         if let Some(done) = Self::update(text) {
             return Some(done);

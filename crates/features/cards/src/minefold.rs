@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use crate::mineentry::{list, short, text, truthy, Entry};
 use crate::mineitems::{js_string, Item, MineItems};
 use crate::mineowners::{Group, Groups};
-use crate::ready::capital;
+use prw_types::capital::capital;
 
 const NAMES: [&str; 7] = [
     "Review",

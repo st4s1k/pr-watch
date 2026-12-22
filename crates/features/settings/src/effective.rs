@@ -693,12 +693,6 @@ pub fn refused(rank: i64, to: i64) -> String {
         3 | 2 => "Authors",
         _ => "Each repo",
     };
-    let capital = |text: &str| {
-        let mut c = text.chars();
-        c.next().map_or(String::new(), |f| {
-            f.to_uppercase().collect::<String>() + c.as_str()
-        })
-    };
     if rank == to {
         String::new()
     } else if to == 0 {
@@ -726,7 +720,7 @@ pub fn refused(rank: i64, to: i64) -> String {
         let (winner, loser) = if rank > to { (rank, to) } else { (to, rank) };
         format!(
             "{} always wins over {}: it stays in {}. {how}",
-            capital(kind[place(winner)]),
+            prw_types::capital::capital(kind[place(winner)]),
             kind[place(loser)],
             stays(rank)
         )

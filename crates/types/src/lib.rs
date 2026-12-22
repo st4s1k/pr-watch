@@ -2,6 +2,7 @@ pub mod accountid;
 pub mod askfor;
 pub mod awakeclock;
 pub mod binary;
+pub mod capital;
 pub mod chatid;
 pub mod claim;
 pub mod clock;

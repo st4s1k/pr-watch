@@ -315,10 +315,7 @@ impl Claude {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(|raw| {
-                let mut chars = raw.chars();
-                let title = chars.next().map_or_else(String::new, |first| {
-                    first.to_uppercase().chain(chars).collect()
-                });
+                let title = prw_types::capital::capital(raw);
                 if title.to_lowercase().ends_with("plan") {
                     title
                 } else {

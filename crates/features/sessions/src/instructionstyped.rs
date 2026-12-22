@@ -199,10 +199,7 @@ impl InstructionsTyped<'_> {
         if !skill.is_empty() && !skills.contains(&skill) {
             choices.push([skill.clone(), format!("{skill} · gone")]);
         }
-        let mut first = gone.chars();
-        let said = first.next().map_or(String::new(), |c| {
-            c.to_uppercase().collect::<String>() + first.as_str()
-        });
+        let said = prw_types::capital::capital(&gone);
         MineSkill {
             skill,
             gone,

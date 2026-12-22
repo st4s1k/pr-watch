@@ -9,7 +9,7 @@ use crate::mineitems::js_string;
 use crate::mineownerline::OwnerLine;
 use crate::minereplies::Replies;
 use crate::minewait::WaitBody;
-use crate::ready::capital;
+use prw_types::capital::capital;
 
 const FINDING_MARKS: [(&str, &str); 3] = [
     ("done", "Done"),

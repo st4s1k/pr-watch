@@ -5,9 +5,9 @@ use serde_json::{json, Value};
 use crate::did::Did;
 use crate::mineentry::{list, said, text, truthy};
 use crate::minequeue::{hours_start, queued_review_starts};
-use crate::ready::capital;
 use crate::reviewgo::ReviewGo;
 use crate::reviewrun::ReviewRun;
+use prw_types::capital::capital;
 
 const SHOWN: usize = 3;
 const MODEL_TIP: &str = "The model it runs with: Settings › AI provider › Model per kind";

@@ -59,13 +59,9 @@ impl<'a> Export<'a> {
             let one = repos.iter().find(|one| one.name.as_str() == pr.repo())?;
             Some(one.pr_url(pr.number()))
         });
-        let mut kind = session.kind.word().chars();
         let title = format!(
-            "{}{} session: {}",
-            kind.next()
-                .map(|first| first.to_uppercase().to_string())
-                .unwrap_or_default(),
-            kind.as_str(),
+            "{} session: {}",
+            prw_types::capital::capital(session.kind.word()),
             place(session)
         );
         let facts = vec![

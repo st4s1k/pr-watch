@@ -103,7 +103,7 @@ impl UsageWords {
         } else {
             format!("read {}", Self::at(reading.at, now))
         };
-        let name = reading.kind.as_deref().map(Self::plan_name);
+        let name = reading.kind.as_deref().map(prw_types::capital::capital);
         let window = reading
             .window
             .map(|window| format!(" · 5 h window {} %", Self::percent(window)));
@@ -114,14 +114,6 @@ impl UsageWords {
             Self::at(reading.week_reset, now),
             window.unwrap_or_default()
         )
-    }
-
-    fn plan_name(kind: &str) -> String {
-        let mut letters = kind.chars();
-        letters
-            .next()
-            .map(|first| first.to_uppercase().chain(letters).collect())
-            .unwrap_or_default()
     }
 
     pub fn share_line(week: Option<f64>, window: Option<f64>) -> Option<String> {

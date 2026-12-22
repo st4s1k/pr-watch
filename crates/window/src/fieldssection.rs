@@ -496,7 +496,9 @@ impl FieldsSection<'_> {
                         header.col(|ui| {
                             TableParts::head_cell(ui);
                             ui.add_space(ui.spacing().button_padding.x);
-                            ui.label(RichText::new(capital(what)).color(t.muted));
+                            ui.label(
+                                RichText::new(prw_types::capital::capital(what)).color(t.muted),
+                            );
                         });
                     }
                 })
@@ -738,11 +740,4 @@ impl FieldsSection<'_> {
         }
         asks.extend(tool.into_iter().map(Box::new).map(SettingsAsk::Tool));
     }
-}
-
-fn capital(words: &str) -> String {
-    let mut chars = words.chars();
-    chars.next().map_or_else(String::new, |first| {
-        first.to_uppercase().chain(chars).collect()
-    })
 }

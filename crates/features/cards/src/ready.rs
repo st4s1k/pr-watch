@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 
 use prw_store::checkouts;
+use prw_types::capital::capital;
 use prw_types::clock;
 
 use prw_pr::call;
@@ -20,13 +21,6 @@ pub(crate) fn tally(len: usize) -> u32 {
 
 pub(crate) fn plural(count: u32, one: &str) -> String {
     format!("{count} {one}{}", if count == 1 { "" } else { "s" })
-}
-
-pub(crate) fn capital(words: &str) -> String {
-    let mut letters = words.chars();
-    letters.next().map_or_else(String::new, |first| {
-        first.to_uppercase().chain(letters).collect()
-    })
 }
 
 fn point(number: u32, kind: &str, say: &str, owner: &str, act: Option<&str>) -> Value {

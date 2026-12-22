@@ -76,11 +76,7 @@ impl Thread {
         {
             return own.to_string();
         }
-        let mut letters = now.chars();
-        match letters.next() {
-            Some(first) => first.to_uppercase().chain(letters).collect(),
-            None => String::new(),
-        }
+        prw_types::capital::capital(now)
     }
 }
 

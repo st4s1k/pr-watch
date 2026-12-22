@@ -418,12 +418,9 @@ impl Instructions<'_> {
         if missing.is_empty() {
             return Ok(skill);
         }
-        let mut first = missing.chars();
-        Err(InstructionsError::Refused(
-            first.next().map_or(String::new(), |letter| {
-                letter.to_uppercase().collect::<String>() + first.as_str()
-            }),
-        ))
+        Err(InstructionsError::Refused(prw_types::capital::capital(
+            &missing,
+        )))
     }
 }
 

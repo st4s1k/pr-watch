@@ -447,184 +447,133 @@ fn main_moved_with_devboard_rust_runs_its_free_steps() {
     assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
 }
 
-fn moved_over(main_gained: &str, own: &str) -> Kit {
+fn moved_over(main_gained: &str, own: &[&str]) -> Kit {
     let mut w = moved(&[]);
     w.changed_ranges = vec![
         ("item..item'".into(), vec![main_gained.into()]),
-        ("origin/main...item'".into(), vec![own.into()]),
+        (
+            "origin/main...item'".into(),
+            own.iter().map(|s| (*s).into()).collect(),
+        ),
     ];
     w
 }
 
-#[test]
-fn a_window_change_replayed_over_new_devboard_code_is_checked_again() {
-    let mut w = moved_over("dev/board-window/src/x.rs", "crates/window/src/a.rs");
-    assert_eq!(
-        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-        Some("item'")
-    );
-    assert_eq!(w.steps_of("cargo"), ["cargo full item'"]);
+struct ReplayCase {
+    main_gained: &'static str,
+    own: &'static [&'static str],
+    expected: Option<&'static str>,
 }
 
 #[test]
-fn an_app_crate_change_replayed_over_new_devboard_code_is_checked_again() {
-    let mut w = moved_over("dev/board-window/src/x.rs", "crates/app/src/a.rs");
-    assert_eq!(
-        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-        Some("item'")
-    );
-    assert_eq!(w.steps_of("cargo"), ["cargo full item'"]);
-}
+fn a_replayed_build_is_checked_again_only_where_the_new_code_and_its_own_meet() {
+    let cases = [
+        ReplayCase {
+            main_gained: "dev/board-window/src/x.rs",
+            own: &["crates/window/src/a.rs"],
+            expected: Some("cargo full item'"),
+        },
+        ReplayCase {
+            main_gained: "dev/board-window/src/x.rs",
+            own: &["crates/app/src/a.rs"],
+            expected: Some("cargo full item'"),
+        },
+        ReplayCase {
+            main_gained: "docs/a.md",
+            own: &["crates/window/src/a.rs"],
+            expected: None,
+        },
+        ReplayCase {
+            main_gained: "dev/board-window/src/x.rs",
+            own: &["crates/prw/src/help.rs"],
+            expected: None,
+        },
+        ReplayCase {
+            main_gained: "crates/prw/src/help.rs",
+            own: &["dev/board-window/src/x.rs"],
+            expected: None,
+        },
+        ReplayCase {
+            main_gained: "crates/ui/src/a.rs",
+            own: &["dev/board-window/src/x.rs"],
+            expected: Some("cargo full dev/board-window item'"),
+        },
+        ReplayCase {
+            main_gained: "crates/window/src/a.rs",
+            own: &["dev/board-window/src/x.rs"],
+            expected: Some("cargo full dev/board-window item'"),
+        },
+        ReplayCase {
+            main_gained: "Cargo.toml",
+            own: &["dev/board-window/src/x.rs"],
+            expected: Some("cargo full dev/board-window item'"),
+        },
+        ReplayCase {
+            main_gained: "crates/codeguard/tests/code.rs",
+            own: &["dev/board-window/src/x.rs"],
+            expected: Some("cargo full dev/board-window item'"),
+        },
+        ReplayCase {
+            main_gained: "crates/codeguard/tests/rules.rs",
+            own: &["dev/board-window/src/x.rs"],
+            expected: Some("cargo full dev/board-window item'"),
+        },
+        ReplayCase {
+            main_gained: ".github/workflows/linux-check.yml",
+            own: &["dev/board-window/src/x.rs"],
+            expected: Some("cargo full dev/board-window item'"),
+        },
+        ReplayCase {
+            main_gained: ".github/actions/kept-build/action.yml",
+            own: &["crates/prw/src/help.rs"],
+            expected: Some("cargo full item'"),
+        },
+        ReplayCase {
+            main_gained: "crates/ui/assets/fonts/a.ttf",
+            own: &["dev/board-window/src/x.rs"],
+            expected: Some("cargo full dev/board-window item'"),
+        },
+        ReplayCase {
+            main_gained: "dev/board-window/fixtures/a.json",
+            own: &["dev/board-window/src/x.rs"],
+            expected: Some("cargo full dev/board-window item'"),
+        },
+        ReplayCase {
+            main_gained: "crates/prw/src/b.rs",
+            own: &["dev/board-window/src/x.rs", "crates/prw/src/help.rs"],
+            expected: Some("cargo full dev/board-window item'"),
+        },
+        ReplayCase {
+            main_gained: "dev/cargo-slot/src/b.rs",
+            own: &["dev/cargo-slot/src/a.rs"],
+            expected: Some("cargo full dev/cargo-slot item'"),
+        },
+        ReplayCase {
+            main_gained: "docs/a.md",
+            own: &["crates/prw/src/help.rs"],
+            expected: None,
+        },
+        ReplayCase {
+            main_gained: "dev/board-window/src/x.rs",
+            own: &["crates/ui/src/lib.rs"],
+            expected: Some("cargo full dev/board-window item'"),
+        },
+    ];
 
-#[test]
-fn a_window_change_replayed_over_only_docs_is_not_checked_again() {
-    let mut w = moved_over("docs/a.md", "crates/window/src/a.rs");
-    assert_eq!(
-        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-        Some("item'")
-    );
-    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
-}
-
-#[test]
-fn an_app_change_that_does_not_build_with_the_devboard_replayed_over_its_code_is_not_checked_again()
-{
-    let mut w = moved_over("dev/board-window/src/x.rs", "crates/prw/src/help.rs");
-    assert_eq!(
-        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-        Some("item'")
-    );
-    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
-}
-
-#[test]
-fn a_devboard_change_replayed_over_app_code_it_does_not_build_is_not_checked_again() {
-    let mut w = moved_over("crates/prw/src/help.rs", "dev/board-window/src/x.rs");
-    assert_eq!(
-        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-        Some("item'")
-    );
-    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
-}
-
-#[test]
-fn a_devboard_change_replayed_over_a_crate_it_builds_is_checked_again() {
-    let mut w = moved_over("crates/ui/src/a.rs", "dev/board-window/src/x.rs");
-    assert_eq!(
-        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-        Some("item'")
-    );
-    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
-}
-
-#[test]
-fn a_devboard_change_replayed_over_new_window_code_is_checked_again() {
-    let mut w = moved_over("crates/window/src/a.rs", "dev/board-window/src/x.rs");
-    assert_eq!(
-        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-        Some("item'")
-    );
-    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
-}
-
-#[test]
-fn a_devboard_change_replayed_over_a_new_root_manifest_is_checked_again() {
-    let mut w = moved_over("Cargo.toml", "dev/board-window/src/x.rs");
-    assert_eq!(
-        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-        Some("item'")
-    );
-    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
-}
-
-#[test]
-fn a_devboard_change_replayed_over_a_new_code_guard_is_checked_again() {
-    for guard in ["code.rs", "rules.rs"] {
-        let mut w = moved_over(
-            &format!("crates/codeguard/tests/{guard}"),
-            "dev/board-window/src/x.rs",
-        );
-        assert_eq!(
-            shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-            Some("item'"),
-            "{guard}"
-        );
-        assert_eq!(
-            w.steps_of("cargo"),
-            ["cargo full dev/board-window item'"],
-            "{guard}"
-        );
+    let mut wrong = Vec::new();
+    for case in cases {
+        let mut w = moved_over(case.main_gained, case.own);
+        let head = shipkit::push_and_note(&mut w, "tools", "item", None);
+        let got = w.steps_of("cargo");
+        let want: Vec<&str> = case.expected.into_iter().collect();
+        if head.as_deref() != Some("item'") || got != want {
+            wrong.push(format!(
+                "{} vs {:?}: head={head:?} got={got:?} want={want:?}",
+                case.main_gained, case.own
+            ));
+        }
     }
-}
-
-#[test]
-fn a_devboard_change_replayed_over_a_new_ci_workflow_is_checked_again() {
-    let mut w = moved_over(
-        ".github/workflows/linux-check.yml",
-        "dev/board-window/src/x.rs",
-    );
-    assert_eq!(
-        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-        Some("item'")
-    );
-    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
-}
-
-#[test]
-fn an_app_change_replayed_over_a_new_ci_action_is_checked_again() {
-    let mut w = moved_over(
-        ".github/actions/kept-build/action.yml",
-        "crates/prw/src/help.rs",
-    );
-    assert_eq!(
-        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-        Some("item'")
-    );
-    assert_eq!(w.steps_of("cargo"), ["cargo full item'"]);
-}
-
-#[test]
-fn a_devboard_change_replayed_over_a_new_font_of_a_crate_it_builds_is_checked_again() {
-    let mut w = moved_over("crates/ui/assets/fonts/a.ttf", "dev/board-window/src/x.rs");
-    assert_eq!(
-        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-        Some("item'")
-    );
-    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
-}
-
-#[test]
-fn a_devboard_change_replayed_over_a_new_fixture_of_its_own_is_checked_again() {
-    let mut w = moved_over(
-        "dev/board-window/fixtures/a.json",
-        "dev/board-window/src/x.rs",
-    );
-    assert_eq!(
-        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-        Some("item'")
-    );
-    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
-}
-
-#[test]
-fn a_devboard_and_app_change_replayed_over_other_app_code_is_checked_again() {
-    let mut w = moved_over("crates/prw/src/b.rs", "dev/board-window/src/x.rs");
-    w.changed_ranges[1].1.push("crates/prw/src/help.rs".into());
-    assert_eq!(
-        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-        Some("item'")
-    );
-    assert_eq!(w.steps_of("cargo"), ["cargo full dev/board-window item'"]);
-}
-
-#[test]
-fn a_dev_crate_change_replayed_over_new_code_of_that_crate_is_checked_again() {
-    let mut w = moved_over("dev/cargo-slot/src/b.rs", "dev/cargo-slot/src/a.rs");
-    assert_eq!(
-        shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-        Some("item'")
-    );
-    assert_eq!(w.steps_of("cargo"), ["cargo full dev/cargo-slot item'"]);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 const EVERY_CHECK: &str =
@@ -632,7 +581,7 @@ const EVERY_CHECK: &str =
 
 #[test]
 fn a_build_replayed_over_main_whose_new_files_git_could_not_list_gets_every_check() {
-    let mut w = moved_over("docs/a.md", "docs/b.md");
+    let mut w = moved_over("docs/a.md", &["docs/b.md"]);
     w.unread_ranges = vec!["item..item'".into()];
     assert_eq!(
         shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
@@ -657,7 +606,7 @@ fn a_build_replayed_over_main_whose_new_files_git_could_not_list_gets_every_chec
 
 #[test]
 fn a_replayed_build_whose_own_files_git_could_not_list_gets_every_check() {
-    let mut w = moved_over("docs/a.md", "docs/b.md");
+    let mut w = moved_over("docs/a.md", &["docs/b.md"]);
     w.unread_ranges = vec!["origin/main...item'".into()];
     assert_eq!(
         shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
@@ -668,7 +617,7 @@ fn a_replayed_build_whose_own_files_git_could_not_list_gets_every_check() {
 
 #[test]
 fn a_replayed_build_whose_files_git_could_not_list_is_not_pushed_when_every_check_fails() {
-    let mut w = moved_over("docs/a.md", "docs/b.md");
+    let mut w = moved_over("docs/a.md", &["docs/b.md"]);
     w.unread_ranges = vec!["item..item'".into()];
     w.cargos = vec![vec!["clippy".into()]];
     assert_eq!(shipkit::push_and_note(&mut w, "tools", "item", None), None);
@@ -2436,47 +2385,6 @@ fn the_turn_of_a_hand_push_leaves_the_work_tree_clean() {
     assert!(clone.join(".git/hand-push.lock").exists());
     assert_eq!(before, "");
     assert_eq!(queueworld::git(&clone, &["status", "--porcelain"]), "");
-}
-
-#[test]
-fn push_moved_skips_free_cargo_on_docs_or_disjoint_tools_and_scopes_devboard() {
-    let run = |delta: &[&str], own: &[&str]| {
-        let mut w = kit();
-        w.ancestors = vec![false, true];
-        w.changed_ranges = vec![
-            (
-                "item..item'".into(),
-                delta.iter().map(|s| (*s).into()).collect(),
-            ),
-            (
-                "origin/main...item'".into(),
-                own.iter().map(|s| (*s).into()).collect(),
-            ),
-        ];
-        assert_eq!(
-            shipkit::push_and_note(&mut w, "tools", "item", None).as_deref(),
-            Some("item'")
-        );
-        w
-    };
-
-    let docs = run(&["docs/a.md"], &["crates/prw/src/help.rs"]);
-    assert!(docs.steps_of("cargo").is_empty(), "{:?}", docs.steps);
-
-    let disjoint = run(&["dev/board-window/src/x.rs"], &["crates/prw/src/help.rs"]);
-    assert!(
-        disjoint.steps_of("cargo").is_empty(),
-        "{:?}",
-        disjoint.steps
-    );
-
-    let shared = run(&["dev/board-window/src/x.rs"], &["crates/ui/src/lib.rs"]);
-    assert_eq!(
-        shared.steps_of("cargo"),
-        ["cargo full dev/board-window item'"],
-        "{:?}",
-        shared.steps
-    );
 }
 
 #[test]

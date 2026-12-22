@@ -20,18 +20,6 @@ pub enum RunStatus {
     Unread(String),
 }
 
-impl RunStatus {
-    #[must_use]
-    pub fn settled_by(self, main: MainRun) -> RunStatus {
-        let waits = matches!(self, RunStatus::Running { .. } | RunStatus::Red { .. });
-        if waits && main == MainRun::LaterGreen {
-            RunStatus::GreenOrNone
-        } else {
-            self
-        }
-    }
-}
-
 pub struct WaitCandidate<'a> {
     pub ticket: &'a str,
     pub has_merged: bool,
@@ -50,6 +38,16 @@ impl WaitCheck {
             .iter()
             .find(|one| one.has_merged && one.is_finishing_step)
             .map(|one| one.ticket.to_string())
+    }
+
+    pub fn known(commit: &str, note: Option<&Value>, main: MainRun) -> Option<RunStatus> {
+        match main {
+            MainRun::SameGreen | MainRun::LaterGreen => Some(RunStatus::GreenOrNone),
+            MainRun::SameWaits => note
+                .filter(|note| note["error"].is_null())
+                .map(|note| Self::from_run(commit, note)),
+            MainRun::NoFact => None,
+        }
     }
 
     pub fn from_run(commit: &str, run: &Value) -> RunStatus {

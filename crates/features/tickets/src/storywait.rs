@@ -106,13 +106,17 @@ impl Wait {
             .ok()
             .and_then(|pr| pr.repo_name())
             .and_then(|name| Settings::of(state_dir).repo(&name))?;
-        let Some(reads) = reads else {
-            return Some(Wait::Unread(HostError::NoProgram.to_string()));
-        };
-        let run = prw_pr::mainred::run_of(reads, &repo, commit, &clock::stamp(now));
         let kept = Main::of(repo.name.as_str()).ci(conn);
         let main = MainRun::of(kept.as_ref(), commit, &last.merged_at);
-        match WaitCheck::from_run(commit, &run).settled_by(main) {
+        let run = match (WaitCheck::known(commit, kept.as_ref(), main), reads) {
+            (Some(known), _) => known,
+            (None, Some(reads)) => WaitCheck::from_run(
+                commit,
+                &prw_pr::mainred::run_of(reads, &repo, commit, &clock::stamp(now)),
+            ),
+            (None, None) => RunStatus::Unread(HostError::NoProgram.to_string()),
+        };
+        match run {
             RunStatus::GreenOrNone => None,
             RunStatus::Running {
                 sha,

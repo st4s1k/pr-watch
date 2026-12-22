@@ -138,21 +138,50 @@ fn from_run_maps_missing_state_without_error_to_unread() {
 }
 
 #[test]
-fn only_a_later_green_run_of_main_settles_a_red_or_running_merge_run() {
-    let red = || WaitCheck::from_run("6cb88fb01234", &json!({"state": "red"}));
-    let running = || WaitCheck::from_run("6cb88fb01234", &json!({"state": "running"}));
-    let unread = || WaitCheck::from_run("6cb88fb01234", &json!({"error": "timeout"}));
-    assert_eq!(
-        red().settled_by(MainRun::LaterGreen),
-        RunStatus::GreenOrNone
-    );
-    assert_eq!(
-        running().settled_by(MainRun::LaterGreen),
-        RunStatus::GreenOrNone
-    );
-    assert_eq!(unread().settled_by(MainRun::LaterGreen), unread());
-    for main in [MainRun::SameGreen, MainRun::SameWaits, MainRun::NoFact] {
-        assert_eq!(red().settled_by(main), red(), "{main:?}");
-        assert_eq!(running().settled_by(main), running(), "{main:?}");
+fn the_kept_run_of_main_answers_for_the_merge_commit_unless_it_says_nothing_of_it() {
+    let failing = json!([{"name": "build", "url": "https://ci/2"}]);
+    let going = json!([{"name": "test", "status": "queued", "url": "https://ci/1", "started": "2026-11-16T14:47:00Z"}]);
+    let green = json!({"state": "green", "error": null});
+    let red = json!({"state": "red", "failing": failing, "error": null});
+    let running = json!({"state": "running", "going": going, "error": null});
+    let red_then_failed = json!({"state": "red", "failing": failing, "error": "HTTP 502"});
+    let running_then_failed = json!({"state": "running", "going": going, "error": "HTTP 502"});
+    let is_red = RunStatus::Red {
+        name: "build".into(),
+        url: "https://ci/2".into(),
+        sha: "6cb88fb".into(),
+    };
+    let is_running = RunStatus::Running {
+        sha: "6cb88fb".into(),
+        name: "test".into(),
+        status: "queued".into(),
+        url: "https://ci/1".into(),
+        started: "2026-11-16T14:47:00Z".into(),
+    };
+    for (note, main, known) in [
+        (
+            Some(&green),
+            MainRun::SameGreen,
+            Some(RunStatus::GreenOrNone),
+        ),
+        (
+            Some(&green),
+            MainRun::LaterGreen,
+            Some(RunStatus::GreenOrNone),
+        ),
+        (Some(&red), MainRun::SameWaits, Some(is_red)),
+        (Some(&running), MainRun::SameWaits, Some(is_running)),
+        (Some(&red_then_failed), MainRun::SameWaits, None),
+        (Some(&running_then_failed), MainRun::SameWaits, None),
+        (Some(&red), MainRun::NoFact, None),
+        (Some(&running), MainRun::NoFact, None),
+        (Some(&green), MainRun::NoFact, None),
+        (None, MainRun::NoFact, None),
+    ] {
+        assert_eq!(
+            WaitCheck::known("6cb88fb01234", note, main),
+            known,
+            "{main:?} {note:?}"
+        );
     }
 }

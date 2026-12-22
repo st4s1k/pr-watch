@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check with a story waiting for main's run ends sooner
+
+- **Changed** A check with a story that waits for main's run ends sooner. It uses the read of main it made moments before, and asks GitHub again only when that read says nothing about the story's merge.
+
 ### Update and usage notifications follow the Notifications switch and your working hours
 
 - **Fixed** With Notifications off, an automatic update that is installed or refused no longer sends a notification. A refused update still shows in Errors with its reason.

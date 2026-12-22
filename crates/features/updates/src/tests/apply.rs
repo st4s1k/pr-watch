@@ -1,5 +1,6 @@
 #![allow(clippy::disallowed_methods)]
 
+use prw_answers::updateline::UpdateApplyAnswer;
 use prw_core::git::Failed;
 use prw_core::here::Here;
 use prw_core::log;
@@ -37,10 +38,10 @@ fn a_checkout_with_local_changes_is_not_updated() {
     world.one_release_behind(&["file.txt"]);
     world.git.expect_merge_ff().times(0);
 
-    let said = apply(&world, &here).run();
+    let said = apply(&world, &here).run_typed();
 
-    assert_eq!(said["ok"], false);
-    let message = said["message"].as_str().expect("a message");
+    assert!(!said.ok);
+    let message = &said.message;
     assert!(
         message.contains("Uncommitted changes: commit or stash them first."),
         "{message}"
@@ -48,9 +49,9 @@ fn a_checkout_with_local_changes_is_not_updated() {
     assert!(message.contains("file.txt"), "{message}");
 }
 
-fn refused_for_config(said: &serde_json::Value, why: &str) {
-    assert_eq!(said["ok"], false, "{said}");
-    let message = said["message"].as_str().expect("a message");
+fn refused_for_config(said: &UpdateApplyAnswer, why: &str) {
+    assert!(!said.ok, "{said:?}");
+    let message = &said.message;
     assert!(
         message.starts_with(&format!("not updated: config.json {why}")),
         "{message}"
@@ -69,7 +70,7 @@ fn a_press_on_update_installs_nothing_while_config_json_has_a_typo() {
     world.git.expect_merge_ff().times(0);
     world.config("{\"auto_update\": true,\n oops}");
 
-    let said = apply(&world, &here).run();
+    let said = apply(&world, &here).run_typed();
 
     refused_for_config(&said, "does not parse: line 2: ");
 }
@@ -82,11 +83,11 @@ fn a_config_json_that_holds_a_list_or_cannot_be_opened_refuses_the_press() {
     world.git.expect_merge_ff().times(0);
 
     world.config("[]");
-    refused_for_config(&apply(&world, &here).run(), "is not a JSON object");
+    refused_for_config(&apply(&world, &here).run_typed(), "is not a JSON object");
 
     std::fs::remove_file(world.state_dir.config()).expect("removed");
     std::fs::create_dir(world.state_dir.config()).expect("a folder in its place");
-    refused_for_config(&apply(&world, &here).run(), "cannot be read: ");
+    refused_for_config(&apply(&world, &here).run_typed(), "cannot be read: ");
 }
 
 #[test]
@@ -97,7 +98,7 @@ fn install_plus_asks_for_no_release_while_config_json_has_a_typo() {
     world.feed.expect_download().times(0);
     world.config("{\"auto_update\": true,\n oops}");
 
-    let said = apply(&world, &here).install_plus();
+    let said = apply(&world, &here).install_plus_typed();
 
     refused_for_config(&said, "does not parse: line 2: ");
     assert!(!world.folder.join("Apps/PR Watch Plus.app").exists());
@@ -116,11 +117,11 @@ fn a_clean_checkout_behind_is_fast_forwarded_once_to_the_newest_release() {
         .times(1)
         .returning(|_, _| Ok(()));
 
-    let (said, lines) = log::captured(|| apply(&world, &here).run());
+    let (said, lines) = log::captured(|| apply(&world, &here).run_typed());
 
     assert_eq!(
-        (&said["updated"], &said["to"]),
-        (&true.into(), &"v1.1.0".into())
+        (said.updated, said.extra.get("to")),
+        (true, Some(&json!("v1.1.0")))
     );
     let updated = lines
         .iter()
@@ -136,10 +137,10 @@ fn a_checkout_that_cannot_read_the_release_list_does_not_install_a_known_beta() 
     world.git.expect_merge_ff().times(0);
     Saved(&world.state_dir).remember(json!({"betas": ["v1.1.0"], "fullReleases": ["v1.0.0"]}));
 
-    let said = apply(&world, &here).run();
+    let said = apply(&world, &here).run_typed();
 
-    assert_eq!(said["ok"], true, "{said}");
-    assert_eq!(said["message"], LIST_UNREAD);
+    assert!(said.ok, "{said:?}");
+    assert_eq!(said.message, LIST_UNREAD);
 }
 
 #[test]
@@ -150,10 +151,10 @@ fn a_checkout_whose_kept_marks_know_no_full_release_says_the_list_could_not_be_r
     world.git.expect_merge_ff().times(0);
     Saved(&world.state_dir).remember(json!({"betas": ["v1.1.0", "v1.0.0"], "fullReleases": []}));
 
-    let said = apply(&world, &here).run();
+    let said = apply(&world, &here).run_typed();
 
-    assert_eq!(said["ok"], true, "{said}");
-    assert_eq!(said["message"], LIST_UNREAD);
+    assert!(said.ok, "{said:?}");
+    assert_eq!(said.message, LIST_UNREAD);
 }
 
 #[test]
@@ -167,9 +168,9 @@ fn an_update_that_reads_the_release_list_forgets_that_a_look_could_not() {
     Saved(&world.state_dir)
         .remember(json!({"betas": [], "fullReleases": ["v1.0.0"], "listUnread": "no answer"}));
 
-    let said = apply(&world, &here).run();
+    let said = apply(&world, &here).run_typed();
 
-    assert_eq!(said["message"], "already up to date at v1.0.0");
+    assert_eq!(said.message, "already up to date at v1.0.0");
     assert!(Saved(&world.state_dir).read()["listUnread"].is_null());
 }
 
@@ -181,7 +182,7 @@ fn an_update_that_cannot_read_the_release_list_leaves_what_the_last_look_saved()
     let kept = json!({"betas": [], "fullReleases": ["v1.0.0"], "etag": "W/\"abc\""});
     Saved(&world.state_dir).write(&kept);
 
-    apply(&world, &here).run();
+    apply(&world, &here).run_typed();
 
     assert_eq!(Saved(&world.state_dir).read(), kept);
 }
@@ -196,10 +197,10 @@ fn a_checkout_that_reads_neither_the_release_list_nor_the_kept_marks_installs_no
 
     let conn = store::open(&world.state_dir.db()).unwrap();
     TestDb::hide_serve(&conn, "update").unwrap();
-    let said = apply(&world, &here).run();
+    let said = apply(&world, &here).run_typed();
 
-    assert_eq!(said["ok"], false, "{said}");
-    assert_eq!(said["retry"], true, "{said}");
+    assert!(!said.ok, "{said:?}");
+    assert_eq!(said.extra.get("retry"), Some(&json!(true)), "{said:?}");
 }
 
 #[test]
@@ -212,10 +213,10 @@ fn a_fast_forward_git_refuses_says_not_updated() {
         .expect_merge_ff()
         .returning(|_, _| Err(Failed::Said("Not possible to fast-forward".into())));
 
-    let said = apply(&world, &here).run();
+    let said = apply(&world, &here).run_typed();
 
-    assert_eq!(said["ok"], false);
-    assert_eq!(said["message"], "not updated: Not possible to fast-forward");
+    assert!(!said.ok);
+    assert_eq!(said.message, "not updated: Not possible to fast-forward");
 }
 
 fn ran(command: &str) -> std::io::Result<std::process::Child> {
@@ -367,10 +368,13 @@ fn linux_install_reports_sha256_checked_without_signature() {
 
     let mut runner = apply(&world, &here);
     runner.system = System::Linux;
-    let said = runner.run();
+    let said = runner.run_typed();
 
-    assert_eq!(said["ok"], true, "{said}");
-    assert_eq!(said["steps"][0], "downloaded, SHA-256 checked");
+    assert!(said.ok, "{said:?}");
+    assert_eq!(
+        said.extra.get("steps").and_then(|steps| steps.get(0)),
+        Some(&json!("downloaded, SHA-256 checked"))
+    );
 }
 
 #[test]
@@ -400,13 +404,10 @@ fn unwritable_folder_returns_link_and_no_retry_without_downloading() {
     let mut runner = apply(&world, &here);
     runner.system = System::Linux;
     runner.ops = &ReadOnlySwapOps;
-    let said = runner.run();
+    let said = runner.run_typed();
 
-    assert_eq!(said["ok"], false, "{said}");
-    assert_eq!(said["retry"], false, "{said}");
-    assert_eq!(said["link"], url, "{said}");
-    assert!(
-        said["message"].as_str().unwrap_or_default().contains(url),
-        "{said}"
-    );
+    assert!(!said.ok, "{said:?}");
+    assert_eq!(said.extra.get("retry"), Some(&json!(false)), "{said:?}");
+    assert_eq!(said.extra.get("link"), Some(&json!(url)), "{said:?}");
+    assert!(said.message.contains(url), "{said:?}");
 }

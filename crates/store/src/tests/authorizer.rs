@@ -44,10 +44,7 @@ fn table_classes_cover_every_schema_table_exactly_once() {
 
 #[test]
 fn authorizer_enforces_table_classes_and_blocks_ddl_by_role() {
-    const TEST_CLASSES: &[(&str, TableClass)] = &[
-        ("rev", TableClass::Reviews),
-        ("staged", TableClass::Delivery),
-    ];
+    const TEST_CLASSES: &[(&str, TableClass)] = &[("staged", TableClass::Delivery)];
     let mut prw = open(std::path::Path::new(":memory:")).unwrap();
     Authorizer::install(prw.raw_mut(), Role::PrWatch);
     let delivery_write = prw.write(|tx| {
@@ -68,14 +65,10 @@ fn authorizer_enforces_table_classes_and_blocks_ddl_by_role() {
     let mut dlvr_raw = rusqlite::Connection::open_in_memory().unwrap();
     dlvr_raw
         .execute_batch(
-            "CREATE TABLE rev (k TEXT NOT NULL);
-             CREATE TABLE staged (key TEXT NOT NULL, folder TEXT NOT NULL, head TEXT NOT NULL, at INTEGER NOT NULL);",
+            "CREATE TABLE staged (key TEXT NOT NULL, folder TEXT NOT NULL, head TEXT NOT NULL, at INTEGER NOT NULL);",
         )
         .unwrap();
     Authorizer::install_with(&mut dlvr_raw, Role::TicketWorkflow, TEST_CLASSES);
-    assert!(dlvr_raw
-        .execute("INSERT INTO rev (k) VALUES ('x')", [])
-        .is_err());
     dlvr_raw
         .execute(
             "INSERT INTO staged (key, folder, head, at) VALUES ('k', 'f', 'h', 1)",

@@ -562,3 +562,24 @@ fn time_before_and_after_clear_are_both_logged_once() {
     );
     assert_eq!(world.owed(), Vec::<String>::new());
 }
+
+#[test]
+fn kept_worklog_mark_stores_only_upto() {
+    let mut world = World::new("mark-shape");
+    let jira = Jira::default();
+    let session = world.session("PRJ-2", Kind::Build, &FIVE_MINUTES);
+    world.end(&session);
+
+    Worked::of(&world.state_dir).pay(&mut world.conn, &jira.board());
+
+    let name = format!("{}:PRJ-2", session.id);
+    let raw = Keep::on(&world.conn)
+        .note_get(NOTE, &name)
+        .unwrap()
+        .expect("worklog mark");
+    let expected = clock::parse("2026-11-04T10:05:00Z").unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&raw).unwrap(),
+        serde_json::json!({"upto": expected})
+    );
+}

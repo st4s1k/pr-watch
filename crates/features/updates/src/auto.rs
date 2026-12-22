@@ -112,26 +112,22 @@ impl Auto<'_> {
             self.wait(&release, &why.to_string(), i64::from(time::TURN));
             return Self::answer("deferred", format!("the update waits: {why}"));
         }
-        let result = self.apply.run();
-        if result["busy"] == true {
-            return Self::answer("busy", result["message"].as_str().unwrap_or_default());
+        let result = self.apply.run_typed();
+        if result.extra.get("busy") == Some(&json!(true)) {
+            return Self::answer("busy", &result.message);
         }
-        let reason = result["message"]
-            .as_str()
-            .unwrap_or("refused")
-            .replace("not updated: ", "");
-        let (text, done) = if result["ok"] == true && result["updated"] == true {
-            let now = result["to"].as_str().unwrap_or(&release).to_string();
-            (
-                format!("PR Watch updated to {now}: {}", self.first_change())
-                    .chars()
-                    .take(220)
-                    .collect::<String>(),
-                true,
-            )
-        } else if result["ok"] == true {
+        let reason = result.message.replace("not updated: ", "");
+        let (text, done) = if result.ok && result.updated {
+            let now = result
+                .extra
+                .get("to")
+                .and_then(Value::as_str)
+                .unwrap_or(&release);
+            let msg = format!("PR Watch updated to {now}: {}", self.first_change());
+            (msg.chars().take(220).collect::<String>(), true)
+        } else if result.ok {
             return Self::answer("none", reason);
-        } else if result["retry"] == true {
+        } else if result.extra.get("retry") == Some(&json!(true)) {
             self.wait(&release, &reason, time::RETRY);
             Saved(state_dir).remember(
                 json!({"autoRetry": {"release": release, "at": clock::stamp(clock::now())}}),

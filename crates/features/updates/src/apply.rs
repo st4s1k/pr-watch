@@ -85,10 +85,6 @@ impl Apply<'_> {
         }
     }
 
-    pub fn run(&self) -> Value {
-        serde_json::to_value(self.run_typed()).unwrap_or(Value::Null)
-    }
-
     fn look(&self) -> Look<'_> {
         let mut look = Look::of(self.state_dir, self.here, self.git, self.feed);
         look.system = self.system;

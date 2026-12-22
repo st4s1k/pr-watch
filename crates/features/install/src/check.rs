@@ -165,10 +165,6 @@ impl<'a> Check<'a> {
         found
     }
 
-    pub fn items_for(&self, host: &str) -> Vec<Item> {
-        self.items_for_hosts(&[host.to_string()])
-    }
-
     fn skills_item(&self) -> Item {
         let all = Release::folder()
             .map(|release| Skills::names(&release))

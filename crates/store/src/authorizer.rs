@@ -10,7 +10,6 @@ pub enum Role {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TableClass {
-    Reviews,
     Delivery,
     Shared,
     Asks,
@@ -71,10 +70,7 @@ impl Authorizer {
     pub fn may_write(role: Role, class: TableClass) -> bool {
         match role {
             Role::App => true,
-            Role::PrWatch => matches!(
-                class,
-                TableClass::Reviews | TableClass::Shared | TableClass::Asks
-            ),
+            Role::PrWatch => matches!(class, TableClass::Shared | TableClass::Asks),
             Role::TicketWorkflow => matches!(
                 class,
                 TableClass::Delivery | TableClass::Shared | TableClass::Asks

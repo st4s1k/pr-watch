@@ -185,18 +185,10 @@ impl<'a> Worked<'a> {
         session: &Record,
         conversation: Option<&ConversationId>,
         key: &str,
-        share: i64,
         last: i64,
     ) -> Result<(), Error> {
         let name = Self::note_key(session, conversation, key);
-        let before = keep::Keep::on(conn)
-            .note_get(NOTE, &name)
-            .ok()
-            .flatten()
-            .and_then(|note| serde_json::from_str::<Value>(&note).ok())
-            .and_then(|note| note["seconds"].as_i64())
-            .unwrap_or(0);
-        let note = json!({"seconds": before + share, "upto": last}).to_string();
+        let note = json!({"upto": last}).to_string();
         keep::Keep::on(conn)
             .note_put(NOTE, &name, &note)
             .map_err(Error::from)
@@ -262,14 +254,9 @@ impl<'a> Worked<'a> {
                 Ok(logged) => {
                     if logged {
                         log::action(&format!("{}: {share}s logged on {key}", session.id));
-                        if let Err(why) = Self::keep_mark(
-                            conn,
-                            session,
-                            work.conversation,
-                            key,
-                            share,
-                            stretch.last,
-                        ) {
+                        if let Err(why) =
+                            Self::keep_mark(conn, session, work.conversation, key, stretch.last)
+                        {
                             log::action(&format!(
                                 "{}: the mark of {key} was not kept ({why}); the next try reads Jira first",
                                 session.id

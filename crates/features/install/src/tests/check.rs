@@ -70,7 +70,8 @@ fn missing_optional_tool_reports_optional_with_fix() {
         link: "https://docs.claude.com/en/docs/claude-code/setup",
     });
     let state_dir = StateDir::new(std::env::temp_dir().join("prw-install-check-test-missing"));
-    let items = Check::new(&state_dir, &programs, None).items_for("github.com");
+    let items =
+        Check::new(&state_dir, &programs, None).items_for_hosts(&["github.com".to_string()]);
     let claude = items
         .into_iter()
         .find(|item| item.key == "claude")
@@ -187,7 +188,8 @@ fn check_lists_antigravity_when_sessions_use_it() {
     std::fs::write(state_dir.config(), r#"{"sessions": {"cli": "agy"}}"#).unwrap();
     let programs = tools_found();
 
-    let items = Check::new(&state_dir, &programs, None).items_for("github.com");
+    let items =
+        Check::new(&state_dir, &programs, None).items_for_hosts(&["github.com".to_string()]);
     let agy = items
         .into_iter()
         .find(|item| item.key == "agy")
@@ -211,14 +213,16 @@ fn items_for_gates_claude_and_agy_symmetrically_on_used_clis() {
     programs
         .expect_sign_in()
         .returning(|_, _| LoginStatus::SignedOut("signed out".into()));
-    let agy_items = Check::new(&agy_state, &programs, None).items_for("github.com");
+    let agy_items =
+        Check::new(&agy_state, &programs, None).items_for_hosts(&["github.com".to_string()]);
 
     prw_core::cli::providers::Providers::clear_cache();
     let claude_dir = dir.join("claude-state");
     std::fs::create_dir_all(&claude_dir).unwrap();
     let claude_state = StateDir::new(&claude_dir);
     std::fs::write(claude_state.config(), r#"{"sessions": {"cli": "claude"}}"#).unwrap();
-    let claude_items = Check::new(&claude_state, &programs, None).items_for("github.com");
+    let claude_items =
+        Check::new(&claude_state, &programs, None).items_for_hosts(&["github.com".to_string()]);
 
     prw_core::cli::providers::Providers::clear_cache();
     let _ = std::fs::remove_dir_all(&dir);

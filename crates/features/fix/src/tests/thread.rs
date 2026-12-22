@@ -1,6 +1,88 @@
 use super::*;
+use crate::world::{World, KEY, NOW};
+use prw_core::table::Who;
+use prw_pr::item::ItemEvent;
 use prw_store::store;
 use prw_types::clock;
+
+const HOLDER: &str = "fix-1";
+
+fn with_findings(name: &str, ids: &[&str]) -> World {
+    let picture = prw_pr::picture::Picture {
+        findings: ids.len().try_into().unwrap(),
+        ..crate::world::picture()
+    };
+    let mut world = World::holding(name, Pr::Fixing, picture);
+    for id in ids {
+        world.found(id);
+    }
+    let session = Record {
+        kind: Kind::Fix,
+        pr: KEY.into(),
+        ..Record::new(HOLDER.parse().unwrap())
+    };
+    Record::claim(&mut world.conn, &session, false).unwrap();
+    world
+}
+
+fn told_in(world: &World, ids: &[&str]) -> Value {
+    let (repo, number) = KEY.split_once('#').unwrap();
+    let findings: Vec<Value> = ids
+        .iter()
+        .map(|id| json!({"id": id, "state": "open"}))
+        .collect();
+    let mut status = json!({"myPrs": [{"repo": repo, "number": number.parse::<u64>().unwrap(),
+        "review": {"findings": findings}}]});
+    Lines::on_cards(
+        &world.conn,
+        &world.state_dir,
+        None,
+        None,
+        NOW + 60,
+        &mut status,
+    )
+    .unwrap();
+    status["myPrs"][0]["thread"]["told"].clone()
+}
+
+#[test]
+fn told_names_each_open_item_the_session_heard_of_and_when() {
+    let mut world = with_findings("thread-told", &["f1", "f2"]);
+    assert_eq!(told_in(&world, &["f1", "f2"]), json!({}), "none told yet");
+    Tell::of(HOLDER, KEY)
+        .heard(&mut world.conn, "f1", NOW)
+        .unwrap();
+    assert_eq!(told_in(&world, &["f1", "f2"]), json!({"f1": stamp(NOW)}));
+}
+
+#[test]
+fn a_session_no_longer_told_has_no_item_told() {
+    let mut world = with_findings("thread-told-stopped", &["f1"]);
+    let tell = Tell::of(HOLDER, KEY);
+    tell.heard(&mut world.conn, "f1", NOW).unwrap();
+    tell.stop(&mut world.conn).unwrap();
+    assert_eq!(told_in(&world, &["f1"]), json!({}));
+}
+
+#[test]
+fn a_finding_opened_again_since_the_telling_is_not_told() {
+    let mut world = with_findings("thread-told-again", &["f1"]);
+    Tell::of(HOLDER, KEY)
+        .heard(&mut world.conn, "f1", NOW)
+        .unwrap();
+    for event in [ItemEvent::MarkDone, ItemEvent::Reopen] {
+        PrItem::of(KEY, "f1")
+            .advance(&mut world.ctx(NOW), event, Who::You, "")
+            .unwrap();
+    }
+    assert_eq!(told_in(&world, &["f1"]), json!({}));
+}
+
+#[test]
+fn a_card_with_no_session_and_no_open_work_has_an_empty_told() {
+    let world = World::holding("thread-told-empty", Pr::Fixing, crate::world::picture());
+    assert_eq!(told_in(&world, &[]), json!({}));
+}
 
 #[test]
 fn on_it_clock_uses_later_of_read_and_session_start() {

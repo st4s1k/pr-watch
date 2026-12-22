@@ -34,8 +34,11 @@ pub fn mine_github(w: &World) {
 }
 
 pub fn mine_github_with(w: &World, threads: &[Value]) {
-    let fields = json!({"reviewThreads": {"nodes": threads}});
-    let prs = [(167, node(167, "me", "ORD-5 Add the thing", &fields))];
+    mine_github_of(w, &json!({"reviewThreads": {"nodes": threads}}));
+}
+
+pub fn mine_github_of(w: &World, fields: &Value) {
+    let prs = [(167, node(167, "me", "ORD-5 Add the thing", fields))];
     w.s.world(
         &json!({"answers": [
             user("me"),
@@ -62,20 +65,16 @@ pub fn told() -> World {
     told_on(mine_github)
 }
 
-pub fn told_on(github: impl Fn(&World)) -> World {
-    let w = World::new(FIXING);
-    super::auto_on(&w.s, "orders#167");
-    github(&w);
-    assert_eq!(at(&w, A, &["check", "--once"]).code, 0);
+pub fn found(w: &World, id: &str, now: &str) {
     let job = kept(&w.s, "orders#167")["job"]
         .as_str()
         .unwrap()
         .to_string();
-    let found = [
+    let words = [
         "state",
         "item",
         "orders#167",
-        "f1",
+        id,
         "found",
         "--by",
         "app",
@@ -84,7 +83,15 @@ pub fn told_on(github: impl Fn(&World)) -> World {
         "--kind",
         "finding",
     ];
-    assert_eq!(at(&w, A, &found).code, 0);
+    assert_eq!(at(w, now, &words).code, 0);
+}
+
+pub fn told_on(github: impl Fn(&World)) -> World {
+    let w = World::new(FIXING);
+    super::auto_on(&w.s, "orders#167");
+    github(&w);
+    assert_eq!(at(&w, A, &["check", "--once"]).code, 0);
+    found(&w, "f1", A);
     let folder = w.folder("fix");
     w.start(
         "fix",

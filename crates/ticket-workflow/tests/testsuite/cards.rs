@@ -1,9 +1,12 @@
 mod cards_calls {
     use crate::common;
-    use crate::common::fixworld::{at, mine_github_with, my_card, thread, told, told_on, B};
+    use crate::common::fixworld::{
+        at, found, mine_github_of, mine_github_with, my_card, thread, told, told_on, B,
+    };
 
     use common::gitworld::kept;
     use common::server::Server;
+    use prw_cards::mineband::MineBand;
     use prw_cards::minefold::MineFold;
     use prw_cards::mineopens::opened;
     use serde_json::{json, Value};
@@ -187,6 +190,40 @@ mod cards_calls {
             "{handed}"
         );
         assert!(handed["at"].is_string(), "{handed}");
+    }
+
+    fn sends(w: &common::World) -> Value {
+        let now = prw_types::clock::parse(B).unwrap();
+        let card = my_card(w, B);
+        let fold = opened(MineFold::json(&card, now), &card, &json!({}), now);
+        let rows = fold["rows"].as_array().cloned().unwrap_or_default();
+        let each: serde_json::Map<String, Value> = rows
+            .iter()
+            .filter(|row| row["kind"] == "finding")
+            .map(|row| {
+                let id = row["id"].as_str().unwrap().to_string();
+                (id, row["opens"]["send"].clone())
+            })
+            .collect();
+        let band = MineBand::window(&json!({"myPrs": [card]}), now);
+        json!({"send": each, "sendAll": band["cards"][0]["sendAll"]})
+    }
+
+    #[test]
+    fn only_a_finding_your_session_was_not_told_of_offers_send() {
+        let w = told_on(|w| {
+            let review = json!({"author": {"login": "me"}, "state": "COMMENTED", "commit": {"oid": "a000167"}});
+            let comment = thread("t-1", "ann", "why?");
+            let fields =
+                json!({"reviews": {"nodes": [review]}, "reviewThreads": {"nodes": [comment]}});
+            mine_github_of(w, &fields);
+        });
+        assert_eq!(sends(&w), json!({"send": {"f1": false}, "sendAll": false}));
+        found(&w, "f2", B);
+        assert_eq!(
+            sends(&w),
+            json!({"send": {"f1": false, "f2": true}, "sendAll": true})
+        );
     }
 
     #[test]

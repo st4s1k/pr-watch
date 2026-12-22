@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A finding your session already has no longer offers Send to my session
+
+- **Fixed** On a card of My PRs, a finding PR Watch already told your session about has no **Send to my session** button while it waits for the answer. **Send all to my session** goes away when your session was told of every open finding. Before, both stayed, and a press sent the same finding a second time. A new finding, a finding opened again, or a session you stopped telling brings them back.
+
 ### While you rebase a stack with --update-refs, PR Watch moves none of its branches
 
 - **Fixed** While you rebase a stack of branches with `git rebase --update-refs`, PR Watch leaves every branch of the stack where it is and holds their pushes. Before, it saw only the branch you started on and could move another one. Git then left that branch at the pushed head, without your rebased commits.

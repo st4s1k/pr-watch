@@ -68,6 +68,10 @@ impl<'a> Told<'a> {
             stopped: Tell::of(session.id.as_str(), key).stopped(conn),
         }
     }
+
+    fn heard_at(&self, one: &Open) -> Option<i64> {
+        self.at.filter(|_| self.heard.contains(&one.mark))
+    }
 }
 
 impl Lines {
@@ -115,7 +119,7 @@ impl Lines {
         conn: &Db,
         key: &str,
         now: i64,
-        told: Option<&Told>,
+        telling: Option<&Told>,
         beside: Option<&str>,
         one: &Open,
     ) -> Value {
@@ -132,7 +136,7 @@ impl Lines {
             }
             return owner;
         }
-        let Some(told) = told.filter(|told| !told.stopped) else {
+        let Some(told) = telling else {
             return waits;
         };
         let who = &told.session.id;
@@ -142,7 +146,7 @@ impl Lines {
             .flatten()
             .and_then(|at| at.parse::<i64>().ok());
         let waiting = told.session.event == "approval";
-        let mut owner = match (read, told.at.filter(|_| told.heard.contains(&one.mark))) {
+        let mut owner = match (read, told.heard_at(one)) {
             (Some(since), _) if waiting => {
                 json!({"kind": "approval", "who": who, "since": stamp(since)})
             }
@@ -285,10 +289,15 @@ impl Lines {
                         .is_none_or(|told| told.session.kind == Kind::Fix)
             })
             .map(|one| Owner::called(&one).to_string());
+        let telling = told.as_ref().filter(|told| !told.stopped);
+        let told_at: BTreeMap<&str, String> = work
+            .iter()
+            .filter_map(|one| Some((one.key.as_str(), stamp(telling?.heard_at(one)?))))
+            .collect();
         let mut owners: BTreeMap<String, Value> = work
             .iter()
             .map(|one| {
-                let one_owner = Self::owner(conn, &key, now, told.as_ref(), beside.as_deref(), one);
+                let one_owner = Self::owner(conn, &key, now, telling, beside.as_deref(), one);
                 (one.key.clone(), one_owner)
             })
             .collect();
@@ -313,7 +322,9 @@ impl Lines {
             .map_or("your session", |one| one.id.as_str());
         let threads = Self::check_words(conn, &key, who);
         if told.is_none() && work.is_empty() && leftovers.is_empty() {
-            return Ok(json!({"owners": owners, "tell": null, "threads": threads}));
+            return Ok(
+                json!({"owners": owners, "tell": null, "threads": threads, "told": told_at}),
+            );
         }
         let tell = json!({
             "state": state, "name": session.as_ref().map(|one| &one.id), "session": session.as_ref().map(|one| &one.id),
@@ -322,7 +333,7 @@ impl Lines {
             "told": said.filter(|said| !said["at"].is_null()), "also": [], "waits": false,
             "holds": beside, "leftovers": leftovers,
         });
-        Ok(json!({"owners": owners, "tell": tell, "threads": threads}))
+        Ok(json!({"owners": owners, "tell": tell, "threads": threads, "told": told_at}))
     }
 
     pub fn on_cards(

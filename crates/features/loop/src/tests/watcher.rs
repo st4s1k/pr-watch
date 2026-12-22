@@ -575,13 +575,11 @@ struct Halting(AtomicU64);
 
 impl Check for Halting {
     fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
-        if self.0.fetch_add(1, Ordering::SeqCst) == 0 {
-            while !process::is_halted() {
-                std::thread::yield_now();
-            }
-            return Err(refused("ended on the halt"));
+        self.0.fetch_add(1, Ordering::SeqCst);
+        while !process::is_halted() {
+            std::thread::yield_now();
         }
-        Ok(report_of(Vec::new()))
+        Err(refused("ended on the halt"))
     }
 
     fn offline(&self) {}

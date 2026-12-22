@@ -200,7 +200,10 @@ impl Pressed<'_> {
         let Ok(state) = PullRequest::load(ctx, key).map(|pr| pr.state()) else {
             return Some("not one of your open PRs".into());
         };
-        let picture = ctx.picture(key).ok()?;
+        let picture = match ctx.picture(key) {
+            Ok(picture) => picture,
+            Err(why) => return Some(why.line),
+        };
         let merged_under = match (state, under) {
             (Pr::ConflictsWithMain, Err(why)) => return Some(why.line.clone()),
             (Pr::ConflictsWithMain, Ok(found)) => found.is_some(),

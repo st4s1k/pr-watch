@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Rebase now stops when PR Watch cannot read what it knows about the PR
+
+- **Fixed** Rebase now is refused when PR Watch cannot read what it stored about the PR, and the message says so. The PR's card stays where it is. Before, the press skipped its own checks and moved the card to Behind main, even when no rebase could follow.
+
 ### A ticket's session still hears of a rebase when PR Watch could not read the session or the PR
 
 - **Fixed** When PR Watch cannot read a ticket's session or its PR, it keeps the line that says the PR was rebased or skipped. It tries again at the next check. Before, it threw the line away, so the session never heard of the rebase.

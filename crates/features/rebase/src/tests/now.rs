@@ -28,6 +28,21 @@ fn conflicted_on_main(name: &str) -> World {
     world
 }
 
+fn unread_picture(name: &str) -> World {
+    let world = behind(name, Pr::YourCall, true);
+    let damaged = world
+        .conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE pictures SET facts = '{' WHERE tbl = ?1 AND key = ?2",
+                prw_store::store::params![prw_pr::engine::PR, KEY],
+            )
+        })
+        .unwrap();
+    assert_eq!(damaged, 1);
+    world
+}
+
 fn looks(head: &'static str) -> Mocks {
     let mut mocks = Mocks::default();
     mocks.checked_out(head);
@@ -315,6 +330,30 @@ fn rebase_now_on_real_leftover_files_refuses_at_its_question_and_its_press_and_m
     }
     assert_eq!(world.state(KEY), Pr::YourCall);
     assert_eq!(world.moved_by_you("rebase_again"), 0);
+}
+
+#[test]
+fn rebase_now_on_a_picture_it_cannot_read_refuses_and_moves_nothing() {
+    let mut world = unread_picture("unread-picture");
+    let mut mocks = Mocks::default();
+    mocks.git.expect_push_leased().never();
+    let (ok, got) = press(&mut world, &mocks, &[KEY], false);
+    assert_eq!(world.state(KEY), Pr::YourCall, "{got}");
+    assert_eq!(world.moved_by_you("rebase_again"), 0);
+    assert!(!ok, "{got}");
+    assert!(message(&got).contains("is not readable"), "{got}");
+}
+
+#[test]
+fn rebase_now_asking_about_a_picture_it_cannot_read_refuses_and_moves_nothing() {
+    let mut world = unread_picture("unread-picture-ask");
+    let mut mocks = Mocks::default();
+    mocks.git.expect_push_leased().never();
+    let (ok, got) = press(&mut world, &mocks, &[KEY], true);
+    assert_eq!(world.state(KEY), Pr::YourCall, "{got}");
+    assert_eq!(world.moved_by_you("rebase_again"), 0);
+    assert!(!ok, "{got}");
+    assert!(message(&got).contains("is not readable"), "{got}");
 }
 
 #[test]

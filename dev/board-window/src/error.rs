@@ -85,6 +85,7 @@ impl serde::Serialize for Error {
 
 pub trait IoAt<T> {
     fn at(self, at: impl Into<String>) -> Result<T, Error>;
+    fn if_there(self, at: impl Into<String>) -> Result<Option<T>, Error>;
 }
 
 impl<T> IoAt<T> for std::io::Result<T> {
@@ -93,5 +94,12 @@ impl<T> IoAt<T> for std::io::Result<T> {
             at: at.into(),
             source,
         })
+    }
+
+    fn if_there(self, at: impl Into<String>) -> Result<Option<T>, Error> {
+        match self {
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            read => read.at(at).map(Some),
+        }
     }
 }

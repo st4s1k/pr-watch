@@ -1,9 +1,13 @@
+use super::agyconversations::AgyConversations;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
 use crate::error::IoAt;
 use crate::Error;
 use jiff::civil::Date;
 use jiff::{Span, Timestamp, Zoned};
+use prw_types::ConversationId;
+use std::collections::BTreeSet;
+use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -23,12 +27,15 @@ const STATE_LOGS: [&str; 8] = [
 ];
 const KEEP_DAYS: i64 = 7;
 const MAX_DAYS: i64 = 365;
+const SID: &str = ".txt.sid";
 const SID_DAYS: i64 = 28;
+const AGY_DAYS: i64 = 14;
 
 #[derive(Clone, Copy)]
 pub struct LogDay<'a> {
     pub tools: &'a Path,
     pub now: &'a Zoned,
+    pub agy: &'a AgyConversations,
 }
 
 impl LogDay<'_> {
@@ -72,17 +79,47 @@ impl LogDay<'_> {
             .is_ok_and(|span| i64::from(span.get_days()) > keep)
     }
 
-    fn walk(dir: &Path) -> Vec<(PathBuf, SystemTime)> {
-        let Ok(read) = fs::read_dir(dir) else {
-            return vec![];
-        };
-        read.flatten()
-            .flat_map(|e| match e.path().symlink_metadata() {
-                Ok(m) if m.is_dir() => Self::walk(&e.path()),
-                Ok(m) => vec![(e.path(), m.modified().unwrap_or(SystemTime::UNIX_EPOCH))],
-                Err(_) => vec![],
-            })
-            .collect()
+    fn older_than(&self, at: SystemTime, keep: i64) -> bool {
+        Self::too_old(&self.day_of(at), &self.now.date().to_string(), keep)
+    }
+
+    fn is_sid(path: &Path) -> bool {
+        path.to_string_lossy().ends_with(SID)
+    }
+
+    fn old_conversations(&self, sessions: &Path) -> Result<BTreeSet<ConversationId>, Error> {
+        let (mut old, mut recent) = (BTreeSet::new(), BTreeSet::new());
+        for (path, at) in Self::walk(sessions)? {
+            if !Self::is_sid(&path) {
+                continue;
+            }
+            let named = fs::read_to_string(&path).at(path.display().to_string())?;
+            let ids = named.lines().filter_map(|l| l.trim().parse().ok());
+            if self.older_than(at, AGY_DAYS) {
+                old.extend(ids);
+            } else {
+                recent.extend(ids);
+            }
+        }
+        Ok(&old - &recent)
+    }
+
+    fn walk(dir: &Path) -> Result<Vec<(PathBuf, SystemTime)>, Error> {
+        let at = |path: &Path| path.display().to_string();
+        let mut files = Vec::new();
+        for entry in fs::read_dir(dir).if_there(at(dir))?.into_iter().flatten() {
+            let path = entry.at(at(dir))?.path();
+            let Some(data) = path.symlink_metadata().if_there(at(&path))? else {
+                continue;
+            };
+            if data.is_dir() {
+                files.extend(Self::walk(&path)?);
+            } else {
+                let written = data.modified().at(at(&path))?;
+                files.push((path, written));
+            }
+        }
+        Ok(files)
     }
 
     fn tidy(dir: &Path) {
@@ -129,12 +166,45 @@ impl LogDay<'_> {
             .at(name)
     }
 
+    fn delete_archives(&self, archive: &Path, keep: i64) -> Result<usize, Error> {
+        let today = self.now.date().to_string();
+        let old: Vec<String> = files::names(archive)
+            .into_iter()
+            .filter(|f| Self::archive_day(f).is_some_and(|d| Self::too_old(d, &today, keep)))
+            .collect();
+        old.iter()
+            .try_for_each(|f| fs::remove_file(archive.join(f)).at(f))?;
+        Ok(old.len())
+    }
+
+    fn delete_conversations(&self, sessions: &Path) -> Result<usize, Error> {
+        self.agy.delete(&self.old_conversations(sessions)?, &|at| {
+            self.older_than(at, AGY_DAYS)
+        })
+    }
+
+    fn delete_session_files(&self, sessions: &Path, keep: i64) -> Result<usize, Error> {
+        let old: Vec<PathBuf> = Self::walk(sessions)?
+            .into_iter()
+            .filter(|(path, at)| {
+                let limit = if Self::is_sid(path) { SID_DAYS } else { keep };
+                self.older_than(*at, limit)
+            })
+            .map(|(path, _)| path)
+            .collect();
+        old.iter()
+            .try_for_each(|p| fs::remove_file(p).at(p.display().to_string()))?;
+        Self::tidy(sessions);
+        Ok(old.len())
+    }
+
     pub fn rotate(&self) -> Result<Option<String>, Error> {
-        let LogDay { tools, now } = *self;
+        let LogDay { tools, now, .. } = *self;
         let (state, archive) = (
             DevHome::of(tools).join("state"),
             DevHome::of(tools).join("state/archive"),
         );
+        let sessions = DevHome::of(tools).join("sessions");
         let (marker, today) = (
             state.join(".logs-day"),
             now.strftime("%Y-%m-%d").to_string(),
@@ -182,45 +252,23 @@ impl LogDay<'_> {
             }
             fs::write(&marker, format!("{today}\n"))?;
             let keep = self.keep_days();
-            let mut removed = 0;
-            let mut clean = |what: &dyn Fn() -> Result<usize, Error>| match what() {
-                Ok(n) => removed += n,
-                Err(why) => files::say(tools, &format!("logs: a clean-up failed: {why}")),
+            let clean = |what: &dyn Fn() -> Result<usize, Error>| {
+                what().unwrap_or_else(|why| {
+                    files::say(tools, &format!("logs: a clean-up failed: {why}"));
+                    0
+                })
             };
-            clean(&|| {
-                let old: Vec<String> = files::names(&archive)
-                    .into_iter()
-                    .filter(|f| {
-                        Self::archive_day(f).is_some_and(|d| Self::too_old(d, &today, keep))
-                    })
-                    .collect();
-                old.iter()
-                    .try_for_each(|f| fs::remove_file(archive.join(f)).at(f))?;
-                Ok(old.len())
-            });
-            clean(&|| {
-                let sessions = DevHome::of(tools).join("sessions");
-                let old: Vec<PathBuf> = Self::walk(&sessions)
-                    .into_iter()
-                    .filter(|(path, at)| {
-                        let limit = if path.to_string_lossy().ends_with(".txt.sid") {
-                            SID_DAYS
-                        } else {
-                            keep
-                        };
-                        Self::too_old(&self.day_of(*at), &today, limit)
-                    })
-                    .map(|(path, _)| path)
-                    .collect();
-                old.iter()
-                    .try_for_each(|p| fs::remove_file(p).at(p.display().to_string()))?;
-                Self::tidy(&sessions);
-                Ok(old.len())
-            });
-            files::say(
-                tools,
-                &format!("logs: moved {moved} to archive, removed {removed} old files"),
+            let archives = clean(&|| self.delete_archives(&archive, keep));
+            let conversations = clean(&|| self.delete_conversations(&sessions));
+            let session_files = clean(&|| self.delete_session_files(&sessions, keep));
+            let mut line = format!(
+                "logs: moved {moved} to archive, removed {} old files",
+                archives + session_files
             );
+            if conversations > 0 {
+                let _ = write!(line, ", {conversations} agy conversations");
+            }
+            files::say(tools, &line);
             Ok(traced)
         })?
     }

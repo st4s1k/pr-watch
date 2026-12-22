@@ -1,3 +1,4 @@
+use super::agyconversations::AgyConversations;
 use super::logs::LogDay;
 use super::originlock::Origin;
 use super::runners::HEALTH;
@@ -10,7 +11,7 @@ use crate::loops::pass::Pass;
 use crate::loops::passworld::NEW_CODE;
 use crate::program::Program;
 use crate::standing::{self, Stage, Standing, Stop};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
@@ -53,9 +54,11 @@ impl HealthLoop<'_> {
         if let Some(run) = Self::lanes_run(listed) {
             Origin::real(self.tools).keep_lock(run);
         }
+        let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
         let rotated = LogDay {
             tools: self.tools,
             now: &jiff::Zoned::now(),
+            agy: &AgyConversations::of_home(&home),
         }
         .rotate();
         match rotated {

@@ -497,7 +497,7 @@ The fix is part D3, size M. It is the first new devboard part. Section 5.6 has i
 
 | Place | Claude Code | agy |
 |---|---|---|
-| Session logs | `~/.claude/projects/<folder>/<id>.jsonl` (read) | `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl` (not read yet) |
+| Session logs | `~/.claude/projects/<folder>/<id>.jsonl` (read) | `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl` (not read yet). The daily step deletes a conversation the runner started once its last session and its last write are 14 days old, never another one. |
 | Live sessions | `~/.claude/sessions/<pid>.json` (read) | none known |
 | Settings | `.claude/settings.local.json` in the clone (written), `~/.claude/settings.json` (the ticketboard part writes the marketplace) | `.agents/hooks.json` in the clone (to write). `~/.gemini/antigravity-cli/settings.json` is never written. |
 | MCP list and model names | `~/.claude.json` (read) | `~/.gemini/config/mcp_config.json` (not read) |

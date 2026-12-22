@@ -1,3 +1,6 @@
+mod partfiles;
+mod pictures;
+
 use crate::common;
 use common::saved;
 use common::{at, built, first, right_click, running, settle, tall, Tools, WIDE};

@@ -79,7 +79,3 @@ impl PartFiles {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/partfiles.rs"]
-mod tests;

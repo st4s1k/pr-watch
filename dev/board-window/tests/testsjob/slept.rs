@@ -1,4 +1,4 @@
-use super::*;
+use prw_dev::testsjob::slept::Slept;
 
 #[test]
 fn dark_wake_counts_only_for_this_start_of_the_mac() {

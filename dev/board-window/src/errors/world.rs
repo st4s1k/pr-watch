@@ -283,7 +283,3 @@ impl ErrorsWorld for Real {
         crate::control::World::ask_restart(&self.ship.q.tools, &[ERRORS]);
     }
 }
-
-#[cfg(test)]
-#[path = "tests/world.rs"]
-mod tests;

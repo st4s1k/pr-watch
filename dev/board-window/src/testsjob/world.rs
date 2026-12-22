@@ -41,7 +41,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
 
-const STARTED: &str = "sonar: started its stopped container";
+pub const STARTED: &str = "sonar: started its stopped container";
 const SCAN_LIMIT: Duration = Duration::from_mins(30);
 const SEEN: &str = "sonar-seen.json";
 const OPEN: &str = "/api/issues/search?componentKeys=pr-watch&issueStatuses=OPEN,CONFIRMED";
@@ -576,7 +576,7 @@ impl SonarWorld for Real {
     }
 }
 
-fn scan_said(log: &str) -> Option<String> {
+pub fn scan_said(log: &str) -> Option<String> {
     let body: String = log
         .lines()
         .filter(|line| line.trim() != STARTED)
@@ -585,7 +585,3 @@ fn scan_said(log: &str) -> Option<String> {
     let said = scan_error(&body);
     (!said.is_empty()).then_some(said)
 }
-
-#[cfg(test)]
-#[path = "tests/world.rs"]
-mod tests;

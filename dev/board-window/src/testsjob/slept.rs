@@ -44,7 +44,3 @@ impl Slept {
         at.tv_sec.to_f64().unwrap_or_default() + at.tv_nsec.to_f64().unwrap_or_default() / 1e9
     }
 }
-
-#[cfg(test)]
-#[path = "tests/slept.rs"]
-mod tests;

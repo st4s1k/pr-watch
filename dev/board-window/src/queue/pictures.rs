@@ -80,7 +80,3 @@ impl Waits {
         })
     }
 }
-
-#[cfg(test)]
-#[path = "tests/pictures.rs"]
-mod tests;

@@ -1,4 +1,5 @@
-use super::*;
+use prw_dev::queue::pictures::named;
+use std::path::{Path, PathBuf};
 
 #[test]
 fn named_takes_full_paths_only() {

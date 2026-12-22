@@ -845,11 +845,15 @@ fn closing() -> (MockSessions, MockPrograms) {
     sessions
         .expect_start()
         .returning(|_, _, _, _| Err(prw_core::session::StartError::NoCommand));
+    (sessions, no_docker())
+}
+
+fn no_docker() -> MockPrograms {
     let mut programs = MockPrograms::new();
     programs
         .expect_docker_prune()
         .returning(|_| Err(prw_core::process::Failed::Said("no docker".into())));
-    (sessions, programs)
+    programs
 }
 
 #[test]
@@ -873,12 +877,20 @@ fn ownstop_marked_idle_session_has_no_sign() {
     );
 }
 
-fn tick(w: &mut World, last: &LastLook, now: i64) -> bool {
+fn hearing(sends: impl Into<mockall::TimesRange>) -> MockSessions {
     let mut sessions = MockSessions::new();
-    sessions.expect_send().returning(|_, _| Ok(()));
+    sessions.expect_send().times(sends).returning(|_, _| Ok(()));
+    sessions
+}
+
+fn tick(w: &mut World, last: &LastLook, now: i64) -> bool {
+    tick_with(w, &hearing(..), last, now)
+}
+
+fn tick_with(w: &mut World, sessions: &MockSessions, last: &LastLook, now: i64) -> bool {
     Reach {
         state_dir: &w.dir,
-        sessions: &sessions,
+        sessions,
         programs: &MockPrograms::new(),
         claude: &MockProvider::new(),
         notifier: &MockNotifier::new(),
@@ -916,8 +928,7 @@ fn pulse_run_keeps_stamp_in_memory_without_touching_db_and_respects_60s_window()
 }
 
 fn nudged(w: &mut World, session: &Record, sends: usize, at: i64) -> u32 {
-    let mut sessions = MockSessions::new();
-    sessions.expect_send().times(sends).returning(|_, _| Ok(()));
+    let sessions = hearing(sends);
     let programs = MockPrograms::new();
     let nudge = Act::Nudge(session.clone(), Sign::Silent, "f1".into());
     call(w, &sessions, &programs, nudge, at);
@@ -1749,4 +1760,135 @@ fn a_build_session_at_the_fable_limit_is_let_go_after_30_minutes() {
         &session,
         SIX_PM + 30 * MINUTE
     ));
+}
+
+#[derive(Clone, Copy)]
+enum Door {
+    Direct,
+    Laned,
+}
+
+fn hosts() -> MockSessions {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    let running = Arc::new(AtomicBool::new(true));
+    let ended = Arc::clone(&running);
+    let mut sessions = MockSessions::new();
+    sessions.expect_info().returning(move |id| {
+        if running.load(Ordering::SeqCst) {
+            Ok(serde_json::json!({"id": id.as_str(), "attached": false}))
+        } else {
+            Err(prw_core::session::ClientError::NotRunning(id.to_string()))
+        }
+    });
+    sessions.expect_end().returning(move |_| {
+        ended.store(false, Ordering::SeqCst);
+        Ok(())
+    });
+    sessions
+}
+
+fn wall_clock_at(now: i64) {
+    std::env::set_var("PRW_NOW", clock::stamp(now));
+}
+
+fn reaped_through(w: &mut World, door: Door, id: &str, now: i64) -> Record {
+    w.conn
+        .write(|tx| tx.exec("UPDATE sessions SET host = id", []))
+        .unwrap();
+    wall_clock_at(now);
+    let sessions = hosts();
+    let programs = no_docker();
+    let end = crate::end::End::of(&w.dir, &sessions, &programs);
+    match door {
+        Door::Direct => end.reap(&mut w.conn),
+        Door::Laned => end.reap_in(&Direct::on(&mut w.conn)),
+    }
+    .unwrap();
+    Record::get(&w.conn, &sid(id)).unwrap().unwrap()
+}
+
+fn sleeps_from_six_pm() {
+    uncounted::reset();
+    wall_clock_at(SIX_PM);
+    uncounted::tick();
+}
+
+fn stays_awake_to(now: i64, since: i64) {
+    let awake = u64::try_from(now - since).unwrap();
+    uncounted::tick_at(now, std::time::Duration::from_secs(awake));
+}
+
+fn is_kept_when_the_first_look_after_a_sleep_over_the_reset_comes_through(door: Door, name: &str) {
+    let mut w = world(name);
+    limited(&mut w, "PRJ-7-build", Kind::Build);
+    sleeps_from_six_pm();
+    let kept = reaped_through(&mut w, door, "PRJ-7-build", NINE_PM + 3600);
+    uncounted::reset();
+    assert_eq!((kept.state.as_str(), kept.ended_why.as_str()), ("idle", ""));
+}
+
+#[test]
+fn the_session_round_keeps_a_session_whose_reset_passed_while_the_mac_slept() {
+    is_kept_when_the_first_look_after_a_sleep_over_the_reset_comes_through(
+        Door::Laned,
+        "sleepround",
+    );
+}
+
+#[test]
+fn a_step_of_a_check_keeps_a_session_whose_reset_passed_while_the_mac_slept() {
+    is_kept_when_the_first_look_after_a_sleep_over_the_reset_comes_through(
+        Door::Direct,
+        "sleepstep",
+    );
+}
+
+#[test]
+fn a_session_kept_over_a_sleep_past_its_reset_is_told_once_to_go_on() {
+    let mut w = world("sleeptold");
+    limited(&mut w, "PRJ-7-build", Kind::Build);
+    sleeps_from_six_pm();
+    let woke = NINE_PM + 3600;
+    reaped_through(&mut w, Door::Laned, "PRJ-7-build", woke);
+    let sessions = hearing(1);
+    let last = LastLook::never();
+    for now in (woke..woke + 5 * MINUTE).step_by(60) {
+        wall_clock_at(now);
+        stays_awake_to(now, woke);
+        assert!(
+            tick_with(&mut w, &sessions, &last, now),
+            "the look at {now} ran"
+        );
+    }
+    uncounted::reset();
+}
+
+#[test]
+fn a_session_silent_after_its_reset_on_an_awake_mac_is_closed_30_minutes_later() {
+    let mut w = world("awakereset");
+    limited(&mut w, "PRJ-7-build", Kind::Build);
+    uncounted::reset();
+    let closed = (SIX_PM..=NINE_PM + 3600).step_by(60).find_map(|now| {
+        stays_awake_to(now, SIX_PM);
+        let seen = reaped_through(&mut w, Door::Laned, "PRJ-7-build", now);
+        (seen.state == "ended").then_some((now, seen.ended_why))
+    });
+    uncounted::reset();
+    assert_eq!(
+        closed,
+        Some((NINE_PM + 30 * MINUTE, "idle too long".to_string()))
+    );
+}
+
+#[test]
+fn an_idle_session_that_owes_work_is_kept_over_a_sleep_with_no_plan_limit() {
+    let mut w = world("sleepowed");
+    working(&mut w, "fix-1", Kind::Fix);
+    stopped(&mut w, "fix-1", SIX_PM);
+    sleeps_from_six_pm();
+    let kept = reaped_through(&mut w, Door::Laned, "fix-1", NINE_PM + 3600);
+    uncounted::reset();
+    assert_eq!((kept.state.as_str(), kept.ended_why.as_str()), ("idle", ""));
 }

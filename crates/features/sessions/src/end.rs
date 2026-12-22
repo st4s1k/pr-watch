@@ -12,7 +12,7 @@ use prw_store::keep;
 use prw_store::pass::Pass;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
-use prw_types::{clock, SessionId};
+use prw_types::{clock, uncounted, SessionId};
 
 use crate::hosted::Hosted;
 use crate::images::Images;
@@ -188,6 +188,7 @@ impl<'a> End<'a> {
     }
 
     pub fn reap(&self, conn: &mut Db) -> Result<(), Error> {
+        uncounted::tick();
         self.reap_with(conn, &RealHost(self))
     }
 
@@ -325,6 +326,7 @@ impl<'a> End<'a> {
     }
 
     pub fn reap_in(&self, lane: &impl Lane) -> Result<(), Error> {
+        uncounted::tick();
         self.reap_through(lane, &RealHost(self))
     }
 

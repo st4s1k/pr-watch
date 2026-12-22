@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session that waits for the AI plan's reset is no longer closed as idle when the Mac wakes after it
+
+- **Fixed** A ticket or fix session that waits for your AI plan's reset stays open when the Mac sleeps past that reset. It is told to go on once the Mac wakes. The same holds for any idle session that still has work to do. Before, PR Watch could count the sleep as idle time, close the session and leave you only Resume.
+
 ### Your session keeps its hold on a PR while it rebases it
 
 - **Fixed** When your own Claude session rebases a PR and git stops at a conflict, PR Watch still sees that the session holds the PR. It starts no conflict session of its own on the same conflict. Before, two sessions could solve it, and one rewrote the branch under the other. Sometimes PR Watch cannot read whether a rebase is stopped in your session's folder. It then leaves the PRs of that repo alone until the next check, and the log says why.

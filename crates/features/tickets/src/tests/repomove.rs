@@ -111,6 +111,25 @@ fn immediate_restart_closes_and_resumes_the_session_through_its_parts() {
     let _ = std::fs::remove_dir_all(path);
 }
 
+const PART: &str = "PRJ-1-billing-build";
+
+fn ends_once(sessions: &mut MockSessions, id: &str) {
+    let sid: prw_types::SessionId = id.parse().unwrap();
+    sessions
+        .expect_end()
+        .times(1)
+        .with(eq(sid))
+        .returning(|_| Ok(()));
+}
+
+fn starts_once(sessions: &mut MockSessions, id: &'static str) {
+    sessions
+        .expect_start()
+        .times(1)
+        .withf(move |started, _, _, _| started.as_str() == id)
+        .returning(|_, _, _, _| Ok(()));
+}
+
 struct Moved {
     path: PathBuf,
     dir: StateDir,
@@ -182,12 +201,37 @@ impl Moved {
         }
     }
 
-    fn git(&self, times: usize) -> prw_core::git::MockGit {
+    fn part_works_in_the_new_repo(&self, conn: &mut Db) {
+        std::fs::create_dir_all(self.target.join(".git")).unwrap();
+        let sid: prw_types::SessionId = PART.parse().unwrap();
+        let part = Record {
+            kind: Kind::Build,
+            key: prw_sessions::SessionKey::parse("PRJ-1@billing"),
+            host: Some(sid.clone()),
+            folder: self.target.display().to_string(),
+            ..Record::new(sid)
+        };
+        Record::claim(conn, &part, false).unwrap();
+    }
+
+    fn state_of(conn: &Db, id: &str) -> String {
+        Record::get(conn, &id.parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state
+    }
+
+    fn git_with_the_folder_there(&self, fetches: usize) -> prw_core::git::MockGit {
         let mut git = prw_core::git::MockGit::new();
         git.expect_fetch()
-            .times(times)
+            .times(fetches)
             .with(eq(self.clone.clone()), eq(Vec::<String>::new()))
             .returning(|_, _| Ok(()));
+        git
+    }
+
+    fn git(&self, times: usize) -> prw_core::git::MockGit {
+        let mut git = self.git_with_the_folder_there(times);
         git.expect_default_branch().returning(|_| "main".into());
         git.expect_prune_worktrees().return_const(());
         git.expect_add_worktree()
@@ -445,4 +489,189 @@ fn a_move_that_does_not_start_leaves_the_notes_as_they_were() {
         drop(conn);
         let _ = std::fs::remove_dir_all(&moved.path);
     }
+}
+
+#[test]
+fn a_move_to_the_repo_of_the_tickets_part_ends_the_part_and_starts_the_ticket_there() {
+    let moved = Moved::new("part");
+    let mut conn = store::open(&moved.dir.db()).unwrap();
+    moved.part_works_in_the_new_repo(&mut conn);
+    let mut sessions = Moved::sessions();
+    ends_once(&mut sessions, PART);
+    ends_once(&mut sessions, "PRJ-1-orders-plan");
+    starts_once(&mut sessions, "PRJ-1-billing-plan");
+
+    let line = moved
+        .run(
+            &mut conn,
+            &moved.git_with_the_folder_there(1),
+            &sessions,
+            &programs_with_claude(),
+            &Restart::Now,
+        )
+        .unwrap();
+
+    assert_eq!(line, "Moved to billing: its session starts there.");
+    assert_eq!(Work::of(&conn, "PRJ-1").unwrap().repo, "billing");
+    assert_eq!(Moved::state_of(&conn, PART), "ended");
+    assert_ne!(Moved::state_of(&conn, "PRJ-1-billing-plan"), "ended");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&moved.path);
+}
+
+#[test]
+fn a_build_session_moves_to_the_repo_of_its_part_beside_the_parts_kept_name() {
+    let moved = Moved::new("partbuild");
+    let mut conn = store::open(&moved.dir.db()).unwrap();
+    Record::relabel(
+        &mut conn,
+        &"PRJ-1-orders-plan".parse().unwrap(),
+        Kind::Build,
+    )
+    .unwrap();
+    moved.part_works_in_the_new_repo(&mut conn);
+    let mut sessions = Moved::sessions();
+    ends_once(&mut sessions, PART);
+    ends_once(&mut sessions, "PRJ-1-orders-plan");
+    starts_once(&mut sessions, "PRJ-1-billing-build-2");
+
+    moved
+        .run(
+            &mut conn,
+            &moved.git_with_the_folder_there(1),
+            &sessions,
+            &programs_with_claude(),
+            &Restart::Now,
+        )
+        .unwrap();
+
+    assert_eq!(Moved::state_of(&conn, PART), "ended");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&moved.path);
+}
+
+#[test]
+fn a_move_by_the_sessions_own_word_ends_the_part_before_the_restart_is_asked() {
+    let moved = Moved::new("partword");
+    let mut conn = store::open(&moved.dir.db()).unwrap();
+    moved.part_works_in_the_new_repo(&mut conn);
+    let mut sessions = Moved::sessions();
+    ends_once(&mut sessions, PART);
+    let mut programs = programs_with_claude();
+    let db = moved.dir.db();
+    programs
+        .expect_prw()
+        .times(1)
+        .withf(move |_, args| {
+            args[1] == "restart"
+                && args[2] == "PRJ-1-billing-plan"
+                && Moved::state_of(&store::open(&db).unwrap(), PART) == "ended"
+        })
+        .returning(|_, _| Err(std::io::Error::other("not here")));
+
+    let asked = moved.run(
+        &mut conn,
+        &moved.git_with_the_folder_there(1),
+        &sessions,
+        &programs,
+        &Restart::Detached,
+    );
+
+    assert!(asked.unwrap_err().to_string().contains("not here"));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&moved.path);
+}
+
+#[test]
+fn a_move_leaves_the_tickets_part_in_a_third_repo_and_another_tickets_part_alone() {
+    let moved = Moved::new("partelsewhere");
+    let mut conn = store::open(&moved.dir.db()).unwrap();
+    for (id, key) in [
+        ("PRJ-1-web-build", "PRJ-1@web"),
+        ("PRJ-2-billing-build", "PRJ-2@billing"),
+    ] {
+        let sid: prw_types::SessionId = id.parse().unwrap();
+        let part = Record {
+            kind: Kind::Build,
+            key: prw_sessions::SessionKey::parse(key),
+            host: Some(sid.clone()),
+            folder: moved.path.join(id).display().to_string(),
+            ..Record::new(sid)
+        };
+        Record::claim(&mut conn, &part, false).unwrap();
+    }
+    let mut sessions = Moved::sessions();
+    ends_once(&mut sessions, "PRJ-1-orders-plan");
+    starts_once(&mut sessions, "PRJ-1-billing-plan");
+
+    moved
+        .run(
+            &mut conn,
+            &moved.git(1),
+            &sessions,
+            &programs_with_claude(),
+            &Restart::Now,
+        )
+        .unwrap();
+
+    assert_ne!(Moved::state_of(&conn, "PRJ-1-web-build"), "ended");
+    assert_ne!(Moved::state_of(&conn, "PRJ-2-billing-build"), "ended");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&moved.path);
+}
+
+#[test]
+fn a_move_whose_part_cannot_be_read_is_put_back_and_ends_no_session() {
+    let moved = Moved::new("partunread");
+    let mut conn = store::open(&moved.dir.db()).unwrap();
+    crate::runparts::keep_unread_session(&conn, PART, "PRJ-1@billing");
+
+    let refused = moved.run(
+        &mut conn,
+        &moved.git(1),
+        &Moved::sessions(),
+        &programs_with_claude(),
+        &Restart::Now,
+    );
+
+    assert!(refused.is_err());
+    moved.is_put_back(&conn);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&moved.path);
+}
+
+#[test]
+fn a_move_that_cannot_start_leaves_its_ended_part_to_start_again_at_the_next_check() {
+    let moved = Moved::new("partback");
+    let mut conn = store::open(&moved.dir.db()).unwrap();
+    moved.part_works_in_the_new_repo(&mut conn);
+    let mut sessions = Moved::sessions();
+    ends_once(&mut sessions, PART);
+    ends_once(&mut sessions, "PRJ-1-orders-plan");
+    sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Err(prw_core::session::StartError::NoCommand));
+
+    let refused = moved.run(
+        &mut conn,
+        &moved.git_with_the_folder_there(1),
+        &sessions,
+        &programs_with_claude(),
+        &Restart::Now,
+    );
+
+    assert!(refused.is_err());
+    moved.is_put_back(&conn);
+    let kept: serde_json::Value = serde_json::from_str(
+        &prw_store::keep::Keep::on(&conn)
+            .note_get("ticket-part", "PRJ-1@billing")
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(kept["ended"], "the ticket's session works in billing now");
+    assert_eq!(kept["stuck"], false);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&moved.path);
 }

@@ -67,7 +67,7 @@ impl BeforeMove {
             .parse::<prw_types::prkey::PrKey>()
             .map_or(String::new(), |pr| pr.number().to_string());
         let key = self.session.key.to_string();
-        let id: SessionId = Job {
+        let wanted: SessionId = Job {
             kind: self.session.kind,
             repo,
             pr: &pr,
@@ -81,6 +81,7 @@ impl BeforeMove {
         .name()
         .parse()
         .map_err(|why| Error::Refused(format!("{why}")))?;
+        let id = Record::free_id(conn, &wanted)?;
         Record::rename(conn, &self.session.id, &id)?;
         Ok(id)
     }

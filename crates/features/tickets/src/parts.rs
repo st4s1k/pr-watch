@@ -5,8 +5,8 @@ use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_pr::waits::Mark;
+use prw_sessions::lane::Direct;
 use prw_sessions::options::{Job, Pass};
-use prw_sessions::record::Record;
 use prw_sessions::sender::{Sender, Sent};
 use prw_sessions::{end::End, launch};
 use prw_store::keep;
@@ -16,6 +16,7 @@ use prw_types::{SessionId, TicketKey};
 use serde_json::{json, Value};
 
 use crate::failedstart::FailedStart;
+use crate::livepart::LivePart;
 use crate::plan::Plan;
 use crate::prs::{self, Pr};
 use crate::read;
@@ -104,28 +105,15 @@ pub struct Parts<'a> {
 }
 
 impl Parts<'_> {
-    fn kept(conn: &Db, unit: &str) -> Option<Kept> {
+    pub(crate) fn kept(conn: &Db, unit: &str) -> Option<Kept> {
         let text = keep::Keep::on(conn).note_get(NOTE, unit).ok().flatten()?;
         serde_json::from_str(&text).ok()
     }
 
-    fn keep_it(conn: &mut Db, unit: &str, now: &Kept) {
+    pub(crate) fn keep_it(conn: &mut Db, unit: &str, now: &Kept) {
         keep::Keep::on(conn)
             .note_put(NOTE, unit, &json!(now).to_string())
             .or_log("parts note");
-    }
-
-    fn live_parts(conn: &Db) -> Vec<(String, String, Record)> {
-        Record::live(conn)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|one| one.kind == Kind::Build)
-            .filter_map(|one| {
-                let ticket = one.key.ticket()?.to_string();
-                let repo = one.key.part_repo()?.to_string();
-                Some((ticket, repo, one))
-            })
-            .collect()
     }
 
     fn ends(conn: &Db, ticket: &str, repo: &str, found: &[Pr]) -> String {
@@ -137,7 +125,7 @@ impl Parts<'_> {
             );
         }
         if Work::of(conn, ticket).is_some_and(|work| work.repo == repo) {
-            return format!("the ticket's session works in {repo} now");
+            return LivePart::works_there_now(repo);
         }
         let round = prs::of_round(conn, ticket, found);
         match newest(&round, repo) {
@@ -158,27 +146,19 @@ impl Parts<'_> {
         shelf: &prw_pr::pictureshelf::PictureShelf,
     ) -> Vec<String> {
         let all = Pr::by_ticket_on(conn, shelf);
+        let end = End::of(self.run.state_dir, self.run.sessions, self.run.programs);
         let mut lines = Vec::new();
-        for (ticket, repo, session) in Self::live_parts(conn) {
+        for part in LivePart::all(conn) {
             let why = Self::ends(
                 conn,
-                &ticket,
-                &repo,
-                all.get(&ticket).map_or(&[], Vec::as_slice),
+                &part.ticket,
+                &part.repo,
+                all.get(&part.ticket).map_or(&[], Vec::as_slice),
             );
             if why.is_empty() {
                 continue;
             }
-            if End::of(self.run.state_dir, self.run.sessions, self.run.programs)
-                .close(conn, &session)
-                .is_ok()
-            {
-                let session_key = session.key.to_string();
-                let mut now = Self::kept(conn, &session_key).unwrap_or_default();
-                now.ended.clone_from(&why);
-                Self::keep_it(conn, &session_key, &now);
-                let line = format!("{ticket}: its part in {repo} ended: {why}");
-                log::action(&line);
+            if let Ok(Some(line)) = part.end_in(&Direct::on(conn), &end, &why) {
                 lines.push(line);
             }
         }
@@ -288,9 +268,9 @@ impl Parts<'_> {
     }
 
     fn lives(conn: &Db, part: &Needed) -> bool {
-        Self::live_parts(conn)
+        LivePart::all(conn)
             .iter()
-            .any(|(ticket, repo, _)| *ticket == part.key && *repo == part.repo)
+            .any(|live| live.ticket == part.key && live.repo == part.repo)
     }
 
     pub(crate) fn left(&self, conn: &Db, key: &str, round: &[Pr]) -> bool {
@@ -345,7 +325,12 @@ impl Parts<'_> {
 
     fn tell_parts(&self, conn: &mut Db) -> Vec<String> {
         let mut lines = Vec::new();
-        for (ticket, repo, session) in Self::live_parts(conn) {
+        for LivePart {
+            ticket,
+            repo,
+            session,
+        } in LivePart::all(conn)
+        {
             let session_key = session.key.to_string();
             let mut now = Self::kept(conn, &session_key).unwrap_or_default();
             let building = Ticket::of(conn, &ticket)

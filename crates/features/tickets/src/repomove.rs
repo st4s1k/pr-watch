@@ -14,6 +14,7 @@ use prw_types::statedir::StateDir;
 
 use crate::beforemove::BeforeMove;
 use crate::leftcheckout::LeftCheckout;
+use crate::livepart::LivePart;
 use crate::ticket::Ticket;
 use crate::words::Words;
 use crate::work::Work;
@@ -106,13 +107,16 @@ impl RepoMove<'_> {
         let (repo, kept, moving) = (name.to_string(), folder.clone(), before.clone());
         let id = lane.write(move |conn| moving.move_to(conn, &repo, &kept))??;
         let line = Words::moved_line(name);
-        let started = how.run(
-            state_dir,
-            self.sessions,
-            self.programs,
-            &id,
-            &format!("{line} Your ticket is {key}. Your folder is now {folder}: go on there."),
-        );
+        let end = End::of(state_dir, self.sessions, self.programs);
+        let started = LivePart::end_for_its_ticket(lane, &end, key, name).and_then(|()| {
+            how.run(
+                state_dir,
+                self.sessions,
+                self.programs,
+                &id,
+                &format!("{line} Your ticket is {key}. Your folder is now {folder}: go on there."),
+            )
+        });
         if let Err(first) = started {
             lane.write(move |conn| before.put_back(conn, &id))
                 .map_err(Error::from)

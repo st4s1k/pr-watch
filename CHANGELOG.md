@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket moves to another repo also when its own second session works there
+
+- **Fixed** A ticket now moves to a repo where PR Watch already runs a second session for it. That second session ends first, and the ticket's own session goes on in the same folder, with the changes made there. Before, your Yes to "Move to" was refused with "is not resumed there", or the ticket's session ended and did not start again.
+
 ### Review now on your own PR always reads the whole PR
 
 - **Fixed** Review now on your own PR always runs the full private review its button promises. Sometimes it ran only a shorter pass: outside your working hours when a pass already waited, after a push, or after an edit of only the title, the description or a reference repo. Go first, and a drag in the queue, still only move the waiting pass ahead.

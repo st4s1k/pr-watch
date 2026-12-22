@@ -414,16 +414,7 @@ impl Record {
                 )?;
                 return Ok(Claim::Resumed(id));
             }
-            let mut id = wanted.id.clone();
-            for round in 2.. {
-                let taken: bool = tx
-                    .query_opt("SELECT 1 FROM sessions WHERE id = ?1", [&id], |_| Ok(true))?
-                    .is_some();
-                if !taken {
-                    break;
-                }
-                id = wanted.id.suffixed(round);
-            }
+            let id = Self::free_id(tx, &wanted.id)?;
             tx.exec(
                 "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass, cli, cli_why, cli_model, cli_effort, continued_from, restarted)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?1, ?6, ?7, 'starting', ?8, ?7, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
@@ -877,14 +868,30 @@ impl Record {
         })
     }
 
+    fn is_kept(conn: &impl AsRx, id: &SessionId) -> Result<bool, Error> {
+        conn.as_rx()
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM sessions WHERE id = ?1)",
+                [id],
+                |row| row.get(0),
+            )
+            .map_err(Error::Db)
+    }
+
+    pub fn free_id(conn: &impl AsRx, wanted: &SessionId) -> Result<SessionId, Error> {
+        let mut id = wanted.clone();
+        for round in 2.. {
+            if !Self::is_kept(conn, &id)? {
+                break;
+            }
+            id = wanted.suffixed(round);
+        }
+        Ok(id)
+    }
+
     pub fn rename(conn: &mut Db, id: &SessionId, new: &SessionId) -> Result<(), Error> {
         conn.write(|tx| {
-            let taken: bool = tx.query_row(
-                "SELECT EXISTS (SELECT 1 FROM sessions WHERE id = ?1)",
-                [new],
-                |row| row.get(0),
-            )?;
-            if taken && id != new {
+            if id != new && Self::is_kept(tx, new)? {
                 return Err(Error::Stored(format!(
                     "a session named {new} is kept already"
                 )));

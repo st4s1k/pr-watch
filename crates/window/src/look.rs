@@ -206,7 +206,6 @@ impl Look<'_> {
             Pane::List => self.list(ui),
             Pane::Reviews => self.reviews(ui),
             Pane::Queue => self.queue(ui),
-            Pane::Detail if self.view == MainView::Reviews => self.review_detail(ui),
             Pane::Detail => self.detail(ui),
             Pane::Recent => self.recent(ui),
             Pane::Terminal => self.terminal(ui),
@@ -273,6 +272,12 @@ impl Look<'_> {
     }
 
     fn detail(&mut self, ui: &mut Ui) {
+        if let Some(pr) = self.state.unlisted_pr() {
+            return pr.show(ui);
+        }
+        if self.view == MainView::Reviews {
+            return self.review_detail(ui);
+        }
         if let Some(action) = (Detail {
             state: self.state,
             view: self.view,

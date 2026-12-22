@@ -70,6 +70,10 @@ impl ReadFaults {
         self.again.take().map(|(_, kind)| kind)
     }
 
+    pub fn reading(&self) -> ReadKind {
+        self.reading
+    }
+
     pub fn started(&mut self, kind: ReadKind) {
         self.reading = kind;
         self.again = None;

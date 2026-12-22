@@ -3,11 +3,22 @@ use crate::backendpress::BackendPress;
 use crate::parts::AppParts;
 use prw_action::action::{Button, FixButton, ReviewButton, SettingsButton, Tell, Told as FixTold};
 use prw_answers::actions::{SwitchKind, SwitchPress};
+use prw_core::config::Settings;
+use prw_core::table::Who;
+use prw_pr::engine::{Ctx, PR};
+use prw_pr::event::PrEvent;
+use prw_pr::picture::Picture;
+use prw_pr::pr::Pr;
+use prw_pr::request::PullRequest;
 use prw_store::applock::AppLock;
+use prw_store::keep::Keep;
+use prw_store::registry::Registry;
 use prw_store::store::Store;
+use prw_types::clock;
 use prw_types::fresh_dir;
 use prw_types::statedir::StateDir;
 use prw_window::minepress::MinePress;
+use std::time::Duration;
 use testkit::Sandbox;
 
 fn runtime_prw() -> (BackendPrw, Arc<tokio::runtime::Runtime>, StateDir, Sandbox) {
@@ -148,6 +159,64 @@ fn backend_prw_reads_arcswap_slices_without_http() {
     tokio.block_on(prw.runtime.shutdown("test"));
     drop(prw);
     drop(tokio);
+}
+
+fn open_pr(state_dir: &StateDir, key: &str, mine: bool) {
+    let now = clock::now();
+    let mut conn = Store::open_app(state_dir).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    let picture = Picture {
+        key: key.into(),
+        mine,
+        author: if mine { "me" } else { "sam" }.into(),
+        ..Picture::default()
+    };
+    Keep::on(&conn)
+        .put_picture(PR, key, now, &serde_json::to_string(&picture).unwrap())
+        .unwrap();
+    let mut ctx = Ctx::new(&mut conn, &reg, state_dir, &Settings::of(state_dir));
+    PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
+    let pr = PullRequest::load(&ctx, key).unwrap();
+    pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
+}
+
+fn within_five_seconds(done: impl Fn() -> bool) -> bool {
+    let deadline = clock::begin() + Duration::from_secs(5);
+    while clock::begin() < deadline {
+        if done() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    false
+}
+
+#[test]
+fn a_pr_that_came_while_the_window_was_out_of_sight_is_listed_before_a_frame_is_drawn() {
+    let (prw, tokio, state_dir, s) = runtime_prw();
+    s.config(&json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string());
+    assert!(within_five_seconds(|| {
+        prw.runtime.slices.load().reviews.is_some()
+    }));
+    std::thread::sleep(Duration::from_millis(500));
+
+    open_pr(&state_dir, "orders#1", true);
+    open_pr(&state_dir, "orders#2", false);
+
+    let mine = || prw.my_prs().recv().unwrap().unwrap();
+    let reviews = || prw.reviews().recv().unwrap().unwrap();
+    assert!(
+        within_five_seconds(|| mine().band.card("orders#1").is_some()),
+        "My PRs lists {:?}",
+        mine().band.cards
+    );
+    assert!(
+        within_five_seconds(|| reviews().row_of("orders#2").is_some()),
+        "PR reviews lists {:?}",
+        reviews().band
+    );
+    tokio.block_on(prw.runtime.shutdown("test"));
 }
 
 #[test]

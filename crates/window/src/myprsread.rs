@@ -33,6 +33,10 @@ impl MyPrsRead {
         self.checking.is_some()
     }
 
+    pub fn is_reading(&self) -> bool {
+        self.reading.is_some()
+    }
+
     pub fn check_now(&mut self, prw: &dyn Prw, said: &mut Said) {
         if self.is_checking() {
             return;

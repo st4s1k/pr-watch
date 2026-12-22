@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A click on a notification about a teammate's PR opens that PR
+
+- **Fixed** A click on a notification about a teammate's PR now opens that PR in PR reviews. Before, it opened My PRs, where the PR is not listed. If the PR is no longer open, Detail says so and links to it on GitHub.
+
 ### You are told at any hour when GitHub refuses your sign-in or config.json does not read
 
 - **Fixed** Three problems that stop PR Watch's work now notify you at any hour, also with **Notifications** off and in Manual. GitHub refuses your sign-in, GitHub is signed in as someone else, or `config.json` does not read. The menu-bar icon shows its red dot for them. Before, you got no notification with the switch off or outside your hours, and none at all about `config.json`. When one sign-in stops several repos, you get one notification.

@@ -45,6 +45,7 @@ pub mod checksteps;
 pub mod claimask;
 pub mod claudesection;
 pub mod claudetool;
+pub mod clickedpr;
 pub mod copylink;
 pub mod desk;
 pub mod detail;

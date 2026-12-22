@@ -187,6 +187,7 @@ struct Rig {
     unkept: Arc<AtomicUsize>,
     heard: Arc<Notify>,
     slices: Arc<ArcSwap<Slices>>,
+    owed: Arc<OwedRead>,
     icon_reads: Arc<AtomicUsize>,
     asks: Arc<AtomicUsize>,
     frames: Arc<AtomicUsize>,
@@ -231,6 +232,7 @@ impl Rig {
         let unkept = Arc::new(AtomicUsize::new(0));
         let heard = Arc::new(Notify::new());
         let slices = SliceStore::new_store();
+        let owed = Arc::new(OwedRead::default());
         let read_count = Arc::clone(&reads);
         let read_held = Arc::clone(&held_flag);
         let started = Arc::clone(&read_started);
@@ -278,6 +280,7 @@ impl Rig {
         .with_wal_watch(false)
         .with_wake(Arc::clone(&press))
         .with_news(Arc::clone(&news))
+        .with_owed(Arc::clone(&owed))
         .with_eyes(eyes.clone())
         .with_health(Arc::new(move |health| {
             told_list
@@ -309,6 +312,7 @@ impl Rig {
             unkept,
             heard,
             slices,
+            owed,
             icon_reads,
             asks,
             frames,
@@ -375,6 +379,10 @@ impl Rig {
         Asks::on(&self.cli)
             .enqueue(Ask::Status, &json!({}), "2026-12-17T00:00:00Z")
             .unwrap();
+    }
+
+    fn is_fresh(&self) -> bool {
+        self.owed.fresh(&self.slices).is_some()
     }
 
     fn reads(&self) -> usize {
@@ -662,6 +670,61 @@ async fn out_of_sight_a_commit_runs_only_the_icon_reader_until_the_window_is_see
 
     rig.pass(Duration::from_secs(60)).await;
     assert_eq!(rig.reads(), base + 1);
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn out_of_sight_a_commit_leaves_the_kept_lists_old_until_a_full_read_ends() {
+    let rig = Rig::start_with_icon("owed").await;
+    assert!(rig.is_fresh());
+
+    rig.commit();
+    rig.pass(SECOND).await;
+    assert!(!rig.is_fresh());
+    rig.pass(31 * SECOND).await;
+    assert_eq!(rig.icon_reads(), 1);
+    assert!(!rig.is_fresh(), "the icon's read brings no list");
+
+    let next = rig.reads() + 1;
+    rig.held.store(true, Ordering::SeqCst);
+    rig.eyes.mark();
+    rig.read_number(next).await;
+    let fresh_once_begun = rig.is_fresh();
+    rig.held.store(false, Ordering::SeqCst);
+    assert!(!fresh_once_begun, "the read has only begun");
+    rig.pass(SECOND).await;
+    assert!(rig.is_fresh());
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_full_read_that_began_before_a_commit_leaves_the_kept_lists_old() {
+    let rig = Rig::start("owed-flight", true).await;
+    rig.commit();
+    rig.pass(SECOND).await;
+    rig.held.store(false, Ordering::SeqCst);
+    rig.pass(SECOND).await;
+    assert!(rig.slices.load().mine_keys.is_some(), "the read has ended");
+    assert!(!rig.is_fresh());
+    rig.pass(31 * SECOND).await;
+    assert!(rig.is_fresh());
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_full_read_leaves_the_kept_lists_old() {
+    let rig = Rig::start("owed-failed", false).await;
+    rig.commit();
+    rig.pass(SECOND).await;
+    let next = rig.reads() + 1;
+    rig.fail_next(1);
+    rig.eyes.mark();
+    rig.read_number(next).await;
+    rig.pass(SECOND).await;
+    assert!(!rig.is_fresh());
+    rig.pass(3 * SECOND).await;
+    assert_eq!(rig.reads(), next + 1);
+    assert!(rig.is_fresh());
     rig.end().await;
 }
 

@@ -4981,6 +4981,7 @@ dependencies = [
  "prw-core",
  "prw-dev",
  "prw-errors",
+ "prw-pr",
  "prw-sessions",
  "prw-store",
  "prw-switch",

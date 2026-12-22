@@ -1,4 +1,5 @@
-use prw_types::{clock, StateVersion};
+use prw_types::settings::Repo;
+use prw_types::{clock, PrNumber, StateVersion};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
@@ -54,6 +55,11 @@ pub struct Watched {
 impl Watched {
     pub fn label(&self) -> String {
         format!("Main CI, {}", self.name)
+    }
+
+    pub fn pr_url(&self, number: PrNumber) -> Option<String> {
+        let slug = self.repo.parse().ok()?;
+        Some(Repo::at(&self.host, slug).pr_url(number))
     }
 }
 

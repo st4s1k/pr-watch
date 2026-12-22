@@ -212,6 +212,22 @@ impl ReviewsState {
         self.picked = Some(key.to_string());
     }
 
+    pub fn unpick(&mut self) {
+        self.picked = None;
+    }
+
+    pub fn lists(&self, key: &str) -> bool {
+        self.answer()
+            .is_some_and(|answer| answer.row_of(key).is_some())
+    }
+
+    pub fn is_unknown(&self) -> bool {
+        self.failed().is_some()
+            || self
+                .answer()
+                .is_none_or(|answer| answer.band.loading.is_some())
+    }
+
     pub fn picked(&self) -> Option<&str> {
         self.picked.as_deref()
     }

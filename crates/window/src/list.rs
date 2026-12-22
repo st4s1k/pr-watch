@@ -1,4 +1,5 @@
 use crate::chatstate::ChatUse;
+use crate::clickedpr::ClickedPr;
 use crate::folds::Folds;
 use crate::historyview::HistoryView;
 use crate::inplace::InPlace;
@@ -39,11 +40,17 @@ pub struct List<'a> {
 
 struct Picks<'a> {
     selected: &'a mut Option<String>,
+    clicked: &'a mut Option<ClickedPr>,
     show: &'a mut Option<Show>,
     repo_filter: Option<&'a str>,
 }
 
 impl Picks<'_> {
+    fn pick(&mut self, key: &str) {
+        *self.selected = Some(key.to_string());
+        *self.clicked = None;
+    }
+
     fn chat(&mut self, ui: &mut Ui, cell: Rect, about: &str, using: impl FnOnce() -> ChatUse) {
         let button = ChatButton {
             about,
@@ -67,7 +74,7 @@ impl Picks<'_> {
                 .id_salt(("detail-cell", key)),
         );
         if detail_button(&mut child, key).clicked() {
-            *self.selected = Some(key.to_string());
+            self.pick(key);
             *self.show = Some(Show::Detail);
         }
     }
@@ -116,6 +123,7 @@ impl List<'_> {
             read_failed,
             repo_filter,
             selected,
+            clicked,
             folds,
             merged,
             history,
@@ -125,6 +133,7 @@ impl List<'_> {
         } = &mut *self.state;
         let mut picks = Picks {
             selected,
+            clicked,
             show,
             repo_filter: repo_filter.as_deref(),
         };
@@ -569,10 +578,10 @@ impl List<'_> {
             WidgetInfo::selected(egui::Role::Button, true, is_selected, card.title.as_str())
         });
         if response.clicked() {
-            *picks.selected = Some(card.key.clone());
+            picks.pick(&card.key);
         }
         if response.double_clicked() {
-            *picks.selected = Some(card.key.clone());
+            picks.pick(&card.key);
             *picks.show = Some(Show::Detail);
         }
         let bg_slot = ui.painter().add(egui::Shape::Noop);

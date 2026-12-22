@@ -354,11 +354,7 @@ impl Show {
             }
             Show::Chat(using) => Self::open_ticket_chat(app, using, None),
             Show::Ask(using, row) => Self::open_ticket_chat(app, using, Some(row)),
-            Show::Mine(key) => {
-                app.state.selected = Some(key);
-                app.focus_pane(Pane::List);
-                app.focus_pane(Pane::Detail);
-            }
+            Show::Mine(key) => app.show_mine(key),
             Show::Detail => app.focus_pane(Pane::Detail),
         }
     }

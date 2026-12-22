@@ -5,6 +5,7 @@ use crate::busyask::BusyAsk;
 use crate::chatstate::{ChatEvent, ChatUse};
 use crate::chattabs::ChatTabs;
 use crate::claimask::{ClaimAskState, ClaimTarget};
+use crate::clickedpr::{ClickedPr, PrPlace, UnlistedPr};
 #[cfg(feature = "dev")]
 use crate::devpanes::DevPanes;
 use crate::did::{DidPanel, DidView};
@@ -53,6 +54,7 @@ pub struct State {
     pub read_at: Option<f64>,
     pub folds: Folds,
     pub selected: Option<String>,
+    pub clicked: Option<ClickedPr>,
     pub asking: Option<Ask>,
     pub watch: Option<Watch>,
     pub show: Option<Show>,
@@ -114,6 +116,7 @@ impl State {
             read_at: None,
             folds: Folds::default(),
             selected: None,
+            clicked: None,
             asking: None,
             watch: None,
             show: None,
@@ -174,8 +177,27 @@ impl State {
         self.settings.narrow = crate::settings::NarrowView::Section;
     }
 
-    pub fn show_mine(&mut self, key: String) {
-        self.selected = Some(key);
+    pub fn place_of(&self, key: &str) -> PrPlace {
+        let mine = self.my_prs.as_ref();
+        if mine.is_some_and(|prs| prs.band.card(key).is_some()) {
+            return PrPlace::Mine;
+        }
+        if self.reviews.lists(key) {
+            return PrPlace::Reviews;
+        }
+        match self.read_failed.as_deref() {
+            Some(_) if cfg!(feature = "plus") => PrPlace::Mine,
+            _ if self.reviews.is_unknown() => PrPlace::Reviews,
+            Some(why) => PrPlace::Unlisted(UnlistedPr::unread(key, why)),
+            None => {
+                let watched = mine.map_or(&[][..], |prs| &prs.watched);
+                PrPlace::Unlisted(UnlistedPr::gone(key, watched))
+            }
+        }
+    }
+
+    pub fn unlisted_pr(&self) -> Option<&UnlistedPr> {
+        self.clicked.as_ref()?.unlisted_pr()
     }
 
     pub fn open_add_reference(&mut self) {

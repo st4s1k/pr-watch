@@ -46,6 +46,12 @@ pub enum ReviewsGo {
     Merged(MergedGo),
 }
 
+impl ReviewsGo {
+    pub fn picks_a_pr(&self) -> bool {
+        matches!(self, ReviewsGo::Pick { .. } | ReviewsGo::OpenDetail { .. })
+    }
+}
+
 pub struct ReviewsPane<'a> {
     pub state: &'a ReviewsState,
     pub folds: &'a mut Folds,

@@ -2,6 +2,7 @@ use crate::bars::Bars;
 use crate::chatbox::ChatBox;
 use crate::chatstate::ChatUse;
 use crate::claimask::ClaimAskState;
+use crate::clickedpr::{ClickedPr, PrPlace, UnlistedPr};
 use crate::desk::{Desk, NoDesk};
 use crate::dialogs::Dialogs;
 use crate::did::DidView;
@@ -304,6 +305,7 @@ impl App {
                 app.state.pending.listed(Listed::Reviews);
             }
         });
+        self.timed("follow_click", Self::follow_click);
         self.timed("poll_queue", |app| {
             if app
                 .state
@@ -490,10 +492,55 @@ impl App {
         }
     }
 
-    fn show_mine(&mut self, key: String) {
-        self.state.show_mine(key);
-        self.focus_pane(Pane::List);
+    pub(crate) fn show_mine(&mut self, key: String) {
+        self.state.clicked = None;
+        self.state.selected = Some(key);
+        self.focus_with_detail(Pane::List);
+    }
+
+    pub(crate) fn show_review(&mut self, key: &str) {
+        self.state.clicked = None;
+        self.state.reviews.show(key);
+        self.focus_with_detail(Pane::Reviews);
+    }
+
+    fn show_unlisted(&mut self, pr: UnlistedPr) {
+        self.state.selected = None;
+        self.state.reviews.unpick();
+        self.focus_with_detail(Pane::List);
+        self.state.clicked = Some(ClickedPr::unlisted(pr, self.frame.view));
+    }
+
+    fn focus_with_detail(&mut self, list: Pane) {
+        self.focus_pane(list);
         self.focus_pane(Pane::Detail);
+    }
+
+    fn read_for_click(&mut self, key: String) {
+        self.read_my_prs_fresh();
+        self.state.reviews.refresh(&*self.prw);
+        self.state.clicked = Some(ClickedPr::reading(key, self.frame.view));
+    }
+
+    fn follow_click(&mut self) {
+        let Some(clicked) = &self.state.clicked else {
+            return;
+        };
+        if !clicked.is_on(self.frame.view) {
+            self.state.clicked = None;
+            return;
+        }
+        if self.my_prs.is_reading() || self.state.reviews.is_reading() {
+            return;
+        }
+        let Some(key) = clicked.waiting_key().map(str::to_string) else {
+            return;
+        };
+        match self.state.place_of(&key) {
+            PrPlace::Mine => self.show_mine(key),
+            PrPlace::Reviews => self.show_review(&key),
+            PrPlace::Unlisted(pr) => self.show_unlisted(pr),
+        }
     }
 
     pub fn open_setting(&mut self, section: Section) {
@@ -625,7 +672,7 @@ impl App {
             .shell
             .poll_shell(ctx, now, uninstall_ran, POLL_EVERY, &mut self.presence)
         {
-            self.show_mine(key);
+            self.read_for_click(key);
         }
     }
 

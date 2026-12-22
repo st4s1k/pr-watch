@@ -17,6 +17,7 @@ use tokio_util::sync::CancellationToken;
 use crate::dataversion::DataVersion;
 use crate::eyes::Eyes;
 use crate::failedread::FailedRead;
+use crate::owedread::OwedRead;
 use crate::quietread::QuietRead;
 use crate::readfaults::ReadFaults;
 use crate::readhealth::ReadHealth;
@@ -99,6 +100,7 @@ impl PageRead {
 pub struct DbWatch {
     db_path: PathBuf,
     slices: Arc<ArcSwap<Slices>>,
+    owed: Arc<OwedRead>,
     repaint: Repaint,
     read_slices: SliceReader,
     read_icon: Option<SliceReader>,
@@ -121,6 +123,7 @@ impl DbWatch {
         DbWatch {
             db_path,
             slices,
+            owed: Arc::default(),
             repaint,
             read_slices,
             read_icon: None,
@@ -148,6 +151,12 @@ impl DbWatch {
     #[must_use]
     pub fn with_news(mut self, news: Arc<Notify>) -> DbWatch {
         self.news = news;
+        self
+    }
+
+    #[must_use]
+    pub fn with_owed(mut self, owed: Arc<OwedRead>) -> DbWatch {
+        self.owed = owed;
         self
     }
 
@@ -214,7 +223,10 @@ impl DbWatch {
     ) -> tokio::task::JoinHandle<Result<Slices, FailedRead>> {
         faults.started(read.kind);
         let reader = match read.kind {
-            ReadKind::Full => Arc::clone(&self.read_slices),
+            ReadKind::Full => {
+                self.owed.began();
+                Arc::clone(&self.read_slices)
+            }
             ReadKind::Icon => Arc::clone(self.read_icon.as_ref().unwrap_or(&self.read_slices)),
         };
         let dispatch = tracing::dispatcher::get_default(Clone::clone);
@@ -223,11 +235,12 @@ impl DbWatch {
         })
     }
 
-    fn apply_slices(&self, sent: &mut Sent, next: Slices) {
-        if let Some(next) = sent.diff(next) {
-            self.slices.store(next);
-            (self.repaint)();
-        }
+    fn keep_slices(&self, sent: &mut Sent, next: Slices) -> bool {
+        let Some(next) = sent.diff(next) else {
+            return false;
+        };
+        self.slices.store(next);
+        true
     }
 
     async fn next_slice(
@@ -250,16 +263,22 @@ impl DbWatch {
         faults: &mut ReadFaults,
         stop: &CancellationToken,
     ) -> bool {
-        let health = match answer {
+        let (differs, health) = match answer {
             Ok(slices) => {
-                self.apply_slices(sent, slices);
-                faults.worked()
+                let differs = self.keep_slices(sent, slices);
+                if faults.reading() == ReadKind::Full {
+                    self.owed.kept();
+                }
+                (differs, faults.worked())
             }
             Err(failed) => {
-                self.apply_slices(sent, *failed.found);
-                faults.failed(Instant::now(), failed.why)
+                let differs = self.keep_slices(sent, *failed.found);
+                (differs, faults.failed(Instant::now(), failed.why))
             }
         };
+        if differs {
+            (self.repaint)();
+        }
         match (health, &self.health) {
             (Some(health), Some(hook)) => self.tell(hook, health, faults, stop).await,
             _ => true,
@@ -379,7 +398,6 @@ impl DbWatch {
         let mut faults = ReadFaults::default();
         let mut slice_job = Some(self.spawn_read(ReadKind::Full.by("start"), &mut faults));
         let mut slice_dirty: Option<PageRead> = None;
-        let mut full_owed = false;
         let mut icon_at: Option<Instant> = None;
         let mut quiet = QuietRead::default();
 
@@ -406,7 +424,7 @@ impl DbWatch {
                         if !self.run_asks(&stop).await {
                             return;
                         }
-                        self.changed(&mut full_owed, &mut icon_at, &mut quiet, "change");
+                        self.changed(&mut icon_at, &mut quiet, "change");
                     }
                 }
                 () = self.external_wake.notified() => {
@@ -414,17 +432,15 @@ impl DbWatch {
                     if !self.run_asks(&stop).await {
                         return;
                     }
-                    full_owed = false;
                     icon_at = None;
                     quiet.covered();
                     read = Some(ReadKind::Full.by("nudge"));
                 }
                 () = self.news.notified() => {
-                    self.changed(&mut full_owed, &mut icon_at, &mut quiet, "news");
+                    self.changed(&mut icon_at, &mut quiet, "news");
                 }
                 () = self.looked() => {
-                    if self.eyes.as_ref().is_some_and(Eyes::is_seen) && full_owed {
-                        full_owed = false;
+                    if self.eyes.as_ref().is_some_and(Eyes::is_seen) && self.owed.waits_for_a_read() {
                         icon_at = None;
                         quiet.covered();
                         read = Some(ReadKind::Full.by("looked"));
@@ -435,7 +451,6 @@ impl DbWatch {
                     if self.looks_away() && self.read_icon.is_some() {
                         read = Some(ReadKind::Icon.by("net"));
                     } else {
-                        full_owed = false;
                         quiet.covered();
                         read = Some(ReadKind::Full.by("net"));
                     }
@@ -446,9 +461,8 @@ impl DbWatch {
                 () = Self::until(quiet.due()) => {
                     if self.looks_away() {
                         quiet.covered();
-                        self.owe(&mut full_owed, &mut icon_at);
+                        self.owe(&mut icon_at);
                     } else {
-                        full_owed = false;
                         icon_at = None;
                         read = Some(ReadKind::Full.by(quiet.read(Instant::now())));
                     }
@@ -460,22 +474,16 @@ impl DbWatch {
         }
     }
 
-    fn changed(
-        &self,
-        full_owed: &mut bool,
-        icon_at: &mut Option<Instant>,
-        quiet: &mut QuietRead,
-        why: &'static str,
-    ) {
+    fn changed(&self, icon_at: &mut Option<Instant>, quiet: &mut QuietRead, why: &'static str) {
         if self.looks_away() {
-            self.owe(full_owed, icon_at);
+            self.owe(icon_at);
         } else {
             quiet.changed(Instant::now(), why);
         }
     }
 
-    fn owe(&self, full_owed: &mut bool, icon_at: &mut Option<Instant>) {
-        *full_owed = true;
+    fn owe(&self, icon_at: &mut Option<Instant>) {
+        self.owed.owe();
         icon_at.get_or_insert_with(Instant::now);
         (self.repaint)();
     }

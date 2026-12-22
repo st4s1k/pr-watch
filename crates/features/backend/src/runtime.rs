@@ -36,6 +36,7 @@ use crate::eyes::{Eyes, SEEN_FOR};
 use crate::historytries::HistoryTries;
 use crate::inflight::InFlight;
 use crate::livework::LiveWork;
+use crate::owedread::OwedRead;
 use crate::parts::BackendParts;
 use crate::prjobs::{PrJobs, PressJobs};
 use crate::sessions::SessionRoutes;
@@ -58,6 +59,7 @@ pub struct AppRuntime {
     pub watcher: Arc<Watcher>,
     pub last: LastStatus,
     pub slices: Arc<ArcSwap<Slices>>,
+    owed: Arc<OwedRead>,
     pub inflight: InFlight,
     pub(crate) history_tries: HistoryTries,
     jobs: PrJobs,
@@ -162,6 +164,7 @@ impl AppRuntime {
             watcher: Arc::clone(&watcher),
             last: LastStatus::default(),
             slices: Arc::clone(&slices),
+            owed: Arc::default(),
             inflight,
             history_tries: HistoryTries::default(),
             jobs,
@@ -224,6 +227,7 @@ impl AppRuntime {
         .with_icon_read(Arc::new(move || Sent::read_panel(&icon_rt)))
         .with_wake(watch_wake)
         .with_news(news_wake)
+        .with_owed(Arc::clone(&runtime.owed))
         .with_eyes(eyes)
         .with_health(Arc::new(move |health| health.tell(&health_dir)))
     }
@@ -283,6 +287,10 @@ impl AppRuntime {
             .on_change
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(cb);
+    }
+
+    pub fn fresh_slices(&self) -> Option<Arc<Slices>> {
+        self.owed.fresh(&self.slices)
     }
 
     pub fn drawn(&self) {

@@ -121,7 +121,7 @@ impl Prw for BackendPrw {
 
     fn my_prs(&self) -> Receiver<Result<MyPrs, String>> {
         self.on_thread(|rt| {
-            if let Some(my_prs) = rt.slices.load().my_prs.clone() {
+            if let Some(my_prs) = rt.fresh_slices().and_then(|kept| kept.my_prs.clone()) {
                 return Ok(SliceStore::stamp_my_prs(&rt.state_dir, my_prs));
             }
             CardRoutes::my_prs_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt))
@@ -131,7 +131,7 @@ impl Prw for BackendPrw {
 
     fn reviews(&self) -> Receiver<Result<Reviews, String>> {
         self.on_thread(|rt| {
-            if let Some(reviews) = rt.slices.load().reviews.clone() {
+            if let Some(reviews) = rt.fresh_slices().and_then(|kept| kept.reviews.clone()) {
                 return Ok(reviews);
             }
             CardRoutes::reviews_typed(&rt.state_dir, &rt.registry, &*rt.parts, Some(rt))

@@ -154,6 +154,9 @@ impl Asked {
     }
 
     fn reviews(go: ReviewsGo, app: &mut App, ctx: &Context) {
+        if go.picks_a_pr() {
+            app.state.clicked = None;
+        }
         match app.state.reviews.go(go, &*app.prw) {
             Some(ReviewsOut::CheckNow) => app.act(Act::CheckNow),
             Some(ReviewsOut::OpenDetail) => app.focus_pane(Pane::Detail),
@@ -187,17 +190,13 @@ impl Asked {
                 key,
                 opens: QueueOpens::Reviews,
             }) => {
-                app.state.reviews.show(&key);
-                app.focus_pane(Pane::Reviews);
-                app.focus_pane(Pane::Detail);
+                app.show_review(&key);
             }
             Some(QueueOut::Open {
                 key,
                 opens: QueueOpens::Mine,
             }) => {
-                app.state.selected = Some(key);
-                app.focus_pane(Pane::List);
-                app.focus_pane(Pane::Detail);
+                app.show_mine(key);
             }
             Some(QueueOut::Card(action)) => app.send_card_action(action),
             Some(QueueOut::Copy(prompt)) => ctx.copy_text(prompt),

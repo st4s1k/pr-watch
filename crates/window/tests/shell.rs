@@ -2,7 +2,9 @@ use crate::common;
 use crate::panelled;
 
 use crate::common::Told as Said;
-use common::watching::Watching;
+use common::fixed::{REVIEWS_GO_WORLD, TICKETS_WORLD, WORLD as MY_PRS_WORLD};
+use common::watching::{go_world, Watching};
+use common::windowed::served;
 use eframe::egui::{self, Context, ViewportCommand, ViewportId};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
@@ -16,12 +18,15 @@ use prw_window::banner::Banner;
 use prw_window::heard::Heard;
 use prw_window::loginitem::{Login, LoginFailed, LoginItem, LoginState, LOOK_EVERY};
 use prw_window::menuaction::MenuAction;
+use prw_window::myprs::MyPrs;
 use prw_window::noprw::NoPrw;
 use prw_window::pane::Pane;
 use prw_window::panel::PanelAnswer;
 use prw_window::presence::{Knock, Presence};
+use prw_window::prw::Prw;
 use prw_window::quit::Quit;
 use prw_window::refusal::Refusal;
+use prw_window::reviews::Reviews;
 use prw_window::shell::{Shell, Told};
 use prw_window::systemerror::SystemError;
 use prw_window::tray::{Bar, Item, Listen, Tray};
@@ -857,6 +862,10 @@ struct Running {
 
 fn running(name: &str, world: &str, login: FakeLogin) -> Running {
     let (prw, _) = Panelled::new(&[world]);
+    running_on(name, Box::new(prw), login)
+}
+
+fn running_on(name: &str, prw: Box<dyn Prw>, login: FakeLogin) -> Running {
     let dir = folder(name);
     let layout = dir.join("layout.json");
     let told = Arc::new(Asked::default());
@@ -877,11 +886,7 @@ fn running(name: &str, world: &str, login: FakeLogin) -> Running {
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
             .with_size(egui::vec2(1400.0, 900.0))
-            .build_eframe(move |_cc| {
-                App::new(layout, Box::new(prw))
-                    .with_tray(tray)
-                    .with_shell(shell)
-            });
+            .build_eframe(move |_cc| App::new(layout, prw).with_tray(tray).with_shell(shell));
     harness.run_steps(3);
     Running {
         harness,
@@ -1109,6 +1114,7 @@ fn a_shown_window_posts_leaving_once_in_logic_with_no_second_post_from_ui() {
     assert_eq!(run.told.calls(), ["leaving shown=true update swap"]);
 }
 
+#[cfg(feature = "plus")]
 #[test]
 fn a_click_on_a_notification_of_a_pr_shows_the_window_at_its_card() {
     let mut run = running("click-card", WORLD, FakeLogin::new().0);
@@ -1132,6 +1138,190 @@ fn a_click_on_a_notification_of_a_pr_leaves_pr_reviews_for_my_prs() {
     let app = run.harness.state();
     assert!(app.on_screen(Pane::List), "Detail draws my PR on My PRs");
     assert!(app.on_screen(Pane::Detail));
+}
+
+fn running_with_both_lists(name: &str) -> Running {
+    let mine = serde_json::from_str::<MyPrs>(MY_PRS_WORLD).unwrap();
+    let prw = served(mine, TICKETS_WORLD, REVIEWS_GO_WORLD);
+    running_on(name, Box::new(prw), FakeLogin::new().0)
+}
+
+const GONE: &str = "api #999 is no longer open.";
+
+fn with_a_click_on_a_gone_pr(name: &str) -> Running {
+    let mut run = running_with_both_lists(name);
+    run.heard.send(Heard::Card("api#999".into())).unwrap();
+    run.step();
+    run.harness.get_by_label(GONE);
+    run
+}
+
+#[test]
+fn a_click_on_a_notification_of_a_teammates_pr_opens_it_in_pr_reviews() {
+    let mut run = running_with_both_lists("click-teammate");
+    run.heard.send(Heard::Card("api#212".into())).unwrap();
+    run.step();
+    let app = run.harness.state();
+    assert!(app.on_screen(Pane::Reviews));
+    assert!(app.on_screen(Pane::Detail));
+    assert_eq!(app.state.reviews.picked(), Some("api#212"));
+    assert_eq!(app.state.selected, None);
+    assert!(run.commands.contains(&ViewportCommand::Focus));
+}
+
+#[test]
+fn a_clicked_teammates_pr_opens_once_the_list_read_after_the_click_has_come() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.review_answers(vec![Ok(Reviews::default())]);
+    seen.lock().unwrap().holding_reviews = true;
+    let mut run = running_on("click-before-list", Box::new(prw), FakeLogin::new().0);
+    run.heard.send(Heard::Card("api#212".into())).unwrap();
+    run.step();
+    assert!(run.commands.contains(&ViewportCommand::Focus));
+    assert_eq!(run.harness.state().state.reviews.picked(), None);
+    assert!(run
+        .harness
+        .query_by_label("api #212 is no longer open.")
+        .is_none());
+    for held in std::mem::take(&mut seen.lock().unwrap().held_reviews) {
+        let _ = held.send(Ok(go_world()));
+    }
+    run.step();
+    for held in std::mem::take(&mut seen.lock().unwrap().held_reviews) {
+        let _ = held.send(Ok(go_world()));
+    }
+    run.step();
+    let app = run.harness.state();
+    assert!(app.on_screen(Pane::Reviews));
+    assert_eq!(app.state.reviews.picked(), Some("api#212"));
+}
+
+const PICKED_REVIEW: &str = "Open Detail for api#216";
+
+#[test]
+fn a_press_on_the_row_already_picked_in_pr_reviews_ends_the_click() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.review_answers(vec![Ok(go_world())]);
+    let mut run = running_on("click-then-review", Box::new(prw), FakeLogin::new().0);
+    run.harness.state_mut().focus_pane(Pane::Reviews);
+    run.step();
+    run.step();
+    run.harness.get_by_label(PICKED_REVIEW).click();
+    run.step();
+    seen.lock().unwrap().holding_reviews = true;
+    run.heard.send(Heard::Card("api#212".into())).unwrap();
+    run.step();
+    run.harness.get_by_label(PICKED_REVIEW).click();
+    run.step();
+    seen.lock().unwrap().holding_reviews = false;
+    for held in std::mem::take(&mut seen.lock().unwrap().held_reviews) {
+        let _ = held.send(Ok(go_world()));
+    }
+    run.step();
+    let reviews = &run.harness.state().state.reviews;
+    assert!(!reviews.is_reading(), "the list has come");
+    assert_eq!(reviews.picked(), Some("api#216"));
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn a_press_on_the_row_already_picked_in_my_prs_ends_the_click() {
+    let mine = serde_json::from_str::<MyPrs>(MY_PRS_WORLD).unwrap();
+    let (prw, held) = served(mine.clone(), TICKETS_WORLD, REVIEWS_GO_WORLD).holding_my_prs();
+    let mut run = running_on("click-then-mine", Box::new(prw), FakeLogin::new().0);
+    let answer = || {
+        for held in std::mem::take(&mut *held.lock().unwrap()) {
+            let _ = held.send(Ok(mine.clone()));
+        }
+    };
+    answer();
+    run.step();
+    run.harness.get_by_label("Open Detail for api#221").click();
+    run.step();
+    run.heard.send(Heard::Card("api#212".into())).unwrap();
+    run.step();
+    run.harness.get_by_label("Open Detail for api#221").click();
+    run.step();
+    answer();
+    run.step();
+    let app = run.harness.state();
+    assert!(held.lock().unwrap().is_empty(), "the list has come");
+    assert_eq!(app.state.selected.as_deref(), Some("api#221"));
+    assert_eq!(app.state.reviews.picked(), None);
+}
+
+#[test]
+fn a_click_on_a_pr_in_neither_list_says_it_is_no_longer_open_with_its_link() {
+    let mut run = with_a_click_on_a_gone_pr("click-gone");
+    assert!(run.harness.state().on_screen(Pane::Detail));
+    run.harness.get_by_label("api #999 \u{2197}").click();
+    run.step();
+    assert!(
+        run.opened
+            .iter()
+            .any(|link| link.contains("https://github.com/acme/api/pull/999")),
+        "the link was not opened: {:?}",
+        run.opened
+    );
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn choosing_a_pr_takes_the_no_longer_open_line_away() {
+    let mut run = with_a_click_on_a_gone_pr("click-gone-pick");
+    run.harness.get_by_label("Open Detail for api#221").click();
+    run.step();
+    assert_eq!(
+        run.harness.state().state.selected.as_deref(),
+        Some("api#221")
+    );
+    assert!(run.harness.query_by_label(GONE).is_none());
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn choosing_a_tab_takes_the_no_longer_open_line_away_for_good() {
+    let mut run = with_a_click_on_a_gone_pr("click-gone-tab");
+    run.harness.state_mut().focus_pane(Pane::Reviews);
+    run.step();
+    run.harness.state_mut().focus_pane(Pane::List);
+    run.harness.state_mut().focus_pane(Pane::Detail);
+    run.step();
+    run.harness.get_by_label("Pick a pull request in My PRs");
+    assert!(run.harness.query_by_label(GONE).is_none());
+}
+
+#[test]
+fn a_clicked_pr_is_not_called_closed_when_pr_reviews_could_not_be_read() {
+    let (prw, _) = Watching::new();
+    let prw = prw.review_answers(vec![Err("no answer".into()); 4]);
+    let mut run = running_on("click-unread", Box::new(prw), FakeLogin::new().0);
+    run.heard.send(Heard::Card("api#999".into())).unwrap();
+    run.step();
+    let app = run.harness.state();
+    assert!(app.on_screen(Pane::Reviews), "the pane that says why");
+    assert_eq!(app.state.reviews.picked(), Some("api#999"));
+    assert!(run.harness.query_by_label(GONE).is_none());
+}
+
+#[cfg(not(feature = "plus"))]
+#[test]
+fn without_my_prs_a_click_says_why_the_pr_could_not_be_looked_up() {
+    let mine = serde_json::from_str::<MyPrs>(MY_PRS_WORLD).unwrap();
+    let (prw, held) = served(mine, TICKETS_WORLD, REVIEWS_GO_WORLD).holding_my_prs();
+    let mut run = running_on("click-unread-base", Box::new(prw), FakeLogin::new().0);
+    run.heard.send(Heard::Card("api#999".into())).unwrap();
+    for _ in 0..2 {
+        run.step();
+        for held in std::mem::take(&mut *held.lock().unwrap()) {
+            let _ = held.send(Err("the database is locked".into()));
+        }
+    }
+    run.step();
+    assert!(run.harness.state().on_screen(Pane::Reviews));
+    run.harness
+        .get_by_label("api #999 could not be looked up: the database is locked");
+    assert!(run.harness.query_by_label(GONE).is_none());
 }
 
 #[test]

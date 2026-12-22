@@ -10,7 +10,7 @@ pub struct TicketDescription {
 }
 
 impl TicketDescription {
-    fn of(doc: &Value) -> Self {
+    pub fn of(doc: &Value) -> Self {
         Self {
             doc: doc.clone(),
             has_table: AdfMark::has_table(doc),
@@ -18,11 +18,8 @@ impl TicketDescription {
         }
     }
 
-    pub fn kept<'a>(slot: &'a mut Option<Self>, doc: &Value) -> &'a Self {
-        if slot.as_ref().is_some_and(|kept| kept.doc != *doc) {
-            *slot = None;
-        }
-        slot.get_or_insert_with(|| Self::of(doc))
+    pub fn is_of(&self, doc: &Value) -> bool {
+        self.doc == *doc
     }
 
     pub fn parts(&self) -> &[ShownPart] {

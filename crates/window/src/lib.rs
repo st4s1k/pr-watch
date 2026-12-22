@@ -237,6 +237,7 @@ pub mod ticketcolumns;
 pub mod ticketcomments;
 pub mod ticketdescription;
 pub mod ticketdetail;
+mod ticketfiles;
 pub mod ticketlist;
 pub mod ticketparts;
 pub mod ticketpictures;

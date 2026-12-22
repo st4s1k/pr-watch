@@ -20,8 +20,10 @@ use std::sync::{Arc, Mutex};
 const STORY: &str = "API-212";
 const SUBTASK: &str = "API-213";
 const CLOSE: &str = "Close the picture";
+const NOT_ONE: &str = "Jira has no single file with this name on the ticket.";
 
 type File = Result<Vec<u8>, String>;
+type List = Result<Vec<TicketPicture>, String>;
 
 #[derive(Clone, Default)]
 pub(crate) struct Reads {
@@ -42,10 +44,34 @@ impl Reads {
     }
 }
 
+struct Jira {
+    tickets: Tickets,
+    list: Option<List>,
+    held_lists: Vec<Sender<List>>,
+}
+
+impl Jira {
+    fn describe(&mut self, content: &[Value]) {
+        ticket_row(&mut self.tickets, STORY)
+            .and_then(|row| row.side.as_mut())
+            .expect("the story has a side")
+            .doc = doc(content);
+    }
+}
+
+fn files(names: &[&str]) -> Vec<TicketPicture> {
+    (1..)
+        .zip(names)
+        .map(|(id, name)| TicketPicture {
+            id: format!("{id}"),
+            name: (*name).to_string(),
+        })
+        .collect()
+}
+
 pub(crate) struct Pictured {
-    pub(crate) tickets: Tickets,
+    jira: Arc<Mutex<Jira>>,
     comments: Vec<Comment>,
-    list: Result<Vec<TicketPicture>, String>,
     file: File,
     holds: Option<PictureSize>,
     reads: Reads,
@@ -54,16 +80,12 @@ pub(crate) struct Pictured {
 impl Pictured {
     pub(crate) fn with(comments: Vec<Comment>, names: &[&str]) -> Self {
         Self {
-            tickets: Tickets::parse(STAGES_TICKETS_WORLD).expect("a valid tickets world"),
+            jira: Arc::new(Mutex::new(Jira {
+                tickets: Tickets::parse(STAGES_TICKETS_WORLD).expect("a valid tickets world"),
+                list: Some(Ok(files(names))),
+                held_lists: Vec::new(),
+            })),
             comments,
-            list: Ok(names
-                .iter()
-                .enumerate()
-                .map(|(at, name)| TicketPicture {
-                    id: format!("{}", at + 1),
-                    name: (*name).to_string(),
-                })
-                .collect()),
             file: Ok(png(80, 40)),
             holds: None,
             reads: Reads::default(),
@@ -102,7 +124,7 @@ impl Prw for Pictured {
     }
 
     fn tickets(&self, _read: TicketsRead) -> Receiver<Result<Tickets, String>> {
-        sent(Ok(self.tickets.clone()))
+        sent(Ok(self.jira.lock().unwrap().tickets.clone()))
     }
 
     fn comments(&self, _key: String) -> Receiver<Result<Comments, String>> {
@@ -113,9 +135,15 @@ impl Prw for Pictured {
         }))
     }
 
-    fn ticket_pictures(&self, key: String) -> Receiver<Result<Vec<TicketPicture>, String>> {
+    fn ticket_pictures(&self, key: String) -> Receiver<List> {
         self.reads.asked.lock().unwrap().push(format!("list {key}"));
-        sent(self.list.clone())
+        let mut jira = self.jira.lock().unwrap();
+        if let Some(list) = &jira.list {
+            return sent(list.clone());
+        }
+        let (send, receive) = mpsc::channel();
+        jira.held_lists.push(send);
+        receive
     }
 
     fn ticket_picture(&self, id: String, size: PictureSize) -> Receiver<File> {
@@ -255,11 +283,8 @@ fn a_picture_in_a_comment_shows_small_and_a_click_shows_it_large_until_esc() {
 
 #[test]
 fn a_picture_in_the_description_shows_small_between_its_words() {
-    let mut prw = Pictured::with(Vec::new(), &["image-1.png"]);
-    ticket_row(&mut prw.tickets, STORY)
-        .and_then(|row| row.side.as_mut())
-        .expect("the story has a side")
-        .doc = doc(&[
+    let prw = Pictured::with(Vec::new(), &["image-1.png"]);
+    prw.jira.lock().unwrap().describe(&[
         words("The first words"),
         media("image-1.png"),
         words("The last words"),
@@ -275,6 +300,150 @@ fn a_picture_in_the_description_shows_small_between_its_words() {
         y("The last words"),
     ];
     assert!(shown.is_sorted(), "{shown:?}");
+}
+
+struct Edited {
+    harness: Harness<'static, App>,
+    reads: Reads,
+    jira: Arc<Mutex<Jira>>,
+}
+
+impl Edited {
+    fn open(name: &str, list: List) -> Self {
+        let prw = Pictured::with(Vec::new(), &[]);
+        let jira = Arc::clone(&prw.jira);
+        jira.lock().unwrap().list = Some(list);
+        jira.lock().unwrap().describe(&[media("image-1.png")]);
+        let (mut harness, reads) = prw.window(name, STORY);
+        open_fold(&mut harness, "Description");
+        harness.run_steps(6);
+        Self {
+            harness,
+            reads,
+            jira,
+        }
+    }
+
+    fn edit(&mut self, content: &[Value], list: Option<List>) {
+        let mut jira = self.jira.lock().unwrap();
+        jira.describe(content);
+        jira.list = list;
+        drop(jira);
+        self.harness.get_by_label("Refresh My tickets").click();
+        self.harness.run_steps(6);
+    }
+
+    fn add_a_picture(&mut self, list: Option<List>) {
+        self.edit(
+            &[
+                words("The new words"),
+                media("image-1.png"),
+                media("image-2.png"),
+            ],
+            list,
+        );
+        wait_for(&mut self.harness, "The new words");
+    }
+
+    fn answer_list(&mut self, list: List) {
+        let held = self.jira.lock().unwrap().held_lists.remove(0);
+        held.send(list).unwrap();
+        self.harness.run_steps(6);
+    }
+
+    fn shows(&self, name: &str) -> bool {
+        label_shown(&self.harness, &format!("Open {name}"))
+    }
+
+    fn says(&mut self, name: &str, why: &str) {
+        self.harness.get_by_label(&format!("File: {name}")).hover();
+        self.harness.run_steps(60);
+        assert!(label_shown(&self.harness, why), "{name}: {why}");
+    }
+}
+
+#[test]
+fn a_picture_added_to_the_open_ticket_in_jira_shows() {
+    let mut ticket = Edited::open("added", Ok(files(&["image-1.png"])));
+    wait_for(&mut ticket.harness, "Open image-1.png");
+    ticket.add_a_picture(Some(Ok(files(&["image-1.png", "image-2.png"]))));
+    wait_for(&mut ticket.harness, "Open image-2.png");
+    assert_eq!(
+        ticket.reads.all(),
+        ["list API-212", "small 1", "list API-212", "small 2"]
+    );
+}
+
+#[test]
+fn the_pictures_that_show_stay_while_the_list_is_read_again() {
+    let mut ticket = Edited::open("stay", Ok(files(&["image-1.png"])));
+    wait_for(&mut ticket.harness, "Open image-1.png");
+    ticket.add_a_picture(None);
+    assert_eq!(ticket.reads.of("list").len(), 2);
+    assert!(ticket.shows("image-1.png"));
+    ticket.says("image-2.png", "Reading Jira\u{2026}");
+    ticket.answer_list(Ok(files(&["image-1.png", "image-2.png"])));
+    wait_for(&mut ticket.harness, "Open image-2.png");
+    assert_eq!(ticket.reads.of("small"), ["small 1", "small 2"]);
+}
+
+#[test]
+fn a_new_name_jira_has_no_file_for_is_asked_about_once_more_only() {
+    let mut ticket = Edited::open("no-file", Ok(files(&["image-1.png"])));
+    ticket.add_a_picture(Some(Ok(files(&["image-1.png"]))));
+    ticket.says("image-2.png", NOT_ONE);
+    ticket.harness.run_steps(20);
+    assert_eq!(ticket.reads.of("list").len(), 2);
+}
+
+#[test]
+fn new_words_with_no_new_picture_ask_for_no_list() {
+    let mut ticket = Edited::open("words", Ok(files(&["image-1.png"])));
+    ticket.edit(
+        &[words("The new words"), media("image-1.png")],
+        Some(Ok(files(&["image-1.png"]))),
+    );
+    wait_for(&mut ticket.harness, "The new words");
+    ticket.harness.run_steps(20);
+    assert!(ticket.shows("image-1.png"));
+    assert_eq!(ticket.reads.all(), ["list API-212", "small 1"]);
+}
+
+#[test]
+fn a_list_that_failed_is_read_again_when_the_text_changed() {
+    let mut ticket = Edited::open("failed", Err("Can't read Jira pictures: 503".into()));
+    ticket.says("image-1.png", "Can't read Jira pictures: 503");
+    assert_eq!(ticket.reads.of("list").len(), 1);
+    ticket.add_a_picture(Some(Ok(files(&["image-1.png", "image-2.png"]))));
+    wait_for(&mut ticket.harness, "Open image-1.png");
+    wait_for(&mut ticket.harness, "Open image-2.png");
+    assert_eq!(ticket.reads.of("list").len(), 2);
+}
+
+#[test]
+fn a_second_list_that_fails_leaves_the_old_pictures_and_the_new_one_says_why() {
+    let mut ticket = Edited::open("second-fails", Ok(files(&["image-1.png"])));
+    wait_for(&mut ticket.harness, "Open image-1.png");
+    ticket.add_a_picture(Some(Err("Can't read Jira pictures: 503".into())));
+    ticket.says("image-2.png", "Can't read Jira pictures: 503");
+    assert!(ticket.shows("image-1.png"));
+    assert!(!ticket.shows("image-2.png"));
+    assert_eq!(ticket.reads.of("list").len(), 2);
+}
+
+#[test]
+fn a_list_asked_before_the_text_changed_does_not_answer_for_the_new_text() {
+    let mut ticket = Edited::open("on-its-way", Ok(files(&["image-1.png"])));
+    ticket.add_a_picture(None);
+    ticket.edit(
+        &[words("The newest words"), media("image-3.png")],
+        Some(Ok(files(&["image-1.png", "image-2.png", "image-3.png"]))),
+    );
+    wait_for(&mut ticket.harness, "The newest words");
+    assert_eq!(ticket.reads.of("list").len(), 2);
+    ticket.answer_list(Ok(files(&["image-1.png", "image-2.png"])));
+    wait_for(&mut ticket.harness, "Open image-3.png");
+    assert_eq!(ticket.reads.of("list").len(), 3);
 }
 
 #[test]
@@ -373,8 +542,8 @@ fn a_picture_that_cannot_show_leaves_its_file_line_and_is_asked_once() {
 
 #[test]
 fn a_failed_list_and_bytes_that_are_no_picture_leave_the_file_line() {
-    let mut refused = Pictured::with(one_picture(), &[]);
-    refused.list = Err("Can't read Jira pictures: no Jira login".into());
+    let refused = Pictured::with(one_picture(), &[]);
+    refused.jira.lock().unwrap().list = Some(Err("Can't read Jira pictures: no Jira login".into()));
     let mut broken = Pictured::with(one_picture(), &["image-1.png"]);
     broken.file = Ok(b"not a picture".to_vec());
     for (name, prw) in [("refused", refused), ("broken", broken)] {

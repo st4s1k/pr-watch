@@ -4,6 +4,7 @@ use crate::picturedialog::PictureDialog;
 use crate::pictureerror::PictureError;
 use crate::prw::Prw;
 use crate::reading::Reading;
+use crate::ticketfiles::{Found, TicketFiles};
 use eframe::egui::{load::TexturePoll, Context, Image, ImageSource, RichText, Sense, Ui};
 use prw_answers::ticketpictures::{PictureSize, TicketPicture};
 use prw_ui::theme;
@@ -15,19 +16,12 @@ const AT_ONCE: usize = 4;
 const NO_NAME: &str = "File: no name, see it in Jira";
 const NOT_DRAWN: &str =
     "PR Watch shows png and jpg pictures only. Open the ticket in Jira to see it.";
-const NOT_ONE: &str = "Jira has no single file with this name on the ticket.";
 const READING: &str = "Reading Jira\u{2026}";
 
-enum Read<T> {
+enum SmallCopy {
     Waits,
-    Got(T),
+    Got(LoadedPicture),
     Failed(String),
-}
-
-impl<T> Read<T> {
-    fn of<U>(result: Result<U, String>, got: impl FnOnce(U) -> T) -> Self {
-        result.map_or_else(Read::Failed, |value| Read::Got(got(value)))
-    }
 }
 
 enum Wanted {
@@ -36,7 +30,7 @@ enum Wanted {
 }
 
 enum Asked {
-    List(String, Receiver<Result<Vec<TicketPicture>, String>>),
+    List(Receiver<Result<Vec<TicketPicture>, String>>),
     Picture(String, PictureSize, Receiver<Result<Vec<u8>, String>>),
 }
 
@@ -54,8 +48,8 @@ struct Full {
 
 #[derive(Default)]
 pub struct TicketPictures {
-    lists: HashMap<String, Read<Vec<TicketPicture>>>,
-    small: HashMap<String, Read<LoadedPicture>>,
+    files: TicketFiles,
+    small: HashMap<String, SmallCopy>,
     waiting: VecDeque<Wanted>,
     asked: Vec<Asked>,
     full: Option<Full>,
@@ -64,6 +58,10 @@ pub struct TicketPictures {
 }
 
 impl TicketPictures {
+    pub fn text_changed(&mut self) {
+        self.files.text_changed();
+    }
+
     pub fn poll(&mut self, prw: &dyn Prw) {
         for asked in std::mem::take(&mut self.asked) {
             self.land(asked);
@@ -73,7 +71,7 @@ impl TicketPictures {
                 break;
             };
             self.asked.push(match wanted {
-                Wanted::List(key) => Asked::List(key.clone(), prw.ticket_pictures(key)),
+                Wanted::List(key) => Asked::List(prw.ticket_pictures(key)),
                 Wanted::Picture(id, size) => {
                     Asked::Picture(id.clone(), size, prw.ticket_picture(id, size))
                 }
@@ -83,11 +81,9 @@ impl TicketPictures {
 
     fn land(&mut self, asked: Asked) {
         match asked {
-            Asked::List(key, receiver) => match Reading::recv(&receiver, "Reading the pictures") {
-                Some(result) => {
-                    self.lists.insert(key, Read::of(result, |list| list));
-                }
-                None => self.asked.push(Asked::List(key, receiver)),
+            Asked::List(receiver) => match Reading::recv(&receiver, "Reading the pictures") {
+                Some(answer) => self.files.land(answer),
+                None => self.asked.push(Asked::List(receiver)),
             },
             Asked::Picture(id, size, receiver) => {
                 match Reading::recv(&receiver, "Reading the picture") {
@@ -102,8 +98,11 @@ impl TicketPictures {
         match size {
             PictureSize::Thumb => {
                 let uri = format!("bytes://jira-picture-{id}-small");
-                let read = Read::of(result, |bytes| LoadedPicture::new(&uri, bytes));
-                self.small.insert(id, read);
+                let copy = match result {
+                    Ok(bytes) => SmallCopy::Got(LoadedPicture::new(&uri, bytes)),
+                    Err(why) => SmallCopy::Failed(why),
+                };
+                self.small.insert(id, copy);
             }
             PictureSize::Full => match result {
                 Ok(bytes) => {
@@ -145,7 +144,7 @@ impl TicketPictures {
             }
             Look::Unasked(id) => {
                 if Self::place(ui, picture, &words) {
-                    self.small.insert(id.clone(), Read::Waits);
+                    self.small.insert(id.clone(), SmallCopy::Waits);
                     self.waiting
                         .push_back(Wanted::Picture(id, PictureSize::Thumb));
                     ui.ctx().request_repaint();
@@ -155,25 +154,21 @@ impl TicketPictures {
     }
 
     fn look(&mut self, ui: &Ui, key: &str, name: &str) -> Look {
-        let list = match self.lists.get(key) {
-            None => {
-                self.lists.insert(key.to_string(), Read::Waits);
+        let one = match self.files.find(name) {
+            Found::One(one) => one,
+            Found::Asks => {
                 self.waiting.push_back(Wanted::List(key.to_string()));
                 ui.ctx().request_repaint();
                 return Look::Reads;
             }
-            Some(Read::Waits) => return Look::Reads,
-            Some(Read::Failed(why)) => return Look::Not(why.clone()),
-            Some(Read::Got(list)) => list,
-        };
-        let Some(one) = list.iter().find(|one| one.name == name) else {
-            return Look::Not(NOT_ONE.into());
+            Found::Reads => return Look::Reads,
+            Found::Not(why) => return Look::Not(why.into()),
         };
         match self.small.get(&one.id) {
             None => Look::Unasked(one.id.clone()),
-            Some(Read::Waits) => Look::Reads,
-            Some(Read::Failed(why)) => Look::Not(why.clone()),
-            Some(Read::Got(small)) => match Self::drawn(ui.ctx(), small) {
+            Some(SmallCopy::Waits) => Look::Reads,
+            Some(SmallCopy::Failed(why)) => Look::Not(why.clone()),
+            Some(SmallCopy::Got(small)) => match Self::drawn(ui.ctx(), small) {
                 Ok(Some(source)) => Look::Small(one.id.clone(), source),
                 Ok(None) => Look::Reads,
                 Err(why) => Look::Not(why.to_string()),

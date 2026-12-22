@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A picture added to a ticket's description in Jira shows in the open ticket
+
+- **Fixed** When someone adds a picture to a ticket's description in Jira, the ticket you have open now shows it after the next check. Before, a line in its place said that Jira has no such file, until you opened another ticket and came back.
+
 ### A session is not resumed in a checkout where another session is working
 
 - **Fixed** PR Watch no longer resumes a session while another of its sessions works in the same checkout. It says which session works there. Once that one has ended, the resume works again. Your own sessions and chats do not count, and the session finds its files and a stopped rebase as it left them.

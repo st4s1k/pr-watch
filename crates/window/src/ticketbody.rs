@@ -3,7 +3,6 @@ use crate::detail::Detail;
 use crate::expand::ExpandView;
 use crate::folds::Folds;
 use crate::ticketcomments::{CommentThread, ShownComment, TicketComments};
-use crate::ticketdescription::TicketDescription;
 use crate::ticketparts::ShownPart;
 use crate::ticketpictures::TicketPictures;
 use crate::ticketrow::status_ink;
@@ -85,8 +84,7 @@ impl TicketBody<'_> {
             Self::decisions(ui, t, &side.decisions);
             if !side.doc.is_null() {
                 ui.add_space(theme::KIT_SECTION_GAP);
-                let description = TicketDescription::kept(&mut view.description, &side.doc);
-                let pictures = &mut view.pictures;
+                let (description, pictures) = view.description(&side.doc);
                 Self::boxed(
                     ui,
                     t,
@@ -116,7 +114,7 @@ impl TicketBody<'_> {
             return;
         }
         let fold_key = Folds::ticket_part(&self.row.key, "description");
-        let description = TicketDescription::kept(&mut self.view.description, &side.doc);
+        let (description, pictures) = self.view.description(&side.doc);
         let hint = if description.has_table {
             "with a table"
         } else {
@@ -131,12 +129,7 @@ impl TicketBody<'_> {
             if let Some(parent) = &side.parent {
                 Self::parent_row(ui, t, parent);
             }
-            Self::parts(
-                ui,
-                description.parts(),
-                &mut self.view.pictures,
-                &self.row.key,
-            );
+            Self::parts(ui, description.parts(), pictures, &self.row.key);
         });
     }
 

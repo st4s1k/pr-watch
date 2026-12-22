@@ -4,11 +4,12 @@ use crate::ticketcomments::TicketComments;
 use crate::ticketdescription::TicketDescription;
 use crate::ticketpictures::TicketPictures;
 pub use prw_answers::tickets::{Comment, Comments};
+use serde_json::Value;
 
 pub struct ExpandView {
     pub key: String,
     pub comments: TicketComments,
-    pub description: Option<TicketDescription>,
+    description: Option<TicketDescription>,
     pub pictures: TicketPictures,
 }
 
@@ -20,6 +21,16 @@ impl ExpandView {
             description: None,
             pictures: TicketPictures::default(),
         }
+    }
+
+    pub fn description(&mut self, doc: &Value) -> (&TicketDescription, &mut TicketPictures) {
+        let pictures = &mut self.pictures;
+        self.description.take_if(|kept| !kept.is_of(doc));
+        let description = self.description.get_or_insert_with(|| {
+            pictures.text_changed();
+            TicketDescription::of(doc)
+        });
+        (description, pictures)
     }
 
     pub fn poll(&mut self, prw: &dyn Prw) {

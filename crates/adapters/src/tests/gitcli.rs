@@ -265,6 +265,44 @@ fn gitcli_read_save_and_merges_time_out_on_hanging_git() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn a_commit_stopped_at_its_limit_leaves_no_index_lock() {
+    use crate::gitcli::GitCli;
+    use prw_core::git::Failed;
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::Duration;
+
+    let dir = fresh_dir("prw-gitcli-lock");
+    let git = GitCli::with_program(GitCli::locate().unwrap(), Duration::from_secs(2));
+    let run = |args: &[&str]| git.run(&dir, args).unwrap();
+    run(&["init", "--quiet"]);
+    run(&["config", "user.email", "a@b.c"]);
+    run(&["config", "user.name", "a"]);
+    std::fs::write(dir.join("f"), "x").unwrap();
+    run(&["add", "f"]);
+    run(&["commit", "--quiet", "-m", "Init"]);
+    let hook = dir.join(".git/hooks/pre-commit");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    std::fs::write(
+        &hook,
+        "#!/bin/sh\ntest -f .git/index.lock && : > .git/lock-was-held\nsleep 3600\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    std::fs::write(dir.join("f"), "y").unwrap();
+    let stopped = git.read(&dir, &["commit", "-a", "--quiet", "-m", "Second"], &[]);
+    let held = dir.join(".git/lock-was-held").exists();
+    let left = dir.join(".git/index.lock").exists();
+    let next = git.run(&dir, &["add", "f"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(matches!(stopped, Err(Failed::TimedOut)), "{stopped:?}");
+    assert!(held, "the commit was stopped before it took the lock");
+    assert!(!left, "index.lock is left behind");
+    assert!(next.is_ok(), "{next:?}");
+}
+
 #[test]
 fn gitcli_read_returns_exit_code_one_and_five_megabytes_whole() {
     use crate::gitcli::GitCli;

@@ -8,10 +8,13 @@ use std::time::{Duration, Instant};
 
 use wait_timeout::ChildExt;
 
+use crate::processgroup::ProcessGroup;
 use crate::processtree::ProcessTree;
 use crate::reach::Reach;
 
 const SLICE: Duration = Duration::from_millis(100);
+#[cfg(unix)]
+const STOP_GRACE: Duration = Duration::from_secs(2);
 const OUTPUT_LIMIT: Duration = Duration::from_secs(10);
 
 static HALTED: AtomicBool = AtomicBool::new(false);
@@ -187,18 +190,20 @@ impl Spawned {
     }
 
     fn end_group(&self) {
-        #[cfg(unix)]
-        if let Ok(pgid) = libc::pid_t::try_from(self.child.id()) {
-            if pgid > 0 {
-                unsafe {
-                    libc::kill(-pgid, libc::SIGKILL);
-                }
-            }
-        }
+        ProcessGroup::force(self.child.id());
         ProcessTree::terminate(self.tree.as_ref());
     }
 
+    #[cfg(unix)]
+    fn ask_to_end(&mut self) {
+        ProcessGroup::term(self.child.id());
+        let asked = Instant::now();
+        while asked.elapsed() < STOP_GRACE && matches!(self.child.wait_timeout(SLICE), Ok(None)) {}
+    }
+
     fn stop(&mut self) {
+        #[cfg(unix)]
+        self.ask_to_end();
         self.end_group();
         let _ = self.child.kill();
         let _ = self.child.wait();

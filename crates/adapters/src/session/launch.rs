@@ -16,8 +16,8 @@ use super::client::Client;
 use super::endpoint::{Endpoint, SOCKET_PATH_MAX};
 use super::host::EAGAIN_EXIT;
 use super::launchd::{self, Label, Launchctl, Launchd, Outcome, RealLaunchctl, Spec};
-use super::processgroup::ProcessGroup;
 use prw_core::log;
+use prw_core::processgroup::ProcessGroup;
 
 pub struct Launch<'a> {
     state: &'a StateDir,

@@ -14,10 +14,10 @@ use prw_core::ProgramsError;
 use prw_processes::Processes;
 use prw_types::statedir::StateDir;
 
-use crate::session::processgroup::ProcessGroup;
 use crate::session::ptycommand::PtyCommand;
 use crate::session::ptyread::PtyRead;
 use crate::session::ptywrite::PtyWrite;
+use prw_core::processgroup::ProcessGroup;
 use prw_core::processlist::ProcessList;
 use prw_core::processtree::ProcessTree;
 
@@ -250,7 +250,9 @@ impl Programs for HostPrograms {
             let mut child_killer = child_killer
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            ProcessGroup::stop(child_pid, tree_kill.as_deref(), &mut **child_killer);
+            ProcessGroup::stop(child_pid, tree_kill.as_deref(), || {
+                let _ = child_killer.kill();
+            });
         });
         let child_try = Arc::new(Mutex::new(child));
         let child_wait = Arc::clone(&child_try);

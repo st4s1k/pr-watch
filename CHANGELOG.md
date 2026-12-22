@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A git command PR Watch stops at its time limit no longer leaves a lock file that blocks the folder for good
+
+- **Fixed** When a git command passes its time limit, PR Watch asks it to end and waits 2 s before killing it. Git then removes its own `index.lock`. Before, that file could stay, and later git writes in the folder failed until you deleted it by hand.
+
 ### Unreadable records no longer drop PR owners or restart closed reviews
 
 - **Fixed** A PR whose stored picture cannot be read now keeps its build session as owner instead of moving away. A closed review whose stored pass cannot be read is no longer started again when its window closes.

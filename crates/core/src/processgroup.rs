@@ -1,5 +1,4 @@
-use portable_pty::ChildKiller;
-use prw_core::processtree::ProcessTree;
+use crate::processtree::ProcessTree;
 
 pub struct ProcessGroup;
 
@@ -18,12 +17,12 @@ impl ProcessGroup {
         let _ = pid;
     }
 
-    pub fn stop(pid: Option<u32>, tree: Option<&ProcessTree>, killer: &mut dyn ChildKiller) {
+    pub fn stop(pid: Option<u32>, tree: Option<&ProcessTree>, kill: impl FnOnce()) {
         if let Some(pid) = pid {
             Self::term(pid);
         }
         ProcessTree::terminate(tree);
-        let _ = killer.kill();
+        kill();
         if let Some(pid) = pid {
             Self::force(pid);
         }

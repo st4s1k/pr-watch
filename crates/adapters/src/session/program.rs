@@ -1,7 +1,6 @@
 use portable_pty::{Child, ChildKiller};
+use prw_core::processgroup::ProcessGroup;
 use prw_core::processtree::ProcessTree;
-
-use super::processgroup::ProcessGroup;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Asked {

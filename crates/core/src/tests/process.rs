@@ -240,6 +240,11 @@ fn a_quiet_program_that_ends_at_once_is_seen_ended_at_once() {
 
 #[cfg(unix)]
 fn hanging(name: &str) -> (std::path::PathBuf, std::path::PathBuf, Command) {
+    hanging_with(name, "")
+}
+
+#[cfg(unix)]
+fn hanging_with(name: &str, trap: &str) -> (std::path::PathBuf, std::path::PathBuf, Command) {
     use std::os::unix::fs::PermissionsExt;
 
     let dir = prw_types::fresh_dir(&format!("prw-proc-{name}"));
@@ -249,7 +254,7 @@ fn hanging(name: &str) -> (std::path::PathBuf, std::path::PathBuf, Command) {
     std::fs::write(
         &script,
         format!(
-            "#!/bin/sh\nsleep 3600 &\necho $! > '{}' && mv '{}' '{}'\nwait\n",
+            "#!/bin/sh\n{trap}\nsleep 3600 &\necho $! > '{}' && mv '{}' '{}'\nwait\n",
             tmp_file.display(),
             tmp_file.display(),
             pid_file.display()
@@ -317,6 +322,71 @@ fn a_halt_stops_a_running_program_at_once() {
         "{result:?}"
     );
     assert!(gone, "descendant process {pid} still alive");
+}
+
+#[cfg(unix)]
+const REMOVES_ITS_FILE: &str = r#"trap 'rm -f "${0%/*}/child.pid"; exit 0' TERM"#;
+
+#[cfg(unix)]
+#[test]
+fn a_program_past_its_limit_removes_its_own_file_before_it_ends() {
+    let (dir, file, command) = hanging_with("limit-file", REMOVES_ITS_FILE);
+    let result = super::spawn_and_wait_until(
+        command,
+        "sleeper",
+        "",
+        |_| file.exists(),
+        |_| Duration::from_secs(5),
+    );
+    let left = file.exists();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(matches!(result, Err(super::Failed::TimedOut)), "{result:?}");
+    assert!(!left, "the stopped program left its file");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_halted_program_removes_its_own_file_before_it_ends() {
+    let (dir, file, command) = hanging_with("halt-file", REMOVES_ITS_FILE);
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    std::thread::spawn(move || {
+        let _ = tx.send(run(command, "sleeper", Duration::from_secs(3600)));
+    });
+    ran(&file);
+    halt(true);
+    let result = rx.recv_timeout(Duration::from_secs(5));
+    halt(false);
+    let left = file.exists();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        matches!(result, Ok(Err(super::Failed::Halted(_)))),
+        "{result:?}"
+    );
+    assert!(!left, "the stopped program left its file");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_program_that_ignores_the_ask_to_end_is_killed_with_its_group_after_two_seconds() {
+    use std::os::unix::process::CommandExt;
+
+    let (dir, pid_file, mut command) = hanging_with("deaf", "trap '' TERM");
+    command.process_group(0);
+    let child = command.spawn().unwrap();
+    let program = child.id();
+    let grandchild = ran(&pid_file);
+    let began = std::time::Instant::now();
+    let result = super::wait_child(child, "sleeper", Duration::from_millis(80));
+    let took = began.elapsed();
+    let gone = [program, grandchild].map(ends);
+    let _ = std::fs::remove_dir_all(&dir);
+    println!("answered after {took:?}");
+    assert!(matches!(result, Err(super::Failed::TimedOut)), "{result:?}");
+    assert_eq!(gone, [true, true], "{program} and {grandchild}");
+    assert!(
+        (Duration::from_secs(2)..Duration::from_secs(7)).contains(&took),
+        "{took:?}"
+    );
 }
 
 #[cfg(unix)]

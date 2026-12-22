@@ -11,8 +11,8 @@ use prw_core::session::{env, LocalSize, LocalSnapshot, LocalTerm};
 use prw_types::statedir::StateDir;
 use thiserror::Error;
 
-use super::processgroup::ProcessGroup;
 use super::ptyread::PtyRead;
+use prw_core::processgroup::ProcessGroup;
 
 const WRITER_CAPACITY: usize = 256;
 const CLOSE_WAIT: Duration = Duration::from_millis(300);
@@ -74,7 +74,9 @@ impl LiveTab {
         if Self::has_exited(exited_signal) {
             return false;
         }
-        ProcessGroup::stop(child_pid, tree, killer);
+        ProcessGroup::stop(child_pid, tree, || {
+            let _ = killer.kill();
+        });
         true
     }
 

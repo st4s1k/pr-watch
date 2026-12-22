@@ -766,17 +766,20 @@ impl LandRebase for Real {
         let before = self.out(&repo, &["rev-parse", "HEAD"]);
         if !lock_exists {
             let own = self.own();
-            self.hold_notes();
-            let why = Notes {
-                q: &self.ship.borrow().q,
+            let ship = self.ship.borrow();
+            let notes = Notes {
+                q: &ship.q,
                 dirs: &[format!("{own}/memory")],
                 main: MAIN,
                 tree: &work.join(NOTES_TREE),
-            }
-            .to_main();
-            self.let_go_ship();
-            if !why.is_empty() {
-                return waits(why);
+            };
+            if notes.has_edits() {
+                self.hold_notes();
+                let why = notes.to_main();
+                self.let_go_ship();
+                if !why.is_empty() {
+                    return waits(why);
+                }
             }
         }
         let coming = Self::lines(

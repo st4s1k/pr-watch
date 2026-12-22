@@ -500,6 +500,41 @@ fn notes_go_to_main() {
 }
 
 #[test]
+fn no_edited_note_takes_no_landing_lock() {
+    let m = made("noedits", &[("memory/a.md", "a\n")]);
+    m.ahead(&[("other.md", "o\n")], "ahead");
+    let pid = m.state(".landing.lock").join("pid");
+    write(&pid, "99999999");
+    let took = m.real.take_main();
+    assert_eq!(
+        fs::read_to_string(&pid).unwrap_or_default(),
+        "99999999",
+        "the landing lock is left alone"
+    );
+    assert_eq!(took.waits, "", "{}", log(&m.w.q));
+    assert_eq!(
+        m.clone(&["rev-parse", "HEAD"]),
+        m.origin(&["rev-parse", "main"]),
+        "the clone took main"
+    );
+    assert_eq!(m.in_clone("dev/other.md"), "o\n");
+}
+
+#[test]
+fn an_edited_note_goes_to_main_under_the_landing_lock() {
+    let m = made("editlock", &[("memory/a.md", "a\n")]);
+    m.ahead(&[("other.md", "o\n")], "ahead");
+    write(&m.state(".landing.lock").join("pid"), "99999999");
+    write(&m.w.clone.join("dev/memory/a.md"), "a edited\n");
+    assert_eq!(m.real.take_main().waits, "", "{}", log(&m.w.q));
+    assert_eq!(m.origin(&["show", "main:dev/memory/a.md"]), "a edited");
+    assert!(
+        !m.state(".landing.lock").exists(),
+        "the dead lock was taken over and let go"
+    );
+}
+
+#[test]
 fn same_line_keeps_the_edit() {
     let m = made("sameline", &[("memory/n.md", "n\n")]);
     m.ahead(&[("memory/n.md", "main changed\n")], "ahead");

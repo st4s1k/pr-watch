@@ -137,6 +137,10 @@ impl Notes<'_> {
         lines.lines().filter_map(NoteEdit::of_status).collect()
     }
 
+    pub fn has_edits(&self) -> bool {
+        !self.edited().is_empty()
+    }
+
     fn merged_in(&self, e: &NoteEdit) -> bool {
         let (q, tree) = (self.q, self.tree);
         let (mine, theirs, base) = (

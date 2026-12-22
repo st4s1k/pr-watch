@@ -80,6 +80,7 @@ jobs:
   lint:
     name: lint
     needs: changes
+    if: needs.changes.outputs.linux == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -105,16 +106,34 @@ jobs:
           git config --global user.email linux-check@example.invalid
 
       - name: Format
-        if: needs.changes.outputs.linux == 'true'
         run: cargo fmt --check
 
+      - name: Shipped clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy --lib --bins -- -D warnings
+
       - name: Clippy
-        if: ${{ !cancelled() && needs.changes.outputs.linux == 'true' }}
+        if: ${{ !cancelled() }}
         run: cargo clippy --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
 
       - name: Dev clippy
-        if: ${{ !cancelled() && needs.changes.outputs.linux == 'true' }}
+        if: ${{ !cancelled() }}
         run: cargo clippy -p prw-app -p prw-window --all-targets --features dev -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
+
+  guard:
+    name: guard
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - *checkout
+
+      - name: Rust
+        uses: ./.github/actions/kept-build
+        with:
+          kind: lint
+
+      - *stubs
 
       - name: Guard base
         if: ${{ !cancelled() }}
@@ -183,7 +202,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3]
     env:
       NEXTEST_TEST_THREADS: "8"
     steps:
@@ -197,7 +216,7 @@ jobs:
       - name: Nextest
         env:
           TMPDIR: /dev/shm
-        run: cargo nextest run --no-fail-fast --profile ci -E 'not package(=codeguard)' --partition slice:${{ matrix.part }}/2
+        run: cargo nextest run --no-fail-fast --profile ci -E 'not package(=codeguard)' --partition slice:${{ matrix.part }}/3
 
   board:
     name: board ${{ matrix.part }}

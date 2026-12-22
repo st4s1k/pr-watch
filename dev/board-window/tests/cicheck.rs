@@ -707,7 +707,7 @@ fn a_kept_build_is_built_with_the_flags_of_the_jobs_that_read_it() {
     for (kind, reader, flags) in [
         ("lint", job(&linux, "lint"), "clippy --all-targets"),
         ("lint", job(&linux, "lint"), dev_clippy),
-        ("lint", job(&linux, "lint"), " -p codeguard"),
+        ("lint", job(&linux, "guard"), " -p codeguard"),
         (
             "windows-lint",
             job(&linux, "windows-lint"),
@@ -859,8 +859,8 @@ fn a_kept_build_holds_what_the_set_up_of_the_app_tests_builds() {
 #[test]
 fn a_kind_kept_without_the_apps_programs_asks_only_for_the_small_test_programs() {
     let linux = workflow("linux-check.yml");
-    for kind in ["lint", "dev", "board"] {
-        let runs = TestRun::all_in(job(&linux, kind));
+    for (kind, name) in [("lint", "guard"), ("dev", "dev"), ("board", "board")] {
+        let runs = TestRun::all_in(job(&linux, name));
         let whole: Vec<_> = runs.iter().filter(|run| !run.picks_tests).collect();
         assert!(!whole.is_empty(), "{kind} runs no whole package");
         for run in whole {
@@ -933,7 +933,7 @@ fn the_jobs_of_the_check_run_every_cloud_step_and_every_part_of_the_tests() {
     for step in steps {
         assert!(linux_without_profile.contains(&step), "no job runs {step}");
     }
-    for (name, parts) in [("linux", "1, 2"), ("board", "1, 2")] {
+    for (name, parts) in [("linux", "1, 2, 3"), ("board", "1, 2")] {
         let held = job(&linux, name);
         let last = parts.split(", ").last().unwrap();
         assert!(held.contains(&format!("part: [{parts}]\n")), "{held}");
@@ -1112,13 +1112,14 @@ fn every_test_step_keeps_its_files_in_memory() {
 
 #[test]
 fn the_guard_tests_run_for_every_change_and_for_a_replay() {
-    let file =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/linux-check.yml");
-    let linux = std::fs::read_to_string(file).unwrap();
-    let lint = job(&linux, "lint");
-    let (head, steps) = lint.split_once("    steps:\n").unwrap();
-    assert!(!head.contains("if:"), "{head}");
-    let guards: Vec<&str> = steps
+    let linux = workflow("linux-check.yml");
+    let guard = job(&linux, "guard");
+    let (guard_head, guard_steps) = guard.split_once("    steps:\n").unwrap();
+    assert!(!guard_head.contains("if:"), "{guard_head}");
+    assert_eq!(linux.matches(" -p codeguard").count(), 1, "{linux}");
+    assert_eq!(linux.matches("name: Guard base\n").count(), 1, "{linux}");
+    assert!(guard_steps.contains("name: Guard base\n"), "{guard_steps}");
+    let guards: Vec<&str> = guard_steps
         .split("\n\n")
         .filter(|step| step.contains(" -p codeguard"))
         .collect();
@@ -1127,6 +1128,71 @@ fn the_guard_tests_run_for_every_change_and_for_a_replay() {
         guards[0].contains("if: ${{ !cancelled() }}\n"),
         "{guards:?}"
     );
+
+    let lint = job(&linux, "lint");
+    let (lint_head, lint_steps) = lint.split_once("    steps:\n").unwrap();
+    assert!(
+        lint_head.contains("if: needs.changes.outputs.linux == 'true'\n"),
+        "{lint_head}"
+    );
+    assert!(
+        !lint_steps.contains("needs.changes.outputs.linux"),
+        "{lint_steps}"
+    );
+    assert!(
+        lint_steps.contains("cargo clippy --lib --bins -- -D warnings\n"),
+        "{lint_steps}"
+    );
+}
+
+#[test]
+fn every_job_asks_for_a_kept_build_kind_that_kept_builds_saves() {
+    let saver = workflow("kept-builds.yml");
+    let saved: BTreeSet<&str> = saver
+        .lines()
+        .filter_map(|line| {
+            let rest = line.split_once("{kind: ")?.1;
+            rest.split([',', '}']).next().map(str::trim)
+        })
+        .collect();
+    assert!(!saved.is_empty(), "{saver}");
+
+    let linux = workflow("linux-check.yml");
+    let (_, jobs_section) = linux.split_once("\njobs:\n").unwrap();
+    let job_names: Vec<&str> = jobs_section
+        .lines()
+        .filter_map(|line| {
+            let rest = line.strip_prefix("  ")?;
+            if rest.starts_with(' ') || rest.is_empty() {
+                return None;
+            }
+            rest.strip_suffix(':')
+        })
+        .collect();
+
+    let mut checked = 0;
+    for name in job_names {
+        let body = job(&linux, name);
+        let kind = if let Some((_, after)) = body.split_once("uses: ./.github/actions/kept-build\n")
+        {
+            after
+                .lines()
+                .find_map(|line| line.trim().strip_prefix("kind:"))
+                .map(|raw| raw.trim().replace("${{ github.job }}", name))
+        } else if body.contains("- *rust\n") {
+            Some(name.to_string())
+        } else {
+            None
+        };
+        if let Some(kind) = kind {
+            assert!(
+                saved.contains(kind.as_str()),
+                "job `{name}` asks for kept build kind `{kind}`, not in {saved:?}"
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked >= 6, "checked only {checked} jobs");
 }
 
 struct FakeApi {

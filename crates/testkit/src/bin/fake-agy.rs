@@ -81,10 +81,7 @@ fn main() -> ExitCode {
             eprintln!("Authentication required. Run agy to sign in.");
             return ExitCode::from(1);
         }
-        let text = std::env::var_os("FAKE_AGY_MODELS")
-            .and_then(|file| std::fs::read_to_string(file).ok())
-            .unwrap_or_else(|| DEFAULT_MODELS.into());
-        print!("{text}");
+        print!("{DEFAULT_MODELS}");
         return ExitCode::SUCCESS;
     }
     if arguments.first().is_some_and(|word| word == "usage") {
@@ -92,10 +89,7 @@ fn main() -> ExitCode {
             eprintln!("Authentication required. Run agy to sign in.");
             return ExitCode::from(1);
         }
-        let text = std::env::var_os("FAKE_AGY_USAGE")
-            .and_then(|file| std::fs::read_to_string(file).ok())
-            .unwrap_or_else(|| DEFAULT_USAGE.into());
-        print!("{text}");
+        print!("{DEFAULT_USAGE}");
         return ExitCode::SUCCESS;
     }
     log_tty_args(&arguments);
@@ -104,14 +98,6 @@ fn main() -> ExitCode {
             std::env::var_os("FAKE_AGY_ANSWER").and_then(|file| std::fs::read_to_string(file).ok());
         print!("{}", answer.unwrap_or_default());
         return ExitCode::SUCCESS;
-    }
-    if let Ok(path) = std::env::var("FAKE_AGY_SCRIPT") {
-        if let Ok(script) = std::fs::read_to_string(path) {
-            let code = testkit::Script::run("fake agy", &script);
-            if code != 0 {
-                return ExitCode::from(u8::try_from(code).unwrap_or(1));
-            }
-        }
     }
     println!("ready");
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {

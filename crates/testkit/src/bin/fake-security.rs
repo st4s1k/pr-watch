@@ -24,9 +24,6 @@ fn main() -> ExitCode {
             eprintln!("{why}");
             return ExitCode::from(1);
         }
-        if std::env::var("FAKE_SECURITY_DROP").is_ok_and(|text| !text.is_empty()) {
-            return ExitCode::SUCCESS;
-        }
         for line in input.lines() {
             let words: Vec<&str> = line.split_whitespace().collect();
             if words.first() == Some(&"add-generic-password") {

@@ -56,7 +56,6 @@ fn main() {
         return;
     }
     hear_first_prompt(&arguments);
-    let hangup = end_word_on_hangup();
     println!("ready");
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {
         match line.as_str() {
@@ -71,9 +70,6 @@ fn main() {
                 println!("got: {line}");
             }
         }
-    }
-    if let Some(saying) = hangup {
-        let _ = saying.join();
     }
 }
 
@@ -114,34 +110,4 @@ fn log_line(line: &str) {
         return;
     };
     let _ = testkit::LineLog::at(log).append(line);
-}
-
-#[cfg(unix)]
-fn end_word_on_hangup() -> Option<std::thread::JoinHandle<()>> {
-    use tokio::signal::unix::{signal, SignalKind};
-    let prw = std::env::var_os("FAKE_TTY_END_WORD")?;
-    let session = std::env::var("PR_WATCH_BACKGROUND").ok()?;
-    Some(std::thread::spawn(move || {
-        let waits = tokio::runtime::Builder::new_current_thread()
-            .enable_io()
-            .build()
-            .unwrap_or_else(|why| panic!("a runtime for the hangup: {why}"));
-        waits.block_on(async {
-            signal(SignalKind::hangup())
-                .unwrap_or_else(|why| panic!("the hangup signal: {why}"))
-                .recv()
-                .await;
-        });
-        let _ = std::process::Command::new(prw)
-            .args(["event", &session, "end"])
-            .stdin(std::process::Stdio::null())
-            .status();
-        log_line("said end");
-        std::process::exit(0);
-    }))
-}
-
-#[cfg(not(unix))]
-fn end_word_on_hangup() -> Option<std::thread::JoinHandle<()>> {
-    None
 }

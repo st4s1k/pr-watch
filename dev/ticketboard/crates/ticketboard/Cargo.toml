@@ -44,3 +44,4 @@ doctest = false
 [[bin]]
 name = "ticketboard"
 path = "src/main.rs"
+test = false

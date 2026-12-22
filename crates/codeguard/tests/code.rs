@@ -2236,7 +2236,10 @@ mod nextest_setup {
 }
 
 mod one_program {
-    use super::code_shape::root;
+    use super::code_shape::{blank_literals, root};
+    use super::owners::metadata_of;
+    use super::planted::Planted;
+    use regex::Regex;
     use std::path::{Path, PathBuf};
 
     fn crate_dirs(dir: &Path, found: &mut Vec<PathBuf>) {
@@ -2414,6 +2417,175 @@ mod one_program {
         );
     }
 
+    fn module_files(file: &Path, text: &str, is_target_root: bool) -> Vec<PathBuf> {
+        let declared =
+            Regex::new(r"((?:#\[[^\]]*\]\s*)*)(?:pub(?:\([^)]*\))?\s+)?\bmod\s+(\w+)\s*;").unwrap();
+        let moved = Regex::new(r#"#\[path = "([^"]+)"\]"#).unwrap();
+        let folder = file.parent().unwrap();
+        let children = if is_target_root || file.ends_with("mod.rs") {
+            folder.to_path_buf()
+        } else {
+            file.with_extension("")
+        };
+        declared
+            .captures_iter(&blank_literals(text))
+            .map(|found| {
+                let attributes = &text[found.get(1).unwrap().range()];
+                if let Some(path) = moved.captures(attributes) {
+                    return folder.join(&path[1]);
+                }
+                let beside = children.join(format!("{}.rs", &found[2]));
+                if beside.is_file() {
+                    beside
+                } else {
+                    children.join(&found[2]).join("mod.rs")
+                }
+            })
+            .collect()
+    }
+
+    fn holds_a_test(target_root: &Path) -> bool {
+        let test = Regex::new(r"#\[(?:\w+::)*test\b").unwrap();
+        let mut waiting = vec![target_root.to_path_buf()];
+        while let Some(file) = waiting.pop() {
+            let text = std::fs::read_to_string(&file).unwrap_or_else(|err| {
+                panic!(
+                    "{}, a module of {}, could not be read: {err}",
+                    file.display(),
+                    target_root.display()
+                )
+            });
+            if test.is_match(&blank_literals(&text)) {
+                return true;
+            }
+            waiting.extend(module_files(&file, &text, file == target_root));
+        }
+        false
+    }
+
+    struct Target {
+        krate: String,
+        what: String,
+        section: &'static str,
+        holds_a_test: bool,
+        builds_a_test_program: bool,
+    }
+
+    impl Target {
+        fn all_of(workspace: &Path) -> Vec<Self> {
+            let meta = metadata_of(workspace);
+            let mut targets = Vec::new();
+            for package in meta["packages"].as_array().unwrap() {
+                let krate = package["name"].as_str().unwrap();
+                for target in package["targets"].as_array().unwrap() {
+                    let name = target["name"].as_str().unwrap();
+                    let (what, section) = match target["kind"][0].as_str().unwrap() {
+                        "lib" => ("the library".to_string(), "[lib]"),
+                        "bin" => (format!("the program {name}"), "[[bin]]"),
+                        "test" | "bench" | "example" | "custom-build" => continue,
+                        other => panic!("{krate}: the guard does not know the target kind {other}"),
+                    };
+                    targets.push(Self {
+                        krate: krate.to_string(),
+                        what,
+                        section,
+                        holds_a_test: holds_a_test(Path::new(target["src_path"].as_str().unwrap())),
+                        builds_a_test_program: target["test"].as_bool().unwrap(),
+                    });
+                }
+            }
+            targets
+        }
+
+        fn problem(&self) -> Option<String> {
+            if self.holds_a_test == self.builds_a_test_program {
+                return None;
+            }
+            let Self {
+                krate,
+                what,
+                section,
+                ..
+            } = self;
+            Some(if self.holds_a_test {
+                format!(
+                    "{krate}: {what} holds a test that never runs: \
+                     take `test = false` out of its `{section}` in Cargo.toml"
+                )
+            } else {
+                format!(
+                    "{krate}: {what} holds no test, so its test program is empty: \
+                     add `test = false` to its `{section}` in Cargo.toml"
+                )
+            })
+        }
+    }
+
+    fn test_program_problems(workspace: &Path) -> Vec<String> {
+        Target::all_of(workspace)
+            .iter()
+            .filter_map(Target::problem)
+            .collect()
+    }
+
+    #[test]
+    fn a_planted_target_is_named_when_its_tests_and_its_test_line_disagree() {
+        let planted = Planted::new();
+        planted.write(
+            "Cargo.toml",
+            "[package]\nname = \"planted\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\
+             [lib]\ntest = false\n\
+             [[bin]]\nname = \"idle\"\npath = \"src/bin/idle.rs\"\n\
+             [[bin]]\nname = \"quiet\"\npath = \"src/bin/quiet.rs\"\ntest = false\n\
+             [[bin]]\nname = \"tested\"\npath = \"src/bin/tested.rs\"\n",
+        );
+        planted.write("src/lib.rs", "pub mod outer;\n");
+        planted.write("src/outer.rs", "mod inner;\n");
+        planted.write(
+            "src/outer/inner/mod.rs",
+            "#[cfg(test)]\n#[path = \"tests/moved.rs\"]\nmod tests;\n",
+        );
+        planted.write(
+            "src/outer/inner/tests/moved.rs",
+            "#[tokio::test(start_paused = true)]\nasync fn t() {}\n",
+        );
+        planted.write(
+            "src/bin/idle.rs",
+            "fn main() { println!(\"#[test] mod gone;\"); }\n",
+        );
+        planted.write("src/bin/quiet.rs", "fn main() {}\n");
+        planted.write("src/bin/tested.rs", "fn main() {}\n#[test]\nfn t() {}\n");
+
+        let mut problems = test_program_problems(planted.root());
+        problems.sort();
+
+        assert_eq!(
+            problems,
+            [
+                "planted: the library holds a test that never runs: \
+                 take `test = false` out of its `[lib]` in Cargo.toml",
+                "planted: the program idle holds no test, so its test program is empty: \
+                 add `test = false` to its `[[bin]]` in Cargo.toml",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_library_or_program_builds_a_test_program_only_when_it_holds_a_test() {
+        let repo = root();
+        let mut workspaces = Vec::new();
+        crate_dirs(&repo.join("dev"), &mut workspaces);
+        workspaces.sort();
+        workspaces.insert(0, repo);
+
+        let problems: Vec<String> = workspaces
+            .iter()
+            .flat_map(|workspace| test_program_problems(workspace))
+            .collect();
+
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
+    }
+
     #[test]
     fn no_other_top_level_test_file_beside_the_testsuite_folder() {
         let tests = root().join("crates/ticket-workflow/tests");
@@ -2467,9 +2639,13 @@ mod owners {
     }
 
     pub(super) fn metadata() -> Value {
+        metadata_of(&root())
+    }
+
+    pub(super) fn metadata_of(workspace: &Path) -> Value {
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
         let out = Command::new(cargo)
-            .current_dir(root())
+            .current_dir(workspace)
             .args([
                 "metadata",
                 "--no-deps",
@@ -2481,7 +2657,8 @@ mod owners {
             .expect("cargo runs");
         assert!(
             out.status.success(),
-            "cargo metadata failed: {}",
+            "cargo metadata failed in {}: {}",
+            workspace.display(),
             String::from_utf8_lossy(&out.stderr)
         );
         serde_json::from_slice(&out.stdout).unwrap()

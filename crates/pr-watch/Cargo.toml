@@ -10,6 +10,11 @@ autotests = false
 [lints]
 workspace = true
 
+[[bin]]
+name = "pr-watch"
+path = "src/main.rs"
+test = false
+
 [[test]]
 name = "all"
 path = "tests/all.rs"

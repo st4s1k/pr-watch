@@ -6,6 +6,31 @@ edition = "2021"
 publish = false
 autotests = false
 
+[[bin]]
+name = "prw-dev"
+path = "src/main.rs"
+test = false
+
+[[bin]]
+name = "dev-day-fixture"
+path = "src/bin/dev-day-fixture.rs"
+test = false
+
+[[bin]]
+name = "dev-git-hook"
+path = "src/bin/dev-git-hook.rs"
+test = false
+
+[[bin]]
+name = "dev-guard"
+path = "src/bin/dev-guard.rs"
+test = false
+
+[[bin]]
+name = "dev-live-state"
+path = "src/bin/dev-live-state.rs"
+test = false
+
 [[test]]
 name = "all"
 path = "tests/all.rs"

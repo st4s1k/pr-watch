@@ -33,8 +33,10 @@ await_holding_refcell_ref = "deny"
 unsafe_op_in_unsafe_fn = "warn"
 
 [lib]
+test = false
 doctest = false
 
 [[bin]]
 name = "prw-cargo-slot"
 path = "src/main.rs"
+test = false

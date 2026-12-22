@@ -55,6 +55,9 @@ prw-ui = { workspace = true, features = ["kittest"] }
 [target.'cfg(unix)'.dev-dependencies]
 libc.workspace = true
 
+[lib]
+test = false
+
 [[test]]
 name = "all"
 path = "tests/all.rs"

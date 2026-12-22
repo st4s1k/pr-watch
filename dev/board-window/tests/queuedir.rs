@@ -1099,6 +1099,43 @@ fn a_title_with_backticks_is_found_by_the_subject_without_them() {
     );
 }
 
+#[test]
+fn listed_says_yes_for_a_queued_title_and_for_two_items_that_share_it() {
+    let w = ready("listed-yes");
+    add(&w.q, "one", "One thing.");
+    assert_eq!(w.q.listed("tools", "One thing"), Some(true));
+    add(&w.q, "two", "One thing.");
+    assert_eq!(w.q.listed("tools", "One thing."), Some(true));
+    fs::write(w.q.pairs.root.join("tools/bad.json"), "{").unwrap();
+    assert_eq!(w.q.listed("tools", "One thing."), Some(true));
+}
+
+#[test]
+fn listed_says_no_only_when_the_whole_folder_was_read() {
+    let w = ready("listed-no");
+    assert!(!w.q.pairs.root.join("tools").exists());
+    assert_eq!(w.q.listed("tools", "Gone."), Some(false));
+    add(&w.q, "one", "One thing.");
+    fs::write(w.q.pairs.root.join("tools/.half.json"), "{").unwrap();
+    fs::write(w.q.pairs.root.join("tools/notes.txt"), "{").unwrap();
+    assert_eq!(w.q.listed("tools", "Gone."), Some(false));
+}
+
+#[test]
+fn listed_does_not_know_when_an_item_file_or_the_folder_does_not_read() {
+    let w = ready("listed-unknown");
+    add(&w.q, "one", "One thing.");
+    let lane = w.q.pairs.root.join("tools");
+    fs::write(lane.join("bad.json"), "{").unwrap();
+    assert_eq!(w.q.listed("tools", "Gone."), None);
+    fs::remove_file(lane.join("bad.json")).unwrap();
+    fs::write(lane.join("bad.item"), [0xff, 0xfe]).unwrap();
+    assert_eq!(w.q.listed("tools", "Gone."), None);
+    fs::remove_dir_all(&lane).unwrap();
+    fs::write(&lane, "not a folder").unwrap();
+    assert_eq!(w.q.listed("tools", "Gone."), None);
+}
+
 fn text_file(w: &World, name: &str, text: &str) -> String {
     let path = w.tmp.join(name);
     fs::write(&path, text).unwrap();

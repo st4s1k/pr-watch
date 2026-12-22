@@ -1,6 +1,6 @@
 use crate::loops::pick::Pick;
 
-pub trait BuildQueue {
+pub trait BuildQueue: QueueListed {
     fn lane(&self) -> String;
     fn new_items(&self) -> Vec<String>;
     fn groom(&self, added: &[String]);
@@ -22,4 +22,8 @@ pub trait BuildQueue {
     }
     fn drop_item(&self, title: &str, why: &str);
     fn later_item(&self, title: &str, why: &str);
+}
+
+pub trait QueueListed {
+    fn listed(&self, title: &str) -> Option<bool>;
 }

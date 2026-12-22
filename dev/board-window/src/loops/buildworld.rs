@@ -1,7 +1,7 @@
 use super::batch::BatchItem;
 use super::build::cloud::BuildCloud;
 use super::build::git::Git;
-use super::build::queue::BuildQueue;
+use super::build::queue::{BuildQueue, QueueListed};
 use super::build::sessions::Sessions;
 use super::build::ship::{BuildShip, ParkedBuilds};
 use super::lanequeue::LaneQueue;
@@ -580,6 +580,13 @@ impl BuildShip for Real {
         } else {
             fs::remove_file(mark).is_ok()
         };
+    }
+}
+
+impl QueueListed for Real {
+    fn listed(&self, title: &str) -> Option<bool> {
+        let ship = self.ship.borrow();
+        ship.q.listed(&ship.lane.folder, title)
     }
 }
 

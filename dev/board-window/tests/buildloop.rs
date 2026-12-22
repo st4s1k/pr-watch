@@ -3,7 +3,7 @@ use jiff::tz::TimeZone;
 use jiff::Zoned;
 use prw_dev::loops::build::cloud::BuildCloud;
 use prw_dev::loops::build::git::Git;
-use prw_dev::loops::build::queue::BuildQueue;
+use prw_dev::loops::build::queue::{BuildQueue, QueueListed};
 use prw_dev::loops::build::sessions::Sessions;
 use prw_dev::loops::build::ship::{BuildShip, ParkedBuilds};
 use prw_dev::loops::build::BuildLoop;
@@ -25,6 +25,8 @@ use std::fmt::Write as _;
 const NET_WAIT: u64 = 300;
 const HALF_HOUR: u64 = 1800;
 const BETWEEN: u64 = 30;
+const UNREAD_A: &str = "  the queue could not be read for \"A.\": taken as still queued";
+const UNREAD_PARTS: &str = "  the queue could not be read for \"Parts.\": taken as still queued";
 
 #[derive(Default)]
 struct Cloud {
@@ -51,6 +53,7 @@ struct LoopFlags {
 struct QueueFlags {
     asked: bool,
     names_parts: bool,
+    unread: bool,
 }
 
 #[derive(Default)]
@@ -211,6 +214,11 @@ impl Kit {
             .filter(|s| s.starts_with(start))
             .map(String::as_str)
             .collect()
+    }
+
+    fn part_2_drops(&self) -> usize {
+        let part_2 = ("Parts.".to_string(), 2);
+        self.dropped.iter().filter(|d| **d == part_2).count()
     }
 
     fn says(&self, line: &str) -> bool {
@@ -478,6 +486,9 @@ impl BuildQueue for Roles {
     }
     fn item_text(&self, title: &str) -> String {
         let w = self.borrow();
+        if w.queue.unread {
+            return String::new();
+        }
         w.raw_work
             .as_ref()
             .and_then(|work| {
@@ -651,6 +662,13 @@ impl BuildShip for Roles {
     }
     fn mark_bugs(&self, n: usize) {
         self.borrow_mut().marks.push(n);
+    }
+}
+
+impl QueueListed for Roles {
+    fn listed(&self, title: &str) -> Option<bool> {
+        let unread = self.borrow().queue.unread;
+        (!unread).then(|| !self.item_text(title).is_empty())
     }
 }
 
@@ -1401,6 +1419,22 @@ fn an_already_built_item_that_left_the_queue_ends_its_round_only() {
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert!(w.says("  \"A.\" is already done and left the queue: not a failure"));
     assert!(w.count("park") == 0 && w.has("ship sha2"));
+}
+
+#[test]
+fn an_already_built_item_is_parked_when_the_queue_cannot_be_read() {
+    let end = ended("FAILED A. · already built at base abc1234", "sonnet");
+    let mut w = kit("", &["A.", ""], vec![end]);
+    w.still_queued = vec!["A.".into()];
+    w.on_session = Some(|k| k.queue.unread = true);
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(w.count("park"), 1, "{:?} {:?}", w.steps, w.said);
+    assert!(
+        !w.says("  \"A.\" is already done and left the queue: not a failure"),
+        "{:?}",
+        w.said
+    );
+    assert!(w.says(UNREAD_A), "{:?}", w.said);
 }
 
 #[test]
@@ -2774,6 +2808,50 @@ fn a_next_part_is_dropped_when_the_ship_before_it_takes_its_item_out_of_the_queu
         "{:?}",
         w.said
     );
+}
+
+#[test]
+fn a_next_part_ships_when_the_queue_cannot_be_read_after_the_ship_before_it() {
+    let mut w = two_part_kit(vec![ready("p1", "Parts."), ready("p2", "Parts.")], &[]);
+    w.on_shipped = Some(|k| k.queue.unread = true);
+    w.stop_after = 2;
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(w.has("ship p2"), "{:?}", w.steps);
+    assert!(
+        !w.says("  p2 dropped: its item is no longer queued"),
+        "{:?}",
+        w.said
+    );
+    assert_eq!(w.part_2_drops(), 1, "{:?}", w.dropped);
+    assert!(w.says(UNREAD_PARTS), "{:?}", w.said);
+}
+
+#[test]
+fn a_cut_off_next_part_is_kept_when_the_queue_cannot_be_read() {
+    let mut limited = ended("", "opus");
+    limited.limited = true;
+    let mut w = two_part_kit(
+        vec![ready("p1", "Parts."), limited, ready("p2", "Parts.")],
+        &[],
+    );
+    w.on_session = Some(|k| match k.tasks.len() {
+        1 => k
+            .part_files
+            .push(("Parts.".into(), 1, pick("Parts.", &two_parts(1)).text)),
+        2 => k.queue.unread = true,
+        _ => k.queue.unread = false,
+    });
+    w.stop_after = 3;
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert!(
+        !w.says("  \"Parts.\" was parked while its next part built: that part is dropped"),
+        "{:?}",
+        w.said
+    );
+    assert!(w.says(UNREAD_PARTS), "{:?}", w.said);
+    assert_eq!(w.count("park"), 0, "{:?}", w.steps);
+    assert!(w.tasks[2].contains("build on commit p1"), "{}", w.tasks[2]);
+    assert_eq!(w.part_2_drops(), 2, "{:?}", w.dropped);
 }
 
 #[test]

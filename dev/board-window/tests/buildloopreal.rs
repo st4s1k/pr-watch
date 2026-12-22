@@ -1,7 +1,7 @@
 use crate::queueworld;
 use prw_dev::cmds::queuedir;
 use prw_dev::loops::build::git::Git as _;
-use prw_dev::loops::build::queue::BuildQueue as _;
+use prw_dev::loops::build::queue::{BuildQueue as _, QueueListed as _};
 use prw_dev::loops::build::sessions::Sessions as _;
 use prw_dev::loops::build::ship::{BuildShip as _, ParkedBuilds as _};
 use prw_dev::loops::buildworld::Real;
@@ -155,6 +155,19 @@ fn an_item_whose_need_is_not_done_is_left_out() {
     )
     .unwrap();
     assert_eq!(titles(&mut real, &sha), ["Later one.", "Plain one."]);
+}
+
+#[test]
+fn the_real_queue_lists_two_items_with_one_title_and_knows_what_it_could_not_read() {
+    let (w, real) = made("listed", "bugs");
+    for id in ["one", "two"] {
+        put(&w.q, "queued", "bugs", id, "One thing.", json!({}), true);
+    }
+    assert_eq!(real.item_text("One thing."), "");
+    assert_eq!(real.listed("One thing."), Some(true));
+    assert_eq!(real.listed("Gone."), Some(false));
+    fs::write(w.q.pairs.root.join("bugs/bad.json"), "{").unwrap();
+    assert_eq!(real.listed("Gone."), None);
 }
 
 #[test]

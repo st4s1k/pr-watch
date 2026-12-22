@@ -140,6 +140,15 @@ impl<'a> Run<'a> {
         (Parts::left_by(&part, text), newest)
     }
 
+    fn still_queued(&mut self, item: &str) -> bool {
+        self.queue.listed(item).unwrap_or_else(|| {
+            self.pass.say(&format!(
+                "  the queue could not be read for \"{item}\": taken as still queued"
+            ));
+            true
+        })
+    }
+
     fn drop_next(&mut self, built: &str, item: &str, text: &str, why: &str) {
         if !built.is_empty() {
             self.pass.say(&format!("  {} dropped: {why}", short(built)));
@@ -289,7 +298,7 @@ impl<'a> Run<'a> {
             self.forget_next(built, item, text, "the part before it was parked");
             return true;
         }
-        if same && self.queue.item_text(item).is_empty() {
+        if same && !self.still_queued(item) {
             self.held = false;
             self.forget_next(built, item, text, "its item is no longer queued");
             return true;
@@ -877,7 +886,7 @@ impl<'a> Run<'a> {
     }
 
     fn park_built(&mut self, why: &str, item: &str, cannot: &str) -> bool {
-        if !self.queue.item_text(item).is_empty() {
+        if self.still_queued(item) {
             return self.park_it("-", why, item, cannot);
         }
         self.pass.say(&format!(
@@ -903,7 +912,7 @@ impl<'a> Run<'a> {
         if !cut && !self.finish(false) {
             return Some(STOPPING);
         }
-        let queued = !self.queue.item_text(item).is_empty();
+        let queued = self.still_queued(item);
         if self.held && !cut && self.parks == parks && queued {
             self.held = false;
             self.forget_next("", item, &pick.text, "");

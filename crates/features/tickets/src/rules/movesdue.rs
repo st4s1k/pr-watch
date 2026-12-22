@@ -1,3 +1,7 @@
+#[cfg(test)]
+use std::cell::Cell;
+use std::collections::HashMap;
+
 use prw_core::jira::Fail;
 use serde_json::{json, Value};
 
@@ -54,6 +58,11 @@ impl Due<'_> {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    static ROWS_SEEN: Cell<usize> = const { Cell::new(0) };
+}
+
 pub struct DuePlan<'s, 'r, 't> {
     pub rows: &'s [MoveRow<'r>],
     pub target: Option<&'t str>,
@@ -70,20 +79,20 @@ impl<'r> DuePlan<'_, 'r, '_> {
     }
 
     pub fn due(&self) -> Vec<Due<'r>> {
+        let stories = self.by_story();
         self.rows
             .iter()
             .filter_map(|row| match row.step {
                 Some(Step::Done) => {
                     let last = row.owes
                         && row.finished
-                        && row.story.is_some_and(|story| self.last_of(row.key, story));
+                        && row
+                            .story
+                            .and_then(|story| stories.get(story))
+                            .is_some_and(|subtasks| self.last_of(row.key, subtasks));
                     let by_hand = row.owes && row.finished && row.hand.left;
                     let pressed = row.owes && row.finished && row.hand.pressed;
-                    let standin = row.owes
-                        && row.finished
-                        && self
-                            .target
-                            .is_some_and(|status| path::plain(row.status) == path::plain(status));
+                    let standin = row.owes && row.finished && self.at_target(row);
                     (last || by_hand || pressed || standin).then_some(Due {
                         key: row.key,
                         step: row.step,
@@ -122,25 +131,39 @@ impl<'r> DuePlan<'_, 'r, '_> {
             .collect()
     }
 
-    fn last_of(&self, key: &str, story: &str) -> bool {
-        let this = self.rows.iter().find(|row| row.key == key);
-        let key_at = self.target.is_some_and(|status| {
-            this.is_some_and(|row| path::plain(row.status) == path::plain(status))
-        });
+    fn by_story(&self) -> HashMap<&'r str, Vec<&MoveRow<'r>>> {
+        #[cfg(test)]
+        ROWS_SEEN.set(ROWS_SEEN.get() + self.rows.len());
+        let mut stories: HashMap<&str, Vec<&MoveRow>> = HashMap::new();
+        for row in self.rows {
+            if let Some(story) = row.story {
+                stories.entry(story).or_default().push(row);
+            }
+        }
+        stories
+    }
+
+    fn at_target(&self, row: &MoveRow) -> bool {
+        self.target
+            .is_some_and(|status| path::plain(row.status) == path::plain(status))
+    }
+
+    fn last_of(&self, key: &str, subtasks: &[&MoveRow]) -> bool {
+        #[cfg(test)]
+        ROWS_SEEN.set(ROWS_SEEN.get() + 2 * subtasks.len());
+        let this = subtasks.iter().find(|row| row.key == key);
+        let key_at = this.is_some_and(|row| self.at_target(row));
         let merged_at = this.and_then(|row| row.merged_at);
-        self.rows
+        subtasks
             .iter()
-            .filter(|other| other.key != key && other.story == Some(story))
+            .filter(|other| other.key != key)
             .all(|other| match other.step {
                 Some(Step::Local | Step::MovingJira | Step::YourCall | Step::Over) => false,
                 Some(Step::Done) => {
                     if !other.finished {
                         return true;
                     }
-                    let other_at = self
-                        .target
-                        .is_some_and(|status| path::plain(other.status) == path::plain(status));
-                    match (key_at, other_at) {
+                    match (key_at, self.at_target(other)) {
                         (true, false) => true,
                         (false, true) => false,
                         _ => {

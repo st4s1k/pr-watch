@@ -385,8 +385,6 @@ fn last_of_two_finished_together(lower: &'static str, higher: &'static str) {
             rows: &rows,
             target: Some("Ready to Test"),
         };
-        assert!(plan.last_of(higher, "ABC-1"), "{at:?}");
-        assert!(!plan.last_of(lower, "ABC-1"), "{at:?}");
         assert_eq!(lasts(&plan), vec![higher], "{at:?}");
     }
 }
@@ -407,8 +405,6 @@ fn of_two_subtasks_finished_at_the_target_the_one_merged_later_is_the_storys_las
         rows: &rows,
         target: Some("Ready to Test"),
     };
-    assert!(plan.last_of("ABC-9", "ABC-1"));
-    assert!(!plan.last_of("ABC-10", "ABC-1"));
     assert_eq!(lasts(&plan), vec!["ABC-9"]);
 }
 
@@ -428,8 +424,6 @@ fn a_subtask_at_the_target_stays_the_storys_last_over_one_merged_later_elsewhere
         rows: &rows,
         target: Some("Ready to Test"),
     };
-    assert!(plan.last_of("ABC-9", "ABC-1"));
-    assert!(!plan.last_of("ABC-10", "ABC-1"));
     assert_eq!(lasts(&plan), vec!["ABC-9"]);
 }
 
@@ -446,4 +440,69 @@ fn two_subtasks_finished_together_compare_by_number_not_by_text() {
 #[test]
 fn two_subtasks_finished_together_with_numbers_of_one_length_make_the_higher_the_storys_last() {
     last_of_two_finished_together("ABC-8", "ABC-9");
+}
+
+fn rows_seen_by_due(stories: usize) -> usize {
+    let keys: Vec<[String; 4]> = (0..stories)
+        .map(|i| [0, 1, 2, 3].map(|n| format!("PRJ-{i}{n}")))
+        .collect();
+    let rows: Vec<MoveRow<'_>> = keys
+        .iter()
+        .flat_map(|[story, subtasks @ ..]| {
+            subtasks.iter().map(|key| MoveRow {
+                key,
+                story: Some(story),
+                ..row("", Some(Step::Done), None, "Ready to Test")
+            })
+        })
+        .collect();
+    ROWS_SEEN.set(0);
+    let plan = DuePlan {
+        rows: &rows,
+        target: Some("Ready to Test"),
+    };
+    assert_eq!(lasts(&plan).len(), stories);
+    ROWS_SEEN.get()
+}
+
+#[test]
+fn the_rows_due_looks_at_grow_linearly_with_the_tickets() {
+    let small = rows_seen_by_due(60);
+    let large = rows_seen_by_due(600);
+
+    assert!(
+        large <= small * 15,
+        "expected linear work: 60 stories took {small} rows, 600 stories took {large}"
+    );
+}
+
+#[test]
+fn a_storys_last_is_found_among_its_own_subtasks_also_with_a_key_listed_twice() {
+    let done = |key, story, status, at| merged(row(key, Some(Step::Done), story, status), at);
+    let mut teammates = done("ABC-13", Some("ABC-10"), "Closed", Some(900));
+    teammates.owes = false;
+    teammates.step = None;
+    let mut unassigned = row("ABC-22", Some(Step::NotYours), Some("ABC-20"), "To Do");
+    unassigned.owes = false;
+    unassigned.finished = false;
+    let rows = [
+        done("ABC-2", Some("ABC-1"), "Ready to Test", Some(200)),
+        done("ABC-3", Some("ABC-1"), "Ready to Test", Some(100)),
+        done("ABC-10", None, "Pending", None),
+        done("ABC-11", Some("ABC-10"), "Pending", Some(300)),
+        done("ABC-12", Some("ABC-10"), "Pending", Some(400)),
+        teammates,
+        done("ABC-21", Some("ABC-20"), "Pending", None),
+        unassigned,
+        done("ABC-30", None, "Pending", None),
+        done("ABC-2", Some("ABC-1"), "Pending", Some(200)),
+        done("ABC-12", None, "Pending", Some(400)),
+    ];
+    let plan = DuePlan {
+        rows: &rows,
+        target: Some("Ready to Test"),
+    };
+    assert_eq!(lasts(&plan), vec!["ABC-2", "ABC-12", "ABC-21", "ABC-2"]);
+    let due: Vec<&str> = plan.due().iter().map(|due| due.key).collect();
+    assert_eq!(due, vec!["ABC-2", "ABC-3", "ABC-12", "ABC-21", "ABC-2"]);
 }

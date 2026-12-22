@@ -22,10 +22,11 @@ use super::{Moves, NONE};
 use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::prs::Pr;
-use crate::read::{self, Read};
+use crate::read::Read;
 use crate::rules::movesdue::{DeclineAction, DeclineCheck};
 use crate::standing::{Round, Slot};
 use crate::step::{self, Column, Step};
+use crate::storyrows::StoryRows;
 use crate::ticket::Ticket;
 use prw_types::fresh_dir;
 
@@ -709,8 +710,7 @@ fn pr_owed_count(name: &str, add: impl FnOnce(&mut Db)) -> usize {
     add(&mut conn);
     let read = json!({"rows": [issue_row("PRJ-2", "To Do", "new", None)]});
     let round = Round::new(
-        &read,
-        read::all(&read),
+        StoryRows::of(&read),
         Pr::by_ticket_as(&conn, false),
         Pr::merged_notes(&conn),
     );
@@ -781,8 +781,7 @@ fn only_a_finished_subtask_at_done_reads_its_merge_time() {
         issue_row("ABC-11", "In Progress", "indeterminate", Some("ABC-1")),
     ]});
     let round = Round::new(
-        &read,
-        read::all(&read),
+        StoryRows::of(&read),
         Pr::by_ticket_as(&conn, false),
         Pr::merged_notes(&conn),
     );

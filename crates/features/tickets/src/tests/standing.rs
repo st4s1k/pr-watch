@@ -1,9 +1,15 @@
 use std::collections::{HashMap, HashSet};
 
+use prw_store::store::{self, Db};
+use prw_types::fresh_dir;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
-use super::Round;
+use super::{Owed, Round};
 use crate::read;
+use crate::rules::standin::{OwnSubtaskRaw, Teammates};
+use crate::step::Column;
+use crate::storyrows::StoryRows;
 
 fn make_row(key: &str, category: &str, mine: bool, story: Option<&str>) -> Value {
     let mut row = json!({
@@ -39,7 +45,7 @@ fn make_read(count: usize) -> Value {
 #[test]
 fn round_lookup_answers_story_yours_and_todo_including_missing() {
     let data = make_read(200);
-    let round = Round::new(&data, read::all(&data), HashMap::new(), HashSet::new());
+    let round = Round::new(StoryRows::of(&data), HashMap::new(), HashSet::new());
 
     for i in 0..200 {
         let key = format!("PRJ-{i}");
@@ -62,7 +68,7 @@ fn round_lookup_keeps_first_row_when_two_rows_share_a_key() {
             make_row("PRJ-1", "done", false, Some("PRJ-20")),
         ]
     });
-    let round = Round::new(&data, read::all(&data), HashMap::new(), HashSet::new());
+    let round = Round::new(StoryRows::of(&data), HashMap::new(), HashSet::new());
 
     assert!(round.todo("PRJ-1"));
     assert!(round.yours("PRJ-1"));
@@ -72,7 +78,7 @@ fn round_lookup_keeps_first_row_when_two_rows_share_a_key() {
 #[test]
 fn round_lookup_work_grows_linearly_with_rows() {
     let small = make_read(100);
-    let small_round = Round::new(&small, read::all(&small), HashMap::new(), HashSet::new());
+    let small_round = Round::new(StoryRows::of(&small), HashMap::new(), HashSet::new());
     for i in 0..100 {
         let key = format!("PRJ-{i}");
         let _ = (
@@ -84,7 +90,7 @@ fn round_lookup_work_grows_linearly_with_rows() {
     let small_touches = small_round.row_touches();
 
     let large = make_read(1000);
-    let large_round = Round::new(&large, read::all(&large), HashMap::new(), HashSet::new());
+    let large_round = Round::new(StoryRows::of(&large), HashMap::new(), HashSet::new());
     for i in 0..1000 {
         let key = format!("PRJ-{i}");
         let _ = (
@@ -99,4 +105,169 @@ fn round_lookup_work_grows_linearly_with_rows() {
         large_touches <= small_touches * 15,
         "expected linear work: 100 rows took {small_touches} touches, 1000 rows took {large_touches}"
     );
+}
+
+fn standing_at(mut row: Value, status: &str, assignee: &str) -> Value {
+    row["status"] = json!(status);
+    row["assignee"] = json!(assignee);
+    row
+}
+
+fn world(name: &str) -> (StateDir, Db) {
+    let state_dir = StateDir::new(fresh_dir(&format!("prw-standing-{name}")));
+    let conn = store::open(&state_dir.db()).unwrap();
+    (state_dir, conn)
+}
+
+fn finished_stories(count: usize) -> Value {
+    let rows: Vec<Value> = (0..count)
+        .flat_map(|i| {
+            let story = format!("PRJ-{i}0");
+            let subtask = |n: usize, category: &str, mine: bool| {
+                make_row(&format!("PRJ-{i}{n}"), category, mine, Some(&story))
+            };
+            [
+                make_row(&story, "indeterminate", true, None),
+                standing_at(subtask(1, "indeterminate", true), "Ready to Test", "Me"),
+                standing_at(subtask(2, "indeterminate", true), "Ready to Test", "Me"),
+                standing_at(subtask(3, "done", false), "Closed", "Sam"),
+            ]
+        })
+        .collect();
+    json!({"rows": rows})
+}
+
+fn story_walk_touches(state_dir: &StateDir, conn: &Db, stories: usize) -> usize {
+    let data = finished_stories(stories);
+    let keys: Vec<&str> = read::all(&data)
+        .iter()
+        .filter_map(|row| row["key"].as_str())
+        .collect();
+    let round = Round::new(
+        StoryRows::of(&data),
+        HashMap::new(),
+        keys.iter().map(ToString::to_string).collect(),
+    );
+    for key in keys {
+        round.teammates(key);
+        round.own_subtasks(conn, key);
+        round.owed(state_dir, conn, key, Column::Merged, Some("Ready to Test"));
+    }
+    round.row_touches()
+}
+
+#[test]
+fn story_walks_of_every_ticket_grow_linearly_with_rows() {
+    let (state_dir, conn) = world("story-walks");
+    let small = story_walk_touches(&state_dir, &conn, 10);
+    let large = story_walk_touches(&state_dir, &conn, 100);
+    let _ = std::fs::remove_dir_all(&state_dir);
+
+    assert!(
+        large <= small * 15,
+        "expected linear work: 10 stories took {small} touches, 100 stories took {large}"
+    );
+}
+
+#[test]
+fn a_story_answers_from_its_own_subtasks_also_with_a_key_listed_twice() {
+    let subtask = |key: &str, mine: bool, story: &str, status: &str, assignee: &str| {
+        standing_at(
+            make_row(key, "indeterminate", mine, Some(story)),
+            status,
+            assignee,
+        )
+    };
+    let mut data = json!({
+        "rows": [
+            make_row("ABC-1", "indeterminate", true, None),
+            subtask("ABC-2", true, "ABC-1", "Pending", "Me"),
+            subtask("ABC-3", false, "ABC-1", "Closed", "Sam"),
+            subtask("ABC-5", true, "ABC-1", "Ready to Test", "Me"),
+            make_row("ABC-6", "indeterminate", true, None),
+            make_row("ABC-10", "indeterminate", true, None),
+            subtask("ABC-11", true, "ABC-10", "Pending", "Me"),
+            subtask("ABC-12", false, "ABC-10", "To Do", " "),
+            make_row("ABC-20", "indeterminate", true, None),
+            subtask("ABC-31", true, "ABC-30", "Pending", "Me"),
+            make_row("ABC-40", "indeterminate", true, None),
+            subtask("ABC-41", true, "ABC-40", "Pending", "Me"),
+            subtask("ABC-42", false, "ABC-40", "In Progress", "Sam"),
+        ],
+        "family": [
+            make_row("ABC-5", "indeterminate", true, None),
+            subtask("ABC-6", true, "ABC-1", "Pending", "Me"),
+        ],
+    });
+    data["rows"][2]["category"] = json!("done");
+    let finished = [
+        "ABC-2", "ABC-5", "ABC-6", "ABC-11", "ABC-20", "ABC-31", "ABC-41",
+    ];
+    let round = Round::new(
+        StoryRows::of(&data),
+        HashMap::new(),
+        finished.map(String::from).into(),
+    );
+    let (state_dir, conn) = world("own-subtasks");
+    let own = |story: &str| -> Vec<(String, String)> {
+        round
+            .own_subtasks(&conn, story)
+            .into_iter()
+            .map(|OwnSubtaskRaw { key, at, .. }| (key, at.status))
+            .collect()
+    };
+    let owed = |key: &str| -> Vec<(String, &'static str)> {
+        round
+            .owed(
+                &state_dir,
+                &conn,
+                key,
+                Column::Merged,
+                Some("Ready to Test"),
+            )
+            .into_iter()
+            .map(|Owed { issue, point, .. }| (issue, point))
+            .collect()
+    };
+    let pairs = |of: &[(&str, &str)]| -> Vec<(String, String)> {
+        of.iter()
+            .map(|(key, status)| (key.to_string(), status.to_string()))
+            .collect()
+    };
+    let moves = |of: &[(&str, &'static str)]| -> Vec<(String, &'static str)> {
+        of.iter()
+            .map(|(issue, point)| (issue.to_string(), *point))
+            .collect()
+    };
+
+    for (story, teammates, subtasks) in [
+        (
+            "ABC-1",
+            Teammates::Ended,
+            &[
+                ("ABC-2", "Pending"),
+                ("ABC-5", "Ready to Test"),
+                ("ABC-6", "Pending"),
+            ][..],
+        ),
+        ("ABC-10", Teammates::None, &[("ABC-11", "Pending")]),
+        ("ABC-20", Teammates::None, &[]),
+        ("ABC-30", Teammates::None, &[("ABC-31", "Pending")]),
+        ("ABC-40", Teammates::Open, &[("ABC-41", "Pending")]),
+    ] {
+        assert_eq!(round.teammates(story), teammates, "{story}");
+        assert_eq!(own(story), pairs(subtasks), "{story}");
+    }
+    for (key, expected) in [
+        ("ABC-2", &[("ABC-2", "merge"), ("ABC-1", "story")][..]),
+        ("ABC-5", &[("ABC-1", "story"), ("ABC-5", "merge")]),
+        ("ABC-6", &[("ABC-6", "story")]),
+        ("ABC-11", &[("ABC-11", "merge"), ("ABC-10", "story")]),
+        ("ABC-20", &[("ABC-20", "story")]),
+        ("ABC-31", &[("ABC-31", "merge")]),
+        ("ABC-41", &[("ABC-41", "merge"), ("ABC-40", "story")]),
+    ] {
+        assert_eq!(owed(key), moves(expected), "{key}");
+    }
+    let _ = std::fs::remove_dir_all(&state_dir);
 }

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A check looks at a story's own subtasks for its Jira moves, not at all your tickets for each of them
+
+- **Changed** With many tickets, a check now decides faster which ones to move in Jira. Which ticket moves, and when, stays the same.
+
 ### A teammate's PR whose conflict was just solved can be approved again at once
 
 - **Fixed** When the author of a PR pushes a commit that solves its conflict, a review can approve it at once. Before, while GitHub worked out whether the new commit merges, PR Watch refused the approval for the old conflict.

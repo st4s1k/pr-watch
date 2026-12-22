@@ -22,7 +22,6 @@ use crate::event::StepEvent;
 use crate::lefthand::LeftByHand;
 use crate::localwork::LocalWork;
 use crate::mover::{Mover, Qa};
-use crate::points;
 use crate::prs::Pr;
 use crate::read::{self, Read};
 use crate::rules::moves::{
@@ -36,6 +35,7 @@ use crate::rules::standin::StandInInput;
 use crate::standing::{source, Owed, Round, Slot, Standing, KIND};
 use crate::step::{Column, Step};
 use crate::steps::Steps;
+use crate::storyrows::StoryRows;
 use crate::storywait::Wait;
 use crate::ticket::Ticket;
 
@@ -185,10 +185,11 @@ impl Moves<'_> {
     }
 
     fn move_rows<'r>(&self, conn: &Db, round: &'r Round, shelf: &PictureShelf) -> Vec<MoveRow<'r>> {
-        let theirs = points::foreign(round.read);
-        let steps = Ticket::with_steps(conn, &round.rows);
+        let theirs = &round.rows.foreign;
+        let steps = Ticket::with_steps(conn, &round.rows.all);
         round
             .rows
+            .all
             .iter()
             .filter_map(|row| {
                 let key = row["key"].as_str()?;
@@ -245,14 +246,9 @@ impl Moves<'_> {
         input: &MoveRead<'_>,
     ) -> Vec<String> {
         let MoveRead { read, now, shelf } = *input;
-        let rows = read::all(read);
-        let delivered = LocalWork::delivered(self.state_dir, conn, &rows);
-        let round = Round::new(
-            read,
-            rows,
-            Pr::by_ticket_as_on(conn, shelf, false),
-            delivered,
-        );
+        let rows = StoryRows::of(read);
+        let delivered = LocalWork::delivered(self.state_dir, conn, &rows.all);
+        let round = Round::new(rows, Pr::by_ticket_as_on(conn, shelf, false), delivered);
         let wanted = self.rows();
         let check = Check {
             board,
@@ -356,7 +352,7 @@ impl Moves<'_> {
         hand_at: Option<&str>,
         closed: bool,
     ) -> Option<String> {
-        let at = Standing::of(check.round.read, key);
+        let at = check.round.standing(key);
         match (LeftCheck {
             closed,
             done_in_jira: at.category == read::DONE,
@@ -406,7 +402,7 @@ impl Moves<'_> {
         again: bool,
         stories_moved: &HashSet<String>,
     ) -> Turned {
-        let at = Standing::of(check.round.read, &one.issue);
+        let at = check.round.standing(&one.issue);
         let standin = (one.point == "merge")
             .then(|| check.round.story_of(&one.issue))
             .flatten()
@@ -415,7 +411,7 @@ impl Moves<'_> {
                 story_yours: check.round.yours(story),
                 teammates: check.round.teammates(story),
                 own: check.round.own_subtasks(conn, story),
-                story_at: Standing::of(check.round.read, story),
+                story_at: check.round.standing(story),
                 story_moved: stories_moved.contains(story),
             });
         let owing = Owing {
@@ -449,7 +445,7 @@ impl Moves<'_> {
                     self.state_dir,
                     conn,
                     board,
-                    round.read,
+                    round.rows.data,
                     issue,
                     now,
                 ));
@@ -464,7 +460,7 @@ impl Moves<'_> {
                             self.state_dir,
                             conn,
                             check.claims.run.reads,
-                            &round.rows,
+                            &round.rows.all,
                             story,
                             now,
                         )
@@ -474,7 +470,7 @@ impl Moves<'_> {
                         self.state_dir,
                         conn,
                         check.claims.run.reads,
-                        round.read,
+                        round.rows.data,
                         issue,
                         now,
                     )
@@ -580,9 +576,9 @@ impl Moves<'_> {
 
     fn owes_one(&self, conn: &Db, key: &str) -> bool {
         let read = Read::kept(conn);
-        let rows = read::all(&read);
-        let delivered = LocalWork::delivered(self.state_dir, conn, &rows);
-        let round = Round::new(&read, rows, Pr::by_ticket_as(conn, false), delivered);
+        let rows = StoryRows::of(&read);
+        let delivered = LocalWork::delivered(self.state_dir, conn, &rows.all);
+        let round = Round::new(rows, Pr::by_ticket_as(conn, false), delivered);
         round
             .owed(self.state_dir, conn, key, Column::Merged, None)
             .len()
@@ -678,9 +674,9 @@ impl Moves<'_> {
         let slot = Slot { key: &issue, point };
         let handed = if carry {
             lane.read(|conn| {
-                let rows = read::all(&read);
-                let delivered = LocalWork::delivered(self.state_dir, conn, &rows);
-                let round = Round::new(&read, rows, Pr::by_ticket_as(conn, false), delivered);
+                let rows = StoryRows::of(&read);
+                let delivered = LocalWork::delivered(self.state_dir, conn, &rows.all);
+                let round = Round::new(rows, Pr::by_ticket_as(conn, false), delivered);
                 self.handed(conn, board, &round, &issue)
             })?
         } else {

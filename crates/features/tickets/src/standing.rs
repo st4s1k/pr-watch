@@ -17,6 +17,7 @@ use crate::read;
 use crate::rules::standin::{OwnSubtaskRaw, Teammates};
 use crate::step::Column;
 use crate::steps::Steps;
+use crate::storyrows::StoryRows;
 
 pub(crate) const KIND: &str = "jira-move";
 const WORDS: [(&str, &str); 5] = [
@@ -38,15 +39,19 @@ pub(crate) struct Standing {
 
 impl Standing {
     pub(crate) fn of(read: &Value, key: &str) -> Self {
-        let text = |row: &Value, field: &str| row[field].as_str().unwrap_or("").to_string();
         read::all(read)
             .into_iter()
             .find(|row| row["key"] == key)
-            .map(|row| Self {
-                status: text(row, "status"),
-                category: text(row, "category"),
-            })
+            .map(Self::in_row)
             .unwrap_or_default()
+    }
+
+    fn in_row(row: &Value) -> Self {
+        let text = |field: &str| row[field].as_str().unwrap_or("").to_string();
+        Self {
+            status: text("status"),
+            category: text("category"),
+        }
     }
 }
 
@@ -96,9 +101,7 @@ impl Owed {
 }
 
 pub(crate) struct Round<'a> {
-    pub(crate) read: &'a Value,
-    pub(crate) rows: Vec<&'a Value>,
-    by_key: HashMap<&'a str, &'a Value>,
+    pub(crate) rows: StoryRows<'a>,
     pub(crate) prs: HashMap<String, Vec<Pr>>,
     pub(crate) delivered: HashSet<String>,
     #[cfg(test)]
@@ -107,21 +110,12 @@ pub(crate) struct Round<'a> {
 
 impl<'a> Round<'a> {
     pub(crate) fn new(
-        read: &'a Value,
-        rows: Vec<&'a Value>,
+        rows: StoryRows<'a>,
         prs: HashMap<String, Vec<Pr>>,
         delivered: HashSet<String>,
     ) -> Self {
-        let mut by_key = HashMap::with_capacity(rows.len());
-        for &row in &rows {
-            if let Some(key) = row["key"].as_str() {
-                by_key.entry(key).or_insert(row);
-            }
-        }
         Self {
-            read,
             rows,
-            by_key,
             prs,
             delivered,
             #[cfg(test)]
@@ -137,7 +131,23 @@ impl<'a> Round<'a> {
     fn row(&self, key: &str) -> Option<&'a Value> {
         #[cfg(test)]
         self.row_touches.set(self.row_touches.get() + 1);
-        self.by_key.get(key).copied()
+        self.rows.own(key)
+    }
+
+    fn subtasks(&self, story: &str) -> &[&'a Value] {
+        let subtasks = self.rows.subtasks(story);
+        #[cfg(test)]
+        self.row_touches
+            .set(self.row_touches.get() + subtasks.len());
+        subtasks
+    }
+
+    fn story<'s>(&'s self, key: &'s str) -> Story<'s> {
+        Story::of(self.subtasks(key), key, &self.prs).with_delivered(&self.delivered)
+    }
+
+    pub(crate) fn standing(&self, key: &str) -> Standing {
+        self.row(key).map(Standing::in_row).unwrap_or_default()
     }
 
     pub(crate) fn todo(&self, key: &str) -> bool {
@@ -162,8 +172,8 @@ impl<'a> Round<'a> {
 
     pub(crate) fn teammates(&self, story: &str) -> Teammates {
         let mut any = false;
-        for &row in &self.rows {
-            if story_in(row) != Some(story) || row["mine"] == true {
+        for &row in self.subtasks(story) {
+            if row["mine"] == true {
                 continue;
             }
             if row["assignee"]
@@ -185,10 +195,9 @@ impl<'a> Round<'a> {
     }
 
     pub(crate) fn own_subtasks(&self, conn: &Db, story: &str) -> Vec<OwnSubtaskRaw> {
-        self.rows
+        self.subtasks(story)
             .iter()
-            .copied()
-            .filter(|row| story_in(row) == Some(story) && row["mine"] == true)
+            .filter(|row| row["mine"] == true)
             .filter_map(|row| {
                 let key = row["key"].as_str()?;
                 Some(OwnSubtaskRaw {
@@ -198,10 +207,7 @@ impl<'a> Round<'a> {
                         .prs
                         .get(key)
                         .and_then(|prs| Pr::newest_merge(conn, prs)),
-                    at: Standing {
-                        status: row["status"].as_str().unwrap_or("").to_string(),
-                        category: row["category"].as_str().unwrap_or("").to_string(),
-                    },
+                    at: Standing::in_row(row),
                 })
             })
             .collect()
@@ -247,11 +253,7 @@ impl<'a> Round<'a> {
         };
         if self.story_of(key).is_some() {
             Some(Owed::of(key, "merge", merge))
-        } else if Story::around(&self.rows, key, &self.prs)
-            .with_delivered(&self.delivered)
-            .open()
-            .is_none()
-        {
+        } else if self.story(key).open().is_none() {
             Some(Owed::of(key, "story", own))
         } else {
             None
@@ -288,19 +290,14 @@ impl<'a> Round<'a> {
         };
         let last = if no_code { LAST_DONE } else { words("story") };
         let parent = story
-            .filter(|story| {
-                self.yours(story)
-                    && Story::of(&self.rows, story, &self.prs)
-                        .with_delivered(&self.delivered)
-                        .ended()
-            })
+            .filter(|story| self.yours(story) && self.story(story).ended())
             .map(|story| Owed::of(story, "story", last));
         let story_first = story.is_some_and(|story| {
             mine.as_ref().is_some_and(|one| one.point == "merge")
                 && parent.is_some()
                 && self.teammates(story) == Teammates::Ended
                 && story_status.is_some_and(|target| {
-                    path::plain(&Standing::of(self.read, key).status) == path::plain(target)
+                    path::plain(&self.standing(key).status) == path::plain(target)
                 })
         });
         let mut out = Vec::new();

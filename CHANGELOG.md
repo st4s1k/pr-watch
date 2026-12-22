@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Opening a stacked PR works also when the amended base PR changed a file the ticket changed too
+
+- **Fixed** `prw pr-staged` now opens a ticket's PR also when its amended base PR changed a file that is staged for the ticket. Before, it stopped with "Your local changes to the following files would be overwritten by checkout".
+- **Fixed** When both changed the same lines, `prw pr-staged` says that the change does not fit on the base branch. The staged files stay as they were.
+
 ### Delete branch stops when new commits were pushed since PR Watch last read the branch
 
 - **Fixed** **Delete branch** on a merged PR now asks GitHub where the branch stands before it deletes it. When someone pushed commits since the last check, or while the question was open, the branch stays, and PR Watch says so. The question names the commits once a check has read them. Before, they were deleted and nothing named them.

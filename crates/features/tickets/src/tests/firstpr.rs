@@ -532,6 +532,25 @@ fn expect_put_aside_first(git: &mut MockGit, order: &mut Sequence) {
         .returning(move |_, _| Ok(Some(aside.clone())));
 }
 
+fn expect_detach_then_bring_back(
+    git: &mut MockGit,
+    order: &mut Sequence,
+    on_base: Arc<AtomicBool>,
+) {
+    git.expect_detach()
+        .with(always(), eq("origin/main"))
+        .times(1)
+        .in_sequence(order)
+        .returning(move |_, _| {
+            on_base.store(true, SeqCst);
+            Ok(())
+        });
+    git.expect_bring_back()
+        .times(1)
+        .in_sequence(order)
+        .returning(|_, _, _| Ok(()));
+}
+
 #[test]
 fn staged_files_land_on_the_base_when_the_worktree_holds_any_replaced_tip_of_it() {
     let mut amended = Env::new("amended", &["plan", "written", "build_it", "test"]);
@@ -540,17 +559,13 @@ fn staged_files_land_on_the_base_when_the_worktree_holds_any_replaced_tip_of_it(
             "PRJ-1",
             |git, env| {
                 let on_base = expect_staged_behind_the_base(git, env, HELD);
+                let mut order = Sequence::new();
                 git.expect_is_ancestor()
                     .with(always(), eq("HEAD"), eq("origin/main"))
                     .returning(|_, _, _| false);
-                git.expect_detach()
-                    .with(always(), eq("origin/main"))
-                    .times(1)
-                    .returning(move |_, _| {
-                        on_base.store(true, SeqCst);
-                        Ok(())
-                    });
-                git.expect_cherry_ahead().times(0);
+                expect_put_aside_first(git, &mut order);
+                expect_detach_then_bring_back(git, &mut order, on_base);
+                git.expect_cherry_ahead().returning(|_, _| Ok(true));
                 git.expect_rebase_onto().times(0);
             },
             expect_new_pr,
@@ -608,18 +623,7 @@ fn staged_files_are_put_aside_while_a_worktree_only_behind_its_base_moves_forwar
                     .returning(|_, _, _| true);
                 git.expect_cherry_ahead().returning(|_, _| Ok(false));
                 expect_put_aside_first(git, &mut order);
-                git.expect_detach()
-                    .with(always(), eq("origin/main"))
-                    .times(1)
-                    .in_sequence(&mut order)
-                    .returning(move |_, _| {
-                        on_base.store(true, SeqCst);
-                        Ok(())
-                    });
-                git.expect_bring_back()
-                    .times(1)
-                    .in_sequence(&mut order)
-                    .returning(|_, _, _| Ok(()));
+                expect_detach_then_bring_back(git, &mut order, on_base);
             },
             expect_new_pr,
         )

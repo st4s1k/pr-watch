@@ -118,7 +118,7 @@ impl OnBase {
             git,
             target: &target,
             carry,
-            delivered: None,
+            holds: Holds::Commits { delivered: None },
         }
         .run();
         let answer = match tried {
@@ -256,12 +256,17 @@ impl OnBase {
     }
 }
 
+pub(crate) enum Holds {
+    Commits { delivered: Option<String> },
+    StagedFilesOnly,
+}
+
 pub(crate) struct Try<'a> {
     pub(crate) folder: &'a Path,
     pub(crate) git: Option<&'a dyn Git>,
     pub(crate) target: &'a str,
     pub(crate) carry: bool,
-    pub(crate) delivered: Option<String>,
+    pub(crate) holds: Holds,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -359,8 +364,9 @@ impl Try<'_> {
         } else {
             None
         };
-        let moved = if ahead {
-            git.rebase_onto(self.folder, target, self.delivered.clone())
+        let moved = match &self.holds {
+            Holds::Commits { delivered } if ahead => git
+                .rebase_onto(self.folder, target, delivered.clone())
                 .map_err(|said| {
                     let stopped = git
                         .short_sha(self.folder, "REBASE_HEAD")
@@ -375,14 +381,15 @@ impl Try<'_> {
                         "Its commit {stopped} does not fit on {target}: {}",
                         git::said(said)
                     ))
+                }),
+            Holds::Commits { .. } | Holds::StagedFilesOnly => {
+                git.detach(self.folder, target).map_err(|said| {
+                    if let Some(aside) = aside.as_ref() {
+                        git.bring_back(self.folder, aside, true).or_log("stash pop");
+                    }
+                    crate::Error::Refused(git::said(said))
                 })
-        } else {
-            git.detach(self.folder, target).map_err(|said| {
-                if let Some(aside) = aside.as_ref() {
-                    git.bring_back(self.folder, aside, true).or_log("stash pop");
-                }
-                crate::Error::Refused(git::said(said))
-            })
+            }
         };
         moved?;
         let popped = match aside.as_ref() {

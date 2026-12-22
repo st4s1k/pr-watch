@@ -1598,7 +1598,7 @@ mod tickets_first_pr {
     use prw_core::session::Kind;
 
     use common::ghworld::{node, open_prs_with, pr_list};
-    use common::gitworld::git;
+    use common::gitworld::{git, BRANCH};
     use common::ticketworld::{check, kept, say, serve, setup_with_remote, ticket};
     use serde_json::{json, Value};
 
@@ -1840,6 +1840,95 @@ mod tickets_first_pr {
         fn on_remote(&self, name: &str) -> String {
             self.remote.file_of(&self.w.s, KEY, name)
         }
+
+        fn in_folder(&self, args: &[&str]) -> String {
+            git(&self.w.s, &self.folder, args)
+        }
+
+        fn base_is_amended(&self, text: &str) {
+            let mate = &self.remote.teammate;
+            std::fs::write(mate.join("a.txt"), text).unwrap();
+            git(
+                &self.w.s,
+                mate,
+                &["commit", "-q", "--all", "--amend", "--no-edit"],
+            );
+            git(
+                &self.w.s,
+                mate,
+                &["push", "-q", "--force", "origin", BRANCH],
+            );
+        }
+
+        fn on_a_pr_that_is_amended_after(staged: &str, amended: &str) -> Begun {
+            let begun = Begun::new();
+            begun.at_test();
+            let plan = begun.w.s.state().join("tickets").join(KEY).join("plan.md");
+            std::fs::write(plan, format!("# PRJ-10\n\nRepo: orders\nBase: {BRANCH}\n")).unwrap();
+            begun.base_is_amended(&forty_lines(&[]));
+            begun.in_folder(&["fetch", "-q", "origin"]);
+            begun.in_folder(&["checkout", "-q", "--detach", &format!("origin/{BRANCH}")]);
+            begun.stages("a.txt", staged);
+            begun.base_is_amended(amended);
+            begun.answers_create();
+            begun
+        }
+    }
+
+    fn forty_lines(changed: &[(usize, &str)]) -> String {
+        (1..=40)
+            .map(|at| {
+                changed
+                    .iter()
+                    .find(|(line, _)| *line == at)
+                    .map_or_else(|| format!("line {at}\n"), |(_, text)| format!("{text}\n"))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_staged_change_to_a_file_the_amended_base_pr_changed_too_opens_the_pr_with_both() {
+        let begun = Begun::on_a_pr_that_is_amended_after(
+            &forty_lines(&[(40, "the ticket")]),
+            &forty_lines(&[(1, "the review fix")]),
+        );
+        std::fs::write(begun.folder.join("notes.txt"), "untracked\n").unwrap();
+
+        let opened = begun.says("Add the gift flag");
+
+        assert_eq!(opened.code, 0, "{}", opened.err);
+        assert_eq!(begun.remote.commits_over(&begun.w.s, BRANCH, KEY), 1);
+        assert_eq!(begun.remote.commits_over(&begun.w.s, KEY, BRANCH), 0);
+        assert_eq!(
+            begun.on_remote("a.txt"),
+            forty_lines(&[(1, "the review fix"), (40, "the ticket")]).trim()
+        );
+        assert_eq!(creates(&begun.w)[0]["base"], BRANCH);
+        assert_eq!(begun.in_folder(&["stash", "list"]), "");
+        assert_eq!(begun.in_folder(&["status", "--porcelain"]), "?? notes.txt");
+    }
+
+    #[test]
+    fn a_staged_change_that_clashes_with_the_amended_base_pr_is_refused_and_stays_staged() {
+        let staged = forty_lines(&[(7, "the ticket")]);
+        let begun =
+            Begun::on_a_pr_that_is_amended_after(&staged, &forty_lines(&[(7, "the review fix")]));
+        let head = begun.in_folder(&["rev-parse", "HEAD"]);
+
+        let refused = begun.says("Add the gift flag");
+
+        assert_ne!(refused.code, 0, "{}", refused.out);
+        assert!(
+            refused.err.contains("Its change does not fit on"),
+            "{}",
+            refused.err
+        );
+        assert_eq!(begun.in_folder(&["rev-parse", "HEAD"]), head);
+        assert_eq!(begun.in_folder(&["status", "--porcelain"]), "M  a.txt");
+        assert_eq!(begun.in_folder(&["show", ":a.txt"]), staged.trim());
+        assert_eq!(begun.in_folder(&["stash", "list"]), "");
+        assert!(!begun.remote.has_branch(&begun.w.s, KEY));
+        assert_eq!(creates(&begun.w), Vec::<Value>::new());
     }
 
     #[test]

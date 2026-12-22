@@ -13,7 +13,7 @@ use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::{settings, TicketKey};
 
-use crate::onbase::Try;
+use crate::onbase::{Holds, Try};
 use crate::prs::Pr;
 use crate::rules::firstpr::FirstPrPlan;
 use crate::ticket::Ticket;
@@ -127,15 +127,19 @@ impl FirstPr<'_> {
             if current.is_some() {
                 git.detach(folder, "HEAD")?;
             }
-            if staged && Self::holds_only_a_replaced_base_tip(git, folder, &target)? {
-                git.detach(folder, &target)?;
-            }
+            let holds = if staged && Self::holds_only_a_replaced_base_tip(git, folder, &target)? {
+                Holds::StagedFilesOnly
+            } else {
+                Holds::Commits {
+                    delivered: landing.delivered_tip(git),
+                }
+            };
             Try {
                 folder,
                 git: self.git,
                 target: &target,
                 carry: true,
-                delivered: landing.delivered_tip(git),
+                holds,
             }
             .run()
             .map_err(|moved| FirstPrError::Refused(moved.why))?;

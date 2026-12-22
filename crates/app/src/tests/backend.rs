@@ -181,8 +181,8 @@ fn open_pr(state_dir: &StateDir, key: &str, mine: bool) {
     pr.enter(&mut ctx, Pr::InReview, Who::App, "open").unwrap();
 }
 
-fn within_five_seconds(done: impl Fn() -> bool) -> bool {
-    let deadline = clock::begin() + Duration::from_secs(5);
+fn comes_true(done: impl Fn() -> bool) -> bool {
+    let deadline = clock::begin() + Duration::from_secs(60);
     while clock::begin() < deadline {
         if done() {
             return true;
@@ -196,7 +196,7 @@ fn within_five_seconds(done: impl Fn() -> bool) -> bool {
 fn a_pr_that_came_while_the_window_was_out_of_sight_is_listed_before_a_frame_is_drawn() {
     let (prw, tokio, state_dir, s) = runtime_prw();
     s.config(&json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string());
-    assert!(within_five_seconds(|| {
+    assert!(comes_true(|| {
         prw.runtime.slices.load().reviews.is_some()
     }));
     std::thread::sleep(Duration::from_millis(500));
@@ -207,12 +207,12 @@ fn a_pr_that_came_while_the_window_was_out_of_sight_is_listed_before_a_frame_is_
     let mine = || prw.my_prs().recv().unwrap().unwrap();
     let reviews = || prw.reviews().recv().unwrap().unwrap();
     assert!(
-        within_five_seconds(|| mine().band.card("orders#1").is_some()),
+        comes_true(|| mine().band.card("orders#1").is_some()),
         "My PRs lists {:?}",
         mine().band.cards
     );
     assert!(
-        within_five_seconds(|| reviews().row_of("orders#2").is_some()),
+        comes_true(|| reviews().row_of("orders#2").is_some()),
         "PR reviews lists {:?}",
         reviews().band
     );

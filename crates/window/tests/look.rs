@@ -515,6 +515,7 @@ fn asking_shot(picture: &str, press: impl FnOnce(&mut Harness<'static, App>)) {
                 repo: "api".into(),
                 number,
                 auto: false,
+                ask: prw_types::AskFor::Full,
             };
             let title = "Cancel an order once its refund clears";
             app.state.review_ask = Some(ReviewAsk::new("api", number, title, go));

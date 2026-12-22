@@ -13,6 +13,8 @@ use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
+use crate::readscope::{ChangedSince, ReadScope};
+
 const READ: &str = "refs-read";
 pub const CHANGED: &str = "refs-changed";
 const REPOS: &str = "refs-changed-repos";
@@ -43,35 +45,31 @@ impl RefsChange {
         }
     }
 
-    pub(crate) fn reads(conn: &Db, key: &str, session: &str) -> Reads {
-        let (_, mut read) = Self::kept_reads(conn, key);
+    pub(crate) fn reads(conn: &Db, key: &str, session: &str) -> Result<Reads, Failure> {
+        let (_, mut read) = Self::kept_reads(conn, key)?;
         for (name, paths) in SessionReads::reads_of(conn, session) {
             read.entry(name).or_default().extend(paths);
         }
-        read
+        Ok(read)
     }
 
-    fn kept_reads(conn: &Db, key: &str) -> (String, Reads) {
+    fn kept_reads(conn: &Db, key: &str) -> Result<(String, Reads), Failure> {
         let Some(value) = keep::Keep::on(conn)
-            .note_get(READ, key)
-            .ok()
-            .flatten()
+            .note_get(READ, key)?
             .and_then(|text| serde_json::from_str::<Value>(&text).ok())
         else {
-            return (String::new(), Reads::default());
+            return Ok((String::new(), Reads::default()));
         };
         let head = value["head"].as_str().unwrap_or_default().to_string();
         let reads = serde_json::from_value(value["reads"].clone()).unwrap_or_default();
-        (head, reads)
+        Ok((head, reads))
     }
 
-    fn marked_repos(conn: &Db, key: &str) -> BTreeMap<String, String> {
-        keep::Keep::on(conn)
-            .note_get(REPOS, key)
-            .ok()
-            .flatten()
+    fn marked_repos(conn: &Db, key: &str) -> Result<BTreeMap<String, String>, Failure> {
+        Ok(keep::Keep::on(conn)
+            .note_get(REPOS, key)?
             .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default()
+            .unwrap_or_default())
     }
 
     fn checked_repos(conn: &Db, key: &str) -> BTreeMap<String, String> {
@@ -83,8 +81,18 @@ impl RefsChange {
             .unwrap_or_default()
     }
 
-    pub fn marked(conn: &Db, key: &str) -> Option<String> {
-        keep::Keep::on(conn).note_get(CHANGED, key).ok().flatten()
+    pub fn marked(conn: &Db, key: &str) -> Result<Option<String>, Failure> {
+        keep::Keep::on(conn).note_get(CHANGED, key)
+    }
+
+    pub fn mark(conn: &Db, key: &str) -> Result<Option<ChangedSince>, Failure> {
+        if Self::marked(conn, key)?.is_none() || Self::marked_repos(conn, key)?.is_empty() {
+            return Ok(None);
+        }
+        let (head, _) = Self::kept_reads(conn, key)?;
+        Ok(Some(ChangedSince {
+            head_read: (!head.is_empty()).then_some(head),
+        }))
     }
 
     fn commands(
@@ -128,20 +136,19 @@ impl RefsChange {
         git: Option<&dyn Git>,
         key: &str,
         session: &str,
-        head: &str,
-        ticket_changed: bool,
-    ) -> Result<Option<(bool, String)>, Failure> {
+        scope: &ReadScope,
+    ) -> Result<Option<String>, Failure> {
         SessionReads::forget_reads(ctx.conn, session);
         keep::Keep::on(ctx.conn).note_del(START, key)?;
-        let Some(say) = Self::marked(ctx.conn, key) else {
+        let Some(say) = Self::marked(ctx.conn, key)? else {
             return Ok(None);
         };
-        let repos = Self::marked_repos(ctx.conn, key);
+        let repos = Self::marked_repos(ctx.conn, key)?;
         if repos.is_empty() {
             return Ok(None);
         }
-        let (old_head, read) = Self::kept_reads(ctx.conn, key);
-        let only = !ticket_changed && !old_head.is_empty() && old_head == head;
+        let (_, read) = Self::kept_reads(ctx.conn, key)?;
+        let only = *scope == ReadScope::ReferencesOnly;
         keep::Keep::on(ctx.conn).note_put(
             START,
             key,
@@ -152,7 +159,7 @@ impl RefsChange {
         let line = template
             .replace("{say}", &say)
             .replace("{commands}", &diffs);
-        Ok(Some((only, line)))
+        Ok(Some(line))
     }
 
     fn started(conn: &Db, key: &str) -> Result<Value, Failure> {
@@ -178,7 +185,7 @@ impl RefsChange {
         let start = Self::started(ctx.conn, key)?;
         let checked: BTreeMap<String, String> =
             serde_json::from_value(start["to"].clone()).unwrap_or_default();
-        let mut read = Self::reads(ctx.conn, key, session);
+        let mut read = Self::reads(ctx.conn, key, session)?;
         SessionReads::forget_reads(ctx.conn, session);
         if !checked.is_empty() {
             let records = RefRepos::of(state_dir).status();
@@ -292,7 +299,7 @@ impl RefsChange {
     fn due_reads(ctx: &Ctx) -> Result<Vec<(String, String, Reads)>, Failure> {
         let mut due = Vec::new();
         for (key, _) in keep::Keep::on(ctx.conn).notes(READ)? {
-            let (head, read) = Self::kept_reads(ctx.conn, &key);
+            let (head, read) = Self::kept_reads(ctx.conn, &key)?;
             if head.is_empty() || read.is_empty() {
                 continue;
             }
@@ -300,7 +307,7 @@ impl RefsChange {
             let same_head = ctx.picture(&key).is_ok_and(|p| p.head_str() == head);
             if same_head
                 && (reviewed.as_deref() == Some(head.as_str())
-                    || Self::marked(ctx.conn, &key).is_some())
+                    || Self::marked(ctx.conn, &key)?.is_some())
             {
                 due.push((key, head, read));
             }
@@ -425,7 +432,7 @@ impl RefsChange {
                 )?;
             }
             if repos.is_empty() {
-                if Self::marked(ctx.conn, &key).is_some() {
+                if Self::marked(ctx.conn, &key)?.is_some() {
                     keep::Keep::on(ctx.conn).note_del(CHANGED, &key)?;
                     keep::Keep::on(ctx.conn).note_del(REPOS, &key)?;
                     if !crate::ticketmark::TicketMark::stands(ctx.conn, &key)? {
@@ -434,7 +441,7 @@ impl RefsChange {
                 }
                 continue;
             }
-            if repos == Self::marked_repos(ctx.conn, &key) {
+            if repos == Self::marked_repos(ctx.conn, &key)? {
                 continue;
             }
             let say = repos

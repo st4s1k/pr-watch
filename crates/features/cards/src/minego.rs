@@ -1,3 +1,4 @@
+use prw_types::AskFor;
 use serde_json::{json, Value};
 
 use crate::mineentry::{text, truthy};
@@ -41,7 +42,7 @@ impl MineGo {
             && by_itself
             && !go.soon()
         {
-            return Self::press("Go first", FIRST_TIP, false);
+            return Self::first();
         }
         if running || (in_line && !pushing && (ReviewGo::sent_ahead(queued) || by_itself)) {
             return Value::Null;
@@ -67,7 +68,13 @@ impl MineGo {
     }
 
     fn press(words: &str, tip: &str, off: bool) -> Value {
-        json!({"do": "review-mine", "words": words, "tip": tip, "off": off, "asks": false})
+        json!({"do": "review-mine", "words": words, "tip": tip, "off": off, "asks": false, "askFor": AskFor::Full})
+    }
+
+    fn first() -> Value {
+        let mut first = Self::press("Go first", FIRST_TIP, false);
+        first["askFor"] = json!(AskFor::First);
+        first
     }
 }
 

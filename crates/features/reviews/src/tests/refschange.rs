@@ -68,14 +68,14 @@ fn a_newer_confluence_page_version_marks_the_review_out_of_date_by_title() {
             .unwrap();
         RefsChange::watch(ctx, &state_dir, None, Ok(&v12)).unwrap();
     });
-    assert_eq!(RefsChange::marked(&world.conn, KEY), None);
+    assert_eq!(RefsChange::marked(&world.conn, KEY).unwrap(), None);
 
     let v13 = board_at(13);
     world.ctx(|_, _, _, ctx| {
         RefsChange::watch(ctx, &state_dir, None, Ok(&v13)).unwrap();
     });
     assert_eq!(
-        RefsChange::marked(&world.conn, KEY).as_deref(),
+        RefsChange::marked(&world.conn, KEY).unwrap().as_deref(),
         Some("Architecture decisions changed")
     );
 
@@ -128,6 +128,7 @@ fn a_repo_read_outside_the_reference_repos_is_listed_with_its_commit_and_a_link(
 
     let listed: Vec<(String, String, Option<String>, bool)> =
         Source::read_by(&world.conn, KEY, "s1", &known)
+            .unwrap()
             .into_iter()
             .map(|one| (one.name, one.sha, one.web, one.used))
             .collect();
@@ -157,7 +158,7 @@ fn a_repo_read_outside_the_reference_repos_is_never_marked_changed() {
         &world,
         &json!({"acme/money-lib": {"src/lib.rs": "aaaa1111"}}),
     );
-    let (_, read) = RefsChange::kept_reads(&world.conn, KEY);
+    let (_, read) = RefsChange::kept_reads(&world.conn, KEY).unwrap();
     let tips =
         std::collections::BTreeMap::from([("architecture".to_string(), "dddd4444".to_string())]);
     let state_dir = world.state_dir();
@@ -242,7 +243,7 @@ fn refs_watch_skips_diff_on_second_round_at_same_tip_and_diffs_on_new_tip() {
         )
         .unwrap();
     });
-    assert_eq!(RefsChange::marked(&world.conn, KEY), None);
+    assert_eq!(RefsChange::marked(&world.conn, KEY).unwrap(), None);
 
     let mut second_git = MockGit::default();
     second_git.expect_changed().times(0);
@@ -257,7 +258,7 @@ fn refs_watch_skips_diff_on_second_round_at_same_tip_and_diffs_on_new_tip() {
         )
         .unwrap();
     });
-    assert_eq!(RefsChange::marked(&world.conn, KEY), None);
+    assert_eq!(RefsChange::marked(&world.conn, KEY).unwrap(), None);
 
     let moved_tips = HashMap::from([(
         "https://github.com/acme/arch".to_string(),
@@ -307,7 +308,7 @@ fn refs_watch_skips_diff_on_second_round_at_same_tip_and_diffs_on_new_tip() {
         .unwrap();
     });
     assert_eq!(
-        RefsChange::marked(&world.conn, KEY).as_deref(),
+        RefsChange::marked(&world.conn, KEY).unwrap().as_deref(),
         Some("arch changed")
     );
 }
@@ -393,8 +394,8 @@ fn refs_watch_runs_one_diff_when_two_prs_share_repo_commit_and_tip() {
         .unwrap();
     });
     assert_eq!(
-        RefsChange::marked(&world.conn, KEY).as_deref(),
+        RefsChange::marked(&world.conn, KEY).unwrap().as_deref(),
         Some("arch changed")
     );
-    assert_eq!(RefsChange::marked(&world.conn, other_key), None);
+    assert_eq!(RefsChange::marked(&world.conn, other_key).unwrap(), None);
 }

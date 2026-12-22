@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use std::fmt::Write as _;
 
 use crate::findings::Found;
+use crate::readscope::{ChangedSince, ReadScope};
 use crate::ticketprint::TicketPrint;
 
 const READ: &str = "text-read";
@@ -29,38 +30,39 @@ impl TextPass {
         TicketPrint::short_hash(&json!([picture.title, picture.description]))
     }
 
-    pub fn marked(conn: &Db, key: &str) -> Option<String> {
-        keep::Keep::on(conn).note_get(CHANGED, key).ok().flatten()
+    pub fn marked(conn: &Db, key: &str) -> Result<bool, Failure> {
+        Ok(keep::Keep::on(conn).note_get(CHANGED, key)?.is_some())
     }
 
-    fn read_of(conn: &Db, key: &str) -> Option<(String, String)> {
-        let value = keep::Keep::on(conn)
-            .note_get(READ, key)
-            .ok()
-            .flatten()
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok())?;
-        Some((
-            value["head"].as_str()?.to_string(),
-            value["print"].as_str()?.to_string(),
-        ))
+    pub fn mark(conn: &Db, key: &str) -> Result<Option<ChangedSince>, Failure> {
+        if !Self::marked(conn, key)? {
+            return Ok(None);
+        }
+        let head_read = Self::read_of(conn, key)?.map(|(head, _)| head);
+        Ok(Some(ChangedSince { head_read }))
     }
 
-    pub fn text_only(conn: &Db, key: &str, head: &str, other: bool) -> bool {
-        Self::marked(conn, key).is_some()
-            && !other
-            && Self::read_of(conn, key).is_some_and(|(read, _)| read == head)
+    fn read_of(conn: &Db, key: &str) -> Result<Option<(String, String)>, Failure> {
+        Ok(keep::Keep::on(conn)
+            .note_get(READ, key)?
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            .and_then(|value| {
+                Some((
+                    value["head"].as_str()?.to_string(),
+                    value["print"].as_str()?.to_string(),
+                ))
+            }))
     }
 
-    pub fn begin(ctx: &mut Ctx, key: &str, other: bool) -> Result<bool, Failure> {
+    pub fn begin(ctx: &mut Ctx, key: &str, scope: &ReadScope) -> Result<(), Failure> {
         let picture = ctx.picture(key)?;
-        let only = Self::text_only(ctx.conn, key, picture.head_str(), other);
         keep::Keep::on(ctx.conn).note_del(START, key)?;
         let read = json!({"head": picture.head_str(), "print": Self::print_of(&picture)});
         keep::Keep::on(ctx.conn).note_put(STAGED, key, &read.to_string())?;
-        if only {
+        if *scope == ReadScope::TextOnly {
             keep::Keep::on(ctx.conn).note_put(START, key, "only")?;
         }
-        Ok(only)
+        Ok(())
     }
 
     pub fn only(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
@@ -129,7 +131,7 @@ impl TextPass {
 
     pub fn watch(ctx: &mut Ctx) -> Result<(), Failure> {
         for (key, _) in keep::Keep::on(ctx.conn).notes(READ)? {
-            let Some((head, print)) = Self::read_of(ctx.conn, &key) else {
+            let Some((head, print)) = Self::read_of(ctx.conn, &key)? else {
                 continue;
             };
             let Ok(picture) = ctx.picture(&key) else {
@@ -138,7 +140,7 @@ impl TextPass {
             let reviewed = PrivateHead::get(ctx.conn, &key)?;
             if picture.head_str() == head
                 && reviewed.as_deref() == Some(head.as_str())
-                && Self::marked(ctx.conn, &key).is_none()
+                && !Self::marked(ctx.conn, &key)?
                 && Self::print_of(&picture) != print
             {
                 keep::Keep::on(ctx.conn).note_put(CHANGED, &key, SAID)?;

@@ -3,6 +3,7 @@ use std::fmt::Write as _;
 use prw_action::action::{Parsed, ReviewQueue};
 use prw_pr::engine::Ctx;
 use prw_types::failure::{refused, Reply};
+use prw_types::AskFor;
 
 use crate::parts::ReviewParts;
 use crate::press::Said;
@@ -27,7 +28,9 @@ impl<'a> QueueWord<'a> {
     pub fn run(&self, ctx: &mut Ctx, said: Parsed<ReviewQueue>) -> Reply {
         let press = self.parts.press();
         match said? {
-            ReviewQueue::Now { pr, auto } => Self::line(press.now_with(ctx, &pr, auto)),
+            ReviewQueue::Now { pr, auto } => {
+                Self::line(press.now_with(ctx, &pr, auto, AskFor::Full))
+            }
             ReviewQueue::Stop(pr) => Self::line(press.stop(ctx, &pr)),
             ReviewQueue::Reset => Self::line(press.order(ctx, &[], true, None)),
             ReviewQueue::Listed => {

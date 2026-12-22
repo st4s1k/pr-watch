@@ -24,8 +24,9 @@ fn pressed(w: &mut World, word: &str) -> Said {
             "resume-force" => press.resume_in(&DirectCtx::on(ctx), &pr, true),
             "stop" => press.stop(ctx, &pr),
             "close" => press.close_in(&DirectCtx::on(ctx), &pr),
-            "now" => press.now(ctx, &pr),
-            "now-auto" => press.now_with(ctx, &pr, true),
+            "now" => press.now_with(ctx, &pr, false, AskFor::Full),
+            "first" => press.now_with(ctx, &pr, false, AskFor::First),
+            "now-auto" => press.now_with(ctx, &pr, true, AskFor::Full),
             "auto-off" => press.auto_in(&DirectCtx::on(ctx), &pr, false),
             way => press.busy_in(&DirectCtx::on(ctx), &pr, way, true),
         }
@@ -1289,7 +1290,7 @@ fn an_order_skips_a_queued_review_whose_entry_is_gone() {
 const EDITED: (&str, &str) = ("ticket-edited-at", "ORD-5 edited");
 const DECIDED: (&str, &str) = ("ticket-decided-at", "ORD-5's decisions changed");
 
-fn yours_marked(name: &str, (head_note, said): (&str, &str)) -> World {
+fn yours(name: &str) -> World {
     let mut w = World::new(name);
     w.watched();
     w.picture(&Picture {
@@ -1299,14 +1300,15 @@ fn yours_marked(name: &str, (head_note, said): (&str, &str)) -> World {
         ..Picture::default()
     });
     w.opened();
-    let notes = keep::Keep::on(&w.conn);
-    notes.note_put("ticket-changed", KEY, said).unwrap();
-    notes.note_put(head_note, KEY, "abc1230").unwrap();
     w.sessions
         .expect_start()
         .times(1)
         .returning(|_, _, _, _| Ok(()));
     w
+}
+
+fn yours_marked(name: &str, (head_note, said): (&str, &str)) -> World {
+    yours_noted(name, &[("ticket-changed", said), (head_note, "abc1230")])
 }
 
 fn waits_in_line(w: &mut World) {
@@ -1340,7 +1342,7 @@ fn dragged_to_the_top(w: &mut World) -> Said {
 fn go_first_or_a_drag_to_the_top_keeps_a_waiting_recheck_a_recheck() {
     for (name, mark) in [("first-edited", EDITED), ("first-decided", DECIDED)] {
         for (way, move_up) in [
-            ("press", (|w| pressed(w, "now")) as fn(&mut World) -> Said),
+            ("press", (|w| pressed(w, "first")) as fn(&mut World) -> Said),
             ("drag", dragged_to_the_top),
         ] {
             let mut w = yours_marked(name, mark);
@@ -1371,8 +1373,73 @@ fn review_now_that_waits_in_line_stays_a_full_review_after_go_first() {
     let mut w = yours_marked("now-then-first", EDITED);
     w.ctx(|_, _, _, ctx| {
         let picture = ctx.picture(KEY).unwrap();
-        Press::ask_for(ctx, KEY, &picture).unwrap();
+        Press::ask_for(ctx, KEY, &picture, AskFor::Full).unwrap();
     });
+    let said = pressed(&mut w, "first");
+    assert!(said.ok, "{}", said.message);
+    assert_eq!(picked(&w), prw_sessions::options::Pass::MineFirst);
+}
+
+fn held_for_the_hours(w: &mut World) {
+    let hold = Hold {
+        reason: Reason::Hours,
+        since: NOW - 60,
+        until: Some(NOW + 7200),
+        limit: None,
+    };
+    Hold::put(&mut w.conn, KEY, vec![hold]).unwrap();
+}
+
+#[test]
+fn review_now_on_a_pr_that_waits_for_the_hours_is_a_full_review() {
+    for (name, mark) in [("hours-edited", EDITED), ("hours-decided", DECIDED)] {
+        let mut w = yours_marked(name, mark);
+        waits_in_line(&mut w);
+        held_for_the_hours(&mut w);
+        let said = pressed(&mut w, "now");
+        assert!(said.ok, "{}", said.message);
+        assert_eq!(picked(&w), prw_sessions::options::Pass::MineFirst, "{name}");
+    }
+}
+
+const TEXT_EDITED: &[(&str, &str)] = &[
+    ("text-changed", "title or description edited"),
+    ("text-read", r#"{"head":"abc1230","print":"p"}"#),
+];
+
+fn yours_noted(name: &str, notes: &[(&str, &str)]) -> World {
+    let w = yours(name);
+    for (kind, text) in notes {
+        keep::Keep::on(&w.conn).note_put(kind, KEY, text).unwrap();
+    }
+    w
+}
+
+#[test]
+fn a_drag_to_the_top_outside_the_hours_keeps_a_waiting_recheck_a_recheck() {
+    let mut w = yours_marked("hours-drag", EDITED);
+    waits_in_line(&mut w);
+    held_for_the_hours(&mut w);
+    let said = dragged_to_the_top(&mut w);
+    assert!(said.ok, "{}", said.message);
+    assert_eq!(picked(&w), prw_sessions::options::Pass::MineRecheck);
+}
+
+#[test]
+fn go_first_keeps_a_waiting_short_pass_on_the_text_and_review_now_makes_it_a_full_review() {
+    use prw_sessions::options::Pass;
+    for (word, pass) in [("first", Pass::Description), ("now", Pass::MineFirst)] {
+        let mut w = yours_noted("waits-text", TEXT_EDITED);
+        waits_in_line(&mut w);
+        let said = pressed(&mut w, word);
+        assert!(said.ok, "{}", said.message);
+        assert_eq!(picked(&w), pass, "{word}");
+    }
+}
+
+#[test]
+fn review_now_after_an_edit_of_only_the_text_is_a_full_review() {
+    let mut w = yours_noted("now-text", TEXT_EDITED);
     let said = pressed(&mut w, "now");
     assert!(said.ok, "{}", said.message);
     assert_eq!(picked(&w), prw_sessions::options::Pass::MineFirst);

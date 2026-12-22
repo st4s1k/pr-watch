@@ -14,6 +14,7 @@ use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
+use prw_types::AskFor;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -238,27 +239,23 @@ impl<'a> Press<'a> {
         Said::new(true, format!("{}: {words}", at.toast))
     }
 
-    pub fn now_with(&self, ctx: &mut Ctx, pr: &PrKey, auto: bool) -> Said {
-        self.now_with_in(&DirectCtx::on(ctx), pr, auto)
+    pub fn now_with(&self, ctx: &mut Ctx, pr: &PrKey, auto: bool, ask: AskFor) -> Said {
+        self.now_with_in(&DirectCtx::on(ctx), pr, auto, ask)
     }
 
-    pub fn now_with_in(&self, lane: &impl CtxLane, pr: &PrKey, auto: bool) -> Said {
+    pub fn now_with_in(&self, lane: &impl CtxLane, pr: &PrKey, auto: bool, ask: AskFor) -> Said {
         if auto {
             let said = self.auto_in(lane, pr, true);
             if !said.ok {
                 return said;
             }
         }
-        self.now_in(lane, pr)
+        self.now_in(lane, pr, ask)
     }
 
-    pub fn now(&self, ctx: &mut Ctx, pr: &PrKey) -> Said {
-        self.now_in(&DirectCtx::on(ctx), pr)
-    }
-
-    pub fn now_in(&self, lane: &impl CtxLane, pr: &PrKey) -> Said {
+    fn now_in(&self, lane: &impl CtxLane, pr: &PrKey, ask: AskFor) -> Said {
         let (dir_c, pr_c) = (self.start.parts.state_dir.clone(), pr.clone());
-        let prepared = lane.write(move |ctx| Self::prepare_now(ctx, &dir_c, &pr_c));
+        let prepared = lane.write(move |ctx| Self::prepare_now(ctx, &dir_c, &pr_c, ask));
         let on = match prepared {
             Ok(Ok(on)) => on,
             Ok(Err(said)) => return said,
@@ -275,7 +272,12 @@ impl<'a> Press<'a> {
         }
     }
 
-    fn prepare_now(ctx: &mut Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<Target, Said> {
+    fn prepare_now(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        pr: &PrKey,
+        ask: AskFor,
+    ) -> Result<Target, Said> {
         let on = Self::target(ctx, state_dir, pr)?;
         let (key, toast) = (&on.key, &on.toast);
         let rules = Rules::read(state_dir);
@@ -324,14 +326,14 @@ impl<'a> Press<'a> {
         } else {
             Ok(())
         })
-        .and_then(|()| Self::ask_for(ctx, key, &on.picture));
+        .and_then(|()| Self::ask_for(ctx, key, &on.picture, ask));
         match asked {
             Ok(()) => Ok(on),
             Err(why) => Err(Self::failed(toast, why.line)),
         }
     }
 
-    fn ask_for(ctx: &mut Ctx, key: &str, picture: &Picture) -> Result<(), Failure> {
+    fn ask_for(ctx: &mut Ctx, key: &str, picture: &Picture, ask: AskFor) -> Result<(), Failure> {
         if Self::look_waits(ctx, key)? {
             Act::drop_queued(ctx, key)?;
         }
@@ -347,10 +349,12 @@ impl<'a> Press<'a> {
                 lines: picture.size,
                 head: picture.head_str().to_string(),
                 mine: picture.mine,
-                reads: Reads::Whole,
                 ..Entry::default()
             }
         };
+        if ask == AskFor::Full {
+            entry.reads = Reads::Whole;
+        }
         entry.asked = Some(Entry::next_ask(ctx.conn)?);
         entry.placed = None;
         entry.put(ctx.conn, key)
@@ -993,7 +997,7 @@ impl<'a> Press<'a> {
             .filter(|moved| wanted.iter().any(|key| key == moved))
             .and_then(|moved| moved.parse::<PrKey>().ok());
         if let Some(pr) = moved {
-            answer.extra = self.now_in(lane, &pr).extra;
+            answer.extra = self.now_in(lane, &pr, AskFor::First).extra;
         }
         answer
     }

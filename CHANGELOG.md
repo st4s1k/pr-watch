@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Review now on your own PR always reads the whole PR
+
+- **Fixed** Review now on your own PR always runs the full private review its button promises. Sometimes it ran only a shorter pass: outside your working hours when a pass already waited, after a push, or after an edit of only the title, the description or a reference repo. Go first, and a drag in the queue, still only move the waiting pass ahead.
+
 ### In Manual, "Can't reach GitHub" goes away by itself once GitHub answers again
 
 - **Fixed** In Manual, PR Watch now asks every 30 s whether GitHub answers again, as it does with an interval. Once it does, the status shows your last check's result and age, and a running review's time limit counts again. Before, "Can't reach GitHub" stayed until you pressed **Check now**. The same holds when After hours is Manual. PRs are still checked only when you press **Check now**.

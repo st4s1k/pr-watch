@@ -1,4 +1,5 @@
 use super::*;
+use crate::textpass::TextPass;
 use prw_types::statedir::StateDir;
 
 #[test]
@@ -17,20 +18,39 @@ fn a_review_is_told_its_folder_is_no_checkout_and_which_repo_to_name() {
     assert!(!words.contains("{repo}"));
 }
 
+fn every_scope() -> [(ReadScope, Pass); 5] {
+    let reviewed = || "abe13d0".to_string();
+    [
+        (ReadScope::Whole { reviewed: None }, Pass::MineFirst),
+        (
+            ReadScope::SincePush {
+                reviewed: reviewed(),
+            },
+            Pass::MineRecheck,
+        ),
+        (
+            ReadScope::SameHead {
+                reviewed: reviewed(),
+                why: crate::ticketmark::Why::Edited,
+            },
+            Pass::MineRecheck,
+        ),
+        (ReadScope::TextOnly, Pass::Description),
+        (ReadScope::ReferencesOnly, Pass::MineFirst),
+    ]
+}
+
 #[test]
 fn a_pass_is_chosen_from_what_was_seen() {
     let others = |ended, by_hand| Seen::Others { ended, by_hand };
-    let mine = |text_only, recheck| Seen::Mine { text_only, recheck };
+    let mine = every_scope().map(|(scope, pass)| (Seen::Mine(scope), pass));
     let cases = [
         (others(false, false), Pass::Full),
         (others(true, false), Pass::Recheck),
         (others(true, true), Pass::Full),
-        (mine(false, false), Pass::MineFirst),
-        (mine(false, true), Pass::MineRecheck),
-        (mine(true, true), Pass::Description),
         (Seen::Short, Pass::Full),
     ];
-    for (number, (seen, pass)) in cases.into_iter().enumerate() {
+    for (number, (seen, pass)) in cases.into_iter().chain(mine).enumerate() {
         assert_eq!(seen.pass(), pass, "case {number}");
     }
 }
@@ -38,7 +58,6 @@ fn a_pass_is_chosen_from_what_was_seen() {
 #[test]
 fn every_pass_of_the_users_own_pr_loads_the_private_review_step() {
     let others = |ended, by_hand| Seen::Others { ended, by_hand };
-    let mine = |text_only, recheck| Seen::Mine { text_only, recheck };
     let step = |seen: Seen| {
         Job {
             kind: Kind::Review,
@@ -48,18 +67,15 @@ fn every_pass_of_the_users_own_pr_loads_the_private_review_step() {
         .step()
         .map_or(String::new(), |step| format!("{step:?}"))
     };
+    let mine = every_scope().map(|(scope, _)| (Seen::Mine(scope), "Review"));
     let cases = [
-        (mine(false, false), "Review"),
-        (mine(false, true), "Review"),
-        (mine(true, false), "Review"),
-        (mine(true, true), "Review"),
         (others(false, false), "Others"),
         (others(true, false), "Others"),
         (others(false, true), "Others"),
         (others(true, true), "Others"),
         (Seen::Short, "Others"),
     ];
-    for (number, (seen, step_name)) in cases.into_iter().enumerate() {
+    for (number, (seen, step_name)) in cases.into_iter().chain(mine).enumerate() {
         assert_eq!(step(seen), step_name, "case {number}");
     }
 }
@@ -79,26 +95,6 @@ fn a_stop_after_a_finished_pass_still_rechecks() {
 }
 
 #[test]
-fn only_a_new_text_at_the_head_read_is_text_only() {
-    let dir = std::env::temp_dir().join(format!("prw-rv-text-only-{}", std::process::id()));
-    let conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
-    let notes = prw_store::keep::Keep::on(&conn);
-    let only = |head, other| TextPass::text_only(&conn, "orders#7", head, other);
-    notes
-        .note_put("text-read", "orders#7", r#"{"head":"abc","print":"p"}"#)
-        .unwrap();
-    assert!(!only("abc", false), "the text did not change");
-    notes
-        .note_put(crate::textpass::CHANGED, "orders#7", "edited")
-        .unwrap();
-    assert!(only("abc", false));
-    assert!(!only("def", false), "another head");
-    assert!(!only("abc", true), "something else changed too");
-    drop(conn);
-    std::fs::remove_dir_all(dir).unwrap();
-}
-
-#[test]
 fn a_text_read_before_the_pr_has_a_head_reads_back() {
     let dir = std::env::temp_dir().join(format!("prw-rv-text-no-head-{}", std::process::id()));
     let mut conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
@@ -108,12 +104,16 @@ fn a_text_read_before_the_pr_has_a_head_reads_back() {
     );
     prw_pr::register(&mut reg);
     let mut ctx = Ctx::at(&mut conn, &reg, &state_dir, 0);
-    TextPass::begin(&mut ctx, "orders#7", false).unwrap();
+    TextPass::begin(&mut ctx, "orders#7", &ReadScope::Whole { reviewed: None }).unwrap();
     TextPass::finish(&mut ctx, "orders#7").unwrap();
     prw_store::keep::Keep::on(&conn)
         .note_put(crate::textpass::CHANGED, "orders#7", "edited")
         .unwrap();
-    assert!(TextPass::text_only(&conn, "orders#7", "", false));
+    let marks = Marks::of(&conn, "orders#7").unwrap();
+    assert_eq!(
+        ReadScope::of(&Picture::default(), &marks, ByHand::No),
+        ReadScope::TextOnly
+    );
     drop(conn);
     std::fs::remove_dir_all(dir).unwrap();
 }

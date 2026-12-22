@@ -1144,6 +1144,7 @@ fn a_running_card_pauses_and_stop_asks_first() {
         number: prw_types::PrNumber::new(81),
         word: "review-pause".into(),
         auto: false,
+        ask: prw_types::AskFor::Full,
     };
     harness
         .get_by_role_and_label(egui::Role::Link, "Pause")
@@ -1183,6 +1184,7 @@ fn a_running_card_pauses_and_stop_asks_first() {
             number: prw_types::PrNumber::new(81),
             word: "review-stop".into(),
             auto: false,
+            ask: prw_types::AskFor::Full,
         },
         "the red button sends Stop"
     );

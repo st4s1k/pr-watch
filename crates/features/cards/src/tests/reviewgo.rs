@@ -81,6 +81,7 @@ fn review_now_stands_while_no_review_runs_or_waits() {
         (words(&shown), shown["do"].as_str()),
         ("Review now", Some("review-now"))
     );
+    assert_eq!(shown["askFor"], "full");
     assert_eq!(shown["off"], false);
     assert!(
         shown["tip"]
@@ -194,7 +195,8 @@ fn go_first_only_while_no_free_worker_takes_it() {
         (words(&shown), shown["off"].as_bool()),
         ("Go first", Some(false))
     );
-    assert_eq!(shown["do"], "review-now", "Go first is the same press");
+    assert_eq!(shown["do"], "review-now");
+    assert_eq!(shown["askFor"], "first");
 
     let free = with_workers(2, &["web#7"]);
     assert!(

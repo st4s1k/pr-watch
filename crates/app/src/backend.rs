@@ -272,9 +272,15 @@ impl Prw for BackendPrw {
         self.on_thread(move |rt| BackendPress::press_action(rt, action).map_err(|r| r.words))
     }
 
-    fn review_now(&self, pr: prw_types::PrKey, auto: bool) -> Receiver<Result<Pressed, String>> {
+    fn review_now(
+        &self,
+        pr: prw_types::PrKey,
+        auto: bool,
+        ask: prw_types::AskFor,
+    ) -> Receiver<Result<Pressed, String>> {
         self.on_thread(move |rt| {
-            ReviewPress::review_now_typed(rt, pr, auto).map_err(|r| r.line_or_message().to_string())
+            ReviewPress::review_now_typed(rt, pr, auto, ask)
+                .map_err(|r| r.line_or_message().to_string())
         })
     }
 

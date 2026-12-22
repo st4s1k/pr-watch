@@ -3,6 +3,7 @@ use prw_answers::actions::{BusyQuestion, Pressed, ReviewRefusal};
 use prw_answers::queue::{QueueOutcome, QueuePress, Raise, Way};
 use prw_answers::refusal::Refusal;
 use prw_types::prkey::PrKey;
+use prw_types::AskFor;
 use serde_json::Value;
 
 use crate::cardbuttons::CardButtons;
@@ -29,9 +30,10 @@ impl ReviewPress {
         runtime: &AppRuntime,
         pr: PrKey,
         auto: bool,
+        ask: AskFor,
     ) -> Result<Pressed, ReviewRefusal> {
         let outcome =
-            CardButtons::held_button(runtime, Button::Review(ReviewButton::Now { pr, auto }));
+            CardButtons::held_button(runtime, Button::Review(ReviewButton::Now { pr, auto, ask }));
         match outcome {
             Ok(Some((true, body))) => {
                 runtime.nudge();

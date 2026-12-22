@@ -1257,6 +1257,7 @@ async fn a_review_press_refused_for_its_key_writes_one_actions_log_line() {
             Button::Review(prw_action::action::ReviewButton::Now {
                 pr: KEY.parse().unwrap(),
                 auto: false,
+                ask: prw_types::AskFor::Full,
             }),
         )
     })
@@ -1283,6 +1284,7 @@ fn review_now_with_auto_flies_under_the_key_of_its_pr() {
     let button = Button::Review(prw_action::action::ReviewButton::Now {
         pr: prw_types::prkey::PrKey::new("orders".parse().unwrap(), prw_types::PrNumber::new(167)),
         auto: true,
+        ask: prw_types::AskFor::Full,
     });
     assert_eq!(CardButtons::flight_key(&button).as_deref(), Some(KEY));
 }

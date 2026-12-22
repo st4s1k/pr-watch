@@ -23,3 +23,4 @@ button says only "Review now", never "· comments only". The words "comments onl
 line, and its tooltip keeps "Comments only: no approval, no change request". Why: on 2026-10-22, the maintainer chose mockup B
 (`~/.pr-watch-dev/mockups/review-band/b.png`). They wanted a review button everywhere on PR cards to run a full review manually. It replaces "Review now follows the rules of an event" (only a PR with something new since its last pass), whose limits stay. They keep automatic review
 within a usage plan, and the button is not a way around them.
+Then (2026-12-22): the press says which button it was. Review now makes a pass that already waits a full one too, outside the working hours for example. On yours it also beats the recheck after a push and the short passes on an edited text or a changed reference repo. Go first and a drag only move the pass. Why: the button promised a full review and a shorter pass ran.

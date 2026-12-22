@@ -12,6 +12,7 @@ use eframe::egui::{
     WidgetInfo,
 };
 use num_traits::ToPrimitive;
+use prw_types::AskFor;
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
 use prw_ui::theme;
@@ -57,6 +58,7 @@ impl QueueRowView<'_> {
             number: self.row.number,
             word: press.word.clone(),
             auto: false,
+            ask: AskFor::Full,
         };
         let place = InPlace::listed(self.pending, &action, Listed::Queue);
         let said = place

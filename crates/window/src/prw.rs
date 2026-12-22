@@ -50,6 +50,7 @@ pub use prw_answers::tickets::TicketPress;
 use prw_answers::undo::UndoList;
 use prw_answers::uninstall::{Removed, UninstallAsk};
 use prw_types::prkey::{PrKey, PrNumber};
+use prw_types::AskFor;
 use prw_types::StateVersion;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -79,6 +80,7 @@ pub enum CardAction {
         number: PrNumber,
         word: String,
         auto: bool,
+        ask: AskFor,
     },
     Start {
         key: String,
@@ -118,6 +120,7 @@ pub enum CardAction {
         repo: String,
         number: PrNumber,
         auto: bool,
+        ask: AskFor,
     },
     ReviewResume {
         key: String,
@@ -244,12 +247,16 @@ impl CardAction {
     pub fn send(self, prw: &dyn Prw) -> Box<dyn Flight> {
         match self {
             CardAction::ReviewNow {
-                repo, number, auto, ..
+                repo,
+                number,
+                auto,
+                ask,
+                ..
             } => {
                 let pr = repo
                     .parse()
                     .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number));
-                Box::new(prw.review_now(pr, auto))
+                Box::new(prw.review_now(pr, auto, ask))
             }
             CardAction::ReviewResume {
                 repo,
@@ -329,7 +336,12 @@ pub trait Prw {
         never()
     }
 
-    fn review_now(&self, _pr: PrKey, _auto: bool) -> Receiver<Result<Pressed, String>> {
+    fn review_now(
+        &self,
+        _pr: PrKey,
+        _auto: bool,
+        _ask: AskFor,
+    ) -> Receiver<Result<Pressed, String>> {
         never()
     }
 

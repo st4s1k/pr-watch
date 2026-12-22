@@ -144,6 +144,7 @@ fn review_now(rt: &AppRuntime) -> (u16, Value) {
         prw_action::action::ReviewButton::Now {
             pr: KEY.parse().unwrap(),
             auto: false,
+            ask: prw_types::AskFor::Full,
         },
     )
 }

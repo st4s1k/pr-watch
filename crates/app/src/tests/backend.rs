@@ -17,6 +17,7 @@ use prw_store::store::Store;
 use prw_types::clock;
 use prw_types::fresh_dir;
 use prw_types::statedir::StateDir;
+use prw_types::AskFor;
 use prw_window::minepress::MinePress;
 use std::time::Duration;
 use testkit::Sandbox;
@@ -66,22 +67,20 @@ fn start_a_fix_session_maps_to_thread_tell_start() {
 }
 
 #[test]
-fn a_mine_review_press_sets_auto_only_when_it_is_set() {
+fn a_mine_review_press_carries_its_auto_and_which_button_it_was() {
     let pr_key = pr("orders", 12);
-    assert_eq!(
-        BackendPress::word_button(pr_key.clone(), "review-mine", false),
-        Ok(Button::Review(ReviewButton::Now {
-            pr: pr_key.clone(),
-            auto: false,
-        }))
-    );
-    assert_eq!(
-        BackendPress::word_button(pr_key.clone(), "review-mine", true),
-        Ok(Button::Review(ReviewButton::Now {
-            pr: pr_key,
-            auto: true,
-        }))
-    );
+    for auto in [false, true] {
+        for ask in [AskFor::Full, AskFor::First] {
+            assert_eq!(
+                BackendPress::word_button(pr_key.clone(), "review-mine", auto, ask),
+                Ok(Button::Review(ReviewButton::Now {
+                    pr: pr_key.clone(),
+                    auto,
+                    ask,
+                }))
+            );
+        }
+    }
 }
 
 #[test]
@@ -91,6 +90,7 @@ fn review_now_carries_auto_only_when_it_is_set() {
         repo: "orders".into(),
         number: PrNumber::new(12),
         auto: false,
+        ask: AskFor::Full,
     };
     let CardAction::ReviewNow { auto: off, .. } = base.clone() else {
         panic!("not review now");
@@ -331,6 +331,7 @@ fn card_action_refuses_dialog_actions_instead_of_swallowing_them() {
             repo: "orders".into(),
             number: PrNumber::new(167),
             auto: false,
+            ask: AskFor::Full,
         },
         CardAction::ReviewResume {
             key: "orders#167".into(),

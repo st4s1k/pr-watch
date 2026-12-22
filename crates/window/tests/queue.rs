@@ -60,6 +60,7 @@ fn press(word: &str, number: u64) -> CardAction {
         number: prw_types::PrNumber::new(number),
         word: word.into(),
         auto: false,
+        ask: prw_types::AskFor::Full,
     }
 }
 

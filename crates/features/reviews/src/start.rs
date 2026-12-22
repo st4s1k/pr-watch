@@ -33,15 +33,12 @@ use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
 use crate::plan::PlanLimit;
 use crate::queue::Entry;
-use crate::readscope::ReadScope;
-use crate::refschange::RefsChange;
+use crate::readscope::{Marks, ReadScope};
 use crate::reviewrules::Rules;
 use crate::rules::pass::ByHand;
 use crate::rules::start::{RoundHoldsSnap, Seen, StartRule};
 use crate::session::SessionWords;
 use crate::startfault::StartFault;
-use crate::textpass::TextPass;
-use crate::ticketmark::TicketMark;
 use crate::time::Day;
 use crate::Error;
 
@@ -417,12 +414,8 @@ impl<'a> Start<'a> {
                 by_hand: by_hand != ByHand::No,
             });
         }
-        let mark = TicketMark::of(ctx.conn, key)?;
-        let other = mark.is_some() || RefsChange::marked(ctx.conn, key).is_some();
-        Ok(Seen::Mine {
-            text_only: TextPass::text_only(ctx.conn, key, picture.head_str(), other),
-            recheck: ReadScope::of(picture, mark.as_ref(), by_hand).is_recheck(),
-        })
+        let marks = Marks::of(ctx.conn, key)?;
+        Ok(Seen::Mine(ReadScope::of(picture, &marks, by_hand)))
     }
 
     fn by_hand_of(ctx: &Ctx, key: &str) -> Result<ByHand, Failure> {

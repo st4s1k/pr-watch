@@ -6,6 +6,7 @@ use crate::pending::{Listed, Pending};
 use crate::prw::CardAction;
 use crate::sessions::Watch;
 use eframe::egui::{text::LayoutJob, Label, RichText, TextFormat, Ui};
+use prw_types::AskFor;
 use prw_ui::controls;
 use prw_ui::stepbar::{step_bar, Seg};
 use prw_ui::theme;
@@ -88,6 +89,7 @@ impl Running {
                 number: on.number,
                 word: press.word.clone(),
                 auto: false,
+                ask: AskFor::Full,
             };
             let place = InPlace::listed(on.pending, &action, on.list);
             let pressed = !place.draw(ui) && {

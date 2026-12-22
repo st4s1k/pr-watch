@@ -247,9 +247,14 @@ impl Source {
             .collect()
     }
 
-    pub fn read_by(conn: &Db, key: &str, session: &str, known: &[Source]) -> Vec<Source> {
+    pub fn read_by(
+        conn: &Db,
+        key: &str,
+        session: &str,
+        known: &[Source],
+    ) -> Result<Vec<Source>, Failure> {
         let mut found = Vec::new();
-        for (name, paths) in RefsChange::reads(conn, key, session) {
+        for (name, paths) in RefsChange::reads(conn, key, session)? {
             if !name.contains('/') || known.iter().any(|one| one.name == name) {
                 continue;
             }
@@ -268,13 +273,18 @@ impl Source {
                 used: true,
             }));
         }
-        found
+        Ok(found)
     }
 
-    pub fn listed(conn: &Db, key: &str, session: &str, state_dir: &StateDir) -> Vec<Source> {
+    pub fn listed(
+        conn: &Db,
+        key: &str,
+        session: &str,
+        state_dir: &StateDir,
+    ) -> Result<Vec<Source>, Failure> {
         let mut repos = Source::all(state_dir);
-        let read = Source::read_by(conn, key, session, &repos);
+        let read = Source::read_by(conn, key, session, &repos)?;
         repos.extend(read);
-        repos
+        Ok(repos)
     }
 }

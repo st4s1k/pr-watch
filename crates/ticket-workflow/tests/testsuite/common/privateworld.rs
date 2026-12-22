@@ -74,6 +74,21 @@ pub fn begin(w: &World, now: &str) -> (String, String) {
     let said = server.review_now(Server::pr("orders", 167), false).json();
     assert_eq!(said["ok"], true, "{said}");
     server.stop();
+    self_started(w)
+}
+
+pub fn begin_by_itself(w: &World, now: &str) -> (String, String) {
+    w.your_prs_are_reviewed_by_themselves();
+    check(w, now);
+    assert!(
+        wait(|| w.state_of(review_id()) == "working"),
+        "the check starts the review: {}",
+        w.state_of(review_id())
+    );
+    self_started(w)
+}
+
+fn self_started(w: &World) -> (String, String) {
     let start = session(w, &["review", "self-start", "orders", "167"]);
     assert_eq!(start.code, 0, "{}", start.err);
     let file = start

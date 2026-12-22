@@ -16,6 +16,7 @@ use prw_answers::foldopens::{
     BehindNow, BehindOpens, ChangeOpens, CheckOpens, CommentOpens, EndedPart, EndedSession,
     FindingOpens, FoldPlace, FoldReplies, FoldStep, WaitOpens,
 };
+use prw_types::AskFor;
 use prw_ui::controls;
 use prw_ui::inline::{InlineText, Piece as UiPiece};
 use prw_ui::theme;
@@ -483,6 +484,7 @@ impl FoldBody {
                                 number: card.number,
                                 word: "conflict-solve".into(),
                                 auto: false,
+                                ask: AskFor::Full,
                             };
                             let place = InPlace::of(outs.pending, &go);
                             if !place.draw(ui) && Self::button(ui, "Solve", "Solve", tip).clicked()

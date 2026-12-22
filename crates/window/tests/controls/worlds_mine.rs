@@ -30,6 +30,7 @@ impl Worlds {
                 tip: "A full private review of this PR now".into(),
                 off: false,
                 asks: false,
+                ask_for: prw_types::AskFor::Full,
             });
         })
     }
@@ -46,6 +47,7 @@ impl Worlds {
                 tip: "A full private review of this PR now".into(),
                 off: false,
                 asks: true,
+                ask_for: prw_types::AskFor::Full,
             });
         })
     }
@@ -259,6 +261,7 @@ impl Worlds {
                 tip: "Claimed by ORD-734-orders. Claim hands it to PR Watch.".into(),
                 off: true,
                 asks: false,
+                ask_for: prw_types::AskFor::Full,
             });
         })
     }

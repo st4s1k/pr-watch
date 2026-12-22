@@ -18,6 +18,7 @@ use prw_types::clock;
 use prw_types::failure::{usage, Failure, Reply};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
+use prw_types::AskFor;
 
 use crate::app::App;
 
@@ -228,7 +229,11 @@ impl WatchWords<'_> {
         }
         let mut ctx = self.app.ctx(&mut self.conn);
         let adapters = self.app.adapters();
-        let said = adapters.reviews(self.state_dir).press().now(&mut ctx, &pr);
+        let said =
+            adapters
+                .reviews(self.state_dir)
+                .press()
+                .now_with(&mut ctx, &pr, false, AskFor::Full);
         if said.ok {
             return Ok(format!("{key}: {}\n", said.message));
         }

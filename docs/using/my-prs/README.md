@@ -93,7 +93,7 @@ It checks every ticket acceptance criterion first and marks each met, partly met
 <details>
 <summary>Full review triggers, staleness, and session lifetime</summary>
 
-- **Full review triggers.** Press **Review now** for a full review anytime. PR Watch also runs a full review automatically when a push changes 40 percent or more of the PR's lines or adds a merge commit.
+- **Full review triggers.** Press **Review now** for a full review anytime, also when a shorter pass already waits. PR Watch also runs a full review automatically when a push changes 40 percent or more of the PR's lines or adds a merge commit.
 - **Stale ticket or reference docs.** Editing the Jira ticket, adding a Jira comment, or changing an inspected reference file marks the review out of date. PR Watch then starts a recheck automatically.
 - **What stays a finding.** Missed criteria, wrong logic, data loss, races, security bugs, and exact log or metric mismatches are critical. Inaccurate PR text is minor. Style and naming are not findings.
 - **Session close.** Reviews with nothing left to answer close automatically, unless you open their terminal window. Open findings keep the review session available for questions.

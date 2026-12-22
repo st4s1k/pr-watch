@@ -1,4 +1,5 @@
 use prw_types::binary::Binary;
+use prw_types::AskFor;
 use serde_json::Value;
 
 use super::{Parsed, Steer};
@@ -114,6 +115,7 @@ pub enum ReviewButton<'a> {
     Now {
         pr: PrKey,
         auto: bool,
+        ask: AskFor,
     },
     AutoReview {
         pr: PrKey,

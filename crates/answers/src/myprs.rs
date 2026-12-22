@@ -1,4 +1,5 @@
 use prw_types::settings::Repo;
+use prw_types::AskFor;
 use prw_types::{clock, PrNumber, StateVersion};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -512,6 +513,8 @@ pub struct Go {
     pub off: bool,
     #[serde(deserialize_with = "NullDefault::read")]
     pub asks: bool,
+    #[serde(rename = "askFor", deserialize_with = "NullDefault::read")]
+    pub ask_for: AskFor,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

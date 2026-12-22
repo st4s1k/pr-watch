@@ -30,6 +30,7 @@ fn a_card_nothing_waits_on_offers_review_now() {
     assert_eq!(press["do"], "review-mine");
     assert_eq!(press["words"], "Review now");
     assert_eq!(press["off"], false);
+    assert_eq!(press["askFor"], "full");
 }
 
 #[test]
@@ -60,7 +61,20 @@ fn a_card_the_check_starts_by_itself_offers_nothing() {
 fn in_line_behind_a_worker_it_offers_go_first() {
     let mut waiting = pr();
     waiting["queued"] = json!({"why": "auto", "place": 2});
-    assert_eq!(words(&waiting, &answer()), "Go first");
+    let press = MineGo::json(&waiting, &answer(), now());
+    assert_eq!(press["words"], "Go first");
+    assert_eq!(press["askFor"], "first");
+}
+
+#[test]
+fn in_line_outside_the_hours_it_offers_review_now_which_asks_for_the_full_review() {
+    let mut waiting = pr();
+    waiting["queued"] = json!({"why": "auto", "place": 2});
+    let mut outside = answer();
+    outside["autoReview"]["hours"]["active"] = json!(false);
+    let press = MineGo::json(&waiting, &outside, now());
+    assert_eq!(press["words"], "Review now");
+    assert_eq!(press["askFor"], "full");
 }
 
 #[test]

@@ -946,7 +946,7 @@ mod private {
         let pushed = remote.teammate_pushes(&w.s);
         github(&w, &pushed, TITLE);
         check(&w, T2);
-        let (_, again) = begin(&w, T3);
+        let (_, again) = begin_by_itself(&w, T3);
         let second = json!([finding("The retry has no end", &json!({"line": 2}))]);
         assert_eq!(
             finish(&w, &again, &pushed, &json!({"findings": second})).code,
@@ -983,7 +983,7 @@ mod private {
         let pushed = remote.teammate_pushes(&w.s);
         github(&w, &pushed, TITLE);
         check(&w, T2);
-        let (start, _) = begin(&w, T3);
+        let (start, _) = begin_by_itself(&w, T3);
         assert!(
             start.contains(&remote.head[..7]),
             "a recheck is told the head it reads since ({}): {start}",
@@ -2692,17 +2692,7 @@ mod reviews_out_of_date {
         found
     }
 
-    fn review(w: &World, head: &str, now: &'static str) -> String {
-        review_with(w, head, now, &json!([]), None)
-    }
-
-    fn review_with(
-        w: &World,
-        head: &str,
-        now: &'static str,
-        findings: &Value,
-        refused: Option<(&Value, &str)>,
-    ) -> String {
+    fn review(w: &World, head: &str, now: &'static str, findings: &Value) -> String {
         let (args, log) = (w.log("ood-args"), w.log("ood"));
         let mut env = tag_env(&args, &log).to_vec();
         env.extend([("PRW_NOW", now), ("PRW_ZONE_OFFSET_MINUTES", "0")]);
@@ -2710,7 +2700,7 @@ mod reviews_out_of_date {
         let said = server.review_now(Server::pr("orders", 167), false).json();
         assert_eq!(said["ok"], true, "{said}");
         server.stop();
-        run_pass(w, head, findings, refused)
+        run_pass(w, head, findings, None)
     }
 
     fn run_pass(
@@ -2759,7 +2749,7 @@ mod reviews_out_of_date {
         w.s.config(&config(&before.url));
 
         check(&w, T0);
-        let first = review(&w, &remote.head, T1);
+        let first = review(&w, &remote.head, T1, &json!([]));
         assert!(!first.contains("changed since"), "{first}");
         check(&w, T2);
         let card_now = card(&w, T2);
@@ -2784,7 +2774,7 @@ mod reviews_out_of_date {
             "one mark, kept until the recheck"
         );
 
-        let again = review(&w, &remote.head, T5);
+        let again = review(&w, &remote.head, T5, &json!([]));
         assert!(
             again.contains("ticket: changed since the last review (ORD-5 edited)"),
             "{again}"
@@ -2814,7 +2804,7 @@ mod reviews_out_of_date {
 
         let after = jira("Add the thing, with a flag", 0);
         w.s.config(&config_mine(&after.url));
-        let again = pass_by_itself(&w, T3, &remote.head, &json!([]));
+        let again = pass_by_itself(&w, T3, &remote.head, &json!([]), None);
         assert!(!again.contains("the first private review"), "{again}");
         assert!(again.contains("pass: a recheck at "), "{again}");
         assert!(
@@ -2997,7 +2987,8 @@ mod reviews_out_of_date {
             "one mark, kept until the short pass"
         );
 
-        let again = review(w, remote_head, T5);
+        w.your_prs_are_reviewed_by_themselves();
+        let again = pass_by_itself(w, T5, remote_head, &json!([]), None);
         assert!(
             again.contains(&format!(
                 "pass: a short pass: only {name} changed since the last review"
@@ -3054,7 +3045,7 @@ mod reviews_out_of_date {
         check(&w, T0);
         let code = json!({"file": "a.txt", "line": 1, "title": "Code point", "problem": "p", "fix": "f", "severity": "minor"});
         let text = json!({"where": "description", "title": "Claims tests", "problem": "p", "fix": "f", "severity": "minor"});
-        let first = review_with(&w, &remote.head, T1, &json!([code, text]), None);
+        let first = review(&w, &remote.head, T1, &json!([code, text]));
         assert!(!first.contains("short pass"), "{first}");
         check(&w, T2);
         assert_eq!(card(&w, T2)["changedSince"], Value::Null);
@@ -3080,10 +3071,11 @@ mod reviews_out_of_date {
         );
 
         let fixed = json!({"where": "description", "title": "Tests named", "problem": "p", "fix": "f", "severity": "minor"});
-        let again = review_with(
+        w.your_prs_are_reviewed_by_themselves();
+        let again = pass_by_itself(
             &w,
-            &remote.head,
             T5,
+            &remote.head,
             &json!([fixed]),
             Some((&json!([code]), "title and description")),
         );
@@ -3128,19 +3120,25 @@ mod reviews_out_of_date {
     .to_string()
     }
 
-    fn pass_by_itself(w: &World, now: &str, head: &str, findings: &Value) -> String {
+    fn pass_by_itself(
+        w: &World,
+        now: &str,
+        head: &str,
+        findings: &Value,
+        refused: Option<(&Value, &str)>,
+    ) -> String {
         check(w, now);
         assert!(
             wait(|| w.state_of(review_id()) == "working"),
             "the check starts the review: {}",
             w.state_of(review_id())
         );
-        run_pass(w, head, findings, None)
+        run_pass(w, head, findings, refused)
     }
 
     fn reviewed_by_itself(w: &World, head: &str, findings: &Value) -> String {
         check(w, T0);
-        let said = pass_by_itself(w, T1, head, findings);
+        let said = pass_by_itself(w, T1, head, findings, None);
         check(w, T2);
         let nothing_found = findings.as_array().is_some_and(Vec::is_empty);
         assert_eq!(state(w) == "waits_for_approval", nothing_found);
@@ -4810,11 +4808,7 @@ mod reviews_private_ticket_reads {
     }
 
     fn pass_by_itself(w: &common::World, id: &str, now: &str) -> String {
-        let path = w.s.state().join("config.json");
-        let mut config: Value =
-            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-        config["auto_review"] = json!({"on": true, "mine": {"on": true}, "quiet_minutes": 0});
-        w.s.config(&config.to_string());
+        w.your_prs_are_reviewed_by_themselves();
         check_with(w, now, "rev");
         assert!(
             wait(|| w.state_of(id) == "working"),

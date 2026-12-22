@@ -1,3 +1,4 @@
+use prw_types::AskFor;
 use std::sync::Arc;
 
 use prw_action::action::{
@@ -130,9 +131,10 @@ impl BackendPress {
                 number,
                 word,
                 auto,
+                ask,
                 ..
             } => {
-                let button = Self::word_button(Self::pr_key(&repo, number), &word, auto)?;
+                let button = Self::word_button(Self::pr_key(&repo, number), &word, auto, ask)?;
                 Self::sync_button(rt, button)
             }
             CardAction::Approve {
@@ -195,6 +197,7 @@ impl BackendPress {
         pr: PrKey,
         word: &str,
         auto: bool,
+        ask: AskFor,
     ) -> Result<Button<'static>, Refusal> {
         let Some(kind) = ButtonWord::parse(word) else {
             return Err(Refusal::not_found(
@@ -210,7 +213,7 @@ impl BackendPress {
             ButtonWord::PrStop => Button::PrStop(pr),
             ButtonWord::PrResume => Button::PrResume(pr),
             ButtonWord::ReviewNow | ButtonWord::ReviewMine => {
-                Button::Review(ReviewButton::Now { pr, auto })
+                Button::Review(ReviewButton::Now { pr, auto, ask })
             }
             ButtonWord::QuietMove => Button::Review(ReviewButton::QuietMove(pr)),
             ButtonWord::ReviewStop => Button::Review(ReviewButton::Stop(pr)),
@@ -444,7 +447,7 @@ impl BackendPress {
         } else if word == ButtonWord::SessionEnd.as_str() {
             Button::SessionEnd(id)
         } else {
-            return Self::sync_button(rt, Self::word_button(pr, word, false)?);
+            return Self::sync_button(rt, Self::word_button(pr, word, false, AskFor::Full)?);
         };
         Self::sync_button(rt, button)
     }

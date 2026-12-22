@@ -18,6 +18,7 @@ use crate::running::{PrOf, Running};
 use eframe::egui::{
     self, containers::Sides, Frame, Margin, OpenUrl, RichText, ScrollArea, Stroke, Ui,
 };
+use prw_types::AskFor;
 use prw_ui::spin::Spin;
 use prw_ui::summaryfold::SummaryFold;
 use prw_ui::widgets::{self, selectable};
@@ -345,6 +346,7 @@ impl ReviewDetail<'_> {
                     number: row.number,
                     word: quiet.does.clone(),
                     auto: false,
+                    ask: AskFor::Full,
                 };
                 let place = InPlace::listed(self.pending, &action, Listed::Reviews);
                 let pressed = !place.draw(ui)
@@ -407,7 +409,13 @@ impl ReviewDetail<'_> {
     }
 
     fn review_now(&self, ui: &mut Ui, card: &ReviewCard, go: &mut Option<ReviewsGo>) {
-        if self.busy().draw(ui) || InPlace::of(self.pending, &self.now()).draw(ui) {
+        let action = self.now(
+            card.go
+                .as_ref()
+                .map(|press| press.ask_for)
+                .unwrap_or_default(),
+        );
+        if self.busy().draw(ui) || InPlace::of(self.pending, &action).draw(ui) {
             return;
         }
         let Some(press) = &card.go else { return };
@@ -425,20 +433,21 @@ impl ReviewDetail<'_> {
                     &self.row.repo,
                     self.row.number,
                     &self.row.title,
-                    self.now(),
+                    action,
                 ))
             } else {
-                ReviewsGo::Card(self.now())
+                ReviewsGo::Card(action)
             });
         }
     }
 
-    fn now(&self) -> CardAction {
+    fn now(&self, ask: AskFor) -> CardAction {
         CardAction::ReviewNow {
             key: self.row.key.clone(),
             repo: self.row.repo.clone(),
             number: self.row.number,
             auto: false,
+            ask,
         }
     }
 

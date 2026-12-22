@@ -212,6 +212,14 @@ impl World {
         run.json()["sessions"].as_array().unwrap().clone()
     }
 
+    pub fn your_prs_are_reviewed_by_themselves(&self) {
+        let path = self.s.state().join("config.json");
+        let mut config: Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        config["auto_review"] = json!({"on": true, "mine": {"on": true}, "quiet_minutes": 0});
+        self.s.config(&config.to_string());
+    }
+
     pub fn state_of(&self, id: &str) -> String {
         let one = self.sheet().into_iter().find(|one| one["id"] == id);
         one.map_or_else(String::new, |one| one["state"].as_str().unwrap().into())

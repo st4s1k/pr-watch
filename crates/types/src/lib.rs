@@ -1,4 +1,5 @@
 pub mod accountid;
+pub mod askfor;
 pub mod awakeclock;
 pub mod binary;
 pub mod chatid;
@@ -44,6 +45,7 @@ pub mod window;
 pub mod worded;
 
 pub use accountid::{AccountId, BadAccountId};
+pub use askfor::AskFor;
 pub use commitsha::CommitSha;
 pub use conversationid::ConversationId;
 pub use gitlogin::{BadGitLogin, GitLogin};

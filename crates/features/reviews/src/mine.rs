@@ -30,13 +30,13 @@ use crate::criteria::Criteria;
 use crate::findings::{Found, Read};
 use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
-use crate::readscope::ReadScope;
+use crate::readscope::{Marks, ReadScope};
 use crate::refschange::RefsChange;
 use crate::runs::Runs;
 use crate::standing::Standing;
 use crate::start::Start;
 use crate::textpass::TextPass;
-use crate::ticketmark::{TicketMark, Why};
+use crate::ticketmark::Why;
 use crate::ticketprint::TicketPrint;
 use crate::view::View;
 use crate::{criteria, runs};
@@ -262,20 +262,11 @@ impl<'a> PrivateReview<'a> {
         Runs::begin(ctx, key, session, runs::PRIVATE_FIRST)?;
         Close::pass_began(ctx, key)?;
         let picture = ctx.picture(key)?;
-        let mark = TicketMark::of(ctx.conn, key)?;
-        let refs_marked = RefsChange::marked(ctx.conn, key).is_some();
-        let text_edited = TextPass::marked(ctx.conn, key).is_some();
-        let refs_due = RefsChange::begin(
-            ctx,
-            state_dir,
-            self.parts.git,
-            key,
-            session,
-            picture.head_str(),
-            mark.is_some() || text_edited,
-        )?;
-        let text_only = TextPass::begin(ctx, key, mark.is_some() || refs_marked)?;
-        let short = text_only || refs_due.as_ref().is_some_and(|(only, _)| *only);
+        let marks = Marks::of(ctx.conn, key)?;
+        let scope = ReadScope::of_running(ctx, &picture, &marks)?;
+        let short = scope.is_short();
+        let refs_line = RefsChange::begin(ctx, state_dir, self.parts.git, key, session, &scope)?;
+        TextPass::begin(ctx, key, &scope)?;
         let ticket = picture
             .ticket
             .as_ref()
@@ -294,7 +285,6 @@ impl<'a> PrivateReview<'a> {
     );
         let pr_key: PrKey = key.parse()?;
         if !short {
-            let scope = ReadScope::of_running(ctx, &picture, mark.as_ref())?;
             if let Some(watched) = pr_key
                 .repo_name()
                 .and_then(|name| Settings::of(state_dir).repo(&name))
@@ -304,12 +294,15 @@ impl<'a> PrivateReview<'a> {
                     &pr_key,
                     &picture,
                     &scope,
-                    !earlier.is_empty() || mark.is_some() || refs_marked || text_edited,
+                    !earlier.is_empty() || marks.any(),
                 ) {
                     let _ = writeln!(said, "{line}");
                 }
             }
-            let again = mark.as_ref().is_some_and(|mark| mark.why == Why::Edited);
+            let again = marks
+                .ticket
+                .as_ref()
+                .is_some_and(|mark| mark.why == Why::Edited);
             for line in Criteria::start_lines(ctx, key, ticket, again) {
                 let _ = writeln!(said, "{line}");
             }
@@ -317,17 +310,17 @@ impl<'a> PrivateReview<'a> {
         for line in ticket_lines(ctx.conn, ticket, pr_key.repo()) {
             let _ = writeln!(said, "{line}");
         }
-        if let Some(mark) = mark {
+        if let Some(mark) = marks.ticket {
             let line = match mark.why {
                 Why::Edited => CHANGED_LINE,
                 Why::Decided => DECIDED_LINE,
             };
             said.push_str(&format!("{line}\n").replace("{say}", &mark.said));
         }
-        if let Some((true, ref line)) = refs_due {
+        if let Some(line) = refs_line.as_ref().filter(|_| short) {
             let _ = writeln!(said, "{line}");
         }
-        if text_only {
+        if scope == ReadScope::TextOnly {
             said.push_str(&TextPass::start_lines(ctx, key, &earlier)?);
         } else if short {
             let _ = writeln!(
@@ -344,7 +337,7 @@ impl<'a> PrivateReview<'a> {
             }
         }
         said.push_str(&Found::debating_lines(ctx, key)?);
-        if let Some((false, ref line)) = refs_due {
+        if let Some(line) = refs_line.filter(|_| !short) {
             let _ = writeln!(said, "{line}");
         }
         self.append_staged(
@@ -416,8 +409,8 @@ impl<'a> PrivateReview<'a> {
         let mut pass = Found::keep_all(ctx, key, &job, &found, read)?;
         if read == Read::Code {
             let picture = ctx.picture(key)?;
-            let mark = TicketMark::of(ctx.conn, key)?;
-            let scope = ReadScope::of_running(ctx, &picture, mark.as_ref())?;
+            let marks = Marks::of(ctx.conn, key)?;
+            let scope = ReadScope::of_running(ctx, &picture, &marks)?;
             pass.recheck = scope.is_recheck();
             pass.previous = scope.reviewed().unwrap_or_default().to_string();
             pass.keep(ctx.conn, key)?;
@@ -544,6 +537,7 @@ impl<'a> PrivateReview<'a> {
                 return vec![line.replace("{at}", Self::short_sha(reviewed))];
             }
             ReadScope::SincePush { reviewed } => reviewed,
+            ReadScope::TextOnly | ReadScope::ReferencesOnly => return Vec::new(),
         };
         let pass = format!("pass: a recheck since {}", Self::short_sha(since));
         let ahead = self

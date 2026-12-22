@@ -142,7 +142,8 @@ on the session's row in the **Sessions** panel.
 - **Go first**, on a card already queued while every worker of its queue is busy: sends it to the front of the
   [Review queue](../review-queue/README.md) and asks how: pause the review that started by itself and start this
   one, add a worker, or wait at the front (unless you kept an answer with Do this every time). With a worker free
-  there is none: the check or a button press starts it at once.
+  there is none: the check or a button press starts it at once. On your own PR it only moves the waiting pass ahead: a
+  recheck stays a recheck.
 - **Paused · goes on next**, on a card whose review you paused (or one paused for another): its session waits with
   its work, its lock stays on GitHub. **Go first** puts it first again (it asks how while every worker is busy);
   **Stop** ends it.

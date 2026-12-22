@@ -1,3 +1,4 @@
+use prw_types::AskFor;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -403,7 +404,7 @@ impl Server {
     }
 
     pub fn review_now(&self, pr: PrKey, auto: bool) -> Reply {
-        let reply = match ReviewPress::review_now_typed(&self.runtime, pr, auto) {
+        let reply = match ReviewPress::review_now_typed(&self.runtime, pr, auto, AskFor::Full) {
             Ok(pressed) => Self::reply_pressed(Ok(pressed)),
             Err(ReviewRefusal { message, line }) => {
                 let mut body = json!({"ok": false, "message": message});

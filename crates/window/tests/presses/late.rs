@@ -237,7 +237,7 @@ hold_every_answer! {
     panel_press(press: PanelPress) -> String;
     usage() -> UsageAnswer;
     card_action(action: CardAction) -> String;
-    review_now(pr: PrKey, auto: bool) -> Pressed;
+    review_now(pr: PrKey, auto: bool, ask: prw_types::AskFor) -> Pressed;
     review_resume(pr: PrKey, force: bool) -> QueueOutcome;
     queue_press(press: QueuePress) -> QueueOutcome;
     did_runs(pr: PrKey) -> DidPicker;

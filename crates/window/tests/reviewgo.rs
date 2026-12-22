@@ -1,4 +1,5 @@
 use crate::common;
+use prw_types::AskFor;
 
 use common::watching::{go_world, window, Seen, Watching};
 use eframe::egui;
@@ -545,6 +546,7 @@ fn move_to_not_reviewed_sends_quiet_move() {
             number: prw_types::PrNumber::new(212),
             word: "quiet-move".into(),
             auto: false,
+            ask: AskFor::Full,
         }]
     );
     assert!(
@@ -647,6 +649,20 @@ fn review_now_with_the_switch_on_sends_at_once() {
 }
 
 #[test]
+fn the_press_of_a_card_says_which_button_it_was() {
+    for ask in [AskFor::Full, AskFor::First] {
+        let mut world = switched(true);
+        let card = world.band.bands[0].rows[0].card.as_mut().unwrap();
+        card.go.as_mut().unwrap().ask_for = ask;
+        let (prw, seen) = Watching::new();
+        let mut harness = go_window_reading("reviewgo-ask.json", prw, vec![Ok(world)]);
+        link(&harness, "Review now").click();
+        harness.run_steps(4);
+        assert_eq!(seen.lock().unwrap().review_now_asks, [ask]);
+    }
+}
+
+#[test]
 fn the_pr_switch_sends_its_press_and_shows_pending() {
     let (prw, seen) = Watching::new();
     let mut harness = go_window_reading(
@@ -668,10 +684,10 @@ fn the_pr_switch_sends_its_press_and_shows_pending() {
 }
 
 #[test]
-fn my_prs_review_now_asks_the_same() {
+fn my_prs_review_now_asks_the_same_and_sends_which_button_it_was() {
     let card: Card = serde_json::from_value(serde_json::json!({
         "key": "api#221", "repo": "api", "number": 221, "title": "Retry upload on timeout",
-        "go": {"do": "review-mine", "words": "Review now", "tip": "", "asks": true},
+        "go": {"do": "review-mine", "words": "Review now", "tip": "", "asks": true, "askFor": "first"},
         "autoReview": {"on": false, "words": "From the repo rule"},
     }))
     .expect("a card");
@@ -711,6 +727,7 @@ fn my_prs_review_now_asks_the_same() {
             number,
             word: "review-mine".into(),
             auto: true,
+            ask: AskFor::First,
         },]
     );
 }

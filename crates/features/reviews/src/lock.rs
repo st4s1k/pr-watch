@@ -142,7 +142,7 @@ impl Lock {
         Ok(LockBody::running(
             &pass,
             &plan,
-            &Source::listed(conn, key, &self.session, state_dir),
+            &Source::listed(conn, key, &self.session, state_dir)?,
             now,
         ))
     }
@@ -199,7 +199,7 @@ impl Lock {
             goes_on: PlanLimit::stopped_until(conn, key).filter(|_| early),
             no_approval,
         };
-        let repos = Source::listed(conn, key, &self.session, state_dir);
+        let repos = Source::listed(conn, key, &self.session, state_dir)?;
         Ok(match stop {
             Some(stop) => {
                 LockBody::stopped(self.step.clamp(1, 6) as usize, stop, &ended, &plan, &repos)

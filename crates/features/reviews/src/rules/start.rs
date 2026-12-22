@@ -3,13 +3,13 @@ use prw_types::CommitSha;
 
 use crate::holds::{Hold, Reason};
 use crate::queue::Entry;
+use crate::readscope::ReadScope;
 use crate::reviewrules::Rules;
 use crate::time::Day;
 
-#[derive(Clone, Copy)]
 pub enum Seen {
     Short,
-    Mine { text_only: bool, recheck: bool },
+    Mine(ReadScope),
     Others { ended: bool, by_hand: bool },
 }
 
@@ -34,11 +34,7 @@ pub struct StartRule;
 impl StartRule {
     pub fn seen_pass(seen: Seen) -> Pass {
         match seen {
-            Seen::Mine {
-                text_only: true, ..
-            } => Pass::Description,
-            Seen::Mine { recheck: true, .. } => Pass::MineRecheck,
-            Seen::Mine { .. } => Pass::MineFirst,
+            Seen::Mine(scope) => scope.pass(),
             Seen::Others {
                 ended: true,
                 by_hand: false,

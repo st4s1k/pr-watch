@@ -14,6 +14,7 @@ use crate::reviewask::ReviewAsk;
 use crate::rowactions::{RowAction, Show};
 use crate::waitform::WaitForm;
 use eframe::egui::{self, containers::Sides, Response, RichText, Ui};
+use prw_types::AskFor;
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -271,6 +272,7 @@ impl CardBar {
             number: card.number,
             word: go.word.clone(),
             auto: false,
+            ask: go.ask_for,
         };
         let place = InPlace::of(outs.pending, &action);
         let pressed = if place.draw(ui) {
@@ -303,6 +305,7 @@ impl CardBar {
             number: card.number,
             word: "pr-resume".into(),
             auto: false,
+            ask: AskFor::Full,
         };
         let place = InPlace::of(pending, &action);
         let tip = format!("Resumes from {} and starts its session again", stopped.left);

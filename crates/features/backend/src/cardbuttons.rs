@@ -467,7 +467,7 @@ impl CardButtons {
     ) -> (bool, Value) {
         let press = parts.reviews(state_dir).press();
         let said = match button {
-            ReviewButton::Now { pr, auto } => press.now_with_in(lane, &pr, auto),
+            ReviewButton::Now { pr, auto, ask } => press.now_with_in(lane, &pr, auto, ask),
             ReviewButton::AutoReview { pr, on } => press.auto_in(lane, &pr, on),
             ReviewButton::QuietMove(pr) => {
                 let dir = state_dir.clone();

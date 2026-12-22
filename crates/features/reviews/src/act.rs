@@ -511,8 +511,8 @@ impl Act {
 
     fn text_or_sources_changed(ctx: &Ctx, key: &str) -> Result<bool, Failure> {
         Ok(TicketMark::stands(ctx.conn, key)?
-            || RefsChange::marked(ctx.conn, key).is_some()
-            || TextPass::marked(ctx.conn, key).is_some())
+            || RefsChange::marked(ctx.conn, key)?.is_some()
+            || TextPass::marked(ctx.conn, key)?)
     }
 
     pub(crate) fn out_of_date(

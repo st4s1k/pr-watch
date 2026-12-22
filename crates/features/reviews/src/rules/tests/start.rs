@@ -4,17 +4,13 @@ use super::*;
 fn seen_pass_resuming_and_entry_holds() {
     assert_eq!(StartRule::seen_pass(Seen::Short), Pass::Full);
     assert_eq!(
-        StartRule::seen_pass(Seen::Mine {
-            text_only: true,
-            recheck: true,
-        }),
+        StartRule::seen_pass(Seen::Mine(ReadScope::TextOnly)),
         Pass::Description
     );
     assert_eq!(
-        StartRule::seen_pass(Seen::Mine {
-            text_only: false,
-            recheck: true,
-        }),
+        StartRule::seen_pass(Seen::Mine(ReadScope::SincePush {
+            reviewed: "aaaa111".into(),
+        })),
         Pass::MineRecheck
     );
     assert_eq!(

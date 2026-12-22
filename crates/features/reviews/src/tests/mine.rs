@@ -2,6 +2,7 @@ use super::*;
 use crate::parts::ReviewParts;
 use crate::rules::pass::ByHand;
 use crate::sessionworld::{repo, Mocks, World};
+use crate::ticketmark::TicketMark;
 use prw_core::git::{Git, MockGit};
 use prw_core::githost::{GitHost, MockGitHost};
 
@@ -123,7 +124,11 @@ fn rechecks_matches_the_pass_line() {
             private_head: reviewed.and_then(|head| head.parse().ok()),
             ..at(head)
         };
-        let scope = ReadScope::of(&picture, mark, ByHand::No);
+        let marks = Marks {
+            ticket: mark.cloned(),
+            ..Marks::default()
+        };
+        let scope = ReadScope::of(&picture, &marks, ByHand::No);
         let lines = with_review("recheck-cases", None, None, |review| {
             review.recheck_lines(&repo(), &pr, &picture, &scope, false)
         });
@@ -652,6 +657,78 @@ mod passes {
         assert!(said.contains(REVIEW_NOW), "{said}");
         assert!(
             said.contains("decisions: changed since the last review"),
+            "{said}"
+        );
+    }
+
+    fn reviewed_with_a_finding(name: &str) -> World {
+        let mut world = reviewing(name, false);
+        start(&mut world, None);
+        end(&mut world, &json!([code_finding()])).unwrap();
+        world
+    }
+
+    #[test]
+    fn review_now_after_a_text_edit_is_a_full_review_and_its_end_drops_the_mark() {
+        let mut world = reviewed_with_a_finding("typo-text-pressed");
+        describe(&mut world, "Adds the total, with a flag");
+        watch_text(&mut world);
+        again_by(&mut world, ByHand::Whole);
+        let said = start(&mut world, None);
+        assert!(said.contains(REVIEW_NOW), "{said}");
+        assert!(!said.contains("a short pass"), "{said}");
+        assert!(said.contains("earlier findings:\n"), "{said}");
+        assert_eq!(note(&world, "text-start"), None);
+
+        end(&mut world, &json!([])).unwrap();
+        assert_eq!(note(&world, "text-changed"), None);
+        watch_text(&mut world);
+        assert_eq!(note(&world, "text-changed"), None);
+    }
+
+    #[test]
+    fn review_now_after_a_reference_change_is_a_full_review_that_reads_the_change_too() {
+        let mut world = reviewed_with_a_finding("typo-refs-pressed");
+        mark_refs(&world);
+        PrivateHead::clear(&world.conn, KEY).unwrap();
+        again_by(&mut world, ByHand::Whole);
+        let said = start(&mut world, None);
+        assert!(said.contains(REVIEW_NOW), "{said}");
+        assert!(!said.contains("a short pass"), "{said}");
+        assert!(
+            said.contains("reference repos: lib changed since the last review"),
+            "{said}"
+        );
+        end(&mut world, &json!([])).unwrap();
+        assert_eq!(note(&world, "refs-changed"), None);
+    }
+
+    #[test]
+    fn go_first_after_a_text_edit_stays_the_short_pass() {
+        let mut world = reviewed_with_a_finding("typo-text-first");
+        describe(&mut world, "Adds the total, with a flag");
+        watch_text(&mut world);
+        again_by(&mut world, ByHand::First);
+        let said = start(&mut world, None);
+        assert!(
+            short_line(&said).contains("title and description"),
+            "{said}"
+        );
+    }
+
+    #[test]
+    fn review_now_after_a_push_is_a_full_review() {
+        let mut world = reviewed_with_a_finding("typo-pushed-pressed");
+        let mut picture = world.ctx(|_, _, _, ctx| ctx.picture(KEY).unwrap());
+        picture.head = "def4560".parse().ok();
+        world.picture(&picture);
+        again_by(&mut world, ByHand::First);
+        let first = start(&mut world, None);
+        assert!(first.contains("pass: a recheck since abc1230\n"), "{first}");
+        again_by(&mut world, ByHand::Whole);
+        let said = start(&mut world, None);
+        assert!(
+            said.contains("pass: a full review: Review now at def4560, the last review read abc1230: review the whole PR as a first review\n"),
             "{said}"
         );
     }

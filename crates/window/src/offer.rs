@@ -3,6 +3,7 @@ use crate::myprs::{Card, FoldOwner};
 use crate::pending::Pending;
 use crate::prw::CardAction;
 use eframe::egui::{Label, RichText, TextWrapMode, Ui};
+use prw_types::AskFor;
 use prw_ui::theme;
 use prw_ui::widgets;
 
@@ -30,6 +31,7 @@ impl OwnerOffer {
                     number: card.number,
                     word: press.word.clone(),
                     auto: false,
+                    ask: AskFor::Full,
                 },
             });
         }

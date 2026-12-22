@@ -1,4 +1,5 @@
 use prw_types::clock;
+use prw_types::AskFor;
 use serde::{Deserialize, Serialize, Serializer};
 
 use crate::did::DidPanel;
@@ -154,6 +155,8 @@ pub struct CardGo {
     pub off: bool,
     #[serde(deserialize_with = "NullDefault::read")]
     pub asks: bool,
+    #[serde(rename = "askFor", deserialize_with = "NullDefault::read")]
+    pub ask_for: AskFor,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

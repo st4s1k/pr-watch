@@ -118,7 +118,7 @@ pub const ENTRIES: [Entry; 51] = [
     Entry {
         path: "checkouts/tickets/<repo>-<ticket>/",
         owner: "prw-core's checkouts",
-        lifetime: "a ticket's worktree, removed once its work is done",
+        lifetime: "a ticket's worktree, removed once its PRs merged or closed, or once nothing is kept of the ticket and the folder is older than the days logs are kept; it stays while a session runs in it, a file in it is not committed or a commit in it is on no branch",
     },
     Entry {
         path: "support/<stamp>.zip",

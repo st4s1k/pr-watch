@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The checkout of a finished ticket is removed also when the ticket has left My tickets
+
+- **Fixed** PR Watch now removes a finished ticket's checkout also when the ticket has left My tickets. That happens when its sprint closes or someone else gets it. Before, such a checkout stayed on your disk for good.
+- **Fixed** A checkout of a ticket PR Watch no longer keeps anything about goes once it is older than "Keep logs for N days". Each check removes at most five, so old ones go over a few checks.
+- **Fixed** A ticket's checkout with an open PR, a running session or a file you did not commit stays, and so does one with a commit on no branch. PR Watch never forces its removal. When git refuses it, as for a checkout you locked, or cannot read the checkout, it stays. For a commit or a refusal the log says once why it stays and where it is. The ticket's branch always stays.
+- **Fixed** When a ticket's checkout is gone, the ticket's next start makes it again.
+
 ### Docs pictures for GitHub and Advanced settings
 
 - **Fixed** The docs pages for GitHub and Advanced settings show their own part of Settings, from the next full release on.

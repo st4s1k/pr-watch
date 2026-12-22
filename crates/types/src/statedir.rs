@@ -3,6 +3,7 @@ use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
 use crate::prkey::{PrKey, PrNumber};
+use crate::reponame::RepoName;
 use crate::sessionid::SessionId;
 use crate::ticketkey::TicketKey;
 
@@ -76,6 +77,25 @@ impl<'a> Named<'a> {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(transparent)]
 pub struct StateDir(PathBuf);
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct TicketWorktree {
+    pub repo: RepoName,
+    pub key: TicketKey,
+    pub folder: PathBuf,
+}
+
+impl TicketWorktree {
+    fn read(folder: PathBuf) -> Option<TicketWorktree> {
+        let mut parts = folder.file_name()?.to_str()?.rsplitn(3, '-');
+        let (number, project, repo) = (parts.next()?, parts.next()?, parts.next()?);
+        Some(TicketWorktree {
+            repo: repo.parse().ok()?,
+            key: format!("{project}-{number}").parse().ok()?,
+            folder,
+        })
+    }
+}
 
 impl StateDir {
     pub const FOLDER: &'static str = ".pr-watch";
@@ -180,7 +200,7 @@ impl StateDir {
             .join(format!("{}-{}", pr.repo(), pr.number()))
     }
 
-    pub fn pr_worktrees(&self) -> Vec<(crate::reponame::RepoName, PrNumber, PathBuf)> {
+    pub fn pr_worktrees(&self) -> Vec<(RepoName, PrNumber, PathBuf)> {
         let Ok(entries) = std::fs::read_dir(self.checkouts()) else {
             return Vec::new();
         };
@@ -200,10 +220,27 @@ impl StateDir {
         all
     }
 
-    pub fn ticket_worktree(&self, repo: &crate::reponame::RepoName, key: &TicketKey) -> PathBuf {
-        self.checkouts()
-            .join("tickets")
-            .join(format!("{repo}-{key}"))
+    pub fn ticket_worktree(&self, repo: &RepoName, key: &TicketKey) -> PathBuf {
+        self.ticket_checkouts().join(format!("{repo}-{key}"))
+    }
+
+    pub fn ticket_worktrees(&self) -> std::io::Result<Vec<TicketWorktree>> {
+        let entries = match std::fs::read_dir(self.ticket_checkouts()) {
+            Ok(entries) => entries,
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(why) => return Err(why),
+        };
+        let mut all: Vec<_> = entries
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+            .filter_map(|entry| TicketWorktree::read(entry.path()))
+            .collect();
+        all.sort();
+        Ok(all)
+    }
+
+    fn ticket_checkouts(&self) -> PathBuf {
+        self.checkouts().join("tickets")
     }
 
     pub fn session_screen(&self, id: &SessionId) -> PathBuf {

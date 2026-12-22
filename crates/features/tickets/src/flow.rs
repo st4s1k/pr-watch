@@ -267,8 +267,9 @@ impl Flow<'_> {
                 state_dir,
                 git,
                 branches,
+                now,
             }
-            .run_on(conn, shelf, &rows),
+            .run_on(conn, shelf),
         );
         lines
     }

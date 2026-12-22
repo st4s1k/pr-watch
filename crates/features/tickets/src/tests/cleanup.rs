@@ -17,6 +17,8 @@ use super::*;
 use crate::flow::TABLE;
 use crate::step::Step;
 
+mod sweptcheckouts;
+
 fn checked_out(name: &str) -> (PathBuf, StateDir, Db, PathBuf) {
     let root = std::env::temp_dir().join(format!("prw-cleanup-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -24,6 +26,7 @@ fn checked_out(name: &str) -> (PathBuf, StateDir, Db, PathBuf) {
     let folder = dir.ticket_worktree(&"orders".parse().unwrap(), &"PRJ-1".parse().unwrap());
     let clone = dir.checkouts().join(".repos").join("orders");
     std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(".git"), "gitdir: elsewhere").unwrap();
     std::fs::create_dir_all(clone.join(".git")).unwrap();
     std::fs::write(
         dir.config(),
@@ -64,40 +67,57 @@ fn env(name: &str) -> (PathBuf, StateDir, Db, PathBuf) {
         .send(&mut conn, &reg, 1_000_000)
         .unwrap();
     }
-    let pic = Picture {
-        mine: true,
-        ticket: "PRJ-1".parse().ok(),
-        merged: true,
-        closed: true,
-        ..Picture::default()
-    };
-    keep::Keep::on(&conn)
-        .put_picture(
-            PR,
-            "orders#10",
-            1_000_000,
-            &serde_json::to_string(&pic).unwrap(),
-        )
-        .unwrap();
-    Work {
-        repo: "orders".into(),
-        folder: folder.display().to_string(),
-        branch: String::new(),
-    }
-    .keep(&mut conn, "PRJ-1")
-    .unwrap();
+    keep_pr(&conn, "orders#10", "PRJ-1", true);
+    works_in(&mut conn, "PRJ-1", "orders", &folder);
     (root, dir, conn, folder)
 }
 
-fn cleaned_up(dir: &StateDir, conn: &mut Db, setup: impl FnOnce(&mut MockGit)) -> Vec<String> {
+fn keep_pr(conn: &Db, key: &str, ticket: &str, merged: bool) {
+    let pic = Picture {
+        mine: true,
+        ticket: ticket.parse().ok(),
+        merged,
+        closed: merged,
+        ..Picture::default()
+    };
+    keep::Keep::on(conn)
+        .put_picture(PR, key, 1_000_000, &serde_json::to_string(&pic).unwrap())
+        .unwrap();
+}
+
+fn cleaned_up_at(
+    dir: &StateDir,
+    conn: &mut Db,
+    now: i64,
+    setup: impl FnOnce(&mut MockGit),
+) -> Vec<String> {
     let mut git = MockGit::new();
     setup(&mut git);
     Cleanup {
         state_dir: dir,
         git: Some(&git),
         branches: Some(&MockGitHost::new()),
+        now,
     }
-    .run(conn, &[&json!({"key": "PRJ-1"})])
+    .run(conn)
+}
+
+fn cleaned_up(dir: &StateDir, conn: &mut Db, setup: impl FnOnce(&mut MockGit)) -> Vec<String> {
+    cleaned_up_at(dir, conn, 1_000_000, setup)
+}
+
+fn holds_nothing(git: &mut MockGit) {
+    git.expect_files().returning(|_, _| Ok(Vec::new()));
+    git.expect_unbranched().returning(|_| Ok(false));
+    git.expect_rebase_open().returning(|_| Ok(false));
+}
+
+fn clean(git: &mut MockGit) {
+    holds_nothing(git);
+    git.expect_drop_clean_worktree().returning(|_, gone| {
+        std::fs::remove_dir_all(gone).unwrap();
+        Ok(())
+    });
 }
 
 #[test]
@@ -109,7 +129,15 @@ fn clean_ended_checkout_is_removed_and_work_folder_is_cleared() {
             .times(1)
             .with(eq(folder.clone()), eq(Files::Changed))
             .returning(|_, _| Ok(Vec::new()));
-        git.expect_remove_worktree()
+        git.expect_unbranched()
+            .times(1)
+            .with(eq(folder.clone()))
+            .returning(|_| Ok(false));
+        git.expect_rebase_open()
+            .times(1)
+            .with(eq(folder.clone()))
+            .returning(|_| Ok(false));
+        git.expect_drop_clean_worktree()
             .times(1)
             .with(
                 eq(dir.checkouts().join(".repos").join("orders")),
@@ -118,7 +146,10 @@ fn clean_ended_checkout_is_removed_and_work_folder_is_cleared() {
             .returning(|_, _| Ok(()));
     });
 
-    assert_eq!(lines, vec!["PRJ-1: its checkout in orders is removed"]);
+    assert_eq!(
+        lines,
+        vec!["PRJ-1: its checkout in orders is removed, its PRs ended"]
+    );
     assert_eq!(Work::of(&conn, "PRJ-1").unwrap().folder, "");
     drop(conn);
     let _ = std::fs::remove_dir_all(root);
@@ -129,13 +160,7 @@ fn a_checkout_stays_when_the_sessions_cannot_be_read() {
     let (root, dir, mut conn, folder) = env("no-sessions");
 
     TestDb::rename_table(&dir.db(), "sessions", "sessions_gone").unwrap();
-    let lines = cleaned_up(&dir, &mut conn, |git| {
-        git.expect_files().returning(|_, _| Ok(Vec::new()));
-        git.expect_remove_worktree().returning(|_, gone| {
-            std::fs::remove_dir_all(gone).unwrap();
-            Ok(())
-        });
-    });
+    let lines = cleaned_up(&dir, &mut conn, clean);
     TestDb::rename_table(&dir.db(), "sessions_gone", "sessions").unwrap();
 
     assert!(folder.is_dir(), "the checkout is gone: {lines:?}");

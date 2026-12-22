@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{fresh_dir, Named, StateDir, StateDirError};
+use super::{fresh_dir, Named, StateDir, StateDirError, TicketWorktree};
 use crate::paths::ENTRIES;
 
 fn state() -> StateDir {
@@ -265,4 +265,39 @@ fn a_state_folder_whose_link_leads_nowhere_is_not_known_to_be_unused() {
 
     assert!(folder.is_in_use().is_err());
     std::fs::remove_dir_all(place).unwrap();
+}
+
+#[test]
+fn a_ticket_worktree_reads_its_repo_and_key_from_the_folders_name() {
+    let state = StateDir::new(fresh_dir("prw-ticket-worktrees"));
+    let folder = |name: &str| state.checkouts().join("tickets").join(name);
+    for name in ["payments-KIT_2-7", "orders-api-PRJ-12", "notes", "PRJ-12"] {
+        std::fs::create_dir_all(folder(name)).unwrap();
+    }
+    std::fs::write(folder("orders-PRJ-3"), "a file").unwrap();
+    let read = |repo: &str, key: &str, name: &str| TicketWorktree {
+        repo: repo.parse().unwrap(),
+        key: key.parse().unwrap(),
+        folder: folder(name),
+    };
+
+    assert_eq!(
+        state.ticket_worktrees().unwrap(),
+        [
+            read("orders-api", "PRJ-12", "orders-api-PRJ-12"),
+            read("payments", "KIT_2-7", "payments-KIT_2-7"),
+        ]
+    );
+    let _ = std::fs::remove_dir_all(&*state);
+}
+
+#[test]
+fn no_folder_of_ticket_worktrees_is_none_and_one_that_cannot_be_read_is_an_error() {
+    let state = StateDir::new(fresh_dir("prw-no-ticket-worktrees"));
+    assert_eq!(state.ticket_worktrees().unwrap(), []);
+
+    std::fs::create_dir_all(state.checkouts()).unwrap();
+    std::fs::write(state.checkouts().join("tickets"), "a file").unwrap();
+    assert!(state.ticket_worktrees().is_err());
+    let _ = std::fs::remove_dir_all(&*state);
 }

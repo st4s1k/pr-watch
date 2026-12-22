@@ -109,6 +109,7 @@ mod standing;
 mod statuses;
 mod statusfolds;
 mod stay;
+mod staystold;
 mod step;
 mod steps;
 mod stoppedstarts;

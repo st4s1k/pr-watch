@@ -650,6 +650,7 @@ fn stopped_world(
     std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
     let folder = path.join("checkout");
     std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join(".git"), "gitdir: /fake").unwrap();
     if conversation {
         let project_name: String = folder
             .to_string_lossy()
@@ -1302,7 +1303,6 @@ fn a_build_goes_on_in_a_checkout_its_live_plan_session_was_just_closed_in() {
     let (path, dir, mut conn, reg) =
         stopped_world("build-beside-plan", &PLANNED, Kind::Build, true);
     let checkout = path.join("checkout");
-    std::fs::write(checkout.join(".git"), "gitdir: /fake").unwrap();
     conn.write(|tx| {
         tx.exec(
             "UPDATE sessions SET began = ?1 WHERE id = ?2",

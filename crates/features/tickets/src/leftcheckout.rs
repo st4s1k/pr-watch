@@ -71,7 +71,7 @@ impl LeftCheckout {
 
     pub(crate) fn has_session(&self, live: &[Record]) -> bool {
         live.iter()
-            .any(|one| Path::new(&one.folder) == self.folder || self.still_closes(one))
+            .any(|one| one.works_in(&self.folder) || self.still_closes(one))
     }
 
     fn still_closes(&self, session: &Record) -> bool {

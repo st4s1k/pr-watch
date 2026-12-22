@@ -91,6 +91,10 @@ impl Record {
         }
     }
 
+    pub fn works_in(&self, folder: &Path) -> bool {
+        Path::new(&self.folder).starts_with(folder)
+    }
+
     pub fn hosted(&self) -> Hosted {
         Hosted {
             id: self.id.clone(),

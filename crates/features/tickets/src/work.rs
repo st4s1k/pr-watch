@@ -99,6 +99,14 @@ impl Work {
         Ok(Some(folder.display().to_string()))
     }
 
+    fn folder_stands(&self, state_dir: &StateDir) -> Result<bool, WorkError> {
+        let Ok(repo) = self.repo.parse() else {
+            return Ok(false);
+        };
+        let folder = Path::new(&self.folder);
+        Ok(!self.folder.is_empty() && checkouts::Checkouts::stands(state_dir, &repo, folder)?)
+    }
+
     pub(crate) fn ensure_folder(
         &mut self,
         state_dir: &StateDir,
@@ -106,7 +114,7 @@ impl Work {
         branches: Option<&dyn GitHost>,
         key: &str,
     ) -> Result<bool, WorkError> {
-        if !self.folder.is_empty() || self.repo.is_empty() {
+        if self.repo.is_empty() || self.folder_stands(state_dir)? {
             return Ok(false);
         }
         self.folder =

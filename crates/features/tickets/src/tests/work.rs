@@ -5,43 +5,120 @@ use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::store;
 use serde_json::json;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::*;
 use prw_types::fresh_dir;
 
+struct OrdersClone {
+    dir: StateDir,
+    place: PathBuf,
+    git: MockGit,
+    branches: MockGitHost,
+}
+
+impl OrdersClone {
+    fn adding_one_worktree(name: &str) -> OrdersClone {
+        let dir = StateDir::new(fresh_dir(name));
+        std::fs::write(
+            dir.config(),
+            json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
+        )
+        .unwrap();
+        let clone = dir.checkouts().join(".repos").join("orders");
+        std::fs::create_dir_all(clone.join(".git")).unwrap();
+        let place = dir.ticket_worktree(&"orders".parse().unwrap(), &"PRJ-7".parse().unwrap());
+        let mut git = MockGit::new();
+        git.expect_fetch()
+            .times(1)
+            .with(eq(clone.clone()), eq(Vec::<String>::new()))
+            .returning(|_, _| Ok(()));
+        git.expect_default_branch().returning(|_| "main".into());
+        git.expect_prune_worktrees().return_const(());
+        git.expect_add_worktree()
+            .times(1)
+            .with(eq(clone), eq(place.clone()), eq("origin/main"))
+            .returning(|_, at, _| {
+                std::fs::create_dir_all(at.join(".git")).unwrap();
+                Ok(())
+            });
+        OrdersClone {
+            dir,
+            place,
+            git,
+            branches: MockGitHost::new(),
+        }
+    }
+
+    fn work(&self) -> Work {
+        Work {
+            repo: "orders".into(),
+            folder: self.place.display().to_string(),
+            branch: "PRJ-7".into(),
+        }
+    }
+}
+
+impl Drop for OrdersClone {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&*self.dir);
+    }
+}
+
 #[test]
 fn checkout_uses_injected_git_and_branches_to_prepare_the_ticket_folder() {
-    let root = std::env::temp_dir().join(format!("prw-work-co-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    let dir = StateDir::new(&root);
-    let clone = dir.checkouts().join(".repos").join("orders");
-    std::fs::create_dir_all(clone.join(".git")).unwrap();
-    std::fs::write(
-        dir.config(),
-        json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
+    let one = OrdersClone::adding_one_worktree("prw-work-co");
+
+    let got = Work::checkout(
+        &one.dir,
+        Some(&one.git),
+        Some(&one.branches),
+        "orders",
+        "PRJ-7",
     )
+    .unwrap()
     .unwrap();
 
-    let target = dir.ticket_worktree(&"orders".parse().unwrap(), &"PRJ-7".parse().unwrap());
-    let mut git = MockGit::new();
-    git.expect_fetch()
-        .times(1)
-        .with(eq(clone.clone()), eq(Vec::<String>::new()))
-        .returning(|_, _| Ok(()));
-    git.expect_default_branch().returning(|_| "main".into());
-    git.expect_prune_worktrees().return_const(());
-    git.expect_add_worktree()
-        .times(1)
-        .with(eq(clone), eq(target.clone()), eq("origin/main"))
-        .returning(|_, _, _| Ok(()));
-    let branches = MockGitHost::new();
+    assert_eq!(got, one.place.display().to_string());
+}
 
-    let got = Work::checkout(&dir, Some(&git), Some(&branches), "orders", "PRJ-7")
-        .unwrap()
-        .unwrap();
-    assert_eq!(got, target.display().to_string());
-    let _ = std::fs::remove_dir_all(root);
+#[test]
+fn a_kept_folder_that_is_gone_or_empty_is_made_again() {
+    for empty in [false, true] {
+        let one = OrdersClone::adding_one_worktree(&format!("prw-work-gone-{empty}"));
+        if empty {
+            std::fs::create_dir_all(&one.place).unwrap();
+        }
+        let mut work = one.work();
+        let mut made =
+            || work.ensure_folder(&one.dir, Some(&one.git), Some(&one.branches), "PRJ-7");
+
+        assert!(made().unwrap());
+        assert!(one.place.join(".git").is_dir());
+        assert!(!made().unwrap());
+    }
+}
+
+#[test]
+fn a_kept_folder_is_looked_at_only_after_a_removal_in_its_repo_has_ended() {
+    let one = OrdersClone::adding_one_worktree("prw-work-removal");
+    std::fs::create_dir_all(one.place.join(".git")).unwrap();
+    let mut work = one.work();
+    let removal = checkouts::Checkouts::alone(&one.dir, &"orders".parse().unwrap()).unwrap();
+
+    std::thread::scope(|threads| {
+        let ensured = threads.spawn(|| {
+            work.ensure_folder(&one.dir, Some(&one.git), Some(&one.branches), "PRJ-7")
+                .unwrap()
+        });
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        std::fs::remove_dir_all(&one.place).unwrap();
+        drop(removal);
+        assert!(ensured.join().unwrap());
+    });
+
+    assert!(one.place.join(".git").is_dir());
 }
 
 #[test]

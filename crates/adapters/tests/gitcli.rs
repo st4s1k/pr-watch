@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use prw_adapters::gitcli::GitCli;
-use prw_core::git::{Failed, Files, Git, OwnWork};
+use prw_core::git::{Failed, Files, Git, OnlyHere, OwnWork};
 use prw_types::CommitSha;
 use serde_json::json;
 use testkit::Sandbox;
@@ -689,6 +689,53 @@ fn a_clean_worktree_is_dropped_and_one_with_a_change_is_not() {
     repos.run(&at, &["checkout", "--quiet", "a.txt"]);
     git.drop_clean_worktree(&work, &at).expect("dropped");
     assert!(!at.exists());
+}
+
+#[test]
+fn a_worktree_the_user_locked_is_not_dropped() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let at = repos.s.root().join("worktree");
+    git.add_worktree(&work, &at, "HEAD").expect("a worktree");
+    repos.run(&work, &["worktree", "lock", "../worktree"]);
+
+    assert!(git.drop_clean_worktree(&work, &at).is_err());
+    assert!(at.join("a.txt").is_file());
+}
+
+#[test]
+fn a_commit_no_branch_holds_and_an_open_rebase_are_only_in_their_worktree() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    git.fetch(&work, &[]).expect("a fetch");
+    let at = repos.s.root().join("worktree");
+    git.add_worktree(&work, &at, "HEAD").expect("a worktree");
+    let only = || OnlyHere::of(git, &at).expect("a read");
+    assert_eq!(only(), None);
+
+    repos.commit(&at, "a.txt", "on no branch");
+    assert_eq!(only(), Some(OnlyHere::Commit));
+
+    repos.run(&at, &["branch", "mine"]);
+    assert_eq!(only(), None);
+    assert!(git.unpushed(&at).expect("a read"));
+
+    repos.run(
+        &at,
+        &[
+            "-c",
+            "sequence.editor=echo break >>",
+            "rebase",
+            "--quiet",
+            "-i",
+            "HEAD~1",
+        ],
+    );
+    assert_eq!(only(), Some(OnlyHere::Rebase));
+
+    std::fs::write(at.join("new.txt"), "untracked").expect("a file");
+    assert_eq!(only(), Some(OnlyHere::Change));
+    assert!(OnlyHere::of(git, &repos.s.root().join("gone")).is_err());
 }
 
 #[test]

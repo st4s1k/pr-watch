@@ -8,7 +8,7 @@ use crate::stamps::Stamps;
 use crate::store::{AsRx, Db};
 use crate::CheckoutsError;
 use prw_core::filelock::FileLock;
-use prw_core::git::{said, Aside, Failed, Files, Git, SetAside};
+use prw_core::git::{not_removed, said, Aside, Failed, Files, Git, OnlyHere, SetAside};
 use prw_core::githost::GitHost;
 use prw_core::log::OrLog;
 use prw_core::reach::Reach;
@@ -16,6 +16,7 @@ use prw_core::GitError;
 use prw_types::clock;
 use prw_types::commitsha::CommitSha;
 use prw_types::prkey::{PrKey, PrNumber};
+use prw_types::reponame::RepoName;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
@@ -45,6 +46,13 @@ pub fn require_clean(git: &dyn Git, place: &Path, live: bool) -> Result<(), Chec
 pub enum Leftovers {
     OffHead,
     AnyHead,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TicketCheckout {
+    Removed,
+    InUse,
+    Holds(OnlyHere),
 }
 
 #[derive(Clone, Copy)]
@@ -164,12 +172,7 @@ impl<'a> Checkouts<'a> {
     ) -> Result<PathBuf, CheckoutsError> {
         let clone = self.clone_dir(repo);
         let broken = |why| repo_said(repo.name.as_str(), why);
-        let folder = self.state.checkouts().join(".repos");
-        fs::create_dir_all(&folder).map_err(|why| CheckoutsError::NotMade {
-            folder: folder.clone(),
-            why,
-        })?;
-        let _alone = FileLock::wait(&folder.join(format!("{}.lock", repo.name)))?;
+        let _alone = Self::alone(self.state, &repo.name)?;
         if reading && self.fresh(&clone, tracking) {
             return Ok(clone);
         }
@@ -253,10 +256,7 @@ impl<'a> Checkouts<'a> {
             if Self::holds_file(place) {
                 return Err(CheckoutsError::InTheWay(place.to_path_buf()));
             }
-            fs::remove_dir_all(place).map_err(|why| CheckoutsError::NotRemoved {
-                at: place.to_string_lossy().into_owned(),
-                why,
-            })?;
+            Self::empty_dropped(place)?;
         }
         self.git.prune_worktrees(clone);
         self.git
@@ -388,7 +388,7 @@ impl<'a> Checkouts<'a> {
         Ok(place)
     }
 
-    pub fn all(&self) -> Vec<(prw_types::reponame::RepoName, PrNumber, PathBuf)> {
+    pub fn all(&self) -> Vec<(RepoName, PrNumber, PathBuf)> {
         self.state.pr_worktrees()
     }
 
@@ -408,8 +408,47 @@ impl<'a> Checkouts<'a> {
         Ok(place)
     }
 
-    pub fn remove_ticket(&self, repo: &Repo, key: &TicketKey) -> Result<(), CheckoutsError> {
-        self.drop_worktree(repo, &self.state.ticket_worktree(&repo.name, key))
+    pub fn alone(state: &StateDir, repo: &RepoName) -> Result<FileLock, CheckoutsError> {
+        let folder = state.checkouts().join(".repos");
+        fs::create_dir_all(&folder).map_err(|why| CheckoutsError::NotMade {
+            folder: folder.clone(),
+            why,
+        })?;
+        Ok(FileLock::wait(&folder.join(format!("{repo}.lock")))?)
+    }
+
+    pub fn stands(state: &StateDir, repo: &RepoName, place: &Path) -> Result<bool, CheckoutsError> {
+        let _alone = Self::alone(state, repo)?;
+        Ok(place.join(".git").exists())
+    }
+
+    pub fn remove_ticket<E: From<CheckoutsError>>(
+        &self,
+        repo: &Repo,
+        key: &TicketKey,
+        still_goes: impl FnOnce() -> Result<bool, E>,
+    ) -> Result<TicketCheckout, E> {
+        let place = self.state.ticket_worktree(&repo.name, key);
+        let made = place.join(".git").exists();
+        let held = if made {
+            OnlyHere::of(self.git, &place)
+                .map_err(|why| CheckoutsError::from(GitError::Git(said(why))))?
+        } else {
+            Self::holds_file(&place).then_some(OnlyHere::Change)
+        };
+        if let Some(own) = held {
+            return Ok(TicketCheckout::Holds(own));
+        }
+        if !still_goes()? {
+            return Ok(TicketCheckout::InUse);
+        }
+        if made {
+            self.drop_clean(repo, &place)
+                .map_err(|why| CheckoutsError::from(GitError::Git(not_removed(why))))?;
+        } else {
+            Self::empty_dropped(&place)?;
+        }
+        Ok(TicketCheckout::Removed)
     }
 
     pub fn drop_clean(&self, repo: &Repo, place: &Path) -> Result<(), Failed> {
@@ -434,6 +473,23 @@ impl<'a> Checkouts<'a> {
             self.git.drop_stash(clone, aside).map_err(broken)?;
         }
         Ok(())
+    }
+
+    fn empty_dropped(place: &Path) -> Result<(), CheckoutsError> {
+        Self::without_files(place).map_err(|why| CheckoutsError::NotRemoved {
+            at: place.to_string_lossy().into_owned(),
+            why,
+        })
+    }
+
+    fn without_files(place: &Path) -> std::io::Result<()> {
+        for entry in fs::read_dir(place)? {
+            let entry = entry?;
+            if entry.file_type()?.is_dir() {
+                Self::without_files(&entry.path())?;
+            }
+        }
+        fs::remove_dir(place)
     }
 
     fn drop_worktree(&self, repo: &Repo, place: &Path) -> Result<(), CheckoutsError> {

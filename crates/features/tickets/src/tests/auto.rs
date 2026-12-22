@@ -570,7 +570,10 @@ mod plan_by_itself {
         git.expect_fetch().returning(|_, _| Ok(()));
         git.expect_default_branch().returning(|_| "main".into());
         git.expect_prune_worktrees().return_const(());
-        git.expect_add_worktree().returning(|_, _, _| Ok(()));
+        git.expect_add_worktree().returning(|_, at, _| {
+            std::fs::create_dir_all(at.join(".git")).unwrap();
+            Ok(())
+        });
         git
     }
 

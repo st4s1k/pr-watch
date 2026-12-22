@@ -10,6 +10,8 @@ pub enum WorkError {
         #[source]
         why: std::io::Error,
     },
+    #[error("its age cannot be read: {0}")]
+    NotDated(#[source] std::io::Error),
     #[error("{0}")]
     Git(String),
     #[error(transparent)]

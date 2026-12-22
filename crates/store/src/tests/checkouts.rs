@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
+use mockall::predicate::eq;
 use mockall::Sequence;
 
 use crate::CheckoutsError;
@@ -80,8 +81,12 @@ fn no_host() -> MockGitHost {
     MockGitHost::new()
 }
 
+fn no_git() -> MockGit {
+    MockGit::new()
+}
+
 fn fetched() -> MockGit {
-    let mut git = MockGit::new();
+    let mut git = no_git();
     git.expect_fetch().returning(|_, _| Ok(()));
     git.expect_has_commit().returning(|_, _| true);
     git
@@ -910,4 +915,56 @@ fn for_ticket_makes_the_worktree_again_where_an_empty_folder_without_git_stands(
         .checkouts(&git, &branches)
         .for_ticket(&Home::repo(), &key);
     assert_eq!(found.unwrap(), place);
+}
+
+#[test]
+fn a_ticket_folder_without_git_goes_only_when_it_holds_no_file() {
+    let home = Home::new("ticket-no-git");
+    let key: TicketKey = "ORD-12".parse().unwrap();
+    let place = home.state.ticket_worktree(&Home::repo().name, &key);
+    fs::create_dir_all(place.join("sub")).unwrap();
+    fs::write(place.join("sub/notes.txt"), "mine").unwrap();
+    let (git, branches) = (fetched(), no_host());
+    let ended = |goes: bool| {
+        home.checkouts(&git, &branches)
+            .remove_ticket(&Home::repo(), &key, || Ok::<_, CheckoutsError>(goes))
+            .unwrap()
+    };
+
+    assert_eq!(ended(true), TicketCheckout::Holds(OnlyHere::Change));
+    assert!(place.join("sub/notes.txt").is_file());
+
+    fs::remove_file(place.join("sub/notes.txt")).unwrap();
+    assert_eq!(ended(false), TicketCheckout::InUse);
+    assert!(place.is_dir());
+    assert_eq!(ended(true), TicketCheckout::Removed);
+    assert!(!place.exists());
+}
+
+#[test]
+fn a_ticket_checkout_git_refuses_to_remove_stays_with_its_files() {
+    let home = Home::new("ticket-refused");
+    let clone = home.cloned();
+    let key: TicketKey = "ORD-12".parse().unwrap();
+    let place = Home::git_folder(home.state.ticket_worktree(&Home::repo().name, &key));
+    fs::write(place.join("notes.txt"), "mine").unwrap();
+    let mut git = no_git();
+    git.expect_files().returning(|_, _| Ok(Vec::new()));
+    git.expect_unbranched().returning(|_| Ok(false));
+    git.expect_rebase_open().returning(|_| Ok(false));
+    git.expect_drop_clean_worktree()
+        .times(1)
+        .with(eq(clone), eq(place.clone()))
+        .returning(|_, _| Err(Failed::Said("it is locked".into())));
+    let branches = no_host();
+
+    let refused = home
+        .checkouts(&git, &branches)
+        .remove_ticket(&Home::repo(), &key, || Ok::<_, CheckoutsError>(true));
+
+    assert_eq!(
+        refused.unwrap_err().to_string(),
+        "git would not remove it (it is locked)"
+    );
+    assert!(place.join("notes.txt").is_file());
 }

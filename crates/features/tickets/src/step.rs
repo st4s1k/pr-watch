@@ -182,6 +182,26 @@ impl Step {
         }
     }
 
+    pub(crate) fn work_ended(self) -> bool {
+        match self {
+            Step::Finishing
+            | Step::Local
+            | Step::MovingJira
+            | Step::YourCall
+            | Step::Done
+            | Step::Over => true,
+            Step::Read
+            | Step::Plan
+            | Step::Waits
+            | Step::PlanReady
+            | Step::Build
+            | Step::Test
+            | Step::Pr
+            | Step::NotYours
+            | Step::Stopped => false,
+        }
+    }
+
     pub(crate) fn jira(self) -> Option<Column> {
         match self {
             Step::Read

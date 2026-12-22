@@ -274,6 +274,12 @@ impl GitCli {
         self.run(dir, args).is_ok()
     }
 
+    fn outside(&self, dir: &Path, refs: &[&str]) -> Result<bool, Failed> {
+        let args = [&["rev-list", "-1", "HEAD", "--not"], refs].concat();
+        let (_, out) = self.read(dir, &args, &[])?;
+        Ok(!out.trim().is_empty())
+    }
+
     fn changed_files(&self, dir: &Path) -> Result<Vec<String>, Failed> {
         let args = [
             "--no-optional-locks",
@@ -861,9 +867,11 @@ impl Git for GitCli {
     }
 
     fn unpushed(&self, dir: &Path) -> Result<bool, Failed> {
-        let args = ["rev-list", "-1", "HEAD", "--not", "--remotes"];
-        let (_, out) = self.read(dir, &args, &[])?;
-        Ok(!out.trim().is_empty())
+        self.outside(dir, &["--remotes"])
+    }
+
+    fn unbranched(&self, dir: &Path) -> Result<bool, Failed> {
+        self.outside(dir, &["--branches", "--remotes"])
     }
 
     fn merge_file(&self, mine: &Path, base: &Path, new: &Path) -> Result<String, Failed> {

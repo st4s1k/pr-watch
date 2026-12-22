@@ -10,7 +10,7 @@ fn start_beside(name: &str, unread_of: &str, starts: usize) -> Result<String, Er
     let path = fresh_dir(&format!("prw-reopen-{name}"));
     let dir = StateDir::new(&path);
     let folder = path.join("checkout");
-    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::create_dir_all(folder.join(".git")).unwrap();
     let skill = dir.session_skills().join("skills/prw-pr-implement");
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();

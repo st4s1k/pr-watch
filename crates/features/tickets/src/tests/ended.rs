@@ -35,7 +35,7 @@ impl Env {
         let path = std::env::temp_dir().join(format!("prw-ended-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         let folder = path.join("checkout");
-        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::create_dir_all(folder.join(".git")).unwrap();
         std::env::set_var("HOME", &path);
         std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
         let dir = StateDir::new(&path);

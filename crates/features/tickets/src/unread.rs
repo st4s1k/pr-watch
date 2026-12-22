@@ -9,9 +9,11 @@ use crate::Error;
 #[derive(Debug)]
 pub(crate) enum Unread {
     BuildWaits(Failure),
+    Checkouts(std::io::Error),
     Claims(Failure),
     MadeInChat(MadeInChatUnread),
     PullRequests(Error),
+    Sessions(prw_sessions::Error),
     Steps(Failure),
 }
 
@@ -29,9 +31,11 @@ impl Unread {
         match self {
             Self::MadeInChat(MadeInChatUnread::Draft { chat, .. }) => Self::fix_of_draft(chat),
             Self::BuildWaits(_)
+            | Self::Checkouts(_)
             | Self::Claims(_)
             | Self::MadeInChat(MadeInChatUnread::Store(_))
             | Self::PullRequests(_)
+            | Self::Sessions(_)
             | Self::Steps(_) => "PR Watch tries again at the next check.".to_string(),
         }
     }
@@ -49,10 +53,17 @@ impl Unread {
     fn what_and_why(&self) -> (&'static str, &dyn Display) {
         match self {
             Self::BuildWaits(why) => ("waits of Build by itself", why),
+            Self::Checkouts(why) => ("checkouts' folders", why),
             Self::Claims(why) => ("claims", why),
             Self::MadeInChat(why) => ("tickets made in a chat", why),
             Self::PullRequests(why) => ("pull requests", why),
+            Self::Sessions(why) => ("sessions", why),
             Self::Steps(why) => ("steps", why),
         }
+    }
+
+    pub(crate) fn why(&self) -> String {
+        let (what, why) = self.what_and_why();
+        format!("the {what} could not be read: {why}")
     }
 }

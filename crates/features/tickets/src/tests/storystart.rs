@@ -316,32 +316,44 @@ fn setup(name: &str, rows: &Value) -> (PathBuf, StateDir, Db, Arc<Registry>) {
     (path, dir, conn, Arc::new(reg))
 }
 
-fn with_start<R>(
-    dir: &StateDir,
-    reg: &Arc<Registry>,
-    clone: Option<&PathBuf>,
-    starts: usize,
-    ends: usize,
-    run: impl FnOnce(&StoryStart<'_>) -> R,
-) -> R {
+fn git_making(clone: Option<&std::path::Path>, worktrees: usize) -> MockGit {
     let mut git = MockGit::new();
     if let Some(clone) = clone {
         git.expect_fetch()
-            .times(1)
-            .with(eq(clone.clone()), eq(Vec::<String>::new()))
+            .times(worktrees)
+            .with(eq(clone.to_path_buf()), eq(Vec::<String>::new()))
             .returning(|_, _| Ok(()));
         git.expect_default_branch().returning(|_| "main".into());
         git.expect_prune_worktrees().return_const(());
         git.expect_add_worktree()
-            .times(1)
-            .returning(|_, _, _| Ok(()));
+            .times(worktrees)
+            .returning(|_, at, _| {
+                std::fs::create_dir_all(at.join(".git")).unwrap();
+                Ok(())
+            });
     }
+    git
+}
+
+fn with_run<R>(
+    dir: &StateDir,
+    clone: Option<&PathBuf>,
+    worktrees: usize,
+    starts: usize,
+    ends: usize,
+    on_start: impl Fn() + Send + Sync + 'static,
+    run: impl FnOnce(&TicketRun<'_>) -> R,
+) -> R {
+    let git = git_making(clone.map(PathBuf::as_path), worktrees);
     let branches = MockGitHost::new();
     let mut sessions = MockSessions::new();
     sessions
         .expect_start()
         .times(starts)
-        .returning(|_, _, _, _| Ok(()));
+        .returning(move |_, _, _, _| {
+            on_start();
+            Ok(())
+        });
     sessions.expect_end().times(ends).returning(|_| Ok(()));
     sessions
         .expect_info()
@@ -351,16 +363,38 @@ fn with_start<R>(
         programs: programs_with_claude(),
         ..RunParts::new()
     };
-    let press = StoryStart {
-        run: &TicketRun {
-            git: clone.map(|_| &git as &dyn prw_core::git::Git),
-            branches: Some(&branches),
-            ..parts.run(dir, None)
-        },
-        reg,
-        now: 100,
+    let ticket_run = TicketRun {
+        git: clone.map(|_| &git as &dyn prw_core::git::Git),
+        branches: Some(&branches),
+        ..parts.run(dir, None)
     };
-    run(&press)
+    run(&ticket_run)
+}
+
+fn with_start<R>(
+    dir: &StateDir,
+    reg: &Arc<Registry>,
+    clone: Option<&PathBuf>,
+    starts: usize,
+    ends: usize,
+    run: impl FnOnce(&StoryStart<'_>) -> R,
+) -> R {
+    with_run(
+        dir,
+        clone,
+        1,
+        starts,
+        ends,
+        || {},
+        |ticket_run| {
+            let press = StoryStart {
+                run: ticket_run,
+                reg,
+                now: 100,
+            };
+            run(&press)
+        },
+    )
 }
 
 #[test]
@@ -514,6 +548,73 @@ fn a_start_by_hand_plans_a_ticket_made_in_a_chat() {
             .unwrap()
             .state,
         "read"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+struct SweptBeforeTheStep<'a> {
+    lane: Direct<'a>,
+    folder: PathBuf,
+}
+
+impl Lane for SweptBeforeTheStep<'_> {
+    fn read<T>(&self, job: impl FnOnce(&Db) -> T) -> Result<T, prw_sessions::Error> {
+        self.lane.read(job)
+    }
+
+    fn write<T: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Db) -> T + Send + 'static,
+    ) -> Result<T, prw_sessions::Error> {
+        let own = self.folder.clone();
+        self.lane.write(move |conn| {
+            if Ticket::of(conn, "PRJ-40").step().is_none() {
+                std::fs::remove_dir_all(own).unwrap();
+            }
+            job(conn)
+        })
+    }
+}
+
+#[test]
+fn a_start_whose_checkout_a_check_removes_makes_it_again_before_its_session() {
+    let rows = json!({"rows": [
+        {"key": "PRJ-40", "title": "One in orders", "mine": true, "category": "new", "sprint": {"state": "active"}, "components": []},
+    ]});
+    let (path, dir, mut conn, reg) = setup("swept-start", &rows);
+    let clone = dir.checkouts().join(".repos").join("orders");
+    let folder = dir.ticket_worktree(&"orders".parse().unwrap(), &"PRJ-40".parse().unwrap());
+    let worked_in = folder.join(".git");
+
+    let said = with_run(
+        &dir,
+        Some(&clone),
+        2,
+        1,
+        0,
+        move || assert!(worked_in.exists(), "the session starts in an empty folder"),
+        |ticket_run| {
+            ticket_run
+                .start_by_in(
+                    &reg,
+                    &SweptBeforeTheStep {
+                        lane: Direct::on(&mut conn),
+                        folder: folder.clone(),
+                    },
+                    "PRJ-40",
+                    None,
+                    Who::You,
+                    100,
+                )
+                .unwrap()
+        },
+    );
+
+    assert!(said.contains("started"), "{said}");
+    assert_eq!(
+        crate::work::Work::of(&conn, "PRJ-40").unwrap().folder,
+        folder.display().to_string()
     );
     drop(conn);
     let _ = std::fs::remove_dir_all(path);

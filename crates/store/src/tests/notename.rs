@@ -229,6 +229,7 @@ const ON_NO_PR: &[(&str, &str)] = &[
     ("ticket-reply", "KIT-143"),
     ("ticket-round", "KIT-143"),
     ("ticket-sprint", "KIT-143"),
+    ("ticket-stays", "KIT-143/orders"),
     ("ticket-steps", "KIT-143"),
     ("ticket-stopped-from", "KIT-143"),
     ("ticket-work", "KIT-143"),

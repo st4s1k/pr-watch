@@ -3,7 +3,7 @@ use std::rc::Rc;
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::log::OrLog;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use prw_core::session::Kind;
 use prw_core::table::Who;
@@ -303,6 +303,7 @@ pub struct TicketPrs {
     own: HashMap<String, Vec<Pr>>,
     teammates: HashMap<String, (Pr, String)>,
     merged: HashSet<String>,
+    unread: BTreeMap<String, Failure>,
 }
 
 impl TicketPrs {
@@ -338,13 +339,18 @@ impl TicketPrs {
     fn walk_on(conn: &impl AsRx, shelf: &PictureShelf, kept: bool) -> Result<Self, Failure> {
         let mut found = Self::default();
         for key in keep::Keep::on(conn).picture_keys(PR)? {
-            let Some(picture) = shelf.kept(conn, &key) else {
+            let Ok(named) = key.parse::<PrKey>() else {
                 continue;
+            };
+            let picture = match shelf.get(conn, &key) {
+                Ok(Some(picture)) => picture,
+                Ok(None) => continue,
+                Err(why) => {
+                    found.unread.entry(named.repo().into()).or_insert(why);
+                    continue;
+                }
             };
             let Some(ticket) = picture.ticket.as_ref().map(ToString::to_string) else {
-                continue;
-            };
-            let Ok(named) = key.parse::<PrKey>() else {
                 continue;
             };
             let pr = Pr {
@@ -381,6 +387,10 @@ impl TicketPrs {
 
     pub(crate) fn own(&self) -> &HashMap<String, Vec<Pr>> {
         &self.own
+    }
+
+    pub(crate) fn unread_by_repo(&self) -> &BTreeMap<String, Failure> {
+        &self.unread
     }
 
     pub fn of(&self, key: &str) -> &[Pr] {

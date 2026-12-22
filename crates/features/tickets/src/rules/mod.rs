@@ -1,6 +1,7 @@
 pub mod auto;
 pub mod buildwait;
 pub mod check;
+pub mod checkout;
 pub mod claims;
 pub mod dev;
 pub mod drawing;

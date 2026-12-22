@@ -3,7 +3,6 @@ use prw_core::filelock::FileLock;
 use prw_store::checkouts::Checkouts;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
-use std::path::Path;
 
 use prw_core::log;
 use prw_pr::engine::Ctx;
@@ -225,10 +224,7 @@ impl Act<'_> {
                 .ok()
                 .flatten()
                 .map(|pr| pr.is_open());
-            let in_use = live
-                .iter()
-                .map(|session| &session.folder)
-                .any(|at| !at.is_empty() && Path::new(at).starts_with(&folder));
+            let in_use = live.iter().any(|session| session.works_in(&folder));
             let Some(repo) = settings.repo(&name) else {
                 continue;
             };

@@ -6,10 +6,12 @@ use prw_types::commitsha::CommitSha;
 
 mod aside;
 mod files;
+mod onlyhere;
 mod ownwork;
 mod setaside;
 pub use aside::Aside;
 pub use files::Files;
+pub use onlyhere::OnlyHere;
 pub use ownwork::OwnWork;
 pub use setaside::SetAside;
 
@@ -99,6 +101,7 @@ pub trait Git: Send + Sync {
     fn remove_worktree(&self, dir: &Path, at: &Path) -> Result<(), Failed>;
     fn drop_clean_worktree(&self, dir: &Path, at: &Path) -> Result<(), Failed>;
     fn unpushed(&self, dir: &Path) -> Result<bool, Failed>;
+    fn unbranched(&self, dir: &Path) -> Result<bool, Failed>;
     fn merge_file(&self, mine: &Path, base: &Path, new: &Path) -> Result<String, Failed>;
     fn prune_worktrees(&self, dir: &Path);
     fn set_aside(&self, dir: &Path, what: SetAside) -> Result<Option<Aside>, Failed>;
@@ -156,6 +159,10 @@ pub trait Git: Send + Sync {
     fn short_sha(&self, dir: &Path, rev: &str) -> Result<CommitSha, Failed>;
     fn reset_hard_to(&self, dir: &Path, rev: &str) -> Result<(), Failed>;
     fn cherry_ahead(&self, dir: &Path, upstream: &str) -> Result<bool, Failed>;
+}
+
+pub fn not_removed(failed: Failed) -> String {
+    format!("git would not remove it ({})", said(failed))
 }
 
 pub fn said(failed: Failed) -> String {

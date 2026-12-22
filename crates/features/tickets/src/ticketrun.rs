@@ -208,8 +208,14 @@ impl TicketRun<'_> {
             Ok::<_, Error>(())
         })??;
         let launcher = self.launcher();
-        let Fresh { work, row, .. } = launching;
-        match lane.read(|conn| work.launch_plan(&launcher, state_dir, conn, &row, false))? {
+        let Fresh { mut work, row, .. } = launching;
+        let started = match self.folder_stands_in(lane, key, &mut work) {
+            Ok(()) => lane
+                .read(|conn| work.launch_plan(&launcher, state_dir, conn, &row, false))?
+                .map_err(Error::from),
+            Err(why) => Err(why),
+        };
+        match started {
             Ok(said) => {
                 log::action(&format!("tickets: {key} started in {}", work.repo));
                 Ok(said)
@@ -218,9 +224,17 @@ impl TicketRun<'_> {
                 let own = key.to_string();
                 lane.write(move |conn| Ticket::of(conn, &own).forget(conn).or_log("forget ticket"))
                     .or_log("forget ticket");
-                Err(why.into())
+                Err(why)
             }
         }
+    }
+
+    fn folder_stands_in(&self, lane: &impl Lane, key: &str, work: &mut Work) -> Result<(), Error> {
+        if work.ensure_folder(self.state_dir, self.git, self.branches, key)? {
+            let (own, kept) = (key.to_string(), work.clone());
+            lane.write(move |conn| kept.keep(conn, &own))??;
+        }
+        Ok(())
     }
 
     pub fn begin_plan(&self, conn: &mut Db, key: &str, row: &Value) -> Result<String, Error> {
@@ -284,10 +298,7 @@ impl TicketRun<'_> {
 
     fn work_for_in(&self, lane: &impl Lane, key: &str, row: &Value) -> Result<Work, Error> {
         if let Some(mut work) = lane.read(|conn| Work::of(conn, key))? {
-            if work.ensure_folder(self.state_dir, self.git, self.branches, key)? {
-                let (own, kept) = (key.to_string(), work.clone());
-                lane.write(move |conn| kept.keep(conn, &own))??;
-            }
+            self.folder_stands_in(lane, key, &mut work)?;
             return Ok(work);
         }
         let work = lane.read(|conn| {

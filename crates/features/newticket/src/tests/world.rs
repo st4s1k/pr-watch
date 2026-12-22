@@ -14,6 +14,7 @@ use prw_store::chat::Chat;
 use prw_store::store::{self, Db};
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
+use prw_types::TicketKey;
 use serde_json::{json, Value};
 
 use crate::api::NewTicketApi;
@@ -25,7 +26,11 @@ pub(crate) const NOW: i64 = 1_000_000;
 pub(crate) const SITE: &str = "https://jira.example";
 pub(crate) const BODY: &str = "# Add the retry flag\n\nOne paragraph.\n\nSecond paragraph.\n\n## Acceptance criteria\n\n1. Given a retry, when it fails, then it stops.\n";
 
+pub(crate) const GONE_PID: u32 = 2_147_483_647;
+pub(crate) const MINUTE: i64 = 60;
+
 pub(crate) type Sent = Arc<Mutex<Vec<Value>>>;
+pub(crate) type Heard = Arc<Mutex<Vec<String>>>;
 
 pub(crate) struct World {
     pub folder: PathBuf,
@@ -144,6 +149,31 @@ impl World {
         Draft::new(&mut self.conn, &self.chat.id).load()
     }
 
+    pub fn pressing(&mut self, pid: u32, at: i64) {
+        Draft::new(&mut self.conn, &self.chat.id)
+            .update(|one| one["pressing"] = json!({"pid": pid, "at": at}))
+            .unwrap();
+    }
+
+    pub fn hearing(&mut self) -> Heard {
+        self.conn
+            .write(|tx| tx.exec(
+                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, now)
+                 VALUES ('chat-1', 'chat', '', '', 'chat', 'chat-1', '', ?1, 'idle', '', ?1, '')",
+                [NOW],
+            ))
+            .unwrap();
+        Chat::set(&mut self.conn, &self.chat.id, Some("chat-1"), "started", "").unwrap();
+        self.chat = Chat::get(&self.conn, &self.chat.id).unwrap();
+        let heard = Heard::default();
+        let kept = Arc::clone(&heard);
+        self.sessions.expect_send().returning(move |_, line| {
+            kept.lock().unwrap().push(line.to_string());
+            Ok(())
+        });
+        heard
+    }
+
     pub fn rows(&self, kind: &str) -> Vec<Value> {
         Chat::messages(&self.conn, &self.chat.id, 0)
             .into_iter()
@@ -192,12 +222,15 @@ pub(crate) fn read(path: &str) -> Result<Value, Fail> {
         "/rest/api/3/issue/createmeta/PRJ/issuetypes" => json!({"issueTypes": [
             {"id": "10001", "name": "Task", "subtask": false},
             {"id": "10002", "name": "Sub-task", "subtask": true}]}),
-        "/rest/api/3/issue/createmeta/PRJ/issuetypes/10001" => {
+        "/rest/api/3/issue/createmeta/PRJ/issuetypes/10001"
+        | "/rest/api/3/issue/createmeta/OPS/issuetypes/20002" => {
             json!({"fields": [labels, assignee, team]})
         }
         "/rest/api/3/issue/createmeta/PRJ/issuetypes/10002" => {
             json!({"fields": [labels, assignee]})
         }
+        "/rest/api/3/issue/createmeta/OPS/issuetypes" => json!({"issueTypes": [
+            {"id": "20002", "name": "Sub-task", "subtask": true}]}),
         "/rest/api/3/issueLinkType" => json!({"issueLinkTypes": [
             {"name": "Blocks", "inward": "is blocked by", "outward": "blocks"}]}),
         _ => {
@@ -219,7 +252,7 @@ pub(crate) fn found_people(query: &str) -> Vec<Person> {
         .collect()
 }
 
-pub(crate) fn screen_ticket(key: &prw_types::TicketKey) -> Result<Ticket, Fail> {
+pub(crate) fn screen_ticket(key: &TicketKey) -> Result<Ticket, Fail> {
     let raw = read(&format!("/rest/api/3/issue/{key}"))?;
     Ticket::from_rest(raw, None, &[], true)
 }
@@ -253,7 +286,7 @@ pub(crate) fn screen_board() -> MockTicketBoard {
 }
 
 pub(crate) fn screen_board_reading(
-    read: impl Fn(&prw_types::TicketKey) -> Result<Ticket, Fail> + Send + 'static,
+    read: impl Fn(&TicketKey) -> Result<Ticket, Fail> + Send + 'static,
 ) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
     board.expect_site().returning(|| SITE.to_string());
@@ -283,7 +316,7 @@ pub(crate) fn screen_board_reading(
     board
 }
 
-pub(crate) fn creating(answer: Result<prw_types::TicketKey, Fail>) -> (MockTicketBoard, Sent) {
+pub(crate) fn creating(answer: Result<TicketKey, Fail>) -> (MockTicketBoard, Sent) {
     let mut board = screen_board();
     let sent = Sent::default();
     let kept = Arc::clone(&sent);
@@ -297,17 +330,52 @@ pub(crate) fn creating(answer: Result<prw_types::TicketKey, Fail>) -> (MockTicke
     (board, sent)
 }
 
-pub(crate) fn refused(line: &str) -> Result<prw_types::TicketKey, Fail> {
+pub(crate) fn refused(line: &str) -> Result<TicketKey, Fail> {
     Err(Fail::Failed {
         status: Some(400),
         line: line.to_string(),
     })
 }
 
-pub(crate) fn made() -> prw_types::TicketKey {
+pub(crate) fn made() -> TicketKey {
     "PRJ-2300".parse().unwrap()
 }
 
 pub(crate) fn fields(sent: &Sent) -> Value {
     sent.lock().unwrap()[0].clone()
+}
+
+pub(crate) fn lost() -> Fail {
+    Fail::Network {
+        reach: prw_core::reach::Reach::Lost,
+        line: format!("no answer from {SITE}: operation timed out"),
+    }
+}
+
+pub(crate) fn yours_already(key: &str, summary: &str) -> Ticket {
+    yours_made_at(key, summary, NOW)
+}
+
+pub(crate) fn yours_made_at(key: &str, summary: &str, at: i64) -> Ticket {
+    Ticket::from_rest(
+        json!({"key": key, "fields": {"summary": summary, "parent": {"key": "PRJ-2121"},
+            "created": prw_types::clock::stamp(at)}}),
+        None,
+        &[],
+        false,
+    )
+    .unwrap()
+}
+
+pub(crate) fn answering(answers: Vec<Result<TicketKey, Fail>>) -> MockTicketBoard {
+    let mut board = screen_board();
+    let answers = std::sync::Mutex::new(answers.into_iter());
+    board
+        .expect_create_ticket()
+        .returning(move |_| answers.lock().unwrap().next().expect("one create too many"));
+    board
+}
+
+pub(crate) fn parent() -> TicketKey {
+    "PRJ-2121".parse().unwrap()
 }

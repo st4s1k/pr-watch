@@ -6,6 +6,10 @@ pub enum Error {
     Db(#[from] prw_store::store::SqlError),
     #[error("the draft is not JSON: {0}")]
     NotJson(#[source] serde_json::Error),
+    #[error("the draft's lost press cannot be read: {0}")]
+    LostPress(#[source] serde_json::Error),
+    #[error("the draft's note of its made ticket cannot be read: {0}")]
+    Created(#[source] serde_json::Error),
     #[error("{0}")]
     Jira(Fail),
     #[error("{0}")]

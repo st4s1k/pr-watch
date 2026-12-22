@@ -8,7 +8,10 @@ use prw_tickets::Asks;
 use serde_json::{json, Value};
 
 use crate::draft::Draft;
-use crate::world::{creating, fields, made, refused, screen_board, World, BODY, NOW, SITE};
+use crate::world::{
+    answering, creating, fields, lost, made, parent, refused, screen_board, yours_already,
+    yours_made_at, World, BODY, GONE_PID, MINUTE, NOW, SITE,
+};
 
 fn subtask(w: &mut World, board: &dyn TicketBoard, more: &[&str]) {
     let mut pairs = vec![
@@ -20,16 +23,6 @@ fn subtask(w: &mut World, board: &dyn TicketBoard, more: &[&str]) {
     pairs.extend_from_slice(more);
     w.set(board, &pairs).unwrap();
 }
-
-fn pressing(w: &mut World, pid: u32, at: i64) {
-    let chat = w.chat.id.clone();
-    Draft::new(&mut w.conn, &chat)
-        .update(|one| one["pressing"] = json!({"pid": pid, "at": at}))
-        .unwrap();
-}
-
-const GONE_PID: u32 = 2_147_483_647;
-const MINUTE: i64 = 60;
 
 #[test]
 fn a_create_sends_one_post_with_the_converted_body() {
@@ -230,9 +223,9 @@ fn a_pressing_left_by_a_dead_word_does_not_block_the_next_press() {
         .returning(|_, _, _| Ok(Vec::new()));
     w.titled(&board);
 
-    pressing(&mut w, std::process::id(), NOW);
+    w.pressing(std::process::id(), NOW);
     let held = w.press(&board);
-    pressing(&mut w, GONE_PID, NOW);
+    w.pressing(GONE_PID, NOW);
     let freed = w.press(&board);
 
     assert_eq!(held["message"], "It is being sent now.", "{held}");
@@ -251,9 +244,9 @@ fn a_pressing_older_than_the_stuck_limit_does_not_block_the_next_press() {
     w.titled(&board);
     let stuck = prw_types::clock::LOCK_STUCK;
 
-    pressing(&mut w, std::process::id(), NOW - stuck + 1);
+    w.pressing(std::process::id(), NOW - stuck + 1);
     let held = w.press(&board);
-    pressing(&mut w, std::process::id(), NOW - stuck);
+    w.pressing(std::process::id(), NOW - stuck);
     let freed = w.press(&board);
 
     assert_eq!(held["message"], "It is being sent now.", "{held}");
@@ -565,41 +558,6 @@ fn an_update_pressed_again_after_someone_else_changed_the_ticket_says_changed_in
     assert!(again.get("changedInJira").is_none(), "{again}");
 }
 
-fn lost() -> Fail {
-    Fail::Network {
-        reach: prw_core::reach::Reach::Lost,
-        line: format!("no answer from {SITE}: operation timed out"),
-    }
-}
-
-fn yours_already(key: &str, summary: &str) -> prw_core::jira::ticket::Ticket {
-    yours_made_at(key, summary, NOW)
-}
-
-fn yours_made_at(key: &str, summary: &str, at: i64) -> prw_core::jira::ticket::Ticket {
-    prw_core::jira::ticket::Ticket::from_rest(
-        json!({"key": key, "fields": {"summary": summary, "parent": {"key": "PRJ-2121"},
-            "created": prw_types::clock::stamp(at)}}),
-        None,
-        &[],
-        false,
-    )
-    .unwrap()
-}
-
-fn answering(answers: Vec<Result<prw_types::TicketKey, Fail>>) -> MockTicketBoard {
-    let mut board = screen_board();
-    let answers = std::sync::Mutex::new(answers.into_iter());
-    board
-        .expect_create_ticket()
-        .returning(move |_| answers.lock().unwrap().next().expect("one create too many"));
-    board
-}
-
-fn parent() -> prw_types::TicketKey {
-    "PRJ-2121".parse().unwrap()
-}
-
 #[test]
 fn create_pressed_again_after_a_lost_answer_takes_the_ticket_jira_made() {
     let mut w = World::new("create-lost-found");
@@ -788,7 +746,7 @@ fn pressed_after_a_cut_off(name: &str, pid: u32, since: i64, listed_minutes: u64
         .times(1)
         .returning(move |_, _, _| Ok(vec![yours_made_at("PRJ-2290", "A task", NOW - since)]));
     w.titled(&board);
-    pressing(&mut w, pid, NOW - since);
+    w.pressing(pid, NOW - since);
 
     w.press(&board)
 }
@@ -819,7 +777,7 @@ fn a_ticket_of_the_same_title_made_before_the_cut_off_press_is_not_taken() {
         .times(1)
         .returning(|_, _, _| Ok(vec![yours_made_at("PRJ-2280", "A task", NOW - 7 * MINUTE)]));
     w.titled(&board);
-    pressing(&mut w, GONE_PID, NOW - 2 * MINUTE);
+    w.pressing(GONE_PID, NOW - 2 * MINUTE);
 
     let pressed = w.press(&board);
 
@@ -837,7 +795,7 @@ fn a_press_cut_off_after_a_lost_answer_still_looks_back_to_the_lost_one() {
         .returning(|_, _, _| Ok(vec![yours_already("PRJ-2290", "A task")]));
     w.titled(&board);
     w.press(&board);
-    pressing(&mut w, GONE_PID, NOW + 20 * MINUTE);
+    w.pressing(GONE_PID, NOW + 20 * MINUTE);
 
     w.now += 40 * MINUTE;
     let pressed = w.press(&board);
@@ -857,7 +815,7 @@ fn a_look_that_fails_after_a_quit_keeps_the_draft_and_looks_again() {
         .times(2)
         .returning(move |_, _, _| looks.lock().unwrap().next().unwrap());
     w.titled(&board);
-    pressing(&mut w, GONE_PID, NOW);
+    w.pressing(GONE_PID, NOW);
 
     let failed = w.press(&board);
     let kept = w.draft();
@@ -885,7 +843,7 @@ fn an_update_pressed_again_after_a_quit_never_looks_for_a_made_ticket() {
         },
     )
     .unwrap();
-    pressing(&mut w, GONE_PID, NOW);
+    w.pressing(GONE_PID, NOW);
 
     let request = json!({"chat": w.chat.id});
     let pressed = w.api().change(&request, &board).1;

@@ -5348,6 +5348,7 @@ dependencies = [
  "prw-store",
  "prw-tickets",
  "prw-types",
+ "serde",
  "serde_json",
  "similar",
  "testkit",

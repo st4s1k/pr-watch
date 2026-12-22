@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Create in New ticket makes no second ticket when you changed the draft after Jira did not answer
+
+- **Fixed** When Jira gives no answer to Create, PR Watch now keeps what it sent. The next press looks for that ticket first, also when you changed the title since. It says the ticket was made by your earlier press and that your changes are not in it. Before, a changed title made a second ticket.
+
 ### The reminder of a PR that waits for checks or an approval says it waits for GitHub or your teammates, not for you
 
 - **Fixed** The reminder after 4 hours now names who your PR waits for: GitHub while its checks run, your teammates while it waits for an approval. Before, it said that every such PR waits for you.

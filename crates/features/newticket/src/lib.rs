@@ -4,6 +4,8 @@ pub mod card;
 mod create;
 mod draft;
 mod error;
+mod lostpress;
+mod made;
 pub use error::Error;
 mod plan;
 pub mod words;

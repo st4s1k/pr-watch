@@ -1,11 +1,12 @@
 use prw_core::config::Settings;
 use prw_core::state::State;
 use prw_core::table::StateDef;
-use prw_store::door::Kept;
+use prw_store::door::{Kept, MoveRow};
 use prw_store::pass::Pass;
 use prw_store::power::Power;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
+use prw_types::prkey::PrKey;
 use prw_types::settings::hours_began;
 use prw_types::uncounted;
 
@@ -63,12 +64,33 @@ impl<'a> Late<'a> {
         let state = self.fix.lived(tbl, key, since, def);
         let counted_from = match Pr::parse(def.id).filter(|_| tbl == PR) {
             Some(Pr::InReview) => self.review_waits_from(key, since)?,
-            Some(Pr::Merging | Pr::BehindMain) => self.checks_wait_from(since, settings, now)?,
+            Some(Pr::Merging) => match self.merge_turn_from(key, since)? {
+                Some(turn) => self.checks_wait_from(turn, settings, now)?,
+                None => None,
+            },
+            Some(Pr::BehindMain) => self.checks_wait_from(since, settings, now)?,
             _ => Some(since),
         };
         Ok(counted_from
             .is_some_and(|from| state.overdue(from, now, settings))
             .then_some(state))
+    }
+
+    fn merge_turn_from(&self, key: &str, since: i64) -> Result<Option<i64>, Failure> {
+        let repo = format!("{}#", PrKey::repo_of(key).unwrap_or(key));
+        let ahead = repo.as_str()..key;
+        let merging = Pr::Merging.id();
+        let waits = Kept::table(self.conn, PR)?.iter().any(|(other, kept)| {
+            other.starts_with(ahead.start)
+                && other.as_str() < ahead.end
+                && kept.state == merging
+                && !kept.parked
+        });
+        if waits {
+            return Ok(None);
+        }
+        let turn = MoveRow::last_left(self.conn, PR, merging, &ahead)?;
+        Ok(Some(turn.map_or(since, |turn| since.max(turn))))
     }
 
     fn checks_wait_from(

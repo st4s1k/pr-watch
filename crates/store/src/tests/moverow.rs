@@ -36,3 +36,12 @@ fn the_moves_of_a_key_come_in_order_without_a_refused_one_or_another_tables() {
     let rows = MoveRow::of_key(&moved(), "pr", "shop#1").unwrap();
     assert_eq!(ids(&rows), [1, 3]);
 }
+
+#[test]
+fn the_last_time_a_state_was_left_counts_only_the_keys_asked_for_and_no_refused_move() {
+    let db = moved();
+    let left = |state: &str, keys| MoveRow::last_left(&db, "pr", state, &keys).unwrap();
+    assert_eq!(left("draft", "shop#".."shop#2"), Some(30));
+    assert_eq!(left("draft", "shop#2".."shop#3"), None);
+    assert_eq!(left("open", "shop#".."shop#2"), None);
+}

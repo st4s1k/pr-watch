@@ -221,6 +221,52 @@ fn a_merge_with_no_working_hours_is_late_after_10_minutes() {
     assert!(late_for("merging-out", Pr::Merging, false, none, 11).is_some());
 }
 
+fn merging(conn: &mut Db, key: &str, minutes: i64, left: Option<i64>) {
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let mut send = |event: &str, by: &str, minutes: i64| {
+        Call {
+            tbl: PR,
+            key,
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        }
+        .send(conn, &reg, BEGAN + minutes * MINUTE)
+        .unwrap();
+    };
+    send("seen_open", "check", minutes);
+    send("approved_and_green", "app", minutes);
+    if let Some(left) = left {
+        send("your_call", "app", left);
+    }
+}
+
+#[test]
+fn a_merge_behind_another_of_its_repo_counts_its_minutes_from_its_turn() {
+    let ahead = "acme-orders#170";
+    let waits = |conn: &mut Db| merging(conn, ahead, 0, None);
+    assert!(late_for("turn-waits", Pr::Merging, false, waits, 60).is_none());
+    let turn = |conn: &mut Db| merging(conn, ahead, 0, Some(30));
+    assert!(late_for("turn-in", Pr::Merging, false, turn, 40).is_none());
+    assert!(late_for("turn-out", Pr::Merging, false, turn, 41).is_some());
+}
+
+#[test]
+fn a_merge_does_not_wait_for_a_later_pr_or_another_repos() {
+    for (name, other) in [
+        ("turn-later", "acme-orders#172"),
+        ("turn-other-repo", "acme-billing#170"),
+    ] {
+        let merges = |conn: &mut Db| merging(conn, other, 0, None);
+        assert!(late_for(name, Pr::Merging, false, merges, 11).is_some());
+        let left = |conn: &mut Db| merging(conn, other, 0, Some(5));
+        assert!(late_for(name, Pr::Merging, false, left, 11).is_some());
+    }
+}
+
 #[test]
 fn a_wait_of_yours_is_late_past_24_awake_hours() {
     let none = |_: &mut Db| {};

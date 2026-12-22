@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An approved PR that waits for its turn to merge stays in Merging
+
+- **Fixed** With **Auto-merge** on, PR Watch merges one PR of a repo at each check. An approved PR that waits for another PR of its repo no longer moves to **Your call** after 10 minutes. Its 10 minutes now count from its turn. Before, it stayed in **Your call** though nothing was wrong with it.
+
 ### A message to a session that has ended says so, also when the session was started again in between or never took its first task
 
 - **Fixed** The line on a waiting message now says "has ended" in two more cases. The session was started again and ended again, or it ended before it took its first task. Before, the line said "is still starting", and you waited for a start that did not come.

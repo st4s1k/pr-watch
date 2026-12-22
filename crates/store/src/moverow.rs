@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::ops::Range;
 
 use prw_types::clock;
 use prw_types::failure::Failure;
@@ -121,6 +122,21 @@ impl MoveRow {
             )
             .map_err(broken)
         })
+    }
+
+    pub fn last_left(
+        conn: &impl AsRx,
+        tbl: &str,
+        state: &str,
+        keys: &Range<&str>,
+    ) -> Result<Option<i64>, Failure> {
+        conn.as_rx()
+            .query_row(
+                "SELECT max(at) FROM moves WHERE tbl = ?1 AND frm = ?2 AND key >= ?3 AND key < ?4 AND refused = 0",
+                [tbl, state, keys.start, keys.end],
+                |row| row.get(0),
+            )
+            .map_err(broken)
     }
 
     fn shelved<T>(

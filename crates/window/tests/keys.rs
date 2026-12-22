@@ -1,4 +1,4 @@
-use crate::common::answered;
+use crate::common::{answered, fresh};
 use eframe::egui::os::OperatingSystem;
 use eframe::egui::{self, Event, Key, Modifiers, RawInput};
 use egui_kittest::{kittest::Queryable, Harness};
@@ -10,7 +10,6 @@ use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::settings::Section;
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
@@ -82,14 +81,6 @@ impl Opened {
         self.harness.get_by_label(label).click();
         self.harness.run_steps(3);
     }
-}
-
-fn fresh(name: &str) -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("keys");
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join(name);
-    let _ = std::fs::remove_file(&file);
-    file
 }
 
 fn open(name: &str, kept_now: &[(&str, &str)], reply: Result<String, String>) -> Opened {

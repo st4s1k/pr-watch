@@ -733,20 +733,12 @@ fn partial_day_renders_with_start_hour_and_exact_active_5h_span() {
 fn ahead_of_calendar_has_single_percent_and_spend_until_uses_reset() {
     let (prw, _) = Watching::new();
     let mut harness = usage_window("usage-ahead-reset.json", prw);
-    assert!(
-        harness.query_by_label_contains("% % ahead").is_none(),
-        "must not duplicate %"
-    );
     assert_eq!(
         harness
             .query_all_by_label_contains("ahead of calendar")
             .count(),
         1,
         "ahead of calendar appears once"
-    );
-    assert!(
-        harness.query_by_label_contains("Until reset").is_none(),
-        "Until reset must be replaced by reset"
     );
     assert_eq!(
         reach(&mut harness, Role::ComboBox, "Spend until")

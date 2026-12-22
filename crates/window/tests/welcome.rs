@@ -1,3 +1,4 @@
+use crate::common::fresh;
 use eframe::egui::{self, Role};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -31,14 +32,6 @@ fn welcome(body: &str) -> Welcome {
 
 fn nothing() -> Welcome {
     Welcome::default()
-}
-
-fn fresh(name: &str) -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("welcome");
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join(name);
-    let _ = std::fs::remove_file(&file);
-    file
 }
 
 struct Lacking {

@@ -1,6 +1,6 @@
 use crate::common;
 
-use common::scrolled_click;
+use common::{fresh, scrolled_click};
 use eframe::egui::{self, OutputCommand};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -19,7 +19,6 @@ use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::Prw;
 use std::collections::VecDeque;
-use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 
@@ -179,14 +178,6 @@ impl Prw for Recorder {
         log.sign_ins.push(target);
         log.answer("")
     }
-}
-
-fn fresh(name: &str) -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("errors");
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join(name);
-    let _ = std::fs::remove_file(&file);
-    file
 }
 
 fn window(name: &str, recorder: Recorder) -> Harness<'static, App> {

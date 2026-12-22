@@ -1,3 +1,4 @@
+use crate::common::fresh;
 #[cfg(feature = "plus")]
 use eframe::egui::{Context, ViewportCommand};
 use eframe::egui::{Key, Modifiers, Role, ViewportEvent, ViewportId};
@@ -36,14 +37,6 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
-
-fn fresh(name: &str) -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("frame");
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join(name);
-    let _ = std::fs::remove_file(&file);
-    file
-}
 
 fn value(frame: &FrameLayout) -> Value {
     serde_json::to_value(frame).unwrap()

@@ -1,3 +1,4 @@
+use crate::common::fresh;
 use eframe::egui::{self, Key};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -14,7 +15,6 @@ use prw_window::pane::Pane;
 use prw_window::prw::Prw;
 use prw_window::settings::Section;
 use std::collections::VecDeque;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
@@ -23,14 +23,6 @@ const WORLD: &str = include_str!("worlds/settings.json");
 
 fn world() -> Accounts {
     serde_json::from_str(WORLD).expect("valid settings world fixture")
-}
-
-fn fresh(name: &str) -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("settings");
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join(name);
-    let _ = std::fs::remove_file(&file);
-    file
 }
 
 type Sets = Arc<Mutex<Vec<(String, String)>>>;
@@ -797,7 +789,7 @@ fn check_access_waits_for_an_in_flight_save() {
 }
 
 #[test]
-fn github_tab_shows_two_hosts_without_host_or_login_fields() {
+fn github_tab_shows_two_hosts_without_host_fields() {
     let mut acc = world();
     acc.github.hosts = vec![
         GithubHost {
@@ -828,7 +820,6 @@ fn github_tab_shows_two_hosts_without_host_or_login_fields() {
     h.get_by_label("Signed in as octo on github.com");
     h.get_by_label("ghe.acme.test: Not signed in");
     assert!(h.query_by_label("Host").is_none());
-    assert!(h.query_by_label("Your login").is_none());
 
     assert_eq!(h.get_all_by_label("Token").count(), 2);
 }

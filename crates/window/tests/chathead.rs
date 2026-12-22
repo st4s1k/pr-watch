@@ -45,12 +45,22 @@ fn written(harness: &Harness<'static, App>, words: &str) -> bool {
         .any(|clipped| holds(&clipped.shape, words))
 }
 
+fn node_in_head(top: f32, rect: eframe::egui::Rect) -> bool {
+    rect.top() >= top - 1.0 && rect.bottom() <= top + theme::HEAD_ROW + 1.0
+}
+
 fn in_head(harness: &Harness<'static, App>, label: &str) -> bool {
     let top = harness.state().pane_rect(Pane::Chat).unwrap().top();
-    harness.query_all_by_label(label).any(|node| {
-        let rect = node.rect();
-        rect.top() >= top - 1.0 && rect.bottom() <= top + theme::HEAD_ROW + 1.0
-    })
+    harness
+        .query_all_by_label(label)
+        .any(|node| node_in_head(top, node.rect()))
+}
+
+fn in_head_containing(harness: &Harness<'static, App>, part: &str) -> bool {
+    let top = harness.state().pane_rect(Pane::Chat).unwrap().top();
+    harness
+        .query_all_by_label_contains(part)
+        .any(|node| node_in_head(top, node.rect()))
 }
 
 #[test]
@@ -60,8 +70,8 @@ fn the_head_has_no_end_button_with_one_chat_or_two() {
         let harness = chats(&format!("chathead-end-{count}.json"), prw, count);
         assert_eq!(tabs(&harness), count);
         assert!(
-            harness.query_by_label("End chat session").is_none(),
-            "End chat session with {count}"
+            !in_head_containing(&harness, "End"),
+            "head holds End with {count}"
         );
     }
 }

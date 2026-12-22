@@ -1,5 +1,5 @@
-use crate::common::push_texts;
 use crate::common::watching::part;
+use crate::common::{fresh, push_texts};
 use eframe::egui::{self, ViewportId};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -35,14 +35,6 @@ fn world() -> MyPrs {
 
 fn grouped() -> MyPrs {
     serde_json::from_str::<MyPrs>(GROUPED).expect("valid grouped world fixture")
-}
-
-fn fresh(name: &str) -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("myprs");
-    std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join(name);
-    let _ = std::fs::remove_file(&file);
-    file
 }
 
 type RecordedActions = Arc<Mutex<Vec<CardAction>>>;

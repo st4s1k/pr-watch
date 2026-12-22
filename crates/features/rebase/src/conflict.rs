@@ -307,13 +307,15 @@ impl<'a> ConflictJob<'a> {
     ) -> (bool, String) {
         let (key, toast) = (pr.to_string(), pr.shown());
         let refused = lane.read(|ctx| {
-            let Ok(pr) = PullRequest::load(ctx, &key) else {
-                return Some(format!("{toast} is not one of your open PRs"));
+            let state = match PullRequest::read(ctx, &key) {
+                Ok(Some(pr)) => pr.state(),
+                Ok(None) => return Some(format!("{toast} is not one of your open PRs")),
+                Err(why) => return Some(format!("{toast}: {}", why.line)),
             };
-            let Ok(picture) = ctx.picture(&key) else {
-                return Some(format!("{toast} is not one of your open PRs"));
+            let picture = match ctx.picture(&key) {
+                Ok(picture) => picture,
+                Err(why) => return Some(format!("{toast}: {}", why.line)),
             };
-            let state = pr.state();
             match presses::solve(state, &picture) {
                 Ok(()) => None,
                 Err(SolveRefusal::NotYours) => Some(format!("{toast} is not one of your open PRs")),

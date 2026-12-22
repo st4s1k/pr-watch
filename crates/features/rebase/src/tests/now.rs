@@ -348,6 +348,21 @@ fn rebase_now_asking_about_a_picture_it_cannot_read_refuses_and_moves_nothing() 
 }
 
 #[test]
+fn rebase_now_on_a_state_it_cannot_read_says_so_and_moves_nothing() {
+    for ask in [true, false] {
+        let mut world = behind("unread-state", Pr::YourCall, true);
+        world.damage_state(KEY);
+        let mut mocks = Mocks::default();
+        mocks.git.expect_push_leased().never();
+        let (ok, got) = press(&mut world, &mocks, &[KEY], ask);
+        assert!(!ok, "{got}");
+        assert_eq!(world.moved_by_you("rebase_again"), 0);
+        assert!(message(&got).contains("no_such_state"), "{got}");
+        assert!(!message(&got).contains("not one of your open PRs"), "{got}");
+    }
+}
+
+#[test]
 fn rebase_now_that_cannot_read_the_sessions_refuses_and_moves_nothing() {
     for ask in [true, false] {
         let mut world = behind("unread-sessions", Pr::YourCall, true);

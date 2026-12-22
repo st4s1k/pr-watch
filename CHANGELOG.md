@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Rebase now and Solve say when PR Watch cannot read your PR
+
+- **Fixed** When PR Watch cannot read the state it stored for your PR, **Rebase now** and **Solve** now give that reason. **Solve** also gives the reason when it cannot read the PR's stored facts. Before, they said the PR was not one of your open PRs, although it was.
+
 ### When a review stops and PR Watch tries it again, its note on GitHub says so
 
 - **Fixed** When a review stops and PR Watch tries it once more by itself, its note on the PR now says "It tries once more by itself." Before, the note told the author that a new push starts another review, although no push was needed.

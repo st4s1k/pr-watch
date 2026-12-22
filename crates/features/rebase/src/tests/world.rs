@@ -327,6 +327,19 @@ impl World {
         assert_eq!(damaged, 1, "no picture of {key} is kept");
     }
 
+    pub fn damage_state(&self, key: &str) {
+        let damaged = self
+            .conn
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE states SET state = 'no_such_state' WHERE tbl = ?1 AND key = ?2",
+                    [PR, key],
+                )
+            })
+            .unwrap();
+        assert_eq!(damaged, 1, "no state of {key} is kept");
+    }
+
     pub fn pictured(&mut self, key: &str) -> Picture {
         self.ctx(NOW).picture(key).unwrap()
     }

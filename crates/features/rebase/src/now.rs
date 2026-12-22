@@ -197,8 +197,10 @@ impl Pressed<'_> {
 
     fn refusal(&self, ctx: &Ctx, under: &Result<Option<Under>, Failure>) -> Option<String> {
         let key = self.key;
-        let Ok(state) = PullRequest::load(ctx, key).map(|pr| pr.state()) else {
-            return Some("not one of your open PRs".into());
+        let state = match PullRequest::read(ctx, key) {
+            Ok(Some(pr)) => pr.state(),
+            Ok(None) => return Some("not one of your open PRs".into()),
+            Err(why) => return Some(why.line),
         };
         let picture = match ctx.picture(key) {
             Ok(picture) => picture,

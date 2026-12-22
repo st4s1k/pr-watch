@@ -268,16 +268,47 @@ fn solve_press_refuses_a_fork_with_no_git_calls() {
     card.main_diff.conflicts = true;
     card.branch_state.fork = true;
     world.pr(KEY, Pr::ConflictsWithMain, card);
+    let said = solve_refused_with_no_git_calls(&mut world);
+    assert!(
+        said.contains("its branch lives in a fork: solve it there"),
+        "{said}"
+    );
+}
+
+fn solve_refused_with_no_git_calls(world: &mut World) -> String {
     let mocks = Mocks::default();
     let state_dir = world.state_dir.clone();
     let mut ctx = world.ctx(NOW);
     let lane = prw_pr::lane::DirectCtx::on(&mut ctx);
     let (ok, said) = ConflictJob::press_in(&lane, Ok(mocks.rebases(&state_dir)), &key());
     assert!(!ok, "{said}");
-    assert!(
-        said.contains("its branch lives in a fork: solve it there"),
-        "{said}"
-    );
+    said
+}
+
+#[test]
+fn solve_press_on_a_state_it_cannot_read_says_so() {
+    let mut world = solving("solve-unread-state");
+    world.damage_state(KEY);
+    let said = solve_refused_with_no_git_calls(&mut world);
+    assert!(said.starts_with("orders #167: "), "{said}");
+    assert!(said.contains("no_such_state"), "{said}");
+    assert!(!said.contains("not one of your open PRs"), "{said}");
+}
+
+#[test]
+fn solve_press_on_a_picture_it_cannot_read_says_so() {
+    let mut world = solving("solve-unread-picture");
+    world.damage_picture(KEY);
+    let why = world.ctx(NOW).picture(KEY).unwrap_err().line;
+    let said = solve_refused_with_no_git_calls(&mut world);
+    assert_eq!(said, format!("orders #167: {why}"));
+}
+
+#[test]
+fn solve_press_on_an_unknown_pr_says_it_is_not_yours() {
+    let mut world = World::new("solve-unknown");
+    let said = solve_refused_with_no_git_calls(&mut world);
+    assert_eq!(said, "orders #167 is not one of your open PRs");
 }
 
 fn solved_but_not_pushed(name: &str) -> World {

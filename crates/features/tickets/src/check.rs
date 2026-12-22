@@ -283,7 +283,7 @@ impl Check<'_> {
         );
         lines.extend(NewComments { board, data, now }.follow(reg, conn));
         MergeAfters { board }.follow(conn);
-        lines.extend(Remind { run }.run(reg, conn, now));
+        lines.extend(Remind { run }.run(reg, conn, shelf, now));
         lines
     }
 

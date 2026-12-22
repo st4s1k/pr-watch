@@ -24,6 +24,7 @@ fn a_stay_reminds_once_after_its_hours_and_never_when_stale() {
 mod tables {
     use super::*;
     use prw_core::session::Kind;
+    use prw_pr::picture::Picture;
     use prw_sessions::Session;
     use prw_store::store;
     use std::sync::{Arc, Mutex};
@@ -73,6 +74,28 @@ mod tables {
                 .unwrap();
         }
 
+        fn keep_facts(&self, key: &str, mine: bool) {
+            let facts = serde_json::to_string(&Picture {
+                mine,
+                ..Default::default()
+            })
+            .unwrap();
+            keep::Keep::on(&self.conn)
+                .put_picture("pr", key, SINCE, &facts)
+                .unwrap();
+        }
+
+        fn park(&self, tbl: &str, key: &str, at: i64) {
+            self.conn
+                .write(|tx| {
+                    tx.exec(
+                        "UPDATE states SET parked = 1, parked_at = ?3 WHERE tbl = ?1 AND key = ?2",
+                        prw_store::store::params![tbl, key, at],
+                    )
+                })
+                .unwrap();
+        }
+
         fn run(&mut self, now: i64) -> Vec<String> {
             let parts = crate::runparts::RunParts::new();
             Remind {
@@ -81,11 +104,15 @@ mod tables {
                     ..parts.run(&self.state_dir, None)
                 },
             }
-            .run(&self.reg, &mut self.conn, now)
+            .run(&self.reg, &mut self.conn, &PictureShelf::new(), now)
         }
 
         fn told(&self) -> usize {
             self.notices.lock().unwrap().len()
+        }
+
+        fn message(&self) -> String {
+            self.notices.lock().unwrap()[0].message.clone()
         }
 
         fn card(&self) -> String {
@@ -178,5 +205,78 @@ mod tables {
         world.keep("pr", "orders#167", "held");
         assert_eq!(world.run(SINCE + 5 * HOUR), Vec::<String>::new());
         assert_eq!(world.told(), 0);
+    }
+
+    #[test]
+    fn a_pr_or_an_item_reminds_only_when_the_pr_is_yours() {
+        let cases = [
+            ("pr", "orders#167", "waits_for_approval"),
+            ("pr", "orders#167", "checks_running"),
+            ("item", "orders#167/t1", "your_call"),
+        ];
+        for (tbl, key, state) in cases {
+            for (mine, reminders) in [(false, 0), (true, 1)] {
+                let mut world = World::new(&format!("whose-{state}-{mine}"));
+                world.keep(tbl, key, state);
+                world.keep_facts("orders#167", mine);
+                world.run(SINCE + 5 * HOUR);
+                assert_eq!(world.told(), reminders, "{tbl} in {state}, mine: {mine}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_pr_whose_facts_cannot_be_read_waits_for_the_next_check() {
+        let mut world = World::new("unreadable");
+        world.keep("pr", "orders#167", "waits_for_approval");
+        keep::Keep::on(&world.conn)
+            .put_picture("pr", "orders#167", SINCE, "not facts")
+            .unwrap();
+        world.run(SINCE + 5 * HOUR);
+        assert_eq!(world.told(), 0, "nobody knows whose PR it is");
+        world.keep_facts("orders#167", true);
+        world.run(SINCE + 5 * HOUR + 60);
+        assert_eq!(world.told(), 1);
+    }
+
+    #[test]
+    fn a_parked_step_reminds_once_four_hours_after_it_was_parked() {
+        let mut world = World::new("parked-step");
+        world.keep("step", "PRJ-2", "test");
+        world.park("step", "PRJ-2", SINCE + HOUR);
+        world.run(SINCE + 4 * HOUR + 1800);
+        assert_eq!(world.told(), 0, "parked for 3 h 30 min");
+        world.run(SINCE + 5 * HOUR + 60);
+        assert_eq!(world.told(), 1, "parked for 4 h 1 min");
+        assert_eq!(world.message(), "PRJ-2 waits for you · Parked for 4 h.");
+        world.run(SINCE + 5 * HOUR + 120);
+        assert_eq!(world.told(), 1, "one stay reminds once");
+        assert!(
+            Remind::said(&world.conn, "step", "PRJ-2", SINCE).starts_with("reminded "),
+            "the card says it"
+        );
+    }
+
+    #[test]
+    fn a_step_parked_at_no_known_time_counts_from_its_start() {
+        let mut world = World::new("parked-no-time");
+        world.keep("step", "PRJ-2", "test");
+        world.park("step", "PRJ-2", 0);
+        world.reminds_at_four_hours_and_not_before();
+    }
+
+    #[test]
+    fn a_parked_pr_and_a_parked_step_that_is_over_or_unknown_stay_silent() {
+        for (tbl, key, state) in [
+            ("pr", "orders#167", "waits_for_approval"),
+            ("step", "PRJ-2", "done"),
+            ("step", "PRJ-2", ""),
+        ] {
+            let mut world = World::new(&format!("silent-{tbl}-{state}"));
+            world.keep(tbl, key, state);
+            world.park(tbl, key, SINCE);
+            world.run(SINCE + 5 * HOUR);
+            assert_eq!(world.told(), 0, "{tbl} in {state:?}");
+        }
     }
 }

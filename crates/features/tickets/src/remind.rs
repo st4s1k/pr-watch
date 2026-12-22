@@ -1,16 +1,20 @@
 use crate::claims::Claims;
+use crate::flow::TABLE;
 use crate::steps::Steps;
 use crate::ticketrun::TicketRun;
 use prw_core::config::Settings;
 use prw_core::log::{self, OrLog};
 use prw_core::notify::Notice;
+use prw_core::table::StateDef;
 use prw_pr::autofix::FixOwner;
+use prw_pr::pictureshelf::PictureShelf;
 use prw_sessions::record::Record;
 use prw_store::door;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
+use prw_types::failure::Failure;
 use prw_types::whole::Whole;
 use serde_json::{json, Value};
 
@@ -27,8 +31,53 @@ struct Waiting {
     key: String,
     state: String,
     word: String,
+    stay: i64,
     since: i64,
     pr: String,
+}
+
+impl Waiting {
+    fn of_row(
+        reg: &Registry,
+        conn: &Db,
+        fix: &FixOwner<'_>,
+        row: door::StateRow,
+    ) -> Option<Waiting> {
+        let def = *reg.table(&row.tbl)?.state(&row.state)?;
+        let step = row.tbl == TABLE;
+        let (word, since) = if row.parked {
+            let at = if row.parked_at == 0 {
+                row.since
+            } else {
+                row.parked_at
+            };
+            (step && !def.end).then_some(("Parked", at))?
+        } else {
+            let own_done = step
+                && matches!(row.state.as_str(), "moving_jira" | "done")
+                && Claims::own_task(conn, &row.key).is_some()
+                && !Steps::pressed(conn, &row.key);
+            let reminds = fix.lived(&row.tbl, &row.key, row.since, def).reminds();
+            (reminds || own_done).then_some((def.word, row.since))?
+        };
+        Some(Waiting {
+            pr: pr_of(&row.tbl, &row.key),
+            tbl: row.tbl,
+            key: row.key,
+            state: row.state,
+            word: word.to_string(),
+            stay: row.since,
+            since,
+        })
+    }
+
+    fn on_teammates_pr(&self, conn: &Db, shelf: &PictureShelf) -> Result<bool, Failure> {
+        let pr = pr_of(&self.tbl, &self.key);
+        if pr.is_empty() {
+            return Ok(false);
+        }
+        Ok(shelf.get(conn, &pr)?.is_some_and(|facts| !facts.mine))
+    }
 }
 
 pub fn due(since: i64, now: i64, after: i64, reminded: Option<i64>) -> Option<i64> {
@@ -75,60 +124,70 @@ impl Remind<'_> {
         }
     }
 
-    fn waiting(reg: &Registry, conn: &Db, settings: &Settings) -> Vec<Waiting> {
+    fn waiting(reg: &Registry, conn: &Db, settings: &Settings) -> Result<Vec<Waiting>, Failure> {
         let fix = FixOwner::of(conn, settings.auto_fix());
-        let kind =
-            |tbl: &str, state: &str| reg.table(tbl).and_then(|table| table.state(state)).copied();
-        let mut waiting = Vec::new();
-        for one in door::KeyState::list(conn, reg, None).unwrap_or_default() {
-            let Some(since) = clock::parse(&one.since).filter(|_| !one.parked) else {
-                continue;
-            };
-            let reminds = kind(&one.tbl, &one.state)
-                .is_some_and(|def| fix.lived(&one.tbl, &one.key, since, def).reminds());
-            let own_done = one.tbl == "step"
-                && matches!(one.state.as_str(), "moving_jira" | "done")
-                && Claims::own_task(conn, &one.key).is_some()
-                && !Steps::pressed(conn, &one.key);
-            if reminds || own_done {
-                let pr = pr_of(&one.tbl, &one.key);
-                waiting.push(Waiting {
-                    tbl: one.tbl,
-                    key: one.key,
-                    state: one.state,
-                    word: one.word,
-                    since,
-                    pr,
-                });
-            }
-        }
+        let mut waiting: Vec<Waiting> = door::StateRow::list(conn)?
+            .into_iter()
+            .filter_map(|row| Waiting::of_row(reg, conn, &fix, row))
+            .collect();
+        let sessions = reg.table("session");
         for session in Record::live(conn).unwrap_or_default() {
-            if kind("session", &session.state).is_some_and(|def| def.reminds()) {
+            let def = sessions.and_then(|table| table.state(&session.state));
+            if def.is_some_and(StateDef::reminds) {
+                let since = session.event_at.max(session.began);
                 waiting.push(Waiting {
                     tbl: "session".into(),
                     word: prw_sessions::Session::state_word(&session.state),
-                    since: session.event_at.max(session.began),
+                    stay: since,
+                    since,
                     key: session.id.to_string(),
                     state: session.state,
                     pr: session.pr,
                 });
             }
         }
-        waiting
+        Ok(waiting)
     }
 
-    pub fn run(&self, reg: &Registry, conn: &mut Db, now: i64) -> Vec<String> {
+    pub fn run(
+        &self,
+        reg: &Registry,
+        conn: &mut Db,
+        shelf: &PictureShelf,
+        now: i64,
+    ) -> Vec<String> {
         let after = self.hours();
         let settings = Settings::of(self.run.state_dir);
         let mut lines = Vec::new();
-        for one in Self::waiting(reg, conn, &settings) {
-            let since = one.since;
-            let stay = Self::reminded(conn, &one.tbl, &one.key).map(|(stay, _)| stay);
-            let Some(waited) = due(since, now, after, stay) else {
+        let waiting = match Self::waiting(reg, conn, &settings) {
+            Ok(waiting) => waiting,
+            Err(why) => {
+                log::action(&format!(
+                    "remind: the states could not be read, no reminder in this check: {why}"
+                ));
+                return lines;
+            }
+        };
+        for one in waiting {
+            let told = Self::reminded(conn, &one.tbl, &one.key)
+                .filter(|(stay, _)| *stay == one.stay)
+                .map(|_| one.since);
+            let Some(waited) = due(one.since, now, after, told) else {
                 continue;
             };
             if !settings.tells_at(now) {
                 continue;
+            }
+            match one.on_teammates_pr(conn, shelf) {
+                Ok(false) => {}
+                Ok(true) => continue,
+                Err(why) => {
+                    log::action(&format!(
+                        "{} {}: no reminder in this check, its PR could not be read: {why}",
+                        one.tbl, one.key
+                    ));
+                    continue;
+                }
             }
             let card = one.pr.replacen('#', "/", 1);
             self.run.notifier.send(
@@ -139,7 +198,7 @@ impl Remind<'_> {
                     ..Default::default()
                 },
             );
-            let record = json!({"since": since, "at": now});
+            let record = json!({"since": one.stay, "at": now});
             keep::Keep::on(conn)
                 .note_put(KIND, &slot(&one.tbl, &one.key), &record.to_string())
                 .or_log("remind note");

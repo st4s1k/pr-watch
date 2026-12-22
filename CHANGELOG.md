@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The 4-hour reminder no longer says that a teammate's PR waits for you, and it does tell you about a parked ticket
+
+- **Fixed** The reminder after 4 hours now comes only for your own PRs. Before, nearly every open PR of a teammate sent one too. A parked ticket, which only you can clear, now reminds you once, 4 hours after it was parked.
+
 ### Opening a stacked PR works after its base PR amended
 
 - **Fixed** `prw pr-staged` no longer fails with a conflict when the base PR was amended, once or more, while a stacked ticket was built.

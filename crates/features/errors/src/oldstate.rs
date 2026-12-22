@@ -8,7 +8,9 @@ use prw_core::programs::Programs;
 use prw_store::check::Round;
 use prw_store::keep;
 use prw_types::computer::Computer;
+use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
+use prw_types::System;
 
 use crate::{Record, Report};
 
@@ -31,16 +33,18 @@ impl OldState<'_> {
             named.push(user.join("Library/Application Support/PR Watch/state"));
         }
         let settings = Settings::of(state_dir);
-        if let Some(old) = settings.setting("state_dir").as_str() {
-            named.push(PathBuf::from(old));
-        }
-        if let Some(tickets) = settings.setting("tickets_dir").as_str() {
-            named.push(Path::new(tickets).join(StateDir::FOLDER));
-        }
-        let current = prw_types::hostpath::HostPath::canonical_or(state_dir);
+        let folder_of = |key: &str| {
+            let setting = settings.setting(key);
+            let text = setting.as_str()?.trim();
+            (!text.is_empty())
+                .then(|| HostPath::expand_home(System::current(), text, self.home.as_deref()))
+        };
+        named.extend(folder_of("state_dir"));
+        named.extend(folder_of("tickets_dir").map(|tickets| tickets.join(StateDir::FOLDER)));
+        let current = HostPath::canonical_or(state_dir);
         let mut found: Vec<PathBuf> = named
             .iter()
-            .filter_map(|folder| prw_types::hostpath::HostPath::canonical(folder).ok())
+            .filter_map(|folder| HostPath::canonical(folder).ok())
             .filter(|folder| folder.is_dir() && *folder != current)
             .collect();
         found.sort();

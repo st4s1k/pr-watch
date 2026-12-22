@@ -1,5 +1,6 @@
 use super::*;
 use prw_core::programs::MockPrograms;
+use serde_json::json;
 use std::fs;
 use std::sync::{Arc, Mutex};
 
@@ -18,16 +19,29 @@ impl Home {
         }
         Home {
             state: StateDir::new(folder.join(".pr-watch")),
-            folder: prw_types::hostpath::HostPath::canonical(&folder).unwrap(),
+            folder: HostPath::canonical(&folder).unwrap(),
         }
     }
 
     fn old(&self) -> PathBuf {
-        let old = self
-            .folder
-            .join("Library/Application Support/PR Watch/state");
-        fs::create_dir_all(&old).unwrap();
-        prw_types::hostpath::HostPath::canonical(&old).unwrap()
+        self.made("Library/Application Support/PR Watch/state")
+    }
+
+    fn made(&self, inside: &str) -> PathBuf {
+        let folder = self.folder.join(inside);
+        fs::create_dir_all(&folder).unwrap();
+        HostPath::canonical(&folder).unwrap()
+    }
+
+    fn old_folders_with(&self, setting: &str, value: &str) -> Vec<PathBuf> {
+        fs::write(self.state.config(), json!({ setting: value }).to_string()).unwrap();
+        let programs = programs_answering(|_| Ok(String::new()));
+        OldState {
+            state_dir: &self.state,
+            home: Some(self.folder.clone()),
+            programs: &programs,
+        }
+        .old_folders()
     }
 
     fn protected(&self) -> Vec<PathBuf> {
@@ -167,6 +181,55 @@ fn a_folder_whose_users_could_not_be_read_is_not_called_unused() {
     assert!(
         !said.iter().any(|line| line.contains("nothing uses it")),
         "ps did not answer, yet the folder is called unused and rm -rf is offered: {said:?}"
+    );
+    let _ = fs::remove_dir_all(&home.folder);
+}
+
+#[test]
+fn the_old_folder_in_a_tickets_folder_written_with_a_tilde_is_found() {
+    let home = Home::new("tilde-tickets");
+    let old = home.made("tickets/.pr-watch");
+    assert_eq!(home.old_folders_with("tickets_dir", "~/tickets"), vec![old]);
+    let _ = fs::remove_dir_all(&home.folder);
+}
+
+#[test]
+fn an_old_state_folder_written_with_a_tilde_is_found() {
+    let home = Home::new("tilde-state");
+    let old = home.made("old-state");
+    assert_eq!(home.old_folders_with("state_dir", "~/old-state"), vec![old]);
+    let _ = fs::remove_dir_all(&home.folder);
+}
+
+#[test]
+fn the_old_folder_in_a_tickets_folder_written_as_a_whole_path_is_found() {
+    let home = Home::new("whole-tickets");
+    let old = home.made("tickets/.pr-watch");
+    assert_eq!(
+        home.old_folders_with("tickets_dir", home.folder.join("tickets").to_str().unwrap()),
+        vec![old]
+    );
+    let _ = fs::remove_dir_all(&home.folder);
+}
+
+#[test]
+fn an_empty_tickets_folder_names_no_old_folder() {
+    let home = Home::new("no-tickets");
+    home.made("run-from/.pr-watch");
+    std::env::set_current_dir(home.folder.join("run-from")).unwrap();
+    assert_eq!(
+        home.old_folders_with("tickets_dir", ""),
+        Vec::<PathBuf>::new()
+    );
+    let _ = fs::remove_dir_all(&home.folder);
+}
+
+#[test]
+fn the_current_state_folder_is_not_an_old_one_when_the_tickets_folder_is_home() {
+    let home = Home::new("home-tickets");
+    assert_eq!(
+        home.old_folders_with("tickets_dir", "~"),
+        Vec::<PathBuf>::new()
     );
     let _ = fs::remove_dir_all(&home.folder);
 }

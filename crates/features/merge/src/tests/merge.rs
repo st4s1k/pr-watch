@@ -2,7 +2,7 @@ use prw_core::githost::{MergeMethod, MockGitHost, Wrote};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 
-use crate::world::{approved, World};
+use crate::world::World;
 
 use super::*;
 
@@ -20,7 +20,7 @@ fn host() -> MockGitHost {
 #[test]
 fn merge_shell_merges_once_and_again_moves_refused_to_merging() {
     let mut world = World::new("merged-shell");
-    world.pr(KEY, Pr::Merging, approved("a000167"));
+    world.pr(KEY, Pr::Merging, Picture::approved_at("a000167"));
     let mut host = host();
     host.expect_merge()
         .withf(|repo, number, method, head| {
@@ -40,7 +40,7 @@ fn merge_shell_merges_once_and_again_moves_refused_to_merging() {
     assert_eq!(world.state(KEY), Pr::Merged);
 
     let next = "orders#168";
-    world.pr(next, Pr::Merging, approved("a000168"));
+    world.pr(next, Pr::Merging, Picture::approved_at("a000168"));
     world.enter(next, Pr::MergeRefused);
     let (first, _) = Merge::again(&mut world.ctx(NOON), next);
     assert!(first);
@@ -52,7 +52,7 @@ fn merge_shell_merges_once_and_again_moves_refused_to_merging() {
 #[test]
 fn a_pause_saved_through_a_second_db_mid_step_stops_a_merge() {
     let mut world = World::new("pause-mid-step");
-    world.pr(KEY, Pr::Merging, approved("a000167"));
+    world.pr(KEY, Pr::Merging, Picture::approved_at("a000167"));
     let mut second = prw_store::store::open(&world.state_dir.db()).unwrap();
     let mut host = host();
     host.expect_merge().times(0);
@@ -78,7 +78,7 @@ fn a_pause_saved_through_a_second_db_mid_step_stops_a_merge() {
 #[test]
 fn a_merge_during_a_github_pause_waits_without_counting_a_refusal() {
     let mut world = World::new("merge-paused");
-    world.pr(KEY, Pr::Merging, approved("a000167"));
+    world.pr(KEY, Pr::Merging, Picture::approved_at("a000167"));
     let mut host = host();
     host.expect_merge().times(1).returning(|_, _, _, _| {
         Wrote::Unreached(prw_core::githost::Why(
@@ -99,7 +99,7 @@ fn a_merge_during_a_github_pause_waits_without_counting_a_refusal() {
 #[test]
 fn picture_moved_in_push_is_seen_by_merge_in_the_same_round() {
     let mut world = World::new("moved-same-round");
-    world.pr(KEY, Pr::Merging, approved("a000167"));
+    world.pr(KEY, Pr::Merging, Picture::approved_at("a000167"));
     let new_head: prw_types::CommitSha = "b000167".parse().unwrap();
 
     let mut ctx = world.ctx(NOON);
@@ -118,7 +118,7 @@ fn picture_moved_in_push_is_seen_by_merge_in_the_same_round() {
 #[test]
 fn picture_written_by_another_connection_mid_round_is_seen_by_merge() {
     let mut world = World::new("fresh-mid-round");
-    world.pr(KEY, Pr::Merging, approved("a000167"));
+    world.pr(KEY, Pr::Merging, Picture::approved_at("a000167"));
     let second = prw_store::store::open(&world.state_dir.db()).unwrap();
     let mut host = host();
     host.expect_merge()
@@ -132,7 +132,7 @@ fn picture_written_by_another_connection_mid_round_is_seen_by_merge() {
     let mut ctx = world.ctx(NOON);
     let _ = ctx.picture(KEY).unwrap();
 
-    let mut updated = approved("b000167");
+    let mut updated = Picture::approved_at("b000167");
     updated.key = KEY.into();
     updated.mine = true;
     prw_store::keep::Keep::on(&second)
@@ -151,7 +151,7 @@ fn picture_written_by_another_connection_mid_round_is_seen_by_merge() {
 #[test]
 fn a_pr_that_turns_red_or_held_while_merging_is_not_merged() {
     let mut world = World::new("held-while-merging");
-    world.pr(KEY, Pr::Merging, approved("a000167"));
+    world.pr(KEY, Pr::Merging, Picture::approved_at("a000167"));
     let mut host_a = host();
     host_a.expect_merge().times(0);
     let mut ctx = world.ctx(NOON);
@@ -160,7 +160,7 @@ fn a_pr_that_turns_red_or_held_while_merging_is_not_merged() {
     assert_eq!(world.state(KEY), Pr::Merging);
 
     let mut world = World::new("red-while-merging");
-    let mut pic = approved("a000167");
+    let mut pic = Picture::approved_at("a000167");
     pic.approvals = 0;
     pic.merge_facts.review_decision = "CHANGES_REQUESTED".into();
     pic.reviews.clear();
@@ -202,10 +202,10 @@ fn assert_named_once_and_its_repo_waits(said: &[String]) {
 fn a_row_that_cannot_be_read_may_hide_a_merge_so_only_its_repo_waits_for_the_next_check() {
     let mut world = World::new("bad-row-mid-merge");
     world.watch(&["gadgets", "orders", "widgets"]);
-    world.pr("gadgets#1", Pr::Merging, approved("a000001"));
-    world.pr(KEY, Pr::Merging, approved("a000167"));
-    world.pr("orders#168", Pr::Merging, approved("a000168"));
-    world.pr("widgets#2", Pr::Merging, approved("a000002"));
+    world.pr("gadgets#1", Pr::Merging, Picture::approved_at("a000001"));
+    world.pr(KEY, Pr::Merging, Picture::approved_at("a000167"));
+    world.pr("orders#168", Pr::Merging, Picture::approved_at("a000168"));
+    world.pr("widgets#2", Pr::Merging, Picture::approved_at("a000002"));
     let db = world.state_dir.db();
     let mut host = host();
     host.expect_fold_notes_after_merge()
@@ -234,10 +234,10 @@ fn a_row_that_cannot_be_read_may_hide_a_merge_so_only_its_repo_waits_for_the_nex
 fn a_merging_pr_whose_picture_cannot_be_read_holds_only_the_merges_of_its_repo() {
     let mut world = World::new("bad-picture-merging");
     world.watch(&["orders", "widgets"]);
-    world.pr(KEY, Pr::Merging, approved("a000167"));
+    world.pr(KEY, Pr::Merging, Picture::approved_at("a000167"));
     world.damage_picture(KEY);
-    world.pr("orders#168", Pr::Merging, approved("a000168"));
-    world.pr("widgets#2", Pr::Merging, approved("a000002"));
+    world.pr("orders#168", Pr::Merging, Picture::approved_at("a000168"));
+    world.pr("widgets#2", Pr::Merging, Picture::approved_at("a000002"));
     let mut host = host();
     host.expect_fold_notes_after_merge()
         .returning(|_, _| Ok(()));
@@ -253,8 +253,8 @@ fn a_merging_pr_whose_picture_cannot_be_read_holds_only_the_merges_of_its_repo()
 #[test]
 fn a_key_that_does_not_parse_is_skipped_with_its_line() {
     let mut world = World::new("bad-key");
-    world.pr("no-key", Pr::Merging, approved("a000001"));
-    world.pr(KEY, Pr::Merging, approved("a000167"));
+    world.pr("no-key", Pr::Merging, Picture::approved_at("a000001"));
+    world.pr(KEY, Pr::Merging, Picture::approved_at("a000167"));
     let mut host = host();
     host.expect_fold_notes_after_merge()
         .returning(|_, _| Ok(()));
@@ -284,7 +284,7 @@ fn world_with_hours(name: &str) -> World {
 #[test]
 fn a_merge_of_the_app_waits_outside_the_working_hours() {
     let mut world = world_with_hours("night-app");
-    world.pr(KEY, Pr::Merging, approved("a000167"));
+    world.pr(KEY, Pr::Merging, Picture::approved_at("a000167"));
     let mut host = host();
     host.expect_merge().times(0);
 
@@ -297,8 +297,8 @@ fn a_merge_of_the_app_waits_outside_the_working_hours() {
 fn try_the_merge_again_merges_outside_the_working_hours_and_only_that_pr() {
     let mut world = world_with_hours("night-press");
     let waiting = "orders#101";
-    world.pr(waiting, Pr::Merging, approved("a000101"));
-    world.pr(KEY, Pr::Merging, approved("a000167"));
+    world.pr(waiting, Pr::Merging, Picture::approved_at("a000101"));
+    world.pr(KEY, Pr::Merging, Picture::approved_at("a000167"));
     world.enter(KEY, Pr::MergeRefused);
     let mut host = host();
     host.expect_merge()

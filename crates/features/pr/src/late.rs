@@ -3,6 +3,7 @@ use prw_core::state::State;
 use prw_core::table::StateDef;
 use prw_store::door::Kept;
 use prw_store::pass::Pass;
+use prw_store::power::Power;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::settings::hours_began;
@@ -62,7 +63,7 @@ impl<'a> Late<'a> {
         let state = self.fix.lived(tbl, key, since, def);
         let counted_from = match Pr::parse(def.id).filter(|_| tbl == PR) {
             Some(Pr::InReview) => self.review_waits_from(key, since)?,
-            Some(Pr::Merging | Pr::BehindMain) => Self::hours_counted_from(since, settings, now),
+            Some(Pr::Merging | Pr::BehindMain) => self.checks_wait_from(since, settings, now)?,
             _ => Some(since),
         };
         Ok(counted_from
@@ -70,12 +71,18 @@ impl<'a> Late<'a> {
             .then_some(state))
     }
 
-    fn hours_counted_from(since: i64, settings: &Settings, now: i64) -> Option<i64> {
+    fn checks_wait_from(
+        &self,
+        since: i64,
+        settings: &Settings,
+        now: i64,
+    ) -> Result<Option<i64>, Failure> {
         if !settings.working_at(now) {
-            return None;
+            return Ok(None);
         }
-        let began = hours_began(settings.working_hours(), now);
-        Some(began.map_or(since, |began| since.max(began)))
+        let hours = hours_began(settings.working_hours(), now);
+        let checks = Power::checks_since(self.conn)?;
+        Ok([Some(since), hours, checks].into_iter().flatten().max())
     }
 
     fn review_waits_from(&self, key: &str, since: i64) -> Result<Option<i64>, Failure> {

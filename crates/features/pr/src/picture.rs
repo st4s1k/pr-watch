@@ -511,6 +511,36 @@ pub struct Picture {
 }
 
 impl Picture {
+    #[cfg(feature = "mocks")]
+    pub fn approved_at(head: &str) -> Picture {
+        let head: Option<CommitSha> = head.parse().ok();
+        Picture {
+            head: head.clone(),
+            base: "main".into(),
+            main: "main".into(),
+            approvals: 1,
+            reviews: vec![
+                Review {
+                    mine: true,
+                    head: head.clone(),
+                    ..Review::default()
+                },
+                Review {
+                    by: "ann".into(),
+                    state: "APPROVED".into(),
+                    head,
+                    by_a_person: true,
+                    ..Review::default()
+                },
+            ],
+            merge_facts: MergeFacts {
+                review_decision: "APPROVED".into(),
+                ..MergeFacts::default()
+            },
+            ..Picture::default()
+        }
+    }
+
     pub fn head_str(&self) -> &str {
         self.head.as_ref().map_or("", CommitSha::as_str)
     }

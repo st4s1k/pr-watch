@@ -1,9 +1,11 @@
 use num_traits::ToPrimitive;
 use prw_core::config::Settings;
-use prw_types::settings;
 use prw_types::statedir::StateDir;
+use prw_types::{clock, settings, uncounted};
 
 pub const PAUSED_EVERY: f64 = 30.0;
+
+const LEAST_STOPPED_SECS: i64 = 30 * 60;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Timing {
@@ -67,6 +69,13 @@ impl Timing {
             Mode::Manual => 0,
             Mode::Every(secs) => secs,
         }
+    }
+
+    pub fn checks_stopped_after(&self, end: i64, now: i64) -> Option<i64> {
+        let every = |at| self.secs(clock::local_minutes(at));
+        let longest = i64::try_from(every(end).max(every(now))).unwrap_or(i64::MAX);
+        let allowed = longest.saturating_mul(2).max(LEAST_STOPPED_SECS);
+        (uncounted::awake(end, now) > allowed).then_some(allowed)
     }
 }
 

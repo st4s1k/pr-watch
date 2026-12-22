@@ -1,4 +1,4 @@
-use prw_store::power::Power;
+use prw_store::power::{Power, ROW};
 
 use super::*;
 
@@ -183,4 +183,95 @@ fn told_with_overlapping_steps_prints_round_wall_time() {
         told(&jira_first, "check: 1 repos, 1 PRs, 1 calls", start + 7_000),
         "check: 1 repos, 1 PRs, 1 calls, 7.0 s: Read GitHub 5.0 s, Act on each PR 1.0 s, Read Jira 5.0 s"
     );
+}
+
+const FIRST: &str = "2026-10-30T08:00:00Z";
+const MINUTE: i64 = 60;
+
+struct Entry<'a> {
+    row: Option<&'a str>,
+    started: &'a str,
+    ended: Option<&'a str>,
+}
+
+fn row_of_the_next_check(name: &str, config: &str, last: &Entry, waited: i64) -> Option<i64> {
+    let dir = StateDir::new(prw_types::fresh_dir(&format!("prw-row-{name}")));
+    std::fs::write(dir.config(), config).unwrap();
+    let mut entry = json!({"startedAt": last.started, "endedAt": last.ended, "steps": []});
+    if let Some(row) = last.row {
+        entry[ROW] = json!(row);
+    }
+    let conn = store::open(&dir.db()).unwrap();
+    keep::Keep::on(&conn)
+        .serve_put(KEY, &entry.to_string())
+        .unwrap();
+    let last_seen = clock::parse(last.ended.unwrap_or(last.started)).unwrap();
+    Steps::new(&dir).begin(last_seen + waited);
+    let row = Power::checks_since(&conn).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    row
+}
+
+const ENDED: Entry = Entry {
+    row: Some(FIRST),
+    started: "2026-10-30T09:59:00Z",
+    ended: Some("2026-10-30T10:00:00Z"),
+};
+
+#[test]
+fn a_check_a_minute_after_the_last_one_keeps_the_start_of_the_row() {
+    let row = row_of_the_next_check("soon", "{}", &ENDED, MINUTE);
+    assert_eq!(row, clock::parse(FIRST));
+}
+
+#[test]
+fn a_check_three_hours_after_the_last_one_starts_a_new_row() {
+    let row = row_of_the_next_check("gap", "{}", &ENDED, 180 * MINUTE);
+    assert_eq!(row, clock::parse("2026-10-30T13:00:00Z"));
+}
+
+#[test]
+fn a_check_inside_twice_a_long_interval_keeps_the_row() {
+    let config = r#"{"check_interval": 1800}"#;
+    let row = row_of_the_next_check("half-hour", config, &ENDED, 40 * MINUTE);
+    assert_eq!(row, clock::parse(FIRST));
+}
+
+#[test]
+fn in_manual_a_gap_of_over_30_minutes_ends_the_row() {
+    let config = r#"{"check_interval": 0}"#;
+    let kept = row_of_the_next_check("manual-in", config, &ENDED, 30 * MINUTE);
+    assert_eq!(kept, clock::parse(FIRST));
+    let new = row_of_the_next_check("manual-out", config, &ENDED, 31 * MINUTE);
+    assert_eq!(new, clock::parse("2026-10-30T10:31:00Z"));
+}
+
+#[test]
+fn a_check_that_never_ended_counts_with_its_start() {
+    let cut_off = Entry {
+        ended: None,
+        ..ENDED
+    };
+    let kept = row_of_the_next_check("cut-off-in", "{}", &cut_off, 5 * MINUTE);
+    assert_eq!(kept, clock::parse(FIRST));
+    let new = row_of_the_next_check("cut-off-out", "{}", &cut_off, 180 * MINUTE);
+    assert_eq!(new, clock::parse("2026-10-30T12:59:00Z"));
+}
+
+#[test]
+fn an_entry_of_an_older_version_starts_the_row_at_its_own_check() {
+    let older = Entry { row: None, ..ENDED };
+    let row = row_of_the_next_check("older", "{}", &older, MINUTE);
+    assert_eq!(row, clock::parse("2026-10-30T09:59:00Z"));
+}
+
+#[test]
+fn the_first_check_of_all_starts_a_row_and_its_end_keeps_it() {
+    let dir = StateDir::new(prw_types::fresh_dir("prw-row-first"));
+    let began = clock::parse(FIRST).unwrap();
+    Steps::new(&dir).begin(began);
+    Steps::new(&dir).failed("stopped", began + 30);
+    let conn = store::open(&dir.db()).unwrap();
+    assert_eq!(Power::checks_since(&conn).unwrap(), Some(began));
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -10,6 +10,7 @@ const SINCE: &str = "power-since";
 const OFF: &str = "off";
 
 pub const CHECK: &str = "check-steps";
+pub const ROW: &str = "rowStartedAt";
 
 const CHECK_LIMIT: i64 = 15 * 60;
 
@@ -51,6 +52,23 @@ impl<'a> Power<'a> {
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
             .is_some_and(|round| runs(&round, now))
+    }
+
+    pub fn checks_since(conn: &store::Db) -> Result<Option<i64>, Failure> {
+        let Some(text) = keep::Keep::on(conn).serve_get(CHECK)? else {
+            return Ok(None);
+        };
+        let round: Value =
+            serde_json::from_str(&text).map_err(|why| usage(format!("{CHECK}: {why}")))?;
+        let began = &round[ROW];
+        if began.is_null() {
+            return Ok(None);
+        }
+        began
+            .as_str()
+            .and_then(clock::parse)
+            .map(Some)
+            .ok_or_else(|| usage(format!("{CHECK}: {ROW} is no time: {began}")))
     }
 
     fn kept(&self, key: &str) -> Result<Option<String>, Failure> {

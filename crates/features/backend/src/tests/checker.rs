@@ -147,6 +147,14 @@ impl prw_types::clocks::Clock for StubClock {
     }
 }
 
+fn signed_out_board() -> prw_core::ticketboard::MockTicketBoard {
+    let mut board = prw_core::ticketboard::MockTicketBoard::new();
+    board
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
+    board
+}
+
 struct StubParts {
     now: i64,
     sessions: prw_core::sessions::MockSessions,
@@ -154,6 +162,7 @@ struct StubParts {
     claude: std::sync::Arc<MockProvider>,
     sorting: crate::Sorting,
     board: prw_core::ticketboard::MockTicketBoard,
+    git: Option<prw_core::git::MockGit>,
     host: Option<prw_core::githost::MockGitHost>,
 }
 
@@ -166,7 +175,8 @@ impl StubParts {
             programs: prw_core::programs::MockPrograms::new(),
             sorting: crate::Sorting::new(std::sync::Arc::clone(&claude) as _),
             claude,
-            board: prw_core::ticketboard::MockTicketBoard::new(),
+            board: signed_out_board(),
+            git: None,
             host: None,
         }
     }
@@ -188,10 +198,10 @@ impl StubParts {
 
 impl crate::parts::BackendParts for StubParts {
     fn git(&self) -> Option<&dyn prw_core::git::Git> {
-        None
+        self.git.as_ref().map(|git| git as &dyn prw_core::git::Git)
     }
     fn git_or(&self) -> Result<&dyn prw_core::git::Git, &str> {
-        Err("no git")
+        self.git().ok_or("no git")
     }
     fn host(&self) -> Option<&dyn prw_core::githost::GitHost> {
         self.host
@@ -277,10 +287,7 @@ fn host_pr7(document: impl Fn() -> RepoDocument + Send + 'static) -> MockGitHost
 
 #[cfg(feature = "plus")]
 fn board_without_login() -> prw_core::ticketboard::MockTicketBoard {
-    let mut board = prw_core::ticketboard::MockTicketBoard::new();
-    board
-        .expect_sign_in()
-        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
+    let mut board = signed_out_board();
     board
         .expect_site()
         .return_const("https://j.test".to_string());
@@ -325,7 +332,6 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
 
     use prw_core::jira::ticket::{Person, Ticket, TicketList};
     use prw_core::jira::Fail;
-    use prw_core::ticketboard::MockTicketBoard;
     use prw_core::HostError;
     use prw_pr::check::{Check, Progress};
     use prw_store::door::Kept;
@@ -354,10 +360,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         doc_with_pr7(&["feat/PRJ-1"])
     });
 
-    let mut board = MockTicketBoard::new();
-    board
-        .expect_sign_in()
-        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
+    let mut board = signed_out_board();
     board.expect_check_login().returning(|| Ok(()));
     board
         .expect_site()
@@ -467,10 +470,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
     )
     .unwrap();
     let h_jfail = host_pr7(|| doc_with_pr7(&["feat/PRJ-1"]));
-    let mut b_jfail = MockTicketBoard::new();
-    b_jfail
-        .expect_sign_in()
-        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
+    let mut b_jfail = signed_out_board();
     b_jfail
         .expect_site()
         .return_const("https://j.test".to_string());
@@ -508,10 +508,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
         .returning(|_, _, _, _| Err(HostError::Said("boom".into())));
     h_gfail.expect_check_runs().returning(|_, _| Ok(Vec::new()));
     h_gfail.expect_branches().returning(|_, _| Ok(Vec::new()));
-    let mut b_gfail = MockTicketBoard::new();
-    b_gfail
-        .expect_sign_in()
-        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
+    let mut b_gfail = signed_out_board();
     b_gfail.expect_check_login().returning(|| Ok(()));
     b_gfail
         .expect_site()
@@ -551,7 +548,6 @@ fn slow_jira_does_not_block_read_or_act() {
     use std::time::Duration;
 
     use prw_core::jira::ticket::{Person, Ticket, TicketList};
-    use prw_core::ticketboard::MockTicketBoard;
     use prw_pr::check::{Check, Progress};
     use serde_json::json;
 
@@ -568,10 +564,7 @@ fn slow_jira_does_not_block_read_or_act() {
     let act_wait = Arc::clone(&act_done);
     let act_release = Arc::clone(&act_done);
 
-    let mut board = MockTicketBoard::new();
-    board
-        .expect_sign_in()
-        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
+    let mut board = signed_out_board();
     board.expect_check_login().returning(|| Ok(()));
     board
         .expect_site()
@@ -808,9 +801,6 @@ fn conn_parts() -> Arc<dyn crate::parts::BackendParts> {
     stub.sessions.expect_list().returning(Vec::new);
     stub.programs.expect_ps().returning(|_| Ok(String::new()));
     stub.board
-        .expect_sign_in()
-        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
-    stub.board
         .expect_check_login()
         .returning(|| Err(prw_core::jira::Fail::NoSite("not set up".into())));
     Arc::new(stub)
@@ -908,9 +898,6 @@ fn after_a_slow_github_read_the_card_keeps_the_rounds_start_and_the_pass_the_tim
     stub.sessions.expect_list().returning(Vec::new);
     stub.programs.expect_ps().returning(|_| Ok(String::new()));
     stub.board
-        .expect_sign_in()
-        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
-    stub.board
         .expect_check_login()
         .returning(|| Err(prw_core::jira::Fail::NoSite("not set up".into())));
     stub.host = Some(host_pr7(|| {
@@ -945,56 +932,39 @@ fn after_a_slow_github_read_the_card_keeps_the_rounds_start_and_the_pass_the_tim
 }
 
 #[cfg(feature = "plus")]
-fn merging_pr7(sb: &mut CheckerSandbox) {
+fn mine_and_approved(key: &str, head: &str) -> Picture {
+    Picture {
+        key: key.into(),
+        mine: true,
+        ..Picture::approved_at(head)
+    }
+}
+
+#[cfg(feature = "plus")]
+fn stands_in_merging(
+    sb: &mut CheckerSandbox,
+    registry: &prw_store::registry::Registry,
+    picture: &Picture,
+    at: i64,
+) {
     use prw_core::table::Who;
     use prw_pr::engine::{Ctx, PR};
     use prw_pr::event::PrEvent;
-    use prw_pr::picture::{MergeFacts, Review};
     use prw_pr::pr::Pr;
     use prw_pr::request::PullRequest;
 
-    let head: Option<CommitSha> = "a000007".parse().ok();
-    let approved = Picture {
-        key: "orders#7".into(),
-        mine: true,
-        head: head.clone(),
-        base: "main".into(),
-        main: "main".into(),
-        approvals: 1,
-        reviews: vec![
-            Review {
-                mine: true,
-                head: head.clone(),
-                ..Review::default()
-            },
-            Review {
-                by: "ann".into(),
-                state: "APPROVED".into(),
-                head,
-                by_a_person: true,
-                ..Review::default()
-            },
-        ],
-        merge_facts: MergeFacts {
-            review_decision: "APPROVED".into(),
-            ..MergeFacts::default()
-        },
-        ..Picture::default()
-    };
     Keep::on(&sb.conn)
         .put_picture(
             PR,
-            "orders#7",
-            1_800_000_000,
-            &serde_json::to_string(&approved).unwrap(),
+            &picture.key,
+            at,
+            &serde_json::to_string(picture).unwrap(),
         )
         .unwrap();
-    let mut registry = prw_store::registry::Registry::default();
-    prw_pr::register(&mut registry);
-    let mut ctx = Ctx::at(&mut sb.conn, &registry, &sb.state_dir, 1_800_000_000);
-    PullRequest::first_seen(&mut ctx, "orders#7", PrEvent::SeenDraft, Pr::Draft).unwrap();
+    let mut ctx = Ctx::at(&mut sb.conn, registry, &sb.state_dir, at);
+    PullRequest::first_seen(&mut ctx, &picture.key, PrEvent::SeenDraft, Pr::Draft).unwrap();
     for to in [Pr::InReview, Pr::Merging] {
-        let pr = PullRequest::load(&ctx, "orders#7").unwrap();
+        let pr = PullRequest::load(&ctx, &picture.key).unwrap();
         pr.enter(&mut ctx, to, Who::App, "set up").unwrap();
     }
 }
@@ -1015,7 +985,10 @@ fn a_check_that_could_not_read_a_pr_whole_does_not_merge_it() {
         .to_string(),
     )
     .unwrap();
-    merging_pr7(&mut sb);
+    let mut registry = prw_store::registry::Registry::default();
+    prw_pr::register(&mut registry);
+    let approved = mine_and_approved("orders#7", "a000007");
+    stands_in_merging(&mut sb, &registry, &approved, 1_800_000_000);
 
     let mut host = host_pr7(|| RepoDocument {
         batch: PrBatch {
@@ -1047,5 +1020,120 @@ fn a_check_that_could_not_read_a_pr_whole_does_not_merge_it() {
         told.iter().filter(|told| *told == line).count(),
         1,
         "{told:?}"
+    );
+}
+
+#[cfg(feature = "plus")]
+struct MergeAndReread {
+    state_dir: StateDir,
+    registry: Arc<prw_store::registry::Registry>,
+    found: Vec<Picture>,
+}
+
+#[cfg(feature = "plus")]
+impl prw_pr::check::Check for MergeAndReread {
+    fn check(
+        &self,
+        _progress: &mut dyn FnMut(prw_pr::check::Progress),
+    ) -> Result<prw_pr::check::Report, prw_types::failure::Failure> {
+        use prw_store::check::Place;
+
+        let mut conn = Checker::open_private(&self.state_dir)?;
+        let settings = prw_core::config::Settings::of(&self.state_dir);
+        let mut ctx =
+            prw_pr::engine::Ctx::new(&mut conn, &self.registry, &self.state_dir, &settings);
+        let mut found = self.found.clone();
+        let mut round = ctx.round(&[], &[], &mut found);
+        round.run(Place::Merge);
+        round.run(Place::After);
+        Ok(prw_pr::read::Repos::default().report(
+            1,
+            0,
+            Vec::new(),
+            prw_pr::check::JiraStep::skipped(""),
+        ))
+    }
+
+    fn offline(&self) {}
+}
+
+#[cfg(feature = "plus")]
+#[tokio::test]
+async fn a_late_start_merges_the_first_pr_and_keeps_the_second_for_the_next_check() {
+    use prw_core::githost::Wrote;
+    use prw_pr::engine::PR;
+    use prw_pr::pr::Pr;
+    use prw_store::door::Kept;
+
+    const FIRST: &str = "orders#1";
+    const SECOND: &str = "orders#2";
+
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let mut sb = CheckerSandbox::new("late-start");
+    let config = serde_json::json!({
+        "me": "me",
+        "notifications": false,
+        "repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}],
+        "auto_merge": {"on": true},
+        "auto_review": {"on": false, "background": false},
+        "working_hours": {"on": true, "from": "08:00", "to": "19:00"},
+    });
+    std::fs::write(sb.state_dir.config(), config.to_string()).unwrap();
+
+    let mut host = MockGitHost::new();
+    host.expect_login().returning(|_| Ok("me".parse().unwrap()));
+    host.expect_merge()
+        .times(2)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    host.expect_fold_notes_after_merge()
+        .returning(|_, _| Ok(()));
+    let mut stub = StubParts::empty(0);
+    stub.sessions.expect_list().returning(Vec::new);
+    stub.programs.expect_ps().returning(|_| Ok(String::new()));
+    stub.git = Some(prw_core::git::MockGit::new());
+    stub.host = Some(host);
+    let parts: Arc<dyn crate::parts::BackendParts> = Arc::new(stub);
+    let registry = Checker::full_registry(&parts);
+
+    let night = prw_types::clock::parse("2026-11-02T22:00:00Z").unwrap();
+    let found = [(FIRST, "a000001"), (SECOND, "a000002")]
+        .map(|(key, head)| mine_and_approved(key, head))
+        .to_vec();
+    for picture in &found {
+        stands_in_merging(&mut sb, &registry, picture, night);
+    }
+
+    let watcher = prw_loop::Watcher::with_parts(
+        sb.state_dir.clone(),
+        Arc::clone(&registry),
+        Arc::new(MergeAndReread {
+            state_dir: sb.state_dir.clone(),
+            registry,
+            found,
+        }),
+        Arc::new(prw_core::systemclock::SystemClock),
+        Arc::new(SilentNotifier),
+        Arc::new(|| None),
+        Arc::new(|| {}),
+    );
+    let state = |key: &str| Kept::read(&sb.conn, PR, key).unwrap().unwrap().state;
+    let mut after_each = Vec::new();
+    for at in ["2026-11-03T09:00:00Z", "2026-11-03T09:01:00Z"] {
+        std::env::set_var("PRW_NOW", at);
+        let stop = tokio_util::sync::CancellationToken::new();
+        tokio::select! {
+            biased;
+            answer = watcher.check_now() => assert_eq!(answer["ok"], true, "{answer}"),
+            () = Arc::clone(&watcher).run(stop) => {}
+        }
+        after_each.push([state(FIRST), state(SECOND)]);
+    }
+
+    assert_eq!(
+        after_each,
+        [
+            [Pr::Merged.id(), Pr::Merging.id()],
+            [Pr::Merged.id(), Pr::Merged.id()]
+        ]
     );
 }

@@ -18,7 +18,6 @@ const NOT_COUNTED: [&str; 2] = ["checkouts", "hosts"];
 const WAIT_MINUTES: i64 = 30;
 const ERROR_MINUTES: i64 = 60;
 const SEEN_MINUTES: i64 = 30;
-const STOPPED_MINUTES: i64 = 30;
 
 fn size(folder: &Path, skip: &[&str]) -> u64 {
     fs::read_dir(folder)
@@ -107,16 +106,14 @@ impl Local<'_> {
         let end = self.round_end()?;
         let now = clock::now();
         let timing = prw_loop::Timing::read(state_dir);
-        let (then, here) = (
-            timing.secs(clock::local_minutes(end)),
-            timing.secs(clock::local_minutes(now)),
-        );
-        if then == 0 || here == 0 {
+        if [end, now]
+            .map(clock::local_minutes)
+            .iter()
+            .any(|at| timing.manual(*at))
+        {
             return None;
         }
-        let allowed =
-            (i64::try_from(then.max(here)).unwrap_or(i64::MAX / 2) * 2).max(STOPPED_MINUTES * 60);
-        (uncounted::awake(end, now) > allowed).then(|| {
+        timing.checks_stopped_after(end, now).map(|allowed| {
             Problem::new(
                 "check:stopped",
                 format!(

@@ -5,7 +5,7 @@ use prw_pr::pr::Pr;
 use prw_store::testhelp::TestDb;
 use prw_types::prkey::PrKey;
 
-use crate::world::{approved, Mocks, World};
+use crate::world::{Mocks, World};
 
 use super::*;
 
@@ -58,7 +58,7 @@ fn a_pr_that_cannot_be_read_stops_no_merge_of_another() {
     let mut world = World::new("act-unread");
     world.pr(TO_ASK, Pr::InReview, Picture::default());
     world.damage_picture(TO_ASK);
-    world.pr(APPROVED, Pr::Merging, approved("a000167"));
+    world.pr(APPROVED, Pr::Merging, Picture::approved_at("a000167"));
 
     let said = acted(&mut world, &merges_the_approved_one_once());
 
@@ -82,7 +82,7 @@ fn a_database_error_ends_its_part_and_the_next_parts_still_run() {
         };
         world.pr(key, Pr::InReview, to_ask);
     }
-    world.pr(APPROVED, Pr::Merging, approved("a000167"));
+    world.pr(APPROVED, Pr::Merging, Picture::approved_at("a000167"));
     TestDb::refuse_inserts(&world.state_dir.db(), "serve", "the disk is full").unwrap();
     let mut mocks = merges_the_approved_one_once();
     mocks
@@ -107,7 +107,7 @@ fn says_it_was_not_read_whole(said: &[String]) -> usize {
 #[test]
 fn an_approved_pr_not_read_whole_is_merged_at_the_next_check_that_reads_it() {
     let mut world = World::new("act-cut");
-    world.pr(APPROVED, Pr::Merging, approved("a000167"));
+    world.pr(APPROVED, Pr::Merging, Picture::approved_at("a000167"));
     let mut mocks = signed_in();
     mocks.host.expect_merge().times(0);
 
@@ -126,9 +126,9 @@ fn an_approved_pr_not_read_whole_is_merged_at_the_next_check_that_reads_it() {
 fn a_pr_not_read_whole_holds_only_the_merges_of_its_repo() {
     let mut world = World::new("act-cut-repo");
     world.watch(&["orders", "widgets"]);
-    world.pr(APPROVED, Pr::Merging, approved("a000167"));
-    world.pr("orders#168", Pr::Merging, approved("a000168"));
-    world.pr("widgets#2", Pr::Merging, approved("a000002"));
+    world.pr(APPROVED, Pr::Merging, Picture::approved_at("a000167"));
+    world.pr("orders#168", Pr::Merging, Picture::approved_at("a000168"));
+    world.pr("widgets#2", Pr::Merging, Picture::approved_at("a000002"));
     let mut mocks = signed_in();
     mocks
         .host

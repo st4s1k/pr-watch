@@ -1,6 +1,7 @@
 use prw_core::table::{Limit, Mover};
 use prw_store::door::Call;
 use prw_store::keep;
+use prw_store::power::{CHECK, ROW};
 use prw_store::registry::Registry;
 use prw_store::store;
 use prw_types::{clock, uncounted};
@@ -45,22 +46,49 @@ fn late_for(
     found
 }
 
-fn late_in_hours(name: &str, state: Pr, began: &str, looked: &str) -> bool {
-    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    let hours = Settings::from(serde_json::json!({
+fn hours() -> Settings {
+    Settings::from(serde_json::json!({
         "working_hours": {"on": true, "from": "08:00", "to": "19:00"}
-    }));
+    }))
+}
+
+fn read_at(
+    name: &str,
+    state: Pr,
+    settings: &Settings,
+    check: Option<&str>,
+    began: &str,
+    looked: &str,
+) -> Result<bool, Failure> {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let path = std::env::temp_dir().join(format!("prw-late-{}-{name}", std::process::id()));
     let conn = store::open(&path.join("pr-watch.db")).unwrap();
+    if let Some(check) = check {
+        keep::Keep::on(&conn).serve_put(CHECK, check).unwrap();
+    }
     let mut reg = Registry::default();
     crate::register(&mut reg);
     let def = *reg.table(PR).unwrap().state(state.id()).unwrap();
     let at = |text: &str| clock::parse(text).unwrap();
-    let found = Late::of(&conn, false)
-        .state(PR, KEY, at(began), def, &hours, at(looked))
-        .unwrap();
+    let found = Late::of(&conn, false).state(PR, KEY, at(began), def, settings, at(looked));
     drop(std::fs::remove_dir_all(path));
-    found.is_some()
+    found.map(|late| late.is_some())
+}
+
+fn late_in_hours(name: &str, state: Pr, began: &str, looked: &str) -> bool {
+    read_at(name, state, &hours(), None, began, looked).unwrap()
+}
+
+fn late_in_a_row(
+    name: &str,
+    state: Pr,
+    settings: &Settings,
+    row_began: &str,
+    looked: &str,
+) -> bool {
+    let check = serde_json::json!({ ROW: row_began }).to_string();
+    let night = "2026-11-02T22:00:00Z";
+    read_at(name, state, settings, Some(&check), night, looked).unwrap()
 }
 
 fn beat(conn: &mut Db, minutes: i64) {
@@ -105,6 +133,75 @@ fn a_merge_begun_inside_the_working_hours_counts_from_its_own_start() {
     let late = |looked| late_in_hours("merging-day", Pr::Merging, "2026-11-02T10:00:00Z", looked);
     assert!(!late("2026-11-02T10:10:00Z"));
     assert!(late("2026-11-02T10:11:00Z"));
+}
+
+#[test]
+fn a_merge_counts_its_minutes_from_the_first_check_after_a_late_start() {
+    let late = |looked| {
+        let first = "2026-11-03T09:00:00Z";
+        late_in_a_row("merging-start", Pr::Merging, &hours(), first, looked)
+    };
+    assert!(!late("2026-11-03T09:00:00Z"));
+    assert!(!late("2026-11-03T09:10:00Z"));
+    assert!(late("2026-11-03T09:11:00Z"));
+}
+
+#[test]
+fn a_pr_behind_main_counts_its_minutes_from_the_first_check_after_a_late_start() {
+    let late = |looked| {
+        let first = "2026-11-03T09:00:00Z";
+        late_in_a_row("behind-start", Pr::BehindMain, &hours(), first, looked)
+    };
+    assert!(!late("2026-11-03T09:00:00Z"));
+    assert!(!late("2026-11-03T09:25:00Z"));
+    assert!(late("2026-11-03T09:26:00Z"));
+}
+
+#[test]
+fn a_late_start_with_no_working_hours_counts_from_its_first_check_too() {
+    let late = |looked| {
+        let first = "2026-11-03T09:00:00Z";
+        late_in_a_row("merging-no-hours", Pr::Merging, &settings(), first, looked)
+    };
+    assert!(!late("2026-11-03T09:05:00Z"));
+    assert!(late("2026-11-03T09:11:00Z"));
+}
+
+#[test]
+fn a_merge_of_an_app_that_ran_all_night_counts_from_the_start_of_the_working_hours() {
+    let late = |looked| {
+        let first = "2026-11-02T07:30:00Z";
+        late_in_a_row("merging-all-night", Pr::Merging, &hours(), first, looked)
+    };
+    assert!(!late("2026-11-03T08:05:00Z"));
+    assert!(late("2026-11-03T08:11:00Z"));
+}
+
+#[test]
+fn a_session_works_on_while_the_app_is_closed_so_its_limit_counts_that_time() {
+    let first = "2026-11-03T09:00:00Z";
+    for (name, state) in [
+        ("row-conflicts", Pr::ConflictsWithMain),
+        ("row-failing", Pr::CheckFailing),
+        ("row-review", Pr::InReview),
+    ] {
+        assert!(late_in_a_row(name, state, &hours(), first, first), "{name}");
+    }
+}
+
+#[test]
+fn a_check_entry_that_cannot_be_read_is_an_error_not_a_late_merge() {
+    let night = "2026-11-02T22:00:00Z";
+    let morning = "2026-11-03T09:00:00Z";
+    let read = read_at(
+        "damaged-check",
+        Pr::Merging,
+        &hours(),
+        Some("{"),
+        night,
+        morning,
+    );
+    assert!(read.is_err());
 }
 
 #[test]

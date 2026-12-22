@@ -1,7 +1,7 @@
 use num_traits::ToPrimitive;
 use prw_core::log::OrLog;
 use prw_pr::check::{Progress, Report, Said};
-use prw_store::power::CHECK as KEY;
+use prw_store::power::{CHECK as KEY, ROW};
 use prw_store::{keep, store};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 use crate::changes::Changes;
 use crate::events::Event;
 use crate::reads::Reads;
+use crate::schedule::Timing;
 
 const ORDER: [(&str, &str); 3] = [
     ("github", "Read GitHub"),
@@ -121,8 +122,22 @@ impl<'a> Steps<'a> {
         }
     }
 
+    fn row_began(&self, last: &Value, at: i64) -> i64 {
+        let time = |field: &str| last[field].as_str().and_then(clock::parse);
+        let started = time("startedAt");
+        let Some(seen) = time("endedAt").or(started) else {
+            return at;
+        };
+        let timing = Timing::read(self.state_dir);
+        if timing.checks_stopped_after(seen, at).is_some() {
+            return at;
+        }
+        time(ROW).or(started).unwrap_or(at)
+    }
+
     pub(crate) fn begin(&self, at: i64) {
         let mut old = self.shown();
+        let row_began = self.row_began(&old, at);
         if let Some(round) = old.as_object_mut() {
             round.remove("last");
             if round.get("endedAt").is_some_and(Value::is_null) {
@@ -142,8 +157,10 @@ impl<'a> Steps<'a> {
                 step(key, name, state, 0.0, "", &[])
             })
             .collect();
-        let mut round =
-            json!({"startedAt": clock::stamp(at), "endedAt": null, "prs": [], "steps": steps});
+        let mut round = json!({
+            "startedAt": clock::stamp(at), "endedAt": null, "prs": [], "steps": steps,
+            ROW: clock::stamp(row_began),
+        });
         round["steps"][0]["startedAt"] = json!(clock::stamp_ms(clock::wall_ms()));
         if old["startedAt"].is_string() {
             round["last"] = old;

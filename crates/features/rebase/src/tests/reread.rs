@@ -1,11 +1,11 @@
 use prw_pr::engine::PR;
 use prw_pr::fact::{Fact, CALLED_FOR};
-use prw_pr::picture::{MergeFacts, Picture, Review};
+use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_store::door::{Kept, ParkedLine};
 use prw_types::clock;
 
-use crate::world::{picture, Mocks, World, KEY, NOW};
+use crate::world::{picture, Mocks, World, BRANCH, KEY, NOW};
 
 use super::*;
 
@@ -196,28 +196,9 @@ fn a_merge_that_waits_for_the_working_hours_is_not_read_again_before_its_limit_i
         "working_hours": {"on": true, "from": "08:00", "to": "19:00"},
     });
     std::fs::write(world.state_dir.config(), config.to_string()).unwrap();
-    let head = "a000167";
     let approved = Picture {
-        approvals: 1,
-        reviews: vec![
-            Review {
-                mine: true,
-                head: head.parse().ok(),
-                ..Review::default()
-            },
-            Review {
-                by: "ann".into(),
-                state: "APPROVED".into(),
-                head: head.parse().ok(),
-                by_a_person: true,
-                ..Review::default()
-            },
-        ],
-        merge_facts: MergeFacts {
-            review_decision: "APPROVED".into(),
-            ..MergeFacts::default()
-        },
-        ..picture(head)
+        branch: BRANCH.into(),
+        ..Picture::approved_at("a000167")
     };
     world.pr(KEY, Pr::Merging, approved);
     let since = Kept::read(&world.conn, PR, KEY).unwrap().unwrap().since;

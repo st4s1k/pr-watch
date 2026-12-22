@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch started in the middle of the day merges all your approved PRs, one per check
+
+- **Fixed** When PR Watch starts late in the day, your approved PRs no longer move to **Your call** after the first merge. It merges one PR of a repo per check, and the others now wait for the next checks. The time limits of **Merging** and **Behind main** count from the first check after the start. Before, they also counted the time PR Watch was closed or shut down.
+
 ### A message a chat kept for its session is given once when that session ends and a new one starts
 
 - **Fixed** You write to a chat whose session is starting or waits for your approval, and PR Watch keeps the message for later. When that session ends first, the new session now gets the message once and whole. Before, it got the message in its first words and then typed again, so it could answer twice or do the same work twice.

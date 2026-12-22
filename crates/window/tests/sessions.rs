@@ -1,5 +1,6 @@
 use crate::common;
 
+use common::painted::{find, painted, within};
 use common::scrolled_click;
 use common::watching::{
     ended_screen_world, fix_clock, screen_world, sessions_world, window, window_sized, Seen,
@@ -510,10 +511,10 @@ fn an_ended_screen_says_when_it_ended_and_is_not_live() {
     assert!(harness
         .query_by_label("Ended 14:02. This is its last screen.")
         .is_some());
-    let said = painted_texts(&harness);
     assert_eq!(
-        said.iter()
-            .filter(|(words, _)| words.contains("last screen"))
+        painted(&harness)
+            .iter()
+            .filter(|text| text.words.contains("last screen"))
             .count(),
         1,
         "the foot alone says that it ended and when"
@@ -1794,30 +1795,6 @@ fn sessions_draws_fewer_rows_than_it_holds() {
     crate::screen::Screen::named("Sessions").draws_fewer_rows_than_it_holds();
 }
 
-fn painted_texts(harness: &Harness<'static, App>) -> Vec<(String, eframe::egui::Rect)> {
-    let mut texts = Vec::new();
-    for clipped in &harness.output().shapes {
-        collect_session_text_rects(&clipped.shape, &mut texts);
-    }
-    texts
-}
-
-fn painted_at(harness: &Harness<'static, App>, words: &str) -> eframe::egui::Rect {
-    painted_texts(harness)
-        .into_iter()
-        .find_map(|(text, rect)| (text == words).then_some(rect))
-        .unwrap_or_else(|| panic!("{words:?} is not painted whole"))
-}
-
-fn whole_width(harness: &Harness<'static, App>, words: &str, font: eframe::egui::FontId) -> f32 {
-    harness.ctx.fonts_mut(|fonts| {
-        fonts
-            .layout_no_wrap(words.into(), font, eframe::egui::Color32::WHITE)
-            .size()
-            .x
-    })
-}
-
 fn assert_texts_apart(harness: &Harness<'static, App>) {
     let window = harness.ctx.content_rect();
     let faults = prw_ui::collision::check(&harness.ctx, &harness.output().shapes, window);
@@ -1842,12 +1819,10 @@ fn sessions_at(width: f32, name: &str, prw: Watching) -> Harness<'static, App> {
 fn a_narrow_list_shows_each_name_whole_with_its_presses_under_it() {
     let (prw, _) = Watching::new();
     let harness = narrow_sessions("sessions-narrow.json", prw);
-    let name = painted_at(&harness, "web #77 · private review");
+    let name = find(&harness, "web #77 · private review").rect;
     for words in ["web #77 · private review", "api #12 · review"] {
-        let bold = prw_ui::theme::semibold(prw_ui::theme::BODY);
-        let whole = whole_width(&harness, words, bold);
-        let painted = painted_at(&harness, words).width();
-        assert!(painted >= whole - 3.0, "{words}: {painted} of {whole} px");
+        let shown = find(&harness, words);
+        assert!(!shown.cut, "{shown:?} stands whole");
     }
     let end = harness.get_by_label("End session").rect();
     let row = harness
@@ -1921,23 +1896,13 @@ fn a_refused_press_leaves_the_name_readable_at_every_width() {
         let mut harness = sessions_at(width, &file, prw);
         refuse(&mut harness, &seen, "Export", reason);
         let row = harness.get_by_label_contains(name).rect();
-        let width_in_row = |words: &str| {
-            painted_texts(&harness)
-                .into_iter()
-                .find(|(text, rect)| text == words && row.contains_rect(*rect))
-                .unwrap_or_else(|| panic!("{width} px: {words:?} inside {row:?}"))
-                .1
-                .width()
-        };
-        let name_w = width_in_row(name);
-        let whole_name = whole_width(&harness, name, prw_ui::theme::semibold(prw_ui::theme::BODY));
+        let shown = within(&harness, name, row);
         assert!(
-            name_w >= whole_name.min(prw_ui::theme::KIT_CUT_WIDTH) - 3.0,
-            "{width} px: {name_w} px of {whole_name} px are left for the name"
+            !shown.cut || shown.rect.width() >= prw_ui::theme::KIT_CUT_WIDTH - 3.0,
+            "{width} px: too little room is left for the name, {shown:?}"
         );
         assert_texts_apart(&harness);
-        let body = prw_ui::theme::regular(prw_ui::theme::BODY);
-        if width_in_row(reason) >= whole_width(&harness, reason, body) - 3.0 {
+        if !within(&harness, reason, row).cut {
             continue;
         }
         let why = harness
@@ -1975,19 +1940,10 @@ fn two_refused_presses_of_a_narrow_row_each_have_a_line() {
     let row = harness
         .get_by_label_contains("web #77 · private review")
         .rect();
-    let body = prw_ui::theme::regular(prw_ui::theme::BODY);
     let [export, end] = whys.map(|why| {
-        let painted = painted_texts(&harness)
-            .into_iter()
-            .find(|(text, rect)| text == why && row.contains_rect(*rect))
-            .unwrap_or_else(|| panic!("{why:?} inside {row:?}"))
-            .1;
-        let whole = whole_width(&harness, why, body.clone());
-        assert!(
-            painted.width() >= whole - 3.0,
-            "{why:?} whole: {painted:?}, {whole} px"
-        );
-        painted
+        let shown = within(&harness, why, row);
+        assert!(!shown.cut, "{shown:?} stands whole");
+        shown.rect
     });
     assert!(
         export.top() >= end.bottom() || end.top() >= export.bottom(),
@@ -2032,7 +1988,7 @@ fn the_dot_before_the_rogue_count_has_a_space_on_each_side() {
     let live = harness.get_by_label("3 live sessions").rect();
     let rogue = harness.get_by_label("1 rogue").rect();
     let body = prw_ui::theme::regular(prw_ui::theme::BODY);
-    let spaced = whole_width(&harness, " · ", body);
+    let spaced = prw_ui::parts::text_width(&harness.ctx, " · ", body);
     let gap = rogue.left() - live.right();
     assert!((gap - spaced).abs() <= 1.0, "{gap} px, not {spaced} px");
 }
@@ -2052,13 +2008,7 @@ fn sessions_errors_activity_and_logs_start_at_the_same_height() {
     let mut harness = sessions_window("sessions-first-lines.json", prw);
     let first_line = |harness: &Harness<'static, App>, pane: Pane, words: &str| {
         let rect = harness.state().pane_rect(pane).expect("an open pane");
-        painted_texts(harness)
-            .into_iter()
-            .find(|(text, at)| text == words && rect.contains_rect(*at))
-            .map_or_else(
-                || panic!("{words:?} in {pane:?}"),
-                |(_, at)| at.center().y - rect.top(),
-            )
+        within(harness, words, rect).rect.center().y - rect.top()
     };
     let sessions = first_line(&harness, Pane::Sessions, "3 live sessions");
     for (pane, words) in [

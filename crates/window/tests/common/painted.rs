@@ -54,6 +54,13 @@ pub fn find(harness: &Harness<'_, App>, words: &str) -> Painted {
     first(harness, words, |said| said == words)
 }
 
+pub fn within(harness: &Harness<'_, App>, words: &str, place: Rect) -> Painted {
+    painted(harness)
+        .into_iter()
+        .find(|text| text.words == words && place.contains_rect(text.rect))
+        .unwrap_or_else(|| panic!("{words:?} is not drawn inside {place:?}"))
+}
+
 pub fn starting(harness: &Harness<'_, App>, words: &str) -> Painted {
     first(harness, words, |said| said.starts_with(words))
 }

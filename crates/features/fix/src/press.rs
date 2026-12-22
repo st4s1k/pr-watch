@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use prw_action::action::{Button, FixButton, Tell, Told};
 use prw_core::config::Settings;
 use prw_core::filelock::FileLock;
@@ -201,15 +203,11 @@ impl Press {
         } = plan;
         match dispatched {
             Dispatched::Held(line) => {
-                keep::Keep::on(ctx.conn)
-                    .note_put(HELD, key, ids)
-                    .or_log("held comment note");
+                Self::hold(ctx.conn, key, ids).or_log("held comment note");
                 (false, line)
             }
             Dispatched::Typed => {
-                keep::Keep::on(ctx.conn)
-                    .note_del(HELD, key)
-                    .or_log("held comment note");
+                Self::unhold(ctx.conn, key, ids).or_log("held comment note");
                 tell::Tell::of(session.id.as_str(), key)
                     .heard(ctx.conn, heard, ctx.now)
                     .or_log("heard comment");
@@ -224,6 +222,32 @@ impl Press {
             }
             Dispatched::Failed(line) => (false, line),
         }
+    }
+
+    pub(crate) fn hold(conn: &Db, key: &str, ids: &str) -> Result<(), Failure> {
+        let notes = keep::Keep::on(conn);
+        let kept = notes.note_get(HELD, key)?.unwrap_or_default();
+        let all: BTreeSet<&str> = Self::ids_in(&kept).chain(Self::ids_in(ids)).collect();
+        notes.note_put(HELD, key, &all.into_iter().collect::<Vec<_>>().join(","))
+    }
+
+    pub(crate) fn unhold(conn: &Db, key: &str, ids: &str) -> Result<(), Failure> {
+        let notes = keep::Keep::on(conn);
+        let Some(kept) = notes.note_get(HELD, key)? else {
+            return Ok(());
+        };
+        let left: Vec<&str> = Self::ids_in(&kept)
+            .filter(|id| !Self::ids_in(ids).any(|told| told == *id))
+            .collect();
+        if left.is_empty() {
+            notes.note_del(HELD, key)
+        } else {
+            notes.note_put(HELD, key, &left.join(","))
+        }
+    }
+
+    fn ids_in(ids: &str) -> impl Iterator<Item = &str> {
+        ids.split(',').filter(|id| !id.is_empty())
     }
 
     pub fn resend(
@@ -250,13 +274,13 @@ impl Press {
         sessions: &dyn Sessions,
         key: &str,
     ) -> Result<(), Failure> {
-        let Some(ids) = keep::Keep::on(ctx.conn).note_get(HELD, key)? else {
+        let Some(held) = keep::Keep::on(ctx.conn).note_get(HELD, key)? else {
             return Ok(());
         };
         let Ok(pr) = key.parse::<PrKey>() else {
             return keep::Keep::on(ctx.conn).note_del(HELD, key);
         };
-        let ids: Vec<&str> = ids.split(',').filter(|id| !id.is_empty()).collect();
+        let ids: Vec<&str> = Self::ids_in(&held).collect();
         let plan = match Self::plan(ctx, state_dir, &pr, &ids) {
             Ok(plan) => plan,
             Err(refused) => return Self::held_refused(ctx, key, refused),
@@ -267,7 +291,9 @@ impl Press {
                 "send to my session: kept for the next check: {line}"
             ));
         }
-        Self::send_keep(ctx, &plan, dispatched);
+        if Self::send_keep(ctx, &plan, dispatched).0 {
+            Self::unhold(ctx.conn, key, &held)?;
+        }
         Ok(())
     }
 

@@ -35,7 +35,7 @@ pub struct HandChangeSnap {
 pub enum HandAction {
     ReplaceOlder { id: String },
     Lend,
-    NotifySession { text: String },
+    NotifySession { id: String, text: String },
 }
 
 pub struct HandRule;
@@ -76,7 +76,10 @@ impl HandRule {
         let actions = vec![
             HandAction::ReplaceOlder { id: id.clone() },
             HandAction::Lend,
-            HandAction::NotifySession { text: notify },
+            HandAction::NotifySession {
+                id: id.clone(),
+                text: notify,
+            },
         ];
         let dot_finding = snap
             .finding

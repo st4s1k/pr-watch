@@ -59,7 +59,7 @@ fn the_fix_session_is_told_the_change_its_id_finding_and_why() {
     let table = table_of::<Pr>();
     let notify = |snap: &HandChangeSnap| {
         let (decision, _) = HandRule::decide_change(snap, &table).unwrap();
-        let Some(HandAction::NotifySession { text }) = decision.actions.last().cloned() else {
+        let Some(HandAction::NotifySession { text, .. }) = decision.actions.last().cloned() else {
             panic!("{:?}", decision.actions);
         };
         text

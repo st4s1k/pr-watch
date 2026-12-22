@@ -1,3 +1,4 @@
+use crate::error::Error;
 use crate::record::Record;
 use prw_store::keep;
 use prw_store::store::Db;
@@ -18,10 +19,11 @@ impl<'a> Tell<'a> {
     }
 
     pub fn holder(conn: &Db, key: &str) -> Option<Record> {
-        Record::worker_of_pr(conn, key)
-            .ok()
-            .flatten()
-            .filter(Record::hears)
+        Self::holder_read(conn, key).ok().flatten()
+    }
+
+    pub fn holder_read(conn: &Db, key: &str) -> Result<Option<Record>, Error> {
+        Ok(Record::worker_of_pr(conn, key)?.filter(Record::hears))
     }
 
     pub fn is_yours_to_change(&self, conn: &Db) -> bool {

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A change handed to a session that cannot hear it now reaches it later
+
+- **Fixed** `ticket-workflow change` hands a change to a PR's fix session. When the session cannot take it at that moment, PR Watch keeps the change and tells it at a later check, also with Auto-fix off. The command says that it waits. Before, it said "handed to the fix session", and the session never heard of it.
+- **Fixed** A send that waits for its session is no longer lost when you send that session another item of the same PR.
+
 ### A message waits while PR Watch cannot read its session's record
 
 - **Fixed** When PR Watch cannot read a session's record, it types nothing into that session and says so. A message to a session waits, and is sent once the record can be read. Before, it could go into a session that had ended or started again. A session with no task yet was called "still starting", though its record had failed.

@@ -308,8 +308,10 @@ impl Act<'_> {
             &open.heard(),
             &text,
         );
-        if let Err(why) = told {
-            log::action(&format!("{key}: {} was not told: {why}", session.id));
+        match told {
+            Ok(true) => Press::unhold(ctx.conn, key, &open.ids()).or_log("held comment note"),
+            Ok(false) => {}
+            Err(why) => log::action(&format!("{key}: {} was not told: {why}", session.id)),
         }
         let reminded = Nudge::run(
             ctx.conn,
@@ -616,11 +618,12 @@ impl Act<'_> {
             fixes.notifier,
         )
         .start(&job)?;
-        let (own, heard) = (key.to_string(), open.heard());
+        let (own, heard, ids) = (key.to_string(), open.heard(), open.ids());
         lane.write(move |ctx| {
             let said = match started {
                 Started::Started(id) => {
                     Tell::of(id.as_str(), &own).heard(ctx.conn, &heard, ctx.now)?;
+                    Press::unhold(ctx.conn, &own, &ids)?;
                     format!("the fix session {id} started")
                 }
                 Started::Has(id) => format!("{id} holds it already"),

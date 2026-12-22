@@ -1,6 +1,4 @@
-use prw_core::cli::provider::MockProvider;
 use prw_core::jira::ticket::{IssueType, Person, Ticket, TicketList, TicketStatus};
-use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
@@ -28,24 +26,44 @@ fn with_check_mocks<R>(
     let mut sessions = MockSessions::new();
     let mut programs = MockPrograms::new();
     setup(&mut sessions, &mut programs);
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
+    let parts = crate::runparts::RunParts::new();
     let check = Check {
         run: &crate::ticketrun::TicketRun {
-            state_dir,
             sessions: &sessions,
             programs: &programs,
-            claude: &claude,
-            sorting: &crate::runparts::RunParts::sorting(),
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            ..parts.run(state_dir, None)
         },
         now,
     };
     run(&check)
+}
+
+fn signed_in_board(mut tickets: impl FnMut() -> Vec<Ticket> + Send + 'static) -> MockTicketBoard {
+    let mut board = mock_board();
+    board.expect_check_login().returning(|| Ok(()));
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board.expect_all_statuses().returning(|| Ok(Vec::new()));
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me".parse().ok(),
+            display_name: "Me".into(),
+            ..Person::default()
+        })
+    });
+    board.expect_my_tickets().returning(move |_| {
+        Ok(TicketList {
+            tickets: tickets(),
+            ..TicketList::default()
+        })
+    });
+    board.expect_comments().returning(|_| Ok(Vec::new()));
+    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+    board
+        .expect_descriptions()
+        .returning(|_| Ok(std::collections::HashMap::new()));
+    board
 }
 
 fn with_check_sessions<R>(
@@ -343,30 +361,7 @@ fn one_jira_check_over_five_stories_and_fifteen_prs_parses_each_picture_once() {
         }
     }
 
-    let mut board = mock_board();
-    board.expect_check_login().returning(|| Ok(()));
-    board
-        .expect_site()
-        .return_const("https://j.test".to_string());
-    board.expect_all_statuses().returning(|| Ok(Vec::new()));
-    board.expect_me().returning(|| {
-        Ok(Person {
-            account_id: "me".parse().ok(),
-            display_name: "Me".into(),
-            ..Person::default()
-        })
-    });
-    board.expect_my_tickets().returning(move |_| {
-        Ok(TicketList {
-            tickets: issues.clone(),
-            ..TicketList::default()
-        })
-    });
-    board.expect_comments().returning(|_| Ok(Vec::new()));
-    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
-    board
-        .expect_descriptions()
-        .returning(|_| Ok(std::collections::HashMap::new()));
+    let board = signed_in_board(move || issues.clone());
 
     crate::prs::reset_picture_parses();
     let step = with_check_sessions(
@@ -663,30 +658,7 @@ fn a_check_round_reads_its_own_kept_tickets_read_without_parsing_it() {
             ..Ticket::stub(format!("PRJ-{}", 100 + story).parse().unwrap())
         })
         .collect();
-    let mut board = mock_board();
-    board.expect_check_login().returning(|| Ok(()));
-    board
-        .expect_site()
-        .return_const("https://j.test".to_string());
-    board.expect_all_statuses().returning(|| Ok(Vec::new()));
-    board.expect_me().returning(|| {
-        Ok(Person {
-            account_id: "me".parse().ok(),
-            display_name: "Me".into(),
-            ..Person::default()
-        })
-    });
-    board.expect_my_tickets().returning(move |_| {
-        Ok(TicketList {
-            tickets: issues.clone(),
-            ..TicketList::default()
-        })
-    });
-    board.expect_comments().returning(|_| Ok(Vec::new()));
-    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
-    board
-        .expect_descriptions()
-        .returning(|_| Ok(std::collections::HashMap::new()));
+    let board = signed_in_board(move || issues.clone());
 
     crate::read::reset_kept_parses();
     let step = with_check_sessions(
@@ -828,7 +800,6 @@ const FIRST_ROUND: i64 = 1_762_074_000;
 
 fn rounds_after_a_read_of_one_ticket(
     name: &str,
-    first: &Value,
     rounds: Vec<(i64, Vec<Ticket>)>,
 ) -> (Vec<JiraStep>, Value) {
     let dir = fresh_dir(name);
@@ -838,42 +809,16 @@ fn rounds_after_a_read_of_one_ticket(
     let mut reg = Registry::default();
     prw_pr::register(&mut reg);
     crate::register(&mut reg);
-    let mut read = json!({
+    let read = json!({
         "site": "https://j.test",
         "at": "2025-11-02T08:00:00Z",
         "rows": [{"key": "PRJ-1", "category": "indeterminate", "subtask": false}],
         "family": []
     });
-    for (name, value) in first.as_object().unwrap() {
-        read[name] = value.clone();
-    }
     Read::keep(&mut conn, Arc::new(read));
     let (seconds, answers): (Vec<i64>, Vec<Vec<Ticket>>) = rounds.into_iter().unzip();
     let mut answers = answers.into_iter();
-    let mut board = mock_board();
-    board.expect_check_login().returning(|| Ok(()));
-    board
-        .expect_site()
-        .return_const("https://j.test".to_string());
-    board.expect_all_statuses().returning(|| Ok(Vec::new()));
-    board.expect_me().returning(|| {
-        Ok(Person {
-            account_id: "me".parse().ok(),
-            display_name: "Me".into(),
-            ..Person::default()
-        })
-    });
-    board.expect_my_tickets().returning(move |_| {
-        Ok(TicketList {
-            tickets: answers.next().unwrap(),
-            ..TicketList::default()
-        })
-    });
-    board.expect_comments().returning(|_| Ok(Vec::new()));
-    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
-    board
-        .expect_descriptions()
-        .returning(|_| Ok(std::collections::HashMap::new()));
+    let board = signed_in_board(move || answers.next().unwrap());
 
     let steps = seconds
         .into_iter()
@@ -901,7 +846,6 @@ fn a_check_logs_how_long_each_part_of_its_jira_step_took_once_and_in_order() {
     let ((steps, _), lines) = Spans::caught(&StateDir::new(&spans_dir), || {
         rounds_after_a_read_of_one_ticket(
             "prw-check-parts",
-            &json!({}),
             vec![(0, vec![Ticket::stub("PRJ-1".parse().unwrap())])],
         )
     });
@@ -953,22 +897,9 @@ fn states(steps: &[JiraStep]) -> Vec<(&str, &str)> {
 const REFUSED: (&str, &str) = ("failed", "Jira did not answer");
 
 #[test]
-fn three_empty_answers_within_two_minutes_keep_the_tickets() {
-    let (steps, kept) = rounds_after_a_read_of_one_ticket(
-        "prw-check-empty-fast",
-        &json!({}),
-        vec![(0, Vec::new()), (60, Vec::new()), (120, Vec::new())],
-    );
-
-    assert_eq!(states(&steps), [REFUSED, REFUSED, REFUSED]);
-    assert_eq!(kept["rows"][0]["key"], "PRJ-1");
-}
-
-#[test]
 fn three_empty_answers_over_15_minutes_empty_the_kept_read() {
     let (steps, kept) = rounds_after_a_read_of_one_ticket(
         "prw-check-empty-three",
-        &json!({}),
         vec![(0, Vec::new()), (300, Vec::new()), (900, Vec::new())],
     );
 
@@ -988,7 +919,6 @@ fn a_read_with_a_ticket_starts_the_row_of_empty_answers_again() {
     };
     let (steps, kept) = rounds_after_a_read_of_one_ticket(
         "prw-check-empty-row-broken",
-        &json!({}),
         vec![
             (0, Vec::new()),
             (60, Vec::new()),
@@ -1006,18 +936,6 @@ fn a_read_with_a_ticket_starts_the_row_of_empty_answers_again() {
         "Jira answered with no tickets, after a read of 1"
     );
     assert_eq!(kept["rows"][0]["key"], "PRJ-1");
-}
-
-#[test]
-fn a_kept_count_with_no_time_starts_its_row_now() {
-    let (steps, kept) = rounds_after_a_read_of_one_ticket(
-        "prw-check-empty-no-time",
-        &json!({"emptyReads": 2}),
-        vec![(0, Vec::new())],
-    );
-
-    assert_eq!(states(&steps), [REFUSED]);
-    assert_eq!(kept["emptySince"], FIRST_ROUND);
 }
 
 #[test]

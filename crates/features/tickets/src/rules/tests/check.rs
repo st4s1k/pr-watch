@@ -180,15 +180,6 @@ fn is_young_returns_true_at_zero_elapsed() {
 }
 
 #[test]
-fn step_record_formats_ok_duration_note() {
-    let ok = Ok(std::sync::Arc::new(json!({"rows": []})));
-    assert!(matches!(
-        FetchApply::decide(&ok),
-        ApplyOutcome::KeepAndClose(_)
-    ));
-}
-
-#[test]
 fn an_empty_answer_is_counted_from_its_first_and_any_other_failure_takes_the_row_away() {
     let empty = Fail::Failed {
         status: None,

@@ -89,10 +89,10 @@ fn no_sample_of_any_type_gives_none() {
     assert_eq!(route, None);
 }
 
-fn crowded_board(kind_with_review: &'static str) -> MockTicketBoard {
+fn crowded_board() -> MockTicketBoard {
     board(
-        move |issue_type, statuses| match statuses {
-            [alone] if alone == "In Review" && issue_type == kind_with_review => {
+        |issue_type, statuses| match statuses {
+            [alone] if alone == "In Review" && issue_type.is_empty() => {
                 vec![sample_ticket("PRJ-402", "In Review")]
             }
             [alone] if alone == "In Review" => vec![],
@@ -127,7 +127,7 @@ fn route_from_open(board: &MockTicketBoard, kind: &str) -> Option<Vec<String>> {
 
 #[test]
 fn a_status_crowded_out_of_the_first_page_is_asked_alone() {
-    let board = crowded_board("");
+    let board = crowded_board();
 
     assert_eq!(
         route_from_open(&board, ""),
@@ -137,7 +137,7 @@ fn a_status_crowded_out_of_the_first_page_is_asked_alone() {
 
 #[test]
 fn a_status_with_no_ticket_of_the_type_is_asked_for_any_type() {
-    let board = crowded_board("");
+    let board = crowded_board();
 
     assert_eq!(
         route_from_open(&board, "Bug"),

@@ -133,51 +133,25 @@ fn cut_seen_file(name: &str) -> (PathBuf, String) {
 
 #[test]
 fn a_seen_file_that_does_not_parse_stops_the_command_and_is_left_as_it_is() {
-    let (tickets, cut) = cut_seen_file("prw-changes-cut-mark");
-    let path = Changes::seen_file(&tickets);
-    let answer = Changes {
-        board: &board("2026-10-29T10:00:00.000+0000"),
-        tickets: &tickets,
-        keys: vec![tk("PRJ-1")],
-        mark: true,
+    for mark in [true, false] {
+        let (tickets, cut) = cut_seen_file(&format!("prw-changes-cut-{mark}"));
+        let path = Changes::seen_file(&tickets);
+        let answer = Changes {
+            board: &no_calls(),
+            tickets: &tickets,
+            keys: vec![tk("PRJ-1")],
+            mark,
+        }
+        .report();
+        let fail = answer.expect_err("a cut seen file must stop the command");
+        assert!(
+            fail.line.contains(&path.display().to_string()),
+            "{}",
+            fail.line
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), cut);
+        let _ = fs::remove_dir_all(tickets);
     }
-    .report();
-    let fail = answer.expect_err("a cut seen file must stop the command");
-    assert!(
-        fail.line.contains(&path.display().to_string()),
-        "{}",
-        fail.line
-    );
-    assert_eq!(fs::read_to_string(&path).unwrap(), cut);
-    let _ = fs::remove_dir_all(tickets);
-}
-
-#[test]
-fn a_seen_file_that_does_not_parse_stops_the_command_without_mark_too() {
-    let (tickets, _) = cut_seen_file("prw-changes-cut-read");
-    let answer = Changes {
-        board: &board("2026-10-29T10:00:00.000+0000"),
-        tickets: &tickets,
-        keys: vec![tk("PRJ-1")],
-        mark: false,
-    }
-    .report();
-    assert!(answer.is_err(), "{answer:?}");
-    let _ = fs::remove_dir_all(tickets);
-}
-
-#[test]
-fn a_seen_file_that_does_not_parse_costs_no_jira_request() {
-    let (tickets, _) = cut_seen_file("prw-changes-cut-quiet");
-    let answer = Changes {
-        board: &no_calls(),
-        tickets: &tickets,
-        keys: vec![tk("PRJ-1")],
-        mark: true,
-    }
-    .report();
-    assert!(answer.is_err(), "{answer:?}");
-    let _ = fs::remove_dir_all(tickets);
 }
 
 #[test]

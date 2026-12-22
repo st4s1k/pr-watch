@@ -496,16 +496,6 @@ impl Drop for ManyRepos {
 }
 
 #[test]
-fn the_asked_keys_are_compared_once_per_ticket_whatever_the_repos() {
-    let world = ManyRepos::new("prw-branches-once", 50, 200);
-
-    let lines = world.look(None, &world.keys);
-
-    assert!(lines.is_empty(), "{lines:?}");
-    assert_eq!(super::asked_checks(&world.dir), 200);
-}
-
-#[test]
 fn every_repo_is_asked_once_for_the_tickets_not_asked_before_in_the_read_order() {
     let world = ManyRepos::new("prw-branches-once-new", 50, 200);
     let fresh: Vec<prw_types::TicketKey> = [

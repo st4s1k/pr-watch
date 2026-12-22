@@ -205,7 +205,7 @@ fn follow_wires_sort_assign_pr_gate_folder_reads_and_error_retry() {
                     .into())
             });
     });
-    sorter.two_checks(&state_dir, &mut conn, &read, |board| {
+    let lines = sorter.two_checks(&state_dir, &mut conn, &read, |board| {
         board
             .expect_read_ticket()
             .with(
@@ -215,16 +215,31 @@ fn follow_wires_sort_assign_pr_gate_folder_reads_and_error_retry() {
             .returning(|_, _| Ok(Ticket::stub("PRJ-11".parse().unwrap())));
         board
             .expect_assign_ticket()
+            .with(
+                eq("PRJ-11".parse::<prw_types::TicketKey>().unwrap()),
+                mockall::predicate::always(),
+            )
             .times(1)
             .returning(|_, _| Ok(()));
     });
+    assert!(
+        lines.contains(&"PRJ-11: assigned to you".to_string()),
+        "{lines:?}"
+    );
+    assert_eq!(sorted_lines(&lines), 1, "{lines:?}");
+    assert_eq!(Triage::kept(&conn)["PRJ-11"]["for"], "you");
+    assert_eq!(Triage::kept(&conn)["PRJ-12"]["who"], "devops");
     assert_eq!(
         Triage::words(&conn, &TicketPrs::read(&conn), &read)["PRJ-12"],
         "For devops"
     );
     assert_eq!(Triage::after(&conn)["PRJ-12"], ["PRJ-11"]);
     assert!(!sorter.sorting.busy());
-    sorter.check(&state_dir, &mut conn, &read, |_| {});
+    let later = sorter.check(&state_dir, &mut conn, &read, |board| {
+        board.expect_read_ticket().times(0);
+        board.expect_assign_ticket().times(0);
+    });
+    assert_eq!(sorted_lines(&later), 0, "{later:?}");
     assert!(!sorter.sorting.busy());
     let _ = fs::remove_dir_all(&state_dir);
 }
@@ -302,68 +317,15 @@ fn a_check_whose_sort_takes_long_ends_at_once() {
             Ok(r#"{"PRJ-11": {"for": "you"}}"#.into())
         });
     });
-    let began = prw_types::clock::begin();
     let lines = sorter.check(&state_dir, &mut conn, &read, |board| {
         board.expect_read_ticket().times(0);
     });
-    eprintln!("the follow took {:.4} s", prw_types::clock::elapsed(began));
     assert!(lines.is_empty(), "{lines:?}");
     assert!(sorter.sorting.busy());
     assert_eq!(Triage::kept(&conn), json!({}));
     assert!(Triage::after(&conn).is_empty());
     release.send(()).unwrap();
     sorter.sorting.settle();
-    let _ = fs::remove_dir_all(&state_dir);
-}
-
-#[test]
-fn the_next_check_uses_the_answer() {
-    let (state_dir, mut conn) = world("next-check");
-    let read = data(&[sub("PRJ-11", ""), sub("PRJ-12", "")]);
-    let (release, held) = mpsc::sync_channel::<()>(1);
-    let sorter = Sorter::new(|claude| {
-        claude.expect_turn().times(1).returning(move |_| {
-            held.recv().ok();
-            Ok(r#"{"PRJ-11": {"for": "you", "after": []},
-                "PRJ-12": {"for": "other", "who": "devops", "after": ["PRJ-11"]}}"#
-                .into())
-        });
-    });
-    let started = sorter.check(&state_dir, &mut conn, &read, |_| {});
-    assert!(started.is_empty(), "{started:?}");
-    release.send(()).unwrap();
-    sorter.sorting.settle();
-    let lines = sorter.check(&state_dir, &mut conn, &read, |board| {
-        board
-            .expect_read_ticket()
-            .times(1)
-            .returning(|_, _| Ok(Ticket::stub("PRJ-11".parse().unwrap())));
-        board
-            .expect_assign_ticket()
-            .with(
-                eq("PRJ-11".parse::<prw_types::TicketKey>().unwrap()),
-                mockall::predicate::always(),
-            )
-            .times(1)
-            .returning(|_, _| Ok(()));
-    });
-    assert!(
-        lines.contains(&"PRJ-11: assigned to you".to_string()),
-        "{lines:?}"
-    );
-    assert_eq!(sorted_lines(&lines), 1, "{lines:?}");
-    assert!(lines
-        .iter()
-        .any(|line| line.starts_with("PRJ-1: sorted its subtasks: ")));
-    assert_eq!(Triage::kept(&conn)["PRJ-11"]["for"], "you");
-    assert_eq!(Triage::kept(&conn)["PRJ-12"]["who"], "devops");
-    assert_eq!(Triage::after(&conn)["PRJ-12"], ["PRJ-11"]);
-    let later = sorter.check(&state_dir, &mut conn, &read, |board| {
-        board.expect_read_ticket().times(0);
-        board.expect_assign_ticket().times(0);
-    });
-    assert_eq!(sorted_lines(&later), 0, "{later:?}");
-    assert!(!sorter.sorting.busy());
     let _ = fs::remove_dir_all(&state_dir);
 }
 

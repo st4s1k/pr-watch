@@ -9,7 +9,6 @@ use prw_store::door::Call;
 use prw_store::keep::Keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
-use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -426,27 +425,6 @@ fn a_delivered_ticket_with_no_question_says_the_delivery_is_done() {
     assert_eq!(row["card"]["owner"], "Nothing for you now:");
 }
 
-fn many_rows(count: usize) -> Vec<Value> {
-    (0..count)
-        .map(|at| {
-            let key = format!("SHOP-{}", 100 + at);
-            let story = format!("SHOP-{}", 100 + at - at % 4);
-            let state = ["active", "future", "active", "active"][at % 4];
-            let mut row = Ticket {
-                key: &key,
-                status: ["Open", "In Progress", "In Review", "Open"][at % 3],
-                category: ["new", "indeterminate", "indeterminate", "done"][at % 4],
-                mine: at % 7 != 0,
-                parent: (at % 4 != 0).then_some(story.as_str()),
-                sprint: sprint(u32::try_from(2 + at % 2).unwrap(), state),
-            }
-            .row();
-            row["descriptionDoc"] = description(&key);
-            row
-        })
-        .collect()
-}
-
 fn description(key: &str) -> Value {
     let paragraph = |n: usize| {
         json!({"type": "paragraph", "content": [
@@ -457,31 +435,4 @@ fn description(key: &str) -> Value {
         ]})
     };
     json!({"type": "doc", "version": 1, "content": (0..30).map(paragraph).collect::<Vec<_>>()})
-}
-
-#[test]
-#[ignore = "a timing, by hand in a release build: cargo nextest run --release -p prw-tickets --run-ignored only -E 'test(one_tab_read_of_1000_tickets)' --no-capture"]
-fn one_tab_read_of_1000_tickets() {
-    let mut world = World::new("thousand");
-    let rows = many_rows(1000);
-    world.keep(&rows);
-    for at in (0..1000).step_by(9) {
-        world.step(&format!("SHOP-{}", 100 + at), "plan", "session:p");
-    }
-    for at in (0..1000).step_by(5) {
-        world.pr(&format!("orders#{}", at + 1), &format!("SHOP-{}", 100 + at));
-    }
-    let first = world.typed();
-    assert!(first.count > 0);
-    let runs = 5;
-    let began = clock::begin();
-    for _ in 0..runs {
-        std::hint::black_box(world.typed());
-    }
-    let each = began.elapsed() / runs;
-    eprintln!(
-        "one tab read of {} tickets: {} ms",
-        rows.len(),
-        each.as_millis()
-    );
 }

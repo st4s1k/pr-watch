@@ -321,15 +321,6 @@ fn a_ticket_with_no_step_is_due_only_once_it_owes_a_move_and_is_finished() {
     assert_eq!(due(false, true), 0);
 }
 
-fn due_keys(rows: &[MoveRow<'static>]) -> Vec<&'static str> {
-    DuePlan { rows, target: None }
-        .due()
-        .iter()
-        .filter(|due| due.done.last)
-        .map(|due| due.key)
-        .collect()
-}
-
 #[test]
 fn a_done_subtask_is_not_the_last_while_a_sibling_still_works() {
     for working in [Step::Local, Step::MovingJira, Step::YourCall, Step::Over] {
@@ -337,17 +328,15 @@ fn a_done_subtask_is_not_the_last_while_a_sibling_still_works() {
             row("PRJ-1", Some(Step::Done), Some("PRJ-9"), "Pending"),
             row("PRJ-2", Some(working), Some("PRJ-9"), "In Progress"),
         ];
-        assert_eq!(due_keys(&rows), Vec::<&str>::new(), "{working:?}");
+        assert_eq!(
+            lasts(&DuePlan {
+                rows: &rows,
+                target: None,
+            }),
+            Vec::<&str>::new(),
+            "{working:?}"
+        );
     }
-}
-
-#[test]
-fn of_two_finished_subtasks_standing_alike_exactly_one_is_the_last() {
-    let rows = [
-        row("PRJ-1", Some(Step::Done), Some("PRJ-9"), "Pending"),
-        row("PRJ-2", Some(Step::Done), Some("PRJ-9"), "Pending"),
-    ];
-    assert_eq!(due_keys(&rows).len(), 1);
 }
 
 #[test]
@@ -367,26 +356,6 @@ fn lasts<'r>(plan: &DuePlan<'_, 'r, '_>) -> Vec<&'r str> {
         .filter(|due| due.done.last)
         .map(|due| due.key)
         .collect()
-}
-
-fn last_of_two_finished_together(lower: &'static str, higher: &'static str) {
-    for at in [None, Some(100)] {
-        let rows = vec![
-            merged(
-                row(lower, Some(Step::Done), Some("ABC-1"), "Ready to Test"),
-                at,
-            ),
-            merged(
-                row(higher, Some(Step::Done), Some("ABC-1"), "Ready to Test"),
-                at,
-            ),
-        ];
-        let plan = DuePlan {
-            rows: &rows,
-            target: Some("Ready to Test"),
-        };
-        assert_eq!(lasts(&plan), vec![higher], "{at:?}");
-    }
 }
 
 #[test]
@@ -428,18 +397,26 @@ fn a_subtask_at_the_target_stays_the_storys_last_over_one_merged_later_elsewhere
 }
 
 #[test]
-fn two_subtasks_finished_together_at_the_target_make_the_higher_number_the_storys_last() {
-    last_of_two_finished_together("ABC-9", "ABC-10");
-}
-
-#[test]
-fn two_subtasks_finished_together_compare_by_number_not_by_text() {
-    last_of_two_finished_together("ABC-2", "ABC-10");
-}
-
-#[test]
-fn two_subtasks_finished_together_with_numbers_of_one_length_make_the_higher_the_storys_last() {
-    last_of_two_finished_together("ABC-8", "ABC-9");
+fn two_subtasks_finished_together_make_the_higher_number_the_storys_last() {
+    for status in ["Ready to Test", "Pending"] {
+        for at in [None, Some(100)] {
+            for (lower, higher) in [("ABC-9", "ABC-10"), ("ABC-2", "ABC-10"), ("ABC-8", "ABC-9")] {
+                let rows = vec![
+                    merged(row(lower, Some(Step::Done), Some("ABC-1"), status), at),
+                    merged(row(higher, Some(Step::Done), Some("ABC-1"), status), at),
+                ];
+                let plan = DuePlan {
+                    rows: &rows,
+                    target: Some("Ready to Test"),
+                };
+                assert_eq!(
+                    lasts(&plan),
+                    vec![higher],
+                    "{status}, {at:?}: {lower} and {higher}"
+                );
+            }
+        }
+    }
 }
 
 fn rows_seen_by_due(stories: usize) -> usize {

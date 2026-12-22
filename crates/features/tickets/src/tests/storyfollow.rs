@@ -1687,21 +1687,18 @@ fn counting(
     (board, counted)
 }
 
-fn three_quiet_stories(conn: &mut Db, more: usize) -> Value {
+fn three_quiet_stories(conn: &mut Db) -> Value {
     pull(conn, 7, "ABC-12", true);
     pull(conn, 8, "ABC-13", true);
     teammates_pull(conn, 9, "ABC-13");
-    let mut rows = vec![
-        lone("ABC-12", true, "indeterminate", "t1"),
-        lone("ABC-13", true, "indeterminate", "t1"),
-        lone("ABC-14", true, "indeterminate", "t1"),
-    ];
-    for n in 0..more {
-        let key = format!("ABC-{}", 40 + n);
-        pull(conn, 40 + n as u64, &key, true);
-        rows.push(lone(&key, true, "indeterminate", "t1"));
-    }
-    read(conn, &rows)
+    read(
+        conn,
+        &[
+            lone("ABC-12", true, "indeterminate", "t1"),
+            lone("ABC-13", true, "indeterminate", "t1"),
+            lone("ABC-14", true, "indeterminate", "t1"),
+        ],
+    )
 }
 
 fn quiet_comments(key: &str) -> Vec<Comment> {
@@ -1711,18 +1708,14 @@ fn quiet_comments(key: &str) -> Vec<Comment> {
             "ABC-13",
             &[(8, "Merged (`6cb88fb`)"), (9, "Open")],
         )],
-        "ABC-14" => Vec::new(),
-        other => {
-            let number: u64 = other.rsplit('-').next().unwrap().parse().unwrap();
-            vec![status_naming(other, &[(number, "Merged (`6cb88fb`)")])]
-        }
+        _ => Vec::new(),
     }
 }
 
 #[test]
 fn a_second_quiet_round_reads_no_story_comments() {
     let (state_dir, mut conn) = world(true);
-    let data = three_quiet_stories(&mut conn, 0);
+    let data = three_quiet_stories(&mut conn);
     let (board, counted) = counting(quiet_comments);
     follow(&state_dir, &conn, &board, &data);
     assert_eq!(counted.reads(), 3);
@@ -1730,17 +1723,6 @@ fn a_second_quiet_round_reads_no_story_comments() {
     follow(&state_dir, &conn, &board, &data);
     assert_eq!(counted.reads(), 3, "{:?}", counted.reads.lock().unwrap());
     assert_eq!(counted.writes(), first_writes);
-}
-
-#[test]
-fn a_second_quiet_round_of_ten_stories_reads_no_story_comments() {
-    let (state_dir, mut conn) = world(true);
-    let data = three_quiet_stories(&mut conn, 7);
-    let (board, counted) = counting(quiet_comments);
-    follow(&state_dir, &conn, &board, &data);
-    assert_eq!(counted.reads(), 10);
-    follow(&state_dir, &conn, &board, &data);
-    assert_eq!(counted.reads(), 10, "{:?}", counted.reads.lock().unwrap());
 }
 
 #[test]

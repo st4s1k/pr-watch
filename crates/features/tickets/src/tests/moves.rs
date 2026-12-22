@@ -23,7 +23,6 @@ use crate::claims::Claims;
 use crate::event::StepEvent;
 use crate::prs::Pr;
 use crate::read::Read;
-use crate::rules::movesdue::{DeclineAction, DeclineCheck};
 use crate::standing::{Round, Slot};
 use crate::step::{self, Column, Step};
 use crate::storyrows::StoryRows;
@@ -424,8 +423,12 @@ fn a_no_code_ticket_asks_in_words_that_name_no_pr() {
     let _ = fs::remove_dir_all(&state_dir);
 }
 
-fn asked_then_follow_again(name: &str, meanwhile: fn(&Db)) -> (StateDir, Db, Value) {
+fn asked_then_follow_again(
+    name: &str,
+    meanwhile: fn(&StateDir, &Registry, &mut Db),
+) -> (StateDir, Db, Value) {
     let (state_dir, mut conn, reg) = no_code_at_moving_jira(name, "ABC-12", "pass");
+    let reg = Arc::new(reg);
     fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
     let read = json!({"rows": [issue_row("ABC-12", "In Progress", "indeterminate", None)]});
     Read::keep(&mut conn, Arc::new(read.clone()));
@@ -440,10 +443,12 @@ fn asked_then_follow_again(name: &str, meanwhile: fn(&Db)) -> (StateDir, Db, Val
     assert_eq!(asked["state"], "asked");
 
     let db = state_dir.db();
+    let dir = state_dir.clone();
+    let reg_in = Arc::clone(&reg);
     let answered = Arc::new(AtomicU32::new(0));
     let mut second = no_code_board_reading("In Progress", "Story", move || {
         if answered.fetch_add(1, Ordering::SeqCst) == 0 {
-            meanwhile(&store::open(&db).unwrap());
+            meanwhile(&dir, &reg_in, &mut store::open(&db).unwrap());
         }
     });
     second.expect_move_ticket().times(0);
@@ -453,23 +458,21 @@ fn asked_then_follow_again(name: &str, meanwhile: fn(&Db)) -> (StateDir, Db, Val
     (state_dir, conn, asked)
 }
 
-fn declined_by_you(conn: &Db) {
+fn declined_by_you(state_dir: &StateDir, reg: &Registry, conn: &mut Db) {
     let asked = Moves::flag(conn, "ABC-12").unwrap();
-    let DeclineAction::MarkDeclined(declined) = (DeclineCheck {
-        step: None,
-        owes_one: false,
-        point: "story",
-        flag: &asked,
-    })
-    .decide() else {
-        panic!("a No on {asked} marks nothing declined");
-    };
-    keep::Keep::on(conn)
-        .note_put(crate::standing::KIND, "ABC-12", &declined.to_string())
-        .unwrap();
+    let (ok, why) = Moves { state_dir }.declined(
+        reg,
+        conn,
+        Slot {
+            key: "ABC-12",
+            point: "story",
+        },
+        &asked,
+    );
+    assert!(ok, "{why}");
 }
 
-fn moved_by_you(conn: &Db) {
+fn moved_by_you(_: &StateDir, _: &Registry, conn: &mut Db) {
     keep::Keep::on(conn)
         .note_del(crate::standing::KIND, "ABC-12")
         .unwrap();
@@ -477,16 +480,10 @@ fn moved_by_you(conn: &Db) {
 
 #[test]
 fn a_no_pressed_while_the_check_reads_jira_stays() {
-    let (state_dir, conn, asked) = asked_then_follow_again("no-meanwhile", declined_by_you);
-    assert_eq!(
-        Moves::flag(&conn, "ABC-12").unwrap(),
-        json!({
-            "column": asked["column"],
-            "step": asked["step"],
-            "state": "declined",
-            "declined": ["ABC-12:story"],
-        })
-    );
+    let (state_dir, conn, _) = asked_then_follow_again("no-meanwhile", declined_by_you);
+    assert_eq!(Ticket::of(&conn, "ABC-12").step(), Some(Step::Done));
+    assert_eq!(Moves::flag(&conn, "ABC-12"), None);
+    assert!(Moves::line(&conn, "ABC-12", Some(Step::Done)).is_none());
     let _ = fs::remove_dir_all(&state_dir);
 }
 
@@ -500,7 +497,7 @@ fn a_yes_pressed_while_the_check_reads_jira_leaves_no_question() {
 
 #[test]
 fn a_question_nobody_answers_is_asked_again_as_it_was() {
-    let (state_dir, conn, asked) = asked_then_follow_again("nobody-meanwhile", |_| {});
+    let (state_dir, conn, asked) = asked_then_follow_again("nobody-meanwhile", |_, _, _| {});
     assert_eq!(Moves::flag(&conn, "ABC-12"), Some(asked));
     let line = Moves::line(&conn, "ABC-12", Some(Step::MovingJira)).unwrap();
     assert_eq!(

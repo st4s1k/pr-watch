@@ -398,27 +398,19 @@ fn after_teammates_ended_a_subtask_at_the_story_status_moves_on_once_the_story_m
 }
 
 #[test]
-fn of_subtasks_merged_together_the_higher_ticket_number_is_the_last() {
-    let own = [
-        sub("PRJ-10", true, Some(200), Place::At),
-        sub("PRJ-9", true, Some(200), Place::At),
-    ];
-    assert_eq!(last_own(&own), Some("PRJ-10"));
-    let unplaced = [
-        sub("PRJ-10", true, Some(200), Place::Before),
-        sub("PRJ-9", true, Some(200), Place::Before),
-    ];
-    assert_eq!(last_own(&unplaced), Some("PRJ-10"));
-}
-
-#[test]
 fn two_own_subtasks_finished_together_at_the_target_name_the_higher_number_last() {
-    for (lower, higher) in [("ABC-9", "ABC-10"), ("ABC-2", "ABC-10"), ("ABC-8", "ABC-9")] {
-        let own = vec![
-            sub(lower, true, Some(500), Place::At),
-            sub(higher, true, Some(500), Place::At),
-        ];
-        assert_eq!(last_own(&own), Some(higher), "{lower} and {higher}");
+    for place in [Place::At, Place::Before] {
+        for (lower, higher) in [("ABC-9", "ABC-10"), ("ABC-2", "ABC-10"), ("ABC-8", "ABC-9")] {
+            let own = vec![
+                sub(lower, true, Some(500), place),
+                sub(higher, true, Some(500), place),
+            ];
+            assert_eq!(
+                last_own(&own),
+                Some(higher),
+                "{place:?}: {lower} and {higher}"
+            );
+        }
     }
 }
 

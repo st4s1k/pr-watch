@@ -9,11 +9,12 @@ use prw_store::store;
 
 use super::*;
 use crate::read::Read;
-use prw_types::clock;
 use prw_types::fresh_dir;
 
+const NOW: i64 = 1_762_074_000;
+
 fn fetch_and_keep(state_dir: &StateDir, conn: &Db, board: &dyn TicketBoard) -> Testing {
-    let (testing, put) = Testing::fetch(state_dir, &Testing::kept(conn), board, clock::now());
+    let (testing, put) = Testing::fetch(state_dir, &Testing::kept(conn), board, NOW);
     if let Some(put) = put {
         Testing::keep(conn, &put);
     }
@@ -109,7 +110,7 @@ fn a_ticket_in_a_testing_status_stays_yours_with_a_tester_and_the_search_asks_fo
         .returning(|_| Ok(std::collections::HashMap::new()));
 
     let testing = fetch_and_keep(&state_dir, &conn, &board);
-    let data = Read::fetch(&board, Arc::new(Value::Null), 1_762_074_000, &testing).unwrap();
+    let data = Read::fetch(&board, Arc::new(Value::Null), NOW, &testing).unwrap();
     assert_eq!(
         asked.lock().unwrap()[0],
         vec!["In Testing", "Verify", "Ready for QA"]
@@ -151,7 +152,7 @@ fn without_a_testing_status_the_search_is_plain() {
     });
 
     let testing = fetch_and_keep(&state_dir, &conn, &board);
-    Read::fetch(&board, Arc::new(Value::Null), 1_762_074_000, &testing).unwrap();
+    Read::fetch(&board, Arc::new(Value::Null), NOW, &testing).unwrap();
     assert_eq!(asked.lock().unwrap()[0], Vec::<String>::new());
     let _ = fs::remove_dir_all(&dir);
 }
@@ -201,10 +202,9 @@ fn failing_board() -> MockTicketBoard {
 fn a_failed_read_never_uses_the_statuses_of_another_site() {
     let dir = fresh_dir("prw-testing-other-site");
     let state_dir = StateDir::new(&dir);
-    let now = clock::now();
-    let kept = json!({"site": "https://other.test", "at": now, "names": ["Ready for QA"]});
+    let kept = json!({"site": "https://other.test", "at": NOW, "names": ["Ready for QA"]});
 
-    let (testing, put) = Testing::fetch(&state_dir, &kept, &failing_board(), now);
+    let (testing, put) = Testing::fetch(&state_dir, &kept, &failing_board(), NOW);
     let _ = fs::remove_dir_all(&dir);
 
     assert!(testing.is_empty(), "{:?}", &*testing);
@@ -215,11 +215,10 @@ fn a_failed_read_never_uses_the_statuses_of_another_site() {
 fn a_failed_read_uses_old_statuses_of_the_same_site() {
     let dir = fresh_dir("prw-testing-same-site");
     let state_dir = StateDir::new(&dir);
-    let now = clock::now();
     let kept =
-        json!({"site": "https://j.test", "at": now - 2 * DAY, "names": ["To Do", "Ready for QA"]});
+        json!({"site": "https://j.test", "at": NOW - 2 * DAY, "names": ["To Do", "Ready for QA"]});
 
-    let (testing, put) = Testing::fetch(&state_dir, &kept, &failing_board(), now);
+    let (testing, put) = Testing::fetch(&state_dir, &kept, &failing_board(), NOW);
     let _ = fs::remove_dir_all(&dir);
 
     assert_eq!(&*testing, ["Ready for QA".to_string()]);
@@ -231,9 +230,8 @@ fn a_failed_read_of_the_statuses_is_logged_with_its_failure() {
     let dir = fresh_dir("prw-testing-logged");
     let state_dir = StateDir::new(&dir);
 
-    let (_, lines) = prw_core::log::captured(|| {
-        Testing::fetch(&state_dir, &Value::Null, &failing_board(), clock::now())
-    });
+    let (_, lines) =
+        prw_core::log::captured(|| Testing::fetch(&state_dir, &Value::Null, &failing_board(), NOW));
     let _ = fs::remove_dir_all(&dir);
 
     assert!(

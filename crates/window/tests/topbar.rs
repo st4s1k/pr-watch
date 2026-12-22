@@ -946,3 +946,29 @@ fn a_steps_lines_start_under_its_name() {
     let line = harness.get_by_label("billing: 1 PR \u{b7} 9 s").rect();
     assert_eq!(line.left(), name.left());
 }
+
+#[test]
+fn a_banners_link_stands_at_the_right_like_the_other_notices() {
+    let world = changed(|world| {
+        world["providerNote"] = serde_json::json!({"text": "Antigravity is signed in too."});
+        world["banner"] = serde_json::json!({
+            "text": "config.json does not read.", "detail": "Undo last save is there",
+            "tone": "red", "button": "settings",
+        });
+    });
+    let (mut harness, _) = open("banner-link.json", &world);
+    let got_it = harness.get_by_label("Got it").rect();
+    let open_settings = harness.get_by_label("Open Settings").rect();
+    assert_eq!(open_settings.right(), got_it.right());
+    let banner = harness.get_by_label("config.json does not read.");
+    assert_eq!(open_settings.center().y, banner.rect().center().y);
+    banner.hover();
+    harness.run_steps(8);
+    assert_eq!(
+        harness
+            .query_all_by_label_contains("Undo last save is there")
+            .count(),
+        1,
+        "the hover does not repeat the words beside it"
+    );
+}

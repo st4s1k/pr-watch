@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A banner's link stands at the right, like the other notices
+
+- **Fixed** The link of a banner, such as Open Settings, came right after its words. It now stands at the right edge like the links of the other notices, and the hover no longer repeats the words beside it.
+
 ### The top bar fits at 480 px, and its menus show their words whole
 
 - **Fixed** After hours in a narrow window, Check now lay on the Theme button. The interval button now shows only the moon and the interval there; hover it for the rest.

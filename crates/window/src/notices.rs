@@ -88,25 +88,33 @@ impl Notices<'_> {
                 | PanelTone::Red
                 | PanelTone::Plain => (t.red_wash, t.red),
             };
-            Self::strip(ui, fill, |ui| {
-                let said = ui.label(RichText::new(&banner.text).color(ink));
-                if !banner.detail.is_empty() {
-                    said.on_hover_text(&banner.detail);
-                    ui.label(RichText::new(&banner.detail).color(t.muted));
-                }
-                match banner.button {
-                    BannerButton::Settings => {
-                        if widgets::link(ui, "Open Settings", false).clicked() {
-                            go = Some(PanelGo::Pane(Pane::Settings));
+            let press = match banner.button {
+                BannerButton::Settings => Some(("Open Settings", PanelGo::Pane(Pane::Settings))),
+                BannerButton::Take => Some(("Run it from here", PanelGo::Take)),
+                BannerButton::None => None,
+            };
+            let right_w = press
+                .as_ref()
+                .map_or(0.0, |(words, _)| SplitRow::link_w(ui, words, false));
+            Self::strip_frame(ui, fill, |ui| {
+                SplitRow::wrap(right_w, theme::KIT_INLINE_WIDTH).show(
+                    ui,
+                    |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new(&banner.text).color(ink));
+                            if !banner.detail.is_empty() {
+                                ui.label(RichText::new(&banner.detail).color(t.muted));
+                            }
+                        });
+                    },
+                    |ui| {
+                        if let Some((words, asked)) = press {
+                            if widgets::link(ui, words, false).clicked() {
+                                go = Some(asked);
+                            }
                         }
-                    }
-                    BannerButton::Take => {
-                        if widgets::link(ui, "Run it from here", false).clicked() {
-                            go = Some(PanelGo::Take);
-                        }
-                    }
-                    BannerButton::None => {}
-                }
+                    },
+                );
             });
         }
         go
@@ -159,12 +167,6 @@ impl Notices<'_> {
             }
         });
         go
-    }
-
-    fn strip(ui: &mut Ui, fill: eframe::egui::Color32, add: impl FnOnce(&mut Ui)) {
-        Self::strip_frame(ui, fill, |ui| {
-            ui.horizontal_wrapped(add);
-        });
     }
 
     fn strip_frame(ui: &mut Ui, fill: eframe::egui::Color32, add: impl FnOnce(&mut Ui)) {

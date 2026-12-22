@@ -7,6 +7,7 @@ use prw_core::HostError;
 
 use super::mainruns::MainRunsAnswer;
 use super::prquery::THREADS_FIRST;
+use prw_types::commitsha::CommitSha;
 use prw_types::prkey::PrNumber;
 use serde::de::Error as _;
 use serde::Deserialize;
@@ -386,10 +387,20 @@ impl ProbeMainRuns {
 }
 
 #[derive(Deserialize)]
+struct ProbeTip {
+    oid: CommitSha,
+}
+
+#[derive(Deserialize)]
+struct ProbeBranch {
+    target: ProbeTip,
+}
+
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ProbeMerged {
-    #[serde(default)]
-    head_ref: Option<Value>,
+    #[serde(deserialize_with = "Option::deserialize")]
+    head_ref: Option<ProbeBranch>,
 }
 
 pub(super) struct PrAnswer {
@@ -475,21 +486,21 @@ impl PrAnswer {
     fn probe_merged(
         &mut self,
         merged: &[PrNumber],
-    ) -> Result<std::collections::HashMap<PrNumber, bool>, serde_json::Error> {
-        let mut merged_heads = std::collections::HashMap::new();
+    ) -> Result<std::collections::HashMap<PrNumber, Option<CommitSha>>, serde_json::Error> {
+        let mut merged_tips = std::collections::HashMap::new();
         for number in merged {
             match self.batch.pulls.remove(&format!("m{number}")) {
                 None => {}
                 Some(Value::Null) => {
-                    merged_heads.insert(*number, false);
+                    merged_tips.insert(*number, None);
                 }
                 Some(node) => {
                     let parsed: ProbeMerged = serde_json::from_value(node)?;
-                    merged_heads.insert(*number, parsed.head_ref.is_some_and(|v| !v.is_null()));
+                    merged_tips.insert(*number, parsed.head_ref.map(|branch| branch.target.oid));
                 }
             }
         }
-        Ok(merged_heads)
+        Ok(merged_tips)
     }
 
     pub fn probe(
@@ -515,7 +526,7 @@ impl PrAnswer {
             _ => MainRunsSign::default(),
         };
         let prs = self.probe_prs(numbers)?;
-        let merged_heads = self.probe_merged(merged)?;
+        let merged_tips = self.probe_merged(merged)?;
         let (main, main_sha) = match self.batch.default_branch_ref {
             Some(branch) => (
                 branch.name,
@@ -531,7 +542,7 @@ impl PrAnswer {
                 open,
                 main_runs,
                 prs,
-                merged_heads,
+                merged_tips,
             },
             next,
         })

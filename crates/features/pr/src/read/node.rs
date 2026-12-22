@@ -1,10 +1,12 @@
 use crate::conversation::{teammate, Conversation};
+use crate::latercommits::LaterCommits;
 use crate::picture::{
-    AskEvent, Checks, FailedCheck, MergeFacts, Picture, Review, Say, StaleMain, Thread,
+    AskEvent, BranchState, Checks, FailedCheck, MergeFacts, Picture, Review, Say, StaleMain, Thread,
 };
 use prw_core::githost::remotepr::{
     Author, Context, RemotePr, Reviewer, Say as Line, ThreadNode, TimelineEvent,
 };
+use prw_core::githost::HeadRef;
 use prw_types::prkey::PrKey;
 
 const SHORT_MARKERS: [&str; 3] = [
@@ -153,10 +155,7 @@ impl<'a> Node<'a> {
                 .as_ref()
                 .and_then(|commit| commit.oid.parse().ok()),
             merged_at: pull.merged_at.clone().unwrap_or_default(),
-            branch_state: crate::picture::BranchState {
-                fork: pull.flags.is_cross_repository,
-                branch_there: pull.head_ref.is_some(),
-            },
+            branch_state: self.branch_state(),
             checks: self.checks(),
             findings,
             unanswered,
@@ -196,6 +195,26 @@ impl<'a> Node<'a> {
             .then(|| author.parse().ok().map(|login| (login, name.to_string())))
             .flatten();
         (picture, who)
+    }
+
+    fn branch_state(&self) -> BranchState {
+        let pull = self.pull;
+        let tip = pull.head_ref.as_ref().map(|head| &head.tip);
+        BranchState {
+            fork: pull.flags.is_cross_repository,
+            branch_there: tip.is_some(),
+            branch_tip: tip.map(|tip| tip.oid.clone()),
+            later: tip
+                .filter(|_| pull.merged)
+                .map(|tip| {
+                    LaterCommits::after(
+                        &pull.head_ref_oid,
+                        &tip.history.nodes,
+                        HeadRef::HISTORY_ASKED,
+                    )
+                })
+                .unwrap_or_default(),
+        }
     }
 
     fn asks(&self) -> Vec<AskEvent> {

@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 use testkit::Whole;
 
 use super::Node;
+use crate::latercommits::{LaterCommit, LaterCommits};
 use crate::picture::{AskEvent, Picture};
 use prw_core::githost::remotepr::RemotePr;
 
@@ -85,6 +86,55 @@ fn an_emptied_comment_list_is_an_error_not_no_comments() {
     let mut node = node();
     node["comments"]["nodes"] = json!([]);
     assert!(read(&node.to_string()).is_none());
+}
+
+fn pushed_after(merged: bool) -> Picture {
+    let mut node = node();
+    node["merged"] = json!(merged);
+    node["headRefOid"] = json!("a1b2c3d4e5f6");
+    node["headRef"]["target"] = json!({"oid": "b2c3d4e5f6a7", "history": {"nodes": [
+        {"oid": "b2c3d4e5f6a7", "messageHeadline": "Fix the typo"},
+        {"oid": "a1b2c3d4e5f6", "messageHeadline": "The change"},
+    ]}});
+    read(&node.to_string()).expect("the picture").0
+}
+
+#[test]
+fn a_merged_pr_keeps_its_branch_s_tip_and_the_commits_pushed_after_the_merge() {
+    let branch = pushed_after(true).branch_state;
+    assert_eq!(branch.branch_tip, "b2c3d4e5f6a7".parse().ok());
+    assert_eq!(
+        branch.later,
+        LaterCommits {
+            new_commits: vec![LaterCommit {
+                sha: "b2c3d4e".parse().unwrap(),
+                title: "Fix the typo".into(),
+            }],
+            more_commits: false,
+        }
+    );
+}
+
+#[test]
+fn an_open_pr_has_no_commit_pushed_after_a_merge() {
+    assert_eq!(
+        pushed_after(false).branch_state.later,
+        LaterCommits::default()
+    );
+}
+
+#[test]
+fn a_branch_with_no_history_is_an_error_not_a_branch_with_no_later_commit() {
+    assert!(read_without("/headRef/target", "history").is_none());
+}
+
+#[test]
+fn a_picture_kept_before_the_tip_was_read_still_reads() {
+    let kept: Picture =
+        serde_json::from_str(r#"{"merged": true, "branch_there": true}"#).expect("a kept picture");
+    assert!(kept.branch_state.branch_there);
+    assert_eq!(kept.branch_state.branch_tip, None);
+    assert_eq!(kept.branch_state.later, LaterCommits::default());
 }
 
 #[test]

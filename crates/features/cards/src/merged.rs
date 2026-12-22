@@ -50,7 +50,8 @@ impl Place {
             "mergedBy": (!pic.merged_by.is_empty()).then_some(&pic.merged_by),
             "byYou": !pic.merged_by.is_empty() && pic.merged_by.eq_ignore_ascii_case(&self.me),
             "fork": pic.branch_state.fork, "branchThere": pic.branch_state.branch_there,
-            "newCommits": [], "moreCommits": false, "branchState": state, "usedBy": used,
+            "newCommits": pic.branch_state.later.new_commits, "moreCommits": pic.branch_state.later.more_commits,
+            "branchState": state, "usedBy": used,
             "hand": card.hand, "deploys": self.deploys,
             "refused": (state != "deleted" && !card.merge.branch_refused.is_empty()).then_some(&card.merge.branch_refused),
         })

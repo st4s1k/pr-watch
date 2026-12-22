@@ -182,7 +182,7 @@ fn probe_answer(pr7: &Value) -> Value {
                 },
                 "pr7": pr7,
                 "pr8": null,
-                "m10": {"headRef": {"name": "feat/old"}},
+                "m10": {"headRef": {"target": {"oid": "cccc111122223333444455556666777788889999"}}},
                 "m11": {"headRef": null}
             }
         }
@@ -220,11 +220,21 @@ fn probe_reads_signs_ran_main_runs_and_skips_gone_pr() {
         "aaaa111122223333444455556666777788889999"
     );
     assert_eq!(read.probe.main_runs.contexts.len(), 2);
-    assert_eq!(read.probe.merged_heads.get(&PrNumber::new(10)), Some(&true));
     assert_eq!(
-        read.probe.merged_heads.get(&PrNumber::new(11)),
-        Some(&false)
+        read.probe.merged_tips.get(&PrNumber::new(10)),
+        Some(&"cccc111122223333444455556666777788889999".parse().ok())
     );
+    assert_eq!(read.probe.merged_tips.get(&PrNumber::new(11)), Some(&None));
+}
+
+#[test]
+fn a_merged_pr_read_with_no_word_on_its_branch_is_an_error_not_a_gone_branch() {
+    let mut answer = probe_answer(&probe_node(7));
+    answer["data"]["repository"]["m10"] = json!({});
+    let read = PrAnswer::read(&answer.to_string())
+        .expect("read")
+        .probe(&[PrNumber::new(7)], &[PrNumber::new(10)]);
+    assert!(read.is_err());
 }
 
 #[test]

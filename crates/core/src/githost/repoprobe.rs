@@ -13,5 +13,5 @@ pub struct RepoProbe {
     pub open: Vec<PrNumber>,
     pub main_runs: MainRunsSign,
     pub prs: HashMap<PrNumber, PrSign>,
-    pub merged_heads: HashMap<PrNumber, bool>,
+    pub merged_tips: HashMap<PrNumber, Option<CommitSha>>,
 }

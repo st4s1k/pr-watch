@@ -264,7 +264,7 @@ Counts (111 lines, 36 of the loop group, 36 of reviews, 23 of pushes, 16 of tick
 | 681 | review.head, fixed, carried, ticket | missing | `the_private_review_object_names_its_head_its_fixed_and_its_ticket`: review holds `findings` and `text` only | rust-parity-page-fields |
 | 684 | thread.owners/tell, owner.nudged | in Rust | owners and tell are filled: existing `the_session_told_...` and the prompt test above. `nudged` is on a stuck owner (see line 574) | - |
 | 686 | myPrs stubs | in Rust (calls, handed, settle, startsByItself); `solve`, `edited` stay empty, each a question below | `a_handed_change_is_in_the_cards_handed_list`, `a_finding_that_went_to_you_is_a_call_and_its_debate_is_in_settle`, cards_calls.rs (a comment left to you, each debate line, the top line, Fixing starts nothing). `changedSince` is real (existing `reviews_out_of_date`) | - |
-| 690 | merged[] | in Rust | `merged_list::a_merged_line_says_who_merged_it_and_what_its_branch_allows` and the existing `a_merged_pr_lists_the_pr_built_on_its_branch`: `usedBy` names the PR built on the branch; `newCommits` stays `[]` (see the question below) | - |
+| 690 | merged[] | in Rust | `merged_list::a_merged_line_says_who_merged_it_and_what_its_branch_allows` and the existing `a_merged_pr_lists_the_pr_built_on_its_branch`: `usedBy` names the PR built on the branch; `newCommits` and `moreCommits` hold the commits pushed after the merge, `latercommits::tests` and `a_push_after_the_merge_is_named_at_the_next_check_and_costs_no_call` | - |
 | 694 | waits[].unsure | missing | `a_teammates_thread_keeps_what_your_session_said_of_it`: threads have no `said` record at all (state, posted, unsure, pushed), so the page cannot say "replied" or "unsure". A timed-out post: not run | rust-parity-page-fields |
 | 189 | fixpush | in Rust, the session that holds the PR is told (not the ticket's plan session, which has no PR and whose guard refuses a fix) | `after_a_push_the_ticket_session_is_told_to_settle_the_threads`: after a push the plan session of the ticket heard nothing (log empty); no "reply, resolve the fixed threads" line. PR Watch itself resolves nothing, as before | rust-parity-push-notes (push words) |
 | 269 | rebase | in Rust | `rebase_all_behind_is_one_press_that_rebases_every_pr_it_lists`: the cards carry `behindMain.main` (what the page's "Rebase all behind (n)" button is built from), the press with two keys asks for both and rebases both, one answer | - |
@@ -442,7 +442,7 @@ From part 2 (each is also in the text of the item it holds, as `Decision first`,
 - (pushes) The fix session takes a PR after 10 minutes even if your session answered it. Keep that, or wait while yours answers (line 578)?
 - (pushes) The mark "Waits for you" works for the word "you" only. Should your login and your name count too (line 475)?
 - (pushes) A wait mark on a merged PR stays. Should it go by itself (line 476)?
-- (merged) The commits pushed on a merged PR's branch after the merge (`newCommits`) are not listed. Still wanted, for a history read per PR on every check (line 690)?
+- (merged) The commits pushed on a merged PR's branch after the merge (`newCommits`) are in Rust now, read inside the queries a check already sends (line 690).
 - (pushes) The session that edited an installed skill is no longer told when a release clashes with its edit. Keep it that way (line 587)?
 - (pushes) The events watch (a session following events.log) is gone; sessions are told by message. Settled (line 601)?
 - (cards) A card's `edited` (title or description changed since the review) stays false: Rust reads no description text after a review (line 686).
@@ -1048,8 +1048,8 @@ Tags: `in Rust` / `missing` / `unsure`. "shape" = covered by crates/prw/tests/sh
 
 ### Merged lists (ui/merged, ui/mergedlist)
 - in Rust: merged[].mergedBy, byYou, branchState (there, deleted, used, fork), usedBy and refused (check/read.rs, cards/merged.rs).
-- question: the commits pushed on a merged PR's branch after the merge (`newCommits`, the page's "N new commits" word) are not read; it
-  costs a history read per PR on every check. Still wanted?
+- the commits pushed on a merged PR's branch after the merge (`newCommits`, the page's "N new commits" word) are in Rust now; they
+  come inside the queries a check already sends.
 
 ### Team comments (ui/teamcomments)
 - missing: waits[].missing (part 2) (without it a posted reply always reads "replied").

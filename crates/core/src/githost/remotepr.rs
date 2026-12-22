@@ -1,4 +1,4 @@
-use crate::githost::Page;
+use crate::githost::{HeadRef, Page};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -396,7 +396,7 @@ pub struct RemotePr {
     #[serde(deserialize_with = "Option::deserialize")]
     pub merged_by: Option<Login>,
     #[serde(deserialize_with = "Option::deserialize")]
-    pub head_ref: Option<Branch>,
+    pub head_ref: Option<HeadRef>,
     pub closed: bool,
     pub mergeable: String,
     pub merge_state_status: String,
@@ -419,6 +419,9 @@ impl RemotePr {
         let pull = RemotePr::deserialize(node)?;
         if pull.head_ref_oid.is_empty() {
             return Err(serde_json::Error::custom("no head"));
+        }
+        if let Some(head) = &pull.head_ref {
+            head.check()?;
         }
         pull.talk.check()?;
         pull.review_requests.check(20)?;

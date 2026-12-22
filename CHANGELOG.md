@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Delete branch on a merged PR names the commits pushed to it after the merge
+
+- **Fixed** When someone pushed to a merged PR's branch after the merge, its button now says so, as in **Delete branch · 2 new commits**. The question lists those commits before the branch goes. Before, they were deleted with no word.
+
 ### Words about reviews and steps match the rest of the app
 
 - **Fixed** "Review now" says in your own time when the day's limit ends: "tomorrow 00:00", where it gave a time in UTC.

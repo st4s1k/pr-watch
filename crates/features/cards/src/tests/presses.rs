@@ -85,6 +85,7 @@ impl Case {
             branch_state: BranchState {
                 fork: self.fork(),
                 branch_there: true,
+                ..BranchState::default()
             },
             main_diff: MainDiff {
                 behind_main: true,

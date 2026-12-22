@@ -1,7 +1,9 @@
-use prw_pr::picture::Picture;
+use prw_pr::latercommits::{LaterCommit, LaterCommits};
+use prw_pr::picture::{BranchState, Picture};
 use prw_pr::pr::Pr;
 
 use super::*;
+use crate::mergedrow::MergedRow;
 use crate::onecard::card;
 
 const NOW: i64 = 10_000;
@@ -30,4 +32,48 @@ fn a_merged_pr_you_removed_is_left_out_and_the_other_stays() {
         .map(|card| card.key.as_str())
         .collect();
     assert_eq!(keys, ["orders#168"]);
+}
+
+#[test]
+fn delete_branch_names_the_two_commits_pushed_after_the_merge() {
+    let later = |sha: &str, title: &str| LaterCommit {
+        sha: sha.parse().unwrap(),
+        title: title.into(),
+    };
+    let mut pushed = merged(167, false);
+    pushed.pic.branch = "feature/167".into();
+    pushed.pic.branch_state = BranchState {
+        branch_there: true,
+        later: LaterCommits {
+            new_commits: vec![
+                later("b2c3d4e", "Add a test"),
+                later("a1b2c3d", "Fix the typo"),
+            ],
+            more_commits: false,
+        },
+        ..BranchState::default()
+    };
+    let list = list(&[pushed], NOW, DAY, |_| {
+        Some(Place {
+            url: String::new(),
+            me: "me".into(),
+            deploys: Value::Null,
+        })
+    });
+    let row = MergedRow(&list["mine"][0]).row_typed(NOW);
+    let delete = row.delete.expect("a branch to delete");
+    let ask = delete.ask.expect("a question first");
+    assert_eq!(
+        (delete.label.as_str(), ask.lines),
+        (
+            "Delete branch \u{b7} 2 new commits",
+            vec![
+                "Deletes the remote branch of orders #167 only: your local branch and the PR stay."
+                    .to_string(),
+                "Pushed to it after the merge, deleted with it:".to_string(),
+                "b2c3d4e Add a test".to_string(),
+                "a1b2c3d Fix the typo".to_string(),
+            ]
+        )
+    );
 }

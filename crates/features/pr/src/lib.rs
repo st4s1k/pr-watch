@@ -22,6 +22,7 @@ pub mod jobs;
 pub mod lane;
 pub mod lastpass;
 pub mod late;
+pub mod latercommits;
 pub mod lockline;
 pub mod look;
 pub mod mainred;

@@ -259,7 +259,10 @@ impl ClassifyState {
                 continue;
             }
             let same = cache.pictures.get(&num).is_some_and(|pic| {
-                probe.merged_heads.get(&num) == Some(&pic.branch_state.branch_there)
+                probe
+                    .merged_tips
+                    .get(&num)
+                    .is_some_and(|tip| pic.branch_state.stands_at(tip.as_ref()))
                     && pic.hide_refused.is_empty()
             });
             if same {

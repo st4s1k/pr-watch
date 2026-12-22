@@ -13,7 +13,10 @@
   "mergeCommit": null,
   "mergedBy": null,
   "isCrossRepository": false,
-  "headRef": {"name": "feature/ORD-5-thing"},
+  "headRef": {"name": "feature/ORD-5-thing", "target": {"oid": "c0ffee1", "history": {"nodes": [
+    {"oid": "c0ffee1", "messageHeadline": "ORD-5 Name the thing"},
+    {"oid": "c0ffee0", "messageHeadline": "ORD-5 Add the thing"}
+  ]}}},
   "closed": false,
   "mergeable": "MERGEABLE",
   "mergeStateStatus": "BLOCKED",

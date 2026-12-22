@@ -1,5 +1,6 @@
 use std::fmt::Write as _;
 
+use prw_core::githost::HeadRef;
 use prw_types::commitsha::CommitSha;
 use prw_types::ticketkey::TicketKey;
 use prw_types::PrNumber;
@@ -84,7 +85,7 @@ impl<'a> PrQuery<'a> {
     }
 
     fn merged_part(number: PrNumber) -> String {
-        format!("m{number}: pullRequest(number: {number}) {{ headRef {{ name }} }} ")
+        format!("m{number}: pullRequest(number: {number}) {{ headRef {{ target {{ oid }} }} }} ")
     }
 
     pub fn runs_page(oid: &CommitSha) -> String {
@@ -118,11 +119,12 @@ impl<'a> PrQuery<'a> {
     }
 
     fn part(number: PrNumber, threads: u64) -> String {
+        let branch = Self::branch_fields();
         let conversation = Self::talk_fields();
         let checks = Self::checks(number, "first: 100");
         format!(
             "pr{number}: pullRequest(number: {number}) {{ number title body createdAt updatedAt headRefName baseRefName headRefOid isDraft merged mergedAt mergeCommit {{ oid }} \
-             mergedBy {{ login }} isCrossRepository headRef {{ name }} closed mergeable mergeStateStatus reviewDecision additions deletions \
+             mergedBy {{ login }} isCrossRepository {branch} closed mergeable mergeStateStatus reviewDecision additions deletions \
              {AUTHOR} \
              reviewRequests(first: 20) {{ totalCount nodes {{ requestedReviewer {{ __typename ... on User {{ login }} ... on Team {{ slug }} }} }} }} \
              timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT, REVIEW_REQUEST_REMOVED_EVENT], last: 30) {{ nodes {{ __typename \
@@ -133,6 +135,13 @@ impl<'a> PrQuery<'a> {
              {AUTHOR} authorAssociation body url createdAt databaseId pullRequestReview {{ id }} }} }} \
              last: comments(last: 3) {{ totalCount nodes {{ databaseId {AUTHOR} authorAssociation body url createdAt }} }} }} }} \
              commits(last: 1) {{ totalCount nodes {{ commit {{ {checks} }} }} }} }} "
+        )
+    }
+
+    fn branch_fields() -> String {
+        format!(
+            "headRef {{ name target {{ oid ... on Commit {{ history(first: {}) {{ nodes {{ oid messageHeadline }} }} }} }} }}",
+            HeadRef::HISTORY_ASKED
         )
     }
 

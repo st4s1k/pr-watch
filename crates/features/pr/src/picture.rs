@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::engine::{Ctx, APP_DRAFT, PR, REBASED_SAME};
 use crate::fact::Fact;
+use crate::latercommits::LaterCommits;
 use crate::missing::Missing;
 use crate::mustupdate::MustUpdate;
 use crate::outcome::Outcome;
@@ -336,6 +337,16 @@ pub struct TeamAsk {
 pub struct BranchState {
     pub fork: bool,
     pub branch_there: bool,
+    #[serde(default, with = "OptionId")]
+    pub branch_tip: Option<CommitSha>,
+    #[serde(flatten)]
+    pub later: LaterCommits,
+}
+
+impl BranchState {
+    pub fn stands_at(&self, tip: Option<&CommitSha>) -> bool {
+        self.branch_there == tip.is_some() && self.branch_tip.as_ref() == tip
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]

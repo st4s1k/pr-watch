@@ -1593,7 +1593,7 @@ mod merged_list {
     ) -> (u32, Value) {
         let name = format!("feature/x-{number}");
         let head = if branch {
-            json!({"name": name})
+            branch_at(&name, &[(&format!("a{number:06}"), "A thing")])
         } else {
             Value::Null
         };
@@ -1603,6 +1603,14 @@ mod merged_list {
             number,
             node(number, who, &format!("ORD-{number} A thing"), &extra),
         )
+    }
+
+    fn branch_at(name: &str, history: &[(&str, &str)]) -> Value {
+        let nodes: Vec<Value> = history
+            .iter()
+            .map(|(oid, title)| json!({"oid": oid, "messageHeadline": title}))
+            .collect();
+        json!({"name": name, "target": {"oid": history[0].0, "history": {"nodes": nodes}}})
     }
 
     fn check(s: &Sandbox, now: &str) {
@@ -1620,10 +1628,26 @@ mod merged_list {
             &json!({"answers": [
                 common::ghworld::user("me"),
                 common::ghworld::open_list("acme/orders", &open),
-                answer(&["api", "graphql"], &["name=orders"], &world_for(prs).to_string()),
+                answer(&["api", "graphql"], &["name=orders"], &repo_answer(prs, &open).to_string()),
             ]})
             .to_string(),
         );
+    }
+
+    fn repo_answer(prs: &[(u32, Value)], open: &[u32]) -> Value {
+        let mut whole = world_for(prs);
+        let repo = &mut whole["data"]["repository"];
+        let numbers: Vec<Value> = open
+            .iter()
+            .map(|number| json!({"number": number}))
+            .collect();
+        repo["pushedAt"] = json!(T0);
+        repo["pullRequests"] =
+            json!({"pageInfo": {"hasNextPage": false, "endCursor": null}, "nodes": numbers});
+        for (number, node) in prs {
+            repo[format!("m{number}")] = json!({"headRef": node["headRef"]});
+        }
+        whole
     }
 
     fn merged(s: &Sandbox, now: &str) -> Value {
@@ -1755,6 +1779,52 @@ mod merged_list {
         assert_eq!(one["branchState"], "deleted", "{one}");
         assert_eq!(one["mergedBy"], "vic");
         assert_eq!(one["byYou"], false);
+    }
+
+    #[test]
+    fn a_push_after_the_merge_is_named_at_the_next_check_and_costs_no_call() {
+        let s = Sandbox::new(common::PRW);
+        s.config(&config(None));
+        github(&s, &[pr(250, "lena", None, (true, false))]);
+        check(&s, T0);
+        let mut lena = pr(250, "lena", Some("sam"), (true, false));
+        github(&s, &[lena.clone()]);
+        check(&s, T0);
+        assert_eq!(line(&merged(&s, T0), "prs", 250)["newCommits"], json!([]));
+        let queries_of_a_check = || {
+            let queries = || {
+                let seen = s.github_seen();
+                seen.iter()
+                    .filter(|call| call.starts_with("POST graphql"))
+                    .count()
+            };
+            let before = queries();
+            check(&s, HOUR_LATER);
+            queries() - before
+        };
+        let quiet = queries_of_a_check();
+
+        lena.1["headRef"] = branch_at(
+            "feature/x-250",
+            &[
+                ("b2c3d4e5", "Add a test"),
+                ("a1b2c3d4", "Fix the typo"),
+                ("a000250", "A thing"),
+            ],
+        );
+        github(&s, &[lena]);
+        assert_eq!(queries_of_a_check(), quiet);
+        let list = merged(&s, HOUR_LATER);
+        let one = line(&list, "prs", 250);
+        assert_eq!(
+            one["newCommits"],
+            json!([
+                {"sha": "b2c3d4e", "title": "Add a test"},
+                {"sha": "a1b2c3d", "title": "Fix the typo"},
+            ]),
+            "{one}"
+        );
+        assert_eq!(one["moreCommits"], false);
     }
 
     #[test]

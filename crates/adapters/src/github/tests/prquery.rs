@@ -160,10 +160,21 @@ fn probe_of_ten_prs_costs_one_point_and_threads_do_not_multiply() {
         "{query}"
     );
     assert!(
-        query.contains("m99: pullRequest(number: 99) { headRef { name } }"),
+        query.contains("m99: pullRequest(number: 99) { headRef { target { oid } } }"),
         "{query}"
     );
     assert!(points(&PrQuery::document(&ten, &[])) <= 6);
+}
+
+#[test]
+fn a_whole_pr_asks_the_six_newest_commits_of_its_branch() {
+    let query = PrQuery::of(&numbers(1)).text();
+    assert!(
+        query.contains(
+            "headRef { name target { oid ... on Commit { history(first: 6) { nodes { oid messageHeadline } } } } }"
+        ),
+        "{query}"
+    );
 }
 
 #[test]

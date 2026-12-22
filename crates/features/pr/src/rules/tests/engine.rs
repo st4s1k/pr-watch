@@ -68,7 +68,11 @@ fn merged_list_filter_leaves_out_a_removed_pr_and_a_deleted_branch() {
 #[test]
 fn a_branch_is_read_only_when_it_is_there_and_not_on_a_fork() {
     let with = |branch_there: bool, fork: bool| Picture {
-        branch_state: crate::picture::BranchState { fork, branch_there },
+        branch_state: crate::picture::BranchState {
+            fork,
+            branch_there,
+            ..crate::picture::BranchState::default()
+        },
         ..Picture::default()
     };
     assert!(EngineRule::needs_branch_read(&with(true, false)));

@@ -32,13 +32,13 @@ use prw_types::{GitLogin, PrNumber, TicketKey};
 use serde_json::{json, Value};
 use testkit::Whole;
 
-use super::probe::{RepoStamp, ReusedPr, PR_SIGN, REPO_PROBE};
+use super::probe::{ProbePlan, RepoProbeCache, RepoStamp, ReusedPr, PR_SIGN, REPO_PROBE};
 use super::Repos;
 use crate::compare::KeptCompare;
 use crate::engine::{Ctx, PR};
 use crate::event::PrEvent;
 use crate::mainred::Main;
-use crate::picture::Picture;
+use crate::picture::{BranchState, Picture};
 use crate::pictures::Pictures;
 use crate::pr::Pr;
 use crate::register;
@@ -744,7 +744,7 @@ impl MovedRepo {
                 .iter()
                 .map(|sign| (sign.number, sign.clone()))
                 .collect(),
-            merged_heads: HashMap::new(),
+            merged_tips: HashMap::new(),
         }
     }
 
@@ -937,7 +937,7 @@ fn quiet_round_probes_once_reuses_pictures_touches_picture_at_and_keeps_names() 
             open: vec![PrNumber::new(7)],
             main_runs: main_runs.clone(),
             prs,
-            merged_heads: HashMap::new(),
+            merged_tips: HashMap::new(),
         })
     });
 
@@ -1138,7 +1138,7 @@ fn moved_pr_reads_only_that_pr_in_full_and_reuses_others() {
                     open: vec![PrNumber::new(7), PrNumber::new(8)],
                     main_runs: main_runs.clone(),
                     prs,
-                    merged_heads: HashMap::new(),
+                    merged_tips: HashMap::new(),
                 })
             })
             .with_prs(move |_, _, _| Ok(batch_of(&[pr_node(7, &format!("Updated {label}"))])))
@@ -1195,7 +1195,7 @@ fn new_pr_is_read_in_full_and_gone_pr_prunes_its_sign() {
                 open: vec![PrNumber::new(9)],
                 main_runs: main_runs.clone(),
                 prs: HashMap::new(),
-                merged_heads: HashMap::new(),
+                merged_tips: HashMap::new(),
             })
         })
         .with_prs(|_, _, _| {
@@ -1278,7 +1278,7 @@ fn forced_conditions_read_full_despite_equal_sign() {
                     open: vec![PrNumber::new(7)],
                     main_runs: main_runs.clone(),
                     prs,
-                    merged_heads: HashMap::new(),
+                    merged_tips: HashMap::new(),
                 })
             })
             .with_prs(move |_, _, _| Ok(batch_of(&[pr_node(7, &format!("Forced {case}"))])));
@@ -1366,7 +1366,7 @@ fn cold_start_skips_probe_and_failures_preserve_fingerprints_and_a_timed_out_pro
                 open: vec![PrNumber::new(7)],
                 main_runs: quiet_runs.clone(),
                 prs,
-                merged_heads: HashMap::new(),
+                merged_tips: HashMap::new(),
             })
         })
         .with_doc(|_, numbers, _, _| {
@@ -1416,7 +1416,7 @@ fn cold_start_skips_probe_and_failures_preserve_fingerprints_and_a_timed_out_pro
                 open: vec![PrNumber::new(7)],
                 main_runs: main_runs.clone(),
                 prs,
-                merged_heads: HashMap::new(),
+                merged_tips: HashMap::new(),
             })
         })
         .with_prs(|_, _, _| Err(HostError::Said("HTTP 502".into())));
@@ -1495,7 +1495,7 @@ fn cold_read_after_probe_failure_clears_stale_pr_sign() {
                 open: vec![PrNumber::new(7)],
                 main_runs: main_runs.clone(),
                 prs,
-                merged_heads: HashMap::new(),
+                merged_tips: HashMap::new(),
             })
         })
         .with_doc(|_, numbers, _, _| {
@@ -1550,7 +1550,7 @@ fn cut_pr_after_teams_change_keeps_prior_stamp_teams_so_next_check_retries() {
                 open: vec![PrNumber::new(7)],
                 main_runs: mr1.clone(),
                 prs,
-                merged_heads: HashMap::new(),
+                merged_tips: HashMap::new(),
             })
         })
         .with_prs(|_, _, _| {
@@ -1587,7 +1587,7 @@ fn cut_pr_after_teams_change_keeps_prior_stamp_teams_so_next_check_retries() {
                 open: vec![PrNumber::new(7)],
                 main_runs: main_runs.clone(),
                 prs,
-                merged_heads: HashMap::new(),
+                merged_tips: HashMap::new(),
             })
         })
         .with_prs(|_, _, _| Ok(batch_of(&[pr_node(7, "Teams refreshed")])));
@@ -1668,7 +1668,7 @@ fn reused_pr_feeds_ran_to_fill_missing_and_updates_behind_when_main_moves() {
                 open: vec![PrNumber::new(7), PrNumber::new(8)],
                 main_runs: main_runs.clone(),
                 prs,
-                merged_heads: HashMap::new(),
+                merged_tips: HashMap::new(),
             })
         })
         .with_behind(|_, tip, _, _| {
@@ -1726,7 +1726,7 @@ fn main_runs_and_branches_are_gated_by_probe_signs() {
             open: vec![PrNumber::new(7)],
             main_runs: mr_a.clone(),
             prs,
-            merged_heads: HashMap::new(),
+            merged_tips: HashMap::new(),
         })
     });
     {
@@ -1757,7 +1757,7 @@ fn main_runs_and_branches_are_gated_by_probe_signs() {
                 open: vec![PrNumber::new(7)],
                 main_runs: mr_b.clone(),
                 prs,
-                merged_heads: HashMap::new(),
+                merged_tips: HashMap::new(),
             })
         })
         .with_branches(|_, _, _| Ok(vec!["feat/ACME-12-v2".into()]));
@@ -1796,7 +1796,7 @@ fn main_runs_and_branches_are_gated_by_probe_signs() {
                 open: vec![PrNumber::new(7)],
                 main_runs: mr_c.clone(),
                 prs,
-                merged_heads: HashMap::new(),
+                merged_tips: HashMap::new(),
             })
         })
         .with_doc(|_, numbers, keys, _| {
@@ -3147,4 +3147,59 @@ fn a_read_that_timed_out_or_failed_says_which_without_the_error_text() {
         let raw = serde_json::to_string(&reads).unwrap();
         assert!(!raw.contains("502"), "{raw}");
     }
+}
+
+enum MergedRead {
+    Reused,
+    Whole,
+}
+
+fn merged_read(kept: BranchState, tip_now: Option<&str>) -> MergedRead {
+    let merged = PrNumber::new(7);
+    let mut picture = base_picture(7, "ann");
+    picture.merged = true;
+    picture.branch_state = kept;
+    let cache = RepoProbeCache {
+        pictures: HashMap::from([(merged, picture)]),
+        ..RepoProbeCache::default()
+    };
+    let mut probe = MovedRepo::probe(&[], &base_main_runs());
+    probe
+        .merged_tips
+        .insert(merged, tip_now.map(|tip| tip.parse().unwrap()));
+    let plan = ProbePlan::of(&cache, &probe, &[], &[merged], &[], Some(&[]));
+    let reused: Vec<PrNumber> = plan.reused.iter().map(|one| one.number).collect();
+    match (reused.as_slice(), plan.need_full.as_slice()) {
+        ([one], []) if *one == merged => MergedRead::Reused,
+        ([], [one]) if *one == merged => MergedRead::Whole,
+        (reused, whole) => panic!("reused {reused:?}, whole {whole:?}"),
+    }
+}
+
+fn branch_kept_at(tip: Option<&str>) -> BranchState {
+    BranchState {
+        branch_there: true,
+        branch_tip: tip.map(|tip| tip.parse().unwrap()),
+        ..BranchState::default()
+    }
+}
+
+#[test]
+fn a_merged_pr_is_read_whole_again_only_when_its_branch_moved_or_went() {
+    let same = merged_read(branch_kept_at(Some(HEAD_OID)), Some(HEAD_OID));
+    assert!(matches!(same, MergedRead::Reused), "the same tip");
+    let moved = merged_read(branch_kept_at(Some(HEAD_OID)), Some(HEAD_OID_TWO));
+    assert!(matches!(moved, MergedRead::Whole), "a push after the merge");
+    let gone = merged_read(branch_kept_at(Some(HEAD_OID)), None);
+    assert!(matches!(gone, MergedRead::Whole), "deleted since");
+    let still_gone = merged_read(BranchState::default(), None);
+    assert!(matches!(still_gone, MergedRead::Reused), "still deleted");
+}
+
+#[test]
+fn a_merged_picture_kept_before_the_tip_was_read_is_read_whole_once() {
+    let there = merged_read(branch_kept_at(None), Some(HEAD_OID));
+    assert!(matches!(there, MergedRead::Whole), "its branch is there");
+    let gone = merged_read(branch_kept_at(None), None);
+    assert!(matches!(gone, MergedRead::Whole), "its branch went since");
 }

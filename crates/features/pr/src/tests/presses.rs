@@ -40,6 +40,7 @@ fn solve_checks_owner_fork_and_conflict_state() {
     fork.branch_state = BranchState {
         fork: true,
         branch_there: true,
+        ..BranchState::default()
     };
     assert_eq!(solve(Pr::ConflictsWithMain, &fork), Err(SolveRefusal::Fork));
 }

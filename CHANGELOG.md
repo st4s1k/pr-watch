@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings says when a reference repo was really last fetched
+
+- **Fixed** A sync that finds nothing new now counts as a fetch too. Before, a reference repo PR Watch had looked at 5 minutes ago could still read "fetched 9 days ago".
+
 ### PRs that came in overnight are reviewed smallest first in the morning, not oldest first
 
 - **Fixed** A PR that waits 15 minutes for its review goes ahead of smaller ones. That wait now counts only while the review could start: not outside the working hours, and not while it waits for its author. Before, the night counted too, so in the morning a big PR of the evening went before a small one, and its card said "waited 14 h, goes first".

@@ -2,7 +2,7 @@ use std::fs;
 
 use prw_core::git::{Failed, MockGit};
 use prw_store::store;
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::RefCommits;
 use crate::refdocs::RefDocs;
@@ -291,7 +291,7 @@ fn sync_fetches_reference_repos_in_parallel() {
 }
 
 #[test]
-fn quiet_ref_sync_with_matching_known_tip_runs_no_git_and_writes_nothing() {
+fn a_quiet_ref_sync_runs_no_git_and_moves_only_its_fetched_time() {
     use std::collections::HashMap;
     use std::path::Path;
 
@@ -313,7 +313,9 @@ fn quiet_ref_sync_with_matching_known_tip_runs_no_git_and_writes_nothing() {
             "failedAt": null
         }
     }));
-    let before_json = fs::read_to_string(world.state_dir.join("refs.json")).unwrap();
+    let refs_file = world.state_dir.join("refs.json");
+    let mut expected: Value =
+        serde_json::from_str(&fs::read_to_string(&refs_file).unwrap()).unwrap();
     assert!(!world.state_dir.db().exists());
 
     let git = MockGit::default();
@@ -328,10 +330,11 @@ fn quiet_ref_sync_with_matching_known_tip_runs_no_git_and_writes_nothing() {
     assert_eq!(records.len(), 1);
     assert_eq!(records[0]["sha"], json!("11111112222222"));
     assert!(records[0]["error"].is_null());
-    assert_eq!(
-        fs::read_to_string(world.state_dir.join("refs.json")).unwrap(),
-        before_json
-    );
+    let kept: Value = serde_json::from_str(&fs::read_to_string(&refs_file).unwrap()).unwrap();
+    let fetched_at = kept[&folder]["fetchedAt"].as_str().unwrap();
+    assert!(fetched_at > "2026-12-19T10:00:00Z", "{fetched_at}");
+    expected[&folder]["fetchedAt"] = json!(fetched_at);
+    assert_eq!(kept, expected);
     assert!(!world.state_dir.db().exists());
 }
 
@@ -359,6 +362,9 @@ fn ref_sync_skips_ls_remote_and_keeps_record_when_watched_repo_is_unread() {
         }
     }));
 
+    let refs_file = world.state_dir.join("refs.json");
+    let before = fs::read_to_string(&refs_file).unwrap();
+
     let mut git = MockGit::default();
     git.expect_origin_symrefs().times(0);
     let unread = HashSet::from(["https://github.com/acme/platform".to_string()]);
@@ -370,4 +376,5 @@ fn ref_sync_skips_ls_remote_and_keeps_record_when_watched_repo_is_unread() {
     assert_eq!(records[0]["sha"], json!("11111112222222"));
     assert_eq!(records[0]["fetchedAt"], json!("2026-12-19T10:00:00Z"));
     assert!(records[0]["error"].is_null());
+    assert_eq!(fs::read_to_string(&refs_file).unwrap(), before);
 }

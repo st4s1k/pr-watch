@@ -135,7 +135,7 @@ impl<'a> RefCommits<'a> {
             return Vec::new();
         }
         let _alone = self.repos.one_at_a_time();
-        let mut known = self.repos.saved();
+        let known = self.repos.saved();
         let jira_site = self.jira_site();
         let dispatch = tracing::dispatcher::get_default(Clone::clone);
         let records: Vec<Value> = std::thread::scope(|scope| {
@@ -168,19 +168,26 @@ impl<'a> RefCommits<'a> {
                 .map(|handle| handle.join().unwrap_or(Value::Null))
                 .collect()
         });
-        let mut dirty = false;
-        for record in &records {
+        self.keep(known, &records);
+        records
+    }
+
+    fn keep(&self, mut known: Map<String, Value>, records: &[Value]) {
+        let mut updated = false;
+        for record in records {
             let path = record["path"].as_str().unwrap_or("");
-            if record_changed(known.get(path), record) {
+            let before = known.get(path);
+            if record_changed(before, record) {
                 self.repos.told(record);
-                dirty = true;
             }
-            known.insert(path.to_string(), record.clone());
+            if before != Some(record) {
+                known.insert(path.to_string(), record.clone());
+                updated = true;
+            }
         }
-        if dirty {
+        if updated {
             self.save(&known);
         }
-        records
     }
 
     fn save(&self, known: &Map<String, Value>) {
@@ -195,20 +202,11 @@ impl<'a> RefCommits<'a> {
 
     pub fn sync_one(&self, path: &str, name: &str) -> Value {
         let _alone = self.repos.one_at_a_time();
-        let mut known = self.repos.saved();
-        let before = known.get(path);
+        let known = self.repos.saved();
         let record = RefSync::of(path, self.git)
             .with_confluence(self.state_dir, self.jira_site(), self.board)
-            .sync_one(name, before.unwrap_or(&Value::Null));
-        let changed = record_changed(before, &record);
-        let updated = before != Some(&record);
-        if changed {
-            self.repos.told(&record);
-        }
-        if updated {
-            known.insert(path.to_string(), record.clone());
-            self.save(&known);
-        }
+            .sync_one(name, known.get(path).unwrap_or(&Value::Null));
+        self.keep(known, std::slice::from_ref(&record));
         record
     }
 

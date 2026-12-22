@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The load panel says when it could not read the programs
+
+- **Fixed** When the list of running programs cannot be read, the load panel now says "Programs not read". Before, it said "Nothing of ours runs".
+
 ### A detail and My tickets keep their lines in place
 
 - **Fixed** In a detail, a long step of a running review wraps instead of passing the edge, a tick box stands at the first line of its words, and Reviewers says its name once.

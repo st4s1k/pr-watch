@@ -271,3 +271,35 @@ fn save_picture(h: &mut Harness<'static>, path: &str) {
         .save(path)
         .expect("save");
 }
+
+fn read_no_ps() -> Reading {
+    let texts = Texts {
+        ps: String::new(),
+        vm_stat: String::new(),
+        sysctl: String::new(),
+        df_main: String::new(),
+        df_builds: None,
+    };
+    Reading::parse([4.0, 3.0, 2.0], 10, 20.0, &texts, |_| false)
+}
+
+#[test]
+fn a_ps_that_could_not_be_read_is_said_and_not_shown_as_nothing_running() {
+    let panel = LoadPanel::without_builds(read_no_ps);
+    let mut h =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, prw_dev::fonts::Fonts::install)
+            .allow_missing_glyphs()
+            .with_size(vec2(700.0, 900.0))
+            .build_ui(move |ui| {
+                let meter = Meter {
+                    load: 16.3,
+                    cores: 10,
+                    limit: 16.0,
+                };
+                panel.show(&draw(ui, Some(meter), true));
+            });
+    press_meter(&mut h);
+    until(&mut h, "Programs not read");
+    assert!(h.query_by_label("Nothing of ours runs").is_none());
+    assert!(h.query_by_label("Rest of the Mac").is_none());
+}

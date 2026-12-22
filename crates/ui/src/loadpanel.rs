@@ -1,6 +1,6 @@
 use crate::loadreading::{Reading, GB};
 use crate::memory::Pressure;
-use crate::procs::Group;
+use crate::procs::{Group, Procs};
 use crate::spin::Spin;
 use crate::tables::TableParts;
 use crate::theme::{
@@ -192,7 +192,7 @@ impl LoadPanel {
 
     pub(crate) fn draw(ui: &mut Ui, r: &Reading, about: LoadFor) {
         let t = tokens(ui.ctx());
-        let ours = r.procs.ours();
+        let ours = r.procs.as_ref().map(Procs::ours).unwrap_or_default();
         Self::summary(ui, r, &ours, t, about);
         ui.add_space(SECTION_GAP);
         Self::table(ui, &Self::rows(r, &ours, t), t);
@@ -247,6 +247,10 @@ impl LoadPanel {
     fn rows(r: &Reading, ours: &[Group], t: &Palette) -> Vec<Row> {
         let max_cpu = (r.cores.max(1).to_f32().unwrap_or(1.0) * 100.0).max(1.0);
         let mut rows = vec![Row::head("What we run")];
+        let (Some(procs), Some(cpu)) = (&r.procs, r.cpu_of_all()) else {
+            rows.push(Row::note("Programs not read"));
+            return rows;
+        };
         let our_programs: Vec<&Group> = ours.iter().filter(|g| g.name != ALL_OF_OURS).collect();
         if our_programs.is_empty() {
             rows.push(Row::note("Nothing of ours runs"));
@@ -262,12 +266,12 @@ impl LoadPanel {
         }
         rows.push(Row::head("Rest of the Mac"));
         rows.extend(
-            r.procs
+            procs
                 .rest_by_cpu(TOP)
                 .iter()
                 .map(|g| Row::program(g, max_cpu, t.muted)),
         );
-        rows.push(Row::total("All cores", None, r.cpu_of_all()));
+        rows.push(Row::total("All cores", None, cpu));
         rows
     }
 

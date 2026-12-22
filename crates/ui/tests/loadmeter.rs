@@ -189,15 +189,23 @@ fn load_panel_footer_keeps_vertical_spacing_after_table() {
     );
 }
 
-fn read_just_over_the_limit() -> Reading {
+fn just_over_the_limit(ps: &str) -> Reading {
     let texts = Texts {
-        ps: String::new(),
+        ps: ps.into(),
         vm_stat: String::new(),
         sysctl: String::new(),
         df_main: String::new(),
         df_builds: None,
     };
     Reading::parse([16.3, 15.0, 14.0], 8, 16.0, &texts, |_| false)
+}
+
+fn read_just_over_the_limit() -> Reading {
+    just_over_the_limit("")
+}
+
+fn read_a_list_that_names_no_program() -> Reading {
+    just_over_the_limit("no program here")
 }
 
 fn opened(panel: LoadPanel) -> Harness<'static> {
@@ -245,6 +253,6 @@ fn without_builds_the_panel_names_no_runner() {
 
 #[test]
 fn a_load_of_nothing_is_a_plain_zero() {
-    let h = opened(LoadPanel::without_builds(read_just_over_the_limit));
+    let h = opened(LoadPanel::without_builds(read_a_list_that_names_no_program));
     h.get_by_label("0\u{a0}%");
 }

@@ -30,7 +30,7 @@ pub struct Reading {
     pub load: [f32; 3],
     pub cores: usize,
     pub limit: f32,
-    pub procs: Procs,
+    pub procs: Option<Procs>,
     pub memory: Option<Memory>,
     pub main: Option<Space>,
     pub builds: Option<Space>,
@@ -60,7 +60,7 @@ impl Reading {
             load,
             cores,
             limit,
-            procs: Procs::parse(&texts.ps, is_provider),
+            procs: (!texts.ps.trim().is_empty()).then(|| Procs::parse(&texts.ps, is_provider)),
             memory: Memory::parse(&texts.vm_stat, &texts.sysctl),
             main: Space::parse(&texts.df_main),
             builds: texts.df_builds.as_deref().and_then(Space::parse),
@@ -84,7 +84,8 @@ impl Reading {
         )
     }
 
-    pub fn cpu_of_all(&self) -> f32 {
-        self.procs.cpu() / self.cores.max(1).to_f32().unwrap_or(1.0)
+    pub fn cpu_of_all(&self) -> Option<f32> {
+        let procs = self.procs.as_ref()?;
+        Some(procs.cpu() / self.cores.max(1).to_f32().unwrap_or(1.0))
     }
 }

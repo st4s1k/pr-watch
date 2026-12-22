@@ -86,8 +86,19 @@ fn a_disk_has_total_free_and_used_from_df() {
 fn the_reading_is_one_pass_over_the_texts() {
     let r = Reading::parse([12.0, 9.0, 7.0], 10, 20.0, &texts(100), |_| false);
     assert_eq!((r.load, r.cores, r.limit), ([12.0, 9.0, 7.0], 10, 20.0));
-    assert!((r.cpu_of_all() - 15.0).abs() < 0.01);
+    assert!(r.cpu_of_all().is_some_and(|cpu| (cpu - 15.0).abs() < 0.01));
     assert_eq!(r.main.unwrap().free, 86815616 * 1024);
     assert!(r.builds.is_none());
     assert!(r.memory.is_some());
+}
+
+#[test]
+fn a_ps_that_could_not_be_read_is_no_list_of_programs() {
+    let unread = Texts {
+        ps: String::new(),
+        ..texts(100)
+    };
+    let r = Reading::parse([1.0; 3], 10, 20.0, &unread, |_| false);
+    assert!(r.procs.is_none());
+    assert!(r.cpu_of_all().is_none());
 }

@@ -194,3 +194,47 @@ fn search_and_add_repo_keep_the_window_edge_at_480_with_their_frame() {
     let title = harness.get_by_label("Add repo").rect();
     keeps_off_the_edges(Dialog::of(&harness, title).outer, window);
 }
+
+#[test]
+fn a_pane_in_a_dialog_has_one_ground_to_the_edge_and_its_close_mark_a_ground() {
+    let window = vec2(1280.0, 800.0);
+    for (name, pane) in [
+        ("settings", Pane::Settings),
+        ("welcome", Pane::Welcome),
+        ("usage", Pane::Usage),
+    ] {
+        let file = format!("dialogframe-pane-{name}.json");
+        let mut harness = window_sized(&file, Watching::new().0, window);
+        harness.state_mut().focus_pane(pane);
+        harness.run_steps(6);
+        let close = harness
+            .get_all_by_label("Close")
+            .map(|node| node.rect())
+            .max_by(|a, b| a.right().total_cmp(&b.right()))
+            .expect("the close mark");
+        let mut painted = Vec::new();
+        for clipped in &harness.output().shapes {
+            flat(&clipped.shape, &mut painted);
+        }
+        let edge = harness.ctx.global_style().visuals.window_stroke;
+        let (outer, ground) = painted
+            .iter()
+            .rev()
+            .find_map(|shape| match shape {
+                Shape::Rect(rect)
+                    if rect.stroke == edge && rect.rect.contains_rect(close.shrink(4.0)) =>
+                {
+                    Some((rect.rect, rect.fill))
+                }
+                _ => None,
+            })
+            .expect("the dialog's frame");
+        assert_eq!(ground, theme::SPRING_NIGHT.bg, "{name}: the edge");
+        let under_the_mark = painted.iter().any(|shape| {
+            matches!(shape, Shape::Rect(rect)
+                if rect.fill == ground && rect.rect.contains_rect(close.shrink(0.5))
+                    && rect.rect.width() < outer.width() / 2.0)
+        });
+        assert!(under_the_mark, "{name}: the mark has no ground of its own");
+    }
+}

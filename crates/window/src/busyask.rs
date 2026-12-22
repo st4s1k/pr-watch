@@ -1,6 +1,7 @@
 use crate::prw::CardAction;
 use eframe::egui::{self, Context, Id, RichText, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo};
 pub use prw_answers::actions::{BusyQuestion, BusyWay};
+use prw_ui::controls;
 use prw_ui::dialog::Dialog;
 use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
@@ -83,7 +84,7 @@ impl BusyAsk {
             ui.add_space(theme::ROW_GAP);
         }
         ui.add_space(theme::SMALL_GAP);
-        ui.checkbox(&mut self.always, "Do this every time");
+        controls::checkbox(ui, &mut self.always, "Do this every time");
         ui.add_space(theme::SECTION_GAP);
         let foot = Foot {
             cancel: Some(Press::boxed("Cancel")),

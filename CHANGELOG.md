@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### What's new, the update question and Settings are drawn cleanly
+
+- **Fixed** In What's new and in the update question, two entries no longer run into each other, and each new heading stands apart.
+- **Fixed** Settings, Usage and Welcome have one ground up to the dialog's edge, where the dark themes drew a lighter frame. A control that scrolls under the × no longer shows through it.
+- **Fixed** The reason an update waits shows whole in the top bar when there is room for it.
+
 ### Buttons and steps have one look in every theme
 
 - **Fixed** The button that goes on in a dialog is now as high as the one beside it, and a button's icon has the colour of its words. Before, the icon of a red button was drawn in black or white.

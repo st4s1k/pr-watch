@@ -117,9 +117,7 @@ impl UpdateSpot<'_> {
         let t = theme::tokens(ui.ctx());
         let green = t.on_chrome_tone(prw_ui::theme::Tone::Green);
         let said = self.line.said();
-        let max_width = theme::UPDATE_WIDTH
-            .min(ui.available_width())
-            .max(theme::NO_GAP);
+        let max_width = ui.available_width().max(theme::NO_GAP);
         let inner = (max_width - theme::ICON - theme::SMALL_GAP * 2.0).max(theme::NO_GAP);
         let mut named_job =
             LayoutJob::simple(words.to_owned(), semibold(theme::BODY), green, inner);
@@ -271,6 +269,7 @@ impl UpdateDialog {
                     ui.label(RichText::new(&note.title).font(semibold(theme::BODY)));
                     file = Self::marked(ui, &note.lines).or(file);
                     for part in &note.parts {
+                        ui.add_space(theme::SECTION_GAP);
                         ui.label(
                             RichText::new(&part.title)
                                 .font(semibold(theme::BODY))
@@ -278,7 +277,7 @@ impl UpdateDialog {
                         );
                         file = Self::marked(ui, &part.lines).or(file);
                     }
-                    ui.add_space(theme::SMALL_GAP);
+                    ui.add_space(theme::SECTION_GAP);
                 }
                 file
             })
@@ -290,7 +289,7 @@ impl UpdateDialog {
             return None;
         }
         ChatView {
-            blocks: &ChatText::blocks(&lines.join("\n")),
+            blocks: &ChatText::blocks(&lines.join("\n\n")),
         }
         .show(ui)
         .file

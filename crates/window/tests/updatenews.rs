@@ -3,10 +3,11 @@ use crate::common;
 use common::watching::{update_world, window, words_of, Seen, Watching};
 use eframe::egui::{self, Key, Role};
 use egui_kittest::{kittest::Queryable, Harness};
+use prw_ui::theme;
 use prw_window::app::App;
 use prw_window::pane::Pane;
 use prw_window::presence::Knock;
-use prw_window::updateline::Note;
+use prw_window::updateline::{Note, NotePart};
 use prw_window::welcome::{MissingRow, Welcome};
 use prw_window::whatsnew::WhatsNew;
 use std::sync::{Arc, Mutex};
@@ -219,4 +220,36 @@ fn it_waits_for_the_first_welcome_answer_and_while_welcome_is_open() {
     harness.state_mut().close_pane(Pane::Welcome);
     harness.run_steps(4);
     assert!(opened(&harness));
+}
+
+#[test]
+fn two_entries_under_one_heading_and_a_new_heading_stand_apart() {
+    let (prw, _) = Watching::new();
+    let entries = vec![Note {
+        title: NOTE.into(),
+        parts: vec![
+            NotePart {
+                title: "Fixed first".into(),
+                lines: vec!["- One entry.".into(), "- The next entry.".into()],
+            },
+            NotePart {
+                title: "Fixed last".into(),
+                lines: vec!["A plain entry.".into(), "Another plain entry.".into()],
+            },
+        ],
+        ..Note::default()
+    }];
+    let mut harness = window("updatenews-gaps.json", prw.with_news(entries));
+    harness.state_mut().open_whats_new("v1.4.0");
+    harness.run_steps(4);
+    let at = |words: &str| harness.get_by_label(words).rect();
+    let between = |above: &str, below: &str| at(below).top() - at(above).bottom();
+    for (above, below, least) in [
+        ("One entry.", "The next entry.", theme::SMALL_GAP),
+        ("A plain entry.", "Another plain entry.", theme::SMALL_GAP),
+        ("The next entry.", "Fixed last", theme::SECTION_GAP),
+    ] {
+        let gap = between(above, below);
+        assert!(gap >= least, "{above} to {below} is {gap}, not {least}");
+    }
 }

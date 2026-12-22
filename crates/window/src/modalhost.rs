@@ -12,7 +12,9 @@ impl ModalHost {
             return false;
         };
         let size = want.min(Dialog::room(ctx).max(Vec2::ZERO));
-        let modal = Dialog::modal(ctx, Id::unique(("prw-modal", pane))).show(ctx, |ui| {
+        let ground = theme::dialog_frame(&ctx.global_style()).fill(theme::tokens(ctx).bg);
+        let modal = Dialog::modal(ctx, Id::unique(("prw-modal", pane))).frame(ground);
+        let modal = modal.show(ctx, |ui| {
             ui.set_width(size.x);
             ui.set_height(size.y);
             let head = ui.max_rect();
@@ -21,6 +23,7 @@ impl ModalHost {
                 pos2(head.right() - theme::ICON_BUTTON.x, head.top()),
                 theme::ICON_BUTTON,
             );
+            ui.painter().rect_filled(spot, theme::corner(), ground.fill);
             let mut mark = ui.new_child(UiBuilder::new().max_rect(spot));
             controls::close_mark(&mut mark, "Close").clicked()
         });

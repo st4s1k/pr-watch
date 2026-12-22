@@ -1,6 +1,6 @@
 use crate::common;
 
-use common::watching::{update_world, window, words_of, Seen, Watching};
+use common::watching::{self, update_world, window, words_of, Seen, Watching};
 use eframe::egui;
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -492,4 +492,23 @@ fn a_file_link_in_whats_new_opens_through_prw_and_says_when_it_could_not() {
     held.send(Err(why.clone())).unwrap();
     harness.run_steps(4);
     harness.get_by_label(&why);
+}
+
+#[test]
+fn a_long_reason_shows_whole_where_the_top_bar_has_the_room() {
+    let why = "Uncommitted changes in the folder PR Watch runs from: commit or stash them first.";
+    let (prw, _) = Watching::new();
+    let prw = prw.update_answers(vec![Ok(waiting(why))]);
+    let mut harness =
+        watching::window_sized("updateline-room.json", prw, egui::vec2(2200.0, 900.0));
+    harness.run_steps(4);
+    let cut = harness.output().shapes.iter().any(|clipped| {
+        matches!(&clipped.shape, egui::Shape::Text(text)
+            if text.galley.text().contains("Uncommitted changes in") && text.galley.elided)
+    });
+    let shown = harness.output().shapes.iter().any(|clipped| {
+        matches!(&clipped.shape, egui::Shape::Text(text)
+            if text.galley.text().contains("Uncommitted changes in"))
+    });
+    assert!(shown && !cut, "shown {shown}, cut {cut}");
 }

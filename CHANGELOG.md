@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The window's data loads only the notes it shows
+
+- **Changed** Each time PR Watch reads the data for its window, it now loads only the kinds of notes the window uses. Before, it loaded every note it had ever kept, old review runs included, so each read took more memory and work the longer PR Watch was installed.
+
 ### One PR whose stored facts are damaged no longer stops every review from starting
 
 - **Fixed** When what PR Watch keeps about one PR cannot be read, the reviews of all other PRs now start as usual. Before, one such PR, even a merged one, stopped every review at each check, and the review list on the page was not updated. The log now names the PR, or the part of the review step that failed.

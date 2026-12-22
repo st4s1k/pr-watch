@@ -43,7 +43,7 @@ impl<'a> IntoIterator for &'a Reads {
     }
 }
 
-const SESSION_READS: &str = "refs-session";
+pub(crate) const SESSION_READS: &str = "refs-session";
 
 pub struct SessionReads<'a> {
     state_dir: &'a StateDir,

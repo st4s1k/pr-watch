@@ -11,8 +11,6 @@ use std::fmt::Write as _;
 
 use crate::refschange::RefsChange;
 
-const PLAN: &str = "review-plan";
-
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Question {
@@ -94,18 +92,19 @@ impl Plan {
 
     pub fn load(conn: &Db, key: &str) -> Result<Self, Failure> {
         Ok(keep::Keep::on(conn)
-            .note_get(PLAN, key)?
+            .note_get(keep::REVIEW_PLAN, key)?
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default())
     }
 
     pub(crate) fn save(&self, conn: &mut Db, key: &str) -> Result<(), Failure> {
-        let text = serde_json::to_string(self).map_err(|why| usage(format!("{PLAN}: {why}")))?;
-        keep::Keep::on(conn).note_put(PLAN, key, &text)
+        let text = serde_json::to_string(self)
+            .map_err(|why| usage(format!("{}: {why}", keep::REVIEW_PLAN)))?;
+        keep::Keep::on(conn).note_put(keep::REVIEW_PLAN, key, &text)
     }
 
     pub fn clear(conn: &mut Db, key: &str) -> Result<(), Failure> {
-        keep::Keep::on(conn).note_del(PLAN, key)
+        keep::Keep::on(conn).note_del(keep::REVIEW_PLAN, key)
     }
 
     pub fn command(conn: &mut Db, key: &str, said: Parsed<PlanWord>) -> Result<String, Failure> {

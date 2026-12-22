@@ -3,6 +3,7 @@ use std::path::Path;
 use crate::door::{Kept, MoveRow};
 use crate::keep::{Keep, Staged};
 use crate::store::{open, Db, SqlError};
+use prw_types::loads::{Load, Loads};
 
 fn seeded() -> Db {
     let db = open(Path::new(":memory:")).unwrap();
@@ -164,4 +165,67 @@ fn a_switch_turned_in_a_read_step_is_read_back_in_that_step() {
         keep.switch("shop#1", "auto_fix").unwrap()
     });
     assert_eq!(after, Some(false));
+}
+
+fn noted(notes: &[(&str, usize)]) -> Db {
+    let db = open(Path::new(":memory:")).unwrap();
+    let keep = Keep::on(&db);
+    for (kind, count) in notes {
+        for number in 1..=*count {
+            keep.note_put(kind, &format!("shop#{number}"), &format!("{kind} {number}"))
+                .unwrap();
+        }
+    }
+    db
+}
+
+fn shelved_by<T>(db: &Db, reads: impl FnOnce(&Keep<'_>) -> T) -> (T, usize) {
+    Loads::reset();
+    let answer = db.read_step(|| reads(&Keep::on(db)));
+    (answer, Loads::count(Load::ShelvedNote))
+}
+
+#[test]
+fn a_note_read_in_a_read_step_loads_only_the_notes_of_its_kind() {
+    let db = noted(&[("pass-mark", 3), ("watchlog", 200)]);
+    let (found, loaded) = shelved_by(&db, |keep| keep.note_get("pass-mark", "shop#2").unwrap());
+    assert_eq!(found.as_deref(), Some("pass-mark 2"));
+    assert_eq!(loaded, 3);
+}
+
+#[test]
+fn a_kind_whose_name_starts_another_kinds_name_answers_only_its_own_notes() {
+    let kinds = ["review-run", "review-runs", "pass-ended", "pass-ended-at"];
+    let db = noted(&kinds.map(|kind| (kind, 2)));
+    db.read_step(|| {
+        let keep = Keep::on(&db);
+        for kind in kinds {
+            let own = |number: usize| (format!("shop#{number}"), format!("{kind} {number}"));
+            assert_eq!(
+                keep.note_get(kind, "shop#1").unwrap(),
+                Some(format!("{kind} 1"))
+            );
+            assert_eq!(keep.notes(kind).unwrap(), [own(1), own(2)]);
+            assert_eq!(keep.notes_under(kind, "shop#2").unwrap(), [own(2)]);
+        }
+    });
+}
+
+#[test]
+fn the_heavy_kinds_are_read_one_by_one_and_never_go_on_the_shelf() {
+    for kind in ["review-run", "review-plan", "refs-session"] {
+        let db = noted(&[(kind, 5)]);
+        let (found, loaded) = shelved_by(&db, |keep| {
+            (1..=5)
+                .map(|number| keep.note_get(kind, &format!("shop#{number}")).unwrap())
+                .collect::<Vec<_>>()
+        });
+        let own: Vec<_> = (1..=5)
+            .map(|number| Some(format!("{kind} {number}")))
+            .collect();
+        assert_eq!(found, own);
+        assert_eq!(loaded, 0, "{kind}");
+        let (listed, loaded) = shelved_by(&db, |keep| keep.notes(kind).unwrap().len());
+        assert_eq!((listed, loaded), (5, 0), "{kind}");
+    }
 }

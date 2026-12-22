@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use crate::sessionreads::SESSION_READS;
 use crate::store::{broken, params, AsRx, Db, Rx, Tx};
 
 pub use crate::keepreply::{Replies, Reply, Standing};
@@ -9,6 +10,7 @@ pub use crate::staged::Staged;
 use prw_types::clock;
 use prw_types::commitsha::CommitSha;
 use prw_types::failure::Failure;
+use prw_types::loads::{Load, Loads};
 use prw_types::sessionid::SessionId;
 
 pub enum Done {
@@ -36,8 +38,14 @@ const NOTE_DEL_UNDER: &str = "DELETE FROM serve WHERE name >= ?1 AND name < ?1 |
 
 const NOTE: &str = "note:";
 
+const NEVER_SHELVED: [&str; 3] = [REVIEW_RUN, REVIEW_PLAN, SESSION_READS];
+
 pub(crate) fn note_name(kind: &str, key: &str) -> String {
     format!("{NOTE}{kind}:{key}")
+}
+
+pub(crate) fn note_parts(name: &str) -> Option<(&str, &str)> {
+    name.strip_prefix(NOTE)?.split_once(':')
 }
 
 fn put_serve(tx: &Tx<'_>, name: &str, value: &str) -> Result<(), Failure> {
@@ -91,44 +99,50 @@ pub(crate) fn serve_get_rx(rx: &impl AsRx, name: &str) -> Result<Option<String>,
         .map_err(broken)
     };
     let shelved = if name.starts_with(NOTE) {
-        rx.shelved(
-            NOTE,
-            || all_notes_rx(&rx),
-            |notes: &BTreeMap<String, String>| notes.get(name).cloned(),
-        )
+        shelved_notes(&rx, name, |notes| notes.get(name).cloned())
     } else {
         rx.shelved(&format!("serve:{name}"), one, Option::clone)
     };
     shelved.unwrap_or_else(one)
 }
 
-fn all_notes_rx(rx: &Rx<'_>) -> Result<BTreeMap<String, String>, Failure> {
-    rx.query_map(NOTES_UNDER, [NOTE], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-    })
-    .map(|rows| rows.into_iter().collect())
-    .map_err(broken)
+fn shelved_notes<T>(
+    rx: &Rx<'_>,
+    name: &str,
+    pick: impl FnOnce(&BTreeMap<String, String>) -> T,
+) -> Option<Result<T, Failure>> {
+    let (kind, key) = note_parts(name)?;
+    if NEVER_SHELVED.contains(&kind) {
+        return None;
+    }
+    let slot = &name[..name.len() - key.len()];
+    rx.shelved(
+        slot,
+        || {
+            Ok(note_rows(rx, slot)?
+                .into_iter()
+                .inspect(|_| Loads::note(Load::ShelvedNote))
+                .collect())
+        },
+        pick,
+    )
+}
+
+fn note_rows(rx: &Rx<'_>, prefix: &str) -> Result<Vec<(String, String)>, Failure> {
+    rx.query_map(NOTES_UNDER, [prefix], |row| Ok((row.get(0)?, row.get(1)?)))
+        .map_err(broken)
 }
 
 fn notes_under_rx(rx: &impl AsRx, prefix: &str) -> Result<Vec<(String, String)>, Failure> {
     let rx = rx.as_rx();
-    rx.shelved(
-        NOTE,
-        || all_notes_rx(&rx),
-        |notes: &BTreeMap<String, String>| {
-            notes
-                .range(prefix.to_string()..)
-                .take_while(|(name, _)| name.starts_with(prefix))
-                .map(|(name, value)| (name.clone(), value.clone()))
-                .collect()
-        },
-    )
-    .unwrap_or_else(|| {
-        rx.query_map(NOTES_UNDER, [prefix], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        })
-        .map_err(broken)
+    shelved_notes(&rx, prefix, |notes| {
+        notes
+            .range(prefix.to_string()..)
+            .take_while(|(name, _)| name.starts_with(prefix))
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect()
     })
+    .unwrap_or_else(|| note_rows(&rx, prefix))
 }
 
 pub const READ_FAILING: &str = "read-failing";
@@ -140,6 +154,8 @@ pub const SERVER_GONE: &str = "server-gone";
 pub const PUSH_NOTE: &str = "push_note";
 pub const WAITS_FOR_PR: &str = "after";
 pub const OWED_TIME: &str = "owes";
+pub const REVIEW_RUN: &str = "review-run";
+pub const REVIEW_PLAN: &str = "review-plan";
 pub(crate) const SESSION_ENDED_AT: &str = "MAX(event_at, began)";
 
 pub struct Keep<'a, C: AsRx = Db> {

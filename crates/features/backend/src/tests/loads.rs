@@ -133,6 +133,22 @@ impl World {
         self
     }
 
+    fn with_review_runs(self, runs: usize) -> World {
+        let conn = store::open(&self.state_dir.db()).unwrap();
+        let facts = "x".repeat(4096);
+        for number in 0..runs {
+            Keep::on(&conn)
+                .note_put(
+                    prw_store::keep::REVIEW_RUN,
+                    &format!("harbor#1@{number}"),
+                    &facts,
+                )
+                .unwrap();
+        }
+        drop(conn);
+        self
+    }
+
     fn ticket(number: usize) -> String {
         format!("PRJ-{number}")
     }
@@ -297,6 +313,10 @@ async fn statements_of_a_read(name: &str, size: Size) -> usize {
 }
 
 async fn statements_of_reading(world: World) -> usize {
+    count_of_reading(world, Load::Statements).await
+}
+
+async fn count_of_reading(world: World, load: Load) -> usize {
     let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
     let lock = AppLock::acquire(&world.state_dir, false).unwrap().unwrap();
     let parts: Arc<dyn BackendParts> = Arc::new(FakeParts::signed_in_at(SITE));
@@ -304,17 +324,17 @@ async fn statements_of_reading(world: World) -> usize {
         .await
         .unwrap();
     let reading = Arc::clone(&runtime);
-    let statements = tokio::task::spawn_blocking(move || {
+    let counted = tokio::task::spawn_blocking(move || {
         Loads::reset();
         let slices = Sent::read(&reading).unwrap();
         assert!(slices.panel.is_some());
-        Loads::count(Load::Statements)
+        Loads::count(load)
     })
     .await
     .unwrap();
     runtime.shutdown("test").await;
     let _ = fs::remove_dir_all(&world.dir);
-    statements
+    counted
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -379,6 +399,16 @@ async fn a_page_read_runs_as_many_statements_for_five_answered_threads_of_a_pr_a
         five, one,
         "1 answered thread: {one}, 5 answered threads: {five}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_read_loads_no_note_of_the_kept_review_runs() {
+    let few = World::build("runs-none", Size::SMALL);
+    let few = count_of_reading(few, Load::ShelvedNote).await;
+    let many = World::build("runs-many", Size::SMALL).with_review_runs(1_000);
+    let many = count_of_reading(many, Load::ShelvedNote).await;
+    assert!(few > 0);
+    assert_eq!(many, few, "no kept run: {few}, 1,000 kept runs: {many}");
 }
 
 fn statements_of_a_deploy_read(name: &str, size: Size) -> usize {

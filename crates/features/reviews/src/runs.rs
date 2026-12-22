@@ -15,7 +15,6 @@ use crate::pass::ReviewPass;
 use crate::passsteps::{Ending, Pass};
 
 const COMMENTS: &str = "review-comments";
-const RUN: &str = "review-run";
 const RUNS: &str = "review-runs";
 const KEEP: usize = 200;
 pub const PRIVATE_FIRST: usize = 3;
@@ -165,7 +164,11 @@ impl Runs {
             return Ok(());
         };
         let at = run["endedAt"].as_str().unwrap_or_default().to_string();
-        keep::Keep::on(ctx.conn).note_put(RUN, &format!("{key}@{at}"), &run.to_string())?;
+        keep::Keep::on(ctx.conn).note_put(
+            keep::REVIEW_RUN,
+            &format!("{key}@{at}"),
+            &run.to_string(),
+        )?;
         let mut listed = Self::list(ctx.conn, key)?;
         listed.retain(|one| one["at"] != run["endedAt"]);
         listed.insert(0, Self::summary(&run));
@@ -173,7 +176,7 @@ impl Runs {
             let oldest = listed.iter().rposition(|one| one["findings"] == 0);
             let gone = listed.remove(oldest.unwrap_or(listed.len() - 1));
             let name = format!("{key}@{}", gone["at"].as_str().unwrap_or_default());
-            keep::Keep::on(ctx.conn).note_del(RUN, &name)?;
+            keep::Keep::on(ctx.conn).note_del(keep::REVIEW_RUN, &name)?;
         }
         keep::Keep::on(ctx.conn).note_put(RUNS, key, &json!(listed).to_string())?;
         Done::clear(ctx.conn, ended.session).map_err(usage)?;
@@ -211,7 +214,7 @@ impl Runs {
 
     pub fn one(conn: &Db, key: &str, at: &str) -> Result<Option<Value>, Failure> {
         Ok(keep::Keep::on(conn)
-            .note_get(RUN, &format!("{key}@{at}"))?
+            .note_get(keep::REVIEW_RUN, &format!("{key}@{at}"))?
             .and_then(|text| serde_json::from_str(&text).ok()))
     }
 

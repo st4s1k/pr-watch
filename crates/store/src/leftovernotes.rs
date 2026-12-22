@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use crate::keep::{OWED_TIME, SESSION_ENDED_AT};
+use crate::keep::{note_parts, OWED_TIME, SESSION_ENDED_AT};
 use crate::store::{SqlResult, Tx};
 use prw_types::reponame::RepoName;
 
@@ -62,7 +62,7 @@ impl LeftoverNotes {
             .rx()
             .query_map(NOTES, [], |row| row.get::<_, String>(0))?
         {
-            let Some((kind, key)) = Self::kind_and_key(&name) else {
+            let Some((kind, key)) = note_parts(&name) else {
                 continue;
             };
             if let Some(pr) = Self::pr_of(key).filter(|pr| !kept_prs.contains(*pr)) {
@@ -77,10 +77,6 @@ impl LeftoverNotes {
     fn keys(tx: &Tx<'_>, sql: &str, cutoff: i64) -> SqlResult<HashSet<String>> {
         let found = tx.rx().query_map(sql, [cutoff], |row| row.get(0))?;
         Ok(found.into_iter().collect())
-    }
-
-    fn kind_and_key(name: &str) -> Option<(&str, &str)> {
-        name.strip_prefix("note:")?.split_once(':')
     }
 
     fn session_of<'a>(kind: &str, key: &'a str, ended: &HashSet<String>) -> Option<&'a str> {

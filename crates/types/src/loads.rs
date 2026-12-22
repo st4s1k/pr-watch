@@ -15,10 +15,11 @@ pub enum Load {
     SessionSheet,
     Errors,
     Look,
+    ShelvedNote,
 }
 
 impl Load {
-    pub const ALL: [Load; 12] = [
+    pub const ALL: [Load; 13] = [
         Load::Sessions,
         Load::Config,
         Load::Changelog,
@@ -31,6 +32,7 @@ impl Load {
         Load::SessionSheet,
         Load::Errors,
         Load::Look,
+        Load::ShelvedNote,
     ];
 }
 

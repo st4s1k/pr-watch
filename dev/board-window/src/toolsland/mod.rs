@@ -165,10 +165,15 @@ impl ToolsLand<'_> {
                 Self::named(&dirty)
             ));
         }
-        if self.git.ahead(branch) == 0 {
-            return CheckFailed::because(format!("nothing was committed on {branch}"));
+        let count = self.git.ahead(branch);
+        let nothing = || CheckFailed::because(format!("nothing was committed on {branch}"));
+        if count == Some(0) {
+            return nothing();
         }
         self.git.fetch();
+        if count.is_none() && self.git.ahead(branch) == Some(0) {
+            return nothing();
+        }
         let mut settled = false;
         if !self.git.on_main() {
             if let Some(clash) = VersionClash::rebase_settled(self.rebase, self.run) {
@@ -314,7 +319,7 @@ impl ToolsLand<'_> {
 
     fn built_before(&self, item: &str, branch: &str) -> bool {
         let path = self.queue.part_path(item);
-        if self.git.ahead(branch) > 0 || !Parts::all_built(&self.run.read(&path)) {
+        if self.git.ahead(branch) != Some(0) || !Parts::all_built(&self.run.read(&path)) {
             return false;
         }
         let wt = self.git.wt();
@@ -392,7 +397,8 @@ impl ToolsLand<'_> {
     pub fn park_item(&self, item: &str, branch: &str, why: &str) {
         self.run.keep_left();
         self.git.drop_tree("");
-        let kept = self.git.ahead(branch) != 0;
+        let count = self.git.ahead(branch);
+        let kept = count != Some(0);
         if kept {
             self.queue.keep_parked(item, branch);
         } else {
@@ -400,10 +406,10 @@ impl ToolsLand<'_> {
         }
         self.run.say(&format!(
             "  parked \"{item}\": {why}{}",
-            if kept {
-                format!(" (its branch: {branch})")
-            } else {
-                String::new()
+            match count {
+                Some(0) => String::new(),
+                Some(_) => format!(" (its branch: {branch})"),
+                None => format!(" (its branch: {branch}; git could not count its commits)"),
             }
         ));
         self.run.flight(&["clear"]);
@@ -432,7 +438,7 @@ impl ToolsLand<'_> {
     fn stopped_parked(&self, item: &str, branch: &str) {
         self.run.keep_left();
         self.git.drop_tree("");
-        if self.git.ahead(branch) == 0 {
+        if self.git.ahead(branch) == Some(0) {
             self.git.delete_branch(branch);
         }
         self.queue.drop_part(item);
@@ -543,7 +549,7 @@ impl ToolsLand<'_> {
             let can_train = passed.is_empty()
                 && self.git.branch_now() == branch
                 && self.git.dirty().is_empty()
-                && self.git.ahead(branch) > 0
+                && self.git.ahead(branch).is_some_and(|count| count > 0)
                 && self.run.page_tests().is_empty();
             let outcome = if can_train {
                 if let Some(text) = self.queue.close_joins(item) {

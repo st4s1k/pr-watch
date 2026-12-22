@@ -306,14 +306,16 @@ impl Git for Real {
         Self::paths(&self.git(&self.tree(), &["status", "--porcelain"]).stdout)
     }
 
-    fn ahead(&self, branch: &str) -> u64 {
+    fn ahead(&self, branch: &str) -> Option<u64> {
         let repo = self.ship.borrow().q.branch.repo.clone();
-        self.out(
+        let count = self.git(
             &repo,
             &["rev-list", "--count", &format!("{MAIN}..{branch}")],
-        )
-        .parse()
-        .unwrap_or(0)
+        );
+        if !count.ok() {
+            return None;
+        }
+        count.stdout.trim().parse().ok()
     }
 
     fn on_main(&self) -> bool {

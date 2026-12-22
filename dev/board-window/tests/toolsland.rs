@@ -48,7 +48,9 @@ struct Kit {
     passed: bool,
     branch: String,
     dirty_files: Vec<String>,
-    ahead_count: u64,
+    ahead_count: Option<u64>,
+    counts: Vec<Option<u64>>,
+    kept: Vec<String>,
     on_main_now: bool,
     clash: Option<Vec<String>>,
     stages_now: [String; 3],
@@ -91,7 +93,9 @@ fn kit() -> Kit {
         passed: true,
         branch: String::new(),
         dirty_files: vec![],
-        ahead_count: 1,
+        ahead_count: Some(1),
+        counts: vec![],
+        kept: vec![],
         on_main_now: true,
         clash: None,
         stages_now: Default::default(),
@@ -228,8 +232,10 @@ impl Git for Roles {
     fn dirty(&self) -> Vec<String> {
         self.borrow().dirty_files.clone()
     }
-    fn ahead(&self, _branch: &str) -> u64 {
-        self.borrow().ahead_count
+    fn ahead(&self, _branch: &str) -> Option<u64> {
+        let mut w = self.borrow_mut();
+        let ahead_count = w.ahead_count;
+        next(&mut w.counts).unwrap_or(ahead_count)
     }
     fn on_main(&self) -> bool {
         let mut w = self.borrow_mut();
@@ -320,6 +326,9 @@ impl LandQueue for Roles {
         let mut w = self.borrow_mut();
         w.step(format!("queue parked {item} · {why}"));
         w.queue.saves
+    }
+    fn keep_parked(&self, item: &str, branch: &str) {
+        self.borrow_mut().kept.push(format!("{item} {branch}"));
     }
 }
 
@@ -625,7 +634,7 @@ fn failed_check_one_fix_then_lands() {
 
     let mut none = kit();
     none.item_file = "/t/queue/tools/first-item.json".into();
-    none.ahead_count = 0;
+    none.ahead_count = Some(0);
     none.sessions = vec![ended("FAILED fix · no idea", "opus")];
     land(&mut none, ITEM, BRANCH);
     assert!(
@@ -1064,7 +1073,7 @@ fn queue_done_or_part() {
     assert!(last.has(&format!("queue done {ITEM} wthead0")));
 
     let mut on_main = kit();
-    on_main.ahead_count = 0;
+    on_main.ahead_count = Some(0);
     on_main.text = "**X** *(M · bug)* Built in 2 parts.\n".into();
     on_main.part =
         format!("**{ITEM}** *(M · bug)* Built in 2 parts.\nPart 1 built: a.\nPart 2 built: b.\n");
@@ -1085,7 +1094,7 @@ fn queue_done_or_part() {
     assert!(on_main.tasks.is_empty(), "no fix session");
 
     let mut half = kit();
-    half.ahead_count = 0;
+    half.ahead_count = Some(0);
     half.part = format!("**{ITEM}** *(M · bug)* Built in 2 parts.\nPart 1 built: a.\n");
     half.sessions = vec![ended("FAILED fix · no idea", "opus")];
     land(&mut half, ITEM, BRANCH);
@@ -1171,6 +1180,113 @@ fn park_with_and_without_file() {
     let without = parked(|_| {});
     assert!(without.says(&format!("  park: no item \"{ITEM}\" in the queue folder")));
     assert!(!without.steps.iter().any(|s| s.starts_with("queue parked")));
+}
+
+#[test]
+fn a_park_with_no_count_keeps_the_branch() {
+    let mut w = kit();
+    w.item_file = "/t/queue/tools/first-item.json".into();
+    w.ahead_count = None;
+    with_land(&mut w, |_, t| t.park_item(ITEM, BRANCH, "not now"));
+    assert_eq!(
+        w.steps,
+        [
+            "keep left".to_string(),
+            "drop tree".into(),
+            format!("queue parked {ITEM} · not now; its branch: {BRANCH}"),
+            "drop tree".into()
+        ]
+    );
+    assert_eq!(w.kept, [format!("{ITEM} {BRANCH}")]);
+    assert_eq!(
+        w.said,
+        [format!(
+            "  parked \"{ITEM}\": not now (its branch: {BRANCH}; git could not count its commits)"
+        )]
+    );
+}
+
+#[test]
+fn a_stop_deletes_the_branch_of_a_parked_item_only_when_it_holds_no_commit() {
+    for (count, deleted) in [(None, false), (Some(0), true), (Some(1), false)] {
+        let mut w = kit();
+        w.queue.parked = true;
+        w.ahead_count = count;
+        w.checks = vec![false];
+        w.sessions = vec![End::stopped("/t/sessions/a.txt".into())];
+        land(&mut w, ITEM, BRANCH);
+        assert!(w.says(&format!("  \"{ITEM}\" fix session stopped: not landed")));
+        assert_eq!(
+            w.has(&format!("delete {BRANCH}")),
+            deleted,
+            "{count:?}: {:?}",
+            w.steps
+        );
+    }
+}
+
+#[test]
+fn an_item_whose_parts_are_all_built_stays_queued_while_its_commits_are_not_counted() {
+    let mut w = kit();
+    w.ahead_count = None;
+    w.part =
+        format!("**{ITEM}** *(M · bug)* Built in 2 parts.\nPart 1 built: a.\nPart 2 built: b.\n");
+    w.checks = vec![false];
+    w.sessions = vec![ended("PARKED not now", "opus")];
+    land(&mut w, ITEM, BRANCH);
+    assert!(
+        !w.said.iter().any(|line| line.contains("leaves the queue")),
+        "{:?}",
+        w.said
+    );
+    assert!(
+        !w.steps.iter().any(|s| s.starts_with("queue done")),
+        "{:?}",
+        w.steps
+    );
+}
+
+#[test]
+fn a_land_with_no_count_goes_on_to_the_check_and_never_says_nothing_was_committed() {
+    let mut w = kit();
+    w.ahead_count = None;
+    land(&mut w, ITEM, BRANCH);
+    assert!(w.tasks.is_empty(), "no fix session: {:?}", w.tasks);
+    assert!(w.has("check") && w.landed(), "{:?}", w.steps);
+}
+
+#[test]
+fn a_land_with_no_count_takes_no_train() {
+    let mut w = kit();
+    w.branch = BRANCH.into();
+    w.ahead_count = None;
+    w.train = vec![TrainResult::Shipped {
+        sha: "abc1234".into(),
+    }];
+    w.checks = vec![false];
+    w.sessions = vec![ended("PARKED not now", "opus")];
+    land(&mut w, ITEM, BRANCH);
+    assert!(
+        !w.steps.iter().any(|s| s.starts_with("train land")),
+        "{:?}",
+        w.steps
+    );
+    assert!(!w.has(&format!("drop tree {BRANCH}")), "{:?}", w.steps);
+}
+
+#[test]
+fn an_empty_branch_counted_only_after_the_fetch_is_not_marked_done() {
+    let mut w = kit();
+    w.counts = vec![None, None];
+    w.ahead_count = Some(0);
+    w.sessions = vec![ended("PARKED not now", "opus")];
+    land(&mut w, ITEM, BRANCH);
+    assert!(w.tasks[0].contains("check failed there: nothing was committed on tools/first-item ("));
+    assert!(
+        !w.steps.iter().any(|s| s.starts_with("queue done")),
+        "{:?}",
+        w.steps
+    );
 }
 
 #[test]

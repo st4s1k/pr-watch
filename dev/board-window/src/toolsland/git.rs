@@ -5,7 +5,7 @@ pub trait Git {
     fn branch_now(&self) -> String;
     fn checkout_branch(&self, branch: &str);
     fn dirty(&self) -> Vec<String>;
-    fn ahead(&self, branch: &str) -> u64;
+    fn ahead(&self, branch: &str) -> Option<u64>;
     fn on_main(&self) -> bool;
     fn message(&self) -> String;
     fn reword(&self, message: &str);

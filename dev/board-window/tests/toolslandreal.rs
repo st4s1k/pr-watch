@@ -285,6 +285,30 @@ fn parks_for_real() {
 }
 
 #[test]
+fn parks_with_no_count_for_real() {
+    let mut m = made("parksnocount", &[]);
+    m.built(&[("devboard/y.ts", "built\n")]);
+    m.clone(&["update-ref", "-d", "refs/remotes/origin/main"]);
+    let built = git(&m.tree, &["rev-parse", "HEAD"]);
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).park_item(
+        ITEM,
+        BRANCH,
+        "the build session says: not now",
+    );
+    assert!(!m.tree.exists());
+    assert_eq!(
+        m.clone(&["branch", "--list", "--format=%(objectname)", BRANCH]),
+        built,
+        "the branch is kept: {}",
+        log(&m.w.q)
+    );
+    assert_eq!(m.clone(&["rev-parse", "--verify", BRANCH]), built);
+    assert!(log(&m.w.q).contains(&format!(
+        "[tools]   parked \"{ITEM}\": the build session says: not now (its branch: {BRANCH}; git could not count its commits)"
+    )));
+}
+
+#[test]
 fn only_the_version_clashes() {
     let mut m = made(
         "version",

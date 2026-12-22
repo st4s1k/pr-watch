@@ -1,3 +1,4 @@
+use super::bugshold::BugsHold;
 use super::cargo::{Cargo, Checks};
 use super::checked::Checked;
 use super::cicheck::{CiCheck, CiOutcome};
@@ -782,10 +783,8 @@ impl<'a> Shipping<'a> {
         if !lane.env.is_empty() {
             return false;
         }
-        let why = match self.w.bugs_queued() {
-            Some(0) => return false,
-            Some(bugs) => format!("{bugs} bugs queued"),
-            None => "the bugs lane could not be read".to_string(),
+        let Some(why) = BugsHold::of(self.w.bugs_queued()) else {
+            return false;
         };
         self.release
             .say(&format!("  {} not pushed: {why}", short(sha)));

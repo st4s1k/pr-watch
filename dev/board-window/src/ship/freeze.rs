@@ -11,8 +11,6 @@ const TWELVE_HOURS: i64 = 12 * 3600;
 
 pub const LISTS: [&str; 1] = ["bugs"];
 
-pub type NeedLook<'a> = dyn FnMut(&str) -> Option<(String, Vec<String>)> + 'a;
-
 pub struct Freeze;
 
 impl Freeze {
@@ -22,27 +20,31 @@ impl Freeze {
         Some(now.into_iter().filter(|id| !blocked.contains(id)).collect())
     }
 
-    pub fn left(queue: &dyn ShipQueue, folder: &str) -> Option<Vec<String>> {
-        let now = Self::buildable(queue, folder)?;
-        let Some(listed) = queue.freeze(folder) else {
+    fn keep_buildable(queue: &dyn ShipQueue, folder: &str) {
+        if let Some(now) = Self::buildable(queue, folder) {
             queue.keep_freeze(folder, &now);
-            return Some(now);
-        };
-        Some(now.into_iter().filter(|id| listed.contains(id)).collect())
+        }
     }
 
-    fn count(queue: &dyn ShipQueue, folder: &str, look: bool) -> Option<usize> {
-        if queue.freeze(folder).is_none() {
-            if !look {
-                if let Some(now) = Self::buildable(queue, folder) {
-                    queue.keep_freeze(folder, &now);
-                }
-            }
-            return Some(0);
-        }
+    pub fn count(queue: &dyn ShipQueue, folder: &str) -> Option<usize> {
+        let now = Self::buildable(queue, folder)?;
+        let listed = queue.freeze(folder).unwrap_or_else(|| {
+            queue.keep_freeze(folder, &now);
+            now.clone()
+        });
         let held = queue.held_by_hand(folder);
-        let left = Self::left(queue, folder)?;
-        Some(left.iter().filter(|id| !held.contains(id)).count())
+        let holds = |id: &&String| listed.contains(id) && !held.contains(id);
+        Some(now.iter().filter(holds).count())
+    }
+
+    fn count_for_release(queue: &dyn ShipQueue, folder: &str, look: bool) -> Option<usize> {
+        if queue.freeze(folder).is_some() {
+            return Self::count(queue, folder);
+        }
+        if !look {
+            Self::keep_buildable(queue, folder);
+        }
+        Some(0)
     }
 
     pub fn hold(
@@ -51,7 +53,7 @@ impl Freeze {
         release: &dyn ShipRelease,
         look: bool,
     ) -> Option<String> {
-        let bugs = Self::count(queue, "bugs", look);
+        let bugs = Self::count_for_release(queue, "bugs", look);
         if bugs == Some(0) {
             return None;
         }
@@ -110,9 +112,7 @@ impl Freeze {
 
     pub fn reset(queue: &dyn ShipQueue) {
         for folder in LISTS {
-            if let Some(now) = Self::buildable(queue, folder) {
-                queue.keep_freeze(folder, &now);
-            }
+            Self::keep_buildable(queue, folder);
         }
         queue.keep_freeze("tests", &[]);
         queue.keep_freeze("app", &[]);
@@ -120,24 +120,5 @@ impl Freeze {
 
     pub fn gate_wait_in(held: Option<&Value>, now: &Zoned) -> Option<i64> {
         GateHeld::wait(held?, now)
-    }
-
-    pub fn needs_app_item(needs: &[String], look: &mut NeedLook<'_>) -> bool {
-        let id_of = |n: &String| crate::reader::parts::need_of(n).0.to_string();
-        let mut seen: Vec<String> = vec![];
-        let mut todo: Vec<String> = needs.iter().map(id_of).collect();
-        while let Some(id) = todo.pop() {
-            if seen.contains(&id) {
-                continue;
-            }
-            if let Some((lane, more)) = look(&id) {
-                if lane == "app" {
-                    return true;
-                }
-                todo.extend(more.iter().map(id_of));
-            }
-            seen.push(id);
-        }
-        false
     }
 }

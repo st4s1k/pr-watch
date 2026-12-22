@@ -845,6 +845,23 @@ fn a_push_held_for_bugs_names_the_bugs() {
 }
 
 #[test]
+fn a_push_held_for_an_unread_bugs_lane_says_so() {
+    let w = Lanes::new("held-unread", LOOPS);
+    let sha = the_item(&w, CHANGELOG);
+    let unread = "10:12   {s7} not pushed: the bugs lane could not be read";
+    let bugs = "10:14   {s7} not pushed: 2 bugs queued";
+    let push = |held: &[&str]| {
+        let f = item_of(&flights_of(&w, &shipped_lines(&sha, held)), "queue");
+        stage(&f, StageName::Push).detail
+    };
+    assert_eq!(push(&[unread]), "the bugs lane could not be read");
+    assert_eq!(push(&[unread, bugs]), "waits for 2 bugs", "the last try");
+
+    w.t.file("state/.queue-bugs-wait", "3\n");
+    assert_eq!(push(&[unread]), "waits for 3 bugs", "counted since");
+}
+
+#[test]
 fn times_not_of_today_name_their_day() {
     let mut w = Lanes::new("days", LOOPS);
     w.now = at("2026-11-15 12:53");

@@ -19,6 +19,7 @@ use super::stages::{self, Stage, StageName};
 use super::when::When;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
+use crate::ship::bugshold::BugsHold;
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::SignedDuration;
@@ -173,19 +174,16 @@ fn release_eta(
     }
 }
 
-fn bugs_held(c: &Ctx, commit: &str, from: usize) -> u32 {
+fn bugs_hold(c: &Ctx, commit: &str, from: usize) -> Option<BugsHold> {
     let held = format!("  {commit} not pushed: ");
-    c.lines
-        .iter()
-        .skip(from)
-        .find_map(|l| {
-            let (_, why) = l.split_once(&held)?;
-            why.trim_end().strip_suffix(" bugs queued")?.parse().ok()
-        })
-        .map_or(0, |said| match c.runner.bugs_wait {
-            0 => said,
-            now => now,
-        })
+    let said = c.lines.iter().skip(from).rev().find_map(|l| {
+        let (_, why) = l.split_once(&held)?;
+        BugsHold::said(why.trim_end())
+    })?;
+    Some(match c.runner.bugs_wait {
+        0 => said,
+        now => BugsHold::Queued(now),
+    })
 }
 
 pub(super) fn shipped(
@@ -279,7 +277,7 @@ pub(super) fn shipped(
     } else {
         None
     };
-    let push = stages::push(&own, &at_push, bugs_held(c, &commit, at), u.push)?;
+    let push = stages::push(&own, &at_push, bugs_hold(c, &commit, at), u.push)?;
     let push = if own.push == StageState::Waits {
         push
     } else {

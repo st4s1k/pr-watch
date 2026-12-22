@@ -39,7 +39,7 @@ pub struct Runner {
     pub state: State,
     pub paused: Option<GatePause>,
     pub stopped: Option<Stopped>,
-    pub bugs_wait: u32,
+    pub bugs_wait: usize,
     pub building: Option<Building>,
     pub ship: Option<Ship>,
     #[serde(default)]

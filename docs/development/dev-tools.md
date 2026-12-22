@@ -538,7 +538,7 @@ their ids are the `freeze` list in `state/lane-bugs.json` (`ship/freeze.rs`), re
 The Refactor queue keeps no list: a release does not wait for its items (2026-11-30); they ride with the next release.
 A cut waits for the same bugs, one `queue.log` line says "release waits for 2 bugs queued at the last release, until 16:30 at the latest". That end is 12 hours after the last release (2026-12-22):
 then the release goes out, whatever is left on the list. The Next release strip on the devboard says the same end. A bug held
-by a pause you made does not hold the cut. When the lane is paused (`pause bugs` or `pause`), that is every App bugs item.
+by a pause you made holds neither the cut nor the feature runner. When the lane is paused (`pause bugs` or `pause`), that is every App bugs item.
 Otherwise it is the
 bugs from the pause mark (the board's ‖) down when the lane has one (`ship/world.rs`, `held_by_hand`; the usage gate's wait is
 no such pause). Two 3-hour

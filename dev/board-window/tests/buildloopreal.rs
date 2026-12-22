@@ -1,4 +1,5 @@
 use crate::queueworld;
+use prw_dev::cmds::files;
 use prw_dev::cmds::queuedir;
 use prw_dev::loops::build::git::Git as _;
 use prw_dev::loops::build::queue::{BuildQueue as _, QueueListed as _};
@@ -10,6 +11,7 @@ use prw_dev::loops::passworld::LoopEnd;
 use prw_dev::loops::shipbeside::How;
 use prw_dev::queue::partfiles::PartFiles;
 use prw_dev::queue::Queue;
+use prw_dev::ship::freeze::Freeze;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::queue::ShipQueue as _;
 use prw_dev::ship::world::Real as Ship;
@@ -371,6 +373,43 @@ fn a_bugs_lane_with_no_branch_to_read_is_unread_not_empty() {
 }
 
 #[test]
+fn a_queue_remote_that_is_gone_leaves_the_bugs_lane_unread() {
+    let (w, real) = made("bugs-remote-gone", "");
+    put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({}), true);
+    assert_eq!(real.bugs_queued(), Some(1));
+    fs::rename(&w.origin, w.tmp.join("moved-away")).unwrap();
+    let ship = real.ship.borrow();
+    assert_eq!(ship.queued_now("bugs"), None);
+    assert_eq!(
+        Freeze::hold(&*ship, &*ship, &*ship, true).as_deref(),
+        Some("  release waits: the bugs lane could not be read")
+    );
+}
+
+#[test]
+fn bugs_paused_by_hand_do_not_hold_the_feature_runner() {
+    let (w, real) = made("bugs-paused", "");
+    put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({}), true);
+    put(&w.q, "queued", "bugs", "bug-b", "Bug B.", json!({}), true);
+    let state = w.q.tools.join("state");
+    let holds = |text: &str| fs::write(state.join("holds.json"), text).unwrap();
+    assert_eq!(real.bugs_queued(), Some(2));
+
+    holds(r#"{"paused": {"bugs": "x"}}"#);
+    assert_eq!(real.bugs_queued(), Some(0), "the lane is paused");
+    holds(r#"{"paused": {"all": "x"}}"#);
+    assert_eq!(real.bugs_queued(), Some(0), "every lane is paused");
+    holds(r#"{"paused": {"tests": "x"}}"#);
+    assert_eq!(real.bugs_queued(), Some(2), "another lane is paused");
+
+    files::update_record(&state.join("lane-bugs.json"), |record| {
+        record.insert("pause-here".into(), "bug-b".into());
+    })
+    .unwrap();
+    assert_eq!(real.bugs_queued(), Some(1), "the mark is on the second bug");
+}
+
+#[test]
 fn a_bugs_needs_are_read_on_the_queue_remote() {
     let (w, real) = made_on_queue_remote("bugs-need-remote");
     put(&w.q, "queued", "app", "feat", "Feat.", json!({}), true);
@@ -513,6 +552,19 @@ fn bugs_that_need_an_app_item_all_the_way_down_do_not_hold_the_feature_runner() 
     );
     put(&w.q, "queued", "bugs", "bug-f", "Bug F.", json!({}), true);
     assert_eq!(real.bugs_queued(), Some(1));
+}
+
+#[test]
+fn a_bug_whose_needed_part_of_an_app_item_is_built_holds_the_feature_runner() {
+    let (w, real) = made("bugs-need-built-part", "");
+    put(&w.q, "queued", "app", "card", "Card.", json!({}), false);
+    let words = w.q.pairs.root.join("items/card.md");
+    fs::write(words, "Built in 2 parts.\nPart 1 built.\n").unwrap();
+    for (id, need) in [("bug-a", "card#1"), ("bug-b", "card#2")] {
+        let needs = json!({"needs": [need]});
+        put(&w.q, "queued", "bugs", id, "Bug.", needs, true);
+    }
+    assert_eq!(real.bugs_queued(), Some(1), "only bug-a can be built now");
 }
 
 #[test]

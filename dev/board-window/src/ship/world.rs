@@ -508,26 +508,6 @@ impl Real {
         Failed::queue_flakes(&mut Bugs(self), sha, tests);
     }
 
-    fn not_done_item(&self, pushed: &str, paths: &str, id: &str) -> Option<(String, Vec<String>)> {
-        let file = format!("{id}.json");
-        let rel = paths.lines().find(|p| {
-            !p.starts_with("done/")
-                && !p.starts_with("items/")
-                && p.rsplit('/').next() == Some(file.as_str())
-        })?;
-        let json: Value =
-            serde_json::from_str(&self.out(&["show", &format!("{pushed}:{rel}")])).ok()?;
-        let needs = json["needs"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .filter_map(|v| v.as_str().map(String::from))
-                    .collect()
-            })
-            .unwrap_or_default();
-        Some((json["lane"].as_str()?.to_string(), needs))
-    }
-
     pub fn words_changed_at(&self, title: &str) -> Option<u64> {
         let name = self.q.exact(&self.lane.folder, title).into_iter().next()?;
         let item = self
@@ -1036,10 +1016,13 @@ impl ShipQueue for Real {
         }
     }
     fn queued_now(&self, folder: &str) -> Option<Vec<String>> {
-        let _ = files::with_lock(&self.state("queue-folder.lock.d"), || {
+        let fetched = files::with_lock(&self.state("queue-folder.lock.d"), || {
             let remote = self.q.branch.queue_remote();
             self.q.branch.git(&["fetch", "-q", remote, BRANCH])
         });
+        if !fetched.is_ok_and(|fetch| fetch.ok()) {
+            return None;
+        }
         let listed = self.q.branch.git(&[
             "ls-tree",
             "--name-only",
@@ -1606,16 +1589,7 @@ impl ShipWorld for Real {
         if std::env::var("LIFTED").is_ok_and(|lifted| lifted == "1") {
             return Some(0);
         }
-        let left = Freeze::left(self, "bugs")?;
-        let pushed = self.q.branch.pushed_ref();
-        let paths = self.out(&["ls-tree", "-r", "--name-only", &pushed]);
-        let mut look = |id: &str| self.not_done_item(&pushed, &paths, id);
-        let mut count = 0;
-        for id in left {
-            let needs = look(&id).map(|(_, needs)| needs).unwrap_or_default();
-            count += usize::from(!Freeze::needs_app_item(&needs, &mut look));
-        }
-        Some(count)
+        Freeze::count(self, "bugs")
     }
 
     fn fix_session(

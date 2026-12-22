@@ -1,3 +1,4 @@
+pub mod bugshold;
 pub mod cargo;
 pub mod checked;
 pub mod cicheck;

@@ -4,6 +4,7 @@ use super::prices::Prices;
 use super::shipping::{Ship, StageState};
 use super::stagelog::Opens;
 use super::when::When;
+use crate::ship::bugshold::BugsHold;
 use crate::Error;
 use jiff::Zoned;
 use num_traits::ToPrimitive;
@@ -385,12 +386,15 @@ pub fn check(s: &Ship, since: &str, at: &str, fixing: bool) -> Result<Stage, Err
     }
 }
 
-pub fn push(s: &Ship, at: &str, bugs: u32, weight: f64) -> Result<Stage, Error> {
+pub fn push(s: &Ship, at: &str, bugs: Option<BugsHold>, weight: f64) -> Result<Stage, Error> {
     let p = StageName::Push;
-    let held = format!("waits for {bugs} bugs");
+    let waits = match bugs {
+        Some(BugsHold::Queued(bugs)) => format!("waits for {bugs} bugs"),
+        Some(unread @ BugsHold::Unread) => unread.to_string(),
+        None => "after the check".to_string(),
+    };
     let (value, detail) = match s.push {
-        StageState::Waits if bugs > 0 => ("–", held.as_str()),
-        StageState::Waits => ("–", "after the check"),
+        StageState::Waits => ("–", waits.as_str()),
         StageState::Running => ("–", "GitHub not reachable · retrying"),
         StageState::Done => (if at.is_empty() { "–" } else { at }, "to main"),
         StageState::Failed => ("–", "main moved: by hand"),

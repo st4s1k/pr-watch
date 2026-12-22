@@ -1,7 +1,7 @@
-use prw_core::githost::MockGitHost;
-use prw_core::githost::Wrote;
+use prw_core::githost::{Keyed, MockGitHost, Wrote};
+use prw_core::HostError;
 use prw_pr::engine::PR;
-use prw_pr::picture::Picture;
+use prw_pr::picture::{BranchState, Picture};
 use prw_pr::pr::Pr;
 
 use crate::world::{Mocks, World};
@@ -10,15 +10,29 @@ use super::*;
 
 const KEY: &str = "orders#167";
 const NOW: i64 = 20_000 * 86_400;
+const TIP: &str = "a000167";
+const PUSHED: &str = "b000167";
 
-fn merged(name: &str) -> World {
-    let mut world = World::new(name);
-    let picture = Picture {
-        branch: "feature/x-167".into(),
+fn branch_at(name: &str, tip: Option<&str>) -> Picture {
+    Picture {
+        branch: name.into(),
+        branch_state: BranchState {
+            branch_there: true,
+            branch_tip: tip.map(|tip| tip.parse().unwrap()),
+            ..BranchState::default()
+        },
         ..Picture::default()
-    };
+    }
+}
+
+fn merged_with(name: &str, picture: Picture) -> World {
+    let mut world = World::new(name);
     world.pr(KEY, Pr::Merged, picture);
     world
+}
+
+fn merged(name: &str) -> World {
+    merged_with(name, branch_at("feature/x-167", Some(TIP)))
 }
 
 fn open_on_it(numbers: &'static [&'static str]) -> MockGitHost {
@@ -29,8 +43,27 @@ fn open_on_it(numbers: &'static [&'static str]) -> MockGitHost {
     branches
 }
 
-fn press(ctx: &mut Ctx, branch: &Branch, key: &str) -> (u16, Value) {
-    let deleting = match Branch::plan(ctx, key) {
+fn free_at(tip: fn(&str) -> Option<&'static str>) -> MockGitHost {
+    let mut branches = open_on_it(&[]);
+    branches.expect_branch_tips().returning(move |_, names, _| {
+        Ok(names
+            .iter()
+            .map(|name| Keyed {
+                key: name.clone(),
+                result: Ok(tip(name).map(|tip| tip.parse().unwrap())),
+            })
+            .collect())
+    });
+    branches
+}
+
+fn is_noted_deleted(world: &World) -> bool {
+    let note = keep::Keep::on(&world.conn).note_get(BRANCH_DELETED, KEY);
+    note.unwrap().is_some()
+}
+
+fn press(ctx: &mut Ctx, branch: &Branch, asked: &AskedPr) -> (u16, Value) {
+    let deleting = match Branch::plan(ctx, asked) {
         Ok(deleting) => deleting,
         Err(answer) => return answer,
     };
@@ -42,19 +75,28 @@ fn press(ctx: &mut Ctx, branch: &Branch, key: &str) -> (u16, Value) {
 }
 
 fn delete(world: &mut World, branches: &MockGitHost, key: &str) -> (u16, Value) {
+    delete_asked_at(world, branches, key, Some(TIP))
+}
+
+fn delete_asked_at(
+    world: &mut World,
+    branches: &MockGitHost,
+    key: &str,
+    tip: Option<&str>,
+) -> (u16, Value) {
     let (repo, pr) = PrKey::parts_of(key);
     let ctx = &mut world.ctx(NOW);
     Branch::branch_with(
-        &json!({"repo": repo, "pr": pr}),
+        &json!({"repo": repo, "pr": pr, "tip": tip}),
         Ok(branches),
-        &mut |branch, key| press(ctx, branch, key),
+        &mut |branch, asked| press(ctx, branch, asked),
     )
 }
 
 #[test]
 fn delete_branch_deletes_a_merged_pr_s_branch_once() {
     let mut world = merged("delete");
-    let mut branches = open_on_it(&[]);
+    let mut branches = free_at(|_| Some(TIP));
     branches
         .expect_delete_branch()
         .withf(|repo, branch| repo.repo.as_str() == "acme/orders" && branch == "feature/x-167")
@@ -64,6 +106,175 @@ fn delete_branch_deletes_a_merged_pr_s_branch_once() {
         let (status, said) = delete(&mut world, &branches, KEY);
         assert_eq!(status, 200, "{press}: {said}");
     }
+}
+
+#[test]
+fn a_branch_with_commits_pushed_since_the_last_check_stays() {
+    let mut world = merged("moved");
+    let mut branches = free_at(|_| Some(PUSHED));
+    branches.expect_delete_branch().times(0);
+    for press in ["first", "second"] {
+        let (status, said) = delete(&mut world, &branches, KEY);
+        assert_eq!(status, 409, "{press}: {said}");
+        assert_eq!(
+            said["message"],
+            "Not deleted: feature/x-167 got new commits since the last check. The next check names them, then press Delete branch again."
+        );
+        assert!(!is_noted_deleted(&world), "{press}");
+    }
+}
+
+#[test]
+fn a_branch_already_gone_on_github_is_noted_as_deleted() {
+    let mut world = merged("gone");
+    let mut branches = free_at(|_| None);
+    branches.expect_delete_branch().times(0);
+    let (status, said) = delete(&mut world, &branches, KEY);
+    assert_eq!(status, 200, "{said}");
+    assert_eq!(
+        said["message"],
+        "feature/x-167 was already deleted on GitHub"
+    );
+    assert!(is_noted_deleted(&world));
+}
+
+#[test]
+fn a_branch_the_last_check_saw_gone_goes_only_when_it_is_still_gone() {
+    let gone = Picture {
+        branch: "feature/x-167".into(),
+        ..Picture::default()
+    };
+    let mut world = merged_with("back", gone);
+    let (status, said) = delete(&mut world, &free_at(|_| Some(PUSHED)), KEY);
+    assert_eq!(status, 409, "{said}");
+    let (status, said) = delete(&mut world, &free_at(|_| None), KEY);
+    assert_eq!(status, 200, "{said}");
+}
+
+#[test]
+fn a_branch_whose_tip_github_does_not_say_stays() {
+    let mut unanswered = open_on_it(&[]);
+    unanswered
+        .expect_branch_tips()
+        .returning(|_, _, _| Err(HostError::TimedOut));
+    let mut unread = open_on_it(&[]);
+    unread.expect_branch_tips().returning(|_, names, _| {
+        Ok(vec![Keyed {
+            key: names[0].clone(),
+            result: Err(HostError::TimedOut),
+        }])
+    });
+    for (case, branches) in [("unanswered", unanswered), ("unread", unread)] {
+        let mut world = merged(&format!("tip-{case}"));
+        let (status, said) = delete(&mut world, &branches, KEY);
+        assert_eq!(status, 502, "{case}: {said}");
+        assert_eq!(
+            said["message"],
+            "Not deleted: GitHub did not say where feature/x-167 stands: GitHub did not answer in time"
+        );
+        assert!(!is_noted_deleted(&world), "{case}");
+    }
+}
+
+#[test]
+fn a_branch_whose_tip_was_never_read_stays_and_github_is_not_asked() {
+    let mut world = merged_with("no-tip", branch_at("feature/x-167", None));
+    let (status, said) = delete(&mut world, &Mocks::default().host, KEY);
+    assert_eq!(status, 409, "{said}");
+    assert_eq!(
+        said["message"],
+        "Not deleted: PR Watch has not read where feature/x-167 stands: try again after the next check"
+    );
+}
+
+#[test]
+fn a_press_on_two_deletes_the_one_that_stands_and_names_the_one_that_moved() {
+    let mut world = merged("two");
+    world.pr(
+        "orders#168",
+        Pr::Merged,
+        branch_at("feature/y-168", Some(TIP)),
+    );
+    let mut branches = free_at(|name| Some(if name == "feature/y-168" { PUSHED } else { TIP }));
+    branches
+        .expect_delete_branch()
+        .withf(|_, branch| branch == "feature/x-167")
+        .times(1)
+        .returning(|_, _| Wrote::Done(String::new()));
+    let ctx = &mut world.ctx(NOW);
+    let (_, said) = Branch::branches_with(
+        &json!({"prs": [{"repo": "orders", "pr": 167, "tip": TIP}, {"repo": "orders", "pr": 168, "tip": TIP}]}),
+        Ok(&branches),
+        &mut |branch, asked| press(ctx, branch, asked),
+    );
+    assert_eq!(
+        said["message"],
+        "Deleted 1 of 2 merged branches on GitHub; Not deleted: feature/y-168 got new commits since the last check. The next check names them, then press Delete branch again."
+    );
+}
+
+#[test]
+fn a_push_kept_while_the_question_was_open_stops_the_press_and_github_is_not_asked() {
+    let mut world = merged_with("asked-before", branch_at("feature/x-167", Some(PUSHED)));
+    let (status, said) = delete(&mut world, &Mocks::default().host, KEY);
+    assert_eq!(status, 409, "{said}");
+    assert_eq!(
+        said["message"],
+        "Not deleted: feature/x-167 got new commits since the question opened. Press Delete branch again: it names them now."
+    );
+    assert!(!is_noted_deleted(&world));
+
+    let mut branches = free_at(|_| Some(PUSHED));
+    branches
+        .expect_delete_branch()
+        .times(1)
+        .returning(|_, _| Wrote::Done(String::new()));
+    let (status, said) = delete_asked_at(&mut world, &branches, KEY, Some(PUSHED));
+    assert_eq!(status, 200, "the question names them now: {said}");
+}
+
+#[test]
+fn a_press_on_two_leaves_the_one_pushed_to_while_the_question_was_open() {
+    let mut world = merged("two-asked-before");
+    world.pr(
+        "orders#168",
+        Pr::Merged,
+        branch_at("feature/y-168", Some(PUSHED)),
+    );
+    let mut branches = free_at(|name| Some(if name == "feature/y-168" { PUSHED } else { TIP }));
+    branches
+        .expect_delete_branch()
+        .withf(|_, branch| branch == "feature/x-167")
+        .times(1)
+        .returning(|_, _| Wrote::Done(String::new()));
+    let ctx = &mut world.ctx(NOW);
+    let (_, said) = Branch::branches_with(
+        &json!({"prs": [{"repo": "orders", "pr": 167, "tip": TIP}, {"repo": "orders", "pr": 168, "tip": TIP}]}),
+        Ok(&branches),
+        &mut |branch, asked| press(ctx, branch, asked),
+    );
+    assert_eq!(
+        said["message"],
+        "Deleted 1 of 2 merged branches on GitHub; Not deleted: feature/y-168 got new commits since the question opened. Press Delete branch again: it names them now."
+    );
+}
+
+#[test]
+fn a_press_whose_question_knew_no_tip_stops_and_github_is_not_asked() {
+    let mut world = merged("asked-no-tip");
+    let (status, said) = delete_asked_at(&mut world, &Mocks::default().host, KEY, None);
+    assert_eq!(status, 409, "{said}");
+    assert_eq!(
+        said["message"],
+        "Not deleted: PR Watch has not read where feature/x-167 stands: try again after the next check"
+    );
+}
+
+#[test]
+fn a_press_with_a_tip_that_is_no_commit_is_refused() {
+    let mut world = merged("asked-bad-tip");
+    let (status, said) = delete_asked_at(&mut world, &Mocks::default().host, KEY, Some("no sha"));
+    assert_eq!(status, 400, "{said}");
 }
 
 #[test]
@@ -84,8 +295,7 @@ fn a_pr_with_no_known_branch_is_refused_and_github_is_not_asked() {
         assert_eq!(status, 409, "{press}: {said}");
         assert_eq!(said["ok"], false, "{press}: {said}");
     }
-    let note = keep::Keep::on(&world.conn).note_get(BRANCH_DELETED, KEY);
-    assert_eq!(note.unwrap(), None);
+    assert!(!is_noted_deleted(&world));
 }
 
 #[test]
@@ -119,7 +329,7 @@ fn an_unknown_pr_is_not_found() {
 #[test]
 fn refused_note_put_failure_logs_and_still_returns_502() {
     let mut world = merged("note-put-fails");
-    let mut branches = open_on_it(&[]);
+    let mut branches = free_at(|_| Some(TIP));
     branches
         .expect_delete_branch()
         .returning(|_, _| Wrote::Refused(prw_core::githost::Why("branch protected".into())));
@@ -141,16 +351,9 @@ fn the_delete_branch_presses_delete_the_branch() {
         ("orders#168", "feature/y-168"),
         ("orders#169", "feature/z-169"),
     ] {
-        world.pr(
-            key,
-            Pr::Merged,
-            Picture {
-                branch: branch.into(),
-                ..Picture::default()
-            },
-        );
+        world.pr(key, Pr::Merged, branch_at(branch, Some(TIP)));
     }
-    let mut branches = open_on_it(&[]);
+    let mut branches = free_at(|_| Some(TIP));
     branches
         .expect_delete_branch()
         .times(3)
@@ -158,9 +361,9 @@ fn the_delete_branch_presses_delete_the_branch() {
 
     let ctx = &mut world.ctx(NOW);
     let (status, said) = Branch::branch_with(
-        &serde_json::json!({"repo": "orders", "pr": 167}),
+        &serde_json::json!({"repo": "orders", "pr": 167, "tip": TIP}),
         Ok(&branches),
-        &mut |branch, key| press(ctx, branch, key),
+        &mut |branch, asked| press(ctx, branch, asked),
     );
     assert_eq!(status, 200, "{said}");
     assert_eq!(said["ok"], true, "{said}");
@@ -168,11 +371,11 @@ fn the_delete_branch_presses_delete_the_branch() {
     let ctx = &mut world.ctx(NOW);
     let (status, said) = Branch::branches_with(
         &serde_json::json!({"prs": [
-            {"repo": "orders", "pr": 168},
-            {"repo": "orders", "pr": 169}
+            {"repo": "orders", "pr": 168, "tip": TIP},
+            {"repo": "orders", "pr": 169, "tip": TIP}
         ]}),
         Ok(&branches),
-        &mut |branch, key| press(ctx, branch, key),
+        &mut |branch, asked| press(ctx, branch, asked),
     );
     assert_eq!(status, 200, "{said}");
     assert_eq!(said["ok"], true, "{said}");

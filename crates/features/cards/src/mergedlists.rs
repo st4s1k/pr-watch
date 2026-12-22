@@ -1,5 +1,5 @@
-use prw_answers::merged::{Bulk, MergedAnswer, MergedList, MergedPr, Sure};
-use prw_types::{clock, PrNumber};
+use prw_answers::merged::{Bulk, MergedAnswer, MergedList, Sure};
+use prw_types::clock;
 use serde_json::Value;
 
 use crate::mergedrow::MergedRow;
@@ -125,13 +125,7 @@ impl MergedLists {
                 lines,
                 yes: format!("Delete {count} {noun}"),
             },
-            prs: deletes
-                .iter()
-                .map(|row| MergedPr {
-                    repo: row.repo().into(),
-                    pr: PrNumber::new(row.number()),
-                })
-                .collect(),
+            prs: deletes.iter().map(|row| row.merged_branch()).collect(),
         })
     }
 }

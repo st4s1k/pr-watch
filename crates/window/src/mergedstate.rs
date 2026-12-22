@@ -1,5 +1,6 @@
 use crate::merged::{
-    MergedAnswer, MergedList, MergedPr, MergedPress, MergedPressed, MergedRow, Sure, Which,
+    MergedAnswer, MergedBranch, MergedList, MergedPr, MergedPress, MergedPressed, MergedRow, Sure,
+    Which,
 };
 use crate::mergedview::MergedGo;
 use crate::prw::Prw;
@@ -117,7 +118,7 @@ impl MergedState {
         };
         self.asking = Some(MergedQuestion {
             sure,
-            press: MergedPress::Branch(row.pr()),
+            press: MergedPress::Branch(row.merged_branch()),
             fresh: true,
         });
     }
@@ -141,12 +142,15 @@ impl MergedState {
             return;
         };
         let keys = match &asked.press {
-            MergedPress::Branch(pr) => vec![Self::key_of(pr)],
-            MergedPress::Branches(prs) => prs.iter().map(Self::key_of).collect(),
+            MergedPress::Branch(branch) => vec![Self::key_of(&branch.pr)],
+            MergedPress::Branches(branches) => branches
+                .iter()
+                .map(|branch| Self::key_of(&branch.pr))
+                .collect(),
             MergedPress::Remove(_) | MergedPress::Clear(_) | MergedPress::Hand(..) => Vec::new(),
         };
-        if let MergedPress::Branches(prs) = &asked.press {
-            if let Some(which) = self.which_of(prs) {
+        if let MergedPress::Branches(branches) = &asked.press {
+            if let Some(which) = self.which_of(branches) {
                 self.deleting_all.insert(which);
             }
         }
@@ -179,8 +183,8 @@ impl MergedState {
             .unwrap_or_default()
     }
 
-    fn which_of(&self, prs: &[MergedPr]) -> Option<Which> {
-        let first = prs.first()?;
+    fn which_of(&self, branches: &[MergedBranch]) -> Option<Which> {
+        let first = &branches.first()?.pr;
         let answer = self.answer()?;
         [Which::Prs, Which::Mine].into_iter().find(|which| {
             answer

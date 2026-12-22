@@ -45,6 +45,7 @@ impl Place {
         };
         json!({
             "repo": card.repo, "number": card.number, "title": pic.title, "url": self.url, "branch": pic.branch,
+            "branchTip": pic.branch_state.branch_tip,
             "author": pic.author, "authorName": card.author_name, "mergedAt": prw_types::clock::stamp(card.since),
             "authorYou": !pic.author.is_empty() && pic.author.eq_ignore_ascii_case(&self.me),
             "mergedBy": (!pic.merged_by.is_empty()).then_some(&pic.merged_by),

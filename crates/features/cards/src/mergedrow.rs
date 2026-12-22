@@ -1,5 +1,8 @@
 use prw_answers::handsteps::HandSteps;
-use prw_answers::merged::{Can, Delete, DeployChip, MergedRow as TypedMergedRow, Sure};
+use prw_answers::merged::{
+    Can, Delete, DeployChip, MergedBranch, MergedPr, MergedRow as TypedMergedRow, Sure,
+};
+use prw_types::commitsha::CommitSha;
 use prw_types::{clock, PrNumber};
 use serde_json::Value;
 
@@ -20,6 +23,20 @@ impl MergedRow<'_> {
 
     pub fn branch(&self) -> &str {
         self.text("branch")
+    }
+
+    fn branch_tip(&self) -> Option<CommitSha> {
+        self.text("branchTip").parse().ok()
+    }
+
+    pub fn merged_branch(&self) -> MergedBranch {
+        MergedBranch {
+            pr: MergedPr {
+                repo: self.repo().into(),
+                pr: PrNumber::new(self.number()),
+            },
+            tip: self.branch_tip(),
+        }
     }
 
     pub fn state(&self) -> &str {
@@ -186,6 +203,7 @@ impl MergedRow<'_> {
             title: self.text("title").into(),
             url: self.text("url").into(),
             branch: self.branch().into(),
+            branch_tip: self.branch_tip(),
             meta: self.meta(now),
             by: (!by.is_empty()).then(|| format!("merged by {by}")),
             deploys,

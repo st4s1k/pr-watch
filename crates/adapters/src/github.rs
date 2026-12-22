@@ -79,7 +79,7 @@ use tipanswer::TipAnswer;
 use visiblelist::VisibleList;
 use wrote::WriteAnswer;
 
-pub(super) const LIMIT: Duration = Duration::from_secs(60);
+pub(super) const LIMIT: Duration = prw_core::githost::CALL_LIMIT;
 
 const LOOK: Duration = Duration::from_secs(15);
 

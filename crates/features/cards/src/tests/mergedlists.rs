@@ -11,6 +11,7 @@ fn now() -> i64 {
 fn line(repo: &str, number: u64, at: &str, by: &str) -> Value {
     json!({
         "repo": repo, "number": number, "title": format!("Title {number}"), "branch": format!("feature/{number}"),
+        "branchTip": format!("a{number:06}"),
         "url": format!("https://github.com/acme/{repo}/pull/{number}"), "author": by, "authorYou": by == "me",
         "mergedAt": at, "mergedBy": by,
         "byYou": by == "me", "fork": false, "branchThere": true, "newCommits": [], "moreCommits": false,
@@ -254,7 +255,7 @@ fn delete_merged_branches_lists_each_branch_it_deletes_and_each_it_keeps_with_wh
     );
     assert_eq!(
         bulk["prs"],
-        json!([{"repo": "web", "pr": 75}, {"repo": "api", "pr": 12}]),
+        json!([{"repo": "web", "pr": 75, "tip": "a000075"}, {"repo": "api", "pr": 12, "tip": "a000012"}]),
         "{bulk}"
     );
 }
@@ -269,7 +270,7 @@ fn two_lines_of_one_branch_delete_it_once() {
     ));
     assert_eq!(
         list["prs"]["bulk"]["prs"],
-        json!([{"repo": "web", "pr": 75}])
+        json!([{"repo": "web", "pr": 75, "tip": "a000075"}])
     );
     assert_eq!(list["prs"]["bulk"]["yes"], "Delete 1 branch");
     assert_eq!(

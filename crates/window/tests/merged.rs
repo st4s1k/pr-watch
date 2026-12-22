@@ -7,7 +7,7 @@ use egui_kittest::Harness;
 use prw_window::app::App;
 use prw_window::folds::Folds;
 use prw_window::merged::{
-    Can, MergedAnswer, MergedBranchResult, MergedPr, MergedPress, MergedPressed,
+    Can, MergedAnswer, MergedBranch, MergedBranchResult, MergedPr, MergedPress, MergedPressed,
 };
 use prw_window::pane::Pane;
 use std::sync::{Arc, Mutex};
@@ -31,6 +31,13 @@ fn pr(repo: &str, number: u64) -> MergedPr {
     MergedPr {
         repo: repo.into(),
         pr: prw_types::PrNumber::new(number),
+    }
+}
+
+fn branch(repo: &str, number: u64, tip: &str) -> MergedBranch {
+    MergedBranch {
+        pr: pr(repo, number),
+        tip: tip.parse().ok(),
     }
 }
 
@@ -339,7 +346,10 @@ fn a_deleted_branch_reads_deleting_until_a_read_shows_it_gone() {
     let prw = prw.merged_after_presses(vec![merged_world(), branch_gone(&["web#75"])]);
     let mut harness = reviews_window("merged-yes-stale.json", prw);
     delete_cart_branch(&mut harness);
-    assert_eq!(presses(&seen), [MergedPress::Branch(pr("web", 75))]);
+    assert_eq!(
+        presses(&seen),
+        [MergedPress::Branch(branch("web", 75, "a1b2c3d"))]
+    );
     hover(&mut harness, CART);
     harness.get_by_role_and_label(egui::Role::Link, "Deleting\u{2026}");
     read_again(&mut harness, &seen);
@@ -466,6 +476,52 @@ fn delete_branch_sends_nothing_before_its_yes_and_cancel_sends_nothing() {
 }
 
 #[test]
+fn the_yes_sends_the_tip_its_question_was_made_from_after_a_read_with_a_newer_one() {
+    let mut pushed = merged_world();
+    let list = pushed.prs.as_mut().unwrap();
+    let newer = "d4e5f6a".parse().ok();
+    for row in &mut list.rows {
+        row.branch_tip.clone_from(&newer);
+    }
+    for one in &mut list.bulk.as_mut().unwrap().prs {
+        one.tip.clone_from(&newer);
+    }
+    let questions = [
+        ("one", "Delete branch", "Delete branch"),
+        (
+            "bulk",
+            "Delete merged branches\u{2026}",
+            "Delete 3 branches",
+        ),
+    ];
+    for (name, opens, yes) in questions {
+        let (prw, seen) = Watching::new();
+        let mut harness = reviews_window(
+            &format!("merged-tip-{name}.json"),
+            prw.holding_merged_presses(),
+        );
+        hover(&mut harness, BUMP);
+        harness
+            .get_by_role_and_label(egui::Role::Link, opens)
+            .click();
+        harness.run_steps(6);
+        let merged = &mut harness.state_mut().state.merged;
+        merged.set_answer(Some(pushed.clone()));
+        harness.run_steps(6);
+        harness
+            .get_by_role_and_label(egui::Role::Button, yes)
+            .click();
+        harness.run_steps(6);
+        let sent = match &presses(&seen)[..] {
+            [MergedPress::Branch(one)] => one.clone(),
+            [MergedPress::Branches(all)] => all[1].clone(),
+            other => panic!("{name}: {other:?}"),
+        };
+        assert_eq!(sent, branch("web", 81, "c000081"), "{name}");
+    }
+}
+
+#[test]
 fn escape_answers_the_question_with_no() {
     let (prw, seen) = Watching::new();
     let mut harness = reviews_window("merged-ask-escape.json", prw.holding_merged_presses());
@@ -496,7 +552,10 @@ fn the_yes_deletes_the_branch_once_and_the_line_reads_deleting_while_it_runs() {
         .get_by_role_and_label(egui::Role::Button, "Delete branch")
         .click();
     harness.run_steps(6);
-    assert_eq!(presses(&seen), [MergedPress::Branch(pr("web", 81))]);
+    assert_eq!(
+        presses(&seen),
+        [MergedPress::Branch(branch("web", 81, "c000081"))]
+    );
     let deleting = harness.get_by_role_and_label(egui::Role::Link, "Deleting\u{2026}");
     assert!(
         deleting.accesskit_node().is_disabled(),
@@ -650,9 +709,9 @@ fn delete_merged_branches_asks_once_with_what_it_deletes_and_what_it_keeps() {
     assert_eq!(
         presses(&seen),
         [MergedPress::Branches(vec![
-            pr("web", 75),
-            pr("web", 81),
-            pr("web", 70)
+            branch("web", 75, "a1b2c3d"),
+            branch("web", 81, "c000081"),
+            branch("web", 70, "c000070")
         ])],
         "one PR for each branch"
     );

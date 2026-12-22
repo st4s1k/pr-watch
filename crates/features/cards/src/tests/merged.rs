@@ -44,6 +44,7 @@ fn delete_branch_names_the_two_commits_pushed_after_the_merge() {
     pushed.pic.branch = "feature/167".into();
     pushed.pic.branch_state = BranchState {
         branch_there: true,
+        branch_tip: "b2c3d4e".parse().ok(),
         later: LaterCommits {
             new_commits: vec![
                 later("b2c3d4e", "Add a test"),
@@ -61,6 +62,11 @@ fn delete_branch_names_the_two_commits_pushed_after_the_merge() {
         })
     });
     let row = MergedRow(&list["mine"][0]).row_typed(NOW);
+    assert_eq!(
+        row.merged_branch().tip,
+        "b2c3d4e".parse().ok(),
+        "the tip that the question names"
+    );
     let delete = row.delete.expect("a branch to delete");
     let ask = delete.ask.expect("a question first");
     assert_eq!(

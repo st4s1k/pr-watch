@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Delete branch stops when new commits were pushed since PR Watch last read the branch
+
+- **Fixed** **Delete branch** on a merged PR now asks GitHub where the branch stands before it deletes it. When someone pushed commits since the last check, or while the question was open, the branch stays, and PR Watch says so. The question names the commits once a check has read them. Before, they were deleted and nothing named them.
+
 ### A new instruction you go on typing in while it is saved is added once
 
 - **Fixed** In **Settings**, **AI provider**, you can go on typing in a new text while it is saved. The next Save now changes that text. Before, it added a second one, and every session started with both. **Save** is now grey until the answer comes, so no press is lost.

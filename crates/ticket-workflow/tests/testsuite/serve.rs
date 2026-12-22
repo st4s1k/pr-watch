@@ -3410,7 +3410,7 @@ mod json_answers {
     #[test]
     fn part2_refusals_keep_their_words() {
         use prw_answers::actions::{MapTarget, StagesTarget};
-        use prw_answers::merged::{MergedPr, MergedPress};
+        use prw_answers::merged::{MergedBranch, MergedPr, MergedPress};
         use prw_answers::refusal::RefusalKind;
         use prw_backend::maproutes::MapRoutes;
         use prw_backend::mergepress::MergePress;
@@ -3455,9 +3455,12 @@ mod json_answers {
 
             let no_merged = MergePress::merged_press_typed(
                 rt,
-                &MergedPress::Branch(MergedPr {
-                    repo: "orders".into(),
-                    pr: PrNumber::new(999),
+                &MergedPress::Branch(MergedBranch {
+                    pr: MergedPr {
+                        repo: "orders".into(),
+                        pr: PrNumber::new(999),
+                    },
+                    tip: None,
                 }),
             )
             .unwrap_err();

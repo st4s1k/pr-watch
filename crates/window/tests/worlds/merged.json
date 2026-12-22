@@ -5,7 +5,7 @@
     "rows": [
       {
         "key": "web#75", "repo": "web", "number": 75, "title": "Keep the cart across sign-in",
-        "url": "https://github.com/acme/web/pull/75", "branch": "feature/cart",
+        "url": "https://github.com/acme/web/pull/75", "branch": "feature/cart", "branchTip": "a1b2c3d",
         "meta": "#75 · by sam · 14:41", "by": "merged by sam", "gone": false, "refused": null,
         "delete": {
           "state": "offer", "label": "Delete branch · 2 new commits",
@@ -24,7 +24,7 @@
       },
       {
         "key": "api#149", "repo": "api", "number": 149, "title": "Use the live price",
-        "url": "https://github.com/acme/api/pull/149", "branch": "feature/price",
+        "url": "https://github.com/acme/api/pull/149", "branch": "feature/price", "branchTip": "c000149",
         "meta": "#149 · by alex-kim · 11:20", "by": "merged by alex-kim", "gone": false, "refused": null,
         "delete": {
           "state": "used", "label": "Delete branch",
@@ -39,7 +39,7 @@
       },
       {
         "key": "web#81", "repo": "web", "number": 81, "title": "Bump the client",
-        "url": "https://github.com/acme/web/pull/81", "branch": "feature/bump",
+        "url": "https://github.com/acme/web/pull/81", "branch": "feature/bump", "branchTip": "c000081",
         "meta": "#81 · by sam · 09:30", "by": "merged by sam", "gone": false,
         "refused": "feature/bump not deleted: Protected branch (HTTP 422)",
         "delete": {
@@ -56,7 +56,7 @@
     "older": [
       {
         "key": "web#70", "repo": "web", "number": 70, "title": "Rename a column",
-        "url": "https://github.com/acme/web/pull/70", "branch": "feature/column",
+        "url": "https://github.com/acme/web/pull/70", "branch": "feature/column", "branchTip": "c000070",
         "meta": "#70 · by sam · yesterday 17:00", "by": "merged by sam", "gone": false, "refused": null,
         "delete": {
           "state": "offer", "label": "Delete branch",
@@ -78,9 +78,9 @@
       ],
       "yes": "Delete 3 branches",
       "prs": [
-        {"repo": "web", "pr": 75},
-        {"repo": "web", "pr": 81},
-        {"repo": "web", "pr": 70}
+        {"repo": "web", "pr": 75, "tip": "a1b2c3d"},
+        {"repo": "web", "pr": 81, "tip": "c000081"},
+        {"repo": "web", "pr": 70, "tip": "c000070"}
       ]
     }
   },
@@ -90,7 +90,7 @@
     "rows": [
       {
         "key": "api#358", "repo": "api", "number": 358, "title": "Fix the export",
-        "url": "https://github.com/acme/api/pull/358", "branch": "feature/export",
+        "url": "https://github.com/acme/api/pull/358", "branch": "feature/export", "branchTip": "c000358",
         "meta": "#358 · by you · 13:02", "by": "merged by me", "gone": false, "refused": null,
         "delete": {
           "state": "offer", "label": "Delete branch",
@@ -119,7 +119,7 @@
       "title": "Delete 1 merged branch on GitHub?",
       "lines": ["feature/export"],
       "yes": "Delete 1 branch",
-      "prs": [{"repo": "api", "pr": 358}]
+      "prs": [{"repo": "api", "pr": 358, "tip": "c000358"}]
     }
   }
 }

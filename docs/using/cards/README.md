@@ -90,7 +90,9 @@ Each line ends in ×; pointing at it (or tabbing to it) shows Delete branch too:
   branch · 2 new commits"*). Done, its buttons say **branch deleted** instead; so does
   a branch deleted elsewhere. Not offered for a fork's branch, nor while an open PR
   is on it, based on it or opened from it (GitHub would close that PR): the button is greyed and its hover names
-  that PR, and Delete asks GitHub again before it deletes. GitHub refusing (no
+  that PR, and Delete asks GitHub again before it deletes. When commits were pushed since the last check, or
+  while the question was open, the branch stays and PR Watch says so; the question names them once a check has read
+  them. GitHub refusing (no
   right, a protected branch) is said in red under it and is one record in the Errors panel.
 
 The list's heading:

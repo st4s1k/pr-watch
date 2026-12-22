@@ -1,7 +1,7 @@
 use prw_answers::actions::WaitSet;
-use prw_answers::merged::{MergedBranchResult, MergedPr, MergedPress, MergedPressed};
+use prw_answers::merged::{MergedBranch, MergedBranchResult, MergedPr, MergedPress, MergedPressed};
 use prw_answers::refusal::Refusal;
-use prw_merge::branch::{Branch, Verdict};
+use prw_merge::branch::{AskedPr, Branch, Verdict};
 use prw_merge::hand::Hand;
 use prw_merge::waits::Waits;
 use prw_pr::lane::CtxLane;
@@ -43,9 +43,14 @@ impl MergePress {
         json!({"repo": one.repo, "pr": pr})
     }
 
-    fn list_guard_key(list: &[MergedPr]) -> PrKey {
-        list.first()
-            .map_or_else(|| PrKey::empty(PrNumber::new(0)), Self::key_of)
+    fn branch_json(one: &MergedBranch) -> Value {
+        let mut asked = Self::pr_json(&one.pr);
+        asked["tip"] = json!(one.tip);
+        asked
+    }
+
+    fn list_guard_key(first: Option<&MergedPr>) -> PrKey {
+        first.map_or_else(|| PrKey::empty(PrNumber::new(0)), Self::key_of)
     }
 
     pub fn approve_typed(runtime: &AppRuntime, pr: &PrKey, head: &str) -> Result<String, Refusal> {
@@ -128,11 +133,11 @@ impl MergePress {
                 })
             }
             MergedPress::Branch(one) => {
-                let request = Self::pr_json(one);
-                Self::one_pressed(&lane, one, || {
+                let request = Self::branch_json(one);
+                Self::one_pressed(&lane, &one.pr, || {
                     let parts = &*lane.runtime.parts;
-                    Branch::branch_with(&request, parts.host_or(), &mut |branch, key| {
-                        Self::delete(&lane, branch, key)
+                    Branch::branch_with(&request, parts.host_or(), &mut |branch, asked| {
+                        Self::delete(&lane, branch, asked)
                     })
                 })
             }
@@ -144,16 +149,22 @@ impl MergePress {
                         .unwrap_or_else(PressLane::crashed)
                 })
             }
-            MergedPress::Clear(list) => Self::list_pressed(&lane, list, |request| {
-                lane.write(move |ctx| Branch::clear(ctx, &request))
-                    .unwrap_or_else(PressLane::crashed)
-            }),
-            MergedPress::Branches(list) => Self::list_pressed(&lane, list, |request| {
-                let parts = &*lane.runtime.parts;
-                Branch::branches_with(&request, parts.host_or(), &mut |branch, key| {
-                    Self::delete(&lane, branch, key)
+            MergedPress::Clear(list) => {
+                let prs: Vec<Value> = list.iter().map(Self::pr_json).collect();
+                Self::list_pressed(&lane, list.first(), &prs, |request| {
+                    lane.write(move |ctx| Branch::clear(ctx, &request))
+                        .unwrap_or_else(PressLane::crashed)
                 })
-            }),
+            }
+            MergedPress::Branches(list) => {
+                let prs: Vec<Value> = list.iter().map(Self::branch_json).collect();
+                Self::list_pressed(&lane, list.first().map(|one| &one.pr), &prs, |request| {
+                    let parts = &*lane.runtime.parts;
+                    Branch::branches_with(&request, parts.host_or(), &mut |branch, asked| {
+                        Self::delete(&lane, branch, asked)
+                    })
+                })
+            }
         }
     }
 
@@ -170,12 +181,12 @@ impl MergePress {
 
     fn list_pressed(
         lane: &PressLane,
-        list: &[MergedPr],
+        first: Option<&MergedPr>,
+        prs: &[Value],
         act: impl FnOnce(Value) -> (u16, Value),
     ) -> Result<MergedPressed, Refusal> {
-        let prs: Vec<Value> = list.iter().map(Self::pr_json).collect();
         let request = json!({"prs": prs});
-        let (status, body) = lane.guarded(&Self::list_guard_key(list), || act(request));
+        let (status, body) = lane.guarded(&Self::list_guard_key(first), || act(request));
         let Some(results) = body.get("results") else {
             return Self::from_reply(status, &body).map(MergedPressed::in_full);
         };
@@ -215,8 +226,8 @@ impl MergePress {
         }
     }
 
-    fn delete(lane: &PressLane, branch: &Branch, key: &str) -> (u16, Value) {
-        let asked = key.to_string();
+    fn delete(lane: &PressLane, branch: &Branch, asked: &AskedPr) -> (u16, Value) {
+        let asked = asked.clone();
         let deleting = match lane.read(|ctx| Branch::plan(ctx, &asked)) {
             Ok(Ok(deleting)) => deleting,
             Ok(Err(answer)) => return answer,

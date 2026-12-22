@@ -1,3 +1,5 @@
+use prw_types::commitsha::CommitSha;
+use prw_types::optid::OptionId;
 use prw_types::PrNumber;
 use serde::{Deserialize, Serialize};
 
@@ -102,6 +104,8 @@ pub struct MergedRow {
     pub url: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub branch: String,
+    #[serde(rename = "branchTip", with = "OptionId")]
+    pub branch_tip: Option<CommitSha>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub meta: String,
     pub by: Option<String>,
@@ -121,6 +125,13 @@ impl MergedRow {
             pr: self.number,
         }
     }
+
+    pub fn merged_branch(&self) -> MergedBranch {
+        MergedBranch {
+            pr: self.pr(),
+            tip: self.branch_tip.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -134,11 +145,20 @@ pub struct MergedPr {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct MergedBranch {
+    #[serde(flatten)]
+    pub pr: MergedPr,
+    #[serde(with = "OptionId")]
+    pub tip: Option<CommitSha>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Bulk {
     #[serde(flatten)]
     pub sure: Sure,
     #[serde(deserialize_with = "NullDefault::read")]
-    pub prs: Vec<MergedPr>,
+    pub prs: Vec<MergedBranch>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -182,9 +202,9 @@ impl MergedAnswer {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MergedPress {
     Remove(MergedPr),
-    Branch(MergedPr),
+    Branch(MergedBranch),
     Clear(Vec<MergedPr>),
-    Branches(Vec<MergedPr>),
+    Branches(Vec<MergedBranch>),
     Hand(MergedPr, String, bool),
 }
 

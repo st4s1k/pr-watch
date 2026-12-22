@@ -101,6 +101,8 @@ use prw_types::settings::Repo;
 use prw_types::ticketkey::TicketKey;
 use remotepr::Talk;
 
+pub const CALL_LIMIT: Duration = Duration::from_secs(60);
+
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 pub trait GitHost: Send + Sync {
     fn commits(&self, repo: &Repo, number: PrNumber) -> Result<Vec<CommitAuthor>, HostError>;

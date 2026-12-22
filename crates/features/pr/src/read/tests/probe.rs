@@ -3203,3 +3203,65 @@ fn a_merged_picture_kept_before_the_tip_was_read_is_read_whole_once() {
     let gone = merged_read(branch_kept_at(None), None);
     assert!(matches!(gone, MergedRead::Whole), "its branch went since");
 }
+
+#[test]
+fn a_merged_pr_keeps_its_old_tip_until_the_whole_read_that_names_the_push_works() {
+    let mut sb = Sandbox::new("merged-tip-kept");
+    let now = 1_800_000_000;
+    let repos = [orders()];
+    let _ = MovedRepo::seed(&mut sb, now, 0);
+    let number = PrNumber::new(7);
+    let mut picture = base_picture(7, "ann");
+    picture.merged = true;
+    picture.branch_state = branch_kept_at(Some(HEAD_OID));
+    seed_open_pr(&mut sb, now, &picture, "");
+    let mut ctx = sb.ctx(now);
+    let pr = PullRequest::load(&ctx, &picture.key).unwrap();
+    pr.enter(&mut ctx, Pr::Merged, Who::Check, "merged")
+        .unwrap();
+
+    let kept_tip = |sb: &Sandbox| {
+        let kept = Keep::on(&sb.conn).picture(PR, "orders#7").unwrap();
+        let kept: Picture = serde_json::from_str(&kept.unwrap()).unwrap();
+        kept.branch_state.branch_tip
+    };
+    let moved = || {
+        ProbeHost::default().with_probe(move |_, _, _, _| {
+            let mut probe = MovedRepo::probe(&[], &base_main_runs());
+            probe.merged_tips.insert(number, HEAD_OID_TWO.parse().ok());
+            Ok(probe)
+        })
+    };
+
+    let no_pr = moved().with_prs(|_, _, _| Err(HostError::Said("HTTP 502".into())));
+    let _ = sb.read_and_keep(now + 60, &no_pr, &repos);
+    assert_eq!(no_pr.last_prs(), [number]);
+    assert_eq!(kept_tip(&sb), HEAD_OID.parse().ok());
+
+    let no_document = moved().with_doc(move |_, numbers, _, _| {
+        assert_eq!(numbers, [number]);
+        Err(HostError::Said("HTTP 502".into()))
+    });
+    let _ = sb.read_and_keep(now + 120, &no_document, &repos);
+    assert_eq!(no_document.doc_calls(), 1);
+    assert_eq!(kept_tip(&sb), HEAD_OID.parse().ok());
+
+    let working = moved().with_doc(move |_, numbers, _, _| {
+        assert_eq!(numbers, [number]);
+        let mut node = pr_node(7, "Merged");
+        node["merged"] = json!(true);
+        node["closed"] = json!(true);
+        node["headRef"]["target"] = json!({"oid": HEAD_OID_TWO, "history": {"nodes": [
+            {"oid": HEAD_OID_TWO, "messageHeadline": "Pushed after the merge"},
+            {"oid": HEAD_OID, "messageHeadline": "Merged"},
+        ]}});
+        Ok(RepoDocument {
+            open: Vec::new(),
+            batch: batch_of(&[node]),
+            branches: Vec::new(),
+            main_runs: MainRuns(Ok(Vec::new())),
+        })
+    });
+    let _ = sb.read_and_keep(now + 180, &working, &repos);
+    assert_eq!(kept_tip(&sb), HEAD_OID_TWO.parse().ok());
+}

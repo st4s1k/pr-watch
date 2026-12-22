@@ -4,11 +4,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use prw_action::action::{Button, FixButton, Tell};
-use prw_answers::merged::{MergedPr, MergedPress};
+use prw_answers::merged::{MergedBranch, MergedPr, MergedPress};
 use prw_answers::refusal::Refusal;
 use prw_core::cli::provider::{MockProvider, Provider};
 use prw_core::git::{Failed, Git, MockGit};
-use prw_core::githost::{GitHost, HostComment, MockGitHost, PrState, Wrote};
+use prw_core::githost::{GitHost, HostComment, Keyed, MockGitHost, PrState, Wrote};
 use prw_core::log::Logs;
 use prw_core::notifier::{MockNotifier, Notifier};
 use prw_core::programs::{MockPrograms, Programs};
@@ -21,7 +21,7 @@ use prw_pr::commentbefore::{Before, CommentBefore, Kept};
 use prw_pr::engine::PR;
 use prw_pr::event::PrEvent;
 use prw_pr::lane::CtxLane;
-use prw_pr::picture::Picture;
+use prw_pr::picture::{BranchState, Picture};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_store::applock::AppLock;
@@ -46,6 +46,7 @@ use prw_types::fresh_dir;
 const KEY: &str = "orders#167";
 const OFFER: &str = "review-offered";
 const OFFERED: &str = "a000167";
+const TIP: &str = "a000167";
 const LOCK: &str = "review-lock";
 
 struct TestClock;
@@ -298,6 +299,11 @@ impl Lean {
                     key: KEY.into(),
                     mine: true,
                     branch: "feature/x-167".into(),
+                    branch_state: BranchState {
+                        branch_there: true,
+                        branch_tip: TIP.parse().ok(),
+                        ..BranchState::default()
+                    },
                     ..Picture::default()
                 };
                 shape(&mut picture);
@@ -403,14 +409,33 @@ fn mark_ready(rt: &AppRuntime) -> (u16, Value) {
     (u16::from(ok), body)
 }
 
+fn stands_at_tip(github: &mut MockGitHost) {
+    github.expect_branch_tips().returning(|_, names, _| {
+        Ok(names
+            .iter()
+            .map(|name| Keyed {
+                key: name.clone(),
+                result: Ok(TIP.parse().ok()),
+            })
+            .collect())
+    });
+}
+
+fn at_tip(pr: MergedPr) -> MergedBranch {
+    MergedBranch {
+        pr,
+        tip: TIP.parse().ok(),
+    }
+}
+
 fn delete_branch(rt: &AppRuntime) -> (u16, Value) {
     typed_reply(
         MergePress::merged_press_typed(
             rt,
-            &MergedPress::Branch(MergedPr {
+            &MergedPress::Branch(at_tip(MergedPr {
                 repo: "orders".into(),
                 pr: prw_types::PrNumber::new(167),
-            }),
+            })),
         )
         .map(|pressed| pressed.message),
     )
@@ -430,6 +455,7 @@ fn merged_list(numbers: &[u64]) -> Vec<MergedPr> {
 async fn a_list_press_names_what_was_refused_and_wakes_the_reader_when_one_was_done() {
     let parts = Parts::host(|github| {
         github.expect_open_prs_on().returning(|_, _| Ok(vec![]));
+        stands_at_tip(github);
         github
             .expect_delete_branch()
             .times(1)
@@ -445,12 +471,14 @@ async fn a_list_press_names_what_was_refused_and_wakes_the_reader_when_one_was_d
         };
         let none = merged_list(&[999]);
         let both = merged_list(&[167, 999]);
-        assert_eq!(refused(MergedPress::Branches(both.clone())), none);
+        let branches =
+            |prs: &[MergedPr]| MergedPress::Branches(prs.iter().cloned().map(at_tip).collect());
+        assert_eq!(refused(branches(&both)), none);
 
         let _ = rt.woken();
-        assert_eq!(refused(MergedPress::Branches(none.clone())), none);
+        assert_eq!(refused(branches(&none)), none);
         assert!(!rt.woken(), "nothing was done");
-        assert_eq!(refused(MergedPress::Branches(both.clone())), none);
+        assert_eq!(refused(branches(&both)), none);
         assert!(rt.woken(), "one branch is deleted already, one was refused");
 
         assert_eq!(refused(MergedPress::Clear(both)), none);
@@ -606,6 +634,7 @@ async fn pr_presses_do_not_block_writer_merged_branch() {
                 inside.hold();
                 Ok(Vec::new())
             });
+            stands_at_tip(github);
             github
                 .expect_delete_branch()
                 .returning(|_, _| Wrote::Done(String::new()));

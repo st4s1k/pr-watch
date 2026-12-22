@@ -4,7 +4,7 @@ pub(crate) mod pr_merge {
     use prw_core::session::Kind;
 
     use common::ghworld::{
-        answer, approved_on_main, main_checks, mine, node, open_prs, open_prs_with,
+        answer, approved_on_main, base_tip, main_checks, mine, node, open_prs, open_prs_with,
     };
     use common::gitworld::{kept, remote, stage, Remote, BRANCH, STACK};
     use common::server::Server;
@@ -763,6 +763,8 @@ pub(crate) mod pr_merge {
         let s = Sandbox::new(common::PRW);
         s.config(CONFIG);
         let (number, mut node) = mine(167, ("a000167", BRANCH, "main"), "clean");
+        node["headRef"] = json!({"name": BRANCH, "target": {"oid": "a000167",
+            "history": {"nodes": [{"oid": "a000167", "messageHeadline": "A thing"}]}}});
         let mut other = node.clone();
         other["number"] = json!(168);
         other["headRefName"] = json!("feature/y-168");
@@ -771,6 +773,7 @@ pub(crate) mod pr_merge {
         third["headRefName"] = json!("feature/z-169");
         let more = vec![
             json!({"call": "DELETE repos/acme/orders/git/refs/heads/", "body": {}}),
+            base_tip("a000167"),
             json!({"call": "GET repos/acme/orders/pulls?state=open&base=feature%2Fy-168", "body": [{"number": 170}]}),
             json!({"call": "GET repos/acme/orders/pulls?state=open&base=", "body": []}),
             json!({"call": "GET repos/acme/orders/pulls?state=open&head=", "body": []}),
@@ -803,9 +806,11 @@ pub(crate) mod pr_merge {
             repo: repo.into(),
             pr: prw_types::PrNumber::new(pr),
         };
-        let deleted = server.merged_press(&prw_answers::merged::MergedPress::Branch(merged_pr(
-            "orders", 167,
-        )));
+        let branch = |pr: u64| prw_answers::merged::MergedBranch {
+            pr: merged_pr("orders", pr),
+            tip: "a000167".parse().ok(),
+        };
+        let deleted = server.merged_press(&prw_answers::merged::MergedPress::Branch(branch(167)));
         assert_eq!(deleted.json()["ok"], true, "{}", deleted.body);
         let sent = calls(&s, "DELETE ");
         assert_eq!(sent.len(), 1, "{sent:?}");
@@ -813,13 +818,9 @@ pub(crate) mod pr_merge {
             sent[0].contains("repos/acme/orders/git/refs/heads/feature/x-167"),
             "{sent:?}"
         );
-        let unknown = server.merged_press(&prw_answers::merged::MergedPress::Branch(merged_pr(
-            "orders", 999,
-        )));
+        let unknown = server.merged_press(&prw_answers::merged::MergedPress::Branch(branch(999)));
         assert_eq!(unknown.code, 404, "{}", unknown.body);
-        let wrong = server.merged_press(&prw_answers::merged::MergedPress::Branch(merged_pr(
-            "orders", 0,
-        )));
+        let wrong = server.merged_press(&prw_answers::merged::MergedPress::Branch(branch(0)));
         assert_eq!(wrong.code, 400, "{}", wrong.body);
 
         let removed = server.merged_press(&prw_answers::merged::MergedPress::Remove(merged_pr(
@@ -828,8 +829,8 @@ pub(crate) mod pr_merge {
         assert_eq!(removed.json()["ok"], true, "{}", removed.body);
         assert_eq!(listed(&server), 2);
         let many = server.merged_press(&prw_answers::merged::MergedPress::Branches(vec![
-            merged_pr("orders", 169),
-            merged_pr("orders", 168),
+            branch(169),
+            branch(168),
         ]));
         assert_eq!(many.json()["ok"], false, "{}", many.body);
         assert_eq!(
@@ -1571,7 +1572,7 @@ mod act_merge_guards {
 mod merged_list {
     use crate::common;
 
-    use common::ghworld::{answer, node, world_for};
+    use common::ghworld::{answer, base_tip, node, world_for};
     use common::server::Server;
     use serde_json::{json, Value};
     use testkit::Sandbox;
@@ -1865,9 +1866,12 @@ mod merged_list {
         let delete = |number: u64| {
             let server = Server::start(&s, &[("PRW_NOW", T0)]);
             let reply = server.merged_press(&prw_answers::merged::MergedPress::Branch(
-                prw_answers::merged::MergedPr {
-                    repo: "orders".into(),
-                    pr: prw_types::PrNumber::new(number),
+                prw_answers::merged::MergedBranch {
+                    pr: prw_answers::merged::MergedPr {
+                        repo: "orders".into(),
+                        pr: prw_types::PrNumber::new(number),
+                    },
+                    tip: format!("a{number:06}").parse().ok(),
                 },
             ));
             let list = server.api("GET", "/api/status", &json!({})).json()["merged"].clone();
@@ -1887,6 +1891,7 @@ mod merged_list {
             s.world(
                 &json!({"answers": [
                     json!({"call": "GET repos/acme/orders/pulls?state=open", "body": []}),
+                    base_tip("a000231"),
                     delete,
                 ]})
                 .to_string(),

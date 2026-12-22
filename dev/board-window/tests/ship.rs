@@ -3265,3 +3265,35 @@ fn hand_ship_does_not_drop_build_when_item_left_queue() {
         w.said
     );
 }
+
+#[test]
+fn unfinished_fix_session_returns_held_when_park_fails_and_item_left_queue() {
+    let mut w = cargo_fails(&[&["fmt"]]);
+    w.ends = vec![ended("FAILED fix", "opus")];
+    w.matches = |_| false;
+    w.texts = vec![Some("The item's words.".into()), None];
+    assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
+    assert!(
+        said(&w, "  abc1234 not parked: its item already left the queue"),
+        "{:?}",
+        w.said
+    );
+    assert!(
+        w.steps.contains(&"flight app none".to_string()),
+        "{:?}",
+        w.steps
+    );
+}
+
+#[test]
+fn unfinished_fix_session_still_stops_when_park_fails_and_item_not_gone() {
+    let mut w = cargo_fails(&[&["fmt"]]);
+    w.ends = vec![ended("FAILED fix", "opus")];
+    w.matches = |_| false;
+    w.texts = vec![Some("The item's words.".into()), None];
+    w.unread_texts = vec![false, true];
+    assert_eq!(
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
+        Shipped::Stopping
+    );
+}

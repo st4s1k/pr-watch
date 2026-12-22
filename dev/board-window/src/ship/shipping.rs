@@ -691,11 +691,18 @@ impl<'a> Shipping<'a> {
                 fixed.remove(wrong.check);
                 continue;
             }
-            return self.unfinished(&wrong, &end.result, &sha, title);
+            return self.unfinished(&lane.folder, &wrong, &end.result, &sha, title);
         }
     }
 
-    fn unfinished(&self, wrong: &Wrong, result: &str, sha: &str, title: &str) -> Shipped {
+    fn unfinished(
+        &self,
+        folder: &str,
+        wrong: &Wrong,
+        result: &str,
+        sha: &str,
+        title: &str,
+    ) -> Shipped {
         let result = if result.is_empty() {
             "no result line"
         } else {
@@ -707,6 +714,13 @@ impl<'a> Shipping<'a> {
         let why = format!("the fix session did not finish ({result}){log}");
         if Park::run(self.git, self.queue, self.release, sha, &why, title) {
             Shipped::Parked
+        } else if !title.is_empty() && self.w.item_text(title).is_gone() {
+            self.release.say(&format!(
+                "  {} not parked: its item already left the queue",
+                short(sha)
+            ));
+            self.release.set_flight(folder, None);
+            Shipped::Held
         } else {
             Shipped::Stopping
         }

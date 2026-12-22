@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One PR that cannot be read no longer holds up your other PRs
+
+- **Fixed** When the GitHub data PR Watch saved for one PR cannot be read, Auto-fix still starts on your other PRs. Messages to your sessions and the ready word still go out too. Before, one such PR, even a teammate's, stopped them all at every check. The log now names the PR.
+- **Fixed** A session whose push failed on the network is told that GitHub answers again also when PR Watch could not read the session at first. Before, that message was lost.
+
 ### A PR your own session holds is left alone when PR Watch cannot read its list of sessions
 
 - **Fixed** PR Watch leaves a PR alone while your own Claude session works on it. When one entry in its list of sessions was damaged, also one of a session that ended weeks ago, it went on as if you had no session. It could then rebase and push the branch you worked on, or start its own fix, conflict or check session there. Now it starts no rebase and no such session until it can read the list, and the log says why.

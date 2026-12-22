@@ -10,7 +10,7 @@ use prw_store::checkouts::{REBASE_STOPPED, UNSAVED};
 use prw_types::prkey::PrKey;
 
 use crate::settled::{Close, Outcome, Place};
-use crate::world::{picture, Mocks, World, KEY, NOW};
+use crate::world::{picture, Mocks, World, FIRST, KEY, NOW};
 
 use super::*;
 
@@ -338,7 +338,7 @@ fn an_idle_fix_session_keeps_its_job_until_its_fix_is_staged() {
         .unwrap();
     let state_dir = world.state_dir.clone();
 
-    Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir)).unwrap();
+    Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir));
 
     assert_eq!(world.state(), Pr::Fixing);
 }
@@ -392,7 +392,7 @@ fn a_send_at_a_prompt_is_kept_and_goes_once_at_the_check_after_the_prompt() {
         .times(1)
         .returning(|_, _| Ok(()));
     for _ in 0..2 {
-        crate::act::Act::each(&mut world.ctx(NOW), after.fixes(&state_dir)).unwrap();
+        crate::act::Act::each(&mut world.ctx(NOW), after.fixes(&state_dir));
         in_state(&world, "idle");
     }
     assert_eq!(world.note("send-held", KEY), None);
@@ -564,6 +564,39 @@ fn a_held_send_stays_kept_while_telling_is_stopped() {
 
     assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
     assert_eq!(lines.len(), 1, "{lines:?}");
+}
+
+#[test]
+fn a_merged_pr_whose_picture_cannot_be_read_does_not_stop_the_held_send_of_another() {
+    let mut world = held_for("send-held-merged", true);
+    world.pr_at(FIRST, Pr::InReview, picture());
+    let mut ctx = world.ctx(NOW);
+    let other = prw_pr::request::PullRequest::load(&ctx, FIRST).unwrap();
+    other
+        .enter(&mut ctx, Pr::Merged, Who::Check, "merged on GitHub")
+        .unwrap();
+    world.unread_picture(FIRST);
+    let mut mocks = Mocks::default();
+    mocks
+        .sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
+    mocks
+        .sessions
+        .expect_send()
+        .times(1)
+        .returning(|_, _| Ok(()));
+    let state_dir = world.state_dir.clone();
+
+    let lines = prw_core::log::captured(|| {
+        crate::act::Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir));
+    })
+    .1;
+
+    assert_eq!(world.note("send-held", KEY), None);
+    let named = format!("{FIRST}: ");
+    let named = lines.iter().filter(|line| line.starts_with(&named));
+    assert_eq!(named.count(), 1, "{lines:?}");
 }
 
 fn checked_beside(state_dir: &StateDir, typed: &std::sync::Arc<std::sync::atomic::AtomicU32>) {

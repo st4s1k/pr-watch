@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use prw_core::cli::providers::Providers;
 use prw_core::log;
 use prw_core::session::Kind;
@@ -51,13 +53,15 @@ impl<'a> Stalled<'a> {
             sessions,
             answers: None,
         };
-        for (id, note) in Keep::on(ctx.conn).notes(NetStop::NOTE)? {
-            stalled.one(ctx, &id, &note)?;
-        }
-        for (id, note) in Keep::on(ctx.conn).notes(OwnStop::NOTE)? {
-            stalled.one_own(ctx, &id, &note)?;
-        }
-        Ok(())
+        let (ids, notes) = Self::notes(ctx, NetStop::NOTE)?;
+        PullRequest::each(ctx, &ids, |ctx, id| stalled.one(ctx, id, &notes[id]))?;
+        let (ids, notes) = Self::notes(ctx, OwnStop::NOTE)?;
+        PullRequest::each(ctx, &ids, |ctx, id| stalled.one_own(ctx, id, &notes[id]))
+    }
+
+    fn notes(ctx: &Ctx, kind: &str) -> Result<(Vec<String>, BTreeMap<String, String>), Failure> {
+        let notes: BTreeMap<String, String> = Keep::on(ctx.conn).notes(kind)?.into_iter().collect();
+        Ok((notes.keys().cloned().collect(), notes))
     }
 
     fn its_pr_runs(ctx: &Ctx, session: Option<&Record>) -> bool {

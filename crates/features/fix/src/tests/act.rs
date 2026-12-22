@@ -3,15 +3,16 @@ use std::sync::Arc;
 use prw_core::git::Failed;
 use prw_pr::pr::Pr;
 use prw_sessions::testhelp::TestSessions;
+use prw_store::checkouts::{FIX_STOPPED, UNSAVED};
 use prw_store::prjob::MockJobSpawning;
 
-use crate::world::{commented, Mocks, World, KEY, NOW};
+use crate::world::{commented, picture, Mocks, World, FIRST, KEY, NOW};
 
 use super::*;
 
 fn checked(world: &mut World, mocks: &Mocks) {
     let state_dir = world.state_dir.clone();
-    Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir)).unwrap();
+    Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir));
 }
 
 #[test]
@@ -32,6 +33,99 @@ fn a_check_hands_a_fix_session_to_its_job_and_leaves_a_pr_whose_job_runs() {
         let job = world.job();
         assert_eq!(world.note("fixfails", &job), None, "{name}");
     }
+}
+
+fn log_of_a_check(world: &mut World, mocks: &Mocks) -> Vec<String> {
+    let state_dir = world.state_dir.clone();
+    log::captured(|| Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir))).1
+}
+
+fn to_fix_beside_another(name: &str, other: Pr) -> World {
+    let mut world = World::holding(name, Pr::Fixing, commented());
+    world.found("f1");
+    world.auto_fix();
+    world.pr_at(FIRST, other, picture());
+    world
+}
+
+fn starts_its_fix_and_names(world: &mut World, mocks: &Mocks, unread: &str, case: &str) {
+    let jobs = MockJobSpawning::starts_once(KEY, PrWork::Fix);
+    world.reg.run_jobs_on(Arc::new(jobs));
+
+    let log = log_of_a_check(world, mocks);
+
+    let named = format!("{unread}: ");
+    assert!(
+        log.iter().any(|line| line.starts_with(&named)),
+        "{case}: {log:?}"
+    );
+}
+
+#[test]
+fn a_pr_whose_picture_cannot_be_read_does_not_stop_the_fix_of_the_next() {
+    for (case, other) in [("in-review", Pr::InReview), ("in-fixing", Pr::Fixing)] {
+        let mut world = to_fix_beside_another(&format!("unread-picture-{case}"), other);
+        world.unread_picture(FIRST);
+
+        starts_its_fix_and_names(&mut world, &Mocks::default(), FIRST, case);
+    }
+}
+
+fn lose_the_state_of(state_dir: &StateDir, key: &str) {
+    prw_store::store::open(&state_dir.db())
+        .unwrap()
+        .write(|tx| {
+            tx.exec(
+                "UPDATE states SET state = 'no-such-state' WHERE tbl = 'pr' AND key = ?1",
+                [key],
+            )
+        })
+        .unwrap();
+}
+
+#[test]
+fn a_pr_whose_row_cannot_be_read_does_not_stop_the_fix_of_the_next() {
+    let unread = "orders#101";
+    let mut world = to_fix_beside_another("unread-row", Pr::Fixing);
+    let stopped = format!("{FIX_STOPPED} 3 times: {UNSAVED} in the folder");
+    world.enter_at(FIRST, Pr::YourCall, &stopped);
+    world.pr_at(unread, Pr::Fixing, picture());
+    let folder = world.state_dir.pr_worktree(&FIRST.parse().unwrap());
+    std::fs::create_dir_all(folder.join(".git")).unwrap();
+    let state_dir = world.state_dir.clone();
+    let mut mocks = Mocks::default();
+    mocks.git.expect_rebasing().returning(move |_| {
+        lose_the_state_of(&state_dir, unread);
+        false
+    });
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Err(Failed::Said("broken".into())));
+
+    starts_its_fix_and_names(&mut world, &mocks, unread, "after the list");
+}
+
+#[test]
+fn a_failed_list_of_sessions_starts_no_fix_session() {
+    let mut world = to_fix_beside_another("unread-sessions", Pr::InReview);
+    let id: prw_types::SessionId = "fix-1".parse().unwrap();
+    let session = Record {
+        kind: Kind::Fix,
+        pr: FIRST.into(),
+        ..Record::new(id)
+    };
+    Record::claim(&mut world.conn, &session, false).unwrap();
+    world.session_kind("fix-1", "unread");
+    world
+        .reg
+        .run_jobs_on(Arc::new(MockJobSpawning::starts_none()));
+
+    let log = log_of_a_check(&mut world, &Mocks::default());
+
+    assert_eq!(world.state(), Pr::Fixing);
+    let named = log.iter().filter(|line| line.starts_with("fix: "));
+    assert_eq!(named.count(), 1, "{log:?}");
 }
 
 #[test]
@@ -242,26 +336,15 @@ fn auto_fix_starts_no_session_for_findings_already_there() {
 
 #[test]
 fn a_claimed_pr_never_hands_over_a_fix_job() {
-    struct NoHandOver;
-    impl prw_store::prjob::JobSpawning for NoHandOver {
-        fn running(&self) -> std::collections::HashSet<String> {
-            std::collections::HashSet::new()
-        }
-        fn is_running(&self, _: &str) -> bool {
-            false
-        }
-        fn spawn(&self, key: &str, _: PrWork) -> Option<prw_store::prjob::Enqueued> {
-            panic!("unexpected hand_over for {key}");
-        }
-    }
-
     let mut world = World::holding("claimed-no-handover", Pr::Fixing, commented());
     world.found("f1");
     world.auto_fix();
     prw_store::keep::Keep::on(&world.conn)
         .note_put(prw_pr::autofix::CLAIMED, KEY, "a terminal")
         .unwrap();
-    world.reg.run_jobs_on(Arc::new(NoHandOver));
+    world
+        .reg
+        .run_jobs_on(Arc::new(MockJobSpawning::starts_none()));
 
     checked(&mut world, &Mocks::default());
 }

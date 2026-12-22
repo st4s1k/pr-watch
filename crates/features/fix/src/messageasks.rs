@@ -27,21 +27,24 @@ pub struct MessageAsks<'a> {
 
 impl MessageAsks<'_> {
     pub fn run(&self, ctx: &mut Ctx) -> Result<(), Failure> {
-        for key in PullRequest::free_keys(ctx)? {
-            let picture = ctx.shared_picture(&key)?;
-            if !picture.mine {
-                continue;
-            }
-            let head = OnceCell::new();
-            let waiting = picture.threads.iter().map(|thread| (thread, thread.open()));
-            let resolved = picture
-                .resolved_threads
-                .iter()
-                .map(|thread| (thread, false));
-            for (thread, open) in waiting.chain(resolved) {
-                if Ask::about_message(thread) {
-                    self.one(ctx, &key, &picture, thread, open, &head)?;
-                }
+        let keys = PullRequest::free_keys(ctx)?;
+        PullRequest::each(ctx, &keys, |ctx, key| self.of_pr(ctx, key))
+    }
+
+    fn of_pr(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        let picture = ctx.shared_picture(key)?;
+        if !picture.mine {
+            return Ok(());
+        }
+        let head = OnceCell::new();
+        let waiting = picture.threads.iter().map(|thread| (thread, thread.open()));
+        let resolved = picture
+            .resolved_threads
+            .iter()
+            .map(|thread| (thread, false));
+        for (thread, open) in waiting.chain(resolved) {
+            if Ask::about_message(thread) {
+                self.one(ctx, key, &picture, thread, open, &head)?;
             }
         }
         Ok(())

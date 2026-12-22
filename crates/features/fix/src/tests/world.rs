@@ -26,6 +26,7 @@ use serde_json::json;
 use crate::fixes::Fixes;
 
 pub(crate) const KEY: &str = "orders#167";
+pub(crate) const FIRST: &str = "orders#100";
 pub(crate) const BRANCH: &str = "ORD-5-the-thing";
 pub(crate) const NOW: i64 = 1_000_000;
 
@@ -123,28 +124,48 @@ impl World {
     }
 
     pub fn pr(&mut self, state: Pr, picture: Picture) {
+        self.pr_at(KEY, state, picture);
+    }
+
+    pub fn pr_at(&mut self, key: &str, state: Pr, picture: Picture) {
         let picture = Picture {
-            key: KEY.into(),
+            key: key.into(),
             mine: true,
             ..picture
         };
         let facts = serde_json::to_string(&picture).unwrap();
         keep::Keep::on(&self.conn)
-            .put_picture(PR, KEY, NOW, &facts)
+            .put_picture(PR, key, NOW, &facts)
             .unwrap();
         let seen = PrEvent::SeenDraft;
-        PullRequest::first_seen(&mut self.ctx(NOW), KEY, seen, Pr::Draft).unwrap();
+        PullRequest::first_seen(&mut self.ctx(NOW), key, seen, Pr::Draft).unwrap();
         if state != Pr::Draft {
-            self.enter(Pr::InReview, "set up");
+            self.enter_at(key, Pr::InReview, "set up");
             if state != Pr::InReview {
-                self.enter(state, "set up");
+                self.enter_at(key, state, "set up");
             }
         }
     }
 
+    pub fn unread_picture(&self, key: &str) {
+        keep::Keep::on(&self.conn)
+            .put_picture(PR, key, NOW, "not a picture")
+            .unwrap();
+    }
+
+    pub fn session_kind(&self, id: &str, kind: &str) {
+        self.conn
+            .write(|tx| tx.exec("UPDATE sessions SET kind = ?2 WHERE id = ?1", [id, kind]))
+            .unwrap();
+    }
+
     pub fn enter(&mut self, to: Pr, why: &str) {
+        self.enter_at(KEY, to, why);
+    }
+
+    pub fn enter_at(&mut self, key: &str, to: Pr, why: &str) {
         let mut ctx = self.ctx(NOW);
-        let pr = PullRequest::load(&ctx, KEY).unwrap();
+        let pr = PullRequest::load(&ctx, key).unwrap();
         pr.enter(&mut ctx, to, Who::App, why).unwrap();
     }
 

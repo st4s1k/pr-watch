@@ -463,7 +463,7 @@ fn a_change_handed_to_a_session_at_a_prompt_is_told_once_at_the_check_after_the_
         .times(1)
         .returning(|_, _| Ok(()));
     for _ in 0..2 {
-        crate::act::Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir)).unwrap();
+        crate::act::Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir));
         in_state(&world, "idle");
     }
 }

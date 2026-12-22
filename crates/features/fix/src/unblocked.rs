@@ -53,48 +53,48 @@ pub struct Blocked<'a> {
 
 impl Blocked<'_> {
     pub fn send_on(&self, ctx: &mut Ctx) -> Result<(), Failure> {
-        for key in PullRequest::free_keys(ctx)? {
-            let Ok(pr_key) = key.parse::<PrKey>() else {
-                continue;
-            };
-            let Some(pr) = PullRequest::read(ctx, &key)? else {
-                continue;
-            };
-            let Some(kind) = BlockedKind::of(&pr) else {
-                continue;
-            };
-            let folder = self.state_dir.pr_worktree(&pr_key);
-            if Stopped::at(&folder, self.git).is() {
-                if matches!(kind, BlockedKind::Fix) {
-                    self.send_one(ctx, &key)?;
-                }
-                continue;
+        let keys = PullRequest::free_keys(ctx)?;
+        PullRequest::each(ctx, &keys, |ctx, key| self.unblock(ctx, key))
+    }
+
+    fn unblock(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        let Ok(pr_key) = key.parse::<PrKey>() else {
+            return Ok(());
+        };
+        let Some(pr) = PullRequest::read(ctx, key)? else {
+            return Ok(());
+        };
+        let Some(kind) = BlockedKind::of(&pr) else {
+            return Ok(());
+        };
+        let folder = self.state_dir.pr_worktree(&pr_key);
+        if Stopped::at(&folder, self.git).is() {
+            if matches!(kind, BlockedKind::Fix) {
+                self.send_one(ctx, key)?;
             }
-            if Checkout::session_in(ctx, &folder)?.is_some() {
-                continue;
-            }
-            let head = ctx.picture(&key).ok().and_then(|picture| picture.head);
-            let checkouts = Checkouts::new(self.state_dir, self.git, self.branches);
-            let Ok(files) = checkouts.leftovers_checked(&pr_key, head.as_ref(), kind.scope())
-            else {
-                continue;
-            };
-            if !files.is_empty() {
-                continue;
-            }
-            match kind {
-                BlockedKind::Fix => {
-                    let checkout = Checkout::of(self.state_dir, self.git, self.branches);
-                    if checkout.run(ctx, &pr_key).is_err() {
-                        continue;
-                    }
-                    pr.fix_again(ctx, Who::App, CLEAN)?;
-                    log::action(&format!("{key}: {CLEAN}: back in Fixing"));
+            return Ok(());
+        }
+        if Checkout::session_in(ctx, &folder)?.is_some() {
+            return Ok(());
+        }
+        let head = ctx.picture(key).ok().and_then(|picture| picture.head);
+        let checkouts = Checkouts::new(self.state_dir, self.git, self.branches);
+        let left = checkouts.leftovers_checked(&pr_key, head.as_ref(), kind.scope());
+        if !left.is_ok_and(|files| files.is_empty()) {
+            return Ok(());
+        }
+        match kind {
+            BlockedKind::Fix => {
+                let checkout = Checkout::of(self.state_dir, self.git, self.branches);
+                if checkout.run(ctx, &pr_key).is_err() {
+                    return Ok(());
                 }
-                BlockedKind::Rebase => {
-                    pr.fall_behind(ctx, Who::App, CLEAN)?;
-                    log::action(&format!("{key}: {CLEAN}: back in Behind main"));
-                }
+                pr.fix_again(ctx, Who::App, CLEAN)?;
+                log::action(&format!("{key}: {CLEAN}: back in Fixing"));
+            }
+            BlockedKind::Rebase => {
+                pr.fall_behind(ctx, Who::App, CLEAN)?;
+                log::action(&format!("{key}: {CLEAN}: back in Behind main"));
             }
         }
         Ok(())

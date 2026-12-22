@@ -1,5 +1,6 @@
 use prw_core::session::Kind;
 use prw_pr::pr::Pr;
+use prw_sessions::netstop::NetStop;
 use prw_sessions::ownstop::{OwnStop, OwnStopMark};
 use prw_sessions::record::Record;
 use prw_sessions::tail::Call;
@@ -8,7 +9,7 @@ use prw_types::SessionId;
 
 use crate::rules::act::OWN_WAITS_WHY;
 use crate::stalled::Stalled;
-use crate::world::{picture, Mocks, World, KEY, NOW};
+use crate::world::{picture, Mocks, World, FIRST, KEY, NOW};
 
 const ID: &str = "fix-1";
 
@@ -68,6 +69,33 @@ fn a_fix_session_stopped_on_the_apps_own_error_is_told_to_go_on_once() {
 
     Stalled::run(&mut world.ctx(NOW), &state_dir, &mocks.sessions).unwrap();
     assert_eq!(OwnStop::of(&world.conn, ID).get(), Some(told_at_now()));
+}
+
+#[test]
+fn a_session_that_cannot_be_read_does_not_stop_the_go_on_of_the_next() {
+    let mut world = waiting("own-go-on-next");
+    let unread: SessionId = "fix-0".parse().unwrap();
+    let record = Record {
+        kind: Kind::Fix,
+        pr: FIRST.into(),
+        ..Record::new(unread)
+    };
+    Record::claim(&mut world.conn, &record, false).unwrap();
+    world.session_kind("fix-0", "unread");
+    NetStop::of(&world.conn, "fix-0")
+        .put(NetStop::TOLD)
+        .unwrap();
+    let waits = OwnStop::of(&world.conn, ID).get().unwrap();
+    OwnStop::of(&world.conn, "fix-0").put(&waits).unwrap();
+    let (state_dir, mocks) = (world.state_dir.clone(), told_once());
+
+    let (done, lines) =
+        prw_core::log::captured(|| Stalled::run(&mut world.ctx(NOW), &state_dir, &mocks.sessions));
+
+    done.unwrap();
+    assert_eq!(world.state(), Pr::Fixing, "why: {}", world.why());
+    let named = lines.iter().filter(|line| line.starts_with("fix-0: "));
+    assert_eq!(named.count(), 2, "{lines:?}");
 }
 
 fn back_at_now() -> OwnStopMark {

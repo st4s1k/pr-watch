@@ -23,11 +23,11 @@ fn session(world: &mut World, id: &str, pr: &str, hosted: bool) {
     Record::claim(&mut world.conn, &record, false).unwrap();
 }
 
-fn checked(world: &mut World, mocks: &Mocks) -> bool {
-    checked_in(world, mocks, "idle")
+fn checked(world: &mut World, mocks: &Mocks) {
+    checked_in(world, mocks, "idle");
 }
 
-fn checked_in(world: &mut World, mocks: &Mocks, state: &str) -> bool {
+fn checked_in(world: &mut World, mocks: &Mocks, state: &str) {
     let state_dir = world.state_dir.clone();
     world
         .conn
@@ -38,7 +38,7 @@ fn checked_in(world: &mut World, mocks: &Mocks, state: &str) -> bool {
             )
         })
         .unwrap();
-    Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir)).is_ok()
+    Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir));
 }
 
 fn other_waits_for_github(world: &World) {
@@ -98,4 +98,32 @@ fn a_session_at_a_prompt_is_not_told_github_is_back_until_the_prompt_is_answered
     checked(&mut world, &up);
 
     assert_eq!(kept, 1);
+}
+
+#[test]
+fn a_session_that_cannot_be_read_is_told_github_is_back_once_it_is_read_again() {
+    let mut world = World::new("hunt-net-unread");
+    other_waits_for_github(&world);
+    session(&mut world, "fix-2", OTHER, true);
+    world.session_kind("fix-2", "unread");
+    let mut unread = Mocks::default();
+    unread.sessions.expect_send().never();
+    checked(&mut world, &unread);
+    let kept = keep::Keep::on(&world.conn).notes("net").unwrap();
+    assert_eq!(kept, [(format!("{OTHER}/push"), "offline".to_string())]);
+
+    world.session_kind("fix-2", "fix");
+    let mut up = Mocks::default();
+    up.sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
+    up.sessions
+        .expect_send()
+        .withf(|_, text| text.contains("GitHub answers again. Finish the push of orders#168"))
+        .times(1)
+        .returning(|_, _| Ok(()));
+    checked(&mut world, &up);
+    checked(&mut world, &up);
+
+    assert_eq!(keep::Keep::on(&world.conn).notes("net").unwrap(), []);
 }

@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
@@ -68,36 +70,37 @@ impl Act<'_> {
             return;
         };
         let ctx = &mut Ctx::of(round);
-        if let Err(why) = Self::each(ctx, fixes) {
-            log::action(&format!("fix: {}", why.line));
-        }
+        Self::each(ctx, fixes);
     }
 
-    pub(crate) fn each(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
+    pub(crate) fn each(ctx: &mut Ctx, fixes: Fixes) {
+        let (state_dir, sessions) = (fixes.state_dir, fixes.sessions);
         let blocked = unblocked::Blocked {
-            state_dir: fixes.state_dir,
+            state_dir,
             git: fixes.git,
             branches: fixes.host,
         };
         let asks = MessageAsks { parts: &fixes };
-        blocked
-            .send_on(ctx)
-            .and_then(|()| asks.run(ctx))
-            .and_then(|()| Self::fixing(ctx, fixes))
-            .and_then(|()| Self::merged(ctx, fixes.state_dir, fixes.sessions))
-            .and_then(|()| Self::network(ctx, fixes.state_dir, fixes.sessions))
-            .and_then(|()| Stalled::run(ctx, fixes.state_dir, fixes.sessions))
-            .and_then(|()| Press::resend(ctx, fixes.state_dir, fixes.sessions))
-            .and_then(|()| DraftReady::run(ctx, fixes))
+        let ran = |part: &str, done: Result<(), Failure>| log::part_ran("fix", part, done);
+        ran("blocked starts", blocked.send_on(ctx));
+        ran("message asks", asks.run(ctx));
+        ran("fixing", Self::fixing(ctx, fixes));
+        ran("merged", Self::merged(ctx, state_dir, sessions));
+        ran("network", Self::network(ctx, state_dir, sessions));
+        ran("stalled", Stalled::run(ctx, state_dir, sessions));
+        ran("held sends", Press::resend(ctx, state_dir, sessions));
+        ran("ready words", DraftReady::run(ctx, fixes));
     }
 
-    fn in_fixing(ctx: &mut Ctx) -> Result<Vec<(String, Kept)>, Failure> {
-        let mut found = Vec::new();
-        for key in PullRequest::free_keys(ctx)? {
-            if let Some(pr) = PullRequest::read(ctx, &key)?.filter(PullRequest::is_fixing) {
-                found.push((key, pr.into_kept()));
+    fn in_fixing(ctx: &mut Ctx) -> Result<BTreeMap<String, Kept>, Failure> {
+        let mut found = BTreeMap::new();
+        let keys = PullRequest::free_keys(ctx)?;
+        PullRequest::each(ctx, &keys, |ctx, key| {
+            if let Some(pr) = PullRequest::read(ctx, key)?.filter(PullRequest::is_fixing) {
+                found.insert(key.to_string(), pr.into_kept());
             }
-        }
+            Ok(())
+        })?;
         Ok(found)
     }
 
@@ -145,10 +148,10 @@ impl Act<'_> {
         Self::reap_ended(ctx, fixes);
         Claim::clear_gone(ctx.conn, &PullRequest::open_keys(ctx)?)?;
         let looked = Looked::default();
-        for (key, kept) in fixing {
-            Self::turn(ctx, fixes, &key, &kept, &looked)?;
-        }
-        Ok(())
+        let keys: Vec<String> = fixing.keys().cloned().collect();
+        PullRequest::each(ctx, &keys, |ctx, key| {
+            Self::turn(ctx, fixes, key, &fixing[key], &looked)
+        })
     }
 
     pub fn one(ctx: &mut Ctx, fixes: Fixes, key: &str) -> Result<(), Failure> {
@@ -642,25 +645,35 @@ impl Act<'_> {
     }
 
     fn merged(ctx: &mut Ctx, state_dir: &StateDir, sessions: &dyn Sessions) -> Result<(), Failure> {
-        for kept in door::KeyState::list(ctx.conn, ctx.reg, Some(PR))? {
-            if Pr::parse(&kept.state) != Some(Pr::Merged) {
-                continue;
-            }
-            let picture = ctx.picture(&kept.key)?;
-            let open = Open {
-                items: Vec::new(),
-                threads: picture.threads.clone(),
-            };
-            let Some(session) = Tell::holder(ctx.conn, &kept.key).filter(|_| !open.is_empty())
-            else {
-                continue;
-            };
-            let text = Open::merged(&kept.key, &picture);
-            Sender::new(state_dir, sessions)
-                .once(ctx.conn, ctx.now, &session, &kept.key, &open.heard(), &text)
-                .map_err(usage)?;
-        }
-        Ok(())
+        let keys: Vec<String> = door::KeyState::list(ctx.conn, ctx.reg, Some(PR))?
+            .into_iter()
+            .filter(|kept| Pr::parse(&kept.state) == Some(Pr::Merged))
+            .map(|kept| kept.key)
+            .collect();
+        PullRequest::each(ctx, &keys, |ctx, key| {
+            Self::tell_merged(ctx, state_dir, sessions, key)
+        })
+    }
+
+    fn tell_merged(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        key: &str,
+    ) -> Result<(), Failure> {
+        let picture = ctx.picture(key)?;
+        let open = Open {
+            items: Vec::new(),
+            threads: picture.threads.clone(),
+        };
+        let Some(session) = Tell::holder(ctx.conn, key).filter(|_| !open.is_empty()) else {
+            return Ok(());
+        };
+        let text = Open::merged(key, &picture);
+        Sender::new(state_dir, sessions)
+            .once(ctx.conn, ctx.now, &session, key, &open.heard(), &text)
+            .map(drop)
+            .map_err(usage)
     }
 
     fn network(
@@ -668,26 +681,38 @@ impl Act<'_> {
         state_dir: &StateDir,
         sessions: &dyn Sessions,
     ) -> Result<(), Failure> {
-        for (name, error) in keep::Keep::on(ctx.conn).notes(NET_FAILED)? {
-            let (key, step) = name.rsplit_once('/').unwrap_or((&name, ""));
-            let seen = keep::Keep::on(ctx.conn).picture_at(PR, key)?;
-            if !ActRule::network_note_due(seen, ctx.now) {
-                continue;
-            }
-            if let Some(session) = Tell::holder(ctx.conn, key) {
-                let text = format!("PR Watch: GitHub answers again. Finish the {step} of {key}, it failed with: {error}");
-                match Sender::new(state_dir, sessions).send(&session, &text) {
-                    Ok(Sent::Typed) => {}
-                    Ok(Sent::NotNow(_)) => continue,
-                    Err(why) => {
-                        log::action(&format!("{key}: {} was not told: {why}", session.id));
-                        continue;
-                    }
-                }
-            }
-            keep::Keep::on(ctx.conn).note_del(NET_FAILED, &name)?;
+        let notes: BTreeMap<String, String> = keep::Keep::on(ctx.conn)
+            .notes(NET_FAILED)?
+            .into_iter()
+            .collect();
+        let names: Vec<String> = notes.keys().cloned().collect();
+        PullRequest::each(ctx, &names, |ctx, name| {
+            Self::tell_network(ctx, state_dir, sessions, name, &notes[name])
+        })
+    }
+
+    fn tell_network(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        sessions: &dyn Sessions,
+        name: &str,
+        error: &str,
+    ) -> Result<(), Failure> {
+        let (key, step) = name.rsplit_once('/').unwrap_or((name, ""));
+        let seen = keep::Keep::on(ctx.conn).picture_at(PR, key)?;
+        if !ActRule::network_note_due(seen, ctx.now) {
+            return Ok(());
         }
-        Ok(())
+        if let Some(session) = Tell::holder_read(ctx.conn, key).map_err(Owner::unread)? {
+            let text = format!("PR Watch: GitHub answers again. Finish the {step} of {key}, it failed with: {error}");
+            let sent = Sender::new(state_dir, sessions)
+                .send(&session, &text)
+                .map_err(|why| usage(format!("{} was not told: {why}", session.id)))?;
+            if let Sent::NotNow(_) = sent {
+                return Ok(());
+            }
+        }
+        keep::Keep::on(ctx.conn).note_del(NET_FAILED, name)
     }
 }
 

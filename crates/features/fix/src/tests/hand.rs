@@ -79,7 +79,7 @@ fn sender_unread<T>(world: &mut World, job: impl FnOnce(&mut World) -> T) -> T {
 
 fn checked(world: &mut World, mocks: &Mocks) {
     let state_dir = world.state_dir.clone();
-    Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir)).unwrap();
+    Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir));
     idle(world);
 }
 

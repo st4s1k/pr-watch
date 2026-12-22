@@ -149,8 +149,8 @@ fn a_your_call_that_only_a_stopped_rebase_caused_is_left_at_the_next_check_with_
     assert_eq!(world.state(), Pr::Fixing);
 
     let state_dir = world.state_dir.clone();
-    crate::act::Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir)).unwrap();
-    crate::act::Act::each(&mut world.ctx(NOW + 60), mocks.fixes(&state_dir)).unwrap();
+    crate::act::Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir));
+    crate::act::Act::each(&mut world.ctx(NOW + 60), mocks.fixes(&state_dir));
 
     assert_eq!(world.state(), Pr::Fixing);
     assert_eq!(world.sessions().len(), 1);
@@ -272,8 +272,14 @@ fn a_leftover_call_stays_when_the_sessions_cannot_be_read() {
         branches: &mocks.host,
     };
     prw_store::testhelp::TestDb::rename_table(&db, "sessions", "sessions_gone").unwrap();
-    let why = blocked.send_on(&mut world.ctx(NOW)).unwrap_err();
+    let (done, lines) = prw_core::log::captured(|| blocked.send_on(&mut world.ctx(NOW)));
     prw_store::testhelp::TestDb::rename_table(&db, "sessions_gone", "sessions").unwrap();
-    assert!(why.line.contains("no such table: sessions"), "{why}");
+    done.unwrap();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    let named = lines[0].starts_with(&format!("{KEY}: "));
+    assert!(
+        named && lines[0].contains("no such table: sessions"),
+        "{lines:?}"
+    );
     assert_eq!(world.state(), Pr::YourCall);
 }

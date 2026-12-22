@@ -113,7 +113,7 @@ fn act_shell_voids_unpushed_session_work_and_restarts_once() {
         .unwrap();
 
     let mocks = startable(&world, 1);
-    Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir)).unwrap();
+    Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir));
     assert!(world.sessions().iter().any(|one| one.state != "ended"));
     assert!(keep::Replies::on(&world.conn)
         .written(KEY)

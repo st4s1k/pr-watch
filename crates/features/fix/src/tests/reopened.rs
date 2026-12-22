@@ -53,7 +53,7 @@ fn checked(world: &mut World, mocks: &Mocks) {
 
 fn checked_at(world: &mut World, mocks: &Mocks, now: i64) {
     let state_dir = world.state_dir.clone();
-    Act::each(&mut world.ctx(now), mocks.fixes(&state_dir)).unwrap();
+    Act::each(&mut world.ctx(now), mocks.fixes(&state_dir));
 }
 
 fn fix_session(world: &mut World) {

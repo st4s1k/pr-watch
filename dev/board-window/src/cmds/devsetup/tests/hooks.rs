@@ -1,4 +1,5 @@
 use super::*;
+use std::fs;
 use std::path::PathBuf;
 
 fn temp_setup(tag: &str) -> Setup {

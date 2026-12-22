@@ -1,5 +1,4 @@
 use super::Setup;
-use crate::cmds::files::put_unique;
 use serde_json::{json, Value};
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -16,7 +15,7 @@ impl TicketBoard {
         Self::ensure_at(s, &Setup::home());
     }
 
-    fn ensure_at(s: &Setup, home: &Path) {
+    fn ensure_at(s: &mut Setup, home: &Path) {
         let plugin = s.repo.join("dev/ticketboard");
         println!("The ticket board, in {}", plugin.display());
         let folder = plugin.to_string_lossy().into_owned();
@@ -42,24 +41,24 @@ impl TicketBoard {
         Self::move_tickets_dir(s, home);
     }
 
-    fn move_tickets_dir(s: &Setup, home: &Path) {
-        let old = fs::read_to_string(home.join(".pr-watch/config.json"))
-            .ok()
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok());
-        let dir = old
-            .as_ref()
-            .and_then(|v| v["tickets_dir"].as_str())
-            .filter(|dir| !dir.is_empty());
-        match dir {
+    fn move_tickets_dir(s: &mut Setup, home: &Path) {
+        let file = home.join(".pr-watch/config.json");
+        let old = match Setup::read_json(&file, false) {
+            Ok(old) => old.unwrap_or_default(),
+            Err((_, why)) => {
+                return s.say_needed(format!(
+                    "tickets_dir not moved: {} cannot be read ({why})",
+                    file.display()
+                ));
+            }
+        };
+        match old["tickets_dir"].as_str().filter(|dir| !dir.is_empty()) {
             Some(dir) => Self::rewrite(s, &home.join(".config/ticketboard/config.json"), true, |c| Self::put_tickets_dir(c, dir)),
             None => s.say("config: PR Watch has no tickets_dir to move: the board reads its own config, else ~/tickets"),
         }
     }
 
     fn put_tickets_dir(config: &mut Value, dir: &str) {
-        if !config.is_object() {
-            *config = json!({});
-        }
         if config["tickets_dir"].as_str().is_none_or(str::is_empty) {
             config["tickets_dir"] = json!(dir);
         }
@@ -103,9 +102,6 @@ impl TicketBoard {
     }
 
     fn put_in_settings(settings: &mut Value, folder: &str) {
-        if !settings.is_object() {
-            *settings = json!({});
-        }
         let Some(root) = settings.as_object_mut() else {
             return;
         };
@@ -129,28 +125,15 @@ impl TicketBoard {
         entry.insert("installLocation".into(), json!(folder));
     }
 
-    fn rewrite(s: &Setup, file: &Path, make: bool, change: impl FnOnce(&mut Value)) {
+    fn rewrite(s: &mut Setup, file: &Path, make: bool, change: impl FnOnce(&mut Value)) {
         let f = file.display();
-        let mut json = match fs::read_to_string(file) {
-            Ok(text) => match serde_json::from_str::<Value>(&text) {
-                Ok(json) => json,
-                Err(_) => return s.say(format!("{f} does not read as JSON: left as it is")),
-            },
-            Err(_) if make => json!({}),
-            Err(_) => return s.say(format!("{f}: not there, nothing to change")),
-        };
-        let before = json.clone();
-        change(&mut json);
-        if json == before {
-            return s.say(format!("{f}: there"));
-        }
-        let text = serde_json::to_string_pretty(&json).unwrap_or_default() + "\n";
-        let _ = fs::create_dir_all(file.parent().unwrap_or(file));
-        if put_unique(file, &text).is_ok() {
-            s.say(format!("{f}: written"));
-        } else {
-            s.say(format!("{f}: not written"));
-        }
+        s.rewrite_json(
+            file,
+            make,
+            &format!("{f}: there"),
+            &format!("{f}: written"),
+            change,
+        );
     }
 }
 

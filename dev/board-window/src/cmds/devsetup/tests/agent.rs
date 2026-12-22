@@ -415,3 +415,47 @@ fn ensure_needs_a_file_it_could_not_write_and_says_why() {
     assert!(need.starts_with(&start), "{need}");
     assert_eq!(calls, 0, "a file that is not there is not loaded");
 }
+
+fn login_folder(tag: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("agent-rewrite-{tag}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    root
+}
+
+#[test]
+fn a_start_at_login_file_that_differs_is_replaced_whole() {
+    let root = login_folder("differs");
+    let file = root.join("local.pr-watch-runner.plist");
+    fs::write(&file, "an old plist, longer than the new one").unwrap();
+    let was = fs::File::open(&file).unwrap();
+    LaunchAgent::rewrite_at(&file, "a new plist").unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), "a new plist");
+    assert_eq!(
+        std::io::read_to_string(was).unwrap(),
+        "an old plist, longer than the new one",
+        "the old file is swapped for a whole new one, never written in place"
+    );
+    assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_start_at_login_file_that_could_not_be_written_keeps_its_text_and_says_why() {
+    let root = login_folder("refused");
+    let file = root.join(format!("{}.plist", "n".repeat(249)));
+    fs::write(&file, "the old plist").unwrap();
+    let why = LaunchAgent::rewrite_at(&file, "a new plist").unwrap_err();
+    assert!(why.to_string().contains("File name too long"), "{why}");
+    assert_eq!(fs::read_to_string(&file).unwrap(), "the old plist");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_start_at_login_file_that_is_not_there_is_not_made() {
+    let root = login_folder("absent");
+    let file = root.join("local.pr-watch-runner.plist");
+    LaunchAgent::rewrite_at(&file, "a new plist").unwrap();
+    assert!(!file.exists());
+    let _ = fs::remove_dir_all(&root);
+}

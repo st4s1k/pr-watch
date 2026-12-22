@@ -191,7 +191,7 @@ impl Folders {
         moved
     }
 
-    fn move_home(s: &Setup) -> bool {
+    fn move_home(s: &mut Setup) -> bool {
         let Some(mv) = DevMove::of(&s.t) else {
             return false;
         };
@@ -212,7 +212,9 @@ impl Folders {
                     if let Err(e) = GitHooks::install(&s.t) {
                         s.say(format!("the git hooks did not link to the new folder: {e}"));
                     }
-                    LaunchAgent::rewrite(&s.t);
+                    if let Err(why) = LaunchAgent::rewrite(&s.t) {
+                        s.say_needed(format!("the start-at-login file was not written: {why}"));
+                    }
                     return true;
                 }
                 false

@@ -10,6 +10,7 @@ mod macos;
 mod ticketboard;
 
 use crate::cmds::devhome::DevHome;
+use crate::cmds::files::put_unique;
 use agent::LaunchAgent;
 use board::BoardTools;
 use builds::BuildsPart;
@@ -20,6 +21,9 @@ pub use machine::NEXTEST;
 use macos::FirstStart;
 use ticketboard::TicketBoard;
 
+use serde_json::{json, Value};
+use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -91,6 +95,53 @@ impl Setup {
 
     pub fn need(&mut self, command: impl Into<String>) {
         self.missing.push(command.into());
+    }
+
+    pub fn say_needed(&mut self, line: String) {
+        self.say(&line);
+        self.need(line);
+    }
+
+    fn read_json(file: &Path, make: bool) -> Result<Option<Value>, (&'static str, String)> {
+        match fs::read_to_string(file) {
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(make.then(|| json!({}))),
+            Err(e) => Err(("cannot be read", e.to_string())),
+            Ok(text) if make && text.trim().is_empty() => Ok(Some(json!({}))),
+            Ok(text) => match serde_json::from_str::<Value>(&text) {
+                Ok(json) if json.is_object() => Ok(Some(json)),
+                Ok(_) => Err(("does not parse", "not a JSON object".to_string())),
+                Err(e) => Err(("does not parse", e.to_string())),
+            },
+        }
+    }
+
+    fn rewrite_json(
+        &mut self,
+        file: &Path,
+        make: bool,
+        there: &str,
+        written: &str,
+        change: impl FnOnce(&mut Value),
+    ) {
+        let f = file.display();
+        let mut json = match Self::read_json(file, make) {
+            Ok(Some(json)) => json,
+            Ok(None) => return self.say(format!("{f}: not there, nothing to change")),
+            Err((how, why)) => {
+                return self.say_needed(format!("not written to {f}: it {how} ({why})"));
+            }
+        };
+        let before = json.clone();
+        change(&mut json);
+        if json == before {
+            return self.say(there);
+        }
+        let text = serde_json::to_string_pretty(&json).unwrap_or_default() + "\n";
+        let _ = fs::create_dir_all(file.parent().unwrap_or(file));
+        match put_unique(file, &text) {
+            Ok(()) => self.say(written),
+            Err(why) => self.say_needed(format!("not written to {f}: {why}")),
+        }
     }
 
     pub fn quiet(cmd: &mut Command) -> bool {

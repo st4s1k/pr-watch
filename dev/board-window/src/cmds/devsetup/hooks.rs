@@ -1,9 +1,5 @@
 use super::Setup;
-use crate::cmds::files::put_unique;
 use serde_json::{json, Map, Value};
-use std::fs;
-use std::io::ErrorKind;
-use std::path::Path;
 
 type Hooks = Map<String, Value>;
 
@@ -309,70 +305,25 @@ impl SessionHooks {
         );
     }
 
-    fn read(s: &mut Setup, file: &Path) -> Option<Value> {
-        let why = match fs::read_to_string(file) {
-            Err(e) if e.kind() == ErrorKind::NotFound => return Some(json!({})),
-            Err(e) => format!("it cannot be read ({e})"),
-            Ok(text) if text.trim().is_empty() => return Some(json!({})),
-            Ok(text) => match serde_json::from_str::<Value>(&text) {
-                Ok(settings) if settings.is_object() => return Some(settings),
-                Ok(_) => "it does not parse (not a JSON object)".to_string(),
-                Err(e) => format!("it does not parse ({e})"),
-            },
-        };
-        let line = format!("not written to {}: {why}", file.display());
-        s.say(&line);
-        s.need(line);
-        None
-    }
-
-    fn write_merged(
-        s: &mut Setup,
-        file: &Path,
-        merge: fn(&mut Value, &str),
-        there: &str,
-        written: &str,
-    ) {
-        if let Some(parent) = file.parent() {
-            let _ = fs::create_dir_all(parent);
-        }
-        let Some(mut settings) = Self::read(s, file) else {
-            return;
-        };
-        let before = settings.clone();
-        merge(&mut settings, &s.t.to_string_lossy());
-        if settings == before {
-            s.say(there);
-            return;
-        }
-        let text = serde_json::to_string_pretty(&settings).unwrap_or_default() + "\n";
-        if let Err(why) = put_unique(file, &text) {
-            let line = format!("not written to {}: {why}", file.display());
-            s.say(&line);
-            s.need(line);
-            return;
-        }
-        s.say(written);
-    }
-
     pub fn ensure(s: &mut Setup) {
         let file = s.repo.join(".claude/settings.local.json");
         println!("Hooks of the dev session, in {}", file.display());
-        Self::write_merged(
-            s,
+        let tools = s.t.to_string_lossy().into_owned();
+        s.rewrite_json(
             &file,
-            Self::merge,
+            true,
             "there",
             "written: the usage gate, the dev guard, the session size reminder, the compaction hold, the chat's room, the open topics at a new chat and after /clear, the settle mod, the runner's commands allowed",
+            |v| Self::merge(v, &tools),
         );
         let agy_file = s.repo.join(".agents/hooks.json");
         super::exclude::Exclude::add(&s.repo, "/.agents/hooks.json");
-        Self::write_merged(
-            s,
+        s.rewrite_json(
             &agy_file,
-            Self::merge_agy,
+            true,
             "agy hooks: there",
             "agy hooks: written",
+            |v| Self::merge_agy(v, &tools),
         );
     }
 }

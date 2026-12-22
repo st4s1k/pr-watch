@@ -108,7 +108,9 @@ impl Ends for RealEnds<'_> {
             if let Err(e) = GitHooks::install(self.tools) {
                 lines.push(format!("the git hooks did not link to the new folder: {e}"));
             }
-            LaunchAgent::rewrite(self.tools);
+            if let Err(why) = LaunchAgent::rewrite(self.tools) {
+                lines.push(format!("the start-at-login file was not written: {why}"));
+            }
         }
         Ok(lines)
     }

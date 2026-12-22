@@ -1,6 +1,7 @@
 use super::Setup;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::put_unique;
+use crate::error::Error;
 use crate::program::{Program, PROGRAM};
 use crate::reader::procs::{ps, Proc};
 use std::fs;
@@ -93,12 +94,15 @@ impl LaunchAgent {
         )
     }
 
-    pub fn rewrite(tools: &Path) {
-        let file = Self::plist_file();
-        let want = Self::wanted(&tools.to_string_lossy());
-        if file.is_file() && !fs::read(&file).is_ok_and(|have| have == want.as_bytes()) {
-            let _ = fs::write(&file, want);
+    pub fn rewrite(tools: &Path) -> Result<(), Error> {
+        Self::rewrite_at(&Self::plist_file(), &Self::wanted(&tools.to_string_lossy()))
+    }
+
+    fn rewrite_at(file: &Path, want: &str) -> Result<(), Error> {
+        if file.is_file() && !fs::read(file).is_ok_and(|have| have == want.as_bytes()) {
+            put_unique(file, want)?;
         }
+        Ok(())
     }
 
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]

@@ -1270,19 +1270,33 @@ fn ended_session_in_worktree(name: &str) -> (SessionWorld, SessionId) {
     let Started::Started(id) = launcher.start(&job).unwrap() else {
         panic!("expected started");
     };
-    let mut conn = store::open(&world.state.db()).unwrap();
-    Record::set_state(&mut conn, &id, Session::Ended).unwrap();
+    end_session(&world, &id);
     (world, id)
 }
 
-#[test]
-fn resume_with_gives_up_a_stopped_rebase_before_starting() {
-    let (world, id) = ended_session_in_worktree("resume-stopped-rebase");
-    let mut git = prw_core::git::MockGit::new();
-    git.expect_rebasing().times(1).returning(|_| true);
-    git.expect_rebase_abort().times(1).returning(|_| Ok(()));
-    git.expect_merging().times(1).returning(|_| false);
-    git.expect_files().times(1).returning(|_, _| Ok(Vec::new()));
+fn session_in_the_worktree(world: &SessionWorld, id: &str, kind: Kind) -> SessionId {
+    let other = Record {
+        kind,
+        pr: "other#9".into(),
+        folder: format!("{}/", world.dir.join("worktree").display()),
+        ..Record::new(id.parse().unwrap())
+    };
+    let mut conn = store::open(&world.state.db()).unwrap();
+    Record::claim(&mut conn, &other, false).unwrap();
+    other.id
+}
+
+fn end_session(world: &SessionWorld, id: &SessionId) {
+    let mut conn = store::open(&world.state.db()).unwrap();
+    Record::set_state(&mut conn, id, Session::Ended).unwrap();
+}
+
+fn state_of(world: &SessionWorld, id: &SessionId) -> String {
+    let conn = store::open(&world.state.db()).unwrap();
+    Record::get(&conn, id).unwrap().unwrap().state
+}
+
+fn resume_starting(world: &SessionWorld, id: &SessionId, starts: usize) -> Result<(), Error> {
     let mut sessions = MockSessions::new();
     sessions.expect_list().returning(Vec::new);
     sessions
@@ -1290,82 +1304,60 @@ fn resume_with_gives_up_a_stopped_rebase_before_starting() {
         .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
     sessions
         .expect_start()
-        .times(1)
+        .times(starts)
         .returning(|_, _, _, _| Ok(()));
-    let programs = MockPrograms::new();
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher =
-        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier).with_git(&git);
-    launcher.resume_with(&id, "continue").unwrap();
+    Launcher::resume_only(&world.state, &sessions, &MockPrograms::new(), id, "go on").map(drop)
 }
 
 #[test]
-fn resume_with_gives_up_a_stopped_merge_before_starting() {
-    let (world, id) = ended_session_in_worktree("resume-stopped-merge");
-    let mut git = prw_core::git::MockGit::new();
-    git.expect_rebasing().times(1).returning(|_| false);
-    git.expect_merging().times(1).returning(|_| true);
-    git.expect_merge_abort().times(1).returning(|_| Ok(()));
-    git.expect_files().times(1).returning(|_, _| Ok(Vec::new()));
-    let mut sessions = MockSessions::new();
-    sessions.expect_list().returning(Vec::new);
-    sessions
-        .expect_info()
-        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
-    sessions
-        .expect_start()
-        .times(1)
-        .returning(|_, _, _, _| Ok(()));
-    let programs = MockPrograms::new();
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher =
-        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier).with_git(&git);
-    launcher.resume_with(&id, "continue").unwrap();
-}
-
-#[test]
-fn resume_with_refuses_a_dirty_worktree_with_no_live_session() {
-    let (world, id) = ended_session_in_worktree("resume-dirty-worktree");
-    let mut git = prw_core::git::MockGit::new();
-    git.expect_rebasing().times(1).returning(|_| false);
-    git.expect_merging().times(1).returning(|_| false);
-    git.expect_files()
-        .times(1)
-        .returning(|_, _| Ok(vec!["src/lib.rs".into()]));
-    let mut sessions = MockSessions::new();
-    sessions.expect_start().times(0);
-    let programs = MockPrograms::new();
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher =
-        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier).with_git(&git);
-    let err = launcher.resume_with(&id, "continue").unwrap_err();
-    assert!(
-        matches!(err, Error::Checkouts(prw_store::CheckoutsError::Unsaved(_))),
-        "{err}"
+fn a_session_is_not_resumed_in_a_checkout_where_another_works() {
+    let (world, id) = ended_session_in_worktree("resume-folder-taken");
+    session_in_the_worktree(&world, "conflict-9", Kind::Conflict);
+    let err = resume_starting(&world, &id, 0).unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        format!(
+            "conflict-9 works in {}: {id} is not resumed there",
+            world.dir.join("worktree").display()
+        )
     );
+    assert_eq!(state_of(&world, &id), "ended");
 }
 
 #[test]
-fn resume_with_resumes_a_clean_worktree() {
-    let (world, id) = ended_session_in_worktree("resume-clean-worktree");
-    let mut git = prw_core::git::MockGit::new();
-    git.expect_rebasing().times(1).returning(|_| false);
-    git.expect_merging().times(1).returning(|_| false);
-    git.expect_files().times(1).returning(|_, _| Ok(Vec::new()));
-    let mut sessions = MockSessions::new();
-    sessions.expect_list().returning(Vec::new);
-    sessions
-        .expect_info()
-        .returning(|id| Err(prw_core::session::ClientError::NotRunning(id.to_string())));
-    sessions
-        .expect_start()
-        .times(1)
-        .returning(|_, _, _, _| Ok(()));
-    let programs = MockPrograms::new();
-    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher =
-        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier).with_git(&git);
-    launcher.resume_with(&id, "continue").unwrap();
+fn a_chat_or_a_session_of_yours_in_the_checkout_stops_no_resume() {
+    let (world, id) = ended_session_in_worktree("resume-beside-chat");
+    session_in_the_worktree(&world, "chat-9", Kind::Chat);
+    session_in_the_worktree(&world, "mine-9", Kind::Mine);
+    resume_starting(&world, &id, 1).unwrap();
+}
+
+#[test]
+fn a_chat_is_resumed_in_a_checkout_where_a_session_works() {
+    let (world, id) = ended_session_in_worktree("resume-chat-beside-fix");
+    let chat = session_in_the_worktree(&world, "chat-9", Kind::Chat);
+    end_session(&world, &chat);
+    let mut conn = store::open(&world.state.db()).unwrap();
+    Record::set_state(&mut conn, &id, Session::Working).unwrap();
+    resume_starting(&world, &chat, 1).unwrap();
+}
+
+#[test]
+fn a_session_is_resumed_once_the_other_in_its_checkout_ended() {
+    let (world, id) = ended_session_in_worktree("resume-other-ended");
+    let other = session_in_the_worktree(&world, "conflict-9", Kind::Conflict);
+    end_session(&world, &other);
+    resume_starting(&world, &id, 1).unwrap();
+}
+
+#[test]
+fn a_session_is_not_resumed_while_a_live_one_cannot_be_read() {
+    let (world, id) = ended_session_in_worktree("resume-live-unread");
+    let mut conn = store::open(&world.state.db()).unwrap();
+    crate::testhelp::TestSessions::damaged_running(&mut conn, &"fix-9".parse().unwrap()).unwrap();
+    let err = resume_starting(&world, &id, 0).unwrap_err();
+    assert!(matches!(err, Error::Unread(_)), "{err}");
+    assert_eq!(state_of(&world, &id), "ended");
 }
 
 #[test]
@@ -1589,10 +1581,6 @@ fn a_missing_review_piece_starts_no_review_session() {
 #[test]
 fn resume_with_fails_still_running_on_timeout_and_leaves_record_ended() {
     let (world, id) = ended_session_in_worktree("resume-timeout");
-    let mut git = prw_core::git::MockGit::new();
-    git.expect_rebasing().returning(|_| false);
-    git.expect_merging().returning(|_| false);
-    git.expect_files().returning(|_, _| Ok(Vec::new()));
     let mut sessions = MockSessions::new();
     sessions.expect_info().returning(|id| {
         Err(prw_core::session::ClientError::Session {
@@ -1603,8 +1591,7 @@ fn resume_with_fails_still_running_on_timeout_and_leaves_record_ended() {
     sessions.expect_start().times(0);
     let programs = MockPrograms::new();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher =
-        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier).with_git(&git);
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
 
     let err = launcher.resume_with(&id, "continue").unwrap_err();
 
@@ -1618,15 +1605,11 @@ fn resume_with_on_a_working_record_returns_runs_already_and_touches_nothing() {
     let (world, id) = ended_session_in_worktree("resume-working");
     let mut conn = store::open(&world.state.db()).unwrap();
     Record::set_state(&mut conn, &id, Session::Working).unwrap();
-    let mut git = prw_core::git::MockGit::new();
-    git.expect_rebasing().times(0);
-    git.expect_rebase_abort().times(0);
     let mut sessions = MockSessions::new();
     sessions.expect_start().times(0);
     let programs = MockPrograms::new();
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
-    let launcher =
-        Launcher::of(&world.state, &sessions, &programs, &claude, &notifier).with_git(&git);
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier);
 
     let err = launcher.resume_with(&id, "continue").unwrap_err();
 

@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use prw_core::session::EnvError;
+use prw_types::SessionId;
 
 use crate::InstructionsError;
 
@@ -55,6 +56,12 @@ pub enum Error {
     StillRunning(String),
     #[error("session {0} runs already")]
     RunsAlready(String),
+    #[error("{by} works in {}: {resumed} is not resumed there", folder.display())]
+    CheckoutTaken {
+        by: SessionId,
+        folder: PathBuf,
+        resumed: SessionId,
+    },
     #[error("your session on it runs already")]
     MineRuns,
     #[error("unknown skill {0}: the plugin folder has no such skill, no session started")]

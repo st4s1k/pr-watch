@@ -75,7 +75,6 @@ pub trait Git: Send + Sync {
     fn worktrees(&self, dir: &Path) -> Result<Vec<(PathBuf, Option<String>)>, Failed>;
     fn rebasing(&self, dir: &Path) -> bool;
     fn rebase_open(&self, dir: &Path) -> Result<bool, Failed>;
-    fn merging(&self, dir: &Path) -> bool;
     fn rebasing_from(&self, dir: &Path) -> Option<String>;
     fn rebasing_branches(&self, dir: &Path) -> Result<Vec<String>, Failed>;
     fn merges(&self, dir: &Path, base: &str, head: &str) -> Result<bool, GitError>;
@@ -90,7 +89,6 @@ pub trait Git: Send + Sync {
     fn move_branch(&self, dir: &Path, branch: &str, new: &CommitSha, old: &CommitSha) -> bool;
     fn write_tree(&self, dir: &Path) -> Result<String, Failed>;
     fn rebase_abort(&self, dir: &Path) -> Result<(), Failed>;
-    fn merge_abort(&self, dir: &Path) -> Result<(), Failed>;
     fn rebase_onto(&self, dir: &Path, upstream: &str, since: Option<String>) -> Result<(), Failed>;
     fn rebase_continue(&self, dir: &Path) -> Result<(), Failed>;
     fn detach(&self, dir: &Path, target: &str) -> Result<(), Failed>;

@@ -27,18 +27,6 @@ fn repo_said(repo: &str, why: Failed) -> CheckoutsError {
     GitError::Git(format!("{repo}: {}", said(why))).into()
 }
 
-pub fn give_up_stopped(git: &dyn Git, place: &Path) {
-    if !place.exists() {
-        return;
-    }
-    if git.rebasing(place) {
-        git.rebase_abort(place).or_log("rebase abort");
-    }
-    if git.merging(place) {
-        git.merge_abort(place).or_log("merge abort");
-    }
-}
-
 pub fn require_clean(git: &dyn Git, place: &Path, live: bool) -> Result<(), CheckoutsError> {
     let dirty = git
         .files(place, Files::Changed)

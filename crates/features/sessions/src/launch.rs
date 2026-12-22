@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use prw_core::cli::provider::Provider;
-use prw_core::git::Git;
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
@@ -71,7 +70,6 @@ pub struct Launcher<'a> {
     programs: &'a dyn Programs,
     claude: Option<&'a dyn Provider>,
     notifier: Option<&'a dyn Notifier>,
-    git: Option<&'a dyn Git>,
 }
 
 impl<'a> Launcher<'a> {
@@ -88,14 +86,7 @@ impl<'a> Launcher<'a> {
             programs,
             claude: Some(claude),
             notifier: Some(notifier),
-            git: None,
         }
-    }
-
-    #[must_use]
-    pub fn with_git(mut self, git: &'a dyn Git) -> Self {
-        self.git = Some(git);
-        self
     }
 
     pub fn resume_only(
@@ -111,7 +102,6 @@ impl<'a> Launcher<'a> {
             programs,
             claude: None,
             notifier: None,
-            git: None,
         }
         .resume_with(id, input)
     }
@@ -311,25 +301,26 @@ impl<'a> Launcher<'a> {
         self.resume_with(id, "")
     }
 
-    fn check_worktree(&self, conn: &store::Db, session: &Record) -> Result<(), Error> {
-        if session.folder.is_empty() {
-            return Ok(());
-        }
+    fn require_free_checkout(conn: &store::Db, session: &Record) -> Result<(), Error> {
         let place = Path::new(&session.folder);
-        if !place.join(".git").exists() {
+        if session.kind.shares_folder() || session.folder.is_empty() || !place.join(".git").exists()
+        {
             return Ok(());
         }
-        let Some(git) = self.git else {
-            return Ok(());
-        };
-        let live = Record::live(conn)?
-            .into_iter()
-            .any(|one| one.folder == session.folder && one.id != session.id);
-        if !live {
-            prw_store::checkouts::give_up_stopped(git, place);
-        }
-        prw_store::checkouts::require_clean(git, place, live)?;
-        Ok(())
+        let others = Record::live_that(
+            conn,
+            |one| {
+                one.id != session.id && !one.kind.shares_folder() && Path::new(&one.folder) == place
+            },
+            |unread| !unread.kind.is_some_and(Kind::shares_folder),
+        )?;
+        others.into_iter().next().map_or(Ok(()), |other| {
+            Err(Error::CheckoutTaken {
+                by: other.id,
+                folder: place.to_path_buf(),
+                resumed: session.id.clone(),
+            })
+        })
     }
 
     pub fn resume_with(&self, id: &SessionId, input: &str) -> Result<SessionId, Error> {
@@ -342,7 +333,7 @@ impl<'a> Launcher<'a> {
         if kind == Kind::Mine {
             return Err(Error::MineIsNoKind);
         }
-        self.check_worktree(&conn, &session)?;
+        Self::require_free_checkout(&conn, &session)?;
         if let Some(other) = Handover::resume_cli(
             &mut conn,
             self.state_dir,

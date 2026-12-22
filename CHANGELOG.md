@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session is not resumed in a checkout where another session is working
+
+- **Fixed** PR Watch no longer resumes a session while another of its sessions works in the same checkout. It says which session works there. Once that one has ended, the resume works again. Your own sessions and chats do not count, and the session finds its files and a stopped rebase as it left them.
+
 ### A session PR Watch cannot read is closed once its program is gone, so tickets go on by themselves
 
 - **Fixed** A session whose record PR Watch cannot read is now closed once its program is gone. Before, such a record stayed for ever: no ticket went on, and no finished ticket's checkout was removed, until someone repaired the database by hand. While its program still runs, everything waits as before.

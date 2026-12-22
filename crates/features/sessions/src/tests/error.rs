@@ -58,6 +58,14 @@ fn the_sessions_errors_keep_their_words() {
         said(&Error::RunsAlready("s1".into())),
         "session s1 runs already"
     );
+    assert_eq!(
+        said(&Error::CheckoutTaken {
+            by: "conflict-9".parse().unwrap(),
+            folder: "/w".into(),
+            resumed: "fix-1".parse().unwrap(),
+        }),
+        "conflict-9 works in /w: fix-1 is not resumed there"
+    );
     assert_eq!(said(&Error::MineRuns), "your session on it runs already");
     assert_eq!(said(&Error::Held("limit".into())), "limit");
     assert_eq!(

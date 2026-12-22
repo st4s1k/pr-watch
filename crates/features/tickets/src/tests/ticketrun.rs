@@ -1251,6 +1251,49 @@ fn a_build_that_could_not_start_stays_at_build_while_a_session_cannot_be_read() 
     let _ = std::fs::remove_dir_all(path);
 }
 
+#[test]
+fn a_build_goes_on_in_a_checkout_its_live_plan_session_was_just_closed_in() {
+    let (path, dir, mut conn, reg) =
+        stopped_world("build-beside-plan", &PLANNED, Kind::Build, true);
+    let checkout = path.join("checkout");
+    std::fs::write(checkout.join(".git"), "gitdir: /fake").unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET began = ?1 WHERE id = ?2",
+            prw_store::store::params![T0, SESSION],
+        )
+    })
+    .unwrap();
+    let plan = Record {
+        kind: Kind::Plan,
+        key: prw_sessions::SessionKey::parse(KEY),
+        folder: checkout.display().to_string(),
+        since: T0 - 100,
+        ..Record::new(format!("{KEY}-orders-plan").parse().unwrap())
+    };
+    Record::claim(&mut conn, &plan, false).unwrap();
+
+    let built = build_it(&dir, &mut conn, &reg, |sessions| {
+        sessions.expect_end().times(1).returning(|_| Ok(()));
+        sessions
+            .expect_start()
+            .times(1)
+            .withf(|id, _, _, _| id.as_str() == SESSION)
+            .returning(|_, _, _, _| Ok(()));
+    });
+
+    assert_eq!(
+        built.unwrap(),
+        "PRJ-2: building, session PRJ-2-orders-build goes on"
+    );
+    assert_eq!(
+        Record::get(&conn, &plan.id).unwrap().unwrap().state,
+        "ended"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
 fn begin_plan_with_a_live_session(
     name: &str,
     state: &str,

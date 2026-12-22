@@ -107,6 +107,10 @@ impl Kind {
         Self::ON_TICKET.contains(&self)
     }
 
+    pub fn shares_folder(self) -> bool {
+        matches!(self, Kind::Chat | Kind::Mine)
+    }
+
     pub fn tool(self) -> Tool {
         match self {
             Kind::Review => Tool::PrWatch,

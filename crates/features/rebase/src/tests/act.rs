@@ -294,7 +294,6 @@ fn staged_files_at_the_prs_own_head_ask_you_at_once() {
         .expect_files()
         .returning(|_, _| Ok(vec!["src/a.rs".into()]));
     mocks.git.expect_rebasing_from().returning(|_| None);
-    mocks.git.expect_merging().returning(|_| false);
     mocks.host.expect_commits().returning(|_, _| Ok(vec![]));
     mocks.git.expect_rebase_onto().returning(|_, _, _| {
         Err(prw_core::git::Failed::Said(

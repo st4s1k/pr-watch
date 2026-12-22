@@ -1,3 +1,4 @@
+use crate::decision::{Change, Move};
 use crate::ended::Ended;
 use crate::prs::TicketPrs;
 use crate::ticket::Ticket;
@@ -114,10 +115,36 @@ impl Question {
     }
 
     pub(crate) fn ticket_ended(conn: &Db, key: &str) -> bool {
-        matches!(
-            Ticket::of(conn, key).kept_state(),
-            Some("done" | "over" | "not_yours")
-        )
+        Ticket::of(conn, key)
+            .kept_state()
+            .is_some_and(Self::ends_at)
+    }
+
+    pub(crate) fn ends_at(step: &str) -> bool {
+        matches!(step, "done" | "over" | "not_yours")
+    }
+
+    pub(crate) fn asked_version(conn: &Db, key: &str) -> Option<i64> {
+        let question = Self::of(conn, key);
+        (question.state() == Some(Question::Asked)).then(|| question.version())
+    }
+
+    pub(crate) fn closed_by_end(key: &str, asked_version: i64) -> [Change; 2] {
+        [
+            Change::Move(Move {
+                tbl: Self::TABLE,
+                key: key.to_string(),
+                event: QuestionEvent::Answer.word(),
+                by: Who::App,
+                why: "its ticket ended".into(),
+                job_kind: None,
+                read: asked_version,
+            }),
+            Change::Clear {
+                kind: Self::REPLY,
+                key: key.to_string(),
+            },
+        ]
     }
 
     pub fn asked(conn: &Db, key: &str) -> Option<String> {

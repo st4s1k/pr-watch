@@ -263,6 +263,7 @@ impl Auto<'_> {
                     | Action::TellToFinish
                     | Action::RestartFix
                     | Action::BeginPlan
+                    | Action::MirrorRound
                     | Action::Recovered(_)
                     | Action::Report { .. } => {}
                 }

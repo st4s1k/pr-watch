@@ -45,6 +45,7 @@ impl Shell<'_> {
                 Action::TellToFinish
                 | Action::RestartFix
                 | Action::BeginPlan
+                | Action::MirrorRound
                 | Action::WaitForSibling(_)
                 | Action::StartSession { .. }
                 | Action::Recovered(_)

@@ -16,6 +16,7 @@ pub enum Action {
     TellToFinish,
     RestartFix,
     BeginPlan,
+    MirrorRound,
     WaitForSibling(String),
     StartSession {
         key: String,

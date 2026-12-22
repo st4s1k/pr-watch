@@ -25,6 +25,7 @@ fn every_state_has_links_with_a_sender_and_every_event_has_a_link() {
 
 const KEY: &str = "PRJ-3001";
 const SESSION: &str = "PRJ-3001-orders-build";
+const ENDED_AT: i64 = 200;
 
 struct World {
     path: PathBuf,
@@ -93,10 +94,85 @@ impl World {
         .unwrap();
     }
 
+    fn ask_round(&mut self) {
+        let one = crate::round::One {
+            question: "Which flag?".into(),
+            recommended: String::new(),
+            why: String::new(),
+        };
+        let (text, questions) = crate::round::lines(&[one]).unwrap();
+        Words {
+            session: SESSION,
+            key: KEY,
+        }
+        .ask(&self.reg, &mut self.conn, &text, &questions, 100)
+        .unwrap();
+    }
+
     fn advance(&mut self, event: StepEvent, who: Who) {
         Ticket::of(&self.conn, KEY)
             .advance(&mut self.conn, &self.reg, event, "moved", who, 200)
             .unwrap();
+    }
+
+    fn check(&mut self, mine: bool, category: &str) {
+        let state_dir = StateDir::new(&self.path);
+        let parts = crate::runparts::RunParts::new();
+        let run = parts.run(&state_dir, None);
+        crate::flow::Flow {
+            run: &run,
+            reg: &self.reg,
+            now: ENDED_AT,
+        }
+        .follow(
+            &mut self.conn,
+            &json!({"rows": [{"key": KEY, "title": "t", "mine": mine, "components": [],
+                "status": category, "category": category}]}),
+        );
+    }
+
+    fn close_its_pr(&mut self) {
+        let picture = prw_pr::picture::Picture {
+            mine: true,
+            ticket: KEY.parse().ok(),
+            closed: true,
+            ..prw_pr::picture::Picture::default()
+        };
+        keep::Keep::on(&self.conn)
+            .put_picture(
+                prw_pr::engine::PR,
+                "orders#12",
+                150,
+                &serde_json::to_string(&picture).unwrap(),
+            )
+            .unwrap();
+    }
+
+    fn end(&mut self, end: &str) {
+        match end {
+            "done" => self.check(true, crate::read::DONE),
+            "over" => {
+                self.close_its_pr();
+                self.check(true, crate::read::PROGRESS);
+            }
+            "not_yours" => {
+                self.check(false, crate::read::PROGRESS);
+                assert!(
+                    Question::asked(&self.conn, KEY).is_some(),
+                    "one read moves nothing, so its question stays open"
+                );
+                self.check(false, crate::read::PROGRESS);
+            }
+            other => panic!("no way to end at {other}"),
+        }
+        assert_eq!(Ticket::of(&self.conn, KEY).kept_state(), Some(end));
+    }
+
+    fn ask_shown_open(&self) -> Value {
+        let chat = Chat::find_open(&self.conn, &json!({"key": KEY}))
+            .unwrap()
+            .unwrap();
+        Chat::newest(&self.conn, &chat.id, "ask").unwrap()["fields"]["round"]["open"].clone()
     }
 
     fn state(&self) -> Option<Question> {
@@ -135,14 +211,75 @@ fn a_session_step_clears_its_question() {
     }
 }
 
-#[test]
-fn a_ticket_that_ends_clears_its_question() {
-    let mut world = World::at_build("done");
+fn ends_at_and_clears(end: &str) {
+    let mut world = World::at_build(end);
     world.stepped("test", "session:S");
     world.stepped("pr_opened", "session:S");
-    world.ask();
-    world.advance(StepEvent::AllMerged, Who::Check);
+    if end == "done" {
+        world.close_its_pr();
+    }
+    world.ask_round();
+    keep::Keep::on(&world.conn)
+        .note_put(Question::REPLY, KEY, "a reply")
+        .unwrap();
+    assert_eq!(world.ask_shown_open(), true);
+
+    world.end(end);
+
     assert_eq!(world.state(), Some(Question::Answered));
+    let answer = door::MoveRow::last(&world.conn, Question::TABLE, KEY)
+        .unwrap()
+        .unwrap();
+    assert_eq!(answer.by, "app");
+    assert_eq!(world.reply_kept(), None);
+    assert_eq!(world.ask_shown_open(), false);
+}
+
+#[test]
+fn a_ticket_that_ends_clears_its_question() {
+    ends_at_and_clears("done");
+}
+
+#[test]
+fn a_ticket_whose_pr_closed_unmerged_clears_its_question() {
+    ends_at_and_clears("over");
+}
+
+#[test]
+fn a_reassigned_ticket_clears_its_question() {
+    ends_at_and_clears("not_yours");
+}
+
+#[test]
+fn a_question_does_not_come_back_once_the_ended_step_is_cleaned_up() {
+    let mut world = World::at_build("cleaned-up");
+    world.ask();
+    world.end("done");
+
+    let past_a_week = ENDED_AT + 8 * clock::DAY;
+    door::Kept::prune(&mut world.conn, &world.reg, past_a_week, 7).unwrap();
+
+    assert_eq!(Ticket::of(&world.conn, KEY).kept_state(), None);
+    assert_eq!(Question::asked(&world.conn, KEY), None);
+}
+
+#[test]
+fn a_ticket_that_ends_with_no_open_question_writes_no_question_change() {
+    let mut never_asked = World::at_build("never-asked");
+    never_asked.end("done");
+    assert_eq!(never_asked.state(), None);
+
+    let mut answered = World::at_build("answered-before");
+    answered.ask();
+    Question::answered(&answered.reg, &mut answered.conn, KEY, 150).unwrap();
+    let last = |world: &World| {
+        door::MoveRow::last(&world.conn, Question::TABLE, KEY)
+            .unwrap()
+            .map(|one| one.id)
+    };
+    let before = last(&answered);
+    answered.end("done");
+    assert_eq!(last(&answered), before);
 }
 
 #[test]

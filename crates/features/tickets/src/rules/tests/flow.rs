@@ -18,6 +18,7 @@ fn facts(prs: &[Pr], done: bool) -> Facts<'_> {
         claimed: false,
         on_it: None,
         reopened: None,
+        asked_version: None,
         work: WorkFlags {
             fixing: false,
             finishes: true,
@@ -355,4 +356,65 @@ fn a_sibling_move_waits_for_the_siblings_pass_and_the_rest_for_the_first() {
         facts(&merged, false).decide(&stood(Step::Pr), &table, true),
         Decision::default()
     );
+}
+
+fn ended_with(asked: Option<i64>) -> [(&'static str, Decision); 3] {
+    let table = crate::step::table();
+    let closed = [pr(false, true)];
+    let mut done = facts(&[], true);
+    done.asked_version = asked;
+    let mut over = facts(&closed, false);
+    over.asked_version = asked;
+    let mut theirs = facts(&[], false);
+    theirs.mine = false;
+    theirs.flags.strayed = true;
+    theirs.asked_version = asked;
+    [
+        (
+            "all_merged",
+            done.decide(&stood(Step::Build), &table, false),
+        ),
+        ("pr_closed", over.decide(&stood(Step::Pr), &table, false)),
+        (
+            "reassigned",
+            theirs.decide(&stood(Step::Build), &table, false),
+        ),
+    ]
+}
+
+#[test]
+fn a_move_that_ends_the_ticket_answers_its_open_question_in_the_same_changes() {
+    for (event, decision) in ended_with(Some(3)) {
+        let [Change::Move(step), Change::Move(question), Change::Clear { kind, key }] =
+            &decision.changes[..]
+        else {
+            panic!("{event}: {:?}", decision.changes);
+        };
+        assert_eq!((step.tbl, step.event, step.read), ("step", event, 7));
+        assert_eq!(
+            (question.tbl, question.event, question.read),
+            ("question", "answer", 3)
+        );
+        assert_eq!((question.by, question.key.as_str()), (Who::App, "PRJ-1"));
+        assert_eq!((*kind, key.as_str()), ("ticket-reply", "PRJ-1"));
+        assert_eq!(decision.actions.last(), Some(&Action::MirrorRound));
+    }
+}
+
+#[test]
+fn a_move_that_ends_a_ticket_with_no_open_question_only_moves_the_step() {
+    for (event, decision) in ended_with(None) {
+        assert_eq!(decision.changes.len(), 1, "{event}");
+        assert!(!decision.actions.contains(&Action::MirrorRound), "{event}");
+    }
+}
+
+#[test]
+fn a_move_that_does_not_end_the_ticket_leaves_its_question_open() {
+    let open = [pr(false, false)];
+    let mut opened = facts(&open, false);
+    opened.asked_version = Some(3);
+    let decision = opened.decide(&stood(Step::Build), &crate::step::table(), false);
+    assert_eq!(decision.changes.len(), 1, "{:?}", decision.changes);
+    assert!(!decision.actions.contains(&Action::MirrorRound));
 }

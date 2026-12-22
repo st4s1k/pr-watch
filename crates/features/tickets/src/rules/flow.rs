@@ -6,6 +6,7 @@ use crate::decision::{Action, Change, Decision, Move};
 use crate::event::StepEvent;
 use crate::flow::TABLE;
 use crate::prs::{self, Pr};
+use crate::question::Question;
 use crate::step::Step;
 
 pub const OWES_FINISH: &str = "owes-finish";
@@ -40,6 +41,7 @@ pub struct Facts<'a> {
     pub claimed: bool,
     pub on_it: Option<String>,
     pub reopened: Option<String>,
+    pub asked_version: Option<i64>,
     pub work: WorkFlags,
     pub flags: TicketFlags,
     pub plan: PlanFlags,
@@ -178,6 +180,10 @@ impl Facts<'_> {
                 "plan" if event == StepEvent::Reopened => actions.push(Action::RestartFix),
                 "plan" => actions.push(Action::BeginPlan),
                 _ => {}
+            }
+            if let Some(version) = self.asked_version.filter(|_| Question::ends_at(row.to)) {
+                changes.extend(Question::closed_by_end(key, version));
+                actions.push(Action::MirrorRound);
             }
         }
         Decision { changes, actions }

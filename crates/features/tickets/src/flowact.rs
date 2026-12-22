@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use crate::decision::Action;
 use crate::reopen::Reopen;
+use crate::round::Round;
 use crate::shell::Act;
 use crate::ticketrun::TicketRun;
 
@@ -10,6 +11,7 @@ pub struct FlowAct<'a> {
     pub run: &'a TicketRun<'a>,
     pub key: &'a str,
     pub row: &'a Value,
+    pub now: i64,
 }
 
 impl Act for FlowAct<'_> {
@@ -30,6 +32,10 @@ impl Act for FlowAct<'_> {
                 .run
                 .begin_plan(conn, key, self.row)
                 .unwrap_or_else(|why| format!("{key}: its plan did not start: {why}"))],
+            Action::MirrorRound => {
+                Round::mirror(conn, key, self.now);
+                Vec::new()
+            }
             Action::Say(_)
             | Action::Log(_)
             | Action::WaitForSibling(_)

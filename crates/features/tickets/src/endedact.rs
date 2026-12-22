@@ -85,6 +85,7 @@ impl Act for EndedAct<'_> {
             | Action::TellToFinish
             | Action::RestartFix
             | Action::BeginPlan
+            | Action::MirrorRound
             | Action::WaitForSibling(_)
             | Action::StartSession { .. } => Vec::new(),
         }

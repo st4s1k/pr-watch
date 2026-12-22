@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket that ends in Jira closes its open question
+
+- **Fixed** When a ticket ends while its question to you is open, the question now closes too. A ticket ends when Jira says Done, its PR closes without a merge, or it goes to someone else. Before, the question was only hidden: a week after Done it came back under Waiting for you.
+
 ### Approve never sends a second approval to GitHub
 
 - **Fixed** Approve now uses up its offer before it asks GitHub. It puts the offer back only when GitHub says no. Before, PR Watch sometimes could not save an approval GitHub had already taken. The card then kept Approve and showed an error, and a second press sent the PR's author a second approval.

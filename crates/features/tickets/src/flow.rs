@@ -14,6 +14,7 @@ use crate::order::Needs;
 use crate::parts::Parts;
 use crate::path;
 use crate::prs::TicketPrs;
+use crate::question::Question;
 use crate::read;
 use crate::reopen::Reopen;
 use crate::rules::flow::{At, Facts, PlanFlags, TicketFlags, WorkFlags};
@@ -115,6 +116,7 @@ impl Flow<'_> {
                 claimed: claims.held(key),
                 on_it: None,
                 reopened: Self::reopened(row, no_code_done),
+                asked_version: Question::asked_version(conn, key),
                 work: WorkFlags {
                     fixing: false,
                     finishes,
@@ -156,7 +158,7 @@ impl Flow<'_> {
             if decision.changes.is_empty() {
                 continue;
             }
-            let act = FlowAct { run, key, row };
+            let act = FlowAct { run, key, row, now };
             match shell.run(conn, &decision, &act) {
                 Ok(said) => lines.extend(said),
                 Err(why) => lines.push(format!("{key}: {why}")),

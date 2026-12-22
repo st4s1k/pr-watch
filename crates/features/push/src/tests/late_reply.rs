@@ -51,6 +51,7 @@ fn check(world: &mut World, git: &MockGit, host: &MockGitHost, sessions: &MockSe
         },
         repos: &repos,
         failed: &[],
+        cut_prs: &[],
         main_shas: Round::no_shas(),
         jira_me: None,
         jira_updated: None,

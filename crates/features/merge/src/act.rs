@@ -18,12 +18,13 @@ impl Act<'_> {
             return;
         };
         let unread = round.unread();
+        let merge = Merge::of(parts.host).with_cut(round.cut_prs);
         let ctx = &mut Ctx::of(round);
         let checks = Checks::of(parts.host);
         log::part_ran("merge", "reviewers", Ask::run(ctx, parts.host));
         log::part_ran("merge", "re-runs", checks.rerun(ctx));
         log::part_ran("merge", "check sessions", Checks::sessions(ctx, &parts));
-        log::part_ran("merge", "merges", Merge::of(parts.host).run(ctx, &unread));
+        log::part_ran("merge", "merges", merge.run(ctx, &unread));
     }
 
     pub fn base(round: &mut Round, host: Option<&dyn GitHost>) {

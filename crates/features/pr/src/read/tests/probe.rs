@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use prw_core::githost::remotepr::{RemotePr, Talk};
@@ -25,6 +25,7 @@ use prw_store::registry::Registry;
 use prw_store::store;
 use prw_types::clocks::{Clock, Sleeping};
 use prw_types::commitsha::CommitSha;
+use prw_types::prkey::PrKey;
 use prw_types::reposlug::RepoSlug;
 use prw_types::settings;
 use prw_types::statedir::StateDir;
@@ -1947,6 +1948,67 @@ fn a_cut_pr_keeps_its_read_time_until_a_check_reads_it() {
     for number in cut {
         assert_eq!(sb.read_time_of(number), Some(now + 120), "#{number}");
     }
+}
+
+#[test]
+fn only_the_prs_whose_whole_read_failed_are_cut_though_the_light_read_calls_them_clean() {
+    let mut sb = Sandbox::new("cut-keys");
+    let now = 1_800_000_000;
+    let web = settings::Repo {
+        me: Some("me".parse().unwrap()),
+        ..settings::Repo::at("", "acme/web".parse().unwrap())
+    };
+    let repos = [orders(), web];
+    let repo = MovedRepo::seed(&mut sb, now, 14);
+    let web_pr = Picture {
+        key: "web#3".into(),
+        ..base_picture(3, "me")
+    };
+    seed_open_pr(&mut sb, now, &web_pr, &base_sign(3).fingerprint());
+    let clean: Vec<PrSign> = repo
+        .moved
+        .iter()
+        .map(|sign| PrSign {
+            mergeable: "MERGEABLE".into(),
+            merge_state_status: "CLEAN".into(),
+            ..sign.clone()
+        })
+        .collect();
+    let probed = MovedRepo::probe(&clean, &repo.main_runs);
+    let failed: Arc<Mutex<Vec<PrNumber>>> = Arc::default();
+    let failing = Arc::clone(&failed);
+    let host = ProbeHost::default()
+        .with_probe(move |repo, _, _, _| {
+            if repo.name.as_str() == "web" {
+                return Err(HostError::Said("HTTP 502".into()));
+            }
+            Ok(probed.clone())
+        })
+        .with_doc(|_, _, _, _| Err(HostError::Said("HTTP 502".into())))
+        .with_prs(move |_, numbers, _| {
+            if numbers.len() == PrBatch::SIZE {
+                return Ok(MovedRepo::read_batch(numbers));
+            }
+            failing.lock().unwrap().extend(numbers);
+            Err(HostError::TimedOut)
+        });
+
+    let read = sb.read_and_keep(now + 60, &host, &repos);
+
+    let failed_repos: Vec<String> = read
+        .unread_repos()
+        .into_iter()
+        .map(|one| one.repo)
+        .collect();
+    assert_eq!(failed_repos, ["web"]);
+    let expected: Vec<PrKey> = failed
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|number| format!("orders#{number}").parse().unwrap())
+        .collect();
+    assert_eq!(expected.len(), 4);
+    assert_eq!(read.cut_prs(), expected);
 }
 
 #[test]

@@ -3,6 +3,7 @@ use prw_pr::engine::Asked;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_store::testhelp::TestDb;
+use prw_types::prkey::PrKey;
 
 use crate::world::{approved, Mocks, World};
 
@@ -13,12 +14,17 @@ const TO_ASK_NEXT: &str = "orders#101";
 const APPROVED: &str = "orders#167";
 const NOON: i64 = 20_000 * 86_400 + 12 * 3600;
 
-fn merges_the_approved_one_once() -> Mocks {
+fn signed_in() -> Mocks {
     let mut mocks = Mocks::default();
     mocks
         .host
         .expect_login()
         .returning(|_| Ok("me".parse().unwrap()));
+    mocks
+}
+
+fn merges_the_approved_one_once() -> Mocks {
+    let mut mocks = signed_in();
     mocks
         .host
         .expect_merge()
@@ -33,12 +39,17 @@ fn merges_the_approved_one_once() -> Mocks {
 }
 
 fn acted(world: &mut World, mocks: &Mocks) -> Vec<String> {
+    acted_with_cut(world, mocks, &[])
+}
+
+fn acted_with_cut(world: &mut World, mocks: &Mocks, cut_prs: &[PrKey]) -> Vec<String> {
     let act = Act {
         parts: Some(mocks.merge()),
     };
     let mut found = Vec::new();
     let mut ctx = world.ctx(NOON);
     let mut round = ctx.round(&[], &[], &mut found);
+    round.cut_prs = cut_prs;
     log::captured(|| act.run(&mut round)).1
 }
 
@@ -85,4 +96,55 @@ fn a_database_error_ends_its_part_and_the_next_parts_still_run() {
     assert_eq!(world.state(APPROVED), Pr::Merged);
     assert_eq!(Asked::get(&world.conn, TO_ASK_NEXT).unwrap(), None);
     assert_eq!(said[0], "merge: reviewers: pr-watch.db: the disk is full");
+}
+
+const NOT_READ_WHOLE: &str = "orders#167: not merged at this check: it was not read whole";
+
+fn says_it_was_not_read_whole(said: &[String]) -> usize {
+    said.iter().filter(|line| *line == NOT_READ_WHOLE).count()
+}
+
+#[test]
+fn an_approved_pr_not_read_whole_is_merged_at_the_next_check_that_reads_it() {
+    let mut world = World::new("act-cut");
+    world.pr(APPROVED, Pr::Merging, approved("a000167"));
+    let mut mocks = signed_in();
+    mocks.host.expect_merge().times(0);
+
+    let said = acted_with_cut(&mut world, &mocks, &[APPROVED.parse().unwrap()]);
+
+    assert_eq!(world.state(APPROVED), Pr::Merging);
+    assert_eq!(says_it_was_not_read_whole(&said), 1, "{said:?}");
+
+    let said = acted(&mut world, &merges_the_approved_one_once());
+
+    assert_eq!(world.state(APPROVED), Pr::Merged);
+    assert_eq!(says_it_was_not_read_whole(&said), 0, "{said:?}");
+}
+
+#[test]
+fn a_pr_not_read_whole_holds_only_the_merges_of_its_repo() {
+    let mut world = World::new("act-cut-repo");
+    world.watch(&["orders", "widgets"]);
+    world.pr(APPROVED, Pr::Merging, approved("a000167"));
+    world.pr("orders#168", Pr::Merging, approved("a000168"));
+    world.pr("widgets#2", Pr::Merging, approved("a000002"));
+    let mut mocks = signed_in();
+    mocks
+        .host
+        .expect_merge()
+        .withf(|repo, _, _, _| repo.repo.as_str() == "acme/widgets")
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    mocks
+        .host
+        .expect_fold_notes_after_merge()
+        .returning(|_, _| Ok(()));
+
+    let said = acted_with_cut(&mut world, &mocks, &[APPROVED.parse().unwrap()]);
+
+    assert_eq!(world.state(APPROVED), Pr::Merging);
+    assert_eq!(world.state("orders#168"), Pr::Merging);
+    assert_eq!(world.state("widgets#2"), Pr::Merged);
+    assert_eq!(says_it_was_not_read_whole(&said), 1, "{said:?}");
 }

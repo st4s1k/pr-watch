@@ -390,6 +390,7 @@ fn a_pr_stopped_twice_waits() {
             },
             repos: &[],
             failed: &[],
+            cut_prs: &[],
             main_shas: Round::no_shas(),
             jira_me: None,
             jira_updated: None,

@@ -34,6 +34,14 @@ fn decide_blocks_wrong_login_logs_hold_and_merges_ready() {
         MergeAction::LogHold(_)
     ));
 
+    let cut = candidate(MergeReadiness::NotReadWhole, true);
+    assert_eq!(
+        MergeRule::decide(&cut).actions,
+        vec![MergeAction::LogHold(
+            "orders#167: not merged at this check: it was not read whole".into()
+        )]
+    );
+
     assert_eq!(
         MergeRule::decide(&ready).actions,
         vec![MergeAction::MergeOnHost {

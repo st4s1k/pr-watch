@@ -12,6 +12,7 @@ use prw_types::CommitSha;
 pub enum MergeReadiness {
     Ready,
     Hold,
+    NotReadWhole,
 }
 
 pub struct MergeSnap {
@@ -45,20 +46,21 @@ impl MergeRule {
         if !snap.login_confirmed {
             return Decision::default();
         }
-        if snap.ready == MergeReadiness::Hold {
-            return Decision {
-                changes: Vec::new(),
-                actions: vec![MergeAction::LogHold(format!(
-                    "{}: no longer ready, its merge waits",
-                    snap.key
-                ))],
-            };
-        }
+        let action = match snap.ready {
+            MergeReadiness::Ready => MergeAction::MergeOnHost {
+                head: read.head.clone(),
+            },
+            MergeReadiness::Hold => {
+                MergeAction::LogHold(format!("{}: no longer ready, its merge waits", snap.key))
+            }
+            MergeReadiness::NotReadWhole => MergeAction::LogHold(format!(
+                "{}: not merged at this check: it was not read whole",
+                snap.key
+            )),
+        };
         Decision {
             changes: Vec::new(),
-            actions: vec![MergeAction::MergeOnHost {
-                head: read.head.clone(),
-            }],
+            actions: vec![action],
         }
     }
 

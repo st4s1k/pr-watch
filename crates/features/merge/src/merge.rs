@@ -27,11 +27,16 @@ enum Turn {
 
 pub struct Merge<'a> {
     host: &'a dyn GitHost,
+    cut_prs: &'a [PrKey],
 }
 
 impl<'a> Merge<'a> {
     pub(crate) fn of(host: &'a dyn GitHost) -> Merge<'a> {
-        Merge { host }
+        Merge { host, cut_prs: &[] }
+    }
+
+    pub(crate) fn with_cut(self, cut_prs: &'a [PrKey]) -> Merge<'a> {
+        Merge { cut_prs, ..self }
     }
 
     pub fn run(&self, ctx: &mut Ctx, unread: &[String]) -> Result<(), Failure> {
@@ -121,7 +126,9 @@ impl<'a> Merge<'a> {
         .confirmed();
         let method = settings.merge_method();
         let picture = ctx.fresh_picture(key)?;
-        let ready = if picture.merge_flags.hold || !picture.ready_to_merge() {
+        let ready = if self.cut_prs.contains(&pr_key) {
+            MergeReadiness::NotReadWhole
+        } else if picture.merge_flags.hold || !picture.ready_to_merge() {
             MergeReadiness::Hold
         } else {
             MergeReadiness::Ready

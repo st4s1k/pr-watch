@@ -144,7 +144,7 @@ fn a_cut_node_is_reported_as_not_read() {
     };
     assert!(got.pull(seven).is_none());
     let mut repos = Repos::default();
-    repos.take("acme-orders", got);
+    repos.take(&"acme-orders".parse().unwrap(), got);
     let report = repos.report(1, 0, Vec::new(), JiraStep::skipped(""));
     let unread = [(
         "acme-orders".to_string(),

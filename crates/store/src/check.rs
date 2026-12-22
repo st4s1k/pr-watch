@@ -3,6 +3,7 @@ use crate::store::Db;
 use prw_core::config::Settings;
 use prw_core::ticketboard::{RoundMe, RoundUpdated};
 use prw_types::commitsha::CommitSha;
+use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use std::any::Any;
@@ -74,6 +75,7 @@ pub struct Round<'a> {
     pub auto_branch: AutoBranch,
     pub repos: &'a [Repo],
     pub failed: &'a [FailedRepo],
+    pub cut_prs: &'a [PrKey],
     pub main_shas: &'a HashMap<String, CommitSha>,
     pub jira_me: Option<&'a RoundMe>,
     pub jira_updated: Option<&'a RoundUpdated>,

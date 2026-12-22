@@ -415,6 +415,7 @@ impl<'a> Ctx<'a> {
             auto_branch: self.auto_branch,
             repos,
             failed,
+            cut_prs: &[],
             main_shas: Round::no_shas(),
             jira_me: None,
             jira_updated: None,

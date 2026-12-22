@@ -86,6 +86,7 @@ pub struct Repos {
     pub failed: Vec<(String, String)>,
     pub skipped: Vec<(String, String)>,
     unread_failed: Vec<FailedRepo>,
+    cut: Vec<PrKey>,
     pub slow: Vec<(String, String)>,
     stuck: Vec<(String, String)>,
     worked: Vec<String>,
@@ -396,7 +397,7 @@ impl Repos {
                 got.drop_cut();
                 one.prs = got.pictures.len();
                 Self::persist_probe(ctx, repo, &got);
-                self.take(repo.name.as_str(), got);
+                self.take(&repo.name, got);
                 if let Some(line) = Faillog::of(repo.name.as_str()).worked(ctx.conn, ctx.now) {
                     log::action(&line);
                     self.worked.push(repo.name.to_string());
@@ -523,7 +524,7 @@ impl Repos {
         }
     }
 
-    fn take(&mut self, repo: &str, got: Got) {
+    fn take(&mut self, repo: &prw_types::RepoName, got: Got) {
         self.found.extend(got.pictures);
         self.names.extend(got.names);
         if let Some(sha) = got.main_sha {
@@ -539,6 +540,7 @@ impl Repos {
                 "{repo}#{number}: {why}: it waits for the next check"
             ));
             self.unread.push((repo.to_string(), number, why));
+            self.cut.push(PrKey::new(repo.clone(), number));
         }
     }
 
@@ -567,11 +569,14 @@ impl Repos {
             picture.read_app_draft(ctx.conn);
         });
         let unread = self.unread_repos();
+        let cut_prs = self.cut_prs();
         let mut round = ctx.round(repos, &unread, &mut self.found);
+        round.cut_prs = &cut_prs;
         round.main_shas = &self.main_shas;
         round.run(Place::Read);
         self.main = Reads::of(&self.main_runs, &unread).check(ctx.conn, repos, ctx.now);
         let mut round = ctx.round(repos, &unread, &mut self.found);
+        round.cut_prs = &cut_prs;
         round.main_shas = &self.main_shas;
         round.run(Place::Base);
     }
@@ -588,6 +593,10 @@ impl Repos {
             }
         }
         out
+    }
+
+    pub fn cut_prs(&self) -> Vec<PrKey> {
+        self.cut.clone()
     }
 
     fn keep_unread(&mut self, now: i64) {

@@ -402,8 +402,10 @@ impl Checker {
 
         let (mut read, names, answers) = step_res?;
         let unread = read.unread_repos();
+        let cut_prs = read.cut_prs();
         let main_shas = &read.main_shas;
         let mut round = ctx.round(repos, &unread, &mut read.found);
+        round.cut_prs = &cut_prs;
         round.main_shas = main_shas;
         #[cfg(feature = "plus")]
         {
@@ -528,8 +530,10 @@ impl Checker {
         progress(Progress::Read { repos: &read.timed });
         ctx.catch_up(began);
         let unread = read.unread_repos();
+        let cut_prs = read.cut_prs();
         let main_shas = &read.main_shas;
         let mut round = ctx.round(repos, &unread, &mut read.found);
+        round.cut_prs = &cut_prs;
         round.main_shas = main_shas;
         round.jira_me = jira_me;
         round.jira_updated = jira_updated;

@@ -275,6 +275,21 @@ fn host_pr7(document: impl Fn() -> RepoDocument + Send + 'static) -> MockGitHost
     host
 }
 
+#[cfg(feature = "plus")]
+fn board_without_login() -> prw_core::ticketboard::MockTicketBoard {
+    let mut board = prw_core::ticketboard::MockTicketBoard::new();
+    board
+        .expect_sign_in()
+        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board
+        .expect_check_login()
+        .returning(|| Err(prw_core::jira::Fail::NoLogin("missing".into())));
+    board
+}
+
 #[test]
 fn base_skips_plus_loops() {
     use prw_store::check::Place;
@@ -423,16 +438,7 @@ fn check_overlaps_github_and_jira_applies_after_act_and_keeps_cards_identical() 
     )
     .unwrap();
     let h_nologin = host_pr7(|| doc_with_pr7(&["feat/PRJ-1"]));
-    let mut b_nologin = MockTicketBoard::new();
-    b_nologin
-        .expect_sign_in()
-        .returning(|| Err(prw_core::ticketboard::signedout::SignedOut::NothingSaved));
-    b_nologin
-        .expect_site()
-        .return_const("https://j.test".to_string());
-    b_nologin
-        .expect_check_login()
-        .returning(|| Err(Fail::NoLogin("missing".into())));
+    let mut b_nologin = board_without_login();
     b_nologin.expect_my_tickets().times(0);
     let parts_nl = StubParts::on(h_nologin, b_nologin);
     let checker_nl = Checker::new(
@@ -935,5 +941,111 @@ fn after_a_slow_github_read_the_card_keeps_the_rounds_start_and_the_pass_the_tim
     assert!(
         pass >= 2,
         "the pass queued after a 1.6 s GitHub read is stamped {pass} s after the round began, not 2 or more"
+    );
+}
+
+#[cfg(feature = "plus")]
+fn merging_pr7(sb: &mut CheckerSandbox) {
+    use prw_core::table::Who;
+    use prw_pr::engine::{Ctx, PR};
+    use prw_pr::event::PrEvent;
+    use prw_pr::picture::{MergeFacts, Review};
+    use prw_pr::pr::Pr;
+    use prw_pr::request::PullRequest;
+
+    let head: Option<CommitSha> = "a000007".parse().ok();
+    let approved = Picture {
+        key: "orders#7".into(),
+        mine: true,
+        head: head.clone(),
+        base: "main".into(),
+        main: "main".into(),
+        approvals: 1,
+        reviews: vec![
+            Review {
+                mine: true,
+                head: head.clone(),
+                ..Review::default()
+            },
+            Review {
+                by: "ann".into(),
+                state: "APPROVED".into(),
+                head,
+                by_a_person: true,
+                ..Review::default()
+            },
+        ],
+        merge_facts: MergeFacts {
+            review_decision: "APPROVED".into(),
+            ..MergeFacts::default()
+        },
+        ..Picture::default()
+    };
+    Keep::on(&sb.conn)
+        .put_picture(
+            PR,
+            "orders#7",
+            1_800_000_000,
+            &serde_json::to_string(&approved).unwrap(),
+        )
+        .unwrap();
+    let mut registry = prw_store::registry::Registry::default();
+    prw_pr::register(&mut registry);
+    let mut ctx = Ctx::at(&mut sb.conn, &registry, &sb.state_dir, 1_800_000_000);
+    PullRequest::first_seen(&mut ctx, "orders#7", PrEvent::SeenDraft, Pr::Draft).unwrap();
+    for to in [Pr::InReview, Pr::Merging] {
+        let pr = PullRequest::load(&ctx, "orders#7").unwrap();
+        pr.enter(&mut ctx, to, Who::App, "set up").unwrap();
+    }
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn a_check_that_could_not_read_a_pr_whole_does_not_merge_it() {
+    use prw_core::HostError;
+    use prw_pr::check::{Check, Progress};
+
+    let mut sb = CheckerSandbox::new("cut-merge");
+    std::fs::write(
+        sb.state_dir.config(),
+        serde_json::json!({
+            "repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}],
+            "auto_merge": {"on": true},
+        })
+        .to_string(),
+    )
+    .unwrap();
+    merging_pr7(&mut sb);
+
+    let mut host = host_pr7(|| RepoDocument {
+        batch: PrBatch {
+            prs: vec![Keyed {
+                key: PrNumber::new(7),
+                result: Err(HostError::Said("HTTP 502".into())),
+            }],
+            ..batch_pr7()
+        },
+        ..doc_with_pr7(&[])
+    });
+    host.expect_login().returning(|_| Ok("me".parse().unwrap()));
+    host.expect_merge().times(0);
+    let parts = StubParts::on(host, board_without_login());
+    let checker = Checker::new(sb.state_dir.clone(), Checker::full_registry(&parts), parts);
+
+    let mut told = Vec::new();
+    let report = checker
+        .check(&mut |progress| {
+            if let Progress::Act { lines } = progress {
+                told.extend(lines.into_iter().map(|(line, _)| line));
+            }
+        })
+        .unwrap();
+
+    assert!(report.failed.is_empty(), "{:?}", report.failed);
+    let line = "Auto-merge: orders #7 not merged at this check: it was not read whole";
+    assert_eq!(
+        told.iter().filter(|told| *told == line).count(),
+        1,
+        "{told:?}"
     );
 }

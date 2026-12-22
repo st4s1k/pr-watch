@@ -148,6 +148,16 @@ impl World {
                 Ok(())
             });
     }
+
+    pub fn serves(&mut self, archive_of: fn(&str) -> Vec<u8>) {
+        self.feed
+            .expect_download()
+            .returning(move |_, _, tag, name, folder| {
+                let archive = archive_of(tag);
+                write_asset(folder, name, &archive, &AppSwap::sha256_hex(&archive));
+                Ok(())
+            });
+    }
 }
 
 pub(crate) fn write_asset(folder: &Path, name: &str, archive: &[u8], digest: &str) {
@@ -179,6 +189,8 @@ pub(crate) fn tarred_linux(version: &str) -> Vec<u8> {
         ("bin/pr-watch", b"new-linux-prw".as_slice(), 0o755u32),
         ("VERSION", version.as_bytes(), 0o644u32),
         ("UPSTREAM", b"github.com/acme/pr-watch".as_slice(), 0o644u32),
+        ("LICENSE-MIT", b"mit".as_slice(), 0o644u32),
+        ("LICENSE-APACHE", b"apache".as_slice(), 0o644u32),
     ] {
         let mut header = tar::Header::new_gnu();
         header.set_size(body.len() as u64);
@@ -200,6 +212,8 @@ pub(crate) fn zipped_windows(version: &str) -> Vec<u8> {
         ("bin/pr-watch.exe", b"new-win-prw".as_slice()),
         ("VERSION", version.as_bytes()),
         ("UPSTREAM", b"github.com/acme/pr-watch".as_slice()),
+        ("LICENSE-MIT", b"mit".as_slice()),
+        ("LICENSE-APACHE", b"apache".as_slice()),
     ] {
         zip.start_file(
             format!("{root}/{rel}"),

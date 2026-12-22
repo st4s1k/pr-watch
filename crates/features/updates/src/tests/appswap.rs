@@ -522,30 +522,59 @@ fn windows_release(version: &str) -> Release {
     }
 }
 
+fn installed(world: &World, here: &Here, system: System, release: &Release) -> Option<PathBuf> {
+    AppSwap {
+        state_dir: &world.state_dir,
+        here,
+        feed: &world.feed,
+        programs: &world.programs,
+        system,
+        ops: &REAL_OPS,
+    }
+    .install(release)
+    .unwrap_or_else(|r| panic!("{} to {}: {}", r.step, release.version, r.why))
+}
+
+fn licence_files_stay_through_two_updates(
+    world: &World,
+    here: &Here,
+    system: System,
+    release_of: fn(&str) -> Release,
+) {
+    for tag in ["v1.1.0", "v1.2.0"] {
+        installed(world, here, system, &release_of(tag));
+        assert_eq!(version(here), tag);
+        for licence in ["LICENSE-MIT", "LICENSE-APACHE"] {
+            assert!(here.dir.join(licence).exists(), "{tag} lacks {licence}");
+        }
+    }
+}
+
+#[test]
+fn a_linux_folder_with_the_licence_files_takes_the_next_update() {
+    let mut world = World::new("linux-licences");
+    let here = world.linux_app("github.com/acme/pr-watch");
+    world.serves(tarred_linux);
+
+    licence_files_stay_through_two_updates(&world, &here, System::Linux, linux_release);
+}
+
+#[test]
+fn a_windows_folder_with_the_licence_files_takes_the_next_update() {
+    let mut world = World::new("win-licences");
+    let here = world.windows_app("github.com/acme/pr-watch");
+    world.serves(zipped_windows);
+
+    licence_files_stay_through_two_updates(&world, &here, System::Windows, windows_release);
+}
+
 #[test]
 fn linux_archive_installs_new_version_and_keeps_exec_bits() {
     let mut world = World::new("linux-install");
     let here = world.linux_app("github.com/acme/pr-watch");
-    let archive = tarred_linux("v1.1.0");
-    let digest = AppSwap::sha256_hex(&archive);
-    world
-        .feed
-        .expect_download()
-        .returning(move |_, _, _, name, folder| {
-            write_asset(folder, name, &archive, &digest);
-            Ok(())
-        });
+    world.serves(tarred_linux);
 
-    let old = AppSwap {
-        state_dir: &world.state_dir,
-        here: &here,
-        feed: &world.feed,
-        programs: &world.programs,
-        system: System::Linux,
-        ops: &REAL_OPS,
-    }
-    .install(&linux_release("v1.1.0"))
-    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+    let old = installed(&world, &here, System::Linux, &linux_release("v1.1.0"));
 
     assert!(old.is_some());
     assert_eq!(version(&here), "v1.1.0");
@@ -573,26 +602,9 @@ fn linux_archive_installs_new_version_and_keeps_exec_bits() {
 fn windows_archive_installs_new_version_in_same_folder() {
     let mut world = World::new("win-install");
     let here = world.windows_app("github.com/acme/pr-watch");
-    let archive = zipped_windows("v1.1.0");
-    let digest = AppSwap::sha256_hex(&archive);
-    world
-        .feed
-        .expect_download()
-        .returning(move |_, _, _, name, folder| {
-            write_asset(folder, name, &archive, &digest);
-            Ok(())
-        });
+    world.serves(zipped_windows);
 
-    let old = AppSwap {
-        state_dir: &world.state_dir,
-        here: &here,
-        feed: &world.feed,
-        programs: &world.programs,
-        system: System::Windows,
-        ops: &REAL_OPS,
-    }
-    .install(&windows_release("v1.1.0"))
-    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+    let old = installed(&world, &here, System::Windows, &windows_release("v1.1.0"));
 
     assert!(old.is_none());
     assert_eq!(version(&here), "v1.1.0");
@@ -752,28 +764,12 @@ fn windows_cut_swap_before_version_keeps_old_version_and_next_update_repairs_it(
         b"old-app",
     )
     .unwrap();
+    fs::write(here.dir.join("LICENSE-MIT"), b"mit").unwrap();
     assert_eq!(version(&here), "v1.0.0");
 
-    let archive = zipped_windows("v1.1.0");
-    let digest = AppSwap::sha256_hex(&archive);
-    world
-        .feed
-        .expect_download()
-        .returning(move |_, _, _, name, folder| {
-            write_asset(folder, name, &archive, &digest);
-            Ok(())
-        });
+    world.serves(zipped_windows);
 
-    AppSwap {
-        state_dir: &world.state_dir,
-        here: &here,
-        feed: &world.feed,
-        programs: &world.programs,
-        system: System::Windows,
-        ops: &REAL_OPS,
-    }
-    .install(&windows_release("v1.1.0"))
-    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+    installed(&world, &here, System::Windows, &windows_release("v1.1.0"));
 
     assert_eq!(version(&here), "v1.1.0");
     assert!(!here

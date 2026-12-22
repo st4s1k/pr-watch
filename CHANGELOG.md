@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An update on Windows and Linux takes a release that carries the licence files
+
+- **Fixed** On Windows and Linux, PR Watch now knows the two licence files that the next releases put in its folder, so updates go on past them. Before, it would have taken them for files of yours and refused every later update.
+
 ### When the session of a ticket's second repo dies, PR Watch starts it again, and the ticket waits for the second repo's PR
 
 - **Fixed** When the session of a ticket's second repo dies, PR Watch starts it again once in each run of the ticket's own session. If it ends a second time, Errors says so. A ticket whose first PR merged now waits until the second repo has its PR, or until that session is given up. Before, that change was lost without a word, and the ticket went on to its finish.

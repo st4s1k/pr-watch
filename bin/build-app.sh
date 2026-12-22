@@ -5,7 +5,7 @@
 #       --plus builds PR Watch Plus.app (full workflow), --dev builds PR Watch (Dev).app. Its program, Contents/MacOS/PR Watch, is
 #       pr-watch-app: started with no word it runs the single-process app. The app also carries
 #       pr-watch, ticket-workflow and the session host (bin/pr-watch, bin/ticket-workflow and bin/pr-watch-session) and the
-#       files they read (dashboard, skills-prw, ...; no Python and no shell script) in Contents/Resources/pr-watch, its
+#       files they read (skills-prw, ...; no Python and no shell script) in Contents/Resources/pr-watch, its
 #       version in the VERSION file there and the repo it takes updates from (host/owner/repo) in UPSTREAM. Then
 #       <out>/PR-Watch-vX.Y.Z.dmg (the app and an Applications link: drag one onto the other), checked to open
 #       (hdiutil verify; a broken one stops the build) and PR-Watch-vX.Y.Z.dmg.sha256; the last line printed is the

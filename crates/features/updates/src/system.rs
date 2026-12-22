@@ -5,26 +5,15 @@ pub use prw_types::System;
 
 use crate::releases::Edition;
 
-const LINUX_ENTRIES: &[&str] = &[
-    "pr-watch-app",
+const SHARED_ENTRIES: &[&str] = &[
     "bin",
     "dashboard",
     "skills-prw",
     "config.example.json",
     "CHANGELOG.md",
     "changelog",
-    "VERSION",
-    "UPSTREAM",
-];
-
-const WINDOWS_ENTRIES: &[&str] = &[
-    "pr-watch-app.exe",
-    "bin",
-    "dashboard",
-    "skills-prw",
-    "config.example.json",
-    "CHANGELOG.md",
-    "changelog",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
     "VERSION",
     "UPSTREAM",
 ];
@@ -72,11 +61,15 @@ impl UpdateSystem for System {
     }
 
     fn knows_top_entry(self, name: &str) -> bool {
-        let entries = match self {
-            Self::Mac => &[][..],
-            Self::Linux => LINUX_ENTRIES,
-            Self::Windows => WINDOWS_ENTRIES,
+        let program = match self {
+            Self::Mac => return false,
+            Self::Linux => "pr-watch-app",
+            Self::Windows => "pr-watch-app.exe",
         };
-        entries.contains(&name)
+        name == program || SHARED_ENTRIES.contains(&name)
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "tests/system.rs"]
+mod tests;

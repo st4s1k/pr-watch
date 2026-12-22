@@ -107,6 +107,16 @@ fn a_card_says_one_of_five_states_of_its_session() {
 }
 
 #[test]
+fn a_card_says_that_its_session_is_stopped_with_auto_fix_off_too() {
+    let mut world = with_findings("stopped-auto-off", &["f1"]);
+    let tell = |world: &World| thread_in(world, &["f1"], "open").unwrap()["tell"].clone();
+    assert_eq!(tell(&world)["stopped"], false);
+    Tell::of(HOLDER, KEY).stop(&mut world.conn).unwrap();
+    assert_eq!(tell(&world)["stopped"], true);
+    assert_eq!(tell(&world)["state"], "off");
+}
+
+#[test]
 fn a_message_to_a_session_is_told_or_held() {
     let message =
         |world: &World| thread_in(world, &["f1"], "open").unwrap()["tell"]["told"].clone();

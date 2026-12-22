@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use prw_core::filelock::FileLock;
-use prw_core::git::MockGit;
 use prw_pr::pr::Pr;
 use prw_store::prjob::MockJobSpawning;
 
@@ -356,14 +355,10 @@ fn a_check_hands_a_due_push_to_its_job_and_leaves_a_pr_whose_job_runs() {
         world.pr(KEY, Pr::Pushing, picture("aaaa111"));
         world.staged(KEY, "aaaa111", "aaaa111");
         world.reg.run_jobs_on(Arc::new(jobs));
-        let mut git = MockGit::new();
-        no_local_branch(&mut git);
-        git.expect_push_leased().never();
+        let mut mocks = Mocks::default();
+        no_local_branch(&mut mocks.git);
+        mocks.git.expect_push_leased().never();
         let state_dir = world.state_dir.clone();
-        let mocks = Mocks {
-            git,
-            ..Mocks::default()
-        };
         let push = mocks.parts().push();
 
         Act::pushes(&mut world.ctx(NOW), &state_dir, &push).unwrap();

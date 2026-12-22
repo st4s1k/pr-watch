@@ -587,3 +587,56 @@ fn a_kept_late_word_with_nothing_to_resolve_is_dropped_once_the_threads_are_read
     assert_eq!(world.note(HELD, KEY), None);
     assert!(heard.told.borrow().is_empty());
 }
+
+#[test]
+fn a_session_you_stopped_telling_hears_no_word_and_is_not_reopened() {
+    for (name, is_push, ended) in [
+        ("settle-stopped-push", true, false),
+        ("settle-stopped-late", false, false),
+        ("settle-stopped-push-ended", true, true),
+        ("settle-stopped-late-ended", false, true),
+    ] {
+        let mut world = if ended {
+            closed(name, &[])
+        } else {
+            pushed(name, &[])
+        };
+        let tell = Tell::of("fix-1", KEY);
+        tell.stop(&mut world.conn).unwrap();
+        world.keep_note(HELD, KEY, "before\nf1");
+        let heard = Heard::default();
+
+        if is_push {
+            word(&mut world, &heard);
+        } else {
+            late(&mut world, &heard);
+        }
+        resend(&mut world, &heard);
+        assert!(heard.told.borrow().is_empty(), "{name}");
+        assert!(heard.reopened.borrow().is_empty(), "{name}");
+        assert_eq!(world.note(HELD, KEY), None, "{name}");
+
+        tell.again(&mut world.conn).unwrap();
+        late(&mut world, &heard);
+        let texts = heard.told.borrow().len() + heard.reopened.borrow().len();
+        assert_eq!(texts, 1, "{name}: the threads still wait for it");
+    }
+}
+
+#[test]
+fn a_word_said_while_the_stop_cannot_be_read_is_kept_and_told_once_after() {
+    let mut world = pushed("settle-stop-unread", &[]);
+    Tell::of("another", KEY).stop(&mut world.conn).unwrap();
+    let heard = Heard::default();
+
+    TestDb::hide_note(&world.conn, "tellstopped", KEY).unwrap();
+    word(&mut world, &heard);
+    resend(&mut world, &heard);
+    assert!(heard.told.borrow().is_empty());
+
+    TestDb::show_note(&world.conn, "tellstopped", KEY).unwrap();
+    resend(&mut world, &heard);
+    resend(&mut world, &heard);
+    assert_eq!(heard.told.borrow().len(), 1);
+    assert_eq!(world.note(HELD, KEY), None);
+}

@@ -1,5 +1,3 @@
-use std::fmt::Write as _;
-
 use prw_core::sessions::Sessions;
 use prw_sessions::sender::{Sender, Sent};
 use prw_sessions::wait::Wait;
@@ -21,7 +19,7 @@ use prw_types::failure::Failure;
 use crate::press::Press;
 use crate::rules::hand::{HandAction, HandChangeSnap, HandRule};
 use crate::rules::settled::SettledRule;
-use crate::tell::Tell;
+use crate::tell::{Listener, Tell};
 
 pub(crate) const RIDES: &str = "rides";
 
@@ -96,31 +94,38 @@ impl Hand<'_> {
                     out += &Self::lend(ctx, state_dir, pr_key)?;
                 }
                 HandAction::NotifySession { id, text } => {
-                    if let Some(wait) = self.notify(ctx, &key, &text) {
-                        Press::hold(ctx.conn, &key, &id)?;
-                        let _ = writeln!(out, "The fix session {wait}: it hears this after.");
-                    }
+                    out += &self.notify(ctx, &key, &id, &text)?;
                 }
             }
         }
         Ok(out)
     }
 
-    fn notify(&self, ctx: &Ctx, key: &str, text: &str) -> Option<Wait> {
-        let session = match Tell::holder(ctx.conn, key) {
-            Ok(session) => session?,
+    fn notify(&self, ctx: &Ctx, key: &str, id: &str, text: &str) -> Result<String, Failure> {
+        let wait = match Tell::listener(ctx.conn, key) {
+            Ok(Listener::Nobody) => return Ok(String::new()),
+            Ok(Listener::Stopped(session)) => {
+                return Ok(format!(
+                "{} is not told: telling it about this PR is stopped. {id} waits on the card.\n",
+                session.id
+            ))
+            }
+            Ok(Listener::Hears(session)) => {
+                match Sender::new(self.state_dir, self.sessions).send(&session, text) {
+                    Ok(Sent::NotNow(wait)) => wait,
+                    sent => {
+                        sent.or_log("notify fix session");
+                        return Ok(String::new());
+                    }
+                }
+            }
             Err(why) => {
                 log::action(&format!("{key}: its session was not read: {why}"));
-                return Some(Wait::Unread);
+                Wait::Unread
             }
         };
-        match Sender::new(self.state_dir, self.sessions).send(&session, text) {
-            Ok(Sent::NotNow(wait)) => Some(wait),
-            sent => {
-                sent.or_log("notify fix session");
-                None
-            }
-        }
+        Press::hold(ctx.conn, key, id)?;
+        Ok(format!("The fix session {wait}: it hears this after.\n"))
     }
 
     pub(crate) fn lend(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey) -> Result<String, Failure> {

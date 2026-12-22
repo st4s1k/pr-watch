@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session you stopped telling about a PR no longer hears of its pushes, replies and handed changes
+
+- **Fixed** After **Stop telling**, PR Watch no longer writes to that session when it pushes, posts replies or gets a change for the PR, or when GitHub answers again. It does not open the session again for it either. Before, the session started to work on the PR again.
+- **Fixed** A change handed to the PR while its session is stopped waits on the card under "No session". Before, the card showed it under the stopped session.
+
 ### In My PRs and History a ticket's head keeps its title, says its key once, and everything after a caret starts on one edge
 
 - **Fixed** In a narrow pane the head of a ticket in My PRs keeps its title. The count and the note beside it are cut first, and a cut title or note says its whole text on hover. The ticket's key stands once, as the link. The line between a row and the head under it now runs over the whole width in the light Spring theme.

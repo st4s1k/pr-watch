@@ -260,3 +260,35 @@ fn a_kept_change_in_the_first_words_of_a_new_fix_session_is_not_told_again() {
     assert_eq!(typed.lock().unwrap().len(), 0);
     assert_eq!(world.note(HELD, KEY), None);
 }
+
+#[test]
+fn a_change_handed_to_a_session_you_stopped_telling_is_not_typed_and_the_answer_says_so() {
+    for auto_fix in [false, true] {
+        let mut world = with_fix_session(if auto_fix {
+            "hand-stopped-auto"
+        } else {
+            "hand-stopped"
+        });
+        if auto_fix {
+            world.auto_fix();
+        }
+        Tell::of(FIX, KEY).stop(&mut world.conn).unwrap();
+        let typed = Arc::default();
+        let mocks = hearing(&typed);
+
+        let line = handed(&mut world, &mocks, "rename the helper");
+        checked(&mut world, &mocks);
+        checked(&mut world, &mocks);
+
+        assert_eq!(*typed.lock().unwrap(), Vec::<String>::new());
+        assert!(
+            line.ends_with(&format!(
+                "\n{FIX} is not told: telling it about this PR is stopped. h1 waits on the card.\n"
+            )),
+            "{line}"
+        );
+        assert_eq!(world.note(HELD, KEY), None);
+        let items = keep::Keep::on(&world.conn).items_of(KEY).unwrap();
+        assert!(items.contains(&("h1".into(), "change".into())), "{items:?}");
+    }
+}

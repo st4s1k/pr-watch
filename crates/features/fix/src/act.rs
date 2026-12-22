@@ -44,7 +44,7 @@ use crate::rules::act::{
     BLOCKED_LOG, FAILED_LOG,
 };
 use crate::stalled::Stalled;
-use crate::tell::Tell;
+use crate::tell::{Listener, Tell};
 use crate::{unblocked, Error};
 
 const NET_FAILED: &str = "net";
@@ -713,7 +713,7 @@ impl Act<'_> {
         if !ActRule::network_note_due(seen, ctx.now) {
             return Ok(());
         }
-        if let Some(session) = Tell::holder(ctx.conn, key).map_err(Owner::unread)? {
+        if let Listener::Hears(session) = Tell::listener(ctx.conn, key).map_err(Owner::unread)? {
             let text = format!("PR Watch: GitHub answers again. Finish the {step} of {key}, it failed with: {error}");
             let sent = Sender::new(state_dir, sessions)
                 .send(&session, &text)

@@ -354,7 +354,7 @@ impl Lines {
             Value::Null
         } else {
             json!({
-                "state": state, "name": session.as_ref().map(|one| &one.id), "session": session.as_ref().map(|one| &one.id),
+                "state": state, "stopped": told.as_ref().is_some_and(|told| told.stopped), "name": session.as_ref().map(|one| &one.id), "session": session.as_ref().map(|one| &one.id),
                 "ours": session.as_ref().is_some_and(|one| one.kind == Kind::Fix), "ticket": card["ticket"], "number": card["number"],
                 "ids": heard,
                 "told": said.filter(|said| !said["at"].is_null()), "holds": beside, "leftovers": leftovers,

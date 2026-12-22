@@ -33,6 +33,7 @@ use crate::rules::press::{
     CardSwitchSnap, PressRule, PushSwitchSnap, Refused, SendOpenSnap, SendPlanSnap, SendRefusal,
     SentOnSnap, SwitchKind, UnsavedPressAction,
 };
+use crate::tell::Listener;
 use crate::telling::Telling;
 use crate::{tell, Error};
 use prw_push::post::Delivery;
@@ -122,7 +123,13 @@ impl Press {
             let line = format!("{toast}: its session could not be read: {why}");
             Refused::of(SendRefusal::Unreadable, line)
         };
-        let holder = tell::Tell::holder(ctx.conn, &key).map_err(|why| unread(why.to_string()))?;
+        let listener =
+            tell::Tell::listener(ctx.conn, &key).map_err(|why| unread(why.to_string()))?;
+        let telling_stopped = matches!(listener, Listener::Stopped(_));
+        let holder = match listener {
+            Listener::Nobody => None,
+            Listener::Stopped(session) | Listener::Hears(session) => Some(session),
+        };
         let waiting_on = picture
             .as_ref()
             .map(|p| {
@@ -132,12 +139,6 @@ impl Press {
                     .to_string()
             })
             .unwrap_or_default();
-        let telling_stopped = holder
-            .as_ref()
-            .map(|session| tell::Tell::of(session.id.as_str(), &key).stopped(ctx.conn))
-            .transpose()
-            .map_err(|why| unread(why.line))?
-            .unwrap_or(false);
         PressRule::decide_send_gate(&SendPlanSnap {
             toast: toast.clone(),
             open: SendOpenSnap {

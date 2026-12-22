@@ -131,3 +131,22 @@ fn a_session_that_cannot_be_read_is_told_github_is_back_once_it_is_read_again() 
 
     assert_eq!(keep::Keep::on(&world.conn).notes("net").unwrap(), []);
 }
+
+#[test]
+fn a_session_you_stopped_telling_is_not_told_github_is_back() {
+    let mut world = World::new("hunt-net-stopped");
+    other_waits_for_github(&world);
+    session(&mut world, "fix-2", OTHER, true);
+    crate::tell::Tell::of("fix-2", OTHER)
+        .stop(&mut world.conn)
+        .unwrap();
+    let mut up = Mocks::default();
+    up.sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
+    up.sessions.expect_send().never();
+
+    checked(&mut world, &up);
+
+    assert_eq!(keep::Keep::on(&world.conn).notes("net").unwrap(), []);
+}

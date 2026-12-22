@@ -13,6 +13,12 @@ pub struct Tell<'a> {
     pub key: &'a str,
 }
 
+pub enum Listener {
+    Nobody,
+    Stopped(Record),
+    Hears(Record),
+}
+
 impl<'a> Tell<'a> {
     pub fn of(session: &'a str, key: &'a str) -> Self {
         Self { session, key }
@@ -20,6 +26,17 @@ impl<'a> Tell<'a> {
 
     pub fn holder(conn: &Db, key: &str) -> Result<Option<Record>, Error> {
         Ok(Record::worker_of_pr(conn, key)?.filter(Record::hears))
+    }
+
+    pub fn listener(conn: &Db, key: &str) -> Result<Listener, Error> {
+        let Some(holder) = Self::holder(conn, key)? else {
+            return Ok(Listener::Nobody);
+        };
+        Ok(if Tell::of(holder.id.as_str(), key).stopped(conn)? {
+            Listener::Stopped(holder)
+        } else {
+            Listener::Hears(holder)
+        })
     }
 
     pub fn is_yours_to_change(&self, conn: &Db) -> Result<bool, Error> {

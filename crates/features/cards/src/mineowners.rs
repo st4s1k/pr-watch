@@ -22,8 +22,8 @@ pub(crate) struct Group {
 }
 
 struct Flags {
+    stopped: bool,
     takes: bool,
-    watch: bool,
     none: bool,
 }
 
@@ -35,6 +35,7 @@ struct Context {
     live: String,
     solver: String,
     checks: bool,
+    watch: bool,
 }
 
 struct Kind {
@@ -98,8 +99,8 @@ impl<'a> Groups<'a> {
             },
             nobody,
             flags: Flags {
+                stopped: truthy(&tell["stopped"]) && fix == name,
                 takes: !name.is_empty() && MineTell::telling(tell),
-                watch: self.watch_moves(),
                 none: self.no_session() && !self.yours(),
             },
             live: if fix.is_empty() {
@@ -113,6 +114,7 @@ impl<'a> Groups<'a> {
                 short(solver, repo)
             },
             checks: self.pr["state"] == "check_failing",
+            watch: self.watch_moves(),
         }
     }
 
@@ -192,6 +194,8 @@ impl<'a> Groups<'a> {
             session(&short(text(&owner["who"]), &c.repo))
         } else if has && kind == "waits" {
             nobody("")
+        } else if !has && item.kind == "change" && c.flags.stopped {
+            nobody("amber")
         } else if !has
             && !c.live.is_empty()
             && (works || solves || (item.kind == "check" && c.checks))
@@ -205,7 +209,7 @@ impl<'a> Groups<'a> {
             session(&c.solver)
         } else if !has && item.kind == "change" {
             nobody("amber")
-        } else if !has && item.kind == "conflict" && c.flags.watch {
+        } else if !has && item.kind == "conflict" && c.watch {
             plain("prwatch", "PR Watch", "blue")
         } else {
             plain("you", "You", "amber")

@@ -6,7 +6,7 @@ use prw_core::session::Kind;
 use prw_pr::lane::CtxLane;
 use prw_pr::pictureshelf::PictureShelf;
 use prw_sessions::record::Record;
-use prw_sessions::tell::Tell;
+use prw_sessions::tell::{Listener, Tell};
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::prkey::PrKey;
@@ -20,6 +20,7 @@ const SETTLE: &str = "resolve the threads that are fixed with `ticket-workflow r
 
 const TOLD: &str = "settle-told";
 const HELD: &str = "settle-held";
+const STOPPED: &str = "you stopped telling its session about this PR";
 
 pub trait Hears {
     fn tell(&self, session: &Record, text: &str) -> Result<Sent, Error>;
@@ -191,8 +192,8 @@ impl SettleWord<'_> {
                         return Ok::<_, Error>(Err(Went::Done));
                     }
                 };
-                let listener = match Self::listener(ctx.conn, &key_s) {
-                    Ok(listener) => listener,
+                let target = match Self::target(ctx.conn, &key_s) {
+                    Ok(target) => target,
                     Err(why) => {
                         if push || !answered.unresolved.is_empty() {
                             Self::hold_unread(ctx.conn, &key_s, &held_s, "session", &why)?;
@@ -201,20 +202,20 @@ impl SettleWord<'_> {
                     }
                 };
                 let claimed = Self::claim(ctx.conn, &key_s, answered.unresolved)?;
-                if claimed.is_empty()
-                    && !(push && matches!(listener, Some(DeliveryTarget::Tell(_))))
-                {
-                    return Ok(Err(if listener.is_none() || !push {
+                if claimed.is_empty() && !(push && matches!(target, Ok(DeliveryTarget::Tell(_)))) {
+                    return Ok(Err(if target.is_err() || !push {
                         Went::Moot
                     } else {
                         Went::Done
                     }));
                 }
-                let Some(target) = listener else {
-                    Self::unclaim(ctx.conn, &key_s, &claimed)?;
-                    return Err(Error::Refused("it has no fix session".into()));
-                };
-                Ok(Ok((target, claimed, answered.pending)))
+                match target {
+                    Ok(target) => Ok(Ok((target, claimed, answered.pending))),
+                    Err(why) => {
+                        Self::unclaim(ctx.conn, &key_s, &claimed)?;
+                        Err(Error::Refused(why.into()))
+                    }
+                }
             })
             .map_err(|why| Error::Stored(why.line))??;
         let (target, claimed, pending) = match prepared {
@@ -264,11 +265,20 @@ impl SettleWord<'_> {
         Ok(keep::Keep::on(conn).note_put(HELD, key, held)?)
     }
 
-    fn listener(conn: &Db, key: &str) -> Result<Option<DeliveryTarget>, Error> {
-        if let Some(holder) = Tell::holder(conn, key)? {
-            return Ok(Some(DeliveryTarget::Tell(holder)));
+    fn target(conn: &Db, key: &str) -> Result<Result<DeliveryTarget, &'static str>, Error> {
+        match Tell::listener(conn, key)? {
+            Listener::Hears(holder) => return Ok(Ok(DeliveryTarget::Tell(holder))),
+            Listener::Stopped(_) => return Ok(Err(STOPPED)),
+            Listener::Nobody => {}
         }
-        Ok(Record::last_of_pr(conn, key, Kind::Fix)?.map(DeliveryTarget::Reopen))
+        let Some(last) = Record::last_of_pr(conn, key, Kind::Fix)? else {
+            return Ok(Err("it has no fix session"));
+        };
+        Ok(if Tell::of(last.id.as_str(), key).stopped(conn)? {
+            Err(STOPPED)
+        } else {
+            Ok(DeliveryTarget::Reopen(last))
+        })
     }
 
     fn answered(conn: &Db, key: &str) -> Result<Answered, Error> {

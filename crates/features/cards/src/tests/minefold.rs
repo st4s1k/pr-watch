@@ -430,3 +430,20 @@ fn clear_summary_excludes_review_when_only_existing_critical_finding_remains() {
         "Comments, criteria, waits, questions, checks, your call: clear"
     );
 }
+
+#[test]
+fn a_change_handed_to_a_session_you_stopped_telling_is_with_no_session() {
+    let owner = |stopped: bool, state: &str| {
+        let mut tell = told_session();
+        tell["state"] = json!(state);
+        tell["stopped"] = json!(stopped);
+        let handed = json!([{"id": "h1", "open": true, "what": "Rename it", "by": "a terminal", "at": "2026-11-02T09:30:00Z"}]);
+        let live = json!([{"fix": true, "who": "API-12-orders", "text": "fix"}]);
+        let items = json!([point(9, "change", "1 change handed · you", "you")]);
+        let more = json!({"handed": handed, "live": live, "thread": {"tell": tell, "owners": {}}});
+        fold(&card(json!([]), items, more))["rows"][0]["owner"]["name"].clone()
+    };
+    assert_eq!(owner(false, "started"), "API-12");
+    assert_eq!(owner(true, "stopped"), "No session");
+    assert_eq!(owner(true, "off"), "No session", "Auto-fix is off");
+}

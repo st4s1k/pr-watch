@@ -235,16 +235,19 @@ impl Record {
             .unwrap_or("")
     }
 
+    fn session_in(row: &Row, col: usize) -> SqlResult<Option<SessionId>> {
+        let raw: String = row.get(col)?;
+        (!raw.is_empty())
+            .then(|| raw.parse())
+            .transpose()
+            .map_err(|err| SqlError::FromSqlConversionFailure(col, SqlType::Text, Box::new(err)))
+    }
+
+    pub(crate) fn host_in(row: &Row) -> SqlResult<Option<SessionId>> {
+        Self::session_in(row, 5)
+    }
+
     fn read(row: &Row) -> SqlResult<Record> {
-        let opt_session = |col: usize| -> SqlResult<Option<SessionId>> {
-            let raw: String = row.get(col)?;
-            (!raw.is_empty())
-                .then(|| raw.parse())
-                .transpose()
-                .map_err(|err| {
-                    SqlError::FromSqlConversionFailure(col, SqlType::Text, Box::new(err))
-                })
-        };
         let raw_conversation: String = row.get(6)?;
         let conversation = (!raw_conversation.is_empty())
             .then(|| raw_conversation.parse())
@@ -256,7 +259,7 @@ impl Record {
             key: row.get(2)?,
             pr: row.get(3)?,
             job: row.get(4)?,
-            host: opt_session(5)?,
+            host: Self::host_in(row)?,
             conversation,
             since: row.get(7)?,
             state: row.get(8)?,
@@ -280,7 +283,7 @@ impl Record {
             cli_why: row.get(24)?,
             cli_model: row.get(25)?,
             cli_effort: row.get(26)?,
-            continued_from: opt_session(27)?,
+            continued_from: Self::session_in(row, 27)?,
             ended_why: row.get(28)?,
         })
     }
@@ -656,8 +659,15 @@ impl Record {
         conn: &impl AsRx,
         id: &SessionId,
     ) -> Result<Option<Result<Record, UnreadRow>>, Error> {
+        Self::live_row(conn, id.as_str())
+    }
+
+    pub(crate) fn live_row(
+        conn: &impl AsRx,
+        id: &str,
+    ) -> Result<Option<Result<Record, UnreadRow>>, Error> {
         let rows = "sessions WHERE id = ?1 AND state != 'ended'";
-        Ok(Self::rows_of(conn, rows, &[id])?.pop())
+        Ok(Self::rows_of(conn, rows, &[&id])?.pop())
     }
 
     pub fn get(conn: &impl AsRx, id: &SessionId) -> Result<Option<Record>, Error> {

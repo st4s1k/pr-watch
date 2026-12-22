@@ -2,10 +2,12 @@ use prw_core::cli::provider::MockProvider;
 use prw_core::jira::ticket::{IssueType, Person, Ticket, TicketList, TicketStatus};
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
+use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
 use prw_core::spans::Spans;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_errors::Record;
+use prw_sessions::end::End;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
@@ -583,6 +585,38 @@ fn a_failed_sessions_read_follows_nothing() {
         .collect();
     assert_eq!(said.len(), 1, "{:?}", followed.logged);
     assert!(said[0].contains("no such table"), "{said:?}");
+}
+
+#[test]
+fn a_ticket_beside_a_damaged_session_goes_on_once_that_sessions_program_is_gone() {
+    let damage = |conn: &Db| {
+        crate::runparts::keep_unread_session(conn, "PRJ-30-shop-build", "PRJ-30");
+    };
+
+    let waits = follow_a_plan_with_no_agent_step("prw-check-damaged", |_, conn| damage(conn));
+    let goes_on = follow_a_plan_with_no_agent_step("prw-check-reaped", |state_dir, conn| {
+        damage(conn);
+        with_check_mocks(
+            state_dir,
+            clock::now(),
+            |sessions, programs| {
+                sessions
+                    .expect_info()
+                    .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+                programs
+                    .expect_docker_prune()
+                    .returning(|_| Err(prw_core::process::Failed::Said("no docker".into())));
+            },
+            |check| {
+                End::of(state_dir, check.run.sessions, check.run.programs)
+                    .reap(conn)
+                    .unwrap();
+            },
+        );
+    });
+
+    assert_eq!(waits.step, Some(Step::Plan), "{:?}", waits.lines);
+    assert_eq!(goes_on.step, Some(Step::Local), "{:?}", goes_on.logged);
 }
 
 #[test]

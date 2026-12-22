@@ -903,9 +903,33 @@ fn a_damaged_ended_row_is_no_live_session_and_a_damaged_live_one_ends_by_its_id(
     let damaged = Record::get_live(&conn, &runs).unwrap().unwrap();
     let damaged = damaged.unwrap_err();
     assert_eq!(damaged.id, "runs");
-    damaged.end(&mut conn).unwrap();
+    assert!(damaged.end(&mut conn).unwrap());
 
     assert!(Record::get_live(&conn, &runs).unwrap().is_none());
+    assert!(!damaged.end(&mut conn).unwrap(), "it had ended already");
+}
+
+#[test]
+fn a_damaged_row_whose_host_or_start_changed_since_the_read_is_not_ended() {
+    let mut conn = memory();
+    put(&mut conn, "runs", Kind::Chat, "", "", "working", 2);
+    damage(&mut conn, "runs");
+    let runs: SessionId = "runs".parse().unwrap();
+    let seen = |conn: &Db| Record::get_live(conn, &runs).unwrap().unwrap().unwrap_err();
+    for changed in ["host = 'runs-2'", "began = began + 60"] {
+        let before = seen(&conn);
+        conn.write(|tx| tx.exec(&format!("UPDATE sessions SET {changed}"), []))
+            .unwrap();
+
+        assert!(!before.end(&mut conn).unwrap(), "{changed}");
+        assert_eq!(seen(&conn).id, "runs", "{changed}");
+    }
+    conn.write(|tx| tx.exec("UPDATE sessions SET host = x'ff', began = 'soon'", []))
+        .unwrap();
+    assert!(
+        seen(&conn).end(&mut conn).unwrap(),
+        "a row nobody changed ends by its id also when neither can be read"
+    );
 }
 
 #[test]

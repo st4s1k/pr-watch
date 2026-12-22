@@ -107,6 +107,10 @@ fn a_session_that_cannot_be_read_is_told_github_is_back_once_it_is_read_again() 
     session(&mut world, "fix-2", OTHER, true);
     world.session_kind("fix-2", "unread");
     let mut unread = Mocks::default();
+    unread
+        .sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
     unread.sessions.expect_send().never();
     checked(&mut world, &unread);
     let kept = keep::Keep::on(&world.conn).notes("net").unwrap();

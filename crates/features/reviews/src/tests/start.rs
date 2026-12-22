@@ -1208,16 +1208,17 @@ mod parts {
     #[test]
     fn a_teammates_review_starts_beside_a_session_of_another_pr_that_cannot_be_read() {
         let mut w = World::new("unread-pre-lock");
-        let mocks = launch_taking(&mut w, std::time::Duration::ZERO);
         w.conn
             .write(|tx| {
                 tx.exec(
                     "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
-                     VALUES ('orders-302-review', 'unread', '', 'orders#302', '', '', '', 1, 'working')",
+                     VALUES ('orders-302-review', 'review', '', 'orders#302', '', 'orders-302-review', '', 1, 'working')",
                     [],
                 )
             })
             .unwrap();
+        w.runs_unread("orders-302-review");
+        let mocks = launch_taking(&mut w, std::time::Duration::ZERO);
 
         let started = w
             .ctx(|state_dir, sessions, programs, ctx| {

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session PR Watch cannot read is closed once its program is gone, so tickets go on by themselves
+
+- **Fixed** A session whose record PR Watch cannot read is now closed once its program is gone. Before, such a record stayed for ever: no ticket went on, and no finished ticket's checkout was removed, until someone repaired the database by hand. While its program still runs, everything waits as before.
+
 ### When `settled` stops half way, the session is told which ids are done and which are left
 
 - **Fixed** A fix session can settle several findings and comments with one word. When one of them fails, the answer now names the ones that are done and the ones that are left. Before, the session heard only the error and said the whole word again. A finding under debate then counted a second round for one answer, and could come to you as "3 rounds without agreement" too early.

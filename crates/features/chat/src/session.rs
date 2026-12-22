@@ -794,7 +794,9 @@ impl<'a> ChatSession<'a> {
             }
             Some(Err(damaged)) => {
                 damaged.log_once();
-                damaged.end(conn)?;
+                if !damaged.end(conn)? {
+                    return Ok(false);
+                }
                 damaged.id
             }
         };

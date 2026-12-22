@@ -5,7 +5,7 @@ use std::sync::{Mutex, PoisonError};
 use prw_core::log;
 use prw_core::session::Kind;
 use prw_store::store::{Db, Row, SqlError, SqlResult};
-use prw_types::TicketKey;
+use prw_types::{SessionId, TicketKey};
 use prw_usage::Pass;
 
 use crate::record::Record;
@@ -13,6 +13,19 @@ use crate::sessionkey::SessionKey;
 use crate::Error;
 
 static LOGGED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum HostRead {
+    NoHost,
+    Named(SessionId),
+    Unreadable,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Run {
+    pub host: HostRead,
+    pub began: Option<i64>,
+}
 
 #[derive(Debug)]
 pub struct UnreadRow {
@@ -23,6 +36,21 @@ pub struct UnreadRow {
     pub ended: bool,
     pub why: Error,
     pub pass: Option<Pass>,
+    pub(crate) run: Run,
+    pub(crate) may_be_starting: bool,
+}
+
+impl Run {
+    fn of(row: &Row) -> Self {
+        Self {
+            host: match Record::host_in(row) {
+                Ok(None) => HostRead::NoHost,
+                Ok(Some(host)) => HostRead::Named(host),
+                Err(_) => HostRead::Unreadable,
+            },
+            began: row.get(10).ok(),
+        }
+    }
 }
 
 impl UnreadRow {
@@ -35,6 +63,8 @@ impl UnreadRow {
             ended: Self::ended(row).unwrap_or(false),
             why: Error::Db(why),
             pass: Self::pass(row).ok(),
+            run: Run::of(row),
+            may_be_starting: Self::state(row).map_or(true, |state| state == "starting"),
         }
     }
 
@@ -50,13 +80,18 @@ impl UnreadRow {
         self.pr == pr || self.key.as_ref().is_some_and(of_ticket) || names_nothing
     }
 
-    pub fn end(&self, conn: &mut Db) -> Result<(), Error> {
+    pub fn end(&self, conn: &mut Db) -> Result<bool, Error> {
         conn.write(|tx| {
+            let same_run = Record::live_row(tx, &self.id)?
+                .is_some_and(|row| row.is_err_and(|kept| kept.run == self.run));
+            if !same_run {
+                return Ok(false);
+            }
             tx.exec(
                 "UPDATE sessions SET state = 'ended' WHERE id = ?1",
                 [&self.id],
             )?;
-            Ok(())
+            Ok(true)
         })
     }
 
@@ -83,8 +118,12 @@ impl UnreadRow {
         (read, unread)
     }
 
+    fn state(row: &Row) -> SqlResult<String> {
+        row.get(8)
+    }
+
     fn ended(row: &Row) -> SqlResult<bool> {
-        Ok(row.get::<_, String>(8)? == "ended")
+        Ok(Self::state(row)? == "ended")
     }
 
     fn pass(row: &Row) -> SqlResult<Pass> {

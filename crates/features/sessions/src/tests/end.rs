@@ -1,7 +1,8 @@
 use super::*;
+use crate::testhelp::TestSessions;
 use crate::trust::Trust;
 use crate::worked::Worked;
-use prw_store::store;
+use prw_store::store::{self, AsRx};
 use serde_json::json;
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -339,7 +340,7 @@ fn a_reaped_idle_session_keeps_idle_too_long_as_its_reason() {
 }
 
 #[test]
-fn a_session_that_cannot_be_read_is_left_alone_and_the_others_are_reaped() {
+fn a_session_that_cannot_be_read_stays_while_its_program_runs_and_the_others_are_reaped() {
     let dir = Dir::new("reap-unread");
     let state_dir = StateDir::new(&dir.0);
     let mut conn = store::open(&state_dir.db()).unwrap();
@@ -377,6 +378,168 @@ fn a_session_that_cannot_be_read_is_left_alone_and_the_others_are_reaped() {
     let live = Record::live_rows(&conn).unwrap();
     assert_eq!(live.len(), 1);
     assert_eq!(live[0].as_ref().unwrap_err().id, "orders-302-review");
+}
+
+const DAMAGED: &str = "fix-shop-9";
+const BEGAN: i64 = 1_000_000;
+
+struct Damaged {
+    dir: Dir,
+    conn: Db,
+}
+
+impl Damaged {
+    fn new(name: &str, state: &str) -> Self {
+        let dir = Dir::new(name);
+        let conn = store::open(&StateDir::new(&dir.0).db()).unwrap();
+        let mut made = Self { dir, conn };
+        TestSessions::damaged_running(&mut made.conn, &sid(DAMAGED)).unwrap();
+        made.set("state", &format!("'{state}'"));
+        made.set("began", &BEGAN.to_string());
+        made
+    }
+
+    fn set(&self, column: &str, value: &str) {
+        self.conn
+            .write(|tx| {
+                tx.exec(
+                    &format!("UPDATE sessions SET {column} = {value} WHERE id = ?1"),
+                    [DAMAGED],
+                )
+            })
+            .unwrap();
+    }
+
+    fn state(&self) -> String {
+        self.conn
+            .as_rx()
+            .query_opt(
+                "SELECT state FROM sessions WHERE id = ?1",
+                [DAMAGED],
+                |row| row.get(0),
+            )
+            .unwrap()
+            .unwrap()
+    }
+
+    fn reap(&mut self, host: &FakeHost, now: i64) -> Vec<String> {
+        let state_dir = StateDir::new(&self.dir.0);
+        let ((), said) = log::captured(|| reap_at(&state_dir, &mut self.conn, host, now));
+        said.into_iter()
+            .filter(|line| line.contains(DAMAGED))
+            .collect()
+    }
+
+    fn gone_host(&self) -> FakeHost {
+        FakeHost::gone(StateDir::new(&self.dir.0).db())
+    }
+}
+
+#[test]
+fn a_session_that_cannot_be_read_is_ended_once_its_program_is_gone() {
+    let mut world = Damaged::new("unread-gone", "working");
+    let asking = |conn: &Db| {
+        keep::Keep::on(conn)
+            .note_get(crate::event::ASKING, DAMAGED)
+            .unwrap()
+    };
+    keep::Keep::on(&world.conn)
+        .note_put(crate::event::ASKING, DAMAGED, "Which one?")
+        .unwrap();
+    assert!(Record::live(&world.conn).is_err());
+    let host = world.gone_host();
+
+    let said = world.reap(&host, BEGAN + 100_000);
+
+    assert_eq!(world.state(), "ended");
+    assert_eq!(Record::live(&world.conn).unwrap(), Vec::new());
+    assert_eq!(asking(&world.conn), None);
+    assert_eq!(*host.restarted.borrow(), 0, "what it did cannot be read");
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].starts_with("shop#9: its session fix-shop-9 could not be read: ")
+            && said[0].contains("unread")
+            && said[0].ends_with("; its program is gone, so it is closed"),
+        "{said:?}"
+    );
+    assert_eq!(world.reap(&host, BEGAN + 100_060), Vec::<String>::new());
+}
+
+#[test]
+fn a_session_that_cannot_be_read_and_has_no_host_is_ended() {
+    let mut world = Damaged::new("unread-no-host", "working");
+    world.set("host", "''");
+
+    world.reap(&FakeHost::new(&[]), BEGAN + 100_000);
+
+    assert_eq!(world.state(), "ended");
+}
+
+#[test]
+fn a_session_that_cannot_be_read_stays_while_its_program_runs_and_is_logged_once() {
+    let mut world = Damaged::new("unread-runs", "working");
+    let host = FakeHost::new(&[]);
+
+    let mut said = world.reap(&host, BEGAN + 100_000);
+    said.extend(world.reap(&host, BEGAN + 100_060));
+
+    assert_eq!(world.state(), "working");
+    assert!(Record::live(&world.conn).is_err());
+    assert_eq!(*host.ended.borrow(), 0);
+    assert_eq!(said.len(), 1, "told once: {said:?}");
+}
+
+#[test]
+fn a_session_whose_host_cannot_be_read_stays() {
+    let mut world = Damaged::new("unread-host", "working");
+    let host = world.gone_host();
+
+    for damage in ["x'ff'", "'../no host'"] {
+        world.set("host", damage);
+        world.reap(&host, BEGAN + 100_000);
+        assert_eq!(world.state(), "working", "{damage}");
+    }
+}
+
+#[test]
+fn a_damaged_session_that_may_still_be_starting_is_left_until_its_time_to_start_is_over() {
+    let mut world = Damaged::new("unread-starting", "starting");
+    let host = world.gone_host();
+
+    world.reap(&host, BEGAN);
+    assert_eq!(world.state(), "starting");
+
+    world.reap(&host, BEGAN + 100_000);
+    assert_eq!(world.state(), "ended");
+
+    world.set("state", "x'ff'");
+    world.reap(&host, BEGAN);
+    assert!(
+        Record::live(&world.conn).is_err(),
+        "a state that cannot be read may be a start"
+    );
+    world.reap(&host, BEGAN + 100_000);
+    assert_eq!(world.state(), "ended");
+}
+
+#[test]
+fn a_damaged_session_is_reaped_beside_a_good_one() {
+    let mut world = Damaged::new("unread-beside", "working");
+    let good = Record {
+        kind: prw_core::session::Kind::Plan,
+        key: crate::sessionkey::SessionKey::parse("T-20-plan"),
+        since: BEGAN,
+        ..Record::new(sid("T-20-plan"))
+    };
+    Record::claim(&mut world.conn, &good, false).unwrap();
+    let host = world.gone_host();
+
+    world.reap(&host, BEGAN + 100_000);
+
+    assert_eq!(world.state(), "ended");
+    let calls = host.restarted_calls.borrow();
+    assert_eq!(calls.len(), 1, "{calls:?}");
+    assert_eq!(calls[0].0, sid("T-20-plan"));
 }
 
 #[test]

@@ -1629,9 +1629,7 @@ mod unread {
         w.watched();
         w.running(ID);
         w.live(ID, Kind::Review, "working", NOW - 60);
-        w.conn
-            .write(|tx| tx.exec("UPDATE sessions SET kind = 'unread' WHERE id = ?1", [ID]))
-            .unwrap();
+        w.runs_unread(ID);
         w.picture(&Picture {
             key: OTHER.into(),
             head: "def4560".parse().ok(),
@@ -1740,9 +1738,7 @@ mod unread {
         w.watched();
         w.running(ID);
         w.live(ID, Kind::Review, "working", NOW - 60);
-        w.conn
-            .write(|tx| tx.exec("UPDATE sessions SET kind = 'unread' WHERE id = ?1", [ID]))
-            .unwrap();
+        w.runs_unread(ID);
         w.picture(&Picture {
             key: OTHER.into(),
             head: "def4560".parse().ok(),
@@ -1818,9 +1814,7 @@ mod unread {
         }
         if unreadable {
             w.live(ID, Kind::Review, "working", NOW - 60);
-            w.conn
-                .write(|tx| tx.exec("UPDATE sessions SET kind = 'unread' WHERE id = ?1", [ID]))
-                .unwrap();
+            w.runs_unread(ID);
         }
         w.reg.run_jobs_on(Arc::new(MockJobSpawning::starts_once(
             key,

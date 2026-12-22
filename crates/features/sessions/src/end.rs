@@ -23,14 +23,15 @@ use crate::record::Record;
 use crate::sender::{Sender, OPENED};
 use crate::sessionfolder::SessionFolder;
 use crate::trust::Trust;
+use crate::unreadrow::{HostRead, UnreadRow};
 use crate::Session;
 
 const START_GRACE_MARGIN: i64 = 30;
 const RESTART_GAP: i64 = 30;
 const UNHEARD: i64 = 60;
 
-fn start_grace() -> i64 {
-    i64::try_from(READY.as_secs()).unwrap_or(60) + START_GRACE_MARGIN
+fn in_start_grace(began: i64, now: i64) -> bool {
+    began > now - i64::try_from(READY.as_secs()).unwrap_or(60) - START_GRACE_MARGIN
 }
 const TRUST_ASKED: &str = "trust-asked";
 const TRUST_RESTARTED: &str = "trust-restarted";
@@ -333,16 +334,19 @@ impl<'a> End<'a> {
     fn reap_through(&self, lane: &impl Lane, host: &dyn Host) -> Result<(), Error> {
         let now = clock::now();
         let settings = Settings::of(self.state_dir);
-        let live: Vec<Record> = lane
-            .read(Record::live_rows)??
-            .into_iter()
-            .flatten()
-            .collect();
+        let (live, unread) = UnreadRow::apart(lane.read(Record::live_rows)??);
+        for row in unread {
+            if Self::unread_is_over(&row, host, now) {
+                self.end_unread(lane, row)?;
+            } else {
+                row.log_once();
+            }
+        }
         let mut slot_taken = live
             .iter()
             .any(|one| one.restarted && one.began + RESTART_GAP > now);
         for session in live {
-            let starting = session.state == "starting" && session.began + start_grace() > now;
+            let starting = session.state == "starting" && in_start_grace(session.began, now);
             let info = match session.host {
                 Some(ref sid) => host.info(sid),
                 None => Err(ClientError::NotRunning(String::new())),
@@ -380,6 +384,36 @@ impl<'a> End<'a> {
             } else if let Some(up) = up {
                 Self::open_again(lane, &session, host, up, now);
             }
+        }
+        Ok(())
+    }
+
+    fn unread_is_over(row: &UnreadRow, host: &dyn Host, now: i64) -> bool {
+        let starting = row.may_be_starting
+            && row
+                .run
+                .began
+                .is_some_and(|began| in_start_grace(began, now));
+        !starting
+            && match row.run.host {
+                HostRead::NoHost => true,
+                HostRead::Named(ref sid) => Life::of(&host.info(sid)) == Life::Gone,
+                HostRead::Unreadable => false,
+            }
+    }
+
+    fn end_unread(&self, lane: &impl Lane, row: UnreadRow) -> Result<(), Error> {
+        let closed = format!("{row}; its program is gone, so it is closed");
+        let ended = lane.write(move |db| {
+            let ended = row.end(db)?;
+            if let (true, Ok(id)) = (ended, row.id.parse()) {
+                crate::event::Event::clear_asking(db, &id);
+            }
+            Ok::<_, Error>(ended)
+        })??;
+        if ended {
+            log::action(&closed);
+            Images::of(self.state_dir, self.programs).prune();
         }
         Ok(())
     }

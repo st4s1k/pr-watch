@@ -166,6 +166,17 @@ impl World {
         self.conn.write(|tx| tx.exec(sql, [KEY])).unwrap();
     }
 
+    pub(crate) fn runs_unread(&mut self, id: &str) {
+        self.conn
+            .write(|tx| tx.exec("UPDATE sessions SET kind = 'unread' WHERE id = ?1", [id]))
+            .unwrap();
+        let host: prw_types::SessionId = id.parse().unwrap();
+        self.sessions
+            .expect_info()
+            .with(mockall::predicate::eq(host))
+            .returning(|_| Ok(serde_json::json!({ "attached": false })));
+    }
+
     pub(crate) fn gone_on_end(&mut self) {
         self.sessions
             .expect_info()

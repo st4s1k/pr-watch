@@ -2051,6 +2051,10 @@ fn a_review_starts_beside_a_live_session_of_another_pr_that_cannot_be_read() {
         .expect_start()
         .once()
         .returning(|_, _, _, _| Ok(()));
+    sessions
+        .expect_info()
+        .withf(|id| id.as_str() == "orders-302-review")
+        .returning(|_| Ok(serde_json::json!({})));
     let job = Job {
         kind: Kind::Review,
         repo: "orders",

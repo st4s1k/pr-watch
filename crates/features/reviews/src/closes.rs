@@ -373,7 +373,7 @@ impl<'a> Close<'a> {
             let session = match row {
                 Ok(session) => session,
                 Err(unread) => {
-                    log::action(&unread.to_string());
+                    unread.log_once();
                     continue;
                 }
             };

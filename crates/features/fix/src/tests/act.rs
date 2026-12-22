@@ -122,7 +122,13 @@ fn a_failed_list_of_sessions_starts_no_fix_session() {
         .reg
         .run_jobs_on(Arc::new(MockJobSpawning::starts_none()));
 
-    let log = log_of_a_check(&mut world, &Mocks::default());
+    let mut mocks = Mocks::default();
+    mocks
+        .sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
+
+    let log = log_of_a_check(&mut world, &mocks);
 
     assert_eq!(world.state(), Pr::Fixing);
     let named = log.iter().filter(|line| line.starts_with("fix: "));

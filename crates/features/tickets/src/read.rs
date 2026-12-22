@@ -598,6 +598,11 @@ pub fn all(read: &Value) -> Vec<&Value> {
     prw_store::claimed::rows(read).collect()
 }
 
+pub(crate) fn yours(rows: &[&Value], key: &str) -> bool {
+    rows.iter()
+        .any(|row| row["key"] == key && row["mine"] == true)
+}
+
 pub fn done(row: &Value) -> bool {
     row["category"] == DONE
 }

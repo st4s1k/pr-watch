@@ -27,6 +27,13 @@ impl OwedWord {
         }
     }
 
+    pub fn only_while_yours(self) -> bool {
+        match self {
+            OwedWord::Finish => false,
+            OwedWord::YoursAgain | OwedWord::PlanAgain => true,
+        }
+    }
+
     fn about(self) -> &'static str {
         match self {
             OwedWord::Finish => "finishing",

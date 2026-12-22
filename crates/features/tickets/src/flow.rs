@@ -238,7 +238,7 @@ impl Flow<'_> {
             now,
         }
         .run_on(conn, shelf);
-        lines.extend(TellOwed { run }.all(conn));
+        lines.extend(TellOwed { run }.all(conn, &rows));
         let gone = Gone {
             run,
             reg,

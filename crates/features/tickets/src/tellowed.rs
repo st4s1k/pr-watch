@@ -3,6 +3,7 @@ use prw_core::log::OrLog;
 use prw_pr::pictureshelf::PictureShelf;
 use prw_store::keep;
 use prw_store::store::Db;
+use serde_json::Value;
 
 use crate::heard::Heard;
 use crate::localwork::LocalWork;
@@ -25,15 +26,15 @@ impl TellOwed<'_> {
             .or_log("owed word note");
     }
 
-    pub(crate) fn all(&self, conn: &Db) -> Vec<String> {
+    pub(crate) fn all(&self, conn: &Db, rows: &[&Value]) -> Vec<String> {
         let mut lines = Vec::new();
         for word in OwedWord::ALL {
             let owed = keep::Keep::on(conn).notes(word.note()).unwrap_or_default();
             for (key, _) in owed {
-                if Ticket::of(conn, &key).step() == Some(word.owed_at()) {
-                    lines.extend(self.one(conn, &key, word).map(OwedOutcome::line));
-                } else {
+                if Ticket::of(conn, &key).step() != Some(word.owed_at()) {
                     Self::clear(conn, &key, word);
+                } else if !word.only_while_yours() || read::yours(rows, &key) {
+                    lines.extend(self.one(conn, &key, word).map(OwedOutcome::line));
                 }
             }
         }

@@ -27,6 +27,7 @@ const NOW: i64 = 1_000_000;
 const BUILDING: [&str; 3] = ["plan", "written", "build_it"];
 const SESSION: &str = "PRJ-31-orders-build";
 const GO_ON: &str = "Go on: the ticket is yours to work on again. Its PR #287 is open.";
+const GO_ON_WITH_THE_PLAN: &str = "Go on with the plan: the ticket is yours to work on again.";
 const LEFT: &str = "PRJ-31: build → not_yours: it is not yours in Jira any more";
 
 #[derive(Clone, Copy)]
@@ -90,6 +91,11 @@ fn never_asked() -> MockTicketBoard {
     board.expect_read_tickets().times(0);
     board.expect_read_ticket().times(0);
     board
+}
+
+fn row(key: &str, mine: bool) -> Value {
+    json!({"key": key, "title": "t", "mine": mine, "components": [],
+        "status": "In Progress", "category": "indeterminate"})
 }
 
 struct World {
@@ -156,13 +162,17 @@ impl World {
         board: &MockTicketBoard,
         mine: &[&str],
     ) -> Vec<String> {
-        let rows: Vec<Value> = mine
-            .iter()
-            .map(|key| {
-                json!({"key": key, "title": "t", "mine": true, "components": [],
-                    "status": "In Progress", "category": "indeterminate"})
-            })
-            .collect();
+        let rows: Vec<Value> = mine.iter().map(|key| row(key, true)).collect();
+        self.check_rows(parts, me, board, &rows)
+    }
+
+    fn check_rows(
+        &mut self,
+        parts: &RunParts,
+        me: &str,
+        board: &MockTicketBoard,
+        rows: &[Value],
+    ) -> Vec<String> {
         let live = Record::live(&self.conn).unwrap();
         Flow {
             run: &parts.run(&self.state_dir, Some(board)),
@@ -198,10 +208,26 @@ impl World {
             .unwrap();
         world.check(&never_asked(), &[KEY]);
         assert_eq!(world.step(KEY), Some(Step::Pr));
+        world.taken();
+        world
+    }
+
+    fn taken(&mut self) {
         for _ in 0..2 {
-            world.check(&Jira::Teammates.asked_once_for(1), &[]);
+            self.at_the_teammate();
         }
-        assert_eq!(world.step(KEY), Some(Step::NotYours));
+        assert_eq!(self.step(KEY), Some(Step::NotYours));
+    }
+
+    fn at_the_teammate(&mut self) -> Vec<String> {
+        self.check(&Jira::Teammates.asked_once_for(1), &[])
+    }
+
+    fn back_at_an_approval(name: &str) -> Self {
+        let mut world = Self::taken_with_an_open_pr(name);
+        world.session("waits_for_approval");
+        world.back(0);
+        assert_eq!(world.step(KEY), Some(Step::Pr));
         world
     }
 
@@ -224,6 +250,10 @@ impl World {
     }
 
     fn back(&mut self, sends: usize) -> Vec<String> {
+        self.back_with(GO_ON, sends)
+    }
+
+    fn back_with(&mut self, words: &'static str, sends: usize) -> Vec<String> {
         let parts = RunParts::with_sessions(|sessions| {
             sessions.expect_start().times(0);
             sessions
@@ -231,7 +261,7 @@ impl World {
                 .times(sends)
                 .with(
                     eq(SESSION.parse::<prw_types::SessionId>().unwrap()),
-                    eq(GO_ON),
+                    eq(words),
                 )
                 .returning(|_, _| Ok(()));
         });
@@ -390,4 +420,64 @@ fn a_ticket_that_comes_back_with_an_open_pr_and_no_session_starts_none() {
     let mut world = World::taken_with_an_open_pr("pr-alone");
     let back = world.back(0);
     assert_eq!(world.step(KEY), Some(Step::Pr), "{back:?}");
+}
+
+#[test]
+fn a_session_is_not_told_to_go_on_with_a_ticket_that_went_back_to_a_teammate() {
+    let mut world = World::back_at_an_approval("pr-teammate-again");
+    world.session_is("idle");
+
+    assert_eq!(world.at_the_teammate(), Vec::<String>::new());
+    assert_eq!(world.step(KEY), Some(Step::Pr));
+    assert_eq!(
+        world.at_the_teammate(),
+        ["PRJ-31: pr → not_yours: it is not yours in Jira any more"]
+    );
+    assert_eq!(world.step(KEY), Some(Step::NotYours));
+
+    world.back(1);
+    assert_eq!(world.step(KEY), Some(Step::Pr));
+    world.back(0);
+}
+
+#[test]
+fn one_odd_read_without_the_ticket_keeps_the_words_for_the_next_check() {
+    let mut world = World::back_at_an_approval("pr-odd-read");
+
+    world.at_the_teammate();
+    assert_eq!(world.step(KEY), Some(Step::Pr));
+
+    world.session_is("idle");
+    world.back(1);
+    world.back(0);
+}
+
+#[test]
+fn a_session_is_not_told_to_go_on_with_the_plan_of_a_ticket_that_went_back_to_a_teammate() {
+    let mut world = World::building("plan-teammate-again");
+    world.taken();
+    world.session("waits_for_approval");
+    world.back_with(GO_ON_WITH_THE_PLAN, 0);
+    assert_eq!(world.step(KEY), Some(Step::Plan));
+    world.session_is("idle");
+
+    assert_eq!(world.at_the_teammate(), Vec::<String>::new());
+    assert_eq!(world.step(KEY), Some(Step::Plan));
+    world.at_the_teammate();
+    assert_eq!(world.step(KEY), Some(Step::NotYours));
+
+    world.back_with(GO_ON_WITH_THE_PLAN, 1);
+    assert_eq!(world.step(KEY), Some(Step::Plan));
+    world.back_with(GO_ON_WITH_THE_PLAN, 0);
+}
+
+#[test]
+fn a_session_is_not_told_to_go_on_with_a_ticket_listed_as_a_teammates() {
+    let mut world = World::back_at_an_approval("pr-listed-teammates");
+    world.session_is("idle");
+
+    let lines = world.check_rows(&RunParts::new(), "me", &never_asked(), &[row(KEY, false)]);
+
+    assert_eq!(lines, Vec::<String>::new());
+    assert_eq!(world.step(KEY), Some(Step::Pr));
 }

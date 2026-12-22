@@ -27,6 +27,13 @@ fn a_word_that_was_typed_is_cleared_and_one_that_waits_is_kept() {
 }
 
 #[test]
+fn only_the_words_that_say_yours_again_ask_whose_the_ticket_is() {
+    assert!(!OwedWord::Finish.only_while_yours());
+    assert!(OwedWord::YoursAgain.only_while_yours());
+    assert!(OwedWord::PlanAgain.only_while_yours());
+}
+
+#[test]
 fn each_word_is_owed_at_its_own_step() {
     assert_eq!(OwedWord::Finish.owed_at(), Step::Finishing);
     assert_eq!(OwedWord::YoursAgain.owed_at(), Step::Pr);

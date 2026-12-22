@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A session that waited for an approval is not told to go on with a ticket that went back to a teammate meanwhile
+
+- **Fixed** You get a ticket back while its session waits for your approval, and then the ticket goes to a teammate again. After your answer, PR Watch no longer tells the session to go on with the teammate's ticket. The session is told once, when the ticket is yours again.
+
 ### With Automatic review off, PR Watch warns about a signed-out AI program when a rule of yours still starts reviews, and says so when nothing starts
 
 - **Fixed** With **Automatic review** off, a rule of yours that says **Full review** or **Comments only** still starts reviews. PR Watch now warns when these reviews cannot start: the AI program is signed out or not installed, or its sign-in ends soon. Before, you only saw that a review had not started for 10 minutes. Such a rule you add or change now also starts a check at once.

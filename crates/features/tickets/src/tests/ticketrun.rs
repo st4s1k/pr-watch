@@ -351,6 +351,52 @@ fn a_failed_finish_send_keeps_the_note_and_tells_on_the_next_check() {
 }
 
 #[test]
+fn a_merged_ticket_is_told_to_finish_also_when_it_is_a_teammates_by_then() {
+    for (name, rows) in [
+        (
+            "finish-listed-teammates",
+            json!([{"key": KEY, "title": "Fix it", "mine": false, "category": "indeterminate", "components": []}]),
+        ),
+        ("finish-not-listed", json!([])),
+    ] {
+        let (path, dir, mut conn, reg) = setup(name, true);
+        let data = Read::kept(&conn);
+        session_state(&conn, "waits_for_approval");
+        with_run(
+            &dir,
+            None,
+            None,
+            |sessions| {
+                sessions
+                    .expect_send()
+                    .times(1)
+                    .with(
+                        eq(SESSION.parse::<prw_types::SessionId>().unwrap()),
+                        function(|text: &str| text.contains("After the merge")),
+                    )
+                    .returning(|_, _| Ok(()));
+            },
+            |run| {
+                let flow = Flow {
+                    run,
+                    reg: &reg,
+                    now: T0 + 120,
+                };
+                flow.follow(&mut conn, &data);
+                assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::Finishing));
+
+                session_state(&conn, "idle");
+                let said = flow.follow(&mut conn, &json!({"rows": rows}));
+                let told = "PRJ-2: finishing: session PRJ-2-orders-build told".to_string();
+                assert!(said.contains(&told), "{name}: {said:?}");
+            },
+        );
+        drop(conn);
+        let _ = std::fs::remove_dir_all(path);
+    }
+}
+
+#[test]
 fn a_finishing_ticket_with_an_owed_note_is_told_even_without_a_prior_act() {
     struct NoAct;
     impl crate::shell::Act for NoAct {
@@ -1373,17 +1419,19 @@ fn a_live_session_at_a_prompt_is_told_after_it() {
         || Ok(()),
         |run| {
             let owed = TellOwed { run };
-            assert_eq!(owed.all(&conn), [TOLD_AFTER]);
+            let row = json!({"key": KEY, "mine": true});
+            let rows = [&row];
+            assert_eq!(owed.all(&conn, &rows), [TOLD_AFTER]);
             assert!(plan_again_note(&conn).is_some());
 
             session_state(&conn, "running");
             assert_eq!(
-                owed.all(&conn),
+                owed.all(&conn, &rows),
                 ["PRJ-2: yours again: session PRJ-2-orders-build told"]
             );
             assert_eq!(plan_again_note(&conn), None);
 
-            assert_eq!(owed.all(&conn), Vec::<String>::new());
+            assert_eq!(owed.all(&conn, &rows), Vec::<String>::new());
         },
     );
     drop(conn);
@@ -1394,7 +1442,13 @@ fn plan_again_dropped(name: &str, change: impl FnOnce(&mut Db, &Registry)) {
     let (path, dir, mut conn, reg) = plan_again_at_a_prompt(name);
     change(&mut conn, &reg);
 
-    let said = with_plan_again_words(&dir, 0, || Ok(()), |run| TellOwed { run }.all(&conn));
+    let row = json!({"key": KEY, "mine": true});
+    let said = with_plan_again_words(
+        &dir,
+        0,
+        || Ok(()),
+        |run| TellOwed { run }.all(&conn, &[&row]),
+    );
 
     assert_eq!(said, Vec::<String>::new());
     assert_eq!(plan_again_note(&conn), None);

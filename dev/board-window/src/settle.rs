@@ -53,6 +53,7 @@ const LOG: &str = "state/settle-resume.log";
 const GRANT_WAIT_MS: u64 = 2000;
 const GRANT_STEP_MS: u64 = 50;
 const CHECKS_LIMIT: usize = 46_080;
+const BLOCK_LIMIT: usize = 6_000;
 const TABLE: &str = "| Rule | Enforced by | The past mistake |\n|---|---|---|\n";
 
 fn is_path(point: &str, repo: &Path) -> bool {
@@ -84,6 +85,53 @@ fn is_path(point: &str, repo: &Path) -> bool {
             .exists(),
         None => repo.join(file).exists(),
     }
+}
+
+fn thousands(n: usize) -> String {
+    if n < 1000 {
+        return n.to_string();
+    }
+    format!("{},{:03}", thousands(n / 1000), n % 1000)
+}
+
+fn state_block_chars(text: &str) -> usize {
+    let mut lines = text
+        .split_inclusive('\n')
+        .skip_while(|l| l.trim_end() != "## State");
+    let head = lines.next().map_or(0, |l| l.chars().count());
+    let body: usize = lines
+        .take_while(|l| !l.starts_with("## "))
+        .map(|l| l.chars().count())
+        .sum();
+    head + body
+}
+
+fn too_long(s: &Settle, repo: &Path) -> Vec<String> {
+    let tools = repo.join("dev");
+    let mut said: Vec<String> = topics::open(&tools)
+        .iter()
+        .filter(|t| !(s.done && t.stem == s.topic))
+        .map(|t| (&t.stem, t.state.chars().count()))
+        .filter(|(_, chars)| *chars > topics::STATE_LIMIT)
+        .map(|(stem, chars)| {
+            format!(
+                "{stem}.md: its State line has {} characters, at most {}: say what is open now, git and the chat logs keep the history",
+                thousands(chars),
+                topics::STATE_LIMIT
+            )
+        })
+        .collect();
+    let own = DevHome::of(tools).join(format!("topics/{}.md", s.topic));
+    let block = fs::read_to_string(own).map_or(0, |t| state_block_chars(&t));
+    if !s.done && block > BLOCK_LIMIT {
+        said.push(format!(
+            "{}.md: its State block has {} characters, at most {}: keep what is in flight, what waits and for whom, and the next step",
+            s.topic,
+            thousands(block),
+            thousands(BLOCK_LIMIT)
+        ));
+    }
+    said
 }
 
 pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
@@ -161,6 +209,7 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
             said.push(format!("[Image #{n}]: no saved copy; copy it to ~/.pr-watch-dev/{copy} and put that path in points"));
         }
     }
+    said.extend(too_long(s, repo));
     said
 }
 

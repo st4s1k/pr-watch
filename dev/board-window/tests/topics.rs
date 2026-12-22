@@ -90,6 +90,25 @@ fn three_topics_two_open() {
 }
 
 #[test]
+fn the_start_list_cuts_a_long_line_and_a_long_state_at_200_characters() {
+    let topic = |line: String, state: String| prw_dev::topics::Topic {
+        stem: "x".into(),
+        name: "x".into(),
+        line,
+        state,
+        picture: None,
+    };
+    let (line, state) = ("ä".repeat(200), "→".repeat(200));
+    assert_eq!(
+        list(&[
+            topic(line.clone(), state.clone()),
+            topic(format!("{line}ä"), format!("{state}→")),
+        ]),
+        format!("- x: {line} ({state})\n- x: {line}… ({state}…)")
+    );
+}
+
+#[test]
 fn clear_gives_handover_then_list() {
     let w = World::new("handover");
     fs::write(w.tools().join("state/settle-handover.md"), "# Closed: x\n").unwrap();

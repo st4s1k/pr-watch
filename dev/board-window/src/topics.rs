@@ -149,7 +149,10 @@ pub fn list(topics: &[Topic]) -> String {
     }
     let lines: Vec<String> = topics
         .iter()
-        .map(|t| format!("- {}: {} ({})", t.name, t.line, t.state))
+        .map(|t| {
+            let (line, state) = (cut(&t.line, STATE_LIMIT), cut(&t.state, STATE_LIMIT));
+            format!("- {}: {line} ({state})", t.name)
+        })
         .collect();
     lines.join("\n")
 }
@@ -206,6 +209,7 @@ pub fn grouped(topics: Vec<Topic>) -> Vec<(TopicBucket, Vec<Topic>)> {
 }
 
 const CUT: usize = 90;
+pub const STATE_LIMIT: usize = 200;
 
 pub fn state_word(state: &str) -> &str {
     state
@@ -214,11 +218,11 @@ pub fn state_word(state: &str) -> &str {
         .unwrap_or(state)
 }
 
-fn cut(line: &str) -> String {
-    if line.chars().count() <= CUT {
+fn cut(line: &str, limit: usize) -> String {
+    if line.chars().count() <= limit {
         return line.to_string();
     }
-    let head: String = line.chars().take(CUT).collect();
+    let head: String = line.chars().take(limit).collect();
     format!("{}\u{2026}", head.trim_end())
 }
 
@@ -230,11 +234,14 @@ pub fn overview(topics: Vec<Topic>, _only_open: bool) -> String {
     let mut blocks = Vec::new();
     for (bucket, items) in groups {
         blocks.push(format!("{} ({})", bucket.label(), items.len()));
-        blocks.extend(
-            items
-                .iter()
-                .map(|t| format!("{} \u{b7} {}\n{}", t.name, bucket.label(), cut(&t.line))),
-        );
+        blocks.extend(items.iter().map(|t| {
+            format!(
+                "{} \u{b7} {}\n{}",
+                t.name,
+                bucket.label(),
+                cut(&t.line, CUT)
+            )
+        }));
     }
     blocks.join("\n\n")
 }

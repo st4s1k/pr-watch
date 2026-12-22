@@ -1015,3 +1015,84 @@ fn a_topic_file_with_two_state_headings_is_refused_naming_the_file() {
     fs::write(&file, "# a\n\n## State\n\nx\n").unwrap();
     assert_eq!(refusals(&saving("a"), &repo.0), Vec::<String>::new());
 }
+
+fn saved(repo: &Repo, s: &Settle) -> (Option<i32>, String) {
+    let out = repo.run("save", &serde_json::to_string(s).unwrap());
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stdout).trim_end().to_string(),
+    )
+}
+
+#[test]
+fn an_open_topic_with_a_state_over_200_characters_refuses_the_save() {
+    let repo = Repo::new("longstate");
+    topic_file(&repo, "a", "open");
+    for (word, filler) in [("open ", "ä"), ("asking ", "→")] {
+        let state = |chars: usize| format!("{word}{}", filler.repeat(chars - word.len()));
+        topic_file(&repo, "b", &format!("{}. Opened: 2026-12-17", state(201)));
+        assert_eq!(
+            saved(&repo, &saving("a")),
+            (
+                Some(1),
+                "b.md: its State line has 201 characters, at most 200: say what is open now, git and the chat logs keep the history".to_string()
+            )
+        );
+        assert!(!repo.flag().exists());
+        topic_file(&repo, "b", &format!("{}. Opened: 2026-12-17", state(200)));
+        assert_eq!(saved(&repo, &saving("a")).0, Some(0));
+        fs::remove_file(repo.flag()).unwrap();
+    }
+}
+
+#[test]
+fn the_saved_topics_own_long_state_is_refused_only_while_it_stays_open() {
+    let repo = Repo::new("ownlongstate");
+    topic_file(&repo, "a", &format!("open {}", "x".repeat(3_528)));
+    let mut s = saving("a");
+    let said = refusals(&s, &repo.0);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].starts_with("a.md: its State line has 3,533 characters"));
+    s.done = true;
+    assert_eq!(refusals(&s, &repo.0), Vec::<String>::new());
+}
+
+fn block_file(repo: &Repo, chars: usize, after: &str) {
+    let head = "## State\n\n";
+    let filler = "→".repeat(chars - head.len() - 1);
+    fs::create_dir_all(repo.tools().join("topics")).unwrap();
+    fs::write(
+        repo.tools().join("topics/a.md"),
+        format!("# a\n\nA topic.\nState: open\n\n{head}{filler}\n{after}"),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_state_block_over_6000_characters_refuses_the_save_of_an_open_topic() {
+    let repo = Repo::new("longblock");
+    let mut s = saving("a");
+    for after in ["", "## Dig\n\nfacts\n"] {
+        block_file(&repo, 6_001, after);
+        assert_eq!(
+            saved(&repo, &s),
+            (
+                Some(1),
+                "a.md: its State block has 6,001 characters, at most 6,000: keep what is in flight, what waits and for whom, and the next step".to_string()
+            )
+        );
+        block_file(&repo, 6_000, after);
+        assert_eq!(refusals(&s, &repo.0), Vec::<String>::new());
+    }
+    block_file(&repo, 6_001, "");
+    s.done = true;
+    assert_eq!(saved(&repo, &s).0, Some(0));
+    assert!(!repo.tools().join("topics/a.md").exists());
+}
+
+#[test]
+fn a_long_dig_after_a_short_state_block_is_no_refusal() {
+    let repo = Repo::new("longdig");
+    block_file(&repo, 100, &format!("## Dig\n\n{}\n", "x".repeat(20_000)));
+    assert_eq!(refusals(&saving("a"), &repo.0), Vec::<String>::new());
+}

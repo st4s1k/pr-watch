@@ -308,6 +308,98 @@ fn parks_with_no_count_for_real() {
     )));
 }
 
+fn left_with_hook(name: &str, hook: &str) -> Made {
+    let mut m = made(name, &[]);
+    m.built(&[("devboard/y.ts", "built\n")]);
+    let hooks = PathBuf::from(git(&m.tree, &["rev-parse", "--git-common-dir"])).join("hooks");
+    let path = hooks.join("pre-commit");
+    write(&path, hook);
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    git(
+        &m.tree,
+        &["config", "core.hooksPath", hooks.to_str().unwrap()],
+    );
+    write(&m.tree.join("dev/half.ts"), "left uncommitted\n");
+    write(&m.tree.join("dev/devboard/y.ts"), "changed after\n");
+    m
+}
+
+const REFUSES: &str = "#!/bin/sh\n[ \"$(git symbolic-ref -q HEAD)\" = refs/heads/queue ] && exit 0\necho 'dev/half.ts:1: a hit'\necho 'Commit refused: made up.' >&2\nexit 1\n";
+
+#[test]
+fn what_the_commit_hook_refuses_goes_on_a_stopped_branch_and_never_on_the_items() {
+    let m = left_with_hook("parks-refused", REFUSES);
+    let built = m.clone(&["rev-parse", BRANCH]);
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).park_item(
+        ITEM,
+        BRANCH,
+        "the build session says: not now",
+    );
+    let log = log(&m.w.q);
+    assert_eq!(m.clone(&["rev-parse", BRANCH]), built, "{log}");
+    let kept = m.clone(&["branch", "--list", "stopped/*", "--format=%(refname:short)"]);
+    assert!(kept.starts_with("stopped/tools-"), "{kept:?}: {log}");
+    assert_eq!(kept.lines().count(), 1, "{kept}");
+    assert_eq!(m.clone(&["rev-parse", &format!("{kept}~1")]), built);
+    for (path, text) in [
+        ("dev/half.ts", "left uncommitted"),
+        ("dev/devboard/y.ts", "changed after"),
+    ] {
+        assert_eq!(m.clone(&["show", &format!("{kept}:{path}")]), text);
+    }
+    assert!(
+        log.lines()
+            .any(|line| line.contains(&kept) && line.contains("Commit refused: made up.")),
+        "{log}"
+    );
+    assert_eq!(m.origin(&["branch", "--list", "stopped/*"]), "");
+    assert!(!m.tree.exists());
+}
+
+#[test]
+fn what_the_commit_hook_accepts_goes_on_the_items_branch() {
+    let m = left_with_hook("parks-accepted", "#!/bin/sh\necho 'the hook ran' >&2\n");
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).park_item(
+        ITEM,
+        BRANCH,
+        "the build session says: not now",
+    );
+    let log = log(&m.w.q);
+    assert_eq!(
+        m.clone(&["log", "--format=%s", "-2", BRANCH]),
+        "Parked: what the session left uncommitted\nThe item",
+        "{log}"
+    );
+    for (path, text) in [
+        ("dev/half.ts", "left uncommitted"),
+        ("dev/devboard/y.ts", "changed after"),
+    ] {
+        assert_eq!(m.clone(&["show", &format!("{BRANCH}:{path}")]), text);
+    }
+    assert_eq!(m.clone(&["branch", "--list", "stopped/*"]), "");
+    assert!(log.contains("the hook ran"), "{log}");
+    assert!(!m.tree.exists());
+}
+
+#[test]
+fn a_park_says_when_refused_work_could_not_be_kept() {
+    let m = left_with_hook("parks-unkept", REFUSES);
+    m.clone(&["branch", "stopped"]);
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).park_item(
+        ITEM,
+        BRANCH,
+        "the build session says: not now",
+    );
+    let log = log(&m.w.q);
+    assert!(
+        log.lines().any(|line| {
+            line.contains("could not keep what the session left uncommitted")
+                && line.contains("Commit refused: made up.")
+        }),
+        "{log}"
+    );
+}
+
 #[test]
 fn only_the_version_clashes() {
     let mut m = made(

@@ -684,21 +684,47 @@ impl LandRun for Real {
             return;
         }
         self.git(&tree, &["rebase", "--abort"]);
-        if !self
+        if self
             .git(&tree, &["status", "--porcelain"])
             .stdout
             .is_empty()
-            && self.ok(&tree, &["add", "-A"])
+            || !self.ok(&tree, &["add", "-A"])
         {
-            self.logged(
-                &tree,
-                &[
-                    "commit",
-                    "-q",
-                    "-m",
-                    "Parked: what the session left uncommitted",
-                ],
-            );
+            return;
+        }
+        let made = self.git(
+            &tree,
+            &[
+                "commit",
+                "-q",
+                "-m",
+                "Parked: what the session left uncommitted",
+            ],
+        );
+        self.errors(&made.stderr);
+        if made.ok() {
+            return;
+        }
+        let refused = made
+            .stderr
+            .trim()
+            .lines()
+            .last()
+            .unwrap_or("git commit gave no reason");
+        let kept = self
+            .ship
+            .borrow()
+            .q
+            .branch
+            .keep_work(&tree, "tools", "Parked");
+        match kept {
+            Ok(Some(branch)) => self.say(&format!(
+                "  kept what the session left uncommitted: branch {branch} (not on the item's branch: {refused})"
+            )),
+            Ok(None) => {}
+            Err(why) => self.say(&format!(
+                "  could not keep what the session left uncommitted ({why}; not on the item's branch: {refused})"
+            )),
         }
     }
 

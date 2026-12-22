@@ -201,7 +201,7 @@ impl OneItem<'_> {
                 .cloud
                 .local_branches(&sha)
                 .into_iter()
-                .filter(|branch| branch != "main")
+                .filter(|branch| branch != "main" && !branch.starts_with("stopped/"))
                 .any(|branch| self.cloud.push_branch(&branch));
             if !pushed {
                 return Some(sha);

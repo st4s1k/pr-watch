@@ -3573,6 +3573,27 @@ fn a_commit_no_branch_can_push_sends_the_build_to_the_mac_with_one_line() {
 }
 
 #[test]
+fn a_stopped_branch_that_holds_the_commit_is_never_pushed() {
+    let mut both = cloud_plan_kit("cherry-pick 4d3f7fd1b");
+    both.branches = vec!["stopped/tools-1".into(), "tools/first-item".into()];
+    run(&mut both);
+    assert_eq!(both.pushed, ["tools/first-item"]);
+    assert!(cloud_asked(&both));
+    let mut only = cloud_plan_kit("cherry-pick 4d3f7fd1b");
+    only.branches = vec!["stopped/tools-1".into()];
+    run(&mut only);
+    assert!(only.pushed.is_empty(), "{:?}", only.pushed);
+    assert!(!cloud_asked(&only));
+    assert!(
+        only.says(
+            "  the plan names 4d3f7fd1b, which is not on origin, so this build runs on this machine"
+        ),
+        "{:?}",
+        only.said
+    );
+}
+
+#[test]
 fn commits_on_origin_and_words_that_are_no_commit_here_push_nothing() {
     let mut on = cloud_plan_kit("cherry-pick 4d3f7fd1b");
     on.cloud.off_origin = false;

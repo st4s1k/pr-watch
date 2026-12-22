@@ -46,7 +46,7 @@ no line, or a file whose first heading differs from its line.
 
 ### One session PR Watch cannot read no longer makes every other ticket look as if it never had a session
 
-- **Fixed** When PR Watch cannot read one saved session, only that session's own ticket is affected. Other tickets keep their Ended state, Resume and past sessions. Before, one such session hid these on every ticket.
+- **Fixed** When PR Watch cannot read one saved session, every other ticket keeps its Ended state, Resume and past sessions. Before, one such session hid these on every ticket.
 
 ### A story waits for main's checks when GitHub's answer about main was lost
 

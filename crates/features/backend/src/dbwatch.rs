@@ -28,7 +28,7 @@ const REOPEN: Duration = Duration::from_secs(1);
 const SPAN: &str = "page.read";
 
 pub type SliceReader = Arc<dyn Fn() -> Result<Slices, FailedRead> + Send + Sync>;
-pub type HealthHook = Arc<dyn Fn(ReadHealth) + Send + Sync>;
+pub type HealthHook = Arc<dyn Fn(ReadHealth) -> bool + Send + Sync>;
 pub type AsksHandler = Arc<dyn Fn() + Send + Sync>;
 pub type Repaint = Arc<dyn Fn() + Send + Sync>;
 
@@ -261,17 +261,28 @@ impl DbWatch {
             }
         };
         match (health, &self.health) {
-            (Some(health), Some(hook)) => self.tell(hook, health, stop).await,
+            (Some(health), Some(hook)) => self.tell(hook, health, faults, stop).await,
             _ => true,
         }
     }
 
-    async fn tell(&self, hook: &HealthHook, health: ReadHealth, stop: &CancellationToken) -> bool {
+    async fn tell(
+        &self,
+        hook: &HealthHook,
+        health: ReadHealth,
+        faults: &mut ReadFaults,
+        stop: &CancellationToken,
+    ) -> bool {
         let hook = Arc::clone(hook);
         let mut handle = tokio::task::spawn_blocking(move || hook(health));
         tokio::select! {
             () = stop.cancelled() => false,
-            _ = &mut handle => !stop.is_cancelled(),
+            kept = &mut handle => {
+                if kept.unwrap_or(false) {
+                    faults.kept();
+                }
+                !stop.is_cancelled()
+            }
         }
     }
 

@@ -7,10 +7,18 @@ use crate::readhealth::ReadHealth;
 
 pub const AGAIN: Duration = Duration::from_secs(2);
 
+#[derive(Debug, Default, PartialEq, Eq)]
+enum Told {
+    #[default]
+    Nothing,
+    Unkept,
+    Kept,
+}
+
 #[derive(Debug, Default)]
 pub struct ReadFaults {
     row: u32,
-    told: bool,
+    told: Told,
     worked: bool,
     page_failed: bool,
     reading: ReadKind,
@@ -21,16 +29,23 @@ impl ReadFaults {
     pub fn failed(&mut self, now: Instant, why: String) -> Option<ReadHealth> {
         self.row += 1;
         self.page_failed |= self.reading == ReadKind::Full;
-        match self.row {
-            1 => {
-                self.again = Some((now + AGAIN, self.reading));
-                None
-            }
-            2 => {
-                self.told = true;
+        if self.row == 1 {
+            self.again = Some((now + AGAIN, self.reading));
+            return None;
+        }
+        match self.told {
+            Told::Nothing => {
+                self.told = Told::Unkept;
                 Some(ReadHealth::Failing(why))
             }
-            _ => None,
+            Told::Unkept => Some(ReadHealth::StillFailing(why)),
+            Told::Kept => None,
+        }
+    }
+
+    pub fn kept(&mut self) {
+        if self.told == Told::Unkept {
+            self.told = Told::Kept;
         }
     }
 
@@ -41,9 +56,9 @@ impl ReadFaults {
         self.page_failed = false;
         self.row = 0;
         self.again = None;
-        let tell = !self.worked || self.told;
+        let tell = !self.worked || self.told != Told::Nothing;
         self.worked = true;
-        self.told = false;
+        self.told = Told::Nothing;
         tell.then_some(ReadHealth::Works)
     }
 

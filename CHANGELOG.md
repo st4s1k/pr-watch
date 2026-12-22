@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When the window cannot read its page because the database does not open, the log says why
+
+- **Fixed** When the window fails twice in a row to read its page, the actions log now gives the reason, once per outage. When the database does not open, the failure cannot be put in Errors either, and the log says that too. PR Watch then tries to put it in Errors at each later read that fails, until it is there. Before, the failure was lost, and nothing said why the window stood still.
+
 ### Delete branch on a merged PR names the commits pushed to it after the merge
 
 - **Fixed** When someone pushed to a merged PR's branch after the merge, its button now says so, as in **Delete branch · 2 new commits**. The question lists those commits before the branch goes. Before, they were deleted with no word.

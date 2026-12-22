@@ -181,6 +181,7 @@ struct Rig {
     fails: Arc<AtomicUsize>,
     panics: Arc<AtomicUsize>,
     told: Arc<Mutex<Vec<ReadHealth>>>,
+    unkept: Arc<AtomicUsize>,
     heard: Arc<Notify>,
     slices: Arc<ArcSwap<Slices>>,
     icon_reads: Arc<AtomicUsize>,
@@ -224,6 +225,7 @@ impl Rig {
         let fails = Arc::new(AtomicUsize::new(0));
         let panics = Arc::new(AtomicUsize::new(0));
         let told = Arc::new(Mutex::new(Vec::new()));
+        let unkept = Arc::new(AtomicUsize::new(0));
         let heard = Arc::new(Notify::new());
         let slices = SliceStore::new_store();
         let read_count = Arc::clone(&reads);
@@ -253,6 +255,7 @@ impl Rig {
             })
         });
         let told_list = Arc::clone(&told);
+        let to_drop = Arc::clone(&unkept);
         let heard_wake = Arc::clone(&heard);
         let ask_count = Arc::clone(&asks);
         let frame_count = Arc::clone(&frames);
@@ -279,6 +282,7 @@ impl Rig {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .push(health);
             heard_wake.notify_one();
+            !Rig::take(&to_drop)
         }));
         if with_icon {
             let count = Arc::clone(&icon_reads);
@@ -299,6 +303,7 @@ impl Rig {
             fails,
             panics,
             told,
+            unkept,
             heard,
             slices,
             icon_reads,
@@ -380,6 +385,18 @@ impl Rig {
 
     fn fail_next(&self, count: usize) {
         self.fails.store(count, Ordering::SeqCst);
+    }
+
+    fn keep_none_of_next(&self, count: usize) {
+        self.unkept.store(count, Ordering::SeqCst);
+    }
+
+    async fn press_and_read(&self) -> usize {
+        let number = self.reads() + 1;
+        self.press.notify_one();
+        self.read_number(number).await;
+        self.pass(SECOND).await;
+        number
     }
 
     async fn counted(&self, number: usize) -> Instant {
@@ -914,6 +931,56 @@ async fn a_good_read_after_a_told_fault_tells_works_again_once() {
         [
             ReadHealth::Works,
             ReadHealth::Failing(format!("read {} broke", base + 2)),
+            ReadHealth::Works
+        ]
+    );
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_fault_that_was_not_kept_is_told_again_at_each_failure_until_it_is_kept() {
+    let rig = Rig::start("unkept", false).await;
+    let base = rig.reads();
+    let mut told = vec![
+        ReadHealth::Works,
+        ReadHealth::Failing(format!("read {} broke", base + 2)),
+    ];
+    rig.keep_none_of_next(1);
+    rig.fail_next(4);
+    rig.press.notify_one();
+    rig.read_number(base + 2).await;
+    rig.hears(2).await;
+    rig.pass(10 * SECOND).await;
+    assert_eq!(rig.reads(), base + 2, "a third read with no change");
+    assert_eq!(rig.told(), told);
+
+    let third = rig.press_and_read().await;
+    told.push(ReadHealth::StillFailing(format!("read {third} broke")));
+    assert_eq!(rig.told(), told);
+
+    rig.press_and_read().await;
+    assert_eq!(rig.told(), told);
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_good_read_after_a_fault_that_was_never_kept_tells_works_again_once() {
+    let rig = Rig::start("never-kept", false).await;
+    let base = rig.reads();
+    rig.keep_none_of_next(2);
+    rig.fail_next(3);
+    rig.press.notify_one();
+    rig.read_number(base + 2).await;
+    rig.hears(2).await;
+    let third = rig.press_and_read().await;
+    rig.press_and_read().await;
+    rig.press_and_read().await;
+    assert_eq!(
+        rig.told(),
+        [
+            ReadHealth::Works,
+            ReadHealth::Failing(format!("read {} broke", base + 2)),
+            ReadHealth::StillFailing(format!("read {third} broke")),
             ReadHealth::Works
         ]
     );

@@ -62,20 +62,32 @@ impl AppLock {
         }))
     }
 
-    pub fn is_running(state_dir: &StateDir) -> bool {
+    pub fn is_running(state_dir: &StateDir) -> Result<bool, Failure> {
         let path = state_dir.app_lock();
         let file = match OpenOptions::new().read(true).write(true).open(&path) {
             Ok(file) => file,
-            Err(why) if why.kind() == ErrorKind::NotFound => return false,
-            Err(_) => return false,
+            Err(why) if why.kind() == ErrorKind::NotFound => return Ok(false),
+            Err(why) => return Err(Self::open_failed(&why)),
         };
         let mut lock = fd_lock::RwLock::new(file);
-        let running = matches!(lock.try_write(), Err(why) if why.kind() == ErrorKind::WouldBlock);
-        running
+        let tried = lock.try_write();
+        match tried {
+            Ok(_) => Ok(false),
+            Err(why) if why.kind() == ErrorKind::WouldBlock => Ok(true),
+            Err(why) => Err(Self::lock_failed(&why)),
+        }
     }
 
     pub fn since(&self) -> i64 {
         self.since
+    }
+
+    fn open_failed(why: &std::io::Error) -> Failure {
+        usage(format!("app lock open failed: {why}"))
+    }
+
+    fn lock_failed(why: &std::io::Error) -> Failure {
+        usage(format!("app lock failed: {why}"))
     }
 
     fn open_lock_file(path: &Path) -> Result<File, Failure> {
@@ -86,9 +98,7 @@ impl AppLock {
             use std::os::unix::fs::OpenOptionsExt;
             options.mode(0o600);
         }
-        let file = options
-            .open(path)
-            .map_err(|why| usage(format!("app lock open failed: {why}")))?;
+        let file = options.open(path).map_err(|why| Self::open_failed(&why))?;
         set_private_file_mode(path)
             .map_err(|why| usage(format!("app lock permissions failed: {why}")))?;
         Ok(file)
@@ -130,7 +140,7 @@ impl AppLock {
                     std::thread::sleep(POLL);
                 }
                 Err(why) => {
-                    let _ = ready.send(Err(usage(format!("app lock failed: {why}"))));
+                    let _ = ready.send(Err(Self::lock_failed(&why)));
                     return;
                 }
             }

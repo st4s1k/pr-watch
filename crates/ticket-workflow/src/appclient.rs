@@ -40,7 +40,7 @@ impl<'a> AppClient<'a> {
     }
 
     pub fn quit(&self) -> Reply {
-        if !AppLock::is_running(self.0) {
+        if !AppLock::is_running(self.0)? {
             return Ok("PR Watch is not running\n".into());
         }
         let db = Store::open_cli(self.0, Role::TicketWorkflow).map_err(usage)?;
@@ -55,7 +55,7 @@ impl<'a> AppClient<'a> {
         }
         let began = clock::begin();
         while began.elapsed() < STOP_WAIT {
-            if !AppLock::is_running(self.0) {
+            if !AppLock::is_running(self.0)? {
                 return Ok("PR Watch stopped\n".into());
             }
             std::thread::sleep(POLL);
@@ -66,7 +66,7 @@ impl<'a> AppClient<'a> {
     pub fn press(&self, button: LoopButton, json: bool) -> Reply {
         let word = button.word().as_str();
         let power = |on: bool| if on { "on" } else { "shut down" };
-        let answer: Value = if AppLock::is_running(self.0) {
+        let answer: Value = if AppLock::is_running(self.0)? {
             let db = Store::open_cli(self.0, Role::TicketWorkflow).map_err(usage)?;
             let ask = match button {
                 LoopButton::Status => Ask::Status,

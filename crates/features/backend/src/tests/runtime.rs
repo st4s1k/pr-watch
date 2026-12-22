@@ -302,7 +302,7 @@ async fn a_stopped_check_that_still_runs_asks_the_window_for_a_restart_and_the_s
 
     assert_eq!(asked, Ok(Leave::Restart));
     assert!(
-        AppLock::is_running(&state_dir),
+        AppLock::is_running(&state_dir).unwrap(),
         "the lock went while a part still runs"
     );
     drop(let_go);
@@ -322,7 +322,7 @@ async fn a_stop_with_no_stopped_check_frees_the_lock() {
 
     runtime.shutdown("test").await;
 
-    assert!(!AppLock::is_running(&state_dir));
+    assert!(!AppLock::is_running(&state_dir).unwrap());
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -1560,7 +1560,7 @@ async fn a_database_from_a_newer_build_stops_the_start_and_the_actions_log_says_
         .err();
 
     let actions = fs::read_to_string(state_dir.log(log::ACTIONS)).unwrap_or_default();
-    let running = AppLock::is_running(&state_dir);
+    let running = AppLock::is_running(&state_dir).unwrap();
     let _ = fs::remove_dir_all(&dir);
     let why = failed.map(|failure| failure.line).unwrap_or_default();
     assert!(why.contains("is from a newer PR Watch"), "{why}");

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Uninstall and Quit from the terminal stop when they cannot tell whether PR Watch runs
+
+- **Fixed** `prw uninstall`, `prw quit` and words like `prw shutdown` now stop with the reason when they cannot tell whether PR Watch runs. Before, they took it as not running, and an uninstall could delete PR Watch's files while the app still used them.
+
 ### A locked keychain is no longer called a missing Jira login on a ticket, a reference page and in a session
 
 - **Fixed** When the Mac's keychain is locked, a ticket's comments, its pictures and a Confluence reference page say what the keychain answered. Before, they said that there is no Jira login, so you could paste a new token for nothing. A session whose words did not go up to Jira hears the one reason. When it is the keychain, the session is told to run its command again later.

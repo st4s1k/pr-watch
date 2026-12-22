@@ -672,6 +672,24 @@ mod the_waiting_prs_hook_of_the_real_home {
 }
 
 #[test]
+fn uninstall_deletes_nothing_when_the_app_lock_cannot_be_read() {
+    let w = World::new(&signed_in());
+    fs::write(w.s.state().join("config.json"), "{}").unwrap();
+    fs::create_dir_all(w.s.state().join("app.lock")).unwrap();
+    let before = snapshot(&w.s);
+
+    let stopped = w.prw(&["uninstall"]);
+
+    assert_ne!(stopped.code, 0, "{}", stopped.out);
+    assert!(
+        stopped.err.contains("app lock open failed: "),
+        "{}",
+        stopped.err
+    );
+    assert_eq!(snapshot(&w.s), before);
+}
+
+#[test]
 fn an_uninstall_run_in_the_home_folder_with_a_dot_as_state_folder_removes_nothing() {
     let w = World::new(&signed_in());
     w.s.github_token("github.com", Some("tok-gh"));
@@ -705,9 +723,10 @@ fn an_uninstall_that_is_refused_leaves_the_app_running() {
     assert!(typed.err.contains("letter.txt"), "{}", typed.err);
     assert!(pressed.body.contains("letter.txt"), "{}", pressed.body);
     std::thread::sleep(std::time::Duration::from_millis(1500));
-    assert!(prw_store::applock::AppLock::is_running(
-        &prw_types::statedir::StateDir::new(w.s.state())
-    ));
+    assert!(
+        prw_store::applock::AppLock::is_running(&prw_types::statedir::StateDir::new(w.s.state()))
+            .unwrap()
+    );
     drop(server);
     assert!(w.s.state().join("letter.txt").is_file());
 }

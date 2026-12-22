@@ -4,6 +4,8 @@ use common::ghworld::{open_list, user, world_for};
 use common::server::Server;
 use common::shape::reads;
 use common::PRW;
+use prw_store::power::Power;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
@@ -43,6 +45,30 @@ fn app_backend_saves_ui_refuses_unknown_and_stops_on_quit() {
         "ticket-workflow quit stops the runtime"
     );
     server.stop();
+}
+
+#[test]
+fn quit_names_the_app_lock_it_cannot_read() {
+    let s = Sandbox::new(PRW);
+    std::fs::create_dir_all(StateDir::new(s.state()).app_lock()).unwrap();
+
+    let quit = s.prw(&["quit"]);
+
+    assert_ne!(quit.code, 0, "{}", quit.out);
+    assert!(quit.err.contains("app lock open failed: "), "{}", quit.err);
+}
+
+#[test]
+fn shutdown_keeps_nothing_when_the_app_lock_cannot_be_read() {
+    let s = Sandbox::new(PRW);
+    let state = StateDir::new(s.state());
+    std::fs::create_dir_all(state.app_lock()).unwrap();
+
+    let down = s.prw(&["shutdown"]);
+
+    assert_ne!(down.code, 0, "{}", down.out);
+    assert!(down.err.contains("app lock open failed: "), "{}", down.err);
+    assert_eq!(Power::of(&state).read(), Ok(false), "shutdown was kept");
 }
 
 const T0: &str = "2026-11-02T10:00:00Z";

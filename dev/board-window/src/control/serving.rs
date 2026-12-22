@@ -32,7 +32,10 @@ impl Serving {
     pub fn read(table: Option<&[Proc]>, state: &StateDir) -> Serving {
         let running = match table {
             Some(procs) => Self::runs(procs),
-            None => AppLock::is_running(state),
+            None => match AppLock::is_running(state) {
+                Ok(running) => running,
+                Err(_) => return Serving::Unread,
+            },
         };
         if !running || !state.db().is_file() {
             return Serving::Silent;

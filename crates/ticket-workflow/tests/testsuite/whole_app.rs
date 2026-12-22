@@ -506,10 +506,10 @@ mod server_ends {
         let s = Sandbox::new(PRW);
         let state = StateDir::new(s.state());
         let server = Server::start(&s, &[]);
-        assert!(server.is_running() && AppLock::is_running(&state));
+        assert!(server.is_running() && AppLock::is_running(&state).unwrap());
         drop(server);
         assert!(
-            !AppLock::is_running(&state),
+            !AppLock::is_running(&state).unwrap(),
             "the server of a passing test still runs"
         );
     }
@@ -520,11 +520,11 @@ mod server_ends {
         let state = StateDir::new(s.state());
         let _ = catch_unwind(AssertUnwindSafe(|| {
             let server = Server::start(&s, &[]);
-            assert!(server.is_running() && AppLock::is_running(&state));
+            assert!(server.is_running() && AppLock::is_running(&state).unwrap());
             panic!("a failed test");
         }));
         assert!(
-            !AppLock::is_running(&state),
+            !AppLock::is_running(&state).unwrap(),
             "the server of a failed test still runs"
         );
     }

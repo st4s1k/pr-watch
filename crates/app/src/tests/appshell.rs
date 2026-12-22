@@ -38,10 +38,10 @@ fn runtime_world() -> (AppAround, StateDir, Sandbox) {
 #[test]
 fn stop_everything_shuts_down_runtime_and_releases_lock() {
     let (around, state_dir, _s) = runtime_world();
-    assert!(AppLock::is_running(&state_dir));
+    assert!(AppLock::is_running(&state_dir).unwrap());
     let said = around.stop_everything("tray menu").recv().unwrap();
     assert_eq!(said, "app stopped");
-    assert!(!AppLock::is_running(&state_dir));
+    assert!(!AppLock::is_running(&state_dir).unwrap());
 }
 
 #[test]
@@ -76,7 +76,7 @@ fn leaving_releases_lock_and_relaunches_swapped_bundle() {
         runtime,
     );
     around.leaving(false, "update swap").recv().unwrap();
-    assert!(!AppLock::is_running(&state_dir));
+    assert!(!AppLock::is_running(&state_dir).unwrap());
     let logged = std::fs::read_to_string(&open_log).unwrap();
     assert!(logged.contains("PR Watch.app"), "{logged}");
     assert!(logged.contains("hidden"), "{logged}");
@@ -165,7 +165,7 @@ fn leaving_to_releases_lock_and_launches_target_bundle() {
         .leaving_to(&plus_bundle, true, "switch to PR Watch Plus")
         .recv()
         .unwrap();
-    assert!(!AppLock::is_running(&state_dir));
+    assert!(!AppLock::is_running(&state_dir).unwrap());
     let logged = std::fs::read_to_string(&open_log).unwrap();
     assert!(logged.contains("PR Watch Plus.app"), "{logged}");
     assert!(logged.contains("shown"), "{logged}");

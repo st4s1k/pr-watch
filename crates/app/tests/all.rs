@@ -81,7 +81,7 @@ fn second_app_start_enqueues_show_window_and_exits_zero() {
     let lock = AppLock::acquire(&state_dir, false)
         .unwrap()
         .expect("initial lock");
-    assert!(AppLock::is_running(&state_dir));
+    assert!(AppLock::is_running(&state_dir).unwrap());
 
     let first = s
         .command(Path::new(APP))

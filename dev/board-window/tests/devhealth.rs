@@ -1038,6 +1038,19 @@ fn errors_are_read_directly_from_the_database_without_http() {
 }
 
 #[test]
+fn an_app_lock_that_cannot_be_opened_is_unread_not_silent() {
+    let dir = std::env::temp_dir().join(format!("prw-serving-lock-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let state = StateDir::new(&dir);
+    std::fs::create_dir_all(state.app_lock()).unwrap();
+
+    let serving = Serving::read(None, &state);
+
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(serving, Serving::Unread);
+}
+
+#[test]
 fn a_stopped_worker_line_clears_when_the_worker_runs_or_is_gone() {
     let line = at(
         20,

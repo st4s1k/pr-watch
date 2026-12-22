@@ -1,12 +1,14 @@
 use crate::longlist::LongList;
 use crate::repostool::{
-    Blank, Cell, Choice, Grid, ReposAnswer, ReposState, RuleDraft, RuleGroup, RuleNames, RuleRow,
+    Blank, Cell, Choice, FixedLine, Grid, ReposAnswer, ReposState, RuleDraft, RuleGroup, RuleNames,
+    RuleRow,
 };
+use crate::rulecolumns::{RuleCell, RuleColumns, RuleLines, RuleTableKind};
 use crate::rulelists::RuleLists;
 use crate::toolparts;
 use crate::tools::ToolAsk;
-use eframe::egui::{self, IdSalt, RichText, Ui};
-use egui_extras::{Column, Size, Strip};
+use eframe::egui::{self, style::Spacing, IdSalt, RichText, Ui};
+use egui_extras::Column;
 use prw_answers::repostool::{MoveDir, ReposAct};
 use prw_ui::icons::Icon;
 use prw_ui::parts::text_width;
@@ -34,6 +36,8 @@ struct RowEdits<'a> {
 }
 
 const NEW_RULE_KEY: &str = "rule new";
+const NEW_MARK: &str = "New";
+const ANY_REPO: &str = "any repo";
 
 fn group_press_key(group: &str) -> String {
     format!("rule group {group}")
@@ -68,45 +72,21 @@ fn face_of(choice: &Choice) -> &str {
     }
 }
 
-struct Head {
-    words: &'static str,
-    inset: f32,
+struct Source<'a> {
+    switch: &'a str,
+    place: &'a str,
 }
 
-impl Head {
-    const fn of(words: &'static str, inset: f32) -> Self {
-        Head { words, inset }
+impl<'a> Source<'a> {
+    fn of(words: &'a str) -> Self {
+        let (switch, place) = words.split_once(" · ").unwrap_or((words, words));
+        Source { switch, place }
     }
 }
 
-const RULE_HEADS: [Head; 9] = [
-    Head::of("Repo", theme::PAD),
-    Head::of("Author", theme::PAD),
-    Head::of("Review", theme::ROW_GAP),
-    Head::of("Approval", theme::ROW_GAP),
-    Head::of("Conflicts", theme::ROW_GAP),
-    Head::of("Checks", theme::ROW_GAP),
-    Head::of("", theme::NO_GAP),
-    Head::of("Order", theme::PAD),
-    Head::of("", theme::NO_GAP),
-];
-const BUILTIN_HEADS: [Head; 4] = [
-    Head::of("Repo", theme::RULE_BAR_INDENT),
-    Head::of("Review", theme::NO_GAP),
-    Head::of("Auto review", theme::NO_GAP),
-    Head::of("From", theme::NO_GAP),
-];
-const EVERYONE_HEADS: [Head; 5] = [
-    Head::of("Review", theme::PAD),
-    Head::of("Approval", theme::NO_GAP),
-    Head::of("Conflicts", theme::NO_GAP),
-    Head::of("Checks", theme::NO_GAP),
-    Head::of("From", theme::NO_GAP),
-];
-
 struct DraftEdit {
-    here: bool,
-    next: Option<(RuleDraft, bool)>,
+    draft: RuleDraft,
+    pressed: bool,
     discard: bool,
 }
 
@@ -115,6 +95,7 @@ struct RuleTable<'a> {
     group: &'a RuleGroup,
     labels: &'a [RuleNames],
     blank: &'a Blank,
+    lines: &'a RuleLines,
     draft_here: bool,
 }
 
@@ -144,6 +125,8 @@ impl RulesSection<'_> {
             };
             toolparts::muted(ui, words);
             ui.add_space(theme::ROW_GAP);
+            let columns = Self::columns(ui, &view.rules.blank);
+            let lines = columns.table(RuleTableKind::Rules);
             for (group_at, group) in view.rules.groups.iter().enumerate() {
                 Self::band(ui, &group.title, &group.line);
                 let draft_here = self
@@ -158,16 +141,22 @@ impl RulesSection<'_> {
                         group,
                         labels: &labels.rules[group_at],
                         blank: &view.rules.blank,
+                        lines: &lines,
                         draft_here,
                     },
                     asks,
                 );
                 if group.key == "repo" && !view.rules.fixed.repos.is_empty() {
-                    Self::builtin(ui, &view);
+                    ui.add_space(if draft_here {
+                        theme::SECTION_GAP
+                    } else {
+                        theme::ROW_GAP
+                    });
+                    Self::builtin(ui, &view, &columns);
                 }
                 ui.add_space(theme::SECTION_GAP);
             }
-            Self::everyone_table(ui, &view);
+            Self::everyone_table(ui, &view, &columns);
             ui.add_space(theme::KIT_SECTION_GAP);
             if self.state.new_rule.is_none() && widgets::link(ui, "+ Add rule", false).clicked() {
                 self.state.new_rule = Some(RuleDraft::default());
@@ -204,30 +193,21 @@ impl RulesSection<'_> {
         );
     }
 
-    fn head_row(ui: &mut Ui, key: impl egui::AsIdSalt, cols: &[Size], heads: &[Head]) {
-        let t = theme::tokens(ui.ctx());
-        let row = ui.scope(|ui| {
-            TableParts::row_strip(ui, key, TableParts::HEAD_HIGH, cols, None, |strip| {
-                for head in heads {
-                    strip.cell(|ui| {
-                        ui.add_space(head.inset);
-                        ui.label(
-                            RichText::new(head.words)
-                                .font(theme::semibold(theme::SMALL))
-                                .color(t.muted),
-                        );
-                    });
-                }
-            });
-        });
-        let rect = row.response.rect;
-        Self::rule_line(ui, rect.x_range(), rect.bottom());
+    fn columns(ui: &Ui, blank: &Blank) -> RuleColumns {
+        let mut spacing = ui.spacing().clone();
+        Self::tighten(&mut spacing);
+        let new_repo = RuleCell::Repo.inset()
+            + text_width(ui.ctx(), NEW_MARK, theme::regular(theme::BODY)).ceil()
+            + spacing.item_spacing.x
+            + toolparts::pick_width(ui.ctx(), &spacing, std::iter::once(ANY_REPO));
+        let levels = blank.levels.iter().map(face_of);
+        let switches = blank.switches.iter().flat_map(|switch| &switch.choices);
+        RuleColumns::of(ui, new_repo, levels, switches.map(face_of))
     }
 
-    fn rule_line(ui: &Ui, across: egui::Rangef, y: f32) {
-        let stroke = egui::Stroke::new(theme::KIT_STROKE, theme::tokens(ui.ctx()).hair);
-        ui.painter()
-            .hline(across, y - theme::KIT_STROKE / 2.0, stroke);
+    fn tighten(spacing: &mut Spacing) {
+        spacing.button_padding.x = theme::TIGHT_GAP;
+        spacing.icon_spacing = theme::TIGHT_GAP;
     }
 
     fn face(ui: &mut Ui, choices: &[Choice], name: &str) -> Option<String> {
@@ -248,147 +228,93 @@ impl RulesSection<'_> {
         .inner
     }
 
-    fn none(ui: &mut Ui) {
-        let t = theme::tokens(ui.ctx());
-        ui.label(RichText::new("–").color(t.faint));
+    fn fact(ui: &mut Ui, cell: RuleCell, words: &str, colour: egui::Color32) {
+        ui.add_space(cell.inset());
+        ui.label(RichText::new(words).color(colour));
     }
 
-    fn everyone_table(ui: &mut Ui, view: &ReposAnswer) {
+    fn none(ui: &mut Ui, cell: RuleCell) {
+        Self::fact(ui, cell, "–", theme::tokens(ui.ctx()).faint);
+    }
+
+    fn everyone_table(ui: &mut Ui, view: &ReposAnswer, columns: &RuleColumns) {
+        let t = theme::tokens(ui.ctx());
         let all = &view.rules.fixed.everyone;
         Self::band(ui, "Everyone", "the fallback");
-        let cols = [
-            Size::exact(theme::RULE_EVERYONE_REVIEW),
-            Size::exact(theme::RULE_EVERYONE_SWITCH),
-            Size::exact(theme::RULE_EVERYONE_SWITCH),
-            Size::exact(theme::RULE_EVERYONE_SWITCH),
-            Size::remainder(),
-        ];
-        ui.scope(|ui| {
-            ui.spacing_mut().item_spacing.y = theme::NO_GAP;
-            Self::head_row(ui, "everyone-head", &cols, &EVERYONE_HEADS);
-            TableParts::row_strip(
-                ui,
-                "everyone-row",
-                TableParts::ROW_HIGH,
-                &cols,
-                None,
-                |strip| {
-                    strip.cell(|ui| {
-                        ui.add_space(theme::PAD);
-                        Self::tone(ui, &all.level);
-                    });
-                    for s in &all.switches {
-                        strip.cell(|ui| {
-                            ui.label(&s.value);
-                        });
+        let lines = columns.table(RuleTableKind::Everyone);
+        lines.show(ui, "everyone-head", |ui, lines| {
+            lines.row(ui, "everyone-row", None, |ui, cell| match cell {
+                RuleCell::Repo => Self::fact(ui, cell, ANY_REPO, t.muted),
+                RuleCell::Author => Self::fact(ui, cell, "anyone", t.muted),
+                RuleCell::Review => Self::fact(ui, cell, &all.level, t.text),
+                RuleCell::Switch(column) => {
+                    if let Some(switch) = all.switches.get(column.at()) {
+                        Self::fact(ui, cell, &switch.value, t.text);
                     }
-                    strip.cell(|ui| toolparts::muted(ui, &all.source));
-                },
-            );
+                }
+                RuleCell::From => toolparts::whole_on_hover(ui, &all.source, |ui| {
+                    Self::fact(ui, cell, Source::of(&all.source).place, t.muted);
+                }),
+                RuleCell::AutoReview | RuleCell::Tag | RuleCell::Order | RuleCell::Remove => {}
+            });
         });
     }
 
-    fn tone(ui: &mut Ui, level: &str) {
-        let t = theme::tokens(ui.ctx());
-        let colour = match level {
-            "Full review" => t.green,
-            "Comments only" => t.blue,
-            _ => t.muted,
-        };
-        ui.label(RichText::new(level).color(colour));
-    }
-
-    fn builtin(ui: &mut Ui, view: &ReposAnswer) {
-        let t = theme::tokens(ui.ctx());
-        ui.add_space(theme::ROW_GAP);
+    fn builtin(ui: &mut Ui, view: &ReposAnswer, columns: &RuleColumns) {
         toolparts::muted(
             ui,
             "Built in: each repo's Auto review switch is the lowest rule of this group.",
         );
         ui.add_space(theme::ROW_GAP);
-        let cols = [
-            Size::exact(theme::RULE_BUILTIN_REPO),
-            Size::exact(theme::RULE_BUILTIN_REVIEW),
-            Size::exact(theme::RULE_BUILTIN_SWITCH),
-            Size::remainder(),
-        ];
-        let lines = &view.rules.fixed.repos;
-        ui.scope(|ui| {
-            ui.spacing_mut().item_spacing.y = theme::NO_GAP;
-            Self::head_row(ui, "builtin-head", &cols, &BUILTIN_HEADS);
-            for (at, line) in lines.iter().enumerate() {
+        let repos = &view.rules.fixed.repos;
+        let lines = columns.table(RuleTableKind::BuiltIn);
+        lines.show(ui, "builtin-head", |ui, lines| {
+            for (at, repo) in repos.iter().enumerate() {
                 let start = at == 0
-                    || lines[at - 1].level != line.level
-                    || lines[at - 1].source != line.source;
+                    || repos[at - 1].level != repo.level
+                    || repos[at - 1].source != repo.source;
                 if start && at > 0 {
-                    Self::rule_line(ui, ui.max_rect().x_range(), ui.cursor().top());
+                    RuleLines::divide(ui);
                 }
-                let (switch, from) = line
-                    .source
-                    .split_once(" · ")
-                    .unwrap_or((line.source.as_str(), ""));
-                let on = switch.ends_with(" on");
-                let bar = if line.level == "Comments only" {
-                    t.blue
-                } else {
-                    t.faint
-                };
-                TableParts::row_strip(
-                    ui,
-                    ("builtin-row", at),
-                    TableParts::ROW_HIGH,
-                    &cols,
-                    None,
-                    |strip| {
-                        strip.cell(|ui| {
-                            TableParts::row_bar(ui, bar);
-                            ui.add_space(theme::RULE_BAR_INDENT);
-                            ui.label(RichText::new(&line.name).font(theme::semibold(theme::BODY)));
-                        });
-                        strip.cell(|ui| {
-                            if start {
-                                Self::tone(ui, &line.level);
-                            }
-                        });
-                        strip.cell(|ui| {
-                            if start {
-                                let colour = if on { t.text } else { t.muted };
-                                ui.label(
-                                    RichText::new(if on { "on" } else { "off" }).color(colour),
-                                );
-                            }
-                        });
-                        strip.cell(|ui| {
-                            if start {
-                                toolparts::muted(ui, from);
-                            }
-                        });
-                    },
-                );
+                lines.row(ui, ("builtin-row", at), None, |ui, cell| {
+                    Self::builtin_cell(ui, cell, repo, start);
+                });
             }
         });
     }
 
-    fn rule_cols(ui: &Ui, blank: &Blank) -> [Size; 9] {
-        let mut spacing = ui.spacing().clone();
-        spacing.button_padding.x = theme::ROW_GAP;
-        let fits = |choices: &mut dyn Iterator<Item = &Choice>| {
-            toolparts::pick_width(ui.ctx(), &spacing, choices.map(face_of))
-        };
-        let widest = fits(&mut blank.switches.iter().flat_map(|switch| &switch.choices));
-        let switch = |least: f32| Size::exact(widest.max(least));
-        let level = fits(&mut blank.levels.iter());
-        [
-            Size::exact(theme::RULE_COL_REPO),
-            Size::exact(theme::RULE_COL_AUTHOR),
-            Size::remainder().at_least(level.max(theme::RULE_COL_REVIEW)),
-            switch(theme::RULE_COL_APPROVAL),
-            switch(theme::RULE_COL_CONFLICTS),
-            switch(theme::RULE_COL_CHECKS),
-            Size::exact(theme::RULE_COL_TAG),
-            Size::exact(theme::RULE_COL_ORDER),
-            Size::exact(theme::RULE_COL_DROP),
-        ]
+    fn builtin_cell(ui: &mut Ui, cell: RuleCell, repo: &FixedLine, start: bool) {
+        let t = theme::tokens(ui.ctx());
+        let source = Source::of(&repo.source);
+        if !start && cell != RuleCell::Repo {
+            return;
+        }
+        match cell {
+            RuleCell::Repo => {
+                let bar = if repo.level == "Comments only" {
+                    t.blue
+                } else {
+                    t.faint
+                };
+                TableParts::row_bar(ui, bar);
+                ui.add_space(cell.inset());
+                ui.label(RichText::new(&repo.name).font(theme::semibold(theme::BODY)));
+            }
+            RuleCell::AutoReview => {
+                if source.switch.ends_with(" on") {
+                    Self::fact(ui, cell, "on", t.text);
+                } else {
+                    Self::fact(ui, cell, "off", t.muted);
+                }
+            }
+            RuleCell::Review => Self::fact(ui, cell, &repo.level, t.text),
+            RuleCell::From => Self::fact(ui, cell, source.place, t.muted),
+            RuleCell::Author
+            | RuleCell::Switch(_)
+            | RuleCell::Tag
+            | RuleCell::Order
+            | RuleCell::Remove => {}
+        }
     }
 
     fn rule_table(&mut self, ui: &mut Ui, table: &RuleTable<'_>, asks: &mut Vec<ToolAsk>) {
@@ -398,21 +324,9 @@ impl RulesSection<'_> {
             return;
         }
         let t = theme::tokens(ui.ctx());
-        let cols = Self::rule_cols(ui, table.blank);
         let mut edits = RowEdits::default();
-        let mut draft_edit = DraftEdit {
-            here: table.draft_here,
-            next: None,
-            discard: false,
-        };
-        let room = ui.available_width();
-        let gap = ui.spacing().item_spacing.x;
-        let least = cols.iter().map(|col| col.range().min + gap).sum::<f32>() - gap;
-        toolparts::sideways(ui, ("rules", &table.group.key), least, |ui| {
-            ui.spacing_mut().item_spacing.y = theme::NO_GAP;
-            ui.spacing_mut().button_padding.x = theme::ROW_GAP;
-            let key = ("rules-head", &table.group.key);
-            Self::head_row(ui, key, &cols, &RULE_HEADS);
+        let head = ("rules-head", &table.group.key);
+        let draft_edit = table.lines.show(ui, head, |ui, lines| {
             let rows = &table.group.rows;
             let saving = self.state.presses.is_flying(&group_key);
             ui.add_enabled_ui(!saving, |ui| {
@@ -422,130 +336,102 @@ impl RulesSection<'_> {
                     |at| IdSalt::new(rows[at].n),
                     |ui, at| {
                         let row = &rows[at];
-                        TableParts::row_strip(
-                            ui,
-                            ("rules-row", &table.group.key, row.n),
-                            TableParts::ROW_HIGH,
-                            &cols,
-                            (at % 2 == 1).then_some(t.stripe),
-                            |strip| {
-                                self.row(
-                                    strip,
-                                    table.lists,
-                                    row,
-                                    &table.labels[at],
-                                    &group_key,
-                                    &mut edits,
-                                );
-                            },
-                        );
+                        let key = ("rules-row", &table.group.key, row.n);
+                        let tint = (at % 2 == 1).then_some(t.stripe);
+                        lines.row(ui, key, tint, |ui, cell| {
+                            self.rule_cell(ui, cell, table, at, &group_key, &mut edits);
+                        });
                         if !row.error.is_empty() {
-                            ui.scope(|ui| {
-                                ui.set_max_width(room);
-                                toolparts::red(ui, &row.error);
-                            });
+                            toolparts::red(ui, &row.error);
                         }
                     },
                 );
             });
-            draft_edit = self.draft_row(ui, table, &cols);
+            self.draft_row(ui, table)
         });
         self.apply_rule_edits(ui, &group_key, edits, draft_edit, asks);
     }
 
-    fn draft_row(&self, ui: &mut Ui, table: &RuleTable<'_>, cols: &[Size]) -> DraftEdit {
-        let mut next = None;
-        let mut discard = false;
-        if table.draft_here {
-            if let Some(draft) = self.state.new_rule.clone() {
-                let t = theme::tokens(ui.ctx());
-                let tint = (table.group.rows.len() % 2 == 1).then_some(t.stripe);
-                let saving = self.state.presses.is_flying(NEW_RULE_KEY);
-                ui.add_enabled_ui(!saving, |ui| {
-                    TableParts::row_strip(
-                        ui,
-                        ("rules-draft", &table.group.key),
-                        TableParts::ROW_HIGH,
-                        cols,
-                        tint,
-                        |strip| {
-                            let (updated, dropped) =
-                                Self::draft_cells(strip, table.blank, table.lists, draft);
-                            if dropped {
-                                discard = true;
-                            } else {
-                                next = Some(updated);
-                            }
-                        },
-                    );
-                });
-            }
-        }
-        DraftEdit {
-            here: table.draft_here,
-            next,
-            discard,
-        }
+    fn draft_row(&self, ui: &mut Ui, table: &RuleTable<'_>) -> Option<DraftEdit> {
+        let draft = self.state.new_rule.clone().filter(|_| table.draft_here)?;
+        let t = theme::tokens(ui.ctx());
+        let tint = (table.group.rows.len() % 2 == 1).then_some(t.stripe);
+        let saving = self.state.presses.is_flying(NEW_RULE_KEY);
+        let mut edit = DraftEdit {
+            draft,
+            pressed: false,
+            discard: false,
+        };
+        ui.add_enabled_ui(!saving, |ui| {
+            let key = ("rules-draft", &table.group.key);
+            table.lines.row(ui, key, tint, |ui, cell| {
+                Self::draft_cell(ui, cell, table.blank, table.lists, &mut edit);
+            });
+        });
+        ui.horizontal(|ui| Self::fact(ui, RuleCell::Repo, "Pick what it changes", t.amber));
+        Some(edit)
     }
 
-    fn row<'a>(
+    fn rule_cell<'a>(
         &mut self,
-        r: &mut Strip<'_, '_>,
-        lists: &RuleLists,
-        row: &'a RuleRow,
-        names: &'a RuleNames,
+        ui: &mut Ui,
+        cell: RuleCell,
+        table: &RuleTable<'a>,
+        at: usize,
         group_key: &str,
         edits: &mut RowEdits<'a>,
     ) {
         crate::profile_fn!();
-        r.cell(|ui| {
-            ui.add_space(theme::ROW_GAP);
-            if let Some(picked) = Self::repo_cell(ui, lists, &row.repo, &names.repo) {
-                edits.word = Some((row, Word::Repo(picked)));
-            }
-        });
-        r.cell(|ui| {
-            if let Some(ask) = self.who_cell(ui, lists, row, names, group_key) {
-                edits.ask = Some(ask);
-            }
-        });
-        r.cell(|ui| {
-            if let Some(level) = Self::face(ui, &row.levels, &names.level) {
-                edits.word = Some((row, Word::Level(level)));
-            }
-        });
-        for (switch, [_, name]) in row.switches.iter().zip(&names.switches) {
-            r.cell(|ui| {
-                if !row.uses(&switch.key) {
-                    Self::none(ui);
-                } else if let Some(v) = Self::face(ui, &switch.choices, name) {
-                    edits.word = Some((row, Word::Switch(switch.key.clone(), v)));
+        let (row, names) = (&table.group.rows[at], &table.labels[at]);
+        match cell {
+            RuleCell::Repo => {
+                ui.add_space(theme::ROW_GAP);
+                if let Some(picked) = Self::repo_cell(ui, table.lists, &row.repo, &names.repo) {
+                    edits.word = Some((row, Word::Repo(picked)));
                 }
-            });
-        }
-        r.cell(|ui| {
-            Self::tag_cell(ui, row);
-        });
-        r.cell(|ui| {
-            Self::order_cell(ui, row, names, &mut edits.moved);
-        });
-        r.cell(|ui| {
-            if widgets::icon_button(ui, Icon::Cross, &names.remove, false).clicked() {
-                edits.dropped = Some(row);
             }
-        });
+            RuleCell::Author => {
+                if let Some(ask) = self.who_cell(ui, table.lists, row, names, group_key) {
+                    edits.ask = Some(ask);
+                }
+            }
+            RuleCell::Review => {
+                if let Some(level) = Self::face(ui, &row.levels, &names.level) {
+                    edits.word = Some((row, Word::Level(level)));
+                }
+            }
+            RuleCell::Switch(column) => {
+                let own = row.switches.get(column.at());
+                let switch = own.zip(names.switches.get(column.at()));
+                if let Some((switch, [_, name])) = switch {
+                    if !row.uses(&switch.key) {
+                        Self::none(ui, cell);
+                    } else if let Some(v) = Self::face(ui, &switch.choices, name) {
+                        edits.word = Some((row, Word::Switch(switch.key.clone(), v)));
+                    }
+                }
+            }
+            RuleCell::Tag => Self::tag_cell(ui, row),
+            RuleCell::Order => Self::order_cell(ui, row, names, &mut edits.moved),
+            RuleCell::Remove => {
+                if widgets::icon_button(ui, Icon::Cross, &names.remove, false).clicked() {
+                    edits.dropped = Some(row);
+                }
+            }
+            RuleCell::AutoReview | RuleCell::From => {}
+        }
     }
 
     fn repo_cell(ui: &mut Ui, lists: &RuleLists, repo: &str, name: &str) -> Option<String> {
         let t = theme::tokens(ui.ctx());
         let options = lists.repo_options(repo);
-        let shown = if repo.is_empty() { "any repo" } else { repo };
+        let shown = if repo.is_empty() { ANY_REPO } else { repo };
         ui.scope(|ui| {
             if repo.is_empty() {
                 ui.visuals_mut().override_text_color = Some(t.muted);
             }
             toolparts::pick_fitted(ui, name, shown, shown, &options).map(|p| {
-                if p == "any repo" {
+                if p == ANY_REPO {
                     String::new()
                 } else {
                     p
@@ -654,6 +540,7 @@ impl RulesSection<'_> {
         names: &'a RuleNames,
         moved: &mut Option<(&'a RuleRow, MoveDir)>,
     ) {
+        ui.spacing_mut().item_spacing.x = theme::NO_GAP;
         if row.up {
             if widgets::icon_button_tip(ui, Icon::ArrowUp, "Up", &names.up, false).clicked() {
                 *moved = Some((row, MoveDir::Up));
@@ -670,68 +557,42 @@ impl RulesSection<'_> {
         }
     }
 
-    fn draft_cells(
-        r: &mut Strip<'_, '_>,
+    fn draft_cell(
+        ui: &mut Ui,
+        cell: RuleCell,
         blank: &Blank,
         lists: &RuleLists,
-        mut draft: RuleDraft,
-    ) -> ((RuleDraft, bool), bool) {
-        let mut pressed = false;
-        let mut discard = false;
-        r.cell(|ui| {
-            let t = theme::tokens(ui.ctx());
-            ui.add_space(theme::ROW_GAP);
-            ui.label(RichText::new("New").small().color(t.amber));
-            if let Some(repo) = Self::repo_cell(ui, lists, &draft.repo, "Repo of the new rule") {
-                draft.repo = repo;
-                pressed = true;
+        edit: &mut DraftEdit,
+    ) {
+        let draft = &mut edit.draft;
+        match cell {
+            RuleCell::Repo => {
+                let t = theme::tokens(ui.ctx());
+                ui.add_space(cell.inset());
+                ui.label(RichText::new(NEW_MARK).small().color(t.amber));
+                Self::tighten(ui.spacing_mut());
+                if let Some(repo) = Self::repo_cell(ui, lists, &draft.repo, "Repo of the new rule")
+                {
+                    draft.repo = repo;
+                    edit.pressed = true;
+                }
             }
-        });
-        r.cell(|ui| {
-            let mut who = draft.who.clone();
-            let res = ui.add(
-                egui::TextEdit::singleline(&mut who)
-                    .id(egui::Id::unique("new rule author"))
-                    .hint_text("anyone")
-                    .desired_width(theme::RULE_AUTHOR_FIELD),
-            );
-            res.widget_info(|| {
-                let mut info = egui::WidgetInfo::labeled(
-                    egui::accesskit::Role::TextInput,
-                    ui.is_enabled(),
-                    "Author of the new rule",
-                );
-                info.current_text_value = Some(who.clone());
-                info
-            });
-            if res.changed() {
-                draft.who = who;
+            RuleCell::Author => edit.pressed |= Self::draft_who(ui, lists, &mut draft.who),
+            RuleCell::Review => {
+                let name = "How the new rule's PRs are reviewed";
+                if let Some(level) = Self::blank_face(ui, &blank.levels, &draft.level, name) {
+                    draft.level = level;
+                    edit.pressed = true;
+                }
             }
-            if res.lost_focus() {
-                pressed = true;
-            }
-            if let Some(picked) = Self::who_pick(ui, lists, "Pick the author of the new rule") {
-                draft.who = picked;
-                pressed = true;
-            }
-        });
-        r.cell(|ui| {
-            if let Some(level) = Self::blank_face(
-                ui,
-                &blank.levels,
-                &draft.level,
-                "How the new rule's PRs are reviewed",
-            ) {
-                draft.level = level;
-                pressed = true;
-            }
-        });
-        for switch in &blank.switches {
-            r.cell(|ui| {
+            RuleCell::Switch(column) => {
+                let Some(switch) = blank.switches.get(column.at()) else {
+                    return;
+                };
                 let unused = draft.level == "none"
                     || (switch.key == "auto_approve" && draft.level == "comments");
                 if unused {
-                    Self::none(ui);
+                    Self::none(ui, cell);
                 } else if let Some(value) = Self::blank_face(
                     ui,
                     &switch.choices,
@@ -739,18 +600,40 @@ impl RulesSection<'_> {
                     &format!("{} of the new rule", switch.label),
                 ) {
                     draft.set_switch(&switch.key, value);
-                    pressed = true;
+                    edit.pressed = true;
                 }
-            });
-        }
-        r.cell(|_| {});
-        r.cell(|_| {});
-        r.cell(|ui| {
-            if widgets::icon_button(ui, Icon::Cross, "Discard", false).clicked() {
-                discard = true;
             }
+            RuleCell::Remove => {
+                if widgets::icon_button(ui, Icon::Cross, "Discard", false).clicked() {
+                    edit.discard = true;
+                }
+            }
+            RuleCell::AutoReview | RuleCell::Tag | RuleCell::From | RuleCell::Order => {}
+        }
+    }
+
+    fn draft_who(ui: &mut Ui, lists: &RuleLists, who: &mut String) -> bool {
+        let res = ui.add(
+            egui::TextEdit::singleline(who)
+                .id(egui::Id::unique("new rule author"))
+                .hint_text("anyone")
+                .desired_width(theme::RULE_AUTHOR_FIELD),
+        );
+        res.widget_info(|| {
+            let mut info = egui::WidgetInfo::labeled(
+                egui::accesskit::Role::TextInput,
+                ui.is_enabled(),
+                "Author of the new rule",
+            );
+            info.current_text_value = Some(who.clone());
+            info
         });
-        ((draft, pressed), discard)
+        let picked = Self::who_pick(ui, lists, "Pick the author of the new rule");
+        let pressed = res.lost_focus() || picked.is_some();
+        if let Some(picked) = picked {
+            *who = picked;
+        }
+        pressed
     }
 
     fn blank_face(ui: &mut Ui, choices: &[Choice], current: &str, name: &str) -> Option<String> {
@@ -760,16 +643,11 @@ impl RulesSection<'_> {
             .find(|c| c.v == current)
             .or_else(|| choices.iter().find(|c| c.v.is_empty()))?;
         let fallback = selected.v.is_empty();
-        let face = if fallback {
-            short_of(&selected.l)
-        } else {
-            &selected.l
-        };
         ui.scope(|ui| {
             if fallback {
                 ui.visuals_mut().override_text_color = Some(t.muted);
             }
-            toolparts::pick_fitted(ui, name, &selected.l, face, choices)
+            toolparts::pick_fitted(ui, name, &selected.l, face_of(selected), choices)
                 .and_then(|words| value_of(choices, &words))
         })
         .inner
@@ -780,7 +658,7 @@ impl RulesSection<'_> {
         ui: &mut Ui,
         group_key: &str,
         edits: RowEdits<'_>,
-        draft: DraftEdit,
+        draft: Option<DraftEdit>,
         asks: &mut Vec<ToolAsk>,
     ) {
         if let Some((row, word)) = edits.word {
@@ -804,28 +682,30 @@ impl RulesSection<'_> {
                 act: ReposAct::RuleDrop { n: row.n },
             });
         }
-        if draft.discard {
-            self.state.new_rule = None;
-            self.state.sent_rule = None;
-        } else if let Some((next, pressed)) = draft.next {
-            if self.state.new_rule.is_some() {
-                if pressed && self.state.sent_rule.as_ref() != Some(&next) {
-                    self.state.sent_rule = Some(next.clone());
-                    asks.push(ToolAsk::Repos {
-                        key: NEW_RULE_KEY.into(),
-                        act: next.act(None),
-                    });
-                }
-                self.state.new_rule = Some(next);
-            }
-        }
-        if draft.here {
-            toolparts::muted(ui, "Pick what it changes");
+        let draft_here = draft.is_some();
+        if let Some(edit) = draft {
+            self.apply_draft(edit, asks);
         }
         toolparts::said(ui, self.state.presses.said(group_key).filter(|s| !s.ok));
-        if draft.here {
+        if draft_here {
             toolparts::said(ui, self.state.presses.said(NEW_RULE_KEY).filter(|s| !s.ok));
         }
+    }
+
+    fn apply_draft(&mut self, edit: DraftEdit, asks: &mut Vec<ToolAsk>) {
+        if edit.discard {
+            self.state.new_rule = None;
+            self.state.sent_rule = None;
+            return;
+        }
+        if edit.pressed && self.state.sent_rule.as_ref() != Some(&edit.draft) {
+            self.state.sent_rule = Some(edit.draft.clone());
+            asks.push(ToolAsk::Repos {
+                key: NEW_RULE_KEY.into(),
+                act: edit.draft.act(None),
+            });
+        }
+        self.state.new_rule = Some(edit.draft);
     }
 
     fn change(row: &RuleRow, word: Word) -> ReposAct {

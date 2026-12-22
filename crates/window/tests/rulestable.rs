@@ -1,19 +1,28 @@
 use crate::common;
 
 use crate::common::Told;
+use common::painted::{painted, Painted};
 use common::watching::{Watching, REPOS_WORLD};
-use eframe::egui::{self, epaint::Shape, Color32, FontFamily, Rect, Role};
+use eframe::egui::{self, epaint::Shape, Color32, FontFamily, Rangef, Rect, Role};
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_ui::tables::TableParts;
 use prw_ui::theme;
 use prw_ui::themes::Scheme;
 use prw_window::app::App;
 use prw_window::pane::Pane;
-use prw_window::settings::Section;
+use prw_window::repostool::RuleDraft;
+use prw_window::settings::{ReposTab, Section};
 use serde_json::{json, Value};
-use std::path::PathBuf;
+use std::ops::RangeInclusive;
+use std::path::{Path, PathBuf};
+
+type Window = Harness<'static, App>;
 
 const ADDRESS: &str = "/api/settings/repos";
+
+const HIGH: f32 = 900.0;
+const NARROW: f32 = 800.0;
+const WIDE: f32 = 1100.0;
 
 const LEVELS: [(&str, &str); 4] = [
     ("full", "Full review"),
@@ -305,23 +314,45 @@ fn world_with_error(error_on_billing: &'static str) -> Value {
     w
 }
 
-fn open(name: &str, dark: bool, answers: Vec<Told>) -> Harness<'static, App> {
-    let (prw, _) = Watching::new();
-    let prw = prw.tool_read_answers(ADDRESS, answers);
+struct Look {
+    size: egui::Vec2,
+    pixels: f32,
+    dark: bool,
+}
+
+impl Look {
+    fn light(width: f32, height: f32) -> Self {
+        Look {
+            size: egui::vec2(width, height),
+            pixels: 1.0,
+            dark: false,
+        }
+    }
+}
+
+fn answers(world: &Value) -> Vec<Told> {
+    let told = || Told {
+        ok: true,
+        body: world.clone(),
+    };
+    (0..20).map(|_| told()).collect()
+}
+
+fn rules_window(name: &str, look: &Look, prw: Watching) -> Window {
     common::watching::fix_clock();
-    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.json"));
-    let _ = std::fs::remove_file(&layout);
-    let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
-        .with_size(egui::vec2(1060.0, 1250.0))
+    let layout = common::watching::fresh(&format!("{name}.json"));
+    let mut h = prw_ui::kit_harness::builder(&theme::SPRING_NIGHT, common::setup)
+        .with_size(look.size)
+        .with_pixels_per_point(look.pixels)
         .with_render_cursor(false)
         .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
     h.run_steps(3);
     h.state_mut().close_pane(Pane::List);
     h.state_mut().close_pane(Pane::Detail);
     h.state_mut().state.settings.section = Section::ReposRules;
-    h.state_mut().state.settings.repos_tab = prw_window::settings::ReposTab::Rules;
+    h.state_mut().state.settings.repos_tab = ReposTab::Rules;
     h.state_mut().focus_pane(Pane::Settings);
-    let scheme: &Scheme = if dark {
+    let scheme: &Scheme = if look.dark {
         Scheme::pick("darcula", true)
     } else {
         Scheme::default_for(false)
@@ -331,32 +362,38 @@ fn open(name: &str, dark: bool, answers: Vec<Told>) -> Harness<'static, App> {
     h
 }
 
-fn to_rules(h: &mut Harness<'static, App>) {
+fn open(name: &str, answers: Vec<Told>) -> Window {
+    let prw = Watching::new().0.tool_read_answers(ADDRESS, answers);
+    rules_window(name, &Look::light(1060.0, 1250.0), prw)
+}
+
+fn rules_page(name: &str, width: f32) -> Window {
+    let prw = Watching::new()
+        .0
+        .tool_read_answers(ADDRESS, answers(&world_with_error("")));
+    rules_window(name, &Look::light(width, HIGH), prw)
+}
+
+fn to_rules(h: &mut Window) {
     let page = egui::pos2(530.0, 625.0);
     common::wheel_until(h, page, "Repo of rule 8", true);
 }
 
-fn open_default(name: &str) -> Harness<'static, App> {
-    let answers = (0..20)
-        .map(|_| Told {
-            ok: true,
-            body: world_with_error(""),
-        })
-        .collect();
-    open(name, false, answers)
+fn open_default(name: &str) -> Window {
+    open(name, answers(&world_with_error("")))
 }
 
 #[test]
 fn each_rule_group_draws_as_a_table_with_band_head_and_column_heads() {
-    let mut h = open_default("rules-groups.json");
+    let mut h = open_default("rules-groups");
     to_rules(&mut h);
     for band in ["Repo + author", "Authors", "Each repo", "Everyone"] {
         assert!(h.query_by_label(band).is_some(), "missing band head {band}");
     }
     let repo_heads: Vec<_> = h.query_all_by_label("Repo").collect();
-    assert_eq!(repo_heads.len(), 4, "3 rule tables + built-in table");
+    assert_eq!(repo_heads.len(), 5, "3 rule tables, Built in, Everyone");
     let author_heads: Vec<_> = h.query_all_by_label("Author").collect();
-    assert_eq!(author_heads.len(), 3, "3 rule tables");
+    assert_eq!(author_heads.len(), 4, "3 rule tables, Everyone");
     for col in ["Review", "Approval", "Conflicts", "Checks"] {
         let count = h.query_all_by_label(col).count();
         assert!(count >= 4, "expected column {col} in 4 tables, got {count}");
@@ -406,7 +443,7 @@ fn each_rule_group_draws_as_a_table_with_band_head_and_column_heads() {
 
 #[test]
 fn order_arrows_keep_fixed_slots() {
-    let mut h = open_default("rules-order.json");
+    let mut h = open_default("rules-order");
     to_rules(&mut h);
     let ups: Vec<Rect> = h.query_all_by_label("Up").map(|n| n.rect()).collect();
     let downs: Vec<Rect> = h.query_all_by_label("Down").map(|n| n.rect()).collect();
@@ -437,7 +474,7 @@ fn order_arrows_keep_fixed_slots() {
 
 #[test]
 fn conflicts_and_checks_heads_have_matching_gap_and_author_chevron_sits_next_to_field() {
-    let h = open_default("rules-gaps.json");
+    let h = open_default("rules-gaps");
     let approval = h.query_all_by_label("Approval").next().unwrap().rect();
     let conflicts = h.query_all_by_label("Conflicts").next().unwrap().rect();
     let checks = h.query_all_by_label("Checks").next().unwrap().rect();
@@ -469,7 +506,7 @@ fn conflicts_and_checks_heads_have_matching_gap_and_author_chevron_sits_next_to_
 
 #[test]
 fn builtin_rules_group_into_blocks_by_value_and_source() {
-    let h = open_default("rules-builtin.json");
+    let h = open_default("rules-builtin");
     assert_eq!(
         h.query_all_by_label("Repos tab").count(),
         2,
@@ -489,7 +526,7 @@ fn builtin_rules_group_into_blocks_by_value_and_source() {
 
 #[test]
 fn wins_over_tag_hovers_beaten_rules_and_finding_shows_amber_tag() {
-    let mut h = open_default("rules-tags.json");
+    let mut h = open_default("rules-tags");
     to_rules(&mut h);
     assert!(h.query_by_label("no effect").is_some());
     assert_eq!(h.query_all_by_label("wins over 1").count(), 4);
@@ -521,7 +558,7 @@ fn draft_row_draws_in_its_group_table_and_error_draws_under_its_row() {
             body: world_with_error(""),
         },
     ];
-    let mut h = open("rules-draft-err.json", false, answers);
+    let mut h = open("rules-draft-err", answers);
     to_rules(&mut h);
     let err = h
         .query_by_label("bad rule")
@@ -630,7 +667,7 @@ fn draft_row_draws_in_its_group_table_and_error_draws_under_its_row() {
     );
 }
 
-fn text_style(h: &Harness<'static, App>, words: &str) -> Option<(FontFamily, Color32)> {
+fn text_style(h: &Window, words: &str) -> Option<(FontFamily, Color32)> {
     fn find(shape: &Shape, words: &str) -> Option<(FontFamily, Color32)> {
         match shape {
             Shape::Text(text) if text.galley.text() == words => {
@@ -654,7 +691,7 @@ fn text_style(h: &Harness<'static, App>, words: &str) -> Option<(FontFamily, Col
 
 #[test]
 fn column_heads_are_semibold_and_differ_from_default_value_labels() {
-    let mut h = open_default("rules-head-font.json");
+    let mut h = open_default("rules-head-font");
     to_rules(&mut h);
     let muted = theme::tokens(&h.ctx).muted;
     let (head_family, head_color) =
@@ -676,7 +713,7 @@ fn new_rule_checks_default_picker_fits_inside_its_column() {
             _ => false,
         }
     }
-    let mut h = open_default("rules-checks-col.json");
+    let mut h = open_default("rules-checks-col");
     to_rules(&mut h);
     h.get_by_label("+ Add rule").scroll_to_me();
     h.run_steps(4);
@@ -706,66 +743,549 @@ fn new_rule_checks_default_picker_fits_inside_its_column() {
     }
 }
 
-fn save_picture(dir: &PathBuf, name: &str, dark: bool) {
-    let answers = (0..20)
-        .map(|_| Told {
-            ok: true,
-            body: world_with_error(""),
-        })
-        .collect();
-    let (prw, _) = Watching::new();
-    let prw = prw.tool_read_answers(ADDRESS, answers);
-    common::watching::fix_clock();
-    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}.json"));
-    let _ = std::fs::remove_file(&layout);
-    let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
-        .with_size(egui::vec2(1000.0, 1210.0))
-        .with_pixels_per_point(2.0)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
-    h.run_steps(3);
-    h.state_mut().close_pane(Pane::List);
-    h.state_mut().close_pane(Pane::Detail);
-    h.state_mut().state.settings.section = Section::ReposRules;
-    h.state_mut().state.settings.repos_tab = prw_window::settings::ReposTab::Rules;
-    h.state_mut().focus_pane(Pane::Settings);
-    let scheme: &Scheme = if dark {
-        Scheme::pick("darcula", true)
-    } else {
-        Scheme::default_for(false)
-    };
-    theme::install(&h.ctx, scheme.palette);
-    h.run_steps(8);
-    h.drag_at(egui::pos2(968.0, 687.0));
-    h.run_steps(2);
-    h.hover_at(egui::pos2(968.0, 1150.0));
-    h.run_steps(2);
-    h.drop_at(egui::pos2(968.0, 1150.0));
-    h.run_steps(4);
-    h.hover_at(egui::pos2(600.0, 500.0));
-    h.run_steps(2);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Table {
+    Pair,
+    Authors,
+    Repo,
+    BuiltIn,
+    Everyone,
+}
+
+impl Table {
+    const ALL: [Table; 5] = [
+        Table::Pair,
+        Table::Authors,
+        Table::Repo,
+        Table::BuiltIn,
+        Table::Everyone,
+    ];
+    const OF_RULES: [Table; 3] = [Table::Pair, Table::Authors, Table::Repo];
+
+    fn title(self) -> &'static str {
+        match self {
+            Table::Pair => "Repo + author",
+            Table::Authors => "Authors",
+            Table::Repo => "Each repo",
+            Table::BuiltIn => "Built in: ",
+            Table::Everyone => "Everyone",
+        }
+    }
+
+    fn next_title(self) -> &'static str {
+        match self {
+            Table::Pair => Table::Authors.title(),
+            Table::Authors => Table::Repo.title(),
+            Table::Repo => Table::BuiltIn.title(),
+            Table::BuiltIn => Table::Everyone.title(),
+            Table::Everyone => "+ Add rule",
+        }
+    }
+
+    fn rules(self) -> RangeInclusive<usize> {
+        match self {
+            Table::Pair => 1..=2,
+            Table::Authors => 3..=5,
+            Table::Repo => 6..=8,
+            Table::BuiltIn | Table::Everyone => panic!("{self:?} holds no rule"),
+        }
+    }
+
+    fn see(self, h: &mut Window) -> Rangef {
+        let upper = HIGH / 3.0;
+        let mut was = None;
+        for _ in 0..40 {
+            let title = title_at(h, self.title()).map(|rect| rect.top());
+            if title.is_some_and(|top| top <= upper || Some(top) == was) {
+                break;
+            }
+            was = title;
+            wheel(h, egui::vec2(0.0, -160.0));
+        }
+        let top = title_at(h, self.title()).expect("the title").bottom();
+        let end = title_at(h, self.next_title()).map_or(HIGH, |rect| rect.top());
+        Rangef::new(top, end)
+    }
+}
+
+fn title_at(h: &Window, title: &str) -> Option<Rect> {
+    painted(h)
+        .into_iter()
+        .find(|text| text.words.starts_with(title))
+        .map(|text| text.rect)
+}
+
+fn wheel(h: &mut Window, delta: egui::Vec2) {
+    let page = h.ctx.content_rect().center() + egui::vec2(100.0, 0.0);
+    h.hover_at(page);
     h.event(egui::Event::MouseWheel {
         unit: egui::MouseWheelUnit::Point,
-        delta: egui::vec2(0.0, -600.0),
+        delta,
         modifiers: egui::Modifiers::NONE,
         phase: egui::TouchPhase::Move,
         source: egui::MouseWheelSource::Unknown,
     });
     h.run_steps(4);
-    h.get_by_label("+ Add rule").scroll_to_me();
-    h.run_steps(4);
-    h.get_by_label("+ Add rule").click();
-    h.run_steps(5);
-    let image = h.render().expect("draw rules table picture");
-    std::fs::create_dir_all(dir).unwrap();
-    image.save(dir.join(format!("{name}.png"))).unwrap();
+}
+
+fn drag_the_section_list(h: &mut Window, by: f32) {
+    let about = "The repos you watch, review rules, groups, and team presets.";
+    let page_left = |h: &Window| h.get_by_label(about).rect().left();
+    let was = page_left(h);
+    let edge = egui::pos2(was - f32::from(theme::KIT_MARGIN), HIGH / 2.0);
+    h.hover_at(edge);
+    h.run_steps(2);
+    h.drag_at(edge);
+    h.run_steps(2);
+    h.hover_at(edge + egui::vec2(by, 0.0));
+    h.run_steps(2);
+    h.drop_at(edge + egui::vec2(by, 0.0));
+    h.run_steps(6);
+    let moved = page_left(h) - was;
+    assert!(moved * by > 0.0, "the section list did not follow the drag");
+}
+
+fn every_shape(name: &str) -> Vec<(&'static str, Window)> {
+    let mut widest_list = rules_page(name, NARROW);
+    drag_the_section_list(&mut widest_list, 300.0);
+    let mut narrowest_list = rules_page(name, WIDE);
+    drag_the_section_list(&mut narrowest_list, -300.0);
+    vec![
+        ("800 px, the widest section list", widest_list),
+        ("800 px", rules_page(name, NARROW)),
+        ("1100 px", rules_page(name, WIDE)),
+        ("1100 px, the narrowest section list", narrowest_list),
+    ]
+}
+
+fn drawn_in(h: &Window, table: Rangef, words: &str) -> Vec<Painted> {
+    painted(h)
+        .into_iter()
+        .filter(|text| text.words == words && table.contains(text.rect.center().y))
+        .collect()
+}
+
+fn head_in(h: &Window, table: Rangef, head: &str) -> Painted {
+    let heads = drawn_in(h, table, head);
+    heads
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| panic!("no head {head:?}"))
+}
+
+fn clip_at(h: &Window, area: Rect) -> Rect {
+    h.output()
+        .shapes
+        .iter()
+        .filter(|one| !matches!(one.shape, Shape::Noop))
+        .find(|one| {
+            let drawn = one.shape.visual_bounding_rect();
+            drawn.is_positive() && area.expand(1.0).contains_rect(drawn)
+        })
+        .map_or_else(
+            || panic!("nothing is painted in {area:?}"),
+            |one| one.clip_rect,
+        )
+}
+
+fn controls_in(h: &Window, table: Table, across: Rangef) -> Vec<(String, Rect)> {
+    let mut found: Vec<(String, Rect)> = Vec::new();
+    for name in ["Up", "Down", "wins over 1", "wins over 2", "no effect"] {
+        let same = h.query_all_by_label(name).map(|node| node.rect());
+        let own = same.filter(|rect| across.contains(rect.center().y));
+        found.extend(own.map(|rect| (name.to_owned(), rect)));
+    }
+    for n in table.rules() {
+        let name = format!("Remove rule {n}");
+        let rect = h.get_by_label(&name).rect();
+        found.push((name, rect));
+    }
+    found
 }
 
 #[test]
-fn rules_table_pictures() {
+fn every_arrow_cross_and_tag_of_the_rules_stays_in_view() {
+    for (shape, mut h) in every_shape("rules-in-view") {
+        let window = h.ctx.content_rect();
+        for table in Table::OF_RULES {
+            let across = table.see(&mut h);
+            let before = controls_in(&h, table, across);
+            let rules = table.rules().count();
+            assert_eq!(
+                before.len(),
+                2 * (rules - 1) + 2 * rules,
+                "{shape}: {table:?}"
+            );
+            for (name, rect) in &before {
+                let clip = clip_at(&h, *rect).x_range();
+                assert!(
+                    window.contains_rect(*rect)
+                        && clip.min <= rect.left() + 0.5
+                        && rect.right() <= clip.max + 0.5,
+                    "{shape}: {name} at {rect:?} is cut by {clip:?}"
+                );
+            }
+            wheel(&mut h, egui::vec2(-200.0, 0.0));
+            let after = controls_in(&h, table, across);
+            assert_eq!(before, after, "{shape}: {table:?} went sideways");
+        }
+    }
+}
+
+#[test]
+fn a_rule_is_moved_and_removed_in_a_narrow_window() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.tool_read_answers(ADDRESS, answers(&world_with_error("")));
+    let mut h = rules_window("rules-narrow-press", &Look::light(NARROW, HIGH), prw);
+    for (table, name) in [(Table::Pair, "Down"), (Table::Authors, "Remove rule 3")] {
+        table.see(&mut h);
+        h.query_all_by_label(name).next().unwrap().click();
+        h.run_steps(6);
+    }
+    let seen = seen.lock().unwrap();
+    let posts: Vec<&Value> = seen.tool_posts.iter().map(|(_, body)| body).collect();
+    assert_eq!(
+        posts,
+        [
+            &json!({"do": "rule.move", "n": 0, "dir": "down"}),
+            &json!({"do": "rule.drop", "n": 2}),
+        ]
+    );
+}
+
+fn heads_and_values(table: Table) -> Vec<(&'static str, &'static str)> {
+    let rule = |repo, author, level, approval, checks| {
+        vec![
+            ("Repo", repo),
+            ("Author", author),
+            ("Review", level),
+            ("Approval", approval),
+            ("Conflicts", "on"),
+            ("Checks", checks),
+        ]
+    };
+    let unused = [("Approval", "–"), ("Conflicts", "–"), ("Checks", "–")];
+    match table {
+        Table::Pair => [
+            &rule("web", "eve", "Full review", "auto", "on")[..],
+            &unused,
+        ]
+        .concat(),
+        Table::Authors => {
+            let dora = rule("any repo", "dora", "Full review", "manual", "off");
+            [&dora[..], &unused].concat()
+        }
+        Table::Repo => rule("docs", "anyone", "Comments only", "–", "off"),
+        Table::BuiltIn => vec![
+            ("Repo", "api"),
+            ("Auto review", "on"),
+            ("Review", "Comments only"),
+            ("From", "Repos tab"),
+        ],
+        Table::Everyone => {
+            let mut all = rule("any repo", "anyone", "Comments only", "manual", "on");
+            all.push(("From", "Settings › Reviews"));
+            all
+        }
+    }
+}
+
+fn is_drawn_as(value: &str, drawn: &str) -> bool {
+    let start = drawn.strip_suffix('…');
+    drawn == value || start.is_some_and(|start| value.starts_with(start))
+}
+
+#[test]
+fn every_head_of_the_rules_page_stands_over_its_values() {
+    for (shape, mut h) in every_shape("rules-heads") {
+        for table in Table::ALL {
+            let across = table.see(&mut h);
+            for (head, value) in heads_and_values(table) {
+                let left = head_in(&h, across, head).ink_left;
+                let found: Vec<f32> = painted(&h)
+                    .iter()
+                    .filter(|text| across.contains(text.rect.center().y))
+                    .filter(|text| is_drawn_as(value, &text.words))
+                    .map(|text| text.ink_left)
+                    .collect();
+                assert!(
+                    found.iter().any(|x| (x - left).abs() <= 1.0),
+                    "{shape}: {table:?}, {head} at {left}, {value:?} at {found:?}"
+                );
+            }
+            if Table::OF_RULES.contains(&table) {
+                let order = head_in(&h, across, "Order").ink_left;
+                let up = h.query_all_by_label("Up").next().unwrap().rect();
+                assert!(up.x_range().contains(order), "{shape}: Order at {order}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_tables_of_the_rules_page_share_one_set_of_columns() {
+    for (shape, mut h) in every_shape("rules-columns") {
+        let across = Table::Pair.see(&mut h);
+        let first = ["Review", "Approval", "Conflicts", "Checks"]
+            .map(|head| (head, head_in(&h, across, head)));
+        let is_one_line = (first[0].1.rect.top() - first[1].1.rect.top()).abs() < 1.0;
+        if shape.starts_with("800 px") {
+            assert!(!is_one_line, "{shape}: a rule has two lines");
+        }
+        if shape.ends_with("narrowest section list") {
+            assert!(is_one_line, "{shape}: a rule has one line");
+        }
+        for table in Table::ALL {
+            let across = table.see(&mut h);
+            let shared = if table == Table::BuiltIn { 1 } else { 4 };
+            for (head, own) in &first[..shared] {
+                let left = head_in(&h, across, head).ink_left;
+                assert!(
+                    (left - own.ink_left).abs() <= 0.5,
+                    "{shape}: {head} at {} and in {table:?} at {left}",
+                    own.ink_left
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn no_plain_fact_of_the_fixed_rules_has_the_colour_of_a_link() {
+    for dark in [false, true] {
+        let look = Look {
+            dark,
+            ..Look::light(WIDE, HIGH)
+        };
+        let prw = Watching::new()
+            .0
+            .tool_read_answers(ADDRESS, answers(&world_with_error("")));
+        let mut h = rules_window("rules-colours", &look, prw);
+        for (table, facts) in [(Table::BuiltIn, REPOS.len()), (Table::Everyone, 7)] {
+            let across = table.see(&mut h);
+            let page_left = h.get_by_label("+ Add rule").rect().left();
+            let link = title_at(&h, "+ Add rule").expect("the link");
+            let blue = common::words_ink_in(&h, "+ Add rule", link).expect("its colour");
+            let own: Vec<Painted> = painted(&h)
+                .into_iter()
+                .filter(|text| across.contains(text.rect.center().y))
+                .filter(|text| text.rect.left() >= page_left)
+                .collect();
+            assert!(own.len() >= facts, "{table:?} is drawn");
+            for text in own {
+                let ink = common::words_ink_in(&h, &text.words, text.rect);
+                assert_ne!(ink, Some(blue), "{:?} looks like a link", text.words);
+            }
+        }
+    }
+}
+
+#[test]
+fn everyones_source_names_its_place_and_shows_whole_on_hover() {
+    let mut h = rules_page("rules-source", NARROW);
+    let across = Table::Everyone.see(&mut h);
+    let place = head_in(&h, across, "Settings › Reviews");
+    assert!(!place.cut, "the place is cut at 800 px");
+    let whole = "Automatic review switch · Settings › Reviews";
+    assert!(h.query_by_label(whole).is_none());
+    h.hover_at(place.rect.center());
+    h.run_steps(35);
+    assert!(h.query_by_label(whole).is_some());
+}
+
+fn line_over(h: &Window, field: Rect, page_left: f32) -> f32 {
+    fn lines(shape: &Shape, found: &mut Vec<(Rangef, f32)>) {
+        match shape {
+            Shape::LineSegment { points, stroke } if (points[0].y - points[1].y).abs() < 0.1 => {
+                let across = Rangef::new(points[0].x, points[1].x);
+                found.push((across, points[0].y + stroke.width / 2.0));
+            }
+            Shape::Vec(shapes) => shapes.iter().for_each(|shape| lines(shape, found)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    for clipped in &h.output().shapes {
+        lines(&clipped.shape, &mut found);
+    }
+    found
+        .into_iter()
+        .filter(|(across, y)| (across.min - page_left).abs() <= 1.0 && *y <= field.top() + 1.0)
+        .map(|(_, y)| y)
+        .reduce(f32::max)
+        .expect("a line over the first rule")
+}
+
+#[test]
+fn the_author_fields_of_two_rules_stand_apart() {
+    for (shape, mut h) in every_shape("rules-apart") {
+        for table in Table::OF_RULES {
+            table.see(&mut h);
+            let fields: Vec<Rect> = table
+                .rules()
+                .map(|n| format!("Author of rule {n}: a login or a group; empty for anyone"))
+                .map(|name| h.get_by_role_and_label(Role::TextInput, &name).rect())
+                .collect();
+            let page_left = title_at(&h, table.title()).expect("the title").left() - theme::PAD;
+            let first = fields[0].top() - line_over(&h, fields[0], page_left);
+            assert!(first >= 3.0, "{shape}: {table:?}, the head: {first} px");
+            for pair in fields.windows(2) {
+                let gap = pair[1].top() - pair[0].bottom();
+                assert!(gap >= 3.0, "{shape}: {table:?}, two rules: {gap} px");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_new_rule_stands_in_the_columns_and_its_hint_belongs_to_it() {
+    for (shape, mut h) in every_shape("rules-new") {
+        h.state_mut().state.settings.tools.repos.new_rule = Some(RuleDraft::default());
+        h.run_steps(6);
+        let across = Table::Repo.see(&mut h);
+        let one = |words: &str| {
+            let found = drawn_in(&h, across, words);
+            assert_eq!(found.len(), 1, "{shape}: {words:?}");
+            found.into_iter().next().unwrap()
+        };
+        let (new, orders) = (one("New"), one("orders"));
+        assert!(
+            (new.ink_left - orders.ink_left).abs() <= 1.0,
+            "{shape}: New at {}, orders at {}",
+            new.ink_left,
+            orders.ink_left
+        );
+        one("any repo");
+        let hint = one("Pick what it changes");
+        assert_eq!(
+            common::words_ink_in(&h, &hint.words, hint.rect),
+            common::words_ink_in(&h, &new.words, new.rect),
+        );
+        let row = h
+            .get_by_role_and_label(Role::ComboBox, "checks of the new rule")
+            .rect();
+        let builtin = title_at(&h, Table::BuiltIn.title()).expect("the line of Built in");
+        let above = hint.rect.top() - row.bottom();
+        let below = builtin.top() - hint.rect.bottom();
+        assert!(
+            below > above,
+            "{shape}: {above} px to its row, {below} to Built in"
+        );
+    }
+}
+
+struct Scene {
+    name: &'static str,
+    world: Value,
+    new_rule: Option<[&'static str; 2]>,
+    table: Table,
+}
+
+impl Scene {
+    fn all() -> Vec<Scene> {
+        let of = |name, table, world| Scene {
+            name,
+            world,
+            new_rule: None,
+            table,
+        };
+        let new = |name, table, repo, who| Scene {
+            new_rule: Some([repo, who]),
+            ..of(name, table, world_with_error(""))
+        };
+        vec![
+            of("none", Table::Everyone, Self::with_rules(0)),
+            of("one", Table::Repo, Self::with_rules(1)),
+            of("sixty", Table::Repo, Self::with_rules(60)),
+            of("error", Table::Repo, world_with_error("rule 8: billing is not a repo you watch. Add it under Repos, or pick another repo for this rule, so that it can decide something.")),
+            of("long", Table::Pair, Self::with_long_names()),
+            new("new-repo", Table::Repo, "", ""),
+            new("new-author", Table::Authors, "", "erin"),
+            new("new-pair", Table::Pair, "web", "erin"),
+        ]
+    }
+
+    fn with_rules(count: usize) -> Value {
+        let mut world = world_with_error("");
+        let groups = world["rules"]["groups"].as_array_mut().unwrap();
+        let one = groups[2]["rows"][1].clone();
+        for group in groups.iter_mut() {
+            group["rows"] = json!([]);
+        }
+        groups[2]["rows"] = (0..count)
+            .map(|n| {
+                let mut row = one.clone();
+                row["n"] = json!(n);
+                row["up"] = json!(n > 0);
+                row["down"] = json!(n + 1 < count);
+                row
+            })
+            .collect();
+        world
+    }
+
+    fn with_long_names() -> Value {
+        let mut world = world_with_error("");
+        let row = &mut world["rules"]["groups"][0]["rows"][0];
+        row["repo"] = json!("customer-notification-preferences-service");
+        row["who"] = json!("a-group-with-a-very-long-name-of-its-own");
+        world["rules"]["fixed"]["repos"][0]["name"] =
+            json!("customer-notification-preferences-service");
+        world
+    }
+
+    fn save(&self, dir: &Path, width: f32, dark: bool) {
+        let prw = Watching::new()
+            .0
+            .tool_read_answers(ADDRESS, answers(&self.world));
+        let look = Look {
+            size: egui::vec2(width, HIGH),
+            pixels: 2.0,
+            dark,
+        };
+        let theme = if dark { "dark" } else { "light" };
+        let name = format!("rules-{}-{width}-{theme}", self.name);
+        let mut h = rules_window(&name, &look, prw);
+        if let Some([repo, who]) = self.new_rule {
+            h.state_mut().state.settings.tools.repos.new_rule = Some(RuleDraft {
+                repo: repo.into(),
+                who: who.into(),
+                ..RuleDraft::default()
+            });
+            h.run_steps(6);
+        }
+        self.table.see(&mut h);
+        let image = h.render().expect("a picture of the rules");
+        image.save(dir.join(format!("{name}.png"))).unwrap();
+    }
+}
+
+fn save_pictures(width: f32, dark: bool) {
     let Some(dir) = std::env::var_os("PRW_PICTURES").map(PathBuf::from) else {
         return;
     };
-    save_picture(&dir, "rules-table-light", false);
-    save_picture(&dir, "rules-table-darcula", true);
+    std::fs::create_dir_all(&dir).unwrap();
+    for scene in Scene::all() {
+        scene.save(&dir, width, dark);
+    }
+}
+
+#[test]
+fn rules_table_pictures_narrow_light() {
+    save_pictures(NARROW, false);
+}
+
+#[test]
+fn rules_table_pictures_narrow_dark() {
+    save_pictures(NARROW, true);
+}
+
+#[test]
+fn rules_table_pictures_wide_light() {
+    save_pictures(WIDE, false);
+}
+
+#[test]
+fn rules_table_pictures_wide_dark() {
+    save_pictures(WIDE, true);
 }

@@ -22,3 +22,5 @@ Layout tests check for zero text overlap and zero left or right edge overflow at
 Why: On 2026-12-15, a narrow window with Chat open crushed Lanes to 200 px and caused overlapping headers and left-edge bleed. The maintainer asked for a root fix and chose 1A and 2A.
 
 Then (2026-12-20): a window too narrow for an open side pane beside the center pane's 320 px is about 600 px wide. There the side pane fills the window, with "‹ Back" to the list, as Settings does under 700 px. The maintainer picked this over a pane that slides over the list and a smallest window width of 600 px.
+
+Then (2026-12-22): the rule table in Settings, Repos & rules no longer scrolls sideways. Under its full width a rule takes two lines, so that its arrows and its × stay in view.

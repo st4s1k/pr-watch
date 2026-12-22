@@ -179,6 +179,7 @@ pub mod rowactions;
 pub mod rowlines;
 pub mod rowroom;
 mod rowtext;
+pub mod rulecolumns;
 pub mod rulelists;
 pub mod rulesection;
 pub mod running;

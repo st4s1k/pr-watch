@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review rule can be moved and removed in every window width
+
+- **Fixed** In Settings, Repos & rules, the arrows and the × of a rule stay in view in a narrow window. A rule takes two lines there. Before, they stood out of sight to the right, and nothing said so.
+- **Fixed** The rules, the built-in rules and Everyone now share one set of columns, and each head stands over its values. "Comments only" no longer has the blue of a link where it cannot be pressed.
+
 ### With Automatic review off, a rule you wrote still starts reviews, as Settings shows
 
 - **Fixed** With **Automatic review** off, a rule of yours that says **Full review** or **Comments only** now starts reviews for its PRs. Before, **Effective settings** showed the rule's answer, but no review ever started. PRs that no rule answers still wait for **Review now**.

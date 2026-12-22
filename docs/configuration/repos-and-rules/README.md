@@ -99,12 +99,12 @@ make a rule more or less specific, change its repo or its author: it moves to it
 **The rules are a table**, with the columns **Repo**, **Author**, **Review**, **Approval**, **Conflicts** and
 **Checks**; each cell is a dropdown. A grey value is the default: it comes from the rules below; press it to set it.
 The approval shows only where a review can approve. × removes a rule; **+ Add rule** adds a row marked **New** until a
-pick saves it.
+pick saves it. In a narrow window a rule takes two lines, so its Up, Down and × stay in view.
 
 **The checkboxes are the defaults: the lowest rows of their kind.** They show as read-only tables that cannot be removed
-or moved. Each repo's row under Each repo lists **Repo**, **Review**, **Auto review** and **From**. The **Everyone**
-row lists **Review**, **Approval**, **Conflicts**, **Checks** and **From**. Change them in Settings › **Reviews**
-and **Repos**. Every rule you write wins over them:
+or moved, in the same columns as the rules. Each repo's row under Each repo lists **Repo**, **Auto review**, **Review**
+and **From**. The **Everyone** row lists **Repo** (any repo), **Author** (anyone), **Review**, **Approval**,
+**Conflicts**, **Checks** and **From**. Change them in Settings › **Reviews** and **Repos**. Every rule you write wins over them:
 with platform's Auto review off, a rule on platform with Full review still reviews its PRs by themselves;
 with it on, a rule on platform with Not reviewed stops them. Built-in rows carry no amber warning when a rule above
 wins over them. While Automatic review is off, the repos' checkboxes are greyed

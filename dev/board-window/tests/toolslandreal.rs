@@ -791,6 +791,86 @@ fn parked_build_that_clashes_with_main_keeps_ref() {
     );
 }
 
+const UNRELEASED: &str = "## Unreleased\n\n";
+const OLDER: &str = "### Older\n\n- **Fixed** Older.\n\n## 2026-12\n\n- one\n";
+const MAIN_ENTRY: &str = "### Main's change\n\n- **Added** Main's line.\n\n";
+const BRANCH_ENTRY: &str = "### Branch's change\n\n- **Added** The branch's line.\n\n";
+
+fn changelog(entry: &str) -> String {
+    format!("# Changelog\n\n{UNRELEASED}{entry}{OLDER}")
+}
+
+fn made_with_changelog(name: &str) -> Made {
+    let m = made(name, &[("../CHANGELOG.md", &changelog(""))]);
+    let tools = m.w.clone.join("dev");
+    fs::create_dir_all(tools.join("runner")).unwrap();
+    fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../runner/changelog.attributes"),
+        tools.join("runner/changelog.attributes"),
+    )
+    .unwrap();
+    let program = tools.join("board-window/target/release/prw-dev");
+    fs::create_dir_all(program.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_prw-dev"), &program).unwrap();
+    m
+}
+
+fn holds_both_entries(m: &Made) {
+    let merged = fs::read_to_string(m.tree.join("CHANGELOG.md")).unwrap();
+    for text in [MAIN_ENTRY, BRANCH_ENTRY, OLDER] {
+        assert!(merged.contains(text), "{merged}");
+    }
+    assert!(!merged.contains("<<<<<<<"), "{merged}");
+}
+
+#[test]
+fn a_parked_build_keeps_its_changelog_entry_and_mains() {
+    let mut m = made_with_changelog("park-changelog");
+    m.built(&[("../CHANGELOG.md", &changelog(BRANCH_ENTRY))]);
+    ToolsLand::new(&m.real, &m.real, &m.real, &m.real, &m.real).park_item(ITEM, BRANCH, "red main");
+    let parked = m.clone(&["rev-parse", "--verify", "refs/parked/first-item"]);
+    m.w.q.unpark("tools", "first-item", "fixed").unwrap();
+    m.ahead(
+        &[("../CHANGELOG.md", &changelog(MAIN_ENTRY))],
+        "Main's change",
+    );
+    assert!(m.real.rebase_parked("tools/first-item-2", &parked));
+    holds_both_entries(&m);
+}
+
+#[test]
+fn a_landing_build_keeps_its_changelog_entry_and_mains() {
+    let mut m = made_with_changelog("land-changelog");
+    m.built(&[("../CHANGELOG.md", &changelog(BRANCH_ENTRY))]);
+    m.ahead(
+        &[("../CHANGELOG.md", &changelog(MAIN_ENTRY))],
+        "Main's change",
+    );
+    assert_eq!(m.real.rebase_on_main(), None);
+    holds_both_entries(&m);
+}
+
+#[test]
+fn a_settled_clash_goes_on_and_keeps_both_changelog_entries() {
+    let mut m = made_with_changelog("settle-changelog");
+    m.built(&[("app.ts", "item\n")]);
+    commit(
+        &m.tree,
+        &[("../CHANGELOG.md", &changelog(BRANCH_ENTRY))],
+        "The item's entry",
+    );
+    m.ahead(
+        &[
+            ("app.ts", "main\n"),
+            ("../CHANGELOG.md", &changelog(MAIN_ENTRY)),
+        ],
+        "Main's change",
+    );
+    assert_eq!(m.real.rebase_on_main(), Some(vec!["app.ts".to_string()]));
+    assert_eq!(m.real.settle("app.ts", "both\n"), None);
+    holds_both_entries(&m);
+}
+
 fn forbidden_check(dir: &Path) -> Command {
     Command::new(dir.join("must-never-be-invoked-cargo-run"))
 }

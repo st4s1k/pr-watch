@@ -115,6 +115,17 @@ impl Real {
         self.ship.borrow().q.branch.run(dir, args, "")
     }
 
+    fn driven(&self, dir: &Path, args: &[&str], env: &[(&str, &str)]) -> bool {
+        let ship = self.ship.borrow();
+        let drivers = Clash::drivers(&ship.q.tools);
+        let words: Vec<&str> = drivers
+            .iter()
+            .map(String::as_str)
+            .chain(args.iter().copied())
+            .collect();
+        ship.q.branch.run_env(dir, &words, "", env).ok()
+    }
+
     pub(crate) fn ok(&self, dir: &Path, args: &[&str]) -> bool {
         self.git(dir, args).ok()
     }
@@ -202,7 +213,7 @@ impl Real {
         ) {
             return false;
         }
-        if self.ok(
+        if self.driven(
             &tree,
             &[
                 "rebase",
@@ -212,6 +223,7 @@ impl Real {
                 "git commit --amend --no-edit --reset-author --no-verify",
                 MAIN,
             ],
+            &[],
         ) {
             return true;
         }
@@ -813,7 +825,7 @@ impl LandRebase for Real {
     }
 
     fn rebase_on_main(&self) -> Option<Vec<String>> {
-        (!self.ok(
+        (!self.driven(
             &self.tree(),
             &[
                 "rebase",
@@ -823,6 +835,7 @@ impl LandRebase for Real {
                 "git commit --amend --no-edit --reset-author --no-verify",
                 MAIN,
             ],
+            &[],
         ))
         .then(|| self.conflicts())
     }
@@ -857,18 +870,11 @@ impl LandRebase for Real {
         let tools = self.in_tree();
         let _ = fs::write(tools.join(path), text);
         let on = self.ok(&tools, &["add", "--", path])
-            && self
-                .ship
-                .borrow()
-                .q
-                .branch
-                .run_env(
-                    &self.tree(),
-                    &["rebase", "--continue"],
-                    "",
-                    &[("GIT_EDITOR", "true")],
-                )
-                .ok();
+            && self.driven(
+                &self.tree(),
+                &["rebase", "--continue"],
+                &[("GIT_EDITOR", "true")],
+            );
         (!on).then(|| self.conflicts())
     }
 

@@ -741,6 +741,10 @@ impl Palette {
         p
     }
 
+    pub fn pill_ground(&self, ink: Color32, wash: f32) -> Color32 {
+        self.panel.lerp_to_gamma(self.mark(ink), wash)
+    }
+
     pub fn mark(&self, ink: Color32) -> Color32 {
         [
             (self.blue, self.blue_mark),

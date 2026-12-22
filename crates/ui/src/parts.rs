@@ -120,7 +120,7 @@ pub fn pill_within(
         theme::PILL_WASH
     };
     ui.painter()
-        .rect_filled(rect, PILL_CORNER, t.mark(colour).gamma_multiply(wash));
+        .rect_filled(rect, PILL_CORNER, t.pill_ground(colour, wash));
     if busy {
         let at = Rect::from_center_size(
             pos2(rect.left() + 6.0 + SPINNER / 2.0, rect.center().y),

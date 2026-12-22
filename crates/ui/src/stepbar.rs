@@ -12,12 +12,12 @@ pub enum Seg {
 }
 
 impl Seg {
-    fn colour(self, t: &theme::Palette) -> egui::Color32 {
+    pub fn colour(self, t: &theme::Palette) -> egui::Color32 {
         match self {
             Seg::Done => Tone::Green.colour(t),
             Seg::Now => Tone::Blue.colour(t),
             Seg::Held => Tone::Amber.colour(t),
-            Seg::Wait => t.raised,
+            Seg::Wait => t.raised_edge,
             Seg::Skip => t.hair,
         }
     }

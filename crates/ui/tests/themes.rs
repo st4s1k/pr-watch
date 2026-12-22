@@ -1116,3 +1116,51 @@ fn light_muted_steps_under_text() {
         );
     }
 }
+
+#[test]
+fn a_pills_words_read_on_its_own_ground_in_every_theme() {
+    let mut short = vec![];
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        for tone in [
+            Tone::Plain,
+            Tone::Muted,
+            Tone::Blue,
+            Tone::Amber,
+            Tone::Green,
+            Tone::Red,
+        ] {
+            let ink = tone.colour(p);
+            let got = theme::contrast(ink, p.pill_ground(ink, theme::PILL_WASH));
+            if got < 4.5 {
+                short.push(format!("{}: {tone:?} is {got:.2}:1", scheme.name));
+            }
+        }
+    }
+    assert!(short.is_empty(), "{}", short.join("\n"));
+}
+
+#[test]
+fn words_on_a_card_and_on_a_hovered_row_read_in_every_theme() {
+    let mut short = vec![];
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        for (ground, under) in [("card", p.card), ("hover", p.hover)] {
+            for (name, ink) in [
+                ("text", p.text),
+                ("muted", p.muted),
+                ("faint", p.faint),
+                ("blue", p.blue),
+                ("amber", p.amber),
+                ("green", p.green),
+                ("red", p.red),
+            ] {
+                let got = theme::contrast(ink, under);
+                if got < 4.5 {
+                    short.push(format!("{}: {name} on {ground} is {got:.2}:1", scheme.name));
+                }
+            }
+        }
+    }
+    assert!(short.is_empty(), "{}", short.join("\n"));
+}

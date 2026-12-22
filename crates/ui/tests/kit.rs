@@ -264,6 +264,7 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "splitrow.rs::label_w",
     "splitrow.rs::link_w",
     "splitrow.rs::main_button_w",
+    "stepbar.rs::colour",
     "splitrow.rs::min_height",
     "splitrow.rs::show",
     "splitrow.rs::single",

@@ -3,7 +3,8 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use num_traits::ToPrimitive;
 use prw_ui::stepbar::{step_bar, Seg};
-use prw_ui::theme::{Tone, SPRING_NIGHT, STEP_BAR_GAP};
+use prw_ui::theme::{self, Tone, SPRING_NIGHT, STEP_BAR_GAP};
+use prw_ui::themes::Scheme;
 
 const ROOM: f32 = 200.0;
 const MARGIN: f32 = 8.0;
@@ -52,7 +53,7 @@ fn each_part_is_painted_in_its_colour() {
         Tone::Green.colour(t),
         Tone::Blue.colour(t),
         Tone::Amber.colour(t),
-        t.raised,
+        t.raised_edge,
         t.hair,
     ];
     let each = (ROOM - 2.0 * MARGIN - STEP_BAR_GAP * 4.0) / 5.0;
@@ -64,4 +65,21 @@ fn each_part_is_painted_in_its_colour() {
         );
         assert_eq!(pixel.0, colour.to_array(), "part {at}");
     }
+}
+
+#[test]
+fn a_waiting_step_is_seen_on_every_ground_a_step_bar_lies_on() {
+    let mut short = Vec::new();
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        let wait = Seg::Wait.colour(p);
+        for (ground_name, ground) in [("bg", p.bg), ("panel", p.panel), ("card", p.card)] {
+            let got = theme::contrast(wait, ground);
+            if got < 3.0 {
+                short.push(format!("{}: {ground_name} {got:.2}", scheme.name));
+            }
+        }
+        assert_ne!(wait, Seg::Skip.colour(p), "{}", scheme.name);
+    }
+    assert!(short.is_empty(), "{}", short.join("\n"));
 }

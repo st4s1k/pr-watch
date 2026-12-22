@@ -15,6 +15,7 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** The button that goes on in a dialog is now as high as the one beside it, and a button's icon has the colour of its words. Before, the icon of a red button was drawn in black or white.
 - **Fixed** A button you cannot press now looks the same everywhere: faint words that stay readable. Before, some buttons and web links faded instead.
+- **Fixed** In the bar of steps, a step that has not started yet can be seen in every theme.
 
 ### A search in a package cache also counts what it could open but not read
 

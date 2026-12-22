@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
@@ -167,8 +165,6 @@ pub struct ReplyThread {
     #[serde(deserialize_with = "NullDefault::read")]
     pub newest: Vec<ReplyLine>,
     pub wait: Option<ReplyWait>,
-    #[serde(flatten)]
-    pub extra: BTreeMap<String, Value>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -198,8 +194,6 @@ pub struct FindingOpens {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mark: Option<FoldMark>,
     pub fix: Option<FoldFix>,
-    #[serde(flatten)]
-    pub extra: BTreeMap<String, Value>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -218,8 +212,6 @@ pub struct SettledFindingOpens {
     pub replies: Option<FoldReplies>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mark: Option<FoldMark>,
-    #[serde(flatten)]
-    pub extra: BTreeMap<String, Value>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -274,8 +266,6 @@ pub struct CommentOpens {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mark: Option<FoldMark>,
     pub draft: Option<CommentDraft>,
-    #[serde(flatten)]
-    pub extra: BTreeMap<String, Value>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -340,8 +330,6 @@ pub struct CheckOpens {
     pub rerun: CheckRerun,
     pub ran: Option<CheckRan>,
     pub told: Option<CheckTold>,
-    #[serde(flatten)]
-    pub extra: BTreeMap<String, Value>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -445,8 +433,6 @@ pub struct HoldPr {
     pub url: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub mine: bool,
-    #[serde(flatten)]
-    pub extra: BTreeMap<String, Value>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -464,8 +450,6 @@ pub struct HoldCondition {
     pub names: Vec<HoldPr>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub marked: Option<String>,
-    #[serde(flatten)]
-    pub extra: BTreeMap<String, Value>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -484,8 +468,6 @@ pub struct WaitMark {
     pub by: String,
     #[serde(deserialize_with = "NullDefault::read")]
     pub conditions: Vec<HoldCondition>,
-    #[serde(flatten)]
-    pub extra: BTreeMap<String, Value>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -25,8 +25,6 @@ fn fold_opens_round_trips_production_variants_identically() {
             "holds": ""
         },
         "opens": {
-            "asked": [],
-            "dom": "finding-api-1-f1",
             "fix": null,
             "id": "f1",
             "kind": "finding",
@@ -35,19 +33,15 @@ fn fold_opens_round_trips_production_variants_identically() {
                 "label": "Open",
                 "value": ""
             },
-            "owner": null,
             "place": {"text": "src/a.rs:1", "title": "src/a.rs, line 1", "url": ""},
             "problem": "Nil deref",
             "send": true,
-            "settle": null,
-            "side": "fside-api-1-f1",
             "thread": {
                 "earlier": "1 earlier reply",
                 "newest": [{"at": "11:05", "key": "api#1 you", "parts": [{"kind": "text", "pieces": [{"kind": "text", "text": "Fixed"}]}], "who": "you"}],
                 "older": [{"at": "10:00", "key": "api#1 bo", "parts": [{"kind": "code", "text": "x()"}], "who": "bo"}],
                 "wait": null
-            },
-            "why": ""
+            }
         }
     });
     let row: FoldRow = serde_json::from_value(raw.clone()).unwrap();

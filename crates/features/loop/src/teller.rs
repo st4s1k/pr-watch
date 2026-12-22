@@ -7,16 +7,16 @@ use crate::events::Event;
 
 pub(crate) struct Teller<'a> {
     settings: Settings,
-    working: bool,
+    tells: bool,
     notifier: &'a dyn Notifier,
 }
 
 impl<'a> Teller<'a> {
     pub fn new(settings: Settings, now: i64, notifier: &'a dyn Notifier) -> Self {
-        let working = settings.working_at(now);
+        let tells = settings.tells_at(now);
         Teller {
             settings,
-            working,
+            tells,
             notifier,
         }
     }
@@ -24,7 +24,7 @@ impl<'a> Teller<'a> {
     pub fn events(&self, events: &[Event]) {
         for event in events {
             log::event(&event.text);
-            if self.working && self.wanted(event.kind) {
+            if self.tells && self.wanted(event.kind) {
                 let notice = Notice {
                     message: event.text.clone(),
                     card: event.key.replacen('#', "/", 1),
@@ -36,7 +36,7 @@ impl<'a> Teller<'a> {
     }
 
     pub fn can_tell(&self) -> bool {
-        self.settings.notifications_on() && self.working
+        self.tells
     }
 
     pub fn main(&self, notices: &[Notice]) {
@@ -49,10 +49,9 @@ impl<'a> Teller<'a> {
     }
 
     fn wanted(&self, kind: &str) -> bool {
-        self.settings.notifications_on()
-            && self.settings.setting("notifications")[kind]
-                .as_bool()
-                .unwrap_or(true)
+        self.settings.setting("notifications")[kind]
+            .as_bool()
+            .unwrap_or(true)
     }
 }
 

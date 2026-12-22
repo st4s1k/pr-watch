@@ -508,6 +508,10 @@ impl Settings {
             .or_else(|| setting["on"].as_bool())
             .unwrap_or(true)
     }
+
+    pub fn tells_at(&self, now: i64) -> bool {
+        self.notifications_on() && self.working_at(now)
+    }
 }
 
 static LAST_GOOD: Mutex<Vec<(StateDir, Arc<serde_json::Value>)>> = Mutex::new(Vec::new());

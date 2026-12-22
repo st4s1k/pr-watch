@@ -3,6 +3,7 @@ use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::PlanError;
 use prw_store::store;
+use serde_json::Value;
 
 use super::*;
 
@@ -87,17 +88,36 @@ fn the_next_day_tells_again() {
     assert_eq!(w.told_day(), json!("2026-11-05"));
 }
 
-#[test]
-fn with_notifications_off_nothing_is_sent() {
-    let mut w = World::new("off", true);
-    Settings::put(&w.state_dir, &["notifications"], json!(false)).unwrap();
-    let (link, notifier) = (MockProvider::new(), told(0));
+fn silent_then_told_once(name: &str, setting: &str, before: Value, after: Value) {
+    let mut w = World::new(name, true);
+    let link = MockProvider::new();
+    Settings::put(&w.state_dir, &[setting], before).unwrap();
+    let silent = told(0);
 
-    Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog)
+    Hold::new(&w.state_dir, &link, &silent, &prw_errors::ErrorLog)
         .tell(&mut w.conn, &held(), NOW)
         .unwrap();
 
+    assert_ne!(w.told_day(), json!("2026-11-04"));
+
+    Settings::put(&w.state_dir, &[setting], after).unwrap();
+    let notifier = told(1);
+    let hold = Hold::new(&w.state_dir, &link, &notifier, &prw_errors::ErrorLog);
+    hold.tell(&mut w.conn, &held(), NOW + 2 * 3600).unwrap();
+    hold.tell(&mut w.conn, &held(), NOW + 3 * 3600).unwrap();
+
     assert_eq!(w.told_day(), json!("2026-11-04"));
+}
+
+#[test]
+fn with_notifications_off_nothing_is_sent_until_the_switch_is_on_again() {
+    silent_then_told_once("off", "notifications", json!(false), json!(true));
+}
+
+#[test]
+fn a_wait_found_outside_the_working_hours_is_told_once_they_start() {
+    let hours = json!({"on": true, "from": "13:00", "to": "17:00"});
+    silent_then_told_once("outside", "working_hours", hours.clone(), hours);
 }
 
 #[test]

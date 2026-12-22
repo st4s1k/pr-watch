@@ -311,3 +311,20 @@ fn deleting_the_config_forgets_the_last_good_one_before_a_broken_file() {
     assert!(Settings::of(&state).auto_review());
     let _ = std::fs::remove_dir_all(state.config().parent().unwrap());
 }
+
+#[test]
+fn a_notification_is_sent_only_with_the_switch_on_and_inside_the_hours() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let noon = prw_types::clock::parse("2026-11-04T12:00:00Z").unwrap();
+    let night = prw_types::clock::parse("2026-11-04T22:00:00Z").unwrap();
+    let settings = |on: bool| {
+        Settings::from(json!({
+            "notifications": on,
+            "working_hours": {"on": true, "from": "09:00", "to": "17:00"},
+        }))
+    };
+    assert!(settings(true).tells_at(noon));
+    assert!(!settings(true).tells_at(night));
+    assert!(!settings(false).tells_at(noon));
+    assert!(!settings(false).tells_at(night));
+}

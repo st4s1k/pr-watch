@@ -1,5 +1,3 @@
-use prw_types::settings;
-
 pub const RETRY: i64 = 1_800;
 
 pub fn due(interval: i64, checked_at: Option<i64>, failed: bool, now: i64) -> bool {
@@ -37,10 +35,6 @@ pub fn window(tried: bool, retry_at: Option<i64>, now: i64) -> Window {
         Some(left) if left > 0 => Window::Waits(left),
         _ => Window::Open,
     }
-}
-
-pub fn after_hours(hours: Option<(u32, u32)>, now: i64) -> bool {
-    !settings::within(hours, prw_types::clock::local_minutes(now))
 }
 
 #[cfg(test)]

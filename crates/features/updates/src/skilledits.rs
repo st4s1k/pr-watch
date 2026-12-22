@@ -10,7 +10,6 @@ use prw_errors::Report;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
-use crate::time;
 use crate::Error;
 
 pub(crate) struct SkillEdits<'a> {
@@ -105,9 +104,7 @@ impl SkillEdits<'_> {
                 .into(),
         );
         report.send(state_dir);
-        let settings = Settings::of(state_dir);
-        if settings.notifications_on() && !time::after_hours(settings.working_hours(), clock::now())
-        {
+        if Settings::of(state_dir).tells_at(clock::now()) {
             let notice = Notice {
                 message: format!("{said}."),
                 ..Default::default()

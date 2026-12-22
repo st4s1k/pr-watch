@@ -1,4 +1,8 @@
 use prw_core::log;
+use prw_errors::Record;
+use prw_store::store;
+use prw_types::clock;
+use serde_json::json;
 
 use super::Auto;
 use crate::swapops::{Exchange, RealSwapOps, SwapOps, REAL_OPS};
@@ -46,6 +50,53 @@ fn an_installed_update_is_told_once_and_not_tried_again() {
         .iter()
         .filter(|line| line.contains("auto-update v1.0.0 -> v1.1.0"));
     assert_eq!(installed.count(), 1, "{lines:?}");
+}
+
+fn installed_with(name: &str, config: &str, sends: usize) {
+    let mut world = World::new(name);
+    world.config(config);
+    let here = world.checkout();
+    world.one_release_behind(&[]);
+    world
+        .git
+        .expect_merge_ff()
+        .times(1)
+        .returning(|_, _| Ok(()));
+    world.notifier.expect_send().times(sends).return_const(());
+    let auto = Auto {
+        apply: Apply {
+            state_dir: &world.state_dir,
+            how: How::Auto,
+            here: &here,
+            git: Some(&world.git),
+            feed: Some(&world.feed),
+            programs: &world.programs,
+            notifier: &world.notifier,
+            system: System::Mac,
+            ops: &REAL_OPS,
+        },
+    };
+
+    let answer = auto.run();
+
+    assert_eq!(answer["action"], "updated", "{answer}");
+}
+
+#[test]
+fn with_notifications_off_an_update_installs_and_sends_nothing() {
+    installed_with("off", r#"{"auto_update": true, "notifications": false}"#, 0);
+}
+
+#[test]
+fn outside_the_working_hours_an_update_installs_and_sends_nothing() {
+    let now = clock::local_minutes(clock::now());
+    let time = |after: u32| {
+        let at = (now + after) % (24 * 60);
+        format!("{:02}:{:02}", at / 60, at % 60)
+    };
+    let config = json!({"auto_update": true,
+        "working_hours": {"on": true, "from": time(120), "to": time(180)}});
+    installed_with("outside", &config.to_string(), 0);
 }
 
 #[test]
@@ -175,10 +226,9 @@ impl SwapOps for ReadOnlyAutoOps {
     }
 }
 
-#[test]
-fn unwritable_folder_is_tried_once_per_release_by_auto_update() {
-    let mut world = World::new("auto-unwritable-once");
-    world.config(r#"{"auto_update": true}"#);
+fn refused_with(name: &str, config: &str, sends: usize) {
+    let mut world = World::new(name);
+    world.config(config);
     let here = world.linux_app("github.com/acme/pr-watch");
     let entry = serde_json::json!([{
         "tag_name": "v1.1.0",
@@ -198,7 +248,12 @@ fn unwritable_folder_is_tried_once_per_release_by_auto_update() {
         .expect_list()
         .returning(move |_, _| Ok(entry.clone()));
     world.feed.expect_download().times(0);
-    world.notifier.expect_send().times(1).return_const(());
+    world
+        .notifier
+        .expect_send()
+        .withf(|_, notice| notice.message.starts_with("Update not installed: "))
+        .times(sends)
+        .return_const(());
 
     let mut look = crate::look::Look::of(&world.state_dir, &here, None, Some(&world.feed));
     look.system = System::Linux;
@@ -228,5 +283,38 @@ fn unwritable_folder_is_tried_once_per_release_by_auto_update() {
             .unwrap_or_default()
             .contains("already tried v1.1.0"),
         "{second}"
+    );
+    let conn = store::open(&world.state_dir.db()).unwrap();
+    let errors = Record::list(&conn, false).unwrap();
+    let kept = errors
+        .iter()
+        .find(|error| {
+            error
+                .message
+                .starts_with("Automatic update not installed: ")
+        })
+        .expect("the refusal stays in Errors");
+    assert!(
+        kept.message.contains("permission denied"),
+        "{}",
+        kept.message
+    );
+    assert!(
+        errors.iter().all(|error| error.notice.is_none()),
+        "no report notifies by itself"
+    );
+}
+
+#[test]
+fn unwritable_folder_is_tried_once_per_release_and_told_once() {
+    refused_with("auto-unwritable-once", r#"{"auto_update": true}"#, 1);
+}
+
+#[test]
+fn with_notifications_off_a_refused_update_is_kept_in_errors_and_sends_nothing() {
+    refused_with(
+        "auto-unwritable-off",
+        r#"{"auto_update": true, "notifications": false}"#,
+        0,
     );
 }

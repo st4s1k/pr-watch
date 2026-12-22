@@ -50,10 +50,6 @@ fn slot(tbl: &str, key: &str) -> String {
     format!("{tbl} {key}")
 }
 
-fn allowed(settings: &Settings, now: i64) -> bool {
-    settings.notifications_on() && settings.working_at(now)
-}
-
 impl Remind<'_> {
     pub fn hours(&self) -> i64 {
         Settings::of(self.run.state_dir).setting("tickets")["remind_hours"]
@@ -131,7 +127,7 @@ impl Remind<'_> {
             let Some(waited) = due(since, now, after, stay) else {
                 continue;
             };
-            if !allowed(&settings, now) {
+            if !settings.tells_at(now) {
                 continue;
             }
             let card = one.pr.replacen('#', "/", 1);

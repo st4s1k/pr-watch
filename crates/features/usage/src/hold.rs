@@ -392,6 +392,9 @@ impl<'a> Hold<'a> {
     }
 
     fn tell_in(&self, lane: &impl UsageLane, held: &Held, now: i64) -> Result<(), Failure> {
+        if !Settings::of(self.state_dir).tells_at(now) {
+            return Ok(());
+        }
         let day = clock::day(now);
         let should_tell = lane.write(move |conn| {
             if TOLD_DAY.get(conn)? == json!(day) {
@@ -400,7 +403,7 @@ impl<'a> Hold<'a> {
             TOLD_DAY.put(conn, &json!(day))?;
             Ok(true)
         })??;
-        if should_tell && Settings::of(self.state_dir).notifications_on() {
+        if should_tell {
             let notice = Notice {
                 message: UsageWords::waits_told(held, now),
                 ..Notice::default()

@@ -238,9 +238,7 @@ impl Record {
             return;
         };
         let record = self;
-        let settings = Settings::of(state_dir);
-        let working = settings.notifications_on() && settings.working_at(clock::now());
-        if !working && record.severity != "critical" {
+        if record.severity != "critical" && !Settings::of(state_dir).tells_at(clock::now()) {
             return;
         }
         let (message, _) = record.notice_words();

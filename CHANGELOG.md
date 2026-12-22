@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Update and usage notifications follow the Notifications switch and your working hours
+
+- **Fixed** With Notifications off, an automatic update that is installed or refused no longer sends a notification. A refused update still shows in Errors with its reason.
+- **Fixed** Outside your working hours, a usage wait no longer sends a notification. If PR Watch still waits when your hours start, or when you turn Notifications on again, it tells you then. Before, a wait found with Notifications off counted as told for that day.
+
 ### A fix in your own files outside the repo is accepted again when your git writes diffs with another prefix
 
 - **Fixed** A fix session that changed only files outside the repo is accepted again when your git settings change the prefix in diffs, such as `diff.mnemonicPrefix`. Its replies are posted. Before, PR Watch said that nothing was staged, and the replies stayed unposted.

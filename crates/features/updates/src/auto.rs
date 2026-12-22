@@ -162,8 +162,7 @@ impl Auto<'_> {
             json!({"autoTried": release, "notified": release, "autoWait": null,
                 "autoResult": {"ok": done, "message": text, "at": clock::stamp(clock::now())}}),
         );
-        let settings = Settings::of(state_dir);
-        if !time::after_hours(settings.working_hours(), clock::now()) {
+        if Settings::of(state_dir).tells_at(clock::now()) {
             let notice = Notice {
                 message: text.clone(),
                 ..Default::default()

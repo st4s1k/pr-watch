@@ -1,7 +1,6 @@
 use std::collections::hash_map::DefaultHasher;
 use std::fs;
 use std::hash::{Hash, Hasher};
-use std::time::UNIX_EPOCH;
 
 use prw_answers::settings::ConfigSaveOutcome;
 use prw_core::git::Git;
@@ -95,9 +94,7 @@ impl<'a> Undo<'a> {
         };
         let at = fs::metadata(&backup)
             .and_then(|meta| meta.modified())
-            .ok()
-            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-            .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
+            .map_or(0, clock::secs);
         let said = json!({"at": clock::stamp(at), "by": self.saved_by(at), "mark": Self::mark(now_text.as_deref(), back_text.as_deref())});
         let with = |more: Value| {
             let mut all = said.clone();

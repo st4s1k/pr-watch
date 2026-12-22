@@ -27,11 +27,12 @@ pub fn now() -> i64 {
     if let Some(at) = FIXED.get() {
         return at;
     }
-    pinned().unwrap_or_else(|| {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0))
-    })
+    pinned().unwrap_or_else(|| secs(SystemTime::now()))
+}
+
+pub fn secs(at: SystemTime) -> i64 {
+    at.duration_since(UNIX_EPOCH)
+        .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0))
 }
 
 fn pinned() -> Option<i64> {

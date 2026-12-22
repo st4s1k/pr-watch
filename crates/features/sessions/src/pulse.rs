@@ -7,6 +7,7 @@ use prw_core::session::Kind;
 use prw_pr::engine::{OWNER_BEAT, SESSION_BEAT};
 use prw_store::keep;
 use prw_store::store::Db;
+use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use prw_types::uncounted;
@@ -458,8 +459,7 @@ impl Pulse {
     fn changed(path: Option<&std::path::PathBuf>) -> i64 {
         path.and_then(|path| std::fs::metadata(path).ok())
             .and_then(|meta| meta.modified().ok())
-            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-            .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0))
+            .map_or(0, clock::secs)
     }
 
     fn beat(session: &Record, transcript: i64) -> i64 {

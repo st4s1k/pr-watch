@@ -8,7 +8,7 @@ use crate::wake::Wake;
 use eframe::egui::Context;
 use prw_types::leave::Leave;
 use std::path::PathBuf;
-use std::sync::mpsc::Receiver;
+use std::sync::mpsc::{Receiver, SyncSender};
 use std::time::Duration;
 
 const SWAP_EVERY: Duration = Duration::from_secs(2);
@@ -32,7 +32,21 @@ impl AppStart {
         }
     }
 
-    pub fn apply(self, app: App, ctx: &Context, wake: Wake) -> App {
+    fn forward_knocks(&mut self, knocks: &SyncSender<Knock>, ctx: &Context) {
+        if let Some(rx) = self.show_window.take() {
+            let reopen = rx.into_iter().map(|()| Knock::Reopen);
+            self.around
+                .forward_knock(Box::new(reopen), knocks.clone(), ctx.clone());
+        }
+        if let Some(rx) = self.quit_window.take() {
+            let leave = rx.into_iter().map(Knock::from);
+            self.around
+                .forward_knock(Box::new(leave), knocks.clone(), ctx.clone());
+        }
+    }
+
+    pub fn apply(mut self, app: App, ctx: &Context, wake: Wake) -> App {
+        self.forward_knocks(&app.knocks(), ctx);
         if let Some(refusal) = self.refusal {
             return app.with_refusal(refusal);
         }
@@ -41,17 +55,6 @@ impl AppStart {
         #[cfg(not(target_os = "macos"))]
         let login_launch = false;
         let hidden = self.hidden(login_launch);
-        let knocks = app.knocks();
-        if let Some(rx) = self.show_window {
-            let reopen = rx.into_iter().map(|()| Knock::Reopen);
-            self.around
-                .forward_knock(Box::new(reopen), knocks.clone(), ctx.clone());
-        }
-        if let Some(rx) = self.quit_window {
-            let leave = rx.into_iter().map(Knock::from);
-            self.around
-                .forward_knock(Box::new(leave), knocks, ctx.clone());
-        }
         let swapped = if self.checkout {
             crate::prw::never()
         } else {

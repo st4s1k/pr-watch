@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch started hidden at login opens from the Dock and quits with cmd-Q and prw quit again
+
+- **Fixed** When PR Watch starts hidden, at login or after an update, a click on its Dock icon or a second start shows its window again. Cmd-Q and `prw quit` end it again. Before, only the menu-bar icon worked. The window that says why PR Watch cannot start now ends the app when you close it, and hears `prw quit` too.
+
 ### Uninstall and Quit from the terminal stop when they cannot tell whether PR Watch runs
 
 - **Fixed** `prw uninstall`, `prw quit` and words like `prw shutdown` now stop with the reason when they cannot tell whether PR Watch runs. Before, they took it as not running, and an uninstall could delete PR Watch's files while the app still used them.

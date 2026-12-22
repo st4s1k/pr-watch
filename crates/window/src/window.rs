@@ -69,7 +69,6 @@ impl Window {
         App::new(PathBuf::new(), Box::new(NoPrw))
             .with_desk(Box::new(SystemDesk))
             .with_refusal(refusal)
-            .ends_on_close()
     }
 
     fn run(build: impl FnOnce(&egui::Context) -> App) -> eframe::Result {

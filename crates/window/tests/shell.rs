@@ -10,10 +10,12 @@ use eframe::egui::{self, Context, ViewportCommand, ViewportId};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use panelled::Panelled;
+use prw_types::leave::Leave;
 use prw_ui::theme::{Palette, ASK_WIDTH, BODY, SPRING_NIGHT};
 use prw_ui::themes::SPRING;
 use prw_window::app::App;
-use prw_window::around::Around;
+use prw_window::appstart::AppStart;
+use prw_window::around::{Around, Knocking};
 use prw_window::banner::Banner;
 use prw_window::heard::Heard;
 use prw_window::loginitem::{Login, LoginFailed, LoginItem, LoginState, LOOK_EVERY};
@@ -35,7 +37,7 @@ use prw_window::window::Window;
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{channel, Receiver, Sender, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::thread::{JoinHandle, ThreadId};
 use std::time::Duration;
@@ -47,6 +49,12 @@ const OFF: &str = include_str!("worlds/panel-off.json");
 struct Asked {
     calls: Mutex<Vec<String>>,
     stop: Mutex<Option<Sender<String>>>,
+    forwards: Mutex<Vec<Forward>>,
+}
+
+struct Forward {
+    from: Knocking,
+    knocks: SyncSender<Knock>,
 }
 
 impl Asked {
@@ -73,6 +81,14 @@ impl Asked {
             }
             told.finish_stop();
         })
+    }
+
+    fn forward_all(&self) {
+        for Forward { from, knocks } in self.forwards.lock().unwrap().drain(..) {
+            for knock in from {
+                knocks.send(knock).unwrap();
+            }
+        }
     }
 }
 
@@ -121,6 +137,11 @@ impl Around for FakeAround {
     fn wait_exit(&self, done: Option<Receiver<String>>, reason: &str) {
         let rx = done.unwrap_or_else(|| self.stop_everything(reason));
         let _ = rx.recv();
+    }
+
+    fn forward_knock(&self, from: Knocking, knocks: SyncSender<Knock>, _ctx: Context) {
+        let forward = Forward { from, knocks };
+        self.0.forwards.lock().unwrap().push(forward);
     }
 }
 
@@ -562,7 +583,10 @@ fn a_database_that_does_not_open_is_told_with_its_reason_and_quit_ends_the_app()
 
 #[test]
 fn closing_the_window_of_a_database_that_does_not_open_ends_the_app() {
-    let mut harness = refused_for(NEWER, &SPRING_NIGHT);
+    assert_close_ends_the_app(refused_for(NEWER, &SPRING_NIGHT));
+}
+
+fn assert_close_ends_the_app(mut harness: Harness<'static, App>) {
     harness
         .input_mut()
         .viewports
@@ -573,6 +597,111 @@ fn closing_the_window_of_a_database_that_does_not_open_ends_the_app() {
     let (commands, _) = collected(&mut harness, 3);
     assert!(!commands.contains(&ViewportCommand::CancelClose));
     assert!(!commands.contains(&ViewportCommand::Visible(false)));
+}
+
+struct Started {
+    harness: Harness<'static, App>,
+    told: Arc<Asked>,
+    show_window: Sender<()>,
+    quit_window: Sender<Leave>,
+}
+
+impl Started {
+    fn new(name: &str, relaunched: Option<bool>, refusal: Option<Refusal>) -> Self {
+        let (prw, _) = Panelled::new(&[WORLD]);
+        let dir = folder(name);
+        let told = Arc::new(Asked::default());
+        let (show_window, show_asked) = channel();
+        let (quit_window, quit_asked) = channel();
+        let start = AppStart {
+            around: Box::new(FakeAround(Arc::clone(&told))),
+            refusal,
+            relaunched,
+            state_dir: dir.clone(),
+            program: dir.join("pr-watch"),
+            checkout: true,
+            show_window: Some(show_asked),
+            quit_window: Some(quit_asked),
+        };
+        let layout = dir.join("layout.json");
+        let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(1000.0, 700.0))
+            .build_eframe(move |cc| {
+                let app = App::new(layout, Box::new(prw));
+                start.apply(app, &cc.egui_ctx, Wake::of_root(&cc.egui_ctx))
+            });
+        harness.run_steps(3);
+        Started {
+            harness,
+            told,
+            show_window,
+            quit_window,
+        }
+    }
+
+    fn refused(name: &str) -> Self {
+        let refusal = Refusal {
+            title: "Move PR Watch to Applications first".into(),
+            text: "Drag it.".into(),
+        };
+        let started = Self::new(name, None, Some(refusal));
+        started
+            .harness
+            .get_by_label("Move PR Watch to Applications first");
+        started
+    }
+
+    fn after_the_asks(self) -> (Harness<'static, App>, Vec<ViewportCommand>) {
+        let Started {
+            mut harness,
+            told,
+            show_window,
+            quit_window,
+        } = self;
+        drop((show_window, quit_window));
+        told.forward_all();
+        let (commands, _) = collected(&mut harness, 3);
+        (harness, commands)
+    }
+}
+
+#[test]
+fn a_second_start_shows_the_window_of_an_app_that_came_back_hidden() {
+    let started = Started::new("start-hidden", Some(false), None);
+    assert!(started.harness.state().is_hidden());
+    started.show_window.send(()).unwrap();
+    let (harness, commands) = started.after_the_asks();
+    assert!(commands.contains(&ViewportCommand::Visible(true)));
+    assert!(!harness.state().is_hidden());
+}
+
+#[test]
+fn closing_the_window_that_refuses_to_start_ends_the_app() {
+    assert_close_ends_the_app(Started::refused("refused-close").harness);
+}
+
+#[test]
+fn prw_quit_and_a_restart_end_the_app_that_refuses_to_start() {
+    for (name, leave) in [
+        ("refused-quit", Leave::Quit),
+        ("refused-restart", Leave::Restart),
+    ] {
+        let started = Started::refused(name);
+        started.quit_window.send(leave).unwrap();
+        let (_, commands) = started.after_the_asks();
+        assert!(
+            commands.contains(&ViewportCommand::Close),
+            "{name}: {commands:?}"
+        );
+    }
+}
+
+#[test]
+fn a_second_start_brings_the_window_that_refuses_to_start_to_the_front() {
+    let started = Started::refused("refused-second-start");
+    started.show_window.send(()).unwrap();
+    let (_, commands) = started.after_the_asks();
+    assert!(commands.contains(&ViewportCommand::Focus), "{commands:?}");
 }
 
 #[test]
@@ -792,7 +921,8 @@ fn each_row_of_the_menu_has_its_own_id_the_mac_hands_back() {
 #[test]
 fn a_window_that_opens_hidden_tells_its_window_to_hide_after_eframes_first_show() {
     let ctx = Context::default();
-    let mut presence = Presence::hidden_at_start();
+    let mut presence = Presence::default();
+    presence.start_hidden();
     assert!(presence.is_hidden());
     let hides = |presence: &mut Presence, time: f64| {
         let input = egui::RawInput {
@@ -809,7 +939,8 @@ fn a_window_that_opens_hidden_tells_its_window_to_hide_after_eframes_first_show(
     };
     let told: Vec<bool> = (0..5).map(|n| hides(&mut presence, f64::from(n))).collect();
     assert_eq!(told, [true, true, true, false, false]);
-    let mut again = Presence::hidden_at_start();
+    let mut again = Presence::default();
+    again.start_hidden();
     again.show(&ctx);
     assert!(!hides(&mut again, 9.0));
 }

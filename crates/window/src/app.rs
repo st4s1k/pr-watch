@@ -125,18 +125,13 @@ impl App {
     #[must_use]
     pub fn with_refusal(mut self, refusal: Refusal) -> Self {
         self.refusal = Some(refusal);
-        self
-    }
-
-    #[must_use]
-    pub fn ends_on_close(mut self) -> Self {
         self.presence.close_ends_the_app();
         self
     }
 
     #[must_use]
     pub fn start_hidden(mut self) -> Self {
-        self.presence = Presence::hidden_at_start();
+        self.presence.start_hidden();
         self
     }
 

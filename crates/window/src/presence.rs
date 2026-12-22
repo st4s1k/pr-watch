@@ -46,12 +46,9 @@ impl Default for Presence {
 }
 
 impl Presence {
-    pub fn hidden_at_start() -> Self {
-        Presence {
-            hidden: true,
-            settling: SETTLING,
-            ..Presence::default()
-        }
+    pub fn start_hidden(&mut self) {
+        self.hidden = true;
+        self.settling = SETTLING;
     }
 
     fn tell(ctx: &Context, command: ViewportCommand) {

@@ -17,6 +17,7 @@ use prw_window::pane::Pane;
 use prw_window::panelstate::Outside;
 use prw_window::presence::{Knock, Presence};
 use std::path::PathBuf;
+use std::sync::mpsc::{channel, SyncSender};
 
 const WORLD: &str = include_str!("worlds/panel.json");
 
@@ -36,6 +37,17 @@ fn open(name: &str) -> Harness<'static, App> {
     let mut harness = built(name, |app| app);
     harness.run_steps(3);
     harness
+}
+
+fn open_hidden(name: &str) -> (Harness<'static, App>, SyncSender<Knock>) {
+    let (hand, handed) = channel();
+    let mut harness = built(name, move |app| {
+        hand.send(app.knocks()).unwrap();
+        app.start_hidden()
+    });
+    harness.run_steps(3);
+    assert!(harness.state().is_hidden());
+    (harness, handed.recv().unwrap())
 }
 
 fn open_with_icon(name: &str) -> (Harness<'static, App>, Bars) {
@@ -146,6 +158,25 @@ fn a_click_on_the_dock_icon_shows_the_hidden_window_again() {
     assert!(shows(&commands), "{commands:?}");
     assert!(commands.contains(&ViewportCommand::Focus), "{commands:?}");
     assert!(!harness.state().is_hidden());
+}
+
+#[test]
+fn a_click_on_the_dock_icon_shows_a_window_that_started_hidden() {
+    let (mut harness, dock) = open_hidden("dock-start-hidden.json");
+    dock.send(Knock::Reopen).unwrap();
+    harness.step();
+    let commands = told(&harness);
+    assert!(shows(&commands), "{commands:?}");
+    assert!(!harness.state().is_hidden());
+}
+
+#[test]
+fn prw_quit_ends_an_app_whose_window_started_hidden() {
+    let (mut harness, knocks) = open_hidden("quit-start-hidden.json");
+    knocks.send(Knock::Quit("prw quit / api")).unwrap();
+    harness.step();
+    let commands = told(&harness);
+    assert!(commands.contains(&ViewportCommand::Close), "{commands:?}");
 }
 
 #[test]

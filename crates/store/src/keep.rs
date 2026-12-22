@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use crate::notename::NoteName;
 use crate::sessionreads::SESSION_READS;
 use crate::store::{broken, params, AsRx, Db, Rx, Tx};
 
@@ -36,16 +37,12 @@ const NOTE_LAST_UNDER: &str =
     "SELECT name FROM serve WHERE name >= ?1 AND name < ?1 || char(1114111) ORDER BY name DESC LIMIT 1";
 const NOTE_DEL_UNDER: &str = "DELETE FROM serve WHERE name >= ?1 AND name < ?1 || char(1114111)";
 
-const NOTE: &str = "note:";
+pub(crate) const NOTE: &str = "note:";
 
 const NEVER_SHELVED: [&str; 3] = [REVIEW_RUN, REVIEW_PLAN, SESSION_READS];
 
 pub(crate) fn note_name(kind: &str, key: &str) -> String {
     format!("{NOTE}{kind}:{key}")
-}
-
-pub(crate) fn note_parts(name: &str) -> Option<(&str, &str)> {
-    name.strip_prefix(NOTE)?.split_once(':')
 }
 
 fn put_serve(tx: &Tx<'_>, name: &str, value: &str) -> Result<(), Failure> {
@@ -111,7 +108,7 @@ fn shelved_notes<T>(
     name: &str,
     pick: impl FnOnce(&BTreeMap<String, String>) -> T,
 ) -> Option<Result<T, Failure>> {
-    let (kind, key) = note_parts(name)?;
+    let NoteName { kind, key } = NoteName::read(name)?;
     if NEVER_SHELVED.contains(&kind) {
         return None;
     }
@@ -153,6 +150,7 @@ pub const READ_TRIED: &str = "read-tried";
 pub const SERVER_GONE: &str = "server-gone";
 pub const PUSH_NOTE: &str = "push_note";
 pub const WAITS_FOR_PR: &str = "after";
+pub const MERGES_AFTER_PR: &str = "merge-after";
 pub const OWED_TIME: &str = "owes";
 pub const REVIEW_RUN: &str = "review-run";
 pub const REVIEW_PLAN: &str = "review-plan";
@@ -569,7 +567,7 @@ impl Keep<'_, Db> {
         key: &str,
         work: impl FnOnce(&Tx<'_>) -> Result<T, Failure>,
     ) -> Result<T, Failure> {
-        match pr_key_of_note(kind, key) {
+        match (NoteName { kind, key }).only_pr_changed() {
             Some(pr_key) => self.write_for_key(pr_key, work),
             None => self.write(work),
         }
@@ -765,14 +763,6 @@ impl Keep<'_, Db> {
                 .map_err(broken)
         })
     }
-}
-
-pub(crate) fn pr_key_of_note<'a>(kind: &str, key: &'a str) -> Option<&'a str> {
-    if matches!(kind, "wait" | "met" | "mainred") {
-        return None;
-    }
-    let head = key.split('/').next()?;
-    (head.contains('#') && !head.contains(':')).then_some(head)
 }
 
 #[cfg(test)]

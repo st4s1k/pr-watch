@@ -1,5 +1,5 @@
 use super::*;
-use crate::keep::Keep;
+use crate::keep::{Keep, MERGES_AFTER_PR};
 use crate::say::Say;
 use crate::store::Db;
 
@@ -422,6 +422,58 @@ fn a_pr_that_waits_for_the_moved_pr_waits_for_its_new_name() {
         );
         assert_eq!(note(&db, "said", "billing#3/t1").as_deref(), Some(OLD));
     }
+}
+
+#[test]
+fn a_pr_that_merges_after_the_moved_pr_merges_after_its_new_name() {
+    for known_under_both in [false, true] {
+        let mut db = open_db();
+        seed_row(&db, "pr", OLD, "reviewing");
+        if known_under_both {
+            seed_row(&db, "pr", NEW, "reviewing");
+        }
+        seed_notes(
+            &db,
+            &[
+                (MERGES_AFTER_PR, "billing#4/orders#7", OLD),
+                (MERGES_AFTER_PR, "billing#4/orders#77", "orders#77"),
+                (MERGES_AFTER_PR, "billing#4/PRJ-9", "PRJ-9"),
+            ],
+        );
+
+        assert!(Fold::run(&mut db, OLD, NEW).unwrap());
+
+        assert_eq!(
+            Keep::on(&db)
+                .notes_under(MERGES_AFTER_PR, "billing#4/")
+                .unwrap(),
+            [
+                ("billing#4/PRJ-9".to_string(), "PRJ-9".to_string()),
+                ("billing#4/orders#77".to_string(), "orders#77".to_string()),
+                ("billing#4/shop#7".to_string(), NEW.to_string()),
+            ]
+        );
+    }
+}
+
+#[test]
+fn a_merge_order_kept_under_both_names_becomes_one() {
+    let mut db = open_db();
+    seed_row(&db, "pr", OLD, "reviewing");
+    seed_notes(
+        &db,
+        &[
+            (MERGES_AFTER_PR, "billing#4/orders#7", OLD),
+            (MERGES_AFTER_PR, "billing#4/shop#7", NEW),
+        ],
+    );
+
+    assert!(Fold::run(&mut db, OLD, NEW).unwrap());
+
+    assert_eq!(
+        Keep::on(&db).notes(MERGES_AFTER_PR).unwrap(),
+        [("billing#4/shop#7".to_string(), NEW.to_string())]
+    );
 }
 
 const NOT_PR_KEYED: &[(&str, &str)] = &[

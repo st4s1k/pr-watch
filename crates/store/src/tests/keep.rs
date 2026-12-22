@@ -163,6 +163,42 @@ fn one_change_reads_one_more_note_and_no_other() {
 }
 
 #[test]
+fn a_note_marks_only_the_pr_it_is_about_as_changed() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let stamps = || ["o#1", "o#2"].map(|pr| conn.write_stamp(pr).unwrap());
+    for (kind, key) in [
+        ("said", "o#1/t1"),
+        ("review-run", "o#1@2026-12-22T00:00:00Z"),
+        ("rerun-of", "o#1 build"),
+        ("fixstarts", "fix-o#1-2"),
+    ] {
+        let [about, other] = stamps();
+        Keep::on(&conn).note_put(kind, key, "1").unwrap();
+        let after = stamps();
+        assert_ne!(after[0], about, "{kind} {key}");
+        assert_eq!(after[1], other, "{kind} {key}");
+    }
+}
+
+#[test]
+fn a_note_other_cards_read_too_marks_every_pr_as_changed() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let stamps = || ["o#1", "o#2"].map(|pr| conn.write_stamp(pr).unwrap());
+    for (kind, key) in [
+        ("wait", "o#1"),
+        ("met", "o#1/deployed"),
+        ("mainred", "o:main"),
+        ("reread", "pr o#1"),
+    ] {
+        let before = stamps();
+        Keep::on(&conn).note_put(kind, key, "1").unwrap();
+        let after = stamps();
+        assert_ne!(after[0], before[0], "{kind} {key}");
+        assert_ne!(after[1], before[1], "{kind} {key}");
+    }
+}
+
+#[test]
 fn note_append_orders_same_prefix_entries_without_overwriting() {
     let conn = store::open(Path::new(":memory:")).unwrap();
     let keep = Keep::on(&conn);

@@ -318,6 +318,17 @@ impl Pruned {
             .unwrap();
     }
 
+    fn owned_by(&self, key: &str, job: &str) {
+        self.conn
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE states SET owner_job = ?2 WHERE tbl = 'pr' AND key = ?1",
+                    [key, job],
+                )
+            })
+            .unwrap();
+    }
+
     fn session(&self, id: &str, pr: &str, state: &str, began: i64) {
         self.add(&Run {
             id,
@@ -451,6 +462,39 @@ fn an_open_prs_job_keeps_its_notes() {
 
     for (kind, key) in notes {
         assert!(db.has(kind, key), "{kind} {key} went");
+    }
+}
+
+#[test]
+fn a_running_job_keeps_its_counts_after_its_pr_moved_to_a_new_name() {
+    let mut db = Pruned::new();
+    let counts = [
+        ("fixstarts", "fix-old#7-2"),
+        ("fixoff", "fix-old#7-2"),
+        ("fixblocked", "fix-old#7-2"),
+        ("fixfails", "fix-old#7-2"),
+    ];
+    db.row("pr", "shop#7", "fixing", LONG_AGO);
+    db.owned_by("shop#7", "fix-old#7-2");
+    for (kind, key) in counts {
+        db.note(kind, key);
+    }
+    db.note("fixstarts", "fix-old#7-1");
+    db.note("said", "old#7/t1");
+
+    db.prune();
+
+    for (kind, key) in counts {
+        assert!(db.has(kind, key), "{kind} {key} went");
+    }
+    assert!(!db.has("fixstarts", "fix-old#7-1"));
+    assert!(!db.has("said", "old#7/t1"));
+
+    db.owned_by("shop#7", "");
+    db.prune();
+
+    for (kind, key) in counts {
+        assert!(!db.has(kind, key), "{kind} {key} stayed");
     }
 }
 

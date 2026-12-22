@@ -23,6 +23,7 @@ mod leftovernotes;
 pub mod loginnote;
 pub mod memory;
 mod moverow;
+mod notename;
 pub mod ondemand;
 pub mod pass;
 pub mod power;

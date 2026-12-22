@@ -1,4 +1,5 @@
 use super::*;
+use prw_store::fold::Fold;
 use prw_store::store;
 use serde_json::json;
 
@@ -52,4 +53,39 @@ fn the_checks_read_shows_beside_the_kept_key() {
         MergeAfter::of(&conn, "orders#219"),
         [json!({"key": "PRJ-9", "status": "", "url": ""})]
     );
+}
+
+fn keep_pr(conn: &Db, key: &str, merged: bool) {
+    let picture = Picture {
+        key: key.to_string(),
+        merged,
+        ..Picture::default()
+    };
+    Keep::on(conn)
+        .put_picture("pr", key, 100, &serde_json::to_string(&picture).unwrap())
+        .unwrap();
+}
+
+#[test]
+fn a_pr_that_got_a_new_short_name_still_shows_as_open_and_leaves_once_it_merged() {
+    let mut conn = store::open(std::path::Path::new(":memory:")).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO states (tbl, key, state, version, since, \"by\", why)
+             VALUES ('pr', 'orders#7', 'reviewing', 1, 100, 'app', 'seen')",
+            [],
+        )
+    })
+    .unwrap();
+    keep_pr(&conn, "orders#7", false);
+    MergeAfter::add(&mut conn, "billing#4", "orders#7").unwrap();
+
+    assert!(Fold::run(&mut conn, "orders#7", "shop#7").unwrap());
+
+    assert_eq!(
+        MergeAfter::of(&conn, "billing#4"),
+        [json!({"key": "shop #7", "status": "open", "url": ""})]
+    );
+    keep_pr(&conn, "shop#7", true);
+    assert_eq!(MergeAfter::of(&conn, "billing#4"), Vec::<Value>::new());
 }

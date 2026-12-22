@@ -1,5 +1,6 @@
 use crate::door;
-use crate::keep::{items_like, note_name, PUSH_NOTE, WAITS_FOR_PR};
+use crate::keep::{items_like, note_name, MERGES_AFTER_PR, PUSH_NOTE, WAITS_FOR_PR};
+use crate::notename::NoteName;
 use crate::say::Say;
 use crate::store::{broken, params, Db, SqlResult, Tx};
 use prw_core::log;
@@ -126,8 +127,6 @@ pub(crate) const PR_TABLES: &[PrTable] = &[
     },
 ];
 
-const NOTE_KEY_AT: &str = "(6 + instr(substr(name, 6), ':'))";
-
 pub struct Fold<'t> {
     tx: &'t Tx<'t>,
 }
@@ -158,6 +157,7 @@ impl Fold<'_> {
             self.rename(from, to)?;
         }
         self.wait_for_new_name(from, to)?;
+        self.merge_after_new_name(from, to)?;
         self.forget_pass(from)?;
         for table in ["switches", "staged"] {
             self.tx
@@ -183,29 +183,23 @@ impl Fold<'_> {
                 [key],
             )?;
         }
-        self.tx.exec(
-            &format!("DELETE FROM serve WHERE {}", Self::note_of_pr()),
-            [key],
-        )?;
+        for name in NoteName::all(self.tx)? {
+            if NoteName::read(&name).is_some_and(|note| note.is_under(key)) {
+                self.tx.exec("DELETE FROM serve WHERE name = ?1", [&name])?;
+            }
+        }
         Ok(())
     }
 
-    fn note_of_pr() -> String {
-        format!(
-            "name GLOB 'note:*' AND substr(name, {NOTE_KEY_AT}, length(?1)) = ?1
-             AND substr(name, {NOTE_KEY_AT} + length(?1), 1) IN ('', '/', '@', ' ')"
-        )
-    }
-
     fn move_notes(&self, from: &str, to: &str) -> SqlResult<()> {
-        self.tx.exec(
-            &format!(
-                "UPDATE OR IGNORE serve SET name = substr(name, 1, {NOTE_KEY_AT} - 1) || ?2
-                 || substr(name, {NOTE_KEY_AT} + length(?1)) WHERE {}",
-                Self::note_of_pr()
-            ),
-            params![from, to],
-        )?;
+        for name in NoteName::all(self.tx)? {
+            if let Some(moved) = NoteName::read(&name).and_then(|note| note.moved(from, to)) {
+                self.tx.exec(
+                    "UPDATE OR IGNORE serve SET name = ?2 WHERE name = ?1",
+                    [&name, &moved],
+                )?;
+            }
+        }
         Ok(())
     }
 
@@ -224,6 +218,15 @@ impl Fold<'_> {
         self.tx.exec(
             "UPDATE serve SET value = ?2 WHERE name GLOB ?3 AND value = ?1",
             params![from, to, note_name(WAITS_FOR_PR, "*")],
+        )?;
+        Ok(())
+    }
+
+    fn merge_after_new_name(&self, from: &str, to: &str) -> SqlResult<()> {
+        self.tx.exec(
+            "UPDATE OR REPLACE serve SET name = substr(name, 1, length(name) - length(?1)) || ?2, value = ?2
+             WHERE name GLOB ?3 AND value = ?1",
+            params![from, to, note_name(MERGES_AFTER_PR, "*")],
         )?;
         Ok(())
     }

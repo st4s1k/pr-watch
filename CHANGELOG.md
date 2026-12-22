@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### After a repo gets a new short name, the merge order of its PRs goes on
+
+- **Fixed** When you give a repo another short name, a PR that merges after one of its PRs now follows it under the new name. Its card shows whether that PR is open, and the line goes once it merged. Before, the card kept the old name with no state, also after the merge.
+
 ### Stop on a PR says so when it could not stop
 
 - **Fixed** Stop on a PR is now refused, with the reason, when PR Watch cannot read its sessions or what it knows of the PR. The PR then keeps its state, so you can press Stop again. Before, it said "stopped (0 session(s) ended)" while the session went on working.

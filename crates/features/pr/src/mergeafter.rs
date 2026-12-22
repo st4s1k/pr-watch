@@ -1,4 +1,4 @@
-use prw_store::keep::Keep;
+use prw_store::keep::{Keep, MERGES_AFTER_PR};
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
@@ -6,8 +6,6 @@ use serde_json::{json, Value};
 
 use crate::mergeafterread::MergeAfterRead;
 use crate::picture::Picture;
-
-const KIND: &str = "merge-after";
 
 pub struct MergeAfter;
 
@@ -18,7 +16,7 @@ impl MergeAfter {
 
     pub fn of(conn: &Db, pr: &str) -> Vec<Value> {
         Keep::on(conn)
-            .notes_under(KIND, &Self::under(pr))
+            .notes_under(MERGES_AFTER_PR, &Self::under(pr))
             .unwrap_or_default()
             .into_iter()
             .filter_map(|(_, key)| Self::shown(conn, &key))
@@ -39,7 +37,7 @@ impl MergeAfter {
 
     pub fn all(conn: &Db) -> Vec<(String, String)> {
         Keep::on(conn)
-            .notes(KIND)
+            .notes(MERGES_AFTER_PR)
             .unwrap_or_default()
             .into_iter()
             .filter_map(|(name, key)| Some((name.rsplit_once('/')?.0.to_string(), key)))
@@ -47,18 +45,18 @@ impl MergeAfter {
     }
 
     pub fn add(conn: &mut Db, pr: &str, key: &str) -> Result<(), Failure> {
-        Keep::on(conn).note_put(KIND, &format!("{pr}/{key}"), key)
+        Keep::on(conn).note_put(MERGES_AFTER_PR, &format!("{pr}/{key}"), key)
     }
 
     pub fn forget_everywhere(conn: &mut Db, key: &str) -> Result<(), Failure> {
         for (pr, _) in Self::all(conn).into_iter().filter(|(_, one)| one == key) {
-            Keep::on(conn).note_del(KIND, &format!("{pr}/{key}"))?;
+            Keep::on(conn).note_del(MERGES_AFTER_PR, &format!("{pr}/{key}"))?;
         }
         Ok(())
     }
 
     pub fn clear(conn: &mut Db, pr: &str) -> Result<(), Failure> {
-        Keep::on(conn).note_del_under(KIND, &Self::under(pr))
+        Keep::on(conn).note_del_under(MERGES_AFTER_PR, &Self::under(pr))
     }
 }
 

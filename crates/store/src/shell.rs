@@ -4,6 +4,7 @@ use prw_types::failure::{stale, Failure};
 use crate::decision::{Change, Move};
 use crate::door::{Moved, Sent};
 use crate::keep;
+use crate::notename::NoteName;
 use crate::registry::Registry;
 use crate::store::{Db, SqlError, Tx};
 
@@ -137,15 +138,14 @@ fn change_pr_key(change: &Change) -> Option<&str> {
     match change {
         Change::Note { kind, key, .. }
         | Change::NoteText { kind, key, .. }
-        | Change::Clear { kind, key } => keep::pr_key_of_note(kind, key),
+        | Change::Clear { kind, key } => NoteName { kind, key }.only_pr_changed(),
         Change::PutItem { pr, .. } => Some(pr.as_str()),
         Change::PutStaged { key, .. } => Some(key.as_str()),
         Change::Move(one) | Change::MoveSession(one, _) => {
             if !matches!(one.tbl, "pr" | "pass" | "item") {
                 return None;
             }
-            let head = one.key.split('/').next()?;
-            (head.contains('#') && !head.contains(':')).then_some(head)
+            NoteName::pr_in(&one.key)
         }
     }
 }

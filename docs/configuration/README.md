@@ -43,10 +43,10 @@ Usage is not a section: it is a window of its own, **View › Show Usage** ([Usa
 - **Undo last save**, at the end of each section, lists only what the last save changed and asks before putting `config.json.bak` back.
 - It reloads the watcher only when Manual is switched on or off.
 
-**A `config.json` that does not read** (a typo by hand) does not take the window down. Its red line says what is
+**A `config.json` that does not read** (a typo by hand, or no right to read the file) does not take the window down. Its red line says what is
 wrong ("config.json does not parse: line 12: …") and that the last good settings are used until it reads again, with **Open
 Settings** and **Undo last save**; Errors has one critical record until then. Undo last save keeps the broken file as
-`config.json.broken`; updates wait until it reads.
+`config.json.broken`; updates wait until it reads, and with auto-update on the top bar says so beside the new version.
 
 The sidebar ends with **Uninstall PR Watch**, a red link. One press opens a dialog that says what it stops and
 removes, with **Keep my settings** in it.

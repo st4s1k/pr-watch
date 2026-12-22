@@ -104,3 +104,48 @@ fn a_file_that_is_not_there_is_no_error() {
     assert_eq!(world.look_at("2026-11-02T22:00:00Z"), 0);
     assert!(world.open_records().is_empty());
 }
+
+fn is_one_critical_record_until_it_reads(world: &mut World) {
+    assert_eq!(world.look_at("2026-11-02T22:00:00Z"), 1);
+    assert_eq!(world.look_at("2026-11-02T22:00:05Z"), 1);
+    let open = world.open_records();
+    assert_eq!(open.len(), 1);
+    assert!(
+        open[0].message.starts_with("config.json cannot be read: "),
+        "{}",
+        open[0].message
+    );
+    assert_eq!(open[0].severity, ErrorSeverity::Critical.word());
+    let hint = open[0].fix_hint.as_deref().unwrap_or_default();
+    assert!(hint.contains("the right to read config.json"), "{hint}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_file_without_read_rights_is_one_critical_record_until_it_reads() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let mut world = World::new("no-rights");
+    let file = world.state_dir.config();
+    let mode = |mode| std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode));
+    mode(0o000).unwrap();
+    if std::fs::read(&file).is_ok() {
+        eprintln!("not run: this user is not refused by a file mode");
+        return;
+    }
+    is_one_critical_record_until_it_reads(&mut world);
+    mode(0o600).unwrap();
+    world.look_at("2026-11-02T22:00:10Z");
+    assert!(world.open_records().is_empty());
+}
+
+#[test]
+fn a_folder_in_the_place_of_the_file_is_one_critical_record_until_it_reads() {
+    let mut world = World::new("folder");
+    std::fs::remove_file(world.state_dir.config()).unwrap();
+    std::fs::create_dir(world.state_dir.config()).unwrap();
+    is_one_critical_record_until_it_reads(&mut world);
+    std::fs::remove_dir(world.state_dir.config()).unwrap();
+    world.write("{}");
+    world.look_at("2026-11-02T22:00:10Z");
+    assert!(world.open_records().is_empty());
+}

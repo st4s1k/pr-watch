@@ -81,9 +81,6 @@ impl Auto<'_> {
         if !look.cfg.auto {
             return Self::off();
         }
-        if let Some(why) = self.apply.config_problem() {
-            return Self::answer("deferred", format!("the update waits: {why}"));
-        }
         let Some(kept) = Saved(state_dir).read_or_log() else {
             return Self::answer("deferred", Error::StateUnread.to_string());
         };
@@ -110,6 +107,10 @@ impl Auto<'_> {
                 )
             }
             Window::Open => {}
+        }
+        if let Some(why) = self.apply.config_problem() {
+            self.wait(&release, &why.to_string(), i64::from(time::TURN));
+            return Self::answer("deferred", format!("the update waits: {why}"));
         }
         let result = self.apply.run();
         if result["busy"] == true {

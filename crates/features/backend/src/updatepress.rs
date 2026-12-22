@@ -14,13 +14,11 @@ use crate::lookpress::LookPress;
 use crate::parts::BackendParts;
 use crate::runtime::AppRuntime;
 
-const TURN: f64 = 60.0;
-
 pub struct UpdatePress;
 
 impl UpdatePress {
     pub(crate) fn turn_duration() -> std::time::Duration {
-        prw_types::clock::real(TURN)
+        prw_types::clock::real(f64::from(prw_updates::TURN))
     }
 
     pub fn check_typed(

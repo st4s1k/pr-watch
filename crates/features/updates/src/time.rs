@@ -1,4 +1,5 @@
 pub const RETRY: i64 = 1_800;
+pub const TURN: u32 = 60;
 
 pub fn due(interval: i64, checked_at: Option<i64>, failed: bool, now: i64) -> bool {
     if interval <= 0 {

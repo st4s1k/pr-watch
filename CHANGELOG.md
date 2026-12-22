@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An update that waits because config.json does not read says so on the Update page, and Errors names a config.json without read rights
+
+- **Fixed** With auto-update on, a new version that waits because `config.json` does not read now shows in the top bar with the reason. It still installs by itself once the file reads. A `config.json` PR Watch has no right to read is now a critical error in Errors. Before, nothing said that the update waited, and Errors left the unreadable file out.
+
 ### Words typed after the rules changed go to no other rule, and Escape sends nothing
 
 - **Fixed** In **Settings › Repos & rules**, an author you type is no longer saved to another rule when the list changes meanwhile. When another rule takes the place, the box shows that rule's author and lets go of the typing. Before, your next letter could change the wrong rule.

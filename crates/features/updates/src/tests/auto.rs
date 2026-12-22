@@ -1,3 +1,4 @@
+use prw_answers::updateline::Show;
 use prw_core::config::Settings;
 use prw_core::here::Here;
 use prw_core::log;
@@ -8,6 +9,7 @@ use prw_types::clock;
 use serde_json::json;
 
 use super::Auto;
+use crate::line::Line;
 use crate::releases::Edition;
 use crate::saved::Saved;
 use crate::swapops::{Exchange, RealSwapOps, SwapOps, REAL_OPS};
@@ -31,19 +33,24 @@ fn auto<'a>(world: &'a World, here: &'a Here) -> Auto<'a> {
     }
 }
 
+const TYPO: &str = "{\"auto_update\": true,\n oops}";
+
+fn behind_with_a_typo(name: &str) -> World {
+    let mut world = World::new(name);
+    world.config(r#"{"auto_update": true}"#);
+    world.one_release_behind(&[]);
+    assert_eq!(Settings::of(&world.state_dir).setting("auto_update"), true);
+    world.config(TYPO);
+    world
+}
+
 #[test]
 fn an_automatic_update_waits_while_config_json_is_broken_and_installs_once_it_reads() {
-    let mut world = World::new("auto-config-typo");
-    let good = r#"{"auto_update": true}"#;
-    world.config(good);
+    let mut world = behind_with_a_typo("auto-config-typo");
     let here = world.checkout();
-    world.one_release_behind(&[]);
     world.git.expect_merge_ff().times(0);
     world.notifier.expect_send().times(0);
-    assert_eq!(Settings::of(&world.state_dir).setting("auto_update"), true);
-    let before = Saved(&world.state_dir).read();
 
-    world.config("{\"auto_update\": true,\n oops}");
     let waits = auto(&world, &here).run();
 
     assert_eq!(waits["action"], "deferred", "{waits}");
@@ -52,7 +59,9 @@ fn an_automatic_update_waits_while_config_json_is_broken_and_installs_once_it_re
         message.starts_with("the update waits: config.json does not parse: line 2: "),
         "{message}"
     );
-    assert_eq!(Saved(&world.state_dir).read(), before);
+    let kept = Saved(&world.state_dir).read();
+    assert!(kept["autoTried"].is_null(), "{kept}");
+    assert!(kept["autoRetry"].is_null(), "{kept}");
     let conn = store::open(&world.state_dir.db()).unwrap();
     assert!(Record::list(&conn, false).unwrap().is_empty());
 
@@ -65,10 +74,70 @@ fn an_automatic_update_waits_while_config_json_is_broken_and_installs_once_it_re
         .times(1)
         .returning(|_, _| Ok(()));
     world.notifier.expect_send().times(1).return_const(());
-    world.config(good);
+    world.config(r#"{"auto_update": true}"#);
     let installs = auto(&world, &here).run();
 
     assert_eq!(installs["action"], "updated", "{installs}");
+    assert!(Saved(&world.state_dir).read()["autoWait"].is_null());
+}
+
+#[test]
+fn an_update_that_waits_for_config_json_says_so_on_the_update_page_and_once_in_the_log() {
+    let mut world = behind_with_a_typo("auto-config-shown");
+    let here = world.checkout();
+    world.git.expect_merge_ff().times(0);
+    let auto = auto(&world, &here);
+
+    let ((), lines) = log::captured(|| {
+        assert!(!auto.tick());
+        assert!(!auto.tick());
+    });
+
+    let kept = Saved(&world.state_dir).read();
+    assert_eq!(kept["autoWait"]["release"], "v1.1.0", "{kept}");
+    let line = Line(&auto.look().status()).answer_typed();
+    assert_eq!(line.show, Show::Line);
+    let why = line.why.unwrap_or_default();
+    assert!(
+        why.starts_with("config.json does not parse: line 2: "),
+        "{why}"
+    );
+    let told = lines
+        .iter()
+        .filter(|line| line.contains("auto-update of v1.1.0 not now: config.json does not parse"));
+    assert_eq!(told.count(), 1, "{lines:?}");
+}
+
+#[test]
+fn a_release_that_waits_for_its_next_try_keeps_its_own_reason_while_config_json_is_broken() {
+    let world = behind_with_a_typo("auto-config-retry");
+    let here = world.checkout();
+    let auto = auto(&world, &here);
+    auto.wait("v1.1.0", "the download failed", crate::time::RETRY);
+    Saved(&world.state_dir)
+        .remember(json!({"autoRetry": {"release": "v1.1.0", "at": clock::stamp(clock::now())}}));
+
+    let answer = auto.run();
+
+    assert_eq!(answer["action"], "deferred", "{answer}");
+    let kept = Saved(&world.state_dir).read();
+    assert_eq!(kept["autoWait"]["why"], "the download failed", "{kept}");
+}
+
+#[test]
+fn with_no_newer_release_a_broken_config_json_makes_no_update_wait() {
+    let mut world = World::new("auto-config-newest");
+    world.config(r#"{"auto_update": true}"#);
+    let here = world.checkout();
+    world.git.expect_count().returning(|_, _, _| Ok(0));
+    world.one_release_behind(&[]);
+    assert_eq!(Settings::of(&world.state_dir).setting("auto_update"), true);
+    world.config(TYPO);
+
+    let answer = auto(&world, &here).run();
+
+    assert_eq!(answer["action"], "none", "{answer}");
+    assert!(Saved(&world.state_dir).read()["autoWait"].is_null());
 }
 
 #[test]

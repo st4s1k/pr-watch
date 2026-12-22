@@ -38,6 +38,7 @@ use crate::tools::ToolAsk;
 #[cfg(feature = "dev")]
 use crate::uikit::UiKitState;
 use crate::updateline::UpdateState;
+use crate::updatenews::UpdateNews;
 use crate::usage::UsageState;
 use crate::waitform::WaitForm;
 use crate::welcome::WelcomeState;
@@ -88,6 +89,7 @@ pub struct State {
     pub usage: UsageState,
     pub update: UpdateState,
     pub whats_new: Option<WhatsNewState>,
+    pub update_news: UpdateNews,
     pub merged: MergedState,
     pub history: HistoryState,
     pub recent: RecentState,
@@ -148,6 +150,7 @@ impl State {
             usage: UsageState::default(),
             update: UpdateState::default(),
             whats_new: None,
+            update_news: UpdateNews::default(),
             merged: MergedState::default(),
             history: HistoryState::default(),
             recent: RecentState::default(),

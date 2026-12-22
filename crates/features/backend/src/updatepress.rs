@@ -1,10 +1,15 @@
 use std::sync::Arc;
 
+use prw_answers::look::Look;
 use prw_answers::refusal::{Refusal, RefusalKind};
 use prw_answers::updateline::{InstallDone, UpdateApplyAnswer, UpdateCheckAnswer, UpdateLine};
+use prw_answers::whatsnew::{WhatsNew, WhatsNewAsk};
+use prw_core::here::Here;
 use prw_types::statedir::StateDir;
+use prw_types::version::Version;
 use tokio_util::sync::CancellationToken;
 
+use crate::lookpress::LookPress;
 use crate::parts::BackendParts;
 use crate::runtime::AppRuntime;
 
@@ -125,11 +130,54 @@ impl UpdatePress {
         Self::apply_done(Self::install_plus_typed(runtime))
     }
 
-    pub fn whatsnew_typed(
-        parts: &dyn BackendParts,
-        ask: &prw_answers::whatsnew::WhatsNewAsk,
-    ) -> prw_answers::whatsnew::WhatsNew {
+    pub fn whatsnew_typed(parts: &dyn BackendParts, ask: &WhatsNewAsk) -> WhatsNew {
         prw_updates::Updates::whats_new_typed(ask, parts.git())
+    }
+
+    fn running(runtime: &AppRuntime) -> Option<String> {
+        let running = Here::find().ok()?.version(runtime.parts.git());
+        (running != "unknown").then_some(running)
+    }
+
+    pub fn news_since_seen(runtime: &Arc<AppRuntime>) -> Result<Option<WhatsNew>, Refusal> {
+        let Some(running) = Self::running(runtime) else {
+            return Ok(None);
+        };
+        let state_dir = &runtime.state_dir;
+        let unread = |why: String| Refusal::failed(format!("What's new could not be read: {why}"));
+        let seen = LookPress::look_kept(state_dir)
+            .map_err(|why| unread(why.to_string()))?
+            .whats_new_seen;
+        if seen
+            .as_deref()
+            .is_some_and(|seen| !Version::newer(&running, seen))
+        {
+            return Ok(None);
+        }
+        let from = match seen {
+            Some(seen) => Some(seen),
+            None => {
+                prw_updates::Updates::last_from(state_dir).map_err(|why| unread(why.to_string()))?
+            }
+        };
+        let start = from.filter(|_| prw_updates::Updates::shows_whats_new(state_dir));
+        let Some(start) = start else {
+            Self::news_seen(runtime)?;
+            return Ok(None);
+        };
+        let news = Self::whatsnew_typed(&*runtime.parts, &WhatsNewAsk::Since(start));
+        Ok((news.ok && !news.entries.is_empty()).then_some(news))
+    }
+
+    pub fn news_seen(runtime: &Arc<AppRuntime>) -> Result<String, Refusal> {
+        if let Some(running) = Self::running(runtime) {
+            let look = Look {
+                whats_new_seen: Some(running),
+                ..Look::default()
+            };
+            LookPress::save_typed(runtime, &look)?;
+        }
+        Ok(String::new())
     }
 
     pub async fn follow(runtime: Arc<AppRuntime>, stop: CancellationToken) {

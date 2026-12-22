@@ -1,9 +1,11 @@
 use std::collections::BTreeMap;
+use std::io;
 use std::path::Path;
 
 use prw_answers::updateline::{UpdateApplyAnswer, UpdateCheckAnswer};
 use prw_core::git::Git;
 use prw_core::here::Here;
+use prw_core::log::ACTIONS;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::releasefeed::ReleaseFeed;
@@ -156,6 +158,24 @@ impl<'a> Updates<'a> {
             Ok(here) => WhatsNew::answer_typed(ask, &here, git),
             Err(why) => WhatsNew::refused_typed(why.to_string()),
         }
+    }
+
+    pub fn shows_whats_new(state_dir: &StateDir) -> bool {
+        Cfg::of(state_dir).whats_new
+    }
+
+    pub fn last_from(state_dir: &StateDir) -> io::Result<Option<String>> {
+        let log = match std::fs::read_to_string(state_dir.log(ACTIONS)) {
+            Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(None),
+            read => read?,
+        };
+        Ok(log.lines().rev().find_map(|line| {
+            let mut words = line.split(' ').skip(1);
+            let how = words.next()?;
+            let (from, arrow) = (words.next()?, words.next()?);
+            let updated = arrow == "->" && [How::Update, How::Auto].iter().any(|h| h.word() == how);
+            updated.then(|| from.to_string())
+        }))
     }
 
     pub fn swapped_app() -> bool {

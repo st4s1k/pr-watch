@@ -31,7 +31,7 @@ async fn kept(runtime: &Arc<AppRuntime>) -> Option<String> {
         .unwrap()
 }
 
-async fn stored_as(runtime: &Arc<AppRuntime>, sql_type: &'static str) {
+pub(crate) async fn stored_as(runtime: &Arc<AppRuntime>, sql_type: &'static str) {
     let change = format!("UPDATE serve SET value = CAST(value AS {sql_type}) WHERE name = 'ui'");
     runtime
         .job(move |db: &mut Db| {

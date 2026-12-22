@@ -585,6 +585,14 @@ pub trait Prw {
         no_answer(Err("no answer".into()))
     }
 
+    fn news_since_seen(&self) -> Receiver<Result<Option<WhatsNew>, String>> {
+        no_answer(Ok(None))
+    }
+
+    fn news_seen(&self) -> Receiver<Result<String, String>> {
+        no_answer(Ok(String::new()))
+    }
+
     fn stages(&self, _key: String) -> Receiver<Result<StagesAnswer, String>> {
         never()
     }

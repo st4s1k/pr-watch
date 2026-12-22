@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### After an update, What's new opens by itself once
+
+- **Fixed** After an update, What's new opens by itself once, with every release since the one you last saw. Its box "Don't show this after updates" stops that, and **Show What's new** in Settings › General works again. Before, that switch did nothing.
+
 ### Every dialog has the same edge and no shadow, and a red button no longer wears an X
 
 - **Fixed** Every dialog now keeps 18 px between its edge and its words, and has no shadow. Before, the edge was about 5 px in most dialogs and 15 px in the big ones.

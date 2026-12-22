@@ -243,6 +243,7 @@ pub mod uninstall;
 pub mod uninstalldialog;
 pub mod updatecheck;
 pub mod updateline;
+pub mod updatenews;
 pub mod usage;
 pub mod usagechart;
 pub mod usagegate;

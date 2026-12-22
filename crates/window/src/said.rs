@@ -8,6 +8,7 @@ pub enum Press {
     Merged,
     Rebase,
     Claim,
+    WhatsNew,
 }
 
 #[derive(Debug, Default)]

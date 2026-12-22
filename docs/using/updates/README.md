@@ -56,4 +56,11 @@ The app always runs the code on disk, never a mix of old and new. PR Watch runs 
 
 Click the version in the status bar to open **What's new** with the current version's notes.
 
-It shows that one version. **Close** closes it. It does not open by itself.
+It shows that one version. **Close** closes it.
+
+After an update it opens by itself, once, with every release since the one you last saw (at most 30). It waits while
+Settings or another dialog is open and while you type, and it never brings PR Watch to the front. **Close** or Esc marks
+them as seen. If you quit PR Watch while it is open, it opens again at the next start.
+
+Tick **Don't show this after updates** before you press **Close**, and it no longer opens by itself. **Show What's new**
+in Settings › General turns it back on, for the updates after that.

@@ -7,6 +7,9 @@ use prw_window::pane::Pane;
 use prw_window::panel::{
     BannerButton, PanelAnswer, PanelBack, PanelBanner, PanelPauseNote, PanelProviderNote, PanelTone,
 };
+use prw_window::updateline::Note;
+use prw_window::welcome::Welcome;
+use prw_window::whatsnew::WhatsNew;
 
 pub struct BarScenes;
 
@@ -45,6 +48,20 @@ impl BarScenes {
             tone: PanelTone::Amber,
             button,
         });
+    }
+
+    fn updated() -> Fixed {
+        let mut fixed = Self::over(|_| {});
+        fixed.welcome = Some(Welcome::default());
+        fixed.news = Some(WhatsNew {
+            ok: true,
+            entries: vec![Note {
+                title: "v1.4.0 · 2026-01-02".into(),
+                ..Note::default()
+            }],
+            ..WhatsNew::default()
+        });
+        fixed
     }
 
     pub fn all() -> Vec<Scene> {
@@ -96,6 +113,14 @@ impl BarScenes {
                 Self::over(|_| {})
             })
             .shows("The window stays in the menu bar"),
+            Scene::of(
+                "Status bar › Don't show this after updates",
+                Pane::List,
+                Self::updated,
+            )
+            .after(&[Target::label("Don't show this after updates")])
+            .pressing(Target::label("Close"))
+            .sends("POST /api/settings/set update_show_whats_new"),
             Scene::of("Status bar › Close the failure", Pane::List, Worlds::prs)
                 .after(&[Target::label("Check now")])
                 .hides("Close the failure"),

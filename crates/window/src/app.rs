@@ -43,6 +43,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 const POLL_EVERY: Duration = Duration::from_millis(100);
+const LOOK_AGAIN: Duration = Duration::from_secs(1);
 
 pub struct App {
     pub frame: FrameLayout,
@@ -339,6 +340,27 @@ impl App {
         }
         self.timed("poll_panel", |app| app.poll_panel(ctx, now));
         self.timed("poll_settings", |app| app.poll_settings(now));
+        self.timed("poll_update_news", |app| app.poll_update_news(ctx));
+    }
+
+    fn poll_update_news(&mut self, ctx: &Context) {
+        self.state.update_news.poll(&*self.prw, &mut self.said);
+        if !self.state.update_news.is_waiting() {
+            return;
+        }
+        let welcome = &self.state.welcome;
+        let welcome_unread = welcome.awaits_first_answer() && welcome.failed().is_none();
+        let clear = !welcome_unread
+            && self.frame.modal.is_none()
+            && !ctx.egui_wants_keyboard_input()
+            && ctx.memory(|memory| memory.top_modal_layer().is_none());
+        if let Some(news) = self.state.update_news.take_when(clear) {
+            self.state.whats_new = Some(WhatsNewState::after_update(news));
+        } else if clear {
+            ctx.request_repaint();
+        } else {
+            ctx.request_repaint_after(LOOK_AGAIN);
+        }
     }
 
     fn handle_keys(&mut self, ctx: &Context) {

@@ -263,6 +263,14 @@ impl Prw for BackendPrw {
         })
     }
 
+    fn news_since_seen(&self) -> Receiver<Result<Option<WhatsNew>, String>> {
+        self.on_thread(|rt| UpdatePress::news_since_seen(rt).map_err(|r| r.words))
+    }
+
+    fn news_seen(&self) -> Receiver<Result<String, String>> {
+        self.on_thread(|rt| UpdatePress::news_seen(rt).map_err(|r| r.words))
+    }
+
     fn card_action(&self, action: CardAction) -> Receiver<Result<String, String>> {
         self.on_thread(move |rt| BackendPress::press_action(rt, action).map_err(|r| r.words))
     }

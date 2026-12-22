@@ -140,6 +140,7 @@ mod traypictures;
 mod uikit;
 mod updatecheck;
 mod updateline;
+mod updatenews;
 mod usage;
 #[cfg(feature = "dev")]
 mod usageline;

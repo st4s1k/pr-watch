@@ -7,6 +7,7 @@ use prw_store::store::{Db, Store};
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 
+use crate::error::Read;
 use crate::keepwrites::LookKept;
 use crate::runtime::AppRuntime;
 
@@ -65,10 +66,13 @@ impl LookPress {
         serde_json::to_value(Self::look_on_typed(conn)).unwrap_or_else(|_| serde_json::json!({}))
     }
 
+    pub fn look_kept(state_dir: &StateDir) -> Result<Look, Read> {
+        let conn = Store::open_read(&state_dir.db())?;
+        Ok(Self::parsed(keep::Keep::on(&conn).serve_get("ui")?))
+    }
+
     pub fn look_typed(state_dir: &StateDir) -> Look {
-        Store::open_read(&state_dir.db())
-            .ok()
-            .map_or_else(Look::default, |conn| Self::look_on_typed(&conn))
+        Self::look_kept(state_dir).unwrap_or_default()
     }
 
     pub fn read_typed(state_dir: &StateDir) -> LookAnswer {
@@ -119,4 +123,4 @@ impl LookPress {
 
 #[cfg(test)]
 #[path = "tests/lookpress.rs"]
-mod tests;
+pub(crate) mod tests;

@@ -2,11 +2,12 @@ use crate::fileopens::FileOpens;
 use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::updateline::UpdateDialog;
+use crate::updatenews::UpdateNews;
 use eframe::egui::{Align, Context, Id, Layout, RichText, Ui};
 pub use prw_answers::whatsnew::WhatsNew;
 use prw_ui::dialog::Dialog;
 use prw_ui::theme::{self, semibold};
-use prw_ui::widgets;
+use prw_ui::{controls, widgets};
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
@@ -20,6 +21,7 @@ pub struct WhatsNewState {
     reading: Option<Receiver<Result<WhatsNew, String>>>,
     answer: Option<Result<WhatsNew, String>>,
     files: FileOpens,
+    never_again: Option<bool>,
 }
 
 impl WhatsNewState {
@@ -28,6 +30,16 @@ impl WhatsNewState {
             reading: Some(prw.whats_new(version.into())),
             answer: None,
             files: FileOpens::default(),
+            never_again: None,
+        }
+    }
+
+    pub fn after_update(news: WhatsNew) -> Self {
+        WhatsNewState {
+            reading: None,
+            answer: Some(Ok(news)),
+            files: FileOpens::default(),
+            never_again: Some(false),
         }
     }
 
@@ -47,7 +59,12 @@ impl WhatsNewState {
 pub struct WhatsNewDialog;
 
 impl WhatsNewDialog {
-    pub fn show(ctx: &Context, open: &mut Option<WhatsNewState>, prw: &dyn Prw) {
+    pub fn show(
+        ctx: &Context,
+        open: &mut Option<WhatsNewState>,
+        news: &mut UpdateNews,
+        prw: &dyn Prw,
+    ) {
         let Some(state) = open.as_mut() else {
             return;
         };
@@ -64,11 +81,14 @@ impl WhatsNewDialog {
             NewsGo::Stay => false,
         };
         if closed || dismissed {
+            if let Some(never_again) = state.never_again {
+                news.closed(closed && never_again, prw);
+            }
             *open = None;
         }
     }
 
-    fn body(ui: &mut Ui, state: &WhatsNewState) -> NewsGo {
+    fn body(ui: &mut Ui, state: &mut WhatsNewState) -> NewsGo {
         let t = theme::tokens(ui.ctx());
         ui.set_max_width(theme::DIALOG_WIDTH);
         ui.label(RichText::new("What's new").font(semibold(theme::HEADING)));
@@ -94,6 +114,10 @@ impl WhatsNewDialog {
             ui.label(RichText::new(state.files.note()).color(t.red));
         }
         ui.add_space(theme::SECTION_GAP);
+        if let Some(never_again) = &mut state.never_again {
+            controls::checkbox(ui, never_again, "Don't show this after updates");
+            ui.add_space(theme::SECTION_GAP);
+        }
         let closed = ui
             .with_layout(Layout::right_to_left(Align::Center), |ui| {
                 widgets::main_button(ui, "Close").clicked()

@@ -150,6 +150,7 @@ pub struct Fixed {
     pub needed: Option<&'static str>,
     pub health: Option<Health>,
     pub history: Option<HistoryAnswer>,
+    pub news: Option<WhatsNew>,
     pub reads: BTreeMap<&'static str, &'static str>,
     pub calls: Calls,
     pub held: Option<Held>,
@@ -176,6 +177,7 @@ impl Fixed {
             needed: None,
             health: None,
             history: None,
+            news: None,
             reads: BTreeMap::new(),
             calls: Calls::default(),
             held: None,
@@ -765,6 +767,12 @@ impl Prw for Fixed {
         self.log("POST /api/update/check");
         let (send, receive) = mpsc::channel();
         let _ = send.send(Ok("up to date".into()));
+        receive
+    }
+
+    fn news_since_seen(&self) -> Receiver<Result<Option<WhatsNew>, String>> {
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(self.news.clone()));
         receive
     }
 

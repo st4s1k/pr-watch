@@ -34,6 +34,7 @@ use prw_window::reviews::Reviews;
 use prw_window::sessions::{Screen, ScreenSize, SessionsAnswer};
 use prw_window::updateline::{InstallDone, Note, UpdateLine};
 use prw_window::usage::UsageAnswer;
+use prw_window::welcome::Welcome;
 use prw_window::whatsnew::WhatsNew;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, VecDeque};
@@ -221,6 +222,9 @@ pub struct Seen {
     pub lags: Vec<(String, String, i64)>,
     pub opened: Vec<PathBuf>,
     pub held_opens: Vec<Sender<Answer<String>>>,
+    pub news_asks: usize,
+    pub news_marks: usize,
+    pub held_welcome: Option<Sender<Answer<Welcome>>>,
 }
 
 pub fn posted(seen: &Arc<Mutex<Seen>>, path: &str) -> Vec<serde_json::Value> {
@@ -302,6 +306,8 @@ pub struct Watching {
     checking: bool,
     changes: Mutex<Option<Receiver<()>>>,
     news: Vec<Note>,
+    news_after_update: Option<WhatsNew>,
+    holding_welcome: bool,
     pub seen: Arc<Mutex<Seen>>,
 }
 
@@ -346,6 +352,8 @@ impl Watching {
             checking: false,
             changes: Mutex::new(None),
             news: Vec::new(),
+            news_after_update: None,
+            holding_welcome: false,
             seen: Arc::clone(&seen),
         };
         (fake, seen)
@@ -422,6 +430,16 @@ impl Watching {
 
     pub fn with_news(mut self, news: Vec<Note>) -> Self {
         self.news = news;
+        self
+    }
+
+    pub fn with_news_after_update(mut self, news: WhatsNew) -> Self {
+        self.news_after_update = Some(news);
+        self
+    }
+
+    pub fn holding_welcome(mut self) -> Self {
+        self.holding_welcome = true;
         self
     }
 
@@ -949,6 +967,28 @@ impl Prw for Watching {
             entries: self.news.clone(),
             ..WhatsNew::default()
         }))
+    }
+
+    fn news_since_seen(&self) -> Receiver<Answer<Option<WhatsNew>>> {
+        self.seen.lock().unwrap().news_asks += 1;
+        Self::answered(Ok(self.news_after_update.clone()))
+    }
+
+    fn news_seen(&self) -> Receiver<Answer<String>> {
+        self.seen.lock().unwrap().news_marks += 1;
+        Self::answered(Ok(String::new()))
+    }
+
+    fn welcome(&self) -> Receiver<Answer<Welcome>> {
+        if self.holding_welcome {
+            let (send, receive) = mpsc::channel();
+            self.seen.lock().unwrap().held_welcome = Some(send);
+            receive
+        } else if self.news_after_update.is_some() {
+            Self::answered(Ok(Welcome::default()))
+        } else {
+            mpsc::channel().1
+        }
     }
 
     fn update_line(&self) -> Receiver<Answer<UpdateLine>> {

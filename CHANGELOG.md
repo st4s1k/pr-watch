@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A team preset made from your settings keeps your working hours
+
+- **Fixed** A team preset made from your settings now keeps your working hours, also when an older version saved them. Before, such a preset had no hours, and a teammate who took it got none.
+
 ### Update pressed in the menu bar while an update installs shows that install, not a second "Update now"
 
 - **Fixed** Press Update in the menu bar while an update installs, and the dialog now keeps showing that install and then says how it went. Before, it offered "Update now" again, and you never read how the first install ended, also when it failed. A red line about a link that could not be opened no longer stays for the next time you open the dialog.

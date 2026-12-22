@@ -10,6 +10,7 @@ use crate::file::ConfigFile;
 use crate::pattern;
 use crate::preset::Preset;
 use crate::presetform::{self, editing_of, Editing};
+use crate::workinghours::WorkingHours;
 
 pub const LOCAL: &str = "presets.json";
 const LOCAL_HELP: &str = "Your own team presets: written by the dashboard (Settings, Team presets). Each preset has its title, host, Jira team and repos; the evidence of a repo is optional.";
@@ -306,7 +307,7 @@ impl<'a> Presets<'a> {
     pub fn of_config(&self) -> Value {
         let raw = ConfigFile::of(self.state_dir).read_or_empty();
         let host = prw_core::config::Settings::of(self.state_dir).github_host();
-        let hours = &raw["working_hours"];
+        let hours = WorkingHours::of(&raw);
         let repos: Vec<Value> = raw["repos"]
             .as_array()
             .into_iter()
@@ -319,8 +320,8 @@ impl<'a> Presets<'a> {
             .collect();
         let mut preset = json!({"title": "", "host": host, "jira_team": raw["jira_team"],
             "check_interval": raw["check_interval"], "repos": repos, "groups": raw["groups"], "rules": raw["rules"]});
-        if hours["on"] == json!(true) {
-            preset["hours"] = json!({"from": hours["from"], "to": hours["to"]});
+        if hours.on {
+            preset["hours"] = json!({"from": hours.from, "to": hours.to});
         }
         preset
     }
@@ -404,3 +405,7 @@ impl<'a> Presets<'a> {
         json!({"ok": true, "title": preset["title"], "config": merged, "changes": changes})
     }
 }
+
+#[cfg(test)]
+#[path = "tests/presets.rs"]
+mod tests;

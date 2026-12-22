@@ -398,8 +398,12 @@ fn a_clone_made_again_is_asked_about_again() {
     checked(&world, &git, Some(MAIN), "0000111");
     asks.round();
     let made = world.state_dir.checkouts().join(".repos/orders/.git");
-    std::fs::remove_dir_all(&made).unwrap();
-    std::fs::create_dir_all(&made).unwrap();
+    let born = || std::fs::metadata(&made).unwrap().created().unwrap();
+    let first = born();
+    while born() == first {
+        std::fs::remove_dir_all(&made).unwrap();
+        std::fs::create_dir_all(&made).unwrap();
+    }
     checked(&world, &git, Some(MAIN), "0000111");
     assert_eq!(asks.round(), (1, shas(&[MAIN, "0000111"])));
 }

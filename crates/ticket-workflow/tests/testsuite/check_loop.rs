@@ -1415,13 +1415,13 @@ mod refs {
     }
 
     #[test]
-    fn a_checkout_keeps_a_copy_of_the_skill_files_you_edited_before_the_release_replaces_them() {
+    fn a_checkout_keeps_a_copy_of_the_note_files_you_edited_before_the_release_replaces_them() {
         let s = Sandbox::new(PRW);
         let remote = testkit::git_remote(s.root());
         let seed = s.root().join("seed");
-        let skill = |dir: &std::path::Path, text: &str| {
-            std::fs::create_dir_all(dir.join("skills/pr-fix")).unwrap();
-            std::fs::write(dir.join("skills/pr-fix/SKILL.md"), text).unwrap();
+        let note = |dir: &std::path::Path, text: &str| {
+            std::fs::create_dir_all(dir.join("dev/memory")).unwrap();
+            std::fs::write(dir.join("dev/memory/note.md"), text).unwrap();
         };
         std::fs::create_dir_all(&seed).unwrap();
         git_in(&seed, &["init", "--quiet", "-b", "main"]);
@@ -1432,7 +1432,7 @@ mod refs {
         let log =
             "# Changelog\n\n## v1.0.0 · 2026-10-20\n\n### The first\n\n- **Added** It starts.\n";
         std::fs::write(seed.join("CHANGELOG.md"), log).unwrap();
-        skill(&seed, "release one\n");
+        note(&seed, "release one\n");
         git_in(&seed, &["add", "."]);
         git_in(&seed, &["commit", "--quiet", "-m", "first"]);
         git_in(&seed, &["tag", "v1.0.0"]);
@@ -1448,7 +1448,7 @@ mod refs {
             ],
         );
         git_in(&copy, &["config", "core.autocrlf", "false"]);
-        skill(&seed, "release two\n");
+        note(&seed, "release two\n");
         std::fs::create_dir_all(seed.join("changelog")).unwrap();
         std::fs::write(
             seed.join("changelog/v1.1.0.md"),
@@ -1465,7 +1465,7 @@ mod refs {
         git_in(&seed, &["commit", "--quiet", "-am", "second"]);
         git_in(&seed, &["tag", "v1.1.0"]);
         git_in(&seed, &["push", "--quiet", "origin", "main", "--tags"]);
-        skill(&copy, "my own words\n");
+        note(&copy, "my own words\n");
 
         let place = copy.to_string_lossy().into_owned();
         let env = [("PRW_RELEASE_DIR", place.as_str())];
@@ -1484,7 +1484,7 @@ mod refs {
         let done = s.prw_with(&env, "", &["update", "apply", "--json"]).json();
         assert_eq!(done["ok"], true, "{done}");
         assert_eq!(
-            std::fs::read_to_string(copy.join("skills/pr-fix/SKILL.md")).unwrap(),
+            std::fs::read_to_string(copy.join("dev/memory/note.md")).unwrap(),
             "release two\n"
         );
         let kept = files_under(&s.state().join("skill-edits"));

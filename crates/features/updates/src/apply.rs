@@ -23,9 +23,9 @@ use crate::between::Between;
 use crate::how::How;
 use crate::lock::Lock;
 use crate::look::Look;
+use crate::noteedits::NoteEdits;
 use crate::releases::{Edition, Release};
 use crate::saved::Saved;
-use crate::skilledits::SkillEdits;
 use crate::swapops::SwapOps;
 use crate::system::System;
 use crate::system::UpdateSystem;
@@ -415,7 +415,7 @@ impl Apply<'_> {
             json!({"installing": {"version": release, "app": false, "at": clock::stamp(clock::now())}}),
         );
         let local = info["local"].as_str().unwrap_or_default();
-        let edits = SkillEdits {
+        let edits = NoteEdits {
             state_dir,
             git,
             notifier: self.notifier,
@@ -425,7 +425,7 @@ impl Apply<'_> {
             Ok(steps) => steps,
             Err(why) => {
                 return Self::failed_typed(format!(
-                    "not updated: your edits to the skills could not be kept ({why})"
+                    "not updated: your edits to the notes in dev/memory could not be kept ({why})"
                 ))
             }
         };

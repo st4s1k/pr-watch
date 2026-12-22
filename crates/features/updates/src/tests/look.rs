@@ -129,7 +129,7 @@ fn a_checkout_behind_its_newest_tag_counts_and_lists_the_titles() {
 }
 
 #[test]
-fn a_tracked_change_outside_skills_and_memory_notes_is_dirty() {
+fn a_tracked_change_outside_memory_notes_is_dirty() {
     let mut world = World::new("dirty");
     let here = world.checkout();
     world
@@ -139,6 +139,7 @@ fn a_tracked_change_outside_skills_and_memory_notes_is_dirty() {
         .returning(|_, _| {
             Ok(vec![
                 "skills/a/SKILL.md".into(),
+                "skills-prw/prw-tests/SKILL.md".into(),
                 "dev/memory/note.md".into(),
                 "file.txt".into(),
             ])
@@ -149,7 +150,14 @@ fn a_tracked_change_outside_skills_and_memory_notes_is_dirty() {
         .local_state(&json!({}))
         .expect("a state");
 
-    assert_eq!(info["dirty"], json!(["file.txt"]));
+    assert_eq!(
+        info["dirty"],
+        json!([
+            "skills/a/SKILL.md",
+            "skills-prw/prw-tests/SKILL.md",
+            "file.txt"
+        ])
+    );
 }
 
 #[test]

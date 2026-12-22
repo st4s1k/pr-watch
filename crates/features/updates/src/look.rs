@@ -16,11 +16,11 @@ use prw_types::version::Version;
 use serde_json::{json, Value};
 
 use crate::lock::Lock;
+use crate::noteedits::NoteEdits;
 use crate::notes::Notes;
 use crate::quick::ETAG;
 use crate::releases::{Edition, Release};
 use crate::saved::Saved;
-use crate::skilledits::SkillEdits;
 use crate::system::{System, UpdateSystem};
 use crate::Error;
 
@@ -221,7 +221,7 @@ impl<'a> Look<'a> {
         let dirty: Vec<String> = git
             .files(dir, Files::Tracked)?
             .into_iter()
-            .filter(|path| !SkillEdits::is_session_file(path))
+            .filter(|path| !NoteEdits::is_note(path))
             .collect();
         let (mut behind, mut ahead, mut commits, mut changes) = (0, 0, Vec::new(), Vec::new());
         if let (true, Some(tag), Some(remote)) = (newer, newest, &remote) {

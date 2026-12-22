@@ -12,22 +12,22 @@ use prw_types::statedir::StateDir;
 
 use crate::Error;
 
-pub(crate) struct SkillEdits<'a> {
+pub(crate) struct NoteEdits<'a> {
     pub state_dir: &'a StateDir,
     pub git: &'a dyn Git,
     pub notifier: &'a dyn Notifier,
     pub dir: &'a Path,
 }
 
-impl SkillEdits<'_> {
+impl NoteEdits<'_> {
     fn stamp(now: i64) -> String {
         clock::stamp(now)
             .replace(['-', ':', 'Z'], "")
             .replace('T', "-")
     }
 
-    pub fn is_session_file(path: &str) -> bool {
-        path.starts_with("skills/") || path.starts_with("dev/memory/")
+    pub fn is_note(path: &str) -> bool {
+        path.starts_with("dev/memory/")
     }
 
     fn changed(&self) -> Result<BTreeSet<String>, Error> {
@@ -35,7 +35,7 @@ impl SkillEdits<'_> {
             .git
             .files(self.dir, Files::Tracked)?
             .into_iter()
-            .filter(|path| Self::is_session_file(path))
+            .filter(|path| Self::is_note(path))
             .collect())
     }
 
@@ -60,7 +60,7 @@ impl SkillEdits<'_> {
             if !source.is_file() {
                 continue;
             }
-            let target = kept.join(rel.strip_prefix("skills/").unwrap_or(rel));
+            let target = kept.join(rel);
             let done = target
                 .parent()
                 .map_or(Ok(()), fs::create_dir_all)
@@ -77,32 +77,15 @@ impl SkillEdits<'_> {
 
     fn told(&self, edited: &[String], copied: usize, kept: &Path) -> String {
         let state_dir = self.state_dir;
-        let names: BTreeSet<&str> = edited
-            .iter()
-            .filter_map(|rel| rel.strip_prefix("skills/")?.split('/').next())
-            .collect();
-        let which = if names.is_empty() {
-            "notes in dev/memory".to_string()
-        } else {
-            format!(
-                "skill{} {}",
-                if names.len() > 1 { "s" } else { "" },
-                names.iter().copied().collect::<Vec<_>>().join(", ")
-            )
-        };
         let place = if copied > 0 {
             format!("kept in {}", kept.display())
         } else {
             "nothing to keep: you had deleted the files".to_string()
         };
-        let said = format!("The update replaced your edits to the {which}; {place}");
+        let said = format!("The update replaced your edits to the notes in dev/memory; {place}");
         let mut report = Report::new("updates", "warning", &said);
         report.detail = Some(edited.join("\n"));
-        report.fix_hint = Some(
-            "Copy back what you still need. These were edits to the checkout's own files; the skills sessions use are the \
-             copies in the state folder (skills/), and edits there stay across updates."
-                .into(),
-        );
+        report.fix_hint = Some("Copy back what you still need.".into());
         report.send(state_dir);
         if Settings::of(state_dir).tells_at(clock::now()) {
             let notice = Notice {
@@ -111,10 +94,10 @@ impl SkillEdits<'_> {
             };
             self.notifier.send("PR Watch", &notice);
         }
-        format!("your edits to the {which} {place}")
+        format!("your edits to the notes in dev/memory {place}")
     }
 }
 
 #[cfg(test)]
-#[path = "tests/skilledits.rs"]
+#[path = "tests/noteedits.rs"]
 mod tests;

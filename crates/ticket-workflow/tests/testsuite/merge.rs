@@ -526,7 +526,6 @@ pub(crate) mod pr_merge {
         let server = Server::start(&s, &[]);
         let ok = server.wait_set(&prw_answers::actions::WaitSet {
             pr: Server::pr("orders", 167),
-            ticket: String::new(),
             who: "Lena".into(),
             what: "q".into(),
             link: String::new(),
@@ -539,7 +538,6 @@ pub(crate) mod pr_merge {
 
         let bad = server.wait_set(&prw_answers::actions::WaitSet {
             pr: Server::pr("orders", 167),
-            ticket: String::new(),
             who: String::new(),
             what: "q".into(),
             link: String::new(),

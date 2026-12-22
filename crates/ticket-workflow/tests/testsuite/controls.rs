@@ -428,7 +428,6 @@ mod controls_own {
         let wait_on = |repo: &str, pr: u64, who: &str, what: &str, story: bool| {
             prw_answers::actions::WaitSet {
                 pr: Server::pr(repo, pr),
-                ticket: String::new(),
                 who: who.into(),
                 what: what.into(),
                 link: String::new(),

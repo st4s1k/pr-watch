@@ -1028,7 +1028,6 @@ async fn a_wait_set_through_the_press_lane_reads_the_page_once() {
     let read = Idle::reads_of_one_press("press-wait-set", |rt| {
         let wait = WaitSet {
             pr: "app#7".parse().unwrap(),
-            ticket: String::new(),
             who: "design".into(),
             what: "the new icons".into(),
             link: String::new(),

@@ -233,7 +233,6 @@ pub enum StagesTarget {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WaitSet {
     pub pr: PrKey,
-    pub ticket: String,
     pub who: String,
     pub what: String,
     pub link: String,

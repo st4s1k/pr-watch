@@ -329,7 +329,6 @@ impl BackendPress {
                 rt,
                 &prw_answers::actions::WaitSet {
                     pr: pr.clone(),
-                    ticket: String::new(),
                     who,
                     what,
                     link,

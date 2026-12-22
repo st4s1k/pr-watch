@@ -1707,6 +1707,17 @@ fn listed_bugs_hold_a_release_until_the_last_one_is_12_hours_old() {
 }
 
 #[test]
+fn an_unread_bugs_lane_holds_a_release_no_longer_than_12_hours() {
+    let mut w = one_listed_bug(local(22, 16, 30), Some(local(22, 4, 30)));
+    w.lists("bugs", Some(&["a"]), None);
+    assert_eq!(shipkit::freeze_hold(&mut w, false), None);
+    assert_eq!(
+        told(&w),
+        ["  release goes out: the last release is 12 hours old, the bugs lane could not be read"]
+    );
+}
+
+#[test]
 fn a_look_at_a_wait_that_is_over_says_and_writes_nothing() {
     let mut w = one_listed_bug(local(22, 16, 30), Some(local(22, 4, 30)));
     assert_eq!(shipkit::freeze_hold(&mut w, true), None);

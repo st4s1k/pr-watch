@@ -96,14 +96,14 @@ impl Freeze {
         format!(", until {end} at the latest")
     }
 
-    fn out_line(gate_holds: bool, bugs: usize) -> String {
+    fn out_line(gate_holds: bool, bugs: Option<usize>) -> String {
         if gate_holds {
             return "  release goes out: the usage gate holds the builds and the last release is 3 hours old".into();
         }
-        let left = if bugs == 1 {
-            "1 bug of its list is left".to_string()
-        } else {
-            format!("{bugs} bugs of its list are left")
+        let left = match bugs {
+            None => "the bugs lane could not be read".to_string(),
+            Some(1) => "1 bug of its list is left".to_string(),
+            Some(bugs) => format!("{bugs} bugs of its list are left"),
         };
         format!("  release goes out: the last release is 12 hours old, {left}")
     }

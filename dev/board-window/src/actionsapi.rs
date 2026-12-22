@@ -5,7 +5,7 @@ use reqwest::Method;
 use serde_json::{json, Value};
 use std::time::Duration;
 
-const HOST: &str = "github.com";
+pub const HOST: &str = "github.com";
 const API_WAIT: Duration = Duration::from_secs(60);
 const LOG_WAIT: Duration = Duration::from_secs(120);
 
@@ -89,6 +89,18 @@ impl ActionsApi {
     pub fn log(&self, job: &str) -> Result<Option<String>, Error> {
         self.github
             .get_optional(HOST, &path(&format!("jobs/{job}/logs")), LOG_WAIT)
+    }
+
+    pub fn variable(&self, name: &str) -> Result<Option<String>, Error> {
+        let path = path(&format!("variables/{name}"));
+        let Some(printed) = self.github.get_optional(HOST, &path, API_WAIT)? else {
+            return Ok(None);
+        };
+        let variable: Value = serde_json::from_str(&printed)?;
+        variable["value"]
+            .as_str()
+            .map(|value| Some(value.to_string()))
+            .ok_or_else(|| Error::Unread(format!("GitHub {path}: no value")))
     }
 
     pub fn dispatch(&self, workflow: &str, branch: &str, inputs: &Value) -> Result<(), Error> {

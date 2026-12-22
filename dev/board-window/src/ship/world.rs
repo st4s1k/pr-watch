@@ -23,7 +23,7 @@ use super::sessionend::SessionEnd;
 use super::shipenv::ShipEnv;
 use super::steps::Steps;
 use super::suite::Suite;
-use super::symbols::Symbols;
+use super::symbols::{self, Symbols};
 use super::trylock::TryLock;
 use super::underway::{CiStart, NotStarted};
 use super::undoes::UndoesMain;
@@ -1286,9 +1286,7 @@ impl ScanStop for Real {
 impl SymbolsKeep for Real {
     fn keep_symbols(&self, version: &str) {
         let dev_home = DevHome::of(&self.q.tools);
-        let source = self
-            .work
-            .join("release/target/aarch64-apple-darwin/release/pr-watch-app.dSYM");
+        let source = self.work.join("release").join(symbols::BUILT);
         if let Err(why) = Symbols::keep(&dev_home, &source, version) {
             self.say(&format!("  symbols {version}: not kept ({why})"));
         }

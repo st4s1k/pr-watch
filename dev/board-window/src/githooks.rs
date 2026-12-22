@@ -1,6 +1,7 @@
 use crate::cmds::devhome::DevHome;
 use crate::cmds::devsetup::compilers::CompilerLimit;
 use crate::cmds::files;
+use crate::cmds::releasebuild::BRANCH_PREFIX;
 use crate::cmds::strings::Strings;
 use crate::cmds::systemtest::System;
 use crate::cmds::targetsweep::TargetSweep;
@@ -508,7 +509,11 @@ fn guarded_push_ref(remote_ref: &str) -> bool {
     remote_ref == "refs/heads/main"
         || remote_ref
             .strip_prefix("refs/heads/")
-            .is_some_and(|branch| branch.starts_with(BRANCHES) || System::owns_branch(branch))
+            .is_some_and(|branch| {
+                branch.starts_with(BRANCHES)
+                    || branch.starts_with(BRANCH_PREFIX)
+                    || System::owns_branch(branch)
+            })
 }
 
 fn all_zeros(sha: &str) -> bool {

@@ -478,7 +478,7 @@ fn replay_and_cherry_pick_reset_foreign_author_to_repo_user() {
 }
 
 #[test]
-fn a_commit_with_a_forbidden_string_is_refused_on_each_test_branch_and_a_clean_one_goes() {
+fn a_commit_with_a_forbidden_string_is_refused_on_each_branch_github_runs_and_a_clean_one_goes() {
     let repo = home().join("system-test-strings");
     let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(&repo).unwrap();
@@ -499,6 +499,7 @@ fn a_commit_with_a_forbidden_string_is_refused_on_each_test_branch_and_a_clean_o
         "refs/heads/windows-test/tools-x-1a2b3c4d",
         "refs/heads/linux-test/tools-x-1a2b3c4d",
         "refs/heads/ci/check/linux-test-tools-x-1a2b3c4d",
+        "refs/heads/release-build/cut",
     ];
 
     std::fs::write(repo.join("a.txt"), "change\n").unwrap();

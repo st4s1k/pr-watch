@@ -1,6 +1,7 @@
 pub mod awaited;
 mod world;
 
+use super::branchrun::{watched, BranchRun, BranchWorld, Start, Watched};
 use super::brokentests::Broken;
 use crate::actionsapi::{EndedRun, Job};
 use crate::error::Error;
@@ -9,15 +10,12 @@ use crate::ship::{cicheck, short};
 use crate::signals::Signals;
 use crate::testsjob::actions;
 use awaited::{named, resolved};
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::fmt::{self, Display, Write as _};
 use std::path::{Path, PathBuf};
 use world::Real;
 
 const LIMIT: u64 = 60 * 60;
-const FIND: u64 = 120;
-const FIND_EVERY: u64 = 10;
-const POLL: u64 = 20;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum System {
@@ -47,21 +45,10 @@ pub struct TestRun {
     pub folder: PathBuf,
 }
 
-pub trait TestWorld {
-    fn head(&mut self) -> Result<String, Error>;
+pub trait TestWorld: BranchWorld {
     fn dirty(&mut self) -> Result<bool, Error>;
-    fn push(&mut self, sha: &str, branch: &str) -> Result<(), Error>;
-    fn drop_branch(&mut self, branch: &str) -> Result<(), Error>;
-    fn dispatch(&mut self, branch: &str, system: &str, tests: &str) -> Result<(), Error>;
-    fn runs(&mut self, workflow: &str, sha: &str, branch: &str) -> Result<Vec<String>, Error>;
-    fn ended(&mut self, run: &str) -> Result<Option<EndedRun>, Error>;
     fn log(&mut self, job: &str) -> Result<String, Error>;
     fn keep_logs(&mut self, logs: &str);
-    fn cancel(&mut self, run: &str);
-    fn stopped(&mut self) -> bool;
-    fn pause(&mut self, seconds: u64);
-    fn now(&mut self) -> u64;
-    fn say(&mut self, line: &str);
 }
 
 pub fn runs_of_commit(run: &Value) -> bool {
@@ -194,6 +181,7 @@ impl TestRun {
     pub fn run(&self, w: &mut dyn TestWorld) -> Verdict {
         let branch = self.branch();
         let verdict = w
+            .cloud()
             .drop_branch(&branch)
             .and_then(|()| self.ran(w, &branch))
             .unwrap_or_else(|why| Verdict::Skipped(why.to_string()));
@@ -206,15 +194,7 @@ impl TestRun {
     }
 
     fn ran(&self, w: &mut dyn TestWorld, branch: &str) -> Result<Verdict, Error> {
-        let verdict = self.pushed(w, branch);
-        if let Err(why) = w.drop_branch(branch) {
-            self.say(w, &format!("branch {branch} is still on GitHub: {why}"));
-        }
-        verdict
-    }
-
-    fn pushed(&self, w: &mut dyn TestWorld, branch: &str) -> Result<Verdict, Error> {
-        let sha = w.head()?;
+        let sha = w.cloud().head()?;
         if w.dirty()? {
             let head = short(&sha);
             self.say(
@@ -222,59 +202,36 @@ impl TestRun {
                 &format!("uncommitted changes are not tested, HEAD {head} is"),
             );
         }
-        let old = w.runs(self.asked.workflow(), &sha, branch)?;
-        w.push(&sha, branch)?;
-        if let Some(tests) = self.asked.filter() {
-            w.dispatch(branch, self.system.input(), tests)
-                .map_err(refused_dispatch)?;
-        }
-        let run = self.found(w, &sha, branch, &old)?;
-        Ok(self.watched(w, &run))
+        let run = BranchRun {
+            workflow: self.asked.workflow(),
+            branch,
+            start: self.start(),
+            speaker: &format!("{}: ", self.system.word()),
+        };
+        run.with_run(w, &sha, |w, run| Ok(self.verdict(w, run)))
+            .map_err(refused_dispatch)
     }
 
-    fn found(
-        &self,
-        w: &mut dyn TestWorld,
-        sha: &str,
-        branch: &str,
-        old: &[String],
-    ) -> Result<String, Error> {
-        let until = w.now() + FIND;
-        loop {
-            let missing = match w.runs(self.asked.workflow(), sha, branch) {
-                Ok(runs) => match runs.into_iter().find(|run| !old.contains(run)) {
-                    Some(run) => return Ok(run),
-                    None => Error::Failed("the run did not start".to_string()),
-                },
-                Err(why) => why,
-            };
-            if w.stopped() || w.now() >= until {
-                return Err(missing);
+    fn start(&self) -> Start {
+        match self.asked.filter() {
+            None => Start::ByPush,
+            Some(tests) => {
+                Start::Dispatched(json!({ "system": self.system.input(), "tests": tests }))
             }
-            w.pause(FIND_EVERY);
         }
     }
 
-    fn watched(&self, w: &mut dyn TestWorld, run: &str) -> Verdict {
-        let until = w.now() + LIMIT;
-        loop {
-            if w.stopped() {
-                w.cancel(run);
-                return Verdict::Stopped;
-            }
-            let unread = match w.ended(run) {
-                Ok(Some(ended)) => return self.finished(w, &ended),
-                Ok(None) => None,
-                Err(why) => Some(why),
-            };
-            if w.now() + POLL > until {
+    fn verdict(&self, w: &mut dyn TestWorld, run: &str) -> Verdict {
+        let until = w.cloud().now() + LIMIT;
+        match watched(w, run, until, |_, _| ()) {
+            Watched::Ended(ended) => self.finished(w, &ended),
+            Watched::Stopped => Verdict::Stopped,
+            Watched::TimedOut { unread } => {
                 if let Some(why) = unread {
                     self.say(w, &why);
                 }
-                w.cancel(run);
-                return Verdict::TimedOut;
+                Verdict::TimedOut
             }
-            w.pause(POLL);
         }
     }
 
@@ -326,7 +283,8 @@ impl TestRun {
 }
 
 fn refused_dispatch(why: Error) -> Error {
-    if why.to_string().contains("HTTP 422") {
+    let said = why.to_string();
+    if said.contains("/dispatches") && said.contains("HTTP 422") {
         Error::Failed(
             "GitHub refused the dispatch: rebase onto main first, its rust.yml has no inputs yet"
                 .to_string(),

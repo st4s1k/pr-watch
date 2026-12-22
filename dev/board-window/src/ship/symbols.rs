@@ -1,9 +1,14 @@
+use crate::error::IoAt;
 use crate::Error;
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::Path;
 use std::process::Command;
 
 pub const KEEP: usize = 2;
+pub const BUILT: &str = "target/aarch64-apple-darwin/release/pr-watch-app.dSYM";
+const BUNDLE: &str = "pr-watch-app.dSYM";
+const FROM_GITHUB: &str = "app-symbols";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 struct Semver {
@@ -60,7 +65,7 @@ impl Symbols {
         let final_dir = symbols_dir.join(dir_name);
         let _ = fs::remove_dir_all(&partial);
         fs::create_dir_all(&partial).map_err(|err| Error::Failed(err.to_string()))?;
-        let dest = partial.join("pr-watch-app.dSYM");
+        let dest = partial.join(BUNDLE);
         if let Err(why) = Self::copy_bundle(source, &dest) {
             let _ = fs::remove_dir_all(&partial);
             return Err(why);
@@ -74,6 +79,53 @@ impl Symbols {
         }
         Self::prune_dir(&symbols_dir, KEEP);
         Ok(())
+    }
+
+    pub fn take_from_github(
+        checkout: &Path,
+        fetch: impl FnOnce(&Path) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        let built = checkout.join(BUILT);
+        let fetched = built.with_file_name(FROM_GITHUB);
+        Self::drop_folder(&built)?;
+        Self::drop_folder(&fetched)?;
+        let taken = fetch(&fetched)
+            .and_then(|()| Self::unpack(&fetched))
+            .and_then(|()| {
+                symlink(Path::new(FROM_GITHUB).join(BUNDLE), &built).at(built.display().to_string())
+            });
+        if taken.is_err() {
+            Self::drop_folder(&fetched)?;
+        }
+        taken
+    }
+
+    fn unpack(folder: &Path) -> Result<(), Error> {
+        let tar = folder.join(format!("{FROM_GITHUB}.tar"));
+        let out = Command::new("tar")
+            .arg("-C")
+            .arg(folder)
+            .arg("-xf")
+            .arg(&tar)
+            .output()
+            .at("tar")?;
+        if !out.status.success() {
+            let said = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            return Err(Error::Failed(format!("tar: {said}")));
+        }
+        if !folder.join(BUNDLE).is_dir() {
+            return Err(Error::Failed(format!("the tar holds no {BUNDLE}")));
+        }
+        fs::remove_file(&tar).at(tar.display().to_string())
+    }
+
+    pub fn drop_folder(folder: &Path) -> Result<(), Error> {
+        match fs::remove_dir_all(folder) {
+            Err(why) if why.kind() != std::io::ErrorKind::NotFound => {
+                Err(why).at(folder.display().to_string())
+            }
+            _ => Ok(()),
+        }
     }
 
     fn copy_bundle(source: &Path, dest: &Path) -> Result<(), Error> {

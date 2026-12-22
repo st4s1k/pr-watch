@@ -158,6 +158,7 @@ mod readkept;
 mod rebase;
 mod refactorfind;
 mod release;
+mod releasebuild;
 mod released;
 mod replycheck;
 mod reviewstep;

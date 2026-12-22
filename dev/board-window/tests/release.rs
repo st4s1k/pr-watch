@@ -821,7 +821,11 @@ fn release_sh_exits_3_on_scan_stop_and_1_on_build_failure() {
     let stub = tmp.join("stub");
     fs::create_dir_all(&stub).unwrap();
     let prw_dev = stub.join("prw-dev");
-    fs::write(&prw_dev, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::write(
+        &prw_dev,
+        "#!/bin/sh\n[ \"$2\" != release-build ] || exit 3\nexit 0\n",
+    )
+    .unwrap();
     fs::set_permissions(&prw_dev, fs::Permissions::from_mode(0o755)).unwrap();
     let cargo = stub.join("cargo");
     fs::write(&cargo, "#!/bin/sh\nexit 0\n").unwrap();
@@ -917,7 +921,11 @@ fn release_sh_ignores_unpushed_local_tag_and_cleans_up_when_killed_during_build(
     let stub = tmp.join("stub");
     fs::create_dir_all(&stub).unwrap();
     let prw_dev = stub.join("prw-dev");
-    fs::write(&prw_dev, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::write(
+        &prw_dev,
+        "#!/bin/sh\n[ \"$2\" != release-build ] || exit 3\nexit 0\n",
+    )
+    .unwrap();
     fs::set_permissions(&prw_dev, fs::Permissions::from_mode(0o755)).unwrap();
     let cargo = stub.join("cargo");
     fs::write(&cargo, "#!/bin/sh\nexit 0\n").unwrap();

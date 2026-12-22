@@ -69,6 +69,18 @@ login):
     that needs a GPU or real macOS state is marked ignored off macOS, with its reason.
   - A Mac that ran `linux-test` in Docker before 2026-12-22 still has its two volumes: `docker volume rm prw-linux-target prw-linux-registry` removes them.
 
+- Release files from GitHub: `prw-dev run release-build <version> --out <folder> [--trial]`, run in the release's checkout
+  (`board-window/src/cmds/releasebuild.rs`). It works only while the repo variable
+  `RELEASE_BUILDS` is `on`; else it sends nothing and ends with 3. It pushes HEAD to the branch `release-build/cut` through the pre-push
+  strings check and dispatches `release-build.yml` there with the version. It waits up to 90 minutes, then fetches the artifact
+  `release-files` into the folder and checks each file against its `.sha256`. Exit 0: the files are there. Exit 1: GitHub did not build
+  them, the last line says why, and the folder holds none of them. A stop or the limit cancels the run, and the branch always goes.
+  With the files comes the artifact `app-symbols`, the window app's symbol table. It takes the place of the one a build on this Mac
+  leaves in the checkout's `target/` (`ship/symbols.rs`), as a link, because cargo stops at a real folder there. The older table goes
+  first, so without the artifact the release goes on and its table is "not kept".
+  `--trial` needs no switch and uses the branch `release-build/trial`; it publishes nothing. It shares the push, the dispatch and the
+  wait with `linux-test` and `windows-test` (`board-window/src/cmds/branchrun.rs`).
+
 - Off-Mac Linux CI checks (`board-window/src/ship/cicheck.rs`, `.github/workflows/linux-check.yml`). `Cargo::RUST_VERSION`
   pins `1.99.1` for every check on GitHub (`.github/actions/kept-build`). Before running cargo on this Mac, the merge train,
   `Shipping`, and `ToolsLand` push ready commits to `ci/check/train`. While another ship leads a merge train, a check

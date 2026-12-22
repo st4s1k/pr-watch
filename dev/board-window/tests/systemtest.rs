@@ -1,9 +1,11 @@
 use crate::common::serve_http;
 use prw_dev::actionsapi::{EndedRun, Job};
+use prw_dev::cmds::branchrun::{BranchCalls, BranchWorld};
 use prw_dev::cmds::systemtest::awaited::{awaited, log_path, SessionRun};
 use prw_dev::cmds::systemtest::{Asked, System, TestRun, TestWorld, Verdict};
 use prw_dev::githubrun::Step;
 use prw_dev::Error;
+use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -104,14 +106,11 @@ fn windows(conclusion: &str) -> EndedRun {
     }
 }
 
-impl TestWorld for Made {
+impl BranchCalls for Made {
     fn head(&mut self) -> Result<String, Error> {
         self.head
             .clone()
             .ok_or_else(|| Error::Failed("the folder has no commit".to_string()))
-    }
-    fn dirty(&mut self) -> Result<bool, Error> {
-        Ok(self.dirty)
     }
     fn push(&mut self, sha: &str, branch: &str) -> Result<(), Error> {
         self.calls.push(format!("push {sha} {branch}"));
@@ -122,9 +121,13 @@ impl TestWorld for Made {
         let refused = self.drop_errors.pop().flatten();
         Self::refusal(refused.as_ref())
     }
-    fn dispatch(&mut self, branch: &str, system: &str, tests: &str) -> Result<(), Error> {
-        self.calls
-            .push(format!("dispatch {branch} {system} {tests}"));
+    fn dispatch(&mut self, _workflow: &str, branch: &str, inputs: &Value) -> Result<(), Error> {
+        let word = |key: &str| inputs[key].as_str().unwrap();
+        self.calls.push(format!(
+            "dispatch {branch} {} {}",
+            word("system"),
+            word("tests")
+        ));
         Self::refusal(self.dispatch_error.as_ref())
     }
     fn runs(&mut self, workflow: &str, sha: &str, branch: &str) -> Result<Vec<String>, Error> {
@@ -144,17 +147,6 @@ impl TestWorld for Made {
         let at = self.polls - 1;
         Ok(self.states.get_mut(at).and_then(Option::take))
     }
-    fn log(&mut self, job: &str) -> Result<String, Error> {
-        self.calls.push(format!("log {job}"));
-        let at: usize = job.parse().unwrap();
-        self.logs
-            .get(at)
-            .cloned()
-            .ok_or_else(|| Error::Failed("HTTP 404".to_string()))
-    }
-    fn keep_logs(&mut self, logs: &str) {
-        self.kept = logs.to_string();
-    }
     fn cancel(&mut self, run: &str) {
         self.calls.push(format!("cancel {run}"));
     }
@@ -167,8 +159,31 @@ impl TestWorld for Made {
     fn now(&mut self) -> u64 {
         self.clock
     }
+}
+
+impl BranchWorld for Made {
+    fn cloud(&mut self) -> &mut dyn BranchCalls {
+        self
+    }
     fn say(&mut self, line: &str) {
         self.said.push(line.to_string());
+    }
+}
+
+impl TestWorld for Made {
+    fn dirty(&mut self) -> Result<bool, Error> {
+        Ok(self.dirty)
+    }
+    fn log(&mut self, job: &str) -> Result<String, Error> {
+        self.calls.push(format!("log {job}"));
+        let at: usize = job.parse().unwrap();
+        self.logs
+            .get(at)
+            .cloned()
+            .ok_or_else(|| Error::Failed("HTTP 404".to_string()))
+    }
+    fn keep_logs(&mut self, logs: &str) {
+        self.kept = logs.to_string();
     }
 }
 
@@ -557,7 +572,7 @@ fn a_filter_branch_starts_no_workflow_by_its_push_and_each_lane_and_folder_has_i
     }
 }
 
-fn no_push_trigger_hits(a: &str) {
+pub fn no_push_trigger_hits(a: &str) {
     let workflows = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
     for file in std::fs::read_dir(workflows).unwrap().flatten() {
         let text = std::fs::read_to_string(file.path()).unwrap();

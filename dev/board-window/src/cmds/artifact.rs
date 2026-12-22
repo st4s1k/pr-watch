@@ -1,6 +1,8 @@
+use crate::actionsapi::HOST;
 use crate::cmds::githubrelease::resolve_repo;
 use crate::error::IoAt;
 use crate::github::Github;
+use crate::githubrun::COPY;
 use crate::Error;
 use serde_json::Value;
 use std::fs;
@@ -24,6 +26,16 @@ pub struct Artifact {
 }
 
 impl Artifact {
+    pub fn of_run(run_id: &str, name: &str, folder: &Path) -> Self {
+        Self {
+            run_id: run_id.to_string(),
+            name: name.to_string(),
+            folder: folder.to_path_buf(),
+            host: Some(HOST.to_string()),
+            repo: Some(COPY.to_string()),
+        }
+    }
+
     pub fn main(args: &[String]) -> i32 {
         match Self::parse(args).and_then(|artifact| artifact.run(&Github::new())) {
             Ok(said) => {
@@ -66,7 +78,7 @@ impl Artifact {
         })
     }
 
-    fn run(&self, gh: &Github) -> Result<String, Error> {
+    pub fn run(&self, gh: &Github) -> Result<String, Error> {
         let target = resolve_repo(self.host.clone(), self.repo.clone())?;
         let url = self.archive_url(gh, &target.host, &target.slug)?;
         let bytes = gh.get_bytes(&target.host, &url, ACCEPT, ARCHIVE_TIMEOUT)?;

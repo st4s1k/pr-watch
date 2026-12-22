@@ -89,3 +89,28 @@ fn with_the_background_off_review_now_is_cut_off_and_says_why() {
         "Private reviews run in the background: the usage limit is reached"
     );
 }
+
+fn nothing_starts() -> Value {
+    let mut off = answer();
+    off["background"]["active"] = json!(false);
+    off["background"]["asks"] = json!(true);
+    off
+}
+
+#[test]
+fn with_automatic_review_off_a_review_in_line_offers_go_first_when_its_pr_starts_it() {
+    for (on, asked, offered) in [
+        (true, false, json!("Go first")),
+        (false, true, json!("Go first")),
+        (false, false, Value::Null),
+    ] {
+        let mut waiting = pr();
+        waiting["autoReview"] = json!({"on": on});
+        waiting["queued"] = json!({"why": "auto", "place": 2, "asked": asked, "placed": asked});
+        assert_eq!(
+            words(&waiting, &nothing_starts()),
+            offered,
+            "switch on: {on}, asked: {asked}"
+        );
+    }
+}

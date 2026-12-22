@@ -105,13 +105,13 @@ impl<'a> Providers<'a> {
     }
 
     pub fn wanted(&self) -> bool {
-        Settings::of(self.state).setting("auto_review")["on"]
-            .as_bool()
-            .unwrap_or(true)
+        Settings::of(self.state).reviews_start_by_themselves()
     }
 
     pub fn background_wanted(&self) -> bool {
-        self.wanted() && Settings::of(self.state).setting("auto_review")["background"] != false
+        let settings = Settings::of(self.state);
+        settings.reviews_start_by_themselves()
+            && settings.setting("auto_review")["background"] != false
     }
 
     pub fn clear_cache() {

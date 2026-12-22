@@ -5,7 +5,7 @@ use prw_types::clock;
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, span, text, truthy};
-use crate::minequeue::{hours_on, hours_start, Queue, Workers};
+use crate::minequeue::{hours_on, hours_start, reviews_start_for, Queue, Workers};
 use crate::minestate::MineState;
 use crate::queueorder::QueueOrder;
 use crate::ready::plural;
@@ -250,7 +250,7 @@ impl ReviewQueue<'_> {
             .map(|which| queue.json(which, &lines, &order))
             .collect();
         let placed = prs.iter().any(|pr| truthy(&pr.value["queued"]["placed"]));
-        json!({"queues": queues, "notes": queue.notes(!lines.is_empty()), "placed": placed})
+        json!({"queues": queues, "notes": queue.notes(&lines), "placed": placed})
     }
 
     fn prs(&self) -> Vec<Pr<'_>> {
@@ -533,7 +533,7 @@ impl ReviewQueue<'_> {
         parts
     }
 
-    fn notes(&self, rows: bool) -> Vec<String> {
+    fn notes(&self, lines: &[Line]) -> Vec<String> {
         let (background, watcher) = (&self.answer["background"], &self.answer["watcher"]);
         let why = match text(&background["why"]) {
             "" => "automatic review is off",
@@ -543,7 +543,10 @@ impl ReviewQueue<'_> {
             "The watcher is off: nothing starts until Power on".to_string()
         } else if truthy(&background["failing"]) {
             format!("Can't start yet: {}", text(&background["failing"]["why"]))
-        } else if background["active"] == false {
+        } else if !lines
+            .iter()
+            .any(|line| reviews_start_for(&line.pr, self.answer))
+        {
             format!("Nothing starts by itself: {why}")
         } else if truthy(&watcher["manual"]) {
             "Manual: Check now starts the next one".to_string()
@@ -561,7 +564,7 @@ impl ReviewQueue<'_> {
             String::new()
         };
         let mut notes = Vec::new();
-        if rows && !note.is_empty() {
+        if !lines.is_empty() && !note.is_empty() {
             notes.push(note);
         }
         if !today.is_empty() {

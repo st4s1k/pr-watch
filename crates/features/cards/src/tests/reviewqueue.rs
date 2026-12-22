@@ -583,6 +583,24 @@ fn a_why_nothing_starts_is_said_only_while_a_row_stands() {
     );
 }
 
+#[test]
+fn nothing_starts_is_not_said_while_a_pr_in_line_has_its_own_switch_on() {
+    let mut status = answer();
+    status["background"]["active"] = json!(false);
+    status["background"]["why"] = json!("automatic review is off");
+    let mut own = mine_waiting(221, &json!({"place": 1}));
+    own["autoReview"] = json!({"on": true});
+    let mut other = waiting(78, &json!({"place": 1}));
+    other["autoReview"] = json!({"on": false});
+    with_theirs(&mut status, &[other]);
+    assert_eq!(
+        notes(&status),
+        ["Nothing starts by itself: automatic review is off"]
+    );
+    with_mine(&mut status, &[own]);
+    assert_eq!(notes(&status), Vec::<String>::new());
+}
+
 fn order_after(answer: &Value, key: &str, way: &str) -> Option<Moved> {
     ReviewQueue::moved(answer, now(), true, key, way)
 }

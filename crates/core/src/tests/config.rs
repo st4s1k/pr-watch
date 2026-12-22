@@ -468,3 +468,52 @@ fn the_time_between_checks_follows_the_hours_with_its_defaults_and_least_values(
         assert_eq!(settings.check_every(night), outside, "at night: {config}");
     }
 }
+
+#[test]
+fn reviews_start_by_themselves_with_the_switch_on_or_a_rule_that_starts_them() {
+    let rule = |level: &str| json!([{"author": "lena", "review_level": level}]);
+    let private = json!({"on": true});
+    for (on, mine, rules, starts) in [
+        (true, json!({}), json!(null), true),
+        (true, json!({}), rule("none"), true),
+        (false, json!({}), rule("full"), true),
+        (false, json!({}), rule("comments"), true),
+        (false, json!({}), rule("ask"), false),
+        (false, json!({}), rule("none"), false),
+        (
+            false,
+            json!({}),
+            json!([{"repo": "orders", "review_level": "full"}]),
+            true,
+        ),
+        (
+            false,
+            json!({}),
+            json!([{"group": "core", "review_level": "full"}]),
+            true,
+        ),
+        (false, json!({}), json!([{"review_level": "full"}]), false),
+        (
+            false,
+            json!({}),
+            json!([{"author": " ", "review_level": "full"}]),
+            false,
+        ),
+        (
+            false,
+            json!({}),
+            json!([{"author": "lena", "auto_approve": true}]),
+            false,
+        ),
+        (false, json!({}), json!([]), false),
+        (false, json!({}), json!(null), false),
+        (false, private, json!(null), false),
+    ] {
+        let config = json!({"auto_review": {"on": on, "mine": mine}, "rules": rules});
+        assert_eq!(
+            Settings::from(config.clone()).reviews_start_by_themselves(),
+            starts,
+            "{config}"
+        );
+    }
+}

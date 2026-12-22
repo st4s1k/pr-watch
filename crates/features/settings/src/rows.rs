@@ -1,3 +1,4 @@
+use prw_core::rulescope::RuleScope;
 use serde_json::{json, Map, Value};
 use std::cmp::Reverse;
 
@@ -57,20 +58,18 @@ impl Rows {
     }
 
     pub fn rank(rule: &Value) -> i64 {
-        let has = |key: &str| !Self::text_of(&rule[key]).is_empty();
-        let author = if has("group") {
+        let Some(scope) = RuleScope::of(rule) else {
+            return 0;
+        };
+        let author = if !scope.group.is_empty() {
             2
-        } else if has("author") {
+        } else if !scope.author.is_empty() {
             3
         } else {
             0
         };
-        author
-            + if has("repo") && author > 0 {
-                2
-            } else {
-                i64::from(has("repo"))
-            }
+        let on_repo = i64::from(!scope.repo.is_empty());
+        author + on_repo * if author > 0 { 2 } else { 1 }
     }
 
     pub fn review_rules(raw: &Value) -> (Value, Value, Option<Problem>) {

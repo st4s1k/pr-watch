@@ -4,7 +4,6 @@ use super::*;
 
 fn rules(hours: Option<(u32, u32)>) -> Rules {
     Rules {
-        on: true,
         background: true,
         max_lines: None,
         max_per_day: None,

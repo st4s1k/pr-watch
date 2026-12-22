@@ -303,6 +303,16 @@ fn a_queued_pr_says_what_the_background_does_next() {
         "",
         "no background, no promise of one"
     );
+    for (switch, asked) in [(true, false), (false, true)] {
+        let mut one = pr("queued");
+        one["autoReview"] = json!({"on": switch});
+        one["queued"] = json!({"why": "auto", "asked": asked, "placed": asked});
+        assert_eq!(
+            ReviewCard::of(&one, &off, "queued", IDLE, now())["notes"],
+            "review: next in the background",
+            "its own switch: {switch}, you asked for it: {asked}"
+        );
+    }
 }
 
 #[test]

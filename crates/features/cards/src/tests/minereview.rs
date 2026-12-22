@@ -398,6 +398,16 @@ fn the_hint_says_what_the_next_push_starts() {
             "After a push, *Review now* starts the next private review.".to_string()
         ])
     );
+    let own_switch_on = card(
+        json!({"findings": [finding("f1", json!({}))]}),
+        json!({"lines": 40, "autoReview": {"on": true}}),
+    );
+    assert_eq!(
+        hint(&own_switch_on, &off),
+        Some(vec![
+            "The next private review starts after a push.".to_string()
+        ])
+    );
     let big = json!({"background": {"active": true}, "autoReview": {"maxLines": 30}});
     assert_eq!(
         hint(&open, &big),

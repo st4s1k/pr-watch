@@ -9,6 +9,7 @@ use crate::configkept::ConfigKept;
 use crate::configlock::ConfigLock;
 use crate::githost::GitHost;
 use crate::login::LoginCache;
+use crate::rulescope::RuleScope;
 use crate::safefile::SafeFile;
 use prw_types::clock;
 
@@ -186,6 +187,28 @@ impl Settings {
 
     pub fn auto_review(&self) -> bool {
         self.0["auto_review"]["on"].as_bool().unwrap_or(true)
+    }
+
+    pub fn reviews_start_by_themselves(&self) -> bool {
+        self.auto_review() || !self.rules_that_start().is_empty()
+    }
+
+    pub fn rules_that_start(&self) -> BTreeSet<RuleScope> {
+        self.0["rules"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|rule| {
+                rule["review_level"]
+                    .as_str()
+                    .is_some_and(Self::level_starts)
+            })
+            .filter_map(RuleScope::of)
+            .collect()
+    }
+
+    pub fn level_starts(level: &str) -> bool {
+        matches!(level, "full" | "comments")
     }
 
     pub fn repo_auto_review(&self, repo: &RepoName) -> bool {

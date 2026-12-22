@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 use crate::mineentry::{text, truthy};
-use crate::minequeue::hours_on;
+use crate::minequeue::{hours_on, queued_review_starts};
 use crate::reviewcard::Runs;
 use crate::reviewgo::ReviewGo;
 
@@ -37,7 +37,7 @@ impl MineGo {
         if in_line
             && !pushing
             && !ReviewGo::sent_ahead(queued)
-            && truthy(&background["active"])
+            && queued_review_starts(pr, answer)
             && by_itself
             && !go.soon()
         {

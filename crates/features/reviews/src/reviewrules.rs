@@ -10,7 +10,6 @@ pub const ALWAYS_PAST: u64 = 4;
 pub const COST_LEAST: u64 = 3;
 
 pub struct Rules {
-    pub on: bool,
     pub background: bool,
     pub max_lines: Option<u32>,
     pub max_per_day: Option<u32>,
@@ -28,7 +27,6 @@ impl Rules {
         let settings = Settings::of(state_dir);
         let review = settings.setting("auto_review");
         Rules {
-            on: settings.auto_review(),
             background: review["background"].as_bool().unwrap_or(true),
             max_lines: settings.review_max_lines(),
             max_per_day: Self::number(&review, "max_per_day").and_then(|n| u32::try_from(n).ok()),
@@ -46,10 +44,6 @@ impl Rules {
         self.max_lines
             .filter(|max| lines > *max)
             .map(|max| format!("{lines} lines is over the limit of {max} lines"))
-    }
-
-    pub(crate) fn mine_on(state_dir: &StateDir) -> bool {
-        Settings::of(state_dir).private_review()
     }
 
     pub(crate) fn at_once(state_dir: &StateDir, queue: &str) -> usize {

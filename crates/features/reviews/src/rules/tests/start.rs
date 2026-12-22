@@ -31,7 +31,6 @@ fn seen_pass_resuming_and_entry_holds() {
     assert!(!StartRule::is_resuming("", &head));
 
     let rules = Rules {
-        on: true,
         background: true,
         max_lines: None,
         max_per_day: Some(2),
@@ -55,7 +54,6 @@ fn seen_pass_resuming_and_entry_holds() {
 
 fn quiet_rules() -> Rules {
     Rules {
-        on: true,
         background: true,
         max_lines: None,
         max_per_day: None,

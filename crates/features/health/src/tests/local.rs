@@ -787,6 +787,31 @@ fn background_reviews_off_hides_signed_out_row() {
     assert_eq!(on["green"], false);
 }
 
+#[cfg(unix)]
+#[test]
+fn a_rule_that_starts_reviews_shows_the_signed_out_row_with_automatic_review_off() {
+    let checked = |name: &str, level: &str| {
+        let config = serde_json::json!({
+            "auto_review": {"on": false},
+            "rules": [{"author": "lena", "review_level": level}],
+        });
+        let now = 1_797_500_000;
+        check_with_fake_claude(name, &config.to_string(), r#"{"loggedIn":false}"#, now)
+    };
+    let row = |health: &serde_json::Value| {
+        let rows = health["checks"].as_array().unwrap();
+        rows.iter().find(|row| row["id"] == "background").cloned()
+    };
+
+    let starts = checked("rule-full", "full");
+    assert_eq!(row(&starts).unwrap()["level"], "red");
+    assert_eq!(starts["problems"][0]["id"], "background", "{starts}");
+
+    let asks = checked("rule-ask", "ask");
+    assert_eq!(row(&asks), None);
+    assert_eq!(asks["green"], true);
+}
+
 fn check_with_db(name: &str, harm: impl FnOnce(&StateDir)) -> crate::health::Health {
     let folder = fresh_dir(&format!("prw-health-db-{name}"));
     let state_dir = StateDir::new(&folder);

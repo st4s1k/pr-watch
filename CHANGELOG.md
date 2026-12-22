@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### With Automatic review off, PR Watch warns about a signed-out AI program when a rule of yours still starts reviews, and says so when nothing starts
+
+- **Fixed** With **Automatic review** off, a rule of yours that says **Full review** or **Comments only** still starts reviews. PR Watch now warns when these reviews cannot start: the AI program is signed out or not installed, or its sign-in ends soon. Before, you only saw that a review had not started for 10 minutes. Such a rule you add or change now also starts a check at once.
+- **Fixed** With **Automatic review** off and no rule or PR of yours that starts reviews, the Review queue now says "Nothing starts by itself: automatic review is off". Before, it said nothing while **Private review** was on, although no private review starts then.
+
 ### Refused review commands that do not say why
 
 - **Fixed** A review session now gives a reason for every command in What it did. The guard refuses a Claude `Bash`

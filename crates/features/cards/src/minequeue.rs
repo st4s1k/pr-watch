@@ -153,6 +153,14 @@ impl Workers {
     }
 }
 
+pub(crate) fn reviews_start_for(pr: &Value, answer: &Value) -> bool {
+    truthy(&answer["background"]["active"]) || truthy(&pr["autoReview"]["on"])
+}
+
+pub(crate) fn queued_review_starts(pr: &Value, answer: &Value) -> bool {
+    truthy(&pr["queued"]["asked"]) || reviews_start_for(pr, answer)
+}
+
 pub(crate) fn hours_on(answer: &Value) -> bool {
     answer["autoReview"]["hours"]["active"] != false
 }

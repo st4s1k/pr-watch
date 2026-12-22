@@ -1966,3 +1966,50 @@ mod unread {
 }
 
 mod one_bad_pr;
+
+#[test]
+fn a_missing_ai_program_is_said_with_what_stops_the_reviews_that_need_it() {
+    let state_dir = StateDir::new(prw_types::fresh_dir("prw-rv-lacking"));
+    let no_programs = prw_types::fresh_dir("prw-rv-lacking-bin");
+    std::env::set_var("PATH", &no_programs);
+    std::env::set_var("PRW_PLACES", &no_programs);
+    let install = "Install it: ⚙ Settings → Re-run setup → Check, Fix next to Claude Code.";
+    let switch = "Or turn Automatic review off.";
+    let rule = "Or change the rules that start reviews: ⚙ Settings → Repos & rules.";
+    let both =
+        "Or turn Automatic review off and change the rules that start reviews: ⚙ Settings → Repos & rules.";
+    let conn = store::open(&state_dir.db()).unwrap();
+    for (on, level, way_out) in [
+        (true, "ask", Some(switch)),
+        (false, "full", Some(rule)),
+        (true, "comments", Some(both)),
+        (false, "none", None),
+    ] {
+        let config = serde_json::json!({
+            "sessions": {"cli": "claude"},
+            "auto_review": {"on": on},
+            "rules": [{"author": "lena", "review_level": level}],
+        });
+        std::fs::write(state_dir.config(), config.to_string()).unwrap();
+        Providers::clear_cache();
+
+        Act::lacking(&state_dir);
+
+        let standing: Vec<_> = prw_errors::Record::list(&conn, true)
+            .unwrap()
+            .into_iter()
+            .filter(|record| !record.resolved())
+            .map(|record| (record.message, record.fix_hint))
+            .collect();
+        let expected: Vec<_> = way_out
+            .map(|way_out| {
+                (
+                    "Background reviews cannot start: Claude Code is not installed".to_string(),
+                    Some(format!("{install} {way_out}")),
+                )
+            })
+            .into_iter()
+            .collect();
+        assert_eq!(standing, expected, "{config}");
+    }
+}

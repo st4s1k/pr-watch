@@ -540,12 +540,20 @@ impl Act {
         Entry::seen(&picture, ctx.now).put(ctx.conn, key)
     }
 
+    fn without_reviews(settings: &Settings) -> &'static str {
+        match (settings.auto_review(), settings.rules_that_start().is_empty()) {
+            (_, true) => "Or turn Automatic review off.",
+            (true, false) => "Or turn Automatic review off and change the rules that start reviews: ⚙ Settings → Repos & rules.",
+            (false, false) => "Or change the rules that start reviews: ⚙ Settings → Repos & rules.",
+        }
+    }
+
     fn lacking(state_dir: &StateDir) {
-        let rules = Rules::read(state_dir);
-        let missing = (rules.on && rules.background)
+        let net = Providers::new(state_dir);
+        let missing = net
+            .background_wanted()
             .then(|| {
-                Providers::new(state_dir)
-                    .used_clis()
+                net.used_clis()
                     .into_iter()
                     .find(|cli| cli.program().is_err())
             })
@@ -560,8 +568,9 @@ impl Act {
                 ),
             );
             error.fix_hint = Some(format!(
-                "Install it: ⚙ Settings → Re-run setup → Check, Fix next to {}. Or turn Automatic review off.",
-                cli.name()
+                "Install it: ⚙ Settings → Re-run setup → Check, Fix next to {}. {}",
+                cli.name(),
+                Self::without_reviews(&Settings::of(state_dir))
             ));
             error.recovers = true;
             error.send(state_dir);

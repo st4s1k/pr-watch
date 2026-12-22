@@ -1,12 +1,13 @@
 use std::collections::BTreeSet;
 use std::ops::Deref;
 
+use prw_core::config::Settings;
+use prw_core::rulescope::RuleScope;
 use serde_json::{json, Map, Value};
 
 use crate::rows::{Rows, LEVEL_NAMES, RULE_KEYS};
 
 const ASK: &str = "ask";
-const REVIEWED: [&str; 2] = ["full", "comments"];
 pub(crate) const SWITCH_WORDS: [(&str, &str, &str, &str); 3] = [
     ("auto_approve", "approval", "auto", "manual"),
     ("suggest_conflicts", "conflicts", "on", "off"),
@@ -170,7 +171,7 @@ fn repo_values(config: &Value, repo: &Repo) -> Map<String, Value> {
         .unwrap_or("");
     if repo.entry["auto_review"] == json!(false) && own != json!("none") {
         found.insert("review_level".into(), json!(ASK));
-    } else if REVIEWED.contains(&level) && !everyone_on(config) {
+    } else if Settings::level_starts(level) && !everyone_on(config) {
         if global == json!(ASK) {
             found.remove("review_level");
         } else {
@@ -196,39 +197,20 @@ fn matching(config: &Value, repo: &Repo, login: &str, groups: &BTreeSet<String>)
         },
     ];
     for (index, rule) in config["rules"].as_array().into_iter().flatten().enumerate() {
-        if !rule.is_object() || Rows::rank(rule) == 0 {
+        let Some(scope) = RuleScope::of(rule) else {
             continue;
-        }
-        let (given, group, author) = (
-            text(&rule["repo"]),
-            text(&rule["group"]),
-            text(&rule["author"]),
-        );
-        if !given.is_empty() && !rule_repo(&given, repo)
-            || !group.is_empty() && !groups.contains(&group)
-            || group.is_empty()
-                && !author.is_empty()
-                && author.to_lowercase() != login.trim().to_lowercase()
+        };
+        if !scope.repo.is_empty() && !rule_repo(&scope.repo, repo)
+            || !scope.group.is_empty() && !groups.contains(&scope.group)
+            || scope.group.is_empty()
+                && !scope.author.is_empty()
+                && scope.author.to_lowercase() != login.trim().to_lowercase()
         {
             continue;
         }
-        let who = if group.is_empty() { author } else { group };
-        let name = [
-            if given.is_empty() {
-                ""
-            } else {
-                repo.name.as_str()
-            },
-            who.as_str(),
-        ]
-        .iter()
-        .filter(|part| !part.is_empty())
-        .copied()
-        .collect::<Vec<_>>()
-        .join(" · ");
         found.push(Layer {
             rank: Rows::rank(rule),
-            name,
+            name: scope.words(&repo.name),
             values: valid(rule),
             src: Src::Rule(index),
         });
@@ -611,7 +593,7 @@ fn cell(world: &World, repo: &Repo, column: &Column, layers: &[Layer]) -> Value 
     json!({
         "level": level,
         "approve": approver.is_some_and(|layer| layer.values["auto_approve"] == json!(true)),
-        "auto": REVIEWED.contains(&level),
+        "auto": Settings::level_starts(level),
         "text": level_name(level),
         "where": format!("for {} in {}", column.name, repo.name),
         "decided": format!("decided by: {}", decider.map_or(String::new(), |layer| world.said(layer))),

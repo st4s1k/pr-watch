@@ -438,3 +438,14 @@ fn a_rule_that_starts_reviews_keeps_the_background_active_with_both_switches_off
         assert_eq!(shown["why"], why, "{config}");
     }
 }
+
+#[test]
+fn private_review_alone_starts_nothing_while_automatic_review_is_off() {
+    let state_dir = StateDir::new(prw_types::fresh_dir("prw-rv-view-private"));
+    let conn = store::open(std::path::Path::new(":memory:")).unwrap();
+    let config = json!({"auto_review": {"on": false, "mine": {"on": true}}});
+    std::fs::write(state_dir.config(), config.to_string()).unwrap();
+    let shown = View::background(&conn, &state_dir);
+    assert_eq!(shown["active"], false);
+    assert_eq!(shown["why"], "automatic review is off");
+}

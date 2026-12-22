@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 
 use crate::did::Did;
 use crate::mineentry::{list, said, text, truthy, Entry};
+use crate::minequeue::reviews_start_for;
 
 const NO_REVIEW: &str = "The next private review reads what is on GitHub.";
 const LOCAL_ONLY: &str = "A push of what the review read locally needs no new review.";
@@ -302,7 +303,7 @@ impl<'a> Facts<'a> {
         let (auto, lines) = (&answer["autoReview"], &pr["lines"]);
         let too_big = truthy(&auto["maxLines"]) && more(lines, &auto["maxLines"], true);
         let busy = truthy(&auto["maxPerDay"]) && more(&auto["today"], &auto["maxPerDay"], false);
-        if !truthy(&answer["background"]["active"]) || too_big || busy {
+        if !reviews_start_for(pr, answer) || too_big || busy {
             return vec![Piece::plain(NO_REVIEW)];
         }
         if pr["autoReview"]["on"] == false {

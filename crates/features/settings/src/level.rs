@@ -1,4 +1,5 @@
 use prw_core::config::Settings;
+use prw_core::rulescope::RuleScope;
 use prw_store::{keep, store};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -65,18 +66,16 @@ fn repo_matches(config: &Value, own: Option<&Value>, repo: &str, given: &str) ->
 }
 
 fn applies(config: &Value, own: Option<&Value>, rule: &Value, repo: &str, login: &str) -> bool {
-    let (given, group, author) = (
-        text(&rule["repo"]),
-        text(&rule["group"]),
-        text(&rule["author"]),
-    );
-    let repo_ok = repo_matches(config, own, repo, &given);
-    let who_ok = if group.is_empty() {
+    let Some(scope) = RuleScope::of(rule) else {
+        return false;
+    };
+    let author = scope.author.to_lowercase();
+    let who_ok = if scope.group.is_empty() {
         author.is_empty() || author == login
     } else {
-        in_group(config, &group, login)
+        in_group(config, &scope.group, login)
     };
-    Rows::rank(rule) > 0 && repo_ok && who_ok
+    repo_matches(config, own, repo, &scope.repo.to_lowercase()) && who_ok
 }
 
 impl Level {
@@ -103,18 +102,7 @@ impl Level {
         if !settings.auto_review() && !level.by_rule {
             return (false, RuleKind::Everyone);
         }
-        (matches!(level.level, "full" | "comments"), level.kind)
-    }
-
-    pub fn a_rule_starts(settings: &Settings) -> bool {
-        settings.raw()["rules"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .any(|rule| {
-                Rows::rank(rule) > 0
-                    && matches!(rule["review_level"].as_str(), Some("full" | "comments"))
-            })
+        (Settings::level_starts(level.level), level.kind)
     }
 
     pub fn private_source(settings: &Settings, repo: &str) -> (bool, RuleKind) {
@@ -181,20 +169,8 @@ impl Level {
             None => RuleKind::Everyone,
         };
         let why = if by_rule {
-            let rule = rules[decider].2;
             let repo_name = repo_entry.map_or(repo, |entry| entry["name"].as_str().unwrap_or(repo));
-            let who = ["group", "author"]
-                .iter()
-                .map(|key| rule[key].as_str().unwrap_or_default().trim())
-                .find(|name| !name.is_empty())
-                .unwrap_or_default();
-            let on_repo = !text(&rule["repo"]).is_empty();
-            [if on_repo { repo_name } else { "" }, who]
-                .iter()
-                .filter(|part| !part.is_empty())
-                .copied()
-                .collect::<Vec<_>>()
-                .join(" · ")
+            RuleScope::of(rules[decider].2).map_or(String::new(), |scope| scope.words(repo_name))
         } else if decider == rules.len() && repo_entry.is_some() {
             repo_entry.map_or(String::new(), |entry| {
                 entry["name"].as_str().unwrap_or(repo).to_string()

@@ -130,3 +130,75 @@ fn private_review_waits_for_automatic_review_and_comes_on_under_its_name() {
         ["Automatic review on for orders"]
     );
 }
+
+fn said_with_rules(switches: &mut LastSwitches, on: bool, rules: &Value) -> Vec<String> {
+    switches.look(&Settings::from(json!({
+        "auto_review": {"on": on, "mine": {"on": false}},
+        "repos": [{"repo": "acme/orders"}],
+        "rules": rules,
+    })))
+}
+
+fn after_rules(rules: &Value) -> LastSwitches {
+    let mut switches = LastSwitches::default();
+    assert_eq!(said_with_rules(&mut switches, false, rules), NOTHING);
+    switches
+}
+
+#[test]
+fn a_new_rule_that_starts_reviews_is_said_once_and_names_whom_it_is_for() {
+    for (rule, whom) in [
+        (json!({"author": "lena", "review_level": "full"}), "lena"),
+        (json!({"group": "core", "review_level": "comments"}), "core"),
+        (json!({"repo": "orders", "review_level": "full"}), "orders"),
+        (
+            json!({"repo": "orders", "author": "lena", "review_level": "full"}),
+            "orders · lena",
+        ),
+    ] {
+        let mut switches = after_rules(&json!([]));
+        let added = json!([rule]);
+        assert_eq!(
+            said_with_rules(&mut switches, false, &added),
+            [format!("Automatic review on for {whom}")]
+        );
+        assert_eq!(said_with_rules(&mut switches, false, &added), NOTHING);
+        assert_eq!(said_with_rules(&mut switches, false, &json!([])), NOTHING);
+    }
+}
+
+#[test]
+fn a_rule_is_said_when_its_level_starts_reviews_and_not_before() {
+    let rule = |level: &str| json!([{"author": "lena", "review_level": level}]);
+    let mut switches = after_rules(&rule("none"));
+    assert_eq!(said_with_rules(&mut switches, false, &rule("ask")), NOTHING);
+    assert_eq!(
+        said_with_rules(&mut switches, false, &rule("comments")),
+        ["Automatic review on for lena"]
+    );
+    assert_eq!(
+        said_with_rules(&mut switches, false, &rule("full")),
+        NOTHING
+    );
+}
+
+#[test]
+fn a_rule_that_moves_or_changes_another_field_says_nothing() {
+    let lena = json!({"author": "lena", "review_level": "full"});
+    let core = json!({"group": "core", "review_level": "full"});
+    let approves = json!({"author": "lena", "review_level": "full", "auto_approve": true});
+    let mut switches = after_rules(&json!([lena, core]));
+    for rules in [json!([core, lena]), json!([core, approves])] {
+        assert_eq!(said_with_rules(&mut switches, false, &rules), NOTHING);
+    }
+}
+
+#[test]
+fn a_repo_turned_on_with_a_new_rule_is_said_first_in_one_line() {
+    let mut switches = after_rules(&json!([]));
+    let rules = json!([{"author": "lena", "review_level": "full"}]);
+    assert_eq!(
+        said_with_rules(&mut switches, true, &rules),
+        ["Automatic review on for orders, lena"]
+    );
+}

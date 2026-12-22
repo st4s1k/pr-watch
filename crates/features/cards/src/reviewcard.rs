@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 
 use crate::did::Did;
 use crate::mineentry::{list, said, text, truthy};
-use crate::minequeue::hours_start;
+use crate::minequeue::{hours_start, queued_review_starts};
 use crate::ready::capital;
 use crate::reviewgo::ReviewGo;
 use crate::reviewrun::ReviewRun;
@@ -278,12 +278,12 @@ impl<'a> ReviewCard<'a> {
     }
 
     fn notes(&self) -> String {
-        let (pr, bg) = (self.pr, &self.answer["background"]);
+        let pr = self.pr;
         let queued = &pr["queued"];
         if self.runs.live || self.go().asked() {
             return String::new();
         }
-        if truthy(queued) && truthy(&bg["active"]) {
+        if truthy(queued) && queued_review_starts(pr, self.answer) {
             return self.waiting(queued);
         }
         String::new()

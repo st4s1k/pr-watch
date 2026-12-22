@@ -537,3 +537,19 @@ fn a_book_given_programs_asks_them_and_starts_no_program() {
     Providers::clear_cache();
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_rule_that_starts_reviews_wants_the_background_with_automatic_review_off() {
+    let fakes = Fakes::new("rule-wants");
+    let rule = |level: &str| json!([{"author": "lena", "review_level": level}]);
+    for (rules, background, wanted) in [
+        (rule("full"), true, true),
+        (rule("full"), false, false),
+        (rule("ask"), true, false),
+    ] {
+        let config =
+            json!({"auto_review": {"on": false, "background": background}, "rules": rules});
+        fakes.settings(&config);
+        assert_eq!(fakes.net().background_wanted(), wanted, "{config}");
+    }
+}

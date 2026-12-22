@@ -365,6 +365,18 @@ impl RefsChange {
         repos
     }
 
+    fn synced_tips(records: Vec<Value>) -> BTreeMap<String, String> {
+        records
+            .into_iter()
+            .filter_map(|r| {
+                Some((
+                    r["name"].as_str()?.to_string(),
+                    r["sha"].as_str().filter(|s| !s.is_empty())?.to_string(),
+                ))
+            })
+            .collect()
+    }
+
     pub fn watch_with(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -383,19 +395,15 @@ impl RefsChange {
         if due.is_empty() {
             return Ok(());
         }
-        let tips: BTreeMap<String, String> = RefCommits::of(state_dir, git)
+        let Ok(records) = RefCommits::of(state_dir, git)
             .with_board(board)
             .with_known_tips(known_tips)
             .with_unread_urls(unread_urls)
             .sync()
-            .into_iter()
-            .filter_map(|r| {
-                Some((
-                    r["name"].as_str()?.to_string(),
-                    r["sha"].as_str().filter(|s| !s.is_empty())?.to_string(),
-                ))
-            })
-            .collect();
+        else {
+            return Ok(());
+        };
+        let tips = Self::synced_tips(records);
         let mut checked_by_pr: HashMap<String, BTreeMap<String, String>> = HashMap::new();
         let mut diff_keys: BTreeSet<DiffKey> = BTreeSet::new();
         for (key, _, read) in &due {

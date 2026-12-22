@@ -46,7 +46,10 @@ fn a_newer_confluence_page_version_marks_the_review_out_of_date_by_title() {
     fs::write(state_dir.config(), config.to_string()).unwrap();
 
     let v12 = board_at(12);
-    RefCommits::of(&state_dir, None).with_board(Ok(&v12)).sync();
+    RefCommits::of(&state_dir, None)
+        .with_board(Ok(&v12))
+        .sync()
+        .unwrap();
 
     world.picture(&Picture {
         key: KEY.into(),
@@ -398,4 +401,45 @@ fn refs_watch_runs_one_diff_when_two_prs_share_repo_commit_and_tip() {
         Some("arch changed")
     );
     assert_eq!(RefsChange::marked(&world.conn, other_key).unwrap(), None);
+}
+
+#[test]
+fn a_review_that_ends_while_config_json_does_not_read_keeps_a_docs_files_own_mark() {
+    let mut world = World::new("refschange-broken-finish");
+    let state_dir = world.state_dir();
+    let docs = state_dir.join("notes");
+    fs::create_dir_all(&docs).unwrap();
+    fs::write(docs.join("rules.md"), "rules\n").unwrap();
+    let folder = docs.to_string_lossy().to_string();
+    fs::write(
+        state_dir.config(),
+        json!({"me": "me", "reference_repos": [&folder]}).to_string(),
+    )
+    .unwrap();
+    fs::write(
+        state_dir.join("refs.json"),
+        json!({&folder: {"name": "notes", "path": &folder, "kind": "docs", "sha": "folder-tip"}})
+            .to_string(),
+    )
+    .unwrap();
+    assert_eq!(RefRepos::of(&state_dir).folders().len(), 1);
+    fs::write(state_dir.config(), r#"{"reference_repos": ["#).unwrap();
+    read_note(&world, &json!({"notes": {"rules.md": "older"}}));
+
+    world.ctx(|_, _, _, ctx| {
+        keep::Keep::on(ctx.conn)
+            .note_put(
+                START,
+                KEY,
+                &json!({"to": {"notes": "folder-tip"}}).to_string(),
+            )
+            .unwrap();
+        RefsChange::finish(ctx, &state_dir, KEY, "s1", "abc1230").unwrap();
+    });
+
+    let (_, read) = RefsChange::kept_reads(&world.conn, KEY).unwrap();
+    assert_eq!(
+        read["notes"]["rules.md"],
+        Kind::Docs.read_at(&folder, "folder-tip", "rules.md")
+    );
 }

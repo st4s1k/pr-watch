@@ -235,6 +235,30 @@ fn grep_puts_the_repos_name_for_the_commit_and_no_match_is_exit_1() {
 }
 
 #[test]
+fn every_read_of_the_repo_list_says_the_fault_of_a_config_json_that_does_not_read() {
+    let (world, _) = git_world("read-broken-config");
+    world.break_config();
+    let read = RefRead::of(&world.state_dir, None);
+
+    for asked in [
+        Refs::Sync,
+        Refs::Status,
+        Refs::Grep(&["pattern"]),
+        Refs::Ls {
+            repo: "platform",
+            dir: None,
+        },
+    ] {
+        let (code, why) = read.run(false, &asked).unwrap_err();
+        assert_eq!(code, 1);
+        assert!(
+            why.starts_with("config.json does not parse: line 1"),
+            "{why}"
+        );
+    }
+}
+
+#[test]
 fn grep_with_no_pattern_or_two_repos_is_a_usage_error() {
     let (world, _) = git_world("read-grep-usage");
     let read = RefRead::of(&world.state_dir, None);

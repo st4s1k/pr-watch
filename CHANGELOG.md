@@ -293,6 +293,10 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** One failed read no longer takes away what a running session may do. It can still edit the text of a PR of its story or subtask, and run the Git commands lent to it. When the commands of a change you hand over cannot be lent, the answer says so, and the session is still told of the change.
 
+### While config.json does not read, PR Watch keeps its warnings about your reference repos
+
+- **Fixed** With a typo in `config.json`, **Fetch now** and the `read refs` commands now say what is wrong in the file. Before, PR Watch took the list of reference repos as empty. It closed each open warning about a repo it cannot fetch, and **Fetch now** answered "fetched 0 reference repos".
+
 ### A PR whose fix session did not start 3 times goes to Your call at the next check, also when the first try to move it failed
 
 - **Fixed** When a fix session does not start 3 times, its PR moves to Your call. If that move fails, PR Watch now tries one more start at the next check. If that start fails too, the PR moves then. Before, it tried 3 more starts first.

@@ -41,6 +41,10 @@ impl RefWorld {
         fs::write(self.state_dir.config(), config.to_string()).unwrap();
     }
 
+    pub(crate) fn break_config(&self) {
+        fs::write(self.state_dir.config(), r#"{"reference_repos": ["#).unwrap();
+    }
+
     pub(crate) fn save_refs(&self, value: &Value) {
         fs::write(self.state_dir.join(STATE), value.to_string()).unwrap();
     }

@@ -130,11 +130,11 @@ impl<'a> RefCommits<'a> {
             .unwrap_or_default()
     }
 
-    pub fn sync(&self) -> Vec<Value> {
-        let repos = self.repos.folders();
+    pub fn sync(&self) -> Result<Vec<Value>, Error> {
+        let repos = self.repos.folders_read()?;
         self.repos.close_removed(&repos);
         if repos.is_empty() {
-            return Vec::new();
+            return Ok(Vec::new());
         }
         let _alone = self.repos.one_at_a_time();
         let known = self.repos.saved();
@@ -171,7 +171,7 @@ impl<'a> RefCommits<'a> {
                 .collect()
         });
         self.keep(known, &records);
-        records
+        Ok(records)
     }
 
     fn keep(&self, mut known: Map<String, Value>, records: &[Value]) {
@@ -213,7 +213,10 @@ impl<'a> RefCommits<'a> {
     }
 
     pub fn fetch_now(&self) -> Value {
-        let records = self.sync();
+        let records = match self.sync() {
+            Ok(records) => records,
+            Err(why) => return json!({"ok": false, "message": why.refusal(), "repos": []}),
+        };
         let failed: Vec<String> = records
             .iter()
             .filter(|r| !r["error"].is_null())

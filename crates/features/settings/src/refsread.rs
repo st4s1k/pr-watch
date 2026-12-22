@@ -152,8 +152,9 @@ impl<'a> RefRead<'a> {
                 .with_board(self.board.clone())
                 .sync()
         } else {
-            RefRepos::of(self.state_dir).status()
-        };
+            RefRepos::of(self.state_dir).status_read()
+        }
+        .map_err(Self::fail)?;
         let failed = syncing && records.iter().any(|r| !r["error"].is_null());
         let out = if json {
             prw_action::wire::json(serde_json::json!({"repos": records}))
@@ -307,7 +308,8 @@ impl<'a> RefRead<'a> {
         }
         let keys: Vec<String> = if args.is_empty() {
             RefRepos::of(self.state_dir)
-                .folders()
+                .folders_read()
+                .map_err(Self::fail)?
                 .into_iter()
                 .map(|(_, name)| name)
                 .collect()

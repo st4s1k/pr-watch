@@ -6,7 +6,35 @@ use serde_json::{json, Value};
 
 use super::RefCommits;
 use crate::refdocs::RefDocs;
+use crate::refs::RefRepos;
 use crate::refworld::RefWorld;
+use crate::Error;
+
+fn failing_git(message: &'static str) -> MockGit {
+    let mut git = MockGit::new();
+    git.expect_prefix().returning(|_| Ok(String::new()));
+    git.expect_origin_symrefs()
+        .returning(move |_| Err(Failed::Said(message.into())));
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_resolve().returning(|_, _| None);
+    git
+}
+
+fn good_git() -> MockGit {
+    let mut git = MockGit::new();
+    git.expect_prefix().returning(|_| Ok(String::new()));
+    git.expect_origin_symrefs()
+        .returning(|_| Ok("ref: refs/heads/main\tHEAD\n".into()));
+    git.expect_fetch_ref().times(1).returning(|_, _| Ok(()));
+    git.expect_remote_url().returning(|_| None);
+    git.expect_resolve()
+        .returning(|_, _| "11111112222222".parse().ok());
+    git
+}
+
+fn unused_git() -> MockGit {
+    MockGit::new()
+}
 
 #[test]
 fn a_failed_sync_opens_one_error_and_the_next_good_sync_closes_it() {
@@ -14,15 +42,10 @@ fn a_failed_sync_opens_one_error_and_the_next_good_sync_closes_it() {
     let folder = world.folder("platform");
     world.configure(&[&folder]);
 
-    let mut failing = MockGit::new();
-    failing.expect_prefix().returning(|_| Ok(String::new()));
-    failing
-        .expect_origin_symrefs()
-        .returning(|_| Err(Failed::Said("network down".into())));
-    failing.expect_default_branch().returning(|_| "main".into());
-    failing.expect_resolve().returning(|_, _| None);
-
-    let failed = RefCommits::of(&world.state_dir, Some(&failing)).sync();
+    let failing = failing_git("network down");
+    let failed = RefCommits::of(&world.state_dir, Some(&failing))
+        .sync()
+        .unwrap();
     assert_eq!(failed[0]["error"], json!("fetch failed: network down"));
 
     let conn = store::open(&world.state_dir.db()).unwrap();
@@ -30,20 +53,122 @@ fn a_failed_sync_opens_one_error_and_the_next_good_sync_closes_it() {
     assert_eq!(open.len(), 1);
     assert_eq!(open[0].source, "reference repos:platform");
 
-    let mut good = MockGit::new();
-    good.expect_prefix().returning(|_| Ok(String::new()));
-    good.expect_origin_symrefs()
-        .returning(|_| Ok("ref: refs/heads/main\tHEAD\n".into()));
-    good.expect_fetch_ref().times(1).returning(|_, _| Ok(()));
-    good.expect_remote_url().returning(|_| None);
-    good.expect_resolve()
-        .returning(|_, _| "11111112222222".parse().ok());
-
-    let ok = RefCommits::of(&world.state_dir, Some(&good)).sync();
+    let good = good_git();
+    let ok = RefCommits::of(&world.state_dir, Some(&good))
+        .sync()
+        .unwrap();
     assert!(ok[0]["error"].is_null());
 
     let after = prw_errors::Record::list(&conn, false).unwrap();
     assert!(after.is_empty(), "{after:?}");
+}
+
+fn world_with_an_open_fetch_warning(name: &str) -> RefWorld {
+    let world = RefWorld::new(name);
+    let folder = world.folder("platform");
+    world.configure(&[&folder]);
+    let failing = failing_git("network down");
+    RefCommits::of(&world.state_dir, Some(&failing))
+        .sync()
+        .unwrap();
+    assert_eq!(open_warnings(&world), ["reference repos:platform"]);
+    world
+}
+
+fn open_warnings(world: &RefWorld) -> Vec<String> {
+    let conn = store::open(&world.state_dir.db()).unwrap();
+    prw_errors::Record::list(&conn, false)
+        .unwrap()
+        .into_iter()
+        .map(|record| record.source)
+        .collect()
+}
+
+#[test]
+fn a_sync_while_config_json_does_not_read_fetches_nothing_and_keeps_the_open_warning() {
+    let world = world_with_an_open_fetch_warning("commits-broken-sync");
+    let refs_before = fs::read_to_string(world.state_dir.join("refs.json")).unwrap();
+    world.break_config();
+
+    let why = RefCommits::of(&world.state_dir, Some(&unused_git()))
+        .sync()
+        .unwrap_err();
+
+    assert!(matches!(why, Error::Config(_)), "{why}");
+    assert_eq!(open_warnings(&world), ["reference repos:platform"]);
+    assert_eq!(
+        fs::read_to_string(world.state_dir.join("refs.json")).unwrap(),
+        refs_before
+    );
+}
+
+#[test]
+fn fetch_now_while_config_json_does_not_read_fails_with_the_files_fault() {
+    let world = world_with_an_open_fetch_warning("commits-broken-fetch-now");
+    world.break_config();
+
+    let answer = RefCommits::of(&world.state_dir, Some(&unused_git())).fetch_now();
+
+    assert_eq!(answer["ok"], json!(false));
+    let message = answer["message"].as_str().unwrap();
+    assert!(
+        message.starts_with("config.json does not parse: line 1"),
+        "{message}"
+    );
+    assert_eq!(open_warnings(&world), ["reference repos:platform"]);
+}
+
+#[test]
+fn a_sync_after_the_repo_is_removed_from_a_good_file_closes_its_warning() {
+    let world = world_with_an_open_fetch_warning("commits-removed");
+    world.configure(&[]);
+
+    RefCommits::of(&world.state_dir, Some(&unused_git()))
+        .sync()
+        .unwrap();
+
+    assert_eq!(open_warnings(&world), Vec::<String>::new());
+}
+
+#[test]
+fn no_config_json_is_no_fault_and_nothing_to_fetch() {
+    let world = RefWorld::new("commits-no-config");
+
+    let answer = RefCommits::of(&world.state_dir, Some(&unused_git())).fetch_now();
+
+    assert_eq!(answer["ok"], json!(true));
+    assert_eq!(answer["message"], json!("fetched 0 reference repos"));
+    assert_eq!(answer["repos"], json!([]));
+}
+
+#[test]
+fn finding_a_repo_while_config_json_does_not_read_says_the_files_fault() {
+    let world = RefWorld::new("commits-broken-find");
+    let folder = world.folder("platform");
+    world.configure(&[&folder]);
+    world.break_config();
+
+    let why = RefRepos::of(&world.state_dir)
+        .find("platform")
+        .unwrap_err()
+        .to_string();
+
+    assert!(
+        why.starts_with("config.json does not parse: line 1"),
+        "{why}"
+    );
+}
+
+#[test]
+fn a_file_that_broke_after_a_good_read_still_shows_the_repos_it_had() {
+    let world = RefWorld::new("commits-broken-shown");
+    let folder = world.folder("platform");
+    world.configure(&[&folder]);
+    let repos = RefRepos::of(&world.state_dir);
+    assert_eq!(repos.folders(), [(folder.clone(), "platform".to_string())]);
+    world.break_config();
+
+    assert_eq!(repos.folders(), [(folder, "platform".to_string())]);
 }
 
 #[test]
@@ -203,26 +328,12 @@ fn fetch_now_says_how_many_it_fetched_or_each_failure() {
     let folder = world.folder("platform");
     world.configure(&[&folder]);
 
-    let mut good = MockGit::new();
-    good.expect_prefix().returning(|_| Ok(String::new()));
-    good.expect_origin_symrefs()
-        .returning(|_| Ok("ref: refs/heads/main\tHEAD\n".into()));
-    good.expect_fetch_ref().times(1).returning(|_, _| Ok(()));
-    good.expect_remote_url().returning(|_| None);
-    good.expect_resolve()
-        .returning(|_, _| "11111112222222".parse().ok());
-
+    let good = good_git();
     let ok = RefCommits::of(&world.state_dir, Some(&good)).fetch_now();
     assert_eq!(ok["ok"], json!(true));
     assert_eq!(ok["message"], json!("fetched 1 reference repo"));
 
-    let mut bad = MockGit::new();
-    bad.expect_prefix().returning(|_| Ok(String::new()));
-    bad.expect_origin_symrefs()
-        .returning(|_| Err(Failed::Said("denied".into())));
-    bad.expect_default_branch().returning(|_| "main".into());
-    bad.expect_resolve().returning(|_, _| None);
-
+    let bad = failing_git("denied");
     let failed = RefCommits::of(&world.state_dir, Some(&bad)).fetch_now();
     assert_eq!(failed["ok"], json!(false));
     assert_eq!(failed["message"], json!("platform: fetch failed: denied"));
@@ -247,7 +358,7 @@ fn sync_skips_fetch_when_origin_tip_already_matches_local_tip() {
     git.expect_resolve()
         .returning(|_, _| "11111112222222".parse().ok());
 
-    let records = RefCommits::of(&world.state_dir, Some(&git)).sync();
+    let records = RefCommits::of(&world.state_dir, Some(&git)).sync().unwrap();
     assert!(records[0]["error"].is_null());
     assert_eq!(records[0]["sha"], json!("11111112222222"));
 }
@@ -284,7 +395,7 @@ fn sync_fetches_reference_repos_in_parallel() {
     git.expect_resolve()
         .returning(|_, _| "11111112222222".parse().ok());
 
-    let records = RefCommits::of(&world.state_dir, Some(&git)).sync();
+    let records = RefCommits::of(&world.state_dir, Some(&git)).sync().unwrap();
     assert_eq!(records.len(), 2);
     assert!(records[0]["error"].is_null(), "{:?}", records[0]["error"]);
     assert!(records[1]["error"].is_null(), "{:?}", records[1]["error"]);
@@ -326,7 +437,8 @@ fn a_quiet_ref_sync_runs_no_git_and_moves_only_its_fetched_time() {
 
     let records = RefCommits::of(&world.state_dir, Some(&git))
         .with_known_tips(&tips)
-        .sync();
+        .sync()
+        .unwrap();
     assert_eq!(records.len(), 1);
     assert_eq!(records[0]["sha"], json!("11111112222222"));
     assert!(records[0]["error"].is_null());
@@ -371,7 +483,8 @@ fn ref_sync_skips_ls_remote_and_keeps_record_when_watched_repo_is_unread() {
 
     let records = RefCommits::of(&world.state_dir, Some(&git))
         .with_unread_urls(&unread)
-        .sync();
+        .sync()
+        .unwrap();
     assert_eq!(records.len(), 1);
     assert_eq!(records[0]["sha"], json!("11111112222222"));
     assert_eq!(records[0]["fetchedAt"], json!("2026-12-19T10:00:00Z"));

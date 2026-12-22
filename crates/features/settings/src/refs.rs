@@ -1,3 +1,4 @@
+use prw_core::config::Settings;
 use prw_core::git::{Failed, Git};
 use prw_core::jira::confluence;
 use prw_errors::ReferenceSource;
@@ -96,14 +97,19 @@ impl<'a> RefRepos<'a> {
     }
 
     pub(crate) fn folders_with(&self, known: &Map<String, Value>) -> Vec<(String, String)> {
-        let raw = ConfigFile::of(self.state_dir)
-            .read_raw()
-            .ok()
-            .flatten()
-            .unwrap_or_default();
+        let last_good = Settings::of(self.state_dir);
+        Self::listed(&last_good.raw()["reference_repos"], known)
+    }
+
+    pub(crate) fn folders_read(&self) -> Result<Vec<(String, String)>, Error> {
+        let raw = ConfigFile::of(self.state_dir).open()?;
+        Ok(Self::listed(&raw["reference_repos"], &self.saved()))
+    }
+
+    fn listed(reference_repos: &Value, known: &Map<String, Value>) -> Vec<(String, String)> {
         let (mut paths, mut real, mut urls): (Vec<String>, Vec<PathBuf>, Vec<String>) =
             (Vec::new(), Vec::new(), Vec::new());
-        for path in raw["reference_repos"]
+        for path in reference_repos
             .as_array()
             .into_iter()
             .flatten()
@@ -209,8 +215,16 @@ impl<'a> RefRepos<'a> {
     }
 
     pub fn status(&self) -> Vec<Value> {
+        self.records_of(self.folders())
+    }
+
+    pub(crate) fn status_read(&self) -> Result<Vec<Value>, Error> {
+        Ok(self.records_of(self.folders_read()?))
+    }
+
+    fn records_of(&self, folders: Vec<(String, String)>) -> Vec<Value> {
         let known = self.saved();
-        self.folders()
+        folders
             .into_iter()
             .map(|(path, name)| {
                 let mut record = Self::blank(&path, &name);
@@ -229,7 +243,7 @@ impl<'a> RefRepos<'a> {
     }
 
     pub fn find(&self, key: &str) -> Result<(String, String), Error> {
-        let repos = self.folders();
+        let repos = self.folders_read()?;
         let typed = if confluence::is_url(key) {
             key.trim().trim_end_matches('/').to_string()
         } else {

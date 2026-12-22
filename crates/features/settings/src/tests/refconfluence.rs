@@ -90,7 +90,8 @@ fn a_synced_page_says_why_the_jira_login_is_not_there() {
     let error = |out: SignedOut| {
         RefCommits::of(&world.state_dir, None)
             .with_board(Err(out))
-            .sync()[0]["error"]
+            .sync()
+            .unwrap()[0]["error"]
             .clone()
     };
     let keychain = "the keychain did not give the Jira login: the keychain is locked";
@@ -139,7 +140,8 @@ fn sync_saves_confluence_page_metadata_text_and_detects_version_change() {
     let board = board_with(Ok(sample_page(12, "Rule one: stay simple.\n")));
     let records = RefCommits::of(&world.state_dir, None)
         .with_board(Ok(&board))
-        .sync();
+        .sync()
+        .unwrap();
     assert_eq!(records.len(), 1);
     let record = &records[0];
     assert_eq!(Kind::of(record), Kind::Confluence);
@@ -170,7 +172,8 @@ fn sync_saves_confluence_page_metadata_text_and_detects_version_change() {
     let newer = board_with(Ok(sample_page(13, "Rule one: stay simple.\nRule two.\n")));
     RefCommits::of(&world.state_dir, None)
         .with_board(Ok(&newer))
-        .sync();
+        .sync()
+        .unwrap();
     assert_eq!(
         RefCommits::of(&world.state_dir, None).changed("Architecture decisions", "12", &paths),
         paths
@@ -184,7 +187,8 @@ fn read_refs_ls_show_diff_grep_and_permalink_work_on_a_confluence_page() {
     let board = board_with(Ok(sample_page(12, "Rule one: stay simple.\n")));
     RefCommits::of(&world.state_dir, None)
         .with_board(Ok(&board))
-        .sync();
+        .sync()
+        .unwrap();
 
     let mut git = MockGit::new();
     let expected_dir = RefConfluence::of(&world.state_dir).page_dir("123456");

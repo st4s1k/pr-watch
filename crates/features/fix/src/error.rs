@@ -1,3 +1,5 @@
+use prw_pr::pictureshelf::PictureShelf;
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("{0}")]
@@ -12,6 +14,8 @@ pub enum Error {
     NoPr,
     #[error("{0} is not one of your open PRs")]
     NotYours(String),
+    #[error("{}: {}", .0, PictureShelf::unread("this PR"))]
+    Unreadable(String),
 }
 
 impl Error {
@@ -19,7 +23,18 @@ impl Error {
         match self {
             Self::DbFailure(_) => true,
             Self::Sessions(why) => why.whole_mac(),
-            Self::NotAKey(_) | Self::Stored(_) | Self::NoPr | Self::NotYours(_) => false,
+            Self::NotAKey(_)
+            | Self::Stored(_)
+            | Self::NoPr
+            | Self::NotYours(_)
+            | Self::Unreadable(_) => false,
+        }
+    }
+
+    pub(crate) fn pr_gone(&self) -> bool {
+        match self {
+            Self::NoPr | Self::NotYours(_) | Self::NotAKey(_) => true,
+            Self::Unreadable(_) | Self::DbFailure(_) | Self::Stored(_) | Self::Sessions(_) => false,
         }
     }
 }

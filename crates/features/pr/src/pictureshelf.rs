@@ -135,6 +135,10 @@ impl PictureShelf {
         self.state.borrow_mut().builds += 1;
     }
 
+    pub fn unread(about: &str) -> String {
+        format!("PR Watch cannot read what it stored about {about}; the next check reads it again")
+    }
+
     fn unreadable(&self, key: &str, why: &serde_json::Error) -> Failure {
         if self
             .state
@@ -146,9 +150,7 @@ impl PictureShelf {
                 "the stored picture of {key} is not readable: {why}"
             ));
         }
-        usage(format!(
-            "PR Watch cannot read what it stored about {key}; the next check reads it again"
-        ))
+        usage(PictureShelf::unread(key))
     }
 
     fn read(&self, conn: &impl AsRx, key: &str) -> Result<Option<Rc<Picture>>, Failure> {

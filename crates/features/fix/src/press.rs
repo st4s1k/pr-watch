@@ -31,7 +31,7 @@ use crate::fixes::Fixes;
 use crate::message::Open;
 use crate::rules::press::{
     CardSwitchSnap, PressRule, PushSwitchSnap, Refused, SendOpenSnap, SendPlanSnap, SendRefusal,
-    SentOnSnap, SwitchKind, UnsavedPressAction,
+    SentOnSnap, SwitchKind, UnsavedPressAction, FINDINGS_UNREAD,
 };
 use crate::tell::Listener;
 use crate::telling::Telling;
@@ -76,8 +76,11 @@ impl Press {
             .and_then(|name| Settings::of(state_dir).repo(&name))
             .is_some();
         let (key, toast) = (pr.to_string(), pr.shown());
-        let is_open = PullRequest::is_open_at(ctx, &key);
-        let mine = is_open && ctx.picture(&key).is_ok_and(|picture| picture.mine);
+        let unreadable = |_: Failure| Error::Unreadable(toast.clone());
+        let is_open = PullRequest::read(ctx, &key)
+            .map_err(unreadable)?
+            .is_some_and(|pulled| pulled.is_open());
+        let mine = is_open && ctx.picture(&key).map_err(unreadable)?.mine;
         let checked = PressRule::check_pr(has_repo, pr.number().get(), key, toast, is_open, mine)?;
         Ok((checked.key, checked.toast))
     }
@@ -108,7 +111,7 @@ impl Press {
 
     fn plan(ctx: &Ctx, state_dir: &StateDir, pr: &PrKey, ids: &[&str]) -> Result<Sending, Refused> {
         let (key, toast) = Self::pr_of(ctx, state_dir, pr)
-            .map_err(|why| Refused::of(Self::pr_refusal(ctx, pr), why.to_string()))?;
+            .map_err(|why| Refused::of(SendRefusal::of(&why), why.to_string()))?;
         let picture = ctx.picture(&key).ok();
         let open = picture.as_ref().and_then(|pic| {
             Open::read(ctx, &key, pic).ok().map(|open| {
@@ -166,17 +169,6 @@ impl Press {
             ids: open.ids(),
             heard: open.heard(),
         })
-    }
-
-    fn pr_refusal(ctx: &Ctx, pr: &PrKey) -> SendRefusal {
-        let key = pr.to_string();
-        match PullRequest::read(ctx, &key) {
-            Ok(Some(pulled)) if pulled.is_open() && ctx.picture(&key).is_err() => {
-                SendRefusal::Unreadable
-            }
-            Ok(_) => SendRefusal::PrGone,
-            Err(_) => SendRefusal::Unreadable,
-        }
     }
 
     pub fn send_call(state_dir: &StateDir, sessions: &dyn Sessions, plan: &Sending) -> Dispatched {
@@ -429,7 +421,10 @@ impl Press {
             UnsavedPressAction::StartSession => {}
         }
         let Ok(Ok(open)) = lane.read(|ctx| Open::read(ctx, key, picture)) else {
-            return (false, format!("{toast}: its items are not readable"));
+            return (
+                false,
+                format!("{toast}: changes kept, but no fix session started: {FINDINGS_UNREAD}"),
+            );
         };
         match Act::start_in(lane, fixes, key, picture, &open) {
             Ok(said) => (true, format!("{toast}: changes kept, {said}")),
@@ -493,7 +488,7 @@ impl Press {
             );
         }
         let Ok(Ok(open)) = lane.read(|ctx| Open::read(ctx, key, picture)) else {
-            return (false, format!("{clean}; its items are not readable"));
+            return (false, format!("{clean}; {FINDINGS_UNREAD}"));
         };
         match Act::start_in(lane, fixes, key, picture, &open) {
             Ok(said) => (true, format!("{clean}; {said}")),
@@ -532,7 +527,7 @@ impl Press {
 
     fn told_row_in(lane: &impl CtxLane, fixes: Fixes, key: &str, toast: &str, how: Tell) -> Said {
         let Ok(Ok(picture)) = lane.read(|ctx| ctx.picture(key)) else {
-            return (false, format!("{toast}: its picture is not readable"));
+            return (false, Error::Unreadable(toast.to_string()).to_string());
         };
         let told = match how {
             Tell::Keep => {
@@ -558,7 +553,7 @@ impl Press {
             Tell::Session(told) => told,
         };
         let Ok(Ok(open)) = lane.read(|ctx| Open::read(ctx, key, &picture)) else {
-            return (false, format!("{toast}: its items are not readable"));
+            return (false, format!("{toast}: {FINDINGS_UNREAD}"));
         };
         let (session, name, stop) = match told {
             Err(why) => return (false, why.line),

@@ -13,6 +13,9 @@ use prw_types::prkey::PrKey;
 use crate::press::{Said, PUSH_SWITCH};
 use crate::Error;
 
+pub(crate) const FINDINGS_UNREAD: &str =
+    "PR Watch cannot read this PR's findings now; press again in a moment";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SwitchKind {
     AutoFix,
@@ -69,6 +72,14 @@ pub enum SendRefusal {
 }
 
 impl SendRefusal {
+    pub(crate) fn of(why: &Error) -> Self {
+        if why.pr_gone() {
+            Self::PrGone
+        } else {
+            Self::Unreadable
+        }
+    }
+
     pub fn passes(self) -> bool {
         !matches!(self, Self::PrGone | Self::NothingOpen)
     }
@@ -193,9 +204,7 @@ impl PressRule {
                 held: Some(claim.to_string()),
             },
             (CheckoutPress::Throw, held_claim) => UnsavedPressAction::FinishThrow {
-                done: format!(
-                    "{toast}: unsaved changes thrown away, the checkout is at the PR's head"
-                ),
+                done: format!("{toast}: leftover files set aside, its copy is at the PR's head"),
                 held: held_claim.map(str::to_string),
             },
         }
@@ -226,7 +235,7 @@ impl PressRule {
                 key: snap.key.clone(),
                 event: event.as_str(),
                 by: Who::You,
-                why: "Unsaved changes thrown away".into(),
+                why: "Leftover files set aside".into(),
                 job_kind: Job::kind_in(to),
                 read: snap.pr_version,
             })],
@@ -240,13 +249,13 @@ impl PressRule {
         if !snap.open.picture_readable {
             return Err(Refused::of(
                 SendRefusal::Unreadable,
-                format!("{toast}: its picture is not readable"),
+                Error::Unreadable(toast.clone()).to_string(),
             ));
         }
         if !snap.open.items_readable {
             return Err(Refused::of(
                 SendRefusal::Unreadable,
-                format!("{toast}: its items are not readable"),
+                format!("{toast}: {FINDINGS_UNREAD}"),
             ));
         }
         if snap.open.empty {

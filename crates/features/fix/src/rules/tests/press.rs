@@ -29,7 +29,10 @@ fn press_rules_cover_switches_unsaved_moves_and_send_gates() {
     )
     .unwrap();
     assert!(rebase);
-    assert_eq!(moved.changes.len(), 1);
+    let [Change::Move(sent_on)] = &moved.changes[..] else {
+        panic!("{:?}", moved.changes);
+    };
+    assert_eq!(sent_on.why, "Leftover files set aside");
 
     let gate = SendPlanSnap {
         toast: "orders #1".into(),
@@ -56,4 +59,43 @@ fn press_rules_cover_switches_unsaved_moves_and_send_gates() {
     })
     .is_some());
     assert!(SwitchKind::parse("unknown").is_none());
+}
+
+#[test]
+fn a_send_over_an_unread_pr_says_what_cannot_be_read_and_what_comes_next() {
+    let unread = |picture_readable, items_readable| {
+        PressRule::decide_send_gate(&SendPlanSnap {
+            toast: "orders #1".into(),
+            open: SendOpenSnap {
+                picture_readable,
+                items_readable,
+                empty: true,
+            },
+            holder_id: Some("s1".into()),
+            waiting_on: "main".into(),
+            telling_stopped: false,
+        })
+        .unwrap_err()
+    };
+
+    let facts = unread(false, false);
+    let findings = unread(true, false);
+
+    assert_eq!(facts.kind, SendRefusal::Unreadable);
+    assert_eq!(
+        facts.said,
+        (
+            false,
+            "orders #1: PR Watch cannot read what it stored about this PR; the next check reads it again".into()
+        )
+    );
+    assert_eq!(findings.kind, SendRefusal::Unreadable);
+    assert_eq!(
+        findings.said,
+        (
+            false,
+            "orders #1: PR Watch cannot read this PR's findings now; press again in a moment"
+                .into()
+        )
+    );
 }

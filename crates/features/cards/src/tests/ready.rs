@@ -67,7 +67,7 @@ fn a_your_call_from_leftover_files_names_the_menu_for_set_aside_and_keep() {
 
 #[test]
 fn a_stopped_rebase_from_leftover_files_names_the_same_menu() {
-    let why = format!("{REBASE_STOPPED}: {UNSAVED}: /work/orders-167. Keep or Throw away");
+    let why = format!("{REBASE_STOPPED}: {UNSAVED}: /work/orders-167. {LEFTOVERS_ACT}");
     let card = card(Pr::YourCall, &why, Picture::default());
     let call = points(&card, 7);
     assert_eq!(call.len(), 1, "{call:?}");
@@ -361,7 +361,7 @@ fn ended_fix_sessions_keep_their_count_and_no_comment_count() {
 
 #[test]
 fn a_call_made_by_a_session_or_leftover_files_keeps_its_own_text() {
-    let leftovers = format!("{REBASE_STOPPED}: {UNSAVED}: /work/orders-167. Keep or Throw away");
+    let leftovers = format!("{REBASE_STOPPED}: {UNSAVED}: /work/orders-167. {LEFTOVERS_ACT}");
     let call = call_of(&leftovers, two_threads());
     assert_eq!(call["say"], "Leftover files block the rebase");
     let check = call_of(&written("check", "your_call"), two_threads());

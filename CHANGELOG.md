@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Set aside says that your files are set aside, not thrown away
+
+- **Fixed** The answer to **Set aside** said "unsaved changes thrown away", but PR Watch keeps the files in a git stash until the PR merges. It now says "leftover files set aside". A PR whose rebase stopped on leftover files now names the buttons its menu has, **Set aside** and **Keep**. When PR Watch cannot read a PR or its findings, a press on its card says so, and what comes next. Before, it could say that the PR is not one of yours.
+
 ### Usage pace gate and charts share one owner for follow anchor, calendar percent and workday cap
 
 - **Changed** Nothing changes for you, only internal cleanup. `follow_anchor`, `calendar_pct`, `WEEK_SECS`, and `Limits::workday_cap` now live in `limits.rs` instead of being repeated across `hold.rs`, `sourcechart.rs`, and `day.rs`.

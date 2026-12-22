@@ -17,7 +17,7 @@ use prw_push::stopped::Stopped;
 use prw_push::yourcall::YourCall;
 use prw_sessions::lane::OfCtx;
 use prw_sessions::{owner::Owner, record::Record};
-use prw_store::checkouts::{Checkouts, Leftovers, REBASE_STOPPED};
+use prw_store::checkouts::{Checkouts, Leftovers, LEFTOVERS_ACT, REBASE_STOPPED};
 use prw_store::CheckoutsError;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
@@ -228,7 +228,7 @@ impl Worktree<'_> {
         if let Ok(Ok(kept)) =
             lane.read(|ctx| PullRequest::load(ctx, key).map(PullRequest::into_kept))
         {
-            let because = format!("{REBASE_STOPPED}: {err}. Keep or Throw away");
+            let because = format!("{REBASE_STOPPED}: {err}. {LEFTOVERS_ACT}");
             YourCall {
                 key,
                 job: &kept.job,

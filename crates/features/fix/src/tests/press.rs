@@ -138,7 +138,7 @@ fn the_keep_button_that_clashes_says_so_and_starts_no_session() {
 }
 
 #[test]
-fn the_throw_away_button_leaves_a_clean_checkout_at_the_head() {
+fn the_set_aside_button_leaves_a_clean_checkout_at_the_head() {
     let mut world = dirty("throw");
     let mut mocks = held_checkout();
     mocks.git.expect_set_aside().returning(|_, _| Ok(None));
@@ -150,13 +150,13 @@ fn the_throw_away_button_leaves_a_clean_checkout_at_the_head() {
     assert!(done, "{line}");
     assert_eq!(
         line,
-        "orders #167: unsaved changes thrown away, the checkout is at the PR's head"
+        "orders #167: leftover files set aside, its copy is at the PR's head"
     );
     assert_eq!(world.sessions(), []);
 }
 
 #[test]
-fn throw_away_after_a_blocked_rebase_promises_only_a_look_at_the_next_check() {
+fn set_aside_after_a_blocked_rebase_promises_only_a_look_at_the_next_check() {
     let mut world = dirty("throw-rebase");
     world.enter(Pr::YourCall, &format!("{REBASE_STOPPED}: {UNSAVED}"));
     let mut mocks = held_checkout();
@@ -174,14 +174,10 @@ fn throw_away_after_a_blocked_rebase_promises_only_a_look_at_the_next_check() {
     );
 }
 
-#[test]
-fn the_keep_button_moves_the_changes_onto_the_head_and_starts_a_fix_session_there() {
+fn moved_onto_the_head() -> Mocks {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
 
-    let mut world = dirty("keep-starts");
-    world.found("f1");
-    world.auto_fix();
     let moved = Arc::new(AtomicBool::new(false));
     let seen = Arc::clone(&moved);
     let mut mocks = Mocks::default();
@@ -223,6 +219,15 @@ fn the_keep_button_moves_the_changes_onto_the_head_and_starts_a_fix_session_ther
         .withf(move |_, back, with_index| *back == aside && !with_index)
         .times(1)
         .returning(|_, _, _| Ok(()));
+    mocks
+}
+
+#[test]
+fn the_keep_button_moves_the_changes_onto_the_head_and_starts_a_fix_session_there() {
+    let mut world = dirty("keep-starts");
+    world.found("f1");
+    world.auto_fix();
+    let mut mocks = moved_onto_the_head();
     mocks.git.expect_add_all().times(1).returning(|_| Ok(()));
     mocks
         .sessions
@@ -237,6 +242,48 @@ fn the_keep_button_moves_the_changes_onto_the_head_and_starts_a_fix_session_ther
     let sessions = world.sessions();
     assert_eq!(sessions.len(), 1);
     assert_eq!(sessions[0].kind, prw_core::session::Kind::Fix);
+}
+
+#[test]
+fn keep_says_the_changes_are_kept_when_the_findings_cannot_be_read() {
+    let mut world = dirty("keep-unread");
+    let db = world.state_dir.db();
+    let mut mocks = moved_onto_the_head();
+    mocks.git.expect_add_all().times(1).returning(move |_| {
+        prw_store::testhelp::TestDb::rename_table(&db, "items", "items_gone").unwrap();
+        Ok(())
+    });
+    mocks.sessions.expect_start().never();
+
+    let said = pressed_row(&mut world, &mocks, Tell::Keep);
+
+    assert_eq!(
+        said,
+        (
+            false,
+            "orders #167: changes kept, but no fix session started: PR Watch cannot read this PR's findings now; press again in a moment".into()
+        )
+    );
+    assert_eq!(world.sessions(), []);
+}
+
+const UNREAD_PR: &str =
+    "orders #167: PR Watch cannot read what it stored about this PR; the next check reads it again";
+
+#[test]
+fn a_press_on_a_pr_that_cannot_be_read_never_calls_it_someone_elses() {
+    let mut world = held_for("press-unread", true);
+    world.unread_picture(KEY);
+    let mut mocks = Mocks::default();
+    mocks.sessions.expect_send().never();
+    let state_dir = world.state_dir.clone();
+    let pr: PrKey = KEY.parse().unwrap();
+
+    let sent = Press::send(&mut world.ctx(NOW), &state_dir, &mocks.sessions, &pr, &[]);
+    let told = pressed_row(&mut world, &mocks, Tell::Session(Ok(Told::Start)));
+
+    assert_eq!(sent, (false, UNREAD_PR.into()));
+    assert_eq!(told, (false, UNREAD_PR.into()));
 }
 
 fn started_on_what_was_already_there(name: &str) -> (World, Mocks) {
@@ -550,7 +597,10 @@ fn a_held_send_whose_picture_cannot_be_read_stays_kept() {
 
     assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
     assert_eq!(lines.len(), 2, "{lines:?}");
-    assert!(lines[1].starts_with("send to my session: kept for the next check"));
+    assert_eq!(
+        lines[1],
+        format!("send to my session: kept for the next check: {UNREAD_PR}")
+    );
 }
 
 #[test]

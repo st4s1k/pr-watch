@@ -1,8 +1,9 @@
 use prw_core::git::{Files, MockGit};
 use prw_sessions::testhelp::TestSessions;
+use prw_store::checkouts::{LEFTOVERS_ACT, UNSAVED};
 use prw_types::prkey::PrKey;
 
-use crate::world::{Mocks, World, KEY, NOW};
+use crate::world::{picture, Mocks, World, KEY, NOW};
 
 use super::*;
 
@@ -82,4 +83,47 @@ fn who_is_on_a_pr_says_when_the_sessions_cannot_be_read() {
         said.starts_with("PR Watch cannot read its sessions right now: "),
         "{said}"
     );
+}
+
+#[test]
+fn a_rebase_over_leftover_files_names_the_buttons_the_card_has() {
+    let mut world = World::behind("leftovers-named");
+    let mut stored = picture("0000111");
+    stored.main_diff.behind_main = true;
+    world.picture(KEY, stored);
+    world.worktree();
+    let mut mocks = Mocks::default();
+    mocks.checked_out("0000111");
+    mocks.git.expect_rebasing_from().returning(|_| None);
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
+    mocks
+        .git
+        .expect_files()
+        .returning(|_, _| Ok(vec!["b.txt".into()]));
+    let state_dir = world.state_dir.clone();
+    let pr: PrKey = KEY.parse().unwrap();
+    let repo = world.repo();
+    let tree = Worktree {
+        state_dir: &state_dir,
+        pr: &pr,
+        git: &mocks.git,
+        branches: &mocks.host,
+    };
+    let mut ctx = world.ctx(NOW);
+    let read = ctx.picture(KEY).unwrap();
+
+    tree.ensure(&mut ctx, &repo, &read).unwrap_err();
+
+    let kept = PullRequest::load(&ctx, KEY).unwrap();
+    let state = kept.state();
+    let kept = kept.into_kept().why;
+    let why = prw_pr::call::reason(&kept);
+    assert_eq!(state, Pr::YourCall, "{why}");
+    assert!(why.starts_with(REBASE_STOPPED), "{why}");
+    assert!(why.contains(UNSAVED), "{why}");
+    assert!(why.ends_with(&format!(". {LEFTOVERS_ACT}")), "{why}");
+    assert!(!why.contains("Throw away"), "{why}");
 }

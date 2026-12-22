@@ -12,6 +12,7 @@ use prw_dev::ship::ciworld::RealCi;
 use prw_dev::ship::underway::NotStarted;
 use prw_dev::ship::world::Real;
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeSet;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
@@ -700,7 +701,6 @@ fn only_main_keeps_built_dependencies_and_every_other_run_reads_them() {
 fn a_kept_build_is_built_with_the_flags_of_the_jobs_that_read_it() {
     let linux = workflow("linux-check.yml");
     let rust = workflow("rust.yml");
-    let kept = workflow(KEPT_BUILD);
     let dev = " -p prw-app -p prw-window --features dev";
     let dev_clippy = "clippy -p prw-app -p prw-window --all-targets --features dev";
     let board_clippy = "clippy --manifest-path dev/board-window/Cargo.toml --all-targets";
@@ -708,6 +708,16 @@ fn a_kept_build_is_built_with_the_flags_of_the_jobs_that_read_it() {
         ("lint", job(&linux, "lint"), "clippy --all-targets"),
         ("lint", job(&linux, "lint"), dev_clippy),
         ("lint", job(&linux, "lint"), " -p codeguard"),
+        (
+            "windows-lint",
+            job(&linux, "windows-lint"),
+            "clippy --target x86_64-pc-windows-msvc --lib --bins",
+        ),
+        (
+            "windows-lint",
+            job(&linux, "windows-lint"),
+            "clippy --target x86_64-pc-windows-msvc --all-targets",
+        ),
         ("dev", job(&linux, "dev"), board_clippy),
         ("dev", job(&linux, "dev"), dev),
         ("linux", job(&linux, "linux"), "nextest run --no-run\n"),
@@ -717,14 +727,152 @@ fn a_kept_build_is_built_with_the_flags_of_the_jobs_that_read_it() {
             job(&linux, "board"),
             " --manifest-path dev/board-window/Cargo.toml",
         ),
-        ("windows|macos", &rust, "clippy --lib --bins"),
-        ("windows|macos", &rust, "clippy --all-targets"),
-        ("windows|macos", &rust, dev),
+        ("windows", &rust, "clippy --lib --bins"),
+        ("windows", &rust, "clippy --all-targets"),
+        ("macos", &rust, "clippy --lib --bins"),
+        ("macos", &rust, "clippy --all-targets"),
+        ("macos", &rust, dev),
     ] {
-        let (_, arm) = kept.split_once(&format!("\n          {kind})\n")).unwrap();
-        let (arm, _) = arm.split_once(";;").unwrap();
+        let kept = kept_commands(kind);
         assert!(reader.contains(flags), "no job of {kind} runs {flags}");
-        assert!(arm.contains(flags), "{kind} is kept without {flags}: {arm}");
+        assert!(
+            kept.contains(flags),
+            "{kind} is kept without {flags}: {kept}"
+        );
+    }
+}
+
+fn packages(command: &str) -> BTreeSet<&str> {
+    let words: Vec<&str> = command.split_whitespace().collect();
+    words
+        .windows(2)
+        .filter(|pair| pair[0] == "-p")
+        .map(|pair| pair[1])
+        .collect()
+}
+
+struct TestRun<'a> {
+    settings: String,
+    packages: BTreeSet<&'a str>,
+    picks_tests: bool,
+}
+
+impl<'a> TestRun<'a> {
+    fn all_in(jobs: &'a str) -> Vec<Self> {
+        let runs: Vec<Self> = jobs
+            .lines()
+            .filter(|line| line.contains("nextest run") && !line.contains("--no-run"))
+            .map(|line| {
+                let dir = line
+                    .split_once("--manifest-path ")
+                    .and_then(|(_, rest)| rest.split_once("Cargo.toml"))
+                    .map_or("", |(dir, _)| dir);
+                Self {
+                    settings: format!("{dir}.config/nextest.toml"),
+                    packages: packages(line),
+                    picks_tests: line.contains(" -E "),
+                }
+            })
+            .collect();
+        assert!(!runs.is_empty(), "no test runs in {jobs}");
+        runs
+    }
+
+    fn is_asked_for_by(&self, filter: &str) -> bool {
+        self.packages.is_empty()
+            || filter == "'all()'"
+            || filter == "\"all()\""
+            || self
+                .packages
+                .iter()
+                .any(|package| filter.contains(&format!("package({package})")))
+    }
+
+    fn set_up_builds(&self) -> Vec<String> {
+        let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(&self.settings);
+        let text = std::fs::read_to_string(file).unwrap();
+        let tables: Vec<&str> = text.split("\n[").collect();
+        let field = |table: &str, name: &str| -> Option<String> {
+            table
+                .lines()
+                .find_map(|line| line.strip_prefix(&format!("{name} = ")))
+                .map(String::from)
+        };
+        let asked: Vec<String> = tables
+            .iter()
+            .filter(|table| field(table, "filter").is_some_and(|by| self.is_asked_for_by(&by)))
+            .filter_map(|table| field(table, "setup"))
+            .collect();
+        let builds: Vec<String> = tables
+            .iter()
+            .filter(|table| {
+                let name = table
+                    .strip_prefix("scripts.setup.")
+                    .and_then(|rest| rest.split_once(']'))
+                    .map(|(name, _)| name);
+                name.is_some_and(|name| {
+                    asked.iter().any(|setup| {
+                        setup
+                            .split(['[', ']', ',', ' ', '\'', '"'])
+                            .any(|word| word == name)
+                    })
+                })
+            })
+            .filter_map(|table| field(table, "command"))
+            .filter(|command| command.starts_with("\"cargo "))
+            .collect();
+        assert!(!builds.is_empty(), "{} builds nothing", self.settings);
+        builds
+    }
+}
+
+#[test]
+fn a_kept_build_holds_what_the_set_up_of_the_app_tests_builds() {
+    let linux = workflow("linux-check.yml");
+    let rust = workflow("rust.yml");
+    for (kind, reader) in [
+        ("linux", job(&linux, "linux")),
+        ("linux", &rust),
+        ("windows", &rust),
+        ("macos", &rust),
+    ] {
+        let kept = kept_commands(kind);
+        let built: Vec<_> = kept
+            .lines()
+            .filter(|line| line.starts_with("cargo build "))
+            .map(packages)
+            .collect();
+        for command in TestRun::all_in(reader)
+            .iter()
+            .flat_map(TestRun::set_up_builds)
+        {
+            assert!(
+                built.contains(&packages(&command)),
+                "{kind} is kept without the set-up {command}\n{kept}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_kind_kept_without_the_apps_programs_asks_only_for_the_small_test_programs() {
+    let linux = workflow("linux-check.yml");
+    for kind in ["lint", "dev", "board"] {
+        let runs = TestRun::all_in(job(&linux, kind));
+        let whole: Vec<_> = runs.iter().filter(|run| !run.picks_tests).collect();
+        assert!(!whole.is_empty(), "{kind} runs no whole package");
+        for run in whole {
+            for command in run.set_up_builds() {
+                assert_eq!(
+                    packages(&command),
+                    BTreeSet::from(["testprograms"]),
+                    "{} builds more, so the arm {kind} of the kept build needs it",
+                    run.settings
+                );
+            }
+        }
     }
 }
 
@@ -1408,6 +1556,7 @@ fn the_release_build_makes_the_windows_and_linux_files_when_asked() {
 }
 
 const KEPT_BUILD: &str = "../actions/kept-build/action.yml";
+const KEPT_BUILD_FILE: &str = ".github/actions/kept-build/action.yml";
 
 fn workflow(name: &str) -> String {
     let file = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -1829,6 +1978,49 @@ fn kept_build_step(name: &str, home: &Path) -> std::process::Command {
     bash
 }
 
+fn kept_commands(kind: &str) -> String {
+    let ran = kept_build_step("Build dependencies", &std::env::temp_dir())
+        .env("KIND", kind)
+        .env(
+            "BASH_FUNC_cargo%%",
+            "() { echo \"cargo $*\"; env | grep _windows_msvc= || :; }",
+        )
+        .env(
+            "BASH_FUNC_sudo%%",
+            "() { [ \"$1\" != tee ] || cat > /dev/null; }",
+        )
+        .output()
+        .unwrap();
+    assert!(ran.status.success(), "no kept build of the kind {kind}");
+    String::from_utf8(ran.stdout).unwrap()
+}
+
+#[test]
+fn the_windows_lint_reads_a_kept_build_of_its_own_target_and_stand_ins() {
+    let linux = workflow("linux-check.yml");
+    let held = job(&linux, "windows-lint");
+    assert!(held.contains("          kind: windows-lint\n"), "{held}");
+    let row = "{kind: windows-lint, os: ubuntu-latest, target: x86_64-pc-windows-msvc}\n";
+    let saver = workflow("kept-builds.yml");
+    assert!(saver.contains(row), "{saver}");
+    assert!(saver.contains("target: ${{ matrix.target }}\n"), "{saver}");
+    let kept = kept_commands("windows-lint");
+    for var in ["CC", "CXX", "AR"] {
+        let name = format!("{var}_x86_64_pc_windows_msvc");
+        let (_, value) = held.split_once(&format!("{name}: ")).unwrap();
+        let value = value.lines().next().unwrap();
+        assert!(kept.contains(&format!("{name}={value}\n")), "{kept}");
+    }
+    let archiver = run_blocks(held).remove(0);
+    let archiver = archiver.lines().find(|line| line.contains("printf"));
+    let action = workflow(KEPT_BUILD);
+    assert!(action.contains(archiver.unwrap().trim()), "{action}");
+    assert!(
+        action.contains("cargo clean ${TARGET:+--target \"$TARGET\"} "),
+        "the repo's crates of the target stay in the kept build: {action}"
+    );
+}
+
 struct KeptTree {
     folder: PathBuf,
 }
@@ -1840,10 +2032,14 @@ impl KeptTree {
         std::fs::create_dir_all(&folder).unwrap();
         let tree = Self { folder };
         tree.git(&["init", "-q"]);
-        let mut all = vec![(
-            "Cargo.lock",
-            "[[package]]\nname = \"a\"\nsource = \"x\"\nchecksum = \"1\"\n",
-        )];
+        let action = workflow(KEPT_BUILD);
+        let mut all = vec![
+            (
+                "Cargo.lock",
+                "[[package]]\nname = \"a\"\nsource = \"x\"\nchecksum = \"1\"\n",
+            ),
+            (KEPT_BUILD_FILE, action.as_str()),
+        ];
         all.extend_from_slice(files);
         for (file, text) in all {
             let at = tree.folder.join(file);
@@ -1907,6 +2103,25 @@ fn a_feature_of_a_third_party_crate_changes_the_name_of_the_kept_build() {
         ],
     );
     assert_ne!(before.key("lint"), after.key("lint"));
+}
+
+#[test]
+fn a_change_of_what_is_built_changes_the_name_of_the_kept_build() {
+    let action = workflow(KEPT_BUILD);
+    let arm = "\n          linux)\n";
+    assert!(action.contains(arm), "{action}");
+    let more = action.replace(arm, &format!("{arm}            cargo build -p more\n"));
+    let windows = action.replace('\n', "\r\n");
+    let [one, same, crlf, other] = [
+        ("built-a", &action),
+        ("built-b", &action),
+        ("built-c", &windows),
+        ("built-d", &more),
+    ]
+    .map(|(name, text)| KeptTree::with(name, &[(KEPT_BUILD_FILE, text)]).key("linux"));
+    assert_eq!(one, same);
+    assert_eq!(one, crlf);
+    assert_ne!(one, other);
 }
 
 #[test]

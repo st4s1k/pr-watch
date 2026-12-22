@@ -80,10 +80,11 @@ login):
   (`cargo nextest run --partition`). Files changed against `origin/main` decide whether the app's or the board's jobs run.
   A change of only the small crates starts neither.
 
-  Every check on GitHub starts from a kept build of the dependencies. Its kinds are `lint`, `dev`, `linux`, `board`,
-  `windows` and `macos`. `rust.yml` reads `windows` and `macos`, and its Linux job reads `linux`. The action
+  Every check on GitHub starts from a kept build of the dependencies. Its kinds are `lint`, `windows-lint`, `dev`,
+  `linux`, `board`, `windows` and `macos`. `rust.yml` reads `windows` and `macos`, and its Linux job reads `linux`. The action
   `.github/actions/kept-build` owns the toolchain, the compiler's settings, and the name and folders of the kept builds.
-  A name is made of the kind, the toolchain, the optimization level and the third-party lines of `Cargo.lock` and the dependency, feature, profile and patch
+  A name is made of the kind, the toolchain, the optimization level, the text of the action itself (so a change of what
+  it builds makes a new kept build) and the third-party lines of `Cargo.lock` and the dependency, feature, profile and patch
   lines of every `Cargo.toml` (a package's own `version` is not one, so a release keeps the name). Only `dev` and `board` read the board's. A check takes the exact name, else the newest older one of its kind.
 
   On Linux the action installs the system packages while Rust and nextest download, and a failed install fails the step.
@@ -93,8 +94,12 @@ login):
   GitHub shows a kept build only to the branch that saved it, and those of `main` to all. So only
   `.github/workflows/kept-builds.yml` saves, and only on `main`. It runs when `Cargo.lock`, a `Cargo.toml` or
   the action changes, each night at 04:30 UTC, and by hand. A name that is there ends its job in seconds. A missing one
-  is built with the flags of the jobs that read it, without the app's own crates and without a test. At most 3 of its
-  jobs run at once, because the merge train comes first. The repo may keep 10 GB in all.
+  is built with the flags of the jobs that read it, without the app's own crates and without a test. `linux`, `windows`
+  and `macos` also run the builds of the tests' set-up scripts (`.config/nextest.toml`). These pick fewer packages than
+  the tests, so cargo compiles some outside crates again with fewer features. The app's own crates are still built a
+  second time in each check, so the tests start the programs as they ship, without test features. The set-up of `lint`,
+  `dev` and `board` builds only the small test programs, a matter of seconds, so none of the app's programs is built for
+  them. At most 3 of its jobs run at once, because the merge train comes first. The repo may keep 10 GB in all.
 
   Dependencies are built with `opt-level = 1`, from a cargo config the action writes, because the tests that draw a
   window take half the time then. The board's build counts the app's crates as dependencies. The check takes 8 jobs at

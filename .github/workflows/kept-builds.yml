@@ -33,6 +33,7 @@ jobs:
       matrix:
         include:
           - {kind: lint, os: ubuntu-latest}
+          - {kind: windows-lint, os: ubuntu-latest, target: x86_64-pc-windows-msvc}
           - {kind: dev, os: ubuntu-latest}
           - {kind: linux, os: ubuntu-latest}
           - {kind: board, os: ubuntu-latest}
@@ -44,4 +45,5 @@ jobs:
       - uses: ./.github/actions/kept-build
         with:
           kind: ${{ matrix.kind }}
+          target: ${{ matrix.target }}
           save: "true"

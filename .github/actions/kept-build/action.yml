@@ -7,7 +7,7 @@ description: Rust, nextest and the kept build of the dependencies
 
 inputs:
   kind:
-    description: "what the job builds: lint, dev, linux, board, windows or macos"
+    description: "what the job builds: lint, windows-lint, dev, linux, board, windows or macos"
     required: true
   target:
     description: "the compile target of a job that only lints for it: that job links nothing and runs no test, so it gets no packages"
@@ -38,7 +38,11 @@ runs:
             keep && !/^[ \t]*(#|$)/ { sub(/[ \t]+$/, ""); print }
           '
         done)
-        THIRD_PARTY=$({ grep -E '^(source|checksum) = ' Cargo.lock | tr -d '\r'; echo "$MANIFESTS"; } | git hash-object --stdin | cut -c1-16)
+        CONTENT=$({
+          tr -d '\r' < .github/actions/kept-build/action.yml
+          grep -E '^(source|checksum) = ' Cargo.lock | tr -d '\r'
+          echo "$MANIFESTS"
+        } | git hash-object --stdin | cut -c1-16)
         PREFIX="kept-$KIND-$RUST_VERSION-opt$OPT_LEVEL-"
         echo "RUST_VERSION=$RUST_VERSION" >> "$GITHUB_ENV"
         echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
@@ -50,7 +54,7 @@ runs:
         printf '[profile.dev.package."*"]\nopt-level = %s\n' "$OPT_LEVEL" > "$HOME/.cargo/config.toml"
         {
           echo "prefix=$PREFIX"
-          echo "key=$PREFIX$THIRD_PARTY"
+          echo "key=$PREFIX$CONTENT"
           echo "folders<<END"
           echo "~/.cargo/registry/index"
           echo "~/.cargo/registry/cache"
@@ -104,6 +108,10 @@ runs:
       env:
         KIND: ${{ inputs.kind }}
       run: |
+        set_up_of_the_app_tests() {
+          cargo build -p testprograms --bins
+          cargo build -p prw-host -p pr-watch -p ticket-workflow --bins
+        }
         case "$KIND" in
           lint)
             cargo clippy --all-targets
@@ -111,12 +119,23 @@ runs:
             cargo build -p testprograms --bins
             cargo nextest run --no-run -p codeguard
             ;;
+          windows-lint)
+            export CC_x86_64_pc_windows_msvc=/usr/bin/true
+            export CXX_x86_64_pc_windows_msvc=/usr/bin/true
+            export AR_x86_64_pc_windows_msvc=/opt/windows-stub/bin/ar
+            sudo mkdir -p /opt/windows-stub/bin
+            printf '#!/bin/sh\nfor a in "$@"; do case "$a" in -out:*) : > "${a#-out:}" ;; esac; done\nexit 0\n' | sudo tee /opt/windows-stub/bin/ar > /dev/null
+            sudo chmod +x /opt/windows-stub/bin/ar
+            cargo clippy --target x86_64-pc-windows-msvc --lib --bins
+            cargo clippy --target x86_64-pc-windows-msvc --all-targets
+            ;;
           dev)
             cargo clippy --manifest-path dev/board-window/Cargo.toml --all-targets
             cargo nextest run --no-run -p prw-app -p prw-window --features dev
             ;;
           linux)
             cargo nextest run --no-run
+            set_up_of_the_app_tests
             ;;
           board)
             cargo build -p prw-host
@@ -126,6 +145,7 @@ runs:
             cargo clippy --lib --bins
             cargo clippy --all-targets
             cargo nextest run --no-run
+            set_up_of_the_app_tests
             if [ "$KIND" = "macos" ]; then
               cargo nextest run --no-run -p prw-app -p prw-window --features dev
             fi
@@ -139,10 +159,12 @@ runs:
     - name: Keep dependencies only
       if: inputs.save == 'true' && steps.kept.outputs.cache-hit != 'true'
       shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
       run: |
         for dir in . dev/board-window; do
           [ -d "$dir/target" ] || continue
-          (cd "$dir" && cargo clean $(cargo metadata --format-version 1 | jq -r '.packages[] | select(.source == null) | "-p " + .name' | tr -d '\r'))
+          (cd "$dir" && cargo clean ${TARGET:+--target "$TARGET"} $(cargo metadata --format-version 1 | jq -r '.packages[] | select(.source == null) | "-p " + .name' | tr -d '\r'))
         done
 
     - name: Save dependencies

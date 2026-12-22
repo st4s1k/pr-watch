@@ -240,7 +240,7 @@ jobs:
       - name: Rust
         uses: ./.github/actions/kept-build
         with:
-          kind: lint
+          kind: windows-lint
           target: x86_64-pc-windows-msvc
 
       - name: Archiver stand-in

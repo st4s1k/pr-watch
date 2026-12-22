@@ -755,6 +755,73 @@ fn interval_menu_changes_both_intervals_and_working_hours() {
     );
 }
 
+fn type_hours(harness: &mut Harness<'static, App>, field: &str, hours: &str) {
+    harness
+        .get_by_role_and_label(Role::TextInput, field)
+        .focus();
+    harness.run_steps(2);
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.event(egui::Event::Text(hours.into()));
+    harness.run_steps(2);
+}
+
+fn hours_shown(harness: &Harness<'static, App>, field: &str) -> Option<String> {
+    harness
+        .get_by_role_and_label(Role::TextInput, field)
+        .value()
+}
+
+#[test]
+fn escape_in_the_working_hours_drops_what_was_typed_and_a_second_one_closes_the_menu() {
+    let inside = changed(|world| {
+        world["hours"] = serde_json::json!({
+            "on": true, "from": "08:00", "to": "19:00", "afterEvery": 3600
+        });
+    });
+    for (field, saved) in [("From", "08:00"), ("To", "19:00")] {
+        let (mut harness, asked) = open(&format!("hours-escape-{field}.json"), &inside);
+        harness
+            .get_by_role_and_label(Role::ComboBox, "Every")
+            .click();
+        harness.run_steps(3);
+        type_hours(&mut harness, field, "09:3");
+        assert_eq!(hours_shown(&harness, field).as_deref(), Some("09:3"));
+
+        harness.key_press(egui::Key::Escape);
+        harness.run_steps(3);
+        assert_eq!(hours_shown(&harness, field).as_deref(), Some(saved));
+        assert_eq!(presses(&asked), []);
+
+        harness.key_press(egui::Key::Escape);
+        harness.run_steps(3);
+        assert!(harness.query_by_label("Inside hours").is_none(), "{field}");
+        assert_eq!(presses(&asked), []);
+    }
+}
+
+#[test]
+fn tab_in_the_working_hours_saves_what_was_typed() {
+    let inside = changed(|world| {
+        world["hours"] = serde_json::json!({
+            "on": true, "from": "08:00", "to": "19:00", "afterEvery": 3600
+        });
+    });
+    let (mut harness, asked) = open("hours-tab.json", &inside);
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Every")
+        .click();
+    harness.run_steps(3);
+    type_hours(&mut harness, "From", "09:30");
+    harness.key_press(egui::Key::Tab);
+    harness.run_steps(3);
+    let hours = PanelPress::Hours {
+        from: "09:30".into(),
+        to: "19:00".into(),
+        on: None,
+    };
+    assert_eq!(presses(&asked), [hours]);
+}
+
 #[test]
 fn check_steps_timeline_bar_does_not_overlap_long_error_lines() {
     let long_error = "billing: failed to fetch pull requests from GitHub API because the upstream server returned 502 Bad Gateway after retrying";

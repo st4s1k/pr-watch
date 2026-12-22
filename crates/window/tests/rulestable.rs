@@ -2,19 +2,24 @@ use crate::common;
 
 use crate::common::Told;
 use common::painted::{painted, Painted};
-use common::watching::{Watching, REPOS_WORLD};
-use eframe::egui::{self, epaint::Shape, Color32, FontFamily, Rangef, Rect, Role};
-use egui_kittest::{kittest::Queryable, Harness};
+use common::watching::{posted, Seen, Watching, REPOS_WORLD};
+use eframe::egui::{self, epaint::Shape, Color32, FontFamily, Key, Rangef, Rect, Role};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use prw_ui::tables::TableParts;
 use prw_ui::theme;
 use prw_ui::themes::Scheme;
 use prw_window::app::App;
 use prw_window::pane::Pane;
+use prw_window::prw::CardAction;
 use prw_window::repostool::RuleDraft;
 use prw_window::settings::{ReposTab, Section};
 use serde_json::{json, Value};
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 type Window = Harness<'static, App>;
 
@@ -1172,6 +1177,152 @@ fn a_new_rule_stands_in_the_columns_and_its_hint_belongs_to_it() {
             "{shape}: {above} px to its row, {below} to Built in"
         );
     }
+}
+
+const AUTHOR_2: &str = "Author of rule 2: a login or a group; empty for anyone";
+const AUTHOR_NEW: &str = "Author of the new rule";
+
+fn rules_that_change(name: &str, later: Value) -> (Window, Arc<Mutex<Seen>>) {
+    let told = |body| Told { ok: true, body };
+    let (prw, seen) = Watching::new();
+    let prw = prw.tool_read_answers(ADDRESS, vec![told(world_with_error("")), told(later)]);
+    (rules_window(name, &Look::light(1060.0, 1250.0), prw), seen)
+}
+
+fn read_again(h: &mut Window) {
+    h.state_mut().send_card_action(CardAction::RepoAutoReview {
+        repo: "acme/api".into(),
+        on: false,
+    });
+    h.run_steps(6);
+}
+
+fn type_in(h: &mut Window, field: &str, words: &str) {
+    h.get_by_role_and_label(Role::TextInput, field)
+        .scroll_to_me();
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::TextInput, field).click();
+    h.run_steps(2);
+    type_on(h, words);
+}
+
+fn type_on(h: &mut Window, words: &str) {
+    h.event(egui::Event::Text(words.into()));
+    h.run_steps(2);
+}
+
+fn shown_in(h: &Window, field: &str) -> Option<String> {
+    h.get_by_role_and_label(Role::TextInput, field)
+        .accesskit_node()
+        .value()
+}
+
+fn swap_the_first_two_rules(world: &mut Value) {
+    let rows = world["rules"]["groups"][0]["rows"].as_array_mut().unwrap();
+    rows.swap(0, 1);
+    for (n, row) in rows.iter_mut().enumerate() {
+        row["n"] = json!(n);
+    }
+}
+
+#[test]
+fn an_author_typed_before_the_rules_moved_goes_to_no_other_rule() {
+    let mut swapped = world_with_error("");
+    swap_the_first_two_rules(&mut swapped);
+    let (mut h, seen) = rules_that_change("rules-moved-while-typing", swapped);
+    type_in(&mut h, AUTHOR_2, "a");
+    assert_eq!(shown_in(&h, AUTHOR_2).as_deref(), Some("carla"));
+
+    read_again(&mut h);
+    assert_eq!(shown_in(&h, AUTHOR_2).as_deref(), Some("eve"));
+    type_on(&mut h, "b");
+    h.key_press(Key::Tab);
+    h.run_steps(4);
+    assert_eq!(posted(&seen, ADDRESS), Vec::<Value>::new());
+    assert_eq!(shown_in(&h, AUTHOR_2).as_deref(), Some("eve"));
+
+    type_in(&mut h, AUTHOR_2, "c");
+    h.key_press(Key::Tab);
+    h.run_steps(4);
+    let sent = posted(&seen, ADDRESS);
+    assert_eq!(sent.len(), 1, "the box takes words again");
+    assert_eq!(
+        (&sent[0]["n"], &sent[0]["who"]),
+        (&json!(1), &json!("evec"))
+    );
+}
+
+#[test]
+fn an_author_typed_while_the_rules_stay_in_place_is_kept_and_saved() {
+    let mut api_off = world_with_error("");
+    api_off["repos"][0]["on"] = json!(false);
+    let (mut h, seen) = rules_that_change("rules-stay-while-typing", api_off);
+    type_in(&mut h, AUTHOR_2, "a");
+
+    read_again(&mut h);
+    let repos = &h.state().state.settings.tools.repos;
+    assert!(!repos.feed.answer.as_ref().unwrap().repos[0].on);
+    assert_eq!(shown_in(&h, AUTHOR_2).as_deref(), Some("carla"));
+    type_on(&mut h, "b");
+    h.key_press(Key::Tab);
+    h.run_steps(4);
+    let sent = posted(&seen, ADDRESS);
+    assert_eq!(sent.len(), 1);
+    assert_eq!(
+        (&sent[0]["n"], &sent[0]["who"]),
+        (&json!(1), &json!("carlab"))
+    );
+}
+
+#[test]
+fn escape_in_the_author_of_a_new_rule_puts_the_author_back_and_a_second_one_closes_settings() {
+    for (name, author, typed) in [
+        ("rules-new-escape-empty", "", "erin"),
+        ("rules-new-escape-again", "erin", "a"),
+    ] {
+        let (mut h, seen) = rules_that_change(name, world_with_error(""));
+        let draft = RuleDraft {
+            who: author.into(),
+            level: "comments".into(),
+            ..RuleDraft::default()
+        };
+        h.state_mut().state.settings.tools.repos.new_rule = Some(draft.clone());
+        h.run_steps(4);
+        type_in(&mut h, AUTHOR_NEW, typed);
+        let shown = shown_in(&h, AUTHOR_NEW);
+        assert_eq!(shown, Some(format!("{author}{typed}")), "{name}");
+
+        h.key_press(Key::Escape);
+        h.run_steps(4);
+        assert!(h.state().on_screen(Pane::Settings), "{name}");
+        let new_rule = &h.state().state.settings.tools.repos.new_rule;
+        assert_eq!(new_rule.as_ref(), Some(&draft), "{name}");
+
+        h.key_press(Key::Escape);
+        h.run_steps(4);
+        assert!(!h.state().on_screen(Pane::Settings), "{name}");
+        assert_eq!(posted(&seen, ADDRESS), Vec::<Value>::new(), "{name}");
+    }
+}
+
+#[test]
+fn an_author_emptied_in_a_new_rule_comes_back_on_escape_in_the_group_it_had() {
+    let (mut h, seen) = rules_that_change("rules-new-escape-emptied", world_with_error(""));
+    h.state_mut().state.settings.tools.repos.new_rule = Some(RuleDraft {
+        who: "a".into(),
+        ..RuleDraft::default()
+    });
+    h.run_steps(4);
+    type_in(&mut h, AUTHOR_NEW, "b");
+    for _ in 0..2 {
+        h.key_press(Key::Backspace);
+        h.run_steps(2);
+    }
+    assert_eq!(shown_in(&h, AUTHOR_NEW).unwrap_or_default(), "");
+    h.key_press(Key::Escape);
+    h.run_steps(4);
+    assert_eq!(shown_in(&h, AUTHOR_NEW).as_deref(), Some("a"));
+    assert_eq!(posted(&seen, ADDRESS), Vec::<Value>::new());
 }
 
 struct Scene {

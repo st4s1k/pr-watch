@@ -105,6 +105,7 @@ impl RulesSection<'_> {
             toolparts::unread(ui, self.state.feed.failed.as_deref());
             return;
         };
+        self.state.edits.leave_given_up(ui.ctx());
         let labels = self.state.labels(&view);
         let lists = RuleLists::of(&view);
         ui.scope(|ui| {
@@ -120,13 +121,10 @@ impl RulesSection<'_> {
             ui.add_space(theme::ROW_GAP);
             let columns = Self::columns(ui, &view.rules.blank);
             let lines = columns.table(RuleTableKind::Rules);
+            let draft_at = self.state.new_rule.as_ref().map(draft_group);
             for (group_at, group) in view.rules.groups.iter().enumerate() {
                 Self::band(ui, &group.title, &group.line);
-                let draft_here = self
-                    .state
-                    .new_rule
-                    .as_ref()
-                    .is_some_and(|draft| draft_group(draft) == group.key);
+                let draft_here = draft_at.is_some_and(|key| key == group.key);
                 self.rule_table(
                     ui,
                     &RuleTable {
@@ -345,7 +343,7 @@ impl RulesSection<'_> {
         self.apply_rule_edits(ui, &group_key, edits, draft_edit, asks);
     }
 
-    fn draft_row(&self, ui: &mut Ui, table: &RuleTable<'_>) -> Option<DraftEdit> {
+    fn draft_row(&mut self, ui: &mut Ui, table: &RuleTable<'_>) -> Option<DraftEdit> {
         let draft = self.state.new_rule.clone().filter(|_| table.draft_here)?;
         let t = theme::tokens(ui.ctx());
         let tint = (table.group.rows.len() % 2 == 1).then_some(t.stripe);
@@ -358,7 +356,7 @@ impl RulesSection<'_> {
         ui.add_enabled_ui(!saving, |ui| {
             let key = ("rules-draft", &table.group.key);
             table.lines.row(ui, key, tint, |ui, cell| {
-                Self::draft_cell(ui, cell, table.blank, table.lists, &mut edit);
+                self.draft_cell(ui, cell, table.blank, table.lists, &mut edit);
             });
         });
         ui.horizontal(|ui| Self::fact(ui, RuleCell::Repo, "Pick what it changes", t.amber));
@@ -551,6 +549,7 @@ impl RulesSection<'_> {
     }
 
     fn draft_cell(
+        &mut self,
         ui: &mut Ui,
         cell: RuleCell,
         blank: &Blank,
@@ -570,7 +569,7 @@ impl RulesSection<'_> {
                     edit.pressed = true;
                 }
             }
-            RuleCell::Author => edit.pressed |= Self::draft_who(ui, lists, &mut draft.who),
+            RuleCell::Author => edit.pressed |= self.draft_who(ui, lists, &mut draft.who),
             RuleCell::Review => {
                 let name = "How the new rule's PRs are reviewed";
                 if let Some(level) = Self::blank_face(ui, &blank.levels, &draft.level, name) {
@@ -605,7 +604,8 @@ impl RulesSection<'_> {
         }
     }
 
-    fn draft_who(ui: &mut Ui, lists: &RuleLists, who: &mut String) -> bool {
+    fn draft_who(&mut self, ui: &mut Ui, lists: &RuleLists, who: &mut String) -> bool {
+        let before = who.clone();
         let res = ui.add(
             egui::TextEdit::singleline(who)
                 .id(egui::Id::unique("new rule author"))
@@ -621,8 +621,18 @@ impl RulesSection<'_> {
             info.current_text_value = Some(who.clone());
             info
         });
+        let mut left = false;
+        if res.has_focus() {
+            self.state.new_author_before.get_or_insert(before);
+        } else if let Some(before) = self.state.new_author_before.take() {
+            if toolparts::take_escape(ui, &res) {
+                *who = before;
+            } else {
+                left = res.lost_focus();
+            }
+        }
         let picked = Self::who_pick(ui, lists, "Pick the author of the new rule");
-        let pressed = res.lost_focus() || picked.is_some();
+        let pressed = left || picked.is_some();
         if let Some(picked) = picked {
             *who = picked;
         }

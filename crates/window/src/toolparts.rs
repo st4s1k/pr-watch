@@ -2,7 +2,8 @@ use crate::settings::SettingsAsk;
 use crate::toolfeed::Said;
 use crate::tools::ToolAsk;
 use eframe::egui::{
-    style::Spacing, AsIdSalt, Context, IdSalt, Key, Modifiers, Response, RichText, ScrollArea, Ui,
+    style::Spacing, AsIdSalt, Context, Id, IdSalt, Key, Modifiers, Response, RichText, ScrollArea,
+    Ui,
 };
 use prw_ui::parts::text_width;
 use prw_ui::theme;
@@ -13,6 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub use prw_ui::controls::{pick_face, pick_response};
 
 struct PendingToolEdit {
+    field: Id,
     saved: String,
     build: Box<dyn FnOnce(String) -> ToolAsk + Send>,
 }
@@ -21,6 +23,7 @@ struct PendingToolEdit {
 pub struct ToolEdits {
     editing: BTreeMap<String, PendingToolEdit>,
     focused: BTreeSet<String>,
+    given_up: Vec<Id>,
 }
 
 impl ToolEdits {
@@ -30,6 +33,17 @@ impl ToolEdits {
 
     pub fn cancel(&mut self, key: &str) {
         self.editing.remove(key);
+    }
+
+    pub fn give_up(&mut self, keys: &str) {
+        let gone = self.editing.extract_if(.., |key, _| key.starts_with(keys));
+        self.given_up.extend(gone.map(|(_, edit)| edit.field));
+    }
+
+    pub fn leave_given_up(&mut self, ctx: &Context) {
+        for field in self.given_up.drain(..) {
+            ctx.memory_mut(|memory| memory.surrender_focus(field));
+        }
     }
 
     pub fn finish_frame(
@@ -216,6 +230,7 @@ fn typed_edit(
         edits.editing.insert(
             key.to_string(),
             PendingToolEdit {
+                field: res.id,
                 saved: saved.to_string(),
                 build: Box::new(build),
             },

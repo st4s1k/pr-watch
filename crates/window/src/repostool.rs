@@ -320,6 +320,7 @@ pub struct ReposState {
     pub edits: ToolEdits,
     pub new_rule: Option<RuleDraft>,
     pub sent_rule: Option<RuleDraft>,
+    pub new_author_before: Option<String>,
     pub stopping: Option<String>,
     pub dropping: Option<String>,
     pub group: OpenEditor<GroupEditor, GroupEditor>,
@@ -578,6 +579,7 @@ impl ReposState {
     }
 
     fn clear_rule_drafts(&mut self) {
+        self.edits.give_up("rule ");
         self.drafts.retain(|draft, _| !draft.starts_with("rule "));
     }
 }

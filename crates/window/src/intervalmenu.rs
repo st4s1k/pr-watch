@@ -1,5 +1,6 @@
 use crate::panel::PanelAnswer;
 use crate::panelstate::PanelGo;
+use crate::toolparts;
 use eframe::egui::{Align, Atoms, Id, Layout, Popup, RichText, Role, TextEdit, Ui, WidgetInfo};
 use prw_ui::buttonpopup::ButtonPopup;
 use prw_ui::controls;
@@ -203,7 +204,9 @@ impl IntervalMenu<'_> {
             if to_res.changed() {
                 draft.to = Some(to);
             }
-            if (from_res.lost_focus() || to_res.lost_focus())
+            if toolparts::take_escape(ui, &from_res) || toolparts::take_escape(ui, &to_res) {
+                draft = HoursDraft::default();
+            } else if (from_res.lost_focus() || to_res.lost_focus())
                 && (draft.from.is_some() || draft.to.is_some())
             {
                 let next_from = draft

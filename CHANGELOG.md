@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Words typed after the rules changed go to no other rule, and Escape sends nothing
+
+- **Fixed** In **Settings › Repos & rules**, an author you type is no longer saved to another rule when the list changes meanwhile. When another rule takes the place, the box shows that rule's author and lets go of the typing. Before, your next letter could change the wrong rule.
+- **Fixed** Escape in the author box of a new rule puts the author back and sends nothing. In the working hours at the top, Escape shows the saved hours again. A second Escape closes Settings or the menu. Before, one press sent the half typed words and closed it.
+
 ### A PR in Fixing keeps its time while no fix session can start for a fault of the whole Mac
 
 - **Fixed** A PR in Fixing no longer moves to Your call because your list of instructions stayed unreadable for more than 70 minutes. The same holds for a database that cannot be read and for a missing Claude Code or Antigravity. The PR stays in Fixing, and once the fault is mended its fix session starts and gets its 70 minutes. Meanwhile its card says why no fix session starts. Before, each such PR waited for a press, also after the mend, and its card did not name the fault.

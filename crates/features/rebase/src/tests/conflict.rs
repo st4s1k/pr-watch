@@ -1,12 +1,12 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use prw_core::git::{Files, MockGit};
-use prw_core::githost::PrState;
+use prw_core::git::{Failed, Files, MockGit};
+use prw_core::githost::{PrState, Wrote};
 use prw_pr::pr::Pr;
 use prw_types::prkey::PrKey;
 
-use crate::world::{picture, Mocks, Solved, World, BRANCH, KEY, NOW, UPSTREAM};
+use crate::world::{picture, Mocks, Solved, World, BRANCH, KEY, NOW, PARENT_BRANCH, UPSTREAM};
 
 use super::*;
 
@@ -485,6 +485,10 @@ fn an_unpushed_conflict_whose_base_moved_pushes_nothing_and_is_rebased_again() {
         .git
         .expect_resolve()
         .returning(|_, _| "aaaa222".parse().ok());
+    mocks
+        .git
+        .expect_default_branch()
+        .returning(|_| "main".into());
     mocks.git.expect_push_leased().never();
 
     let said = started(&mut world, &mocks).unwrap();
@@ -492,4 +496,123 @@ fn an_unpushed_conflict_whose_base_moved_pushes_nothing_and_is_rebased_again() {
     assert!(said.contains("base moved"), "{said}");
     assert_eq!(world.state(KEY), Pr::InReview);
     assert_eq!(world.note("rebase-start", KEY), None);
+}
+
+const PARENT_UPSTREAM: &str = "refs/remotes/origin/ORD-4-the-parent";
+
+fn solved_on_the_parent(name: &str, base_now: &str) -> World {
+    let mut world = World::new(name);
+    let mut card = picture("0000111");
+    card.main_diff.conflicts = true;
+    card.base = base_now.into();
+    world.pr(KEY, Pr::ConflictsWithMain, card);
+    world.worktree();
+    let note = format!("0000111 aaaa111 {PARENT_UPSTREAM} bbbb222");
+    world.keep_note("rebase-start", KEY, &note);
+    world
+}
+
+fn parent_deleted_and_rebased_onto_main_once(since: Option<&'static str>) -> Mocks {
+    let mut mocks = Mocks::default();
+    mocks.host.expect_state().return_const(PrState::Open);
+    mocks.signed_in("me");
+    let git = &mut mocks.git;
+    git.expect_fetch()
+        .withf(|_, refs| refs.iter().any(|spec| spec.contains(PARENT_BRANCH)))
+        .returning(|_, _| {
+            let said = format!("couldn't find remote ref refs/heads/{PARENT_BRANCH}");
+            Err(Failed::Said(said))
+        });
+    git.expect_expanded_url()
+        .returning(|_| Some("https://github.com/acme/orders.git".into()));
+    git.expect_remote_head()
+        .withf(|_, branch| branch == PARENT_BRANCH)
+        .returning(|_, _| Ok(None));
+    git.expect_head()
+        .returning(|_| Ok("bbbb222".parse().unwrap()));
+    git.expect_files().returning(|_, _| Ok(Vec::new()));
+    git.expect_detach().returning(|_, _| Ok(()));
+    git.expect_merge_base()
+        .returning(|_, _, _| Ok("aaaa166".parse().unwrap()));
+    git.expect_rebase_onto()
+        .withf(move |_, upstream, from| upstream == UPSTREAM && from.as_deref() == since)
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    mocks.checked_out("0000111");
+    mocks.pushes_the_solved_conflict_once();
+    mocks
+}
+
+#[test]
+fn a_conflict_solved_on_a_branch_the_pr_left_is_rebased_onto_the_base_it_has_now() {
+    let mut world = solved_on_the_parent("solved-base-changed", "main");
+    let mut mocks = parent_deleted_and_rebased_onto_main_once(None);
+    mocks
+        .host
+        .expect_merged_into()
+        .returning(|_, _| Ok(Vec::new()));
+
+    let said = started(&mut world, &mocks).unwrap();
+
+    assert_eq!(said, "solved as before and pushed");
+    assert_eq!(world.state(KEY), Pr::InReview);
+}
+
+#[test]
+fn a_conflict_solved_on_a_merged_and_deleted_branch_is_rebased_onto_main() {
+    let mut world = solved_on_the_parent("solved-base-deleted", PARENT_BRANCH);
+    let mut mocks = parent_deleted_and_rebased_onto_main_once(Some("aaaa166"));
+    mocks.host.expect_merged_under().returning(|_, _, _| {
+        let head = "aaaa166".parse().unwrap();
+        Ok(Some((prw_types::PrNumber::new(166), head)))
+    });
+    mocks
+        .host
+        .expect_set_base()
+        .withf(|_, _, base| base == "main")
+        .times(1)
+        .returning(|_, _, _| Wrote::Done(String::new()));
+
+    let said = started(&mut world, &mocks).unwrap();
+
+    assert_eq!(said, "solved as before and pushed");
+    assert_eq!(world.pictured(KEY).base, "main");
+    assert_eq!(world.state(KEY), Pr::InReview);
+}
+
+#[test]
+fn a_conflict_solved_on_a_branch_nobody_can_reach_now_is_kept_and_goes_out_once_it_answers() {
+    let mut world = solved_on_the_parent("solved-base-unread", PARENT_BRANCH);
+    let mut mocks = Mocks::default();
+    mocks.solved_in(&Solved::default());
+    let git = &mut mocks.git;
+    git.expect_expanded_url()
+        .returning(|_| Some("https://github.com/acme/orders.git".into()));
+    git.expect_resolve()
+        .withf(|_, name| name == PARENT_UPSTREAM)
+        .returning(|_, _| "aaaa111".parse().ok());
+    let offline = Arc::new(AtomicBool::new(true));
+    let reached = move |offline: &AtomicBool| {
+        if offline.load(Ordering::SeqCst) {
+            Err(Failed::Said("no network".into()))
+        } else {
+            Ok(())
+        }
+    };
+    let seen = Arc::clone(&offline);
+    git.expect_remote_head()
+        .returning(move |_, _| reached(&seen).map(|()| "aaaa111".parse().ok()));
+    let seen = Arc::clone(&offline);
+    git.expect_fetch().returning(move |_, _| reached(&seen));
+    mocks.checked_out("0000111");
+    mocks.pushes_the_solved_conflict_once();
+
+    let why = started(&mut world, &mocks).unwrap_err();
+    assert!(matches!(why, Error::NotPushed(_)), "{why}");
+    assert_eq!(world.state(KEY), Pr::ConflictsWithMain);
+
+    offline.store(false, Ordering::SeqCst);
+    let said = started(&mut world, &mocks).unwrap();
+    assert_eq!(said, "the solved conflict was still to push: solved");
+    assert_eq!(world.state(KEY), Pr::InReview);
 }

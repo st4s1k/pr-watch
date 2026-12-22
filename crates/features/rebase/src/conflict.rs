@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
 use prw_core::log::{self, OrLog};
@@ -25,6 +25,7 @@ use crate::attempt::Attempt;
 use crate::rebase::{By, Ran, Rebase};
 use crate::rebases::Rebases;
 use crate::result::Last;
+use crate::retarget::Under;
 use crate::rules::conflict::ConflictRule;
 use crate::start::Start;
 use crate::turn::{Turn, TAKEN};
@@ -120,8 +121,15 @@ impl<'a> ConflictJob<'a> {
         let unpushed = start.head == picture.head_str()
             && !Attempt::open(git, &folder)?
             && git.head(&folder).map_err(|why| Error::Git(said(why)))? == *solved
-            && lane.read(|ctx| Last::due(ctx, picture))?;
+            && lane.read(|ctx| Last::due(ctx, picture))?
+            && self.base_stands(&start, picture, &folder);
         Ok(unpushed.then_some(start))
+    }
+
+    fn base_stands(&self, start: &Start, picture: &Picture, folder: &Path) -> bool {
+        let base = picture.base.as_str();
+        start.base() == Some(base)
+            && !matches!(Under::base_gone(self.rebases.git, folder, base), Ok(true))
     }
 
     fn push_solved_in(

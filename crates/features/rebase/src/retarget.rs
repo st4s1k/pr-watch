@@ -1,4 +1,4 @@
-use prw_core::git::Git;
+use prw_core::git::{Failed, Git};
 use prw_store::decision::Change;
 use prw_store::keep;
 use prw_store::shell::{Shell, ShellError};
@@ -27,6 +27,12 @@ pub struct Under {
 }
 
 impl Under {
+    pub(crate) fn base_gone(git: &dyn Git, folder: &Path, base: &str) -> Result<bool, Failed> {
+        let default = git.default_branch(folder);
+        Ok(RetargetRule::should_check_stranded(base, &default)
+            && git.remote_head(folder, base)?.is_none())
+    }
+
     pub fn stranded(ctx: &mut Ctx, rebase: &Rebase) -> Result<Option<Under>, Failure> {
         Self::stranded_in(&DirectCtx::on(ctx), rebase, None)
     }
@@ -44,11 +50,7 @@ impl Under {
             ..
         } = *rebase;
         let (state_dir, git) = (rebases.state_dir, rebases.git);
-        let default = git.default_branch(folder);
-        if !RetargetRule::should_check_stranded(&picture.base, &default) {
-            return Ok(None);
-        }
-        let remote = git.remote_head(folder, &picture.base).map_err(|why| {
+        let gone = Self::base_gone(git, folder, &picture.base).map_err(|why| {
             refused(format!(
                 "{}: no answer about {}: {}",
                 picture.key,
@@ -56,9 +58,10 @@ impl Under {
                 prw_core::git::said(why)
             ))
         })?;
-        if remote.is_some() {
+        if !gone {
             return Ok(None);
         }
+        let default = git.default_branch(folder);
         let found = rebases
             .host
             .merged_under(repo, &picture.base, &default)

@@ -183,6 +183,9 @@ prompts-and-skills pr-watch read refs
 prompts-and-skills pr-watch read repo
 prompts-and-skills pr-watch read run-log
 prompts-and-skills pr-watch read runs
+prompts-and-skills pr-watch read runs --attempt
+prompts-and-skills pr-watch read runs --branch
+prompts-and-skills pr-watch read runs --head
 prompts-and-skills pr-watch read save
 prompts-and-skills pr-watch report
 prompts-and-skills pr-watch report --detail --pr

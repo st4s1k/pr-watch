@@ -313,6 +313,9 @@ impl Act {
     }
 
     pub(crate) fn drop_queued(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        if let Some((kind, _)) = Kind::read(ctx.conn, key)? {
+            kind.take_back_done(ctx.conn, key)?;
+        }
         ReviewPass::of(key).advance(ctx, PassEvent::Drop, Who::App)?;
         Entry::del(ctx.conn, key)?;
         Hold::clear(ctx.conn, key)

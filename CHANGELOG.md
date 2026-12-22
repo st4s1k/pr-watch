@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A teammate's failing check is looked into once per commit, and the look never suggests splitting the PR
+
+- **Fixed** PR Watch now looks into a required check that fails on a teammate's PR once per commit. Before, it started another session each time a different check turned green or red beside it.
+- **Fixed** A look at a failing check, or at a conflict with main, that was taken out of the line before it finished is now made when the check fails or the conflict comes back. Before, that commit never got it.
+- **Fixed** The look calls a check flaky only when one commit went red, then green. A timing test that gets slower run after run is reported as "slower since" a commit, with the numbers. The look no longer suggests splitting the PR or moving a failing test out of the required job.
+- **Fixed** With **Auto review** off for a PR, PR Watch no longer starts a look at its failing checks or its conflict with main.
+
 ### A second copy started with its own config.json keeps its own settings and state again
 
 - **Fixed** A second copy of PR Watch started with its own `PR_WATCH_CONFIG` uses its own settings and state again. Before, it silently used the first copy's. A `PR_WATCH_CONFIG` that does not name a `config.json` file by its full path is now refused with a line that says so. What a second copy saved while it shared the first copy's folder stays in `~/.pr-watch`.

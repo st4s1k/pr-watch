@@ -412,7 +412,7 @@ mod paused {
     use crate::pass::ReviewPass;
     use crate::queue::Entry;
     use crate::sessionworld::{Mocks, World, KEY, NOW, PR_UNREAD};
-    use crate::short::CONFLICT;
+    use crate::short::{Kind as ShortKind, CONFLICT};
     use prw_core::config::Settings;
     use prw_core::session::Kind;
     use prw_core::table::Who;
@@ -823,6 +823,25 @@ mod paused {
         assert_eq!(discover_at(&mut w, NOW + 60), "queued");
         let entry = Entry::get(&w.conn, KEY).unwrap();
         assert_eq!(entry.map(|entry| entry.short), Some(true));
+    }
+
+    #[test]
+    fn a_conflict_gone_for_one_round_before_its_pass_started_is_queued_again() {
+        let mut w = World::new("queued-short-gone");
+        w.watched();
+        w.opened();
+        let mut picture = open_picture();
+        let mut look = |conflicts: bool| {
+            picture.main_diff.conflicts = conflicts;
+            w.picture(&picture);
+            w.ctx(|state_dir, _, _, ctx| ShortKind::look(ctx, state_dir).unwrap());
+            let state = discover_at(&mut w, NOW);
+            let short = Entry::get(&w.conn, KEY).unwrap().map(|entry| entry.short);
+            (state, short)
+        };
+        assert_eq!(look(true), ("queued".into(), Some(true)));
+        assert_eq!(look(false), ("ended".into(), None));
+        assert_eq!(look(true), ("queued".into(), Some(true)));
     }
 
     #[test]

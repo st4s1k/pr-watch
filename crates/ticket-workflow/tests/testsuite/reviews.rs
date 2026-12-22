@@ -8190,6 +8190,7 @@ mod short_passes {
 
     use common::ghworld::{main_checks, node, open_prs_with};
     use common::gitworld::{git, remote, Remote, BRANCH, TITLE};
+    use common::guardworld::review_sandbox;
     use common::server::Server;
     use common::{tag_env, World};
     use serde_json::{json, Value};
@@ -8257,6 +8258,42 @@ mod short_passes {
         w.s.github_seen()
             .into_iter()
             .filter(|call| call.starts_with("DELETE "))
+            .collect()
+    }
+
+    fn refused_commands(w: &World) -> Vec<String> {
+        let launched = w.launched("short");
+        let prompt = launched["args"].as_array().unwrap().last().unwrap().clone();
+        let prompt = prompt.as_str().unwrap();
+        let review = review_sandbox();
+        let folder = review.home().join("work");
+        std::fs::create_dir_all(&folder).unwrap();
+        let limits = json!({"kind": "review", "folders": [&folder], "jira_keys": []}).to_string();
+        let scratchpad = prw_core::cli::claude::Claude::own_temp_root()
+            .join("-p")
+            .join("s1")
+            .join("scratchpad");
+        let scratchpad = prw_types::hostpath::HostPath::to_slashes(&scratchpad.to_string_lossy());
+        let commands: Vec<String> = prompt
+            .split('`')
+            .skip(1)
+            .step_by(2)
+            .filter(|span| span.starts_with("pr-watch ") && span.split(' ').count() > 3)
+            .map(|span| {
+                span.replace("<scratchpad>", &scratchpad)
+                    .replace("<sha>", "abc1230")
+                    .replace("<run>", "555")
+                    .replace("<job>", "9")
+                    .replace("<n>", "1")
+            })
+            .collect();
+        assert!(commands.len() >= 3, "{prompt}");
+        commands
+            .into_iter()
+            .filter(|command| {
+                let hook = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": &folder, "session_id": "s1"});
+                review.prw_with(&[], &hook.to_string(), &["guard", &limits]).code != 0
+            })
             .collect()
     }
 
@@ -8392,6 +8429,7 @@ mod short_passes {
 
         check(&w, T0);
         assert_eq!(pass(&w).as_deref(), Some("running"));
+        assert_eq!(refused_commands(&w), Vec::<String>::new());
         let start = session(&w, &["review", "conflict-start", "orders", "167"]);
         assert_eq!(start.code, 0, "{}", start.err);
         assert!(start.out.contains("In conflict: a.txt"), "{}", start.out);
@@ -8454,6 +8492,7 @@ mod short_passes {
 
         check(&w, T0);
         assert_eq!(pass(&w).as_deref(), Some("running"));
+        assert_eq!(refused_commands(&w), Vec::<String>::new());
         let start = session(&w, &["review", "checks-start", "orders", "167"]);
         assert_eq!(start.code, 0, "{}", start.err);
         assert!(start.out.contains("=== test"), "{}", start.out);

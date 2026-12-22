@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Ask for reviewers says that it asks only on a PR a PR Watch session built
+
+- **Changed** The words of **Ask for reviewers** in Settings now say that it asks only on a PR a session of PR Watch built. They also say that it asks the repo's reviewer group, else the default group, else one recent reviewer. For a PR you made by hand, ask on its card, in **Reviewers**. Whom PR Watch asks, and when, stays the same.
+
 ### A ticket whose PR was closed goes back to PR open when you open a new PR for it, or reopen the old one
 
 - **Fixed** When your PR for a ticket is closed without a merge, the ticket says "Over". Now it goes back to "PR open" at the next check after you open a new PR for it, or reopen the old one. When that PR merges, the ticket gets its finish, its QA note and its Jira move as usual. Before, it stayed at "Over" and the merge did nothing.

@@ -941,7 +941,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "Request reviewers on new ticket PRs automatically.",
+        "help": "Ask reviewers for PRs a session of PR Watch built.",
         "name": "Ask for reviewers",
         "parts": [
           {
@@ -955,7 +955,7 @@
           }
         ],
         "fold": "",
-        "more": "Asks the repo's group once, else the default group."
+        "more": "Asks the repo's group once, else the default group, else one recent reviewer. For a PR you made by hand, ask on its card."
       },
       {
         "advanced": true,

@@ -604,8 +604,8 @@ pub static SETTINGS: &[Setting] = &[
         "mine",
         true,
         "tickets.ask_reviewers",
-        "Request reviewers on new ticket PRs automatically.",
-        "Asks the repo's group once, else the default group."
+        "Ask reviewers for PRs a session of PR Watch built.",
+        "Asks the repo's group once, else the default group, else one recent reviewer. For a PR you made by hand, ask on its card."
     ),
     switch!(
         "Post every reply",

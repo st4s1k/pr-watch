@@ -36,7 +36,9 @@ Key `auto_review.at_once.mine`, default `1`. Rule: a whole number from 1 to 8.
 
 ### Ask for reviewers
 
-Skips drafts. At the check after PR Watch marks a PR ready, it asks reviewers if GitHub asked nobody and nobody reviewed yet. If the repo has a reviewer group or a default group is set, PR Watch asks the whole group. Otherwise it asks one recent reviewer in turn, never a bot and never you. **Groups ›** links to [Groups](../repos-and-rules/README.md#groups).
+Asks reviewers on a PR that a session of PR Watch built for a ticket. For a PR you made by hand, ask on its card, in **Reviewers**.
+
+Once per PR, at the check after it is ready, PR Watch asks if GitHub asked nobody and nobody reviewed yet. It asks the repo's whole reviewer group, or the default group. With no group set, it asks one recent reviewer, in turn. Never on a draft, never a bot or you. **Groups ›** links to [Groups](../repos-and-rules/README.md#groups).
 
 Key `tickets.ask_reviewers`, default `true`.
 

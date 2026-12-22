@@ -8,8 +8,9 @@ state: in force
 # What a PR needs to merge is prw's, in `prw-merge` (prw, 2026-10-30).
 
 Ask for reviewers: once per PR, when prw
-first sees it with nobody asked (GitHub asked no person and no person reviewed). It asks one person who reviewed the
-repo's PRs merged in the last 30 days, in turn by login. This covers every PR of yours, a subtask's too. After a push,
+first sees it with nobody asked (GitHub asked no person and no person reviewed). With no reviewer group set, it asks one
+person who reviewed the repo's PRs merged in the last 30 days, in turn by login. It covers a PR that PR Watch's
+session built, a subtask's too. After a push,
 whoever's last review (a verdict or a comment) is of an earlier head is asked again, once per push. This holds when
 none of their comments waits for your answer. Never a bot, you or a draft. Check failing: a required check that is red
 runs again once at each head (`gh run rerun --failed`). If it is still red at the next check, the check session (kind
@@ -45,3 +46,5 @@ next check, and a new head starts again. After the second refusal at one head th
 and "Try the merge again". A head the app just pushed waits for its own checks and approval before a merge. Was: no
 try again, so orders#207 stayed in Merge refused with no way out. The app had tried the merge in the second of its
 own rebase push. The maintainer picked retrying once per head (`[waits-for-your-call-3]`) and wants one coherent app.
+Then (2026-12-22): Ask for reviewers covers only a PR that PR Watch's session built. Why: the code always did, two
+other decisions say so, and a PR made by hand may not be ready for others.

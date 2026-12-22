@@ -12,7 +12,7 @@ use eframe::egui::{
 };
 use egui_extras::Column;
 use prw_ui::controls::{self, Barred};
-use prw_ui::parts::grid;
+use prw_ui::parts::{grid, row};
 use prw_ui::tables::TableParts;
 use prw_ui::theme::{self, Tone};
 use prw_ui::usage::{chart_pick, figures, Figure, FigurePill};
@@ -177,7 +177,6 @@ impl UsagePane<'_> {
         if answer.sources.len() > 1 {
             let names: Vec<&str> = answer.sources.iter().map(|s| s.name.as_str()).collect();
             ui.horizontal_wrapped(|ui| {
-                Self::name(ui, &source.name);
                 ui.label(RichText::new("Source").color(t.muted));
                 if let Some(picked) = controls::dropdown_with(
                     ui,
@@ -220,10 +219,12 @@ impl UsagePane<'_> {
                 }
             }
             UsageGate::mode_pick(ui, self.state, &answer.limits, controls_on, go);
-            if view == ChartView::Week {
-                SourceChartView::show_week_legend(ui, &self.state.cache, source);
-            }
         });
+        if view == ChartView::Week {
+            ui.horizontal_wrapped(|ui| {
+                SourceChartView::show_week_legend(ui, &self.state.cache, source);
+            });
+        }
         ui.add_space(theme::ROW_GAP);
         let chart_go = SourceChartView {
             source,
@@ -243,9 +244,9 @@ impl UsagePane<'_> {
                     if other.id == source.id {
                         continue;
                     }
-                    ui.label(RichText::new(&other.name).color(t.muted));
-                    ui.label(RichText::new(&other.summary).color(t.muted));
-                    ui.end_row();
+                    row(ui, &other.name, |ui| {
+                        ui.label(RichText::new(&other.summary).color(t.muted));
+                    });
                 }
             });
         }

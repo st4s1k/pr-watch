@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Usage's controls stand in order at any width
+
+- **Changed** The list of the week chart's lines has its own row under the chart's buttons. It now names the week's line that PR Watch follows, and no longer names your sessions, which that chart does not draw.
+- **Fixed** The names and fields under "PR Watch may use" stand in one column, and "Follow the week's line" stays beside its switch in a narrow window, as "until" stays beside its list.
+- **Fixed** With more than one source, the source in use is named once, and a long line about another source wraps inside the window. The 5h chart says once how its use is split.
+
 ### Usage stays inside its window when PR Watch waits
 
 - **Fixed** At a small width, the words that say what PR Watch waits for no longer push Usage out of its window. Where they do not fit, they end in "…", and the whole line shows when you point at it.

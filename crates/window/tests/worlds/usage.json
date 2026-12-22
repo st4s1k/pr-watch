@@ -122,8 +122,6 @@
         "usedPts": [[0.0, 0.0], [2.5, 52.0]],
         "prwatchPts": [[0.0, 0.0], [2.5, 20.0]],
         "hasSplit": true,
-        "prwatchPct": 20.0,
-        "sessionsPct": 32.0,
         "summary": "52 % of 5h window used (PR Watch 20 %, Your sessions 32 %) · 2 % over 5h pace · Resets 15:00"
       }
     }

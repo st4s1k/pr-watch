@@ -395,8 +395,6 @@ pub struct FiveHourSeries {
     pub prwatch_pts: Vec<[f64; 2]>,
     #[serde(deserialize_with = "NullDefault::read")]
     pub has_split: bool,
-    pub prwatch_pct: f64,
-    pub sessions_pct: f64,
     #[serde(deserialize_with = "NullDefault::read")]
     pub summary: String,
 }

@@ -6,6 +6,7 @@ use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
 };
+use prw_ui::usage::Mark;
 use prw_window::app::App;
 use prw_window::pane::Pane;
 use prw_window::usage::{ChartView, UsageSource};
@@ -584,21 +585,34 @@ fn usage_pane_draws_head_above_sentence_without_overlap_at_1280_and_520() {
     loading.get_by_label("Reading Usage\u{2026}");
 }
 
-#[test]
-fn week_legend_pause_swatch_uses_violet() {
-    let answer = usage_world();
-    let week = answer.sources[0].week.clone();
+fn legend_of(week: &prw_window::usage::WeekSeries) -> Vec<prw_ui::usage::Swatch> {
     let mut got = None;
     let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
         .with_size(eframe::egui::vec2(400.0, 80.0))
         .build_ui(|ui| {
             got = Some(prw_window::usagechart::SourceChartView::week_legend(
-                ui, &week,
+                ui, week,
             ));
         });
     h.run_steps(1);
     drop(h);
-    let swatches = got.unwrap();
+    got.unwrap()
+}
+
+#[test]
+fn the_week_legend_shows_each_line_as_it_is_drawn() {
+    let mut week = usage_world().sources[0].week.clone();
+    week.week_line = vec![[40.0, 37.0], [100.0, 100.0]];
+    let swatches = legend_of(&week);
+    let kind = |name: &str| swatches.iter().find(|s| s.name == name).map(|s| s.kind);
+    assert!(kind("PR Watch") == Some(Mark::Line));
+    assert!(kind("The week's line") == Some(Mark::Dashed));
+    assert!(kind("Your sessions").is_none());
+}
+
+#[test]
+fn week_legend_pause_swatch_uses_violet() {
+    let swatches = legend_of(&usage_world().sources[0].week);
     let pause = swatches
         .iter()
         .find(|s| s.name == "Pause")

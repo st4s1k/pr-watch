@@ -1,12 +1,14 @@
+use egui::accesskit::Role;
 use egui::epaint::{ClippedShape, Shape};
-use egui::{pos2, vec2, Color32, Context, Pos2, Rect, Ui};
-use egui_kittest::kittest::Queryable;
+use egui::{pos2, vec2, Color32, Context, Pos2, Rect, Sense, Ui, Vec2};
+use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use prw_ui::collision::{assert_no_collisions, watch};
 use prw_ui::daychart::{DayChart, DayHour, DayPlot};
 use prw_ui::fivehourchart::{FiveHourChart, FiveHourPlot};
+use prw_ui::gatecontrols::{GateControls, GateSpec, GateUnit};
 use prw_ui::theme::{install, Tone, SPRING_NIGHT};
-use prw_ui::usage::{figures, Figure, FigurePill};
+use prw_ui::usage::{figures, keep_beside, Figure, FigurePill};
 use prw_ui::weekchart::{RunOut, SpendBand, WeekChart, WeekPlot, WindowLimit};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -430,4 +432,98 @@ fn stacked_figures_stand_apart() {
     let name = all.iter().find(|w| w.0 == "Calendar");
     let gap = name.expect("a second name").1.top() - note.expect("a first note").1.bottom();
     assert!(gap >= prw_ui::theme::SMALL_GAP, "{gap}");
+}
+
+#[test]
+fn a_name_kept_beside_its_control_shares_its_middle_and_breaks_a_row_only_for_good() {
+    const CONTROL: Vec2 = vec2(120.0, prw_ui::theme::CONTROL_HIGH);
+    let rects = |width: f32| {
+        let out = Rc::new(Cell::new([Rect::NOTHING; 3]));
+        let seen = Rc::clone(&out);
+        drawn(width, move |ui| {
+            ui.horizontal_wrapped(|ui| {
+                let before = ui.label("before").rect;
+                keep_beside(ui, "until", CONTROL.x);
+                let name = ui.label("until").rect;
+                let control = ui.allocate_exact_size(CONTROL, Sense::hover()).0;
+                seen.set([before, name, control]);
+            });
+        });
+        out.get()
+    };
+    let [before, name, control] = rects(200.0);
+    assert!(
+        name.top() > before.bottom(),
+        "{name:?} goes under {before:?}"
+    );
+    assert!((name.center().y - control.center().y).abs() < 1.0);
+    let [before, name, _] = rects(150.0);
+    assert!(
+        (name.center().y - before.center().y).abs() < 1.0,
+        "no row has room for both, so the name stays"
+    );
+}
+
+fn corner(value: f64) -> GateSpec {
+    GateSpec {
+        key: "corner",
+        line_key: None,
+        value,
+        lo: 0.0,
+        hi: 10.0,
+        step: 0.1,
+        unit: GateUnit::None,
+        label: "Corner",
+        hover: "",
+        note: "".into(),
+        then: None,
+        bad: None,
+        read_only: false,
+        amber: false,
+    }
+}
+
+fn corner_row(width: f32, value: f64) -> Harness<'static> {
+    drawn(width, move |ui| {
+        ui.horizontal_wrapped(|ui| {
+            let _ = GateControls::row_control(ui, &corner(value));
+        });
+    })
+}
+
+#[test]
+fn the_corner_s_number_stays_beside_its_slider() {
+    for width in [200.0, NARROW] {
+        for value in ["0", "0.5", "4.4", "10"] {
+            let h = corner_row(width, value.parse().unwrap());
+            let (sharp, number) = (shown(&h, "Sharp").0, shown(&h, value).0);
+            assert!(
+                (sharp.center().y - number.center().y).abs() < 4.0 && number.right() <= width,
+                "{width}: {sharp:?} {number:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_corner_s_number_and_track_keep_up_with_a_drag() {
+    let mut h = corner_row(200.0, 0.0);
+    let track = |h: &Harness<'_>| h.get_by_role_and_label(Role::Slider, "Corner").rect();
+    let before = track(&h);
+    h.drag_at(before.left_center());
+    h.step();
+    h.hover_at(before.center());
+    h.step();
+    let value = h
+        .get_by_role_and_label(Role::Slider, "Corner")
+        .accesskit_node()
+        .numeric_value()
+        .unwrap();
+    assert!(value > 1.0, "the drag moved it: {value}");
+    shown(&h, &GateControls::tenth(value));
+    assert_eq!(
+        track(&h),
+        before,
+        "the track keeps its width under the pointer"
+    );
 }

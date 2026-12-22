@@ -153,6 +153,7 @@ mod updatecheck;
 mod updateline;
 mod updatenews;
 mod usage;
+mod usagelayout;
 #[cfg(feature = "dev")]
 mod usageline;
 mod waitform;

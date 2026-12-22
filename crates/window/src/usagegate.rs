@@ -5,6 +5,7 @@ use prw_ui::controls::{self, Barred};
 use prw_ui::gatecontrols::{GateControls, GateSpec, GateUnit};
 use prw_ui::parts::{fill, grid};
 use prw_ui::theme;
+use prw_ui::usage::{keep_beside, keep_beside_list};
 use prw_ui::widgets;
 use std::borrow::Cow;
 
@@ -14,6 +15,7 @@ const MODES: [(&str, &str); 3] = [
     ("calendar", "Calendar"),
 ];
 
+const SPEND_UNTIL: &str = "Spend until";
 const SPEND_UNTIL_LABELS: [&str; 5] = ["reset", "+2 h", "+6 h", "+12 h", "+24 h"];
 const SPEND_UNTIL_SECS: [(&str, i64); 5] = [
     ("reset", 0),
@@ -93,32 +95,35 @@ impl UsageGate {
         let t = theme::tokens(ui.ctx());
         let mode = Self::mode_key(state, limits);
         let labels: [&str; 3] = [MODES[0].1, MODES[1].1, MODES[2].1];
-        ui.add_enabled_ui(enabled, |ui| {
-            ui.label(RichText::new("PR Watch may use").color(t.muted));
-            if let Some(picked) = controls::dropdown_with(
-                ui,
-                "PR Watch may use",
-                Self::mode_label(mode),
-                &labels,
-                &[],
-                None,
-                &Barred::default(),
-            ) {
-                if let Some((key, _)) = MODES.iter().find(|(_, label)| *label == picked) {
-                    *go = Some(UsageGo::Save(UsageKey::Mode, (*key).to_string()));
-                }
+        if !enabled {
+            ui.disable();
+        }
+        ui.label(RichText::new("PR Watch may use").color(t.muted));
+        if let Some(picked) = controls::dropdown_with(
+            ui,
+            "PR Watch may use",
+            Self::mode_label(mode),
+            &labels,
+            &[],
+            None,
+            &Barred::default(),
+        ) {
+            if let Some((key, _)) = MODES.iter().find(|(_, label)| *label == picked) {
+                *go = Some(UsageGo::Save(UsageKey::Mode, (*key).to_string()));
             }
-            if mode == "calendar" {
-                let mut follow = Self::flag(state, UsageKey::FollowLine, limits.follow_line);
-                let label = ui.label(RichText::new("Follow the week's line").color(t.muted));
-                if widgets::switch(ui, &mut follow, "Follow the week's line")
-                    .labelled_by(label.id)
-                    .changed()
-                {
-                    *go = Some(UsageGo::Save(UsageKey::FollowLine, follow.to_string()));
-                }
+        }
+        if mode == "calendar" {
+            let mut follow = Self::flag(state, UsageKey::FollowLine, limits.follow_line);
+            let name = "Follow the week's line";
+            keep_beside(ui, name, widgets::SWITCH_WIDTH);
+            let label = ui.label(RichText::new(name).color(t.muted));
+            if widgets::switch(ui, &mut follow, name)
+                .labelled_by(label.id)
+                .changed()
+            {
+                *go = Some(UsageGo::Save(UsageKey::FollowLine, follow.to_string()));
             }
-        });
+        }
     }
 
     pub fn show(
@@ -147,7 +152,7 @@ impl UsageGate {
                         unit: GateUnit::Pct,
                         label: "Keep per workday",
                         hover: "Weekly % reserved for each workday that has not started yet.",
-                        note: "% left per remaining workday".into(),
+                        note: "left per remaining workday".into(),
                         then: None,
                         bad: Self::refusal_text(state, UsageKey::KeepDay),
                         read_only: false,
@@ -156,7 +161,7 @@ impl UsageGate {
                     let ev = GateControls::grid(ui, "usage pace workdays", &specs);
                     Self::handle_grid_event(state, ev.changed, ev.hovered_line, go);
                 }
-                "calendar" => {
+                "calendar" => grid(ui, "usage pace calendar", 2, |ui| {
                     if !follow {
                         let specs = [
                             GateSpec {
@@ -213,13 +218,13 @@ impl UsageGate {
                                 amber: false,
                             },
                         ];
-                        let ev = GateControls::grid(ui, "usage pace calendar", &specs);
+                        let ev = GateControls::rows(ui, &specs);
                         Self::handle_grid_event(state, ev.changed, ev.hovered_line, go);
                     } else if go.is_none() && state.lit_line.is_some() {
                         *go = Some(UsageGo::HoverLine(None));
                     }
-                    Self::extras_grid(ui, state, limits, follow, go);
-                }
+                    Self::extra_rows(ui, state, limits, follow, go);
+                }),
                 _ => {
                     ui.label(
                         RichText::new("No pace limit; only the safety stops below apply.")
@@ -250,7 +255,7 @@ impl UsageGate {
         }
     }
 
-    fn extras_grid(
+    fn extra_rows(
         ui: &mut Ui,
         state: &UsageState,
         limits: &UsageLimits,
@@ -281,61 +286,60 @@ impl UsageGate {
             None => Cow::Borrowed("reset"),
         };
         let mut resume_on = Self::flag(state, UsageKey::Resume, limits.resume);
-        grid(ui, "usage pace extras", 2, |ui| {
-            if !follow {
-                ui.label(RichText::new("Spend now").color(t.muted));
-                ui.horizontal_wrapped(|ui| {
-                    fill(ui);
-                    if let Some(next) = GateControls::numeric(ui, &spend_spec) {
-                        *go = Some(UsageGo::Save(UsageKey::Spend, GateControls::tenth(next)));
-                    }
-                    ui.label(RichText::new("until").color(t.faint));
-                    if let Some(picked) = controls::dropdown_with(
-                        ui,
-                        "Spend until",
-                        &until_shown,
-                        &SPEND_UNTIL_LABELS,
-                        &[],
-                        None,
-                        &Barred::default(),
-                    ) {
-                        if let Some((_, secs)) =
-                            SPEND_UNTIL_SECS.iter().find(|(label, _)| *label == picked)
-                        {
-                            let value = if *secs == 0 {
-                                String::new()
-                            } else {
-                                (prw_types::clock::now() + secs).to_string()
-                            };
-                            *go = Some(UsageGo::Save(UsageKey::SpendAt, value));
-                        }
-                    }
-                    if let Some(why) = state.refusals.get(&UsageKey::Spend) {
-                        ui.label(RichText::new(why).color(t.red));
-                    }
-                });
-                ui.end_row();
-            }
-            let resume_label = ui.label(RichText::new("Resume").color(t.muted));
+        if !follow {
+            ui.label(RichText::new("Spend now").color(t.muted));
             ui.horizontal_wrapped(|ui| {
                 fill(ui);
-                if widgets::switch(ui, &mut resume_on, "Resume")
-                    .labelled_by(resume_label.id)
-                    .changed()
-                {
-                    *go = Some(UsageGo::Save(UsageKey::Resume, resume_on.to_string()));
+                if let Some(next) = GateControls::numeric(ui, &spend_spec) {
+                    *go = Some(UsageGo::Save(UsageKey::Spend, GateControls::tenth(next)));
                 }
-                ui.add_enabled_ui(resume_on, |ui| {
-                    ui.label(RichText::new("Gap").color(t.muted));
-                    Self::gap_field(ui, state, limits, go);
-                    ui.label(RichText::new("% of your week").color(t.muted));
-                });
-                if let Some(why) = state.refusals.get(&UsageKey::Gap) {
+                keep_beside_list(ui, "until", SPEND_UNTIL);
+                ui.label(RichText::new("until").color(t.faint));
+                if let Some(picked) = controls::dropdown_with(
+                    ui,
+                    SPEND_UNTIL,
+                    &until_shown,
+                    &SPEND_UNTIL_LABELS,
+                    &[],
+                    None,
+                    &Barred::default(),
+                ) {
+                    if let Some((_, secs)) =
+                        SPEND_UNTIL_SECS.iter().find(|(label, _)| *label == picked)
+                    {
+                        let value = if *secs == 0 {
+                            String::new()
+                        } else {
+                            (prw_types::clock::now() + secs).to_string()
+                        };
+                        *go = Some(UsageGo::Save(UsageKey::SpendAt, value));
+                    }
+                }
+                if let Some(why) = state.refusals.get(&UsageKey::Spend) {
                     ui.label(RichText::new(why).color(t.red));
                 }
             });
             ui.end_row();
+        }
+        let resume_label = ui.label(RichText::new("Resume").color(t.muted));
+        ui.horizontal_wrapped(|ui| {
+            fill(ui);
+            if widgets::switch(ui, &mut resume_on, "Resume")
+                .labelled_by(resume_label.id)
+                .changed()
+            {
+                *go = Some(UsageGo::Save(UsageKey::Resume, resume_on.to_string()));
+            }
+            ui.add_enabled_ui(resume_on, |ui| {
+                ui.label(RichText::new("Gap").color(t.muted));
+                Self::gap_field(ui, state, limits, go);
+                ui.label(RichText::new("% of your week").color(t.muted));
+            });
+            if let Some(why) = state.refusals.get(&UsageKey::Gap) {
+                ui.label(RichText::new(why).color(t.red));
+            }
         });
+        ui.end_row();
     }
 
     fn gap_field(ui: &mut Ui, state: &UsageState, limits: &UsageLimits, go: &mut Option<UsageGo>) {

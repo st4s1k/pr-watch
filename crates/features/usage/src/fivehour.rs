@@ -45,7 +45,7 @@ impl FiveHourBuilder {
         let from_s = start.to_f64().unwrap_or_default();
         let now_s = clamped_now.to_f64().unwrap_or_default();
         let climbed_total = Self::climb(&total_pts, from_s, now_s);
-        let (used_pts, prwatch_pts, has_split, prwatch_pct, sessions_pct) =
+        let (used_pts, prwatch_pts, has_split, prwatch_pct) =
             if climbed_total > 1e-6 && !snaps.is_empty() {
                 let scale = used / climbed_total;
                 let mut xs = vec![from_s];
@@ -69,16 +69,9 @@ impl FiveHourBuilder {
                 }
                 let total_prw = (Self::climb(&prw_pts, from_s, now_s).min(climbed_total) * scale)
                     .clamp(0.0, used);
-                let total_sess = (used - total_prw).max(0.0);
-                (u_out, p_out, true, total_prw, total_sess)
+                (u_out, p_out, true, total_prw)
             } else {
-                (
-                    vec![[0.0, 0.0], [now_h, used]],
-                    Vec::new(),
-                    false,
-                    0.0,
-                    used,
-                )
+                (vec![[0.0, 0.0], [now_h, used]], Vec::new(), false, 0.0)
             };
 
         let used_whole = used.round().max(0.0);
@@ -112,8 +105,6 @@ impl FiveHourBuilder {
             used_pts,
             prwatch_pts,
             has_split,
-            prwatch_pct,
-            sessions_pct,
             summary,
         })
     }

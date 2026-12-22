@@ -1,8 +1,9 @@
+use crate::controls::face_width;
 use crate::parts::{grid, pill_width, pill_within, text_width};
 use crate::theme::{self, regular, semibold, Tone, BODY, NO_GAP, SMALL, SMALL_GAP};
 use egui::{
-    self, accesskit::Role, vec2, Align2, Color32, Context, CursorIcon, Label, RichText, Sense,
-    Stroke, StrokeKind, Ui, WidgetInfo,
+    self, accesskit::Role, vec2, Align2, Color32, Context, CursorIcon, IdSalt, Label, RichText,
+    Sense, Stroke, StrokeKind, Ui, WidgetInfo,
 };
 use num_traits::ToPrimitive;
 
@@ -281,6 +282,19 @@ pub fn legend(ui: &mut Ui, all: &[Swatch]) {
         ui.painter().galley(at_pos, galley, t.muted);
     }
     ui.spacing_mut().item_spacing.x = prev;
+}
+
+pub fn keep_beside(ui: &mut Ui, name: &str, control: f32) {
+    let wide = text_width(ui.ctx(), name, regular(BODY)) + ui.spacing().item_spacing.x + control;
+    if ui.available_size_before_wrap().x < wide && wide <= ui.max_rect().width() {
+        ui.end_row();
+        ui.set_row_height(theme::CONTROL_HIGH);
+    }
+}
+
+pub fn keep_beside_list(ui: &mut Ui, name: &str, list: &str) {
+    let face = face_width(ui.ctx(), IdSalt::new(list)).unwrap_or(ui.available_width());
+    keep_beside(ui, name, face);
 }
 
 pub fn chart_pick(ui: &mut Ui, active: &str, has_5h: bool) -> Option<&'static str> {

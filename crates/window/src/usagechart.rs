@@ -103,8 +103,10 @@ impl SourceChartView<'_> {
             marks.push(Swatch::dashed("Workdays", t.red));
         }
         if !week.prwatch.is_empty() {
-            marks.push(Swatch::band("PR Watch", t.prwatch));
-            marks.push(Swatch::band("Your sessions", t.sessions));
+            marks.push(Swatch::line("PR Watch", t.prwatch));
+        }
+        if !week.week_line.is_empty() {
+            marks.push(Swatch::dashed("The week's line", t.builds));
         }
         if !week.zig.is_empty() {
             marks.push(Swatch::dotted("At this pace", t.muted));
@@ -466,15 +468,5 @@ impl SourceChartView<'_> {
             summary: &fh.summary,
         };
         let _ = FiveHourChart::show(ui, &plot);
-        let t = theme::tokens(ui.ctx());
-        if fh.has_split {
-            ui.label(
-                RichText::new(format!(
-                    "PR Watch {:.0} % · Your sessions {:.0} %",
-                    fh.prwatch_pct, fh.sessions_pct
-                ))
-                .color(t.muted),
-            );
-        }
     }
 }

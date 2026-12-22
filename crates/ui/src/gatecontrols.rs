@@ -1,6 +1,6 @@
 use crate::icons::Icon;
-use crate::parts::{fill, grid};
-use crate::theme::{self, Tone, CONTROL_CORNER, CONTROL_HIGH};
+use crate::parts::{fill, grid, text_width};
+use crate::theme::{self, regular, Tone, BODY, CONTROL_CORNER, CONTROL_HIGH};
 use crate::whole::Whole;
 use egui::{
     self, accesskit::Role, vec2, Align, Color32, CornerRadius, DragValue, Id, Key, Label, Layout,
@@ -11,6 +11,8 @@ use std::borrow::Cow;
 
 const FIELD: f32 = 74.0;
 const ARROWS: f32 = 14.0;
+const SLIDER_WIDE: f32 = 92.0;
+const SLIDER_LEAST: f32 = 40.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum GateUnit {
@@ -244,8 +246,14 @@ impl GateControls {
         let t = theme::tokens(ui.ctx());
         let key = ui.scope_id().with(spec.key);
         let mut v = Self::held(ui, key).unwrap_or(spec.value);
+        let widest = Self::tenth(spec.hi - spec.step);
+        let words: f32 = ["Sharp", "Soft", &widest]
+            .map(|w| text_width(ui.ctx(), w, regular(BODY)) + ui.spacing().item_spacing.x)
+            .iter()
+            .sum();
+        ui.spacing_mut().slider_width =
+            (ui.max_rect().width() - words).clamp(SLIDER_LEAST, SLIDER_WIDE);
         ui.label(RichText::new("Sharp").color(t.faint));
-        ui.spacing_mut().slider_width = 92.0;
         let res = ui
             .scope(|ui| {
                 ui.visuals_mut().widgets.inactive.bg_fill = t.raised_edge;
@@ -283,45 +291,47 @@ impl GateControls {
     }
 
     pub fn grid(ui: &mut Ui, id: &str, specs: &[GateSpec]) -> GateEvent {
+        if specs.is_empty() {
+            return GateEvent::default();
+        }
+        grid(ui, id, 2, |ui| Self::rows(ui, specs))
+    }
+
+    pub fn rows(ui: &mut Ui, specs: &[GateSpec]) -> GateEvent {
         let t = theme::tokens(ui.ctx());
         let mut event = GateEvent::default();
-        if specs.is_empty() {
-            return event;
-        }
-        grid(ui, id, 2, |ui| {
-            for spec in specs {
-                let label = ui
-                    .add(Label::new(RichText::new(spec.label).color(t.muted)).sense(Sense::hover()))
-                    .on_hover_text(spec.hover);
-                let row = ui
-                    .horizontal_wrapped(|ui| {
-                        fill(ui);
-                        if let Some(next) = Self::row_control(ui, spec) {
-                            if (next - spec.value).abs() >= f64::EPSILON {
-                                event.changed = Some(GateChange {
-                                    key: spec.key,
-                                    value: next,
-                                });
-                            }
+        for spec in specs {
+            let label = ui
+                .add(Label::new(RichText::new(spec.label).color(t.muted)).sense(Sense::hover()))
+                .on_hover_text(spec.hover);
+            let row = ui
+                .horizontal_wrapped(|ui| {
+                    fill(ui);
+                    if let Some(next) = Self::row_control(ui, spec) {
+                        if (next - spec.value).abs() >= f64::EPSILON {
+                            event.changed = Some(GateChange {
+                                key: spec.key,
+                                value: next,
+                            });
                         }
-                        if !spec.note.is_empty() {
-                            ui.label(RichText::new(spec.note.as_ref()).color(t.faint));
-                        }
-                        if let Some(then) = &spec.then {
-                            ui.label(RichText::new(then).color(Tone::Green.colour(t)));
-                        }
-                        if let Some(why) = &spec.bad {
-                            ui.label(RichText::new(why).color(t.red));
-                        }
-                    })
-                    .response
-                    .on_hover_text(spec.hover);
-                if label.hovered() || row.hovered() {
-                    event.hovered_line = spec.line_key;
-                }
-                ui.end_row();
+                    }
+                    if !spec.note.is_empty() {
+                        ui.label(RichText::new(spec.note.as_ref()).color(t.faint));
+                    }
+                    if let Some(then) = &spec.then {
+                        ui.label(RichText::new(then).color(Tone::Green.colour(t)));
+                    }
+                    if let Some(why) = &spec.bad {
+                        ui.label(RichText::new(why).color(t.red));
+                    }
+                })
+                .response
+                .on_hover_text(spec.hover);
+            if label.hovered() || row.hovered() {
+                event.hovered_line = spec.line_key;
             }
-        });
+            ui.end_row();
+        }
         event
     }
 }

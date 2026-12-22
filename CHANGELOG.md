@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### prw quit and prw uninstall wait until PR Watch has stopped, also while a check runs
+
+- **Fixed** `prw quit` and `prw uninstall` now wait up to 30 s for PR Watch to stop. A check that waits for GitHub or Jira can make the stop take more than 10 s. Before, both ended with "PR Watch did not stop within 10 s" while it was still stopping well, and the uninstall removed nothing. After 5 s they now say what PR Watch waits for.
+
 ### A review you paused goes on also when its session is gone and it was the second try
 
 - **Fixed** A review's session can end while you have the review paused, for example because PR Watch restarted. The review now goes on in a new session at the next free worker, also when it was on its second try. Before, that second try was given up, and the PR got no review until its author pushed. If the new session stops too, the review is given up as before.

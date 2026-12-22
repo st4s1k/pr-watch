@@ -4,21 +4,21 @@ use prw_action::action::LoopButton;
 use prw_action::wire;
 use prw_core::here::Here;
 use prw_core::open::Target;
+use prw_core::patience::Patience;
 use prw_store::applock::AppLock;
 use prw_store::asks::{Ask, Asks};
 use prw_store::power::Power;
 use prw_store::store::Store;
 use prw_store::Role;
 use prw_types::clock;
-use prw_types::failure::{refused, usage, Reply};
+use prw_types::failure::{refused, usage, Failure, Reply};
 use prw_types::statedir::StateDir;
 use prw_types::window::Window;
 use serde_json::{json, Value};
 
-const STOP_WAIT: Duration = Duration::from_secs(10);
 const QUIT_ANSWER_WAIT: Duration = Duration::from_secs(5);
 const PRESS_WAIT: Duration = Duration::from_secs(30);
-const POLL: Duration = Duration::from_millis(50);
+const QUIET_WAIT: Duration = Duration::from_secs(5);
 
 pub struct AppClient<'a>(&'a StateDir);
 
@@ -53,14 +53,43 @@ impl<'a> AppClient<'a> {
         if reply.body["draining"] == true {
             return Ok("PR Watch is stopping\n".into());
         }
-        let began = clock::begin();
-        while began.elapsed() < STOP_WAIT {
-            if !AppLock::is_running(self.0)? {
-                return Ok("PR Watch stopped\n".into());
-            }
-            std::thread::sleep(POLL);
+        Self::wait_stopped(
+            || AppLock::is_running(self.0),
+            std::thread::sleep,
+            |line| eprintln!("{line}"),
+        )
+    }
+
+    fn wait_stopped(
+        mut is_running: impl FnMut() -> Result<bool, Failure>,
+        mut pause: impl FnMut(Duration),
+        mut say: impl FnMut(&str),
+    ) -> Reply {
+        let limit = Patience::RESTART.limit().as_secs();
+        let mut running = Ok(true);
+        let mut waited = Duration::ZERO;
+        let mut said = false;
+        Patience::RESTART.until(
+            || {
+                running = is_running();
+                !matches!(running, Ok(true))
+            },
+            |poll| {
+                if waited >= QUIET_WAIT && !said {
+                    said = true;
+                    say(&format!(
+                        "PR Watch is still stopping: it waits for the running check, or another job, to end. \
+                         This takes at most {limit} s; there is no need to end it by hand."
+                    ));
+                }
+                pause(poll);
+                waited += poll;
+            },
+        );
+        if running? {
+            return Err(usage(format!("PR Watch did not stop within {limit} s")));
         }
-        Err(usage("PR Watch did not stop within 10 s"))
+        Ok("PR Watch stopped\n".into())
     }
 
     pub fn press(&self, button: LoopButton, json: bool) -> Reply {
@@ -116,3 +145,7 @@ impl<'a> AppClient<'a> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/appclient.rs"]
+mod tests;

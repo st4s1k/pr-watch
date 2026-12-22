@@ -246,6 +246,7 @@ mod chats {
 
         let quit = w.s.prw(&["quit"]);
         assert_eq!(quit.code, 0, "{}", quit.err);
+        assert_eq!(quit.out, "PR Watch is stopping\n");
         let actions = w.s.state().join("logs").join("actions.log");
         assert!(wait(|| {
             let said = std::fs::read_to_string(&actions).unwrap_or_default();

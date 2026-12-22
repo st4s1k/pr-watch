@@ -1,0 +1,86 @@
+use std::cell::Cell;
+
+use prw_types::fresh_dir;
+
+use super::*;
+
+struct Waited {
+    reply: Reply,
+    said: Vec<String>,
+    took: Duration,
+}
+
+fn an_app_that_stops_after(stop: Duration) -> Waited {
+    wait_with(|waited| Ok(waited < stop))
+}
+
+fn wait_with(is_running: impl Fn(Duration) -> Result<bool, Failure>) -> Waited {
+    let waited = Cell::new(Duration::ZERO);
+    let mut said = Vec::new();
+    let reply = AppClient::wait_stopped(
+        || is_running(waited.get()),
+        |poll| waited.set(waited.get() + poll),
+        |line| said.push(line.to_string()),
+    );
+    Waited {
+        reply,
+        said,
+        took: waited.get(),
+    }
+}
+
+#[test]
+fn quit_waits_for_a_stop_that_takes_12_s() {
+    let quit = an_app_that_stops_after(Duration::from_secs(12));
+
+    assert_eq!(quit.reply, Ok("PR Watch stopped\n".into()));
+}
+
+#[test]
+fn a_quit_that_waits_longer_than_5_s_says_once_what_it_waits_for() {
+    let quit = an_app_that_stops_after(Duration::from_secs(12));
+
+    let [line] = &quit.said[..] else {
+        panic!("said once: {:?}", quit.said);
+    };
+    assert!(line.contains("the running check"), "{line}");
+}
+
+#[test]
+fn a_quit_that_ends_within_5_s_says_only_that_it_stopped() {
+    let quit = an_app_that_stops_after(Duration::from_secs(5));
+
+    assert_eq!(quit.reply, Ok("PR Watch stopped\n".into()));
+    assert_eq!(quit.said, Vec::<String>::new());
+}
+
+#[test]
+fn quit_gives_up_on_an_app_that_never_stops() {
+    let quit = wait_with(|_| Ok(true));
+
+    assert_eq!(quit.reply, Err(usage("PR Watch did not stop within 30 s")));
+    assert_eq!(quit.took, Duration::from_secs(30));
+}
+
+#[test]
+fn a_lock_that_cannot_be_read_during_the_wait_ends_quit_at_once_with_the_reason() {
+    let quit = wait_with(|waited| {
+        if waited < Duration::from_secs(1) {
+            Ok(true)
+        } else {
+            Err(usage("app lock open failed: denied"))
+        }
+    });
+
+    assert_eq!(quit.reply, Err(usage("app lock open failed: denied")));
+    assert_eq!(quit.took, Duration::from_secs(1));
+}
+
+#[test]
+fn quit_of_an_app_that_does_not_run_says_so() {
+    let state_dir = StateDir::new(fresh_dir("prw-quit-not-running"));
+
+    let quit = AppClient::of(&state_dir).quit();
+
+    assert_eq!(quit, Ok("PR Watch is not running\n".into()));
+}

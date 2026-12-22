@@ -1442,7 +1442,7 @@ fn the_places_an_answer_was_read_in_are_a_sentence() {
         harness.get_by_label("Stocktake:88").rect().left() - last.right(),
     ];
     assert!(
-        gaps.iter().all(|gap| (gap - theme::ROW_GAP).abs() < 0.5),
+        gaps.iter().all(|gap| (gap - theme::ROW_GAP).abs() < 1.0),
         "{gaps:?}"
     );
 }

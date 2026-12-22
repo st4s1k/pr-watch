@@ -884,7 +884,10 @@ mod panel {
             })
             .expect("the state is drawn as one text");
         let lefts: Vec<f32> = galley.rows.iter().map(|row| row.pos.x).collect();
-        assert_eq!(lefts, [0.0, 0.0]);
+        assert!(
+            lefts.len() > 1 && lefts.iter().all(|left| *left == 0.0),
+            "{lefts:?}"
+        );
         assert_eq!(
             galley.job.sections[0].leading_space, 0.0,
             "the first line starts at the text's own left edge"

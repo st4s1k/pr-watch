@@ -1,3 +1,4 @@
+use prw_pr::compare::KeptCompare;
 use prw_pr::engine::REBASED_SAME;
 use prw_pr::picture::Picture;
 use prw_store::decision::Change;
@@ -83,16 +84,29 @@ fn clone_requirements_and_picture_fill() {
     );
     assert!(!picture.merge_facts.not_compared);
     assert!(picture.main_diff.conflicts);
+}
 
-    let mut fork_level = Picture {
-        forked: Some("cccc003".parse().unwrap()),
-        ..Picture::default()
+fn not_compared_after_a_failed_look(behind: u32, picture_tip: Option<&str>) -> bool {
+    let compare = KeptCompare {
+        tip: "aaaa111122223333444455556666777788889999".parse().unwrap(),
+        head: "bbbb111122223333444455556666777788889999".parse().unwrap(),
+        into: "main".into(),
+        behind,
+        base: "cccc111122223333444455556666777788889999".parse().unwrap(),
     };
-    TrialRule::fill_picture(&mut fork_level, &Err("offline".into()), false);
-    assert!(!fork_level.merge_facts.not_compared);
-    fork_level.behind_by = 2;
-    TrialRule::fill_picture(&mut fork_level, &Err("offline".into()), false);
-    assert!(fork_level.merge_facts.not_compared);
+    let mut picture = Picture::default();
+    compare.put_on(&mut picture);
+    picture.tip = picture_tip.map(|tip| tip.parse().unwrap());
+    TrialRule::fill_picture(&mut picture, &Err("offline".into()), false);
+    picture.merge_facts.not_compared
+}
+
+#[test]
+fn a_failed_look_leaves_a_pr_compared_only_when_it_is_level_with_the_tip_it_was_compared_with() {
+    assert!(!not_compared_after_a_failed_look(0, Some("aaaa111")));
+    assert!(not_compared_after_a_failed_look(0, Some("dddd111")));
+    assert!(not_compared_after_a_failed_look(0, None));
+    assert!(not_compared_after_a_failed_look(2, Some("aaaa111")));
 }
 
 #[test]

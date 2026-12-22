@@ -27,6 +27,12 @@ impl ComparePlan {
     }
 }
 
+pub enum BaseTip {
+    At(CommitSha),
+    NoBranch,
+    Unread,
+}
+
 pub struct BehindRule;
 
 impl BehindRule {
@@ -112,23 +118,27 @@ impl BehindRule {
         tips: &Result<Vec<Keyed<String, CommitSha>>, Error>,
         pic: &Picture,
         logs: &mut Vec<String>,
-    ) -> Option<CommitSha> {
+    ) -> BaseTip {
         let found = match tips {
-            Ok(all) => all.iter().find(|one| one.key == pic.base)?,
+            Ok(all) => match all.iter().find(|one| one.key == pic.base) {
+                Some(found) => found,
+                None => return BaseTip::Unread,
+            },
             Err(error) => {
                 if let Error::NoJson { why, .. } = error {
                     logs.push(Self::cut_line(&pic.key, "tip", why));
                 }
-                return None;
+                return BaseTip::Unread;
             }
         };
         match &found.result {
-            Ok(sha) => sha.clone(),
+            Ok(Some(sha)) => BaseTip::At(sha.clone()),
+            Ok(None) => BaseTip::NoBranch,
             Err(error) => {
                 if let HostError::Garbled { why, .. } = error {
                     logs.push(Self::cut_line(&pic.key, "tip", why));
                 }
-                None
+                BaseTip::Unread
             }
         }
     }
@@ -143,23 +153,30 @@ impl BehindRule {
         let mut plans = Vec::new();
         let mut logs = Vec::new();
         for (at, sibling) in siblings.into_iter().enumerate() {
-            if !Self::wanted(&pictures[at]) {
+            let pic = &mut pictures[at];
+            if !Self::wanted(pic) {
                 continue;
             }
-            let tip = match sibling {
-                Some((sha, _)) => Some(sha),
-                None => main_tip
-                    .filter(|(base, _)| pictures[at].base == *base)
+            let last = kept.and_then(|all| all.get(&pic.key));
+            let before = last.filter(|last| last.is_about(pic));
+            let known = sibling.map(|(sha, _)| sha).or_else(|| {
+                main_tip
+                    .filter(|(base, _)| pic.base == *base)
                     .map(|(_, sha)| sha.clone())
-                    .or_else(|| Self::tip_of(tips, &pictures[at], &mut logs)),
+            });
+            let tip = match known.map_or_else(|| Self::tip_of(tips, pic, &mut logs), BaseTip::At) {
+                BaseTip::At(tip) => tip,
+                BaseTip::NoBranch => continue,
+                BaseTip::Unread => {
+                    pic.tip = None;
+                    if let Some(before) = before {
+                        before.put_on(pic);
+                    }
+                    continue;
+                }
             };
-            let Some(tip) = tip else {
-                continue;
-            };
-            let pic = &mut pictures[at];
             pic.tip = Some(tip.short());
-            let before = kept.and_then(|all| all.get(&pic.key));
-            if let Some(hit) = before.filter(|kept| kept.answers(&tip, pic.head.as_ref())) {
+            if let Some(hit) = last.filter(|last| last.answers(&tip, pic.head.as_ref())) {
                 hit.put_on(pic);
                 continue;
             }
@@ -168,9 +185,7 @@ impl BehindRule {
                 key: format!("{} compare", pic.key),
                 base: tip,
                 head: pic.head_str().to_string(),
-                before: before
-                    .filter(|kept| kept.of_head(pic.head.as_ref()))
-                    .cloned(),
+                before: before.cloned(),
             });
         }
         (plans, logs)
@@ -187,15 +202,15 @@ impl BehindRule {
             match result {
                 Ok(found) => {
                     if let Some(head) = &pic.head {
-                        pic.compared = Some(KeptCompare::read(&plan.base, head, found));
+                        pic.compared = Some(KeptCompare::read(&plan.base, head, &pic.base, found));
                     }
                     pic.behind_by = found.behind;
                     pic.forked = Some(found.base.short());
                 }
-                Err(Error::NoJson { why, .. }) => {
-                    logs.push(Self::cut_line(&pic.key, "compare", why));
-                }
-                Err(Error::TimedOut { .. } | Error::Failed { .. } | Error::Panicked) => {
+                Err(error) => {
+                    if let Error::NoJson { why, .. } = error {
+                        logs.push(Self::cut_line(&pic.key, "compare", why));
+                    }
                     plan.keep_before(pic);
                 }
             }

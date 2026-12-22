@@ -169,3 +169,30 @@ fn a_cut_read_is_logged_with_its_pr_and_what_was_cut() {
     assert!(logs[0].starts_with("orders#7: "), "{}", logs[0]);
     assert!(logs[0].contains("compare"), "{}", logs[0]);
 }
+
+#[test]
+fn a_cut_tip_is_logged_also_when_the_count_before_is_put_back() {
+    let mut pics = vec![yours(7, "main")];
+    let compare = KeptCompare {
+        tip: "aaaa1111234".parse().unwrap(),
+        head: pics[0].head.clone().unwrap(),
+        into: "main".into(),
+        behind: 3,
+        base: "bbbb2222345".parse().unwrap(),
+    };
+    let kept = HashMap::from([(pics[0].key.clone(), compare)]);
+    let (_, logs) = BehindRule::plan_compares(
+        &mut pics,
+        vec![None],
+        None,
+        &Ok(tips_result(Err(()))),
+        Some(&kept),
+    );
+    assert_eq!(pics[0].behind_by, 3);
+    assert_eq!(logs.len(), 1);
+    assert!(
+        logs[0].starts_with("orders#7: GitHub's tip is cut ("),
+        "{}",
+        logs[0]
+    );
+}

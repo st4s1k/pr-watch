@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR of yours on another branch than main keeps its behind count when a check could not read that branch
+
+- **Fixed** A PR of yours on another branch than main now keeps its behind count when a check could not read that branch. Before, its card said for one check that it was not behind. The count also stays when GitHub's answer to the compare is cut, for a PR on any branch.
+- **Fixed** Merge now waits when a check could not compare your PR with the newest main. Before, a count of 0 from an older main could stand for the new one, and Merge could merge a PR that was never compared with it.
+
 ### A sign-in to Antigravity that hangs is ended after 5 minutes and says so
 
 - **Fixed** A sign-in to Antigravity that hangs is ended after 5 minutes and says so, instead of waiting for ever. Cancel now ends it for certain too, with the programs it started.

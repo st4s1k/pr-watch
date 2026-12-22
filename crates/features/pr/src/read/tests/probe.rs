@@ -1545,6 +1545,7 @@ fn reused_pr_feeds_ran_to_fill_missing_and_updates_behind_when_main_moves() {
     pic7.compared = Some(KeptCompare {
         tip: MAIN_OID.parse().unwrap(),
         head: HEAD_OID.parse().unwrap(),
+        into: "main".into(),
         behind: 1,
         base: BASE_OID.parse().unwrap(),
     });

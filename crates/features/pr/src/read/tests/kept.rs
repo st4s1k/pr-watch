@@ -39,8 +39,43 @@ fn yours(head: &str) -> Picture {
     }
 }
 
+#[derive(Clone, Copy)]
+enum TipRead {
+    At(&'static str),
+    NoBranch,
+    Cut,
+    TimedOut,
+}
+
+impl TipRead {
+    fn answer(self, names: &[String]) -> Result<Vec<Keyed<String, CommitSha>>, HostError> {
+        names
+            .iter()
+            .map(|name| {
+                let result = match self {
+                    TipRead::At(tip) => Ok(Some(sha(tip))),
+                    TipRead::NoBranch => Ok(None),
+                    TipRead::Cut => Err(cut()),
+                    TipRead::TimedOut => return Err(HostError::TimedOut),
+                };
+                Ok(Keyed {
+                    key: name.clone(),
+                    result,
+                })
+            })
+            .collect()
+    }
+}
+
+fn cut() -> HostError {
+    HostError::Garbled {
+        what: String::new(),
+        why: serde_json::from_str::<u8>("").expect_err("a cut answer"),
+    }
+}
+
 fn host(tip: &'static str, compares: usize) -> MockGitHost {
-    host_with(tip, compares, || {
+    host_with(TipRead::At(tip), compares, || {
         Ok(Compared {
             behind: 4,
             base: sha(FORK),
@@ -49,20 +84,13 @@ fn host(tip: &'static str, compares: usize) -> MockGitHost {
 }
 
 fn host_with(
-    tip: &'static str,
+    tip: TipRead,
     compares: usize,
     answer: fn() -> Result<Compared, HostError>,
 ) -> MockGitHost {
     let mut host = MockGitHost::new();
-    host.expect_branch_tips().returning(move |_, names, _| {
-        Ok(names
-            .iter()
-            .map(|name| Keyed {
-                key: name.clone(),
-                result: Ok(Some(sha(tip))),
-            })
-            .collect())
-    });
+    host.expect_branch_tips()
+        .returning(move |_, names, _| tip.answer(names));
     host.expect_behind()
         .times(compares)
         .returning(move |_, _, _, _| answer());
@@ -148,6 +176,7 @@ fn a_kept_short_sha_is_asked_once_then_not_again() {
     let short = KeptCompare {
         tip: sha(&TIP[..7]),
         head: sha(&HEAD[..7]),
+        into: "main".into(),
         behind: 9,
         base: sha(&FORK[..7]),
     };
@@ -185,9 +214,14 @@ fn a_green_stale_main_check_keeps_no_compare() {
 }
 
 fn kept_says(head: &str, behind: u32) -> HashMap<String, KeptCompare> {
+    kept_into("main", head, behind)
+}
+
+fn kept_into(base: &str, head: &str, behind: u32) -> HashMap<String, KeptCompare> {
     let compare = KeptCompare {
         tip: sha(TIP),
         head: sha(head),
+        into: base.into(),
         behind,
         base: sha(FORK),
     };
@@ -219,13 +253,8 @@ fn read_on_main(
 }
 
 fn out_of_time(picture: Picture, main: &str) -> (Picture, usize) {
-    read_on_main(
-        &host(TIP, 0),
-        picture,
-        &kept_says(HEAD, 3),
-        Duration::ZERO,
-        main,
-    )
+    let kept = kept_into(&picture.base, HEAD, 3);
+    read_on_main(&host(TIP, 0), picture, &kept, Duration::ZERO, main)
 }
 
 #[test]
@@ -259,7 +288,7 @@ fn a_new_head_is_not_behind_when_the_time_ran_out() {
 
 #[test]
 fn a_compare_that_timed_out_keeps_the_count_before() {
-    let timing_out = host_with(TIP, 1, || Err(HostError::TimedOut));
+    let timing_out = host_with(TipRead::At(TIP), 1, || Err(HostError::TimedOut));
     let (picture, _) = read_on_main(
         &timing_out,
         yours(HEAD),
@@ -268,4 +297,108 @@ fn a_compare_that_timed_out_keeps_the_count_before() {
         NEW_TIP,
     );
     assert_eq!(picture.behind_by, 3);
+}
+
+fn on_release(head: &str) -> Picture {
+    Picture {
+        base: "release".into(),
+        ..yours(head)
+    }
+}
+
+fn read_on_release(tip: TipRead) -> (Picture, usize) {
+    read_on_main(
+        &host_with(tip, 0, || Err(HostError::TimedOut)),
+        on_release(HEAD),
+        &kept_into("release", HEAD, 3),
+        Duration::from_secs(30),
+        TIP,
+    )
+}
+
+#[test]
+fn the_count_before_stays_when_the_time_ran_out_before_the_base_tip() {
+    let (picture, calls) = out_of_time(on_release(HEAD), TIP);
+    assert_eq!(
+        (picture.behind_by, picture.compared, picture.tip, calls),
+        (3, kept_into("release", HEAD, 3).remove("orders#7"), None, 0)
+    );
+}
+
+#[test]
+fn the_count_before_stays_when_the_base_tips_call_timed_out() {
+    let (picture, calls) = read_on_release(TipRead::TimedOut);
+    assert_eq!(
+        (picture.behind_by, picture.compared, calls),
+        (3, kept_into("release", HEAD, 3).remove("orders#7"), 1)
+    );
+}
+
+#[test]
+fn the_count_before_stays_when_the_base_tip_is_cut() {
+    let (picture, calls) = read_on_release(TipRead::Cut);
+    assert_eq!(
+        (picture.behind_by, picture.compared, calls),
+        (3, kept_into("release", HEAD, 3).remove("orders#7"), 1)
+    );
+}
+
+#[test]
+fn a_pr_whose_base_branch_is_gone_is_not_behind() {
+    let (picture, calls) = read_on_release(TipRead::NoBranch);
+    assert_eq!((picture.behind_by, picture.compared, calls), (0, None, 1));
+}
+
+#[test]
+fn a_new_head_is_not_behind_when_the_time_ran_out_before_the_base_tip() {
+    let (picture, calls) = out_of_time(on_release(NEW_HEAD), TIP);
+    assert_eq!((picture.behind_by, picture.compared, calls), (0, None, 0));
+}
+
+#[test]
+fn a_cut_compare_keeps_the_count_before() {
+    let (picture, _) = read_on_main(
+        &host_with(TipRead::At(TIP), 1, || Err(cut())),
+        yours(HEAD),
+        &kept_says(HEAD, 3),
+        Duration::from_secs(30),
+        NEW_TIP,
+    );
+    assert_eq!(
+        (picture.behind_by, picture.forked, picture.compared),
+        (
+            3,
+            Some(sha(FORK).short()),
+            kept_says(HEAD, 3).remove("orders#7")
+        )
+    );
+}
+
+#[test]
+fn a_pr_moved_to_another_base_does_not_take_the_count_of_the_old_one() {
+    let (picture, _) = read_on_main(
+        &host(TIP, 0),
+        on_release(HEAD),
+        &kept_says(HEAD, 3),
+        Duration::ZERO,
+        TIP,
+    );
+    assert_eq!((picture.behind_by, picture.compared), (0, None));
+}
+
+#[test]
+fn a_reused_picture_drops_its_old_tip_when_the_base_tip_was_not_read() {
+    let reused = Picture {
+        tip: Some(sha(TIP).short()),
+        ..on_release(HEAD)
+    };
+    let (picture, _) = out_of_time(reused, TIP);
+    assert_eq!((picture.behind_by, picture.tip), (3, None));
+}
+
+#[test]
+fn a_compare_kept_before_its_base_was_named_names_it_once_it_answers() {
+    let kept = kept_into("", HEAD, 3);
+    let picture = read(&host(TIP, 0), yours(HEAD), &kept);
+    assert_eq!(picture.compared, kept_says(HEAD, 3).remove("orders#7"));
 }

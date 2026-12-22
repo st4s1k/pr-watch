@@ -40,7 +40,10 @@ impl TrialRule {
         looked: &Result<Option<TrialLookVerdict>, String>,
         stopped_at_rest: bool,
     ) {
-        let level = picture.forked.is_some() && picture.behind_by == 0;
+        let level = picture
+            .compared
+            .as_ref()
+            .is_some_and(|compared| compared.is_level_with(picture.tip.as_ref()));
         picture.merge_facts.not_compared = looked.is_err() && !level;
         if let Ok(Some(verdict)) = looked {
             picture.main_diff.behind_main = verdict.behind;

@@ -1,5 +1,5 @@
 use crate::common;
-use crate::paneswidth::{draw_card_high, rich_snapshot};
+use crate::paneswidth::rich_snapshot;
 use eframe::egui::accesskit::Role;
 use eframe::egui::{Rect, Shape};
 use egui_kittest::kittest::Queryable;
@@ -54,7 +54,7 @@ pub fn lanes(width: f32, change: impl FnOnce(&mut Value)) -> Harness<'static, Bo
     change(&mut read);
     let mut b = Board::new(read);
     b.folded.clear();
-    draw_card_high(DevCard::Lanes, width, HIGH, b)
+    common::card_alone(DevCard::Lanes, width, HIGH, b)
 }
 
 pub fn with_queue(rows: &[QueueRow]) -> impl FnOnce(&mut Value) + '_ {
@@ -226,7 +226,7 @@ fn released_without_a_release_speaks_of_releases() {
     read["releases"]["rows"] = json!([]);
     let mut b = Board::new(read);
     b.activity_tab = ActivityTab::Released;
-    let words = words_of(&draw_card_high(DevCard::BuildActivity, 480.0, HIGH, b));
+    let words = words_of(&common::card_alone(DevCard::BuildActivity, 480.0, HIGH, b));
     assert!(words.contains(&"No releases yet.".to_string()), "{words:?}");
     assert!(!words.contains(&"Nothing queued.".to_string()));
 }

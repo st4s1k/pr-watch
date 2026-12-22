@@ -5,12 +5,6 @@ use egui_kittest::Harness;
 use prw_dev::controls::Controls;
 use prw_dev::Board;
 
-fn set_up(ctx: &egui::Context) {
-    prw_ui::theme::install(ctx, &prw_ui::theme::SPRING_NIGHT);
-    prw_dev::fonts::Fonts::install(ctx);
-    egui_extras::install_image_loaders(ctx);
-}
-
 fn hover_until_tip(harness: &mut Harness<'_, Board>, pos: egui::Pos2, tip: &str) {
     harness.hover_at(pos);
     harness.run_steps(6);
@@ -25,9 +19,10 @@ fn check_click_hides_then_rehover_shows(
     tip: &str,
     draw: impl FnMut(&mut egui::Ui, &mut Board),
 ) {
-    let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
-        .with_size(vec2(320.0, 140.0))
-        .build_ui_state(draw, Board::new(common::saved()));
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::card_set_up)
+            .with_size(vec2(320.0, 140.0))
+            .build_ui_state(draw, Board::new(common::saved()));
     harness.run_steps(2);
     let pos = harness
         .get_by_role_and_label(Role::Button, label)

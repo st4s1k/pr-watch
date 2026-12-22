@@ -1,5 +1,5 @@
 use crate::common;
-use eframe::egui::{self, accesskit::Role, vec2};
+use eframe::egui::{accesskit::Role, vec2};
 use egui_kittest::kittest::Queryable;
 use prw_dev::away::Away;
 use prw_dev::modebutton::ModeButton;
@@ -31,12 +31,6 @@ impl Drop for TempDir {
     }
 }
 
-fn set_up(ctx: &egui::Context) {
-    theme::install(ctx, &theme::SPRING_NIGHT);
-    prw_dev::fonts::Fonts::install(ctx);
-    egui_extras::install_image_loaders(ctx);
-}
-
 #[test]
 fn away_reads_and_toggles_dev_mode_file() {
     let dir = TempDir::new("away-file");
@@ -59,15 +53,16 @@ fn mode_button_renders_lowercase_and_toggles_file_and_state() {
     let mut board = Board::new(common::saved());
     board.away_file = Some(file.clone());
 
-    let mut harness = prw_ui::kit_harness::builder(&theme::SPRING_NIGHT, set_up)
-        .with_size(vec2(240.0, 80.0))
-        .with_pixels_per_point(2.0)
-        .build_ui_state(
-            |ui, b: &mut Board| {
-                ModeButton::show(ui, b, false);
-            },
-            board,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&theme::SPRING_NIGHT, crate::common::card_set_up)
+            .with_size(vec2(240.0, 80.0))
+            .with_pixels_per_point(2.0)
+            .build_ui_state(
+                |ui, b: &mut Board| {
+                    ModeButton::show(ui, b, false);
+                },
+                board,
+            );
     harness.run_steps(3);
     harness
         .get_by_role_and_label(Role::Button, "normal")
@@ -94,15 +89,16 @@ fn standalone_header_shows_mode_toggle_and_accounts_for_width() {
     let dir = TempDir::new("header");
     board.away_file = Some(dir.file());
 
-    let mut harness = prw_ui::kit_harness::builder(&theme::SPRING_NIGHT, set_up)
-        .with_size(vec2(1200.0, 80.0))
-        .with_pixels_per_point(2.0)
-        .build_ui_state(
-            |ui, b: &mut Board| {
-                header::Header::show(ui, b);
-            },
-            board,
-        );
+    let mut harness =
+        prw_ui::kit_harness::builder(&theme::SPRING_NIGHT, crate::common::card_set_up)
+            .with_size(vec2(1200.0, 80.0))
+            .with_pixels_per_point(2.0)
+            .build_ui_state(
+                |ui, b: &mut Board| {
+                    header::Header::show(ui, b);
+                },
+                board,
+            );
     harness.run_steps(3);
     assert!(harness
         .query_by_role_and_label(Role::Button, "away")

@@ -348,11 +348,7 @@ fn a_row_control_shows_no_title_or_row_tip() {
     r["later"] = json!({"tools": {"rows": [{"title": "A later card", "day": "10-22 23:24", "valuable": "kept", "id": "later-card"}]}});
     common::errors(&mut r, |e| e.rows[0].status = Status::Done);
     let parked = first(&r["parked"]["queue"]["rows"][0]);
-    let row0 = &common::errors_of(&r).unwrap().rows[0];
-    let error = row0.message.strip_prefix(&row0.id).map_or_else(
-        || row0.message.clone(),
-        |w| format!("{} {}", w.trim(), row0.id),
-    );
+    let error = common::error_label(&common::errors_of(&r).unwrap().rows[0]);
     let mut h = common::running(r, &Recorder::new(), WIDE);
     fold(&mut h, "Tools");
     fold(&mut h, "Errors");

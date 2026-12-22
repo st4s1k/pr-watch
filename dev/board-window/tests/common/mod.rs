@@ -96,6 +96,29 @@ fn fixed_load() -> prw_ui::loadreading::Reading {
     prw_ui::loadreading::Reading::parse([2.0; 3], 8, 16.0, &none, |_| false)
 }
 
+pub fn card_set_up(ctx: &egui::Context) {
+    prw_dev::fonts::Fonts::install(ctx);
+    egui_extras::install_image_loaders(ctx);
+}
+
+pub fn card_alone(
+    card: prw_dev::panes::DevCard,
+    width: f32,
+    height: f32,
+    board: Board,
+) -> Harness<'static, Board> {
+    let mut h = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, |ctx| {
+        card_set_up(ctx);
+        prw_ui::collision::watch(ctx);
+    })
+    .with_size(egui::vec2(width, height))
+    .with_pixels_per_point(2.0)
+    .allow_missing_glyphs()
+    .build_ui_state(move |ui, b: &mut Board| card.draw(ui, b), board);
+    h.run_steps(4);
+    h
+}
+
 fn drawn_in(builder: HarnessBuilder<Board>, board: Board, width: f32) -> Harness<'static, Board> {
     let mut h = builder
         .with_size(egui::vec2(width, 900.0))

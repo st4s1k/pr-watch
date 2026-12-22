@@ -1,6 +1,5 @@
 use crate::common::{self, saved};
 use crate::lanehead::runner;
-use eframe::egui;
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_dev::cards::fit_title;
@@ -85,24 +84,7 @@ fn building_bugs() -> serde_json::Value {
 }
 
 fn lanes(width: f32) -> Harness<'static, Board> {
-    let mut set_up = false;
-    let mut h = Harness::builder()
-        .with_size(egui::vec2(width, 2400.0))
-        .with_pixels_per_point(2.0)
-        .allow_missing_glyphs()
-        .build_ui_state(
-            move |ui, b: &mut Board| {
-                if !set_up {
-                    prw_ui::theme::install(ui.ctx(), &prw_ui::theme::SPRING_NIGHT);
-                    prw_dev::fonts::Fonts::install(ui.ctx());
-                    set_up = true;
-                }
-                DevCard::Lanes.draw(ui, b);
-            },
-            Board::new(building_bugs()),
-        );
-    h.run_steps(4);
-    h
+    common::card_alone(DevCard::Lanes, width, 2400.0, Board::new(building_bugs()))
 }
 
 fn title_row(h: &Harness<'static, Board>) -> Vec<String> {

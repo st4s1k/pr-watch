@@ -725,23 +725,12 @@ fn invalid_and_missing_topic_states_appear_in_build_errors() {
 
 #[test]
 fn what_happened_takes_width_and_shows_words_before_id() {
-    let mut set_up = false;
-    let mut h = egui_kittest::Harness::builder()
-        .with_size(eframe::egui::vec2(377.0, 900.0))
-        .with_pixels_per_point(2.0)
-        .allow_missing_glyphs()
-        .build_ui_state(
-            move |ui, b: &mut Board| {
-                if !set_up {
-                    prw_ui::theme::install(ui.ctx(), &prw_ui::theme::SPRING_NIGHT);
-                    prw_dev::fonts::Fonts::install(ui.ctx());
-                    set_up = true;
-                }
-                prw_dev::panes::DevCard::BuildAlerts.draw(ui, b);
-            },
-            Board::new(saved()),
-        );
-    h.run_steps(4);
+    let h = crate::common::card_alone(
+        prw_dev::panes::DevCard::BuildAlerts,
+        377.0,
+        900.0,
+        Board::new(saved()),
+    );
     assert!(
         h.query_all_by_label("Check now").next().is_none(),
         "BuildAlerts pane must not show Check now"

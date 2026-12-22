@@ -311,24 +311,7 @@ fn needs_you_long_title_never_overlaps_discuss_and_shows_one_tooltip() {
         }
         b.tools = Some(w.0.clone());
         b.topics = Some(prw_dev::topics::open(&w.0));
-        let mut set_up = false;
-        let mut h = egui_kittest::Harness::builder()
-            .with_size(eframe::egui::vec2(width, 900.0))
-            .with_pixels_per_point(2.0)
-            .allow_missing_glyphs()
-            .build_ui_state(
-                move |ui, b: &mut Board| {
-                    if !set_up {
-                        prw_ui::theme::install(ui.ctx(), &prw_ui::theme::SPRING_NIGHT);
-                        prw_dev::fonts::Fonts::install(ui.ctx());
-                        prw_ui::collision::watch(ui.ctx());
-                        set_up = true;
-                    }
-                    prw_dev::panes::DevCard::Topics.draw(ui, b);
-                },
-                b,
-            );
-        h.run_steps(4);
+        let mut h = common::card_alone(prw_dev::panes::DevCard::Topics, width, 900.0, b);
         prw_ui::collision::assert_no_collisions(
             &h.ctx,
             &h.output().shapes,
@@ -389,23 +372,7 @@ fn topics_pane_draws_no_inner_topics_head_and_keeps_facts_and_digs() {
     let mut b = Board::new(saved());
     b.tools = Some(w.0.clone());
     b.topics = Some(prw_dev::topics::open(&w.0));
-    let mut set_up = false;
-    let mut h = egui_kittest::Harness::builder()
-        .with_size(eframe::egui::vec2(500.0, 900.0))
-        .with_pixels_per_point(2.0)
-        .allow_missing_glyphs()
-        .build_ui_state(
-            move |ui, b: &mut Board| {
-                if !set_up {
-                    prw_ui::theme::install(ui.ctx(), &prw_ui::theme::SPRING_NIGHT);
-                    prw_dev::fonts::Fonts::install(ui.ctx());
-                    set_up = true;
-                }
-                prw_dev::panes::DevCard::Topics.draw(ui, b);
-            },
-            b,
-        );
-    settle(&mut h);
+    let h = common::card_alone(prw_dev::panes::DevCard::Topics, 500.0, 900.0, b);
     assert_eq!(
         h.query_all_by_label("Topics").count(),
         0,

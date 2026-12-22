@@ -158,35 +158,7 @@ pub fn rich_snapshot(tools_dir: Option<&PathBuf>) -> Value {
 }
 
 pub fn draw_card(card: DevCard, width: f32, board: Board) -> Harness<'static, Board> {
-    draw_card_high(card, width, 1600.0, board)
-}
-
-pub fn draw_card_high(
-    card: DevCard,
-    width: f32,
-    height: f32,
-    board: Board,
-) -> Harness<'static, Board> {
-    let mut set_up = false;
-    let mut h = Harness::builder()
-        .with_size(egui::vec2(width, height))
-        .with_pixels_per_point(2.0)
-        .allow_missing_glyphs()
-        .build_ui_state(
-            move |ui, b: &mut Board| {
-                if !set_up {
-                    prw_ui::theme::install(ui.ctx(), &prw_ui::theme::SPRING_NIGHT);
-                    prw_dev::fonts::Fonts::install(ui.ctx());
-                    egui_extras::install_image_loaders(ui.ctx());
-                    prw_ui::collision::watch(ui.ctx());
-                    set_up = true;
-                }
-                card.draw(ui, b);
-            },
-            board,
-        );
-    h.run_steps(4);
-    h
+    crate::common::card_alone(card, width, 1600.0, board)
 }
 
 pub fn make_board(tools_dir: Option<&PathBuf>, tab: ActivityTab) -> Board {
@@ -456,7 +428,7 @@ fn lanes_done_board() -> Board {
 
 #[test]
 fn d21_done_used_and_commit_have_8px_gap() {
-    let h = draw_card_high(DevCard::Lanes, 1600.0, 2400.0, lanes_done_board());
+    let h = crate::common::card_alone(DevCard::Lanes, 1600.0, 2400.0, lanes_done_board());
     let done_frame = common::card(&h, "FEATURES DONE").frame;
     let used_head = h
         .query_all(By::new().label("Used").role(Role::Button))
@@ -530,7 +502,7 @@ fn collect_text_positions(
 
 #[test]
 fn d4_lanes_cells_aligned_to_whole_pixels() {
-    let h = draw_card_high(DevCard::Lanes, 1200.0, 2400.0, lanes_done_board());
+    let h = crate::common::card_alone(DevCard::Lanes, 1200.0, 2400.0, lanes_done_board());
     let mut texts = Vec::new();
     collect_text_positions(&h.output().shapes, &mut texts);
     let done_frame = common::card(&h, "FEATURES DONE").frame;
@@ -551,7 +523,7 @@ fn d4_lanes_cells_aligned_to_whole_pixels() {
 
 #[test]
 fn d12_lanes_and_runners_row_pitch_is_22px() {
-    let h_lanes = draw_card_high(DevCard::Lanes, 1200.0, 2400.0, lanes_done_board());
+    let h_lanes = crate::common::card_alone(DevCard::Lanes, 1200.0, 2400.0, lanes_done_board());
     let r0 = h_lanes.get_by_label_contains("First done item").rect();
     let r1 = h_lanes.get_by_label_contains("Second done item").rect();
     let done_pitch = r1.center().y - r0.center().y;
@@ -577,7 +549,7 @@ fn d12_lanes_and_runners_row_pitch_is_22px() {
 #[test]
 fn d9_narrow_lanes_drops_minor_columns_and_keeps_title_readable() {
     let b_narrow = lanes_done_board();
-    let h_narrow = draw_card_high(DevCard::Lanes, 520.0, 2400.0, b_narrow);
+    let h_narrow = crate::common::card_alone(DevCard::Lanes, 520.0, 2400.0, b_narrow);
     for gone in ["Model", "Effort", "Est.", "Used"] {
         assert!(
             h_narrow.query_all_by_label(gone).next().is_none(),
@@ -598,7 +570,7 @@ fn d9_narrow_lanes_drops_minor_columns_and_keeps_title_readable() {
         }
     }
 
-    let h_wide = draw_card_high(DevCard::Lanes, 1600.0, 2400.0, lanes_done_board());
+    let h_wide = crate::common::card_alone(DevCard::Lanes, 1600.0, 2400.0, lanes_done_board());
     for kept in ["Model", "Effort", "Est.", "Used", "Title", "Priority"] {
         assert!(
             h_wide.query_all_by_label(kept).next().is_some(),

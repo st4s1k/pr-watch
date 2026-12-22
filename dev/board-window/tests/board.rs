@@ -1391,22 +1391,7 @@ fn opened_row_wheel_scrolls_outer_board_and_activity_tab_change_closes_row() {
     let mut b = Board::new(saved());
     b.activity_tab = ActivityTab::Released;
     b.opened = Some(("RELEASED".into(), "Some release".into()));
-    let mut set_up = false;
-    let mut act = Harness::builder()
-        .with_size(egui::vec2(700.0, 500.0))
-        .with_pixels_per_point(2.0)
-        .build_ui_state(
-            move |ui, b: &mut Board| {
-                if !set_up {
-                    prw_ui::theme::install(ui.ctx(), &prw_ui::theme::SPRING_NIGHT);
-                    prw_dev::fonts::Fonts::install(ui.ctx());
-                    set_up = true;
-                }
-                DevCard::BuildActivity.draw(ui, b);
-            },
-            b,
-        );
-    settle(&mut act);
+    let mut act = common::card_alone(DevCard::BuildActivity, 700.0, 500.0, b);
     act.get_by_label("Runners").click();
     settle(&mut act);
     assert!(

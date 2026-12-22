@@ -73,24 +73,19 @@ fn single_line_button_max(ctx: &egui::Context) -> f32 {
     (line + 2.0 * style.spacing.button_padding.y).max(style.spacing.interact_size.y) + 4.0
 }
 
-fn set_up(ctx: &egui::Context) {
-    prw_ui::theme::install(ctx, &prw_ui::theme::SPRING_NIGHT);
-    prw_dev::fonts::Fonts::install(ctx);
-    egui_extras::install_image_loaders(ctx);
-}
-
 #[test]
 fn runners_head_keeps_pause_all_and_stop_all_on_one_line() {
     for width in [140.0, 220.0] {
-        let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
-            .with_size(vec2(width, 220.0))
-            .with_pixels_per_point(2.0)
-            .build_ui_state(
-                |ui, b: &mut Board| {
-                    runners::body(ui, b);
-                },
-                Board::new(common::saved()),
-            );
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::card_set_up)
+                .with_size(vec2(width, 220.0))
+                .with_pixels_per_point(2.0)
+                .build_ui_state(
+                    |ui, b: &mut Board| {
+                        runners::body(ui, b);
+                    },
+                    Board::new(common::saved()),
+                );
         harness.run_steps(3);
         let max_h = single_line_button_max(&harness.ctx);
         for label in ["Stop all", "Pause all"] {
@@ -107,18 +102,19 @@ fn runners_head_keeps_pause_all_and_stop_all_on_one_line() {
 #[test]
 fn done_button_keeps_its_label_on_one_line() {
     for width in [60.0, 80.0] {
-        let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, set_up)
-            .with_size(vec2(width, 120.0))
-            .with_pixels_per_point(2.0)
-            .build_ui_state(
-                |ui, b: &mut Board| {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label("Ok");
-                        donebutton::show(ui, b);
-                    });
-                },
-                Board::new(common::saved()),
-            );
+        let mut harness =
+            prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::card_set_up)
+                .with_size(vec2(width, 120.0))
+                .with_pixels_per_point(2.0)
+                .build_ui_state(
+                    |ui, b: &mut Board| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label("Ok");
+                            donebutton::show(ui, b);
+                        });
+                    },
+                    Board::new(common::saved()),
+                );
         harness.run_steps(3);
         let max_h = single_line_button_max(&harness.ctx);
         let rect = harness

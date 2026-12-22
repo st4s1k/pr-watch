@@ -1,6 +1,7 @@
 use crate::accounts::{Accounts, JiraAccount};
 use crate::prw::Prw;
 use crate::reading::Reading;
+use crate::settingrow::SettingRow;
 use crate::settings::{Settings, SettingsAsk, SettingsState};
 use eframe::egui::{RichText, TextEdit, Ui};
 use prw_ui::controls::{self, Kind};
@@ -162,11 +163,10 @@ impl JiraSection<'_> {
 
     fn email_field(&mut self, ui: &mut Ui, jira: &JiraAccount, busy: bool) {
         ui.add_space(theme::KIT_SECTION_GAP);
-        Settings::field_row(
+        SettingRow::field("Work email", "The email address you sign in to Jira with.").show(
             ui,
-            "Work email",
-            "The email address you sign in to Jira with.",
-            |ui, email_label_id| {
+            |_| {},
+            |ui, email_label_id, _| {
                 let mut email = self
                     .settings
                     .jira
@@ -197,11 +197,10 @@ impl JiraSection<'_> {
         } else {
             "API token"
         };
-        Settings::field_row(
+        SettingRow::field("API token", "Atlassian API token for Jira access.").show(
             ui,
-            "API token",
-            "Atlassian API token for Jira access.",
-            |ui, token_label_id| {
+            |_| {},
+            |ui, token_label_id, _| {
                 let token_res = ui
                     .add_enabled(
                         !busy,

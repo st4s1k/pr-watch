@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings lines up at any width
+
+- **Fixed** In Settings, each control now stands on the line of its name, however many lines its help takes. A switch or a number no longer makes its help wrap early in a narrow window. Every section starts at the same height.
+- **Fixed** A limit left empty shows its whole "no limit". A value that breaks its rule is red until you type it again.
+- **Fixed** Jira moves, Reference repos and Effective settings say their name once, and the heads of a table stand over their words.
+- **Changed** In Settings › Accounts, the GitHub and Jira heads are larger than the names of their rows.
+
 ### A new ticket's draft says what its links and its button do
 
 - **Changed** Discard on a draft is red, like the other buttons that delete.

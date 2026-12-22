@@ -3,7 +3,7 @@ use crate::common;
 use crate::common::Told;
 use common::fixed::WORLD;
 use common::watching::{
-    fields_world, usage_world, window_sized, words_of, Watching, CHAT_DRAFT_WORLD,
+    accounts_world, fields_world, usage_world, window_sized, words_of, Watching, CHAT_DRAFT_WORLD,
 };
 use eframe::egui::{self, vec2, Pos2, Rect, Role};
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -75,12 +75,34 @@ fn detail_steps_have_no_overlap_at_480_and_520_window() {
     }
 }
 
+const SETTINGS_SECTIONS: [Section; 5] = [
+    Section::General,
+    Section::Accounts,
+    Section::Reviews,
+    Section::MyPrs,
+    Section::Tickets,
+];
+
+fn settings_widths() -> [f32; 4] {
+    let two_columns_from =
+        theme::SETTINGS_NARROW + 2.0 * (theme::MODAL_EDGE + f32::from(theme::DIALOG_PAD));
+    let [narrowest, narrow] = NARROW_WIDTHS;
+    [
+        narrowest,
+        narrow,
+        two_columns_from - 20.0,
+        two_columns_from + 20.0,
+    ]
+}
+
 #[test]
-fn settings_general_and_reviews_have_no_overlap_at_480_and_520_window() {
-    for width in NARROW_WIDTHS {
-        for section in [Section::General, Section::Reviews] {
+fn every_section_of_settings_has_no_overlap_in_a_narrow_window_and_around_its_two_layouts() {
+    for width in settings_widths() {
+        for section in SETTINGS_SECTIONS {
             let (prw, _) = Watching::new();
-            let prw = prw.field_answers(vec![Ok(fields_world())]);
+            let prw = prw
+                .field_answers(vec![Ok(fields_world())])
+                .with_accounts(accounts_world());
             let mut harness = window_sized(
                 &format!("narrow-settings-{section:?}-{width}.json"),
                 prw,

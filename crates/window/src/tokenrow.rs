@@ -1,5 +1,6 @@
 use crate::prw::Prw;
 use crate::reading::Reading;
+use crate::settingrow::SettingRow;
 use crate::settings::Settings;
 use eframe::egui::{RichText, TextEdit, Ui};
 use prw_core::tokens::TokenPlace;
@@ -95,17 +96,22 @@ impl TokenRow<'_> {
             .changed()
         } else {
             let help = format!("Personal access token for {}.", self.host);
-            Settings::field_row(ui, "Token", &help, |ui, label_id| {
-                ui.add_enabled(
-                    !busy,
-                    TextEdit::singleline(self.tokens.draft(self.host))
-                        .password(true)
-                        .hint_text("Paste a token")
-                        .desired_width(theme::KIT_PREVIEW_MIN),
-                )
-                .labelled_by(label_id)
-                .changed()
-            })
+            let row = SettingRow::field("Token", &help).show(
+                ui,
+                |_| {},
+                |ui, label_id, _| {
+                    ui.add_enabled(
+                        !busy,
+                        TextEdit::singleline(self.tokens.draft(self.host))
+                            .password(true)
+                            .hint_text("Paste a token")
+                            .desired_width(theme::KIT_PREVIEW_MIN),
+                    )
+                    .labelled_by(label_id)
+                    .changed()
+                },
+            );
+            row.control
         };
         if changed {
             self.tokens.results.remove(self.host);

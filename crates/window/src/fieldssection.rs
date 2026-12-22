@@ -1,28 +1,41 @@
 use crate::accounts::Login;
 use crate::claudesection::ClaudeSection;
 use crate::fields::{FieldKind, FieldPart, FieldSetting};
+use crate::fold::Fold;
 use crate::folds::Folds;
 use crate::presetsection::PresetsSection;
 use crate::providerrules::ProviderRulesSection;
 use crate::reposection::ReposSection;
 use crate::rulesection::RulesSection;
+use crate::settingrow::{SettingRow, Side};
 use crate::settings::{ReposTab, Section, SettingsAsk, SettingsState};
 use crate::signinbox::SignInBox;
 use crate::statusessection::StatusesSection;
 use crate::tools::ToolKey;
-use eframe::egui::{self, Align, Label, Layout, RichText, Sense, Ui};
+use eframe::egui::{self, Label, RichText, Sense, Ui};
 use egui_extras::Column;
 use prw_ui::controls::{self, Barred};
+use prw_ui::parts;
 use prw_ui::tables::TableParts;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
 use std::borrow::Cow;
 
-const SECTION_LINKS: [(&str, &str, Section); 1] = [(
-    "tickets.ask_reviewers",
-    "Groups \u{203a}",
-    Section::ReposRules,
-)];
+const SEVERAL_ROOM: f32 = 280.0;
+
+struct SectionLink {
+    key: &'static str,
+    words: &'static str,
+    section: Section,
+    tab: ReposTab,
+}
+
+const SECTION_LINKS: [SectionLink; 1] = [SectionLink {
+    key: "tickets.ask_reviewers",
+    words: "Groups \u{203a}",
+    section: Section::ReposRules,
+    tab: ReposTab::GroupsPresets,
+}];
 
 pub struct FieldsSection<'a> {
     pub settings: &'a mut SettingsState,
@@ -37,7 +50,7 @@ impl FieldsSection<'_> {
             return;
         };
         let all = fields.section(self.key);
-        let finding = !self.settings.find.trim().is_empty();
+        let finding = self.is_finding();
         if all.is_empty() && finding {
             let t = theme::tokens(ui.ctx());
             let find = self.settings.find.trim();
@@ -76,23 +89,13 @@ impl FieldsSection<'_> {
                 .copied()
                 .filter(|s| s.fold == fold_name)
                 .collect();
-            self.named_fold(ui, fold_name, &group_items, finding, asks);
+            self.named_fold(ui, fold_name, &group_items, asks);
         }
 
         if advanced.is_empty() {
             return;
         }
-        ui.add_space(theme::KIT_SECTION_GAP);
-        let fold = Folds::advanced(self.key);
-        let was = self.folds.open(&fold, false) || finding;
-        let mut open = was;
-        widgets::fold_header(ui, "Advanced", "", FoldNote::default(), None, &mut open);
-        if open != was && !finding {
-            self.folds.keep(&fold, open);
-        }
-        if open {
-            self.list(ui, &advanced, asks);
-        }
+        self.fold(ui, &Folds::advanced(self.key), "Advanced", &advanced, asks);
     }
 
     fn repos_tab_strip(&mut self, ui: &mut Ui) {
@@ -105,6 +108,7 @@ impl FieldsSection<'_> {
             }
         });
         ui.separator();
+        ui.add_space(theme::KIT_SECTION_GAP);
     }
 
     fn claude_plain(
@@ -137,7 +141,10 @@ impl FieldsSection<'_> {
                 .iter()
                 .any(|p| p.key == "sessions.cli" || p.key == "sessions.usage_fallback")
         });
-        self.list(ui, &provider_fields, asks);
+        if !provider_fields.is_empty() {
+            ui.add_space(theme::KIT_SECTION_GAP);
+            self.list(ui, &provider_fields, asks);
+        }
         let (claude_in, agy_in) = accounts.unwrap_or((true, true));
         ProviderRulesSection {
             settings: self.settings,
@@ -145,7 +152,10 @@ impl FieldsSection<'_> {
             agy_signed_in: agy_in,
         }
         .ui(ui, asks);
-        self.list(ui, &other_fields, asks);
+        if !other_fields.is_empty() {
+            ui.add_space(theme::KIT_SECTION_GAP);
+            self.list(ui, &other_fields, asks);
+        }
     }
 
     fn named_fold(
@@ -153,13 +163,8 @@ impl FieldsSection<'_> {
         ui: &mut Ui,
         fold_name: &str,
         items: &[&FieldSetting],
-        finding: bool,
         asks: &mut Vec<SettingsAsk>,
     ) {
-        ui.add_space(theme::KIT_SECTION_GAP);
-        let fold = Folds::named(self.key, fold_name);
-        let was = self.folds.open(&fold, false) || finding;
-        let mut open = was;
         let title = if fold_name == "Jira moves" {
             let steps = items
                 .first()
@@ -168,13 +173,33 @@ impl FieldsSection<'_> {
         } else {
             fold_name.to_string()
         };
-        widgets::fold_header(ui, &title, "", FoldNote::default(), None, &mut open);
+        self.fold(ui, &Folds::named(self.key, fold_name), &title, items, asks);
+    }
+
+    fn fold(
+        &mut self,
+        ui: &mut Ui,
+        fold: &Fold<'_>,
+        title: &str,
+        items: &[&FieldSetting],
+        asks: &mut Vec<SettingsAsk>,
+    ) {
+        ui.add_space(theme::KIT_SECTION_GAP);
+        let finding = self.is_finding();
+        let was = self.folds.open(fold, false) || finding;
+        let mut open = was;
+        widgets::fold_header(ui, title, "", FoldNote::default(), None, &mut open);
         if open != was && !finding {
-            self.folds.keep(&fold, open);
+            self.folds.keep(fold, open);
         }
         if open {
+            ui.add_space(theme::KIT_SECTION_GAP);
             self.list(ui, items, asks);
         }
+    }
+
+    fn is_finding(&self) -> bool {
+        !self.settings.find.trim().is_empty()
     }
 
     fn jira_move_steps(setting: &FieldSetting) -> usize {
@@ -280,8 +305,10 @@ impl FieldsSection<'_> {
 
     fn list(&mut self, ui: &mut Ui, settings: &[&FieldSetting], asks: &mut Vec<SettingsAsk>) {
         let t = theme::tokens(ui.ctx());
-        for setting in settings {
-            ui.add_space(theme::KIT_SECTION_GAP);
+        for (at, setting) in settings.iter().enumerate() {
+            if at > 0 {
+                ui.add_space(theme::KIT_SECTION_GAP);
+            }
             if !setting.group.is_empty() {
                 ui.add_space(theme::ROW_GAP);
                 let (line, _) = ui.allocate_exact_size(
@@ -305,42 +332,35 @@ impl FieldsSection<'_> {
         }
     }
 
-    fn name_with_info(ui: &mut Ui, name: &str, more: &str, clickable: bool) -> egui::Response {
-        let label = if clickable {
-            controls::checkbox_label(ui, name, true)
-        } else {
-            let t = theme::tokens(ui.ctx());
-            ui.label(
-                RichText::new(name)
-                    .font(theme::semibold(theme::BODY))
-                    .color(t.text),
-            )
-        };
+    fn name_with_info(ui: &mut Ui, name: &str, more: &str) -> egui::Response {
+        let label = SettingRow::name_label(ui, name);
         controls::info_icon(ui, name, more);
         label
     }
 
     fn help_with_info(ui: &mut Ui, name: &str, help: &str, more: &str) {
+        ui.add_space(theme::ROW_GAP);
         ui.horizontal_wrapped(|ui| {
-            Self::help(ui, help);
+            ui.label(RichText::new(help).color(theme::tokens(ui.ctx()).muted));
             controls::info_icon(ui, name, more);
         });
     }
 
     fn tool_setting(&mut self, ui: &mut Ui, setting: &FieldSetting, asks: &mut Vec<SettingsAsk>) {
-        let hide_heading = self.key == "repos"
-            && self.settings.find.trim().is_empty()
+        let tab_says_it = self.key == "repos"
+            && !self.is_finding()
             && self.settings.repos_tab == ReposTab::Repos
             && setting
                 .parts
                 .iter()
                 .any(|part| part.kind == FieldKind::Repos);
+        let hide_heading = tab_says_it || setting.fold == setting.name;
         let label_id = if hide_heading {
             Self::help_with_info(ui, &setting.name, &setting.help, &setting.more);
             ui.scope_id()
         } else {
             let label = ui
-                .horizontal(|ui| Self::name_with_info(ui, &setting.name, &setting.more, false))
+                .horizontal(|ui| Self::name_with_info(ui, &setting.name, &setting.more))
                 .inner;
             Self::help(ui, &setting.help);
             label.id
@@ -360,7 +380,6 @@ impl FieldsSection<'_> {
 
     fn setting(&mut self, ui: &mut Ui, setting: &FieldSetting, asks: &mut Vec<SettingsAsk>) {
         crate::profile_fn!();
-        let t = theme::tokens(ui.ctx());
         if setting.parts.iter().any(|part| part.kind.is_tool()) {
             self.tool_setting(ui, setting, asks);
             return;
@@ -370,75 +389,44 @@ impl FieldsSection<'_> {
             .parts
             .first()
             .filter(|part| part.kind == FieldKind::Switch && part.live);
-        let clickable = lead_switch.is_some();
-        let total = ui.available_width();
-        let right_reserve = if setting.parts.len() > 1 {
-            280.0
-        } else if setting
-            .parts
-            .first()
-            .is_some_and(|p| p.kind == FieldKind::Text)
-        {
-            theme::KIT_PREVIEW_MIN + theme::SECTION_GAP
-        } else if setting
-            .parts
-            .first()
-            .is_some_and(|p| p.kind == FieldKind::Switch)
-        {
-            ui.spacing().interact_size.y.max(ui.spacing().icon_width) + theme::SECTION_GAP
-        } else {
-            210.0
-        };
-        let mut label_id = ui.scope_id();
-        let mut label_clicked = false;
         let asks_before = asks.len();
-        if let Some(left_w) = crate::settings::Settings::field_row_split(total, right_reserve) {
-            ui.horizontal(|ui| {
-                ui.allocate_ui_with_layout(
-                    egui::vec2(left_w, 0.0),
-                    Layout::top_down(Align::Min),
-                    |ui| {
-                        ui.set_min_width(left_w);
-                        ui.horizontal_wrapped(|ui| {
-                            let label =
-                                Self::name_with_info(ui, &setting.name, &setting.more, clickable);
-                            label_id = label.id;
-                            label_clicked = label.clicked();
-                            if let [part] = setting.parts.as_slice() {
-                                self.section_link(ui, &part.key);
-                            }
-                        });
-                        if !setting.help.is_empty() {
-                            ui.label(RichText::new(&setting.help).color(t.muted));
-                        }
-                    },
-                );
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        let row = SettingRow {
+            name: &setting.name,
+            help: &setting.help,
+            more: &setting.more,
+            presses: lead_switch.is_some(),
+            room: self.control_room(ui, setting),
+        };
+        let link = match setting.parts.as_slice() {
+            [part] => SECTION_LINKS.iter().find(|link| link.key == part.key),
+            _ => None,
+        };
+        let mut followed = false;
+        let shown = row.show(
+            ui,
+            |ui| {
+                followed = link.is_some_and(|link| widgets::link(ui, link.words, false).clicked());
+            },
+            |ui, label, side| match side {
+                Side::Right => {
                     for part in setting.parts.iter().rev() {
-                        self.part_row(ui, setting, part, label_id, asks, true);
+                        self.part_row(ui, setting, part, label, asks, side);
                     }
-                });
-            });
-        } else {
-            ui.horizontal_wrapped(|ui| {
-                let label = Self::name_with_info(ui, &setting.name, &setting.more, clickable);
-                label_id = label.id;
-                label_clicked = label.clicked();
-                if let [part] = setting.parts.as_slice() {
-                    self.section_link(ui, &part.key);
                 }
-            });
-            if !setting.help.is_empty() {
-                ui.label(RichText::new(&setting.help).color(t.muted));
-            }
-            ui.add_space(theme::ROW_GAP);
-            ui.horizontal_wrapped(|ui| {
-                for part in &setting.parts {
-                    self.part_row(ui, setting, part, label_id, asks, false);
+                Side::Under => {
+                    ui.horizontal_wrapped(|ui| {
+                        for part in &setting.parts {
+                            self.part_row(ui, setting, part, label, asks, side);
+                        }
+                    });
                 }
-            });
+            },
+        );
+        if let Some(link) = link.filter(|_| followed) {
+            self.settings.section = link.section;
+            self.settings.repos_tab = link.tab;
         }
-        if label_clicked && asks.len() == asks_before {
+        if shown.pressed && asks.len() == asks_before {
             if let Some(part) = lead_switch {
                 let on = self.shown(part) != "true";
                 asks.push(SettingsAsk::Set {
@@ -452,14 +440,16 @@ impl FieldsSection<'_> {
         }
     }
 
-    fn section_link(&mut self, ui: &mut Ui, key: &str) {
-        for (_, words, section) in SECTION_LINKS.iter().filter(|(own, _, _)| *own == key) {
-            if widgets::link(ui, words, false).clicked() {
-                self.settings.section = *section;
-                if *section == Section::ReposRules {
-                    self.settings.repos_tab = ReposTab::GroupsPresets;
-                }
+    fn control_room(&self, ui: &Ui, setting: &FieldSetting) -> f32 {
+        match setting.parts.as_slice() {
+            [part] if part.kind == FieldKind::Text => theme::KIT_PREVIEW_MIN,
+            [part] if part.kind == FieldKind::Switch => SettingRow::checkbox_room(ui),
+            [part] if part.kind == FieldKind::Number => theme::KEY_FACE_WIDTH,
+            [part] => {
+                let arrow = ui.spacing().icon_width + ui.spacing().icon_spacing;
+                Self::framed_width(ui, part.words(self.shown(part))) + arrow
             }
+            _ => SEVERAL_ROOM,
         }
     }
 
@@ -515,6 +505,7 @@ impl FieldsSection<'_> {
                     for what in &whats {
                         header.col(|ui| {
                             TableParts::head_cell(ui);
+                            ui.add_space(ui.spacing().button_padding.x);
                             ui.label(RichText::new(capital(what)).color(t.muted));
                         });
                     }
@@ -547,7 +538,7 @@ impl FieldsSection<'_> {
         part: &FieldPart,
         name: egui::Id,
         asks: &mut Vec<SettingsAsk>,
-        rtl: bool,
+        side: Side,
     ) {
         let t = theme::tokens(ui.ctx());
         let has_label = setting.parts.len() > 1 && !part.label.is_empty();
@@ -556,7 +547,7 @@ impl FieldsSection<'_> {
         } else {
             name
         };
-        if rtl {
+        if side == Side::Right {
             if let Some(unit) = part.unit() {
                 ui.label(RichText::new(unit).color(t.muted));
             }
@@ -618,16 +609,7 @@ impl FieldsSection<'_> {
         ui.add_enabled_ui(part.live, |ui| match part.kind {
             FieldKind::Switch => {
                 let mut on = self.shown(part) == "true";
-                let res = controls::checkbox(ui, &mut on, "");
-                res.widget_info(|| {
-                    egui::WidgetInfo::selected(
-                        egui::accesskit::Role::CheckBox,
-                        ui.is_enabled(),
-                        on,
-                        access.as_ref(),
-                    )
-                });
-                if res.labelled_by(label).changed() {
+                if SettingRow::checkbox(ui, &mut on, &access, label) {
                     asks.push(SettingsAsk::Set {
                         key: part.key.clone(),
                         value: on.to_string(),
@@ -666,7 +648,7 @@ impl FieldsSection<'_> {
                 let width = if part.kind == FieldKind::Text {
                     theme::KIT_PREVIEW_MIN.min(ui.available_width())
                 } else {
-                    theme::KIT_FIELD_WIDTH / 3.0
+                    Self::short_width(ui, &part.default)
                 };
                 if several && !part.label.is_empty() {
                     self.labeled_edit(ui, part, width, asks);
@@ -685,6 +667,15 @@ impl FieldsSection<'_> {
             | FieldKind::Groups
             | FieldKind::Tool => {}
         });
+    }
+
+    fn framed_width(ui: &Ui, words: &str) -> f32 {
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        (parts::text_width(ui.ctx(), words, font) + 2.0 * ui.spacing().button_padding.x).ceil()
+    }
+
+    fn short_width(ui: &Ui, hint: &str) -> f32 {
+        Self::framed_width(ui, hint).max(theme::KIT_FIELD_WIDTH / 3.0)
     }
 
     fn labeled_edit(

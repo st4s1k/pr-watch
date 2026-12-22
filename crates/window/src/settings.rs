@@ -1,5 +1,5 @@
 use crate::accounts::{Access, Accounts};
-use crate::appearance::{Appearance, AppearanceSection, AppearanceState};
+use crate::appearance::{Appearance, AppearanceSection, AppearanceState, LookRow};
 use crate::fields::FieldsState;
 use crate::fieldssection::FieldsSection;
 use crate::folds::Folds;
@@ -9,6 +9,7 @@ use crate::longlist::LongList;
 use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::savequeue::SaveQueue;
+use crate::settingrow::SettingRow;
 use crate::tokenrow::{GithubTokens, TokenRow};
 use crate::tools::{ToolAsk, Tools};
 use crate::undodialog::UndoDialog;
@@ -788,6 +789,7 @@ impl SettingsState {
         let mut text = Cow::Borrowed(self.drafts.get(key).map_or(saved, String::as_str));
         let field = TextEdit::singleline(&mut text)
             .hint_text(hint)
+            .text_color_opt(self.field_error(key).map(|_| theme::tokens(ui.ctx()).red))
             .desired_width(width);
         let res = attach(ui.add_enabled(!saving, field), &text);
         let typed = res.changed().then(|| text.into_owned());
@@ -1082,7 +1084,7 @@ impl Settings<'_> {
         let t = theme::tokens(ui.ctx());
         ui.label(
             RichText::new(name)
-                .font(theme::semibold(theme::BODY))
+                .font(theme::semibold(theme::HEADING))
                 .color(t.text),
         );
         ui.add_space(theme::ROW_GAP);
@@ -1112,14 +1114,17 @@ impl Settings<'_> {
             AppearanceSection {
                 settings: self.state,
             }
-            .ui(ui, asks);
-            ui.add_space(theme::KIT_SECTION_GAP);
-            ui.separator();
+            .ui(ui, &LookRow::ALL, asks);
         }
         if self.state.fields.answer.is_none() {
             ui.add_space(theme::ROW_GAP);
             Self::unread(ui, self.state.fields.failed.as_ref(), asks);
             return false;
+        }
+        if show_look {
+            ui.add_space(theme::KIT_SECTION_GAP);
+            ui.separator();
+            ui.add_space(theme::KIT_SECTION_GAP);
         }
         FieldsSection {
             settings: self.state,
@@ -1128,7 +1133,7 @@ impl Settings<'_> {
         }
         .ui(ui, asks);
         if find.is_empty() {
-            ui.add_space(theme::SECTION_GAP);
+            ui.add_space(theme::KIT_SECTION_GAP);
             if self.state.update_check.ui(ui) {
                 asks.push(SettingsAsk::CheckUpdates);
             }
@@ -1231,67 +1236,6 @@ impl Settings<'_> {
         }
     }
 
-    pub(crate) fn field_row_split(total: f32, right_reserve: f32) -> Option<f32> {
-        let min_label = theme::KEY_LABEL_WIDTH;
-        if total < min_label + right_reserve + theme::SECTION_GAP {
-            return None;
-        }
-        let max_left = (total - right_reserve - theme::SECTION_GAP).max(min_label);
-        Some((total * 0.62).clamp(min_label, max_left))
-    }
-
-    pub(crate) fn field_row<R>(
-        ui: &mut Ui,
-        name: &str,
-        help: &str,
-        control: impl FnOnce(&mut Ui, egui::Id) -> R,
-    ) -> R {
-        let t = theme::tokens(ui.ctx());
-        let total = ui.available_width();
-        let right_reserve = theme::KIT_PREVIEW_MIN;
-        if let Some(left_w) = Self::field_row_split(total, right_reserve) {
-            let left_w = (total * 0.48).clamp(theme::KEY_LABEL_WIDTH, left_w);
-            let mut label_id = ui.scope_id();
-            ui.horizontal(|ui| {
-                ui.allocate_ui_with_layout(
-                    egui::vec2(left_w, 0.0),
-                    egui::Layout::top_down(egui::Align::Min),
-                    |ui| {
-                        ui.set_min_width(left_w);
-                        label_id = ui
-                            .label(
-                                RichText::new(name)
-                                    .font(theme::semibold(theme::BODY))
-                                    .color(t.text),
-                            )
-                            .id;
-                        if !help.is_empty() {
-                            ui.label(RichText::new(help).color(t.muted));
-                        }
-                    },
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    control(ui, label_id)
-                })
-                .inner
-            })
-            .inner
-        } else {
-            let label_id = ui
-                .label(
-                    RichText::new(name)
-                        .font(theme::semibold(theme::BODY))
-                        .color(t.text),
-                )
-                .id;
-            if !help.is_empty() {
-                ui.label(RichText::new(help).color(t.muted));
-            }
-            ui.add_space(theme::ROW_GAP);
-            control(ui, label_id)
-        }
-    }
-
     pub(crate) fn text_field(
         state: &mut SettingsState,
         ui: &mut Ui,
@@ -1301,12 +1245,16 @@ impl Settings<'_> {
         hint: &str,
         help: &str,
     ) -> Option<SettingsAsk> {
-        let ask = Self::field_row(ui, name, help, |ui, label_id| {
-            let width = theme::KIT_PREVIEW_MIN.min(ui.available_width());
-            state.edit(ui, key, saved, hint, label_id, width)
-        });
+        let row = SettingRow::field(name, help).show(
+            ui,
+            |_| {},
+            |ui, label, _| {
+                let width = theme::KIT_PREVIEW_MIN.min(ui.available_width());
+                state.edit(ui, key, saved, hint, label, width)
+            },
+        );
         state.status(ui, key);
-        ask
+        row.control
     }
 
     fn unread(ui: &mut Ui, failed: Option<&String>, asks: &mut Vec<SettingsAsk>) {

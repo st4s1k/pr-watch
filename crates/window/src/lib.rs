@@ -188,6 +188,7 @@ pub mod sessionkeys;
 pub mod sessionrow;
 pub mod sessions;
 pub mod sessionspane;
+pub mod settingrow;
 pub mod settings;
 pub mod shell;
 mod shown;

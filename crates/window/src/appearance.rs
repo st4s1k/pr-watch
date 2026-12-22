@@ -1,7 +1,8 @@
 use crate::prw::Prw;
 use crate::reading::Reading;
+use crate::settingrow::SettingRow;
 use crate::settings::{SettingsAsk, SettingsState};
-use eframe::egui::{self, vec2, Context, RichText, Sense, Ui};
+use eframe::egui::{self, Context, RichText, Sense, Ui};
 use num_traits::ToPrimitive;
 use prw_answers::look::Look;
 use prw_ui::controls::{self, Barred};
@@ -189,12 +190,40 @@ impl AppearanceState {
     }
 }
 
+const PICK_ROOM: f32 = 240.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LookRow {
+    Mode,
+    DarkTheme,
+    LightTheme,
+    ReduceAnimations,
+}
+
+impl LookRow {
+    pub const ALL: [LookRow; 4] = [
+        LookRow::Mode,
+        LookRow::DarkTheme,
+        LookRow::LightTheme,
+        LookRow::ReduceAnimations,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            LookRow::Mode => "Mode",
+            LookRow::DarkTheme => "Dark theme",
+            LookRow::LightTheme => "Light theme",
+            LookRow::ReduceAnimations => "Reduce animations",
+        }
+    }
+}
+
 pub struct AppearanceSection<'a> {
     pub settings: &'a mut SettingsState,
 }
 
 impl AppearanceSection<'_> {
-    pub fn ui(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
+    pub fn ui(&mut self, ui: &mut Ui, rows: &[LookRow], asks: &mut Vec<SettingsAsk>) {
         let t = theme::tokens(ui.ctx());
         let state = &self.settings.appearance;
         if let Some(why) = &state.refusal {
@@ -216,26 +245,12 @@ impl AppearanceSection<'_> {
         let look = state.look.clone();
         let system_motion = state.system_reduced_motion;
         ui.add_enabled_ui(!busy, |ui| {
-            if let Some(mode) = Self::mode(ui, look.mode) {
-                asks.push(SettingsAsk::KeepLook(Appearance {
-                    mode,
-                    ..look.clone()
-                }));
-            }
-            ui.add_space(theme::ROW_GAP);
-            for (dark, name) in [(true, "Dark theme"), (false, "Light theme")] {
-                if let Some(id) = Self::theme(ui, name, look.of_side(dark), dark) {
-                    asks.push(SettingsAsk::KeepLook(look.with_theme(dark, id)));
+            for row in rows {
+                if let Some(next) = Self::picked(ui, *row, &look, system_motion) {
+                    asks.push(SettingsAsk::KeepLook(next));
                 }
                 ui.add_space(theme::ROW_GAP);
             }
-            if let Some(reduce) = Self::reduce_animations(ui, look.reduced_motion(system_motion)) {
-                asks.push(SettingsAsk::KeepLook(Appearance {
-                    motion: Some(reduce),
-                    ..look.clone()
-                }));
-            }
-            ui.add_space(theme::ROW_GAP);
         });
         ui.add_space(theme::SECTION_GAP);
         ui.label(
@@ -244,45 +259,49 @@ impl AppearanceSection<'_> {
         );
     }
 
+    fn picked(
+        ui: &mut Ui,
+        row: LookRow,
+        look: &Appearance,
+        system_motion: bool,
+    ) -> Option<Appearance> {
+        match row {
+            LookRow::Mode => Self::mode(ui, look.mode).map(|mode| Appearance {
+                mode,
+                ..look.clone()
+            }),
+            LookRow::DarkTheme => Self::theme(ui, row.name(), look.of_side(true), true)
+                .map(|id| look.with_theme(true, id)),
+            LookRow::LightTheme => Self::theme(ui, row.name(), look.of_side(false), false)
+                .map(|id| look.with_theme(false, id)),
+            LookRow::ReduceAnimations => {
+                Self::reduce_animations(ui, look.reduced_motion(system_motion)).map(|reduce| {
+                    Appearance {
+                        motion: Some(reduce),
+                        ..look.clone()
+                    }
+                })
+            }
+        }
+    }
+
     fn row(
         ui: &mut Ui,
         name: &str,
         draw: impl FnOnce(&mut Ui) -> Option<String>,
     ) -> Option<String> {
         crate::profile_fn!();
-        let t = theme::tokens(ui.ctx());
-        if let Some(left_w) =
-            crate::settings::Settings::field_row_split(ui.available_width(), 240.0)
-        {
-            ui.horizontal(|ui| {
-                let width = vec2(left_w, theme::ROW);
-                let layout = egui::Layout::left_to_right(egui::Align::Center);
-                ui.allocate_ui_with_layout(width, layout, |ui| {
-                    ui.set_min_size(width);
-                    ui.label(
-                        RichText::new(name)
-                            .font(theme::semibold(theme::BODY))
-                            .color(t.text),
-                    );
-                });
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), draw)
-                    .inner
-            })
-            .inner
-        } else {
-            ui.label(
-                RichText::new(name)
-                    .font(theme::semibold(theme::BODY))
-                    .color(t.text),
-            );
-            ui.add_space(theme::ROW_GAP);
-            draw(ui)
+        SettingRow {
+            room: PICK_ROOM,
+            ..SettingRow::field(name, "")
         }
+        .show(ui, |_| {}, |ui, _, _| draw(ui))
+        .control
     }
 
     fn mode(ui: &mut Ui, shown: Mode) -> Option<Mode> {
         let words: Vec<&str> = Mode::ALL.iter().map(|mode| mode.label()).collect();
-        let picked = Self::row(ui, "Mode", |ui| {
+        let picked = Self::row(ui, LookRow::Mode.name(), |ui| {
             controls::dropdown_with(
                 ui,
                 "Mode",
@@ -319,78 +338,21 @@ impl AppearanceSection<'_> {
     }
 
     fn reduce_animations(ui: &mut Ui, shown: bool) -> Option<bool> {
-        let t = theme::tokens(ui.ctx());
-        let total = ui.available_width().max(260.0);
-        let right_reserve =
-            ui.spacing().interact_size.y.max(ui.spacing().icon_width) + theme::SECTION_GAP;
-        let mut label_id = ui.scope_id();
-        let mut label_clicked = false;
+        let name = LookRow::ReduceAnimations.name();
         let mut on = shown;
-        let box_changed = if let Some(left_w) =
-            crate::settings::Settings::field_row_split(total, right_reserve)
-        {
-            ui.horizontal(|ui| {
-                ui.allocate_ui_with_layout(
-                    vec2(left_w, 0.0),
-                    egui::Layout::top_down(egui::Align::Min),
-                    |ui| {
-                        ui.set_min_width(left_w);
-                        ui.horizontal(|ui| {
-                            let label = controls::checkbox_label(ui, "Reduce animations", true);
-                            label_id = label.id;
-                            label_clicked = label.clicked();
-                            controls::info_icon(
-                                ui,
-                                "Reduce animations",
-                                "Not set, it follows Reduce motion in macOS.",
-                            );
-                        });
-                        ui.label(RichText::new("Stills what moves in the window.").color(t.muted));
-                    },
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let res = controls::checkbox(ui, &mut on, "");
-                    res.widget_info(|| {
-                        egui::WidgetInfo::selected(
-                            egui::accesskit::Role::CheckBox,
-                            ui.is_enabled(),
-                            on,
-                            "Reduce animations",
-                        )
-                    });
-                    res.labelled_by(label_id).changed()
-                })
-                .inner
-            })
-            .inner
-        } else {
-            ui.horizontal(|ui| {
-                let label = controls::checkbox_label(ui, "Reduce animations", true);
-                label_id = label.id;
-                label_clicked = label.clicked();
-                controls::info_icon(
-                    ui,
-                    "Reduce animations",
-                    "Not set, it follows Reduce motion in macOS.",
-                );
-            });
-            ui.label(RichText::new("Stills what moves in the window.").color(t.muted));
-            ui.add_space(theme::ROW_GAP);
-            let res = controls::checkbox(ui, &mut on, "");
-            res.widget_info(|| {
-                egui::WidgetInfo::selected(
-                    egui::accesskit::Role::CheckBox,
-                    ui.is_enabled(),
-                    on,
-                    "Reduce animations",
-                )
-            });
-            res.labelled_by(label_id).changed()
-        };
-        if label_clicked && !box_changed {
-            on = !on;
+        let row = SettingRow {
+            name,
+            help: "Stills what moves in the window.",
+            more: "Not set, it follows Reduce motion in macOS.",
+            presses: true,
+            room: SettingRow::checkbox_room(ui),
         }
-        (box_changed || label_clicked).then_some(on)
+        .show(
+            ui,
+            |_| {},
+            |ui, label, _| SettingRow::checkbox(ui, &mut on, name, label),
+        );
+        (row.control || row.pressed).then_some(!shown)
     }
 
     fn swatch(ui: &mut Ui, scheme: &Scheme) {

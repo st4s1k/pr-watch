@@ -120,6 +120,7 @@ mod search;
 mod sessions;
 mod settings;
 mod settingsrepos;
+mod settingsrows;
 mod settingsstale;
 mod settingstools;
 mod settingsuninstall;

@@ -15,6 +15,7 @@ use prw_answers::repostool::{ReposAnswer, ReposPress, ReposPressOutcome};
 use prw_answers::tickets::StatusesAnswer;
 use prw_answers::undo::UndoList;
 use prw_answers::uninstall::{Removed, UninstallAsk};
+use prw_window::accounts::Accounts;
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;
@@ -52,6 +53,7 @@ pub const REVIEWS_CARDS_WORLD: &str = include_str!("../worlds/reviews-cards.json
 pub const REVIEWS_GO_WORLD: &str = include_str!("../worlds/reviews-go.json");
 pub const QUEUE_WORLD: &str = include_str!("../worlds/queue.json");
 pub const USAGE_WORLD: &str = include_str!("../worlds/usage.json");
+pub const ACCOUNTS_WORLD: &str = include_str!("../worlds/settings.json");
 pub const FIELDS_WORLD: &str = include_str!("../worlds/settings-fields.json");
 pub const REPOS_WORLD: &str = include_str!("../worlds/settings-repos.json");
 pub const CLAUDE_WORLD: &str = include_str!("../worlds/settings-claude.json");
@@ -150,6 +152,10 @@ pub fn usage_answer(body: &str) -> Result<UsageAnswer, serde_json::Error> {
 
 pub fn update_world() -> UpdateLine {
     serde_json::from_str(UPDATE_WORLD).expect("valid update line world fixture")
+}
+
+pub fn accounts_world() -> Accounts {
+    serde_json::from_str(ACCOUNTS_WORLD).expect("valid accounts world fixture")
 }
 
 pub fn fields_world() -> Fields {
@@ -298,6 +304,7 @@ pub struct Watching {
     sized: Mutex<ScreenSize>,
     sizes: SizeHolds,
     open_errors: usize,
+    accounts: Option<Accounts>,
     holding_tool: Option<String>,
     holding_read: Option<String>,
     holds: ReadHolds,
@@ -344,6 +351,7 @@ impl Watching {
             sized: Mutex::new(ScreenSize { cols: 80, rows: 24 }),
             sizes: SizeHolds::default(),
             open_errors: 2,
+            accounts: None,
             holding_tool: None,
             holding_read: None,
             holds: ReadHolds::default(),
@@ -578,6 +586,11 @@ impl Watching {
 
     pub fn holding_queue_presses(mut self) -> Self {
         self.holding_queue_press = true;
+        self
+    }
+
+    pub fn with_accounts(mut self, accounts: Accounts) -> Self {
+        self.accounts = Some(accounts);
         self
     }
 
@@ -1163,6 +1176,17 @@ impl Prw for Watching {
         self.seen.lock().unwrap().settings.push((key, value));
         let answer = self.settings.lock().unwrap().take();
         Self::answered(answer)
+    }
+
+    fn accounts(&self) -> Receiver<Answer<Accounts>> {
+        let (send, receive) = mpsc::channel();
+        match &self.accounts {
+            Some(accounts) => {
+                let _ = send.send(Ok(accounts.clone()));
+            }
+            None => std::mem::forget(send),
+        }
+        receive
     }
 
     fn fields(&self) -> Receiver<Answer<Fields>> {

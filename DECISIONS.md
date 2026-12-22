@@ -199,6 +199,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The update check runs when the dashboard starts and then every 6 hours](decisions/the-update-check-runs-when-the-dashboard-starts.md)** — 2026-09-26
 - **[Between two update checks, a quick look every 5 minutes and right after a wake: a conditional request for the release list.](decisions/between-two-update-checks-a-quick-look-every-5.md)** — 2026-09-30
 - **[A page that cannot start says so, and the dashboard always runs the code on disk.](decisions/a-page-that-cannot-start-says-so-and-the-dashboard.md)** — 2026-11-11
+- **[A page read that fails is tried once more after 2 seconds; a second failure in a row shows one line in Errors until a read works again (2026-12-21).](decisions/a-page-read-that-fails-is-tried-once-more-after-2.md)** — 2026-12-21
 - **[An update of the app says it will restart, then restarts within seconds.](decisions/an-update-of-the-app-says-it-will-restart-then.md)** — 2026-10-12
 - **[An update brings the window back as it was: shown stays shown, closed or hidden stays hidden.](decisions/an-update-brings-the-window-back-as-it-was.md)** — 2026-11-18
 - **[After an update, What's new opens by itself, once, with every release since the one it last showed.](decisions/after-an-update-whats-new-opens-by-itself-once.md)** — 2026-10-01
@@ -332,6 +333,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[PR Watch measures itself with tracing spans, kept a week; slow parts become bugs through Errors triage (2026-11-27).](decisions/pr-watch-measures-itself-with-tracing-spans-kept-a.md)** — 2026-11-27
 - **[The hunt: the app gets quicker and more stable by numbers, and that work goes before new features (2026-12-17).](decisions/the-hunt-the-app-gets-quicker-and-more-stable-by.md)** — 2026-12-17
 - **[Push, not poll: the pages and the app hear each change from one event stream.](decisions/push-not-poll-the-pages-and-the-app-hear-each.md)** — 2026-10-03
+- **[Only a press makes PR Watch read its whole page at once; its own background writes wait for the page reader's next look (2026-12-21).](decisions/only-a-press-makes-pr-watch-read-its-whole-page-at.md)** — 2026-12-21
 - **[The window and the devboard share one egui toolkit, and its UI kit pane shows every part in five states (2026-11-21).](decisions/the-window-and-the-devboard-share-one-egui-toolkit.md)** — 2026-11-21
 - **[The window owns what is open; the data code owns the data (2026-11-23; one process, 2026-12-01).](decisions/the-window-owns-what-is-open-prw-owns-the-data.md)** — 2026-11-23
 - **[The queue runner builds the queue, one fresh session per item](decisions/the-queue-runner-builds-the-queue-one-fresh.md)** — 2026-10-04

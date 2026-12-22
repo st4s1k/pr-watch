@@ -101,11 +101,10 @@ impl Apply<'_> {
         if dirty.is_empty() {
             return None;
         }
-        let shown = dirty.iter().take(5).copied().collect::<Vec<_>>().join(", ");
+        let shown = dirty.join(", ");
         Some(Self::failed_typed(format!(
-            "not updated: {} Files: {shown}{}.",
+            "not updated: {} Files: {shown}.",
             Cause::Dirty.words(),
-            if dirty.len() > 5 { " …" } else { "" }
         )))
     }
 

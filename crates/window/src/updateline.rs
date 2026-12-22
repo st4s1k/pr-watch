@@ -246,7 +246,10 @@ impl UpdateDialog {
                     Ok(said) => (said, t.green),
                     Err(why) => (why, t.red),
                 };
-                ui.label(RichText::new(words).color(tone));
+                let area = ScrollArea::vertical().auto_shrink([false, true]);
+                Dialog::list(ui, area, theme::DIALOG_LIST, |ui| {
+                    ui.label(RichText::new(words).color(tone));
+                });
                 None
             }
         };

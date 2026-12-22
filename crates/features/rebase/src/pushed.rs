@@ -8,7 +8,6 @@ use prw_push::carry::Carry;
 use prw_store::keep;
 use prw_store::shell::{Shell, ShellError};
 use prw_types::failure::Failure;
-use prw_types::footer::Footer;
 use prw_types::prkey::PrKey;
 
 use crate::note::Why;
@@ -106,7 +105,6 @@ impl Pushed<'_> {
             carry.review_in(lane, &compared)?;
         }
         let words = self.why.words(self.base.0, &onto, picture.head_str(), &now);
-        let patches = self.why.patches(&compared);
         let rebased = Rebased {
             picture,
             base: self.base.0,
@@ -120,13 +118,10 @@ impl Pushed<'_> {
         };
         rebased.keep_in(lane, state_dir, rebase.rebases.sessions)?;
         let check = Settings::of(state_dir).rebase_check(&repo.name);
-        let body = Why::text(&words, &patches, &check);
+        let body = self.why.comment(&words, &compared, &check);
         let pr_key: PrKey = key.parse()?;
         let number = pr_key.number();
-        let posted = rebases
-            .host
-            .comment_once(repo, number, &Footer::Short.add(&body))
-            .landed();
+        let posted = rebases.host.comment_once(repo, number, &body).landed();
         if let Err(failed) = posted {
             log::action(&format!("{key}: no comment after the push: {failed}"));
         }

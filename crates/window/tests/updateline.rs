@@ -283,6 +283,38 @@ fn update_now_installs_once_and_the_dialog_says_how_it_went() {
 }
 
 #[test]
+fn a_refused_update_with_many_files_keeps_done_inside_the_window() {
+    let files: Vec<String> = (1..=300).map(|n| format!("src/dirty_{n}.rs")).collect();
+    let refusal = format!(
+        "not updated: Uncommitted changes: commit or stash them first. Files: {}.",
+        files.join(", ")
+    );
+    let (prw, _seen) = Watching::new();
+    let prw = prw
+        .update_answers(vec![Ok(update_world())])
+        .update_now_answers(vec![Err(refusal)]);
+    let mut harness = open("updateline-many-files.json", prw);
+    harness
+        .get_by_role_and_label(egui::Role::Button, LINE)
+        .click();
+    harness.run_steps(8);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Update now")
+        .click();
+    harness.run_steps(8);
+    let screen = harness.ctx.content_rect();
+    let done = harness.get_by_role_and_label(egui::Role::Button, "Done");
+    let rect = done.rect();
+    assert!(
+        screen.contains_rect(rect),
+        "Done button {rect:?} is outside window {screen:?}"
+    );
+    done.click();
+    harness.run_steps(6);
+    assert!(harness.query_by_label("Update available").is_none());
+}
+
+#[test]
 fn the_dialog_opened_after_a_finished_install_offers_update_now_again() {
     let (prw, _seen) = Watching::new();
     let prw = prw

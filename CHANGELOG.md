@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A rebase comment and a refused update now name every file
+
+- **Fixed** A PR comment after a rebase now names every changed file instead of stopping after five.
+  When a list exceeds GitHub's 65,536-character comment limit, it names whole files until space runs out and explains why.
+- **Fixed** A refused update now lists every uncommitted file instead of stopping after five.
+  The update dialog scrolls long answers so Done stays in view.
+
 ### Accurate help text for solving conflicts and failing checks
 
 - **Fixed** The **Solve conflicts by itself** setting now says it starts its own session and PR Watch pushes. The **My PRs** guide no longer ties your PR's check session to **Look into failing checks**.

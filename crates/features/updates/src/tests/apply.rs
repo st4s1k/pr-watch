@@ -49,6 +49,37 @@ fn a_checkout_with_local_changes_is_not_updated() {
     assert!(message.contains("file.txt"), "{message}");
 }
 
+#[test]
+fn a_refused_update_names_every_dirty_file() {
+    const FILES: &[&str] = &[
+        "src/dirty_1.rs",
+        "src/dirty_2.rs",
+        "src/dirty_3.rs",
+        "src/dirty_4.rs",
+        "src/dirty_5.rs",
+        "src/dirty_6.rs",
+        "src/dirty_7.rs",
+        "src/dirty_8.rs",
+        "src/dirty_9.rs",
+        "src/dirty_10.rs",
+        "src/dirty_11.rs",
+        "src/dirty_12.rs",
+    ];
+    let mut world = World::new("changes-many");
+    let here = world.checkout();
+    world.one_release_behind(FILES);
+    world.git.expect_merge_ff().times(0);
+
+    let said = apply(&world, &here).run_typed();
+
+    assert!(!said.ok);
+    let message = &said.message;
+    for file in FILES {
+        assert!(message.contains(file), "{message}");
+    }
+    assert!(!message.contains('\u{2026}'), "{message}");
+}
+
 fn refused_for_config(said: &UpdateApplyAnswer, why: &str) {
     assert!(!said.ok, "{said:?}");
     let message = &said.message;

@@ -1,8 +1,9 @@
 use prw_pr::rangediff::Compared;
+use prw_types::footer::Footer;
 
 use crate::rebase::Rebase;
 
-const FILES: usize = 5;
+pub const GITHUB_COMMENT_MAX: usize = 65_536;
 
 pub const MARKER: &str = "<!-- pr-watch:rebase -->";
 
@@ -41,7 +42,20 @@ impl Why {
         }
     }
 
+    fn overflow(kept: usize, left: usize) -> String {
+        let noun = if left == 1 { "file" } else { "files" };
+        if kept == 0 {
+            format!("{left} {noun} that GitHub's comment size leaves no room for")
+        } else {
+            format!(" and {left} {noun} that GitHub's comment size leaves no room for")
+        }
+    }
+
     pub fn patches(&self, compared: &Compared) -> String {
+        self.patches_in(compared, GITHUB_COMMENT_MAX)
+    }
+
+    fn patches_in(&self, compared: &Compared, room: usize) -> String {
         match (compared.same, compared.files.as_slice()) {
             (Some(true), _) if matches!(self, Why::Main) => {
                 "The changes are the same; only the base moved.".into()
@@ -52,23 +66,47 @@ impl Why {
                 .into(),
             (Some(false), []) => "The rebase changed the patches: worth a second look.".into(),
             (Some(false), files) => {
-                let named: Vec<String> = files
-                    .iter()
-                    .take(FILES)
-                    .map(|file| Self::code(file))
-                    .collect();
-                let more = files.len().saturating_sub(FILES);
-                let more = if more > 0 {
-                    format!(" and {more} more")
-                } else {
+                const PREFIX: &str = "The rebase changed the patches in ";
+                const SUFFIX: &str = ": worth a second look.";
+                let coded: Vec<String> = files.iter().map(|file| Self::code(file)).collect();
+                let mut used = PREFIX.chars().count() + SUFFIX.chars().count();
+                let mut kept = 0;
+                for name in &coded {
+                    let sep = if kept == 0 { 0 } else { 2 };
+                    let next_used = used + sep + name.chars().count();
+                    let left = coded.len() - (kept + 1);
+                    let tail = if left == 0 {
+                        0
+                    } else {
+                        Self::overflow(kept + 1, left).chars().count()
+                    };
+                    if next_used + tail <= room {
+                        used = next_used;
+                        kept += 1;
+                    } else {
+                        break;
+                    }
+                }
+                let left = coded.len() - kept;
+                let tail = if left == 0 {
                     String::new()
+                } else {
+                    Self::overflow(kept, left)
                 };
-                format!(
-                    "The rebase changed the patches in {}{more}: worth a second look.",
-                    named.join(", ")
-                )
+                format!("{PREFIX}{}{tail}{SUFFIX}", coded[..kept].join(", "))
             }
         }
+    }
+
+    pub fn comment(&self, words: &str, compared: &Compared, check: &str) -> String {
+        let overhead = Footer::Short
+            .add(&Self::text(words, "x", check))
+            .chars()
+            .count()
+            - 1;
+        let room = GITHUB_COMMENT_MAX.saturating_sub(overhead);
+        let patches = self.patches_in(compared, room);
+        Footer::Short.add(&Self::text(words, &patches, check))
     }
 
     pub fn session_line(
@@ -106,3 +144,7 @@ impl Why {
         format!("{MARKER}\n{words}\n{patches}{after}")
     }
 }
+
+#[cfg(test)]
+#[path = "tests/note.rs"]
+mod tests;

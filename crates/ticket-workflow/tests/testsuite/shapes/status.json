@@ -151,9 +151,7 @@
  "myPrs[].thread.tell?.ours",
  "myPrs[].thread.tell?.ticket",
  "myPrs[].thread.tell?.number",
- "myPrs[].thread.tell?.branch",
  "myPrs[].thread.tell?.ids",
  "myPrs[].thread.tell?.told",
- "myPrs[].thread.tell?.also",
  "myPrs[].thread.tell?.holds"
 ]

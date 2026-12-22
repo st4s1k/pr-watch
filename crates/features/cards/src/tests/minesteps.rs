@@ -153,7 +153,7 @@ fn fix_says_who_has_the_open_items() {
     let told = reviewed(
         two_open(),
         json!({"thread": {"owners": {}, "tell": {"state": "telling", "name": "API-12-orders",
-            "session": "API-12-orders", "told": {"status": "delivered", "at": REVIEWED}}}}),
+            "session": "API-12-orders", "told": {"status": "told", "at": REVIEWED}}}}),
     );
     let s = steps(&told);
     assert_eq!(said(&s, "Fix"), pair("run", "0 of 2 · with API-12"));

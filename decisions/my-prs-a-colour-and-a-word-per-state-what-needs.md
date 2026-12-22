@@ -135,3 +135,6 @@ C's table structure most, but chose B with centered links
 (`~/.pr-watch-dev/mockups/my-prs-list-variants/b-two-line-cards.png`). The UX sweep, part 2, built it.
 Then (2026-12-18, the dev chat added this) a failing check no longer shows the failing test's name. No pass investigates a check on
 your own PRs since 2026-10-29: the check session does.
+Then (2026-12-22): the card has no words for a stuck review, a session that said not mine, or one that missed the
+findings. These words went with the messenger. Red with its minutes is for a stuck session alone. A not mine settles its
+item. A message that could not be typed goes again at the next check.

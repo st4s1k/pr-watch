@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 
 use crate::mineentry::{list, short, text, truthy, Entry};
 use crate::mineitems::{js_string, Item, MineItems};
-use crate::mineowners::{hover, Group, Groups};
+use crate::mineowners::{Group, Groups};
 use crate::ready::capital;
 
 const NAMES: [&str; 7] = [
@@ -353,8 +353,9 @@ impl<'a> MineFold<'a> {
                 .find(|group| group.told)
                 .map(|group| group.facts.clone());
             let lives = list(&self.pr["live"]).iter().map(|one| text(&one["text"]));
-            let parts = std::iter::once(hover(tell))
-                .chain(facts.unwrap_or_default())
+            let parts = facts
+                .unwrap_or_default()
+                .into_iter()
                 .chain(std::iter::once(item.clock.clone()))
                 .chain(lives.map(str::to_string));
             let title: Vec<String> = parts.filter(|part| !part.is_empty()).collect();

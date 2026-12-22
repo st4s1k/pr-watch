@@ -44,17 +44,12 @@ impl<'a> OwnerLine<'a> {
             |words: String| json!({"kind": "text", "text": words}),
             |who: &str| json!({"kind": "session", "text": who}),
         );
-        let at = || said(&owner["at"], self.now);
-        let stuck = || {
-            seconds_since(&owner["since"], self.now)
-                .map(|secs| format!("Stuck {}: ", clock::minute_span(secs)))
-        };
         Some(match text(&owner["kind"]) {
             "sent" => (
                 vec![
                     text_of("Sent to ".into()),
                     session_of(who),
-                    text_of(format!(" at {}", at())),
+                    text_of(format!(" at {}", said(&owner["at"], self.now))),
                 ],
                 "",
             ),
@@ -74,22 +69,6 @@ impl<'a> OwnerLine<'a> {
                 ],
                 "",
             ),
-            "not mine" => {
-                let why = if (truthy(&owner["acts"]) || truthy(&owner["comment"]))
-                    && truthy(&owner["why"])
-                {
-                    format!(": \"{}\"", text(&owner["why"]))
-                } else {
-                    String::new()
-                };
-                (
-                    vec![
-                        session_of(who),
-                        text_of(format!(" says not mine, {}{why}", at())),
-                    ],
-                    "amber",
-                )
-            }
             "approval" => (
                 vec![text_of("Waits for your approval in its window".into())],
                 "amber",
@@ -99,20 +78,11 @@ impl<'a> OwnerLine<'a> {
                     session_of(who),
                     text_of(format!(" has not answered{}", self.nudged(owner))),
                 ];
-                if let Some(minutes) = stuck() {
-                    pieces.insert(0, text_of(minutes));
+                if let Some(secs) = seconds_since(&owner["since"], self.now) {
+                    pieces.insert(0, text_of(format!("Stuck {}: ", clock::minute_span(secs))));
                 }
                 (pieces, "red")
             }
-            "review stuck" => (
-                vec![text_of(match stuck() {
-                    Some(minutes) => {
-                        format!("{minutes}the review has not answered{}", self.nudged(owner))
-                    }
-                    None => format!("The review has not answered{}", self.nudged(owner)),
-                })],
-                "red",
-            ),
             "waits" => (vec![text_of("Waits for a session".into())], ""),
             _ => return None,
         })

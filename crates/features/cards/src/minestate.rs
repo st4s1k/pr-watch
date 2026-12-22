@@ -8,7 +8,6 @@ use crate::minesteps::MineSteps;
 use crate::tag::Tag;
 
 const FIXES: [&str; 3] = ["findings", "local", "comments"];
-const STUCK: [&str; 2] = ["stuck", "review stuck"];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -335,7 +334,7 @@ impl MineState {
         let late = owners
             .into_iter()
             .flat_map(|owners| owners.values())
-            .filter(|owner| STUCK.contains(&text(&owner["kind"])));
+            .filter(|owner| owner["kind"] == "stuck");
         let Some(longest) = late
             .map(|owner| seconds_since(&owner["since"], now).unwrap_or(0))
             .max()

@@ -44,3 +44,8 @@ Then (2026-10-12) the session's name shows the dropdowns' drawn ⌄ after it, ne
 same one (mockups/carets, column A).
 Then (2026-12-18, the dev chat added this) a stuck line no longer says "switch the session above" or "below". The Not ready
 row has had no session list since 2026-11-09, and the window has no switch press.
+Then (2026-12-22): the card's words "no longer runs, so it was not told" went with the messenger. A session that ended
+no longer holds the PR, and its open items wait for a session. PR Watch starts one by itself or offers "Start a fix
+session". "Says not mine" went too. A session's not mine settles its item, so nobody is left to own it. A review never
+owns an item, so it never turns red. The finding then says "waiting for the review's answer since" and the time. A stuck
+item is always a session's.

@@ -3,23 +3,13 @@ use serde_json::Value;
 
 use crate::mineentry::{list, said, seconds_since, short, span, text, truthy, Entry};
 use crate::mineitems::{Item, MineItems};
+use crate::minetell::MineTell;
 
-const URGENT: [&str; 9] = [
-    "stuck",
-    "review stuck",
-    "approval",
-    "not mine",
-    "waits",
-    "idle",
-    "on it",
-    "sent",
-    "holds",
+const URGENT: [&str; 7] = [
+    "stuck", "approval", "waits", "idle", "on it", "sent", "holds",
 ];
 const WORK: [&str; 3] = ["finding", "comment", "change"];
-const TAKES: [&str; 3] = ["telling", "started", "no messaging"];
-const SESSION: [&str; 7] = [
-    "stuck", "approval", "not mine", "idle", "on it", "sent", "holds",
-];
+const SESSION: [&str; 6] = ["stuck", "approval", "idle", "on it", "sent", "holds"];
 
 pub(crate) struct Group {
     pub key: String,
@@ -78,9 +68,7 @@ impl<'a> Groups<'a> {
     }
 
     pub(crate) fn no_session(&self) -> bool {
-        let tell = self.tell();
-        let ended = ["ended", "none"].contains(&text(&tell["state"]));
-        self.fix_line().is_none() && ended
+        self.fix_line().is_none() && self.tell()["state"] == "none"
     }
 
     pub(crate) fn yours(&self) -> bool {
@@ -95,19 +83,9 @@ impl<'a> Groups<'a> {
             .is_some_and(|point| point["owner"] == "PR Watch")
     }
 
-    pub(crate) fn untold(tell: &Value) -> bool {
-        let status = text(&tell["told"]["status"]);
-        truthy(&tell["told"])
-            && ["failed", "not delivered", "not reached"]
-                .iter()
-                .any(|word| status.contains(word))
-    }
-
     fn context(&self) -> Context {
         let (tell, repo) = (self.tell(), text(&self.pr["repo"]));
         let name = text(&tell["name"]);
-        let takes =
-            !name.is_empty() && (TAKES.contains(&text(&tell["state"])) || Self::untold(tell));
         let nobody = "No session".to_string();
         let fix = self.fix_line().map_or("", |line| text(&line["who"]));
         let solver = text(&self.pr["solve"]["who"]);
@@ -120,7 +98,7 @@ impl<'a> Groups<'a> {
             },
             nobody,
             flags: Flags {
-                takes,
+                takes: !name.is_empty() && MineTell::telling(tell),
                 watch: self.watch_moves(),
                 none: self.no_session() && !self.yours(),
             },
@@ -212,8 +190,6 @@ impl<'a> Groups<'a> {
             plain("you", "You", "amber")
         } else if has && SESSION.contains(&kind) && truthy(&owner["who"]) {
             session(&short(text(&owner["who"]), &c.repo))
-        } else if has && kind == "review stuck" {
-            plain("review", "The review", "")
         } else if has && kind == "waits" {
             nobody("")
         } else if !has
@@ -247,39 +223,26 @@ impl<'a> Groups<'a> {
     fn kind(&self, owner: &Value) -> Option<Kind> {
         let since = &owner["since"];
         let mut tone = "blue";
-        let stuck = || {
-            seconds_since(since, self.now).map_or_else(String::new, |secs| {
-                format!("stuck {}", clock::minute_span(secs))
-            })
-        };
-        let no_answer = |word: &str| match self.when(since).as_str() {
-            "" => "no answer".to_string(),
-            when => format!("{word} {when} · no answer"),
-        };
         let on_it = || format!("on it {}", span(text(since), self.now));
         let idle = || format!("idle {}", span(text(since), self.now));
         let told = || format!("told {}", self.when(&owner["at"]));
         let (head, clock) = match text(&owner["kind"]) {
             "stuck" => {
                 tone = "red";
-                (no_answer("told"), stuck())
-            }
-            "review stuck" => {
-                tone = "red";
-                (no_answer("asked"), stuck())
+                let head = match self.when(since).as_str() {
+                    "" => "no answer".to_string(),
+                    when => format!("told {when} · no answer"),
+                };
+                let clock = seconds_since(since, self.now).map_or_else(String::new, |secs| {
+                    format!("stuck {}", clock::minute_span(secs))
+                });
+                (head, clock)
             }
             "approval" => {
                 tone = "amber";
                 (
                     "waits for your approval in its window".to_string(),
                     "waits for your approval".to_string(),
-                )
-            }
-            "not mine" => {
-                tone = "amber";
-                (
-                    format!("says not mine, {}", self.when(&owner["at"])),
-                    "says not mine".to_string(),
                 )
             }
             "waits" => {
@@ -332,7 +295,6 @@ impl<'a> Groups<'a> {
         group.tone = match lead {
             Some(kind) => kind.tone.to_string(),
             None if !group.tone.is_empty() => group.tone.clone(),
-            None if Self::untold(tell) => "amber".to_string(),
             None => "blue".to_string(),
         };
         let timed = words
@@ -344,13 +306,10 @@ impl<'a> Groups<'a> {
     }
 
     fn told_words(&self, tell: &Value) -> String {
-        if Self::untold(tell) {
-            return status(tell);
-        }
-        match (truthy(&tell["told"]), text(&tell["state"])) {
-            (true, _) => format!("told {}", self.when(&tell["told"]["at"])),
-            (false, "no messaging") => format!("at its next prompt on {}", text(&tell["branch"])),
-            _ => "gets them next".to_string(),
+        if truthy(&tell["told"]) {
+            format!("told {}", self.when(&tell["told"]["at"]))
+        } else {
+            "gets them next".to_string()
         }
     }
 
@@ -360,13 +319,10 @@ impl<'a> Groups<'a> {
             facts.push("Unsaved changes left from an earlier session".to_string());
         }
         let held = tell["told"]["status"] == "held";
-        if !timed && truthy(&tell["told"]) && !Self::untold(tell) && !held {
+        if !timed && truthy(&tell["told"]) && !held {
             facts.push(format!("told {}", self.when(&tell["told"]["at"])));
         }
-        if tell["told"]["status"] == "not reached" {
-            facts.push(text(&tell["told"]["notice"]).to_string());
-        }
-        facts.into_iter().filter(|fact| !fact.is_empty()).collect()
+        facts
     }
 
     fn live_words(&self, line: &Value) -> String {
@@ -387,23 +343,5 @@ impl<'a> Groups<'a> {
             .filter(|part| !part.is_empty())
             .collect::<Vec<_>>()
             .join(" · ")
-    }
-}
-
-pub(crate) fn status(tell: &Value) -> String {
-    let told = &tell["told"];
-    match text(&told["status"]) {
-        "held" => format!("waiting for your approval in {}", text(&tell["name"])),
-        "not delivered" => "not delivered".to_string(),
-        "failed" => format!("not sent: {}", text(&told["notice"])),
-        "not reached" => "it no longer runs".to_string(),
-        _ => String::new(),
-    }
-}
-
-pub(crate) fn hover(session: &Value) -> String {
-    match text(&session["asked"]) {
-        "" => String::new(),
-        asked => format!("Last asked: \"{asked}\""),
     }
 }

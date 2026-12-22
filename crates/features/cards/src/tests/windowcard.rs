@@ -174,7 +174,7 @@ fn busy_pr() -> Value {
                 "nowSince": "2026-11-02T09:58:00Z", "said": "Two files left."}],
             "thread": {
                 "tell": {"state": "telling", "name": "API-12-orders", "session": "s1",
-                    "told": {"status": "delivered", "at": "2026-11-02T09:55:00Z"}},
+                    "told": {"status": "told", "at": "2026-11-02T09:55:00Z"}},
                 "owners": {"f1": {"kind": "on it", "who": "API-12-orders", "since": "2026-11-02T09:57:00Z"}},
                 "threads": {"f1": [{"who": "review", "at": "2026-11-02T09:51:00Z",
                     "parts": [{"kind": "code", "text": "retry()"}]}]}
@@ -380,7 +380,7 @@ fn a_card_with_nobody_at_work_reaches_the_window_whole() {
         json!({"state": "your_call", "current": false, "fromReviewers": {"threads": [comment("PRRT_1", "c1", json!({}))]},
             "endedFix": [{"id": "ORD-5-orders-12-fix", "endedAt": "2026-11-02T09:50:00Z"}],
             "merge": {"kind": "held", "text": "held: waits for Lena"}, "draft": true,
-            "thread": {"tell": {"state": "ended", "holds": "API-7"}}}),
+            "thread": {"tell": {"state": "none", "holds": "API-7"}}}),
     ));
     let you =
         |kind: &str, more: Value| with(json!({"kind": kind, "name": "You", "said": "You"}), more);

@@ -346,9 +346,8 @@ impl Lines {
             json!({
                 "state": state, "name": session.as_ref().map(|one| &one.id), "session": session.as_ref().map(|one| &one.id),
                 "ours": session.as_ref().is_some_and(|one| one.kind == Kind::Fix), "ticket": card["ticket"], "number": card["number"],
-                "branch": card["branch"], "ids": heard,
-                "told": said.filter(|said| !said["at"].is_null()), "also": [], "waits": false,
-                "holds": beside, "leftovers": leftovers,
+                "ids": heard,
+                "told": said.filter(|said| !said["at"].is_null()), "holds": beside, "leftovers": leftovers,
             })
         };
         Ok(json!({

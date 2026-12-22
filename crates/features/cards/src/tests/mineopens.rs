@@ -1042,23 +1042,20 @@ fn a_rerun_ends_by_time_whatever_the_form_of_the_stamps() {
 #[test]
 fn a_stuck_owner_with_no_known_start_says_no_minutes() {
     for since in [json!(null), json!(""), json!("garbage")] {
-        for kind in ["stuck", "review stuck"] {
-            let owner = json!({"kind": kind, "who": "API-12-orders", "since": since, "acts": "stuck",
-                "ids": ["f1"], "nudged": "2026-11-02T09:48:00Z"});
-            let more = json!({"thread": {"tell": {"state": "started", "session": "s1", "name": "API-12-orders"},
-                "owners": {"f1": owner}}});
-            let pr = card(json!([finding("f1", json!({}))]), findings_point(), more);
-            let fold = open_fold(&pr);
-            let line = row(&fold, "f1")["opens"]["owner"].to_string();
-            assert!(!line.contains("29"), "{line}");
-            assert!(!line.to_lowercase().contains(" min"), "{line}");
-            assert!(!line.contains("\"text\":\"\""), "{line}");
-            let shown = fold.to_string();
-            assert!(!shown.contains("min"), "{shown}");
-            assert!(!shown.contains("  "), "{shown}");
-            assert!(!shown.contains("told  "), "{shown}");
-            assert!(!shown.contains("asked  "), "{shown}");
-        }
+        let owner = json!({"kind": "stuck", "who": "API-12-orders", "since": since, "acts": "stuck",
+            "ids": ["f1"], "nudged": "2026-11-02T09:48:00Z"});
+        let more = json!({"thread": {"tell": {"state": "started", "session": "s1", "name": "API-12-orders"},
+            "owners": {"f1": owner}}});
+        let pr = card(json!([finding("f1", json!({}))]), findings_point(), more);
+        let fold = open_fold(&pr);
+        let line = row(&fold, "f1")["opens"]["owner"].to_string();
+        assert!(!line.contains("29"), "{line}");
+        assert!(!line.to_lowercase().contains(" min"), "{line}");
+        assert!(!line.contains("\"text\":\"\""), "{line}");
+        let shown = fold.to_string();
+        assert!(!shown.contains("min"), "{shown}");
+        assert!(!shown.contains("  "), "{shown}");
+        assert!(!shown.contains("told  "), "{shown}");
     }
 }
 

@@ -600,7 +600,7 @@ fn a_failing_required_check_turns_it_red() {
 fn a_stuck_item_turns_it_red_with_its_minutes() {
     let owners = json!({"owners": {
     "f1": {"kind": "stuck", "who": "API-12", "since": "2026-11-02T09:38:00Z"},
-    "f2": {"kind": "review stuck", "since": "2026-11-02T09:55:00Z"},
+    "f2": {"kind": "stuck", "who": "API-12", "since": "2026-11-02T09:55:00Z"},
     "f3": {"kind": "on it", "since": "2026-11-02T08:00:00Z"}}});
     let s = state(&reviewed(two_open(), json!({"thread": owners})));
     assert_eq!(
@@ -634,14 +634,6 @@ fn a_stuck_item_turns_it_red_with_its_minutes() {
     let half = json!({"owners": {"f1": {"kind": "stuck", "since": "2026-11-02T09:38:30Z"}}});
     let s = state(&reviewed(json!([]), json!({"thread": half})));
     assert_eq!(s["word"], "Stuck 22 min", "21 and a half minutes round up");
-    let review =
-        json!({"owners": {"f2": {"kind": "review stuck", "since": "2026-11-02T09:55:00Z"}}});
-    let s = state(&reviewed(json!([]), json!({"thread": review})));
-    assert_eq!(
-        (&s["word"], &s["colour"]),
-        (&json!("Stuck 5 min"), &json!("red")),
-        "a stuck review counts"
-    );
     let busy = json!({"owners": {"f3": {"kind": "on it", "since": "2026-11-02T08:00:00Z"}}});
     let s = state(&reviewed(json!([]), json!({"thread": busy})));
     assert_eq!(s["colour"], "green");

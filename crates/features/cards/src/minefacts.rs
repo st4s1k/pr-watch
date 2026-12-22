@@ -274,9 +274,7 @@ impl<'a> Facts<'a> {
 
     fn hint(&self) -> Option<Fact> {
         let (pr, review) = (&self.pr, &self.pr["review"]);
-        let note = &pr["thread"]["tell"];
-        let claim_note = note["state"] == "none" && truthy(&note["waits"]);
-        if !pr.current() || claim_note {
+        if !pr.current() {
             return None;
         }
         let left = self.pr.found_findings();

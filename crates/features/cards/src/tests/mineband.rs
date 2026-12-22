@@ -8,7 +8,7 @@ fn answer() -> Value {
         json!({"repo": "api", "number": number, "title": "PR", "queued": null, "background": null,
             "behindMain": {"branch": "main", "main": "a2f10b0"}, "can": {"solve": false, "rebase": true},
             "wait": {"ticket": "API-12"},
-            "thread": {"tell": {"state": "ended"}, "told": {}}, "review": {"findings": []}})
+            "thread": {"tell": {"state": "stopped", "name": "API-12-api", "session": "s12"}, "told": {}}, "review": {"findings": []}})
     };
     json!({
         "myPrs": [behind(1), behind(2)],
@@ -23,7 +23,7 @@ fn the_window_band_carries_what_the_window_draws_on_each_card() {
     assert_eq!(card["go"]["do"], "review-mine");
     assert_eq!(card["waitTicket"], "API-12");
     assert_eq!(card["sendAll"], false);
-    assert_eq!(card["tell"]["moves"][0]["do"], "start");
+    assert_eq!(card["tell"]["moves"][0]["do"], "again");
     assert!(card.get("open").is_none());
     assert!(card.get("planOpen").is_none());
 }
@@ -123,7 +123,7 @@ fn detail_names_one_owner_when_fixing_and_when_your_call() {
 
     pr["state"] = json!("your_call");
     pr["live"] = json!([]);
-    pr["thread"] = json!({"owners": {}, "tell": {"state": "ended"}});
+    pr["thread"] = json!({"owners": {}, "tell": {"state": "none"}});
     pr["ready"]["missing"] =
         json!([{"point": 7, "kind": "calls", "say": "Waits for your call · you", "owner": "you"}]);
     pr["ready"]["line"]["items"] =
@@ -145,7 +145,7 @@ fn a_stopped_pr_counts_under_stopped_and_carries_stays_and_left() {
         "state": "stopped", "current": true,
         "stopped": {"left": "conflicts_with_main", "leftWord": "Conflicts with main"},
         "queued": null, "background": null, "behindMain": null,
-        "thread": {"tell": {"state": "ended"}, "told": {}},
+        "thread": {"tell": {"state": "none"}, "told": {}},
         "review": {"findings": [{"id": "f1", "severity": "major", "state": "open"}]}
     });
     let mut world = json!({"myPrs": [pr], "background": {"active": true}});
@@ -171,7 +171,7 @@ fn a_stopped_pr_shows_where_it_left_even_with_ready_and_wait_mark() {
         "state": "stopped", "current": true,
         "stopped": {"left": "conflicts_with_main", "leftWord": "Conflicts with main"},
         "queued": null, "background": null, "behindMain": null,
-        "thread": {"tell": {"state": "ended"}, "told": {}},
+        "thread": {"tell": {"state": "none"}, "told": {}},
         "review": {"findings": [{"id": "f1", "severity": "major", "state": "open"}]},
         "wait": {"mark": {"who": "Lena", "what": "Waiting note"}},
         "ready": {
@@ -320,7 +320,7 @@ fn ordered_three() -> Value {
     };
     json!({
         "myPrs": [
-            pr(1, "2026-11-23T10:00:00Z", "first stored", json!({"state": "ended"}), "Code"),
+            pr(1, "2026-11-23T10:00:00Z", "first stored", json!({"state": "none"}), "Code"),
             pr(2, "2026-11-23T12:00:00Z", "second stored", json!({"state": "stopped"}), "Tests"),
             pr(3, "2026-11-23T11:00:00Z", "third stored", json!({"state": "started", "session": "api-3"}), "Ticket"),
         ],

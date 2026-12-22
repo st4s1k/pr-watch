@@ -438,15 +438,6 @@ fn the_hint_says_what_the_next_push_starts() {
         json!({}),
     );
     assert_eq!(hint(&clean, &on), None, "nothing open, nothing to start");
-    let waits = card(
-        json!({"findings": [finding("f1", json!({}))]}),
-        json!({"thread": {"tell": {"state": "none", "waits": true}}}),
-    );
-    assert_eq!(
-        hint(&waits, &on),
-        None,
-        "while a session claim waits, its own note says how"
-    );
 }
 
 #[test]

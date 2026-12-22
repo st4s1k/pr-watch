@@ -31,3 +31,7 @@ Why: the maintainer wanted code to signal dev sessions via templated prompts. Th
 the dev session heard nothing for 4.5 h. A message between two sessions was tested on 2026-10-05 and delivered at
 once, no approval.
 The note: on a card, the line read "No Claude session on <branch>: the next one you open there is told at its first prompt" beside sessions busy in other branches. On 2026-10-06, the maintainer asked why nothing happened even with auto-fix toggled on. They approved adding the note next to the switch.
+Then (2026-12-22): the words "not delivered" and "at its first prompt" went with the messenger. PR Watch sends a message
+it could not type again at the next check, and the action log has the reason. "Tell again" stays for a session you
+stopped. With no session on the PR, its open items wait for one. PR Watch starts one by itself or offers "Start a fix
+session".

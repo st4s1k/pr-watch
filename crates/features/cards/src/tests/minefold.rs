@@ -46,7 +46,7 @@ fn finding(id: &str, severity: &str, more: Value) -> Value {
 
 fn told_session() -> Value {
     json!({"state": "telling", "name": "API-12-orders", "session": "s1", "number": 12,
-        "told": {"status": "delivered", "at": "2026-11-02T09:55:00Z"}})
+        "told": {"status": "told", "at": "2026-11-02T09:55:00Z"}})
 }
 
 #[test]

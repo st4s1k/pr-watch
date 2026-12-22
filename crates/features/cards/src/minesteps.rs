@@ -3,11 +3,10 @@ use std::fmt::Write as _;
 
 use crate::mineentry::{already_there, list, said, short, span, text, truthy, Entry};
 use crate::mineitems::MineItems;
+use crate::minetell::MineTell;
 use crate::tag::Tag;
 
-const STUCK: [&str; 2] = ["stuck", "review stuck"];
 const CHECK: &str = "check:";
-const UNTOLD: [&str; 3] = ["failed", "not delivered", "not reached"];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum State {
@@ -276,12 +275,8 @@ impl<'a> MineSteps<'a> {
     fn holder(&self, owners: &[&Value]) -> Step {
         let pr = &self.pr;
         let tell = self.tell();
-        let name = text(&tell["name"]);
         let fix = |state, fact: String| Step::new("Fix", state, fact);
-        if owners
-            .iter()
-            .any(|owner| STUCK.contains(&text(&owner["kind"])))
-        {
+        if kind(owners, "stuck").is_some() {
             return fix(State::Stuck, "stuck".to_string());
         }
         if text(&pr["state"]) == "your_call" {
@@ -307,15 +302,11 @@ impl<'a> MineSteps<'a> {
         if let Some(owner) = kind(owners, "holds") {
             return fix(State::Run, format!("with {}", text(&owner["who"])));
         }
-        if self.session_runs() {
-            return if name.is_empty() {
-                fix(State::Run, "Auto-fix".to_string())
-            } else {
-                let short = short(name, text(&pr["repo"]));
-                Step {
-                    with: short.clone(),
-                    ..fix(State::Run, format!("with {short}"))
-                }
+        if MineTell::telling(tell) {
+            let short = short(text(&tell["name"]), text(&pr["repo"]));
+            return Step {
+                with: short.clone(),
+                ..fix(State::Run, format!("with {short}"))
             };
         }
         if let Some(line) = self.line(&Step::new("Fix", State::Run, "")) {
@@ -329,17 +320,6 @@ impl<'a> MineSteps<'a> {
             return fix(State::Wait, "PR Watch starts a session".to_string());
         }
         fix(State::You, "yours".to_string())
-    }
-
-    fn session_runs(&self) -> bool {
-        let tell = self.tell();
-        let status = text(&tell["told"]["status"]);
-        let untold = truthy(&tell["told"]) && UNTOLD.iter().any(|word| status.contains(word));
-        match text(&tell["state"]) {
-            "no messaging" | "starting" => true,
-            "telling" | "started" => !untold,
-            _ => false,
-        }
     }
 
     fn push(&self) -> Step {

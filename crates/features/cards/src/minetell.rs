@@ -2,14 +2,8 @@ use serde_json::{json, Value};
 
 use crate::mineentry::{list, text, truthy, unmarked};
 use crate::mineitems::js_string;
-use crate::mineowners::Groups;
 
-const MOVES: [(&str, &str, &str); 5] = [
-    (
-        "start",
-        "Start a new fix session",
-        "PR Watch starts a session for this PR at its next check, in the PR's worktree with its staged work",
-    ),
+const MOVES: [(&str, &str, &str); 4] = [
     (
         "stop",
         "Stop telling",
@@ -52,25 +46,19 @@ impl<'a> MineTell<'a> {
             .any(|finding| unmarked(finding) && !told(finding))
     }
 
-    fn telling(tell: &Value) -> bool {
+    pub(crate) fn telling(tell: &Value) -> bool {
         let state = text(&tell["state"]);
         state == "telling" || (state == "started" && truthy(&tell["session"]))
-    }
-
-    fn again(tell: &Value) -> bool {
-        let state = text(&tell["state"]);
-        state == "stopped" || ["telling", "started", "off"].contains(&state) && Groups::untold(tell)
     }
 
     fn moves(tell: &Value) -> Vec<(&'static str, &'static str, &'static str)> {
         let leftovers = !list(&tell["leftovers"]).is_empty();
         let wanted = |word: &str| match word {
             "keep" | "throw" => leftovers,
-            "start" => text(&tell["state"]) == "ended" && !leftovers,
-            "stop" => Self::telling(tell) && !Self::again(tell),
-            _ => Self::again(tell),
+            "stop" => Self::telling(tell),
+            _ => tell["state"] == "stopped",
         };
-        let order = ["keep", "throw", "start", "stop", "again"];
+        let order = ["keep", "throw", "stop", "again"];
         order
             .iter()
             .filter(|word| wanted(word))

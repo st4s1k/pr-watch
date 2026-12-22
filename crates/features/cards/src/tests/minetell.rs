@@ -33,21 +33,8 @@ fn a_session_stopped_can_be_told_again() {
 }
 
 #[test]
-fn a_message_that_did_not_reach_the_session_is_told_again_not_stopped() {
-    let tell = json!({"state": "telling", "name": "API-12-api-fix", "session": "s12",
-        "told": {"status": "not delivered"}});
-    assert_eq!(moves(&pr(&tell, &json!([]), &json!({}))), ["again"]);
-}
-
-#[test]
-fn a_session_that_ended_can_be_started_anew() {
-    let tell = json!({"state": "ended", "name": null, "session": null});
-    assert_eq!(moves(&pr(&tell, &json!([]), &json!({}))), ["start"]);
-}
-
-#[test]
-fn leftovers_of_an_earlier_session_are_kept_or_set_aside_and_no_session_starts() {
-    let tell = json!({"state": "ended", "leftovers": ["src/upload.rs"]});
+fn leftovers_of_an_earlier_session_are_kept_or_set_aside() {
+    let tell = json!({"state": "none", "leftovers": ["src/upload.rs"]});
     assert_eq!(moves(&pr(&tell, &json!([]), &json!({}))), ["keep", "throw"]);
 }
 

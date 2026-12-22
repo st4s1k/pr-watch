@@ -69,10 +69,49 @@ impl SystemFont {
     }
 
     fn add(defs: &mut FontDefinitions, semibold: &mut Vec<String>) {
-        let mut collection = Collection::new(CollectionOptions {
+        if let Some((blob, index)) = Self::found() {
+            defs.font_data
+                .insert("system".into(), Self::face(&blob, index, 400.0));
+            defs.font_data
+                .insert("system semibold".into(), Self::face(&blob, index, 600.0));
+            defs.families
+                .entry(FontFamily::Proportional)
+                .or_default()
+                .insert(0, "system".into());
+            semibold.insert(0, "system semibold".into());
+        }
+    }
+
+    fn installed() -> Collection {
+        #[cfg(feature = "kittest")]
+        if let Some(file) = std::env::var_os("PRW_TEST_FONT") {
+            return Self::only(&file);
+        }
+        Collection::new(CollectionOptions {
             shared: false,
             system_fonts: true,
+        })
+    }
+
+    #[cfg(feature = "kittest")]
+    fn only(file: &std::ffi::OsStr) -> Collection {
+        let mut one = Collection::new(CollectionOptions {
+            shared: false,
+            system_fonts: false,
         });
+        one.load_fonts_from_paths([file]);
+        let names: Vec<String> = one.family_names().map(String::from).collect();
+        let families: Vec<_> = names
+            .iter()
+            .filter_map(|name| one.family_id(name))
+            .collect();
+        assert!(!families.is_empty(), "PRW_TEST_FONT names a font file");
+        one.set_generic_families(GenericFamily::SystemUi, families.into_iter());
+        one
+    }
+
+    fn found() -> Option<(Blob, u32)> {
+        let mut collection = Self::installed();
         let mut cache = SourceCache::default();
         let mut found = None;
         let mut query = collection.query(&mut cache);
@@ -85,16 +124,6 @@ impl SystemFont {
             found = Some((f.blob.clone().into_raw_parts().0, f.index));
             QueryStatus::Stop
         });
-        if let Some((blob, index)) = found {
-            defs.font_data
-                .insert("system".into(), Self::face(&blob, index, 400.0));
-            defs.font_data
-                .insert("system semibold".into(), Self::face(&blob, index, 600.0));
-            defs.families
-                .entry(FontFamily::Proportional)
-                .or_default()
-                .insert(0, "system".into());
-            semibold.insert(0, "system semibold".into());
-        }
+        found
     }
 }

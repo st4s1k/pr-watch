@@ -1853,11 +1853,8 @@ fn top_bar_and_status_bar_have_no_text_overlap_at_800_and_600() {
 #[test]
 fn top_bar_shows_status_count_at_520_without_overlap() {
     use eframe::egui::{pos2, vec2, Rect};
-    let width = if cfg!(target_os = "macos") {
-        520.0_f32
-    } else {
-        560.0_f32
-    };
+    let wide_font = !cfg!(target_os = "macos") || std::env::var_os("PRW_TEST_FONT").is_some();
+    let width = if wide_font { 560.0_f32 } else { 520.0_f32 };
     let height = 700.0_f32;
     #[cfg(feature = "dev")]
     let modes = [false, true];

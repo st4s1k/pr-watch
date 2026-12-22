@@ -168,7 +168,7 @@ impl ReviewScenes {
                     "api #212 · review, running · started 14:41, Reading the diff · Bash",
                 )])
                 .pressing(Target::role(Role::CheckBox, "Allow input"))
-                .shows("Keys are sent. Every 2 s while open.")
+                .shows("Keys are sent. Updates every 2 s while open.")
                 .asks(Target::role(Role::Button, "Allow input")),
             Scene::of("Sessions › End it", Pane::Sessions, Worlds::prs)
                 .sends("POST /api/action end-rogue")

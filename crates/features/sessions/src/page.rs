@@ -237,7 +237,7 @@ impl Page {
         match (Self::text(row, "tmux"), row["pid"].as_u64()) {
             ("", Some(pid)) => format!("process {pid}"),
             ("", None) => Self::text(row, "id").to_string(),
-            (tmux, _) => format!("tmux {tmux}"),
+            (id, _) => format!("session {id}"),
         }
     }
 
@@ -296,7 +296,7 @@ impl Page {
         if !rogue.is_empty() {
             facts.push(format!("rogue: {rogue}"));
             if !Self::text(row, "repo").is_empty() && !Self::text(row, "tmux").is_empty() {
-                facts.push(format!("tmux {}", Self::text(row, "tmux")));
+                facts.push(format!("session {}", Self::text(row, "tmux")));
             }
         }
         if own.is_empty() {

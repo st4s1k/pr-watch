@@ -189,9 +189,11 @@ impl ScreenDialog {
                 .as_ref()
                 .map(|why| format!(" A key did not reach the session. {why}"))
                 .unwrap_or_default();
-            format!("{keys}Every {SCREEN_EVERY} s while open.{sized}{unsent}")
-        } else {
+            format!("{keys}Updates every {SCREEN_EVERY} s while open.{sized}{unsent}")
+        } else if screen.ended.is_empty() {
             "The session ended. This is its last screen.".into()
+        } else {
+            format!("Ended {}. This is its last screen.", screen.ended)
         })
     }
 
@@ -237,14 +239,6 @@ impl ScreenDialog {
         };
         if let Some(why) = &view.failed {
             ui.label(RichText::new(format!("The screen did not update: {why}")).color(t.amber));
-        }
-        if !screen.live {
-            let when = if screen.ended.is_empty() {
-                String::new()
-            } else {
-                format!(" {}", screen.ended)
-            };
-            ui.label(RichText::new(format!("Ended{when} · last screen")).color(t.muted));
         }
         let dim = !screen.live || view.is_sizing();
         let font = Self::font();
@@ -336,6 +330,7 @@ impl ScreenDialog {
                 .term_fill(run.bg.term_hue())
                 .unwrap_or(Color32::TRANSPARENT),
             italics: run.style.italic,
+            expand_bg: 0.0,
             underline: if run.style.under {
                 Stroke::new(theme::KIT_STROKE, ink)
             } else {

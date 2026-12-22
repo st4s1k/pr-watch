@@ -166,7 +166,7 @@ fn a_rogue_host_is_red_and_says_why_and_yours_is_grey_with_its_process() {
         said(&worded(Page::of_rogue(&host))),
         (
             "api #12 · review",
-            "rogue: no session of PR Watch owns it · tmux review-api-12 · running · since 14:30",
+            "rogue: no session of PR Watch owns it · session review-api-12 · running · since 14:30",
             "red"
         )
     );

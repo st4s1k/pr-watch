@@ -66,10 +66,10 @@ impl SessionsPane<'_> {
     fn count(ui: &mut Ui, answer: &SessionsAnswer) {
         let t = theme::tokens(ui.ctx());
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
+            ui.spacing_mut().item_spacing.x = theme::NO_GAP;
             ui.label(RichText::new(answer.live_words()).color(t.text));
             if answer.rogue > 0 {
-                ui.label(RichText::new("·").color(t.muted));
+                ui.label(RichText::new(" · ").color(t.muted));
                 let rogue = format!("{} rogue", answer.rogue);
                 ui.label(
                     RichText::new(rogue)

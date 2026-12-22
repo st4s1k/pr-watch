@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Sessions, Activity, Terminal and Logs line up and read whole in a narrow panel
+
+- **Fixed** In a narrow Sessions panel, also at the right side, each session's name now shows whole, with **End session**, **Export**, **Stop** and **End it** on a line under it. Before, the presses covered the name. The reason for a refused press goes on a line of its own, at any width, when it would leave the name too little room.
+
+### A session's screen and the empty Terminal say each thing once
+
+- **Changed** An ended session's screen says when it ended only at its foot. A live one says "Updates every 2 s while open". The row of a rogue session names its session, no longer "tmux".
+- **Fixed** A coloured word in a session's screen or in Terminal no longer covers the edge of the line above it.
+
 ### Escape in a Settings field only puts the saved value back; a second Escape closes Settings
 
 - **Changed** Escape while you type in a Settings field that saves by itself now shows its saved value again and keeps Settings open. Press Escape once more to close Settings. Before, one Escape did both, so you never saw the value that came back.

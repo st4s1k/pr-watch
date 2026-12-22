@@ -355,7 +355,9 @@ fn a_row_click_opens_its_screen_and_reads_it() {
     );
     assert!(harness.query_by_label("View only · live").is_some());
     assert!(harness.query_by_label_contains("running tests").is_some());
-    assert!(harness.query_by_label("Every 2 s while open.").is_some());
+    assert!(harness
+        .query_by_label("Updates every 2 s while open.")
+        .is_some());
     assert!(
         harness.query_by_label_contains("Keys are").is_none(),
         "the head already says View only"
@@ -487,7 +489,7 @@ fn a_session_with_no_screen_says_so() {
     assert!(harness.query_by_label("View only").is_some());
     assert!(
         harness
-            .query_by_label_contains("Every 2 s while open")
+            .query_by_label_contains("Updates every 2 s while open")
             .is_none(),
         "no foot for a screen that is not there"
     );
@@ -506,11 +508,16 @@ fn an_ended_screen_says_when_it_ended_and_is_not_live() {
     harness.run_steps(4);
     assert!(harness.query_by_label("View only · ended").is_some());
     assert!(harness
-        .query_by_label("Ended 14:02 · last screen")
+        .query_by_label("Ended 14:02. This is its last screen.")
         .is_some());
-    assert!(harness
-        .query_by_label("The session ended. This is its last screen.")
-        .is_some());
+    let said = painted_texts(&harness);
+    assert_eq!(
+        said.iter()
+            .filter(|(words, _)| words.contains("last screen"))
+            .count(),
+        1,
+        "the foot alone says that it ended and when"
+    );
 }
 
 #[test]
@@ -700,7 +707,9 @@ const WHY: &str = "A key can approve a tool, answer a question or stop the revie
 fn allow_input_is_off_when_the_dialog_opens_and_sends_no_key() {
     let (mut harness, seen) = open_screen("sessions-input-off.json");
     assert!(!input_on(&harness));
-    assert!(harness.query_by_label("Every 2 s while open.").is_some());
+    assert!(harness
+        .query_by_label("Updates every 2 s while open.")
+        .is_some());
     harness.event(eframe::egui::Event::Text("ls".into()));
     harness.key_press(eframe::egui::Key::Enter);
     harness.run_steps(4);
@@ -763,7 +772,7 @@ fn allowed_input_sends_every_key_typed_in_the_dialog_esc_and_tab_too() {
     harness.run_steps(4);
     assert!(input_on(&harness));
     assert!(harness
-        .query_by_label("Keys are sent. Every 2 s while open.")
+        .query_by_label("Keys are sent. Updates every 2 s while open.")
         .is_some());
     type_keys(&mut harness);
     assert_eq!(keys(&seen), "ls\t\u{1b}\r");
@@ -1373,7 +1382,8 @@ fn a_cut_session_line_shows_in_full_on_hover() {
         "line 2 is cut and not shown whole"
     );
     let row = harness.get_by_label_contains("api #212 · review").rect();
-    harness.hover_at(eframe::egui::pos2(row.left() + 40.0, row.bottom() - 8.0));
+    let second = row.top() + prw_ui::theme::ROW_PAD + 1.5 * prw_ui::theme::ROW;
+    harness.hover_at(eframe::egui::pos2(row.left() + 40.0, second));
     harness.run_steps(8);
     assert!(
         harness.query_by_label_contains(&line).is_some(),
@@ -1448,7 +1458,8 @@ fn session_row_keeps_both_lines_inside_its_rect_in_every_theme() {
             assert!(
                 export.top() >= row_rect.top() + pad - 0.5
                     && export.bottom() <= row_rect.bottom() - pad + 0.5
-                    && stop.top() >= row_rect.top() + pad - 0.5,
+                    && stop.top() >= row_rect.top() + pad - 0.5
+                    && stop.bottom() <= row_rect.bottom() - pad + 0.5,
                 "{} (w={wide}): presses ({export:?}, {stop:?}) lack vertical pad inside {row_rect:?}",
                 scheme.name
             );
@@ -1474,8 +1485,15 @@ fn session_row_keeps_both_lines_inside_its_rect_in_every_theme() {
                 scheme.name
             );
             assert!(
-                first.right() <= stop.left() + 0.5,
+                !first.shrink(0.5).intersects(stop),
                 "{} (w={wide}): line 1 ({first:?}) overlaps Stop ({stop:?})",
+                scheme.name
+            );
+            assert!(
+                [export, stop]
+                    .iter()
+                    .all(|press| !second.shrink(0.5).intersects(*press)),
+                "{} (w={wide}): line 2 ({second:?}) overlaps a press ({export:?}, {stop:?})",
                 scheme.name
             );
             assert!(
@@ -1774,4 +1792,256 @@ fn narrow_session_row_never_paints_presses_over_status_dot() {
 #[test]
 fn sessions_draws_fewer_rows_than_it_holds() {
     crate::screen::Screen::named("Sessions").draws_fewer_rows_than_it_holds();
+}
+
+fn painted_texts(harness: &Harness<'static, App>) -> Vec<(String, eframe::egui::Rect)> {
+    let mut texts = Vec::new();
+    for clipped in &harness.output().shapes {
+        collect_session_text_rects(&clipped.shape, &mut texts);
+    }
+    texts
+}
+
+fn painted_at(harness: &Harness<'static, App>, words: &str) -> eframe::egui::Rect {
+    painted_texts(harness)
+        .into_iter()
+        .find_map(|(text, rect)| (text == words).then_some(rect))
+        .unwrap_or_else(|| panic!("{words:?} is not painted whole"))
+}
+
+fn whole_width(harness: &Harness<'static, App>, words: &str, font: eframe::egui::FontId) -> f32 {
+    harness.ctx.fonts_mut(|fonts| {
+        fonts
+            .layout_no_wrap(words.into(), font, eframe::egui::Color32::WHITE)
+            .size()
+            .x
+    })
+}
+
+fn assert_texts_apart(harness: &Harness<'static, App>) {
+    let window = harness.ctx.content_rect();
+    let faults = prw_ui::collision::check(&harness.ctx, &harness.output().shapes, window);
+    assert!(faults.is_empty(), "{faults:?}");
+}
+
+fn narrow_sessions(name: &str, prw: Watching) -> Harness<'static, App> {
+    sessions_at(480.0, name, prw)
+}
+
+fn sessions_at(width: f32, name: &str, prw: Watching) -> Harness<'static, App> {
+    let size = eframe::egui::vec2(width, 900.0);
+    let mut harness = common::watching::window_sized(name, prw, size);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().focus_pane(Pane::Sessions);
+    harness.run_steps(6);
+    harness
+}
+
+#[test]
+fn a_narrow_list_shows_each_name_whole_with_its_presses_under_it() {
+    let (prw, _) = Watching::new();
+    let harness = narrow_sessions("sessions-narrow.json", prw);
+    let name = painted_at(&harness, "web #77 · private review");
+    for words in ["web #77 · private review", "api #12 · review"] {
+        let bold = prw_ui::theme::semibold(prw_ui::theme::BODY);
+        let whole = whole_width(&harness, words, bold);
+        let painted = painted_at(&harness, words).width();
+        assert!(painted >= whole - 3.0, "{words}: {painted} of {whole} px");
+    }
+    let end = harness.get_by_label("End session").rect();
+    let row = harness
+        .get_by_label_contains("web #77 · private review")
+        .rect();
+    assert!(end.top() >= name.bottom(), "{end:?} is under {name:?}");
+    assert!(
+        (end.left() - name.left()).abs() <= 1.5,
+        "{end:?} starts where {name:?} does"
+    );
+    assert!(row.contains_rect(end), "{end:?} is inside its row {row:?}");
+    assert_texts_apart(&harness);
+}
+
+fn refuse(harness: &mut Harness<'static, App>, seen: &Arc<Mutex<Seen>>, press: &str, why: &str) {
+    click_link(harness, press, 0);
+    harness.run_steps(3);
+    let held = seen.lock().unwrap().held.remove(0);
+    held.send(Err(why.into())).unwrap();
+    harness.run_steps(6);
+}
+
+#[test]
+fn a_press_under_a_narrow_row_stays_where_it_is_while_its_neighbour_is_sent() {
+    for width in [380.0, 480.0] {
+        let (prw, _) = Watching::new();
+        let name = format!("sessions-narrow-held-{width}.json");
+        let mut harness = sessions_at(width, &name, prw.holding_presses());
+        let left_in = |harness: &Harness<'static, App>, row: &str, press: &str| {
+            let row = harness.get_by_label_contains(row).rect();
+            harness
+                .get_all_by_label(press)
+                .map(|node| node.rect())
+                .find(|rect| row.contains_rect(*rect))
+                .unwrap_or_else(|| panic!("{press} inside {row:?} at {width} px"))
+                .left()
+        };
+        for (row, press, sent, neighbour) in [
+            ("api #212 · review", "Export", "Exporting…", "Stop"),
+            (
+                "web #77 · private review",
+                "End session",
+                "Ending…",
+                "Export",
+            ),
+        ] {
+            let before = [press, neighbour].map(|word| left_in(&harness, row, word));
+            click_link(&mut harness, press, 0);
+            harness.run_steps(3);
+            let while_sent = [sent, neighbour].map(|word| left_in(&harness, row, word));
+            for (was, is) in before.into_iter().zip(while_sent) {
+                assert!(
+                    (was - is).abs() <= 0.5,
+                    "{width} px: {sent} moved a press from {was} to {is}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_refused_press_leaves_the_name_readable_at_every_width() {
+    let name = "api #212 · review";
+    let reason = "nothing to export: Claude Code no longer has its session, nor its history file";
+    for width in [480.0, 600.0, 700.0, 1000.0] {
+        let (prw, seen) = Watching::new();
+        let mut answer = sessions_world();
+        answer.rows.truncate(1);
+        let prw = prw.holding_presses().session_answers(vec![Ok(answer)]);
+        let file = format!("sessions-refused-{width}.json");
+        let mut harness = sessions_at(width, &file, prw);
+        refuse(&mut harness, &seen, "Export", reason);
+        let row = harness.get_by_label_contains(name).rect();
+        let width_in_row = |words: &str| {
+            painted_texts(&harness)
+                .into_iter()
+                .find(|(text, rect)| text == words && row.contains_rect(*rect))
+                .unwrap_or_else(|| panic!("{width} px: {words:?} inside {row:?}"))
+                .1
+                .width()
+        };
+        let name_w = width_in_row(name);
+        let whole_name = whole_width(&harness, name, prw_ui::theme::semibold(prw_ui::theme::BODY));
+        assert!(
+            name_w >= whole_name.min(prw_ui::theme::KIT_CUT_WIDTH) - 3.0,
+            "{width} px: {name_w} px of {whole_name} px are left for the name"
+        );
+        assert_texts_apart(&harness);
+        let body = prw_ui::theme::regular(prw_ui::theme::BODY);
+        if width_in_row(reason) >= whole_width(&harness, reason, body) - 3.0 {
+            continue;
+        }
+        let why = harness
+            .get_all_by_label(reason)
+            .map(|node| node.rect())
+            .find(|rect| row.contains_rect(*rect))
+            .expect("the cut reason, inside its row");
+        let before = harness.query_all_by_label(reason).count();
+        harness.hover_at(why.center());
+        harness.run_steps(10);
+        assert_eq!(
+            harness.query_all_by_label(reason).count(),
+            before + 1,
+            "{width} px: a cut reason shows whole on hover"
+        );
+    }
+}
+
+#[test]
+fn two_refused_presses_of_a_narrow_row_each_have_a_line() {
+    let (prw, seen) = Watching::new();
+    let mut answer = sessions_world();
+    answer.rows.remove(0);
+    let prw = prw.holding_presses().session_answers(vec![Ok(answer)]);
+    let mut harness = narrow_sessions("sessions-refused-twice.json", prw);
+    let whys = ["no history of it to export", "it answers a question now"];
+    click_link(&mut harness, "End session", 0);
+    click_link(&mut harness, "Export", 0);
+    harness.run_steps(3);
+    let held = std::mem::take(&mut seen.lock().unwrap().held);
+    for (press, why) in held.into_iter().zip([whys[1], whys[0]]) {
+        press.send(Err(why.into())).unwrap();
+    }
+    harness.run_steps(6);
+    let row = harness
+        .get_by_label_contains("web #77 · private review")
+        .rect();
+    let body = prw_ui::theme::regular(prw_ui::theme::BODY);
+    let [export, end] = whys.map(|why| {
+        let painted = painted_texts(&harness)
+            .into_iter()
+            .find(|(text, rect)| text == why && row.contains_rect(*rect))
+            .unwrap_or_else(|| panic!("{why:?} inside {row:?}"))
+            .1;
+        let whole = whole_width(&harness, why, body.clone());
+        assert!(
+            painted.width() >= whole - 3.0,
+            "{why:?} whole: {painted:?}, {whole} px"
+        );
+        painted
+    });
+    assert!(
+        export.top() >= end.bottom() || end.top() >= export.bottom(),
+        "{export:?} and {end:?}"
+    );
+    assert_texts_apart(&harness);
+}
+
+#[test]
+fn a_refused_press_on_a_narrow_row_says_why_on_one_line_of_its_own() {
+    let (prw, seen) = Watching::new();
+    let mut harness = narrow_sessions("sessions-narrow-refused.json", prw.holding_presses());
+    let before = harness.get_by_label_contains("api #212 · review").rect();
+    let why = "nothing to export: Claude Code no longer has its session";
+    refuse(&mut harness, &seen, "Export", why);
+    let row = harness.get_by_label_contains("api #212 · review").rect();
+    let why = harness
+        .query_all_by_label_contains("nothing to export")
+        .map(|node| node.rect())
+        .find(|rect| row.contains_rect(*rect))
+        .expect("the reason, inside its row");
+    let stop = harness
+        .get_all_by_label("Stop")
+        .map(|node| node.rect())
+        .find(|rect| row.contains_rect(*rect))
+        .expect("Stop, inside its row");
+    assert!(
+        why.top() >= stop.bottom() - 0.5,
+        "{why:?} is under {stop:?}"
+    );
+    let line = row.height() - before.height();
+    assert!(
+        line > 0.0 && why.height() <= line,
+        "one line of {line} px holds {why:?}"
+    );
+}
+
+#[test]
+fn the_dot_before_the_rogue_count_has_a_space_on_each_side() {
+    let (prw, _) = Watching::new();
+    let harness = sessions_window("sessions-count-dot.json", prw);
+    let live = harness.get_by_label("3 live sessions").rect();
+    let rogue = harness.get_by_label("1 rogue").rect();
+    let body = prw_ui::theme::regular(prw_ui::theme::BODY);
+    let spaced = whole_width(&harness, " · ", body);
+    let gap = rogue.left() - live.right();
+    assert!((gap - spaced).abs() <= 1.0, "{gap} px, not {spaced} px");
+}
+
+#[test]
+fn a_coloured_cell_paints_nothing_on_the_line_above() {
+    let (prw, _) = Watching::new();
+    let mut harness = sessions_window("sessions-cell-ground.json", prw);
+    harness.get_by_label_contains("api #212 · review").click();
+    harness.run_steps(4);
+    assert_texts_apart(&harness);
 }

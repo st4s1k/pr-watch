@@ -14,7 +14,7 @@ impl HoldWake {
     pub fn on(state: &Path) -> HoldWake {
         let (tell, heard) = sync_channel(1);
         let on_event = move |event: notify::Result<Event>| {
-            if FileChange::of(&event).is_some_and(|e| Self::wakes(&e.paths)) {
+            if Self::stirs(&event) {
                 let _ = tell.try_send(());
             }
         };
@@ -28,6 +28,11 @@ impl HoldWake {
             heard,
             _watcher: watcher,
         }
+    }
+
+    fn stirs(event: &notify::Result<Event>) -> bool {
+        let may_have_missed_some = event.as_ref().map_or(true, Event::need_rescan);
+        may_have_missed_some || FileChange::of(event).is_some_and(|e| Self::wakes(&e.paths))
     }
 
     pub fn wakes(paths: &[PathBuf]) -> bool {

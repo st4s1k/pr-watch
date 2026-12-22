@@ -1,4 +1,6 @@
 use super::*;
+use notify::event::{AccessKind, Flag, ModifyKind};
+use notify::EventKind;
 use std::fs;
 use std::thread;
 use std::time::Instant;
@@ -24,6 +26,29 @@ fn a_change_to_a_hold_or_a_stop_wakes_and_other_files_do_not() {
     assert!(!one(".holds.json.123.0.tmp"));
     assert!(!one("gate.json"));
     assert!(!one(".bugs-idle"));
+}
+
+#[test]
+fn dropped_events_stir_though_they_name_no_file() {
+    let rescan = Event::new(EventKind::Other).set_flag(Flag::Rescan);
+    assert!(HoldWake::stirs(&Ok(rescan)));
+}
+
+#[test]
+fn an_error_of_the_watcher_stirs() {
+    assert!(HoldWake::stirs(&Err(notify::Error::generic("x"))));
+}
+
+#[test]
+fn a_change_of_the_holds_stirs_and_a_read_or_another_file_does_not() {
+    let stirs = |kind: EventKind, name: &str| {
+        let path = Path::new("/tmp/claude-1000/state").join(name);
+        HoldWake::stirs(&Ok(Event::new(kind).add_path(path)))
+    };
+    let change = EventKind::Modify(ModifyKind::Any);
+    assert!(stirs(change, "holds.json"));
+    assert!(!stirs(change, "gate.json"));
+    assert!(!stirs(EventKind::Access(AccessKind::Any), "holds.json"));
 }
 
 #[test]

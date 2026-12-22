@@ -3185,3 +3185,83 @@ fn real_item_text_distinguishes_gone_from_unreadable_and_duplicate() {
     fs::remove_file(q.pairs.root.join("tests/fix-the-test.json")).unwrap();
     assert_eq!(w.item_text("Fix the test."), ItemText::Gone);
 }
+
+#[test]
+fn non_hand_ship_drops_build_when_item_already_left_queue() {
+    let mut w = cargo_fails(&[&["fmt"]]);
+    w.texts = vec![None];
+    assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
+    assert!(
+        said(&w, "  abc1234 not pushed: its item already left the queue"),
+        "{:?}",
+        w.said
+    );
+    assert!(
+        w.steps.contains(&"flight app none".to_string()),
+        "{:?}",
+        w.steps
+    );
+    assert!(
+        w.steps_of("fix session").is_empty()
+            && w.steps_of("park").is_empty()
+            && w.steps_of("push").is_empty(),
+        "{:?}",
+        w.steps
+    );
+
+    let mut wt = cargo_fails(&[&["fmt"]]);
+    wt.texts = vec![None];
+    let train = FakeShipTrain::shipping("pushed999");
+    assert_eq!(
+        shipkit::ship_with_train(&mut wt, &train, &lane(""), SHA, TITLE),
+        Shipped::Held
+    );
+    assert!(
+        said(&wt, "  abc1234 not pushed: its item already left the queue"),
+        "{:?}",
+        wt.said
+    );
+    assert!(
+        wt.steps.contains(&"flight app none".to_string()),
+        "{:?}",
+        wt.steps
+    );
+    assert!(
+        wt.steps_of("fix session").is_empty()
+            && wt.steps_of("park").is_empty()
+            && wt.steps_of("push").is_empty(),
+        "{:?}",
+        wt.steps
+    );
+}
+
+#[test]
+fn non_hand_ship_does_not_drop_build_when_queue_unreadable() {
+    let mut w = kit();
+    w.texts = vec![None];
+    w.unread_texts = vec![true];
+    assert_eq!(
+        shipkit::ship(&mut w, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert!(
+        !w.said.iter().any(|l| l.contains("already left the queue")),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn hand_ship_does_not_drop_build_when_item_left_queue() {
+    let mut w = kit();
+    w.texts = vec![None];
+    assert_eq!(
+        shipkit::ship(&mut w, &Lane::by_hand(SHA), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert!(
+        !w.said.iter().any(|l| l.contains("already left the queue")),
+        "{:?}",
+        w.said
+    );
+}

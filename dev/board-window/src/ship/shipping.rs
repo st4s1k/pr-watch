@@ -145,11 +145,14 @@ impl<'a> Shipping<'a> {
             ));
             return Shipped::Shipped;
         }
-        let seen = Flight::item_seen(self.w, &title);
+        let read = Flight::item_read(self.w, &title);
+        let (gone, seen) = (read.is_gone(), read.text());
         let skip = Flight::is_checked(self.release, folder, sha);
         let seen = Flight::note_ship(self.git, self.release, folder, sha, &title, seen);
         let how = if seen.is_none() && self.parked_during_build(sha, &title) {
             Shipped::Parked
+        } else if self.left_queue(lane, folder, sha, &title, seen.as_deref(), gone) {
+            return Shipped::Held;
         } else {
             self.ship_checked_with(lane, sha, &title, seen.as_deref(), skip, None)
         };
@@ -157,6 +160,26 @@ impl<'a> Shipping<'a> {
             self.release.set_flight(folder, None);
         }
         how
+    }
+
+    fn left_queue(
+        &self,
+        lane: &Lane,
+        folder: &str,
+        sha: &str,
+        title: &str,
+        seen: Option<&str>,
+        gone: bool,
+    ) -> bool {
+        if lane.is_hand() || title.is_empty() || seen.is_some() || !gone {
+            return false;
+        }
+        self.release.say(&format!(
+            "  {} not pushed: its item already left the queue",
+            short(sha)
+        ));
+        self.release.set_flight(folder, None);
+        true
     }
 
     pub fn ship_with_train(
@@ -191,12 +214,16 @@ impl<'a> Shipping<'a> {
             ));
             return Shipped::Shipped;
         }
-        let seen = Flight::item_seen(self.w, &title);
+        let read = Flight::item_read(self.w, &title);
+        let (gone, seen) = (read.is_gone(), read.text());
         let skip = Flight::is_checked(self.release, folder, sha);
         let seen = Flight::note_ship(self.git, self.release, folder, sha, &title, seen);
         if seen.is_none() && self.parked_during_build(sha, &title) {
             self.release.set_flight(folder, None);
             return Shipped::Parked;
+        }
+        if self.left_queue(lane, folder, sha, &title, seen.as_deref(), gone) {
+            return Shipped::Held;
         }
         if skip
             || (!title.is_empty() && self.joins.joined(&title).is_some())

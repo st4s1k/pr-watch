@@ -357,11 +357,11 @@ impl Flight {
         );
     }
 
-    pub fn item_seen(w: &dyn ShipWorld, title: &str) -> Option<String> {
+    pub fn item_read(w: &dyn ShipWorld, title: &str) -> ItemText {
         if title.is_empty() {
-            None
+            ItemText::Unreadable
         } else {
-            w.item_text(title).text()
+            w.item_text(title)
         }
     }
 

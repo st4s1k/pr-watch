@@ -37,33 +37,49 @@ impl Act<'_> {
         let (state_dir, repos) = (round.state_dir, round.repos);
         let checkouts = parts.checkouts(state_dir);
         let ctx = &mut Ctx::of(round);
-        if let Err(why) = PullRequest::sweep_unsent(ctx)
-            .and_then(|()| Self::pushes(ctx, state_dir, &push))
-            .and_then(|()| Self::stuck(ctx, state_dir))
-            .and_then(|()| Self::held_words(parts, ctx, state_dir))
-            .and_then(|()| Self::notes(ctx, state_dir, repos, post))
-            .and_then(|()| ReplyDraft::not_changed_due(ctx, state_dir))
-            .and_then(|()| Self::replies(parts, ctx, state_dir, repos, post))
-        {
-            log::action(&format!("push: {}", why.line));
-        }
+        Self::ran("unsent", PullRequest::sweep_unsent(ctx));
+        Self::ran("pushes", Self::pushes(ctx, state_dir, &push));
+        Self::ran("stuck", Self::stuck(ctx, state_dir));
+        Self::ran("held words", Self::held_words(parts, ctx, state_dir));
+        Self::ran("notes", Self::notes(ctx, state_dir, repos, post));
+        Self::ran("not changed", ReplyDraft::not_changed_due(ctx, state_dir));
+        Self::ran("replies", Self::replies(parts, ctx, state_dir, repos, post));
         Self::worktrees(ctx, state_dir, &checkouts);
+    }
+
+    fn ran(part: &str, done: Result<(), Failure>) {
+        if let Err(why) = done {
+            log::action(&format!("push: {part}: {}", why.line));
+        }
     }
 
     fn pushes(ctx: &mut Ctx, state_dir: &StateDir, push: &Push) -> Result<(), Failure> {
         for key in PullRequest::free_keys(ctx)? {
-            if ctx.reg.hands_over() {
-                if Self::ready(ctx, state_dir, push, &key)?.is_some() {
-                    PullRequest::handed_over(ctx, &key, PrWork::Push);
-                }
-                continue;
-            }
-            let Some(_turn) = FileLock::try_take(&state_dir.push_lock())
-                .map_err(|why| usage(format!("push: {why}")))?
-            else {
-                continue;
+            let done = if ctx.reg.hands_over() {
+                Self::hand_over(ctx, state_dir, push, &key)
+            } else {
+                let Some(_turn) = FileLock::try_take(&state_dir.push_lock())
+                    .map_err(|why| usage(format!("push: {why}")))?
+                else {
+                    continue;
+                };
+                Self::send(ctx, state_dir, push, &key)
             };
-            Self::send(ctx, state_dir, push, &key)?;
+            if let Err(why) = done {
+                log::action(&format!("{key}: {}", why.line));
+            }
+        }
+        Ok(())
+    }
+
+    fn hand_over(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        push: &Push,
+        key: &str,
+    ) -> Result<(), Failure> {
+        if Self::ready(ctx, state_dir, push, key)?.is_some() {
+            PullRequest::handed_over(ctx, key, PrWork::Push);
         }
         Ok(())
     }
@@ -170,7 +186,8 @@ impl Act<'_> {
     ) {
         let settings = Settings::of(state_dir);
         for key in due {
-            if ctx.reg.is_running(&key) {
+            let ended = matches!(PullRequest::read(ctx, &key), Ok(Some(pr)) if !pr.is_open());
+            if ended || ctx.reg.is_running(&key) {
                 continue;
             }
             if let Some(repo) = key

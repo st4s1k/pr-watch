@@ -1,4 +1,5 @@
 use prw_core::config::Settings;
+use prw_core::log;
 use prw_core::table::Who;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -58,23 +59,30 @@ impl ReplyDraft {
             return Ok(());
         }
         for key in PullRequest::free_keys(ctx)? {
-            let written = keep::Replies::on(ctx.conn).written(&key)?;
-            if written.is_empty() {
-                continue;
+            if let Err(why) = Self::not_changed_due_on(ctx, &key) {
+                log::action(&format!("{key}: {}", why.line));
             }
-            let picture = ctx.picture(&key)?;
-            if Tally::push_due(ctx, &key, &picture)? {
-                continue;
-            }
-            let unchanged = SayMove {
-                event: SayEvent::Due,
-                who: Who::App,
-                why: "not changed, so no push is due",
-            };
-            for reply in written {
-                if Tally::not_changed_open(ctx, &key, &picture, &reply.thread)? {
-                    keep::Replies::on(ctx.conn).move_to(ctx.reg, reply.id, &unchanged, ctx.now)?;
-                }
+        }
+        Ok(())
+    }
+
+    fn not_changed_due_on(ctx: &Ctx, key: &str) -> Result<(), Failure> {
+        let written = keep::Replies::on(ctx.conn).written(key)?;
+        if written.is_empty() {
+            return Ok(());
+        }
+        let picture = ctx.picture(key)?;
+        if Tally::push_due(ctx, key, &picture)? {
+            return Ok(());
+        }
+        let unchanged = SayMove {
+            event: SayEvent::Due,
+            who: Who::App,
+            why: "not changed, so no push is due",
+        };
+        for reply in written {
+            if Tally::not_changed_open(ctx, key, &picture, &reply.thread)? {
+                keep::Replies::on(ctx.conn).move_to(ctx.reg, reply.id, &unchanged, ctx.now)?;
             }
         }
         Ok(())

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One PR that cannot be read no longer stops the pushes, notes and replies of every other PR
+
+- **Fixed** When PR Watch cannot read the facts it keeps about one of your PRs, your other PRs still get their push notes and replies at each check. A PR that fails to read while it is pushed no longer stops the push of the next one. The log names the PR that failed. Before, one such PR could hold the others back for as long as the error lasted.
+
 ### Removing one place's learned rules leaves your open edit of another's alone
 
 - **Fixed** In Settings › Claude Code, removing the learned rules of one place no longer closes the editor you have open on another's. Before, the editor closed when the removal was done, and what you had typed was gone with no word. A Save you press while a removal is still on its way is now sent too. Before, that press did nothing.

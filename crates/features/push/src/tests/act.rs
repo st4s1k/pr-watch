@@ -25,14 +25,17 @@ fn the_check_leaves_a_push_another_runner_holds() {
     assert!(world.staged_heads(KEY).is_some());
 }
 
-#[test]
-fn a_due_reply_is_posted_in_its_own_repo_when_two_repos_are_watched() {
-    let mut world = World::new("due-reply-own-repo");
+const GOOD: &str = "widgets#7";
+const BAD: &str = "gadgets#9";
+
+fn two_repos(name: &str) -> (World, Vec<prw_types::settings::Repo>) {
+    let world = World::new(name);
     std::fs::write(
         world.state_dir.config(),
         serde_json::json!({
             "me": "me",
             "notifications": false,
+            "post_every_reply": {"on": true},
             "repos": [
                 {"repo": "acme/gadgets", "name": "gadgets", "folder": world.folder},
                 {"repo": "acme/widgets", "name": "widgets", "folder": world.folder}
@@ -46,31 +49,30 @@ fn a_due_reply_is_posted_in_its_own_repo_when_two_repos_are_watched() {
         settings.repo(&"gadgets".parse().unwrap()).unwrap(),
         settings.repo(&"widgets".parse().unwrap()).unwrap(),
     ];
+    (world, repos)
+}
 
-    world.pr("widgets#7", Pr::InReview, picture("aaaa111"));
-    world.pr("gadgets#7", Pr::InReview, picture("bbbb222"));
-    world.reply("widgets#7", "t-1", "Fixed in widgets.");
-    let reply_id = world.written("widgets#7")[0].id;
-    world.move_reply(reply_id, prw_store::keep::SayEvent::Due);
-
-    PushNote::keep_for(&mut world.ctx(NOW), "widgets#7", "Pushed widgets fix.").unwrap();
-    let due_note = prw_store::keep::SayMove {
+fn due_note(world: &mut World, key: &str) {
+    PushNote::keep_for(&mut world.ctx(NOW), key, "Pushed a fix.").unwrap();
+    let due = prw_store::keep::SayMove {
         event: prw_store::keep::SayEvent::Due,
         who: prw_core::table::Who::App,
         why: "set up",
     };
-    {
-        let ctx = world.ctx(NOW);
-        due_note
-            .send(
-                ctx.conn,
-                ctx.reg,
-                &prw_store::keep::Say::note_key("widgets#7"),
-                NOW,
-            )
-            .unwrap();
-    }
+    let ctx = world.ctx(NOW);
+    let note = prw_store::keep::Say::note_key(key);
+    due.send(ctx.conn, ctx.reg, &note, NOW).unwrap();
+}
 
+fn good_pr_with_a_due_note_and_reply(world: &mut World) {
+    world.pr(GOOD, Pr::InReview, picture("aaaa111"));
+    world.reply(GOOD, "t-1", "Fixed in widgets.");
+    let reply_id = world.written(GOOD)[0].id;
+    world.move_reply(reply_id, prw_store::keep::SayEvent::Due);
+    due_note(world, GOOD);
+}
+
+fn host_posts_the_good_prs_note_and_reply_once() -> prw_core::githost::MockGitHost {
     let mut host = quiet_thread();
     host.expect_reply()
         .withf(|repo, number, thread, _| {
@@ -86,16 +88,157 @@ fn a_due_reply_is_posted_in_its_own_repo_when_two_repos_are_watched() {
         })
         .times(1)
         .returning(|_, _, _| prw_core::githost::Wrote::Done(String::new()));
+    host
+}
+
+fn log_of_a_run(
+    world: &mut World,
+    repos: &[prw_types::settings::Repo],
+    mocks: &Mocks,
+) -> Vec<String> {
+    let act = Act {
+        parts: Some(mocks.parts()),
+    };
+    let mut ctx = world.ctx(NOW);
+    let mut found = Vec::new();
+    let mut round = ctx.round(repos, &[], &mut found);
+    prw_core::log::captured(|| act.run(&mut round)).1
+}
+
+#[test]
+fn a_due_reply_is_posted_in_its_own_repo_when_two_repos_are_watched() {
+    let (mut world, repos) = two_repos("due-reply-own-repo");
+    good_pr_with_a_due_note_and_reply(&mut world);
+    world.pr("gadgets#7", Pr::InReview, picture("bbbb222"));
 
     let state_dir = world.state_dir.clone();
     let mocks = Mocks {
-        host,
+        host: host_posts_the_good_prs_note_and_reply_once(),
         ..Mocks::default()
     };
     let parts = mocks.parts();
     let post = parts.post();
     Act::replies(parts, &mut world.ctx(NOW), &state_dir, &repos, post).unwrap();
     Act::notes(&mut world.ctx(NOW), &state_dir, &repos, post).unwrap();
+}
+
+#[test]
+fn a_pr_whose_picture_cannot_be_read_does_not_stop_the_note_and_reply_of_another() {
+    let (mut world, repos) = two_repos("bad-picture");
+    good_pr_with_a_due_note_and_reply(&mut world);
+    world.pr(BAD, Pr::InReview, picture("cccc333"));
+    world.reply(BAD, "t-9", "Not changed.");
+    prw_store::keep::Keep::on(&world.conn)
+        .put_picture(prw_pr::engine::PR, BAD, NOW, "not a picture")
+        .unwrap();
+    let mocks = Mocks {
+        host: host_posts_the_good_prs_note_and_reply_once(),
+        ..Mocks::default()
+    };
+
+    let log = log_of_a_run(&mut world, &repos, &mocks);
+
+    let named: Vec<&String> = log.iter().filter(|line| line.contains(BAD)).collect();
+    assert_eq!(named.len(), 1, "{log:?}");
+    assert!(named[0].starts_with("gadgets#9: "), "{log:?}");
+}
+
+#[test]
+fn a_failed_sweep_stops_no_other_part_and_posts_nothing_on_an_ended_pr() {
+    let (mut world, repos) = two_repos("failed-sweep");
+    good_pr_with_a_due_note_and_reply(&mut world);
+    world.pr("widgets#8", Pr::InReview, picture("dddd444"));
+    {
+        let mut ctx = world.ctx(NOW);
+        let ended = PullRequest::load(&ctx, "widgets#8").unwrap();
+        ended
+            .enter(
+                &mut ctx,
+                Pr::Merged,
+                prw_core::table::Who::Check,
+                "merged on GitHub",
+            )
+            .unwrap();
+    }
+    due_note(&mut world, "widgets#8");
+    world.pr(BAD, Pr::InReview, picture("cccc333"));
+    world.reply(BAD, "t-9", "Not changed.");
+    world
+        .conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE states SET version = 'unreadable' WHERE tbl = 'pr' AND key = ?1",
+                [BAD],
+            )
+        })
+        .unwrap();
+    let mocks = Mocks {
+        host: host_posts_the_good_prs_note_and_reply_once(),
+        ..Mocks::default()
+    };
+
+    let log = log_of_a_run(&mut world, &repos, &mocks);
+
+    for part in ["unsent", "pushes", "held words", "not changed"] {
+        let start = format!("push: {part}: ");
+        let lines = log.iter().filter(|line| line.starts_with(&start)).count();
+        assert_eq!(lines, 1, "{part}: {log:?}");
+    }
+}
+
+#[test]
+fn a_pr_whose_row_cannot_be_read_does_not_stop_the_push_of_the_next() {
+    let next = "orders#168";
+    let mut world = World::new("bad-row");
+    world.pr(KEY, Pr::Pushing, picture("aaaa111"));
+    world.staged(KEY, "aaaa111", "aaaa111");
+    let of_next = prw_pr::picture::Picture {
+        branch: "ORD-6-the-next".into(),
+        ..picture("cccc333")
+    };
+    world.pr(next, Pr::Pushing, of_next);
+    world.staged(next, "cccc333", "cccc333");
+    let state_dir = world.state_dir.clone();
+    let mut mocks = Mocks {
+        host: quiet_thread(),
+        ..Mocks::default()
+    };
+    let db = state_dir.db();
+    mocks.git.expect_resolve().returning(move |_, _| {
+        prw_store::store::open(&db)
+            .unwrap()
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE states SET state = 'no-such-state' WHERE tbl = 'pr' AND key = ?1",
+                    [KEY],
+                )
+            })
+            .unwrap();
+        None
+    });
+    mocks.git.expect_worktrees().returning(|_| Ok(Vec::new()));
+    mocks.git.expect_staged().returning(|_| Ok(true));
+    mocks.git.expect_amend().times(1).returning(|_, _| Ok(()));
+    mocks
+        .git
+        .expect_push_leased()
+        .withf(|_, branch, read| branch == "ORD-6-the-next" && read.as_str() == "cccc333")
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("eeee555".parse().unwrap()));
+    let push = mocks.parts().push();
+
+    let (done, log) = prw_core::log::captured(|| {
+        Act::pushes(&mut world.ctx(NOW), &state_dir, &push).map_err(|why| why.line)
+    });
+
+    assert_eq!(done, Ok(()));
+    assert_eq!(world.state(next), Pr::InReview);
+    let named = log.iter().filter(|line| line.starts_with("orders#167: "));
+    assert_eq!(named.count(), 1, "{log:?}");
 }
 
 #[test]

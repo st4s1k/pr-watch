@@ -41,7 +41,7 @@ fn story() -> Value {
         {"key": "API-213", "title": "Find the lost parcels", "state": "Planning", "label": "Planning", "since": "2026-11-23T09:00:00Z", "running": true},
         {"key": "API-214", "title": "Send the money back", "state": "Building", "label": "Building", "since": "2026-11-23T10:00:00Z", "running": false},
         {"key": "API-215", "title": "Tell the customer", "state": "Building", "label": "Building", "since": "2026-11-23T10:30:00Z", "running": false},
-        {"key": "API-216", "title": "Answer the bank", "state": null, "label": "not started", "since": null, "running": false},
+        {"key": "API-216", "title": "Answer the bank", "state": null, "label": "Not started", "since": null, "running": false},
         {"key": "API-217", "title": "Log the refund", "state": "Done", "label": "Done", "since": "2026-11-22T08:00:00Z", "running": false},
     ]})
 }
@@ -224,7 +224,7 @@ fn a_storys_subtasks_are_rows_with_their_step_since_when_and_a_mark() {
         (
             "\"API-216\"".into(),
             "\"ring\"".into(),
-            "\"not started\"".into()
+            "\"Not started\"".into()
         )
     );
     assert_eq!(rows[4].1, "\"done\"");

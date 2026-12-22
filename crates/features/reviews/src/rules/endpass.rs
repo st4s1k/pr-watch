@@ -90,7 +90,7 @@ impl EndPassRule {
         }
         if snap.verdict == "request" && Thread::only_existing(&snap.threads, &snap.me) {
             return Err(refused(format!(
-                "{key}: every open finding of yours is Already there and holds no approval: end with --verdict comment, or approve while Approve by itself is on"
+                "{key}: every open finding of yours is Already there and holds no approval: end with --verdict comment, or approve with Approve when clear on"
             )));
         }
         if snap.verdict == "request" && snap.to_default && Self::only_title_open(snap) {

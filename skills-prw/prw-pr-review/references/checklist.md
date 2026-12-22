@@ -83,7 +83,7 @@ Why: on 2026-11-25 a pass approved with two questions not settled, and the rule 
 ## The verdict
 
 - [ ] The verdict its `review level:` and `verdict:` lines allow: `comment` for Comments only, and instead of
-      `approve` while Approve by itself is off; never `request` for asks on the title alone
+      `approve` with Approve when clear off; never `request` for asks on the title alone
 - [ ] Never approve while an ask is open, in our unresolved threads or in the note
 - [ ] A merge order is no ask: one line, "Merge after ABC-12.", and `pr-watch merge-after <repo> <pr> ABC-12`
 - [ ] A new finding on an approved PR gets its inline comment, then `--verdict request`

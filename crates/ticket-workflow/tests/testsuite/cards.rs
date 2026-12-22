@@ -1526,7 +1526,7 @@ mod maps_done {
             "no step, no since: {story}"
         );
         assert!(one("PRJ-4")["state"].is_null(), "{story}");
-        assert_eq!(one("PRJ-4")["label"], "not started", "{story}");
+        assert_eq!(one("PRJ-4")["label"], "Not started", "{story}");
     }
 }
 

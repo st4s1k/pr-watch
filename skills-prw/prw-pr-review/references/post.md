@@ -135,8 +135,8 @@ A pass that ran to its end marks, also when it found nothing new since the last 
 (exit 1), nothing is marked and the claim is freed; `pr-watch review tidy` clears the lock.
 
 **What a pass may post: its review level.** Follow `review level:` and `verdict:` from `start-pass`:
-- **Full review**, Approve by itself on: as above.
-- **Full review**, Approve by itself off (default): never `--verdict approve`; use `--verdict comment` ("ready for
+- **Full review**, Approve when clear on: as above.
+- **Full review**, Approve when clear off (default): never `--verdict approve`; use `--verdict comment` ("ready for
   approval") when clean, `--verdict request` when findings stand.
 - **Comments only**: lock as usual; findings as `COMMENT` reviews; end with `--verdict comment` (carries triage text, no
   separate note); never `REQUEST_CHANGES` or `APPROVE`.

@@ -86,3 +86,17 @@ fn a_pr_takes_its_level_from_the_settings_it_is_given_not_from_the_file() {
     );
     assert_eq!(world.level(), "ask");
 }
+
+#[test]
+fn a_review_that_may_not_approve_names_the_switch_as_settings_does() {
+    let world = World::new("switch-name", &config(Some("full")));
+    world.switch(true);
+    let level = Level::of_pr(&world.conn, &world.state_dir, KEY, "lena");
+    assert_eq!(
+        level.no_approval(),
+        Some("Approve when clear is off: ready for approval")
+    );
+    assert!(level
+        .refuses("approve")
+        .is_some_and(|why| why.starts_with("Approve when clear is off for this PR")));
+}

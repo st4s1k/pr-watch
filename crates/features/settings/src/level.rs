@@ -254,7 +254,7 @@ impl Level {
         } else if self.auto_approve {
             "nothing outstanding: end-pass --verdict approve; findings stand: --verdict request"
         } else {
-            "Approve by itself is off: nothing outstanding: end-pass --verdict comment (ready for approval); findings stand: --verdict request"
+            "Approve when clear is off: nothing outstanding: end-pass --verdict comment (ready for approval); findings stand: --verdict request"
         }
     }
 
@@ -262,7 +262,7 @@ impl Level {
         if self.comments_only() {
             Some("Comments only: no approval")
         } else if !self.auto_approve {
-            Some("Approve by itself is off: ready for approval")
+            Some("Approve when clear is off: ready for approval")
         } else {
             None
         }
@@ -274,7 +274,7 @@ impl Level {
                 "this PR is reviewed at Comments only: --verdict {verdict} is refused, end with --verdict comment"
             )),
             "approve" if !self.auto_approve => Some(
-                "Approve by itself is off for this PR: end with --verdict comment, you approve from the card"
+                "Approve when clear is off for this PR: end with --verdict comment, you approve from the card"
                     .into(),
             ),
             "comment" | "none" | "approve" | "request" => None,

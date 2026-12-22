@@ -6,7 +6,7 @@ use crate::read::Read;
 use crate::ticket::Ticket;
 use crate::{family, read, step};
 
-const NOT_STARTED: &str = "not started";
+const NOT_STARTED: &str = "Not started";
 const CLOSED: &str = "Done";
 
 pub struct StoryMap<'a> {

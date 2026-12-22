@@ -5338,7 +5338,8 @@ mod reviews_queue {
         assert_eq!((code, &order["ok"]), (400, &json!(false)), "{order}");
         server.stop();
 
-        refused(&prw(&w, T3, &["review-now", "orders", "205"]));
+        let over = refused(&prw(&w, T3, &["review-now", "orders", "205"]));
+        assert!(over.contains("reached until tomorrow 00:00"), "{over}");
         w.s.config(&CONFIG.replace("\"max_per_day\": 2", "\"max_per_day\": 5"));
         one_line(&prw(&w, T3, &["review-stop", "orders", "202"]));
         one_line(&prw(&w, T3, &["review-now", "orders", "205"]));

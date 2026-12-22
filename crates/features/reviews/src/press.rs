@@ -231,7 +231,7 @@ impl<'a> Press<'a> {
         }
         match (rules.max_per_day, Day::started(ctx.conn, ctx.now)) {
             (Some(max), Ok(today)) if today >= max => {
-                let until = clock::stamp(Day::midnight(ctx.now));
+                let until = clock::when(Day::midnight(ctx.now), ctx.now);
                 return Err(Self::failed(
                     toast,
                     format!("the limit of {max} a day is reached until {until}"),

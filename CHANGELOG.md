@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Words about reviews and steps match the rest of the app
+
+- **Fixed** "Review now" says in your own time when the day's limit ends: "tomorrow 00:00", where it gave a time in UTC.
+- **Fixed** A review that may not approve now names the setting as Settings does, Approve when clear. A step of Stages says "Not started" with a capital, like the steps beside it.
+
 ### The load panel says when it could not read the programs
 
 - **Fixed** When the list of running programs cannot be read, the load panel now says "Programs not read". Before, it said "Nothing of ours runs".

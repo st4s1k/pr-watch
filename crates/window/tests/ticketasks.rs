@@ -1,11 +1,14 @@
 use crate::common;
 
 use crate::common::Told;
+use crate::mineshape::{drawn, shapes, starting};
 use common::*;
+use eframe::egui::Shape;
 use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
 };
+use prw_ui::theme;
 use prw_window::app::App;
 use prw_window::chatstate::ChatUse;
 use prw_window::prw::{CardAction, TicketPress};
@@ -252,6 +255,43 @@ fn a_ticket_that_is_needed_stands_under_its_story_and_each_press_names_its_ask()
             ),
         ]
     );
+}
+
+fn hairs_between(harness: &Harness<'static, App>, above: &str, below: &str) -> usize {
+    let hair = theme::tokens(&harness.ctx).hair;
+    let texts = drawn(harness);
+    let gap = starting(&texts, above).bottom()..starting(&texts, below).top();
+    shapes(&harness.output().shapes)
+        .into_iter()
+        .filter(|shape| {
+            matches!(shape, Shape::LineSegment { points, stroke }
+                if stroke.color == hair
+                    && (points[0].y - points[1].y).abs() < 0.1
+                    && gap.contains(&points[0].y))
+        })
+        .count()
+}
+
+#[test]
+fn the_line_that_ends_a_ticket_stands_under_the_ticket_its_session_asked_for() {
+    let (harness, _) = needed_window("asks-needed-line.json", NEEDED_WORLD);
+    for (ticket, ask, next) in [
+        (
+            "Refund after check-in",
+            "A ticket is needed",
+            "Cancel the order state",
+        ),
+        (
+            "Cancel the order state",
+            "API-321 created",
+            "Pick the target branch",
+        ),
+    ] {
+        let apart = hairs_between(&harness, ticket, ask);
+        assert_eq!(apart, 0, "no line between {ticket:?} and {ask:?}");
+        let ended = hairs_between(&harness, ask, next);
+        assert_eq!(ended, 1, "one line between {ask:?} and {next:?}");
+    }
 }
 
 const NEEDED_IN_CHAT: &str = include_str!("worlds/needed-chat.json");

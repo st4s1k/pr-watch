@@ -514,11 +514,11 @@ impl Opening<'_> {
             }
         }
         Branch::from_head(head.left(), head_cy, depth, &kids).paint(ui);
+        self.needed(ui, &row.key);
         if depth <= 1 {
             let hair = Stroke::new(theme::KIT_STROKE, theme::tokens(ui.ctx()).hair);
             ui.painter().hline(head.x_range(), ui.cursor().top(), hair);
         }
-        self.needed(ui, &row.key);
         head
     }
 

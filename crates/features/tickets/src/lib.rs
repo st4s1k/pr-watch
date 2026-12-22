@@ -9,6 +9,7 @@ mod back;
 mod began;
 mod branches;
 mod buildstart;
+mod buildwaits;
 mod button;
 mod card;
 mod check;

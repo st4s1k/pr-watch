@@ -144,6 +144,7 @@ const ON_A_JOB: &[&str] = &["fixblocked", "fixfails", "fixoff", "fixstarts"];
 const ON_NO_PR: &[(&str, &str)] = &[
     ("asking", "fix-orders-7"),
     ("asks", "count"),
+    ("build-waits", "KIT-143"),
     ("chat-chips-asked", "chat-1"),
     ("chat-first", "chat-1"),
     ("fable-until", "all"),

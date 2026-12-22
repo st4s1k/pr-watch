@@ -1,4 +1,5 @@
 pub mod auto;
+pub mod buildwait;
 pub mod check;
 pub mod claims;
 pub mod dev;

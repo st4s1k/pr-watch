@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A plan that Build by itself cannot start says how long it waits and why
+
+- **Fixed** The row of a ready plan keeps the time its wait began: "Builds by itself · waiting since 09:00". Before, each failed try, about every 10 minutes, started the shown time again, so the row never looked late.
+- **Added** After 10 minutes of waiting inside the working hours the row turns amber, "waiting 12 min, longer than usual". One warning per ticket in Errors says why. It goes when the build starts, when you claim the ticket or turn Build by itself off, and when the working hours end.
+
 ### A ticket whose Create got no clear answer waits for your Start, and is never made twice
 
 - **Fixed** Plan by itself no longer starts a ticket from a chat when the answer to its Create was lost, or PR Watch quit in the middle. The ticket waits for your Start, as every ticket made in a chat does. When PR Watch cannot save that the ticket is yours to start, the draft stays and the press says why.

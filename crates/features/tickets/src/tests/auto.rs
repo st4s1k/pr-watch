@@ -8,6 +8,7 @@ use prw_core::state::table_of;
 use prw_sessions::record::Record;
 use prw_store::door::Call;
 use prw_store::store;
+use prw_types::clock;
 
 use super::*;
 use crate::flow::TABLE;
@@ -141,99 +142,379 @@ fn follow_wires_working_hours_idle_branch_check_and_build_session() {
     let _ = std::fs::remove_dir_all(path);
 }
 
-#[test]
-fn build_by_itself_waits_ten_minutes_after_a_failed_start_then_builds() {
+mod build_by_itself {
+    use std::path::PathBuf;
+
+    use prw_core::programs::MockPrograms;
     use prw_core::session::StartError;
+    use prw_store::claimed;
+    use prw_types::claim::{Claim, Holder};
 
-    let path = prw_types::fresh_dir("prw-auto-build-retry");
-    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    std::env::set_var("HOME", &path);
-    std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
-    let dir = StateDir::new(&path);
-    std::fs::write(
-        dir.config(),
-        json!({
-            "working_hours": {"on": true, "from": "08:00", "to": "19:00"},
-            "tickets": {"auto_build": true}
-        })
-        .to_string(),
-    )
-    .unwrap();
-    let mut conn = store::open(&dir.db()).unwrap();
-    let mut reg = Registry::default();
-    reg.add(table_of::<Step>());
-    for event in ["plan", "written"] {
-        Call {
-            tbl: TABLE,
-            key: "PRJ-15",
-            event,
-            by: "session:PRJ-15-orders-plan",
-            version: None,
-            why: Some(event),
-            job_kind: None,
-        }
-        .send(&mut conn, &reg, 1_000_000)
-        .unwrap();
+    use super::*;
+    use crate::stage::Stage;
+
+    const KEY: &str = "PRJ-15";
+
+    #[derive(Debug, PartialEq, Eq)]
+    struct RowLine {
+        text: String,
+        amber: String,
     }
-    let folder = path.join("checkout");
-    std::fs::create_dir_all(&folder).unwrap();
-    let project_name: String = folder
-        .to_string_lossy()
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-        .collect();
-    let project = path.join("claude/projects").join(project_name);
-    std::fs::create_dir_all(&project).unwrap();
-    std::fs::write(project.join("claude-plan-15.jsonl"), "{}\n").unwrap();
-    let sid: prw_types::SessionId = "PRJ-15-orders-plan".parse().unwrap();
-    let record = Record {
-        kind: Kind::Plan,
-        key: prw_sessions::SessionKey::parse("PRJ-15"),
-        host: Some(sid.clone()),
-        folder: folder.display().to_string(),
-        conversation: "claude-plan-15".parse().ok(),
-        ..Record::new(sid)
-    };
-    Record::claim(&mut conn, &record, false).unwrap();
-    let skill = dir.session_skills().join("skills/prw-pr-implement");
-    std::fs::create_dir_all(&skill).unwrap();
-    std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
-    let data = json!({"rows": [{"key": "PRJ-15", "mine": true, "category": "indeterminate"}]});
-    let morning = clock::parse("2026-11-02T09:00:00Z").unwrap();
 
-    let auto = Auto { state_dir: &dir };
+    impl RowLine {
+        fn plain(text: &str) -> RowLine {
+            RowLine {
+                text: text.into(),
+                amber: String::new(),
+            }
+        }
 
-    let mut sessions_fail = sessions_starting(1, || Err(StartError::EndedAtOnce("exit 1".into())));
-    sessions_fail.expect_end().returning(|_| Ok(()));
-    let parts_fail = RunParts {
-        sessions: sessions_fail,
-        programs: programs_with_claude(),
-        ..RunParts::new()
-    };
-    let run_fail = parts_fail.run(&dir, None);
+        fn late(text: &str, amber: &str) -> RowLine {
+            RowLine {
+                text: text.into(),
+                amber: amber.into(),
+            }
+        }
+    }
 
-    let first = auto.follow(&reg, &mut conn, &run_fail, &data, morning);
-    assert_eq!(first.len(), 1, "{first:?}");
-    assert_eq!(Ticket::of(&conn, "PRJ-15").kept_state(), Some("plan_ready"));
+    struct World {
+        path: PathBuf,
+        dir: StateDir,
+        conn: Db,
+        reg: Registry,
+        data: Value,
+    }
 
-    let soon = auto.follow(&reg, &mut conn, &run_fail, &data, morning + 120);
-    assert!(soon.is_empty(), "{soon:?}");
+    impl World {
+        fn plan_ready(name: &str) -> World {
+            let path = prw_types::fresh_dir(&format!("prw-auto-build-{name}"));
+            std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+            std::env::set_var("HOME", &path);
+            std::env::set_var("CLAUDE_CONFIG_DIR", path.join("claude"));
+            let dir = StateDir::new(&path);
+            let skill = dir.session_skills().join("skills/prw-pr-implement");
+            std::fs::create_dir_all(&skill).unwrap();
+            std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+            let mut reg = Registry::default();
+            reg.add(table_of::<Step>());
+            let mut world = World {
+                conn: store::open(&dir.db()).unwrap(),
+                reg,
+                data: json!({"rows": [{"key": KEY, "mine": true, "category": "indeterminate"}]}),
+                path,
+                dir,
+            };
+            world.switch_build(true);
+            for event in ["plan", "written"] {
+                world.step(event, "session:PRJ-15-orders-plan", 1_000_000);
+            }
+            world.keep_plan_session();
+            world
+        }
 
-    let mut sessions_ok = sessions_starting(1, || Ok(()));
-    sessions_ok.expect_end().returning(|_| Ok(()));
-    let parts_ok = RunParts {
-        sessions: sessions_ok,
-        programs: programs_with_claude(),
-        ..RunParts::new()
-    };
-    let run_ok = parts_ok.run(&dir, None);
-    let later = auto.follow(&reg, &mut conn, &run_ok, &data, morning + 600);
-    assert_eq!(later.len(), 1, "{later:?}");
-    assert_eq!(Ticket::of(&conn, "PRJ-15").kept_state(), Some("build"));
+        fn keep_plan_session(&mut self) {
+            let folder = self.path.join("checkout");
+            std::fs::create_dir_all(&folder).unwrap();
+            let project_name: String = folder
+                .to_string_lossy()
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+                .collect();
+            let project = self.path.join("claude/projects").join(project_name);
+            std::fs::create_dir_all(&project).unwrap();
+            std::fs::write(project.join("claude-plan-15.jsonl"), "{}\n").unwrap();
+            let sid: prw_types::SessionId = "PRJ-15-orders-plan".parse().unwrap();
+            let record = Record {
+                kind: Kind::Plan,
+                key: prw_sessions::SessionKey::parse(KEY),
+                host: Some(sid.clone()),
+                folder: folder.display().to_string(),
+                conversation: "claude-plan-15".parse().ok(),
+                ..Record::new(sid)
+            };
+            Record::claim(&mut self.conn, &record, false).unwrap();
+        }
 
-    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
-    drop(conn);
-    let _ = std::fs::remove_dir_all(path);
+        fn switch_build(&self, on: bool) {
+            let config = json!({
+                "working_hours": {"on": true, "from": "08:00", "to": "19:00"},
+                "tickets": {"auto_build": on}
+            });
+            std::fs::write(self.dir.config(), config.to_string()).unwrap();
+        }
+
+        fn step(&mut self, event: &str, by: &str, at: i64) {
+            Call {
+                tbl: TABLE,
+                key: KEY,
+                event,
+                by,
+                version: None,
+                why: Some(event),
+                job_kind: None,
+            }
+            .send(&mut self.conn, &self.reg, at)
+            .unwrap();
+        }
+
+        fn at(clock_time: &str) -> i64 {
+            Self::on("2026-11-02", clock_time)
+        }
+
+        fn on(day: &str, clock_time: &str) -> i64 {
+            let stamp = format!("{day}T{clock_time}:00Z");
+            clock::fix(&stamp);
+            prw_types::uncounted::reset();
+            clock::parse(&stamp).unwrap()
+        }
+
+        fn check_with(
+            &mut self,
+            now: i64,
+            mut sessions: MockSessions,
+            programs: MockPrograms,
+        ) -> Vec<String> {
+            sessions.expect_end().returning(|_| Ok(()));
+            let parts = RunParts {
+                sessions,
+                programs,
+                ..RunParts::new()
+            };
+            let run = parts.run(&self.dir, None);
+            Auto {
+                state_dir: &self.dir,
+            }
+            .follow(&self.reg, &mut self.conn, &run, &self.data, now)
+        }
+
+        fn check_that_fails(&mut self, clock_time: &str) -> Vec<String> {
+            self.check_failing_with(clock_time, || Err(StartError::EndedAtOnce("exit 1".into())))
+        }
+
+        fn check_failing_with(
+            &mut self,
+            clock_time: &str,
+            answer: fn() -> Result<(), StartError>,
+        ) -> Vec<String> {
+            self.check_with(
+                Self::at(clock_time),
+                sessions_starting(0..=1, answer),
+                programs_with_claude(),
+            )
+        }
+
+        fn check_that_starts(&mut self, clock_time: &str) -> Vec<String> {
+            self.check_with(
+                Self::at(clock_time),
+                sessions_starting(1, || Ok(())),
+                programs_with_claude(),
+            )
+        }
+
+        fn late_at_nine_twelve(name: &str) -> World {
+            let mut world = Self::plan_ready(name);
+            for clock_time in ["09:00", "09:10", "09:12"] {
+                world.check_that_fails(clock_time);
+            }
+            assert_eq!(world.open_errors().len(), 1);
+            world
+        }
+
+        fn row(&self, clock_time: &str) -> RowLine {
+            Self::at(clock_time);
+            let by_itself = Auto {
+                state_dir: &self.dir,
+            }
+            .switch("auto_build");
+            let line = Stage {
+                conn: &self.conn,
+                key: KEY,
+                prs: &TicketPrs::default(),
+            }
+            .of(&self.dir, None, by_itself, None)
+            .unwrap();
+            RowLine {
+                text: line["text"].as_str().unwrap().into(),
+                amber: line["reminded"].as_str().unwrap().into(),
+            }
+        }
+
+        fn notes(&self) -> usize {
+            keep::Keep::on(&self.conn)
+                .notes("build-waits")
+                .unwrap()
+                .len()
+        }
+
+        fn open_errors(&self) -> Vec<prw_errors::Record> {
+            prw_errors::Record::list(&self.conn, false).unwrap()
+        }
+
+        fn all_errors(&self) -> Vec<prw_errors::Record> {
+            prw_errors::Record::list(&self.conn, true).unwrap()
+        }
+
+        fn is_at(&self, state: &str) -> bool {
+            Ticket::of(&self.conn, KEY).kept_state() == Some(state)
+        }
+    }
+
+    impl Drop for World {
+        fn drop(&mut self) {
+            std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+            let _ = std::fs::remove_dir_all(&self.path);
+        }
+    }
+
+    #[test]
+    fn a_failed_start_waits_ten_minutes_then_builds() {
+        let mut world = World::plan_ready("retry");
+        let first = world.check_that_fails("09:00");
+        assert_eq!(first.len(), 1, "{first:?}");
+        assert!(world.is_at("plan_ready"));
+
+        let soon = world.check_that_fails("09:02");
+        assert!(soon.is_empty(), "{soon:?}");
+
+        let later = world.check_that_starts("09:10");
+        assert_eq!(later.len(), 1, "{later:?}");
+        assert!(world.is_at("build"));
+    }
+
+    #[test]
+    fn a_build_that_starts_at_its_first_check_leaves_no_note_and_no_error() {
+        let mut world = World::plan_ready("at-once");
+        world.check_that_starts("09:00");
+        assert!(world.is_at("build"));
+        assert_eq!(world.notes(), 0);
+        assert!(world.all_errors().is_empty());
+    }
+
+    #[test]
+    fn a_second_failed_try_does_not_start_the_shown_wait_again() {
+        let mut world = World::plan_ready("since");
+        let since_nine = RowLine::plain("Builds by itself · waiting since 09:00");
+        assert_eq!(world.check_that_fails("09:00").len(), 1);
+        assert_eq!(world.row("09:00"), since_nine);
+        assert_eq!(world.check_that_fails("09:10").len(), 1);
+        assert_eq!(world.row("09:10"), since_nine);
+        assert!(world.all_errors().is_empty());
+    }
+
+    #[test]
+    fn a_wait_past_ten_minutes_is_amber_and_one_error_says_why_until_the_build_starts() {
+        let mut world = World::late_at_nine_twelve("late");
+        assert_eq!(
+            world.row("09:12"),
+            RowLine::late("Builds by itself", "waiting 12 min, longer than usual")
+        );
+        let late = &world.open_errors()[0];
+        assert_eq!(late.severity, "warning");
+        assert!(
+            late.message
+                .starts_with("PRJ-15: Build by itself waits 12 min, longer than usual: "),
+            "{}",
+            late.message
+        );
+        assert!(late.message.contains("exit 1"), "{}", late.message);
+        assert_eq!(
+            late.fix_hint.as_deref(),
+            Some("To build it yourself, turn Build by itself off: its row shows Build it again.")
+        );
+
+        for clock_time in ["09:14", "09:16", "09:18"] {
+            world.check_that_fails(clock_time);
+        }
+        let still = world.open_errors();
+        assert_eq!((still.len(), still[0].count), (1, 1));
+
+        world.check_failing_with("09:20", || Err(StartError::HostMissing("the host".into())));
+        let other = world.open_errors();
+        assert_eq!(other.len(), 1);
+        assert!(other[0].message.contains("the host is not next to prw"));
+
+        world.check_that_starts("09:30");
+        assert!(world.is_at("build"));
+        assert_eq!(world.notes(), 0);
+        assert!(world.open_errors().is_empty());
+    }
+
+    #[test]
+    fn a_wait_ends_with_the_working_hours_and_counts_anew_in_the_morning() {
+        let mut world = World::plan_ready("night");
+        world.check_that_fails("18:55");
+        assert_eq!(world.notes(), 1);
+        world.check_that_fails("19:30");
+        assert_eq!(world.notes(), 0);
+        assert!(world.all_errors().is_empty());
+
+        let morning = World::on("2026-11-03", "08:00");
+        let fails = sessions_starting(1, || Err(StartError::EndedAtOnce("exit 1".into())));
+        world.check_with(morning, fails, programs_with_claude());
+        assert_eq!(world.notes(), 1);
+        assert!(world.all_errors().is_empty());
+        assert_eq!(
+            world.row("08:00"),
+            RowLine::plain("Builds by itself · waiting since 08:00")
+        );
+    }
+
+    #[test]
+    fn a_late_wait_is_settled_when_the_working_hours_end() {
+        let mut world = World::late_at_nine_twelve("late-night");
+        world.check_that_fails("19:30");
+        assert_eq!(world.notes(), 0);
+        assert!(world.open_errors().is_empty());
+    }
+
+    #[test]
+    fn the_switch_turned_off_ends_the_wait() {
+        let mut world = World::late_at_nine_twelve("switch");
+        world.switch_build(false);
+        world.check_that_fails("09:14");
+        assert_eq!(world.notes(), 0);
+        assert!(world.open_errors().is_empty());
+        assert_eq!(world.row("09:14"), RowLine::plain("Plan ready · yours"));
+    }
+
+    #[test]
+    fn a_ticket_you_claim_ends_the_wait() {
+        let mut world = World::late_at_nine_twelve("claimed");
+        let claim = Claim {
+            holder: Holder::Terminal,
+            at: "2026-11-02T09:13:00Z".into(),
+        };
+        keep::Keep::on(&world.conn)
+            .note_put(claimed::NOTE, KEY, &claim.note().to_string())
+            .unwrap();
+        world.check_that_fails("09:14");
+        assert_eq!(world.notes(), 0);
+        assert!(world.open_errors().is_empty());
+        assert_eq!(world.row("09:14"), RowLine::plain("Plan ready · yours"));
+    }
+
+    #[test]
+    fn a_ticket_that_left_the_list_ends_the_wait() {
+        let mut world = World::late_at_nine_twelve("gone");
+        world.data = json!({"rows": []});
+        world.check_that_fails("09:14");
+        assert_eq!(world.notes(), 0);
+        assert!(world.open_errors().is_empty());
+    }
+
+    #[test]
+    fn a_plan_written_again_between_two_checks_starts_the_count_again() {
+        let mut world = World::late_at_nine_twelve("replanned");
+        for (event, clock_time) in [("changes", "09:13"), ("written", "09:15")] {
+            world.step(event, "session:PRJ-15-orders-plan", World::at(clock_time));
+        }
+        world.check_that_fails("09:16");
+        assert_eq!(
+            world.row("09:16"),
+            RowLine::plain("Builds by itself · waiting since 09:16")
+        );
+        assert!(world.open_errors().is_empty());
+    }
 }
 
 mod plan_by_itself {
@@ -763,15 +1044,4 @@ mod plan_by_itself {
 #[test]
 fn a_test_run_never_has_the_real_home_as_its_home() {
     testkit::RealHome::refuse_as_home();
-}
-
-#[test]
-fn a_ticket_that_builds_by_itself_says_the_clock_time_it_waits_since() {
-    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
-    let since = clock::parse("2026-11-02T07:04:00Z").unwrap();
-    assert_eq!(
-        builds_by_itself(since),
-        "Builds by itself · waiting since 07:04"
-    );
-    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
 }

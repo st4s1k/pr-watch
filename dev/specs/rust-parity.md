@@ -873,7 +873,7 @@ tickets/storywork | Story card shows questions of the session under its subtasks
 tickets/flow,autoplan | Plan by itself (To Do, active sprint, nobody on it, no open "is blocked by", Jira rank, working hours) | in Rust: T/auto.rs | header; adds "Sessions at once" cap (new)
 tickets/autobuild | Build by itself builds every ready plan inside working hours | in Rust: T/auto.rs | move_step "Build by itself"
 tickets/autoplan,view | Row says "Queued · 1st" while Plan is on | in Rust: T/waiting.rs, auto.rs `queue` | tickets_waiting.rs
-tickets/buildwait | "Builds by itself · waiting since HH:MM", amber after a while, one Errors record | partial: "Builds by itself · waiting since HH:MM" is in Rust (stage.rs, waiting.rs); amber after 10 minutes and the one Errors record are missing | tickets_waiting.rs
+tickets/buildwait | "Builds by itself · waiting since HH:MM", amber after a while, one Errors record | in Rust: T/rules/buildwait.rs (the words and the 10 minutes), T/buildwaits.rs (the kept wait, the record), T/stage.rs (the row) | T/tests/auto.rs `build_by_itself`
 tickets/newkeys | Tickets the New ticket chat created are never planned by itself | in Rust: Plan by itself starts nothing the New ticket chat made | parity_loop_b.rs `a_ticket_made_by_the_new_ticket_chat_is_never_planned_by_itself`
 tickets/testing | A ticket in testing stays yours; "Testing statuses" setting names extra ones | in Rust: T/testing.rs (the search, the row, left.rs) | tickets_testing.rs
 tickets/reviewers | Ask for reviewers on a PR of a ticket session when GitHub asked nobody (one recent reviewer, once) | in Rust: features/merge/src/ask.rs | only a PR whose ticket has a session of PR Watch; a PR made by hand asks nobody

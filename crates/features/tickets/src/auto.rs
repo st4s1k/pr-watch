@@ -8,12 +8,12 @@ use prw_core::table::Who;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
-use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::branches::Branches;
 use crate::buildstart::BuildStart;
+use crate::buildwaits::{BuildWaits, NotStarted};
 use crate::button::Button;
 use crate::children::Children;
 use crate::decision::Action;
@@ -51,11 +51,10 @@ pub(crate) fn refused(why: &str) -> Value {
         "title": "PR Watch tries again at the next check"})
 }
 
-pub(crate) fn builds_by_itself(since: i64) -> String {
-    format!(
-        "Builds by itself · waiting since {}",
-        clock::local_time(since)
-    )
+#[derive(Default)]
+struct Builds {
+    lines: Vec<String>,
+    waiting: Vec<NotStarted>,
 }
 
 struct AutoReads<'a> {
@@ -286,8 +285,8 @@ impl Auto<'_> {
         run: &TicketRun<'_>,
         data: &Value,
         now: i64,
-    ) -> Result<Vec<String>, Unread> {
-        let mut lines = Vec::new();
+    ) -> Result<Builds, Unread> {
+        let mut builds = Builds::default();
         let steps = Ticket::with_steps(conn, &read::all(data));
         let ready = Ready::sorted_keys(steps.iter().map(|(key, ticket)| ReadyTicket {
             key: key.as_str(),
@@ -296,15 +295,22 @@ impl Auto<'_> {
         let claims = TicketClaims::read(conn).map_err(Unread::Claims)?;
         for key in ready {
             let key = key.as_str();
+            let held = claims.held(key);
             let failed_at = FailedStart { unit: key }.at(conn);
             let decision = Ready {
                 key,
-                held: claims.held(key),
+                held,
                 failed_at,
                 now,
             }
             .decide();
             if decision.actions.is_empty() {
+                if !held {
+                    builds.waiting.push(NotStarted {
+                        key: key.to_string(),
+                        refused: None,
+                    });
+                }
                 continue;
             }
             let shared = Arc::new(reg.clone());
@@ -318,22 +324,22 @@ impl Auto<'_> {
                 now,
             }
             .start(conn);
-            lines.push(match built {
+            builds.lines.push(match built {
                 Ok(said) => {
                     FailedStart { unit: key }.clear(conn);
                     format!("{key}: Build by itself: {said}")
                 }
                 Err(why) => {
                     FailedStart { unit: key }.keep(conn, now);
+                    builds.waiting.push(NotStarted {
+                        key: key.to_string(),
+                        refused: Some(why.to_string()),
+                    });
                     format!("{key}: Build by itself did not build it: {why}")
                 }
             });
         }
-        Ok(lines)
-    }
-
-    fn or_unread_line(done: Result<Vec<String>, Unread>) -> Vec<String> {
-        done.unwrap_or_else(|unread| vec![unread.line("none is started")])
+        Ok(builds)
     }
 
     #[cfg(test)]
@@ -364,17 +370,32 @@ impl Auto<'_> {
         now: i64,
         shelf: &prw_pr::pictureshelf::PictureShelf,
     ) -> Vec<String> {
-        if !self.working(now) {
-            return Vec::new();
-        }
+        let none_started = |unread: Unread| vec![unread.line("none is started")];
+        let working = self.working(now);
         let mut lines = Vec::new();
-        if self.switch("auto_plan") {
-            lines.extend(Self::or_unread_line(
-                self.plan(reg, conn, run, data, now, shelf),
-            ));
+        if working && self.switch("auto_plan") {
+            lines.extend(
+                self.plan(reg, conn, run, data, now, shelf)
+                    .unwrap_or_else(none_started),
+            );
         }
-        if self.switch("auto_build") {
-            lines.extend(Self::or_unread_line(Self::build(reg, conn, run, data, now)));
+        let built = if working && self.switch("auto_build") {
+            Self::build(reg, conn, run, data, now)
+        } else {
+            Ok(Builds::default())
+        };
+        match built {
+            Ok(builds) => {
+                lines.extend(builds.lines);
+                let waits = BuildWaits {
+                    state_dir: self.state_dir,
+                    now,
+                };
+                if let Err(why) = waits.follow(conn, builds.waiting) {
+                    lines.push(Unread::BuildWaits(why).line("none is counted"));
+                }
+            }
+            Err(unread) => lines.extend(none_started(unread)),
         }
         for line in &lines {
             log::action(&format!("tickets: {line}"));

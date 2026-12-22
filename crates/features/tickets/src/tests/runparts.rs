@@ -72,7 +72,7 @@ pub(crate) fn programs_with_claude() -> MockPrograms {
 }
 
 pub(crate) fn sessions_starting(
-    times: usize,
+    times: impl Into<mockall::TimesRange>,
     answer: fn() -> Result<(), StartError>,
 ) -> MockSessions {
     let mut sessions = MockSessions::new();

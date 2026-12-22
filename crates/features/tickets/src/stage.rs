@@ -4,7 +4,7 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::asks::Asks;
-use crate::auto::builds_by_itself;
+use crate::buildwaits::BuildWaits;
 use crate::claimer::Claimer;
 use crate::claims::Claims;
 use crate::ended::Ended;
@@ -70,6 +70,7 @@ impl Stage<'_> {
         let steps_left = owned
             .then(|| Steps::left_line(state_dir, conn, key))
             .flatten();
+        let mut reminded = Remind::said(conn, "step", key, since);
         let text = if let Some(left) = steps_left {
             format!("Yours · {left}")
         } else if owned && Steps::pressed(conn, key) {
@@ -85,7 +86,9 @@ impl Stage<'_> {
         } else if let Some(row) = claimed {
             row
         } else if state == "plan_ready" && by_itself && Claims::held(conn, key).is_none() {
-            builds_by_itself(since)
+            let wait = BuildWaits::row(conn, key, since);
+            reminded = wait.amber.unwrap_or(reminded);
+            wait.text
         } else if let Some(sibling) = blocker.filter(|_| state == "waits") {
             format!("Waits for {sibling}")
         } else if whose.is_empty() {
@@ -95,7 +98,7 @@ impl Stage<'_> {
         };
         let yours = text == format!("{} · {}", known.word, Self::owner_word(Owner::You));
         let mut line = json!({"state": state, "word": known.word, "version": ticket.version().to_string(), "text": text,
-        "reminded": Remind::said(conn, "step", key, since), "asks": Question::asked(conn, key),
+        "reminded": reminded, "asks": Question::asked(conn, key),
         "needed": Asks::needed(conn, key), "repo": Work::of(conn, key).map(|work| work.repo)});
         if yours {
             line["yours"] = json!(true);

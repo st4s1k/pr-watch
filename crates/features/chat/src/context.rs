@@ -13,6 +13,8 @@ use serde_json::Value;
 
 use crate::attach::Offered;
 use crate::chips::Chips;
+use crate::first_words::FirstWords;
+use crate::kept::Kept;
 use crate::view::QUIET;
 
 const SO_FAR: &str = "\nThe chat so far (you may have been started again; your user may have written while you were away):\n";
@@ -91,7 +93,7 @@ impl<'a> Context<'a> {
         String::new()
     }
 
-    pub(crate) fn so_far(messages: &[Value]) -> String {
+    pub(crate) fn so_far(messages: &[Value]) -> FirstWords {
         let said: Vec<&Value> = messages
             .iter()
             .filter(|one| {
@@ -99,35 +101,40 @@ impl<'a> Context<'a> {
             })
             .collect();
         let recent = &said[said.len().saturating_sub(RECENT)..];
-        let lines: Vec<String> = recent
-            .iter()
-            .enumerate()
-            .map(|(at, one)| {
-                let longest = if at + 1 == recent.len() {
-                    usize::MAX
-                } else {
-                    LONGEST_LINE
-                };
-                let who = match one["who"].as_str() {
-                    Some("you") => "You",
-                    _ => one["fields"]["from"].as_str().unwrap_or("Session"),
-                };
-                let said = match &one["fields"]["a2ui"] {
-                    Value::Null => one["text"].as_str().unwrap_or("").to_string(),
-                    action => action.to_string(),
-                };
-                let text: String = said.chars().take(longest).collect();
-                let attachments = one["fields"]["attachments"]
-                    .as_array()
-                    .map_or(&[][..], Vec::as_slice);
-                format!("{who}: {}\n", Offered::told(&text, attachments))
-            })
-            .collect();
-        if lines.is_empty() {
+        let mut lines = Vec::new();
+        let mut gives = Vec::new();
+        for (at, one) in recent.iter().enumerate() {
+            let yours = one["who"] == "you";
+            let who = if yours {
+                "You"
+            } else {
+                one["fields"]["from"].as_str().unwrap_or("Session")
+            };
+            let said = match &one["fields"]["a2ui"] {
+                Value::Null => one["text"].as_str().unwrap_or("").to_string(),
+                action => action.to_string(),
+            };
+            let whole =
+                at + 1 == recent.len() || Kept::is(one) || said.chars().count() <= LONGEST_LINE;
+            if whole && yours {
+                gives.extend(one["n"].as_i64());
+            }
+            let text = if whole {
+                said
+            } else {
+                said.chars().take(LONGEST_LINE).collect()
+            };
+            let attachments = one["fields"]["attachments"]
+                .as_array()
+                .map_or(&[][..], Vec::as_slice);
+            lines.push(format!("{who}: {}\n", Offered::told(&text, attachments)));
+        }
+        let text = if lines.is_empty() {
             String::new()
         } else {
             format!("{SO_FAR}{}", lines.concat())
-        }
+        };
+        FirstWords { text, gives }
     }
 
     fn start_of(chat: &Chat) -> String {
@@ -148,7 +155,7 @@ impl<'a> Context<'a> {
         }
     }
 
-    pub(crate) fn text(&self, extra: &str, card: &str, messages: &[Value]) -> String {
+    pub(crate) fn text(&self, extra: &str, card: &str, messages: &[Value]) -> FirstWords {
         let chat = self.chat;
         let settings = Settings::of(self.state_dir);
         let repos = settings
@@ -186,7 +193,11 @@ impl<'a> Context<'a> {
         } else {
             format!("\n{}", Outside::wrap("card", None, card))
         };
-        format!("{first}{card}{}", Self::so_far(messages))
+        let so_far = Self::so_far(messages);
+        FirstWords {
+            text: format!("{first}{card}{}", so_far.text),
+            ..so_far
+        }
     }
 }
 

@@ -81,7 +81,9 @@ impl Chips {
 
     pub fn prompt(state_dir: &StateDir, conn: &Db, chat: &Chat, card: &str) -> String {
         let origin = Origin::of(state_dir, conn, chat);
-        let context = Context::of(state_dir, chat).text(&origin.first, card, &[]);
+        let context = Context::of(state_dir, chat)
+            .text(&origin.first, card, &[])
+            .text;
         let catalog = Widget::catalog().unwrap_or_default();
         format!("{context}{ASK_CHIPS}{catalog}")
     }

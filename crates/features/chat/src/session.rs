@@ -35,14 +35,14 @@ use crate::ask::{Ask, PendingAskSend};
 use crate::attach::Offered;
 use crate::chatsweep::Sweep;
 use crate::context::Context;
+use crate::first_words::FirstWords;
+use crate::kept::{Kept, HELD, UNTOLD};
 use crate::origin::Origin;
 
 const IDLE: i64 = 30 * 60;
 pub const IDLE_WHY: &str = "idle for 30 minutes";
 const STUCK: i64 = 2 * 3600;
 const STUCK_WHY: &str = "no sign of life for 2 hours";
-const UNTOLD: &str = "untold";
-const HELD: &str = "held";
 const CUT: &str = "cut";
 const NOT_STARTED: &str = "Its session did not start: ";
 const NOT_TAKEN: &str = "Its session did not take your message: ";
@@ -204,22 +204,12 @@ impl<'a> ChatSession<'a> {
             .or_log("chat mark");
     }
 
-    fn untold(conn: &Db, id: &str) -> Vec<(i64, String)> {
-        Chat::messages(conn, id, 0)
-            .iter()
-            .filter_map(|message| {
-                let line = message["fields"][UNTOLD].as_str()?;
-                Some((message["n"].as_i64()?, line.to_string()))
-            })
-            .collect()
-    }
-
     pub(crate) fn hear_again_in(&self, lane: &impl Lane) -> Result<(), Error> {
         let id = &self.chat.id;
         let Some(record) = self.live_in(lane)? else {
             return Ok(());
         };
-        for (n, line) in lane.read(|conn| Self::untold(conn, id))? {
+        for (n, line) in lane.read(|conn| Kept::untold(conn, id))? {
             match self.deliver(&record, &line) {
                 Ok(Sent::Typed) => self.mark(lane, n, UNTOLD, Value::Null),
                 Ok(Sent::NotNow(_)) => {}
@@ -268,30 +258,26 @@ impl<'a> ChatSession<'a> {
         self.say(lane, format!("{NOT_STARTED}{why}"), now);
     }
 
-    fn held(messages: &[Value]) -> impl Iterator<Item = i64> + '_ {
-        messages
-            .iter()
-            .filter(|message| message["fields"][HELD] == true)
-            .filter_map(|message| message["n"].as_i64())
-    }
-
-    fn first_words(&self, conn: &Db, origin: &Origin, quiet: bool, then: &str) -> String {
+    fn first_words(&self, conn: &Db, origin: &Origin, quiet: bool, then: &str) -> FirstWords {
         let resumable = self
             .own_ended(conn)
             .is_some_and(|record| record.has_conversation(&origin.folder));
         if quiet && resumable {
-            return then.to_string();
+            return FirstWords::giving_nothing(then.to_string());
         }
         let messages = Chat::messages(conn, &self.chat.id, 0);
         let wait = Context::active_wait(conn, self.chat);
         let extra = format!("{}{wait}", origin.first);
-        let context = Context::of(self.state_dir, self.chat).text(&extra, self.card, &messages);
+        let words = Context::of(self.state_dir, self.chat).text(&extra, self.card, &messages);
         if quiet {
-            format!("{context}{NO_REPLY}")
+            FirstWords::giving_nothing(format!("{}{NO_REPLY}", words.text))
         } else if then.is_empty() {
-            context
+            words
         } else {
-            format!("{context}\n{then}")
+            FirstWords {
+                text: format!("{}\n{then}", words.text),
+                ..words
+            }
         }
     }
 
@@ -302,9 +288,9 @@ impl<'a> ChatSession<'a> {
 
     fn launch(&self, lane: &impl Lane, quiet: bool, then: &str) -> Result<bool, Error> {
         let (state_dir, chat) = (self.state_dir, self.chat);
-        let (origin, input, own, resumed) = lane.read(|conn| {
+        let (origin, words, own, resumed) = lane.read(|conn| {
             let origin = Origin::of(state_dir, conn, chat);
-            let input = self.first_words(conn, &origin, quiet, then);
+            let words = self.first_words(conn, &origin, quiet, then);
             let own = if chat.model.is_empty() && chat.effort.is_empty() {
                 Self::model(state_dir, conn, chat).1
             } else {
@@ -314,13 +300,13 @@ impl<'a> ChatSession<'a> {
                 }
             };
             let resumed = self.own_ended(conn).map(|record| record.id);
-            (origin, input, own, resumed)
+            (origin, words, own, resumed)
         })?;
         let (id, name, effort) = (chat.id.clone(), own.name.clone(), own.effort.clone());
         lane.write(move |conn| Chat::choose(conn, &id, &name, &effort, false))??;
         let job = Job {
             model: Some(own),
-            ..Self::job(&origin, &input)
+            ..Self::job(&origin, &words.text)
         };
         let started = Launcher::of(
             state_dir,
@@ -330,18 +316,18 @@ impl<'a> ChatSession<'a> {
             self.notifier,
         )
         .start_chat(&job, resumed.as_ref(), Self::named(chat))?;
-        let (Started::Started(session) | Started::Has(session)) = &started;
-        let (id, session) = (chat.id.clone(), session.to_string());
-        lane.write(move |conn| Self::started(conn, &id, &session))??;
-        Ok(matches!(started, Started::Started(_)))
+        let (session, given, made) = match started {
+            Started::Started(session) => (session, words.gives, true),
+            Started::Has(session) => (session, Vec::new(), false),
+        };
+        let id = chat.id.clone();
+        lane.write(move |conn| Self::started(conn, &id, session.as_str(), &given))??;
+        Ok(made)
     }
 
-    fn started(conn: &mut Db, id: &str, session: &str) -> Result<(), Error> {
+    fn started(conn: &mut Db, id: &str, session: &str, given: &[i64]) -> Result<(), Error> {
         Chat::set(conn, id, Some(session), "started", "")?;
-        let carried: Vec<i64> = Self::held(&Chat::messages(conn, id, 0)).collect();
-        for n in carried {
-            Chat::mark(conn, id, n, HELD, Value::Null);
-        }
+        Kept::clear(conn, id, given);
         Ok(())
     }
 
@@ -447,9 +433,7 @@ impl<'a> ChatSession<'a> {
         let (line, quiet) = lane.read(|conn| {
             let (cli, model) = Self::model(self.state_dir, conn, &chat);
             let face = Models::face(self.state_dir, cli, &model);
-            let quiet = Self::held(&Chat::messages(conn, &chat.id, 0))
-                .next()
-                .is_none();
+            let quiet = !Chat::messages(conn, &chat.id, 0).iter().any(Kept::is_held);
             (format!("Its session starts again on {face}."), quiet)
         })?;
         again.say(lane, line, now);

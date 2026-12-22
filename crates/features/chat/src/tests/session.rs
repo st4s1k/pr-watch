@@ -536,13 +536,32 @@ fn claude_installed(w: &World) {
 }
 
 fn restarting(w: &World, started: &Arc<Mutex<Vec<Vec<String>>>>) -> MockSessions {
+    let mut sessions = starting(w, started);
+    sessions.expect_send().never();
+    sessions
+}
+
+fn none_running(w: &World) -> MockSessions {
     claude_installed(w);
     let mut sessions = MockSessions::new();
     sessions.expect_end().returning(|_| Ok(()));
     sessions
         .expect_info()
         .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    sessions.expect_send().never();
+    sessions
+}
+
+fn failing(w: &World, times: usize) -> MockSessions {
+    let mut sessions = none_running(w);
+    sessions
+        .expect_start()
+        .times(times)
+        .returning(|_, _, _, _| Err(prw_core::session::StartError::EndedAtOnce("no host".into())));
+    sessions
+}
+
+fn starting(w: &World, started: &Arc<Mutex<Vec<Vec<String>>>>) -> MockSessions {
+    let mut sessions = none_running(w);
     let started = Arc::clone(started);
     sessions
         .expect_start()
@@ -839,17 +858,10 @@ fn a_message_after_the_reply_ended_restarts_the_session_without_waiting_for_a_ch
         .unwrap();
     let started = Arc::new(Mutex::new(Vec::new()));
     let sessions = restarting(&w, &started);
-    let chat = w.chat.clone();
 
-    ChatSession::of(
-        &w.state_dir,
-        &sessions,
-        &pruning(),
-        &MockProvider::new(),
-        &MockNotifier::new(),
-        &chat,
-    )
-    .send_now(&mut w.conn, "And now?", NOW)
+    on_chat(&mut w, &sessions, |session, conn| {
+        session.send_now(conn, "And now?", NOW)
+    })
     .unwrap();
 
     let command = started.lock().unwrap()[0].clone();
@@ -1002,16 +1014,7 @@ fn a_live_chat_hears_the_push_outcome_typed_once() {
 fn a_step_whose_session_does_not_start_is_said_once_and_kept() {
     let mut w = ended_with_a_step("afterpush-nostart");
     push_ended(&w, "pushed", "", NOW + 60);
-    claude_installed(&w);
-    let mut sessions = MockSessions::new();
-    sessions.expect_end().returning(|_| Ok(()));
-    sessions
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    sessions
-        .expect_start()
-        .times(2)
-        .returning(|_, _, _, _| Err(prw_core::session::StartError::EndedAtOnce("no host".into())));
+    let sessions = failing(&w, 2);
 
     swept(&mut w, &sessions, NOW + 120);
     swept(&mut w, &sessions, NOW + 180);
@@ -1442,11 +1445,7 @@ fn on_chat<T>(
     work: impl FnOnce(&ChatSession<'_>, &mut Db) -> T,
 ) -> T {
     let chat = w.chat.clone();
-    let (programs, claude, notifier) = (
-        MockPrograms::new(),
-        MockProvider::new(),
-        MockNotifier::new(),
-    );
+    let (programs, claude, notifier) = (pruning(), MockProvider::new(), MockNotifier::new());
     let session = ChatSession::of(&w.state_dir, sessions, &programs, &claude, &notifier, &chat);
     work(&session, &mut w.conn)
 }
@@ -1717,4 +1716,196 @@ fn a_message_whose_restart_cannot_read_the_session_waits_and_goes_out_once() {
 
     assert_eq!(input.matches("And now?").count(), 1, "{input}");
     assert_ne!(w.thread()[0]["fields"]["held"], true);
+}
+
+const KEPT: &str = "Add the gift flag";
+
+fn kept(w: &mut World, text: &str) -> i64 {
+    let fields = json!({"sent": true, "untold": text});
+    Chat::add(&mut w.conn, &w.chat.id, "you", "say", text, &fields, NOW).unwrap()
+}
+
+fn mark_of(w: &World, n: i64, name: &str) -> Value {
+    let thread = w.thread();
+    let message = thread.iter().find(|one| one["n"] == n).unwrap();
+    message["fields"][name].clone()
+}
+
+fn typing(sessions: &mut MockSessions, text: &str, times: usize) {
+    let text = text.to_string();
+    sessions
+        .expect_send()
+        .withf(move |_, said| said == text)
+        .times(times)
+        .returning(|_, _| Ok(()));
+}
+
+fn input_of(started: &Mutex<Vec<Vec<String>>>) -> String {
+    started.lock().unwrap()[0].last().cloned().unwrap()
+}
+
+fn restarted_and_typed(w: &mut World, text: &str, times: usize) -> String {
+    let started = Arc::new(Mutex::new(Vec::new()));
+    let mut sessions = starting(w, &started);
+    typing(&mut sessions, text, times);
+    swept(w, &sessions, NOW + 60);
+    swept(w, &sessions, NOW + 120);
+    swept(w, &sessions, NOW + 180);
+    input_of(&started)
+}
+
+#[test]
+fn a_kept_message_in_the_first_words_of_a_new_session_is_not_typed_again() {
+    let mut w = cut("kept-cut", "its window closed");
+    let n = kept(&mut w, KEPT);
+
+    let input = restarted_and_typed(&mut w, KEPT, 0);
+
+    assert_eq!(input.matches("You: Add the gift flag").count(), 1);
+    assert_eq!(mark_of(&w, n, "untold"), Value::Null);
+}
+
+#[test]
+fn a_long_kept_message_stands_whole_in_the_first_words_and_is_not_typed_again() {
+    let mut w = cut("kept-long", "its window closed");
+    let long = "x".repeat(900);
+    kept(&mut w, &long);
+    line(&mut w, "you", "And the void flag?");
+
+    let input = restarted_and_typed(&mut w, &long, 0);
+
+    assert!(input.contains(&format!("You: {long}\n")), "{input}");
+}
+
+#[test]
+fn a_kept_message_too_old_for_the_first_words_is_typed_once_after_the_start() {
+    let mut w = cut("kept-old", "its window closed");
+    let n = kept(&mut w, KEPT);
+    for at in 0..40 {
+        line(&mut w, "you", &format!("m{at}"));
+    }
+
+    let input = restarted_and_typed(&mut w, KEPT, 1);
+
+    assert!(!input.contains(KEPT), "{input}");
+    assert_eq!(mark_of(&w, n, "untold"), Value::Null);
+}
+
+#[test]
+fn a_kept_key_is_typed_once_after_the_start_of_the_next_session() {
+    let mut w = cut("kept-key", "its window closed");
+    line(&mut w, "you", "Create it");
+    changed(&mut w, &json!({"untold": CREATED}));
+
+    let input = restarted_and_typed(&mut w, CREATED, 1);
+
+    assert!(!input.contains(CREATED), "{input}");
+}
+
+fn typed_after_a_quiet_start(w: &mut World) -> String {
+    let n = kept(w, KEPT);
+    let started = Arc::new(Mutex::new(Vec::new()));
+    let mut sessions = starting(w, &started);
+    typing(&mut sessions, KEPT, 1);
+    choose(w, &sessions, &pruning(), "sonnet");
+    assert_eq!(mark_of(w, n, "untold"), KEPT);
+
+    swept(w, &sessions, NOW + 60);
+    swept(w, &sessions, NOW + 120);
+
+    assert_eq!(mark_of(w, n, "untold"), Value::Null);
+    input_of(&started)
+}
+
+#[test]
+fn a_kept_message_is_typed_once_after_a_quiet_start_on_another_model() {
+    let mut w = World::new("kept-quiet");
+    w.live("chat", "idle");
+    talked(&mut w);
+
+    let input = typed_after_a_quiet_start(&mut w);
+
+    assert!(!input.contains(KEPT), "{input}");
+}
+
+#[test]
+fn a_kept_message_is_typed_once_after_first_words_that_ask_for_no_reply() {
+    let mut w = World::new("kept-no-reply");
+    w.live("chat", "idle");
+
+    let input = typed_after_a_quiet_start(&mut w);
+
+    assert!(input.ends_with("send no reply now."), "{input}");
+}
+
+#[test]
+fn a_kept_message_stays_when_the_start_fails_and_the_next_session_gets_it_once() {
+    let mut w = cut("kept-nostart", "its window closed");
+    let n = kept(&mut w, KEPT);
+    let sessions = failing(&w, 1);
+    swept(&mut w, &sessions, NOW + 60);
+    assert_eq!(mark_of(&w, n, "untold"), KEPT);
+
+    let started = Arc::new(Mutex::new(Vec::new()));
+    let sessions = restarting(&w, &started);
+    w.chat = Chat::get(&w.conn, &w.chat.id).unwrap();
+    on_chat(&mut w, &sessions, |session, conn| {
+        session.send_now(conn, "Are you there?", NOW + 90)
+    })
+    .unwrap();
+    swept(&mut w, &sessions, NOW + 120);
+
+    assert_eq!(input_of(&started).matches(KEPT).count(), 1);
+    assert_eq!(mark_of(&w, n, "untold"), Value::Null);
+}
+
+#[test]
+fn a_session_that_runs_already_leaves_the_marks_of_kept_messages() {
+    let mut w = World::new("kept-has");
+    w.chat = Chat::open_record(&mut w.conn, &json!({"key": "PRJ-9"}), NOW).unwrap();
+    w.session(MINE, "chat", "idle");
+    w.conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET key = 'PRJ-9', began = ?1, since = ?1",
+                [clock::now()],
+            )
+        })
+        .unwrap();
+    let untold = kept(&mut w, KEPT);
+    line(&mut w, "you", "And the void flag?");
+    let held = untold + 1;
+    Chat::mark(&mut w.conn, &w.chat.id, held, "held", json!(true));
+
+    let mut sessions = MockSessions::new();
+    sessions
+        .expect_info()
+        .returning(|_| Ok(json!({"alive": true})));
+    let made = on_chat(&mut w, &sessions, |session, conn| {
+        session.start(&Direct::on(conn), NOW)
+    });
+
+    assert!(!made.unwrap());
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().session, MINE);
+    assert_eq!(mark_of(&w, untold, "untold"), KEPT);
+    assert_eq!(mark_of(&w, held, "held"), true);
+}
+
+#[test]
+fn a_message_that_came_while_the_start_ran_is_typed_once_after_it() {
+    let mut w = cut("kept-meanwhile", "its window closed");
+    line(&mut w, "you", "Do it here now");
+    let mut sessions = none_running(&w);
+    let (db, chat) = (w.state_dir.db(), w.chat.id.clone());
+    sessions.expect_start().once().returning(move |_, _, _, _| {
+        let fields = json!({"sent": true, "untold": KEPT});
+        let mut conn = store::open(&db).unwrap();
+        Chat::add(&mut conn, &chat, "you", "say", KEPT, &fields, NOW).unwrap();
+        Ok(())
+    });
+    typing(&mut sessions, KEPT, 1);
+
+    swept(&mut w, &sessions, NOW + 60);
+    swept(&mut w, &sessions, NOW + 120);
+    swept(&mut w, &sessions, NOW + 180);
 }

@@ -232,7 +232,7 @@ fn empty_app_chat_keeps_chips_on_smallest_model() {
 
     let (_, read) = View::of(&w.state_dir, &w.conn, &board()).read(&w.chat.id, 0, NOW);
     assert_eq!(read["unread"], json!(false));
-    assert_eq!(Context::so_far(&thread), "");
+    assert_eq!(Context::so_far(&thread).text, "");
 
     #[cfg(unix)]
     {

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A message a chat kept for its session is given once when that session ends and a new one starts
+
+- **Fixed** You write to a chat whose session is starting or waits for your approval, and PR Watch keeps the message for later. When that session ends first, the new session now gets the message once and whole. Before, it got the message in its first words and then typed again, so it could answer twice or do the same work twice.
+
 ### The Auto-push switch says when it could not read the PR's Auto-fix
 
 - **Fixed** When PR Watch cannot read whether a PR's Auto-fix is on, its Auto-push switch now says so, with the reason. Before, it said that Auto-fix was off, even when it was on.

@@ -2,7 +2,7 @@ use prw_answers::instructions::{
     Instruction, InstructionAdd, InstructionEdit, InstructionPlace, InstructionWords, Instructions,
     LearnedFile, MineSkill,
 };
-use prw_core::log::Logs;
+use prw_core::log::{self, Logs};
 use prw_guard::StepKind;
 use prw_pr::instructionrow::InstructionKind;
 use prw_store::keep::Keep;
@@ -65,6 +65,10 @@ impl InstructionsTyped<'_> {
         };
         let items = store
             .items()
+            .unwrap_or_else(|unread| {
+                log::action(&unread.to_string());
+                Vec::new()
+            })
             .into_iter()
             .map(|one| {
                 let id = one["id"].as_i64().unwrap_or(0);

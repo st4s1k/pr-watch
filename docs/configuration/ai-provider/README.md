@@ -91,6 +91,9 @@ A repo you no longer watch shows grey: its instructions apply to no start until 
 skill that is gone shows red on the list. It also stops the start: the ticket's row says *"Could not start:
 your layer is gone: file ~/Notes/coding-rules.md"*, with **Start** to try again.
 
+When the list itself cannot be read, for example after an edit by hand that broke it, no session starts either. The
+reason names the file. Add, Edit and Remove change nothing until the file is mended.
+
 Only PR Watch's limits stand above them. Whatever they say, a guard refuses a merge, a push to main or to another
 branch, a write in your own checkout and a write to Jira; a step it refuses is left out.
 

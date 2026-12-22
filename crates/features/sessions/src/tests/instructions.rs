@@ -179,9 +179,9 @@ fn rows_without_a_step_become_build_appends_and_the_old_file_is_kept() {
     .to_string();
     let list = instructions.list_file();
     std::fs::write(&list, &old).unwrap();
-    let rows = instructions.items();
+    let rows = instructions.items().unwrap();
     let once = std::fs::read(&list).unwrap();
-    instructions.items();
+    instructions.items().unwrap();
     let twice = std::fs::read(&list).unwrap();
     let before = std::fs::read_to_string(list.with_extension("json.before-steps")).unwrap();
     std::fs::remove_dir_all(&path).unwrap();
@@ -210,7 +210,10 @@ fn a_second_main_replaces_the_first() {
             })
             .unwrap();
     }
-    let (main, appends) = texts(&instructions.pieces(StepKind::Conflict, ""), &instructions);
+    let (main, appends) = texts(
+        &instructions.pieces(StepKind::Conflict, "").unwrap(),
+        &instructions,
+    );
     let first_kept = instructions.text_path("first-main").exists();
     std::fs::remove_dir_all(&path).unwrap();
     assert_eq!(main.as_deref(), Some("Second main"));
@@ -231,9 +234,9 @@ fn removing_the_main_leaves_none() {
             ..row("text", "", "Mine")
         })
         .unwrap();
-    let id = instructions.items()[0]["id"].as_i64().unwrap();
+    let id = instructions.items().unwrap()[0]["id"].as_i64().unwrap();
     instructions.remove_typed(id).unwrap();
-    let main = instructions.pieces(StepKind::Fix, "").main;
+    let main = instructions.pieces(StepKind::Fix, "").unwrap().main;
     std::fs::remove_dir_all(&path).unwrap();
     assert!(main.is_none());
 }
@@ -250,6 +253,7 @@ fn a_row_that_takes_the_id_of_one_gone_is_never_changed_before_its_first_start()
     let started = |step: StepKind| {
         let pieces: Vec<crate::seen::Piece> = instructions
             .items()
+            .unwrap()
             .iter()
             .map(|one| crate::seen::Piece {
                 id: one["id"].clone(),
@@ -270,7 +274,7 @@ fn a_row_that_takes_the_id_of_one_gone_is_never_changed_before_its_first_start()
     };
     add("Old rule", "fix", "append");
     started(StepKind::Fix);
-    let id = instructions.items()[0]["id"].as_i64().unwrap();
+    let id = instructions.items().unwrap()[0]["id"].as_i64().unwrap();
     instructions.remove_typed(id).unwrap();
     add("New rule", "fix", "append");
     let after_remove = changed();
@@ -334,8 +338,14 @@ fn pieces_come_every_repo_first_then_the_repos_own_and_hold_no_other_step() {
             })
             .unwrap();
     }
-    let (main, appends) = texts(&instructions.pieces(StepKind::Build, "api"), &instructions);
-    let (_, elsewhere) = texts(&instructions.pieces(StepKind::Build, "web"), &instructions);
+    let (main, appends) = texts(
+        &instructions.pieces(StepKind::Build, "api").unwrap(),
+        &instructions,
+    );
+    let (_, elsewhere) = texts(
+        &instructions.pieces(StepKind::Build, "web").unwrap(),
+        &instructions,
+    );
     std::fs::remove_dir_all(&path).unwrap();
     assert_eq!(main, None);
     assert_eq!(appends, ["Every one", "Every two", "Own one"]);
@@ -354,7 +364,7 @@ fn remove_logs_when_forgetting_seen_fails() {
             ..row("text", "", "x")
         })
         .unwrap();
-    let id = instructions.items()[0]["id"].as_i64().unwrap();
+    let id = instructions.items().unwrap()[0]["id"].as_i64().unwrap();
     std::fs::create_dir_all(state_dir.join("instructions").join(".seen.lock")).unwrap();
 
     let (done, lines) = prw_core::log::captured(|| instructions.remove_typed(id));
@@ -409,5 +419,112 @@ fn a_row_with_no_step_is_read_by_the_review_in_the_step_a_build_moves_it_to() {
     assert_eq!(
         prw_pr::instructionrow::InstructionRow::BUILD,
         StepKind::Build.key()
+    );
+}
+
+fn cut(instructions: &Instructions) -> Vec<u8> {
+    let list = instructions.list_file();
+    let whole = std::fs::read(&list).unwrap();
+    let half = whole[..whole.len() / 2].to_vec();
+    std::fs::write(&list, &half).unwrap();
+    half
+}
+
+#[test]
+fn a_change_to_a_list_that_cannot_be_read_is_refused_and_leaves_the_file_alone() {
+    let (path, state_dir) = folder("cut-change");
+    let instructions = Instructions {
+        state_dir: &state_dir,
+    };
+    for words in ["Be brief", "Be kind"] {
+        instructions.add_typed(&row("text", "", words)).unwrap();
+    }
+    let half = cut(&instructions);
+    let list = instructions.list_file();
+    let said = instructions
+        .add_typed(&row("text", "", "No mocks"))
+        .map_err(|why| why.to_string());
+    let after = std::fs::read(&list).unwrap();
+    std::fs::remove_dir_all(&path).unwrap();
+    assert_eq!(
+        String::from_utf8(after).unwrap(),
+        String::from_utf8(half).unwrap()
+    );
+    let said = said.unwrap_err();
+    let start = format!(
+        "your instructions list cannot be read: {}: ",
+        list.display()
+    );
+    assert!(said.starts_with(&start), "{said}");
+}
+
+#[test]
+fn a_list_that_cannot_be_read_gives_no_pieces_and_no_triage_rules() {
+    let (path, state_dir) = folder("cut-read");
+    let instructions = Instructions {
+        state_dir: &state_dir,
+    };
+    instructions
+        .add_typed(&row("text", "", "Be brief"))
+        .unwrap();
+    cut(&instructions);
+    let pieces = instructions.pieces(StepKind::Build, "api").is_err();
+    let triage = instructions.for_triage(Cli::Claude).is_err();
+    std::fs::remove_dir_all(&path).unwrap();
+    assert_eq!((pieces, triage), (true, true));
+}
+
+#[test]
+fn json_that_holds_no_list_of_items_cannot_be_read() {
+    let (path, state_dir) = folder("no-items");
+    let instructions = Instructions {
+        state_dir: &state_dir,
+    };
+    std::fs::create_dir_all(instructions.folder()).unwrap();
+    let refused = [r#"{"items": 3}"#, "[]"].map(|text| {
+        std::fs::write(instructions.list_file(), text).unwrap();
+        instructions.items().is_err()
+    });
+    std::fs::remove_dir_all(&path).unwrap();
+    assert_eq!(refused, [true, true]);
+}
+
+#[test]
+fn with_no_list_file_there_are_no_instructions_and_the_first_is_added() {
+    let (path, state_dir) = folder("no-list");
+    let instructions = Instructions {
+        state_dir: &state_dir,
+    };
+    let items = instructions.items().unwrap();
+    let pieces = instructions.pieces(StepKind::Build, "api").unwrap();
+    instructions
+        .add_typed(&row("text", "", "Be brief"))
+        .unwrap();
+    let added = instructions.items().unwrap().len();
+    std::fs::remove_dir_all(&path).unwrap();
+    assert_eq!(items, Vec::<Value>::new());
+    assert_eq!(pieces.main, None);
+    assert_eq!(pieces.appends, Vec::<Value>::new());
+    assert_eq!(added, 1);
+}
+
+#[test]
+fn the_settings_list_shows_no_rows_and_logs_why_when_the_list_cannot_be_read() {
+    let (path, state_dir) = folder("cut-listed");
+    let instructions = Instructions {
+        state_dir: &state_dir,
+    };
+    instructions
+        .add_typed(&row("text", "", "Be brief"))
+        .unwrap();
+    cut(&instructions);
+    let (listed, logged) = log::captured(|| instructions.listed_typed());
+    std::fs::remove_dir_all(&path).unwrap();
+    assert_eq!(listed.items, Vec::new());
+    assert!(
+        logged
+            .iter()
+            .any(|line| line.contains("your instructions list cannot be read: ")),
+        "{logged:?}"
     );
 }

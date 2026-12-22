@@ -70,12 +70,15 @@ impl Compose<'_> {
         }
     }
 
-    fn pieces(&self) -> Pieces {
-        let mut pieces = self.instructions().pieces(self.step, self.repo);
+    fn pieces(&self) -> Result<Pieces, InstructionsError> {
+        let mut pieces = self
+            .instructions()
+            .pieces(self.step, self.repo)
+            .map_err(InstructionsError::UnreadAtStart)?;
         if self.kind == Kind::Local {
             pieces.main = None;
         }
-        pieces
+        Ok(pieces)
     }
 
     fn place(item: &Value) -> &str {
@@ -152,7 +155,7 @@ impl Compose<'_> {
     }
 
     pub fn page(&self, last: Option<&Value>) -> Result<String, InstructionsError> {
-        self.page_of(&self.pieces(), last)
+        self.page_of(&self.pieces()?, last)
     }
 
     fn page_of(&self, pieces: &Pieces, last: Option<&Value>) -> Result<String, InstructionsError> {
@@ -223,7 +226,7 @@ impl Compose<'_> {
         file: PathBuf,
         last: Option<&Value>,
     ) -> Result<PathBuf, InstructionsError> {
-        let pieces = self.pieces();
+        let pieces = self.pieces()?;
         let page = self.page_of(&pieces, last)?;
         let not_written = |why| InstructionsError::NotWritten {
             path: file.clone(),

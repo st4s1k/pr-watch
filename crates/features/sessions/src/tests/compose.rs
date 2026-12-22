@@ -133,6 +133,7 @@ fn a_users_main_stands_where_the_default_stood_and_its_removal_returns_the_defau
     let id = home
         .instructions()
         .pieces(StepKind::Build, "api")
+        .unwrap()
         .main
         .unwrap()["id"]
         .as_i64()
@@ -308,4 +309,24 @@ fn learned_rules_load_for_build_review_and_fix_only() {
         assert!(!page.contains("LEARNED-ALL-RULE"), "{kind:?}: {page}");
         assert!(!page.contains("LEARNED-API-RULE"), "{kind:?}: {page}");
     }
+}
+
+#[test]
+fn a_start_stops_when_the_instructions_list_cannot_be_read() {
+    let home = Home::new("cut-list");
+    home.shipped("prw-pr-implement", "DEFAULT-MAIN");
+    home.add(&row("text", "", "Be brief"));
+    let list = home.state_dir.join("instructions/list.json");
+    let whole = std::fs::read(&list).unwrap();
+    std::fs::write(&list, &whole[..whole.len() / 2]).unwrap();
+    let said = home
+        .compose(Kind::Plan, StepKind::Build, "api")
+        .page(None)
+        .map_err(|why| why.to_string())
+        .unwrap_err();
+    let start = format!(
+        "Could not start: your instructions list cannot be read: {}: ",
+        list.display()
+    );
+    assert!(said.starts_with(&start), "{said}");
 }

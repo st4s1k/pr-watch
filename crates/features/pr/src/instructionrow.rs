@@ -7,6 +7,8 @@ use prw_types::statedir::StateDir;
 use prw_types::System;
 use serde_json::Value;
 
+use crate::unreadinstructions::UnreadInstructions;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InstructionKind {
     File,
@@ -48,15 +50,26 @@ impl<'a> InstructionRow<'a> {
         Self::folder(state_dir).join(format!("{name}.md"))
     }
 
-    pub fn rows(state_dir: &StateDir) -> Vec<Value> {
-        std::fs::read_to_string(Self::list_file(state_dir))
-            .ok()
-            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-            .and_then(|list| list["items"].as_array().cloned())
-            .unwrap_or_default()
-            .into_iter()
+    pub fn rows(state_dir: &StateDir) -> Result<Vec<Value>, UnreadInstructions> {
+        let path = Self::list_file(state_dir);
+        let unread = |why: String| UnreadInstructions {
+            path: path.clone(),
+            why,
+        };
+        let text = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(why) => return Err(unread(why.to_string())),
+        };
+        let list: Value = serde_json::from_str(&text).map_err(|why| unread(why.to_string()))?;
+        let items = list["items"]
+            .as_array()
+            .ok_or_else(|| unread("it holds no list of items".into()))?;
+        Ok(items
+            .iter()
             .filter(|one| InstructionKind::parse(one["kind"].as_str().unwrap_or("")).is_some())
-            .collect()
+            .cloned()
+            .collect())
     }
 
     pub fn of(state_dir: &'a StateDir, item: &'a Value) -> Option<Self> {

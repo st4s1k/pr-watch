@@ -52,6 +52,7 @@ pub mod reread;
 pub mod rerun;
 pub mod rules;
 pub mod treeread;
+pub mod unreadinstructions;
 pub mod waiting;
 pub mod waits;
 

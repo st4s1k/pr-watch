@@ -8,6 +8,7 @@ use prw_answers::instructions::{
 use prw_core::config::Settings;
 use prw_guard::StepKind;
 use prw_pr::instructionrow::InstructionRow;
+use prw_pr::unreadinstructions::UnreadInstructions;
 use std::path::{Path, PathBuf};
 
 use prw_core::cli::providers::Providers;
@@ -61,7 +62,7 @@ impl Instructions<'_> {
         InstructionRow::list_file(self.state_dir)
     }
 
-    fn rows(&self) -> Vec<Value> {
+    fn rows(&self) -> Result<Vec<Value>, UnreadInstructions> {
         InstructionRow::rows(self.state_dir)
     }
 
@@ -69,10 +70,10 @@ impl Instructions<'_> {
         rows.iter().any(|one| one["step"].is_null())
     }
 
-    fn migrated(&self) -> Vec<Value> {
-        let mut rows = self.rows();
+    fn migrated(&self) -> Result<Vec<Value>, UnreadInstructions> {
+        let mut rows = self.rows()?;
         if !Self::unstepped(&rows) {
-            return rows;
+            return Ok(rows);
         }
         let list = self.list_file();
         let before = list.with_extension("json.before-steps");
@@ -84,13 +85,13 @@ impl Instructions<'_> {
             one["mode"] = json!(APPEND);
         }
         self.save(&rows).or_log("migrate instructions");
-        rows
+        Ok(rows)
     }
 
-    pub fn items(&self) -> Vec<Value> {
-        let rows = self.rows();
+    pub fn items(&self) -> Result<Vec<Value>, UnreadInstructions> {
+        let rows = self.rows()?;
         if !Self::unstepped(&rows) {
-            return rows;
+            return Ok(rows);
         }
         AtomicFile::lock_and_run(
             self.state_dir,
@@ -98,7 +99,7 @@ impl Instructions<'_> {
             |why| why,
             || Ok(self.migrated()),
         )
-        .unwrap_or(rows)
+        .unwrap_or(Ok(rows))
     }
 
     fn of_step(one: &Value, step: StepKind) -> bool {
@@ -109,9 +110,9 @@ impl Instructions<'_> {
         one["mode"] == MAIN
     }
 
-    pub fn pieces(&self, step: StepKind, repo: &str) -> Pieces {
+    pub fn pieces(&self, step: StepKind, repo: &str) -> Result<Pieces, UnreadInstructions> {
         let rows: Vec<Value> = self
-            .items()
+            .items()?
             .into_iter()
             .filter(|one| Self::of_step(one, step) && InstructionRow::reaches(one, repo))
             .collect();
@@ -120,20 +121,21 @@ impl Instructions<'_> {
             .into_iter()
             .filter(|one| !Self::is_main(one))
             .partition(|one| one["where"].as_str().unwrap_or("").is_empty());
-        Pieces {
+        Ok(Pieces {
             main,
             appends: every.into_iter().chain(own).collect(),
-        }
+        })
     }
 
     pub fn bytes_of(&self, item: &Value) -> Option<Vec<u8>> {
         std::fs::read(InstructionRow::of(self.state_dir, item)?.path()?).ok()
     }
 
-    fn build_appends(&self) -> impl Iterator<Item = Value> {
-        self.items()
+    fn build_appends(&self) -> Result<impl Iterator<Item = Value>, UnreadInstructions> {
+        Ok(self
+            .items()?
             .into_iter()
-            .filter(|one| Self::of_step(one, StepKind::Build) && !Self::is_main(one))
+            .filter(|one| Self::of_step(one, StepKind::Build) && !Self::is_main(one)))
     }
 
     pub(crate) fn skills() -> Vec<String> {
@@ -168,7 +170,7 @@ impl Instructions<'_> {
     pub fn for_triage(&self, cli: Cli) -> Result<String, InstructionsError> {
         let mut parts = Vec::new();
         for one in self
-            .build_appends()
+            .build_appends()?
             .filter(|one| one["where"].as_str().unwrap_or("").is_empty())
         {
             let why = self.gone(&one);
@@ -296,7 +298,7 @@ impl Instructions<'_> {
                     step: "your instructions are not saved",
                     why,
                 })?;
-                let mut kept = self.migrated();
+                let mut kept = self.migrated()?;
                 let line = how(&mut kept)?;
                 self.save(&kept)?;
                 Logs::new(self.state_dir).line(

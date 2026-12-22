@@ -13,6 +13,7 @@ use serde_json::Value;
 use crate::engine::TicketQuestions;
 use crate::instructionrow::InstructionRow;
 use crate::rules::forreview::{ArchitectSnap, ForReviewRule};
+use crate::unreadinstructions::UnreadInstructions;
 
 pub struct ForReview<'a> {
     pub ticket: &'a str,
@@ -34,8 +35,12 @@ impl ForReview<'_> {
         })
     }
 
-    fn instructions_for_review(state_dir: &StateDir, repo: &str, cli: Cli) -> Vec<String> {
-        InstructionRow::rows(state_dir)
+    fn instructions_for_review(
+        state_dir: &StateDir,
+        repo: &str,
+        cli: Cli,
+    ) -> Result<Vec<String>, UnreadInstructions> {
+        Ok(InstructionRow::rows(state_dir)?
             .iter()
             .filter(|one| {
                 InstructionRow::in_step(one, InstructionRow::BUILD)
@@ -45,7 +50,7 @@ impl ForReview<'_> {
             .filter_map(|one| InstructionRow::of(state_dir, one))
             .filter(InstructionRow::present)
             .map(|row| row.words(cli))
-            .collect()
+            .collect())
     }
 
     pub fn start_lines(
@@ -60,6 +65,7 @@ impl ForReview<'_> {
         }
         let rules = if self.made_in(conn, repo) {
             Self::instructions_for_review(state_dir, repo, cli)
+                .unwrap_or_else(|unread| vec![unread.to_string()])
         } else {
             Vec::new()
         };

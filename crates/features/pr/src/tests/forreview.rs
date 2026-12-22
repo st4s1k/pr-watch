@@ -38,13 +38,18 @@ fn made_in_orders() -> Db {
 
 fn rules_told(name: &str, items: &Value, texts: &[&str]) -> Vec<String> {
     let (path, state_dir) = state(name, items, texts);
+    let told = told_from(&state_dir);
+    std::fs::remove_dir_all(&path).unwrap();
+    told
+}
+
+fn told_from(state_dir: &StateDir) -> Vec<String> {
     let lines = ForReview { ticket: "ORD-5" }.start_lines(
-        &state_dir,
+        state_dir,
         &made_in_orders(),
         "orders",
         Cli::Claude,
     );
-    std::fs::remove_dir_all(&path).unwrap();
     lines
         .iter()
         .skip(1)
@@ -142,4 +147,19 @@ fn an_architect_question_beside_an_unreadable_list_is_refused_and_the_list_stays
     assert_eq!(questions_kept(&conn).as_deref(), Some(two));
     drop(conn);
     std::fs::remove_dir_all(path).unwrap();
+}
+
+#[test]
+fn a_review_is_told_that_the_instructions_list_cannot_be_read() {
+    let (path, state_dir) = state("cut", &json!([]), &[]);
+    let list = path.join("instructions/list.json");
+    std::fs::write(&list, r#"{"items": [{"id": 1, "#).unwrap();
+    let told = told_from(&state_dir);
+    std::fs::remove_dir_all(&path).unwrap();
+    let start = format!(
+        "your instructions list cannot be read: {}: ",
+        list.display()
+    );
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(told[0].starts_with(&start), "{told:?}");
 }

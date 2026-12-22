@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use prw_pr::unreadinstructions::UnreadInstructions;
+
 #[derive(Debug, thiserror::Error)]
 pub enum InstructionsError {
     #[error("{0} is not one of your repos")]
@@ -26,4 +28,8 @@ pub enum InstructionsError {
     Refused(String),
     #[error("Could not start: your layer is gone: {0}")]
     Gone(String),
+    #[error(transparent)]
+    Unread(#[from] UnreadInstructions),
+    #[error("Could not start: {0}")]
+    UnreadAtStart(UnreadInstructions),
 }

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When the list of your instructions cannot be read, a session does not start without your rules, and adding one no longer deletes the others
+
+- **Fixed** When the list of your instructions cannot be read, for example after an edit by hand that broke it, no session starts without your rules. The start stops and says why. Add, Edit and Remove in Settings now leave the file as it is and say why too. Before, sessions started on PR Watch's defaults and said nothing, and the next instruction you added replaced all the others.
+
 ### One PR that cannot be read no longer stops the merges and rebases of your other PRs
 
 - **Fixed** When PR Watch cannot read what it stored about one PR, its other PRs go on. Approved PRs merge, reviewers are asked, red checks run again and PRs behind main are rebased. Before, that one PR could stop all of this at every check. The log now names the PR that could not be read.

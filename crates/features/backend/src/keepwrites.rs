@@ -1,7 +1,10 @@
+use prw_answers::look::Look;
 use prw_store::keep::Keep;
 use prw_store::store::Db;
 use prw_store::DbChange;
-use prw_types::failure::Failure;
+use prw_types::failure::{usage, Failure};
+
+use crate::lookpress::LookPress;
 
 pub(crate) struct ServePut {
     pub name: &'static str,
@@ -13,6 +16,31 @@ impl DbChange for ServePut {
 
     fn apply(self, db: &mut Db) -> Self::Answer {
         Keep::on(db).serve_put(self.name, &self.value)
+    }
+}
+
+pub(crate) struct LookKept {
+    pub look: Look,
+}
+
+impl DbChange for LookKept {
+    type Answer = Result<Look, Failure>;
+
+    fn apply(self, db: &mut Db) -> Self::Answer {
+        let keep = Keep::on(db);
+        let kept = LookPress::parsed(keep.serve_get("ui")?);
+        let given = self.look;
+        let ui = Look {
+            theme: given.theme.or(kept.theme),
+            motion: given.motion.or(kept.motion),
+            mode: given.mode.or(kept.mode),
+            dark_theme: given.dark_theme.or(kept.dark_theme),
+            light_theme: given.light_theme.or(kept.light_theme),
+            side_width: given.side_width.or(kept.side_width),
+            whats_new_seen: given.whats_new_seen.or(kept.whats_new_seen),
+        };
+        keep.serve_put("ui", &serde_json::to_string(&ui).map_err(usage)?)?;
+        Ok(ui)
     }
 }
 

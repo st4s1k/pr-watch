@@ -7,7 +7,7 @@ use prw_store::store::{Db, Store};
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 
-use crate::keepwrites::ServePut;
+use crate::keepwrites::LookKept;
 use crate::runtime::AppRuntime;
 
 type Keep = (&'static str, fn(&str) -> bool);
@@ -36,7 +36,10 @@ impl LookPress {
     }
 
     pub fn look_on_typed(conn: &Db) -> Look {
-        let kept = keep::Keep::on(conn).serve_get("ui").ok().flatten();
+        Self::parsed(keep::Keep::on(conn).serve_get("ui").ok().flatten())
+    }
+
+    pub(crate) fn parsed(kept: Option<String>) -> Look {
         let saved: Value = kept
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or(Value::Null);
@@ -75,30 +78,20 @@ impl LookPress {
     }
 
     pub fn save_typed(runtime: &Arc<AppRuntime>, look: &Look) -> Result<LookSaved, Refusal> {
-        let mut ui = Self::look_typed(&runtime.state_dir);
-        let fields: [(&str, Option<&str>, &mut Option<String>); 7] = [
-            ("theme", look.theme.as_deref(), &mut ui.theme),
-            ("motion", look.motion.as_deref(), &mut ui.motion),
-            ("mode", look.mode.as_deref(), &mut ui.mode),
-            ("darkTheme", look.dark_theme.as_deref(), &mut ui.dark_theme),
-            (
-                "lightTheme",
-                look.light_theme.as_deref(),
-                &mut ui.light_theme,
-            ),
-            ("sideWidth", look.side_width.as_deref(), &mut ui.side_width),
-            (
-                "whatsNewSeen",
-                look.whats_new_seen.as_deref(),
-                &mut ui.whats_new_seen,
-            ),
+        let given = [
+            &look.theme,
+            &look.motion,
+            &look.mode,
+            &look.dark_theme,
+            &look.light_theme,
+            &look.side_width,
+            &look.whats_new_seen,
         ];
         let mut kept = 0usize;
         let mut wrong: Vec<&str> = Vec::new();
-        for ((key, fits), (_, val, slot)) in LOOK.iter().zip(fields) {
-            if let Some(value) = val {
+        for ((key, fits), value) in LOOK.iter().zip(given) {
+            if let Some(value) = value {
                 if fits(value) {
-                    *slot = Some(value.to_string());
                     kept += 1;
                 } else {
                     wrong.push(*key);
@@ -113,10 +106,8 @@ impl LookPress {
             };
             return Err(Refusal::bad_input(format!("not kept: {said}")));
         }
-        let value = serde_json::to_string(&ui).map_err(|why| Refusal::failed(why.to_string()))?;
-        let saved = ServePut { name: "ui", value };
-        match runtime.write_blocking(saved) {
-            Ok(Ok(())) => {
+        match runtime.write_blocking(LookKept { look: look.clone() }) {
+            Ok(Ok(ui)) => {
                 runtime.nudge();
                 Ok(LookSaved { ok: true, ui })
             }
@@ -125,3 +116,7 @@ impl LookPress {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/lookpress.rs"]
+mod tests;

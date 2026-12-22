@@ -357,7 +357,7 @@ async fn a_press(runtime: &Arc<AppRuntime>, button: Button<'static>) -> Result<P
     .unwrap()
 }
 
-async fn a_started_runtime(name: &str) -> (std::path::PathBuf, Arc<AppRuntime>) {
+pub(crate) async fn a_started_runtime(name: &str) -> (std::path::PathBuf, Arc<AppRuntime>) {
     let dir = fresh_dir(name);
     let state_dir = StateDir::new(&dir);
     fs::write(state_dir.config(), "{}").unwrap();

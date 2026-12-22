@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Your look and your default AI tool stay when PR Watch cannot read them for a moment
+
+- **Fixed** When PR Watch cannot read your saved look for a moment, a theme change is refused with the reason. Before, it reset your other look choices. In the same case, your default AI tool in Settings now stays as it is.
+
 ### A problem a session reports no longer sends a notification
 
 - **Fixed** A problem that a session or you report with `report` is now kept in Errors as a Warning and sends no notification. Before, it was kept as an Error, and each new one sent a notification at once. It still counts as open, and the same problem again still counts up.

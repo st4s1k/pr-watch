@@ -472,12 +472,17 @@ impl CardRoutes {
         signed: &[&str],
         save_seen: &dyn Fn(&str),
     ) -> Value {
-        let kept = prw_store::keep::Keep::on(conn)
-            .serve_get("providers_seen")
-            .ok()
-            .flatten()
-            .and_then(|raw| serde_json::from_str::<Value>(&raw).ok());
-        match kept {
+        let kept = match prw_store::keep::Keep::on(conn).serve_get("providers_seen") {
+            Ok(kept) => kept,
+            Err(why) => {
+                prw_core::log::action(&format!("AI tools note: could not read it: {why}"));
+                return Value::Null;
+            }
+        };
+        let note = kept.map(|raw| {
+            serde_json::from_str::<Value>(&raw).unwrap_or_else(|_| json!({"dismissed": true}))
+        });
+        match note {
             None => {
                 if !signed.is_empty() {
                     if let [first] = signed {

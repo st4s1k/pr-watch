@@ -16,6 +16,7 @@ use prw_core::tokens::Tokens;
 use prw_store::applock::AppLock;
 use prw_store::keep::Keep;
 use prw_store::store;
+use prw_store::testhelp::TestDb;
 use prw_types::clocks::{Clock, Sleeping};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -107,6 +108,40 @@ fn both_signed_in_on_first_run_does_not_persist_default_cli() {
         .setting("sessions")
         .get("cli")
         .is_none());
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+fn agy_alone_writes_nothing(state_dir: &StateDir, conn: &store::Db) {
+    let saved = std::cell::RefCell::new(Vec::new());
+
+    let note = CardRoutes::provider_note_for(state_dir, conn, &["agy"], &|value| {
+        saved.borrow_mut().push(value.to_string());
+    });
+
+    assert_eq!(note, Value::Null);
+    assert_eq!(fs::read_to_string(state_dir.config()).unwrap(), "{}");
+    assert!(saved.borrow().is_empty(), "{:?}", saved.borrow());
+}
+
+#[test]
+fn a_provider_note_that_cannot_be_read_writes_no_default_program_and_no_new_note() {
+    let (state_dir, conn) = world("note-unread");
+    fs::write(state_dir.config(), "{}").unwrap();
+    TestDb::rename_table(&state_dir.db(), "serve", "serve_gone").unwrap();
+
+    agy_alone_writes_nothing(&state_dir, &conn);
+    let _ = fs::remove_dir_all(&state_dir);
+}
+
+#[test]
+fn a_provider_note_that_does_not_parse_writes_no_default_program_and_no_new_note() {
+    let (state_dir, conn) = world("note-not-json");
+    fs::write(state_dir.config(), "{}").unwrap();
+    Keep::on(&conn)
+        .serve_put("providers_seen", "not json")
+        .unwrap();
+
+    agy_alone_writes_nothing(&state_dir, &conn);
     let _ = fs::remove_dir_all(&state_dir);
 }
 

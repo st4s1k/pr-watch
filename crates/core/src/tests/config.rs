@@ -46,6 +46,13 @@ fn automatic_review_is_on_until_the_config_says_off() {
 }
 
 #[test]
+fn private_review_is_on_until_the_config_says_off() {
+    assert!(Settings::from(json!({})).private_review());
+    let off = json!({"auto_review": {"mine": {"on": false}}});
+    assert!(!Settings::from(off).private_review());
+}
+
+#[test]
 fn the_merge_method_is_the_one_chosen_and_squash_otherwise() {
     let chosen =
         |method: &str| Settings::from(json!({"auto_merge": {"method": method}})).merge_method();

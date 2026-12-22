@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Private review or Auto-rebase switched on starts a check at once
+
+- **Fixed** Switching on **Private review** or **Auto-rebase** in My PRs now starts a check within seconds, also outside the working hours. Before, nothing happened until the next check, up to an hour later at night. Automatic review already did this. In Manual, only **Check now** checks.
+
 ### A PR that cannot be read holds only the merges of its own repo
 
 - **Fixed** When PR Watch cannot read whether a PR is about to merge, the later PRs of its repo wait for the next check. Only one PR per repo merges at a check. The other repos go on merging. Before, no repo merged any more at that check. The log says which repo waits.

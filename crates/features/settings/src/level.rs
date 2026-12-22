@@ -128,14 +128,8 @@ impl Level {
         (matches!(level.level, "full" | "comments"), level.kind)
     }
 
-    pub fn mine_on(settings: &Settings) -> bool {
-        settings.raw()["auto_review"]["mine"]["on"]
-            .as_bool()
-            .unwrap_or(true)
-    }
-
     pub fn private_source(settings: &Settings, repo: &str) -> (bool, RuleKind) {
-        if !settings.auto_review() || !Self::mine_on(settings) {
+        if !settings.auto_review() || !settings.private_review() {
             return (false, RuleKind::Everyone);
         }
         let on = repo

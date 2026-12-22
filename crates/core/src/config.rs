@@ -247,6 +247,12 @@ impl Settings {
             .collect()
     }
 
+    pub fn private_review(&self) -> bool {
+        self.0["auto_review"]["mine"]["on"]
+            .as_bool()
+            .unwrap_or(true)
+    }
+
     pub fn auto_fix(&self) -> bool {
         self.0["auto_fix"]["on"].as_bool().unwrap_or(true)
     }

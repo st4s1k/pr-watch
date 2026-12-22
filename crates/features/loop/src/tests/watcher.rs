@@ -1499,3 +1499,99 @@ async fn a_check_stopped_at_its_limit_ends_its_round() {
     assert!(!Power::of(&StateDir::new(&dir)).checking(now));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+struct Switches {
+    review: bool,
+    private: bool,
+    rebase: bool,
+}
+
+const ALL_ON: Switches = Switches {
+    review: true,
+    private: true,
+    rebase: true,
+};
+
+const ONE_OFF: [(&str, Switches); 3] = [
+    (
+        "automatic-review",
+        Switches {
+            review: false,
+            ..ALL_ON
+        },
+    ),
+    (
+        "private-review",
+        Switches {
+            private: false,
+            ..ALL_ON
+        },
+    ),
+    (
+        "auto-rebase",
+        Switches {
+            rebase: false,
+            ..ALL_ON
+        },
+    ),
+];
+
+fn write_switches(dir: &Path, interval: u64, on: &Switches) {
+    let config = json!({
+        "check_interval": interval, "after_hours_interval": interval,
+        "auto_review": {"on": on.review, "mine": {"on": on.private}},
+        "auto_rebase": {"on": on.rebase},
+        "repos": [{"repo": "acme/orders"}],
+        "working_hours": {"on": true, "from": "08:00", "to": "19:00"},
+    });
+    std::fs::write(dir.join("config.json"), config.to_string()).unwrap();
+}
+
+async fn due_after_the_switch(
+    name: &str,
+    interval: u64,
+    before: &Switches,
+    after: &Switches,
+) -> bool {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let dir = fresh_dir(&format!("prw-watcher-switch-{name}"));
+    write_switches(&dir, interval, before);
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let watcher = watcher(&dir, Arc::new(Sighting(false)), clock);
+    watcher.check().await;
+    watcher.switched_on();
+    assert!(!watcher.due(), "{name}: due before the switch");
+
+    write_switches(&dir, interval, after);
+    watcher.switched_on();
+    let due = watcher.due();
+    std::fs::remove_dir_all(&dir).unwrap();
+    due
+}
+
+#[tokio::test]
+async fn a_switch_turned_on_after_hours_makes_a_check_due_at_once() {
+    let mut waits = Vec::new();
+    for (name, off) in &ONE_OFF {
+        if !due_after_the_switch(&format!("on-{name}"), 3600, off, &ALL_ON).await {
+            waits.push(*name);
+        }
+    }
+    assert!(waits.is_empty(), "no check at once for {waits:?}");
+}
+
+#[tokio::test]
+async fn a_switch_turned_on_in_manual_starts_no_check() {
+    for (name, off) in &ONE_OFF {
+        let due = due_after_the_switch(&format!("manual-{name}"), 0, off, &ALL_ON).await;
+        assert!(!due, "{name}");
+    }
+}
+
+#[tokio::test]
+async fn a_switch_turned_off_starts_no_check() {
+    for (name, off) in &ONE_OFF {
+        let due = due_after_the_switch(&format!("off-{name}"), 3600, &ALL_ON, off).await;
+        assert!(!due, "{name}");
+    }
+}

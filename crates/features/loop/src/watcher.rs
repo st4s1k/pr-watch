@@ -27,7 +27,7 @@ use crate::gauge::Gauge;
 use crate::logins::{LiveLogins, Logins};
 use crate::pause::Pause;
 use crate::probes::Probes;
-use crate::reviewing::Reviewing;
+use crate::reviewing::LastSwitches;
 use crate::round::Outcome;
 use crate::schedule::{self, Timing};
 use crate::steps::Steps;
@@ -73,7 +73,7 @@ struct Mark {
     daily_failed: Option<i64>,
     told: String,
     stuck: bool,
-    reviewing: Reviewing,
+    switches: LastSwitches,
 }
 
 enum Ran<T> {
@@ -208,21 +208,16 @@ impl Watcher {
     }
 
     fn switched_on(&self) {
-        let taken = Settings::of(&self.state_dir).auto_reviewed();
-        let joined = self.mark().reviewing.look(taken);
-        if joined.is_empty() || self.off.load(Ordering::SeqCst) {
+        let settings = Settings::of(&self.state_dir);
+        let turned_on = self.mark().switches.look(&settings);
+        if turned_on.is_empty() || self.off.load(Ordering::SeqCst) {
             return;
         }
         let (timing, minutes) = self.timing();
         if schedule::starts_on_power_on(timing.mode(minutes)) {
-            let names: Vec<_> = joined
-                .iter()
-                .map(prw_types::reponame::RepoName::as_str)
-                .collect();
-            log::action(&format!(
-                "Automatic review on for {}: checking now",
-                names.join(", ")
-            ));
+            for switch in turned_on {
+                log::action(&format!("{switch}: checking now"));
+            }
             self.mark().asked = true;
         }
     }

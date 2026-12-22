@@ -8,7 +8,6 @@ use serde_json::{json, Value};
 use std::fmt::Write as _;
 
 use crate::file::ConfigFile;
-use crate::level::Level;
 use crate::workinghours::WorkingHours;
 use crate::Error;
 
@@ -115,7 +114,7 @@ impl<'a> PrSwitches<'a> {
             Self::gate("auto_fix", true, &settings),
             settings.auto_push(),
         );
-        let mine = Level::mine_on(&settings);
+        let mine = settings.private_review();
         let merge = settings.auto_merge();
         let method = settings.merge_method().word();
         let rebase = settings.auto_rebase();

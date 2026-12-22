@@ -778,3 +778,37 @@ fn a_wrong_call_exits_2() {
     }
     assert!(!w.q.tools.join("state/groom.json").exists());
 }
+
+#[test]
+fn moving_a_cut_item_out_of_parked_removes_its_delete_topic() {
+    let w = ready("groom-cut-leave-parked");
+    states(&w);
+    put(&w.q, "queued", "tools", "extra", "Extra.", json!({}), true);
+    let file = write_four(&w, "four.txt", FOUR);
+    for start in ["Now", "Parked", "Later", "Extra"] {
+        assert_eq!(run(&w, &["cut", "tools", start, &file]).0, 0);
+    }
+
+    let sha = String::from_utf8(
+        std::process::Command::new("git")
+            .args(["rev-parse", "--short", "HEAD"])
+            .current_dir(&w.q.branch.repo)
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap();
+    let sha = sha.trim();
+    let moved = run(&w, &["move", "tools", "Now", "done", &format!("in {sha}")]);
+    assert_eq!(moved.0, 0, "{moved:?}");
+    assert!(!w.q.tools.join("topics/delete-now.md").exists());
+
+    w.q.unpark("tools", "par", "back in queue").unwrap();
+    assert!(!w.q.tools.join("topics/delete-par.md").exists());
+
+    w.q.later("tools", "lat", "save for later").unwrap();
+    assert!(!w.q.tools.join("topics/delete-lat.md").exists());
+
+    w.q.remove("tools", "extra", "no longer needed").unwrap();
+    assert!(!w.q.tools.join("topics/delete-extra.md").exists());
+}

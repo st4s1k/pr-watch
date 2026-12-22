@@ -438,7 +438,14 @@ impl Queue {
                 DevHome::of(&self.tools).join(format!("state/plans/{lane}-{}.md", slug_of(&title))),
             );
         }
+        if from == "parked" && to != "parked" {
+            self.remove_delete_topic(name);
+        }
         Ok(went)
+    }
+
+    fn remove_delete_topic(&self, name: &str) {
+        let _ = fs::remove_file(DevHome::of(&self.tools).join(format!("topics/delete-{name}.md")));
     }
 
     pub fn parked_session_pids(
@@ -637,6 +644,9 @@ impl Queue {
             .trim()
             .to_string();
         self.pairs.delete(rel);
+        if from == "parked" {
+            self.remove_delete_topic(&item.id);
+        }
         self.moved(
             lane,
             &item.title,
@@ -675,16 +685,9 @@ impl Queue {
             landing::Landing::of(self).check(mark)?;
         }
         let from = self.where_is(lane, name, &["queued", "later", "parked"]);
-        let done = if is_version(mark) {
-            Done {
-                sha: None,
-                version: Some(mark.to_string()),
-            }
-        } else {
-            Done {
-                sha: Some(mark.to_string()),
-                version: None,
-            }
+        let done = Done {
+            sha: (!is_version(mark)).then(|| mark.to_string()),
+            version: is_version(mark).then(|| mark.to_string()),
         };
         let went = self.mv(
             lane,

@@ -17,7 +17,7 @@ use std::time::Duration;
 
 const EVERY: Duration = Duration::from_secs(30);
 
-pub(crate) struct HealthLoop<'a> {
+pub struct HealthLoop<'a> {
     tools: &'a Path,
 }
 
@@ -36,7 +36,7 @@ impl HealthLoop<'_> {
             .status();
     }
 
-    fn lanes_run(listed: Result<Vec<String>, crate::Error>) -> Option<bool> {
+    pub fn lanes_run(listed: Result<Vec<String>, crate::Error>) -> Option<bool> {
         let names = listed.ok()?;
         Some(names.iter().any(|name| LaneWorker::of_tmux(name).is_some()))
     }
@@ -95,7 +95,3 @@ impl HealthLoop<'_> {
 pub fn main(tools: &Path) -> i32 {
     HealthLoop { tools }.run()
 }
-
-#[cfg(test)]
-#[path = "tests/healthloop.rs"]
-mod tests;

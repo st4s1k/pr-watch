@@ -485,3 +485,37 @@ pub fn by<'a>(head: &'a prw_dev::cards::Head, what: &str) -> &'a prw_dev::parts:
         .find(|f| f.what == what)
         .unwrap_or_else(|| panic!("no fact \"{what}\""))
 }
+
+pub fn ensure_host_built() {
+    static BUILT: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    BUILT.get_or_init(|| {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .unwrap();
+        let release = repo.join("target/release/pr-watch-session");
+        let debug = repo.join("target/debug/pr-watch-session");
+        if release.is_file() || debug.is_file() {
+            return;
+        }
+        let status = std::process::Command::new(prw_dev::program::Program::cargo())
+            .args(["build", "-p", "prw-host", "--manifest-path"])
+            .arg(repo.join("Cargo.toml"))
+            .status()
+            .unwrap();
+        assert!(status.success(), "cargo build -p prw-host failed");
+    });
+}
+
+pub fn short_sock_root(base: &Path, tag: &str) -> PathBuf {
+    let leaf = format!("prw-{tag}-{}", std::process::id());
+    let short = Path::new("/tmp").join(&leaf);
+    let _ = fs::remove_dir_all(&short);
+    if fs::create_dir_all(&short).is_ok() {
+        return short;
+    }
+    let fallback = base.join(&leaf);
+    let _ = fs::remove_dir_all(&fallback);
+    fs::create_dir_all(&fallback).unwrap();
+    fallback
+}

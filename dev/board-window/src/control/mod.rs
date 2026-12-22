@@ -8,12 +8,12 @@ pub mod pause;
 pub mod restart;
 pub mod runners;
 pub mod serving;
-mod sessionhost;
+pub mod sessionhost;
 pub mod start;
 pub mod status;
 pub(crate) mod stop;
 pub mod stopworld;
-pub(crate) mod worker;
+pub mod worker;
 
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::{self, Who};
@@ -21,11 +21,11 @@ use crate::cmds::told::Told;
 use crate::error::Error;
 use crate::reader::doctors::LANES;
 use jiff::Zoned;
+#[cfg(test)]
+pub(crate) use sessionhost::ensure_host_built;
 pub use sessionhost::{
     attach_hint, mux, note_refusal, restart_detached, take_refused, HostSessions, SessionHost,
 };
-#[cfg(test)]
-pub(crate) use sessionhost::{ensure_host_built, short_sock_root};
 use std::fmt::Write as _;
 use std::path::Path;
 use std::process::{Command, Stdio};

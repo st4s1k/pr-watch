@@ -1,9 +1,11 @@
-use super::*;
 use notify::event::{AccessKind, Flag, ModifyKind};
-use notify::EventKind;
+use notify::{Event, EventKind};
+use prw_dev::session::holdwake::HoldWake;
 use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::sync_channel;
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 fn folder(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("prw-holdwake-{name}-{}", std::process::id()));

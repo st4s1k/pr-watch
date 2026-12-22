@@ -38,7 +38,3 @@ impl Probe {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/probe.rs"]
-mod tests;

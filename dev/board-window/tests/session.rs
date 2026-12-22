@@ -1,3 +1,8 @@
+mod cmd;
+mod holdwake;
+mod probe;
+mod world;
+
 use crate::common::traced;
 use crate::sessionkit;
 use jiff::Timestamp;

@@ -71,8 +71,8 @@ const BIN_DIRS: [&str; 4] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", 
 pub struct Real {
     pub ship: Ship,
     dir: PathBuf,
-    pauses: String,
-    held: String,
+    pub pauses: String,
+    pub held: String,
     started: String,
     tmux: String,
     gemini: RefCell<Option<String>>,
@@ -205,7 +205,7 @@ impl Real {
         DevHome::of(self.tools()).join("state")
     }
 
-    fn asked(&self, stage: &str, more: &[&str]) -> Vec<String> {
+    pub fn asked(&self, stage: &str, more: &[&str]) -> Vec<String> {
         let whose = if JOB_SETTINGS.iter().any(|(key, ..)| *key == stage) {
             vec!["--job", stage]
         } else {
@@ -1046,7 +1046,3 @@ impl Sessions for Real {
             .unwrap_or_default()
     }
 }
-
-#[cfg(test)]
-#[path = "tests/world.rs"]
-mod tests;

@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 pub(crate) const BUILD_LANES: [&str; 5] = ["app", "bugs", "tests", "tools", "refactor"];
 
-pub(crate) type LaneRow = (
+pub type LaneRow = (
     &'static str,
     &'static str,
     &'static str,
@@ -26,13 +26,13 @@ pub(crate) fn standing_tools(n: u32) -> String {
 static NAMES: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct LaneWorker {
-    pub(crate) row: &'static LaneRow,
-    pub(crate) n: u32,
+pub struct LaneWorker {
+    pub row: &'static LaneRow,
+    pub n: u32,
 }
 
 impl LaneWorker {
-    pub(crate) fn workers_of(sessions: &str, lane: &str) -> u32 {
+    pub fn workers_of(sessions: &str, lane: &str) -> u32 {
         Self::count(
             serde_json::from_str::<Value>(sessions)
                 .ok()
@@ -47,7 +47,7 @@ impl LaneWorker {
             .map_or(1, |n| u32::try_from(n).unwrap_or(u32::MAX))
     }
 
-    pub(crate) fn kept(name: String) -> &'static str {
+    pub fn kept(name: String) -> &'static str {
         let mut names = NAMES
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -59,11 +59,11 @@ impl LaneWorker {
         leaked
     }
 
-    pub(crate) fn name(lane_name: &str, n: u32) -> String {
+    pub fn name(lane_name: &str, n: u32) -> String {
         format!("worker {n} of {lane_name}")
     }
 
-    pub(crate) fn tmux(lane_tmux: &str, n: u32) -> String {
+    pub fn tmux(lane_tmux: &str, n: u32) -> String {
         if n < 2 {
             lane_tmux.to_string()
         } else {
@@ -71,7 +71,7 @@ impl LaneWorker {
         }
     }
 
-    pub(crate) fn tag(state: &str, n: u32) -> String {
+    pub fn tag(state: &str, n: u32) -> String {
         if n < 2 {
             tag_of(state)
         } else {
@@ -79,7 +79,7 @@ impl LaneWorker {
         }
     }
 
-    pub(crate) fn marks(own: &str, state: &str, n: u32) -> String {
+    pub fn marks(own: &str, state: &str, n: u32) -> String {
         if n < 2 {
             own.to_string()
         } else {
@@ -87,11 +87,11 @@ impl LaneWorker {
         }
     }
 
-    pub(crate) fn folders(dev: &str, n: u32) -> (String, String) {
+    pub fn folders(dev: &str, n: u32) -> (String, String) {
         (format!("{dev}-{n}"), format!("{dev}-{n}-fix"))
     }
 
-    pub(crate) fn of_tmux(name: &str) -> Option<LaneWorker> {
+    pub fn of_tmux(name: &str) -> Option<LaneWorker> {
         if let Some(row) = LANES.iter().take(RUNNERS).find(|l| l.4 == name) {
             return Some(LaneWorker { row, n: 1 });
         }
@@ -136,7 +136,7 @@ impl LaneWorker {
         Self::kept(Self::marks("", self.row.1, self.n))
     }
 
-    pub(crate) fn of_key(key: &str) -> Option<LaneWorker> {
+    pub fn of_key(key: &str) -> Option<LaneWorker> {
         let state = key.trim_end_matches(|c: char| c.is_ascii_digit());
         let n = key[state.len()..].parse::<u32>().ok().filter(|n| *n >= 2)?;
         let row = LANES
@@ -146,7 +146,3 @@ impl LaneWorker {
         Some(LaneWorker { row, n })
     }
 }
-
-#[cfg(test)]
-#[path = "tests/worker.rs"]
-mod tests;

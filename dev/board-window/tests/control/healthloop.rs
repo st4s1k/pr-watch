@@ -1,4 +1,4 @@
-use super::*;
+use prw_dev::control::healthloop::HealthLoop;
 
 fn lanes_run(names: &[&str]) -> Option<bool> {
     HealthLoop::lanes_run(Ok(names.iter().map(ToString::to_string).collect()))
@@ -6,7 +6,7 @@ fn lanes_run(names: &[&str]) -> Option<bool> {
 
 #[test]
 fn a_list_that_failed_does_not_know_whether_a_lane_runs() {
-    let refused = crate::Error::Failed("ps: Resource temporarily unavailable".into());
+    let refused = prw_dev::Error::Failed("ps: Resource temporarily unavailable".into());
     assert_eq!(HealthLoop::lanes_run(Err(refused)), None);
 }
 

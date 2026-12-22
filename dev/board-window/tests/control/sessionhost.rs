@@ -1,5 +1,8 @@
-use super::*;
+use crate::common::{ensure_host_built, short_sock_root};
+use prw_dev::control::sessionhost::{restart_detached_with, MAX_SOCK_PATH_BYTES};
+use prw_dev::control::{HostSessions, SessionHost};
 use std::fs;
+use std::time::{Duration, Instant};
 
 #[test]
 fn host_sessions_lifecycle_shell_wrap_and_marks_cleared() {

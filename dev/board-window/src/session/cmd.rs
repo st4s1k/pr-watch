@@ -68,14 +68,10 @@ impl SessionCmd {
         Session::new(&w, &w, &w, &w, &w).run(&task, label, opts)
     }
 
-    fn fill_tasks(task: &str, opts: &mut Opts, mut fill: impl FnMut(&str) -> String) -> String {
+    pub fn fill_tasks(task: &str, opts: &mut Opts, mut fill: impl FnMut(&str) -> String) -> String {
         if !opts.fallback_task.is_empty() {
             opts.fallback_task = fill(&opts.fallback_task);
         }
         fill(task)
     }
 }
-
-#[cfg(test)]
-#[path = "tests/cmd.rs"]
-mod tests;

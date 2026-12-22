@@ -6,8 +6,8 @@ use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError};
 use std::time::Duration;
 
 pub struct HoldWake {
-    heard: Receiver<()>,
-    _watcher: Option<Box<dyn Watcher + Send>>,
+    pub heard: Receiver<()>,
+    pub _watcher: Option<Box<dyn Watcher + Send>>,
 }
 
 impl HoldWake {
@@ -30,7 +30,7 @@ impl HoldWake {
         }
     }
 
-    fn stirs(event: &notify::Result<Event>) -> bool {
+    pub fn stirs(event: &notify::Result<Event>) -> bool {
         let may_have_missed_some = event.as_ref().map_or(true, Event::need_rescan);
         may_have_missed_some || FileChange::of(event).is_some_and(|e| Self::wakes(&e.paths))
     }
@@ -52,7 +52,3 @@ impl HoldWake {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/holdwake.rs"]
-mod tests;

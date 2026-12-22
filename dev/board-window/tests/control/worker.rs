@@ -1,4 +1,4 @@
-use super::*;
+use prw_dev::control::worker::LaneWorker;
 
 #[test]
 fn kept_gives_one_name_once() {

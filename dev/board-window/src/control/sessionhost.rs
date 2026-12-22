@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-pub(crate) const MAX_SOCK_PATH_BYTES: usize = 103;
+pub const MAX_SOCK_PATH_BYTES: usize = 103;
 
 static REFUSED: AtomicBool = AtomicBool::new(false);
 
@@ -70,15 +70,15 @@ impl HostSessions {
         self.state.join("sessions")
     }
 
-    fn meta_path(&self, name: &str) -> PathBuf {
+    pub fn meta_path(&self, name: &str) -> PathBuf {
         self.sessions_dir().join(format!("{name}.meta.json"))
     }
 
-    fn sock_path(&self, name: &str) -> PathBuf {
+    pub fn sock_path(&self, name: &str) -> PathBuf {
         self.sessions_dir().join(format!("{name}.sock"))
     }
 
-    pub(crate) fn sock_path_refusal(&self, name: &str) -> Option<String> {
+    pub fn sock_path_refusal(&self, name: &str) -> Option<String> {
         let sock = self.sock_path(name);
         let len = sock.as_os_str().len();
         if len > MAX_SOCK_PATH_BYTES {
@@ -295,7 +295,7 @@ pub fn restart_detached(tools: &Path, name: &str, command: &str) {
     restart_detached_with(&exe, tools, name, command);
 }
 
-pub(crate) fn restart_detached_with(exe: &Path, tools: &Path, name: &str, command: &str) {
+pub fn restart_detached_with(exe: &Path, tools: &Path, name: &str, command: &str) {
     use std::os::unix::process::CommandExt;
     let _ = Command::new(exe)
         .args(["run", "restart-session", name, command])
@@ -330,21 +330,3 @@ pub(crate) fn ensure_host_built() {
         assert!(status.success(), "cargo build -p prw-host failed");
     });
 }
-
-#[cfg(test)]
-pub(crate) fn short_sock_root(base: &Path, tag: &str) -> PathBuf {
-    let leaf = format!("prw-{tag}-{}", std::process::id());
-    let short = Path::new("/tmp").join(&leaf);
-    let _ = std::fs::remove_dir_all(&short);
-    if std::fs::create_dir_all(&short).is_ok() {
-        return short;
-    }
-    let fallback = base.join(&leaf);
-    let _ = std::fs::remove_dir_all(&fallback);
-    std::fs::create_dir_all(&fallback).unwrap();
-    fallback
-}
-
-#[cfg(test)]
-#[path = "tests/sessionhost.rs"]
-mod tests;

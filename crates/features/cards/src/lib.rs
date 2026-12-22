@@ -82,6 +82,9 @@ pub mod tag;
 mod team;
 mod timeline;
 pub mod watched;
+#[cfg(test)]
+#[path = "tests/windowcard.rs"]
+mod windowcard;
 
 pub use card::Card;
 pub use deployread::DeployRead;

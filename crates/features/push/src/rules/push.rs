@@ -31,7 +31,6 @@ pub struct PushSnap {
     pub job: String,
     pub staged_head: Option<CommitSha>,
     pub pushed_head: Option<CommitSha>,
-    pub holder_id: Option<String>,
     pub staged_items: Vec<StagedItemSnap>,
     pub written_replies: Vec<PushReplySnap>,
     pub has_read_tree: bool,
@@ -58,9 +57,7 @@ pub enum PushAction {
     },
     ClearStaged,
     ForgetReadTree,
-    ForgetTold {
-        session_id: String,
-    },
+    ForgetTold,
     MovePrYourCall {
         job: String,
         because: String,
@@ -276,11 +273,7 @@ impl PushRule {
             }
         }
         if !pushed_ok && !snap.written_replies.is_empty() {
-            if let Some(session_id) = &snap.holder_id {
-                decision.actions.push(PushAction::ForgetTold {
-                    session_id: session_id.clone(),
-                });
-            }
+            decision.actions.push(PushAction::ForgetTold);
         }
         decision.actions.push(PushAction::ClearStaged);
         decision.changes.push(Change::Clear {

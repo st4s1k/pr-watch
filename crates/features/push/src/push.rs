@@ -26,7 +26,6 @@ use prw_pr::pr::Pr;
 use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
 use prw_pr::treeread::TreeRead;
-use prw_sessions::owner::Owner;
 use prw_sessions::tell::Tell;
 use prw_store::decision::Decision;
 use prw_store::door;
@@ -350,9 +349,7 @@ impl Push<'_> {
                     keep::Keep::on(ctx.conn).clear_staged(key)?;
                 }
                 PushAction::ForgetReadTree => TreeRead::forget(ctx, key)?,
-                PushAction::ForgetTold { session_id } => {
-                    Tell::of(&session_id, key).forget_told(ctx.conn)?;
-                }
+                PushAction::ForgetTold => Tell::forget_all(ctx.conn, key)?,
                 PushAction::MovePrYourCall { .. } | PushAction::DonePr { .. } => {}
             }
         }
@@ -389,9 +386,6 @@ impl Push<'_> {
                 mark,
             });
         }
-        let holder_id = Tell::holder(ctx.conn, key)
-            .map_err(Owner::unread)?
-            .map(|one| one.id.to_string());
         let has_read_tree = keep::Keep::on(ctx.conn)
             .note_get("read-tree", key)?
             .is_some();
@@ -399,7 +393,6 @@ impl Push<'_> {
             job: job.to_string(),
             staged_head,
             pushed_head,
-            holder_id,
             staged_items,
             written_replies,
             has_read_tree,

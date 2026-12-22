@@ -43,6 +43,18 @@ impl<'a> Tell<'a> {
         keep::Keep::on(conn).note_del(TOLD_AT, &note)
     }
 
+    pub fn forget_all(conn: &mut Db, key: &str) -> Result<(), Failure> {
+        let notes = keep::Keep::on(conn);
+        for kind in [TOLD, TOLD_AT] {
+            for (note, _) in notes.notes(kind)? {
+                if note.split_once('/').is_some_and(|(_, pr)| pr == key) {
+                    notes.note_del(kind, &note)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn heard(&self, conn: &mut Db, ids: &str, now: i64) -> Result<(), Failure> {
         let note = self.note();
         keep::Keep::on(conn).note_put(TOLD, &note, ids)?;

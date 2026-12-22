@@ -14,7 +14,6 @@ fn push_read(pushed: Option<CommitSha>) -> ReadAt<PushSnap> {
             job: "push-o#1-1".into(),
             staged_head: Some(sha("aaaa111")),
             pushed_head: pushed,
-            holder_id: Some("fix-1".into()),
             staged_items: vec![StagedItemSnap {
                 id: "f1".into(),
                 version: 3,
@@ -102,9 +101,7 @@ fn lost_lease_unstages_drops_replies_clears_notes_and_records_lost() {
         .iter()
         .any(|c| matches!(c, Change::NoteText { kind: LOST, value, .. } if value == "aaaa111")));
     assert!(decision.actions.contains(&PushAction::ForgetReadTree));
-    assert!(decision.actions.contains(&PushAction::ForgetTold {
-        session_id: "fix-1".into()
-    }));
+    assert!(decision.actions.contains(&PushAction::ForgetTold));
 }
 
 #[test]
@@ -147,7 +144,7 @@ fn a_landed_push_keeps_its_replies_marks_and_what_the_session_was_told() {
     assert!(!decision
         .actions
         .iter()
-        .any(|action| matches!(action, PushAction::ForgetTold { .. })));
+        .any(|action| matches!(action, PushAction::ForgetTold)));
 }
 
 #[test]
@@ -158,5 +155,5 @@ fn a_lost_lease_with_no_written_reply_forgets_nothing_the_session_was_told() {
     assert!(!decision
         .actions
         .iter()
-        .any(|action| matches!(action, PushAction::ForgetTold { .. })));
+        .any(|action| matches!(action, PushAction::ForgetTold)));
 }

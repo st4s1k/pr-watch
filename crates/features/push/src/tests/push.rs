@@ -442,33 +442,84 @@ fn decide_outcome_sets_done_pr_why_only_when_non_empty() {
     )));
 }
 
-#[test]
-fn a_push_whose_session_cannot_be_read_is_recorded_with_no_owner() {
-    let mut world = pushing("record-unread");
+fn pushing_with_a_damaged_session(name: &str) -> World {
+    let mut world = pushing(name);
+    world.item(KEY, "f1", &STAGED);
+    world.reply(KEY, "t-1", "Renamed.");
     world.session("fix-1", prw_core::session::Kind::Fix);
-    world.sessions_unreadable();
+    world
+        .conn
+        .write(|tx| tx.exec("UPDATE sessions SET kind = 'unread'", []))
+        .unwrap();
+    world
+}
 
-    let (done, lines) = prw_core::log::captured(|| {
-        Push::record(&mut world.ctx(NOW), KEY, "bbbb222", &["f1".into()])
-    });
+#[test]
+fn a_push_that_lands_while_its_session_cannot_be_read_is_recorded_and_its_replies_posted() {
+    let mut world = pushing_with_a_damaged_session("lands-unread");
+    let reply_id = world.written(KEY)[0].id;
+    let mut host = quiet_thread();
+    host.expect_reply()
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    let git = lands(world.worktree());
 
-    done.unwrap();
+    let (done, lines) = prw_core::log::captured(|| run(&mut world, git, host));
+
+    assert_eq!(done.unwrap().0, Outcome::Pushed);
+    assert_eq!(world.state(KEY), Pr::InReview);
+    assert_eq!(world.item_state(KEY, "f1"), "pushed");
+    assert_eq!(world.staged_heads(KEY), None);
+    assert_eq!(
+        keep::Replies::on(&world.conn).state(reply_id).unwrap(),
+        Some(Say::Posted)
+    );
     let kept: serde_json::Value =
         serde_json::from_str(&world.note("pushed", KEY).unwrap()).unwrap();
     assert_eq!(
         kept,
         serde_json::json!({"sha": "bbbb222", "ids": ["f1"], "own": ""})
     );
-    assert_eq!(lines.len(), 1, "{lines:?}");
-    assert!(lines[0].starts_with(&format!("{KEY}: ")), "{lines:?}");
+    assert_eq!(
+        world.note("settle-held", KEY),
+        Some("bbbb222\nf1".into()),
+        "the word to the session waits"
+    );
+    let recorded = "the push is kept with no session";
+    let said = lines.iter().filter(|line| line.contains(recorded)).count();
+    assert_eq!(said, 1, "{lines:?}");
 }
 
 #[test]
-fn the_outcome_of_a_push_is_not_decided_while_its_session_cannot_be_read() {
-    let mut world = pushing("snap-unread");
-    let job = world.job(KEY);
-    world.session("fix-1", prw_core::session::Kind::Fix);
-    world.sessions_unreadable();
+fn a_push_that_loses_its_lease_while_its_session_cannot_be_read_lets_go_of_the_fixes() {
+    let mut world = pushing_with_a_damaged_session("lost-unread");
+    let other = format!("fix-1/{KEY}9");
+    for kind in ["told", "toldat"] {
+        world.keep_note(kind, &format!("fix-1/{KEY}"), "7");
+        world.keep_note(kind, &other, "7");
+    }
+    let mut git = MockGit::new();
+    git.expect_staged().returning(|_| Ok(false));
+    no_local_branch(&mut git);
+    git.expect_push_leased().times(1).returning(|_, _, _| {
+        Err(prw_core::git::Failed::from_reach(
+            prw_core::reach::Reach::Answered,
+            "rejected".into(),
+        ))
+    });
+    git.expect_remote_head()
+        .returning(|_, _| Ok("cccc333".parse().ok()));
+    git.expect_head()
+        .returning(|_| Ok("aaaa111".parse().unwrap()));
 
-    assert!(Push::outcome_snap(&world.ctx(NOW), KEY, &job, None, None).is_err());
+    let (outcome, _) = quietly(&mut world, git).unwrap();
+
+    assert_eq!(outcome, Outcome::LeaseLost);
+    assert_ne!(world.state(KEY), Pr::Pushing);
+    assert_ne!(world.item_state(KEY, "f1"), "staged");
+    assert_eq!(world.staged_heads(KEY), None);
+    for kind in ["told", "toldat"] {
+        assert_eq!(world.note(kind, &format!("fix-1/{KEY}")), None, "{kind}");
+        assert_eq!(world.note(kind, &other), Some("7".into()), "{kind}");
+    }
 }

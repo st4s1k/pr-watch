@@ -920,3 +920,60 @@ fn each_search_group_head_shows_its_match_count() {
     world.type_in_the_field("Batch item");
     world.harness.get_by_label("PRs · 30");
 }
+
+#[cfg(feature = "plus")]
+#[test]
+fn a_search_with_no_hit_names_the_places_it_looked_in() {
+    let mut world = window("no-hit.json", true);
+    world.open_popup();
+    world.type_in_the_field("zzqq");
+    world
+        .harness
+        .get_by_label("Nothing found in actions, settings, your PRs and your tickets.");
+
+    let mut world = window("no-hit-signed-out.json", false);
+    world.open_popup();
+    world.type_in_the_field("zzqq");
+    world
+        .harness
+        .get_by_label("Nothing found in actions, settings and your PRs.");
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn a_search_whose_tickets_read_failed_does_not_say_it_looked_there() {
+    let mut world = window_reading("no-hit-failed.json", true, Some("Jira did not answer"));
+    world.open_popup();
+    world.type_in_the_field("zzqq");
+    world.harness.run_steps(3);
+    world
+        .harness
+        .get_by_label("Nothing found in actions, settings and your PRs.");
+    world.harness.get_by_label("Tickets: Jira did not answer");
+}
+
+#[test]
+fn a_search_before_your_prs_are_read_does_not_say_it_looked_there() {
+    let words_of = |scope: Scope| {
+        let prw = Searching {
+            jira: false,
+            held: None,
+            tickets_fail: None,
+            checks: Arc::default(),
+            ticket_reads: Arc::default(),
+        };
+        let mut harness = egui_kittest::Harness::builder().build_ui(move |ui| {
+            let table = KeyTable::default();
+            let tabs = prw_window::keys::TabNames::default();
+            let sources = Sources::new(&table, tabs, None, None, false);
+            let mut search = Search::new(scope);
+            search.query = "zzqq".into();
+            let mut tickets = TicketsState::new();
+            Search::show(ui.ctx(), &mut Some(search), &sources, &mut tickets, &prw);
+        });
+        harness.run_steps(3);
+        harness
+    };
+    words_of(Scope::All).get_by_label("Nothing found in actions and settings.");
+    words_of(Scope::Prs).get_by_label("Your PRs are not read yet.");
+}

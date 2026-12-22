@@ -28,6 +28,15 @@ impl FoundKind {
         FoundKind::Tickets,
     ];
 
+    fn place(self) -> &'static str {
+        match self {
+            FoundKind::Actions => "actions",
+            FoundKind::Settings => "settings",
+            FoundKind::Prs => "your PRs",
+            FoundKind::Tickets => "your tickets",
+        }
+    }
+
     pub fn title(self) -> &'static str {
         match self {
             FoundKind::Actions => "Actions",
@@ -202,7 +211,7 @@ impl Findable {
 pub struct Sources<'a> {
     pub table: &'a KeyTable,
     pub tabs: TabNames,
-    pub cards: &'a [Card],
+    pub cards: Option<&'a [Card]>,
     pub cards_version: Option<f64>,
     pub jira_signed_in: bool,
 }
@@ -218,9 +227,30 @@ impl<'a> Sources<'a> {
         Sources {
             table,
             tabs,
-            cards: my_prs.map_or(&[][..], |data| &data.band.cards[..]),
+            cards: my_prs.map(|data| &data.band.cards[..]),
             cards_version,
             jira_signed_in,
+        }
+    }
+
+    fn has_read(&self, kind: FoundKind, tickets: &TicketsState) -> bool {
+        match kind {
+            FoundKind::Actions | FoundKind::Settings => true,
+            FoundKind::Prs => self.cards.is_some(),
+            FoundKind::Tickets => self.jira_signed_in && tickets.answer.is_some(),
+        }
+    }
+
+    fn nothing_found(&self, scope: Scope, tickets: &TicketsState) -> String {
+        let places: Vec<&str> = FoundKind::ALL
+            .into_iter()
+            .filter(|kind| scope.holds(*kind) && self.has_read(*kind, tickets))
+            .map(FoundKind::place)
+            .collect();
+        match places.split_last() {
+            None => "Your PRs are not read yet.".into(),
+            Some((only, [])) => format!("Nothing found in {only}."),
+            Some((last, rest)) => format!("Nothing found in {} and {last}.", rest.join(", ")),
         }
     }
 }
@@ -308,7 +338,7 @@ impl Search {
                 Findable::of(
                     sources.table,
                     &sources.tabs,
-                    sources.cards,
+                    sources.cards.unwrap_or_default(),
                     &lines,
                     sources.jira_signed_in,
                 )
@@ -375,7 +405,7 @@ impl Search {
         let reading = wanted && tickets.is_reading() && tickets.answer.is_none();
         let mut pick = None;
         if finds.is_empty() && !reading {
-            ui.label(RichText::new("Nothing found.").color(t.muted));
+            ui.label(RichText::new(sources.nothing_found(self.scope, tickets)).color(t.muted));
         }
         ScrollArea::vertical()
             .max_height(theme::DIALOG_LIST)

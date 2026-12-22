@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A search with no result says where it looked
+
+- **Changed** Search says "Nothing found in actions, settings, your PRs and your tickets." instead of "Nothing found." It names only the places it searched, so your tickets are left out when Jira did not answer.
+
 ### The Repos pane lines up, and says how to add the first repo
 
 - **Fixed** The rows of the Repos pane lay 2 px over each other, and its + and Auto review switch stood beside the columns of the rows. Both now line up.

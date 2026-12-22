@@ -131,16 +131,12 @@ const WRENCH: &str = svg!(
 const GAUGE: &str = svg!(
     r#"<path d="M2.5 11.5a5.5 5.5 0 1 1 11 0"/><path d="M8 11.5l3-4"/><circle cx="8" cy="11.5" r="1"/>"#
 );
-const LIST: &str = svg!(
-    r#"<circle cx="3" cy="4.5" r=".7"/><circle cx="3" cy="8" r=".7"/><circle cx="3" cy="11.5" r=".7"/><path d="M6 4.5h7.5M6 8h7.5M6 11.5h7.5"/>"#
-);
 const TERMINAL: &str = svg!(
     r#"<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M4.5 6l2 2-2 2"/><path d="M8 10h3.5"/>"#
 );
 const NOTEBOOK: &str = svg!(
     r#"<rect x="3.5" y="2.5" width="9.5" height="11" rx="1.5"/><path d="M2 5.5h2.5M2 8h2.5M2 10.5h2.5M6.5 6h4M6.5 9h4"/>"#
 );
-const MAGNIFIER: &str = svg!(r#"<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/>"#);
 
 struct Drawing {
     uri: &'static str,
@@ -232,10 +228,8 @@ icons! {
     Flask: FLASK,
     Wrench: WRENCH,
     Gauge: GAUGE,
-    List: LIST,
     Terminal: TERMINAL,
     Notebook: NOTEBOOK,
-    Magnifier: MAGNIFIER,
 }
 
 impl Icon {

@@ -7,11 +7,9 @@ use prw_ui::icons::Icon;
 fn dev_tab_icons_paint_ink() {
     let icons = [
         Icon::Gauge,
-        Icon::List,
         Icon::Bug,
         Icon::Terminal,
         Icon::Notebook,
-        Icon::Magnifier,
         Icon::Bell,
         Icon::DevChat,
     ];

@@ -46,7 +46,7 @@ themselves when auto-update is on.
 
 While it installs, the dialog says **Installing the new version…**. The single app process swaps itself in Applications and relaunches
 within seconds once the old one has gone, with its window only if
-it was open.
+it was open. Two copies that run from one app (`PR_WATCH_CONFIG`) both come back.
 
 The app always runs the code on disk, never a mix of old and new. PR Watch runs as one process.
 

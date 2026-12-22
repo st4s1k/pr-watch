@@ -154,6 +154,14 @@ fn the_other_errors_keep_their_words() {
             "the system's opener was stopped: its check ran past its limit for /o".into(),
         ),
         (
+            OpenError::NotBack.into(),
+            "PR Watch did not come back, not even as a new instance".into(),
+        ),
+        (
+            OpenError::LockUnread("app lock open failed: it is gone".into()).into(),
+            "cannot tell whether PR Watch came back: app lock open failed: it is gone".into(),
+        ),
+        (
             HereError::NoOwnPlace(io()).into(),
             "prw's own place is not known: it is gone".into(),
         ),

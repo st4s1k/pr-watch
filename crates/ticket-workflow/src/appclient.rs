@@ -27,14 +27,14 @@ impl<'a> AppClient<'a> {
         Self(state_dir)
     }
 
-    pub fn open_after_update(window: Option<Window>) -> Reply {
+    pub fn open_after_update(&self, window: Option<Window>) -> Reply {
         let window = window.unwrap_or(Window::Hidden);
         let bundle = Here::find()
             .map_err(|why| usage(why.to_string()))?
             .app
             .ok_or_else(|| refused("no app to open: PR Watch runs from a checkout"))?;
         Target(&bundle)
-            .app(window)
+            .app(window, self.0)
             .map_err(|why| refused(format!("the app did not open: {why}")))?;
         Ok(format!("PR Watch opened {}\n", window.word()))
     }

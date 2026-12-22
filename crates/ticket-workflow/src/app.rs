@@ -205,9 +205,8 @@ impl App {
             Action::ErrorsAck(ids) => ErrorWords { app, args }.acknowledge(ids),
             Action::Health => ErrorWords { app, args }.health(),
             Action::Daily => Daily::new(state_dir).run(self.registry()),
-            Action::Serve => {
-                AppClient::open_after_update(args.flag("--reopen").and_then(Window::from_word))
-            }
+            Action::Serve => AppClient::of(state_dir)
+                .open_after_update(args.flag("--reopen").and_then(Window::from_word)),
             Action::Quit => AppClient::of(state_dir).quit(),
             Action::Press(button) => AppClient::of(state_dir).press(button, args.json()),
             Action::Cards => Words { app, args }.cards(),

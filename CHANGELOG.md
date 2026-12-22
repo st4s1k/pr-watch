@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### After an update every PR Watch that ran comes back, also when two copies run from one app
+
+- **Fixed** When you run a second copy with its own `PR_WATCH_CONFIG`, both copies come back after an update. Before, only one of the two did, and it could be your main one that stayed closed. One of the two can take half a minute longer.
+
 ### Opening a stacked PR works also when the amended base PR changed a file the ticket changed too
 
 - **Fixed** `prw pr-staged` now opens a ticket's PR also when its amended base PR changed a file that is staged for the ticket. Before, it stopped with "Your local changes to the following files would be overwritten by checkout".

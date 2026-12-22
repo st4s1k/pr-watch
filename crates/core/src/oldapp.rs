@@ -2,8 +2,7 @@ use std::time::Duration;
 
 use prw_types::computer::Computer;
 
-const WAIT: Duration = Duration::from_secs(30);
-const POLL: Duration = Duration::from_millis(200);
+use crate::patience::Patience;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OldApp {
@@ -17,17 +16,10 @@ impl OldApp {
     }
 
     fn wait_with(alive: impl Fn() -> bool, pause: impl Fn(Duration)) -> OldApp {
-        let polls = WAIT.as_millis() / POLL.as_millis();
-        for _ in 0..polls {
-            if !alive() {
-                return OldApp::Gone;
-            }
-            pause(POLL);
-        }
-        if alive() {
-            OldApp::StillRunning
-        } else {
+        if Patience::RESTART.until(|| !alive(), pause) {
             OldApp::Gone
+        } else {
+            OldApp::StillRunning
         }
     }
 }

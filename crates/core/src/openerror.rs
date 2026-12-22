@@ -8,6 +8,10 @@ pub enum OpenError {
     OpenerFailed(PathBuf),
     #[error("the system's opener {} for {}", crate::process::STOPPED, .0.display())]
     TimedOut(PathBuf),
+    #[error("PR Watch did not come back, not even as a new instance")]
+    NotBack,
+    #[error("cannot tell whether PR Watch came back: {0}")]
+    LockUnread(String),
     #[error("{step}: {why}")]
     Io {
         step: &'static str,

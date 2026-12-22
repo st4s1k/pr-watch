@@ -7,13 +7,19 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use crate::oldapp::OldApp;
 use crate::process::{self, Failed};
 use crate::OpenError;
+use prw_types::statedir::StateDir;
 use prw_types::window::Window;
 use prw_types::System;
 
 const OPEN_LIMIT: Duration = Duration::from_secs(10);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpenAs {
+    SameApp,
+    NewInstance,
+}
 
 pub struct Target<'a>(pub &'a Path);
 
@@ -26,29 +32,25 @@ impl Target<'_> {
         run(Ask::Reveal, self.0)
     }
 
-    pub fn app(&self, window: Window) -> Result<(), OpenError> {
+    pub fn app(&self, window: Window, state_dir: &StateDir) -> Result<(), OpenError> {
         let bundle = self.0;
         if let Some(done) = logged(&json!({"what": "app", "path": bundle, "window": window.word()}))
         {
             return done;
         }
-        start_app(bundle, window)
+        start_app(bundle, window, state_dir)
     }
 
-    #[cfg(target_os = "macos")]
-    pub fn app_command(&self, window: Window) -> Command {
-        self.bundle_app_command(window, OldApp::Gone)
-    }
-
-    pub fn bundle_app_command(&self, window: Window, old: OldApp) -> Command {
+    pub fn bundle_app_command(&self, window: Window, open_as: OpenAs, state_dir: &Path) -> Command {
         let mut command = Command::new("open");
         command.arg("-g");
-        if old == OldApp::StillRunning {
+        if open_as == OpenAs::NewInstance {
             command.arg("-n");
         }
         command
             .arg(self.0)
-            .args(["--args", "--relaunched", window.word()]);
+            .args(["--args", "--relaunched", window.word()])
+            .env("PRW_STATE_DIR", state_dir);
         command
     }
 
@@ -56,17 +58,30 @@ impl Target<'_> {
         &self,
         window: Window,
         old_pid: u32,
+        state_dir: &StateDir,
         exe_name: &std::ffi::OsStr,
     ) -> Command {
         let mut command = Command::new(self.0.join("Contents/MacOS").join(exe_name));
         command
             .args(["window", "--after-pid", &old_pid.to_string()])
-            .args(["--relaunched", window.word()]);
+            .args(["--relaunched", window.word()])
+            .arg("--state-dir")
+            .arg(&**state_dir);
         command
     }
 
-    pub fn relaunch(&self, window: Window, old: OldApp) -> Result<(), OpenError> {
-        run_opener(self.bundle_app_command(window, old), self.0, OPEN_LIMIT)
+    pub fn relaunch(
+        &self,
+        window: Window,
+        open_as: OpenAs,
+        state_dir: &StateDir,
+    ) -> Result<(), OpenError> {
+        let state_dir = std::path::absolute(&**state_dir).map_err(|why| OpenError::Io {
+            step: "the full path of the state folder is not known",
+            why,
+        })?;
+        let command = self.bundle_app_command(window, open_as, &state_dir);
+        run_opener(command, self.0, OPEN_LIMIT)
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -124,13 +139,13 @@ fn refused(why: &Failed, target: &Path) -> OpenError {
 }
 
 #[cfg(target_os = "macos")]
-fn start_app(bundle: &Path, window: Window) -> Result<(), OpenError> {
+fn start_app(bundle: &Path, window: Window, state_dir: &StateDir) -> Result<(), OpenError> {
     let waiter = std::env::current_exe().ok().and_then(|exe| {
         let name = exe.file_name()?.to_os_string();
-        Some(Target(bundle).waiter_command(window, std::process::id(), &name))
+        Some(Target(bundle).waiter_command(window, std::process::id(), state_dir, &name))
     });
     let Some(mut waiter) = waiter else {
-        return run_opener(Target(bundle).app_command(window), bundle, OPEN_LIMIT);
+        return Target(bundle).relaunch(window, OpenAs::SameApp, state_dir);
     };
     waiter
         .stdin(std::process::Stdio::null())
@@ -139,12 +154,12 @@ fn start_app(bundle: &Path, window: Window) -> Result<(), OpenError> {
     std::os::unix::process::CommandExt::process_group(&mut waiter, 0);
     match waiter.spawn() {
         Ok(_) => Ok(()),
-        Err(_) => run_opener(Target(bundle).app_command(window), bundle, OPEN_LIMIT),
+        Err(_) => Target(bundle).relaunch(window, OpenAs::SameApp, state_dir),
     }
 }
 
 #[cfg(not(target_os = "macos"))]
-fn start_app(bundle: &Path, window: Window) -> Result<(), OpenError> {
+fn start_app(bundle: &Path, window: Window, _state_dir: &StateDir) -> Result<(), OpenError> {
     let mut command = Target(bundle).app_command(window);
     command
         .stdin(std::process::Stdio::null())

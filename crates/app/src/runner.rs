@@ -16,7 +16,8 @@ use prw_cli::settings::SharedSettings;
 use prw_core::here::Here;
 use prw_core::log::{self, Logs, DASHBOARD};
 use prw_core::oldapp::OldApp;
-use prw_core::open::Target;
+use prw_core::open::{OpenAs, Target};
+use prw_core::patience::Patience;
 use prw_core::spans::Spans;
 use prw_core::OpenError;
 use prw_sessions::rogue::Rogue;
@@ -139,26 +140,83 @@ impl Runner {
         let state_dir = args.state_dir()?;
         prw_errors::Report::release_from(Adapters::running_version);
         let window = window.unwrap_or(window::Window::Shown);
-        Self::relaunch(&state_dir, OldApp::wait(pid), |old| {
-            Target(&bundle).relaunch(window, old)
-        })
+        Self::relaunch(
+            &state_dir,
+            OldApp::wait(pid),
+            |open_as| Target(&bundle).relaunch(window, open_as, &state_dir),
+            || AppLock::is_running(&state_dir),
+            std::thread::sleep,
+        )
     }
 
     fn relaunch(
         state_dir: &StateDir,
         old: OldApp,
-        open: impl FnOnce(OldApp) -> Result<(), OpenError>,
+        open: impl FnMut(OpenAs) -> Result<(), OpenError>,
+        is_running: impl FnMut() -> Result<bool, Failure>,
+        pause: impl FnMut(Duration),
     ) -> Reply {
+        Self::bring_back(&Logs::new(state_dir), old, open, is_running, pause)
+            .map(|()| String::new())
+            .map_err(|why| {
+                AppAround::relaunch_failed(state_dir, &why);
+                refused(why)
+            })
+    }
+
+    fn bring_back(
+        logs: &Logs,
+        old: OldApp,
+        mut open: impl FnMut(OpenAs) -> Result<(), OpenError>,
+        mut is_running: impl FnMut() -> Result<bool, Failure>,
+        mut pause: impl FnMut(Duration),
+    ) -> Result<(), OpenError> {
         if old == OldApp::StillRunning {
-            Logs::new(state_dir).line(
+            logs.line(
                 DASHBOARD,
                 "relaunch: the old app is still running, the new one opens beside it",
             );
+            return open(OpenAs::NewInstance);
         }
-        open(old).map(|()| String::new()).map_err(|why| {
-            AppAround::relaunch_failed(state_dir, &why);
-            refused(why)
-        })
+        open(OpenAs::SameApp)?;
+        if Self::came_back(&mut is_running, &mut pause)? {
+            return Ok(());
+        }
+        logs.line(
+            DASHBOARD,
+            "relaunch: PR Watch did not come back, it opens as a new instance",
+        );
+        open(OpenAs::NewInstance)?;
+        if Self::came_back(&mut is_running, &mut pause)? {
+            Ok(())
+        } else {
+            Err(OpenError::NotBack)
+        }
+    }
+
+    fn came_back(
+        is_running: &mut impl FnMut() -> Result<bool, Failure>,
+        pause: &mut impl FnMut(Duration),
+    ) -> Result<bool, OpenError> {
+        let mut was_read = false;
+        let mut unread = None;
+        let back = Patience::RESTART.until(
+            || match is_running() {
+                Ok(running) => {
+                    was_read = true;
+                    running
+                }
+                Err(why) => {
+                    unread = Some(why);
+                    false
+                }
+            },
+            pause,
+        );
+        match unread {
+            Some(why) if !was_read => Err(OpenError::LockUnread(why.line)),
+            _ => Ok(back),
+        }
     }
 
     pub fn notify(json: &str) -> Reply {

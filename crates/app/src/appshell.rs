@@ -102,7 +102,7 @@ impl AppAround {
                 return;
             };
             let mode = if shown { Window::Shown } else { Window::Hidden };
-            if let Err(why) = Target(&bundle).app(mode) {
+            if let Err(why) = Target(&bundle).app(mode, state_dir) {
                 Self::relaunch_failed(state_dir, &why);
             }
         })

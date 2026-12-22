@@ -58,14 +58,15 @@ fn run_opener_does_not_hang_when_child_forks_stdio_helper() {
     assert!(elapsed < Duration::from_secs(2), "{elapsed:?}");
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 #[test]
-fn waiter_command_names_the_old_pid_and_window() {
+fn waiter_command_names_the_old_pid_the_window_and_the_state_folder() {
     use std::ffi::OsStr;
     use std::path::Path;
     let command = crate::open::Target(Path::new("/A/PR Watch.app")).waiter_command(
         prw_types::window::Window::Hidden,
         42,
+        &prw_types::statedir::StateDir::new("/work/second copy"),
         OsStr::new("PR Watch"),
     );
     assert_eq!(
@@ -78,7 +79,15 @@ fn waiter_command_names_the_old_pid_and_window() {
         .collect();
     assert_eq!(
         args,
-        ["window", "--after-pid", "42", "--relaunched", "hidden"]
+        [
+            "window",
+            "--after-pid",
+            "42",
+            "--relaunched",
+            "hidden",
+            "--state-dir",
+            "/work/second copy"
+        ]
     );
 }
 
@@ -92,22 +101,33 @@ fn bundle_of_walks_up_from_the_executable() {
 }
 
 #[test]
-fn the_bundle_opens_as_a_new_instance_only_while_the_old_app_still_runs() {
-    use crate::oldapp::OldApp;
-    let bundle = std::path::Path::new("/A/PR Watch.app");
-    let args = |old| -> Vec<String> {
-        let command =
-            super::Target(bundle).bundle_app_command(prw_types::window::Window::Shown, old);
+fn the_bundle_opens_as_the_same_app_or_as_a_new_instance_with_its_state_folder() {
+    use super::OpenAs;
+    use std::ffi::OsStr;
+    use std::path::Path;
+    let args = |open_as| -> Vec<String> {
+        let command = super::Target(Path::new("/A/PR Watch.app")).bundle_app_command(
+            prw_types::window::Window::Shown,
+            open_as,
+            Path::new("/work/second copy"),
+        );
         assert_eq!(command.get_program(), "open");
+        assert_eq!(
+            command.get_envs().collect::<Vec<_>>(),
+            [(
+                OsStr::new("PRW_STATE_DIR"),
+                Some(OsStr::new("/work/second copy"))
+            )]
+        );
         command
             .get_args()
             .map(|arg| arg.to_string_lossy().into_owned())
             .collect()
     };
     let opened = ["/A/PR Watch.app", "--args", "--relaunched", "shown"];
-    assert_eq!(args(OldApp::Gone), [&["-g"], &opened[..]].concat());
+    assert_eq!(args(OpenAs::SameApp), [&["-g"], &opened[..]].concat());
     assert_eq!(
-        args(OldApp::StillRunning),
+        args(OpenAs::NewInstance),
         [&["-g", "-n"], &opened[..]].concat()
     );
 }

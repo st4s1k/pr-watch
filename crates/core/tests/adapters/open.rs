@@ -5,28 +5,6 @@ use prw_core::open::Target;
 use prw_types::fresh_dir;
 use prw_types::window::Window;
 
-#[cfg(target_os = "macos")]
-#[test]
-fn app_command_starts_no_new_instance_on_macos() {
-    use std::path::Path;
-
-    let bundle = Path::new("/Applications/PR Watch.app");
-    let command = Target(bundle).app_command(Window::Shown);
-
-    assert_eq!(command.get_program(), OsStr::new("open"));
-    let args: Vec<&OsStr> = command.get_args().collect();
-    assert_eq!(
-        args,
-        vec![
-            OsStr::new("-g"),
-            OsStr::new("/Applications/PR Watch.app"),
-            OsStr::new("--args"),
-            OsStr::new("--relaunched"),
-            OsStr::new("shown"),
-        ]
-    );
-}
-
 #[test]
 fn folder_app_command_starts_pr_watch_app_inside_folder() {
     let dir = fresh_dir("prw-open-folder");

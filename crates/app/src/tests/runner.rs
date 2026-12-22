@@ -1,3 +1,5 @@
+use std::cell::{Cell, RefCell};
+
 use super::*;
 use prw_types::fresh_dir;
 
@@ -211,24 +213,70 @@ fn dashboard_lines(state: &StateDir) -> Vec<String> {
         .collect()
 }
 
+struct Relaunched {
+    reply: Reply,
+    opened: Vec<OpenAs>,
+    looks: usize,
+    paused: Duration,
+}
+
+impl Relaunched {
+    fn with(
+        state: &StateDir,
+        old: OldApp,
+        mut open: impl FnMut() -> Result<(), OpenError>,
+        is_back: impl Fn(&[OpenAs], usize) -> Result<bool, Failure>,
+    ) -> Relaunched {
+        let opened = RefCell::new(Vec::new());
+        let looks = Cell::new(0);
+        let paused = Cell::new(Duration::ZERO);
+        let reply = Runner::relaunch(
+            state,
+            old,
+            |open_as| {
+                opened.borrow_mut().push(open_as);
+                open()
+            },
+            || {
+                looks.set(looks.get() + 1);
+                is_back(&opened.borrow(), looks.get())
+            },
+            |time| paused.set(paused.get() + time),
+        );
+        Relaunched {
+            reply,
+            opened: opened.into_inner(),
+            looks: looks.get(),
+            paused: paused.get(),
+        }
+    }
+}
+
+fn kept_errors(state: &StateDir) -> Vec<prw_errors::Record> {
+    let conn = Store::open_read(&state.db()).unwrap();
+    prw_errors::Record::list(&conn, true).unwrap()
+}
+
 #[test]
 fn a_failed_relaunch_is_in_the_dashboard_log_and_in_errors() {
     let folder = fresh_dir("prw-relaunch-failed");
     std::env::set_var("PRW_NOTIFY_LOG", folder.join("notified.log"));
     let state = StateDir::new(folder.join("state"));
 
-    let reply = Runner::relaunch(&state, OldApp::Gone, |_| {
-        Err(OpenError::OpenerFailed("/A/PR Watch.app".into()))
-    });
+    let failed = Relaunched::with(
+        &state,
+        OldApp::Gone,
+        || Err(OpenError::OpenerFailed("/A/PR Watch.app".into())),
+        |_, _| Ok(false),
+    );
 
-    assert_eq!(reply.unwrap_err().code, 1);
+    assert_eq!(failed.reply.unwrap_err().code, 1);
+    assert_eq!((failed.opened, failed.looks), (vec![OpenAs::SameApp], 0));
     let lines = dashboard_lines(&state);
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(lines[0].contains("relaunch failed: "), "{lines:?}");
     assert!(lines[0].contains("/A/PR Watch.app"), "{lines:?}");
-    let conn = Store::open_read(&state.db()).unwrap();
-    let kept = prw_errors::Record::list(&conn, true).unwrap();
-    drop(conn);
+    let kept = kept_errors(&state);
     assert_eq!(kept.len(), 1);
     assert_eq!(kept[0].source, "app");
     assert!(kept[0].message.contains("relaunch failed"));
@@ -240,20 +288,148 @@ fn a_relaunch_beside_the_old_app_says_so_in_the_dashboard_log() {
     let folder = fresh_dir("prw-relaunch-beside");
     let state = StateDir::new(folder.join("state"));
 
-    let gone = Runner::relaunch(&state, OldApp::Gone, |_| Ok(()));
-    assert_eq!(gone, Ok(String::new()));
-    assert_eq!(dashboard_lines(&state), Vec::<String>::new());
+    let beside = Relaunched::with(&state, OldApp::StillRunning, || Ok(()), |_, _| Ok(false));
 
-    let mut opened_beside = None;
-    let beside = Runner::relaunch(&state, OldApp::StillRunning, |old| {
-        opened_beside = Some(old);
-        Ok(())
-    });
-    assert_eq!(beside, Ok(String::new()));
-    assert_eq!(opened_beside, Some(OldApp::StillRunning));
+    assert_eq!(beside.reply, Ok(String::new()));
+    assert_eq!(
+        (beside.opened, beside.looks),
+        (vec![OpenAs::NewInstance], 0)
+    );
     let lines = dashboard_lines(&state);
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(lines[0].contains("still running"), "{lines:?}");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_relaunch_ends_with_the_first_look_that_finds_the_app_back() {
+    let folder = fresh_dir("prw-relaunch-back");
+    let state = StateDir::new(folder.join("state"));
+
+    let back = Relaunched::with(&state, OldApp::Gone, || Ok(()), |_, look| Ok(look == 3));
+
+    assert_eq!(back.reply, Ok(String::new()));
+    assert_eq!((back.opened, back.looks), (vec![OpenAs::SameApp], 3));
+    assert_eq!(back.paused, Duration::from_millis(400));
+    assert_eq!(dashboard_lines(&state), Vec::<String>::new());
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn an_app_that_did_not_come_back_opens_once_more_as_a_new_instance() {
+    let folder = fresh_dir("prw-relaunch-again");
+    let state = StateDir::new(folder.join("state"));
+
+    let again = Relaunched::with(
+        &state,
+        OldApp::Gone,
+        || Ok(()),
+        |opened, _| Ok(opened.contains(&OpenAs::NewInstance)),
+    );
+
+    assert_eq!(again.reply, Ok(String::new()));
+    assert_eq!(again.opened, [OpenAs::SameApp, OpenAs::NewInstance]);
+    assert_eq!(again.paused, Duration::from_secs(30));
+    let lines = dashboard_lines(&state);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].ends_with("relaunch: PR Watch did not come back, it opens as a new instance"),
+        "{lines:?}"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn an_app_that_never_comes_back_is_an_error_in_the_log_and_in_errors() {
+    let folder = fresh_dir("prw-relaunch-never");
+    std::env::set_var("PRW_NOTIFY_LOG", folder.join("notified.log"));
+    let state = StateDir::new(folder.join("state"));
+
+    let never = Relaunched::with(&state, OldApp::Gone, || Ok(()), |_, _| Ok(false));
+
+    let said = "PR Watch did not come back, not even as a new instance";
+    assert_eq!(never.reply, Err(refused(said)));
+    assert_eq!(never.opened, [OpenAs::SameApp, OpenAs::NewInstance]);
+    assert_eq!(never.paused, Duration::from_secs(60));
+    let failed = format!("relaunch failed: {said}");
+    let lines = dashboard_lines(&state);
+    assert_eq!(
+        lines.iter().filter(|line| line.ends_with(&failed)).count(),
+        1,
+        "{lines:?}"
+    );
+    let kept = kept_errors(&state);
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].message, failed);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+fn unread() -> Result<bool, Failure> {
+    Err(usage("app lock open failed: it is gone"))
+}
+
+#[test]
+fn a_look_that_cannot_read_the_lock_does_not_end_the_wait_for_the_app() {
+    let folder = fresh_dir("prw-relaunch-unread-look");
+    let state = StateDir::new(folder.join("state"));
+
+    let back = Relaunched::with(
+        &state,
+        OldApp::Gone,
+        || Ok(()),
+        |_, look| if look < 3 { unread() } else { Ok(true) },
+    );
+
+    assert_eq!(back.reply, Ok(String::new()));
+    assert_eq!((back.opened, back.looks), (vec![OpenAs::SameApp], 3));
+    assert_eq!(dashboard_lines(&state), Vec::<String>::new());
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn an_app_that_was_seen_not_running_opens_again_also_when_later_looks_cannot_read_the_lock() {
+    let folder = fresh_dir("prw-relaunch-unread-later");
+    let state = StateDir::new(folder.join("state"));
+
+    let again = Relaunched::with(
+        &state,
+        OldApp::Gone,
+        || Ok(()),
+        |opened, look| {
+            if opened.contains(&OpenAs::NewInstance) {
+                Ok(true)
+            } else if look == 1 {
+                Ok(false)
+            } else {
+                unread()
+            }
+        },
+    );
+
+    assert_eq!(again.reply, Ok(String::new()));
+    assert_eq!(again.opened, [OpenAs::SameApp, OpenAs::NewInstance]);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_lock_that_is_never_read_opens_no_second_app_and_is_an_error_with_its_reason() {
+    let folder = fresh_dir("prw-relaunch-unread");
+    std::env::set_var("PRW_NOTIFY_LOG", folder.join("notified.log"));
+    let state = StateDir::new(folder.join("state"));
+
+    let unsure = Relaunched::with(&state, OldApp::Gone, || Ok(()), |_, _| unread());
+
+    let said = "cannot tell whether PR Watch came back: app lock open failed: it is gone";
+    assert_eq!(unsure.reply, Err(refused(said)));
+    assert_eq!(unsure.opened, [OpenAs::SameApp]);
+    assert_eq!(unsure.paused, Duration::from_secs(30));
+    let failed = format!("relaunch failed: {said}");
+    let lines = dashboard_lines(&state);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].ends_with(&failed), "{lines:?}");
+    let kept = kept_errors(&state);
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].message, failed);
     let _ = std::fs::remove_dir_all(&folder);
 }
 

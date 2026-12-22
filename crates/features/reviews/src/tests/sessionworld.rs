@@ -61,6 +61,11 @@ static RUN: AtomicU32 = AtomicU32::new(0);
 pub(crate) const KEY: &str = "orders#301";
 pub(crate) const NOW: i64 = 1_000_000;
 
+pub(crate) const PR_UNREAD: [&str; 2] = [
+    "UPDATE states SET state = 'unread' WHERE tbl = 'pr' AND key = ?1",
+    "UPDATE pictures SET facts = 'unread' WHERE tbl = 'pr' AND key = ?1",
+];
+
 pub(crate) fn repo() -> Repo {
     Repo {
         me: "me".parse().ok(),
@@ -154,6 +159,10 @@ impl World {
                 &serde_json::to_string(&picture).unwrap(),
             )
             .unwrap();
+    }
+
+    pub(crate) fn pr_unread(&mut self, sql: &str) {
+        self.conn.write(|tx| tx.exec(sql, [KEY])).unwrap();
     }
 
     pub(crate) fn gone_on_end(&mut self) {

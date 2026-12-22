@@ -1,6 +1,6 @@
 use super::*;
 use crate::runs::Runs;
-use crate::sessionworld::{World, KEY, NOW};
+use crate::sessionworld::{World, KEY, NOW, PR_UNREAD};
 use prw_core::session::Kind as SessionKind;
 use prw_pr::picture::Picture;
 
@@ -101,6 +101,33 @@ fn first_time_limit_stop_records_retry_and_second_stop_records_final() {
         Lock::get(&w.conn, KEY).unwrap().unwrap().stop,
         Some(StopCause::TimeLimitFinal)
     );
+}
+
+#[test]
+fn a_review_past_its_time_limit_is_tried_again_when_its_pr_cannot_be_read() {
+    for sql in PR_UNREAD {
+        let mut w = World::new("limit-pr-unread");
+        w.watched();
+        w.running(ID);
+        w.live(ID, SessionKind::Review, "working", NOW - 60);
+        with_lock(&mut w);
+        w.gone_on_end();
+        w.ends(ID, 1);
+        w.pr_unread(sql);
+        let state = w.ctx(|state_dir, sessions, programs, ctx| {
+            ctx.now = NOW + 4 * 3600;
+            Hung::of(state_dir, sessions, programs).run(ctx).unwrap();
+            ReviewPass::of(KEY).state(ctx).unwrap()
+        });
+        assert_eq!(state.as_deref(), Some("queued"), "{sql}");
+        let entry = Entry::get(&w.conn, KEY).unwrap();
+        assert_eq!(entry.map(|entry| entry.retry), Some(true), "{sql}");
+        assert_eq!(
+            Lock::get(&w.conn, KEY).unwrap().unwrap().stop,
+            Some(StopCause::TimeLimitRetry),
+            "{sql}"
+        );
+    }
 }
 
 #[test]

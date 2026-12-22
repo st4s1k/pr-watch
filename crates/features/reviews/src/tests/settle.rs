@@ -409,7 +409,7 @@ mod paused {
     use crate::parts::ReviewParts;
     use crate::pass::ReviewPass;
     use crate::queue::Entry;
-    use crate::sessionworld::{Mocks, World, KEY, NOW};
+    use crate::sessionworld::{Mocks, World, KEY, NOW, PR_UNREAD};
     use crate::short::CONFLICT;
     use prw_core::session::Kind;
     use prw_core::table::Who;
@@ -457,7 +457,7 @@ mod paused {
         discover_at(w, NOW);
     }
 
-    fn discover_at(w: &mut World, now: i64) -> String {
+    pub(super) fn discover_at(w: &mut World, now: i64) -> String {
         w.ctx(|state_dir, sessions, programs, ctx| {
             ctx.now = now;
             let close = Close::of(state_dir, sessions, programs);
@@ -473,20 +473,11 @@ mod paused {
             .unwrap();
     }
 
-    const PR_UNREAD: [&str; 2] = [
-        "UPDATE states SET state = 'unread' WHERE tbl = 'pr' AND key = ?1",
-        "UPDATE pictures SET facts = 'unread' WHERE tbl = 'pr' AND key = ?1",
-    ];
-
-    fn pr_unread(w: &mut World, sql: &str) {
-        w.conn.write(|tx| tx.exec(sql, [KEY])).unwrap();
-    }
-
-    fn pr_state(w: &World) -> String {
+    pub(super) fn pr_state(w: &World) -> String {
         Kept::read(&w.conn, "pr", KEY).unwrap().unwrap().state
     }
 
-    fn pr_back(w: &mut World, state: &str, picture: &Picture) {
+    pub(super) fn pr_back(w: &mut World, state: &str, picture: &Picture) {
         w.conn
             .write(|tx| {
                 tx.exec(
@@ -498,7 +489,7 @@ mod paused {
         w.picture(picture);
     }
 
-    fn open_picture() -> Picture {
+    pub(super) fn open_picture() -> Picture {
         Picture {
             key: KEY.into(),
             head: "abc1230".parse().ok(),
@@ -734,7 +725,7 @@ mod paused {
             w.ends(ID, 0);
             let limit = time_limit(&w);
             session_kind(&mut w, "unread");
-            pr_unread(&mut w, sql);
+            w.pr_unread(sql);
             assert_eq!(discover_at(&mut w, NOW + 2 * limit + 60), "paused", "{sql}");
             assert_eq!(unread_reports(&w).len(), 0, "{sql}");
             assert_eq!(Claim::of_session(&w.conn, ID).unwrap().len(), 1, "{sql}");
@@ -747,7 +738,7 @@ mod paused {
             let mut w = World::new("paused-pr-unread");
             paused(&mut w);
             w.gone_on_end();
-            pr_unread(&mut w, sql);
+            w.pr_unread(sql);
             let (state, said) = prw_core::log::captured(|| discover_at(&mut w, NOW));
             assert_eq!(state, "paused", "{sql}");
             assert_eq!(
@@ -773,7 +764,7 @@ mod paused {
             let mut w = World::new("queued-pr-unread");
             queued_by_hand(&mut w);
             let open = pr_state(&w);
-            pr_unread(&mut w, sql);
+            w.pr_unread(sql);
             let (state, said) = prw_core::log::captured(|| discover_at(&mut w, NOW));
             assert_eq!(state, "queued", "{sql}");
             let entry = Entry::get(&w.conn, KEY).unwrap();
@@ -809,7 +800,7 @@ mod paused {
         }
         .put(&mut w.conn, KEY)
         .unwrap();
-        pr_unread(&mut w, PR_UNREAD[1]);
+        w.pr_unread(PR_UNREAD[1]);
         let (state, said) = prw_core::log::captured(|| discover_at(&mut w, NOW));
         assert_eq!(state, "queued");
         let entry = Entry::get(&w.conn, KEY).unwrap();
@@ -852,7 +843,7 @@ mod paused {
             Keep::on(&w.conn)
                 .note_put(NOT_STARTED, KEY, "too big")
                 .unwrap();
-            pr_unread(&mut w, sql);
+            w.pr_unread(sql);
             discover(&mut w);
             assert_eq!(note(&w).as_deref(), Some("too big"), "{sql}");
 
@@ -870,7 +861,7 @@ mod paused {
         event(&mut w, "merged");
         w.gone_on_end();
         w.ends(ID, 1);
-        pr_unread(&mut w, PR_UNREAD[1]);
+        w.pr_unread(PR_UNREAD[1]);
         discover(&mut w);
         gone(&mut w);
     }
@@ -881,7 +872,7 @@ mod paused {
         paused(&mut w);
         w.gone_on_end();
         w.ends(ID, 1);
-        pr_unread(&mut w, "DELETE FROM states WHERE tbl = 'pr' AND key = ?1");
+        w.pr_unread("DELETE FROM states WHERE tbl = 'pr' AND key = ?1");
         discover(&mut w);
         gone(&mut w);
     }
@@ -1011,7 +1002,7 @@ mod paused {
         w.reg
             .run_jobs_on(Arc::new(MockJobSpawning::runs("orders#399")));
         let open = pr_state(w);
-        pr_unread(w, sql);
+        w.pr_unread(sql);
         for round in 0..2 {
             whole_round(w, NOW + 60 * round, &[]);
             assert_eq!(state(w), waits_as, "round {round} {sql}");
@@ -1043,7 +1034,7 @@ mod paused {
         }
     }
 
-    fn settle(w: &mut World, now: i64) {
+    pub(super) fn settle(w: &mut World, now: i64) {
         let mocks = Mocks::default();
         w.ctx(|state_dir, sessions, programs, ctx| {
             ctx.now = now;
@@ -1059,7 +1050,7 @@ mod paused {
         });
     }
 
-    fn session_ended(w: &mut World) {
+    pub(super) fn session_ended(w: &mut World) {
         w.conn
             .write(|tx| {
                 tx.exec(
@@ -1078,7 +1069,7 @@ mod paused {
         w.ctx(|_, _, _, ctx| ReviewPass::of(KEY).ended_head(ctx).unwrap())
     }
 
-    fn quit_mid_review(runs: &[serde_json::Value]) -> bool {
+    pub(super) fn quit_mid_review(runs: &[serde_json::Value]) -> bool {
         runs.iter().all(|run| {
             run["outcome"] == "stopped"
                 && run["why"]
@@ -1116,7 +1107,7 @@ mod paused {
             paused_by(&mut w, who);
             let open = pr_state(&w);
             session_ended(&mut w);
-            pr_unread(&mut w, sql);
+            w.pr_unread(sql);
             settle(&mut w, NOW);
             assert_eq!(state(&mut w), "paused", "{sql}");
             assert_eq!(ended_head(&mut w), None, "{sql}");
@@ -1294,6 +1285,9 @@ mod paused {
 }
 
 mod unread {
+    use super::paused::{
+        discover_at, open_picture, pr_back, pr_state, quit_mid_review, session_ended, settle,
+    };
     use super::Act;
     use crate::claim::Claim;
     use crate::hung::Hung;
@@ -1301,11 +1295,13 @@ mod unread {
     use crate::pass::ReviewPass;
     use crate::queue::Entry;
     use crate::runs::Runs;
-    use crate::sessionworld::{Mocks, World, KEY, NOW};
+    use crate::sessionworld::{Mocks, World, KEY, NOW, PR_UNREAD};
+    use crate::stops::Stops;
     use prw_core::config::Settings;
     use prw_core::session::Kind;
     use prw_core::table::Who;
     use prw_pr::picture::Picture;
+    use prw_pr::pr::Pr;
     use prw_sessions::record::Record;
     use prw_store::check::{AutoBranch, AutoWork, Round};
     use prw_store::pass::{def as pass_def, Pass, PassEvent};
@@ -1324,21 +1320,6 @@ mod unread {
         w
     }
 
-    fn settle(w: &mut World) {
-        let mocks = Mocks::default();
-        w.ctx(|state_dir, sessions, programs, ctx| {
-            Act::settle(
-                ctx,
-                state_dir,
-                sessions,
-                programs,
-                &mocks.claude,
-                &mocks.notifier,
-            )
-            .unwrap();
-        });
-    }
-
     fn state(w: &mut World) -> String {
         w.ctx(|_, _, _, ctx| ReviewPass::of(KEY).state(ctx).unwrap().unwrap_or_default())
     }
@@ -1348,7 +1329,7 @@ mod unread {
         let mut w = running("unread-not-dead");
         let db = w.state_dir().db();
         TestDb::rename_table(&db, "sessions", "sessions_gone").unwrap();
-        settle(&mut w);
+        settle(&mut w, NOW);
         TestDb::rename_table(&db, "sessions_gone", "sessions").unwrap();
 
         assert_eq!(state(&mut w), "running");
@@ -1368,7 +1349,7 @@ mod unread {
         w.conn
             .write(|tx| tx.exec("DELETE FROM sessions WHERE id = ?1", [ID]))
             .unwrap();
-        settle(&mut w);
+        settle(&mut w, NOW);
 
         assert_eq!(state(&mut w), "queued");
         assert_eq!(
@@ -1378,6 +1359,78 @@ mod unread {
         let runs = crate::runs::Runs::list(&w.conn, KEY).unwrap();
         assert_eq!(runs.len(), 1, "{runs:?}");
         assert_eq!(runs[0]["outcome"], "stopped", "{runs:?}");
+    }
+
+    fn queued_to_be_tried_again(w: &mut World) {
+        assert_eq!(state(w), "queued");
+        let entry = Entry::get(&w.conn, KEY).unwrap();
+        assert_eq!(entry.map(|entry| entry.retry), Some(true));
+        assert!(!Stops::waits(&w.conn, KEY, "abc1230").unwrap());
+    }
+
+    #[test]
+    fn a_running_review_whose_session_died_is_tried_again_when_its_pr_cannot_be_read() {
+        for sql in PR_UNREAD {
+            let mut w = running("died-pr-unread");
+            let open = pr_state(&w);
+            session_ended(&mut w);
+            w.pr_unread(sql);
+            let ((), said) = prw_core::log::captured(|| settle(&mut w, NOW));
+            queued_to_be_tried_again(&mut w);
+            let told = format!("{KEY}: its review is tried again once its PR can be read: ");
+            assert_eq!(
+                said.iter().filter(|line| line.starts_with(&told)).count(),
+                1,
+                "{said:?}"
+            );
+
+            pr_back(&mut w, &open, &open_picture());
+            assert_eq!(discover_at(&mut w, NOW + 60), "queued", "{sql}");
+            queued_to_be_tried_again(&mut w);
+        }
+    }
+
+    #[test]
+    fn a_review_to_be_tried_again_leaves_the_queue_once_its_pr_is_read_as_closed() {
+        for sql in PR_UNREAD {
+            let mut w = running("died-pr-unread-closed");
+            session_ended(&mut w);
+            w.pr_unread(sql);
+            settle(&mut w, NOW);
+            queued_to_be_tried_again(&mut w);
+
+            pr_back(&mut w, Pr::Closed.id(), &open_picture());
+            assert_ne!(discover_at(&mut w, NOW + 60), "queued", "{sql}");
+            assert!(Entry::get(&w.conn, KEY).unwrap().is_none(), "{sql}");
+        }
+    }
+
+    #[test]
+    fn a_review_that_dies_twice_while_its_pr_cannot_be_read_stops_and_shows_why() {
+        for sql in PR_UNREAD {
+            let mut w = running("died-twice-pr-unread");
+            let open = pr_state(&w);
+            session_ended(&mut w);
+            w.pr_unread(sql);
+            settle(&mut w, NOW);
+            queued_to_be_tried_again(&mut w);
+
+            pr_back(&mut w, &open, &open_picture());
+            w.ctx(|_, _, _, ctx| {
+                let pass = ReviewPass::of(KEY);
+                pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+                pass.started(ctx, ID, false).unwrap();
+            });
+            w.pr_unread(sql);
+            settle(&mut w, NOW + 60);
+
+            assert_eq!(state(&mut w), "ended", "{sql}");
+            assert!(Entry::get(&w.conn, KEY).unwrap().is_none(), "{sql}");
+            assert!(Stops::waits(&w.conn, KEY, "abc1230").unwrap(), "{sql}");
+            let runs = Runs::list(&w.conn, KEY).unwrap();
+            assert_eq!(runs.len(), 2, "{runs:?}");
+            assert!(quit_mid_review(&runs), "{runs:?}");
+        }
     }
 
     pub(super) fn time_limit(w: &World) -> i64 {

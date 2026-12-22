@@ -150,6 +150,10 @@ impl<'a> ReviewPass<'a> {
         self.enter_review(ctx)
     }
 
+    pub(crate) fn queue_unread(&self, ctx: &mut Ctx) -> Result<(), Failure> {
+        self.queue_pass(ctx)
+    }
+
     pub fn queue_short(&self, ctx: &mut Ctx, short: &str) -> Result<(), Failure> {
         self.queue_pass(ctx)?;
         keep::Keep::on(ctx.conn).note_put(PASS_SHORT, self.key, short)

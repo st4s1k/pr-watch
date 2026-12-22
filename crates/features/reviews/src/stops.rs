@@ -1,3 +1,4 @@
+use prw_core::log;
 use prw_pr::engine::Ctx;
 use prw_sessions::record::Record;
 use prw_store::keep;
@@ -45,12 +46,26 @@ impl Stops {
             .note_get(LIMIT_STOP, key)?
             .as_deref()
             == Some(head.as_str());
-        if cause.retries() && !already && Act::reviewable(ctx, key) {
+        let wanted = if cause.retries() && !already {
+            Act::reviewable_read(ctx, key, true)
+        } else {
+            Ok(false)
+        };
+        if !matches!(wanted, Ok(false)) {
             let by_hand = pass.by_hand(ctx)?;
             let news = pass.news(ctx)?;
             keep::Keep::on(ctx.conn).note_put(LIMIT_STOP, key, &head)?;
             keep::Keep::on(ctx.conn).note_del(STOP_WAITS, key)?;
-            pass.queue(ctx)?;
+            match wanted {
+                Ok(_) => pass.queue(ctx)?,
+                Err(why) => {
+                    log::action(&format!(
+                        "{key}: its review is tried again once its PR can be read: {}",
+                        why.line
+                    ));
+                    pass.queue_unread(ctx)?;
+                }
+            }
             if let Some(since) = &news {
                 pass.news_put(ctx, since)?;
             }

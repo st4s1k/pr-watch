@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A running review whose session died is tried again also when PR Watch cannot read its PR at that check
+
+- **Fixed** When a review's session dies, stops answering or runs past its time limit, PR Watch tries the review once more by itself. It now does so also when it cannot read the PR at that same check: the review goes back in the queue and starts once the PR can be read. The log says why it waits. Before, one failed read ended the review until you pressed Review now or a new commit came.
+
 ### A ticket whose claim PR Watch cannot read stays in Not yours
 
 - **Fixed** A ticket whose claim PR Watch cannot read now stays in Not yours, and `ticket-workflow claims` lists it with the command that frees it. When a check cannot read the claims or the pull requests, it moves no ticket and starts none. Before, the check moved such a ticket to Plan, where nobody worked on it.

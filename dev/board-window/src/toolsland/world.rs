@@ -117,15 +117,22 @@ impl Real {
         self.ship.borrow().q.branch.run(dir, args, "")
     }
 
-    fn driven(&self, dir: &Path, args: &[&str], env: &[(&str, &str)]) -> bool {
+    fn rebases_on_main(&self, tree: &Path) -> bool {
         let ship = self.ship.borrow();
         let drivers = Clash::drivers(&ship.q.tools);
         let words: Vec<&str> = drivers
             .iter()
             .map(String::as_str)
-            .chain(args.iter().copied())
+            .chain([
+                "rebase",
+                "-q",
+                "-f",
+                "--exec",
+                "git commit --amend --no-edit --reset-author --no-verify",
+                MAIN,
+            ])
             .collect();
-        ship.q.branch.run_env(dir, &words, "", env).ok()
+        ship.q.branch.run(tree, &words, "").ok()
     }
 
     pub(crate) fn ok(&self, dir: &Path, args: &[&str]) -> bool {
@@ -215,18 +222,7 @@ impl Real {
         ) {
             return false;
         }
-        if self.driven(
-            &tree,
-            &[
-                "rebase",
-                "-q",
-                "-f",
-                "--exec",
-                "git commit --amend --no-edit --reset-author --no-verify",
-                MAIN,
-            ],
-            &[],
-        ) {
+        if self.rebases_on_main(&tree) {
             return true;
         }
         self.git(&tree, &["rebase", "--abort"]);
@@ -800,11 +796,7 @@ impl LandRebase for Real {
             .out(&repo, &["rev-list", "--count", &format!("HEAD..{MAIN}")])
             .parse()
             .unwrap_or(0);
-        let waits = |why: String| Taken {
-            waits: why,
-            moved: vec![],
-            behind,
-        };
+        let waits = |why: String| Taken { waits: why, behind };
         if self.out(&repo, &["symbolic-ref", "-q", "--short", "HEAD"]) != "main" {
             return waits("the clone is not on main".to_string());
         }
@@ -814,7 +806,6 @@ impl LandRebase for Real {
         if !self.ok(&repo, &["merge-base", "--is-ancestor", "HEAD", MAIN]) {
             return waits("the clone has commits of its own not on GitHub".to_string());
         }
-        let before = self.out(&repo, &["rev-parse", "HEAD"]);
         if !lock_exists {
             let own = self.own();
             let ship = self.ship.borrow();
@@ -857,79 +848,11 @@ impl LandRebase for Real {
                     .to_string(),
             );
         }
-        Taken {
-            waits: String::new(),
-            moved: Self::lines(
-                &self
-                    .git(
-                        &repo,
-                        &[
-                            "diff",
-                            "--name-only",
-                            "--no-renames",
-                            &format!("--relative={}", self.own()),
-                            &before,
-                            "HEAD",
-                        ],
-                    )
-                    .stdout,
-            ),
-            behind: 0,
-        }
+        Taken::default()
     }
 
     fn rebase_on_main(&self) -> Option<Vec<String>> {
-        (!self.driven(
-            &self.tree(),
-            &[
-                "rebase",
-                "-q",
-                "-f",
-                "--exec",
-                "git commit --amend --no-edit --reset-author --no-verify",
-                MAIN,
-            ],
-            &[],
-        ))
-        .then(|| self.conflicts())
-    }
-
-    fn stages(&self, path: &str) -> [String; 3] {
-        [1, 2, 3].map(|stage| {
-            self.git(&self.in_tree(), &["show", &format!(":{stage}:./{path}")])
-                .stdout
-        })
-    }
-
-    fn merge(&self, base: &str, main: &str, item: &str) -> Option<String> {
-        let dir = Process::temp_dir("pr-watch-clash");
-        let files: Vec<String> = [main, base, item]
-            .iter()
-            .enumerate()
-            .map(|(n, text)| {
-                let file = dir.join(n.to_string());
-                let _ = fs::write(&file, text);
-                file.display().to_string()
-            })
-            .collect();
-        let ran = self.git(
-            &self.tree(),
-            &["merge-file", "-p", &files[0], &files[1], &files[2]],
-        );
-        let _ = fs::remove_dir_all(&dir);
-        ran.ok().then_some(ran.stdout)
-    }
-
-    fn settle(&self, path: &str, text: &str) -> Option<Vec<String>> {
-        let tools = self.in_tree();
-        let _ = fs::write(tools.join(path), text);
-        let on = self.ok(&tools, &["add", "--", path])
-            && self.driven(
-                &self.tree(),
-                &["rebase", "--continue"],
-                &[("GIT_EDITOR", "true")],
-            );
-        (!on).then(|| self.conflicts())
+        (!self.rebases_on_main(&self.tree())).then(|| self.conflicts())
     }
 
     fn give_up(&self) {

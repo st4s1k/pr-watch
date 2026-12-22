@@ -9,7 +9,6 @@ pub mod queue;
 pub mod rebase;
 pub mod run;
 pub mod taken;
-pub mod versionclash;
 pub mod world;
 
 use crate::cmds::devhome::DevHome;
@@ -30,7 +29,6 @@ use regex::Regex;
 use run::LandRun;
 use std::path::Path;
 use std::sync::LazyLock;
-use versionclash::VersionClash;
 use world::Real;
 
 pub const CUT_WAIT: u64 = 1800;
@@ -176,7 +174,8 @@ impl ToolsLand<'_> {
         }
         let mut settled = false;
         if !self.git.on_main() {
-            if let Some(clash) = VersionClash::rebase_settled(self.rebase, self.run) {
+            if let Some(clash) = self.rebase.rebase_on_main() {
+                self.rebase.give_up();
                 self.run.flight(&[
                     "check",
                     "--note",
@@ -369,19 +368,15 @@ impl ToolsLand<'_> {
         }
     }
 
-    pub fn after_live(&self, changed: &[String], flight: &[&str]) {
-        let note = if changed.iter().any(|file| file.starts_with("devboard/")) {
-            "the board reloads by itself"
-        } else {
-            "live in the clone"
-        };
-        self.run.flight(&[flight, &["--note", note]].concat());
+    fn after_live(&self, flight: &[&str]) {
+        self.run
+            .flight(&[flight, &["--note", "live in the clone"]].concat());
     }
 
     pub fn goes_live(&self) {
         let live = self.rebase.take_main();
         if live.waits.is_empty() {
-            return self.after_live(&live.moved, &["done"]);
+            return self.after_live(&["done"]);
         }
         self.run
             .say(&format!("  the clone takes it later: {}", live.waits));
@@ -394,7 +389,7 @@ impl ToolsLand<'_> {
         if !live.waits.is_empty() {
             return;
         }
-        self.after_live(&live.moved, &["done", "--if", "live"]);
+        self.after_live(&["done", "--if", "live"]);
     }
 
     pub fn park_item(&self, item: &str, branch: &str, why: &str) {

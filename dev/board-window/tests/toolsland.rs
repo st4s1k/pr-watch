@@ -10,7 +10,6 @@ use prw_dev::toolsland::queue::{LandQueue, PartWords};
 use prw_dev::toolsland::rebase::LandRebase;
 use prw_dev::toolsland::run::LandRun;
 use prw_dev::toolsland::taken::Taken;
-use prw_dev::toolsland::versionclash::VersionClash;
 use prw_dev::toolsland::{ToolsLand, CUT_WAIT};
 use std::cell::RefCell;
 use std::fs;
@@ -53,16 +52,11 @@ struct Kit {
     kept: Vec<String>,
     on_main_now: bool,
     clash: Option<Vec<String>>,
-    stages_now: [String; 3],
-    clash_after: Option<Vec<String>>,
     clash_settles: Vec<Result<(), End>>,
-    settled: String,
     mains: Vec<bool>,
     pushes: Vec<bool>,
-    landed: bool,
     takes: Vec<Taken>,
     page_test_files: Vec<String>,
-    changed: Vec<String>,
     since: Vec<Option<Vec<String>>>,
     message: String,
     joined: Option<String>,
@@ -98,16 +92,11 @@ fn kit() -> Kit {
         kept: vec![],
         on_main_now: true,
         clash: None,
-        stages_now: Default::default(),
-        clash_after: None,
         clash_settles: vec![],
-        settled: String::new(),
         mains: vec![],
         pushes: vec![],
-        landed: false,
         takes: vec![],
         page_test_files: vec![],
-        changed: vec!["devboard/x.ts".into()],
         since: vec![Some(vec!["runner/x.ts".into()])],
         message: String::new(),
         joined: None,
@@ -192,10 +181,6 @@ fn settle_live(w: &mut Kit) {
     with_land(w, |_, t| t.settle_live());
 }
 
-fn rebase_settled(w: &mut Kit) -> Option<Vec<String>> {
-    with_land(w, |c, _| VersionClash::rebase_settled(c, c))
-}
-
 impl Clock for Roles {
     fn sleep(&self, seconds: u64) {
         let wait = prw_dev::standing::current_path()
@@ -254,7 +239,6 @@ impl Git for Roles {
         let mut w = self.borrow_mut();
         let went = next(&mut w.pushes).unwrap_or(true);
         w.step(if went { "push" } else { "push failed" }.into());
-        w.landed = w.landed || went;
         went
     }
     fn changed_since(&self, _sha: &str) -> Option<Vec<String>> {
@@ -413,15 +397,7 @@ impl LandRun for Roles {
 impl LandRebase for Roles {
     fn take_main(&self) -> Taken {
         let mut w = self.borrow_mut();
-        let moved = if w.landed { w.changed.clone() } else { vec![] };
-        let take = next(&mut w.takes).unwrap_or(Taken {
-            waits: String::new(),
-            moved,
-            behind: 0,
-        });
-        if take.waits.is_empty() {
-            w.landed = false;
-        }
+        let take = next(&mut w.takes).unwrap_or_default();
         w.step(if take.waits.is_empty() {
             "take main".into()
         } else {
@@ -437,27 +413,6 @@ impl LandRebase for Roles {
         }
         w.clash.clone()
     }
-    fn stages(&self, _path: &str) -> [String; 3] {
-        self.borrow().stages_now.clone()
-    }
-    fn merge(&self, base: &str, main: &str, item: &str) -> Option<String> {
-        if main == base || main == item {
-            Some(item.into())
-        } else if item == base {
-            Some(main.into())
-        } else {
-            None
-        }
-    }
-    fn settle(&self, path: &str, text: &str) -> Option<Vec<String>> {
-        let mut w = self.borrow_mut();
-        w.step(format!("settle {path}"));
-        w.settled = text.into();
-        if w.clash_after.is_none() {
-            w.on_main_now = true;
-        }
-        w.clash_after.clone()
-    }
     fn give_up(&self) {
         self.borrow_mut().step("give up".into());
     }
@@ -471,10 +426,6 @@ impl LandRebase for Roles {
         }
         settled
     }
-}
-
-fn board(version: &str, about: &str) -> String {
-    format!("{{\n  \"name\": \"devboard\",\n  \"version\": \"{version}\",\n  \"description\": \"{about}\"\n}}\n")
 }
 
 #[test]
@@ -502,7 +453,7 @@ fn passes_and_lands() {
         [
             "check --note the runner's own check",
             "merge --note onto main, pushed",
-            "done --note the board reloads by itself"
+            "done --note live in the clone"
         ]
     );
     assert_eq!(
@@ -515,12 +466,7 @@ fn passes_and_lands() {
 }
 
 #[test]
-fn a_merge_is_done_at_once_and_a_waiting_row_goes_done_once_the_clone_has_it() {
-    let mut w = kit();
-    w.changed = names(&["runner/prompt.md"]);
-    land(&mut w, ITEM, BRANCH);
-    assert_eq!(w.flights.last().unwrap(), "done --note live in the clone");
-
+fn a_settle_with_no_landing_ends_only_a_row_that_waits_for_the_clone() {
     let mut quiet = kit();
     settle_live(&mut quiet);
     assert_eq!(
@@ -536,7 +482,6 @@ fn a_merge_is_done_at_once_and_a_waiting_row_goes_done_once_the_clone_has_it() {
 fn clone_waits_then_goes_live() {
     let waits = |why: &str, behind: u64| Taken {
         waits: why.into(),
-        moved: vec![],
         behind,
     };
     let mut w = kit();
@@ -551,7 +496,7 @@ fn clone_waits_then_goes_live() {
     settle_live(&mut w);
     assert_eq!(
         w.flights.last().unwrap(),
-        "done --if live --note the board reloads by itself"
+        "done --if live --note live in the clone"
     );
 }
 
@@ -688,17 +633,24 @@ fn still_failing_parks_with_log() {
 }
 
 #[test]
-fn clash_goes_to_a_short_session_then_the_check() {
-    let mut w = kit();
-    w.on_main_now = false;
-    w.clash = Some(names(&["a.ts"]));
-    w.clash_settles = vec![Ok(())];
-    land(&mut w, ITEM, BRANCH);
-    let at = |step: &str| w.steps.iter().position(|s| s == step).unwrap();
-    assert!(at("give up") < at("clash session") && at("clash session") < at("check"));
-    assert!(w.landed());
-    assert!(w.tasks.is_empty(), "no fix session");
-    assert!(w.says("  rebased on main: wthead0"));
+fn a_clash_in_any_one_file_goes_to_a_short_session_then_the_check() {
+    for file in ["a.ts", "devboard/.claude-plugin/plugin.json"] {
+        let mut w = kit();
+        w.on_main_now = false;
+        w.clash = Some(names(&[file]));
+        w.clash_settles = vec![Ok(())];
+        land(&mut w, ITEM, BRANCH);
+        let clash = w.steps.iter().position(|s| s == "rebase").unwrap();
+        assert_eq!(
+            w.steps[clash..clash + 3],
+            ["rebase", "give up", "clash session"],
+            "{file}"
+        );
+        assert_eq!(w.count("check"), 1, "{file}");
+        assert!(w.landed(), "{file}");
+        assert!(w.tasks.is_empty(), "no fix session: {file}");
+        assert!(w.says("  rebased on main: wthead0"), "{file}");
+    }
 }
 
 #[test]
@@ -758,40 +710,13 @@ fn settled_clash_checks_again_after_words_only() {
 }
 
 #[test]
-fn clash_cases() {
-    let mut moved = kit();
-    moved.on_main_now = false;
-    land(&mut moved, ITEM, BRANCH);
-    assert_eq!(moved.said[0], "  rebased on main: wthead0");
-
-    let mut version = kit();
-    version.on_main_now = false;
-    version.clash = Some(names(&[VersionClash::PLUGIN]));
-    version.stages_now = [
-        board("1.40.1", "The board."),
-        board("1.42.0", "The board."),
-        board("1.41.0", "The board."),
-    ];
-    land(&mut version, ITEM, BRANCH);
-    assert_eq!(version.settled, board("1.43.0", "The board."));
-    assert!(version.landed());
-    assert_eq!(version.said[..2], ["  only the board's version clashed with main: 1.42.0 bumped to 1.43.0, as the item bumped its own".to_string(), "  rebased on main: wthead0".into()]);
-    let at = |step: &str| version.steps.iter().position(|s| s == step).unwrap();
-    assert!(at(&format!("settle {}", VersionClash::PLUGIN)) < at("check"));
-    assert!(!version.has("clash session"));
-
-    let mut about = kit();
-    about.item_file = "/t/queue/tools/first-item.json".into();
-    about.on_main_now = false;
-    about.clash = Some(names(&[VersionClash::PLUGIN]));
-    about.stages_now = [
-        board("1.40.1", "The board."),
-        board("1.42.0", "Main."),
-        board("1.41.0", "Item."),
-    ];
-    land(&mut about, ITEM, BRANCH);
-    assert!(about.has(&format!("queue parked {ITEM} · it clashes with main ({}) and the short session did not settle it: no result line; its branch: {BRANCH}", VersionClash::PLUGIN)));
-    assert!(about.has("clash session") && !about.has(&format!("settle {}", VersionClash::PLUGIN)));
+fn a_moved_main_with_no_clash_needs_no_session() {
+    let mut w = kit();
+    w.on_main_now = false;
+    land(&mut w, ITEM, BRANCH);
+    assert_eq!(w.said[0], "  rebased on main: wthead0");
+    assert!(!w.has("give up") && !w.has("clash session"));
+    assert!(w.landed());
 }
 
 #[test]
@@ -1291,42 +1216,6 @@ fn an_empty_branch_counted_only_after_the_fetch_is_not_marked_done() {
         "{:?}",
         w.steps
     );
-}
-
-#[test]
-fn version_bump_table() {
-    assert_eq!(VersionClash::bump_of("1.40.1", "1.41.0"), Some(1));
-    assert_eq!(VersionClash::bump_of("1.40.1", "1.40.2"), Some(2));
-    assert_eq!(VersionClash::bump_of("1.40.1", "2.0.0"), Some(0));
-    for (from, to) in [
-        ("1.41.0", "1.40.1"),
-        ("1.40.1", "1.40.1"),
-        ("", "1.0.0"),
-        ("1.0", "1.1"),
-    ] {
-        assert_eq!(VersionClash::bump_of(from, to), None, "{from} to {to}");
-    }
-    assert_eq!(VersionClash::bumped("1.42.0", 1), "1.43.0");
-    assert_eq!(VersionClash::bumped("1.42.0", 2), "1.42.1");
-    assert_eq!(VersionClash::bumped("1.42.3", 0), "2.0.0");
-}
-
-#[test]
-fn version_settles_at_most_50() {
-    let mut w = kit();
-    w.clash = Some(names(&[VersionClash::PLUGIN]));
-    w.clash_after = Some(names(&[VersionClash::PLUGIN]));
-    w.stages_now = [
-        board("1.40.1", "The board."),
-        board("1.42.0", "The board."),
-        board("1.41.0", "The board."),
-    ];
-    assert_eq!(rebase_settled(&mut w), Some(names(&[VersionClash::PLUGIN])));
-    assert_eq!(
-        w.count(&format!("settle {}", VersionClash::PLUGIN)),
-        VersionClash::SETTLES
-    );
-    assert_eq!(w.steps.last().unwrap(), "give up");
 }
 
 struct Runs {

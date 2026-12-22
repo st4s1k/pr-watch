@@ -1,8 +1,0 @@
-{
-  "name": "devboard",
-  "version": "3.55.0",
-  "description": "Adds nothing: it holds the dev tools' version",
-  "author": {
-    "name": "pr-watch maintainer"
-  }
-}

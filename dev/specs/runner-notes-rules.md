@@ -92,7 +92,7 @@ Changes on purpose. Step 1 reads the plan's ranges first. Reasons on WAITING and
 
 Rules: from 71 to 89. Tokens: from 3624 to 3392.
 
-Changes on purpose. Step 1 reads the plan's ranges first. Docs and specs stay plain English. A follow-up item body is shorthand with a plain title. The PARKED reason is shorthand.
+Changes on purpose. Step 1 reads the plan's ranges first. Docs and specs stay plain English. A follow-up item body is shorthand with a plain title. The PARKED reason is shorthand. The rule to raise the dev board's version went on 2026-12-22, because nothing read the number.
 
 | Rule | Why |
 |---|---|
@@ -118,7 +118,6 @@ Changes on purpose. Step 1 reads the plan's ranges first. Docs and specs stay pl
 | No new .py under dev/. | The check's readers part fails on any. |
 | A test only where a break stops a runner or loses work. None for looks. Tests are board-window/tests/*.rs in one binary, with a `mod` line in tests/all.rs. | Small suite, fast checks. |
 | Tests use made-up worlds and temp folders. They never touch live state or sessions, and never start a real tmux session or runner. | Live runners must stay safe. |
-| A dev board change bumps the version in plugin.json. Minor for a new part, patch for a fix. | The board reloads by version. |
 | The docs and specs follow what you changed. | One owner per fact. |
 | Step 3. Run the check command with `tests types plugin readers strings`, in the foreground, until it passes. | It is the runner's own check. |
 | After a board-window change, run each test you wrote by name. Never the whole suite. | The runner's check runs the suite under one lock. |

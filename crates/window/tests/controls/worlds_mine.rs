@@ -1,5 +1,6 @@
 use super::worlds::Worlds;
 use crate::common::fixed::*;
+use crate::common::watching::part;
 use prw_window::autoreview::AutoReviewLine;
 use prw_window::did::DidPanel;
 use prw_window::history::{HistoryAnswer, HistoryPr, HistorySprint, HistoryStory, HistoryTicket};
@@ -54,11 +55,10 @@ impl Worlds {
 
     pub fn reviewers_asked() -> Fixed {
         Self::mine(|card| {
-            card.reviewers = serde_json::from_value(json!({
+            card.reviewers = part(json!({
                 "people": [{"login": "mira-k", "approved": false}],
                 "off": [{"login": "dan", "at": "13:20"}],
-            }))
-            .ok();
+            }));
         })
     }
 
@@ -87,10 +87,9 @@ impl Worlds {
 
     pub fn nobody_asked() -> Fixed {
         Self::mine(|card| {
-            card.reviewers = serde_json::from_value(json!({
+            card.reviewers = part(json!({
                 "default": {"group": "team-api", "count": 3},
-            }))
-            .ok();
+            }));
         })
     }
 

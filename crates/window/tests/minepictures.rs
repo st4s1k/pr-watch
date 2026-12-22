@@ -1,6 +1,7 @@
 use crate::common;
 
 use common::fixed::*;
+use common::watching::part;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_ui::theme;
 use prw_ui::themes::Scheme;
@@ -31,8 +32,7 @@ pub(crate) fn world() -> MyPrs {
     world.jira_signed_in = true;
     world.band.rebase_all = vec!["api#221".into(), "api#214".into()];
     let card = &mut world.band.cards[0];
-    card.go =
-        serde_json::from_value(json!({"do": "review-mine", "words": "Review now", "tip": ""})).ok();
+    card.go = part(json!({"do": "review-mine", "words": "Review now", "tip": ""}));
     card.send_all = true;
     card.wait_ticket = "API-12".into();
     card.ticket_stop = Some(TicketStop {
@@ -186,12 +186,11 @@ fn merge_after_picture() {
             .my_prs
             .clone()
             .expect("the My PRs list");
-        prs.band.cards[0].merge_after = serde_json::from_value(json!({
+        prs.band.cards[0].merge_after = part(json!({
             "lead": "Merge after ", "key": "API-8006", "url": "https://jira.example/browse/API-8006",
             "rest": " · Testing and 1 more", "text": "Merge after API-8006 · Testing and 1 more",
             "hover": "Merge after API-8006 · Testing\nMerge after API-8008 · status unknown"
-        }))
-        .ok();
+        }));
         harness.state_mut().state.my_prs = Some(prs);
         harness.run_steps(4);
         harness.get_by_label_contains("and 1 more").hover();
@@ -222,11 +221,9 @@ fn held(file: &str, title: &str, conditions: &Value) {
                 .find(|row| row.id == "wait-1")
                 .expect("the wait row");
             wait.title = title.into();
-            wait.opens = serde_json::from_value(
-                json!({"kind": "wait", "key": "api#221", "after": null,
+            wait.opens = part(json!({"kind": "wait", "key": "api#221", "after": null,
                 "mark": {"yours": true, "ticket": "API-12", "who": "you", "what": what, "link": null,
-                    "by": "API-12 and the PRs on it \u{b7} set by you, 11:40", "conditions": conditions}}),
-            ).ok();
+                    "by": "API-12 and the PRs on it \u{b7} set by you, 11:40", "conditions": conditions}}));
             harness.state_mut().state.my_prs = Some(prs);
         });
     }

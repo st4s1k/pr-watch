@@ -1,4 +1,4 @@
-use crate::common::watching::{window, Seen, Watching, CHAT_WORLD};
+use crate::common::watching::{answer_open, window, Seen, Watching, CHAT_WORLD};
 use crate::common::Told;
 use eframe::egui::{Context, OutputCommand};
 use egui_kittest::kittest::Queryable;
@@ -236,33 +236,16 @@ fn a_file_that_could_not_be_opened_says_why_in_the_chat() {
     harness.get_by_label("the plan").click();
     harness.run_steps(4);
     let why = OpenError::OpenerFailed(plan.clone()).to_string();
-    let held = seen
-        .lock()
-        .unwrap()
-        .held_opens
-        .pop()
-        .expect("an open on its way");
-    held.send(Err(why.clone())).unwrap();
+    answer_open(&seen, Err(why.clone()));
     harness.run_steps(4);
     assert_eq!(harness.state().state.chats.current().unwrap().note, why);
     harness.get_by_label(&why);
-}
-
-#[test]
-fn a_file_that_opened_says_nothing() {
-    let (plan, _) = plan_in("opened");
-    let (mut harness, seen) = chat_saying("chat-file-opened.json", &linked(&plan), None);
     harness.get_by_label("the plan").click();
     harness.run_steps(4);
-    let held = seen
-        .lock()
-        .unwrap()
-        .held_opens
-        .pop()
-        .expect("an open on its way");
-    held.send(Ok(String::new())).unwrap();
+    answer_open(&seen, Ok("opened".into()));
     harness.run_steps(4);
     assert_eq!(harness.state().state.chats.current().unwrap().note, "");
+    assert!(harness.query_by_label(&why).is_none());
 }
 
 #[test]

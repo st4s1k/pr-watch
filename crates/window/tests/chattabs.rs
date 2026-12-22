@@ -335,15 +335,6 @@ fn a_seen_mark_the_app_refused_is_sent_again_after_the_next_read_and_then_clears
 }
 
 #[test]
-fn a_seen_mark_the_app_keeps_refusing_is_not_sent_again_before_a_read() {
-    let (mut harness, seen) = unread_chat(vec![seen_refused()]);
-    assert_eq!(seen_posts(&seen).len(), 1);
-    still_frames(&mut harness, 20);
-    assert_eq!(seen_posts(&seen).len(), 1, "no press on every frame");
-    assert_eq!(unread_mark(&harness), TabMark::Unread);
-}
-
-#[test]
 fn a_seen_mark_the_app_keeps_refusing_is_tried_once_per_read() {
     let (mut harness, seen) = unread_chat(vec![seen_refused()]);
     assert_eq!(seen_posts(&seen).len(), 1);

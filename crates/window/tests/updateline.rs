@@ -427,13 +427,7 @@ fn a_file_link_in_the_notes_opens_through_prw_and_says_when_it_could_not() {
     assert_eq!(seen.lock().unwrap().opened, std::slice::from_ref(&guide));
     assert_eq!(std::fs::read_to_string(&log).unwrap_or_default(), "");
     let why = prw_core::OpenError::OpenerFailed(guide).to_string();
-    let held = seen
-        .lock()
-        .unwrap()
-        .held_opens
-        .pop()
-        .expect("an open on its way");
-    held.send(Err(why.clone())).unwrap();
+    watching::answer_open(&seen, Err(why.clone()));
     harness.run_steps(4);
     harness.get_by_label(&why);
 }
@@ -453,10 +447,7 @@ fn a_file_link_that_could_not_open_leaves_no_line_in_the_dialog_opened_next() {
     harness.run_steps(8);
     harness.get_by_label("the guide").click();
     harness.run_steps(4);
-    let held = seen.lock().unwrap().held_opens.pop();
-    held.expect("an open on its way")
-        .send(Err("the guide is gone".into()))
-        .unwrap();
+    watching::answer_open(&seen, Err("the guide is gone".into()));
     harness.run_steps(4);
     harness.get_by_label("the guide is gone");
     harness.get_by_label("Cancel").click();
@@ -484,13 +475,7 @@ fn a_file_link_in_whats_new_opens_through_prw_and_says_when_it_could_not() {
     harness.run_steps(4);
     assert_eq!(seen.lock().unwrap().opened, std::slice::from_ref(&guide));
     let why = prw_core::OpenError::OpenerFailed(guide).to_string();
-    let held = seen
-        .lock()
-        .unwrap()
-        .held_opens
-        .pop()
-        .expect("an open on its way");
-    held.send(Err(why.clone())).unwrap();
+    watching::answer_open(&seen, Err(why.clone()));
     harness.run_steps(4);
     harness.get_by_label(&why);
 }

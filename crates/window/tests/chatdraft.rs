@@ -3,7 +3,7 @@ use common::label_shown;
 
 use crate::common::painted::{find, frame_around, painted, within, Painted};
 use crate::common::Told;
-use common::watching::{posted, window, window_sized, Watching, CHAT_DRAFT_WORLD};
+use common::watching::{answer_open, posted, window, window_sized, Watching, CHAT_DRAFT_WORLD};
 use eframe::egui::{self, Role, Shape};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
@@ -1234,13 +1234,7 @@ fn a_file_link_in_the_draft_body_opens_through_prw_and_says_when_it_could_not() 
     harness.run_steps(4);
     assert_eq!(seen.lock().unwrap().opened, std::slice::from_ref(&plan));
     let why = prw_core::OpenError::OpenerFailed(plan).to_string();
-    let held = seen
-        .lock()
-        .unwrap()
-        .held_opens
-        .pop()
-        .expect("an open on its way");
-    held.send(Err(why.clone())).unwrap();
+    answer_open(&seen, Err(why.clone()));
     harness.run_steps(4);
     harness.get_by_label(&why);
 }

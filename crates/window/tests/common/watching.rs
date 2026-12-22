@@ -257,6 +257,21 @@ pub fn posted(seen: &Arc<Mutex<Seen>>, path: &str) -> Vec<serde_json::Value> {
         .collect()
 }
 
+pub fn answer_open(seen: &Arc<Mutex<Seen>>, answer: Answer<String>) {
+    seen.lock()
+        .unwrap()
+        .held_opens
+        .pop()
+        .expect("an open on its way")
+        .send(answer)
+        .unwrap();
+}
+
+#[allow(clippy::unnecessary_wraps)]
+pub fn part<T: serde::de::DeserializeOwned>(json: serde_json::Value) -> Option<T> {
+    Some(serde_json::from_value(json).expect("the test card's part parses"))
+}
+
 struct Queue<T> {
     next: VecDeque<Answer<T>>,
     last: Answer<T>,

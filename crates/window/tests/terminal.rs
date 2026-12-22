@@ -19,7 +19,7 @@ use prw_window::terminaldata::{
 };
 use prw_window::tool::Tool;
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
@@ -185,6 +185,17 @@ fn temp_dir(name: &str) -> PathBuf {
     dir
 }
 
+fn home_folder(root: &Path) -> TerminalFolder {
+    let path = root.join("Home");
+    std::fs::create_dir_all(&path).unwrap();
+    TerminalFolder {
+        label: "Home".into(),
+        path,
+        repo: None,
+        pr: None,
+    }
+}
+
 fn harness_with(prw: FakeTerminalPrw, name: &str) -> Harness<'static, App> {
     let layout = fresh(name);
     let mut harness = prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, common::setup)
@@ -238,68 +249,8 @@ fn saved_layout_without_terminal_normalizes_with_terminal_at_end_of_left_bottom(
 }
 
 #[test]
-fn opening_terminal_auto_spawns_in_selected_pr_repo_folder_and_falls_back_to_home() {
-    let root = temp_dir("auto-spawn");
-    let orders = root.join("orders");
-    let home = root.join("Home");
-    std::fs::create_dir_all(&orders).unwrap();
-    std::fs::create_dir_all(&home).unwrap();
-    let folders = vec![
-        TerminalFolder {
-            label: "orders".into(),
-            path: orders.clone(),
-            repo: Some("orders".into()),
-            pr: None,
-        },
-        TerminalFolder {
-            label: "Home".into(),
-            path: home.clone(),
-            repo: None,
-            pr: None,
-        },
-    ];
-    let prs = MyPrs {
-        band: Band {
-            cards: vec![Card {
-                key: "orders#12".into(),
-                repo: "orders".into(),
-                number: prw_types::PrNumber::new(12),
-                title: "Fix order state".into(),
-                ..Card::default()
-            }],
-            ..Band::default()
-        },
-        ..MyPrs::default()
-    };
-    let (prw, log) = FakeTerminalPrw::new(folders.clone(), Some(prs));
-    let mut harness = harness_with(prw, "term-selected-pr.json");
-    harness.state_mut().state.selected = Some("orders#12".into());
-    harness.state_mut().focus_pane(Pane::Terminal);
-    harness.run_steps(4);
-    assert_eq!(log.lock().unwrap().spawns, vec![orders]);
-
-    let (prw2, log2) = FakeTerminalPrw::new(folders, None);
-    let mut harness2 = harness_with(prw2, "term-fallback-home.json");
-    harness2.state_mut().focus_pane(Pane::Terminal);
-    harness2.run_steps(4);
-    assert_eq!(log2.lock().unwrap().spawns, vec![home]);
-}
-
-#[test]
 fn tab_add_switch_and_close_work_through_tab_strip() {
-    let root = temp_dir("tabs");
-    let home = root.join("Home");
-    std::fs::create_dir_all(&home).unwrap();
-    let folders = vec![TerminalFolder {
-        label: "Home".into(),
-        path: home,
-        repo: None,
-        pr: None,
-    }];
-    let (prw, log) = FakeTerminalPrw::new(folders, None);
-    let mut harness = harness_with(prw, "term-tabs.json");
-    harness.state_mut().focus_pane(Pane::Terminal);
-    harness.run_steps(4);
+    let (mut harness, log) = home_harness("term-tabs");
     assert_eq!(harness.state().state.terminal.tabs.len(), 1);
 
     harness.get_by_label("New terminal").click();
@@ -320,23 +271,11 @@ fn tab_add_switch_and_close_work_through_tab_strip() {
 #[test]
 fn folder_picker_spawns_tab_in_chosen_folder() {
     let root = temp_dir("folder-picker");
-    let home = root.join("Home");
     let orders = root.join("orders");
-    std::fs::create_dir_all(&home).unwrap();
     std::fs::create_dir_all(&orders).unwrap();
     let folders = vec![
-        TerminalFolder {
-            label: "Home".into(),
-            path: home,
-            repo: None,
-            pr: None,
-        },
-        TerminalFolder {
-            label: "orders".into(),
-            path: orders.clone(),
-            repo: Some("orders".into()),
-            pr: None,
-        },
+        home_folder(&root),
+        folder_of("orders", orders.clone(), "orders", None),
     ];
     let (prw, log) = FakeTerminalPrw::new(folders, None);
     let mut harness = harness_with(prw, "term-folder.json");
@@ -353,19 +292,7 @@ fn folder_picker_spawns_tab_in_chosen_folder() {
 
 #[test]
 fn keyboard_routing_sends_ctrl_c_esc_paste_and_handles_cmd_k_clear_and_cmd_c_copy() {
-    let root = temp_dir("keys");
-    let home = root.join("Home");
-    std::fs::create_dir_all(&home).unwrap();
-    let folders = vec![TerminalFolder {
-        label: "Home".into(),
-        path: home,
-        repo: None,
-        pr: None,
-    }];
-    let (prw, log) = FakeTerminalPrw::new(folders, None);
-    let mut harness = harness_with(prw, "term-keys.json");
-    harness.state_mut().focus_pane(Pane::Terminal);
-    harness.run_steps(4);
+    let (mut harness, log) = home_harness("term-keys");
 
     let send_key = |harness: &mut Harness<'static, App>, event: Event| {
         harness.input_mut().events.push(event);
@@ -431,16 +358,8 @@ fn keyboard_routing_sends_ctrl_c_esc_paste_and_handles_cmd_k_clear_and_cmd_c_cop
     assert_eq!(log.lock().unwrap().clears, vec![1]);
 }
 
-fn keys_harness(name: &str) -> (Harness<'static, App>, Arc<Mutex<FakeTermLog>>) {
-    let root = temp_dir(name);
-    let home = root.join("Home");
-    std::fs::create_dir_all(&home).unwrap();
-    let folders = vec![TerminalFolder {
-        label: "Home".into(),
-        path: home,
-        repo: None,
-        pr: None,
-    }];
+fn home_harness(name: &str) -> (Harness<'static, App>, Arc<Mutex<FakeTermLog>>) {
+    let folders = vec![home_folder(&temp_dir(name))];
     let (prw, log) = FakeTerminalPrw::new(folders, None);
     let mut harness = harness_with(prw, &format!("{name}.json"));
     harness.state_mut().focus_pane(Pane::Terminal);
@@ -460,7 +379,7 @@ fn cmd_k() -> Event {
 
 #[test]
 fn a_paste_and_a_clear_in_one_frame_both_reach_the_shell() {
-    let (mut harness, log) = keys_harness("term-paste-clear");
+    let (mut harness, log) = home_harness("term-paste-clear");
     harness.input_mut().events.push(Event::Paste("ls".into()));
     harness.input_mut().events.push(cmd_k());
     harness.run_steps(2);
@@ -475,7 +394,7 @@ fn a_paste_and_a_clear_in_one_frame_both_reach_the_shell() {
 
 #[test]
 fn a_copy_and_typed_text_in_one_frame_both_happen() {
-    let (mut harness, log) = keys_harness("term-copy-type");
+    let (mut harness, log) = home_harness("term-copy-type");
     harness.state_mut().state.terminal.tabs[0].selection = Some(TermSelection {
         start: TermPos { row: 0, col: 9 },
         end: TermPos { row: 0, col: 14 },
@@ -499,7 +418,7 @@ fn a_copy_and_typed_text_in_one_frame_both_happen() {
 
 #[test]
 fn a_clear_then_typed_text_keeps_the_order() {
-    let (mut harness, log) = keys_harness("term-clear-type");
+    let (mut harness, log) = home_harness("term-clear-type");
     harness.input_mut().events.push(cmd_k());
     harness.input_mut().events.push(Event::Paste("pwd".into()));
     harness.run_steps(2);
@@ -514,19 +433,7 @@ fn a_clear_then_typed_text_keeps_the_order() {
 
 #[test]
 fn exited_shell_shows_banner_and_supports_restart_and_close() {
-    let root = temp_dir("exit-banner");
-    let home = root.join("Home");
-    std::fs::create_dir_all(&home).unwrap();
-    let folders = vec![TerminalFolder {
-        label: "Home".into(),
-        path: home,
-        repo: None,
-        pr: None,
-    }];
-    let (prw, log) = FakeTerminalPrw::new(folders, None);
-    let mut harness = harness_with(prw, "term-exit.json");
-    harness.state_mut().focus_pane(Pane::Terminal);
-    harness.run_steps(4);
+    let (mut harness, log) = home_harness("term-exit");
 
     {
         let mut guard = log.lock().unwrap();
@@ -565,15 +472,7 @@ fn closing_app_calls_terminal_close_all() {
 
 #[test]
 fn failed_terminal_spawn_does_not_retry_every_frame_and_resets_on_reopen() {
-    let root = temp_dir("fail-spawn");
-    let home = root.join("Home");
-    std::fs::create_dir_all(&home).unwrap();
-    let folders = vec![TerminalFolder {
-        label: "Home".into(),
-        path: home,
-        repo: None,
-        pr: None,
-    }];
+    let folders = vec![home_folder(&temp_dir("fail-spawn"))];
     let (prw, log) = FakeTerminalPrw::new(folders, None);
     prw.fail_spawn.store(true, Ordering::SeqCst);
     let fail = Arc::clone(&prw.fail_spawn);
@@ -594,19 +493,7 @@ fn failed_terminal_spawn_does_not_retry_every_frame_and_resets_on_reopen() {
 
 #[test]
 fn clicking_tab_bar_still_renders_terminal_body_on_that_frame() {
-    let root = temp_dir("no-flash");
-    let home = root.join("Home");
-    std::fs::create_dir_all(&home).unwrap();
-    let folders = vec![TerminalFolder {
-        label: "Home".into(),
-        path: home,
-        repo: None,
-        pr: None,
-    }];
-    let (prw, _) = FakeTerminalPrw::new(folders, None);
-    let mut harness = harness_with(prw, "term-no-flash.json");
-    harness.state_mut().focus_pane(Pane::Terminal);
-    harness.run_steps(4);
+    let (mut harness, _) = home_harness("term-no-flash");
     harness.get_by_label("prompt $ hello");
 
     harness.get_by_label("New terminal").click();
@@ -616,19 +503,7 @@ fn clicking_tab_bar_still_renders_terminal_body_on_that_frame() {
 
 #[test]
 fn clear_header_button_is_not_dropped_when_body_also_resizes() {
-    let root = temp_dir("clear-with-resize");
-    let home = root.join("Home");
-    std::fs::create_dir_all(&home).unwrap();
-    let folders = vec![TerminalFolder {
-        label: "Home".into(),
-        path: home,
-        repo: None,
-        pr: None,
-    }];
-    let (prw, log) = FakeTerminalPrw::new(folders, None);
-    let mut harness = harness_with(prw, "term-clear-resize.json");
-    harness.state_mut().focus_pane(Pane::Terminal);
-    harness.run_steps(4);
+    let (mut harness, log) = home_harness("term-clear-resize");
 
     let pos = harness.get_by_label("Clear the screen").rect().center();
     harness.state_mut().state.terminal.tabs[0].size = ScreenSize { cols: 10, rows: 2 };
@@ -651,19 +526,7 @@ fn clear_header_button_is_not_dropped_when_body_also_resizes() {
 
 #[test]
 fn poll_skips_unchanged_snapshots_by_version() {
-    let root = temp_dir("poll-version");
-    let home = root.join("Home");
-    std::fs::create_dir_all(&home).unwrap();
-    let folders = vec![TerminalFolder {
-        label: "Home".into(),
-        path: home,
-        repo: None,
-        pr: None,
-    }];
-    let (prw, log) = FakeTerminalPrw::new(folders, None);
-    let mut harness = harness_with(prw, "term-poll-version.json");
-    harness.state_mut().focus_pane(Pane::Terminal);
-    harness.run_steps(4);
+    let (mut harness, log) = home_harness("term-poll-version");
 
     let v0 = harness.state().state.terminal.tabs[0]
         .snapshot
@@ -702,19 +565,7 @@ fn poll_skips_unchanged_snapshots_by_version() {
 
 #[test]
 fn frames_without_a_new_version_share_the_tabs_snapshot() {
-    let root = temp_dir("shared-snapshot");
-    let home = root.join("Home");
-    std::fs::create_dir_all(&home).unwrap();
-    let folders = vec![TerminalFolder {
-        label: "Home".into(),
-        path: home,
-        repo: None,
-        pr: None,
-    }];
-    let (prw, _log) = FakeTerminalPrw::new(folders, None);
-    let mut harness = harness_with(prw, "term-shared-snapshot.json");
-    harness.state_mut().focus_pane(Pane::Terminal);
-    harness.run_steps(4);
+    let (mut harness, _log) = home_harness("term-shared-snapshot");
 
     let held = Arc::clone(
         harness.state().state.terminal.tabs[0]
@@ -735,19 +586,11 @@ fn frames_without_a_new_version_share_the_tabs_snapshot() {
 #[test]
 fn folder_list_refreshes_on_reopen_and_folder_picker_open() {
     let root = temp_dir("refresh-folders");
-    let home = root.join("Home");
     let added = root.join("added-repo");
-    std::fs::create_dir_all(&home).unwrap();
+    let third = root.join("third-repo");
     std::fs::create_dir_all(&added).unwrap();
-    let (prw, _) = FakeTerminalPrw::new(
-        vec![TerminalFolder {
-            label: "Home".into(),
-            path: home,
-            repo: None,
-            pr: None,
-        }],
-        None,
-    );
+    std::fs::create_dir_all(&third).unwrap();
+    let (prw, _) = FakeTerminalPrw::new(vec![home_folder(&root)], None);
     let shared_folders = Arc::clone(&prw.folders);
     let mut harness = harness_with(prw, "term-refresh-folders.json");
     harness.state_mut().focus_pane(Pane::Terminal);
@@ -763,23 +606,34 @@ fn folder_list_refreshes_on_reopen_and_folder_picker_open() {
     harness.get_by_label("New in folder").click();
     harness.run_steps(4);
     harness.get_by_label("added-repo");
+
+    harness.key_press(Key::Escape);
+    harness.run_steps(2);
+    harness.state_mut().close_pane(Pane::Terminal);
+    harness.run_steps(2);
+    shared_folders.lock().unwrap().push(TerminalFolder {
+        label: "third-repo".into(),
+        path: third,
+        repo: None,
+        pr: None,
+    });
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+    assert!(
+        harness
+            .state()
+            .state
+            .terminal
+            .folders
+            .iter()
+            .any(|folder| folder.label == "third-repo"),
+        "reopening the pane refreshes the folder list before New in folder is pressed"
+    );
 }
 
 #[test]
 fn copy_event_without_selection_sends_sigint_when_ctrl_held_and_not_for_mac_cmd() {
-    let root = temp_dir("copy-sigint");
-    let home = root.join("Home");
-    std::fs::create_dir_all(&home).unwrap();
-    let folders = vec![TerminalFolder {
-        label: "Home".into(),
-        path: home,
-        repo: None,
-        pr: None,
-    }];
-    let (prw, log) = FakeTerminalPrw::new(folders, None);
-    let mut harness = harness_with(prw, "term-copy-sigint.json");
-    harness.state_mut().focus_pane(Pane::Terminal);
-    harness.run_steps(4);
+    let (mut harness, log) = home_harness("term-copy-sigint");
 
     harness
         .input_mut()
@@ -802,54 +656,28 @@ fn copy_event_without_selection_sends_sigint_when_ctrl_held_and_not_for_mac_cmd(
     }
 }
 
-fn collect_rect_shapes(
-    shapes: &[eframe::egui::epaint::ClippedShape],
-    inside: eframe::egui::Rect,
-) -> Vec<(eframe::egui::Color32, eframe::egui::Stroke)> {
-    fn visit(
-        shape: &eframe::egui::Shape,
-        inside: eframe::egui::Rect,
-        out: &mut Vec<(eframe::egui::Color32, eframe::egui::Stroke)>,
-    ) {
+fn rects(harness: &Harness<'static, App>) -> Vec<eframe::egui::epaint::RectShape> {
+    fn visit(shape: &eframe::egui::Shape, out: &mut Vec<eframe::egui::epaint::RectShape>) {
         match shape {
-            eframe::egui::Shape::Rect(r) => {
-                if inside.intersects(r.rect)
-                    && (r.rect.width() - inside.width()).abs() <= 2.0
-                    && (r.rect.height() - inside.height()).abs() <= 2.0
-                {
-                    out.push((r.fill, r.stroke));
-                }
-            }
+            eframe::egui::Shape::Rect(rect) => out.push(rect.clone()),
             eframe::egui::Shape::Vec(list) => {
                 for item in list {
-                    visit(item, inside, out);
+                    visit(item, out);
                 }
             }
             _ => {}
         }
     }
     let mut out = Vec::new();
-    for clipped in shapes {
-        visit(&clipped.shape, inside, &mut out);
+    for clipped in &harness.output().shapes {
+        visit(&clipped.shape, &mut out);
     }
     out
 }
 
 #[test]
 fn folder_button_lines_up_with_tabs_and_is_flat_at_rest() {
-    let root = temp_dir("folder-button-align");
-    let home = root.join("Home");
-    std::fs::create_dir_all(&home).unwrap();
-    let folders = vec![TerminalFolder {
-        label: "Home".into(),
-        path: home,
-        repo: None,
-        pr: None,
-    }];
-    let (prw, _) = FakeTerminalPrw::new(folders, None);
-    let mut harness = harness_with(prw, "term-folder-align.json");
-    harness.state_mut().focus_pane(Pane::Terminal);
-    harness.run_steps(4);
+    let (mut harness, _) = home_harness("term-folder-align");
 
     let folder_rect = harness.get_by_label("New in folder").rect();
     let add_rect = harness.get_by_label("New terminal").rect();
@@ -874,7 +702,19 @@ fn folder_button_lines_up_with_tabs_and_is_flat_at_rest() {
         tab_rect.center().y
     );
 
-    let rest_shapes = collect_rect_shapes(&harness.output().shapes, folder_rect);
+    let button_shapes = |harness: &Harness<'static, App>| -> Vec<_> {
+        rects(harness)
+            .into_iter()
+            .filter(|r| {
+                folder_rect.intersects(r.rect)
+                    && (r.rect.width() - folder_rect.width()).abs() <= 2.0
+                    && (r.rect.height() - folder_rect.height()).abs() <= 2.0
+            })
+            .map(|r| (r.fill, r.stroke))
+            .collect()
+    };
+
+    let rest_shapes = button_shapes(&harness);
     assert!(
         rest_shapes.iter().all(|(fill, stroke)| {
             *fill == eframe::egui::Color32::TRANSPARENT
@@ -885,7 +725,7 @@ fn folder_button_lines_up_with_tabs_and_is_flat_at_rest() {
 
     harness.get_by_label("New in folder").hover();
     harness.run_steps(2);
-    let hover_shapes = collect_rect_shapes(&harness.output().shapes, folder_rect);
+    let hover_shapes = button_shapes(&harness);
     assert!(
         hover_shapes
             .iter()
@@ -931,44 +771,16 @@ fn chat_model_picker_keeps_composer_button_height() {
 
 #[test]
 fn clear_button_uses_clear_the_screen_and_picked_tab_uses_picked_fill() {
-    fn walk_rects(
-        shape: &eframe::egui::Shape,
-        point: eframe::egui::Pos2,
-        out: &mut Vec<eframe::egui::Color32>,
-    ) {
-        match shape {
-            eframe::egui::Shape::Rect(r) if r.rect.contains(point) && r.fill.a() > 0 => {
-                out.push(r.fill);
-            }
-            eframe::egui::Shape::Vec(list) => {
-                for item in list {
-                    walk_rects(item, point, out);
-                }
-            }
-            _ => {}
-        }
-    }
-    let root = temp_dir("clear-label-tab-fill");
-    let home = root.join("Home");
-    std::fs::create_dir_all(&home).unwrap();
-    let folders = vec![TerminalFolder {
-        label: "Home".into(),
-        path: home,
-        repo: None,
-        pr: None,
-    }];
-    let (prw, _) = FakeTerminalPrw::new(folders, None);
-    let mut harness = harness_with(prw, "term-clear-label-tab-fill.json");
-    harness.state_mut().focus_pane(Pane::Terminal);
-    harness.run_steps(4);
+    let (harness, _) = home_harness("term-clear-label-tab-fill");
 
     harness.get_by_label("Clear the screen");
     let tab_rect = harness.get_by_label("Home").rect();
     let t = prw_ui::theme::tokens(&harness.ctx);
-    let mut fills = Vec::new();
-    for clipped in &harness.output().shapes {
-        walk_rects(&clipped.shape, tab_rect.center(), &mut fills);
-    }
+    let fills: Vec<_> = rects(&harness)
+        .into_iter()
+        .filter(|r| r.rect.contains(tab_rect.center()) && r.fill.a() > 0)
+        .map(|r| r.fill)
+        .collect();
     assert!(
         fills.contains(&t.picked),
         "picked terminal tab must fill with t.picked {:?}, got {fills:?}",
@@ -978,19 +790,7 @@ fn clear_button_uses_clear_the_screen_and_picked_tab_uses_picked_fill() {
 
 #[test]
 fn folder_button_reads_new_in_folder_with_matching_hover() {
-    let root = temp_dir("folder-label-hover");
-    let home = root.join("Home");
-    std::fs::create_dir_all(&home).unwrap();
-    let folders = vec![TerminalFolder {
-        label: "Home".into(),
-        path: home,
-        repo: None,
-        pr: None,
-    }];
-    let (prw, _) = FakeTerminalPrw::new(folders, None);
-    let mut harness = harness_with(prw, "term-new-in-folder.json");
-    harness.state_mut().focus_pane(Pane::Terminal);
-    harness.run_steps(4);
+    let (mut harness, _) = home_harness("term-new-in-folder");
 
     let button = harness.get_by_label("New in folder");
     button.hover();
@@ -1003,38 +803,17 @@ fn folder_button_reads_new_in_folder_with_matching_hover() {
 }
 
 fn code_bg_bottom(harness: &Harness<'static, App>) -> f32 {
-    fn visit(shape: &eframe::egui::Shape, ground: eframe::egui::Color32, bottom: &mut f32) {
-        match shape {
-            eframe::egui::Shape::Rect(r) if r.fill == ground => {
-                *bottom = bottom.max(r.rect.bottom());
-            }
-            eframe::egui::Shape::Vec(list) => {
-                for item in list {
-                    visit(item, ground, bottom);
-                }
-            }
-            _ => {}
-        }
-    }
     let ground = prw_ui::theme::SPRING_NIGHT.code_bg;
-    let mut bottom = 0.0;
-    for clipped in &harness.output().shapes {
-        visit(&clipped.shape, ground, &mut bottom);
-    }
-    bottom
+    rects(harness)
+        .into_iter()
+        .filter(|r| r.fill == ground)
+        .map(|r| r.rect.bottom())
+        .fold(0.0, f32::max)
 }
 
 #[test]
 fn empty_terminal_pane_fills_to_the_bottom_like_a_running_one() {
-    let root = temp_dir("empty-fill");
-    let home = root.join("Home");
-    std::fs::create_dir_all(&home).unwrap();
-    let folders = vec![TerminalFolder {
-        label: "Home".into(),
-        path: home,
-        repo: None,
-        pr: None,
-    }];
+    let folders = vec![home_folder(&temp_dir("empty-fill"))];
     let (prw, _) = FakeTerminalPrw::new(folders.clone(), None);
     let mut running = harness_with(prw, "term-fill-running.json");
     running.state_mut().focus_pane(Pane::Terminal);
@@ -1062,16 +841,9 @@ fn empty_terminal_pane_fills_to_the_bottom_like_a_running_one() {
 
 #[test]
 fn the_folder_path_stands_on_the_line_of_the_tabs() {
-    let home = temp_dir("path-line").join("Home");
-    std::fs::create_dir_all(&home).unwrap();
-    let shown = prw_window::terminal::TerminalState::display_cwd(&home);
-    let folders = vec![TerminalFolder {
-        label: "Home".into(),
-        path: home,
-        repo: None,
-        pr: None,
-    }];
-    let (prw, _) = FakeTerminalPrw::new(folders, None);
+    let home = home_folder(&temp_dir("path-line"));
+    let shown = prw_window::terminal::TerminalState::display_cwd(&home.path);
+    let (prw, _) = FakeTerminalPrw::new(vec![home], None);
     let mut harness = harness_with(prw, "term-path-line.json");
     harness.state_mut().focus_pane(Pane::Terminal);
     harness.run_steps(4);
@@ -1117,7 +889,11 @@ fn folder_of(label: &str, path: PathBuf, repo: &str, pr: Option<u64>) -> Termina
     }
 }
 
-fn spawn_cwd_for_selected(folders: Vec<TerminalFolder>, name: &str) -> Vec<PathBuf> {
+fn spawn_cwd_for_selected(
+    folders: Vec<TerminalFolder>,
+    selected: Option<&str>,
+    name: &str,
+) -> Vec<PathBuf> {
     let prs = MyPrs {
         band: Band {
             cards: vec![card_of("orders", 12)],
@@ -1127,8 +903,10 @@ fn spawn_cwd_for_selected(folders: Vec<TerminalFolder>, name: &str) -> Vec<PathB
     };
     let (prw, log) = FakeTerminalPrw::new(folders, Some(prs));
     let mut harness = harness_with(prw, name);
-    harness.state_mut().state.selected = Some("orders#12".into());
+    harness.state_mut().state.selected = selected.map(str::to_string);
     harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+    harness.get_by_label("New terminal").click();
     harness.run_steps(4);
     let spawns = log.lock().unwrap().spawns.clone();
     spawns
@@ -1139,24 +917,18 @@ fn plus_opens_in_the_selected_prs_own_folder_by_repo_and_number() {
     let root = temp_dir("pr-own");
     let other = root.join("orders-7");
     let own = root.join("orders-12");
-    let home = root.join("Home");
-    for dir in [&other, &own, &home] {
+    for dir in [&other, &own] {
         std::fs::create_dir_all(dir).unwrap();
     }
     let folders = vec![
         folder_of("shop #7", other, "shop", Some(7)),
         folder_of("orders #7", root.join("orders-7"), "orders", Some(7)),
         folder_of("orders #12", own.clone(), "orders", Some(12)),
-        TerminalFolder {
-            label: "Home".into(),
-            path: home,
-            repo: None,
-            pr: None,
-        },
+        home_folder(&root),
     ];
     assert_eq!(
-        spawn_cwd_for_selected(folders, "term-pr-own.json"),
-        vec![own]
+        spawn_cwd_for_selected(folders, Some("orders#12"), "term-pr-own.json"),
+        vec![own.clone(), own]
     );
 }
 
@@ -1164,34 +936,27 @@ fn plus_opens_in_the_selected_prs_own_folder_by_repo_and_number() {
 fn plus_falls_back_to_the_repo_settings_folder_then_home() {
     let root = temp_dir("pr-fallback");
     let settings = root.join("orders-settings");
-    let home = root.join("Home");
-    for dir in [&settings, &home] {
-        std::fs::create_dir_all(dir).unwrap();
-    }
+    std::fs::create_dir_all(&settings).unwrap();
+    let home = home_folder(&root);
     let with_settings = vec![
         folder_of("orders", settings.clone(), "orders", None),
-        TerminalFolder {
-            label: "Home".into(),
-            path: home.clone(),
-            repo: None,
-            pr: None,
-        },
+        home.clone(),
     ];
     assert_eq!(
-        spawn_cwd_for_selected(with_settings, "term-pr-settings.json"),
-        vec![settings]
+        spawn_cwd_for_selected(with_settings, Some("orders#12"), "term-pr-settings.json"),
+        vec![settings.clone(), settings.clone()]
     );
     let only_home = vec![
         folder_of("shop", root.join("shop"), "shop", None),
-        TerminalFolder {
-            label: "Home".into(),
-            path: home.clone(),
-            repo: None,
-            pr: None,
-        },
+        home.clone(),
     ];
     assert_eq!(
-        spawn_cwd_for_selected(only_home, "term-pr-home.json"),
-        vec![home]
+        spawn_cwd_for_selected(only_home, Some("orders#12"), "term-pr-home.json"),
+        vec![home.path.clone(), home.path.clone()]
+    );
+    let nothing_selected = vec![folder_of("orders", settings, "orders", None), home.clone()];
+    assert_eq!(
+        spawn_cwd_for_selected(nothing_selected, None, "term-pr-none.json"),
+        vec![home.path.clone(), home.path]
     );
 }

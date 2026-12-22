@@ -1,5 +1,5 @@
 use crate::common::painted::starting;
-use crate::common::watching::{Seen, Watching};
+use crate::common::watching::{answer_open, Seen, Watching};
 use crate::common::{push_rects, Told};
 use eframe::egui::{self, OutputCommand, Rect};
 use egui_kittest::{kittest::Queryable, Harness};
@@ -233,13 +233,7 @@ fn a_file_link_in_a_draft_opens_through_prw_and_says_when_it_could_not() {
     harness.run_steps(4);
     assert_eq!(seen.lock().unwrap().opened, std::slice::from_ref(&plan));
     let why = prw_core::OpenError::OpenerFailed(plan).to_string();
-    let held = seen
-        .lock()
-        .unwrap()
-        .held_opens
-        .pop()
-        .expect("an open on its way");
-    held.send(Err(why.clone())).unwrap();
+    answer_open(&seen, Err(why.clone()));
     harness.run_steps(4);
     harness.get_by_label(&why);
 }

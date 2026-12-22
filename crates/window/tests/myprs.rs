@@ -1,4 +1,5 @@
 use crate::common::push_texts;
+use crate::common::watching::part;
 use eframe::egui::{self, ViewportId};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
@@ -871,12 +872,11 @@ fn opened_card() -> Card {
                         said: "You".into(),
                         ..Default::default()
                     },
-                    opens: serde_json::from_value(serde_json::json!({
+                    opens: part(serde_json::json!({
                         "kind": "finding",
                         "problem": "The upload loop retries forever on 504.",
                         "place": {"text": "src/upload.rs:42", "url": ""},
-                    }))
-                    .ok(),
+                    })),
                     ..Default::default()
                 },
             ],
@@ -1651,7 +1651,7 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
                 title: "unit failed".into(),
                 body: true,
                 part: "row check:unit".into(),
-                opens: serde_json::from_value(serde_json::json!({
+                opens: part(serde_json::json!({
                     "kind": "check",
                     "name": "unit",
                     "url": "",
@@ -1659,7 +1659,7 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
                     "at": "11:15",
                     "rerun": {"state": "running", "started": "11:18"},
                     "ran": {"tone": "red", "text": "PR Watch ran it again at 11:10 · failed again"},
-                })).ok(),
+                })),
                 ..Default::default()
             },
             FoldRow {
@@ -1670,13 +1670,13 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
                 title: "Conflicts with main".into(),
                 body: true,
                 part: "row conflict".into(),
-                opens: serde_json::from_value(serde_json::json!({
+                opens: part(serde_json::json!({
                     "kind": "conflict",
                     "quiet": false,
                     "what": "Conflicts with main",
                     "tail": " in src/upload.rs.",
                     "note": {"kind": "skipped", "text": "dirty checkout", "at": "11:12", "detail": ""},
-                })).ok(),
+                })),
                 ..Default::default()
             },
             FoldRow {
@@ -1687,13 +1687,13 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
                 title: "Behind main".into(),
                 body: true,
                 part: "row behind".into(),
-                opens: serde_json::from_value(serde_json::json!({
+                opens: part(serde_json::json!({
                     "kind": "behind",
                     "quiet": false,
                     "what": "Behind main",
                     "tail": " (a2f10b0): 3 commits of main are not in this branch.",
                     "commits": "2 commits: fold them into one",
-                })).ok(),
+                })),
                 ..Default::default()
             },
             FoldRow {
@@ -1704,11 +1704,11 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
                 title: "Waiting on Lena".into(),
                 body: true,
                 part: "row wait".into(),
-                opens: serde_json::from_value(serde_json::json!({
+                opens: part(serde_json::json!({
                     "kind": "wait",
                     "after": {"pr": "api#220"},
                     "mark": {"yours": false, "who": "Lena", "what": "schema rollout", "by": "API-12 · set by Lena, 11:00"},
-                })).ok(),
+                })),
                 ..Default::default()
             },
             FoldRow {
@@ -1719,14 +1719,14 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
                 title: "Handed change".into(),
                 body: true,
                 part: "row h1".into(),
-                opens: serde_json::from_value(serde_json::json!({
+                opens: part(serde_json::json!({
                     "kind": "change",
                     "said": "Rebase and drop the stale lock.",
                     "files": [{"name": "lock.rs", "path": "src/lock.rs"}],
                     "command": {"text": "git rebase main", "title": "git rebase main"},
                     "by": "API-12",
                     "at": "11:05",
-                })).ok(),
+                })),
                 ..Default::default()
             },
         ],
@@ -1863,7 +1863,7 @@ fn a_call_with_nothing_to_start_offers_nothing() {
 fn an_opened_ended_row_lists_its_ended_session_link_and_your_call_comment() {
     let mut ended = call_row(true, "");
     ended.body = true;
-    ended.opens = serde_json::from_value(serde_json::json!({
+    ended.opens = part(serde_json::json!({
         "kind": "ended",
         "parts": [
             {
@@ -1883,7 +1883,7 @@ fn an_opened_ended_row_lists_its_ended_session_link_and_your_call_comment() {
                 "draft": null
             }
         ]
-    })).ok();
+    }));
     let card = card_with_rows(vec![ended]);
     let (prw, _, _) = FakePrw::with(vec![], Ok(world_with(card)));
     let screens = Arc::clone(&prw.screens);
@@ -1931,7 +1931,7 @@ fn open_row(kind: &str, opens: serde_json::Value) -> FoldRow {
         call: true,
         body: true,
         part: format!("row {kind}-1"),
-        opens: serde_json::from_value(opens).ok(),
+        opens: part(opens),
         ..Default::default()
     }
 }
@@ -3363,15 +3363,14 @@ fn detail_fold_shows_asked_words() {
 
 fn reviewers_card() -> Card {
     let mut card = calm_card("Retry upload on timeout");
-    card.reviewers = serde_json::from_value(serde_json::json!({
+    card.reviewers = part(serde_json::json!({
         "people": [{"login": "rex", "approved": true}, {"login": "dee", "approved": false},
             {"login": "ivy", "approved": false}],
         "askedLine": "team-api asked 13:12",
         "off": [{"login": "mira-k", "at": "13:20"}],
         "groups": [{"name": "team-api", "count": 4, "new": ["mira-k"]},
             {"name": "team-web", "count": 2, "new": []}],
-    }))
-    .ok();
+    }));
     card
 }
 
@@ -3502,7 +3501,7 @@ fn review_fold_picture() {
 
 fn stacked_card() -> Card {
     let mut card = calm_card("Retry upload on timeout");
-    card.reviewers = serde_json::from_value(serde_json::json!({
+    card.reviewers = part(serde_json::json!({
         "people": [{"login": "oswin-larkspur-hallow", "approved": false},
             {"login": "pia-thornquist", "approved": false},
             {"login": "ines-marchand", "approved": true},
@@ -3511,8 +3510,7 @@ fn stacked_card() -> Card {
         "askedLine": "harbor-crew asked 01:12",
         "off": [{"login": "juno-reedmarsh", "at": "01:20"}],
         "groups": [],
-    }))
-    .ok();
+    }));
     card
 }
 
@@ -3616,7 +3614,7 @@ fn fold_body_shows_your_go_wait_text_without_you_prefix() {
             title: "Your go".into(),
             body: true,
             part: "row wait".into(),
-            opens: serde_json::from_value(serde_json::json!({
+            opens: part(serde_json::json!({
                 "kind": "wait",
                 "mark": {
                     "yours": true,
@@ -3625,8 +3623,7 @@ fn fold_body_shows_your_go_wait_text_without_you_prefix() {
                     "by": "ops #310 · set by session, 11:00",
                     "ticket": "API-12",
                 },
-            }))
-            .ok(),
+            })),
             ..Default::default()
         }],
         ..Default::default()

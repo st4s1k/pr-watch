@@ -503,22 +503,6 @@ fn cancel_leaves_undo_unpressed_and_nothing_to_undo_says_why() {
     assert_eq!(posts(&seen), []);
 }
 
-#[test]
-fn a_refused_undo_stays_open_and_says_why() {
-    let (prw, _) = Watching::new();
-    let prw = prw.tool_post_answers(
-        "/api/config/rollback",
-        vec![refused(
-            "Settings changed since Undo opened: nothing restored. The list shows what Undo changes back now.",
-        )],
-    );
-    let mut harness = settings_window("tools-undo-refused.json", Section::General, prw);
-    press(&mut harness, "Undo last save");
-    press(&mut harness, "Undo these changes");
-    harness.get_by_label("Settings changed since Undo opened: nothing restored. The list shows what Undo changes back now.");
-    harness.get_by_label("Undo the last save?");
-}
-
 const UNDO_REFUSED: &str =
     "Settings changed since Undo opened: nothing restored. The list shows what Undo changes back now.";
 

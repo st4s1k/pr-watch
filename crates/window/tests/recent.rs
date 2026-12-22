@@ -323,6 +323,24 @@ fn page_replaces_an_in_flight_read_immediately_and_applies_the_new_page() {
 }
 
 #[test]
+fn older_pressed_twice_before_its_answer_sends_one_read() {
+    let prw = HoldRecent::new();
+    let mut state = prw_window::recent::RecentState::default();
+
+    state.page(&prw, 2);
+    state.page(&prw, 2);
+
+    let pages: Vec<usize> = prw
+        .asks
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(ask, _)| ask.page)
+        .collect();
+    assert_eq!(pages, [2]);
+}
+
+#[test]
 fn recent_url_rows_mark_arrow_and_update_without_url_does_not() {
     fn collect_text(shape: &eframe::egui::Shape, out: &mut Vec<String>) {
         match shape {

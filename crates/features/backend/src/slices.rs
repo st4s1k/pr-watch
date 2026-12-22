@@ -65,10 +65,11 @@ impl Sent {
             .map_err(|why| FailedRead::new(Slices::default(), why))?;
         found.errors = ErrorSlice::of(&conn).read(now);
         found.ui = Some(LookPress::look_on_typed(&conn));
-        let (mut state, update) = match CardRoutes::state_on_with_update(runtime, &conn) {
-            Ok(built) => built,
-            Err(why) => return Err(FailedRead::new(found, why)),
-        };
+        let (mut state, update) =
+            match CardRoutes::state_on_with_update(runtime, &conn, found.errors.as_ref()) {
+                Ok(built) => built,
+                Err(why) => return Err(FailedRead::new(found, why)),
+            };
         let my_prs_raw = CardRoutes::my_prs_from(
             &runtime.state_dir,
             &conn,

@@ -4,6 +4,7 @@ use prw_answers::look::{Look, LookAnswer, LookSaved};
 use prw_answers::refusal::Refusal;
 use prw_store::keep;
 use prw_store::store::{Db, Store};
+use prw_types::loads::{Load, Loads};
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 
@@ -37,6 +38,7 @@ impl LookPress {
     }
 
     pub fn look_on_typed(conn: &Db) -> Look {
+        Loads::note(Load::Look);
         Self::parsed(keep::Keep::on(conn).serve_get("ui").ok().flatten())
     }
 

@@ -5,6 +5,7 @@ use prw_answers::queue::QueueAnswer;
 use prw_answers::recent::{RecentAnswer, RecentAsk};
 use prw_answers::refusal::Refusal;
 use prw_answers::reviews::Reviews;
+use prw_answers::slices::ErrorsSlice;
 use prw_answers::updates::UpdateStatus;
 use prw_cards::mergedlists::MergedLists;
 use prw_cards::mineband::MineBand;
@@ -38,6 +39,12 @@ use crate::runtime::AppRuntime;
 use crate::slices::SliceStore;
 use crate::statecache::StateCache;
 
+struct Window<'a> {
+    watcher: &'a prw_loop::Watcher,
+    last: &'a LastStatus,
+    save_seen: &'a dyn Fn(&str),
+}
+
 pub struct CardRoutes;
 
 impl CardRoutes {
@@ -52,8 +59,45 @@ impl CardRoutes {
         .status_typed()
     }
 
-    pub fn status_typed(runtime: &AppRuntime) -> Result<Value, Refusal> {
-        Self::state_for(runtime).map_err(|why| Refusal::failed(why.to_string()))
+    pub fn status_typed(
+        state_dir: &StateDir,
+        registry: &Registry,
+        parts: &dyn BackendParts,
+        runtime: Option<&AppRuntime>,
+    ) -> Result<Value, Refusal> {
+        Self::status(state_dir, registry, parts, runtime)
+            .map_err(|why| Refusal::failed(why.to_string()))
+    }
+
+    fn status(
+        state_dir: &StateDir,
+        registry: &Registry,
+        parts: &dyn BackendParts,
+        runtime: Option<&AppRuntime>,
+    ) -> Result<Value, Read> {
+        let conn = prw_store::store::Store::open_read(&state_dir.db())?;
+        let errors = ErrorSlice::of(&conn).read(clock::now());
+        let (mut answer, _) =
+            Self::state_given_errors(state_dir, &conn, registry, parts, runtime, errors.as_ref())?;
+        Self::add_status_extras(&conn, parts, errors.as_ref(), &mut answer);
+        Ok(answer)
+    }
+
+    fn add_status_extras(
+        conn: &Db,
+        parts: &dyn BackendParts,
+        errors: Option<&ErrorsSlice>,
+        answer: &mut Value,
+    ) {
+        if let Some(errors) = errors {
+            answer["notices"] = json!(errors.notices);
+        }
+        if let Ok(badge) = prw_sessions::view::View::of(parts.sessions(), conn).badge() {
+            answer["sessions"] = badge;
+        }
+        let ui = LookPress::look_on(conn);
+        answer["whatsNewSeen"] = ui["whatsNewSeen"].clone();
+        answer["ui"] = ui;
     }
 
     pub fn my_prs_from(
@@ -181,7 +225,7 @@ impl CardRoutes {
     pub fn panel_icon(
         runtime: &AppRuntime,
         conn: &Db,
-        errors: Option<&prw_answers::slices::ErrorsSlice>,
+        errors: Option<&ErrorsSlice>,
         now: i64,
     ) -> PanelAnswer {
         PanelIcon::read(runtime, conn, errors, now)
@@ -268,30 +312,44 @@ impl CardRoutes {
         runtime: Option<&AppRuntime>,
     ) -> Result<(Db, Value, UpdateStatus), Read> {
         let conn = prw_store::store::Store::open_read(&state_dir.db())?;
-        let (answer, update) = if let Some(rt) = runtime {
-            Self::state_on_with_update(rt, &conn)?
-        } else {
-            let mut answer =
-                Self::read_state_parts(state_dir, &conn, registry, parts, None, None, &|_| {})?;
-            let update = Self::attach_update(state_dir, parts, &mut answer);
-            (answer, update)
-        };
+        let errors = ErrorSlice::of(&conn).read(clock::now());
+        let (answer, update) =
+            Self::state_given_errors(state_dir, &conn, registry, parts, runtime, errors.as_ref())?;
         Ok((conn, answer, update))
     }
 
-    pub fn state_for(runtime: &AppRuntime) -> Result<Value, Read> {
-        let (_, answer) = Self::read_state(
-            &runtime.state_dir,
-            &runtime.registry,
-            &*runtime.parts,
-            Some(runtime),
-        )?;
-        Ok(answer)
+    fn state_given_errors(
+        state_dir: &StateDir,
+        conn: &Db,
+        registry: &Registry,
+        parts: &dyn BackendParts,
+        runtime: Option<&AppRuntime>,
+        errors: Option<&ErrorsSlice>,
+    ) -> Result<(Value, UpdateStatus), Read> {
+        if let Some(rt) = runtime {
+            return Self::state_on_with_update(rt, conn, errors);
+        }
+        let mut answer = Self::read_state_parts(state_dir, conn, registry, parts, errors, None)?;
+        let update = Self::attach_update(state_dir, parts, &mut answer);
+        Ok((answer, update))
+    }
+
+    pub fn read_state_without_window(
+        state_dir: &StateDir,
+        conn: &Db,
+        registry: &Registry,
+        parts: &dyn BackendParts,
+    ) -> Result<Value, Read> {
+        conn.read_step(|| {
+            let errors = ErrorSlice::of(conn).read(clock::now());
+            Self::read_state_parts(state_dir, conn, registry, parts, errors.as_ref(), None)
+        })
     }
 
     pub fn state_on_with_update(
         runtime: &AppRuntime,
         conn: &Db,
+        errors: Option<&ErrorsSlice>,
     ) -> Result<(Value, UpdateStatus), Read> {
         let save_seen = |value: &str| {
             let seen = ServePut {
@@ -308,9 +366,12 @@ impl CardRoutes {
             conn,
             &runtime.registry,
             &*runtime.parts,
-            Some(&runtime.watcher),
-            Some(&runtime.last),
-            &save_seen,
+            errors,
+            Some(&Window {
+                watcher: &runtime.watcher,
+                last: &runtime.last,
+                save_seen: &save_seen,
+            }),
         )?;
         let update = Self::attach_update(&runtime.state_dir, &*runtime.parts, &mut answer);
         Ok((answer, update))
@@ -334,14 +395,13 @@ impl CardRoutes {
         update
     }
 
-    pub fn read_state_parts(
+    fn read_state_parts(
         state_dir: &StateDir,
         conn: &Db,
         registry: &Registry,
         parts: &dyn BackendParts,
-        watcher: Option<&prw_loop::Watcher>,
-        last: Option<&LastStatus>,
-        save_seen: &dyn Fn(&str),
+        errors: Option<&ErrorsSlice>,
+        window: Option<&Window>,
     ) -> Result<Value, Read> {
         let started = LastStatus::start();
         let now = clock::now();
@@ -355,7 +415,7 @@ impl CardRoutes {
                     .map_err(Read::from)
             })?;
             answer["now"] = json!(clock::stamp(now));
-            Self::add_header(state_dir, conn, parts, watcher, save_seen, &mut answer);
+            Self::add_header(state_dir, conn, errors, window, &mut answer);
             prw_sessions::page::Page::on_cards(conn, &mut answer)?;
             prw_reviews::Runs::on_cards(conn, &mut answer)?;
             prw_fix::thread::Lines::on_cards(
@@ -370,8 +430,8 @@ impl CardRoutes {
             prw_cards::minestate::on_cards(&mut answer, now);
             Ok::<_, Read>(answer)
         })?;
-        if let Some(last) = last {
-            last.keep(started, &answer);
+        if let Some(window) = window {
+            window.last.keep(started, &answer);
         }
         Ok(answer)
     }
@@ -394,17 +454,16 @@ impl CardRoutes {
     fn add_header(
         state_dir: &StateDir,
         conn: &Db,
-        parts: &dyn BackendParts,
-        watcher: Option<&prw_loop::Watcher>,
-        save_seen: &dyn Fn(&str),
+        errors: Option<&ErrorsSlice>,
+        window: Option<&Window>,
         answer: &mut Value,
     ) {
         let now = clock::now();
         let (timing, minutes) = (Timing::read(state_dir), clock::local_minutes(now));
         let rules = fields::page();
-        let mut watcher_json = watcher.map_or_else(
+        let mut watcher_json = window.map_or_else(
             || Self::offline_watcher_status(state_dir),
-            prw_loop::Watcher::status,
+            |window| window.watcher.status(),
         );
         watcher_json["intervalRules"] =
             json!({"check": rules["check_interval"], "after": rules["after_hours_interval"]});
@@ -419,19 +478,16 @@ impl CardRoutes {
             .unwrap_or_default();
         running.sort();
         answer["autoRebase"] = json!({"on": Settings::of(state_dir).auto_rebase(), "running": running, "summary": null});
-        if let Some(errors) = ErrorSlice::of(conn).read(now) {
+        if let Some(errors) = errors {
             answer["errors"] = json!(errors.errors);
-            answer["notices"] = json!(errors.notices);
         }
-        if let Ok(badge) = prw_sessions::view::View::of(parts.sessions(), conn).badge() {
-            answer["sessions"] = badge;
-        }
-        let ui = LookPress::look_on(conn);
-        answer["whatsNewSeen"] = ui["whatsNewSeen"].clone();
-        answer["ui"] = ui;
         answer["bothProviders"] =
             json!(prw_core::cli::providers::Providers::new(state_dir).both_signed_in());
-        answer["providerNote"] = Self::provider_note(state_dir, conn, save_seen);
+        answer["providerNote"] = Self::provider_note(state_dir, conn, &|seen| {
+            if let Some(window) = window {
+                (window.save_seen)(seen);
+            }
+        });
         answer["cliSource"] = json!(prw_core::cli::sourcewords::SourceWords::for_state(
             state_dir,
             &Settings::of(state_dir),

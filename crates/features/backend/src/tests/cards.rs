@@ -17,6 +17,7 @@ use prw_store::keep::Keep;
 use prw_store::store;
 use prw_store::testhelp::TestDb;
 use prw_types::clocks::{Clock, Sleeping};
+use prw_types::loads::{Load, Loads};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -465,16 +466,9 @@ fn reading_state_parts_for_ten_prs_takes_at_most_one_read_lock() {
     }
 
     let before = conn.read_locks();
-    let answer = CardRoutes::read_state_parts(
-        &state_dir,
-        &conn,
-        &registry,
-        &FakeParts::new(),
-        None,
-        None,
-        &|_| {},
-    )
-    .unwrap();
+    let answer =
+        CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
+            .unwrap();
     let locks = conn.read_locks() - before;
 
     assert_eq!(
@@ -520,26 +514,12 @@ fn two_state_reads_without_a_write_call_card_all_in_once() {
     .unwrap();
 
     let before = prw_cards::Card::all_in_calls();
-    let first = CardRoutes::read_state_parts(
-        &state_dir,
-        &conn,
-        &registry,
-        &FakeParts::new(),
-        None,
-        None,
-        &|_| {},
-    )
-    .unwrap();
-    let second = CardRoutes::read_state_parts(
-        &state_dir,
-        &conn,
-        &registry,
-        &FakeParts::new(),
-        None,
-        None,
-        &|_| {},
-    )
-    .unwrap();
+    let first =
+        CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
+            .unwrap();
+    let second =
+        CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
+            .unwrap();
     let calls = prw_cards::Card::all_in_calls() - before;
 
     assert_eq!(calls, 1, "expected 1 Card::all_in call, got {calls}");
@@ -585,47 +565,60 @@ fn store_write_between_reads_rebuilds_state_for_same_and_other_connection() {
 
     seed(&mut conn, 1);
     let before = prw_cards::Card::all_in_calls();
-    let first = CardRoutes::read_state_parts(
-        &state_dir,
-        &conn,
-        &registry,
-        &FakeParts::new(),
-        None,
-        None,
-        &|_| {},
-    )
-    .unwrap();
+    let first =
+        CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
+            .unwrap();
     assert_eq!(first["myPrs"].as_array().map(Vec::len), Some(1));
     assert_eq!(prw_cards::Card::all_in_calls() - before, 1);
 
     seed(&mut conn, 2);
-    let second = CardRoutes::read_state_parts(
-        &state_dir,
-        &conn,
-        &registry,
-        &FakeParts::new(),
-        None,
-        None,
-        &|_| {},
-    )
-    .unwrap();
+    let second =
+        CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
+            .unwrap();
     assert_eq!(second["myPrs"].as_array().map(Vec::len), Some(2));
     assert_eq!(prw_cards::Card::all_in_calls() - before, 2);
 
     let mut other = prw_store::store::open(&state_dir.db()).unwrap();
     seed(&mut other, 3);
-    let third = CardRoutes::read_state_parts(
-        &state_dir,
-        &conn,
-        &registry,
-        &FakeParts::new(),
-        None,
-        None,
-        &|_| {},
-    )
-    .unwrap();
+    let third =
+        CardRoutes::read_state_without_window(&state_dir, &conn, &registry, &FakeParts::new())
+            .unwrap();
     assert_eq!(third["myPrs"].as_array().map(Vec::len), Some(3));
     assert_eq!(prw_cards::Card::all_in_calls() - before, 3);
 
     let _ = fs::remove_dir_all(&state_dir);
+}
+
+const STATUS_ONLY: [&str; 4] = ["sessions", "notices", "ui", "whatsNewSeen"];
+
+#[test]
+fn only_the_status_answer_adds_the_sessions_badge_the_notices_and_the_look() {
+    let (state_dir, conn) = world("status-extras");
+    fs::write(state_dir.config(), "{}").unwrap();
+    Keep::on(&conn)
+        .serve_put("ui", r#"{"theme":"cosmic","whatsNewSeen":"1.2.3"}"#)
+        .unwrap();
+    prw_errors::Report::new("test", "error", "something broke")
+        .send(&state_dir)
+        .unwrap();
+    let mut registry = prw_store::registry::Registry::default();
+    prw_pr::register(&mut registry);
+    let parts = FakeParts::new();
+
+    let (_, page) = CardRoutes::read_state(&state_dir, &registry, &parts, None).unwrap();
+    Loads::reset();
+    let status = CardRoutes::status_typed(&state_dir, &registry, &parts, None).unwrap();
+    let errors_read = Loads::count(Load::Errors);
+    let _ = fs::remove_dir_all(&state_dir);
+
+    for part in STATUS_ONLY {
+        assert!(page.get(part).is_none(), "the page state holds {part}");
+    }
+    assert_eq!(page["errors"], json!({"open": 1, "worst": "error"}));
+    assert_eq!(status["errors"], page["errors"]);
+    assert_eq!(status["sessions"], json!({"live": 0, "rogue": 0}));
+    assert_eq!(status["notices"][0]["text"], "something broke");
+    assert_eq!(status["ui"]["theme"], "cosmic");
+    assert_eq!(status["whatsNewSeen"], "1.2.3");
+    assert_eq!(errors_read, 1);
 }

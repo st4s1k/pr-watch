@@ -2,6 +2,7 @@ use crate::Error;
 use prw_core::sessions::Sessions;
 use prw_store::store::Db;
 use prw_types::clock;
+use prw_types::loads::{Load, Loads};
 use serde_json::{json, Value};
 
 use crate::record::Record;
@@ -93,6 +94,7 @@ impl<'a> View<'a> {
     }
 
     pub fn sheet(&self) -> Result<Vec<Value>, Error> {
+        Loads::note(Load::SessionSheet);
         let hosts = self.sessions.list();
         let records = Record::all(self.conn)?;
         let mut sheet: Vec<Value> = records

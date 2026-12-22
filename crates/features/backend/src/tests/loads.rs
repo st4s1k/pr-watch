@@ -266,7 +266,7 @@ impl World {
     }
 }
 
-async fn counts_of_reads(name: &str, size: Size, reads: usize) -> Vec<[usize; 9]> {
+async fn counts_of_reads(name: &str, size: Size, reads: usize) -> Vec<[usize; Load::ALL.len()]> {
     let world = World::build(name, size);
     let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &world.dir);
     let lock = AppLock::acquire(&world.state_dir, false).unwrap().unwrap();
@@ -345,7 +345,8 @@ async fn a_page_read_builds_each_band_once_and_its_panel_is_the_one_built_from_i
         assert_eq!(mine, usize::from(cfg!(feature = "plus")), "{said}");
 
         let conn = reading.reader().unwrap();
-        let (state, update) = CardRoutes::state_on_with_update(&reading, &conn).unwrap();
+        let (state, update) =
+            CardRoutes::state_on_with_update(&reading, &conn, slices.errors.as_ref()).unwrap();
         let some = |rows: &Value| rows.as_array().is_some_and(|rows| !rows.is_empty());
         assert!(some(&state["myPrs"]));
         assert!(state["repos"]
@@ -476,6 +477,20 @@ async fn a_page_read_reads_the_config_at_most_twice_and_not_again() {
             "{name}: first={first} second={second} {counts:?}"
         );
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_read_builds_no_session_sheet() {
+    let counts = counts_of_reads("no-sheet", Size::SMALL, 1).await;
+    assert_eq!(counts[0][Load::SessionSheet as usize], 0, "{counts:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_read_reads_the_errors_once_and_the_look_once() {
+    let counts = counts_of_reads("errors-look", Size::SMALL, 1).await;
+    let errors = counts[0][Load::Errors as usize];
+    let look = counts[0][Load::Look as usize];
+    assert_eq!((errors, look), (1, 1), "errors {errors}, look {look}");
 }
 
 #[test]

@@ -480,9 +480,10 @@ impl AppRuntime {
         self.spawn_task("ask", async move {
             let mut answer = rt.watcher.act(button).await;
             let read = Arc::clone(&rt);
-            if let Ok(Ok(state)) =
-                tokio::task::spawn_blocking(move || CardRoutes::state_for(&read)).await
-            {
+            let status = tokio::task::spawn_blocking(move || {
+                CardRoutes::status_typed(&read.state_dir, &read.registry, &*read.parts, Some(&read))
+            });
+            if let Ok(Ok(state)) = status.await {
                 answer["status"] = state;
             }
             let ok = answer["ok"] == true;

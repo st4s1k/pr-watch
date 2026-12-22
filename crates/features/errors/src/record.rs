@@ -5,6 +5,7 @@ use prw_core::notify::Notice;
 use prw_store::power::Power;
 use prw_store::store::{self, params, AsRx, Db, Row, SqlResult, Tx};
 use prw_types::clock;
+use prw_types::loads::{Load, Loads};
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 use std::fmt::Write as _;
@@ -219,6 +220,7 @@ impl Record {
             .collect())
     }
     pub fn list(conn: &impl AsRx, all: bool) -> Result<Vec<Record>, Error> {
+        Loads::note(Load::Errors);
         Ok(Self::list_in(conn, all)?)
     }
     pub fn summary(records: &[Record]) -> (usize, Option<&'static str>) {

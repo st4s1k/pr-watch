@@ -267,7 +267,12 @@ impl Server {
     }
 
     fn attach_status(&self, body: &mut Value) {
-        if let Ok(state) = CardRoutes::status_typed(&self.runtime) {
+        if let Ok(state) = CardRoutes::status_typed(
+            &self.runtime.state_dir,
+            &self.runtime.registry,
+            &*self.runtime.parts,
+            Some(&self.runtime),
+        ) {
             body["status"] = state;
         }
     }

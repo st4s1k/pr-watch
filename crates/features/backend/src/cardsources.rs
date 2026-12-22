@@ -47,7 +47,7 @@ impl<'a> CardSources<'a> {
             owned = Checker::default_registry();
             &owned
         };
-        CardRoutes::read_state_parts(self.state_dir, conn, reg, self.parts, None, None, &|_| {})
+        CardRoutes::read_state_without_window(self.state_dir, conn, reg, self.parts)
             .map_err(|why| usage(why.to_string()))
     }
 }

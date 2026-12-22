@@ -199,7 +199,7 @@ impl ReadCtx<'_> {
         let (sd, reg, parts, rt) = (self.state_dir, self.registry, self.parts, self.runtime);
         match address {
             A::Summary => Self::res(CardRoutes::summary_typed(sd, reg, parts)),
-            A::Status => self.status(),
+            A::Status => Self::res(CardRoutes::status_typed(sd, reg, parts, rt)),
             A::CheckSteps => (200, Buttons::steps_typed(sd)),
             A::Sessions => self.sessions(),
             A::Tickets => self.tickets(),
@@ -250,17 +250,6 @@ impl ReadCtx<'_> {
             A::ReposSeen => Self::res(RepoRoutes::seen_typed(sd, parts)),
             A::Welcome => Self::res(WelcomeRoutes::welcome_typed(sd, parts)),
             A::UpdateLine => Self::res(UpdatePress::line_typed(sd, parts, self.runtime)),
-        }
-    }
-
-    fn status(&self) -> (u16, Value) {
-        match self.runtime {
-            Some(rt) => Self::res(CardRoutes::status_typed(rt)),
-            None => CardRoutes::read_state(self.state_dir, self.registry, self.parts, None)
-                .map_or_else(
-                    |why| Refusal::failed(why.to_string()).status_and_json(),
-                    |(_, state)| (200, state),
-                ),
         }
     }
 

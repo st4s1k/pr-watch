@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch does less work each time it reads its page
+
+- **Changed** When PR Watch reads its page after a change, it no longer lists every session you ever had for a count that nothing shows. It also reads the errors and the look once, not twice. `prw status --json` gives the same answer as before.
+
 ### What PR Watch noted about a session goes a week after the session ended
 
 - **Fixed** PR Watch's notes about a session no longer stay in the database for good. They now go "Keep logs for N days" (7 by default) after the session ended. A chat keeps its notes, and so does work time that Jira has not taken yet. The first daily cleanup after the update also clears what older versions left.

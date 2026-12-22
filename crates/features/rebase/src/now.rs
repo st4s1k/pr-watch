@@ -212,13 +212,16 @@ impl Pressed<'_> {
         let leftovers = || {
             let pr: PrKey = key.parse().ok()?;
             let tree = self.rebases.worktree(&pr);
-            tree.blocks(ctx, picture.head_str()).then(|| {
-                format!(
-                    "{}: {}",
-                    checkouts::leftovers_block("rebase"),
-                    checkouts::LEFTOVERS_ACT
-                )
-            })
+            match tree.blocks(ctx, picture.head_str()) {
+                Ok(blocked) => blocked.then(|| {
+                    format!(
+                        "{}: {}",
+                        checkouts::leftovers_block("rebase"),
+                        checkouts::LEFTOVERS_ACT
+                    )
+                }),
+                Err(why) => Some(why.line),
+            }
         };
         let who_is_on = || {
             let pr: PrKey = key.parse().ok()?;

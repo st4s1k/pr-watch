@@ -42,12 +42,10 @@ impl<'a> Checkout<'a> {
         Checkouts::new(self.state_dir, self.git, self.branches)
     }
 
-    pub fn session_in(ctx: &Ctx, place: &Path) -> Option<Record> {
+    pub fn session_in(ctx: &Ctx, place: &Path) -> Result<Option<Record>, Failure> {
         let place = place.to_string_lossy();
-        prw_sessions::record::Record::live(ctx.conn)
-            .unwrap_or_default()
-            .into_iter()
-            .find(|session| session.folder == place)
+        let live = Record::live(ctx.conn).map_err(refused)?;
+        Ok(live.into_iter().find(|session| session.folder == place))
     }
 
     fn map_checkout_err(why: prw_store::CheckoutsError) -> Error {
@@ -65,6 +63,25 @@ impl<'a> Checkout<'a> {
         }
     }
 
+    fn not_stopped(ctx: &Ctx, key: &str) -> Result<(), Error> {
+        if PullRequest::read(ctx, key)?.is_some_and(|one| one.is_stopped()) {
+            return Err(Error::Refused("stopped by you".into()));
+        }
+        Ok(())
+    }
+
+    fn at_head(
+        &self,
+        repo: &Repo,
+        pr: &PrKey,
+        picture: &Picture,
+        live: bool,
+    ) -> Result<PathBuf, Error> {
+        self.checkouts()
+            .ensure(repo, pr, &picture.branch, picture.head.as_ref(), live)
+            .map_err(Self::map_checkout_err)
+    }
+
     pub fn ensure(
         &self,
         ctx: &Ctx,
@@ -73,19 +90,10 @@ impl<'a> Checkout<'a> {
         picture: &Picture,
     ) -> Result<PathBuf, Error> {
         let key = pr.to_string();
-        if PullRequest::read(ctx, &key)
-            .ok()
-            .flatten()
-            .is_some_and(|one| one.is_stopped())
-        {
-            return Err(Error::Refused("stopped by you".into()));
-        }
+        Self::not_stopped(ctx, &key)?;
         let place = self.state_dir.pr_worktree(pr);
         Stopped::at(&place, self.git).give_up(ctx, &key);
-        let live = Self::session_in(ctx, &place).is_some();
-        self.checkouts()
-            .ensure(repo, pr, &picture.branch, picture.head.as_ref(), live)
-            .map_err(Self::map_checkout_err)
+        self.at_head(repo, pr, picture, Self::session_in(ctx, &place)?.is_some())
     }
 
     pub fn ensure_in(
@@ -96,25 +104,11 @@ impl<'a> Checkout<'a> {
         picture: &Picture,
     ) -> Result<PathBuf, Error> {
         let key = pr.to_string();
-        let stopped = lane
-            .read(|ctx| {
-                PullRequest::read(ctx, &key)
-                    .ok()
-                    .flatten()
-                    .is_some_and(|one| one.is_stopped())
-            })
-            .map_err(Error::from)?;
-        if stopped {
-            return Err(Error::Refused("stopped by you".into()));
-        }
+        lane.read(|ctx| Self::not_stopped(ctx, &key))??;
         let place = self.state_dir.pr_worktree(pr);
         Stopped::at(&place, self.git).give_up_in(lane, &key);
-        let live = lane
-            .read(|ctx| Self::session_in(ctx, &place).is_some())
-            .map_err(Error::from)?;
-        self.checkouts()
-            .ensure(repo, pr, &picture.branch, picture.head.as_ref(), live)
-            .map_err(Self::map_checkout_err)
+        let holder = lane.read(|ctx| Self::session_in(ctx, &place))??;
+        self.at_head(repo, pr, picture, holder.is_some())
     }
 
     pub fn run(&self, ctx: &Ctx, pr: &PrKey) -> Result<PathBuf, Failure> {
@@ -140,15 +134,11 @@ impl<'a> Checkout<'a> {
 
     pub fn press(&self, ctx: &Ctx, pr: &PrKey, how: Press) -> Result<PathBuf, Failure> {
         let key = pr.to_string();
-        if PullRequest::read(ctx, &key)
-            .ok()
-            .flatten()
-            .is_some_and(|one| one.is_stopped())
-        {
+        if PullRequest::read(ctx, &key)?.is_some_and(|one| one.is_stopped()) {
             return Err(refused("stopped by you"));
         }
         let (watched, picture) = self.watched(ctx, pr)?;
-        if Self::session_in(ctx, &self.state_dir.pr_worktree(pr)).is_some() {
+        if Self::session_in(ctx, &self.state_dir.pr_worktree(pr))?.is_some() {
             return Err(refused(format!(
                 "a session works in {}: its owner is working there",
                 pr.shown()

@@ -25,9 +25,38 @@ fn leftovers_off_the_head_block_a_rebase_with_no_session_there() {
         git: &git,
         branches: &branches,
     };
-    assert!(tree.blocks(&world.ctx(NOW), "cccc333"));
-    assert!(tree.blocks(&world.ctx(NOW), "0000111"));
+    assert!(tree.blocks(&world.ctx(NOW), "cccc333").unwrap());
+    assert!(tree.blocks(&world.ctx(NOW), "0000111").unwrap());
     world.session(&place.to_string_lossy());
-    assert!(!tree.blocks(&world.ctx(NOW), "cccc333"));
-    assert!(!tree.blocks(&world.ctx(NOW), "0000111"));
+    assert!(!tree.blocks(&world.ctx(NOW), "cccc333").unwrap());
+    assert!(!tree.blocks(&world.ctx(NOW), "0000111").unwrap());
+}
+
+#[test]
+fn nothing_is_given_up_or_closed_when_the_sessions_cannot_be_read() {
+    let mut world = World::behind("sessions-unread");
+    world.worktree();
+    prw_store::testhelp::TestDb::rename_table(&world.state_dir.db(), "sessions", "sessions_gone")
+        .unwrap();
+    let mut mocks = Mocks::default();
+    mocks.git.expect_rebasing().returning(|_| true);
+    mocks.git.expect_rebase_abort().never();
+    let state_dir = world.state_dir.clone();
+    let pr: PrKey = KEY.parse().unwrap();
+    let tree = Worktree {
+        state_dir: &state_dir,
+        pr: &pr,
+        git: &mocks.git,
+        branches: &mocks.host,
+    };
+    let mut ctx = world.ctx(NOW);
+    let said = tree.give_up_rebase(&ctx);
+    assert!(
+        said.starts_with("kept: ") && said.contains("no such table: sessions"),
+        "{said}"
+    );
+    let why = tree
+        .unblock(&mut ctx, &mocks.sessions, &mocks.programs)
+        .unwrap_err();
+    assert!(why.to_string().contains("no such table: sessions"), "{why}");
 }

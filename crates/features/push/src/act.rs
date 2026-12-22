@@ -208,11 +208,10 @@ impl Act<'_> {
     }
 
     fn worktrees(ctx: &Ctx, state_dir: &StateDir, checkouts: &Checkouts) {
-        let busy: Vec<String> = Record::live(ctx.conn)
-            .unwrap_or_default()
-            .into_iter()
-            .map(|session| session.folder)
-            .collect();
+        let live = match Record::live(ctx.conn) {
+            Ok(live) => live,
+            Err(why) => return log::action(&format!("push: worktrees not swept: {why}")),
+        };
         let settings = Settings::of(state_dir);
         for (name, number, folder) in checkouts.all() {
             let pr_key = PrKey::new(name.clone(), number);
@@ -221,8 +220,9 @@ impl Act<'_> {
                 .ok()
                 .flatten()
                 .map(|pr| pr.is_open());
-            let in_use = busy
+            let in_use = live
                 .iter()
+                .map(|session| &session.folder)
                 .any(|at| !at.is_empty() && Path::new(at).starts_with(&folder));
             let Some(repo) = settings.repo(&name) else {
                 continue;

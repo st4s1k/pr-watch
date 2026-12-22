@@ -253,3 +253,27 @@ fn a_git_error_or_live_session_keeps_the_leftover_call() {
     sent_on(&mut live_world, &live_mocks);
     assert_eq!(live_world.state(), Pr::YourCall);
 }
+
+#[test]
+fn a_leftover_call_stays_when_the_sessions_cannot_be_read() {
+    let mut world = World::holding("sessions-unread", Pr::BehindMain, picture());
+    world.enter(
+        Pr::YourCall,
+        &format!("{REBASE_STOPPED}: {UNSAVED} in the folder"),
+    );
+    let mut mocks = Mocks::default();
+    mocks.git.expect_rebasing().returning(|_| false);
+    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
+    let state_dir = world.state_dir.clone();
+    let db = state_dir.db();
+    let blocked = Blocked {
+        state_dir: &state_dir,
+        git: &mocks.git,
+        branches: &mocks.host,
+    };
+    prw_store::testhelp::TestDb::rename_table(&db, "sessions", "sessions_gone").unwrap();
+    let why = blocked.send_on(&mut world.ctx(NOW)).unwrap_err();
+    prw_store::testhelp::TestDb::rename_table(&db, "sessions_gone", "sessions").unwrap();
+    assert!(why.line.contains("no such table: sessions"), "{why}");
+    assert_eq!(world.state(), Pr::YourCall);
+}

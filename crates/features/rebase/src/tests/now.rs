@@ -357,6 +357,26 @@ fn rebase_now_asking_about_a_picture_it_cannot_read_refuses_and_moves_nothing() 
 }
 
 #[test]
+fn rebase_now_that_cannot_read_the_sessions_refuses_and_moves_nothing() {
+    for ask in [true, false] {
+        let mut world = behind("unread-sessions", Pr::YourCall, true);
+        prw_store::testhelp::TestDb::rename_table(
+            &world.state_dir.db(),
+            "sessions",
+            "sessions_gone",
+        )
+        .unwrap();
+        let mut mocks = looks("0000111");
+        mocks.git.expect_push_leased().never();
+        let (ok, got) = press(&mut world, &mocks, &[KEY], ask);
+        assert_eq!(world.state(KEY), Pr::YourCall, "{got}");
+        assert_eq!(world.moved_by_you("rebase_again"), 0);
+        assert!(!ok, "{got}");
+        assert!(message(&got).contains("no such table: sessions"), "{got}");
+    }
+}
+
+#[test]
 fn rebase_now_on_leftover_files_at_the_own_head_refuses_at_its_question_and_its_press() {
     let mut world = behind("leftovers-own-head", Pr::BehindMain, true);
     let mut mocks = Mocks::default();

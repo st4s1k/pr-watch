@@ -19,6 +19,7 @@ use prw_sessions::lane::OfCtx;
 use prw_sessions::{owner::Owner, record::Record};
 use prw_store::checkouts::{Checkouts, Leftovers, REBASE_STOPPED};
 use prw_store::CheckoutsError;
+use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
@@ -99,7 +100,7 @@ impl Worktree<'_> {
         sessions: &dyn Sessions,
         programs: &dyn Programs,
     ) -> Result<String, Error> {
-        let Some(holder) = Checkout::session_in(ctx, &self.folder()) else {
+        let Some(holder) = Checkout::session_in(ctx, &self.folder())? else {
             return Ok("nothing holds its folder".into());
         };
         if holder.kind == Kind::Mine {
@@ -128,20 +129,19 @@ impl Worktree<'_> {
         if !stopped.is() {
             return "given up".into();
         }
-        if PullRequest::read(ctx, &key)
-            .ok()
-            .flatten()
-            .is_some_and(|one| one.is_stopped())
-        {
-            return "kept: stopped by you".into();
+        match PullRequest::read(ctx, &key) {
+            Ok(Some(one)) if one.is_stopped() => return "kept: stopped by you".into(),
+            Err(why) => return format!("kept: {}", why.line),
+            Ok(_) => {}
         }
         match Checkout::session_in(ctx, &folder) {
-            Some(who) => format!(
+            Err(why) => format!("kept: {}", why.line),
+            Ok(Some(who)) => format!(
                 "kept: the {} session {} works there",
                 who.kind.word(),
                 who.id
             ),
-            None => "kept: git did not end it".into(),
+            Ok(None) => "kept: git did not end it".into(),
         }
     }
 
@@ -166,12 +166,12 @@ impl Worktree<'_> {
         }
     }
 
-    pub fn blocks(&self, ctx: &Ctx, head: &str) -> bool {
-        TrialRule::has_leftovers_block(
+    pub fn blocks(&self, ctx: &Ctx, head: &str) -> Result<bool, Failure> {
+        Ok(TrialRule::has_leftovers_block(
             self.stopped(),
-            Checkout::session_in(ctx, &self.folder()).is_some(),
+            Checkout::session_in(ctx, &self.folder())?.is_some(),
             self.has_leftovers(head),
-        )
+        ))
     }
 
     fn has_leftovers(&self, head: &str) -> bool {
@@ -197,8 +197,8 @@ impl Worktree<'_> {
                 let no_session = if picture.staged.fixes {
                     false
                 } else {
-                    lane.read(|ctx| Checkout::session_in(ctx, &place).is_none())
-                        .map_err(prw_push::Error::from)?
+                    lane.read(|ctx| Checkout::session_in(ctx, &place))??
+                        .is_none()
                 };
                 if no_session {
                     let dirty = self.git.files(&place, Files::Changed).map_err(|why| {

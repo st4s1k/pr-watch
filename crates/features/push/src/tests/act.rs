@@ -320,3 +320,56 @@ fn one_pushes_a_staged_pr() {
     assert_eq!(kept.word, "pushed");
     assert_eq!(kept.head, "bbbb222");
 }
+
+fn ended_with_a_worktree(name: &str) -> (World, std::path::PathBuf) {
+    let mut world = World::new(name);
+    world.pr(KEY, Pr::InReview, picture("aaaa111"));
+    {
+        let mut ctx = world.ctx(NOW);
+        let pr = PullRequest::load(&ctx, KEY).unwrap();
+        pr.enter(&mut ctx, Pr::Closed, prw_core::table::Who::Check, "set up")
+            .unwrap();
+    }
+    let pr: PrKey = KEY.parse().unwrap();
+    let clone = world.state_dir.checkouts().join(".repos").join("orders");
+    let place = world.state_dir.pr_worktree(&pr);
+    std::fs::create_dir_all(clone.join(".git")).unwrap();
+    std::fs::create_dir_all(place.join(".git")).unwrap();
+    (world, place)
+}
+
+fn swept(world: &mut World, removals: usize) -> Vec<String> {
+    let mut mocks = Mocks::default();
+    mocks
+        .git
+        .expect_stashes()
+        .times(removals)
+        .returning(|_| Ok(Vec::new()));
+    mocks
+        .git
+        .expect_remove_worktree()
+        .times(removals)
+        .returning(|_, _| Ok(()));
+    let state_dir = world.state_dir.clone();
+    let checkouts = Checkouts::new(&state_dir, &mocks.git, &mocks.host);
+    log::captured(|| Act::worktrees(&world.ctx(NOW), &state_dir, &checkouts)).1
+}
+
+#[test]
+fn an_ended_prs_worktree_no_session_works_in_is_removed() {
+    let (mut world, _) = ended_with_a_worktree("swept");
+    let lines = swept(&mut world, 1);
+    assert_eq!(lines, [format!("{KEY}: its worktree is removed")]);
+}
+
+#[test]
+fn no_worktree_is_removed_when_the_sessions_cannot_be_read() {
+    let (mut world, place) = ended_with_a_worktree("not-swept");
+    world.sessions_unreadable();
+    let lines = swept(&mut world, 0);
+    assert!(place.exists());
+    assert!(
+        matches!(&lines[..], [line] if line.starts_with("push: worktrees not swept: ")),
+        "{lines:?}"
+    );
+}

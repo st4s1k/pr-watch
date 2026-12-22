@@ -2,7 +2,7 @@ use prw_core::git::MockGit;
 use prw_core::githost::MockGitHost;
 use prw_pr::pr::Pr;
 
-use crate::pushworld::{picture, World, KEY, NOW};
+use crate::pushworld::{picture, Mocks, World, KEY, NOW};
 
 use super::*;
 
@@ -69,8 +69,25 @@ fn the_world_reads_the_folders_head_stop_and_leftovers() {
         git: &git,
         checkouts: Checkouts::new(&state_dir, &git, &branches),
     };
-    let found = of.read(&world.ctx(NOW), None, NOW);
+    let found = of.read(&world.ctx(NOW), None, NOW).unwrap();
     assert_eq!(found.stopped_from.as_deref(), Some("before"));
     assert_eq!(found.folder_head.as_deref(), Some("aaaa222"));
     assert_eq!(found.unsaved, 2);
+}
+
+#[test]
+fn a_world_whose_sessions_cannot_be_read_is_an_error_not_an_empty_folder() {
+    let mut world = World::new("world-unread");
+    world.pr(KEY, Pr::InReview, picture("head"));
+    world.sessions_unreadable();
+    let pr: PrKey = KEY.parse().unwrap();
+    let mocks = Mocks::default();
+    let state_dir = world.state_dir.clone();
+    let of = WorldOf {
+        pr: &pr,
+        git: &mocks.git,
+        checkouts: Checkouts::new(&state_dir, &mocks.git, &mocks.host),
+    };
+    let why = of.read(&world.ctx(NOW), None, NOW).unwrap_err();
+    assert!(why.line.contains("sessions"), "{why}");
 }

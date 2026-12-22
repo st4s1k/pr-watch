@@ -8,7 +8,7 @@ use prw_pr::reread::World;
 use prw_sessions::record::Record;
 use prw_store::checkouts::Checkouts;
 use prw_store::claimed;
-use prw_types::failure::Failure;
+use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::CommitSha;
 
@@ -57,27 +57,27 @@ impl WorldOf<'_> {
         one.kind == Kind::Build || one.began >= since
     }
 
-    fn read_db(ctx: &Ctx, pr: &PrKey, owner: Option<Kind>, since: i64) -> WorldDb {
+    fn read_db(ctx: &Ctx, pr: &PrKey, owner: Option<Kind>, since: i64) -> Result<WorldDb, Failure> {
         let key = pr.to_string();
         let tickets = Self::tickets_of(ctx, &key);
         let of_owner = |one: &&Record| Self::works(one, owner, &key, &tickets);
         let folder = ctx.state_dir.pr_worktree(pr);
         let head = ctx.picture(&key).ok().and_then(|picture| picture.head);
-        WorldDb {
+        Ok(WorldDb {
             owner_alive: Record::live(ctx.conn)
-                .unwrap_or_default()
+                .map_err(refused)?
                 .iter()
                 .any(|one| of_owner(&one)),
             owner_began: Record::all(ctx.conn)
-                .unwrap_or_default()
+                .map_err(refused)?
                 .iter()
                 .any(|one| of_owner(&one) && Self::began_for(one, since)),
-            in_folder: Checkout::session_in(ctx, &folder)
+            in_folder: Checkout::session_in(ctx, &folder)?
                 .filter(|one| !of_owner(&one))
                 .map(|one| format!("{} session {}", one.kind.word(), one.id)),
             folder,
             head,
-        }
+        })
     }
 
     fn finish(&self, db: WorldDb) -> World {
@@ -107,8 +107,8 @@ impl WorldOf<'_> {
         }
     }
 
-    pub fn read(&self, ctx: &Ctx, owner: Option<Kind>, since: i64) -> World {
-        self.finish(Self::read_db(ctx, self.pr, owner, since))
+    pub fn read(&self, ctx: &Ctx, owner: Option<Kind>, since: i64) -> Result<World, Failure> {
+        Self::read_db(ctx, self.pr, owner, since).map(|db| self.finish(db))
     }
 
     pub fn read_in(
@@ -117,7 +117,7 @@ impl WorldOf<'_> {
         owner: Option<Kind>,
         since: i64,
     ) -> Result<World, Failure> {
-        let db = lane.read(|ctx| Self::read_db(ctx, self.pr, owner, since))?;
+        let db = lane.read(|ctx| Self::read_db(ctx, self.pr, owner, since))??;
         Ok(self.finish(db))
     }
 }

@@ -18,6 +18,7 @@ use prw_sessions::record::Record;
 use prw_store::keep::{self, Reply, SayEvent, SayMove};
 use prw_store::registry::Registry;
 use prw_store::store::{self, Db};
+use prw_store::testhelp::TestDb;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use serde_json::json;
@@ -174,6 +175,14 @@ impl World {
         self.conn
             .write(|tx| tx.exec("UPDATE sessions SET state = 'ended' WHERE id = ?1", [id]))
             .unwrap();
+    }
+
+    pub fn sessions_unreadable(&self) {
+        TestDb::rename_table(&self.state_dir.db(), "sessions", "sessions_gone").unwrap();
+    }
+
+    pub fn prs_unreadable(&self) {
+        TestDb::rename_table(&self.state_dir.db(), "states", "states_gone").unwrap();
     }
 
     pub fn staged(&self, key: &str, head: &str, read: &str) {

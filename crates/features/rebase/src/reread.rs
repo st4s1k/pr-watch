@@ -103,7 +103,7 @@ impl Reread<'_> {
             git: self.parts.git,
             checkouts: self.parts.checkouts(),
         }
-        .read(ctx, def.owner.session(), kept.since);
+        .read(ctx, def.owner.session(), kept.since)?;
         let found = world.reread(&pr, ctx)?;
         let line = Db::write_step_in(
             ctx,

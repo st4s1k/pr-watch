@@ -70,7 +70,7 @@ impl Blocked<'_> {
                 }
                 continue;
             }
-            if Checkout::session_in(ctx, &folder).is_some() {
+            if Checkout::session_in(ctx, &folder)?.is_some() {
                 continue;
             }
             let head = ctx.picture(&key).ok().and_then(|picture| picture.head);

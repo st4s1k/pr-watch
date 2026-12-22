@@ -3,12 +3,13 @@ use std::path::PathBuf;
 use prw_core::git::MockGit;
 use prw_core::githost::MockGitHost;
 use prw_core::session::Kind;
+use prw_pr::lane::DirectCtx;
 use prw_sessions::record::Record;
 use prw_store::checkouts::UNSAVED;
 use prw_store::CheckoutsError;
 use prw_types::prkey::PrKey;
 
-use crate::pushworld::{picture, World, KEY, NOW};
+use crate::pushworld::{picture, Mocks, World, KEY, NOW};
 
 use super::*;
 
@@ -99,4 +100,53 @@ fn a_stopped_rebase_stays_for_another_asker() {
         "{why}"
     );
     assert!(place.exists());
+}
+
+fn no_checkout_is_touched(world: &mut World) {
+    let mut mocks = Mocks::default();
+    mocks.git.expect_rebasing().returning(|_| false);
+    mocks.git.expect_fetch().never();
+    let state_dir = world.state_dir.clone();
+    let repo = world.repo();
+    let checkout = Checkout::of(&state_dir, &mocks.git, &mocks.host);
+    let pr: PrKey = KEY.parse().unwrap();
+    let mut ctx = world.ctx(NOW);
+    let direct = checkout.ensure(&ctx, &repo, &pr, &picture("head"));
+    let in_lane = checkout.ensure_in(&DirectCtx::on(&mut ctx), &repo, &pr, &picture("head"));
+    for said in [direct, in_lane] {
+        assert!(matches!(&said, Err(Error::Stored(_))), "{said:?}");
+    }
+}
+
+#[test]
+fn no_checkout_is_touched_when_the_sessions_cannot_be_read() {
+    let mut world = World::new("ensure-sessions");
+    checked_out(&world);
+    world.sessions_unreadable();
+    no_checkout_is_touched(&mut world);
+}
+
+#[test]
+fn no_checkout_is_touched_when_its_pr_cannot_be_read() {
+    let mut world = World::new("ensure-pr");
+    checked_out(&world);
+    world.prs_unreadable();
+    no_checkout_is_touched(&mut world);
+}
+
+#[test]
+fn keep_and_throw_away_touch_nothing_when_the_sessions_cannot_be_read() {
+    let mut world = World::new("press-sessions");
+    world.pr(KEY, prw_pr::pr::Pr::YourCall, picture("aaaa111"));
+    checked_out(&world);
+    world.sessions_unreadable();
+    let mut mocks = Mocks::default();
+    mocks.git.expect_fetch().never();
+    let state_dir = world.state_dir.clone();
+    let checkout = Checkout::of(&state_dir, &mocks.git, &mocks.host);
+    let pr: PrKey = KEY.parse().unwrap();
+    for how in [Press::Keep, Press::Throw] {
+        let why = checkout.press(&world.ctx(NOW), &pr, how).unwrap_err();
+        assert!(why.line.contains("sessions"), "{why}");
+    }
 }

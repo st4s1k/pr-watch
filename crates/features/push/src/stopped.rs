@@ -1,11 +1,12 @@
 use std::path::Path;
 
 use prw_core::git::{self, Files, Git};
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
 use prw_pr::lane::CtxLane;
 use prw_pr::request::PullRequest;
+use prw_types::failure::Failure;
 
 use crate::checkout::Checkout;
 use crate::Error;
@@ -64,26 +65,25 @@ impl<'a> Stopped<'a> {
             .all(|which| self.files(which).is_ok_and(|files| files.is_empty()))
     }
 
-    fn holder_kind(ctx: &Ctx, folder: &Path, key: &str) -> Holder {
-        if PullRequest::read(ctx, key)
-            .ok()
-            .flatten()
-            .is_some_and(|pr| pr.is_stopped())
-        {
-            return Holder::Stopped;
+    fn holder_kind(ctx: &Ctx, folder: &Path, key: &str) -> Result<Holder, Failure> {
+        if PullRequest::read(ctx, key)?.is_some_and(|pr| pr.is_stopped()) {
+            return Ok(Holder::Stopped);
         }
-        match Checkout::session_in(ctx, folder).map(|one| one.kind) {
-            Some(kind) => Holder::Held(kind),
+        Ok(match Checkout::session_in(ctx, folder)? {
+            Some(one) => Holder::Held(one.kind),
             None => Holder::Free,
-        }
+        })
     }
 
-    fn abort_if_ours(&self, holder: &Holder) {
+    fn abort_if_ours(&self, key: &str, holder: Result<Holder, Failure>) {
         let ours_to_give_up = match holder {
-            Holder::Stopped => return,
-            Holder::Free => true,
-            Holder::Held(Kind::Conflict | Kind::Mine) => false,
-            Holder::Held(_) => self.holds_only_the_rebase(),
+            Err(why) => {
+                return log::action(&format!("{key}: its stopped rebase stays: {}", why.line));
+            }
+            Ok(Holder::Stopped) => return,
+            Ok(Holder::Free) => true,
+            Ok(Holder::Held(Kind::Conflict | Kind::Mine)) => false,
+            Ok(Holder::Held(_)) => self.holds_only_the_rebase(),
         };
         if ours_to_give_up {
             self.git.rebase_abort(self.folder).or_log("rebase abort");
@@ -94,16 +94,15 @@ impl<'a> Stopped<'a> {
         if !self.is() {
             return;
         }
-        self.abort_if_ours(&Self::holder_kind(ctx, self.folder, key));
+        self.abort_if_ours(key, Self::holder_kind(ctx, self.folder, key));
     }
 
     pub fn give_up_in(&self, lane: &impl CtxLane, key: &str) {
         if !self.is() {
             return;
         }
-        if let Ok(holder) = lane.read(|ctx| Self::holder_kind(ctx, self.folder, key)) {
-            self.abort_if_ours(&holder);
-        }
+        let holder = lane.read(|ctx| Self::holder_kind(ctx, self.folder, key));
+        self.abort_if_ours(key, holder.flatten());
     }
 }
 

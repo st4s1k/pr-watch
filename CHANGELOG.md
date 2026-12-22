@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When PR Watch cannot read its sessions, it leaves worktrees and stopped rebases alone
+
+- **Fixed** After a failed read of its sessions, PR Watch no longer removes a PR's worktree or gives up a stopped rebase. It logs why and looks again at the next check. Rebase now, Keep and Set aside are refused with the reason. Before, a failed read counted as "no session works there". Unsaved files of a working session, or a half-solved conflict, could be thrown away.
+
 ### My tickets says so when all your tickets are done or handed on
 
 - **Fixed** When all your tickets are done or handed on, My tickets says so once Jira has answered with no ticket for 15 minutes, three times in a row. Before, every check from then on failed with "Jira answered with no tickets", and My tickets kept the old list for good.

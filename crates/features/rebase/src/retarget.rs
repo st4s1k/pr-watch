@@ -28,6 +28,12 @@ pub struct Under {
     pub base_set: bool,
 }
 
+pub enum BaseNow {
+    Stands,
+    Merged(Under),
+    Gone(Skip),
+}
+
 impl Under {
     pub(crate) fn base_gone(git: &dyn Git, folder: &Path, base: &str) -> Result<bool, Failed> {
         let default = git.default_branch(folder);
@@ -35,7 +41,7 @@ impl Under {
             && git.remote_head(folder, base)?.is_none())
     }
 
-    pub fn stranded(ctx: &mut Ctx, rebase: &Rebase) -> Result<Option<Under>, Failure> {
+    pub fn stranded(ctx: &mut Ctx, rebase: &Rebase) -> Result<BaseNow, Failure> {
         Self::stranded_in(&DirectCtx::on(ctx), rebase, None)
     }
 
@@ -43,7 +49,7 @@ impl Under {
         lane: &impl CtxLane,
         rebase: &Rebase,
         version: Option<i64>,
-    ) -> Result<Option<Under>, Failure> {
+    ) -> Result<BaseNow, Failure> {
         let Rebase {
             rebases,
             repo,
@@ -61,7 +67,7 @@ impl Under {
             ))
         })?;
         if !gone {
-            return Ok(None);
+            return Ok(BaseNow::Stands);
         }
         let default = git.default_branch(folder);
         let found = rebases
@@ -73,8 +79,11 @@ impl Under {
                     picture.key, picture.base
                 ))
             })?;
+        if let Some(expected) = version {
+            lane.read(|ctx| PullRequest::assert_version(ctx, &picture.key, expected))??;
+        }
         let Some((number, last_head)) = found else {
-            return Ok(None);
+            return Ok(BaseNow::Gone(Skip::base_gone(&picture.base)));
         };
         let pr_key: PrKey = picture.key.parse()?;
         let own = pr_key.number();
@@ -101,9 +110,6 @@ impl Under {
             number,
             rebases.login(repo).confirmed(),
         )?;
-        if let Some(expected) = version {
-            lane.read(|ctx| PullRequest::assert_version(ctx, &picture.key, expected))??;
-        }
         if let Err(why) = rebases.host.set_base(repo, own, &default).landed() {
             let text = format!(
                 "#{number} merged, but its base stays {}: {why}",
@@ -125,7 +131,7 @@ impl Under {
             "{}: base set to {default} after #{number} merged",
             picture.key
         ));
-        Ok(Some(Under {
+        Ok(BaseNow::Merged(Under {
             number,
             head: merged.last_head,
             stands_on,
@@ -134,7 +140,7 @@ impl Under {
         }))
     }
 
-    pub fn find(ctx: &mut Ctx, rebases: Rebases, key: &str) -> Result<Option<Under>, Failure> {
+    pub fn find(ctx: &mut Ctx, rebases: Rebases, key: &str) -> Result<BaseNow, Failure> {
         Self::on(ctx, rebases, key, |ctx, rebase, on_main| {
             if !on_main {
                 return Self::stranded(ctx, rebase);
@@ -151,25 +157,25 @@ impl Under {
             let seen = RetargetRule::squash_seen_key(picture.head_str(), resolved_main.as_ref());
             let keep = keep::Keep::on(ctx.conn);
             if keep.note_get(NONE, key).ok().flatten().as_deref() == Some(seen.as_str()) {
-                return Ok(None);
+                return Ok(BaseNow::Stands);
             }
-            let found = Self::squashed_in(&DirectCtx::on(ctx), rebase)?;
-            if found.is_none() {
-                Shell {
-                    reg: ctx.reg,
-                    now: ctx.now,
-                }
-                .apply_changes(
-                    ctx.conn,
-                    &[Change::NoteText {
-                        kind: NONE,
-                        key: key.to_string(),
-                        value: seen,
-                    }],
-                )
-                .map_err(ShellError::into_failure)?;
+            if let Some(under) = Self::squashed_in(&DirectCtx::on(ctx), rebase)? {
+                return Ok(BaseNow::Merged(under));
             }
-            Ok(found)
+            Shell {
+                reg: ctx.reg,
+                now: ctx.now,
+            }
+            .apply_changes(
+                ctx.conn,
+                &[Change::NoteText {
+                    kind: NONE,
+                    key: key.to_string(),
+                    value: seen,
+                }],
+            )
+            .map_err(ShellError::into_failure)?;
+            Ok(BaseNow::Stands)
         })
     }
 
@@ -202,8 +208,8 @@ impl Under {
         ctx: &mut Ctx,
         rebases: Rebases,
         key: &str,
-        look: impl FnOnce(&mut Ctx, &Rebase, bool) -> Result<Option<Under>, Failure>,
-    ) -> Result<Option<Under>, Failure> {
+        look: impl FnOnce(&mut Ctx, &Rebase, bool) -> Result<BaseNow, Failure>,
+    ) -> Result<BaseNow, Failure> {
         let (repo, pr_key) = Rebase::repo_of(rebases.state_dir, key, Some(rebases.host))?;
         let picture = ctx.picture(key)?;
         let folder = rebases

@@ -146,7 +146,7 @@ impl Mocks {
         self.signed_in("me");
         self.git
             .expect_rebase_open()
-            .returning(move |_| rebase_open.ok_or(Failed::TimedOut));
+            .returning(move |_| Ok(rebase_open));
         self.git
             .expect_head()
             .returning(move |_| Ok(head.parse().unwrap()));
@@ -213,14 +213,14 @@ impl Mocks {
 
 pub(crate) struct Solved {
     pub head: &'static str,
-    pub rebase_open: Option<bool>,
+    pub rebase_open: bool,
 }
 
 impl Default for Solved {
     fn default() -> Solved {
         Solved {
             head: "bbbb222",
-            rebase_open: Some(false),
+            rebase_open: false,
         }
     }
 }
@@ -462,6 +462,17 @@ impl World {
 
     pub fn note(&self, name: &str, key: &str) -> Option<String> {
         keep::Keep::on(&self.conn).note_get(name, key).unwrap()
+    }
+
+    pub fn text_of_note(&self, name: &str, key: &str) -> String {
+        self.conn
+            .rx()
+            .query_row(
+                "SELECT CAST(value AS TEXT) FROM serve WHERE name = ?1",
+                [format!("note:{name}:{key}")],
+                |row| row.get(0),
+            )
+            .unwrap()
     }
 
     pub fn ctx(&mut self, now: i64) -> Ctx<'_> {

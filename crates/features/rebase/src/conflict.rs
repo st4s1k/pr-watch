@@ -101,29 +101,15 @@ impl<'a> ConflictJob<'a> {
             let solving = PullRequest::load(ctx, &picture.key)?.is_solving_conflict();
             Ok::<_, Failure>((live, solving))
         })??;
-        Ok(live || (solving && self.still_to_push(lane, picture)?.is_some()))
+        if live || !solving {
+            return Ok(live);
+        }
+        self.unpushed(lane, picture)
+            .map(|start| start.is_some())
+            .map_err(|why| usage(Self::not_pushed(&picture.key, &why).to_string()))
     }
 
-    pub(crate) fn unpushed(&self, lane: &impl CtxLane, picture: &Picture) -> Option<Start> {
-        self.still_to_push(lane, picture).unwrap_or_else(|why| {
-            log::action(&format!("{}: {}", picture.key, why.line));
-            None
-        })
-    }
-
-    fn still_to_push(
-        &self,
-        lane: &impl CtxLane,
-        picture: &Picture,
-    ) -> Result<Option<Start>, Failure> {
-        self.solved_in_folder(lane, picture).map_err(|why| {
-            usage(format!(
-                "whether its solved conflict was pushed could not be read: {why}"
-            ))
-        })
-    }
-
-    fn solved_in_folder(
+    pub(crate) fn unpushed(
         &self,
         lane: &impl CtxLane,
         picture: &Picture,
@@ -136,10 +122,15 @@ impl<'a> ConflictJob<'a> {
             return Ok(None);
         };
         let folder = Self::place(self.rebases.state_dir, &picture.key, None)?;
-        let unpushed = start.head == picture.head_str()
+        let checked_out = folder
+            .join(".git")
+            .try_exists()
+            .map_err(|why| Error::Git(format!("{}: {why}", folder.display())))?;
+        let unpushed = checked_out
+            && start.head == picture.head_str()
             && !Attempt::open(git, &folder)?
             && git.head(&folder).map_err(|why| Error::Git(said(why)))? == *solved
-            && lane.read(|ctx| Last::read_due(ctx, picture))??
+            && lane.read(|ctx| Last::due(ctx, picture))??
             && self.base_stands(&start, picture, &folder);
         Ok(unpushed.then_some(start))
     }
@@ -156,13 +147,13 @@ impl<'a> ConflictJob<'a> {
         looked: &Looked,
     ) -> Result<Option<String>, Error> {
         let (state_dir, picture) = (self.rebases.state_dir, &looked.picture);
-        if self.unpushed(lane, picture).is_none() {
+        if self.unpushed(lane, picture)?.is_none() {
             return Ok(None);
         }
         let Some(_turn) = Turn::take(state_dir, &picture.key, By::Check)? else {
             return Ok(Some(TAKEN.into()));
         };
-        let Some(start) = self.unpushed(lane, picture) else {
+        let Some(start) = self.unpushed(lane, picture)? else {
             return Ok(None);
         };
         let (repo, pr) = Rebase::repo_of(state_dir, &picture.key, Some(self.rebases.host))?;
@@ -180,7 +171,7 @@ impl<'a> ConflictJob<'a> {
         Ok(Some(Self::told(ran, ConflictRule::still_to_push_message)))
     }
 
-    fn not_pushed(key: &str, why: &Error) -> Error {
+    pub(crate) fn not_pushed(key: &str, why: &Error) -> Error {
         let why = why.to_string();
         let reason = why.strip_prefix(&format!("{key}: ")).unwrap_or(&why);
         Error::NotPushed(reason.into())
@@ -211,12 +202,18 @@ impl<'a> ConflictJob<'a> {
             picture,
         };
         let built_on = lane.read(|ctx| Rebase::base_of(ctx, picture))??;
-        let target = rebase.target_in(
+        let target = match rebase.target_in(
             lane,
             None,
             built_on.as_ref().map(|(k, _)| k.as_str()),
             Some(looked.version),
-        )?;
+        )? {
+            Ok(target) => target,
+            Err(skip) => {
+                self.rebases.skipped_in(lane, picture, &skip)?;
+                return Ok(Err(skip.text));
+            }
+        };
         self.rebases
             .checkouts()
             .clone_fetch(repo, &[target.base.as_str()])?;

@@ -9,7 +9,7 @@ use prw_store::prjob::MockJobSpawning;
 use serde_json::json;
 
 use crate::turn::Turn;
-use crate::world::{letters, picture, Mocks, Solved, World, KEY, NOW};
+use crate::world::{letters, picture, Mocks, Solved, World, KEY, NOW, PARENT_BRANCH};
 
 use super::*;
 
@@ -215,6 +215,102 @@ fn auto_rebase_pushes_a_solved_conflict_whose_session_ended_and_never_solves_it_
         acted(&mut world, &mocks, NOW);
 
         assert_eq!(world.state(KEY), Pr::InReview, "Solve: {solve_conflicts}");
+    }
+}
+
+fn solved_and_git_fails_once(name: &str) -> (World, Mocks) {
+    let mut mocks = Mocks::default();
+    mocks
+        .git
+        .expect_head()
+        .times(1)
+        .returning(|_| Err(prw_core::git::Failed::Said("index.lock exists".into())));
+    let (mut world, _) = solved_but_not_pushed(name);
+    Record::remove(&mut world.conn, &"conflict167".parse().unwrap()).unwrap();
+    mocks.solved_in(&Solved::default());
+    mocks.checked_out("0000111");
+    mocks.git.expect_push_leased().never();
+    (world, mocks)
+}
+
+const NOT_ANSWERED: &str = "orders#167: its solved conflict is not pushed yet: index.lock exists";
+
+#[test]
+fn a_solved_conflict_git_gives_no_answer_about_is_left_alone_and_the_next_pr_gets_its_turn() {
+    let next = "orders#168";
+    let (mut world, mocks) = solved_and_git_fails_once("unanswered");
+    auto_rebasing(&world);
+    let mut card = picture("0000222");
+    card.main_diff.behind_main = true;
+    world.pr(next, Pr::BehindMain, card);
+    let jobs = MockJobSpawning::starts_once(next, PrWork::Rebase);
+    world.reg.run_jobs_on(Arc::new(jobs));
+
+    let ((), lines) = log::captured(|| acted(&mut world, &mocks, NOW));
+
+    assert_eq!(
+        lines,
+        [NOT_ANSWERED.to_string(), format!("{next}: rebase started")]
+    );
+    assert_eq!(world.state(KEY), Pr::ConflictsWithMain);
+}
+
+#[test]
+fn a_solved_conflict_git_gives_no_answer_about_is_handed_to_no_job() {
+    let (mut world, mocks) = solved_and_git_fails_once("unanswered-job");
+    world
+        .reg
+        .run_jobs_on(Arc::new(MockJobSpawning::starts_none()));
+
+    let ((), lines) = log::captured(|| acted(&mut world, &mocks, NOW));
+
+    assert_eq!(lines, [NOT_ANSWERED]);
+}
+
+#[test]
+fn a_pr_whose_base_is_gone_says_so_on_its_card_and_is_asked_about_again_at_each_check() {
+    for (name, state) in [
+        ("gone-behind", Pr::BehindMain),
+        ("gone-conflict", Pr::ConflictsWithMain),
+    ] {
+        let mut world = World::new(name);
+        let mut card = Picture {
+            base: PARENT_BRANCH.into(),
+            tip: "aaaa111".parse().ok(),
+            ..picture("0000111")
+        };
+        card.main_diff.conflicts = state == Pr::ConflictsWithMain;
+        world.pr(KEY, state, card);
+        world.worktree();
+        auto_rebasing(&world);
+        let mut mocks = pushes_nothing();
+        mocks.signed_in("me");
+        mocks.host.expect_commits().returning(|_, _| Ok(vec![]));
+        mocks
+            .host
+            .expect_merged_under()
+            .times(2)
+            .returning(|_, _, _| Ok(None));
+        mocks.git.expect_remote_head().returning(|_, _| Ok(None));
+        mocks
+            .git
+            .expect_head()
+            .returning(|_| Ok("0000111".parse().unwrap()));
+        mocks.git.expect_files().returning(|_, _| Ok(vec![]));
+        mocks.git.expect_rebase_onto().never();
+        mocks.checked_out("0000111");
+
+        acted(&mut world, &mocks, NOW);
+        acted(&mut world, &mocks, NOW + 120);
+
+        assert_eq!(world.state(KEY), state, "{name}");
+        let last = Last::read(&world.ctx(NOW), KEY).unwrap().unwrap();
+        assert_eq!(
+            last.text,
+            "not rebased: its base ORD-4-the-parent is gone from GitHub, and no merged PR of yours had it: \
+             set another base on the PR's page",
+            "{name}"
+        );
     }
 }
 

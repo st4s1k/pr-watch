@@ -95,7 +95,7 @@ impl<'a> Rebases<'a> {
     ) -> Result<Option<String>, Failure> {
         let by_check_or_job = matches!(by, By::Check | By::Job);
         let last_due = if by_check_or_job {
-            Last::due(ctx, picture)
+            Last::due(ctx, picture)?
         } else {
             true
         };
@@ -148,6 +148,17 @@ impl<'a> Rebases<'a> {
         Ok(ran)
     }
 
+    pub(crate) fn skipped_in(
+        &self,
+        lane: &impl CtxLane,
+        picture: &Picture,
+        skip: &Skip,
+    ) -> Result<Ran, Failure> {
+        log::action(&format!("{}: not rebased: {}", picture.key, skip.text));
+        Last::skipped_in(lane, self.state_dir, self.sessions, picture, skip)?;
+        Ok(Ran::Skipped(skip.text.clone()))
+    }
+
     fn turn_in(
         &self,
         lane: &impl CtxLane,
@@ -193,14 +204,17 @@ impl<'a> Rebases<'a> {
             if let Some(expected) = version {
                 lane.read(|ctx| PullRequest::assert_version(ctx, key, expected))??;
             }
-            return rebase.skipped_in(lane, &skip);
+            return self.skipped_in(lane, &picture, &skip);
         }
-        let target = rebase.target_in(
+        let target = match rebase.target_in(
             lane,
             under,
             built_on.as_ref().map(|(k, _)| k.as_str()),
             version,
-        )?;
+        )? {
+            Ok(target) => target,
+            Err(skip) => return self.skipped_in(lane, &picture, &skip),
+        };
         let base = target.base.as_str();
         self.checkouts()
             .clone_fetch(&repo, &[base])

@@ -12,6 +12,9 @@ use crate::Error;
 const CHECK_LIMIT: Duration = Duration::from_mins(30);
 const TAIL: usize = 20;
 
+pub(crate) const BASE_GONE: &str = "base-gone";
+
+#[derive(Debug)]
 pub struct Skip {
     pub why: &'static str,
     pub text: String,
@@ -25,6 +28,15 @@ impl Skip {
             text,
             detail: String::new(),
         }
+    }
+
+    pub(crate) fn base_gone(base: &str) -> Skip {
+        Skip::new(
+            BASE_GONE,
+            format!(
+                "its base {base} is gone from GitHub, and no merged PR of yours had it: set another base on the PR's page"
+            ),
+        )
     }
 
     pub fn before(rebase: &Rebase) -> Result<Option<Skip>, Error> {

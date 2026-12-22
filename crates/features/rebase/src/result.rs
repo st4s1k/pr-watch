@@ -13,7 +13,8 @@ use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 
-use crate::guards::Skip;
+use crate::guards::{Skip, BASE_GONE};
+use crate::rules::rebase::RebaseRule;
 
 const KEPT: &str = "rebase-result";
 const HELD: &str = "rebase-held";
@@ -85,6 +86,10 @@ impl Last {
         last.text = format!("not rebased: {}", skip.text);
         last.detail.clone_from(&skip.detail);
         let key_s = picture.key.clone();
+        let before = lane.read(|ctx| Self::read(ctx, &key_s))??;
+        if before.is_some_and(|before| last.outcome() == before.outcome()) {
+            return Ok(());
+        }
         lane.write(move |ctx| Self::put(ctx, &key_s, &last))??;
         let again = if skip.why == "lease" && Settings::of(state_dir).auto_rebase() {
             "PR Watch tries again at its next check"
@@ -99,25 +104,31 @@ impl Last {
         Ok(())
     }
 
-    pub fn due(ctx: &Ctx, picture: &Picture) -> bool {
-        Self::read_due(ctx, picture).unwrap_or_else(|why| {
-            log::action(&format!(
-                "{}: not rebased at this check because its last rebase could not be read: {why}",
-                picture.key
-            ));
-            false
-        })
+    fn outcome(&self) -> [&str; 6] {
+        [
+            &self.state,
+            &self.why,
+            &self.text,
+            &self.detail,
+            &self.head,
+            &self.main,
+        ]
     }
 
-    pub(crate) fn read_due(ctx: &Ctx, picture: &Picture) -> Result<bool, Failure> {
-        Ok(Self::read(ctx, &picture.key)?.is_none_or(|last| {
-            crate::rules::rebase::RebaseRule::last_due(
-                &last.state,
-                &last.head,
-                &last.main,
-                picture.head_str(),
-                picture.tip.as_ref(),
-            )
+    pub fn due(ctx: &Ctx, picture: &Picture) -> Result<bool, Failure> {
+        let last = Self::read(ctx, &picture.key).map_err(|why| Failure {
+            line: format!("{}: its last rebase could not be read: {why}", picture.key),
+            ..why
+        })?;
+        Ok(last.is_none_or(|last| {
+            last.why == BASE_GONE
+                || RebaseRule::last_due(
+                    &last.state,
+                    &last.head,
+                    &last.main,
+                    picture.head_str(),
+                    picture.tip.as_ref(),
+                )
         }))
     }
 

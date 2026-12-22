@@ -61,6 +61,14 @@ fn commits(shas: &[&str]) -> Vec<prw_types::CommitSha> {
     shas.iter().map(|sha| sha.parse().unwrap()).collect()
 }
 
+fn merged(found: BaseNow) -> Under {
+    match found {
+        BaseNow::Merged(under) => under,
+        BaseNow::Stands => panic!("the base stands"),
+        BaseNow::Gone(skip) => panic!("{}", skip.text),
+    }
+}
+
 fn looked<T>(world: &mut World, mocks: &Mocks, look: impl FnOnce(&mut Ctx, &Rebase) -> T) -> T {
     let state_dir = world.state_dir.clone();
     let repo = world.repo();
@@ -83,9 +91,7 @@ fn a_pr_on_the_branch_of_a_merged_pr_of_yours_gets_main_as_its_base() {
     let mut mocks = on_the_last_head_of_the_merged_pr();
     mocks.git.expect_remote_head().returning(|_, _| Ok(None));
     base_set_to_main(&mut mocks);
-    let found = looked(&mut world, &mocks, Under::stranded)
-        .unwrap()
-        .unwrap();
+    let found = merged(looked(&mut world, &mocks, Under::stranded).unwrap());
     assert_eq!(
         (found.number, found.head.as_str(), found.base_set),
         (prw_types::PrNumber::new(166), "aaaa166", true)
@@ -103,20 +109,24 @@ fn find_sets_main_as_the_base_of_a_pr_in_conflicts_under_a_merged_pr() {
     base_set_to_main(&mut mocks);
     let state_dir = world.state_dir.clone();
     let found = Under::find(&mut world.ctx(NOW), mocks.rebases(&state_dir), KEY).unwrap();
-    assert_eq!(
-        found.map(|under| under.number),
-        Some(prw_types::PrNumber::new(166))
-    );
+    assert_eq!(merged(found).number, prw_types::PrNumber::new(166));
 }
 
 #[test]
-fn a_base_with_no_merged_pr_of_yours_is_never_changed() {
+fn a_gone_base_with_no_merged_pr_of_yours_is_never_changed_and_asks_for_another() {
     let mut world = stacked("untouched", Pr::BehindMain);
     let mut mocks = under_a_merged_pr(None);
     mocks.git.expect_remote_head().returning(|_, _| Ok(None));
     mocks.host.expect_set_base().never();
     let found = looked(&mut world, &mocks, Under::stranded).unwrap();
-    assert!(found.is_none());
+    let BaseNow::Gone(skip) = found else {
+        panic!("the base is gone and nobody says so");
+    };
+    assert_eq!(
+        skip.text,
+        "its base ORD-4-the-parent is gone from GitHub, and no merged PR of yours had it: \
+         set another base on the PR's page"
+    );
     assert_eq!(world.pictured(KEY).base, PARENT);
 }
 
@@ -195,7 +205,7 @@ fn a_base_branch_that_lives_on_after_its_pr_merged_is_kept() {
         .returning(|_, _, _| Wrote::Done(String::new()));
     let found = looked(&mut world, &mocks, Under::stranded).unwrap();
     assert_eq!(world.pictured(KEY).base, PARENT);
-    assert!(found.is_none());
+    assert!(matches!(found, BaseNow::Stands));
 }
 
 #[test]
@@ -215,45 +225,45 @@ fn a_failed_remote_head_keeps_the_base_until_the_next_check_answers() {
     let mut second = on_the_last_head_of_the_merged_pr();
     second.git.expect_remote_head().returning(|_, _| Ok(None));
     base_set_to_main(&mut second);
-    let found = looked(&mut world, &second, Under::stranded)
-        .unwrap()
-        .unwrap();
+    let found = merged(looked(&mut world, &second, Under::stranded).unwrap());
     assert_eq!(found.number, prw_types::PrNumber::new(166));
     assert_eq!(world.pictured(KEY).base, "main");
 }
 
 #[test]
-fn stranded_in_stale_does_not_set_base() {
-    let mut world = stacked("stale-stranded", Pr::BehindMain);
-    let mut mocks = on_the_last_head_of_the_merged_pr();
-    mocks.git.expect_remote_head().returning(|_, _| Ok(None));
-    mocks.host.expect_set_base().never();
-    let version = prw_pr::request::PullRequest::load(&world.ctx(NOW), KEY)
-        .unwrap()
-        .version();
-    prw_pr::request::PullRequest::load(&world.ctx(NOW), KEY)
-        .unwrap()
-        .enter(
-            &mut world.ctx(NOW),
-            Pr::ConflictsWithMain,
-            prw_core::table::Who::App,
-            "moved",
-        )
+fn a_pr_that_moved_meanwhile_gets_no_new_base_and_no_word_of_a_gone_one() {
+    for found in [Some((166, "aaaa166")), None] {
+        let mut world = stacked("stale-stranded", Pr::BehindMain);
+        let mut mocks = under_a_merged_pr(found);
+        mocks.git.expect_remote_head().returning(|_, _| Ok(None));
+        mocks.host.expect_set_base().never();
+        let version = prw_pr::request::PullRequest::load(&world.ctx(NOW), KEY)
+            .unwrap()
+            .version();
+        prw_pr::request::PullRequest::load(&world.ctx(NOW), KEY)
+            .unwrap()
+            .enter(
+                &mut world.ctx(NOW),
+                Pr::ConflictsWithMain,
+                prw_core::table::Who::App,
+                "moved",
+            )
+            .unwrap();
+        let err = looked(&mut world, &mocks, |ctx, rebase| {
+            Under::stranded_in(&DirectCtx::on(ctx), rebase, Some(version))
+        })
+        .err()
         .unwrap();
-    let err = looked(&mut world, &mocks, |ctx, rebase| {
-        Under::stranded_in(&DirectCtx::on(ctx), rebase, Some(version))
-    })
-    .err()
-    .unwrap();
-    assert!(err.is_stale(), "{}", err.line);
-    assert_eq!(world.pictured(KEY).base, PARENT);
+        assert!(err.is_stale(), "{}", err.line);
+        assert_eq!(world.pictured(KEY).base, PARENT);
+    }
 }
 
 const FROM: &str = RebasedFrom::NOTE;
 const BELOW: &str = "orders#166";
 
 #[derive(Clone, Copy, Debug)]
-enum BaseNow {
+enum Base {
     TheGoneBranch,
     Main,
 }
@@ -265,11 +275,11 @@ struct Standing {
 }
 
 impl Standing {
-    fn world(&self, name: &str, base: BaseNow) -> World {
+    fn world(&self, name: &str, base: Base) -> World {
         let mut world = World::new(name);
         let mut above = picture("0000111");
         above.main_diff.conflicts = true;
-        if matches!(base, BaseNow::TheGoneBranch) {
+        if matches!(base, Base::TheGoneBranch) {
             above.base = PARENT.into();
         }
         world.pr(KEY, Pr::BehindMain, above);
@@ -279,11 +289,11 @@ impl Standing {
         world
     }
 
-    fn mocks(&self, base: BaseNow) -> Mocks {
+    fn mocks(&self, base: Base) -> Mocks {
         let mut mocks = under_a_merged_pr(Some((166, LAST)));
         mocks.squash_merged();
         mocks.git.expect_remote_head().returning(|_, _| Ok(None));
-        if matches!(base, BaseNow::TheGoneBranch) {
+        if matches!(base, Base::TheGoneBranch) {
             base_set_to_main(&mut mocks);
         }
         let (history, shared) = (self.own_history, self.shared);
@@ -309,16 +319,17 @@ impl Standing {
         mocks
     }
 
-    fn target(&self, name: &str, base: BaseNow) -> crate::rebase::Target {
+    fn target(&self, name: &str, base: Base) -> crate::rebase::Target {
         let mut world = self.world(name, base);
         looked(&mut world, &self.mocks(base), |ctx, rebase| {
             rebase.target_in(&DirectCtx::on(ctx), None, None, None)
         })
         .unwrap()
+        .unwrap()
     }
 
     fn starts_from(&self, name: &str, start: &str) {
-        for base in [BaseNow::TheGoneBranch, BaseNow::Main] {
+        for base in [Base::TheGoneBranch, Base::Main] {
             let target = self.target(name, base);
             assert_eq!(target.base, "main", "{base:?}");
             assert_eq!(target.since.as_deref(), Some(start), "{base:?}");
@@ -373,16 +384,16 @@ fn a_pr_that_holds_no_head_of_the_merged_pr_starts_as_if_none_was_kept() {
         own_history: &["0000111"],
         shared: "aaaa000",
     };
-    let stranded = none_held.target("no-head-stranded", BaseNow::TheGoneBranch);
+    let stranded = none_held.target("no-head-stranded", Base::TheGoneBranch);
     assert_eq!(stranded.since.as_deref(), Some("aaaa000"));
-    let on_main = none_held.target("no-head-on-main", BaseNow::Main);
+    let on_main = none_held.target("no-head-on-main", Base::Main);
     assert!(on_main.under.is_none());
     assert_eq!(on_main.since, None);
 }
 
 #[test]
 fn old_heads_that_cannot_be_read_stop_the_move_before_anything_changes() {
-    for base in [BaseNow::TheGoneBranch, BaseNow::Main] {
+    for base in [Base::TheGoneBranch, Base::Main] {
         let on_old_head = Standing {
             old_heads: "0ddd001",
             own_history: &["0000111", "0ddd001"],
@@ -432,7 +443,7 @@ fn a_pr_looked_at_before_old_heads_counted_is_looked_at_again_once() {
         own_history: &["0000111"],
         shared: "aaaa000",
     };
-    let mut world = on_old_head.world("looked-before", BaseNow::Main);
+    let mut world = on_old_head.world("looked-before", Base::Main);
     world.worktree();
     world.keep_note(NONE, KEY, "0000111 aaaa111");
     let mut mocks = Mocks::default();
@@ -455,6 +466,6 @@ fn a_pr_looked_at_before_old_heads_counted_is_looked_at_again_once() {
     let state_dir = world.state_dir.clone();
     for _ in 0..2 {
         let found = Under::find(&mut world.ctx(NOW), mocks.rebases(&state_dir), KEY).unwrap();
-        assert!(found.is_none());
+        assert!(matches!(found, BaseNow::Stands));
     }
 }

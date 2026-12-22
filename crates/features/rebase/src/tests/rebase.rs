@@ -500,6 +500,7 @@ fn a_pr_on_a_rebased_base_replays_only_its_own_commits() {
             Some("orders#166"),
             None,
         )
+        .unwrap()
         .unwrap();
     assert_eq!(target.since.as_deref(), Some("below-old"));
     assert_eq!(target.base, "main");
@@ -621,6 +622,18 @@ fn resent(world: &mut World, mocks: &Mocks) -> Vec<String> {
     let state_dir = world.state_dir.clone();
     let mut ctx = world.ctx(NOW);
     prw_core::log::captured(|| Last::resend(&mut ctx, &state_dir, &mocks.sessions)).1
+}
+
+#[test]
+fn a_skip_that_repeats_at_the_same_head_and_base_is_told_once() {
+    let mut world = with_ticket_session("skip-repeats", "idle");
+    let mocks = one_send();
+
+    skipped(&mut world, &mocks);
+    let first = world.note("rebase-result", KEY);
+    skipped(&mut world, &mocks);
+
+    assert_eq!(world.note("rebase-result", KEY), first);
 }
 
 fn sessions_table(world: &World, from: &str, to: &str) {

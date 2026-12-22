@@ -21,7 +21,7 @@ use crate::followers::Followers;
 use crate::rebase::{By, Ran, Rebase};
 use crate::rebases::Rebases;
 use crate::result::Last;
-use crate::retarget::Under;
+use crate::retarget::{BaseNow, Under};
 use crate::rules::act::{
     ActRule, FreeFixingBlockers, FreeFixingSnap, MoveOffGate, MoveOffSnap, RebaseSwitches,
     RebaseTurnSnap, TurnStep,
@@ -111,14 +111,21 @@ impl Act {
             &MoveOffGate {
                 mine: picture.mine,
                 held: held.is_some(),
-                last_due: Last::due(ctx, &picture),
+                last_due: Last::due(ctx, &picture)?,
             },
             rebasing,
         ) {
             return Ok(None);
         }
-        let Some(under) = Under::find(ctx, rebases, key)? else {
-            return Ok(None);
+        let under = match Under::find(ctx, rebases, key)? {
+            BaseNow::Stands => return Ok(None),
+            BaseNow::Merged(under) => under,
+            BaseNow::Gone(skip) => {
+                Refused::clear(ctx.conn, key);
+                return rebases
+                    .skipped_in(&DirectCtx::on(ctx), &picture, &skip)
+                    .map(Some);
+            }
         };
         let snap = MoveOffSnap {
             key: key.to_string(),
@@ -156,39 +163,78 @@ impl Act {
     }
 
     fn start_conflict(ctx: &mut Ctx, rebases: Rebases, key: &str) {
-        let job = ConflictJob { rebases };
-        let handed = ctx.reg.hands_over()
-            && Self::work_of_its_job(ctx, &job, key)
-                .is_some_and(|work| PullRequest::handed_over(ctx, key, work).is_some());
-        if handed {
-            return;
-        }
-        let line = job
-            .start(ctx, key)
-            .map(|said| Some(format!("{key}: {said}")))
-            .map_err(|why| match why {
-                Error::NotPushed(_) => Error::OfPr {
-                    key: key.to_string(),
-                    why: Box::new(why),
-                },
-                why => Error::NoSession {
-                    key: key.to_string(),
-                    why: Box::new(why),
-                },
-            });
+        let line = match Self::handed_or_started(ctx, &ConflictJob { rebases }, key) {
+            Ok(None) => return,
+            Ok(Some(said)) => Ok(Some(format!("{key}: {said}"))),
+            Err(why) => Err(Self::conflict_error(key, why)),
+        };
         (Did { key, line }).said(ctx);
     }
 
-    fn has_solved_to_push(ctx: &mut Ctx, job: &ConflictJob, key: &str) -> bool {
-        ctx.picture(key)
-            .is_ok_and(|picture| job.unpushed(&DirectCtx::on(ctx), &picture).is_some())
+    fn handed_or_started(
+        ctx: &mut Ctx,
+        job: &ConflictJob,
+        key: &str,
+    ) -> Result<Option<String>, Error> {
+        if ctx.reg.hands_over() {
+            let handed = Self::work_of_its_job(ctx, job, key)?
+                .and_then(|work| PullRequest::handed_over(ctx, key, work));
+            if handed.is_some() {
+                return Ok(None);
+            }
+        }
+        job.start(ctx, key).map(Some)
     }
 
-    fn work_of_its_job(ctx: &mut Ctx, job: &ConflictJob, key: &str) -> Option<PrWork> {
-        if Self::has_solved_to_push(ctx, job, key) {
-            return Some(PrWork::ConflictPush);
+    fn conflict_error(key: &str, why: Error) -> Error {
+        let key = key.to_string();
+        match why {
+            Error::NotPushed(_) => Error::OfPr {
+                key,
+                why: Box::new(why),
+            },
+            why => Error::NoSession {
+                key,
+                why: Box::new(why),
+            },
         }
-        matches!(ConflictJob::live(ctx, key), Ok(None)).then_some(PrWork::Conflict)
+    }
+
+    fn has_solved_to_push(ctx: &mut Ctx, job: &ConflictJob, key: &str) -> Result<bool, Error> {
+        let picture = ctx.picture(key)?;
+        job.unpushed(&DirectCtx::on(ctx), &picture)
+            .map(|start| start.is_some())
+            .map_err(|why| ConflictJob::not_pushed(key, &why))
+    }
+
+    fn work_of_its_job(
+        ctx: &mut Ctx,
+        job: &ConflictJob,
+        key: &str,
+    ) -> Result<Option<PrWork>, Error> {
+        if Self::has_solved_to_push(ctx, job, key)? {
+            return Ok(Some(PrWork::ConflictPush));
+        }
+        let live = ConflictJob::live(ctx, key)?;
+        Ok(live.is_none().then_some(PrWork::Conflict))
+    }
+
+    fn off_merged_or_solved(
+        ctx: &mut Ctx,
+        rebases: Rebases,
+        pr: &PullRequest,
+        solve_conflicts: bool,
+        by: By,
+    ) {
+        let key = pr.key();
+        let ran = Self::move_off_merged(ctx, rebases, pr, by).unwrap_or_else(|why| {
+            log::action(&why.line);
+            None
+        });
+        let still_in_conflict = matches!(ran, None | Some(Ran::Done(_, "conflict")));
+        if ActRule::should_start_conflict_after_run(still_in_conflict, solve_conflicts) {
+            Self::start_conflict(ctx, rebases, key);
+        }
     }
 
     pub(crate) fn each(ctx: &mut Ctx, rebases: Rebases) -> Result<(), Failure> {
@@ -259,25 +305,16 @@ impl Act {
         });
         match step {
             TurnStep::Nothing | TurnStep::SkipHeld => {}
-            TurnStep::TryMoveOffThenRebaseOrConflict
-                if Self::has_solved_to_push(ctx, &ConflictJob { rebases }, key) =>
-            {
-                Self::start_conflict(ctx, rebases, key);
-            }
             TurnStep::TryMoveOffThenRebaseOrConflict => {
-                let ran = Self::move_off_merged(ctx, rebases, &pr, by).unwrap_or_else(|why| {
-                    log::action(&why.line);
-                    None
-                });
-                if let Some(ran) = ran {
-                    if ActRule::should_start_conflict_after_run(
-                        matches!(ran, Ran::Done(_, "conflict")),
-                        solve_conflicts,
-                    ) {
-                        Self::start_conflict(ctx, rebases, key);
+                match Self::has_solved_to_push(ctx, &ConflictJob { rebases }, key) {
+                    Ok(true) => Self::start_conflict(ctx, rebases, key),
+                    Ok(false) => {
+                        Self::off_merged_or_solved(ctx, rebases, &pr, solve_conflicts, by);
                     }
-                } else if solve_conflicts {
-                    Self::start_conflict(ctx, rebases, key);
+                    Err(why) => {
+                        let line = Err(Self::conflict_error(key, why));
+                        (Did { key, line }).said(ctx);
+                    }
                 }
             }
             TurnStep::RunRebase => {

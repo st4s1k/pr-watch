@@ -415,11 +415,11 @@ fn a_folder_that_holds_no_solved_conflict_is_never_pushed() {
     let nothing: Before = |_| {};
     let whole = Solved::default;
     let at = |head| Solved { head, ..whole() };
-    let rebase_open = |rebase_open| Solved {
-        rebase_open,
+    let rebase_open = Solved {
+        rebase_open: true,
         ..whole()
     };
-    let cases: [(&str, Solved, Before); 10] = [
+    let cases: [(&str, Solved, Before); 9] = [
         ("another commit over the base", at("cccc333"), nothing),
         ("at the base itself", at("aaaa111"), nothing),
         ("still at the old head", at("0000111"), nothing),
@@ -427,15 +427,14 @@ fn a_folder_that_holds_no_solved_conflict_is_never_pushed() {
         ("no start note", whole(), |world| {
             Start::clear(&mut world.ctx(NOW), KEY).unwrap();
         }),
-        ("unread start note", whole(), |world| {
-            world.break_note("rebase-start", KEY);
+        ("no folder", whole(), |world| {
+            std::fs::remove_dir_all(world.worktree()).unwrap();
         }),
         ("another head in the note", whole(), |world| {
             let note = format!("0000222 aaaa111 {UPSTREAM} bbbb222");
             world.keep_note("rebase-start", KEY, &note);
         }),
-        ("rebase open", rebase_open(Some(true)), nothing),
-        ("rebase unread", rebase_open(None), nothing),
+        ("rebase open", rebase_open, nothing),
         ("skipped at this head and base", whole(), |world| {
             let skipped = r#"{"state": "skipped", "head": "0000111", "main": "aaaa111"}"#;
             world.keep_note("rebase-result", KEY, skipped);
@@ -649,5 +648,142 @@ fn a_conflict_solved_on_a_branch_nobody_can_reach_now_is_kept_and_goes_out_once_
     offline.store(false, Ordering::SeqCst);
     let said = started(&mut world, &mocks).unwrap();
     assert_eq!(said, "the solved conflict was still to push: solved");
+    assert_eq!(world.state(KEY), Pr::InReview);
+}
+
+fn waits_for_an_answer(name: &str) -> World {
+    let mut world = solving(name);
+    world.solved_at("bbbb222");
+    world
+}
+
+fn kept_while_a_question_fails(world: &mut World, mocks: &Mocks, why: &str) {
+    let note = format!("0000111 aaaa111 {UPSTREAM} bbbb222");
+
+    let said = started(world, mocks).unwrap_err();
+
+    assert!(matches!(said, Error::NotPushed(_)), "{said}");
+    assert!(said.to_string().contains(why), "{said}");
+    assert_eq!(world.sessions(), 0);
+    assert_eq!(world.state(KEY), Pr::ConflictsWithMain);
+    let kept = world.text_of_note("rebase-start", KEY);
+    assert_eq!(kept, note);
+}
+
+fn goes_out_once_git_answers(world: &mut World, mocks: &Mocks) {
+    let said = started(world, mocks).unwrap();
+    assert_eq!(said, "the solved conflict was still to push: solved");
+    assert_eq!(world.state(KEY), Pr::InReview);
+}
+
+fn pushes_once_after(fails_once: impl FnOnce(&mut MockGit)) -> Mocks {
+    let mut mocks = Mocks::default();
+    fails_once(&mut mocks.git);
+    mocks.solved_in(&Solved::default());
+    mocks.checked_out("0000111");
+    mocks.pushes_the_solved_conflict_once();
+    mocks
+}
+
+#[test]
+fn a_solved_conflict_is_kept_when_git_cannot_say_its_head_and_goes_out_at_the_next_try() {
+    let mut world = waits_for_an_answer("head-unread");
+    let mocks = pushes_once_after(|git| {
+        git.expect_head()
+            .times(1)
+            .returning(|_| Err(Failed::Said("index.lock exists".into())));
+    });
+    kept_while_a_question_fails(&mut world, &mocks, "index.lock exists");
+    goes_out_once_git_answers(&mut world, &mocks);
+}
+
+#[test]
+fn a_solved_conflict_is_kept_when_git_cannot_say_whether_a_rebase_is_open() {
+    let mut world = waits_for_an_answer("open-unread");
+    let mocks = pushes_once_after(|git| {
+        git.expect_rebase_open()
+            .times(1)
+            .returning(|_| Err(Failed::Said("git did not start".into())));
+    });
+    kept_while_a_question_fails(&mut world, &mocks, "git did not start");
+    goes_out_once_git_answers(&mut world, &mocks);
+}
+
+#[test]
+fn a_solved_conflict_is_kept_while_the_last_result_or_its_note_cannot_be_read() {
+    for unread in ["rebase-result", "rebase-start"] {
+        let mut world = waits_for_an_answer("note-unread");
+        world.keep_note("rebase-result", KEY, r#"{"state": "rebased"}"#);
+        world.break_note(unread, KEY);
+        let mocks = pushes_once_after(|_| {});
+        kept_while_a_question_fails(&mut world, &mocks, "Invalid column type");
+        world.mend_note(unread, KEY);
+        goes_out_once_git_answers(&mut world, &mocks);
+    }
+}
+
+fn parent_gone_with_no_merged_pr() -> Mocks {
+    let mut mocks = Mocks::default();
+    mocks.host.expect_state().return_const(PrState::Open);
+    mocks.signed_in("me");
+    mocks
+        .host
+        .expect_merged_under()
+        .withf(|_, branch, _| branch == PARENT_BRANCH)
+        .returning(|_, _, _| Ok(None));
+    mocks
+        .host
+        .expect_merged_into()
+        .returning(|_, _| Ok(Vec::new()));
+    let git = &mut mocks.git;
+    git.expect_fetch()
+        .withf(|_, refs| refs.iter().any(|spec| spec.contains(PARENT_BRANCH)))
+        .returning(|_, refs| panic!("the missing branch is fetched: {refs:?}"));
+    git.expect_commits_between()
+        .withf(|_, main, _| main == UPSTREAM)
+        .returning(|_, _, _| Ok(vec!["0000111".parse().unwrap()]));
+    git.expect_remote_head()
+        .withf(|_, branch| branch == PARENT_BRANCH)
+        .returning(|_, _| Ok(None));
+    git.expect_head()
+        .returning(|_| Ok("0000111".parse().unwrap()));
+    git.expect_files().returning(|_, _| Ok(Vec::new()));
+    mocks
+}
+
+#[test]
+fn a_conflict_on_a_base_that_is_gone_says_what_to_do_and_is_rebased_once_the_pr_has_another() {
+    let mut world = World::new("base-gone");
+    let mut card = picture("0000111");
+    card.main_diff.conflicts = true;
+    card.base = PARENT_BRANCH.into();
+    world.pr(KEY, Pr::ConflictsWithMain, card.clone());
+    world.worktree();
+    let mut mocks = parent_gone_with_no_merged_pr();
+    mocks
+        .git
+        .expect_rebase_onto()
+        .withf(|_, upstream, _| upstream == UPSTREAM)
+        .times(1)
+        .returning(|_, _, _| Ok(()));
+    mocks.checked_out("0000111");
+    mocks.pushes_the_solved_conflict_once();
+    let sentence =
+        "its base ORD-4-the-parent is gone from GitHub, and no merged PR of yours had it: \
+        set another base on the PR's page";
+
+    let said = started(&mut world, &mocks).unwrap();
+
+    assert_eq!(said, sentence);
+    let last = Last::read(&world.ctx(NOW), KEY).unwrap().unwrap();
+    assert_eq!(last.state, "skipped");
+    assert_eq!(last.text, format!("not rebased: {sentence}"));
+    assert_eq!(world.note("rebase-start", KEY), None);
+    assert_eq!(world.sessions(), 0);
+
+    card.base = "main".into();
+    world.picture(KEY, card);
+    let said = started(&mut world, &mocks).unwrap();
+    assert_eq!(said, "solved as before and pushed");
     assert_eq!(world.state(KEY), Pr::InReview);
 }

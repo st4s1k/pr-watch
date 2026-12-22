@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A solved conflict is not thrown away and solved again when git fails to answer once
+
+- **Fixed** A solved conflict that waits for its push now stays when git, or PR Watch's own notes, give no answer for a moment. PR Watch says that it is not pushed yet, with the reason, and asks again at the next check. Before, one failed question made it start the rebase over, and a paid session solved the same conflict a second time.
+- **Fixed** When the base branch of your PR is gone from GitHub and no merged PR of yours had it, the card now says so. It asks you to set another base on the PR's page. Once you do, PR Watch goes on by itself. Before, each check failed with git's own words, "couldn't find remote ref", and no word on what to do. The PR's session hears it once, not at each check.
+
 ### Settings asks before it throws away what you typed in an open group or preset editor
 
 - **Fixed** In **Settings › Repos & rules › Groups & presets**, you can press **Edit**, **Duplicate** or **+ Add** while an open editor holds changes you did not save. PR Watch now asks under that editor. **Discard them** opens what you pressed, and **Cancel** keeps your words. Before, the open editor was replaced at once and what you typed was gone.

@@ -23,7 +23,7 @@ use crate::guards::Skip;
 use crate::pushed::Pushed;
 use crate::rebases::Rebases;
 use crate::result::Last;
-use crate::retarget::Under;
+use crate::retarget::{BaseNow, Under};
 use crate::rules::rebase::{EndGateOutcome, RebaseEndSnap, RebaseRule};
 use crate::start::Start;
 
@@ -82,7 +82,7 @@ impl Rebase<'_> {
         under: Option<Under>,
         built_on: Option<&str>,
         version: Option<i64>,
-    ) -> Result<Target, Failure> {
+    ) -> Result<Result<Target, Skip>, Failure> {
         let git = self.rebases.git;
         let under = match (under, built_on) {
             (Some(one), _) => Some(one),
@@ -93,7 +93,11 @@ impl Rebase<'_> {
                     None
                 }
             }
-            (None, None) => Under::stranded_in(lane, self, version)?,
+            (None, None) => match Under::stranded_in(lane, self, version)? {
+                BaseNow::Stands => None,
+                BaseNow::Merged(under) => Some(under),
+                BaseNow::Gone(skip) => return Ok(Err(skip)),
+            },
             (None, Some(_)) => None,
         };
         let base = under
@@ -109,19 +113,7 @@ impl Rebase<'_> {
             }
             (None, None) => None,
         };
-        Ok(Target { under, base, since })
-    }
-
-    pub(crate) fn skipped_in(&self, lane: &impl CtxLane, skip: &Skip) -> Result<Ran, Failure> {
-        log::action(&format!("{}: not rebased: {}", self.picture.key, skip.text));
-        Last::skipped_in(
-            lane,
-            self.rebases.state_dir,
-            self.rebases.sessions,
-            self.picture,
-            skip,
-        )?;
-        Ok(Ran::Skipped(skip.text.clone()))
+        Ok(Ok(Target { under, base, since }))
     }
 
     fn stays_here_in(
@@ -135,7 +127,7 @@ impl Rebase<'_> {
             if let Some(expected) = version {
                 lane.read(|ctx| PullRequest::assert_version(ctx, key, expected))??;
             }
-            return self.skipped_in(lane, &skip).map(Some);
+            return rebases.skipped_in(lane, self.picture, &skip).map(Some);
         }
         let target = prw_push::target::Target {
             reads: rebases.host,

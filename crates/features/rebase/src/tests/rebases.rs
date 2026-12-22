@@ -439,20 +439,19 @@ fn a_lost_lease_on_the_rebased_pr_moves_no_follower() {
 }
 
 #[test]
-fn a_last_result_that_cannot_be_read_is_not_due_and_says_why() {
+fn a_last_result_that_cannot_be_read_is_an_error_that_names_the_pr() {
     let mut world = World::behind("due-unread");
     let shown = world.pictured(KEY);
     world.keep_note("rebase-result", KEY, r#"{"state": "rebased"}"#);
-    assert!(Last::due(&world.ctx(NOW), &shown));
+    assert_eq!(Last::due(&world.ctx(NOW), &shown), Ok(true));
     world.break_note("rebase-result", KEY);
 
-    let (due, lines) = prw_core::log::captured(|| Last::due(&world.ctx(NOW), &shown));
+    let why = Last::due(&world.ctx(NOW), &shown).unwrap_err().line;
 
-    assert!(!due);
-    assert_eq!(lines.len(), 1, "{lines:?}");
-    assert!(lines[0].contains(KEY) && lines[0].contains("could not be read"));
+    let named = format!("{KEY}: its last rebase could not be read: ");
+    assert!(why.starts_with(&named), "{why}");
     world.mend_note("rebase-result", KEY);
-    assert!(Last::due(&world.ctx(NOW), &shown));
+    assert_eq!(Last::due(&world.ctx(NOW), &shown), Ok(true));
 }
 
 #[test]
@@ -460,7 +459,7 @@ fn a_last_result_that_does_not_parse_is_due() {
     let mut world = World::behind("due-damaged");
     world.keep_note("rebase-result", KEY, "{");
     let shown = world.pictured(KEY);
-    assert!(Last::due(&world.ctx(NOW), &shown));
+    assert_eq!(Last::due(&world.ctx(NOW), &shown), Ok(true));
 }
 
 fn auto_rebasing(world: &World) {

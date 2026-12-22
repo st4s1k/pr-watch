@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The error about a page that could not be read stays until the page is read again
+
+- **Fixed** The error "The window could not read its page from the database" now stays open until PR Watch can read the page again. Before, it was marked recovered about 30 seconds after you looked away. It then came back as a new error at your next look.
+
 ### A review or approval that GitHub answers with a server error is looked up before it is sent again
 
 - **Fixed** When GitHub answers a review with a server error (500 to 599), PR Watch now looks on the PR for it before it sends it again. The same holds for an approval that a review gives or puts back. Before, it took the review as never sent. A review lock that had landed anyway was forgotten and stayed on the PR, and the next review put up a second one.

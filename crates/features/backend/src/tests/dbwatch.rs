@@ -322,6 +322,20 @@ impl Rig {
         rig
     }
 
+    async fn start_with_a_told_page_fault_then_an_icon_read(name: &str) -> (Rig, ReadHealth) {
+        let rig = Self::start_with_icon(name).await;
+        let second = rig.reads() + 2;
+        rig.fail_next(2);
+        rig.press.notify_one();
+        rig.read_number(second).await;
+        rig.hears(2).await;
+        rig.commit();
+        rig.pass(31 * SECOND).await;
+        assert_eq!(rig.icon_reads(), 1, "icon read ran after NET");
+        assert_eq!(rig.reads(), second, "no full read while unseen");
+        (rig, ReadHealth::Failing(format!("read {second} broke")))
+    }
+
     async fn pass(&self, span: Duration) {
         if !self.held.load(Ordering::SeqCst) {
             tokio::time::sleep(span).await;
@@ -899,6 +913,36 @@ async fn a_good_read_after_a_told_fault_tells_works_again_once() {
             ReadHealth::Works
         ]
     );
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_good_icon_read_after_a_told_page_fault_tells_nothing() {
+    let (rig, fault) = Rig::start_with_a_told_page_fault_then_an_icon_read("icon-silent").await;
+    assert_eq!(rig.told(), [ReadHealth::Works, fault]);
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_good_page_read_after_an_icon_read_tells_works_again_once() {
+    let (rig, fault) = Rig::start_with_a_told_page_fault_then_an_icon_read("icon-then-page").await;
+    let base = rig.reads();
+    rig.press.notify_one();
+    rig.read_number(base + 1).await;
+    rig.pass(SECOND).await;
+    assert_eq!(rig.told(), [ReadHealth::Works, fault, ReadHealth::Works]);
+    rig.end().await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_page_that_fails_again_after_an_icon_read_is_the_same_fault() {
+    let (rig, fault) = Rig::start_with_a_told_page_fault_then_an_icon_read("icon-same-fault").await;
+    let base = rig.reads();
+    rig.fail_next(2);
+    rig.eyes.mark();
+    rig.read_number(base + 1).await;
+    rig.pass(10 * SECOND).await;
+    assert_eq!(rig.told(), [ReadHealth::Works, fault]);
     rig.end().await;
 }
 

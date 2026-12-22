@@ -12,6 +12,7 @@ pub struct ReadFaults {
     row: u32,
     told: bool,
     worked: bool,
+    page_failed: bool,
     reading: ReadKind,
     again: Option<(Instant, ReadKind)>,
 }
@@ -19,6 +20,7 @@ pub struct ReadFaults {
 impl ReadFaults {
     pub fn failed(&mut self, now: Instant, why: String) -> Option<ReadHealth> {
         self.row += 1;
+        self.page_failed |= self.reading == ReadKind::Full;
         match self.row {
             1 => {
                 self.again = Some((now + AGAIN, self.reading));
@@ -33,6 +35,10 @@ impl ReadFaults {
     }
 
     pub fn worked(&mut self) -> Option<ReadHealth> {
+        if self.page_failed && self.reading == ReadKind::Icon {
+            return None;
+        }
+        self.page_failed = false;
         self.row = 0;
         self.again = None;
         let tell = !self.worked || self.told;
@@ -54,3 +60,7 @@ impl ReadFaults {
         self.again = None;
     }
 }
+
+#[cfg(test)]
+#[path = "tests/readfaults.rs"]
+mod tests;

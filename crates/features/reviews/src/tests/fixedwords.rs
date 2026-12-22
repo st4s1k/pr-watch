@@ -98,6 +98,7 @@ fn ended(skipped: &[(usize, String)]) -> Ended<'_> {
         skipped,
         at: MOMENT,
         goes_on: Some(MOMENT + 3600),
+        again: false,
         no_approval: None,
     }
 }
@@ -132,11 +133,17 @@ fn the_lock_and_the_verdict() -> Vec<(String, String, bool)> {
         ("the dismissal".to_string(), OFF.to_string(), false),
     ];
     for cause in StopCause::ALL {
-        texts.push((
-            format!("the stopped lock ({cause:?})"),
-            LockBody::stopped(3, cause, &ended(&ticket_skipped), &plan(), &repos()),
-            true,
-        ));
+        for again in [false, true] {
+            let ended = Ended {
+                again,
+                ..ended(&ticket_skipped)
+            };
+            texts.push((
+                format!("the stopped lock ({cause:?}, tried again: {again})"),
+                LockBody::stopped(3, cause, &ended, &plan(), &repos()),
+                true,
+            ));
+        }
     }
     texts
 }

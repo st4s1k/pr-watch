@@ -331,7 +331,7 @@ impl<'a> EndPass<'a> {
             let mut tried = Tried::Nothing;
             if let Some(held) = held.filter(|held| held.session == claim.session) {
                 let off = if let Some(cause) = early {
-                    Off::Early(cause)
+                    Off::Early(Stops::judge(ctx, &key, cause)?)
                 } else {
                     let current = facts.open && facts.head.as_str() == claim.head;
                     Off::Reviewed {

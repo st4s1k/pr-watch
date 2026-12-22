@@ -548,6 +548,80 @@ fn the_retry_after_a_release_does_not_wait_for_the_session_that_released() {
     });
 }
 
+fn released_and_tried_again(edited: Wrote) -> crate::sessionworld::World {
+    use crate::sessionworld;
+
+    let mut w = sessionworld::World::new("release-words");
+    w.watched();
+    w.running("s1");
+    w.live("s1", prw_core::session::Kind::Review, "working", NOW - 5);
+    w.gone_on_end();
+    let mut mocks = Mocks::default();
+    mocks.host.expect_review_off().returning(|_, _, _| false);
+    mocks.host.expect_reviews().returning(|_, _| Ok(vec![]));
+    mocks.host.expect_facts().returning(|_, _| {
+        Ok(Facts {
+            open: true,
+            head: "abc1230".parse().unwrap(),
+            author: "ann".parse().unwrap(),
+            base: "main".into(),
+            default_branch: "main".into(),
+        })
+    });
+    mocks
+        .host
+        .expect_edit_review()
+        .withf(|_, _, id, body| {
+            id == "9001"
+                && body.contains("  \nThe review stopped early. It tries once more by itself.\n")
+        })
+        .times(1)
+        .returning(move |_, _, _, _| edited.clone());
+    mocks
+        .host
+        .expect_dismiss()
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        let claim = Claim::new("s1", "abc1230", "ann", NOW);
+        Claim::take(ctx.conn, KEY, &claim, false).unwrap();
+        Lock {
+            id: "9001".into(),
+            session: "s1".into(),
+            head: "abc1230".into(),
+            step: 3,
+            began: NOW - 600,
+            at: NOW - 60,
+            ..Lock::default()
+        }
+        .put(ctx.conn, KEY)
+        .unwrap();
+        let close = Close::of(state_dir, sessions, programs);
+        ReviewParts {
+            host: Some(&mocks.host),
+            ..mocks.reviews(state_dir, sessions, programs)
+        }
+        .session_words(&mocks.host, &close)
+        .release(ctx, &repo(), &pr(), "s1")
+        .or_log("release");
+        let state = ReviewPass::of(KEY).state(ctx).unwrap();
+        assert_eq!(state.as_deref(), Some("queued"));
+    });
+    w
+}
+
+#[test]
+fn a_released_pass_that_is_tried_again_says_so_on_its_lock() {
+    let w = released_and_tried_again(Wrote::Done("9001".into()));
+    assert!(Lock::get(&w.conn, KEY).unwrap().is_none());
+}
+
+#[test]
+fn a_lock_github_keeps_at_a_release_remembers_that_the_pass_is_tried_again() {
+    let w = released_and_tried_again(Wrote::Refused(Why("HTTP 422".into())));
+    let lock = Lock::get(&w.conn, KEY).unwrap().unwrap();
+    assert_eq!((lock.stop, lock.again), (Some(StopCause::Unknown), true));
+}
+
 #[test]
 fn a_release_github_refuses_still_frees_the_claim_and_says_why() {
     let mut w = World::new().claimed().locked("9001");
@@ -684,6 +758,48 @@ fn its_lock_comes_off_once(w: &mut World, why: &str) {
     assert_eq!(state.as_deref(), Some("queued"), "{why}");
     let entry = Entry::get(&w.conn, KEY).unwrap();
     assert!(entry.is_some_and(|entry| entry.retry), "{why}");
+}
+
+fn its_lock_comes_off_with(mut w: World, words: &'static str) {
+    w.host
+        .expect_edit_review()
+        .withf(move |_, _, _, body| body.contains(&format!("  \n{words}\n")))
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done("9001".into()));
+    w.host
+        .expect_dismiss()
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    assert_eq!(w.sweep(), 1, "{words}");
+}
+
+fn stopped_without_an_answer(w: &mut World) {
+    let stop = Stop {
+        cause: StopCause::NoAnswer,
+        again: true,
+    };
+    Lock::record_stop(&mut w.conn, KEY, stop).unwrap();
+}
+
+#[test]
+fn a_swept_lock_says_the_pass_is_tried_again_only_while_it_still_waits_for_that() {
+    let mut waits = waits_for_its_second_try(Entry::default(), Some(Reason::Usage));
+    stopped_without_an_answer(&mut waits);
+    its_lock_comes_off_with(
+        waits,
+        "The session stopped answering. It tries once more by itself.",
+    );
+
+    let mut dropped = waits_for_its_second_try(Entry::default(), None);
+    stopped_without_an_answer(&mut dropped);
+    dropped.run(|_, ctx| {
+        let pass = ReviewPass::of(KEY);
+        pass.advance(ctx, PassEvent::Drop, Who::App).unwrap();
+    });
+    its_lock_comes_off_with(
+        dropped,
+        "The session stopped answering. A new push starts another review.",
+    );
 }
 
 fn no_background(w: &World) {

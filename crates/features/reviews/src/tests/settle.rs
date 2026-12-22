@@ -326,7 +326,7 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
         .expect_edit_review()
         .withf(|_, _, id, body| {
             id == "old-lock"
-                && body.contains("The session stopped answering. It tries once more by itself.")
+                && body.contains("The review hit its time limit. It tries once more by itself.")
         })
         .times(1)
         .returning(move |_, _, id, _| {

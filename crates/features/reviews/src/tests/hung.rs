@@ -67,8 +67,29 @@ fn with_lock(w: &mut World) {
     .unwrap();
 }
 
+fn kept_stop(w: &World) -> (Option<StopCause>, bool) {
+    let lock = Lock::get(&w.conn, KEY).unwrap().unwrap();
+    (lock.stop, lock.again)
+}
+
+fn starts_again(w: &mut World, session: &str) {
+    w.ctx(|_, _, _, ctx| {
+        let pass = ReviewPass::of(KEY);
+        pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+        pass.started(ctx, ID, false).unwrap();
+    });
+    w.conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = ?2 WHERE id = ?1",
+                [ID, session],
+            )
+        })
+        .unwrap();
+}
+
 #[test]
-fn first_time_limit_stop_records_retry_and_second_stop_records_final() {
+fn a_time_limit_stop_says_on_the_lock_whether_the_pass_is_tried_again() {
     let mut w = World::new("limit-retry");
     w.watched();
     w.running(ID);
@@ -80,27 +101,14 @@ fn first_time_limit_stop_records_retry_and_second_stop_records_final() {
         ctx.now = NOW + 4 * 3600;
         Hung::of(state_dir, sessions, programs).run(ctx).unwrap();
     });
-    assert_eq!(
-        Lock::get(&w.conn, KEY).unwrap().unwrap().stop,
-        Some(StopCause::TimeLimitRetry)
-    );
+    assert_eq!(kept_stop(&w), (Some(StopCause::TimeLimit), true));
 
-    w.ctx(|_, _, _, ctx| {
-        let pass = ReviewPass::of(KEY);
-        pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
-        pass.started(ctx, ID, false).unwrap();
-    });
-    w.conn
-        .write(|tx| tx.exec("UPDATE sessions SET state = 'working' WHERE id = ?1", [ID]))
-        .unwrap();
+    starts_again(&mut w, "working");
     w.ctx(|state_dir, sessions, programs, ctx| {
         ctx.now = NOW + 4 * 3600;
         Hung::of(state_dir, sessions, programs).run(ctx).unwrap();
     });
-    assert_eq!(
-        Lock::get(&w.conn, KEY).unwrap().unwrap().stop,
-        Some(StopCause::TimeLimitFinal)
-    );
+    assert_eq!(kept_stop(&w), (Some(StopCause::TimeLimit), false));
 }
 
 #[test]
@@ -122,30 +130,41 @@ fn a_review_past_its_time_limit_is_tried_again_when_its_pr_cannot_be_read() {
         assert_eq!(state.as_deref(), Some("queued"), "{sql}");
         let entry = Entry::get(&w.conn, KEY).unwrap();
         assert_eq!(entry.map(|entry| entry.retry), Some(true), "{sql}");
-        assert_eq!(
-            Lock::get(&w.conn, KEY).unwrap().unwrap().stop,
-            Some(StopCause::TimeLimitRetry),
-            "{sql}"
-        );
+        assert_eq!(kept_stop(&w), (Some(StopCause::TimeLimit), true), "{sql}");
     }
 }
 
 #[test]
-fn idle_stop_records_no_answer() {
+fn an_idle_stop_says_on_the_lock_whether_the_pass_is_tried_again() {
     let mut w = World::new("idle-stop");
     w.watched();
     w.running(ID);
     w.live(ID, SessionKind::Review, "idle", NOW - 7200);
     with_lock(&mut w);
     w.gone_on_end();
-    w.ends(ID, 1);
+    w.ends(ID, 2);
     w.ctx(|state_dir, sessions, programs, ctx| {
         Hung::of(state_dir, sessions, programs).run(ctx).unwrap();
     });
-    assert_eq!(
-        Lock::get(&w.conn, KEY).unwrap().unwrap().stop,
-        Some(StopCause::NoAnswer)
-    );
+    assert_eq!(kept_stop(&w), (Some(StopCause::NoAnswer), true));
+
+    starts_again(&mut w, "idle");
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        Hung::of(state_dir, sessions, programs).run(ctx).unwrap();
+    });
+    assert_eq!(kept_stop(&w), (Some(StopCause::NoAnswer), false));
+}
+
+#[test]
+fn a_lock_kept_by_an_older_version_is_read_with_its_time_limit() {
+    for word in ["TimeLimitRetry", "TimeLimitFinal"] {
+        let w = World::new("limit-older-lock");
+        let kept = serde_json::json!({"id": "9001", "session": ID, "stop": word});
+        prw_store::keep::Keep::on(&w.conn)
+            .note_put("review-lock", KEY, &kept.to_string())
+            .unwrap();
+        assert_eq!(kept_stop(&w), (Some(StopCause::TimeLimit), false), "{word}");
+    }
 }
 
 #[test]

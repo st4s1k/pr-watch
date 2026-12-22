@@ -1,5 +1,5 @@
 use super::*;
-use crate::lockbody::StopCause;
+use crate::lockbody::{Stop, StopCause};
 use crate::sessionworld::repo_on_github as repo;
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{HostReview, ReviewEvent, Standing, Why, Wrote};
@@ -82,6 +82,13 @@ fn pr() -> PrKey {
     KEY.parse().unwrap()
 }
 
+fn stopped_early() -> Off {
+    Off::Early(Stop {
+        cause: StopCause::Unknown,
+        again: false,
+    })
+}
+
 #[test]
 fn a_lock_goes_up_as_one_change_request_at_the_head_and_keeps_its_id() {
     let mut w = World::new();
@@ -153,17 +160,8 @@ fn a_lock_that_is_active_is_edited_to_its_end_and_dismissed_once() {
         .times(1)
         .returning(|_, _, _, _| Wrote::Done(String::new()));
     let lock = w.lock().unwrap();
-    w.run(|post, conn| {
-        post.take_off(
-            &lock,
-            conn,
-            &repo(),
-            &pr(),
-            NOW,
-            &Off::Early(StopCause::Unknown),
-        )
-    })
-    .unwrap();
+    w.run(|post, conn| post.take_off(&lock, conn, &repo(), &pr(), NOW, &stopped_early()))
+        .unwrap();
     assert!(w.lock().is_none());
 }
 
@@ -186,17 +184,8 @@ fn a_lock_with_no_id_and_no_review_of_it_on_the_pr_is_dropped_and_nothing_is_dis
     let mut w = World::new().with_lock("");
     w.host.expect_reviews().returning(|_, _| Ok(vec![]));
     let lock = w.lock().unwrap();
-    w.run(|post, conn| {
-        post.take_off(
-            &lock,
-            conn,
-            &repo(),
-            &pr(),
-            NOW,
-            &Off::Early(StopCause::Unknown),
-        )
-    })
-    .unwrap();
+    w.run(|post, conn| post.take_off(&lock, conn, &repo(), &pr(), NOW, &stopped_early()))
+        .unwrap();
     assert!(w.lock().is_none());
 }
 
@@ -227,17 +216,8 @@ fn a_lock_post_that_timed_out_but_landed_is_found_and_taken_off() {
         .times(1)
         .returning(|_, _, _, _| Wrote::Done(String::new()));
     let lock = w.lock().unwrap();
-    w.run(|post, conn| {
-        post.take_off(
-            &lock,
-            conn,
-            &repo(),
-            &pr(),
-            NOW,
-            &Off::Early(StopCause::Unknown),
-        )
-    })
-    .unwrap();
+    w.run(|post, conn| post.take_off(&lock, conn, &repo(), &pr(), NOW, &stopped_early()))
+        .unwrap();
     assert!(w.lock().is_none());
 }
 
@@ -268,17 +248,8 @@ fn a_lock_post_that_timed_out_but_landed_is_found_when_github_writes_your_login_
         .times(1)
         .returning(|_, _, _, _| Wrote::Done(String::new()));
     let lock = w.lock().unwrap();
-    w.run(|post, conn| {
-        post.take_off(
-            &lock,
-            conn,
-            &repo(),
-            &pr(),
-            NOW,
-            &Off::Early(StopCause::Unknown),
-        )
-    })
-    .unwrap();
+    w.run(|post, conn| post.take_off(&lock, conn, &repo(), &pr(), NOW, &stopped_early()))
+        .unwrap();
     assert!(w.lock().is_none());
 }
 

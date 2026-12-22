@@ -24,13 +24,12 @@ use crate::endpass::EndPass;
 use crate::level::Level;
 use crate::lock;
 use crate::lock::{Lock, Off};
-use crate::lockbody::StopCause;
+use crate::lockbody::{Stop, StopCause};
 use crate::lockpost::LockPost;
 use crate::lockqa::Plan;
 use crate::newslines::NewsLines;
 use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
-use crate::plan::PlanLimit;
 use crate::posting::Posting;
 use crate::queue::Entry;
 use crate::rebaseline::RebaseLine;
@@ -280,22 +279,21 @@ impl<'a> SessionWords<'a> {
             facts.head.to_string(),
             facts.author.clone(),
         );
-        let stale = lane.write(move |ctx| -> Result<Option<(Lock, StopCause)>, Failure> {
+        let stale = lane.write(move |ctx| -> Result<Option<(Lock, Stop)>, Failure> {
             Claim::take(
                 ctx.conn,
                 &key_s,
                 &Claim::new(&ses, &head_s, author_s.as_str(), ctx.now),
                 take_anyway,
             )?;
-            Ok(Lock::get(ctx.conn, &key_s)?.map(|lock| {
-                let cause = Self::stop_cause(ctx.conn, &key_s, &lock);
-                (lock, cause)
-            }))
+            Lock::get(ctx.conn, &key_s)?
+                .map(|lock| lock.kept_stop(ctx.conn, &key_s).map(|stop| (lock, stop)))
+                .transpose()
         })??;
-        if let Some((stale, cause)) = stale {
+        if let Some((stale, stop)) = stale {
             if let Err(why) =
                 self.locks()
-                    .take_off_in(&stale, &OfCtx(lane), repo, pr, now, &Off::Early(cause))
+                    .take_off_in(&stale, &OfCtx(lane), repo, pr, now, &Off::Early(stop))
             {
                 let (key_s, ses) = (key, session.to_string());
                 lane.write(move |ctx| -> Result<(), Failure> {
@@ -562,25 +560,25 @@ impl<'a> SessionWords<'a> {
         }
     }
 
-    fn stop_cause(conn: &Db, key: &str, lock: &Lock) -> StopCause {
-        lock.stop
-            .or_else(|| PlanLimit::stopped_until(conn, key).map(|_| StopCause::UsageLimit))
-            .unwrap_or(StopCause::Unknown)
-    }
-
     pub fn release(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str) -> Said {
         let key = pr.to_string();
         let held = Claim::held(ctx.conn, &key, ctx.now)?.filter(|claim| claim.session == session);
         let lock = Lock::get(ctx.conn, &key)?.filter(|lock| lock.session == session);
         let cause = lock
             .as_ref()
-            .map(|lock| Self::stop_cause(ctx.conn, &key, lock));
+            .map_or(StopCause::Unknown, |lock| lock.stop_cause(ctx.conn, &key));
         let stopped_early = held.is_some() && !ReviewPass::of(&key).end_pending(ctx);
         let off = match lock {
             Some(lock) => {
-                let cause = cause.unwrap_or(StopCause::Unknown);
+                let stop = if stopped_early {
+                    let stop = Stops::judge(ctx, &key, cause)?;
+                    Lock::record_stop(ctx.conn, &key, stop)?;
+                    stop
+                } else {
+                    lock.kept_stop(ctx.conn, &key)?
+                };
                 self.locks()
-                    .take_off(&lock, ctx.conn, repo, pr, ctx.now, &Off::Early(cause))
+                    .take_off(&lock, ctx.conn, repo, pr, ctx.now, &Off::Early(stop))
                     .map(|_| ())
             }
             None => Ok(()),
@@ -590,7 +588,7 @@ impl<'a> SessionWords<'a> {
             if stopped_early {
                 ReviewPass::of(&key).done(ctx, session)?;
                 Close::pass_ended(ctx, &key)?;
-                Stops::record(ctx, &key, cause.unwrap_or(StopCause::Unknown))?;
+                Stops::record(ctx, &key, cause)?;
             } else {
                 ReviewPass::of(&key).settle(ctx, session, &held.head)?;
             }
@@ -614,7 +612,10 @@ impl<'a> SessionWords<'a> {
                     repo,
                     pr,
                     now,
-                    &Off::Early(StopCause::AppError),
+                    &Off::Early(Stop {
+                        cause: StopCause::AppError,
+                        again: false,
+                    }),
                 ) {
                     prw_core::log::action(&format!(
                         "{key}: could not take off pre-start lock: {why}"
@@ -693,15 +694,14 @@ impl<'a> SessionWords<'a> {
                         .or_log("refresh review lock");
                 }
             } else if !live {
-                let cause = Self::stop_cause(ctx.conn, &key, &lock);
-                match self.locks().take_off(
-                    &lock,
-                    ctx.conn,
-                    &repo,
-                    &pr,
-                    ctx.now,
-                    &Off::Early(cause),
-                ) {
+                let stop = lock.kept_stop(ctx.conn, &key);
+                let Some(stop) = Lock::read_or_keep(&key, "stop", stop) else {
+                    continue;
+                };
+                match self
+                    .locks()
+                    .take_off(&lock, ctx.conn, &repo, &pr, ctx.now, &Off::Early(stop))
+                {
                     Ok(_) => {
                         Self::lock_recovered(state_dir, &key);
                         tried.push(key);

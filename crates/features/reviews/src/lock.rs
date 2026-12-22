@@ -1,12 +1,13 @@
 use prw_core::log;
 use prw_store::keep;
+use prw_store::pass;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 
 use crate::claim::EndAsk;
-use crate::lockbody::{Ended, LockBody, Running, StopCause};
+use crate::lockbody::{Ended, LockBody, Running, Stop, StopCause};
 use crate::lockqa::{Plan, Source};
 use crate::note::Note;
 use crate::passsteps::{Ending, Pass};
@@ -21,7 +22,7 @@ const LOCK: &str = "review-lock";
 
 #[derive(Clone)]
 pub enum Off {
-    Early(StopCause),
+    Early(Stop),
     Reviewed {
         no_approval: Option<&'static str>,
         ask: EndAsk,
@@ -41,6 +42,7 @@ pub struct Lock {
     pub began: i64,
     pub at: i64,
     pub stop: Option<StopCause>,
+    pub again: bool,
 }
 
 impl Lock {
@@ -73,12 +75,26 @@ impl Lock {
         .ok()
     }
 
-    pub fn record_stop(conn: &mut Db, key: &str, cause: StopCause) -> Result<(), Failure> {
+    pub fn record_stop(conn: &mut Db, key: &str, stop: Stop) -> Result<(), Failure> {
         if let Some(mut lock) = Self::get(conn, key)? {
-            lock.stop = Some(cause);
+            lock.stop = Some(stop.cause);
+            lock.again = stop.again;
             lock.put(conn, key)?;
         }
         Ok(())
+    }
+
+    pub(crate) fn stop_cause(&self, conn: &Db, key: &str) -> StopCause {
+        self.stop
+            .or_else(|| PlanLimit::stopped_until(conn, key).map(|_| StopCause::UsageLimit))
+            .unwrap_or(StopCause::Unknown)
+    }
+
+    pub(crate) fn kept_stop(&self, conn: &Db, key: &str) -> Result<Stop, Failure> {
+        Ok(Stop {
+            cause: self.stop_cause(conn, key),
+            again: self.again && pass::Pass::is_active(conn, key)?,
+        })
     }
 
     pub(crate) fn running(
@@ -137,11 +153,11 @@ impl Lock {
     ) -> Result<String, Error> {
         let plan = Plan::load(conn, key)?;
         let comments = Runs::counted(conn, key)?;
-        let (cause, no_approval) = match off {
-            Off::Early(cause) => (Some(*cause), None),
+        let (stop, no_approval) = match off {
+            Off::Early(stop) => (Some(*stop), None),
             Off::Reviewed { no_approval, .. } => (None, *no_approval),
         };
-        let early = cause.is_some();
+        let early = stop.is_some();
         let skipped = if early {
             self.skips.clone()
         } else {
@@ -154,13 +170,18 @@ impl Lock {
             skipped: &skipped,
             at: now,
             goes_on: PlanLimit::stopped_until(conn, key).filter(|_| early),
+            again: stop.is_some_and(|stop| stop.again),
             no_approval,
         };
         let repos = Source::listed(conn, key, &self.session, state_dir);
-        Ok(match cause {
-            Some(cause) => {
-                LockBody::stopped(self.step.clamp(1, 6) as usize, cause, &ended, &plan, &repos)
-            }
+        Ok(match stop {
+            Some(stop) => LockBody::stopped(
+                self.step.clamp(1, 6) as usize,
+                stop.cause,
+                &ended,
+                &plan,
+                &repos,
+            ),
             None => LockBody::finished(&ended, &plan, &repos),
         })
     }

@@ -12,6 +12,7 @@ fn a_stopped_lock_shows_the_steps_after_the_stop_as_to_come_and_keeps_its_own_sk
         skipped: &skipped,
         at: MOMENT,
         goes_on: None,
+        again: false,
         no_approval: None,
     };
     let body = LockBody::stopped(3, StopCause::Unknown, &ended, &Plan::default(), &[]);
@@ -67,85 +68,83 @@ fn a_stop_at_step_three_marks_done_steps_and_stopped_step() {
     );
 }
 
-#[test]
-fn every_stop_cause_has_fixed_words_and_reset_time() {
-    let reset = MOMENT + 3600;
-    let reset_time = LockBody::utc_time(reset);
-    let with_reset = Ended {
-        goes_on: Some(reset),
+fn stop_line(cause: StopCause, goes_on: Option<i64>, again: bool) -> String {
+    let ended = Ended {
+        goes_on,
+        again,
         ..ended_at(&[])
     };
+    let body = LockBody::stopped(3, cause, &ended, &Plan::default(), &[]);
+    assert!(
+        body.starts_with("**Stopped at step 3**"),
+        "{cause:?}: {body}"
+    );
+    assert!(!body.contains("not reviewed"), "{cause:?}: {body}");
+    body.lines().nth(1).unwrap_or_default().to_string()
+}
+
+#[test]
+fn a_stop_that_can_be_tried_again_gives_its_reason_and_what_comes_next() {
+    let reasons = [
+        (StopCause::NoAnswer, "The session stopped answering."),
+        (StopCause::TimeLimit, "The review hit its time limit."),
+        (
+            StopCause::AppError,
+            "An error in PR Watch stopped this pass.",
+        ),
+        (StopCause::Interrupted, "PR Watch quit mid-review."),
+        (StopCause::Unknown, "The review stopped early."),
+    ];
+    for (cause, reason) in reasons {
+        assert_eq!(
+            stop_line(cause, None, true),
+            format!("{reason} It tries once more by itself.")
+        );
+        assert_eq!(
+            stop_line(cause, None, false),
+            format!("{reason} A new push starts another review.")
+        );
+    }
+}
+
+#[test]
+fn a_stop_that_is_never_tried_again_has_one_text() {
+    let reset = MOMENT + 3600;
     let expected = [
         (
             StopCause::UsageLimit,
-            format!("AI usage limit. It goes on after {reset_time}."),
+            Some(reset),
+            format!(
+                "AI usage limit. It goes on after {}.",
+                LockBody::utc_time(reset)
+            ),
         ),
         (
-            StopCause::TimeLimitRetry,
-            "The session stopped answering. It tries once more by itself.".into(),
-        ),
-        (
-            StopCause::TimeLimitFinal,
-            "The review hit its time limit twice. A new push starts another review.".into(),
-        ),
-        (
-            StopCause::NoAnswer,
-            "The session stopped answering. A new push starts another review.".into(),
-        ),
-        (
-            StopCause::AppError,
-            "An error in PR Watch stopped this pass. A new push starts another review.".into(),
+            StopCause::UsageLimit,
+            None,
+            "AI usage limit. It goes on after the reset.".into(),
         ),
         (
             StopCause::NewCommits,
+            None,
             "New commits arrived. The next review covers them.".into(),
         ),
         (
-            StopCause::Interrupted,
-            "PR Watch quit mid-review. A new push starts another review.".into(),
-        ),
-        (
             StopCause::StopPressed,
+            None,
             "The reviewer stopped this pass. A new push starts another review.".into(),
         ),
         (
             StopCause::PrOver,
+            None,
             "The PR was merged or closed during the review.".into(),
         ),
-        (
-            StopCause::Unknown,
-            "The review stopped early. A new push starts another review.".into(),
-        ),
     ];
-    for (cause, words) in expected {
-        let ended = if cause == StopCause::UsageLimit {
-            &with_reset
-        } else {
-            &ended_at(&[])
-        };
-        let body = LockBody::stopped(3, cause, ended, &Plan::default(), &[]);
-        assert!(
-            body.starts_with("**Stopped at step 3**"),
-            "{cause:?}: {body}"
-        );
-        assert!(!body.contains("not reviewed"), "{cause:?}: {body}");
-        assert!(body.contains(&format!("  \n{words}")), "{cause:?}: {body}");
+    for (cause, goes_on, words) in expected {
+        for again in [true, false] {
+            assert_eq!(stop_line(cause, goes_on, again), words, "{again}");
+        }
     }
-    let no_reset = LockBody::stopped(
-        3,
-        StopCause::UsageLimit,
-        &ended_at(&[]),
-        &Plan::default(),
-        &[],
-    );
-    assert!(
-        no_reset.contains("AI usage limit. It goes on after the reset."),
-        "{no_reset}"
-    );
-    assert_ne!(
-        StopCause::TimeLimitRetry.words(None),
-        StopCause::TimeLimitFinal.words(None)
-    );
 }
 
 #[test]
@@ -188,6 +187,7 @@ fn ended_at(skipped: &[(usize, String)]) -> Ended<'_> {
         skipped,
         at: MOMENT,
         goes_on: None,
+        again: false,
         no_approval: None,
     }
 }
@@ -267,6 +267,7 @@ fn no_lock_body_holds_a_macro_github_refuses() {
         skipped: &skips,
         at: MOMENT,
         goes_on: None,
+        again: false,
         no_approval: None,
     };
     let plan = Plan::default();

@@ -1,6 +1,6 @@
 use super::*;
 use crate::claim::EndAsk;
-use crate::lockbody::StopCause;
+use crate::lockbody::{Stop, StopCause};
 use crate::lockpost::LockPost;
 use crate::sessionworld::repo_on_github as repo;
 use prw_core::githost::{Facts, MockGitHost, Why};
@@ -193,7 +193,10 @@ fn ended(verdict: &str, note: Option<&str>) -> Off {
 }
 
 fn stop() -> Off {
-    Off::Early(StopCause::StopPressed)
+    Off::Early(Stop {
+        cause: StopCause::StopPressed,
+        again: false,
+    })
 }
 
 fn failed() -> HostError {

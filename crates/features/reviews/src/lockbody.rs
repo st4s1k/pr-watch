@@ -20,8 +20,8 @@ const COLOURS: [(&str, &str); 6] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StopCause {
     UsageLimit,
-    TimeLimitRetry,
-    TimeLimitFinal,
+    #[serde(alias = "TimeLimitRetry", alias = "TimeLimitFinal")]
+    TimeLimit,
     NoAnswer,
     AppError,
     NewCommits,
@@ -33,10 +33,9 @@ pub enum StopCause {
 
 impl StopCause {
     #[cfg(test)]
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 9] = [
         Self::UsageLimit,
-        Self::TimeLimitRetry,
-        Self::TimeLimitFinal,
+        Self::TimeLimit,
         Self::NoAnswer,
         Self::AppError,
         Self::NewCommits,
@@ -46,7 +45,12 @@ impl StopCause {
         Self::Unknown,
     ];
 
-    pub fn words(self, goes_on: Option<i64>) -> String {
+    pub fn words(self, goes_on: Option<i64>, again: bool) -> String {
+        let next = if again {
+            "It tries once more by itself."
+        } else {
+            "A new push starts another review."
+        };
         match self {
             Self::UsageLimit => match goes_on {
                 Some(reset) => format!(
@@ -55,38 +59,23 @@ impl StopCause {
                 ),
                 None => "AI usage limit. It goes on after the reset.".into(),
             },
-            Self::TimeLimitRetry => {
-                "The session stopped answering. It tries once more by itself.".into()
-            }
-            Self::TimeLimitFinal => {
-                "The review hit its time limit twice. A new push starts another review.".into()
-            }
-            Self::NoAnswer => {
-                "The session stopped answering. A new push starts another review.".into()
-            }
-            Self::AppError => {
-                "An error in PR Watch stopped this pass. A new push starts another review.".into()
-            }
+            Self::TimeLimit => format!("The review hit its time limit. {next}"),
+            Self::NoAnswer => format!("The session stopped answering. {next}"),
+            Self::AppError => format!("An error in PR Watch stopped this pass. {next}"),
             Self::NewCommits => "New commits arrived. The next review covers them.".into(),
-            Self::Interrupted => {
-                "PR Watch quit mid-review. A new push starts another review.".into()
-            }
+            Self::Interrupted => format!("PR Watch quit mid-review. {next}"),
             Self::StopPressed => {
                 "The reviewer stopped this pass. A new push starts another review.".into()
             }
             Self::PrOver => "The PR was merged or closed during the review.".into(),
-            Self::Unknown => "The review stopped early. A new push starts another review.".into(),
+            Self::Unknown => format!("The review stopped early. {next}"),
         }
     }
 
     pub fn retries(self) -> bool {
         match self {
-            Self::StopPressed
-            | Self::UsageLimit
-            | Self::NewCommits
-            | Self::TimeLimitRetry
-            | Self::PrOver => false,
-            Self::TimeLimitFinal
+            Self::StopPressed | Self::UsageLimit | Self::NewCommits | Self::PrOver => false,
+            Self::TimeLimit
             | Self::NoAnswer
             | Self::AppError
             | Self::Interrupted
@@ -97,8 +86,7 @@ impl StopCause {
     pub fn waits_for_a_push(self) -> bool {
         match self {
             Self::UsageLimit | Self::NewCommits | Self::PrOver => false,
-            Self::TimeLimitRetry
-            | Self::TimeLimitFinal
+            Self::TimeLimit
             | Self::NoAnswer
             | Self::AppError
             | Self::Interrupted
@@ -113,7 +101,7 @@ impl StopCause {
             None => base.to_string(),
         };
         match self {
-            Self::TimeLimitFinal | Self::TimeLimitRetry => in_step("the time limit ran out"),
+            Self::TimeLimit => in_step("the time limit ran out"),
             Self::NoAnswer => in_step("the session stopped answering"),
             Self::AppError => in_step("an error in PR Watch"),
             Self::Interrupted => match step {
@@ -131,6 +119,13 @@ impl StopCause {
         }
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stop {
+    pub cause: StopCause,
+    pub again: bool,
+}
+
 const BAR: &str = "\\rule{72px}{6px}";
 
 const HOW: [&str; 6] = [
@@ -218,6 +213,7 @@ pub struct Ended<'a> {
     pub skipped: &'a [(usize, String)],
     pub at: i64,
     pub goes_on: Option<i64>,
+    pub again: bool,
     pub no_approval: Option<&'a str>,
 }
 
@@ -321,7 +317,11 @@ impl LockBody {
             words.push(ended.head[..ended.head.len().min(7)].to_string());
         }
         words.push(format!("stopped {}", Self::utc_time(ended.at)));
-        let line = format!("{}  \n{}", words.join(" · "), cause.words(ended.goes_on));
+        let line = format!(
+            "{}  \n{}",
+            words.join(" · "),
+            cause.words(ended.goes_on, ended.again)
+        );
         let states = Self::ended_states(ended, |number| match number.cmp(&step) {
             Ordering::Less => "done",
             Ordering::Equal => "stopped",

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When a review stops and PR Watch tries it again, its note on GitHub says so
+
+- **Fixed** When a review stops and PR Watch tries it once more by itself, its note on the PR now says "It tries once more by itself." Before, the note told the author that a new push starts another review, although no push was needed.
+- **Fixed** A review that ran out of time now says "The review hit its time limit." on both tries. Before, the first try said that the session stopped answering, and the second said "twice" also when the first had stopped for another reason.
+
 ### After an update PR Watch comes back also when the old app takes long to quit
 
 - **Fixed** After an update PR Watch comes back also when the old app takes long to quit, and a failed restart is in the log and in Errors. Before, PR Watch could stay closed after an update, and nothing said why.

@@ -1094,6 +1094,30 @@ fn a_full_review_ended_with_no_verdict_or_no_mark_gives_the_approval_back() {
 }
 
 #[test]
+fn a_pass_ended_with_no_mark_that_is_tried_again_says_so_on_its_lock() {
+    let mut w = World::new();
+    w.kept_at("a000301", Picture::default());
+    w.asked_as("none", true);
+    w.facts("a000301", "main");
+    w.lists_answer();
+    w.host.expect_review_off().returning(|_, _, _| false);
+    w.host
+        .expect_edit_review()
+        .withf(|_, _, _, body| {
+            body.contains("  \nThe review stopped early. It tries once more by itself.\n")
+        })
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done("9001".into()));
+    w.host
+        .expect_dismiss()
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    w.finish();
+    let state = w.run(|_, ctx| ReviewPass::of(KEY).state(ctx).unwrap());
+    assert_eq!(state.as_deref(), Some("queued"));
+}
+
+#[test]
 fn a_restore_github_refuses_does_not_post_the_triage_review_twice() {
     let mut w = World::new();
     full_without_approve_by_itself(&w);

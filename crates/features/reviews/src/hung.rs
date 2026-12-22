@@ -86,10 +86,10 @@ impl<'a> Hung<'a> {
             let cause = if idle {
                 StopCause::NoAnswer
             } else {
-                StopCause::TimeLimitFinal
+                StopCause::TimeLimit
             };
             let retried = self.end_running(ctx, key, PassEvent::Hung, Who::App, cause)?;
-            Self::after_end(ctx, key, retried, late && !idle)?;
+            Self::after_end(ctx, key, retried)?;
         }
         Ok(())
     }
@@ -105,11 +105,8 @@ impl<'a> Hung<'a> {
             .is_some_and(|minutes| uncounted::awake(since, now) > 2 * i64::from(minutes) * 60)
     }
 
-    fn after_end(ctx: &mut Ctx, key: &str, retried: bool, time_limit: bool) -> Result<(), Failure> {
+    fn after_end(ctx: &mut Ctx, key: &str, retried: bool) -> Result<(), Failure> {
         if retried {
-            if time_limit {
-                Lock::record_stop(ctx.conn, key, StopCause::TimeLimitRetry)?;
-            }
             return Ok(());
         }
         Entry::del(ctx.conn, key)?;
@@ -118,14 +115,14 @@ impl<'a> Hung<'a> {
 
     fn end_unread(&self, ctx: &mut Ctx, key: &str, why: &Failure) -> Result<(), Failure> {
         let key_s = key.to_string();
-        let cause = StopCause::TimeLimitFinal;
+        let cause = StopCause::TimeLimit;
         let retried = DirectCtx::on(ctx).write(move |ctx| {
             let id = ReviewPass::of(&key_s).session(ctx)?.unwrap_or_default();
             let retried = Self::stop_pass(ctx, &key_s, PassEvent::Hung, Who::App, cause)?;
             Claim::release(ctx.conn, &key_s, &id)?;
             Ok::<_, Failure>(retried)
         })??;
-        Self::after_end(ctx, key, retried, true)?;
+        Self::after_end(ctx, key, retried)?;
         self.report_unread(key, "its review ended", why);
         Ok(())
     }
@@ -151,7 +148,8 @@ impl<'a> Hung<'a> {
         who: Who<'static>,
         cause: StopCause,
     ) -> Result<bool, Failure> {
-        Lock::record_stop(ctx.conn, key, cause)?;
+        let stop = Stops::judge(ctx, key, cause)?;
+        Lock::record_stop(ctx.conn, key, stop)?;
         ReviewPass::of(key).advance(ctx, event, who)?;
         Stops::record(ctx, key, cause)
     }
@@ -165,7 +163,7 @@ impl<'a> Hung<'a> {
 
     pub(crate) fn end_with_pr(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
         let retried = self.end_running(ctx, key, PassEvent::Hung, Who::App, StopCause::PrOver)?;
-        Self::after_end(ctx, key, retried, false)
+        Self::after_end(ctx, key, retried)
     }
 
     pub fn end_running(

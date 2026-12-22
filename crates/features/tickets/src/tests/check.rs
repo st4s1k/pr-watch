@@ -884,6 +884,7 @@ fn a_check_logs_how_long_each_part_of_its_jira_step_took_once_and_in_order() {
             "jira_fetch",
             "keep",
             "ticket_branches",
+            "left_open_questions",
             "flow",
             "stories",
             "others",

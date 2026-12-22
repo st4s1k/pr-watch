@@ -35,6 +35,7 @@ use crate::newcomments::NewComments;
 use crate::onbase::OnBase;
 use crate::others::Others;
 use crate::parts::Parts;
+use crate::question::Question;
 use crate::read::{Read, TicketsRead};
 use crate::remind::Remind;
 use crate::reread::Reread;
@@ -256,6 +257,9 @@ impl Check<'_> {
                 return lines;
             }
         };
+        Self::part("left_open_questions")
+            .in_scope(|| Question::close_left_open(reg, conn, now))
+            .or_log("close questions left open at the end");
         lines.extend(Self::part("flow").in_scope(|| {
             flow::Flow { run, reg, now }.follow_on(conn, data, shelf, &live, &listing)
         }));

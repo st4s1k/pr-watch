@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -8,8 +9,10 @@ use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use super::*;
+use crate::check::{Check, RoundContext, RoundFetch};
 use crate::event::StepEvent;
 use crate::plan::Plan;
+use crate::read::TicketsRead;
 use crate::runparts::RunParts;
 use crate::say::OwnerLine;
 use crate::words::Words;
@@ -112,6 +115,57 @@ impl World {
             &json!({"rows": [{"key": KEY, "title": "t", "mine": mine, "components": [],
                 "status": category, "category": category}]}),
         );
+    }
+
+    fn whole_check(&mut self, mine: bool) {
+        let state_dir = StateDir::new(&self.path);
+        let mut parts = RunParts::with_sessions(|sessions| {
+            sessions.expect_list().returning(Vec::new);
+        });
+        parts
+            .programs
+            .expect_docker_prune()
+            .returning(|_| Ok(String::new()));
+        let mut board = crate::check::tests::mock_board();
+        board.expect_comments().returning(|_| Ok(Vec::new()));
+        board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+        board
+            .expect_descriptions()
+            .returning(|_| Ok(HashMap::new()));
+        let read = json!({"rows": [{"key": KEY, "title": "t", "mine": mine, "components": [],
+            "status": "In Progress", "category": crate::read::PROGRESS}]});
+        let step = Check {
+            run: &parts.run(&state_dir, None),
+            now: ENDED_AT,
+        }
+        .run_with(
+            &self.reg,
+            &mut self.conn,
+            &board,
+            RoundContext {
+                prefetched: RoundFetch::Done {
+                    statuses: None,
+                    result: Ok(TicketsRead::New(read)),
+                    seconds: 0.0,
+                },
+                branches: None,
+                pictures: None,
+            },
+        );
+        assert_eq!(step.state, "done", "{}", step.summary);
+    }
+
+    fn prune_a_week_later(&mut self) {
+        let past_a_week = ENDED_AT + 8 * clock::DAY;
+        door::Kept::prune(&mut self.conn, &self.reg, past_a_week, 7).unwrap();
+    }
+
+    fn question_moves(&self) -> Vec<(String, String)> {
+        door::MoveRow::of_key(&self.conn, Question::TABLE, KEY)
+            .unwrap()
+            .into_iter()
+            .map(|one| (one.event, one.by))
+            .collect()
     }
 
     fn close_its_pr(&mut self) {
@@ -256,8 +310,7 @@ fn a_question_does_not_come_back_once_the_ended_step_is_cleaned_up() {
     world.ask();
     world.end("done");
 
-    let past_a_week = ENDED_AT + 8 * clock::DAY;
-    door::Kept::prune(&mut world.conn, &world.reg, past_a_week, 7).unwrap();
+    world.prune_a_week_later();
 
     assert_eq!(Ticket::of(&world.conn, KEY).kept_state(), None);
     assert_eq!(Question::asked(&world.conn, KEY), None);
@@ -302,16 +355,90 @@ fn a_question_asked_after_the_ticket_is_not_yours_shows_and_takes_an_answer() {
     shows_and_takes_an_answer_after("not_yours");
 }
 
-#[test]
-fn a_question_an_older_version_left_open_at_the_end_stays_hidden() {
-    let mut world = World::at_build("left-asked");
-    world.ask();
-    for event in ["pr_opened", "merged", "delivered", "in_jira"] {
+fn left_open_by_an_older_version(end: &str) -> World {
+    let mut world = World::at_build(&format!("left-asked-{end}"));
+    world.ask_round();
+    keep::Keep::on(&world.conn)
+        .note_put(Question::REPLY, KEY, "a reply")
+        .unwrap();
+    let to_the_end: &[&str] = match end {
+        "done" => &["pr_opened", "merged", "delivered", "in_jira"],
+        "over" => &["pr_opened", "pr_closed"],
+        "not_yours" => &["reassigned"],
+        other => panic!("no way to end at {other}"),
+    };
+    for event in to_the_end {
         world.stepped(event, "check");
     }
-    assert_eq!(Ticket::of(&world.conn, KEY).kept_state(), Some("done"));
+    assert_eq!(Ticket::of(&world.conn, KEY).kept_state(), Some(end));
     assert_eq!(world.state(), Some(Question::Asked));
     assert_eq!(Question::asked(&world.conn, KEY), None);
+    world
+}
+
+fn is_closed_by_the_next_check(end: &str) {
+    let mut world = left_open_by_an_older_version(end);
+    let mine = end != "not_yours";
+
+    world.whole_check(mine);
+    assert_eq!(world.state(), Some(Question::Answered));
+    assert_eq!(world.reply_kept(), None);
+    assert_eq!(world.ask_shown_open(), false);
+    let closed = world.question_moves();
+    assert_eq!(closed.last(), Some(&("answer".into(), "app".into())));
+
+    world.whole_check(mine);
+    assert_eq!(world.question_moves(), closed);
+}
+
+#[test]
+fn a_question_an_older_version_left_open_at_the_end_stays_hidden() {
+    let mut world = left_open_by_an_older_version("done");
+
+    world.whole_check(true);
+    world.prune_a_week_later();
+
+    assert_eq!(Ticket::of(&world.conn, KEY).kept_state(), None);
+    assert_eq!(Question::asked(&world.conn, KEY), None);
+}
+
+#[test]
+fn a_check_closes_the_question_an_older_version_left_on_a_done_ticket() {
+    is_closed_by_the_next_check("done");
+}
+
+#[test]
+fn a_check_closes_the_question_an_older_version_left_on_a_ticket_that_is_over() {
+    is_closed_by_the_next_check("over");
+}
+
+#[test]
+fn a_check_closes_the_question_an_older_version_left_on_a_ticket_not_yours() {
+    is_closed_by_the_next_check("not_yours");
+}
+
+#[test]
+fn a_question_left_open_at_the_end_stays_hidden_when_its_ticket_is_yours_again() {
+    let mut world = left_open_by_an_older_version("not_yours");
+
+    world.whole_check(true);
+
+    assert_eq!(Ticket::of(&world.conn, KEY).kept_state(), Some("plan"));
+    assert_eq!(Question::asked(&world.conn, KEY), None);
+}
+
+#[test]
+fn a_check_leaves_a_question_its_session_went_past_on_a_ticket_that_runs() {
+    let mut world = World::at_build("went-past");
+    world.ask();
+    world.stepped("test", "session:S");
+    let before = world.question_moves();
+    assert_eq!(Question::asked(&world.conn, KEY), None);
+
+    world.whole_check(true);
+
+    assert_eq!(world.state(), Some(Question::Asked));
+    assert_eq!(world.question_moves(), before);
 }
 
 #[test]
@@ -320,11 +447,10 @@ fn a_question_asked_after_the_end_stays_open_through_the_next_check_and_the_clea
     world.end("done");
     world.ask();
 
-    world.check(true, crate::read::DONE);
+    world.whole_check(true);
     assert!(Question::asked(&world.conn, KEY).is_some());
 
-    let past_a_week = ENDED_AT + 8 * clock::DAY;
-    door::Kept::prune(&mut world.conn, &world.reg, past_a_week, 7).unwrap();
+    world.prune_a_week_later();
     assert_eq!(Ticket::of(&world.conn, KEY).kept_state(), None);
     assert!(Question::asked(&world.conn, KEY).is_some());
 }

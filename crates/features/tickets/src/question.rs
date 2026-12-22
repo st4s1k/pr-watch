@@ -15,6 +15,7 @@ use prw_store::chat::Chat;
 use prw_store::door::{self, Machine};
 use prw_store::keep;
 use prw_store::registry::Registry;
+use prw_store::shell::Shell;
 use prw_store::store::Db;
 use prw_types::clock;
 use serde_json::{json, Value};
@@ -145,6 +146,27 @@ impl Question {
                 key: key.to_string(),
             },
         ]
+    }
+
+    pub(crate) fn close_left_open(reg: &Registry, conn: &mut Db, now: i64) -> Result<(), Error> {
+        for (key, kept) in door::Kept::table(conn, Self::TABLE)? {
+            let question = Machine::<Question>::of(&key, Some(kept));
+            let left_open = question.state() == Some(Question::Asked)
+                && Self::ticket_ended(conn, &key)
+                && Self::stale(conn, &key);
+            if !left_open {
+                continue;
+            }
+            let closing = Self::closed_by_end(&key, question.version());
+            match (Shell { reg, now }).commit(conn, &closing) {
+                Ok(_) => crate::round::Round::mirror(conn, &key, now),
+                Err(why) => log::action(&format!(
+                    "tickets: {key}: question not closed: {}",
+                    why.into_failure()
+                )),
+            }
+        }
+        Ok(())
     }
 
     pub fn asked(conn: &Db, key: &str) -> Option<String> {

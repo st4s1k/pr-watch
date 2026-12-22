@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The question of a ticket that ended before an update does not come back
+
+- **Fixed** A ticket that ended under an older version could keep its question open, out of sight. A week later the question stood under **Waiting for you**, once for each such ticket. Now the next check closes it.
+
 ### The support file also hides a reference repo's name in the errors list, and is written faster with many repos
 
 - **Fixed** The support file now also hides the name of a reference repo that PR Watch could not fetch. Before, the errors list in the file still showed it. A folder written with `~` is hidden in its whole path too, also when PR Watch does not know your home folder. With many repos the file is written faster.

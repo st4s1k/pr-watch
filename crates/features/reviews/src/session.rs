@@ -569,10 +569,10 @@ impl<'a> SessionWords<'a> {
             .map_or(StopCause::Unknown, |lock| lock.stop_cause(ctx.conn, &key));
         let stopped_early = held.is_some() && !ReviewPass::of(&key).end_pending(ctx);
         let off = match lock {
-            Some(lock) => {
+            Some(mut lock) => {
                 let stop = if stopped_early {
                     let stop = Stops::judge(ctx, &key, cause)?;
-                    Lock::record_stop(ctx.conn, &key, stop)?;
+                    lock.put_stopped(ctx.conn, &key, stop)?;
                     stop
                 } else {
                     lock.kept_stop(ctx.conn, &key)?

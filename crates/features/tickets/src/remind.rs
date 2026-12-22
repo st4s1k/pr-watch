@@ -153,7 +153,7 @@ impl Remind<'_> {
         for session in Record::live(conn).unwrap_or_default() {
             let def = sessions.and_then(|table| table.state(&session.state));
             if let Some(def) = def.filter(|def| def.reminds()) {
-                let since = session.event_at.max(session.began);
+                let since = session.last_sign();
                 waiting.push(Waiting {
                     tbl: "session".into(),
                     word: prw_sessions::Session::state_word(&session.state),

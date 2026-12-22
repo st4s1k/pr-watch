@@ -144,3 +144,62 @@ fn the_end_of_a_review_beats_its_pr_and_a_failed_post_does_not() {
     });
     assert_eq!(Beats::new(&w.conn).of_owner(KEY), ended);
 }
+
+const RESUMED: i64 = NOW + 60;
+const OVER_BEFORE: Option<(&str, i64)> = Some(("ended", RESUMED - 1));
+
+fn lost_while_you_paused(
+    name: &str,
+    moves: &[(PassEvent, Who)],
+    session: Option<(&str, i64)>,
+) -> bool {
+    let mut w = World::new(name);
+    w.picture(&with_words(false, &[]));
+    w.running("s1");
+    let session = session
+        .map(|(state, event_at)| w.live("s1", prw_core::session::Kind::Review, state, event_at));
+    w.ctx(|_, _, _, ctx| {
+        ctx.now = RESUMED;
+        let pass = ReviewPass::of(KEY);
+        for (event, who) in moves {
+            pass.advance(ctx, *event, *who).unwrap();
+        }
+        pass.lost_while_you_paused(ctx, session.as_ref()).unwrap()
+    })
+}
+
+#[test]
+fn only_a_session_over_before_the_end_of_your_pause_was_lost_in_it() {
+    const YOURS: &[(PassEvent, Who)] =
+        &[(PassEvent::Pause, Who::You), (PassEvent::Resume, Who::App)];
+    const APPS: &[(PassEvent, Who)] =
+        &[(PassEvent::Pause, Who::App), (PassEvent::Resume, Who::You)];
+    const APPS_AFTER_YOURS: &[(PassEvent, Who)] = &[
+        (PassEvent::Pause, Who::You),
+        (PassEvent::Resume, Who::You),
+        (PassEvent::Pause, Who::App),
+        (PassEvent::Resume, Who::App),
+    ];
+    const NOT_RESUMED: &[(PassEvent, Who)] = &[(PassEvent::Pause, Who::You)];
+    const STARTED_ANEW: &[(PassEvent, Who)] = &[
+        (PassEvent::Pause, Who::You),
+        (PassEvent::Resume, Who::You),
+        (PassEvent::Hung, Who::App),
+        (PassEvent::Again, Who::App),
+    ];
+    let cases = [
+        ("over-before", YOURS, OVER_BEFORE, true),
+        ("over-at-resume", YOURS, Some(("ended", RESUMED)), true),
+        ("record-gone", YOURS, None, true),
+        ("over-after", YOURS, Some(("ended", RESUMED + 1)), false),
+        ("lives", YOURS, Some(("working", RESUMED - 1)), false),
+        ("app-paused", APPS, OVER_BEFORE, false),
+        ("app-paused-last", APPS_AFTER_YOURS, OVER_BEFORE, false),
+        ("not-resumed", NOT_RESUMED, OVER_BEFORE, false),
+        ("started-anew", STARTED_ANEW, OVER_BEFORE, false),
+        ("never-paused", &[], OVER_BEFORE, false),
+    ];
+    for (name, moves, session, lost) in cases {
+        assert_eq!(lost_while_you_paused(name, moves, session), lost, "{name}");
+    }
+}

@@ -156,14 +156,7 @@ impl Page {
             (true, _) => "running",
         };
         let closed = (state == "open")
-            .then(|| {
-                Session::closes_at(
-                    &record.state,
-                    record.event_at.max(record.began),
-                    clock::now(),
-                    settings,
-                )
-            })
+            .then(|| Session::closes_at(&record.state, record.last_sign(), clock::now(), settings))
             .flatten();
         let ended = state == "ended" && record.event == "end";
         let has_job = !record.pr.is_empty() || !record.key.is_empty();

@@ -77,11 +77,20 @@ impl Lock {
 
     pub fn record_stop(conn: &mut Db, key: &str, stop: Stop) -> Result<(), Failure> {
         if let Some(mut lock) = Self::get(conn, key)? {
-            lock.stop = Some(stop.cause);
-            lock.again = stop.again;
-            lock.put(conn, key)?;
+            lock.put_stopped(conn, key, stop)?;
         }
         Ok(())
+    }
+
+    pub(crate) fn put_stopped(
+        &mut self,
+        conn: &mut Db,
+        key: &str,
+        stop: Stop,
+    ) -> Result<(), Failure> {
+        self.stop = Some(stop.cause);
+        self.again = stop.again;
+        self.put(conn, key)
     }
 
     pub(crate) fn stop_cause(&self, conn: &Db, key: &str) -> StopCause {

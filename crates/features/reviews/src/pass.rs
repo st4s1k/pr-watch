@@ -10,6 +10,7 @@ use prw_pr::picture::{Mark, Picture};
 use prw_pr::readat::ReadAt;
 use prw_pr::request::PullRequest;
 use prw_sessions::pulse::Pulse;
+use prw_sessions::record::Record;
 use prw_store::door::{self, Machine, MoveRow, Moved};
 use prw_store::keep;
 use prw_store::pass::{Pass, PassEvent};
@@ -388,6 +389,24 @@ impl<'a> ReviewPass<'a> {
             MoveRow::newest(ctx.conn, PASS, self.key, PassEvent::Pause.as_str())?
                 .is_some_and(|moved| moved.by == Who::You.word()),
         )
+    }
+
+    pub(crate) fn lost_while_you_paused(
+        &self,
+        ctx: &Ctx,
+        session: Option<&Record>,
+    ) -> Result<bool, Failure> {
+        let just_resumed = MoveRow::last(ctx.conn, PASS, self.key)?
+            .is_some_and(|moved| moved.event == PassEvent::Resume.as_str());
+        if !just_resumed || !self.paused_by_you(ctx)? {
+            return Ok(false);
+        }
+        let Some(kept) = door::Kept::read(ctx.conn, PASS, self.key)? else {
+            return Ok(false);
+        };
+        let resumed_at = kept.since;
+        Ok(session
+            .is_none_or(|session| session.state == "ended" && session.last_sign() <= resumed_at))
     }
 
     pub fn waits_to_try_again(&self, ctx: &Ctx, background: bool) -> Result<bool, Failure> {

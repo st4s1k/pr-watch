@@ -148,8 +148,12 @@ impl Stops {
             && keep::Keep::on(conn).note_get(STOP_WAITS, key)?.as_deref() == Some(head))
     }
 
+    pub(crate) fn allow_one_more_try(conn: &Db, key: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_del(LIMIT_STOP, key)
+    }
+
     pub fn clear(conn: &Db, key: &str) -> Result<(), Failure> {
-        keep::Keep::on(conn).note_del(LIMIT_STOP, key)?;
+        Self::allow_one_more_try(conn, key)?;
         keep::Keep::on(conn).note_del(STOP_WAITS, key)
     }
 }

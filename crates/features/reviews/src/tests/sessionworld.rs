@@ -138,6 +138,15 @@ impl World {
             ..Record::new(sid.clone())
         };
         Record::claim(&mut self.conn, &record, false).unwrap();
+        self.seen(id, state, event_at);
+        Record::get(&self.conn, &sid).unwrap().unwrap()
+    }
+
+    pub(crate) fn live_again(&mut self, id: &str, event_at: i64) {
+        self.seen(id, "working", event_at);
+    }
+
+    fn seen(&mut self, id: &str, state: &str, event_at: i64) {
         self.conn
             .write(|tx| {
                 tx.exec(
@@ -148,7 +157,6 @@ impl World {
                 )
             })
             .unwrap();
-        Record::get(&self.conn, &sid).unwrap().unwrap()
     }
 
     pub(crate) fn picture(&self, picture: &Picture) {

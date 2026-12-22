@@ -569,7 +569,7 @@ fn the_retry_after_a_release_does_not_wait_for_the_session_that_released() {
     });
 }
 
-fn released_and_tried_again(edited: Wrote) -> crate::sessionworld::World {
+fn released_and_tried_again(lock_id: &'static str, edited: Wrote) -> crate::sessionworld::World {
     use crate::sessionworld;
 
     let mut w = sessionworld::World::new("release-words");
@@ -579,7 +579,13 @@ fn released_and_tried_again(edited: Wrote) -> crate::sessionworld::World {
     w.gone_on_end();
     let mut mocks = Mocks::default();
     mocks.host.expect_review_off().returning(|_, _, _| false);
-    mocks.host.expect_reviews().returning(|_, _| Ok(vec![]));
+    mocks.host.expect_reviews().returning(|_, _| {
+        Ok(vec![HostReview {
+            state: "CHANGES_REQUESTED".into(),
+            commit: "abc1230".into(),
+            ..lock_review()
+        }])
+    });
     mocks.host.expect_facts().returning(|_, _| {
         Ok(Facts {
             open: true,
@@ -606,7 +612,7 @@ fn released_and_tried_again(edited: Wrote) -> crate::sessionworld::World {
         let claim = Claim::new("s1", "abc1230", "ann", NOW);
         Claim::take(ctx.conn, KEY, &claim, false).unwrap();
         Lock {
-            id: "9001".into(),
+            id: lock_id.into(),
             session: "s1".into(),
             head: "abc1230".into(),
             step: 3,
@@ -632,15 +638,21 @@ fn released_and_tried_again(edited: Wrote) -> crate::sessionworld::World {
 
 #[test]
 fn a_released_pass_that_is_tried_again_says_so_on_its_lock() {
-    let w = released_and_tried_again(Wrote::Done("9001".into()));
+    let w = released_and_tried_again("9001", Wrote::Done("9001".into()));
     assert!(Lock::get(&w.conn, KEY).unwrap().is_none());
 }
 
 #[test]
 fn a_lock_github_keeps_at_a_release_remembers_that_the_pass_is_tried_again() {
-    let w = released_and_tried_again(Wrote::Refused(Why("HTTP 422".into())));
-    let lock = Lock::get(&w.conn, KEY).unwrap().unwrap();
-    assert_eq!((lock.stop, lock.again), (Some(StopCause::Unknown), true));
+    for lock_id in ["9001", ""] {
+        let w = released_and_tried_again(lock_id, Wrote::Refused(Why("HTTP 422".into())));
+        let lock = Lock::get(&w.conn, KEY).unwrap().unwrap();
+        assert_eq!(
+            (lock.stop, lock.again),
+            (Some(StopCause::Unknown), true),
+            "lock id {lock_id:?}"
+        );
+    }
 }
 
 #[test]

@@ -417,6 +417,7 @@ mod paused {
     use crate::rules::pass::ByHand;
     use crate::sessionworld::{Mocks, World, KEY, NOW, PR_UNREAD};
     use crate::short::{Kind as ShortKind, CONFLICT};
+    use crate::stops::Stops;
     use prw_core::config::Settings;
     use prw_core::session::Kind;
     use prw_core::table::Who;
@@ -1331,6 +1332,124 @@ mod paused {
         assert_eq!(ended_head(&mut w), None);
         let runs = crate::runs::Runs::list(&w.conn, KEY).unwrap();
         assert_eq!(runs.len(), 1, "{runs:?}");
+        assert!(quit_mid_review(&runs), "{runs:?}");
+    }
+
+    fn resumed_by_you(w: &mut World) {
+        w.ctx(|_, _, _, ctx| {
+            let pass = ReviewPass::of(KEY);
+            pass.advance(ctx, PassEvent::Resume, Who::You).unwrap();
+            pass.resume_next(ctx, None).unwrap();
+        });
+    }
+
+    fn head_waits_for_a_push(w: &World) -> bool {
+        Stops::waits(&w.conn, KEY, "abc1230").unwrap()
+    }
+
+    fn second_try_starts(w: &mut World) {
+        session_ended(w);
+        settle(w, NOW);
+        assert_eq!(state(w), "queued");
+        next_try_starts(w);
+    }
+
+    fn next_try_starts(w: &mut World) {
+        w.ctx(|_, _, _, ctx| {
+            let pass = ReviewPass::of(KEY);
+            pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+            pass.started(ctx, ID, ByHand::No).unwrap();
+        });
+        w.live_again(ID, NOW - 60);
+    }
+
+    fn second_try_paused_by_you_loses_its_session(name: &str) -> World {
+        let mut w = World::new(name);
+        running(&mut w, &open_picture());
+        second_try_starts(&mut w);
+        w.ctx(|_, _, _, ctx| {
+            ReviewPass::of(KEY)
+                .advance(ctx, PassEvent::Pause, Who::You)
+                .unwrap();
+        });
+        session_ended(&mut w);
+        settle(&mut w, NOW);
+        assert_eq!(state(&mut w), "paused");
+        resumed_by_you(&mut w);
+        w
+    }
+
+    #[test]
+    fn a_second_try_you_paused_goes_on_first_in_a_new_session_when_its_own_is_gone() {
+        use crate::lock::Lock;
+        let mut w = second_try_paused_by_you_loses_its_session("second-try-paused");
+        Lock {
+            id: "old-lock".into(),
+            session: ID.into(),
+            head: "abc1230".into(),
+            ..Lock::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+        settle(&mut w, NOW + 60);
+
+        assert_eq!(state(&mut w), "queued");
+        let entry = Entry::get(&w.conn, KEY).unwrap();
+        assert_eq!(entry.and_then(|entry| entry.placed), Some(0));
+        assert!(!head_waits_for_a_push(&w));
+        let lock = Lock::get(&w.conn, KEY).unwrap().unwrap();
+        assert!(lock.again);
+    }
+
+    #[test]
+    fn a_second_try_you_paused_starts_only_once_more() {
+        let mut w = second_try_paused_by_you_loses_its_session("second-try-once-more");
+        settle(&mut w, NOW + 60);
+        next_try_starts(&mut w);
+        session_ended(&mut w);
+        settle(&mut w, NOW + 120);
+
+        assert_eq!(state(&mut w), "ended");
+        assert!(head_waits_for_a_push(&w));
+    }
+
+    #[test]
+    fn a_second_try_never_paused_is_given_up_when_its_session_dies() {
+        let mut w = World::new("second-try-dies");
+        running(&mut w, &open_picture());
+        second_try_starts(&mut w);
+        session_ended(&mut w);
+        settle(&mut w, NOW + 60);
+
+        assert_eq!(state(&mut w), "ended");
+        assert!(head_waits_for_a_push(&w));
+    }
+
+    #[test]
+    fn a_second_try_whose_session_dies_an_hour_after_your_resume_is_given_up() {
+        const HOUR: i64 = 3600;
+        let mut w = World::new("second-try-resumed-dies");
+        Settings::put(
+            &w.state_dir(),
+            &["auto_review", "session_minutes"],
+            serde_json::json!(240),
+        )
+        .unwrap();
+        running(&mut w, &open_picture());
+        second_try_starts(&mut w);
+        w.ctx(|_, _, _, ctx| {
+            ReviewPass::of(KEY)
+                .advance(ctx, PassEvent::Pause, Who::You)
+                .unwrap();
+        });
+        resumed_by_you(&mut w);
+        w.live_again(ID, NOW + HOUR);
+        session_ended(&mut w);
+        settle(&mut w, NOW + HOUR + 60);
+
+        assert_eq!(state(&mut w), "ended");
+        assert!(head_waits_for_a_push(&w));
+        let runs = crate::runs::Runs::list(&w.conn, KEY).unwrap();
         assert!(quit_mid_review(&runs), "{runs:?}");
     }
 

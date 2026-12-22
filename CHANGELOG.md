@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review you paused goes on also when its session is gone and it was the second try
+
+- **Fixed** A review's session can end while you have the review paused, for example because PR Watch restarted. The review now goes on in a new session at the next free worker, also when it was on its second try. Before, that second try was given up, and the PR got no review until its author pushed. If the new session stops too, the review is given up as before.
+
 ### A PR in Fixing stays there while its fix session works, also when the PR below it moved
 
 - **Fixed** You have a PR built on another of yours, and Auto-rebase is on. When PR Watch pushed the lower PR, it moved the upper one to Behind main, even while a fix session worked on it. The finished fix was then refused and waited for you. Now the upper PR stays in Fixing until its session is done, and moves after that.

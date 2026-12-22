@@ -162,6 +162,10 @@ impl Record {
             .unwrap_or_default()
     }
 
+    pub fn last_sign(&self) -> i64 {
+        self.event_at.max(self.began)
+    }
+
     pub(crate) fn lasted(
         &self,
         conn: &impl AsRx,
@@ -169,7 +173,7 @@ impl Record {
         settings: &Settings,
         now: i64,
     ) -> bool {
-        let since = self.event_at.max(self.began);
+        let since = self.last_sign();
         if self.kind != Kind::Review {
             return Session::overdue(&self.state, since, now, settings);
         }

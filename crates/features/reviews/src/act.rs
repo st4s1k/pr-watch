@@ -238,13 +238,17 @@ impl Act {
                         Claim::release(ctx.conn, &held, &id)?;
                     }
                     if wanted {
+                        let lost_in_pause = pass.lost_while_you_paused(ctx, session.as_ref())?;
+                        if lost_in_pause {
+                            Stops::allow_one_more_try(ctx.conn, &key)?;
+                        }
                         let cause = ActRule::dead_session_cause(never_began);
                         let retried =
                             hung.end_running(ctx, &key, PassEvent::Hung, Who::App, cause)?;
                         if !retried {
                             Entry::del(ctx.conn, &key)?;
                             Hold::clear(ctx.conn, &key)?;
-                        } else if state == "paused" {
+                        } else if state == "paused" || lost_in_pause {
                             if let Some(mut entry) = Entry::get(ctx.conn, &key)? {
                                 entry.placed = Some(0);
                                 entry.put(ctx.conn, &key)?;

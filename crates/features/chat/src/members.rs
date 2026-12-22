@@ -74,7 +74,7 @@ impl Member {
     }
 
     fn words(&self, text: Option<&str>) -> String {
-        let at = self.record.event_at.max(self.record.began);
+        let at = self.record.last_sign();
         let since = format!("since {}", clock::stamp(at));
         [
             Some(self.role.as_str()),

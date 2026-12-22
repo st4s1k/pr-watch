@@ -144,7 +144,10 @@ impl Pass {
     pub fn unstop(&mut self) {
         let host = HostSessions::for_tools(&self.waits.ship.q.tools);
         if Self::may_unstop(&self.waits.ship.lane.tmux(), &host) {
-            Holds::set_text(&self.state(), Kind::Stopped, &self.id(), "");
+            let id = self.id();
+            if let Err(why) = Holds::set_text(&self.state(), Kind::Stopped, &id, "") {
+                self.say(&format!("holds: {id} stop not saved: {why}"));
+            }
         }
     }
 

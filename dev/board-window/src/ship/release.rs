@@ -22,7 +22,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub trait ScanStop {
-    fn scan_pause(&self, why: &str);
+    fn scan_pause(&self, why: &str) -> Result<(), Error>;
     fn lift_scan_pause(&self);
 }
 
@@ -235,6 +235,7 @@ impl ReleaseCut {
         version: &str,
         said: &str,
         log: &str,
+        pause_err: Option<&Error>,
     ) {
         let name = Item::name_of("release-scan-stop", version);
         let when = Timestamp::from_second(clock.seconds())
@@ -242,6 +243,10 @@ impl ReleaseCut {
             .to_zoned(TimeZone::system())
             .strftime("%Y-%m-%d %H:%M")
             .to_string();
+        let pause_line = match pause_err {
+            None => "The release pause stays until a cut passes (`lift_scan_pause`).".to_string(),
+            Some(why) => format!("releases are NOT paused: {why}"),
+        };
         let body = format!(
             "# Release {version} stopped by the file scan\n\n\
              State: open, high ({version} release scan stop). Opened: {when}.\n\n\
@@ -251,7 +256,7 @@ impl ReleaseCut {
              Two ways on:\n\
              - False find: prove it in the built file, ask the maintainer for a typed yes before any change to the scan, then run `prw-dev run release again`.\n\
              - Real find: remove it from the source, then cut again.\n\n\
-             The release pause stays until a cut passes (`lift_scan_pause`).\n"
+             {pause_line}\n"
         );
         if !queue.write_topic(&name, &body) {
             queue.append_topic(
@@ -259,6 +264,25 @@ impl ReleaseCut {
                 &format!("\nStopped again ({when}): {said}, log {log}\n"),
             );
         }
+    }
+
+    fn scan_stopped(
+        clock: &dyn Clock,
+        queue: &dyn ShipQueue,
+        release: &dyn ShipRelease,
+        version: &str,
+        said: &str,
+    ) {
+        let log = release.keep_failed(version);
+        let pause = release.scan_pause(said);
+        Self::scan_stop_topic(clock, queue, version, said, &log, pause.as_ref().err());
+        let suffix = match &pause {
+            Ok(()) => String::new(),
+            Err(why) => format!("; releases are NOT paused: {why}"),
+        };
+        release.say(&format!(
+            "  release {version} stopped by the scan of its files: {said} (see {log}){suffix}"
+        ));
     }
 
     fn resume_draft(
@@ -277,12 +301,7 @@ impl ReleaseCut {
                 release.keep_symbols(version);
             }
             CutEnd::ScanStopped(said) => {
-                let log = release.keep_failed(version);
-                release.scan_pause(&said);
-                Self::scan_stop_topic(clock, queue, version, &said, &log);
-                release.say(&format!(
-                    "  release {version} stopped by the scan of its files: {said} (see {log})"
-                ));
+                Self::scan_stopped(clock, queue, release, version, &said);
             }
             CutEnd::Failed => {
                 let log = release.keep_failed(version);
@@ -318,12 +337,8 @@ impl ReleaseCut {
                     return;
                 }
                 CutEnd::ScanStopped(said) => {
-                    let log = release.keep_failed(next);
-                    release.scan_pause(&said);
-                    Self::scan_stop_topic(clock, queue, next, &said, &log);
-                    return release.say(&format!(
-                        "  release {next} stopped by the scan of its files: {said} (see {log})"
-                    ));
+                    Self::scan_stopped(clock, queue, release, next, &said);
+                    return;
                 }
                 CutEnd::Failed => {}
             }

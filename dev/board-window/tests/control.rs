@@ -731,13 +731,13 @@ fn set_hold_keeps_both_of_two_writers_and_resume_clears_the_top_pause() {
             let state = &state;
             s.spawn(move || {
                 for i in 0..20 {
-                    Holds::set(state, Kind::Waiting, &format!("{who}{i}"), &json!("why"));
+                    Holds::set(state, Kind::Waiting, &format!("{who}{i}"), &json!("why")).unwrap();
                 }
             });
         }
     });
     assert_eq!(lab.holds()["waiting"].as_object().unwrap().len(), 40);
-    Holds::set(&state, Kind::Paused, "all", &json!("2026-10-07T17:00:00"));
+    Holds::set(&state, Kind::Paused, "all", &json!("2026-10-07T17:00:00")).unwrap();
     lab.run(&["resume"]);
     assert!(lab.holds()["paused"].get("all").is_none());
 }
@@ -2171,4 +2171,156 @@ fn health_with_the_compact_marks_the_image_left_shows_no_compact_line() {
         "{}",
         told.out
     );
+}
+
+#[test]
+fn pause_over_broken_holds_fails_keeps_file_ends_no_pid_and_logs_no_paused() {
+    let lab = Lab::new("pause-broken-holds", &["pr-watch-bugs"]);
+    let broken = "{\"paused\": {\"bugs\": ";
+    lab.put("holds.json", broken);
+    fs::write(lab.t.join("sessions/a.pid"), "4242\n").unwrap();
+    fs::write(lab.t.join("sessions/a.how"), "x\ny\nbugs\n").unwrap();
+    lab.living.borrow_mut().insert(4242);
+
+    let Told { code, out, err } = lab.run(&["pause", "bugs"]);
+    assert_eq!(code, 1, "out={out:?} err={err:?}");
+    assert!(
+        err.contains("not paused:") && err.contains("holds.json"),
+        "err={err:?}"
+    );
+    assert!(lab.ended.borrow().is_empty(), "ended={:?}", lab.ended);
+    assert!(
+        !lab.log().contains("paused by you") && lab.log().contains("not paused:"),
+        "log={}",
+        lab.log()
+    );
+    assert_eq!(fs::read_to_string(lab.state("holds.json")).unwrap(), broken);
+}
+
+#[test]
+fn resume_stop_after_and_stop_all_over_broken_holds_fail_and_keep_file() {
+    let broken = "{\"paused\": {\"bugs\": ";
+
+    let lab = Lab::new("resume-broken-holds", &["pr-watch-bugs"]);
+    lab.put("holds.json", broken);
+    let Told { code, err, .. } = lab.run(&["resume", "bugs"]);
+    assert_eq!(code, 1, "err={err:?}");
+    assert!(
+        err.contains("not resumed:") && err.contains("holds.json"),
+        "err={err:?}"
+    );
+    assert!(!lab.log().contains("resumed "), "log={}", lab.log());
+    assert_eq!(fs::read_to_string(lab.state("holds.json")).unwrap(), broken);
+
+    let lab = Lab::new("stop-after-broken-holds", &["pr-watch-bugs"]);
+    lab.put("holds.json", broken);
+    let Told { code, err, .. } = lab.run(&["stop-bugs"]);
+    assert_eq!(code, 1, "err={err:?}");
+    assert!(
+        err.contains("not stopped:") && err.contains("holds.json"),
+        "err={err:?}"
+    );
+    assert!(!lab.log().contains("stops after"), "log={}", lab.log());
+    assert_eq!(fs::read_to_string(lab.state("holds.json")).unwrap(), broken);
+
+    let lab = Lab::new("stop-all-broken-holds", &["pr-watch-bugs"]);
+    lab.put("holds.json", broken);
+    let Told { code, err, .. } = lab.run(&["stop-all", "after"]);
+    assert_eq!(code, 1, "err={err:?}");
+    assert!(
+        err.contains("not stopped:") && err.contains("holds.json"),
+        "err={err:?}"
+    );
+    assert!(!lab.state("STOPPED").exists());
+    assert!(lab.calls().is_empty(), "calls={:?}", lab.calls());
+    assert!(!lab.log().contains("Stop pressed"), "log={}", lab.log());
+    assert_eq!(fs::read_to_string(lab.state("holds.json")).unwrap(), broken);
+}
+
+#[test]
+fn start_over_broken_holds_still_starts_everything_and_says_stops_not_cleared() {
+    let lab = Lab::new("start-broken-holds", &[]);
+    let broken = "{\"stopped\": {\"bugs\": ";
+    lab.put(
+        "STOPPED",
+        "2026-10-07T18:02:00 after\nended 2026-10-07T18:03:00\n",
+    );
+    lab.put("holds.json", broken);
+
+    let Told { code, out, .. } = lab.run(&["start"]);
+    assert_eq!(code, 0, "out={out:?}");
+    assert!(!lab.state("STOPPED").exists());
+    assert!(
+        out.contains("the stops in state/holds.json could not be taken back:"),
+        "out={out:?}"
+    );
+    assert!(
+        lab.log()
+            .contains("the stops in state/holds.json could not be taken back:"),
+        "log={}",
+        lab.log()
+    );
+    assert!(
+        lab.calls()
+            .iter()
+            .any(|c| c.starts_with("start pr-watch-queue ")),
+        "calls={:?}",
+        lab.calls()
+    );
+    assert_eq!(fs::read_to_string(lab.state("holds.json")).unwrap(), broken);
+}
+
+#[test]
+fn holds_set_keeps_broken_or_unwritable_file_and_writes_missing_or_empty() {
+    let lab = Lab::new("holds-strict", &[]);
+    let state = lab.t.join("state");
+    let file = state.join("holds.json");
+
+    Holds::set(
+        &state,
+        Kind::Paused,
+        "bugs",
+        &json!({"at": "t", "why": "w"}),
+    )
+    .unwrap();
+    assert!(Holds::read(&state).paused.contains_key("bugs"));
+
+    fs::write(&file, "").unwrap();
+    Holds::set(
+        &state,
+        Kind::Paused,
+        "tools",
+        &json!({"at": "t", "why": "w"}),
+    )
+    .unwrap();
+    assert!(Holds::read(&state).paused.contains_key("tools"));
+
+    let cut = b"{\"paused\": {\"bugs\": ";
+    fs::write(&file, cut).unwrap();
+    assert!(Holds::set(&state, Kind::Paused, "app", &json!({"at": "t", "why": "w"})).is_err());
+    assert_eq!(fs::read(&file).unwrap(), cut);
+    assert!(Holds::set_text(&state, Kind::Paused, "bugs", "").is_err());
+    assert_eq!(fs::read(&file).unwrap(), cut);
+
+    let bad_utf8: &[u8] = &[0xff, 0xfe, 0x00];
+    fs::write(&file, bad_utf8).unwrap();
+    assert!(Holds::set(&state, Kind::Paused, "app", &json!({"at": "t", "why": "w"})).is_err());
+    assert_eq!(fs::read(&file).unwrap(), bad_utf8);
+
+    let array = b"[]";
+    fs::write(&file, array).unwrap();
+    assert!(Holds::set(&state, Kind::Paused, "app", &json!({"at": "t", "why": "w"})).is_err());
+    assert_eq!(fs::read(&file).unwrap(), array);
+
+    let blocked_state = lab.t.join("not-a-dir");
+    fs::write(&blocked_state, "x").unwrap();
+    let err = Holds::set(
+        &blocked_state,
+        Kind::Paused,
+        "app",
+        &json!({"at": "t", "why": "w"}),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(err.contains("holds.json"), "{err}");
 }

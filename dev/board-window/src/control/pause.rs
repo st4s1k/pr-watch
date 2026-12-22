@@ -1,6 +1,6 @@
 use super::holds::{Holds, Kind, ALL};
 use super::runners::{LoopSessions, MARK, TESTS};
-use super::{id_of, lane_named, lines, refused, tag_of, World};
+use super::{id_of, lane_named, lines, not_saved, refused, tag_of, World};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::update_record;
 use crate::cmds::lanemark::LaneMark;
@@ -87,7 +87,7 @@ impl Pauses<'_> {
             return no;
         }
         let why = why.trim();
-        Holds::set(
+        if let Err(why) = Holds::set(
             &w.dir(),
             Kind::Paused,
             &if lane.is_empty() {
@@ -96,7 +96,9 @@ impl Pauses<'_> {
                 id_of(lane)
             },
             &json!({"at": w.stamp(), "why": why}),
-        );
+        ) {
+            return not_saved(w, "paused", &why);
+        }
         if lane == "tests" {
             return self.pause_tests(why);
         }
@@ -168,16 +170,22 @@ impl Pauses<'_> {
         let top_why = Holds::read(&state).paused.get(ALL).map(|p| p.why.clone());
         let under_top = !lane.is_empty() && lane != "tests" && top_why.is_some();
         if let Some(why) = top_why.filter(|_| under_top) {
-            self.pause_others(lane, &why);
+            if let Err(why) = self.pause_others(lane, &why) {
+                return not_saved(w, "resumed", &why);
+            }
         }
         let key = if lane.is_empty() {
             ALL.to_string()
         } else {
             id_of(lane)
         };
-        Holds::set_text(&state, Kind::Paused, &key, "");
+        if let Err(why) = Holds::set_text(&state, Kind::Paused, &key, "") {
+            return not_saved(w, "resumed", &why);
+        }
         if under_top {
-            Holds::set_text(&state, Kind::Paused, ALL, "");
+            if let Err(why) = Holds::set_text(&state, Kind::Paused, ALL, "") {
+                return not_saved(w, "resumed", &why);
+            }
         }
         if !lane.is_empty()
             && Holds::read(&state)
@@ -185,8 +193,10 @@ impl Pauses<'_> {
                 .get(&id_of(lane))
                 .is_some_and(|why| why.starts_with(REACHED))
         {
+            if let Err(why) = Holds::set_wait(&state, &id_of(lane), "") {
+                return not_saved(w, "resumed", &why);
+            }
             self.mark_here(lane, "", "");
-            Holds::set_wait(&state, &id_of(lane), "");
         }
         if lane != "tests" {
             self.end_for_restart(lane);
@@ -249,22 +259,23 @@ impl Pauses<'_> {
         }
     }
 
-    fn pause_others(&self, lane: &str, why: &str) {
+    fn pause_others(&self, lane: &str, why: &str) -> Result<(), crate::Error> {
         let w = self.w;
         let paused = Holds::read(&w.dir()).paused;
-        for l in RUNNER_PAUSES
+        let keys: Vec<String> = RUNNER_PAUSES
             .iter()
             .copied()
             .chain(Self::job_ids())
             .filter(|l| *l != lane && !paused.contains_key(&id_of(l)))
-        {
-            Holds::set(
-                &w.dir(),
-                Kind::Paused,
-                &id_of(l),
-                &json!({"at": w.stamp(), "why": why}),
-            );
-        }
+            .map(id_of)
+            .collect();
+        let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
+        Holds::set_many(
+            &w.dir(),
+            Kind::Paused,
+            &refs,
+            &json!({"at": w.stamp(), "why": why}),
+        )
     }
 
     fn mark_here(&self, lane: &str, title: &str, why: &str) {

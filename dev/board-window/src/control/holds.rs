@@ -1,14 +1,16 @@
-use crate::cmds::files::update_record;
+use crate::cmds::files::{pretty, put_unique, strict_object, with_lock};
 use crate::reader::doctors::LANES;
 use crate::watchdog::pressure::PROC_WHY;
+use crate::Error;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub const ALL: &str = "all";
 pub const WATCHDOG_KEY: &str = "watchdog";
 pub(crate) use crate::reader::holds::OFF_WHY;
 const RUNNERS: usize = 5;
+const FILE: &str = "state/holds.json";
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
@@ -177,34 +179,63 @@ impl Holds {
         }
     }
 
-    pub fn set(state: &Path, kind: Kind, key: &str, value: &Value) {
-        let now: Option<Value> = match kind {
-            Kind::Paused => Self::read(state).paused.get(key).map(Pause::value),
-            Kind::Waiting => Self::read(state).waiting.get(key).map(|v| json!(v)),
-            Kind::Stopped => Self::read(state).stopped.get(key).map(Stop::value),
-        };
-        let away = value.is_null();
-        if (away && now.is_none()) || now.as_ref() == Some(value) {
-            return;
-        }
-        let _ = update_record(&state.join("holds.json"), |record| {
-            let part = record
-                .entry(kind.name())
-                .or_insert_with(|| Value::Object(Map::new()));
-            if !part.is_object() {
-                *part = Value::Object(Map::new());
+    fn update(
+        state: &Path,
+        change: impl FnOnce(&mut Map<String, Value>) -> bool,
+    ) -> Result<(), Error> {
+        let path = state.join("holds.json");
+        let lock = PathBuf::from(format!("{}.lock.d", path.display()));
+        with_lock(&lock, || {
+            let mut record = strict_object(&path, FILE)?;
+            if !change(&mut record) {
+                return Ok(());
             }
-            if let Some(part) = part.as_object_mut() {
-                if away {
-                    part.remove(key);
-                } else {
-                    part.insert(key.to_string(), value.clone());
-                }
-            }
-        });
+            put_unique(&path, &pretty(&Value::Object(record)))
+        })
+        .map_err(|e| Error::Failed(format!("{FILE}: {e}")))?
     }
 
-    pub fn set_text(state: &Path, kind: Kind, key: &str, text: &str) {
+    pub fn set_many(state: &Path, kind: Kind, keys: &[&str], value: &Value) -> Result<(), Error> {
+        let away = value.is_null();
+        Self::update(state, |record| {
+            let mut changed = false;
+            for key in keys {
+                let existing = record
+                    .get(kind.name())
+                    .and_then(Value::as_object)
+                    .and_then(|part| part.get(*key));
+                let same = if away {
+                    existing.is_none()
+                } else {
+                    existing == Some(value)
+                };
+                if same {
+                    continue;
+                }
+                let part = record
+                    .entry(kind.name())
+                    .or_insert_with(|| Value::Object(Map::new()));
+                if !part.is_object() {
+                    *part = Value::Object(Map::new());
+                }
+                if let Some(part) = part.as_object_mut() {
+                    if away {
+                        part.remove(*key);
+                    } else {
+                        part.insert((*key).to_string(), value.clone());
+                    }
+                    changed = true;
+                }
+            }
+            changed
+        })
+    }
+
+    pub fn set(state: &Path, kind: Kind, key: &str, value: &Value) -> Result<(), Error> {
+        Self::set_many(state, kind, &[key], value)
+    }
+
+    pub fn set_text(state: &Path, kind: Kind, key: &str, text: &str) -> Result<(), Error> {
         Self::set(
             state,
             kind,
@@ -214,11 +245,11 @@ impl Holds {
             } else {
                 json!(text)
             },
-        );
+        )
     }
 
-    pub fn set_wait(state: &Path, key: &str, why: &str) {
-        Self::set_text(state, Kind::Waiting, key, why);
+    pub fn set_wait(state: &Path, key: &str, why: &str) -> Result<(), Error> {
+        Self::set_text(state, Kind::Waiting, key, why)
     }
 }
 

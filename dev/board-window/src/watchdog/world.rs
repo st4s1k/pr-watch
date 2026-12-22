@@ -59,6 +59,7 @@ pub struct Real {
     pub panes: fn() -> Vec<(String, String)>,
     host: Box<dyn SessionHost>,
     kept: RefCell<Kept>,
+    holds_err: RefCell<String>,
 }
 
 impl Real {
@@ -107,6 +108,7 @@ impl Real {
             },
             host,
             kept: RefCell::new(Kept::default()),
+            holds_err: RefCell::new(String::new()),
         }
     }
 
@@ -116,6 +118,21 @@ impl Real {
 
     fn control<T>(&self, run: impl FnOnce(&crate::control::World) -> T) -> T {
         World::real_on(&self.tools, self.host.as_ref(), Who::Claude, run)
+    }
+
+    fn note_holds(&self, what: &str, result: Result<(), Error>) {
+        match result {
+            Ok(()) => self.holds_err.borrow_mut().clear(),
+            Err(err) => {
+                let line = format!("holds: {what} not saved: {err}");
+                let mut last = self.holds_err.borrow_mut();
+                if *last != line {
+                    last.clone_from(&line);
+                    drop(last);
+                    self.say(&line);
+                }
+            }
+        }
     }
 }
 
@@ -192,7 +209,10 @@ impl WatchState for Real {
     }
 
     fn keep_stop(&self, id: &str, stop: &Stop) {
-        Holds::set(&self.state(), Kind::Stopped, id, &stop.value());
+        self.note_holds(
+            &format!("{id} stop"),
+            Holds::set(&self.state(), Kind::Stopped, id, &stop.value()),
+        );
     }
 
     fn set_pause(&self, key: &str, why: Option<&str>) {
@@ -204,7 +224,10 @@ impl WatchState for Real {
             }
             .value()
         });
-        Holds::set(&self.state(), Kind::Paused, key, &value);
+        self.note_holds(
+            &format!("{key} pause"),
+            Holds::set(&self.state(), Kind::Paused, key, &value),
+        );
     }
 
     fn read_topic(&self, name: &str) -> String {

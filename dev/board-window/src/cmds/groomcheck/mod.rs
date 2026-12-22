@@ -8,11 +8,10 @@ use self::checks::Flag;
 use self::sweep::{due, key, Seen, Sweep};
 pub use self::tend::tend_at;
 use self::world::{load, Place, World};
-use super::files::{say, update_record};
+use super::files::{say, strict_object, update_record};
 use super::overlap::files;
 use crate::cmds::devhome::DevHome;
 use crate::control::SessionHost;
-use crate::error::IoAt;
 use crate::program::Program;
 use crate::reader::items::{dots_off, Kind, Size};
 use crate::reader::jobclock;
@@ -22,7 +21,6 @@ use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::fs;
 use std::hash::BuildHasher;
-use std::io::ErrorKind;
 use std::path::Path;
 
 const USAGE: &str = "usage: groom-check [tick | tend | add <title>... | sweep [--now] | start]";
@@ -40,11 +38,7 @@ fn state_file(tools: &Path) -> std::path::PathBuf {
 }
 
 fn record(tools: &Path) -> Result<Map<String, Value>, Error> {
-    let text = match fs::read_to_string(state_file(tools)) {
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Map::new()),
-        read => read.at(RECORD)?,
-    };
-    serde_json::from_str(&text).map_err(|e| Error::Unread(format!("{RECORD} does not parse: {e}")))
+    strict_object(&state_file(tools), RECORD)
 }
 
 fn say_once(tools: &Path, line: &str) {

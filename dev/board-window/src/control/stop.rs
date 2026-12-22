@@ -5,7 +5,7 @@ use super::runners::{
 };
 use super::start::STOPPED;
 use super::worker::{LaneWorker, BUILD_LANES};
-use super::{lines, refused, World};
+use super::{lines, not_saved, refused, World};
 use crate::cmds::docsweep::sweep::DOCS_SWEEP;
 use crate::cmds::files;
 use crate::cmds::groomcheck::SWEEP;
@@ -130,18 +130,21 @@ impl StopAll<'_> {
         }
         let why = why.trim();
         let _ = std::fs::create_dir_all(w.dir());
+        if how == "after" {
+            let ids: Vec<&str> = LANES.iter().take(RUNNERS).map(|l| l.0).collect();
+            if let Err(why) = Holds::set_many(
+                &w.dir(),
+                Kind::Stopped,
+                &ids,
+                &json!({"at": w.stamp(), "why": why, "by": "you"}),
+            ) {
+                return not_saved(w, "stopped", &why);
+            }
+        }
         let _ = std::fs::write(w.state(STOPPED), format!("{} {how}\n", w.stamp()));
         if how == "now" {
             self.say("Stop pressed (now): a push, a release or a tools merge under way finishes, then everything ends");
         } else {
-            for id in LANES.iter().take(RUNNERS).map(|l| l.0) {
-                Holds::set(
-                    &w.dir(),
-                    Kind::Stopped,
-                    id,
-                    &json!({"at": w.stamp(), "why": why, "by": "you"}),
-                );
-            }
             let line = "Stop pressed (after the current items): each loop finishes its item, then everything ends";
             self.say(&if why.is_empty() {
                 line.to_string()

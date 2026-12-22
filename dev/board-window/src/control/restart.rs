@@ -62,12 +62,15 @@ impl Restarts<'_> {
         for name in names {
             w.touch(&format!("{MARK}{name}"));
             if LaneWorker::of_tmux(name).is_some() {
-                Holds::set(
+                let key = LoopSessions::key_of(name);
+                if let Err(why) = Holds::set(
                     &w.dir(),
                     Kind::Stopped,
-                    LoopSessions::key_of(name),
+                    key,
                     &json!({"at": w.stamp(), "why": RESTART_WHY}),
-                );
+                ) {
+                    w.say(&format!("holds: {key} stop not saved: {why}"));
+                }
             }
         }
         if names.is_empty() {
@@ -149,7 +152,9 @@ impl Restarts<'_> {
         let w = self.w;
         for (key, stop) in Holds::read(&w.dir()).stopped {
             if !stop.by_you && stop.why == RESTART_WHY {
-                Holds::set_text(&w.dir(), Kind::Stopped, &key, "");
+                if let Err(why) = Holds::set_text(&w.dir(), Kind::Stopped, &key, "") {
+                    w.say(&format!("holds: {key} stop not saved: {why}"));
+                }
             }
         }
     }

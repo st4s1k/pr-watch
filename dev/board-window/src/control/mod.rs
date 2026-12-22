@@ -288,3 +288,9 @@ pub(crate) fn refused(mut line: String) -> Told {
         err: String::new(),
     }
 }
+
+pub(crate) fn not_saved(w: &World, what: &str, why: &Error) -> Told {
+    let line = format!("not {what}: {why}");
+    w.say(&line);
+    Told::failed(1, line)
+}

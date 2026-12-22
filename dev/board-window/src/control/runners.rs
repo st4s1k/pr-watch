@@ -2,7 +2,7 @@ use super::health::{watchdog_dead, watchdog_look_of};
 use super::holds::{Holds, Kind, OFF_WHY, WATCHDOG_KEY};
 use super::start::STOPPED;
 use super::worker::{LaneWorker, BUILD_LANES};
-use super::{lines, tag_of, World};
+use super::{lines, not_saved, tag_of, World};
 use crate::cmds::files::{update_record, Who};
 use crate::cmds::told::Told;
 use crate::program::{Program, UTILITY};
@@ -173,7 +173,10 @@ impl LoopSessions<'_> {
 
     pub(crate) fn start_loop(&self, name: &str, command: &str) {
         let w = self.w;
-        Holds::set_wait(&w.dir(), Self::key_of(name), "");
+        let key = Self::key_of(name);
+        if let Err(why) = Holds::set_wait(&w.dir(), key, "") {
+            w.say(&format!("holds: {key} wait not saved: {why}"));
+        }
         if !w.host.has(name) {
             w.host.start(name, command);
         }
@@ -187,8 +190,12 @@ impl LoopSessions<'_> {
         w.remove(&format!("{MARK}{name}"));
         if LaneWorker::of_tmux(name).is_none_or(|b| b.n < 2) {
             let id = Self::key_of(name);
-            Holds::set_text(&w.dir(), Kind::Stopped, id, "");
-            Holds::set_wait(&w.dir(), id, "");
+            if let Err(why) = Holds::set_text(&w.dir(), Kind::Stopped, id, "") {
+                w.say(&format!("holds: {id} stop not saved: {why}"));
+            }
+            if let Err(why) = Holds::set_wait(&w.dir(), id, "") {
+                w.say(&format!("holds: {id} wait not saved: {why}"));
+            }
         }
         w.host.start(
             name,
@@ -223,13 +230,18 @@ impl LoopSessions<'_> {
             return Told::failed(2, format!("usage: prw-dev run {command}"));
         };
         let key = Self::key_of(name);
+        let mut out = vec![];
         if w.by != Who::Autoscale
             && Holds::read(&w.dir())
                 .stopped
                 .get(key)
                 .is_some_and(|stop| stop.by_you)
         {
-            Holds::set_text(&w.dir(), Kind::Stopped, key, "");
+            if let Err(why) = Holds::set_text(&w.dir(), Kind::Stopped, key, "") {
+                let note = format!("the stops in state/holds.json could not be taken back: {why}");
+                w.say(&note);
+                out.push(note);
+            }
         }
         self.start_lane(name, "");
         w.say(&format!(
@@ -237,7 +249,8 @@ impl LoopSessions<'_> {
             Self::tag_of_tmux(name),
             w.who()
         ));
-        lines(&[format!("{said}: {}", super::attach_hint(name))])
+        out.push(format!("{said}: {}", super::attach_hint(name)));
+        lines(&out)
     }
 
     pub(crate) fn start_tests(&self) -> Told {
@@ -255,12 +268,14 @@ impl LoopSessions<'_> {
             return Told::failed(2, format!("usage: prw-dev run {command}"));
         };
         let why = why.trim();
-        Holds::set(
+        if let Err(why) = Holds::set(
             &w.dir(),
             Kind::Stopped,
             Self::key_of(name),
             &json!({"at": w.stamp(), "why": why, "by": "you"}),
-        );
+        ) {
+            return not_saved(w, "stopped", &why);
+        }
         w.remove(&format!("{MARK}{name}"));
         for mark in w.named(&format!("{MARK}{name}-")) {
             w.remove(&mark);
@@ -302,7 +317,9 @@ impl LoopSessions<'_> {
         let Some((_, name, what)) = OFFS.iter().find(|o| o.0 == command) else {
             return Told::failed(2, format!("usage: prw-dev run {command}"));
         };
-        Holds::set_wait(&w.dir(), Self::key_of(name), OFF_WHY);
+        if let Err(why) = Holds::set_wait(&w.dir(), Self::key_of(name), OFF_WHY) {
+            return not_saved(w, "stopped", &why);
+        }
         w.host.kill(name);
         if *name == WATCHDOG {
             self.forget_seen();

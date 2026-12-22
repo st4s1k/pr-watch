@@ -141,6 +141,17 @@ pub fn object(path: &Path) -> Map<String, Value> {
     }
 }
 
+pub fn strict_object(path: &Path, name: &str) -> Result<Map<String, Value>, Error> {
+    let text = match fs::read_to_string(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Map::new()),
+        read => read.at(name)?,
+    };
+    if text.trim().is_empty() {
+        return Ok(Map::new());
+    }
+    serde_json::from_str(&text).map_err(|e| Error::Unread(format!("{name} does not parse: {e}")))
+}
+
 pub fn update_record(
     path: &Path,
     change: impl FnOnce(&mut Map<String, Value>),

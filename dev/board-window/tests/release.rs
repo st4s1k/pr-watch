@@ -740,7 +740,7 @@ fn real_scan_pause_writes_holds_and_lifts_only_scan_set_pause() {
     fs::create_dir_all(&state).unwrap();
     let w = Real::at(&tools, "");
 
-    w.scan_pause("STOP: secret in DMG");
+    w.scan_pause("STOP: secret in DMG").unwrap();
     assert!(Holds::paused_by_scan(&state, "release"));
     let got = Holds::read(&state);
     assert_eq!(
@@ -760,7 +760,8 @@ fn real_scan_pause_writes_holds_and_lifts_only_scan_set_pause() {
         Kind::Paused,
         "release",
         &serde_json::json!({"at": "2026-12-19T10:00:00", "why": "by hand"}),
-    );
+    )
+    .unwrap();
     assert!(!Holds::paused_by_scan(&state, "release"));
     w.lift_scan_pause();
     assert_eq!(
@@ -2499,4 +2500,50 @@ fn failed_cut_opens_no_scan_stop_topic() {
     w.cuts = vec![CutEnd::Failed];
     shipkit::release_cut(&mut w);
     assert_eq!(w.topics, Vec::new());
+}
+
+#[test]
+fn scan_pause_failure_says_releases_are_not_paused_and_keeps_broken_holds() {
+    use prw_dev::cmds::devhome::DevHome;
+    use prw_dev::ship::release::ScanStop;
+    use prw_dev::ship::world::Real;
+
+    let queueworld::World { clone, .. } = queueworld::world("real-scan-pause-broken");
+    let tools = clone.join("dev");
+    let state = DevHome::of(&tools).join("state");
+    fs::create_dir_all(&tools).unwrap();
+    fs::create_dir_all(&state).unwrap();
+    let broken = "{\"paused\": {\"bugs\": ";
+    fs::write(state.join("holds.json"), broken).unwrap();
+    let real = Real::at(&tools, "");
+    let err = real
+        .scan_pause("STOP: secret in DMG")
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("holds.json"), "{err}");
+    assert_eq!(
+        fs::read_to_string(state.join("holds.json")).unwrap(),
+        broken
+    );
+
+    let mut w = kit();
+    w.heads = vec!["main0".into()];
+    w.cuts = vec![CutEnd::ScanStopped("STOP: secret in DMG".into())];
+    w.scan_pause_error = Some("state/holds.json does not parse: EOF".into());
+    shipkit::release_cut(&mut w);
+
+    assert_eq!(w.release_pause, None);
+    let lines = told(&w);
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("releases are NOT paused: state/holds.json does not parse")),
+        "{lines:?}"
+    );
+    assert_eq!(w.topics.len(), 1);
+    let (_, body) = &w.topics[0];
+    assert!(
+        body.contains("releases are NOT paused: state/holds.json does not parse"),
+        "{body}"
+    );
 }

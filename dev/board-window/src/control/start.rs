@@ -6,6 +6,7 @@ use super::worker::LaneWorker;
 use super::{attach_hint, lines, World};
 use crate::cmds::told::Told;
 use crate::reader::doctors::{LANES, RUNNERS};
+use serde_json::Value;
 
 pub(crate) const STOPPED: &str = "STOPPED";
 const ENDING: u32 = 60;
@@ -17,10 +18,13 @@ pub(crate) struct Starts<'a> {
 impl Starts<'_> {
     pub(crate) fn start(&self, first: &str) -> Told {
         let _ = std::fs::create_dir_all(self.w.dir());
-        if self.w.there(STOPPED) {
-            self.start_again();
+        let note = self.w.there(STOPPED).then(|| self.start_again()).flatten();
+        let mut told = self.start_all(first);
+        if let Some(note) = note {
+            told.out.push_str(&note);
+            told.out.push('\n');
         }
-        self.start_all(first)
+        told
     }
 
     pub(crate) fn boot(&self) -> Told {
@@ -31,7 +35,7 @@ impl Starts<'_> {
         self.start_all("")
     }
 
-    fn start_again(&self) {
+    fn start_again(&self) -> Option<String> {
         let w = self.w;
         for _ in 0..ENDING {
             let stopped = w.read(STOPPED);
@@ -44,10 +48,15 @@ impl Starts<'_> {
         }
         w.host.kill(STOP);
         w.remove(STOPPED);
-        for id in LANES.iter().take(RUNNERS).map(|l| l.0) {
-            Holds::set_text(&w.dir(), Kind::Stopped, id, "");
+        let ids: Vec<&str> = LANES.iter().take(RUNNERS).map(|l| l.0).collect();
+        let note = Holds::set_many(&w.dir(), Kind::Stopped, &ids, &Value::Null)
+            .err()
+            .map(|why| format!("the stops in state/holds.json could not be taken back: {why}"));
+        if let Some(note) = &note {
+            w.say(note);
         }
         w.say("stop: Start pressed: everything starts again");
+        note
     }
 
     fn start_all(&self, first: &str) -> Told {

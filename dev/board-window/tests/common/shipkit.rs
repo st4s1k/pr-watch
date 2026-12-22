@@ -65,6 +65,7 @@ pub struct Kit {
     pub release_state_errors: BTreeMap<String, String>,
     pub resumes: Vec<CutEnd>,
     pub release_pause: Option<(String, bool)>,
+    pub scan_pause_error: Option<String>,
     pub heads: Vec<String>,
     pub item: (String, String),
     pub matches: fn(&str) -> bool,
@@ -185,6 +186,7 @@ pub fn kit() -> Kit {
         release_state_errors: BTreeMap::new(),
         resumes: vec![],
         release_pause: None,
+        scan_pause_error: None,
         heads: vec![],
         item: ("First item.".into(), "first-item".into()),
         matches: |_| true,
@@ -781,8 +783,12 @@ impl CutLock for Roles {
 }
 
 impl ScanStop for Roles {
-    fn scan_pause(&self, why: &str) {
+    fn scan_pause(&self, why: &str) -> Result<(), Error> {
+        if let Some(err) = self.borrow().scan_pause_error.clone() {
+            return Err(Error::Unread(err));
+        }
         self.borrow_mut().release_pause = Some((why.trim().to_string(), true));
+        Ok(())
     }
     fn lift_scan_pause(&self) {
         let mut w = self.borrow_mut();

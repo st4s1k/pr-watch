@@ -77,6 +77,7 @@ pub struct Real {
     tmux: String,
     gemini: RefCell<Option<String>>,
     wake: OnceCell<HoldWake>,
+    holds_err: RefCell<String>,
 }
 
 impl Real {
@@ -192,6 +193,7 @@ impl Real {
             tmux,
             gemini: RefCell::new(None),
             wake: OnceCell::new(),
+            holds_err: RefCell::new(String::new()),
         }
     }
 
@@ -483,7 +485,19 @@ impl SessionState for Real {
 
     fn waiting(&self, why: &str) {
         if !self.pauses.is_empty() {
-            Holds::set_wait(&self.state(), &id_of(&self.pauses), why);
+            let key = id_of(&self.pauses);
+            match Holds::set_wait(&self.state(), &key, why) {
+                Ok(()) => self.holds_err.borrow_mut().clear(),
+                Err(err) => {
+                    let line = format!("holds: {key} wait not saved: {err}");
+                    let mut last = self.holds_err.borrow_mut();
+                    if *last != line {
+                        last.clone_from(&line);
+                        drop(last);
+                        self.say(&line);
+                    }
+                }
+            }
         }
     }
 

@@ -283,22 +283,20 @@ impl AddRepo {
             return None;
         }
         let mut picked = None;
-        LongList::area()
-            .max_height(theme::DIALOG_LIST)
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                LongList::new("add_repo", "Repos", "repo").show(
-                    ui,
-                    shown.len(),
-                    |at| IdSalt::new(&shown[at].repo),
-                    |ui, at| {
-                        let one = shown[at];
-                        if Self::row(ui, one, &self.mode.standing(one)) {
-                            picked = Some(one.clone());
-                        }
-                    },
-                );
-            });
+        let area = LongList::area().auto_shrink([false, true]);
+        Dialog::list(ui, area, theme::DIALOG_LIST, |ui| {
+            LongList::new("add_repo", "Repos", "repo").show(
+                ui,
+                shown.len(),
+                |at| IdSalt::new(&shown[at].repo),
+                |ui, at| {
+                    let one = shown[at];
+                    if Self::row(ui, one, &self.mode.standing(one)) {
+                        picked = Some(one.clone());
+                    }
+                },
+            );
+        });
         picked
     }
 

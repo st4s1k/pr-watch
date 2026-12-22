@@ -6,6 +6,7 @@ use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
 };
+use prw_ui::theme;
 use prw_window::app::App;
 use prw_window::panelstate::Outside;
 use prw_window::updateline::{Show, UpdateLine};
@@ -511,4 +512,79 @@ fn a_long_reason_shows_whole_where_the_top_bar_has_the_room() {
             if text.galley.text().contains("Uncommitted changes in"))
     });
     assert!(shown && !cut, "shown {shown}, cut {cut}");
+}
+
+fn with_long_notes() -> UpdateLine {
+    let mut line = button();
+    line.dialog.notes[0].lines = (0..60).map(|at| format!("- change {at}")).collect();
+    line
+}
+
+fn notes_room(harness: &Harness<'static, App>, sub: &str) -> f32 {
+    let above = harness.get_by_label(sub).rect();
+    let below = harness.get_by_label("Cancel").rect();
+    below.top() - above.bottom()
+}
+
+#[test]
+fn notes_that_come_after_the_dialog_have_their_full_height() {
+    let (prw, _seen) = Watching::new();
+    let long = with_long_notes();
+    let sub = long.dialog.sub.clone();
+    let mut harness = open(
+        "updateline-late.json",
+        prw.update_answers(vec![Err("not yet".into())]),
+    );
+    let ctx = harness.ctx.clone();
+    harness
+        .state_mut()
+        .panel_outside(Outside::Update, &ctx, 1.0);
+    harness.run_steps(4);
+    harness.get_by_label("Update available");
+    harness.state_mut().state.update.answer = Some(long);
+    harness.step();
+    let high = notes_room(&harness, &sub);
+    assert!(high >= theme::DIALOG_LIST, "the notes have {high}");
+}
+
+fn dialog_in_the_smallest_window(
+    name: &str,
+    answer: Result<UpdateLine, String>,
+) -> Harness<'static, App> {
+    let prw = Watching::new().0.update_answers(vec![answer]);
+    let mut harness = watching::window_sized(name, prw, egui::vec2(800.0, 500.0));
+    let ctx = harness.ctx.clone();
+    harness
+        .state_mut()
+        .panel_outside(Outside::Update, &ctx, 1.0);
+    harness.run_steps(8);
+    harness
+}
+
+#[test]
+fn late_notes_leave_the_dialog_in_its_place_after_one_step() {
+    let mut harness =
+        dialog_in_the_smallest_window("updateline-one-step.json", Err("not yet".into()));
+    let ends = |harness: &Harness<'static, App>| {
+        ["Update available", "Cancel"].map(|words| harness.get_by_label(words).rect())
+    };
+    harness.state_mut().state.update.answer = Some(with_long_notes());
+    harness.step();
+    let at_once = ends(&harness);
+    harness.run_steps(8);
+    assert_eq!(at_once, ends(&harness), "the title and Cancel");
+}
+
+#[test]
+fn the_update_dialog_stays_in_the_smallest_window_with_its_warnings_and_long_notes() {
+    let mut long = with_long_notes();
+    long.dialog.warnings = vec!["Uncommitted changes: commit or stash them first.".into(); 4];
+    let harness = dialog_in_the_smallest_window("updateline-small.json", Ok(long));
+    let title = harness.get_by_label("Update available").rect();
+    let cancel = harness.get_by_label("Cancel").rect();
+    let edge = theme::MODAL_EDGE + f32::from(theme::DIALOG_PAD) - 1.0;
+    assert!(
+        title.top() >= edge && cancel.bottom() <= 500.0 - edge,
+        "the dialog keeps the window's edge: {title:?} to {cancel:?}"
+    );
 }

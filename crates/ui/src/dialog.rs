@@ -1,7 +1,14 @@
+use crate::parts::drawn_height;
 use crate::theme;
-use egui::{Context, Id, Modal, ModalResponse, Ui, Vec2};
+use egui::{Context, Id, Modal, ModalResponse, ScrollArea, Ui, Vec2};
 
 pub struct Dialog;
+
+#[derive(Clone, Copy)]
+struct DrawnList {
+    pass: u64,
+    height: f32,
+}
 
 impl Dialog {
     pub fn modal(ctx: &Context, id: Id) -> Modal {
@@ -28,5 +35,46 @@ impl Dialog {
     pub fn room(ctx: &Context) -> Vec2 {
         let edge = theme::MODAL_EDGE + f32::from(theme::DIALOG_PAD);
         ctx.content_rect().size() - Vec2::splat(edge + edge)
+    }
+
+    pub fn list<T>(ui: &mut Ui, area: ScrollArea, most: f32, rows: impl FnOnce(&mut Ui) -> T) -> T {
+        let id = ui.layer_id().id.with("dialog-list");
+        let last = DrawnList::last(ui.ctx(), id);
+        let room = last.map_or(f32::INFINITY, |last| last.room(ui));
+        let high = most.min(room).max(theme::ROW);
+        let shown = area
+            .max_height(high)
+            .min_scrolled_height(high)
+            .show(ui, rows);
+        let drawn = DrawnList {
+            pass: ui.ctx().cumulative_pass_nr(),
+            height: drawn_height(&shown),
+        };
+        ui.data_mut(|data| data.insert_temp(id, drawn));
+        if !last.is_some_and(|last| last.is_as_high_as(drawn)) {
+            ui.ctx()
+                .request_discard("a dialog is placed by the size it had before its list changed");
+            ui.ctx().request_repaint();
+        }
+        shown.inner
+    }
+}
+
+impl DrawnList {
+    fn last(ctx: &Context, id: Id) -> Option<Self> {
+        ctx.data(|data| data.get_temp::<DrawnList>(id))
+            .filter(|drawn| drawn.pass + 1 == ctx.cumulative_pass_nr())
+    }
+
+    fn is_as_high_as(self, other: Self) -> bool {
+        (self.height - other.height).abs() < f32::EPSILON
+    }
+
+    fn room(self, ui: &Ui) -> f32 {
+        let outer = ui.ctx().memory(|memory| memory.area_rect(ui.layer_id().id));
+        outer.map_or(f32::INFINITY, |outer| {
+            let around = outer.height() - self.height;
+            ui.ctx().content_rect().height() - 2.0 * theme::MODAL_EDGE - around
+        })
     }
 }

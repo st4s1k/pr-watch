@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Add repo shows its whole list again after a search with one hit
+
+- **Fixed** Four lists are as high as their rows need at once: Add repo, the notes of an update, What's new and the open Status list. Before, each kept about the height it had when it was short, with a scroll bar.
+
 ### Search shows as many hits as the window has room for
 
 - **Fixed** Search now shows as many hits as the window has room for. Before, six found PRs could show as two. A space parts each group from the one above it. A long repo name no longer hides a PR's title: the title gets its room first. Hover a cut row to read all its words.

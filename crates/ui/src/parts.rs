@@ -5,7 +5,7 @@ use egui::{
     self,
     accesskit::Role,
     pos2,
-    scroll_area::ScrollSource,
+    scroll_area::{ScrollAreaOutput, ScrollSource},
     text::{LayoutJob, TextWrapping},
     vec2, Color32, Context, CursorIcon, FontId, Image, Label, Rect, Response, RichText, ScrollArea,
     Sense, Stroke, TextWrapMode, Ui, WidgetInfo,
@@ -354,6 +354,10 @@ pub fn log_box(
     if moved != 0.0 {
         *height = (high + moved).clamp(LOG_LEAST, most);
     }
-    let shown = area.inner_rect.height().min(area.content_size.y);
-    Rect::from_min_size(area.inner_rect.min, vec2(area.inner_rect.width(), shown))
+    let size = vec2(area.inner_rect.width(), drawn_height(&area));
+    Rect::from_min_size(area.inner_rect.min, size)
+}
+
+pub(crate) fn drawn_height<T>(area: &ScrollAreaOutput<T>) -> f32 {
+    area.inner_rect.height().min(area.content_size.y)
 }

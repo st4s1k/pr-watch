@@ -2,6 +2,7 @@ use crate::common::watching::{window, Seen as Recorder, Watching};
 use eframe::egui;
 use egui_kittest::kittest::NodeT;
 use egui_kittest::{kittest::Queryable, Harness};
+use prw_ui::theme;
 use prw_window::addrepo::{AddRepo, Picked, SeenRepo};
 use prw_window::app::App;
 use prw_window::longlist::LongList;
@@ -154,27 +155,53 @@ impl Prw for Fake {
     }
 }
 
+struct SlowRead {
+    answer: Mutex<Option<Receiver<Seen>>>,
+}
+
+impl SlowRead {
+    fn new() -> (Self, Sender<Seen>) {
+        let (send, receive) = mpsc::channel();
+        let prw = SlowRead {
+            answer: Mutex::new(Some(receive)),
+        };
+        (prw, send)
+    }
+}
+
+impl Prw for SlowRead {
+    fn seen_repos(&self) -> Receiver<Seen> {
+        self.answer.lock().unwrap().take().expect("one read")
+    }
+}
+
 struct World {
     slot: Option<AddRepo>,
-    prw: Fake,
+    prw: Box<dyn Prw>,
     said: Vec<String>,
 }
 
-fn dialog<'a>(prw: Fake, filter: &str) -> Harness<'a, World> {
+const ROOMY: egui::Vec2 = egui::vec2(900.0, 600.0);
+
+fn dialog<'a>(prw: impl Prw + 'static, filter: &str) -> Harness<'a, World> {
+    dialog_in(ROOMY, prw, filter)
+}
+
+fn dialog_in<'a>(window: egui::Vec2, prw: impl Prw + 'static, filter: &str) -> Harness<'a, World> {
     let mut open = AddRepo::new();
     open.filter = filter.into();
     let world = World {
         slot: Some(open),
-        prw,
+        prw: Box::new(prw),
         said: Vec::new(),
     };
     let mut harness =
         prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
-            .with_size(egui::vec2(900.0, 600.0))
+            .with_size(window)
             .build_ui_state(
                 |ui, world: &mut World| {
                     if let Some(Picked::Watched(words)) =
-                        AddRepo::show(ui.ctx(), &mut world.slot, &world.prw)
+                        AddRepo::show(ui.ctx(), &mut world.slot, world.prw.as_ref())
                     {
                         world.said.push(words);
                     }
@@ -245,10 +272,7 @@ fn the_dialog_reads_the_repos_once_and_lists_them() {
 
 #[test]
 fn the_repo_list_draws_fewer_rows_than_it_holds() {
-    let many = (0..200)
-        .map(|at| repo(&format!("acme/repo-{at}"), false, false))
-        .collect();
-    let (prw, _) = Fake::new(vec![Ok(many)], None);
+    let (prw, _) = Fake::new(vec![Ok(numbered(200))], None);
     let harness = dialog(prw, "");
     let tally = LongList::tally(&harness.ctx);
     assert_eq!(tally.rows, 200, "the list holds every repo: {tally:?}");
@@ -256,6 +280,105 @@ fn the_repo_list_draws_fewer_rows_than_it_holds() {
         0 < tally.drawn && tally.drawn < tally.rows,
         "only the rows in view are drawn: {tally:?}"
     );
+}
+
+fn numbered(count: usize) -> Vec<SeenRepo> {
+    (0..count)
+        .map(|at| repo(&format!("acme/repo-{at}"), false, false))
+        .collect()
+}
+
+fn list_room(harness: &Harness<'_, World>) -> egui::Rangef {
+    let filter = harness.get_by_role(egui::Role::TextInput).rect();
+    let cancel = harness.get_by_label("Cancel").rect();
+    egui::Rangef::new(filter.bottom(), cancel.top())
+}
+
+fn rows_in_view(harness: &Harness<'_, World>) -> usize {
+    let room = list_room(harness);
+    harness
+        .query_all_by_label_contains("acme/repo-")
+        .map(|row| row.rect())
+        .filter(|row| room.contains(row.top()) && room.contains(row.bottom()))
+        .count()
+}
+
+fn opened_with_40_repos<'a>() -> Harness<'a, World> {
+    let (prw, _) = Fake::new(vec![Ok(numbered(40))], None);
+    let harness = dialog(prw, "");
+    let high = list_room(&harness).span();
+    assert!(
+        high >= theme::DIALOG_LIST,
+        "the list has its whole height when it opens: {high}"
+    );
+    harness
+}
+
+#[test]
+fn the_list_is_whole_again_after_a_filter_with_one_hit() {
+    let mut harness = opened_with_40_repos();
+    let (rows, room) = (rows_in_view(&harness), list_room(&harness));
+    harness
+        .get_by_role(egui::Role::TextInput)
+        .type_text("repo-39");
+    harness.run_steps(4);
+    assert_eq!(rows_in_view(&harness), 1);
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.run_steps(4);
+    harness.key_press(egui::Key::Backspace);
+    harness.step();
+    assert_eq!(harness.state().slot.as_ref().unwrap().filter, "");
+    assert_eq!(list_room(&harness).span(), room.span());
+    assert_eq!(rows_in_view(&harness), rows);
+}
+
+#[test]
+fn repos_that_come_after_the_dialog_get_the_whole_list() {
+    let ready = opened_with_40_repos();
+    let (prw, answer) = SlowRead::new();
+    let mut harness = dialog(prw, "");
+    harness.get_by_label("Reading your repos…");
+    answer.send(Ok(numbered(40))).unwrap();
+    harness.step();
+    assert_eq!(list_room(&harness).span(), list_room(&ready).span());
+    assert_eq!(rows_in_view(&harness), rows_in_view(&ready));
+    assert_eq!(
+        harness.get_by_label("Add repo").rect(),
+        ready.get_by_label("Add repo").rect(),
+        "the dialog stands in the middle at once"
+    );
+}
+
+#[test]
+fn a_list_of_two_repos_stays_two_rows_high() {
+    let (prw, _) = Fake::new(vec![Ok(numbered(2))], None);
+    let harness = dialog(prw, "");
+    assert_eq!(rows_in_view(&harness), 2);
+    let high = list_room(&harness).span();
+    assert!(high < 4.0 * theme::ROW, "two rows and the gaps: {high}");
+}
+
+#[test]
+fn the_dialog_stays_in_a_small_window_with_every_part_in_reach() {
+    for height in [500.0, 320.0] {
+        let window = egui::vec2(800.0, height);
+        let (prw, _) = Fake::new(
+            vec![Ok(numbered(40))],
+            Some(Err("config.json is locked".into())),
+        );
+        let mut harness = dialog_in(window, prw, "");
+        harness.get_by_label("acme/repo-0").click();
+        harness.run_steps(4);
+        harness.get_by_label("config.json is locked");
+        let title = harness.get_by_label("Add repo").rect();
+        let cancel = harness.get_by_label("Cancel").rect();
+        let edge = theme::MODAL_EDGE + f32::from(theme::DIALOG_PAD) - 1.0;
+        assert!(
+            title.top() >= edge && cancel.bottom() <= height - edge,
+            "the dialog keeps the edge of an {height} px window: {title:?} to {cancel:?}"
+        );
+        assert!(rows_in_view(&harness) >= 1);
+    }
 }
 
 #[test]

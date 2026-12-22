@@ -260,28 +260,25 @@ impl UpdateDialog {
 
     pub(crate) fn notes(ui: &mut Ui, notes: &[Note]) -> Option<PathBuf> {
         let t = theme::tokens(ui.ctx());
-        ScrollArea::vertical()
-            .max_height(theme::DIALOG_LIST)
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                let mut file = None;
-                for note in notes {
-                    ui.label(RichText::new(&note.title).font(semibold(theme::BODY)));
-                    file = Self::marked(ui, &note.lines).or(file);
-                    for part in &note.parts {
-                        ui.add_space(theme::SECTION_GAP);
-                        ui.label(
-                            RichText::new(&part.title)
-                                .font(semibold(theme::BODY))
-                                .color(t.muted),
-                        );
-                        file = Self::marked(ui, &part.lines).or(file);
-                    }
+        let area = ScrollArea::vertical().auto_shrink([false, true]);
+        Dialog::list(ui, area, theme::DIALOG_LIST, |ui| {
+            let mut file = None;
+            for note in notes {
+                ui.label(RichText::new(&note.title).font(semibold(theme::BODY)));
+                file = Self::marked(ui, &note.lines).or(file);
+                for part in &note.parts {
                     ui.add_space(theme::SECTION_GAP);
+                    ui.label(
+                        RichText::new(&part.title)
+                            .font(semibold(theme::BODY))
+                            .color(t.muted),
+                    );
+                    file = Self::marked(ui, &part.lines).or(file);
                 }
-                file
-            })
-            .inner
+                ui.add_space(theme::SECTION_GAP);
+            }
+            file
+        })
     }
 
     fn marked(ui: &mut Ui, lines: &[String]) -> Option<PathBuf> {

@@ -1,10 +1,10 @@
 use crate::common;
 
 use common::watching::{update_world, window_on, Watching};
-use eframe::egui::vec2;
+use eframe::egui::{vec2, Rect, Ui};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
-use prw_ui::theme::Tone;
+use prw_ui::theme::{self, Tone};
 use prw_window::app::App;
 use prw_window::errors::{ErrorsAnswer, Filter, Severity, Summary};
 #[cfg(feature = "plus")]
@@ -465,4 +465,97 @@ fn top_bar_standard_after_pictures() {
             .save(dir.join(format!("top-standard-after-{suffix}.png")))
             .unwrap();
     }
+}
+
+struct Popup {
+    state: State,
+    parts: usize,
+    view: Rect,
+    rows: Vec<Rect>,
+}
+
+impl Popup {
+    fn draw(ui: &mut Ui, popup: &mut Popup) {
+        let (count, tone) = summary(&popup.state, None);
+        popup.rows.clear();
+        let mut draw_parts = |ui: &mut Ui| {
+            popup.view = ui.clip_rect();
+            for at in 0..popup.parts {
+                popup.rows.push(ui.label(format!("part {at}")).rect);
+            }
+        };
+        StatusButton::show(ui, &popup.state, count, tone, Some(&mut draw_parts));
+    }
+
+    fn in_view(&self) -> usize {
+        let rows = self.rows.iter();
+        rows.filter(|row| self.view.contains_rect(**row)).count()
+    }
+}
+
+fn status_popup(parts: usize) -> Harness<'static, Popup> {
+    let mut state = State::new();
+    sessions_state(&mut state, 1);
+    let popup = Popup {
+        state,
+        parts,
+        view: Rect::NOTHING,
+        rows: Vec::new(),
+    };
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(vec2(900.0, 900.0))
+            .build_ui_state(Popup::draw, popup);
+    harness.get_by_label("Status 1").click();
+    harness.run_steps(4);
+    harness.get_by_label("Sessions: 1 stuck");
+    assert_eq!(harness.state().in_view(), parts);
+    harness
+}
+
+#[test]
+fn an_open_status_popup_grows_with_its_rows() {
+    let mut harness = status_popup(1);
+    harness.state_mut().parts = 10;
+    harness.step();
+    assert_eq!(harness.state().in_view(), 10, "{:?}", harness.state().view);
+}
+
+#[test]
+fn an_open_status_popup_grows_to_its_most_height_and_no_further() {
+    const MOST: f32 = 520.0;
+    let mut harness = status_popup(1);
+    harness.state_mut().parts = 100;
+    harness.step();
+    let high = harness.state().view.height();
+    assert!(
+        (MOST..MOST + theme::ROW).contains(&high),
+        "the list is {high} high"
+    );
+}
+
+#[test]
+fn problems_that_come_while_the_status_popup_is_open_are_all_in_view() {
+    let mut harness = open_with_problems("status-grows.json", 1400.0);
+    errors_state(&mut harness.state_mut().state, 0, None);
+    jira_state(&mut harness.state_mut().state, "as of 02:00");
+    harness.run_steps(4);
+    harness.get_by_label("Status 1").click();
+    harness.run_steps(4);
+    harness.get_by_label("Sessions: 1 stuck");
+    errors_state(&mut harness.state_mut().state, 2, Some("critical"));
+    jira_state(&mut harness.state_mut().state, "Jira did not answer 02:00");
+    harness.step();
+    let last = harness.get_by_label("Jira: did not answer 02:00").rect();
+    let popup = harness
+        .ctx
+        .memory(|memory| {
+            let layer = memory.layer_id_at(last.center_top())?;
+            memory.area_rect(layer.id)
+        })
+        .expect("the popup's area");
+    assert!(
+        last.bottom() <= popup.bottom() - theme::PAD,
+        "{last:?} is cut by {popup:?}"
+    );
 }

@@ -7,9 +7,12 @@ use prw_ui::theme;
 use prw_window::app::App;
 use prw_window::pane::Pane;
 use prw_window::presence::Knock;
+use prw_window::prw::Prw;
 use prw_window::updateline::{Note, NotePart};
+use prw_window::updatenews::UpdateNews;
 use prw_window::welcome::{MissingRow, Welcome};
-use prw_window::whatsnew::WhatsNew;
+use prw_window::whatsnew::{WhatsNew, WhatsNewDialog, WhatsNewState};
+use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Mutex};
 
 const NOTE: &str = "v1.4.0 \u{b7} 2026-01-02";
@@ -252,4 +255,43 @@ fn two_entries_under_one_heading_and_a_new_heading_stand_apart() {
         let gap = between(above, below);
         assert!(gap >= least, "{above} to {below} is {gap}, not {least}");
     }
+}
+
+struct SlowNews {
+    answer: Mutex<Option<Receiver<Result<WhatsNew, String>>>>,
+}
+
+impl Prw for SlowNews {
+    fn whats_new(&self, _version: String) -> Receiver<Result<WhatsNew, String>> {
+        self.answer.lock().unwrap().take().expect("one read")
+    }
+}
+
+#[test]
+fn whats_new_that_is_read_after_its_dialog_opened_has_its_full_height() {
+    let (send, receive) = channel();
+    let prw = SlowNews {
+        answer: Mutex::new(Some(receive)),
+    };
+    let state = (
+        Some(WhatsNewState::open("v1.4.0", &prw)),
+        UpdateNews::default(),
+    );
+    let mut harness =
+        prw_ui::kit_harness::builder(&prw_ui::theme::SPRING_NIGHT, crate::common::setup)
+            .with_size(egui::vec2(900.0, 600.0))
+            .build_ui_state(
+                move |ui, (open, seen)| WhatsNewDialog::show(ui.ctx(), open, seen, &prw),
+                state,
+            );
+    harness.run_steps(4);
+    harness.get_by_label("Reading\u{2026}");
+    let mut long = news();
+    long.entries[0].lines = (0..60).map(|at| format!("- change {at}")).collect();
+    send.send(Ok(long)).unwrap();
+    harness.step();
+    let title = harness.get_by_label("What's new").rect();
+    let close = harness.get_by_label("Close").rect();
+    let high = close.top() - title.bottom();
+    assert!(high >= theme::DIALOG_LIST, "the notes have {high}");
 }

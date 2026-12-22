@@ -487,37 +487,34 @@ impl Search {
     ) -> Option<Found> {
         let t = theme::tokens(ui.ctx());
         let mut pick = None;
-        LongList::area()
-            .max_height(room)
-            .min_scrolled_height(room)
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                let mut first = 0;
-                for (kind, found) in groups {
-                    if first > 0 {
-                        ui.add_space(theme::KIT_SECTION_GAP);
-                    }
-                    ui.label(
-                        RichText::new(format!("{} · {}", kind.title(), found.len()))
-                            .font(theme::semibold(theme::SMALL))
-                            .color(t.muted),
-                    );
-                    let picked = self.picked.checked_sub(first);
-                    let moved_to = picked.filter(|at| steps.moved() && *at < found.len());
-                    LongList::new(("search", kind.title()), kind.title(), "hit")
-                        .reveal(moved_to)
-                        .show(ui, found.len(), IdSalt::new, |ui, at| {
-                            let row = Self::row(ui, found[at], table, picked == Some(at));
-                            if moved_to == Some(at) {
-                                row.scroll_to_me(None);
-                            }
-                            if row.clicked() {
-                                pick = Some(found[at].found.clone());
-                            }
-                        });
-                    first += found.len();
+        let area = LongList::area().auto_shrink([false, true]);
+        Dialog::list(ui, area, room, |ui| {
+            let mut first = 0;
+            for (kind, found) in groups {
+                if first > 0 {
+                    ui.add_space(theme::KIT_SECTION_GAP);
                 }
-            });
+                ui.label(
+                    RichText::new(format!("{} · {}", kind.title(), found.len()))
+                        .font(theme::semibold(theme::SMALL))
+                        .color(t.muted),
+                );
+                let picked = self.picked.checked_sub(first);
+                let moved_to = picked.filter(|at| steps.moved() && *at < found.len());
+                LongList::new(("search", kind.title()), kind.title(), "hit")
+                    .reveal(moved_to)
+                    .show(ui, found.len(), IdSalt::new, |ui, at| {
+                        let row = Self::row(ui, found[at], table, picked == Some(at));
+                        if moved_to == Some(at) {
+                            row.scroll_to_me(None);
+                        }
+                        if row.clicked() {
+                            pick = Some(found[at].found.clone());
+                        }
+                    });
+                first += found.len();
+            }
+        });
         pick
     }
 

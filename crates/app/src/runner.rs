@@ -25,7 +25,7 @@ use prw_store::store::Store;
 use prw_store::Role;
 use prw_switch::{OldFiles, Switch};
 use prw_types::clock;
-use prw_types::failure::{refused, usage, Reply};
+use prw_types::failure::{refused, usage, Failure, Reply};
 use prw_types::statedir::StateDir;
 use prw_types::window;
 use prw_window::appstart::AppStart;
@@ -202,7 +202,7 @@ impl Runner {
         }));
     }
 
-    pub fn enqueue_show_window(state_dir: &StateDir) -> Result<(), prw_types::failure::Failure> {
+    pub fn enqueue_show_window(state_dir: &StateDir) -> Result<(), Failure> {
         let db = Store::open_cli(state_dir, Role::App).map_err(usage)?;
         Asks::on(&db).enqueue(Ask::ShowWindow, &json!({}), &clock::stamp(clock::now()))?;
         Ok(())
@@ -212,7 +212,7 @@ impl Runner {
         state_dir: &StateDir,
         relaunched: Option<window::Window>,
         wait: Duration,
-    ) -> Result<Option<AppLock>, prw_types::failure::Failure> {
+    ) -> Result<Option<AppLock>, Failure> {
         if let Some(lock) = AppLock::acquire_with_wait(state_dir, relaunched.map(|_| wait))? {
             return Ok(Some(lock));
         }
@@ -232,6 +232,19 @@ impl Runner {
         if stuck {
             std::mem::forget(tokio);
         }
+    }
+
+    pub(crate) fn or_refuse<T>(
+        started: Result<T, Failure>,
+        refuse: impl FnOnce(Refusal) -> eframe::Result,
+    ) -> Result<T, Failure> {
+        started.inspect_err(|why| {
+            if let Err(failed) = refuse(Refusal::no_database(&why.line)) {
+                log::action(&format!(
+                    "app: the window with the reason did not open: {failed}"
+                ));
+            }
+        })
     }
 
     fn open(state_dir: &StateDir, relaunched: Option<window::Window>) -> Reply {
@@ -271,13 +284,14 @@ impl Runner {
         );
         let (show_tx, show_rx) = sync_channel(1);
         let (quit_tx, quit_rx) = sync_channel(1);
-        let runtime = tokio.block_on(AppRuntime::start(
+        let started = tokio.block_on(AppRuntime::start(
             state_dir.clone(),
             Arc::clone(&parts),
             lock,
             Some(show_tx),
             Some(quit_tx),
-        ))?;
+        ));
+        let runtime = Self::or_refuse(started, Window::refuse)?;
 
         let old_dir = state_dir.clone();
         let old_parts = Arc::clone(&parts);

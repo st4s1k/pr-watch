@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When PR Watch cannot open its database at start, a window says why
+
+- **Fixed** When PR Watch cannot open its database at start, a window now shows the reason, for example that a newer PR Watch wrote it. Before, the app closed without a word.
+
 ### Rebase now and Solve say when PR Watch cannot read your PR
 
 - **Fixed** When PR Watch cannot read the state it stored for your PR, **Rebase now** and **Solve** now give that reason. **Solve** also gives the reason when it cannot read the PR's stored facts. Before, they said the PR was not one of your open PRs, although it was.

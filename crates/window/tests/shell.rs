@@ -7,6 +7,8 @@ use eframe::egui::{self, Context, ViewportCommand, ViewportId};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use panelled::Panelled;
+use prw_ui::theme::{Palette, ASK_WIDTH, BODY, SPRING_NIGHT};
+use prw_ui::themes::SPRING;
 use prw_window::app::App;
 use prw_window::appmenu::AppMenu;
 use prw_window::around::Around;
@@ -14,6 +16,7 @@ use prw_window::banner::Banner;
 use prw_window::heard::Heard;
 use prw_window::loginitem::{Login, LoginFailed, LoginItem, LoginState, LOOK_EVERY};
 use prw_window::menuaction::MenuAction;
+use prw_window::noprw::NoPrw;
 use prw_window::pane::Pane;
 use prw_window::panel::PanelAnswer;
 use prw_window::presence::{Knock, Presence};
@@ -24,6 +27,7 @@ use prw_window::systemerror::SystemError;
 use prw_window::tray::{Bar, Item, Listen, Tray};
 use prw_window::traymenu::{Choice, Entry, TrayMenu};
 use prw_window::wake::Wake;
+use prw_window::window::Window;
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -523,6 +527,96 @@ fn the_refusal_is_the_only_thing_the_window_draws_and_its_quit_ends_the_app() {
     harness.get_by_label("Quit").click();
     let (commands, _) = collected(&mut harness, 3);
     assert!(commands.contains(&ViewportCommand::Close));
+}
+
+const NEWER: &str =
+    "/x/pr-watch.db is from a newer PR Watch (schema 30, this build knows 28): update PR Watch";
+
+fn refused_for(why: &str, palette: &'static Palette) -> Harness<'static, App> {
+    let refusal = Refusal::no_database(why);
+    let mut harness = prw_ui::kit_harness::builder(palette, crate::common::setup)
+        .with_size(egui::vec2(1000.0, 700.0))
+        .build_eframe(move |_cc| Window::refused(refusal));
+    harness.run_steps(3);
+    harness
+}
+
+#[test]
+fn a_database_that_does_not_open_is_told_with_its_reason_and_quit_ends_the_app() {
+    let mut harness = refused_for(NEWER, &SPRING_NIGHT);
+    harness.get_by_label("PR Watch cannot open its database");
+    harness.get_by_label(
+        "/x/pr-watch.db is from a newer PR Watch (schema 30, this build knows 28): update PR Watch. Nothing was changed.",
+    );
+    assert!(harness.query_by_label("Check now").is_none());
+    harness.get_by_label("Quit").click();
+    let (commands, _) = collected(&mut harness, 3);
+    assert!(commands.contains(&ViewportCommand::Close));
+}
+
+#[test]
+fn closing_the_window_of_a_database_that_does_not_open_ends_the_app() {
+    let mut harness = refused_for(NEWER, &SPRING_NIGHT);
+    harness
+        .input_mut()
+        .viewports
+        .get_mut(&ViewportId::ROOT)
+        .unwrap()
+        .events
+        .push(egui::ViewportEvent::Close);
+    let (commands, _) = collected(&mut harness, 3);
+    assert!(!commands.contains(&ViewportCommand::CancelClose));
+    assert!(!commands.contains(&ViewportCommand::Visible(false)));
+}
+
+#[test]
+fn a_long_path_in_the_reason_wraps_inside_the_dialog() {
+    let path = format!(
+        "/tmp/claude-1000/{}/pr-watch.db",
+        "a-long-folder-name".repeat(12)
+    );
+    let why = format!("{path} cannot be opened: unable to open database file");
+    let harness = refused_for(&why, &SPRING_NIGHT);
+    let text = harness
+        .get_by_label(&format!("{why}. Nothing was changed."))
+        .rect();
+    assert!(
+        text.width() <= ASK_WIDTH,
+        "{text:?} is wider than the dialog"
+    );
+    assert!(text.height() > 3.0 * BODY, "{text:?} is one line");
+}
+
+#[test]
+fn a_window_with_no_data_code_writes_no_layout_file() {
+    let layout = folder("refused-layout").join("layout.json");
+    let kept = layout.clone();
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, crate::common::setup)
+        .with_size(egui::vec2(1000.0, 700.0))
+        .build_eframe(move |_cc| {
+            App::new(layout, Box::new(NoPrw)).with_refusal(Refusal::no_database(NEWER))
+        });
+    harness.run_steps(3);
+    harness.state_mut().keep_layout();
+    assert!(!kept.exists());
+}
+
+#[test]
+fn refused_database_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    let long = "/tmp/claude-1000/a-folder-with-a-long-name/another-folder-with-a-long-name/state/pr-watch.db cannot be opened: unable to open database file";
+    for (name, palette) in [("dark", &SPRING_NIGHT), ("light", &SPRING)] {
+        for (reason, why) in [("newer", NEWER), ("long-path", long)] {
+            refused_for(why, palette)
+                .render()
+                .expect("draw the window")
+                .save(Path::new(&folder).join(format!("refused-database-{reason}-{name}.png")))
+                .unwrap();
+        }
+    }
 }
 
 #[test]

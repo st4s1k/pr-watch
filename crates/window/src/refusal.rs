@@ -34,6 +34,13 @@ impl Refusal {
         })
     }
 
+    pub fn no_database(why: &str) -> Refusal {
+        Refusal {
+            title: "PR Watch cannot open its database".into(),
+            text: format!("{}. Nothing was changed.", why.trim_end_matches('.')),
+        }
+    }
+
     pub fn show(&self, ctx: &Context) -> bool {
         let modal = Dialog::modal(ctx, Id::unique("prw-refusal")).show(ctx, |ui| {
             let t = theme::tokens(ui.ctx());

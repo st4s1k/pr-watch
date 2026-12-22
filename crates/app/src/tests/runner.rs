@@ -256,3 +256,43 @@ fn a_relaunch_beside_the_old_app_says_so_in_the_dashboard_log() {
     assert!(lines[0].contains("still running"), "{lines:?}");
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+fn newer() -> Failure {
+    usage(
+        "/x/pr-watch.db is from a newer PR Watch (schema 30, this build knows 28): update PR Watch",
+    )
+}
+
+#[test]
+fn a_start_that_fails_opens_the_refusal_once_with_the_reason_and_answers_the_failure() {
+    let mut shown = Vec::new();
+
+    let answer = Runner::or_refuse(Err::<(), _>(newer()), |refusal| {
+        shown.push(refusal);
+        Ok(())
+    });
+
+    assert_eq!(answer, Err(newer()));
+    assert_eq!(shown, [Refusal::no_database(&newer().line)]);
+}
+
+#[test]
+fn a_refusal_that_cannot_open_still_answers_the_failure_of_the_start() {
+    let answer = Runner::or_refuse(Err::<(), _>(newer()), |_| {
+        Err(eframe::Error::AppCreation("no screen".into()))
+    });
+
+    assert_eq!(answer, Err(newer()));
+}
+
+#[test]
+fn a_start_that_works_opens_no_refusal() {
+    let mut shown = 0;
+
+    let answer = Runner::or_refuse(Ok(7), |_| {
+        shown += 1;
+        Ok(())
+    });
+
+    assert_eq!((answer, shown), (Ok(7), 0));
+}

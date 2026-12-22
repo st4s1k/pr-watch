@@ -123,6 +123,7 @@ pub mod modalhost;
 pub mod myprs;
 pub mod myprsread;
 pub mod neededcard;
+pub mod noprw;
 pub mod notices;
 pub mod offer;
 pub mod openterminal;

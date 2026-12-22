@@ -5,7 +5,9 @@ use crate::dock::Dock;
 use crate::icon::AppIcon;
 #[cfg(target_os = "macos")]
 use crate::macbar::MacBar;
+use crate::noprw::NoPrw;
 use crate::prw::Prw;
+use crate::refusal::Refusal;
 use crate::systemdesk::SystemDesk;
 #[cfg(target_os = "macos")]
 use crate::tray::Tray;
@@ -40,30 +42,55 @@ impl Window {
         prw: impl FnOnce(Wake) -> Box<dyn Prw>,
         app: Option<AppStart>,
     ) -> eframe::Result {
+        Self::run(|ctx| {
+            let wake = Wake::of_root(ctx);
+            let app_window = App::new(layout, prw(wake.clone())).with_desk(Box::new(SystemDesk));
+            #[cfg(feature = "dev")]
+            let app_window = {
+                let mut app_window = app_window;
+                app_window.state.dev_panes.enable_live();
+                app_window
+            };
+            let app_window = Self::heard_in_the_dock(app_window, ctx);
+            #[cfg(target_os = "macos")]
+            let app_window = app_window.with_tray(Tray::new(Box::new(MacBar)));
+            match app {
+                Some(start) => start.apply(app_window, ctx, wake),
+                None => app_window,
+            }
+        })
+    }
+
+    pub fn refuse(refusal: Refusal) -> eframe::Result {
+        Self::run(|ctx| Self::heard_in_the_dock(Self::refused(refusal), ctx))
+    }
+
+    pub fn refused(refusal: Refusal) -> App {
+        App::new(PathBuf::new(), Box::new(NoPrw))
+            .with_desk(Box::new(SystemDesk))
+            .with_refusal(refusal)
+            .ends_on_close()
+    }
+
+    fn run(build: impl FnOnce(&egui::Context) -> App) -> eframe::Result {
         eframe::run_native(
             "PR Watch",
             Self::options(),
             Box::new(|cc| {
                 Self::setup(&cc.egui_ctx);
-                let wake = Wake::of_root(&cc.egui_ctx);
-                let app_window =
-                    App::new(layout, prw(wake.clone())).with_desk(Box::new(SystemDesk));
-                #[cfg(feature = "dev")]
-                let app_window = {
-                    let mut app_window = app_window;
-                    app_window.state.dev_panes.enable_live();
-                    app_window
-                };
-                #[cfg(target_os = "macos")]
-                let app_window = {
-                    Dock::listen(app_window.knocks(), cc.egui_ctx.clone());
-                    app_window.with_tray(Tray::new(Box::new(MacBar)))
-                };
-                Ok(Box::new(match app {
-                    Some(start) => start.apply(app_window, &cc.egui_ctx, wake),
-                    None => app_window,
-                }))
+                Ok(Box::new(build(&cc.egui_ctx)))
             }),
         )
+    }
+
+    #[cfg(target_os = "macos")]
+    fn heard_in_the_dock(app: App, ctx: &egui::Context) -> App {
+        Dock::listen(app.knocks(), ctx.clone());
+        app
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn heard_in_the_dock(app: App, _ctx: &egui::Context) -> App {
+        app
     }
 }

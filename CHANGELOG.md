@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch Plus and PR Watch (Dev) show their Mac notifications again
+
+- **Fixed** On a Mac, PR Watch Plus and PR Watch (Dev) show their notifications again. Before, they showed none, and nothing said so.
+- **Fixed** When the app cannot find its own program to show a notification, the log now says so and names the folder.
+
 ### Ask for reviewers says that it asks only on a PR a PR Watch session built
 
 - **Changed** The words of **Ask for reviewers** in Settings now say that it asks only on a PR a session of PR Watch built. They also say that it asks the repo's reviewer group, else the default group, else one recent reviewer. For a PR you made by hand, ask on its card, in **Reviewers**. Whom PR Watch asks, and when, stays the same.

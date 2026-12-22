@@ -944,10 +944,16 @@ fn dev_serve() -> Vec<Proc> {
 }
 
 #[test]
-fn serve_is_found_in_either_edition_and_missing_from_an_empty_list() {
+fn serve_is_found_in_every_edition_and_missing_from_an_empty_list() {
     assert!(Serving::runs(&dev_serve()));
     assert!(Serving::runs(&ps_lines(
         "7 1 05:00 /Applications/PR Watch.app/Contents/MacOS/PR Watch"
+    )));
+    assert!(Serving::runs(&ps_lines(
+        "7 1 05:00 /Applications/PR Watch Plus.app/Contents/MacOS/PR Watch Plus"
+    )));
+    assert!(!Serving::runs(&ps_lines(
+        "7 1 05:00 /Applications/PR Watch Plus.app/Contents/MacOS/PR Watch PlusHelper"
     )));
     assert!(!Serving::runs(&ps_lines(
         "7 1 05:00 /Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev)Helper"

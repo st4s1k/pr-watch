@@ -52,6 +52,28 @@ impl Here {
         Err(HereError::NotHere)
     }
 
+    pub fn program(&self) -> Result<Option<PathBuf>, HereError> {
+        let Some(app) = &self.app else {
+            return Ok(None);
+        };
+        let folder = app.join("Contents/MacOS");
+        let paths = fs::read_dir(&folder)
+            .and_then(|entries| {
+                entries
+                    .map(|entry| entry.map(|entry| entry.path()))
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .map_err(|why| HereError::ProgramUnread {
+                folder: folder.clone(),
+                why,
+            })?;
+        let mut files: Vec<PathBuf> = paths.into_iter().filter(|path| path.is_file()).collect();
+        match (files.len(), files.pop()) {
+            (1, only) => Ok(only),
+            (files, _) => Err(HereError::NotOneProgram { folder, files }),
+        }
+    }
+
     fn file(&self, name: &str) -> String {
         fs::read_to_string(self.dir.join(name))
             .map(|text| text.trim().to_string())

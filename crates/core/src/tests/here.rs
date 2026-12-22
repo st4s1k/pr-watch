@@ -62,3 +62,47 @@ fn a_release_folder_without_app_bundle_finds_itself() {
     }
     let _ = fs::remove_dir_all(&root);
 }
+
+fn in_app(app: &Path) -> Here {
+    Here {
+        dir: app.join("Contents/Resources/pr-watch"),
+        app: Some(app.into()),
+    }
+}
+
+#[test]
+fn the_apps_program_is_the_one_file_in_its_program_folder() {
+    let app = prw_types::fresh_dir("here-program").join("PR Watch Plus.app");
+    let folder = app.join("Contents/MacOS");
+    let here = in_app(&app);
+
+    assert!(matches!(
+        here.program(),
+        Err(HereError::ProgramUnread { folder: at, .. }) if at == folder
+    ));
+
+    fs::create_dir_all(folder.join("a folder")).unwrap();
+    assert!(matches!(
+        here.program(),
+        Err(HereError::NotOneProgram { folder: at, files: 0 }) if at == folder
+    ));
+
+    fs::write(folder.join("PR Watch Plus"), "").unwrap();
+    assert_eq!(here.program().unwrap(), Some(folder.join("PR Watch Plus")));
+
+    fs::write(folder.join("PR Watch"), "").unwrap();
+    assert!(matches!(
+        here.program(),
+        Err(HereError::NotOneProgram { folder: at, files: 2 }) if at == folder
+    ));
+    let _ = fs::remove_dir_all(app.parent().unwrap());
+}
+
+#[test]
+fn a_checkout_has_no_app_program() {
+    let here = Here {
+        dir: "/nowhere".into(),
+        app: None,
+    };
+    assert_eq!(here.program().unwrap(), None);
+}

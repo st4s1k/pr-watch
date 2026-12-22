@@ -170,6 +170,22 @@ fn the_other_errors_keep_their_words() {
             "the current branch has no upstream; set update_branch (e.g. main)".into(),
         ),
         (
+            HereError::ProgramUnread {
+                folder: "/o".into(),
+                why: io(),
+            }
+            .into(),
+            "the app's program folder /o is not read: it is gone".into(),
+        ),
+        (
+            HereError::NotOneProgram {
+                folder: "/o".into(),
+                files: 2,
+            }
+            .into(),
+            "the app's program folder /o holds 2 files, not one".into(),
+        ),
+        (
             SettingsError::NoFolder {
                 name: "o/r".into(),
                 short: "r".into(),

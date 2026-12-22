@@ -5,8 +5,9 @@ use prw_store::store::Store;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 
-const EDITIONS: [&str; 2] = [
+const EDITIONS: [&str; 3] = [
     "/PR Watch.app/Contents/MacOS/PR Watch",
+    "/PR Watch Plus.app/Contents/MacOS/PR Watch Plus",
     "/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev)",
 ];
 

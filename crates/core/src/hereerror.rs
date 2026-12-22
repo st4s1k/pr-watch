@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use crate::GitError;
 
 #[derive(Debug, thiserror::Error)]
@@ -10,6 +12,14 @@ pub enum HereError {
     NotHere,
     #[error("the current branch has no upstream; set update_branch (e.g. main)")]
     NoUpstream,
+    #[error("the app's program folder {} is not read: {why}", .folder.display())]
+    ProgramUnread {
+        folder: PathBuf,
+        #[source]
+        why: std::io::Error,
+    },
+    #[error("the app's program folder {} holds {files} files, not one", .folder.display())]
+    NotOneProgram { folder: PathBuf, files: usize },
     #[error(transparent)]
     Git(#[from] GitError),
 }

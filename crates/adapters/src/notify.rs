@@ -7,6 +7,8 @@ use serde_json::{json, Value};
 
 #[cfg(any(target_os = "macos", test))]
 use prw_core::here::Here;
+#[cfg(any(target_os = "macos", test))]
+use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::notify::Notice;
 
@@ -57,8 +59,10 @@ fn send_with(title: &str, message: &str, card: &str, extra: &Extra) {
 
 #[cfg(any(target_os = "macos", test))]
 fn program(here: &Here) -> Option<PathBuf> {
-    let program = here.app.as_ref()?.join("Contents/MacOS/PR Watch");
-    program.is_file().then_some(program)
+    here.program().unwrap_or_else(|why| {
+        log::action(&format!("notification not shown: {why}"));
+        None
+    })
 }
 
 #[cfg(target_os = "macos")]

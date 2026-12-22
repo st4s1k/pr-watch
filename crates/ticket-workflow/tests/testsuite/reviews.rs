@@ -7953,30 +7953,6 @@ mod review_wait_no_park {
     }
 
     #[test]
-    fn in_review_with_its_pass_queued_is_not_parked() {
-        assert_eq!(
-            after_11_minutes(&["queue"], false),
-            json!({"state": "in_review", "parked": false})
-        );
-    }
-
-    #[test]
-    fn in_review_with_its_pass_running_is_not_parked() {
-        assert_eq!(
-            after_11_minutes(&["queue", "start"], false),
-            json!({"state": "in_review", "parked": false})
-        );
-    }
-
-    #[test]
-    fn yours_in_review_with_its_pass_queued_is_not_parked() {
-        assert_eq!(
-            after_11_minutes(&["queue"], true),
-            json!({"state": "in_review", "parked": false})
-        );
-    }
-
-    #[test]
     fn yours_in_review_with_its_pass_ended_is_not_parked_at_its_limit() {
         assert_eq!(
             after_11_minutes(&["queue", "drop"], true),

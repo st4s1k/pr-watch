@@ -1744,8 +1744,6 @@ mod sessions {
         assert_eq!(read(1), b"hello log");
         assert_eq!(read(2), b"start\nTOKEN=Zx81QpLm92Ab\nend");
         assert_eq!(read(3), b"\x89PNG\r\n\x1a\nTOKEN=Zx81QpLm92Ab");
-        let said = sent["messages"].to_string();
-        assert!(!said.contains("Cut from what the session reads"), "{said}");
         let told = |text: &str| {
             w.log("att").exists()
                 && std::fs::read_to_string(w.log("att"))

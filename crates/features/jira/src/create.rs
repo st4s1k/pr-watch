@@ -11,6 +11,7 @@ use prw_types::TicketKey;
 use serde_json::{json, Value};
 
 use crate::madealready::{LookBack, MadeAlready};
+use crate::related::Related;
 use crate::wiki::Wiki;
 use crate::{failure, Word};
 
@@ -236,6 +237,7 @@ impl Create<'_> {
     fn make(&self) -> Reply {
         let (project, kind, sibling) = (&self.project, &self.kind, &self.sibling);
         let (summary, text) = (&self.summary, &self.text);
+        let related = Related::named(self.relates.unwrap_or(""))?;
         let sibling: TicketKey = sibling.parse()?;
         let types = self.board.issue_types(project).map_err(failure)?;
         let type_id = types
@@ -296,24 +298,18 @@ impl Create<'_> {
                 "Already there {key} {}/browse/{key}",
                 self.board.site()
             );
+            let missing = related.missing(self.board, &key)?;
+            missing.link(self.board, &key)?;
+            if !missing.is_empty() {
+                let _ = writeln!(out, "linked: {missing}");
+            }
             return Ok(out);
         }
         let key = self
             .board
             .create_ticket(&TicketFields::from(fields))
             .map_err(failure)?;
-        for other in self
-            .relates
-            .unwrap_or("")
-            .split(',')
-            .map(str::trim)
-            .filter(|k| !k.is_empty())
-        {
-            let other: TicketKey = other.parse()?;
-            self.board
-                .link_tickets("Relates", &key, &other)
-                .map_err(failure)?;
-        }
+        related.link(self.board, &key)?;
         let _ = writeln!(out, "created {key} {}/browse/{key}", self.board.site());
         Ok(out)
     }

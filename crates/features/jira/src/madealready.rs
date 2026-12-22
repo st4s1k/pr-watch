@@ -5,7 +5,7 @@ use prw_types::TicketKey;
 
 use crate::issue;
 
-const JUST_NOW: u64 = 10;
+pub(crate) const JUST_NOW: u64 = 10;
 const CLOCKS_APART: i64 = 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

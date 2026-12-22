@@ -125,6 +125,7 @@ fn fetch_builds_golden_rows_and_family_from_owned_tickets() {
     story.components = Some(vec!["api".into()]);
     story.links = vec![TicketLink {
         key: "PRJ-2".parse().unwrap(),
+        link_type: "Blocks".into(),
         side: LinkSide::Inward,
         relation: "is blocked by".into(),
         status: "Open".into(),

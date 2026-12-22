@@ -23,6 +23,7 @@ mod pulltable;
 mod qa;
 mod refusedat;
 mod refusedgiven;
+mod related;
 mod render;
 mod row;
 mod search;

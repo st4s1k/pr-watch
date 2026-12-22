@@ -135,6 +135,7 @@ pub enum LinkSide {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TicketLink {
+    pub link_type: String,
     pub side: LinkSide,
     pub relation: String,
     pub key: TicketKey,
@@ -153,6 +154,7 @@ impl TicketLink {
         let status = &other["fields"]["status"];
         let text = |value: &Value| value.as_str().unwrap_or("").to_string();
         Some(Self {
+            link_type: text(&link["type"]["name"]),
             side,
             relation: text(&link["type"][kind]),
             key,

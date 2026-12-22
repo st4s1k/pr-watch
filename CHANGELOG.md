@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket whose links failed gets them when the same command runs again
+
+- **Fixed** When a session makes a ticket with `--relates` and a link fails, the same command run again adds the links that are missing. Before, it said "Already there" and the ticket stayed without them. The error now names the ticket and each link that failed, and a key that is not written like PROJECT-123 is refused before a ticket is made.
+
 ### In Settings, Usage and Welcome no button scrolls under the Close mark any more
 
 - **Fixed** In Settings, Usage and Welcome the first line now stays in place while the rest scrolls. Before, a button could stand half under the Close mark, and a press on that half closed the dialog. Search settings and Usage's Refresh stay on screen too.

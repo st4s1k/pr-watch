@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex};
 use mockall::predicate::eq;
 use prw_core::jira::metadata::{FieldSpec, IssueTypeSpec};
 use prw_core::jira::ticket::{Person, Ticket};
+use prw_core::jira::Fail;
 use prw_core::ticketboard::{MockTicketBoard, TicketScope};
 use prw_types::TicketKey;
 use serde_json::json;
@@ -14,6 +15,16 @@ fn tk(raw: &str) -> TicketKey {
 }
 
 type Sent = Arc<Mutex<Vec<Value>>>;
+
+const NO_SUCH_TICKET: &str = "PRJ-404";
+const NOR_THIS_ONE: &str = "PRJ-405";
+
+fn no_such_ticket() -> Fail {
+    Fail::Failed {
+        status: Some(404),
+        line: "No issue with that key.".into(),
+    }
+}
 
 fn board(assignee: &str, labels: &[&str], found: Vec<Ticket>) -> (MockTicketBoard, Sent) {
     let (assignee, labels) = (assignee.to_string(), json!(labels));
@@ -31,6 +42,8 @@ fn board(assignee: &str, labels: &[&str], found: Vec<Ticket>) -> (MockTicketBoar
             "schema": {"type": "array", "items": "string"}
         }))])
     });
+    let sent = Sent::default();
+    let (seen_read, there) = (Arc::clone(&sent), found.clone());
     board
         .expect_read_ticket()
         .returning(move |key, scope| match (key.as_str(), scope) {
@@ -48,6 +61,11 @@ fn board(assignee: &str, labels: &[&str], found: Vec<Ticket>) -> (MockTicketBoar
                 false,
             )
             .unwrap()),
+            (NO_SUCH_TICKET, TicketScope::Facts) => Err(no_such_ticket()),
+            ("PRJ-8", TicketScope::Facts) => {
+                seen_read.lock().unwrap().push(json!({"kind": "read"}));
+                Ok(there[0].clone())
+            }
             other => panic!("not asked of Jira: {other:?}"),
         });
     board.expect_me().returning(|| {
@@ -61,7 +79,6 @@ fn board(assignee: &str, labels: &[&str], found: Vec<Ticket>) -> (MockTicketBoar
         .expect_recent_created()
         .with(eq("PRJ"), eq(Some(tk("PRJ-100"))), eq(10))
         .returning(move |_, _, _| Ok(found.clone()));
-    let sent = Sent::default();
     let seen = Arc::clone(&sent);
     board.expect_create_ticket().returning(move |fields| {
         seen.lock()
@@ -77,6 +94,9 @@ fn board(assignee: &str, labels: &[&str], found: Vec<Ticket>) -> (MockTicketBoar
                 .lock()
                 .unwrap()
                 .push(json!({"kind": "link", "link": kind, "inward": inward.as_str(), "outward": outward.as_str()}));
+            if [NO_SUCH_TICKET, NOR_THIS_ONE].contains(&outward.as_str()) {
+                return Err(no_such_ticket());
+            }
             Ok(())
         });
     (board, sent)
@@ -144,21 +164,127 @@ fn the_labels_the_caller_names_win_over_the_siblings() {
     assert_eq!(fields["labels"], json!(["BE"]));
 }
 
-#[test]
-fn a_ticket_made_already_is_not_made_again() {
-    let found = vec![Ticket::from_rest(
-        json!({"key": "PRJ-8",
-        "fields": {"summary": "A task", "parent": {"key": "PRJ-100"}}}),
+fn made_before(key: &str, links: &Value) -> Vec<Ticket> {
+    vec![Ticket::from_rest(
+        json!({"key": key,
+        "fields": {"summary": "A task", "parent": {"key": "PRJ-100"}, "issuelinks": links}}),
         None,
         &[],
         false,
     )
-    .unwrap()];
-    let (board, sent) = board("me-1", &[], found);
+    .unwrap()]
+}
+
+fn link(name: &str, side: &str, key: &str) -> Value {
+    json!({"type": {"name": name}, side: {"key": key}})
+}
+
+fn run_again(links: &Value, relates: &str) -> (String, Vec<Value>) {
+    let (board, sent) = board("me-1", &[], made_before("PRJ-8", links));
+    let mut again = create(&board, "Its text");
+    again.relates = Some(relates);
+    let out = again.make().unwrap();
+    let mut sent = sent.lock().unwrap().clone();
+    assert_eq!(sent.remove(0), json!({"kind": "read"}), "the links first");
+    (out, sent)
+}
+
+fn relates(from: &str, to: &str) -> Value {
+    json!({"kind": "link", "link": "Relates", "inward": from, "outward": to})
+}
+
+#[test]
+fn a_ticket_made_already_is_not_made_again() {
+    let (board, sent) = board("me-1", &[], made_before("PRJ-8", &json!([])));
     let out = create(&board, "Its text").make().unwrap();
     assert!(
         out.contains("Already there PRJ-8 https://jira.test/browse/PRJ-8"),
         "{out}"
+    );
+    assert!(!out.contains("linked"), "{out}");
+    assert!(sent.lock().unwrap().is_empty(), "its links are not read");
+}
+
+#[test]
+fn a_ticket_made_already_gets_the_links_it_does_not_have() {
+    let (out, sent) = run_again(&json!([]), "PRJ-6,PRJ-7");
+    assert_eq!(sent, [relates("PRJ-8", "PRJ-6"), relates("PRJ-8", "PRJ-7")]);
+    assert!(
+        out.ends_with("Already there PRJ-8 https://jira.test/browse/PRJ-8\nlinked: PRJ-6, PRJ-7\n"),
+        "{out}"
+    );
+}
+
+#[test]
+fn a_link_the_ticket_has_on_either_side_is_not_sent_again() {
+    for side in ["inwardIssue", "outwardIssue"] {
+        let there = json!([link("Relates", side, "PRJ-6")]);
+        let (out, sent) = run_again(&there, "PRJ-6,PRJ-7");
+        assert_eq!(sent, [relates("PRJ-8", "PRJ-7")]);
+        assert!(out.ends_with("\nlinked: PRJ-7\n"), "{out}");
+
+        let (out, sent) = run_again(&there, "PRJ-6");
+        assert!(sent.is_empty(), "{sent:?}");
+        assert!(!out.contains("linked"), "{out}");
+    }
+}
+
+#[test]
+fn a_link_of_another_type_does_not_count_as_related() {
+    let there = json!([link("Blocks", "outwardIssue", "PRJ-6")]);
+    let (_, sent) = run_again(&there, "PRJ-6");
+    assert_eq!(sent, [relates("PRJ-8", "PRJ-6")]);
+}
+
+#[test]
+fn a_bad_related_key_is_refused_before_a_ticket_is_made() {
+    for dry_run in [false, true] {
+        let (board, sent) = board("me-1", &[], Vec::new());
+        let mut asked = create(&board, "Its text");
+        asked.relates = Some("PRJ-6,not a key");
+        asked.dry_run = dry_run;
+        let refused = asked.make().unwrap_err();
+        assert!(refused.line.contains("not a key"), "{refused}");
+        assert!(sent.lock().unwrap().is_empty());
+    }
+}
+
+#[test]
+fn a_link_that_fails_is_named_with_its_ticket_after_the_others_are_sent() {
+    let (board, sent) = board("me-1", &[], Vec::new());
+    let mut asked = create(&board, "Its text");
+    asked.relates = Some("PRJ-404,PRJ-6,PRJ-405");
+    let failed = asked.make().unwrap_err();
+    assert!(
+        failed
+            .line
+            .starts_with("PRJ-9 is made, its link to PRJ-404 failed: No issue with that key, its link to PRJ-405 failed: No issue with that key. "),
+        "{failed}"
+    );
+    assert!(!failed.line.contains("PRJ-6"), "{failed}");
+    let sent = sent.lock().unwrap().clone();
+    assert_eq!(sent[0]["kind"], "create");
+    assert_eq!(
+        sent[1..],
+        [
+            relates("PRJ-9", "PRJ-404"),
+            relates("PRJ-9", "PRJ-6"),
+            relates("PRJ-9", "PRJ-405")
+        ]
+    );
+}
+
+#[test]
+fn links_that_cannot_be_read_are_an_error_and_nothing_is_sent() {
+    let (board, sent) = board("me-1", &[], made_before(NO_SUCH_TICKET, &json!([])));
+    let mut again = create(&board, "Its text");
+    again.relates = Some("PRJ-6");
+    let failed = again.make().unwrap_err();
+    assert!(
+        failed.line.starts_with(
+            "PRJ-404 is made, its links could not be read: No issue with that key. Run"
+        ),
+        "{failed}"
     );
     assert!(sent.lock().unwrap().is_empty());
 }

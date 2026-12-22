@@ -167,3 +167,49 @@ fn a_kept_report_stays_while_the_sessions_cannot_be_read_and_is_told_once_after(
 
     assert_eq!(unread, Some(Wait::Unread));
 }
+
+#[test]
+fn a_report_made_while_the_sessions_cannot_be_read_is_kept_and_told_once_after() {
+    let mut w = world(true);
+    let plan: prw_types::SessionId = PLAN.parse().unwrap();
+    w.sessions
+        .expect_send()
+        .with(
+            eq(plan),
+            eq("ORD-5 review of #301 reported: it broke\nat step 2 (record r1)"),
+        )
+        .times(1)
+        .returning(|_, _| Ok(()));
+    let state_dir = w.state_dir();
+    let reported = Reported::of(&state_dir, &w.sessions);
+
+    TestDb::rename_table(&state_dir.db(), "sessions", "sessions_gone").unwrap();
+    let told = reported.told(&w.conn, REVIEW, "r1", "it broke\nat step 2\n");
+    reported.sweep(&w.conn);
+    TestDb::rename_table(&state_dir.db(), "sessions_gone", "sessions").unwrap();
+    reported.sweep(&w.conn);
+    reported.sweep(&w.conn);
+
+    assert_eq!(told, None);
+}
+
+#[test]
+fn a_report_of_no_review_made_while_the_sessions_cannot_be_read_is_told_to_nobody() {
+    let mut w = world(true);
+    w.sessions.expect_send().times(0);
+    let state_dir = w.state_dir();
+    let reported = Reported::of(&state_dir, &w.sessions);
+
+    TestDb::rename_table(&state_dir.db(), "sessions", "sessions_gone").unwrap();
+    reported.told(&w.conn, PLAN, "r1", "it broke");
+    reported.told(&w.conn, "", "r2", "it broke");
+    let unread = Reported::waits(&w.conn, "r1");
+    TestDb::rename_table(&state_dir.db(), "sessions_gone", "sessions").unwrap();
+    reported.sweep(&w.conn);
+
+    assert_eq!(unread, None);
+    assert_eq!(
+        keep::Keep::on(&w.conn).notes("report-unread").unwrap(),
+        Vec::new()
+    );
+}

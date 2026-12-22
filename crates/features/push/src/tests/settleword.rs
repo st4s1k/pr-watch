@@ -366,3 +366,75 @@ fn a_word_to_a_session_whose_record_cannot_be_read_is_kept_and_told_once_after()
     }
     assert_eq!(world.note(HELD, KEY), None);
 }
+
+fn unread(world: &mut World, say: impl FnOnce(&mut World)) {
+    let db = world.state_dir.db();
+    TestDb::rename_table(&db, "sessions", "sessions_gone").unwrap();
+    say(world);
+    TestDb::rename_table(&db, "sessions_gone", "sessions").unwrap();
+}
+
+#[test]
+fn a_word_said_while_the_sessions_cannot_be_read_is_kept_and_told_once_after() {
+    for (name, first) in [
+        ("settle-unread-push", "PR Watch pushed"),
+        ("settle-unread-late", "PR Watch posted"),
+    ] {
+        let mut world = pushed(name, &[]);
+        let heard = Heard::default();
+        unread(&mut world, |world| {
+            if name.ends_with("push") {
+                word(world, &heard);
+            } else {
+                late(world, &heard);
+            }
+            resend(world, &heard);
+        });
+        assert!(heard.told.borrow().is_empty());
+
+        resend(&mut world, &heard);
+        resend(&mut world, &heard);
+
+        let told = heard.told.borrow();
+        assert_eq!(told.len(), 1, "{told:?}");
+        assert!(
+            told[0].starts_with(first) && told[0].contains("thread-one"),
+            "{told:?}"
+        );
+        assert_eq!(world.note(HELD, KEY), None);
+    }
+}
+
+#[test]
+fn a_late_word_with_nothing_to_resolve_is_not_kept_while_the_sessions_cannot_be_read() {
+    let mut world = pushed("settle-unread-nothing", &["thread-one", "thread-two"]);
+    let heard = Heard::default();
+    unread(&mut world, |world| late(world, &heard));
+
+    assert_eq!(world.note(HELD, KEY), None);
+}
+
+#[test]
+fn a_kept_word_of_a_pr_that_had_no_session_is_dropped_once_the_sessions_are_read() {
+    for (name, resolved) in [
+        ("settle-unread-nobody", &[][..]),
+        (
+            "settle-unread-nobody-resolved",
+            &["thread-one", "thread-two"][..],
+        ),
+    ] {
+        let mut world = pushed(name, resolved);
+        world
+            .conn
+            .write(|tx| tx.exec("DELETE FROM sessions", []))
+            .unwrap();
+        let heard = Heard::default();
+        unread(&mut world, |world| word(world, &heard));
+        assert!(world.note(HELD, KEY).is_some());
+
+        resend(&mut world, &heard);
+
+        assert_eq!(world.note(HELD, KEY), None);
+        assert!(heard.told.borrow().is_empty());
+    }
+}

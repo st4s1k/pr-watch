@@ -1021,7 +1021,9 @@ impl<'a> Start<'a> {
             }
             let mut paused_due = Vec::new();
             for key in ReviewPass::free_in(ctx, "paused")? {
-                if self.waits_for_network(ctx, &key) {
+                if self.waits_for_network(ctx, &key)
+                    || Act::reviewable_read(ctx, &key, true).is_err()
+                {
                     continue;
                 }
                 let queue = Self::queue_of(ctx, &key);
@@ -1055,7 +1057,9 @@ impl<'a> Start<'a> {
             let queued = ReviewPass::free_in(ctx, "queued")?;
             let entries: Vec<_> = Entry::all(ctx.conn)?
                 .into_iter()
-                .filter(|(key, _)| queued.contains(key))
+                .filter(|(key, _)| {
+                    queued.contains(key) && Act::reviewable_read(ctx, key, true).is_ok()
+                })
                 .collect();
             let ordered = Entry::in_order(entries.clone(), ctx.now, rules.max_wait);
             let heads: std::collections::HashMap<String, String> = ordered

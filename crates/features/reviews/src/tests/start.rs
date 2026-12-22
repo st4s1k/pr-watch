@@ -660,6 +660,50 @@ mod parts {
     }
 
     #[test]
+    fn a_queued_review_whose_picture_cannot_be_read_leaves_the_one_worker_to_the_next_pr() {
+        const NEXT: &str = "orders#302";
+        let mut w = World::new("unread-leaves-worker");
+        w.watched();
+        w.queued();
+        w.picture(&Picture {
+            key: NEXT.into(),
+            head: "abc1230".parse().ok(),
+            ..Picture::default()
+        });
+        w.ctx(|_, _, _, ctx| {
+            ReviewPass::of(NEXT)
+                .advance(ctx, PassEvent::Queue, Who::App)
+                .unwrap();
+        });
+        for (key, asked) in [(KEY, 1), (NEXT, 2)] {
+            Entry {
+                at: NOW - 100,
+                asked: Some(asked),
+                ..Entry::default()
+            }
+            .put(&mut w.conn, key)
+            .unwrap();
+        }
+        prw_core::config::Settings::put(
+            &w.state_dir(),
+            &["auto_review", "at_once", PRS],
+            serde_json::json!(1),
+        )
+        .unwrap();
+        w.conn
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE pictures SET facts = 'unread' WHERE tbl = 'pr' AND key = ?1",
+                    [KEY],
+                )
+            })
+            .unwrap();
+        let starts = MockJobSpawning::starts_once(NEXT, PrWork::Review { resuming: false });
+        w.reg.run_jobs_on(Arc::new(starts));
+        assert_eq!(next_with(&mut w, &[]).as_deref(), Some("queued"));
+    }
+
+    #[test]
     fn a_review_whose_job_still_starts_it_takes_a_worker() {
         let mut w = lined_up("takes-worker", MockJobSpawning::runs(KEY));
         let mocks = Mocks::default();

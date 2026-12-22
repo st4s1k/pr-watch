@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A queued or paused review stays queued when PR Watch cannot read its PR at one check
+
+- **Fixed** A review you asked for with Review now stays in the queue when PR Watch cannot read its PR at one check. A paused review whose session ended waits too. The log says why, and the next check looks again. Before, one failed read took the review off the queue for good, and a paused one could count as done.
+
 ### Settings › Rules greys a group while one of its rules is saved
 
 - **Fixed** In Settings › Rules, the rows of a group are greyed for the moment one of its saves is on its way, and so is a new rule. Before, a second pick made in that moment was lost, with nothing to say so. An author you typed stays in its box and is saved right after.

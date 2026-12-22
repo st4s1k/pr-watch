@@ -220,8 +220,12 @@ impl Act {
                     .as_ref()
                     .is_some_and(|session| session.state != "ended");
                 if !live {
-                    if state == "paused" && pass.paused_by_you(ctx)? && Self::reviewable(ctx, &key)
-                    {
+                    let wanted = state == "running"
+                        || match Self::reviewable_read(ctx, &key, true) {
+                            Ok(wanted) => wanted,
+                            Err(_) => continue,
+                        };
+                    if state == "paused" && wanted && pass.paused_by_you(ctx)? {
                         continue;
                     }
                     let never_began = session
@@ -230,7 +234,7 @@ impl Act {
                     for held in Claim::of_session(ctx.conn, &id)? {
                         Claim::release(ctx.conn, &held, &id)?;
                     }
-                    if state == "running" || Self::reviewable(ctx, &key) {
+                    if wanted {
                         let cause = ActRule::dead_session_cause(never_began);
                         let retried =
                             hung.end_running(ctx, &key, PassEvent::Hung, Who::App, cause)?;
@@ -266,7 +270,11 @@ impl Act {
         Self::reviewable_read(ctx, key, include_mine).unwrap_or(false)
     }
 
-    fn reviewable_read(ctx: &Ctx, key: &str, include_mine: bool) -> Result<bool, Failure> {
+    pub(crate) fn reviewable_read(
+        ctx: &Ctx,
+        key: &str,
+        include_mine: bool,
+    ) -> Result<bool, Failure> {
         let Some(pr) = PullRequest::read(ctx, key)?.filter(PullRequest::is_open) else {
             return Ok(false);
         };
@@ -280,6 +288,24 @@ impl Act {
             pr.is_held(),
             include_mine,
         ))
+    }
+
+    fn queued_wanted(
+        ctx: &Ctx,
+        state_dir: &StateDir,
+        rules: &Rules,
+        key: &str,
+        include_mine: bool,
+        by_hand: bool,
+    ) -> Result<bool, Failure> {
+        if !Self::reviewable_read(ctx, key, include_mine)? {
+            return Ok(false);
+        }
+        if let Some((kind, due)) = Kind::of(ctx.conn, key) {
+            let picture = ctx.shared_picture(key)?;
+            return Ok(kind.wanted(ctx.conn, state_dir, rules, &picture) == Some(due));
+        }
+        Ok(by_hand || Self::by_itself(ctx, key))
     }
 
     pub(crate) fn by_itself(ctx: &Ctx, key: &str) -> bool {
@@ -347,26 +373,26 @@ impl Act {
             }
         }
         for key in ReviewPass::free_in(ctx, "queued")? {
-            let asked = Entry::get(ctx.conn, &key)?.is_some_and(|entry| entry.asked.is_some());
-            let retry = Entry::get(ctx.conn, &key)?.is_some_and(|entry| entry.retry);
-            let wanted = Self::reviewable_for(ctx, &key, include_mine)
-                && match Kind::of(ctx.conn, &key) {
-                    Some((kind, due)) => ctx.picture(&key).is_ok_and(|picture| {
-                        kind.wanted(ctx.conn, state_dir, &rules, &picture)
-                            .as_deref()
-                            == Some(due.as_str())
-                    }),
-                    None => asked || retry || Self::by_itself(ctx, &key),
-                };
-            if !wanted {
-                Self::drop_queued(ctx, &key)?;
-            } else if let Some(mut entry) = Entry::get(ctx.conn, &key)? {
-                entry.look(&ctx.picture(&key)?, ctx.now);
-                entry.put(ctx.conn, &key)?;
+            let entry = Entry::get(ctx.conn, &key)?;
+            let by_hand = entry
+                .as_ref()
+                .is_some_and(|entry| entry.asked.is_some() || entry.retry);
+            match Self::queued_wanted(ctx, state_dir, &rules, &key, include_mine, by_hand) {
+                Ok(true) => {
+                    if let Some(mut entry) = entry {
+                        entry.look(&ctx.picture(&key)?, ctx.now);
+                        entry.put(ctx.conn, &key)?;
+                    }
+                }
+                Ok(false) => Self::drop_queued(ctx, &key)?,
+                Err(why) => log::action(&format!(
+                    "{key}: its queued review waits, because its PR could not be read: {}",
+                    why.line
+                )),
             }
         }
         for (key, _) in keep::Keep::on(ctx.conn).notes(NOT_STARTED)? {
-            if !Self::reviewable_for(ctx, &key, include_mine) {
+            if matches!(Self::reviewable_read(ctx, &key, include_mine), Ok(false)) {
                 keep::Keep::on(ctx.conn).note_del(NOT_STARTED, &key)?;
             }
         }

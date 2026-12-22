@@ -402,6 +402,7 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
 mod paused {
     use super::unread::{time_limit, unread_reports};
     use super::Act;
+    use crate::act::NOT_STARTED;
     use crate::claim::Claim;
     use crate::closes::Close;
     use crate::holds::Hold;
@@ -409,14 +410,18 @@ mod paused {
     use crate::pass::ReviewPass;
     use crate::queue::Entry;
     use crate::sessionworld::{Mocks, World, KEY, NOW};
+    use crate::short::CONFLICT;
     use prw_core::session::Kind;
     use prw_core::table::Who;
     use prw_pr::picture::Picture;
     use prw_sessions::record::Record;
     use prw_store::check::{AutoBranch, AutoWork, FailedRepo, Round};
-    use prw_store::door::Call;
+    use prw_store::door::{Call, Kept};
+    use prw_store::keep::Keep;
     use prw_store::pass::PassEvent;
+    use prw_store::prjob::{MockJobSpawning, PrWork};
     use prw_types::loads::{Load, Loads};
+    use std::sync::Arc;
 
     const ID: &str = "orders-301-review";
 
@@ -475,6 +480,55 @@ mod paused {
 
     fn pr_unread(w: &mut World, sql: &str) {
         w.conn.write(|tx| tx.exec(sql, [KEY])).unwrap();
+    }
+
+    fn pr_state(w: &World) -> String {
+        Kept::read(&w.conn, "pr", KEY).unwrap().unwrap().state
+    }
+
+    fn pr_back(w: &mut World, state: &str, picture: &Picture) {
+        w.conn
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE states SET state = ?1 WHERE tbl = 'pr' AND key = ?2",
+                    [state, KEY],
+                )
+            })
+            .unwrap();
+        w.picture(picture);
+    }
+
+    fn open_picture() -> Picture {
+        Picture {
+            key: KEY.into(),
+            head: "abc1230".parse().ok(),
+            ..Picture::default()
+        }
+    }
+
+    fn queue_hold() -> Hold {
+        Hold {
+            reason: crate::netcut::REASON.into(),
+            since: NOW - 30,
+            until: None,
+            limit: None,
+        }
+    }
+
+    fn queued_by_hand(w: &mut World) {
+        w.queued();
+        w.picture(&open_picture());
+        Hold::put(&mut w.conn, KEY, vec![queue_hold()]).unwrap();
+        Entry {
+            asked: Some(1),
+            ..Entry::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+    }
+
+    fn lines_of_the_pr(said: &[String]) -> usize {
+        said.iter().filter(|line| line.starts_with(KEY)).count()
     }
 
     fn event(w: &mut World, event: &'static str) {
@@ -714,6 +768,102 @@ mod paused {
     }
 
     #[test]
+    fn a_review_queued_by_hand_whose_pr_cannot_be_read_stays_queued() {
+        for sql in PR_UNREAD {
+            let mut w = World::new("queued-pr-unread");
+            queued_by_hand(&mut w);
+            let open = pr_state(&w);
+            pr_unread(&mut w, sql);
+            let (state, said) = prw_core::log::captured(|| discover_at(&mut w, NOW));
+            assert_eq!(state, "queued", "{sql}");
+            let entry = Entry::get(&w.conn, KEY).unwrap();
+            assert_eq!(entry.and_then(|entry| entry.asked), Some(1), "{sql}");
+            assert_eq!(Hold::kept(&w.conn, KEY).unwrap(), [queue_hold()], "{sql}");
+            assert_eq!(lines_of_the_pr(&said), 1, "{said:?}");
+
+            pr_back(&mut w, &open, &open_picture());
+            assert_eq!(discover_at(&mut w, NOW + 60), "queued", "{sql}");
+            let entry = Entry::get(&w.conn, KEY).unwrap();
+            assert_eq!(entry.and_then(|entry| entry.asked), Some(1), "{sql}");
+        }
+    }
+
+    #[test]
+    fn a_queued_short_pass_whose_picture_cannot_be_read_stays_queued() {
+        let mut w = World::new("queued-short-unread");
+        w.watched();
+        w.opened();
+        let open = pr_state(&w);
+        let mut conflicted = open_picture();
+        conflicted.main_diff.conflicts = true;
+        w.picture(&conflicted);
+        w.ctx(|_, _, _, ctx| {
+            ReviewPass::of(KEY)
+                .queue_short(ctx, &CONFLICT.note("abc1230"))
+                .unwrap();
+        });
+        Hold::put(&mut w.conn, KEY, vec![queue_hold()]).unwrap();
+        Entry {
+            short: true,
+            ..Entry::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+        pr_unread(&mut w, PR_UNREAD[1]);
+        let (state, said) = prw_core::log::captured(|| discover_at(&mut w, NOW));
+        assert_eq!(state, "queued");
+        let entry = Entry::get(&w.conn, KEY).unwrap();
+        assert_eq!(entry.map(|entry| entry.short), Some(true));
+        assert_eq!(Hold::kept(&w.conn, KEY).unwrap(), [queue_hold()]);
+        assert_eq!(lines_of_the_pr(&said), 1, "{said:?}");
+
+        pr_back(&mut w, &open, &conflicted);
+        assert_eq!(discover_at(&mut w, NOW + 60), "queued");
+        let entry = Entry::get(&w.conn, KEY).unwrap();
+        assert_eq!(entry.map(|entry| entry.short), Some(true));
+    }
+
+    #[test]
+    fn a_queued_review_of_a_closed_or_draft_pr_leaves_the_queue() {
+        for change in ["closed", "draft"] {
+            let mut w = World::new(&format!("queued-{change}"));
+            queued_by_hand(&mut w);
+            if change == "closed" {
+                event(&mut w, "closed");
+            } else {
+                let mut draft = open_picture();
+                draft.flags.draft = true;
+                w.picture(&draft);
+            }
+            assert_ne!(discover_at(&mut w, NOW), "queued", "{change}");
+            assert!(Entry::get(&w.conn, KEY).unwrap().is_none(), "{change}");
+            assert!(Hold::kept(&w.conn, KEY).unwrap().is_empty(), "{change}");
+        }
+    }
+
+    #[test]
+    fn a_not_started_note_stays_while_its_pr_cannot_be_read_and_goes_when_the_pr_closes() {
+        let note = |w: &World| Keep::on(&w.conn).note_get(NOT_STARTED, KEY).unwrap();
+        for sql in PR_UNREAD {
+            let mut w = World::new("not-started-unread");
+            w.opened();
+            w.picture(&open_picture());
+            let open = pr_state(&w);
+            Keep::on(&w.conn)
+                .note_put(NOT_STARTED, KEY, "too big")
+                .unwrap();
+            pr_unread(&mut w, sql);
+            discover(&mut w);
+            assert_eq!(note(&w).as_deref(), Some("too big"), "{sql}");
+
+            pr_back(&mut w, &open, &open_picture());
+            event(&mut w, "closed");
+            discover(&mut w);
+            assert_eq!(note(&w), None, "{sql}");
+        }
+    }
+
+    #[test]
     fn a_paused_pass_of_a_merged_pr_whose_picture_cannot_be_read_ends_its_session() {
         let mut w = World::new("paused-merged-picture-unread");
         paused(&mut w);
@@ -813,49 +963,83 @@ mod paused {
             .expect_info()
             .returning(|_| Ok(serde_json::json!({"attached": true})));
         w.sessions.expect_send().times(0);
-        let state_dir = w.state_dir();
-        let mocks = Mocks::default();
         let failed = [FailedRepo {
             repo: "orders".into(),
             why: "connection refused".into(),
             network: true,
         }];
-        let mut found: () = ();
         for round in 0..2 {
-            let mut at = Round {
-                state_dir: &state_dir,
-                conn: &mut w.conn,
-                registry: &w.reg,
-                now: NOW + 60 * round,
-                settings: prw_core::config::Settings::of(&state_dir),
-                auto_work: AutoWork {
-                    fix: false,
-                    push: false,
-                },
-                auto_branch: AutoBranch {
-                    merge: false,
-                    rebase: false,
-                },
-                repos: &[],
-                failed: &failed,
-                main_shas: Round::no_shas(),
-                jira_me: None,
-                jira_updated: None,
-                pictures: &(),
-                found: &mut found,
-            };
-            let parts = ReviewParts {
-                include_mine: true,
-                ..mocks.reviews(&state_dir, &w.sessions, &w.programs)
-            };
-            Act::run(&mut at, &parts);
-            w.ctx(|_, _, _, ctx| {
-                assert_eq!(
-                    ReviewPass::of(KEY).state(ctx).unwrap().as_deref(),
-                    Some("paused"),
-                    "round {round}"
-                );
-            });
+            whole_round(&mut w, NOW + 60 * round, &failed);
+            assert_eq!(state(&mut w), "paused", "round {round}");
+        }
+    }
+
+    fn whole_round(w: &mut World, now: i64, failed: &[FailedRepo]) {
+        let state_dir = w.state_dir();
+        let mocks = Mocks::default();
+        let mut found: () = ();
+        let mut at = Round {
+            state_dir: &state_dir,
+            conn: &mut w.conn,
+            registry: &w.reg,
+            now,
+            settings: prw_core::config::Settings::of(&state_dir),
+            auto_work: AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: AutoBranch {
+                merge: false,
+                rebase: false,
+            },
+            repos: &[],
+            failed,
+            main_shas: Round::no_shas(),
+            jira_me: None,
+            jira_updated: None,
+            pictures: &(),
+            found: &mut found,
+        };
+        let parts = ReviewParts {
+            include_mine: true,
+            ..mocks.reviews(&state_dir, &w.sessions, &w.programs)
+        };
+        Act::run(&mut at, &parts);
+    }
+
+    fn waits_two_rounds_then_starts(w: &mut World, sql: &str, waits_as: &str) {
+        w.reg
+            .run_jobs_on(Arc::new(MockJobSpawning::runs("orders#399")));
+        let open = pr_state(w);
+        pr_unread(w, sql);
+        for round in 0..2 {
+            whole_round(w, NOW + 60 * round, &[]);
+            assert_eq!(state(w), waits_as, "round {round} {sql}");
+            assert!(Entry::get(&w.conn, KEY).unwrap().is_some(), "{sql}");
+        }
+        pr_back(w, &open, &open_picture());
+        let starts = MockJobSpawning::starts_once(KEY, PrWork::Review { resuming: false });
+        w.reg.run_jobs_on(Arc::new(starts));
+        whole_round(w, NOW + 120, &[]);
+        assert_eq!(state(w), "queued", "{sql}");
+    }
+
+    #[test]
+    fn a_paused_review_whose_session_died_waits_whole_rounds_while_its_pr_cannot_be_read() {
+        for sql in PR_UNREAD {
+            let mut w = World::new("rounds-paused-unread");
+            paused(&mut w);
+            session_ended(&mut w);
+            waits_two_rounds_then_starts(&mut w, sql, "paused");
+        }
+    }
+
+    #[test]
+    fn a_review_queued_by_hand_waits_whole_rounds_while_its_pr_cannot_be_read() {
+        for sql in PR_UNREAD {
+            let mut w = World::new("rounds-queued-unread");
+            queued_by_hand(&mut w);
+            waits_two_rounds_then_starts(&mut w, sql, "queued");
         }
     }
 
@@ -924,6 +1108,35 @@ mod paused {
         assert!(quit_mid_review(&runs), "{runs:?}");
         let order = Entry::in_order(Entry::all(&w.conn).unwrap(), NOW, 0);
         assert_eq!(order.first().map(String::as_str), Some(KEY), "{order:?}");
+    }
+
+    fn waits_while_unread(who: Who, once_read: &str) {
+        for sql in PR_UNREAD {
+            let mut w = World::new("paused-died-pr-unread");
+            paused_by(&mut w, who);
+            let open = pr_state(&w);
+            session_ended(&mut w);
+            pr_unread(&mut w, sql);
+            settle(&mut w, NOW);
+            assert_eq!(state(&mut w), "paused", "{sql}");
+            assert_eq!(ended_head(&mut w), None, "{sql}");
+            assert_eq!(Claim::of_session(&w.conn, ID).unwrap(), [KEY], "{sql}");
+
+            pr_back(&mut w, &open, &open_picture());
+            settle(&mut w, NOW + 60);
+            assert_eq!(state(&mut w), once_read, "{sql}");
+            assert_eq!(ended_head(&mut w), None, "{sql}");
+        }
+    }
+
+    #[test]
+    fn a_paused_review_whose_session_died_goes_on_once_its_pr_can_be_read() {
+        waits_while_unread(Who::App, "queued");
+    }
+
+    #[test]
+    fn a_review_paused_by_hand_whose_session_died_stays_paused_when_its_pr_cannot_be_read() {
+        waits_while_unread(Who::You, "paused");
     }
 
     #[test]

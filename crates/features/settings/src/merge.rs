@@ -23,6 +23,9 @@ impl<'a> Merge<'a> {
         if self.form.get("repos").is_some() && self.form.get("repos") != self.before.get("repos") {
             merged["repos"] = self.rows(fresh);
         }
+        if let Some(references) = self.references(fresh) {
+            merged["reference_repos"] = references;
+        }
         merged
     }
 
@@ -97,6 +100,23 @@ impl<'a> Merge<'a> {
             }
         }
         Value::Array(kept.into_iter().map(|row| row.value).collect())
+    }
+
+    fn references(&self, fresh: &Value) -> Option<Value> {
+        let listed = |config: &'a Value| config.get("reference_repos").and_then(Value::as_array);
+        let was = listed(self.before).map_or(&[][..], Vec::as_slice);
+        let now = listed(self.form)?;
+        let file = fresh.get("reference_repos")?.as_array()?;
+        if file == was || now == was {
+            return None;
+        }
+        let kept = file
+            .iter()
+            .filter(|entry| now.contains(entry) || !was.contains(entry));
+        let added = now
+            .iter()
+            .filter(|entry| !was.contains(entry) && !file.contains(entry));
+        Some(kept.chain(added).cloned().collect())
     }
 }
 

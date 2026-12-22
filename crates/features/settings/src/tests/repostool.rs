@@ -388,6 +388,34 @@ fn refs_drop_removes_only_that_one() {
 }
 
 #[test]
+fn refs_add_and_drop_from_the_same_read_keep_both_changes() {
+    let (state_dir, folders) = folders("refs-both", 3);
+    referring(&state_dir, &folders[..2]);
+    let raw = saved(&state_dir);
+    let tool = ReposTool::of(&state_dir, None, Err("no gh"));
+    tool.refs_add_typed(&raw, &folders[2]).expect("added");
+    tool.refs_drop_typed(&raw, &folders[0]).expect("dropped");
+    assert_eq!(
+        saved(&state_dir)["reference_repos"],
+        json!([folders[1], folders[2]])
+    );
+}
+
+#[test]
+fn refs_drop_and_add_from_the_same_read_keep_both_changes() {
+    let (state_dir, folders) = folders("refs-both-turned", 3);
+    referring(&state_dir, &folders[..2]);
+    let raw = saved(&state_dir);
+    let tool = ReposTool::of(&state_dir, None, Err("no gh"));
+    tool.refs_drop_typed(&raw, &folders[0]).expect("dropped");
+    tool.refs_add_typed(&raw, &folders[2]).expect("added");
+    assert_eq!(
+        saved(&state_dir)["reference_repos"],
+        json!([folders[1], folders[2]])
+    );
+}
+
+#[test]
 fn refs_add_of_a_missing_folder_is_refused() {
     let (state_dir, folders) = folders("refs-missing", 1);
     referring(&state_dir, &folders);

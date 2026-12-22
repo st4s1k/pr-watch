@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A reference repo added at the same moment as another is removed: both changes stay
+
+- **Fixed** In Settings › Repos, adding a reference repo at the same moment as you remove another now keeps both changes. Before, the later save could undo the first one, though PR Watch had said it was done.
+
 ### A paused review of a merged or closed PR leaves the list even when its session cannot be read
 
 - **Fixed** A paused review whose PR is merged, closed or turned into a draft now leaves the list even when its session cannot be read. It leaves after twice a review's time limit, counted from that change of the PR or from a later pause. Errors then shows one warning that names the PR and says the session may still run. Before, the review stayed paused for good, and nothing on the screen said why.

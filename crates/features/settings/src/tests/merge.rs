@@ -1,4 +1,4 @@
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::Merge;
 
@@ -66,4 +66,43 @@ fn repo_rows_merge_by_repo_a_changed_row_a_new_row_and_a_dropped_row() {
             {"repo": "acme/new"},
         ])
     );
+}
+
+fn merged_references(before: &Value, form: &Value, fresh: &Value) -> Value {
+    let of = |list: &Value| json!({"reference_repos": list});
+    Merge::of(&of(before), &of(form)).onto(&of(fresh))["reference_repos"].clone()
+}
+
+#[test]
+fn reference_repos_keep_the_changes_of_the_form_and_of_the_file() {
+    let merged = merged_references(
+        &json!(["a", "b"]),
+        &json!(["a", "b", "c"]),
+        &json!(["b", "d"]),
+    );
+    assert_eq!(merged, json!(["b", "d", "c"]));
+}
+
+#[test]
+fn a_reference_repo_added_by_the_form_and_the_file_is_there_once() {
+    let merged = merged_references(
+        &json!(["a"]),
+        &json!(["a", "c", "e"]),
+        &json!(["a", "d", "c"]),
+    );
+    assert_eq!(merged, json!(["a", "d", "c", "e"]));
+}
+
+#[test]
+fn a_first_reference_repo_joins_the_first_one_saved_meanwhile() {
+    let form = json!({"reference_repos": ["a"]});
+    let fresh = json!({"reference_repos": ["b"]});
+    let merged = Merge::of(&json!({}), &form).onto(&fresh);
+    assert_eq!(merged["reference_repos"], json!(["b", "a"]));
+}
+
+#[test]
+fn reference_repos_take_the_form_order_when_the_file_did_not_change() {
+    let merged = merged_references(&json!(["a", "b"]), &json!(["b", "a"]), &json!(["a", "b"]));
+    assert_eq!(merged, json!(["b", "a"]));
 }

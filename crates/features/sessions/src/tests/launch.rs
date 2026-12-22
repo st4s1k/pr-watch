@@ -190,6 +190,38 @@ fn a_session_s_environment_names_its_kind() {
 }
 
 #[test]
+fn only_a_session_on_an_enterprise_repo_gets_that_repos_host_for_gh() {
+    let dir = fresh_dir("prw-gh-host");
+    let state = StateDir::new(dir.join("state"));
+    std::fs::create_dir_all(state.config().parent().unwrap()).unwrap();
+    let config = serde_json::json!({"repos": [
+        {"name": "orders", "repo": "acme/orders", "host": "git.example.test"},
+        {"name": "accounts", "repo": "acme/accounts", "host": "github.com"},
+    ]});
+    std::fs::write(state.config(), config.to_string()).unwrap();
+    let gh_host = |repo| {
+        let job = Job {
+            repo,
+            ..job_of(Kind::Fix, "", "")
+        };
+        let env = with_launcher(&state, |launcher| {
+            launcher.environment(
+                Path::new("/bin/prw"),
+                &job,
+                Kind::Fix,
+                &"fix-1".parse().unwrap(),
+            )
+        });
+        env.into_iter()
+            .find(|(name, _)| name == "GH_HOST")
+            .map(|(_, host)| host)
+    };
+    assert_eq!(gh_host("orders").as_deref(), Some("git.example.test"));
+    assert_eq!(gh_host("accounts"), None);
+    drop(std::fs::remove_dir_all(&dir));
+}
+
+#[test]
 fn session_environment_sets_git_credential_helper_via_git_config_env() {
     let state = StateDir::new("/no/such/state");
     let job = job_of(Kind::Fix, "", "");

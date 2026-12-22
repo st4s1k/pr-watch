@@ -112,3 +112,49 @@ fn the_story_mark_goes_with_your_last_pr() {
     Mark::clear_closed(&mut conn, &yours).unwrap();
     assert!(!story_marked(&conn));
 }
+
+fn hold_after(other: &Picture) -> Option<String> {
+    let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    let waiting = kept(&conn, 2, "ORD-2", "main");
+    keep::Keep::on(&conn)
+        .put_picture(PR, &other.key, 0, &serde_json::to_string(other).unwrap())
+        .unwrap();
+    Mark::put_after(&mut conn, &waiting.key, &other.key).unwrap();
+    Held::of(&conn, &waiting).unwrap().map(|held| held.text)
+}
+
+fn waited_for() -> Picture {
+    Picture {
+        key: "orders#1".into(),
+        ..Picture::default()
+    }
+}
+
+#[test]
+fn a_pr_waits_for_an_open_pr_to_merge() {
+    assert_eq!(
+        hold_after(&waited_for()).as_deref(),
+        Some("held: waits for orders #1 to merge")
+    );
+}
+
+#[test]
+fn a_pr_that_merged_holds_the_pr_after_it_no_more() {
+    let merged = Picture {
+        merged: true,
+        ..waited_for()
+    };
+    assert_eq!(hold_after(&merged), None);
+}
+
+#[test]
+fn a_pr_that_closed_unmerged_still_holds_the_pr_after_it_and_says_so() {
+    let closed = Picture {
+        closed: true,
+        ..waited_for()
+    };
+    assert_eq!(
+        hold_after(&closed).as_deref(),
+        Some("held: orders #1 closed unmerged")
+    );
+}

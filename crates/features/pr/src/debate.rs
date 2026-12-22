@@ -116,3 +116,7 @@ impl<'a> Debate<'a> {
         Ok(found)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/debate.rs"]
+mod tests;

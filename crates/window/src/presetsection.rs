@@ -1,5 +1,5 @@
 use crate::listrow::ListRow;
-use crate::repostool::{PresetEditor, RefRow, ReposState};
+use crate::repostool::{PresetEditor, PresetWanted, RefRow, ReposState};
 use crate::settingrow::SettingRow;
 use crate::toolparts::{self, AddLine, Added};
 use crate::tools::ToolAsk;
@@ -65,7 +65,7 @@ impl PresetsSection<'_> {
             toolparts::red(ui, why);
         }
         let items = &view.presets.items;
-        let edited = self.state.preset.as_ref().and_then(|editor| {
+        let edited = self.state.preset.now().and_then(|editor| {
             ListRow::edited(&editor.was, items.iter().map(|item| item.title.as_str()))
         });
         for (at, item) in items.iter().enumerate() {
@@ -78,13 +78,13 @@ impl PresetsSection<'_> {
                 self.item(ui, &item.title, &item.facts, asks);
             }
         }
-        if self.state.preset.is_some() && edited.is_none() {
+        if self.state.preset.is_open() && edited.is_none() {
             if !items.is_empty() {
                 ui.add_space(theme::SECTION_GAP);
             }
             self.editor(ui, asks);
         }
-        if items.is_empty() && self.state.preset.is_none() {
+        if items.is_empty() && !self.state.preset.is_open() {
             toolparts::muted(
                 ui,
                 "No team presets yet: + Add preset, below, makes the first one.",
@@ -93,13 +93,13 @@ impl PresetsSection<'_> {
         ui.add_space(theme::ROW_GAP);
         ui.horizontal_wrapped(|ui| {
             if widgets::link(ui, "+ Add preset", false).clicked() {
-                Self::open(asks, "blank", "");
+                self.open(asks, "blank", "");
             }
             if widgets::link(ui, "+ Add from your config", false)
                 .on_hover_text("The repos you watch with their switches, your working hours, check interval and Jira team, as saved")
                 .clicked()
             {
-                Self::open(asks, "config", "");
+                self.open(asks, "config", "");
             }
         });
         toolparts::said(ui, self.state.presses.said("preset use"));
@@ -112,14 +112,19 @@ impl PresetsSection<'_> {
         );
     }
 
-    fn open(asks: &mut Vec<ToolAsk>, how: &str, title: &str) {
-        asks.push(ToolAsk::Repos {
+    fn open(&mut self, asks: &mut Vec<ToolAsk>, how: &str, title: &str) {
+        let wanted = PresetWanted::Read {
+            how: how.into(),
+            title: title.into(),
+        };
+        self.open_wanted(asks, wanted);
+    }
+
+    fn open_wanted(&mut self, asks: &mut Vec<ToolAsk>, wanted: PresetWanted) {
+        asks.extend(self.state.open_preset(wanted).map(|act| ToolAsk::Repos {
             key: "preset open".into(),
-            act: ReposAct::PresetOpen {
-                how: how.into(),
-                title: title.into(),
-            },
-        });
+            act,
+        }));
     }
 
     fn item(&mut self, ui: &mut Ui, title: &str, facts: &str, asks: &mut Vec<ToolAsk>) {
@@ -134,10 +139,10 @@ impl PresetsSection<'_> {
                 }
                 let [apply, edit, duplicate] = links.own;
                 if duplicate.clicked() {
-                    Self::open(asks, "copy", title);
+                    self.open(asks, "copy", title);
                 }
                 if edit.clicked() {
-                    Self::open(asks, "edit", title);
+                    self.open(asks, "edit", title);
                 }
                 if apply
                     .on_hover_text(format!("Add the repos of {title} and set their switches"))
@@ -172,7 +177,7 @@ impl PresetsSection<'_> {
     }
 
     fn editor(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
-        let Some(mut editor) = self.state.preset.clone() else {
+        let Some(mut editor) = self.state.preset.now().cloned() else {
             return;
         };
         let errors = self.state.preset_errors.clone();
@@ -238,10 +243,11 @@ impl PresetsSection<'_> {
                 .filter(|said| !said.ok),
         );
         if cancel {
-            self.state.preset = None;
-            self.state.preset_errors.clear();
-        } else {
-            self.state.preset = Some(editor);
+            self.state.preset.close();
+        }
+        self.state.preset.keep(editor);
+        if let Some(wanted) = self.state.preset.ask(ui) {
+            self.open_wanted(asks, wanted);
         }
     }
 

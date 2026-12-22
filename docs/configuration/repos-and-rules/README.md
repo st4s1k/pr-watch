@@ -153,7 +153,8 @@ group). **Remove** asks first. **+ Add group** adds one. A group with no login, 
 - **+ add a repo** names a repo this group is asked for. Each repo is in one group only. **×** takes it out.
 - **Default group** makes it the group for every repo that names none.
 
-**Save group** saves it and **Cancel** drops the change.
+**Save group** saves it and **Cancel** drops the change. If you open another group first, PR Watch asks under the
+open one. **Discard them** drops your changes and opens the other. **Cancel** there keeps your changes.
 
 Key `groups`, default `{}`. Each group is `{name: [logins]}`. A repo names its group in `reviewer_group`, and
 `default_reviewer_group` names the default.
@@ -195,6 +196,7 @@ interval.
 - **Edit** changes one of yours: its title, host, Jira team, hours, interval, and its repos with their switches and
   evidence. It is checked like Settings; no other preset may have its title.
 - **Duplicate** makes a new one from one of yours. **Remove** takes it away for good, after asking.
+- If you open another preset before you save, PR Watch asks first, as it does for a group.
 - Each change is saved at once. A preset another tab changed or deleted since you opened it is not saved over without
   asking.
 

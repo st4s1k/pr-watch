@@ -32,6 +32,16 @@ impl ToolScenes {
             )
             .pressing(Target::label("Hide details"))
             .sends("POST /api/settings/repos repo.set"),
+            Scene::of("Settings › Discard them", Pane::Settings, Worlds::prs)
+                .after(&[
+                    REPOS,
+                    Target::label("Groups & presets"),
+                    Target::label("+ Add group"),
+                ])
+                .typing("Group name", "web")
+                .pressing(Target::label("Edit"))
+                .asks(Target::label("Discard them"))
+                .shows("Remove ann"),
             Scene::of("Settings › Use", Pane::Settings, Worlds::prs)
                 .after(&[REPOS, Target::label("Groups & presets")])
                 .sends("POST /api/settings/repos preset.use"),

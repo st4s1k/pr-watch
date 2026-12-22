@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings asks before it throws away what you typed in an open group or preset editor
+
+- **Fixed** In **Settings › Repos & rules › Groups & presets**, you can press **Edit**, **Duplicate** or **+ Add** while an open editor holds changes you did not save. PR Watch now asks under that editor. **Discard them** opens what you pressed, and **Cancel** keeps your words. Before, the open editor was replaced at once and what you typed was gone.
+- **Fixed** What you type in a team preset while its **Save** still runs is no longer lost when the save is refused.
+
 ### A change made to a draft while its ticket is being created is named, not lost
 
 - **Fixed** When a chat changes the draft while Jira is still making the ticket, PR Watch now says that the change is not in the ticket. The chat's session is told how to add it. A link added in that moment is named as "not linked", and an ask named in that moment is closed. Before, PR Watch only said that the ticket was created.

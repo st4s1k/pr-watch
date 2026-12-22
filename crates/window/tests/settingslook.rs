@@ -526,11 +526,11 @@ fn an_open_question_keeps_the_place_of_the_remove_it_hides() {
 fn an_editor_whose_group_or_preset_is_gone_stays_on_the_page() {
     let mut h = list_page("gone-editors", 800.0, &empty_world());
     let repos = &mut h.state_mut().state.settings.tools.repos;
-    repos.group = Some(GroupEditor {
+    repos.group.open(GroupEditor {
         was: "gone".into(),
         ..GroupEditor::default()
     });
-    repos.preset = Some(PresetEditor {
+    repos.preset.open(PresetEditor {
         was: "gone".into(),
         ..PresetEditor::default()
     });
@@ -706,7 +706,7 @@ fn provider_rules_line_up_under_their_heads_and_their_crosses_in_one_column() {
 fn a_presets_fields_start_in_one_column_and_a_wrong_repo_is_counted_from_one() {
     let mut h = repos_page("preset", ReposTab::GroupsPresets, 700.0, &repos_world());
     let repos = &mut h.state_mut().state.settings.tools.repos;
-    repos.preset = Some(PresetEditor {
+    repos.preset.open(PresetEditor {
         heading: "Edit Core".into(),
         ..PresetEditor::default()
     });

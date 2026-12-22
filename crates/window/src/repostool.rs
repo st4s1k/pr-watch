@@ -1,3 +1,4 @@
+use crate::openeditor::{Editor, OpenEditor};
 use crate::prw::Prw;
 use crate::toolfeed::{Feed, Presses, Said};
 use crate::toolparts::ToolEdits;
@@ -162,6 +163,27 @@ impl GroupEditor {
     }
 }
 
+impl Editor for GroupEditor {
+    const KIND: &'static str = "group";
+
+    fn was(&self) -> &str {
+        &self.was
+    }
+}
+
+impl Editor for PresetEditor {
+    const KIND: &'static str = "preset";
+
+    fn was(&self) -> &str {
+        &self.was
+    }
+}
+
+pub enum PresetWanted {
+    Read { how: String, title: String },
+    Answered(Box<PresetEditor>),
+}
+
 struct SentText {
     draft: String,
     value: String,
@@ -275,6 +297,7 @@ impl RulePlaces<'_> {
 struct SentPress {
     text: Option<SentText>,
     rule: Option<SavedRule>,
+    preset_was: Option<String>,
     shown: Option<Arc<ReposAnswer>>,
 }
 
@@ -299,8 +322,8 @@ pub struct ReposState {
     pub sent_rule: Option<RuleDraft>,
     pub stopping: Option<String>,
     pub dropping: Option<String>,
-    pub group: Option<GroupEditor>,
-    pub preset: Option<PresetEditor>,
+    pub group: OpenEditor<GroupEditor, GroupEditor>,
+    pub preset: OpenEditor<PresetEditor, PresetWanted>,
     pub deleting: Option<String>,
     pub preset_errors: BTreeMap<String, String>,
     pub changed: bool,
@@ -360,9 +383,21 @@ impl ReposState {
         let went = self.presses.send(key, || prw.repos_tool_press(press));
         if went {
             let rule = SavedRule::of(&act);
+            let preset_was = if let ReposAct::PresetSave { editor } = &act {
+                Some(editor.was.clone())
+            } else {
+                None
+            };
             let shown = self.feed.answer.clone();
-            self.sent
-                .insert(key.to_string(), SentPress { text, rule, shown });
+            self.sent.insert(
+                key.to_string(),
+                SentPress {
+                    text,
+                    rule,
+                    preset_was,
+                    shown,
+                },
+            );
         } else if let (Some(text), ReposAct::RepoSet { .. }) = (text, &act) {
             let key = key.to_string();
             self.waiting
@@ -428,11 +463,10 @@ impl ReposState {
             };
             self.clear_moved_rule_drafts(was.as_deref(), own);
         }
-        if let Some(editor) = &outcome.editor {
-            self.preset = Some(editor.clone());
-        }
-        if key.starts_with("preset") {
-            self.preset_errors.clone_from(&outcome.errors);
+        if key == "preset open" {
+            self.preset_read(outcome.editor.as_ref());
+        } else if key == "preset save" {
+            self.preset_saved(sent.preset_was.as_deref(), outcome);
         }
         if !outcome.ok {
             return;
@@ -463,10 +497,10 @@ impl ReposState {
         } else if kept("group") {
             if self
                 .group
-                .as_ref()
+                .now()
                 .is_some_and(|editor| key == format!("group {}", editor.was))
             {
-                self.group = None;
+                self.group.close();
             }
             if self
                 .dropping
@@ -475,12 +509,55 @@ impl ReposState {
             {
                 self.dropping = None;
             }
-        } else if key == "preset save" {
-            self.preset = None;
         } else if key == "preset delete" {
             self.deleting = None;
         } else if key == "refs" {
             self.drafts.remove("refs");
+        }
+    }
+
+    pub fn open_group(&mut self, wanted: GroupEditor) {
+        if let Some(editor) = self.group.free_for(wanted) {
+            self.group.open(editor);
+        }
+    }
+
+    pub fn open_preset(&mut self, wanted: PresetWanted) -> Option<ReposAct> {
+        match self.preset.free_for(wanted)? {
+            PresetWanted::Read { how, title } => Some(ReposAct::PresetOpen { how, title }),
+            PresetWanted::Answered(editor) => {
+                self.preset.open(*editor);
+                self.preset_errors.clear();
+                None
+            }
+        }
+    }
+
+    fn preset_read(&mut self, editor: Option<&PresetEditor>) {
+        let Some(editor) = editor else {
+            return;
+        };
+        if !self.preset.is_asking() {
+            self.open_preset(PresetWanted::Answered(Box::new(editor.clone())));
+        }
+    }
+
+    fn preset_saved(&mut self, was: Option<&str>, outcome: &ReposPressOutcome) {
+        let Some(open) = self
+            .preset
+            .now_mut()
+            .filter(|open| Some(open.was.as_str()) == was)
+        else {
+            return;
+        };
+        if outcome.ok {
+            self.preset.close();
+            return;
+        }
+        self.preset_errors.clone_from(&outcome.errors);
+        if let Some(refused) = &outcome.editor {
+            open.was.clone_from(&refused.was);
+            open.base.clone_from(&refused.base);
         }
     }
 

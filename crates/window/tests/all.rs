@@ -95,6 +95,7 @@ mod myprs;
 mod mytickets;
 mod narrow;
 mod narrowwindow;
+mod openeditor;
 mod panelclose;
 mod panelkept;
 mod pending;

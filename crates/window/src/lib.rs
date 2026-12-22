@@ -130,6 +130,7 @@ pub mod neededcard;
 pub mod noprw;
 pub mod notices;
 pub mod offer;
+pub mod openeditor;
 pub mod openterminal;
 pub mod pager;
 pub mod pane;

@@ -317,7 +317,7 @@ impl ReposSection<'_> {
             self.unread(ui);
             return;
         };
-        let edited = self.state.group.as_ref().and_then(|editor| {
+        let edited = self.state.group.now().and_then(|editor| {
             ListRow::edited(&editor.was, view.groups.iter().map(|g| g.name.as_str()))
         });
         for (at, group) in view.groups.iter().enumerate() {
@@ -350,18 +350,18 @@ impl ReposSection<'_> {
                     .filter(|s| !s.ok),
             );
         }
-        if self.state.group.is_some() && edited.is_none() {
+        if self.state.group.is_open() && edited.is_none() {
             if !view.groups.is_empty() {
                 ui.add_space(theme::SECTION_GAP);
             }
             self.editor(ui, &view, asks);
         }
-        if view.groups.is_empty() && self.state.group.is_none() {
+        if view.groups.is_empty() && !self.state.group.is_open() {
             toolparts::muted(ui, "No groups yet: + Add group makes the first one.");
         }
         ui.add_space(theme::ROW_GAP);
         if widgets::link(ui, "+ Add group", false).clicked() {
-            self.state.group = Some(GroupEditor::default());
+            self.state.open_group(GroupEditor::default());
         }
     }
 
@@ -376,7 +376,7 @@ impl ReposSection<'_> {
                 }
                 let [edit] = links.own;
                 if edit.clicked() {
-                    self.state.group = Some(GroupEditor {
+                    self.state.open_group(GroupEditor {
                         was: group.name.clone(),
                         name: group.name.clone(),
                         logins: group.logins.clone(),
@@ -426,7 +426,7 @@ impl ReposSection<'_> {
     }
 
     fn editor(&mut self, ui: &mut Ui, view: &ReposAnswer, asks: &mut Vec<ToolAsk>) {
-        let Some(mut editor) = self.state.group.clone() else {
+        let Some(mut editor) = self.state.group.now().cloned() else {
             return;
         };
         let key = format!("group {}", editor.was);
@@ -446,7 +446,7 @@ impl ReposSection<'_> {
         ui.horizontal_wrapped(|ui| {
             save = widgets::main_button(ui, "Save group").clicked();
             if widgets::link(ui, "Cancel", false).clicked() {
-                self.state.group = None;
+                self.state.group.close();
             }
         });
         if save {
@@ -456,10 +456,11 @@ impl ReposSection<'_> {
                 act: editor.act(),
             });
         }
-        if self.state.group.is_some() {
-            self.state.group = Some(editor);
-        }
+        self.state.group.keep(editor);
         toolparts::said(ui, self.state.presses.said(&key).filter(|said| !said.ok));
+        if let Some(wanted) = self.state.group.ask(ui) {
+            self.state.open_group(wanted);
+        }
     }
 
     fn editor_people(ui: &mut Ui, editor: &mut GroupEditor) {

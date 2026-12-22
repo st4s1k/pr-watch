@@ -15,9 +15,9 @@ use prw_window::settings::{ReposTab, Section};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 
-const ADDRESS: &str = "/api/settings/repos";
+pub(crate) const ADDRESS: &str = "/api/settings/repos";
 
-fn repos_window_tab(name: &str, tab: ReposTab, prw: Watching) -> Harness<'static, App> {
+pub(crate) fn repos_window_tab(name: &str, tab: ReposTab, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
     harness.state_mut().close_pane(Pane::List);
     harness.state_mut().close_pane(Pane::Detail);
@@ -32,7 +32,7 @@ fn repos_window(name: &str, prw: Watching) -> Harness<'static, App> {
     repos_window_tab(name, ReposTab::Repos, prw)
 }
 
-fn posts(seen: &Arc<Mutex<Seen>>) -> Vec<Value> {
+pub(crate) fn posts(seen: &Arc<Mutex<Seen>>) -> Vec<Value> {
     seen.lock()
         .unwrap()
         .tool_posts
@@ -42,22 +42,22 @@ fn posts(seen: &Arc<Mutex<Seen>>) -> Vec<Value> {
         .collect()
 }
 
-fn has(harness: &Harness<'static, App>, name: &str) -> bool {
+pub(crate) fn has(harness: &Harness<'static, App>, name: &str) -> bool {
     harness.query_all_by_label(name).next().is_some()
 }
 
-fn world() -> Value {
+pub(crate) fn world() -> Value {
     serde_json::from_str(common::watching::REPOS_WORLD).unwrap()
 }
 
-fn refused(words: &str, errors: &Value) -> Told {
+pub(crate) fn refused(words: &str, errors: &Value) -> Told {
     Told {
         ok: false,
         body: json!({"ok": false, "message": words, "errors": errors, "view": world()}),
     }
 }
 
-fn kept(extra: &Value) -> Told {
+pub(crate) fn kept(extra: &Value) -> Told {
     let mut body = json!({"ok": true, "message": "Saved.", "errors": {}, "view": world()});
     if let Some(more) = extra.as_object() {
         for (key, value) in more {
@@ -67,11 +67,11 @@ fn kept(extra: &Value) -> Told {
     Told { ok: true, body }
 }
 
-fn press(harness: &mut Harness<'static, App>, name: &str) {
+pub(crate) fn press(harness: &mut Harness<'static, App>, name: &str) {
     press_nth(harness, name, 0);
 }
 
-fn press_nth(harness: &mut Harness<'static, App>, name: &str, at: usize) {
+pub(crate) fn press_nth(harness: &mut Harness<'static, App>, name: &str, at: usize) {
     harness
         .get_all_by_label(name)
         .nth(at)
@@ -82,7 +82,7 @@ fn press_nth(harness: &mut Harness<'static, App>, name: &str, at: usize) {
     harness.run_steps(4);
 }
 
-fn type_in(harness: &mut Harness<'static, App>, role: Role, name: &str, text: &str) {
+pub(crate) fn type_in(harness: &mut Harness<'static, App>, role: Role, name: &str, text: &str) {
     harness.get_by_role_and_label(role, name).scroll_to_me();
     harness.run_steps(3);
     let field = harness.get_by_role_and_label(role, name);
@@ -1352,14 +1352,14 @@ type HeldAnswer =
     std::sync::mpsc::SyncSender<Result<prw_window::repostool::ReposPressOutcome, String>>;
 
 #[derive(Default)]
-struct HeldPrw {
+pub(crate) struct HeldPrw {
     presses: Mutex<Vec<prw_window::repostool::ReposPress>>,
     answers: Mutex<Vec<HeldAnswer>>,
     rereads: Mutex<Vec<HeldReread>>,
 }
 
 impl HeldPrw {
-    fn acts(&self) -> Vec<prw_window::repostool::ReposAct> {
+    pub(crate) fn acts(&self) -> Vec<prw_window::repostool::ReposAct> {
         let presses = self.presses.lock().unwrap();
         presses.iter().map(|press| press.act.clone()).collect()
     }
@@ -1378,12 +1378,15 @@ impl HeldPrw {
     }
 
     fn answer_with(&self, ok: bool, words: &str, view: ReposAnswer) {
-        let outcome = prw_window::repostool::ReposPressOutcome {
+        self.settle(prw_window::repostool::ReposPressOutcome {
             ok,
             message: words.into(),
             view: Some(view),
             ..Default::default()
-        };
+        });
+    }
+
+    pub(crate) fn settle(&self, outcome: prw_window::repostool::ReposPressOutcome) {
         let sender = self.answers.lock().unwrap().remove(0);
         sender.send(Ok(outcome)).unwrap();
     }
@@ -1785,20 +1788,20 @@ fn removing_another_group_keeps_an_open_editor_and_the_saved_group_closes_its_ow
         ..Default::default()
     };
     let mut state = prw_window::repostool::ReposState::default();
-    state.group = Some(editor("core"));
+    state.group.open(editor("core"));
     state.dropping = Some("legacy".into());
     let drop = prw_window::repostool::ReposAct::GroupDrop {
         name: "legacy".into(),
     };
     state.send("group legacy", drop, &OkPrw);
     state.poll(&OkPrw);
-    assert!(state.group.is_some());
+    assert!(state.group.is_open());
     assert_eq!(state.dropping, None);
     state.dropping = Some("other".into());
-    let save = state.group.as_ref().unwrap().act();
+    let save = state.group.now().unwrap().act();
     state.send("group core", save, &OkPrw);
     state.poll(&OkPrw);
-    assert!(state.group.is_none());
+    assert!(!state.group.is_open());
     assert_eq!(state.dropping.as_deref(), Some("other"));
 }
 

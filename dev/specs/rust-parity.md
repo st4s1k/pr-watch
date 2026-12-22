@@ -625,7 +625,7 @@ Paths below are under crates/ (features/<crate>/src). Method: read old README + 
 Legend: in Rust = found by reading code; missing = grep found nothing; unsure = partial or could not tell (none left: part 2 settled each by a run).
 
 ## rebase
-rebase | Auto-rebase switch (off by default, one global switch + per-card) | in Rust: features/rebase/src/act.rs, rebase.rs (settings::auto_rebase, card switch) | switch_help.json, act.rs `on()`
+rebase | Auto-rebase switch (off by default, one global switch + per-card) | in Rust: features/rebase/src/act.rs, rebase.rs (settings::auto_rebase, card switch) | act.rs `on()`
 rebase | Behind-main PR rebased in a worktree and pushed with lease on the head read | in Rust: features/rebase/src/rebase.rs, push/src/lease.rs | tests pr_rebase.rs
 rebase | Lost lease: nothing pushed, says so | in Rust: rebase.rs `ended` (lease_lost) | rebase.rs
 rebase | Rebase now button, asks first (branch, head, main, how far behind, approvals a push may drop, PRs that follow) | in Rust: features/rebase/src/now.rs | now.rs `facts`, test behind_main_waits_for_its_switch_and_rebase_now_asks_first
@@ -738,7 +738,7 @@ settings | Rules: four groups, resolved per repo and author, most specific wins 
 settings | Rules check while editing + effective grid (POST /api/rules/check) | in Rust: settings/src/rows.rs `Rows::check`, effective.rs | rows.rs
 settings | Working hours and their words | in Rust: settings/src/workinghours.rs, actions.rs `Press::put_hours` | workinghours.rs, actions.rs
 settings | Save, first run and the switch keep every key the form leaves out (groups, rules, reference_repos, each repo's switches, folder, host, short name) | in Rust: settings/src/apply.rs; the switch writes no config | tests settings_keep.rs, first_run.rs
-settings | Switch table (names, step, key, words) + flipping by page, panel, command | in Rust: settings/src/switches.rs (the table), settings/src/actions.rs `Press::flip` (the flipping), serve/data/switch_help.json, prw `<switch>` words | switches.rs
+settings | Switch table (names, step, key, words) + flipping by page, panel, command | in Rust: settings/src/switches.rs (the table), settings/src/actions.rs `Press::flip` (the flipping), prw `<switch>` words | switches.rs
 settings | Older config shapes (boolean switches, enabled) moved | in Rust: settings/src/file.rs `ConfigFile::moved` | file.rs
 settings | Phone may not change risky keys | in Rust: settings/src/apply.rs RISKY | apply.rs
 settings | Save only shown after a change; login/repo readable checks on Save | in Rust: settings/src/github.rs; pages JS shared | github.rs

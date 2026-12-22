@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
 
-use super::{Level, Reading, LEVELS};
+use super::{Level, Reading, LEVEL_NAMES};
 use crate::effective;
 use prw_types::fresh_dir;
 
@@ -208,7 +208,7 @@ fn login_of(column: &Value) -> &str {
 
 #[test]
 fn settings_shows_for_each_person_and_repo_what_a_review_there_may_do() {
-    let levels = LEVELS.map(Value::from);
+    let levels = LEVEL_NAMES.map(Value::from);
     let approvals = [json!(true), json!(false), Value::Null];
     let configs = up_to_three_rules().into_iter().flat_map(|rules| {
         let mut lists = each_rule_with_each(&rules, "review_level", &levels);
@@ -268,6 +268,42 @@ fn a_verdict_the_rule_does_not_allow_is_refused() {
                 refused.contains(&verdict),
                 "{verdict} at {level}, auto_approve {approve}"
             );
+        }
+    }
+}
+
+#[test]
+fn the_rule_that_names_the_pr_most_closely_wins_wherever_it_stands_in_the_list() {
+    let closest_first = [
+        (
+            json!({"repo": "orders", "author": "lena", "review_level": "full"}),
+            "full",
+        ),
+        (
+            json!({"repo": "orders", "group": "core", "review_level": "comments"}),
+            "comments",
+        ),
+        (json!({"author": "lena", "review_level": "ask"}), "ask"),
+        (json!({"group": "core", "review_level": "none"}), "none"),
+        (json!({"repo": "orders", "review_level": "full"}), "full"),
+        (json!({"review_level": "none"}), "comments"),
+    ];
+    for closest in 0..closest_first.len() {
+        let (_, expected) = closest_first[closest];
+        let mut rules: Vec<&Value> = closest_first[closest..]
+            .iter()
+            .map(|(rule, _)| rule)
+            .collect();
+        for order in ["closest-first", "closest-last"] {
+            let config = json!({
+                "repos": [{"repo": "acme/orders", "name": "orders"}],
+                "groups": {"core": ["lena"]},
+                "review_level": "comments",
+                "rules": &rules,
+            });
+            let world = World::new(&format!("rank-{closest}-{order}"), &config);
+            assert_eq!(world.level(), expected, "{order}: {rules:?}");
+            rules.reverse();
         }
     }
 }

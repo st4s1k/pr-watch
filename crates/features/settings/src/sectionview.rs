@@ -4,7 +4,6 @@ use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::session::Kind as SessionKind;
-use prw_core::ticketboard::TicketBoard;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -41,14 +40,6 @@ fn text_of(value: &Value) -> String {
 impl<'a> SectionView<'a> {
     pub fn of(state_dir: &'a StateDir) -> Self {
         Self { state_dir }
-    }
-
-    pub fn answer(&self, board: &dyn TicketBoard) -> Value {
-        self.answer_with(board.signed_in(), &[])
-    }
-
-    pub fn answer_with(&self, jira: bool, statuses: &[String]) -> Value {
-        self.answer_found(jira, statuses, "")
     }
 
     pub fn answer_found(&self, jira: bool, statuses: &[String], find: &str) -> Value {

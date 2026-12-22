@@ -1,4 +1,5 @@
 use crate::effective;
+use crate::rows::{Rows, RULE_SWITCHES};
 use serde_json::{json, Map, Value};
 
 pub const FIELDS: [&str; 6] = [
@@ -9,7 +10,6 @@ pub const FIELDS: [&str; 6] = [
     "suggest_conflicts",
     "investigate_checks",
 ];
-const SWITCHES: [&str; 3] = ["auto_approve", "suggest_conflicts", "investigate_checks"];
 
 #[derive(Clone, Default, PartialEq)]
 pub struct Row {
@@ -30,7 +30,7 @@ impl Row {
 
     fn settled(&self) -> Row {
         let mut row = self.clone();
-        for (at, key) in SWITCHES.iter().enumerate() {
+        for (at, key) in RULE_SWITCHES.iter().enumerate() {
             if self.level == "none" || (*key == "auto_approve" && self.level == "comments") {
                 row.switches[at].clear();
             }
@@ -70,7 +70,7 @@ fn of_rule(rule: &Value) -> Row {
             .find(|w| !w.is_empty())
             .unwrap_or_default(),
         level: text(&rule["review_level"]),
-        switches: SWITCHES.map(|key| tri(rule, key)),
+        switches: RULE_SWITCHES.map(|key| tri(rule, key)),
         new: false,
     }
 }
@@ -82,7 +82,7 @@ pub fn listed(raw: &Value) -> Vec<Row> {
         .flatten()
         .filter(|rule| rule.is_object())
         .enumerate()
-        .map(|(at, rule)| (crate::rows::Rows::rank(rule), at, of_rule(rule)))
+        .map(|(at, rule)| (Rows::rank(rule), at, of_rule(rule)))
         .collect();
     rules.sort_by_key(|(rank, at, _)| (std::cmp::Reverse(*rank), std::cmp::Reverse(*at)));
     rules.into_iter().map(|(_, _, row)| row).collect()
@@ -128,7 +128,7 @@ pub fn from_text(text: &str) -> Vec<Row> {
             repo: self::text(&one["repo"]),
             who: self::text(&one["who"]),
             level: self::text(&one["level"]),
-            switches: SWITCHES.map(|key| self::text(&one[key])),
+            switches: RULE_SWITCHES.map(|key| self::text(&one[key])),
             new: one["new"] == json!(true),
         })
         .collect()
@@ -189,7 +189,7 @@ fn rule_of(row: &Row, groups: &Value) -> Value {
     if !row.level.is_empty() {
         rule.insert("review_level".into(), json!(row.level));
     }
-    for (at, key) in SWITCHES.iter().enumerate() {
+    for (at, key) in RULE_SWITCHES.iter().enumerate() {
         if !row.switches[at].is_empty() {
             rule.insert((*key).into(), json!(row.switches[at] == "on"));
         }

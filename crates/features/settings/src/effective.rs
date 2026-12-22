@@ -7,13 +7,13 @@ use crate::rows::{Rows, LEVEL_NAMES, RULE_KEYS};
 
 const ASK: &str = "ask";
 const REVIEWED: [&str; 2] = ["full", "comments"];
-const WORDS: [(&str, &str, &str, &str); 3] = [
+pub(crate) const SWITCH_WORDS: [(&str, &str, &str, &str); 3] = [
     ("auto_approve", "approval", "auto", "manual"),
     ("suggest_conflicts", "conflicts", "on", "off"),
     ("investigate_checks", "checks", "on", "off"),
 ];
 
-fn level_name(level: &str) -> &'static str {
+pub(crate) fn level_name(level: &str) -> &'static str {
     match level {
         "full" => "Full review",
         "comments" => "Comments only",
@@ -238,7 +238,7 @@ fn matching(config: &Value, repo: &Repo, login: &str, groups: &BTreeSet<String>)
 }
 
 fn parts(values: &Map<String, Value>) -> Vec<String> {
-    WORDS
+    SWITCH_WORDS
         .iter()
         .filter_map(|(key, word, yes, no)| {
             values

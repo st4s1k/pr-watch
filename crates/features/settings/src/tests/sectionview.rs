@@ -1,7 +1,6 @@
 use super::SectionView;
 use crate::standins::StandIns;
 use prw_core::cli::Cli;
-use prw_core::ticketboard::MockTicketBoard;
 use prw_types::fresh_dir;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -16,9 +15,7 @@ fn answer_with_clis(name: &str, config: &Value, clis: &[Cli]) -> Value {
     let folder = fresh_dir(&format!("prw-sectionview-{name}"));
     let state_dir = StateDir::new(folder);
     fs::write(state_dir.config(), config.to_string()).unwrap();
-    let mut board = MockTicketBoard::new();
-    board.expect_signed_in().returning(|| false);
-    SectionView::of(&state_dir).answer(&board)
+    SectionView::of(&state_dir).answer_found(false, &[], "")
 }
 
 fn setting(all: &Value, section: &str, name: &str) -> Value {
@@ -239,7 +236,7 @@ fn with_jira(config: &Value, statuses: &[&str]) -> Value {
         .iter()
         .map(std::string::ToString::to_string)
         .collect();
-    SectionView::of(&state_dir).answer_with(true, &names)
+    SectionView::of(&state_dir).answer_found(true, &names, "")
 }
 
 #[cfg(feature = "plus")]

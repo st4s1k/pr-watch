@@ -1,9 +1,10 @@
 use serde_json::{json, Map, Value};
 
 use crate::defaults::Defaults;
+use crate::effective;
 use crate::fields::{broken, field};
 use crate::pattern;
-use crate::rows::Rows;
+use crate::rows::{Rows, LEVEL_NAMES};
 use crate::workinghours::WorkingHours;
 
 pub struct Preset<'a>(pub &'a Value);
@@ -142,20 +143,11 @@ impl Preset<'_> {
         }
     }
 
-    fn level_name(level: &str) -> &'static str {
-        match level {
-            "full" => "Full review",
-            "comments" => "Comments only",
-            "ask" => "Only when you ask",
-            _ => "Not reviewed",
-        }
-    }
-
     fn rule_text(rule: &Value) -> String {
         let mut parts: Vec<String> = rule["review_level"]
             .as_str()
-            .filter(|l| ["full", "comments", "ask", "none"].contains(l))
-            .map(|l| vec![Self::level_name(l).to_string()])
+            .filter(|l| LEVEL_NAMES.contains(l))
+            .map(|l| vec![effective::level_name(l).to_string()])
             .unwrap_or_default();
         for (key, on, off) in [
             ("auto_approve", "approve when clear", "manual approve"),

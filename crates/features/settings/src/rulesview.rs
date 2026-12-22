@@ -15,11 +15,6 @@ const LEVELS: [(&str, &str); 4] = [
     ("ask", "Only when you ask"),
     ("none", "Not reviewed"),
 ];
-const WORDS: [(&str, &str, &str, &str); 3] = [
-    ("auto_approve", "approval", "auto", "manual"),
-    ("suggest_conflicts", "conflicts", "on", "off"),
-    ("investigate_checks", "checks", "on", "off"),
-];
 
 fn choice(value: &str, label: &str, chosen: &str) -> Value {
     json!({"v": value, "l": label, "on": value == chosen})
@@ -28,7 +23,7 @@ fn choice(value: &str, label: &str, chosen: &str) -> Value {
 pub fn blank() -> Value {
     let mut levels = vec![choice("", "default", "")];
     levels.extend(LEVELS.iter().map(|(v, l)| choice(v, l, "")));
-    let switches: Vec<Value> = WORDS
+    let switches: Vec<Value> = effective::SWITCH_WORDS
         .iter()
         .map(|(key, word, yes, no)| {
             json!({"key": key, "name": format!("rules.{key}"), "label": word, "choices": [
@@ -49,7 +44,7 @@ fn default_label(given: &Value, key: &str) -> String {
                 .map_or(level.as_str(), |(_, l)| l)
         ),
         on => {
-            let Some((_, _, yes, no)) = WORDS.iter().find(|w| w.0 == key) else {
+            let Some((_, _, yes, no)) = effective::SWITCH_WORDS.iter().find(|w| w.0 == key) else {
                 return "default".into();
             };
             format!("default ({})", if on == &json!(true) { yes } else { no })
@@ -100,7 +95,7 @@ pub fn build(raw: &Value, rows: &[Row], errors: &Map<String, Value>) -> View {
                 )
             });
             let error = at.map_or(String::new(), |at| error_of(errors, at));
-            let switches: Vec<Value> = WORDS
+            let switches: Vec<Value> = effective::SWITCH_WORDS
                 .iter()
                 .enumerate()
                 .map(|(i, (key, word, yes, no))| {
@@ -223,7 +218,7 @@ fn fixed(config: &Value) -> Value {
         .collect();
     let all = &given["everyone"];
     let level = level(&all["review_level"]);
-    let switches: Vec<Value> = WORDS
+    let switches: Vec<Value> = effective::SWITCH_WORDS
         .iter()
         .map(|(key, word, yes, no)| json!({"word": word, "value": if all[key] == json!(true) { yes } else { no }}))
         .collect();

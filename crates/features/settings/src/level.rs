@@ -6,10 +6,8 @@ use prw_types::statedir::StateDir;
 use crate::effective;
 use crate::file::ConfigFile;
 use crate::repos;
-use crate::rows::Rows;
+use crate::rows::{Rows, LEVEL_NAMES};
 use serde_json::Value;
-
-pub const LEVELS: [&str; 4] = ["full", "comments", "ask", "none"];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum RuleKind {
@@ -82,11 +80,6 @@ fn applies(config: &Value, own: Option<&Value>, rule: &Value, repo: &str, login:
 }
 
 impl Level {
-    pub fn of(state_dir: &StateDir, repo: &str, author: &str) -> Level {
-        let config = ConfigFile::of(state_dir).read_or_empty();
-        Self::resolve(&config, repo, author, Reading::Rules)
-    }
-
     pub fn of_pr(conn: &store::Db, state_dir: &StateDir, key: &str, author: &str) -> Level {
         let repo = PrKey::repo_of(key).unwrap_or(key);
         let config = ConfigFile::of(state_dir).read_or_empty();
@@ -157,7 +150,7 @@ impl Level {
             .iter()
             .enumerate()
             .find_map(|(at, source)| {
-                LEVELS
+                LEVEL_NAMES
                     .iter()
                     .find(|name| {
                         source["review_level"].as_str() == Some(name)

@@ -64,31 +64,80 @@ fn due_note(world: &mut World, key: &str) {
     due.send(ctx.conn, ctx.reg, &note, NOW).unwrap();
 }
 
-fn good_pr_with_a_due_note_and_reply(world: &mut World) {
-    world.pr(GOOD, Pr::InReview, picture("aaaa111"));
-    world.reply(GOOD, "t-1", "Fixed in widgets.");
-    let reply_id = world.written(GOOD)[0].id;
+fn pr_with_a_due_note_and_reply(world: &mut World, key: &str, head: &str, thread: &str) -> i64 {
+    world.pr(key, Pr::InReview, picture(head));
+    world.reply(key, thread, "Fixed.");
+    let reply_id = world.written(key)[0].id;
     world.move_reply(reply_id, prw_store::keep::SayEvent::Due);
-    due_note(world, GOOD);
+    due_note(world, key);
+    reply_id
 }
 
-fn host_posts_the_good_prs_note_and_reply_once() -> prw_core::githost::MockGitHost {
+fn good_pr_with_a_due_note_and_reply(world: &mut World) {
+    pr_with_a_due_note_and_reply(world, GOOD, "aaaa111", "t-1");
+}
+
+fn bad_pr_with_a_due_note_and_reply(world: &mut World) -> i64 {
+    pr_with_a_due_note_and_reply(world, BAD, "cccc333", "t-9")
+}
+
+fn host_posts_the_note_and_reply_once(
+    slug: &'static str,
+    number: u64,
+    in_thread: &'static str,
+) -> prw_core::githost::MockGitHost {
+    let number = prw_types::PrNumber::new(number);
     let mut host = quiet_thread();
     host.expect_reply()
-        .withf(|repo, number, thread, _| {
-            repo.repo.as_str() == "acme/widgets"
-                && *number == prw_types::PrNumber::new(7)
-                && thread == "t-1"
+        .withf(move |repo, at, thread, _| {
+            repo.repo.as_str() == slug && *at == number && thread == in_thread
         })
         .times(1)
         .returning(|_, _, _, _| prw_core::githost::Wrote::Done(String::new()));
     host.expect_comment_once()
-        .withf(|repo, number, _| {
-            repo.repo.as_str() == "acme/widgets" && *number == prw_types::PrNumber::new(7)
-        })
+        .withf(move |repo, at, _| repo.repo.as_str() == slug && *at == number)
         .times(1)
         .returning(|_, _, _| prw_core::githost::Wrote::Done(String::new()));
     host
+}
+
+fn host_posts_the_good_prs_note_and_reply_once() -> prw_core::githost::MockGitHost {
+    host_posts_the_note_and_reply_once("acme/widgets", 7, "t-1")
+}
+
+fn host_posts_the_bad_prs_note_and_reply_once() -> prw_core::githost::MockGitHost {
+    host_posts_the_note_and_reply_once("acme/gadgets", 9, "t-9")
+}
+
+fn write_row(world: &World, key: &str, column: &str, value: &str) {
+    world
+        .conn
+        .write(|tx| {
+            tx.exec(
+                &format!("UPDATE states SET {column} = ?2 WHERE tbl = 'pr' AND key = ?1"),
+                [key, value],
+            )
+        })
+        .unwrap();
+}
+
+fn log_of_the_replies_and_notes(
+    world: &mut World,
+    repos: &[prw_types::settings::Repo],
+    host: prw_core::githost::MockGitHost,
+) -> Vec<String> {
+    let state_dir = world.state_dir.clone();
+    let mocks = Mocks {
+        host,
+        ..Mocks::default()
+    };
+    let parts = mocks.parts();
+    let post = parts.post();
+    prw_core::log::captured(|| {
+        Act::replies(parts, &mut world.ctx(NOW), &state_dir, repos, post).unwrap();
+        Act::notes(&mut world.ctx(NOW), &state_dir, repos, post).unwrap();
+    })
+    .1
 }
 
 fn log_of_a_run(
@@ -111,15 +160,57 @@ fn a_due_reply_is_posted_in_its_own_repo_when_two_repos_are_watched() {
     good_pr_with_a_due_note_and_reply(&mut world);
     world.pr("gadgets#7", Pr::InReview, picture("bbbb222"));
 
-    let state_dir = world.state_dir.clone();
-    let mocks = Mocks {
-        host: host_posts_the_good_prs_note_and_reply_once(),
-        ..Mocks::default()
-    };
-    let parts = mocks.parts();
-    let post = parts.post();
-    Act::replies(parts, &mut world.ctx(NOW), &state_dir, &repos, post).unwrap();
-    Act::notes(&mut world.ctx(NOW), &state_dir, &repos, post).unwrap();
+    let host = host_posts_the_good_prs_note_and_reply_once();
+    log_of_the_replies_and_notes(&mut world, &repos, host);
+}
+
+#[test]
+fn a_due_note_and_reply_wait_while_the_row_of_their_pr_cannot_be_read() {
+    for (column, damage) in [("version", "unreadable"), ("state", "no-such-state")] {
+        let (mut world, repos) = two_repos(&format!("unread-{column}-waits"));
+        good_pr_with_a_due_note_and_reply(&mut world);
+        let reply_id = bad_pr_with_a_due_note_and_reply(&mut world);
+        write_row(&world, BAD, column, damage);
+
+        let host = host_posts_the_good_prs_note_and_reply_once();
+        let log = log_of_the_replies_and_notes(&mut world, &repos, host);
+
+        let kept = prw_store::keep::Replies::on(&world.conn);
+        let reply = kept.state(reply_id).unwrap();
+        assert_eq!(reply, Some(prw_store::keep::Say::Due), "{column}");
+        assert_eq!(kept.notes_due().unwrap(), [BAD], "{column}");
+        let waits = "gadgets#9: a reply or note waits: ";
+        let named: Vec<&String> = log.iter().filter(|line| line.contains(BAD)).collect();
+        assert_eq!(named.len(), 2, "{column}: {log:?}");
+        assert!(named.iter().all(|line| line.starts_with(waits)), "{log:?}");
+    }
+}
+
+#[test]
+fn a_note_and_reply_that_waited_go_out_once_when_the_row_of_their_pr_is_read_again() {
+    let (mut world, repos) = two_repos("row-read-again");
+    bad_pr_with_a_due_note_and_reply(&mut world);
+    let version = PullRequest::load(&world.ctx(NOW), BAD).unwrap().version();
+    write_row(&world, BAD, "version", "unreadable");
+    log_of_the_replies_and_notes(&mut world, &repos, quiet_thread());
+
+    write_row(&world, BAD, "version", &version.to_string());
+    let host = host_posts_the_bad_prs_note_and_reply_once();
+    log_of_the_replies_and_notes(&mut world, &repos, host);
+
+    log_of_the_replies_and_notes(&mut world, &repos, quiet_thread());
+}
+
+#[test]
+fn a_pr_whose_job_runs_gets_no_line_about_its_unread_row() {
+    let (mut world, repos) = two_repos("unread-row-job");
+    bad_pr_with_a_due_note_and_reply(&mut world);
+    write_row(&world, BAD, "version", "unreadable");
+    world.reg.run_jobs_on(Arc::new(MockJobSpawning::runs(BAD)));
+
+    let log = log_of_the_replies_and_notes(&mut world, &repos, quiet_thread());
+
+    assert_eq!(log, Vec::<String>::new());
 }
 
 #[test]
@@ -163,15 +254,7 @@ fn a_failed_sweep_stops_no_other_part_and_posts_nothing_on_an_ended_pr() {
     due_note(&mut world, "widgets#8");
     world.pr(BAD, Pr::InReview, picture("cccc333"));
     world.reply(BAD, "t-9", "Not changed.");
-    world
-        .conn
-        .write(|tx| {
-            tx.exec(
-                "UPDATE states SET version = 'unreadable' WHERE tbl = 'pr' AND key = ?1",
-                [BAD],
-            )
-        })
-        .unwrap();
+    write_row(&world, BAD, "version", "unreadable");
     let mocks = Mocks {
         host: host_posts_the_good_prs_note_and_reply_once(),
         ..Mocks::default()

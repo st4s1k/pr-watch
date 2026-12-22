@@ -186,9 +186,16 @@ impl Act<'_> {
     ) {
         let settings = Settings::of(state_dir);
         for key in due {
-            let ended = matches!(PullRequest::read(ctx, &key), Ok(Some(pr)) if !pr.is_open());
-            if ended || ctx.reg.is_running(&key) {
+            if ctx.reg.is_running(&key) {
                 continue;
+            }
+            match PullRequest::read(ctx, &key) {
+                Err(why) => {
+                    log::action(&format!("{key}: a reply or note waits: {}", why.line));
+                    continue;
+                }
+                Ok(Some(pr)) if !pr.is_open() => continue,
+                Ok(_) => {}
             }
             if let Some(repo) = key
                 .parse::<PrKey>()

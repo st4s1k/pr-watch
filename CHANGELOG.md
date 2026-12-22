@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A reply or push note waits when PR Watch cannot read whether its PR is still open
+
+- **Fixed** When PR Watch cannot read its own record of a PR, a reply or push note for that PR now waits, and the log says why. It goes out at the first check that can read the record again. Before, PR Watch could post it on a PR that was already merged or closed.
+
 ### PR Watch does less work each time it reads its page
 
 - **Changed** When PR Watch reads its page after a change, it no longer lists every session you ever had for a count that nothing shows. It also reads the errors and the look once, not twice. `prw status --json` gives the same answer as before.

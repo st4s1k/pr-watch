@@ -44,6 +44,7 @@ impl Asked {
             Err(prw_core::HostError::NotModified(_)) => Asked::Unchanged,
             Err(
                 prw_core::HostError::NoProgram
+                | prw_core::HostError::LoginUnknown
                 | prw_core::HostError::TimedOut
                 | prw_core::HostError::Halted(_)
                 | prw_core::HostError::Unreached { .. }

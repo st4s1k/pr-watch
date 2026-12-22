@@ -30,6 +30,7 @@ fn ask(answer: Result<Option<ThreadTalk>, Failed>) -> Result<Option<ThreadTalk>,
         Err(Failed::NoNode(_)) => Ok(None),
         Err(
             why @ (Failed::NoProgram
+            | Failed::LoginUnknown
             | Failed::TimedOut
             | Failed::Halted(_)
             | Failed::Unreached { .. }

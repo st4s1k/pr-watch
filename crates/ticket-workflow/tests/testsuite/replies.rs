@@ -2278,8 +2278,9 @@ mod waiting_reply_ends {
             .count()
     }
 
-    fn note_reads() -> [Value; 2] {
+    fn note_reads() -> [Value; 3] {
         [
+            common::ghworld::user("me"),
             json!({"call": "POST graphql", "has": ["again: pullRequest"],
                 "body": {"data": {"repository": {"again": {"state": "OPEN"}}}}}),
             json!({"call": "POST graphql", "has": ["reviews(last: 100)"],

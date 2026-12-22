@@ -294,7 +294,7 @@ pub(crate) mod github_owner {
 mod github_owner_first {
     use prw_adapters::github::GithubApi;
     use prw_core::githost::GitHost;
-    use prw_core::githost::Wrote;
+    use prw_core::githost::{Why, Wrote};
     use serde_json::json;
 
     use crate::github::github_owner::{again, facts, repo};
@@ -479,6 +479,50 @@ mod github_owner_first {
             .github_seen()
             .iter()
             .all(|call| !call.contains("dismissals")));
+    }
+
+    fn repo_without_a_login() -> prw_types::settings::Repo {
+        prw_types::settings::Repo { me: None, ..repo() }
+    }
+
+    #[test]
+    fn a_note_is_not_posted_while_your_login_is_not_known() {
+        let s = testkit::Sandbox::answering(&json!([
+            view(&json!({"state": "OPEN"})),
+            comments("me", NOTE),
+            {"call": "POST repos/acme/orders/issues/167/comments", "body": {"id": 7001}}
+        ]));
+        let github = GithubApi::new();
+        let wrote =
+            github.comment_once(&repo_without_a_login(), prw_types::PrNumber::new(167), NOTE);
+        assert_eq!(posts(&s), 0);
+        assert_eq!(
+            wrote,
+            Wrote::Unreached(Why("your login is not known".into()))
+        );
+    }
+
+    #[test]
+    fn an_approval_is_not_sent_while_your_login_is_not_known() {
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "GET repos/acme/orders/pulls/167/reviews?per_page=100",
+                "body": [{"user": {"login": "me"}, "state": "APPROVED", "commit_id": "abcdef0"}]},
+            {"call": "GET repos/acme/orders/pulls/167", "body": facts("open", "abcdef0")},
+            {"call": "POST repos/acme/orders/pulls/167/reviews", "body": {"id": 81}}
+        ]));
+        let github = GithubApi::new();
+        let wrote = github.approve(
+            &repo_without_a_login(),
+            prw_types::PrNumber::new(167),
+            &"abcdef0".parse().unwrap(),
+        );
+        assert_eq!(posts(&s), 0);
+        assert_eq!(
+            wrote,
+            Wrote::Unreached(Why(
+                "your reviews on the PR could not be read: your login is not known".into()
+            ))
+        );
     }
 
     fn approved(facts: &str, reviews: &serde_json::Value) -> (Wrote, usize) {

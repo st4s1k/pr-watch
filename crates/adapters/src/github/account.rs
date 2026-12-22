@@ -21,6 +21,7 @@ impl AccountAnswer {
             HostError::NotModified(line) => HostError::NotModified(Self::brief(&line)),
             HostError::Said(line) => HostError::Said(Self::brief(&line)),
             other @ (HostError::NoProgram
+            | HostError::LoginUnknown
             | HostError::TimedOut
             | HostError::Garbled { .. }
             | HostError::NotJson

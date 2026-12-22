@@ -129,10 +129,12 @@ impl GithubPr<'_> {
         self.comment(body)
     }
 
+    fn known_login(&self) -> Result<&GitLogin, Error> {
+        self.repo.me.as_ref().ok_or(Error::LoginUnknown)
+    }
+
     fn said_already(&self, body: &str) -> Result<bool, Error> {
-        let Some(me) = self.repo.me.as_ref() else {
-            return Ok(false);
-        };
+        let me = self.known_login()?;
         let found = self.posted()?;
         Ok(found.comments.iter().any(|one| {
             one.by
@@ -163,9 +165,7 @@ impl GithubPr<'_> {
     }
 
     fn approved_at(&self, head: &CommitSha) -> Result<bool, Error> {
-        let Some(me) = self.repo.me.as_ref() else {
-            return Ok(false);
-        };
+        let me = self.known_login()?;
         let reviews = ReviewAnswer::read(&self.reviews_out()?)?;
         Ok(ReviewAnswer::approved_at(&reviews, me, head))
     }
@@ -348,6 +348,7 @@ impl GithubPr<'_> {
             Err(Error::Gone(_)) => Ok(Standing::Gone),
             Err(
                 why @ (Error::NoProgram
+                | Error::LoginUnknown
                 | Error::TimedOut
                 | Error::Halted(_)
                 | Error::Unreached { .. }

@@ -47,7 +47,7 @@ impl ApproveRule {
 
     pub fn unsure_message(why: &str) -> String {
         format!(
-            "GitHub did not answer, so the approval may be there: {why}. \
+            "GitHub gave no clear answer, so the approval may be there: {why}. \
              Press Approve again: it looks first and sends no second one"
         )
     }

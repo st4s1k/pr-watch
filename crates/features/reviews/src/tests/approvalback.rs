@@ -453,6 +453,23 @@ fn an_approval_github_did_not_reach_stays_due_and_the_lock_is_off() {
 }
 
 #[test]
+fn an_approval_stays_due_and_github_is_not_asked_while_your_login_is_not_known() {
+    let mut w = World::new();
+    ApprovalBack {
+        lock: LOCK.to_string(),
+        head: HEAD.into(),
+        ..ApprovalBack::default()
+    }
+    .keep(&mut w.conn, KEY)
+    .unwrap();
+    let nobody = Repo { me: None, ..repo() };
+    let state_dir = StateDir::new(&w.dir);
+    let tried = ApprovalBack::settle(&mut w.conn, &state_dir, &w.host, &nobody, &pr());
+    assert_eq!(tried, Tried::Due("your login is not known".into()));
+    assert!(w.due());
+}
+
+#[test]
 fn an_unsure_approval_stays_due_and_one_found_standing_is_not_posted_again() {
     let mut w = World::new();
     w.facts(true, HEAD);

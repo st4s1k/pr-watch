@@ -233,6 +233,7 @@ impl<'a> Ask<'a> {
             },
             HostError::Garbled { why, .. } => Error::NoJson { repo, why },
             other @ (HostError::NoProgram
+            | HostError::LoginUnknown
             | HostError::Halted(_)
             | HostError::Unreached { .. }
             | HostError::NoNode(_)

@@ -1,5 +1,6 @@
 use prw_core::githost::{GitHost, HostReview, Thread, Wrote};
 use prw_core::log::{self, OrLog};
+use prw_core::HostError;
 use prw_errors::Report;
 use prw_sessions::lane::{Direct, Lane};
 use prw_store::keep;
@@ -168,7 +169,7 @@ impl ApprovalBack {
             return Err(Tried::Nothing);
         }
         let Some(me) = repo.me.as_ref() else {
-            return Err(Tried::Due("your login is not known".into()));
+            return Err(Tried::Due(HostError::LoginUnknown.to_string()));
         };
         let not_read =
             |what: &str, why: &dyn std::fmt::Display| Tried::Due(format!("{what} not read: {why}"));

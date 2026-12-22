@@ -5,6 +5,8 @@ use crate::reach::Reach;
 pub enum HostError {
     #[error("GitHub is not configured")]
     NoProgram,
+    #[error("your login is not known")]
+    LoginUnknown,
     #[error("GitHub did not answer in time")]
     TimedOut,
     #[error("{0}")]
@@ -49,6 +51,7 @@ impl HostError {
             HostError::TimedOut | HostError::Halted(_) => Reach::Lost,
             HostError::Unreached { reach, .. } => *reach,
             HostError::NoProgram
+            | HostError::LoginUnknown
             | HostError::NoNode(_)
             | HostError::Gone(_)
             | HostError::NotModified(_)
@@ -65,6 +68,7 @@ impl HostError {
             HostError::Unreached { reach, .. } => reach.is_network(),
             HostError::Halted(_)
             | HostError::NoProgram
+            | HostError::LoginUnknown
             | HostError::NoNode(_)
             | HostError::Gone(_)
             | HostError::NotModified(_)

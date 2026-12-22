@@ -1,6 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::githost::MockGitHost;
-use prw_core::githost::{Why, Wrote};
+use prw_core::githost::{Unread, Why, Wrote};
+use prw_core::reach::Reach;
 use serde_json::{json, Value};
 
 use super::*;
@@ -201,7 +202,7 @@ fn an_approval_with_no_answer_brings_the_offer_back_and_says_it_may_be_there() {
     assert_eq!(offer.as_deref(), Some("a000301"));
     assert_eq!(
         message,
-        "GitHub did not answer, so the approval may be there: no answer. \
+        "GitHub gave no clear answer, so the approval may be there: no answer. \
          Press Approve again: it looks first and sends no second one"
     );
 }
@@ -216,6 +217,49 @@ fn an_approval_that_never_reached_github_says_it_was_not_taken() {
     assert_eq!(code, 502, "{message}");
     assert_eq!(offer.as_deref(), Some("a000301"));
     assert_eq!(message, "GitHub did not take the approval: no route");
+}
+
+#[test]
+fn an_approve_press_while_your_login_is_not_known_brings_the_offer_back_and_says_why() {
+    let mut w = World::new("approve-no-login");
+    offered(&mut w, "a000301");
+    let mut mocks = Mocks::default();
+    mocks.host.expect_login().returning(|_| {
+        Err(Unread {
+            reach: Reach::Lost,
+            why: "no answer".into(),
+        })
+    });
+    mocks
+        .host
+        .expect_approve()
+        .withf(|repo, _, _| repo.me.is_none())
+        .times(1)
+        .returning(|_, _, _| {
+            Wrote::Unreached(Why(
+                "your reviews on the PR could not be read: your login is not known".into(),
+            ))
+        });
+
+    let (code, said) = w.ctx(|state_dir, _, _, ctx| {
+        Approve::of(state_dir, Ok(&mocks.host))
+            .with_resolve_login(true)
+            .press(
+                ctx,
+                &json!({"repo": "orders", "pr": 301, "head": "a000301"}),
+            )
+    });
+
+    assert_eq!(code, 502, "{said}");
+    assert_eq!(
+        said["message"],
+        "GitHub did not take the approval: \
+         your reviews on the PR could not be read: your login is not known"
+    );
+    assert_eq!(
+        Claim::offered(&w.conn, KEY).unwrap().as_deref(),
+        Some("a000301")
+    );
 }
 
 #[test]

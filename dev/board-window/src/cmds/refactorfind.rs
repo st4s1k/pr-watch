@@ -482,16 +482,10 @@ impl Real {
             self.unread
                 .push(format!("{name} ran past {} s", limit.as_secs()));
         } else if !fine.contains(&ended.status) {
-            let why = ended
-                .log
-                .lines()
-                .rev()
-                .find(|l| !l.trim().is_empty())
-                .unwrap_or("no word");
             self.unread.push(format!(
                 "{name} ended with {}: {}",
                 ended.status,
-                why.trim()
+                ended.last_line()
             ));
         }
         ended.log

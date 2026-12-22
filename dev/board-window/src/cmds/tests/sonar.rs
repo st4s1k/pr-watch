@@ -177,11 +177,3 @@ fn up_writes_the_stamp_each_call() {
     up(&w, 2, 1).unwrap();
     assert_eq!(*w.calls.borrow(), ["used"]);
 }
-
-#[test]
-fn a_hung_docker_call_ends_at_its_limit() {
-    let started = std::time::Instant::now();
-    let ended = bounded(Command::new("sleep").arg("30"), Duration::from_millis(300));
-    assert!(ended.timed_out);
-    assert!(started.elapsed() < Duration::from_secs(10));
-}

@@ -61,3 +61,23 @@ fn past_its_limit_or_at_a_stop_it_is_ended_the_caller_s_way() {
     );
     assert_eq!((stopped.timed_out, stopped.stopped), (false, true));
 }
+
+#[test]
+fn a_hung_command_ends_at_its_limit() {
+    let started = std::time::Instant::now();
+    let ended = bounded(Command::new("sleep").arg("30"), Duration::from_millis(300));
+    assert!(ended.timed_out);
+    assert!(started.elapsed() < Duration::from_secs(10));
+}
+
+#[test]
+fn the_last_line_is_the_last_one_with_words() {
+    let said = |log: &str| Ended {
+        status: 1,
+        timed_out: false,
+        stopped: false,
+        log: log.into(),
+    };
+    assert_eq!(said("one\n  two \n\n").last_line(), "two");
+    assert_eq!(said("\n").last_line(), "no word");
+}

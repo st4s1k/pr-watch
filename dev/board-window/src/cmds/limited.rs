@@ -1,6 +1,6 @@
 use std::fs::{self, File};
 use std::os::unix::process::ExitStatusExt;
-use std::process::{Child, Command};
+use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
@@ -14,6 +14,23 @@ pub struct Ended {
     pub timed_out: bool,
     pub stopped: bool,
     pub log: String,
+}
+
+impl Ended {
+    pub fn last_line(&self) -> &str {
+        self.log
+            .lines()
+            .map(str::trim)
+            .rfind(|l| !l.is_empty())
+            .unwrap_or("no word")
+    }
+}
+
+pub fn bounded(cmd: &mut Command, limit: Duration) -> Ended {
+    cmd.stdin(Stdio::null());
+    run(cmd, limit, &|| false, &mut |child| {
+        unsafe { libc::kill(child.id().cast_signed(), libc::SIGTERM) };
+    })
 }
 
 pub fn run(

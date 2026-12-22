@@ -3,7 +3,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use super::devhome::DevHome;
-use super::limited;
+use super::limited::bounded;
 use crate::Error;
 
 pub const USED: &str = "sonar-used.at";
@@ -64,13 +64,6 @@ pub fn up(w: &dyn Up, wait: u64, poll: u64) -> Result<bool, Error> {
 
 const LOOK_LIMIT: Duration = Duration::from_secs(20);
 const STOP_LIMIT: Duration = Duration::from_secs(120);
-
-pub fn bounded(cmd: &mut Command, limit: Duration) -> limited::Ended {
-    cmd.stdin(Stdio::null());
-    limited::run(cmd, limit, &|| false, &mut |child| {
-        unsafe { libc::kill(child.id().cast_signed(), libc::SIGTERM) };
-    })
-}
 
 pub struct Real;
 

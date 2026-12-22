@@ -17,6 +17,7 @@ use prw_dev::ship::release::{ReleaseCut, ScanStop, ShipRelease, SymbolsKeep};
 use prw_dev::ship::sessionend::SessionEnd;
 use prw_dev::ship::shipped::Shipped;
 use prw_dev::ship::shipping::Shipping;
+use prw_dev::ship::steps::Steps;
 use prw_dev::ship::suite::Suite;
 use prw_dev::ship::train::TrainWorld;
 use prw_dev::ship::{Commit, Replayed, ShipJoins, ShipWorld};
@@ -841,7 +842,17 @@ impl ShipRelease for Roles {
         }
         room
     }
-    fn full_cargo(&self, sha: &str, checks: &Checks) -> Option<(Vec<String>, String)> {
+    fn cargo_steps(
+        &self,
+        sha: &str,
+        checks: &Checks,
+        steps: Steps,
+    ) -> Option<(Vec<String>, String)> {
+        let which = match steps {
+            Steps::All => "full",
+            Steps::Quick => "quick",
+            Steps::Rest => "rest",
+        };
         let cur = prw_dev::standing::current_path()
             .and_then(|p| prw_dev::standing::Standing::read(&p))
             .map(|s| (s.stage, s.check_kind));
@@ -853,7 +864,7 @@ impl ShipRelease for Roles {
         if let Some((stage, kind)) = cur {
             w.standing_log.push(("cargo", stage, kind));
         }
-        w.step(format!("cargo full{crates} {sha}"));
+        w.step(format!("cargo {which}{crates} {sha}"));
         Some((
             if w.cargos.is_empty() {
                 vec![]
@@ -975,7 +986,7 @@ impl ShipWorld for Roles {
             w.fix_trees.remove(0)
         }
     }
-    fn cargo(&self, sha: &str, _log: &str, checks: &Checks) -> Vec<String> {
+    fn cargo(&self, sha: &str, _log: &str, checks: &Checks, _steps: Steps) -> Vec<String> {
         let guard = if !checks.app && checks.guard {
             " guard"
         } else {

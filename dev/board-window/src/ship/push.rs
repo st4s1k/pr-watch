@@ -7,6 +7,7 @@ use super::held::{Door, Held};
 use super::queue::ShipQueue;
 use super::queueby::QueueBy;
 use super::release::ShipRelease;
+use super::steps::Steps;
 use super::world::Real;
 use super::{short, wait_for_room, Replayed, MAIN};
 use crate::reader::items::lanes;
@@ -104,31 +105,52 @@ impl Push {
     ) -> Result<bool, Option<Broke>> {
         let checks = Self::moved(git, old, new);
         let needed = !checks.is_empty();
-        Self::fully_checked(clock, git, release, new, checks)?;
+        Self::fully_checked(clock, git, release, new, checks, Steps::All)?;
         Ok(needed)
     }
 
-    pub(crate) fn own_checked(
+    pub(super) fn needed(git: &dyn Git, old: &str, new: &str) -> Checks {
+        let carried = git.cloud_checked(old) && Self::moved(git, old, new).is_empty();
+        if carried || git.cloud_checked(new) {
+            return Checks::default();
+        }
+        Checks::of_changed(git.changed_in(&format!("{MAIN}...{new}")).as_deref())
+    }
+
+    fn own_checked(
         clock: &dyn Clock,
         git: &dyn Git,
         release: &dyn ShipRelease,
-        old: &str,
-        new: &str,
+        sha: &str,
     ) -> Result<(), Option<Broke>> {
-        let carried = git.cloud_checked(old) && Self::moved(git, old, new).is_empty();
-        let checks = Checks::of_changed(git.changed_in(&format!("{MAIN}...{new}")).as_deref());
-        if carried {
-            return Ok(());
-        }
-        Self::fully_checked(clock, git, release, new, checks)
+        let checks = Self::needed(git, sha, sha);
+        Self::fully_checked(clock, git, release, sha, checks, Steps::All)
     }
 
-    fn fully_checked(
+    pub(super) fn quick_checked(
+        clock: &dyn Clock,
+        release: &dyn ShipRelease,
+        sha: &str,
+        checks: &Checks,
+    ) -> Result<(), Option<Broke>> {
+        if !Steps::Quick.any(checks) {
+            return Ok(());
+        }
+        release.say(&format!(
+            "  {} runs quick checks (fmt, clippy, guard tests)",
+            short(sha)
+        ));
+        let (bad, log) = Self::cargo_here(clock, release, sha, checks, Steps::Quick)?;
+        Self::verdict(release, sha, checks.clone(), bad, log)
+    }
+
+    pub(super) fn fully_checked(
         clock: &dyn Clock,
         git: &dyn Git,
         release: &dyn ShipRelease,
         sha: &str,
         checks: Checks,
+        here: Steps,
     ) -> Result<(), Option<Broke>> {
         if checks.is_empty() || git.cloud_checked(sha) {
             return Ok(());
@@ -136,8 +158,18 @@ impl Push {
         let (bad, log) = match CiCheck::settled(git.ci_check(sha, &|| false)) {
             CiOutcome::Green { .. } => return Ok(()),
             CiOutcome::Red { bad, log } => (bad, log),
-            CiOutcome::Unavailable(_) => Self::cargo_here(clock, release, sha, &checks)?,
+            CiOutcome::Unavailable(_) => Self::cargo_here(clock, release, sha, &checks, here)?,
         };
+        Self::verdict(release, sha, checks, bad, log)
+    }
+
+    fn verdict(
+        release: &dyn ShipRelease,
+        sha: &str,
+        checks: Checks,
+        bad: Vec<String>,
+        log: String,
+    ) -> Result<(), Option<Broke>> {
         if bad.is_empty() {
             return Ok(());
         }
@@ -155,12 +187,13 @@ impl Push {
         release: &dyn ShipRelease,
         sha: &str,
         checks: &Checks,
+        steps: Steps,
     ) -> Result<(Vec<String>, String), Option<Broke>> {
         crate::standing::update_current(|s, now| {
             s.set_check(crate::standing::CheckKind::Cargo, now);
         });
         loop {
-            let Some((bad, log)) = release.full_cargo(sha, checks) else {
+            let Some((bad, log)) = release.cargo_steps(sha, checks, steps) else {
                 release.say(&format!(
                     "  the fix folder could not be put at {} for cargo: stopping",
                     short(sha)
@@ -313,7 +346,7 @@ impl Push {
                 door = Some(Self::door(release, &sha));
                 git.fetch();
                 if std::mem::take(&mut unchecked) {
-                    Self::own_checked(clock, git, release, &sha, &sha)?;
+                    Self::own_checked(clock, git, release, &sha)?;
                 }
             }
             sha = Self::over_main(clock, git, release, &sha, &mut replays)?;

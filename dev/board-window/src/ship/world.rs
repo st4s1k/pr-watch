@@ -21,6 +21,7 @@ use super::rebase::{Rebase, RebaseWorld as _};
 use super::release::{ReleaseCut, ScanStop, ShipRelease, SymbolsKeep};
 use super::sessionend::SessionEnd;
 use super::shipenv::ShipEnv;
+use super::steps::Steps;
 use super::suite::Suite;
 use super::symbols::Symbols;
 use super::trylock::TryLock;
@@ -1364,10 +1365,15 @@ impl ShipRelease for Real {
         true
     }
 
-    fn full_cargo(&self, sha: &str, checks: &Checks) -> Option<(Vec<String>, String)> {
-        let log = self.log_of("cargo", sha);
+    fn cargo_steps(
+        &self,
+        sha: &str,
+        checks: &Checks,
+        steps: Steps,
+    ) -> Option<(Vec<String>, String)> {
+        let log = self.log_of(steps.log(), sha);
         self.fix_tree(sha)
-            .then(|| (self.cargo(sha, &log, checks), log))
+            .then(|| (self.cargo(sha, &log, checks, steps), log))
     }
 
     fn flight(&self, folder: &str) -> Option<Flight> {
@@ -1476,7 +1482,7 @@ impl ShipWorld for Real {
         self.tree_at(&fix, sha) && self.q.branch.run(&fix, &CLEAN_IGNORED, "").ok()
     }
 
-    fn cargo(&self, sha: &str, log: &str, checks: &Checks) -> Vec<String> {
+    fn cargo(&self, sha: &str, log: &str, checks: &Checks, steps: Steps) -> Vec<String> {
         let (fix, tools, build) = (self.fix(), self.q.tools.clone(), short(sha));
         let lock = Cargo::slots_in(&self.cargo)[0].clone();
         let sweeper = self.cargo.clone();
@@ -1504,7 +1510,7 @@ impl ShipWorld for Real {
             program: &program,
         };
         let mut on_flakes = |tests: &[String]| flakes.extend_from_slice(tests);
-        let bad = cargo.run(checks, &mut around, &mut on_flakes);
+        let bad = cargo.run_only(steps, checks, &mut around, &mut on_flakes);
         if !flakes.is_empty() {
             self.flaky(sha, &flakes);
         }

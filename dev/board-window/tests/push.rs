@@ -1130,6 +1130,107 @@ fn a_free_check_of_an_app_commit_runs_the_guard_tests() {
 }
 
 #[test]
+fn the_quick_steps_and_the_rest_make_each_call_of_a_full_run_once() {
+    use prw_dev::ship::cargo::{Cargo, Checks};
+    use prw_dev::ship::steps::Steps;
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("push-steps-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let (cargo, calls) = (dir.join("cargo"), dir.join("calls"));
+    fs::write(&cargo, "#!/bin/sh\necho \"$*\" >> \"${0%/*}/calls\"\n").unwrap();
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+    let calls_of = |steps: Steps| -> Vec<String> {
+        fs::write(&calls, "").unwrap();
+        let bad = Cargo {
+            root: &dir,
+            log: &dir.join("cargo.log"),
+            program: &cargo,
+        }
+        .run_only(
+            steps,
+            &Checks::of_changed(None),
+            &mut |run| run(),
+            &mut |_| {},
+        );
+        assert!(bad.is_empty(), "{bad:?}");
+        let said = fs::read_to_string(&calls).unwrap();
+        said.lines().map(str::to_string).collect()
+    };
+    let (quick, rest) = (calls_of(Steps::Quick), calls_of(Steps::Rest));
+    let is_quick = |call: &String| {
+        call.starts_with("fmt")
+            || call.starts_with("clippy")
+            || call.ends_with("-E test(/^code::/)")
+            || call.ends_with("-E test(/^rules::/)")
+    };
+    assert!(quick.iter().all(is_quick), "{quick:?}");
+    assert!(!rest.iter().any(is_quick), "{rest:?}");
+    assert!(!quick.is_empty() && !rest.is_empty());
+    let parts = [quick, rest].concat();
+    let once: std::collections::BTreeSet<&String> = parts.iter().collect();
+    assert_eq!(once.len(), parts.len(), "{parts:?}");
+    assert_eq!(parts, calls_of(Steps::All));
+}
+
+#[test]
+fn the_quick_check_keeps_a_log_of_its_own_beside_the_rests() {
+    use prw_dev::ship::cargo::Checks;
+    use prw_dev::ship::shipenv::ShipEnv;
+    use prw_dev::ship::steps::Steps;
+    use prw_dev::ship::ShipRelease;
+    use std::os::unix::fs::PermissionsExt;
+    let world = queueworld::ready("push-quick-log");
+    let bin = world.tmp.join("cargo/bin");
+    fs::create_dir_all(&bin).unwrap();
+    fs::write(bin.join("cargo"), "#!/bin/sh\n").unwrap();
+    fs::set_permissions(bin.join("cargo"), fs::Permissions::from_mode(0o755)).unwrap();
+    std::env::set_var("CARGO_HOME", world.tmp.join("cargo"));
+    std::env::set_var("HOME", world.tmp.join("home"));
+    let env = ShipEnv {
+        work: Some(world.tmp.join("work")),
+        home: world.tmp.join("home"),
+        ..ShipEnv::default()
+    };
+    let real = Real::on_with(
+        queueworld::queue_of(&world.clone),
+        HandPush::lane("item"),
+        &env,
+    );
+    fs::write(world.clone.join("Cargo.toml"), "[workspace]\n").unwrap();
+    queueworld::git(&world.clone, &["add", "Cargo.toml"]);
+    queueworld::git(&world.clone, &["commit", "-q", "-m", "A workspace"]);
+    let sha = queueworld::git(&world.clone, &["rev-parse", "HEAD"]);
+    let checks = Checks::of(&["dev/board-window/src/a.rs".to_string()]);
+
+    let (bad, quick) = real.cargo_steps(&sha, &checks, Steps::Quick).unwrap();
+    assert!(bad.is_empty(), "{bad:?}");
+    let (bad, rest) = real.cargo_steps(&sha, &checks, Steps::Rest).unwrap();
+    assert!(bad.is_empty(), "{bad:?}");
+
+    assert!(
+        quick.ends_with(&format!("sessions/quick-{}.log", &sha[..7])),
+        "{quick}"
+    );
+    assert!(
+        rest.ends_with(&format!("sessions/cargo-{}.log", &sha[..7])),
+        "{rest}"
+    );
+    let (quick, rest) = (
+        fs::read_to_string(quick).unwrap(),
+        fs::read_to_string(rest).unwrap(),
+    );
+    assert!(
+        quick.contains("$ cargo fmt ") && quick.contains("$ cargo clippy "),
+        "{quick}"
+    );
+    assert!(
+        !rest.contains("$ cargo fmt ") && !rest.contains("$ cargo clippy "),
+        "{rest}"
+    );
+}
+
+#[test]
 fn a_hand_push_fetches_and_rebases_then_takes_its_turn_and_pushes() {
     let mut w = kit();
     assert_eq!(shipkit::hand_push(&mut w), 0);
@@ -1181,19 +1282,91 @@ fn hand_push_moved(files: &[&str]) -> Kit {
 #[test]
 fn a_hand_push_whose_rebased_commit_fails_cargo_pushes_nothing() {
     let mut w = hand_push_moved(&["crates/prw/src/help.rs"]);
-    w.cargos = vec![vec!["clippy".into()]];
+    w.cargos = vec![vec![], vec!["test: prw::help a_test".into()]];
     assert_eq!(shipkit::hand_push(&mut w), 1);
     assert_eq!(
         w.steps,
-        ["fetch", "head", "rebase", "head", "cargo full item'"]
+        [
+            "fetch",
+            "head",
+            "rebase",
+            "head",
+            "cargo quick item'",
+            "cargo rest item'"
+        ]
     );
     assert_eq!(
         w.said,
         [
-            "  item' fails cargo: clippy",
+            "  item' runs quick checks (fmt, clippy, guard tests)",
+            "  item' fails cargo: test: prw::help a_test",
             "  the full check did not pass: nothing pushed"
         ]
     );
+}
+
+#[test]
+fn a_hand_push_whose_quick_check_is_red_names_the_step_and_starts_no_cloud_check() {
+    let mut w = hand_push_of_code();
+    w.cargos = vec![vec![
+        "guard test: ticket-workflow::testsuite code::a_rule".into()
+    ]];
+    assert_eq!(shipkit::hand_push(&mut w), 1);
+    assert_eq!(
+        w.steps,
+        ["fetch", "head", "rebase", "head", "cargo quick item"]
+    );
+    assert!(w.ci_calls.is_empty(), "{:?}", w.ci_calls);
+    assert!(w.hand_pushed.is_empty(), "{:?}", w.hand_pushed);
+    assert_eq!(
+        w.said,
+        [
+            "  item runs quick checks (fmt, clippy, guard tests)",
+            "  item fails cargo: guard test: ticket-workflow::testsuite code::a_rule",
+            "  the quick check did not pass: nothing pushed"
+        ]
+    );
+}
+
+#[test]
+fn a_hand_push_whose_mac_has_no_cargo_stops_at_the_quick_check() {
+    let mut w = hand_push_of_code();
+    w.cargos = vec![vec!["cargo missing".into()]];
+    assert_eq!(shipkit::hand_push(&mut w), 1);
+    assert_eq!(w.steps_of("cargo"), ["cargo quick item"]);
+    assert!(w.ci_calls.is_empty(), "{:?}", w.ci_calls);
+    assert_eq!(
+        w.said[1..],
+        [
+            "  cargo is not installed for item: stopping",
+            "  the quick check did not pass: nothing pushed"
+        ]
+    );
+}
+
+#[test]
+fn a_hand_push_whose_disk_is_full_at_the_quick_check_runs_it_again_when_there_is_room() {
+    let mut w = hand_push_of_code();
+    w.cargos = vec![vec!["disk full".into()]];
+    w.ci_checks = vec![CiOutcome::Green {
+        tree: "tree1".into(),
+    }];
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert_eq!(
+        w.steps_of("cargo"),
+        ["cargo quick item", "cargo quick item"]
+    );
+    assert_eq!(w.hand_pushed, ["item"]);
+}
+
+#[test]
+fn a_hand_push_of_a_dev_board_file_that_is_no_rust_starts_with_the_full_check() {
+    let mut w = kit();
+    w.changed = vec!["dev/board-window/tests/fixtures/a.txt".into()];
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert_eq!(w.ci_calls, ["item"]);
+    assert_eq!(w.steps_of("cargo"), ["cargo rest item"]);
+    assert_eq!(w.said, ["  pushed item to main"]);
 }
 
 #[test]
@@ -1211,7 +1384,7 @@ fn hand_push_of_code() -> Kit {
 }
 
 #[test]
-fn a_hand_push_of_code_with_no_green_check_runs_the_full_check_once_before_its_turn() {
+fn a_hand_push_of_code_with_no_green_check_and_no_cloud_runs_each_step_once_before_its_turn() {
     let mut w = hand_push_of_code();
     assert_eq!(shipkit::hand_push(&mut w), 0);
     assert_eq!(w.ci_calls, ["item"]);
@@ -1222,7 +1395,8 @@ fn a_hand_push_of_code_with_no_green_check_runs_the_full_check_once_before_its_t
             "head",
             "rebase",
             "head",
-            "cargo full item",
+            "cargo quick item",
+            "cargo rest item",
             "enter",
             "fetch",
             "hold",
@@ -1263,9 +1437,16 @@ fn a_hand_push_whose_main_moved_by_code_is_checked_again_in_its_turn() {
             "leave"
         ]
     );
+    assert_eq!(w.steps_of("cargo quick"), ["cargo quick item"]);
     assert_eq!(w.ci_calls, ["item", "item'"]);
     assert_eq!(w.hand_pushed, ["item'"]);
-    assert_eq!(w.said, ["  pushed item' to main"]);
+    assert_eq!(
+        w.said,
+        [
+            "  item runs quick checks (fmt, clippy, guard tests)",
+            "  pushed item' to main"
+        ]
+    );
 }
 
 #[test]
@@ -1292,14 +1473,14 @@ fn a_hand_push_whose_main_moved_by_words_is_rebased_in_its_turn_and_not_checked_
 #[test]
 fn a_hand_push_whose_check_in_its_turn_is_red_pushes_nothing() {
     let mut w = hand_push_whose_main_moves_while_it_waits();
-    w.cargos = vec![vec![], vec!["clippy".into()]];
+    w.cargos = vec![vec![], vec![], vec!["clippy".into()]];
     assert_eq!(shipkit::hand_push(&mut w), 1);
     assert_eq!(
         after_enter(&w),
         ["fetch", "rebase", "head", "cargo full item'", "leave"]
     );
     assert_eq!(
-        w.said,
+        w.said[1..],
         [
             "  item' fails cargo: clippy",
             "  the full check did not pass: nothing pushed"
@@ -1314,7 +1495,7 @@ fn a_hand_push_that_clashes_in_its_turn_pushes_nothing_and_names_the_files() {
     assert_eq!(shipkit::hand_push(&mut w), 1);
     assert_eq!(after_enter(&w), ["fetch", "rebase", "leave"]);
     assert_eq!(
-        w.said,
+        w.said[1..],
         ["  the rebase on main clashes in a.rs, b.md: rebase undone, nothing pushed"]
     );
 }
@@ -1326,7 +1507,7 @@ fn a_hand_push_pushes_the_commit_it_checked_not_one_added_while_it_waited() {
     assert_eq!(shipkit::hand_push(&mut w), 0);
     assert_eq!(w.ci_calls, ["item"]);
     assert_eq!(w.hand_pushed, ["item"]);
-    assert_eq!(w.said, ["  pushed item to main"]);
+    assert_eq!(w.said[1..], ["  pushed item to main"]);
 }
 
 #[test]
@@ -1344,9 +1525,12 @@ fn a_hand_push_whose_full_check_is_red_names_the_tests_and_pushes_nothing() {
         log: "/t/ci.log".into(),
     }];
     assert_eq!(shipkit::hand_push(&mut w), 1);
-    assert_eq!(w.steps, ["fetch", "head", "rebase", "head"]);
     assert_eq!(
-        w.said,
+        w.steps,
+        ["fetch", "head", "rebase", "head", "cargo quick item"]
+    );
+    assert_eq!(
+        w.said[1..],
         [
             "  item fails cargo: prw help::a_test",
             "  the full check did not pass: nothing pushed"
@@ -1355,14 +1539,29 @@ fn a_hand_push_whose_full_check_is_red_names_the_tests_and_pushes_nothing() {
 }
 
 #[test]
-fn a_hand_push_with_a_green_cloud_check_runs_it_once_and_no_cargo() {
+fn a_hand_push_with_a_green_cloud_check_runs_only_the_quick_steps_here() {
     let mut w = hand_push_of_code();
     w.ci_checks = vec![CiOutcome::Green {
         tree: "tree1".into(),
     }];
     assert_eq!(shipkit::hand_push(&mut w), 0);
     assert_eq!(w.ci_calls, ["item"]);
-    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+    assert_eq!(
+        w.steps,
+        [
+            "fetch",
+            "head",
+            "rebase",
+            "head",
+            "cargo quick item",
+            "enter",
+            "fetch",
+            "hold",
+            "push HEAD",
+            "let go",
+            "leave"
+        ]
+    );
 }
 
 #[test]
@@ -1418,7 +1617,12 @@ fn a_rebased_hand_push_whose_own_files_git_could_not_list_carries_no_green_and_g
     let mut w = rebased_green_hand_push("origin/main...item'");
     assert_eq!(shipkit::hand_push(&mut w), 0);
     assert_eq!(w.ci_calls, ["item'"]);
-    assert_eq!(w.steps_of("cargo"), [EVERY_CHECK], "{:?}", w.steps);
+    assert_eq!(
+        w.steps_of("cargo"),
+        ["quick", "rest"].map(|which| EVERY_CHECK.replace("full", which)),
+        "{:?}",
+        w.steps
+    );
     assert_eq!(w.steps_of("push HEAD").len(), 1);
 }
 
@@ -1427,7 +1631,12 @@ fn a_rebased_hand_push_whose_move_git_could_not_list_carries_no_green_and_checks
     let mut w = rebased_green_hand_push("item..item'");
     assert_eq!(shipkit::hand_push(&mut w), 0);
     assert_eq!(w.ci_calls, ["item'"]);
-    assert_eq!(w.steps_of("cargo"), ["cargo full item'"], "{:?}", w.steps);
+    assert_eq!(
+        w.steps_of("cargo"),
+        ["cargo quick item'", "cargo rest item'"],
+        "{:?}",
+        w.steps
+    );
 }
 
 #[test]

@@ -5,6 +5,7 @@ use super::held::{Door, Held};
 use super::lane::Lane;
 use super::push::Push;
 use super::release::ShipRelease;
+use super::steps::Steps;
 use super::world::Real;
 use super::{short, MAIN};
 use crate::cmds::targetsweep::Worktrees;
@@ -100,8 +101,12 @@ impl HandPush {
         let Some(mut sha) = Self::rebased(git, release, here) else {
             return 1;
         };
-        if Push::own_checked(clock, git, release, &old, &sha).is_err() {
-            return Self::unchecked(release);
+        let checks = Push::needed(git, &old, &sha);
+        if Push::quick_checked(clock, release, &sha, &checks).is_err() {
+            return Self::unchecked(release, "quick");
+        }
+        if Push::fully_checked(clock, git, release, &sha, checks, Steps::Rest).is_err() {
+            return Self::unchecked(release, "full");
         }
         let _door = Door::take(release, "landing by hand", "lands on main");
         git.fetch();
@@ -110,7 +115,7 @@ impl HandPush {
                 return 1;
             };
             if Push::replay_checked(clock, git, release, &sha, &moved).is_err() {
-                return Self::unchecked(release);
+                return Self::unchecked(release, "full");
             }
             sha = moved;
         }
@@ -140,8 +145,8 @@ impl HandPush {
         Some(new)
     }
 
-    fn unchecked(release: &dyn ShipRelease) -> i32 {
-        release.say("  the full check did not pass: nothing pushed");
+    fn unchecked(release: &dyn ShipRelease, which: &str) -> i32 {
+        release.say(&format!("  the {which} check did not pass: nothing pushed"));
         1
     }
 

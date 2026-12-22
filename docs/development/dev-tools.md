@@ -373,9 +373,10 @@ parks and the queue goes on. An unparked item (the tools runner too) resumes fro
   or a push waits for GitHub, and when its holder is gone. The holder's rebase session never waits for a pause, a red
   health check, a failed login or a busy Mac: it says why and goes on as one that cannot start now. A landing takes the ship lock only to push, so a park or
   a release does not wait for the check. The doctor's push takes it the same way, and checks its commit in full first.
-  `hand-push` fetches, rebases and checks its commit in full before it takes the landing lock. It checks again under
-  the lock only when main moved, then pushes under the ship lock. A replay that needs
-  no check is not one of the three a landing may do.
+  `hand-push` fetches, rebases and, when its commit changes Rust, runs the quick checks (fmt, clippy, guard tests) on
+  this Mac: a red one ends the push before the cloud's check starts. It then checks the commit in full. All of this is
+  before it takes the landing lock. It checks again under the lock only when main moved, with no quick checks first,
+  then pushes under the ship lock. A replay that needs no check is not one of the three a landing may do.
 - Settles by itself (2026-10-04, making sure queued work finishes and resolves unattended): shipping never runs the full suite; a failed check part reruns once alone, and a pass is a flake, named in `flaky.log`. A run that cannot start its test binary runs again whole, once, and names no flake. Flaky tests (DECISIONS "A flaky test is a bug") become S · bug items. More than 8 from one run become one item for the run, with each error kind and its count. Each item names the test's first error.
   A session stopped by the account's usage limit is tried again after the limit resets, never parked.
 - The watchdog fixes whatever goes wrong, in every lane (2026-10-08, assigning recovery to orchestrators; `specs/watchdog.md`). It runs one doctor session per kind of trouble, at most 3 in 12 h a lane. The flow watch (added on 2026-10-21) catches flow bugs early. It reads PR Watch's moves and tables through `ticket-workflow` and saves each open signal in `state/flow.json`. The Errors card shows each as a Flow row with State "Watching", and the row goes when the move looks right again. The health look saves each problem of `prw-dev run health` and `ticket-workflow health` that waits for the maintainer or the dev session in `state/healthlook.json`. The Status popup shows them in its Health row, and a row goes when its problem clears. Nothing is sent to a chat.
@@ -577,7 +578,7 @@ A topic that blocks work carries a priority in its State line, ", high (<the blo
 lists sort by it. An old ", VIP (" reads as high.
 
 The shipping is in `board-window/src/ship/`: the ship of a built commit with its checks (`ship`), a park and a release
-by hand, the doctor's push and the push by hand (`park`, `release`, `push` and `hand-push` in `handpush.rs`). The hand push rebases and gets the full check of its commit before it waits for its turn at the landing lock: the cloud's, else cargo on this Mac, in a folder of its own. In its turn it checks again only when main moved, then pushes under the ship lock. A check that fails
+by hand, the doctor's push and the push by hand (`park`, `release`, `push` and `hand-push` in `handpush.rs`). The hand push rebases. When its commit changes Rust, it first runs the quick checks (fmt, clippy, guard tests) on this Mac, in a folder of its own, with their own log `sessions/quick-<sha7>.log`. A red one ends the push. Then it gets the full check of its commit: the cloud's, else the other cargo steps in the same folder. Only then does it wait for its turn at the landing lock. In its turn it checks again only when main moved, then pushes under the ship lock. A check that fails
 starts `prw-dev run session` for the fix session, a process of its own. A replay that clashes with main is settled in `rebase.rs`, with `clash.rs` as its real world.
 Docs pictures are settled by rule. Any other clash gets one short session in the fix folder, in the caller's own process.
 

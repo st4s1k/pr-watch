@@ -1,6 +1,7 @@
 use super::cargo::Checks;
 use super::parsed::Parsed;
 use super::sessionend::SessionEnd;
+use super::steps::Steps;
 use super::Commit;
 
 pub trait ShipWorld {
@@ -11,7 +12,7 @@ pub trait ShipWorld {
     fn write(&self, path: &str, text: &str);
     fn log_of(&self, kind: &str, sha: &str) -> String;
     fn fix_tree(&self, sha: &str) -> bool;
-    fn cargo(&self, sha: &str, log: &str, checks: &Checks) -> Vec<String>;
+    fn cargo(&self, sha: &str, log: &str, checks: &Checks, steps: Steps) -> Vec<String>;
     fn base_commits(&self, sha: &str) -> Vec<Commit>;
     fn names_item(&self, subject: &str) -> bool;
     fn item_text(&self, title: &str) -> Option<String>;

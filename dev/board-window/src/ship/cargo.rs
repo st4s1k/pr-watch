@@ -3,6 +3,7 @@ use super::lints::Lints;
 use super::packages::Packages;
 use super::process::Process;
 use super::release::ShipRelease;
+use super::steps::Steps;
 use super::{short, wait_for_room, ShipWorld};
 use crate::diskfull::DiskFull;
 use crate::program::Program;
@@ -180,7 +181,7 @@ impl Checks {
     }
 }
 
-type Step = (&'static str, Vec<String>);
+pub(super) type Step = (&'static str, Vec<String>);
 
 fn owned((name, args): (&'static str, &[&str])) -> Step {
     (name, args.iter().map(ToString::to_string).collect())
@@ -244,7 +245,7 @@ fn dir_has_doctests(dir: &Path, in_src: bool) -> bool {
     false
 }
 
-fn phases(checks: &Checks, packages: &Packages, doctests: bool) -> [Vec<Step>; 3] {
+pub(super) fn phases(checks: &Checks, packages: &Packages, doctests: bool) -> [Vec<Step>; 3] {
     let (mut fmt, mut quick, mut slow) = (vec![], vec![], vec![]);
     if checks.app {
         fmt.push(owned(FMT));
@@ -424,7 +425,7 @@ impl Cargo<'_> {
         let log = w.log_of("cargo", sha);
         let bad = loop {
             release.say(&format!("  {build} runs cargo"));
-            let bad = w.cargo(sha, &log, &checks);
+            let bad = w.cargo(sha, &log, &checks, Steps::All);
             if !Self::no_room(&bad) {
                 break bad;
             }
@@ -535,23 +536,19 @@ impl Cargo<'_> {
         around: &mut Around,
         on_flakes: &mut dyn FnMut(&[String]),
     ) -> Vec<String> {
-        self.run_steps(
-            &phases(
-                checks,
-                &Packages::read(self.root),
-                Self::has_doctests(self.root),
-            ),
-            around,
-            on_flakes,
-        )
+        self.run_only(Steps::All, checks, around, on_flakes)
     }
 
-    fn run_steps(
+    pub fn run_only(
         &self,
-        phases: &[Vec<Step>; 3],
+        steps: Steps,
+        checks: &Checks,
         around: &mut Around,
         on_flakes: &mut dyn FnMut(&[String]),
     ) -> Vec<String> {
+        let doctests = Self::has_doctests(self.root);
+        let all = phases(checks, &Packages::read(self.root), doctests);
+        let phases = steps.of(all);
         let log = self.log.file_name().and_then(OsStr::to_str);
         let span = tracing::info_span!(
             "cargo",
@@ -559,7 +556,7 @@ impl Cargo<'_> {
             result = tracing::field::Empty,
             failed = tracing::field::Empty,
         );
-        let bad = span.in_scope(|| self.phases(phases, around, on_flakes));
+        let bad = span.in_scope(|| self.phases(&phases, around, on_flakes));
         let result = match bad.first() {
             None => "pass",
             Some(step) if step == CARGO_MISSING => "missing",

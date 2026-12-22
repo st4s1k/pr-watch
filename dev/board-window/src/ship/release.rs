@@ -8,6 +8,7 @@ use super::macwait::{Hold, MacWait};
 use super::push::Push;
 use super::queue::ShipQueue;
 use super::short;
+use super::steps::Steps;
 use super::suite::{Outcome, Suite};
 use super::world::Real;
 use crate::diskfull::DiskFull;
@@ -41,7 +42,12 @@ pub trait ShipRelease: LandingTurn + CutLock + ScanStop + SymbolsKeep {
     fn keep_failed(&self, version: &str) -> String;
     fn mac_waits(&self) -> Result<Vec<MacWait>, Error>;
     fn wait_for_source(&self) -> bool;
-    fn full_cargo(&self, sha: &str, checks: &Checks) -> Option<(Vec<String>, String)>;
+    fn cargo_steps(
+        &self,
+        sha: &str,
+        checks: &Checks,
+        steps: Steps,
+    ) -> Option<(Vec<String>, String)>;
     fn flight(&self, folder: &str) -> Option<Flight>;
     fn set_flight(&self, folder: &str, record: Option<&Flight>);
     fn suite(&self, sha: &str) -> Suite;

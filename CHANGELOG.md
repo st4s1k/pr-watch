@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### While the panel says "Can't reach", "Next check" moves on with each try
+
+- **Fixed** While PR Watch cannot reach GitHub or Claude, the panel's "Next check" now moves on with each try, also after hours. Before, it stayed at the time of the first try, so it showed a time in the past.
+
 ### The state list says on the PR's own row that a finished job waits for its turn
 
 - **Fixed** `ticket-workflow state list` says on a PR's own row that a finished job waits for its turn. Before, for a PR that also had a review, the words stood on the review's row and the PR's row said nothing.

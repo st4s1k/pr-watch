@@ -230,8 +230,15 @@ fn a_pr_whose_picture_cannot_be_read_does_not_stop_the_note_and_reply_of_another
     let log = log_of_a_run(&mut world, &repos, &mocks);
 
     let named: Vec<&String> = log.iter().filter(|line| line.contains(BAD)).collect();
-    assert_eq!(named.len(), 1, "{log:?}");
-    assert!(named[0].starts_with("gadgets#9: "), "{log:?}");
+    assert_eq!(named.len(), 2, "{log:?}");
+    assert!(
+        named[0].starts_with("the stored picture of gadgets#9 is not readable: "),
+        "{log:?}"
+    );
+    assert!(
+        named[1].starts_with("gadgets#9: PR Watch cannot read what it stored about gadgets#9"),
+        "{log:?}"
+    );
 }
 
 #[test]

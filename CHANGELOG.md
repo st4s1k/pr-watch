@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A press on a PR that PR Watch cannot read says so in plain words
+
+- **Fixed** When PR Watch cannot read what it stored about a PR, **Delete branch** and **Rebase now** say so, and that the next check reads it again. Before, they showed a technical error. **Delete branch** also stops when PR Watch cannot read whether it already deleted the branch. Before, it deleted on GitHub once more, and a new branch of the same name would have gone.
+
 ### A damaged review claim no longer blocks its PR for ever
 
 - **Fixed** When PR Watch's own note of who reviews a PR is damaged, it now counts as no claim. The review's lock comes off the PR at the next check, and a new review can start. Before, the lock held the merge and no review of that PR could start again. When the note cannot be read for a moment, the lock stays as before.

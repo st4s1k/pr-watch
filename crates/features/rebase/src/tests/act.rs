@@ -69,7 +69,7 @@ fn a_pr_that_cannot_be_read_stops_no_rebase_of_another() {
     let ((), said) = log::captured(|| acted(&mut world, &mocks, NOW));
 
     assert_eq!(world.state(KEY), Pr::InReview);
-    assert!(said[0].starts_with(&format!("{unread}: ")), "{said:?}");
+    assert!(said[1].starts_with(&format!("{unread}: ")), "{said:?}");
 }
 
 #[test]

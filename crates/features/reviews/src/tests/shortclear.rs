@@ -153,8 +153,8 @@ fn a_pr_with_damaged_facts_does_not_keep_the_old_comment_of_the_next_pr() {
 
     assert_eq!(done, Ok(()));
     let line = format!("{KEY}: its old notes were not looked at: ");
-    assert_eq!(said.len(), 1, "{said:?}");
-    assert!(said[0].starts_with(&line), "{said:?}");
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(said[1].starts_with(&line), "{said:?}");
 }
 
 #[test]

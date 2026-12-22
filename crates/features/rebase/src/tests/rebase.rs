@@ -87,7 +87,10 @@ fn an_unread_pr_of_another_repo_does_not_hide_the_pr_below() {
 fn an_unread_pr_of_this_repo_may_be_the_pr_below_so_the_search_fails() {
     let found = base_beside_an_unread("unread-same-repo", PARENT_BRANCH, "orders#165");
     let why = found.unwrap_err().line;
-    assert!(why.contains("orders#165 is not readable"), "{why}");
+    assert!(
+        why.contains("cannot read what it stored about orders#165"),
+        "{why}"
+    );
 }
 
 fn solving(name: &str) -> World {
@@ -651,8 +654,9 @@ fn a_held_word_stays_while_the_pr_cannot_be_read() {
     let lines = resent(&mut world, &no_send());
 
     assert!(world.note("rebase-held", KEY).is_some());
-    assert_eq!(lines.len(), 1, "{lines:?}");
-    assert!(lines[0].contains(KEY) && lines[0].contains("is not readable"));
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(lines[0].contains(KEY) && lines[0].contains("EOF"));
+    assert!(lines[1].starts_with(&format!("{KEY}: its held rebase line stays")));
 }
 
 #[test]
@@ -689,6 +693,24 @@ fn a_held_word_is_dropped_once_its_session_ended_or_is_gone() {
     ] {
         let mut world = holding_a_skip_word(name);
         world.conn.write(|tx| tx.exec(change, [])).unwrap();
+        resent(&mut world, &no_send());
+        assert_eq!(world.note("rebase-held", KEY), None, "{name}");
+    }
+}
+
+#[test]
+fn a_held_word_is_dropped_once_its_pr_has_no_ticket_or_no_stored_facts() {
+    for (name, change) in [
+        (
+            "held-no-ticket",
+            "UPDATE pictures SET facts = json_remove(facts, '$.ticket')",
+        ),
+        ("held-no-facts", "DELETE FROM pictures"),
+    ] {
+        let mut world = holding_a_skip_word(name);
+        plan_session_in_state(&world, "idle");
+        world.conn.write(|tx| tx.exec(change, [])).unwrap();
+        assert_eq!(world.pictured(KEY).ticket, None, "{name}");
         resent(&mut world, &no_send());
         assert_eq!(world.note("rebase-held", KEY), None, "{name}");
     }

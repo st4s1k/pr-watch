@@ -210,7 +210,7 @@ fn a_pr_that_cannot_be_read_stops_no_re_run_of_another() {
     let (done, said) = log::captured(|| Checks::of(&host).rerun(&mut world.ctx(NOW)));
 
     assert!(done.is_ok(), "{done:?}");
-    assert!(said[0].starts_with(&format!("{unread}: ")), "{said:?}");
+    assert!(said[1].starts_with(&format!("{unread}: ")), "{said:?}");
     assert!(Rerun::of(&world.conn, KEY).unwrap()[0].1.ok);
 }
 
@@ -343,7 +343,7 @@ fn a_pr_that_cannot_be_read_stops_no_check_session_of_another() {
     let (done, said) = log::captured(|| Checks::sessions(&mut world.ctx(NOW), &mocks.merge()));
 
     assert!(done.is_ok(), "{done:?}");
-    assert_eq!(said.len(), 2, "{said:?}");
-    assert!(said[0].starts_with(&format!("{unread}: ")), "{said:?}");
-    assert_eq!(said[1], format!("{KEY}: check session started"));
+    assert_eq!(said.len(), 3, "{said:?}");
+    assert!(said[1].starts_with(&format!("{unread}: ")), "{said:?}");
+    assert_eq!(said[2], format!("{KEY}: check session started"));
 }

@@ -110,8 +110,7 @@ impl Branch<'_> {
         };
         if keep::Keep::on(ctx.conn)
             .note_get(BRANCH_DELETED, key)
-            .ok()
-            .flatten()
+            .map_err(|why| Self::said(500, false, why.line))?
             .is_some()
         {
             return Err(Self::said(

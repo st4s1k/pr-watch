@@ -533,7 +533,7 @@ fn a_damaged_picture_keeps_its_prs_mark_and_the_other_prs_get_theirs() {
     assert_eq!(mark("orders#3").as_deref(), Some("ORD-1 and ORD-3"));
     assert_eq!(marked, Ok(()));
     assert!(
-        said.len() == 1 && said[0].starts_with("orders#2: "),
+        said.len() == 2 && said[1].starts_with("orders#2: "),
         "{said:?}"
     );
 }

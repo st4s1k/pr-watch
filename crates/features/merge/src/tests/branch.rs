@@ -315,7 +315,34 @@ fn an_unreadable_picture_stops_the_press_and_github_is_not_asked() {
     assert_eq!(status, 500, "{said}");
     assert_eq!(said["ok"], false, "{said}");
     let told = said["message"].as_str().unwrap();
-    assert!(told.contains("is not readable"), "{told}");
+    assert!(
+        told.contains("cannot read what it stored about orders#167"),
+        "{told}"
+    );
+    assert!(!told.contains("EOF") && !told.contains("column"), "{told}");
+}
+
+#[test]
+fn an_unreadable_already_deleted_note_stops_the_press_and_github_is_not_asked() {
+    let mut world = merged("unread-deleted-note");
+    keep::Keep::on(&world.conn)
+        .note_put(BRANCH_DELETED, KEY, "1")
+        .unwrap();
+    let damaged = world
+        .conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE serve SET value = x'ff' WHERE name LIKE '%' || ?1 || '%' || ?2",
+                [BRANCH_DELETED, KEY],
+            )
+        })
+        .unwrap();
+    assert_eq!(damaged, 1);
+    assert!(world.ctx(NOW).picture(KEY).is_ok());
+    let (status, said) = delete(&mut world, &Mocks::default().host, KEY);
+    assert_eq!(status, 500, "{said}");
+    assert_eq!(said["ok"], false, "{said}");
+    assert_ne!(said["message"], "", "{said}");
 }
 
 #[test]

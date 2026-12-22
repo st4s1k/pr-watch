@@ -1,7 +1,8 @@
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use prw_core::log;
 use prw_store::check::{AutoBranch, AutoWork, Round};
 use prw_store::keep;
 use prw_store::store::{AsRx, WriteStamp};
@@ -34,6 +35,7 @@ pub(crate) struct BuiltPicture {
 struct ShelfState {
     rows: HashMap<String, Option<Rc<Picture>>>,
     built: HashMap<String, BuiltPicture>,
+    logged_unreadable: HashSet<String>,
     parses: usize,
     builds: usize,
 }
@@ -133,14 +135,34 @@ impl PictureShelf {
         self.state.borrow_mut().builds += 1;
     }
 
+    fn unreadable(&self, key: &str, why: &serde_json::Error) -> Failure {
+        if self
+            .state
+            .borrow_mut()
+            .logged_unreadable
+            .insert(key.to_string())
+        {
+            log::action(&format!(
+                "the stored picture of {key} is not readable: {why}"
+            ));
+        }
+        usage(format!(
+            "PR Watch cannot read what it stored about {key}; the next check reads it again"
+        ))
+    }
+
     fn read(&self, conn: &impl AsRx, key: &str) -> Result<Option<Rc<Picture>>, Failure> {
         let Some(facts) = keep::Keep::on(conn).picture(PR, key)? else {
             return Ok(None);
         };
-        let picture: Picture = serde_json::from_str(&facts)
-            .map_err(|why| usage(format!("the picture of {key} is not readable: {why}")))?;
+        let picture: Picture =
+            serde_json::from_str(&facts).map_err(|why| self.unreadable(key, &why))?;
         self.state.borrow_mut().parses += 1;
         TOTAL_PARSES.set(TOTAL_PARSES.get() + 1);
         Ok(Some(Rc::new(picture)))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/pictureshelf.rs"]
+mod tests;

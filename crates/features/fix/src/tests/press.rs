@@ -548,7 +548,8 @@ fn a_held_send_whose_picture_cannot_be_read_stays_kept() {
     let lines = resent(&mut world, &mocks);
 
     assert_eq!(world.note("send-held", KEY).as_deref(), Some("c1"));
-    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(lines[1].starts_with("send to my session: kept for the next check"));
 }
 
 #[test]

@@ -119,7 +119,7 @@ fn a_pr_that_cannot_be_read_stops_no_ask_for_another() {
     let (done, said) = log::captured(|| Ask::run(&mut world.ctx(NOW), &host));
 
     assert!(done.is_ok(), "{done:?}");
-    assert!(said[0].starts_with(&format!("{unread}: ")), "{said:?}");
+    assert!(said[1].starts_with(&format!("{unread}: ")), "{said:?}");
     assert_eq!(Asked::get(&world.conn, unread).unwrap(), None);
     assert!(Asked::get(&world.conn, KEY).unwrap().is_some());
 }

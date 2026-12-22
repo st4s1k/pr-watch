@@ -34,6 +34,15 @@ fn unread_picture(name: &str) -> World {
     world
 }
 
+fn says_it_cannot_read_the_pr(got: &Value) {
+    let told = message(got);
+    assert!(
+        told.contains(&format!("cannot read what it stored about {KEY}")),
+        "{told}"
+    );
+    assert!(!told.contains("EOF") && !told.contains("column"), "{told}");
+}
+
 fn looks(head: &'static str) -> Mocks {
     let mut mocks = Mocks::default();
     mocks.checked_out(head);
@@ -379,7 +388,7 @@ fn rebase_now_on_a_picture_it_cannot_read_refuses_and_moves_nothing() {
     assert_eq!(world.state(KEY), Pr::YourCall, "{got}");
     assert_eq!(world.moved_by_you("rebase_again"), 0);
     assert!(!ok, "{got}");
-    assert!(message(&got).contains("is not readable"), "{got}");
+    says_it_cannot_read_the_pr(&got);
 }
 
 #[test]
@@ -391,7 +400,7 @@ fn rebase_now_asking_about_a_picture_it_cannot_read_refuses_and_moves_nothing() 
     assert_eq!(world.state(KEY), Pr::YourCall, "{got}");
     assert_eq!(world.moved_by_you("rebase_again"), 0);
     assert!(!ok, "{got}");
-    assert!(message(&got).contains("is not readable"), "{got}");
+    says_it_cannot_read_the_pr(&got);
 }
 
 #[test]

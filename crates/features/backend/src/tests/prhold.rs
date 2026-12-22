@@ -723,7 +723,7 @@ fn stop_goes_on_past_a_damaged_session_of_other_work_and_names_it_in_the_log() {
 fn stop_is_refused_and_changes_nothing_when_the_picture_cannot_be_read() {
     let mut world = Working::on(Pr::Fixing, "stop-unread-picture");
     world.keep_picture("{");
-    world.assert_refused_and_untouched("picture");
+    world.assert_refused_and_untouched("cannot read what it stored");
 }
 
 #[test]

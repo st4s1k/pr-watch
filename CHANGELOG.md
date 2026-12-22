@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review you paused goes on by itself at the next free worker, as its card says
+
+- **Fixed** Pause on a running review said "goes on next", but it waited for **Resume** for ever. Now it goes on by itself, in its own session, once the PR that took its worker is done. With nothing queued, it goes on after the next review of its queue ends. **Resume** still puts it first.
+
 ### A question a session asks after its ticket ended shows at once
 
 - **Fixed** A session may ask you something after its ticket is done or over, for example when a teammate comments on the merged PR. My tickets now shows that question at once, and your reply in the ticket's chat answers it. Before, it stayed hidden for a week.

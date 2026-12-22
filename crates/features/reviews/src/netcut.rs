@@ -4,6 +4,7 @@ use prw_pr::engine::Ctx;
 use prw_store::pass::PassEvent;
 use prw_types::failure::Failure;
 
+use crate::goeson::GoesOn;
 use crate::holds::{Hold, Reason};
 use crate::pass::ReviewPass;
 use crate::screen::Screen;
@@ -54,7 +55,7 @@ impl NetCut {
                 continue;
             }
             pass.advance(ctx, PassEvent::Pause, Who::App)?;
-            pass.resume_next(ctx, Some(""))?;
+            pass.resume_next(ctx, Some(&GoesOn::First))?;
             let hold = Hold {
                 reason: Reason::Network,
                 since: ctx.now,

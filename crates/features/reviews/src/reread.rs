@@ -109,11 +109,14 @@ impl Reread {
         let alive = pass
             .session(ctx)?
             .is_some_and(|id| live.iter().any(|one| one.id.as_str() == id));
+        let goes_on = pass.goes_on(ctx)?.is_some();
         if !alive {
-            return Ok(Self::said(if pass.paused_by_you(ctx)? {
-                "its session ended, it waits for your Resume"
-            } else {
+            return Ok(Self::said(if !pass.paused_by_you(ctx)? {
                 "its session ended, the review's settle sends it on"
+            } else if goes_on {
+                "its session ended, it goes on in a new one at the next free worker"
+            } else {
+                "its session ended, it waits for your Resume"
             }));
         }
         let holds = Hold::kept(ctx.conn, key)?;
@@ -123,7 +126,7 @@ impl Reread {
             Some(other) => format!("held by {}", other.as_str()),
             None => "paused".to_string(),
         };
-        let next = if pass.goes_on_next(ctx)? {
+        let next = if goes_on {
             ", goes on at the next free worker"
         } else {
             ""

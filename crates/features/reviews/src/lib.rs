@@ -14,6 +14,7 @@ mod error;
 mod findings;
 mod firstlook;
 mod floor;
+mod goeson;
 mod holds;
 mod hung;
 pub use prw_settings::level;

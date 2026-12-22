@@ -185,7 +185,8 @@ mod parts {
         w.ctx(|_, _, _, ctx| {
             let pass = ReviewPass::of(KEY);
             pass.advance(ctx, PassEvent::Pause, Who::You).unwrap();
-            pass.resume_next(ctx, Some("")).unwrap();
+            pass.resume_next(ctx, Some(&crate::goeson::GoesOn::First))
+                .unwrap();
         });
         let sid: prw_types::SessionId = ID.parse().unwrap();
         w.sessions
@@ -214,7 +215,8 @@ mod parts {
         w.ctx(|_, _, _, ctx| {
             let pass = ReviewPass::of(KEY);
             pass.advance(ctx, PassEvent::Pause, Who::App).unwrap();
-            pass.resume_next(ctx, Some("")).unwrap();
+            pass.resume_next(ctx, Some(&crate::goeson::GoesOn::First))
+                .unwrap();
             if net_held {
                 let hold = Hold {
                     reason: Reason::Network,

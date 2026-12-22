@@ -6,6 +6,8 @@ use prw_store::check::{AutoBranch, AutoWork, Round};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
+mod goes_on;
+
 const ID: &str = "orders-301-review";
 
 fn pressed(w: &mut World, word: &str) -> Said {

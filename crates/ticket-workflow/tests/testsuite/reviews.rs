@@ -3301,8 +3301,18 @@ mod reviews_paused_stays {
     }
 
     fn paused() -> World {
+        paused_with(CONFIG)
+    }
+
+    fn paused_with_no_other_review() -> World {
+        let w = paused_with(&CONFIG.replace("\"max_lines\": 100", "\"max_lines\": 15"));
+        assert_eq!(running(&w), [review_id()]);
+        w
+    }
+
+    fn paused_with(config: &str) -> World {
         let w = World::new(
-            &CONFIG
+            &config
                 .replace("\"prs\": 1", "\"prs\": 4")
                 .replace("\"max_per_day\": 2", "\"max_per_day\": 9"),
         );
@@ -3318,7 +3328,7 @@ mod reviews_paused_stays {
 
     #[test]
     fn a_paused_review_keeps_its_session_past_the_stay_open_time_and_resume_reaches_it() {
-        let w = paused();
+        let w = paused_with_no_other_review();
         let host = w.session(review_id()).unwrap()["pid"].clone();
 
         check(&w, T1_45);

@@ -121,8 +121,7 @@ fn an_asked_item_with_a_pass_coming_is_not_moved() {
     assert_eq!(w.state("item", &key), "asked");
 }
 
-fn paused_with_its_session_ended(name: &str, by: &str) -> (Option<String>, String) {
-    let mut w = World::new(name);
+fn paused_with_its_session_ended_in(w: &mut World, by: &str) {
     w.pr();
     w.send("pass", PR_KEY, "queue", "app");
     w.send("pass", PR_KEY, "start", "app");
@@ -131,6 +130,11 @@ fn paused_with_its_session_ended(name: &str, by: &str) -> (Option<String>, Strin
     prw_store::keep::Keep::on(&w.conn)
         .note_put("pass-session", PR_KEY, "review-1")
         .unwrap();
+}
+
+fn paused_with_its_session_ended(name: &str, by: &str) -> (Option<String>, String) {
+    let mut w = World::new(name);
+    paused_with_its_session_ended_in(&mut w, by);
     let said = w.each("pass", PR_KEY, 16);
     (said, w.state("pass", PR_KEY))
 }
@@ -143,6 +147,19 @@ fn a_pass_you_paused_whose_session_ended_says_it_waits_for_your_resume() {
         Some("its session ended, it waits for your Resume")
     );
     assert_eq!(state, "paused");
+}
+
+#[test]
+fn a_pass_you_paused_that_goes_on_by_itself_says_so_when_its_session_ended() {
+    let mut w = World::new("paused-ended-goes-on");
+    paused_with_its_session_ended_in(&mut w, "you");
+    prw_store::keep::Keep::on(&w.conn)
+        .note_put(crate::rules::pass::RESUME_NOTE, PR_KEY, "orders#8")
+        .unwrap();
+    assert_eq!(
+        w.each("pass", PR_KEY, 16).as_deref(),
+        Some("its session ended, it goes on in a new one at the next free worker")
+    );
 }
 
 #[test]

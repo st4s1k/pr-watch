@@ -445,7 +445,8 @@ mod paused {
         w.ctx(|_, _, _, ctx| {
             let pass = ReviewPass::of(KEY);
             pass.advance(ctx, PassEvent::Pause, who).unwrap();
-            pass.resume_next(ctx, Some("")).unwrap();
+            pass.resume_next(ctx, Some(&crate::goeson::GoesOn::First))
+                .unwrap();
         });
     }
 

@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::claim::Claim;
+use crate::goeson::GoesOn;
 use crate::holds::{Hold, Reason};
 use crate::hung::Hung;
 use crate::lockbody::StopCause;
@@ -411,17 +412,36 @@ impl<'a> Press<'a> {
             .map(|(_, _, key)| key.clone())
     }
 
+    fn next_to_start(ctx: &Ctx, queue: &str, rules: &Rules) -> Result<Option<String>, Failure> {
+        for key in Self::in_line(ctx, rules)? {
+            if Start::queue_of(ctx, &key) == queue
+                && Hold::kept(ctx.conn, &key)?.is_empty()
+                && Entry::get(ctx.conn, &key)?
+                    .is_some_and(|entry| entry.may_start(rules.background))
+            {
+                return Ok(Some(key));
+            }
+        }
+        Ok(None)
+    }
+
     fn pause_it_in(
         &self,
         lane: &impl CtxLane,
         key: &str,
         next: Option<&str>,
     ) -> Result<(), prw_types::failure::Failure> {
-        let (key_s, next_s) = (key.to_string(), next.map(String::from));
+        let (key_s, sent_first) = (key.to_string(), next.map(String::from));
+        let rules = Rules::read(self.start.parts.state_dir);
         lane.write(move |ctx| -> Result<(), Failure> {
             let pass = ReviewPass::of(&key_s);
+            let next = match sent_first {
+                Some(sent) => Some(sent),
+                None => Self::next_to_start(ctx, Start::queue_of(ctx, &key_s), &rules)?,
+            };
+            let goes_on = next.map_or(GoesOn::AfterNextEnd, GoesOn::After);
             pass.advance(ctx, PassEvent::Pause, Who::You)?;
-            pass.resume_next(ctx, next_s.as_deref())?;
+            pass.resume_next(ctx, Some(&goes_on))?;
             Hold::put(
                 ctx.conn,
                 &key_s,
@@ -527,7 +547,7 @@ impl<'a> Press<'a> {
             lane.write(move |ctx| -> Result<(), Failure> {
                 let pass = ReviewPass::of(&key_s);
                 pass.assert_version(ctx, version)?;
-                pass.resume_next(ctx, Some(""))
+                pass.resume_next(ctx, Some(&GoesOn::First))
             })
             .and_then(|res| res)
         };
@@ -916,17 +936,16 @@ impl<'a> Press<'a> {
     }
 
     pub fn listed(&self, ctx: &Ctx) -> Vec<String> {
-        let queued = ReviewPass::keys_in(ctx, "queued").unwrap_or_default();
-        let entries = Entry::all(ctx.conn)
-            .unwrap_or_default()
+        Self::in_line(ctx, &Rules::read(self.start.parts.state_dir)).unwrap_or_default()
+    }
+
+    fn in_line(ctx: &Ctx, rules: &Rules) -> Result<Vec<String>, Failure> {
+        let queued = ReviewPass::keys_in(ctx, "queued")?;
+        let entries = Entry::all(ctx.conn)?
             .into_iter()
             .filter(|(key, _)| queued.contains(key))
             .collect();
-        Entry::in_order(
-            entries,
-            ctx.now,
-            Rules::read(self.start.parts.state_dir).max_wait,
-        )
+        Ok(Entry::in_order(entries, ctx.now, rules.max_wait))
     }
 
     fn set_at_once(state_dir: &StateDir, queue: &str, n: u64) -> Result<(), Error> {

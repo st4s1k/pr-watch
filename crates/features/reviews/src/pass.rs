@@ -1,5 +1,5 @@
 use prw_core::log::OrLog;
-use prw_core::state::table_of;
+use prw_core::state::{table_of, State};
 use prw_core::table::{TableDef, Who};
 use prw_pr::debate::Debate;
 use prw_pr::engine::{
@@ -21,6 +21,7 @@ use prw_types::loads::{Load, Loads};
 
 use crate::claim::Claim;
 use crate::closes::Close;
+use crate::goeson::GoesOn;
 use crate::holds::Hold;
 use crate::plan::PlanLimit;
 use crate::queue::Entry;
@@ -28,6 +29,7 @@ use crate::rules::pass::{
     PassRule, PassStartSnap, BY_HAND, NEWS_NOTE as NEWS, READ_NOTE as READ, RESUME_NOTE as RESUME,
 };
 use crate::runs::{Ended, How, Runs};
+use crate::start::Start;
 use crate::wordsread::WordsRead;
 use crate::wrongs::Wrongs;
 
@@ -324,24 +326,57 @@ impl<'a> ReviewPass<'a> {
         keep::Keep::on(ctx.conn).note_get(PASS_ENDED, self.key)
     }
 
-    pub fn resume_next(&self, ctx: &mut Ctx, after: Option<&str>) -> Result<(), Failure> {
-        match after {
-            Some(after) => keep::Keep::on(ctx.conn).note_put(RESUME, self.key, after),
+    pub(crate) fn resume_next(
+        &self,
+        ctx: &mut Ctx,
+        goes_on: Option<&GoesOn>,
+    ) -> Result<(), Failure> {
+        match goes_on {
+            Some(goes_on) => keep::Keep::on(ctx.conn).note_put(RESUME, self.key, goes_on.note()),
             None => keep::Keep::on(ctx.conn).note_del(RESUME, self.key),
         }
     }
 
     pub fn resumes_next(&self, ctx: &Ctx) -> Result<bool, Failure> {
-        let Some(after) = keep::Keep::on(ctx.conn).note_get(RESUME, self.key)? else {
+        match self.goes_on(ctx)? {
+            None => Ok(false),
+            Some(GoesOn::First) => Ok(true),
+            Some(GoesOn::After(key)) => Ok(!ReviewPass::keys_in(ctx, "queued")?.contains(&key)),
+            Some(GoesOn::AfterNextEnd) => self.another_ended_since_pause(ctx),
+        }
+    }
+
+    fn another_ended_since_pause(&self, ctx: &Ctx) -> Result<bool, Failure> {
+        let Some(kept) = door::Kept::read(ctx.conn, PASS, self.key)? else {
             return Ok(false);
         };
-        Ok(after.is_empty() || !ReviewPass::keys_in(ctx, "queued")?.contains(&after))
+        let Some(pause) = MoveRow::newest(ctx.conn, PASS, self.key, PassEvent::Pause.as_str())?
+        else {
+            return Ok(false);
+        };
+        let queue = Start::queue_of(ctx, self.key);
+        let ended = |one: &MoveRow| {
+            one.tbl == PASS
+                && !one.refused
+                && matches!(Pass::parse(&one.from), Some(Pass::Running | Pass::Ending))
+                && Pass::parse(&one.to) == Some(Pass::Ended)
+        };
+        Ok(MoveRow::since(ctx.conn, kept.since)?.iter().any(|one| {
+            one.id > pause.id
+                && one.key != self.key
+                && ended(one)
+                && Start::queue_of(ctx, &one.key) == queue
+        }))
+    }
+
+    pub(crate) fn goes_on(&self, ctx: &Ctx) -> Result<Option<GoesOn>, Failure> {
+        Ok(keep::Keep::on(ctx.conn)
+            .note_get(RESUME, self.key)?
+            .map(GoesOn::of_note))
     }
 
     pub fn goes_on_next(&self, ctx: &Ctx) -> Result<bool, Failure> {
-        Ok(keep::Keep::on(ctx.conn)
-            .note_get(RESUME, self.key)?
-            .is_some())
+        Ok(self.goes_on(ctx)? == Some(GoesOn::First))
     }
 
     pub fn paused_by_you(&self, ctx: &Ctx) -> Result<bool, Failure> {

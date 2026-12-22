@@ -1,6 +1,7 @@
 # Builds the files of a release and leaves them as artifacts of its run, for one day. It publishes nothing: it can only
-# read the repo, no tag starts it, and a release takes its files from here only when bin/release.sh asks for them.
-# Who calls it: a person, until the release cut does. To try it (the version need not exist, nothing sees it):
+# read the repo, and no tag starts it.
+# Who calls it: bin/release.sh for each release while the repo variable RELEASE_BUILDS is on (prw-dev run release-build),
+# or a person. To try it (the version need not exist, nothing sees it):
 #   gh workflow run release-build.yml --ref main -f version=v0.0.1 [-f others=true]
 #   gh run download <run id> --name release-files --dir <folder>
 # compile: four Macs side by side, one per CPU for the pair plain + Plus (they share their third-party crates) and one

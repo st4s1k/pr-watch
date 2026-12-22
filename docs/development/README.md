@@ -51,9 +51,9 @@ stops it (`prw-dev run setup rust` installs it). No Swift, no Xcode. The app car
 Each release gets its desktop and CLI files:
 
 - `bin/release.sh` builds the macOS DMG and tools on your Mac and attaches them.
-- `.github/workflows/release-build.yml` builds the same files on GitHub's Macs and publishes nothing. It starts only when
-  someone calls it with a version, compiles the editions side by side, and leaves the files as the artifact
-  `release-files` of its run for one day. Its head comment says how to try it.
+- `.github/workflows/release-build.yml` builds the same files on GitHub's Macs and publishes nothing. It starts only on a call
+  with a version: by `bin/release.sh` while the repo variable `RELEASE_BUILDS` is `on`, or by hand. It compiles the editions
+  side by side and leaves the files as the artifact `release-files` of its run for one day. Its head comment says how to try it.
 - Called with `others`, it also builds `PR-Watch-<version>-windows-x86_64.zip`, `PR-Watch-<version>-linux-x86_64.tar.gz`,
   standalone CLI binaries and `.sha256` checksums on `windows-latest` and `ubuntu-latest`, as the artifacts
   `release-files-windows` and `release-files-linux`.
@@ -79,8 +79,8 @@ releases are in `changelog/<date>.md`.
 
 1. It runs the tests (`cargo nextest run` and `cargo test --doc` at the repo's root, or the command in `RELEASE_TESTS`).
 2. It checks that the upstream branch did not move meanwhile.
-3. It moves `## Unreleased` to `changelog/v1.2.0.md` as `## v1.2.0 · <date>`. It builds PR Watch, PR Watch Plus, and PR Watch (Dev), each as a DMG and a zip, plus `pr-watch` and `ticket-workflow`.
-4. It verifies each DMG opens with `hdiutil verify`. Then it commits the changelog files as "Release v1.2.0", tags that commit `v1.2.0`, and pushes both.
+3. It moves `## Unreleased` to `changelog/v1.2.0.md` as `## v1.2.0 · <date>` and commits that as "Release v1.2.0". From that commit it builds PR Watch, PR Watch Plus, and PR Watch (Dev), each as a DMG and a zip, plus `pr-watch` and `ticket-workflow`.
+4. It verifies each DMG opens with `hdiutil verify`. Then it tags that commit `v1.2.0` and pushes both.
 5. It creates the GitHub release with `prw-dev run github-release` (using the Keychain token) and that section as its
    notes, as a draft until the DMGs, the zips, `pr-watch`, `ticket-workflow` and their `.sha256` are attached, then publishes it.
 

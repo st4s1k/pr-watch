@@ -14,14 +14,15 @@
 # (fetched first, with the release tags); the version is vX.Y.Z and newer than every release tag; CHANGELOG.md
 # starts with a "## Unreleased" section that says something; the Keychain has a working GitHub token for the remote's
 # host; the tests pass (cargo nextest at the root, or the command in RELEASE_TESTS); the upstream branch did not move
-# meanwhile. Then that heading becomes "## vX.Y.Z · <today>" (its ### changes stay), the desktop app is built from
-# this copy (bin/build-app.sh: the DMG and its .sha256), those changelog files are committed as "Release vX.Y.Z" and
-# tagged vX.Y.Z, the commit and the tag are pushed together, `prw-dev run github-release create` makes the release with
+# meanwhile. Then that heading becomes "## vX.Y.Z · <today>" (its ### changes stay), those changelog files are
+# committed as "Release vX.Y.Z", the desktop app is built from that commit (bin/build-app.sh: the DMG and its .sha256),
+# the commit is tagged vX.Y.Z, the commit and the tag are pushed together, `prw-dev run github-release create` makes the release with
 # that section as its notes, a draft until `prw-dev run github-release upload` has attached the DMG and its .sha256 (no
 # app sees a release without them), and then publishes it. So a release always has its DMG, also where GitHub Actions
 # has no macOS runner
-# (with the repo variable RELEASE_BUILDS set to on, .github/workflows/release-dmg.yml replaces it with its own build,
-# signed when it can, and also builds and attaches Windows and Linux files on the pushed tag). A build or a push that
+# (with the repo variable RELEASE_BUILDS set to on, GitHub builds the files from that commit in
+# .github/workflows/release-build.yml, and this Mac only fetches, scans and publishes them: `prw-dev run release-build`.
+# When GitHub does not build them, this Mac does, as with the switch off. A dry run always builds here). A build or a push that
 # fails takes the commit and the tag back here: nothing is released, run it again. A DMG that does not build, attach
 # or publish also goes to the dashboard's Errors panel (`ticket-workflow report`), with what to do. While GitHub is not reachable
 # (a `git ls-remote` of the remote fails; RELEASE_REACH is another probe), a create, an upload or a publish that fails
@@ -206,7 +207,7 @@ setup_github_and_dist() {
   fi
   DIST=$(mktemp -d "${TMPDIR:-/tmp}/pr-watch-dist.XXXXXX")
 }
-build() {    # all three editions of this copy as it is now, into $DIST: prints the base app DMG's path
+build_here() {   # all three editions of this copy as it is now, into $DIST
   bin/build-app.sh --version "$VERSION" --out "$DIST" > "$DIST/build.log" 2>&1 || {
     tail -5 "$DIST/build.log" >&2
     report "the desktop app did not build" "Nothing is released. Fix what the build says (its log is the detail), \
@@ -225,6 +226,28 @@ then run bin/release.sh again; or release with --no-dmg." "$DIST/build-plus.log"
 then run bin/release.sh again; or release with --no-dmg." "$DIST/build-dev.log"
     return 1
   }
+}
+fetch_from_github() {   # the files GitHub built from HEAD, into $DIST: 0 they are there, 3 this Mac builds them, 1 a stop
+  local said code=0
+  said=$("$PRW_DEV_BIN" run release-build "$VERSION" --out "$DIST") || code=$?
+  [ -z "$said" ] || say "$said" >&2
+  case $code in
+    0) return 0 ;;
+    2|3) return 3 ;;                               # 3: the switch is off; 2: a prw-dev from before this command
+    129|130|143) return 1 ;;                       # HUP, INT, TERM: no build here after a stop
+  esac
+  say "GitHub did not build the files, so this Mac does" >&2
+  report "GitHub did not build the files, so this Mac does" "${said:-release-build ended with $code and said nothing}"
+  return 3
+}
+build() {    # the files of this copy as it is now, into $DIST, from GitHub or built here: prints the base app DMG's path
+  local source=3
+  [ $DRY = 1 ] || { source=0; fetch_from_github || source=$?; }
+  case $source in
+    0) ;;
+    3) build_here || return 1 ;;
+    *) return 1 ;;
+  esac
   local f                                          # a release no updater can take is never cut
   for f in "PR-Watch-$VERSION.dmg" "PR-Watch-$VERSION.dmg.sha256" "PR-Watch-$VERSION.zip" "PR-Watch-$VERSION.zip.sha256" \
            "PR-Watch-Plus-$VERSION.dmg" "PR-Watch-Plus-$VERSION.dmg.sha256" "PR-Watch-Plus-$VERSION.zip" "PR-Watch-Plus-$VERSION.zip.sha256" \
@@ -435,6 +458,8 @@ fi
 BASE=$(git rev-parse HEAD)
 unreleased > "$NOTES"
 cut_section
+git add -- CHANGELOG.md "changelog/$VERSION.md"
+git commit --quiet -m "Release $VERSION"
 push_release() {
   local try=0
   while ! git push --quiet --atomic "$remote" "HEAD:refs/heads/$branch" "refs/tags/$VERSION"; do
@@ -451,8 +476,6 @@ push_release() {
 if [ $DMG = 1 ]; then
   build_and_scan
 fi
-git add -- CHANGELOG.md "changelog/$VERSION.md"
-git commit --quiet -m "Release $VERSION"
 git tag -d "$VERSION" >/dev/null 2>&1 || true
 TAGGED=1
 git tag -a "$VERSION" -m "Release $VERSION"
@@ -465,5 +488,5 @@ if [ $DMG = 1 ]; then
   upload_and_publish
 fi
 say "released $VERSION$([ $PRE = 1 ] && echo " as a pre-release (beta): bin/release.sh --promote $VERSION once its tests pass")"
-say "with the repo variable RELEASE_BUILDS set to on, the tag $VERSION also starts .github/workflows/release-dmg.yml (macOS, Windows and Linux files)"
+say "with the repo variable RELEASE_BUILDS set to on, GitHub builds the files (.github/workflows/release-build.yml) and this Mac fetches, scans and publishes them"
 true

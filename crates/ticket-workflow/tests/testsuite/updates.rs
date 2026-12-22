@@ -908,6 +908,159 @@ mod release_cut {
         fn remote_tags(&self) -> String {
             said(&git(&self.remote, &["tag", "-l"]))
         }
+
+        fn github_builds(&self, exit: i32) {
+            let stub = self.s.root().join("stub");
+            fs::rename(stub.join("prw-dev"), stub.join("prw-dev-api")).unwrap();
+            program(
+                &stub.join("prw-dev"),
+                &format!(
+                    "[ \"$2\" = release-build ] || exec \"{api}\" \"$@\"\n\
+                     {{ echo \"$3 $4\"; git log -1 --format=%s; git show --name-only --format= HEAD; }} >> \"{log}\"\n\
+                     v=$3 out=$5\n\
+                     [ {exit} = 0 ] && for f in PR-Watch-$v PR-Watch-Plus-$v PR-Watch-Dev-$v; do \
+                       for e in dmg dmg.sha256 zip zip.sha256; do echo github > \"$out/$f.$e\"; done; done\n\
+                     [ {exit} = 0 ] && for f in pr-watch-$v ticket-workflow-$v; do \
+                       for e in '' .sha256 .dSYM.zip; do echo github > \"$out/$f$e\"; done; done\n\
+                     echo 'what GitHub said'\nexit {exit}\n",
+                    api = stub.join("prw-dev-api").display(),
+                    log = self.s.root().join("release-build.log").display(),
+                ),
+            );
+            program(
+                &stub.join("scan"),
+                &format!(
+                    "cat \"$@\" | sort -u > \"{}\"\necho CLEAN\n",
+                    self.s.root().join("contents").display()
+                ),
+            );
+        }
+
+        fn asked_github(&self) -> String {
+            fs::read_to_string(self.s.root().join("release-build.log")).unwrap_or_default()
+        }
+
+        fn scanned_contents(&self) -> String {
+            fs::read_to_string(self.s.root().join("contents")).unwrap_or_default()
+        }
+
+        fn reported(&self) -> String {
+            fs::read_to_string(self.s.root().join("prw.log")).unwrap_or_default()
+        }
+
+        fn cut_with_scan(&self, args: &[&str], env: &[(&str, &str)]) -> Output {
+            let scan = self.s.root().join("stub/scan");
+            let mut all = vec![("RELEASE_SCAN", scan.to_str().unwrap())];
+            all.extend(env);
+            self.release_with(args, &all)
+        }
+
+        fn assert_untouched(&self, base: &str) {
+            assert_eq!(self.remote_tags(), "v1.0.0");
+            assert_eq!(said(&git(&self.work, &["tag", "-l"])), "v1.0.0");
+            for (folder, rev) in [(&self.work, "HEAD"), (&self.remote, "main")] {
+                assert_eq!(said(&git(folder, &["rev-parse", rev])), base);
+            }
+            assert_eq!(said(&git(&self.work, &["status", "--porcelain"])), "");
+            assert!(!self.work.join("changelog").exists());
+            assert_eq!(self.api_calls("create "), 0);
+        }
+    }
+
+    #[test]
+    fn files_github_built_are_released_and_nothing_is_built_here() {
+        let w = World::new(CHANGES);
+        w.github_builds(0);
+        let out = w.cut_with_scan(&["v1.1.0"], &[("FAIL_DEV_BUILD", "1")]);
+        assert!(out.status.success(), "{}", printed(&out));
+        assert_eq!(w.scanned_contents(), "github\n");
+        assert_eq!(w.api_calls("upload v1.1.0"), 1);
+        assert!(w.api_log().contains("pr-watch-v1.1.0.dSYM.zip"));
+        assert_eq!(w.api_calls("edit v1.1.0 --draft=false"), 1);
+        assert_eq!(w.reported(), "");
+    }
+
+    #[test]
+    fn what_github_did_not_build_is_built_here_and_only_a_failure_is_reported() {
+        for (exit, reports) in [(3, 0), (1, 1)] {
+            let w = World::new(CHANGES);
+            w.github_builds(exit);
+            let out = w.cut_with_scan(&["v1.1.0"], &[]);
+            let log = printed(&out);
+            assert!(out.status.success(), "{log}");
+            assert!(log.contains("what GitHub said"), "{log}");
+            assert_eq!(w.scanned_contents(), "built\n", "exit {exit}");
+            let reported = w.reported();
+            let told = reported.lines().filter(|line| {
+                line.contains("GitHub did not build the files, so this Mac does")
+                    && line.contains("--detail what GitHub said")
+            });
+            assert_eq!(told.count(), reports, "{reported}");
+            assert_eq!(reported.lines().count(), reports, "{reported}");
+        }
+    }
+
+    #[test]
+    fn the_files_are_built_from_the_release_commit() {
+        let w = World::new(CHANGES);
+        w.github_builds(3);
+        let out = w.cut_with_scan(&["v1.1.0"], &[]);
+        assert!(out.status.success(), "{}", printed(&out));
+        assert_eq!(
+            w.asked_github(),
+            "v1.1.0 --out\nRelease v1.1.0\nCHANGELOG.md\nchangelog/v1.1.0.md\n"
+        );
+    }
+
+    #[test]
+    fn a_failed_build_and_a_scan_stop_leave_main_the_tags_and_the_tree_as_they_were() {
+        for (github, broken, code) in [
+            (3, Some("FAIL_DEV_BUILD"), 1),
+            (1, Some("FAIL_PLUS_BUILD"), 1),
+            (0, None, 3),
+            (3, None, 3),
+        ] {
+            let w = World::new(CHANGES);
+            w.github_builds(github);
+            let base = said(&git(&w.work, &["rev-parse", "HEAD"]));
+            let scan = w.s.root().join("stub/scan");
+            program(&scan, "echo 'STOP: 1 find'\nexit 1\n");
+            let env: Vec<(&str, &str)> = broken.map(|build| (build, "1")).into_iter().collect();
+            let out = w.cut_with_scan(&["v1.1.0"], &env);
+            assert_eq!(out.status.code(), Some(code), "{}", printed(&out));
+            w.assert_untouched(&base);
+        }
+    }
+
+    #[test]
+    fn a_stop_while_github_builds_starts_no_build_here() {
+        let w = World::new(CHANGES);
+        w.github_builds(143);
+        let base = said(&git(&w.work, &["rev-parse", "HEAD"]));
+        let out = w.cut_with_scan(&["v1.1.0"], &[]);
+        assert_eq!(out.status.code(), Some(1), "{}", printed(&out));
+        assert_eq!(w.scanned_contents(), "");
+        assert_eq!(w.reported(), "");
+        w.assert_untouched(&base);
+    }
+
+    #[test]
+    fn a_dry_run_builds_here_and_a_resume_asks_github() {
+        let w = World::new(CHANGES);
+        w.github_builds(0);
+        let out = w.cut_with_scan(&["v1.1.0", "--dry-run"], &[]);
+        assert!(out.status.success(), "{}", printed(&out));
+        assert_eq!(w.asked_github(), "");
+
+        let cut = w.release(&["v1.1.0", "--no-dmg"]);
+        assert!(cut.status.success(), "{}", printed(&cut));
+        assert_eq!(w.asked_github(), "");
+        let out = w.cut_with_scan(&["v1.1.0", "--resume"], &[("FAIL_DEV_BUILD", "1")]);
+        assert!(out.status.success(), "{}", printed(&out));
+        assert!(w
+            .asked_github()
+            .starts_with("v1.1.0 --out\nRelease v1.1.0\n"));
+        assert_eq!(w.scanned_contents(), "github\n");
     }
 
     #[test]

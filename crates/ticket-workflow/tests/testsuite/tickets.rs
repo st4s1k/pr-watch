@@ -4690,8 +4690,10 @@ mod tickets_last_list {
     use common::server::Server;
     use common::ticketworld::{ticket, world};
     use common::World;
+    use prw_store::claimed::Claims;
     use prw_types::clock;
     use serde_json::{json, Value};
+    use std::sync::Arc;
     use testkit::FakeJira;
 
     const FIRST: &str = "2026-10-30T03:17:00Z";
@@ -4839,22 +4841,11 @@ mod tickets_last_list {
 
     fn kept_at(w: &World, ago: Option<i64>) -> String {
         let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
-        let sql = "SELECT value FROM serve WHERE name = 'tickets-read-head'";
-        let mut read: Value = serde_json::from_str(
-            &db.rx()
-                .query_row(sql, [], |r| r.get::<_, String>(0))
-                .unwrap(),
-        )
-        .unwrap();
+        let claims = Claims(&db);
+        let mut read = (*claims.read().unwrap()).clone();
         if let Some(ago) = ago {
             read["at"] = json!(clock::stamp(clock::now() - ago));
-            db.write(|tx| {
-                tx.exec(
-                    "UPDATE serve SET value = ?1 WHERE name = 'tickets-read-head'",
-                    [read.to_string()],
-                )
-            })
-            .unwrap();
+            claims.keep_read(Arc::new(read.clone())).unwrap();
         }
         read["at"].as_str().unwrap().to_string()
     }
@@ -4863,6 +4854,7 @@ mod tickets_last_list {
     fn the_round_arrow_reads_jira_at_once_and_the_tabs_opening_skips_a_young_read() {
         let jira = jira_of(&[ticket("PRJ-1", "One")], &[ticket("PRJ-1", "One")]);
         let (w, server) = kept_world(&jira);
+        assert_eq!(keys(&tab(&server)), ["PRJ-1"]);
         let young = kept_at(&w, Some(10));
         let before = jira.seen().len();
         server.ticket_tab_read(false).json();

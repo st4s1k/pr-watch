@@ -405,7 +405,7 @@ mod paused {
     use crate::act::NOT_STARTED;
     use crate::claim::Claim;
     use crate::closes::Close;
-    use crate::holds::Hold;
+    use crate::holds::{Hold, Reason};
     use crate::parts::ReviewParts;
     use crate::pass::ReviewPass;
     use crate::queue::Entry;
@@ -443,7 +443,7 @@ mod paused {
             pass.advance(ctx, PassEvent::Pause, who).unwrap();
             pass.resume_next(ctx, Some("")).unwrap();
             let hold = Hold {
-                reason: crate::netcut::REASON.into(),
+                reason: Reason::Network,
                 since: NOW - 30,
                 until: None,
                 limit: None,
@@ -508,7 +508,7 @@ mod paused {
 
     fn queue_hold() -> Hold {
         Hold {
-            reason: crate::netcut::REASON.into(),
+            reason: Reason::Network,
             since: NOW - 30,
             until: None,
             limit: None,

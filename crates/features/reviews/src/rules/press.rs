@@ -1,3 +1,4 @@
+use crate::holds::Reason;
 use crate::press::Said;
 
 pub struct TargetSnap {
@@ -41,7 +42,7 @@ impl PressRule {
     pub fn front_early(
         toast: &str,
         state: &str,
-        latest_hold: Option<&str>,
+        latest_hold: Option<Reason>,
         holder_session: Option<&str>,
         free_workers: usize,
     ) -> Option<Said> {
@@ -51,7 +52,7 @@ impl PressRule {
         if let Some(reason) = latest_hold {
             return Some(Said::new(
                 true,
-                format!("{toast}: queued, held by {reason}"),
+                format!("{toast}: queued, held by {}", reason.word()),
             ));
         }
         if let Some(id) = holder_session {

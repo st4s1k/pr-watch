@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 
 use crate::act::NOT_STARTED;
 use crate::closes::Close;
-use crate::holds::Hold;
+use crate::holds::{Hold, Reason};
 use crate::pass;
 use crate::pass::ReviewPass;
 use crate::queue::Entry;
@@ -68,7 +68,8 @@ impl View {
             blocker,
         } = card;
         let (winner, all) = Hold::card(held);
-        let by_hours = entry.asked.is_none() && held.iter().any(|hold| hold.reason == "hours");
+        let by_hours =
+            entry.asked.is_none() && held.iter().any(|hold| hold.reason == Reason::Hours);
         let mut fields = serde_json::Map::new();
         fields.insert("why".into(), json!(if by_hours { "hours" } else { "auto" }));
         fields.insert("at".into(), json!(clock::stamp(entry.at)));
@@ -97,7 +98,7 @@ impl View {
         }
         if let Some(until) = held
             .iter()
-            .find(|hold| hold.reason == "quiet")
+            .find(|hold| hold.reason == Reason::Quiet)
             .and_then(|hold| hold.until)
         {
             fields.insert("quietUntil".into(), json!(clock::stamp(until)));
@@ -111,12 +112,12 @@ impl View {
         }
         if let Some(reset) = held
             .iter()
-            .find(|hold| hold.reason == "plan")
+            .find(|hold| hold.reason == Reason::Plan)
             .and_then(|hold| hold.until)
         {
             fields.insert("planUntil".into(), json!(clock::stamp(reset)));
         }
-        if let Some(hold) = held.iter().find(|hold| hold.reason == "usage") {
+        if let Some(hold) = held.iter().find(|hold| hold.reason == Reason::Usage) {
             let prompt = if mine { PRIVATE_PROMPT } else { PROMPT };
             let (repo, number) = PrKey::parts_of(key);
             fields.insert(
@@ -185,7 +186,7 @@ impl View {
             let Some((_, entry)) = entries.iter().find(|(name, _)| name == key) else {
                 continue;
             };
-            if !rules.background && entry.asked.is_none() {
+            if !entry.may_start(rules.background) {
                 continue;
             }
             let held = Hold::kept(ctx.conn, key)?;

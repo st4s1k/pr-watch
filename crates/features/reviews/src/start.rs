@@ -26,9 +26,8 @@ use prw_types::SessionId;
 
 use crate::act::Act;
 use crate::closes::{Close, Workers};
-use crate::holds::Hold;
+use crate::holds::{Hold, Reason};
 use crate::mine::PrivateReview;
-use crate::netcut::REASON;
 use crate::parts::ReviewParts;
 use crate::pass::ReviewPass;
 use crate::plan::PlanLimit;
@@ -772,7 +771,7 @@ impl<'a> Start<'a> {
             && Hold::kept(ctx.conn, key)
                 .unwrap_or_default()
                 .iter()
-                .any(|hold| hold.reason == REASON)
+                .any(|hold| hold.reason == Reason::Network)
     }
 
     pub fn resume(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
@@ -970,9 +969,11 @@ impl<'a> Start<'a> {
     ) -> Result<Option<RoundHolds>, Failure> {
         let any_eligible = lane.read(|ctx| {
             let queued = ReviewPass::free_in(ctx, "queued")?;
-            Ok::<_, Failure>(Entry::all(ctx.conn)?.into_iter().any(|(key, entry)| {
-                queued.contains(&key) && (rules.background || entry.asked.is_some())
-            }))
+            Ok::<_, Failure>(
+                Entry::all(ctx.conn)?
+                    .into_iter()
+                    .any(|(key, entry)| queued.contains(&key) && entry.may_start(rules.background)),
+            )
         })??;
         if any_eligible {
             Ok(Some(RoundHolds::of_in(self, lane, rules)?))
@@ -1078,7 +1079,7 @@ impl<'a> Start<'a> {
             let Some((_, entry)) = entries.iter().find(|(name, _)| *name == key) else {
                 continue;
             };
-            if !rules.background && entry.asked.is_none() {
+            if !entry.may_start(rules.background) {
                 continue;
             }
             let cached = match round_holds {

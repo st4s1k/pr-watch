@@ -78,8 +78,8 @@ fn pause_presses_escape_once_without_a_message_and_holds_the_pass() {
     );
     assert_eq!(state(&mut w).as_deref(), Some("paused"));
     let held = Hold::kept(&w.conn, KEY).unwrap();
-    let reasons: Vec<_> = held.iter().map(|hold| hold.reason.as_str()).collect();
-    assert_eq!(reasons, ["pause"]);
+    let reasons: Vec<_> = held.iter().map(|hold| hold.reason).collect();
+    assert_eq!(reasons, [Reason::Pause]);
 }
 
 #[test]
@@ -1048,7 +1048,7 @@ fn front_ignores_hours_hold_and_asks_when_worker_is_busy() {
         &mut w.conn,
         KEY,
         vec![Hold {
-            reason: "hours".into(),
+            reason: Reason::Hours,
             since: NOW - 60,
             until: Some(NOW + 7200),
             limit: None,
@@ -1107,13 +1107,13 @@ fn front_still_answers_limit_hold_when_hours_hold_is_also_present() {
         KEY,
         vec![
             Hold {
-                reason: "hours".into(),
+                reason: Reason::Hours,
                 since: NOW - 60,
                 until: Some(NOW + 7200),
                 limit: None,
             },
             Hold {
-                reason: "limit".into(),
+                reason: Reason::Limit,
                 since: NOW - 60,
                 until: Some(NOW + 3600),
                 limit: None,

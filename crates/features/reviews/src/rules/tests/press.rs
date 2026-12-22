@@ -50,7 +50,7 @@ fn press_target_front_busy_and_stop_decisions() {
         "o#1: review started"
     );
     assert_eq!(
-        PressRule::front_early("o#1", "queued", Some("hours"), None, 0)
+        PressRule::front_early("o#1", "queued", Some(Reason::Hours), None, 0)
             .unwrap()
             .message,
         "o#1: queued, held by hours"

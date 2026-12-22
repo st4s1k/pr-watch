@@ -14,8 +14,7 @@ use prw_store::pass::Pass;
 use prw_types::failure::Failure;
 use std::fmt::Write as _;
 
-use crate::holds::Hold;
-use crate::netcut::REASON as NETWORK;
+use crate::holds::{Hold, Reason};
 use crate::pass::ReviewPass;
 
 pub struct Reread;
@@ -118,10 +117,10 @@ impl Reread {
             }));
         }
         let holds = Hold::kept(ctx.conn, key)?;
-        let held = match Hold::latest(&holds).map(|hold| hold.reason.as_str()) {
-            Some("pause") => "paused by you".to_string(),
-            Some(NETWORK) => "waits for the network".to_string(),
-            Some(other) => format!("held by {other}"),
+        let held = match Hold::latest(&holds).map(|hold| hold.reason) {
+            Some(Reason::Pause) => "paused by you".to_string(),
+            Some(Reason::Network) => "waits for the network".to_string(),
+            Some(other) => format!("held by {}", other.word()),
             None => "paused".to_string(),
         };
         let next = if pass.goes_on_next(ctx)? {

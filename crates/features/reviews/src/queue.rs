@@ -84,6 +84,10 @@ impl Entry {
         self.waiting.unanswered = picture.unanswered > 0;
     }
 
+    pub fn may_start(&self, background: bool) -> bool {
+        background || self.asked.is_some()
+    }
+
     pub fn late(&self, now: i64, max_wait: i64) -> bool {
         max_wait > 0 && now - self.at >= max_wait
     }

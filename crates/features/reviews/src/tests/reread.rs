@@ -170,7 +170,7 @@ fn a_paused_pass_whose_session_lives_says_why_it_waits() {
         &mut w.conn,
         PR_KEY,
         vec![Hold {
-            reason: "pause".into(),
+            reason: Reason::Pause,
             since: BEGAN,
             until: None,
             limit: None,

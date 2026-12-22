@@ -4,11 +4,10 @@ use prw_pr::engine::Ctx;
 use prw_store::pass::PassEvent;
 use prw_types::failure::Failure;
 
-use crate::holds::Hold;
+use crate::holds::{Hold, Reason};
 use crate::pass::ReviewPass;
 use crate::screen::Screen;
 
-pub(crate) const REASON: &str = "network";
 const LAST_LINES: usize = 12;
 const GONE: [&str; 7] = [
     "connection error",
@@ -57,7 +56,7 @@ impl NetCut {
             pass.advance(ctx, PassEvent::Pause, Who::App)?;
             pass.resume_next(ctx, Some(""))?;
             let hold = Hold {
-                reason: REASON.into(),
+                reason: Reason::Network,
                 since: ctx.now,
                 until: None,
                 limit: None,

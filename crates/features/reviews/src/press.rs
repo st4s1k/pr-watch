@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::claim::Claim;
-use crate::holds::Hold;
+use crate::holds::{Hold, Reason};
 use crate::hung::Hung;
 use crate::lockbody::StopCause;
 use crate::mine::PrivateReview;
@@ -293,7 +293,7 @@ impl<'a> Press<'a> {
             let held: Vec<Hold> = Hold::kept(ctx.conn, key)
                 .unwrap_or_default()
                 .into_iter()
-                .filter(|hold| hold.reason != "hours")
+                .filter(|hold| hold.reason != Reason::Hours)
                 .collect();
             let queue = Start::queue_of(ctx, key);
             (state, held, queue)
@@ -310,7 +310,7 @@ impl<'a> Press<'a> {
         if let Some(said) = PressRule::front_early(
             toast,
             &state,
-            Hold::latest(&held).map(|h| h.reason.as_str()),
+            Hold::latest(&held).map(|hold| hold.reason),
             holder_id.as_deref(),
             free,
         ) {
@@ -426,7 +426,7 @@ impl<'a> Press<'a> {
                 ctx.conn,
                 &key_s,
                 vec![Hold {
-                    reason: "pause".into(),
+                    reason: Reason::Pause,
                     since: ctx.now,
                     until: None,
                     limit: None,

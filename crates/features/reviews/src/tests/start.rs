@@ -217,7 +217,7 @@ mod parts {
             pass.resume_next(ctx, Some("")).unwrap();
             if net_held {
                 let hold = Hold {
-                    reason: crate::netcut::REASON.into(),
+                    reason: Reason::Network,
                     since: NOW - 30,
                     until: None,
                     limit: None,
@@ -448,8 +448,8 @@ mod parts {
                 .holds_for(ctx, &rules, &quiet_entry())
                 .unwrap()
         });
-        let reasons: Vec<_> = holds.iter().map(|hold| hold.reason.as_str()).collect();
-        assert_eq!(reasons, ["quiet"]);
+        let reasons: Vec<_> = holds.iter().map(|hold| hold.reason).collect();
+        assert_eq!(reasons, [Reason::Quiet]);
     }
 
     #[test]
@@ -476,9 +476,9 @@ mod parts {
                 .unwrap()
         });
         assert!(
-            holds.iter().all(|hold| hold.reason != "usage"),
+            holds.iter().all(|hold| hold.reason != Reason::Usage),
             "{:?}",
-            holds.iter().map(|hold| &hold.reason).collect::<Vec<_>>()
+            holds.iter().map(|hold| hold.reason).collect::<Vec<_>>()
         );
     }
 
@@ -924,9 +924,9 @@ mod parts {
         prw_core::cli::providers::Providers::clear_cache();
 
         assert!(
-            holds.iter().any(|hold| hold.reason == "plan"),
+            holds.iter().any(|hold| hold.reason == Reason::Plan),
             "{:?}",
-            holds.iter().map(|hold| &hold.reason).collect::<Vec<_>>()
+            holds.iter().map(|hold| hold.reason).collect::<Vec<_>>()
         );
     }
 
@@ -1012,19 +1012,16 @@ mod parts {
         prw_core::cli::providers::Providers::clear_cache();
 
         assert!(
-            agy_holds.iter().any(|hold| hold.reason == "plan"),
+            agy_holds.iter().any(|hold| hold.reason == Reason::Plan),
             "agy 5h=0 must place a plan hold: {:?}",
-            agy_holds
-                .iter()
-                .map(|hold| &hold.reason)
-                .collect::<Vec<_>>()
+            agy_holds.iter().map(|hold| hold.reason).collect::<Vec<_>>()
         );
         assert!(
-            claude_holds.iter().any(|hold| hold.reason == "plan"),
+            claude_holds.iter().any(|hold| hold.reason == Reason::Plan),
             "exhausted agy must not clear claude plan hold: {:?}",
             claude_holds
                 .iter()
-                .map(|hold| &hold.reason)
+                .map(|hold| hold.reason)
                 .collect::<Vec<_>>()
         );
     }

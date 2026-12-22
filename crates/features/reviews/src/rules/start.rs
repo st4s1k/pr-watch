@@ -1,7 +1,7 @@
 use prw_pr::readat::ReadAt;
 use prw_sessions::options::Pass;
 
-use crate::holds::Hold;
+use crate::holds::{Hold, Reason};
 use crate::queue::Entry;
 use crate::reviewrules::Rules;
 use crate::time::Day;
@@ -55,8 +55,8 @@ impl StartRule {
 
     pub fn holds_for_entry(snap: &RoundHoldsSnap, rules: &Rules, entry: &Entry) -> Vec<Hold> {
         let now = snap.now;
-        let hold = |reason: &str, until| Hold {
-            reason: reason.into(),
+        let hold = |reason: Reason, until| Hold {
+            reason,
             since: now,
             until: Some(until),
             limit: None,
@@ -64,27 +64,27 @@ impl StartRule {
         let mut holds = Vec::new();
         if !snap.other_ready {
             if let Some(reset) = snap.plan_reset.or(snap.agy_reset) {
-                holds.push(hold("plan", reset));
+                holds.push(hold(Reason::Plan, reset));
             }
         }
         if entry.asked.is_none() {
             if let Some(begins) = Day::hours_begin(rules.hours, now) {
-                holds.push(hold("hours", begins));
+                holds.push(hold(Reason::Hours, begins));
             }
         }
         if let Some(until) = entry.quiet_until(rules.quiet).filter(|until| *until > now) {
-            holds.push(hold("quiet", until));
+            holds.push(hold(Reason::Quiet, until));
         }
         if let (Some(max), Some(started)) = (rules.max_per_day, snap.day_started) {
             if started >= max {
-                holds.push(hold("limit", Day::midnight(now)));
+                holds.push(hold(Reason::Limit, Day::midnight(now)));
             }
         }
         if !snap.other_ready {
             if let Some((until, limit)) = &snap.usage_held {
                 holds.push(Hold {
                     limit: Some(limit.clone()),
-                    ..hold("usage", *until)
+                    ..hold(Reason::Usage, *until)
                 });
             }
         }

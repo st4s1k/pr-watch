@@ -61,8 +61,8 @@ fn seen_pass_resuming_and_entry_holds() {
     };
     let entry = Entry::default();
     let holds = StartRule::holds_for_entry(&snap, &rules, &entry);
-    let reasons: Vec<&str> = holds.iter().map(|h| h.reason.as_str()).collect();
-    assert_eq!(reasons, vec!["plan", "limit"]);
+    let reasons: Vec<Reason> = holds.iter().map(|hold| hold.reason).collect();
+    assert_eq!(reasons, vec![Reason::Plan, Reason::Limit]);
 }
 
 fn quiet_rules() -> Rules {
@@ -105,8 +105,8 @@ fn a_quiet_time_that_ends_now_holds_nothing_and_one_still_running_holds() {
             .map(|hold| hold.reason)
             .collect::<Vec<_>>()
     };
-    assert_eq!(reasons(&waiting(700)), Vec::<String>::new());
-    assert_eq!(reasons(&waiting(701)), vec!["quiet".to_string()]);
+    assert_eq!(reasons(&waiting(700)), Vec::<Reason>::new());
+    assert_eq!(reasons(&waiting(701)), vec![Reason::Quiet]);
 }
 
 #[test]
@@ -117,7 +117,7 @@ fn a_usage_limit_holds_with_its_name_unless_another_model_is_ready() {
     };
     let holds = StartRule::holds_for_entry(&held, &quiet_rules(), &crate::queue::Entry::default());
     assert_eq!(holds.len(), 1);
-    assert_eq!(holds[0].reason, "usage");
+    assert_eq!(holds[0].reason, Reason::Usage);
     assert_eq!(holds[0].until, Some(1600));
     assert_eq!(holds[0].limit.as_deref(), Some("5-hour"));
 

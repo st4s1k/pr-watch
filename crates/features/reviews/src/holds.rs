@@ -7,9 +7,35 @@ use serde_json::{json, Value};
 
 const KIND: &str = "hold";
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Reason {
+    Plan,
+    Usage,
+    Hours,
+    Limit,
+    Quiet,
+    Pause,
+    Network,
+}
+
+impl Reason {
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Plan => "plan",
+            Self::Usage => "usage",
+            Self::Hours => "hours",
+            Self::Limit => "limit",
+            Self::Quiet => "quiet",
+            Self::Pause => "pause",
+            Self::Network => "network",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hold {
-    pub reason: String,
+    pub reason: Reason,
     pub since: i64,
     pub until: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

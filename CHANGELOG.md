@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Reading the log of a run with no failed job says so and names the jobs
+
+- **Fixed** When a session asks for the failed jobs' log of a run that has no failed or timed-out job, `read run-log` now says so. It names each job with its result, such as "build: SUCCESS, test: in_progress". A run with no jobs says that too. No file is written. Before, the session got an empty file and the answer "0 lines", with no reason.
+
 ### Finding the sessions that run reads only those that have not ended
 
 - **Fixed** Each check, the Health pane and `prw status` read every session PR Watch ever started just to find the ones running now. They now read only the sessions that have not ended. An old session PR Watch cannot read no longer hides a running session that nothing of PR Watch owns.

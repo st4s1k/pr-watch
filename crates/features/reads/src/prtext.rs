@@ -307,15 +307,13 @@ impl PrText<'_> {
             .map_err(|e| usage(e.to_string()))?;
         let mut out = String::new();
         for job in jobs {
-            let result = if job.conclusion.is_empty() {
-                job.status.as_str()
-            } else {
-                job.conclusion.as_str()
-            };
             let _ = writeln!(
                 out,
-                "{} · {} · {result} · attempt {}",
-                job.id, job.name, job.attempt
+                "{} · {} · {} · attempt {}",
+                job.id,
+                job.name,
+                job.result(),
+                job.attempt
             );
         }
         if out.is_empty() {
@@ -330,13 +328,30 @@ impl PrText<'_> {
             .reads
             .run_jobs(self.repo, run, None)
             .map_err(|e| usage(e.to_string()))?;
+        if jobs.is_empty() {
+            return Err(usage(format!("run {run} has no jobs: no log written")));
+        }
+        let failed: Vec<_> = jobs
+            .iter()
+            .filter(|job| {
+                matches!(
+                    job.conclusion.as_str(),
+                    "FAILURE" | "TIMED_OUT" | "failure" | "timed_out"
+                )
+            })
+            .collect();
+        if failed.is_empty() {
+            let results: Vec<_> = jobs
+                .iter()
+                .map(|job| format!("{}: {}", job.name, job.result()))
+                .collect();
+            return Err(usage(format!(
+                "run {run} has no failed or timed-out job ({}): no log written",
+                results.join(", ")
+            )));
+        }
         let mut combined = String::new();
-        for job in jobs.into_iter().filter(|job| {
-            matches!(
-                job.conclusion.as_str(),
-                "FAILURE" | "TIMED_OUT" | "failure" | "timed_out"
-            )
-        }) {
+        for job in failed {
             let log = self
                 .reads
                 .job_log(self.repo, &job.id)

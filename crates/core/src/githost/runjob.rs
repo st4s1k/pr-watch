@@ -6,3 +6,13 @@ pub struct RunJob {
     pub conclusion: String,
     pub attempt: u32,
 }
+
+impl RunJob {
+    pub fn result(&self) -> &str {
+        if self.conclusion.is_empty() {
+            &self.status
+        } else {
+            &self.conclusion
+        }
+    }
+}

@@ -114,6 +114,14 @@ fn check(name: &str, conclusion: &str) -> Check {
     }
 }
 
+fn a_host_with(detail: Detail) -> MockGitHost {
+    let mut reads = MockGitHost::new();
+    reads
+        .expect_detail()
+        .returning(move |_, _| Ok(detail.clone()));
+    reads
+}
+
 fn a_pr() -> MockGitHost {
     let detail = Detail {
         summary: Summary {
@@ -197,10 +205,7 @@ fn the_facts_text_names_each_review_and_thread_without_its_words() {
 }
 
 fn facts_of(detail: Detail) -> String {
-    let (repo, mut reads) = (orders(), MockGitHost::new());
-    reads
-        .expect_detail()
-        .returning(move |_, _| Ok(detail.clone()));
+    let (repo, mut reads) = (orders(), a_host_with(detail));
     reads
         .expect_line_comments()
         .returning(|_, _| Ok(Vec::new()));
@@ -413,9 +418,63 @@ fn runs_run_jobs_run_log_comments_and_repo_comments_format_output() {
     assert_eq!(comments, format!("a.rs:9 bob: {}\n", "x".repeat(300)));
 }
 
+fn run_log_with_no_failed_job(jobs: Vec<RunJob>, file: &str) -> (Result<String, String>, bool) {
+    let (repo, mut reads) = (orders(), MockGitHost::new());
+    reads
+        .expect_run_jobs()
+        .returning(move |_, _, _| Ok(jobs.clone()));
+    reads.expect_job_log().never();
+    let text = PrText {
+        name: "orders",
+        repo: &repo,
+        reads: &reads,
+        tool: Tool::PrWatch,
+    };
+    let file = std::env::temp_dir().join(format!("prw-reads-{}-{file}", std::process::id()));
+    let said = text
+        .run_log("10", file.to_str().unwrap())
+        .map_err(|e| e.to_string());
+    let written = file.exists();
+    let _ = std::fs::remove_file(&file);
+    (said, written)
+}
+
+#[test]
+fn run_log_of_a_run_with_no_failed_job_names_each_job_and_writes_no_file() {
+    let job = |name: &str, status: &str, conclusion: &str| RunJob {
+        id: format!("id-{name}"),
+        name: name.into(),
+        status: status.into(),
+        conclusion: conclusion.into(),
+        attempt: 1,
+    };
+    let (said, written) = run_log_with_no_failed_job(
+        vec![
+            job("build", "completed", "SUCCESS"),
+            job("test", "in_progress", ""),
+        ],
+        "no-failed-job.log",
+    );
+    assert_eq!(
+        said,
+        Err(
+            "run 10 has no failed or timed-out job (build: SUCCESS, test: in_progress): \
+             no log written"
+                .into()
+        )
+    );
+    assert!(!written);
+}
+
+#[test]
+fn run_log_of_a_run_with_no_jobs_says_so_and_writes_no_file() {
+    let (said, written) = run_log_with_no_failed_job(vec![], "no-jobs.log");
+    assert_eq!(said, Err("run 10 has no jobs: no log written".into()));
+    assert!(!written);
+}
+
 #[test]
 fn pr_and_comments_print_non_zero_comment_ids() {
-    let (repo, mut reads) = (orders(), MockGitHost::new());
     let detail = Detail {
         summary: Summary {
             state: "OPEN".into(),
@@ -439,9 +498,7 @@ fn pr_and_comments_print_non_zero_comment_ids() {
         }],
         ..Detail::default()
     };
-    reads
-        .expect_detail()
-        .returning(move |_, _| Ok(detail.clone()));
+    let (repo, mut reads) = (orders(), a_host_with(detail));
     reads.expect_diff().returning(|_, _| Ok(String::new()));
     reads.expect_line_comments().returning(|_, _| {
         Ok(vec![LineComment {
@@ -487,7 +544,6 @@ fn pr_and_comments_print_non_zero_comment_ids() {
 }
 
 fn a_pr_with_reads_that_fail(diff: Option<&str>, lines: Option<&str>) -> MockGitHost {
-    let mut reads = MockGitHost::new();
     let detail = Detail {
         summary: Summary {
             state: "OPEN".into(),
@@ -501,9 +557,7 @@ fn a_pr_with_reads_that_fail(diff: Option<&str>, lines: Option<&str>) -> MockGit
         ..Detail::default()
     };
     let (diff, lines) = (diff.map(str::to_owned), lines.map(str::to_owned));
-    reads
-        .expect_detail()
-        .returning(move |_, _| Ok(detail.clone()));
+    let mut reads = a_host_with(detail);
     reads.expect_diff().returning(move |_, _| match &diff {
         Some(why) => Err(prw_core::HostError::Said(why.clone())),
         None => Ok(String::new()),

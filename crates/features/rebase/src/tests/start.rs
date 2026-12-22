@@ -32,7 +32,7 @@ fn keep(world: &mut World, git: &MockGit) -> Result<(), Failure> {
 fn the_start_keeps_the_head_with_the_commit_of_its_base() {
     let mut world = World::new("start-kept");
     keep(&mut world, &upstream_at(Some("aaaa111"))).unwrap();
-    let kept = Start::read(&world.ctx(NOW), KEY).unwrap();
+    let kept = Start::read(&world.ctx(NOW), KEY).unwrap().unwrap();
     assert_eq!(
         (kept.head.as_str(), kept.onto.as_str()),
         ("0000111", "aaaa111")
@@ -45,7 +45,20 @@ fn a_base_that_is_not_in_the_checkout_keeps_no_start() {
     let mut world = World::new("start-missing");
     let why = keep(&mut world, &upstream_at(None)).unwrap_err();
     assert_eq!(why.line, format!("no {UPSTREAM} in the checkout"));
-    assert_eq!(Start::read(&world.ctx(NOW), KEY), None);
+    assert_eq!(Start::read(&world.ctx(NOW), KEY).unwrap(), None);
+}
+
+#[test]
+fn a_start_that_cannot_be_read_is_an_error_and_one_that_does_not_parse_is_none() {
+    let mut world = World::new("start-unread");
+    world.started();
+    world.break_note("rebase-start", KEY);
+    assert!(Start::read(&world.ctx(NOW), KEY).is_err());
+    world.mend_note("rebase-start", KEY);
+    let kept = Start::read(&world.ctx(NOW), KEY).unwrap().unwrap();
+    assert_eq!(kept.head, "0000111");
+    world.keep_note("rebase-start", KEY, "0000111");
+    assert_eq!(Start::read(&world.ctx(NOW), KEY).unwrap(), None);
 }
 
 #[test]

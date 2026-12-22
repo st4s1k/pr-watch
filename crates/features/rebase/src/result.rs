@@ -45,12 +45,9 @@ pub struct Rebased<'a> {
 }
 
 impl Last {
-    pub fn read(ctx: &Ctx, key: &str) -> Option<Last> {
-        let kept = keep::Keep::on(ctx.conn)
-            .note_get(KEPT, key)
-            .ok()
-            .flatten()?;
-        serde_json::from_str(&kept).ok()
+    pub fn read(ctx: &Ctx, key: &str) -> Result<Option<Last>, Failure> {
+        let kept = keep::Keep::on(ctx.conn).note_get(KEPT, key)?;
+        Ok(kept.and_then(|kept| serde_json::from_str(&kept).ok()))
     }
 
     fn put(ctx: &mut Ctx, key: &str, last: &Last) -> Result<(), Failure> {
@@ -58,16 +55,16 @@ impl Last {
         keep::Keep::on(ctx.conn).note_put(KEPT, key, &kept)
     }
 
-    fn started(ctx: &Ctx, key: &str, head: &str, main: &str) -> Last {
-        Last {
+    fn started(ctx: &Ctx, key: &str, head: &str, main: &str) -> Result<Last, Failure> {
+        Ok(Last {
             head: head.into(),
             main: main.into(),
             at: clock::stamp(ctx.now),
-            pushes: Self::read(ctx, key)
+            pushes: Self::read(ctx, key)?
                 .map(|last| last.pushes)
                 .unwrap_or_default(),
             ..Last::default()
-        }
+        })
     }
 
     pub fn skipped_in(
@@ -87,7 +84,7 @@ impl Last {
                     .as_ref()
                     .map_or("", prw_types::CommitSha::as_str),
             )
-        })?;
+        })??;
         last.state = "skipped".into();
         last.why = skip.why.into();
         last.text = format!("not rebased: {}", skip.text);
@@ -108,8 +105,16 @@ impl Last {
     }
 
     pub fn due(ctx: &Ctx, picture: &Picture) -> bool {
-        let Some(last) = Self::read(ctx, &picture.key) else {
-            return true;
+        let last = match Self::read(ctx, &picture.key) {
+            Ok(Some(last)) => last,
+            Ok(None) => return true,
+            Err(why) => {
+                log::action(&format!(
+                    "{}: not rebased at this check because its last rebase could not be read: {why}",
+                    picture.key
+                ));
+                return false;
+            }
         };
         crate::rules::rebase::RebaseRule::last_due(
             &last.state,
@@ -228,7 +233,7 @@ impl Rebased<'_> {
         sessions: &dyn Sessions,
     ) -> Result<(), Failure> {
         let (key, head) = (self.picture.key.as_str(), self.picture.head_str());
-        let mut last = lane.read(|ctx| Last::started(ctx, key, head, self.onto))?;
+        let mut last = lane.read(|ctx| Last::started(ctx, key, head, self.onto))??;
         last.state = "rebased".into();
         last.text = self.text;
         last.new_head = self.new_head.into();

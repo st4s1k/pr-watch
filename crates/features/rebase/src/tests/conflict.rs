@@ -125,6 +125,61 @@ fn a_solved_conflict_holds_the_rebase_turn_while_it_goes_on() {
 }
 
 #[test]
+fn a_solved_conflict_whose_start_cannot_be_read_fetches_and_pushes_nothing_and_says_why() {
+    let mut world = solving("solved-start-unread");
+    world.started();
+    world.break_note("rebase-start", KEY);
+    let mut mocks = Mocks::default();
+    mocks.signed_in("me");
+    mocks.git.expect_rebasing().returning(|_| true);
+    mocks.git.expect_rebase_open().returning(|_| Ok(false));
+    mocks.git.expect_fetch().never();
+    mocks.git.expect_push_leased().never();
+    let state_dir = world.state_dir.clone();
+    let job = ConflictJob {
+        rebases: mocks.rebases(&state_dir),
+    };
+
+    let (said, lines) =
+        prw_core::log::captured(|| job.solved(&mut world.ctx(NOW), &key(), None).map(|_| ()));
+
+    assert!(said.is_err(), "{lines:?}");
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("base is not fetched")),
+        "{lines:?}"
+    );
+    assert_eq!(world.state(KEY), Pr::ConflictsWithMain);
+    world.mend_note("rebase-start", KEY);
+    assert!(world.note("rebase-start", KEY).is_some());
+}
+
+#[test]
+fn a_stopped_conflict_whose_start_cannot_be_read_starts_no_session() {
+    let mut world = solving("solve-start-unread");
+    world.started();
+    world.break_note("rebase-start", KEY);
+    let mut mocks = Mocks::default();
+    mocks.signed_in("me");
+    mocks.git.expect_rebasing().returning(|_| true);
+    mocks
+        .git
+        .expect_files()
+        .returning(|_, _| Ok(vec!["b.txt".into()]));
+    let state_dir = world.state_dir.clone();
+    let job = ConflictJob {
+        rebases: mocks.rebases(&state_dir),
+    };
+
+    let why = job.start(&mut world.ctx(NOW), KEY).unwrap_err().to_string();
+
+    assert!(why.contains("Invalid column type"), "{why}");
+    assert_eq!(world.sessions(), 0);
+    assert_eq!(world.state(KEY), Pr::ConflictsWithMain);
+}
+
+#[test]
 fn a_conflict_git_replays_clean_ends_with_no_session() {
     let mut world = solving("replayed");
     let mut mocks = Mocks::default();

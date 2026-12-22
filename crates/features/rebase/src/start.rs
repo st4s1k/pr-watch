@@ -55,17 +55,15 @@ impl Start {
         })?
     }
 
-    pub fn read(ctx: &Ctx, key: &str) -> Option<Start> {
-        let kept = keep::Keep::on(ctx.conn)
-            .note_get(START_KEPT, key)
-            .ok()
-            .flatten()?;
-        let parsed = StartRule::parse(&kept)?;
-        Some(Start {
-            head: parsed.head,
-            onto: parsed.onto,
-            upstream: parsed.upstream,
-        })
+    pub fn read(ctx: &Ctx, key: &str) -> Result<Option<Start>, Failure> {
+        let kept = keep::Keep::on(ctx.conn).note_get(START_KEPT, key)?;
+        Ok(kept
+            .and_then(|kept| StartRule::parse(&kept))
+            .map(|parsed| Start {
+                head: parsed.head,
+                onto: parsed.onto,
+                upstream: parsed.upstream,
+            }))
     }
 
     pub fn base(&self) -> Option<&str> {

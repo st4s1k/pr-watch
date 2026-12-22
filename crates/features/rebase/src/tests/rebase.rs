@@ -99,6 +99,10 @@ fn pushes_nothing(mocks: &mut Mocks) {
 }
 
 fn ended(world: &mut World, mocks: &Mocks, kind: &str) -> Ran {
+    try_ended(world, mocks, kind).unwrap()
+}
+
+fn try_ended(world: &mut World, mocks: &Mocks, kind: &str) -> Result<Ran, Failure> {
     let job = world.job(KEY);
     let state_dir = world.state_dir.clone();
     let repo = world.repo();
@@ -112,7 +116,7 @@ fn ended(world: &mut World, mocks: &Mocks, kind: &str) -> Ran {
         folder: &folder,
         picture: &picture,
     };
-    rebase.ended(&mut world.ctx(NOW), kind, &job, None).unwrap()
+    rebase.ended(&mut world.ctx(NOW), kind, &job, None)
 }
 
 #[test]
@@ -165,7 +169,7 @@ fn a_lost_lease_says_pushed_meanwhile_and_ends_the_job() {
     lost(&mut mocks);
     let ran = ended(&mut world, &mocks, "rebase");
     assert!(matches!(ran, Ran::Done(_, "rebase lease lost")));
-    let last = Last::read(&world.ctx(NOW), KEY).unwrap();
+    let last = Last::read(&world.ctx(NOW), KEY).unwrap().unwrap();
     assert_eq!(
         (last.state.as_str(), last.why.as_str()),
         ("skipped", "lease")
@@ -205,6 +209,43 @@ fn no_start_head_pushes_nothing() {
     let ran = ended(&mut world, &mocks, "conflict");
     assert!(matches!(ran, Ran::Done(_, "no start head")));
     assert_eq!(world.state(KEY), Pr::InReview);
+}
+
+#[test]
+fn a_start_head_that_cannot_be_read_pushes_nothing_and_stays_for_the_next_check() {
+    for kind in ["rebase", "conflict"] {
+        let mut world = if kind == "rebase" {
+            World::behind("start-unread")
+        } else {
+            solving("start-unread-solved")
+        };
+        world.started();
+        let before = (world.state(KEY), world.job(KEY));
+        world.break_note("rebase-start", KEY);
+        let mut mocks = rebased();
+        pushes_nothing(&mut mocks);
+
+        let (ran, lines) =
+            prw_core::log::captured(|| try_ended(&mut world, &mocks, kind).map(|_| ()));
+
+        assert!(ran.is_err(), "{kind}: {lines:?}");
+        assert_eq!((world.state(KEY), world.job(KEY)), before, "{kind}");
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(lines[0].contains(KEY), "{lines:?}");
+        assert!(lines[0].contains("start head could not be read"));
+        assert!(!lines[0].contains("no start head was kept"));
+        world.mend_note("rebase-start", KEY);
+        assert_eq!(
+            world.note("rebase-start", KEY),
+            Some(format!("0000111 aaaa111 {UPSTREAM}"))
+        );
+
+        let mut mocks = rebased();
+        lands(&mut mocks);
+        let ran = ended(&mut world, &mocks, kind);
+        assert!(matches!(ran, Ran::Done(_, "rebased" | "solved")), "{kind}");
+        assert_eq!(world.state(KEY), Pr::InReview, "{kind}");
+    }
 }
 
 #[test]
@@ -452,6 +493,10 @@ fn a_skip_word_at_a_prompt_is_kept_and_told_once_after_the_prompt() {
 }
 
 fn skipped(world: &mut World, mocks: &Mocks) {
+    try_skipped(world, mocks).unwrap();
+}
+
+fn try_skipped(world: &mut World, mocks: &Mocks) -> Result<(), Failure> {
     let state_dir = world.state_dir.clone();
     let skip = crate::guards::Skip::new("lease", "pushed meanwhile".into());
     let shown = world.pictured(KEY);
@@ -463,7 +508,72 @@ fn skipped(world: &mut World, mocks: &Mocks) {
         &shown,
         &skip,
     )
-    .unwrap();
+}
+
+fn with_a_kept_push(name: &str) -> World {
+    let mut world = World::behind(name);
+    let kept = json!({"state": "rebased", "pushes": [["0000aaa", "0000bbb", "0000ccc"]]});
+    world.keep_note("rebase-result", KEY, &kept.to_string());
+    world
+}
+
+fn kept_pushes(world: &World) -> serde_json::Value {
+    let kept = world.note("rebase-result", KEY).unwrap();
+    serde_json::from_str::<serde_json::Value>(&kept).unwrap()["pushes"].clone()
+}
+
+#[test]
+fn a_rebase_whose_last_result_cannot_be_read_keeps_the_pushes_kept_before() {
+    let mut world = with_a_kept_push("result-unread");
+    world.break_note("rebase-result", KEY);
+    let mocks = no_send();
+    let state_dir = world.state_dir.clone();
+    let shown = world.pictured(KEY);
+    let rebased = crate::result::Rebased {
+        picture: &shown,
+        base: "main",
+        onto: "aaaa111",
+        new_head: "bbbb222",
+        text: "rebased onto main".into(),
+        patches: None,
+        told: "rebased".into(),
+    };
+
+    let kept = rebased.keep_in(
+        &DirectCtx::on(&mut world.ctx(NOW)),
+        &state_dir,
+        &mocks.sessions,
+    );
+
+    world.mend_note("rebase-result", KEY);
+    assert_eq!(
+        kept_pushes(&world),
+        json!([["0000aaa", "0000bbb", "0000ccc"]])
+    );
+    assert!(kept.is_err());
+}
+
+#[test]
+fn a_skip_whose_last_result_cannot_be_read_keeps_the_pushes_kept_before() {
+    let mut world = with_a_kept_push("skip-result-unread");
+    world.break_note("rebase-result", KEY);
+
+    let kept = try_skipped(&mut world, &no_send());
+
+    world.mend_note("rebase-result", KEY);
+    assert_eq!(
+        kept_pushes(&world),
+        json!([["0000aaa", "0000bbb", "0000ccc"]])
+    );
+    assert!(kept.is_err());
+}
+
+#[test]
+fn a_last_result_that_does_not_parse_starts_an_empty_list_of_pushes() {
+    let mut world = World::behind("result-damaged");
+    world.keep_note("rebase-result", KEY, "{");
+    skipped(&mut world, &no_send());
+    assert_eq!(kept_pushes(&world), json!([]));
 }
 
 fn with_ticket_session(name: &str, state: &str) -> World {

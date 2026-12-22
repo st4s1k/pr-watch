@@ -293,6 +293,23 @@ impl World {
             .unwrap();
     }
 
+    pub fn break_note(&self, name: &str, key: &str) {
+        self.cast_note(name, key, "BLOB");
+    }
+
+    pub fn mend_note(&self, name: &str, key: &str) {
+        self.cast_note(name, key, "TEXT");
+    }
+
+    fn cast_note(&self, name: &str, key: &str, kind: &str) {
+        let cast = format!("UPDATE serve SET value = CAST(value AS {kind}) WHERE name = ?1");
+        let changed = self
+            .conn
+            .write(|tx| tx.exec(&cast, [format!("note:{name}:{key}")]))
+            .unwrap();
+        assert_eq!(changed, 1, "no {name} note of {key} is kept");
+    }
+
     pub fn note(&self, name: &str, key: &str) -> Option<String> {
         keep::Keep::on(&self.conn).note_get(name, key).unwrap()
     }

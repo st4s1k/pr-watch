@@ -150,7 +150,7 @@ impl<'a> ConflictJob<'a> {
         let (repo, pr) = Rebase::repo_of(state_dir, key, Some(self.rebases.host))?;
         let folder = state_dir.pr_worktree(&pr);
         let (folder, base) = if git.rebasing(&folder) {
-            let from = lane.read(|ctx| Start::read(ctx, key))?;
+            let from = lane.read(|ctx| Start::read(ctx, key))??;
             let base = from
                 .and_then(|from| from.base().map(String::from))
                 .unwrap_or_else(|| picture.base.clone());
@@ -285,7 +285,13 @@ impl<'a> ConflictJob<'a> {
                 files.join(", ")
             ));
         }
-        if let Some(base) = Start::read(ctx, &key).and_then(|from| from.base().map(String::from)) {
+        let start = Start::read(ctx, &key).unwrap_or_else(|why| {
+            log::action(&format!(
+                "{key}: its base is not fetched because its start head could not be read: {why}"
+            ));
+            None
+        });
+        if let Some(base) = start.and_then(|from| from.base().map(String::from)) {
             self.rebases
                 .checkouts()
                 .clone_fetch(&repo, &[&base])

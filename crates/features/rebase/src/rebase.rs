@@ -185,7 +185,12 @@ impl Rebase<'_> {
         } = *self;
         let git = rebases.git;
         let key = picture.key.as_str();
-        let Some(from) = lane.read(|ctx| Start::read(ctx, key))? else {
+        let start = lane.read(|ctx| Start::read(ctx, key))?.inspect_err(|why| {
+            log::action(&format!(
+                "{key}: its start head could not be read, so nothing is pushed; the next check tries again: {why}"
+            ));
+        })?;
+        let Some(from) = start else {
             let why = "no start head was kept for this rebase, so nothing is pushed; the next check rebases again";
             return Self::parked_in(lane, key, job, "no start head", why, version);
         };

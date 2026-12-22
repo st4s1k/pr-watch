@@ -373,7 +373,7 @@ fn a_follower_whose_lease_is_refused_keeps_its_head_and_note() {
     assert_eq!(stack.seen.lock().unwrap().pushed.len(), 2);
     assert_eq!(world.note(FROM, ABOVE), None);
     assert_eq!(world.pictured(ABOVE).head_str(), "dddd444");
-    let last = Last::read(&world.ctx(NOW), ABOVE).unwrap();
+    let last = Last::read(&world.ctx(NOW), ABOVE).unwrap().unwrap();
     assert!(last.text.contains("pushed meanwhile"), "{}", last.text);
 }
 
@@ -418,6 +418,31 @@ fn a_lost_lease_on_the_rebased_pr_moves_no_follower() {
     let seen = stack.seen.lock().unwrap();
     assert_eq!(seen.rebased, vec![format!("{KEY} {UPSTREAM} None")]);
     assert_eq!(seen.pushed, vec![format!("{BRANCH} 0000111")]);
+}
+
+#[test]
+fn a_last_result_that_cannot_be_read_is_not_due_and_says_why() {
+    let mut world = World::behind("due-unread");
+    let shown = world.pictured(KEY);
+    world.keep_note("rebase-result", KEY, r#"{"state": "rebased"}"#);
+    assert!(Last::due(&world.ctx(NOW), &shown));
+    world.break_note("rebase-result", KEY);
+
+    let (due, lines) = prw_core::log::captured(|| Last::due(&world.ctx(NOW), &shown));
+
+    assert!(!due);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains(KEY) && lines[0].contains("could not be read"));
+    world.mend_note("rebase-result", KEY);
+    assert!(Last::due(&world.ctx(NOW), &shown));
+}
+
+#[test]
+fn a_last_result_that_does_not_parse_is_due() {
+    let mut world = World::behind("due-damaged");
+    world.keep_note("rebase-result", KEY, "{");
+    let shown = world.pictured(KEY);
+    assert!(Last::due(&world.ctx(NOW), &shown));
 }
 
 fn auto_rebasing(world: &World) {

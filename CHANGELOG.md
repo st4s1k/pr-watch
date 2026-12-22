@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A finished rebase is not thrown away when PR Watch cannot read what it kept about it
+
+- **Fixed** When PR Watch cannot read which commit a rebase started from, it now pushes nothing and leaves the PR as it is. It tries again at the next check. Before, it dropped the finished rebase and said no start was kept.
+- **Fixed** When PR Watch cannot read the result of a PR's last rebase, it now keeps the PR's last pushes. No automatic rebase of that PR starts until the read works. Before, it wrote an empty list over them, and could rebase again a PR it had already skipped.
+
 ### Two sessions that write at the same moment no longer lose a decision or a file they read
 
 - **Fixed** When two sessions keep a decision on the same story at the same moment, both decisions stay. Before, the later write could remove the other one.

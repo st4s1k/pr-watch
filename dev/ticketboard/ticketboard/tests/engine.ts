@@ -1,11 +1,11 @@
 // The engine as the mod meets it. The mod asks one program, `~/.local/bin/ticketboard`, through process.run; here the
-// program's recorded answers stand in for it (tests/fixture/boards.js, which the program's own tests write from the made-up
-// worlds of scenarios.json). `world.scenario` names the world the program is in now, and a test may swap it mid-test (a PR
-// merged, a ticket moved). The runs of the program go into `runs`, as its own would be seen.
+// program's recorded answers stand in for it (tests/fixture/worlds.ts, from boards.js, which the program's own tests write
+// from the made-up worlds of scenarios.json). `world.scenario` names the world the program is in now, and a test may swap
+// it mid-test (a PR merged, a ticket moved). The runs of the program go into `runs`, as its own would be seen.
 import type { On } from 'claude-code'
 import type { Jira, Session } from '../hooks/model.ts'
 import { message } from '../hooks/text.ts'
-import BOARDS from './fixture/boards.js'
+import BOARDS from './fixture/worlds.ts'
 
 export const HOME = '/home/dev'
 export const CWD = '/work/acme-invoices'

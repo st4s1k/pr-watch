@@ -51,24 +51,107 @@ fn difference(path: &str, got: &Value, want: &Value) -> Option<String> {
     ))
 }
 
-fn record(name: &str, head: &str, value: &Value) {
-    if std::env::var("UPDATE_FIXTURE").is_ok_and(|v| v == "1") {
-        let pretty = serde_json::to_string_pretty(value).expect("JSON");
-        let lines: Vec<String> = pretty
-            .lines()
-            .map(|line| {
-                let text = line.trim_start_matches(' ');
-                format!("{}{text}", " ".repeat((line.len() - text.len()) / 2))
-            })
-            .collect();
-        let text = format!("// {head}\nexport default {}\n", lines.join("\n"));
-        fs::write(fixture().join(name), text).expect("the recording is written");
-        return;
+const GONE: &str = "<gone>";
+const ITEMS: &str = "<items>";
+
+fn apart(base: &Value, whole: &Value) -> Value {
+    match (base, whole) {
+        (Value::Object(base), Value::Object(whole)) => {
+            let gone = base.keys().filter(|name| !whole.contains_key(*name));
+            let differs = whole.iter().filter(|(name, v)| base.get(*name) != Some(*v));
+            gone.map(|name| (name.clone(), json!(GONE)))
+                .chain(differs.map(|(name, v)| {
+                    let kept = base.get(name).map_or_else(|| v.clone(), |b| apart(b, v));
+                    (name.clone(), kept)
+                }))
+                .collect()
+        }
+        (Value::Array(base), Value::Array(whole)) if base.len() == whole.len() => {
+            let differs = base.iter().zip(whole).enumerate();
+            let items: Map<String, Value> = differs
+                .filter(|(_, (b, v))| b != v)
+                .map(|(at, (b, v))| (at.to_string(), apart(b, v)))
+                .collect();
+            json!({ITEMS: items})
+        }
+        _ => whole.clone(),
     }
-    let Some(recorded) = fixture_module(name) else {
-        panic!("{name} is not there (run the test with UPDATE_FIXTURE=1 to record it)");
-    };
-    let said = difference(name, value, &recorded);
+}
+
+fn whole(base: &Value, apart: &Value) -> Value {
+    match (base, apart) {
+        (Value::Object(base), Value::Object(apart)) => {
+            let mut found = base.clone();
+            for (name, v) in apart {
+                if v == GONE {
+                    found.remove(name);
+                } else {
+                    let put = base.get(name).map_or_else(|| v.clone(), |b| whole(b, v));
+                    found.insert(name.clone(), put);
+                }
+            }
+            Value::Object(found)
+        }
+        (Value::Array(base), Value::Object(apart)) if apart.contains_key(ITEMS) => {
+            let items = &apart[ITEMS];
+            base.iter()
+                .enumerate()
+                .map(|(at, b)| {
+                    items
+                        .get(at.to_string())
+                        .map_or_else(|| b.clone(), |v| whole(b, v))
+                })
+                .collect()
+        }
+        _ => apart.clone(),
+    }
+}
+
+fn worlds_apart(worlds: &Value) -> Value {
+    let base = &worlds[FIRST_WORLD];
+    let apart: Map<String, Value> = worlds
+        .as_object()
+        .expect("the worlds by name")
+        .iter()
+        .map(|(name, world)| (name.clone(), apart(base, world)))
+        .collect();
+    json!({"base": base, "worlds": apart})
+}
+
+fn worlds_whole(recorded: &Value) -> Value {
+    recorded["worlds"]
+        .as_object()
+        .expect("the worlds by name")
+        .iter()
+        .map(|(name, apart)| (name.clone(), whole(&recorded["base"], apart)))
+        .collect()
+}
+
+fn updating() -> bool {
+    std::env::var("UPDATE_FIXTURE").is_ok_and(|v| v == "1")
+}
+
+fn write(name: &str, head: &str, value: &Value) {
+    let pretty = serde_json::to_string_pretty(value).expect("JSON");
+    let lines: Vec<String> = pretty
+        .lines()
+        .map(|line| {
+            let text = line.trim_start_matches(' ');
+            format!("{}{text}", " ".repeat((line.len() - text.len()) / 2))
+        })
+        .collect();
+    let text = format!("// {head}\nexport default {}\n", lines.join("\n"));
+    fs::write(fixture().join(name), text).expect("the recording is written");
+}
+
+fn recorded(name: &str) -> Value {
+    fixture_module(name).unwrap_or_else(|| {
+        panic!("{name} is not there (run the test with UPDATE_FIXTURE=1 to record it)")
+    })
+}
+
+fn hold(name: &str, got: &Value, recorded: &Value) {
+    let said = difference(name, got, recorded);
     assert!(
         said.is_none(),
         "{} (run the test with UPDATE_FIXTURE=1 to record it)",
@@ -102,11 +185,14 @@ fn asks(scenario: &Value) -> Vec<(String, Value)> {
 
 #[test]
 fn the_board_equals_the_fixtures_board_js() {
-    record(
-        "board.js",
-        "Written by the program's test (UPDATE_FIXTURE=1 cargo test answer): its board on the fixture.",
-        &answer(&Fake::new(), CWD, &ask()),
-    );
+    let name = "board.js";
+    let got = answer(&Fake::new(), CWD, &ask());
+    if updating() {
+        let head = "Written by the program's test (UPDATE_FIXTURE=1 cargo test answer): its board on the fixture.";
+        write(name, head, &got);
+    } else {
+        hold(name, &got, &recorded(name));
+    }
 }
 
 const FIRST_WORLD: &str = "jira is read apart";
@@ -146,11 +232,59 @@ fn answers_in_every_world() -> Value {
 
 #[test]
 fn every_made_up_world_gives_its_recorded_answers() {
-    record(
-        "boards.js",
-        "Written by the program's test (UPDATE_FIXTURE=1 cargo test answer): its answers in the made-up worlds of scenarios.json.",
-        &answers_in_every_world(),
+    let name = "boards.js";
+    let got = answers_in_every_world();
+    if updating() {
+        let head = "Written by the program's test (UPDATE_FIXTURE=1 cargo test answer): its answers in the made-up worlds of scenarios.json, one whole and of each only what differs from it (worlds.ts puts them together).";
+        write(name, head, &worlds_apart(&got));
+    } else {
+        hold(name, &got, &worlds_whole(&recorded(name)));
+    }
+}
+
+#[test]
+fn every_made_up_world_comes_back_whole_from_what_differs() {
+    let worlds = answers_in_every_world();
+    assert_eq!(
+        difference("worlds", &worlds_whole(&worlds_apart(&worlds)), &worlds),
+        None
     );
+}
+
+#[test]
+fn a_world_holds_only_what_differs_and_comes_back_whole() {
+    let base = json!({"same": 1, "card": {"a": 1, "b": null}, "list": [1, {"a": 1, "b": 2}, 3]});
+    let cases = [
+        (base.clone(), json!({})),
+        (
+            json!({"same": 1, "card": {"b": null}, "list": [1, {"a": 1, "b": 2}, 3]}),
+            json!({"card": {"a": GONE}}),
+        ),
+        (
+            json!({"same": 1, "card": {"a": null, "b": null}, "list": [1, {"a": 1, "b": 2}, 3]}),
+            json!({"card": {"a": null}}),
+        ),
+        (
+            json!({"same": 1, "card": {"a": 1, "b": null}, "list": [1, {"a": 1, "b": 5}, 3]}),
+            json!({"list": {ITEMS: {"1": {"b": 5}}}}),
+        ),
+        (
+            json!({"same": 1, "card": {"a": 1, "b": null}, "list": [1, 3]}),
+            json!({"list": [1, 3]}),
+        ),
+        (
+            json!({"same": {"now": 1}, "card": [], "list": {"1": 2}, "new": {"a": 1}}),
+            json!({"same": {"now": 1}, "card": [], "list": {"1": 2}, "new": {"a": 1}}),
+        ),
+        (
+            json!({"same": 1, "card": {}, "list": {}}),
+            json!({"card": {"a": GONE, "b": GONE}, "list": {}}),
+        ),
+    ];
+    for (world, differs) in cases {
+        assert_eq!(apart(&base, &world), differs);
+        assert_eq!(whole(&base, &differs), world);
+    }
 }
 
 fn sig(board: &Value) -> String {

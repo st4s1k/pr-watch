@@ -56,7 +56,8 @@ writes the tickets folder.
 
 The TypeScript reader (`hooks/reader/`, inside the mod since 0.20.0; it was `read.py`) went in part 7. The plugin's
 tests answer from what the program recorded in the made-up worlds of `tests/fixture/scenarios.json` (`board.js` and
-`boards.js`, which the program's tests write with `UPDATE_FIXTURE=1`).
+`boards.js`, which the program's tests write with `UPDATE_FIXTURE=1`; `boards.js` holds one world whole and of each only
+what differs from it, and `worlds.ts` puts them together).
 
 - The story: from the session's folder, the checked-out branch's ticket key (and other local branches' keys), its
   export `<KEY>.xml` under the tickets folder (`tickets_dir` of `~/.config/ticketboard/config.json`, else `~/tickets`),

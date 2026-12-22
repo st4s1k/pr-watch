@@ -109,9 +109,14 @@ The spec check found three gaps; the maintainer moved on, so these defaults were
   end. A press now hands its work back, so a test waits for it.
 - 2026-11-23 (part 6 of the item): the hook tests mock the program with its recorded answers, not with the TypeScript
   reader. `tests/fixture/boards.js` holds what the program answered to `probe`, `board` and `jira`. It has one entry for
-  each made-up world of `tests/fixture/scenarios.json`, and one for each story picked in it ("<world>, <key>"). The
-  program's own test writes the file (`UPDATE_FIXTURE=1 cargo test answer`) and holds it the rest of the time. The same
-  test holds `board.js`. A hook test names its world with `world.scenario` and moves Jira's times with `world.stamps`.
+  each made-up world of `tests/fixture/scenarios.json`, and one for each story picked in it ("<world>, <key>"). Since
+  2026-12-22 the file has one world whole (`base`, "jira is read apart") and of each world only what differs from it
+  (`worlds`), because 64 whole copies made it 34,132 lines. A key the world does not have is `"<gone>"`. A list of the
+  same length has its changed items by their place under `"<items>"`. `tests/fixture/worlds.ts` puts the worlds
+  together for the hook tests, and `whole` in `src/tests/answer.rs` does it for the program's. The program's own test
+  writes the file (`UPDATE_FIXTURE=1 cargo test answer`) and holds it the rest of the time. Its times are those of
+  `TZ=Etc/GMT-3`, as in the cloud's check. The same test holds `board.js`. A hook test names its world with
+  `world.scenario` and moves Jira's times with `world.stamps`.
   What the program decides on its own, the hook tests no longer say. GitHub's cache is one case. `ghAsked` counts the
   reads that ask past it (`fresh`). A closed pane's read is not one, so "after 45 quiet minutes" says the board is still
   read with a 15 minute cache. The Jira probe never reading Jira's cache is another case, and only `src/tests/real.rs`

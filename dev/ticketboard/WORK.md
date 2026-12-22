@@ -80,11 +80,11 @@ Thirteen parts, one item each. Part 8 was too big for one build, so it is cut in
    Rust crate runs them through the words. The program is linked by `prw-dev run setup ticketboard`, which also moves
    PR Watch's `tickets_dir` into the board's own config.
 6. The hook tests answer from the program's recorded answers. Built. `src/tests/answer.rs` writes `tests/fixture/board.js`
-   and `boards.js` with `UPDATE_FIXTURE=1`, and holds them otherwise. `boards.js` has `{probe, board, jira}` for each
-   made-up world of `scenarios.json`, and for each story picked in it ("<world>, <key>"). A hook test names its world
-   (`world.scenario`) and moves Jira's times (`world.stamps`). `tools/fixture.mjs` writes only `data.js` now. The
-   tests whose reader is called directly (`prInfo`, `checksOf`, `listSessions`, `repoPart`, `build` in `away` and
-   `single`) wait for part 7.
+   and `boards.js` with `UPDATE_FIXTURE=1`, and holds them otherwise. `boards.js` has `{probe, board, jira}`, as
+   what differs from one whole world (`worlds.ts` puts them together), for each made-up world of `scenarios.json`, and
+   for each story picked in it ("<world>, <key>"). A hook test names its world (`world.scenario`) and moves Jira's
+   times (`world.stamps`). `tools/fixture.mjs` writes only `data.js` now. The tests whose reader is called directly
+   (`prInfo`, `checksOf`, `listSessions`, `repoPart`, `build` in `away` and `single`) wait for part 7.
 7. The TypeScript reader goes. Built. `hooks/reader/` (17 files), `tools/compare.mjs`, `tools/fixture.mjs`,
    `tests/fakefacts.ts`, `readkit.ts` and `tests/fixture/data.js` are gone, with `reader-around`, `reader-snapshot`,
    `reader-story`, `reader-work` and `single`. Every one of those tests has a Rust twin, checked by name first. Four

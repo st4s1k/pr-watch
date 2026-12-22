@@ -1,7 +1,8 @@
 #!/bin/bash
 # check.sh: every check of ticketboard in one run: its tests (claude plugin test), the type check (tsc), the plugin
 # check (claude plugin validate), and that the program's recorded answers
-# (board.js, boards.js) are current (its `answer` tests). One line each; a failed one shows the end of its output.
+# (board.js whole, boards.js as what differs in each made-up world) are current (its `answer` tests). One line each; a
+# failed one shows the end of its output.
 # Exits 0 when all passed.
 set -u
 D=$(cd "$(dirname "$0")" && pwd)

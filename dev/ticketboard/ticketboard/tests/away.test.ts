@@ -6,7 +6,7 @@ import { expect, test } from 'claude-code/testing'
 import { allRows, board as layout } from '../hooks/lines.ts'
 import type { BoardData } from '../hooks/model.ts'
 import { cardOf, command, fits, has, hasNot, mount, said, settle, start, stubs, type Calls } from './kit.ts'
-import BOARDS from './fixture/boards.js'
+import BOARDS from './fixture/worlds.ts'
 
 const AWAY = '/work/acme-architecture'
 const shows = (calls: Calls, key: string) => (calls.status.at(-1) || '').startsWith(key + ' · ')

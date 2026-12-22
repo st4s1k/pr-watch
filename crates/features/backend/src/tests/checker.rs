@@ -15,11 +15,13 @@ use prw_core::TurnError;
 #[cfg(feature = "plus")]
 use prw_pr::picture::{Picture, Thread};
 #[cfg(feature = "plus")]
-use prw_sessions::learned::{LearnedRules, RUN_NOTE};
+use prw_sessions::learned::{LearnedRules, RUN_NOTE, THREAD_SEEN_NOTE};
 #[cfg(feature = "plus")]
 use prw_store::keep::Keep;
 #[cfg(feature = "plus")]
 use prw_store::store;
+#[cfg(feature = "plus")]
+use prw_store::testhelp::TestDb;
 #[cfg(feature = "plus")]
 use prw_types::statedir::StateDir;
 #[cfg(feature = "plus")]
@@ -697,6 +699,25 @@ fn a_learned_pass_with_a_bad_reply_is_not_asked_again_every_round() {
         1,
         "the same fixed comments went to the model again in each of 3 check rounds, one minute apart"
     );
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn comments_whose_marks_cannot_be_read_wait_for_the_next_check_and_the_others_go_on() {
+    let sb = CheckerSandbox::new("unread-marks");
+    let pics = vec![
+        picture("api#1", "t1", "Always validate inputs"),
+        picture("web#1", "t2", "Escape user strings"),
+    ];
+    Keep::on(&sb.conn)
+        .note_put(THREAD_SEEN_NOTE, "api#1/t1", "2026-01-01T00:00:00Z")
+        .unwrap();
+    TestDb::hide_note(&sb.conn, THREAD_SEEN_NOTE, "api#1/t1").unwrap();
+
+    let leased = Checker::lease_learned_batches(&sb.conn, &pics, 1_700_000_000);
+
+    let prs: Vec<String> = leased.iter().map(|batch| batch.pr.to_string()).collect();
+    assert_eq!(prs, ["web#1"]);
 }
 
 #[cfg(feature = "plus")]

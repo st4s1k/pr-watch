@@ -1,8 +1,10 @@
 use super::*;
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::SilentNotifier;
+use prw_core::TurnError;
 use prw_pr::picture::{Picture, Thread};
 use prw_store::keep::Keep;
+use prw_store::testhelp::TestDb;
 use prw_types::CommitSha;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -30,6 +32,18 @@ impl Drop for PassSandbox {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.path);
     }
+}
+
+fn asked_times(
+    times: usize,
+    answer: impl Fn(&Turn<'_>) -> Result<String, TurnError> + Send + 'static,
+) -> MockProvider {
+    let mut provider = MockProvider::new();
+    provider
+        .expect_turn()
+        .times(times)
+        .returning(move |turn| answer(turn));
+    provider
 }
 
 fn thread(id: &str, by: &str, assoc: &str, bot: bool, body: &str) -> Thread {
@@ -97,13 +111,15 @@ fn filters_out_bots_non_collaborators_and_unresolved_comments() {
         .note_put("said", "api#10/t-open-collab", "not changed: deliberate")
         .unwrap();
 
-    let batch = LearnedPass::collect(&sb.conn, &picture).unwrap();
+    let batch = LearnedPass::collect(&sb.conn, &picture).unwrap().unwrap();
     assert_eq!(batch.comments.len(), 1);
     assert_eq!(batch.comments[0].id, "t-fixed-collab");
 
     let mut merged_pic = picture;
     merged_pic.merged = true;
-    let merged_batch = LearnedPass::collect(&sb.conn, &merged_pic).unwrap();
+    let merged_batch = LearnedPass::collect(&sb.conn, &merged_pic)
+        .unwrap()
+        .unwrap();
     let ids: Vec<&str> = merged_batch
         .comments
         .iter()
@@ -214,12 +230,11 @@ fn applies_add_merge_refine_delete_staged_promote_repeat_and_dedupes() {
         )],
         ..Picture::default()
     };
-    let batch = LearnedPass::collect(&sb.conn, &picture).unwrap();
+    let batch = LearnedPass::collect(&sb.conn, &picture).unwrap().unwrap();
 
     let seen_prompts: Arc<Mutex<Vec<(bool, String)>>> = Arc::new(Mutex::new(Vec::new()));
     let captured = Arc::clone(&seen_prompts);
-    let mut provider = MockProvider::new();
-    provider.expect_turn().times(1).returning(move |turn| {
+    let provider = asked_times(1, move |turn| {
         captured
             .lock()
             .unwrap()
@@ -268,7 +283,7 @@ fn applies_add_merge_refine_delete_staged_promote_repeat_and_dedupes() {
     assert!(!texts.contains(&"Old obsolete rule"));
     assert!(!texts.iter().any(|t| t.contains("https://bad.example")));
 
-    assert!(LearnedPass::collect(&sb.conn, &picture).is_none());
+    assert!(LearnedPass::collect(&sb.conn, &picture).unwrap().is_none());
     assert!(LearnedPass::run(
         &sb.state_dir,
         &mut sb.conn,
@@ -307,8 +322,7 @@ fn multi_push_and_merge_do_not_reprocess_settled_threads() {
         ..Picture::default()
     };
 
-    let mut provider = MockProvider::new();
-    provider.expect_turn().times(2).returning(|turn| {
+    let provider = asked_times(2, |turn| {
         if turn.prompt.contains("id=\"t1\"") {
             Ok(
                 r#"{"ops":[{"op":"add","text":"Set explicit HTTP timeouts on outbound clients"}]}"#
@@ -319,7 +333,7 @@ fn multi_push_and_merge_do_not_reprocess_settled_threads() {
         }
     });
 
-    let batch1 = LearnedPass::collect(&sb.conn, &picture).unwrap();
+    let batch1 = LearnedPass::collect(&sb.conn, &picture).unwrap().unwrap();
     LearnedPass::run(
         &sb.state_dir,
         &mut sb.conn,
@@ -332,12 +346,12 @@ fn multi_push_and_merge_do_not_reprocess_settled_threads() {
     .unwrap();
 
     picture.head = Some(head2);
-    assert!(LearnedPass::collect(&sb.conn, &picture).is_none());
+    assert!(LearnedPass::collect(&sb.conn, &picture).unwrap().is_none());
 
     picture.merged = true;
     picture.merge_commit = Some(merge_sha);
     picture.resolved_threads = std::mem::take(&mut picture.threads);
-    assert!(LearnedPass::collect(&sb.conn, &picture).is_none());
+    assert!(LearnedPass::collect(&sb.conn, &picture).unwrap().is_none());
 
     picture.resolved_threads.push(thread(
         "t2",
@@ -346,7 +360,7 @@ fn multi_push_and_merge_do_not_reprocess_settled_threads() {
         false,
         "Close cursors promptly",
     ));
-    let batch2 = LearnedPass::collect(&sb.conn, &picture).unwrap();
+    let batch2 = LearnedPass::collect(&sb.conn, &picture).unwrap().unwrap();
     let ids: Vec<&str> = batch2.comments.iter().map(|c| c.id.as_str()).collect();
     assert_eq!(ids, ["t2"]);
 
@@ -365,6 +379,53 @@ fn multi_push_and_merge_do_not_reprocess_settled_threads() {
     assert_eq!(rules.len(), 2);
     assert_eq!(rules[0].hits, 1);
     assert_eq!(rules[1].hits, 1);
+}
+
+fn one_comment() -> LearnedBatch {
+    LearnedBatch {
+        pr: pr("api#30"),
+        repo: "api".into(),
+        dedupe_key: "one-comment".into(),
+        comments: vec![LearnedComment {
+            id: "t1".into(),
+            author: "alice".into(),
+            path: "src/lib.rs".into(),
+            body: "Always set an explicit HTTP timeout".into(),
+        }],
+    }
+}
+
+fn is_refused_with_no_ask(sb: &mut PassSandbox, now: i64) {
+    let provider = asked_times(0, |_| Ok(String::new()));
+    let ran = LearnedPass::run(
+        &sb.state_dir,
+        &mut sb.conn,
+        &provider,
+        &SilentNotifier,
+        &one_comment(),
+        now,
+    );
+    assert!(ran.is_err(), "{ran:?}");
+}
+
+#[test]
+fn a_comment_whose_seen_mark_cannot_be_read_is_not_sent_again() {
+    let mut sb = PassSandbox::new("unread-seen");
+    Keep::on(&sb.conn)
+        .note_put(THREAD_SEEN_NOTE, "api#30/t1", "2026-01-01T00:00:00Z")
+        .unwrap();
+    TestDb::hide_note(&sb.conn, THREAD_SEEN_NOTE, "api#30/t1").unwrap();
+    is_refused_with_no_ask(&mut sb, 1_700_000_000);
+}
+
+#[test]
+fn a_batch_whose_failed_try_cannot_be_read_is_not_sent_again() {
+    let mut sb = PassSandbox::new("unread-retry");
+    Keep::on(&sb.conn)
+        .note_put(RETRY_NOTE, "one-comment", "1700000000")
+        .unwrap();
+    TestDb::hide_note(&sb.conn, RETRY_NOTE, "one-comment").unwrap();
+    is_refused_with_no_ask(&mut sb, 1_700_000_060);
 }
 
 mod random_texts {

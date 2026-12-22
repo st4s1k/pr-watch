@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 
 use super::*;
 use crate::docs::{heading, memory, paragraph};
+use prw_store::testhelp::TestDb;
 use prw_types::fresh_dir;
 
 fn text(nodes: &[Value]) -> String {
@@ -95,6 +96,23 @@ fn words_given_while_others_wait_are_kept_and_only_the_sent_ones_are_dropped() {
         Keep::on(&conn).notes(STORY_LINES).unwrap(),
         Vec::<(String, String)>::new()
     );
+}
+
+#[test]
+fn words_that_cannot_be_read_for_a_moment_are_neither_replaced_nor_dropped() {
+    let conn = memory();
+    let one = Words::parse("#### Not changed\nThe tax stays.", None).unwrap();
+    let two = Words::parse("#### Summary\nNew.", None).unwrap();
+    one.keep(&conn, &story()).unwrap();
+    let before = Keep::on(&conn).notes(STORY_LINES).unwrap();
+
+    TestDb::hide_note(&conn, STORY_LINES, "ABC-12 words").unwrap();
+    let kept = two.keep(&conn, &story());
+    let forgotten = one.forget(&conn, &story());
+    TestDb::show_note(&conn, STORY_LINES, "ABC-12 words").unwrap();
+
+    assert_eq!(Keep::on(&conn).notes(STORY_LINES).unwrap(), before);
+    assert!(kept.is_err() && forgotten.is_err());
 }
 
 #[test]

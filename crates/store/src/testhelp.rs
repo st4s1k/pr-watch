@@ -2,11 +2,44 @@ use std::path::Path;
 
 use rusqlite::Connection;
 
+use crate::keep::note_name;
+use crate::store::Db;
 use crate::StoreError;
+use prw_types::failure::{refused, Failure};
 
 pub struct TestDb;
 
 impl TestDb {
+    pub fn hide_serve(conn: &Db, name: &str) -> Result<(), Failure> {
+        Self::cast_serve(conn, name, "BLOB")
+    }
+
+    pub fn show_serve(conn: &Db, name: &str) -> Result<(), Failure> {
+        Self::cast_serve(conn, name, "TEXT")
+    }
+
+    pub fn hide_note(conn: &Db, kind: &str, key: &str) -> Result<(), Failure> {
+        Self::hide_serve(conn, &note_name(kind, key))
+    }
+
+    pub fn show_note(conn: &Db, kind: &str, key: &str) -> Result<(), Failure> {
+        Self::show_serve(conn, &note_name(kind, key))
+    }
+
+    fn cast_serve(conn: &Db, name: &str, to: &str) -> Result<(), Failure> {
+        let changed = conn.write(|tx| {
+            tx.exec(
+                &format!("UPDATE serve SET value = CAST(value AS {to}) WHERE name = ?1"),
+                [name],
+            )
+        })?;
+        if changed == 1 {
+            Ok(())
+        } else {
+            Err(refused(format!("{name} is not kept")))
+        }
+    }
+
     pub fn rename_table(path: &Path, from: &str, to: &str) -> Result<(), StoreError> {
         let broken = |why| StoreError::NotOpened {
             path: path.to_path_buf(),

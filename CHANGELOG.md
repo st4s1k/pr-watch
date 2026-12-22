@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Words kept for a Jira story, the state of an update and what your reviews already taught stay when PR Watch cannot read them for a moment
+
+- **Fixed** When PR Watch cannot read a value it keeps, it no longer takes it for empty. Words that wait for a story's status comment stay beside new ones. A step of an update no longer wipes the rest of the update's state. Review comments that were already learned from are not sent to the model again, which cost usage. Before, one failed read was enough, and nothing said so.
+
 ### Create in New ticket makes no second ticket when you changed the draft after Jira did not answer
 
 - **Fixed** When Jira gives no answer to Create, PR Watch now keeps what it sent. The next press looks for that ticket first, also when you changed the title since. It says the ticket was made by your earlier press and that your changes are not in it. Before, a changed title made a second ticket.

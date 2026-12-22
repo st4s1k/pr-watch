@@ -55,7 +55,7 @@ impl WordsUp<'_> {
 
     fn write(&self, story: &TicketKey, me: &str) -> Result<Option<String>, Failure> {
         let Self { board, conn, .. } = *self;
-        let words = Words::kept(conn, story);
+        let words = Words::read(conn, story)?;
         if words.is_empty() {
             return Ok(None);
         }

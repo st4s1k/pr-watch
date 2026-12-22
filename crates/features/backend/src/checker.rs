@@ -234,10 +234,20 @@ impl Checker {
         pictures: &[Picture],
         now: i64,
     ) -> Vec<LearnedBatch> {
-        let mut collected: Vec<LearnedBatch> = pictures
-            .iter()
-            .filter_map(|picture| LearnedPass::collect(conn, picture))
-            .collect();
+        let mut collected = Vec::new();
+        let mut unread = None;
+        for picture in pictures {
+            match LearnedPass::collect(conn, picture) {
+                Ok(batch) => collected.extend(batch),
+                Err(why) => unread = Some(why),
+            }
+        }
+        if let Some(why) = unread {
+            log::action(&format!(
+                "learned-rules: what was learned before cannot be read, the next check looks again: {}",
+                why.line
+            ));
+        }
         collected.sort_by(|a, b| {
             a.repo
                 .cmp(&b.repo)

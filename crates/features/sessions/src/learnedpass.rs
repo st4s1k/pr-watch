@@ -60,20 +60,19 @@ impl LearnedPass {
         format!("{pr}/{thread_id}")
     }
 
-    fn is_fixed_thread(conn: &Db, pr: &PrKey, thread_id: &str) -> bool {
-        Keep::on(conn)
-            .note_get("said", &Self::thread_key(pr, thread_id))
-            .ok()
-            .flatten()
-            .is_some_and(|note| note == "fixed" || note.starts_with("fixed:"))
+    fn is_fixed_thread(conn: &Db, pr: &PrKey, thread_id: &str) -> Result<bool, Failure> {
+        let note = Keep::on(conn).note_get("said", &Self::thread_key(pr, thread_id))?;
+        Ok(note.is_some_and(|note| note == "fixed" || note.starts_with("fixed:")))
     }
 
-    fn is_thread_seen(conn: &Db, pr: &PrKey, thread_id: &str) -> bool {
-        Keep::on(conn)
-            .note_get(THREAD_SEEN_NOTE, &Self::thread_key(pr, thread_id))
-            .ok()
-            .flatten()
-            .is_some()
+    fn is_thread_seen(conn: &Db, pr: &PrKey, thread_id: &str) -> Result<bool, Failure> {
+        let mark = Keep::on(conn).note_get(THREAD_SEEN_NOTE, &Self::thread_key(pr, thread_id))?;
+        Ok(mark.is_some())
+    }
+
+    fn is_batch_seen(conn: &Db, dedupe_key: &str) -> Result<bool, Failure> {
+        let mark = Keep::on(conn).note_get(SEEN_NOTE, dedupe_key)?;
+        Ok(mark.is_some())
     }
 
     fn sha256_hex(input: &str) -> String {
@@ -85,14 +84,16 @@ impl LearnedPass {
             })
     }
 
-    pub fn collect(conn: &Db, picture: &Picture) -> Option<LearnedBatch> {
+    pub fn collect(conn: &Db, picture: &Picture) -> Result<Option<LearnedBatch>, Failure> {
         if !picture.mine {
-            return None;
+            return Ok(None);
         }
-        let pr: PrKey = picture.key.parse().ok()?;
+        let Ok(pr) = picture.key.parse::<PrKey>() else {
+            return Ok(None);
+        };
         let repo = pr.repo().to_string();
         if repo.is_empty() {
-            return None;
+            return Ok(None);
         }
         let mut seen_ids = BTreeSet::new();
         let mut comments = Vec::new();
@@ -105,7 +106,7 @@ impl LearnedPass {
             if !seen_ids.insert(thread.id.clone()) {
                 continue;
             }
-            if !Self::qualifies(conn, picture, &pr, thread, is_resolved) {
+            if !Self::qualifies(conn, picture, &pr, thread, is_resolved)? {
                 continue;
             }
             comments.push(LearnedComment {
@@ -116,7 +117,7 @@ impl LearnedPass {
             });
         }
         if comments.is_empty() {
-            return None;
+            return Ok(None);
         }
         comments.sort_by(|a, b| a.id.cmp(&b.id));
         let ids: Vec<&str> = comments.iter().map(|c| c.id.as_str()).collect();
@@ -127,20 +128,15 @@ impl LearnedPass {
             .or_else(|| picture.head.as_ref().map(prw_types::CommitSha::as_str))
             .unwrap_or("");
         let dedupe_key = Self::sha256_hex(&format!("{pr}|{head}|{}", ids.join(",")));
-        if Keep::on(conn)
-            .note_get(SEEN_NOTE, &dedupe_key)
-            .ok()
-            .flatten()
-            .is_some()
-        {
-            return None;
+        if Self::is_batch_seen(conn, &dedupe_key)? {
+            return Ok(None);
         }
-        Some(LearnedBatch {
+        Ok(Some(LearnedBatch {
             pr,
             repo,
             dedupe_key,
             comments,
-        })
+        }))
     }
 
     fn qualifies(
@@ -149,14 +145,14 @@ impl LearnedPass {
         pr: &PrKey,
         thread: &Thread,
         is_resolved: bool,
-    ) -> bool {
+    ) -> Result<bool, Failure> {
         if !thread.is_authorized_collaborator()
             || thread.body.trim().is_empty()
-            || Self::is_thread_seen(conn, pr, &thread.id)
+            || Self::is_thread_seen(conn, pr, &thread.id)?
         {
-            return false;
+            return Ok(false);
         }
-        (picture.merged && is_resolved) || Self::is_fixed_thread(conn, pr, &thread.id)
+        Ok((picture.merged && is_resolved) || Self::is_fixed_thread(conn, pr, &thread.id)?)
     }
 
     pub fn prompt(
@@ -243,13 +239,11 @@ impl LearnedPass {
         Ok(parsed.ops)
     }
 
-    fn retry_not_before(conn: &Db, batch: &LearnedBatch) -> Option<i64> {
-        Keep::on(conn)
-            .note_get(RETRY_NOTE, &batch.dedupe_key)
-            .ok()
-            .flatten()
+    fn retry_not_before(conn: &Db, batch: &LearnedBatch) -> Result<Option<i64>, Failure> {
+        let failed_at = Keep::on(conn).note_get(RETRY_NOTE, &batch.dedupe_key)?;
+        Ok(failed_at
             .and_then(|at| at.parse::<i64>().ok())
-            .map(|at| at + RETRY_AFTER_SECS)
+            .map(|at| at + RETRY_AFTER_SECS))
     }
 
     fn mark_seen(
@@ -281,22 +275,19 @@ impl LearnedPass {
         batch: &LearnedBatch,
         now: i64,
     ) -> Result<Option<LearnedRevision>, Failure> {
-        if Keep::on(conn)
-            .note_get(SEEN_NOTE, &batch.dedupe_key)?
-            .is_some()
-        {
+        if Self::is_batch_seen(conn, &batch.dedupe_key)? {
             return Ok(None);
         }
-        let unseen: Vec<LearnedComment> = batch
-            .comments
-            .iter()
-            .filter(|comment| !Self::is_thread_seen(conn, &batch.pr, &comment.id))
-            .cloned()
-            .collect();
+        let mut unseen = Vec::new();
+        for comment in &batch.comments {
+            if !Self::is_thread_seen(conn, &batch.pr, &comment.id)? {
+                unseen.push(comment.clone());
+            }
+        }
         if unseen.is_empty() {
             return Ok(None);
         }
-        if Self::retry_not_before(conn, batch).is_some_and(|until| now < until) {
+        if Self::retry_not_before(conn, batch)?.is_some_and(|until| now < until) {
             return Ok(None);
         }
         let pick = Pick::for_state(state_dir, &Settings::of(state_dir), Kind::Review);

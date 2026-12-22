@@ -2,9 +2,11 @@ use prw_core::filelock::FileLock;
 use prw_core::jira::ticket::{Comment, Person};
 use prw_core::jira::Fail;
 use prw_core::ticketboard::MockTicketBoard;
+use prw_store::testhelp::TestDb;
 
 use super::*;
 use crate::docs::{board_with, doc, heading, memory, paragraph, state};
+use crate::words::STORY_LINES;
 
 fn story() -> TicketKey {
     "ABC-12".parse().unwrap()
@@ -71,6 +73,21 @@ fn words_wait_while_no_comment_exists() {
     assert!(said.contains("the words wait"), "{said}");
     assert_eq!(Words::kept(&conn, &story()), words());
     assert!(!Words::qa_settled(&conn, &story()));
+}
+
+#[test]
+fn words_that_cannot_be_read_are_an_error_and_not_a_missing_comment() {
+    let (conn, state_dir) = (memory(), state());
+    let board = board_with(vec![status()]);
+    words().keep(&conn, &story()).unwrap();
+    TestDb::hide_note(&conn, STORY_LINES, "ABC-12 words").unwrap();
+    let put = WordsUp {
+        board: &board,
+        conn: &conn,
+        state_dir: &state_dir,
+    }
+    .try_put(&story(), "me-id");
+    assert!(put.is_err(), "{put:?}");
 }
 
 #[test]

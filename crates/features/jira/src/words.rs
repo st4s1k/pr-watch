@@ -1,5 +1,5 @@
 use prw_core::jira::adf;
-use prw_core::log::OrLog;
+use prw_core::log::{self, OrLog};
 use prw_core::ticketboard::TicketBoard;
 use prw_store::keep::{clear_note, put_note, Keep};
 use prw_store::store::{AsRx, Db, Tx};
@@ -106,7 +106,7 @@ impl Words {
     fn clear_qa_if(conn: &Db, story: &TicketKey, kind: Option<&str>) {
         let key = Self::qa_key(story);
         conn.write(|tx| {
-            let current = Keep::on(tx).note_get(STORY_LINES, &key).ok().flatten();
+            let current = Keep::on(tx).note_get(STORY_LINES, &key)?;
             if current
                 .as_deref()
                 .is_some_and(|one| kind.is_none_or(|want| one == want))
@@ -130,18 +130,23 @@ impl Words {
         Self::clear_qa_if(conn, story, None);
     }
 
-    fn kept_in(rx: &impl AsRx, key: &str) -> Words {
-        Keep::on(rx)
-            .note_get(STORY_LINES, key)
-            .ok()
-            .flatten()
+    fn kept_in(rx: &impl AsRx, key: &str) -> Result<Words, Failure> {
+        let text = Keep::on(rx).note_get(STORY_LINES, key)?;
+        Ok(text
             .and_then(|text| serde_json::from_str(&text).ok())
             .map(Words)
-            .unwrap_or_default()
+            .unwrap_or_default())
+    }
+
+    pub(crate) fn read(conn: &Db, story: &TicketKey) -> Result<Words, Failure> {
+        Self::kept_in(conn, &Self::key(story))
     }
 
     pub fn kept(conn: &Db, story: &TicketKey) -> Words {
-        Self::kept_in(conn, &Self::key(story))
+        Self::read(conn, story).unwrap_or_else(|why| {
+            log::action(&format!("{story}: its kept words cannot be read: {why}"));
+            Words::default()
+        })
     }
 
     pub fn is_empty(&self) -> bool {
@@ -163,7 +168,7 @@ impl Words {
         }
         let key = Self::key(story);
         conn.write(|tx| {
-            let mut all = Self::kept_in(tx, &key).0;
+            let mut all = Self::kept_in(tx, &key)?.0;
             if !change(&mut all) {
                 return Ok(());
             }

@@ -1,9 +1,10 @@
 use prw_core::githost::MockGitHost;
 use prw_core::githost::Wrote;
+use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 
-use crate::world::World;
+use crate::world::{Mocks, World};
 
 use super::*;
 
@@ -71,6 +72,40 @@ fn a_branch_with_an_open_pr_on_it_stays() {
     let branches = open_on_it(&["170"]);
     let (status, said) = delete(&mut world, &branches, KEY);
     assert_eq!(status, 409, "{said}");
+}
+
+#[test]
+fn a_pr_with_no_known_branch_is_refused_and_github_is_not_asked() {
+    let mut world = World::new("no-branch");
+    world.pr(KEY, Pr::Merged, Picture::default());
+    let branches = Mocks::default().host;
+    for press in ["first", "second"] {
+        let (status, said) = delete(&mut world, &branches, KEY);
+        assert_eq!(status, 409, "{press}: {said}");
+        assert_eq!(said["ok"], false, "{press}: {said}");
+    }
+    let note = keep::Keep::on(&world.conn).note_get(BRANCH_DELETED, KEY);
+    assert_eq!(note.unwrap(), None);
+}
+
+#[test]
+fn an_unreadable_picture_stops_the_press_and_github_is_not_asked() {
+    let mut world = merged("unread-picture");
+    world
+        .conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE pictures SET facts = '{' WHERE tbl = ?1 AND key = ?2",
+                [PR, KEY],
+            )
+        })
+        .unwrap();
+    assert!(Branch::merged(&world.ctx(NOW), KEY).is_ok());
+    let (status, said) = delete(&mut world, &Mocks::default().host, KEY);
+    assert_eq!(status, 500, "{said}");
+    assert_eq!(said["ok"], false, "{said}");
+    let told = said["message"].as_str().unwrap();
+    assert!(told.contains("is not readable"), "{told}");
 }
 
 #[test]

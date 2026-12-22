@@ -372,7 +372,9 @@ parks and the queue goes on. An unparked item (the tools runner too) resumes fro
   push, `hand-push` and a tools change all wait in its line. The lock is free while a rebase session cannot start now
   or a push waits for GitHub, and when its holder is gone. The holder's rebase session never waits for a pause, a red
   health check, a failed login or a busy Mac: it says why and goes on as one that cannot start now. A landing takes the ship lock only to push, so a park or
-  a release does not wait for the check. The doctor's push and `hand-push` take it the same way, and check their commit in full first. A replay that needs
+  a release does not wait for the check. The doctor's push takes it the same way, and checks its commit in full first.
+  `hand-push` fetches, rebases and checks its commit in full before it takes the landing lock. It checks again under
+  the lock only when main moved, then pushes under the ship lock. A replay that needs
   no check is not one of the three a landing may do.
 - Settles by itself (2026-10-04, making sure queued work finishes and resolves unattended): shipping never runs the full suite; a failed check part reruns once alone, and a pass is a flake, named in `flaky.log`. A run that cannot start its test binary runs again whole, once, and names no flake. Flaky tests (DECISIONS "A flaky test is a bug") become S · bug items. More than 8 from one run become one item for the run, with each error kind and its count. Each item names the test's first error.
   A session stopped by the account's usage limit is tried again after the limit resets, never parked.
@@ -575,7 +577,7 @@ A topic that blocks work carries a priority in its State line, ", high (<the blo
 lists sort by it. An old ", VIP (" reads as high.
 
 The shipping is in `board-window/src/ship/`: the ship of a built commit with its checks (`ship`), a park and a release
-by hand, the doctor's push and the push by hand (`park`, `release`, `push` and `hand-push` in `handpush.rs`). The hand push gets the full check of its rebased commit before it takes the ship lock: the cloud's, else cargo on this Mac. A check that fails
+by hand, the doctor's push and the push by hand (`park`, `release`, `push` and `hand-push` in `handpush.rs`). The hand push rebases and gets the full check of its commit before it waits for its turn at the landing lock: the cloud's, else cargo on this Mac, in a folder of its own. In its turn it checks again only when main moved, then pushes under the ship lock. A check that fails
 starts `prw-dev run session` for the fix session, a process of its own. A replay that clashes with main is settled in `rebase.rs`, with `clash.rs` as its real world.
 Docs pictures are settled by rule. Any other clash gets one short session in the fix folder, in the caller's own process.
 

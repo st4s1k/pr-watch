@@ -111,7 +111,8 @@ pub struct Kit {
     pub joined: Option<String>,
     pub dropped_joined: bool,
     pub here_heads: Vec<String>,
-    pub clash: Vec<String>,
+    pub clashes: Vec<Vec<String>>,
+    pub hand_pushed: Vec<String>,
     pub cloud_checked: Vec<String>,
     pub ci_checks: Vec<CiOutcome>,
     pub ci_calls: Vec<String>,
@@ -219,7 +220,8 @@ pub fn kit() -> Kit {
         joined: None,
         dropped_joined: false,
         here_heads: vec![],
-        clash: vec![],
+        clashes: vec![],
+        hand_pushed: vec![],
         cloud_checked: vec![],
         ci_checks: vec![],
         ci_calls: vec![],
@@ -1040,15 +1042,20 @@ impl Checkout for Roles {
     fn rebase(&self) -> Result<(), Vec<String>> {
         let mut w = self.borrow_mut();
         w.step("rebase".into());
-        if w.clash.is_empty() {
+        if w.clashes.is_empty() {
+            return Ok(());
+        }
+        let clash = w.clashes.remove(0);
+        if clash.is_empty() {
             Ok(())
         } else {
-            Err(w.clash.clone())
+            Err(clash)
         }
     }
-    fn push(&self) -> bool {
+    fn push(&self, sha: &str) -> bool {
         let mut w = self.borrow_mut();
         w.step("push HEAD".into());
+        w.hand_pushed.push(sha.into());
         if w.pushes.is_empty() {
             true
         } else {

@@ -7,6 +7,7 @@ use super::push::Push;
 use super::release::ShipRelease;
 use super::world::Real;
 use super::{short, MAIN};
+use crate::cmds::targetsweep::Worktrees;
 use crate::queue::Queue;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -15,7 +16,7 @@ use std::process::{Command, Stdio};
 pub trait Checkout {
     fn head(&self) -> String;
     fn rebase(&self) -> Result<(), Vec<String>>;
-    fn push(&self) -> bool;
+    fn push(&self, sha: &str) -> bool;
 }
 
 pub struct Here {
@@ -80,8 +81,8 @@ impl Checkout for Here {
         Err(clashing.lines().map(str::to_string).collect())
     }
 
-    fn push(&self) -> bool {
-        self.done(&["push", "origin", "HEAD:main"])
+    fn push(&self, sha: &str) -> bool {
+        !sha.is_empty() && self.done(&["push", "origin", &format!("{sha}:main")])
     }
 }
 
@@ -94,33 +95,61 @@ impl HandPush {
         release: &dyn ShipRelease,
         here: &dyn Checkout,
     ) -> i32 {
-        let _door = Door::take(release, "landing by hand", "lands on main");
         git.fetch();
         let old = here.head();
+        let Some(mut sha) = Self::rebased(git, release, here) else {
+            return 1;
+        };
+        if Push::own_checked(clock, git, release, &old, &sha).is_err() {
+            return Self::unchecked(release);
+        }
+        let _door = Door::take(release, "landing by hand", "lands on main");
+        git.fetch();
+        if !git.is_ancestor(MAIN, &sha) {
+            let Some(moved) = Self::rebased(git, release, here) else {
+                return 1;
+            };
+            if Push::replay_checked(clock, git, release, &sha, &moved).is_err() {
+                return Self::unchecked(release);
+            }
+            sha = moved;
+        }
+        let _held = Held::take(release, "push to main", "pushes to main");
+        if !here.push(&sha) {
+            release.say("  the push to main failed: nothing pushed");
+            return 1;
+        }
+        release.say(&format!("  pushed {} to main", short(&sha)));
+        0
+    }
+
+    fn rebased(git: &dyn Git, release: &dyn ShipRelease, here: &dyn Checkout) -> Option<String> {
         if let Err(files) = here.rebase() {
             release.say(&format!(
                 "  the rebase on main clashes in {}: rebase undone, nothing pushed",
                 files.join(", ")
             ));
-            return 1;
+            return None;
         }
         let new = here.head();
         let undoes = git.undoes_main(&new);
         if !undoes.is_empty() {
             release.say(&format!("  {}: nothing pushed", undoes.line()));
-            return 1;
+            return None;
         }
-        if Push::own_checked(clock, git, release, &old, &new).is_err() {
-            release.say("  the full check did not pass: nothing pushed");
-            return 1;
+        Some(new)
+    }
+
+    fn unchecked(release: &dyn ShipRelease) -> i32 {
+        release.say("  the full check did not pass: nothing pushed");
+        1
+    }
+
+    pub fn lane(head: &str) -> Lane {
+        Lane {
+            fix: Lane::by_hand(head).fix,
+            ..Lane::of("", "", "a push by hand", "")
         }
-        let _held = Held::take(release, "push to main", "pushes to main");
-        if !here.push() {
-            release.say("  the push to main failed: nothing pushed");
-            return 1;
-        }
-        release.say(&format!("  pushed {} to main", short(&new)));
-        0
     }
 
     pub fn main(tools: &Path, args: &[String]) -> i32 {
@@ -128,11 +157,14 @@ impl HandPush {
             eprintln!("usage: prw-dev run hand-push");
             return 2;
         }
-        let w = Real::on(Queue::at(tools), Lane::of("", "", "a push by hand", ""));
         let here = Here {
             dir: std::env::current_dir().unwrap_or_default(),
             tools: tools.to_path_buf(),
         };
-        Self::run(&w, &w, &w, &here)
+        let w = Real::on(Queue::at(tools), Self::lane(&here.head()));
+        w.say_seeds();
+        let code = Self::run(&w, &w, &w, &here);
+        Worktrees::drop_hand(tools, &w.q.branch.repo, &w.fix());
+        code
     }
 }

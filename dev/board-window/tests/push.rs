@@ -3,7 +3,7 @@ use crate::shipkit;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
 use prw_dev::ship::cicheck::CiOutcome;
-use prw_dev::ship::handpush::{Checkout, Here};
+use prw_dev::ship::handpush::{Checkout, HandPush, Here};
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::push::Push;
 use prw_dev::ship::world::Real;
@@ -1130,17 +1130,18 @@ fn a_free_check_of_an_app_commit_runs_the_guard_tests() {
 }
 
 #[test]
-fn a_hand_push_takes_its_turn_then_fetches_rebases_and_pushes() {
+fn a_hand_push_fetches_and_rebases_then_takes_its_turn_and_pushes() {
     let mut w = kit();
     assert_eq!(shipkit::hand_push(&mut w), 0);
     assert_eq!(
         w.steps,
         [
-            "enter",
             "fetch",
             "head",
             "rebase",
             "head",
+            "enter",
+            "fetch",
             "hold",
             "push HEAD",
             "let go",
@@ -1151,16 +1152,19 @@ fn a_hand_push_takes_its_turn_then_fetches_rebases_and_pushes() {
         w.holds,
         [("push to main".to_string(), "pushes to main".to_string())]
     );
+    assert_eq!(
+        w.doors,
+        [("landing by hand".to_string(), "lands on main".to_string())]
+    );
     assert_eq!(w.said, ["  pushed item to main"]);
 }
 
 #[test]
 fn a_hand_push_that_clashes_pushes_nothing_and_names_the_files() {
     let mut w = kit();
-    w.clash = vec!["a.rs".into(), "b.md".into()];
+    w.clashes = vec![vec!["a.rs".into(), "b.md".into()]];
     assert_eq!(shipkit::hand_push(&mut w), 1);
-    assert!(w.steps_of("push HEAD").is_empty(), "{:?}", w.steps);
-    assert_eq!(w.steps[w.steps.len() - 2..], ["rebase", "leave"]);
+    assert_eq!(w.steps, ["fetch", "head", "rebase"]);
     assert_eq!(
         w.said,
         ["  the rebase on main clashes in a.rs, b.md: rebase undone, nothing pushed"]
@@ -1168,7 +1172,8 @@ fn a_hand_push_that_clashes_pushes_nothing_and_names_the_files() {
 }
 
 fn hand_push_moved(files: &[&str]) -> Kit {
-    let mut w = moved(files);
+    let mut w = kit();
+    w.changed = files.iter().map(std::string::ToString::to_string).collect();
     w.here_heads = vec!["item".into(), "item'".into()];
     w
 }
@@ -1180,15 +1185,7 @@ fn a_hand_push_whose_rebased_commit_fails_cargo_pushes_nothing() {
     assert_eq!(shipkit::hand_push(&mut w), 1);
     assert_eq!(
         w.steps,
-        [
-            "enter",
-            "fetch",
-            "head",
-            "rebase",
-            "head",
-            "cargo full item'",
-            "leave"
-        ]
+        ["fetch", "head", "rebase", "head", "cargo full item'"]
     );
     assert_eq!(
         w.said,
@@ -1214,25 +1211,129 @@ fn hand_push_of_code() -> Kit {
 }
 
 #[test]
-fn a_hand_push_of_code_with_no_green_check_runs_the_full_check_before_it_takes_the_ship_lock() {
+fn a_hand_push_of_code_with_no_green_check_runs_the_full_check_once_before_its_turn() {
     let mut w = hand_push_of_code();
     assert_eq!(shipkit::hand_push(&mut w), 0);
     assert_eq!(w.ci_calls, ["item"]);
     assert_eq!(
         w.steps,
         [
-            "enter",
             "fetch",
             "head",
             "rebase",
             "head",
             "cargo full item",
+            "enter",
+            "fetch",
             "hold",
             "push HEAD",
             "let go",
             "leave"
         ]
     );
+    assert_eq!(w.hand_pushed, ["item"]);
+}
+
+fn hand_push_whose_main_moves_while_it_waits() -> Kit {
+    let mut w = hand_push_of_code();
+    w.ancestors = vec![false];
+    w.here_heads = vec!["item".into(), "item".into(), "item'".into()];
+    w
+}
+
+fn after_enter(w: &Kit) -> Vec<&str> {
+    let at = w.steps.iter().position(|s| s == "enter").unwrap();
+    w.steps[at + 1..].iter().map(String::as_str).collect()
+}
+
+#[test]
+fn a_hand_push_whose_main_moved_by_code_is_checked_again_in_its_turn() {
+    let mut w = hand_push_whose_main_moves_while_it_waits();
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert_eq!(
+        after_enter(&w),
+        [
+            "fetch",
+            "rebase",
+            "head",
+            "cargo full item'",
+            "hold",
+            "push HEAD",
+            "let go",
+            "leave"
+        ]
+    );
+    assert_eq!(w.ci_calls, ["item", "item'"]);
+    assert_eq!(w.hand_pushed, ["item'"]);
+    assert_eq!(w.said, ["  pushed item' to main"]);
+}
+
+#[test]
+fn a_hand_push_whose_main_moved_by_words_is_rebased_in_its_turn_and_not_checked_again() {
+    let mut w = hand_push_whose_main_moves_while_it_waits();
+    w.changed_ranges = vec![("item..item'".into(), vec!["docs/a.md".into()])];
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert_eq!(
+        after_enter(&w),
+        [
+            "fetch",
+            "rebase",
+            "head",
+            "hold",
+            "push HEAD",
+            "let go",
+            "leave"
+        ]
+    );
+    assert_eq!(w.ci_calls, ["item"]);
+    assert_eq!(w.hand_pushed, ["item'"]);
+}
+
+#[test]
+fn a_hand_push_whose_check_in_its_turn_is_red_pushes_nothing() {
+    let mut w = hand_push_whose_main_moves_while_it_waits();
+    w.cargos = vec![vec![], vec!["clippy".into()]];
+    assert_eq!(shipkit::hand_push(&mut w), 1);
+    assert_eq!(
+        after_enter(&w),
+        ["fetch", "rebase", "head", "cargo full item'", "leave"]
+    );
+    assert_eq!(
+        w.said,
+        [
+            "  item' fails cargo: clippy",
+            "  the full check did not pass: nothing pushed"
+        ]
+    );
+}
+
+#[test]
+fn a_hand_push_that_clashes_in_its_turn_pushes_nothing_and_names_the_files() {
+    let mut w = hand_push_whose_main_moves_while_it_waits();
+    w.clashes = vec![vec![], vec!["a.rs".into(), "b.md".into()]];
+    assert_eq!(shipkit::hand_push(&mut w), 1);
+    assert_eq!(after_enter(&w), ["fetch", "rebase", "leave"]);
+    assert_eq!(
+        w.said,
+        ["  the rebase on main clashes in a.rs, b.md: rebase undone, nothing pushed"]
+    );
+}
+
+#[test]
+fn a_hand_push_pushes_the_commit_it_checked_not_one_added_while_it_waited() {
+    let mut w = hand_push_of_code();
+    w.here_heads = vec!["item".into(), "item".into(), "later".into()];
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert_eq!(w.ci_calls, ["item"]);
+    assert_eq!(w.hand_pushed, ["item"]);
+    assert_eq!(w.said, ["  pushed item to main"]);
+}
+
+#[test]
+fn a_hand_push_runs_cargo_in_a_folder_of_its_own() {
+    let lane = HandPush::lane("0123456789abcdef");
+    assert_eq!(lane.who, "a push by hand");
+    assert_eq!(lane.fix, format!("hand-0123456-{}", std::process::id()));
 }
 
 #[test]
@@ -1243,8 +1344,7 @@ fn a_hand_push_whose_full_check_is_red_names_the_tests_and_pushes_nothing() {
         log: "/t/ci.log".into(),
     }];
     assert_eq!(shipkit::hand_push(&mut w), 1);
-    assert!(w.steps_of("push HEAD").is_empty(), "{:?}", w.steps);
-    assert!(w.steps_of("hold").is_empty(), "{:?}", w.steps);
+    assert_eq!(w.steps, ["fetch", "head", "rebase", "head"]);
     assert_eq!(
         w.said,
         [
@@ -1436,7 +1536,7 @@ fn a_hand_push_rebases_over_an_uncommitted_edit() {
         tools: clone.join("dev"),
     };
     assert!(here.rebase().is_ok());
-    assert!(here.push());
+    assert!(here.push(&here.head()));
 
     assert_eq!(
         queueworld::git(&origin, &["log", "-1", "--format=%P %s", "main"]),
@@ -1449,6 +1549,49 @@ fn a_hand_push_rebases_over_an_uncommitted_edit() {
     assert_eq!(
         queueworld::git(&clone, &["status", "--porcelain", "item.txt"]),
         "M item.txt"
+    );
+}
+
+#[test]
+fn a_hand_push_puts_the_given_commit_on_main_not_a_later_head() {
+    let queueworld::World { origin, clone, .. } = queueworld::ready("hand-push-later-head");
+    let commit = |subject: &str| {
+        fs::write(clone.join("item.txt"), format!("{subject}\n")).unwrap();
+        queueworld::git(&clone, &["add", "-A"]);
+        queueworld::git(&clone, &["commit", "-q", "-m", subject]);
+        queueworld::git(&clone, &["rev-parse", "HEAD"])
+    };
+    let checked = commit("The commit that was checked");
+    let later = commit("A commit added while the push waited");
+
+    let here = Here {
+        dir: clone.clone(),
+        tools: clone.join("dev"),
+    };
+    assert!(here.push(&checked));
+
+    assert_eq!(queueworld::git(&origin, &["rev-parse", "main"]), checked);
+    assert_eq!(here.head(), later);
+}
+
+#[test]
+fn a_hand_push_with_no_commit_to_name_leaves_main_where_it_was() {
+    let queueworld::World { origin, clone, .. } = queueworld::ready("hand-push-no-commit");
+    queueworld::git(&origin, &["config", "receive.denyDeleteCurrent", "ignore"]);
+    let main = queueworld::git(&origin, &["rev-parse", "main"]);
+
+    let here = Here {
+        dir: clone.clone(),
+        tools: clone.join("dev"),
+    };
+    assert!(!here.push(""));
+
+    assert_eq!(
+        queueworld::git(
+            &origin,
+            &["for-each-ref", "--format=%(objectname)", "refs/heads/main"]
+        ),
+        main
     );
 }
 

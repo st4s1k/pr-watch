@@ -103,7 +103,7 @@ and its line in the list, in one commit). What shipped: `CHANGELOG.md` and
   numbers on this Mac and refuses them too, and phone numbers: in a test or a doc, invent both.
   Pre-commit and commit-msg also refuse any quote of the maintainer added to markdown files or commit messages.
   Pre-commit strips `originSessionId:` and `modified:` lines from staged `dev/memory/*.md` frontmatter.
-- Push: `prw-dev run hand-push`. It waits its turn at the landing lock, then fetches, rebases with `--autostash`, checks the commit in full (the cloud's check, else cargo here) and pushes HEAD to main under the ship lock. Never force-push.
+- Push: `prw-dev run hand-push`. It fetches, rebases with `--autostash` and checks the commit in full (the cloud's check, else cargo here), then takes its turn at the landing lock, checks again only when main moved, and pushes the checked commit to main under the ship lock. Never force-push.
 
 ### Release
 

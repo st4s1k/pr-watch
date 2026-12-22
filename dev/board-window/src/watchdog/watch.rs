@@ -123,8 +123,7 @@ impl<'a> Watch<'a> {
         self.guarded("health look", || {
             HealthLook::run(self.clock, self.state, self.health);
         });
-        self.guarded("systems look", || {
-            Daily::systems_due(self.clock, self.state, self.sessions, self.releases);
+        self.guarded("daily look", || {
             Daily::finder_due(self.clock, self.state, self.sessions, self.releases);
             Daily::optimizer_due(self.clock, self.state, self.sessions, self.releases);
             Daily::docs_due(self.clock, self.state, self.sessions, self.releases);

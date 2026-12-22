@@ -7,6 +7,7 @@ pub mod slept;
 pub mod sonarlook;
 pub mod state;
 pub mod suite;
+pub mod systems;
 pub mod world;
 pub mod yielding;
 
@@ -21,16 +22,19 @@ use crate::Error;
 use actions::{ActionsRun, ActionsSuite};
 use bugs::{BugWorld, Failed, Found};
 use item::Item;
-use jiff::Zoned;
+use jiff::tz::TimeZone;
+use jiff::{ToSpan, Zoned};
 use lock::Lock;
 use sonarlook::{SonarLook, SonarWorld};
 use state::Step;
 use std::path::Path;
 use suite::{End, Ran, SuiteEnd};
+use systems::{SystemsReport, SystemsWorld};
 use world::Real;
 
 pub const NAP: u64 = 120;
 pub const STALE: i64 = 10;
+const NIGHT_ENDS_BY_UTC: i64 = 9;
 pub const NEW_CODE: &str = "tests: its code changed: it starts again on the new files";
 
 pub trait JobWorld {
@@ -39,7 +43,7 @@ pub trait JobWorld {
     fn add(&mut self, item: &Item, lane: &str) -> (bool, String);
 }
 
-pub trait TestsWorld: BugWorld + SonarWorld {
+pub trait TestsWorld: BugWorld + SonarWorld + SystemsWorld {
     fn stopped(&mut self) -> bool;
     fn paused(&mut self) -> bool;
     fn nap(&mut self, seconds: u64);
@@ -66,13 +70,14 @@ pub trait TestsWorld: BugWorld + SonarWorld {
     fn actions_suite(&mut self, _sha: &str) -> ActionsSuite {
         ActionsSuite::Unavailable("no actions".to_string())
     }
-    fn latest_actions_run(&mut self) -> Option<ActionsRun> {
-        None
+    fn latest_actions_run(&mut self) -> Result<Option<ActionsRun>, Error> {
+        Ok(None)
     }
     fn seen_actions_run(&mut self) -> String {
         String::new()
     }
     fn mark_actions_run(&mut self, _id: &str) {}
+    fn say_once(&mut self, line: &str);
     fn suite_runs(&mut self) -> bool;
 }
 
@@ -307,17 +312,39 @@ impl TestsJob {
     }
 
     fn read_actions(w: &mut dyn TestsWorld) {
-        let Some(run) = w.latest_actions_run() else {
-            return;
+        let run = match w.latest_actions_run() {
+            Ok(Some(run)) => run,
+            Ok(None) => return,
+            Err(why) => {
+                let day = w.now().date();
+                return w.say_once(&format!("tests {day}: {why}"));
+            }
         };
+        Self::say_missing_night(w, &run);
         if run.id.is_empty() || run.id == w.seen_actions_run() {
             return;
         }
+        Self::tell_night(w, &run);
         w.mark_actions_run(&run.id);
+    }
+
+    fn say_missing_night(w: &mut dyn TestsWorld, run: &ActionsRun) {
+        let utc = w.now().with_time_zone(TimeZone::UTC);
+        let due = utc.saturating_sub(NIGHT_ENDS_BY_UTC.hours()).date();
+        if run.night < due {
+            w.say_once(&format!(
+                "tests: no nightly run of {due} has ended at GitHub by 0{NIGHT_ENDS_BY_UTC}:00 UTC, the last is of {}",
+                run.night
+            ));
+        }
+    }
+
+    fn tell_night(w: &mut dyn TestsWorld, run: &ActionsRun) {
+        SystemsReport::tell(w, run);
         let tag = format!("main {}", short(&run.sha));
         if run.incomplete {
             w.say(&format!(
-                "tests {tag}: GitHub Actions did not complete: skipped"
+                "tests {tag}: macOS did not complete on GitHub Actions: skipped"
             ));
             return;
         }
@@ -326,11 +353,13 @@ impl TestsJob {
             let count = run
                 .tests
                 .map_or(String::new(), |n| format!(" (Ran {n} tests)"));
-            w.say(&format!("tests {tag}: GitHub Actions passed{count}"));
+            w.say(&format!(
+                "tests {tag}: macOS passed on GitHub Actions{count}"
+            ));
             w.tests_job(Step::Passed, &tag, "");
         } else {
             w.say(&format!(
-                "tests {tag}: GitHub Actions failed ({})",
+                "tests {tag}: macOS failed on GitHub Actions ({})",
                 run.failed.len()
             ));
             if run.failed.is_empty() {

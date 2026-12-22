@@ -1,4 +1,4 @@
-use crate::cmds::systemsrun::Step;
+use crate::githubrun::Step;
 
 const SETUP_STEPS: [&str; 5] = [
     "Set up job",

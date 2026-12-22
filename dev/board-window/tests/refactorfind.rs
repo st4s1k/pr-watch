@@ -1,3 +1,5 @@
+use crate::queueworld::{files, ready};
+use prw_dev::cmds::queueadd::add_job;
 use prw_dev::cmds::refactorfind::{
     counted_files, find_item, finder_pass, functions_of, lints_of, read_answer, read_prompt,
     repaired_of, unused_of, worst_crates, worst_first, FinderWorld, Kind, Measure, CLIPPY_ARGS,
@@ -689,4 +691,32 @@ fn read_prompt_names_repaired_files_and_tells_the_read_to_start_with_them() {
     let other_section = prompt.split("- other:").nth(1).expect("other section");
     assert!(guard_section.contains("Read the repaired files first, in that order."));
     assert!(!other_section.contains("Read the repaired files first, in that order."));
+}
+
+#[test]
+fn a_found_item_is_queued_once_even_when_its_number_moved() {
+    let w = ready("refactorfind-add");
+    std::fs::write(
+        w.clone.join("DECISIONS.md"),
+        "- **[The Refactor lane makes the code better and changes no behaviour (2026-11-08).](decisions/the-refactor-lane-makes-the-code-better-and.md)** — 2026-11-08\n",
+    )
+    .unwrap();
+    let lint = Measure {
+        kind: Kind::Lint,
+        what: "clippy::too_many_lines".to_string(),
+        number: 14,
+    };
+    let (_, _, text) = find_item(&lint, "2026-11-08 04:12").unwrap();
+    let (ok, said) = add_job(&w.q, &text, "refactor", false);
+    assert!(ok && said.starts_with("refactor place 1 of 1"), "{said}");
+    assert_eq!(
+        files(&w.q, "refactor"),
+        ["clear-the-clippy-pedantic-lint-clippy-to.json"]
+    );
+    let (ok, said) = add_job(&w.q, &text, "refactor", false);
+    assert!(!ok && said.starts_with("not queued:"), "{said}");
+    let moved = Measure { number: 15, ..lint };
+    let (_, _, text) = find_item(&moved, "2026-11-09 04:12").unwrap();
+    let (ok, said) = add_job(&w.q, &text, "refactor", false);
+    assert!(!ok && said.contains("already queued"), "{said}");
 }

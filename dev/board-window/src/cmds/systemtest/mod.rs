@@ -2,9 +2,9 @@ pub mod awaited;
 mod world;
 
 use super::brokentests::Broken;
-use super::systemsrun::error_beside_tests;
 use crate::actionsapi::{EndedRun, Job};
 use crate::error::Error;
+use crate::githubrun::error_beside_tests;
 use crate::ship::{cicheck, short};
 use crate::signals::Signals;
 use crate::testsjob::actions;

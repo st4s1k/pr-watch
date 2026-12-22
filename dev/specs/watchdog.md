@@ -135,11 +135,6 @@ A problem's key holds no time (`dev: <rule>: <what>`, `app: <id>: <level>`). `st
 Each new key is told once, one line, in one message to `pr-watch-dev`; one that clears leaves `told` and is told again when it
 comes back. One row for each key: a new key keeps the time of its log line, else the time of the first look. A parked or clone problem holds only while the item is parked or the clone lacks main. A lane with some of its workers down is one row, "Tools: 1 of 3 workers running", only while the watchdog restarts them (amber); a worker down with no restart has its own lane row. A read that fails is one queue.log line, "watchdog: health: <why>", said again only when it changes. A chat not reached is one line on each look that has something to tell.
 
-## The three systems' run
-
-The watchdog starts `prw-dev run systems-day` after each release, at the first look after a new tag (`daily.rs`; `state/.watchdog-systems` keeps when it last started; its own Pause `systems` holds it)
-in session `pr-watch-systems`, with the Refactor lane's tag in queue.log. It never waits for the run. Checking on the github.com copy takes up to an hour when a machine is off (decided on 2026-10-29 in the five picks and split). A Refactor item ships on this Mac's cargo, and other systems run after each release on main's head. `board-window/src/cmds/systemsday.rs` fetches origin/main and runs `systems_check` on its head when it changed a file under `crates/` since the last run (`state/.systems-day` keeps that head; none yet: every file of `crates/`). A system that fails is one line, "systems <sha7>: fails on windows", which the dev board turns into one amber notification for each system and sha; one that does not answer is "systems <sha7>: no answer from linux (log …)" and nothing more. A fix item in the Bugs lane (S · bug, titled "windows fails on <sha7>.", queue-add `--force`) is queued for each red system only when `QUEUE_FIX_ITEMS` in `cmds/systemsday.rs` is on. It stays off to keep Mac progress first. A run that dies keeps no head, so the next day runs it again; a second run on the same sha asks and queues nothing. A look that throws is one line, "watchdog: systems look failed (<why>)".
-
 ## The build files' net
 
 Each look runs `target-sweep net` (README.md, "Build files"), at most hourly. It deletes a work folder's or agent

@@ -1,6 +1,5 @@
 pub mod agentspan;
 pub mod artifact;
-pub mod brokenlist;
 pub mod brokentests;
 pub mod buildcost;
 pub mod chatsize;
@@ -53,8 +52,6 @@ pub mod streamspan;
 pub mod strings;
 pub mod survived;
 pub mod switches;
-pub mod systemsday;
-pub mod systemsrun;
 pub mod systemtest;
 pub mod targetsweep;
 pub mod testsweep;
@@ -110,7 +107,6 @@ const HELP: &[(&str, &str, &str)] = &[
     ("sonar-rescan", "[--quiet] [--project <key>] [--dir <path>] [--only <a,b>]", "scans origin/main (or a folder) into the local SonarQube and prints the open Reliability, Security and Maintainability counts and the gate; --quiet: the scan only; exit 3: Docker or the server is down, 1: the scan failed."),
     ("linux-test", "<worktree> ['<nextest filter>']", "tests the folder's HEAD on GitHub's Linux; uncommitted changes are not tested, and nothing runs on this Mac.\nWithout a filter: the landing check's own steps. HEAD goes to a branch ci/check/linux-test-<lane>-<folder>-<hash> (through the pre-push strings check), which starts linux-check.yml; the files changed since main choose its jobs.\nWith a filter: only those tests of the app's workspace, through rust.yml, on a branch linux-test/<lane>-<folder>-<hash>.\nThe branch is always removed, and a stop cancels the run. Prints the failed and hung tests with their messages. A call waits up to 8 minutes; the run goes in the pr-watch-session prw-linux-test-<lane>-<folder>-<hash>.\nLast line: Linux: green, fails, timed out, stopped or skipped, or still running. Exit 0 green, 1 not, 3 still running: run the same line again.\nThe whole log of the last run is in state/prw-linux-test-<lane>-<folder>-<hash>.out. <folder> is cut to its first 20 letters: the session name is part of a socket path of at most 103 bytes. A worktree's own prw-dev keeps its sessions inside its target, so the path is too long whatever the folder name: run it with the prw-dev on PATH."),
     ("windows-test", "<worktree> '<nextest filter>'", "the chosen tests of the folder's HEAD on GitHub's Windows: linux-test with a filter, on a branch windows-test/<lane>-<folder>-<hash> and in the pr-watch-session prw-windows-test-<lane>-<folder>-<hash>. Same waiting, last lines (Windows: green, ...) and exit codes. GitHub refuses the dispatch (422) while the folder's rust.yml has no inputs: rebase onto main first. The whole log of the last run is in state/prw-windows-test-<lane>-<folder>-<hash>.out."),
-    ("systems-day", "", "the three systems' run on main's head, when it changed crates/ since the last one: a system that fails is a\nline in the log and a devboard notification (and a fix item in the App bugs lane when QUEUE_FIX_ITEMS in cmds/systemsday.rs is on),\none that is silent a line in the log. The watchdog starts it after each release (a new tag), in session pr-watch-systems."),
     ("refactor-find", "", "the Refactor lane's finder pass: with under 3 Refactor items queued, the worst code-health measures (long and complex functions, unused dependencies, clippy pedantic lints, and biggest files) fill the lane to 3, each item with its gain as a number, and once a week a session reads the three worst crates (Refactor finder in Jobs).\nThe watchdog starts it once a day, in session pr-watch-finder."),
     ("optimizer", "[start]", "the daily Optimizer pass: updates state/perf-scorecard.json, checks shipped fixes, opens S-bug tools items for failing steps and hook refusals, digs the top bottleneck, and auto-queues up to 2 dev-only tools items at high priority (Optimizer in Jobs). start: the devboard's Run now in session pr-watch-optimizer."),
     ("tests", "", "the tests job: each new release tested beside the builds, one at a time; what still fails in the rerun is queued for the tests runner.\nIts state is in state/tests-job.json. start starts it."),
@@ -340,7 +336,6 @@ pub fn main(args: &[String]) -> i32 {
         "dev-edition" => return devedition::DevEdition::main(&tools, &args[1..]),
         "linux-test" => return systemtest::System::Linux.main(&tools, &args[1..]),
         "windows-test" => return systemtest::System::Windows.main(&tools, &args[1..]),
-        "systems-day" => return systemsday::main(&tools),
         "refactor-find" => return refactorfind::main(&tools),
         "optimizer" => return optimizer::main(&tools, &args[1..]),
         "tests" => return crate::testsjob::TestsJob::main(&tools),

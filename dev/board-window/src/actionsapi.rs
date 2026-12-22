@@ -1,6 +1,6 @@
-use crate::cmds::systemsrun::{Step, COPY};
 use crate::error::Error;
 use crate::github::Github;
+use crate::githubrun::{Step, COPY};
 use reqwest::Method;
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -29,15 +29,7 @@ impl Job {
             name: word(job, "name"),
             done: job["status"] == "completed",
             conclusion: word(job, "conclusion"),
-            steps: job["steps"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .map(|step| Step {
-                    name: word(step, "name"),
-                    conclusion: word(step, "conclusion"),
-                })
-                .collect(),
+            steps: Step::all_of(job),
         }
     }
 }
@@ -60,10 +52,9 @@ impl ActionsApi {
     }
 
     pub fn runs(&self, workflow: &str, commit: &str, branch: &str) -> Result<Vec<String>, Error> {
-        let json = self.read(&format!(
-            "workflows/{workflow}/runs?head_sha={commit}&branch={branch}&per_page=20"
-        ))?;
-        Ok(list(&json, "workflow_runs")?
+        let query = format!("head_sha={commit}&branch={branch}&per_page=20");
+        Ok(self
+            .runs_of(workflow, &query)?
             .iter()
             .filter(|run| {
                 run["head_branch"]
@@ -72,6 +63,11 @@ impl ActionsApi {
             })
             .filter_map(id_of)
             .collect())
+    }
+
+    pub fn runs_of(&self, workflow: &str, query: &str) -> Result<Vec<Value>, Error> {
+        let json = self.read(&format!("workflows/{workflow}/runs?{query}"))?;
+        list(&json, "workflow_runs").cloned()
     }
 
     pub fn jobs(&self, run: &str) -> Result<Vec<Job>, Error> {
@@ -90,9 +86,9 @@ impl ActionsApi {
         }))
     }
 
-    pub fn log(&self, job: &str) -> Result<String, Error> {
+    pub fn log(&self, job: &str) -> Result<Option<String>, Error> {
         self.github
-            .get(HOST, &path(&format!("jobs/{job}/logs")), LOG_WAIT)
+            .get_optional(HOST, &path(&format!("jobs/{job}/logs")), LOG_WAIT)
     }
 
     pub fn dispatch(&self, workflow: &str, branch: &str, inputs: &Value) -> Result<(), Error> {
@@ -112,7 +108,8 @@ impl ActionsApi {
 
     fn read(&self, what: &str) -> Result<Value, Error> {
         let printed = self.github.get(HOST, &path(what), API_WAIT)?;
-        Ok(serde_json::from_str(&printed)?)
+        serde_json::from_str(&printed)
+            .map_err(|why| Error::Unread(format!("bad github json: {why}")))
     }
 
     fn post(&self, what: &str, body: Option<&Value>) -> Result<(), Error> {
@@ -136,7 +133,7 @@ fn word(value: &Value, key: &str) -> String {
     value[key].as_str().unwrap_or("").to_string()
 }
 
-fn id_of(value: &Value) -> Option<String> {
+pub fn id_of(value: &Value) -> Option<String> {
     value["id"]
         .as_u64()
         .map(|id| id.to_string())

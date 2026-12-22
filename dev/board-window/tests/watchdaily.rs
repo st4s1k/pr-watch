@@ -3,7 +3,7 @@ use crate::watchkit;
 use prw_dev::cmds::docsweep::sweep::DOCS_SWEEP;
 use prw_dev::loops::digs::DIG;
 use prw_dev::reader::jobclock;
-use prw_dev::watchdog::daily::{Daily, SWEEP, SYSTEMS};
+use prw_dev::watchdog::daily::{Daily, SWEEP};
 use prw_dev::watchdog::trouble::CUT;
 use shipkit::kit;
 use watchkit::*;
@@ -321,72 +321,6 @@ fn a_paused_optimizer_starts_nothing() {
     assert_eq!(w.started, Vec::<String>::new());
     w.holds.paused.clear();
     watchkit::optimizer_due(&mut w);
-    assert_eq!(w.started.len(), 1);
-}
-
-#[test]
-fn a_paused_systems_check_waits_for_resume() {
-    let mut w = paused(
-        "systems",
-        Made {
-            tag_at: NOW - 3600,
-            ..world()
-        },
-    );
-    w.set(
-        ".watchdog-systems",
-        &format!("{}\n", NOW - 3 * DAY.cast_signed()),
-    );
-    watchkit::systems_due(&mut w);
-    assert_eq!(w.started, Vec::<String>::new());
-    w.holds.paused.clear();
-    watchkit::systems_due(&mut w);
-    assert_eq!(w.started.len(), 1);
-    assert!(
-        w.started[0].starts_with(SYSTEMS) && w.started[0].ends_with("systems-day"),
-        "{:?}",
-        w.started
-    );
-}
-
-fn systems_world(tag_at: i64) -> Made {
-    let mut w = Made { tag_at, ..world() };
-    w.set(
-        ".watchdog-systems",
-        &format!("{}\n", NOW - 3 * DAY.cast_signed()),
-    );
-    w
-}
-
-#[test]
-fn the_systems_check_starts_after_a_new_tag() {
-    let mut w = systems_world(NOW - 3600);
-    watchkit::systems_due(&mut w);
-    assert_eq!(w.started.len(), 1);
-    assert_eq!(
-        w.file(".watchdog-systems"),
-        format!("{NOW}\n"),
-        "the start is kept"
-    );
-    let mut old = systems_world(NOW - 4 * DAY.cast_signed());
-    watchkit::systems_due(&mut old);
-    assert!(old.started.is_empty(), "no new tag");
-    let mut evening = Made {
-        now: NOW - NOW % 86400 + 18 * 3600 + 40 * 60,
-        ..systems_world(NOW - 4 * DAY.cast_signed())
-    };
-    watchkit::systems_due(&mut evening);
-    assert!(evening.started.is_empty(), "the clock does not start it");
-}
-
-#[test]
-fn a_run_going_starts_no_second() {
-    let mut w = systems_world(NOW - 3600);
-    w.tmux.insert(SYSTEMS.into());
-    watchkit::systems_due(&mut w);
-    assert_eq!(w.started, Vec::<String>::new());
-    w.tmux.remove(SYSTEMS);
-    watchkit::systems_due(&mut w);
     assert_eq!(w.started.len(), 1);
 }
 

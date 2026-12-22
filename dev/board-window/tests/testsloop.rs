@@ -1,10 +1,11 @@
 use crate::common::serve_http;
 use crate::queueworld;
-use jiff::civil::date;
+use jiff::civil::{date, Date};
 use jiff::tz::TimeZone;
 use jiff::Zoned;
+use prw_dev::cmds::brokentests::{Bad, Broken};
 use prw_dev::cmds::sonarissues::Issue;
-use prw_dev::cmds::systemsrun::{Step as ActionsStep, COPY};
+use prw_dev::githubrun::{Step as ActionsStep, COPY};
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::{Hold, MacWait};
 use prw_dev::ship::suite::Suite;
@@ -18,6 +19,7 @@ use prw_dev::testsjob::lock::Lock;
 use prw_dev::testsjob::sonarlook::{Scan, Seen, SonarWorld};
 use prw_dev::testsjob::state::{JobFile, Step};
 use prw_dev::testsjob::suite::Ran;
+use prw_dev::testsjob::systems::{Answer, OpenBug, System, SystemAnswer, SystemsWorld};
 use prw_dev::testsjob::{JobWorld, Look, TestsJob, TestsWorld, NEW_CODE};
 use prw_dev::Error;
 use serde_json::json;
@@ -31,6 +33,8 @@ use std::time::Duration;
 
 const SHA: &str = "abc1234def5678";
 const LOG: &str = "/t/sessions/suite-abc1234.log";
+const SYSTEMS_LOG: &str = "/t/sessions/systems-abc1234-2026-10-07.log";
+const NIGHT: Date = date(2026, 10, 7);
 const FAILS: &str = "        FAIL [   0.9s] ( 3/9) prw::testsuite status::the_x\n--- STDERR ---\nthread 'status::the_x' panicked at src/a.rs:1:1:\nleft is not right\n     Summary [ 1.0s] 9 tests run: 8 passed, 1 failed";
 
 const PAGE_FAILS: &str = "        FAIL [   0.9s] ( 3/9) ticket-workflow::testsuite chrome::ui_kit::the_ui_kit_renders_clean_in_every_theme\n--- STDERR ---\nthread 'the_ui_kit' panicked at src/a.rs:1:1:\nleft is not right\n     Summary [ 1.0s] 9 tests run: 8 passed, 1 failed";
@@ -77,6 +81,8 @@ struct Made {
     calls: Vec<String>,
     actions_suite_result: Option<ActionsSuite>,
     actions_run: Option<ActionsRun>,
+    unread_run: Option<String>,
+    said_once: String,
     seen_actions: String,
     suite_runs: bool,
 }
@@ -101,6 +107,8 @@ fn made() -> Made {
         calls: vec![],
         actions_suite_result: None,
         actions_run: None,
+        unread_run: None,
+        said_once: String::new(),
         seen_actions: String::new(),
         suite_runs: false,
     }
@@ -186,6 +194,44 @@ impl SonarWorld for Made {
     fn sonar_line(&mut self, _: &str) {}
 }
 
+fn systems_log(w: &queueworld::World, sha: &str) -> String {
+    let name = format!("systems-{}-{NIGHT}.log", &sha[..7]);
+    w.tmp.join(name).display().to_string()
+}
+
+impl SystemsWorld for Made {
+    fn listed(&mut self, _: System) -> Result<Vec<String>, Error> {
+        Ok(vec![])
+    }
+    fn list(&mut self, system: System, names: &[String]) {
+        self.calls
+            .push(format!("list {} {}", system.name(), names.join(",")));
+    }
+    fn list_path(&mut self, _: System) -> String {
+        String::new()
+    }
+    fn topic_open(&mut self, _: &str) -> bool {
+        false
+    }
+    fn open_topic(&mut self, _: &str, _: &str, _: &str) -> (bool, String) {
+        unreachable!("no night here has more than ten new tests")
+    }
+    fn open_bugs(&mut self) -> Vec<OpenBug> {
+        vec![]
+    }
+}
+
+fn night(windows: Answer, linux: Answer, macos: Answer) -> Vec<SystemAnswer> {
+    [
+        (System::Windows, windows),
+        (System::Linux, linux),
+        (System::Macos, macos),
+    ]
+    .into_iter()
+    .map(|(system, answer)| SystemAnswer { system, answer })
+    .collect()
+}
+
 impl TestsWorld for Made {
     fn stopped(&mut self) -> bool {
         self.stopped
@@ -258,8 +304,17 @@ impl TestsWorld for Made {
             .clone()
             .unwrap_or_else(|| ActionsSuite::Unavailable("no actions".to_string()))
     }
-    fn latest_actions_run(&mut self) -> Option<ActionsRun> {
-        self.actions_run.clone()
+    fn latest_actions_run(&mut self) -> Result<Option<ActionsRun>, Error> {
+        match &self.unread_run {
+            Some(why) => Err(Error::Unread(why.clone())),
+            None => Ok(self.actions_run.clone()),
+        }
+    }
+    fn say_once(&mut self, line: &str) {
+        if self.said_once != line {
+            self.said_once = line.to_string();
+            self.say(line);
+        }
     }
     fn seen_actions_run(&mut self) -> String {
         self.seen_actions.clone()
@@ -527,12 +582,15 @@ fn a_look_at_a_failed_actions_run_queues_an_item_that_says_one_run() {
     w.scanned = "v1.2.3".into();
     w.actions_run = Some(ActionsRun {
         id: "9003".into(),
+        night: NIGHT,
         sha: SHA.into(),
         passed: false,
         incomplete: false,
         tests: Some(50),
         failed: vec!["FAIL prw::testsuite::status::the_x: left is not right".into()],
+        systems: vec![],
         log: LOG.into(),
+        systems_log: SYSTEMS_LOG.into(),
     });
     assert!(matches!(w.look(), Look::Nap));
     assert_eq!(w.did("add"), ["add bug-prw-testsuite-status-the-x tests"]);
@@ -669,12 +727,15 @@ fn look_queues_bugs_from_new_actions_run_once() {
     w.scanned = "v1.2.3".into();
     w.actions_run = Some(ActionsRun {
         id: "9001".into(),
+        night: NIGHT,
         sha: SHA.into(),
         passed: false,
         incomplete: false,
         tests: Some(50),
         failed: vec!["FAIL prw::testsuite::status::the_x: left is not right".into()],
+        systems: vec![],
         log: LOG.into(),
+        systems_log: SYSTEMS_LOG.into(),
     });
     assert!(matches!(w.look(), Look::Nap));
     assert_eq!(w.seen_actions, "9001");
@@ -695,12 +756,15 @@ fn look_queues_bugs_from_new_actions_run_once() {
     w.scanned = "v1.2.3".into();
     w.actions_run = Some(ActionsRun {
         id: "9002".into(),
+        night: NIGHT,
         sha: SHA.into(),
         passed: true,
         incomplete: false,
         tests: Some(90),
         failed: vec![],
+        systems: vec![],
         log: LOG.into(),
+        systems_log: SYSTEMS_LOG.into(),
     });
     assert!(matches!(w.look(), Look::Nap));
     assert_eq!(w.seen_actions, "9002");
@@ -708,7 +772,7 @@ fn look_queues_bugs_from_new_actions_run_once() {
     assert!(w
         .said
         .iter()
-        .any(|l| l.contains("GitHub Actions passed (Ran 90 tests)")));
+        .any(|l| l.contains("macOS passed on GitHub Actions (Ran 90 tests)")));
     assert_eq!(
         w.did("state"),
         [
@@ -745,12 +809,15 @@ fn a_finished_run_waits_while_a_lane_suite_runs_and_is_read_at_a_later_look() {
     w.scanned = "v1.2.3".into();
     w.actions_run = Some(ActionsRun {
         id: "9001".into(),
+        night: NIGHT,
         sha: SHA.into(),
         passed: false,
         incomplete: false,
         tests: Some(50),
         failed: vec!["FAIL prw::testsuite::status::the_x: left is not right".into()],
+        systems: vec![],
         log: LOG.into(),
+        systems_log: SYSTEMS_LOG.into(),
     });
     w.suite_runs = true;
     assert!(matches!(w.look(), Look::Nap));
@@ -1335,7 +1402,7 @@ fn actions_client_reuses_completed_run_and_latest_run_reads_main() {
                 "200 OK",
                 "application/json",
                 format!(
-                    r#"{{"workflow_runs":[{{"id":1105,"head_sha":"{sha_json}","status":"completed","conclusion":"failure","event":"schedule","head_repository":{{"full_name":"{COPY}"}}}}]}}"#
+                    r#"{{"workflow_runs":[{{"id":1105,"head_sha":"{sha_json}","status":"completed","conclusion":"failure","event":"schedule","created_at":"2026-10-07T03:12:00Z","head_repository":{{"full_name":"{COPY}"}}}}]}}"#
                 ),
             )
         } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/1105/jobs")) {
@@ -1379,32 +1446,50 @@ fn actions_client_reuses_completed_run_and_latest_run_reads_main() {
         &format!("refs/heads/{RELEASE_BRANCH}")
     ));
 
-    let seen = client.latest_run("1105", &mut |_| panic!("seen run should not write log"));
+    let seen = client
+        .latest_run("1105", &mut |_| panic!("seen run should not write log"))
+        .unwrap();
     assert_eq!(
         seen,
         Some(ActionsRun {
             id: "1105".into(),
+            night: NIGHT,
             sha: sha.clone(),
             passed: false,
             incomplete: false,
             tests: None,
             failed: vec![],
+            systems: vec![],
             log: String::new(),
+            systems_log: String::new(),
         })
     );
 
     let main_log = w.tmp.join("main.log");
-    let fresh = client.latest_run("", &mut |_| main_log.display().to_string());
+    let the_x = Broken {
+        fails: vec![Bad {
+            name: "prw::testsuite::status::the_x".into(),
+            error: "boom".into(),
+        }],
+        ..Broken::default()
+    };
+    let the_x_once = Answer::Broken(the_x);
+    let fresh = client
+        .latest_run("", &mut |_| main_log.display().to_string())
+        .unwrap();
     assert_eq!(
         fresh,
         Some(ActionsRun {
             id: "1105".into(),
-            sha,
+            night: NIGHT,
+            sha: sha.clone(),
             passed: false,
             incomplete: false,
             tests: None,
             failed: vec!["FAIL prw::testsuite::status::the_x: boom".into()],
+            systems: night(Answer::Silent, Answer::Silent, the_x_once),
             log: main_log.display().to_string(),
+            systems_log: systems_log(&w, &sha),
         })
     );
     done.store(true, Ordering::Relaxed);
@@ -1512,7 +1597,7 @@ fn latest_run_marks_incomplete_run_seen_without_queuing_or_refetching() {
                 "200 OK",
                 "application/json",
                 format!(
-                    r#"{{"workflow_runs":[{{"id":1108,"head_sha":"{sha_json}","status":"completed","conclusion":"failure","event":"schedule","head_repository":{{"full_name":"{COPY}"}}}}]}}"#
+                    r#"{{"workflow_runs":[{{"id":1108,"head_sha":"{sha_json}","status":"completed","conclusion":"failure","event":"schedule","created_at":"2026-10-07T03:12:00Z","head_repository":{{"full_name":"{COPY}"}}}}]}}"#
                 ),
             )
         } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/1108/jobs")) {
@@ -1540,32 +1625,42 @@ fn latest_run_marks_incomplete_run_seen_without_queuing_or_refetching() {
         Duration::from_millis(10),
     );
     let main_log = w.tmp.join("incomplete.log");
-    let fresh = client.latest_run("", &mut |_| main_log.display().to_string());
+    let fresh = client
+        .latest_run("", &mut |_| main_log.display().to_string())
+        .unwrap();
     assert_eq!(
         fresh,
         Some(ActionsRun {
             id: "1108".into(),
+            night: NIGHT,
             sha: sha.clone(),
             passed: false,
             incomplete: true,
             tests: None,
             failed: vec![],
+            systems: night(Answer::Silent, Answer::Silent, Answer::Silent),
             log: main_log.display().to_string(),
+            systems_log: systems_log(&w, &sha),
         })
     );
     assert_eq!(jobs_calls.load(Ordering::Relaxed), 1);
 
-    let second = client.latest_run("1108", &mut |_| panic!("seen run should not write log"));
+    let second = client
+        .latest_run("1108", &mut |_| panic!("seen run should not write log"))
+        .unwrap();
     assert_eq!(
         second,
         Some(ActionsRun {
             id: "1108".into(),
+            night: NIGHT,
             sha,
             passed: false,
             incomplete: false,
             tests: None,
             failed: vec![],
+            systems: vec![],
             log: String::new(),
+            systems_log: String::new(),
         })
     );
     assert_eq!(jobs_calls.load(Ordering::Relaxed), 1);
@@ -1590,7 +1685,233 @@ fn latest_run_marks_incomplete_run_seen_without_queuing_or_refetching() {
 }
 
 #[test]
-fn latest_run_reads_only_own_repo_and_own_events() {
+fn a_night_that_cut_only_windows_is_read_and_its_windows_tests_are_queued_once() {
+    let w = queueworld::ready("actions-windows-cut");
+    let sha = commit_file(&w.clone, "a.txt");
+    let sha_json = sha.clone();
+    let asked = AtomicUsize::new(0);
+    let (base, done, server) = serve_http(move |first| {
+        let runs = format!("GET /repos/{COPY}/actions/workflows/{WORKFLOW}/runs?branch=main");
+        let log = |id: u32| format!("GET /repos/{COPY}/actions/jobs/{id}/logs");
+        if first.starts_with(&runs) {
+            let run = json!({
+                "id": 1109,
+                "head_sha": sha_json,
+                "status": "completed",
+                "conclusion": "cancelled",
+                "event": "schedule",
+                "created_at": "2026-10-07T03:12:00Z",
+                "head_repository": { "full_name": COPY }
+            });
+            (
+                "200 OK",
+                "application/json",
+                json!({ "workflow_runs": [run] }).to_string(),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/1109/jobs")) {
+            let job = |id: u32, name: &str, conclusion: &str| json!({ "id": id, "name": name, "status": "completed", "conclusion": conclusion, "steps": [] });
+            let jobs = [
+                job(1, "linux", "success"),
+                job(2, "macos-1", "success"),
+                job(3, "windows", "cancelled"),
+                job(4, "macos-2", "success"),
+            ];
+            (
+                "200 OK",
+                "application/json",
+                json!({ "jobs": jobs }).to_string(),
+            )
+        } else if first.starts_with(&log(3)) && asked.fetch_add(1, Ordering::Relaxed) == 0 {
+            ("502 Bad Gateway", "text/plain", String::new())
+        } else if first.starts_with(&log(1)) {
+            ("404 Not Found", "text/plain", String::new())
+        } else if first.starts_with(&log(3)) {
+            (
+                "200 OK",
+                "text/plain",
+                "2026-12-13T03:01:00Z     Starting 9 tests across 1 binary\n2026-12-13T03:01:00Z         FAIL [ 0.5s] ( 1/9) prw::testsuite status::the_x\n2026-12-13T03:01:00Z      TIMEOUT [ 60.0s] ( 2/9) prw::testsuite status::the_y\n".into(),
+            )
+        } else if [2, 4].iter().any(|id| first.starts_with(&log(*id))) {
+            (
+                "200 OK",
+                "text/plain",
+                "2026-12-13T03:00:01Z      Summary [ 1.0s] 9 tests run: 9 passed\n".into(),
+            )
+        } else {
+            panic!("unexpected request: {first}");
+        }
+    });
+
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
+    let ship = ship_for(&w);
+    let log_path = w.tmp.join("cut.log");
+    let client = ActionsClient::new(&ship).with_test_options(
+        Duration::from_secs(2),
+        Duration::from_secs(5),
+        Duration::from_millis(10),
+    );
+    let unread = client.latest_run("", &mut |_| panic!("an unread night writes no log"));
+    let run = client
+        .latest_run("", &mut |_| log_path.display().to_string())
+        .unwrap();
+    done.store(true, Ordering::Relaxed);
+    server.join().unwrap();
+
+    let mut look = made();
+    look.scanned = "v1.2.3".into();
+    let why = unread.unwrap_err().to_string();
+    assert!(
+        why.starts_with("the nightly run of 2026-10-07 is not read yet: ")
+            && why.ends_with("actions/jobs/3/logs: HTTP 502"),
+        "{why}"
+    );
+    look.unread_run = Some(why.clone());
+    for _ in 0..2 {
+        assert!(matches!(look.look(), Look::Nap));
+    }
+    assert_eq!(look.calls, Vec::<String>::new(), "not seen, nothing queued");
+    assert_eq!(look.said, [format!("tests 2026-10-07: {why}")], "said once");
+
+    fs::write(&log_path, "the release suite writes over the suite log").unwrap();
+    let own_log = systems_log(&w, &sha);
+    assert_eq!(run.as_ref().map(|r| &r.systems_log), Some(&own_log));
+    assert!(fs::read_to_string(&own_log).unwrap().contains("the_x"));
+    look.unread_run = None;
+    look.actions_run = run;
+    assert!(matches!(look.look(), Look::Nap));
+    assert_eq!(look.seen_actions, "1109");
+    let adds = look.did("add");
+    assert_eq!(adds.len(), 1, "{:?}", look.said);
+    assert!(
+        adds[0].starts_with("add systems-windows-") && adds[0].ends_with(" bugs"),
+        "{adds:?}"
+    );
+    assert_eq!(
+        look.did("list windows"),
+        ["list windows prw::testsuite::status::the_x,prw::testsuite::status::the_y"]
+    );
+    let last = look.calls.last().map(String::as_str);
+    assert_eq!(last, Some("mark_actions 1109"), "seen only when told");
+    let state = look.did("state");
+    assert!(
+        state
+            .last()
+            .is_some_and(|s| s.starts_with("state passed main ")),
+        "macOS passed: {state:?}"
+    );
+
+    let said = format!(
+        "tests main {}: macOS passed on GitHub Actions (Ran 18 tests)",
+        &sha[..7]
+    );
+    assert_eq!(look.said.last(), Some(&said));
+
+    look.calls.clear();
+    look.said.clear();
+    assert!(matches!(look.look(), Look::Nap));
+    assert_eq!(look.calls, Vec::<String>::new(), "the run is seen");
+    assert_eq!(look.said, Vec::<String>::new());
+}
+
+#[test]
+fn a_list_of_runs_github_does_not_give_is_said_and_the_night_is_read_at_the_next_look() {
+    let w = queueworld::ready("actions-list-unread");
+    let asked = AtomicUsize::new(0);
+    let (base, done, server) = serve_http(move |first| {
+        if first.contains("/runs?branch=main") && asked.fetch_add(1, Ordering::Relaxed) == 0 {
+            ("502 Bad Gateway", "text/plain", String::new())
+        } else if first.contains("/runs?branch=main") {
+            let run = json!({
+                "id": 1110,
+                "head_sha": SHA,
+                "conclusion": "success",
+                "event": "schedule",
+                "created_at": "2026-10-07T03:12:00Z",
+                "head_repository": { "full_name": COPY }
+            });
+            (
+                "200 OK",
+                "application/json",
+                json!({ "workflow_runs": [run] }).to_string(),
+            )
+        } else {
+            panic!("unexpected request: {first}");
+        }
+    });
+
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
+    let ship = ship_for(&w);
+    let client = ActionsClient::new(&ship).with_test_options(
+        Duration::from_secs(2),
+        Duration::from_secs(5),
+        Duration::from_millis(10),
+    );
+    let read = || client.latest_run("1110", &mut |_| panic!("a seen run writes no log"));
+    let (unread, night) = (read(), read());
+    done.store(true, Ordering::Relaxed);
+    server.join().unwrap();
+
+    let why = unread.unwrap_err().to_string();
+    assert!(
+        why.starts_with("the list of nightly runs is not read: ") && why.ends_with("HTTP 502"),
+        "{why}"
+    );
+    assert_eq!(night.unwrap().map(|run| run.id), Some("1110".to_string()));
+
+    let mut look = made();
+    look.scanned = "v1.2.3".into();
+    look.unread_run = Some(why.clone());
+    for day in [7, 7, 8] {
+        look.now = at(day, 14, 41);
+        assert!(matches!(look.look(), Look::Nap));
+    }
+    assert_eq!(look.calls, Vec::<String>::new(), "nothing is marked");
+    let said = |day: i8| format!("tests 2026-10-{day:02}: {why}");
+    assert_eq!(look.said, [said(7), said(8)], "once a day");
+}
+
+#[test]
+fn a_night_with_no_run_is_said_once_and_only_after_nine_utc() {
+    let mut w = made();
+    w.scanned = "v1.2.3".into();
+    w.seen_actions = "9001".into();
+    w.actions_run = Some(ActionsRun {
+        id: "9001".into(),
+        night: NIGHT,
+        sha: SHA.into(),
+        passed: true,
+        incomplete: false,
+        tests: None,
+        failed: vec![],
+        systems: vec![],
+        log: String::new(),
+        systems_log: String::new(),
+    });
+    let utc = |day: i8, hour: i8, minute: i8| {
+        date(2026, 10, day)
+            .at(hour, minute, 0, 0)
+            .to_zoned(TimeZone::UTC)
+            .unwrap()
+    };
+    let missing = |day: i8| {
+        format!("tests: no nightly run of 2026-10-{day:02} has ended at GitHub by 09:00 UTC, the last is of 2026-10-07")
+    };
+    for (now, said) in [
+        (utc(8, 8, 59), vec![]),
+        (utc(8, 9, 0), vec![missing(8)]),
+        (utc(9, 8, 59), vec![missing(8)]),
+        (utc(9, 9, 0), vec![missing(8), missing(9)]),
+    ] {
+        w.now = now;
+        assert!(matches!(w.look(), Look::Nap));
+        assert_eq!(w.said, said, "{}", w.now);
+    }
+}
+
+#[test]
+fn latest_run_reads_only_the_nightly_run_of_this_repo() {
     let w = queueworld::ready("actions-own-only");
     let sha = commit_file(&w.clone, "a.txt");
     let sha_json = sha.clone();
@@ -1618,6 +1939,7 @@ fn latest_run_reads_only_own_repo_and_own_events() {
                             "status": "completed",
                             "conclusion": "success",
                             "event": "schedule",
+                            "created_at": "2026-10-07T03:12:00Z",
                             "head_repository": { "full_name": own_upper }
                         }
                     ]
@@ -1650,6 +1972,15 @@ fn latest_run_reads_only_own_repo_and_own_events() {
                             "status": "completed",
                             "conclusion": "success",
                             "event": "workflow_dispatch",
+                            "head_repository": { "full_name": COPY }
+                        },
+                        {
+                            "id": 2002,
+                            "head_sha": sha_json,
+                            "status": "completed",
+                            "conclusion": "success",
+                            "event": "schedule",
+                            "created_at": "2026-10-07T03:12:00Z",
                             "head_repository": { "full_name": COPY }
                         }
                     ]
@@ -1715,34 +2046,47 @@ fn latest_run_reads_only_own_repo_and_own_events() {
         Duration::from_millis(10),
     );
     let log_path = w.tmp.join("own.log");
-    let first_run = client.latest_run("", &mut |_| log_path.display().to_string());
+    let first_run = client
+        .latest_run("", &mut |_| log_path.display().to_string())
+        .unwrap();
     assert_eq!(
         first_run,
         Some(ActionsRun {
             id: "2002".into(),
+            night: NIGHT,
             sha: sha.clone(),
             passed: true,
             incomplete: false,
             tests: Some(80),
             failed: vec![],
+            systems: night(Answer::Silent, Answer::Silent, Answer::Green),
             log: log_path.display().to_string(),
+            systems_log: systems_log(&w, &sha),
         })
     );
 
-    let pushed = client.latest_run("2004", &mut |_| panic!("seen run should not write log"));
-    assert_eq!(pushed.as_ref().map(|r| r.id.as_str()), Some("2004"));
+    let pushed = client.latest_run("", &mut |_| panic!("a pushed run is no night"));
+    assert_eq!(pushed.unwrap(), None);
 
-    let dispatched = client.latest_run("2005", &mut |_| panic!("seen run should not write log"));
-    assert_eq!(dispatched.as_ref().map(|r| r.id.as_str()), Some("2005"));
+    let after_a_hand_run = client.latest_run("2002", &mut |_| panic!("a hand run is no night"));
+    assert_eq!(
+        after_a_hand_run.unwrap().map(|run| run.id),
+        Some("2002".to_string()),
+        "a run started by hand does not hide the night"
+    );
 
     assert_eq!(
-        client.latest_run("", &mut |_| panic!("foreign runs should not write log")),
+        client
+            .latest_run("", &mut |_| panic!("foreign runs should not write log"))
+            .unwrap(),
         None
     );
     assert_eq!(
-        client.latest_run("", &mut |_| panic!(
-            "incomplete metadata should not write log"
-        )),
+        client
+            .latest_run("", &mut |_| panic!(
+                "incomplete metadata should not write log"
+            ))
+            .unwrap(),
         None
     );
 
@@ -1751,7 +2095,7 @@ fn latest_run_reads_only_own_repo_and_own_events() {
 }
 
 #[test]
-fn a_finished_windows_test_run_of_the_same_commit_is_not_taken_for_the_release_suite() {
+fn a_finished_linux_or_windows_test_run_of_the_same_commit_is_not_taken_for_the_release_suite() {
     let w = queueworld::ready("actions-windows-test-run");
     let sha = commit_file(&w.clone, "a.txt");
     let sha_json = sha.clone();
@@ -1762,7 +2106,7 @@ fn a_finished_windows_test_run_of_the_same_commit_is_not_taken_for_the_release_s
             (
                 "200 OK",
                 "application/json",
-                r#"{"workflow_runs":[{"id":1104,"status":"completed","conclusion":"success","head_branch":"windows-test/tools-x-1a2b3c4d"}]}"#
+                r#"{"workflow_runs":[{"id":1104,"status":"completed","conclusion":"success","head_branch":"windows-test/tools-x-1a2b3c4d"},{"id":1105,"status":"completed","conclusion":"success","head_branch":"linux-test/tools-x-1a2b3c4d"}]}"#
                     .into(),
             )
         } else {

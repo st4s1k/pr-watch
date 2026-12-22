@@ -189,7 +189,7 @@ fn set_setting_writes_each_job_and_refuses_a_model_or_source_it_does_not_know() 
 #[test]
 fn set_setting_when_is_refused_for_every_job() {
     let t = tools("setting-when");
-    for job in ["systems", "release", "docsweep", "tests", "groom", "doctor"] {
+    for job in ["release", "docsweep", "tests", "groom", "doctor"] {
         let said = press(&t, &["set-setting", job, "when", "30 19 * * *"]).unwrap_err();
         assert!(
             said.starts_with("usage:") && !said.contains("when"),
@@ -197,7 +197,7 @@ fn set_setting_when_is_refused_for_every_job() {
         );
     }
     assert!(
-        press(&t, &["set-setting", "systems", "model", "opus"])
+        press(&t, &["set-setting", "release", "model", "opus"])
             .unwrap_err()
             .starts_with("usage:"),
         "a timer has no model"

@@ -51,6 +51,7 @@ mod gatebox;
 pub mod gatewords;
 pub mod githooks;
 pub mod github;
+pub mod githubrun;
 pub mod guard;
 pub mod header;
 pub mod held;

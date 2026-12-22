@@ -163,7 +163,6 @@ pub struct Made {
 
 pub fn world() -> Made {
     let files = [
-        (".watchdog-systems", format!("{NOW}\n")),
         (".watchdog-finder", format!("{NOW}\n")),
         (".watchdog-optimizer", format!("{NOW}\n")),
     ]
@@ -285,10 +284,6 @@ pub fn flow_look(w: &mut Made) {
 
 pub fn cut_left(w: &mut Made) {
     with_cell(w, |c| Daily::cut_left(c, c, c, c));
-}
-
-pub fn systems_due(w: &mut Made) {
-    with_cell(w, |c| Daily::systems_due(c, c, c, c));
 }
 
 pub fn finder_due(w: &mut Made) {

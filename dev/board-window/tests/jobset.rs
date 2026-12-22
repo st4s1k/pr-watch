@@ -360,11 +360,6 @@ fn the_jobs_settings_have_no_when_field() {
         );
     }
     assert_eq!(
-        h.query_all_by_label("Windows and Linux check").count(),
-        1,
-        "Windows and Linux check: a row in the Jobs table only"
-    );
-    assert_eq!(
         h.query_all_by_label("on trouble").count(),
         2,
         "the doctors and the triage have no time"

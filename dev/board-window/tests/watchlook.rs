@@ -1683,56 +1683,8 @@ fn a_release_that_failed_and_is_tagged_on_origin_since_gets_no_doctor_and_no_cut
     );
 }
 
-fn released_since_the_systems_run() -> Made {
-    let mut w = Made {
-        tag_at: NOW - 3600,
-        ..world()
-    };
-    w.set(".watchdog-systems", &format!("{}\n", NOW - 25 * 3600));
-    w
-}
-
 #[test]
-fn the_three_systems_run_starts_in_a_session_of_its_own_once_a_release() {
-    let mut w = released_since_the_systems_run();
-    pass(&mut w);
-    assert_eq!(
-        w.started,
-        ["pr-watch-systems LANE=refactor /usr/sbin/taskpolicy -c utility caffeinate -i /t/board-window/target/release/prw-dev run systems-day"]
-    );
-    assert_eq!(w.file(".watchdog-systems"), format!("{NOW}\n"));
-    pass(&mut w);
-    assert_eq!(w.started.len(), 1);
-    w.tmux.remove("pr-watch-systems");
-    w.now = NOW + 24 * 3600;
-    pass(&mut w);
-    assert_eq!(
-        w.started
-            .iter()
-            .filter(|s| s.starts_with("pr-watch-systems"))
-            .count(),
-        1
-    );
-    w.tag_at = w.now - 60;
-    pass(&mut w);
-    assert_eq!(
-        w.started
-            .iter()
-            .filter(|s| s.starts_with("pr-watch-systems"))
-            .count(),
-        2
-    );
-}
-
-#[test]
-fn with_no_file_yet_the_first_look_starts_the_systems_run_and_after_stop_none_starts() {
-    let mut fresh = Made {
-        tag_at: NOW - 3600,
-        ..world()
-    };
-    fresh.files.remove(".watchdog-systems");
-    pass(&mut fresh);
-    assert_eq!(fresh.started.len(), 1);
+fn after_stop_the_watchdog_starts_no_daily_job() {
     let mut stopped = Made {
         stop_at: 1,
         tag_at: NOW - 3600,
@@ -1744,16 +1696,17 @@ fn with_no_file_yet_the_first_look_starts_the_systems_run_and_after_stop_none_st
 }
 
 #[test]
-fn a_systems_look_that_fails_is_one_line_never_the_watchdogs_end() {
+fn a_daily_look_that_fails_is_one_line_never_the_watchdogs_end() {
     let mut w = Made {
         fails: Fails {
             start: true,
             ..Fails::default()
         },
-        ..released_since_the_systems_run()
+        ..world()
     };
+    w.files.remove(".watchdog-finder");
     pass(&mut w);
-    assert_eq!(w.said, ["watchdog: systems look failed (tmux is gone)"]);
+    assert_eq!(w.said, ["watchdog: daily look failed (tmux is gone)"]);
 }
 
 #[test]

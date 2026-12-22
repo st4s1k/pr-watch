@@ -85,7 +85,6 @@ impl Jobs {
             "doctor" => Err("Doctors start on trouble, never by hand."),
             "release" => Err("The cut starts by itself on a feature, or a fix 24 h old."),
             "tests" => Err("The full suite runs in each release cut, before the tag."),
-            "systems" => Err("The check starts after each release that changed crates/."),
             _ => Err("The errors triage starts on new errors, never by hand."),
         }
     }
@@ -101,7 +100,7 @@ impl Jobs {
         let live = b.snap.job_session(key).cloned();
         let why = match key {
             "tests" => tag.is_empty().then(|| "No run yet.".to_string()),
-            "release" | "systems" => Some("This job runs no session of its own.".to_string()),
+            "release" => Some("This job runs no session of its own.".to_string()),
             _ => match &live {
                 Some(_) => None,
                 None => b

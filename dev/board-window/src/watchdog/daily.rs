@@ -18,8 +18,6 @@ use std::path::Path;
 const CUT_TRIED: &str = ".watchdog-cut";
 const CUT_WAIT: &str = ".watchdog-cut-wait";
 pub const GAP: i64 = 3600;
-pub const SYSTEMS: &str = "pr-watch-systems";
-const SYSTEMS_TRIED: &str = ".watchdog-systems";
 pub const FINDER: &str = "pr-watch-finder";
 pub const FINDER_TRIED: &str = ".watchdog-finder";
 pub const OPTIMIZER: &str = "pr-watch-optimizer";
@@ -139,28 +137,6 @@ impl Daily {
                 "LANE=refactor {} {command}",
                 Program::utility_line(Path::new(&state.tools()))
             ),
-        );
-    }
-
-    pub fn systems_due(
-        clock: &dyn Clock,
-        state: &dyn WatchState,
-        sessions: &dyn Sessions,
-        releases: &dyn Releases,
-    ) {
-        if sessions.has(SYSTEMS)
-            || Daily::paused(state, "systems")
-            || releases.tag_at() <= Daily::tried(state, SYSTEMS_TRIED)
-        {
-            return;
-        }
-        Daily::start_refactor(
-            clock,
-            state,
-            sessions,
-            SYSTEMS,
-            SYSTEMS_TRIED,
-            "systems-day",
         );
     }
 

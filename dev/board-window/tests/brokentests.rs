@@ -1,6 +1,4 @@
-use prw_dev::cmds::brokenlist::BrokenList;
 use prw_dev::cmds::brokentests::Broken;
-use std::fs;
 
 fn stamped(lines: &[&str]) -> String {
     lines
@@ -174,27 +172,6 @@ fn a_bad_test_that_never_ran_stays_listed_and_is_not_new_when_it_fails_again() {
         ]
     );
     assert_eq!(first.new_since(&list), Vec::<String>::new());
-}
-
-#[test]
-fn the_list_of_a_system_is_one_file_written_whole_and_read_back() {
-    let dir = std::env::temp_dir().join(format!("brokenlist-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    let list = BrokenList::of(&dir);
-    assert_eq!(list.read("windows"), Vec::<String>::new());
-    list.write("windows", &names(&["b::t", "a::t"]));
-    list.write("linux", &names(&["c::t"]));
-    assert_eq!(list.read("windows"), ["b::t", "a::t"]);
-    assert_eq!(list.read("linux"), ["c::t"]);
-    assert!(list.path("windows").starts_with(dir.join("state")));
-    assert_eq!(
-        fs::read_to_string(list.path("windows")).unwrap(),
-        "b::t\na::t\n"
-    );
-    assert_eq!(fs::read_dir(dir.join("state")).unwrap().count(), 2);
-    list.write("windows", &[]);
-    assert_eq!(list.read("windows"), Vec::<String>::new());
-    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]

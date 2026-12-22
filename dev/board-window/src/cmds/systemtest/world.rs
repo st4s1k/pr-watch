@@ -86,7 +86,9 @@ impl TestWorld for Real {
     }
 
     fn log(&mut self, job: &str) -> Result<String, Error> {
-        self.api.log(job)
+        self.api
+            .log(job)?
+            .ok_or_else(|| Error::Failed(format!("GitHub jobs/{job}/logs: HTTP 404")))
     }
 
     fn keep_logs(&mut self, logs: &str) {

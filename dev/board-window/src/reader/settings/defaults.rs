@@ -32,11 +32,7 @@ pub const JOB_SETTINGS: [(&str, &str, &str); 10] = [
     ("retry", "Retry", "build"),
     ("queue-add", "Queue proposal", "plan"),
 ];
-pub const TIMERS: [(&str, &str); 3] = [
-    ("release", "Release cut"),
-    ("tests", "Full suite"),
-    ("systems", "Windows and Linux check"),
-];
+pub const TIMERS: [(&str, &str); 2] = [("release", "Release cut"), ("tests", "Full suite")];
 pub(super) const EFFORTS: [&str; 7] = [
     "default", "by-size", "low", "medium", "high", "xhigh", "max",
 ];

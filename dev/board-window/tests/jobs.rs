@@ -47,7 +47,6 @@ fn there_is_a_row_for_each_job() {
             ("optimizer", "Optimizer"),
             ("release", "Release cut"),
             ("tests", "Full suite"),
-            ("systems", "Windows and Linux check"),
         ]
     );
     let h = drawn_from(Board::new(board_with_jobs(&rows)), WIDE);
@@ -62,7 +61,6 @@ fn there_is_a_row_for_each_job() {
         "Optimizer",
         "Release cut",
         "Full suite",
-        "Windows and Linux check",
     ] {
         let in_jobs = h
             .query_all_by_label(name)
@@ -352,7 +350,6 @@ fn each_jobs_row_says_its_words() {
         "state/tests-job.json",
         &json!({"state": "idle", "since": "2026-11-06T02:10:00"}).to_string(),
     );
-    t.file("state/.watchdog-systems", &format!("{}\n", now - 3600));
     let rows = jobs_of(
         &t,
         "2026-11-06T14:00:00",
@@ -389,15 +386,6 @@ fn each_jobs_row_says_its_words() {
     assert_eq!(
         (suite.last.as_str(), suite.next.as_str()),
         ("02:10", "in each release cut, before the tag")
-    );
-    let systems = row(&rows, "systems");
-    assert_eq!(
-        (systems.last.as_str(), systems.state.as_str()),
-        ("13:00", "Idle")
-    );
-    assert_eq!(
-        systems.next,
-        "after each release that changed crates/ · blocks nothing"
     );
 }
 
@@ -477,7 +465,22 @@ fn a_paused_timer_and_the_tests_job_show_paused() {
         "Paused by you · 13:25",
         "the tests job's own Pause, not a hold of a job key"
     );
-    assert!(!row(&rows, "systems").paused);
+}
+
+#[test]
+fn a_pause_of_the_old_systems_check_still_loads_and_pauses_nothing() {
+    let t = Tools::new("jobs-old-systems-pause");
+    t.file(
+        "state/holds.json",
+        r#"{"paused": {"systems": "2026-11-06T13:20:00", "release": "2026-11-06T13:20:00"}}"#,
+    );
+    let rows = jobs_of(&t, "2026-11-06T14:00:00", vec![]);
+    let paused: Vec<&str> = rows
+        .iter()
+        .filter(|j| j.paused)
+        .map(|j| j.key.as_str())
+        .collect();
+    assert_eq!(paused, ["release"]);
 }
 
 #[test]
@@ -487,7 +490,6 @@ fn no_next_run_has_a_clock_time() {
         .unwrap()
         .timestamp()
         .as_second();
-    t.file("state/.watchdog-systems", &format!("{}\n", now - 3600));
     t.file("state/.watchdog-cut", &format!("{}\n", now - 7200));
     t.file(
         "state/groom-check.json",

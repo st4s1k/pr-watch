@@ -9,10 +9,10 @@ use super::world::Real;
 use crate::actionsapi::{ActionsApi, Job};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
-use crate::cmds::systemsrun::{self, COPY};
 use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
 use crate::error::Error;
+use crate::githubrun::{error_beside_tests, COPY};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
@@ -61,7 +61,7 @@ impl<'a> RealCi<'a> {
     }
 
     fn job_log(&self, job: &Job) -> String {
-        let text = self.api.log(&job.id).unwrap_or_default();
+        let text = self.api.log(&job.id).ok().flatten().unwrap_or_default();
         lazy_regex::regex!(r"(?m)^\d{4}-\d{2}-\d{2}T\S+Z ")
             .replace_all(&text, "")
             .into_owned()
@@ -83,11 +83,7 @@ impl<'a> RealCi<'a> {
             let _ = writeln!(joined, "== {} ==\n{text}", job.name);
             runner.push(RunnerFailure::why(&job.steps, &text));
             let mut found = Cargo::failed_tests(&text);
-            found.extend(systemsrun::error_beside_tests(
-                &job.steps,
-                &text,
-                !found.is_empty(),
-            ));
+            found.extend(error_beside_tests(&job.steps, &text, !found.is_empty()));
             if found.is_empty() {
                 found.push("linux-check".to_string());
             }

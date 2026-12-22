@@ -11,7 +11,7 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::optimizer::scorecard::{Scorecard, SCORECARD_FILE};
 use crate::cmds::refactorfind::READ_STAMP;
 use crate::said::Said;
-use crate::watchdog::daily::{FINDER, FINDER_TRIED, OPTIMIZER, OPTIMIZER_TRIED, SYSTEMS};
+use crate::watchdog::daily::{FINDER, FINDER_TRIED, OPTIMIZER, OPTIMIZER_TRIED};
 use crate::watchdog::trouble::CUT;
 use jiff::civil::DateTime;
 use jiff::{tz::TimeZone, Timestamp, Zoned};
@@ -170,20 +170,15 @@ fn timer(
     key: &str,
     name: &str,
 ) -> Job {
-    let (last, running) = match key {
-        "release" => (
+    let (last, running) = if key == "release" {
+        (
             started(kept, tools, ".watchdog-cut"),
             panes.iter().any(|(s, _)| s == CUT),
-        ),
-        "systems" => (
-            started(kept, tools, ".watchdog-systems"),
-            panes.iter().any(|(s, _)| s == SYSTEMS),
-        ),
-        _ => {
-            let job = kept.json(&DevHome::of(tools).join("state/tests-job.json"));
-            let last = job.as_ref().and_then(|j| j["since"].as_str()).and_then(iso);
-            (last, job.is_some_and(|j| j["state"] == "running"))
-        }
+        )
+    } else {
+        let job = kept.json(&DevHome::of(tools).join("state/tests-job.json"));
+        let last = job.as_ref().and_then(|j| j["since"].as_str()).and_then(iso);
+        (last, job.is_some_and(|j| j["state"] == "running"))
     };
     let next = JobClock::event(key).to_string();
     let last = last.map_or("not yet".to_string(), |t| {

@@ -1,6 +1,6 @@
-# Rust builds and runs its tests on Windows, Linux and macOS on st4s1k/pr-watch: once a day (03:00 UTC), on ci/**
-# pushes, and for release suites on ci/release (dev/board-window/src/cmds/systemsday.rs,
-# dev/board-window/src/testsjob/actions.rs); each job named by its system on GitHub-hosted runners. macOS runs as two jobs,
+# Rust builds and runs its tests on Windows, Linux and macOS on st4s1k/pr-watch: once a day on main (03:00 UTC),
+# where the tests job reads all three systems (dev/board-window/src/testsjob/systems.rs), on ci/** pushes, and for release
+# suites on ci/release (dev/board-window/src/testsjob/actions.rs); each job named by its system on GitHub-hosted runners. macOS runs as two jobs,
 # macos-1 and macos-2: the tests split in two by nextest's slice partition, as linux-check.yml splits; fmt, Clippy and
 # doctests run in the first, the dev tests (only those the step Test does not run, the filter of linux-check.yml) in the
 # second. Every job reads the kept build of its system and saves none (.github/actions/kept-build). A dispatch with the

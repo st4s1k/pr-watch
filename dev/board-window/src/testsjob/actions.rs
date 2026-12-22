@@ -1,12 +1,15 @@
-use crate::cmds::systemsrun::{self, Step, COPY};
+use super::systems::SystemAnswer;
+use crate::actionsapi::{id_of, ActionsApi, Job};
 use crate::cmds::systemtest::runs_of_commit;
 use crate::github::Github;
+use crate::githubrun::{first_error, Step, COPY};
 use crate::ship::cargo::Cargo;
 use crate::ship::ciworld::RealCi;
+use crate::ship::short;
 use crate::ship::world::Real as Ship;
 use crate::Error;
+use jiff::civil::Date;
 use lazy_regex::regex;
-use reqwest::Method;
 use serde_json::Value;
 use std::fmt::Write as _;
 use std::fs;
@@ -17,10 +20,7 @@ pub const WORKFLOW: &str = "rust.yml";
 pub const RELEASE_BRANCH: &str = "ci/release";
 pub const RELEASE_GATE_JOBS: [&str; 2] = ["macos-1", "macos-2"];
 pub const SEEN_FILE: &str = ".actions-run";
-const OWN_EVENTS: [&str; 3] = ["push", "schedule", "workflow_dispatch"];
-const HOST: &str = "github.com";
-const API_WAIT_SECS: u64 = 60;
-const LOG_WAIT_SECS: u64 = 120;
+pub const SAID_FILE: &str = ".actions-said";
 const FIND_SECS: u64 = 120;
 const WAIT_SECS: u64 = 45 * 60;
 const POLL_SECS: u64 = 20;
@@ -33,15 +33,53 @@ pub struct ActionsJob {
     pub log: String,
 }
 
+impl ActionsJob {
+    fn of(job: Job, log: Option<String>) -> ActionsJob {
+        ActionsJob {
+            name: job.name,
+            conclusion: job.conclusion,
+            steps: job.steps,
+            log: log.unwrap_or_default(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ActionsRun {
     pub id: String,
+    pub night: Date,
     pub sha: String,
     pub passed: bool,
     pub incomplete: bool,
     pub tests: Option<u64>,
     pub failed: Vec<String>,
+    pub systems: Vec<SystemAnswer>,
     pub log: String,
+    pub systems_log: String,
+}
+
+impl ActionsRun {
+    fn of_night(run: &Value) -> Result<ActionsRun, Error> {
+        let word = |key: &str| run[key].as_str().filter(|word| !word.is_empty());
+        let night = word("created_at").and_then(|at| at.get(..10)?.parse().ok());
+        let (Some(id), Some(sha), Some(night)) = (id_of(run), word("head_sha"), night) else {
+            return Err(Error::Unread(
+                "the newest nightly run has no id, commit or date".into(),
+            ));
+        };
+        Ok(ActionsRun {
+            id,
+            night,
+            sha: sha.to_string(),
+            passed: run["conclusion"] == "success",
+            incomplete: false,
+            tests: None,
+            failed: vec![],
+            systems: vec![],
+            log: String::new(),
+            systems_log: String::new(),
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -95,7 +133,7 @@ impl ActionsResult {
                 "failure" => {
                     let failures = Cargo::nextest_failures(&stripped);
                     if failures.is_empty() {
-                        let err = systemsrun::first_error(&job.steps, &job.log);
+                        let err = first_error(&job.steps, &job.log);
                         let detail = if err.is_empty() {
                             "failure".to_string()
                         } else {
@@ -137,7 +175,7 @@ enum FoundRun {
 
 pub struct ActionsClient<'a> {
     ship: &'a Ship,
-    github: Github,
+    api: ActionsApi,
     require_github_origin: bool,
     find_limit: Duration,
     wait_limit: Duration,
@@ -149,7 +187,7 @@ impl<'a> ActionsClient<'a> {
     pub fn new(ship: &'a Ship) -> Self {
         Self {
             ship,
-            github: Github::new(),
+            api: ActionsApi::new(),
             require_github_origin: true,
             find_limit: Duration::from_secs(FIND_SECS),
             wait_limit: Duration::from_secs(WAIT_SECS),
@@ -197,7 +235,7 @@ impl<'a> ActionsClient<'a> {
                 r["status"] == "completed"
                     && matches!(r["conclusion"].as_str(), Some("success" | "failure"))
             })
-            .and_then(run_id)
+            .and_then(id_of)
         {
             if let passed @ ActionsSuite::Passed { .. } = self.collect_result(&done, log_path) {
                 return passed;
@@ -206,11 +244,11 @@ impl<'a> ActionsClient<'a> {
         if let Some(active) = runs
             .iter()
             .find(|r| r["status"] != "completed")
-            .and_then(run_id)
+            .and_then(id_of)
         {
             return self.watch_run(&active, log_path, stopped);
         }
-        let old: Vec<String> = runs.iter().filter_map(run_id).collect();
+        let old: Vec<String> = runs.iter().filter_map(id_of).collect();
         if !old.is_empty() {
             self.delete_release_branch();
         }
@@ -239,56 +277,57 @@ impl<'a> ActionsClient<'a> {
         &self,
         seen_id: &str,
         log_for: &mut dyn FnMut(&str) -> String,
-    ) -> Option<ActionsRun> {
+    ) -> Result<Option<ActionsRun>, Error> {
+        let Some(mut night) = self.newest_night()? else {
+            return Ok(None);
+        };
+        if night.id == seen_id {
+            return Ok(Some(night));
+        }
+        let unread = |why: Error| {
+            Error::Unread(format!(
+                "the nightly run of {} is not read yet: {why}",
+                night.night
+            ))
+        };
+        let jobs = self
+            .api
+            .jobs(&night.id)
+            .and_then(|jobs| self.read_jobs(jobs))
+            .map_err(unread)?;
+        night.log = log_for(&night.sha);
+        night.systems_log = Path::new(&night.log)
+            .with_file_name(format!("systems-{}-{}.log", short(&night.sha), night.night))
+            .display()
+            .to_string();
+        write_combined_log(&night.log, &jobs);
+        write_combined_log(&night.systems_log, &jobs);
+        let result = ActionsResult::parse_release_jobs(&jobs);
+        night.passed = result.passed;
+        night.incomplete = !result.passed && result.failed.is_empty();
+        night.tests = (result.tests > 0).then_some(result.tests);
+        night.failed = result.failed;
+        night.systems = SystemAnswer::all_of(&jobs);
+        Ok(Some(night))
+    }
+
+    fn newest_night(&self) -> Result<Option<ActionsRun>, Error> {
         if self.require_github_origin && !RealCi::has_github_origin(self.ship) {
-            return None;
+            return Ok(None);
         }
-        let printed = self
-            .github
-            .get(
-                HOST,
-                &format!(
-                    "repos/{COPY}/actions/workflows/{WORKFLOW}/runs?branch=main&status=completed&per_page=30"
-                ),
-                Duration::from_secs(API_WAIT_SECS),
-            )
-            .ok()?;
-        let json: Value = serde_json::from_str(&printed).ok()?;
-        let run = json["workflow_runs"].as_array()?.iter().find(|r| {
-            matches!(r["conclusion"].as_str(), Some("success" | "failure")) && is_own_run(r)
-        })?;
-        let id = run_id(run)?;
-        let sha = run["head_sha"].as_str().unwrap_or("").to_string();
-        if sha.is_empty() {
-            return None;
-        }
-        let conclusion = run["conclusion"].as_str().unwrap_or("");
-        if id == seen_id {
-            return Some(ActionsRun {
-                id,
-                sha,
-                passed: conclusion == "success",
-                incomplete: false,
-                tests: None,
-                failed: vec![],
-                log: String::new(),
-            });
-        }
-        let jobs = self.jobs_of(&id)?;
-        let log_path = log_for(&sha);
-        let parsed = self.fetch_jobs(&jobs);
-        write_combined_log(&log_path, &parsed);
-        let result = ActionsResult::parse_release_jobs(&parsed);
-        let incomplete = !result.passed && result.failed.is_empty();
-        Some(ActionsRun {
-            id,
-            sha,
-            passed: result.passed,
-            incomplete,
-            tests: (result.tests > 0).then_some(result.tests),
-            failed: result.failed,
-            log: log_path,
-        })
+        let runs = self
+            .api
+            .runs_of(WORKFLOW, "branch=main&status=completed&per_page=30")
+            .map_err(|why| Error::Unread(format!("the list of nightly runs is not read: {why}")))?;
+        runs.iter()
+            .find(|run| {
+                matches!(
+                    run["conclusion"].as_str(),
+                    Some("success" | "failure" | "cancelled" | "timed_out")
+                ) && is_nightly(run)
+            })
+            .map(ActionsRun::of_night)
+            .transpose()
     }
 
     fn push_origin(&self, extra: &[&str]) -> bool {
@@ -307,24 +346,11 @@ impl<'a> ActionsClient<'a> {
     }
 
     fn runs_for(&self, commit: &str) -> Result<Vec<Value>, Error> {
-        let printed = self.github.get(
-            HOST,
-            &format!(
-                "repos/{COPY}/actions/workflows/{WORKFLOW}/runs?head_sha={commit}&per_page=20"
-            ),
-            Duration::from_secs(API_WAIT_SECS),
-        )?;
-        let json: Value = serde_json::from_str(&printed)
-            .map_err(|why| Error::Unread(format!("bad github json: {why}")))?;
-        Ok(json["workflow_runs"]
-            .as_array()
-            .map(|runs| {
-                runs.iter()
-                    .filter(|run| runs_of_commit(run))
-                    .cloned()
-                    .collect()
-            })
-            .unwrap_or_default())
+        let mut runs = self
+            .api
+            .runs_of(WORKFLOW, &format!("head_sha={commit}&per_page=20"))?;
+        runs.retain(runs_of_commit);
+        Ok(runs)
     }
 
     fn find_run(
@@ -339,7 +365,7 @@ impl<'a> ActionsClient<'a> {
                 return FoundRun::Stopped;
             }
             if let Ok(runs) = self.runs_for(commit) {
-                if let Some(id) = runs.iter().filter_map(run_id).find(|id| !old.contains(id)) {
+                if let Some(id) = runs.iter().filter_map(id_of).find(|id| !old.contains(id)) {
                     return FoundRun::Found(id);
                 }
             }
@@ -359,16 +385,16 @@ impl<'a> ActionsClient<'a> {
         let began = Instant::now();
         loop {
             if stopped() {
-                self.cancel_run(run_id);
+                let _ = self.api.cancel(run_id);
                 return ActionsSuite::Stopped;
             }
-            if let Some(jobs) = self.jobs_of(run_id) {
+            if let Ok(jobs) = self.api.jobs(run_id) {
                 if gating_done(&jobs) || (!jobs.is_empty() && all_done(&jobs)) {
-                    return self.finish_jobs(&jobs, log_path);
+                    return self.finish_jobs(jobs, log_path);
                 }
             }
             if began.elapsed() >= self.wait_limit {
-                self.cancel_run(run_id);
+                let _ = self.api.cancel(run_id);
                 return ActionsSuite::Unavailable("github actions timed out".to_string());
             }
             std::thread::sleep(self.poll);
@@ -376,17 +402,23 @@ impl<'a> ActionsClient<'a> {
     }
 
     fn collect_result(&self, run_id: &str, log_path: &str) -> ActionsSuite {
-        let Some(jobs) = self.jobs_of(run_id) else {
+        let Ok(jobs) = self.api.jobs(run_id) else {
             return ActionsSuite::Unavailable("could not read github actions jobs".to_string());
         };
         if jobs.is_empty() {
             return ActionsSuite::Unavailable("github actions run has no jobs".to_string());
         }
-        self.finish_jobs(&jobs, log_path)
+        self.finish_jobs(jobs, log_path)
     }
 
-    fn finish_jobs(&self, jobs: &[Value], log_path: &str) -> ActionsSuite {
-        let parsed = self.fetch_jobs(jobs);
+    fn finish_jobs(&self, jobs: Vec<Job>, log_path: &str) -> ActionsSuite {
+        let parsed: Vec<ActionsJob> = jobs
+            .into_iter()
+            .map(|job| {
+                let log = self.api.log(&job.id).ok().flatten();
+                ActionsJob::of(job, log)
+            })
+            .collect();
         write_combined_log(log_path, &parsed);
         let result = ActionsResult::parse_release_jobs(&parsed);
         if !result.failed.is_empty() {
@@ -404,97 +436,31 @@ impl<'a> ActionsClient<'a> {
         }
     }
 
-    fn jobs_of(&self, run_id: &str) -> Option<Vec<Value>> {
-        let printed = self
-            .github
-            .get(
-                HOST,
-                &format!("repos/{COPY}/actions/runs/{run_id}/jobs?per_page=100"),
-                Duration::from_secs(API_WAIT_SECS),
-            )
-            .ok()?;
-        let json: Value = serde_json::from_str(&printed).ok()?;
-        json["jobs"].as_array().cloned()
-    }
-
-    fn fetch_jobs(&self, jobs: &[Value]) -> Vec<ActionsJob> {
-        jobs.iter()
+    fn read_jobs(&self, jobs: Vec<Job>) -> Result<Vec<ActionsJob>, Error> {
+        jobs.into_iter()
             .map(|job| {
-                let id = run_id(job).unwrap_or_default();
-                let name = job["name"].as_str().unwrap_or("").to_string();
-                let conclusion = job["conclusion"].as_str().unwrap_or("").to_string();
-                let word = |step: &Value, key: &str| step[key].as_str().unwrap_or("").to_string();
-                let steps = job["steps"]
-                    .as_array()
-                    .map(|all| {
-                        all.iter()
-                            .map(|s| Step {
-                                name: word(s, "name"),
-                                conclusion: word(s, "conclusion"),
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                let log = if id.is_empty() {
-                    String::new()
-                } else {
-                    self.github
-                        .get(
-                            HOST,
-                            &format!("repos/{COPY}/actions/jobs/{id}/logs"),
-                            Duration::from_secs(LOG_WAIT_SECS),
-                        )
-                        .unwrap_or_default()
-                };
-                ActionsJob {
-                    name,
-                    conclusion,
-                    steps,
-                    log,
-                }
+                let log = self.api.log(&job.id)?;
+                Ok(ActionsJob::of(job, log))
             })
             .collect()
     }
-
-    fn cancel_run(&self, run_id: &str) {
-        let _ = self.github.write(
-            HOST,
-            Method::POST,
-            &format!("repos/{COPY}/actions/runs/{run_id}/cancel"),
-            None,
-            Duration::from_secs(API_WAIT_SECS),
-        );
-    }
 }
 
-fn gating_done(jobs: &[Value]) -> bool {
-    RELEASE_GATE_JOBS.iter().all(|name| {
-        jobs.iter()
-            .any(|j| j["name"].as_str() == Some(*name) && j["status"] == "completed")
-    })
+fn gating_done(jobs: &[Job]) -> bool {
+    RELEASE_GATE_JOBS
+        .iter()
+        .all(|name| jobs.iter().any(|j| j.name == *name && j.done))
 }
 
-fn all_done(jobs: &[Value]) -> bool {
-    jobs.iter().all(|j| j["status"] == "completed")
+fn all_done(jobs: &[Job]) -> bool {
+    jobs.iter().all(|j| j.done)
 }
 
-fn is_own_run(run: &Value) -> bool {
-    let Some(event) = run["event"].as_str() else {
-        return false;
-    };
-    if !OWN_EVENTS.contains(&event) {
-        return false;
-    }
-    run["head_repository"]["full_name"]
-        .as_str()
-        .is_some_and(|repo| repo.eq_ignore_ascii_case(COPY))
-}
-
-fn run_id(value: &Value) -> Option<String> {
-    value["id"]
-        .as_u64()
-        .map(|n| n.to_string())
-        .or_else(|| value["id"].as_str().map(String::from))
+fn is_nightly(run: &Value) -> bool {
+    run["event"] == "schedule"
+        && run["head_repository"]["full_name"]
+            .as_str()
+            .is_some_and(|repo| repo.eq_ignore_ascii_case(COPY))
 }
 
 pub fn strip_timestamps(log: &str) -> String {

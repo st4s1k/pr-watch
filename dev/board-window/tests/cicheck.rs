@@ -1,7 +1,7 @@
 use crate::common::fresh;
-use prw_dev::cmds::systemsrun::COPY;
 use prw_dev::error::Error;
 use prw_dev::errors::runner::RunnerErrors;
+use prw_dev::githubrun::COPY;
 use prw_dev::ship::cargo::{Cargo, Checks, BOARD_CRATES};
 use prw_dev::ship::cicheck::{
     CiCheck, CiOutcome, CiRunStatus, CiUnavailable, CiWorld, RunCancelled, FIND_POLL_SECS,

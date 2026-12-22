@@ -7,7 +7,7 @@ use prw_dev::{live, Board};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-const EXPECTED_LABELS: [&str; 551] = [
+const EXPECTED_LABELS: [&str; 548] = [
     "#",
     "#",
     "#",
@@ -149,7 +149,6 @@ const EXPECTED_LABELS: [&str; 551] = [
     "Pause",
     "Pause",
     "Pause all",
-    "Pause job",
     "Pause job",
     "Pause job",
     "Pause job",
@@ -334,8 +333,6 @@ const EXPECTED_LABELS: [&str; 551] = [
     "Run now",
     "Run now",
     "Run now",
-    "Run now",
-    "Session",
     "Session",
     "Session",
     "Session",

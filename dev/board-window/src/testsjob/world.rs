@@ -1,4 +1,4 @@
-use super::actions::{ActionsClient, ActionsRun, ActionsSuite, SEEN_FILE};
+use super::actions::{ActionsClient, ActionsRun, ActionsSuite, SAID_FILE, SEEN_FILE};
 use super::bugs::BugWorld;
 use super::bugworld::Bugs;
 use super::item::Item;
@@ -7,11 +7,13 @@ use super::slept::Slept;
 use super::sonarlook::{Scan, Seen, SonarWorld};
 use super::state::{JobFile, Step};
 use super::suite::Ran;
+use super::systems::{BrokenList, OpenBug, System, SystemsWorld, BUGS};
 use super::yielding::Yielding;
 use super::{JobWorld, TestsJob, TestsWorld};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::{pretty, put_unique};
 use crate::cmds::limited;
+use crate::cmds::optimizer::open_waiting_topic;
 use crate::cmds::sonarissues::{all_issues, scan_error, Issue};
 use crate::cmds::sonarscan::{sonar_api, sonar_cli, sonar_text};
 use crate::cmds::targetsweep::TargetSweep;
@@ -19,6 +21,7 @@ use crate::cmds::testsweep::TestSweep;
 use crate::control::holds::{Holds, ALL};
 use crate::control::id_of;
 use crate::control::runners::{LoopSessions, TESTS};
+use crate::error::IoAt;
 use crate::loops::cmd::LoopCmd;
 use crate::loops::pass::Pass;
 use crate::reader::releases::newest_release;
@@ -223,6 +226,53 @@ impl BugWorld for Real {
     }
 }
 
+impl SystemsWorld for Real {
+    fn listed(&mut self, system: System) -> Result<Vec<String>, Error> {
+        BrokenList::of(&self.ship.q.tools).read(system)
+    }
+
+    fn list(&mut self, system: System, names: &[String]) {
+        BrokenList::of(&self.ship.q.tools).write(system, names);
+    }
+
+    fn list_path(&mut self, system: System) -> String {
+        BrokenList::of(&self.ship.q.tools)
+            .path(system)
+            .display()
+            .to_string()
+    }
+
+    fn topic_open(&mut self, topic: &str) -> bool {
+        crate::topics::read(&self.ship.q.tools, topic).is_some_and(|t| !t.closed())
+    }
+
+    fn open_topic(&mut self, topic: &str, text: &str, brief: &str) -> (bool, String) {
+        let file = DevHome::of(&self.ship.q.tools).join(format!("topics/{topic}.md"));
+        let before = fs::read_to_string(&file).ok();
+        let added = open_waiting_topic(&self.ship.q.tools, topic, text, brief);
+        if !added.ok {
+            let _ = match before {
+                Some(old) => put_unique(&file, &old),
+                None => fs::remove_file(&file).at("topic file"),
+            };
+        }
+        (added.ok, added.said)
+    }
+
+    fn open_bugs(&mut self) -> Vec<OpenBug> {
+        let pairs = &self.ship.q.pairs;
+        pairs
+            .in_dir(BUGS)
+            .into_iter()
+            .chain(pairs.in_dir("parked/bugs"))
+            .map(|item| OpenBug {
+                body: pairs.md(&item),
+                title: item.title,
+            })
+            .collect()
+    }
+}
+
 impl TestsWorld for Real {
     fn stopped(&mut self) -> bool {
         LoopCmd::stopped(&self.ship.q.tools)
@@ -359,7 +409,7 @@ impl TestsWorld for Real {
         ActionsClient::new(&self.ship).run_suite(sha, &log, &mut || LoopCmd::stopped(&tools))
     }
 
-    fn latest_actions_run(&mut self) -> Option<ActionsRun> {
+    fn latest_actions_run(&mut self) -> Result<Option<ActionsRun>, Error> {
         let seen = self.seen_actions_run();
         let tools = self.ship.q.tools.clone();
         ActionsClient::new(&self.ship).latest_run(&seen, &mut |sha| Self::suite_log_at(&tools, sha))
@@ -371,6 +421,13 @@ impl TestsWorld for Real {
 
     fn mark_actions_run(&mut self, id: &str) {
         self.set_mark(SEEN_FILE, id);
+    }
+
+    fn say_once(&mut self, line: &str) {
+        if self.mark(SAID_FILE) != line {
+            self.set_mark(SAID_FILE, line);
+            self.say(line);
+        }
     }
 
     fn suite_runs(&mut self) -> bool {

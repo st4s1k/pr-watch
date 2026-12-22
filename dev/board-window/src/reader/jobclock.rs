@@ -16,7 +16,7 @@ use std::path::Path;
 pub const DAY: i64 = 24 * 3600;
 pub const WEEK: i64 = 7 * DAY;
 
-pub const EVENT: [(&str, &str); 11] = [
+pub const EVENT: [(&str, &str); 10] = [
     ("groom", "after an add · DECISIONS news · weekly"),
     ("dig", "when a topic waits"),
     ("docsweep", "after each release · blocks nothing"),
@@ -30,10 +30,6 @@ pub const EVENT: [(&str, &str); 11] = [
     ("optimizer", "once a day · after log rotation"),
     ("release", "on a feature, or a fix 24 h old"),
     ("tests", "in each release cut, before the tag"),
-    (
-        "systems",
-        "after each release that changed crates/ · blocks nothing",
-    ),
 ];
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]

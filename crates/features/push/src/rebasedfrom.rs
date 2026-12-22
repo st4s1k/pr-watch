@@ -1,6 +1,10 @@
+use std::collections::HashMap;
+
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::failure::Failure;
+use prw_types::prkey::PrKey;
+use prw_types::PrNumber;
 
 pub struct RebasedFrom;
 
@@ -15,11 +19,19 @@ impl RebasedFrom {
 
     pub fn heads(conn: &Db, key: &str) -> Result<Vec<String>, Failure> {
         let note = keep::Keep::on(conn).note_get(Self::NOTE, key)?;
-        Ok(note
+        Ok(note.as_deref().map(Self::listed).unwrap_or_default())
+    }
+
+    pub fn heads_in_repo(conn: &Db, repo: &str) -> Result<HashMap<PrNumber, Vec<String>>, Failure> {
+        let notes = keep::Keep::on(conn).notes_under(Self::NOTE, &format!("{repo}#"))?;
+        Ok(notes
             .iter()
-            .flat_map(|note| note.split_whitespace())
-            .map(String::from)
+            .map(|(key, note)| (PrKey::parts_of(key).1, Self::listed(note)))
             .collect())
+    }
+
+    fn listed(note: &str) -> Vec<String> {
+        note.split_whitespace().map(String::from).collect()
     }
 
     pub fn with(heads: &[String], old: &str) -> String {

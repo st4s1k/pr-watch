@@ -627,6 +627,14 @@ impl Git for GitCli {
         )
     }
 
+    fn commits_between(&self, dir: &Path, from: &str, to: &str) -> Result<Vec<CommitSha>, Failed> {
+        let range = format!("{from}..{to}");
+        self.lines(dir, &["rev-list", "--topo-order", &range])?
+            .iter()
+            .map(|sha| parse_sha(sha))
+            .collect()
+    }
+
     fn count(&self, dir: &Path, from: &str, to: &str) -> Result<u32, Failed> {
         let range = format!("{from}..{to}");
         let said = self.run(dir, &["rev-list", "--count", &range])?;

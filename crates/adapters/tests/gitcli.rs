@@ -487,6 +487,21 @@ fn the_log_of_a_path_names_only_its_commits() {
 }
 
 #[test]
+fn the_commits_of_a_branch_that_main_does_not_hold_are_listed_newest_first() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let between = |from: &str, to: &str| git.commits_between(&work, from, to);
+    assert_eq!(between("origin/main", "HEAD").expect("the commits"), []);
+    let older = repos.commit(&work, "a.txt", "two");
+    let newer = repos.commit(&work, "a.txt", "three");
+    assert_eq!(
+        between("origin/main", "HEAD").expect("the commits"),
+        [newer, older]
+    );
+    assert!(between("origin/gone", "HEAD").is_err());
+}
+
+#[test]
 fn the_newest_version_tag_behind_the_head_is_named_and_no_other() {
     let repos = Repos::new();
     let (git, work) = (&repos.git, repos.work());

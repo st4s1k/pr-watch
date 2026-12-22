@@ -7,6 +7,7 @@ use testkit::Sandbox;
 
 pub const BRANCH: &str = "feature/x-167";
 pub const TITLE: &str = "ORD-5 Add the thing";
+pub const PARENT: &str = "feature/w-166";
 pub const STACK: &str = "feature/y-168";
 pub const STACK_TITLE: &str = "ORD-6 Add the other thing";
 
@@ -30,6 +31,11 @@ pub fn git(s: &Sandbox, dir: &Path, args: &[&str]) -> String {
 pub struct Remote {
     pub dir: PathBuf,
     pub teammate: PathBuf,
+    pub head: String,
+}
+
+pub struct OnParent {
+    pub parent: String,
     pub head: String,
 }
 
@@ -114,30 +120,43 @@ impl Remote {
         head
     }
 
-    pub fn squashed_under(&self, s: &Sandbox) -> (String, String) {
+    pub fn built_on_parent(&self, s: &Sandbox) -> OnParent {
         let t = &self.teammate;
         let write = |text: &str, message: &str| {
             std::fs::write(t.join("b.txt"), text).unwrap();
             git(s, t, &["add", "b.txt"]);
             git(s, t, &["commit", "-q", "-m", message]);
         };
-        git(s, t, &["checkout", "-q", "-B", "feature/w-166", "main"]);
+        git(s, t, &["checkout", "-q", "-B", PARENT, "main"]);
         write("draft\n", "draft");
         write("the base\n", "the base");
-        git(s, t, &["push", "-q", "origin", "feature/w-166"]);
+        git(s, t, &["push", "-q", "origin", PARENT]);
         let parent = git(s, t, &["rev-parse", "HEAD"]);
         git(s, t, &["checkout", "-q", BRANCH]);
         git(s, t, &["reset", "-q", "--hard", &parent]);
         write("the thing\n", TITLE);
         git(s, t, &["push", "-q", "--force", "origin", BRANCH]);
         let head = git(s, t, &["rev-parse", "HEAD"]);
+        OnParent { parent, head }
+    }
+
+    pub fn parent_is_rebased(&self, s: &Sandbox) -> String {
+        let t = &self.teammate;
+        self.main_moves(s, "c.txt", "from main\n");
+        git(s, t, &["checkout", "-q", PARENT]);
+        git(s, t, &["rebase", "-q", "main"]);
+        git(s, t, &["push", "-q", "--force", "origin", PARENT]);
+        self.head_of(s, PARENT)
+    }
+
+    pub fn parent_is_squash_merged(&self, s: &Sandbox) {
+        let t = &self.teammate;
         git(s, t, &["checkout", "-q", "main"]);
-        git(s, t, &["merge", "-q", "--squash", "feature/w-166"]);
+        git(s, t, &["merge", "-q", "--squash", PARENT]);
         git(s, t, &["commit", "-q", "-m", "w-166 squashed"]);
         git(s, t, &["push", "-q", "origin", "main"]);
-        git(s, t, &["push", "-q", "origin", "--delete", "feature/w-166"]);
+        git(s, t, &["push", "-q", "origin", "--delete", PARENT]);
         git(s, t, &["checkout", "-q", BRANCH]);
-        (parent, head)
     }
 
     pub fn updated_by_hand(&self, s: &Sandbox) -> String {

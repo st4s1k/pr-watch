@@ -70,6 +70,7 @@ pub trait Git: Send + Sync {
         path: Option<String>,
     ) -> Result<String, Failed>;
     fn commit_lines(&self, dir: &Path, base: &str, head: &str) -> Result<Vec<String>, Failed>;
+    fn commits_between(&self, dir: &Path, from: &str, to: &str) -> Result<Vec<CommitSha>, Failed>;
     fn count(&self, dir: &Path, from: &str, to: &str) -> Result<u32, Failed>;
     fn worktrees(&self, dir: &Path) -> Result<Vec<(PathBuf, Option<String>)>, Failed>;
     fn rebasing(&self, dir: &Path) -> bool;

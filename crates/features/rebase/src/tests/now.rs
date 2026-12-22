@@ -277,6 +277,7 @@ fn rebase_now_on_a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
     let mut mocks = Mocks::default();
     mocks.rebases_and_lands(Some("aaaa166"), "#166 merged; rebased on main");
     mocks.squash_merged();
+    mocks.stands_on_the_merged_head();
     mocks.git.expect_count().returning(|_, _, _| Ok(1));
 
     let (ok, asked) = press(&mut world, &mocks, &[KEY], true);
@@ -572,6 +573,7 @@ fn a_press_refused_in_conflicts_with_main_names_who_holds_the_pr() {
         .host
         .expect_merged_into()
         .returning(|_, _| Ok(Vec::new()));
+    mocks.stands_on_the_merged_head();
     mocks.sessions.expect_list().returning(Vec::new);
 
     let refusal = "orders #167: its card is Conflicts with main, so no rebase can start now: ";

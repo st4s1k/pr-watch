@@ -182,6 +182,17 @@ impl Mocks {
         });
     }
 
+    pub fn stands_on_the_merged_head(&mut self) {
+        self.git
+            .expect_commits_between()
+            .withf(|_, main, head| main == UPSTREAM && head == "0000111")
+            .returning(|_, _, _| {
+                Ok(["0000111", "aaaa166"]
+                    .map(|sha| sha.parse().unwrap())
+                    .into())
+            });
+    }
+
     pub fn checked_out(&mut self, head: &'static str) {
         self.git
             .expect_default_branch()

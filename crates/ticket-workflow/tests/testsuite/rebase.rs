@@ -2,9 +2,12 @@ pub(crate) mod pr_rebase {
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
+    use prw_push::rebasedfrom::RebasedFrom;
 
-    use common::ghworld::{merged_by_me, mine, open_prs, open_prs_with};
-    use common::gitworld::{git, kept, picture, remote, send, stage, Remote, BRANCH, STACK};
+    use common::ghworld::{merged_by_me, mine, open_prs, open_prs_with, pr_list};
+    use common::gitworld::{
+        git, kept, picture, remote, send, stage, OnParent, Remote, BRANCH, PARENT, STACK,
+    };
     use common::server::Server;
     use common::{World, PRW};
     use serde_json::{json, Value};
@@ -104,7 +107,8 @@ pub(crate) mod pr_rebase {
     fn squashed_world(config: &str, merged: impl Fn(&str) -> String) -> (World, Remote, String) {
         let w = World::new(config);
         let remote = remote(&w.s);
-        let (parent, head) = remote.squashed_under(&w.s);
+        let OnParent { parent, head } = remote.built_on_parent(&w.s);
+        remote.parent_is_squash_merged(&w.s);
         open_prs_with(
             &w.s,
             &[mine(167, (&head, BRANCH, "main"), "conflict")],
@@ -137,6 +141,46 @@ pub(crate) mod pr_rebase {
             gh_calls_with(&w.s, "PATCH repos/acme/orders/pulls/"),
             Vec::<String>::new()
         );
+    }
+
+    fn moves_off_the_old_head_of_its_merged_parent(base: &str) {
+        let w = World::new(ON);
+        let s = &w.s;
+        let remote = remote(s);
+        let OnParent { parent, head } = remote.built_on_parent(s);
+        let last = remote.parent_is_rebased(s);
+        remote.parent_is_squash_merged(s);
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        RebasedFrom::add(&db, "orders#166", &parent).unwrap();
+        let merged = json!([{"number": 166, "state": "MERGED", "baseRefName": "main", "headRefOid": last,
+            "author": {"login": "me"}, "isCrossRepository": false}]);
+        open_prs_with(
+            s,
+            &[mine(167, (&head, BRANCH, base), "conflict")],
+            vec![
+                merged_by_me(&merged),
+                pr_list(&merged, &[&format!("head={PARENT}")]),
+                json!({"call": "PATCH repos/acme/orders/pulls/167", "body": {}}),
+                json!({"call": "POST repos/acme/orders/issues/167/comments", "body": {"id": 7001}}),
+            ],
+        );
+        check(s);
+        check(s);
+        assert!(w.session(conflict_session()).is_none());
+        assert_ne!(remote.branch_head(s), head);
+        assert_eq!(remote.commits_over(s, "main", BRANCH), 1);
+        assert_eq!(remote.file(s, "b.txt"), "the thing");
+        assert_eq!(remote.file(s, "c.txt"), "from main");
+    }
+
+    #[test]
+    fn a_pr_on_an_old_head_of_a_merged_pr_whose_branch_is_gone_moves_with_no_conflict() {
+        moves_off_the_old_head_of_its_merged_parent(PARENT);
+    }
+
+    #[test]
+    fn a_pr_already_on_main_on_an_old_head_of_a_merged_pr_moves_with_no_conflict() {
+        moves_off_the_old_head_of_its_merged_parent("main");
     }
 
     #[test]

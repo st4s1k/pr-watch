@@ -88,7 +88,7 @@ impl Rebase<'_> {
             (Some(one), _) => Some(one),
             (None, None) if self.picture.base == git.default_branch(self.folder) => {
                 if self.picture.main_diff.conflicts {
-                    Under::squashed(self)?
+                    Under::squashed_in(lane, self)?
                 } else {
                     None
                 }
@@ -101,9 +101,7 @@ impl Rebase<'_> {
             .map_or(&self.picture.base, |one| &one.default)
             .clone();
         let since = match (&under, built_on) {
-            (Some(one), _) => {
-                Under::shared(git, self.folder, self.picture.head_str(), one.head.as_str())
-            }
+            (Some(one), _) => one.start(git, self.folder, self.picture.head_str()),
             (None, Some(base)) => {
                 let old_heads = lane.read(|ctx| RebasedFrom::heads(ctx.conn, base))??;
                 RebasedFrom::stood_on(&old_heads, |old| git.is_ancestor(self.folder, old, "HEAD"))

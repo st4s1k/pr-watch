@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### When the PR yours is built on merges, your PR moves onto main without the merged one's old commits
+
+- **Fixed** When the PR yours is built on is squash merged, PR Watch now moves only your own commits onto main, also when your PR still stood on an older commit of the merged one. That happens when PR Watch rebased the PR below while a session held yours or its **Auto-rebase** was off. Before, the merged PR's old commits came along, and your PR showed a conflict that was none. With the merged branch deleted on GitHub, PR Watch did not see that the two PRs belonged together at all.
+
 ### After an update the old PR Watch is really gone before the new one starts, also when a check was running
 
 - **Fixed** When PR Watch quits or restarts for an update while a check runs, it now ends that check, so the old app is gone before the new one starts. Before, the old app went on with a slow check without a window. The new one opened beside it, so you saw two Dock icons and two checks worked on the same PRs. A PR job that runs still gets its time. A button you pressed, such as **Push**, still does its work, and a chat message you sent is still typed.

@@ -1,10 +1,28 @@
+use std::collections::HashMap;
+
+use prw_push::rebasedfrom::RebasedFrom;
 use prw_types::failure::{refused, Failure};
 use prw_types::{CommitSha, PrNumber};
 
-pub struct SquashedPick {
+pub struct MergedPr {
     pub number: PrNumber,
-    pub head: CommitSha,
-    pub default: String,
+    pub last_head: CommitSha,
+    pub old_heads: Vec<String>,
+}
+
+impl MergedPr {
+    pub fn stood_on(&self, holds: impl Fn(&str) -> bool) -> Option<&str> {
+        let last = self.last_head.as_str();
+        if holds(last) {
+            return Some(last);
+        }
+        RebasedFrom::stood_on(&self.old_heads, holds)
+    }
+}
+
+pub struct SquashedPick<'m> {
+    pub merged: &'m MergedPr,
+    pub stands_on: &'m str,
 }
 
 pub struct RetargetRule;
@@ -28,27 +46,29 @@ impl RetargetRule {
         Ok(())
     }
 
-    pub fn squashed_pick(
-        merged: &[(PrNumber, CommitSha)],
+    pub fn squashed_pick<'m>(
+        merged: &'m [MergedPr],
         own: PrNumber,
-        default: &str,
-        is_in_pr: impl Fn(&CommitSha) -> bool,
-        is_in_main: impl Fn(&CommitSha) -> bool,
-    ) -> Option<SquashedPick> {
+        not_in_main: &[CommitSha],
+    ) -> Option<SquashedPick<'m>> {
+        let depths: HashMap<&str, usize> = not_in_main
+            .iter()
+            .enumerate()
+            .map(|(depth, commit)| (commit.as_str(), depth))
+            .collect();
         merged
             .iter()
-            .filter(|(number, _)| *number != own)
-            .find(|(_, head)| is_in_pr(head) && !is_in_main(head))
-            .map(|(number, head)| SquashedPick {
-                number: *number,
-                head: head.clone(),
-                default: default.into(),
+            .filter(|one| one.number != own)
+            .filter_map(|merged| {
+                let stands_on = merged.stood_on(|head| depths.contains_key(head))?;
+                Some(SquashedPick { merged, stands_on })
             })
+            .min_by_key(|pick| depths.get(pick.stands_on))
     }
 
     pub fn squash_seen_key(head: &str, resolved_main: Option<&CommitSha>) -> String {
         format!(
-            "{head} {}",
+            "last and old heads in {head} over {}",
             resolved_main.map_or_else(String::new, ToString::to_string)
         )
     }

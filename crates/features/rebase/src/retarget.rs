@@ -9,19 +9,21 @@ use prw_core::log;
 use prw_pr::engine::Ctx;
 use prw_pr::lane::{CtxLane, DirectCtx};
 use prw_pr::request::PullRequest;
+use prw_push::rebasedfrom::RebasedFrom;
 use prw_types::failure::{refused, Failure};
 
 use crate::guards::Skip;
 use crate::rebase::Rebase;
 use crate::rebases::Rebases;
 use crate::result::Last;
-use crate::rules::retarget::RetargetRule;
+use crate::rules::retarget::{MergedPr, RetargetRule};
 
 const NONE: &str = "squash-none";
 
 pub struct Under {
     pub number: prw_types::PrNumber,
     pub head: prw_types::commitsha::CommitSha,
+    pub stands_on: Option<String>,
     pub default: String,
     pub base_set: bool,
 }
@@ -71,11 +73,28 @@ impl Under {
                     picture.key, picture.base
                 ))
             })?;
-        let Some((number, head)) = found else {
+        let Some((number, last_head)) = found else {
             return Ok(None);
         };
         let pr_key: PrKey = picture.key.parse()?;
         let own = pr_key.number();
+        let below = format!("{}#{number}", pr_key.repo());
+        let old_heads = lane
+            .read(|ctx| RebasedFrom::heads(ctx.conn, &below))?
+            .map_err(|why| {
+                refused(format!(
+                    "{}: no answer about the old heads of #{number}: {}",
+                    picture.key, why.line
+                ))
+            })?;
+        let merged = MergedPr {
+            number,
+            last_head,
+            old_heads,
+        };
+        let stands_on = merged
+            .stood_on(|head| git.is_ancestor(folder, head, picture.head_str()))
+            .map(String::from);
         RetargetRule::decide_stranded_merged(
             &picture.key,
             &picture.base,
@@ -108,7 +127,8 @@ impl Under {
         ));
         Ok(Some(Under {
             number,
-            head,
+            head: merged.last_head,
+            stands_on,
             default,
             base_set: true,
         }))
@@ -133,7 +153,7 @@ impl Under {
             if keep.note_get(NONE, key).ok().flatten().as_deref() == Some(seen.as_str()) {
                 return Ok(None);
             }
-            let found = Self::squashed(rebase)?;
+            let found = Self::squashed_in(&DirectCtx::on(ctx), rebase)?;
             if found.is_none() {
                 Shell {
                     reg: ctx.reg,
@@ -172,7 +192,7 @@ impl Under {
             picture: &picture,
         };
         if picture.base == rebases.git.default_branch(&folder) {
-            Self::squashed(&rebase)
+            Self::squashed_in(lane, &rebase)
         } else {
             Ok(None)
         }
@@ -201,7 +221,7 @@ impl Under {
         look(ctx, &rebase, on_main)
     }
 
-    pub fn squashed(rebase: &Rebase) -> Result<Option<Under>, Failure> {
+    pub fn squashed_in(lane: &impl CtxLane, rebase: &Rebase) -> Result<Option<Under>, Failure> {
         let Rebase {
             rebases,
             repo,
@@ -217,35 +237,50 @@ impl Under {
                 picture.key
             ))
         };
-        let merged = rebases
+        let own: PrKey = picture.key.parse()?;
+        let mut old_heads = lane
+            .read(|ctx| RebasedFrom::heads_in_repo(ctx.conn, own.repo()))?
+            .map_err(|why| no_answer(why.line))?;
+        let merged: Vec<MergedPr> = rebases
             .host
             .merged_into(repo, &default)
-            .map_err(|why| no_answer(why.to_string()))?;
+            .map_err(|why| no_answer(why.to_string()))?
+            .into_iter()
+            .map(|(number, last_head)| MergedPr {
+                number,
+                last_head,
+                old_heads: old_heads.remove(&number).unwrap_or_default(),
+            })
+            .collect();
         rebases
             .checkouts()
             .clone_fetch(repo, &[&default])
             .map_err(|why| no_answer(why.to_string()))?;
         let main = format!("refs/remotes/origin/{default}");
-        let own = picture.key.parse::<PrKey>()?.number();
-        Ok(RetargetRule::squashed_pick(
-            &merged,
-            own,
-            &default,
-            |head| git.is_ancestor(folder, head.as_str(), picture.head_str()),
-            |head| git.is_ancestor(folder, head.as_str(), &main),
+        let not_in_main = git
+            .commits_between(folder, &main, picture.head_str())
+            .map_err(|why| no_answer(prw_core::git::said(why)))?;
+        Ok(
+            RetargetRule::squashed_pick(&merged, own.number(), &not_in_main).map(|pick| Under {
+                number: pick.merged.number,
+                head: pick.merged.last_head.clone(),
+                stands_on: Some(pick.stands_on.into()),
+                default,
+                base_set: false,
+            }),
         )
-        .map(|pick| Under {
-            number: pick.number,
-            head: pick.head,
-            default: pick.default,
-            base_set: false,
-        }))
     }
 
-    pub fn shared(git: &dyn Git, folder: &Path, head: &str, merged: &str) -> Option<String> {
-        git.merge_base(folder, head, merged)
+    pub(crate) fn start(&self, git: &dyn Git, folder: &Path, head: &str) -> Option<String> {
+        let shared = git
+            .merge_base(folder, head, self.head.as_str())
             .ok()
-            .map(|sha| sha.to_string())
+            .map(|sha| sha.to_string());
+        match (&self.stands_on, shared) {
+            (Some(on), Some(shared)) if git.is_ancestor(folder, on, &shared) => Some(shared),
+            (Some(on), _) => Some(on.clone()),
+            (None, shared) => shared,
+        }
     }
 }
 

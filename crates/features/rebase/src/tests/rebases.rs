@@ -1350,12 +1350,8 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
             email: "me@example.test".into(),
         }])
     });
-    mocks.host.expect_merged_into().returning(|_, _| {
-        Ok(vec![(
-            prw_types::PrNumber::new(166),
-            "aaaa166".parse().unwrap(),
-        )])
-    });
+    mocks.squash_merged();
+    mocks.stands_on_the_merged_head();
     mocks
         .git
         .expect_is_ancestor()

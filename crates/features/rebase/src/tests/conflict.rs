@@ -195,6 +195,7 @@ fn a_conflict_git_replays_clean_ends_with_no_session() {
         .host
         .expect_merged_into()
         .returning(|_, _| Ok(Vec::new()));
+    mocks.stands_on_the_merged_head();
     mocks
         .git
         .expect_rebase_onto()
@@ -231,6 +232,7 @@ fn solve_on_a_conflicted_pr_whose_parent_squash_merged_moves_only_its_own_commit
         .returning(|_| Ok("0000111".parse().unwrap()));
     mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
     mocks.squash_merged();
+    mocks.stands_on_the_merged_head();
     mocks
         .git
         .expect_is_ancestor()
@@ -532,6 +534,8 @@ fn parent_deleted_and_rebased_onto_main_once(since: Option<&'static str>) -> Moc
         .returning(|_| Ok("bbbb222".parse().unwrap()));
     git.expect_files().returning(|_, _| Ok(Vec::new()));
     git.expect_detach().returning(|_, _| Ok(()));
+    git.expect_is_ancestor()
+        .returning(|_, old, new| old == "aaaa166" && new == "0000111");
     git.expect_merge_base()
         .returning(|_, _, _| Ok("aaaa166".parse().unwrap()));
     git.expect_rebase_onto()
@@ -551,6 +555,7 @@ fn a_conflict_solved_on_a_branch_the_pr_left_is_rebased_onto_the_base_it_has_now
         .host
         .expect_merged_into()
         .returning(|_, _| Ok(Vec::new()));
+    mocks.stands_on_the_merged_head();
 
     let said = started(&mut world, &mocks).unwrap();
 

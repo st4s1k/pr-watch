@@ -24,3 +24,5 @@ Why: a build session planned `gh pr edit --base main` for after the merge. The g
 the PR would be left half done. The maintainer chose PR Watch for that role. Items: bugs `session-never-retargets`, app `session-github-words`. Then (2026-11-10) the session sets a base only for one the plan got wrong. That is while the PR below is open or the base is a plain branch. After the PR below merged it never does.
 Then (2026-11-20) a PR already on main, with the squash-merged PR of yours in its history, gets the same move of its own commits, found by history. Rebase now takes it too.
 Why: GitHub moved the base to main and called the PR conflicting, and nothing took it: the base was never the merged branch.
+Then (2026-12-22) the start of the move is the commit of the merged PR that yours stands on: its last head, or an older head PR Watch pushed over.
+Why: PR Watch rebased the PR below while yours stayed on its older head. After the merge, its old commits were replayed on the squash that holds them, and that made a conflict.

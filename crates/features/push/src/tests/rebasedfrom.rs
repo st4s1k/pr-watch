@@ -19,6 +19,22 @@ fn a_note_with_one_head_reads_as_a_list_of_one() {
 }
 
 #[test]
+fn the_old_heads_of_one_repo_are_read_at_once_by_pr() {
+    let mut world = World::new("old-heads-in-repo");
+    world.keep_note("rebased-from", "orders#165", "aaaa111");
+    world.keep_note("rebased-from", "orders#166", "cccc333 bbbb222");
+    world.keep_note("rebased-from", "orders-web#165", "dddd444");
+    let kept = RebasedFrom::heads_in_repo(&world.conn, "orders").unwrap();
+    assert_eq!(
+        kept,
+        HashMap::from([
+            (PrNumber::new(165), listed(&["aaaa111"])),
+            (PrNumber::new(166), listed(&["cccc333", "bbbb222"])),
+        ])
+    );
+}
+
+#[test]
 fn a_second_push_keeps_both_heads_newest_first() {
     let world = World::new("two-old-heads");
     for head in ["aaaa111", "bbbb222"] {

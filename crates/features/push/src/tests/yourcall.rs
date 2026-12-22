@@ -103,3 +103,33 @@ fn the_apps_call_for_a_conflict_notes_it_with_unsaved_files_or_without() {
         );
     }
 }
+
+#[test]
+fn an_unreadable_picture_leaves_the_pr_unchanged_before_your_call() {
+    let mut world = World::new("yourcall-unread-picture");
+    world.pr(KEY, Pr::Fixing, picture("head"));
+    world
+        .conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE pictures SET facts = 'unread' WHERE tbl = 'pr' AND key = ?1",
+                [KEY],
+            )
+        })
+        .unwrap();
+    let mocks = crate::pushworld::Mocks::default();
+    let call = YourCall {
+        key: KEY,
+        job: "",
+        word: "",
+        because: "test",
+        moves: true,
+    };
+    assert!(call
+        .send(&mut world.ctx(NOW), &mocks.git, &mocks.host)
+        .is_err());
+    assert_eq!(
+        PullRequest::load(&world.ctx(NOW), KEY).unwrap().state(),
+        Pr::Fixing
+    );
+}

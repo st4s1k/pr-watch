@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Unreadable records no longer drop PR owners or restart closed reviews
+
+- **Fixed** A PR whose stored picture cannot be read now keeps its build session as owner instead of moving away. A closed review whose stored pass cannot be read is no longer started again when its window closes.
+
 ### A ticket's second-repo session waits when PR Watch cannot read its note
 
 - **Fixed** A ticket's plan can name a change in a second repo, which gets its own session. When PR Watch could not read what it keeps about that session, it took it for a new one. It told the session Build it a second time, or started one although the repo's PR was open. The ticket could also move on before the second repo had its PR. Now both wait for the next check, and the log says what could not be read.

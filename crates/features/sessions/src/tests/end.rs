@@ -1644,3 +1644,58 @@ fn reap_ends_gone_review_when_its_pass_is_paused_or_ended() {
         );
     }
 }
+
+#[test]
+fn reap_does_not_restart_a_gone_review_when_its_pass_is_unreadable() {
+    let dir = Dir::new("gone-review-unread-pass");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let began = 1_000_000;
+    let rec = Record {
+        kind: prw_core::session::Kind::Review,
+        key: crate::sessionkey::SessionKey::parse("orders#1"),
+        pr: "orders#1".into(),
+        job: "review".into(),
+        host: Some(sid("rev-unread")),
+        conversation: "conv-1".parse().ok(),
+        since: began,
+        began,
+        state: "working".into(),
+        folder: "/work".into(),
+        ..Record::new(sid("rev-unread"))
+    };
+    Record::claim(&mut conn, &rec, false).unwrap();
+    Record::set_state(&mut conn, &sid("rev-unread"), Session::Working).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO states (tbl, key, state, version, since, \"by\", why)
+             VALUES ('pass', 'orders#1', 'unread', 1, ?1, 'you', '')",
+            rusqlite::params![began],
+        )
+    })
+    .unwrap();
+
+    let host = FakeHost::gone(state_dir.db());
+    reap_at(&state_dir, &mut conn, &host, began + 100);
+    assert_eq!(*host.restarted.borrow(), 0);
+    let kept = Record::get(&conn, &sid("rev-unread")).unwrap().unwrap();
+    assert_eq!(
+        (kept.state.as_str(), kept.ended_why.as_str()),
+        ("working", "")
+    );
+
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE states SET state = 'ended' WHERE tbl = 'pass' AND key = 'orders#1'",
+            [],
+        )
+    })
+    .unwrap();
+    reap_at(&state_dir, &mut conn, &host, began + 110);
+    assert_eq!(*host.restarted.borrow(), 0);
+    let ended = Record::get(&conn, &sid("rev-unread")).unwrap().unwrap();
+    assert_eq!(
+        (ended.state.as_str(), ended.ended_why.as_str()),
+        ("ended", "its window closed")
+    );
+}

@@ -353,7 +353,9 @@ impl<'a> End<'a> {
             };
             let life = Life::of(&info);
             if !starting && life == Life::Gone {
-                self.reap_gone(lane, host, &session, &mut slot_taken)?;
+                if let Err(why) = self.reap_gone(lane, host, &session, &mut slot_taken) {
+                    log::action(&format!("{}: skipped gone session: {why}", session.id));
+                }
                 continue;
             }
             if session.cli == prw_core::cli::Cli::Claude
@@ -429,10 +431,7 @@ impl<'a> End<'a> {
             let done = session.done_since(db)?;
             let closed = session.kind == Kind::Review
                 && !session.pr.is_empty()
-                && Pass::kept(db, &session.pr)
-                    .ok()
-                    .flatten()
-                    .is_some_and(|pass| pass != Pass::Running);
+                && Pass::kept(db, &session.pr)?.is_some_and(|pass| pass != Pass::Running);
             Ok::<_, Error>((done, closed))
         })??;
         if done || pass_closed || session.restarted || session.kind == Kind::Mine {

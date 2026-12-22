@@ -29,8 +29,8 @@ pub struct WorldOf<'a> {
 }
 
 impl WorldOf<'_> {
-    fn tickets_of(ctx: &Ctx, key: &str) -> Vec<prw_types::TicketKey> {
-        let Some(ticket) = ctx.picture(key).ok().and_then(|picture| picture.ticket) else {
+    fn tickets_of(ctx: &Ctx, ticket: Option<prw_types::TicketKey>) -> Vec<prw_types::TicketKey> {
+        let Some(ticket) = ticket else {
             return Vec::new();
         };
         let story = claimed::Claims(ctx.conn).story_of(&ticket);
@@ -59,10 +59,11 @@ impl WorldOf<'_> {
 
     fn read_db(ctx: &Ctx, pr: &PrKey, owner: Option<Kind>, since: i64) -> Result<WorldDb, Failure> {
         let key = pr.to_string();
-        let tickets = Self::tickets_of(ctx, &key);
+        let picture = ctx.picture(&key)?;
+        let tickets = Self::tickets_of(ctx, picture.ticket);
         let of_owner = |one: &&Record| Self::works(one, owner, &key, &tickets);
         let folder = ctx.state_dir.pr_worktree(pr);
-        let head = ctx.picture(&key).ok().and_then(|picture| picture.head);
+        let head = picture.head;
         Ok(WorldDb {
             owner_alive: Record::live(ctx.conn)
                 .map_err(refused)?

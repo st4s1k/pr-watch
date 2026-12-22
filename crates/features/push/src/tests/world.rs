@@ -27,6 +27,53 @@ fn a_build_session_started_with_no_pr_is_the_owner_through_its_ticket() {
 }
 
 #[test]
+fn a_world_whose_picture_cannot_be_read_is_an_error_not_a_missing_owner() {
+    let mut world = World::new("world-unread-picture");
+    let card = Picture {
+        ticket: "ORD-7".parse().ok(),
+        ..picture("head")
+    };
+    world.pr(KEY, Pr::Fixing, card);
+    let build = session(Kind::Build, "ORD-7", "");
+    Record::claim(&mut world.conn, &build, false).unwrap();
+    world
+        .conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE pictures SET facts = 'unread' WHERE tbl = 'pr' AND key = ?1",
+                [KEY],
+            )
+        })
+        .unwrap();
+    let pr: PrKey = KEY.parse().unwrap();
+    let mocks = Mocks::default();
+    let state_dir = world.state_dir.clone();
+    let of = WorldOf {
+        pr: &pr,
+        git: &mocks.git,
+        checkouts: Checkouts::new(&state_dir, &mocks.git, &mocks.host),
+    };
+    assert!(of.read(&world.ctx(NOW), Some(Kind::Build), NOW).is_err());
+}
+
+#[test]
+fn a_pr_with_no_picture_reads_ok_with_no_ticket_owner() {
+    let mut world = World::new("world-no-picture");
+    let build = session(Kind::Build, "ORD-7", "");
+    Record::claim(&mut world.conn, &build, false).unwrap();
+    let pr: PrKey = KEY.parse().unwrap();
+    let mocks = Mocks::default();
+    let state_dir = world.state_dir.clone();
+    let of = WorldOf {
+        pr: &pr,
+        git: &mocks.git,
+        checkouts: Checkouts::new(&state_dir, &mocks.git, &mocks.host),
+    };
+    let found = of.read(&world.ctx(NOW), Some(Kind::Build), NOW).unwrap();
+    assert!(!found.owner_alive);
+}
+
+#[test]
 fn a_build_session_that_began_before_the_stay_still_began_but_a_fix_session_must_begin_in_it() {
     let build = Record {
         began: 10,

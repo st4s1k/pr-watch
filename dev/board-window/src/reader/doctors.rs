@@ -24,7 +24,7 @@ pub struct Full {
     pub down: bool,
 }
 
-pub(crate) const LANES: [(&str, &str, &str, &str, &str, &str); 8] = [
+pub const LANES: [(&str, &str, &str, &str, &str, &str); 8] = [
     (
         "app",
         "queue",

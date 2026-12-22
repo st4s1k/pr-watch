@@ -75,9 +75,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-pub(crate) const LOCK: &str = ".ship.lock";
-pub(crate) const LANDING: &str = ".landing.lock";
-pub(crate) const KIND: &str = ".release-kind";
+pub const LOCK: &str = ".ship.lock";
+pub const LANDING: &str = ".landing.lock";
+pub const KIND: &str = ".release-kind";
 const CUT: &str = ".release.lock";
 const SCAN_STOPPED_EXIT: i32 = 3;
 const ASK_LIMIT: Duration = Duration::from_secs(10);
@@ -167,7 +167,7 @@ impl Real {
         }
     }
 
-    pub(crate) fn mockup_part(&self, id: &str, brief: &str) -> Command {
+    pub fn mockup_part(&self, id: &str, brief: &str) -> Command {
         let end =
             crate::queue::pictures::Waits::end_file(&DevHome::of(&self.q.tools).join("state"), id);
         let repo = self.q.branch.repo.display().to_string();
@@ -244,7 +244,7 @@ impl Real {
         }
     }
 
-    pub(crate) fn take_lock(&self, lock: &Path, what: &str, next: &str, log: Option<&Path>) {
+    pub fn take_lock(&self, lock: &Path, what: &str, next: &str, log: Option<&Path>) {
         self.take_any(
             &[lock.to_path_buf()],
             Self::lock_kind(lock),
@@ -255,13 +255,7 @@ impl Real {
         );
     }
 
-    pub(crate) fn take_slot(
-        &self,
-        first: &Path,
-        what: &str,
-        next: &str,
-        log: Option<&Path>,
-    ) -> Slot {
+    pub fn take_slot(&self, first: &Path, what: &str, next: &str, log: Option<&Path>) -> Slot {
         self.wait_for_processes(what);
         Slot(self.take_any(
             &Cargo::slots_beside(first),
@@ -344,7 +338,7 @@ impl Real {
         Some(text_of(&item, &self.q.pairs.md(&item)))
     }
 
-    pub(crate) fn own_part(&self, words: &[&str]) -> Command {
+    pub fn own_part(&self, words: &[&str]) -> Command {
         let mut part = Program::part(&self.q.tools);
         part.args(words);
         if QueueBy::runner_named() {
@@ -408,7 +402,7 @@ impl Real {
         Rebase::replay(&mut Clash { w: self, session }, dir, sha, onto, from)
     }
 
-    fn clash_flags(&self, held: bool) -> Flags {
+    pub fn clash_flags(&self, held: bool) -> Flags {
         Flags {
             held: held.then(|| self.state(LOCK).display().to_string()),
             ..Flags::default()
@@ -1679,7 +1673,3 @@ impl ShipWorld for Real {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/world.rs"]
-mod tests;

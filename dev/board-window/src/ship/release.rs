@@ -446,7 +446,3 @@ impl ReleaseCut {
         0
     }
 }
-
-#[cfg(test)]
-#[path = "tests/release.rs"]
-mod tests;

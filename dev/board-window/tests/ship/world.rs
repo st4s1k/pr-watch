@@ -1,4 +1,19 @@
-use super::*;
+use jiff::Timestamp;
+use prw_dev::progress::lines::Lines;
+use prw_dev::queue::Queue;
+use prw_dev::ship::cargo::Cargo;
+use prw_dev::ship::ciworld::RealCi;
+use prw_dev::ship::flight::Flight;
+use prw_dev::ship::git::Git;
+use prw_dev::ship::held::{CutLock, LandingTurn, RunsSince};
+use prw_dev::ship::lane::Lane;
+use prw_dev::ship::release::ShipRelease;
+use prw_dev::ship::world::{Real, LANDING, LOCK};
+use prw_dev::ship::ShipWorld;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
 
 fn line_of(part: &Command) -> String {
     let words: Vec<String> = part
@@ -14,8 +29,8 @@ fn line_of(part: &Command) -> String {
 
 #[test]
 fn the_readers_find_the_parts_this_program_starts_of_its_own() {
-    use crate::reader::procs::{sessions_in, ship_run, Proc};
-    use crate::reader::shipping::ShipRun;
+    use prw_dev::reader::procs::{sessions_in, ship_run, Proc};
+    use prw_dev::reader::shipping::ShipRun;
     let w = Real::on(Queue::at(Path::new("/t/dev")), Lane::of("", "", "", ""));
     let proc = |pid: &str, words: &[&str]| Proc {
         pid: pid.into(),
@@ -45,12 +60,12 @@ fn the_readers_find_the_parts_this_program_starts_of_its_own() {
         )],
         "the session's live"
     );
-    let life = crate::watchdog::look::Look::life_files(&table, &pids);
+    let life = prw_dev::watchdog::look::Look::life_files(&table, &pids);
     assert!(
         life.contains(&"/t/dev/sessions/tests-abc1234.log".to_string()),
         "{life:?}"
     );
-    let doctor = regex::Regex::new(&crate::control::restart::Restarts::doctor_pattern(
+    let doctor = regex::Regex::new(&prw_dev::control::restart::Restarts::doctor_pattern(
         Path::new("/t/dev"),
     ))
     .unwrap();
@@ -359,7 +374,7 @@ fn the_release_kind_is_replaced_whole_and_an_empty_kind_removes_it() {
 
 #[test]
 fn the_ci_unavailable_record_is_replaced_whole() {
-    use crate::ship::cicheck::{CiUnavailable, CiWorld as _};
+    use prw_dev::ship::cicheck::{CiUnavailable, CiWorld as _};
     let (dir, w) = flight_world("ci-unavailable-whole");
     let file = dir.join("dev/state/ci-unavailable.json");
     let ci = RealCi::from(&w, "abc1234");

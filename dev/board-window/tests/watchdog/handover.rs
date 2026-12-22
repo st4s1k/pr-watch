@@ -1,10 +1,13 @@
-use super::*;
-use crate::control::holds::{Holds, Stop};
-use crate::reader::procs::Proc;
-use crate::session::probe::Probe;
-use crate::session::End;
-use crate::watchdog::sessions::Sessions;
-use crate::watchdog::state::WatchState;
+use prw_core::cli::Cli;
+use prw_dev::control::holds::{Holds, Stop};
+use prw_dev::reader::procs::Proc;
+use prw_dev::session::probe::Probe;
+use prw_dev::session::End;
+use prw_dev::watchdog::claudecheck::ClaudeSource;
+use prw_dev::watchdog::clock::Clock;
+use prw_dev::watchdog::handover::{Handover, DEFAULT_PROMPT, HANDOVER_SESSION};
+use prw_dev::watchdog::sessions::Sessions;
+use prw_dev::watchdog::state::WatchState;
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 
@@ -25,6 +28,15 @@ struct FakeWorld {
     probes: VecDeque<Probe>,
     probed: Vec<i64>,
     rests_until: Option<i64>,
+}
+
+struct CellWorld(RefCell<FakeWorld>);
+
+impl std::ops::Deref for CellWorld {
+    type Target = RefCell<FakeWorld>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
 }
 
 impl FakeWorld {
@@ -50,7 +62,7 @@ impl FakeWorld {
     }
 }
 
-impl WatchState for RefCell<FakeWorld> {
+impl WatchState for CellWorld {
     fn tools(&self) -> String {
         "/tmp/repo/dev".into()
     }
@@ -88,7 +100,7 @@ impl WatchState for RefCell<FakeWorld> {
     }
 }
 
-impl Sessions for RefCell<FakeWorld> {
+impl Sessions for CellWorld {
     fn session(&self, _task: &str, _label: &str) -> End {
         End::default()
     }
@@ -130,7 +142,7 @@ impl Sessions for RefCell<FakeWorld> {
     }
 }
 
-impl Clock for RefCell<FakeWorld> {
+impl Clock for CellWorld {
     fn seconds(&self) -> i64 {
         self.borrow().now
     }
@@ -138,7 +150,7 @@ impl Clock for RefCell<FakeWorld> {
     fn nap(&self, _seconds: u64) {}
 }
 
-impl ClaudeSource for RefCell<FakeWorld> {
+impl ClaudeSource for CellWorld {
     fn probe(&self) -> Probe {
         let mut w = self.borrow_mut();
         let now = w.now;
@@ -158,14 +170,14 @@ impl ClaudeSource for RefCell<FakeWorld> {
 
 const MINUTE: i64 = 60;
 
-fn away_with_room(probes: &[Probe]) -> RefCell<FakeWorld> {
+fn away_with_room(probes: &[Probe]) -> CellWorld {
     let mut inner = FakeWorld::new();
     inner.claude_room = true;
     inner.probes = probes.iter().copied().collect();
-    RefCell::new(inner)
+    CellWorld(RefCell::new(inner))
 }
 
-fn look_for(w: &RefCell<FakeWorld>, minutes: i64) {
+fn look_for(w: &CellWorld, minutes: i64) {
     let start = w.borrow().now;
     for minute in 0..=minutes {
         w.borrow_mut().now = start + minute * MINUTE;
@@ -173,7 +185,7 @@ fn look_for(w: &RefCell<FakeWorld>, minutes: i64) {
     }
 }
 
-fn probed_at(w: &RefCell<FakeWorld>) -> Vec<i64> {
+fn probed_at(w: &CellWorld) -> Vec<i64> {
     let w = w.borrow();
     w.probed
         .iter()
@@ -265,7 +277,7 @@ fn away_claude_limited_starts_one_agy_session_and_skips_second() {
     inner.topic =
         "## Start\n\n```sh\ncd ~/Workspace/pr-watch && agy -i \"Custom start prompt.\"\n```\n"
             .into();
-    let w = RefCell::new(inner);
+    let w = CellWorld(RefCell::new(inner));
     Handover::look(&w, &w, &w, &w);
     assert_eq!(w.borrow().started.len(), 1);
     assert_eq!(w.borrow().started[0].0, HANDOVER_SESSION);
@@ -284,7 +296,7 @@ fn away_agy_limited_starts_claude_session() {
     inner.provider = Some(Cli::Agy);
     inner.agy_room = false;
     inner.claude_room = true;
-    let w = RefCell::new(inner);
+    let w = CellWorld(RefCell::new(inner));
     Handover::look(&w, &w, &w, &w);
     assert_eq!(w.borrow().started.len(), 1);
     assert_eq!(w.borrow().started[0].0, HANDOVER_SESSION);
@@ -297,7 +309,7 @@ fn away_agy_limited_starts_claude_session() {
 fn normal_mode_starts_none() {
     let mut inner = FakeWorld::new();
     inner.away = false;
-    let w = RefCell::new(inner);
+    let w = CellWorld(RefCell::new(inner));
     Handover::look(&w, &w, &w, &w);
     assert_eq!(w.borrow().started, Vec::new());
 }
@@ -306,7 +318,7 @@ fn normal_mode_starts_none() {
 fn handover_normal_mode_asks_no_provider_and_no_room() {
     let mut inner = FakeWorld::new();
     inner.away = false;
-    let w = RefCell::new(inner);
+    let w = CellWorld(RefCell::new(inner));
     Handover::look(&w, &w, &w, &w);
     let w = w.borrow();
     assert_eq!(
@@ -320,7 +332,7 @@ fn handover_normal_mode_asks_no_provider_and_no_room() {
 fn handover_already_running_asks_no_provider_and_no_room() {
     let mut inner = FakeWorld::new();
     inner.running_sessions = vec![HANDOVER_SESSION.to_string()];
-    let w = RefCell::new(inner);
+    let w = CellWorld(RefCell::new(inner));
     Handover::look(&w, &w, &w, &w);
     let w = w.borrow();
     assert_eq!(
@@ -334,7 +346,7 @@ fn handover_already_running_asks_no_provider_and_no_room() {
 fn handover_no_dev_chat_asks_no_room() {
     let mut inner = FakeWorld::new();
     inner.provider = None;
-    let w = RefCell::new(inner);
+    let w = CellWorld(RefCell::new(inner));
     Handover::look(&w, &w, &w, &w);
     let w = w.borrow();
     assert_eq!((w.claude_room_asks, w.agy_room_asks), (0, 0));
@@ -345,7 +357,7 @@ fn handover_no_dev_chat_asks_no_room() {
 fn room_left_starts_none() {
     let mut inner = FakeWorld::new();
     inner.claude_room = true;
-    let w = RefCell::new(inner);
+    let w = CellWorld(RefCell::new(inner));
     Handover::look(&w, &w, &w, &w);
     assert_eq!(w.borrow().started, Vec::new());
 }
@@ -355,7 +367,7 @@ fn both_providers_out_starts_none() {
     let mut inner = FakeWorld::new();
     inner.claude_room = false;
     inner.agy_room = false;
-    let w = RefCell::new(inner);
+    let w = CellWorld(RefCell::new(inner));
     Handover::look(&w, &w, &w, &w);
     assert_eq!(w.borrow().started, Vec::new());
 }
@@ -380,7 +392,7 @@ fn dev_chat_provider_reads_claude_session_file_and_bare_commands() {
     };
 
     assert_eq!(
-        crate::watchdog::world::dev_chat_provider_in(
+        prw_dev::watchdog::world::dev_chat_provider_in(
             &[proc_with("26506", "1", "claude --settings /tmp/s.json")],
             &[],
             Some(&dir),
@@ -388,7 +400,7 @@ fn dev_chat_provider_reads_claude_session_file_and_bare_commands() {
         Some(Cli::Claude)
     );
     assert_eq!(
-        crate::watchdog::world::dev_chat_provider_in(
+        prw_dev::watchdog::world::dev_chat_provider_in(
             &[proc_with("26506", "1", "claude")],
             &[],
             Some(&dir),
@@ -396,7 +408,7 @@ fn dev_chat_provider_reads_claude_session_file_and_bare_commands() {
         Some(Cli::Claude)
     );
     assert_eq!(
-        crate::watchdog::world::dev_chat_provider_in(
+        prw_dev::watchdog::world::dev_chat_provider_in(
             &[proc_with("99999", "1", "claude --settings /tmp/s.json")],
             &[],
             Some(&dir),
@@ -404,7 +416,7 @@ fn dev_chat_provider_reads_claude_session_file_and_bare_commands() {
         None
     );
     assert_eq!(
-        crate::watchdog::world::dev_chat_provider_in(
+        prw_dev::watchdog::world::dev_chat_provider_in(
             &[
                 proc_with("100", "1", "-zsh"),
                 proc_with("101", "100", "agy"),
@@ -415,7 +427,7 @@ fn dev_chat_provider_reads_claude_session_file_and_bare_commands() {
         Some(Cli::Agy)
     );
     assert_eq!(
-        crate::watchdog::world::dev_chat_provider_in(
+        prw_dev::watchdog::world::dev_chat_provider_in(
             &[
                 proc_with("200", "1", "-zsh"),
                 proc_with("201", "200", "agy"),
@@ -430,8 +442,8 @@ fn dev_chat_provider_reads_claude_session_file_and_bare_commands() {
 
 #[test]
 fn agy_has_room_is_false_when_both_subscription_pools_are_resting() {
-    use crate::reader::sources::{Pool, Step, Way};
-    use crate::session::pool::KeyRest;
+    use prw_dev::reader::sources::{Pool, Step, Way};
+    use prw_dev::session::pool::KeyRest;
 
     let dir = std::env::temp_dir().join(format!("prw-handover-agy-room-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -447,7 +459,7 @@ fn agy_has_room_is_false_when_both_subscription_pools_are_resting() {
         "429",
         now,
     );
-    assert!(crate::watchdog::world::agy_has_room_in(&dir, now));
+    assert!(prw_dev::watchdog::world::agy_has_room_in(&dir, now));
 
     KeyRest::rest(
         &dir,
@@ -456,7 +468,7 @@ fn agy_has_room_is_false_when_both_subscription_pools_are_resting() {
         "429",
         now,
     );
-    assert!(!crate::watchdog::world::agy_has_room_in(&dir, now));
+    assert!(!prw_dev::watchdog::world::agy_has_room_in(&dir, now));
 
     let _ = std::fs::remove_dir_all(&dir);
 }

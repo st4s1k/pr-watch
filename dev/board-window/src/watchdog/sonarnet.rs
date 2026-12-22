@@ -124,7 +124,3 @@ impl SonarIdle for RealSonar {
         Ship::line_out(&self.tools, "", line, true);
     }
 }
-
-#[cfg(test)]
-#[path = "tests/sonarnet.rs"]
-mod tests;

@@ -11,7 +11,7 @@ use serde_json::json;
 pub(crate) const RESTART_WHY: &str = "a restart on new code";
 const LOOK: u64 = 3;
 
-pub(crate) struct Restarts<'a> {
+pub struct Restarts<'a> {
     pub(crate) w: &'a World<'a>,
 }
 
@@ -24,7 +24,7 @@ impl Restarts<'_> {
             .is_some_and(|why| why == OFF_WHY)
     }
 
-    pub(crate) fn doctor_pattern(tools: &std::path::Path) -> String {
+    pub fn doctor_pattern(tools: &std::path::Path) -> String {
         format!(
             "{} run live [^ ]*-doctor.txt doctor",
             Program::of(tools).display()

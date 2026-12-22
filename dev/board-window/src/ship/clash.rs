@@ -51,7 +51,7 @@ impl Clash<'_> {
                 && Path::new(path).extension().is_some_and(|e| e == "png"))
     }
 
-    fn pictures(q: &Queue, dir: &Path) -> bool {
+    pub fn pictures(q: &Queue, dir: &Path) -> bool {
         let git = |args: &[&str]| q.branch.run(dir, args, "").ok();
         let go_on = || {
             q.branch
@@ -208,7 +208,3 @@ impl RebaseWorld for Clash<'_> {
         Clock::sleep(&*self.w, seconds);
     }
 }
-
-#[cfg(test)]
-#[path = "tests/clash.rs"]
-mod tests;

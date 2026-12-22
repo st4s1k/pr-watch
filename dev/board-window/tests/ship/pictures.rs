@@ -1,7 +1,7 @@
-use super::{DocsPictures, Entry, Manifest, RunArgs, Scenes, Version, MANIFEST};
-use crate::reader::stuck::{self, Tone};
-use crate::Error;
 use image::{Rgb, RgbImage, Rgba, RgbaImage};
+use prw_dev::reader::stuck::{self, Tone};
+use prw_dev::ship::pictures::{DocsPictures, Entry, Manifest, RunArgs, Scenes, Version, MANIFEST};
+use prw_dev::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;

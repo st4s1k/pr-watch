@@ -1,4 +1,5 @@
-use super::*;
+use prw_dev::ship::process::Process;
+use std::process::Command;
 
 #[test]
 fn a_command_of_the_check_never_gets_the_named_dev_home() {
@@ -57,9 +58,9 @@ fn a_command_of_the_check_asks_for_its_compilers_first() {
 #[test]
 fn a_command_of_the_check_never_gets_the_standing_file() {
     let mut command = Command::new("true");
-    command.env(crate::standing::ENV_FILE, "/tmp/standing-tools.json");
+    command.env(prw_dev::standing::ENV_FILE, "/tmp/standing-tools.json");
     Process::prepare_env(&mut command, |_| {});
     assert!(command
         .get_envs()
-        .any(|(key, value)| key == crate::standing::ENV_FILE && value.is_none()));
+        .any(|(key, value)| key == prw_dev::standing::ENV_FILE && value.is_none()));
 }

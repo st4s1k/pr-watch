@@ -435,7 +435,3 @@ impl DocsPictures {
             .map_err(|why| Error::Failed(format!("{}: {why}", picture.display())))
     }
 }
-
-#[cfg(test)]
-#[path = "tests/pictures.rs"]
-mod tests;

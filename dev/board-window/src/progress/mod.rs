@@ -3,7 +3,7 @@ mod gatenow;
 mod holdwords;
 pub(crate) mod jobwords;
 mod lanerow;
-pub(crate) mod lines;
+pub mod lines;
 mod look;
 mod options;
 mod runningnow;

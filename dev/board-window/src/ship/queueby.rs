@@ -1,9 +1,9 @@
 pub struct QueueBy;
 
 impl QueueBy {
-    const BY_RUNNER: &'static str = "the runner";
+    pub const BY_RUNNER: &'static str = "the runner";
 
-    pub(super) fn runner_named() -> bool {
+    pub fn runner_named() -> bool {
         std::env::var("QUEUE_BY").is_ok_and(|by| by == Self::BY_RUNNER)
     }
 
@@ -25,7 +25,7 @@ impl QueueBy {
         went
     }
 
-    pub(super) fn as_no_runner<T>(f: impl FnOnce() -> T) -> T {
+    pub fn as_no_runner<T>(f: impl FnOnce() -> T) -> T {
         let ours = Self::runner_named();
         if ours {
             std::env::remove_var("QUEUE_BY");
@@ -37,7 +37,3 @@ impl QueueBy {
         went
     }
 }
-
-#[cfg(test)]
-#[path = "tests/queueby.rs"]
-mod tests;

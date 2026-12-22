@@ -19,7 +19,7 @@ pub const CROWDED_WHY: &str =
     "process count high: no session or cargo run starts until it is below 50 %";
 const POLL: u64 = 30;
 const LEVEL: &str = ".process-high";
-const KEPT: &str = ".process-workers";
+pub const KEPT: &str = ".process-workers";
 const TOP: usize = 10;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -349,7 +349,3 @@ impl PressureWorld for RealPressure<'_> {
         let _ = TestSweep::run(self.tools, &[test]);
     }
 }
-
-#[cfg(test)]
-#[path = "tests/pressure.rs"]
-mod tests;

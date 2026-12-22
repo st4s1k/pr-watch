@@ -137,7 +137,3 @@ impl Handover {
         ));
     }
 }
-
-#[cfg(test)]
-#[path = "tests/handover.rs"]
-mod tests;

@@ -55,7 +55,3 @@ impl Dark {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "tests/dark.rs"]
-mod tests;

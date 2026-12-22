@@ -45,13 +45,13 @@ impl Process {
         std::env::var_os(Self::SLOT_HELD).is_some()
     }
 
-    pub(crate) fn own_env(command: &mut Command) {
+    pub fn own_env(command: &mut Command) {
         Self::prepare_env(command, |cmd| {
             crate::warmseed::WarmSeed::seed_cmd(cmd);
         });
     }
 
-    pub(crate) fn prepare_env(command: &mut Command, mut aim: impl FnMut(&mut Command)) {
+    pub fn prepare_env(command: &mut Command, mut aim: impl FnMut(&mut Command)) {
         for name in TAKEN {
             command.env_remove(name);
         }
@@ -110,7 +110,3 @@ impl Process {
         std::process::exit(1)
     }
 }
-
-#[cfg(test)]
-#[path = "tests/process.rs"]
-mod tests;

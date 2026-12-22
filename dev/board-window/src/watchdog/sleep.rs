@@ -57,7 +57,3 @@ impl Sleep {
         asleep
     }
 }
-
-#[cfg(test)]
-#[path = "tests/sleep.rs"]
-mod tests;

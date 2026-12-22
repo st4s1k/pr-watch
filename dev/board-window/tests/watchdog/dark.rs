@@ -1,4 +1,4 @@
-use super::*;
+use prw_dev::watchdog::dark::Dark;
 
 const AWAKE: &str =
     "Current System Capabilities are: CPU Graphics Audio Network\nCurrent Power State: 4\n";

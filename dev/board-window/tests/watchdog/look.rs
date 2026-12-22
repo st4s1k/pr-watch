@@ -1,6 +1,12 @@
-use super::*;
 use jiff::tz::TimeZone;
+use jiff::Timestamp;
+use prw_dev::reader::procs::Proc;
+use prw_dev::standing::Standing;
+use prw_dev::watchdog::lane::Lane;
+use prw_dev::watchdog::look::Look;
+use prw_dev::watchdog::seen::Seen;
 use std::collections::BTreeMap;
+use std::collections::HashMap;
 
 const NOW: i64 = 1_760_000_000;
 
@@ -72,7 +78,12 @@ fn silent_fix_session_is_detected_even_when_other_workers_log_to_the_lane() {
         proc("103", "101", 70, "agy -p # Who does what"),
     ];
     let mut s = seen(&lane, log, table);
-    let mut standing = Standing::new("tools", "tools", crate::standing::Stage::Fix, NOW - 70 * 60);
+    let mut standing = Standing::new(
+        "tools",
+        "tools",
+        prw_dev::standing::Stage::Fix,
+        NOW - 70 * 60,
+    );
     standing.pid = 101;
     standing.at = NOW;
     s.standings.insert("standing-tools.json".into(), standing);
@@ -94,8 +105,8 @@ fn silent_fix_session_is_detected_even_when_other_workers_log_to_the_lane() {
 fn plan_and_review_sessions_are_tracked_by_their_own_start_and_live_mtime() {
     let lane = Lane::of("runner").unwrap();
     for (label, stage, expected_stage) in [
-        ("plan", crate::standing::Stage::Plan, "Plan"),
-        ("review", crate::standing::Stage::Review, "Review"),
+        ("plan", prw_dev::standing::Stage::Plan, "Plan"),
+        ("review", prw_dev::standing::Stage::Review, "Review"),
     ] {
         let answer = format!("/t/s/{label}-1.txt");
         let log = vec![ago(1, "start: Other item")];

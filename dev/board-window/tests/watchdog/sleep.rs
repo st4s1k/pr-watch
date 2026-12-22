@@ -1,4 +1,5 @@
-use super::*;
+use prw_dev::reader::hang::Note;
+use prw_dev::watchdog::sleep::Sleep;
 
 fn note(at: i64, slept: i64) -> Note {
     Note { at, slept }

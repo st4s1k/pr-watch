@@ -1,4 +1,7 @@
-use super::*;
+use prw_dev::control::holds::Holds;
+use prw_dev::reader::doctors::LANES;
+use prw_dev::watchdog::sonarnet::{SonarIdle, SonarNet};
+use prw_dev::Error;
 
 struct Idle {
     since: Option<i64>,
@@ -164,7 +167,7 @@ fn a_global_pause_or_the_stopped_file_holds_every_lane() {
     w.holds = Holds::default();
     w.holds.paused.insert(
         "all".into(),
-        crate::control::holds::Pause {
+        prw_dev::control::holds::Pause {
             at: "x".into(),
             why: String::new(),
         },

@@ -1,7 +1,22 @@
-use super::*;
-use crate::control::holds::{Holds, Pause, Stop};
+use prw_dev::control::holds::{Holds, Pause, Stop, ALL};
+use prw_dev::error::Error;
+use prw_dev::reader::procs::Proc;
+use prw_dev::watchdog::autoscale::{LaneInfo, PRIORITY_LANES};
+use prw_dev::watchdog::pressure::{
+    held, level, tick, top_of, wait_for_room, Level, PressureWorld, CROWDED_WHY, KEPT, PROC_WHY,
+};
+use prw_dev::watchdog::state::WatchState;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+
+struct CellFake(RefCell<Fake>);
+
+impl std::ops::Deref for CellFake {
+    type Target = RefCell<Fake>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
 
 #[derive(Default)]
 struct Fake {
@@ -15,24 +30,24 @@ struct Fake {
     refuse: bool,
 }
 
-fn fake(count: u32) -> RefCell<Fake> {
-    RefCell::new(Fake {
+fn fake(count: u32) -> CellFake {
+    CellFake(RefCell::new(Fake {
         count,
         workers: [("bugs", 3), ("app", 1)].into(),
         ..Fake::default()
-    })
+    }))
 }
 
-fn look(w: &RefCell<Fake>, count: u32) {
+fn look(w: &CellFake, count: u32) {
     w.borrow_mut().count = count;
     tick(w, w);
 }
 
-fn pause_why(w: &RefCell<Fake>) -> Option<String> {
+fn pause_why(w: &CellFake) -> Option<String> {
     w.borrow().holds.paused.get(ALL).map(|p| p.why.clone())
 }
 
-impl WatchState for RefCell<Fake> {
+impl WatchState for CellFake {
     fn tools(&self) -> String {
         "/t".into()
     }
@@ -79,7 +94,7 @@ impl WatchState for RefCell<Fake> {
     }
 }
 
-impl PressureWorld for RefCell<Fake> {
+impl PressureWorld for CellFake {
     fn count(&self) -> Option<(u32, u32)> {
         Some((self.borrow().count, 5333))
     }
@@ -168,7 +183,7 @@ fn below_50_percent_resumes_and_restores_workers() {
     );
 }
 
-fn calm_with_a_refused_write() -> RefCell<Fake> {
+fn calm_with_a_refused_write() -> CellFake {
     let w = fake(0);
     look(&w, 4300);
     look(&w, 2900);

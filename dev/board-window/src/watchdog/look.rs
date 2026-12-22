@@ -375,7 +375,3 @@ impl<'a> Look<'a> {
         self.stuck_from_standing(s, &usuals, String::new(), id)
     }
 }
-
-#[cfg(test)]
-#[path = "tests/look.rs"]
-mod tests;

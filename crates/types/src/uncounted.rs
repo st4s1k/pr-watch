@@ -61,14 +61,6 @@ pub fn use_file(path: PathBuf) {
     spans.loaded = false;
 }
 
-pub fn drop_memory() {
-    let Ok(mut spans) = SPANS.lock() else { return };
-    spans.last = None;
-    spans.paused_from = None;
-    spans.done.clear();
-    spans.loaded = false;
-}
-
 pub fn tick() {
     tick_at(clock::now(), AwakeClock::now());
 }

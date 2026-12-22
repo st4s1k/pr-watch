@@ -86,18 +86,6 @@ impl Spans {
         let _ = HOOK.set(hook);
     }
 
-    #[must_use]
-    pub fn with_budgets(mut self, budgets: &'static [Budget]) -> Self {
-        self.budgets = budgets;
-        self
-    }
-
-    #[must_use]
-    pub fn with_hook(mut self, hook: OverHook) -> Self {
-        self.hook = Some(hook);
-        self
-    }
-
     pub fn layer<S: Subscriber + for<'a> LookupSpan<'a>>(self) -> impl Layer<S> {
         self.with_filter(filter_fn(|meta| meta.target() == SPANS))
     }

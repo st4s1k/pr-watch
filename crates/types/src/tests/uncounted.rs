@@ -3,9 +3,19 @@ use std::time::Duration;
 use crate::awakeclock::AwakeClock;
 use crate::clock::DAY;
 
-use super::{awake, covered, drop_memory, reset, since, tick_at, use_file};
+use super::{awake, covered, reset, since, tick_at, use_file};
 
 const HOUR: i64 = 3600;
+
+fn drop_memory() {
+    let Ok(mut spans) = super::SPANS.lock() else {
+        return;
+    };
+    spans.last = None;
+    spans.paused_from = None;
+    spans.done.clear();
+    spans.loaded = false;
+}
 
 #[test]
 fn a_span_counts_only_where_the_pass_ran() {

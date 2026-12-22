@@ -24,10 +24,12 @@ fn hooked(state: &StateDir) -> usize {
 }
 
 fn with_hook<T>(state: &StateDir, work: impl FnOnce() -> T) -> T {
-    let layer = Spans::new(state)
-        .with_budgets(TEST_BUDGETS)
-        .with_hook(count_hook)
-        .layer();
+    let layer = Spans {
+        budgets: TEST_BUDGETS,
+        hook: Some(count_hook),
+        ..Spans::new(state)
+    }
+    .layer();
     tracing::subscriber::with_default(tracing_subscriber::registry().with(layer), work)
 }
 
@@ -116,10 +118,12 @@ fn step_hook(state: &StateDir, over: &Over) {
 #[test]
 fn an_over_budget_span_hands_its_slowest_step_to_the_hook() {
     let state = state("step");
-    let layer = Spans::new(&state)
-        .with_budgets(TEST_BUDGETS)
-        .with_hook(step_hook)
-        .layer();
+    let layer = Spans {
+        budgets: TEST_BUDGETS,
+        hook: Some(step_hook),
+        ..Spans::new(&state)
+    }
+    .layer();
     tracing::subscriber::with_default(tracing_subscriber::registry().with(layer), || {
         tracing::info!(target: "spans", span = "slow.thing", ms = 5.0, step = "bars", step_ms = 4.0);
     });
@@ -134,10 +138,12 @@ fn pane_hook(state: &StateDir, over: &Over) {
 
 fn hooked_pane(name: &str, fields: impl FnOnce()) -> String {
     let state = state(name);
-    let layer = Spans::new(&state)
-        .with_budgets(TEST_BUDGETS)
-        .with_hook(pane_hook)
-        .layer();
+    let layer = Spans {
+        budgets: TEST_BUDGETS,
+        hook: Some(pane_hook),
+        ..Spans::new(&state)
+    }
+    .layer();
     tracing::subscriber::with_default(tracing_subscriber::registry().with(layer), fields);
     std::fs::read_to_string(state.log("hooked")).unwrap()
 }
@@ -180,10 +186,12 @@ fn a_span_slowed_by_a_busy_computer_is_written_and_leaves_the_report_of_the_hour
 #[test]
 fn a_span_that_waits_on_a_calm_computer_hands_its_own_time_to_the_hook() {
     let state = state("calm");
-    let layer = Spans::new(&state)
-        .with_budgets(TEST_BUDGETS)
-        .with_hook(own_hook)
-        .layer();
+    let layer = Spans {
+        budgets: TEST_BUDGETS,
+        hook: Some(own_hook),
+        ..Spans::new(&state)
+    }
+    .layer();
     tracing::subscriber::with_default(tracing_subscriber::registry().with(layer), || {
         tracing::info!(target: "spans", span = "slow.thing", ms = 5.0, own_ms = 0.5, busy = false);
     });

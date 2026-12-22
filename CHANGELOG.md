@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A second copy started with its own config.json keeps its own settings and state again
+
+- **Fixed** A second copy of PR Watch started with its own `PR_WATCH_CONFIG` uses its own settings and state again. Before, it silently used the first copy's. A `PR_WATCH_CONFIG` that does not name a `config.json` file by its full path is now refused with a line that says so. What a second copy saved while it shared the first copy's folder stays in `~/.pr-watch`.
+
 ### A chat keeps a line it could not send, and is not marked stopped, when its session's record cannot be read
 
 - **Fixed** When PR Watch could not read whether a chat's session still runs, it acted as if there was no session. A line for the session, such as a ticket's new key, was lost. A step left for after a push was marked done. **Stop** and **Close** marked the chat as ended while its session went on. Now PR Watch keeps the line and the step and sends them at a later check. **Stop** and **Close** change nothing and say why, so you can press again.

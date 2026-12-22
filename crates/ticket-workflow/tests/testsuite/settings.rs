@@ -1234,3 +1234,24 @@ mod state_dir_flag {
         assert_eq!(files(&s.state()), before);
     }
 }
+
+#[test]
+fn a_second_copy_named_by_its_config_file_keeps_its_own_settings_and_state() {
+    let s = Sandbox::new(PRW);
+    let second = s.root().join("second");
+    fs::create_dir(&second).unwrap();
+    let ran = s
+        .command(Path::new(PRW))
+        .arg("auto-fix-off")
+        .env_remove("PRW_STATE_DIR")
+        .env("PR_WATCH_CONFIG", second.join("config.json"))
+        .output()
+        .unwrap();
+    assert!(ran.status.success(), "{ran:?}");
+    let first = s.home().join(".pr-watch");
+    assert!(!first.exists(), "the state went to {}", first.display());
+    let settings = fs::read_to_string(second.join("config.json")).unwrap();
+    let settings: Value = serde_json::from_str(&settings).unwrap();
+    assert_eq!(settings["auto_fix"]["on"], false);
+    assert_eq!(s.github_seen(), Vec::<String>::new());
+}

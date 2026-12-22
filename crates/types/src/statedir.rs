@@ -1,4 +1,4 @@
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 
@@ -6,9 +6,47 @@ use crate::prkey::{PrKey, PrNumber};
 use crate::sessionid::SessionId;
 use crate::ticketkey::TicketKey;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("the home folder is not known: set PRW_STATE_DIR or pass --state-dir")]
-pub struct NoHome;
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum StateDirError {
+    #[error("the home folder is not known: set PRW_STATE_DIR or pass --state-dir")]
+    NoHome,
+    #[error("PR_WATCH_CONFIG must name a config.json file by its full path: {}", .0.display())]
+    NotAConfigFile(PathBuf),
+}
+
+#[derive(Default)]
+struct Named<'a> {
+    flag: Option<&'a str>,
+    state_dir: Option<OsString>,
+    config: Option<OsString>,
+    home: Option<PathBuf>,
+}
+
+impl Named<'_> {
+    fn state_dir(self) -> Result<StateDir, StateDirError> {
+        if let Some(dir) = self.flag {
+            return Ok(StateDir::new(dir));
+        }
+        if let Some(dir) = self.state_dir.filter(|dir| !dir.is_empty()) {
+            return Ok(StateDir::new(dir));
+        }
+        if let Some(file) = self.config.filter(|file| !file.is_empty()) {
+            return Self::folder_of(PathBuf::from(file));
+        }
+        self.home
+            .map(|home| StateDir::new(home.join(StateDir::FOLDER)))
+            .ok_or(StateDirError::NoHome)
+    }
+
+    fn folder_of(config: PathBuf) -> Result<StateDir, StateDirError> {
+        match config.parent() {
+            Some(folder) if config.has_root() && config.ends_with(StateDir::CONFIG) => {
+                Ok(StateDir::new(folder))
+            }
+            _ => Err(StateDirError::NotAConfigFile(config)),
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(transparent)]
@@ -16,25 +54,24 @@ pub struct StateDir(PathBuf);
 
 impl StateDir {
     pub const FOLDER: &'static str = ".pr-watch";
+    const CONFIG: &'static str = "config.json";
 
     pub fn new(path: impl Into<PathBuf>) -> StateDir {
         StateDir(path.into())
     }
 
-    pub fn find(flag: Option<&str>) -> Result<StateDir, NoHome> {
-        if let Some(dir) = flag {
-            return Ok(StateDir::new(dir));
+    pub fn find(flag: Option<&str>) -> Result<StateDir, StateDirError> {
+        Named {
+            flag,
+            state_dir: std::env::var_os("PRW_STATE_DIR"),
+            config: std::env::var_os("PR_WATCH_CONFIG"),
+            home: dirs::home_dir(),
         }
-        if let Some(dir) = std::env::var_os("PRW_STATE_DIR").filter(|dir| !dir.is_empty()) {
-            return Ok(StateDir::new(dir));
-        }
-        dirs::home_dir()
-            .map(|home| StateDir::new(home.join(Self::FOLDER)))
-            .ok_or(NoHome)
+        .state_dir()
     }
 
     pub fn config(&self) -> PathBuf {
-        self.join("config.json")
+        self.join(Self::CONFIG)
     }
 
     pub fn window_layout(&self) -> PathBuf {

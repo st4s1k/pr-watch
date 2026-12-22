@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{fresh_dir, StateDir};
+use super::{fresh_dir, Named, StateDir, StateDirError};
 use crate::paths::ENTRIES;
 
 fn state() -> StateDir {
@@ -9,6 +9,81 @@ fn state() -> StateDir {
 
 fn named(path: &Path) -> String {
     path.file_name().unwrap().to_string_lossy().into_owned()
+}
+
+fn second(config: &str) -> Named<'static> {
+    Named {
+        config: Some(config.into()),
+        home: Some("/home/me".into()),
+        ..Named::default()
+    }
+}
+
+#[test]
+fn with_nothing_named_the_state_is_in_the_home_folder() {
+    let named = Named {
+        home: Some("/home/me".into()),
+        ..Named::default()
+    };
+    assert_eq!(named.state_dir(), Ok(StateDir::new("/home/me/.pr-watch")));
+    assert_eq!(Named::default().state_dir(), Err(StateDirError::NoHome));
+}
+
+#[test]
+fn a_named_config_file_makes_its_folder_the_state_folder() {
+    assert_eq!(
+        second("/srv/second/config.json").state_dir(),
+        Ok(StateDir::new("/srv/second"))
+    );
+}
+
+#[test]
+fn a_config_file_named_without_its_full_path_is_refused() {
+    for value in ["config.json", "./config.json", "second/config.json"] {
+        assert_eq!(
+            second(value).state_dir(),
+            Err(StateDirError::NotAConfigFile(value.into()))
+        );
+    }
+}
+
+#[test]
+fn the_state_dir_variable_wins_over_a_named_config_file() {
+    let named = Named {
+        state_dir: Some("/srv/first".into()),
+        ..second("/srv/second/config.json")
+    };
+    assert_eq!(named.state_dir(), Ok(StateDir::new("/srv/first")));
+}
+
+#[test]
+fn the_state_dir_flag_wins_over_both_variables() {
+    let named = Named {
+        flag: Some("/srv/flag"),
+        state_dir: Some("/srv/first".into()),
+        ..second("/srv/second/config.json")
+    };
+    assert_eq!(named.state_dir(), Ok(StateDir::new("/srv/flag")));
+}
+
+#[test]
+fn empty_variables_name_nothing() {
+    let named = Named {
+        state_dir: Some("".into()),
+        ..second("")
+    };
+    assert_eq!(named.state_dir(), Ok(StateDir::new("/home/me/.pr-watch")));
+}
+
+#[test]
+fn a_config_variable_that_names_another_file_is_refused_with_its_value() {
+    let refused = second("/srv/second/other.json")
+        .state_dir()
+        .expect_err("other.json is no config.json");
+    assert_eq!(
+        refused.to_string(),
+        "PR_WATCH_CONFIG must name a config.json file by its full path: /srv/second/other.json"
+    );
 }
 
 #[test]

@@ -4,7 +4,7 @@ use crate::{
     ClaudeError, ConfigError, GitError, HereError, HostError, OpenError, PlanError, ProgramsError,
     TableError, TurnError,
 };
-use prw_types::statedir::NoHome;
+use prw_types::statedir::StateDirError;
 use prw_types::SettingsError;
 
 #[test]
@@ -40,7 +40,7 @@ fn errors_keep_their_words() {
         "claude is not installed: PR Watch's sessions run it"
     );
     assert_eq!(
-        NoHome.to_string(),
+        StateDirError::NoHome.to_string(),
         "the home folder is not known: set PRW_STATE_DIR or pass --state-dir"
     );
     assert_eq!(

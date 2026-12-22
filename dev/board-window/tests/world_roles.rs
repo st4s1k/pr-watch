@@ -119,7 +119,7 @@ fn clock_only_fake_drives_wait() {
     made.stop_at = 1;
     made.looks = 1;
     with_cell(&mut made, |roles| {
-        Watch::new(&clock, roles, roles, roles, roles).run();
+        Watch::new(&clock, roles, roles, roles, roles, roles).run();
     });
     assert_eq!(clock.slept.get(), LOOK);
 }

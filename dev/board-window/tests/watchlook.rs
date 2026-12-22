@@ -2008,6 +2008,7 @@ fn ups(w: &Made) -> usize {
 fn a_high_process_count_holds_the_looks_back_but_the_heartbeat_still_beats_with_the_same_lanes() {
     let mut w = Made {
         stop_at: 2,
+        processes: Some((70, 100)),
         ..world()
     };
     w.set(".process-high", "high");
@@ -2022,10 +2023,24 @@ fn a_high_process_count_holds_the_looks_back_but_the_heartbeat_still_beats_with_
 fn a_high_process_count_with_no_heartbeat_yet_writes_one() {
     let mut w = Made {
         stop_at: 2,
+        processes: Some((70, 100)),
         ..world()
     };
     w.set(".process-high", "high");
     watchkit::run_watch(&mut w);
     assert_eq!(ups(&w), 1);
     assert!(w.files.contains_key(".watchdog-up"));
+}
+
+#[test]
+fn a_process_count_back_to_calm_lets_the_looks_work_in_the_same_pass() {
+    let mut w = Made {
+        stop_at: 2,
+        processes: Some((10, 100)),
+        ..world()
+    };
+    w.set(".process-high", "high");
+    watchkit::run_watch(&mut w);
+    assert_eq!(w.file(".process-high"), "");
+    assert!(w.file(".watchdog-up").contains("pr-watch-tests\n"));
 }

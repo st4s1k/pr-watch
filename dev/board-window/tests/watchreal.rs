@@ -84,7 +84,11 @@ fn the_marks_land_in_the_lanes_files_by_their_ids_and_the_lanes_seen_running_in_
     let calls = Rc::new(RefCell::new(vec![]));
     let mut w = Real::with(&tools, Box::new(AllUp(Rc::clone(&calls))));
     (w.ps, w.panes) = (Vec::new, Vec::new);
-    Watch::new(&w, &w, &w, &w, &w).first_marks();
+    let calm = Load {
+        count: Cell::new(0),
+        workers: vec![],
+    };
+    Watch::new(&w, &w, &w, &w, &w, &calm).first_marks();
     assert_eq!(
         json(&state.join("lane-app.json"))["seen"],
         "2026-11-12 10:00 start: A feature.\n"
@@ -104,7 +108,7 @@ fn the_marks_land_in_the_lanes_files_by_their_ids_and_the_lanes_seen_running_in_
         "a lane with no line yet"
     );
     assert!(
-        !Watch::new(&w, &w, &w, &w, &w).look_once(),
+        !Watch::new(&w, &w, &w, &w, &w, &calm).look_once(),
         "nothing is wrong"
     );
     assert_eq!(

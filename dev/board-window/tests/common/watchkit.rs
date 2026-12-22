@@ -6,11 +6,13 @@ use prw_dev::reader::procs::Proc;
 use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
+use prw_dev::watchdog::autoscale::LaneInfo;
 use prw_dev::watchdog::clock::Clock;
 use prw_dev::watchdog::daily::Daily;
 use prw_dev::watchdog::flowlook::FlowLook;
 use prw_dev::watchdog::health::Health;
 use prw_dev::watchdog::healthlook::HealthLook;
+use prw_dev::watchdog::pressure::PressureWorld;
 use prw_dev::watchdog::releases::Releases;
 use prw_dev::watchdog::sessions::Sessions;
 use prw_dev::watchdog::state::WatchState;
@@ -127,6 +129,7 @@ pub struct Made {
     pub at_first_look: Option<Change>,
     pub hand: fn(&Made) -> bool,
     pub procs: Vec<Proc>,
+    pub processes: Option<(u32, u32)>,
     pub panes: Vec<(String, String)>,
     pub held: bool,
     pub yields: bool,
@@ -181,6 +184,7 @@ pub fn world() -> Made {
         at_first_look: None,
         hand: |_| false,
         procs: vec![],
+        processes: None,
         panes: vec![],
         held: false,
         yields: false,
@@ -267,11 +271,11 @@ pub fn with_cell<R>(w: &mut Made, f: impl FnOnce(&Roles) -> R) -> R {
 }
 
 pub fn look_once(w: &mut Made) -> bool {
-    with_cell(w, |c| Watch::new(c, c, c, c, c).look_once())
+    with_cell(w, |c| Watch::new(c, c, c, c, c, c).look_once())
 }
 
 pub fn run_watch(w: &mut Made) {
-    with_cell(w, |c| Watch::new(c, c, c, c, c).run());
+    with_cell(w, |c| Watch::new(c, c, c, c, c, c).run());
 }
 
 pub fn health_look(w: &mut Made) {
@@ -539,4 +543,20 @@ impl Health for Roles {
     fn target_net(&self) {}
     fn orphan_net(&self) {}
     fn sonar_net(&self) {}
+}
+
+impl PressureWorld for Roles {
+    fn count(&self) -> Option<(u32, u32)> {
+        self.borrow().processes
+    }
+    fn top(&self) -> String {
+        String::new()
+    }
+    fn workers(&self) -> Vec<(LaneInfo, u32)> {
+        vec![]
+    }
+    fn set_workers(&self, _lane: LaneInfo, _workers: u32) -> Result<(), Error> {
+        Ok(())
+    }
+    fn sweep(&self) {}
 }

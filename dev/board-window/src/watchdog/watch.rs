@@ -9,7 +9,7 @@ use super::health::Health;
 use super::healthlook::HealthLook;
 use super::lane::{Lane, HAND};
 use super::look::Look;
-use super::pressure::{self, RealPressure};
+use super::pressure::{self, PressureWorld, RealPressure};
 use super::releases::Releases;
 use super::seen::Seen;
 use super::sessions::Sessions;
@@ -38,6 +38,7 @@ pub struct Watch<'a> {
     sessions: &'a dyn Sessions,
     releases: &'a dyn Releases,
     health: &'a dyn Health,
+    pressure: &'a dyn PressureWorld,
     high_load_ticks: Cell<u32>,
 }
 
@@ -48,6 +49,7 @@ impl<'a> Watch<'a> {
         sessions: &'a dyn Sessions,
         releases: &'a dyn Releases,
         health: &'a dyn Health,
+        pressure: &'a dyn PressureWorld,
     ) -> Self {
         Self {
             clock,
@@ -55,6 +57,7 @@ impl<'a> Watch<'a> {
             sessions,
             releases,
             health,
+            pressure,
             high_load_ticks: Cell::new(0),
         }
     }
@@ -74,7 +77,7 @@ impl<'a> Watch<'a> {
         }
         .run(
             || Real::at(tools),
-            |w| Watch::new(w, w, w, w, w).run(),
+            |w| Watch::new(w, w, w, w, w, &RealPressure::at(tools)).run(),
             |w, line| w.say(line),
             rest,
         )
@@ -94,9 +97,7 @@ impl<'a> Watch<'a> {
                 return self.releases.again();
             }
             self.guarded("process count", || {
-                let tools = self.state.tools();
-                let world = RealPressure::at(Path::new(&tools));
-                pressure::tick(self.state, &world);
+                pressure::tick(self.state, self.pressure);
             });
             if pressure::held(self.state) {
                 self.state.write(UP, &self.state.read(UP));

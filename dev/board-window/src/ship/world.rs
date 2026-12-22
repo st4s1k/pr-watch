@@ -1602,13 +1602,11 @@ impl ShipWorld for Real {
             .map(|_| slug_of(title))
     }
 
-    fn bugs_queued(&self) -> usize {
+    fn bugs_queued(&self) -> Option<usize> {
         if std::env::var("LIFTED").is_ok_and(|lifted| lifted == "1") {
-            return 0;
+            return Some(0);
         }
-        let Some(left) = Freeze::left(self, "bugs") else {
-            return 0;
-        };
+        let left = Freeze::left(self, "bugs")?;
         let pushed = self.q.branch.pushed_ref();
         let paths = self.out(&["ls-tree", "-r", "--name-only", &pushed]);
         let mut look = |id: &str| self.not_done_item(&pushed, &paths, id);
@@ -1617,7 +1615,7 @@ impl ShipWorld for Real {
             let needs = look(&id).map(|(_, needs)| needs).unwrap_or_default();
             count += usize::from(!Freeze::needs_app_item(&needs, &mut look));
         }
-        count
+        Some(count)
     }
 
     fn fix_session(

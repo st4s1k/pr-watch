@@ -88,7 +88,7 @@ struct Kit {
     still_queued: Vec<String>,
     gates: Vec<bool>,
     weeks: Vec<bool>,
-    bug_counts: Vec<usize>,
+    bug_counts: Vec<Option<usize>>,
     lifted: Vec<Pick>,
     hide_shipping: bool,
     on_main: Vec<String>,
@@ -652,12 +652,12 @@ impl BuildShip for Roles {
         w.step(format!("recheck {sha} {}", tests.join(" ")));
         Some(next(&mut w.rechecks).unwrap_or_else(|| tests.to_vec()))
     }
-    fn bugs_queued(&self) -> usize {
+    fn bugs_queued(&self) -> Option<usize> {
         let mut w = self.borrow_mut();
         if w.bug_counts.len() > 1 {
             w.bug_counts.remove(0)
         } else {
-            w.bug_counts.first().copied().unwrap_or(0)
+            w.bug_counts.first().copied().unwrap_or(Some(0))
         }
     }
     fn mark_bugs(&self, n: usize) {
@@ -1622,7 +1622,7 @@ fn passes_that_drop_tests_items_are_no_build_tries() {
 #[test]
 fn the_feature_runner_starts_nothing_while_bugs_are_queued() {
     let mut w = kit("", &napping(&["First.", ""]), vec![ready("sha1", "x")]);
-    w.bug_counts = vec![3, 3, 0];
+    w.bug_counts = vec![Some(3), Some(3), Some(0)];
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(
         w.said_like(&["waits: ", "goes on: ", "start"]),
@@ -1635,7 +1635,7 @@ fn the_feature_runner_starts_nothing_while_bugs_are_queued() {
     assert_eq!(w.marks, [3, 3, 0, 0, 0]);
     assert!(w.slept >= 2 * IDLE_WAIT);
     let mut fewer = kit("", &["First.", ""], vec![ready("sha1", "x")]);
-    fewer.bug_counts = vec![2, 1, 0];
+    fewer.bug_counts = vec![Some(2), Some(1), Some(0)];
     run(&mut fewer);
     assert_eq!(
         fewer.said_like(&["waits: ", "goes on: "]),
@@ -1644,9 +1644,26 @@ fn the_feature_runner_starts_nothing_while_bugs_are_queued() {
 }
 
 #[test]
+fn the_feature_runner_starts_nothing_while_the_bugs_lane_cannot_be_read() {
+    let mut w = kit("", &napping(&["First.", ""]), vec![ready("sha1", "x")]);
+    w.bug_counts = vec![None, None, Some(2), Some(0)];
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(
+        w.said_like(&["waits: ", "goes on: ", "start"]),
+        [
+            "waits: a good read of the bugs lane",
+            "waits: 2 bugs queued",
+            "goes on: no bugs queued",
+            "start: First."
+        ]
+    );
+    assert_eq!(w.marks[..2], [2, 0], "an unread lane writes no count");
+}
+
+#[test]
 fn the_bug_runner_does_not_look_at_the_bugs_queue() {
     let mut w = kit("bugs", &["Bug.", ""], vec![ready("b1", "x")]);
-    w.bug_counts = vec![5];
+    w.bug_counts = vec![Some(5)];
     run(&mut w);
     assert!(w.has("session build") && w.marks.is_empty());
     assert!(
@@ -1661,7 +1678,7 @@ fn the_bug_runner_does_not_look_at_the_bugs_queue() {
 #[test]
 fn a_ship_held_for_bugs_is_shipped_again_not_built_again() {
     for (items, bugs) in [
-        (vec!["First.", ""], vec![0, 2, 0]),
+        (vec!["First.", ""], vec![Some(0), Some(2), Some(0)]),
         (vec!["First.", "", ""], vec![]),
     ] {
         let mut w = kit("", &napping(&items), vec![ready("sha1", "x")]);
@@ -1680,7 +1697,10 @@ fn a_ship_held_for_bugs_is_shipped_again_not_built_again() {
 #[test]
 fn a_restart_with_a_checked_unpushed_commit_ships_it_and_starts_no_session() {
     let mut w = kit("", &[""], vec![]);
-    (w.record, w.bug_counts) = (Some(("sha9".into(), "First.".into())), vec![1, 0]);
+    (w.record, w.bug_counts) = (
+        Some(("sha9".into(), "First.".into())),
+        vec![Some(1), Some(0)],
+    );
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.starting("ship"), ["ship sha9"]);
     assert_eq!(w.titles[0], "First.");
@@ -1760,7 +1780,7 @@ fn high_items_build_in_their_order_past_the_bugs() {
 #[test]
 fn a_high_pass_clears_the_bugs_count() {
     let mut w = kit("", &["First.", ""], vec![ready("sha1", "C.")]);
-    (w.lifted, w.bug_counts, w.stop_after) = (vec![high("C.")], vec![2], 1);
+    (w.lifted, w.bug_counts, w.stop_after) = (vec![high("C.")], vec![Some(2)], 1);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.built(), ["C."]);
     assert!(w.marks.contains(&0) && !w.marks.contains(&2));
@@ -2114,7 +2134,7 @@ fn a_held_commit_ships_with_the_gate_shut_once_bugs_are_empty() {
     (w.record, w.gates, w.bug_counts) = (
         Some(("sha9".into(), "First.".into())),
         vec![false; 4],
-        vec![0],
+        vec![Some(0)],
     );
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(w.starting("ship"), ["ship sha9"]);

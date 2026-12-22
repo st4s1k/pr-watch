@@ -428,14 +428,14 @@ impl<'a> Run<'a> {
             return Err(self.wait(|pass| lock.wait(pass)));
         }
         if self.queue.lane().is_empty() {
-            let queued = if lifted.is_some() {
+            let waits = if lifted.is_some() {
                 self.ship.mark_bugs(0);
-                0
+                false
             } else {
                 bugs.look(self.pass, self.ship)
             };
             self.held = false;
-            if queued > 0 {
+            if waits {
                 let queue = self.queue;
                 return Err(self.wait(|pass| {
                     pass.standing_wait(Some(WaitWhy::Hold), None);

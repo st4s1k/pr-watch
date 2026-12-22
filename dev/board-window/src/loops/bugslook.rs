@@ -1,27 +1,36 @@
 use super::build::ship::BuildShip;
 use super::passworld::PassWorld;
 
-#[derive(Default)]
 pub struct BugsLook {
-    waiting: bool,
-    was: usize,
+    was: Option<usize>,
+}
+
+impl Default for BugsLook {
+    fn default() -> Self {
+        Self { was: Some(0) }
+    }
 }
 
 impl BugsLook {
-    pub fn look(&mut self, pass: &mut dyn PassWorld, ship: &dyn BuildShip) -> usize {
+    pub fn look(&mut self, pass: &mut dyn PassWorld, ship: &dyn BuildShip) -> bool {
         let queued = ship.bugs_queued();
-        let why = format!("waits: {queued} bugs queued");
-        ship.mark_bugs(queued);
-        if queued > 0 && !self.waiting {
+        if let Some(bugs) = queued {
+            ship.mark_bugs(bugs);
+        }
+        let why = queued.map_or("waits: a good read of the bugs lane".to_string(), |bugs| {
+            format!("waits: {bugs} bugs queued")
+        });
+        let (waits, waited) = (queued != Some(0), self.was != Some(0));
+        if waits && (!waited || queued.is_none() != self.was.is_none()) {
             pass.say(&why);
         }
-        if queued == 0 && self.waiting {
+        if !waits && waited {
             pass.say("goes on: no bugs queued");
         }
-        if queued > 0 || self.was > 0 {
-            pass.waiting(if queued > 0 { &why } else { "" });
+        if waits || waited {
+            pass.waiting(if waits { &why } else { "" });
         }
-        (self.was, self.waiting) = (queued, queued > 0);
-        queued
+        self.was = queued;
+        waits
     }
 }

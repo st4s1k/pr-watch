@@ -31,17 +31,18 @@ impl Freeze {
         Some(now.into_iter().filter(|id| listed.contains(id)).collect())
     }
 
-    fn count(queue: &dyn ShipQueue, folder: &str, look: bool) -> usize {
+    fn count(queue: &dyn ShipQueue, folder: &str, look: bool) -> Option<usize> {
         if queue.freeze(folder).is_none() {
             if !look {
                 if let Some(now) = Self::buildable(queue, folder) {
                     queue.keep_freeze(folder, &now);
                 }
             }
-            return 0;
+            return Some(0);
         }
         let held = queue.held_by_hand(folder);
-        Self::left(queue, folder).map_or(0, |l| l.iter().filter(|id| !held.contains(id)).count())
+        let left = Self::left(queue, folder)?;
+        Some(left.iter().filter(|id| !held.contains(id)).count())
     }
 
     pub fn hold(
@@ -51,7 +52,7 @@ impl Freeze {
         look: bool,
     ) -> Option<String> {
         let bugs = Self::count(queue, "bugs", look);
-        if bugs == 0 {
+        if bugs == Some(0) {
             return None;
         }
         let gate = clock.gate_wait();
@@ -70,6 +71,9 @@ impl Freeze {
             }
             return None;
         }
+        let Some(bugs) = bugs else {
+            return Some("  release waits: the bugs lane could not be read".to_string());
+        };
         let plural = if bugs == 1 { "" } else { "s" };
         let until = end.map_or(String::new(), |end| Self::until(end, clock.seconds()));
         Some(format!(

@@ -327,7 +327,7 @@ fn the_feature_runner_counts_the_bugs_on_origin_for_the_board() {
     put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({}), true);
     put(&w.q, "queued", "bugs", "bug-b", "Bug B.", json!({}), true);
     put(&w.q, "queued", "app", "feat", "Feat.", json!({}), true);
-    assert_eq!(real.bugs_queued(), 2);
+    assert_eq!(real.bugs_queued(), Some(2));
     let list = fs::read_to_string(w.q.tools.join("state/lane-bugs.json")).unwrap();
     assert!(
         list.contains("bug-a") && list.contains("bug-b"),
@@ -336,7 +336,7 @@ fn the_feature_runner_counts_the_bugs_on_origin_for_the_board() {
     put(&w.q, "queued", "bugs", "bug-c", "Bug C.", json!({}), true);
     assert_eq!(
         real.bugs_queued(),
-        2,
+        Some(2),
         "a bug queued after the list does not count"
     );
     let mark = w.q.tools.join("state/.queue-bugs-wait");
@@ -344,7 +344,7 @@ fn the_feature_runner_counts_the_bugs_on_origin_for_the_board() {
     assert_eq!(fs::read_to_string(&mark).unwrap(), "2\n");
     real.mark_bugs(0);
     assert!(!mark.exists());
-    assert_eq!(real_of(&w, "bugs", "").bugs_queued(), 0);
+    assert_eq!(real_of(&w, "bugs", "").bugs_queued(), Some(0));
 }
 
 #[test]
@@ -353,10 +353,21 @@ fn the_feature_runner_counts_the_bugs_on_the_queue_remote() {
     put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({}), true);
     put(&w.q, "queued", "bugs", "bug-b", "Bug B.", json!({}), true);
     assert_eq!(git(&w.origin, &["branch", "--list", "queue"]), "");
-    assert_eq!(real.bugs_queued(), 2);
+    assert_eq!(real.bugs_queued(), Some(2));
     let list = fs::read_to_string(w.q.tools.join("state/lane-bugs.json")).unwrap();
     let list: Value = serde_json::from_str(&list).unwrap();
     assert_eq!(list["freeze"], json!(["bug-a", "bug-b"]));
+}
+
+#[test]
+fn a_bugs_lane_with_no_branch_to_read_is_unread_not_empty() {
+    let (w, real) = made("bugs-unread", "");
+    put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({}), true);
+    assert_eq!(real.bugs_queued(), Some(1));
+    git(&w.origin, &["update-ref", "-d", "refs/heads/queue"]);
+    git(&w.clone, &["update-ref", "-d", "refs/remotes/origin/queue"]);
+    assert_eq!(real.bugs_queued(), None);
+    assert_eq!(real_of(&w, "bugs", "").bugs_queued(), Some(0));
 }
 
 #[test]
@@ -365,10 +376,10 @@ fn a_bugs_needs_are_read_on_the_queue_remote() {
     put(&w.q, "queued", "app", "feat", "Feat.", json!({}), true);
     let needs = json!({"needs": ["feat"]});
     put(&w.q, "queued", "bugs", "bug-a", "Bug A.", needs, true);
-    assert_eq!(real.bugs_queued(), 0);
+    assert_eq!(real.bugs_queued(), Some(0));
     let (w, real) = made_on_queue_remote("bugs-no-need-remote");
     put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({}), true);
-    assert_eq!(real.bugs_queued(), 1);
+    assert_eq!(real.bugs_queued(), Some(1));
 }
 
 #[test]
@@ -444,10 +455,10 @@ fn a_bug_that_needs_an_app_item_does_not_hold_the_feature_runner() {
         json!({"needs": ["feat"]}),
         true,
     );
-    assert_eq!(real.bugs_queued(), 0);
+    assert_eq!(real.bugs_queued(), Some(0));
     let (w, real) = made("bugs-no-need", "");
     put(&w.q, "queued", "bugs", "bug-a", "Bug A.", json!({}), true);
-    assert_eq!(real.bugs_queued(), 1);
+    assert_eq!(real.bugs_queued(), Some(1));
 }
 
 #[test]
@@ -501,7 +512,7 @@ fn bugs_that_need_an_app_item_all_the_way_down_do_not_hold_the_feature_runner() 
         true,
     );
     put(&w.q, "queued", "bugs", "bug-f", "Bug F.", json!({}), true);
-    assert_eq!(real.bugs_queued(), 1);
+    assert_eq!(real.bugs_queued(), Some(1));
 }
 
 #[test]

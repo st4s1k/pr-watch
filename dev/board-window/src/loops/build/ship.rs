@@ -10,7 +10,7 @@ pub trait BuildShip: ParkedBuilds {
     fn retry_alone(&self, title: &str, why: &str) -> bool;
     fn sweep(&self, verb: &str);
     fn recheck(&self, sha: &str, tests: &[String]) -> Option<Vec<String>>;
-    fn bugs_queued(&self) -> usize;
+    fn bugs_queued(&self) -> Option<usize>;
     fn mark_bugs(&self, n: usize);
 }
 

@@ -18,7 +18,7 @@ pub trait ShipWorld {
     fn item_text(&self, title: &str) -> Option<String>;
     fn item_done(&self, title: &str, sha: &str) -> bool;
     fn parked_slug(&self, title: &str) -> Option<String>;
-    fn bugs_queued(&self) -> usize;
+    fn bugs_queued(&self) -> Option<usize>;
     fn fix_session(
         &self,
         prompt: &str,

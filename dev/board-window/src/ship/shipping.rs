@@ -243,16 +243,9 @@ impl<'a> Shipping<'a> {
             self.release.set_flight(folder, None);
             return Shipped::Parked;
         }
-        if lane.env.is_empty() {
-            let bugs = self.w.bugs_queued();
-            if bugs > 0 {
-                self.release.say(&format!(
-                    "  {} not pushed: {bugs} bugs queued",
-                    short(&each.sha)
-                ));
-                Flight::note_held_unchecked(self.git, self.release, folder, &each.sha);
-                return Shipped::Held;
-            }
+        if self.bugs_hold(lane, &each.sha) {
+            Flight::note_held_unchecked(self.git, self.release, folder, &each.sha);
+            return Shipped::Held;
         }
         if !title.is_empty() && self.joins.close_joins(&title).is_some() {
             return self.finish_ship_checked(lane, sha, &title, seen.as_deref(), false, None);
@@ -785,19 +778,24 @@ impl<'a> Shipping<'a> {
         Some(text)
     }
 
+    fn bugs_hold(&self, lane: &Lane, sha: &str) -> bool {
+        if !lane.env.is_empty() {
+            return false;
+        }
+        let why = match self.w.bugs_queued() {
+            Some(0) => return false,
+            Some(bugs) => format!("{bugs} bugs queued"),
+            None => "the bugs lane could not be read".to_string(),
+        };
+        self.release
+            .say(&format!("  {} not pushed: {why}", short(sha)));
+        true
+    }
+
     fn landing(&self, lane: &Lane, sha: &str, title: &str) -> Result<Shipped, Broke> {
         let each = Each::of(self.w, &lane.env, sha);
         if !each.sha.is_empty() {
-            let bugs = if lane.env.is_empty() {
-                self.w.bugs_queued()
-            } else {
-                0
-            };
-            if bugs > 0 {
-                self.release.say(&format!(
-                    "  {} not pushed: {bugs} bugs queued",
-                    short(&each.sha)
-                ));
+            if self.bugs_hold(lane, &each.sha) {
                 Flight::note_held(self.git, self.release, &lane.folder, &each.sha);
                 return Ok(Shipped::Held);
             }

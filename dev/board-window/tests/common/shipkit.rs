@@ -95,7 +95,7 @@ pub struct Kit {
     pub texts: Vec<Option<String>>,
     pub dones: Vec<bool>,
     pub parked_as: Option<String>,
-    pub bugs: usize,
+    pub bugs: Option<usize>,
     pub ends: Vec<SessionEnd>,
     pub prompts: Vec<String>,
     pub bugs_now: BTreeMap<String, Vec<String>>,
@@ -205,7 +205,7 @@ pub fn kit() -> Kit {
         texts: vec![Some("The item's words.".into())],
         dones: vec![],
         parked_as: None,
-        bugs: 0,
+        bugs: Some(0),
         ends: vec![],
         prompts: vec![],
         bugs_now: LISTED.iter().map(|f| (f.to_string(), vec![])).collect(),
@@ -1044,7 +1044,7 @@ impl ShipWorld for Roles {
     fn parked_slug(&self, _title: &str) -> Option<String> {
         self.borrow().parked_as.clone()
     }
-    fn bugs_queued(&self) -> usize {
+    fn bugs_queued(&self) -> Option<usize> {
         self.borrow().bugs
     }
     fn fix_session(

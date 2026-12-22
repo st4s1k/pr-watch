@@ -772,7 +772,7 @@ fn the_item_ended_while_a_fix_session_waited() {
 #[test]
 fn bugs_queued_hold_the_feature_runners_push() {
     let mut w = kit();
-    w.bugs = 8;
+    w.bugs = Some(8);
     assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
     assert_eq!(
         w.said.last().unwrap(),
@@ -786,7 +786,7 @@ fn bugs_queued_hold_the_feature_runners_push() {
     );
     for other in ["bugs", "testfix", "tools", "refactor"] {
         let mut w = kit();
-        w.bugs = 8;
+        w.bugs = Some(8);
         assert_eq!(
             shipkit::ship(&mut w, &lane(other), SHA, TITLE),
             Shipped::Shipped,
@@ -794,6 +794,23 @@ fn bugs_queued_hold_the_feature_runners_push() {
         );
         assert_eq!(w.steps_of("push"), ["push abc1234def"], "{other}");
     }
+}
+
+#[test]
+fn a_bugs_lane_that_could_not_be_read_holds_the_feature_runners_push() {
+    let mut w = kit();
+    w.bugs = None;
+    assert_eq!(shipkit::ship(&mut w, &lane(""), SHA, TITLE), Shipped::Held);
+    assert_eq!(
+        w.said.last().unwrap(),
+        "  abc1234 not pushed: the bugs lane could not be read"
+    );
+    assert!(w.steps_of("push").is_empty(), "{:?}", w.steps);
+    assert!(
+        w.flights.len() == 1 && !w.flights[0].1.pushed,
+        "{:?}",
+        w.flights
+    );
 }
 
 #[test]
@@ -2441,7 +2458,7 @@ impl prw_dev::ship::train::TrainWorld for FakeShipTrain {
 #[test]
 fn held_app_commit_via_train_still_runs_checks_on_resume_and_records_shipped() {
     let mut w = changed(&[(RUST_FILE, "fn main() {}\n")]);
-    w.bugs = 1;
+    w.bugs = Some(1);
     let train = FakeShipTrain::shipping("pushed999");
     assert_eq!(
         shipkit::ship_with_train(&mut w, &train, &lane(""), SHA, TITLE),
@@ -2454,7 +2471,7 @@ fn held_app_commit_via_train_still_runs_checks_on_resume_and_records_shipped() {
     w.queued = vec![("app".into(), TITLE.into())];
     assert!(shipkit::flight_resumable(&mut w, "app").is_some());
 
-    w.bugs = 0;
+    w.bugs = Some(0);
     assert_eq!(
         shipkit::ship_with_train(&mut w, &train, &lane(""), SHA, TITLE),
         Shipped::Shipped

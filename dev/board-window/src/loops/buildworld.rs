@@ -564,12 +564,12 @@ impl BuildShip for Real {
         BatchItem::failing_of(tests, &fs::read_to_string(&log).unwrap_or_default(), passed)
     }
 
-    fn bugs_queued(&self) -> usize {
+    fn bugs_queued(&self) -> Option<usize> {
         let ship = self.ship.borrow();
         if ship.lane.env.is_empty() {
             ShipWorld::bugs_queued(&*ship)
         } else {
-            0
+            Some(0)
         }
     }
 

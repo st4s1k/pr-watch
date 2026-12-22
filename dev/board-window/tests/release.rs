@@ -1534,6 +1534,39 @@ fn a_cut_with_its_listed_bugs_done_goes_out_and_lists_the_bugs_queued_now() {
 }
 
 #[test]
+fn a_bugs_lane_that_could_not_be_read_holds_the_release() {
+    let mut w = kit();
+    w.lists("bugs", Some(&["a"]), None);
+    shipkit::release_cut(&mut w);
+    assert!(
+        w.steps_of("suite").is_empty() && w.steps_of("cut ").is_empty(),
+        "{:?}",
+        w.steps
+    );
+    assert_eq!(
+        told(&w),
+        ["  release waits: the bugs lane could not be read"]
+    );
+    assert_eq!(listed(&w, "bugs"), Some(ids(&["a"])));
+
+    w.gate = Some(3 * 3600 + 60);
+    shipkit::release_cut(&mut w);
+    assert_eq!(
+        w.steps_of("cut ").len(),
+        1,
+        "the 3-hour rule still lets it out"
+    );
+}
+
+#[test]
+fn a_bugs_lane_read_and_empty_lets_the_release_go() {
+    let mut w = kit();
+    w.lists("bugs", Some(&["a"]), Some(&[]));
+    shipkit::release_cut(&mut w);
+    assert_eq!(told(&w), ["  released v1.3.0"]);
+}
+
+#[test]
 fn no_list_yet_takes_the_bugs_queued_now_and_holds_nothing() {
     let mut w = kit();
     w.lists("bugs", None, Some(&["a"]));

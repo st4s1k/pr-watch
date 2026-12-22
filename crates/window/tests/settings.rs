@@ -479,7 +479,7 @@ fn escape_on_a_refused_value_brings_the_saved_one_back_without_its_rule() {
     h.run_steps(2);
     h.key_press(Key::Escape);
     h.run_steps(4);
-    accounts_again(&mut h);
+    assert!(h.state().on_screen(Pane::Settings));
 
     let shown = h
         .get_by_role_and_label(egui::Role::TextInput, "Site")
@@ -527,23 +527,52 @@ fn escape_in_a_field_keeps_the_access_checks_line_under_it() {
     h.run_steps(2);
     h.key_press(Key::Escape);
     h.run_steps(4);
-    accounts_again(&mut h);
+    assert!(h.state().on_screen(Pane::Settings));
 
     h.get_by_label("GitHub access cannot reach this site");
     assert!(sets.lock().unwrap().is_empty(), "Escape sends nothing");
 }
 
-fn accounts_again(h: &mut Harness<'static, App>) {
-    if h.query_by_role_and_label(egui::Role::TextInput, "Site")
-        .is_some()
-    {
-        return;
-    }
+#[cfg(feature = "plus")]
+#[test]
+fn the_first_escape_in_a_field_puts_the_saved_value_back_and_the_second_closes_settings() {
+    let mut saved = world();
+    saved.jira.site = "https://jira.example.com".into();
+    let prw = Fake::new(saved);
+    let sets = Arc::clone(&prw.sets);
+    let mut h = harness("site-escape-twice.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
     h.get_by_role_and_label(egui::Role::Button, "Accounts")
         .click();
+    h.run_steps(3);
+
+    let site = h.get_by_role_and_label(egui::Role::TextInput, "Site");
+    site.focus();
+    site.type_text("x");
+    h.run_steps(2);
+    assert!(h.state().state.settings.drafts.contains_key("jira_site"));
+    h.key_press(Key::Escape);
     h.run_steps(4);
+    assert!(
+        h.state().on_screen(Pane::Settings),
+        "the first Escape only ends the typing"
+    );
+    assert_eq!(
+        h.get_by_role_and_label(egui::Role::TextInput, "Site")
+            .accesskit_node()
+            .value()
+            .as_deref(),
+        Some("https://jira.example.com")
+    );
+
+    h.key_press(Key::Escape);
+    h.run_steps(4);
+    assert!(
+        !h.state().on_screen(Pane::Settings),
+        "the second Escape closes Settings"
+    );
+    assert!(sets.lock().unwrap().is_empty(), "Escape sends nothing");
 }
 
 #[test]

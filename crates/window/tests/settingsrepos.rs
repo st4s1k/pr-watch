@@ -1071,6 +1071,15 @@ fn pressing_escape_discards_a_typed_detail_and_switching_sends_nothing() {
     type_in(&mut harness, Role::TextInput, "Short name of acme/api", "x");
     harness.key_press(eframe::egui::Key::Escape);
     harness.run_steps(6);
+    assert!(harness.state().on_screen(Pane::Settings));
+    assert_eq!(
+        harness
+            .get_by_role_and_label(Role::TextInput, "Short name of acme/api")
+            .accesskit_node()
+            .value()
+            .as_deref(),
+        Some("api")
+    );
     assert_eq!(posts(&seen), Vec::<serde_json::Value>::new());
 }
 

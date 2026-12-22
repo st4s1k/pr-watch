@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Escape in a Settings field only puts the saved value back; a second Escape closes Settings
+
+- **Changed** Escape while you type in a Settings field that saves by itself now shows its saved value again and keeps Settings open. Press Escape once more to close Settings. Before, one Escape did both, so you never saw the value that came back.
+
 ### When PR Watch cannot read its sessions, Stop on a ticket says so and changes nothing, and no second session starts on a ticket
 
 - **Fixed** When PR Watch cannot read which sessions work on a ticket, Stop now says so and leaves the ticket as it is. No plan, build or fix session starts on that ticket until the sessions can be read, and it is not moved to Over. Before, PR Watch took the failed read for "no session". Stop then left the session running, and a second session could start beside it. Stop on a story now stops its other subtasks, and names each one it could not stop, with the reason.

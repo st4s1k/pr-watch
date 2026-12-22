@@ -1,7 +1,9 @@
 use crate::settings::SettingsAsk;
 use crate::toolfeed::Said;
 use crate::tools::ToolAsk;
-use eframe::egui::{style::Spacing, AsIdSalt, Context, IdSalt, Key, RichText, ScrollArea, Ui};
+use eframe::egui::{
+    style::Spacing, AsIdSalt, Context, IdSalt, Key, Modifiers, Response, RichText, ScrollArea, Ui,
+};
 use prw_ui::parts::text_width;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -167,6 +169,10 @@ pub fn typed_lines(
     typed_edit(ui, drafts, edits, fields, None, build)
 }
 
+pub(crate) fn take_escape(ui: &Ui, field: &Response) -> bool {
+    field.lost_focus() && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
+}
+
 fn typed_edit(
     ui: &mut Ui,
     drafts: &mut BTreeMap<String, String>,
@@ -189,7 +195,7 @@ fn typed_edit(
         info.current_text_value = Some(text.to_string());
         info
     });
-    if res.lost_focus() && ui.input(|i| i.key_pressed(Key::Escape)) {
+    if take_escape(ui, &res) {
         drafts.remove(key);
         edits.cancel(key);
         return None;

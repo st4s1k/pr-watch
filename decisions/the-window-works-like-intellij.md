@@ -47,3 +47,8 @@ labels off (`right_labels = false`) so the list opens full-width like GitHub Act
 and label toggles the user pinned open. This revises "Each panel is open by default" above (`decisions/calm-lists-and-detail-on-demand-across-the-app.md`).
 
 Then (2026-12-15, terminal): Terminal is a bottom-left tool panel (`Tool::Terminal`, `Pane::Terminal`, last button of `LeftBottom`), following IntelliJ and VS Code conventions. It runs local shell tabs in a PTY (`portable-pty` + `vt100` behind `trait Prw`, zero new crates). It reuses `TabStrip` (`+` new tab, `Folder ▾` picker for watched repos/Home, close `×`). It auto-starts a tab in the selected PR/repo folder or Home when empty, and supports `Clear` buffer and scrollback. It also handles text copy/paste, standard shortcuts, and clean child cleanup on close. Terminal takes the `[>_]` box icon. Sessions and dev `BuildSessions` (violet-tinted in the dev zone) switch to a stacked-cards icon so Sessions means one icon everywhere. This adds an embedded local shell panel without changing `prw attach` for agent sessions. Why: on 2026-12-15, the maintainer added Terminal at bottom-left and gave it the terminal icon. They moved Sessions to stacked cards and approved `~/.pr-watch-dev/mockups/terminal-panel/sheet.png` following IntelliJ and VS Code.
+
+Then (2026-12-22, escape in a field): Escape in a Settings field that saves by itself only ends the typing and shows
+the saved value again. A second Escape closes Settings. This narrows "Esc or a click on the faded background closes it"
+above. Why: one press did both, so the value put back was never seen. The cost is two presses to close while such a
+field has the focus. Dev chat pick.

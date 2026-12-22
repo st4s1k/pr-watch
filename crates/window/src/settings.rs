@@ -11,6 +11,7 @@ use crate::reading::Reading;
 use crate::savequeue::SaveQueue;
 use crate::settingrow::SettingRow;
 use crate::tokenrow::{GithubTokens, TokenRow};
+use crate::toolparts;
 use crate::tools::{ToolAsk, Tools};
 use crate::undodialog::UndoDialog;
 use crate::uninstalldialog::UninstallDialog;
@@ -793,7 +794,7 @@ impl SettingsState {
             .desired_width(width);
         let res = attach(ui.add_enabled(!saving, field), &text);
         let typed = res.changed().then(|| text.into_owned());
-        if res.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if toolparts::take_escape(ui, &res) {
             self.drafts.remove(key);
             self.editing.remove(key);
             self.refusals.remove(key);

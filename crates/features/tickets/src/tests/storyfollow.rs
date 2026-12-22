@@ -139,6 +139,14 @@ fn quiet() -> MockTicketBoard {
 }
 
 fn board_with(comment: Comment, writes: usize) -> MockTicketBoard {
+    board_checking(comment, writes, |_| {})
+}
+
+fn board_checking(
+    comment: Comment,
+    writes: usize,
+    check: impl Fn(&Value) + Send + 'static,
+) -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
     board
         .expect_comments()
@@ -147,7 +155,10 @@ fn board_with(comment: Comment, writes: usize) -> MockTicketBoard {
     board
         .expect_edit_comment_quietly()
         .times(writes)
-        .returning(|_, _, _| Ok(Comment::default()));
+        .returning(move |_, _, body| {
+            check(body);
+            Ok(Comment::default())
+        });
     board
 }
 
@@ -480,6 +491,49 @@ fn a_line_naming_a_subtask_of_someone_else_still_open_stays() {
     assert_eq!(
         follow(&state_dir, &conn, &board, &data),
         Vec::<String>::new()
+    );
+}
+
+fn holds_null(value: &Value) -> bool {
+    match value {
+        Value::Null => true,
+        Value::Array(all) => all.iter().any(holds_null),
+        Value::Object(map) => map.values().any(holds_null),
+        Value::Bool(_) | Value::Number(_) | Value::String(_) => false,
+    }
+}
+
+#[test]
+fn a_teammates_new_status_is_sent_to_jira_with_no_empty_field() {
+    let (state_dir, mut conn) = world(true);
+    pull(&conn, 7, "ABC-31", true);
+    let rows = |status: &str, updated: &str| {
+        let mut other = subtask("ABC-32", false, "indeterminate", updated);
+        other["status"] = json!(status);
+        [
+            lone("ABC-30", true, "indeterminate", updated),
+            subtask("ABC-31", true, "indeterminate", updated),
+            other,
+        ]
+    };
+    let waiting = "- [ABC-32](https://j.test/browse/ABC-32), Ana: Reopened.";
+    let said = status_with("ABC-31", 7, "Merged (`6cb88fb`)", "me-id", waiting);
+    let data = read(&mut conn, &rows("Reopened", "t1"));
+    let board = board_with(said.clone(), 0);
+    assert_eq!(
+        follow(&state_dir, &conn, &board, &data),
+        Vec::<String>::new()
+    );
+
+    let data = read(&mut conn, &rows("Pending", "t2"));
+    let board = board_checking(said, 1, |body| {
+        let text = adf::plain(body);
+        assert!(text.contains("ABC-32, Ana: Pending."), "{text}");
+        assert!(!holds_null(body), "{body}");
+    });
+    assert_eq!(
+        follow(&state_dir, &conn, &board, &data),
+        ["ABC-30: its status comment was brought up to date"]
     );
 }
 

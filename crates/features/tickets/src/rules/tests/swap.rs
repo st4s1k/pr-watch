@@ -121,3 +121,32 @@ fn two_names_that_only_touch_are_both_named_so_neither_is_swapped() {
         "(Bo)(QA) Ana"
     );
 }
+
+#[test]
+fn a_swap_changes_the_word_and_adds_no_key_to_any_piece_of_the_line() {
+    let line = |status: &str| {
+        let link = json!({"type": "link", "attrs": {"href": "https://j.test/browse/ABC-32"}});
+        json!({"type": "paragraph", "content": [
+            {"type": "text", "text": "ABC-32", "marks": [link]},
+            {"type": "text", "text": format!(", Ana: {status}.")},
+            {"type": "hardBreak"},
+            {"type": "text", "text": "Asked twice."}
+        ]})
+    };
+    let known = Known {
+        statuses: vec!["Reopened".into(), "Pending".into()],
+        people: vec!["Ana".into()],
+    };
+    let part = Part {
+        status: "Pending".into(),
+        assignee: "Ana".into(),
+        ..Part::default()
+    };
+    let mut node = line("Reopened");
+    Swap {
+        known: &known,
+        part: &part,
+    }
+    .apply(&mut node, "ABC-32, Ana: Reopened. Asked twice.");
+    assert_eq!(node, line("Pending"));
+}

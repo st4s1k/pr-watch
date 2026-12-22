@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A story's status comment takes a teammate's new status again
+
+- **Fixed** When a teammate's subtask changes status, the status comment on your story in Jira now shows the new status at the next check. Before, Jira refused each of these updates, so the comment kept its old words for hours.
+
 ### One PR that cannot be read no longer stops the pushes, notes and replies of every other PR
 
 - **Fixed** When PR Watch cannot read the facts it keeps about one of your PRs, your other PRs still get their push notes and replies at each check. A PR that fails to read while it is pushed no longer stops the push of the next one. The log names the PR that failed. Before, one such PR could hold the others back for as long as the error lasted.

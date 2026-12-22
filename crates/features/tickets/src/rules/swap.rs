@@ -60,7 +60,12 @@ fn replace(node: &mut Value, from: &str, to: &str) {
             }
         }
     }
-    for child in node["content"].as_array_mut().into_iter().flatten() {
+    for child in node
+        .get_mut("content")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
         replace(child, from, to);
     }
 }

@@ -796,6 +796,15 @@ esac
     }
 
     #[test]
+    fn the_app_carries_both_licence_files() {
+        let files = release_list();
+        let files: Vec<&str> = files.lines().collect();
+        for licence in ["LICENSE-MIT", "LICENSE-APACHE"] {
+            assert!(files.contains(&licence), "the app would lack {licence}");
+        }
+    }
+
+    #[test]
     fn the_app_the_script_builds_holds_no_script() {
         let files = release_list();
         let files: Vec<&str> = files.lines().collect();

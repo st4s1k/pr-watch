@@ -72,8 +72,8 @@ fail() { echo "✗ $*" >&2; exit 1; }
 # What a release app carries from this copy (tracked or new, as they are here; never config.json or state): the files
 # prw reads. No script (the shell scripts and the Python of the old app stay in the repo), no test of a plugin (the tests skill, skills-prw/prw-tests/, ships).
 release_files() {
-  (cd "$REPO_DIR" && git ls-files -z --cached --others --exclude-standard -- dashboard skills-prw \
-      config.example.json CHANGELOG.md changelog) |
+  (cd "$REPO_DIR" && git ls-files -z --cached --others --exclude-standard -- skills-prw \
+      config.example.json CHANGELOG.md changelog LICENSE-MIT LICENSE-APACHE) |
     while IFS= read -r -d '' file; do
       case "$file" in skills-prw/prw-tests/*) ;; */tests/*|*.sh) continue ;; esac
       [ -e "$REPO_DIR/$file" ] && printf '%s\0' "$file"

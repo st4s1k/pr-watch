@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Mac app carries its two licence files
+
+- **Fixed** The Mac app now holds the text of both its licences, MIT and Apache 2.0, in its `Contents/Resources/pr-watch` folder. Before, it came without them, though both ask that each copy of the app carries its text.
+
 ### The Claim question and the note button say it in fewer words
 
 - **Fixed** The question that Claim asks now reads "idle since" or "working since". Before, it said "has it and is idle since".

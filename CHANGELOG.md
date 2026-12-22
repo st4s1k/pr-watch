@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings › Shortcuts shows each name whole
+
+- **Fixed** "Search PRs and tickets" is no longer cut in Settings › Shortcuts. The column of names is as wide as its longest name where the window has the room.
+
 ### Search in Settings finds the look of the window
 
 - **Fixed** A search in Settings shows only the Appearance rows it names, counts them beside General and finds Reduce animations. Before, "theme" showed all four rows with "No setting here matches" under them and General · 0.

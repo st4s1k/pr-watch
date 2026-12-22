@@ -8,6 +8,7 @@ use eframe::egui::{
 };
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
+use prw_ui::parts;
 use prw_ui::theme;
 use prw_ui::widgets;
 use std::collections::BTreeMap;
@@ -191,8 +192,9 @@ impl KeysSection<'_> {
         }
         ui.add_space(theme::KIT_SECTION_GAP);
 
+        let names = Self::names_width(ui, &acts, &self.tabs);
         for act in acts {
-            Self::row(ui, keys, act, &self.tabs, busy, asks);
+            Self::row(ui, keys, act, &self.tabs, names, busy, asks);
             ui.add_space(theme::ROW_GAP);
         }
         if busy {
@@ -200,11 +202,19 @@ impl KeysSection<'_> {
         }
     }
 
+    fn names_width(ui: &Ui, acts: &[Act], tabs: &crate::keys::TabNames) -> f32 {
+        let font = theme::regular(theme::BODY);
+        acts.iter()
+            .map(|act| parts::text_width(ui.ctx(), &act.label(tabs), font.clone()).ceil())
+            .fold(theme::KEY_LABEL_WIDTH, f32::max)
+    }
+
     fn row(
         ui: &mut Ui,
         keys: &mut KeysState,
         act: Act,
         tabs: &crate::keys::TabNames,
+        names: f32,
         busy: bool,
         asks: &mut Vec<SettingsAsk>,
     ) {
@@ -224,8 +234,7 @@ impl KeysSection<'_> {
             0.0
         };
         let face_w = theme::KEY_FACE_WIDTH + gap;
-        let label_w = (ui.available_width() - face_w - reset_w)
-            .clamp(theme::STEP_NAME_MIN, theme::KEY_LABEL_WIDTH);
+        let label_w = (ui.available_width() - face_w - reset_w).clamp(theme::STEP_NAME_MIN, names);
         ui.horizontal(|ui| {
             let name = Layout::left_to_right(Align::Center);
             let width = vec2(label_w, theme::ROW);
@@ -234,7 +243,7 @@ impl KeysSection<'_> {
                 ui.set_min_size(width);
                 let text = act.label(tabs);
                 let label = ui.add(Label::new(RichText::new(&text).color(t.text)).truncate());
-                if label_w < theme::KEY_LABEL_WIDTH {
+                if label_w < names {
                     label.on_hover_text(text);
                 }
             });

@@ -274,6 +274,16 @@ fn the_jira_moves_fold_says_its_name_once_and_its_heads_stand_over_their_words()
     }
 }
 
+#[test]
+fn a_shortcuts_name_is_whole_where_the_row_has_room() {
+    for width in [1600.0, WIDE, 700.0, NARROW] {
+        let shortcuts = section("rows-keys.json", Section::Shortcuts, width);
+        let names = drawn(&shortcuts, "Search PRs and tickets");
+        assert_eq!(names.len(), 1);
+        assert!(!names[0].cut, "the name is cut at {width}");
+    }
+}
+
 fn names_of(harness: &Harness<'static, App>, start: &str) -> Vec<String> {
     harness
         .query_all_by_role(Role::Button)

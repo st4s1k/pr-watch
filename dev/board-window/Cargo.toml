@@ -6,6 +6,9 @@ edition = "2021"
 publish = false
 autotests = false
 
+[lib]
+test = false
+
 [[bin]]
 name = "prw-dev"
 path = "src/main.rs"

@@ -82,6 +82,7 @@ pub const fn col(name: &str, cell: Cell) -> Col<'_> {
 }
 
 impl Col<'_> {
+    #[must_use]
     pub const fn minor(mut self) -> Self {
         self.stays = Stays::WithWholeTitle;
         self

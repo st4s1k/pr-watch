@@ -6,11 +6,17 @@ use std::sync::mpsc::{sync_channel, Receiver, RecvTimeoutError};
 use std::time::Duration;
 
 pub struct HoldWake {
-    pub heard: Receiver<()>,
-    pub _watcher: Option<Box<dyn Watcher + Send>>,
+    heard: Receiver<()>,
+    _watcher: Option<Box<dyn Watcher + Send>>,
 }
 
 impl HoldWake {
+    pub fn unwatched(heard: Receiver<()>) -> HoldWake {
+        HoldWake {
+            heard,
+            _watcher: None,
+        }
+    }
     pub fn on(state: &Path) -> HoldWake {
         let (tell, heard) = sync_channel(1);
         let on_event = move |event: notify::Result<Event>| {

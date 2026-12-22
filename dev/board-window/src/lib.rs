@@ -1,9 +1,3 @@
-#[cfg(test)]
-#[ctor::ctor(unsafe)]
-fn test_home() {
-    testhome::TestHome::enter();
-}
-
 mod board;
 mod boardstore;
 pub use prw_ui::area;

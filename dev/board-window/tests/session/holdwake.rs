@@ -96,10 +96,7 @@ fn another_file_in_the_folder_keeps_the_wait() {
 #[test]
 fn a_wait_with_no_one_to_tell_sleeps_its_full_time() {
     let (_, heard) = sync_channel(1);
-    let wake = HoldWake {
-        heard,
-        _watcher: None,
-    };
+    let wake = HoldWake::unwatched(heard);
     let start = Instant::now();
     wake.wait(1);
     assert!(start.elapsed() >= Duration::from_secs(1));

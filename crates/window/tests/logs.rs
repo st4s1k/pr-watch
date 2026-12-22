@@ -901,3 +901,34 @@ fn external_url_rows_mark_arrow_on_painted_text_keeping_plain_label() {
 fn logs_draws_fewer_lines_than_it_holds() {
     Screen::named("Logs").draws_fewer_rows_than_it_holds();
 }
+
+#[test]
+fn a_rows_details_stand_on_the_ground_of_code_in_every_theme() {
+    for scheme in prw_ui::themes::Scheme::ALL {
+        let mut harness = prw_ui::kit_harness::builder(scheme.palette, crate::common::setup)
+            .with_size(eframe::egui::vec2(400.0, 100.0))
+            .build_ui(|ui| prw_window::logrow::detail_box(ui, "HTTP 401"));
+        harness.run_steps(2);
+        let words = harness.get_by_label("HTTP 401").rect();
+        let holds = harness.output().shapes.iter().any(|clipped| {
+            matches!(&clipped.shape, eframe::egui::Shape::Rect(ground)
+                if ground.rect.contains_rect(words) && ground.fill == scheme.palette.code_bg)
+        });
+        assert!(holds, "{}: the box shows on the page", scheme.name);
+    }
+}
+
+#[test]
+fn an_error_of_no_weight_has_the_quiet_tone_it_has_in_errors() {
+    let (prw, _) = Watching::new();
+    let mut harness = logs_window("logs-info-tone.json", prw);
+    harness.state_mut().state.logs.picked = LogName::Errors;
+    harness.run_steps(6);
+    let row = harness.get_by_label("The update check was late").rect();
+    let quiet = prw_ui::theme::tokens(&harness.ctx).muted;
+    let quiet_icon = harness.output().shapes.iter().any(|clipped| {
+        matches!(&clipped.shape, eframe::egui::Shape::Rect(icon)
+            if icon.brush.is_some() && row.contains_rect(icon.rect) && icon.fill == quiet)
+    });
+    assert!(quiet_icon, "Info is quiet, as in the Errors pane");
+}

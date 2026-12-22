@@ -2045,3 +2045,33 @@ fn a_coloured_cell_paints_nothing_on_the_line_above() {
     harness.run_steps(4);
     assert_texts_apart(&harness);
 }
+
+#[test]
+fn sessions_errors_activity_and_logs_start_at_the_same_height() {
+    let (prw, _) = Watching::new();
+    let mut harness = sessions_window("sessions-first-lines.json", prw);
+    let first_line = |harness: &Harness<'static, App>, pane: Pane, words: &str| {
+        let rect = harness.state().pane_rect(pane).expect("an open pane");
+        painted_texts(harness)
+            .into_iter()
+            .find(|(text, at)| text == words && rect.contains_rect(*at))
+            .map_or_else(
+                || panic!("{words:?} in {pane:?}"),
+                |(_, at)| at.center().y - rect.top(),
+            )
+    };
+    let sessions = first_line(&harness, Pane::Sessions, "3 live sessions");
+    for (pane, words) in [
+        (Pane::Errors, "Logs folder"),
+        (Pane::Activity, "Kind"),
+        (Pane::Logs, "Repo"),
+    ] {
+        harness.state_mut().focus_pane(pane);
+        harness.run_steps(6);
+        let line = first_line(&harness, pane, words);
+        assert!(
+            (line - sessions).abs() <= 2.5,
+            "{pane:?} starts at {line} px, Sessions at {sessions} px"
+        );
+    }
+}

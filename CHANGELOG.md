@@ -15,6 +15,8 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** In a narrow Sessions panel, also at the right side, each session's name now shows whole, with **End session**, **Export**, **Stop** and **End it** on a line under it. Before, the presses covered the name. The reason for a refused press goes on a line of its own, at any width, when it would leave the name too little room.
 - **Fixed** In a narrow Activity panel, each line of **Models this week** shows the session's name whole over its figures. Before, the name was cut to a few letters.
+- **Fixed** Sessions, Errors, Activity and Logs start at the same height, and the terminal's folder path stands level with its tabs.
+- **Fixed** An error's details stand on a ground of their own in the light themes too, where the box was white on white. An Info line in Logs is grey, as in Errors.
 
 ### A session's screen and the empty Terminal say each thing once
 

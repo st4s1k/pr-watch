@@ -89,7 +89,7 @@ impl<'a> LogRow<'a> {
 pub fn detail_box(ui: &mut Ui, text: &str) {
     let t = theme::tokens(ui.ctx());
     Frame::new()
-        .fill(t.panel)
+        .fill(t.code_bg)
         .corner_radius(theme::corner())
         .inner_margin(Margin::same(theme::KIT_CARD_PAD))
         .show(ui, |ui| {

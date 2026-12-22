@@ -1,4 +1,4 @@
-use crate::errors::Severity;
+use crate::errors::{Severity, SeverityUi};
 use crate::logdays::Day;
 use crate::logrow::{self, LogRow};
 use crate::logs::{LogLine, LogName, LogsState, ALL, SCROLLED_DOWN};
@@ -42,7 +42,7 @@ impl LogsPane<'_> {
         let mut go = None;
         Frame::new()
             .fill(t.bg)
-            .inner_margin(Margin::symmetric(theme::KIT_MARGIN, theme::TIGHT_MARGIN))
+            .inner_margin(Margin::same(theme::KIT_MARGIN))
             .show(ui, |ui| {
                 if self.bar(ui, &mut go) {
                     self.state.to_newest();
@@ -250,17 +250,16 @@ impl LogsPane<'_> {
 
     fn error(ui: &mut Ui, line: &LogLine, now: i64, details: &mut HashSet<i64>) {
         let severity = Severity::of(&line.severity);
-        let (icon, tone) = match severity {
-            Severity::Critical | Severity::Error => (Icon::Warning, Tone::Red),
-            Severity::Warning => (Icon::Warning, Tone::Amber),
-            Severity::Info => (Icon::Commit, Tone::Blue),
+        let icon = match severity {
+            Severity::Critical | Severity::Error | Severity::Warning => Icon::Warning,
+            Severity::Info => Icon::Commit,
         };
         let more = [severity.key(), line.source.as_str()]
             .into_iter()
             .chain(line.repo.as_deref());
         LogRow {
             icon,
-            tone,
+            tone: severity.tone(),
             what: Cow::Borrowed(&line.message),
             when: line.when(now, more),
             full: "",

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A rebase or a conflict session no longer fails because of an unrelated PR that cannot be read
+
+- **Fixed** The start of a rebase or a conflict session no longer fails because PR Watch cannot read a PR that has nothing to do with it. A PR built on another PR still waits when a PR of the same repo cannot be read, because that may be the one below it.
+
 ### A PR of yours on another branch than main keeps its behind count when a check could not read that branch
 
 - **Fixed** A PR of yours on another branch than main now keeps its behind count when a check could not read that branch. Before, its card said for one check that it was not behind. The count also stays when GitHub's answer to the compare is cut, for a PR on any branch.

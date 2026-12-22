@@ -639,6 +639,25 @@ fn a_check_with_auto_rebase_off_moves_no_follower() {
 }
 
 #[test]
+fn a_pr_behind_main_is_rebased_beside_a_pr_that_cannot_be_read() {
+    let mut world = World::behind("beside-unread");
+    world.worktree();
+    world.pr("orders#165", Pr::InReview, picture("eeee555"));
+    world.damage_picture("orders#165");
+    let mut mocks = Mocks::default();
+    mocks.rebases_and_lands(None, "Rebased on main");
+    let state_dir = world.state_dir.clone();
+
+    let ran = mocks
+        .rebases(&state_dir)
+        .run(&mut world.ctx(NOW), KEY, By::Check)
+        .map_err(|why| why.to_string());
+
+    assert!(matches!(&ran, Ok(Ran::Done(..))), "{:?}", ran.err());
+    assert_eq!(world.state(KEY), Pr::InReview);
+}
+
+#[test]
 fn a_stacked_pr_waits_for_its_base() {
     let mut world = World::behind("stacked");
     let mut above = picture("dddd444");

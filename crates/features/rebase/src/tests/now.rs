@@ -30,16 +30,7 @@ fn conflicted_on_main(name: &str) -> World {
 
 fn unread_picture(name: &str) -> World {
     let world = behind(name, Pr::YourCall, true);
-    let damaged = world
-        .conn
-        .write(|tx| {
-            tx.exec(
-                "UPDATE pictures SET facts = '{' WHERE tbl = ?1 AND key = ?2",
-                prw_store::store::params![prw_pr::engine::PR, KEY],
-            )
-        })
-        .unwrap();
-    assert_eq!(damaged, 1);
+    world.damage_picture(KEY);
     world
 }
 

@@ -47,6 +47,49 @@ fn the_pr_below_is_the_open_one_of_this_repo_whose_branch_is_the_base() {
     assert_eq!(base_below("below-release", "main", release), None);
 }
 
+fn base_beside_an_unread(name: &str, base: &str, unread: &str) -> Result<Option<String>, Failure> {
+    let mut world = World::new(name);
+    let above = Picture {
+        base: base.into(),
+        ..picture("0000111")
+    };
+    let parent = Picture {
+        branch: PARENT_BRANCH.into(),
+        ..picture("aaaa166")
+    };
+    world.pr(KEY, Pr::BehindMain, above);
+    world.pr("orders#166", Pr::WaitsForApproval, parent);
+    world.pr(unread, Pr::InReview, picture("eeee555"));
+    world.damage_picture(unread);
+    let above = world.pictured(KEY);
+    let ctx = world.ctx(NOW);
+    assert_eq!(
+        PullRequest::open_keys(&ctx).unwrap(),
+        [unread, "orders#166", KEY]
+    );
+    let found = Rebase::base_of(&ctx, &above)?;
+    Ok(found.map(|(key, _)| key))
+}
+
+#[test]
+fn a_pr_into_main_is_built_on_nothing_also_beside_an_unread_pr() {
+    let found = base_beside_an_unread("unread-into-main", "main", "orders#165");
+    assert_eq!(found.unwrap(), None);
+}
+
+#[test]
+fn an_unread_pr_of_another_repo_does_not_hide_the_pr_below() {
+    let found = base_beside_an_unread("unread-elsewhere", PARENT_BRANCH, "billing#1");
+    assert_eq!(found.unwrap().as_deref(), Some("orders#166"));
+}
+
+#[test]
+fn an_unread_pr_of_this_repo_may_be_the_pr_below_so_the_search_fails() {
+    let found = base_beside_an_unread("unread-same-repo", PARENT_BRANCH, "orders#165");
+    let why = found.unwrap_err().line;
+    assert!(why.contains("orders#165 is not readable"), "{why}");
+}
+
 fn solving(name: &str) -> World {
     let mut world = World::new(name);
     world.pr(KEY, Pr::ConflictsWithMain, picture("0000111"));
@@ -651,10 +694,7 @@ fn a_held_word_stays_while_the_session_cannot_be_read_and_is_told_after() {
 fn a_held_word_stays_while_the_pr_cannot_be_read() {
     let mut world = holding_a_skip_word("held-pr-unread");
     plan_session_in_state(&world, "idle");
-    world
-        .conn
-        .write(|tx| tx.exec("UPDATE pictures SET facts = '{' WHERE key = ?1", [KEY]))
-        .unwrap();
+    world.damage_picture(KEY);
 
     let lines = resent(&mut world, &no_send());
 

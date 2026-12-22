@@ -372,7 +372,13 @@ impl Rebase<'_> {
         ctx: &Ctx,
         picture: &Picture,
     ) -> Result<Option<(String, Picture)>, Failure> {
+        if picture.into_main() {
+            return Ok(None);
+        }
         for key in PullRequest::open_keys(ctx)? {
+            if !PrKey::same_repo(&key, &picture.key) {
+                continue;
+            }
             let other = ctx.picture(&key)?;
             if other.is_below(picture) {
                 return Ok(Some((key, other)));

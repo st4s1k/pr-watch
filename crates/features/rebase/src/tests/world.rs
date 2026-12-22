@@ -267,6 +267,19 @@ impl World {
             .unwrap();
     }
 
+    pub fn damage_picture(&self, key: &str) {
+        let damaged = self
+            .conn
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE pictures SET facts = '{' WHERE tbl = ?1 AND key = ?2",
+                    [PR, key],
+                )
+            })
+            .unwrap();
+        assert_eq!(damaged, 1, "no picture of {key} is kept");
+    }
+
     pub fn pictured(&mut self, key: &str) -> Picture {
         self.ctx(NOW).picture(key).unwrap()
     }

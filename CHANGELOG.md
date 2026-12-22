@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### On PR reviews, a deleted branch says so at once
+
+- **Fixed** On PR reviews, a merged PR's branch you deleted says "branch deleted" at once, not up to 10 seconds later. A PR that just merged shows under "Merged today" at once too.
+
 ### A session that could not be started for a story's QA note is tried again
 
 - **Fixed** When a story's work is over and its For QA is empty, PR Watch resumes the ticket's session to write the note. If that session cannot be started or told, PR Watch now tries again at the next check. Only after three failed tries in a row does the row ask you to write it. Before, one failed try was enough.

@@ -261,6 +261,18 @@ fn remove_cart(harness: &mut Harness<'static, App>) {
     harness.run_steps(8);
 }
 
+fn delete_cart_branch(harness: &mut Harness<'static, App>) {
+    hover(harness, CART);
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Delete branch \u{b7} 2 new commits")
+        .click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Delete branch")
+        .click();
+    harness.run_steps(4);
+}
+
 fn read_again(harness: &mut Harness<'static, App>, seen: &Arc<Mutex<Seen>>) {
     let before = reads(seen);
     harness.state_mut().read_my_prs();
@@ -319,15 +331,7 @@ fn a_deleted_branch_reads_deleting_until_a_read_shows_it_gone() {
     let (prw, seen) = Watching::new();
     let prw = prw.merged_after_presses(vec![merged_world(), branch_gone("web#75")]);
     let mut harness = reviews_window("merged-yes-stale.json", prw);
-    hover(&mut harness, CART);
-    harness
-        .get_by_role_and_label(egui::Role::Link, "Delete branch \u{b7} 2 new commits")
-        .click();
-    harness.run_steps(6);
-    harness
-        .get_by_role_and_label(egui::Role::Button, "Delete branch")
-        .click();
-    harness.run_steps(8);
+    delete_cart_branch(&mut harness);
     assert_eq!(presses(&seen), [MergedPress::Branch(pr("web", 75))]);
     hover(&mut harness, CART);
     harness.get_by_role_and_label(egui::Role::Link, "Deleting\u{2026}");
@@ -335,6 +339,48 @@ fn a_deleted_branch_reads_deleting_until_a_read_shows_it_gone() {
     hover(&mut harness, CART);
     assert!(harness.query_by_label("Deleting\u{2026}").is_none());
     harness.get_by_label("web #75 \u{b7} by sam \u{b7} 14:41 \u{b7} branch deleted");
+}
+
+#[test]
+fn a_change_on_pr_reviews_shows_a_deleted_branch_gone_before_the_round() {
+    let (prw, seen) = Watching::new();
+    let (prw, notify) = prw.with_changes();
+    let prw = prw.merged_after_presses(vec![merged_world(), branch_gone("web#75")]);
+    let mut harness = reviews_window("merged-yes-change.json", prw);
+    delete_cart_branch(&mut harness);
+    hover(&mut harness, CART);
+    harness.get_by_role_and_label(egui::Role::Link, "Deleting\u{2026}");
+    let rounds = seen.lock().unwrap().my_prs_reads;
+    notify.send(()).unwrap();
+    harness.run_steps(4);
+    assert_eq!(seen.lock().unwrap().my_prs_reads, rounds, "no round ran");
+    assert!(harness.query_by_label("Deleting\u{2026}").is_none());
+    harness.get_by_label("web #75 \u{b7} by sam \u{b7} 14:41 \u{b7} branch deleted");
+}
+
+#[test]
+fn a_change_reads_the_merged_lists_once_while_pr_reviews_shows() {
+    let (prw, seen) = Watching::new();
+    let (prw, notify) = prw.with_changes();
+    let mut harness = reviews_window("merged-change-reviews.json", prw);
+    let before = reads(&seen);
+    let rounds = seen.lock().unwrap().my_prs_reads;
+    notify.send(()).unwrap();
+    harness.run_steps(4);
+    assert_eq!(seen.lock().unwrap().my_prs_reads, rounds, "no round ran");
+    assert_eq!(reads(&seen), before + 1);
+}
+
+#[cfg(feature = "plus")]
+#[test]
+fn a_change_reads_the_merged_lists_once_while_my_prs_shows() {
+    let (prw, seen) = Watching::new();
+    let (prw, notify) = prw.with_changes();
+    let mut harness = mine_window("merged-change-mine.json", prw);
+    let before = reads(&seen);
+    notify.send(()).unwrap();
+    harness.run_steps(4);
+    assert_eq!(reads(&seen), before + 1);
 }
 
 #[test]

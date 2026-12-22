@@ -93,10 +93,7 @@ impl MyPrsRead {
         state.errors.read_round(prw, shown);
         state.queue.read_round(prw);
         state.update.read_round(prw);
-        let repo = state.repo_filter.clone();
-        if frame.on_screen(Pane::List) || frame.on_screen(Pane::Reviews) {
-            state.merged.read(prw, repo.as_deref());
-        }
+        Self::read_merged(prw, state, frame);
         if frame.on_screen(Pane::Recent) {
             state.recent.read(prw);
         }
@@ -104,6 +101,12 @@ impl MyPrsRead {
         if frame.on_screen(Pane::List) {
             let open = state.folds.open(&Folds::history("all"), false);
             state.history.read(prw, open);
+        }
+    }
+
+    fn read_merged(prw: &dyn Prw, state: &mut State, frame: &FrameLayout) {
+        if frame.on_screen(Pane::List) || frame.on_screen(Pane::Reviews) {
+            state.merged.read(prw, state.repo_filter.as_deref());
         }
     }
 
@@ -168,6 +171,8 @@ impl MyPrsRead {
             }
             if frame.on_screen(Pane::List) || frame.on_screen(Pane::Detail) {
                 self.read_fresh(prw, state, frame);
+            } else {
+                Self::read_merged(prw, state, frame);
             }
         }
     }

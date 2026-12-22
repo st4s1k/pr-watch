@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex};
 
 use super::*;
 use prw_core::errorreport::ErrorSeverity;
+use prw_core::notify::Notice;
 use prw_types::fresh_dir;
 
 const NOON: i64 = 1_800_000_000;
@@ -38,10 +39,7 @@ fn an_error_with_no_recovery_began_when_it_was_first_seen() {
     assert_eq!(seen(&mut conn, NOON + DAY).began(), NOON);
 }
 
-#[test]
-fn a_report_sends_its_notice_through_the_set_notifier() {
-    let dir = fresh_dir("prw-report-notifier");
-    let state_dir = StateDir::new(&dir);
+fn kept_notices() -> Arc<Mutex<Vec<(String, Notice)>>> {
     let notices = Arc::new(Mutex::new(Vec::new()));
     let kept = Arc::clone(&notices);
     let mut notifier = prw_core::notifier::MockNotifier::new();
@@ -51,6 +49,14 @@ fn a_report_sends_its_notice_through_the_set_notifier() {
             .push((title.to_string(), notice.clone()));
     });
     Report::notices_through(Arc::new(notifier));
+    notices
+}
+
+#[test]
+fn a_report_sends_its_notice_through_the_set_notifier() {
+    let dir = fresh_dir("prw-report-notifier");
+    let state_dir = StateDir::new(&dir);
+    let notices = kept_notices();
     let (record, _) = Report::new("usage", "critical", "A read failed")
         .send(&state_dir)
         .unwrap();
@@ -58,6 +64,27 @@ fn a_report_sends_its_notice_through_the_set_notifier() {
     assert_eq!(told.len(), 1);
     assert_eq!(told[0].0, "PR Watch");
     assert_eq!(told[0].1.message, record.notice_words().0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_error_is_announced_once_and_again_when_it_comes_back() {
+    let dir = fresh_dir("prw-report-comes-back");
+    let state_dir = StateDir::new(&dir);
+    let notices = kept_notices();
+    let sent_at = |at: &str| {
+        clock::fix(at);
+        let report = Report::new("watcher", "error", "The check failed");
+        report.send(&state_dir).unwrap().0
+    };
+    sent_at("2026-11-02T10:00:00Z");
+    let record = sent_at("2026-11-02T10:01:00Z");
+    assert_eq!(notices.lock().unwrap().len(), 1, "announced once");
+
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    Record::acknowledge(&mut conn, Some(&[record.id]), clock::now()).unwrap();
+    assert!(sent_at("2026-11-02T11:30:00Z").back);
+    assert_eq!(notices.lock().unwrap().len(), 2, "announced as it is back");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

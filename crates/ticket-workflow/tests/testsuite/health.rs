@@ -522,7 +522,9 @@ mod health_stream {
         assert!(row.words.starts_with("Step 2 "), "{row:?}");
         assert!(row.words.ends_with(" · reading the ticket"), "{row:?}");
 
-        prw(&w, "", &["report", "something broke"]);
+        prw_errors::Report::new("test", "error", "something broke")
+            .send(&server.runtime.state_dir)
+            .expect("the error is kept");
         let errors = wait_slice(&server, |slices| {
             let e = slices.errors.as_ref()?;
             (e.errors.open == 1 && e.errors.worst.as_deref() == Some("error")).then(|| e.clone())

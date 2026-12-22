@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A problem a session reports no longer sends a notification
+
+- **Fixed** A problem that a session or you report with `report` is now kept in Errors as a Warning and sends no notification. Before, it was kept as an Error, and each new one sent a notification at once. It still counts as open, and the same problem again still counts up.
+
 ### Time a session still owes to Jira is kept when its record cannot be read
 
 - **Fixed** When PR Watch cannot read an ended session's record, it keeps the work time that is still to be logged in Jira. It says so in the Activity log and tries again at the next check, for at most 30 days. Before, that time was dropped without a word.

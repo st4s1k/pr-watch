@@ -375,7 +375,7 @@ test below), run again on 2026-11-04. Three folders had no test and got one (`pa
 | claims | `claim`, `unclaim` | in Rust | tickets_work.rs `a_claim_stops_the_ticket_and_its_session_is_refused_with_exit_3_until_you_let_go` |
 | conflictsession, rebase | A rebase and a solved conflict pushed with a lease | in Rust | act_rebase_lease.rs; pr_rebase.rs `a_conflict_starts_the_conflict_session_and_its_words_finish_the_rebase` |
 | devsession, handed, thread, settle | Fix session, `change-done`, `reply` | in Rust | pr_fix.rs `a_pr_in_fixing_is_rebased_once_its_fix_session_has_ended`; act_post_reply.rs |
-| errors | Announced once, comes back | in Rust | errors_health.rs `errors_are_kept_announced_once_and_come_back` |
+| errors | Announced once, comes back | in Rust | report.rs `an_error_is_announced_once_and_again_when_it_comes_back` |
 | guard | Kinds keep inside their folders; refusals are quick | in Rust | guard.rs `the_guard_keeps_a_session_inside_its_kind` |
 | health, selfcheck | Green, or one line per problem | in Rust | errors_health.rs `health_is_green_and_names_what_fails` |
 | logs, statefolder | Rotation, the table of paths | in Rust | ground_and_door.rs `the_ground_and_the_door` |

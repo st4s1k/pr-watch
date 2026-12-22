@@ -21,7 +21,7 @@ chip is not green. Back to [Using the dashboard](../README.md) · the [README](.
   list for a script, its fields only added to, never renamed).
 - `ticket-workflow errors-ack <id> ...` (or `--all`) acknowledges them, as **Acknowledge** does, and prints how
   many.
-- `ticket-workflow report "<what went wrong>"` adds one: an Error, announced once. **Details** says
+- `ticket-workflow report "<what went wrong>"` adds one: a Warning, with no notification. **Details** says
   *Reported by session <id>*, else *you*; `--pr web 77` names and links that PR, `--detail <text>`
   adds what it printed. It prints the record's id. The review sessions and the pr-review and jira-ticket skills
   report a PR Watch problem this way, with no question to anyone. A private review's report also reaches its story's

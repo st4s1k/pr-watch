@@ -101,7 +101,7 @@ pub(crate) mod errors_health {
 
     #[test]
     fn errors_health_activity_and_logs_report_what_prw_did() {
-        errors_are_kept_announced_once_and_come_back();
+        reports_are_kept_as_quiet_warnings_and_come_back();
         a_stopped_check_is_said_in_errors();
         health_is_green_and_names_what_fails();
         health_says_a_database_it_cannot_read();
@@ -113,7 +113,7 @@ pub(crate) mod errors_health {
         the_stream_prints_a_move_made_by_another_process();
     }
 
-    fn errors_are_kept_announced_once_and_come_back() {
+    fn reports_are_kept_as_quiet_warnings_and_come_back() {
         let s = Sandbox::new(PRW);
         s.config(QUIET);
         let server = serve(&s, &[]);
@@ -145,11 +145,11 @@ pub(crate) mod errors_health {
             (record["repo"].as_str(), record["pr"].as_u64()),
             (Some("orders"), Some(167))
         );
-        assert_eq!(record["severity"], "error");
+        assert_eq!(record["severity"], "warning");
         assert!(record["detail"].as_str().unwrap().contains("<secret>"));
         assert!(!listed.to_string().contains(TOKEN), "{listed}");
-        assert_eq!(listed["summary"], json!({"open": 1, "worst": "error"}));
-        assert_eq!(notified(&s).len(), 1, "announced when it first happens");
+        assert_eq!(listed["summary"], json!({"open": 1, "worst": "warning"}));
+        assert_eq!(notified(&s).len(), 0, "a report is no notification");
 
         let again = prw(
             &s,
@@ -167,7 +167,7 @@ pub(crate) mod errors_health {
         let listed = get(&server, "/api/errors");
         assert_eq!(listed["errors"].as_array().unwrap().len(), 1);
         assert_eq!(listed["errors"][0]["count"], 2);
-        assert_eq!(notified(&s).len(), 1, "announced once");
+        assert_eq!(notified(&s).len(), 0, "nor is its repeat");
 
         let id = listed["errors"][0]["id"].as_str().unwrap().to_string();
         let acked = prw_backend::reports::Reports::acknowledge_typed(
@@ -212,7 +212,7 @@ pub(crate) mod errors_health {
         assert_eq!(listed["errors"][0]["back"], true, "{listed}");
         assert_eq!(listed["errors"][0]["acknowledged"], false);
         assert_eq!(listed["summary"]["open"], 1);
-        assert_eq!(notified(&s).len(), 2);
+        assert_eq!(notified(&s).len(), 0, "nor when it comes back");
 
         let id = listed["errors"][0]["id"].as_str().unwrap();
         assert_eq!(s.prw(&["errors-ack", id]).code, 0);

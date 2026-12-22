@@ -26,7 +26,7 @@ impl ReportWord<'_> {
 
     pub fn run(&self, text: &str, number: Option<&str>) -> Reply {
         let args = self.args;
-        let mut error = Report::new("report", "error", text);
+        let mut error = Report::new("report", "warning", text);
         error.detail = args.flag("--detail").map(String::from);
         error.reporter = Report::caller();
         if let Some(pr) = args.flag("--pr") {

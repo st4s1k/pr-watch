@@ -76,4 +76,4 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - **See every session it started, and any rogue one**: open **Sessions**, a button at the bottom of the left bar. A rogue one is red, with
   **End it**. [More](../activity/README.md#sessions)
 - **Report a PR Watch problem from any session**: run `ticket-workflow report "<what went wrong>"` (or `pr-watch report "<what went wrong>"` in review sessions). It adds one
-  Error, announced once. [More](../errors/README.md)
+  Warning, with no notification. [More](../errors/README.md)

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR that merges after another one stays free once that one merged
+
+- **Fixed** A PR that waits for another one to merge first stays free once that one merged. Before, it was held again after the days in "Keep logs for", 7 by default: "waits for ... to merge", for a PR that had merged long ago. A first PR closed unmerged also keeps saying so, with **Clear**.
+
 ### Errors shows one row a week for the steps sessions were refused
 
 - **Changed** Errors now has one row a week for the steps that sessions were refused, not a row for each step. Its details give the count for each reason, and up to three examples with the answer the session heard.

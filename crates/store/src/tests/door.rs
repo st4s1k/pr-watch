@@ -306,6 +306,16 @@ impl Pruned {
             .unwrap();
     }
 
+    fn waits_for(&self, key: &str, first: &str) {
+        keep::Keep::on(&self.conn)
+            .note_put(keep::WAITS_FOR_PR, key, first)
+            .unwrap();
+    }
+
+    fn keeps(&self, key: &str) -> bool {
+        Kept::read(&self.conn, "pr", key).unwrap().is_some()
+    }
+
     fn has(&self, kind: &str, key: &str) -> bool {
         keep::Keep::on(&self.conn)
             .note_get(kind, key)
@@ -441,4 +451,33 @@ fn a_pr_with_no_row_keeps_its_notes_while_something_else_of_it_is_kept() {
         .filter(|number| db.has("said", &format!("orders#{number}/t1")))
         .collect();
     assert_eq!(kept, [1, 2, 4, 5]);
+}
+
+#[test]
+fn an_ended_pr_is_kept_while_an_open_pr_waits_for_it() {
+    let mut db = Pruned::new();
+    db.row("pr", "orders#167", "reviewing", LONG_AGO);
+    db.row("pr", "orders#168", "merged", LONG_AGO);
+    db.row("pr", "orders#169", "merged", LONG_AGO);
+    db.waits_for("orders#167", "orders#168");
+
+    assert_eq!(db.prune(), 1);
+    assert!(db.keeps("orders#168"));
+    assert!(!db.keeps("orders#169"));
+
+    keep::Keep::on(&db.conn)
+        .note_del(keep::WAITS_FOR_PR, "orders#167")
+        .unwrap();
+    assert_eq!(db.prune(), 1);
+    assert!(!db.keeps("orders#168"));
+}
+
+#[test]
+fn an_ended_pr_that_itself_waited_for_another_is_forgotten() {
+    let mut db = Pruned::new();
+    db.row("pr", "orders#167", "merged", LONG_AGO);
+    db.waits_for("orders#167", "orders#168");
+
+    assert_eq!(db.prune(), 1);
+    assert!(!db.keeps("orders#167"));
 }

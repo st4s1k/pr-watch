@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::keep::{self, Say};
 use crate::leftovernotes::LeftoverNotes;
@@ -527,19 +527,17 @@ impl Kept {
         keep_days: u32,
     ) -> Result<usize, Failure> {
         let cutoff = now - i64::from(keep_days) * clock::DAY;
-        let (gone, notes) = conn
-            .write(|tx| {
-                let mut gone = Vec::new();
-                for table in reg.tables().iter().filter(|one| one.name != Say::TABLE) {
-                    gone.extend(ended_before(tx, table, cutoff)?);
-                }
-                for (tbl, key) in &gone {
-                    delete_key(tx, tbl, key)?;
-                }
-                let notes = LeftoverNotes::delete(tx, cutoff)?;
-                Ok::<_, crate::store::SqlError>((gone, notes))
-            })
-            .map_err(broken)?;
+        let (gone, notes) = conn.write(|tx| {
+            let mut gone = Vec::new();
+            for table in reg.tables().iter().filter(|one| one.name != Say::TABLE) {
+                gone.extend(ended_before(tx, table, cutoff)?);
+            }
+            for (tbl, key) in &gone {
+                delete_key(tx, tbl, key)?;
+            }
+            let notes = LeftoverNotes::delete(tx, cutoff)?;
+            Ok::<_, Failure>((gone, notes))
+        })?;
         for (tbl, key) in &gone {
             tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: forgotten, {keep_days} days after its end");
         }
@@ -654,16 +652,29 @@ pub(crate) fn delete_key(tx: &Tx<'_>, tbl: &str, key: &str) -> SqlResult<bool> {
     Ok(tx.exec("DELETE FROM states WHERE tbl = ?1 AND key = ?2", args)? > 0)
 }
 
-fn ended_before(tx: &Tx<'_>, table: &TableDef, cutoff: i64) -> SqlResult<Vec<(String, String)>> {
+fn waited_for(rx: &Rx<'_>, tbl: &str) -> Result<HashSet<String>, Failure> {
+    if tbl != "pr" {
+        return Ok(HashSet::new());
+    }
+    let notes = keep::Keep::on(rx).notes(keep::WAITS_FOR_PR)?;
+    Ok(notes.into_iter().map(|(_, first)| first).collect())
+}
+
+fn ended_before(
+    tx: &Tx<'_>,
+    table: &TableDef,
+    cutoff: i64,
+) -> Result<Vec<(String, String)>, Failure> {
     let mut found = Vec::new();
     let rx = tx.rx();
+    let waited_for = waited_for(&rx, table.name)?;
     for state in table.states.iter().filter(|state| state.end) {
         let keys = rx.query_map(
             "SELECT key FROM states WHERE tbl = ?1 AND state = ?2 AND since < ?3",
             params![table.name, state.id, cutoff],
             |row| row.get::<_, String>(0),
         )?;
-        for key in keys {
+        for key in keys.into_iter().filter(|key| !waited_for.contains(key)) {
             found.push((table.name.to_string(), key));
         }
     }

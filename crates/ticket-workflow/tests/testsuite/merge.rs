@@ -3,7 +3,9 @@ pub(crate) mod pr_merge {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ghworld::{answer, approved_on_main, main_checks, mine, node, open_prs_with};
+    use common::ghworld::{
+        answer, approved_on_main, main_checks, mine, node, open_prs, open_prs_with,
+    };
     use common::gitworld::{kept, remote, stage, Remote, BRANCH, STACK};
     use common::server::Server;
     use common::World;
@@ -613,16 +615,8 @@ pub(crate) mod pr_merge {
         assert_eq!(marked.code, 0, "{}", marked.err);
         check(&s);
         assert!(merges(&s).is_empty(), "{:?}", s.github_seen());
-        let cards = s.prw(&["cards", "--json"]).json();
-        let card = cards["cards"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|c| c["key"] == "orders#167")
-            .unwrap()
-            .clone();
         assert_eq!(
-            card["merge"]["text"],
+            waiting_card(&s)["merge"]["text"],
             "held: waits for orders #168 to merge"
         );
         let server = Server::start(&s, &[]);
@@ -631,6 +625,73 @@ pub(crate) mod pr_merge {
         server.stop();
         check(&s);
         assert_eq!(merges(&s).len(), 1, "{:?}", s.github_seen());
+    }
+
+    fn a_week_after_the_first_pr_ended(end: &str) -> (Sandbox, Value) {
+        let s = Sandbox::new(common::PRW);
+        s.config(CONFIG);
+        let mut first = mine(168, ("a000168", STACK, "main"), "clean");
+        let waiting = mine(167, ("a000167", BRANCH, "main"), "clean");
+        open_prs(&s, &[waiting.clone(), first.clone()]);
+        let marked = s.prw(&["wait", "orders", "167", "--after", "168"]);
+        assert_eq!(marked.code, 0, "{}", marked.err);
+        check(&s);
+        assert_eq!(waiting_card(&s)["wait"]["after"]["pr"], "orders #168");
+        first.1[end] = json!(true);
+        open_prs(&s, &[waiting.clone(), first]);
+        check(&s);
+        assert_eq!(state(&s, "orders#168"), end);
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "UPDATE states SET since = 1 WHERE tbl = 'pr' AND key = 'orders#168'",
+                [],
+            )
+        })
+        .unwrap();
+        let daily = s.prw(&["daily"]);
+        assert_eq!(daily.code, 0, "{}", daily.err);
+        open_prs(&s, &[waiting]);
+        check(&s);
+        let card = waiting_card(&s);
+        (s, card)
+    }
+
+    fn waiting_card(s: &Sandbox) -> Value {
+        s.prw(&["cards", "--json"]).json()["cards"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|card| card["key"] == "orders#167")
+            .unwrap()
+            .clone()
+    }
+
+    fn picture_kept(s: &Sandbox, key: &str) -> bool {
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        let picture = prw_store::keep::Keep::on(&db).picture("pr", key).unwrap();
+        picture.is_some()
+    }
+
+    #[test]
+    fn a_pr_stays_free_a_week_after_the_pr_it_waited_for_merged() {
+        let (s, card) = a_week_after_the_first_pr_ended("merged");
+        assert_eq!(card["wait"]["after"], Value::Null, "{}", card["merge"]);
+        assert!(picture_kept(&s, "orders#168"));
+    }
+
+    #[test]
+    fn a_pr_still_says_a_week_later_that_the_pr_it_waits_for_closed_unmerged() {
+        let (s, card) = a_week_after_the_first_pr_ended("closed");
+        assert_eq!(card["merge"]["text"], "held: orders #168 closed unmerged");
+        let missing = card["ready"]["missing"].as_array().unwrap();
+        assert!(
+            missing
+                .iter()
+                .any(|row| row["kind"] == "afterClosed" && row["act"] == "Clear"),
+            "{missing:?}"
+        );
+        assert!(picture_kept(&s, "orders#168"));
     }
 
     #[test]

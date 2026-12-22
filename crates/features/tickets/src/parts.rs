@@ -395,7 +395,7 @@ impl Parts<'_> {
         for pr in round.iter().filter(|pr| pr.repo != first && pr.open()) {
             let key = pr.key();
             if keep::Keep::on(conn)
-                .note_get("after", &key)
+                .note_get(keep::WAITS_FOR_PR, &key)
                 .ok()
                 .flatten()
                 .as_deref()

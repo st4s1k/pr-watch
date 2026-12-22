@@ -70,6 +70,7 @@ impl<'a> Switch<'a> {
     }
 
     pub fn run(&self, dry: bool) -> Result<Vec<String>, Error> {
+        let plan = Plan::read(self.state_dir)?;
         let old = self.old_app();
         let mut lines = Vec::new();
         let mut conn = None;
@@ -87,7 +88,6 @@ impl<'a> Switch<'a> {
         }
         lines.extend(self.skills(dry));
         lines.extend(Claude::new(self.state_dir).lines(dry));
-        let plan = Plan::read(self.state_dir);
         match conn.as_mut() {
             None => lines.push(format!("carry-over: would copy {}", plan.words())),
             Some(conn) if Memory::on(conn).get(CARRIED)?.is_some() => {

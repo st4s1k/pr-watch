@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The switch stops when an old file cannot be read
+
+- **Fixed** Switching from the old app now stops and names the file when an old JSON file cannot be read or parsed.
+  Before this fix, PR Watch skipped unreadable files, marked the carry-over done, and deleted them on the next update.
+
 ### Removed unused dependency from prw-host
 - **Changed** Nothing changes for you. `prw-host` no longer depends on `prw-types`, which it never used.
 

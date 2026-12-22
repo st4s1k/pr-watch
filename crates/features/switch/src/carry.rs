@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::ErrorKind;
 use std::path::Path;
 
 use prw_core::table::Who;
@@ -34,11 +35,13 @@ pub struct Plan {
     finals: Vec<Final>,
 }
 
-fn read(path: &Path) -> Value {
-    fs::read_to_string(path)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+fn read(path: &Path) -> Result<Value, Error> {
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(why) if why.kind() == ErrorKind::NotFound => return Ok(Value::Null),
+        Err(why) => return Err(Error::Stored(format!("{}: {why}", path.display()))),
+    };
+    serde_json::from_str(&text).map_err(|why| Error::Stored(format!("{}: {why}", path.display())))
 }
 
 fn text(value: &Value, key: &str) -> String {
@@ -59,16 +62,16 @@ fn is_pr(key: &str) -> bool {
 }
 
 impl Plan {
-    pub fn read(state_dir: &StateDir) -> Plan {
+    pub fn read(state_dir: &StateDir) -> Result<Plan, Error> {
         let mut plan = Plan::default();
-        plan.marks(state_dir);
-        plan.switches(state_dir);
-        plan.finals(state_dir);
-        plan
+        plan.marks(state_dir)?;
+        plan.switches(state_dir)?;
+        plan.finals(state_dir)?;
+        Ok(plan)
     }
 
-    fn marks(&mut self, state_dir: &StateDir) {
-        let waits = read(&state_dir.join("waits.json"));
+    fn marks(&mut self, state_dir: &StateDir) -> Result<(), Error> {
+        let waits = read(&state_dir.join("waits.json"))?;
         for (ticket, mark) in waits.as_object().into_iter().flatten() {
             let who = text(mark, "who");
             let at = Some(text(mark, "pr")).filter(|pr| !pr.is_empty());
@@ -84,31 +87,33 @@ impl Plan {
                     .push((at.unwrap_or_else(|| ticket.clone()), mark));
             }
         }
-        let after = read(&state_dir.join("after.json"));
+        let after = read(&state_dir.join("after.json"))?;
         for (pr, entry) in after.as_object().into_iter().flatten() {
             let first = text(entry, "after");
             if is_pr(pr) && is_pr(&first) {
                 self.afters.push((pr.clone(), first));
             }
         }
+        Ok(())
     }
 
-    fn switches(&mut self, state_dir: &StateDir) {
-        let fix = read(&state_dir.join("autofix.json"));
+    fn switches(&mut self, state_dir: &StateDir) -> Result<(), Error> {
+        let fix = read(&state_dir.join("autofix.json"))?;
         for (pr, on) in fix.as_object().into_iter().flatten() {
             if let (true, Some(on)) = (is_pr(pr), on.as_bool()) {
                 self.switches.push((pr.clone(), "auto_fix", on));
             }
         }
-        let push = read(&state_dir.join("fixpush.json"));
+        let push = read(&state_dir.join("fixpush.json"))?;
         for (pr, entry) in push.as_object().into_iter().flatten() {
             if is_pr(pr) && entry["stay"].as_bool() == Some(true) {
                 self.switches.push((pr.clone(), "auto_push", false));
             }
         }
+        Ok(())
     }
 
-    fn finals(&mut self, state_dir: &StateDir) {
+    fn finals(&mut self, state_dir: &StateDir) -> Result<(), Error> {
         let reviews = state_dir.join("self-review");
         for repo in fs::read_dir(&reviews).into_iter().flatten().flatten() {
             let name = repo.file_name().to_string_lossy().into_owned();
@@ -120,7 +125,7 @@ impl Plan {
                 else {
                     continue;
                 };
-                let record = read(&reviews.join(&name).join(&file));
+                let record = read(&reviews.join(&name).join(&file))?;
                 for found in record["findings"].as_array().into_iter().flatten() {
                     let event = closing(found["mark"].as_str().unwrap_or_default());
                     if let (Some(event), "you") =
@@ -146,7 +151,7 @@ impl Plan {
                 }
             }
         }
-        let settled = read(&state_dir.join("settle.json"));
+        let settled = read(&state_dir.join("settle.json"))?;
         for (pr, debates) in settled.as_object().into_iter().flatten() {
             for (id, debate) in debates.as_object().into_iter().flatten() {
                 let event = closing(debate["state"].as_str().unwrap_or_default());
@@ -165,6 +170,7 @@ impl Plan {
         }
         self.finals
             .retain(|one| is_pr(&one.pr) && !one.id.is_empty());
+        Ok(())
     }
 
     pub fn words(&self) -> String {

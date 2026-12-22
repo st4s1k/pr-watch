@@ -1046,13 +1046,56 @@ fn empty_terminal_pane_fills_to_the_bottom_like_a_running_one() {
     let mut empty = harness_with(prw, "term-fill-empty.json");
     empty.state_mut().focus_pane(Pane::Terminal);
     empty.run_steps(4);
-    empty.get_by_label("spawn failed");
+    let said = empty.get_by_label("spawn failed").rect();
+    let pane = empty.state().pane_rect(Pane::Terminal).unwrap();
+    assert!(
+        (said.center().x - pane.center().x).abs() <= 1.0,
+        "{said:?} is in the middle of {pane:?}, as in the other panes"
+    );
     assert!(running_bottom > 100.0, "running body not drawn");
     assert!(
         (code_bg_bottom(&empty) - running_bottom).abs() <= 1.0,
         "empty pane ground ends at {}, running at {running_bottom}",
         code_bg_bottom(&empty)
     );
+}
+
+#[test]
+fn the_folder_path_stands_on_the_line_of_the_tabs() {
+    let home = temp_dir("path-line").join("Home");
+    std::fs::create_dir_all(&home).unwrap();
+    let shown = prw_window::terminal::TerminalState::display_cwd(&home);
+    let folders = vec![TerminalFolder {
+        label: "Home".into(),
+        path: home,
+        repo: None,
+        pr: None,
+    }];
+    let (prw, _) = FakeTerminalPrw::new(folders, None);
+    let mut harness = harness_with(prw, "term-path-line.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+    let tab = harness.get_by_label("Home").rect();
+    let path = harness.get_by_label(&shown).rect();
+    assert!(
+        (path.center().y - tab.center().y).abs() <= 0.5,
+        "{path:?} and {tab:?}"
+    );
+}
+
+#[test]
+fn an_empty_terminal_and_an_empty_folder_list_say_what_to_do() {
+    let (prw, _) = FakeTerminalPrw::new(Vec::new(), None);
+    let mut harness = harness_with(prw, "term-empty-words.json");
+    harness.state_mut().focus_pane(Pane::Terminal);
+    harness.run_steps(4);
+    harness.state_mut().state.terminal.tabs.clear();
+    harness.state_mut().state.terminal.user_closed_all = true;
+    harness.run_steps(4);
+    harness.get_by_label("No terminal open. Press + to open one.");
+    harness.get_by_label("New in folder").click();
+    harness.run_steps(4);
+    harness.get_by_label("No folder yet. Set a repo's folder in Settings › Repos & rules.");
 }
 
 fn card_of(repo: &str, number: u64) -> Card {

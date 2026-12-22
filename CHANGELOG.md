@@ -19,6 +19,7 @@ no line, or a file whose first heading differs from its line.
 ### A session's screen and the empty Terminal say each thing once
 
 - **Changed** An ended session's screen says when it ended only at its foot. A live one says "Updates every 2 s while open". The row of a rogue session names its session, no longer "tmux".
+- **Changed** With no terminal open, the panel says to press **+**. An empty **New in folder** says where to set a folder. An empty Activity no longer counts "0 actions".
 - **Fixed** A coloured word in a session's screen or in Terminal no longer covers the edge of the line above it.
 
 ### Escape in a Settings field only puts the saved value back; a second Escape closes Settings

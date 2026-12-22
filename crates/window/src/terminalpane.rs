@@ -25,6 +25,9 @@ const ALL_KEYS: EventFilter = EventFilter {
     escape: true,
 };
 
+const NO_TERMINAL: &str = "No terminal open. Press + to open one.";
+const NO_FOLDER: &str = "No folder yet. Set a repo's folder in Settings › Repos & rules.";
+
 pub struct TerminalPane<'a> {
     pub state: &'a mut TerminalState,
 }
@@ -66,7 +69,8 @@ impl TerminalPane<'_> {
             .fill(t.bg)
             .inner_margin(theme::PANE_TIGHT_PAD)
             .show(ui, |ui| {
-                Sides::new().shrink_left().truncate().show(
+                let line = theme::ICON_BUTTON.y + 2.0 * theme::TAB_EDGE;
+                Sides::new().height(line).shrink_left().truncate().show(
                     ui,
                     |ui| {
                         let mut folder_go = None;
@@ -141,7 +145,7 @@ impl TerminalPane<'_> {
             .show(|ui| {
                 ui.spacing_mut().item_spacing.y = theme::NO_GAP;
                 if self.state.folders.is_empty() {
-                    ui.label(RichText::new("No folders").color(t.muted));
+                    ui.label(RichText::new(NO_FOLDER).color(t.muted));
                     return;
                 }
                 for folder in &self.state.folders {
@@ -164,13 +168,14 @@ impl TerminalPane<'_> {
             .inner_margin(Margin::same(theme::KIT_CARD_PAD))
             .show(ui, |ui| {
                 ui.set_min_size(ui.available_size());
-                let text = self.state.error.as_deref().unwrap_or("No terminal open");
+                let text = self.state.error.as_deref().unwrap_or(NO_TERMINAL);
                 let colour = if self.state.error.is_some() {
                     t.red
                 } else {
                     t.muted
                 };
-                ui.label(RichText::new(text).color(colour));
+                ui.add_space(theme::KIT_SECTION_GAP);
+                ui.vertical_centered(|ui| ui.label(RichText::new(text).color(colour)));
             });
     }
 

@@ -120,6 +120,42 @@ fn the_tick_leaves_the_words_of_every_box_free() {
     }
 }
 
+fn boxes_of_every_width() -> Picture {
+    let mut picture = map(STAGES_TICKET, BoxMark::Now);
+    let reading = picture.boxes[0].clone();
+    picture.arrows.clear();
+    picture.groups.clear();
+    picture.starts.clear();
+    picture.boxes = (0..96u8)
+        .map(|n| MapBox {
+            id: format!("reading-{n}"),
+            title: format!("Reading {n}"),
+            x: 10.0 + 160.0 * f32::from(n / 12),
+            y: 2.0 + 60.0 * f32::from(n % 12),
+            w: 80.0 + 0.6 * f32::from(n),
+            ..reading.clone()
+        })
+        .collect();
+    picture
+}
+
+#[test]
+fn a_cut_title_leaves_now_free_at_every_width_of_the_box() {
+    for pane in PANES {
+        let picture = boxes_of_every_width();
+        let harness = drawn(picture.clone(), pane);
+        let mut cut = 0;
+        for one in &picture.boxes {
+            let shown = DrawnBox::of(&harness, one);
+            let now = shown.texts.iter().find(|text| text.words == "now");
+            let now = now.unwrap_or_else(|| panic!("{} wide says now", one.w));
+            shown.apart(now.rect, &format!("{} wide", one.w));
+            cut += usize::from(shown.texts.iter().any(|text| text.cut));
+        }
+        assert!(cut > 20, "{cut} titles are cut");
+    }
+}
+
 #[test]
 fn a_title_with_no_room_beside_now_on_either_line_is_cut_and_says_itself_on_hover() {
     const LONG: &str = "Waits for the shared environment";

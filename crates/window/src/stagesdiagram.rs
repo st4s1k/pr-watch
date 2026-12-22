@@ -378,7 +378,8 @@ impl Diagram<'_> {
         let title = match spot {
             TagSpot::Title | TagSpot::Under => title,
             TagSpot::CutTitle { free } => {
-                widgets::truncated(ui, &one.title, title_font, ink(t.text), place.len(free))
+                let room = place.len(free).floor();
+                widgets::truncated(ui, &one.title, title_font, ink(t.text), room)
             }
         };
         let cut_title = title.elided.then_some(one.title.as_str());

@@ -595,7 +595,8 @@ impl Record {
         }
         rx.query_opt(
             &format!(
-                "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND pr = ?1 AND kind NOT IN ('review', 'chat')"
+                "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND pr = ?1 AND kind NOT IN ('review', 'chat')
+                 ORDER BY since, id LIMIT 1"
             ),
             [pr],
             Self::read,

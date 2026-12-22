@@ -541,6 +541,32 @@ fn a_session_that_cannot_be_read_fails_only_its_own_prs_worker() {
 }
 
 #[test]
+fn a_pr_with_two_live_workers_names_the_same_one_in_a_read_step_and_outside_one() {
+    let mut conn = memory();
+    put(
+        &mut conn,
+        "second",
+        Kind::Fix,
+        "",
+        "orders#1",
+        "working",
+        100,
+    );
+    put(
+        &mut conn,
+        "first",
+        Kind::Fix,
+        "",
+        "orders#1",
+        "working",
+        100,
+    );
+    let worker = || Record::worker_of_pr(&conn, "orders#1").unwrap().unwrap().id;
+    assert_eq!(worker(), sid("first"));
+    assert_eq!(conn.read_step(worker), sid("first"));
+}
+
+#[test]
 fn the_last_build_on_a_ticket_is_what_the_filter_over_all_rows_picked() {
     let conn = mixed();
     let all = Record::all(&conn).unwrap();

@@ -30,6 +30,7 @@ mod drawing;
 mod drawplan;
 mod ended;
 mod endedact;
+mod endedsession;
 mod error;
 pub use error::Error;
 pub use heard::Heard;

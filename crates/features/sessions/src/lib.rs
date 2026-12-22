@@ -23,6 +23,7 @@ pub mod judge;
 pub mod keepgoing;
 pub mod keys;
 pub mod lane;
+pub mod lastonticket;
 pub mod launch;
 pub mod learned;
 mod learnedchange;

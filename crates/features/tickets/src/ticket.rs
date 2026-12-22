@@ -9,6 +9,7 @@ use prw_core::state::State;
 use prw_core::table::{Owner, Who};
 use prw_pr::reread::Found;
 use prw_sessions::lane::{Direct, Lane};
+use prw_sessions::lastonticket::LastOnTicket;
 use prw_sessions::record::Record;
 use prw_store::door::{self, Advance, Kept, Machine, Moved, Refused};
 use prw_store::keep;
@@ -492,8 +493,14 @@ impl Ticket {
         }
     }
 
-    pub fn last_session(&self, conn: &Db) -> Result<Option<Record>, Error> {
+    pub(crate) fn last_found(&self, conn: &Db) -> Result<LastOnTicket, Error> {
         Record::last_on_ticket_since(conn, self.key(), Reopen::since(conn, self.key()))
+            .map_err(Error::SessionsUnread)
+    }
+
+    pub fn last_session(&self, conn: &Db) -> Result<Option<Record>, Error> {
+        self.last_found(conn)?
+            .or_unread()
             .map_err(Error::SessionsUnread)
     }
 
@@ -502,7 +509,9 @@ impl Ticket {
     }
 
     pub fn any_last_session(&self, conn: &Db) -> Result<Option<Record>, Error> {
-        Record::last_on_ticket(conn, self.key()).map_err(Error::SessionsUnread)
+        Record::last_on_ticket(conn, self.key())
+            .and_then(LastOnTicket::or_unread)
+            .map_err(Error::SessionsUnread)
     }
 
     pub fn reread_in(&self, conn: &Db, live: &[Record]) -> Result<Found<StepEvent>, Error> {

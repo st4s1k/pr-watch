@@ -1554,7 +1554,7 @@ fn a_plan_does_not_begin_while_the_last_session_cannot_be_read() {
 }
 
 #[test]
-fn build_it_moves_back_and_says_so_while_the_plan_session_cannot_be_read() {
+fn build_it_after_a_plan_session_that_cannot_be_read_starts_nothing_and_offers_resume() {
     let (path, dir, mut conn, reg) = stopped_world("build-damaged", &PLANNED, Kind::Plan, true);
     damage_session(&conn, SESSION);
 
@@ -1562,8 +1562,13 @@ fn build_it_moves_back_and_says_so_while_the_plan_session_cannot_be_read() {
         sessions.expect_start().times(0);
     });
 
-    assert!(says_unread(&built), "{built:?}");
-    assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::PlanReady));
+    assert_eq!(
+        built.unwrap(),
+        "PRJ-2: building; no session of PR Watch's is on it to go on"
+    );
+    assert_eq!(Ticket::of(&conn, KEY).step(), Some(Step::Build));
+    let ended = crate::ended::Ended { state_dir: &dir };
+    assert!(ended.line(&conn, &TicketPrs::read(&conn), KEY).is_some());
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

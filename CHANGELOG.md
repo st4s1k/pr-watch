@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket whose own session record is damaged can go on again
+
+- **Fixed** When PR Watch could not read the record of a ticket's last session, and that session was over, the ticket stayed at "working" for ever. Build by itself failed on it every 10 minutes. Now its row says "Its session ended" with **Resume**. Resume goes on in the session before it, or starts a new one when there is none. Build by itself moves the ticket on, and the row offers the same **Resume** when no session is left to build in.
+
 ### A ticket moves to another repo also when its own second session works there
 
 - **Fixed** A ticket now moves to a repo where PR Watch already runs a second session for it. That second session ends first, and the ticket's own session goes on in the same folder, with the changes made there. Before, your Yes to "Move to" was refused with "is not resumed there", or the ticket's session ended and did not start again.

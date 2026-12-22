@@ -503,7 +503,7 @@ fn the_last_session_on_a_ticket_is_what_the_filter_over_all_rows_picked() {
             .filter(|one| one.key.to_string() == key && one.kind.on_ticket())
             .max_by_key(|one| (one.kind == Kind::Build, one.began));
         assert_eq!(
-            Record::last_on_ticket(&conn, key).unwrap().as_ref(),
+            Record::last_on_ticket(&conn, key).unwrap().read.as_ref(),
             wanted,
             "{key}"
         );
@@ -517,12 +517,105 @@ fn a_session_that_cannot_be_read_fails_only_its_own_tickets_last_session() {
     put(&mut conn, "good", Kind::Build, "PRJ-2", "", "ended", 200);
     damage(&mut conn, "bad");
     let each_ticket_answers_for_itself = || {
-        let good = Record::last_on_ticket(&conn, "PRJ-2").unwrap().unwrap();
-        assert_eq!(good.id.as_str(), "good");
-        assert!(Record::last_on_ticket(&conn, "PRJ-1").is_err());
+        let last = |key| Record::last_on_ticket(&conn, key).unwrap().or_unread();
+        assert_eq!(last("PRJ-2").unwrap().unwrap().id.as_str(), "good");
+        assert!(last("PRJ-1").is_err());
     };
     each_ticket_answers_for_itself();
     conn.read_step(each_ticket_answers_for_itself);
+}
+
+fn read_and_lost(conn: &Db, key: &str) -> (Option<String>, usize) {
+    let last = Record::last_on_ticket(conn, key).unwrap();
+    (last.read.map(|one| one.id.to_string()), last.lost.len())
+}
+
+#[test]
+fn an_ended_session_that_cannot_be_read_is_passed_over_once_in_the_log_for_the_one_before_it() {
+    let mut conn = memory();
+    put(&mut conn, "first", Kind::Plan, "PRJ-1", "", "ended", 100);
+    put(&mut conn, "newest", Kind::Plan, "PRJ-1", "", "ended", 200);
+    damage(&mut conn, "newest");
+
+    let ((), said) = prw_core::log::captured(|| {
+        let passed_over = || {
+            assert_eq!(read_and_lost(&conn, "PRJ-1"), (Some("first".into()), 1));
+        };
+        passed_over();
+        conn.read_step(passed_over);
+    });
+
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].contains("session newest could not be read: "),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn a_start_goes_on_in_the_last_ended_session_that_can_be_read_or_in_a_new_one() {
+    let mut conn = memory();
+    put(&mut conn, "first", Kind::Plan, "PRJ-1", "", "ended", 100);
+    put(&mut conn, "newest", Kind::Plan, "PRJ-1", "", "ended", 200);
+    put(&mut conn, "only", Kind::Plan, "PRJ-2", "", "ended", 100);
+    damage(&mut conn, "newest");
+    damage(&mut conn, "only");
+    let mut claim = |id: &str, key: &str| {
+        let wanted = Record {
+            kind: Kind::Plan,
+            key: SessionKey::parse(key),
+            ..Record::new(sid(id))
+        };
+        Record::claim(&mut conn, &wanted, true).unwrap()
+    };
+
+    assert_eq!(claim("newest", "PRJ-1"), Claim::Resumed(sid("first")));
+    assert_eq!(claim("only", "PRJ-2"), Claim::Placed(sid("only-2")));
+}
+
+#[test]
+fn a_running_session_that_cannot_be_read_is_never_passed_over() {
+    let mut conn = memory();
+    put(&mut conn, "first", Kind::Plan, "PRJ-1", "", "ended", 100);
+    put(&mut conn, "runs", Kind::Plan, "PRJ-1", "", "working", 200);
+    damage(&mut conn, "runs");
+
+    assert!(Record::last_on_ticket(&conn, "PRJ-1").is_err());
+}
+
+#[test]
+fn a_session_begun_after_the_one_that_cannot_be_read_takes_its_place() {
+    let mut conn = memory();
+    put(&mut conn, "lost", Kind::Build, "PRJ-1", "", "ended", 100);
+    put(&mut conn, "new", Kind::Plan, "PRJ-1", "", "ended", 200);
+    damage(&mut conn, "lost");
+
+    let last = Record::last_on_ticket(&conn, "PRJ-1").unwrap();
+
+    assert_eq!(last.or_unread().unwrap().unwrap().id.as_str(), "new");
+}
+
+#[test]
+fn an_ended_session_whose_kind_cannot_be_read_is_lost_but_stops_no_word_to_the_ticket() {
+    let mut conn = memory();
+    put(&mut conn, "lost", Kind::Plan, "PRJ-1", "", "ended", 100);
+    conn.write(|tx| tx.exec("UPDATE sessions SET kind = 'unread'", []))
+        .unwrap();
+
+    assert_eq!(read_and_lost(&conn, "PRJ-1"), (None, 1));
+    let last = Record::last_on_ticket(&conn, "PRJ-1").unwrap();
+    assert_eq!(last.or_unread().unwrap(), None);
+}
+
+#[test]
+fn a_lost_session_from_before_the_ticket_was_reopened_does_not_count() {
+    let mut conn = memory();
+    put(&mut conn, "lost", Kind::Plan, "PRJ-1", "", "ended", 100);
+    damage(&mut conn, "lost");
+
+    let last = Record::last_on_ticket_since(&conn, "PRJ-1", Some(150)).unwrap();
+
+    assert_eq!(last.or_unread().unwrap(), None);
 }
 
 #[test]

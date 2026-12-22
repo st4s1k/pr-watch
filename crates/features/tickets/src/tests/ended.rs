@@ -13,7 +13,10 @@ use serde_json::{json, Value};
 use super::*;
 use crate::flow::TABLE;
 use crate::read::Read;
-use crate::runparts::{keep_unread_session, programs_with_claude, sessions_starting, RunParts};
+use crate::runparts::{
+    branches_named, damage_session, keep_unread_session, programs_with_claude, sessions_starting,
+    RunParts,
+};
 use crate::step::Step;
 use crate::work::Work;
 
@@ -207,7 +210,7 @@ fn an_ended_session_is_found_beside_another_tickets_session_that_cannot_be_read(
     let found = env
         .conn
         .read_step(|| ended.of(&env.conn, &TicketPrs::read(&env.conn), KEY));
-    assert_eq!(found.unwrap().id.as_str(), SESSION);
+    assert_eq!(found.unwrap().record().unwrap().id.as_str(), SESSION);
 }
 
 #[test]
@@ -215,6 +218,114 @@ fn a_ticket_whose_running_session_cannot_be_read_has_no_ended_session() {
     let mut env = Env::new("running-unread", true, &default_rows());
     env.plan_step(KEY, SESSION, CLAUDE);
     keep_unread_session(&env.conn, "PRJ-1849-orders-unread", KEY);
+    let ended = Ended {
+        state_dir: &env.dir,
+    };
+
+    let found = ended.of(&env.conn, &TicketPrs::read(&env.conn), KEY);
+
+    assert_eq!(found, None);
+}
+
+fn damage_running(conn: &Db, id: &str, column: &str) {
+    let changed = conn
+        .write(|tx| {
+            tx.exec(
+                &format!(
+                    "UPDATE sessions SET {column} = 'unread', state = 'working' WHERE id = ?1"
+                ),
+                [id],
+            )
+        })
+        .unwrap();
+    assert_eq!(changed, 1, "{id} is kept");
+}
+
+#[test]
+fn a_ticket_whose_only_session_cannot_be_read_says_it_ended_and_resume_starts_a_new_one() {
+    for column in ["kind", "cli"] {
+        let data = default_rows();
+        let mut env = Env::new(&format!("lost-{column}"), true, &data);
+        env.plan_step(KEY, SESSION, CLAUDE);
+        damage_running(&env.conn, SESSION, column);
+
+        let (dir, reg, conn) = (&env.dir, &env.reg, &mut env.conn);
+        with_run(dir, 1, |run, ended| {
+            let lines = ended.follow(reg, conn, run, &data, T0 + 60);
+            assert_eq!(lines, Vec::<String>::new(), "{column}: no start by itself");
+            let line = ended.line(conn, &TicketPrs::read(conn), KEY);
+            let line = line.unwrap();
+            assert_eq!(line["text"], "Its session ended", "{column}");
+            let hover = line["title"].as_str().unwrap();
+            assert!(hover.contains("Resume starts a new one"), "{hover}");
+
+            let asked = usize::from(column == "kind");
+            let branches = branches_named(asked, &[]);
+            let run = TicketRun {
+                branches: Some(&branches),
+                ..*run
+            };
+            ended.resume_in(&Direct::on(conn), &run, KEY).unwrap();
+
+            assert_eq!(ended.of(conn, &TicketPrs::read(conn), KEY), None);
+        });
+        let ticket = Ticket::of(&env.conn, KEY);
+        let live = ticket.sessions(&env.conn).unwrap();
+        assert_eq!(live.len(), 1, "{column}: {live:?}");
+        assert_ne!(live[0].id.as_str(), SESSION, "{column}");
+        assert_eq!(
+            ticket.last_session(&env.conn).unwrap().unwrap().id,
+            live[0].id,
+            "{column}: words reach the new session"
+        );
+    }
+}
+
+#[test]
+fn a_ticket_whose_newest_session_cannot_be_read_goes_on_in_the_one_before_it() {
+    let data = default_rows();
+    let mut env = Env::new("lost-newest", false, &data);
+    env.plan_step(KEY, SESSION, CLAUDE);
+    env.plant_conversation(CLAUDE);
+    let newest = "PRJ-1849-orders-plan-2";
+    Record::claim(
+        &mut env.conn,
+        &Record {
+            kind: Kind::Plan,
+            key: prw_sessions::SessionKey::parse(KEY),
+            since: T0 + 10,
+            ..Record::new(newest.parse().unwrap())
+        },
+        false,
+    )
+    .unwrap();
+    damage_running(&env.conn, newest, "cli");
+
+    let (dir, reg, conn) = (&env.dir, &env.reg, &mut env.conn);
+    let resumed = with_run(dir, 1, |run, ended| {
+        ended.follow(reg, conn, run, &data, T0 + 60);
+        ended.resume_in(&Direct::on(conn), run, KEY)
+    });
+
+    assert_eq!(
+        resumed.unwrap(),
+        format!("{KEY}: resumed, session {SESSION} goes on")
+    );
+}
+
+#[test]
+fn a_session_that_said_it_was_done_and_cannot_be_read_is_no_ended_session() {
+    let mut env = Env::new("lost-done", true, &default_rows());
+    env.plan_step(KEY, SESSION, CLAUDE);
+    env.conn
+        .write(|tx| {
+            tx.exec(
+                "INSERT INTO dones (key, job, outcome, at) VALUES (?1, ?1, 'done', ?2)",
+                prw_store::store::params![SESSION, T0 + 30],
+            )
+        })
+        .unwrap();
+    damage_session(&env.conn, SESSION);
     let ended = Ended {
         state_dir: &env.dir,
     };
@@ -514,10 +625,8 @@ fn reopened_ticket_with_old_merged_pr_or_merged_note_still_restarts_and_resumes_
         state_dir: &env.dir,
     };
     let prs = TicketPrs::read(&env.conn);
-    assert_eq!(
-        ended.of(&env.conn, &prs, KEY).map(|r| r.id),
-        Some(sid.clone())
-    );
+    let found = ended.of(&env.conn, &prs, KEY).unwrap();
+    assert_eq!(found.record().unwrap().id, sid);
     assert!(ended.line(&env.conn, &prs, KEY).is_some());
 
     let parts = parts_starting(2, || Ok(()));

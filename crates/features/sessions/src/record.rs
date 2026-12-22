@@ -19,6 +19,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::debt::Debt;
 use crate::hosted::Hosted;
+use crate::lastonticket::LastOnTicket;
 use crate::launch::Launcher;
 use crate::options;
 use crate::sessionkey::SessionKey;
@@ -305,16 +306,8 @@ impl Record {
     ) -> Result<String, Error> {
         let rx = conn.as_rx();
         if resumes {
-            let before = rx.query_opt(
-                &format!(
-                    "SELECT id FROM sessions WHERE state = 'ended' AND kind = ?3 AND {HOLDS}
-                     ORDER BY began DESC LIMIT 1"
-                ),
-                params![pr, "", kind],
-                |row| row.get::<_, String>(0),
-            )?;
-            if let Some(id) = before {
-                return Ok(id);
+            if let Some(before) = Self::resumable(&rx, pr, &SessionKey::default(), kind)? {
+                return Ok(before.id.to_string());
             }
         }
         let mut id = base.to_string();
@@ -367,16 +360,15 @@ impl Record {
         key: &SessionKey,
         kind: Kind,
     ) -> Result<Option<Record>, Error> {
-        conn.as_rx()
-            .query_opt(
-                &format!(
-                    "SELECT {COLUMNS} FROM sessions WHERE state = 'ended' AND kind = ?3 AND {HOLDS}
-                     ORDER BY began DESC LIMIT 1"
-                ),
-                params![pr, key, kind],
-                Self::read,
-            )
-            .map_err(Error::Db)
+        let rows =
+            format!("sessions WHERE state = 'ended' AND kind = ?3 AND {HOLDS} ORDER BY began DESC");
+        for row in Self::rows_of(conn, &rows, &[&pr, key, &kind])? {
+            match row {
+                Ok(session) => return Ok(Some(session)),
+                Err(unread) => unread.log_once(),
+            }
+        }
+        Ok(None)
     }
 
     fn place(conn: &mut Db, wanted: &Record, resume: Option<&Ended<'_>>) -> Result<Claim, Error> {
@@ -390,14 +382,9 @@ impl Record {
             }
             let before = match resume {
                 None => None,
-                Some(Ended::OfCard) => tx.query_opt(
-                    &format!(
-                        "SELECT id FROM sessions WHERE state = 'ended' AND kind = ?3 AND {HOLDS}
-                         ORDER BY began DESC LIMIT 1"
-                    ),
-                    params![wanted.pr, wanted.key, wanted.kind],
-                    |row| row.get::<_, SessionId>(0),
-                )?,
+                Some(Ended::OfCard) => {
+                    Self::resumable(tx, &wanted.pr, &wanted.key, wanted.kind)?.map(|one| one.id)
+                }
                 Some(Ended::Own(id)) => tx.query_opt(
                     "SELECT id FROM sessions WHERE state = 'ended' AND kind = 'chat' AND id = ?1",
                     [id],
@@ -693,7 +680,7 @@ impl Record {
         Ok(AllButLost { read, lost })
     }
 
-    pub fn last_on_ticket(conn: &impl AsRx, key: &str) -> Result<Option<Record>, Error> {
+    pub fn last_on_ticket(conn: &impl AsRx, key: &str) -> Result<LastOnTicket, Error> {
         Self::last_on_ticket_since(conn, key, None)
     }
 
@@ -701,48 +688,46 @@ impl Record {
         conn: &impl AsRx,
         key: &str,
         since: Option<i64>,
-    ) -> Result<Option<Record>, Error> {
-        let [first, second, third] = Kind::ON_TICKET;
-        let since = since.unwrap_or(i64::MIN);
+    ) -> Result<LastOnTicket, Error> {
         let rx = conn.as_rx();
         if let Some(Ok(last)) = rx.shelved(
             "sessions:on_ticket",
             || Self::on_tickets(&rx),
-            |on_tickets: &HashMap<String, Vec<Record>>| {
-                on_tickets
-                    .get(key)
-                    .and_then(|found| found.iter().find(|one| one.began >= since))
-                    .cloned()
+            |on_tickets: &HashMap<String, Vec<Result<Record, UnreadRow>>>| {
+                let rows = on_tickets.get(key).map_or(&[][..], Vec::as_slice);
+                LastOnTicket::among(rows, since)
             },
         ) {
-            return Ok(last);
+            return last;
         }
-        rx.query_opt(
-            &format!(
-                "SELECT {COLUMNS} FROM sessions WHERE key = ?1 AND kind IN (?2, ?3, ?4) AND began >= ?5
-                 ORDER BY kind = ?6 DESC, began DESC, id DESC LIMIT 1"
-            ),
-            params![key, first, second, third, since, Kind::Build],
-            Self::read,
-        )
-        .map_err(Error::Db)
+        let rows = format!("sessions WHERE key = ?1 AND {}", Self::newest_on_ticket());
+        LastOnTicket::among(&Self::rows_of(&rx, &rows, &[&key])?, since)
     }
 
-    fn on_tickets(rx: &Rx<'_>) -> Result<HashMap<String, Vec<Record>>, Error> {
-        let [first, second, third] = Kind::ON_TICKET;
-        let found = rx
-            .query_map(
-                &format!(
-                    "SELECT {COLUMNS} FROM sessions WHERE kind IN (?1, ?2, ?3)
-                     ORDER BY kind = ?4 DESC, began DESC, id DESC"
-                ),
-                params![first, second, third, Kind::Build],
-                |row| Ok((row.get::<_, String>(2)?, Self::read(row)?)),
-            )
-            .map_err(Error::Db)?;
-        let mut on_tickets: HashMap<String, Vec<Record>> = HashMap::new();
-        for (key, one) in found {
-            on_tickets.entry(key).or_default().push(one);
+    fn newest_on_ticket() -> String {
+        let elsewhere: Vec<String> = Kind::ALL
+            .into_iter()
+            .filter(|kind| !kind.on_ticket())
+            .map(|kind| format!("'{}'", kind.word()))
+            .collect();
+        format!(
+            "kind NOT IN ({}) ORDER BY kind = '{}' DESC, began DESC, id DESC",
+            elsewhere.join(", "),
+            Kind::Build.word()
+        )
+    }
+
+    fn on_tickets(rx: &Rx<'_>) -> Result<HashMap<String, Vec<Result<Record, UnreadRow>>>, Error> {
+        let rows = format!("sessions WHERE {}", Self::newest_on_ticket());
+        let mut on_tickets: HashMap<String, Vec<Result<Record, UnreadRow>>> = HashMap::new();
+        for row in Self::rows_of(rx, &rows, &[])? {
+            let key = match &row {
+                Ok(session) => Some(&session.key),
+                Err(unread) => unread.key.as_ref(),
+            };
+            if let Some(key) = key.map(ToString::to_string) {
+                on_tickets.entry(key).or_default().push(row);
+            }
         }
         Ok(on_tickets)
     }
@@ -832,6 +817,10 @@ impl Record {
     }
 
     pub fn done_since(&self, conn: &impl AsRx) -> Result<bool, Error> {
+        Self::job_done_since(conn, self.id.as_str(), self.began)
+    }
+
+    pub(crate) fn job_done_since(conn: &impl AsRx, id: &str, began: i64) -> Result<bool, Error> {
         let rx = conn.as_rx();
         rx.shelved(
             "dones:last",
@@ -842,15 +831,12 @@ impl Record {
                 .map(|rows| rows.into_iter().collect())
                 .map_err(Error::Db)
             },
-            |last: &HashMap<String, i64>| {
-                last.get(self.id.as_str())
-                    .is_some_and(|at| *at >= self.began)
-            },
+            |last: &HashMap<String, i64>| last.get(id).is_some_and(|at| *at >= began),
         )
         .unwrap_or_else(|| {
             rx.query_opt(
                 "SELECT 1 FROM dones WHERE job = ?1 AND at >= ?2",
-                params![self.id, self.began],
+                params![id, began],
                 |_| Ok(()),
             )
             .map(|found| found.is_some())

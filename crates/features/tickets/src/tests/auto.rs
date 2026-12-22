@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use mockall::predicate::eq;
-use prw_core::githost::MockGitHost;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
@@ -12,7 +11,7 @@ use prw_types::clock;
 
 use super::*;
 use crate::flow::TABLE;
-use crate::runparts::{programs_with_claude, sessions_starting, RunParts};
+use crate::runparts::{branches_named, programs_with_claude, sessions_starting, RunParts};
 use crate::step::Step;
 
 #[test]
@@ -110,11 +109,7 @@ fn follow_wires_working_hours_idle_branch_check_and_build_session() {
     let skill = dir.session_skills().join("skills/prw-pr-implement");
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
-    let mut branches = MockGitHost::new();
-    branches
-        .expect_branches_named()
-        .times(1)
-        .returning(|_, _| Ok(vec!["feat/PRJ-20".into()]));
+    let branches = branches_named(1, &["feat/PRJ-20"]);
     let parts = RunParts {
         sessions,
         programs: programs_with_claude(),
@@ -379,6 +374,36 @@ mod build_by_itself {
         let later = world.check_that_starts("09:10");
         assert_eq!(later.len(), 1, "{later:?}");
         assert!(world.is_at("build"));
+    }
+
+    #[test]
+    fn a_plan_whose_ended_session_cannot_be_read_goes_to_build_and_offers_resume() {
+        let mut world = World::plan_ready("lost");
+        world.data["rows"][0]["title"] = json!("Fix it");
+        crate::read::Read::keep(&mut world.conn, Arc::new(world.data.clone()));
+        let sid = "PRJ-15-orders-plan";
+        Record::set_state(
+            &mut world.conn,
+            &sid.parse().unwrap(),
+            prw_sessions::Session::Ended,
+        )
+        .unwrap();
+        crate::runparts::damage_session(&world.conn, sid);
+
+        let lines = world.check_with(
+            World::at("09:00"),
+            sessions_starting(0, || Ok(())),
+            programs_with_claude(),
+        );
+
+        assert!(!lines[0].contains("could not be read"), "{lines:?}");
+        assert!(world.is_at("build"));
+        assert_eq!(world.notes(), 0);
+        let ended = crate::ended::Ended {
+            state_dir: &world.dir,
+        };
+        let line = ended.line(&world.conn, &TicketPrs::default(), KEY);
+        assert_eq!(line.unwrap()["text"], "Its session ended");
     }
 
     #[test]

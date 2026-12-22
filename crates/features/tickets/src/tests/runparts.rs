@@ -87,6 +87,18 @@ pub(crate) fn sessions_starting(
     sessions
 }
 
+pub(crate) fn branches_named(
+    times: impl Into<mockall::TimesRange>,
+    names: &'static [&'static str],
+) -> prw_core::githost::MockGitHost {
+    let mut branches = prw_core::githost::MockGitHost::new();
+    branches
+        .expect_branches_named()
+        .times(times)
+        .returning(move |_, _| Ok(names.iter().map(|name| (*name).to_string()).collect()));
+    branches
+}
+
 pub(crate) fn keep_unread_session(conn: &prw_store::store::Db, id: &str, key: &str) {
     conn.write(|tx| {
         tx.exec(

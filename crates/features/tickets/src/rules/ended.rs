@@ -70,15 +70,22 @@ impl EndedEligibility {
         self.can_check_over() && !self.over
     }
 
-    pub fn line(eligible: bool) -> Option<Value> {
-        eligible.then(|| {
-            json!({
-                "kind": "ended",
-                "tone": "you",
-                "text": "Its session ended",
-                "title": "Its session ended with no Stop of yours. Resume goes on from its plan"
-            })
-        })
+    pub fn line(last: LastEnd) -> Option<Value> {
+        let title = match last {
+            LastEnd::None => return None,
+            LastEnd::First | LastEnd::Second => {
+                "Its session ended with no Stop of yours. Resume goes on from its plan"
+            }
+            LastEnd::Unread => {
+                "Its session ended, and PR Watch cannot read it any more. Resume starts a new one"
+            }
+        };
+        Some(json!({
+            "kind": "ended",
+            "tone": "you",
+            "text": "Its session ended",
+            "title": title
+        }))
     }
 }
 
@@ -106,9 +113,17 @@ impl ResumeGuard<'_> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LastEnd {
+    None,
+    First,
+    Second,
+    Unread,
+}
+
 pub struct Ending<'a> {
     pub key: &'a str,
-    pub restarted: Option<bool>,
+    pub last: LastEnd,
     pub noted: bool,
     pub again: bool,
     pub parked: bool,
@@ -119,12 +134,12 @@ pub struct Ending<'a> {
 impl Ending<'_> {
     pub fn decide(&self) -> Decision {
         let key = self.key.to_string();
-        match self.restarted {
-            None if self.noted => Decision {
+        match self.last {
+            LastEnd::None if self.noted => Decision {
                 changes: vec![Change::Clear { kind: NOTE, key }],
                 actions: vec![Action::Recovered(source(self.key))],
             },
-            Some(true) if !self.noted => {
+            LastEnd::Second if !self.noted => {
                 let what = format!("{key}: its session ended a second time");
                 Decision {
                     changes: vec![Change::Note {
@@ -143,7 +158,9 @@ impl Ending<'_> {
                     ],
                 }
             }
-            Some(false) if self.again && !self.parked && !retry_waits(self.failed_at, self.now) => {
+            LastEnd::First
+                if self.again && !self.parked && !retry_waits(self.failed_at, self.now) =>
+            {
                 Decision {
                     changes: Vec::new(),
                     actions: vec![Action::StartSession {
@@ -152,7 +169,9 @@ impl Ending<'_> {
                     }],
                 }
             }
-            _ => Decision::default(),
+            LastEnd::None | LastEnd::First | LastEnd::Second | LastEnd::Unread => {
+                Decision::default()
+            }
         }
     }
 }

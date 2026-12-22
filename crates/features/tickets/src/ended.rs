@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::auto::Auto;
 use crate::endedact::EndedAct;
+use crate::endedsession::EndedSession;
 use crate::failedstart::FailedStart;
 use crate::question::Question;
 use crate::read::Read;
@@ -49,7 +50,7 @@ impl Ended<'_> {
         .over()
     }
 
-    pub fn of(&self, conn: &Db, prs: &TicketPrs, key: &str) -> Option<Record> {
+    pub fn of(&self, conn: &Db, prs: &TicketPrs, key: &str) -> Option<EndedSession> {
         let ticket = Ticket::of(conn, key);
         let step = ticket.step();
         if !EndedEligibility::step_can_end(step) {
@@ -67,13 +68,15 @@ impl Ended<'_> {
         if block != EndedBlock::None {
             return None;
         }
-        let last = ticket.last_session_shown(conn);
-        let session = match last.as_ref().filter(|one| one.state == "ended") {
-            Some(one) => SessionState::Ended {
-                done_since: one.done_since(conn).unwrap_or(true),
-            },
-            None => SessionState::AbsentOrLive,
+        let last = ticket.last_found(conn).unwrap_or_default();
+        let done = match (last.lost.first(), &last.read) {
+            (Some(lost), _) => Some(lost.done_since(conn)),
+            (None, Some(one)) if one.state == "ended" => Some(one.done_since(conn)),
+            (None, _) => None,
         };
+        let session = done.map_or(SessionState::AbsentOrLive, |done| SessionState::Ended {
+            done_since: done.unwrap_or(true),
+        });
         let mut eligibility = EndedEligibility {
             step,
             block,
@@ -84,11 +87,11 @@ impl Ended<'_> {
             return None;
         }
         eligibility.over = self.over(conn, prs, key);
-        eligibility.eligible().then_some(last).flatten()
+        eligibility.eligible().then(|| EndedSession::of(last.read))
     }
 
     pub fn line(&self, conn: &Db, prs: &TicketPrs, key: &str) -> Option<Value> {
-        EndedEligibility::line(self.of(conn, prs, key).is_some())
+        EndedEligibility::line(EndedSession::end_of(self.of(conn, prs, key).as_ref()))
     }
 
     pub fn resume_in(
@@ -117,6 +120,9 @@ impl Ended<'_> {
                 ))),
             }
         })??;
+        let EndedSession::GoesOn(session) = session else {
+            return run.fresh_plan_in(lane, key);
+        };
         let id = session.id.clone();
         lane.write(move |conn| Record::set_restarted(conn, &id, false))?
             .map_err(Error::from)?;
@@ -170,7 +176,7 @@ impl Ended<'_> {
             let failed_at = FailedStart { unit: key }.at(conn);
             let ending = Ending {
                 key,
-                restarted: session.as_ref().map(|one| one.restarted),
+                last: EndedSession::end_of(session.as_ref()),
                 noted: keep::Keep::on(conn)
                     .note_get(NOTE, key)
                     .ok()
@@ -184,7 +190,7 @@ impl Ended<'_> {
             let act = EndedAct {
                 state_dir,
                 run,
-                session: session.as_ref(),
+                session: session.as_ref().and_then(EndedSession::record),
                 now,
             };
             lines.extend(shell.run(conn, &ending.decide(), &act).unwrap_or_default());

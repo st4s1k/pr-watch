@@ -1,13 +1,11 @@
 use super::Setup;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::put_unique;
-use crate::error::Error;
-use crate::program::{Program, PROGRAM};
+use crate::program::PROGRAM;
 use crate::reader::procs::{ps, Proc};
 use std::fs;
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 const LABEL: &str = "local.pr-watch-runner";
 const DEV_APP_EXE: &str = "/Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev)";
@@ -85,99 +83,6 @@ impl LaunchAgent {
         Setup::home().join(format!("Library/LaunchAgents/{LABEL}.plist"))
     }
 
-    fn wanted(tools: &str) -> String {
-        Self::plist_for(
-            LABEL,
-            tools,
-            &std::env::var("PATH").unwrap_or_default(),
-            Path::new(DEV_APP_EXE).is_file(),
-        )
-    }
-
-    pub fn rewrite(tools: &Path) -> Result<(), Error> {
-        Self::rewrite_at(&Self::plist_file(), &Self::wanted(&tools.to_string_lossy()))
-    }
-
-    fn rewrite_at(file: &Path, want: &str) -> Result<(), Error> {
-        if file.is_file() && !fs::read(file).is_ok_and(|have| have == want.as_bytes()) {
-            put_unique(file, want)?;
-        }
-        Ok(())
-    }
-
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn reload_with(file: &Path, domain: &str, mut run: impl FnMut(&[&str]) -> bool) {
-        let target = format!("{domain}/{LABEL}");
-        if !file.is_file() || !run(&["print", &target]) {
-            return;
-        }
-        run(&["bootout", &target]);
-        let path = file.to_string_lossy();
-        for _ in 0..20 {
-            if run(&["bootstrap", domain, &path]) {
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(100));
-        }
-    }
-
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn trays_for(table: &[Proc], prw_dev: &str, dev_app: &str, skip_pid: i32) -> Vec<i32> {
-        let tray_start = format!("{prw_dev} tray");
-        table
-            .iter()
-            .filter(|p| {
-                (p.command.starts_with(&tray_start) || p.command.starts_with(dev_app))
-                    && !p.command.contains("--again")
-            })
-            .filter_map(|p| p.pid.parse().ok())
-            .filter(|&pid| pid != skip_pid)
-            .collect()
-    }
-
-    pub fn kick(tools: &Path) {
-        let _ = Command::new(Program::of(tools))
-            .args(["tray", "--again"])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .process_group(0)
-            .spawn();
-    }
-
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn again(tools: &Path) {
-        let prw_dev = Program::of(tools).display().to_string();
-        let own = i32::try_from(std::process::id()).unwrap_or(0);
-        let trays = || {
-            ps().map(|table| Self::trays_for(&table, &prw_dev, DEV_APP_EXE, own))
-                .unwrap_or_default()
-        };
-        for pid in trays() {
-            unsafe { libc::kill(pid, libc::SIGTERM) };
-        }
-        for _ in 0..50 {
-            if trays().is_empty() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(100));
-        }
-        let domain = format!("gui/{}", unsafe { libc::getuid() });
-        if Setup::quiet(Command::new("launchctl").args(["print", &format!("{domain}/{LABEL}")])) {
-            Self::reload_with(&Self::plist_file(), &domain, |args| {
-                Setup::quiet(Command::new("launchctl").args(args))
-            });
-        } else if !Path::new(DEV_APP_EXE).is_file() {
-            let _ = Command::new(Program::of(tools))
-                .args(["tray", "--no-boot"])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .process_group(0)
-                .spawn();
-        }
-    }
-
     pub fn loaded_program(print_out: &str) -> Option<&str> {
         print_out
             .lines()
@@ -197,9 +102,7 @@ impl LaunchAgent {
         } else {
             format!("{prw_dev} tray")
         };
-        table
-            .iter()
-            .any(|p| p.command.starts_with(&wanted) && !p.command.contains("--again"))
+        table.iter().any(|p| p.command.starts_with(&wanted))
     }
 
     fn bootstrap_after_bootout(

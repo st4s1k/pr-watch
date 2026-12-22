@@ -44,7 +44,7 @@ fn a_named_home_reaches_the_tray_at_login() {
 }
 
 #[test]
-fn a_named_home_before_the_move_keeps_the_env_path_not_dev() {
+fn a_named_home_with_no_state_keeps_the_env_path_not_dev() {
     let root = std::env::temp_dir().join(format!("agent-before-move-{}", std::process::id()));
     let tools = root.join("dev");
     std::fs::create_dir_all(tools.join("../.git")).unwrap();
@@ -66,121 +66,6 @@ fn a_named_home_before_the_move_keeps_the_env_path_not_dev() {
         )),
         "{text}"
     );
-}
-
-#[test]
-fn reload_boots_out_and_bootstraps_when_loaded() {
-    let root = std::env::temp_dir().join(format!("agent-reload-{}", std::process::id()));
-    std::fs::create_dir_all(&root).unwrap();
-    let missing = root.join("missing.plist");
-    let mut missing_calls = Vec::new();
-    LaunchAgent::reload_with(&missing, "gui/1", |args| {
-        missing_calls.push(
-            args.iter()
-                .map(std::string::ToString::to_string)
-                .collect::<Vec<_>>(),
-        );
-        true
-    });
-    assert_eq!(missing_calls, Vec::<Vec<String>>::new());
-
-    let file = root.join("local.pr-watch-runner.plist");
-    std::fs::write(&file, "<plist/>").unwrap();
-    let mut unloaded_calls = Vec::new();
-    LaunchAgent::reload_with(&file, "gui/1", |args| {
-        unloaded_calls.push(
-            args.iter()
-                .map(std::string::ToString::to_string)
-                .collect::<Vec<_>>(),
-        );
-        false
-    });
-    assert_eq!(
-        unloaded_calls,
-        vec![vec!["print", "gui/1/local.pr-watch-runner"]]
-    );
-
-    let mut calls = Vec::new();
-    LaunchAgent::reload_with(&file, "gui/1", |args| {
-        calls.push(
-            args.iter()
-                .map(std::string::ToString::to_string)
-                .collect::<Vec<_>>(),
-        );
-        true
-    });
-    std::fs::remove_dir_all(&root).unwrap();
-    let file_str = file.to_string_lossy().into_owned();
-    assert_eq!(
-        calls,
-        vec![
-            vec!["print", "gui/1/local.pr-watch-runner"],
-            vec!["bootout", "gui/1/local.pr-watch-runner"],
-            vec!["bootstrap", "gui/1", &file_str],
-        ]
-    );
-}
-
-#[test]
-fn every_tray_of_the_program_is_found_but_not_the_helper() {
-    let proc = |pid: &str, command: &str| Proc {
-        pid: pid.into(),
-        ppid: "1".into(),
-        secs: 1,
-        command: command.into(),
-    };
-    let table = [
-        proc("9", "/t/prw-dev tray"),
-        proc(
-            "10",
-            "/Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev)",
-        ),
-        proc(
-            "11",
-            "/Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev) window --app",
-        ),
-        proc(
-            "12",
-            "/Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev) --again",
-        ),
-        proc("13", "/other/PR Watch"),
-        proc("14", "/t/prw-dev run boot"),
-        proc("15", "/t/prw-dev tray --again"),
-        proc("99", "/t/prw-dev tray"),
-    ];
-    assert_eq!(
-        LaunchAgent::trays_for(&table, "/t/prw-dev", DEV_APP_EXE, 99),
-        vec![9, 10, 11]
-    );
-}
-
-#[test]
-fn kick_spawns_detached_tray_again_child_process() {
-    use std::os::unix::fs::PermissionsExt;
-
-    let root = std::env::temp_dir().join(format!("agent-kick-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    let tools = root.join("dev");
-    let bin = tools.join("board-window/target/release/prw-dev");
-    fs::create_dir_all(bin.parent().unwrap()).unwrap();
-    let marker = root.join("kicked");
-    fs::write(
-        &bin,
-        format!("#!/bin/sh\nprintf '%s' \"$*\" > \"{}\"\n", marker.display()),
-    )
-    .unwrap();
-    fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
-
-    LaunchAgent::kick(&tools);
-    let want = "tray --again";
-    let read = || fs::read_to_string(&marker).unwrap_or_default();
-    let start = std::time::Instant::now();
-    while read() != want && start.elapsed() < std::time::Duration::from_secs(60) {
-        std::thread::sleep(std::time::Duration::from_millis(25));
-    }
-    let said = read();
-    let _ = fs::remove_dir_all(&root);
-    assert_eq!(said, want);
 }
 
 #[test]
@@ -230,16 +115,6 @@ fn program_running_checks_only_the_wanted_program() {
     ];
     assert!(LaunchAgent::program_running(
         &with_dev_app,
-        "/t/prw-dev",
-        DEV_APP_EXE,
-        true
-    ));
-    let only_helper = [proc(
-        "12",
-        "/Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev) --again",
-    )];
-    assert!(!LaunchAgent::program_running(
-        &only_helper,
         "/t/prw-dev",
         DEV_APP_EXE,
         true
@@ -414,48 +289,4 @@ fn ensure_needs_a_file_it_could_not_write_and_says_why() {
     let need = outcome.need.expect("a file not written is still needed");
     assert!(need.starts_with(&start), "{need}");
     assert_eq!(calls, 0, "a file that is not there is not loaded");
-}
-
-fn login_folder(tag: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("agent-rewrite-{tag}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
-    root
-}
-
-#[test]
-fn a_start_at_login_file_that_differs_is_replaced_whole() {
-    let root = login_folder("differs");
-    let file = root.join("local.pr-watch-runner.plist");
-    fs::write(&file, "an old plist, longer than the new one").unwrap();
-    let was = fs::File::open(&file).unwrap();
-    LaunchAgent::rewrite_at(&file, "a new plist").unwrap();
-    assert_eq!(fs::read_to_string(&file).unwrap(), "a new plist");
-    assert_eq!(
-        std::io::read_to_string(was).unwrap(),
-        "an old plist, longer than the new one",
-        "the old file is swapped for a whole new one, never written in place"
-    );
-    assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
-    let _ = fs::remove_dir_all(&root);
-}
-
-#[test]
-fn a_start_at_login_file_that_could_not_be_written_keeps_its_text_and_says_why() {
-    let root = login_folder("refused");
-    let file = root.join(format!("{}.plist", "n".repeat(249)));
-    fs::write(&file, "the old plist").unwrap();
-    let why = LaunchAgent::rewrite_at(&file, "a new plist").unwrap_err();
-    assert!(why.to_string().contains("File name too long"), "{why}");
-    assert_eq!(fs::read_to_string(&file).unwrap(), "the old plist");
-    let _ = fs::remove_dir_all(&root);
-}
-
-#[test]
-fn a_start_at_login_file_that_is_not_there_is_not_made() {
-    let root = login_folder("absent");
-    let file = root.join("local.pr-watch-runner.plist");
-    LaunchAgent::rewrite_at(&file, "a new plist").unwrap();
-    assert!(!file.exists());
-    let _ = fs::remove_dir_all(&root);
 }

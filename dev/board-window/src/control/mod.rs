@@ -25,8 +25,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 pub use stopworld::Ends;
 pub use tmux::{
-    active_tmux, attach_hint, drain_legacy_tmux_on, host_available, mux, note_refusal,
-    restart_detached, use_tmux, HostSessions, RealTmux, Tmux,
+    attach_hint, mux, note_refusal, restart_detached, take_refused, HostSessions, Tmux,
 };
 #[cfg(test)]
 pub(crate) use tmux::{ensure_host_built, short_sock_root};
@@ -58,6 +57,19 @@ pub const NAMES: [&str; 26] = [
     "stop-wait",
     "health",
     "revive-watchdog",
+];
+
+const WITHOUT_HOST: [&str; 10] = [
+    "pause",
+    "resume",
+    "pause-at",
+    "stop-bugs",
+    "stop-testfix",
+    "stop-tools",
+    "stop-refactor",
+    "stop-tests",
+    "stop-errors",
+    "unwatch",
 ];
 
 pub struct World<'a> {
@@ -115,11 +127,6 @@ impl World<'_> {
     }
     pub(crate) fn stamp(&self) -> String {
         self.now.strftime("%Y-%m-%dT%H:%M:%S").to_string()
-    }
-    pub(crate) fn drain_legacy_tmux(&self) {
-        for name in self.ends.drain_legacy_tmux() {
-            self.say(&format!("cutover: stopped legacy tmux session {name}"));
-        }
     }
 
     fn words_of(name: &str) -> (&'static str, usize, usize) {
@@ -196,11 +203,6 @@ impl World<'_> {
             .is_ok_and(|s| s.success())
     }
 
-    fn real<T>(tools: &Path, by: Who, run: impl FnOnce(&World) -> T) -> T {
-        let m = mux(tools);
-        Self::real_on(tools, m.as_ref(), by, run)
-    }
-
     pub(crate) fn real_on<T>(
         tools: &Path,
         tmux: &dyn Tmux,
@@ -225,16 +227,28 @@ impl World<'_> {
     }
 
     pub fn main(tools: &Path, args: &[String], by: Who) -> Told {
-        if matches!(args.first().map(String::as_str), Some("start" | "boot")) {
+        let name = args.first().map_or("", String::as_str);
+        if !WITHOUT_HOST.contains(&name) {
+            if let Err(why) = HostSessions::program() {
+                return Told::failed(1, why.to_string());
+            }
+        }
+        if matches!(name, "start" | "boot") {
             let _ = crate::cmds::queuedir::run(tools, &["ensure".into()]);
         }
-        Self::real(tools, by, |w| w.run(args))
+        Self::real_on(tools, &HostSessions::for_tools(tools), by, |w| w.run(args))
     }
 
     pub fn ask_restart(tools: &Path, names: &[&str]) {
-        Self::real(tools, Who::Claude, |w| {
-            restart::Restarts { w }.ask_restart(names);
-        });
+        match mux(tools) {
+            Ok(host) => Self::real_on(tools, &host, Who::Claude, |w| {
+                restart::Restarts { w }.ask_restart(names);
+            }),
+            Err(why) => files::say(
+                tools,
+                &format!("{} did not start again: {why}", names.join(" ")),
+            ),
+        }
     }
 
     pub fn press(tools: &Path, args: &[String], by: Who) -> Result<String, Error> {

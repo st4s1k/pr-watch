@@ -7,7 +7,6 @@ pub mod chatsize;
 pub mod check;
 pub mod devedition;
 pub mod devhome;
-pub mod devmove;
 pub mod devsetup;
 pub mod digadd;
 pub mod digwait;

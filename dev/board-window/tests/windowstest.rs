@@ -1,4 +1,4 @@
-use prw_dev::cmds::linuxtest::{awaited_as, LinuxJob};
+use prw_dev::cmds::linuxtest::{awaited, LinuxJob};
 use prw_dev::cmds::systemsrun::Step;
 use prw_dev::cmds::windowstest::{
     branch_name, windows_test, JobState, WindowsWorld, BRANCH_PREFIX,
@@ -334,25 +334,22 @@ fn the_call_exits_0_on_green_1_on_fails_and_3_while_the_run_goes_on() {
         wait,
     };
     assert_eq!(
-        awaited_as(&mut job(Some("x\nWindows: green"), true), "Windows"),
+        awaited(&mut job(Some("x\nWindows: green"), true), "Windows"),
         0
     );
     assert_eq!(
-        awaited_as(
+        awaited(
             &mut job(Some("Windows red: a\nWindows: fails"), true),
             "Windows"
         ),
         1
     );
     let mut still = job(None, false);
-    assert_eq!(awaited_as(&mut still, "Windows"), 3);
+    assert_eq!(awaited(&mut still, "Windows"), 3);
     assert_eq!(still.started, 1);
     assert_eq!(
         still.said,
         ["Windows: still running, run the same command again to wait"]
     );
-    assert_eq!(
-        awaited_as(&mut job(Some("Windows: green"), true), "Linux"),
-        1
-    );
+    assert_eq!(awaited(&mut job(Some("Windows: green"), true), "Linux"), 1);
 }

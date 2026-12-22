@@ -7,7 +7,7 @@ use crate::cmds::devhome::DevHome;
 use crate::control::holds::{Holds, Kind};
 use crate::control::originlock::Origin;
 use crate::control::worker::LaneWorker;
-use crate::control::Tmux;
+use crate::control::{HostSessions, Tmux};
 use crate::session::{
     clock::Clock,
     flags::Flags,
@@ -142,8 +142,8 @@ impl Pass {
     }
 
     pub fn unstop(&mut self) {
-        let host = crate::control::mux(&self.waits.ship.q.tools);
-        if Self::may_unstop(&self.waits.ship.lane.tmux(), host.as_ref()) {
+        let host = HostSessions::for_tools(&self.waits.ship.q.tools);
+        if Self::may_unstop(&self.waits.ship.lane.tmux(), &host) {
             Holds::set_text(&self.state(), Kind::Stopped, &self.id(), "");
         }
     }

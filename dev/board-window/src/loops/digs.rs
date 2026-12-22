@@ -1,6 +1,7 @@
 use super::pass::Pass;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::digadd::DigAdd;
+use crate::control::Tmux;
 use crate::program::Program;
 use crate::queue::Queue;
 use crate::session::cmd::SessionCmd;
@@ -281,7 +282,7 @@ pub fn start_with(
 }
 
 fn start(tools: &Path) -> Result<String, Error> {
-    let m = crate::control::mux(tools);
+    let m = crate::control::mux(tools)?;
     let queued = Real::at(tools)
         .digs()
         .iter()

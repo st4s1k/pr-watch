@@ -1,7 +1,6 @@
 use super::brokentests::Broken;
-use super::linuxtest::{awaited_as, log_path, named, resolved, InMux};
+use super::linuxtest::{named, resolved, TestRun};
 use super::systemsrun::{first_error, Step, COPY};
-use crate::control::mux;
 use crate::github::Github;
 use crate::ship::short;
 use crate::signals::Signals;
@@ -334,20 +333,15 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     match args {
         [folder, tests] if !tests.trim().is_empty() => {
             let folder = resolved(folder);
-            let name = named(SESSION_PREFIX, &lane, &folder);
-            let log = log_path(tools, &name);
-            awaited_as(
-                &mut InMux {
-                    mux: mux(tools),
-                    name,
-                    lane,
-                    folder,
-                    log,
-                    command: "windows-test".to_string(),
-                    rest: vec![tests.clone()],
-                },
-                "Windows",
-            )
+            TestRun {
+                system: "Windows",
+                command: "windows-test",
+                name: named(SESSION_PREFIX, &lane, &folder),
+                lane,
+                folder,
+                rest: vec![tests.clone()],
+            }
+            .awaited(tools)
         }
         [folder, tests, here, log] if here == "--here" => {
             run_here(tools, &resolved(folder), &lane, tests, PathBuf::from(log))

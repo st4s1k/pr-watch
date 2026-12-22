@@ -16,7 +16,7 @@ use crate::cmds::usage::kept::KeptUsage;
 use crate::cmds::{files, groomcheck, healthcheck};
 use crate::control::holds::{Holds, Kind, Pause, Stop, ALL};
 use crate::control::runners::{LoopSessions, WATCHDOG};
-use crate::control::{RealTmux, Tmux, World};
+use crate::control::{HostSessions, Tmux, World};
 use crate::loops::cmd::LoopCmd;
 use crate::loops::digs::{self, DigWorld};
 use crate::loops::gate::GateAsk;
@@ -91,7 +91,7 @@ impl Real {
     }
 
     pub fn at(tools: &Path) -> Real {
-        Real::with(tools, crate::control::mux(tools))
+        Real::with(tools, Box::new(HostSessions::for_tools(tools)))
     }
 
     pub fn with(tools: &Path, tmux: Box<dyn Tmux>) -> Real {
@@ -100,7 +100,11 @@ impl Real {
             ship: RefCell::new(Ship::at(&tools, "")),
             tools,
             ps: || procs::ps().unwrap_or_default(),
-            panes: || procs::panes().unwrap_or_default(),
+            panes: || {
+                procs::ps()
+                    .map(|table| procs::host_panes(&table))
+                    .unwrap_or_default()
+            },
             tmux,
             kept: RefCell::new(Kept::default()),
         }
@@ -262,7 +266,7 @@ impl Sessions for Real {
     }
 
     fn spawn_refused(&self) -> bool {
-        RealTmux::take_refused()
+        crate::control::take_refused()
     }
 
     fn away_mode(&self) -> bool {

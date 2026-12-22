@@ -17,14 +17,11 @@ pub(crate) struct Starts<'a> {
 
 impl Starts<'_> {
     pub(crate) fn start(&self, first: &str) -> Told {
-        let moved = self.w.there(STOPPED) && self.start_again();
-        self.take_marks();
-        self.w.drain_legacy_tmux();
-        let told = self.start_all(first);
-        if moved {
-            self.w.ends.tray_again();
+        if self.w.there(STOPPED) {
+            self.start_again();
         }
-        told
+        self.take_marks();
+        self.start_all(first)
     }
 
     pub(crate) fn boot(&self) -> Told {
@@ -32,7 +29,6 @@ impl Starts<'_> {
             return lines(&["stopped by you: nothing started (Start starts it all)".to_string()]);
         }
         self.take_marks();
-        self.w.drain_legacy_tmux();
         self.start_all("")
     }
 
@@ -44,7 +40,7 @@ impl Starts<'_> {
         }
     }
 
-    fn start_again(&self) -> bool {
+    fn start_again(&self) {
         let w = self.w;
         for _ in 0..ENDING {
             let stopped = w.read(STOPPED);
@@ -56,26 +52,11 @@ impl Starts<'_> {
             (w.sleep)(1);
         }
         w.tmux.kill(STOP);
-        let moved = match w.ends.move_home() {
-            Ok(lines) => {
-                for line in &lines {
-                    w.say(line);
-                }
-                !lines.is_empty()
-            }
-            Err(why) => {
-                w.say(&format!(
-                    "stop: the local files did not move to ~/.pr-watch-dev: {why}"
-                ));
-                false
-            }
-        };
         w.remove(STOPPED);
         for id in LANES.iter().take(RUNNERS).map(|l| l.0) {
             Holds::set_text(&w.dir(), Kind::Stopped, id, "");
         }
         w.say("stop: Start pressed: everything starts again");
-        moved
     }
 
     fn start_all(&self, first: &str) -> Told {

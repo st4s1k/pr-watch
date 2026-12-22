@@ -67,7 +67,6 @@ fn no_file_joins_a_local_folder_to_the_tools_folder() {
                 todo.push(path);
             } else if path.extension().is_some_and(|e| e == "rs")
                 && !name.ends_with("cmds/devhome.rs")
-                && !name.ends_with("cmds/devmove.rs")
                 && !name.contains("/tests/")
             {
                 for (n, line) in fs::read_to_string(&path)
@@ -100,7 +99,7 @@ fn a_clone_takes_the_home_only_once_its_state_is_there() {
     gate_set(&tools, &home);
     assert!(
         tools.join("state/gate.json").is_file(),
-        "the clone keeps its own until the move"
+        "the clone keeps its own while the home has no state"
     );
     fs::create_dir_all(home.join("state")).unwrap();
     gate_set(&tools, &home);

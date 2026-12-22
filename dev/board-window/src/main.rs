@@ -37,7 +37,7 @@ fn main() {
             prw_dev::workertab::main(&args[1..])
         }
         Some("run") => prw_dev::cmds::main(&args[1..]),
-        Some("tray") => prw_dev::tray::main(&args[1..]),
+        Some("tray") => prw_dev::tray::main(),
         Some("topics") => {
             refuse_other(args.get(2));
             prw_dev::topics::main(&args[1..])

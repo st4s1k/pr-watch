@@ -1,10 +1,12 @@
 use super::shipping::ShipRun;
 use super::Kept;
-use crate::control::note_refusal;
+use crate::cmds::devhome::DevHome;
+use crate::control::{note_refusal, HostSessions};
 use crate::error::IoAt;
 use crate::Error;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::BuildHasher;
+use std::path::PathBuf;
 use std::process::Command;
 
 const PS: [&str; 3] = ["-ax", "-o", "pid=,ppid=,etime=,command="];
@@ -87,29 +89,28 @@ pub fn ps_by(program: &str) -> Result<Vec<Proc>, Error> {
     Ok(ps_lines(&String::from_utf8_lossy(&out.stdout)))
 }
 
+fn host_sessions_dir() -> PathBuf {
+    DevHome::mac().join("h/sessions")
+}
+
+pub fn host_panes(table: &[Proc]) -> Vec<(String, String)> {
+    panes_from_meta(&host_sessions_dir(), table)
+}
+
 pub fn panes() -> Result<Vec<(String, String)>, Error> {
-    if crate::control::active_tmux() {
-        return panes_by("tmux");
-    }
-    let table = ps()?;
-    Ok(panes_from_meta(
-        &crate::cmds::devhome::DevHome::mac().join("h/sessions"),
-        &table,
-    ))
+    HostSessions::program()?;
+    Ok(host_panes(&ps()?))
 }
 
 pub fn panes_with(
     kept: Option<&mut Kept>,
     table: Result<&[Proc], &Error>,
 ) -> Result<Vec<(String, String)>, Error> {
-    if crate::control::active_tmux() {
-        return panes_by("tmux");
-    }
+    HostSessions::program()?;
     let table = table.map_err(Error::again)?;
-    let dir = crate::cmds::devhome::DevHome::mac().join("h/sessions");
     Ok(match kept {
-        Some(kept) => panes_from_meta_kept(kept, &dir, table),
-        None => panes_from_meta(&dir, table),
+        Some(kept) => panes_from_meta_kept(kept, &host_sessions_dir(), table),
+        None => host_panes(table),
     })
 }
 

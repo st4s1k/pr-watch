@@ -1,5 +1,5 @@
 use crate::cmds::devhome::DevHome;
-use crate::control::mux;
+use crate::control::{mux, HostSessions, Tmux};
 use crate::Error;
 use prw_adapters::session::attach::Attach;
 use prw_adapters::session::client::Client;
@@ -33,13 +33,9 @@ impl SessionMux {
             eprintln!("usage: prw-dev run attach <name>");
             return 2;
         };
-        if crate::control::active_tmux() {
-            return std::process::Command::new("tmux")
-                .args(["attach", "-t", name])
-                .status()
-                .ok()
-                .and_then(|s| s.code())
-                .unwrap_or(1);
+        if let Err(why) = HostSessions::program() {
+            eprintln!("{why}");
+            return 1;
         }
         let Ok(id) = name.parse::<SessionId>() else {
             eprintln!("invalid session name: {name}");
@@ -56,38 +52,14 @@ impl SessionMux {
         }
     }
 
-    pub fn screen_via_tmux(program: &str, name: &str) -> Result<String, Error> {
-        let out = std::process::Command::new(program)
-            .args(["capture-pane", "-p", "-t", &format!("={name}")])
-            .stdin(std::process::Stdio::null())
-            .output()
-            .map_err(|why| Error::Failed(format!("tmux: {why}")))?;
-        if !out.status.success() {
-            let err = String::from_utf8_lossy(&out.stderr);
-            let msg = err.trim();
-            return Err(Error::Failed(if msg.is_empty() {
-                format!("session {name} is not running")
-            } else {
-                msg.to_string()
-            }));
-        }
-        Ok(String::from_utf8_lossy(&out.stdout)
-            .trim_end_matches('\n')
-            .to_string())
-    }
-
     pub fn screen(tools: &Path, args: &[String]) -> i32 {
         let [name] = args else {
             eprintln!("usage: prw-dev run screen <name>");
             return 2;
         };
-        let result = if crate::control::active_tmux() {
-            Self::screen_via_tmux("tmux", name)
-        } else {
-            let state = Self::state_dir(tools);
-            Self::screen_in(&state, name)
-        };
-        match result {
+        let read =
+            HostSessions::program().and_then(|_| Self::screen_in(&Self::state_dir(tools), name));
+        match read {
             Ok(text) => {
                 if !text.is_empty() {
                     println!("{text}");
@@ -106,10 +78,17 @@ impl SessionMux {
             eprintln!("usage: prw-dev run restart-session <name> <command>");
             return 2;
         };
-        let m = mux(tools);
-        m.kill(name);
-        m.start(name, command);
-        0
+        match mux(tools) {
+            Ok(host) => {
+                host.kill(name);
+                host.start(name, command);
+                0
+            }
+            Err(why) => {
+                eprintln!("{why}");
+                1
+            }
+        }
     }
 }
 

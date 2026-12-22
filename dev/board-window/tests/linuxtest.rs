@@ -126,7 +126,7 @@ impl LinuxJob for Job {
 #[test]
 fn a_first_call_starts_the_run_and_says_it_still_runs() {
     let mut j = Job::default();
-    assert_eq!(awaited(&mut j), 3);
+    assert_eq!(awaited(&mut j, "Linux"), 3);
     assert_eq!(j.starts, 1);
     let last = j.lines.last().unwrap();
     assert!(last.starts_with("Linux: still running"), "{last}");
@@ -140,7 +140,7 @@ fn a_call_while_the_run_runs_starts_nothing_and_reports_its_end() {
         log: Some("a\nLinux: green\n".into()),
         ..Job::default()
     };
-    assert_eq!(awaited(&mut j), 0);
+    assert_eq!(awaited(&mut j, "Linux"), 0);
     assert_eq!(j.starts, 0);
     assert_eq!(j.lines, ["a", "Linux: green"]);
     assert_eq!(j.log, None);
@@ -153,7 +153,7 @@ fn a_call_after_the_run_ended_reports_its_log_once() {
         log: Some("a\nb\nLinux: fails\n".into()),
         ..Job::default()
     };
-    assert_eq!(awaited(&mut j), 1);
+    assert_eq!(awaited(&mut j, "Linux"), 1);
     assert_eq!(j.starts, 0);
     assert_eq!(j.lines, ["a", "b", "Linux: fails"]);
     assert_eq!(j.log, None);
@@ -165,7 +165,7 @@ fn a_log_with_no_result_starts_a_new_run() {
         log: Some("Compiling prw\n".into()),
         ..Job::default()
     };
-    assert_eq!(awaited(&mut j), 3);
+    assert_eq!(awaited(&mut j, "Linux"), 3);
     assert_eq!((j.forgets, j.starts), (1, 1));
 }
 
@@ -175,7 +175,7 @@ fn a_run_that_ends_with_no_result_is_never_green() {
         ends: true,
         ..Job::default()
     };
-    assert_eq!(awaited(&mut j), 1);
+    assert_eq!(awaited(&mut j, "Linux"), 1);
     let last = j.lines.last().unwrap();
     assert!(last.starts_with("Linux: skipped"), "{last}");
 }

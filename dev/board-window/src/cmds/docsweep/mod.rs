@@ -376,11 +376,13 @@ pub fn run_on(q: &Queue, args: &[String]) -> Told {
         ("start", 1 | 2) => {
             let full = word(1) == "--full";
             let world = Ship::at(&q.tools, "");
-            let m = crate::control::mux(&q.tools);
-            Told::said(format!(
-                "{}\n",
-                sweep::start(&q.tools, m.as_ref(), &mut |line| world.say(line), full)
-            ))
+            match crate::control::mux(&q.tools) {
+                Ok(host) => Told::said(format!(
+                    "{}\n",
+                    sweep::start(&q.tools, &host, &mut |line| world.say(line), full)
+                )),
+                Err(why) => Told::failed(1, why.to_string()),
+            }
         }
         _ => Told::failed(1, format!("usage: prw-dev run docsweep {ARGS}")),
     }

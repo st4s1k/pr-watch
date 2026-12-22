@@ -45,28 +45,3 @@ fn screen_prints_live_host_lines() {
         "expected screen output, got: {got:?}"
     );
 }
-
-#[test]
-fn screen_via_tmux_reads_pane_and_handles_missing_session() {
-    use std::os::unix::fs::PermissionsExt;
-    let root = std::env::temp_dir().join(format!("prw-smux-tmux-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
-    let fake = root.join("fake-tmux");
-    fs::write(
-        &fake,
-        "#!/bin/sh\nif [ \"$4\" = \"=pr-watch-queue\" ]; then echo \"line1\"; echo \"line2\"; exit 0; fi\necho \"can't find session\" >&2\nexit 1\n",
-    )
-    .unwrap();
-    let mut perms = fs::metadata(&fake).unwrap().permissions();
-    perms.set_mode(0o755);
-    fs::set_permissions(&fake, perms).unwrap();
-
-    let got = SessionMux::screen_via_tmux(fake.to_str().unwrap(), "pr-watch-queue").unwrap();
-    assert_eq!(got, "line1\nline2");
-
-    let err = SessionMux::screen_via_tmux(fake.to_str().unwrap(), "missing").unwrap_err();
-    assert!(err.to_string().contains("can't find session"), "{err}");
-
-    let _ = fs::remove_dir_all(&root);
-}

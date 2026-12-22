@@ -401,29 +401,6 @@ fn macos_names_developer_tools_only_when_a_first_start_is_slow() {
 }
 
 #[test]
-fn state_removes_an_inbox_with_no_file() {
-    let (top, repo) = clone("inbox");
-    let inbox = repo.join("dev/inbox");
-    fs::create_dir_all(inbox.join("bugs/done")).unwrap();
-    let out = setup(&top, &repo, "state", &[]);
-    assert!(
-        said(&out).contains("inbox: removed (nothing reads it)"),
-        "{}",
-        said(&out)
-    );
-    assert!(!inbox.exists(), "an inbox of empty folders is gone");
-    write(&inbox.join("a.item"), "**A.**\n");
-    let out = setup(&top, &repo, "state", &[]);
-    assert!(
-        said(&out).contains("inbox: holds files, left as it is"),
-        "{}",
-        said(&out)
-    );
-    assert!(inbox.join("a.item").exists(), "an inbox with a file stays");
-    let _ = fs::remove_dir_all(&top);
-}
-
-#[test]
 fn a_wrong_part_prints_the_parts_and_exits_2() {
     let (top, repo) = clone("wrong");
     let out = setup(&top, &repo, "nonsense", &[]);
@@ -480,42 +457,6 @@ fn the_check_part_says_the_strings_words_file_must_be_copied_by_hand_when_it_is_
         "{out}"
     );
     let _ = fs::remove_dir_all(&top);
-}
-
-#[test]
-fn state_excludes_the_unmoved_folders_until_they_move() {
-    let (top, repo) = clone("waiting");
-    write(&repo.join("dev/board-window/Cargo.toml"), "");
-    write(&repo.join("dev/state/queue.log"), "x");
-    write(&repo.join("dev/sessions/a"), "1");
-    let home = top.join("home/.pr-watch-dev");
-    let env = [("PR_WATCH_DEV_HOME", home.to_str().unwrap())];
-    let lines = [
-        "/dev/queue/",
-        "/dev/sessions/",
-        "/dev/topics/",
-        "/dev/shots/",
-        "/dev/usage/*.json",
-        "/dev/pictures/neutral-words.local.txt",
-    ];
-    let exclude = repo.join(".git/info/exclude");
-    let count = |text: &str, line: &str| text.lines().filter(|l| *l == line).count();
-    setup(&top, &repo, "state", &env);
-    let text = read(&exclude);
-    assert!(lines.iter().all(|l| count(&text, l) == 1), "{text}");
-    setup(&top, &repo, "state", &env);
-    assert_eq!(read(&exclude), text, "a second run adds none");
-    let mut mine = read(&exclude);
-    mine.push_str("/mine/\n");
-    fs::write(&exclude, mine).unwrap();
-    fs::remove_dir_all(repo.join("dev/state")).unwrap();
-    fs::remove_dir_all(repo.join("dev/sessions")).unwrap();
-    setup(&top, &repo, "state", &env);
-    let text = read(&exclude);
-    assert!(
-        lines.iter().all(|l| count(&text, l) == 0) && count(&text, "/mine/") == 1,
-        "{text}"
-    );
 }
 
 fn mock_github_user(top: &Path, count: usize) -> (String, PathBuf, std::thread::JoinHandle<()>) {

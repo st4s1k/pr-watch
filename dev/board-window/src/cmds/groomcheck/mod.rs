@@ -11,6 +11,7 @@ use self::world::{load, Place, World};
 use super::files::{say, update_record};
 use super::overlap::files;
 use crate::cmds::devhome::DevHome;
+use crate::control::Tmux;
 use crate::error::IoAt;
 use crate::program::Program;
 use crate::reader::items::{dots_off, Kind, Size};
@@ -30,12 +31,8 @@ pub const SWEEP: &str = "pr-watch-groom-sweep";
 const HOUR: i64 = 3600;
 const RECORD: &str = "state/groom-check.json";
 
-fn up_now() -> HashSet<String> {
-    procs::panes()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|(s, _)| s)
-        .collect()
+fn up_now() -> Result<HashSet<String>, Error> {
+    Ok(procs::panes()?.into_iter().map(|(s, _)| s).collect())
 }
 
 fn state_file(tools: &Path) -> std::path::PathBuf {
@@ -361,8 +358,8 @@ pub fn run_at(tools: &Path, args: &[String], now: i64) -> Result<String, Error> 
         .as_slice()
     {
         [] => check(tools, &load(tools), now).map(|(_, report)| report),
-        ["tick"] => tick_at(tools, &up_now(), now),
-        ["tend"] => tend_at(tools, &up_now(), now),
+        ["tick"] => tick_at(tools, &up_now()?, now),
+        ["tend"] => tend_at(tools, &up_now()?, now),
         ["sweep"] => sweep_now(tools, now, false),
         ["sweep", "--now"] => sweep_now(tools, now, true),
         ["start"] => start(tools),
@@ -403,7 +400,7 @@ pub fn start_with(
 }
 
 fn start(tools: &Path) -> Result<String, Error> {
-    let m = crate::control::mux(tools);
+    let m = crate::control::mux(tools)?;
     start_with(
         tools,
         |name| m.has(name),

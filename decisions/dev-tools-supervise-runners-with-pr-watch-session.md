@@ -16,3 +16,5 @@ On macOS, `pr-watch-session` starts outside the GUI app's coalition so app updat
 On first start, `prw-dev` drains and stops leftover `pr-watch-*` tmux sessions cleanly, while `PRW_DEV_MUX=tmux` stays as a short-term fallback.
 
 Why: On 2026-12-15, the maintainer revisited replacing `tmux` in dev tools and picked Option C to drop the last `tmux` need.
+
+Then (2026-12-22): the tmux fallback `PRW_DEV_MUX` and the one-time stop of old tmux sessions are gone. A missing `pr-watch-session` is an error that names `prw-dev run setup board`. Why: the cutover ended on 2026-12-16, and the silent fallback made a broken install look like nothing runs.

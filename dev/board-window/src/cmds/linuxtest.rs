@@ -1,7 +1,7 @@
 use super::devhome::DevHome;
 use super::devsetup::NEXTEST;
 use super::limited::{self, Ended};
-use crate::control::{mux, Tmux};
+use crate::control::{mux, HostSessions, Tmux};
 use crate::error::{Error, IoAt};
 use crate::program::UTILITY;
 use crate::ship::cargo::Cargo;
@@ -181,11 +181,7 @@ fn result_of<'a>(log: &'a str, ended: &str) -> Option<&'a str> {
     log.lines().last().filter(|line| line.starts_with(ended))
 }
 
-pub fn awaited(j: &mut dyn LinuxJob) -> i32 {
-    awaited_as(j, "Linux")
-}
-
-pub fn awaited_as(j: &mut dyn LinuxJob, word: &str) -> i32 {
+pub fn awaited(j: &mut dyn LinuxJob, word: &str) -> i32 {
     let ended = format!("{word}: ");
     if !j.running()
         && j.log()
@@ -478,14 +474,42 @@ impl LinuxWorld for Real {
     }
 }
 
-pub struct InMux {
-    pub mux: Box<dyn Tmux>,
+pub struct TestRun {
+    pub system: &'static str,
+    pub command: &'static str,
     pub name: String,
     pub lane: String,
     pub folder: PathBuf,
-    pub log: PathBuf,
-    pub command: String,
     pub rest: Vec<String>,
+}
+
+impl TestRun {
+    pub fn awaited(self, tools: &Path) -> i32 {
+        let system = self.system;
+        match mux(tools) {
+            Ok(mux) => {
+                let log = log_path(tools, &self.name);
+                awaited(
+                    &mut InMux {
+                        mux,
+                        log,
+                        run: self,
+                    },
+                    system,
+                )
+            }
+            Err(why) => {
+                println!("{system}: skipped, {why}");
+                1
+            }
+        }
+    }
+}
+
+struct InMux {
+    mux: HostSessions,
+    log: PathBuf,
+    run: TestRun,
 }
 
 pub fn shell_quote(text: &str) -> String {
@@ -494,24 +518,24 @@ pub fn shell_quote(text: &str) -> String {
 
 impl LinuxJob for InMux {
     fn running(&mut self) -> bool {
-        self.mux.has(&self.name)
+        self.mux.has(&self.run.name)
     }
     fn start(&mut self) {
         let _ = self.log.parent().map(fs::create_dir_all);
         let Ok(exe) = std::env::current_exe() else {
             return;
         };
-        let mut words = vec![shell_quote(&self.folder.display().to_string())];
-        words.extend(self.rest.iter().map(|word| shell_quote(word)));
+        let mut words = vec![shell_quote(&self.run.folder.display().to_string())];
+        words.extend(self.run.rest.iter().map(|word| shell_quote(word)));
         let command = format!(
             "LANE={} {UTILITY} {} run {} {} --here {}",
-            shell_quote(&self.lane),
+            shell_quote(&self.run.lane),
             shell_quote(&exe.display().to_string()),
-            self.command,
+            self.run.command,
             words.join(" "),
             shell_quote(&self.log.display().to_string()),
         );
-        self.mux.start(&self.name, &command);
+        self.mux.start(&self.run.name, &command);
     }
     fn wait(&mut self) -> bool {
         let until = Instant::now() + WAIT;
@@ -539,17 +563,15 @@ pub fn main(tools: &Path, args: &[String]) -> i32 {
     match args {
         [folder] => {
             let folder = resolved(folder);
-            let name = container_name(&lane, &folder);
-            let log = log_path(tools, &name);
-            awaited(&mut InMux {
-                mux: mux(tools),
-                name,
+            TestRun {
+                system: "Linux",
+                command: "linux-test",
+                name: container_name(&lane, &folder),
                 lane,
                 folder,
-                log,
-                command: "linux-test".to_string(),
                 rest: vec![],
-            })
+            }
+            .awaited(tools)
         }
         [folder, here, log] if here == "--here" => {
             run_here(tools, &resolved(folder), &lane, PathBuf::from(log))

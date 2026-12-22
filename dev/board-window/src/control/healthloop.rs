@@ -2,7 +2,7 @@ use super::logs::LogDay;
 use super::originlock::Origin;
 use super::runners::HEALTH;
 use super::worker::LaneWorker;
-use super::{mux, World};
+use super::{HostSessions, Tmux, World};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
 use crate::cmds::optimizer;
@@ -42,8 +42,8 @@ impl HealthLoop<'_> {
 
     fn pass(&self) {
         self.check();
-        let m = mux(self.tools);
-        let listed = m.listed();
+        let host = HostSessions::for_tools(self.tools);
+        let listed = host.listed();
         if let Err(why) = &listed {
             files::say(
                 self.tools,
@@ -59,7 +59,7 @@ impl HealthLoop<'_> {
         }
         .rotate();
         match rotated {
-            Ok(Some(day)) => optimizer::run_rotation(self.tools, &day, m.as_ref()),
+            Ok(Some(day)) => optimizer::run_rotation(self.tools, &day, &host),
             Ok(None) => {}
             Err(why) => files::say(self.tools, &format!("logs: the daily step failed: {why}")),
         }

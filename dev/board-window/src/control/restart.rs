@@ -39,7 +39,6 @@ impl Restarts<'_> {
         if !(w.running)(&Self::doctor_pattern(w.tools)) {
             w.say(&format!("watchdog: {NEW_CODE}"));
             w.tmux.kill(WATCHDOG);
-            w.ends.kill_legacy_tmux(WATCHDOG);
         }
         LoopSessions { w }.start_watchdog();
     }
@@ -50,14 +49,10 @@ impl Restarts<'_> {
         }
     }
 
-    fn loop_again(&self, name: &str, legacy: &[String]) {
+    fn loop_again(&self, name: &str) {
         let w = self.w;
-        let in_legacy = legacy.iter().any(|s| s == name);
-        if w.tmux.has(name) || in_legacy {
+        if w.tmux.has(name) {
             w.tmux.kill(name);
-            if in_legacy {
-                w.ends.kill_legacy_tmux(name);
-            }
             LoopSessions { w }.start_named(name);
         }
     }
@@ -102,7 +97,7 @@ impl Restarts<'_> {
                 &["stopped by you: start starts everything on the new files".to_string()],
             );
         }
-        let mut found = match (LoopSessions { w }).listed() {
+        let found = match (LoopSessions { w }).listed() {
             Ok(found) => found,
             Err(why) => {
                 return lines(&[format!(
@@ -110,20 +105,12 @@ impl Restarts<'_> {
                 )])
             }
         };
-        let legacy = w.ends.legacy_tmux_sessions();
-        if w.tmux.has(WATCHDOG) || legacy.iter().any(|s| s == WATCHDOG) {
+        if w.tmux.has(WATCHDOG) {
             self.watchdog_again();
         }
         self.tests_again();
-        self.loop_again(ERRORS, &legacy);
-        self.loop_again(HEALTH, &legacy);
-        for name in &legacy {
-            if let Some(worker) = LaneWorker::of_tmux(name) {
-                if !found.iter().any(|(existing, _)| existing == name) {
-                    found.push((name.clone(), worker.row.0));
-                }
-            }
-        }
+        self.loop_again(ERRORS);
+        self.loop_again(HEALTH);
         if found.is_empty() {
             return lines(&["no runner runs: prw-dev run start starts them".to_string()]);
         }
@@ -170,14 +157,13 @@ impl Restarts<'_> {
     pub(crate) fn restart_wait(&self) -> Told {
         let w = self.w;
         loop {
-            let legacy = w.ends.legacy_tmux_sessions();
             let mut left = false;
             for mark in w.named(MARK) {
                 if !w.there(&mark) {
                     continue;
                 }
                 let name = &mark[MARK.len()..];
-                if w.tmux.has(name) || legacy.iter().any(|s| s == name) {
+                if w.tmux.has(name) {
                     left = true;
                     continue;
                 }
@@ -192,7 +178,6 @@ impl Restarts<'_> {
         self.clear_restart_holds();
         self.watchdog_again();
         self.tests_again();
-        w.drain_legacy_tmux();
         w.remove(".restarting");
         lines(&[])
     }
